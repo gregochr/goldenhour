@@ -49,10 +49,10 @@ describe('MapTopicChips: the toggle', () => {
     expect(onToggle).toHaveBeenCalledWith('AURORA');
   });
 
-  it('hides the glyph from assistive tech and draws the bolt for Big seas', () => {
+  it('hides the glyph from assistive tech and draws the breaking wave for Big seas', () => {
     renderChips();
     const seas = screen.getByTestId('wf-topic-chip-BIG_SEAS');
-    expect(seas.querySelector('[data-testid="wf-bolt"]')).not.toBeNull();
+    expect(seas.querySelector('[data-icon="BIG_SEAS"]')).not.toBeNull();
     expect(seas.querySelector('.wf-tch-g').getAttribute('aria-hidden')).toBe('true');
     expect(screen.getByTestId('wf-topic-chip-KING_TIDE').querySelector('.wf-tch-g').textContent).toBe(TIDE.glyph);
   });

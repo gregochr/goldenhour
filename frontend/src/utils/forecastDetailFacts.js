@@ -186,7 +186,7 @@ export function detailBadges(detail, { eventType, isPro }) {
     badges.push({
       key: 'surge',
       tone: 'amber',
-      glyph: '⚡',
+      glyph: '↑',
       text: `Surge ${Number(detail.surgeTotalMetres).toFixed(1)} m above normal`,
     });
   }

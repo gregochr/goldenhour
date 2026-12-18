@@ -6175,15 +6175,16 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   text-align: right;
 }
 /* The week menu's big-seas marker on the row whose event the high water lands on (big-seas plan F1).
-   Teal, not the storm-surge amber: that colour is banned on the map. It is an inline-SVG bolt
-   (`BoltIcon`) that takes `currentColor`: the U+26A1 character is an emoji on macOS, iOS and Windows
-   and ignores `color`, which showed it yellow. */
+   Teal, not the storm-surge amber: that colour is banned on the map. It is the breaking-wave `TopicIcon` (BIG_SEAS), which takes `currentColor`. */
 .wf-win-row-bigseas {
   color: var(--color-tide);
 }
-.wf-bolt {
+/* A topic icon beside text, sized to the text (the job the bolt used to do): 1em square, nudged to the baseline. */
+.wf-topic-ico-inline {
   display: inline-block;
-  vertical-align: -0.12em;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.15em;
 }
 
 /* ── The big-seas line (big-seas plan F1; docs/design/big-seas/README.md "Big-seas line") ───────────
@@ -6985,8 +6986,8 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 }
 /* The big-seas chip (big-seas plan F2; docs/design/big-seas/README.md "Big-seas chip (.bsc)"): a
    `.wf-maplab-chip` in the teal family, so every shared behaviour (placement, the Ask fade, focus, the
-   selected-chip lookup) is the ordinary chip's. Plate `rgba(14,22,24,.92)`, a 1px teal ring, the bolt
-   (`BoltIcon`, never the U+26A1 emoji), the name in the ink and the height behind a left rule in
+   selected-chip lookup) is the ordinary chip's. Plate `rgba(14,22,24,.92)`, a 1px teal ring, the breaking-wave
+   `TopicIcon`, the name in the ink and the height behind a left rule in
    `--color-tide-pale`. Figtree 10px. Every teal is a `--color-tide*` token.
    ALIGNED (high water on the light, `data-aligned`) takes the 1.5px lighter ring plus a 3px halo.
    ⚠️ Written at (0,2,0) AFTER `.wf-maplab-chip:hover` and `[data-selected]` (same specificity), so these

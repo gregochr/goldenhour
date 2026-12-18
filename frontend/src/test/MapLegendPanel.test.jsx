@@ -380,7 +380,7 @@ describe('MapLegendPanel — the big-seas key (big-seas plan F2)', () => {
     render(<MapLegendPanel {...baseProps({ open: true })} seasKey />);
     const key = screen.getByTestId('wf-legend-bigseas');
     expect(key).toHaveTextContent(KEY_TEXT);
-    expect(key.querySelector('.wf-legend-swatch-seas [data-testid="wf-bolt"]')).not.toBeNull();
+    expect(key.querySelector('.wf-legend-swatch-seas [data-icon="BIG_SEAS"]')).not.toBeNull();
   });
 
   it('is withheld unless chips are drawn: no key, no chips', () => {

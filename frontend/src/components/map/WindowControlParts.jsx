@@ -4,7 +4,7 @@ import { rampFor } from '../../utils/scoreRamp.js';
 import { useTheme } from '../../hooks/useTheme.js';
 import { verdictRegionLabel } from '../../utils/mapVerdict.js';
 import { verdictScopeShort, verdictScopeSpoken, verdictScopeText } from '../../utils/reachLens.js';
-import BoltIcon from './BoltIcon.jsx';
+import TopicIcon from './TopicIcon.jsx';
 import VerdictWord from '../shared/VerdictWord.jsx';
 import { drawsBigSeas, kindClass, kindText, rowTopicIcons, scoreCellKind } from './windowControlModel.js';
 import {
@@ -217,7 +217,7 @@ function WindowRowMain({ row }) {
             that do not. */}
         <Medallion kind={row.pickKind} />
       </span>
-      {/* big-seas plan F1: the sr-only twin of the ⚡ in the topics cell below, which is
+      {/* big-seas plan F1: the sr-only twin of the wave in the topics cell below, which is
           aria-hidden like every topic icon — the row's name must carry the fact itself (the
           verdict-count pattern above). */}
       {/* The High-water row's chip already says "High water", so its clause is the bolt's own fact. */}
@@ -286,7 +286,7 @@ export function WindowRow({
       <WindowRowMain row={row} />
       <WindowRowScore row={row} shaped={shaped} verdict={verdict} />
       <span className="wf-win-row-topics" aria-hidden="true">
-        {drawsBigSeas(row) && <span className="wf-win-row-bigseas" data-testid="wf-win-row-bigseas"><BoltIcon /></span>}
+        {drawsBigSeas(row) && <span className="wf-win-row-bigseas" data-testid="wf-win-row-bigseas"><TopicIcon type="BIG_SEAS" className="wf-topic-ico-inline" /></span>}
         {icons.join('')}
       </span>
     </button>

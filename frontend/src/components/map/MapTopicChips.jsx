@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
-import BoltIcon from './BoltIcon.jsx';
+import TopicIcon from './TopicIcon.jsx';
 import { skyWideNotice } from '../../utils/mapTopics.js';
 
 /** No locked types: every chip is an ordinary toggle (PRO, Admin, and every bare render). */
@@ -114,7 +114,7 @@ export default function MapTopicChips({
             onClick={(e) => (isLocked ? onToggle(chip.type, e.currentTarget) : onToggle(chip.type))}
           >
             <span className="wf-tch-g" aria-hidden="true">
-              {chip.bigSeas ? <BoltIcon /> : chip.glyph}
+              {chip.bigSeas ? <TopicIcon type="BIG_SEAS" className="wf-topic-ico-inline" /> : chip.glyph}
             </span>
             {/* Text separators between the flex items: axe's label-in-name check glues sibling text
                 ("tidemid"), and a space between flex items renders nothing. Do not remove. */}

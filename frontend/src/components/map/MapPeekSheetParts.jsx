@@ -1,6 +1,6 @@
 import PropTypes from 'prop-types';
 import { KindChip, RatedCell } from './WindowControl.jsx';
-import BoltIcon from './BoltIcon.jsx';
+import TopicIcon from './TopicIcon.jsx';
 import ProUpsellDoor, { AURORA_UPSELL_BODY, AURORA_UPSELL_HEADING } from '../shared/ProUpsell.jsx';
 import Chevron from '../shared/Chevron.jsx';
 import { rampFor } from '../../utils/scoreRamp.js';
@@ -326,7 +326,7 @@ export function PeekLaterCell({ row, night, verdict, shaped }) {
       <span className="wf-map-peek-wr-verdict wf-map-peek-wr-unscored" data-testid="wf-map-peek-wr-hw">
         &mdash;
         {' '}
-        <span className="wf-win-row-bigseas" aria-hidden="true"><BoltIcon /></span>
+        <span className="wf-win-row-bigseas" aria-hidden="true"><TopicIcon type="BIG_SEAS" className="wf-topic-ico-inline" /></span>
       </span>
     );
   }

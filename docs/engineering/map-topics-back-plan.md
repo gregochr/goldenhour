@@ -57,38 +57,37 @@ short entries), the frontend's five gates, the changed-lines check, the E2E smok
 | SNOW_FRESH | snowflake: three crossed strokes with chevron tips (as the prototype) |
 | SNOW_TOPS | mountain outline with a snow-cap line |
 | SNOW_MIST | snowflake over one mist line |
-| MIST | three lines, top and bottom gently waved (prototype) |
-| SEA_MIST | mist lines over a small wave |
-| FROST_MIST | mist lines with a small frost star |
-| INVERSION | cloud-sea line with a peak through it |
-| CLEARANCE | sun half out from a cloud edge |
-| DUST | sun disc with three dots |
+| MIST | three straight fog lines, like a weather map's fog symbol (not ≈, the app's tide sign) |
+| SEA_MIST | two fog lines over a small wave |
+| FROST_MIST | fog lines with an ice crystal at top-left (away from King tide's top-right moon) |
+| INVERSION | a peak rising out of a wavy cloud sea |
+| CLEARANCE | the sun breaking from behind a cloud |
+| DUST | sun disc over rows of dots (a denser haze) |
 | BLUEBELL | bell flower on a stem |
-| KING_TIDE, SPRING_TIDE | wave |
-| STORM_SURGE | wave with an up-arrow |
-| BIG_SEAS | the existing bolt: export `BOLT_PATH` from `map/BoltIcon.jsx` and draw it (a filled path; see below) |
-| AURORA | four-point sparkle (prototype) |
-| NLC | sparkle with a thin arc |
+| SPRING_TIDE | a wave under an open (outline) moon |
+| KING_TIDE | a wave under a full filled moon (a licensed fill) |
+| STORM_SURGE | two waves with an up-arrow beside them: "the water is up" |
+| BIG_SEAS | the breaking wave (a stroke; `BoltIcon` is deleted and the bolt never returns) |
+| AURORA | curtains rising off a horizon line (not the sparkle, which is the Ask button) |
+| NLC | thin wavy noctilucent bands over a horizon line |
 | METEOR | short streak with a head |
-| SUPERMOON | full disc inside a larger ring |
+| SUPERMOON | a big moon disc with three craters |
 | EQUINOX | sun on a horizon line |
-| ECLIPSE | half-filled disc (the fill is `currentColor`, the one place a fill is allowed) |
+| ECLIPSE | a dark disc sliding across the sun (a licensed fill) |
 | LUNAR_ECLIPSE | crescent |
 | anything else | a plain dot (as `topicFallback` today) |
 
 Copy the prototype's SVG paths where it draws one (snowflake, mist, sparkle); draw the rest to the same grid.
 
 **Export** a frozen `TOPIC_ICON_TYPES` list (the types with a drawn icon) and a pure `topicIconKey(type)` (the
-icon's identity: `'wave'` for KING_TIDE and SPRING_TIDE, the type otherwise, `'dot'` for unknown) so the test
+icon's identity: the type itself, `'dot'` for unknown) so the test
 can check sharing without rendering.
 
 **Test `frontend/src/test/TopicIcon.test.jsx`** in the style of `windowFirstTopics.test.js`: its own literal list
 of the backend's 20 topic types plus `BIG_SEAS` (copy the list that test holds; do not import it). It checks:
-every type renders an `<svg>` and is not the fallback dot; every type except the two licensed fills (BIG_SEAS's
-bolt, ECLIPSE's half disc) carries the stroke attributes above; an unknown type
-renders the dot; no two types share a `topicIconKey` except KING_TIDE and SPRING_TIDE (the one licensed pair:
-both are day-scoped tide topics and never on one window together; the comment cites
-`SpringTideHotTopicStrategy.java`, which drops king days per date, and `windowFirstTopics.js`'s date bucketing). A second test asserts the svg is `aria-hidden`.
+every type renders an `<svg>` and is not the fallback dot; every type except the two licensed fills (KING_TIDE's
+full moon, ECLIPSE's dark disc) carries the stroke attributes above; an unknown type
+renders the dot; every type has its own drawing (spring and king differ by their moon). A second test asserts the svg is `aria-hidden`.
 
 This week's chips keep their emoji and swatches. Using these icons there is a separate pass (flag it in the PR).
 
@@ -97,6 +96,8 @@ Changelog: `### Added — line icons for each hot topic` (internal, one sentence
 ---
 
 ## T2: symbols instead of rings (selection still single)
+
+**STORM_SURGE keeps its rising-water arrow.** The owner's later decision (Claude Design icon review, 2026-12-18, `docs/design/topic-icons-v2/`) gives the breaking wave to BIG_SEAS; STORM_SURGE is drawn as two waves with the arrow beside them. If any T2 work redraws STORM_SURGE as a breaking wave, drop that.
 
 ### The model
 
@@ -141,7 +142,7 @@ There is no "usual dot" and no "pin label" in today's map: a chip the placer can
      suffix: "Castlerigg Stone Circle, 3 star, Fresh snow, Mist".
    - Ask pick chip: its name stays the card's own (the pick parity rule, `MapLabelChips.jsx`); the badges are
      decorative there, and the callout's topic line names them.
-   - Big-seas chip: its own bolt **is** the BIG_SEAS mark (no second bolt); other selected topics' badges lead
+   - Big-seas chip: its own breaking wave **is** the BIG_SEAS mark (no second wave); other selected topics' badges lead
      inside it.
    - A **compact** pick (rank circle, fixed `PICK_DOT_PX`) hides `.wf-topic-badges` (CSS on `data-compact`), and
      that place gets badges alone (below).
@@ -192,7 +193,7 @@ A new small component `MapPlaceTopics.jsx` (not inside `MapPlaceBody.jsx`, which
 - `topicMarksFor` / `markedSpotsFor`: order; identity by id then name; whole-sky and place-less chips skipped;
   BIG_SEAS marked but not appended; no `topicMarks` key on unmarked spots; same reference when nothing is marked.
 - Label layout: a marked chip carries its badges and its longer name; a pick keeps its name; a big-seas chip shows
-  no second bolt; a compact pick hides its badges and gets badges alone; under crowding a marked place whose chip is
+  no second wave; a compact pick hides its badges and gets badges alone; under crowding a marked place whose chip is
   dropped keeps its badges (handoff §4 #9, without the dot clause); forced badges are drawn and committed.
 - The callout line: present with a topic, absent without.
 - Every test that reads the old names: `MapCanvasLayers`, `mapTopicDimCascade`, `test/topicHost.js`,
@@ -388,6 +389,7 @@ Read `docs/engineering/website-editorial-guide.md` first.
   chip", "ring"; fix only sentences that describe topics in the window menu or rings.
 - `map.html` ~145 ("ringed when high water falls at sunrise or sunset") is the big-seas chip's own ring, which
   stays: leave it.
+- Screenshots: the bolt is gone from the app (Fell F5j T1b), so retake **every** guide or landing image that shows a Big seas bolt (the big-seas chip, line, week-menu marker or legend key) or a topic badge or chip (grep the capture script for Big seas states), and any landing image that shows one. T1b changed only the sentence at `landing/guide/map.html` ~145.
 - Screenshots: retake `shots/map-hot-topics.webp` as the map's top-left with two topics on (alt text and caption
   updated); retake `map-sunset.webp`, `map-phone.webp` only if their windows show topics. Use
   `frontend/scripts/guide-shots/shots.mjs` and change its hot-topics shot back to the map (F5e pointed it at the
@@ -420,7 +422,7 @@ docs. Every finding below was checked against the code by the planner and folded
   bottom-left stack. The obstacle becomes per row; the toolbar passes drags; LITE's locked chips get a Pro cue;
   the forced-colours pressed outline is rewritten, not deleted.
 - **Gates (HIGH):** the E2E path is `src/test/e2e/smoke/` and the fixture has no topics: the spec intercepts
-  `/api/briefing`. T2 rewords the "ringed" announcements. `BoltIcon` is a fill (licensed in T1's test).
+  `/api/briefing`. T2 rewords the "ringed" announcements. The licensed fills are KING_TIDE's moon and ECLIPSE's disc (T1's test); `BoltIcon` is gone.
   `heatOffered` is aliased, not renamed. The missed rename sites and comments are listed per phase.
 
 Not taken: capping the toolbar row at 504px (it would push the chips onto a second line the design does not

@@ -166,7 +166,7 @@ describe('MapLabels — big-seas chips', () => {
     expect(chips.every((c) => c.closest('[data-testid="map-labels"]'))).toBe(true);
     // Placed: none left in the off-screen measuring spot, none dropped.
     expect(chips.every((c) => c.style.left !== '-9999px' && c.style.display !== 'none')).toBe(true);
-    expect(chips[0].querySelector('[data-testid="wf-bolt"]')).toHaveAttribute('aria-hidden', 'true');
+    expect(chips[0].querySelector('[data-icon="BIG_SEAS"]')).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('is ringed only on the aligned event', async () => {

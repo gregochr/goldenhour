@@ -316,9 +316,9 @@ export const WindowRowPropTypes = {
     rosterNote: PropTypes.string,
     /** `'best'` / `'also'` when this window is one of the forecast's two served picks. */
     pickKind: PropTypes.oneOf(['best', 'also']),
-    /** The served big-seas high water lands on this event (big-seas plan F1): draws the ⚡. */
+    /** The served big-seas high water lands on this event (big-seas plan F1): draws the big-seas wave. */
     bigSeasAligned: PropTypes.bool,
-    /** `'hw'` for the daylight High-water row (draws the ⚡ and says "big seas, high water"). */
+    /** `'hw'` for the daylight High-water row (draws the wave and says "big seas, high water"). */
     kind: PropTypes.string,
   }).isRequired,
   active: PropTypes.bool.isRequired,

@@ -1,6 +1,6 @@
 import React from 'react';
 import PropTypes from 'prop-types';
-import BoltIcon from './BoltIcon.jsx';
+import TopicIcon from './TopicIcon.jsx';
 import { bigSeasChipAriaLabel, bigSeasChipTipLines } from '../../utils/bigSeasChips.js';
 import { NOT_IN_WARNING_WORDS } from '../../utils/warningLens.js';
 
@@ -55,7 +55,7 @@ export default function BigSeasChip({
       onPointerMove={onTipMove}
       onPointerLeave={onTipLeave}
     >
-      <BoltIcon className="wf-bsc-bolt" />
+      <TopicIcon type="BIG_SEAS" className="wf-topic-ico-inline wf-bsc-bolt" />
       <b className="wf-bsc-n">{item.label}</b>
       <em className="wf-bsc-h">{`${item.heightM.toFixed(1)} m`}</em>
     </button>

@@ -216,6 +216,6 @@ describe('MapView — on a phone (owner Q11: the line shows in the pull-down, th
     const rows = screen.getAllByTestId('wf-map-peek-win-row');
     expect(rows.some((r) => r.getAttribute('data-ev-id') === `solar:${SAT}:SUNSET`)).toBe(true);
     expect(screen.queryByTestId('wf-win-row-bigseas')).toBeNull();
-    expect(rows.every((r) => !r.querySelector('.wf-bolt') && !/big seas/i.test(r.textContent))).toBe(true);
+    expect(rows.every((r) => !r.querySelector('[data-icon="BIG_SEAS"]') && !/big seas/i.test(r.textContent))).toBe(true);
   });
 });

@@ -12,8 +12,8 @@ const TOPIC_TYPES = [
   'FROST_MIST', 'BIG_SEAS',
 ];
 
-// The two licensed fills: BIG_SEAS's bolt and ECLIPSE's half disc.
-const LICENSED_FILLS = ['BIG_SEAS', 'ECLIPSE'];
+// The two licensed fills: KING_TIDE's full moon and ECLIPSE's dark disc.
+const LICENSED_FILLS = ['KING_TIDE', 'ECLIPSE'];
 
 function iconOf(type) {
   const { container } = render(<TopicIcon type={type} />);
@@ -34,10 +34,12 @@ describe('TopicIcon', () => {
     expect(svg.innerHTML).not.toBe('');
   });
 
-  it('draws KING_TIDE and SPRING_TIDE as the same non-empty wave', () => {
-    const king = iconOf('KING_TIDE').innerHTML;
-    expect(king).not.toBe('');
-    expect(iconOf('SPRING_TIDE').innerHTML).toBe(king);
+  it('draws KING_TIDE and SPRING_TIDE differently: an open moon for spring, a full moon for king', () => {
+    const king = iconOf('KING_TIDE');
+    const spring = iconOf('SPRING_TIDE');
+    expect(king.innerHTML).not.toBe(spring.innerHTML);
+    expect(king.querySelector('circle[fill="currentColor"]')).not.toBeNull();
+    expect(spring.querySelector('circle[fill="currentColor"]')).toBeNull();
   });
 
   it('covers exactly the shipped types', () => {
@@ -66,19 +68,26 @@ describe('TopicIcon', () => {
     expect(topicIconKey('NOT_A_TOPIC')).toBe('dot');
   });
 
-  it('gives no two types the same icon except KING_TIDE and SPRING_TIDE', () => {
-    // The one licensed pair: both are day-scoped tide topics and never sit on one window
-    // together. SpringTideHotTopicStrategy.java drops king days per date ("at most one tide
-    // topic of either kind exists for any one date"), and windowFirstTopics.js buckets a
-    // day-scoped topic onto that date's windows, so the two cannot meet on one window.
-    const byKey = new Map();
-    TOPIC_TYPES.forEach((type) => {
-      const key = topicIconKey(type);
-      byKey.set(key, [...(byKey.get(key) ?? []), type]);
-    });
-    const shared = [...byKey.values()].filter((types) => types.length > 1);
-    expect(shared).toEqual([['KING_TIDE', 'SPRING_TIDE']]);
-    expect(topicIconKey('KING_TIDE')).toBe('wave');
+  it('gives every type its own drawing', () => {
+    const drawings = TOPIC_TYPES.map((type) => iconOf(type).innerHTML);
+    expect(new Set(drawings).size).toBe(TOPIC_TYPES.length);
+    TOPIC_TYPES.forEach((type) => expect(topicIconKey(type)).toBe(type));
+  });
+
+  // The review's "clashes" (docs/design/topic-icons-v2/): the app already means something else by these shapes.
+  it('draws mist as straight fog lines, not the wavy ≈ the app uses for tides', () => {
+    const d = iconOf('MIST').querySelector('path').getAttribute('d');
+    expect(d).not.toMatch(/[cs]/i);
+  });
+
+  it('does not draw aurora or noctilucent clouds as the Ask sparkle', () => {
+    const SPARKLE = 'M8 1.5 9.4 6.6 14.5 8 9.4 9.4 8 14.5 6.6 9.4 1.5 8 6.6 6.6Z';
+    expect(iconOf('AURORA').innerHTML).not.toContain(SPARKLE);
+    expect(iconOf('NLC').innerHTML).not.toMatch(/M8 2 9 5\.5/);
+  });
+
+  it('draws big seas as a wave, with no lightning bolt left anywhere', () => {
+    expect(iconOf('BIG_SEAS').querySelector('[fill="currentColor"]')).toBeNull();
   });
 
   it.each(TOPIC_TYPES)('%s is decorative: aria-hidden and not focusable', (type) => {
