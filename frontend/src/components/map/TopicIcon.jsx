@@ -2,10 +2,7 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import { BOLT_PATH } from './BoltIcon.jsx';
 
-const WAVE_UPPER = 'M1.5 7c1.6-2 3.2-2 4.8 0s3.2 2 4.8 0 2.4-1.3 3.4-.8';
-const WAVE_LOWER = 'M1.5 12c1.6-2 3.2-2 4.8 0s3.2 2 4.8 0 2.4-1.3 3.4-.8';
 const MIST_LINE = 'M2 13c1.5-1 3-1 4.5 0s3 1 4.5 0 2-.6 3-.4';
-const BELL = 'MXc0 1.6-.3 2.4-.9 3.2q.6.7 1.2 0 .6.7 1.2 0 .6.7 1.2 0c-.6-.8-.9-1.6-.9-3.2';
 const MIST_WAVE_TOP = 'M2 5.5c1.5-1 3-1 4.5 0s3 1 4.5 0 2-.6 3-.4';
 const MIST_WAVE_BOTTOM = 'M2 11.5c1.5-1 3-1 4.5 0s3 1 4.5 0 2-.6 3-.4';
 
@@ -24,7 +21,7 @@ const ICONS = {
   MIST: <path d={`${MIST_WAVE_TOP}M2 8.5h12${MIST_WAVE_BOTTOM}`} />,
   SEA_MIST: <path d="M2 4h12M3.5 7h9M2 12c1.5-1.5 3-1.5 4.5 0s3 1.5 4.5 0 2-1 3-.5" />,
   FROST_MIST: (
-    <path d={`M2 9.5c1.5-1 3-1 4.5 0s3 1 4.5 0 2-.6 3-.4M2 13c1.5-1 3-1 4.5 0s3 1 4.5 0 2-.6 3-.4M11.5 1.5v5M9 4h5M10 2.5l3 3M13 2.5l-3 3`} />
+    <path d={`M2 9.5c1.5-1 3-1 4.5 0s3 1 4.5 0 2-.6 3-.4M2 13c1.5-1 3-1 4.5 0s3 1 4.5 0 2-.6 3-.4M12.5 1.5v4M10.5 3.5h4`} />
   ),
   INVERSION: <path d="M5 11.5 8 3l3 8.5M1.5 11.5h13M3 14.5h10" />,
   CLEARANCE: (
@@ -36,12 +33,8 @@ const ICONS = {
       <path d="M4 13.6h.01M8 13.6h.01M12 13.6h.01" />
     </>
   ),
-  BLUEBELL: (
-    <path
-      d={`M2.5 14.5C3 6 6 2.5 10.5 3${BELL.replace('X', '4.1 5.9')}${BELL.replace('X', '7.7 3.6')}`}
-    />
-  ),
-  wave: <path d={`${WAVE_UPPER}${WAVE_LOWER}`} />,
+  BLUEBELL: <path d="M3 14.5C4 8 7 4.5 11 3.5M8.8 8c0-2 .9-3.6 2.2-3.6s2.2 1.6 2.2 3.6l.9 1.4H7.9Z" />,
+  wave: <path d="M1.5 8c2.2-4 4.4-4 6.5 0s4.3 4 6.5 0M4 13h8" />,
   STORM_SURGE: <path d="M1.5 13c1.6-2 3.2-2 4.8 0s3.2 2 4.8 0 2.4-1.3 3.4-.8M8 9V2M5 5l3-3 3 3" />,
   BIG_SEAS: <path d={BOLT_PATH} transform="translate(3 1)" fill="currentColor" stroke="none" />,
   AURORA: <path d="M8 1.5 9.4 6.6 14.5 8 9.4 9.4 8 14.5 6.6 9.4 1.5 8 6.6 6.6Z" />,
@@ -54,8 +47,8 @@ const ICONS = {
   ),
   SUPERMOON: (
     <>
-      <circle cx="8" cy="8" r="5" />
-      <path d="M3.3 3.3 2.4 2.4M12.7 3.3l.9-.9M3.3 12.7l-.9.9M12.7 12.7l.9.9" />
+      <circle cx="8" cy="8" r="4" />
+      <circle cx="8" cy="8" r="6.5" strokeDasharray="1.6 2.2" />
     </>
   ),
   EQUINOX: <path d="M1.5 11.5h13M4.5 11.5a3.5 3.5 0 0 1 7 0M8 3v2M3.4 6l1.3 1.3M12.6 6l-1.3 1.3M4 14.5h8" />,
