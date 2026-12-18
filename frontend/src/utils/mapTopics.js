@@ -28,19 +28,19 @@ export const BIG_SEAS_TYPE = 'BIG_SEAS';
 
 /**
  * Big seas' chip style. Tide-teal, the colour the big-seas line, its chips and the week menu's bolt
- * already use ({@code --color-tide-light} in {@code index.css}); the glyph is the BIG_SEAS {@code TopicIcon}
- * component, which the chip draws itself, so {@code glyph} is null.
+ * already use ({@code --color-tide-light} in {@code index.css}); the picture is the BIG_SEAS {@code TopicIcon}
+ * component, which the chip draws itself.
  *
  * <p>Memoised per palette (a frozen object per theme), so the style keeps one identity per theme and is safe in a
  * memo or effect dependency list.
  *
  * @param {{topicBigSeas: string}} palette the theme's palette (`paletteFor(theme)`)
- * @returns {{colour: string, glyph: null, name: string}} the style
+ * @returns {{colour: string, name: string}} the style
  */
 export function bigSeasStyle(palette) {
   let style = BIG_SEAS_STYLES.get(palette);
   if (!style) {
-    style = Object.freeze({ colour: palette.topicBigSeas, glyph: null, name: BIG_SEAS_NAME });
+    style = Object.freeze({ colour: palette.topicBigSeas, name: BIG_SEAS_NAME });
     BIG_SEAS_STYLES.set(palette, style);
   }
   return style;
@@ -235,7 +235,7 @@ function rowTopics(row, topicIndex, hotTopics) {
  * @param {boolean} [args.tideLight] draw the tide-at-the-light clause on the tide and surge chips of a
  *        solar row (Pro and Admin only: the caller passes {@code !tideLocked}); the clause is the
  *        window's served {@code lightAlignment}, never computed here
- * @returns {Array<{type: string, name: string, glyph: ?string, colour: string,
+ * @returns {Array<{type: string, name: string, colour: string,
  *          where: ?string, label: string, wholeSky: boolean, bigSeas: boolean, topics: object[],
  *          places: ?object[]}>} one entry per chip; empty when the window has none
  */
@@ -284,7 +284,6 @@ export function topicsOnRow({
     chips.push({
       type,
       name: style.name,
-      glyph: style.glyph,
       colour: style.colour,
       where,
       // The visible words lead the name (WCAG 2.5.3: the name contains the label).
@@ -495,7 +494,7 @@ function runsOf(on) {
  * @returns {{days: Array<{date: string, dow: string, dayNum: string, today: boolean}>,
  *   columns: Array<{index: number, date: string, eventType: string, row: ?object,
  *   interactive: boolean, current: boolean}>, currentColumn: number,
- *   rows: Array<{type: string, name: string, glyph: ?string, colour: string,
+ *   rows: Array<{type: string, name: string, colour: string,
  *   bigSeas: boolean, on: boolean[], bars: Array<{start: number, end: number}>}>}}
  */
 export function fourDayGrid({
@@ -571,7 +570,6 @@ export function fourDayGrid({
     const row = {
       type,
       name: style.name,
-      glyph: style.glyph,
       colour: style.colour,
       bigSeas: false,
       on,

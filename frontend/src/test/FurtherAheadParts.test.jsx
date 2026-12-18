@@ -54,7 +54,7 @@ describe('FilterChips', () => {
     expect(group.getAttribute('aria-label')).toBe('Filter Further ahead by topic');
     const buttons = within(group).getAllByTestId('coming-up-chip');
     expect(buttons.map((b) => b.getAttribute('data-chip'))).toEqual(['all', 'coastal', 'air-dust']);
-    expect(buttons.map((b) => b.textContent)).toEqual(['All', '🌊Coastal', '🏜️Air & dust']);
+    expect(buttons.map((b) => b.textContent)).toEqual(['All', 'Coastal', 'Air & dust']);
   });
 
   it('presses exactly the active chip', () => {
@@ -65,14 +65,16 @@ describe('FilterChips', () => {
 
   it('gives every chip but All its dot and glyph, hidden from assistive tech', () => {
     render(<FilterChips {...chipProps()} />);
-    const [all, coastal] = screen.getAllByTestId('coming-up-chip');
+    const [all, coastal, airDust] = screen.getAllByTestId('coming-up-chip');
     // The dot is a decorative span with no test id (and the DOM may not gain one), so it is found by its class.
     expect(all.querySelector('.wf-cu-chip-dot')).toBeNull();
     expect(within(all).queryByTestId('coming-up-chip-glyph')).toBeNull();
     expect(coastal.querySelector('.wf-cu-chip-dot').getAttribute('aria-hidden')).toBe('true');
     const glyph = within(coastal).getByTestId('coming-up-chip-glyph');
     expect(glyph.getAttribute('aria-hidden')).toBe('true');
-    expect(glyph.textContent).toBe('🌊');
+    expect(glyph.textContent).toBe('');
+    expect(glyph.querySelector('[data-icon]').getAttribute('data-icon')).toBe('SPRING_TIDE');
+    expect(within(airDust).getByTestId('coming-up-chip-glyph').querySelector('[data-icon]').getAttribute('data-icon')).toBe('DUST');
   });
 
   it('draws no glyph for a chip that has none, but still its dot', () => {

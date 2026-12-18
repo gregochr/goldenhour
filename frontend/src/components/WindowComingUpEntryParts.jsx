@@ -10,7 +10,8 @@ import FamilyTile from './shared/FamilyTile.jsx';
 import ComingUpTideSparkline from './chart/ComingUpTideSparkline.jsx';
 import { rangeBarHeight } from '../utils/comingUpFeed.js';
 import { RangeAxis, RangeColumn } from './WindowComingUpRangeColumn.jsx';
-import { coincidenceLineGlyph } from '../utils/comingUpGlyphs.js';
+import { almanacIconType } from '../utils/almanacIcons.js';
+import TopicIcon from './map/TopicIcon.jsx';
 import {
   actionRoute,
   dayChipHandoff,
@@ -286,7 +287,7 @@ export function EntryRow({ entry, panelId, open, watched, onToggleOpen }) {
       aria-controls={panelId}
       onClick={onToggleOpen}
     >
-      <FamilyTile family={entry.family} />
+      <FamilyTile family={entry.family} type={entry.type} />
       <span className="wf-cu-main" data-testid="coming-up-main">
         {watched && (
           <>
@@ -313,6 +314,7 @@ export function EntryRow({ entry, panelId, open, watched, onToggleOpen }) {
 EntryRow.propTypes = {
   entry: PropTypes.shape({
     family: PropTypes.string,
+    type: PropTypes.string,
     rail: PropTypes.object.isRequired,
     title: PropTypes.string.isRequired,
     metric: PropTypes.string,
@@ -423,7 +425,7 @@ function CoincidenceBlock({ entry }) {
   return (
     <div className="wf-cu-coin" data-testid="coming-up-coincidence">
       {entry.coincidence.map((line, i) => {
-        const coinGlyph = coincidenceLineGlyph(line);
+        const coinIcon = almanacIconType(line);
         return (
           <p
             key={`${entry.id}:coin:${i}`}
@@ -432,9 +434,9 @@ function CoincidenceBlock({ entry }) {
             data-testid="coming-up-coincidence-line"
           >
             <span className="wf-cu-coin-swatch" aria-hidden="true" />
-            {coinGlyph && (
+            {coinIcon && (
               <span className="wf-cu-gi wf-cu-gi-sm" aria-hidden="true" data-testid="coming-up-coincidence-glyph">
-                {coinGlyph}
+                <TopicIcon type={coinIcon} className="wf-topic-ico-inline" />
               </span>
             )}
             <span className="wf-cu-coin-name">{line.name}</span>

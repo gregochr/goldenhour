@@ -5,15 +5,15 @@ import MapTopicChips, { MapTopicSkyLines } from '../components/map/MapTopicChips
 import { labelInNameResult } from './labelInNameCheck.js';
 
 const TIDE = {
-  type: 'KING_TIDE', name: 'King tide', glyph: '🌊', colour: '#6CC3E0',
+  type: 'KING_TIDE', name: 'King tide', colour: '#6CC3E0',
   where: '66 coastal', label: 'King tide, 66 coastal places', wholeSky: false, bigSeas: false,
 };
 const AURORA = {
-  type: 'AURORA', name: 'Aurora', glyph: '🌌', colour: '#8E86D6',
+  type: 'AURORA', name: 'Aurora', colour: '#8E86D6',
   where: 'sky-wide', label: 'Aurora, sky-wide', wholeSky: true, bigSeas: false,
 };
 const SEAS = {
-  type: 'BIG_SEAS', name: 'Big seas', glyph: null, colour: '#92D6EC',
+  type: 'BIG_SEAS', name: 'Big seas', colour: '#92D6EC',
   where: '4 structures', label: 'Big seas, 4 structures', wholeSky: false, bigSeas: true,
 };
 
@@ -229,7 +229,7 @@ describe('MapTopicChips: nothing to say', () => {
 
 describe('MapTopicChips: the visible text satisfies WCAG 2.5.3 (label in name)', () => {
   const SPRING = {
-    type: 'SPRING_TIDE', name: 'Spring tide', glyph: '🌊', colour: '#6CC3E0',
+    type: 'SPRING_TIDE', name: 'Spring tide', colour: '#6CC3E0',
     where: '3 coastal', label: 'Spring tide, HW on the light, 3 coastal places', wholeSky: false, bigSeas: false,
     light: { text: 'HW on the light', align: 'HW' },
   };

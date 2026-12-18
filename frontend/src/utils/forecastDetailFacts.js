@@ -115,12 +115,13 @@ export function mistBadgeOf(detail) {
 
 /**
  * The detail-derived badges for one window, in the popup's order: dust, inversion, valley mist,
- * bluebell, rising tide, sea state, surge. Each is {@code {key, tone, glyph, text, locked?}}; the glyph is
- * decorative and the text is the whole accessible reading.
+ * bluebell, rising tide, sea state, surge. Each is {@code {key, tone, icon?, glyph?, text, locked?}}: a topic
+ * badge carries {@code icon}, its {@code TopicIcon} type (Fell F5k); the rising-tide hazard keeps a {@code glyph}
+ * character. Both are decorative and the text is the whole accessible reading.
  *
  * @param {?object} detail the detail row, or null while it loads / after a failed fetch
  * @param {{eventType: string, isPro: boolean}} ctx the window's event and the reader's tier
- * @returns {Array<{key: string, tone: string, glyph: string, text: string, locked?: boolean}>}
+ * @returns {Array<{key: string, tone: string, icon?: string, glyph?: string, text: string, locked?: boolean}>}
  */
 export function detailBadges(detail, { eventType, isPro }) {
   if (!detail) return [];
@@ -128,17 +129,17 @@ export function detailBadges(detail, { eventType, isPro }) {
   if (isDustEnhanced(detail)) {
     badges.push(isPro
       ? {
-        key: 'dust', tone: 'amber', glyph: '🏜️',
+        key: 'dust', tone: 'amber', icon: 'DUST',
         text: 'Elevated dust (e.g. Saharan dust) — expect unusually vivid warm tones',
       }
-      : { key: 'dust', tone: 'amber', glyph: '🌫️', text: 'High aerosols' });
+      : { key: 'dust', tone: 'amber', icon: 'DUST', text: 'High aerosols' });
   }
   if (isPro && detail.inversionPotential && detail.inversionPotential !== 'NONE') {
     const strong = detail.inversionPotential === 'STRONG';
     badges.push({
       key: 'inversion',
       tone: strong ? 'violet' : 'blue',
-      glyph: '☁️',
+      icon: 'INVERSION',
       text: strong
         ? 'Strong cloud inversion — dramatic sea of clouds likely'
         : 'Moderate cloud inversion — cloud blanket below viewpoint possible',
@@ -146,18 +147,18 @@ export function detailBadges(detail, { eventType, isPro }) {
   }
   const mist = mistBadgeOf(detail);
   if (isPro && mist) {
-    badges.push({ key: 'mist', tone: mist.tone, glyph: '🌫️', text: mist.text });
+    badges.push({ key: 'mist', tone: mist.tone, icon: 'MIST', text: mist.text });
   }
   if (detail.bluebellScore != null && detail.bluebellScore >= BLUEBELL_MIN_SCORE) {
     badges.push(isPro
       ? {
         key: 'bluebell',
         tone: detail.bluebellScore >= BLUEBELL_STRONG_SCORE ? 'indigo-strong' : 'indigo',
-        glyph: '🌸',
+        icon: 'BLUEBELL',
         text: `Bluebell: ${detail.bluebellSummary ?? `${detail.bluebellScore}/5`}`,
       }
       : {
-        key: 'bluebell', tone: 'indigo', glyph: '🌸', locked: true,
+        key: 'bluebell', tone: 'indigo', icon: 'BLUEBELL', locked: true,
         text: 'Bluebell conditions — Upgrade to Pro',
       });
   }
@@ -177,7 +178,7 @@ export function detailBadges(detail, { eventType, isPro }) {
     badges.push({
       key: 'sea-state',
       tone: 'sea',
-      glyph: '🌊',
+      icon: 'BIG_SEAS',
       text: `Seas ${Number(detail.significantWaveHeightMetres).toFixed(1)} m · ${detail.seaState}`,
     });
   }
@@ -186,7 +187,7 @@ export function detailBadges(detail, { eventType, isPro }) {
     badges.push({
       key: 'surge',
       tone: 'amber',
-      glyph: '↑',
+      icon: 'STORM_SURGE',
       text: `Surge ${Number(detail.surgeTotalMetres).toFixed(1)} m above normal`,
     });
   }

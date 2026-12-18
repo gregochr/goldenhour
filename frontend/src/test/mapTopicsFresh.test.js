@@ -45,8 +45,8 @@ function gridFor(hotTopics, { events = [], scopeNames = [], ...rest } = {}) {
 }
 
 describe('mapTopics module tables', () => {
-  it('styles the Big seas chip tide-teal with no glyph, from the theme\'s palette', () => {
-    expect(mod.bigSeasStyle(DARK_PALETTE)).toEqual({ colour: '#92D6EC', glyph: null, name: 'Big seas' });
+  it('styles the Big seas chip tide-teal from the theme\'s palette', () => {
+    expect(mod.bigSeasStyle(DARK_PALETTE)).toEqual({ colour: '#92D6EC', name: 'Big seas' });
   });
 
   it('memoises the Big seas style per palette, so its identity is stable in a dependency list', () => {

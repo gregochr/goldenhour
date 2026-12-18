@@ -4,7 +4,8 @@ import WindowComingUpEntry from './WindowComingUpEntry.jsx';
 import GuideLink from './guide/GuideLink.jsx';
 import BookmarkMark from './shared/BookmarkMark.jsx';
 import { WarningFooter } from './WarningChip.jsx';
-import { CHIP_GLYPHS } from '../utils/comingUpGlyphs.js';
+import { chipIconType } from '../utils/almanacIcons.js';
+import TopicIcon from './map/TopicIcon.jsx';
 import { ALMANAC_DAYS } from '../api/almanacApi.js';
 import { entryContextOf } from './furtherAheadModel.js';
 import { DeskRow, DetailPanel, MonthBar } from './FurtherAheadSplit.jsx';
@@ -87,9 +88,9 @@ function FilterChip({
       {chip.id !== 'all' && (
         <>
           <span className="wf-cu-chip-dot" aria-hidden="true" />
-          {CHIP_GLYPHS[chip.id] && (
+          {chipIconType(chip.id) && (
             <span className="wf-cu-gi wf-cu-gi-chip" aria-hidden="true" data-testid="coming-up-chip-glyph">
-              {CHIP_GLYPHS[chip.id]}
+              <TopicIcon type={chipIconType(chip.id)} className="wf-topic-ico-inline" />
             </span>
           )}
         </>

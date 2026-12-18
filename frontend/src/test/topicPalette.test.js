@@ -22,24 +22,22 @@ describe('topicStyle', () => {
     expect(Object.keys(SWATCH_COLOR).sort()).toEqual([...TWENTY].sort());
   });
 
-  it.each(TWENTY)('%s has a real colour, glyph, name — never the fallback', (type) => {
+  it.each(TWENTY)('%s has a real colour and name — never the fallback', (type) => {
     const style = topicStyle(type);
     expect(style.colour).toBe(SWATCH_COLOR[type]);
     expect(style.colour).toMatch(/^#[0-9a-fA-F]{6}$/);
-    expect(style.glyph).not.toBe('•');
+    expect(style).not.toHaveProperty('glyph');
     expect(style.name).toBeTruthy();
     expect(style).not.toHaveProperty('shortName');
   });
 
   it('uses the names the plan gives', () => {
-    expect(topicStyle('AURORA')).toMatchObject({ name: 'Aurora', glyph: '🌌' });
-    expect(topicStyle('NLC')).toMatchObject({ name: 'NLC', glyph: '✦' });
-    expect(topicStyle('KING_TIDE')).toMatchObject({ name: 'King tide', glyph: '🌊' });
-    expect(topicStyle('SPRING_TIDE')).toMatchObject({
-      name: 'Spring tide', glyph: '🌊',
-    });
-    expect(topicStyle('INVERSION')).toMatchObject({ name: 'Inversion', glyph: '☁️' });
-    expect(topicStyle('DUST')).toMatchObject({ name: 'Dust', glyph: '🏜️' });
+    expect(topicStyle('AURORA')).toMatchObject({ name: 'Aurora' });
+    expect(topicStyle('NLC')).toMatchObject({ name: 'NLC' });
+    expect(topicStyle('KING_TIDE')).toMatchObject({ name: 'King tide' });
+    expect(topicStyle('SPRING_TIDE')).toMatchObject({ name: 'Spring tide' });
+    expect(topicStyle('INVERSION')).toMatchObject({ name: 'Inversion' });
+    expect(topicStyle('DUST')).toMatchObject({ name: 'Dust' });
     expect(topicStyle('MIST').name).toBe('Mist');
     expect(topicStyle('STORM_SURGE').name).toBe('Storm surge');
   });
@@ -56,16 +54,16 @@ describe('topicStyle', () => {
     expect(topicStyle('DUST').colour).toBe('#f97316');
   });
 
-  it('shows an unknown type with the fallback colour, a bullet and its served label', () => {
+  it('shows an unknown type with the fallback colour and its served label', () => {
     expect(topicStyle('SOLAR_HALO', 'Solar halo')).toEqual({
-      colour: DEFAULT_SWATCH_COLOR, glyph: '•', name: 'Solar halo',
+      colour: DEFAULT_SWATCH_COLOR, name: 'Solar halo',
     });
     expect(topicStyle('SOLAR_HALO').name).toBe('SOLAR_HALO');
   });
 
   it.each([null, undefined, ''])('names a topic with no type "Topic" when it has no label either (%s)', (type) => {
     expect(topicStyle(type)).toEqual({
-      colour: DEFAULT_SWATCH_COLOR, glyph: '•', name: 'Topic',
+      colour: DEFAULT_SWATCH_COLOR, name: 'Topic',
     });
   });
 
@@ -84,10 +82,9 @@ describe('the live swatch colours survive the move from comingUpHandoff', () => 
     expect(topicStyle('LUNAR_ECLIPSE').colour).toBe(topicStyle('ECLIPSE').colour);
   });
 
-  it('gives sea mist its own name, glyph, colour and chip, distinct from valley mist, and no placeNoun', () => {
+  it('gives sea mist its own name, colour and chip, distinct from valley mist, and no placeNoun', () => {
     const sea = topicStyle('SEA_MIST');
     expect(sea.name).toBe('Sea mist');
-    expect(sea.glyph).not.toBe(topicStyle('MIST').glyph);
     expect(sea.colour).not.toBe(topicStyle('MIST').colour);
     expect(sea.colour).not.toBe(DEFAULT_SWATCH_COLOR);
     expect(sea.placeNoun).toBeUndefined();
@@ -158,9 +155,7 @@ describe('FROST_MIST swatch', () => {
     expect(contrast(SWATCH_COLOR.FROST_MIST, '#0E141B')).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('has its own glyph, never the valley mist glyph, and the planned name', () => {
-    expect(topicStyle('FROST_MIST').glyph).toBe('🧊');
-    expect(topicStyle('FROST_MIST').glyph).not.toBe(topicStyle('MIST').glyph);
+  it('has the planned name', () => {
     expect(topicStyle('FROST_MIST').name).toBe('Frost and mist');
   });
 });

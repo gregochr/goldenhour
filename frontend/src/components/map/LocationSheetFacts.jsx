@@ -3,6 +3,7 @@
 /* eslint-disable jsx-a11y/no-redundant-roles */
 import React from 'react';
 import PropTypes from 'prop-types';
+import TopicIcon from './TopicIcon.jsx';
 import useForecastDetail from '../../hooks/useForecastDetail.js';
 import {
   comfortRows, detailBadges, generatedFooter,
@@ -73,7 +74,11 @@ export default function LocationSheetFacts({
               data-tone={badge.tone}
               data-locked={badge.locked ? 'true' : undefined}
             >
-              <span aria-hidden="true">{`${badge.glyph} `}</span>
+              {badge.icon ? (
+                <TopicIcon type={badge.icon} className="wf-topic-ico-inline wf-loc-fact-ico" />
+              ) : (
+                <span aria-hidden="true">{`${badge.glyph} `}</span>
+              )}
               {badge.text}
             </li>
           ))}

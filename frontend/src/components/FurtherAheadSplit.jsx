@@ -103,7 +103,7 @@ export function DeskRow({ entry, feed }) {
         aria-controls={DETAIL_PANEL_ID}
         onClick={() => feed.select(entry.id)}
       >
-        <FamilyTile family={entry.family} level={entry.warning?.level} />
+        <FamilyTile family={entry.family} type={entry.type} level={entry.warning?.level} />
         <span className="wf-cu-main" data-testid="coming-up-main">
           {watched && (
             <>
@@ -180,7 +180,7 @@ export function DetailPanel({ entry, feed }) {
       data-entry-id={entry.id}
     >
       <header className="wf-cu-dhead">
-        <FamilyTile family={entry.family} level={entry.warning?.level} size="lg" />
+        <FamilyTile family={entry.family} type={entry.type} level={entry.warning?.level} size="lg" />
         <div className="wf-cu-dhead-text">
           <h3 id={titleId} tabIndex={-1} className="wf-cu-dtitle" data-testid="further-ahead-detail-title">{entry.title}</h3>
           <p className="wf-cu-dsub"><RowDate rail={entry.rail} /></p>

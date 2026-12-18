@@ -1,6 +1,8 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import { WARNING_LEVELS } from '../../utils/warnings.js';
+import { almanacIconType } from '../../utils/almanacIcons.js';
+import TopicIcon from '../map/TopicIcon.jsx';
 
 /**
  * The seven date families the server serves on {@code ComingUpEntry.family} (Fell F5h, D12). The client never derives a
@@ -90,12 +92,17 @@ const FALLBACK_PATHS = (
  *
  * @param {object} props
  * @param {string} props.family the served family
+ * @param {string} [props.type] the served wire type; a type with a topic line icon draws it (the warning family never does)
  * @param {string} [props.level] a warning's served level (`YELLOW`, `AMBER`, `RED`), for the warning tile
  * @param {string} [props.size] `sm` (32 px, the rows) or `lg` (44 px, the detail header)
  */
-export default function FamilyTile({ family, size = 'sm', level = undefined }) {
+export default function FamilyTile({
+  family, type = undefined, size = 'sm', level = undefined,
+}) {
   const known = Object.hasOwn(ICON_PATHS, family ?? '');
   const isWarning = family === WARNING_FAMILY;
+  // The row's own type picks the icon; a type with none falls back to its family's path below (never the family icon).
+  const iconType = isWarning ? null : almanacIconType({ type });
   // A warning is filled in its official colour (the chip's own pair from utils/warnings.js, so the contrast is the style
   // guide's), handed to the stylesheet as two custom properties (an unlayered rule would beat a utility class); a level
   // this client does not know keeps the neutral chip colour.
@@ -105,26 +112,32 @@ export default function FamilyTile({ family, size = 'sm', level = undefined }) {
       className={['wf-cu-tile', `wf-cu-tile-${size}`, isWarning ? 'wf-cu-tile-warning' : ''].filter(Boolean).join(' ')}
       style={official ? { '--wf-tile-bg': official.hex, '--wf-tile-ink': official.ink } : undefined}
       data-family={known ? family : 'other'}
+      data-icon={iconType ?? undefined}
       data-testid="coming-up-tile"
       aria-hidden="true"
     >
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        focusable="false"
-      >
-        {known ? ICON_PATHS[family] : FALLBACK_PATHS}
-      </svg>
+      {iconType ? (
+        <TopicIcon type={iconType} />
+      ) : (
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          focusable="false"
+        >
+          {known ? ICON_PATHS[family] : FALLBACK_PATHS}
+        </svg>
+      )}
     </span>
   );
 }
 
 FamilyTile.propTypes = {
   family: PropTypes.string,
+  type: PropTypes.string,
   size: PropTypes.oneOf(['sm', 'lg']),
   level: PropTypes.string,
 };

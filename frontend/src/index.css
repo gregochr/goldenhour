@@ -10628,11 +10628,10 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 }
 .wf-cu-prose { color: var(--color-ink-2); }
 
-/* Topic glyphs (G4, plan §4) — beside, never instead of, a colour swatch where one exists (chips);
-   a row has no swatch element (its colour is the `data-family` border accent above) and no glyph of its own.
-   `aria-hidden` throughout — the
+/* Topic line icons (Fell F5k) — beside, never instead of, a colour swatch where one exists (chips), sized by the
+   font-size rules below (the icon is 1em, `.wf-topic-ico-inline`). `aria-hidden` throughout — the
    adjacent text already names the topic, matching the swatches' own precedent. */
-.wf-cu-gi { font-size: var(--fs-row); line-height: 1; flex: none; align-self: center; filter: saturate(.9); }
+.wf-cu-gi { font-size: var(--fs-row); line-height: 1; flex: none; align-self: center; }
 .wf-cu-gi-chip { font-size: var(--fs-meta); margin-right: 1px; }
 /* The coincidence sub-line glyph (§4.5, P3b's `.wf-cu-coin-line`) — smaller than the chip glyph's row size. */
 .wf-cu-gi.wf-cu-gi-sm { font-size: var(--fs-meta); }
@@ -12184,6 +12183,7 @@ div.wf-lane { cursor: default; }
   color: var(--color-ink-2);
   overflow-wrap: anywhere;
 }
+.wf-loc-fact-ico { margin-right: 0.3em; }
 .wf-loc-fact[data-tone='amber'] { border-color: color-mix(in srgb, var(--color-tone-amber) 45%, transparent); background: color-mix(in srgb, var(--color-tone-amber) 10%, transparent); }
 .wf-loc-fact[data-tone='violet'] { border-color: color-mix(in srgb, var(--color-tone-violet) 50%, transparent); background: color-mix(in srgb, var(--color-tone-violet-deep) 14%, transparent); }
 .wf-loc-fact[data-tone='blue'] { border-color: color-mix(in srgb, var(--color-tone-blue) 50%, transparent); background: color-mix(in srgb, var(--color-tone-blue) 14%, transparent); }

@@ -90,6 +90,42 @@ describe('detailBadges', () => {
     expect(detailBadges({ mistPotential: 'LIKELY' }, LITE)).toEqual([]);
   });
 
+  it('gives every topic badge a TopicIcon type and no emoji; only the rising-tide hazard keeps a glyph', () => {
+    const detail = {
+      aerosolOpticalDepth: 0.5,
+      inversionPotential: 'STRONG',
+      mistPotential: 'LIKELY',
+      bluebellScore: 4,
+      solarEventTime: '2026-08-14T19:41:00',
+      nextHighTideTime: '2026-08-14T20:30:00',
+      seaState: 'Slight',
+      significantWaveHeightMetres: 0.6,
+      surgeTotalMetres: 0.7,
+      surgeRiskLevel: 'HIGH',
+    };
+    const byKey = Object.fromEntries(detailBadges(detail, PRO).map((b) => [b.key, b]));
+    expect(Object.keys(byKey)).toEqual(['dust', 'inversion', 'mist', 'bluebell', 'rising-tide', 'sea-state', 'surge']);
+    expect(byKey.dust.icon).toBe('DUST');
+    expect(byKey.inversion.icon).toBe('INVERSION');
+    expect(byKey.mist.icon).toBe('MIST');
+    expect(byKey.bluebell.icon).toBe('BLUEBELL');
+    expect(byKey['sea-state'].icon).toBe('BIG_SEAS');
+    expect(byKey.surge.icon).toBe('STORM_SURGE');
+    expect(byKey['rising-tide']).toMatchObject({ glyph: '⚠️' });
+    expect(byKey['rising-tide'].icon).toBeUndefined();
+    for (const key of Object.keys(byKey).filter((k) => k !== 'rising-tide')) {
+      expect(byKey[key].glyph, key).toBeUndefined();
+    }
+  });
+
+  it('draws dust as DUST for a LITE reader too, and the locked bluebell as BLUEBELL', () => {
+    const byKey = Object.fromEntries(
+      detailBadges({ aerosolOpticalDepth: 0.5, bluebellScore: 3 }, LITE).map((b) => [b.key, b]),
+    );
+    expect(byKey.dust.icon).toBe('DUST');
+    expect(byKey.bluebell).toMatchObject({ icon: 'BLUEBELL', locked: true });
+  });
+
   it('mistBadgeOf is null for a missing detail', () => {
     expect(mistBadgeOf(null)).toBeNull();
     expect(mistBadgeOf(undefined)).toBeNull();

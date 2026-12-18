@@ -460,14 +460,32 @@ describe('WindowComingUpEntry — the opened panel: coincidence lines', () => {
     expect(screen.getByTestId('coming-up-coincidence-facts')).toHaveTextContent('Mon 26 Oct · moonrise 17:22');
   });
 
-  it('draws the line\'s glyph after the swatch, resolved by its family, aria-hidden', () => {
+  it('draws the line\'s topic icon after the swatch, resolved by its family, aria-hidden', () => {
     renderEntry({ coincidence: COINCIDENCE });
     const line = screen.getByTestId('coming-up-coincidence-line');
     const swatch = line.querySelector('.wf-cu-coin-swatch');
     const glyph = within(line).getByTestId('coming-up-coincidence-glyph');
-    expect(glyph).toHaveTextContent('☀️');
+    expect(glyph.querySelector('[data-icon]')).toHaveAttribute('data-icon', 'SUPERMOON');
+    expect(glyph).toHaveTextContent('');
     expect(glyph).toHaveAttribute('aria-hidden', 'true');
     expect(swatch.compareDocumentPosition(glyph) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('prefers the line\'s own type over its family', () => {
+    renderEntry({
+      coincidence: [{
+        family: 'sun-moon', type: 'lunar-eclipse', name: 'Lunar eclipse', factsLabel: 'today',
+      }],
+    });
+    const glyph = screen.getByTestId('coming-up-coincidence-glyph');
+    expect(glyph.querySelector('[data-icon]')).toHaveAttribute('data-icon', 'LUNAR_ECLIPSE');
+  });
+
+  it('draws the row\'s own topic icon in its tile, and keeps data-family for the tint', () => {
+    renderEntry({ family: 'coastal', type: 'king-tide' });
+    const tile = screen.getByTestId('coming-up-tile');
+    expect(tile).toHaveAttribute('data-icon', 'KING_TIDE');
+    expect(tile).toHaveAttribute('data-family', 'coastal');
   });
 
   it('draws no glyph for a line whose family resolves to nothing', () => {
