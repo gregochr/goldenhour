@@ -1,5 +1,5 @@
 /**
- * The Map tab's hot-topic chips and rings, as pure view-model helpers
+ * The Map tab's hot-topic chips and their map symbols, as pure view-model helpers
  * (docs/engineering/hot-topics-by-day-plan.md §3 M1).
  *
  * <p><b>A filter/map module, never a derivation.</b> Which topics exist, which window they belong to
@@ -25,23 +25,6 @@ import { windowKey } from './windowKeys.js';
 
 /** The pseudo-type of the Big seas chip. Not a HotTopic type: big seas is a served day, not a topic. */
 export const BIG_SEAS_TYPE = 'BIG_SEAS';
-
-/**
- * The colour a selected topic's rings take on the map surface (Fell F4b, night island). The chip is coloured for the
- * page theme; the rings paint on the map, which is dark under an aurora window even on a light page, so when the two
- * themes differ the ring takes the surface theme's swatch instead of the chip's.
- *
- * @param {?{type: string, name: string, colour: string}} chip the selected topic chip, or null
- * @param {string} surfaceTheme the theme the map surface paints in
- * @param {string} pageTheme the page theme the chip was coloured for
- * @param {function(string): object} paletteOf `paletteFor`
- * @returns {?string} the ring colour, undefined with no chip
- */
-export function topicRingColourFor(chip, surfaceTheme, pageTheme, paletteOf) {
-  if (surfaceTheme === pageTheme || !chip) return chip?.colour;
-  const surface = paletteOf(surfaceTheme);
-  return chip.type === BIG_SEAS_TYPE ? surface.topicBigSeas : topicStyle(chip.type, chip.name, surface).colour;
-}
 
 /**
  * Big seas' chip style. Tide-teal, the colour the big-seas line, its chips and the week menu's bolt
@@ -144,14 +127,14 @@ export function mapScopeNames(regionNames, on) {
 }
 
 /**
- * The places a chip rings.
+ * The places a chip marks.
  *
  * <ul>
- *   <li>A whole-sky type ({@link isWholeSkyTopic}, fail-open) returns {@code null}: no rings, the coverage list it carries is not an
+ *   <li>A whole-sky type ({@link isWholeSkyTopic}, fail-open) returns {@code null}: no symbols, the coverage list it carries is not an
  *       eligibility roster (§1.2).</li>
  *   <li>Otherwise the union of the topics' {@code locationNames}, joined byte-identically to the
  *       SCOPED ROSTER through the shared {@link spotsNamed} joiner. The roster is the scoped
- *       catalogue, <b>not</b> the label spots: a stood-down or star-floored place is still ringed
+ *       catalogue, <b>not</b> the label spots: a stood-down or star-floored place is still marked
  *       (the big-seas F2 lesson), and a name with no roster entry (a disabled place) does not join.</li>
  * </ul>
  *
@@ -163,7 +146,7 @@ export function mapScopeNames(regionNames, on) {
  * @returns {?Array<object>} the roster spots to ring, or null for a whole-sky type
  */
 export function placesFor(type, topics, roster, scopeNames) {
-  // The same fail-open rule `topicInScope` uses: an unrecognised type is sky-wide, never ringed.
+  // The same fail-open rule `topicInScope` uses: an unrecognised type is sky-wide, never marked.
   if (isWholeSkyTopic(type)) return null;
   const names = [];
   for (const topic of Array.isArray(topics) ? topics : []) {
@@ -176,7 +159,7 @@ export function placesFor(type, topics, roster, scopeNames) {
 }
 
 /**
- * The Big seas day's ringed places, joined by id: {@code structures[].locationId} to the full
+ * The Big seas day's marked places, joined by id: {@code structures[].locationId} to the full
  * roster, never to names.
  *
  * @param {?{structures?: Array<{locationId: *}>}} day the served big-seas day
@@ -243,7 +226,7 @@ function rowTopics(row, topicIndex, hotTopics) {
  * @param {?Array<object>} args.hotTopics the served {@code briefing.hotTopics}
  * @param {?Array<string>} args.scopeNames the region scope ({@link mapScopeNames})
  * @param {?object} [args.bigSeasDay] the served day when the line is in its full form, else null
- * @param {?Array<object>} [args.roster] the scoped roster rings join to
+ * @param {?Array<object>} [args.roster] the scoped roster marks join to
  * @param {?Map<*, object>} [args.locationsById] the full roster by id, for Big seas' structures
  * @param {object} args.palette the theme's palette (`paletteFor(theme)`): the chips' colours
  * @param {boolean} [args.tideLight] draw the tide-at-the-light clause on the tide and surge chips of a
@@ -317,29 +300,29 @@ export function topicsOnRow({
  * What the tab's status region says when a chip is toggled (the existing {@code map-status}; plan
  * §3 M1 forbids a new live region).
  *
- * <p>The "N ... ringed" clause is spoken ONLY when rings are actually drawn ({@code ringed}): a
+ * <p>The "N ... marked" clause is spoken ONLY when symbols are actually drawn ({@code marked}): a
  * selection that draws nothing (heat not offered, no place joined) must not claim places on the map.
- * It uses the chip's own noun: Big seas rings structures, every other located topic rings places.
+ * It uses the chip's own noun: Big seas marks structures, every other located topic marks places.
  *
  * @param {?{name: string, wholeSky: boolean, bigSeas?: boolean, places: ?Array}} chip the chip toggled
  * @param {boolean} selected whether it is now selected
- * @param {boolean} [ringed] whether rings are drawn for it
+ * @param {boolean} [marked] whether symbols are drawn for it
  * @returns {string} the sentence
  */
-export function topicAnnouncement(chip, selected, ringed = false) {
+export function topicAnnouncement(chip, selected, marked = false) {
   if (!chip) return '';
   if (!selected) return `${chip.name} cleared.`;
   if (chip.wholeSky) {
     return `${chip.name} selected. Sky-wide: every location in range sees it or none does.`;
   }
-  const count = ringed ? (chip.places?.length ?? 0) : 0;
+  const count = marked ? (chip.places?.length ?? 0) : 0;
   if (count === 0) return `${chip.name} selected.`;
   const noun = chip.bigSeas ? 'structure' : 'place';
-  return `${chip.name} selected. ${count} ${count === 1 ? noun : `${noun}s`} ringed on the map.`;
+  return `${chip.name} selected. ${count} ${count === 1 ? noun : `${noun}s`} marked on the map.`;
 }
 
 /**
- * The one-line notice a whole-sky selection prints in the chips row instead of rings (plan §3 M1,
+ * The one-line notice a whole-sky selection prints in the chips row instead of symbols (plan §3 M1,
  * Q4c): "Aurora possible \u00B7 sky-wide \u2014 every location in range sees it or none does".
  * Aurora is the one type whose name wants "possible" after it; the others read as their own name.
  *

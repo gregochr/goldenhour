@@ -6366,8 +6366,6 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 @media (forced-colors: active) {
   .wf-tch[aria-pressed='true'] { outline: 2px solid Highlight; }
 }
-/* The ring pane is a picture: it never takes a press from the map or a chip. */
-.wf-topic-rings-pane { pointer-events: none; }
 @media (max-width: 639px) {
   .wf-topics { max-width: none; }
   /* Phone only: the "where" text goes (the design's responsive table); the accessible name keeps it. */
@@ -6460,20 +6458,20 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 }
 
 /* ── Dimming while a topic is selected (hot-topics-by-day-plan §3 M1 "Dim") ─────────────────────────
-   `MapView` writes `data-topic-selected` on `.wf-map-tab`. Ordinary name chips and the pin labels step
+   `MapView` writes `data-topic-selected` on `.wf-map-tab`. Ordinary name chips step
    back to .5 and are restored on hover, keyboard focus and the selected place, the Ask fade's restore
    set (below, "Ask PhotoCast's picks on the map").
 
    ⚠️ THE OVERLAP WITH ASK'S FADE is written into the selector, not left to source order: `:not([data-ask])`
    leaves a faded chip (`data-ask='fade'`, .25) and an Ask pick (`data-ask='pick'`) to the Ask rules, so a
    chip that is both reads .25 and a pick is never dimmed whichever block comes last. Big-seas chips
-   (`.wf-bsc`) never dim - they are the ringed answer on a big-seas day. Nor does a chip for a
-   place the selected topic rings (`data-topic-ring`, written by `MapLabels` from the spot's
-   `topicRing`; topic-ring-names-plan.md): the ringed names stand out and the rest step back, while an
-   Ask fade (`data-ask='fade'`, .25) still wins on a ringed chip, since `:not([data-ask])` is untouched. Written at (0,x,0) above
+   (`.wf-bsc`) never dim - they are the marked answer on a big-seas day. Nor does a chip for a
+   place the selected topics mark (`data-topic-mark`, written by `MapLabels` from the spot's
+   `topicMarks`; topic-ring-names-plan.md, map-topics-back-plan.md T2): the marked names stand out and the rest step back, while an
+   Ask fade (`data-ask='fade'`, .25) still wins on a marked chip, since `:not([data-ask])` is untouched. Written at (0,x,0) above
    `.wf-maplab-chip[data-tide='miss']` (.72), so a coastal miss dims to .5
    too. Pinned against this stylesheet by `mapTopicDimCascade.test.jsx`. */
-.wf-map-tab[data-topic-selected] .wf-maplab-layer .wf-maplab-chip:not(.wf-bsc):not([data-ask]):not([data-topic-ring]):not([data-warn]):not([data-selected='true']):not(:hover):not(:focus-visible) {
+.wf-map-tab[data-topic-selected] .wf-maplab-layer .wf-maplab-chip:not(.wf-bsc):not([data-ask]):not([data-topic-mark]):not([data-warn]):not([data-selected='true']):not(:hover):not(:focus-visible) {
   opacity: 0.5;
   transition: opacity 0.2s;
 }
@@ -7519,6 +7517,81 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 .wf-maplab-pick[data-compact='true'] .wf-maplab-pick-r {
   display: none;
 }
+
+/* ── Hot-topic symbols (map-topics-back-plan.md T2) ───────────────────────────────────────────────────
+   One round badge per marked topic: the topic's ink line symbol on the surface, no colour (warmth keeps meaning
+   "worth going"). 18px INSIDE a placed label (leading, decorative, inside the label's own element so the placer's
+   offsetWidth measures it) and 22px ALONE for a marked place with no placed label (`.wf-topic-alone`, a button
+   that is never `.wf-maplab-chip`, so the topic dim does not touch it). On a night island the map's own surface
+   tokens apply. The outer ring is a translucent halo that lifts a lone badge off the heat field. */
+.wf-topic-badges {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+}
+.wf-topic-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--color-ink);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+.wf-topic-badge[data-size='chip'] { width: 18px; height: 18px; }
+.wf-topic-badge[data-size='alone'] {
+  width: 22px;
+  height: 22px;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-bg) 70%, transparent);
+}
+.wf-topic-badge-icon { flex: none; }
+.wf-topic-badge[data-size='chip'] .wf-topic-badge-icon { width: 12px; height: 12px; }
+.wf-topic-badge[data-size='alone'] .wf-topic-badge-icon { width: 14px; height: 14px; }
+/* A bare rank circle hides the badges: that place gets badges alone instead. */
+.wf-maplab-pick[data-compact='true'] .wf-topic-badges { display: none; }
+.wf-topic-alone {
+  position: absolute;
+  display: inline-flex;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 999px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.wf-topic-alone[data-selected='true'] .wf-topic-badge {
+  border-color: var(--color-home);
+  box-shadow: 0 0 0 2px var(--color-home);
+}
+.wf-topic-alone:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.wf-map-tab .wf-maplab-layer .wf-topic-alone[data-ask='fade'] { opacity: 0.25; transition: opacity 0.2s; }
+.wf-map-tab[data-warn-lens] .wf-maplab-layer .wf-topic-alone[data-warn='out']:not([data-selected='true']):not([data-ask]):not(:hover):not(:focus-visible) {
+  opacity: 0.5;
+}
+.wf-map-tab .wf-maplab-layer .wf-topic-alone[data-ask='fade']:hover,
+.wf-map-tab .wf-maplab-layer .wf-topic-alone[data-ask='fade']:focus-visible,
+.wf-map-tab .wf-maplab-layer .wf-topic-alone[data-ask='fade'][data-selected='true'] { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .wf-map-tab .wf-maplab-layer .wf-topic-alone[data-ask='fade'] { transition: none; }
+}
+/* The callout's topic line: one row per topic marking the place, its symbol bare (the badge is on the map). */
+.wf-place-topics {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-meta);
+  color: var(--color-ink-2);
+}
+.wf-place-topic { display: flex; align-items: center; gap: 6px; }
+.wf-place-topic-icon { flex: none; width: 14px; height: 14px; color: var(--color-ink); }
 @media (prefers-reduced-motion: reduce) {
   .wf-maplab-layer .wf-maplab-chip[data-ask='fade'] {
     transition: none;

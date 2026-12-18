@@ -42,7 +42,7 @@ import MapCanvasLayers from './map/MapCanvasLayers.jsx';
 import { useChromeTlHeight } from '../hooks/useChromeTlHeight.js';
 import { useChromeBlHeight } from '../hooks/useChromeBlHeight.js';
 import {
-  BIG_SEAS_TYPE, fourDayGrid, mapScopeNames, topicAnnouncement, topicRingColourFor, topicsOnRow,
+  BIG_SEAS_TYPE, fourDayGrid, mapScopeNames, topicAnnouncement, topicsOnRow,
 } from '../utils/mapTopics.js';
 import { buildTopicIndex } from '../utils/windowFirstTopics.js';
 import { scopeRegions } from '../utils/planOrigin.js';
@@ -119,7 +119,7 @@ import { askWindowOf } from '../utils/askMapContext.js';
 import { isNightType } from '../utils/askNights.js';
 import { NO_INSET } from '../utils/askCamera.js';
 import {
-  EMPTY_POINTS, addAskPickSpots, buildSpot, ratingForLocation, ringedSpotsFor, standGroundFor,
+  EMPTY_POINTS, addAskPickSpots, buildSpot, markedSpotsFor, marksOf, ratingForLocation, standGroundFor, topicMarksFor,
 } from '../utils/mapViewModel.js';
 import {
   bestBetArrival, doorFocusNames, doorLensPlan, doorLensScope, doorPlaceFraming, findPickLocation,
@@ -3846,8 +3846,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   }), [activeMapEvent, topicIndex, hotTopics, topicScopeNames, palette, bigSeasDay, topicRoster, locationsById,
     tideLocked]);
   const activeTopicChip = topicChips.find((chip) => chip.type === selectedTopic) ?? null;
-  // The ring paints on the map surface, so under a night island on a light page it takes the dark swatch, not the chip's.
-  const topicRingColour = topicRingColourFor(activeTopicChip, mapSurfaceTheme, theme, paletteFor);
   // The four-day strip (M2): desktop and tablet; the phone shows the same grid in the peek sheet (M4). Built from the same index and
   // scope as the chips, never from `row.badges`; no rows means no strip.
   // The clock the Big seas test reads is the one `bigSeasFor` reads (`appNow()`), re-evaluated each minute
@@ -3937,7 +3935,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     // `pickTopicFromStrip` is re-made each render; the nonce, the landed row and the chips are the triggers.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planHandoff?.nonce, activeMapEvent, topicChips, eventType, hotTopics, topicRoster]);
-  const hwRingsOn = heatOffered;
+  const symbolsAvailable = heatOffered;
   useEffect(() => {
     if (!onHighWaterRow) {
       hwArrivedRef.current = null;
@@ -3957,12 +3955,12 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     if (replaced) {
       // Another topic was selected and is not on this row: say what replaced it, appended to any "Window
       // moved to ..." sentence the strip parked (spoken by the effect above, earlier in this commit).
-      const n = hwRingsOn ? (topicChips.find((c) => c.type === BIG_SEAS_TYPE)?.places?.length ?? 0) : 0;
+      const n = symbolsAvailable ? (topicChips.find((c) => c.type === BIG_SEAS_TYPE)?.places?.length ?? 0) : 0;
       const sentence = n > 0
         ? `Big seas selected: ${n} ${n === 1 ? 'structure' : 'structures'} ringed.` : 'Big seas selected.';
       setTopicAnnounce((cur) => (cur ? `${cur} ${sentence}` : sentence));
     }
-  }, [onHighWaterRow, topicRowId, selectedTopic, hwRingsOn, topicChips]);
+  }, [onHighWaterRow, topicRowId, selectedTopic, symbolsAvailable, topicChips]);
   // The row's expiry needs its own transition. Once `windowEnd` passes (or a poll serves a different lead and
   // the row is dropped), `buildMapEvents` merely stops emitting the row; nothing changes the stored
   // `eventType`, which would stay HIGH_WATER with no row (`activeEvIndex === -1`, no active window). So the
@@ -4057,31 +4055,38 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     const timer = setTimeout(() => setTopicAnnounce(''), TOPIC_ANNOUNCE_MS);
     return () => clearTimeout(timer);
   }, [topicAnnounce]);
-  // Rings can only be drawn on a Heat map; a whole-sky or place-less topic draws none.
-  const ringsAvailable = heatOffered;
-  const topicRingPlaces = ringsAvailable ? (activeTopicChip?.places ?? null) : null;
-  const topicRingsDrawn = (topicRingPlaces?.length ?? 0) > 0;
-  // ── The ringed places' names (topic-ring-names-plan.md) ───────────────────────────────────────────
-  // What `MapLabels` draws from while a hot topic's rings are up: `labelSpots` with each
-  // ringed place marked `topicRing` (offered first by `chipCandidates`, exempt from `omitUnrated`, not
-  // dimmed), plus a spot APPENDED for each ringed place the reader's filters dropped (stand-down, star
-  // floor, subject chips, drive filter ...), because the ring itself is drawn past those filters and a
-  // ring with no name does not say where to go. Appended spots carry `topicRingAdded` so the region labels
-  // ignore them. Identity is id first, name second, and a place is "already there" if EITHER its id or its
-  // name is (every downstream key is the name). The catalogue row feeds `spotOf` (a heat roster entry
-  // lacks `lon` and `tideType`); no row or no finite coordinates, no spot. Nothing else reads this list:
-  // the tide strip, counts, Ask and the big-seas suppression keep `labelSpots`. Big seas is excluded:
-  // its structures are already named by the big-seas chips. With nothing to ring this IS `labelSpots`
-  // (same reference, so nothing downstream re-runs).
-  const ringedChipSpots = useMemo(() => {
-    if (!topicRingsDrawn || activeTopicChip?.type === BIG_SEAS_TYPE) return labelSpots;
-    return ringedSpotsFor({ labelSpots, topicRingPlaces, locationsById, locations, spotOf });
-  }, [topicRingsDrawn, activeTopicChip, topicRingPlaces, labelSpots, locationsById, locations, spotOf]);
+  // Symbols can only be drawn on a Heat map; a whole-sky or place-less topic marks no place. In T2 the selection is
+  // one topic or none; the marks are the UNION over `selectedTopicTypes`, so T3 only widens the input.
+  const selectedTopicTypes = useMemo(
+    () => (symbolsAvailable && selectedTopic != null ? [selectedTopic] : []),
+    [symbolsAvailable, selectedTopic],
+  );
+  const topicMarks = useMemo(() => topicMarksFor(topicChips, selectedTopicTypes), [topicChips, selectedTopicTypes]);
+  const topicMarksDrawn = topicMarks.size > 0;
+  // The selected place's topics, for the callout's topic line (empty when none).
+  const selectedPlaceMarks = marksOf(topicMarks, locationsById, selectedLoc);
+  // ── The marked places' names (topic-ring-names-plan.md, map-topics-back-plan.md T2) ───────────────────────────
+  // What `MapLabels` draws from while a hot topic's symbols are up: `labelSpots` with each marked place carrying
+  // `topicMarks` (offered first by `chipCandidates`, exempt from `omitUnrated`, not dimmed), plus a spot APPENDED
+  // for each marked place the reader's filters dropped (stand-down, star floor, subject chips, drive filter ...),
+  // because the symbol is drawn past those filters and a symbol with no name does not say where to go. Appended
+  // spots carry `topicMarkAdded` so the region labels ignore them. Identity is id first, name second, and a place is
+  // "already there" if EITHER its id or its name is (every downstream key is the name). The catalogue row feeds
+  // `spotOf` (a heat roster entry lacks `lon` and `tideType`); no row or no finite coordinates, no spot. Nothing
+  // else reads this list: the tide strip, counts, Ask and the big-seas suppression keep `labelSpots`. Big seas'
+  // structures are marked where they already are but never appended: the big-seas chips name them. With nothing
+  // marked this IS `labelSpots` (same reference, so nothing downstream re-runs).
+  const markedChipSpots = useMemo(
+    () => markedSpotsFor({
+      labelSpots, marks: topicMarks, locationsById, locations, spotOf,
+    }),
+    [topicMarks, labelSpots, locationsById, locations, spotOf],
+  );
   // The places inside a picked-out warning carry `warnIn`, so `chipCandidates` offers every one in view outside the
-  // label budget (as it offers a ringed place), instead of spending the budget on faded places (section 16.6).
+  // label budget (as it offers a marked place), instead of spending the budget on faded places (section 16.6).
   const chipSpots = useMemo(() => (warnCovered
-    ? ringedChipSpots.map((spot) => (warnCovered.has(spot.name) ? { ...spot, warnIn: true } : spot))
-    : ringedChipSpots), [ringedChipSpots, warnCovered]);
+    ? markedChipSpots.map((spot) => (warnCovered.has(spot.name) ? { ...spot, warnIn: true } : spot))
+    : markedChipSpots), [markedChipSpots, warnCovered]);
   /** Toggles a chip: pressing the selected one clears it. The outcome goes to the status region. */
   function toggleTopic(type, opener = null) {
     // A LITE tide type never reaches `setSelectedTopic`: its door opens the upsell instead.
@@ -4095,7 +4100,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     hwAutoTopicRef.current = false;
     spendTopicDoor();
     setSelectedTopic(next);
-    setTopicAnnounce(topicAnnouncement(chip, next != null, ringsAvailable && (chip?.places?.length ?? 0) > 0));
+    setTopicAnnounce(topicAnnouncement(chip, next != null, symbolsAvailable && (chip?.places?.length ?? 0) > 0));
   }
   /**
    * A press on the four-day strip that selects a topic (a bar, or a label whose topic is not on this
@@ -4125,7 +4130,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       selectEvRow(row);
     }
     const chip = topicChips.find((c) => c.type === type);
-    setTopicAnnounce(topicAnnouncement(chip, true, ringsAvailable && (chip?.places?.length ?? 0) > 0));
+    setTopicAnnounce(topicAnnouncement(chip, true, symbolsAvailable && (chip?.places?.length ?? 0) > 0));
   }
   /** The big-seas line's jump from inside the pull-down: the same move, the pull-down closes, focus to the pill. */
   function selectEvFromPulldown(row) {
@@ -5329,12 +5334,12 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     target?.focus({ preventScroll: true });
   }
 
-  /** The visible selected chip, label or pin, or null. */
+  /** The visible selected chip, label or badges alone, or null. */
   function selectionFocusTarget() {
     // Only a VISIBLE match: a label the placer has hidden (`display: none`, or still off-screen
     // measuring) is not focusable, and focusing it would drop focus to <body>.
     const origin = [...(mapPaneRef.current?.querySelectorAll(
-      '[data-testid="map-label-chip"][data-selected="true"], [data-testid="map-label-stood"][data-selected="true"], [data-testid="map-pin"][data-selected="true"]',
+      '[data-testid="map-label-chip"][data-selected="true"], [data-testid="map-label-stood"][data-selected="true"], [data-testid="map-topic-alone"][data-selected="true"]',
     ) ?? [])].find((el) => el.style.display !== 'none' && el.style.visibility !== 'hidden');
     return origin instanceof HTMLElement && origin.isConnected ? origin : null;
   }
@@ -5860,8 +5865,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       // query needs to hide Leaflet's OWN zoom control (a real `.leaflet-control-zoom` DOM node
       // this component never renders itself, so there is no React-owned element to gate).
       className="flex flex-col flex-1 min-h-0 wf-map-tab"
-      // While a hot topic is selected the ordinary name chips and pin labels step back (index.css).
-      data-topic-selected={topicRingsDrawn ? 'true' : undefined}
+      // While a hot topic is selected the ordinary name chips step back (index.css).
+      data-topic-selected={topicMarksDrawn ? 'true' : undefined}
       // A Met Office warning's places are picked out: every chip outside it fades (index.css, the warning lens).
       data-warn-lens={warnCovered ? 'true' : undefined}
       // The docked place panel is open: index.css moves the right-hand controls by `--wf-place-w` while it is.
@@ -5984,11 +5989,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               warnRegions: warnRegionLines,
               peekTarget,
             }}
-            topicRings={{
-              drawn: topicRingsDrawn,
-              places: topicRingPlaces,
-              colour: topicRingColour,
-            }}
             camera={{
               flyTarget,
               stampOwnCameraMove,
@@ -6071,6 +6071,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               travelRanges,
               date,
               bigSeasSelection,
+              topicMarks: selectedPlaceMarks,
               selectEvRow,
               handleOpenLocationSheet,
               stackNode,

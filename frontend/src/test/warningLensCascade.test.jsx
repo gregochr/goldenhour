@@ -166,7 +166,7 @@ describe('what the fade can never reach', () => {
   it('every rule that fades on data-warn is scoped under the label layer\'s chips, so a WarningChip never matches', () => {
     const rules = sliceRules('data-warn').filter((r) => r.includes('data-warn-lens'));
     expect(rules.length).toBeGreaterThan(0);
-    for (const rule of rules) expect(rule).toContain('.wf-maplab-layer .wf-maplab-chip');
+    for (const rule of rules) expect(rule).toMatch(/\.wf-maplab-layer \.(wf-maplab-chip|wf-topic-alone)/);
   });
 
   it('a WarningChip, even one carrying data-warn inside the lens pane, is untouched', () => {

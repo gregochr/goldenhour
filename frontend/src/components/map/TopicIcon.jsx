@@ -35,7 +35,7 @@ const ICONS = {
   ),
   BLUEBELL: <path d="M3 14.5C4 8 7 4.5 11 3.5M8.8 8c0-2 .9-3.6 2.2-3.6s2.2 1.6 2.2 3.6l.9 1.4H7.9Z" />,
   wave: <path d="M1.5 8c2.2-4 4.4-4 6.5 0s4.3 4 6.5 0M4 13h8" />,
-  STORM_SURGE: <path d="M1.5 13c1.6-2 3.2-2 4.8 0s3.2 2 4.8 0 2.4-1.3 3.4-.8M8 9V2M5 5l3-3 3 3" />,
+  STORM_SURGE: <path d="M1.5 13.5c2.6 0 4.2-1.4 4.8-4C6.9 6.6 7.4 3.8 9.8 2.8c2.6-1.1 5.2.4 5 2.9-.2 1.8-1.9 2.6-3.2 1.9M8.8 13.5h5.7" />,
   BIG_SEAS: <path d={BOLT_PATH} transform="translate(3 1)" fill="currentColor" stroke="none" />,
   AURORA: <path d="M8 1.5 9.4 6.6 14.5 8 9.4 9.4 8 14.5 6.6 9.4 1.5 8 6.6 6.6Z" />,
   NLC: <path d="M8 2 9 5.5 12.5 6.5 9 7.5 8 11 7 7.5 3.5 6.5 7 5.5ZM2 14c3.5-2 8.5-2 12 0" />,

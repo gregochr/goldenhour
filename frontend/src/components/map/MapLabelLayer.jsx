@@ -4,8 +4,10 @@ import {
   HomeLabel, RegionLabel, RingLabel, StoodLabel,
 } from './MapLabelItems.jsx';
 import { LocationChip } from './MapLabelChips.jsx';
+import { TopicBadgesAlone } from './MapTopicSymbols.jsx';
+import { rankOnPress } from '../../utils/askPickChip.js';
 import {
-  inDomOrder, isBookmarked, labelBoxStyle, regionWarns, storeRef, tipPlaceLine, tipRatingLine, tipTideLine, warnOf,
+  aloneBadgeModel, inDomOrder, isBookmarked, labelBoxStyle, regionWarns, storeRef, tipPlaceLine, tipRatingLine, tipTideLine, warnOf,
 } from '../../utils/mapLabelLayout.js';
 
 /**
@@ -75,6 +77,44 @@ function renderChip(entry, view) {
 }
 
 /**
+ * One marked place's badges alone, for a place the placement pass gave no label: the placed box is its position, and
+ * its press is exactly the place's chip press (a pick's press chooses the pick's card; any other selects the place).
+ *
+ * @param {object} entry a {@code frame.marked} entry
+ * @param {object} view the per-render values every label reads (see {@code MapLabelLayer})
+ * @returns {?import('react').ReactElement} the badges, or null when the place carries a placed label
+ */
+function aloneBadges(entry, view) {
+  const { spot } = entry;
+  const box = view.boxFor(`topic:${spot.name}`);
+  if (!box) return null;
+  const model = aloneBadgeModel({
+    spot, selectedName: view.selectedName, askActive: view.askActive, warnCovered: view.warnCovered,
+  });
+  const press = view.press(spot.name);
+  return (
+    <TopicBadgesAlone
+      key={`topic:${spot.name}`}
+      marks={spot.topicMarks}
+      placeName={spot.name}
+      ariaLabel={model.ariaLabel}
+      style={view.styleFor(`topic:${spot.name}`)}
+      dataAsk={model.dataAsk}
+      dataWarn={model.dataWarn}
+      dataSelected={model.dataSelected}
+      onPress={(pressEvent) => {
+        // Focuses itself first, as a chip does: macOS and iOS Safari do not focus a tapped <button>.
+        pressEvent.currentTarget.focus({ preventScroll: true });
+        if (spot.askPick && view.onSelectAskPick) {
+          view.tip.hideTip();
+          view.onSelectAskPick(rankOnPress(spot.askPick));
+        } else press();
+      }}
+    />
+  );
+}
+
+/**
  * The label layer's content (code-quality-plan.md §4.1): every label of a frame, in the order the DOM has
  * always carried them — home, rings, regions, the chips (Ask picks first, then big-seas chips, then the rest),
  * then the stood-down places. The root `div` stays in `MapLabels`, which portals it into the Leaflet pane; this
@@ -135,6 +175,9 @@ export default function MapLabelLayer(props) {
         />
       ))}
 
+      {/* Badges alone come BEFORE the chips in the DOM: where a forced group overlaps a chip, the chip wins the pointer. */}
+      {(frame.marked ?? []).map((entry) => aloneBadges(entry, view))}
+
       {inDomOrder([...frame.chips, ...frame.fallbackChips], frame.bigSeasItems).map((entry) => renderChip(entry, view))}
 
       {frame.stood.map(({ place }) => (
@@ -163,6 +206,7 @@ MapLabelLayer.propTypes = {
     fallbackChips: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
     bigSeasItems: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
     stood: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
+    marked: PropTypes.arrayOf(PropTypes.shape({})),
     tiny: PropTypes.bool,
   }).isRequired,
   isMeasured: PropTypes.bool.isRequired,

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
-  buildLabelFrame, chromeRootOf, favouritesStarKey, forcedDot, inDomOrder, inViewNameSets, isBookmarked,
+  aloneBadgeModel, buildLabelFrame, chromeRootOf, favouritesStarKey, forcedBox, forcedDot, inDomOrder, inViewNameSets,
+  isBookmarked, topicAloneSize, topicNamesOf, TOPIC_ALONE_NUDGES,
   labelBoxStyle, labelProps, OUTSIDE_PICKS_WORDS, pickChipModel, placeChipModel, regionLabelModel, regionWarns,
   ringRadii, storeRef, stoodLabelText, tipPlaceLine, tipRatingLine, tipTideLine, visibleSpots, warnName, warnOf,
 } from '../utils/mapLabelLayout.js';
@@ -21,7 +22,7 @@ describe('visibleSpots', () => {
   const unrated = spot('Unrated', { rating: null });
   const nan = spot('Nan', { rating: NaN });
   const pick = spot('Pick', { rating: null, askPick: { rank: 1 } });
-  const ringed = spot('Ringed', { rating: undefined, topicRing: true });
+  const ringed = spot('Marked', { rating: undefined, topicMarks: [{ type: 'MIST', name: 'Mist' }] });
   const all = [rated, zero, unrated, nan, pick, ringed];
 
   it('returns the very same array when unrated spots are kept', () => {
@@ -246,7 +247,7 @@ describe('buildLabelFrame', () => {
 
   it('keeps a topic ring appended place out of the region labels', () => {
     const appended = spot('Appended', {
-      lat: 51, lng: -2, rid: 'R3', rating: 5, topicRing: true, topicRingAdded: true,
+      lat: 51, lng: -2, rid: 'R3', rating: 5, topicMarks: [{ type: 'MIST', name: 'Mist' }], topicMarkAdded: true,
     });
     const frame = buildLabelFrame({ ...base, spots: [A, B, appended] });
     expect(frame.regionItems.map((it) => it.key)).toEqual(['region:R1', 'region:R2']);
@@ -300,7 +301,7 @@ describe('buildLabelFrame', () => {
     it('spends only what the ordinary chips left of the 43-label budget at zoom 12', () => {
       // 2 ordinary chips, a topic-ringed place and a warning-covered place that do not spend the budget.
       const extra = [
-        spot('Ringed', { rid: 'R3', topicRing: true }),
+        spot('Marked', { rid: 'R3', topicMarks: [{ type: 'MIST', name: 'Mist' }] }),
         spot('Covered', { rid: 'R4', warnIn: true }),
       ];
       const frame = buildLabelFrame({ ...at12, spots: [A, B, ...extra], stoodPlaces: many(60) });
@@ -427,7 +428,7 @@ describe('placeChipModel', () => {
       dataSelected: undefined,
       dataGated: undefined,
       dataTide: undefined,
-      dataTopicRing: undefined,
+      dataTopicMark: undefined,
       dataAsk: undefined,
       dataWarn: undefined,
     });
@@ -484,10 +485,10 @@ describe('placeChipModel', () => {
     expect(model(spot('Far', { gated: true, myRating: 4 })).ariaLabel).toBe('Far, outside your sub-regions');
   });
 
-  it('marks the selection, a topic ring and the answer fading the others', () => {
-    const m = model(spot('Sel', { topicRing: true }), { selectedName: 'Sel', askActive: true });
+  it('marks the selection, the topics marking it and the answer fading the others', () => {
+    const m = model(spot('Sel', { topicMarks: [{ type: 'MIST', name: 'Mist' }] }), { selectedName: 'Sel', askActive: true });
     expect(m.dataSelected).toBe('true');
-    expect(m.dataTopicRing).toBe('true');
+    expect(m.dataTopicMark).toBe('true');
     expect(m.dataAsk).toBe('fade');
     expect(model(spot('Sel'), { selectedName: 'Other' }).dataSelected).toBeUndefined();
   });
@@ -515,7 +516,7 @@ describe('pickChipModel', () => {
       dataAskRanks: undefined,
       dataMulti: undefined,
       dataAskSelected: undefined,
-      dataTopicRing: undefined,
+      dataTopicMark: undefined,
       dataWarn: undefined,
       dataSelected: undefined,
       ariaCurrent: undefined,
@@ -529,11 +530,11 @@ describe('pickChipModel', () => {
   });
 
   it('marks the chosen pick, the selection and a topic ring', () => {
-    const m = model(spot('Whitby', { topicRing: true, askPick: pick({ selected: true }) }), { selectedName: 'Whitby' });
+    const m = model(spot('Whitby', { topicMarks: [{ type: 'MIST', name: 'Mist' }], askPick: pick({ selected: true }) }), { selectedName: 'Whitby' });
     expect(m.dataAskSelected).toBe('true');
     expect(m.ariaCurrent).toBe('true');
     expect(m.dataSelected).toBe('true');
-    expect(m.dataTopicRing).toBe('true');
+    expect(m.dataTopicMark).toBe('true');
   });
 
   it('carries the warning lens and the faded name', () => {
@@ -773,5 +774,135 @@ describe('chromeRootOf', () => {
     expect(chromeRootOf({})).toBeNull();
     expect(chromeRootOf({ getContainer: () => null })).toBeNull();
     expect(chromeRootOf({ getContainer: () => document.createElement('div') })).toBeNull();
+  });
+});
+
+describe('the hot-topic symbols (map-topics-back-plan.md T2)', () => {
+  const MIST = { type: 'MIST', name: 'Mist', where: null };
+  const SNOW = { type: 'SNOW_FRESH', name: 'Fresh snow', where: '12 places' };
+  const SEAS = { type: 'BIG_SEAS', name: 'Big seas', where: '1 structure' };
+  const toPoint = ([lat, lng]) => ({ x: (lng + 3) * 100, y: (56 - lat) * 100 });
+  const base = {
+    width: 800,
+    height: 500,
+    zoom: 12,
+    spots: [],
+    selectedName: null,
+    bigSeasChips: NO_BIG_SEAS_CHIPS,
+    standRegions: [],
+    homeCoords: null,
+    rings: false,
+    reachMeasured: false,
+    toPoint,
+    getBounds: null,
+    pxPerKm: () => 2,
+    stoodPlaces: [],
+    warnCovered: null,
+  };
+
+  it('sizes badges alone by arithmetic: 22px each and 2px between', () => {
+    expect(topicAloneSize(1)).toEqual({ w: 22, h: 22 });
+    expect(topicAloneSize(2)).toEqual({ w: 46, h: 22 });
+    expect(topicAloneSize(3)).toEqual({ w: 70, h: 22 });
+    expect(TOPIC_ALONE_NUDGES).toEqual([0, -14, 14, -24, 24]);
+  });
+
+  it('names the topics, comma-joined, and nothing for none', () => {
+    expect(topicNamesOf([SNOW, MIST])).toBe('Fresh snow, Mist');
+    expect(topicNamesOf([])).toBe('');
+    expect(topicNamesOf(null)).toBe('');
+  });
+
+  it('puts a box of any size on its own centre, clamped into the frame, or nothing outside it', () => {
+    expect(forcedBox(400, 250, { w: 46, h: 22 }, 800, 500)).toEqual({
+      x: 377, y: 239, w: 46, h: 22,
+    });
+    expect(forcedBox(5, 5, { w: 46, h: 22 }, 800, 500)).toEqual({
+      x: 1, y: 1, w: 46, h: 22,
+    });
+    expect(forcedBox(799, 499, { w: 46, h: 22 }, 800, 500)).toEqual({
+      x: 753, y: 477, w: 46, h: 22,
+    });
+    expect(forcedBox(900, 250, { w: 46, h: 22 }, 800, 500)).toBeNull();
+    expect(forcedBox(0, 250, { w: 46, h: 22 }, 800, 500)).toBeNull();
+  });
+
+  it('writes the topic names into a chip\'s accessible name after the clauses and before the warning suffix', () => {
+    const marked = spot('Castlerigg', { rating: 3, topicMarks: [SNOW, MIST] });
+    expect(placeChipModel({ spot: marked, selectedName: null, askActive: false, warnCovered: null }).ariaLabel)
+      .toBe('Castlerigg, 3 star, Fresh snow, Mist');
+    expect(placeChipModel({
+      spot: marked, selectedName: null, askActive: false, warnCovered: new Set(['Elsewhere']),
+    }).ariaLabel).toBe('Castlerigg, 3 star, Fresh snow, Mist, not in this warning');
+    expect(placeChipModel({
+      spot: spot('Far', { gated: true, topicMarks: [MIST] }), selectedName: null, askActive: false, warnCovered: null,
+    }).ariaLabel).toBe('Far, outside your sub-regions, Mist');
+    expect(placeChipModel({
+      spot: spot('Plain', { rating: 2 }), selectedName: null, askActive: false, warnCovered: null,
+    }).ariaLabel).toBe('Plain, 2 star');
+  });
+
+  it('keeps an Ask pick chip\'s name the card\'s own', () => {
+    const pickSpot = spot('Whitby', { askPick: { label: 'Pick 1', rank: 1 }, topicMarks: [MIST] });
+    expect(pickChipModel({ spot: pickSpot, selectedName: null, warnCovered: null }).ariaLabel).toBe('Pick 1');
+  });
+
+  it('models badges alone: the place and its topics, the fade, the warning lens and the selection', () => {
+    const lost = spot('Lost', { topicMarks: [SNOW, MIST] });
+    expect(aloneBadgeModel({
+      spot: lost, selectedName: 'Lost', askActive: true, warnCovered: new Set(['Lost']),
+    })).toEqual({
+      ariaLabel: 'Lost, Fresh snow, Mist', dataAsk: 'fade', dataWarn: 'in', dataSelected: 'true',
+    });
+    expect(aloneBadgeModel({
+      spot: lost, selectedName: null, askActive: false, warnCovered: new Set(['Other']),
+    })).toEqual({
+      ariaLabel: 'Lost, Fresh snow, Mist, not in this warning',
+      dataAsk: undefined,
+      dataWarn: 'out',
+      dataSelected: undefined,
+    });
+  });
+
+  it('never fades a pick\'s badges alone', () => {
+    const pickSpot = spot('P', { askPick: { rank: 1 }, topicMarks: [MIST] });
+    expect(aloneBadgeModel({
+      spot: pickSpot, selectedName: null, askActive: true, warnCovered: null,
+    }).dataAsk).toBeUndefined();
+  });
+
+  it('lists the marked places in view on the frame, with their points, and none when nothing is marked', () => {
+    const marked = spot('M', { lat: 55, lng: -1, topicMarks: [MIST] });
+    const plain = spot('P', { lat: 54, lng: -1 });
+    const frame = buildLabelFrame({ ...base, spots: [marked, plain] });
+    expect(frame.marked).toEqual([{ spot: marked, x: 200, y: 100 }]);
+    expect(buildLabelFrame({ ...base, spots: [plain] }).marked).toEqual([]);
+  });
+
+  it('leaves a marked place out of the list when it is outside the viewport', () => {
+    const marked = spot('M', { lat: 55, lng: -1, topicMarks: [MIST] });
+    const out = buildLabelFrame({ ...base, spots: [marked], getBounds: () => ({ contains: () => false }) });
+    expect(out.marked).toEqual([]);
+    const inside = buildLabelFrame({ ...base, spots: [marked], getBounds: () => ({ contains: () => true }) });
+    expect(inside.marked).toHaveLength(1);
+  });
+
+  it('carries a big-seas chip\'s place\'s marks on its item, and none when the place is unmarked', () => {
+    const chips = [
+      {
+        key: 'bs:1', locationId: 1, name: 'Pier', label: 'Pier', lat: 55, lng: -1, heightM: 4, ringed: false,
+      },
+      {
+        key: 'bs:2', locationId: 2, name: 'Jetty', label: 'Jetty', lat: 54, lng: -1, heightM: 4, ringed: false,
+      },
+    ];
+    const frame = buildLabelFrame({
+      ...base,
+      spots: [spot('Pier', { lat: 55, lng: -1, topicMarks: [SEAS, MIST] }), spot('Jetty', { lat: 54, lng: -1 })],
+      bigSeasChips: chips,
+    });
+    expect(frame.bigSeasItems.map((it) => [it.name, it.topicMarks])).toEqual([
+      ['Pier', [SEAS, MIST]], ['Jetty', undefined],
+    ]);
   });
 });

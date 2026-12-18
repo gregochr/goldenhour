@@ -282,9 +282,9 @@ export function ringLabelItems({
  * below the rest (plan §3 T4 item 3, "dimmed, not dropped" applied to the label budget itself). The
  * best-in-region candidate for EVERY region is always included, from the FULL {@code spots} list,
  * not the in-view subset — "a named region always contains a named destination." The in-view
- * subset is then capped at {@link chipBudget}. In-view spots carrying {@code topicRing} (the places a
- * selected hot topic rings) come after the region guarantee and before that cap, all of them, outside
- * the budget; the order overall is Ask picks, the selected location, region bests, ringed spots, then
+ * subset is then capped at {@link chipBudget}. In-view spots carrying {@code topicMarks} (the places a
+ * selected hot topic marks) come after the region guarantee and before that cap, all of them, outside
+ * the budget; the order overall is Ask picks, the selected location, region bests, marked spots, then
  * the budgeted rest. Identity is the location NAME (this catalogue's
  * stable join key — {@code utils/heatSpots.js}'s own convention), so a duplicate spot object can
  * never appear twice.
@@ -335,16 +335,16 @@ export function chipCandidates({
     shown.push(spot);
   };
   for (const spot of bestPerRegion.values()) addUnique(spot);
-  // ⚠️ The places a selected hot topic rings (topic-ring-names-plan.md §5 A1): every one IN VIEW is
+  // ⚠️ The places the selected hot topics mark (topic-ring-names-plan.md §5 A1): every one IN VIEW is
   // offered, after the region guarantee above and ahead of the ordinary budget, and does not spend that
-  // budget (the ordinary slice below skips them). An out-of-view ringed place is not offered; the
+  // budget (the ordinary slice below skips them). An out-of-view marked place is not offered; the
   // placer's collision pass still arbitrates, so a crowd names what fits and zooming in names the rest.
-  for (const spot of inView) if (spot.topicRing) addUnique(spot);
+  for (const spot of inView) if (spot.topicMarks) addUnique(spot);
   // ⚠️ The places inside a picked-out warning (`warnIn`, weather-warnings-plan.md section 16.6) are offered exactly as
-  // the ringed ones are: every one in view, outside the budget, which the ordinary slice below does not spend on them.
+  // the marked ones are: every one in view, outside the budget, which the ordinary slice below does not spend on them.
   // Without this a low-rated covered place would have no chip to stand out and the budget would go to faded ones.
   for (const spot of inView) if (spot.warnIn) addUnique(spot);
-  for (const spot of inView.filter((s) => !s.topicRing && !s.warnIn).slice(0, budget)) addUnique(spot);
+  for (const spot of inView.filter((s) => !s.topicMarks && !s.warnIn).slice(0, budget)) addUnique(spot);
 
   if (selectedName != null) {
     const idx = shown.findIndex((s) => s.name === selectedName);
@@ -444,11 +444,16 @@ export function stoodPlaceCandidates({
  * @param {Array<{x: number, y: number, w: number, h: number}>} [obstacles] pre-seeded boxes (the
  *        live chrome rects, {@code utils/labelPlacement.js}'s {@code seedObstacles}) — never
  *        mutated
+ * @param {object} [options]
+ * @param {number[]} [options.dy] the vertical ladder to walk; defaults to {@link MAP_NUDGES}. {@code dx} is always
+ *        {@link mapDxOffsets} unless {@code options.dx} says otherwise (badges alone pass a ladder and no dx)
+ * @param {Function} [options.dx] {@code (w) => number[]}; defaults to {@link mapDxOffsets}
  * @returns {Map<string, {x: number, y: number, w: number, h: number}>} placed boxes, keyed by each
  *          item's own {@code key}. An item with no entry here was dropped — never stacked, never
  *          shrunk (README: "an unreadable name is worse than a missing one").
  */
-export function placeLabelPass(items, frameWidth, frameHeight, obstacles = []) {
+export function placeLabelPass(items, frameWidth, frameHeight, obstacles = [], options = {}) {
+  const { dy = MAP_NUDGES, dx = mapDxOffsets } = options;
   // P4c (performance review F18): one copy per pass, pushed into, instead of a spread per placement.
   // The caller's `obstacles` is reused after the pass (MapLabels' compact-dot fallback) and never mutated.
   const boxes = [...obstacles];
@@ -460,7 +465,7 @@ export function placeLabelPass(items, frameWidth, frameHeight, obstacles = []) {
       boxes,
       frameWidth,
       frameHeight,
-      { dy: MAP_NUDGES, dx: mapDxOffsets },
+      { dy, dx },
     );
     if (box) {
       boxes.push(box);

@@ -274,6 +274,16 @@ describe('MapPlacePanel, the verdict line (K3, section 6 #5)', () => {
     expect(screen.getByTestId('map-callout-when')).toHaveTextContent('astro tonight');
   });
 
+  it('names the hot topics marking the place, one line each, and prints none for an unmarked place', async () => {
+    await mount({ topicMarks: [{ type: 'KING_TIDE', name: 'King tide', where: '3 coastal' }] });
+    expect(screen.getByTestId('map-place-marks')).toHaveTextContent('King tide · 3 coastal');
+  });
+
+  it('prints no topic line when no selected topic marks the place', async () => {
+    await mount({});
+    expect(screen.queryByTestId('map-place-marks')).toBeNull();
+  });
+
   it('an aurora window keeps its level colour hook', async () => {
     const aurora = {
       id: `aur:${TODAY}:AURORA`, kind: 'aur', eventType: 'AURORA', date: TODAY, label: 'Tonight', dayLabel: 'Tonight', badges: [],

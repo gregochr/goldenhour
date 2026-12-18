@@ -1,8 +1,10 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import BoltIcon from './BoltIcon.jsx';
+import { TopicBadges } from './MapTopicSymbols.jsx';
 import { bigSeasChipAriaLabel, bigSeasChipTipLines } from '../../utils/bigSeasChips.js';
 import { NOT_IN_WARNING_WORDS } from '../../utils/warningLens.js';
+import { BIG_SEAS_TYPE } from '../../utils/mapTopics.js';
 
 /**
  * One big-seas chip (big-seas plan F2; handoff "Big-seas chip"): the bolt, the structure's short
@@ -55,6 +57,8 @@ export default function BigSeasChip({
       onPointerMove={onTipMove}
       onPointerLeave={onTipLeave}
     >
+      {/* Other selected topics' badges lead the chip; its own bolt IS the Big seas mark, so no second one. */}
+      <TopicBadges marks={item.topicMarks} omit={BIG_SEAS_TYPE} />
       <BoltIcon className="wf-bsc-bolt" />
       <b className="wf-bsc-n">{item.label}</b>
       <em className="wf-bsc-h">{`${item.heightM.toFixed(1)} m`}</em>
@@ -67,6 +71,7 @@ BigSeasChip.propTypes = {
     name: PropTypes.string.isRequired,
     label: PropTypes.string.isRequired,
     heightM: PropTypes.number.isRequired,
+    topicMarks: PropTypes.arrayOf(PropTypes.shape({ type: PropTypes.string.isRequired })),
     ringed: PropTypes.bool,
   }).isRequired,
   style: PropTypes.shape({}).isRequired,

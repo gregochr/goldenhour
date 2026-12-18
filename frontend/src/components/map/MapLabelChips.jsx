@@ -2,6 +2,7 @@ import PropTypes from 'prop-types';
 import { hasRatedBadge } from '../../utils/mapLabels.js';
 import { rankBadge, rankOnPress } from '../../utils/askPickChip.js';
 import { pickChipModel, placeChipModel } from '../../utils/mapLabelLayout.js';
+import { TopicBadges } from './MapTopicSymbols.jsx';
 import RatedBadge from './RatedBadge.jsx';
 import TideWave from './TideWave.jsx';
 import { FavouriteMark } from '../shared/FavouriteToggle.jsx';
@@ -49,7 +50,7 @@ function pickButton({
       data-ask-rank={pick.rank}
       data-ask-ranks={model.dataAskRanks}
       data-ask-selected={model.dataAskSelected}
-      data-topic-ring={model.dataTopicRing}
+      data-topic-mark={model.dataTopicMark}
       data-warn={model.dataWarn}
       data-compact={compact ? 'true' : undefined}
       data-selected={model.dataSelected}
@@ -66,6 +67,9 @@ function pickButton({
         else onSelect?.(spot.name);
       }}
     >
+      {/* The place's topic badges lead the chip (decorative: the card's own name stays the chip's name, and the
+          callout's topic line names them). Hidden on the bare rank circle, which gets badges alone instead. */}
+      <TopicBadges marks={spot.topicMarks} />
       <span
         className="wf-maplab-pick-rk"
         data-multi={model.dataMulti}
@@ -156,9 +160,8 @@ function placeButton({
       data-selected={model.dataSelected}
       data-gated={model.dataGated}
       data-tide={model.dataTide}
-      // A place the selected hot topic rings keeps full strength while the rest step back (index.css's topic
-      // dim rule excludes it).
-      data-topic-ring={model.dataTopicRing}
+      // A place the selected hot topics mark keeps full strength while the rest step back (      // dim rule excludes it).
+      data-topic-mark={model.dataTopicMark}
       // While an answer's picks are on the map every OTHER chip steps back (opacity .25, which beats the tide
       // rule's .72 — see the cascade in index.css).
       data-ask={model.dataAsk}
@@ -171,6 +174,8 @@ function placeButton({
       onPointerMove={onTipMove}
       onPointerLeave={onTipLeave}
     >
+      {/* The topics marking this place lead the chip, inside its own element so the placer measures them. */}
+      <TopicBadges marks={spot.topicMarks} />
       <ChipMark outside={model.outside} hasRating={model.hasRating} rating={spot.rating} rampHex={rampHex} />
       {/* Your places (F4): a mark and nothing more, for a place the reader bookmarked itself. No z-order, no
           ranking: chip selection above never reads it. */}
@@ -217,6 +222,7 @@ LocationChip.propTypes = {
     tideShortfall: PropTypes.string,
     tideState: PropTypes.string,
     myRating: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+    topicMarks: PropTypes.arrayOf(PropTypes.shape({ type: PropTypes.string.isRequired })),
     askPick: PropTypes.shape({
       rank: PropTypes.number.isRequired,
       shortWindow: PropTypes.string,

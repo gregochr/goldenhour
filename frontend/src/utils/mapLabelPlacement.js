@@ -6,7 +6,8 @@
  *
  * <p>Order of the passes: measure every candidate; a first pass over the tiers up to the big-seas chips says
  * which of those cannot be placed (their places get their ordinary chip back); the full pass; the Ask picks
- * that did not fit get a bare rank circle; the stood-down places go last; a badged chip is drawn back inside
+ * that did not fit get a bare rank circle; a marked place with no placed label gets its topic badges alone (forced
+ * when nothing is clear); the stood-down places go last; a badged chip is drawn back inside
  * its reserved box.
  */
 
@@ -14,7 +15,9 @@ import { seedObstacles } from './labelPlacement.js';
 import {
   chipBoxWithinBadgedBox, hasRatedBadge, labelTierOrder, placeLabelPass, withBadgeOverhang, withFallbackChips,
 } from './mapLabels.js';
-import { forcedDot, PICK_DOT_PX } from './mapLabelLayout.js';
+import {
+  forcedBox, forcedDot, PICK_DOT_PX, TOPIC_ALONE_NUDGES, topicAloneSize,
+} from './mapLabelLayout.js';
 
 /**
  * Live chrome to seed as obstacles (README §6: "the window bar, toolbar (Regions, List, Tide, Filters),
@@ -260,6 +263,52 @@ export function placePickDots(frame, placed, obstacles) {
 }
 
 /**
+ * Whether a marked place has a label of any kind on the map: its ordinary chip (a pick drawn as its bare rank
+ * circle does not count: the circle hides the badges), or the big-seas chip that stands for it.
+ *
+ * @param {object} frame the frame
+ * @param {Map<string, object>} placed the committed boxes by key
+ * @param {Set<string>} compact the names drawn compact
+ * @param {object} spot the marked place
+ * @returns {boolean} whether a placed label already carries its badges
+ */
+function hasPlacedLabel(frame, placed, compact, spot) {
+  if (placed.has(`chip:${spot.name}`) && !compact.has(spot.name)) return true;
+  return frame.bigSeasItems.some((it) => it.name === spot.name && placed.has(it.key));
+}
+
+/**
+ * A marked place's badges ALONE, for every marked place in view with no placed label (its chip lost the collision,
+ * it is a compact pick, or its big-seas chip is not drawn). Sized by arithmetic, walked down their own ladder (no dx)
+ * after the picks' dots and before the stood labels; a group that fits nowhere is still drawn, clamped into the frame,
+ * and its box committed, so a symbol is never dropped. Writes {@code topic:<name>} boxes into {@code placed}.
+ *
+ * @param {object} frame the frame
+ * @param {Map<string, object>} placed the committed boxes by key (written to)
+ * @param {Array<object>} obstacles the seeded chrome obstacles
+ * @param {Set<string>} compact the names drawn compact
+ */
+export function placeBadgesAlone(frame, placed, obstacles, compact) {
+  const items = (frame.marked ?? [])
+    .filter(({ spot }) => !hasPlacedLabel(frame, placed, compact, spot))
+    .map(({ spot, x, y }) => ({
+      key: `topic:${spot.name}`, x, y, ...topicAloneSize(spot.topicMarks.length),
+    }));
+  if (items.length === 0) return;
+  const fitted = placeLabelPass(
+    items,
+    frame.width,
+    frame.height,
+    [...obstacles, ...placed.values()],
+    { dy: TOPIC_ALONE_NUDGES, dx: () => [0] },
+  );
+  for (const item of items) {
+    const box = fitted.get(item.key) ?? forcedBox(item.x, item.y, item, frame.width, frame.height);
+    if (box) placed.set(item.key, box);
+  }
+}
+
+/**
  * The stood-down place labels: a THIRD pass, after everything else is committed, so a stood label can only
  * ever take air nothing else wanted. Never part of `labelTierOrder`. Writes into {@code placed}.
  *
@@ -333,6 +382,7 @@ export function placeLabelFrame(args) {
   const obstacles = seedFor();
   const placed = placeLabelPass(items, frame.width, frame.height, obstacles);
   const compact = placePickDots(frame, placed, obstacles);
+  placeBadgesAlone(frame, placed, obstacles, compact);
   placeStood(frame, placed, obstacles, refs.stoodRefs);
   restoreBadgedBoxes(frame, placed);
   return { placed, compact };

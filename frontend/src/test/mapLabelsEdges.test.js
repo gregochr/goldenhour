@@ -155,7 +155,7 @@ describe('chipCandidates — ordering and the selected spot', () => {
 
   it('keeps topic-ringed spots out of the density budget', () => {
     const spots = Array.from({ length: 12 }, (_, i) => spot(`s${i + 1}`, 'R', 5 - i * 0.1, {
-      topicRing: i < 3,
+      topicMarks: i < 3 ? [{ type: 'MIST', name: 'Mist' }] : undefined,
     }));
     const shown = chipCandidates({ spots, inViewNames: new Set(spots.map((s) => s.name)), zoom: 8 });
     // Budget at zoom 8 is 6: the three rings are free, so six plain spots follow them.

@@ -312,12 +312,16 @@ MapLabels.propTypes = {
      * .md §2 #6): {@code 1..5}, or {@code 'NOT_SEEN'}. Null/absent on a served window and for a spot
      * the reader has not rated — the badge is drawn only when this is set. */
     myRating: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
-    /** A place the selected hot topic rings: offered first, exempt from `omitUnrated`, not dimmed. */
-    topicRing: PropTypes.bool,
-    /** The place is inside the picked-out warning: offered outside the label budget, as a ringed place is. */
+    /** The topics marking the place (selection order): offered first, exempt from `omitUnrated`, not dimmed. */
+    topicMarks: PropTypes.arrayOf(PropTypes.shape({
+      type: PropTypes.string.isRequired,
+      name: PropTypes.string,
+      where: PropTypes.string,
+    })),
+    /** The place is inside the picked-out warning: offered outside the label budget, as a marked place is. */
     warnIn: PropTypes.bool,
-    /** With {@code topicRing}: the spot was appended because the reader's filters had dropped it. */
-    topicRingAdded: PropTypes.bool,
+    /** With {@code topicMarks}: the spot was appended because the reader's filters had dropped it. */
+    topicMarkAdded: PropTypes.bool,
     /** Ask PhotoCast's pick (F3) — the answer's own facts for the pick's window, which the chip
      * draws instead of the window on screen's. Absent for every ordinary spot. */
     askPick: PropTypes.shape({

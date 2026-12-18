@@ -1,12 +1,12 @@
 /**
  * Exact-value tests for the pure computations MapView's memos and callbacks call (`utils/mapViewModel.js`):
- * the rating accessor, the stand-down ground, one label spot, and the Ask-pick and topic-ring additions to the
+ * the rating accessor, the stand-down ground, one label spot, and the Ask-pick and topic-mark additions to the
  * label list. One case per branch; every expected value is written out by hand.
  */
 import { describe, it, expect, vi } from 'vitest';
 import {
-  EMPTY_POINTS, NO_STAND_GROUND, addAskPickSpots, buildSpot, ratingForLocation, ringedSpotsFor,
-  standGroundFor,
+  EMPTY_POINTS, NO_STAND_GROUND, addAskPickSpots, buildSpot, markedSpotsFor, marksOf, ratingForLocation,
+  standGroundFor, topicMarksFor,
 } from '../utils/mapViewModel.js';
 
 // ── ratingForLocation ─────────────────────────────────────────────────────────────────────────────────────────
@@ -582,7 +582,7 @@ describe('addAskPickSpots', () => {
   });
 });
 
-// ── ringedSpotsFor ────────────────────────────────────────────────────────────────────────────────────────────
+// ── topicMarksFor / markedSpotsFor ────────────────────────────────────────────────────────────────────────────
 
 const ringLocations = [
   { id: 1, name: 'Alnwick', lat: 55.4, lon: -1.7 },
@@ -593,114 +593,216 @@ const ringLocations = [
 ];
 const ringById = new Map(ringLocations.map((l) => [l.id, l]));
 const ringSpotOf = (loc) => ({ name: loc.name, id: loc.id, added: true });
+const MARKS = [{ type: 'MIST', name: 'Mist', where: null }];
 
-function ring(labelSpots, topicRingPlaces) {
-  return ringedSpotsFor({
-    labelSpots, topicRingPlaces, locationsById: ringById, locations: ringLocations, spotOf: ringSpotOf,
+/** The marked spots for one MIST chip over the given places. */
+function ring(labelSpots, places) {
+  const marks = topicMarksFor([{ type: 'MIST', name: 'Mist', places }], ['MIST']);
+  return markedSpotsFor({
+    labelSpots, marks, locationsById: ringById, locations: ringLocations, spotOf: ringSpotOf,
   });
 }
 
-describe('ringedSpotsFor', () => {
-  it('marks a drawn spot ringed by id', () => {
+describe('topicMarksFor', () => {
+  const chips = [
+    {
+      type: 'SNOW_FRESH', name: 'Fresh snow', where: '12 places', places: [{ id: 1, name: 'Alnwick' }, { name: 'Dunstan' }],
+    },
+    { type: 'MIST', name: 'Mist', where: null, places: [{ id: 1, name: 'Alnwick' }] },
+    { type: 'AURORA', name: 'Aurora possible', wholeSky: true, places: null },
+    { type: 'DUST', name: 'Dust', places: undefined },
+    { type: 'BIG_SEAS', name: 'Big seas', where: '1 structure', places: [{ id: 2, name: 'Bamburgh' }] },
+  ];
+
+  it('keys a place by its id, else its name, listing its topics in selection order', () => {
+    const marks = topicMarksFor(chips, ['MIST', 'SNOW_FRESH']);
+    expect([...marks.keys()]).toEqual([1, 'Dunstan']);
+    expect(marks.get(1)).toEqual([
+      { type: 'MIST', name: 'Mist', where: null },
+      { type: 'SNOW_FRESH', name: 'Fresh snow', where: '12 places' },
+    ]);
+    expect(marks.get('Dunstan')).toEqual([{ type: 'SNOW_FRESH', name: 'Fresh snow', where: '12 places' }]);
+  });
+
+  it('skips whole-sky chips, chips with no places and types that are not selected', () => {
+    expect(topicMarksFor(chips, ['AURORA', 'DUST', 'NOPE']).size).toBe(0);
+    expect(topicMarksFor(chips, []).size).toBe(0);
+  });
+
+  it('marks a type once per place however many times the chip lists it', () => {
+    const twice = [{ type: 'MIST', name: 'Mist', places: [{ id: 1, name: 'A' }, { id: 1, name: 'A' }] }];
+    expect(topicMarksFor(twice, ['MIST']).get(1)).toHaveLength(1);
+  });
+
+  it('includes Big seas, whose places are the day\'s structures', () => {
+    expect(topicMarksFor(chips, ['BIG_SEAS']).get(2))
+      .toEqual([{ type: 'BIG_SEAS', name: 'Big seas', where: '1 structure' }]);
+  });
+
+  it('skips a place with neither id nor name', () => {
+    expect(topicMarksFor([{ type: 'MIST', name: 'Mist', places: [{}] }], ['MIST']).size).toBe(0);
+  });
+});
+
+describe('marksOf', () => {
+  const marks = new Map([[1, MARKS], ['Dunstan', MARKS]]);
+
+  it('finds a place by id, by name, and through the catalogue when the mark is keyed by id', () => {
+    expect(marksOf(marks, ringById, { id: 1, name: 'x' })).toBe(MARKS);
+    expect(marksOf(marks, ringById, { id: 9, name: 'Dunstan' })).toBe(MARKS);
+    expect(marksOf(marks, ringById, { name: 'Alnwick' })).toBe(MARKS);
+  });
+
+  it('is empty for an unmarked place, no place and no marks', () => {
+    expect(marksOf(marks, ringById, { id: 4, name: 'Plain' })).toEqual([]);
+    expect(marksOf(marks, ringById, null)).toEqual([]);
+    expect(marksOf(new Map(), ringById, { id: 1, name: 'Alnwick' })).toEqual([]);
+  });
+});
+
+describe('markedSpotsFor', () => {
+  it('returns the very same labelSpots reference when nothing is marked', () => {
+    const labelSpots = [{ id: 1, name: 'x' }];
+    const marks = topicMarksFor([], []);
+    expect(markedSpotsFor({
+      labelSpots, marks, locationsById: ringById, locations: ringLocations, spotOf: ringSpotOf,
+    })).toBe(labelSpots);
+  });
+
+  it('marks a drawn spot by id', () => {
     const spots = ring([{ id: 1, name: 'x' }], [{ id: 1, name: 'other' }]);
-    expect(spots).toEqual([{ id: 1, name: 'x', topicRing: true }]);
+    expect(spots).toEqual([{ id: 1, name: 'x', topicMarks: MARKS }]);
   });
 
-  it('marks a drawn spot ringed by name', () => {
+  it('marks a drawn spot by name', () => {
     const spots = ring([{ id: 9, name: 'Alnwick' }], [{ name: 'Alnwick' }]);
-    expect(spots).toEqual([{ id: 9, name: 'Alnwick', topicRing: true }]);
+    expect(spots).toEqual([{ id: 9, name: 'Alnwick', topicMarks: MARKS }]);
   });
 
-  it('leaves an unringed spot as the same object', () => {
+  it('leaves an unmarked spot as the same object, with no topicMarks key at all', () => {
     const plain = { id: 4, name: 'Plain' };
     const spots = ring([plain], [{ id: 1, name: 'Alnwick' }]);
     expect(spots[0]).toBe(plain);
+    expect('topicMarks' in spots[0]).toBe(false);
   });
 
-  it('does not match a spot with no id against a ringed id', () => {
+  it('does not match a spot with no id against a marked id whose catalogue row is another place', () => {
     const plain = { name: 'Plain' };
     expect(ring([plain], [{ id: 1, name: 'Alnwick' }])[0]).toBe(plain);
   });
 
-  it('appends a ringed place the filters dropped, marked as added', () => {
+  it('appends a marked place the filters dropped, flagged as added', () => {
     const spots = ring([{ id: 1, name: 'Alnwick' }], [{ id: 2, name: 'Bamburgh' }]);
     expect(spots).toEqual([
       { id: 1, name: 'Alnwick' },
-      { name: 'Bamburgh', id: 2, added: true, topicRing: true, topicRingAdded: true },
+      {
+        name: 'Bamburgh', id: 2, added: true, topicMarks: MARKS, topicMarkAdded: true,
+      },
     ]);
   });
 
-  it('finds the catalogue row by name when a ringed place has no id', () => {
+  it('finds the catalogue row by name when a marked place has no id', () => {
     const spots = ring([], [{ name: 'Dunstan' }]);
-    expect(spots).toEqual([{ name: 'Dunstan', id: 5, added: true, topicRing: true, topicRingAdded: true }]);
+    expect(spots).toEqual([{
+      name: 'Dunstan', id: 5, added: true, topicMarks: MARKS, topicMarkAdded: true,
+    }]);
   });
 
-  it('finds the catalogue row by name when the id is unknown to the index', () => {
-    const spots = ring([], [{ id: 99, name: 'Dunstan' }]);
-    expect(spots).toEqual([{ name: 'Dunstan', id: 5, added: true, topicRing: true, topicRingAdded: true }]);
-  });
-
-  it('skips a ringed place the catalogue does not hold', () => {
+  it('skips a marked place whose id the catalogue does not hold', () => {
     expect(ring([], [{ id: 99, name: 'Ghost' }])).toEqual([]);
   });
 
-  it('skips a ringed place with no latitude', () => {
+  it('skips a marked place with no latitude', () => {
     expect(ring([], [{ id: 6, name: 'Flat' }])).toEqual([]);
   });
 
-  it('skips a ringed place with no longitude', () => {
+  it('skips a marked place with no longitude', () => {
     expect(ring([], [{ id: 8, name: 'NoLon' }])).toEqual([]);
   });
 
   it('does not append a place whose name is already drawn', () => {
     const spots = ring([{ id: 77, name: 'Bamburgh' }], [{ id: 2, name: 'Bamburgh' }]);
-    expect(spots).toEqual([{ id: 77, name: 'Bamburgh', topicRing: true }]);
+    expect(spots).toEqual([{ id: 77, name: 'Bamburgh', topicMarks: MARKS }]);
   });
 
-  it('does not append a place whose catalogue name is already drawn', () => {
-    const spots = ring([{ id: 77, name: 'Bamburgh' }], [{ id: 2, name: 'Different' }]);
-    expect(spots).toEqual([{ id: 77, name: 'Bamburgh' }]);
-  });
-
-  it('does not append a place whose ringed id is already drawn under another name', () => {
+  it('does not append a place whose id is already drawn under another name', () => {
     const spots = ring([{ id: 2, name: 'Renamed' }], [{ id: 2, name: 'Bamburgh' }]);
-    expect(spots).toEqual([{ id: 2, name: 'Renamed', topicRing: true }]);
+    expect(spots).toEqual([{ id: 2, name: 'Renamed', topicMarks: MARKS }]);
   });
 
-  it('does not append a place whose catalogue id is already drawn when the ringed place has no id', () => {
+  it('does not append a place whose catalogue id is already drawn when the marked place has no id', () => {
     const spots = ring([{ id: 5, name: 'Renamed' }], [{ name: 'Dunstan' }]);
     expect(spots).toEqual([{ id: 5, name: 'Renamed' }]);
   });
 
-  it('appends a place only once when it is ringed twice', () => {
+  it('appends a place only once when it is marked twice', () => {
     const spots = ring([], [{ id: 2, name: 'Bamburgh' }, { id: 2, name: 'Bamburgh' }]);
-    expect(spots).toEqual([{ name: 'Bamburgh', id: 2, added: true, topicRing: true, topicRingAdded: true }]);
+    expect(spots).toEqual([{
+      name: 'Bamburgh', id: 2, added: true, topicMarks: MARKS, topicMarkAdded: true,
+    }]);
   });
 
-  it('appends a place found by catalogue id once even when two ringed entries name it differently', () => {
+  it('appends a place found by catalogue id once even when two entries name it differently', () => {
     const spots = ring([], [{ id: 2, name: 'Bamburgh' }, { name: 'Bamburgh' }]);
-    expect(spots).toEqual([{ name: 'Bamburgh', id: 2, added: true, topicRing: true, topicRingAdded: true }]);
+    expect(spots).toEqual([{
+      name: 'Bamburgh', id: 2, added: true, topicMarks: MARKS, topicMarkAdded: true,
+    }]);
+  });
+
+  it('marks a Big seas structure where it already is but never appends one', () => {
+    const seas = {
+      type: 'BIG_SEAS', name: 'Big seas', where: '2 structures', places: [{ id: 2, name: 'Bamburgh' }, { id: 1, name: 'Alnwick' }],
+    };
+    const marks = topicMarksFor([seas], ['BIG_SEAS']);
+    const spots = markedSpotsFor({
+      labelSpots: [{ id: 2, name: 'Bamburgh' }],
+      marks,
+      locationsById: ringById,
+      locations: ringLocations,
+      spotOf: ringSpotOf,
+    });
+    expect(spots).toEqual([{
+      id: 2, name: 'Bamburgh', topicMarks: [{ type: 'BIG_SEAS', name: 'Big seas', where: '2 structures' }],
+    }]);
+  });
+
+  it('appends a place marked by Big seas AND another topic, carrying both marks', () => {
+    const marks = topicMarksFor([
+      { type: 'BIG_SEAS', name: 'Big seas', places: [{ id: 2, name: 'Bamburgh' }] },
+      { type: 'MIST', name: 'Mist', places: [{ id: 2, name: 'Bamburgh' }] },
+    ], ['BIG_SEAS', 'MIST']);
+    const spots = markedSpotsFor({
+      labelSpots: [], marks, locationsById: ringById, locations: ringLocations, spotOf: ringSpotOf,
+    });
+    expect(spots).toHaveLength(1);
+    expect(spots[0].topicMarks.map((m) => m.type)).toEqual(['BIG_SEAS', 'MIST']);
+    expect(spots[0].topicMarkAdded).toBe(true);
   });
 });
 
-describe('ringedSpotsFor — identity edges', () => {
+describe('markedSpotsFor — identity edges', () => {
   const idless = { name: 'NoId', lat: 55.2, lon: -1.2 };
 
-  function ringWith(locations, labelSpots, topicRingPlaces) {
+  function ringWith(locations, labelSpots, places) {
     const locationsById = new Map();
     for (const l of locations) if (l.id != null && !locationsById.has(l.id)) locationsById.set(l.id, l);
-    return ringedSpotsFor({ labelSpots, topicRingPlaces, locationsById, locations, spotOf: ringSpotOf });
+    const marks = topicMarksFor([{ type: 'MIST', name: 'Mist', places }], ['MIST']);
+    return markedSpotsFor({
+      labelSpots, marks, locationsById, locations, spotOf: ringSpotOf,
+    });
   }
 
-  it('resolves a ringed place by its id even when its name matches no catalogue row', () => {
+  it('resolves a marked place by its id even when its name matches no catalogue row', () => {
     const spots = ring([], [{ id: 5, name: 'Renamed' }]);
-    expect(spots).toEqual([{ name: 'Dunstan', id: 5, added: true, topicRing: true, topicRingAdded: true }]);
+    expect(spots).toEqual([{
+      name: 'Dunstan', id: 5, added: true, topicMarks: MARKS, topicMarkAdded: true,
+    }]);
   });
 
-  it('does not append a place whose id is drawn when the catalogue row found by name has another id', () => {
+  it('does not append a place whose id is drawn when the catalogue holds no row for that id', () => {
     const locations = [{ id: 5, name: 'Dunstan', lat: 55.5, lon: -1.6 }];
     const spots = ringWith(locations, [{ id: 99, name: 'Other' }], [{ id: 99, name: 'Dunstan' }]);
-    expect(spots).toEqual([{ id: 99, name: 'Other', topicRing: true }]);
+    expect(spots).toEqual([{ id: 99, name: 'Other', topicMarks: MARKS }]);
   });
 
   it('does not append a second row that shares an id already appended under another name', () => {
@@ -709,38 +811,42 @@ describe('ringedSpotsFor — identity edges', () => {
       { id: 2, name: 'Alias', lat: 55.7, lon: -1.8 },
     ];
     const spots = ringWith(locations, [], [{ id: 2, name: 'Bamburgh' }, { name: 'Alias' }]);
-    expect(spots).toEqual([{ name: 'Bamburgh', id: 2, added: true, topicRing: true, topicRingAdded: true }]);
+    expect(spots).toEqual([{
+      name: 'Bamburgh', id: 2, added: true, topicMarks: MARKS, topicMarkAdded: true,
+    }]);
   });
 
-  it('appends a catalogue row with no id once when it is ringed twice by name', () => {
+  it('appends a catalogue row with no id once when it is marked twice by name', () => {
     const spots = ringWith([idless], [], [{ name: 'NoId' }, { name: 'NoId' }]);
-    expect(spots).toEqual([{ name: 'NoId', id: undefined, added: true, topicRing: true, topicRingAdded: true }]);
-  });
-
-  it('appends one catalogue row with no id once even when two ringed entries name it differently', () => {
-    const spots = ringWith([idless], [], [{ name: 'NoId' }, { id: 77, name: 'NoId' }]);
-    expect(spots).toEqual([{ name: 'NoId', id: undefined, added: true, topicRing: true, topicRingAdded: true }]);
+    expect(spots).toEqual([{
+      name: 'NoId', id: undefined, added: true, topicMarks: MARKS, topicMarkAdded: true,
+    }]);
   });
 
   it('finds an id-less row by name when the catalogue index keys every id-less row under undefined', () => {
     // MapView builds `new Map(locations.map((loc) => [loc.id, loc]))`, so id-less rows collide on the key undefined
-    // and the last one wins; a ringed place with no id must still resolve by its own name.
+    // and the last one wins; a marked place with no id must still resolve by its own name.
     const y = { name: 'Y', lat: 55.1, lon: -1.1 };
     const x = { name: 'X', lat: 55.2, lon: -1.2 };
     const locations = [y, x];
-    const spots = ringedSpotsFor({
+    const marks = topicMarksFor([{ type: 'MIST', name: 'Mist', places: [{ name: 'Y' }] }], ['MIST']);
+    const spots = markedSpotsFor({
       labelSpots: [],
-      topicRingPlaces: [{ name: 'Y' }],
+      marks,
       locationsById: new Map(locations.map((loc) => [loc.id, loc])),
       locations,
       spotOf: ringSpotOf,
     });
-    expect(spots).toEqual([{ name: 'Y', id: undefined, added: true, topicRing: true, topicRingAdded: true }]);
+    expect(spots).toEqual([{
+      name: 'Y', id: undefined, added: true, topicMarks: MARKS, topicMarkAdded: true,
+    }]);
   });
 
-  it('prefers the ringed place\'s id over its name when they name different catalogue rows', () => {
+  it('prefers the marked place\'s id over its name when they name different catalogue rows', () => {
     const spots = ring([], [{ id: 1, name: 'Bamburgh' }]);
-    expect(spots).toEqual([{ name: 'Alnwick', id: 1, added: true, topicRing: true, topicRingAdded: true }]);
+    expect(spots).toEqual([{
+      name: 'Alnwick', id: 1, added: true, topicMarks: MARKS, topicMarkAdded: true,
+    }]);
   });
 });
 
