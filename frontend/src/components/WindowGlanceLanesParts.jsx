@@ -5,6 +5,7 @@ import {
 import { WarningFooter } from './WarningChip.jsx';
 import BookmarkMark from './shared/BookmarkMark.jsx';
 import StarFigure from './shared/StarFigure.jsx';
+import TopicIcon from './map/TopicIcon.jsx';
 import Facts from './shared/Facts.jsx';
 import { WATCH_NO_WINDOW_LINE } from '../utils/watchedDates.js';
 import {
@@ -215,7 +216,7 @@ function TopicLaneContent({ lane, date, decorated, tappable, route }) {
   const watchedPlan = decorated ? lane.watched.plan : null;
   return (
     <>
-      <span className="wf-lane-sw" aria-hidden="true" />
+      <TopicIcon type={lane.type} className="wf-topic-ico-inline wf-lane-ico" />
       {decorated && <BookmarkMark className="wf-wt-mark" />}
       <span className="wf-lane-name">{lane.name}</span>
       {showsPeak(lane, date) && (
