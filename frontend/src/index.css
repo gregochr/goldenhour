@@ -292,6 +292,19 @@
      tint + 12% home fill) and ~5.4:1 on the 18% hover fill. Dark is an alias of `--color-home`'s value.
      Same `static` block as `--color-home`, so it is never pruned. */
   --color-home-ink: #A8BCD8;
+  /* Text-only variants of the seven family colours, for type on that family's own 14-16% wash (the peak day chip's
+     number and marks in Further ahead). The wash and border keep the raw family colour; only the text takes the ink.
+     Measured >= 4.6:1 on the worst ground (page ground + 6% of any host family's accent, then the 14% / 16% wash).
+     Dark carries the family colour's own hex except dust (4.26 raw), which lifts a few percent, and eclipse, which aliases
+     the existing `--color-eclipse-ink` in both themes (4.42 raw in dark). Light coastal is `--color-tide-pale`'s value. Same
+     `static` block as `--color-home-ink`, so they are never pruned. */
+  --color-topic-coastal-ink: #6CC3E0;
+  --color-topic-aurora-ink: #8AAE72;
+  --color-topic-air-ink: #8FA3B8;
+  --color-topic-night-sky-ink: #B8A4F0;
+  --color-topic-sun-moon-ink: #F2A94B;
+  --color-topic-dust-ink: #C48E5F;
+  --color-topic-eclipse-ink: var(--color-eclipse-ink);
 
   /* Badge TEXT variants. A badge is ~10px type on a 12–14% tint of its own hue, and at that size
      the full-strength channel colour does not carry — these are the lifted versions that do. Two
@@ -510,6 +523,12 @@
   --color-topic-marker: #8A5F00;
   --color-home: #3F6592;
   --color-home-ink: #34507A;
+  --color-topic-coastal-ink: #0A5A78;
+  --color-topic-aurora-ink: #176745;
+  --color-topic-air-ink: #2D607C;
+  --color-topic-night-sky-ink: #5B47B0;
+  --color-topic-sun-moon-ink: #844D08;
+  --color-topic-dust-ink: #735621;
   --color-badge-nlc: #5B4FA0;
   --color-badge-snow: #46687F;
   --color-badge-eclipse: #9A4553;
@@ -660,6 +679,13 @@
   --color-topic-marker: #F2A94B;
   --color-home: #A8BCD8;
   --color-home-ink: #A8BCD8;
+  --color-topic-coastal-ink: #6CC3E0;
+  --color-topic-aurora-ink: #8AAE72;
+  --color-topic-air-ink: #8FA3B8;
+  --color-topic-night-sky-ink: #B8A4F0;
+  --color-topic-sun-moon-ink: #F2A94B;
+  --color-topic-dust-ink: #C48E5F;
+  --color-topic-eclipse-ink: var(--color-eclipse-ink);
   --color-badge-nlc: #BFB6E8;
   --color-badge-snow: #C6D8E3;
   --color-badge-eclipse: #D79AA0;
@@ -10819,27 +10845,35 @@ button.wf-cu-action:focus-visible { outline: 2px solid var(--color-focus); outli
 /* The peak chip of a MERGED entry is coloured by the family of its served `peak` MARK (the tide's
    own family, coastal teal), not by the card's host and never gold: under a supermoon host the card
    accent is the moon's gold, and a gold peak chip would sit beside a gold `full moon` mark.
-   `data-peak-family` carries that family; unmerged rows keep the gold rules above untouched. Border,
-   number and a 14% fill; hover is 16% (20% dropped the number to 4.34 on a coastal ground). Measured
-   AA (sRGB, WCAG 2.x), coastal peak colour / moon mark on each ground, for the two hosts a merge can
-   produce (D10 pairs a tide run with a supermoon, and only the tide run serves a `peak` mark):
-   coastal host chip 6.74 / 7.46, 14% fill 4.86 / 5.38, hover 4.68 / 5.19, disabled 6.12 / 6.78;
-   sun-moon host chip 6.71 / 7.43, 14% fill 4.83 / 5.35, hover 4.66 / 5.16, disabled 6.07 / 6.72.
-   A `peak` mark of another family would need re-measuring (dust, eclipse and night-sky fall below
-   4.5 on the 14% fill). A dimmed peak keeps its border; its number is muted by colour. */
-.wf-cu-day[data-peak-family="coastal"] { --wf-cu-peak: var(--color-topic-coastal); }
-.wf-cu-day[data-peak-family="aurora"] { --wf-cu-peak: var(--color-topic-aurora); }
-.wf-cu-day[data-peak-family="air"] { --wf-cu-peak: var(--color-topic-air); }
-.wf-cu-day[data-peak-family="night-sky"] { --wf-cu-peak: var(--color-topic-night-sky); }
-.wf-cu-day[data-peak-family="sun-moon"] { --wf-cu-peak: var(--color-topic-sun-moon); }
-.wf-cu-day[data-peak-family="dust"] { --wf-cu-peak: var(--color-topic-dust); }
-.wf-cu-day[data-peak-family="eclipse"] { --wf-cu-peak: var(--color-topic-eclipse); }
+   `data-peak-family` carries that family; unmerged rows keep the gold rules above untouched. The border and a
+   14% fill (16% on hover) keep the RAW family colour; the number and the marks on the chip take the family's text
+   ink, `--color-topic-<family>-ink`, because the raw colour on its own wash fell to 3.8-4.4:1 in light (and dust,
+   eclipse in dark). `peakDayContrast.test.js` holds every family, both themes, rest, hover and disabled, on every
+   ground (page ground + 6% of any host accent, and the desktop detail pane's `--color-surface`) to 4.5:1, plus the
+   sun-moon `full moon` mark on the coastal wash, the one cross-family pairing a merge produces. A dimmed peak keeps
+   its border; its number is muted by colour. */
+.wf-cu-day[data-peak-family="coastal"] { --wf-cu-peak: var(--color-topic-coastal); --wf-cu-peak-ink: var(--color-topic-coastal-ink); }
+.wf-cu-day[data-peak-family="aurora"] { --wf-cu-peak: var(--color-topic-aurora); --wf-cu-peak-ink: var(--color-topic-aurora-ink); }
+.wf-cu-day[data-peak-family="air"] { --wf-cu-peak: var(--color-topic-air); --wf-cu-peak-ink: var(--color-topic-air-ink); }
+.wf-cu-day[data-peak-family="night-sky"] { --wf-cu-peak: var(--color-topic-night-sky); --wf-cu-peak-ink: var(--color-topic-night-sky-ink); }
+.wf-cu-day[data-peak-family="sun-moon"] { --wf-cu-peak: var(--color-topic-sun-moon); --wf-cu-peak-ink: var(--color-topic-sun-moon-ink); }
+.wf-cu-day[data-peak-family="dust"] { --wf-cu-peak: var(--color-topic-dust); --wf-cu-peak-ink: var(--color-topic-dust-ink); }
+.wf-cu-day[data-peak-family="eclipse"] { --wf-cu-peak: var(--color-topic-eclipse); --wf-cu-peak-ink: var(--color-topic-eclipse-ink); }
 .wf-cu-days[data-marked="true"] .wf-cu-day[data-peak="true"] {
   border-color: var(--wf-cu-peak, var(--color-home));
 }
 .wf-cu-days[data-marked="true"] .wf-cu-day[data-peak="true"] .wf-cu-day-dn {
-  color: var(--wf-cu-peak, var(--color-home-ink));
+  color: var(--wf-cu-peak-ink, var(--color-home-ink));
 }
+/* Marks on a peak chip sit on that chip's own wash, so they take the family's text ink (not the raw colour the
+   same marks wear on a plain chip). The wash and border above keep the raw colour. */
+.wf-cu-day[data-peak="true"] .wf-cu-day-mark[data-family="coastal"] { color: var(--color-topic-coastal-ink); }
+.wf-cu-day[data-peak="true"] .wf-cu-day-mark[data-family="aurora"] { color: var(--color-topic-aurora-ink); }
+.wf-cu-day[data-peak="true"] .wf-cu-day-mark[data-family="air"] { color: var(--color-topic-air-ink); }
+.wf-cu-day[data-peak="true"] .wf-cu-day-mark[data-family="night-sky"] { color: var(--color-topic-night-sky-ink); }
+.wf-cu-day[data-peak="true"] .wf-cu-day-mark[data-family="sun-moon"] { color: var(--color-topic-sun-moon-ink); }
+.wf-cu-day[data-peak="true"] .wf-cu-day-mark[data-family="dust"] { color: var(--color-topic-dust-ink); }
+.wf-cu-day[data-peak="true"] .wf-cu-day-mark[data-family="eclipse"] { color: var(--color-topic-eclipse-ink); }
 .wf-cu-days[data-marked="true"] .wf-cu-day[data-peak="true"]:not(:disabled) {
   background: color-mix(in oklch, var(--wf-cu-peak, var(--color-home)) 14%, transparent);
 }
