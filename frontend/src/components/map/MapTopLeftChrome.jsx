@@ -6,10 +6,14 @@ import MapPulldownBlock, { pulldownHasContent } from './MapPulldownBlock.jsx';
 import MapWarningChips from './MapWarningChips.jsx';
 import MapWarningLens from './MapWarningLens.jsx';
 import CloseButton from '../shared/CloseButton.jsx';
+import { MapTopicSkyLines } from './MapTopicChips.jsx';
+
+/** No whole-sky topic is on: the sky lines draw nothing. */
+const NO_SKY_CHIPS = [];
 
 /**
  * What a Find pick relaxed so its place could be seen (find-and-favourites-plan.md F1): a row of its own
- * under the chips, shown while that place is the selection, with a way to dismiss it. The words are also
+ * under the toolbar row, shown while that place is the selection, with a way to dismiss it. The words are also
  * spoken through the tab's one status region (`topicAnnounce`), so this is the sighted half.
  */
 function FindAreaRow({ area, onClear }) {
@@ -104,18 +108,20 @@ function closeAfterOriginPress(onOpenChange) {
 
 /**
  * MapView's top-left chrome group (code-quality-plan.md §4.1, Phase 2f-5): the toolbar (Fell F5f, desktop and tablet
- * only, the first row), the window control (with its pull-down:
- * light, the topic chips and big seas, Fell F5e), the Best bet line, the warning chips, the warning lens strip and the Find rows. It holds no state: every
+ * only, the first row; the hot-topic chips are its last items, Fell F5j), the whole-sky topics' lines under it, the
+ * window control (with its pull-down: light and big seas, Fell F5e), the Best bet line, the warning chips, the warning
+ * lens strip and the Find rows. It holds no state: every
  * callback that writes MapView's state is defined there and passed in. `chromeTlRef` is `useChromeTlHeight`'s
  * callback ref, measuring this div.
  */
 export default function MapTopLeftChrome({
-  chromeTlRef, toolbar = null, windowSlot, windowControl, olderDay, bestBet, pulldown, warnings, lens, find,
+  chromeTlRef, toolbar = null, topicSky = NO_SKY_CHIPS, windowSlot, windowControl, olderDay, bestBet, pulldown, warnings,
+  lens, find,
 }) {
   const { eventKey, ...warningProps } = warnings;
   const { stripRef, ...lensProps } = lens ?? {};
   const { phone, open, onOpenChange, ...parts } = pulldown;
-  // The pull-down's one block (Fell F5e): the window's light, "Also this window" and, on the phone, the origin.
+  // The pull-down's one block (Fell F5e): the window's light, "Tide this window" and, on the phone, the origin.
   const hasBlock = pulldownHasContent(parts);
   const pulldownProp = hasBlock ? {
     phone,
@@ -127,6 +133,8 @@ export default function MapTopLeftChrome({
     <div ref={chromeTlRef} className="wf-map-chrome-tl" data-testid="wf-map-chrome-tl">
       {/* The desktop/tablet toolbar (Fell F5f, D7) is the group's first row; the phone passes none. */}
       {toolbar}
+      {/* The whole-sky topics that are on (Aurora ...): one line each, under the toolbar row, never a centred float. */}
+      <MapTopicSkyLines chips={topicSky} />
       <WindowControlHost
         windowControl={windowControl}
         olderDay={olderDay}
@@ -152,6 +160,7 @@ export default function MapTopLeftChrome({
 MapTopLeftChrome.propTypes = {
   chromeTlRef: PropTypes.oneOfType([PropTypes.func, PropTypes.shape({ current: PropTypes.any })]),
   toolbar: PropTypes.node,
+  topicSky: PropTypes.arrayOf(PropTypes.shape({ type: PropTypes.string })),
   windowSlot: PropTypes.any,
   windowControl: PropTypes.shape({}).isRequired,
   olderDay: PropTypes.shape({}).isRequired,
@@ -163,7 +172,6 @@ MapTopLeftChrome.propTypes = {
     open: PropTypes.bool,
     onOpenChange: PropTypes.func.isRequired,
     light: PropTypes.shape({}),
-    topics: PropTypes.shape({}).isRequired,
     bigSeas: PropTypes.shape({}).isRequired,
     origin: PropTypes.node,
   }).isRequired,

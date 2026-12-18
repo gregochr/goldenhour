@@ -3569,11 +3569,13 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 }
 /* ⚠️ The GROUP is `pointer-events: none` and its CONTROLS opt back in (the `.wf-map-toolbar-row`
    precedent above, applied one level up). The group is a sibling of the Leaflet container, not a
-   child, and it is as wide as its widest row: with the topic chips row it is 504px (the whole width
-   of a phone) by up to three rows tall, and a hit-testable box that size swallowed every drag begun
-   in a gap or beside a short row. Setting `none` on `.wf-topics` alone could not help - the group
-   itself was the thing being hit. Pressed controls: the window control (its dropdown and steppers
-   inherit it), the big-seas line and the topic chips. Pinned by `mapTopicDimCascade.test.jsx`. */
+   child, and it is as wide as its widest row: the control's 504px (the whole width of a phone) by
+   several rows tall (the toolbar, the sky-wide lines, the warning rows), and a hit-testable box that
+   size swallowed every drag begun in a gap or beside a short row. Setting `none` on a row alone could
+   not help - the group itself was the thing being hit. Pressed controls: the window control (its
+   dropdown and steppers inherit it), the big-seas line and the warning rows; the topic chips (in the
+   toolbar row, or the phone's column, Fell F5j T3) opt back in themselves. Pinned by
+   `mapTopicDimCascade.test.jsx`. */
 .wf-map-chrome-tl .wf-win-control { pointer-events: auto; }
 /* ⚠️ The control group is BOUNDED on the tab — with `max-width`, which is the design bundle's own
    form (`calc(100% - 344px)`) after all. Two earlier attempts got this wrong and both are recorded
@@ -3610,10 +3612,10 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   /* Less the docked place panel's width while it is open (`--wf-place-w`, set on the pane), never under 240px. */
   max-width: max(calc(100% - 76px - var(--wf-place-w, 0px)), 240px);
 }
-/* The desktop/tablet toolbar (Fell F5f, design D7): Regions, List, Tide and Filters, the FIRST ROW of `.wf-map-chrome-tl`
-   (top-left; it was `.wf-map-chrome-tr`, top-right). The group is `pointer-events: none`, so the toolbar opts its own
-   hit area back in, and only as wide as its buttons (`fit-content`), never the group's full row: a wider box would be
-   a dead strip across the top of the map. The dropdowns (Regions, Filters, the Tide strip, the Tide upsell) hang under
+/* The desktop/tablet toolbar (Fell F5f, design D7): Regions, List, Tide and Filters, then (Fell F5j T3) the hot-topic chips,
+   the FIRST ROW of `.wf-map-chrome-tl` (top-left; it was `.wf-map-chrome-tr`, top-right). The group is
+   `pointer-events: none` and so is the toolbar: its children opt back in (rules below the box), and it is only as wide as
+   its buttons (`fit-content`), never the group's full row: a wider box would be a dead strip across the top of the map. The dropdowns (Regions, Filters, the Tide strip, the Tide upsell) hang under
    it, left-aligned with it. */
 .wf-map-toolbar {
   position: relative;
@@ -3625,8 +3627,13 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   width: fit-content;
   max-width: 100%;
   margin-bottom: 6px;
-  pointer-events: auto;
+  /* ⚠️ The toolbar passes drags and its children opt back in (the `.wf-map-toolbar-row` precedent): with the topic chips
+     at its end it can be a wrapped, many-line box, and the blank area beside a short line must not be a dead strip. The
+     chips' own group stays `none` (its chips are `auto`), so a divider-only gap passes drags too. */
+  pointer-events: none;
 }
+.wf-map-toolbar > * { pointer-events: auto; }
+.wf-map-toolbar > .wf-topics { pointer-events: none; }
 /* The menus hang from the toolbar itself (not from the chip that opened them), left-aligned with it, and are bounded by
    the map room the docked place panel leaves (`--wf-room-w`, on the pane), less the group's 60px left and 16px slack. */
 .wf-map-toolbar .wf-filters,
@@ -6022,7 +6029,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   padding: 4px 0;
 }
 /* The desktop menu is a head over a body (`WindowMenu`): the pull-down block is the non-scrolling head and
-   `.wf-win-menu-body` the one scroll box, so the window's light and "Also this window" stay in view whichever window is
+   `.wf-win-menu-body` the one scroll box, so the window's light and "Tide this window" stay in view whichever window is
    active (the box used to scroll whole, and a window far down the list took the head off the top). The outer box keeps
    the `max-height` `useFitToFrame` set and becomes a flex column; the body takes what the head leaves (`split` is only
    chosen when that is about three rows, 144px, or more). ⚠️ `data-fit` is a measurement write (`useMenuScroll`): `short` when the room cannot hold the head
@@ -6189,9 +6196,9 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 
 /* ── The big-seas line (big-seas plan F1; docs/design/big-seas/README.md "Big-seas line") ───────────
    Its own row INSIDE `.wf-map-chrome-tl`, under the window control. Bounded at the control's 504px,
-   not the handoff's 580: the chrome group is the first label-placement obstacle (the note on
-   `.wf-map-chrome-tl`), so the group must not widen. It does grow TALLER, which the label-obstacle
-   measurement in the plan's §6 covers. On a phone the group's own bound is released, so the line
+   not the handoff's 580: the label-placement obstacles are the group's child ROWS, each at its own
+   width (`obstacleSelector()`), so the line must not run wider than the control. It does grow
+   TALLER, which the label-obstacle measurement in the plan's §6 covers. On a phone the group's own bound is released, so the line
    runs the control's full width and wraps; the badge never wraps. */
 .wf-big-seas {
   display: flex;
@@ -6262,123 +6269,175 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   .wf-big-seas-go { padding: 6px 0; margin: -6px 0; }
 }
 
-/* ── The hot-topic chips (hot-topics-by-day-plan §3 M1; docs/design/hot-topics-by-day/README.md §2A) ──
-   A row INSIDE `.wf-map-chrome-tl`, under the window control and the big-seas line. Bounded at the
-   control's 504px like `.wf-big-seas`, because the group is the first label-placement obstacle (the
-   note on `.wf-map-chrome-tl`): the row grows the group TALLER, never wider, and the label-obstacle
-   measurement in the plan's §6 covers it.
+/* ── The hot-topic chips (hot-topics-by-day-plan §3 M1; Fell F5j T3, docs/engineering/map-topics-back-plan.md) ──
+   Two layouts of the same toggle buttons, chosen in JS from `useIsMobile` (never a media query, so a 640px tablet never
+   gets the column):
+     · `.wf-topics--row`: a flex item at the END of the desktop/tablet toolbar (`MapToolbar`), after Regions / List / Tide
+       / Filters. Its own `border-left` plus padding is the divider, so a divider can never end a line alone and there is
+       none when the window has no topic (the component renders nothing). Icon and name only.
+     · `.wf-topics--column`: the phone's slim column of 36px round icon buttons at the map's right edge, a FRAME-LEVEL
+       sibling of the chrome groups (never inside `.wf-map-chrome-tl`, whose phone box is full width).
 
-   ⚠️ The ROW is `pointer-events: none` and the CHIPS `auto` (the `.wf-map-toolbar-row` precedent
-   above). A wrapped row spans the union of its chips, so on a phone the gaps between them would
-   otherwise swallow every drag begun there. The empty-state text and the sky-wide line are not
-   controls and stay `none`.
+   ⚠️ Both containers are `pointer-events: none` and the CHIPS `auto` (the `.wf-map-toolbar-row` precedent above). A
+   wrapped row spans the union of its chips, so the gaps between them would otherwise swallow every drag begun there.
+   The sky-wide lines are not controls and stay `none`.
 
-   Colours are the codebase's tokens; the topic's own colour arrives as `--wf-tc` (from the one
-   palette, `utils/topicPalette.js`), never a hex from the design mock. */
+   Off is `--color-surface` glass on an `--color-edge` border; on is the Tide button's pressed pair (`--color-on` fill,
+   `--color-on-ink` text). No topic colour: the topic is told apart by its icon, and warmth keeps meaning "worth going". */
 .wf-topics {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
   box-sizing: border-box;
-  width: 100%;
-  max-width: 504px;
-  margin-top: 6px;
   pointer-events: none;
 }
 .wf-topics:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
+.wf-topics--row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-left: 4px;
+  padding-left: 10px;
+  border-left: 1px solid var(--color-edge);
+}
+.wf-topics--column {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /* The 4px of padding keeps each button's 44px touch area (`::after`) inside the scroll box; the frame offset is 8px. */
+  padding: 4px;
+  max-height: calc(100% - var(--psh, 74px) - 30px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
 .wf-tch {
   pointer-events: auto;
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   box-sizing: border-box;
-  min-height: 30px;
-  padding: 4px 10px 4px 8px;
-  background: color-mix(in srgb, var(--color-bg) 92%, transparent);
+  min-height: 36px;
+  padding: 4px 12px;
+  background: var(--color-surface);
   border: 1px solid var(--color-edge);
   border-radius: 999px;
-  backdrop-filter: blur(7px);
-  color: var(--color-ink);
+  color: var(--color-ink-2);
+  font-family: var(--font-sans, inherit);
+  font-size: var(--fs-row);
+  font-weight: 500;
   cursor: pointer;
 }
 .wf-tch:hover {
-  border-color: var(--wf-tc);
+  color: var(--color-ink);
 }
 .wf-tch[aria-pressed='true'] {
-  /* Fell: pressed is a solid `on` fill with `on-ink` text; the topic's own colour stays in the border and the glow. */
-  border-color: var(--wf-tc);
+  border-color: var(--color-on);
   background: var(--color-on);
   color: var(--color-on-ink);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--wf-tc) 18%, transparent);
 }
-.wf-tch[aria-pressed='true'] .wf-tch-w,
-.wf-tch[aria-pressed='true'] .wf-tch-l,
-.wf-tch[aria-pressed='true'] .wf-tch-l[data-align='none'] { color: var(--color-on-ink); }
 .wf-tch:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
-.wf-tch-g {
-  font-size: var(--fs-row);
-  line-height: 1;
+.wf-tch[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: default;
+}
+.wf-tch-ico {
+  display: inline-block;
+  flex: none;
+  width: 16px;
+  height: 16px;
 }
 .wf-tch-n {
-  font-family: var(--font-sans, inherit);
-  font-size: var(--fs-row);
-  font-weight: 600;
-  white-space: nowrap;
-}
-.wf-tch-w {
-  font-variant-numeric: tabular-nums;
-  font-size: 10px;
-  color: var(--color-ink-3);
   white-space: nowrap;
 }
 .wf-tch-l {
   font-variant-numeric: tabular-nums;
-  font-size: 10px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   color: var(--color-tide-light);
   white-space: nowrap;
 }
-.wf-tch-l[data-align='none'] {
-  font-weight: 400;
-  color: var(--color-ink-2);
+.wf-tch[aria-pressed='true'] .wf-tch-l { color: var(--color-on-ink); }
+.wf-topics--column .wf-tch {
+  width: 36px;
+  height: 36px;
+  min-height: 0;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
 }
-.wf-topics-sky {
-  margin: 0;
-  padding: 4px 10px;
-  background: color-mix(in srgb, var(--color-bg) 92%, transparent);
-  border: 1px solid var(--color-line);
-  border-radius: var(--r-ctl);
-  font-variant-numeric: tabular-nums;
-  font-size: var(--fs-meta);
-  color: var(--color-ink-2);
+.wf-topics--column .wf-tch-ico {
+  width: 18px;
+  height: 18px;
 }
-.wf-topics-sky {
-  flex: 1 1 100%;
-  line-height: 1.35;
+/* A 44px touch target round a 36px button (the gap between buttons is 8px, so neighbouring areas just meet). */
+.wf-topics--column .wf-tch::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
 }
-/* Forced colours drop box-shadow and colour-mix backgrounds: the selected chip keeps a real outline. */
+/* The column is too small to carry a Pro pill: a locked chip is greyed instead (its name says Pro). */
+.wf-topics--column .wf-tch[data-locked='true'] {
+  opacity: 0.6;
+}
+/* Forced colours drop the fill: the pressed chip keeps a real outline. */
 @media (forced-colors: active) {
   .wf-tch[aria-pressed='true'] { outline: 2px solid Highlight; }
 }
+/* The whole-sky topics that are on: one single-line pill each (never a control, never a centred float). */
+.wf-topics-sky-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: 100%;
+  margin-bottom: 6px;
+  pointer-events: none;
+}
+.wf-topics-sky {
+  box-sizing: border-box;
+  max-width: 100%;
+  margin: 0;
+  padding: 4px 12px;
+  overflow: hidden;
+  background: var(--color-surface);
+  border: 1px solid var(--color-edge);
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-meta);
+  line-height: 1.35;
+  color: var(--color-ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wf-topics-sky .wf-tch-ico {
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+}
+/* On the phone the lines join the bottom-left stack, which has no row below them to space them from. */
+.wf-map-chrome-bl .wf-topics-sky-stack { margin-bottom: 0; max-width: calc(100vw - 16px); }
+/* The phone's topic column is showing: the top-left chrome (its warning rows reach the right edge) gives up the column's width. */
 @media (max-width: 639px) {
-  .wf-topics { max-width: none; }
-  /* Phone only: the "where" text goes (the design's responsive table); the accessible name keeps it. */
-  .wf-tch-w { display: none; }
+  .wf-map-tab[data-topic-column='true'] .wf-map-chrome-tl { right: 52px; }
 }
 
 /* ── The map view's pull-down (Fell F5e; docs/engineering/screen-spec.md section 6.4) ────────────────────────────
    One block, two homes: the head of the desktop window menu (`.wf-win-menu`, OUTSIDE its listbox) and, on a phone, the
    popover under the stepper (`.wf-win-pulldown`, a `.wf-win-menu` too, so it shares the menu's box, edges and 1500
-   rung). It holds the window's blue and golden hour, "Also this window" (the topic chips and the big-seas line with
-   its High-water times) and, on a phone, the origin. The chips and the line keep their own rules above; this block
-   only gives them a column to sit in. */
+   rung). It holds the window's blue and golden hour, "Tide this window" (the Pro tide-at-the-light line and the big-seas
+   line with its High-water times) and, on a phone, the origin. The hot-topic chips are NOT here: they live on the map
+   (Fell F5j T3, `.wf-topics` above). The line keeps its own rules above; this block only gives it a column to sit in. */
 .wf-pulldown {
   display: flex;
   flex-direction: column;
@@ -6411,9 +6470,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   color: var(--color-ink-3);
 }
 .wf-pd-also { display: flex; flex-direction: column; }
-.wf-pd-also .wf-topics { max-width: none; margin-top: 0; }
 .wf-pd-also .wf-big-seas { max-width: none; margin-top: 6px; align-items: flex-start; }
-.wf-pd-also .wf-topics:empty + .wf-big-seas { margin-top: 0; }
 .wf-pd-tide {
   margin: 6px 0 0;
   font-variant-numeric: tabular-nums;

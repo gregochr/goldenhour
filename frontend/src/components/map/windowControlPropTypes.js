@@ -198,7 +198,7 @@ export const WindowControlPropTypes = {
     controlsId: PropTypes.string.isRequired,
   }),
   /**
-   * The map view's pull-down (Fell F5e): the window's light, "Also this window" and, on the phone, the origin, as one
+   * The map view's pull-down (Fell F5e): the window's light, "Tide this window" and, on the phone, the origin, as one
    * rendered block. On desktop and tablet it heads the dropdown, outside the listbox; with {@code phone} it is a
    * non-modal popover on a new stepper button, opened and closed by the caller's {@code onOpenChange}. Null draws
    * neither the block nor the button.

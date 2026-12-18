@@ -285,7 +285,7 @@ function menuProps(view) {
  */
 /**
  * The phone's pull-down (Fell F5e): a chevron button after the `›` stepper and the non-modal popover it opens, which
- * holds the window's light, "Also this window" and the origin (`MapPulldownBlock`). It is not a dialog: no
+ * holds the window's light, "Tide this window" (the Pro tide line and the big-seas line) and the origin (`MapPulldownBlock`). It is not a dialog: no
  * `aria-modal`, no focus trap, no history entry; the map's Escape ladder closes it (one rung, before the callout) and
  * so does a press outside it.
  */

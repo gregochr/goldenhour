@@ -79,7 +79,7 @@ function scrollRowIntoView(scroller, row) {
  * the reader is on — usually a future one — would open below the fold of a 420px menu.
  *
  * <p>⚠️ **The menu is a head over a body, and only the BODY scrolls** (`WindowMenu`): the pull-down block (the window's
- * light and "Also this window") is a non-scrolling head, and everything else is `.wf-win-menu-body`. Scrolling the whole
+ * light and "Tide this window") is a non-scrolling head, and everything else is `.wf-win-menu-body`. Scrolling the whole
  * box, as this once did, took the head off the top whenever the active row was far down. This scrolls the BODY, after
  * `useFitToFrame`'s own layout effect has set the room it fits in, and only as far as it must: a menu whose rows all
  * fit, or whose active row is already visible, is left exactly as it was. It never scrolls an ancestor, which

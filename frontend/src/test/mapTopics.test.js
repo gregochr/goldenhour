@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { BIG_SEAS_TYPE, barTarget, bigSeasPlaces, columnWord, currentColumnOf, labelTarget, mapScopeNames, placesFor, skyWideNotice, topicAnnouncement } from '../utils/mapTopics.js';
+import { BIG_SEAS_TYPE, barTarget, bigSeasPlaces, columnWord, currentColumnOf, joinNames, labelTarget, mapScopeNames, placesFor, skyWideNotice, topicAnnouncement } from '../utils/mapTopics.js';
 import { buildTopicIndex } from '../utils/windowFirstTopics.js';
 import { spotsNamed } from '../utils/mapDoor.js';
 import { SATURDAY } from './bigSeasFixtures.js';
@@ -289,38 +289,85 @@ describe('spotsNamed - the shared mapDoor joiner', () => {
 });
 
 describe('announcements', () => {
-  const sky = { type: 'AURORA', name: 'Aurora', wholeSky: true, places: null };
-  const tide = { type: 'KING_TIDE', name: 'King tide', wholeSky: false, places: [{}, {}] };
-  const seas = { type: 'BIG_SEAS', name: 'Big seas', wholeSky: false, bigSeas: true, places: [{}, {}, {}] };
+  const chips = [
+    { type: 'AURORA', name: 'Aurora', wholeSky: true, places: null },
+    { type: 'KING_TIDE', name: 'King tide', wholeSky: false, places: [{}, {}] },
+    { type: 'MIST', name: 'Mist', wholeSky: false, places: [{}] },
+    { type: 'SNOW_FRESH', name: 'Fresh snow', wholeSky: false, places: [{}] },
+    { type: 'BIG_SEAS', name: 'Big seas · HW 12:40', wholeSky: false, bigSeas: true, places: [{}, {}, {}] },
+  ];
+  const say = (event) => topicAnnouncement(event, chips);
 
-  it('says what was selected and how many places are marked - only when symbols are drawn', () => {
-    expect(topicAnnouncement(tide, true, true)).toBe('King tide selected. 2 places marked on the map.');
-    expect(topicAnnouncement({ ...tide, places: [{}] }, true, true))
-      .toBe('King tide selected. 1 place marked on the map.');
-    expect(topicAnnouncement({ ...tide, places: [] }, true, true)).toBe('King tide selected.');
-    expect(topicAnnouncement(tide, true, false)).toBe('King tide selected.');
-    expect(topicAnnouncement(tide, true)).toBe('King tide selected.');
+  it('joins names "A", "A and B", "A, B and C"', () => {
+    expect(joinNames([])).toBe('');
+    expect(joinNames(['Mist'])).toBe('Mist');
+    expect(joinNames(['Fresh snow', 'Mist'])).toBe('Fresh snow and Mist');
+    expect(joinNames(['Fresh snow', 'Mist', 'Aurora'])).toBe('Fresh snow, Mist and Aurora');
   });
 
-  it('uses the chip\'s noun: Big seas rings structures', () => {
-    expect(topicAnnouncement(seas, true, true)).toBe('Big seas selected. 3 structures marked on the map.');
-    expect(topicAnnouncement({ ...seas, places: [{}] }, true, true))
-      .toBe('Big seas selected. 1 structure marked on the map.');
+  it('toggle on: names the topic and everything showing, in selection order', () => {
+    expect(say({ kind: 'on', type: 'MIST', after: ['SNOW_FRESH', 'MIST'] })).toBe('Mist on. Showing Fresh snow and Mist.');
+    expect(say({ kind: 'on', type: 'MIST', after: ['MIST'] })).toBe('Mist on. Showing Mist.');
+    expect(say({ kind: 'on', type: 'AURORA', after: ['SNOW_FRESH', 'MIST', 'AURORA'] }))
+      .toBe('Aurora on. Showing Fresh snow, Mist and Aurora.');
   });
 
-  it('says a whole-sky selection is sky-wide, and a clear is a clear', () => {
-    expect(topicAnnouncement(sky, true, false)).toContain('Sky-wide');
-    expect(topicAnnouncement(tide, false)).toBe('King tide cleared.');
-    expect(topicAnnouncement(null, true)).toBe('');
+  it('toggle off: what is left, or that nothing is', () => {
+    expect(say({ kind: 'off', type: 'SNOW_FRESH', after: ['MIST'] })).toBe('Fresh snow off. Showing Mist.');
+    expect(say({ kind: 'off', type: 'MIST', after: [] })).toBe('Mist off. No topics showing.');
   });
 
-  it('prints the sky-wide notice only for a whole-sky chip', () => {
+  it('the door says only that the topic is on', () => {
+    expect(say({ kind: 'door', type: 'MIST' })).toBe('Mist on.');
+  });
+
+  it('a drop names one or several, singular and plural', () => {
+    expect(say({ kind: 'drop', types: ['MIST'] })).toBe('Mist is not on this window.');
+    expect(say({ kind: 'drop', types: ['SNOW_FRESH', 'MIST'] })).toBe('Fresh snow and Mist are not on this window.');
+    expect(say({ kind: 'drop', types: [] })).toBe('');
+  });
+
+  it('High-water arrival: "Big seas on.", led by the drop sentence when types were held; the name never carries the time', () => {
+    expect(say({ kind: 'hwArrive', types: [] })).toBe('Big seas on.');
+    expect(say({ kind: 'hwArrive', types: ['SNOW_FRESH', 'MIST'] }))
+      .toBe('Fresh snow and Mist are not on this window. Big seas on.');
+    expect(say({ kind: 'on', type: 'BIG_SEAS', after: ['BIG_SEAS'] })).toBe('Big seas on. Showing Big seas.');
+  });
+
+  it('High-water leave: the restored types, or nothing', () => {
+    expect(say({ kind: 'hwLeave', types: ['SNOW_FRESH', 'MIST'] })).toBe('Fresh snow and Mist back on.');
+    expect(say({ kind: 'hwLeave', types: [] })).toBe('');
+  });
+
+  it('Escape: "Topics cleared."; an unknown event says nothing', () => {
+    expect(say({ kind: 'clear' })).toBe('Topics cleared.');
+    expect(say({ kind: 'surprise' })).toBe('');
+  });
+
+  it('names a type it has no chip for by the type itself', () => {
+    expect(topicAnnouncement({ kind: 'drop', types: ['DUST'] }, [])).toBe('DUST is not on this window.');
+  });
+
+  it('prints the sky-wide notice only for a whole-sky chip, with a short form for the phone', () => {
+    const sky = chips[0];
+    const tide = chips[1];
     expect(skyWideNotice(sky))
       .toBe('Aurora possible · sky-wide — every location in range sees it or none does');
     expect(skyWideNotice({ ...sky, type: 'METEOR', name: 'Meteors' }))
       .toBe('Meteors · sky-wide — every location in range sees it or none does');
+    expect(skyWideNotice(sky, { short: true })).toBe('Aurora possible · sky-wide');
+    expect(skyWideNotice({ ...sky, type: 'METEOR', name: 'Meteors' }, { short: true })).toBe('Meteors · sky-wide');
     expect(skyWideNotice(tide)).toBeNull();
     expect(skyWideNotice(null)).toBeNull();
+  });
+
+  it('a whole-sky chip that carries a SERVED short line prints it, led by the name, at either width; nothing served keeps the fixed text', () => {
+    const sky = {
+      ...chips[0], topics: [{ glance: { value: null } }, { glance: { value: 'Kp 5 · glow across the UK' } }],
+    };
+    expect(skyWideNotice(sky)).toBe('Aurora · Kp 5 · glow across the UK');
+    expect(skyWideNotice(sky, { short: true })).toBe('Aurora · Kp 5 · glow across the UK');
+    expect(skyWideNotice({ ...sky, topics: [{ glance: { value: null } }] }, { short: true })).toBe('Aurora possible · sky-wide');
   });
 });
 

@@ -3,7 +3,7 @@ import {
 } from './fixture.js';
 
 /**
- * The window control's dropdown opens with its pull-down block (the window's light times and "Also this window") in
+ * The window control's dropdown opens with its pull-down block (the window's light times and "Tide this window") in
  * view, whichever window is active. The menu is a non-scrolling head (the pull-down) over a scrolling body (the list):
  * `useMenuScroll` brings the active row into view by scrolling the BODY, so a window far down the list can no longer
  * scroll the head off the top. Where the room the frame leaves is too short for the head plus about three rows the menu

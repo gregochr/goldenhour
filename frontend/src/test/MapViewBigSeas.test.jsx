@@ -109,7 +109,7 @@ afterEach(() => {
 });
 
 describe('MapView — the big-seas line', () => {
-  it('shows the compact line in the pull-down under "Also this window", not in the chrome group', async () => {
+  it('shows the compact line in the pull-down under "Tide this window", not in the chrome group', async () => {
     await renderMap();
     expect(screen.queryByTestId('wf-big-seas')).toBeNull();
     await openPulldown();

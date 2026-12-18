@@ -43,8 +43,9 @@ const chip = (name, x, y, over = {}) => ({ spot: spot(name, over), x, y });
 describe('obstacleSelector', () => {
   it('lists every piece of chrome the label placer works around, joined for one query', () => {
     expect(obstacleSelector().split(', ')).toEqual([
-      '[data-testid="wf-map-chrome-tl"]',
+      '[data-testid="wf-map-chrome-tl"] > *',
       '[data-testid="wf-map-chrome-bl"]',
+      '[data-testid="wf-topics-column"]',
       '[data-testid="wf-tide-strip"]',
       '[data-testid="wf-tide-upsell"]',
       '[data-testid="wf-map-no-forecast"]',
@@ -123,16 +124,42 @@ describe('collectObstacles', () => {
 
   it('pads each chrome rect by 5px, relative to the frame', () => {
     const { wrap, map } = dom();
-    addChrome(wrap, 'wf-map-chrome-tl', rect(15, 17, 200, 40));
+    addChrome(wrap, 'wf-map-chrome-bl', rect(15, 17, 200, 40));
     expect(collectObstacles(map, 0, 64)).toEqual([{
       x: 5, y: 5, w: 210, h: 50,
+    }]);
+  });
+
+  it('seeds the top-left group\'s CHILD ROWS, one obstacle each, never the group\'s own box (Fell F5j T3)', () => {
+    const { wrap, map } = dom();
+    const group = addChrome(wrap, 'wf-map-chrome-tl', rect(15, 17, 600, 100));
+    const toolbar = document.createElement('div');
+    toolbar.getBoundingClientRect = rect(15, 17, 600, 36);
+    const warning = document.createElement('div');
+    warning.getBoundingClientRect = rect(15, 61, 200, 28);
+    group.append(toolbar, warning);
+    expect(collectObstacles(map, 0, 64)).toEqual([
+      {
+        x: 5, y: 5, w: 610, h: 46,
+      },
+      {
+        x: 5, y: 49, w: 210, h: 38,
+      },
+    ]);
+  });
+
+  it('seeds the phone\'s topic column, a frame-level sibling of the groups', () => {
+    const { wrap, map } = dom();
+    addChrome(wrap, 'wf-topics-column', rect(750, 17, 44, 120));
+    expect(collectObstacles(map, 0, 64)).toEqual([{
+      x: 740, y: 5, w: 54, h: 130,
     }]);
   });
 
   it('reads the siblings first, then Leaflet\'s own corner inside the container, then the sheet', () => {
     const { wrap, container, map } = dom();
     addChrome(wrap, 'wf-win-menu', rect(105, 107, 10, 20));
-    addChrome(wrap, 'wf-map-chrome-tl', rect(15, 17, 200, 40));
+    addChrome(wrap, 'wf-map-chrome-bl', rect(15, 17, 200, 40));
     const corner = document.createElement('div');
     corner.className = 'leaflet-bottom leaflet-right';
     corner.getBoundingClientRect = rect(745, 417, 50, 80);

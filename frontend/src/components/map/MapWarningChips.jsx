@@ -402,7 +402,7 @@ WarningsStrip.propTypes = {
  * warnings in force for the window on screen, one disclosure row each, in one box the width of the event bar, with the
  * licence's one-line attribution (itself the link to the Met Office) and the stale admission at the foot.
  *
- * <p>A row of its own INSIDE {@code .wf-map-chrome-tl}, under the hot-topic chips and never inside that bar (a warning
+ * <p>A row of its own INSIDE {@code .wf-map-chrome-tl}, under the toolbar (which carries the hot-topic chips) and never inside that bar (a warning
  * is not a hot topic), so it shares the group's width bound and label obstacle, and the group's height observer
  * ({@code useChromeTlHeight}) re-places the labels and the panels hung under the group whenever this row appears,
  * disappears, opens or changes height. The wrapper is {@code pointer-events: none} and the box {@code auto}, so the gaps
