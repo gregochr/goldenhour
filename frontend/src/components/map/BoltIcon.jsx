@@ -2,7 +2,7 @@ import React from 'react';
 import PropTypes from 'prop-types';
 
 /** A lightning bolt in a 10x14 box: the filled outline of the "big seas" glyph. */
-const BOLT_PATH = 'M6.2 0L0.6 8.1H4.3L3.4 14L9.4 5.6H5.5Z';
+export const BOLT_PATH = 'M6.2 0L0.6 8.1H4.3L3.4 14L9.4 5.6H5.5Z';
 
 /**
  * The big-seas bolt, drawn as an inline SVG rather than typed as U+26A1.
