@@ -27,6 +27,7 @@ const NO_STAND_REGIONS = [];
 
 /** No stood-down places: one stable identity, so the default never repaints the pass. */
 const NO_STOOD_PLACES = Object.freeze([]);
+const NO_MARK_ONLY_SPOTS = Object.freeze([]);
 
 /**
  * What a place the server marked {@code gated} is called on its chip and in its tooltip (sub-regions S5a).
@@ -72,6 +73,7 @@ export function labelProps(props) {
     bigSeasChips: NO_BIG_SEAS_CHIPS,
     regionPicks: null,
     stoodPlaces: NO_STOOD_PLACES,
+    markOnlySpots: NO_MARK_ONLY_SPOTS,
     warnCovered: null,
     warnRegions: null,
   };
@@ -107,7 +109,7 @@ export function chromeRootOf(map) {
 /**
  * Aurora only (aurora-heat-plan.md §4 #8): an unrated spot is not drawn. The aurora 1-star fill
  * (#3A4670, was #384262) is about 1.1:1 against the no-data grey, so a poor night and no data would be the same
- * pixels. A pick is always kept, and so is a place a selected hot topic rings.
+ * pixels. A pick is always kept, and so is a place a selected hot topic marks.
  *
  * @param {Array<object>} allSpots the pool
  * @param {boolean} omitUnrated whether unrated spots are dropped
@@ -115,7 +117,7 @@ export function chromeRootOf(map) {
  */
 export function visibleSpots(allSpots, omitUnrated) {
   return omitUnrated
-    ? allSpots.filter((spot) => Number.isFinite(spot.rating) || spot.askPick || spot.topicRing)
+    ? allSpots.filter((spot) => Number.isFinite(spot.rating) || spot.askPick || spot.topicMarks)
     : allSpots;
 }
 
@@ -149,14 +151,63 @@ export function inDomOrder(chips, seas = []) {
  * @returns {?{x: number, y: number, w: number, h: number}} a top-left box, or null
  */
 export function forcedDot(x, y, frameWidth, frameHeight) {
+  return forcedBox(x, y, { w: PICK_DOT_PX, h: PICK_DOT_PX }, frameWidth, frameHeight);
+}
+
+/**
+ * A box of a known size put on its own centre point whether or not the air there is clear. Clamped into the
+ * frame; null when the point itself is outside it.
+ *
+ * @param {number} x the centre's projected x, in frame px
+ * @param {number} y the centre's projected y, in frame px
+ * @param {{w: number, h: number}} size the box size
+ * @param {number} frameWidth the frame width
+ * @param {number} frameHeight the frame height
+ * @returns {?{x: number, y: number, w: number, h: number}} a top-left box, or null
+ */
+export function forcedBox(x, y, size, frameWidth, frameHeight) {
+  const { w, h } = size;
   if (!(x > 0 && x < frameWidth && y > 0 && y < frameHeight)) return null;
-  const clampTo = (v, max) => Math.min(Math.max(v, 1), max - 1 - PICK_DOT_PX);
+  const clampTo = (v, max, size) => Math.min(Math.max(v, 1), max - 1 - size);
   return {
-    x: clampTo(x - PICK_DOT_PX / 2, frameWidth),
-    y: clampTo(y - PICK_DOT_PX / 2, frameHeight),
-    w: PICK_DOT_PX,
-    h: PICK_DOT_PX,
+    x: clampTo(x - w / 2, frameWidth, w),
+    y: clampTo(y - h / 2, frameHeight, h),
+    w,
+    h,
   };
+}
+
+/** A badge drawn alone is 22px across (`.wf-topic-alone`), and the badges of one place sit 2px apart. */
+export const TOPIC_BADGE_ALONE_PX = 22;
+const TOPIC_BADGE_GAP_PX = 2;
+
+/**
+ * The badges-alone ladder: vertical nudges only (no dx), so a symbol stays on its own meridian and never drifts
+ * toward a neighbour's place.
+ */
+export const TOPIC_ALONE_NUDGES = [0, -14, 14, -24, 24];
+
+/**
+ * The size of one place's badges alone: known rather than measured, as {@link PICK_DOT_PX} is.
+ *
+ * @param {number} count how many badges the place carries
+ * @returns {{w: number, h: number}} the group's box
+ */
+export function topicAloneSize(count) {
+  return {
+    w: count * TOPIC_BADGE_ALONE_PX + Math.max(0, count - 1) * TOPIC_BADGE_GAP_PX,
+    h: TOPIC_BADGE_ALONE_PX,
+  };
+}
+
+/**
+ * The topic names of a place's marks, comma-joined: the words a chip's name, an alone badge's name and its title say.
+ *
+ * @param {?Array<{name: string}>} marks the place's marks
+ * @returns {string} the names, empty for no marks
+ */
+export function topicNamesOf(marks) {
+  return (marks ?? []).map((mark) => mark.name).join(', ');
 }
 
 /**
@@ -189,6 +240,35 @@ export function inViewNameSets(getBounds, pool, spots) {
   const bounds = getBounds();
   const named = (list) => new Set(list.filter((s) => bounds.contains([s.lat, s.lng])).map((s) => s.name));
   return { inViewNames: named(pool), inViewAll: named(spots) };
+}
+
+/**
+ * The marked spots inside the viewport, projected: the places that must show a symbol whether or not their chip
+ * fits.
+ *
+ * @param {Array<object>} spots the whole pool
+ * @param {?Set<string>} inViewAll the names inside the viewport, or null when the map cannot say (all are)
+ * @param {Function} project item to {@code [x, y]}
+ * @returns {Array<{spot: object, x: number, y: number}>} the marked places
+ */
+function markedInView(spots, inViewAll, project) {
+  return spots
+    .filter((s) => s.topicMarks && (!inViewAll || inViewAll.has(s.name)))
+    .map((spot) => {
+      const [x, y] = project(spot);
+      return { spot, x, y };
+    });
+}
+
+/**
+ * A chip's accessible name with the names of the topics marking its place after the existing clauses.
+ *
+ * @param {string} label the name so far
+ * @param {?Array<{name: string}>} marks the place's marks
+ * @returns {string} the name, unchanged when the place is unmarked
+ */
+function withTopicNames(label, marks) {
+  return marks ? `${label}, ${topicNamesOf(marks)}` : label;
 }
 
 /**
@@ -231,7 +311,7 @@ function chipLists(args) {
 
 /**
  * The stood-down places this paint names (stood-down-place-labels-plan.md §3): the in-view pool (minus
- * topic-ring places) sliced to the budget is what counts; places outside the slice do not spend it.
+ * marked places) sliced to the budget is what counts; places outside the slice do not spend it.
  *
  * @param {object} args the lists and view state the stood places are chosen against
  * @returns {Array<{place: object, x: number, y: number}>} projected stood places
@@ -242,7 +322,7 @@ function stoodList(args) {
     project,
   } = args;
   const inViewPool = inViewNames ? pool.filter((s) => inViewNames.has(s.name)) : pool;
-  const budgetedChipCount = Math.min(inViewPool.filter((s) => !s.topicRing && !s.warnIn).length, chipBudget(zoom));
+  const budgetedChipCount = Math.min(inViewPool.filter((s) => !s.topicMarks && !s.warnIn).length, chipBudget(zoom));
   const takenKeys = new Set([
     ...chips.map(({ spot }) => heatSpotKey(spot)),
     ...fallbackChips.map(({ spot }) => heatSpotKey(spot)),
@@ -271,7 +351,7 @@ function stoodList(args) {
 export function buildLabelFrame(input) {
   const {
     width, height, zoom, spots, selectedName, bigSeasChips, standRegions, homeCoords, rings, reachMeasured,
-    toPoint, getBounds, pxPerKm, stoodPlaces, warnCovered,
+    toPoint, getBounds, pxPerKm, stoodPlaces, warnCovered, markOnlySpots = NO_MARK_ONLY_SPOTS,
   } = input;
   const project = (spot) => {
     const p = toPoint([spot.lat, spot.lng]);
@@ -283,7 +363,9 @@ export function buildLabelFrame(input) {
   const ringsActive = Boolean(home) && rings;
   const ringsWithRadius = ringRadii(ringsActive, width, height, pxPerKm);
   const pool = withoutBigSeasDuplicates(spots, bigSeasChips);
-  const { inViewNames, inViewAll } = inViewNameSets(getBounds, pool, spots);
+  const markedAll = markOnlySpots.length > 0 ? [...spots, ...markOnlySpots] : spots;
+  const marksByName = new Map(markedAll.filter((s) => s.topicMarks).map((s) => [s.name, s.topicMarks]));
+  const { inViewNames, inViewAll } = inViewNameSets(getBounds, pool, markedAll);
   const { chips, fallbackChips } = chipLists({
     pool, spots, inViewNames, inViewAll, zoom, selectedName, bigSeasChips, project,
   });
@@ -296,9 +378,9 @@ export function buildLabelFrame(input) {
     height,
     home,
     // A qualified stood-down region's label replaces its ordinary one (big-seas plan F3). Not the places a
-    // topic ring APPENDED: a region's label and its hottest-region pick read the pool the reader's filters left.
+    // topic mark APPENDED: a region's label and its hottest-region pick read the pool the reader's filters left.
     regionItems: withStandDownLabels(
-      regionLabelItems(spots.filter((s) => !s.topicRingAdded), project, zoom),
+      regionLabelItems(spots.filter((s) => !s.topicMarkAdded), project, zoom),
       standDownRegionItems(standRegions, project, zoom),
     ),
     ringItems: ringsActive ? ringLabelItems({
@@ -308,9 +390,11 @@ export function buildLabelFrame(input) {
     chips,
     fallbackChips,
     stood,
+    // The marked places in view, chip or not: the placement pass decides which of them get badges alone.
+    marked: markedInView(markedAll, inViewAll, project),
     bigSeasItems: selectedBigSeasFirst(bigSeasChips, selectedName).map((it) => {
       const [x, y] = project(it);
-      return { ...it, x, y };
+      return { ...it, x, y, topicMarks: marksByName.get(it.name) };
     }),
     tiny: width < REGION_TINY_FRAME_WIDTH,
   };
@@ -384,11 +468,11 @@ export function placeChipModel(args) {
     hasRating,
     outside,
     tideTier,
-    ariaLabel: warnName(base, spot.name, warnCovered),
+    ariaLabel: warnName(withTopicNames(base, spot.topicMarks), spot.name, warnCovered),
     dataSelected: selectedName === spot.name ? 'true' : undefined,
     dataGated: outside ? 'true' : undefined,
     dataTide: tideTier ?? undefined,
-    dataTopicRing: spot.topicRing ? 'true' : undefined,
+    dataTopicMark: spot.topicMarks ? 'true' : undefined,
     dataAsk: askActive ? 'fade' : undefined,
     dataWarn: warnOf(warnCovered, spot.name),
   };
@@ -409,10 +493,29 @@ export function pickChipModel(args) {
     dataAskRanks: multi ? ranksOf(pick).join(',') : undefined,
     dataMulti: multi ? 'true' : undefined,
     dataAskSelected: pick.selected ? 'true' : undefined,
-    dataTopicRing: spot.topicRing ? 'true' : undefined,
+    dataTopicMark: spot.topicMarks ? 'true' : undefined,
     dataWarn: warnOf(warnCovered, spot.name),
     dataSelected: selectedName === spot.name ? 'true' : undefined,
     ariaCurrent: pick.selected ? 'true' : undefined,
+  };
+}
+
+/**
+ * The attributes of a marked place's badges alone: the name a screen reader hears ("Castlerigg, Fresh snow, Mist"),
+ * and the same fade, warning and selection attributes the place's chip would carry. An Ask pick is never faded.
+ *
+ * @param {object} args {@code spot}, the selection, whether an answer's picks are on the map and the warning lens set
+ * @returns {object} {@code ariaLabel} and the {@code data-*} values
+ */
+export function aloneBadgeModel(args) {
+  const {
+    spot, selectedName, askActive, warnCovered,
+  } = args;
+  return {
+    ariaLabel: warnName(`${spot.name}, ${topicNamesOf(spot.topicMarks)}`, spot.name, warnCovered),
+    dataAsk: askActive && !spot.askPick ? 'fade' : undefined,
+    dataWarn: warnOf(warnCovered, spot.name),
+    dataSelected: selectedName === spot.name ? 'true' : undefined,
   };
 }
 

@@ -2,7 +2,6 @@ import { Suspense, lazy } from 'react';
 import PropTypes from 'prop-types';
 import { TileLayer, Polyline } from 'react-leaflet';
 import AuroraViewlineOverlay from '../AuroraViewlineOverlay.jsx';
-import MapTopicRings from './MapTopicRings.jsx';
 import MapCallout from './MapCallout.jsx';
 import MapPlacePanel from './MapPlacePanel.jsx';
 import HeatBoundsController from './camera/HeatBoundsController.jsx';
@@ -144,6 +143,7 @@ function LabelsLayer({
         spots={labels.spots}
         standRegions={labels.standRegions}
         stoodPlaces={labels.stoodPlaces}
+        markOnlySpots={labels.markOnlySpots}
         homeCoords={homeGeo}
         rings={ringsEnabled}
         reachMeasured={labels.reachMeasured}
@@ -174,6 +174,7 @@ LabelsLayer.propTypes = {
     spots: PropTypes.any,
     standRegions: PropTypes.any,
     stoodPlaces: PropTypes.any,
+    markOnlySpots: PropTypes.any,
     reachMeasured: PropTypes.any,
     selectedName: PropTypes.string,
     onSelect: PropTypes.func,
@@ -382,6 +383,7 @@ function SelectionCard({ selection, card, isMobile }) {
     <PlaceCard
       chipAlertNight={card.auroraAlertNight}
       chipAlertLevel={card.auroraAlertLevel}
+      topicMarks={card.topicMarks}
       location={loc}
       rating={card.getRatingForLocation(loc)}
       event={activeMapEvent}
@@ -453,6 +455,7 @@ SelectionCard.propTypes = {
   card: PropTypes.shape({
     auroraAlertNight: PropTypes.any,
     auroraAlertLevel: PropTypes.any,
+    topicMarks: PropTypes.arrayOf(PropTypes.shape({ type: PropTypes.string.isRequired })),
     getRatingForLocation: PropTypes.func.isRequired,
     driveMinutesFor: PropTypes.func.isRequired,
     distanceMilesFor: PropTypes.func.isRequired,
@@ -508,7 +511,6 @@ SelectionCard.propTypes = {
  * @param {object} props
  * @param {object} props.heatLayer the heat field's inputs (see {@code HeatFieldLayer})
  * @param {object} props.labels the label layer's inputs (see {@code LabelsLayer})
- * @param {object} props.topicRings {@code {drawn, places, colour}}: the selected topic's rings
  * @param {object} props.heatBounds {@code {bounds, nonce, padding, fallbackBounds}}: the heat bounds controller
  * @param {object} props.camera the fly-to, fit and Ask camera inputs
  * @param {object} props.chrome the zoom, home, settings and tide-bounds callbacks
@@ -519,7 +521,7 @@ SelectionCard.propTypes = {
  */
 export default function MapCanvasLayers({
   heatOffered, isAuroraMode, isMobile, askActive, panelShown, placePanelOpen, homeGeo, ringsEnabled, zoom,
-  heatBounds, heatLayer, labels, topicRings, camera, chrome, dismiss, viewline, selection, card,
+  heatBounds, heatLayer, labels, camera, chrome, dismiss, viewline, selection, card,
 }) {
   const {
     loc, activeMapEvent, hideDayCard, sunriseAzimuth, sunsetAzimuth, eventType, lineKm,
@@ -562,11 +564,6 @@ export default function MapCanvasLayers({
           `heat` prop, which does not vary with the active event type, so a region jump made
           during an aurora window still resolves and fits that region's own location bounds
           exactly as it does for a solar one. */}
-      {/* The selected topic's rings (hot-topics-by-day-plan M1): non-interactive, in a pane under the
-          labels. A whole-sky topic has no places and draws none. */}
-      {topicRings.drawn && (
-        <MapTopicRings places={topicRings.places} colour={topicRings.colour} />
-      )}
       <HeatBoundsController
         bounds={heatBounds.bounds}
         nonce={heatBounds.nonce}
@@ -629,11 +626,6 @@ MapCanvasLayers.propTypes = {
   }).isRequired,
   heatLayer: HeatFieldLayer.propTypes.heatLayer,
   labels: LabelsLayer.propTypes.labels,
-  topicRings: PropTypes.shape({
-    drawn: PropTypes.bool,
-    places: PropTypes.any,
-    colour: PropTypes.string,
-  }).isRequired,
   camera: CameraControllers.propTypes.camera,
   chrome: ChromeControllers.propTypes.chrome,
   dismiss: DismissControllers.propTypes.dismiss,

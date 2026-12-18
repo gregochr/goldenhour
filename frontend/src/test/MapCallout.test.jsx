@@ -849,6 +849,22 @@ describe('MapCallout — the every-window strip', () => {
       .toHaveAttribute('data-aurora-level', 'strong');
   });
 
+  it('names the hot topics marking the place on a line under the verdict', async () => {
+    await mount({
+      topicMarks: [
+        { type: 'SNOW_FRESH', name: 'Fresh snow', detail: 'HW 15:42 · 4.4 m' },
+        { type: 'MIST', name: 'Mist', detail: null },
+      ],
+    });
+    expect(screen.getByTestId('map-place-marks')).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Fresh snow · HW 15:42 · 4.4 m', 'Mist']);
+  });
+
+  it('prints no topic line when no selected topic marks the place', async () => {
+    await mount({});
+    expect(screen.queryByTestId('map-place-marks')).toBeNull();
+  });
+
   it('keeps the chip moderate when the strong alert describes a different night', async () => {
     const aur = { ...ASTRO_EVENT, id: `aurora:${TODAY}:AURORA`, kind: 'aurora', eventType: 'AURORA' };
     await mount({ event: aur, evRows: [aur], chipAlertNight: '2020-01-01', chipAlertLevel: 'STRONG' });

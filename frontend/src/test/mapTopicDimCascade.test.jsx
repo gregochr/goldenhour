@@ -45,7 +45,7 @@ let style;
 beforeAll(() => {
   const rules = [
     ...sliceRules('wf-maplab-chip'), ...sliceRules('wf-maplab-pick'),
-    ...sliceRules('wf-topics'), ...sliceRules('wf-tch'),
+    ...sliceRules('wf-topics'), ...sliceRules('wf-tch'), ...sliceRules('wf-topic-alone'),
     ...sliceRules('wf-map-chrome-tl'), ...sliceRules('wf-win-control'), ...sliceRules('wf-big-seas'),
   ].join('\n');
   expect(rules).toContain('data-topic-selected');
@@ -89,9 +89,9 @@ describe.each([['chip', 'wf-maplab-chip']])('an ordinary %s', (_, className) => 
     expect(opacityOf(mark('button', className, { 'data-ask': 'fade', 'data-tide': 'miss' }))).toBe('0.25');
   });
 
-  it('⚠️ never dims a place the selected topic rings (data-topic-ring); Ask\'s fade still wins on it', () => {
-    expect(opacityOf(mark('button', className, { 'data-topic-ring': 'true' }))).not.toBe('0.5');
-    expect(opacityOf(mark('button', className, { 'data-topic-ring': 'true', 'data-ask': 'fade' }))).toBe('0.25');
+  it('⚠️ never dims a place the selected topic rings (data-topic-mark); Ask\'s fade still wins on it', () => {
+    expect(opacityOf(mark('button', className, { 'data-topic-mark': 'true' }))).not.toBe('0.5');
+    expect(opacityOf(mark('button', className, { 'data-topic-mark': 'true', 'data-ask': 'fade' }))).toBe('0.25');
     // And an ordinary one beside it still reads .5.
     expect(opacityOf(mark('button', className))).toBe('0.5');
   });
@@ -114,8 +114,22 @@ describe.each([['chip', 'wf-maplab-chip']])('an ordinary %s', (_, className) => 
   });
 });
 
+describe('badges alone (a marked place with no chip)', () => {
+  it('is never dimmed by the topic dim: it is not a .wf-maplab-chip, and it is the answer', () => {
+    expect(opacityOf(mark('button', 'wf-topic-alone'))).not.toBe('0.5');
+  });
+
+  it('still fades to .25 while an answer\'s picks are on the map, restored on hover, focus and selection', () => {
+    expect(opacityOf(mark('button', 'wf-topic-alone', { 'data-ask': 'fade' }))).toBe('0.25');
+    expect(opacityOf(mark('button', 'wf-topic-alone', { 'data-ask': 'fade', 'data-selected': 'true' }))).toBe('1');
+    const rules = sliceRules('wf-topic-alone').join('\n');
+    expect(rules).toContain("[data-ask='fade']:hover");
+    expect(rules).toContain("[data-ask='fade']:focus-visible");
+  });
+});
+
 describe('a big-seas chip', () => {
-  it('never dims: it is the ringed answer on a big-seas day', () => {
+  it('never dims: it is the marked answer on a big-seas day', () => {
     expect(opacityOf(mark('button', 'wf-maplab-chip wf-bsc'))).not.toBe('0.5');
   });
 });

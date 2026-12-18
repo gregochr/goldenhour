@@ -25,6 +25,7 @@ import { useRowFocusRescue } from '../../hooks/useRowFocusRescue.js';
 import WarningStrip from '../WarningStrip.jsx';
 import Chevron from '../shared/Chevron.jsx';
 import MapSkyBlock from './MapSkyBlock.jsx';
+import MapPlaceTopics from './MapPlaceTopics.jsx';
 
 /** `pendingNightRowIds`' default — one shared empty set rather than a fresh one per render. */
 const NO_PENDING_ROWS = new Set();
@@ -111,7 +112,7 @@ export default function MapPlaceBody({
   hourlyRows = null, now = null,
   onSelectEv = null, onOpenSheet = null,
   userRole = null, ratings = null, auroraAlertLevel = null, travelDay = false, highWaterLead = null,
-  outsidePicks = false, chipAlertNight = null, chipAlertLevel = null, pick = null,
+  outsidePicks = false, chipAlertNight = null, chipAlertLevel = null, pick = null, topicMarks = null,
 }) {
   const {
     stripOpen, setStripOpen, changing, setChanging, adminOpen, setAdminOpen, showRating, ratingKey, myRating,
@@ -413,6 +414,8 @@ export default function MapPlaceBody({
         {event?.kind === 'solar' && !event.past && (
           <WarningStrip warnings={windowWarnings} testId="map-callout-warnings" />
         )}
+        {/* The selected hot topics marking this place, one line each (map-topics-back-plan.md T2). */}
+        <MapPlaceTopics marks={topicMarks ?? undefined} />
         {/* Overlay convergence C2 — the aurora alert level, the one word the popup's aurora block
             carried that the callout's stars did not. Its own line UNDER the verdict row rather than
             another chip IN it: that row already holds the kind word, the window label and the
@@ -771,6 +774,8 @@ export default function MapPlaceBody({
  * `MapPlaceBody` reads the content ones.
  */
 export const placeCardPropTypes = {
+  /** The selected hot topics marking the place ({@code topicMarksFor}'s entry): the callout's topic line. */
+  topicMarks: PropTypes.arrayOf(PropTypes.shape({ type: PropTypes.string.isRequired, name: PropTypes.string })),
   /** The night the aurora alert describes, and its level: that night's aurora chips follow the level
    * (not `auroraAlertLevel`, which is the per-place served level). */
   chipAlertNight: PropTypes.string,

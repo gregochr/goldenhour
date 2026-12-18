@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { paletteFor } from '../utils/palette.js';
-import { BIG_SEAS_TYPE, barTarget, topicRingColourFor, bigSeasPlaces, columnWord, currentColumnOf, labelTarget, mapScopeNames, placesFor, skyWideNotice, topicAnnouncement } from '../utils/mapTopics.js';
+import { BIG_SEAS_TYPE, barTarget, bigSeasPlaces, columnWord, currentColumnOf, labelTarget, mapScopeNames, placesFor, skyWideNotice, topicAnnouncement } from '../utils/mapTopics.js';
 import { buildTopicIndex } from '../utils/windowFirstTopics.js';
 import { spotsNamed } from '../utils/mapDoor.js';
 import { SATURDAY } from './bigSeasFixtures.js';
@@ -294,19 +293,19 @@ describe('announcements', () => {
   const tide = { type: 'KING_TIDE', name: 'King tide', wholeSky: false, places: [{}, {}] };
   const seas = { type: 'BIG_SEAS', name: 'Big seas', wholeSky: false, bigSeas: true, places: [{}, {}, {}] };
 
-  it('says what was selected and how many places are ringed - only when rings are drawn', () => {
-    expect(topicAnnouncement(tide, true, true)).toBe('King tide selected. 2 places ringed on the map.');
+  it('says what was selected and how many places are marked - only when symbols are drawn', () => {
+    expect(topicAnnouncement(tide, true, true)).toBe('King tide selected. 2 places marked on the map.');
     expect(topicAnnouncement({ ...tide, places: [{}] }, true, true))
-      .toBe('King tide selected. 1 place ringed on the map.');
+      .toBe('King tide selected. 1 place marked on the map.');
     expect(topicAnnouncement({ ...tide, places: [] }, true, true)).toBe('King tide selected.');
     expect(topicAnnouncement(tide, true, false)).toBe('King tide selected.');
     expect(topicAnnouncement(tide, true)).toBe('King tide selected.');
   });
 
   it('uses the chip\'s noun: Big seas rings structures', () => {
-    expect(topicAnnouncement(seas, true, true)).toBe('Big seas selected. 3 structures ringed on the map.');
+    expect(topicAnnouncement(seas, true, true)).toBe('Big seas selected. 3 structures marked on the map.');
     expect(topicAnnouncement({ ...seas, places: [{}] }, true, true))
-      .toBe('Big seas selected. 1 structure ringed on the map.');
+      .toBe('Big seas selected. 1 structure marked on the map.');
   });
 
   it('says a whole-sky selection is sky-wide, and a clear is a clear', () => {
@@ -601,22 +600,5 @@ describe('the strip never selects a type the chips would clear', () => {
       const onColumn = grid.rows.filter((r) => r.on[col.index]).map((r) => r.type);
       expect(chips.map((c) => c.type), `column ${col.index}`).toEqual(expect.arrayContaining(onColumn));
     }
-  });
-});
-
-describe('topicRingColourFor (the rings paint on the map surface, which can be a night island)', () => {
-  const chip = { type: 'SPRING_TIDE', name: 'Spring tide', colour: 'CHIP' };
-  const seas = { type: BIG_SEAS_TYPE, name: 'Big seas', colour: 'CHIP' };
-
-  it('keeps the chip colour when the surface and the page agree, and has none without a chip', () => {
-    expect(topicRingColourFor(chip, 'light', 'light', paletteFor)).toBe('CHIP');
-    expect(topicRingColourFor(chip, 'dark', 'dark', paletteFor)).toBe('CHIP');
-    expect(topicRingColourFor(null, 'dark', 'light', paletteFor)).toBeUndefined();
-  });
-
-  it('takes the dark swatch under a night island on a light page', () => {
-    expect(topicRingColourFor(chip, 'dark', 'light', paletteFor)).toBe(paletteFor('dark').topicSwatch.SPRING_TIDE);
-    expect(topicRingColourFor(chip, 'dark', 'light', paletteFor)).not.toBe(paletteFor('light').topicSwatch.SPRING_TIDE);
-    expect(topicRingColourFor(seas, 'dark', 'light', paletteFor)).toBe(paletteFor('dark').topicBigSeas);
   });
 });

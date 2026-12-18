@@ -1,9 +1,9 @@
 /**
- * `MapView` + the real `MapTopicChips`, `MapTopicRings`, `WindowControl` and `buildMapEvents`: the
- * Map's hot-topic chips, rings and selection, end to end through the `hotTopics` prop
+ * `MapView` + the real `MapTopicChips`, `WindowControl` and `buildMapEvents`: the
+ * Map's hot-topic chips, symbols and selection, end to end through the `hotTopics` prop
  * (hot-topics-by-day-plan §3 M1).
  *
- * <p>Not mocked: `MapView`, the chips, the rings, the window control, the event list. Mocked:
+ * <p>Not mocked: `MapView`, the chips, the label layer, the window control, the event list. Mocked:
  * Leaflet, the heat layer, the callout (a probe) and the two label layers (probes that expose the
  * props `MapView` hands them and a button that selects the fixture spot).
  *
@@ -32,10 +32,6 @@ vi.mock('react-leaflet', () => ({
   TileLayer: () => null,
   Popup: ({ children }) => <div>{children}</div>,
   Polyline: () => null,
-  Pane: ({ name, children }) => <div data-testid="ring-pane" data-name={name}>{children}</div>,
-  CircleMarker: ({ radius, color }) => (
-    <i data-testid="ring-circle" data-radius={radius} data-colour={color ?? ''} />
-  ),
   useMapEvents: () => null,
   useMap: () => ({
     eachLayer: () => {},
@@ -278,11 +274,11 @@ const SEAS_TODAY = {
   structures: [{ ...SATURDAY.structures[0], locationId: 1 }],
 };
 const ui = (props = {}) => <Pane hotTopics={HOT_TOPICS} bigSeas={undefined} {...props} />;
-const ringCircles = () => screen.queryAllByTestId('ring-circle');
-const baseRings = () => ringCircles().filter((c) => c.dataset.radius === '11');
+/** The places the label layer was last told a selected topic marks (the symbols drawn on the map). */
+const markedNow = () => labelProps.labels[labelProps.labels.length - 1].spots.filter((sp) => sp.topicMarks);
 
 describe('MapView: the selection', () => {
-  it('toggles a chip on and off; the pane is marked (the dim) while rings are drawn', async () => {
+  it('toggles a chip on and off; the pane is marked (the dim) while symbols are drawn', async () => {
     await renderMap();
     expect(pane()).not.toHaveAttribute('data-topic-selected');
     await press('KING_TIDE');
@@ -293,7 +289,7 @@ describe('MapView: the selection', () => {
     expect(pane()).not.toHaveAttribute('data-topic-selected');
   });
 
-  it('⚠️ dims nothing when no ring is drawn: a whole-sky topic, or a topic with no place that joined', async () => {
+  it('⚠️ dims nothing when no symbol is drawn: a whole-sky topic, or a topic with no place that joined', async () => {
     await renderMap({
       hotTopics: [
         topic({ locationNames: [] }),
@@ -305,7 +301,7 @@ describe('MapView: the selection', () => {
     expect(pane()).not.toHaveAttribute('data-topic-selected');
     await press('KING_TIDE');
     expect(chip('KING_TIDE')).toHaveAttribute('aria-pressed', 'true');
-    expect(baseRings()).toHaveLength(0);
+    expect(markedNow()).toHaveLength(0);
     expect(pane()).not.toHaveAttribute('data-topic-selected');
   });
 
@@ -340,31 +336,31 @@ describe('MapView: the announcement', () => {
     await renderMap();
     const liveRegions = screen.getAllByRole('status').length;
     await press('KING_TIDE');
-    expect(status()).toBe('King tide selected. 1 place ringed on the map.');
+    expect(status()).toBe('King tide selected. 1 place marked on the map.');
     await press('KING_TIDE');
     expect(status()).toBe('King tide cleared.');
     expect(screen.getAllByRole('status')).toHaveLength(liveRegions);
   });
 
-  it('says a whole-sky selection is sky-wide and prints the one-line notice in the row, with no rings', async () => {
+  it('says a whole-sky selection is sky-wide and prints the one-line notice in the row, with no symbols', async () => {
     await renderMap();
     // Aurora is a NIGHT topic: it sits on this evening's sunset window.
     await press('AURORA');
     expect(status()).toContain('Sky-wide');
     expect(screen.getByTestId('wf-topic-skywide').textContent).toContain('Aurora possible');
-    expect(ringCircles()).toHaveLength(0);
+    expect(markedNow()).toHaveLength(0);
   });
 
-  it('⚠️ speaks the "N ringed" clause ONLY when rings are drawn', async () => {
+  it('⚠️ speaks the "N marked" clause ONLY when symbols are drawn', async () => {
     await renderMap({ hotTopics: [topic({ locationNames: ['Nowhere Bay'] })] });
     await press('KING_TIDE');
     expect(status()).toBe('King tide selected.');
   });
 
-  it('uses the chip\'s own noun: Big seas rings structures', async () => {
+  it('uses the chip\'s own noun: Big seas marks structures', async () => {
     await renderMap({ bigSeas: [SEAS_TODAY] });
     await press('BIG_SEAS');
-    expect(status()).toBe('Big seas selected. 1 structure ringed on the map.');
+    expect(status()).toBe('Big seas selected. 1 structure marked on the map.');
   });
 
   it('⚠️ is ONE-SHOT: hiding the pane empties the region, so showing it again re-speaks nothing', async () => {
@@ -410,20 +406,18 @@ describe('MapView: the announcement', () => {
   });
 });
 
-describe('MapView: the rings', () => {
-  it('draws one ring per place for a located topic, in Heat', async () => {
+describe('MapView: the symbols', () => {
+  it('marks each place of a located topic, in Heat', async () => {
     await renderMap();
-    expect(ringCircles()).toHaveLength(0);
+    expect(markedNow()).toHaveLength(0);
     await press('KING_TIDE');
-    const rings = ringCircles().filter((c) => c.dataset.radius === '11');
-    expect(rings).toHaveLength(1);
-    expect(rings[0].dataset.colour).toBe('#6CC3E0');
-    expect(screen.getByTestId('ring-pane').dataset.name).toBe('wf-topic-rings');
+    expect(markedNow()).toHaveLength(1);
+    expect(markedNow()[0].topicMarks.map((m) => m.type)).toEqual(['KING_TIDE']);
     await press('KING_TIDE');
-    expect(ringCircles()).toHaveLength(0);
+    expect(markedNow()).toHaveLength(0);
   });
 
-  it('rings Big seas\' structures by id and keeps its chip on a full day', async () => {
+  it('marks Big seas\' structures by id and keeps its chip on a full day', async () => {
     const { rerender } = await renderMap({ bigSeas: [{ ...SATURDAY, date: TODAY }] });
     // The fixture's structures (243, 28, 21) are not in this one-spot roster: the chip says so by
     // carrying no where text, and still lists.
@@ -431,7 +425,7 @@ describe('MapView: the rings', () => {
     rerender(ui({ bigSeas: [SEAS_TODAY] }));
     expect(chip('BIG_SEAS')).toHaveAttribute('aria-label', 'Big seas, 1 structure');
     await press('BIG_SEAS');
-    expect(baseRings()).toHaveLength(1);
+    expect(markedNow()).toHaveLength(1);
   });
 });
 
@@ -518,21 +512,21 @@ describe('MapView: the chips row on a phone', () => {
     expect(screen.getByTestId('wf-topics')).toBeInTheDocument();
   });
 
-  it('⚠️ a selection made in the pull-down stays when it closes: rings still draw, Escape clears it a rung later', async () => {
+  it('⚠️ a selection made in the pull-down stays when it closes: symbols still draw, Escape clears it a rung later', async () => {
     mockIsMobile = true;
     await renderMap({ bigSeas: [SEAS_TODAY] });
     await press('KING_TIDE');
-    expect(baseRings()).toHaveLength(1);
+    expect(markedNow()).toHaveLength(1);
 
     fireEvent.keyDown(pane(), { key: 'Escape' });
     expect(screen.queryByTestId('wf-win-pulldown')).toBeNull();
     expect(screen.getByTestId('wf-win-pull')).toHaveAttribute('aria-expanded', 'false');
-    // Selection and rings survive the closed pull-down, and so does the dim.
-    expect(baseRings()).toHaveLength(1);
+    // Selection and symbols survive the closed pull-down, and so does the dim.
+    expect(markedNow()).toHaveLength(1);
     expect(pane()).toHaveAttribute('data-topic-selected', 'true');
 
     fireEvent.keyDown(pane(), { key: 'Escape' });
-    expect(baseRings()).toHaveLength(0);
+    expect(markedNow()).toHaveLength(0);
     expect(pane()).not.toHaveAttribute('data-topic-selected');
   });
 });
@@ -622,8 +616,8 @@ describe('MapView: the repaint key', () => {
   });
 });
 
-describe('MapView: the ringed places are named (topic-ring-names-plan.md)', () => {
-  /** A place the default floor withholds (unrated for this window), yet one the topic rings. */
+describe('MapView: the marked places are named (topic-ring-names-plan.md)', () => {
+  /** A place the default floor withholds (unrated for this window), yet one the topic marks. */
   const HIDDEN = {
     id: 2, name: 'Hidden-2', lat: 55.2, lng: -1.6, rid: NE, regionName: NE, bortleClass: 4,
   };
@@ -643,14 +637,14 @@ describe('MapView: the ringed places are named (topic-ring-names-plan.md)', () =
   const lastLabels = () => labelProps.labels[labelProps.labels.length - 1].spots;
   const namesOf = (spots) => spots.map((sp) => sp.name);
 
-  it('with no topic selected the layer gets the plain label spots: nothing ringed, nothing appended', async () => {
+  it('with no topic selected the layer gets the plain label spots: nothing marked, nothing appended', async () => {
     await renderMap(withHidden());
     expect(namesOf(lastLabels())).toEqual([SPOT.name]);
-    expect(lastLabels().some((sp) => sp.topicRing || sp.topicRingAdded)).toBe(false);
-    // (With no ring drawn `chipSpots` IS `labelSpots`, the very list the tide strip and counts read.)
+    expect(lastLabels().some((sp) => sp.topicMarks || sp.topicMarkAdded)).toBe(false);
+    // (With nothing marked `chipSpots` IS `labelSpots`, the very list the tide strip and counts read.)
   });
 
-  it('⚠️ marks a ringed place that is already drawn and APPENDS the ringed one the floor withheld, in Heat', async () => {
+  it('⚠️ marks a marked place that is already drawn and APPENDS the marked one the floor withheld, in Heat', async () => {
     await renderMap(withHidden());
     const footer = screen.getByTestId('wf-map-counts-footer').textContent;
     await press('STORM_SURGE');
@@ -658,17 +652,17 @@ describe('MapView: the ringed places are named (topic-ring-names-plan.md)', () =
     expect(screen.getByTestId('wf-map-counts-footer').textContent).toBe(footer);
     const spots = lastLabels();
     expect(namesOf(spots)).toEqual([SPOT.name, HIDDEN.name]);
-    expect(spots[0]).toMatchObject({ topicRing: true });
-    expect(spots[0].topicRingAdded).toBeUndefined();
+    expect(spots[0]).toMatchObject({ topicMarks: [{ type: 'STORM_SURGE', name: 'Storm surge' }] });
+    expect(spots[0].topicMarkAdded).toBeUndefined();
     expect(spots[1]).toMatchObject({
-      name: HIDDEN.name, topicRing: true, topicRingAdded: true, lat: HIDDEN.lat, lng: HIDDEN.lng, id: HIDDEN.id,
+      name: HIDDEN.name, topicMarks: [expect.objectContaining({ type: 'STORM_SURGE' })], topicMarkAdded: true, lat: HIDDEN.lat, lng: HIDDEN.lng, id: HIDDEN.id,
     });
     // Deselecting removes it again.
     await press('STORM_SURGE');
     expect(namesOf(lastLabels())).toEqual([SPOT.name]);
   });
 
-  it('skips a ringed place with no catalogue row, and one with no finite coordinates', async () => {
+  it('skips a marked place with no catalogue row, and one with no finite coordinates', async () => {
     const broken = { ...hiddenLocation(), id: 3, name: 'Broken-3', lat: null };
     await renderMap({
       hotTopics: surge([SPOT.name, HIDDEN.name, 'Broken-3']),
@@ -679,25 +673,26 @@ describe('MapView: the ringed places are named (topic-ring-names-plan.md)', () =
     expect(namesOf(lastLabels())).toEqual([SPOT.name]);
   });
 
-  it('draws the ring past the filters and names it too: a drive filter drops nothing from the appended names', async () => {
+  it('marks the place past the filters and names it too: a drive filter drops nothing from the appended names', async () => {
     await renderMap(withHidden());
     await press('STORM_SURGE');
-    expect(baseRings()).toHaveLength(2);
+    expect(markedNow()).toHaveLength(2);
     expect(namesOf(lastLabels())).toHaveLength(2);
   });
 
-  it('Big seas appends and marks nothing: its structures are named by the big-seas chips', async () => {
+  it('Big seas marks its structure where it already is and appends nothing: the big-seas chips name them', async () => {
     await renderMap({ bigSeas: [SEAS_TODAY] });
     const before = lastLabels();
     await press('BIG_SEAS');
-    expect(baseRings()).toHaveLength(1);
-    expect(lastLabels().some((sp) => sp.topicRing || sp.topicRingAdded)).toBe(false);
+    expect(markedNow()).toHaveLength(1);
+    expect(markedNow()[0].topicMarks.map((m) => m.type)).toEqual(['BIG_SEAS']);
+    expect(lastLabels().some((sp) => sp.topicMarkAdded)).toBe(false);
     expect(namesOf(lastLabels())).toEqual(namesOf(before));
   });
 
-  it('a whole-sky topic (no rings drawn) leaves the spots untouched', async () => {
+  it('a whole-sky topic (no symbols drawn) leaves the spots untouched', async () => {
     await renderMap(withHidden());
     await press('AURORA');
-    expect(lastLabels().some((sp) => sp.topicRing || sp.topicRingAdded)).toBe(false);
+    expect(lastLabels().some((sp) => sp.topicMarks || sp.topicMarkAdded)).toBe(false);
   });
 });

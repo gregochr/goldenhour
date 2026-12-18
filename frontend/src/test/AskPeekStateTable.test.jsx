@@ -77,7 +77,6 @@ const mapLabelsCalls = [];
 vi.mock('../components/map/MapLabels.jsx', () => ({
   default: (props) => { mapLabelsCalls.push(props); return null; },
 }));
-vi.mock('../components/map/MapTopicRings.jsx', () => ({ default: () => null }));
 const cameraCalls = [];
 vi.mock('../components/map/AskCameraController.jsx', () => ({
   default: (props) => { cameraCalls.push(props); return null; },

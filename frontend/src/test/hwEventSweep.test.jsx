@@ -600,7 +600,7 @@ describe('hwEventSweep: nothing reads the row as a night', () => {
     await choose(HW_ID);
     expect((await bigSeasChip())).toHaveAttribute('aria-pressed', 'true');
     const status = screen.getByTestId('map-status');
-    expect(status).toHaveTextContent('Big seas selected: 3 structures ringed.');
+    expect(status).toHaveTextContent('Big seas selected: 3 structures marked.');
     expect(status).not.toHaveTextContent(/cleared/i);
   });
 

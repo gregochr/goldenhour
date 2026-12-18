@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   bottomInsetRect, chipMeasurer, collectObstacles, fallbackChipsFor, measureFrame, measureItem, obstacleSelector,
-  placeLabelFrame, placePickDots, placeStood, restoreBadgedBoxes,
+  placeBadgesAlone, placeLabelFrame, placePickDots, placeStood, restoreBadgedBoxes,
 } from '../utils/mapLabelPlacement.js';
 
 /**
@@ -746,5 +746,108 @@ describe('placeLabelFrame', () => {
     expect(none.placed.get('chip:Pier')).toEqual({
       x: 70, y: 90, w: 60, h: 20,
     });
+  });
+});
+
+describe('placeBadgesAlone', () => {
+  const marks = (n) => Array.from({ length: n }, (_, i) => ({ type: `T${i}`, name: `Topic ${i}` }));
+  const marked = (name, x, y, n = 1, over = {}) => ({ spot: spot(name, { topicMarks: marks(n), ...over }), x, y });
+  const box = (x, y, w, h) => ({
+    x, y, w, h,
+  });
+
+  it('puts the badges of a marked place with no label on its point, sized by arithmetic (n x 22 + gaps)', () => {
+    const frame = emptyFrame({
+      marked: [marked('One', 400, 250, 1), marked('Two', 200, 250, 2), marked('Three', 600, 250, 3)],
+    });
+    const placed = new Map();
+    placeBadgesAlone(frame, placed, [], new Set());
+    expect(placed.get('topic:One')).toEqual(box(389, 239, 22, 22));
+    expect(placed.get('topic:Two')).toEqual(box(177, 239, 46, 22));
+    expect(placed.get('topic:Three')).toEqual(box(565, 239, 70, 22));
+  });
+
+  it('writes nothing for a place whose ordinary chip was placed', () => {
+    const frame = emptyFrame({ marked: [marked('Has', 400, 250)] });
+    const placed = new Map([['chip:Has', box(370, 240, 60, 20)]]);
+    placeBadgesAlone(frame, placed, [], new Set());
+    expect(placed.has('topic:Has')).toBe(false);
+  });
+
+  it('writes nothing for a place whose big-seas chip was placed, but does for one whose big-seas chip was not', () => {
+    const frame = emptyFrame({
+      marked: [marked('Pier', 400, 250), marked('Jetty', 100, 100)],
+      bigSeasItems: [{ key: 'bs:1', name: 'Pier' }, { key: 'bs:2', name: 'Jetty' }],
+    });
+    const placed = new Map([['bs:1', box(370, 240, 60, 20)]]);
+    placeBadgesAlone(frame, placed, [], new Set());
+    expect(placed.has('topic:Pier')).toBe(false);
+    expect(placed.has('topic:Jetty')).toBe(true);
+  });
+
+  it('draws a compact pick\'s badges alone: its rank circle hides the inner ones', () => {
+    const frame = emptyFrame({ marked: [marked('Pick', 400, 250, 1, { askPick: { rank: 1 } })] });
+    const placed = new Map([['chip:Pick', box(387, 237, 25, 25)]]);
+    placeBadgesAlone(frame, placed, [], new Set(['Pick']));
+    expect(placed.has('topic:Pick')).toBe(true);
+  });
+
+  it('nudges up and down on its own ladder (0, -14, 14, -24, 24) and never sideways', () => {
+    const at = (obstacles) => {
+      const placed = new Map();
+      placeBadgesAlone(emptyFrame({ marked: [marked('B', 400, 250)] }), placed, obstacles, new Set());
+      return placed.get('topic:B');
+    };
+    // Boxes are 22 tall centred on y = 250: the rungs' tops are 239, 225, 253, 215 and 263. A 1px wall blocks the rungs it
+    // overlaps (padded 2px): 256 blocks 0 and +14; 244 blocks 0 and -14; 232 blocks -14 and -24.
+    const wall = (y) => box(300, y, 200, 1);
+    expect(at([]).y).toBe(239);
+    expect(at([wall(256)]).y).toBe(225);
+    expect(at([wall(244)]).y).toBe(253);
+    expect(at([wall(244), wall(256)]).y).toBe(215);
+    expect(at([wall(244), wall(256), wall(232)]).y).toBe(263);
+    // Every rung stays on the place's own meridian.
+    expect(at([wall(244), wall(256)]).x).toBe(389);
+    // Past the last rung the group is forced onto its own point, not moved further.
+    expect(at([box(300, 150, 200, 200)])).toEqual(box(389, 239, 22, 22));
+  });
+
+  it('draws a group that fits nowhere anyway, clamped into the frame, and commits its box', () => {
+    const frame = emptyFrame({ marked: [marked('Corner', 5, 5, 2)] });
+    const placed = new Map();
+    placeBadgesAlone(frame, placed, [box(0, 0, 800, 500)], new Set());
+    expect(placed.get('topic:Corner')).toEqual(box(1, 1, 46, 22));
+  });
+
+  it('draws nothing for a place whose point is outside the frame', () => {
+    const placed = new Map();
+    placeBadgesAlone(emptyFrame({ marked: [marked('Off', 900, 250)] }), placed, [], new Set());
+    expect(placed.has('topic:Off')).toBe(false);
+  });
+
+  it('keeps clear of what is already committed, and a frame with no marked list is untouched', () => {
+    const placed = new Map([['chip:Other', box(380, 239, 60, 22)]]);
+    placeBadgesAlone(emptyFrame({ marked: [marked('B', 400, 250)] }), placed, [], new Set());
+    expect(placed.get('topic:B').y).toBe(215);
+    const untouched = new Map();
+    placeBadgesAlone(emptyFrame(), untouched, [], new Set());
+    expect(untouched.size).toBe(0);
+  });
+
+  it('runs inside the whole pass before the stood labels, which then keep clear of the committed badges', () => {
+    const frame = emptyFrame({
+      marked: [marked('Lost', 400, 250)],
+      stood: [{ place: { key: 'S', name: 'Stoodland' }, x: 400, y: 250 }],
+    });
+    const refs = emptyRefs({ stoodRefs: store([['S', node(60, 14)]]) });
+    const { placed } = placeLabelFrame({
+      frame, refs, selectedName: null, seedFor: () => [],
+    });
+    expect(placed.get('topic:Lost')).toEqual(box(389, 239, 22, 22));
+    const stood = placed.get('stood:S');
+    const badges = placed.get('topic:Lost');
+    const overlap = stood.x < badges.x + badges.w && badges.x < stood.x + stood.w
+      && stood.y < badges.y + badges.h && badges.y < stood.y + stood.h;
+    expect(overlap).toBe(false);
   });
 });
