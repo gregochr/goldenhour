@@ -360,6 +360,15 @@ describe('announcements', () => {
     expect(skyWideNotice(tide)).toBeNull();
     expect(skyWideNotice(null)).toBeNull();
   });
+
+  it('a whole-sky chip that carries a SERVED short line prints it, led by the name, at either width; nothing served keeps the fixed text', () => {
+    const sky = {
+      ...chips[0], topics: [{ glance: { value: null } }, { glance: { value: 'Kp 5 · glow across the UK' } }],
+    };
+    expect(skyWideNotice(sky)).toBe('Aurora · Kp 5 · glow across the UK');
+    expect(skyWideNotice(sky, { short: true })).toBe('Aurora · Kp 5 · glow across the UK');
+    expect(skyWideNotice({ ...sky, topics: [{ glance: { value: null } }] }, { short: true })).toBe('Aurora possible · sky-wide');
+  });
 });
 
 // ── The four-day strip (hot-topics-by-day-plan §3 M2) ──────────────────────────────────────────────

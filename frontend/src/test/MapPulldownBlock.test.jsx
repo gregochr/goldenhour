@@ -71,12 +71,9 @@ describe('MapPulldownBlock: the light', () => {
 });
 
 describe('MapPulldownBlock: Tide this window', () => {
-  it('holds no hot-topic chip, and heads the big-seas line "Tide this window"', () => {
+  it('heads the big-seas line "Tide this window"', () => {
     render(<MapPulldownBlock light={null} bigSeas={SEAS} />);
     expect(screen.getByRole('heading', { name: 'Tide this window' })).toBeInTheDocument();
-    expect(screen.queryByTestId('wf-topics')).toBeNull();
-    expect(screen.queryByTestId('wf-topic-chip-KING_TIDE')).toBeNull();
-    expect(screen.queryByRole('button', { name: /King tide/ })).toBeNull();
   });
 
   it('a High-water time jumps to its window with the announcement; the current one does nothing', () => {

@@ -372,17 +372,21 @@ export function topicAnnouncement(event, chips) {
 }
 
 /**
- * The one-line notice a whole-sky topic prints on the map instead of symbols (plan §3 M1, Q4c): "Aurora possible
- * · sky-wide — every location in range sees it or none does". Aurora is the one type whose name wants "possible"
- * after it; the others read as their own name. The phone's {@code short} form drops the explanation:
- * "Aurora possible · sky-wide". Both are built from the chip's own served name, never a client verdict.
+ * The one-line notice a whole-sky topic prints on the map instead of symbols. When the chip carries a SERVED short line
+ * ({@code glance.value} of its topics, for example "Kp 5 · glow across the UK") the notice is that line led by the
+ * name, "Aurora · Kp 5 · glow across the UK" (the phone prints the same line and truncates it with an ellipsis); only
+ * when nothing is served does it fall back to the fixed text: "Aurora possible · sky-wide — every location in range sees
+ * it or none does", or on the phone "Aurora possible · sky-wide". Aurora is the one type whose name wants "possible"
+ * after it. Never a client verdict.
  *
- * @param {?{type: string, name: string, wholeSky: boolean}} chip the chip
- * @param {{short?: boolean}} [options] {@code short} for the phone's narrower line
+ * @param {?{type: string, name: string, wholeSky: boolean, topics?: Array<object>}} chip the chip
+ * @param {{short?: boolean}} [options] {@code short} for the phone's narrower fallback line
  * @returns {?string} the sentence, or null when the chip is not whole-sky
  */
 export function skyWideNotice(chip, { short = false } = {}) {
   if (!chip?.wholeSky) return null;
+  const served = (chip.topics ?? []).find((t) => t?.glance?.value)?.glance.value;
+  if (served) return `${chip.name} · ${served}`;
   const subject = chip.type === 'AURORA' ? `${chip.name} possible` : chip.name;
   return short
     ? `${subject} · ${SKY_WIDE}`

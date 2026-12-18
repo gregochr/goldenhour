@@ -89,6 +89,7 @@ function hwLeave(state, onWindow) {
  * @param {?string} args.rowId the window row's id (a new row is a new arrival)
  * @param {boolean} args.onHighWaterRow whether the window is the daylight High-water row
  * @param {boolean} args.dataReady whether rows exist and the topic data is served, so an empty chip list means "none"
+ *        (the hook also waits while {@code rowId} is null: no window on screen is not a window with no topics)
  * @param {Array<string>} [args.lockedTypes] the types a LITE reader cannot switch on
  * @param {Function} args.announce appends a sentence to the tab's status region
  * @returns {{types: string[], toggle: Function, door: Function, clear: Function}} the types that are on AND on this
@@ -106,7 +107,9 @@ export function useTopicSelection({
   const locked = useMemo(() => (lockedKey ? lockedKey.split(',') : []), [lockedKey]);
   // What a reader can actually have on here: on the window, and not a locked (LITE tide) type.
   const selectable = useMemo(() => onWindow.filter((t) => !locked.includes(t)), [onWindow, locked]);
-  const ready = dataReady || chips.length > 0;
+  // Ready only with the data served AND a window on screen: for a commit while the High-water row expires there is no
+  // active row (and no chips), which is "I do not know yet", never "this window has no topics".
+  const ready = dataReady && rowId != null;
   // Names come from this window's chips first, then from any the last windows knew (a dropped type is not on this one).
   const say = (event) => {
     const sentence = topicAnnouncement(event, [...chips, ...knownChips.current.values()]);
@@ -133,7 +136,9 @@ export function useTopicSelection({
       const held = state.types.filter((t) => !selectable.includes(t));
       const had = state.types.includes(BIG_SEAS_TYPE);
       dispatch({ type: 'hwArrive', onWindow: selectable });
-      if (!had || held.length > 0) say({ kind: 'hwArrive', types: held });
+      // "Big seas on." only when the row ADDED it; a reader who already had it on hears just what was held.
+      if (!had) say({ kind: 'hwArrive', types: held });
+      else if (held.length > 0) say({ kind: 'drop', types: held });
       return;
     }
     arrivedRow.current = null;

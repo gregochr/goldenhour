@@ -256,3 +256,80 @@ describe('useTopicSelection: the daylight High-water row', () => {
     expect(result.current.types).toEqual(['SNOW_FRESH']);
   });
 });
+
+describe('useTopicSelection: waiting for a window and for the data', () => {
+  it('⚠️ no active row (the High-water row expired for a commit) restores nothing, drops nothing and loses nothing', () => {
+    const { result, announce, rerender } = setup({ chips: [SNOW, SEAS_CHIP] });
+    act(() => result.current.toggle('SNOW_FRESH'));
+    rerender({ chips: [SEAS_CHIP], onHighWaterRow: true, rowId: 'hw1' });
+    announce.mockClear();
+    // The row vanishes: no row, no chips, not the High-water row, but the data is still served.
+    rerender({ chips: [], onHighWaterRow: false, rowId: null, dataReady: true });
+    expect(announce).not.toHaveBeenCalled();
+    // The next window carries Fresh snow: the held type comes back, Big seas (auto) goes.
+    rerender({ chips: [SNOW, MIST], onHighWaterRow: false, rowId: 's2', dataReady: true });
+    expect(result.current.types).toEqual(['SNOW_FRESH']);
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenCalledWith('Fresh snow back on.');
+  });
+
+  it('⚠️ a Big seas the reader chose survives a no-row commit, with no "not on this window"', () => {
+    const { result, announce, rerender } = setup({ chips: [MIST, SEAS_CHIP] });
+    act(() => result.current.toggle(SEAS));
+    announce.mockClear();
+    rerender({ chips: [], onHighWaterRow: false, rowId: null, dataReady: true });
+    expect(announce).not.toHaveBeenCalled();
+    rerender({ chips: [MIST, SEAS_CHIP], onHighWaterRow: false, rowId: 's2', dataReady: true });
+    expect(result.current.types).toEqual([SEAS]);
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  it('⚠️ chips alone (Big seas comes from the big-seas block, not hotTopics) are not "ready": no wipe while topics are absent', () => {
+    const { result, announce, rerender } = setup({ chips: [MIST, SNOW, SEAS_CHIP] });
+    act(() => result.current.toggle('MIST'));
+    act(() => result.current.toggle('SNOW_FRESH'));
+    announce.mockClear();
+    rerender({ chips: [SEAS_CHIP], dataReady: false });
+    expect(announce).not.toHaveBeenCalled();
+    rerender({ chips: [MIST, SNOW, SEAS_CHIP], dataReady: true });
+    expect(result.current.types).toEqual(['MIST', 'SNOW_FRESH']);
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  it('arriving with Big seas already on says only what is held, never "Big seas on."', () => {
+    const { result, announce, rerender } = setup({ chips: [SNOW, SEAS_CHIP] });
+    act(() => result.current.toggle(SEAS));
+    act(() => result.current.toggle('SNOW_FRESH'));
+    announce.mockClear();
+    rerender({ chips: [SEAS_CHIP], onHighWaterRow: true, rowId: 'hw1' });
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenCalledWith('Fresh snow is not on this window.');
+  });
+
+  it('arriving with only Big seas on says nothing at all', () => {
+    const { result, announce, rerender } = setup({ chips: [MIST, SEAS_CHIP] });
+    act(() => result.current.toggle(SEAS));
+    announce.mockClear();
+    rerender({ chips: [SEAS_CHIP], onHighWaterRow: true, rowId: 'hw1' });
+    expect(announce).not.toHaveBeenCalled();
+  });
+});
+
+describe('useTopicSelection: three writers in one commit', () => {
+  it('the door, the High-water arrival and a reconcile fold into one state, in MapView\'s effect order', () => {
+    const { result, announce, rerender } = setup({ chips: [MIST, SNOW, SEAS_CHIP] });
+    act(() => result.current.toggle('SNOW_FRESH'));
+    announce.mockClear();
+    // One batch: the door fires (a press path) and the window becomes the High-water row (its only chip is Big seas).
+    act(() => {
+      result.current.door('MIST');
+      rerender({ chips: [SEAS_CHIP], onHighWaterRow: true, rowId: 'hw1' });
+    });
+    // Mist (the door's type) is held, Big seas is auto, and the old Fresh snow is not resurrected.
+    expect(result.current.types).toEqual([SEAS]);
+    rerender({ chips: [MIST, SNOW], onHighWaterRow: false, rowId: 's2' });
+    expect(result.current.types).toEqual(['MIST']);
+    expect(announce).toHaveBeenLastCalledWith('Mist back on.');
+  });
+});
+

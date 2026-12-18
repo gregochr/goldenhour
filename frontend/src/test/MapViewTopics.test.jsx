@@ -240,11 +240,10 @@ describe('MapView: the chips', () => {
     expect(within(pulldown).getByTestId('wf-big-seas')).toBeInTheDocument();
   });
 
-  it('draws no chips, no divider and no column when none is served', async () => {
+  it('draws no chips and no column when none is served', async () => {
     await renderMap({ hotTopics: [] });
     expect(screen.queryByTestId('wf-topics')).toBeNull();
     expect(screen.queryByTestId('wf-topics-column')).toBeNull();
-    expect(screen.queryByTestId('wf-pulldown-also')).toBeNull();
     expect(pane()).not.toHaveAttribute('data-topic-column');
   });
 
@@ -399,9 +398,17 @@ describe('MapView: the announcement', () => {
     const liveRegions = screen.getAllByRole('status').length;
     await press('KING_TIDE');
     expect(status()).toBe('King tide on. Showing King tide.');
+    // A topic sentence REPLACES the last one: the region never grows into an echo.
     await press('KING_TIDE');
-    expect(status()).toBe('King tide on. Showing King tide. King tide off. No topics showing.');
+    expect(status()).toBe('King tide off. No topics showing.');
     expect(screen.getAllByRole('status')).toHaveLength(liveRegions);
+  });
+
+  it('⚠️ two toggles in a row speak ONE current sentence, with no repeat of the first', async () => {
+    await renderMap();
+    await press('DUST');
+    await press('KING_TIDE');
+    expect(status()).toBe('King tide on. Showing Dust and King tide.');
   });
 
   it('names everything that is showing, and what is left when one goes', async () => {
@@ -716,6 +723,31 @@ describe('MapView: the repaint key', () => {
     height = 104;
     await act(async () => { observers.forEach((o) => o.cb()); });
     expect(lastKey()).not.toBe(before);
+  });
+});
+
+describe('MapView: the topic chip count and the repaint key (phone column)', () => {
+  it('a change in how many chips the window carries changes the label layer\'s chromeKey', async () => {
+    mockIsMobile = true;
+    const result = await renderMap();
+    const before = labelProps.labels[labelProps.labels.length - 1].chromeKey;
+    await act(async () => { result.rerender(ui({ hotTopics: [topic()] })); });
+    const after = labelProps.labels[labelProps.labels.length - 1].chromeKey;
+    expect(after).not.toBe(before);
+  });
+});
+
+describe('MapView: the phone column keeps focus when its last topic goes', () => {
+  it('focus on a column chip is parked on the pane (not <body>) when the window has no topic left', async () => {
+    mockIsMobile = true;
+    const result = await renderMap({ hotTopics: [topic()] });
+    chip('KING_TIDE').focus();
+    expect(document.activeElement).toBe(chip('KING_TIDE'));
+    await act(async () => { result.rerender(ui({ hotTopics: [] })); });
+    expect(screen.queryByTestId('wf-topics-column')).toBeNull();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toBe(pane());
+    expect(pane()).not.toHaveAttribute('data-topic-column');
   });
 });
 

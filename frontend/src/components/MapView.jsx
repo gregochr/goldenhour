@@ -3881,8 +3881,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   // once, and then timed out like any other.
   /* eslint-disable react-hooks/set-state-in-effect -- one-shot reconciliations, each ending the condition that fired it */
   useEffect(() => { setTopicAnnounce(''); }, [topicRowId]);
-  // A strip press that MOVED the window: the sentence is parked in `pendingTopicAnnounce` by
-  // `pickTopicFromStrip` and spoken here, once, AFTER the row-change clear above has run (declaration order).
+  // A move of the window (the High-water jump, or its expiry): the sentence is parked in `pendingTopicAnnounce` and
+  // spoken here, once, AFTER the row-change clear above has run (declaration order).
   useEffect(() => {
     const pending = pendingTopicAnnounce.current;
     if (!pending) return;
@@ -3896,8 +3896,17 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   // reconciliation that drops what is not on the window). The row-change clear above is declared BEFORE this, so a
   // sentence the hook appends on a row change is the one that is spoken, once. ──
   const onHighWaterRow = isHighWaterRow(activeMapEvent);
+  // A topic sentence REPLACES the last topic sentence and keeps any parked non-topic prefix ("Window moved ...", "High
+  // water has passed ..."), so a live region never re-reads an ever-growing string.
+  const lastTopicSentence = useRef('');
   const announceTopic = useCallback((sentence) => {
-    if (sentence) setTopicAnnounce((cur) => (cur ? `${cur} ${sentence}` : sentence));
+    if (!sentence) return;
+    const previous = lastTopicSentence.current;
+    lastTopicSentence.current = sentence;
+    setTopicAnnounce((cur) => {
+      const base = previous && cur.endsWith(previous) ? cur.slice(0, -previous.length).trimEnd() : cur;
+      return base ? `${base} ${sentence}` : sentence;
+    });
   }, []);
   const topicSel = useTopicSelection({
     chips: topicChips,
@@ -6318,7 +6327,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
 
         {/* The phone's topic column (Fell F5j T3): a FRAME-LEVEL sibling of the chrome groups, never inside
             `wf-map-chrome-tl` (on the phone that group is full width, and its warning rows reach the right edge). */}
-        {topicColumnShown && <MapTopicChips {...topicChipProps} layout="column" />}
+        {isMobile && <MapTopicChips {...topicChipProps} layout="column" />}
 
         {/* Bottom-left chrome: `components/map/MapBottomLeftChrome.jsx`. Mounted unconditionally: it owns the
             tide strip's and the topic strip's session state and decides itself whether the corner is occupied. */}

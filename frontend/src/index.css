@@ -3569,11 +3569,13 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 }
 /* ⚠️ The GROUP is `pointer-events: none` and its CONTROLS opt back in (the `.wf-map-toolbar-row`
    precedent above, applied one level up). The group is a sibling of the Leaflet container, not a
-   child, and it is as wide as its widest row: with the topic chips row it is 504px (the whole width
-   of a phone) by up to three rows tall, and a hit-testable box that size swallowed every drag begun
-   in a gap or beside a short row. Setting `none` on `.wf-topics` alone could not help - the group
-   itself was the thing being hit. Pressed controls: the window control (its dropdown and steppers
-   inherit it), the big-seas line and the topic chips. Pinned by `mapTopicDimCascade.test.jsx`. */
+   child, and it is as wide as its widest row: the control's 504px (the whole width of a phone) by
+   several rows tall (the toolbar, the sky-wide lines, the warning rows), and a hit-testable box that
+   size swallowed every drag begun in a gap or beside a short row. Setting `none` on a row alone could
+   not help - the group itself was the thing being hit. Pressed controls: the window control (its
+   dropdown and steppers inherit it), the big-seas line and the warning rows; the topic chips (in the
+   toolbar row, or the phone's column, Fell F5j T3) opt back in themselves. Pinned by
+   `mapTopicDimCascade.test.jsx`. */
 .wf-map-chrome-tl .wf-win-control { pointer-events: auto; }
 /* ⚠️ The control group is BOUNDED on the tab — with `max-width`, which is the design bundle's own
    form (`calc(100% - 344px)`) after all. Two earlier attempts got this wrong and both are recorded
@@ -6194,9 +6196,9 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 
 /* ── The big-seas line (big-seas plan F1; docs/design/big-seas/README.md "Big-seas line") ───────────
    Its own row INSIDE `.wf-map-chrome-tl`, under the window control. Bounded at the control's 504px,
-   not the handoff's 580: the chrome group is the first label-placement obstacle (the note on
-   `.wf-map-chrome-tl`), so the group must not widen. It does grow TALLER, which the label-obstacle
-   measurement in the plan's §6 covers. On a phone the group's own bound is released, so the line
+   not the handoff's 580: the label-placement obstacles are the group's child ROWS, each at its own
+   width (`obstacleSelector()`), so the line must not run wider than the control. It does grow
+   TALLER, which the label-obstacle measurement in the plan's §6 covers. On a phone the group's own bound is released, so the line
    runs the control's full width and wraps; the badge never wraps. */
 .wf-big-seas {
   display: flex;
