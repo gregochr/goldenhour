@@ -14,13 +14,13 @@ const BANNED_NAMES = [
 const RETIRED_EMOJI = [
   cp(0x1f30a), // water wave
   cp(0x1f30c), // milky way
-  cp(0x2600, 0xfe0f), // sun
-  cp(0x1f3dc, 0xfe0f), // desert
-  cp(0x2601, 0xfe0f), // cloud
+  cp(0x2600), // sun
+  cp(0x1f3dc), // desert
+  cp(0x2601), // cloud
   cp(0x25d0), // half circle
   cp(0x1f319), // crescent moon
   cp(0x1f318), // waning crescent
-  cp(0x1f32b, 0xfe0f), // fog
+  cp(0x1f32b), // fog
   cp(0x1f338), // cherry blossom
 ];
 
