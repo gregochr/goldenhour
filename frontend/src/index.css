@@ -408,7 +408,7 @@
   --color-star-selected-bg: rgba(229, 160, 13, 0.12);
   /* The 1px rim on a ramp mark (a map chip, a filter dot, a region swatch). The same slate as `edge` in dark (where it
      was `edge` itself, byte for byte); its own token so light can tune it on screenshots over Light Gray, where a 1★
-     fill (`#E4E9EF`) would otherwise vanish into the basemap. */
+     fill (`#BDCBDB`) would otherwise vanish into the basemap. */
   --color-mark-rim: #64768B;
 }
 
@@ -532,8 +532,8 @@
   --color-badge-nlc: #5B4FA0;
   --color-badge-snow: #46687F;
   --color-badge-eclipse: #9A4553;
-  --color-heat-1: #E4E9EF;
-  --color-heat-2: #D3DBE3;
+  --color-heat-1: #BDCBDB;
+  --color-heat-2: #ADBECF;
   --color-heat-3: #D2A06A;
   --color-heat-4: #D26D26;
   --color-heat-5: #A33A17;

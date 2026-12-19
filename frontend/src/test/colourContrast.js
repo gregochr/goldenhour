@@ -63,3 +63,48 @@ export const deltaE76 = (a, b, matrix) => {
   const [la, lb] = [toLab(a, matrix), toLab(b, matrix)];
   return Math.hypot(la[0] - lb[0], la[1] - lb[1], la[2] - lb[2]);
 };
+
+/**
+ * CIEDE2000 colour difference of two #rrggbb colours under normal sight (Sharma, Wu and Dalal's reference formula,
+ * kLab = kC = kH = 1). The light ramp's low stops are held to it, because ΔE76 over-reads saturated blues.
+ *
+ * @param {string} a #rrggbb
+ * @param {string} b #rrggbb
+ * @returns {number} the colour difference
+ */
+export const deltaE2000 = (a, b) => {
+  const rad = Math.PI / 180;
+  const [L1, a1, b1] = toLab(a, CVD_NORMAL);
+  const [L2, a2, b2] = toLab(b, CVD_NORMAL);
+  const meanC = (Math.hypot(a1, b1) + Math.hypot(a2, b2)) / 2;
+  const g = 0.5 * (1 - Math.sqrt(meanC ** 7 / (meanC ** 7 + 25 ** 7)));
+  const [ap1, ap2] = [(1 + g) * a1, (1 + g) * a2];
+  const [c1, c2] = [Math.hypot(ap1, b1), Math.hypot(ap2, b2)];
+  const hue = (y, x) => (x === 0 && y === 0 ? 0 : (Math.atan2(y, x) / rad + 360) % 360);
+  const [h1, h2] = [hue(b1, ap1), hue(b2, ap2)];
+  const chromatic = c1 * c2 !== 0;
+  let dh = 0;
+  if (chromatic) {
+    dh = h2 - h1;
+    if (dh > 180) dh -= 360;
+    else if (dh < -180) dh += 360;
+  }
+  const dL = L2 - L1;
+  const dC = c2 - c1;
+  const dH = 2 * Math.sqrt(c1 * c2) * Math.sin((dh * rad) / 2);
+  const meanL = (L1 + L2) / 2;
+  const meanCp = (c1 + c2) / 2;
+  let meanH = h1 + h2;
+  if (chromatic) {
+    if (Math.abs(h1 - h2) > 180) meanH += h1 + h2 < 360 ? 360 : -360;
+    meanH /= 2;
+  }
+  const t = 1 - 0.17 * Math.cos((meanH - 30) * rad) + 0.24 * Math.cos(2 * meanH * rad)
+    + 0.32 * Math.cos((3 * meanH + 6) * rad) - 0.2 * Math.cos((4 * meanH - 63) * rad);
+  const rc = 2 * Math.sqrt(meanCp ** 7 / (meanCp ** 7 + 25 ** 7));
+  const rt = -Math.sin(60 * Math.exp(-(((meanH - 275) / 25) ** 2)) * rad) * rc;
+  const sl = 1 + (0.015 * (meanL - 50) ** 2) / Math.sqrt(20 + (meanL - 50) ** 2);
+  const sc = 1 + 0.045 * meanCp;
+  const sh = 1 + 0.015 * meanCp * t;
+  return Math.sqrt((dL / sl) ** 2 + (dC / sc) ** 2 + (dH / sh) ** 2 + rt * (dC / sc) * (dH / sh));
+};

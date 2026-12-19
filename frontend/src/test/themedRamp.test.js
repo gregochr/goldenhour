@@ -36,9 +36,9 @@ function hsl(hex) {
 describe('D3: the light ramp table (docs/design/fell-restyle/DECISIONS.md)', () => {
   it('pins the eight light stops, on the dark stops\' scores', () => {
     expect(STOPS_LIGHT).toEqual([
-      { score: 1, hex: '#E4E9EF' },
-      { score: 2.2, hex: '#D0D8E1' },
-      { score: 2.8, hex: '#B8C2CC' },
+      { score: 1, hex: '#BDCBDB' },
+      { score: 2.2, hex: '#AABBCD' },
+      { score: 2.8, hex: '#9AADC2' },
       { score: 3, hex: '#D2A06A' },
       { score: 3.2, hex: '#D3965C' },
       { score: 3.9, hex: '#D9772A' },
@@ -53,7 +53,7 @@ describe('D3: the light ramp table (docs/design/fell-restyle/DECISIONS.md)', () 
     const dark = STOPS_DARK.map((s) => lum(s.hex));
     light.slice(1).forEach((v, i) => expect(v).toBeLessThan(light[i]));
     dark.slice(1).forEach((v, i) => expect(v).toBeGreaterThan(dark[i]));
-    expect(light[0]).toBeCloseTo(0.81, 2);
+    expect(light[0]).toBeCloseTo(0.587, 2);
     expect(light[7]).toBeCloseTo(0.109, 2);
   });
 
@@ -95,10 +95,10 @@ describe('rampFor', () => {
 
   it('builds the light ramp from STOPS_LIGHT', () => {
     expect(RAMPS.light).not.toBe(RAMPS.dark);
-    expect(RAMPS.light.hex(1)).toBe('#E4E9EF');
+    expect(RAMPS.light.hex(1)).toBe('#BDCBDB');
     expect(RAMPS.light.hex(5)).toBe('#A33A17');
     expect(RAMPS.light.hex(3.9)).toBe('#D9772A');
-    expect(RAMPS.light.gradientCss).toContain('#E4E9EF 0.0%');
+    expect(RAMPS.light.gradientCss).toContain('#BDCBDB 0.0%');
     expect(RAMPS.light.gradientCss).toContain('#A33A17 100.0%');
   });
 
@@ -108,7 +108,7 @@ describe('rampFor', () => {
   });
 
   it('treats a non-finite score as the bottom of either ramp, never the top', () => {
-    expect(RAMPS.light.hex(NaN)).toBe('#E4E9EF');
+    expect(RAMPS.light.hex(NaN)).toBe('#BDCBDB');
     expect(buildRamp(STOPS_DARK).hex(undefined)).toBe('#2B3A4B');
   });
 

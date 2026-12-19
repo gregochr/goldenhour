@@ -14,6 +14,13 @@ import { geoMercator } from 'd3-geo';
 import { feature } from 'topojson-client';
 import { BBOX, clamp, mean } from './heatGeometry.js';
 
+/**
+ * The local-peak radius as a fraction of the kernel radius R: a rated place's own score survives
+ * within roughly this reach of its pin ({@link localPeak}), fading out by about R. 0.5 keeps a lone 4★ in a
+ * ring of twenty low places clearly warm at the pin (full 4★) and back on the regional mean by the ring.
+ */
+export const LOCAL_PEAK_FRACTION = 0.5;
+
 /** Cached UK land geometry, populated once by {@link load}. */
 let LAND = null;
 
@@ -100,6 +107,11 @@ export function forNeighbours(grid, px, py, visit) {
 
 /**
  * The kernel: accumulate every point's score into a blended field.
+ *
+ * <p>The blended score is the regional mean, lifted near a rated place toward that place's own score
+ * ({@link localPeak}, reach {@link LOCAL_PEAK_FRACTION} of R): a lone 4★ among many low places keeps a warm core
+ * instead of dissolving into a grey 2.7★ mean. Coverage, confidence, focus and the bloom gate are unchanged; the
+ * bloom reads the lifted score.
  *
  * <p>`conf` 0–1 is forecast confidence: lower desaturates and thins, so a day-4 guess cannot look
  * as authoritative as tonight. `focus` fades every other region almost to nothing.
@@ -196,10 +208,12 @@ function sampleField(grid, fc) {
   const { cols, rows, img, dials, opts } = fc;
   const { gp, R } = dials;
   const R2 = R * R;
+  const rp2 = R2 * LOCAL_PEAK_FRACTION * LOCAL_PEAK_FRACTION;
   let sw = 0;
   let sws = 0;
   let px = 0;
   let py = 0;
+  let near = 0;
   // One closure for the whole walk, not one per cell: it reads the cell under the cursor off
   // `px`/`py` and adds to `sw`/`sws`.
   const accumulate = (list) => {
@@ -212,7 +226,19 @@ function sampleField(grid, fc) {
       if (opts.focus && p.rid !== opts.focus) wt *= 1e-4;
       sw += wt;
       sws += wt * p.sc;
+      if (d2 <= rp2 * 6 && p.sc > near && !(opts.focus && p.rid !== opts.focus)) near = p.sc;
     }
+  };
+  // The second pass over the same 3x3 neighbourhood, run only for a cell whose reach holds a point above its mean.
+  const lift = (mean) => {
+    let best = mean;
+    forNeighbours(grid, px, py, (list) => {
+      for (const p of list) {
+        if (!(p.sc > mean) || (opts.focus && p.rid !== opts.focus)) continue;
+        best = Math.max(best, localPeak(mean, p.sc, (px - p.x) ** 2 + (py - p.y) ** 2, rp2));
+      }
+    });
+    return best;
   };
   for (let j = 0; j < rows; j += 1) {
     for (let i = 0; i < cols; i += 1) {
@@ -220,15 +246,34 @@ function sampleField(grid, fc) {
       py = j * gp;
       sw = 0;
       sws = 0;
+      near = 0;
       forNeighbours(grid, px, py, accumulate);
       const k = (j * cols + i) * 4;
       if (sw < 0.02) {
         img.data[k + 3] = 0;
         continue;
       }
-      writeFieldCell(fc, k, sws / sw, sw);
+      const mean = sws / sw;
+      writeFieldCell(fc, k, near > mean ? lift(mean) : mean, sw);
     }
   }
+}
+
+/**
+ * One point's local-peak candidate for a cell: the regional mean pulled toward the point's own score by a Gaussian
+ * of the distance, `mean + exp(-d2 / rp2) * (sc - mean)`. Only ever lifts: a point at or below the mean returns the
+ * mean, and beyond 6 rp2 (about 2.45 Rp) it returns the mean unchanged, so far cells stay byte-identical to the
+ * plain mean. A stood-down place (1★) or an unrated one therefore never lifts.
+ *
+ * @param {number} mean the cell's distance-weighted regional mean score
+ * @param {number} sc the point's score
+ * @param {number} d2 squared distance from the cell to the point, in CSS px squared
+ * @param {number} rp2 the squared local-peak radius
+ * @returns {number} the candidate score, never below {@code mean}
+ */
+export function localPeak(mean, sc, d2, rp2) {
+  if (!(sc > mean) || d2 > rp2 * 6) return mean;
+  return mean + Math.exp(-d2 / rp2) * (sc - mean);
 }
 
 /**

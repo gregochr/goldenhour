@@ -136,6 +136,19 @@ function mulberry32(seed) {
   };
 }
 
+/** The local peak, restated from the rule: the mean lifted toward each higher-scoring place by exp(-d²/Rp²), Rp = R/2. */
+function bruteLocalPeak(pts, cell, mean, R2, focus) {
+  const rp2 = R2 / 4;
+  let score = mean;
+  for (const p of pts) {
+    if (!(p.sc > mean) || (focus && p.rid !== focus)) continue;
+    const d2 = (cell[0] - p.x) ** 2 + (cell[1] - p.y) ** 2;
+    if (d2 > rp2 * 6) continue;
+    score = Math.max(score, mean + Math.exp(-d2 / rp2) * (p.sc - mean));
+  }
+  return score;
+}
+
 /**
  * The comparand for the bucketing optimisation: the same field with no cull and no buckets, every
  * cell summing every point. Written from the algorithm as stated rather than copied from the
@@ -169,7 +182,8 @@ function bruteForceField(pts, w, h, opts = {}) {
       }
       const k = (j * cols + i) * 4;
       if (sw < 0.02) continue;
-      let c = rampRgb(sws / sw);
+      const score = bruteLocalPeak(pts, [px, py], sws / sw, R2, opts.focus);
+      let c = rampRgb(score);
       const cov = 1 - Math.exp(-sw / 1.15);
       if (unc > 0) {
         const g = (c[0] + c[1] + c[2]) / 3;

@@ -552,7 +552,7 @@ through `useTheme`); then F4b, the visible light theme. F4a has no release const
   until F4b. `bloom`: `HEAT_BLOOM_RGB` in dark, `null` in light (D6); hosts bloom only when
   `bloomAllowed && palette.bloom`. Theme-invariant: `BADGE_INK_*`, sunrise/sunset lines,
   `VIEWLINE_FORECAST`.
-- **scoreRamp.js:** `STOPS_LIGHT` (D3's 8 light stops, `#E4E9EF` … `#A33A17`) beside `STOPS_DARK` in
+- **scoreRamp.js:** `STOPS_LIGHT` (D3's 8 light stops, `#BDCBDB` … `#A33A17`; the three stops below 3★ were retuned 2026-12-19 from `#E4E9EF` / `#D0D8E1` / `#B8C2CC` to `#BDCBDB` / `#AABBCD` / `#9AADC2` so a poor region reads as visible cool blue-grey, each at least ΔE2000 6 from the ground `#DBE4EE`) beside `STOPS_DARK` in
   palette.js. `rampHex`/`rampRgb`/`rampGradientCss` are replaced by memoised `rampFor(theme)` →
   `{hex, rgb, gradientCss, min, max}`; the old exports are deleted (no shims), so a missed site fails
   at import, never silently dark.

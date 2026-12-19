@@ -89,14 +89,14 @@ export const STOPS_DARK = [
 ];
 
 /**
- * The light theme's score ramp (Fell F4; `docs/design/fell-restyle/DECISIONS.md`, D3): luminance falls from 0.810 to
+ * The light theme's score ramp (Fell F4; `docs/design/fell-restyle/DECISIONS.md`, D3): luminance falls from 0.587 to
  * 0.109, so a poor night fades into the pale map and the best is the deepest colour; nothing below 3 is warm
  * (3★ is the first warm stop, a punt if you're keen; 4★ and up glow) and every stop takes black or white text at 4.5:1 or better.
  */
 export const STOPS_LIGHT = [
-  { score: 1, hex: '#E4E9EF' },
-  { score: 2.2, hex: '#D0D8E1' },
-  { score: 2.8, hex: '#B8C2CC' },
+  { score: 1, hex: '#BDCBDB' },
+  { score: 2.2, hex: '#AABBCD' },
+  { score: 2.8, hex: '#9AADC2' },
   { score: 3, hex: '#D2A06A' },
   { score: 3.2, hex: '#D3965C' },
   { score: 3.9, hex: '#D9772A' },

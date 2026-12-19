@@ -67,7 +67,11 @@ describe('the stood field colours the field (the Sunday 15 November case)', () =
     const before = rgbAt(without, 170, 100);
     const after = rgbAt(withField, 170, 100);
     expect(distance(before, rampRgb(3))).toBeLessThan(distance(before, rampRgb(1)));
-    expect(distance(after, rampRgb(1))).toBeLessThan(distance(after, rampRgb(3)));
+    // The stood field still drags the regional mean cool: the ground between the 3 stars and the stood places reads
+    // poor, not 3 star. (The 3 star pins themselves keep their own colour: the local peak, map-tab.md.)
+    const between = rgbAt(withField, 130, 100);
+    expect(distance(between, rampRgb(1))).toBeLessThan(distance(between, rampRgb(3)));
+    expect(distance(after, rampRgb(1))).toBeGreaterThan(distance(between, rampRgb(1)));
   });
 
   it('leaves the ground beside the 4 star warm', () => {
