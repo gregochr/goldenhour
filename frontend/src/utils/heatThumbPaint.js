@@ -177,8 +177,7 @@ export function thumbDrawOptions(card, {
     ramp: ramp.rgb,
     // The sky ratings' thumbnails take the field's local peak (the aurora thumbnail builds its own options and does not).
     localPeak: true,
-    // The theme's peak field alpha, as the map's field takes it (null for dark: the kernel's own 206).
-    ...(palette.fieldAlpha != null ? { alpha: palette.fieldAlpha } : null),
+    // No `alpha` here: `drawGeo` fixes the field's alpha (GEO_FIELD_ALPHA, 206; 238 focused) in both themes.
     grid: THUMB_GRID,
     // Scaled to THIS card, so each card is drawn with a blur radius matching its own measured
     // width rather than a neighbour's — the same reason widths are measured per card.

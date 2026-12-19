@@ -280,10 +280,9 @@ describe('thumbDrawOptions', () => {
     });
   });
 
-  it('carries the light theme\'s field alpha to the card, and leaves dark on the kernel default', () => {
+  it('carries no alpha in either theme: drawGeo fixes the thumbnail field alpha', () => {
     const light = thumbDrawOptions(CARD, { ...args, palette: paletteFor('light'), ramp: rampFor('light') });
-    expect(light.alpha).toBe(paletteFor('light').fieldAlpha);
-    expect(light.alpha).toBeGreaterThan(206);
+    expect('alpha' in light).toBe(false);
     expect('alpha' in thumbDrawOptions(CARD, args)).toBe(false);
   });
 

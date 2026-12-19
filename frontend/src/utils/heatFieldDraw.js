@@ -21,6 +21,26 @@ import { paintOutline, paintVeil, planOutsidePicks } from './heatFieldContours.j
 
 /** How much of a place's strength survives beyond the drive tier: the field's alpha and the hatches' opacity. */
 export const REACH_FADE = 0.3;
+
+/**
+ * The static geo host's peak field alpha (of 255), in both themes; {@link GEO_FIELD_ALPHA_FOCUSED} when a
+ * region is focused. It deliberately overrides any `opts.alpha`: a theme's `palette.fieldAlpha` is the live
+ * map's (`MapHeatLayer`), never the thumbnails'. The light ramp's low stops and plate are tuned against
+ * 206/255 under the blit's default 0.92 (`heatFieldLocalPeak.test.js`), so changing it needs that tuning redone.
+ */
+export const GEO_FIELD_ALPHA = 206;
+/** {@link GEO_FIELD_ALPHA} when a region is focused, so the drilled-into region reads as the subject. */
+export const GEO_FIELD_ALPHA_FOCUSED = 238;
+
+/**
+ * The geo host's peak field alpha for these options.
+ *
+ * @param {{focus?: *}} opts {@code drawGeo}'s options
+ * @returns {number} {@link GEO_FIELD_ALPHA_FOCUSED} when focused, else {@link GEO_FIELD_ALPHA}
+ */
+function geoFieldAlpha(opts) {
+  return opts.focus ? GEO_FIELD_ALPHA_FOCUSED : GEO_FIELD_ALPHA;
+}
 /** How far a beyond-reach place's colour is mixed toward its grey mean (0-1). */
 export const REACH_DESAT = 0.5;
 
@@ -71,7 +91,7 @@ export function drawGeoOn(host, opts) {
   paint(
     ctx, w, h,
     withStoodField(pts, opts.stoodField, g.toXY),
-    { ...opts, alpha: opts.focus ? 238 : 206, clip: g.clip },
+    { ...opts, alpha: geoFieldAlpha(opts), clip: g.clip },
   );
   if (ground) paintOutline(ctx, ground, { ...opts, clip: g.clip });
   // After the field and before the coastline: the mark belongs to the plate, so it sits under the
@@ -195,7 +215,7 @@ function paintBeyondField(g, bey, beyPts, opts) {
     withStoodField(beyPts, bey.stoodField, g.toXY),
     {
       ...fieldOpts,
-      alpha: (opts.focus ? 238 : 206) * REACH_FADE,
+      alpha: geoFieldAlpha(opts) * REACH_FADE,
       desat: REACH_DESAT,
       bloom: null,
       clip: g.clip,
