@@ -175,6 +175,8 @@ export function thumbDrawOptions(card, {
   return {
     palette,
     ramp: ramp.rgb,
+    // The theme's peak field alpha, as the map's field takes it (null for dark: the kernel's own 206).
+    ...(palette.fieldAlpha != null ? { alpha: palette.fieldAlpha } : null),
     grid: THUMB_GRID,
     // Scaled to THIS card, so each card is drawn with a blur radius matching its own measured
     // width rather than a neighbour's — the same reason widths are measured per card.
