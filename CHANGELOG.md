@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.45.3] - 2026-12-19
+
+### Fixed — 4★ and 5★ heat colours read warm in the light theme
+
+In the light theme the map's heat field was drawn at an alpha of 120 and then faded to 35% at street zoom, so a lone 4★ pin painted a pale peach barely off the ground, level with a 3★ pin, and 5★ did not stand out. The light field now paints at full alpha and settles to 80% at street zoom (a new `heatFloor` on the palette), and the This week thumbnails take the theme's field alpha too. Dark is unchanged.
+
+### Changed — A good place keeps its warm colour among poor neighbours
+
+The map and the This week thumbnails now let a rated place's own score show near its pin, instead of averaging it away: four 4★ coast spots ringed by many 1–2★ and stood-down places no longer fade to a grey 2.7★ field with no warm colour at all. The lift fades out within about one kernel radius, never lowers a cell and ignores stood-down and unrated places. On the light theme the three cool stops below 3★ are also darker, and the This week thumbnails' land plate is lighter (closer to the live map's land), so a poor region reads as a visible blue-grey instead of empty map. Aurora fields are unchanged.
+
 ## [v2.45.2] - 2026-12-18
 
 ### Fixed — Further ahead's family-coloured peak day chip meets contrast in light mode
