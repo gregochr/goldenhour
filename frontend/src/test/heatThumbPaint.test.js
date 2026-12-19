@@ -280,6 +280,13 @@ describe('thumbDrawOptions', () => {
     });
   });
 
+  it('carries the light theme\'s field alpha to the card, and leaves dark on the kernel default', () => {
+    const light = thumbDrawOptions(CARD, { ...args, palette: paletteFor('light'), ramp: rampFor('light') });
+    expect(light.alpha).toBe(paletteFor('light').fieldAlpha);
+    expect(light.alpha).toBeGreaterThan(206);
+    expect('alpha' in thumbDrawOptions(CARD, args)).toBe(false);
+  });
+
   it('takes the confidence scalar from the served tier', () => {
     expect(thumbDrawOptions({ ...CARD, confidence: 'low' }, args).conf).toBe(0.5);
     expect(thumbDrawOptions({ ...CARD, confidence: 'medium' }, args).conf).toBe(0.82);

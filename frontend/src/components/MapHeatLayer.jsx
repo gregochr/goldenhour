@@ -394,7 +394,7 @@ export default function MapHeatLayer({
       view: viewKey(map),
       transformed: false,
     };
-    const fade = fadeAt(zoom);
+    const fade = fadeAt(zoom, palette.heatFloor ?? undefined);
     const standRadius = () => radiusFor(map, STAND_RADIUS_METRES, STAND_RADIUS_MIN_PX, STAND_RADIUS_MAX_PX);
 
     /* The land clip (map-tab-v2-plan.md §3 P4) — dropped at/above LAND_CLIP_MAX_ZOOM. `landPath`

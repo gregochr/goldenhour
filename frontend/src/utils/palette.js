@@ -240,6 +240,8 @@ const DARK = deepFreeze({
   bloomA: null,
   fieldAlpha: null,
   fieldOpacity: 0.92,
+  // The opacity the field settles to at street zoom (`heatHandover.fadeAt`); null is the handover's own 0.35.
+  heatFloor: null,
   mapCoastStroke,
   mapRingStroke: MAP_RING_STROKE,
   viewlineLive: VIEWLINE_LIVE,
@@ -256,6 +258,15 @@ const DARK = deepFreeze({
  * (`viewlineLive`, `viewlineThumb`) stay the dark values on purpose: an aurora window always renders on a night island
  * (the map's `mapSurfaceTheme`, the banner's dark plate), so no light page ever draws them.
  */
+/**
+ * The light field's peak alpha (of 255) and the opacity it settles to at street zoom. They were 120 and the handover's own
+ * 0.35, which multiplied to 0.16: a lone 4-star pin (coverage about 0.6) then painted a pale peach barely off the
+ * ground, level with a 3-star, so 3, 4 and 5 stars did not separate (owner reports, 2026-12-18/19). Dark's 206 and 0.35
+ * give 0.28 over a dark ground that makes any warm colour glow; a pale ground needs more of the same ink.
+ */
+const LIGHT_FIELD_ALPHA = 255;
+const LIGHT_HEAT_FLOOR = 0.8;
+
 const LIGHT = deepFreeze({
   heat: {
     sea: '#DBE4EE',
@@ -273,9 +284,10 @@ const LIGHT = deepFreeze({
   bloom: [163, 58, 23],
   bloomComposite: 'multiply',
   bloomA: 255,
-  // A pale ground wants no 0.92 layer factor; the field alpha (120) keeps the 3-star core near 1.4:1 so the ink bloom, not the base ramp, carries the climb.
-  fieldAlpha: 120,
+  // A pale ground wants no 0.92 layer factor; the field alpha keeps the 3-star core quiet (about 2:1) so the ink bloom, not the base ramp, carries the climb to 4 and 5.
+  fieldAlpha: LIGHT_FIELD_ALPHA,
   fieldOpacity: 1,
+  heatFloor: LIGHT_HEAT_FLOOR,
   mapCoastStroke: (alpha) => `rgba(19,32,48,${alpha.toFixed(3)})`,
   mapRingStroke: 'rgba(63,101,146,.5)',
   viewlineLive: VIEWLINE_LIVE,

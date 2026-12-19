@@ -55,11 +55,13 @@ export const LAND_CLIP_MAX_ZOOM = 11.5;
  * Where the map is in the handover, from its zoom.
  *
  * @param {number} zoom the map's current zoom
+ * @param {number} [floor] the heat opacity the field settles to (default {@link HEAT_FLOOR}); the light theme passes its
+ *          own (`palette.heatFloor`), because its field is thinner than dark's and 0.35 of it is no wash at all
  * @returns {{markers: number, heat: number}} the handover's own progress (0 → 1, read by the
  *          Legend panel's `Field → Handing over → Locations` indicator — no longer an opacity) and
  *          the heat opacity multiplier (1 → {@link HEAT_FLOOR}), across one band
  */
-export function fadeAt(zoom) {
+export function fadeAt(zoom, floor = HEAT_FLOOR) {
   const t = clamp((zoom - FADE_FROM) / (FADE_TO - FADE_FROM), 0, 1);
-  return { markers: t, heat: 1 - (1 - HEAT_FLOOR) * t };
+  return { markers: t, heat: 1 - (1 - floor) * t };
 }
