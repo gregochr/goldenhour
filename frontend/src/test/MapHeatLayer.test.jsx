@@ -397,6 +397,10 @@ describe('MapHeatLayer — the heat bloom (map-tab-v2-plan.md §3 P2)', () => {
       expect(drawTiles.mock.calls.at(-1)[4].ramp).toBe(RAMP);
       await mount();
       expect(drawTiles.mock.calls.at(-1)[4].ramp).toBe(rampFor('dark').rgb);
+      // The local peak is the score ramp's alone: the aurora's injected ramp never asks for it.
+      expect(drawTiles.mock.calls.at(-1)[4].localPeak).toBe(true);
+      await mount({ ramp: RAMP, bloom: BLOOM });
+      expect(drawTiles.mock.calls.at(-1)[4].localPeak).toBe(false);
     });
 
     it('asks for the bloom with its own colour, gate and strength', async () => {

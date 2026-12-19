@@ -274,7 +274,7 @@ describe('thumbDrawOptions', () => {
 
   it('carries the fixed dials, the hatch flag, the fit and the bloom through', () => {
     expect(thumbDrawOptions(CARD, args)).toEqual({
-      palette: DARK, ramp: RAMP.rgb,
+      palette: DARK, ramp: RAMP.rgb, localPeak: true,
       grid: 4, radius: expect.any(Number), blur: 2.4, line: 0.5, conf: 1, hatch: true, fit: { fit: 'x' },
       bloom: 1, bloomRGB: [255, 138, 66], bloomFrom: 3, bloomA: 155, bloomBlur: 0.9,
     });
@@ -309,7 +309,7 @@ describe('thumbDrawOptions', () => {
       ...args, splits: rich, shaped: true, groundSets: new Map([[CARD.key, { outside: [1], allowed: [2] }]]),
     });
     expect(Object.keys(options)).toEqual([
-      'palette', 'ramp', 'grid', 'radius', 'blur', 'line', 'conf', 'hatch', 'unrated', 'beyond', 'fit',
+      'palette', 'ramp', 'localPeak', 'grid', 'radius', 'blur', 'line', 'conf', 'hatch', 'unrated', 'beyond', 'fit',
       'outside', 'allowed', 'outlineWidth', 'bloom', 'bloomRGB', 'bloomFrom', 'bloomA', 'bloomBlur',
     ]);
   });

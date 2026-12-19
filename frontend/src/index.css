@@ -408,7 +408,7 @@
   --color-star-selected-bg: rgba(229, 160, 13, 0.12);
   /* The 1px rim on a ramp mark (a map chip, a filter dot, a region swatch). The same slate as `edge` in dark (where it
      was `edge` itself, byte for byte); its own token so light can tune it on screenshots over Light Gray, where a 1★
-     fill (`#E4E9EF`) would otherwise vanish into the basemap. */
+     fill (`#B3C3D5`) would otherwise vanish into the basemap. */
   --color-mark-rim: #64768B;
 }
 
@@ -532,8 +532,8 @@
   --color-badge-nlc: #5B4FA0;
   --color-badge-snow: #46687F;
   --color-badge-eclipse: #9A4553;
-  --color-heat-1: #E4E9EF;
-  --color-heat-2: #D3DBE3;
+  --color-heat-1: #B3C3D5;
+  --color-heat-2: #A1B3C8;
   --color-heat-3: #D2A06A;
   --color-heat-4: #D26D26;
   --color-heat-5: #A33A17;
@@ -555,7 +555,7 @@
   --color-star: #8A5F00;
   --color-star-off: #6B7C90;
   --color-star-selected-bg: rgba(176, 121, 0, 0.14);
-  --color-mark-rim: #5F7186;
+  --color-mark-rim: #58697E;
   /* A card is separated from the page by this shadow (dark: the surface step; `card-line` is transparent). */
   --shadow-card: 0 1px 2px color-mix(in srgb, var(--color-ink) 6%, transparent), 0 6px 18px color-mix(in srgb, var(--color-ink) 8%, transparent);
   /* The aurora banner is a dark island on a light page: the shadow, not an edge, lifts it (aurora-light README, decision 1). */

@@ -552,7 +552,7 @@ through `useTheme`); then F4b, the visible light theme. F4a has no release const
   until F4b. `bloom`: `HEAT_BLOOM_RGB` in dark, `null` in light (D6); hosts bloom only when
   `bloomAllowed && palette.bloom`. Theme-invariant: `BADGE_INK_*`, sunrise/sunset lines,
   `VIEWLINE_FORECAST`.
-- **scoreRamp.js:** `STOPS_LIGHT` (D3's 8 light stops, `#E4E9EF` … `#A33A17`) beside `STOPS_DARK` in
+- **scoreRamp.js:** `STOPS_LIGHT` (D3's 8 light stops, `#B3C3D5` … `#A33A17`; the three stops below 3★ were retuned 2026-12-19 from `#E4E9EF` / `#D0D8E1` / `#B8C2CC` to `#B3C3D5` / `#9DB0C5` / `#8799B1` so a poor region reads as visible cool blue-grey, each at least ΔE2000 6 from both the thumbnail land plate `#EEEFF0` (at the thumbnail's field alpha) and the live map's Esri Light Gray land, taken as `#E3E3E1`) beside `STOPS_DARK` in
   palette.js. `rampHex`/`rampRgb`/`rampGradientCss` are replaced by memoised `rampFor(theme)` →
   `{hex, rgb, gradientCss, min, max}`; the old exports are deleted (no shims), so a missed site fails
   at import, never silently dark.
@@ -590,7 +590,7 @@ through `useTheme`); then F4b, the visible light theme. F4a has no release const
   `#FFFFFF`; focus `#2A64D6`; accent `#9A5208`; verdict-5/4/3 `#A14A0A` `#94580E` `#4A5A6D`; yours
   `#7A4FB5`; tide `#0B6F93`; topic-night-sky `#5B47B0`; edge `#6F8095`; **ring-best `#B86E12` and sun
   `#9A5500` (D2's contrast replacements, which the owner accepted; README's `#F2A94B`/`#A85D00` fail)**;
-  heat-sea `#DBE4EE`, land `#B9C5D2`, coast `#8A9BB0`; heat-1..5 = light `rampHex(1..5)`;
+  heat-sea `#DBE4EE`, land `#EEEFF0` (was `#B9C5D2` until 2026-12-19, lightened toward the live map's land so the thumbnail's low stops stay visible), coast `#8A9BB0`; heat-1..5 = light `rampHex(1..5)`;
   topic-aurora `#1D7A4C`, topic-air `#2F6683`, topic-dust `#8A6420` (nudged where used as text);
   masthead blue/gold `#2A5BB8` / `#9A5208`.
 - **Planner picks** (measured, listed in the PR for veto): ink-4, on-hover, line (`#D6DDE6`),
