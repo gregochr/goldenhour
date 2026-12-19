@@ -692,6 +692,13 @@ describe('MapCanvasLayers labels', () => {
     expect(seen['map-labels'].chromeKey).toBe('1.2.4.n3');
   });
 
+  it('puts the open map menu in the chrome key, and drops it when the menu closes', async () => {
+    const { p } = mount({ placePanelOpen: false, labels: { openMapMenu: 'filters' } });
+    await screen.findByTestId('map-labels');
+    expect(seen['map-labels'].chromeKey).toBe('filters|1.2.4.n3');
+    expect(p.labels.openMapMenu).toBe('filters');
+  });
+
   it('omits unrated places and uses the aurora ramp on an aurora night', async () => {
     mount({ isAuroraMode: true });
     await screen.findByTestId('map-labels');

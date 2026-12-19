@@ -5974,6 +5974,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               chromeBlNonce,
               topicChipsKey,
               placeShiftNonce,
+              openMapMenu,
               regionPicks: regionPickCounts,
               warnCovered,
               warnRegions: warnRegionLines,

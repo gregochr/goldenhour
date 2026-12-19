@@ -675,6 +675,17 @@ describe('MapView and the docked place panel (map-place-panel-plan.md K1, sectio
     expect(keyOf()).toMatch(/\.n0$/);
   });
 
+  it('re-keys the label layer when a map menu opens and again when it closes (a menu is a label obstacle)', async () => {
+    await renderTab({ planHandoff: door({ locationName: 'Near' }) });
+    const keyOf = () => mapLabelsCalls.at(-1).chromeKey;
+    const closed = keyOf();
+    await act(async () => { filtersPopoverCalls.at(-1).onOpenChange(true); });
+    expect(keyOf()).not.toBe(closed);
+    expect(keyOf()).toMatch(/^filters\|/);
+    await act(async () => { filtersPopoverCalls.at(-1).onOpenChange(false); });
+    expect(keyOf()).toBe(closed);
+  });
+
   it('Escape with focus inside the pane closes the card and returns focus to the selected marker', async () => {
     await renderTab({ planHandoff: door({ locationName: 'Near' }) });
     const chip = addSelectedChip();
