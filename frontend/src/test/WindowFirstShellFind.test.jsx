@@ -866,7 +866,7 @@ describe('Your places through the shell (find-and-favourites-plan.md F4)', () =>
     }]);
   });
 
-  it('shows Your places at the top of This week for a Pro reader, with served figures', async () => {
+  it('shows Your places above This week for a Pro reader, with served figures', async () => {
     favouritesCtx = favouritesValue({
       places: [WHITBY], areas: [1], locationIds: [WHITBY], bookmarkedAreas: [WALL],
     });
@@ -876,15 +876,66 @@ describe('Your places through the shell (find-and-favourites-plan.md F4)', () =>
     const section = await screen.findByTestId('your-places');
     expect(section).toHaveTextContent('Your places');
     expect(section.querySelector('[data-testid="bookmark-mark"]')).not.toBeNull();
-    expect(screen.getByTestId('this-week')).toContainElement(section);
-    // Above the forecast, not among the almanac's entries.
+    // A sibling above the This week section, never inside it: not under the heading's aria-labelledby, and after the lens.
+    expect(screen.getByTestId('this-week')).not.toContainElement(section);
+    const heading = screen.getByTestId('this-week-heading');
+    expect(section.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(section.nextElementSibling).toBe(screen.getByTestId('this-week'));
+    // Not among the almanac's entries either.
     expect(screen.getByTestId('further-ahead')).not.toContainElement(section);
     const chips = within(section).getAllByTestId('your-places-chip');
     expect(chips.map((r) => r.dataset.kind)).toEqual(['area', 'place']);
     expect(within(chips[1]).getByTestId('your-places-detail').textContent).toMatch(/4★/);
   });
 
-  it('a chip with a window opens the map view on it, focused on the place', async () => {
+  /** Presses a Further ahead "See the plan" door with scrollIntoView recorded; returns what it was called on. */
+  const pressPlanDoor = async (favourites) => {
+    const { getAlmanac } = await import('../api/almanacApi.js');
+    getAlmanac.mockResolvedValue({
+      builtFor: TODAY, bands: null, counts: null, conditions: [],
+      entries: [{
+        id: 'meteor:2026-12-01', type: 'meteor', startDate: '2026-12-01', endDate: '2027-02-28', kind: 'ALMANAC',
+        family: 'night-sky', title: 'Perseids', superlative: null, metric: null, prose: null, facts: [],
+        threshold: null, coincidence: [],
+        action: { label: 'See the plan for 1 Dec →', kind: 'plan', date: '2026-12-01' },
+      }],
+    });
+    // jsdom has no scrollIntoView: install one that records the element it was called on.
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = function scroll() { scrolled(this); };
+    favouritesCtx = favourites;
+    mount({ ctx: favCtx() });
+    await ready();
+    fireEvent.click(await screen.findByTestId('coming-up-row'));
+    await act(async () => { fireEvent.click(screen.getByTestId('coming-up-action')); });
+    return scrolled;
+  };
+
+  it('"back to This week" scrolls Your places into place (and only it), and still focuses the heading', async () => {
+    try {
+      const scrolled = await pressPlanDoor(favouritesValue({ places: [WHITBY], locationIds: [WHITBY] }));
+      expect(scrolled).toHaveBeenCalledTimes(1);
+      expect(scrolled).toHaveBeenCalledWith(screen.getByTestId('your-places'));
+      expect(screen.getByTestId('this-week-heading')).toHaveFocus();
+    } finally {
+      delete Element.prototype.scrollIntoView;
+    }
+  });
+
+  it('"back to This week" with nothing bookmarked and no hint scrolls the This week section, as before', async () => {
+    try {
+      const scrolled = await pressPlanDoor(favouritesValue({}));
+      expect(screen.queryByTestId('your-places')).toBeNull();
+      expect(screen.queryByTestId('your-places-hint')).toBeNull();
+      expect(scrolled).toHaveBeenCalledTimes(1);
+      expect(scrolled).toHaveBeenCalledWith(screen.getByTestId('this-week'));
+      expect(screen.getByTestId('this-week-heading')).toHaveFocus();
+    } finally {
+      delete Element.prototype.scrollIntoView;
+    }
+  });
+
+  it('a place with a window opens the map view on it, focused on the place', async () => {
     const onOpenMapTab = vi.fn();
     favouritesCtx = favouritesValue({ places: [WHITBY], locationIds: [WHITBY] });
     mount({ ctx: favCtx(), props: { mapPane: MAP_PANE, onOpenMapTab } });

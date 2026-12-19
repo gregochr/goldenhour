@@ -10,7 +10,7 @@ const NO_KEYS = [];
 
 /** The upsell's words (roles-and-gating.md): worded, never a link, never an upgrade button; `/upgrade` is no route. */
 export const FAVOURITES_UPSELL_HEADING = 'Your places';
-export const FAVOURITES_UPSELL_BODY = 'Pro keeps your own list of bookmarked places and areas. They come first in Find, have their own entry in the region pickers and a row of their own at the top of This week.';
+export const FAVOURITES_UPSELL_BODY = 'Pro keeps your own list of bookmarked places and areas. They come first in Find, have their own entry in the region pickers and a line of their own above This week.';
 
 /** The upsell a Lite reader's "Watch this date" opens (one-screen-plan.md D16), in its own words. */
 export const WATCH_UPSELL_HEADING = 'Watch a date';

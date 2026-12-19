@@ -687,7 +687,15 @@ export default function WindowFirstShell({
   const goToPlan = (date) => {
     void date;
     closeShellLayers();
-    focusSectionHeading(THIS_WEEK_HEADING_ID);
+    // Your places (or its hint) sits above This week's section: scroll it into place first, so the reader does not land
+    // with it scrolled away behind the lens. The heading still takes focus (without a second scroll).
+    const strip = document.querySelector('[data-testid="your-places"], [data-testid="your-places-hint"]');
+    if (strip) {
+      strip.scrollIntoView?.({ block: 'start' });
+      document.getElementById(THIS_WEEK_HEADING_ID)?.focus({ preventScroll: true });
+    } else {
+      focusSectionHeading(THIS_WEEK_HEADING_ID);
+    }
   };
   /**
    * Opens Further ahead (one-screen-plan.md O2): the "Further ahead ↓" jump. Stores a request {@code {seq}} and takes
@@ -2505,6 +2513,29 @@ export default function WindowFirstShell({
         data-testid="window-first-pane"
         className={`wf-body flex flex-col${dimmed}`}
       >
+        {/* Your places (F4, D15): the reader's own bookmarked places and areas as ONE line of text ABOVE This week, a
+            sibling of the section and not inside it (so it is not under the heading's aria-labelledby): it is independent
+            of the plan, and under the heading it read as tied to the days (screen-spec.md D15, 2026-12-19). Or the
+            one-time hint that teaches bookmarking (a Lite reader's carries the Pro pill). Renders nothing for anyone else. */}
+        <YourPlacesRow
+          hintDue={placesHintDue}
+          onDismissHint={onDismissPlacesHint}
+          onSettleHint={onSettlePlacesHint}
+          spots={heatSpots}
+          windows={heatStripCards}
+          scoreIndex={detailScoreIndex}
+          reachById={effectiveReachById}
+          allowedLocationIds={allowedLocationIds}
+          onOpenWindow={openYourPlace}
+          onOpenPlace={(spot) => {
+            warmStackedChunks();
+            openSheetLayer({ spot });
+          }}
+          onOpenArea={(area) => {
+            warmStackedChunks();
+            setAreaSheet(area);
+          }}
+        />
       {/* THIS WEEK (one-screen-plan.md O2): the forecast, under a sticky heading that carries the "Further ahead ↓" jump
           and its NEW badge. Its own `<section>` so the heading sticks for exactly as long as the section is on screen and
           is then replaced by Further ahead's, which is a sibling section below. The jump's accessible name carries the
@@ -2585,29 +2616,6 @@ export default function WindowFirstShell({
             )}
           </button>
         </div>
-
-        {/* Your places (F4, D15): the reader's own bookmarked places and areas as one row of chips at the top of the
-            forecast, or the one-time hint that teaches bookmarking (a Lite reader's carries the Pro pill). Renders nothing for
-            anyone else. */}
-        <YourPlacesRow
-          hintDue={placesHintDue}
-          onDismissHint={onDismissPlacesHint}
-          onSettleHint={onSettlePlacesHint}
-          spots={heatSpots}
-          windows={heatStripCards}
-          scoreIndex={detailScoreIndex}
-          reachById={effectiveReachById}
-          allowedLocationIds={allowedLocationIds}
-          onOpenWindow={openYourPlace}
-          onOpenPlace={(spot) => {
-            warmStackedChunks();
-            openSheetLayer({ spot });
-          }}
-          onOpenArea={(area) => {
-            warmStackedChunks();
-            setAreaSheet(area);
-          }}
-        />
 
         {/* The hazard notice, page-level for the reason the memo records: the card list that used
             to guarantee it is on screen whenever a topic is has been deleted. */}

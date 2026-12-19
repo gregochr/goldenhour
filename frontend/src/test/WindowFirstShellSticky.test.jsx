@@ -661,11 +661,12 @@ describe('the section bars\' stylesheet half (one-screen-plan.md O2)', () => {
 
   it('reserves for the sticky stack on every focusable thing in Further ahead and Your places', () => {
     const css = decls(readCss());
-    // Your places reserves against the full lens; Further ahead has its own pair (the lens is not drawn over it).
+    // Your places sits ABOVE This week's section, so only the lens bar is ever stuck over it (`--wf-bar-h`, with no This
+    // week bar term); Further ahead has its own pair (the lens is not drawn over it).
     const yp = css.indexOf('.wf-yp :is(button, a, [tabindex])');
     expect(yp).toBeGreaterThanOrEqual(0);
     expect(css.slice(yp, css.indexOf('}', yp)))
-      .toContain('scroll-margin-top: calc(var(--safe-t) + var(--wf-lens-reserve, 98px) + 2px)');
+      .toContain('scroll-margin-top: calc(var(--safe-t) + var(--wf-bar-h, 54px) + 2px)');
     const at = css.indexOf('.wf-further-ahead :is(button, a, [tabindex])');
     expect(at).toBeGreaterThanOrEqual(0);
     expect(css.slice(at, css.indexOf('}', at)))

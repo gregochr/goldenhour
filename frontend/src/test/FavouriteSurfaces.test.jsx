@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
-  act, cleanup, fireEvent, render, screen, waitFor, within,
+  act, cleanup, fireEvent, render, screen, within,
 } from '@testing-library/react';
 
 vi.mock('../api/areasApi.js', () => ({ fetchAreaDirectory: vi.fn(), fetchAreaOutlook: vi.fn() }));
@@ -257,7 +257,7 @@ describe('the Map Regions list', () => {
   });
 });
 
-describe('Your places, the row at the top of This week', () => {
+describe('Your places, the line above This week', () => {
   const WINDOWS = [
     { key: '2026-10-05:SUNRISE', date: '2026-10-05', targetType: 'SUNRISE', label: 'Mon sunrise' },
     { key: '2026-10-05:SUNSET', date: '2026-10-05', targetType: 'SUNSET', label: 'Mon sunset' },
@@ -299,7 +299,7 @@ describe('Your places, the row at the top of This week', () => {
   const names = (chips) => chips.map((chip) => chip.getAttribute('data-testid') && chip.textContent
     && within(chip).getByTestId('your-places-detail').textContent);
 
-  it('prints served figures on ONE line, best rating first: an area, a place, the quiet line below 3★, and not rated', async () => {
+  it('prints served figures as one entry per place, best rating first: an area, a place, the quiet line below 3★, and not rated', async () => {
     render(list({ places: [1, 2, 4], areas: [9], bookmarkedAreas: [AREA] }));
     await screen.findByText(/Mon sunrise/);
     const rows = await screen.findAllByTestId('your-places-chip');
@@ -308,8 +308,9 @@ describe('Your places, the row at the top of This week', () => {
     expect(rows[1]).toHaveAccessibleName('Bamburgh, Mon sunset 4 stars');
     expect(rows[2]).toHaveAccessibleName('Craster, nothing above 2 stars');
     expect(rows[3]).toHaveAccessibleName('Unrated, not rated yet');
-    // One line: the mark, the name and the figure are siblings in one button, and the glyphs are hidden.
-    expect(rows[1].querySelector('[data-testid="bookmark-mark"]')).toBeInTheDocument();
+    // Text, not a box: the name and the figure are siblings in one button, with no mark of its own (the label carries
+    // the one mark), and the glyphs are hidden.
+    expect(rows[1].querySelector('[data-testid="bookmark-mark"]')).toBeNull();
     expect(rows[1].textContent).toMatch(/^Bamburgh.* Mon sunset 4★ stars$/);
     expect(rows[1].querySelector('[aria-hidden="true"]:not(svg)')).not.toHaveTextContent('4');
   });
@@ -320,6 +321,23 @@ describe('Your places, the row at the top of This week', () => {
     const rows = await screen.findAllByTestId('your-places-chip');
     expect(rows.map((r) => r.classList.contains('wf-yp-quiet'))).toEqual([false, false, true, true]);
     expect(names(rows).slice(2)).toEqual(['nothing above 2★ stars', 'not rated yet']);
+  });
+
+  it('one weight for every name: the name\'s class list is identical for quiet and rated places', async () => {
+    render(list({ places: [1, 2, 4], areas: [9], bookmarkedAreas: [AREA] }));
+    await screen.findByText(/Mon sunrise/);
+    const rows = await screen.findAllByTestId('your-places-chip');
+    const classes = rows.map((r) => r.querySelector('.wf-yp-name').className);
+    expect(new Set(classes).size).toBe(1);
+    expect(rows.map((r) => r.dataset.quiet)).toEqual([undefined, undefined, 'true', 'true']);
+  });
+
+  it('the label is the one heading and carries the one bookmark mark', async () => {
+    render(list({ places: [1, 2] }));
+    const section = await screen.findByRole('region', { name: /Your places/ });
+    const heading = within(section).getByRole('heading', { level: 2, name: /Your places/ });
+    expect(heading.querySelector('[data-testid="bookmark-mark"]')).toBeInTheDocument();
+    expect(section.querySelectorAll('[data-testid="bookmark-mark"]')).toHaveLength(1);
   });
 
   it('⚠️ honesty: the order is a sort of the reader\'s own rows by the figure each chip prints, never a re-rating', async () => {
@@ -384,52 +402,6 @@ describe('Your places, the row at the top of This week', () => {
     rerender(list({ places: [2, 1] }));
     rows = await screen.findAllByTestId('your-places-chip');
     expect(rows.map((r) => r.querySelector('.wf-yp-name').textContent)).toEqual(['Bamburgh', 'Craster']);
-  });
-
-  it('⚠️ a reorder puts an untouched row back at its start (a browser re-snaps to the old chip otherwise)', async () => {
-    const { rerender } = render(list({ places: [2, 1] }, { scoreIndex: null }));
-    const row = await screen.findByTestId('your-places-row');
-    row.scrollLeft = 200; // what scroll-snap does to keep the chip it had snapped to
-    rerender(list({ places: [2, 1] }));
-    await screen.findAllByTestId('your-places-chip');
-    expect(screen.getByTestId('your-places-row').scrollLeft).toBe(0);
-  });
-
-  it('on a phone the row fades at its right edge while it overflows and is not at its end, and never on a desktop (Fell F5d)', async () => {
-    // jsdom has no layout: give every element a 900px scroll width in a 360px box, then look at the row.
-    const widths = vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(900);
-    const boxes = vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(360);
-    try {
-      mockIsMobile = true;
-      const phone = render(list({ places: [2, 1] }));
-      const row = await screen.findByTestId('your-places-row');
-      await waitFor(() => expect(row).toHaveAttribute('data-fade', 'end'));
-      row.scrollLeft = 540;
-      fireEvent.scroll(row);
-      await waitFor(() => expect(row).not.toHaveAttribute('data-fade'));
-      phone.unmount();
-
-      mockIsMobile = false;
-      render(list({ places: [2, 1] }));
-      await screen.findAllByTestId('your-places-chip');
-      expect(screen.getByTestId('your-places-row')).not.toHaveAttribute('data-fade');
-    } finally {
-      widths.mockRestore();
-      boxes.mockRestore();
-    }
-  });
-
-  it('a row the reader has already reached for is never moved by the sort', async () => {
-    for (const gesture of ['pointerDown', 'touchStart', 'wheel', 'keyDown', 'focusIn']) {
-      const { rerender, unmount } = render(list({ places: [2, 1] }, { scoreIndex: null }));
-      const row = await screen.findByTestId('your-places-row');
-      fireEvent[gesture](row);
-      row.scrollLeft = 200;
-      rerender(list({ places: [2, 1] }));
-      await screen.findAllByTestId('your-places-chip');
-      expect(screen.getByTestId('your-places-row').scrollLeft, gesture).toBe(200);
-      unmount();
-    }
   });
 
   it('a watched date is never a chip here: the row holds places and areas only', async () => {
@@ -505,7 +477,7 @@ describe('Your places, the row at the top of This week', () => {
     expect(onOpenWindow).not.toHaveBeenCalled();
   });
 
-  it('is one horizontal row, a list of chips, labelled "Your places" by its own heading', async () => {
+  it('is a list of places, labelled "Your places" by its own heading', async () => {
     render(list({ places: [1, 2] }));
     const section = await screen.findByRole('region', { name: /Your places/ });
     expect(within(section).getByTestId('your-places-row').tagName).toBe('UL');

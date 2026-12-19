@@ -147,7 +147,8 @@ describe('the masthead line (README §1)', () => {
     // This week's targets keep reading the full lens: zeroing these would scroll a This week target under a lens that returns.
     expect(css).toMatch(/\.wf-sec \{[^}]*scroll-margin-top: calc\(var\(--safe-t\) \+ var\(--wf-bar-h, 54px\)\)/);
     expect(css).toMatch(/\.wf-sec-h \{[^}]*scroll-margin-top: calc\(var\(--safe-t\) \+ var\(--wf-bar-h, 54px\) \+ 2px\)/);
-    expect(css).toMatch(/\.wf-yp :is\(button, a, \[tabindex\]\) \{[^}]*var\(--wf-lens-reserve, 98px\)/);
+    // Your places sits above This week's section: only the lens bar is stuck over it, so it reserves against that alone.
+    expect(css).toMatch(/\.wf-yp :is\(button, a, \[tabindex\]\) \{[^}]*var\(--wf-bar-h, 54px\) \+ 2px/);
   });
 
   it('⚠️ keeps every phone-only rule out of the base stylesheet, so desktop and tablet cannot see it', () => {

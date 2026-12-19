@@ -1,12 +1,8 @@
-import React, {
-  useEffect, useLayoutEffect, useMemo, useRef, useState,
-} from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useFavourites } from '../context/FavouritesContext.jsx';
 import { useAreaOutlook } from '../hooks/useAreaFind.js';
 import useInViewOnce from '../hooks/useInViewOnce.js';
-import useScrollEndFade from '../hooks/useScrollEndFade.js';
-import { useIsMobile } from '../hooks/useIsMobile.js';
 import { areaFigure, topWindowFor } from '../utils/planSearch.js';
 import { areaMapWindow } from '../utils/areaFind.js';
 import { isOutsidePicks } from '../utils/pickScope.js';
@@ -25,7 +21,7 @@ const PLACES_HINT_LEAD = 'Your places';
 const PLACES_HINT_REST = ' appear here. Bookmark one from the map.';
 /** The Lite reader's upsell, one body covering places and dates (it replaces the two per-toggle teasers' separate words). */
 const PLACES_HINT_UPSELL_HEADING = 'Build your plan';
-const PLACES_HINT_UPSELL_BODY = 'Pro keeps your own list of bookmarked places and areas, and can watch dates known in advance. Places get a row of their own at the top of This week; a watched date is marked in Further ahead and, once it is forecast, becomes a lane on its day.';
+const PLACES_HINT_UPSELL_BODY = 'Pro keeps your own list of bookmarked places and areas, and can watch dates known in advance. Places get a line of their own above This week; a watched date is marked in Further ahead and, once it is forecast, becomes a lane on its day.';
 
 /**
  * The row's order once its figures are in (screen-spec.md D2): best served rating first, then drive minutes (an area
@@ -68,27 +64,28 @@ function lineOf(row) {
 }
 
 /**
- * Your places (find-and-favourites-plan.md F4, D3, D4; one-screen-plan.md D15; screen-spec.md D2): the reader's own
- * bookmarked areas and places as ONE horizontal row of one-line chips at the top of This week, a SEPARATE labelled
- * section above the forecast. It scrolls sideways (with scroll-snap on a phone). Places and areas only: a watched date
- * is never here (it is its day's lane in This week, or a marked row in Further ahead).
+ * Your places (find-and-favourites-plan.md F4, D3, D4; one-screen-plan.md D15; screen-spec.md D2; your-places-line-plan.md): the
+ * reader's own bookmarked areas and places as ONE LINE OF TEXT above This week, a SEPARATE labelled section that is a
+ * sibling of This week's section (not inside it), ruled off beneath. Each place is its name then its status, with no box;
+ * the list wraps (hanging under the first place, never under the label) and never scrolls sideways. Each place is a
+ * 28 px-tall text button (a named exception to the 34/44 px control heights, screen-spec.md section 3 C4). Places and
+ * areas only: a watched date is never here (it is its day's lane in This week, or a marked row in Further ahead).
  *
  * <p><b>The order</b> (a licensed client derivation, architecture-decisions.md "Backend-heavy"): best served rating
- * first, the figure the chip prints; ties by drive minutes, then by name (an area has no drive, so it sorts with a
+ * first, the figure the entry prints; ties by drive minutes, then by name (an area has no drive, so it sorts with a
  * place whose drive is unknown: by name). Quiet rows (nothing above 2★, not rated yet, outside the reader's picks) come
  * last and read muted ({@code wf-yp-quiet}). It is a sort of the reader's own rows by a served figure, never a
  * verdict, a pick or a re-rank of any rating (screen-spec.md "Honesty"). <b>It sorts only once its figures are in</b>:
- * until the area outlook and the place scores have landed the row keeps its insertion order, areas then places, so
- * nothing re-orders under the reader's thumb once they have started to reach for a chip.
+ * until the area outlook and the place scores have landed the row keeps its insertion order, areas then places.
  *
  * <p>Every figure is served. A place's is its own best window (the same walk Find's place row and the area sheet make,
  * {@code topWindowFor}); an area's is the per-reader outlook ({@code GET /api/areas/outlook}) with its window, never
- * "best of the area" as a verdict, and a Lite-style gated member is counted and never rated. One line per chip, about
- * 34 px: {@code [mark] Crimdon Beach · Fri sunrise 4★}. Below 3★ a chip reads quietly ({@code nothing above 2★}); a
+ * "best of the area" as a verdict, and a Lite-style gated member is counted and never rated. One entry per place:
+ * {@code Crimdon Beach Fri sunrise 4★}. Below 3★ a place reads quietly ({@code nothing above 2★}); a
  * place or area with nothing rated says so.
  *
- * <p><b>What a tap does.</b> A chip with a worthwhile window opens the map view on that window, focused on the place
- * or area ({@code onOpenWindow}). A chip with no window to open (quiet, outside the reader's picks, not rated yet)
+ * <p><b>What a tap does.</b> A place with a worthwhile window opens the map view on that window, focused on the place
+ * or area ({@code onOpenWindow}). A place with no window to open (quiet, outside the reader's picks, not rated yet)
  * opens the place's or area's own sheet instead, so a control never opens nothing.
  *
  * <p><b>Fetching.</b> {@code useAreaOutlook} fetches only once the row has been on screen, so a reader who never
@@ -171,28 +168,6 @@ export default function YourPlacesRow({
     ready, favourites.bookmarkedAreas, favourites.placeIds, spots, windows, scoreIndex, reachById, allowedLocationIds,
     outlook,
   ]);
-
-  // The row keeps scroll-snap on a phone, and a browser re-snaps to the chip it had snapped to when the chips reorder,
-  // which would scroll the best chip out of view the moment the sort lands. So a reorder puts an untouched row back at
-  // its start; a reader who has already reached for it (pointer, touch, wheel, keys, focus) is never moved.
-  const listRef = useRef(null);
-  const touched = useRef(false);
-  const orderKey = rows.map((row) => row.key).join('|');
-  useLayoutEffect(() => {
-    if (listRef.current && !touched.current) listRef.current.scrollLeft = 0;
-  }, [orderKey]);
-  const hasRow = rows.length > 0;
-  // Phone only (Fell F5d): a mask on the scroller's right edge while more chips wait there. Decorative.
-  const isMobile = useIsMobile();
-  const fadeEnd = useScrollEndFade(listRef, isMobile && hasRow, orderKey);
-  useEffect(() => {
-    const list = listRef.current;
-    if (!list) return undefined;
-    const note = () => { touched.current = true; };
-    const gestures = ['pointerdown', 'touchstart', 'wheel', 'keydown', 'focusin'];
-    gestures.forEach((gesture) => list.addEventListener(gesture, note, { passive: true }));
-    return () => gestures.forEach((gesture) => list.removeEventListener(gesture, note));
-  }, [hasRow]);
 
   // The one-time hint (screen-spec.md D8) takes this row's place for a reader with nothing saved, and only while the
   // server says it is still due. A Lite reader (the list is `locked`) sees the same line with the Pro pill; a Pro
@@ -278,16 +253,14 @@ export default function YourPlacesRow({
       aria-labelledby="your-places-h"
       data-testid="your-places"
     >
-      <h3 id="your-places-h" className="wf-fav-section-h">
+      <h2 id="your-places-h" className="wf-fav-section-h">
         <BookmarkMark className="wf-yp-mark" />
         {YOUR_PLACES}
-      </h3>
+      </h2>
       {rows.length > 0 && (
         <ul
-          ref={listRef}
           className="wf-yp-row m-0 list-none p-0"
           data-testid="your-places-row"
-          data-fade={fadeEnd ? 'end' : undefined}
         >
           {rows.map((row) => {
             const line = lineOf(row);
@@ -301,7 +274,6 @@ export default function YourPlacesRow({
                   className={`wf-yp-chip text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus${line.quiet ? ' wf-yp-quiet' : ''}`}
                   onClick={(event) => press(row, event)}
                 >
-                  <BookmarkMark className="wf-yp-mark" />
                   <span className="wf-yp-name">{row.name}</span>
                   <span className="sr-only">,</span>
                   {' '}

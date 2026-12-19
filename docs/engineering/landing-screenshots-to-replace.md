@@ -99,3 +99,14 @@ two topics switched on makes the best one), keeping file names and sizes:
 - [ ] `field-map.webp` — shows the old "No hot topics on this window" chip under the window control and a "Hot topics ·
   next four days" strip at the bottom left
 - [ ] `field-decide.webp` — the same two (the strip, and "No hot topics" behind the opened Steel Rigg place panel)
+
+## Retaken for Your places above This week (2026-12-19, `your-places-line-plan.md`)
+
+`your-places-row`, `this-week-days`, `quiet-days`, `this-week-phone`, `this-week-top`, `this-week-warning` and `menu`
+(all in `landing/guide/shots/`) were retaken from a local build with `capture.mjs`, on the seeded fixture with illustrative
+ratings and bookmarks (so each is still a local capture, as the lists above record). `this-week-phone` is also the home
+page's hero (`landing/index.html`; its alt there needed no change). `this-week-top` is cropped to the masthead and the lens
+only (it no longer reaches the Your places line, which sits under it); `this-week-warning` does not show the strip
+(its crop starts at the warning lane); `menu` shows a sliver of it under the lens bar, behind the open menu. New sizes: `your-places-row` 1600 x 102, `this-week-days` 1600 x 1298,
+`quiet-days` 780 x 338, `this-week-top` 1680 x 296; the others keep theirs.
+
