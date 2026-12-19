@@ -1374,6 +1374,35 @@ describe('MapLabels — obstacle seeding from the live chrome', () => {
     expect(home.style.display).toBe('none');
   });
 
+  it('⚠️ a pass run while a menu covers the frame hides every chip, and closing the menu re-places them when `chromeKey` moves', async () => {
+    // The Filters popover is an obstacle (`wf-filters-panel`); a repaint that lands while it is open (a roster change
+    // from Clear) leaves no chip a box, and nothing moves the map when it closes. Only the key can repaint it.
+    restoreMeasure = withMeasuredLabels(50, 14);
+    currentMap = makeFullMap({ zoom: 13 });
+    const panel = document.createElement('div');
+    panel.setAttribute('data-testid', 'wf-filters-panel');
+    currentMap.wrap.appendChild(panel);
+    vi.spyOn(currentMap.container, 'getBoundingClientRect').mockReturnValue({
+      left: 0, top: 0, width: 800, height: 500,
+    });
+    vi.spyOn(panel, 'getBoundingClientRect').mockReturnValue({
+      left: -1000, top: -1000, width: 5000, height: 5000,
+    });
+    const { rerender } = await mount({ spots: SPOTS, homeCoords: HOME, chromeKey: 'filters|0' });
+    await act(async () => { runFrames(); });
+    const chips = () => [...document.querySelectorAll('[data-testid="map-label-chip"]')];
+    expect(chips().length).toBeGreaterThan(0);
+    expect(chips().every((c) => c.style.display === 'none')).toBe(true);
+
+    panel.remove();
+    await act(async () => { rerender(<MapLabels spots={SPOTS} homeCoords={HOME} chromeKey="0" />); });
+    await act(async () => { runFrames(); });
+    const shown = chips().filter((c) => c.style.display !== 'none');
+    expect(shown.length).toBeGreaterThan(0);
+    expect(shown[0].style.left).not.toBe('');
+    expect(shown[0].style.top).not.toBe('');
+  });
+
   it('seeds Leaflet\'s OWN bottom-right corner (zoom + ⌂) — a CHILD of the container, not a sibling', async () => {
     restoreMeasure = withMeasuredLabels(30, 14);
     currentMap = makeFullMap({ zoom: 9 });
