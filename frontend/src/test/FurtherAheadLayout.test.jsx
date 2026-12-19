@@ -16,7 +16,7 @@ import { withFavourites } from './favouritesKit.jsx';
 import { labelInNameResult } from './labelInNameCheck.js';
 
 /**
- * Fell F5h (D12): Further ahead's month bar, its family tiles, and the desktop list + detail. The default test matchMedia
+ * Fell F5h (D12): Further ahead's family tiles, and the desktop list + detail. The default test matchMedia
  * never matches, which is the phone layout; a desktop test swaps in a matcher that answers the 1024 px query.
  */
 
@@ -111,166 +111,39 @@ afterEach(() => {
   globalThis.matchMedia = originalMatchMedia;
 });
 
-describe('the month bar', () => {
-  it('draws one real button per month that holds a row, in a labelled group', () => {
-    render(withFavourites(pane()));
-    const bar = screen.getByRole('group', { name: 'Jump to month' });
-    const chips = within(bar).getAllByRole('button');
-    expect(chips.map((chip) => chip.textContent)).toEqual(['Aug', 'Sep', 'Oct']);
-    // WCAG 2.5.3: the accessible name is the visible word.
-    expect(chips[0]).toHaveAccessibleName('Aug');
-    expect(chips[1]).toHaveAccessibleName('Sep');
-    expect(chips[2]).toHaveAccessibleName('Oct');
-    expect(bar.textContent).not.toMatch(/\d/);
-  });
-
-  it('passes the label-in-name check', async () => {
-    render(withFavourites(pane()));
-    const result = await labelInNameResult(screen.getByTestId('coming-up-month-bar'));
-    expect(result.violations).toBe(0);
-    expect(result.incomplete).toBe(0);
-  });
-
-  it('marks the first month current, and a tap scrolls to that month rule and marks it current', () => {
-    const scrollIntoView = vi.fn();
-    Element.prototype.scrollIntoView = scrollIntoView;
-    render(withFavourites(pane()));
-    const chips = screen.getAllByTestId('coming-up-month-chip');
-    expect(chips[0]).toHaveAttribute('aria-current', 'true');
-    expect(chips[2]).not.toHaveAttribute('aria-current');
-    fireEvent.click(chips[2]);
-    expect(scrollIntoView).toHaveBeenCalledTimes(1);
-    expect(scrollIntoView.mock.instances[0]).toHaveAttribute('data-month-key', '2026-10');
-    expect(scrollIntoView.mock.instances[0]).toHaveAttribute('data-testid', 'coming-up-month');
-    expect(chips[2]).toHaveAttribute('aria-current', 'true');
-    expect(chips[0]).not.toHaveAttribute('aria-current');
-  });
-
-  it('keeps the first month current at the very top of the page, whatever the rules measure', () => {
-    render(withFavourites(pane()));
-    const rules = screen.getAllByTestId('coming-up-month');
-    rules.forEach((rule) => { rule.getBoundingClientRect = () => ({ top: -900 }); });
-    const frame = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((fn) => { fn(); return 1; });
-    fireEvent.scroll(window);
-    frame.mockRestore();
-    expect(screen.getAllByTestId('coming-up-month-chip')[0]).toHaveAttribute('aria-current', 'true');
-  });
-
-  it('follows the scroll: the last month rule at or above the pinned stack is current', () => {
-    scrolledTo(600);
-    render(withFavourites(pane()));
-    const rules = screen.getAllByTestId('coming-up-month');
-    rules[0].getBoundingClientRect = () => ({ top: -400 });
-    rules[1].getBoundingClientRect = () => ({ top: -10 });
-    rules[2].getBoundingClientRect = () => ({ top: 500 });
-    const frame = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((fn) => { fn(); return 1; });
-    fireEvent.scroll(window);
-    frame.mockRestore();
-    const chips = screen.getAllByTestId('coming-up-month-chip');
-    expect(chips[1]).toHaveAttribute('aria-current', 'true');
-    expect(chips[0]).not.toHaveAttribute('aria-current');
-  });
-
-  it('leaves the tapped month current while the page settles, then follows the scroll again', () => {
-    Element.prototype.scrollIntoView = vi.fn();
-    scrolledTo(600);
-    const now = vi.spyOn(Date, 'now').mockReturnValue(1000);
-    render(withFavourites(pane()));
-    const rules = screen.getAllByTestId('coming-up-month');
-    rules.forEach((rule, i) => { rule.getBoundingClientRect = () => ({ top: i === 0 ? -50 : 900 }); });
-    const queue = [];
-    const frame = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((fn) => { queue.push(fn); return queue.length; });
-    const flush = () => act(() => { queue.splice(0).forEach((fn) => fn()); });
-    const chips = screen.getAllByTestId('coming-up-month-chip');
-    fireEvent.click(chips[2]);
-    fireEvent.scroll(window);
-    flush();
-    expect(chips[2]).toHaveAttribute('aria-current', 'true');
-    now.mockReturnValue(2000);
-    fireEvent.scroll(window);
-    flush();
-    expect(chips[0]).toHaveAttribute('aria-current', 'true');
-    frame.mockRestore();
-    now.mockRestore();
-  });
-
-  it('at the very bottom of a short page the last month rule on screen is current', () => {
-    scrolledTo(4300, 5000);
-    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true });
-    render(withFavourites(pane()));
-    const rules = screen.getAllByTestId('coming-up-month');
-    rules[0].getBoundingClientRect = () => ({ top: -900 });
-    rules[1].getBoundingClientRect = () => ({ top: 300 });
-    rules[2].getBoundingClientRect = () => ({ top: 650 });
-    const frame = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((fn) => { fn(); return 1; });
-    fireEvent.scroll(window);
-    frame.mockRestore();
-    expect(screen.getAllByTestId('coming-up-month-chip')[2]).toHaveAttribute('aria-current', 'true');
-  });
-
-  it('measures the line from the month bar\'s own bottom edge', () => {
-    scrolledTo(600);
-    render(withFavourites(pane()));
-    screen.getByTestId('coming-up-month-bar').parentElement.getBoundingClientRect = () => ({ bottom: 140 });
-    const rules = screen.getAllByTestId('coming-up-month');
-    rules[0].getBoundingClientRect = () => ({ top: -300 });
-    rules[1].getBoundingClientRect = () => ({ top: 135 });
-    rules[2].getBoundingClientRect = () => ({ top: 142 });
-    const frame = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((fn) => { fn(); return 1; });
-    fireEvent.scroll(window);
-    frame.mockRestore();
-    expect(screen.getAllByTestId('coming-up-month-chip')[1]).toHaveAttribute('aria-current', 'true');
-  });
-
-  it('moves focus to the tapped month rule, so the next Tab enters that month', () => {
-    Element.prototype.scrollIntoView = vi.fn();
-    render(withFavourites(pane()));
-    const chip = screen.getAllByTestId('coming-up-month-chip')[1];
-    chip.focus();
-    fireEvent.click(chip);
-    const rule = screen.getAllByTestId('coming-up-month')[1];
-    expect(rule).toHaveAttribute('tabindex', '-1');
-    expect(document.activeElement).toBe(rule);
-  });
-
-  it('reads the first month when no rule is on screen at the bottom of the page, and works without a pin or an observer', () => {
-    scrolledTo(4300, 5000);
-    Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true });
-    vi.stubGlobal('ResizeObserver', undefined);
-    render(withFavourites(pane()));
-    screen.getAllByTestId('coming-up-month').forEach((rule) => { rule.getBoundingClientRect = () => ({ top: 900 }); });
-    const frame = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((fn) => { fn(); return 1; });
-    fireEvent.scroll(window);
-    expect(screen.getAllByTestId('coming-up-month-chip')[0]).toHaveAttribute('aria-current', 'true');
-    // Mid-page with the pin gone, the line is the top of the page.
-    scrolledTo(300, 5000);
-    const firstChip = screen.getAllByTestId('coming-up-month-chip')[0];
-    document.querySelector('.wf-cu-mbar-pin').remove();
-    screen.getAllByTestId('coming-up-month').forEach((rule, i) => { rule.getBoundingClientRect = () => ({ top: i === 0 ? -50 : 400 }); });
-    fireEvent.scroll(window);
-    frame.mockRestore();
-    vi.unstubAllGlobals();
-    expect(firstChip).toHaveAttribute('aria-current', 'true');
-  });
-
-  it('coalesces scroll events inside one frame into one measurement', () => {
-    render(withFavourites(pane()));
-    const frames = [];
-    const frame = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((fn) => { frames.push(fn); return frames.length; });
-    fireEvent.scroll(window);
-    fireEvent.scroll(window);
-    expect(frames).toHaveLength(1);
-    frame.mockRestore();
-  });
-
-  it('is not drawn when only one month holds a row', () => {
-    render(withFavourites(pane({ events: { entries: ENTRIES.slice(0, 2), counts: COUNTS } })));
+describe('the month headings, with no month bar', () => {
+  const noBar = () => {
     expect(screen.queryByTestId('coming-up-month-bar')).toBeNull();
+    expect(screen.queryByTestId('coming-up-month-chip')).toBeNull();
+    expect(document.querySelector('.wf-cu-mchip')).toBeNull();
+    expect(document.querySelector('.wf-cu-mbar')).toBeNull();
+  };
+
+  it('draws no month bar on a phone', () => {
+    render(withFavourites(pane()));
+    noBar();
   });
 
-  it('is not drawn while the feed is empty', () => {
+  it('draws no month bar at desktop width', () => {
+    useDesktopWidth();
+    render(withFavourites(pane()));
+    noBar();
+  });
+
+  it('still draws each month heading, in date order', () => {
+    render(withFavourites(pane()));
+    const rules = screen.getAllByTestId('coming-up-month');
+    expect(rules).toHaveLength(3);
+    // The month name's spelling (Sep or Sept) follows the runtime's locale data; its order is what is pinned.
+    ['Aug', 'Sep', 'Oct'].forEach((name, i) => {
+      expect(rules[i].querySelector('.wf-cu-month-name').textContent.startsWith(name)).toBe(true);
+    });
+    rules.forEach((rule) => expect(rule).not.toHaveAttribute('tabindex'));
+  });
+
+  it('draws nothing while the feed is empty', () => {
     render(withFavourites(pane({ events: { entries: [], counts: COUNTS } })));
-    expect(screen.queryByTestId('coming-up-month-bar')).toBeNull();
+    noBar();
     expect(screen.queryByTestId('further-ahead-body')).toBeNull();
   });
 });
@@ -371,12 +244,6 @@ describe('the desktop layout (1024 px and wider)', () => {
     fireEvent.click(screen.getAllByTestId('coming-up-chip').find((chip) => chip.getAttribute('data-chip') === 'coastal'));
     expect(screen.queryByRole('region', { name: 'Supermoon' })).toBeNull();
     expect(screen.getByRole('region', { name: 'Spring tide run' })).toBeInTheDocument();
-  });
-
-  it('draws the month bar at the top of the list column', () => {
-    render(withFavourites(pane()));
-    const column = screen.getByTestId('further-ahead-body').firstElementChild;
-    expect(column.firstElementChild.firstElementChild).toBe(screen.getByTestId('coming-up-month-bar'));
   });
 
   it('draws the facts one per line in the detail, with no middot between them', () => {

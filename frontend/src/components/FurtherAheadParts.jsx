@@ -8,7 +8,7 @@ import { chipIconType } from '../utils/almanacIcons.js';
 import TopicIcon from './map/TopicIcon.jsx';
 import { ALMANAC_DAYS } from '../api/almanacApi.js';
 import { entryContextOf } from './furtherAheadModel.js';
-import { DeskRow, DetailPanel, MonthBar } from './FurtherAheadSplit.jsx';
+import { DeskRow, DetailPanel } from './FurtherAheadSplit.jsx';
 
 /** The heading's words. The screen's own name for "dates known in advance", where the tab used to say "Coming up". */
 export const FURTHER_AHEAD_HEADING = 'Further ahead';
@@ -22,15 +22,12 @@ export const FURTHER_AHEAD_FILTER_LABEL = 'Filter Further ahead by topic';
  * says which month). {@code first} sits it close under the bar above (11px top padding).
  */
 function MonthRule({
-  monthKey, monthLabel, year, first, testId,
+  monthLabel, year, first, testId,
 }) {
   return (
     <div
       className="wf-cu-month"
       data-testid={testId}
-      data-month-key={monthKey}
-      // Programmatic focus only: a month-bar tap moves focus here so the next Tab enters that month.
-      tabIndex={-1}
       data-first={first ? 'true' : undefined}
     >
       <span className="wf-cu-month-name">{monthLabel}</span>
@@ -41,7 +38,6 @@ function MonthRule({
 }
 
 MonthRule.propTypes = {
-  monthKey: PropTypes.string.isRequired,
   monthLabel: PropTypes.string.isRequired,
   year: PropTypes.string.isRequired,
   first: PropTypes.bool.isRequired,
@@ -370,7 +366,6 @@ export function MonthGroup({
   return (
     <div>
       <MonthRule
-        monthKey={group.key}
         monthLabel={group.monthLabel}
         year={group.year}
         first={first}
@@ -405,7 +400,7 @@ MonthGroup.propTypes = {
 };
 
 /**
- * The list and, on a desktop, its detail: the month bar at the top of the list column, every month group under it, and
+ * The list and, on a desktop, its detail: every month group under its heading, and
  * the selected entry's detail panel beside it (Fell F5h). Narrower screens draw the one column.
  *
  * @param {object} props
@@ -426,7 +421,6 @@ export function FeedBody({
       onBlurCapture={layout.focusKeep.onBlurCapture}
     >
       <div className="wf-cu-listcol">
-        <MonthBar chips={layout.monthChips} activeKey={layout.months.activeKey} onJump={layout.months.jumpTo} />
         {groups.map((group, i) => (
           <MonthGroup key={group.key} group={group} first={i === 0} feed={feed} onStopUnlisted={onStopUnlisted} />
         ))}
@@ -440,8 +434,6 @@ FeedBody.propTypes = {
   groups: PropTypes.array.isRequired,
   layout: PropTypes.shape({
     split: PropTypes.bool.isRequired,
-    monthChips: PropTypes.array.isRequired,
-    months: PropTypes.object.isRequired,
     focusKeep: PropTypes.object.isRequired,
     selected: PropTypes.object,
   }).isRequired,

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  entryContextOf, entryViewsOf, monthBarOf, selectedEntryIdOf,
+  entryContextOf, entryViewsOf, selectedEntryIdOf,
 } from '../components/furtherAheadModel.js';
 
 /** Fell F5h (D12): the month bar's chips, the desktop selection and the shared entry context. */
@@ -20,27 +20,6 @@ const GROUPS = [
   group('2027-01', 'January', ['d', 'e'], [{ key: 'k' }]),
   group('2027-02', 'February', ['f']),
 ];
-
-describe('monthBarOf', () => {
-  it('draws one chip per month with rows: three letters and nothing else', () => {
-    expect(monthBarOf(GROUPS)).toEqual([
-      { key: '2026-12', label: 'Dec' },
-      { key: '2027-01', label: 'Jan' },
-      { key: '2027-02', label: 'Feb' },
-    ]);
-  });
-
-  it('gives a chip to a month that holds only an unlisted watch', () => {
-    const only = [GROUPS[0], group('2027-03', 'March', [], [{ key: 'z' }])];
-    expect(monthBarOf(only).map((chip) => chip.key)).toEqual(['2026-12', '2027-03']);
-  });
-
-  it('has no chips for fewer than two months, or when nothing was drawn', () => {
-    expect(monthBarOf([GROUPS[0]])).toEqual([]);
-    expect(monthBarOf([])).toEqual([]);
-    expect(monthBarOf(null)).toEqual([]);
-  });
-});
 
 describe('entryViewsOf', () => {
   it('lists the entry views in drawn order and skips unlisted watches', () => {

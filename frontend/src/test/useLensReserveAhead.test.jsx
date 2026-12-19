@@ -6,21 +6,21 @@ import { act, cleanup, render } from '@testing-library/react';
 import useLensReserve from '../hooks/useLensReserve.js';
 
 /**
- * Fell F5h: the month bar pins under Further ahead's own bar, so the hook publishes that bar's height
- * (`--wf-ahead-bar-h`, where the month bar sticks) and counts the pinned month bar into `--wf-ahead-reserve`. This
- * week's variables are untouched by either.
+ * Further ahead's own pair: `--wf-ahead-reserve` is the lens term (dropped while hidden) plus Further ahead's own bar
+ * plus the ring, and nothing else (it once also counted a month bar, since deleted). This week's variables are
+ * untouched by it.
  */
-const HEIGHTS = { 'wf-lens': 41, 'wf-sec-bar-ahead': 42, 'wf-cu-mbar-pin': 52 };
+const HEIGHTS = { 'wf-lens': 41, 'wf-sec-bar-ahead': 42 };
 let observers;
 
-function Host({ withMonthBar = true, withAhead = true }) {
+function Host({ withAhead = true }) {
   const ref = useRef(null);
   useLensReserve(ref, { hidden: true });
   return (
     <div ref={ref} data-testid="root">
       <div className="wf-lens" />
       {withAhead && <div className="wf-sec-bar-ahead" />}
-      <div className="wf-cu">{withMonthBar && <div className="wf-cu-mbar-pin" />}</div>
+      <div className="wf-cu" />
     </div>
   );
 }
@@ -49,15 +49,15 @@ afterEach(() => {
 
 const prop = (name) => document.querySelector('[data-testid="root"]').style.getPropertyValue(name);
 
-describe('useLensReserve and the month bar', () => {
-  it('writes the Further ahead bar height and counts the pinned month bar into the reserve', () => {
+describe('useLensReserve and Further ahead', () => {
+  it('reserves Further ahead\'s own bar and the ring, and publishes no bar-height variable', () => {
     render(<Host />);
-    expect(prop('--wf-ahead-bar-h')).toBe('42px');
-    // lens term dropped (hidden) + bar 42 + month bar pin 52 + 6px ring allowance.
-    expect(prop('--wf-ahead-reserve')).toBe('100px');
+    // lens term dropped (hidden) + bar 42 + 6px ring allowance.
+    expect(prop('--wf-ahead-reserve')).toBe('48px');
+    expect(prop('--wf-ahead-bar-h')).toBe('');
   });
 
-  it('leaves This week\'s variables exactly as they were without the month bar', () => {
+  it('leaves This week\'s variables exactly as they were', () => {
     render(<Host />);
     expect(prop('--wf-bar-h')).toBe('41px');
     expect(prop('--wf-lens-h')).toBe('41px');
@@ -65,18 +65,16 @@ describe('useLensReserve and the month bar', () => {
     expect(prop('--wf-ahead-top')).toBe('0px');
   });
 
-  it('reserves only the bar while the month bar is not drawn, and observes the list so its arrival is measured', () => {
-    render(<Host withMonthBar={false} />);
-    expect(prop('--wf-ahead-reserve')).toBe('48px');
-    const watched = observers.flatMap((o) => o.targets);
-    expect(watched.some((el) => el.classList.contains('wf-cu'))).toBe(true);
+  it('observes the list so the bar is measured when the feed lands', () => {
+    render(<Host />);
+    expect(observers.flatMap((o) => o.targets).some((el) => el.classList.contains('wf-cu'))).toBe(true);
   });
 
-  it('clears the Further ahead bar height when that bar is gone, and everything on unmount', () => {
+  it('clears the reserve when Further ahead\'s bar is gone, and everything on unmount', () => {
     const { rerender, unmount } = render(<Host />);
     rerender(<Host withAhead={false} />);
     act(() => observers.forEach((o) => o.callback()));
-    expect(prop('--wf-ahead-bar-h')).toBe('');
+    expect(prop('--wf-ahead-reserve')).toBe('');
     unmount();
     expect(document.querySelector('[data-testid="root"]')).toBeNull();
   });

@@ -10442,54 +10442,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   .wf-cu-row { grid-template-columns: 32px minmax(0, 1fr) auto 14px; column-gap: 10px; padding-right: 10px; }
 }
 
-/* ── Fell F5h: the month bar, and the desktop list + detail ── */
-/* The month bar: one real button per month ("Dec"), 46 px (3 px padding round 40 px buttons), pinned under Further
-   ahead's own bar (`--wf-ahead-bar-h`, published by `useLensReserve`, which also adds this bar's height to
-   `--wf-ahead-reserve` so nothing lands under it). Phone and tablet use it as the only jump; desktop has the same bar
-   at the top of the list. */
-.wf-cu-mbar-pin {
-  position: sticky;
-  top: calc(var(--safe-t) + max(0px, var(--wf-ahead-top, 0px) - 1px) + var(--wf-ahead-bar-h, 44px));
-  z-index: 16;
-  /* A solid strip, so the bar's rounded corners (and the gap above it) never show a row scrolling underneath. */
-  padding: 6px 0 0;
-  background: var(--color-bg);
-}
-.wf-cu-mbar {
-  display: flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: var(--r-card);
-  background: var(--color-chip);
-  /* Five months at 320 px scroll sideways inside the bar rather than overflow the page. */
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.wf-cu-mbar::-webkit-scrollbar { display: none; }
-.wf-cu-mchip {
-  flex: 1 0 auto;
-  min-width: 0;
-  padding: 0 8px;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: var(--r-ctl);
-  background: none;
-  color: var(--color-ink-2);
-  font: inherit;
-  font-size: var(--fs-read);
-  font-weight: 700;
-  cursor: pointer;
-}
-.wf-cu-mchip:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
-.wf-cu-mchip[aria-current="true"] { background: var(--color-on); color: var(--color-on-ink); }
-/* A month rule lands under the whole pinned stack, bar and month bar. */
-.wf-cu-month { scroll-margin-top: calc(var(--safe-t) + var(--wf-ahead-reserve, 120px)); }
-/* The month bar's own buttons reserve nothing against themselves: this rule (0,3,1) outranks the `.wf-further-ahead :is(...)`
-   scroll-margin rule further down (0,3,0), which would otherwise add the whole pinned stack to a control inside it. */
-.wf-further-ahead .wf-cu-mbar button.wf-cu-mchip { scroll-margin-top: 0; }
+/* ── Fell F5h: the desktop list + detail ── */
 .wf-cu-body { min-width: 0; }
 .wf-cu-listcol { min-width: 0; }
 .wf-cu-detail { display: none; }
