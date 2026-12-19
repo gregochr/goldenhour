@@ -41,8 +41,9 @@ describe('the light palette copies its tokens', () => {
     expect(light.heat.outlineInk).toBe('rgba(19, 32, 48,.85)');
   });
 
-  it('paints the thumbnail land one step darker than the sea, so the 1★ fill reads against it', () => {
-    expect(contrast(light.heat.plate, light.heat.sea)).toBeGreaterThan(1.2);
+  it('paints the thumbnail land one step LIGHTER than the sea (as the live map\'s land is), so the low stops read against it', () => {
+    // Was a darker plate (#B9C5D2, 1.2:1) until 2026-12-19, which swallowed the 1 and 2 star fills; the coastline stroke now carries the edge.
+    expect(contrast(light.heat.plate, light.heat.sea)).toBeGreaterThan(1.1);
     expect(contrast(rampFor('light').hex(5), light.heat.plate)).toBeGreaterThanOrEqual(3);
   });
 });

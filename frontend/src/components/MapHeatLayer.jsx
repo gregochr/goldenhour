@@ -429,6 +429,9 @@ export default function MapHeatLayer({
       opacity: (palette.fieldOpacity ?? HEAT_OPACITY) * fade.heat * dim,
       // Light's field alpha (255): the kernel's own 206 default stays dark's.
       ...(palette.fieldAlpha != null ? { alpha: palette.fieldAlpha } : null),
+      // The local peak (map-tab.md) belongs to the sky ratings' score ramp only: an injected ramp (the aurora's) keeps
+      // the plain blended field it always had.
+      localPeak: ramp == null,
       // The ember bloom (Fell F3a, D3; light carries a subtractive ink bloom of its own, F4b review P1). It is
       // withheld for a window with no rating (`bloomAllowed`), which spreads NO keys at all, not a
       // falsy one, so `drawTiles` sees today's exact options object.

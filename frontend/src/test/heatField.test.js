@@ -144,7 +144,7 @@ function bruteLocalPeak(pts, cell, mean, R2, focus) {
     if (!(p.sc > mean) || (focus && p.rid !== focus)) continue;
     const d2 = (cell[0] - p.x) ** 2 + (cell[1] - p.y) ** 2;
     if (d2 > rp2 * 6) continue;
-    score = Math.max(score, mean + Math.exp(-d2 / rp2) * (p.sc - mean));
+    score = Math.max(score, mean + Math.max(0, (Math.exp(-d2 / rp2) - Math.exp(-6)) / (1 - Math.exp(-6))) * (p.sc - mean));
   }
   return score;
 }
@@ -182,7 +182,7 @@ function bruteForceField(pts, w, h, opts = {}) {
       }
       const k = (j * cols + i) * 4;
       if (sw < 0.02) continue;
-      const score = bruteLocalPeak(pts, [px, py], sws / sw, R2, opts.focus);
+      const score = opts.localPeak ? bruteLocalPeak(pts, [px, py], sws / sw, R2, opts.focus) : sws / sw;
       let c = rampRgb(score);
       const cov = 1 - Math.exp(-sw / 1.15);
       if (unc > 0) {
@@ -241,25 +241,31 @@ describe('heatField — the kernel', () => {
 
     it('matches on a mixed in-frame / out-of-frame point set', () => {
       const pts = seededPoints(20260818, 240, 160);
-      const opts = { radius: 26, grid: 4 };
+      const opts = { radius: 26, grid: 4, localPeak: true };
       compare(field(pts, 240, 160, opts), bruteForceField(pts, 240, 160, opts));
     });
 
     it('matches under focus, where most points carry a near-zero weight', () => {
       const pts = seededPoints(77, 240, 160);
-      const opts = { radius: 26, grid: 4, focus: 'north' };
+      const opts = { radius: 26, grid: 4, focus: 'north', localPeak: true };
       compare(field(pts, 240, 160, opts), bruteForceField(pts, 240, 160, opts));
     });
 
     it('matches under reduced confidence, where the haze rewrites every channel', () => {
       const pts = seededPoints(1234, 200, 200);
-      const opts = { radius: 30, grid: 6, conf: 0.4 };
+      const opts = { radius: 30, grid: 6, conf: 0.4, localPeak: true };
       compare(field(pts, 200, 200, opts), bruteForceField(pts, 200, 200, opts));
+    });
+
+    it('matches with the local peak off (the default: the plain blended mean)', () => {
+      const pts = seededPoints(20260818, 240, 160);
+      const opts = { radius: 26, grid: 4 };
+      compare(field(pts, 240, 160, opts), bruteForceField(pts, 240, 160, opts));
     });
 
     it('matches at a dense small radius, where buckets hold few points each', () => {
       const pts = seededPoints(5, 180, 120, 60);
-      const opts = { radius: 14, grid: 3 };
+      const opts = { radius: 14, grid: 3, localPeak: true };
       compare(field(pts, 180, 120, opts), bruteForceField(pts, 180, 120, opts));
     });
   });

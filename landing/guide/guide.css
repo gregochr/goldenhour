@@ -179,6 +179,6 @@ html.embed .g-cards{grid-template-columns:minmax(0,1fr)}
 /* The colour keys follow the theme, drawn from the app's own stops (frontend/src/utils/palette.js STOPS_LIGHT and the one
    aurora ramp). Pinned by frontend/src/test/landingGuideKeys.test.js. In light the pale ends take a hairline so they read on the page. */
 @media (prefers-color-scheme:light){
-.ramp{background:linear-gradient(90deg,#BDCBDB 0%,#AABBCD 30%,#9AADC2 45%,#D2A06A 50%,#D3965C 55%,#D9772A 72.5%,#BD501B 82.5%,#A33A17 100%);box-shadow:inset 0 0 0 1px var(--line-2)}
+.ramp{background:linear-gradient(90deg,#B3C3D5 0%,#9DB0C5 30%,#8799B1 45%,#D2A06A 50%,#D3965C 55%,#D9772A 72.5%,#BD501B 82.5%,#A33A17 100%);box-shadow:inset 0 0 0 1px var(--line-2)}
 .ramp.ramp-night{box-shadow:inset 0 0 0 1px var(--ink-3)}
 }

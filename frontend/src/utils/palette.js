@@ -89,14 +89,16 @@ export const STOPS_DARK = [
 ];
 
 /**
- * The light theme's score ramp (Fell F4; `docs/design/fell-restyle/DECISIONS.md`, D3): luminance falls from 0.587 to
- * 0.109, so a poor night fades into the pale map and the best is the deepest colour; nothing below 3 is warm
+ * The light theme's score ramp (Fell F4; `docs/design/fell-restyle/DECISIONS.md`, D3): luminance falls from 3★ (0.399) to
+ * 0.109, so the best is the deepest colour; the three stops below 3 (retuned 2026-12-19) are a cool blue-grey, darker than the pale
+ * ground at every width, each at least ΔE2000 6 from both the thumbnail's land plate and the live map's land (`heatFieldLocalPeak.test.js`),
+ * so a poor night reads as a visible cool wash, never as bare map; nothing below 3 is warm
  * (3★ is the first warm stop, a punt if you're keen; 4★ and up glow) and every stop takes black or white text at 4.5:1 or better.
  */
 export const STOPS_LIGHT = [
-  { score: 1, hex: '#BDCBDB' },
-  { score: 2.2, hex: '#AABBCD' },
-  { score: 2.8, hex: '#9AADC2' },
+  { score: 1, hex: '#B3C3D5' },
+  { score: 2.2, hex: '#9DB0C5' },
+  { score: 2.8, hex: '#8799B1' },
   { score: 3, hex: '#D2A06A' },
   { score: 3.2, hex: '#D3965C' },
   { score: 3.9, hex: '#D9772A' },
@@ -270,7 +272,7 @@ const LIGHT_HEAT_FLOOR = 0.8;
 const LIGHT = deepFreeze({
   heat: {
     sea: '#DBE4EE',
-    plate: '#B9C5D2',
+    plate: '#EEEFF0',
     coastStroke: '#8A9BB0',
     hatchInk: 'rgba(19, 32, 48,.18)',
     standFill: 'rgba(233,238,243,.66)',

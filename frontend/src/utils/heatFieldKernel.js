@@ -21,6 +21,9 @@ import { BBOX, clamp, mean } from './heatGeometry.js';
  */
 export const LOCAL_PEAK_FRACTION = 0.5;
 
+/** The Gaussian's weight at the lift's cutoff (6 rp2): subtracted so the lift reaches zero there. */
+const PEAK_CUTOFF_WEIGHT = Math.exp(-6);
+
 /** Cached UK land geometry, populated once by {@link load}. */
 let LAND = null;
 
@@ -108,8 +111,8 @@ export function forNeighbours(grid, px, py, visit) {
 /**
  * The kernel: accumulate every point's score into a blended field.
  *
- * <p>The blended score is the regional mean, lifted near a rated place toward that place's own score
- * ({@link localPeak}, reach {@link LOCAL_PEAK_FRACTION} of R): a lone 4★ among many low places keeps a warm core
+ * <p>With `opts.localPeak` (default off; only the score-ramp hosts ask) the blended score is the regional mean,
+ * lifted near a rated place toward that place's own score ({@link localPeak}, reach {@link LOCAL_PEAK_FRACTION} of R): a lone 4★ among many low places keeps a warm core
  * instead of dissolving into a grey 2.7★ mean. Coverage, confidence, focus and the bloom gate are unchanged; the
  * bloom reads the lifted score.
  *
@@ -126,7 +129,7 @@ export function forNeighbours(grid, px, py, visit) {
  * @param {Array<{x: number, y: number, sc: number, rid: *}>} pts points in CSS px of the target surface
  * @param {number} w  surface width in CSS px
  * @param {number} h  surface height in CSS px
- * @param {{radius?: number, grid?: number, conf?: number, focus?: *, alpha?: number, desat?: number, bloom?: *,
+ * @param {{radius?: number, grid?: number, conf?: number, focus?: *, localPeak?: boolean, alpha?: number, desat?: number, bloom?: *,
  *          bloomFrom?: number, bloomA?: number, ramp?: function(number): number[],
  *          bloomRGB?: number[]}} [opts] dials. `ramp` maps a blended score to [r, g, b] (REQUIRED:
  *          the host passes `rampFor(theme).rgb`, so a host that forgot fails loudly instead of painting dark);
@@ -209,6 +212,11 @@ function sampleField(grid, fc) {
   const { gp, R } = dials;
   const R2 = R * R;
   const rp2 = R2 * LOCAL_PEAK_FRACTION * LOCAL_PEAK_FRACTION;
+  const peaks = !!opts.localPeak;
+  // The candidates for one cell's lift, collected during the sum and reused across cells: no second bucket walk.
+  const candPts = [];
+  const candD2 = [];
+  let cands = 0;
   let sw = 0;
   let sws = 0;
   let px = 0;
@@ -223,22 +231,17 @@ function sampleField(grid, fc) {
       const d2 = dx * dx + dy * dy;
       if (d2 > R2 * 6) continue;
       let wt = Math.exp(-d2 / R2);
-      if (opts.focus && p.rid !== opts.focus) wt *= 1e-4;
+      const dimmed = opts.focus && p.rid !== opts.focus;
+      if (dimmed) wt *= 1e-4;
       sw += wt;
       sws += wt * p.sc;
-      if (d2 <= rp2 * 6 && p.sc > near && !(opts.focus && p.rid !== opts.focus)) near = p.sc;
-    }
-  };
-  // The second pass over the same 3x3 neighbourhood, run only for a cell whose reach holds a point above its mean.
-  const lift = (mean) => {
-    let best = mean;
-    forNeighbours(grid, px, py, (list) => {
-      for (const p of list) {
-        if (!(p.sc > mean) || (opts.focus && p.rid !== opts.focus)) continue;
-        best = Math.max(best, localPeak(mean, p.sc, (px - p.x) ** 2 + (py - p.y) ** 2, rp2));
+      if (peaks && !dimmed && d2 <= rp2 * 6) {
+        candPts[cands] = p;
+        candD2[cands] = d2;
+        cands += 1;
+        if (p.sc > near) near = p.sc;
       }
-    });
-    return best;
+    }
   };
   for (let j = 0; j < rows; j += 1) {
     for (let i = 0; i < cols; i += 1) {
@@ -247,6 +250,7 @@ function sampleField(grid, fc) {
       sw = 0;
       sws = 0;
       near = 0;
+      cands = 0;
       forNeighbours(grid, px, py, accumulate);
       const k = (j * cols + i) * 4;
       if (sw < 0.02) {
@@ -254,15 +258,20 @@ function sampleField(grid, fc) {
         continue;
       }
       const mean = sws / sw;
-      writeFieldCell(fc, k, near > mean ? lift(mean) : mean, sw);
+      let score = mean;
+      if (near > mean) {
+        for (let c = 0; c < cands; c += 1) score = Math.max(score, localPeak(mean, candPts[c].sc, candD2[c], rp2));
+      }
+      writeFieldCell(fc, k, score, sw);
     }
   }
 }
 
 /**
  * One point's local-peak candidate for a cell: the regional mean pulled toward the point's own score by a Gaussian
- * of the distance, `mean + exp(-d2 / rp2) * (sc - mean)`. Only ever lifts: a point at or below the mean returns the
- * mean, and beyond 6 rp2 (about 2.45 Rp) it returns the mean unchanged, so far cells stay byte-identical to the
+ * of the distance, `mean + w * (sc - mean)` with `w = (exp(-d2 / rp2) - e^-6) / (1 - e^-6)`: the Gaussian, rescaled
+ * so it reaches exactly zero at the cutoff (no faint ring there). Only ever lifts: a point at or below the mean
+ * returns the mean, and beyond 6 rp2 (about 2.45 Rp) it returns the mean unchanged, so far cells stay byte-identical to the
  * plain mean. A stood-down place (1★) or an unrated one therefore never lifts.
  *
  * @param {number} mean the cell's distance-weighted regional mean score
@@ -273,7 +282,7 @@ function sampleField(grid, fc) {
  */
 export function localPeak(mean, sc, d2, rp2) {
   if (!(sc > mean) || d2 > rp2 * 6) return mean;
-  return mean + Math.exp(-d2 / rp2) * (sc - mean);
+  return mean + ((Math.exp(-d2 / rp2) - PEAK_CUTOFF_WEIGHT) / (1 - PEAK_CUTOFF_WEIGHT)) * (sc - mean);
 }
 
 /**

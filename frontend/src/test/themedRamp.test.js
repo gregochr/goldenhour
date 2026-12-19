@@ -36,9 +36,9 @@ function hsl(hex) {
 describe('D3: the light ramp table (docs/design/fell-restyle/DECISIONS.md)', () => {
   it('pins the eight light stops, on the dark stops\' scores', () => {
     expect(STOPS_LIGHT).toEqual([
-      { score: 1, hex: '#BDCBDB' },
-      { score: 2.2, hex: '#AABBCD' },
-      { score: 2.8, hex: '#9AADC2' },
+      { score: 1, hex: '#B3C3D5' },
+      { score: 2.2, hex: '#9DB0C5' },
+      { score: 2.8, hex: '#8799B1' },
       { score: 3, hex: '#D2A06A' },
       { score: 3.2, hex: '#D3965C' },
       { score: 3.9, hex: '#D9772A' },
@@ -51,9 +51,12 @@ describe('D3: the light ramp table (docs/design/fell-restyle/DECISIONS.md)', () 
   it('falls in luminance from 1 to 5 (the best is the deepest colour) where dark rises', () => {
     const light = STOPS_LIGHT.map((s) => lum(s.hex));
     const dark = STOPS_DARK.map((s) => lum(s.hex));
-    light.slice(1).forEach((v, i) => expect(v).toBeLessThan(light[i]));
+    // The cool low stops (1 to 2.8) fall among themselves and the warm stops (3 up) fall to 5; the low stops are NOT
+    // held lighter than 3 stars, because they must stay visible over the land (heatFieldLocalPeak.test.js).
+    light.slice(1, 3).forEach((v, i) => expect(v).toBeLessThan(light[i]));
+    light.slice(4).forEach((v, i) => expect(v).toBeLessThan(light[i + 3]));
     dark.slice(1).forEach((v, i) => expect(v).toBeGreaterThan(dark[i]));
-    expect(light[0]).toBeCloseTo(0.587, 2);
+    expect(light[0]).toBeCloseTo(0.53, 1);
     expect(light[7]).toBeCloseTo(0.109, 2);
   });
 
@@ -95,10 +98,10 @@ describe('rampFor', () => {
 
   it('builds the light ramp from STOPS_LIGHT', () => {
     expect(RAMPS.light).not.toBe(RAMPS.dark);
-    expect(RAMPS.light.hex(1)).toBe('#BDCBDB');
+    expect(RAMPS.light.hex(1)).toBe('#B3C3D5');
     expect(RAMPS.light.hex(5)).toBe('#A33A17');
     expect(RAMPS.light.hex(3.9)).toBe('#D9772A');
-    expect(RAMPS.light.gradientCss).toContain('#BDCBDB 0.0%');
+    expect(RAMPS.light.gradientCss).toContain('#B3C3D5 0.0%');
     expect(RAMPS.light.gradientCss).toContain('#A33A17 100.0%');
   });
 
@@ -108,7 +111,7 @@ describe('rampFor', () => {
   });
 
   it('treats a non-finite score as the bottom of either ramp, never the top', () => {
-    expect(RAMPS.light.hex(NaN)).toBe('#BDCBDB');
+    expect(RAMPS.light.hex(NaN)).toBe('#B3C3D5');
     expect(buildRamp(STOPS_DARK).hex(undefined)).toBe('#2B3A4B');
   });
 
