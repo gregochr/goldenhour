@@ -278,8 +278,8 @@ lazy chunk landed, which the nginx smoke does on a slow runner) is "active" at 0
 alone while `containerIsUnsized(map)` and wake on Leaflet's `resize`; before this, the door's `maxZoom: 12` fit ran at 0x0, the
 reopened view sat at zoom 12 away from every chip, and `openMapTab` timed out waiting for a visible chip.
 
-**Window doors frame home and the best place (2026-11-24).** A door that opens a WINDOW (a This week card, a lane, a Your places
-chip) used to `flyTo` its best place at `max(zoom, 11)`, so the owner always landed zoomed in on one spot, not on home. Those
+**Window doors frame home and the best place (2026-11-24).** A door that opens a WINDOW (a This week card, a lane, a place in Your places
+entry) used to `flyTo` its best place at `max(zoom, 11)`, so the owner always landed zoomed in on one spot, not on home. Those
 doors now carry `frame: 'home-and-place'` (set by the producer in `WindowFirstShell`, never inferred; `mapDoor.doorFromTrigger`
 copies it only when the door resolved a single `locationName`, `App.openMapTabFromPlan` forwards it). `MapView`'s door effect
 selects the place and opens its callout as before, then hands `FitBoundsController` `[home, place]` (key `door:<nonce>`,

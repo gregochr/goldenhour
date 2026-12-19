@@ -49,7 +49,8 @@ export const SHOTS = {
   async 'this-week-top'(ctx) {
     const page = await std(ctx);
     const m = await box(page, 'window-first-masthead');
-    await ctx.save(page, 'this-week-top', { x: 0, y: m.y - 10, width: 840, height: 214 });
+    // Down to the lens bar's foot: Your places now sits under it, and this figure shows the masthead and the filters only.
+    await ctx.save(page, 'this-week-top', { x: 0, y: m.y - 10, width: 840, height: 148 });
   },
   async menu(ctx) {
     const page = await std(ctx);
@@ -60,9 +61,11 @@ export const SHOTS = {
   },
   async 'your-places-row'(ctx) {
     const page = await std(ctx, { w: 960 });
-    const t = await pageBox(page.getByText('Your places', { exact: false }).first());
-    // 960 wide so all three chips fit; scaled to 1600 x 160.
-    await ctx.save(page, 'your-places-row', { x: 0, y: t.y - 16, width: 960, height: 96 }, { size: [1600, 160] });
+    // The strip now sits ABOVE the This week bar: crop to it (the line, its rule and a little air), 960 wide so all three
+    // places fit on one line, scaled by 5/3 to the page's 1600 px figure width.
+    const t = await box(page, 'your-places');
+    const height = Math.ceil(t.height + 24);
+    await ctx.save(page, 'your-places-row', { x: 0, y: t.y - 12, width: 960, height }, { size: [1600, Math.round(height * 1600 / 960)] });
   },
   async 'further-ahead-filters'(ctx) {
     const page = await std(ctx, { w: 800 });
@@ -127,7 +130,8 @@ export const SHOTS = {
 
   async 'this-week-days'(ctx) {
     const page = await std(ctx, { w: 800, briefing: topicBriefing(), favDates: [`king-tide:${ctx.M.dayIso(0)}`], extra: { '/almanac': addTopicEntries(ctx.M) } });
-    const t = await pageBox(page.getByText('This week', { exact: true }).first());
+    // From the Your places line, which now sits above the This week bar.
+    const t = await box(page, 'your-places');
     // Tall enough for the first row of cards to show its sky rows, place lines (and the friendly line, when a card has one), and no
     // more: the bottom is the lowest of them in the row that holds the first sky row, plus a small margin.
     const top = t.y - 14;
@@ -356,11 +360,12 @@ export const SHOTS = {
     const page = await std(ctx, { w: 390, h: 844, hint: true, briefing: { ...topicBriefing(), quietDays: [ctx.M.dayIso(0)] },
       extra: { '/almanac': addTopicEntries(ctx.M) },
       extraReplace: { '/user/settings/favourites': () => ({ places: [], areas: [], locationIds: [], dates: [] }) } });
-    const t = await pageBox(page.getByText('This week', { exact: true }).first());
+    // The one-time hint now sits ABOVE the This week heading, so the crop starts at the hint.
+    const t = await box(page, 'your-places-hint');
     const fold = page.getByTestId('wf-quiet-fold').first();
     await fold.waitFor();
     const f = await pageBox(fold);
-    // From just above the This week heading to just below the folded quiet day's bar.
+    // From just above the hint (which stands in Your places' place, above This week) to just below the folded quiet day's bar.
     await ctx.save(page, 'quiet-days', { x: 0, y: t.y - 14, width: 390, height: Math.ceil(f.y + f.height + 14 - (t.y - 14)) });
   },
   async 'aurora-strip'(ctx) {

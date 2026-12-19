@@ -139,6 +139,15 @@ describe('the Find and Your places guides (docs/engineering/find-and-favourites-
     expect(page).toMatch(/Ready questions[^<]*do not use your places/);
   });
 
+  it('describes Your places as one line above This week, never as a row of chips at its top (2026-12-19)', () => {
+    expect(pageSource('your-places')).toContain('One line of text above This week');
+    expect(pageSource('this-week')).toContain('Your places line');
+    expect(pageSource('this-week')).toContain('one line of text sits above This week');
+    for (const page of ['your-places', 'this-week', 'map', 'getting-started', 'planning']) {
+      expect(pageSource(page), page).not.toMatch(/Your places (row|chip)/);
+    }
+  });
+
   it('the Pro pages and sections are flagged for the guide search, and Find itself is not', () => {
     expect(pageSource('your-places')).toMatch(/<h1>Your places<span class="pro">Pro<\/span><\/h1>/);
     expect(pageSource('your-places')).toMatch(/id="star"><h2>[^<]*<span class="pro">Pro<\/span>/);
