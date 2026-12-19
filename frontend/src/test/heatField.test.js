@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { BBOX, aspect, bbox, centroid, clamp, fit, land, latLngBounds, load, proj, radiusFor, rgb } from '../utils/heatField.js';
 import { rgb as scoreRampRgb, rampFor } from '../utils/scoreRamp.js';
 import { auroraRampRgb } from '../utils/auroraRamp.js';
+import { GEO_FIELD_ALPHA, GEO_FIELD_ALPHA_FOCUSED } from '../utils/heatFieldDraw.js';
 import { drawGeo, drawTiles, field, paint } from './heatHost.js';
 
 // F4a: the ramp is theme-keyed; these tests pin the dark ramp, byte for byte as before.
@@ -1272,11 +1273,21 @@ describe('heatField — drawGeo (host A: static canvas, real coastline)', () => 
     const peak = (img) => Math.max(...Array.from(img.data).filter((_, i) => i % 4 === 3));
     const plainPeak = peak(paintedBy(plain.ctx));
     const focusedPeak = peak(paintedBy(focused.ctx));
-    // Same geometry, same scores, same region — only the cap differs, in the ratio 238 : 206. The
+    // Same geometry, same scores, same region — only the cap differs, in the ratio GEO_FIELD_ALPHA_FOCUSED : GEO_FIELD_ALPHA. The
     // peaks are already-rounded bytes, so the derived expectation can be a whole unit out; ±1 is
     // rounding headroom, not slack. Dropping the lift makes the two peaks EQUAL, ~15% apart.
-    expect(Math.abs(focusedPeak - Math.round((plainPeak / 206) * 238))).toBeLessThanOrEqual(1);
+    expect(Math.abs(focusedPeak - Math.round((plainPeak / GEO_FIELD_ALPHA) * GEO_FIELD_ALPHA_FOCUSED))).toBeLessThanOrEqual(1);
     expect(focusedPeak).toBeGreaterThan(plainPeak);
+  });
+
+  it('ignores a passed alpha: the geo host fixes the field alpha in both themes', () => {
+    // `palette.fieldAlpha` is the live map's; were drawGeoOn to honour `opts.alpha`, 255 would paint a denser field.
+    const fit = bbox(SPOTS);
+    const plain = canvasWithContext();
+    const passed = canvasWithContext();
+    drawGeo(plain.cv, 200, 140, SPOTS, 0, { fit });
+    drawGeo(passed.cv, 200, 140, SPOTS, 0, { fit, alpha: 255 });
+    expect(Array.from(paintedBy(passed.ctx).data)).toEqual(Array.from(paintedBy(plain.ctx).data));
   });
 
   it('paints the sea, then the land plate, in those colours and not the reverse', () => {

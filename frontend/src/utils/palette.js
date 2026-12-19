@@ -261,7 +261,8 @@ const DARK = deepFreeze({
  * (the map's `mapSurfaceTheme`, the banner's dark plate), so no light page ever draws them.
  */
 /**
- * The light field's peak alpha (of 255) and the opacity it settles to at street zoom. They were 120 and the handover's own
+ * The light LIVE MAP's (Leaflet, `MapHeatLayer`) field peak alpha (of 255); the static thumbnails ignore it and paint at
+ * `GEO_FIELD_ALPHA` (206) in both themes. With the opacity it settles to at street zoom, they were 120 and the handover's own
  * 0.35, which multiplied to 0.16: a lone 4-star pin (coverage about 0.6) then painted a pale peach barely off the
  * ground, level with a 3-star, so 3, 4 and 5 stars did not separate (owner reports, 2026-12-18/19). Dark's 206 and 0.35
  * give 0.28 over a dark ground that makes any warm colour glow; a pale ground needs more of the same ink.

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { LOCAL_PEAK_FRACTION, field, localPeak } from '../utils/heatFieldKernel.js';
+import { GEO_FIELD_ALPHA } from '../utils/heatFieldDraw.js';
 import { thumbDrawOptions } from '../utils/heatThumbPaint.js';
 import { paletteFor } from '../utils/palette.js';
 import { rampFor } from '../utils/scoreRamp.js';
@@ -214,13 +215,13 @@ describe('the thumbnail paints the same warm core', () => {
 });
 
 describe('the light ramp\'s low stops', () => {
-  // The two grounds a poor field really sits on. The thumbnail paints the field at 206 of 255 under the blit's 0.92,
+  // The two grounds a poor field really sits on. The thumbnail paints the field at GEO_FIELD_ALPHA (206 of 255, fixed by the geo host in both themes, not the palette's fieldAlpha) under the blit's 0.92,
   // clipped to the land plate; the live map paints it at alpha 255 and opacity 1 over the Esri Light Gray land (taken as
   // #E3E3E1: the tile server is not reachable from the build, so this is the documented constant, not a sample).
   const PLATE = paletteFor('light').heat.plate;
   const SEA = paletteFor('light').heat.sea;
   const ESRI_LAND = '#E3E3E1';
-  const THUMB_ALPHA = (206 / 255) * 0.92;
+  const THUMB_ALPHA = (GEO_FIELD_ALPHA / 255) * 0.92;
   const MAP_ALPHA = 1;
   const stops = rampFor('light');
   const LOW = [1, 2.2, 2.8];
