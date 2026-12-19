@@ -282,26 +282,6 @@ export function feedFor({
   };
 }
 
-/** The letters of a month's name the bar prints ("December" is "Dec"). */
-const MONTH_BAR_LETTERS = 3;
-
-/**
- * The month bar's chips (Fell F5h, D12): one per month that holds a row, in date order. A month holds a row when its
- * list has an entry or an unlisted watch; a month with nothing in it has no group, so it has no chip.
- * The bar is drawn only when there are two or more months to jump between.
- *
- * @param {Array} monthGroups the month groups as drawn
- * @returns {Array<{key: string, label: string}>} the chips, empty when fewer than
- *          two months hold rows
- */
-export function monthBarOf(monthGroups) {
-  if (!Array.isArray(monthGroups) || monthGroups.length < 2) return [];
-  return monthGroups.map((group) => ({
-    key: group.key,
-    label: group.monthLabel.slice(0, MONTH_BAR_LETTERS),
-  }));
-}
-
 /**
  * The entry rows as drawn, in order (unlisted watches are not selectable).
  *

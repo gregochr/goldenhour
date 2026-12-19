@@ -17,44 +17,6 @@ export const DETAIL_PANEL_ID = 'further-ahead-detail';
 export const detailTitleId = (entry) => `${entryPanelId(entry.id)}-title`;
 
 /**
- * The month bar (Fell F5h, D12): one real button per month that holds a row, "Dec", in a group labelled "Jump to
- * month". A tap scrolls to that month's rule; the current month carries {@code aria-current}. The accessible name is
- * the visible label, so it contains the visible text (WCAG 2.5.3). It sticks under the section bar (phone, tablet and
- * desktop alike; index.css).
- */
-export function MonthBar({ chips, activeKey, onJump }) {
-  if (chips.length === 0) return null;
-  return (
-    <div className="wf-cu-mbar-pin">
-      <div className="wf-cu-mbar" role="group" aria-label="Jump to month" data-testid="coming-up-month-bar">
-        {chips.map((chip) => (
-          <button
-            key={chip.key}
-            type="button"
-            className="wf-cu-mchip"
-            data-testid="coming-up-month-chip"
-            data-month-key={chip.key}
-            aria-current={chip.key === activeKey ? 'true' : undefined}
-            onClick={() => onJump(chip.key)}
-          >
-            {chip.label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-MonthBar.propTypes = {
-  chips: PropTypes.arrayOf(PropTypes.shape({
-    key: PropTypes.string.isRequired,
-    label: PropTypes.string.isRequired,
-  })).isRequired,
-  activeKey: PropTypes.string,
-  onJump: PropTypes.func.isRequired,
-};
-
-/**
  * "Go to details", after the selected desktop row only: a keyboard reader reaches the detail without tabbing the rest of
  * the list. Hidden until it takes focus; selecting a row itself moves no focus.
  */

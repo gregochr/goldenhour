@@ -103,12 +103,12 @@ export const SHOTS = {
     // the sentence, the facts line, the day buttons with their caption, and Watch this date.
     const tide = page.getByTestId('coming-up-entry').filter({ hasText: 'Spring tide run' }).first();
     await tide.getByTestId('coming-up-row').click();
-    // Back to the top before measuring: a scrolled page draws the sticky bar and month bar stuck over the rows, not in their place.
+    // Back to the top before measuring: a scrolled page draws the sticky bar stuck over the rows, not in their place.
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(500);
     const bar = await box(page, 'further-ahead-bar');
     // The row just below the opened entry, so the shot shows one-line rows on both sides of it; the crop starts at the sticky bar
-    // (heading, filter chips and the month bar).
+    // (heading and filter chips).
     const next = await pageBox(tide.locator('xpath=following-sibling::*[1]'));
     const y = bar.y - 10;
     const height = Math.ceil(next.y + next.height + 12 - y);

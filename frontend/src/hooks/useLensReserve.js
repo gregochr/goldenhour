@@ -20,21 +20,19 @@ const RING_ALLOWANCE = 6;
 const heightOf = (el) => (el ? Math.round(el.getBoundingClientRect().height) : null);
 
 /**
- * Further ahead's own variables (see the hook's class note): the lens term is dropped while {@code hidden}, and the month
- * bar's height is part of what its rows reserve against. The shared three the hook writes are deliberately untouched.
+ * Further ahead's own variables (see the hook's class note): the lens term is dropped while {@code hidden}, and its
+ * own bar plus the ring is what its rows reserve against. The shared three the hook writes are deliberately untouched.
  *
  * @param {function} write the hook's change-only writer
  * @param {object} measured the elements and the lens bar's height
  */
 function writeAheadPair(write, {
-  aheadEl, monthEl, bar, hidden,
+  aheadEl, bar, hidden,
 }) {
   const aheadBar = heightOf(aheadEl);
   const lensTerm = hidden ? 0 : (bar ?? 0);
   write('--wf-ahead-top', lensTerm);
-  // Where the month bar sticks: just under Further ahead's own bar (its top is `--wf-ahead-top`, its height this).
-  write('--wf-ahead-bar-h', aheadBar);
-  write('--wf-ahead-reserve', aheadBar === null ? null : lensTerm + aheadBar + (heightOf(monthEl) ?? 0) + RING_ALLOWANCE);
+  write('--wf-ahead-reserve', aheadBar === null ? null : lensTerm + aheadBar + RING_ALLOWANCE);
 }
 
 /**
@@ -90,10 +88,6 @@ function writeAheadPair(write, {
  * {@code --wf-ahead-top} (where its bar sticks and its section and heading land) and {@code --wf-ahead-reserve} (its own bar
  * plus the ring: never 0, or a tabbed row lands under that bar).
  *
- * <p>Fell F5h adds the month bar ({@code .wf-cu-mbar-pin}: the 46 px bar plus a 6 px strip) that pins under Further ahead's own bar:
- * {@code --wf-ahead-reserve} now includes its measured height (zero while it is absent), and {@code --wf-ahead-bar-h}
- * publishes Further ahead's own bar height, the line the month bar sticks at.
- *
  * <p>The caller passes {@code hidden} as "no verdict is holding the lens drawn", not the lens's visibility at this instant:
  * the Further ahead jump scrolls with margins read BEFORE the lens flips, so they must already exclude it.
  *
@@ -141,7 +135,6 @@ export default function useLensReserve(rootRef, { hidden = false } = {}) {
   // `ResizeObserver` fires on sub-pixel reflows the bar has plenty of.
   const written = useRef({
     '--wf-lens-reserve': null, '--wf-lens-h': null, '--wf-bar-h': null, '--wf-ahead-top': null, '--wf-ahead-reserve': null,
-    '--wf-ahead-bar-h': null,
   });
 
   useEffect(() => {
@@ -177,11 +170,9 @@ export default function useLensReserve(rootRef, { hidden = false } = {}) {
       // Further ahead's own bar: its measured height is the whole of its reservation once the lens term is dropped.
       const aheadEl = root.querySelector('.wf-sec-bar-ahead');
       if (observer && aheadEl) observer.observe(aheadEl);
-      // The month bar (Fell F5h) pins under that bar, so what Further ahead's rows reserve against includes it.
-      const monthEl = root.querySelector('.wf-cu-mbar-pin');
-      if (observer && monthEl) observer.observe(monthEl);
-      // The list's own box changes when the feed lands, which is when the month bar first mounts: a short list moves
-      // neither the shell nor the bar, so without this the bar would go unmeasured until something else resized.
+      // The list's own box changes when the feed lands, which is when Further ahead's bar first mounts: a short list
+      // moves neither the shell nor the bar already observed, so without this the bar could go unmeasured until
+      // something else resized.
       const listEl = root.querySelector('.wf-cu');
       if (observer && listEl) observer.observe(listEl);
       const bar = heightOf(barEl);
@@ -203,7 +194,7 @@ export default function useLensReserve(rootRef, { hidden = false } = {}) {
       // stick at this line, one after the other, so neither may include the other's height. A measured zero for the
       // same reason as `--wf-lens-h`.
       write('--wf-bar-h', bar ?? 0);
-      writeAheadPair(write, { aheadEl, monthEl, bar, hidden });
+      writeAheadPair(write, { aheadEl, bar, hidden });
     };
 
     observer = new ResizeObserver(apply);
@@ -221,7 +212,6 @@ export default function useLensReserve(rootRef, { hidden = false } = {}) {
       clear('--wf-bar-h');
       clear('--wf-ahead-top');
       clear('--wf-ahead-reserve');
-      clear('--wf-ahead-bar-h');
     };
   }, [rootRef, hidden]);
 }
