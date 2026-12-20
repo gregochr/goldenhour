@@ -302,7 +302,7 @@ function resolveWatches({ dates, entries, windows, hotTopics, todayStr }) {
 /**
  * The watched entries inside their dates that have NO plan window (a tide with no window on the light, a topic the
  * served topics do not name). A topic lane that carries such an entry is decorated with the mark only, so the date still
- * shows and keeps one home; an entry no lane carries stays a marked row in Further ahead.
+ * shows; an entry no lane carries stays a marked row in Further ahead.
  *
  * @param {object} args the same arguments as {@link buildWatchedLanes}
  * @returns {Array<{key: string, entryId: string}>}

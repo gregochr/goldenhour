@@ -36,8 +36,9 @@ const NO_GRADUATED = new Set();
  * <h2>What it lists (D5, "graduation")</h2>
  *
  * <p>An entry is left out only when This week renders a lane that carries its jump, or a watched date's lane
- * ({@code graduatedIds}, which the heat strip reports from the lanes it drew). In-forecast entries with no lane stay,
- * in date order, and everything past the forecast days is listed; nothing shows twice and nothing vanishes from both.
+ * ({@code graduatedIds}, which the heat strip reports from the lanes it drew), and it is not a run: runs (the
+ * {@code NEVER_GRADUATES} types) stay listed, since the row holds their details. In-forecast entries with no lane stay,
+ * in date order, and everything past the forecast days is listed; a graduated entry shows once, and nothing vanishes from both.
  *
  * <h2>One chronological list</h2>
  *
@@ -61,7 +62,7 @@ const NO_GRADUATED = new Set();
  * @param {object}   props
  * @param {string}   props.id       the section's element id
  * @param {string}   props.headingId the {@code <h2>}'s element id, the section's {@code aria-labelledby}
- * @param {?Set<string>} [props.graduatedIds] ids of the entries This week already shows as lanes (D5); not listed
+ * @param {?Set<string>} [props.graduatedIds] ids of the entries This week already shows as lanes (D5); not listed unless a run
  * @param {function} [props.onHeadingSeen] called when the heading reaches the viewport (the NEW badge's one-off
  *                                    bootstrap write, D6); never called without an {@code IntersectionObserver}
  * @param {string}   props.status   `idle` | `loading` | `ready` | `error`

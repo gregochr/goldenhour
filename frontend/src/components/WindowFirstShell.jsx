@@ -701,8 +701,8 @@ export default function WindowFirstShell({
    * Opens Further ahead (one-screen-plan.md O2): the "Further ahead ↓" jump. Stores a request {@code {seq}} and takes
    * the dialogs down. The request lives in this shell's state, so it survives the commit that closes them;
    * {@code FurtherAhead} answers it through {@link handleComingUpFocusHandled}. {@code seq} makes a second press a new
-   * request. (It once named an entry to open; nothing does any more, since a lane's entry is not listed and Your
-   * places lost its date chips, screen-spec.md D2.)
+   * request. (It once named an entry to open; nothing does any more, since a lane's entry is not listed (a run
+   * apart) and Your places lost its date chips, screen-spec.md D2.)
    */
   const openFurtherAhead = () => {
     comingUpSeq.current += 1;
@@ -2711,7 +2711,7 @@ export default function WindowFirstShell({
       </section>
 
       {/* FURTHER AHEAD (D5): Coming up's almanac, as the bottom section of the screen. It lists what This week does not
-          already draw as a lane (`graduatedIds`, reported by the heat strip), and the one-off NEW-badge bootstrap fires
+          already draw as a lane (`graduatedIds`, reported by the heat strip; runs stay listed), and the one-off NEW-badge bootstrap fires
           when its heading first reaches the viewport (D6). */}
       <FurtherAhead
         id={FURTHER_AHEAD_ID}
