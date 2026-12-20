@@ -226,9 +226,13 @@ const REFERENCE_Z = 2;
  * instead of the tile. Esri's Canvas basemaps stay free and keyless, so each theme is two stacked Esri layers: an
  * unlabelled base plus a reference overlay for place labels.
  *
- * <p>A theme change swaps the URL on the SAME two layers (react-leaflet 5 calls `setUrl` on a changed `url`), never a
- * remount: `className` stays constant and the per-theme filter is `var(--basemap-filter)` (index.css), so there is no
- * `key={theme}`. maxZoom is capped at 16 — Esri only renders these tiles natively that deep, and nothing in this app
+ * <p>A theme change REMOUNTS the two layers: each `<TileLayer>` is keyed by its URL. Mutating the URL in place makes
+ * react-leaflet 5 call `setUrl`, which calls Leaflet 1.9's `GridLayer.redraw()`, and `redraw()` does not round the
+ * fractional zoom (`_setView` does). Under this map's `zoomSnap: 0` that requested fractional-z tiles
+ * (`.../tile/7.72/66/103`) that Esri truncates to another part of the world, drawn under the correctly placed overlay.
+ * A fresh layer's `onAdd` goes through `_resetView` -> `_setView`, which rounds. `setUrl` already removed every tile
+ * via `redraw()`, so the remount costs no extra flash. `className` stays constant and the per-theme filter is
+ * `var(--basemap-filter)` (index.css). maxZoom is capped at 16 — Esri only renders these tiles natively that deep, and nothing in this app
  * ever zooms further (lat/lon is edited via numeric fields, not by placing a pin on the map), so there is no feature
  * to trade against the blur an upscaled zoom 17-19 would otherwise show (map-tab-v2-plan.md §4.4, decision D-6 — the
  * bundle's maxNativeZoom:16/maxZoom:19 upscale is declined for now).
@@ -250,6 +254,7 @@ function BasemapLayers({ zoom }) {
   return (
     <>
       <TileLayer
+        key={set.base}
         url={set.base}
         attribution="Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors, GIS User Community"
         maxZoom={16}
@@ -258,6 +263,7 @@ function BasemapLayers({ zoom }) {
       />
       {zoom >= REFERENCE_LAYER_MIN_ZOOM && (
         <TileLayer
+          key={set.reference}
           url={set.reference}
           maxZoom={16}
           zIndex={REFERENCE_Z}

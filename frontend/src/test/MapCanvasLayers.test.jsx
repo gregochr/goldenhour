@@ -15,6 +15,8 @@ vi.mock('../hooks/useTheme.js', async () => (await import('./themeFakes.js')).fa
 vi.mock('../utils/scoreRamp.js', async (importOriginal) => (await import('./themeFakes.js')).fakeRampModule(await importOriginal()));
 
 const seen = {};
+/** How many times each mocked tile layer has mounted: a keyed URL change must remount, an unchanged theme must not. */
+const tileMounts = { 'tile-base': 0, 'tile-ref': 0 };
 function stub(name) {
   return function Stub(props) {
     seen[name] = props;
@@ -29,6 +31,8 @@ vi.mock('react-leaflet', async () => {
     TileLayer: (props) => {
       const name = props.className === 'wf-basemap-ref' ? 'tile-ref' : 'tile-base';
       seen[name] = props;
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- `name` is fixed per mounted layer: count mounts only
+      React.useEffect(() => { tileMounts[name] += 1; }, []);
       return <div data-testid={name} />;
     },
     Polyline: (props) => {
@@ -871,7 +875,7 @@ describe('MapCanvasLayers: the basemap follows the theme, and the night island o
     );
   }
 
-  it('draws Dark Gray in dark and Light Gray in light, with the reference above the base, and no remount key', async () => {
+  it('draws Dark Gray in dark and Light Gray in light, with the reference above the base', async () => {
     mountOn(null);
     expect(urls().base).toContain('World_Dark_Gray_Base');
     expect(urls().ref).toContain('World_Dark_Gray_Reference');
@@ -883,8 +887,30 @@ describe('MapCanvasLayers: the basemap follows the theme, and the night island o
     expect(seen['tile-base'].zIndex).toBeLessThan(seen['tile-ref'].zIndex);
     expect(seen['tile-base'].className).toBe('wf-basemap-warm');
     expect(seen['tile-ref'].className).toBe('wf-basemap-ref');
-    expect(seen['tile-base']).not.toHaveProperty('key');
     await act(async () => { setFakeTheme('dark'); });
+  });
+
+  it('remounts both tile layers when the theme changes, so Leaflet never redraws in place at a fractional zoom', async () => {
+    mountOn(null);
+    const before = { ...tileMounts };
+    await act(async () => { setFakeTheme('light'); });
+    expect(tileMounts['tile-base']).toBe(before['tile-base'] + 1);
+    expect(tileMounts['tile-ref']).toBe(before['tile-ref'] + 1);
+    await act(async () => { setFakeTheme('dark'); });
+  });
+
+  it('does not remount the tile layers on a re-render with the same theme', async () => {
+    const view = mountOn(null);
+    const before = { ...tileMounts };
+    const p = props({ zoom: 13 });
+    view.rerender(
+      <MapSurfaceThemeContext.Provider value={null}>
+        <MapContainer center={[54.5, -3.1]} zoom={9}>
+          <MapCanvasLayers {...p} />
+        </MapContainer>
+      </MapSurfaceThemeContext.Provider>,
+    );
+    expect(tileMounts).toEqual(before);
   });
 
   it('keeps Dark Gray on a light page while the map surface is the night island, and the labels on the dark ramp', async () => {
