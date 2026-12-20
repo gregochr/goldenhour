@@ -5,6 +5,30 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.45.4] - 2026-12-20
+
+### Fixed — aurora window on the light theme showed map tiles from the wrong place
+
+Stepping into an aurora window on the light theme switches the map to its dark night look, and on a phone that could
+leave the map drawing tiles from another part of the world (Turkey or Serbia) under the correctly placed UK markers
+and overlay. The basemap layers are now rebuilt when the theme switches, so the tiles stay under the right place.
+
+### Changed — Your places moves above This week as one line
+
+Your places moves above This week as one line of text. Under the heading, the pills lined up with the day columns and looked tied to particular days. They aren't, and now they don't look it. On a phone every place is visible without scrolling.
+
+### Changed — one source for the thumbnail heat field's alpha
+
+No visible change. The This week thumbnails always painted the heat field at an alpha of 206 (238 focused) in both themes; the light alpha spread added in #2303 never reached them (its changelog line saying the thumbnails take the theme's field alpha was not true). It is removed, and the 206 is now a named constant (`GEO_FIELD_ALPHA`) that the light low stops are tested against. The theme's `fieldAlpha` is the live map's only.
+
+### Fixed — map labels come back when a map menu closes
+
+On a tablet, opening Filters and clearing it right after the map opened could hide every place name until you panned or zoomed. Labels now re-place whenever a map menu opens or closes.
+
+### Changed — Further ahead drops its month bar
+
+Further ahead drops its month bar. With about three months listed it all fits on a screen, and the later months' buttons couldn't move the list, so they looked like they did nothing. Month headings in the list still mark each month.
+
 ## [v2.45.3] - 2026-12-19
 
 ### Fixed — 4★ and 5★ heat colours read warm in the light theme
