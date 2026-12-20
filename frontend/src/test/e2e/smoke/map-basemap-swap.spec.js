@@ -28,7 +28,8 @@ test('an aurora window on the light theme requests whole-number basemap zooms', 
 
   const tileUrls = [];
   page.on('request', (req) => {
-    if (req.url().includes('arcgisonline.com/') && /\/tile\//.test(req.url())) tileUrls.push(req.url());
+    const url = new URL(req.url());
+    if (url.hostname === 'server.arcgisonline.com' && url.pathname.includes('/tile/')) tileUrls.push(req.url());
   });
 
   await page.getByTestId('wf-heat-card').filter({ visible: true }).first().click();
