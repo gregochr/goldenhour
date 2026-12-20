@@ -102,7 +102,8 @@ export function glanceLanesFor({
  * The reader's watched dates that have reached the forecast (screen-spec.md D2). Each is its day's lane here: a topic
  * lane that already carries the entry's jump that day is DECORATED with the mark and the plan (a topic or warning lane
  * is never removed, the two-question rule), otherwise a watched lane of its own is added in that day's column. Either
- * way the entry is reported, so Further ahead and Watching do not list it a second time.
+ * way the entry is reported, so Further ahead does not list it a second time, except a run (the NEVER_GRADUATES
+ * types), which stays listed there as well.
  *
  * @param {object} inputs
  * @param {{status: string, dates: Array<object>}} inputs.favourites the favourites context value
@@ -132,7 +133,7 @@ export function watchedPlacement({
     const column = columnOf.get(lane.date);
     if (column === undefined) {
       // The plan's day has no column here: the topic lane that graduates the entry still wears the mark (no plan), so
-      // the date keeps its one home; an entry no lane carries is not graduated and stays in Watching.
+      // the date still shows; an entry no lane carries is not graduated and stays listed in Further ahead.
       glanceLanes.filter((topic) => topic.jump?.entryId === lane.entryId && !decorations.has(topic.key))
         .forEach((topic) => decorations.set(topic.key, { date: null, plan: null, window: null, bestSpot: null }));
       return;
@@ -153,7 +154,7 @@ export function watchedPlacement({
     });
   });
   // A watched entry with no plan window that a topic lane carries still shows: the mark on that lane, no plan, so the date
-  // keeps its one home (an entry no lane carries stays in Watching).
+  // still shows (an entry no lane carries stays listed in Further ahead).
   watchedWithoutPlan(args).forEach(({ entryId }) => {
     glanceLanes.filter((topic) => topic.jump?.entryId === entryId && !decorations.has(topic.key))
       .forEach((topic) => decorations.set(topic.key, { date: null, plan: null, window: null, bestSpot: null }));
@@ -227,8 +228,8 @@ export function quietDatesOf(matrix, warningLanes, watched, topicLanes) {
 
 /**
  * The almanac entries the lanes carry the jump of (one-screen-plan.md D5), as one sorted key, so a re-render that draws
- * the same lanes reports nothing new upstream. Further ahead drops exactly these, so a date shows once: here as a lane,
- * or there as an entry. Only lanes that are DRAWN carry an entry: the strip withdraws entirely with no cards or no
+ * the same lanes reports nothing new upstream. Further ahead drops these, except runs (the NEVER_GRADUATES types),
+ * which stay listed: otherwise a date shows once, here as a lane, or there as an entry. Only lanes that are DRAWN carry an entry: the strip withdraws entirely with no cards or no
  * spots, and then nothing shows the entry, so Further ahead must keep listing it.
  *
  * @param {boolean} lanesDrawn whether the strip draws at all
@@ -402,7 +403,7 @@ export function quietBodyId(foldBase, date, slot = null) {
  *
  * <p>{@code laneRoute} is where a lane's press goes: the Map door, else this strip's own window, else nowhere. Nothing
  * opens Coming up any more (the tab folded into Further ahead, and a lane's entry is, by the graduation rule, not listed
- * there), so a lane with neither route is plain text and its spoken name says no destination (D5: "openMap on its
+ * there unless it is a run), so a lane with neither route is plain text and its spoken name says no destination (D5: "openMap on its
  * window, or nothing when it has none").
  *
  * @param {object} handlers

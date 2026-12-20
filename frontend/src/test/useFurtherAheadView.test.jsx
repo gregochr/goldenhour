@@ -192,8 +192,20 @@ describe('useFurtherAheadView when its inputs change', () => {
   it('follows the listed rows when an entry graduates to a lane', () => {
     const { result, rerender } = mount();
     expect(result.current.rowOrder).toEqual([{ kind: 'entry', id: 'spring-tide:2026-11-20' }]);
+    rerender({ ...BASE, storedFilter: 'all' });
+    expect(result.current.rowOrder).toEqual([
+      { kind: 'entry', id: 'meteor:2026-11-17' }, { kind: 'entry', id: 'spring-tide:2026-11-20' },
+    ]);
+    rerender({ ...BASE, storedFilter: 'all', graduatedIds: new Set(['meteor:2026-11-17']) });
+    expect(result.current.rowOrder).toEqual([{ kind: 'entry', id: 'spring-tide:2026-11-20' }]);
+  });
+
+  it('keeps a tide run among the listed rows when a lane carries it (runs never graduate)', () => {
+    const { result, rerender } = mount();
     rerender({ ...BASE, storedFilter: 'all', graduatedIds: new Set(['spring-tide:2026-11-20']) });
-    expect(result.current.rowOrder).toEqual([{ kind: 'entry', id: 'meteor:2026-11-17' }]);
+    expect(result.current.rowOrder).toEqual([
+      { kind: 'entry', id: 'meteor:2026-11-17' }, { kind: 'entry', id: 'spring-tide:2026-11-20' },
+    ]);
   });
 });
 

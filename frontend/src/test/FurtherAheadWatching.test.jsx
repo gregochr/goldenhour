@@ -143,8 +143,15 @@ describe('A watched entry, marked in its own month', () => {
   });
 
   it('is an entry a lane draws (graduated): neither listed nor marked anywhere', () => {
+    render(withFavourites(pane({ graduatedIds: new Set([MOON]) }), { dates: ['supermoon:2026-08-20'] }));
+    expect(document.querySelector(`[data-entry-id="${MOON}"]`)).toBeNull();
+    expect(screen.queryByTestId('watching-unlisted')).toBeNull();
+  });
+
+  it('is a tide run a lane draws: it stays listed, marked and open (runs never graduate)', () => {
     render(withFavourites(pane({ graduatedIds: new Set([SPRING]) }), { dates: ['spring-tide:2026-08-12'] }));
-    expect(document.querySelector(`[data-entry-id="${SPRING}"]`)).toBeNull();
+    expect(entryEl(SPRING)).toHaveAttribute('data-watched', 'true');
+    expect(entryEl(SPRING)).toHaveAttribute('data-open', 'true');
     expect(screen.queryByTestId('watching-unlisted')).toBeNull();
   });
 });
@@ -257,10 +264,14 @@ describe('Watching, the watches the served feed no longer names', () => {
     render(withFavourites(pane({ status: 'loading', events: null }), { dates }));
     expect(screen.queryByTestId('watching-unlisted')).toBeNull();
     const { unmount } = render(withFavourites(
-      pane({ graduatedIds: new Set([SPRING]) }), { dates: ['spring-tide:2026-08-12'] },
+      pane({ graduatedIds: new Set([MOON]) }), { dates: ['supermoon:2026-08-20'] },
     ));
     expect(screen.queryByTestId('watching-unlisted')).toBeNull();
     unmount();
+    // A lane-carried tide run is listed, so it is no more "no longer listed" than a graduated one.
+    render(withFavourites(pane({ graduatedIds: new Set([SPRING]) }), { dates: ['spring-tide:2026-08-12'] }));
+    expect(screen.queryByTestId('watching-unlisted')).toBeNull();
+    expect(entryEl(SPRING)).not.toBeNull();
   });
 
   it('is not drawn for a date that has passed', () => {

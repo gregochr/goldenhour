@@ -45,6 +45,10 @@ const HOT_TOPICS = [
     type: 'SPRING_TIDE', label: 'Spring tide', date: TODAY, eventType: null, regions: [],
     tideRun: { dayNumber: 1, dayCount: 3, peak: false },
   },
+  // A graduating type: its lane carries its entry's jump, so the entry leaves Further ahead (a tide run does not).
+  {
+    type: 'SUPERMOON', label: 'Supermoon', date: TODAY, eventType: null, regions: [],
+  },
   // No almanac counterpart (dust) and no window to anchor to: a pill for it has nowhere to go but Coming up itself.
   {
     type: 'DUST', label: 'Saharan dust', date: TODAY, eventType: null, regions: [],
@@ -157,12 +161,21 @@ const TIDE_ENTRY = entry({
   endDate: '2026-08-11',
   action: { label: 'Show coastal spots for 8 Aug →', kind: 'coastal-spots', date: TODAY },
 });
+const MOON_ENTRY = entry({
+  id: 'supermoon:2026-08-08:2026-08-09',
+  type: 'supermoon',
+  family: 'sun-moon',
+  title: 'Supermoon',
+  startDate: TODAY,
+  endDate: '2026-08-09',
+  action: { label: 'Show coastal spots for 8 Aug →', kind: 'coastal-spots', date: TODAY },
+});
 const FEED = {
   builtFor: TODAY,
   bands: null,
   counts: { fixed: 2, forecast: 0, byFamily: { 'night-sky': 1, coastal: 1 } },
   conditions: [],
-  entries: [entry(), TIDE_ENTRY],
+  entries: [entry(), TIDE_ENTRY, MOON_ENTRY],
 };
 
 let originalGetContext;
@@ -209,48 +222,59 @@ const listedIds = () => Array.from(document.querySelectorAll('[data-testid="furt
   .map((node) => node.getAttribute('data-entry-id'));
 
 describe('WindowFirstShell — Further ahead lists what This week does not draw as a lane (D5)', () => {
-  it('lists every entry until the strip has drawn its lanes, then leaves out the one a lane carries', async () => {
+  it('lists every entry until the strip has drawn its lanes, then leaves out a graduating one a lane carries', async () => {
     await renderShell();
     await waitFor(() => expect(getAlmanac).toHaveBeenCalled());
-    // The tide has a lane (it carries its entry's jump); the meteor shower has none, so it stays listed.
-    await waitFor(() => expect(listedIds()).toEqual(['meteor:2026-08-12:2026-08-12']));
-    expect(document.querySelector(`[data-entry-id="${TIDE_ENTRY.id}"]`)).toBeNull();
+    // The supermoon has a lane (it carries its entry's jump); the meteor shower has none, so it stays listed.
+    await waitFor(() => expect(document.querySelector(`[data-entry-id="${MOON_ENTRY.id}"]`)).toBeNull());
+    expect(listedIds()).toContain('meteor:2026-08-12:2026-08-12');
+  });
+
+  it('keeps a tide run listed although a lane carries it (runs never graduate)', async () => {
+    await renderShell();
+    await waitFor(() => expect(document.querySelector(`[data-entry-id="${MOON_ENTRY.id}"]`)).toBeNull());
+    expect(await pillFor('SPRING_TIDE')).toHaveAccessibleName(/opens that window on the map$/);
+    expect(listedIds()).toContain(TIDE_ENTRY.id);
   });
 
   it('keeps an entry listed when no lane carries it, in date order', async () => {
-    getAlmanac.mockResolvedValue({ ...FEED, entries: [entry({ id: 'meteor:2026-09-01', startDate: '2026-09-01', endDate: '2026-09-01' }), TIDE_ENTRY] });
+    getAlmanac.mockResolvedValue({ ...FEED, entries: [entry({ id: 'meteor:2026-09-01', startDate: '2026-09-01', endDate: '2026-09-01' }), MOON_ENTRY] });
     await renderShell();
     await waitFor(() => expect(listedIds()).toEqual(['meteor:2026-09-01']));
   });
 
   it('draws a chip only for what is listed, so a chip never promises a row that is not there', async () => {
     await renderShell();
-    await waitFor(() => expect(listedIds()).toHaveLength(1));
-    // The coastal tide run is a lane now, so coastal has nothing behind it here and its chip is not drawn.
+    await waitFor(() => expect(listedIds()).toHaveLength(2));
+    // The supermoon is a lane now, so sun-moon has nothing behind it here and its chip is not drawn; the coastal
+    // tide run stays listed, so its chip is.
     const chips = screen.getAllByTestId('coming-up-chip').map((c) => c.getAttribute('data-chip'));
     expect(chips).toContain('all');
-    expect(chips).not.toContain('coastal');
+    expect(chips).toContain('coastal');
+    expect(chips).not.toContain('sun-moon');
     expect(screen.getAllByTestId('coming-up-chip').every((c) => c.querySelector('.wf-cu-chip-count') === null)).toBe(true);
   });
 });
 
 describe('WindowFirstShell — one badge, counted from what Further ahead lists', () => {
-  it('shows the same number on the jump and the heading, leaving out a new entry a lane already draws', async () => {
+  it('shows the same number on the jump and the heading, leaving out a new graduating entry a lane already draws', async () => {
     const fresh = { bits: 8.2, interim: false, enteredWindow: '2026-08-08' };
     getAlmanac.mockResolvedValue({
       ...FEED,
       bands: { list: 5, announce: 7.5, interrupt: 10 },
-      entries: [entry(fresh), { ...TIDE_ENTRY, ...fresh }],
+      entries: [entry(fresh), { ...TIDE_ENTRY, ...fresh }, { ...MOON_ENTRY, ...fresh }],
     });
     vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockReturnValue(ctx({ comingUpLastSeenDate: '2026-08-01' }));
     await act(async () => {
       render(<WindowFirstShell onOpenSettings={vi.fn()} onSignOut={vi.fn()} onShowOnMap={vi.fn()} onOpenMapTab={vi.fn()} locations={[]} />);
     });
-    // The tide has a lane (graduated), so only the meteor shower is listed and only it is counted.
-    await waitFor(() => expect(listedIds()).toEqual(['meteor:2026-08-12:2026-08-12']));
-    expect(screen.getByTestId('further-ahead-jump-badge')).toHaveTextContent('1');
-    expect(screen.getByTestId('further-ahead-heading-badge')).toHaveTextContent('1');
-    expect(screen.getByRole('button', { name: 'Further ahead, 1 new date' })).toBeInTheDocument();
+    // The supermoon has a lane (graduated), so it is not counted; the meteor shower and the tide run (a run is
+    // listed whatever a lane carries) are.
+    await waitFor(() => expect(listedIds()).toHaveLength(2));
+    expect(listedIds()).not.toContain(MOON_ENTRY.id);
+    expect(screen.getByTestId('further-ahead-jump-badge')).toHaveTextContent('2');
+    expect(screen.getByTestId('further-ahead-heading-badge')).toHaveTextContent('2');
+    expect(screen.getByRole('button', { name: 'Further ahead, 2 new dates' })).toBeInTheDocument();
   });
 });
 

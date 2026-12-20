@@ -171,7 +171,7 @@ export function DetailPanel({ entry, feed }) {
             onShowOnMap={feed.onShowOnMap}
             outsideLine={outsideLine}
             watchedKeys={watchedKeys}
-            // Pinned as the reader's own pick first: Watch this date can graduate the entry to a lane or move the
+            // Pinned as the reader's own pick first: Watch this date can graduate the entry to a lane (a run stays listed) or move the
             // first-watched default, and the panel must stay on what the reader is looking at.
             onWatchChange={() => {
               feed.select(entry.id);

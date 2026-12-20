@@ -172,6 +172,28 @@ export function formatArrivalDate(dateStr) {
 }
 
 /**
+ * The run types: an entry of one of these never graduates out of Further ahead, whatever its length, watched or not
+ * (screen-spec.md D5, amended 2026-12-20). A lane shows one day of a run and opens the map; the row is the only door
+ * to the run's sparkline, day strip and threshold line, so hiding it left a run in progress with no way to its
+ * details. The test is the TYPE, never {@code startDate !== endDate}: tide runs and supermoons can be one day or
+ * several, and the rule must not flip within a family.
+ */
+export const NEVER_GRADUATES = new Set(['spring-tide', 'king-tide', 'equinox', 'solstice', 'nlc-season']);
+
+/**
+ * Whether Further ahead leaves an entry out because This week carries it as a lane: its id is among the lanes' ids and
+ * it is not a run ({@link NEVER_GRADUATES}).
+ *
+ * @param {?{id: string, type: ?string}} entry a served almanac entry
+ * @param {?Set<string>} graduatedIds ids of the entries a lane carries
+ * @returns {boolean} true when the entry is hidden from the listed feed
+ */
+export function isGraduated(entry, graduatedIds) {
+  if (!entry || !graduatedIds || !graduatedIds.has(entry.id)) return false;
+  return !NEVER_GRADUATES.has(entry.type);
+}
+
+/**
  * The filter chips (design README §5, plan D6) — five, `All` plus four families. `aurora` is a
  * legal wire family with no chip of its own (unreachable in v1, plan §1.4); it is deliberately
  * absent from every entry below rather than folded into one, so a later chip can claim it without

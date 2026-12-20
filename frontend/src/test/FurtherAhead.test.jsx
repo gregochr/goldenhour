@@ -50,6 +50,14 @@ const ENTRIES = [
   }),
 ];
 
+/** A supermoon: a graduating type (a lane that carries it hides its row), served in the coastal family for the chips. */
+const SUPERMOON = wireEntry({
+  id: 'supermoon:2026-08-12:2026-08-13', type: 'supermoon', family: 'coastal',
+  title: 'Supermoon', metric: null, prose: null, startDate: '2026-08-12', endDate: '2026-08-13',
+  action: { label: 'Show coastal spots for 12 Aug →', kind: 'coastal-spots', date: '2026-08-12' },
+});
+const MOON_ENTRIES = [ENTRIES[0], SUPERMOON];
+
 const renderPane = (props = {}) => {
   const onRetry = vi.fn();
   const onGoToPlan = vi.fn();
@@ -376,8 +384,8 @@ describe('FurtherAhead — chips hidden at zero, and the remembered filter kept 
     id: 'further-ahead-section', headingId: 'further-ahead-h', status: 'ready', todayStr: TODAY,
     onRetry: vi.fn(), onGoToPlan: vi.fn(), onShowOnMap: vi.fn(),
   };
-  const EVENTS = { entries: ENTRIES, counts: COUNTS };
-  const GRADUATED = new Set([ENTRIES[1].id]);
+  const EVENTS = { entries: MOON_ENTRIES, counts: COUNTS };
+  const GRADUATED = new Set([SUPERMOON.id]);
   const chipOf = (id) => screen.getAllByTestId('coming-up-chip').find((c) => c.getAttribute('data-chip') === id);
 
   it('hides a family chip the served counts give 0 and keeps All', () => {
@@ -386,9 +394,15 @@ describe('FurtherAhead — chips hidden at zero, and the remembered filter kept 
   });
 
   it('counts over what is listed once entries are taken out, so a chip never promises a row that is not there', () => {
-    // Spring (coastal) graduates to a lane, so coastal has nothing behind it here even though the served counts say 1.
-    renderPane({ graduatedIds: GRADUATED });
+    // The supermoon (coastal) graduates to a lane, so coastal has nothing behind it here even though the served
+    // counts say 1.
+    renderPane({ events: EVENTS, graduatedIds: GRADUATED });
     expect(chipIds()).toEqual(['all', 'night-sky']);
+  });
+
+  it('keeps the chip of a tide run a lane carries, since the run stays listed', () => {
+    renderPane({ graduatedIds: new Set([ENTRIES[1].id]) });
+    expect(chipIds()).toEqual(['all', 'coastal', 'night-sky']);
   });
 
   it('keeps reading the served counts when the graduated ids name nothing in the feed (no source switch)', () => {
@@ -874,6 +888,7 @@ describe('FurtherAhead — guide doors (G3)', () => {
 describe('FurtherAhead — graduation: it lists what This week does not already draw as a lane (D5)', () => {
   const PERSEIDS = ENTRIES[0].id;
   const SPRING = ENTRIES[1].id;
+  const MOON = SUPERMOON.id;
 
   it('lists every entry when no lane carries one', () => {
     renderPane();
@@ -881,14 +896,23 @@ describe('FurtherAhead — graduation: it lists what This week does not already 
   });
 
   it('leaves out the entries a lane carries, and keeps the lane-less ones', () => {
-    renderPane({ graduatedIds: new Set([SPRING]) });
+    renderPane({ events: { entries: MOON_ENTRIES, counts: COUNTS }, graduatedIds: new Set([MOON]) });
     expect(screen.getAllByTestId('coming-up-entry')).toHaveLength(1);
-    expect(document.querySelector(`[data-entry-id="${SPRING}"]`)).toBeNull();
+    expect(document.querySelector(`[data-entry-id="${MOON}"]`)).toBeNull();
     expect(document.querySelector(`[data-entry-id="${PERSEIDS}"]`)).not.toBeNull();
   });
 
+  it('keeps a tide run listed even when a lane carries it (runs never graduate)', () => {
+    renderPane({ graduatedIds: new Set([SPRING]) });
+    expect(screen.getAllByTestId('coming-up-entry')).toHaveLength(2);
+    expect(document.querySelector(`[data-entry-id="${SPRING}"]`)).not.toBeNull();
+  });
+
   it('says so when every entry has graduated, naming no filter', () => {
-    renderPane({ graduatedIds: new Set([PERSEIDS, SPRING]) });
+    renderPane({
+      events: { entries: [wireEntry(), SUPERMOON], counts: COUNTS },
+      graduatedIds: new Set([PERSEIDS, MOON]),
+    });
     expect(screen.getByTestId('coming-up-empty')).toBeInTheDocument();
   });
 });
