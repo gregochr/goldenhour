@@ -145,7 +145,7 @@ Each PR includes its own guide changes (§8), its deletions (§7) and the refere
 
 ## 10. Acceptance (phone, 390 × 844, real data)
 - No `★` anywhere means "yours". Bookmarks and watches show the bookmark mark, and every toggle's accessible name says Bookmark or Watch.
-- Your places holds only places and areas, best first, quiet ones last. Watched dates appear only as a marked row in Further ahead's month list or as a lane on their day.
+- Your places holds only places and areas, best first, quiet ones last. Watched dates appear only as a marked row in Further ahead's month list or as a lane on their day. *(2026-12-20, owner:)* a watched run (a tide run, an equinox or solstice week, the NLC season) is the exception: its lane and its marked row both show, since only the row holds the run's details.
 - *(SB4, 2026-12-15, owner)* an opened tide-run row draws the per-day `top N%` pill, range bar, metres label, dashed AVG line and `AVG / range` axis, and the tide sparkline, as before SB3; everything else SB3 did stays.
 - *(SB3)* Further ahead is one chronological list of one-line rows; only watched rows start open; there is no 0-count chip, no Open all and no stats lines; Watch this date appears only inside an opened row. A watched row stays in its month, marked, and unwatching keeps it open.
 - The heading names the served Best bet, and pressing it opens that map view.
