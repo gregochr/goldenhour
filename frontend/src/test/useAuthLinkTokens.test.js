@@ -1,8 +1,19 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useAuthLinkTokens } from '../hooks/useAuthLinkTokens.js';
-import { resetLinkTokenForTests } from '../utils/oneTimeLinkToken.js';
-import { resetInviteTokenForTests } from '../utils/inviteLinkToken.js';
+import { resetLinkTokenForTests, takeLinkToken } from '../utils/oneTimeLinkToken.js';
+import { resetInviteTokenForTests, takeInviteToken } from '../utils/inviteLinkToken.js';
+
+// Passthrough spies: the real readers still run, so the address and the memo behave as in the app, and the
+// tests can count how often the hook reads.
+vi.mock('../utils/oneTimeLinkToken.js', async (importOriginal) => {
+  const real = await importOriginal();
+  return { ...real, takeLinkToken: vi.fn(real.takeLinkToken) };
+});
+vi.mock('../utils/inviteLinkToken.js', async (importOriginal) => {
+  const real = await importOriginal();
+  return { ...real, takeInviteToken: vi.fn(real.takeInviteToken) };
+});
 
 /** Puts the browser on `url` without a navigation, as an opened email link would. */
 function openAt(url) {
@@ -18,6 +29,8 @@ function mount(token = null) {
 
 describe('useAuthLinkTokens', () => {
   beforeEach(() => {
+    takeLinkToken.mockClear();
+    takeInviteToken.mockClear();
     resetLinkTokenForTests();
     resetInviteTokenForTests();
     window.history.replaceState({}, '', '/');
@@ -76,13 +89,17 @@ describe('useAuthLinkTokens', () => {
       expect(address()).toBe('/register');
     });
 
-    it('reads each link once per mount: a re-render does not read the address again', () => {
-      openAt('/verify?token=vtok');
-      const { result, rerender } = mount();
-      expect(result.current.verifyToken).toBe('vtok');
-      openAt('/verify?token=other');
+    it.each([
+      ['/reset?token=abc', 'the reset initialiser only'],
+      ['/verify?token=vtok', 'the verify initialiser only'],
+    ])('at %s reads the link token once (%s) and the invite once, across re-renders', (url) => {
+      openAt(url);
+      const { rerender } = mount();
       rerender({ session: null });
-      expect(result.current.verifyToken).toBe('vtok');
+      rerender({ session: null });
+      rerender({ session: 'access' });
+      expect(takeLinkToken).toHaveBeenCalledTimes(1);
+      expect(takeInviteToken).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -92,6 +109,8 @@ describe('useAuthLinkTokens', () => {
       const { result } = mount();
       act(() => { result.current.setResetToken(null); });
       expect(result.current.resetToken).toBeNull();
+      expect(result.current.verifyToken).toBeNull();
+      expect(result.current.inviteToken).toBeNull();
     });
 
     it('setVerifyToken(null) clears the verify token', () => {
@@ -99,6 +118,8 @@ describe('useAuthLinkTokens', () => {
       const { result } = mount();
       act(() => { result.current.setVerifyToken(null); });
       expect(result.current.verifyToken).toBeNull();
+      expect(result.current.resetToken).toBeNull();
+      expect(result.current.inviteToken).toBeNull();
     });
 
     it('setInviteToken(null) clears the invite token', () => {
@@ -142,14 +163,31 @@ describe('useAuthLinkTokens', () => {
       expect(address()).toBe('/somewhere?x=1');
     });
 
-    it('keep the invite token while signed out, and clear it once a token appears', () => {
+    it('keep the invite token while signed out, and clear it once a token appears, leaving the address alone', () => {
       openAt('/register#invite=inv123');
       const { result, rerender } = mount(null);
       rerender({ session: null });
       expect(result.current.inviteToken).toBe('inv123');
+      const replace = vi.spyOn(window.history, 'replaceState');
 
       rerender({ session: 'access' });
 
+      expect(result.current.inviteToken).toBeNull();
+      expect(replace).not.toHaveBeenCalled();
+      expect(address()).toBe('/register');
+    });
+
+    it('clear a verify token set after sign-in (the effect depends on the token itself)', () => {
+      openAt('/');
+      const { result } = mount('access');
+      act(() => { result.current.setVerifyToken('late'); });
+      expect(result.current.verifyToken).toBeNull();
+    });
+
+    it('clear an invite token set after sign-in (the effect depends on the token itself)', () => {
+      openAt('/');
+      const { result } = mount('access');
+      act(() => { result.current.setInviteToken('late'); });
       expect(result.current.inviteToken).toBeNull();
     });
 
@@ -159,15 +197,17 @@ describe('useAuthLinkTokens', () => {
       expect(result.current.inviteToken).toBeNull();
     });
 
-    it('clearing one token leaves the other alone', () => {
-      openAt('/register#invite=inv123');
+    it('a session clears verify and invite but keeps a held reset token', () => {
+      openAt('/reset?token=abc#invite=inv123');
       const { result, rerender } = mount(null);
-      act(() => { result.current.setInviteToken('kept'); });
-      expect(result.current.verifyToken).toBeNull();
-      expect(result.current.inviteToken).toBe('kept');
+      act(() => { result.current.setVerifyToken('vtok'); });
+      expect(result.current.resetToken).toBe('abc');
+      expect(result.current.verifyToken).toBe('vtok');
+      expect(result.current.inviteToken).toBe('inv123');
       rerender({ session: 'access' });
-      expect(result.current.inviteToken).toBeNull();
+      expect(result.current.resetToken).toBe('abc');
       expect(result.current.verifyToken).toBeNull();
+      expect(result.current.inviteToken).toBeNull();
     });
 
     it('never clear the reset token, whatever the session', () => {

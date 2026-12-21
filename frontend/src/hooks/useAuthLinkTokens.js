@@ -9,12 +9,12 @@ import { takeInviteToken } from '../utils/inviteLinkToken.js';
  * <p>Two emailed links arrive here with a one-time token (read, and stripped from the address,
  * once per page load by {@code takeLinkToken}), and they must not share state. A link
  * on {@code /reset} is a password reset ({@code resetToken}); a token on any other path
- * ({@code /verify}, or the legacy {@code /}) is an email verification ({@code verifyToken}). The
- * reset page is chosen BEFORE the token test, so a reader already signed in on this browser — the
- * usual case, the link is opened on the phone the account lives on — still gets it. The cleanup
- * effect below belongs to the verification token alone: the reset page clears its own token and
- * the URL itself, because an effect that cleared both whenever a stored token coexists with a URL
- * token would unmount the reset page before the reader could submit.
+ * ({@code /verify}, or the legacy {@code /}) is an email verification ({@code verifyToken}). A third,
+ * the waitlist invitation ({@code inviteToken}), is read by {@code takeInviteToken}. The two clearing
+ * effects below belong to the verification and invitation tokens alone: the reset page clears its own token
+ * and the URL itself, because an effect that cleared it whenever a stored token coexists with a URL
+ * token would unmount the reset page before the reader could submit. Routing on these tokens, and
+ * choosing the reset page ahead of the signed-in test, stay in {@code AuthGate}.
  *
  * @param {string|null} token the signed-in session's access token (from {@code useAuth}), or null when signed out
  * @returns {{

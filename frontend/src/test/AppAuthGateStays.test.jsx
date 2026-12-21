@@ -1,7 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import App from '../App.jsx';
 import { resetLinkTokenForTests } from '../utils/oneTimeLinkToken.js';
 import { resetInviteTokenForTests } from '../utils/inviteLinkToken.js';
@@ -16,17 +15,12 @@ import { resetInviteTokenForTests } from '../utils/inviteLinkToken.js';
  */
 
 vi.mock('../api/authApi.js', () => ({
+  verifyEmail: vi.fn(),
   login: vi.fn(),
   logout: vi.fn(),
-  changePassword: vi.fn(),
   refreshAccessToken: vi.fn(),
   register: vi.fn(),
   resendVerification: vi.fn(),
-  verifyEmail: vi.fn(),
-  setPasswordForNewUser: vi.fn(),
-  submitWaitlist: vi.fn(),
-  requestPasswordReset: vi.fn(),
-  resetPassword: vi.fn(),
 }));
 
 import { verifyEmail } from '../api/authApi.js';
@@ -47,14 +41,13 @@ describe('App — AuthGate paths that stay in App.jsx', () => {
   });
 
   it('a failed verification link: "Request a new verification email" returns to sign-in and the address to /', async () => {
-    const user = userEvent.setup();
     verifyEmail.mockRejectedValue({ response: { data: { error: 'Link expired' } } });
     window.history.pushState({}, '', '/verify?token=vtok');
     render(<App />);
 
-    await user.click(await screen.findByRole('button', { name: 'Request a new verification email' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Request a new verification email' }));
 
-    expect(await screen.findByTestId('login-submit')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument();
     expect(screen.queryByTestId('verify-step')).not.toBeInTheDocument();
     expect(screen.queryByTestId('register-form')).not.toBeInTheDocument();
     expect(window.location.pathname).toBe('/');
@@ -63,15 +56,14 @@ describe('App — AuthGate paths that stay in App.jsx', () => {
   });
 
   it('the sign-in page\'s "Create one" link opens registration, and its Back to sign in returns', async () => {
-    const user = userEvent.setup();
     render(<App />);
 
-    await user.click(await screen.findByTestId('login-register-link'));
+    fireEvent.click(await screen.findByRole('button', { name: "Don't have an account? Create one" }));
     expect(await screen.findByTestId('register-form')).toBeInTheDocument();
-    expect(screen.queryByTestId('login-submit')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sign in' })).not.toBeInTheDocument();
 
-    await user.click(screen.getByTestId('reg-back-to-login'));
-    expect(await screen.findByTestId('login-submit')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Already have an account? Sign in' }));
+    expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument();
     expect(screen.queryByTestId('register-form')).not.toBeInTheDocument();
   });
 
@@ -83,8 +75,8 @@ describe('App — AuthGate paths that stay in App.jsx', () => {
     render(<App />);
 
     expect(await screen.findByRole('heading', { level: 2, name: 'Change your password' })).toBeInTheDocument();
-    expect(screen.getByTestId('cp-submit')).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByTestId('window-first-shell')).not.toBeInTheDocument());
-    expect(screen.queryByTestId('login-submit')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Set new password' })).toBeInTheDocument();
+    expect(screen.queryByTestId('window-first-shell')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sign in' })).not.toBeInTheDocument();
   });
 });
