@@ -398,6 +398,13 @@ describe('useMapDateDomain — the selection', () => {
 });
 
 describe('useMapDateDomain — the date the pane is handed', () => {
+  it('refuses a past date the rewind seeded, which names no night', () => {
+    const focus = { date: '2026-08-13', eventType: 'SUNSET' };
+    const { result } = renderInSmallHours({ rewind: { to: SMALL_HOURS, focus } });
+
+    expect(result.current.effectiveDate).toBe('2026-08-14');
+  });
+
   it('is today for a hides-only forecast, which has no date to window', () => {
     const { result } = render({ locations: [HIDE] });
 
