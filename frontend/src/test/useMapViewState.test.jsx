@@ -4,6 +4,7 @@ import {
 } from 'vitest';
 import { act, renderHook, screen } from '@testing-library/react';
 import useMapViewState from '../hooks/useMapViewState.js';
+import { THIS_WEEK_HEADING_ID } from '../utils/screenSections.js';
 
 /**
  * The map view's state hook (shell-app-split-plan.md W7a): the state, the render-phase release, the ref the shell's
@@ -37,7 +38,7 @@ function put(tag, attributes = {}, parent = document.body) {
 }
 
 /** The screen's heading, as This week draws it. */
-const addHeading = () => put('h2', { id: 'wf-this-week-h', tabindex: '-1' });
+const addHeading = () => put('h2', { id: THIS_WEEK_HEADING_ID, tabindex: '-1' });
 /** An opener button, as a card or a door draws it. */
 const addOpener = (parent) => put('button', { type: 'button' }, parent);
 
@@ -53,6 +54,19 @@ function expectFocusOnly(holder, opener, heading) {
   expect(opener).not.toHaveFocus();
   expect(heading).not.toHaveFocus();
   expect(holder).toHaveFocus();
+}
+
+/** Inputs under which the view cannot be open. */
+const NO_VIEW_CASES = [
+  ['the shell has no map pane', { hasMapPane: false, operationsShown: false }],
+  ['Operations is showing', { hasMapPane: true, operationsShown: true }],
+];
+
+/** A hook run with `inputs`, with the view asked to open. */
+function openUnder(inputs) {
+  const hook = run(inputs);
+  act(() => { hook.result.current.setMapView(VIEW); });
+  return hook;
 }
 
 const open = (result) => act(() => { result.current.setMapView(VIEW); });
@@ -123,14 +137,14 @@ describe('opening the view', () => {
     expect(result.current.mapOpen).toBe(false);
   });
 
-  it.each([
-    ['the shell has no map pane', { hasMapPane: false, operationsShown: false }],
-    ['Operations is showing', { hasMapPane: true, operationsShown: true }],
-  ])('does not open, nor mount the pane, when %s', (_, inputs) => {
-    const { result } = run(inputs);
-    open(result);
+  it.each(NO_VIEW_CASES)('does not open the view when %s', (_, inputs) => {
+    const { result } = openUnder(inputs);
     expect(result.current.mapView).toBeNull();
     expect(result.current.mapOpen).toBe(false);
+  });
+
+  it.each(NO_VIEW_CASES)('does not mount the pane when %s', (_, inputs) => {
+    const { result } = openUnder(inputs);
     expect(result.current.mapMounted).toBe(false);
   });
 });
@@ -344,6 +358,22 @@ describe('the screen focus target', () => {
 });
 
 describe('focus when the view closes', () => {
+  it('has the opener focused by the time a layout effect after the hook runs, in the closing commit', () => {
+    const heading = addHeading();
+    const opener = addOpener();
+    const focused = [];
+    const { result } = renderHook((props) => {
+      const state = useMapViewState(props);
+      useLayoutEffect(() => { focused.push(document.activeElement); });
+      return state;
+    }, { initialProps: OPEN });
+    result.current.mapFromRef.current = opener;
+    open(result);
+    close(result);
+    expect(focused.at(-1)).toBe(opener);
+    expect(heading).not.toHaveFocus();
+  });
+
   /** An open view whose opener is a button on the page, plus the heading the fallback would reach. */
   function openFrom(parent = document.body) {
     const heading = addHeading();

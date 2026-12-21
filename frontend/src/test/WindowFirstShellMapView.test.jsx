@@ -1117,3 +1117,254 @@ describe('the header on a phone (PT2)', () => {
     expect(screen.getByTestId('map-screen-find')).toHaveTextContent('Find');
   });
 });
+
+// W7a (shell-app-split-plan.md): the map view's state moved into `useMapViewState`. These pin what the move must keep.
+import { waitFor } from '@testing-library/react';
+import * as mapMotion from '../utils/mapMotion.js';
+
+describe('the map view state, as the shell wires it (split plan W7a)', () => {
+  const WHITBY_ID = 11;
+  const handOff = (shell, inPlan) => act(async () => {
+    shell.rerenderShell({
+      locationSheetHandoff: {
+        id: WHITBY_ID, name: 'Whitby', regionName: null, inPlan, nonce: 1,
+      },
+    });
+  });
+  const sheetOpen = () => screen.queryByRole('dialog', { name: /the next \d+ windows?/ });
+  /** Opens the view from the door, then a location sheet over it (the callout's peek route). */
+  async function mountWithSheetOverView() {
+    const shell = mount();
+    door().focus();
+    await openView();
+    await handOff(shell, false);
+    await screen.findByRole('dialog', { name: /the next \d+ windows?/ });
+    await browser.settle();
+    return shell;
+  }
+  const enabledAskField = () => waitFor(() => expect(screen.getAllByTestId('ask-field')[0]).toBeEnabled());
+  const OPS_PANE = <div data-testid="operations-stub">ops</div>;
+  /** An Operations pane that takes focus to its heading when it mounts, in a passive effect, as the real screen does. */
+  function FocusingOperationsPane() {
+    const title = useRef(null);
+    useEffect(() => { title.current.focus(); }, []);
+    return <h2 ref={title} tabIndex={-1} data-testid="operations-title">Operations</h2>;
+  }
+
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  describe('a location sheet over the view', () => {
+    it('is a second layer, with the view still open behind it', async () => {
+      await mountWithSheetOverView();
+      expect(sheetOpen()).toBeInTheDocument();
+      expect(viewIsOpen()).toBe(true);
+      expect(layers()).toBe(2);
+    });
+
+    it('leaves the view\'s url on the address', async () => {
+      await mountWithSheetOverView();
+      expect(hash()).toBe(`#map/${TODAY}/sunset/5`);
+    });
+
+    it('is closed first by Back', async () => {
+      await mountWithSheetOverView();
+      await browser.back();
+      expect(sheetOpen()).toBeNull();
+      expect(viewIsOpen()).toBe(true);
+    });
+
+    it('leaves one layer and the url after Back closes it', async () => {
+      await mountWithSheetOverView();
+      await browser.back();
+      expect(layers()).toBe(1);
+      expect(hash()).toBe(`#map/${TODAY}/sunset/5`);
+    });
+
+    it('hands focus back to the view\'s title when Back closes it', async () => {
+      await mountWithSheetOverView();
+      await browser.back();
+      expect(document.activeElement).toBe(screen.getByTestId('map-screen-title'));
+    });
+
+    it('lets the second Back close the view', async () => {
+      await mountWithSheetOverView();
+      await browser.back();
+      await browser.back();
+      expect(viewIsOpen()).toBe(false);
+    });
+
+    it('leaves no layer after the second Back', async () => {
+      await mountWithSheetOverView();
+      await browser.back();
+      await browser.back();
+      expect(layers()).toBe(0);
+    });
+
+    it('clears the url after the second Back', async () => {
+      await mountWithSheetOverView();
+      await browser.back();
+      await browser.back();
+      expect(hash()).toBe('');
+    });
+
+    it('returns focus to the door after the second Back', async () => {
+      await mountWithSheetOverView();
+      await browser.back();
+      await browser.back();
+      expect(document.activeElement).toBe(door());
+    });
+  });
+
+  describe('Operations and the view', () => {
+    it('gives the screen back its interaction when the pane is withdrawn', async () => {
+      const shell = mount();
+      await openView();
+      await act(async () => { shell.rerenderShell({ mapPane: null }); });
+      await browser.settle();
+      expect(screen.getByTestId('window-first-shell-col').hasAttribute('inert')).toBe(false);
+    });
+
+    it('lets the view go when Operations opens over it', async () => {
+      const shell = mount();
+      await openView();
+      await act(async () => { shell.rerenderShell({ operationsOpen: true, operationsPane: OPS_PANE }); });
+      await browser.settle();
+      expect(viewIsOpen()).toBe(false);
+    });
+
+    it('keeps the view open under an Operations pane that is not showing', async () => {
+      const shell = mount();
+      await openView();
+      await act(async () => { shell.rerenderShell({ operationsOpen: false, operationsPane: OPS_PANE }); });
+      expect(viewIsOpen()).toBe(true);
+    });
+
+    it('keeps the view open when the address names Operations but no pane was handed over', async () => {
+      const shell = mount();
+      await openView();
+      await act(async () => { shell.rerenderShell({ operationsOpen: true, operationsPane: null }); });
+      expect(viewIsOpen()).toBe(true);
+    });
+
+    it('puts focus on the Operations heading when Operations opens over the view', async () => {
+      const shell = mount();
+      door().focus();
+      await openView();
+      await act(async () => {
+        shell.rerenderShell({ operationsOpen: true, operationsPane: <FocusingOperationsPane /> });
+      });
+      await browser.settle();
+      expect(document.activeElement).toHaveAttribute('data-testid', 'operations-title');
+    });
+
+    it('returns focus to the ☰ menu button when Operations closes', async () => {
+      const shell = mount();
+      await act(async () => { shell.rerenderShell({ operationsOpen: true, operationsPane: <FocusingOperationsPane /> }); });
+      await act(async () => { shell.rerenderShell({ operationsOpen: false, operationsPane: <FocusingOperationsPane /> }); });
+      expect(document.activeElement).toBe(screen.getByTestId('masthead-menu-button'));
+    });
+  });
+
+  describe('the note and the pane latch', () => {
+    it('clears the note when the view closes', async () => {
+      mount({
+        props: {
+          loadMapRoute: { date: '2026-10-04', eventType: 'SUNRISE', locationId: WHITBY_ID },
+          onLoadMapRouteHandled: vi.fn(),
+        },
+      });
+      await act(async () => {});
+      expect(screen.getByTestId('screen-note')).toBeInTheDocument();
+      await act(async () => { fireEvent.click(screen.getByTestId('map-screen-close')); });
+      await browser.settle();
+      expect(screen.queryByTestId('screen-note')).toBeNull();
+    });
+
+    it('keeps the pane mounted once the view has closed', async () => {
+      mount();
+      await openView();
+      await browser.back();
+      expect(screen.getByTestId('map-pane-stub')).toBeInTheDocument();
+    });
+  });
+
+  describe('the screen\'s focus targets, as the shell hands them on', () => {
+    /** Opens the Ask dock, focuses its field, then opens Find: the dock goes inert under focus and is rescued. */
+    async function rescueDockWith(findTestId, fieldIndex) {
+      await enabledAskField();
+      await act(async () => { fireEvent.click(screen.getAllByTestId('ask-field')[fieldIndex]); });
+      await screen.findByTestId('ask-dock');
+      act(() => { screen.getByTestId('ask-input').focus(); });
+      await act(async () => { fireEvent.click(screen.getByTestId(findTestId)); });
+      await browser.settle();
+    }
+
+    it('rescues the Ask dock onto the view\'s title while the view is open', async () => {
+      mount();
+      await openView();
+      await rescueDockWith('map-screen-find', 0);
+      expect(document.activeElement).toBe(screen.getByTestId('map-screen-title'));
+    });
+
+    it('rescues the Ask dock onto This week\'s heading while the view is closed', async () => {
+      mount();
+      await rescueDockWith('window-first-search', 0);
+      expect(document.activeElement).toBe(screen.getByTestId('this-week-heading'));
+    });
+
+    it('lands on This week\'s heading when a sheet the callout opened over the screen closes', async () => {
+      const shell = mount();
+      await openView();
+      await handOff(shell, true);
+      await screen.findByRole('dialog', { name: /the next \d+ windows?/ });
+      await browser.settle();
+      await browser.back();
+      expect(document.activeElement).toBe(screen.getByTestId('this-week-heading'));
+    });
+
+    it('asks for focus on This week\'s heading in the frame after Open in Plan takes the view down', async () => {
+      vi.stubGlobal('requestAnimationFrame', (callback) => { callback(); return 0; });
+      const shell = mount();
+      await openView();
+      const onFocus = vi.fn();
+      screen.getByTestId('this-week-heading').addEventListener('focus', onFocus);
+      await handOff(shell, true);
+      expect(onFocus).toHaveBeenCalledTimes(1);
+    });
+
+    it('moves no focus to the door when Open in Plan takes the view down', async () => {
+      vi.stubGlobal('requestAnimationFrame', () => 0);
+      const shell = mount();
+      door().focus();
+      await openView();
+      await handOff(shell, true);
+      await browser.settle();
+      expect(door()).not.toHaveFocus();
+    });
+  });
+
+  describe('after a morph', () => {
+    /** Presses the door with the transition held: returns its request, so the test runs `update` and `onDone`. */
+    async function pressDoorHeld() {
+      const held = {};
+      vi.spyOn(mapMotion, 'openWithMotion').mockImplementationOnce((request) => { held.request = request; });
+      mount();
+      await act(async () => { fireEvent.click(door()); });
+      return held;
+    }
+
+    it('puts focus on the view\'s title when nothing holds it', async () => {
+      const held = await pressDoorHeld();
+      act(() => { held.request.update(); });
+      act(() => { document.activeElement.blur(); });
+      act(() => { held.request.onDone(); });
+      expect(document.activeElement).toBe(screen.getByTestId('map-screen-title'));
+    });
+
+    it('leaves focus where it is when the view is not open', async () => {
+      const held = await pressDoorHeld();
+      act(() => { held.request.onDone(); });
+      expect(document.activeElement).toBe(document.body);
+    });
+  });
+});
