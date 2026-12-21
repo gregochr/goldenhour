@@ -73,9 +73,28 @@ detail is written and reviewed when Phase 2 merges.
 5. The monthly estimate states its basis (measured request count for the run type times cost per rating) and is absent,
    not zero, without one. Eval fixtures are not the production mix, so it is labelled an estimate.
 
-## Phase 4: drop the `headline` output field from sky ratings (queued, owner 2026-12-21)
+## Phase 4: test Haiku 5.5 with thinking on (owner, 2026-12-21)
 
-Expected saving about 6% of the Sonnet sky-rating cost (ledger, "Prompt trims"), roughly $5 a month. Its own PR after Phase 3, so
+Haiku 5.5 was rejected for Near-Term on 2026-11-02 (90% on the Sky Eval; all 24 misses were Steel Rigg, rated 2 against the
+owner's 4). It has only been run with thinking off at low effort. The question is whether thinking fixes that morning.
+Near-Term on Sonnet 5.5 costs about $70 a month at the corrected price; Haiku 5.5 with thinking is guessed at about $8 (500
+extra output tokens a rating, unmeasured).
+
+1. A separate constant, `HAIKU_55_T` ("Haiku 5.5 (thinking)", 10 characters, the column limit), sharing Haiku 5.5's model id
+   and price tier, declared after `HAIKU_55`, with a new request style: adaptive thinking, effort **medium**, and the 4096
+   thinking allowance. `HAIKU_55` itself keeps sending thinking off.
+2. **Selected for nothing**, and excluded from the weekly eval by migration, as Sonnet 5.6 is. Not offered to Ask.
+3. The two constants share an id, so anything that resolves a model from a response (`resolveEvaluationModel`,
+   `fromModelId`) returns `HAIKU_55`. The Sky Eval takes the model from its run row, so the test is sound; check that when
+   building. **Production use would log these calls as `HAIKU_55`, so that must be solved before it is ever selected.**
+4. The owner runs 8 per fixture beside Sonnet 5.5. It passes only if Steel Rigg returns to the owner's 4, the in-range
+   percentage is no lower than Sonnet 5.5's in the same check, and repeat agreement is no lower than Sonnet 5.5's.
+5. A pass does not switch Near-Term. The next step would be a comparison with Sonnet on real forecasts for one to two
+   weeks, which needs its own plan. A fail is recorded in `claude-cost-ledger.md`, and the next Haiku gets the same test.
+
+## Phase 5: drop the `headline` output field from sky ratings (queued, owner 2026-12-21)
+
+Expected saving about 6% of the Sonnet sky-rating cost (ledger, "Prompt trims"), roughly $5 a month. Its own PR after Phase 4, so
 that it does not blur the Sonnet 5.6 comparison and the new cost columns can measure the saving. Ask must read the served `summary` in its place; every other reader of
 `claudeHeadline` and the stored column is to be listed and checked before the build, and stored headlines stay readable.
 It changes the prompt and the output schema, so it waits for the owner's Haiku 4.5 Sky-Rating Eval (8 runs) before merge.
