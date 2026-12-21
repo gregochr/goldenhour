@@ -7,7 +7,7 @@ import { useRef, useLayoutEffect } from 'react';
  * view's header; the view starts below it instead, through one custom property on the root
  * (`--wf-session-banner-h`, read by `.wf-map-screen`'s `top`), kept equal to the slot's measured height. The
  * property is written once on open, follows the slot through a {@code ResizeObserver} where the browser has one, and
- * is removed on close. This is {@code App}'s only layout effect, and it stays the first effect of the component.
+ * is removed on close. This is {@code App}'s only layout effect, and the first effect {@code App} declares itself.
  *
  * @param {boolean} mapViewOpen whether the map view is open (from {@code useShellBridge})
  * @returns {{current: ?HTMLElement}} the ref to put on the session notice's slot element
