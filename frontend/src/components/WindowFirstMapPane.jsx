@@ -295,7 +295,7 @@ export default function WindowFirstMapPane({
   const paneVisible = panelShown && pageInFront && !foreignModalOverPane;
   /**
    * Warms the four-day sheet's lazy chunk, the Map-tab twin of `WindowFirstShell`'s own
-   * {@code warmStackedChunks} (which the PLAN routes get for free, since the sheet is opened from the shell).
+   * {@code warmStackedChunks} (`shell/shellChunks.js`; which the PLAN routes get for free, since the sheet is opened from the shell).
    *
    * <p>⚠️ <b>Not a performance nicety — it closes a window in which `Esc` deselects.</b> The
    * callout's `Four days here ›` mounts `LocationFourDaySheet` behind `&lt;Suspense fallback={null}&gt;`,
