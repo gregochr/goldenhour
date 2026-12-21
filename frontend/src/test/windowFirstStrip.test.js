@@ -144,6 +144,16 @@ describe('buildHeatStripCards — one thumbnail per rendered window', () => {
     expect(build(events, [])[0].blankedReason).toBeNull();
   });
 
+  it('folds blankedSky from the card, null when absent or when the window is away (rest-line-plan)', () => {
+    const events = [{ date: TODAY, targetType: 'SUNSET' }];
+
+    expect(build(events, [card({ blankedReason: 'STOOD_DOWN', blankedSky: 'RAIN' })])[0].blankedSky).toBe('RAIN');
+    expect(build(events, [card()])[0].blankedSky).toBeNull();
+    expect(build(events, [])[0].blankedSky).toBeNull();
+    const away = build(events, [card({ blankedReason: 'STOOD_DOWN', blankedSky: 'RAIN' })], new Set([TODAY]));
+    expect(away[0].blankedSky).toBeNull();
+  });
+
   it('carries the active tier\'s minutes through to the thumbnail, null when none (verdict-honesty H2)', () => {
     // The strip never sees `buildWindowCards`' output directly, so a field the face reads must be
     // folded here or the component tests (which hand cards straight in) would pass over a drop.

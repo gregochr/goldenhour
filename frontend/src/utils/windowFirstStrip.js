@@ -121,6 +121,8 @@ export function buildHeatStripCards(
       // Why the window was not scored (H4, unscored-reason-card-plan.md): the face prints the reason's short word
       // where the mean would sit. Folded from the card, never re-derived. Away cells print no note.
       blankedReason: away ? null : (card?.blankedReason ?? null),
+      // The served sky behind a weather stand-down (rest-line-plan.md), nulled when away as the reason is.
+      blankedSky: away ? null : (card?.blankedSky ?? null),
       // The forecast's own pick, served on the window projection — never a client-side "which of
       // these six looks best" (plan §2.12). Exactly two picks exist across the whole forecast, and
       // the matrix rides BOTH on the card's border as legends, so the kind is carried rather than

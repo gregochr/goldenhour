@@ -115,4 +115,46 @@ class SkyConditionTest {
     void clearFixture() {
         assertThat(SkyCondition.of(weather(null, null, CLEAR_VIS, 0, 0, 0))).isEqualTo(SkyCondition.CLEAR);
     }
+
+    // ── commonOf ──────────────────────────────────────────────────────────────
+
+    private static BriefingSlot slotWithCode(Integer code) {
+        return new BriefingSlot("Place", java.time.LocalDateTime.of(2026, 12, 20, 7, 0), Verdict.GO,
+                weather(code, null, CLEAR_VIS, 0, 0, 0), BriefingSlot.TideInfo.NONE, java.util.List.of());
+    }
+
+    private static BriefingSlot slotWithNoWeather() {
+        return new BriefingSlot("Place", java.time.LocalDateTime.of(2026, 12, 20, 7, 0), Verdict.GO, null,
+                BriefingSlot.TideInfo.NONE, java.util.List.of());
+    }
+
+    @org.junit.jupiter.api.Test
+    @DisplayName("commonOf takes the most common sky")
+    void commonOfTakesTheMajority() {
+        assertThat(SkyCondition.commonOf(java.util.List.of(slotWithCode(61), slotWithCode(61), slotWithCode(0))))
+                .isEqualTo(SkyCondition.RAIN);
+    }
+
+    @org.junit.jupiter.api.Test
+    @DisplayName("commonOf breaks a tie to the earlier declaration, so wet beats dry")
+    void commonOfTieGoesToTheEarlierDeclaration() {
+        assertThat(SkyCondition.commonOf(java.util.List.of(slotWithCode(0), slotWithCode(61))))
+                .isEqualTo(SkyCondition.RAIN);
+        assertThat(SkyCondition.commonOf(java.util.List.of(slotWithCode(61), slotWithCode(0))))
+                .isEqualTo(SkyCondition.RAIN);
+    }
+
+    @org.junit.jupiter.api.Test
+    @DisplayName("commonOf ignores slots with no weather")
+    void commonOfIgnoresSlotsWithNoWeather() {
+        assertThat(SkyCondition.commonOf(java.util.List.of(slotWithNoWeather(), slotWithNoWeather(),
+                slotWithCode(0)))).isEqualTo(SkyCondition.CLEAR);
+    }
+
+    @org.junit.jupiter.api.Test
+    @DisplayName("commonOf is null when no slot has a sky, and for no slots")
+    void commonOfIsNullWithNothingToRead() {
+        assertThat(SkyCondition.commonOf(java.util.List.of(slotWithNoWeather()))).isNull();
+        assertThat(SkyCondition.commonOf(java.util.List.of())).isNull();
+    }
 }

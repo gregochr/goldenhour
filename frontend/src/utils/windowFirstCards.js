@@ -412,6 +412,21 @@ function blankedReasonFrom(source) {
 }
 
 /**
+ * The card's served sky for a weather stand-down (rest-line-plan.md): read from the same record the blanked reason
+ * is, and only where that reason is a stand-down (the server sets it for no other). A lookup, never derived.
+ *
+ * @param {?string} reason the card's blanked reason
+ * @param {?object} scoped the tier window, or null
+ * @param {?object} scopedRegion the origin's region record, or null
+ * @param {?object} win the served window projection
+ * @returns {?string} a {@code SkyCondition} name, or null
+ */
+function blankedSkyOf(reason, scoped, scopedRegion, win) {
+  if (reason !== 'STOOD_DOWN' && reason !== 'FOG') return null;
+  return (scoped ?? scopedRegion ?? win)?.sky ?? null;
+}
+
+/**
  * The region a window's verdict WORD came from when no region carries a mean to rank it by — the
  * server's own {@code PlanWindowProjector.BY_RANK} order over mean-less regions: a region with
  * slots ahead of a blanked one, a blanked region the honesty filter worded anything but AWAITING
@@ -1036,6 +1051,8 @@ function ratingFields(k) {
     // Why nothing was scored, read off the served record the word comes from (the tier window, the origin's
     // region, else the window). A lookup, never derived.
     blankedReason: blankedReasonOf(verdict, scoped, scopedRegion, win, es),
+    // The served sky behind a weather stand-down, for the Best row's rest line; null otherwise.
+    blankedSky: blankedSkyOf(blankedReasonOf(verdict, scoped, scopedRegion, win, es), scoped, scopedRegion, win),
     movement: cardMovementOf(scoped, scopedRegion, es),
     hotRegionName: scoped ? (scoped.topRegionName ?? null) : served.hotRegionName,
     confidence: cardConfidenceOf(verdict, scoped, servedConfidenceOf(scopedRegion, win)),

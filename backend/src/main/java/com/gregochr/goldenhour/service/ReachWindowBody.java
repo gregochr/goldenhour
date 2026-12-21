@@ -5,6 +5,7 @@ import com.gregochr.goldenhour.model.BriefingWindow;
 import com.gregochr.goldenhour.model.CoverageReason;
 import com.gregochr.goldenhour.model.DisplayVerdict;
 import com.gregochr.goldenhour.model.ReachVerdictResponse;
+import com.gregochr.goldenhour.model.SkyCondition;
 import com.gregochr.goldenhour.service.PlanWindowProjector.ScopedWindow;
 import com.gregochr.goldenhour.service.PlanWindowProjector.WindowKey;
 
@@ -77,12 +78,13 @@ final class ReachWindowBody {
         BriefingRegion region = card.region();
         CoverageReason reason = blankedReason(region);
         Boolean fog = blankedFog(region);
+        SkyCondition sky = blankedSky(region);
         if (region == null && (originName != null || scoped.all().isEmpty())) {
             // The tier emptied the window: every region it had was dropped. Say why only when that is a fact about
             // the date (D1), never from a far region's weather.
             reason = lost.uniformDateLevelReason();
         }
-        return assemble(key, card, reason, fog);
+        return assemble(key, card, reason, fog, sky);
     }
 
     private static Card homeCard(ScopedWindow scoped) {
@@ -123,19 +125,23 @@ final class ReachWindowBody {
         return isBlanked(region) ? region.fog() : null;
     }
 
+    private static SkyCondition blankedSky(BriefingRegion region) {
+        return isBlanked(region) ? region.sky() : null;
+    }
+
     private static boolean standDownWithNoPlaces(DisplayVerdict verdict, BriefingRegion region) {
         return verdict == DisplayVerdict.STAND_DOWN && region != null && region.slots().isEmpty();
     }
 
     private static ReachVerdictResponse.Window assemble(WindowKey key, Card card, CoverageReason reason,
-            Boolean fog) {
+            Boolean fog, SkyCondition sky) {
         BriefingRegion region = card.region();
         BriefingWindow.Pick pick = card.pick();
         return new ReachVerdictResponse.Window(key.date(), key.targetType(), card.verdict(),
                 printableMean(region, card.verdict()), region == null ? null : region.meanRating(),
                 region == null ? null : region.confidence(), region == null ? null : region.regionName(),
                 standDownWithNoPlaces(card.verdict(), region),
-                pick, pick == null ? null : pick.regionName(), reason, fog, card.regions());
+                pick, pick == null ? null : pick.regionName(), reason, fog, sky, card.regions());
     }
 
     static ReachVerdictResponse.RegionVerdict regionVerdict(BriefingRegion region) {

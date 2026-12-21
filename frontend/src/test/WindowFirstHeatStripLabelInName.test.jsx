@@ -24,6 +24,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import WindowFirstHeatStrip from '../components/WindowFirstHeatStrip.jsx';
+import { REST_LINES } from '../utils/restLine.js';
 import { labelInNameResult } from './labelInNameCheck.js';
 
 vi.mock('../utils/heatField.js', async (importOriginal) => {
@@ -149,6 +150,11 @@ const VARIANTS = [
   ['a card whose places have no route (Nearest: …, no route from home)', [card(TODAY, 'SUNSET', {
     verdictMean: 3.5, reachLimitMinutes: 45, hotRegionName: 'Northumberland', pool: [UNRATED_SPOT], reachUnroutableRemoved: 2,
   })], {}],
+  // The rest line (rest-line-plan.md): a mixed-case line in the Best row of a stood-down card with an empty pool.
+  ['a stood-down card with a rest line in its Best row', [card(TODAY, 'SUNSET', {
+    verdict: 'STAND_DOWN', verdictLabel: 'Poor', blankedReason: 'STOOD_DOWN', blankedSky: 'RAIN', verdictMean: null,
+    pool: [], bestRating: null,
+  })], {}],
 ];
 
 describe('WCAG 2.5.3, by axe\'s own rule (label-content-name-mismatch)', () => {
@@ -204,6 +210,14 @@ describe('the wording variants really draw the words they are meant to check', (
     const [, cards, props] = VARIANTS.find(([name]) => name.startsWith(label));
     await renderStrip(cards, props);
     expect(screen.getByTestId('wf-heat-best')).toHaveTextContent(text);
+  });
+
+  it('the rest-line variant draws a rest line from the wet sunset list in its Best row', async () => {
+    const [, cards, props] = VARIANTS.find(([name]) => name.startsWith('a stood-down card with a rest line'));
+    await renderStrip(cards, props);
+    const text = screen.getByTestId('wf-heat-best').textContent.trim();
+    expect(REST_LINES.WET.SUNSET).toContain(text);
+    expect(screen.getByTestId('wf-heat-best')).toHaveAttribute('title', 'Stood down by the weather');
   });
 
   it('the UNRATED variant prints the short form and the STAND_DOWN variant the word', async () => {

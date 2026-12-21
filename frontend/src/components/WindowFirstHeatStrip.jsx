@@ -789,6 +789,8 @@ WindowFirstHeatStrip.propTypes = {
      */
     verdictMean: PropTypes.number,
     blankedReason: PropTypes.oneOf(['STOOD_DOWN', 'FOG', 'NOT_ATTEMPTED', 'FAILED']),
+    /** The served sky behind a weather stand-down, which the Best row's rest line reads. */
+    blankedSky: PropTypes.string,
     /**
      * Present only while the card wears the tier's headline (reach-scoped-card-plan R2): the tier the word, mean,
      * confidence and pick are about. Printed as {@link verdictScopeText} under the verdict row and voiced in the

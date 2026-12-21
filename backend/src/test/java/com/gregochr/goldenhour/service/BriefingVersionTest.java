@@ -91,9 +91,14 @@ class BriefingVersionTest {
     }
 
     private static String versionOfBlanked(CoverageReason reason, Boolean fog) {
+        return versionOfBlanked(reason, fog, null);
+    }
+
+    private static String versionOfBlanked(CoverageReason reason, Boolean fog,
+            com.gregochr.goldenhour.model.SkyCondition sky) {
         BriefingRegion blanked = new BriefingRegion("Northumberland", Verdict.GO, "summary", List.of(), List.of(),
                 12.0, 10.0, 1.0, 1, null, null, DisplayVerdict.AWAITING, 0, "label", null, null, null, null, null,
-                null, reason, null, fog);
+                null, reason, null, fog, sky);
         return BriefingVersion.of(List.of(new BriefingDay(TODAY, List.of(
                 new BriefingEventSummary(TargetType.SUNRISE, List.of(blanked), List.of())))), null, TODAY);
     }
@@ -124,6 +129,20 @@ class BriefingVersionTest {
         assertThat(versionOfBlanked(CoverageReason.NOT_ATTEMPTED, null)).as("reason").isNotEqualTo(base);
         assertThat(versionOfBlanked(null, null)).as("no reason").isNotEqualTo(base);
         assertThat(versionOfBlanked(CoverageReason.STOOD_DOWN, Boolean.TRUE)).as("fog").isNotEqualTo(base);
+    }
+
+    @Test
+    @DisplayName("rest-line: a blanked region's sky, and a slot's derived sky, each move it")
+    void skyMovesIt() {
+        String base = versionOfBlanked(CoverageReason.STOOD_DOWN, null, null);
+
+        assertThat(versionOfBlanked(CoverageReason.STOOD_DOWN, null, com.gregochr.goldenhour.model.SkyCondition.RAIN))
+                .as("region sky").isNotEqualTo(base);
+        BriefingSlot.WeatherConditions rainy = new BriefingSlot.WeatherConditions(
+                10, BigDecimal.ZERO, 20000, 60, 12.0, 10.0, 61, BigDecimal.ONE, 0, 0);
+        BriefingSlot rainySlot = new BriefingSlot(7L, "Bamburgh", LocalDateTime.of(2026, 10, 1, 6, 30), Verdict.GO,
+                rainy, BriefingSlot.TideInfo.NONE, List.of()).withReachStamps(false, false);
+        assertThat(version(rainySlot)).as("slot sky").isNotEqualTo(version(slot(null, false, false)));
     }
 
     @Test
