@@ -238,3 +238,33 @@ describe('App — the health pill (the UP vX readout) is admin-only', () => {
     },
   );
 });
+
+describe('App — the backend-down banner sits inside the inert banner block (shell-app-split-plan.md A2)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    Object.keys(streams).forEach((k) => delete streams[k]);
+    [fetchForecasts, fetchLocations, getAllEvaluationScores, fetchTravelDayRanges].forEach((m) => m.mockResolvedValue([]));
+    [getDailyBriefing, getAuroraStatus, getNlcSighting, getAstroConditions, getTodaysLight]
+      .forEach((m) => m.mockResolvedValue(null));
+    getSettings.mockResolvedValue(SETTINGS);
+    getReach.mockResolvedValue({ reach: [] });
+    getAlmanac.mockResolvedValue({ entries: [], bands: null });
+    localStorage.setItem('goldenhour_token', 'test-token');
+    localStorage.setItem('goldenhour_role', 'ADMIN');
+    vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockReturnValue(ctx());
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it('renders the banner within app-banner-block, so the map view makes it inert with the rest', async () => {
+    render(<App />);
+    await screen.findByTestId('shell-stub');
+    await waitFor(() => expect(streams['/api/status/stream']).toBeDefined());
+    await tick('DOWN');
+
+    expect(screen.getByTestId('backend-down-banner').closest('[data-testid="app-banner-block"]')).not.toBeNull();
+  });
+});

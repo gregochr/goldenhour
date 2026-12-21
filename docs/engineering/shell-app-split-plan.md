@@ -245,8 +245,12 @@ clearing it is **W-final, possibly W13**, and that PR prunes it.
    names of `WindowFirstShell`, `WindowFirstMapPane`, `LocationFourDaySheet` and every other mocked child. A bug found
    on the way is written up and fixed in its own PR.
 2. **Existing tests pass unchanged.**
-   - The planner's check: `git diff --diff-filter=MDR --name-only origin/main -- frontend/src/test` prints nothing. Only
-     new test files are allowed, and this also covers the E2E specs and the controls allowlist.
+   - The planner's check: `git diff --diff-filter=DR --name-only origin/main -- frontend/src/test` prints nothing, and
+     for every file `git diff --diff-filter=M --name-only` lists, `git diff origin/main -- <file> | grep -c '^-[^-]'`
+     prints 0. New test files are allowed, and so are new tests appended to an existing test file when no existing
+     line changes (amended 2026-12-21: A1 #2245 and A2 appended to `AppOpenMapTabFromPlan.test.jsx` because only its
+     harness reaches the props they test, and a near-copy of that harness in a new file is the duplication SonarCloud
+     fails). This also covers the E2E specs and the controls allowlist.
    - Source pins (`askDockCss`, `safeAreas`) are honoured by keeping the pinned text, not by editing the test.
    - Stale comments in tests that name moved internals are listed for one docs-only follow-up, not edited in a step.
 3. **Order is preserved by an explicit table, not a slogan.** Each PR that adds a hook includes:
@@ -430,4 +434,5 @@ Each row records the step's measured counts after it lands (rule 13).
 | W1 | `refactor/shell-map-open-request` | #2237 | 2026-12-15 | shell 1,608 | `WindowFirstShell` 1,453 / 227 / 248; `openMapBody` now under every limit | `utils/mapOpenRequest.js`; `complexity` rows for the file 2 → 1; suppression sum 338 → 337. `openMapBody` lines / statements / complexity: 68 / 25 / 60 before, 26 / 13 / 11 after. |
 | A1 | `refactor/app-map-handoff` | #2245 | 2026-12-15 | App 586 | `AppInner` 384 / 71 / 45; new `mapHandoff.js` 33 lines (`inPlaceMapHandoff` 9 / 1 / 3, `optionalHandoffFields` 12 / 1 / 11, `planMapHandoff` 12 / 1 / 5) | App.jsx `complexity` 2 → 1; frontend sum 334 → 333. The `openMapTabFromPlan` arrow is now 18 / 6 / 5. |
 | W2 | `refactor/shell-chunks-proptypes` | #2316 | 2026-12-21 | shell 1,581 | `WindowFirstShell` 1,484 / 234 / 253 (unchanged: no function body moved); new `shellChunks.js` 16 lines (`warmStackedChunks` 5 / 3 / 1, `warmAskDock` and `warmAskSheet` 1 / 1 / 1 each); new `WindowFirstShell.propTypes.js` 49 lines | Shell file 1,639 → 1,581 on the main this step branched from (main had moved since W1: 1,608 → 1,639). No suppression row changes; frontend sum 327 before and after. Hash-stripped asset list and entry closure identical to main. |
+| A2 | `refactor/app-footer-banner` | #2317 | 2026-12-21 | App 548 | `AppInner` 345 / 69 / 45; new `AppFooter.jsx` 34 lines (`AppFooter` 28 / 1 / 1), `BackendDownBanner.jsx` 14 lines (`BackendDownBanner` 13 / 1 / 1) | No suppression row changes (frontend sum 327 on main). `AppInner` 378 → 345 lines, statements and complexity unchanged. |
 | W3 | `refactor/shell-small-hooks` | — | 2026-12-21 | shell 1,558 | `WindowFirstShell` 1,460 / 224 / 251; new `usePendingSlow.js`, `useScreenReport.js`, `useLiftToApp.js` and `useShellDerivations.js` (`usePendingSlow` 9 / 3 / 1, `useScreenReport` 6 / 4 / 1, `useLiftToApp` 10 / 2 / 1, `useShellDerivations` 25 / 7 / 3) | Shell file 1,581 → 1,558 on the main this step branched from. No suppression row changes; frontend sum 327 before and after. `age` is a plain call, not a memo, and `topicIndex` is read only by `safety`, so `age` stays in the shell and the shell no longer destructures `topicIndex`. |
