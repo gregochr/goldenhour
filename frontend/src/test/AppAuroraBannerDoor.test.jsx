@@ -537,3 +537,26 @@ describe('App — what stays behind the map view (review round 1)', () => {
     height.mockRestore();
   });
 });
+
+describe('App — the session-banner offset without a ResizeObserver (plan A4 characterisation)', () => {
+  it('still sets the root property once on open and clears it on close when the browser has no ResizeObserver', async () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function measure() {
+      return this.dataset?.testid === 'session-banner-slot' ? 52 : 0;
+    });
+    vi.stubGlobal('ResizeObserver', undefined);
+    try {
+      renderApp();
+      await screen.findByTestId('aurora-banner');
+      expect(document.documentElement.style.getPropertyValue('--wf-session-banner-h')).toBe('');
+
+      await act(async () => { fireEvent.click(screen.getByTestId('on-map-tab')); });
+      expect(document.documentElement.style.getPropertyValue('--wf-session-banner-h')).toBe('52px');
+
+      await act(async () => { ShellStub.lastProps.onScreenChange('plan'); });
+      expect(document.documentElement.style.getPropertyValue('--wf-session-banner-h')).toBe('');
+    } finally {
+      vi.unstubAllGlobals();
+      height.mockRestore();
+    }
+  });
+});
