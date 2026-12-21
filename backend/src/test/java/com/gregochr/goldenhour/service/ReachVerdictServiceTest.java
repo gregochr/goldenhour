@@ -821,10 +821,15 @@ class ReachVerdictServiceTest {
 
     /** A region the served honesty filter blanked: no slots, AWAITING or STAND_DOWN, and the reason it carries. */
     private static BriefingRegion servedBlanked(String name, CoverageReason reason) {
+        return servedBlanked(name, reason, null);
+    }
+
+    private static BriefingRegion servedBlanked(String name, CoverageReason reason, Boolean changeable) {
         DisplayVerdict verdict = reason == CoverageReason.STOOD_DOWN ? DisplayVerdict.STAND_DOWN
                 : DisplayVerdict.AWAITING;
         return new BriefingRegion(name, Verdict.STANDDOWN, "s", List.of(), List.of(), null, null, null, null, null,
-                "detail", verdict, 0, "label", null, null, null, null, null, null, reason);
+                "detail", verdict, 0, "label", null, null, null, null, null, null, reason, null, null, null,
+                changeable);
     }
 
     /** A served briefing of one window on {@code date}, its slots stamped with {@code dispositions} by place name. */
@@ -928,6 +933,34 @@ class ReachVerdictServiceTest {
         assertThat(card.topRegionName()).isNull();
         assertThat(card.coverageReason()).isEqualTo(CoverageReason.NOT_ATTEMPTED);
         assertThat(card.fog()).isNull();
+    }
+
+    @Test
+    @DisplayName("Sat-sunrise shape inside the horizon: every dropped region changeable, so it says undecided")
+    void satSunriseShapeChangeableSaysUndecided() {
+        DailyBriefingResponse served = servedOn(SATURDAY, List.of(
+                servedBlanked("A", CoverageReason.NOT_ATTEMPTED, Boolean.TRUE),
+                servedBlanked("B", CoverageReason.NOT_ATTEMPTED, Boolean.TRUE)), Map.of(), Map.of());
+        home(served, measuredNear(1, 1, 10));
+
+        ReachVerdictResponse.Window card = window(service.compute(auth, null), 45, SATURDAY, TargetType.SUNRISE);
+
+        assertThat(card.coverageReason()).isEqualTo(CoverageReason.NOT_ATTEMPTED);
+        assertThat(card.changeable()).isTrue();
+    }
+
+    @Test
+    @DisplayName("one dropped region changeable and one not keeps the plain NOT_ATTEMPTED reason, not undecided")
+    void mixedChangeableKeepsThePlainReason() {
+        DailyBriefingResponse served = servedOn(SATURDAY, List.of(
+                servedBlanked("A", CoverageReason.NOT_ATTEMPTED, Boolean.TRUE),
+                servedBlanked("B", CoverageReason.NOT_ATTEMPTED)), Map.of(), Map.of());
+        home(served, measuredNear(1, 1, 10));
+
+        ReachVerdictResponse.Window card = window(service.compute(auth, null), 45, SATURDAY, TargetType.SUNRISE);
+
+        assertThat(card.coverageReason()).isEqualTo(CoverageReason.NOT_ATTEMPTED);
+        assertThat(card.changeable()).isNull();
     }
 
     @Test

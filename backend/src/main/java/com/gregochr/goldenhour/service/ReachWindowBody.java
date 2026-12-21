@@ -31,13 +31,31 @@ final class ReachWindowBody {
     static final class Dropped {
         private final Set<CoverageReason> blankedReasons = EnumSet.noneOf(CoverageReason.class);
         private boolean outOfReach;
+        private boolean everyoneChangeable = true;
 
         void blanked(CoverageReason reason) {
+            blanked(reason, null);
+        }
+
+        void blanked(CoverageReason reason, Boolean changeable) {
             if (reason == null) {
                 outOfReach = true;
             } else {
                 blankedReasons.add(reason);
+                if (!Boolean.TRUE.equals(changeable)) {
+                    everyoneChangeable = false;
+                }
             }
+        }
+
+        /**
+         * Whether every dropped blanked region was a changeable one (a not-attempted window still inside the rated
+         * horizon). Read only once {@link #uniformDateLevelReason} has returned {@code NOT_ATTEMPTED}: that reason is
+         * carried only when no region was out of reach, so every region of the window, those inside the ring
+         * included, shares the horizon and saying "undecided" is true.
+         */
+        boolean uniformChangeable() {
+            return everyoneChangeable && !blankedReasons.isEmpty();
         }
 
         void outOfReach() {
@@ -47,7 +65,9 @@ final class ReachWindowBody {
         /**
          * The one reason an emptied window may carry: every dropped region was served-blanked and all share the
          * same date-level reason ({@code NOT_ATTEMPTED} or {@code AWAY}, facts about the day and horizon that are
-         * true inside the ring). A stand-down, a failure, an unknown or a mixed set stays silent: a far region's
+         * true inside the ring: beyond the horizon it is the date that is out of range, and inside it every region
+         * of the window is changeable together, see {@link #uniformChangeable}).
+         * A stand-down, a failure, an unknown or a mixed set stays silent: a far region's
          * weather must not speak for a ring it is not in.
          */
         CoverageReason uniformDateLevelReason() {
@@ -79,12 +99,14 @@ final class ReachWindowBody {
         CoverageReason reason = blankedReason(region);
         Boolean fog = blankedFog(region);
         SkyCondition sky = blankedSky(region);
+        Boolean changeable = blankedChangeable(region);
         if (region == null && (originName != null || scoped.all().isEmpty())) {
             // The tier emptied the window: every region it had was dropped. Say why only when that is a fact about
             // the date (D1), never from a far region's weather.
             reason = lost.uniformDateLevelReason();
+            changeable = reason == CoverageReason.NOT_ATTEMPTED && lost.uniformChangeable() ? Boolean.TRUE : null;
         }
-        return assemble(key, card, reason, fog, sky);
+        return assemble(key, card, reason, fog, sky, changeable);
     }
 
     private static Card homeCard(ScopedWindow scoped) {
@@ -129,19 +151,23 @@ final class ReachWindowBody {
         return isBlanked(region) ? region.sky() : null;
     }
 
+    private static Boolean blankedChangeable(BriefingRegion region) {
+        return isBlanked(region) ? region.changeable() : null;
+    }
+
     private static boolean standDownWithNoPlaces(DisplayVerdict verdict, BriefingRegion region) {
         return verdict == DisplayVerdict.STAND_DOWN && region != null && region.slots().isEmpty();
     }
 
     private static ReachVerdictResponse.Window assemble(WindowKey key, Card card, CoverageReason reason,
-            Boolean fog, SkyCondition sky) {
+            Boolean fog, SkyCondition sky, Boolean changeable) {
         BriefingRegion region = card.region();
         BriefingWindow.Pick pick = card.pick();
         return new ReachVerdictResponse.Window(key.date(), key.targetType(), card.verdict(),
                 printableMean(region, card.verdict()), region == null ? null : region.meanRating(),
                 region == null ? null : region.confidence(), region == null ? null : region.regionName(),
                 standDownWithNoPlaces(card.verdict(), region),
-                pick, pick == null ? null : pick.regionName(), reason, fog, sky, card.regions());
+                pick, pick == null ? null : pick.regionName(), reason, fog, sky, changeable, card.regions());
     }
 
     static ReachVerdictResponse.RegionVerdict regionVerdict(BriefingRegion region) {

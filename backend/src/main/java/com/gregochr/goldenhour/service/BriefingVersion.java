@@ -27,8 +27,9 @@ import java.util.List;
  * <p><b>What it covers</b> is exactly what {@link ReachVerdictService} reads: per region its weather verdict,
  * display verdict, gloss headline, sample flags, mean and confidence; per slot its location, rating, canopy flag,
  * neighbour mark, the two reach stamps and the disposition the coverage-reason fold reads (category, cycle ended,
- * low visibility); per blanked region its coverage reason, fog and sky; per slot its derived sky (the reach tier
- * re-derives a blanked window's sky from the in-reach slots, so a changed sky must make a client refetch); and the UK
+ * low visibility); per blanked region its coverage reason, fog, sky and changeable flag; per slot its derived sky
+ * (the reach tier re-derives a blanked window's sky from the in-reach slots, so a changed sky must make a client
+ * refetch); and the UK
  * civil date, because confidence is horizon-dependent. It deliberately omits prose, tide and the other weather
  * figures, which the reach computation does not read, so a change to them does not make a client refetch for
  * nothing.
@@ -85,6 +86,7 @@ final class BriefingVersion {
         put(digest, region.coverageReason());
         put(digest, region.fog());
         put(digest, region.sky());
+        put(digest, region.changeable());
         for (BriefingSlot slot : region.slots()) {
             put(digest, slot.locationId());
             put(digest, slot.locationName());

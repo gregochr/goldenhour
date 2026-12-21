@@ -123,9 +123,10 @@ public final class PlanWindowProjector {
                             Comparator.nullsLast(Comparator.naturalOrder()));
 
     /**
-     * Where a blanked region's reason sits in the order a window's reason is chosen from: date-level facts first,
-     * then a failed run, then an unknowable record. A region that is not blanked (or carries no reason) ties at 0,
-     * and the earlier comparator steps have already separated blanked from unblanked and stand-down from awaiting.
+     * Where a blanked region's reason sits in the order a window's reason is chosen from: horizon facts (beyond the
+     * horizon, or changeable inside it) first, then a failed run, then an unknowable record. A region that is not
+     * blanked (or carries no reason) ties at 0, and the earlier comparator steps have already separated blanked
+     * from unblanked and stand-down from awaiting.
      */
     private static int blankedReasonPriority(BriefingRegion region) {
         if (!region.slots().isEmpty() || region.coverageReason() == null) {
@@ -410,7 +411,8 @@ public final class PlanWindowProjector {
                 badges,
                 top != null && isBlanked(top.region()) ? top.region().coverageReason() : null,
                 top != null && isBlanked(top.region()) ? top.region().fog() : null,
-                top != null && isBlanked(top.region()) ? top.region().sky() : null);
+                top != null && isBlanked(top.region()) ? top.region().sky() : null,
+                top != null && isBlanked(top.region()) ? top.region().changeable() : null);
     }
 
     /**
@@ -916,12 +918,13 @@ public final class PlanWindowProjector {
             List<BriefingWindow.Badge> badges,
             CoverageReason coverageReason,
             Boolean fog,
-            SkyCondition sky) {
+            SkyCondition sky,
+            Boolean changeable) {
 
         BriefingWindow toWindow(BriefingWindow.Pick awarded, BriefingWindowTide tide,
                 List<LocationTideFact> tideFacts) {
             return new BriefingWindow(eventTime, verdict, bestRating, confidence,
-                    awarded, badges, tide, tideFacts, null, null, coverageReason, fog, sky);
+                    awarded, badges, tide, tideFacts, null, null, coverageReason, fog, sky, changeable);
         }
     }
 

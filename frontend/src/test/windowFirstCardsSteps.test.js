@@ -491,6 +491,7 @@ describe('the verdict tables, loaded fresh', () => {
       STOOD_DOWN: { visible: 'unsettled', spoken: 'Too unsettled to forecast' },
       FOG: { visible: 'fog', spoken: 'Fog forecast' },
       NOT_ATTEMPTED: { visible: 'too far out', spoken: 'Not scored at this range' },
+      CHANGEABLE: { visible: 'undecided', spoken: 'Undecided, not rated yet' },
       FAILED: { visible: 'run failed', spoken: 'Forecast unavailable' },
     });
     expect([...fresh.CONFIDENCE_VERDICTS]).toStrictEqual(['WORTH_IT', 'MAYBE']);

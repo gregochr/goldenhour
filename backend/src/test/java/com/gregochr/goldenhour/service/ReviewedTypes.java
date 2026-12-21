@@ -42,7 +42,10 @@ final class ReviewedTypes {
                 // triage, no rating and no prose, the same for every role.
                 // sky (rest-line-plan 3): a blanked stand-down region's common weather sky; weather, no rating and
                 // no prose, the same for every role.
-                "fog", "sky")),
+                "fog", "sky",
+                // changeable (changeable-plan 2): a blanked not-attempted region still inside the rated horizon; a
+                // fact about the pipeline's record, no rating and no prose, the same for every role.
+                "changeable")),
         entry("BriefingSlot", Set.of(
                 "canopy", "claudeHeadline", "claudeRating", "claudeSummary", "displayVerdict", "eclipse",
                 "fierySkyPotential", "flags", "gated", "goldenHourPotential", "locationId", "locationName",
@@ -78,7 +81,7 @@ final class ReviewedTypes {
                 "verdict", "warningIds", "warningPlaceCounts",
                 // coverageReason and fog (unscored-reason-card C1): why a blanked window has no forecast; a fact
                 // about the pipeline's record, not a rating or prose, the same for every role.
-                "coverageReason", "fog", "sky")),
+                "coverageReason", "fog", "sky", "changeable")),
         entry("BriefingWindow$WarningPlaceCount", Set.of(
                 "covered", "regionName", "total", "warningId")),
         entry("BriefingWindow$Pick", Set.of(

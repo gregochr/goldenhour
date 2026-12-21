@@ -331,6 +331,12 @@ class BriefingHonestyFilterTest {
 
     private static final Clock T_PLUS_0 = Clock.fixed(
             Instant.parse("2026-05-23T12:00:00Z"), ZoneOffset.UTC);
+    private static final Clock T_PLUS_1 = Clock.fixed(
+            Instant.parse("2026-05-22T12:00:00Z"), ZoneOffset.UTC);
+    private static final Clock T_PLUS_2 = Clock.fixed(
+            Instant.parse("2026-05-21T12:00:00Z"), ZoneOffset.UTC);
+    private static final Clock T_PLUS_3 = Clock.fixed(
+            Instant.parse("2026-05-20T12:00:00Z"), ZoneOffset.UTC);
     private static final Clock T_PLUS_4 = Clock.fixed(
             Instant.parse("2026-05-19T12:00:00Z"), ZoneOffset.UTC);
 
@@ -390,7 +396,48 @@ class BriefingHonestyFilterTest {
         assertThat(r.verdictLabel()).isEqualTo("Not scored at this range");
         assertThat(r.summary())
                 .isEqualTo("Not scored this far ahead — forecasts firm up nearer the day");
-        assertThat(r.glossDetail()).startsWith("Forecasts this far ahead are only made when");
+        assertThat(r.glossDetail()).startsWith("Forecasts this far ahead are not made at all from four days out");
+        assertThat(r.changeable()).as("beyond the horizon is never 'changeable'").isNull();
+    }
+
+    @Test
+    @DisplayName("T+2 and T+3 stability-skipped read AWAITING 'Undecided, not rated yet' and are changeable")
+    void tPlusTwoAndThreeStabilitySkip_areChangeable() {
+        for (Clock clock : List.of(T_PLUS_2, T_PLUS_3)) {
+            BriefingRegion r = firstRegion(blanked(DispositionCategory.SKIPPED_STABILITY, false, clock));
+
+            assertThat(r.coverageReason()).isEqualTo(com.gregochr.goldenhour.model.CoverageReason.NOT_ATTEMPTED);
+            assertThat(r.changeable()).isTrue();
+            assertThat(r.displayVerdict()).isEqualTo(DisplayVerdict.AWAITING);
+            assertThat(r.verdictLabel()).isEqualTo("Undecided, not rated yet");
+            assertThat(r.summary())
+                    .isEqualTo("Not rated yet — the weather pattern is too changeable this far ahead");
+            assertThat(r.glossDetail()).isEqualTo("The weather pattern is too changeable to rate this far ahead. "
+                    + "PhotoCast looks again with every run, and always the day before.");
+            assertThat(r.glossDetail()).doesNotContainIgnoringCase("models disagree");
+        }
+    }
+
+    @Test
+    @DisplayName("a not-attempted record below T+2 is a stale one: plain wording, not changeable")
+    void notAttemptedBelowTPlusTwoIsNotChangeable() {
+        for (Clock clock : List.of(T_PLUS_0, T_PLUS_1)) {
+            BriefingRegion r = firstRegion(blanked(DispositionCategory.SKIPPED_STABILITY, false, clock));
+
+            assertThat(r.coverageReason()).isEqualTo(com.gregochr.goldenhour.model.CoverageReason.NOT_ATTEMPTED);
+            assertThat(r.changeable()).isNull();
+            assertThat(r.verdictLabel()).isEqualTo("Not scored at this range");
+        }
+    }
+
+    @Test
+    @DisplayName("every other reason carries no changeable flag, whatever the horizon")
+    void otherReasonsAreNeverChangeable() {
+        assertThat(firstRegion(blanked(DispositionCategory.SKIPPED_TRIAGED, false, T_PLUS_2)).changeable()).isNull();
+        assertThat(firstRegion(blanked(DispositionCategory.SUBMISSION_FAILED, false, T_PLUS_2)).changeable())
+                .isNull();
+        assertThat(firstRegion(blanked(DispositionCategory.SKIPPED_TRAVEL_DAY, false, T_PLUS_2)).changeable())
+                .isNull();
     }
 
     @Test

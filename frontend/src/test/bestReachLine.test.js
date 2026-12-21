@@ -398,6 +398,43 @@ describe('bestReachLine — an empty or unrated pool', () => {
   });
 });
 
+describe('bestReachLine — a changeable window (changeable-plan.md)', () => {
+  const changeable = (over = {}) => ({ pool: [], blankedReason: 'CHANGEABLE', ...over });
+
+  it('says "wait and see" for an empty pool, muted, with a plain title and spoken form', () => {
+    expect(bestReachLine(changeable(), [])).toEqual({
+      rating: null,
+      label: 'Best',
+      value: 'wait and see',
+      muted: true,
+      title: 'Rated once the pattern settles',
+      tideAligned: false,
+      tideState: null,
+      spoken: 'best, wait and see',
+    });
+  });
+
+  it('says it with no topics argument too (no rest-line topic test applies)', () => {
+    expect(bestReachLine(changeable()).value).toBe('wait and see');
+  });
+
+  it('keeps "nothing in reach" when the reach tier acted', () => {
+    const line = bestReachLine(changeable({ reachMeasured: true, reachLimitMinutes: 45, reachTotal: 3 }), []);
+    expect(line.value).toBe('nothing in reach');
+    expect(line.title).toBeNull();
+  });
+
+  it('keeps "nothing to show" beyond the horizon (NOT_ATTEMPTED)', () => {
+    const line = bestReachLine(changeable({ blankedReason: 'NOT_ATTEMPTED' }), []);
+    expect(line.value).toBe('nothing to show');
+    expect(line.spoken).toBe('best, nothing to show');
+  });
+
+  it('does not touch a pool that has places with nothing rated', () => {
+    expect(bestReachLine(changeable({ pool: [{ rating: null }] }), []).value).toBe('not scored yet');
+  });
+});
+
 describe('bestReachLine — the rest line (rest-line-plan.md)', () => {
   const standDown = (over = {}) => ({
     pool: [], date: '2026-12-20', targetType: 'SUNRISE', blankedReason: 'STOOD_DOWN', blankedSky: 'RAIN', ...over,
