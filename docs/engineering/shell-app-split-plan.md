@@ -245,8 +245,12 @@ clearing it is **W-final, possibly W13**, and that PR prunes it.
    names of `WindowFirstShell`, `WindowFirstMapPane`, `LocationFourDaySheet` and every other mocked child. A bug found
    on the way is written up and fixed in its own PR.
 2. **Existing tests pass unchanged.**
-   - The planner's check: `git diff --diff-filter=MDR --name-only origin/main -- frontend/src/test` prints nothing. Only
-     new test files are allowed, and this also covers the E2E specs and the controls allowlist.
+   - The planner's check: `git diff --diff-filter=DR --name-only origin/main -- frontend/src/test` prints nothing, and
+     for every file `git diff --diff-filter=M --name-only` lists, `git diff origin/main -- <file> | grep -c '^-[^-]'`
+     prints 0. New test files are allowed, and so are new tests appended to an existing test file when no existing
+     line changes (amended 2026-12-21: A1 #2245 and A2 appended to `AppOpenMapTabFromPlan.test.jsx` because only its
+     harness reaches the props they test, and a near-copy of that harness in a new file is the duplication SonarCloud
+     fails). This also covers the E2E specs and the controls allowlist.
    - Source pins (`askDockCss`, `safeAreas`) are honoured by keeping the pinned text, not by editing the test.
    - Stale comments in tests that name moved internals are listed for one docs-only follow-up, not edited in a step.
 3. **Order is preserved by an explicit table, not a slogan.** Each PR that adds a hook includes:
