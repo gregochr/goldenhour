@@ -97,6 +97,19 @@ that it does not blur the Sonnet 5.6 comparison and the new cost columns can mea
 It changes the prompt and the output schema, so it waits for the owner's Haiku 4.5 Sky-Rating Eval (8 runs) before merge.
 The ratings of the bluebell and woodland lanes are the same question on their own prompts and are decided in that plan.
 
+## Model retirement (checked on Anthropic's deprecations page, 2026-12-21)
+
+None of these is deprecated, and Anthropic gives at least 60 days' notice. "Not sooner than" dates: **Haiku 4.5, 15 October
+2026 (already passed)**; Sonnet 4.6, 17 February 2027; Sonnet 5.5, 28 September 2027; Haiku 5.5, 7 October 2027;
+Sonnet 5.6, 21 December 2027.
+
+- **Haiku 4.5 is the exposed model.** Batch Far-Term runs on it and `ModelSelectionService.getActiveModel` falls back to it when
+  a run type has no row. Phase 2's test therefore also decides whether Haiku 5.5 with thinking can take Far-Term; if it
+  fails, the fallback there is Sonnet (about $14 a month against about $5.50). The code default needs moving before Haiku
+  4.5 retires, as its own change.
+- **Sonnet 5.6 takes over from 5.5 once proven** (owner): Sky Eval no worse than Sonnet 5.5 in the same check, then the owner
+  switches the `model_selection` rows in Operations. If Haiku takes Near-Term first, 5.6 replaces 5.5 wherever it is still used.
+
 ## Review
 
 One adversarial review before the build (2026-12-21) found no blocker. It added the three-way aurora mapping, the replay
