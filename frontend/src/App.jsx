@@ -1,6 +1,5 @@
-import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import { computeAutoSelection, colourForecastDates } from './utils/conversions.js';
 import { normalizeMapTrigger, doorFromTrigger } from './utils/mapDoor.js';
 import { inPlaceMapHandoff, planMapHandoff } from './utils/mapHandoff.js';
 import SessionExpiryBanner from './components/SessionExpiryBanner.jsx';
@@ -12,9 +11,6 @@ import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { AuroraStatusProvider } from './context/AuroraStatusContext.jsx';
 import { WarningsProvider } from './context/WarningsContext.jsx';
 import { AuroraViewlineProvider } from './context/AuroraViewlineContext.jsx';
-import { useAuroraStatus } from './hooks/useAuroraStatus.js';
-import { ukDateStr, ukDateStrOffset, resolveAuroraNight, resolveMapDate } from './utils/mapDates.js';
-import { auroraTabOffered } from './utils/auroraTab.js';
 import { useForecasts } from './hooks/useForecasts.js';
 import { HealthStatusProvider, useHealthIsDown } from './context/HealthStatusContext.jsx';
 import HealthStatusPill, { HealthStatusDot, HealthStatusMenuLine } from './components/HealthStatusPill.jsx';
@@ -23,9 +19,8 @@ import useTodaysLight from './hooks/useTodaysLight.js';
 import useReaderSettings from './hooks/useReaderSettings.js';
 import { usePostcodePrompt } from './hooks/usePostcodePrompt.js';
 import { useSettingsDialog } from './hooks/useSettingsDialog.js';
+import { useMapDateDomain } from './hooks/useMapDateDomain.js';
 import useOperationsRoute from './hooks/useOperationsRoute.js';
-import { appNow } from './utils/rewind.js';
-import { lastPlanDateStr } from './utils/comingUpHandoff.js';
 import { useRewind } from './hooks/useRewind.js';
 import { useAuthLinkTokens } from './hooks/useAuthLinkTokens.js';
 import { useShellBridge } from './hooks/useShellBridge.js';
@@ -45,7 +40,7 @@ import ChunkErrorBoundary from './components/shared/ChunkErrorBoundary.jsx';
 import SettingsDialogHost from './components/app/SettingsDialogHost.jsx';
 import { bootDialogHistory, whenSettled } from './utils/dialogHistory.js';
 import { takeMapRoute, consumeMapRoute } from './utils/mapRoute.js';
-import { loadMapChunk, preloadMapChunk } from './utils/mapChunk.js';
+import { loadMapChunk } from './utils/mapChunk.js';
 
 // Code-split the heavy subtrees so they stay out of the initial bundle: the Leaflet map stack and
 // the admin-only Manage view. They load on demand behind the Suspense boundaries. The map chunk is
@@ -345,134 +340,10 @@ function AppInner() {
    */
   const todaysLight = useTodaysLight(homeSettingsVersion);
 
-  // Seeded with the rewind's own window when there is one: the admin rewound to a particular
-  // sunrise or sunset, and the map should open on it rather than on the default the clock would
-  // pick (which, pre-dawn, is today's SUNSET — `computeAutoSelection` never chooses a sunrise).
-  const [selectedDate, setSelectedDate] = useState(rewind?.focus?.date ?? null);
-  /**
-   * Whether {@code selectedDate} NAMES A NIGHT — the aurora banner's route — rather than a calendar
-   * day. Carried beside the date because `resolveMapDate`'s never-past exemption keys on the
-   * selection's provenance and must never infer it from the value: in the small hours the night in
-   * progress IS yesterday's date, so a stale solar pick from last evening equals it exactly, and
-   * matching on value alone let that stale pick hold the map on a day that was over (Codex, #803).
-   *
-   * ⚠️ Written only through {@code selectDate} below, never with a bare `setSelectedDate`, so the
-   * flag cannot drift from the date it describes.
-   */
-  const [selectedDateIsNight, setSelectedDateIsNight] = useState(false);
-  /**
-   * Whether {@code selectedDate} NAMES A PAST SOLAR WINDOW — the Map tab's window control stepped
-   * back onto a window that has gone (outcome-rating-plan.md §2 #2). The second provenance flag,
-   * on exactly the first's terms: {@code resolveMapDate} refuses a date before today, and a flag
-   * set by the pick (never inferred from the value) is the only licence, so a stale past pick
-   * without it — after a reload, a handoff, any other route to {@code selectDate} — falls through
-   * to the today-forward pick as a stale solar date always did.
-   */
-  const [selectedDateIsPast, setSelectedDateIsPast] = useState(false);
-  /**
-   * The one writer for the trio above. {@code isNight} and {@code isPast} default false, so every
-   * route that is not explicitly a night or past selection — a Plan door, a grid cell, the Ask
-   * handoff, the aurora jump — gets the safe answer without having to know these rules exist. Only
-   * `MapView.selectEvRow` can name a past window.
-   */
-  const selectDate = useCallback((date, { isNight = false, isPast = false } = {}) => {
-    setSelectedDate(date);
-    setSelectedDateIsNight(isNight);
-    setSelectedDateIsPast(isPast);
-  }, []);
-
-
-  const sortedLocations = useMemo(
-    () => [...locations].sort((a, b) => a.name.localeCompare(b.name)),
-    [locations],
-  );
-  const visibleLocations = useMemo(
-    () => sortedLocations.filter((loc) => loc.enabled !== false),
-    [sortedLocations],
-  );
-
-  // All dates with a sunrise or sunset forecast for any visible (enabled) location, sorted — the
-  // map's forecast-date domain. ⚠️ Not simply every `forecastsByDate` key: a wildlife hide's hourly
-  // comfort rows reach a day further than the colour pipeline evaluates, and a date holding only
-  // those would otherwise become a Sunrise/Sunset window nothing rates (`colourForecastDates`).
-  //
-  // ⚠️ Bounded above at the last day This week shows (T+3, `lastPlanDateStr`, the client mirror of
-  // backend `PlanHorizon`): `GET /api/forecast` runs to T+5, but nothing rates T+4 or T+5 (Gate 4 scores
-  // to T+3), so those rows would only show star chips over an empty field (whole-day-horizon-plan.md §5).
-  // Past dates are kept, exactly as before: past windows and the older-day loader live below today. The
-  // date is read from the app clock (Rewind-safe) and is a dependency, so a tab left open across UK
-  // midnight widens by itself. Night rows are not built from this list and are untouched.
-  const lastPlanDate = lastPlanDateStr(ukDateStr());
-  //
-  // ⚠️ The cut never drops a date the briefing SERVES a window for (`servedDates`, lifted by
-  // `ServedDatesReporter`): the server's rendered set is the authority, and a device whose UK date is
-  // behind the server's would otherwise list the server's T+3 as a Map row `resolveMapDate` refuses.
-  const [servedDates, setServedDates] = useState([]);
-  const allDates = useMemo(() => {
-    const served = new Set(servedDates);
-    return colourForecastDates(visibleLocations).filter((d) => d <= lastPlanDate || served.has(d));
-  }, [visibleLocations, lastPlanDate, servedDates]);
-  // ⚠️ Two different questions, kept apart. `allDates` answers "which dates get a window"; this
-  // answers "did `GET /api/forecast` return ANYTHING for a visible location" — what gates the Map
-  // tab and the "open the full map" doors. It must not follow `allDates`: a hides-only forecast (a
-  // fresh deploy, a colour run that failed) has hourly rows and no sunrise or sunset, and the Map
-  // tab would vanish while the data it can draw exists.
-  const hasForecastData = useMemo(
-    () => visibleLocations.some((loc) => loc.forecastsByDate.size > 0),
-    [visibleLocations],
-  );
-
-  // Auto-select the next solar event using forecast data + a 30-min afterglow buffer.
-  // Returns null when forecast data isn't loaded yet (fallback to default behaviour).
-  const autoSelection = useMemo(
-    () => visibleLocations.length === 0 ? null : computeAutoSelection(visibleLocations, appNow()),
-    [visibleLocations],
-  );
-
-  // Default to today (or the nearest future date) when data loads.
-  //
-  // The UK calendar, which is the one every forecast date on the wire is keyed to. These were UTC
-  // (a day behind for an hour after UK midnight under BST), then the browser's own zone (a day out
-  // all day for a reader outside the UK). `ukDateStr` records both measurements.
-  const todayStr = ukDateStr();
-  const tomorrowStr = ukDateStrOffset(1);
-
-  // The night aurora results are stored under, which in the small hours is YESTERDAY's date — a
-  // night runs dusk-to-dawn, so it is not a calendar question and the backend answers it. Only the
-  // aurora paths below use it; the colour map keeps its calendar default, because at 02:00 a
-  // landscape photographer wants today's sunrise, not last night's sunset.
-  const { status: auroraStatus } = useAuroraStatus();
-  const auroraNightStr = resolveAuroraNight(auroraStatus);
-  // C3 (overlay convergence): a REAL MODERATE/STRONG alert offers the Map tab even with no sunrise or
-  // sunset forecast, so the aurora banner's door never has to land on nothing. Never LITE, never a
-  // simulation (`utils/auroraTab.js` states why). With forecast data the tab was offered anyway, so
-  // this changes nothing for any reader who had one (the pane, and a date that falls through to today, both test `hasForecastData` first).
-  const auroraTabOn = auroraTabOffered(auroraStatus, role);
-  // The map chunk, fetched once the browser is idle after first paint, for a reader with something to map
-  // (one-screen-plan.md D10). The pane itself mounts on the first open of the view; this makes that open instant.
-  const mapOffered = hasForecastData || auroraTabOn;
-  useEffect(() => (streamsReady && mapOffered ? preloadMapChunk() : undefined), [streamsReady, mapOffered]);
-
-  // ⚠️ Never a PAST date on ANY branch — `resolveMapDate` owns the whole precedence and records
-  // what the old shape cost, the same way `normalizeMapTrigger` owns the handoff branch selection
-  // below rather than sitting inline here. It replaced a three-branch expression whose "not past"
-  // rule sat on the LAST branch only, guarded on the other two by a bare `allDates.includes(...)`
-  // that a past date passes — and `autoDate` is frozen at mount, so a tab left open across UK
-  // midnight took the stale branch every time and never reached the rule.
-  //
-  // `?? todayStr` only where there is forecast data but no date to window it on (hides-only): the
-  // pane still mounts and needs a date, but `allDates` stays empty, so no window row is drawn.
-  const effectiveDate = resolveMapDate({
-    selectedDate,
-    selectedIsNight: selectedDateIsNight,
-    selectedIsPast: selectedDateIsPast,
-    autoDate: autoSelection?.date ?? null,
-    allDates,
-    todayStr,
-    // The one "past" date an explicit choice may name — see `handleAuroraViewOnMap` below, which
-    // sets it deliberately, and `resolveMapDate`'s own note on the regression this prevents.
-    nightDate: auroraNightStr,
-  }) ?? (hasForecastData ? todayStr : auroraTabOn ? auroraNightStr : null);
+  const {
+    selectDate, setServedDates, visibleLocations, allDates, hasForecastData, autoSelection, todayStr, tomorrowStr,
+    auroraNightStr, auroraTabOn, effectiveDate,
+  } = useMapDateDomain({ locations, rewind, role, streamsReady });
 
   /**
    * Aurora banner "View on map" (overlay convergence C4, `docs/engineering/overlay-convergence-plan.md`
