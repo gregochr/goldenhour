@@ -249,27 +249,23 @@ describe('App — the settings dialog wiring', () => {
     expect(seen.provider.subRegionsVersion).toBe(1);
   });
 
-  it('a sub-region save reloads the forecasts', async () => {
+  /** Opens the dialog, presses one of its stub controls, and returns how many more forecast fetches that caused. */
+  const forecastFetchesAfterPressing = async (stubName) => {
     await openFromShell('Open settings');
     const before = fetchForecasts.mock.calls.length;
-    await act(async () => { press('Save picks stub'); });
+    await act(async () => { press(stubName); });
+    return fetchForecasts.mock.calls.length - before;
+  };
 
-    expect(fetchForecasts.mock.calls.length).toBe(before + 1);
+  it('a sub-region save reloads the forecasts', async () => {
+    expect(await forecastFetchesAfterPressing('Save picks stub')).toBe(1);
   });
 
   it('the dialog\'s drive-time refresh reloads the forecasts once', async () => {
-    await openFromShell('Open settings');
-    const before = fetchForecasts.mock.calls.length;
-    await act(async () => { press('Refresh drive times stub'); });
-
-    expect(fetchForecasts.mock.calls.length).toBe(before + 1);
+    expect(await forecastFetchesAfterPressing('Refresh drive times stub')).toBe(1);
   });
 
   it('the dialog\'s drive-time recalculation does not reload the forecasts', async () => {
-    await openFromShell('Open settings');
-    const before = fetchForecasts.mock.calls.length;
-    await act(async () => { press('Recalculated drive times stub'); });
-
-    expect(fetchForecasts.mock.calls.length).toBe(before);
+    expect(await forecastFetchesAfterPressing('Recalculated drive times stub')).toBe(0);
   });
 });
