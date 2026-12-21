@@ -47,7 +47,7 @@ export function verdictWordTone(verdict) {
  * looked up in one table.
  *
  * <p>WCAG 2.5.3: the visible word must sit inside the accessible name. "unsettled" and "fog" already
- * sit inside their served labels; "too far out" and "run failed" do not, so they are echoed after
+ * sit inside their served labels; "too far out", "undecided" and "run failed" do not, so they are echoed after
  * the label.
  *
  * @param {object} card the thumbnail descriptor

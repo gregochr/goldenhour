@@ -3301,6 +3301,7 @@ describe('WindowFirstHeatStrip — the card says why a window was not scored (un
     ['STOOD_DOWN', 'unsettled', 'Too unsettled to forecast'],
     ['FOG', 'fog', 'Fog forecast'],
     ['NOT_ATTEMPTED', 'too far out', 'Not scored at this range'],
+    ['CHANGEABLE', 'undecided', 'Undecided, not rated yet'],
     ['FAILED', 'run failed', 'Forecast unavailable'],
   ])('%s: prints %s, titles and speaks the served label once, with no duplicate "not scored"', async (
     reason, visible, spoken,
@@ -3317,7 +3318,7 @@ describe('WindowFirstHeatStrip — the card says why a window was not scored (un
     expect(sentence()).not.toContain('not scored');
   });
 
-  it.each(['STOOD_DOWN', 'FOG', 'NOT_ATTEMPTED', 'FAILED'])(
+  it.each(['STOOD_DOWN', 'FOG', 'NOT_ATTEMPTED', 'CHANGEABLE', 'FAILED'])(
     'WCAG 2.5.3: the visible word of %s is inside the sentence', async (reason) => {
       await renderStrip({ cards: [stripCard({ ...UNSCORED, blankedReason: reason })] });
       expect(sentence().toLowerCase()).toContain(note().textContent);
@@ -3359,6 +3360,29 @@ describe('WindowFirstHeatStrip — the card says why a window was not scored (un
     // clause does not come back beside them.
     expect(sentence()).toContain('stood down by the weather');
     expect(sentence()).not.toContain('not scored');
+  });
+
+  it('keeps the stood-places words beside a CHANGEABLE note: "not rated yet" is said once, not twice', async () => {
+    const stood = [{ lat: 55.4, lng: -1.6, reason: 'HIGH_CLOUD', rid: 'Northumberland & Tyneside', key: '#9' }];
+    const card = stripCard({ ...UNSCORED, blankedReason: 'CHANGEABLE' });
+    await withMeasuredThumbs(160, async () => {
+      await renderStrip({ cards: [card], stoodSets: new Map([[card.key, stood]]) });
+    });
+
+    expect(note()).toHaveTextContent('undecided');
+    expect(sentence().split('Undecided, not rated yet')).toHaveLength(2);
+    expect(sentence().toLowerCase().split('not rated yet')).toHaveLength(2);
+    expect(sentence()).toContain('stood down by the weather');
+    expect(sentence()).not.toContain('not scored');
+  });
+
+  it('says "wait and see" in the Best row of an empty CHANGEABLE card, and "nothing to show" beyond the horizon', async () => {
+    await renderStrip({ cards: [stripCard({ ...UNSCORED, blankedReason: 'CHANGEABLE', pool: [], reachMeasured: false })] });
+    expect(screen.getByTestId('wf-heat-best')).toHaveTextContent(/wait and see/);
+    expect(sentence()).toContain('best, wait and see');
+    cleanup();
+    await renderStrip({ cards: [stripCard({ ...UNSCORED, blankedReason: 'NOT_ATTEMPTED', pool: [], reachMeasured: false })] });
+    expect(screen.getByTestId('wf-heat-best')).toHaveTextContent(/nothing to show/);
   });
 });
 

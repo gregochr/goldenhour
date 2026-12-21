@@ -124,6 +124,9 @@ inside the backend-heavy licence. The visible form goes in the mean's slot (the 
 | `STOOD_DOWN` | `unsettled` (unchanged) | Too unsettled to forecast |
 | `STOOD_DOWN` + `fog` | `fog` | Fog forecast |
 | `NOT_ATTEMPTED` | `too far out` | Not scored at this range |
+
+(2026-12-21: for T+2 and T+3 this is now `undecided` / `Undecided, not rated yet`; see `changeable-plan.md`.)
+
 | `FAILED` | `run failed` | Forecast unavailable |
 | `AWAY`, `UNKNOWN`, null | nothing (today) | nothing (today) |
 

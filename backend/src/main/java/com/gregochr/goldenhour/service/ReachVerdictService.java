@@ -203,7 +203,7 @@ public class ReachVerdictService {
         // for a window it cannot be reached for.
         // Its reason is remembered, though: if it empties the window, a date-level one may still be said.
         if (region.slots().isEmpty()) {
-            lost.blanked(region.coverageReason());
+            lost.blanked(region.coverageReason(), region.changeable());
             return null;
         }
         List<BriefingSlot> inReach = region.slots().stream()

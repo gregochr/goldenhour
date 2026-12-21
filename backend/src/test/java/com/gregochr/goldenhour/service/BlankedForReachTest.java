@@ -84,7 +84,22 @@ class BlankedForReachTest {
 
         assertThat(blanked.coverageReason()).isEqualTo(CoverageReason.NOT_ATTEMPTED);
         assertThat(blanked.displayVerdict()).isEqualTo(DisplayVerdict.AWAITING);
+        assertThat(blanked.verdictLabel()).isEqualTo(BriefingHonestyFilter.CHANGEABLE_LABEL);
+        assertThat(blanked.summary()).isEqualTo(BriefingHonestyFilter.CHANGEABLE_SUMMARY);
+        assertThat(blanked.glossDetail()).isEqualTo(BriefingHonestyFilter.CHANGEABLE_GLOSS_DETAIL);
+        assertThat(blanked.changeable()).isTrue();
+    }
+
+    @Test
+    @DisplayName("the same fold beyond the horizon (T+4) is plain 'not scored at this range', not changeable")
+    void beyondTheHorizonIsNotChangeable() {
+        List<BriefingSlot> inReach = slots(TRIAGED, STABILITY, STABILITY, STABILITY);
+
+        BriefingRegion blanked = BriefingHonestyFilter.blankedForReach(region(inReach), inReach, DATE, TYPE, 4);
+
+        assertThat(blanked.coverageReason()).isEqualTo(CoverageReason.NOT_ATTEMPTED);
         assertThat(blanked.verdictLabel()).isEqualTo(BriefingHonestyFilter.NOT_ATTEMPTED_LABEL);
+        assertThat(blanked.changeable()).isNull();
     }
 
     @Test

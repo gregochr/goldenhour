@@ -150,6 +150,16 @@ const VARIANTS = [
   ['a card whose places have no route (Nearest: …, no route from home)', [card(TODAY, 'SUNSET', {
     verdictMean: 3.5, reachLimitMinutes: 45, hotRegionName: 'Northumberland', pool: [UNRATED_SPOT], reachUnroutableRemoved: 2,
   })], {}],
+  // The undecided note and its Best line (changeable-plan.md): the note's word and "wait and see" are visible text.
+  // STAND_DOWN/Poor as the other blanked-note variants: jsdom applies no stylesheet, so an AWAITING card's hidden
+  // "Not scored" word would count as visible here though the name (rightly) drops it beside a note.
+  ['an undecided card (visible "undecided")', [card(TODAY, 'SUNSET', {
+    verdict: 'STAND_DOWN', verdictLabel: 'Poor', blankedReason: 'CHANGEABLE', verdictMean: null, bestRating: null,
+  })], {}],
+  ['an undecided card with an empty pool (Best "wait and see")', [card(TODAY, 'SUNSET', {
+    verdict: 'STAND_DOWN', verdictLabel: 'Poor', blankedReason: 'CHANGEABLE', verdictMean: null, pool: [],
+    reachMeasured: false, bestRating: null,
+  })], {}],
   // The rest line (rest-line-plan.md): a mixed-case line in the Best row of a stood-down card with an empty pool.
   ['a stood-down card with a rest line in its Best row', [card(TODAY, 'SUNSET', {
     verdict: 'STAND_DOWN', verdictLabel: 'Poor', blankedReason: 'STOOD_DOWN', blankedSky: 'RAIN', verdictMean: null,

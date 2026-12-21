@@ -44,6 +44,12 @@ class ReachWindowBodyTest {
                 sufficient, forced, reason, null, fog, sky);
     }
 
+    private static BriefingRegion changeableRegion(String name) {
+        return new BriefingRegion(name, Verdict.GO, "s", List.of(), List.of(), null, null, null, null, null, null,
+                DisplayVerdict.AWAITING, 0, "label", null, null, null, null, null, null,
+                CoverageReason.NOT_ATTEMPTED, null, null, null, Boolean.TRUE);
+    }
+
     private static BriefingWindow window(DisplayVerdict verdict, BriefingWindow.Pick pick) {
         return new BriefingWindow(null, verdict, null, null, pick, List.of(), null, null, null, null, null, null);
     }
@@ -137,6 +143,65 @@ class ReachWindowBodyTest {
 
         assertThat(body.sky()).isEqualTo(com.gregochr.goldenhour.model.SkyCondition.RAIN);
         assertThat(withPlaces.sky()).isNull();
+    }
+
+    @Test
+    @DisplayName("changeable: a blanked in-ring top region's flag rides the reach window")
+    void blankedTopRegionCarriesChangeable() {
+        BriefingRegion blanked = changeableRegion("Far");
+
+        ReachVerdictResponse.Window body = ReachWindowBody.build(KEY, new ScopedWindow(
+                window(DisplayVerdict.AWAITING, null), List.of(blanked), List.of(blanked)), null, new Dropped());
+
+        assertThat(body.coverageReason()).isEqualTo(CoverageReason.NOT_ATTEMPTED);
+        assertThat(body.changeable()).isTrue();
+    }
+
+    @Test
+    @DisplayName("changeable: an emptied window whose dropped regions were all changeable says so")
+    void droppedAllChangeableSaysUndecided() {
+        Dropped dropped = new Dropped();
+        dropped.blanked(CoverageReason.NOT_ATTEMPTED, Boolean.TRUE);
+        dropped.blanked(CoverageReason.NOT_ATTEMPTED, Boolean.TRUE);
+
+        ReachVerdictResponse.Window body = ReachWindowBody.build(KEY,
+                new ScopedWindow(window(DisplayVerdict.AWAITING, null), List.of(), List.of()), null, dropped);
+
+        assertThat(body.coverageReason()).isEqualTo(CoverageReason.NOT_ATTEMPTED);
+        assertThat(body.changeable()).isTrue();
+    }
+
+    @Test
+    @DisplayName("changeable: a dropped set that is beyond the horizon, or mixed, keeps the plain reason")
+    void droppedBeyondHorizonOrMixedIsNotChangeable() {
+        Dropped beyond = new Dropped();
+        beyond.blanked(CoverageReason.NOT_ATTEMPTED, null);
+        Dropped mixed = new Dropped();
+        mixed.blanked(CoverageReason.NOT_ATTEMPTED, Boolean.TRUE);
+        mixed.blanked(CoverageReason.NOT_ATTEMPTED, null);
+        ScopedWindow empty = new ScopedWindow(window(DisplayVerdict.AWAITING, null), List.of(), List.of());
+
+        ReachVerdictResponse.Window beyondBody = ReachWindowBody.build(KEY, empty, null, beyond);
+        ReachVerdictResponse.Window mixedBody = ReachWindowBody.build(KEY, empty, null, mixed);
+
+        assertThat(beyondBody.coverageReason()).isEqualTo(CoverageReason.NOT_ATTEMPTED);
+        assertThat(beyondBody.changeable()).isNull();
+        assertThat(mixedBody.coverageReason()).isEqualTo(CoverageReason.NOT_ATTEMPTED);
+        assertThat(mixedBody.changeable()).isNull();
+    }
+
+    @Test
+    @DisplayName("changeable: a changeable dropped region beside an out-of-reach one stays silent")
+    void changeableBesideOutOfReachIsSilent() {
+        Dropped dropped = new Dropped();
+        dropped.blanked(CoverageReason.NOT_ATTEMPTED, Boolean.TRUE);
+        dropped.outOfReach();
+
+        ReachVerdictResponse.Window body = ReachWindowBody.build(KEY,
+                new ScopedWindow(window(DisplayVerdict.AWAITING, null), List.of(), List.of()), null, dropped);
+
+        assertThat(body.coverageReason()).isNull();
+        assertThat(body.changeable()).isNull();
     }
 
     @Test
