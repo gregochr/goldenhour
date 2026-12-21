@@ -225,8 +225,8 @@ class AskAnswerValidatorTest {
         String served = servedSummary(sixty);
 
         assertThat(served.codePointCount(0, served.length())).isLessThanOrEqualTo(500);
-        assertThat(served).isEqualTo(String.join(" ", java.util.Collections.nCopies(23, word)));
-        assertThat(served.split(" ")).allMatch(word::equals);
+        assertThat(served).isEqualTo(String.join(" ", java.util.Collections.nCopies(23, word)) + "\u2026");
+        assertThat(served.split(" ")).allMatch(w -> w.startsWith(word));
         ThreadExchange echoed = new ThreadExchange("Best spot?", served, null, null,
                 java.time.LocalDateTime.of(2026, 10, 5, 12, 0), false);
         assertThat(AskThreadValidation.validate(List.of(echoed), 8).exchanges().get(0).summary()).isEqualTo(served);
@@ -269,7 +269,7 @@ class AskAnswerValidatorTest {
     }
 
     @Test
-    @DisplayName("a summary within the bound is served byte for byte, and one long word is cut at the bound")
+    @DisplayName("a summary within the bound is served byte for byte, and one long word is cut with an ellipsis")
     void summary_boundIsOnlyAppliedWhenNeeded() {
         String normal = "Bamburgh has high water on the light on Saturday, so go early.";
         String hugeWord = "a".repeat(800);
@@ -277,7 +277,7 @@ class AskAnswerValidatorTest {
         assertThat(servedSummary(normal))
                 .isEqualTo(normal);
         assertThat(servedSummary(hugeWord))
-                .isEqualTo("a".repeat(500));
+                .isEqualTo("a".repeat(499) + "\u2026");
     }
 
     @Test

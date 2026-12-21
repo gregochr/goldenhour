@@ -11,6 +11,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -57,6 +58,18 @@ public class AskAnswerValidator {
      * words is over a thousand).
      */
     public static final int THREAD_SUMMARY_MAX_CODE_POINTS = 500;
+
+    /** The fewest words a summary trimmed back to a sentence end must keep, half of {@link #SUMMARY_WORDS}. */
+    static final int SUMMARY_MIN_TRIMMED_WORDS = SUMMARY_WORDS / 2;
+
+    /** Appended to a summary cut mid-sentence. */
+    static final String ELLIPSIS = "\u2026";
+
+    /** A sentence end: a full stop, {@code !} or {@code ?} followed by white space or the end of the text. */
+    private static final Pattern SUMMARY_SENTENCE_END = Pattern.compile("[.!?](?=\\s|$)");
+
+    /** Short abbreviations whose full stop does not end a sentence (the token just before the stop). */
+    private static final Set<String> ABBREVIATIONS = Set.of("St", "Mt", "Dr", "Mr", "Mrs", "Ms", "Ft");
 
     /** Word cap of one pick's or event's reason. */
     public static final int WHY_WORDS = 24;
@@ -322,9 +335,7 @@ public class AskAnswerValidator {
      * accepted back verbatim as an earlier exchange.
      */
     private static String boundedSummary(Raw raw) {
-        return boundCodePoints(
-                clean(AskQuestionSanitiser.stripRefusedInProse(raw.summary()), SUMMARY_WORDS),
-                THREAD_SUMMARY_MAX_CODE_POINTS);
+        return boundSummary(clean(AskQuestionSanitiser.stripRefusedInProse(raw.summary()), Integer.MAX_VALUE));
     }
 
     /** The summary and {@code missing} phrase once the warning guard has had them. */
@@ -628,6 +639,54 @@ public class AskAnswerValidator {
         int boundary = text.charAt(end) == ' ' ? end : text.lastIndexOf(' ', end);
         String cut = boundary > 0 ? text.substring(0, boundary) : text.substring(0, end);
         return cut.strip();
+    }
+
+    /**
+     * Bounds a cleaned summary to {@link #SUMMARY_WORDS} words and {@link #THREAD_SUMMARY_MAX_CODE_POINTS} code
+     * points. Text within both is returned untouched. Otherwise it is cut at the caps, then trimmed back to its
+     * last full sentence if that keeps at least {@link #SUMMARY_MIN_TRIMMED_WORDS} words; failing that the plain
+     * cut is kept and ends in an ellipsis (still within both caps). A full stop after a short abbreviation
+     * ("St.") is not a sentence end.
+     *
+     * @param text cleaned text with single spaces between words, no word cap applied; may be null
+     * @return the bounded text; null for null input
+     */
+    static String boundSummary(String text) {
+        if (text == null || text.isBlank()) {
+            return text;
+        }
+        boolean overWords = text.split(" ").length > SUMMARY_WORDS;
+        boolean overBound = text.codePointCount(0, text.length()) > THREAD_SUMMARY_MAX_CODE_POINTS;
+        if (!overWords && !overBound) {
+            return text;
+        }
+        String cut = boundCodePoints(PromptUtils.truncateToWords(text, SUMMARY_WORDS),
+                THREAD_SUMMARY_MAX_CODE_POINTS);
+        int end = lastSentenceEnd(cut);
+        if (end >= 0 && cut.substring(0, end + 1).split(" ").length >= SUMMARY_MIN_TRIMMED_WORDS) {
+            return cut.substring(0, end + 1);
+        }
+        if (end == cut.length() - 1) {
+            return cut;
+        }
+        String open = cut.replaceAll("[,;:]+$", "");
+        if (open.codePointCount(0, open.length()) + ELLIPSIS.length() > THREAD_SUMMARY_MAX_CODE_POINTS) {
+            open = boundCodePoints(open, THREAD_SUMMARY_MAX_CODE_POINTS - ELLIPSIS.length());
+        }
+        return open + ELLIPSIS;
+    }
+
+    /** Index of the last sentence-ending stop in the text (abbreviations excluded), or -1. */
+    private static int lastSentenceEnd(String text) {
+        int last = -1;
+        Matcher end = SUMMARY_SENTENCE_END.matcher(text);
+        while (end.find()) {
+            int start = text.lastIndexOf(' ', end.start()) + 1;
+            if (!ABBREVIATIONS.contains(text.substring(start, end.start()))) {
+                last = end.start();
+            }
+        }
+        return last;
     }
 
     private static Result discard(String reason) {
