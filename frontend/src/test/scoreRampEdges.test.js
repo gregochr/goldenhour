@@ -11,11 +11,11 @@ const DARK_STOPS = [
   { score: 1, hex: '#2B3A4B' },
   { score: 2.2, hex: '#34495F' },
   { score: 2.8, hex: '#4F6177' },
-  { score: 3, hex: '#B0743A' },
-  { score: 3.2, hex: '#BC7B3B' },
-  { score: 3.9, hex: '#E8963F' },
-  { score: 4.3, hex: '#F3AA58' },
-  { score: 5, hex: '#FFC98E' },
+  { score: 3, hex: '#C4883A' },
+  { score: 3.2, hex: '#CF8C36' },
+  { score: 3.9, hex: '#FF9F40' },
+  { score: 4.3, hex: '#FFB650' },
+  { score: 5, hex: '#FFD27A' },
 ];
 
 describe('scoreRamp tables and parsing — edge by edge', () => {
@@ -28,7 +28,7 @@ describe('scoreRamp tables and parsing — edge by edge', () => {
       expect(rampHex(stop.score)).toBe(stop.hex);
     }
     expect(rampRgb(1)).toEqual([0x2b, 0x3a, 0x4b]);
-    expect(rampRgb(5)).toEqual([0xff, 0xc9, 0x8e]);
+    expect(rampRgb(5)).toEqual([0xff, 0xd2, 0x7a]);
   });
 
   it('interpolates between two stops channel by channel', () => {
@@ -38,7 +38,7 @@ describe('scoreRamp tables and parsing — edge by edge', () => {
 
   it('clamps scores outside 1 to 5 and sends a non-finite score to the bottom stop', () => {
     expect(rampHex(0)).toBe('#2B3A4B');
-    expect(rampHex(9)).toBe('#FFC98E');
+    expect(rampHex(9)).toBe('#FFD27A');
     expect(rampHex(NaN)).toBe('#2B3A4B');
     expect(rampHex(Infinity)).toBe('#2B3A4B');
   });
@@ -84,8 +84,8 @@ describe('scoreRamp module-level tables, read from a freshly evaluated module', 
     const palette = await import('../utils/palette.js');
     expect(palette.STOPS_DARK).toEqual(DARK_STOPS);
     expect(fresh.rampFor('dark').rgb(2.2)).toEqual([0x34, 0x49, 0x5f]);
-    expect(fresh.rampFor('dark').rgb(3.9)).toEqual([0xe8, 0x96, 0x3f]);
-    expect(fresh.rampFor('dark').hex(5)).toBe('#FFC98E');
+    expect(fresh.rampFor('dark').rgb(3.9)).toEqual([0xff, 0x9f, 0x40]);
+    expect(fresh.rampFor('dark').hex(5)).toBe('#FFD27A');
   });
 
   it('evaluates both ANCHORS tables at load', async () => {

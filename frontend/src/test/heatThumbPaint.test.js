@@ -23,7 +23,7 @@ import {
   thumbDrawOptions,
   withinLayers,
 } from '../utils/heatThumbPaint.js';
-import { PALETTE, paletteFor } from '../utils/palette.js';
+import { HEAT_BLOOM_RGB, PALETTE, paletteFor } from '../utils/palette.js';
 import { rampFor } from '../utils/scoreRamp.js';
 
 const DARK = paletteFor('dark');
@@ -234,7 +234,7 @@ describe('outsideLayer', () => {
 describe('bloomLayer', () => {
   it('carries the thumbnail bloom dials', () => {
     expect(bloomLayer(CARD, DARK)).toEqual({
-      bloom: 1, bloomRGB: [255, 138, 66], bloomFrom: 3, bloomA: 155, bloomBlur: 0.9,
+      bloom: 1, bloomRGB: HEAT_BLOOM_RGB, bloomFrom: 3, bloomA: 155, bloomBlur: 0.9,
     });
   });
 
@@ -245,7 +245,7 @@ describe('bloomLayer', () => {
   it('is null where the theme\'s palette carries no bloom, and subtractive ink in light', () => {
     expect(bloomLayer(CARD, { ...DARK, bloom: null })).toBeNull();
     expect(bloomLayer(CARD, PALETTE.light)).toEqual({
-      bloom: 1, bloomRGB: [163, 58, 23], bloomComposite: 'multiply', bloomFrom: 3, bloomA: 255, bloomBlur: 0.9,
+      bloom: 1, bloomRGB: PALETTE.light.bloom, bloomComposite: 'multiply', bloomFrom: 3, bloomA: 255, bloomBlur: 0.9,
     });
   });
 
@@ -276,7 +276,7 @@ describe('thumbDrawOptions', () => {
     expect(thumbDrawOptions(CARD, args)).toEqual({
       palette: DARK, ramp: RAMP.rgb, localPeak: true,
       grid: 4, radius: expect.any(Number), blur: 2.4, line: 0.5, conf: 1, hatch: true, fit: { fit: 'x' },
-      bloom: 1, bloomRGB: [255, 138, 66], bloomFrom: 3, bloomA: 155, bloomBlur: 0.9,
+      bloom: 1, bloomRGB: HEAT_BLOOM_RGB, bloomFrom: 3, bloomA: 155, bloomBlur: 0.9,
     });
   });
 

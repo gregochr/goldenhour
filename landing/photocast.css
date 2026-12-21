@@ -17,7 +17,7 @@ color-scheme:dark light;
 --on:#EDF2F7;--on-ink:#0E141B;--on-hover:#FFFFFF;--focus:#8DB4FF;
 /* the guide's three example verdicts, as the app draws them: Worth it = verdict-5 on a heat-5 wash, Maybe = verdict-4 on a
    heat-4 wash, Poor = ink-3 on the stand-down hatch */
---verdict-5:#FFB35C;--verdict-4:#F3C27A;--heat-4:#EB9B45;--heat-5:#FFC98E;
+--verdict-5:#FFB35C;--verdict-4:#F3C27A;--heat-4:#FFA544;--heat-5:#FFD27A;
 --wash-5:color-mix(in srgb,var(--heat-5) 16%,transparent);--wash-4:color-mix(in srgb,var(--heat-4) 16%,transparent);
 --hatch:rgba(169,182,197,.14);--danger:#FF7B72;--tide:#6CC3E0;
 --shadow:none;--scrim:rgba(8,12,17,.94);--yours:#C9A0E8;
@@ -28,7 +28,7 @@ color-scheme:dark light;
 --ink:#132030;--ink-2:#445366;--ink-3:#5A697B;
 --line:#D6DDE6;--line-2:#C3CCD6;--edge:#6F8095;
 --on:#132030;--on-ink:#FFFFFF;--on-hover:#000000;--focus:#2A64D6;
---verdict-5:#A14A0A;--verdict-4:#94580E;--heat-4:#D26D26;--heat-5:#A33A17;
+--verdict-5:#A14A0A;--verdict-4:#94580E;--heat-4:#E96C20;--heat-5:#C43E10;
 --wash-5:color-mix(in srgb,var(--heat-5) 6%,transparent);--wash-4:color-mix(in srgb,var(--heat-4) 6%,transparent);
 --hatch:rgba(68,83,102,.04);--danger:#A0191A;--tide:#0B6F93;
 --shadow:0 1px 2px rgba(19,32,48,.06),0 8px 24px rgba(19,32,48,.08);--scrim:rgba(19,32,48,.92);--yours:#7A4FB5;
