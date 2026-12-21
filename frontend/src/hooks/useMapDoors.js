@@ -23,9 +23,11 @@ const resolveFrom = (from) => {
  * The map view's doors in `WindowFirstShell` (`shell-app-split-plan.md` W7b): {@code openMap} (the ONE function behind
  * every door onto the map) and the body it runs, {@code closeMap}, the animated close, the ref that hands the latest of
  * the two to a registration made once, {@code showOnMap}, and the registration with `App`. Called by the shell at the
- * slot {@code openMap} sat at. It carries no layout effect: its two passive effects, the doors-ref refresh and the
- * registration, keep their order (refresh first), and the map view's own state and refs come in from
- * {@code useMapViewState}.
+ * slot {@code resolveFrom} (the first of the moved code) sat at. It carries no layout effect. Its two passive effects,
+ * the doors-ref refresh and then the registration, keep that order; the registration now also runs ahead of the shell's
+ * {@code mapFromRef} copy, its {@code closeOwnDialogs} refresh and {@code registerCloseDialogs}, which is harmless:
+ * each writes its own ref, and the refs are read only from click handlers. The map view's own state and refs come in
+ * from {@code useMapViewState}.
  *
  * <p>{@code openMap}, {@code closeMap} and {@code closeMapAnimated} are re-created every render, as they always were;
  * {@code showOnMap} is stable (a lazy state initialiser) or undefined with no Map door.
@@ -68,7 +70,7 @@ export default function useMapDoors({
   /**
    * Opens the map view, or re-targets it when it is already open: the ONE function behind every door onto the map
    * (`docs/engineering/one-screen-plan.md` D2) — a Glance card or lane, a Coming up card or chip, a Find pick, a spot
-   * sheet row, the location sheet's footer, the area sheet's foot, Ask's "Show on map", the aurora banner, the
+   * sheet row, the location sheet's footer, the area sheet's foot, Ask's "Show on map", the aurora banner
    * and the page's own address at load.
    *
    * <p>Underneath it keeps today's handoff (`mapTabHandoff` → `planHandoff` → `MapView`'s `planDoor`), so the landing,

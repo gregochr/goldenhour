@@ -1,4 +1,4 @@
-// The decisions inside `WindowFirstShell`'s `openMapBody` (`docs/engineering/shell-app-split-plan.md` W1): what door a
+// The decisions inside `openMapBody` (`hooks/useMapDoors.js`, formerly in `WindowFirstShell`) (`docs/engineering/shell-app-split-plan.md` W1): what door a
 // request becomes and what address the view is seeded with. Pure; no React. The body keeps every setter call, the
 // door hand-off, `closeShellLayers`, the chunk warm and the call order.
 import { normalizeMapTrigger } from './mapDoor.js';

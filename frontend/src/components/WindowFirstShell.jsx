@@ -530,7 +530,8 @@ export default function WindowFirstShell({
     if (operationsShown) closeShellLayers();
   }
   // The map view's doors: `openMap` and its body, `closeMap`, the animated close, `showOnMap` and the registration with
-  // `App` (shell-app-split-plan.md W7b). Called where `openMap` sat; its two passive effects keep their order.
+  // `App` (shell-app-split-plan.md W7b). Called at `resolveFrom`'s old slot; its register runs ahead of the `mapFromRef` copy, the `closeOwnDialogs` refresh and
+  // `registerCloseDialogs` (independent refs, read only from click handlers), and after its own refresh.
   const {
     openMap, closeMap, closeMapAnimated, showOnMap,
   } = useMapDoors({
