@@ -170,6 +170,28 @@ describe('useShellDerivations', () => {
     expect(result.current.safety).toBeNull();
   });
 
+  it('safety names the new window when only windowCards changes', () => {
+    const inputs = { ...base(), briefing: { days: [], hotTopics: TOPICS } };
+    const { result, rerender } = run(inputs);
+    expect(result.current.safety.window).toBe('Tue 22 Dec');
+    rerender({ ...inputs, windowCards: [{ ...CARD, kicker: 'Wed', when: '23 Dec' }] });
+    expect(result.current.safety).toEqual({ note: 'Do not look at the sun without a filter.', window: 'Wed 23 Dec' });
+  });
+
+  it('picksFacts changes when allowedLocationIds changes to an array of the same length', () => {
+    const inputs = { ...base(), allowedLocationIds: [1] };
+    const { result, rerender } = run(inputs);
+    const first = result.current.picksFacts;
+    rerender({ ...inputs, allowedLocationIds: [2] });
+    expect(result.current.picksFacts).toEqual({ allowed: 1, total: 2 });
+    expect(result.current.picksFacts).not.toBe(first);
+  });
+
+  it('planScopeNames drops a region the reach map measures beyond 180 minutes', () => {
+    const reachById = new Map([[1, { driveMinutes: 300 }], [2, { driveMinutes: 60 }]]);
+    expect(run({ ...base(), reachById }).result.current.planScopeNames).toEqual(['Northumberland']);
+  });
+
   it('returns exactly the six memos', () => {
     expect(Object.keys(run(base()).result.current)).toEqual([
       'picksFacts', 'outlierKeys', 'topicIndex', 'planScopeNames', 'planWindowKeys', 'safety',

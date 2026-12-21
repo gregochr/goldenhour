@@ -80,6 +80,15 @@ describe('useLiftToApp', () => {
     expect(nextFeaturesCb.mock.calls).toEqual([[FEATURES]]);
   });
 
+  it('lifts the empty features list once across rerenders while the field stays undefined', () => {
+    const p = props({ seasonalFeatures: undefined });
+    const { rerender } = renderHook((q) => useLiftToApp(q), { initialProps: p });
+    rerender({ ...p });
+    rerender({ ...p });
+    rerender({ ...p });
+    expect(p.onSeasonalFeaturesChange.mock.calls).toEqual([[[]]]);
+  });
+
   it('fires the scores lift before the features lift', () => {
     const order = [];
     renderHook(() => useLiftToApp(props({

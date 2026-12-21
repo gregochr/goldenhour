@@ -29,13 +29,13 @@ export default function usePendingSlow(loading) {
    * <p>No reset branch for `loading` going true→false: `WindowFirstBriefingContext`'s only
    * `setLoading(false)` site is the one fetch's own `finally`, so `loading` goes true→false at
    * most once per provider mount — there is no "next loading session" in which a stale
-   * `pendingSlow=true` could wrongly resurface. And even within this one mount, the text below
-   * renders only while `loading` is still true, so a `pendingSlow` left at `true` after loading
+   * `pendingSlow=true` could wrongly resurface. And even within this one mount, the pending text in
+   * `WindowFirstShell.jsx` renders only while `loading` is still true, so a `pendingSlow` left at `true` after loading
    * ends is simply never read. The same arm-and-clear shape as the `PREFERRED_TAB_GRACE_MS` timer
-   * below (which arms once at mount; this one re-arms per `loading` transition, but both clear on
+   * in `WindowFirstShell.jsx` (which arms once at mount; this one re-arms per `loading` transition, but both clear on
    * unmount/dep-change with no reset branch) rather than fighting `react-hooks/set-state-in-effect`
-   * for a state the clock cannot produce — the same trade this file's `windowCards` key-release
-   * note, below, already argues.
+   * for a state the clock cannot produce — the same trade `WindowFirstShell.jsx`'s `windowCards` key-release
+   * note already argues.
    */
   const [pendingSlow, setPendingSlow] = useState(false);
   useEffect(() => {
