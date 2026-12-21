@@ -2227,3 +2227,23 @@ describe('App — the sub-region sign-in prompt', () => {
     });
   });
 });
+
+// ── The postcode prompt's Not now: its server answer is applied (plan A5 review) ───────────────────
+
+describe('App — the postcode prompt dismissal answer', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('applies the server answer to the settings record once Not now lands', async () => {
+    const user = userEvent.setup();
+    getSettings.mockResolvedValue({ ...SETTINGS_NO_HOME, postcodePromptDue: true });
+    markPostcodePromptDismissed.mockReset().mockResolvedValue({ ...SETTINGS_MORPETH, postcodePromptDue: false });
+    const { providerSpy } = renderApp();
+    await screen.findByTestId('postcode-prompt');
+
+    await user.click(screen.getByTestId('prompt-secondary'));
+
+    await waitFor(() => expect(providerProps(providerSpy).homePlace).toBe('Morpeth'));
+  });
+});

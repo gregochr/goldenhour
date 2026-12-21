@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.2.0</version>
+        <version>4.2.1</version>
         <relativePath/>
     </parent>
 
@@ -20,7 +20,7 @@
     <properties>
         <java.version>25</java.version>
         <!-- built with the SDK's own client since 2026-10-06; see AppConfig#anthropicClient -->
-        <anthropic-sdk.version>3.21.0</anthropic-sdk.version>
+        <anthropic-sdk.version>3.24.0</anthropic-sdk.version>
         <surefire.excludedGroups>prompt-regression</surefire.excludedGroups>
         <!-- PIT target classes, comma-separated; pitest.yml overrides this per shard (-Dpit.targetClasses=...) -->
         <pit.targetClasses>com.gregochr.goldenhour.service.*,com.gregochr.goldenhour.service.evaluation.*,com.gregochr.goldenhour.service.notification.*,com.gregochr.goldenhour.service.aurora.*,com.gregochr.goldenhour.service.batch.*,com.gregochr.goldenhour.util.*</pit.targetClasses>
@@ -305,7 +305,7 @@
                 ⚠️ Do not re-add the -ui starter: it brings the swagger-ui webjar, and its JS,
                 back into the jar.
             -->
-            <version>3.2.1</version>
+            <version>3.3.0</version>
         </dependency>
 
         <!--
@@ -437,7 +437,7 @@
         <dependency>
             <groupId>org.wiremock</groupId>
             <artifactId>wiremock-standalone</artifactId>
-            <version>3.13.2</version>
+            <version>3.13.3</version>
             <scope>test</scope>
         </dependency>
 
@@ -835,7 +835,7 @@
             <plugin>
                 <groupId>org.owasp</groupId>
                 <artifactId>dependency-check-maven</artifactId>
-                <version>13.0.0</version>
+                <version>13.1.0</version>
                 <configuration>
                     <failBuildOnCVSS>7</failBuildOnCVSS>
                     <suppressionFile>dependency-check-suppressions.xml</suppressionFile>
@@ -853,7 +853,7 @@
             <plugin>
                 <groupId>io.github.git-commit-id</groupId>
                 <artifactId>git-commit-id-maven-plugin</artifactId>
-                <version>10.1.0</version>
+                <version>10.1.1</version>
                 <executions>
                     <execution>
                         <id>get-the-git-infos</id>
@@ -884,7 +884,7 @@
             <plugin>
                 <groupId>org.pitest</groupId>
                 <artifactId>pitest-maven</artifactId>
-                <version>1.30.2</version>
+                <version>1.31.0</version>
                 <dependencies>
                     <dependency>
                         <groupId>org.pitest</groupId>
