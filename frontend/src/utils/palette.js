@@ -66,20 +66,17 @@ export const TOPIC_BIG_SEAS = '#92D6EC';
 // ── The score ramp (scoreRamp.js) ──────────────────────────────────────────────────────────────────
 
 /**
- * The dark theme's score ramp, lowest score first: eight stops from slate to peach (Fell F3a;
- * `docs/design/fell-restyle/DECISIONS.md`, D3). `scoreRamp.js` imports this and derives every
- * colour from it; the literals live here so there is one list. F4 adds the light theme's stops.
+ * The dark theme's score ramp, lowest score first: eight stops from slate to gold. `scoreRamp.js` imports this and
+ * derives every colour from it; the literals live here so there is one list.
  *
- * <p>The uneven spacing is load-bearing and must not be regularised: regional means occupy roughly
- * 1.9 to 4.6, so evenly spaced stops would spend the ends on values that never survive the blur.
- * `3` is its own stop because `rating` is an integer and 3 is likely the commonest value. Luminance
- * rises steadily (0.040 to 0.650, so 5 is the brightest and the bloom adds light where the light is
- * best), nothing below 3 is warm (3★ is the first warm stop, a punt if you're keen; 4★ and up glow),
- * and every stop takes black or white text at 4.5:1 or better. The 3★ warm amendment (owner, 2026-12-17) moved the 3 to 4.3 stops.
+ * <p>The uneven spacing is load-bearing and must not be regularised: regional means occupy roughly 1.9 to 4.6, so evenly
+ * spaced stops would spend the ends on values that never survive the blur. `3` is its own stop because `rating` is an
+ * integer and 3 is likely the commonest value. The rules the values keep: luminance rises at every stop (0.040 to 0.650,
+ * so 5 is the brightest and the bloom adds light where the light is best); nothing below 3 is warm and every stop from 3
+ * up is (3★ is the first warm stop, a punt if you're keen); the warm stops are saturated (CIELAB chroma 45 or more); and
+ * every stop takes black or white text at 4.5:1 or better.
  *
- * <p>The warm stops (3 and up) are the saturated gold to bright-gold ramp of the pre-Fell temperature ramp, held to Fell's
- * luminance rule (the blend, owner, 2026-12-21; `docs/design/heat-ramp-blend/`): `#C4883A` at 3 through `#FFD27A` at 5, each at
- * CIELAB chroma 45 or more. The cool stops (1, 2.2, 2.8) are Fell's, unchanged.
+ * <p>Decision record: `docs/engineering/fell-restyle-plan.md` D3 and `docs/design/heat-ramp-blend/`.
  */
 export const STOPS_DARK = [
   { score: 1, hex: '#2B3A4B' },
@@ -93,15 +90,14 @@ export const STOPS_DARK = [
 ];
 
 /**
- * The light theme's score ramp (Fell F4; `docs/design/fell-restyle/DECISIONS.md`, D3): luminance falls from 3★ (0.399) to
- * 0.152, so the best is the deepest colour; the three stops below 3 (retuned 2026-12-19) are a cool blue-grey, darker than the pale
- * ground at every width, each at least ΔE2000 6 from both the thumbnail's land plate and the live map's land (`heatFieldLocalPeak.test.js`),
- * so a poor night reads as a visible cool wash, never as bare map; nothing below 3 is warm
- * (3★ is the first warm stop, a punt if you're keen; 4★ and up glow) and every stop takes black or white text at 4.5:1 or better.
+ * The light theme's score ramp, on the dark ramp's scores. The rules the values keep: luminance falls from 1 to 5 (the
+ * best is the deepest colour: 0.53 at 1, 0.399 at 3, 0.152 at 5); the three cool stops below 3 are a blue-grey darker than
+ * the pale ground at every width and at least ΔE2000 6 from both the thumbnail's land plate and the live map's land
+ * (`heatFieldLocalPeak.test.js`), so a poor night reads as a visible cool wash, never as bare map; nothing below 3 is warm
+ * and every stop from 3 up is, and saturated (CIELAB chroma 45 or more); and every stop takes black or white text at 4.5:1
+ * or better.
  *
- * <p>The warm stops (3 and up) are the saturated gold to fire orange to vermilion of the pre-Fell temperature ramp, held to
- * Fell's luminance rule that the warm stops deepen to 5★ (the blend, owner, 2026-12-21; `docs/design/heat-ramp-blend/`):
- * `#EDB54E` at 3 through `#C43E10` at 5, replacing the tan and rust that read muddy, each at CIELAB chroma 45 or more.
+ * <p>Decision record: `docs/engineering/fell-restyle-plan.md` D3 and `docs/design/heat-ramp-blend/`.
  */
 export const STOPS_LIGHT = [
   { score: 1, hex: '#B3C3D5' },
@@ -289,9 +285,9 @@ const LIGHT = deepFreeze({
     veilFill: 'rgba(110,112,114,.16)',
     outlineInk: 'rgba(19, 32, 48,.85)',
   },
-  // The light "ink bloom" (F4b review P1, D6 revised): the subtractive twin of dark's additive ember. Additive light over a
-  // pale map clips to white and adds nothing, so light darkens instead: the 5-star ramp stop's own rgb ([196, 62, 16],
-  // `--color-heat-5`) multiplied in at ink alpha 255/255 (full) over the same gate, coverage and confidence as the ember.
+  // The light "ink bloom": the subtractive twin of dark's additive ember (additive light over a pale map clips to white).
+  // It is the light 5-star stop's own rgb (`--color-heat-5`), multiplied in at full ink alpha over the same gate, coverage
+  // and confidence as the ember. Decision record: `docs/engineering/fell-restyle-plan.md` D3.
   bloom: [196, 62, 16],
   bloomComposite: 'multiply',
   bloomA: 255,

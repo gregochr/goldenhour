@@ -411,15 +411,16 @@ describe('the rating badge', () => {
 
   it('takes its fill from the score ramp, the app\'s single colour language', () => {
     // D2, the P5 half: a badge and the heat field beneath it mean the same thing by the same
-    // colour. Literal stops, not a restatement of rampHex(rating) — v1's separate marker palette
-    // is gone entirely, so there is no second table left to disagree with.
-    expect(spotBadgeStyle(5, rampFor('dark')).background).toBe('#FFD27A');
+    // colour. The ramp owns the stops (v1's separate marker palette is gone entirely, so there is no second table
+    // left to disagree with), and the badge is theme-keyed: the light ramp's 5★ is a different colour.
+    expect(spotBadgeStyle(5, rampFor('dark')).background).toBe(rampFor('dark').hex(5));
+    expect(spotBadgeStyle(5, rampFor('dark')).background).not.toBe(rampFor('light').hex(5));
     expect(spotBadgeStyle(1, rampFor('dark')).background).toBe('#2B3A4B');
   });
 
   it('picks the light ink exactly where the dark one would fail', () => {
-    // The flip lands between 2.8★ and 3★ on this ramp since the 3★ warm amendment (3★ #C4883A is a flat amber that
-    // takes white at only 3.89 and the dark ink at 5.41). Pinned per step rather than as a rule,
+    // The flip lands between 2.8★ and 3★ on this ramp since the 3★ warm amendment (3★ is the first warm stop, a saturated
+    // gold that takes white at only 3.03 and the dark ink at 5.89). Pinned per step rather than as a rule,
     // because a palette edit moves the flip first.
     expect(spotBadgeStyle(1, rampFor('dark')).color).toBe('#FFFFFF');
     expect(spotBadgeStyle(2, rampFor('dark')).color).toBe('#FFFFFF');
@@ -429,7 +430,7 @@ describe('the rating badge', () => {
   });
 
   it('would fail AA at 3★ in white, which is why the dark ink is used there', () => {
-    // The step the flip turns on: 3★ is a flat amber, so white measures under 4.5 (3.89) and the
+    // The step the flip turns on: 3★ is a saturated gold, so white measures under 4.5 (3.03) and the
     // dark ink is the only answer. Stated as arithmetic so a retuned stop fails here with its own reason.
     expect(contrast(rampHex(3), '#FFFFFF')).toBeLessThan(4.5);
     expect(contrast(rampHex(3), '#0F172A')).toBeGreaterThanOrEqual(4.5);
