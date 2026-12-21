@@ -5,6 +5,44 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.45.6] - 2026-12-21
+
+### Refactor — three parts of This week become their own components
+
+The This week bar, the hazard notice and the pane's status line move out of `WindowFirstShell` into `components/shell/` (`ThisWeekBar`, `PlanSafetyNote`, `PaneStatus`) with no visible change; the shell sheds 82 counted lines (1,499 to 1,417).
+
+### Refactor — WindowFirstShell's small hooks move to their own files
+
+The pending-slow timer, the screen report to App, the two lifts to App and the shell's six page-level memos moved into `usePendingSlow`, `useScreenReport`, `useLiftToApp` and `useShellDerivations` under `frontend/src/hooks/`, with no visible change. The shell sheds 23 counted lines (1,581 to 1,558) and the suppression sum stays at 327.
+
+### Refactor — App's bridge to the window-first shell and the session-banner offset move into their own hooks
+
+The screen the shell reports, the registered dialog closer and map-view openers, and the layout effect that keeps `--wf-session-banner-h` equal to the session notice's height moved out of `App.jsx` into `hooks/useShellBridge.js` and `hooks/useSessionBannerOffset.js`, with no visible change; `AppInner` sheds 16 counted lines (345 to 329) and no suppression row changes (frontend suppression sum 326 to 326 on main as of this change).
+
+### Refactor — App's settings dialog moves into its own hook and host
+
+The settings dialog's state (open flag, the field it lands on, the focus fallback, the sub-region save counter and the chunk warm-up) moved out of `App.jsx` into `hooks/useSettingsDialog.js`, and its lazy mount (`ChunkErrorBoundary`, `Suspense` stand-in and `UserSettingsModal`) into `components/app/SettingsDialogHost.jsx`, with no visible change; `App.jsx` falls from 500 to 473 counted lines and `AppInner` from 312 to 286 (no suppression row changes: frontend sum 325 before and after on main as of this change).
+
+### Refactor — App's postcode prompt moves into its own hook
+
+The one-time "set your home postcode" prompt (its done and shown state, the render-phase latch that keeps it up once raised, and the Save and Not now handlers) moved out of `App.jsx` into `hooks/usePostcodePrompt.js`, with no visible change; `AppInner` sheds 17 counted lines (329 to 312), `App.jsx` falls to 500 counted lines and its `max-lines` suppression row clears (frontend suppression sum 326 to 325 on main as of this change).
+
+### Changed — warmer, clearer heat colours
+
+Warmer, clearer heat colours. Good spots now paint in saturated gold and fire orange (vermilion at the very best in the light theme) instead of tan and rust, so a worth-it morning looks worth it. Poor light keeps its calm blue-grey.
+
+### Refactor — the Further ahead feed's state moves out of WindowFirstShell into its own hooks
+
+The almanac feed, its NEW badge, the "watching" count and the two mark-seen writes now live in `useFurtherAheadFeed`, and the pending focus request, the way back to This week and the opened quiet days in `useFurtherAheadShellState`; nothing a reader sees or does changes. The shell sheds 59 counted lines (1,558 to 1,499), with no suppression row changed.
+
+### Refactor — the sign-in gate's emailed-link handling moves into its own hook
+
+The password-reset, email-verification and waitlist-invitation tokens that `AuthGate` reads from an opened link, and the two effects that clear them once a reader is signed in, moved out of `App.jsx` into `hooks/useAuthLinkTokens.js`, with no visible change; `App.jsx` sheds 16 counted lines (548 to 532) and its `max-lines-per-function` suppression row drops (frontend suppression sum 327 to 326 on main as of this change).
+
+### Refactor — App's footer and backend-down banner become their own components
+
+The page footer and the backend-down banner moved out of `App.jsx` into `components/app/AppFooter.jsx` and `components/app/BackendDownBanner.jsx`, with no visible change; `App.jsx` sheds 31 counted lines (579 to 548), and the footer's `hidden` while Operations is open is now tested.
+
 ## [v2.45.5] - 2026-12-21
 
 ### Refactor — WindowFirstShell's lazy chunks and propTypes move to their own modules
