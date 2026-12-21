@@ -10,4 +10,12 @@ describe('BackendDownBanner', () => {
       'Service is temporarily unavailable. Data shown may be stale.',
     );
   });
+
+  it('is a full-width, border-box, overflow-hidden strip, so it cannot widen a 390 px screen', () => {
+    render(<BackendDownBanner />);
+    const { style } = screen.getByTestId('backend-down-banner');
+    expect(style.width).toBe('100%');
+    expect(style.boxSizing).toBe('border-box');
+    expect(style.overflow).toBe('hidden');
+  });
 });
