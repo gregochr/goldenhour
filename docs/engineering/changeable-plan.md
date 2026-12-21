@@ -39,7 +39,6 @@ input; a flag leaves Ask untouched.
    in.
 2. **Wording.** A changeable region is worded with its own label, summary and gloss detail, keeping
    `DisplayVerdict.AWAITING` (it makes no claim about the weather being bad):
-   - label `Forecast still changing`
    - label: `Undecided, not rated yet` (the card's spoken words, identical; §5)
    - summary `Not rated yet — the weather pattern is too changeable this far ahead`
    - gloss detail `The weather pattern is too changeable to rate this far ahead. PhotoCast looks again with every
