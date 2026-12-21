@@ -69,7 +69,7 @@ describe('useLocationSheetIndexes values', () => {
     expect(run(base()).result.current.sheetGlossIndex).toBeNull();
   });
 
-  it('sheetGlossIndex keys each region gloss by date, window and region while a sheet is open', () => {
+  it('sheetGlossIndex holds the region gloss under a date|type|region key while a sheet is open', () => {
     const { sheetGlossIndex } = run(open()).result.current;
     expect([...sheetGlossIndex.entries()]).toEqual([
       ['2026-12-22|SUNRISE|Northumberland', { headline: 'Clear horizon', detail: 'Thin high cloud' }],
@@ -93,7 +93,7 @@ describe('useLocationSheetIndexes values', () => {
     expect(run(base()).result.current.slotIndex).toBeNull();
   });
 
-  it('slotIndex carries the slot event time and region confidence under the id key', () => {
+  it('slotIndex holds the slot\'s served fields under the id key', () => {
     const entry = run(open()).result.current.slotIndex.byId.get('1|2026-12-22|SUNRISE');
     expect(entry).toEqual({
       eventTime: '2026-12-22T08:05:00',
@@ -118,7 +118,7 @@ describe('useLocationSheetIndexes values', () => {
     expect(run(base()).result.current.sheetTideAlignmentIndex).toBeNull();
   });
 
-  it('sheetTideAlignmentIndex carries the served tide state and alignment under the id key', () => {
+  it('sheetTideAlignmentIndex holds the served tide fields under the id key', () => {
     const entry = run(open()).result.current.sheetTideAlignmentIndex.byId.get('1|2026-12-22|SUNRISE');
     expect(entry).toEqual({
       aligned: true,
@@ -147,10 +147,20 @@ describe('useLocationSheetIndexes values', () => {
     expect(run(base()).result.current.detailScoreIndex).toBeNull();
   });
 
-  it('detailScoreIndex rates the raw rows id-first once a sheet is open', () => {
-    const entry = run(open()).result.current.detailScoreIndex.byId.get('1|2026-12-22|SUNRISE');
-    expect(entry.rating).toBe(4);
-    expect(entry.summary).toBe('Fiery');
+  it('detailScoreIndex joins a row to its place by id when the name has since changed', () => {
+    const scoreRows = [{ ...ROW_BAMBURGH, locationName: 'Bamburgh Castle' }];
+    const entry = run({ ...open(), scoreRows }).result.current.detailScoreIndex.byId.get('1|2026-12-22|SUNRISE');
+    expect(entry).toEqual({
+      rating: 4,
+      displayVerdict: null,
+      summary: 'Fiery',
+      fierySky: null,
+      goldenHour: null,
+      goldenHourStart: null,
+      goldenHourEnd: null,
+      blueHourStart: null,
+      blueHourEnd: null,
+    });
   });
 
   it('detailScoreIndex is built while Find holds a seed', () => {
@@ -169,8 +179,9 @@ describe('useLocationSheetIndexes values', () => {
     expect(run({ ...base(), favouritesState: FAVOURITES_LOADING }).result.current.detailScoreIndex).toBeNull();
   });
 
-  it('detailScoreIndex is not built for an empty watchlist', () => {
-    expect(run(base()).result.current.detailScoreIndex).toBeNull();
+  it('detailScoreIndex is not built for a watchlist that landed empty', () => {
+    const favouritesState = { status: 'ready', placeIds: new Set(), areaIds: new Set() };
+    expect(run({ ...base(), favouritesState }).result.current.detailScoreIndex).toBeNull();
   });
 
   it('detailScoreIndex is built when the watchlist holds only an area', () => {
@@ -203,126 +214,92 @@ describe('useLocationSheetIndexes values', () => {
 describe('useLocationSheetIndexes before the briefing has landed', () => {
   const waiting = () => ({ ...open(), briefing: null });
 
-  it('sheetGlossIndex is empty with a sheet open and no briefing', () => {
+  it('sheetGlossIndex is empty with a sheet open but no briefing', () => {
     expect(run(waiting()).result.current.sheetGlossIndex.size).toBe(0);
   });
 
-  it('slotIndex is empty with a sheet open and no briefing', () => {
+  it('slotIndex is empty with a sheet open but no briefing', () => {
     expect(run(waiting()).result.current.slotIndex.byId.size).toBe(0);
   });
 
-  it('sheetTideAlignmentIndex is empty with a sheet open and no briefing', () => {
+  it('sheetTideAlignmentIndex is empty with a sheet open but no briefing', () => {
     expect(run(waiting()).result.current.sheetTideAlignmentIndex.byId.size).toBe(0);
   });
 
-  it('sheetEclipseIndex is empty with a sheet open and no briefing', () => {
+  it('sheetEclipseIndex is empty with a sheet open but no briefing', () => {
     expect(run(waiting()).result.current.sheetEclipseIndex.byId.size).toBe(0);
   });
 });
 
 describe('useLocationSheetIndexes recomputes on each single dependency', () => {
-  const recomputes = (initial, change, key) => {
+  const byIdKeys = (index) => [...index.byId.keys()];
+  const mapKeys = (map) => [...map.keys()];
+  const same = (value) => value;
+  const planFromReason = (value) => value.reason;
+  const NEXT_DAYS = { briefing: { days: [DAY_OTHER] } };
+  const SWITCHED_OFF = { regions: [{ ...REGION_NORTHUMBERLAND, enabled: false }] };
+  const REPLACEMENT = { ...BAMBURGH, locationType: ['WOODLAND'] };
+  const TODAY_KEY = ['1|2026-12-22|SUNRISE'];
+  const NEXT_KEY = ['1|2026-12-23|SUNRISE'];
+
+  it.each([
+    ['typesByName', 'locations', { locations: [DERWENT] }, base(), mapKeys, ['Derwent Water']],
+    ['sheetGlossIndex', 'sheetSpot', { sheetSpot: SPOT_BAMBURGH }, base(), mapKeys, ['2026-12-22|SUNRISE|Northumberland']],
+    ['sheetGlossIndex', 'briefing.days', NEXT_DAYS, open(), mapKeys, ['2026-12-23|SUNRISE|Northumberland']],
+    ['sheetLocation', 'sheetSpot', { sheetSpot: SPOT_DERWENT }, open(), same, DERWENT],
+    ['sheetLocation', 'locations', { locations: [REPLACEMENT] }, open(), same, REPLACEMENT],
+    ['slotIndex', 'sheetSpot', { sheetSpot: SPOT_BAMBURGH }, base(), byIdKeys, TODAY_KEY],
+    ['slotIndex', 'briefing.days', NEXT_DAYS, open(), byIdKeys, NEXT_KEY],
+    ['sheetTideAlignmentIndex', 'sheetSpot', { sheetSpot: SPOT_BAMBURGH }, base(), byIdKeys, TODAY_KEY],
+    ['sheetTideAlignmentIndex', 'briefing.days', NEXT_DAYS, open(), byIdKeys, NEXT_KEY],
+    ['sheetEclipseIndex', 'sheetSpot', { sheetSpot: SPOT_BAMBURGH }, base(), byIdKeys, TODAY_KEY],
+    ['sheetEclipseIndex', 'briefing.days', NEXT_DAYS, open(), byIdKeys, NEXT_KEY],
+    ['detailScoreIndex', 'sheetSpot', { sheetSpot: SPOT_BAMBURGH }, base(), byIdKeys, TODAY_KEY],
+    ['detailScoreIndex', 'searchSeed', { searchSeed: 'derw' }, base(), byIdKeys, TODAY_KEY],
+    ['detailScoreIndex', 'areaSheet', { areaSheet: { name: 'Lakes' } }, base(), byIdKeys, TODAY_KEY],
+    ['detailScoreIndex', 'watchlistShown', { favouritesState: FAVOURITES_ONE }, base(), byIdKeys, TODAY_KEY],
+    ['detailScoreIndex', 'scoreRows', { scoreRows: [ROW_DERWENT] }, open(), byIdKeys, ['2|2026-12-22|SUNRISE']],
+    ['sheetPlanFrom', 'sheetSpot', { sheetSpot: SPOT_DERWENT }, open(), planFromReason, null],
+    ['sheetPlanFrom', 'regions', SWITCHED_OFF, open(), planFromReason, 'Northumberland is switched off'],
+    ['sheetPlanFrom', 'origin', { origin: { id: 10, name: 'Northumberland' } }, open(), planFromReason,
+      'Already planning from Northumberland'],
+  ])('%s is recomputed when only %s changes', (...row) => {
+    const [key, , change, initial, read, expected] = row;
     const { result, rerender } = run(initial);
     const before = result.current[key];
     rerender({ ...initial, ...change });
-    return { before, after: result.current[key] };
-  };
-  const CHANGED_DAYS = { briefing: { days: [DAY_OTHER] } };
-
-  it.each([
-    ['typesByName', 'locations', { locations: [DERWENT] }, base()],
-    ['sheetGlossIndex', 'sheetSpot', { sheetSpot: SPOT_BAMBURGH }, base()],
-    ['sheetGlossIndex', 'briefing.days', CHANGED_DAYS, open()],
-    ['sheetLocation', 'sheetSpot', { sheetSpot: SPOT_DERWENT }, open()],
-    ['sheetLocation', 'locations', { locations: [{ ...BAMBURGH }] }, open()],
-    ['slotIndex', 'sheetSpot', { sheetSpot: SPOT_BAMBURGH }, base()],
-    ['slotIndex', 'briefing.days', CHANGED_DAYS, open()],
-    ['sheetTideAlignmentIndex', 'sheetSpot', { sheetSpot: SPOT_BAMBURGH }, base()],
-    ['sheetTideAlignmentIndex', 'briefing.days', CHANGED_DAYS, open()],
-    ['sheetEclipseIndex', 'sheetSpot', { sheetSpot: SPOT_BAMBURGH }, base()],
-    ['sheetEclipseIndex', 'briefing.days', CHANGED_DAYS, open()],
-    ['detailScoreIndex', 'sheetSpot', { sheetSpot: SPOT_BAMBURGH }, base()],
-    ['detailScoreIndex', 'searchSeed', { searchSeed: 'derw' }, base()],
-    ['detailScoreIndex', 'areaSheet', { areaSheet: { name: 'Lakes' } }, base()],
-    ['detailScoreIndex', 'watchlistShown', { favouritesState: FAVOURITES_ONE }, base()],
-    ['detailScoreIndex', 'scoreRows', { scoreRows: [ROW_DERWENT] }, open()],
-    ['sheetPlanFrom', 'sheetSpot', { sheetSpot: SPOT_DERWENT }, open()],
-    ['sheetPlanFrom', 'regions', { regions: [{ ...REGION_NORTHUMBERLAND, enabled: false }] }, open()],
-    ['sheetPlanFrom', 'origin', { origin: { id: 10, name: 'Northumberland' } }, open()],
-  ])('%s is recomputed when only %s changes', (key, _input, change, initial) => {
-    const { before, after } = recomputes(initial, change, key);
-    expect(after).not.toBe(before);
-  });
-
-  it('typesByName takes the new roster', () => {
-    const { after } = recomputes(base(), { locations: [DERWENT] }, 'typesByName');
-    expect([...after.keys()]).toEqual(['Derwent Water']);
-  });
-
-  it('sheetGlossIndex takes the new days', () => {
-    const { after } = recomputes(open(), { briefing: { days: [DAY_OTHER] } }, 'sheetGlossIndex');
-    expect([...after.keys()]).toEqual(['2026-12-23|SUNRISE|Northumberland']);
-  });
-
-  it('sheetLocation follows the sheet to the next place', () => {
-    const { after } = recomputes(open(), { sheetSpot: SPOT_DERWENT }, 'sheetLocation');
-    expect(after).toBe(DERWENT);
-  });
-
-  it('sheetLocation follows the roster to a replaced record', () => {
-    const replacement = { ...BAMBURGH, locationType: ['WOODLAND'] };
-    const { after } = recomputes(open(), { locations: [replacement] }, 'sheetLocation');
-    expect(after).toBe(replacement);
-  });
-
-  it('slotIndex takes the new days', () => {
-    const { after } = recomputes(open(), { briefing: { days: [DAY_OTHER] } }, 'slotIndex');
-    expect([...after.byId.keys()]).toEqual(['1|2026-12-23|SUNRISE']);
-  });
-
-  it('detailScoreIndex takes the new rows', () => {
-    const { after } = recomputes(open(), { scoreRows: [ROW_DERWENT] }, 'detailScoreIndex');
-    expect([...after.byId.keys()]).toEqual(['2|2026-12-22|SUNRISE']);
-  });
-
-  it('sheetPlanFrom follows the sheet to the next place', () => {
-    const { after } = recomputes(open(), { sheetSpot: SPOT_DERWENT }, 'sheetPlanFrom');
-    expect(after.name).toBe('Lakes');
-  });
-
-  it('sheetPlanFrom follows the regions to a switched-off record', () => {
-    const { after } = recomputes(open(), { regions: [{ ...REGION_NORTHUMBERLAND, enabled: false }] }, 'sheetPlanFrom');
-    expect(after.reason).toBe('Northumberland is switched off');
+    expect(result.current[key]).not.toBe(before);
+    expect(read(result.current[key])).toEqual(expected);
   });
 });
 
 describe('useLocationSheetIndexes identity', () => {
+  // `sheetLocation` is left out: it returns the roster's own record, so it is the same object with or without the memo.
   const KEYS = [
-    'typesByName', 'sheetGlossIndex', 'sheetLocation', 'slotIndex', 'sheetTideAlignmentIndex', 'sheetEclipseIndex',
+    'typesByName', 'sheetGlossIndex', 'slotIndex', 'sheetTideAlignmentIndex', 'sheetEclipseIndex',
     'detailScoreIndex', 'sheetPlanFrom',
   ];
+  const keepsIdentity = (initial, next, key) => {
+    const { result, rerender } = run(initial);
+    const before = result.current[key];
+    rerender(next);
+    return result.current[key] === before;
+  };
 
   it.each(KEYS)('%s keeps its identity when every input is unchanged', (key) => {
     const inputs = open();
-    const { result, rerender } = run(inputs);
-    const before = result.current[key];
-    rerender({ ...inputs });
-    expect(result.current[key]).toBe(before);
+    expect(keepsIdentity(inputs, { ...inputs }, key)).toBe(true);
   });
 
   it.each(KEYS)('%s keeps its identity when the briefing object is new but its days are the same', (key) => {
     const inputs = open();
-    const { result, rerender } = run(inputs);
-    const before = result.current[key];
-    rerender({ ...inputs, briefing: { days: inputs.briefing.days, generatedAt: 'later' } });
-    expect(result.current[key]).toBe(before);
+    const next = { ...inputs, briefing: { days: inputs.briefing.days, generatedAt: 'later' } };
+    expect(keepsIdentity(inputs, next, key)).toBe(true);
   });
 
   it('detailScoreIndex keeps its identity when the favourites state is replaced by an equal one', () => {
     const inputs = { ...base(), favouritesState: FAVOURITES_ONE };
-    const { result, rerender } = run(inputs);
-    const before = result.current.detailScoreIndex;
-    rerender({ ...inputs, favouritesState: { status: 'ready', placeIds: new Set([1, 5]), areaIds: new Set() } });
-    expect(result.current.detailScoreIndex).toBe(before);
+    const next = { ...inputs, favouritesState: { status: 'ready', placeIds: new Set([1, 5]), areaIds: new Set() } };
+    expect(keepsIdentity(inputs, next, 'detailScoreIndex')).toBe(true);
   });
 });
