@@ -3,7 +3,7 @@
 Owner decision, 2026-12-21. `EvaluationModel.selectable()` says setting the flag "is all it takes" to add a model.
 That is only true of visibility. The request rules, the token ceiling, the strategy map and the local H2 columns were
 separate edits, and forgetting the request rules or the ceiling is silent: a thinking model gets a 512-token ceiling.
-Two PRs, the second branched from `main` after the first merges.
+One PR per phase, each branched from `main` after the previous one merges.
 
 ## Phase 1: the enum carries the facts (no request for an existing model changes)
 
@@ -56,10 +56,27 @@ Two PRs, the second branched from `main` after the first merges.
 One adversarial review before the build (2026-12-21) found no blocker. It added items 4 (three-way), 8 and 9, and
 confirmed that Phase 1 reproduces today's requests and strategy map for all eight constants.
 
-## Phase 3: drop the `headline` output field from sky ratings (queued, owner 2026-12-21)
+## Phase 3: cost beside quality in the Sky Eval (owner, 2026-12-21)
 
-Expected saving about 6% of the Sonnet sky-rating cost (ledger, "Prompt trims"), roughly $5 a month. Its own PR after Phase 2, so
-that it does not blur the Sonnet 5.6 comparison. Ask must read the served `summary` in its place; every other reader of
+The page judges models on the in-range percentage alone, though each run already stores cost and tokens. Outline; the build
+detail is written and reviewed when Phase 2 merges.
+
+1. Serve and show, beside the in-range percentage in the All models table and the lane cards: **output tokens per
+   rating**, **cost per rating**, and an **estimated monthly cost** in the lane's production run type. All derived on the server.
+2. One price basis: batch prices, as production pays. Weekly runs are batch and manual runs are not (2x), so a manual
+   run is converted or left out, never averaged in raw. The existing `costPerRatingGbp` feeds the manual-run estimate and
+   keeps its meaning.
+3. A migration adds cache-read, cache-write and 1-hour cache-write tokens to `sky_rating_eval_run`, nullable, so a run
+   can be repriced and a cache-filling run told from a cache-reading one. Old rows stay null and are never shown as zero.
+4. Runs priced before the Phase 2 correction overstate Sonnet 5.5 and cannot be repriced: they are left out of the cost
+   comparison (not of the token one), and the page says when there is no comparable cost yet.
+5. The monthly estimate states its basis (measured request count for the run type times cost per rating) and is absent,
+   not zero, without one. Eval fixtures are not the production mix, so it is labelled an estimate.
+
+## Phase 4: drop the `headline` output field from sky ratings (queued, owner 2026-12-21)
+
+Expected saving about 6% of the Sonnet sky-rating cost (ledger, "Prompt trims"), roughly $5 a month. Its own PR after Phase 3, so
+that it does not blur the Sonnet 5.6 comparison and the new cost columns can measure the saving. Ask must read the served `summary` in its place; every other reader of
 `claudeHeadline` and the stored column is to be listed and checked before the build, and stored headlines stay readable.
 It changes the prompt and the output schema, so it waits for the owner's Haiku 4.5 Sky-Rating Eval (8 runs) before merge.
 The ratings of the bluebell and woodland lanes are the same question on their own prompts and are decided in that plan.
