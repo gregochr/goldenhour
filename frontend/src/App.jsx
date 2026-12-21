@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { computeAutoSelection, colourForecastDates } from './utils/conversions.js';
 import { normalizeMapTrigger, doorFromTrigger } from './utils/mapDoor.js';
@@ -28,6 +28,8 @@ import { appNow } from './utils/rewind.js';
 import { lastPlanDateStr } from './utils/comingUpHandoff.js';
 import { useRewind } from './hooks/useRewind.js';
 import { useAuthLinkTokens } from './hooks/useAuthLinkTokens.js';
+import { useShellBridge } from './hooks/useShellBridge.js';
+import { useSessionBannerOffset } from './hooks/useSessionBannerOffset.js';
 import { setRewind } from './utils/rewind.js';
 import { clearForecastDetailCache } from './api/forecastApi.js';
 import RewindPill from './components/RewindPill.jsx';
@@ -284,39 +286,11 @@ function AppInner() {
    * sees the same answer.
    */
   const [loadMapRoute] = useState(() => takeMapRoute());
-  /**
-   * The screen in force, as the shell reports it: {@code 'plan'}, {@code 'map'} (the view is open) or {@code 'operations'}.
-   * `App` cannot otherwise learn it (the view's state is shell-internal), and it needs it to lift the session notice over
-   * the view, inert its own banners behind it, and tell the guide which page to follow. Defaults to `'plan'`: the shell
-   * is on the screen at first render whatever the device.
-   *
-   * <p>⚠️ A `calc(100dvh - …)` height chain (measured masthead + banner block, each via its own `ResizeObserver`) was
-   * tried here first for the old full-frame Map tab and reverted: a live measurement found 16px of page scroll surviving
-   * with every banner suppressed, an inter-element MARGIN/gap a `ResizeObserver` on element BOXES structurally cannot
-   * see. The map is a fixed VIEW now (`MapScreen`), so no height arithmetic remains.
-   */
-  const [activeScreen, setActiveScreen] = useState('plan');
-  /** Whether the map view is open (the shell reports `'map'` while it is). */
-  const mapViewOpen = activeScreen === 'map';
-  /**
-   * The session notice's slot. While the map view is open the slot is fixed over the page (so the notice stays usable),
-   * which would cover the view's header; the view starts below it instead, through one custom property on the root
-   * (`--wf-session-banner-h`, read by `.wf-map-screen`'s `top`), kept equal to the slot's measured height.
-   */
-  const sessionSlotRef = useRef(null);
-  useLayoutEffect(() => {
-    const slot = sessionSlotRef.current;
-    if (!mapViewOpen || !slot) return undefined;
-    const root = document.documentElement;
-    const apply = () => root.style.setProperty('--wf-session-banner-h', `${slot.offsetHeight}px`);
-    apply();
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(apply);
-    observer?.observe(slot);
-    return () => {
-      observer?.disconnect();
-      root.style.removeProperty('--wf-session-banner-h');
-    };
-  }, [mapViewOpen]);
+  const {
+    activeScreen, setActiveScreen, mapViewOpen, closeShellDialogs, registerCloseDialogs, closeAllShellDialogs,
+    mapViewDoors, registerOpenMap,
+  } = useShellBridge();
+  const sessionSlotRef = useSessionBannerOffset(mapViewOpen);
   const {
     locations, loading: forecastsLoading, error: forecastsError, refresh,
     loadOlderDay, olderDayLoading, loadedPastDays, emptyPastDays,
@@ -586,23 +560,6 @@ function AppInner() {
     // sets it deliberately, and `resolveMapDate`'s own note on the regression this prevents.
     nightDate: auroraNightStr,
   }) ?? (hasForecastData ? todayStr : auroraTabOn ? auroraNightStr : null);
-
-  /**
-   * The dialogs the Plan shell owns, closed on request. The shell registers its closer here
-   * (`registerCloseDialogs`) because the aurora banner sits OUTSIDE the shell and a press on the Map
-   * tab never changes tab, so nothing else would take a Map-hosted four-day sheet down before the
-   * window changes under it.
-   */
-  const closeShellDialogs = useRef(null);
-  const registerCloseDialogs = useCallback((closer) => { closeShellDialogs.current = closer; }, []);
-  /** The same closer as a function, for the guide's two-deep rule (it takes the shell's dialogs down). */
-  const closeAllShellDialogs = useCallback(() => closeShellDialogs.current?.(), []);
-  /**
-   * The shell's map-view openers, registered here (`registerOpenMap`) because the aurora banner sits OUTSIDE the
-   * shell: {@code open(request)} is the shell's `openMap`, {@code close(options)} closes the view.
-   */
-  const mapViewDoors = useRef(null);
-  const registerOpenMap = useCallback((doors) => { mapViewDoors.current = doors; }, []);
 
   /**
    * Aurora banner "View on map" (overlay convergence C4, `docs/engineering/overlay-convergence-plan.md`
