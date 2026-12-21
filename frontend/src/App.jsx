@@ -22,6 +22,7 @@ import useAfterFirstPaint from './hooks/useAfterFirstPaint.js';
 import useTodaysLight from './hooks/useTodaysLight.js';
 import useReaderSettings from './hooks/useReaderSettings.js';
 import { usePostcodePrompt } from './hooks/usePostcodePrompt.js';
+import { useSettingsDialog } from './hooks/useSettingsDialog.js';
 import useOperationsRoute from './hooks/useOperationsRoute.js';
 import { appNow } from './utils/rewind.js';
 import { lastPlanDateStr } from './utils/comingUpHandoff.js';
@@ -41,8 +42,7 @@ import { AskProvider } from './context/AskContext.jsx';
 import { GuideProvider } from './context/GuideContext.jsx';
 import { FavouritesProvider } from './context/FavouritesContext.jsx';
 import ChunkErrorBoundary from './components/shared/ChunkErrorBoundary.jsx';
-import { loadSettingsModal, warmSettingsModal } from './utils/settingsModalChunk.js';
-import SettingsFallback from './components/SettingsFallback.jsx';
+import SettingsDialogHost from './components/app/SettingsDialogHost.jsx';
 import { bootDialogHistory, whenSettled } from './utils/dialogHistory.js';
 import { takeMapRoute, consumeMapRoute } from './utils/mapRoute.js';
 import { loadMapChunk, preloadMapChunk } from './utils/mapChunk.js';
@@ -65,12 +65,6 @@ const RegisterPage = lazy(() => authPages().then((m) => ({ default: m.RegisterPa
 const ChangePasswordPage = lazy(() => authPages().then((m) => ({ default: m.ChangePasswordPage })));
 const ForgotPasswordPage = lazy(() => authPages().then((m) => ({ default: m.ForgotPasswordPage })));
 const ResetPasswordPage = lazy(() => authPages().then((m) => ({ default: m.ResetPasswordPage })));
-
-// The settings dialog, fetched the first time it opens. It carries the sub-region picker with it.
-// The fallback is null: the dialog is an overlay, so nothing on the page moves while it loads, and
-// `settingsOpen` has already told the shell to take its own dialogs down, so the dialog rules hold
-// whether or not the chunk has arrived.
-const UserSettingsModal = lazy(loadSettingsModal);
 
 /** Page-sized stand-in for an auth page while its chunk loads: same full-height box, no content. */
 function AuthFallback() {
@@ -276,7 +270,6 @@ function AppInner() {
   // this component on every change, so a mount always sees the rewind it was mounted for) and
   // live for the pill.
   const rewind = useRewind();
-  const [showSettings, setShowSettings] = useState(false);
   /**
    * The map view to open at load (one-screen-plan.md D4): the page's own `#map/...` address, read here once (after
    * `takeLinkToken` / `takeInviteToken` had their turn in `main.jsx`) and rewritten to the bare path. Every device opens
@@ -294,21 +287,13 @@ function AppInner() {
     locations, loading: forecastsLoading, error: forecastsError, refresh,
     loadOlderDay, olderDayLoading, loadedPastDays, emptyPastDays,
   } = useForecasts();
-  /**
-   * Moved after a successful sub-region save (the sign-in prompt, or Settings): the briefing provider
-   * refetches the briefing and ratings on the change, and `refresh` reloads the forecasts, so nothing
-   * shaped by the old picks outlives the save. The SWR cache was already cleared by the save itself.
-   */
-  const [subRegionsVersion, setSubRegionsVersion] = useState(0);
-  const handleSubRegionsSaved = useCallback(() => {
-    setSubRegionsVersion((v) => v + 1);
-    refresh();
-  }, [refresh]);
   // Defer the long-lived health-status SSE stream until after first paint so it doesn't compete with
   // the critical forecast/briefing fetches during boot.
   const streamsReady = useAfterFirstPaint();
-  // The settings dialog's chunk, fetched once the page is idle so opening it is usually instant.
-  useEffect(() => { if (streamsReady) warmSettingsModal(); }, [streamsReady]);
+  const {
+    settingsOpen, settingsFocus, settingsReturnFocus, subRegionsVersion, openSettings, openPostcodeSettings,
+    openHomeSettings, openSubRegionsSettings, closeSettings, handleSubRegionsSaved,
+  } = useSettingsDialog({ streamsReady, refresh });
   // Only the boolean: the health value itself (with its per-tick `checkedAt`) lives in the provider
   // and the pill, so a health tick does not re-render this component.
   const isDown = useHealthIsDown();
@@ -329,10 +314,6 @@ function AppInner() {
   const [seasonalFeatures, setSeasonalFeatures] = useState([]);
   const handleSeasonalFeaturesChange = useCallback((features) => setSeasonalFeatures(features), []);
 
-  // Non-null when the settings dialog was opened to land on a particular field: the masthead's "set
-  // a postcode" nudge and the map control's "you have no postcode" branch, which both exist to point
-  // at exactly that input.
-  const [settingsFocus, setSettingsFocus] = useState(null);
   /**
    * The one record of the reader's own settings: the home — for the tick line (through the Plan
    * provider), the map's HOME marker, reach rings and ⌂ control, and the Plan tab's home dot — the
@@ -355,34 +336,6 @@ function AppInner() {
   const { showPostcodePrompt, handlePromptSaved, handlePromptNotNow } = usePostcodePrompt({
     postcodePromptDue, postcodePromptSuppressed, suppressPostcodePrompt, rewind, homeSaved, startSettingsRead,
   });
-  /**
-   * Where the settings dialog puts focus on close if the element that opened it has gone — a
-   * function returning that element, or null. Only the masthead's "set a postcode" nudge supplies
-   * one, because only its control is REPLACED by the save it exists for: on the Map tab a saved
-   * home swaps the nudge for a non-interactive statement the moment `homeSaved` updates the record,
-   * while the dialog is still open, so its recorded opener is detached by the time it closes and
-   * focus fell to `<body>`. The cog and the map's ⌂ keep their node through a save (the ⌂ goes from
-   * `null` to coordinates, never through the `undefined` that empties it), and their dialogs
-   * restore exactly as before.
-   *
-   * <p>⚠️ That opener is the pressed control only when nothing was covered. Every route into
-   * settings closes the dialogs it would open over, in the commit that opens it (`settingsOpen`,
-   * below), and a closing dialog hands focus back to ITS opener — which settings then records as its
-   * own. So on a covered route, the nudge's included, the close restores to that control, and this
-   * is asked only if the control has gone by then. Where a dialog does stay open beneath — an
-   * Operations-tab admin `Modal` — `useDialogFocus` declines a successor outside it; the nudge keeps
-   * its node there anyway, since only the Map tab swaps it.
-   *
-   * <p>Held for the life of one dialog and cleared on its close, so a later open from another
-   * route can never inherit it. A function in state, hence the updater form wherever it is set.
-   */
-  const [settingsReturnFocus, setSettingsReturnFocus] = useState(null);
-  // The Map's "Choose / Change / Add" sub-region buttons: Settings, scrolled to the picker and with it open.
-  // `returnFocus` (optional) finds where focus goes on close when the opener has been taken down (the location sheet).
-  const openSubRegionsSettings = useCallback((returnFocus) => {
-    setSettingsReturnFocus(() => (typeof returnFocus === 'function' ? returnFocus : null));
-    setSettingsFocus('subRegions');
-  }, []);
   /**
    * Today's light at the reader's home, for the window-first masthead's light rule.
    *
@@ -720,19 +673,6 @@ function AppInner() {
     operations.open('manage/runs/start');
   };
 
-  /**
-   * Whether the settings dialog is open — the one condition it mounts on below, and what the Plan
-   * shell is told. The dialog is a sibling of the shell here, so the shell cannot see it arrive;
-   * three routes open it (the masthead cog and nudge, and the Map tab's ⌂ through the map pane),
-   * and the ⌂ is the one that never passes through the shell. Hearing this, the shell takes its own
-   * dialogs down in the same commit.
-   */
-  const settingsOpen = Boolean(showSettings || settingsFocus);
-  const closeSettings = () => {
-    setShowSettings(false);
-    setSettingsFocus(null);
-    setSettingsReturnFocus(null);
-  };
   return (
     // `app-safe` carries the viewport's safe-area insets as padding, so everything in normal flow below is inset
     // without knowing about them (index.css's "Safe areas" block lists the elements that DO have to know, because they
@@ -826,7 +766,7 @@ function AppInner() {
               registerOpenMap={registerOpenMap}
               loadMapRoute={loadMapRoute}
               onLoadMapRouteHandled={consumeMapRoute}
-              onOpenSettings={() => setShowSettings(true)}
+              onOpenSettings={openSettings}
               settingsOpen={settingsOpen}
               onSignOut={logout}
               // The dates the reader holds a colour forecast for — the Coming up tab withholds a
@@ -846,10 +786,7 @@ function AppInner() {
               // rather than on the settings screen in general — the same field the map's
               // "you have no postcode" branch opens. It also hands over a way to find its own
               // successor, for the dialog's close (see `settingsReturnFocus`).
-              onSetPostcode={(returnFocus) => {
-                setSettingsReturnFocus(() => (typeof returnFocus === 'function' ? returnFocus : null));
-                setSettingsFocus('postcode');
-              }}
+              onSetPostcode={openPostcodeSettings}
               contentDisabled={isDown}
               // The map doors (D2) — withheld under the identical rule that withholds `mapPane`
               // and `onOpenFullMap` below: a door onto no map is what §6 of the matrix plan bans.
@@ -907,7 +844,7 @@ function AppInner() {
                     homeCoords={homeCoords}
                     mapTideMode={mapTideMode}
                     saveTideMode={saveTideMode}
-                    onOpenSettings={() => setSettingsFocus('postcode')}
+                    onOpenSettings={openHomeSettings}
                     onOpenLocationSheet={openLocationSheet}
                   />
                 </Suspense>
@@ -933,31 +870,17 @@ function AppInner() {
       <AppFooter inert={mapViewOpen} hidden={operations.isOpen} />
 
       {settingsOpen && (
-        <ChunkErrorBoundary
-          variant="overlay"
-          label="Settings"
-          onClose={closeSettings}
-        >
-        <Suspense fallback={<SettingsFallback onBack={closeSettings} />}>
-        <UserSettingsModal
+        <SettingsDialogHost
           focusField={settingsFocus}
           restoreFocusFallback={settingsReturnFocus}
           onClose={closeSettings}
-          // After mount the page hears of changes to the reader's home and colour only from the
-          // dialog's answers — its own read on opening, a saved home, a recalculation, a saved
-          // colour — and nothing moves on a close. Each save reports from its own continuation,
-          // so one still in flight when the dialog closes reports when it lands. See
-          // `useReaderSettings`.
           startSettingsRead={startSettingsRead}
           onHomeSaved={homeSaved}
           onDriveTimesRecalculated={driveTimesRecalculated}
           onDriveTimesRefreshed={refresh}
-          // Account deletion (the dialog's danger zone) ends the session through the same sign-out.
           onSignOut={logout}
           onSubRegionsSaved={handleSubRegionsSaved}
         />
-        </Suspense>
-        </ChunkErrorBoundary>
       )}
 
       {/* The zero-picks prompt (sub-regions-plan §4.1): a Lite reader with enforcement on and no picks.
