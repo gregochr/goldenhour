@@ -32,8 +32,9 @@ import { markPostcodePromptDismissed } from '../api/settingsApi.js';
  * @param {function} options.homeSaved applies a saved home's settings answer to the reader's settings
  * @param {function} options.startSettingsRead numbers a settings read and returns the function that applies its answer
  * @returns {{
- *   showPostcodePrompt: boolean, handlePromptSaved: function, handlePromptNotNow: function
- * }} whether to render the overlay, and the overlay's Save and Not now handlers
+ *   showPostcodePrompt: (boolean|null|undefined), handlePromptSaved: function, handlePromptNotNow: function
+ * }} whether to render the overlay (truthy exactly when it shows; an unknown {@code postcodePromptDue} passes through
+ *   as undefined), and the overlay's Save and Not now handlers
  */
 export function usePostcodePrompt({
   postcodePromptDue, postcodePromptSuppressed, suppressPostcodePrompt, rewind, homeSaved, startSettingsRead,

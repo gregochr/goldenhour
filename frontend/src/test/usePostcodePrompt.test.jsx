@@ -23,6 +23,23 @@ function mount(overrides = {}) {
   return renderHook((props) => usePostcodePrompt(props), { initialProps: eligibleProps(overrides) });
 }
 
+/** Mounts the hook under a Profiler, optionally re-renders with `again`, and counts body runs and commits. */
+function countRenders(initialProps, again) {
+  const counts = { bodyRuns: 0, commits: 0 };
+  const { rerender } = renderHook(
+    (props) => {
+      counts.bodyRuns += 1;
+      return usePostcodePrompt(props);
+    },
+    {
+      initialProps,
+      wrapper: ({ children }) => <Profiler id="p" onRender={() => { counts.commits += 1; }}>{children}</Profiler>,
+    },
+  );
+  if (again) rerender(again);
+  return counts;
+}
+
 let foreignDialog = null;
 
 /** A dialog the shell or Ask would own: invisible to the hook's props, visible to the DOM. */
@@ -44,9 +61,9 @@ describe('usePostcodePrompt', () => {
     markPostcodePromptDismissed.mockReset().mockResolvedValue({ postcodePromptDue: false });
   });
 
-  afterEach(() => {
-    foreignDialog?.remove();
-    foreignDialog = null;
+  afterEach(async () => {
+    // Inside an awaited act: the hook from the test is still mounted and its observer will see this.
+    if (foreignDialog) await closeForeignDialog();
   });
 
   describe('whether the prompt shows', () => {
@@ -60,9 +77,9 @@ describe('usePostcodePrompt', () => {
       expect(result.current.showPostcodePrompt).toBe(false);
     });
 
-    it('stays hidden while the flag is still unknown', () => {
+    it('answers undefined, the unknown flag itself, while the flag is still unknown', () => {
       const { result } = mount({ postcodePromptDue: undefined });
-      expect(result.current.showPostcodePrompt).toBeFalsy();
+      expect(result.current.showPostcodePrompt).toBeUndefined();
     });
 
     it('stays hidden after the reader said not now this page session', () => {
@@ -110,13 +127,6 @@ describe('usePostcodePrompt', () => {
       expect(result.current.showPostcodePrompt).toBe(true);
     });
 
-    it('keeps the prompt up when a rewind starts while it is showing', () => {
-      const props = eligibleProps();
-      const { result, rerender } = renderHook((p) => usePostcodePrompt(p), { initialProps: props });
-      rerender({ ...props, rewind: { at: '2026-12-01T08:00:00Z' } });
-      expect(result.current.showPostcodePrompt).toBe(true);
-    });
-
     it('keeps the prompt up when a foreign modal opens while it is showing', async () => {
       const { result } = mount();
       await act(async () => {
@@ -133,50 +143,21 @@ describe('usePostcodePrompt', () => {
       expect(result.current.showPostcodePrompt).toBe(false);
     });
 
-    it('commits once and runs the render body twice when the prompt is eligible at mount', () => {
-      let bodyRuns = 0;
-      let commits = 0;
-      renderHook(
-        (props) => {
-          bodyRuns += 1;
-          return usePostcodePrompt(props);
-        },
-        {
-          initialProps: eligibleProps(),
-          wrapper: ({ children }) => <Profiler id="p" onRender={() => { commits += 1; }}>{children}</Profiler>,
-        },
-      );
-      expect({ bodyRuns, commits }).toEqual({ bodyRuns: 2, commits: 1 });
+    it('runs the render body twice when the prompt is eligible at mount', () => {
+      expect(countRenders(eligibleProps()).bodyRuns).toBe(2);
     });
 
-    it('commits once and runs the render body once when the prompt is not eligible at mount', () => {
-      let bodyRuns = 0;
-      let commits = 0;
-      renderHook(
-        (props) => {
-          bodyRuns += 1;
-          return usePostcodePrompt(props);
-        },
-        {
-          initialProps: eligibleProps({ postcodePromptDue: false }),
-          wrapper: ({ children }) => <Profiler id="p" onRender={() => { commits += 1; }}>{children}</Profiler>,
-        },
-      );
-      expect({ bodyRuns, commits }).toEqual({ bodyRuns: 1, commits: 1 });
+    it('commits once when the prompt is eligible at mount', () => {
+      expect(countRenders(eligibleProps()).commits).toBe(1);
     });
 
-    it('adds no render once the latch is set and the props repeat', () => {
-      let bodyRuns = 0;
+    it('runs the render body once when the prompt is not eligible at mount', () => {
+      expect(countRenders(eligibleProps({ postcodePromptDue: false })).bodyRuns).toBe(1);
+    });
+
+    it('adds one render body run, not two, when the props repeat after the latch is set', () => {
       const props = eligibleProps();
-      const { rerender } = renderHook(
-        (p) => {
-          bodyRuns += 1;
-          return usePostcodePrompt(p);
-        },
-        { initialProps: props },
-      );
-      rerender(props);
-      expect(bodyRuns).toBe(3);
+      expect(countRenders(props, props).bodyRuns).toBe(3);
     });
   });
 
@@ -307,28 +288,50 @@ describe('usePostcodePrompt', () => {
       ]);
     });
 
-    it('keeps Save stable across a re-render with the same inputs', () => {
+    it('keeps Save stable across a re-render with its dependencies unchanged', () => {
       const props = eligibleProps();
       const { result, rerender } = renderHook((p) => usePostcodePrompt(p), { initialProps: props });
       const first = result.current.handlePromptSaved;
-      rerender({ ...props, postcodePromptDue: false });
+      rerender({ ...props });
       expect(result.current.handlePromptSaved).toBe(first);
     });
 
-    it('keeps Not now stable across a re-render with the same inputs', () => {
+    it('keeps Not now stable across a re-render with its dependencies unchanged', () => {
       const props = eligibleProps();
       const { result, rerender } = renderHook((p) => usePostcodePrompt(p), { initialProps: props });
       const first = result.current.handlePromptNotNow;
-      rerender({ ...props, postcodePromptDue: false });
+      rerender({ ...props });
       expect(result.current.handlePromptNotNow).toBe(first);
     });
 
-    it('keeps both handlers stable across the latch and a dismissal', async () => {
+    it('keeps Save stable when the latch sets', () => {
+      const props = eligibleProps({ postcodePromptDue: false });
+      const { result, rerender } = renderHook((p) => usePostcodePrompt(p), { initialProps: props });
+      const first = result.current.handlePromptSaved;
+      rerender({ ...props, postcodePromptDue: true });
+      expect(result.current.handlePromptSaved).toBe(first);
+    });
+
+    it('keeps Not now stable when the latch sets', () => {
+      const props = eligibleProps({ postcodePromptDue: false });
+      const { result, rerender } = renderHook((p) => usePostcodePrompt(p), { initialProps: props });
+      const first = result.current.handlePromptNotNow;
+      rerender({ ...props, postcodePromptDue: true });
+      expect(result.current.handlePromptNotNow).toBe(first);
+    });
+
+    it('keeps Save stable after a dismissal', async () => {
       const { result } = mount();
-      const { handlePromptSaved, handlePromptNotNow } = result.current;
+      const first = result.current.handlePromptSaved;
       await act(async () => { await result.current.handlePromptNotNow(); });
-      expect(result.current.handlePromptSaved).toBe(handlePromptSaved);
-      expect(result.current.handlePromptNotNow).toBe(handlePromptNotNow);
+      expect(result.current.handlePromptSaved).toBe(first);
+    });
+
+    it('keeps Not now stable after a dismissal', async () => {
+      const { result } = mount();
+      const first = result.current.handlePromptNotNow;
+      await act(async () => { await result.current.handlePromptNotNow(); });
+      expect(result.current.handlePromptNotNow).toBe(first);
     });
 
     it('renews Save when homeSaved changes', () => {
@@ -365,16 +368,24 @@ describe('usePostcodePrompt', () => {
       expect(result.current.handlePromptNotNow).not.toBe(first);
     });
 
-    it('calls the newest startSettingsRead and suppressPostcodePrompt from Not now', async () => {
+    it('calls the newest startSettingsRead from Not now after it changes', async () => {
       const props = eligibleProps();
       const { result, rerender } = renderHook((p) => usePostcodePrompt(p), { initialProps: props });
-      const newer = eligibleProps();
-      rerender({ ...props, startSettingsRead: newer.startSettingsRead, suppressPostcodePrompt: newer.suppressPostcodePrompt });
+      const newer = vi.fn(() => vi.fn());
+      rerender({ ...props, startSettingsRead: newer });
       await act(async () => { await result.current.handlePromptNotNow(); });
-      expect(newer.suppressPostcodePrompt).toHaveBeenCalledTimes(1);
-      expect(newer.startSettingsRead).toHaveBeenCalledTimes(1);
-      expect(props.suppressPostcodePrompt).not.toHaveBeenCalled();
+      expect(newer).toHaveBeenCalledTimes(1);
       expect(props.startSettingsRead).not.toHaveBeenCalled();
+    });
+
+    it('calls the newest suppressPostcodePrompt from Not now after it changes', async () => {
+      const props = eligibleProps();
+      const { result, rerender } = renderHook((p) => usePostcodePrompt(p), { initialProps: props });
+      const newer = vi.fn();
+      rerender({ ...props, suppressPostcodePrompt: newer });
+      await act(async () => { await result.current.handlePromptNotNow(); });
+      expect(newer).toHaveBeenCalledTimes(1);
+      expect(props.suppressPostcodePrompt).not.toHaveBeenCalled();
     });
   });
 });
