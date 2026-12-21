@@ -436,6 +436,7 @@ public final class PlanWindowProjector {
         List<Draft> eligible = drafts.stream()
                 .filter(d -> d.candidate() != null)
                 .filter(d -> rendered.contains(d.key()))
+                .filter(d -> AlsoGoodFloor.clearsMinimum(d.averageRating()))
                 .sorted(BY_PICK_RANK)
                 .toList();
         if (eligible.isEmpty()) {

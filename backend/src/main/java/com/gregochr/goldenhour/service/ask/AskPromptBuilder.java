@@ -29,9 +29,24 @@ public class AskPromptBuilder {
      */
     private static final DateTimeFormatter DAY_MONTH = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH);
 
-    /** Told to an anchored Ready question whose every covered window is a stay-home one (B9). */
+    /** Told to an anchored Ready question whose every covered window is a stay-home one, one with a pick (B9). */
     static final String STAY_HOME_LINE = "Every window this question covers is a stay-home one: open the summary "
             + "by saying so, then name the forecast's pick, and any places worth going to as exceptions.";
+
+    /** The B9 line for a stay-home question the forecast has no pick among, though a game-on place exists. */
+    static final String STAY_HOME_NO_PICK_LINE = "Every window this question covers is a stay-home one and the "
+            + "forecast has no pick among them: open the summary by saying so, then give the places worth going to "
+            + "as the picks, as exceptions. An answer with no pick is not shown.";
+
+    /** Which stay-home line, if any, an anchored Ready question is told (B9). */
+    public enum StayHome {
+        /** No line. */
+        NONE,
+        /** {@link #STAY_HOME_LINE}: the covered windows are stay-home ones and one carries the Best Bet. */
+        WITH_PICK,
+        /** {@link #STAY_HOME_NO_PICK_LINE}: they are stay-home ones and none carries the Best Bet. */
+        WITHOUT_PICK
+    }
 
     /**
      * Told to a "Sunrise or sunset?" Ready question that must carry picks: a pick question with no pick is
@@ -152,7 +167,7 @@ public class AskPromptBuilder {
             (marginal is one place's 3★), quoting the figures as returned ("of 180 rated places, 2 are \
             4★"), and name the exceptions as exceptions, with their region. \
             When every window the question is about is a stay-home one, the summary's first sentence says so, \
-            and the forecast's pick follows as the first exception. A \
+            and the forecast's pick, if it has one, follows as the first exception. A \
             window that is broadly worth going is one to get excited about: say so and give picks. A \
             window whose regions were all ruled out by the weather is poor everywhere: say so. A \
             window whose regions are mostly not scored or thin is mostly unlooked-at: say that, never \
@@ -356,8 +371,10 @@ public class AskPromptBuilder {
         appendScope(sb, request.scope());
         appendCoveredWindows(sb, request.coveredWindowIds());
         appendEmptyDays(sb, request.emptyDates());
-        if (request.allStayHome()) {
+        if (request.stayHome() == StayHome.WITH_PICK) {
             sb.append(STAY_HOME_LINE).append('\n');
+        } else if (request.stayHome() == StayHome.WITHOUT_PICK) {
+            sb.append(STAY_HOME_NO_PICK_LINE).append('\n');
         }
         if (request.comparisonPicks()) {
             sb.append(COMPARISON_PICKS_LINE).append('\n');
@@ -463,20 +480,22 @@ public class AskPromptBuilder {
      * @param emptyDates    the covered dates with no place rated 4★ or better in scope, and mostly scored, the
      *                      BEST BET's date left out, so a Ready answer says so for each (ask regression triage,
      *                      B2); empty for a typed question; null reads as empty
-     * @param allStayHome   whether every covered window is a stay-home one and the forecast has a pick, which tells
-     *                      an anchored Ready question to open its summary by saying so (ask regression triage, B9)
+     * @param stayHome      which stay-home line an anchored Ready question whose every covered window is a
+     *                      stay-home one is told, which opens its summary by saying so (ask regression triage, B9);
+     *                      null reads as {@link StayHome#NONE}
      * @param comparisonPicks whether this is a "Sunrise or sunset?" Ready question that must carry picks (a
      *                      4★-or-better place stands on the two windows), which asks the model for them
      */
     public record SystemPromptRequest(LocalDate today, AskScope scope, AskSnapshot.Window contextWindow,
             AskSnapshot.Night contextNight, LocalDate tonight, boolean hasUser, boolean hasThread,
             List<String> coveredWindowIds, boolean warningsInForce, List<LocalDate> emptyDates,
-            boolean allStayHome, boolean comparisonPicks) {
+            StayHome stayHome, boolean comparisonPicks) {
 
         /** Reads a null list as an empty one, as the prompt always has. */
         public SystemPromptRequest {
             coveredWindowIds = coveredWindowIds == null ? List.of() : coveredWindowIds;
             emptyDates = emptyDates == null ? List.of() : emptyDates;
+            stayHome = stayHome == null ? StayHome.NONE : stayHome;
         }
 
         /**
@@ -490,7 +509,7 @@ public class AskPromptBuilder {
          */
         public static SystemPromptRequest of(LocalDate today, AskScope scope, boolean hasUser) {
             return new SystemPromptRequest(today, scope, null, null, null, hasUser, false, List.of(), false,
-                    List.of(), false, false);
+                    List.of(), StayHome.NONE, false);
         }
 
         /**
@@ -501,7 +520,7 @@ public class AskPromptBuilder {
          */
         public SystemPromptRequest withContextWindow(AskSnapshot.Window window) {
             return new SystemPromptRequest(today, scope, window, contextNight, tonight, hasUser, hasThread,
-                    coveredWindowIds, warningsInForce, emptyDates, allStayHome, comparisonPicks);
+                    coveredWindowIds, warningsInForce, emptyDates, stayHome, comparisonPicks);
         }
 
         /**
@@ -513,7 +532,7 @@ public class AskPromptBuilder {
          */
         public SystemPromptRequest withContextNight(AskSnapshot.Night night, LocalDate tonightDate) {
             return new SystemPromptRequest(today, scope, contextWindow, night, tonightDate, hasUser, hasThread,
-                    coveredWindowIds, warningsInForce, emptyDates, allStayHome, comparisonPicks);
+                    coveredWindowIds, warningsInForce, emptyDates, stayHome, comparisonPicks);
         }
 
         /**
@@ -524,7 +543,7 @@ public class AskPromptBuilder {
          */
         public SystemPromptRequest withThread(boolean thread) {
             return new SystemPromptRequest(today, scope, contextWindow, contextNight, tonight, hasUser, thread,
-                    coveredWindowIds, warningsInForce, emptyDates, allStayHome, comparisonPicks);
+                    coveredWindowIds, warningsInForce, emptyDates, stayHome, comparisonPicks);
         }
 
         /**
@@ -535,7 +554,7 @@ public class AskPromptBuilder {
          */
         public SystemPromptRequest covering(List<String> windowIds) {
             return new SystemPromptRequest(today, scope, contextWindow, contextNight, tonight, hasUser, hasThread,
-                    windowIds, warningsInForce, emptyDates, allStayHome, comparisonPicks);
+                    windowIds, warningsInForce, emptyDates, stayHome, comparisonPicks);
         }
 
         /**
@@ -546,7 +565,7 @@ public class AskPromptBuilder {
          */
         public SystemPromptRequest withWarningsInForce(boolean inForce) {
             return new SystemPromptRequest(today, scope, contextWindow, contextNight, tonight, hasUser, hasThread,
-                    coveredWindowIds, inForce, emptyDates, allStayHome, comparisonPicks);
+                    coveredWindowIds, inForce, emptyDates, stayHome, comparisonPicks);
         }
 
         /**
@@ -557,18 +576,18 @@ public class AskPromptBuilder {
          */
         public SystemPromptRequest withEmptyDates(List<LocalDate> dates) {
             return new SystemPromptRequest(today, scope, contextWindow, contextNight, tonight, hasUser, hasThread,
-                    coveredWindowIds, warningsInForce, dates, allStayHome, comparisonPicks);
+                    coveredWindowIds, warningsInForce, dates, stayHome, comparisonPicks);
         }
 
         /**
-         * This request with or without the stay-home line.
+         * This request with the given stay-home line, or none.
          *
-         * @param stayHome whether every covered window is a stay-home one and the forecast has a pick
+         * @param line which stay-home line to add
          * @return the copy
          */
-        public SystemPromptRequest withAllStayHome(boolean stayHome) {
+        public SystemPromptRequest withStayHome(StayHome line) {
             return new SystemPromptRequest(today, scope, contextWindow, contextNight, tonight, hasUser, hasThread,
-                    coveredWindowIds, warningsInForce, emptyDates, stayHome, comparisonPicks);
+                    coveredWindowIds, warningsInForce, emptyDates, line, comparisonPicks);
         }
 
         /**
@@ -579,7 +598,7 @@ public class AskPromptBuilder {
          */
         public SystemPromptRequest withComparisonPicks(boolean picks) {
             return new SystemPromptRequest(today, scope, contextWindow, contextNight, tonight, hasUser, hasThread,
-                    coveredWindowIds, warningsInForce, emptyDates, allStayHome, picks);
+                    coveredWindowIds, warningsInForce, emptyDates, stayHome, picks);
         }
     }
 

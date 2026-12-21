@@ -1865,6 +1865,10 @@ class ClaudeAskEngineTest {
                 AskFixtures.sunsetDay(TODAY.plusDays(1), null, tomorrowAll)), List.of()));
     }
 
+    private static final String NO_PICK_LINE = "Every window this question covers is a stay-home one and the "
+            + "forecast has no pick among them: open the summary by saying so, then give the places worth going to "
+            + "as the picks, as exceptions. An answer with no pick is not shown.";
+
     private static BriefingWindow.Pick bestPick() {
         return AskFixtures.pick(BriefingWindow.PickKind.BEST, "Northumberland", "A", 1L);
     }
@@ -2023,11 +2027,36 @@ class ClaudeAskEngineTest {
     }
 
     @Test
-    @DisplayName("B9: no BEST pick in the covered set adds no line")
-    void noBestPickAddsNoLine() {
+    @DisplayName("B9: no BEST pick in the covered set but a game-on place: the no-pick line, never the one that "
+            + "names the forecast's pick")
+    void noBestPickAddsTheNoPickLine() {
         assertThat(readyPrompt(ReadyQuestion.BEST_WEEKEND, twoDays(null,
                 stayHomeRegion("Northumberland", 100, 1), stayHomeRegion("Teesdale", 300, 1))))
-                .doesNotContain(STAY_HOME_LINE);
+                .contains(NO_PICK_LINE)
+                .doesNotContain("name the forecast's pick");
+    }
+
+    @Test
+    @DisplayName("B9: a BEST pick on a window the question does not cover still gives the no-pick line")
+    void bestOutsideTheCoveredWindowsAddsTheNoPickLine() {
+        AskSnapshot snapshot = AskFixtures.snapshotOf(AskFixtures.briefing(List.of(
+                AskFixtures.sunsetDay(TODAY, null, stayHomeRegion("Northumberland", 100, 1)),
+                AskFixtures.sunsetDay(TODAY.plusDays(1), null, stayHomeRegion("Teesdale", 300, 1)),
+                AskFixtures.sunsetDay(TODAY.plusDays(2), bestPick(), stayHomeRegion("Cumbria", 500, 1))),
+                List.of()));
+
+        assertThat(readyPrompt(ReadyQuestion.BEST_WEEKEND, snapshot)).contains(NO_PICK_LINE);
+    }
+
+    @Test
+    @DisplayName("B9: no BEST pick and the only game-on place held back by the sample gate: a no-pick answer may "
+            + "stand, so no line")
+    void noBestPickAndNothingPickableAddsNoLine() {
+        AskSnapshot snapshot = twoDays(null,
+                AskFixtures.bandedRegion("Northumberland", false, 100, 0, 39, 0, 1),
+                stayHomeRegion("Teesdale", 300, 0));
+
+        assertThat(readyPrompt(ReadyQuestion.BEST_WEEKEND, snapshot)).doesNotContain(STAY_HOME_LINE);
     }
 
     @Test

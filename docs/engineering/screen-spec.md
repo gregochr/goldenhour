@@ -93,7 +93,7 @@ Each D below is one change. Files are starting points; the planner confirms them
 - **The jump button:** `Further ahead ↓` shows the watched count (and the NEW badge rules as today).
 
 ### 6.3 D3: the week's best in the heading
-- `This week — <window>, <spot> <n>★ →` (the window's own name from the day-names formatter: "Tonight sunset", "Tomorrow sunrise", "Thu 17 sunset"; the words "best this week" are in the screen-reader text only), from the served Best bet (no derivation); it opens that map view. With no Best bet: `This week` alone. Lite: the Best bet as Lite already sees it.
+- `This week — <window>, <spot> <n>★ →` (the window's own name from the day-names formatter: "Tonight sunset", "Tomorrow sunrise", "Thu 17 sunset"; the words "best this week" are in the screen-reader text only), from the served Best bet (no derivation); it opens that map view. A Best bet needs a region average of at least 3.0 (owner, 2026-12-21; the server applies it). With no Best bet: `This week` alone. Lite: the Best bet as Lite already sees it.
 - Delete the separate **"The days ahead"** heading (`WindowFirstHeatStrip` `wf-hstrip-k`) and the `· forecast` suffix. The help `?` that sat on it moves next to the This week heading.
 
 ### 6.4 D4: the map view's light lives in its pull-down; the motion

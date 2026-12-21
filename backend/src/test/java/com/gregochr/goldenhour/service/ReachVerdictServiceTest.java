@@ -399,15 +399,24 @@ class ReachVerdictServiceTest {
     @Test
     @DisplayName("a verdict the pruning changes drops the region's gloss, so no pick is crowned on it")
     void changedVerdictDropsThePick() {
-        DailyBriefingResponse served = served(ratings());
+        // The near Lakes places are 3-star here, so the pruned mean (3.0) clears the pick minimum and only the
+        // dropped gloss can refuse the pick.
+        Map<String, BriefingEvaluationResult> results = ratings();
+        for (long id = 101; id <= 106; id++) {
+            results.put("Place " + id, rating(id, 3));
+        }
+        DailyBriefingResponse served = served(results);
         home(served, reach(20, 120, 60, DriveStatus.MEASURED));
 
         ReachVerdictResponse response = service.compute(auth, null);
 
-        // At 45 the Lakes (Worth it as served) is Poor over its near places: its prose no longer fits.
+        // At 45 the Lakes (Worth it as served) is Maybe over its near places: its prose no longer fits.
         for (BriefingDay day : served.days()) {
             for (BriefingEventSummary summary : day.eventSummaries()) {
-                assertThat(window(response, 45, day.date(), summary.targetType()).pick()).isNull();
+                ReachVerdictResponse.Window at45 = window(response, 45, day.date(), summary.targetType());
+                assertThat(at45.meanRating()).isEqualTo(3.0);
+                assertThat(at45.displayVerdict()).isEqualTo(DisplayVerdict.MAYBE);
+                assertThat(at45.pick()).isNull();
             }
         }
     }
