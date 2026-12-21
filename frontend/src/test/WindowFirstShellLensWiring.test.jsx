@@ -6,9 +6,12 @@ import {
 } from 'vitest';
 
 /**
- * What the shell hands its lens (plan W6): each input of the lens hooks and each prop of the lens bar, read back through
- * the rendered page so a dropped or swapped one at the shell's call sites shows. The bar's own behaviour is
- * `WindowFirstLensBar.test.jsx`; this is only the wiring, at the phone arm where the bar draws its popovers.
+ * What the shell hands its lens (plan W6), read back through the rendered page so a dropped or swapped argument shows.
+ * With `WindowFirstShellSticky`, `…LensPastWeek` and `…LensConflict`, a mutation at every call site of
+ * `useShellLens`, `useShellLensPlan` and `ShellLensBar` is killed, with ONE exception: the shell's `origin` argument to
+ * `useShellLensPlan`. `buildPlanConflict` reads it only when no wider reach tier exists, a branch the real data never
+ * reaches (an unlimited tier always helps), so no away verdict can be rendered through the shell. `useShellLensPlan.test.jsx`
+ * pins that argument against a spy. The phone arm is used because the bar draws its popovers there.
  */
 const TODAY = '2026-08-08';
 let mockIsMobile = false;
@@ -74,6 +77,29 @@ describe('WindowFirstShell, the lens popover state', () => {
   });
 });
 
+describe('WindowFirstShell, the rating lens the bar draws', () => {
+  const floor4 = () => {
+    const ctx = lensShellCtx(TODAY);
+    ctx.ratingLens = {
+      floor: { id: '4', min: 4, label: '4★+' }, floorId: '4', minRating: 4, selectFloor: vi.fn(),
+    };
+    return ctx;
+  };
+
+  it('shows the real rating floor on the Rated button', () => {
+    show(floor4());
+    expect(screen.getByRole('button', { name: /^Rated 4\s*stars\+$|^Rated 4★\+$/ })).toBeInTheDocument();
+  });
+
+  it('selects a chosen floor on the rating lens', () => {
+    const ctx = floor4();
+    show(ctx);
+    fireEvent.click(screen.getByRole('button', { name: /^Rated / }));
+    fireEvent.click(screen.getByRole('button', { name: /^3/ }));
+    expect(ctx.ratingLens.selectFloor).toHaveBeenCalledWith('3');
+  });
+});
+
 describe('WindowFirstShell, the reach flag the plan conflict reads', () => {
   it('says the best is in reach when drive times were measured', () => {
     show(floorShut(true));
@@ -100,6 +126,33 @@ describe('WindowFirstShell, the phone arm the past-week guess reads', () => {
   });
 });
 
+describe('WindowFirstShell, the popover when the lens is scrolled past', () => {
+  const pastWeek = (top) => act(() => {
+    observerOf('this-week').callback([{
+      isIntersecting: false, boundingClientRect: { top, bottom: top + 1496 }, rootBounds: { top: 0 },
+    }]);
+  });
+
+  it('closes the Drive popover once This week is behind the reader', () => {
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'Drive 45 min' }));
+    pastWeek(-1500);
+    expect(screen.queryByTestId('window-first-lens-tiers-pop')).toBeNull();
+  });
+
+  it('leaves the Drive popover closed when the reader scrolls back up', () => {
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'Drive 45 min' }));
+    pastWeek(-1500);
+    act(() => {
+      observerOf('this-week').callback([{
+        isIntersecting: true, boundingClientRect: { top: -300, bottom: 1200 }, rootBounds: { top: 0 },
+      }]);
+    });
+    expect(screen.queryByTestId('window-first-lens-tiers-pop')).toBeNull();
+  });
+});
+
 describe('WindowFirstShell, a keyboard focus in the lens', () => {
   it('holds the lens drawn while the This week section is scrolled past', () => {
     mockIsMobile = false;
@@ -108,7 +161,7 @@ describe('WindowFirstShell, a keyboard focus in the lens', () => {
       return Element.prototype.webkitMatchesSelector.call(this, selector);
     });
     show();
-    act(() => screen.getByTestId('window-first-lens').querySelector('button').focus());
+    act(() => screen.getByRole('button', { name: '45 min' }).focus());
     act(() => {
       observerOf('this-week').callback([{
         isIntersecting: false, boundingClientRect: { top: -1500, bottom: -4 }, rootBounds: { top: 0 },

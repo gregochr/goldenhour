@@ -19,7 +19,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('useShellLens', () => {
   it('hands back a callback ref for the sentinel', () => {
     const { result } = renderHook(() => useShellLens());
-    expect(typeof result.current.lensSentinelRef).toBe('function');
+    expect(result.current.lensSentinelRef).toBeInstanceOf(Function);
   });
 
   it('starts unstuck', () => {
@@ -46,12 +46,19 @@ describe('useShellLens', () => {
     expect(result.current.weekNode).toBeNull();
   });
 
-  it('keeps the sentinel ref and the node setter across renders', () => {
+  it('keeps the sentinel ref across renders', () => {
     const { result, rerender } = renderHook(() => useShellLens());
-    const { lensSentinelRef, setWeekNode } = result.current;
+    const { lensSentinelRef } = result.current;
     act(() => result.current.setWeekNode(document.createElement('section')));
     rerender();
     expect(result.current.lensSentinelRef).toBe(lensSentinelRef);
+  });
+
+  it('keeps the node setter across renders', () => {
+    const { result, rerender } = renderHook(() => useShellLens());
+    const { setWeekNode } = result.current;
+    act(() => result.current.setWeekNode(document.createElement('section')));
+    rerender();
     expect(result.current.setWeekNode).toBe(setWeekNode);
   });
 

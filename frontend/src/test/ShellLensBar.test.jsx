@@ -46,9 +46,13 @@ const expectNeitherPiece = () => {
 beforeEach(() => { barProps.calls = []; });
 
 describe('ShellLensBar mounting', () => {
-  it('draws the sentinel and the bar when both lenses exist and Operations is closed', () => {
+  it('draws the sentinel when both lenses exist and Operations is closed', () => {
     draw();
     expect(screen.getByTestId('window-first-lens-sentinel')).toBeInTheDocument();
+  });
+
+  it('draws the bar when both lenses exist, with Operations closed', () => {
+    draw();
     expect(screen.getByTestId('bar-stub')).toBeInTheDocument();
   });
 
@@ -69,13 +73,24 @@ describe('ShellLensBar mounting', () => {
 });
 
 describe('ShellLensBar sentinel', () => {
-  it('is an empty 1px marker the accessibility tree skips', () => {
+  it('is a div', () => {
     draw();
-    const sentinel = screen.getByTestId('window-first-lens-sentinel');
-    expect(sentinel.tagName).toBe('DIV');
-    expect(sentinel).toHaveAttribute('aria-hidden', 'true');
-    expect(sentinel).toHaveClass('wf-lens-sentinel');
-    expect(sentinel).toBeEmptyDOMElement();
+    expect(screen.getByTestId('window-first-lens-sentinel').tagName).toBe('DIV');
+  });
+
+  it('is hidden from the accessibility tree', () => {
+    draw();
+    expect(screen.getByTestId('window-first-lens-sentinel')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('carries the sentinel class', () => {
+    draw();
+    expect(screen.getByTestId('window-first-lens-sentinel')).toHaveClass('wf-lens-sentinel');
+  });
+
+  it('is empty', () => {
+    draw();
+    expect(screen.getByTestId('window-first-lens-sentinel')).toBeEmptyDOMElement();
   });
 
   it('hands its node to the sentinel ref', () => {
@@ -109,11 +124,21 @@ describe('ShellLensBar props for the bar', () => {
   });
 
   it.each([
-    ['stuck', { stuck: true }, true],
-    ['stuck', { stuck: false }, false],
-    ['hidden', { past: { hidden: true, attachLens: ATTACH_LENS, focusProps: FOCUS_PROPS } }, true],
-    ['hidden', { past: { hidden: false, attachLens: ATTACH_LENS, focusProps: FOCUS_PROPS } }, false],
-  ])('passes %s as %s', (key, overrides, expected) => {
+    { name: 'stuck true', key: 'stuck', overrides: { stuck: true }, expected: true },
+    { name: 'stuck false', key: 'stuck', overrides: { stuck: false }, expected: false },
+    {
+      name: 'past-week hidden true',
+      key: 'hidden',
+      overrides: { past: { hidden: true, attachLens: ATTACH_LENS, focusProps: FOCUS_PROPS } },
+      expected: true,
+    },
+    {
+      name: 'past-week hidden false',
+      key: 'hidden',
+      overrides: { past: { hidden: false, attachLens: ATTACH_LENS, focusProps: FOCUS_PROPS } },
+      expected: false,
+    },
+  ])('passes $name', ({ key, overrides, expected }) => {
     draw(overrides);
     expect(lastBarProps()[key]).toBe(expected);
   });

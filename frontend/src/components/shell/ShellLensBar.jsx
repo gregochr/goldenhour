@@ -70,10 +70,21 @@ ShellLensBar.propTypes = {
   past: PropTypes.shape({
     hidden: PropTypes.bool,
     attachLens: PropTypes.func,
-    focusProps: PropTypes.shape({}),
+    focusProps: PropTypes.shape({ onFocus: PropTypes.func, onBlur: PropTypes.func }),
   }).isRequired,
   origin: PropTypes.shape({ baseName: PropTypes.string }),
-  conflict: PropTypes.shape({ line: PropTypes.shape({}) }),
+  conflict: PropTypes.shape({
+    line: PropTypes.shape({
+      lead: PropTypes.string.isRequired,
+      text: PropTypes.string.isRequired,
+      action: PropTypes.shape({
+        kind: PropTypes.string.isRequired,
+        id: PropTypes.string.isRequired,
+        label: PropTypes.string.isRequired,
+      }),
+      announce: PropTypes.string.isRequired,
+    }),
+  }),
   onVerdictAction: PropTypes.func.isRequired,
   popover: PropTypes.oneOf(['drive', 'rating']),
   onPopoverChange: PropTypes.func.isRequired,

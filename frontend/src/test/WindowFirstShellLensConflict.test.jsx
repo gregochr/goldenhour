@@ -44,6 +44,13 @@ const ratingShut = () => {
 
 let frames;
 
+/** Nodes a test puts on the page; removed after each test, pass or fail. */
+const attached = [];
+const attach = (...nodes) => {
+  document.body.append(...nodes);
+  attached.push(...nodes);
+};
+
 beforeEach(() => {
   localStorage.clear();
   stubLensObservers([]);
@@ -53,6 +60,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  attached.splice(0).forEach((node) => node.remove());
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -122,12 +130,10 @@ describe('WindowFirstShell, the plan-conflict verdict action', () => {
     card1.setAttribute('data-testid', 'wf-heat-card-button');
     const card2 = document.createElement('button');
     card2.setAttribute('data-testid', 'wf-heat-card-button');
-    document.body.append(card1, card2);
+    attach(card1, card2);
     press();
     runFrames();
     expect(document.activeElement).toBe(card1);
-    card1.remove();
-    card2.remove();
   });
 
   it('falls back to the verdict button when no heat card button is drawn', () => {

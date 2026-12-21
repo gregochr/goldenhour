@@ -46,13 +46,24 @@ const run = (inputs) => renderHook((q) => useShellLensPlan(q), { initialProps: i
 
 let frames;
 
+/** Nodes a test puts on the page; removed after each test, pass or fail. */
+const attached = [];
+const attach = (...nodes) => {
+  document.body.append(...nodes);
+  attached.push(...nodes);
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
+  useLensPastWeek.mockReturnValue({ hidden: false, attachLens: null });
   frames = [];
   vi.stubGlobal('requestAnimationFrame', (callback) => frames.push(callback));
 });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  attached.splice(0).forEach((node) => node.remove());
+  vi.unstubAllGlobals();
+});
 
 describe('useShellLensPlan conflict', () => {
   it('is null with no cards', () => {
@@ -235,10 +246,9 @@ describe('useShellLensPlan past-week state', () => {
   it('focuses the Further ahead heading when the lens hides', () => {
     const heading = document.createElement('h2');
     heading.id = 'wf-further-ahead-h';
-    document.body.append(heading);
+    attach(heading);
     run(base());
     expect(useLensPastWeek.mock.calls[0][0].getFocusTarget()).toBe(heading);
-    heading.remove();
   });
 
   it('finds no focus target while the heading is not drawn', () => {
@@ -281,7 +291,6 @@ describe('useShellLensPlan reserve', () => {
     useLensPastWeek.mockReturnValue({ hidden: true });
     run({ ...base(), windowCards: [OPEN_CARD] });
     expect(useLensReserve.mock.calls[0][1]).toEqual({ hidden: true });
-    useLensPastWeek.mockReturnValue({ hidden: false, attachLens: null });
   });
 });
 
@@ -347,12 +356,10 @@ describe('useShellLensPlan applyConflictAction', () => {
     card.dataset.testid = 'wf-heat-card-button';
     const verdict = document.createElement('button');
     verdict.dataset.testid = 'window-first-lens-verdict-act';
-    document.body.append(verdict, card);
+    attach(verdict, card);
     run(base()).result.current.applyConflictAction({ kind: 'reach', id: '150' });
     frames[0]();
     expect(document.activeElement).toBe(card);
-    card.remove();
-    verdict.remove();
   });
 
   it('falls back to the verdict button', () => {
@@ -361,23 +368,20 @@ describe('useShellLensPlan applyConflictAction', () => {
     const readout = document.createElement('span');
     readout.dataset.testid = 'window-first-lens-readout';
     readout.tabIndex = -1;
-    document.body.append(readout, verdict);
+    attach(readout, verdict);
     run(base()).result.current.applyConflictAction({ kind: 'reach', id: '150' });
     frames[0]();
     expect(document.activeElement).toBe(verdict);
-    readout.remove();
-    verdict.remove();
   });
 
   it('falls back to the readout last', () => {
     const readout = document.createElement('span');
     readout.dataset.testid = 'window-first-lens-readout';
     readout.tabIndex = -1;
-    document.body.append(readout);
+    attach(readout);
     run(base()).result.current.applyConflictAction({ kind: 'reach', id: '150' });
     frames[0]();
     expect(document.activeElement).toBe(readout);
-    readout.remove();
   });
 
   it('is a new function every render', () => {
