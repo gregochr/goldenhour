@@ -27,6 +27,7 @@ import useOperationsRoute from './hooks/useOperationsRoute.js';
 import { appNow } from './utils/rewind.js';
 import { lastPlanDateStr } from './utils/comingUpHandoff.js';
 import { useRewind } from './hooks/useRewind.js';
+import { useAuthLinkTokens } from './hooks/useAuthLinkTokens.js';
 import { setRewind } from './utils/rewind.js';
 import { clearForecastDetailCache } from './api/forecastApi.js';
 import RewindPill from './components/RewindPill.jsx';
@@ -38,8 +39,6 @@ import { WindowFirstBriefingProvider, useWindowFirstBriefing } from './context/W
 import { AskProvider } from './context/AskContext.jsx';
 import { GuideProvider } from './context/GuideContext.jsx';
 import { FavouritesProvider } from './context/FavouritesContext.jsx';
-import { takeLinkToken } from './utils/oneTimeLinkToken.js';
-import { takeInviteToken } from './utils/inviteLinkToken.js';
 import ChunkErrorBoundary from './components/shared/ChunkErrorBoundary.jsx';
 import { loadSettingsModal, warmSettingsModal } from './utils/settingsModalChunk.js';
 import SettingsFallback from './components/SettingsFallback.jsx';
@@ -106,56 +105,16 @@ function ViewFallback() {
  * Auth gate — renders {@link LoginPage} when no token is present,
  * or the main app otherwise. This keeps hooks out of the unauthenticated path.
  *
- * <p>Two emailed links arrive here with a one-time token (read, and stripped from the address,
- * once per page load by {@code takeLinkToken}), and they must not share state. A link
- * on {@code /reset} is a password reset ({@code resetToken}); a token on any other path
- * ({@code /verify}, or the legacy {@code /}) is an email verification ({@code verifyToken}). The
- * reset page is chosen BEFORE the token test, so a reader already signed in on this browser — the
- * usual case, the link is opened on the phone the account lives on — still gets it. The cleanup
- * effect below belongs to the verification token alone: the reset page clears its own token and
- * the URL itself, because an effect that cleared both whenever a stored token coexists with a URL
- * token would unmount the reset page before the reader could submit.
+ * <p>The emailed-link tokens (password reset, email verification, waitlist invitation) and the effects
+ * that clear them once signed in live in {@code useAuthLinkTokens}; this component only routes on them.
  */
 function AuthGate() {
   const { token, mustChangePassword, registrationPending } = useAuth();
   const [showRegister, setShowRegister] = useState(false);
   const [showForgot, setShowForgot] = useState(false);
-
-  // /reset#token= is a reset link (the query form, `?token=`, is still read for links mailed
-  // before the fragment form); read once, from the pathname it was opened on.
-  const [resetToken, setResetToken] = useState(() => (
-    window.location.pathname === '/reset' ? takeLinkToken() : null
-  ));
-
-  // Any other path with a token (the /verify#token= link, the older /verify?token= form, or the
-  // legacy /?token=) is email verification; cleared once consumed.
-  const [verifyToken, setVerifyToken] = useState(() => (
-    window.location.pathname === '/reset' ? null : takeLinkToken()
-  ));
-
-  // A waitlist invitation (`/register#invite=`, lifted from the address once per page load) opens the
-  // registration form with the token. A signed-in browser ignores it (cleared below).
-  const [inviteToken, setInviteToken] = useState(() => takeInviteToken());
-
-  // Once authenticated, clear any leftover verify token from URL and state.
-  // RegisterPage unmounts before its own cleanup can run, so we handle it here.
-  useEffect(() => {
-    if (token && verifyToken) {
-      window.history.replaceState({}, '', '/');
-      // One-time cleanup coupled to the history side effect above: clear the
-      // consumed verify token so RegisterPage stops rendering in verify mode.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setVerifyToken(null);
-    }
-  }, [token, verifyToken]);
-
-  useEffect(() => {
-    if (token && inviteToken) {
-      // An invitation is for a signed-out reader: once a session exists it must not resurface at sign-out.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setInviteToken(null);
-    }
-  }, [token, inviteToken]);
+  const {
+    resetToken, setResetToken, verifyToken, setVerifyToken, inviteToken, setInviteToken,
+  } = useAuthLinkTokens(token);
 
   if (resetToken) {
     return (
@@ -183,7 +142,7 @@ function AuthGate() {
   // gate would swap to the app the moment the token appeared (login-registration plan §2 #2). Both
   // tests need it — the first to enter this branch, the second to pick the SAME `<RegisterPage>`
   // element (same type, same position, no key) so React keeps its instance and its `step` state
-  // when `verifyToken` has been cleared by the effect above.
+  // when `verifyToken` has been cleared by the effect in `useAuthLinkTokens`.
   if (!token || registrationPending) {
     // If there's a verification token in the URL, show RegisterPage in verify mode
     if (verifyToken || registrationPending) {
