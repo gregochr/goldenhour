@@ -44,7 +44,7 @@ import { loadMapChunk } from './utils/mapChunk.js';
 
 // Code-split the heavy subtrees so they stay out of the initial bundle: the Leaflet map stack and
 // the admin-only Manage view. They load on demand behind the Suspense boundaries. The map chunk is
-// PRELOADED on idle after first paint (`preloadMapChunk` below) for a reader with forecast data, so the
+// PRELOADED on idle after first paint (`preloadMapChunk` in `useMapDateDomain`) for a reader with forecast data, so the
 // first open of the map view is instant; the pane itself mounts on that first open
 // (`docs/engineering/one-screen-plan.md` D10).
 const WindowFirstMapPane = lazy(loadMapChunk);
@@ -484,7 +484,7 @@ function AppInner() {
         outlierKeys: doorOrTrigger.outlierKeys,
       })
       : doorOrTrigger;
-    // A night door names a night, which `App.resolveMapDate` refuses as a solar date once past -
+    // A night door names a night, which `resolveMapDate` (in `useMapDateDomain`) refuses as a solar date once past -
     // the `isNight` provenance every night selection records. Absent for
     // every solar door, so their call is unchanged.
     if (door.night) selectDate(door.date, { isNight: true });

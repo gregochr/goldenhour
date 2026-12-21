@@ -53,7 +53,7 @@ import { getAuroraNights, getAuroraStatus, getAuroraAlert } from '../api/auroraA
 import { getNlcSighting } from '../api/nlcApi.js';
 import { getSubRegions } from '../api/subRegionApi.js';
 
-/** 11:00 UK on 14 August; the sun sets at 20:15 UK, so the next event is today's sunset. */
+/** 11:00 UK on 14 August; the sun sets at 20:37 UK, so the next event is today's sunset. */
 const MIDDAY = '2026-08-14T10:00:00Z';
 /** 02:00 UK on 14 August: the night in progress began on the 13th. */
 const SMALL_HOURS = '2026-08-14T01:00:00Z';
@@ -92,11 +92,11 @@ const hideRow = (date) => ({
 
 /** The 13th (past), the 14th (today, both windows), the 15th, and the 18th (T+4, beyond This week's last day). */
 const COLOUR_FORECASTS = [
-  colourRow('2026-08-13', 'SUNSET', '19:20:00'),
+  colourRow('2026-08-13', 'SUNSET', '19:39:00'),
   colourRow('2026-08-14', 'SUNRISE', '04:30:00'),
-  colourRow('2026-08-14', 'SUNSET', '19:15:00'),
-  colourRow('2026-08-15', 'SUNSET', '19:13:00'),
-  colourRow('2026-08-18', 'SUNSET', '19:05:00'),
+  colourRow('2026-08-14', 'SUNSET', '19:37:00'),
+  colourRow('2026-08-15', 'SUNSET', '19:35:00'),
+  colourRow('2026-08-18', 'SUNSET', '19:28:00'),
 ];
 const REAL_STRONG = {
   active: true, level: 'STRONG', currentNightDate: '2026-08-13',
@@ -227,6 +227,16 @@ describe('App — the Map date domain', () => {
       expect(seen.pane.selectedDate).toBe('2026-08-15');
     });
 
+    it('is read again when the rewind moves to another instant', async () => {
+      setRewind(MIDDAY, FOCUS_ON_THE_15TH);
+      await mountApp();
+      await act(async () => { setRewind('2026-08-14T10:30:00Z', { date: '2026-08-14', eventType: 'SUNSET' }); });
+      await settle();
+      await settle();
+
+      expect(seen.pane.selectedDate).toBe('2026-08-14');
+    });
+
     it('is read once per mount, not again when the rewind keeps its instant and changes its focus', async () => {
       setRewind(MIDDAY, FOCUS_ON_THE_15TH);
       await mountApp();
@@ -263,13 +273,13 @@ describe('App — the Map date domain', () => {
     });
 
     it('hands the pane tomorrow\'s date once the afterglow has gone', async () => {
-      await mountApp({ now: '2026-08-14T20:00:00Z' });
+      await mountApp({ now: '2026-08-14T20:15:00Z' });
 
       expect(seen.pane.selectedDate).toBe('2026-08-15');
     });
 
     it('hands the pane tomorrow\'s sunrise once the afterglow has gone', async () => {
-      await mountApp({ now: '2026-08-14T20:00:00Z' });
+      await mountApp({ now: '2026-08-14T20:15:00Z' });
 
       expect(seen.pane.autoEventType).toBe('SUNRISE');
     });
@@ -364,6 +374,35 @@ describe('App — the Map date domain', () => {
       await mountApp(ALERT_ONLY);
 
       expect(typeof seen.shell.onFindOnMap).toBe('function');
+    });
+  });
+
+  describe('on an alert that offers no map', () => {
+    const SIMULATED = { now: SMALL_HOURS, rows: [], status: { ...REAL_STRONG, simulated: true } };
+    const MINOR = { now: SMALL_HOURS, rows: [], status: { ...REAL_STRONG, level: 'MINOR' } };
+
+    it('mounts no pane for a simulated alert', async () => {
+      await mountApp(SIMULATED);
+
+      expect(screen.queryByTestId('pane-stub')).toBe(null);
+    });
+
+    it('withholds Find\'s door for a simulated alert', async () => {
+      await mountApp(SIMULATED);
+
+      expect(seen.shell.onFindOnMap).toBe(undefined);
+    });
+
+    it('mounts no pane for an alert below moderate', async () => {
+      await mountApp(MINOR);
+
+      expect(screen.queryByTestId('pane-stub')).toBe(null);
+    });
+
+    it('withholds Find\'s door for an alert below moderate', async () => {
+      await mountApp(MINOR);
+
+      expect(seen.shell.onFindOnMap).toBe(undefined);
     });
   });
 

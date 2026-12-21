@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
-import { useMapDateDomain } from './useMapDateDomain.js';
+import { useMapDateDomain } from '../hooks/useMapDateDomain.js';
 import { setRewind } from '../utils/rewind.js';
 
 /**
@@ -10,12 +10,12 @@ import { setRewind } from '../utils/rewind.js';
  */
 
 const mockAurora = vi.hoisted(() => ({ status: null }));
-vi.mock('./useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: mockAurora.status }) }));
+vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: mockAurora.status }) }));
 vi.mock('../utils/mapChunk.js', () => ({ preloadMapChunk: vi.fn() }));
 
 import { preloadMapChunk } from '../utils/mapChunk.js';
 
-/** 11:00 UK on 14 August 2026: the sun sets at 20:15 UK, so the next event is today's sunset. */
+/** 11:00 UK on 14 August 2026: the sun sets at 20:37 UK, so the next event is today's sunset. */
 const MIDDAY = '2026-08-14T10:00:00Z';
 /** 02:00 UK on 14 August: the night in progress began on the 13th. */
 const SMALL_HOURS = '2026-08-14T01:00:00Z';
@@ -26,16 +26,16 @@ const REAL_STRONG = {
 
 const colour = (sunsetUtc) => ({ sunrise: null, sunset: { solarEventTime: sunsetUtc } });
 const bamburghDates = () => new Map([
-  ['2026-08-13', colour('2026-08-13T19:20:00')],
-  ['2026-08-14', colour('2026-08-14T19:15:00')],
-  ['2026-08-15', colour('2026-08-15T19:13:00')],
-  ['2026-08-18', colour('2026-08-18T19:05:00')],
+  ['2026-08-13', colour('2026-08-13T19:39:00')],
+  ['2026-08-14', colour('2026-08-14T19:37:00')],
+  ['2026-08-15', colour('2026-08-15T19:35:00')],
+  ['2026-08-18', colour('2026-08-18T19:28:00')],
 ]);
 const place = (name, forecastsByDate, over = {}) => ({
   name, enabled: true, locationType: ['SEASCAPE'], forecastsByDate, ...over,
 });
 const BAMBURGH = place('Bamburgh', bamburghDates());
-const ALNMOUTH = place('Alnmouth', new Map([['2026-08-14', colour('2026-08-14T19:16:00')]]));
+const ALNMOUTH = place('Alnmouth', new Map([['2026-08-14', colour('2026-08-14T19:38:00')]]));
 const HIDE = place('Gosforth Nature Reserve', new Map([['2026-08-14', { sunrise: null, sunset: null }]]), {
   locationType: ['WILDLIFE'],
 });
@@ -199,14 +199,14 @@ describe('useMapDateDomain — the automatic selection', () => {
   });
 
   it('is tomorrow\'s sunrise once the afterglow has gone', () => {
-    vi.setSystemTime(new Date('2026-08-14T20:00:00Z'));
+    vi.setSystemTime(new Date('2026-08-14T20:15:00Z'));
     const { result } = render();
 
     expect(result.current.autoSelection).toEqual({ date: '2026-08-15', eventType: 'SUNRISE' });
   });
 
   it('is read from the rewound clock while a rewind is set', () => {
-    setRewind('2026-08-14T20:00:00Z');
+    setRewind('2026-08-14T20:15:00Z');
     const { result } = render();
 
     expect(result.current.autoSelection).toEqual({ date: '2026-08-15', eventType: 'SUNRISE' });
@@ -219,10 +219,10 @@ describe('useMapDateDomain — the automatic selection', () => {
     expect(result.current.autoSelection).toEqual({ date: '2026-08-14', eventType: 'SUNSET' });
   });
 
-  it('is frozen while the locations stand, whatever the clock does', () => {
+  it('characterises: the pick is not recomputed while the locations stand, whatever the clock does', () => {
     const { result, rerender } = render();
     const before = result.current.autoSelection;
-    vi.setSystemTime(new Date('2026-08-14T20:00:00Z'));
+    vi.setSystemTime(new Date('2026-08-14T20:15:00Z'));
     rerender({ ...FRESH });
 
     expect(result.current.autoSelection).toBe(before);
@@ -343,7 +343,7 @@ describe('useMapDateDomain — the selection', () => {
     expect(result.current.effectiveDate).toBe('2026-08-14');
   });
 
-  it('keeps one writer for good', () => {
+  it('keeps the same selectDate across re-renders with new props', () => {
     const { result, rerender } = render();
     const before = result.current.selectDate;
     rerender({ ...FRESH, role: 'ADMIN', locations: [BAMBURGH, ALNMOUTH] });
@@ -394,10 +394,18 @@ describe('useMapDateDomain — the selection', () => {
 
     expect(result.current.effectiveDate).toBe('2026-08-14');
   });
-
 });
 
 describe('useMapDateDomain — the date the pane is handed', () => {
+  it('falls back to today when a selected night has ended', () => {
+    const { result, rerender } = renderInSmallHours();
+    act(() => { result.current.selectDate('2026-08-13', { isNight: true }); });
+    vi.setSystemTime(new Date('2026-08-14T05:00:00Z'));
+    rerender({ ...FRESH });
+
+    expect(result.current.effectiveDate).toBe('2026-08-14');
+  });
+
   it('refuses a past date the rewind seeded, which names no night', () => {
     const focus = { date: '2026-08-13', eventType: 'SUNSET' };
     const { result } = renderInSmallHours({ rewind: { to: SMALL_HOURS, focus } });
@@ -489,5 +497,54 @@ describe('useMapDateDomain — the preload of the map chunk', () => {
     unmount();
 
     expect(cancelPreload).toHaveBeenCalledTimes(0);
+  });
+});
+
+describe('useMapDateDomain — a stale aurora status', () => {
+  const STALE = { ...REAL_STRONG, currentNightEndsAt: '2026-08-14T04:00:00Z' };
+  const renderStale = () => {
+    mockAurora.status = STALE;
+    return render({ locations: [EMPTY] });
+  };
+
+  it('names today for the night', () => {
+    expect(renderStale().result.current.auroraNightStr).toBe('2026-08-14');
+  });
+
+  it('does not offer the map', () => {
+    expect(renderStale().result.current.auroraTabOn).toBe(false);
+  });
+
+  it('leaves the map unoffered', () => {
+    expect(renderStale().result.current.mapOffered).toBe(false);
+  });
+
+  it('leaves no date for the pane', () => {
+    expect(renderStale().result.current.effectiveDate).toBe(null);
+  });
+});
+
+describe('useMapDateDomain — a rewound clock', () => {
+  /** The system clock reads 02:00 on the 14th; the rewind says it is 05:00, after that night ended. */
+  const renderRewound = () => {
+    vi.setSystemTime(new Date(SMALL_HOURS));
+    mockAurora.status = REAL_STRONG;
+    setRewind('2026-08-14T05:00:00Z');
+    return render();
+  };
+
+  it('moves tomorrow with it', () => {
+    setRewind('2026-08-20T10:00:00Z');
+    const { result } = render();
+
+    expect(result.current.tomorrowStr).toBe('2026-08-21');
+  });
+
+  it('moves the aurora night with it', () => {
+    expect(renderRewound().result.current.auroraNightStr).toBe('2026-08-14');
+  });
+
+  it('moves the aurora offer with it', () => {
+    expect(renderRewound().result.current.auroraTabOn).toBe(false);
   });
 });

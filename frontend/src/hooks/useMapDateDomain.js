@@ -127,7 +127,7 @@ export function useMapDateDomain({ locations, rewind, role, streamsReady }) {
 
   // The night aurora results are stored under, which in the small hours is YESTERDAY's date — a
   // night runs dusk-to-dawn, so it is not a calendar question and the backend answers it. Only the
-  // aurora paths below use it; the colour map keeps its calendar default, because at 02:00 a
+  // aurora paths in `App` use it; the colour map keeps its calendar default, because at 02:00 a
   // landscape photographer wants today's sunrise, not last night's sunset.
   const { status: auroraStatus } = useAuroraStatus();
   const auroraNightStr = resolveAuroraNight(auroraStatus);
@@ -143,7 +143,7 @@ export function useMapDateDomain({ locations, rewind, role, streamsReady }) {
 
   // ⚠️ Never a PAST date on ANY branch — `resolveMapDate` owns the whole precedence and records
   // what the old shape cost, the same way `normalizeMapTrigger` owns the handoff branch selection
-  // below rather than sitting inline here. It replaced a three-branch expression whose "not past"
+  // (`openMapTabFromPlan`) rather than sitting inline here. It replaced a three-branch expression whose "not past"
   // rule sat on the LAST branch only, guarded on the other two by a bare `allDates.includes(...)`
   // that a past date passes — and `autoDate` is frozen at mount, so a tab left open across UK
   // midnight took the stale branch every time and never reached the rule.
@@ -157,7 +157,7 @@ export function useMapDateDomain({ locations, rewind, role, streamsReady }) {
     autoDate: autoSelection?.date ?? null,
     allDates,
     todayStr,
-    // The one "past" date an explicit choice may name — see `handleAuroraViewOnMap` below, which
+    // The one "past" date an explicit choice may name — see `handleAuroraViewOnMap` in `App`, which
     // sets it deliberately, and `resolveMapDate`'s own note on the regression this prevents.
     nightDate: auroraNightStr,
   }) ?? (hasForecastData ? todayStr : auroraTabOn ? auroraNightStr : null);
