@@ -13,7 +13,6 @@ import WindowFirstLensBar from './WindowFirstLensBar.jsx';
 import FurtherAhead from './FurtherAhead.jsx';
 import {
   FURTHER_AHEAD_HEADING_ID, FURTHER_AHEAD_ID, THIS_WEEK_HEADING, THIS_WEEK_HEADING_ID, THIS_WEEK_ID,
-  focusSectionHeading,
 } from '../utils/screenSections.js';
 import WindowSpotSheet from './WindowSpotSheet.jsx';
 import { MapListContext } from '../context/MapListContext.jsx';
@@ -25,7 +24,7 @@ import {
   ASK_DOCK_CONTEXT, ASK_FIELD_WIDTH, ASK_VIEW, loadRouteFocus, loadRouteNote,
 } from '../utils/shellTables.js';
 import {
-  askHighlightOf, comingUpEntryIdsOf, mapFindWindowsOf, sheetLocationOf, sheetPlanFromOf,
+  askHighlightOf, mapFindWindowsOf, sheetLocationOf, sheetPlanFromOf,
 } from '../utils/shellDerivations.js';
 import ChunkErrorBoundary from './shared/ChunkErrorBoundary.jsx';
 import { warmSettingsModal } from '../utils/settingsModalChunk.js';
@@ -37,8 +36,6 @@ import GuideDock from './guide/GuideDock.jsx';
 import { SCREEN_GUIDE } from '../utils/guide.js';
 import { useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
 import { useSubRegionStatus } from '../context/SubRegionStatusContext.jsx';
-import { useWarnings } from '../context/WarningsContext.jsx';
-import { warningsKey } from '../utils/comingUpWarnings.js';
 import { isOutsidePicks } from '../utils/pickScope.js';
 import { formatRelativeAge } from '../utils/relativeTime.js';
 import { buildLocationTypeMap } from '../utils/locationTypes.js';
@@ -56,6 +53,8 @@ import MapScreen from './MapScreen.jsx';
 import useDockEdge from '../hooks/useDockEdge.js';
 import usePendingSlow from '../hooks/usePendingSlow.js';
 import useScreenReport from '../hooks/useScreenReport.js';
+import useFurtherAheadFeed from '../hooks/useFurtherAheadFeed.js';
+import useFurtherAheadShellState from '../hooks/useFurtherAheadShellState.js';
 import useLiftToApp from '../hooks/useLiftToApp.js';
 import useShellDerivations from '../hooks/useShellDerivations.js';
 import { formatMapRoute, routeWindowStatus } from '../utils/mapRoute.js';
@@ -63,8 +62,6 @@ import { areaMapWindow } from '../utils/areaFind.js';
 import { normalizeMapTrigger } from '../utils/mapDoor.js';
 import { foreignDialogOpen } from '../utils/shellForeignDialog.js';
 import { isFindKey, isTypingTarget } from '../utils/findKey.js';
-import useListedFeed from '../hooks/useListedFeed.js';
-import { markComingUpSeen } from '../api/settingsApi.js';
 import useAskSurface from '../hooks/useAskSurface.js';
 import { AskPlaceSlotContext, useAskPlaceSlotOffer } from '../context/AskPlaceSlotContext.jsx';
 import useAreaFind from '../hooks/useAreaFind.js';
@@ -72,14 +69,11 @@ import { useFavourites } from '../context/FavouritesContext.jsx';
 import YourPlacesRow from './YourPlacesRow.jsx';
 import GuideLink from './guide/GuideLink.jsx';
 import { weekBestOf } from '../utils/weekBest.js';
-import { NO_QUIET_OPEN } from '../utils/quietDays.js';
 import { startAskTypeahead } from '../utils/askTypeahead.js';
 import BookmarkMark from './shared/BookmarkMark.jsx';
 import Caret from './shared/Caret.jsx';
 import StarFigure from './shared/StarFigure.jsx';
-import { watchedStillToCome } from '../utils/watchedDates.js';
 import useBackLayer from '../hooks/useBackLayer.js';
-import useComingUpFeed from '../hooks/useComingUpFeed.js';
 import useLensReserve from '../hooks/useLensReserve.js';
 import useLensPastWeek from '../hooks/useLensPastWeek.js';
 import useStuckSentinel from '../hooks/useStuckSentinel.js';
@@ -106,9 +100,6 @@ const WRAP_MAX_WIDTH = '1080px';
 /** The lens's height before it is measured: a phone's two chip rows and a count line, and the single row from 640px. */
 const LENS_GUESS_PHONE = 94;
 const LENS_GUESS_WIDE = 54;
-
-/** No lane carries an almanac entry: the starting value of the graduated set, shared so it costs no allocation. */
-const NO_ENTRY_IDS = new Set();
 
 /**
  * The one screen's shell — the masthead and the frame the screen sits in.
@@ -395,124 +386,17 @@ export default function WindowFirstShell({
    */
   const reportedScreen = operationsShown ? 'operations' : (mapOpen ? 'map' : 'plan');
   useScreenReport(reportedScreen, onScreenChange);
-  // `true`, unconditionally — the "Further ahead" jump's badge (plan D3/D4/D13) needs to know about arrivals
-  // whether or not the reader ever scrolls there, so the fetch fires after first paint for every reader.
-  // See useComingUpFeed.js's own class doc for the reversal.
-  // The polled warning set keys a silent refetch: the server merges the Met Office warning entries per request, and the
-  // feed is otherwise fetched once a day, so without this a new or withdrawn warning could stay unseen for hours.
-  const polledWarnings = useWarnings();
-  const warningSetKey = useMemo(() => warningsKey(polledWarnings), [polledWarnings]);
-  const comingUp = useComingUpFeed(true, todayStr, warningSetKey);
-  // A pending "focus Further ahead's heading" request (see `openFurtherAhead`).
-  const [comingUpFocus, setComingUpFocus] = useState(null);
-  const comingUpSeq = useRef(0);
-  // The almanac entries This week already draws as lanes, reported by the heat strip (one-screen-plan.md D5). Further
-  // ahead lists everything else. The strip reports only when the SET changes (it keys on the sorted ids), so a
-  // re-render that draws the same lanes writes nothing; the setter is stable, so it never re-fires the strip's effect.
-  const [graduatedIds, setGraduatedIds] = useState(NO_ENTRY_IDS);
-  /**
-   * The quiet days the reader has opened this session (screen-spec.md D5), by ISO date. The shell's own state, not the
-   * strip's: the strip is a lazy pane that remounts on a viewport flip, and an opened day stays opened for the session.
-   * A fold is a presentation choice, never persisted.
-   */
-  const [openQuietDays, setOpenQuietDays] = useState(NO_QUIET_OPEN);
-  const toggleQuietDay = useCallback((date) => {
-    setOpenQuietDays((prev) => {
-      const next = new Set(prev);
-      if (next.has(date)) next.delete(date);
-      else next.add(date);
-      return next;
-    });
-  }, []);
-  // The ids Coming up lists under its All filter — every served entry, which is what the pills' jump may target
-  // (glance-topic-strip-plan.md R1/R4). Empty unless the feed is READY: a stale `events` while a retry loads, or
-  // after a failure, names rows that are not on screen.
-  const comingUpEntryIds = useMemo(
-    () => comingUpEntryIdsOf(comingUp.status, comingUp.events),
-    [comingUp.status, comingUp.events],
-  );
-  /**
-   * The tab badge's state (plan D3/D4/D12) — null (no element at all) in the overwhelmingly common
-   * case. Read off the WHOLE served feed, never the chip-filtered subset the pane itself may be
-   * showing: the badge answers "is anything new anywhere in the feed", a question the active filter
-   * must not narrow.
-   */
-  const { badge: comingUpBadge } = useListedFeed(comingUp.events, graduatedIds, comingUpLastSeenDate);
-  /**
-   * The "Further ahead ↓" jump's accessible name (D6). With a badge it carries the badge's meaning, which the
-   * `aria-hidden` badge span cannot; without one the name computes from the button's own text. The two band names
-   * ({@code interrupt}, {@code announce}) are the surprise model's, not the reader's, so a screen-reader user hears
-   * only the difference they encode: one exceptional arrival versus several ordinary ones.
-   */
+  // The Further ahead feed and the screen's state around it (shell-app-split-plan.md W4a). `useFavourites` stays here
+  // because the sheets read it too; the feed hook takes it for the "watching" count.
   const favouritesState = useFavourites();
-  // The watched dates not yet past (screen-spec.md D2), drawn beside the jump. Only for a reader whose list has landed,
-  // and only above zero: a Lite reader or the error state never shows a "0".
-  const watchingCount = favouritesState.status === 'ready'
-    ? watchedStillToCome({ dates: favouritesState.dates, entries: comingUp.events?.entries, todayStr })
-    : 0;
-  const furtherAheadJumpLabel = (comingUpBadge || watchingCount > 0)
-    ? [
-      'Further ahead',
-      comingUpBadge && (comingUpBadge.band === 'interrupt'
-        ? 'one rare date added'
-        : `${comingUpBadge.count} new date${comingUpBadge.count === 1 ? '' : 's'}`),
-      watchingCount > 0 && `${watchingCount} watching`,
-    ].filter(Boolean).join(', ')
-    : undefined;
-  /**
-   * Marks the feed seen — both `Mark seen`'s own press and the quiet bootstrap write below share
-   * this one function, because the service does not distinguish the two callers (plan D3).
-   *
-   * <p>Optimistic AND reconciled: the local date moves to `todayStr` immediately, before the
-   * request settles, clearing the badge and every NEW flag without waiting on a round trip — but
-   * a SUCCESSFUL response's own `comingUpLastSeenDate` then overwrites that guess, the same
-   * reconciliation the bootstrap write below already does. `todayStr` is the reader's own London
-   * civil date and will usually already match what the server's clock resolves "now" to, but
-   * "usually" is not "always" — a skewed client clock, or a press within the last moments before
-   * the UK civil day rolls over, can disagree with the server by a day, and nothing else in this
-   * session re-fetches settings to notice (`App`'s `useReaderSettings` reads them once, on mount,
-   * and the settings dialog's own read never overwrites a known date). Applying the echoed value
-   * closes that gap the instant it would otherwise open. A FAILED write is left on the
-   * optimistic guess rather than rolled back: the design's own bias throughout is that silence is
-   * the safe failure, and reverting to "still new" on a dropped response would flash the badge
-   * back on for no reason a reader could see.
-   */
-  const markSeen = useCallback(() => {
-    setComingUpLastSeenAt(todayStr);
-    markComingUpSeen()
-      .then((settings) => {
-        if (settings?.comingUpLastSeenDate) setComingUpLastSeenAt(settings.comingUpLastSeenDate);
-      })
-      .catch(() => {});
-  }, [setComingUpLastSeenAt, todayStr]);
-  /**
-   * The bootstrap write (plan D3, the round-3 external-review fix for a deadlock that otherwise
-   * disables the badge for every account forever): a null `comingUpLastSeenDate` renders as
-   * "nothing new", `Mark seen` is the only other write, and the since-line hosting it only renders
-   * when something IS new — so without this, an account that has never opened the tab can never
-   * reach the one control that would set the timestamp, and stays null permanently.
-   *
-   * <p>Fires once, the FIRST time Further ahead's heading reaches the viewport while `comingUpLastSeenDate` is
-   * exactly {@code null} (not `undefined`, which means "not answered yet" — see the context's own class
-   * doc — and must not be mistaken for "never seen"). It was "the first open of the Coming up tab"; the heading
-   * intersecting is the same moment on a screen with no tab (one-screen-plan.md D6). That first visit shows no badge
-   * and no NEW flags, matching D3's chosen quiet bias: the write happens silently, not as a visible "welcome"
-   * moment. ⚠️ Scrolling PAST the section does not clear the badge (owner, 2026-11-23); only "Mark seen" does.
-   *
-   * <p>The guard ref is reset on failure, not left permanently spent — a dropped request must retry
-   * the NEXT time the heading reaches the viewport rather than never again, but must not retry
-   * instantly either: {@code FurtherAhead} calls this on each intersection, never on a timer, so a
-   * reader sitting still gives it no second chance and a scroll away and back gives it exactly one.
-   */
-  const bootstrapFiredRef = useRef(false);
-  const handleFurtherAheadSeen = useCallback(() => {
-    if (comingUpLastSeenDate !== null) return;
-    if (bootstrapFiredRef.current) return;
-    bootstrapFiredRef.current = true;
-    markComingUpSeen()
-      .then((settings) => setComingUpLastSeenAt(settings?.comingUpLastSeenDate ?? todayStr))
-      .catch(() => { bootstrapFiredRef.current = false; });
-  }, [comingUpLastSeenDate, todayStr, setComingUpLastSeenAt]);
+  const {
+    comingUp, comingUpEntryIds, comingUpBadge, watchingCount, furtherAheadJumpLabel,
+    graduatedIds, setGraduatedIds, markSeen, handleFurtherAheadSeen,
+  } = useFurtherAheadFeed({ todayStr, comingUpLastSeenDate, setComingUpLastSeenAt, favouritesState });
+  const {
+    comingUpFocus, requestFurtherAheadFocus, handleComingUpFocusHandled, scrollToThisWeek, openQuietDays,
+    toggleQuietDay,
+  } = useFurtherAheadShellState();
   /**
    * Takes every dialog this shell owns down: the Map's spot list, the four-day sheet, the area sheet, search, Ask's
    * sheet and upsell, and the ☰ menu. The shell's ONE list of what a dialog is
@@ -559,43 +443,21 @@ export default function WindowFirstShell({
     setLensPopover(null);
   };
   /**
-   * A Further ahead entry's "plan" action: back up to This week. It is the same screen, so there is nothing to select;
-   * scrolling to and focusing This week's heading is what keeps focus from falling to {@code <body>} when the
-   * pressed card is no longer where the reader was (the failure {@code FurtherAhead}'s own retry-focus effect argues
-   * against). {@code onGoToPlan} accepts a date, which nothing reads yet (§11.9).
+   * A Further ahead entry's "plan" action: closes the shell's layers, then scrolls back up to This week
+   * ({@code scrollToThisWeek} says why). {@code onGoToPlan} accepts a date, which nothing reads yet (§11.9).
    */
   const goToPlan = (date) => {
     void date;
     closeShellLayers();
-    // Your places (or its hint) sits above This week's section: scroll it into place first, so the reader does not land
-    // with it scrolled away behind the lens. The heading still takes focus (without a second scroll).
-    const strip = document.querySelector('[data-testid="your-places"], [data-testid="your-places-hint"]');
-    if (strip) {
-      strip.scrollIntoView?.({ block: 'start' });
-      document.getElementById(THIS_WEEK_HEADING_ID)?.focus({ preventScroll: true });
-    } else {
-      focusSectionHeading(THIS_WEEK_HEADING_ID);
-    }
+    scrollToThisWeek();
   };
   /**
-   * Opens Further ahead (one-screen-plan.md O2): the "Further ahead ↓" jump. Stores a request {@code {seq}} and takes
-   * the dialogs down. The request lives in this shell's state, so it survives the commit that closes them;
-   * {@code FurtherAhead} answers it through {@link handleComingUpFocusHandled}. {@code seq} makes a second press a new
-   * request. (It once named an entry to open; nothing does any more, since a lane's entry is not listed (a run
-   * apart) and Your places lost its date chips, screen-spec.md D2.)
+   * Opens Further ahead (one-screen-plan.md O2): the "Further ahead ↓" jump. Stores the focus request and takes the
+   * dialogs down, in that order.
    */
   const openFurtherAhead = () => {
-    comingUpSeq.current += 1;
-    setComingUpFocus({ seq: comingUpSeq.current });
+    requestFurtherAheadFocus();
     closeShellLayers();
-  };
-  /**
-   * Further ahead has answered the request: focus goes to the section's heading, scrolled into view, so it never falls
-   * to {@code <body>}.
-   */
-  const handleComingUpFocusHandled = () => {
-    setComingUpFocus(null);
-    focusSectionHeading(FURTHER_AHEAD_HEADING_ID);
   };
   /**
    * The arm's root, and the element that hosts `--wf-lens-reserve` and `--wf-lens-h`.
