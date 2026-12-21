@@ -30,6 +30,8 @@ import { useRewind } from './hooks/useRewind.js';
 import { setRewind } from './utils/rewind.js';
 import { clearForecastDetailCache } from './api/forecastApi.js';
 import RewindPill from './components/RewindPill.jsx';
+import AppFooter from './components/app/AppFooter.jsx';
+import BackendDownBanner from './components/app/BackendDownBanner.jsx';
 import WindowFirstShell from './components/WindowFirstShell.jsx';
 import PlanErrorBoundary from './components/PlanErrorBoundary.jsx';
 import { WindowFirstBriefingProvider, useWindowFirstBriefing } from './context/WindowFirstBriefingContext.jsx';
@@ -922,17 +924,7 @@ function AppInner() {
           </div>
         </div>
 
-        {isDown && (
-          <div
-            className="bg-danger/15 border-b border-danger py-3"
-            data-testid="backend-down-banner"
-            style={{ width: '100%', boxSizing: 'border-box', overflow: 'hidden' }}
-          >
-            <p className="max-w-4xl mx-auto px-4 text-sm text-danger-2 text-center">
-              Service is temporarily unavailable. Data shown may be stale.
-            </p>
-          </div>
-        )}
+        {isDown && <BackendDownBanner />}
         </div>
       </div>
 
@@ -1062,30 +1054,7 @@ function AppInner() {
         </WindowFirstBriefingProvider>
       </PlanErrorBoundary>
 
-      <footer className="border-t border-line px-4 py-4 mt-8" inert={mapViewOpen} hidden={operations.isOpen}>
-          <div className="max-w-4xl mx-auto text-center text-xs text-ink-3">
-            <div className="flex justify-center gap-4">
-              <a
-                href="https://www.instagram.com/photocastuk"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Instagram"
-                className="text-ink-3 hover:text-on transition-colors"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
-              </a>
-              <a
-                href="https://www.facebook.com/photocast"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Facebook"
-                className="text-ink-3 hover:text-on transition-colors"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>
-              </a>
-            </div>
-          </div>
-        </footer>
+      <AppFooter inert={mapViewOpen} hidden={operations.isOpen} />
 
       {settingsOpen && (
         <ChunkErrorBoundary
