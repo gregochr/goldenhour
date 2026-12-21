@@ -47,7 +47,7 @@ const settle = () => new Promise((resolve) => { setTimeout(resolve, 20); });
 /** Runs `warm` against a chunk that fails to load; resolves with every rejection nothing handled. */
 const unhandledAfter = async (warm) => {
   const seen = [];
-  const listener = (reason) => { seen.push(reason.message); };
+  const listener = (reason) => { seen.push(reason?.message ?? String(reason)); };
   process.on('unhandledRejection', listener);
   try {
     warm();
@@ -131,7 +131,7 @@ describe('the lazy components', () => {
     expect(counts()).toEqual({ ...ZERO, [key]: 1 });
   });
 
-  it('shares one import between the dock warmer and the dock component', async () => {
+  it('warming then rendering the dock fetches it once', async () => {
     chunks.warmAskDock();
     const { AskDock } = chunks;
     render(React.createElement(Suspense, { fallback: null }, React.createElement(AskDock)));
