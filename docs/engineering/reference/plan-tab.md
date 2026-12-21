@@ -112,7 +112,7 @@ door from Plan to Map (`docs/engineering/plan-to-map-doors-plan.md`) takes
 the same precaution: the location sheet footer's `Show on map`, and,
 since overlay convergence C4 (2026-10-20), six of the seven producers that used to open the overlay
 (through the shell's `showOnMap`) call the shell's `openMapTab` (`utils/mapDoors.js` `openMapDoor`) —
-the seventh, the aurora banner, sits outside the shell and goes through `App.handleAuroraViewOnMap` — which closes the sheet layers FIRST — the door's
+the seventh, the aurora banner, sits outside the shell and goes through `handleAuroraViewOnMap` (`hooks/useBannerDoors.js`, called by `App`) — which closes the sheet layers FIRST — the door's
 own version of what the cog already does — before handing the window off to the Map tab. A new route out of the plan has to do the same; nothing enforces it structurally.
 ⚠️ **Since 2026-09-05 the sheet has a SECOND host: the Map tab.** The callout's `Four days here ›`
 opens `LocationFourDaySheet` over the map without moving the tab (an owner ask — back out of the

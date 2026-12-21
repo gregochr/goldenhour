@@ -1,6 +1,6 @@
 // The Plan->Map door's producer side (overlay convergence, `docs/engineering/overlay-convergence-plan.md`
 // section 3 C1): turns whatever a Plan-tab producer hands `onShowOnMap` into ONE normalised trigger,
-// and a normalised trigger into the structured `source:'plan'` door `App.openMapTabFromPlan` sends -
+// and a normalised trigger into the structured `source:'plan'` door `openMapTabFromPlan` (`hooks/useMapHandoffs.js`) sends -
 // carrying every field the overlay's seven triggers carried. Pure; no React.
 //
 // Overlay convergence C5 retired the overlay's renderer; its pure RESOLUTION (which spot a door
@@ -778,7 +778,7 @@ export function doorPassthroughFields(trigger) {
 }
 
 /**
- * A normalised trigger as the structured door `App.openMapTabFromPlan` sends. The location,
+ * A normalised trigger as the structured door `openMapTabFromPlan` (`hooks/useMapHandoffs.js`) sends. The location,
  * region, event and filter resolution is `resolveDoor`'s own (the top-rated spot of a single
  * region, the exact spot set of a coming-up card), read off its `handoff`/`focus` rather than
  * re-decided here. A night trigger names its night (`night`), a spot-set trigger its names
