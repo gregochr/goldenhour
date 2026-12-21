@@ -206,16 +206,20 @@ describe('App — the settings dialog wiring', () => {
     expect(seen.modal.restoreFocusFallback).toBe(null);
   });
 
-  it('closing the dialog takes it down', async () => {
+  /** Opens the dialog from the cog and closes it from its own control. */
+  const openAndClose = async () => {
     await openFromShell('Open settings');
     fireEvent.click(screen.getByRole('button', { name: 'Close stub' }));
+  };
+
+  it('closing the dialog takes it down', async () => {
+    await openAndClose();
 
     expect(screen.queryByRole('dialog', { name: 'Settings stub' })).toBe(null);
   });
 
   it('closing the dialog tells the shell it is shut', async () => {
-    await openFromShell('Open settings');
-    fireEvent.click(screen.getByRole('button', { name: 'Close stub' }));
+    await openAndClose();
 
     expect(screen.getByTestId('shell-settings-open')).toHaveTextContent('false');
   });
