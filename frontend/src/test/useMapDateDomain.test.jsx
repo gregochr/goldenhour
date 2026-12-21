@@ -48,6 +48,16 @@ const renderInSmallHours = (over = {}) => {
   mockAurora.status = REAL_STRONG;
   return render(over);
 };
+const TOMORROWS_SUNRISE = { date: '2026-08-15', eventType: 'SUNRISE' };
+const WITH_T4 = ['2026-08-13', '2026-08-14', '2026-08-15', '2026-08-18'];
+/** The names of the visible locations for the given catalogue. */
+const visibleNames = (locations) => render({ locations }).result.current.visibleLocations.map((l) => l.name);
+/** The date the pane is handed after one pick (with the given provenance flags) on a fresh mount. */
+const dateAfterPick = (date, flags) => {
+  const { result } = render();
+  act(() => { result.current.selectDate(date, flags); });
+  return result.current.effectiveDate;
+};
 const render = (over = {}) => renderHook((props) => useMapDateDomain(props), { initialProps: { ...FRESH, ...over } });
 
 let cancelPreload;
@@ -68,21 +78,15 @@ afterEach(() => {
 
 describe('useMapDateDomain — the visible locations', () => {
   it('lists them by name', () => {
-    const { result } = render({ locations: [BAMBURGH, ALNMOUTH] });
-
-    expect(result.current.visibleLocations.map((l) => l.name)).toEqual(['Alnmouth', 'Bamburgh']);
+    expect(visibleNames([BAMBURGH, ALNMOUTH])).toEqual(['Alnmouth', 'Bamburgh']);
   });
 
   it('leaves out a disabled location', () => {
-    const { result } = render({ locations: [BAMBURGH, place('Seahouses', new Map(), { enabled: false })] });
-
-    expect(result.current.visibleLocations.map((l) => l.name)).toEqual(['Bamburgh']);
+    expect(visibleNames([BAMBURGH, place('Seahouses', new Map(), { enabled: false })])).toEqual(['Bamburgh']);
   });
 
   it('keeps a location that says nothing about being enabled', () => {
-    const { result } = render({ locations: [place('Seahouses', new Map(), { enabled: undefined })] });
-
-    expect(result.current.visibleLocations.map((l) => l.name)).toEqual(['Seahouses']);
+    expect(visibleNames([place('Seahouses', new Map(), { enabled: undefined })])).toEqual(['Seahouses']);
   });
 
   it('does not reorder the list it was given', () => {
@@ -134,14 +138,14 @@ describe('useMapDateDomain — the dates that get a window', () => {
     vi.setSystemTime(new Date('2026-08-15T10:00:00Z'));
     rerender({ ...FRESH });
 
-    expect(result.current.allDates).toEqual(['2026-08-13', '2026-08-14', '2026-08-15', '2026-08-18']);
+    expect(result.current.allDates).toEqual(WITH_T4);
   });
 
   it('keep a date beyond the cut that the briefing serves', () => {
     const { result } = render();
     act(() => { result.current.setServedDates(['2026-08-18']); });
 
-    expect(result.current.allDates).toEqual(['2026-08-13', '2026-08-14', '2026-08-15', '2026-08-18']);
+    expect(result.current.allDates).toEqual(WITH_T4);
   });
 
   it('do not invent a date the briefing serves but nothing was forecast for', () => {
@@ -200,16 +204,14 @@ describe('useMapDateDomain — the automatic selection', () => {
 
   it('is tomorrow\'s sunrise once the afterglow has gone', () => {
     vi.setSystemTime(new Date('2026-08-14T20:15:00Z'));
-    const { result } = render();
 
-    expect(result.current.autoSelection).toEqual({ date: '2026-08-15', eventType: 'SUNRISE' });
+    expect(render().result.current.autoSelection).toEqual(TOMORROWS_SUNRISE);
   });
 
   it('is read from the rewound clock while a rewind is set', () => {
     setRewind('2026-08-14T20:15:00Z');
-    const { result } = render();
 
-    expect(result.current.autoSelection).toEqual({ date: '2026-08-15', eventType: 'SUNRISE' });
+    expect(render().result.current.autoSelection).toEqual(TOMORROWS_SUNRISE);
   });
 
   it('follows a new list of locations', () => {
@@ -352,24 +354,15 @@ describe('useMapDateDomain — the selection', () => {
   });
 
   it('takes a live date the reader picks', () => {
-    const { result } = render();
-    act(() => { result.current.selectDate('2026-08-15'); });
-
-    expect(result.current.effectiveDate).toBe('2026-08-15');
+    expect(dateAfterPick('2026-08-15')).toBe('2026-08-15');
   });
 
   it('refuses a past date picked without the past flag', () => {
-    const { result } = render();
-    act(() => { result.current.selectDate('2026-08-13'); });
-
-    expect(result.current.effectiveDate).toBe('2026-08-14');
+    expect(dateAfterPick('2026-08-13')).toBe('2026-08-14');
   });
 
   it('holds a past date picked with the past flag', () => {
-    const { result } = render();
-    act(() => { result.current.selectDate('2026-08-13', { isPast: true }); });
-
-    expect(result.current.effectiveDate).toBe('2026-08-13');
+    expect(dateAfterPick('2026-08-13', { isPast: true })).toBe('2026-08-13');
   });
 
   it('drops the past flag on the next pick', () => {
