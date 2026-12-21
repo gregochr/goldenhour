@@ -9,7 +9,6 @@ import useTodaysLight from '../hooks/useTodaysLight.js';
 import MastheadMenu from './MastheadMenu.jsx';
 import OperationsScreen from './OperationsScreen.jsx';
 import { useIsMobile } from '../hooks/useIsMobile.js';
-import WindowFirstLensBar from './WindowFirstLensBar.jsx';
 import FurtherAhead from './FurtherAhead.jsx';
 import {
   FURTHER_AHEAD_HEADING_ID, FURTHER_AHEAD_ID, THIS_WEEK_HEADING_ID, THIS_WEEK_ID,
@@ -22,6 +21,7 @@ import { ASK_DOCK_ID, ASK_SHEET_LABEL } from './ask/askIds.js';
 import AskDockFallback from './shell/AskDockFallback.jsx';
 import PaneStatus from './shell/PaneStatus.jsx';
 import PlanSafetyNote from './shell/PlanSafetyNote.jsx';
+import ShellLensBar from './shell/ShellLensBar.jsx';
 import ThisWeekBar from './shell/ThisWeekBar.jsx';
 import {
   ASK_DOCK_CONTEXT, ASK_FIELD_WIDTH, ASK_VIEW, loadRouteFocus, loadRouteNote,
@@ -39,7 +39,6 @@ import { useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.js
 import { useSubRegionStatus } from '../context/SubRegionStatusContext.jsx';
 import { isOutsidePicks } from '../utils/pickScope.js';
 import { formatRelativeAge } from '../utils/relativeTime.js';
-import { buildPlanConflict } from '../utils/planConflicts.js';
 import { openMapDoor } from '../utils/mapDoors.js';
 import {
   decorateDoor, doorFromRequest, mapRouteOfOpen, withDefaults,
@@ -68,9 +67,8 @@ import { weekBestOf } from '../utils/weekBest.js';
 import { startAskTypeahead } from '../utils/askTypeahead.js';
 import Caret from './shared/Caret.jsx';
 import useBackLayer from '../hooks/useBackLayer.js';
-import useLensReserve from '../hooks/useLensReserve.js';
-import useLensPastWeek from '../hooks/useLensPastWeek.js';
-import useStuckSentinel from '../hooks/useStuckSentinel.js';
+import useShellLens from '../hooks/useShellLens.js';
+import useShellLensPlan from '../hooks/useShellLensPlan.js';
 import { shellPropTypes } from './WindowFirstShell.propTypes.js';
 import {
   AreaSheet, AskDock, AskSheet, LocationFourDaySheet, PlanSearch, WindowFirstHeatStrip,
@@ -91,9 +89,6 @@ const NO_FORECAST_DATES = Object.freeze([]);
 
 /** The design's frame: 1080px. */
 const WRAP_MAX_WIDTH = '1080px';
-/** The lens's height before it is measured: a phone's two chip rows and a count line, and the single row from 640px. */
-const LENS_GUESS_PHONE = 94;
-const LENS_GUESS_WIDE = 54;
 
 /**
  * The one screen's shell — the masthead and the frame the screen sits in.
@@ -463,35 +458,9 @@ export default function WindowFirstShell({
    * `ResizeObserver` callback for properties that affect no layout of their own.
    */
   const shellRef = useRef(null);
-  /**
-   * Whether the lens bar has left its resting place, and the sentinel that answers it.
-   *
-   * <p>The bar is the pane's only sticky element, so it needs a treatment that says which of its two
-   * states it is in — without it, a bar overlapping content it is scrolling over reads as part of
-   * that content. The design's own answer is a shadow and a raised bottom border, and its own
-   * mechanism is a 1px sentinel above the bar.
-   *
-   * <p>⚠️ <b>No offset, and that is a measured value rather than a default.</b> The sentinel's
-   * {@code rootMargin} insets by the line the bar rests at, which M3 made the masthead's measured
-   * height because the bar was believed to stick below a pinned masthead. It never was pinned
-   * (`index.css`'s `.wf-mast`), and since the anchoring fix the bar rests at the viewport's own top
-   * edge, so the line is zero. A phase that pins the masthead for real has to hand the height back
-   * in here, or the shadow arrives a masthead's worth of scroll late.
-   */
-  const [lensSentinelRef, lensStuck] = useStuckSentinel();
-  /**
-   * The This week section, watched by `useLensPastWeek` (screen-spec.md D6) to know the lens has been scrolled past: the
-   * lens belongs to This week and is not drawn below it.
-   *
-   * <p>⚠️ The watched element is the SECTION, not a 1px sentinel at its end, and that is deliberate. An IntersectionObserver
-   * reports only a change of "intersecting", so a 1px marker that starts below the viewport is missed whenever the page jumps
-   * over it in one frame (a fast fling, the Further ahead jump, scroll restoration): below and above are both "not
-   * intersecting". The section is taller than the viewport and intersects at the top of the page, so every jump from the top
-   * to past its end flips the state and is reported. The line it is measured against is the lens's own bottom edge (plus a
-   * little), not the viewport top: the Further ahead jump parks the next heading just under the lens, which is the case the
-   * viewport-top line missed. A state, not a ref: the observer is built when the node arrives.
-   */
-  const [weekNode, setWeekNode] = useState(null);
+  const {
+    lensSentinelRef, lensStuck, weekNode, setWeekNode,
+  } = useShellLens();
   /**
    * The drill-down's window, held by KEY rather than by the card object.
    *
@@ -1719,84 +1688,9 @@ export default function WindowFirstShell({
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [askDockEntry, askKeyRefused, openAskDock]);
 
-  /**
-   * The plan's way out of a lens that has shut it — the bar's controls, reached from the message.
-   *
-   * <p>The action is a descriptor {@code planConflicts.js} builds and this renders, rather than a
-   * pair of callbacks per axis, so a third axis would not widen anything here. It moves the
-   * <b>page-wide</b> lens, which is exactly what the reader asked for.
-   *
-   * <p>Nothing here is gated. A reach action only exists when a wider tier would put something on
-   * screen, and a LITE reader is pinned to "Any" — so {@code buildPlanConflict} never offers them
-   * one, with no role anywhere in the path.
-   *
-   * <p><b>A focus move, because the pressed button unmounts.</b> The verdict's button sits in the
-   * line it is replacing, so a keyboard reader would be dropped at {@code <body>} having just asked
-   * to be shown something. Focus goes to the first card of the sunrise row, which is what the
-   * reader has just been shown (matrix-axis plan D20 — the row-major DOM the rails restructure
-   * introduced means the first {@code [data-testid="wf-heat-card-button"]} in document order is the
-   * first day's sunrise card rather than the first day's own first window, but it is still the
-   * visually top-left card). When the next state is still empty (a rating fix that reveals a reach
-   * verdict) there is no card, so focus falls back to the new verdict's button, then the readout.
-   */
-  const applyConflictAction = (action) => {
-    if (action?.kind === 'reach') reachLens?.selectTier(action.id);
-    else if (action?.kind === 'rating') ratingLens?.selectFloor(action.id);
-    else return;
-    // ⚠️ The card's inner BUTTON (`wf-heat-card-button`), not the card: a control card is a `<div>` now
-    // (a11y-heat-card-plan.md), so the card itself takes no focus. An AWAY window keeps its matrix cell
-    // as a `<div>` with no button inside (plan §3 rule 14 — a control with no visible effect is
-    // banned), and `querySelector` returns DOM order — so on a plan whose first rendered day is a
-    // travel day, focusing the card selector would be a no-op and the reader dropped at `<body>`: the
-    // exact defect this move exists to prevent. Deferred a frame because the matrix is re-rendering on this very commit, and
-    // optional-CALLED because jsdom implements no layout.
-    requestAnimationFrame(() => {
-      const target = document.querySelector('[data-testid="wf-heat-card-button"]')
-        ?? document.querySelector('[data-testid="window-first-lens-verdict-act"]')
-        ?? document.querySelector('[data-testid="window-first-lens-readout"]');
-      target?.focus?.();
-    });
-  };
-
-  /**
-   * The one message the whole plan may carry, and null when it carries none.
-   *
-   * <p>The lens bar's verdict line, because it is about the plan rather than one window (plan-matrix §6 M2.6;
-   * lens-verdict-line-plan.md moved it off a card above the matrix).
-   * Its per-window counterpart is the deleted window popup's quiet sentence, and the two land together: neither
-   * alone covers what the deleted per-card ladder covered.
-   */
-  const conflict = useMemo(() => buildPlanConflict({
-    cards: windowCards,
-    origin: origin ?? null,
-    tierId: reachLens?.tierId,
-    limitMinutes: reachLens?.tier?.limitMinutes ?? null,
-    floorId: ratingLens?.floorId,
-    minRating: ratingLens?.minRating ?? null,
-    reachMeasured,
-  }), [windowCards, origin, reachLens?.tierId, reachLens?.tier,
-    ratingLens?.floorId, ratingLens?.minRating, reachMeasured]);
-
-  /**
-   * The lens belongs to This week (screen-spec.md D6; lens-this-week-only-plan.md): past This week it is not drawn, at every
-   * width. The state is lifted here, out of the bar, because `useLensReserve` needs it too and cannot see inside the bar.
-   * Never while the plan-conflict verdict shows (`enabled`): a warning with an action is not to be hidden.
-   *
-   * <p>The first-paint guess is the lens's height at the width: a phone's two chip rows and a count line (94px), a
-   * desktop's single row (53.5px); the measurement replaces it as soon as the bar mounts.
-   */
-  const lensVerdictShown = Boolean(conflict?.line);
-  const getLensFocusTarget = useCallback(() => document.getElementById(FURTHER_AHEAD_HEADING_ID), []);
-  const lensPast = useLensPastWeek({
-    enabled: !lensVerdictShown,
-    weekNode,
-    guessHeight: isMobile ? LENS_GUESS_PHONE : LENS_GUESS_WIDE,
-    getFocusTarget: getLensFocusTarget,
+  const { conflict, applyConflictAction, lensPast } = useShellLensPlan({
+    windowCards, origin, reachLens, ratingLens, reachMeasured, weekNode, isMobile, shellRef,
   });
-  // `hidden` here is "Further ahead's top assumes the lens is gone": true unless the verdict holds the lens drawn. It is
-  // NOT `lensPast.hidden`: the Further ahead jump scrolls with margins read BEFORE the lens flips, so they must already
-  // exclude it, or the jump leaves a lens-sized gap above the heading.
-  useLensReserve(shellRef, { hidden: !lensVerdictShown });
 
 
   /**
@@ -2031,39 +1925,19 @@ export default function WindowFirstShell({
         style={{ maxWidth: WRAP_MAX_WIDTH }}
       >
 
-      {/* Plan only, and that is the design's own heading for it ("Lens bar (Plan only)"). The bar
-          filters SPOTS; the almanac feed has none, so on Coming up it would gate nothing — §6's
-          "no control gates on data that does not exist", and its own footer would read "0 spots
-          across 5 windows" over a pane containing neither. It is unmounted rather than hidden so
-          the sticky bar cannot take a scroll position with it. */}
-      {!operationsShown && reachLens && ratingLens && (
-        <div
-          ref={lensSentinelRef}
-          data-testid="window-first-lens-sentinel"
-          aria-hidden="true"
-          // 1px and empty. It exists to scroll away where the bar above it does not — see
-          // `useStuckSentinel`. Rendered inside the same conditional as the bar so the observer's
-          // target and its subject come and go together; a sentinel that outlived the bar would
-          // report a stick for an element that is not on the page.
-          className="wf-lens-sentinel"
-        />
-      )}
-      {!operationsShown && reachLens && ratingLens && (
-        <WindowFirstLensBar
-          stuck={lensStuck}
-          hidden={lensPast.hidden}
-          attachLens={lensPast.attachLens}
-          focusProps={lensPast.focusProps}
-          lens={reachLens}
-          ratingLens={ratingLens}
-          originBase={origin?.baseName ?? null}
-          // The plan-level conflict, as the readout's verdict line (it was a card above the matrix).
-          verdict={conflict?.line ?? null}
-          onVerdictAction={applyConflictAction}
-          popover={lensPopover}
-          onPopoverChange={setLensPopover}
-        />
-      )}
+      <ShellLensBar
+        operationsShown={operationsShown}
+        reachLens={reachLens}
+        ratingLens={ratingLens}
+        sentinelRef={lensSentinelRef}
+        stuck={lensStuck}
+        past={lensPast}
+        origin={origin}
+        conflict={conflict}
+        onVerdictAction={applyConflictAction}
+        popover={lensPopover}
+        onPopoverChange={setLensPopover}
+      />
 
       {/* The screen's column: This week, then Further ahead. There is no tab panel and no hidden state any more: the
           screen is always the page, and the map view and Operations cover it (inert, or `hidden` on the column). */}
