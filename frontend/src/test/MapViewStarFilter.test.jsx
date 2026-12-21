@@ -67,6 +67,8 @@ vi.mock('../components/map/MapLabels.jsx', () => ({ default: () => <div data-tes
 // ── Test helpers ─────────────────────────────────────────────────────────────
 
 import MapView from '../components/MapView.jsx';
+import { rampFor } from '../utils/scoreRamp.js';
+import { cssRgb } from './rampExpect.js';
 
 // Fixed "today" + a pinned noon clock so the test's date and MapView's computed today always
 // agree — previously flaked near local midnight when the machine-local date diverged from the
@@ -520,17 +522,10 @@ describe('MapView stand-down filter pill', () => {
   });
 });
 
-// Exact rgb each pill must render. JSDOM normalises hex to "rgb(r, g, b)"
-// in element.style.backgroundColor, so these assertions catch colour swaps.
-// These are the score ramp's five stops (scoreRamp.js STOPS_DARK) — the star-filter swatch is
-// one of the map surfaces that paints from the ramp now, not v1's separate RATING_COLOURS table.
-const EXPECTED_DOT_RGB = {
-  1: 'rgb(43, 58, 75)',    // #2B3A4B
-  2: 'rgb(51, 71, 92)',    // #33475C
-  3: 'rgb(176, 116, 58)',  // #B0743A
-  4: 'rgb(235, 155, 69)',  // #EB9B45
-  5: 'rgb(255, 201, 142)', // #FFC98E
-};
+// The exact rgb each pill must render: the score ramp's own colour at that whole star (the star-filter swatch is one of
+// the map surfaces that paints from the ramp). JSDOM normalises hex to "rgb(r, g, b)" in element.style.backgroundColor,
+// so these assertions catch colour swaps; the ramp owns the values, so a palette change does not touch this file.
+const EXPECTED_DOT_RGB = Object.fromEntries([1, 2, 3, 4, 5].map((star) => [star, cssRgb(rampFor('dark').hex(star))]));
 
 function getDot(pill) {
   return pill.querySelector('span[aria-hidden="true"]');

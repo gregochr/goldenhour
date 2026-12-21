@@ -253,7 +253,7 @@ describe('the light ramp\'s low stops', () => {
   });
 
   it('leave 3 stars and above exactly as they were', () => {
-    expect([3, 3.2, 3.9, 4.3, 5].map(hexAt)).toEqual(['#D2A06A', '#D3965C', '#D9772A', '#BD501B', '#A33A17']);
+    expect([3, 3.2, 3.9, 4.3, 5].map(hexAt)).toEqual(['#EDB54E', '#EFA340', '#EC7322', '#DE561A', '#C43E10']);
   });
 });
 

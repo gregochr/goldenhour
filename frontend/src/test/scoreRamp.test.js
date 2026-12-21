@@ -122,7 +122,7 @@ describe('scoreRamp', () => {
     it('is the dark theme\'s table (DECISIONS.md D3), in ascending score order', () => {
       expect(STOPS_DARK.map((s) => s.score)).toEqual([1, 2.2, 2.8, 3, 3.2, 3.9, 4.3, 5]);
       expect(STOPS_DARK.map((s) => s.hex)).toEqual([
-        '#2B3A4B', '#34495F', '#4F6177', '#B0743A', '#BC7B3B', '#E8963F', '#F3AA58', '#FFC98E',
+        '#2B3A4B', '#34495F', '#4F6177', '#C4883A', '#CF8C36', '#FF9F40', '#FFB650', '#FFD27A',
       ]);
     });
 
@@ -134,8 +134,8 @@ describe('scoreRamp', () => {
     it('returns each stop exactly, with no interpolation drift at the join', () => {
       expect(rampRgb(1)).toEqual([43, 58, 75]);
       expect(rampRgb(2.2)).toEqual([52, 73, 95]);
-      expect(rampRgb(3)).toEqual([176, 116, 58]);
-      expect(rampRgb(5)).toEqual([255, 201, 142]);
+      expect(rampRgb(3)).toEqual([196, 136, 58]);
+      expect(rampRgb(5)).toEqual([255, 210, 122]);
     });
 
     it('derives the same colours as hex, so the canvas and the DOM cannot disagree', () => {
@@ -190,14 +190,14 @@ describe('scoreRamp', () => {
       // are fractions of each segment, not of the whole ramp.
       expect(rampRgb(1.6)).toEqual([48, 66, 85]); // (43+52)/2 = 47.5 rounds up, (58+73)/2 = 65.5, (75+95)/2
       expect(rampRgb(2.5)).toEqual([66, 85, 107]); // 2.8 stop is #4F6177: f = (2.5-2.2)/0.6 = 0.5
-      expect(rampRgb(3.1)).toEqual([182, 120, 59]); // halfway between 3 and 3.2
-      expect(rampRgb(4.1)).toEqual([238, 160, 75]); // halfway between 3.9 and 4.3
+      expect(rampRgb(3.1)).toEqual([202, 138, 56]); // halfway between 3 and 3.2
+      expect(rampRgb(4.1)).toEqual([255, 171, 72]); // halfway between 3.9 and 4.3
     });
 
     it('moves monotonically along a segment rather than jumping at the stop', () => {
       // 4.3 to 5 is one segment: a quarter of the way along is 4.475, three quarters 4.825.
-      expect(rampRgb(4.475)).toEqual([246, 178, 101]);
-      expect(rampRgb(4.825)).toEqual([252, 193, 129]);
+      expect(rampRgb(4.475)).toEqual([255, 189, 90]);
+      expect(rampRgb(4.825)).toEqual([255, 203, 112]);
     });
 
     it('returns integers — the kernel writes them straight into ImageData', () => {
@@ -219,9 +219,9 @@ describe('scoreRamp', () => {
     });
 
     it('clamps above the top stop', () => {
-      expect(rampRgb(6)).toEqual([255, 201, 142]);
-      expect(rampRgb(99)).toEqual([255, 201, 142]);
-      expect(rampHex(6)).toBe('#FFC98E');
+      expect(rampRgb(6)).toEqual([255, 210, 122]);
+      expect(rampRgb(99)).toEqual([255, 210, 122]);
+      expect(rampHex(6)).toBe('#FFD27A');
     });
   });
 
@@ -261,8 +261,8 @@ describe('scoreRamp', () => {
 
   describe('rgb', () => {
     it('renders a triple as an rgba string, opaque when no alpha is given', () => {
-      expect(rgb(rampRgb(5))).toBe('rgba(255,201,142,1)');
-      expect(rgb([255, 201, 142], 0.4)).toBe('rgba(255,201,142,0.4)');
+      expect(rgb(rampRgb(5))).toBe('rgba(255,210,122,1)');
+      expect(rgb([255, 210, 122], 0.4)).toBe('rgba(255,210,122,0.4)');
     });
 
     it('keeps an explicit zero alpha rather than defaulting it away', () => {
@@ -277,11 +277,11 @@ describe('scoreRamp', () => {
       // silently repaint every surface that reads the ramp.
       const first = rampRgb(5);
       first[0] = 0;
-      expect(rampRgb(5)).toEqual([255, 201, 142]);
+      expect(rampRgb(5)).toEqual([255, 210, 122]);
 
       const clamped = rampRgb(99);
       clamped[0] = 0;
-      expect(rampRgb(99)).toEqual([255, 201, 142]);
+      expect(rampRgb(99)).toEqual([255, 210, 122]);
 
       const unknown = rampRgb(NaN);
       unknown[0] = 0;
@@ -405,8 +405,8 @@ describe('scoreRamp', () => {
     it('positions the stops by SCORE, not by index', () => {
       const css = rampGradientCss();
       // (score - 1) / 4 * 100 for each of the eight uneven stops.
-      [['#2B3A4B', '0.0%'], ['#34495F', '30.0%'], ['#4F6177', '45.0%'], ['#B0743A', '50.0%'],
-        ['#BC7B3B', '55.0%'], ['#E8963F', '72.5%'], ['#F3AA58', '82.5%'], ['#FFC98E', '100.0%']]
+      [['#2B3A4B', '0.0%'], ['#34495F', '30.0%'], ['#4F6177', '45.0%'], ['#C4883A', '50.0%'],
+        ['#CF8C36', '55.0%'], ['#FF9F40', '72.5%'], ['#FFB650', '82.5%'], ['#FFD27A', '100.0%']]
         .forEach(([hex, pos]) => expect(css).toContain(`${hex} ${pos}`));
     });
 

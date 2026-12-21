@@ -56,7 +56,7 @@
 .pill-fixed,.pill-move{font-family:var(--body);font-size:14px;color:var(--ink);padding:2px 8px;border-radius:6px;font-weight:600;font-variant-numeric:tabular-nums}
 .pill-fixed{background:color-mix(in oklab,var(--tide) 8%,transparent);border:1px solid color-mix(in oklab,var(--tide) 30%,transparent)}
 .pill-move{border:1px dashed var(--edge);color:var(--ink-2)}
-.ramp{display:block;height:10px;border-radius:5px;max-width:320px;margin:10px 0 4px;background:linear-gradient(90deg,#2B3A4B 0%,#34495F 30%,#4F6177 45%,#B0743A 50%,#BC7B3B 55%,#E8963F 72.5%,#F3AA58 82.5%,#FFC98E 100%)}
+.ramp{display:block;height:10px;border-radius:5px;max-width:320px;margin:10px 0 4px;background:linear-gradient(90deg,#2B3A4B 0%,#34495F 30%,#4F6177 45%,#C4883A 50%,#CF8C36 55%,#FF9F40 72.5%,#FFB650 82.5%,#FFD27A 100%)}
 .ramp-lab{display:flex;justify-content:space-between;max-width:320px;font-family:var(--body);font-size:13.5px;color:var(--ink-3);font-weight:600;font-variant-numeric:tabular-nums}
 /* prev / next */
 .g-next{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:10px}
@@ -179,6 +179,6 @@ html.embed .g-cards{grid-template-columns:minmax(0,1fr)}
 /* The colour keys follow the theme, drawn from the app's own stops (frontend/src/utils/palette.js STOPS_LIGHT and the one
    aurora ramp). Pinned by frontend/src/test/landingGuideKeys.test.js. In light the pale ends take a hairline so they read on the page. */
 @media (prefers-color-scheme:light){
-.ramp{background:linear-gradient(90deg,#B3C3D5 0%,#9DB0C5 30%,#8799B1 45%,#D2A06A 50%,#D3965C 55%,#D9772A 72.5%,#BD501B 82.5%,#A33A17 100%);box-shadow:inset 0 0 0 1px var(--line-2)}
+.ramp{background:linear-gradient(90deg,#B3C3D5 0%,#9DB0C5 30%,#8799B1 45%,#EDB54E 50%,#EFA340 55%,#EC7322 72.5%,#DE561A 82.5%,#C43E10 100%);box-shadow:inset 0 0 0 1px var(--line-2)}
 .ramp.ramp-night{box-shadow:inset 0 0 0 1px var(--ink-3)}
 }
