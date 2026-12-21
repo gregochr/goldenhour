@@ -33,9 +33,15 @@ class ReachWindowBodyTest {
 
     private static BriefingRegion region(String name, DisplayVerdict verdict, Double mean, Boolean sufficient,
             Boolean forced, boolean withSlots, CoverageReason reason, Boolean fog) {
+        return region(name, verdict, mean, sufficient, forced, withSlots, reason, fog, null);
+    }
+
+    private static BriefingRegion region(String name, DisplayVerdict verdict, Double mean, Boolean sufficient,
+            Boolean forced, boolean withSlots, CoverageReason reason, Boolean fog,
+            com.gregochr.goldenhour.model.SkyCondition sky) {
         return new BriefingRegion(name, Verdict.GO, "s", List.of(), withSlots ? List.of(slot()) : List.of(),
                 null, null, null, null, null, null, verdict, 2, "label", Confidence.HIGH, mean, null, null,
-                sufficient, forced, reason, null, fog);
+                sufficient, forced, reason, null, fog, sky);
     }
 
     private static BriefingWindow window(DisplayVerdict verdict, BriefingWindow.Pick pick) {
@@ -114,6 +120,23 @@ class ReachWindowBodyTest {
         assertThat(body.fog()).isTrue();
         assertThat(body.meanRating()).isNull();
         assertThat(body.topRegionName()).isEqualTo("Far");
+    }
+
+    @Test
+    @DisplayName("rest-line: a blanked top region's sky rides the reach window, and a region with places has none")
+    void blankedTopRegionCarriesItsSky() {
+        BriefingRegion blanked = region("Far", DisplayVerdict.STAND_DOWN, null, null, null, false,
+                CoverageReason.STOOD_DOWN, null, com.gregochr.goldenhour.model.SkyCondition.RAIN);
+        BriefingRegion placed = region("Near", DisplayVerdict.STAND_DOWN, null, null, null, true,
+                CoverageReason.STOOD_DOWN, null, com.gregochr.goldenhour.model.SkyCondition.RAIN);
+
+        ReachVerdictResponse.Window body = ReachWindowBody.build(KEY, new ScopedWindow(
+                window(DisplayVerdict.STAND_DOWN, null), List.of(blanked), List.of(blanked)), null, new Dropped());
+        ReachVerdictResponse.Window withPlaces = ReachWindowBody.build(KEY, new ScopedWindow(
+                window(DisplayVerdict.STAND_DOWN, null), List.of(placed), List.of(placed)), null, new Dropped());
+
+        assertThat(body.sky()).isEqualTo(com.gregochr.goldenhour.model.SkyCondition.RAIN);
+        assertThat(withPlaces.sky()).isNull();
     }
 
     @Test

@@ -8,6 +8,7 @@ import com.gregochr.goldenhour.model.BriefingSlot;
 import com.gregochr.goldenhour.model.CoverageReason;
 import com.gregochr.goldenhour.model.DailyBriefingResponse;
 import com.gregochr.goldenhour.model.DisplayVerdict;
+import com.gregochr.goldenhour.model.SkyCondition;
 import com.gregochr.goldenhour.service.EvaluationViewService.LatestDisposition;
 import com.gregochr.goldenhour.util.ForecastHorizon;
 
@@ -382,6 +383,9 @@ final class BriefingHonestyFilter {
                 null,
                 reason,
                 null,
-                fog ? Boolean.TRUE : null);
+                fog ? Boolean.TRUE : null,
+                reason == CoverageReason.STOOD_DOWN
+                        ? SkyCondition.commonOf(r.slots().stream().filter(BriefingSlot::couldCarryRating).toList())
+                        : null);
     }
 }

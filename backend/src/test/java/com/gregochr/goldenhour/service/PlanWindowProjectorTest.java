@@ -1665,10 +1665,15 @@ class PlanWindowProjectorTest {
 
     /** A region the honesty filter blanked: no slots, the verdict its reason is worded with, and the reason. */
     private static BriefingRegion blankedFor(String name, CoverageReason reason, Boolean fog) {
+        return blankedFor(name, reason, fog, null);
+    }
+
+    private static BriefingRegion blankedFor(String name, CoverageReason reason, Boolean fog,
+            com.gregochr.goldenhour.model.SkyCondition sky) {
         DisplayVerdict verdict = reason == CoverageReason.STOOD_DOWN ? DisplayVerdict.STAND_DOWN
                 : DisplayVerdict.AWAITING;
         return new BriefingRegion(name, Verdict.GO, "summary", List.of(), List.of(), 14.0, 13.0, 4.5, 3, null, null,
-                verdict, 0, "label", null, null, null, null, null, null, reason, null, fog);
+                verdict, 0, "label", null, null, null, null, null, null, reason, null, fog, sky);
     }
 
     private static BriefingWindow windowOf(BriefingRegion... regions) {
@@ -1717,6 +1722,28 @@ class PlanWindowProjectorTest {
         assertThat(window.verdict()).isEqualTo(DisplayVerdict.STAND_DOWN);
         assertThat(window.coverageReason()).isEqualTo(CoverageReason.STOOD_DOWN);
         assertThat(window.fog()).isTrue();
+    }
+
+    @Test
+    @DisplayName("rest-line: the window's sky is the top blanked region's, and null when that region has no sky")
+    void blankedSkyRidesTheWindow() {
+        BriefingWindow rainy = windowOf(blankedFor("Alpha", CoverageReason.NOT_ATTEMPTED, null),
+                blankedFor("Zulu", CoverageReason.STOOD_DOWN, null, com.gregochr.goldenhour.model.SkyCondition.RAIN));
+        BriefingWindow unsaid = windowOf(blankedFor("Alpha", CoverageReason.NOT_ATTEMPTED, null));
+
+        assertThat(rainy.sky()).isEqualTo(com.gregochr.goldenhour.model.SkyCondition.RAIN);
+        assertThat(unsaid.sky()).isNull();
+    }
+
+    @Test
+    @DisplayName("rest-line: a region that has slots, whatever it carries, gives the window no sky")
+    void aRegionWithSlotsGivesNoSky() {
+        BriefingRegion rated = new BriefingRegion("Rated", Verdict.GO, "summary", List.of(),
+                List.of(unratedSlot("Bamburgh")), 14.0, 13.0, 4.5, 3, HEADLINE, DETAIL,
+                DisplayVerdict.WORTH_IT, 1, null, Confidence.HIGH, 4.0, 4, null, true, null,
+                CoverageReason.STOOD_DOWN, null, null, com.gregochr.goldenhour.model.SkyCondition.RAIN);
+
+        assertThat(windowOf(rated).sky()).isNull();
     }
 
     @Test

@@ -104,7 +104,7 @@ class RecordWitherPreservationTest {
             Wither.of(BriefingWindow.class, "withBestRating", "bestRating"),
             Wither.of(BriefingWindow.class, "withBadges", "badges"),
             Wither.of(BriefingWindow.class, "withWarnings", "warningIds", "warningPlaceCounts"),
-            Wither.of(BriefingWindow.class, "withCoverage", "coverageReason", "fog"),
+            Wither.of(BriefingWindow.class, "withCoverage", "coverageReason", "fog", "sky"),
             Wither.of(BriefingSlot.class, "withDisposition", "disposition"));
 
     /**
@@ -262,9 +262,10 @@ class RecordWitherPreservationTest {
         // constructor added later must be registered, which is the moment to state what it defaults.
         // The 8-arg form (every component but the warning overlay, W1b) keeps the pre-warnings sites compiling.
         Map<Integer, Set<String>> documentedDefaults = Map.of(
-                7, Set.of("tideFacts", "warningIds", "warningPlaceCounts", "coverageReason", "fog"),
-                8, Set.of("warningIds", "warningPlaceCounts", "coverageReason", "fog"),
-                10, Set.of("coverageReason", "fog"));
+                7, Set.of("tideFacts", "warningIds", "warningPlaceCounts", "coverageReason", "fog", "sky"),
+                8, Set.of("warningIds", "warningPlaceCounts", "coverageReason", "fog", "sky"),
+                10, Set.of("coverageReason", "fog", "sky"),
+                12, Set.of("sky"));
 
         RecordComponent[] components = BriefingWindow.class.getRecordComponents();
         Object full = Sentinels.record(BriefingWindow.class, 1, Map.of());

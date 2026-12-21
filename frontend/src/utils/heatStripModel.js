@@ -260,8 +260,10 @@ export function derivedFor(cards, topicIndex, scopeNames) {
   for (const card of cards) {
     const pool = card.pool || [];
     const sky = commonSky(pool);
+    // The window's scope-filtered topics, every one: the rest line (rest-line-plan.md) yields to any topic but a tide.
+    const windowRows = windowTopics(card.key, card.badges, topicIndex, scopeNames);
     byKey.set(card.key, {
-      best: bestReachLine(card),
+      best: bestReachLine(card, windowRows),
       // The most common sky across the pool, and whether the card closes with the friendly clear-morning line
       // (sky-symbols-plan.md, SK2). Null when no place has a sky.
       sky,
@@ -270,7 +272,7 @@ export function derivedFor(cards, topicIndex, scopeNames) {
       // per day in the header's pills (glance-topic-strip-plan.md), so the card no longer repeats it; a clocked
       // one stays because its instant is this window's own fact, which the day header cannot carry. The visible
       // chips and the spoken sentence both read THIS list, so they lose exactly the same clauses.
-      topics: windowTopics(card.key, card.badges, topicIndex, scopeNames).filter(({ badge }) => chipClock(badge)),
+      topics: windowRows.filter(({ badge }) => chipClock(badge)),
     });
   }
   return byKey;

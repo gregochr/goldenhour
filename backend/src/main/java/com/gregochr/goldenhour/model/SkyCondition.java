@@ -1,6 +1,9 @@
 package com.gregochr.goldenhour.model;
 
 import java.math.BigDecimal;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * What the sky looks like at a briefing slot, as a single weather condition for the symbol on a card.
@@ -128,6 +131,36 @@ public enum SkyCondition {
             return PARTLY_CLOUDY;
         }
         return effective <= CLOUDY_MAX ? CLOUDY : OVERCAST;
+    }
+
+    /**
+     * The most common sky across a region's slots: the server twin of the client's {@code commonSky}, so a blanked
+     * region (which has no slots left to serve) can still carry the weather its slots showed.
+     *
+     * <p>Slots with no weather, or no sky, do not vote. A tie goes to the earlier declaration (the wetter sky; among
+     * dry skies {@link #HIGH_CLOUD} before {@link #CLEAR} through {@link #OVERCAST}).
+     *
+     * @param slots the slots to read, never null
+     * @return the most common sky, or null when no slot has one
+     */
+    public static SkyCondition commonOf(List<BriefingSlot> slots) {
+        Map<SkyCondition, Integer> counts = new EnumMap<>(SkyCondition.class);
+        for (BriefingSlot slot : slots) {
+            SkyCondition sky = slot.weather() == null ? null : slot.weather().sky();
+            if (sky != null) {
+                counts.merge(sky, 1, Integer::sum);
+            }
+        }
+        SkyCondition best = null;
+        int bestCount = 0;
+        for (SkyCondition candidate : values()) {
+            int count = counts.getOrDefault(candidate, 0);
+            if (count > bestCount) {
+                best = candidate;
+                bestCount = count;
+            }
+        }
+        return best;
     }
 
     private static boolean inRange(Integer code, int min, int max) {

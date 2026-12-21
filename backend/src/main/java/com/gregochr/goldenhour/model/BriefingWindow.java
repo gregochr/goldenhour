@@ -94,6 +94,9 @@ import java.util.List;
  * @param fog           {@code TRUE} when {@code coverageReason} is a {@code STOOD_DOWN} that was mostly weather
  *                      triage's visibility rule ("Fog forecast"); null otherwise. Same source region as
  *                      {@code coverageReason}
+ * @param sky           the common sky of the blanked top region when {@code coverageReason} is a
+ *                      {@code STOOD_DOWN} ({@link BriefingRegion#sky}), for the card's weather-aware Best row;
+ *                      null otherwise. Same source region as {@code coverageReason}
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record BriefingWindow(
@@ -108,7 +111,8 @@ public record BriefingWindow(
         @JsonInclude(JsonInclude.Include.NON_NULL) List<String> warningIds,
         @JsonInclude(JsonInclude.Include.NON_NULL) List<WarningPlaceCount> warningPlaceCounts,
         @JsonInclude(JsonInclude.Include.NON_NULL) CoverageReason coverageReason,
-        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean fog) {
+        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean fog,
+        @JsonInclude(JsonInclude.Include.NON_NULL) SkyCondition sky) {
 
     /**
      * How many of a region's enabled places one warning covers.
@@ -134,6 +138,30 @@ public record BriefingWindow(
     }
 
     /**
+     * Twelve-component form, carrying no sky: the shape every construction site had before {@code sky} existed.
+     *
+     * @param eventTime          the window's single header time, or null
+     * @param verdict            the window's verdict
+     * @param bestRating         the highest rating in the window, or null
+     * @param confidence         the top region's confidence, or null
+     * @param pick               this window's forecast-wide pick, or null
+     * @param badges             hot topics landing on this window
+     * @param tide               the window's tide rollup, or null
+     * @param tideFacts          per-location tide facts, or null
+     * @param warningIds         the weather warning ids, or null
+     * @param warningPlaceCounts the per-region place counts, or null
+     * @param coverageReason     why the window has no forecast, or null
+     * @param fog                TRUE for a visibility stand-down, or null
+     */
+    public BriefingWindow(LocalDateTime eventTime, DisplayVerdict verdict, Integer bestRating,
+            Confidence confidence, Pick pick, List<Badge> badges, BriefingWindowTide tide,
+            List<LocationTideFact> tideFacts, List<String> warningIds,
+            List<WarningPlaceCount> warningPlaceCounts, CoverageReason coverageReason, Boolean fog) {
+        this(eventTime, verdict, bestRating, confidence, pick, badges, tide, tideFacts, warningIds,
+                warningPlaceCounts, coverageReason, fog, null);
+    }
+
+    /**
      * Ten-component form, carrying no coverage reason: the shape every construction site had before
      * {@code coverageReason} existed.
      *
@@ -153,7 +181,7 @@ public record BriefingWindow(
             List<LocationTideFact> tideFacts, List<String> warningIds,
             List<WarningPlaceCount> warningPlaceCounts) {
         this(eventTime, verdict, bestRating, confidence, pick, badges, tide, tideFacts, warningIds,
-                warningPlaceCounts, null, null);
+                warningPlaceCounts, null, null, null);
     }
 
     /**
@@ -161,11 +189,12 @@ public record BriefingWindow(
      *
      * @param newCoverageReason the blanked top region's reason, or null
      * @param newFog            TRUE when that reason is a visibility stand-down, or null
+     * @param newSky            the blanked region's common sky for a stand-down, or null
      * @return the copy
      */
-    public BriefingWindow withCoverage(CoverageReason newCoverageReason, Boolean newFog) {
+    public BriefingWindow withCoverage(CoverageReason newCoverageReason, Boolean newFog, SkyCondition newSky) {
         return new BriefingWindow(eventTime, verdict, bestRating, confidence, pick, badges,
-                tide, tideFacts, warningIds, warningPlaceCounts, newCoverageReason, newFog);
+                tide, tideFacts, warningIds, warningPlaceCounts, newCoverageReason, newFog, newSky);
     }
 
     /**
@@ -213,7 +242,7 @@ public record BriefingWindow(
      */
     public BriefingWindow withTide(BriefingWindowTide newTide) {
         return new BriefingWindow(eventTime, verdict, bestRating, confidence, pick, badges,
-                newTide, tideFacts, warningIds, warningPlaceCounts, coverageReason, fog);
+                newTide, tideFacts, warningIds, warningPlaceCounts, coverageReason, fog, sky);
     }
 
     /**
@@ -224,7 +253,7 @@ public record BriefingWindow(
      */
     public BriefingWindow withTideFacts(List<LocationTideFact> newTideFacts) {
         return new BriefingWindow(eventTime, verdict, bestRating, confidence, pick, badges,
-                tide, newTideFacts, warningIds, warningPlaceCounts, coverageReason, fog);
+                tide, newTideFacts, warningIds, warningPlaceCounts, coverageReason, fog, sky);
     }
 
     /**
@@ -235,7 +264,7 @@ public record BriefingWindow(
      */
     public BriefingWindow withBadges(List<Badge> newBadges) {
         return new BriefingWindow(eventTime, verdict, bestRating, confidence, pick, newBadges,
-                tide, tideFacts, warningIds, warningPlaceCounts, coverageReason, fog);
+                tide, tideFacts, warningIds, warningPlaceCounts, coverageReason, fog, sky);
     }
 
     /**
@@ -247,7 +276,7 @@ public record BriefingWindow(
      */
     public BriefingWindow withBestRating(Integer newBestRating) {
         return new BriefingWindow(eventTime, verdict, newBestRating, confidence, pick, badges,
-                tide, tideFacts, warningIds, warningPlaceCounts, coverageReason, fog);
+                tide, tideFacts, warningIds, warningPlaceCounts, coverageReason, fog, sky);
     }
 
     /**
@@ -258,7 +287,7 @@ public record BriefingWindow(
      */
     public BriefingWindow withPick(Pick newPick) {
         return new BriefingWindow(eventTime, verdict, bestRating, confidence, newPick, badges,
-                tide, tideFacts, warningIds, warningPlaceCounts, coverageReason, fog);
+                tide, tideFacts, warningIds, warningPlaceCounts, coverageReason, fog, sky);
     }
 
     /**
@@ -270,7 +299,7 @@ public record BriefingWindow(
      */
     public BriefingWindow withWarnings(List<String> newWarningIds, List<WarningPlaceCount> newWarningPlaceCounts) {
         return new BriefingWindow(eventTime, verdict, bestRating, confidence, pick, badges,
-                tide, tideFacts, newWarningIds, newWarningPlaceCounts, coverageReason, fog);
+                tide, tideFacts, newWarningIds, newWarningPlaceCounts, coverageReason, fog, sky);
     }
 
     /** Which of the forecast's two picks this is. */

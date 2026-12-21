@@ -6,6 +6,7 @@ import com.gregochr.goldenhour.model.BriefingRegion;
 import com.gregochr.goldenhour.model.BriefingSlot;
 import com.gregochr.goldenhour.model.CoverageReason;
 import com.gregochr.goldenhour.model.DisplayVerdict;
+import com.gregochr.goldenhour.model.SkyCondition;
 import com.gregochr.goldenhour.model.Verdict;
 import com.gregochr.goldenhour.service.EvaluationViewService.LatestDisposition;
 import org.junit.jupiter.api.DisplayName;
@@ -169,6 +170,29 @@ class BlankedForReachTest {
 
         // The two sky places tie 1-1, so NOT_ATTEMPTED. Counting the triaged wood would have made it STOOD_DOWN.
         assertThat(blanked.coverageReason()).isEqualTo(CoverageReason.NOT_ATTEMPTED);
+    }
+
+    @Test
+    @DisplayName("rest-line: a reach stand-down carries the common sky of the re-rolled in-reach slots")
+    void reachStandDownCarriesTheInReachSky() {
+        BriefingSlot.WeatherConditions rain = new BriefingSlot.WeatherConditions(0, java.math.BigDecimal.ZERO, 20000,
+                60, 10.0, 8.0, 61, java.math.BigDecimal.ONE, 0, 0);
+        List<BriefingSlot> inReach = new ArrayList<>();
+        for (int i = 1; i <= 3; i++) {
+            inReach.add(new BriefingSlot((long) i, "Place " + i, EVENT, Verdict.GO, rain, BriefingSlot.TideInfo.NONE,
+                    List.of()).withDisposition(TRIAGED));
+        }
+
+        BriefingRegion blanked = BriefingHonestyFilter.blankedForReach(region(inReach), inReach, DATE, TYPE, 2);
+
+        assertThat(blanked.coverageReason()).isEqualTo(CoverageReason.STOOD_DOWN);
+        assertThat(blanked.sky()).isEqualTo(SkyCondition.RAIN);
+    }
+
+    @Test
+    @DisplayName("rest-line: a reach reason that is not a stand-down carries no sky")
+    void reachNonStandDownCarriesNoSky() {
+        assertThat(blank(2, TRAVEL, TRAVEL).sky()).isNull();
     }
 
     @Test

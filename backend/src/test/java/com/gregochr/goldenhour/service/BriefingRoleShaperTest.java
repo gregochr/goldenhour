@@ -240,9 +240,12 @@ class BriefingRoleShaperTest {
     @DisplayName("LITE: the window's coverage reason and fog survive (a reason is not a rating)")
     void forLite_keepsWindowCoverageReason() {
         BriefingWindow reasoned = fullWindow().withCoverage(
-                com.gregochr.goldenhour.model.CoverageReason.STOOD_DOWN, Boolean.TRUE);
+                com.gregochr.goldenhour.model.CoverageReason.STOOD_DOWN, Boolean.TRUE,
+                com.gregochr.goldenhour.model.SkyCondition.RAIN);
 
         BriefingWindow lite = summaryOf(shaper.forLite(response(reasoned))).window();
+
+        assertThat(lite.sky()).isEqualTo(com.gregochr.goldenhour.model.SkyCondition.RAIN);
 
         assertThat(lite.coverageReason()).isEqualTo(com.gregochr.goldenhour.model.CoverageReason.STOOD_DOWN);
         assertThat(lite.fog()).isTrue();
@@ -264,7 +267,7 @@ class BriefingRoleShaperTest {
         Set<String> stripped = Set.of("pick");
         Set<String> handledAsTide = Set.of("tide", "tideFacts", "badges");
         Set<String> kept = Set.of("eventTime", "verdict", "bestRating", "confidence", "warningIds",
-                "warningPlaceCounts", "coverageReason", "fog");
+                "warningPlaceCounts", "coverageReason", "fog", "sky");
 
         assertThat(componentNames(BriefingWindow.class))
                 .as("a new component must be classified here and handled in forLite()")

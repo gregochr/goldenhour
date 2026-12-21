@@ -1136,6 +1136,19 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
       expect(card.blankedReason).toBe(expected);
     });
 
+    it.each([
+      ['STOOD_DOWN', undefined, 'RAIN', 'RAIN'],
+      ['STOOD_DOWN', true, 'FOG', 'FOG'],
+      ['STOOD_DOWN', undefined, undefined, null],
+      ['NOT_ATTEMPTED', undefined, 'RAIN', null],
+      ['FAILED', undefined, 'RAIN', null],
+    ])('%s (fog %s) with a served sky %s gives blankedSky %s (rest-line-plan)', (coverageReason, fog, sky, expected) => {
+      const [card] = build(served({
+        coverageReason, ...(fog === undefined ? {} : { fog }), ...(sky === undefined ? {} : { sky }),
+      }));
+      expect(card.blankedSky).toBe(expected);
+    });
+
     it('is null when the window carries no reason and the word is AWAITING (legacy payload)', () => {
       const [card] = build(served({}, [{ regionName: 'North', displayVerdict: 'AWAITING', slots: [] }]));
       expect(card.blankedReason).toBeNull();

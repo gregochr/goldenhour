@@ -515,6 +515,91 @@ class BriefingHonestyFilterTest {
         assertThat(r.verdictLabel()).isEqualTo("Not forecast");
     }
 
+    private static BriefingSlot.WeatherConditions weather(int weatherCode) {
+        return new BriefingSlot.WeatherConditions(0, java.math.BigDecimal.ZERO, 20000, 60, 10.0, 8.0, weatherCode,
+                java.math.BigDecimal.ONE, 0, 0);
+    }
+
+    private static BriefingSlot skySlot(String name, int weatherCode) {
+        return new BriefingSlot(name, LocalDateTime.of(TODAY, java.time.LocalTime.of(18, 0)), Verdict.GO,
+                weather(weatherCode), BriefingSlot.TideInfo.NONE, List.of());
+    }
+
+    private static Map<String, EvaluationViewService.LatestDisposition> latestFor(
+            List<BriefingSlot> slots, DispositionCategory category, boolean lowVisibility) {
+        Map<String, EvaluationViewService.LatestDisposition> latest = new HashMap<>();
+        for (BriefingSlot s : slots) {
+            latest.put(EvaluationViewService.stabilitySkipKey(s.locationName(), TODAY, TargetType.SUNSET),
+                    new EvaluationViewService.LatestDisposition(category, false, lowVisibility));
+        }
+        return latest;
+    }
+
+    private static BriefingRegion filtered(List<BriefingSlot> slots, DispositionCategory category,
+            boolean lowVisibility, Clock clock) {
+        BriefingRegion region = regionWith("Northumberland", Verdict.GO, "Clear at 0 of " + slots.size(),
+                DisplayVerdict.WORTH_IT, 0, slots);
+        return firstRegion(BriefingHonestyFilter.apply(responseWith(TargetType.SUNSET, region), 0.5,
+                latestFor(slots, category, lowVisibility), clock));
+    }
+
+    @Test
+    @DisplayName("rest-line: a stood-down region carries the common sky of its scoreable slots")
+    void standDownCarriesTheCommonSky() {
+        List<BriefingSlot> slots = List.of(skySlot("A", 61), skySlot("B", 61), skySlot("C", 0));
+
+        BriefingRegion out = filtered(slots, DispositionCategory.SKIPPED_TRIAGED, false, T_PLUS_0);
+
+        assertThat(out.coverageReason()).isEqualTo(com.gregochr.goldenhour.model.CoverageReason.STOOD_DOWN);
+        assertThat(out.fog()).isNull();
+        assertThat(out.sky()).isEqualTo(com.gregochr.goldenhour.model.SkyCondition.RAIN);
+    }
+
+    @Test
+    @DisplayName("rest-line: a fog stand-down carries its sky too")
+    void fogStandDownCarriesTheSky() {
+        List<BriefingSlot> slots = List.of(skySlot("A", 45), skySlot("B", 45), skySlot("C", 45));
+
+        BriefingRegion out = filtered(slots, DispositionCategory.SKIPPED_TRIAGED, true, T_PLUS_0);
+
+        assertThat(out.fog()).isTrue();
+        assertThat(out.sky()).isEqualTo(com.gregochr.goldenhour.model.SkyCondition.FOG);
+    }
+
+    @Test
+    @DisplayName("rest-line: canopy slots that cannot carry a rating do not vote on the sky")
+    void canopySlotsDoNotVoteOnTheSky() {
+        LocalDateTime at = LocalDateTime.of(TODAY, java.time.LocalTime.of(18, 0));
+        List<BriefingSlot> sky = List.of(skySlot("A", 0), skySlot("B", 0));
+        List<BriefingSlot> slots = new java.util.ArrayList<>(sky);
+        for (String wood : List.of("Wood 1", "Wood 2", "Wood 3")) {
+            slots.add(BriefingSlot.canopySlot(wood, at, Verdict.GO, weather(61), List.of()));
+        }
+        BriefingRegion region = regionWith("Northumberland", Verdict.GO, "s", DisplayVerdict.WORTH_IT, 0, slots);
+
+        BriefingRegion out = firstRegion(BriefingHonestyFilter.apply(responseWith(TargetType.SUNSET, region), 0.5,
+                latestFor(sky, DispositionCategory.SKIPPED_TRIAGED, false), T_PLUS_0));
+
+        assertThat(out.coverageReason()).isEqualTo(com.gregochr.goldenhour.model.CoverageReason.STOOD_DOWN);
+        assertThat(out.sky()).isEqualTo(com.gregochr.goldenhour.model.SkyCondition.CLEAR);
+    }
+
+    @Test
+    @DisplayName("rest-line: every reason but a stand-down carries no sky")
+    void otherReasonsCarryNoSky() {
+        List<BriefingSlot> slots = List.of(skySlot("A", 61), skySlot("B", 61), skySlot("C", 61));
+
+        assertThat(filtered(slots, DispositionCategory.SKIPPED_STABILITY, false, T_PLUS_4).sky())
+                .as("NOT_ATTEMPTED").isNull();
+        assertThat(filtered(slots, DispositionCategory.SUBMISSION_FAILED, false, T_PLUS_0).sky())
+                .as("FAILED").isNull();
+        assertThat(filtered(slots, DispositionCategory.SKIPPED_TRAVEL_DAY, false, T_PLUS_0).sky())
+                .as("AWAY").isNull();
+        BriefingRegion unknown = firstRegion(BriefingHonestyFilter.apply(responseWith(TargetType.SUNSET,
+                regionWith("Northumberland", Verdict.GO, "s", DisplayVerdict.WORTH_IT, 0, slots)), 0.5));
+        assertThat(unknown.sky()).as("UNKNOWN").isNull();
+    }
+
     @Test
     @DisplayName("A submission that failed reads AWAITING 'Forecast unavailable'")
     void failedSubmission_isFailedWording() {

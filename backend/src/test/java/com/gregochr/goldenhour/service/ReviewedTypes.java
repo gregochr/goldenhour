@@ -40,7 +40,9 @@ final class ReviewedTypes {
                 "summary", "tideHighlights", "verdict", "verdictLabel",
                 // fog (unscored-reason-card C1): a blanked region's visibility marker; a fact about the weather
                 // triage, no rating and no prose, the same for every role.
-                "fog")),
+                // sky (rest-line-plan 3): a blanked stand-down region's common weather sky; weather, no rating and
+                // no prose, the same for every role.
+                "fog", "sky")),
         entry("BriefingSlot", Set.of(
                 "canopy", "claudeHeadline", "claudeRating", "claudeSummary", "displayVerdict", "eclipse",
                 "fierySkyPotential", "flags", "gated", "goldenHourPotential", "locationId", "locationName",
@@ -76,7 +78,7 @@ final class ReviewedTypes {
                 "verdict", "warningIds", "warningPlaceCounts",
                 // coverageReason and fog (unscored-reason-card C1): why a blanked window has no forecast; a fact
                 // about the pipeline's record, not a rating or prose, the same for every role.
-                "coverageReason", "fog")),
+                "coverageReason", "fog", "sky")),
         entry("BriefingWindow$WarningPlaceCount", Set.of(
                 "covered", "regionName", "total", "warningId")),
         entry("BriefingWindow$Pick", Set.of(

@@ -30,9 +30,13 @@ class UnscoredReasonFieldsTest {
     }
 
     private static BriefingRegion blankedRegion(Boolean fog) {
+        return blankedRegion(fog, null);
+    }
+
+    private static BriefingRegion blankedRegion(Boolean fog, SkyCondition sky) {
         return new BriefingRegion("North East", Verdict.GO, "s", List.of(), List.of(), 10.0, 9.0, 3.0, 1, null, null,
                 DisplayVerdict.STAND_DOWN, 0, "Fog forecast", null, null, null, null, null, null,
-                CoverageReason.STOOD_DOWN, null, fog);
+                CoverageReason.STOOD_DOWN, null, fog, sky);
     }
 
     private static BriefingWindow window() {
@@ -87,6 +91,35 @@ class UnscoredReasonFieldsTest {
     }
 
     @Test
+    @DisplayName("a region's sky is served by name and omitted when null, and every wither carries it")
+    void regionSkyIsNonNullAndCarried() throws Exception {
+        BriefingRegion rainy = blankedRegion(null, SkyCondition.RAIN);
+
+        assertThat(mapper.readTree(mapper.writeValueAsString(rainy)).get("sky").asText()).isEqualTo("RAIN");
+        assertThat(mapper.readTree(mapper.writeValueAsString(blankedRegion(null))).has("sky")).isFalse();
+        assertThat(rainy.withMeanRating(3.0).sky()).isEqualTo(SkyCondition.RAIN);
+        assertThat(rainy.withBestRating(4).sky()).isEqualTo(SkyCondition.RAIN);
+        assertThat(rainy.withConfidence(Confidence.LOW).sky()).isEqualTo(SkyCondition.RAIN);
+        assertThat(rainy.withGloss("h", "d").sky()).isEqualTo(SkyCondition.RAIN);
+        assertThat(rainy.withSlots(List.of()).sky()).isEqualTo(SkyCondition.RAIN);
+        assertThat(rainy.withPicksBestRating(3).sky()).isEqualTo(SkyCondition.RAIN);
+        assertThat(rainy.withSampleSufficient(true).sky()).isEqualTo(SkyCondition.RAIN);
+        assertThat(rainy.withForcedSample(true).sky()).isEqualTo(SkyCondition.RAIN);
+        assertThat(rainy.withMeanRatingDelta(0.5).sky()).isEqualTo(SkyCondition.RAIN);
+    }
+
+    @Test
+    @DisplayName("the 23-component region form defaults sky to null and keeps fog")
+    void twentyThreeComponentRegionFormDefaultsSky() {
+        BriefingRegion twentyThree = new BriefingRegion("North East", Verdict.GO, "s", List.of(), List.of(), 10.0, 9.0,
+                3.0, 1, null, null, DisplayVerdict.STAND_DOWN, 0, null, null, null, null, null, null, null,
+                CoverageReason.STOOD_DOWN, 3, Boolean.TRUE);
+
+        assertThat(twentyThree.sky()).isNull();
+        assertThat(twentyThree.fog()).isTrue();
+    }
+
+    @Test
     @DisplayName("the 22-component region form defaults fog to null")
     void twentyTwoComponentRegionFormDefaultsFog() {
         BriefingRegion twentyTwo = new BriefingRegion("North East", Verdict.GO, "s", List.of(), List.of(), 10.0, 9.0,
@@ -101,7 +134,7 @@ class UnscoredReasonFieldsTest {
     @Test
     @DisplayName("a window's coverage reason and fog are served by name and omitted when null")
     void windowReasonIsNonNull() throws Exception {
-        BriefingWindow reasoned = window().withCoverage(CoverageReason.NOT_ATTEMPTED, Boolean.TRUE);
+        BriefingWindow reasoned = window().withCoverage(CoverageReason.NOT_ATTEMPTED, Boolean.TRUE, null);
 
         JsonNode tree = mapper.readTree(mapper.writeValueAsString(reasoned));
         assertThat(tree.get("coverageReason").asText()).isEqualTo("NOT_ATTEMPTED");
@@ -112,9 +145,36 @@ class UnscoredReasonFieldsTest {
     }
 
     @Test
+    @DisplayName("a window's sky is served by name and omitted when null")
+    void windowSkyIsNonNull() throws Exception {
+        BriefingWindow rainy = window().withCoverage(CoverageReason.STOOD_DOWN, null, SkyCondition.RAIN);
+
+        assertThat(mapper.readTree(mapper.writeValueAsString(rainy)).get("sky").asText()).isEqualTo("RAIN");
+        assertThat(mapper.readTree(mapper.writeValueAsString(window())).has("sky")).isFalse();
+    }
+
+    @Test
+    @DisplayName("every window wither carries the sky, and the 12-component form defaults it to null")
+    void everyWindowWitherCarriesTheSky() {
+        BriefingWindow rainy = window().withCoverage(CoverageReason.STOOD_DOWN, null, SkyCondition.RAIN);
+
+        List<BriefingWindow> copies = List.of(rainy.withTide(null), rainy.withTideFacts(null),
+                rainy.withBadges(List.of()), rainy.withBestRating(null), rainy.withPick(null),
+                rainy.withWarnings(null, null));
+
+        for (BriefingWindow copy : copies) {
+            assertThat(copy.sky()).isEqualTo(SkyCondition.RAIN);
+        }
+        BriefingWindow twelve = new BriefingWindow(AT, DisplayVerdict.STAND_DOWN, null, null, null, List.of(), null,
+                null, null, null, CoverageReason.STOOD_DOWN, Boolean.TRUE);
+        assertThat(twelve.sky()).isNull();
+        assertThat(twelve.fog()).isTrue();
+    }
+
+    @Test
     @DisplayName("every window wither carries the coverage reason and fog")
     void everyWindowWitherCarriesTheReason() {
-        BriefingWindow reasoned = window().withCoverage(CoverageReason.NOT_ATTEMPTED, Boolean.TRUE);
+        BriefingWindow reasoned = window().withCoverage(CoverageReason.NOT_ATTEMPTED, Boolean.TRUE, null);
 
         List<BriefingWindow> copies = List.of(reasoned.withTide(null), reasoned.withTideFacts(null),
                 reasoned.withBadges(List.of()), reasoned.withBestRating(null), reasoned.withPick(null),

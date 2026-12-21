@@ -15,6 +15,7 @@ import com.gregochr.goldenhour.model.DisplayVerdict;
 import com.gregochr.goldenhour.model.HotTopic;
 import com.gregochr.goldenhour.model.LocationTideFact;
 import com.gregochr.goldenhour.model.PlanRenderedEvent;
+import com.gregochr.goldenhour.model.SkyCondition;
 import com.gregochr.goldenhour.service.evaluation.RatingValidator;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -408,7 +409,8 @@ public final class PlanWindowProjector {
                 top == null ? 0.0 : top.stats().averageRating(),
                 badges,
                 top != null && isBlanked(top.region()) ? top.region().coverageReason() : null,
-                top != null && isBlanked(top.region()) ? top.region().fog() : null);
+                top != null && isBlanked(top.region()) ? top.region().fog() : null,
+                top != null && isBlanked(top.region()) ? top.region().sky() : null);
     }
 
     /**
@@ -913,12 +915,13 @@ public final class PlanWindowProjector {
             double averageRating,
             List<BriefingWindow.Badge> badges,
             CoverageReason coverageReason,
-            Boolean fog) {
+            Boolean fog,
+            SkyCondition sky) {
 
         BriefingWindow toWindow(BriefingWindow.Pick awarded, BriefingWindowTide tide,
                 List<LocationTideFact> tideFacts) {
             return new BriefingWindow(eventTime, verdict, bestRating, confidence,
-                    awarded, badges, tide, tideFacts, null, null, coverageReason, fog);
+                    awarded, badges, tide, tideFacts, null, null, coverageReason, fog, sky);
         }
     }
 

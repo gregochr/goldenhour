@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { bestReachLine, verdictBeyondReach } from '../utils/bestReachLine.js';
+import { REST_LINES } from '../utils/restLine.js';
 
 const EVENT = '2026-06-10T04:30:00Z';
 
@@ -394,5 +395,71 @@ describe('bestReachLine — an empty or unrated pool', () => {
       tideState: null,
       spoken: 'best, not scored yet',
     });
+  });
+});
+
+describe('bestReachLine — the rest line (rest-line-plan.md)', () => {
+  const standDown = (over = {}) => ({
+    pool: [], date: '2026-12-20', targetType: 'SUNRISE', blankedReason: 'STOOD_DOWN', blankedSky: 'RAIN', ...over,
+  });
+  const row = (type) => ({ badge: { type } });
+
+  it('says a rest line for a STOOD_DOWN card, muted, with a plain title and spoken form', () => {
+    const line = bestReachLine(standDown(), []);
+    expect(REST_LINES.WET.SUNRISE).toContain(line.value);
+    expect(line).toEqual({
+      rating: null,
+      label: 'Best',
+      value: line.value,
+      muted: true,
+      title: 'Stood down by the weather',
+      tideAligned: false,
+      tideState: null,
+      spoken: `best, ${line.value}`,
+    });
+  });
+
+  it('says a murk line for a FOG card, with the fog title', () => {
+    const line = bestReachLine(standDown({ blankedReason: 'FOG', blankedSky: 'RAIN' }), []);
+    expect(REST_LINES.MURK.SUNRISE).toContain(line.value);
+    expect(line.title).toBe('Stood down for fog');
+  });
+
+  it('keeps "nothing in reach" when the reach tier acted', () => {
+    const line = bestReachLine(standDown({ reachMeasured: true, reachLimitMinutes: 45, reachTotal: 3 }), []);
+    expect(line.value).toBe('nothing in reach');
+    expect(line.title).toBeNull();
+  });
+
+  it.each(['INVERSION', 'AURORA', 'MIST'])('keeps "nothing to show" under a visible %s topic', (type) => {
+    expect(bestReachLine(standDown(), [row(type)]).value).toBe('nothing to show');
+    expect(bestReachLine(standDown(), [row('SPRING_TIDE'), row(type)]).spoken).toBe('best, nothing to show');
+  });
+
+  it('still says the line under only a spring or king tide topic', () => {
+    const line = bestReachLine(standDown(), [row('SPRING_TIDE'), row('KING_TIDE')]);
+    expect(REST_LINES.WET.SUNRISE).toContain(line.value);
+  });
+
+  it('fails closed when the topics are not passed', () => {
+    expect(bestReachLine(standDown()).value).toBe('nothing to show');
+  });
+
+  it.each([
+    ['NOT_ATTEMPTED', 'NOT_ATTEMPTED'],
+    ['FAILED', 'FAILED'],
+    ['no reason', null],
+  ])('leaves a %s card unchanged', (_name, blankedReason) => {
+    const line = bestReachLine(standDown({ blankedReason }), []);
+    expect(line.value).toBe('nothing to show');
+    expect(line.title).toBeNull();
+  });
+
+  it('does not touch a pool that has places with nothing rated', () => {
+    expect(bestReachLine(standDown({ pool: [{ rating: null }] }), []).value).toBe('not scored yet');
+  });
+
+  it('draws no rest line on a shaped (Lite) body: an empty pool draws no row at all', () => {
+    expect(bestReachLine(standDown({ picksScoped: true }), [])).toBeNull();
   });
 });

@@ -3,6 +3,7 @@ import { formatDriveDuration } from './briefingDisplay.js';
 import { leaveBy } from './leaveBy.js';
 import { STATE_WORD } from './windowFirstRows.js';
 import { VERDICT_LABEL } from './windowFirstCards.js';
+import { restLineFor, topicsAllowRestLine } from './restLine.js';
 
 /**
  * The spoken form of a rating, for the card's one visually-hidden sentence.
@@ -225,12 +226,17 @@ function reachActed(card) {
  * {@code None of your sub-regions are rated for this sunrise yet.}; and the beyond-reach and "nothing in reach"
  * lines never fire, since a Lite reader has no tier to be beyond.
  *
+ * <p><b>The rest line</b> (rest-line-plan.md): an empty pool on a card stood down by the weather says what to do
+ * instead ({@link restLineFor}) rather than "nothing to show", only where {@link restLineApplies} holds.
+ *
  * @param {object} card the thumbnail descriptor
+ * @param {?Array<object>} [topics] the window's scope-filtered topic rows ({@code windowTopics}), which decide
+ *        whether the rest line may show; omitted means unknown, and the line fails closed
  * @returns {?{rating: ?number, label: ?string, value: string, muted: boolean, title: ?string,
  *          tideAligned: boolean, tideState: ?string, spoken: string}} what to draw and what to say; null where
  *          the row is omitted (a shaped reader with no place of their own)
  */
-export function bestReachLine(card) {
+export function bestReachLine(card, topics) {
   const best = card?.bestReach ?? null;
   if (best) return servedBestLine(best);
   // ⚠️ Tested BEFORE the fall-throughs below: a withheld pool HAS rated spots (the outlier and
@@ -244,7 +250,7 @@ export function bestReachLine(card) {
   if (card?.picksScoped === true) return picksScopedLine(card);
   const beyond = verdictBeyondReach(card);
   if (beyond) return beyond;
-  return unscoredLine(card);
+  return unscoredLine(card, topics);
 }
 
 /**
@@ -347,13 +353,53 @@ function picksScopedLine(card) {
 }
 
 /**
- * The line for an empty pool, or a pool with nothing rated.
+ * Whether an empty-pool card may say the rest line instead of "nothing to show" (rest-line-plan.md section 2):
+ * stood down by the weather ({@code STOOD_DOWN} or {@code FOG}), the reach tier did not act (else "nothing in reach"
+ * names the control the reader can change), and no visible topic but a tide on the window.
+ *
+ * @param {object} card the thumbnail descriptor
+ * @param {?Array<object>} topics the window's scope-filtered topic rows, or undefined when unknown (fails closed)
+ * @returns {boolean} true when the rest line shows
+ */
+function restLineApplies(card, topics) {
+  const reason = card?.blankedReason;
+  if (reason !== 'STOOD_DOWN' && reason !== 'FOG') return false;
+  if (reachActed(card)) return false;
+  return topicsAllowRestLine(topics);
+}
+
+/**
+ * The rest line's row: the same shape as the other Best lines, muted, with a plain-words title.
  *
  * @param {object} card the thumbnail descriptor
  * @returns {object} the line
  */
-function unscoredLine(card) {
+function restLine(card) {
+  const value = restLineFor(card);
+  return {
+    rating: null,
+    label: 'Best',
+    value,
+    muted: true,
+    // The plain meaning, for a pointer: the card's own sentence already carries the note's reason, so the spoken
+    // form does not repeat it.
+    title: card.blankedReason === 'FOG' ? 'Stood down for fog' : 'Stood down by the weather',
+    tideAligned: false,
+    tideState: null,
+    spoken: `best, ${value}`,
+  };
+}
+
+/**
+ * The line for an empty pool, or a pool with nothing rated.
+ *
+ * @param {object} card the thumbnail descriptor
+ * @param {?Array<object>} topics the window's scope-filtered topic rows (the rest line's topic test)
+ * @returns {object} the line
+ */
+function unscoredLine(card, topics) {
   const empty = (card?.pool?.length ?? 0) === 0;
+  if (empty && restLineApplies(card, topics)) return restLine(card);
   // ⚠️ "In reach" only where the reach axis could have acted — `card.reachMeasured`, computed once
   // in `buildWindowCards` and folded onto this descriptor. An unknown drive passes every tier (plan
   // §2.5), so for a reader with no home postcode the pool was never gated and an empty one means
