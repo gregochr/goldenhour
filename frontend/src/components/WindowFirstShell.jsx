@@ -12,7 +12,7 @@ import { useIsMobile } from '../hooks/useIsMobile.js';
 import WindowFirstLensBar from './WindowFirstLensBar.jsx';
 import FurtherAhead from './FurtherAhead.jsx';
 import {
-  FURTHER_AHEAD_HEADING_ID, FURTHER_AHEAD_ID, THIS_WEEK_HEADING, THIS_WEEK_HEADING_ID, THIS_WEEK_ID,
+  FURTHER_AHEAD_HEADING_ID, FURTHER_AHEAD_ID, THIS_WEEK_HEADING_ID, THIS_WEEK_ID,
 } from '../utils/screenSections.js';
 import WindowSpotSheet from './WindowSpotSheet.jsx';
 import { MapListContext } from '../context/MapListContext.jsx';
@@ -20,6 +20,9 @@ import { heatSpotKey } from '../utils/heatSpots.js';
 import AskBar from './ask/AskBar.jsx';
 import { ASK_DOCK_ID, ASK_SHEET_LABEL } from './ask/askIds.js';
 import AskDockFallback from './shell/AskDockFallback.jsx';
+import PaneStatus from './shell/PaneStatus.jsx';
+import PlanSafetyNote from './shell/PlanSafetyNote.jsx';
+import ThisWeekBar from './shell/ThisWeekBar.jsx';
 import {
   ASK_DOCK_CONTEXT, ASK_FIELD_WIDTH, ASK_VIEW, loadRouteFocus, loadRouteNote,
 } from '../utils/shellTables.js';
@@ -67,12 +70,9 @@ import { AskPlaceSlotContext, useAskPlaceSlotOffer } from '../context/AskPlaceSl
 import useAreaFind from '../hooks/useAreaFind.js';
 import { useFavourites } from '../context/FavouritesContext.jsx';
 import YourPlacesRow from './YourPlacesRow.jsx';
-import GuideLink from './guide/GuideLink.jsx';
 import { weekBestOf } from '../utils/weekBest.js';
 import { startAskTypeahead } from '../utils/askTypeahead.js';
-import BookmarkMark from './shared/BookmarkMark.jsx';
 import Caret from './shared/Caret.jsx';
-import StarFigure from './shared/StarFigure.jsx';
 import useBackLayer from '../hooks/useBackLayer.js';
 import useLensReserve from '../hooks/useLensReserve.js';
 import useLensPastWeek from '../hooks/useLensPastWeek.js';
@@ -2217,84 +2217,20 @@ export default function WindowFirstShell({
         className="wf-sec wf-this-week"
         data-testid="this-week"
       >
-        <div className="wf-sec-bar wf-sec-bar-week" data-testid="this-week-bar">
-          <h2
-            id={THIS_WEEK_HEADING_ID}
-            tabIndex={-1}
-            className="wf-sec-h"
-            data-testid="this-week-heading"
-          >
-            {THIS_WEEK_HEADING}
-          </h2>
-          {/* The help `?` for the fixed/could-still-move words, moved here from the strip's retired heading. */}
-          {/* The key under the cards (colours, hazier later days, the hatches) and the forecast's age live behind this `?`
-              (strip-back-plan.md SB1): reference material, not furniture. The age rides in as the panel's note. */}
-          <GuideLink
-            section="fixed"
-            size={isMobile ? 'compact' : 'default'}
-            label="What the colours and outlines mean"
-            note={age ? `Last forecast run ${age}` : undefined}
-          />
-          {/* The week's best (screen-spec.md D3): the served Best bet, a sibling button (never inside the heading, so the
-              heading's name stays "This week"). Absent for a Lite reader, an away-scoped origin and a forecast with no
-              Best bet. The glyphs are decoration; the name says it in words. */}
-          {weekBest && (
-            <button
-              type="button"
-              className="wf-sec-best"
-              data-testid="this-week-best"
-              onClick={openWeekBest}
-            >
-              {/* No aria-label: the accessible name STARTS with the visible words (WCAG 2.5.3), the stars spoken as
-                  words by StarFigure, then a screen-reader-only tail naming what the button is and does. */}
-              <span className="wf-sec-best-t">
-                {`${weekBest.name}, ${weekBest.place}`}
-                {weekBest.rating != null && (
-                  <>
-                    {' '}
-                    <StarFigure n={weekBest.rating} />
-                  </>
-                )}
-              </span>
-              <span aria-hidden="true">{' ›'}</span>
-              <span className="sr-only">, the week&apos;s best, opens the map</span>
-            </button>
-          )}
-          <button
-            type="button"
-            className="wf-sec-jump"
-            data-testid="further-ahead-jump"
-            aria-label={furtherAheadJumpLabel}
-            onClick={openFurtherAhead}
-          >
-            Further ahead
-            <span aria-hidden="true">{' ↓'}</span>
-            {watchingCount > 0 && (
-              <span aria-hidden="true" data-testid="further-ahead-jump-watching" className="wf-jump-watching">
-                <BookmarkMark className="wf-yp-mark" />
-                {watchingCount}
-              </span>
-            )}
-            {comingUpBadge && (
-              <span
-                aria-hidden="true"
-                data-testid="further-ahead-jump-badge"
-                className={comingUpBadge.band === 'interrupt' ? 'wf-jump-badge wf-jump-badge-rare' : 'wf-jump-badge'}
-              >
-                {comingUpBadge.band === 'interrupt' ? '◆' : comingUpBadge.count}
-              </span>
-            )}
-          </button>
-        </div>
+        <ThisWeekBar
+          isMobile={isMobile}
+          age={age}
+          weekBest={weekBest}
+          openWeekBest={openWeekBest}
+          furtherAheadJumpLabel={furtherAheadJumpLabel}
+          openFurtherAhead={openFurtherAhead}
+          watchingCount={watchingCount}
+          comingUpBadge={comingUpBadge}
+        />
 
         {/* The hazard notice, page-level for the reason the memo records: the card list that used
             to guarantee it is on screen whenever a topic is has been deleted. */}
-        {safety && (
-          <p data-testid="window-first-safety" className="wf-plan-safety tabular-nums">
-            <span aria-hidden="true">⚠ </span>
-            {safety.window ? `${safety.window} — ${safety.note}` : safety.note}
-          </p>
-        )}
+        <PlanSafetyNote safety={safety} />
 
         {/* THE PLAN. Six pictures in a day × event grid, each one the control that opens its own
             window's popup — the strip stopped being an index into a list at M1 and the list itself
@@ -2342,42 +2278,9 @@ export default function WindowFirstShell({
           />
         </Suspense>
 
-        {/* ⚠️ The WRAPPER is always mounted and carries `role="status"`; the line inside is what
-            comes and goes — the same shape `WindowFirstComingUp`'s own status wrapper uses, and
-            for the identical reason (`docs/engineering/window-first-redesign-plan.md` §5f):
-            a live region inserted in the same commit as the CONTENT IT THEN CHANGES TO is
-            unreliably announced — the wrapper has to already be on screen before the pending→slow
-            and pending→settled TRANSITIONS it exists to announce. Before this wrapper existed, the
-            pane rendered NOTHING at all while `loading` was true and nothing had arrived yet — no
-            matrix, no count line, no sentence here — which is what made the 2026-09-30
-            slow-briefing incident (a `GET /api/briefing` request that never completed in
-            production, fixed in #957) read as a blank pane rather than a pane still working.
-
-            `wf-pane-status` cancels the `.wf-body` flex gap (index.css, beside the `.wf-body` rule)
-            when this wrapper is empty — i.e. whenever there ARE cards, which is what every reader
-            sees almost all the time — so the matrix is not followed by a stray 10px gap from an
-            always-mounted but usually empty node. */}
-        <div role="status" data-testid="window-first-pane-status" className="wf-pane-status">
-          {loading && paneItems.length === 0 && (
-            <p
-              data-testid="window-first-pane-pending"
-              className="tabular-nums text-meta text-ink-2"
-            >
-              {pendingSlow
-                ? 'Still loading the forecast — taking longer than usual.'
-                : 'Loading the forecast…'}
-            </p>
-          )}
-
-          {!loading && paneItems.length === 0 && (
-            <p
-              data-testid="window-first-pane-empty"
-              className="tabular-nums text-meta text-ink-2"
-            >
-              No forecast to show.
-            </p>
-          )}
-        </div>
+        {/* ⚠️ Always mounted: `PaneStatus` renders its `role="status"` wrapper from the first render (a live region that
+            mounts with its text does not announce). */}
+        <PaneStatus loading={loading} empty={paneItems.length === 0} pendingSlow={pendingSlow} />
       </section>
 
       {/* FURTHER AHEAD (D5): Coming up's almanac, as the bottom section of the screen. It lists what This week does not
