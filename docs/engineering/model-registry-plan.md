@@ -39,7 +39,9 @@ extra output tokens a rating, unmeasured).
    `sky_rating_eval_model_exclusion` row (the opt-out rule itself is unchanged), proved by a Testcontainers test. Not offered to Ask.
 3. The two constants share an id, so anything that resolves a model from a response (`resolveEvaluationModel`,
    `fromModelId`) returns `HAIKU_55`. The Sky Eval takes the model from its run row, so the test is sound; check that when
-   building. **Production use would log these calls as `HAIKU_55`, so that must be solved before it is ever selected.**
+   building. **Production use would log these calls as `HAIKU_55`, so that must be solved before it is ever selected.** Until
+   then it is **eval-only**: `ModelSelectionService.allowedModels` leaves it out for every run type, so Run Config does not
+   offer it and the API refuses it.
 4. The owner runs 8 per fixture beside Sonnet 5.5. It passes only if Steel Rigg returns to the owner's 4, the in-range
    percentage is no lower than Sonnet 5.5's in the same check, and repeat agreement is no lower than Sonnet 5.5's.
 5. A pass does not switch Near-Term. The next step would be a comparison with Sonnet on real forecasts for one to two
