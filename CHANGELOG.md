@@ -5,6 +5,33 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.45.5] - 2026-12-21
+
+### Refactor — WindowFirstShell's lazy chunks and propTypes move to their own modules
+
+`WindowFirstShell`'s `lazy()` declarations and warmers now live in `components/shell/shellChunks.js`, and its `propTypes` in `components/WindowFirstShell.propTypes.js`; nothing visible changes. The file sheds 58 counted lines.
+
+### Fixed — a This week card waiting for the weather to settle says "undecided", not "too far out"
+
+A sunrise or sunset two or three days ahead that PhotoCast has not rated yet because the weather pattern is still changing used to read "too far out", beside a neighbouring card that was rated. Those cards now say "undecided" (spoken as "Undecided, not rated yet"), and their Best row reads "wait and see" instead of "nothing to show". Windows four or more days ahead keep the plain "too far out" wording. Backend: `BriefingRegion`, `BriefingWindow` and the reach `Window` carry a new NON_NULL `changeable` flag (no new `CoverageReason` value, so Ask is untouched); every briefing version changes once at deploy.
+
+### Added — a stood-down card's Best row now suggests what to do instead, by the weather
+
+Where the weather has stood a sunrise or sunset down and nothing is left to rate, the card's Best row used to read
+`nothing to show`. It now says something short that matches the sky: `Kettle on` under a rainy sunrise, `Takeaway night`
+under a wet sunset, `Second cup` under fog. The line shows only when the reach tier did not act (that row keeps
+`nothing in reach`) and no topic but a spring or king tide is on the window, so a cloud inversion or fresh snow morning
+never tells you to stay in. Windows too far out to rate keep `nothing to show`. The server now serves the blanked
+region's common sky (`sky` on the region, the window and the reach window) so the card can choose the line.
+
+### Fixed — a tide run in progress keeps its Further ahead row
+
+A tide run, an equinox or solstice week or the noctilucent cloud season now keeps its row in Further ahead while it also shows as a lane in This week. The row is the only place that holds the run's sparkline, day strip and threshold line, so hiding it left a run in progress with no way to its details.
+
+### Fixed — Ask answers no longer stop mid-sentence
+
+When an Ask answer ran past its 60-word limit it was cut wherever the limit fell, often halfway through a sentence. It is now trimmed back to its last full sentence, or ends in an ellipsis when no sentence end is close enough, and the prompt now tells the model the limit.
+
 ## [v2.45.4] - 2026-12-20
 
 ### Fixed — aurora window on the light theme showed map tiles from the wrong place
