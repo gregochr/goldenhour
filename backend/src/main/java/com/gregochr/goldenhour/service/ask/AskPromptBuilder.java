@@ -132,8 +132,8 @@ public class AskPromptBuilder {
             knowledge about places, weather, tides or light.
             - When you are done, call submit_answer exactly once. That call is your whole reply; \
             do not write the answer as plain text.
-            - summary: one or two plain sentences that answer the question directly, in plain \
-            British English with no hype and no exclamation marks. No web addresses.
+            - summary: one or two plain sentences, under 60 words in all, that answer the question \
+            directly, in plain British English with no hype and no exclamation marks. No web addresses.
             - For where or when questions give up to 3 picks at different spots, best first. Fewer is \
             fine and none is fine when nothing is worth going for; never fill the list with marginal \
             places. Every pick must be a locationId and windowId that rank_spots returned or, for a \
