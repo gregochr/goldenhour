@@ -452,17 +452,17 @@ describe('heatField — the kernel', () => {
 
     it('desaturates toward grey and thins alpha at conf 0.5', () => {
       const c = cell(field(POINT, 100, 40, { ...OPTS, conf: 0.5 }), 50, 20);
-      // rampRgb(5) is [255, 201, 142], grey = 199.33; d = 0.6 × 0.5 = 0.3 →
-      // [238.3, 200.5, 158.9], and the typed array rounds.
-      expect(c.slice(0, 3)).toEqual([238, 200, 159]);
+      // rampRgb(5) is [255, 210, 122], pulled d = 0.6 × 0.5 = 0.3 of the way to its grey →
+      // about [237, 206, 144], and the typed array rounds.
+      expect(c.slice(0, 3)).toEqual([237, 206, 144]);
       // α cap = 206 × (1 − 0.34 × 0.5) = 170.98; cov = 0.5808663 → round(99.33).
       expect(c[3]).toBe(99);
     });
 
     it('desaturates fully toward grey at conf 0 — 60% of the way, not all of it', () => {
       const c = cell(field(POINT, 100, 40, { ...OPTS, conf: 0 }), 50, 20);
-      // d = 0.6 → [221.7, 200.1, 176.4]. Still tinted: a conf-0 field is hazy, not monochrome.
-      expect(c.slice(0, 3)).toEqual([222, 200, 176]);
+      // d = 0.6 → about [219, 201, 166]. Still tinted: a conf-0 field is hazy, not monochrome.
+      expect(c.slice(0, 3)).toEqual([219, 201, 166]);
       expect(c[3]).toBe(Math.round(0.5808663 * 206 * 0.66));
     });
 

@@ -17,7 +17,7 @@ describe('the light palette copies its tokens', () => {
   it('names the same keys as the dark one, and blooms in subtractive ink (D6 revised)', () => {
     expect(Object.keys(light).sort()).toEqual(Object.keys(dark).sort());
     expect(Object.keys(light.heat).sort()).toEqual(Object.keys(dark.heat).sort());
-    expect(light.bloom).toEqual([163, 58, 23]);
+    expect(light.bloom).toEqual([196, 62, 16]);
     expect(light.bloomComposite).toBe('multiply');
     expect(dark.bloomComposite).toBe('lighter');
   });

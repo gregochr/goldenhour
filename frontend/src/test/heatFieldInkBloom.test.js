@@ -51,7 +51,7 @@ describe('the light ink bloom (P1)', () => {
   it('is a subtractive ink bloom: multiply, in the 5-star ramp colour', () => {
     const light = paletteFor('light');
     expect(light.bloomComposite).toBe('multiply');
-    expect(light.bloom).toEqual([163, 58, 23]);
+    expect(light.bloom).toEqual([196, 62, 16]);
   });
 
   it('lifts a 5-star core to at least 2.5:1 against Light Gray land', () => {
