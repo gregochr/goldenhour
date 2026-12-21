@@ -66,6 +66,14 @@ describe('useFurtherAheadFeed: the feed and its ids', () => {
     expect(getAlmanac).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the same ids Set across renders while the feed holds still', async () => {
+    const { result, rerender } = run();
+    await flush();
+    const ids = result.current.comingUpEntryIds;
+    rerender(base());
+    expect(result.current.comingUpEntryIds).toBe(ids);
+  });
+
   it('lists no ids while a retry loads, and the new feed\'s ids when it lands', async () => {
     const { result } = run();
     await flush();
@@ -146,6 +154,8 @@ describe('useFurtherAheadFeed: the NEW badge', () => {
     expect(result.current.comingUpBadge).toEqual({ band: 'interrupt', count: null });
     rerender({ ...base(), comingUpLastSeenDate: '2026-12-01' });
     expect(result.current.comingUpBadge).toBeNull();
+    rerender(base());
+    expect(result.current.comingUpBadge).toEqual({ band: 'interrupt', count: null });
   });
 
   it('leaves out an entry a lane already carries, through the graduated set the shell hands the heat strip', async () => {
@@ -183,6 +193,13 @@ describe('useFurtherAheadFeed: the watching count and the jump\'s name', () => {
     );
     expect(watchingCount).toBe(1);
     expect(furtherAheadJumpLabel).toBe('Further ahead, 1 watching');
+  });
+
+  it('counts a watch whose key date has passed while the served run is still going, by the feed\'s own entries', async () => {
+    const run20 = { ...entry('meteor', '2026-11-20', 8.0), endDate: '2026-12-20' };
+    const inputs = { ...watching('meteor:2026-11-28'), comingUpLastSeenDate: TODAY };
+    expect((await named(inputs, [run20])).watchingCount).toBe(1);
+    expect((await named(inputs, [SUPERMOON])).watchingCount).toBe(0);
   });
 
   it('counts nothing for a list that has not landed or is locked', async () => {
@@ -272,18 +289,8 @@ describe('useFurtherAheadFeed: the bootstrap write', () => {
     expect(inputs.setComingUpLastSeenAt).toHaveBeenCalledWith('2026-11-30');
   });
 
-  it('falls back to today when the reply names no date', async () => {
-    markComingUpSeen.mockResolvedValue({});
-    const inputs = never();
-    const { result } = run(inputs);
-    await flush();
-    act(() => result.current.handleFurtherAheadSeen());
-    await flush();
-    expect(inputs.setComingUpLastSeenAt).toHaveBeenCalledWith('2026-12-01');
-  });
-
-  it('falls back to today when the write answers with no body at all', async () => {
-    markComingUpSeen.mockResolvedValue(undefined);
+  it.each([['names no date', {}], ['has no body at all', undefined]])('falls back to today when the reply %s', async (_, reply) => {
+    markComingUpSeen.mockResolvedValue(reply);
     const inputs = never();
     const { result } = run(inputs);
     await flush();
@@ -317,6 +324,23 @@ describe('useFurtherAheadFeed: the bootstrap write', () => {
     act(() => result.current.handleFurtherAheadSeen());
     await flush();
     expect(markComingUpSeen).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps one handler while its inputs hold, and hands out a new one when any of them moves', async () => {
+    const inputs = never();
+    const { result, rerender } = run(inputs);
+    await flush();
+    const first = result.current.handleFurtherAheadSeen;
+    rerender({ ...inputs });
+    expect(result.current.handleFurtherAheadSeen).toBe(first);
+    rerender({ ...inputs, todayStr: '2026-12-02' });
+    const second = result.current.handleFurtherAheadSeen;
+    expect(second).not.toBe(first);
+    rerender({ ...inputs, todayStr: '2026-12-02', setComingUpLastSeenAt: vi.fn() });
+    const third = result.current.handleFurtherAheadSeen;
+    expect(third).not.toBe(second);
+    rerender({ ...inputs, todayStr: '2026-12-02', comingUpLastSeenDate: '2026-11-20' });
+    expect(result.current.handleFurtherAheadSeen).not.toBe(third);
   });
 
   it('reads the date it is called with: unanswered then null fires, and null then set does not', async () => {

@@ -108,12 +108,12 @@ describe('WindowFirstShell: the See the plan door takes the dialogs down', () =>
   it('closes an open Find panel and lands on This week\'s heading', async () => {
     mount();
     await settle();
-    fireEvent.click(screen.getByTestId('window-first-search'));
+    fireEvent.click(screen.getByRole('button', { name: /^Find a place, region or day/ }));
     expect(await screen.findByTestId('plan-search-panel')).toBeInTheDocument();
     // Find is a modal: the Further ahead row behind it is inert to a pointer but reachable to the test through the DOM.
-    fireEvent.click(await screen.findByTestId('coming-up-row'));
-    await act(async () => { fireEvent.click(screen.getByTestId('coming-up-action')); });
+    fireEvent.click(await screen.findByRole('button', { name: /Perseids/, current: true }));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /See the plan for 1 Dec/ })); });
     expect(screen.queryByTestId('plan-search-panel')).toBeNull();
-    expect(screen.getByTestId('this-week-heading')).toHaveFocus();
+    expect(screen.getByRole('heading', { name: /^This week/ })).toHaveFocus();
   });
 });

@@ -443,9 +443,8 @@ export default function WindowFirstShell({
     setLensPopover(null);
   };
   /**
-   * A Further ahead entry's "plan" action: back up to This week. It is the same screen, so there is nothing to select,
-   * so the dialogs come down and {@code scrollToThisWeek} lands on This week's heading. {@code onGoToPlan} accepts a
-   * date, which nothing reads yet (§11.9).
+   * A Further ahead entry's "plan" action: closes the shell's layers, then scrolls back up to This week
+   * ({@code scrollToThisWeek} says why). {@code onGoToPlan} accepts a date, which nothing reads yet (§11.9).
    */
   const goToPlan = (date) => {
     void date;
