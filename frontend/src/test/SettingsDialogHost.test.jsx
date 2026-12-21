@@ -2,28 +2,22 @@ import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import SettingsDialogHost from '../components/app/SettingsDialogHost.jsx';
-import { installBackBrowser, uninstallBackBrowser } from './backTestKit.js';
 
 /**
- * The settings dialog's mount (shell-app-split-plan.md, step A6): the lazy dialog behind its stand-in. The chunk is
- * held until a test lets it go, and the dialog is a stub that records the props it was given. The first test
- * leaves the chunk pending on purpose: `lazy()` spends the gate once per file. A failed chunk is
- * `SettingsDialogHostFailure.test.jsx`'s.
+ * The settings dialog's mount once its chunk has arrived (shell-app-split-plan.md, step A6): the dialog is a stub that
+ * records the props it was given. The pending stand-in is `SettingsDialogHostPending.test.jsx`'s and a failed chunk
+ * is `SettingsDialogHostFailure.test.jsx`'s; `lazy()` loads once per file, so each state has its own file.
  */
 
-const g = vi.hoisted(() => {
-  let release;
-  const gate = new Promise((resolve) => { release = resolve; });
-  return { gate, release, props: null };
-});
+const g = vi.hoisted(() => ({ props: null }));
 
 vi.mock('../utils/settingsModalChunk.js', () => ({
-  loadSettingsModal: () => g.gate.then(() => ({
+  loadSettingsModal: () => Promise.resolve({
     default: (props) => {
       g.props = props;
       return <div role="dialog" aria-label="Settings stub" />;
     },
-  })),
+  }),
 }));
 
 const handlers = () => ({
@@ -38,27 +32,6 @@ const handlers = () => ({
 
 afterEach(() => {
   act(() => { cleanup(); });
-  uninstallBackBrowser();
-});
-
-describe('SettingsDialogHost while the chunk is pending', () => {
-  it('shows the settings stand-in', () => {
-    render(<SettingsDialogHost focusField={null} restoreFocusFallback={null} {...handlers()} />);
-
-    expect(screen.getByTestId('settings-fallback')).toHaveAttribute('aria-label', 'Settings');
-    expect(screen.queryByRole('dialog', { name: 'Settings stub' })).toBe(null);
-  });
-
-  it('closes through the stand-in when Back is pressed', async () => {
-    const browser = installBackBrowser();
-    const props = handlers();
-    render(<SettingsDialogHost focusField={null} restoreFocusFallback={null} {...props} />);
-    await browser.settle();
-
-    await browser.back();
-
-    expect(props.onClose).toHaveBeenCalledTimes(1);
-  });
 });
 
 describe('SettingsDialogHost once the chunk has arrived', () => {
@@ -66,7 +39,6 @@ describe('SettingsDialogHost once the chunk has arrived', () => {
   const mount = async (extra = {}) => {
     const props = handlers();
     render(<SettingsDialogHost focusField="subRegions" restoreFocusFallback={restore} {...props} {...extra} />);
-    await act(async () => { g.release(); });
     await screen.findByRole('dialog', { name: 'Settings stub' });
     return props;
   };

@@ -44,7 +44,12 @@ describe('SettingsDialogHost when the chunk fails', () => {
     await mount(vi.fn());
 
     expect(await screen.findByTestId('chunk-error')).toHaveTextContent("Couldn't load — Settings didn't arrive.");
-    expect(screen.getByRole('dialog', { name: 'Settings' })).toHaveAttribute('aria-modal', 'true');
+  });
+
+  it('shows the failure in a modal dialog named Settings', async () => {
+    await mount(vi.fn());
+
+    expect(await screen.findByRole('dialog', { name: 'Settings' })).toHaveAttribute('aria-modal', 'true');
   });
 
   it('dismisses the failure through the host\'s onClose', async () => {

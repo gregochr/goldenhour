@@ -22,6 +22,10 @@ vi.mock('../utils/settingsModalChunk.js', () => ({
         <div role="dialog" aria-label="Settings stub">
           <button type="button" onClick={props.onClose}>Close stub</button>
           <button type="button" onClick={props.onSubRegionsSaved}>Save picks stub</button>
+          <button type="button" onClick={props.onDriveTimesRefreshed}>Refresh drive times stub</button>
+          <button type="button" onClick={() => props.onDriveTimesRecalculated('2026-01-01T00:00:00')}>
+            Recalculated drive times stub
+          </button>
         </div>
       );
     },
@@ -251,5 +255,21 @@ describe('App — the settings dialog wiring', () => {
     await act(async () => { press('Save picks stub'); });
 
     expect(fetchForecasts.mock.calls.length).toBe(before + 1);
+  });
+
+  it('the dialog\'s drive-time refresh reloads the forecasts once', async () => {
+    await openFromShell('Open settings');
+    const before = fetchForecasts.mock.calls.length;
+    await act(async () => { press('Refresh drive times stub'); });
+
+    expect(fetchForecasts.mock.calls.length).toBe(before + 1);
+  });
+
+  it('the dialog\'s drive-time recalculation does not reload the forecasts', async () => {
+    await openFromShell('Open settings');
+    const before = fetchForecasts.mock.calls.length;
+    await act(async () => { press('Recalculated drive times stub'); });
+
+    expect(fetchForecasts.mock.calls.length).toBe(before);
   });
 });

@@ -9,8 +9,8 @@ import { warmSettingsModal } from '../utils/settingsModalChunk.js';
  *
  * <p>{@code settingsReturnFocus} is a function returning an element, or null, held for the life of one dialog and
  * cleared on its close, so a later open from another route can never inherit it. A function in state, hence the
- * updater form wherever it is set. Only the masthead's "set a postcode" nudge and the Map's sub-region buttons
- * supply one, because only their controls are replaced while the dialog is open.
+ * updater form wherever it is set. Four doors pass one: the ☰ menu's "Change postcode" row, the masthead's "set a
+ * postcode" nudge, Ask's postcode nudge, and the Map's sub-region buttons.
  *
  * <p>{@code openSettings}, {@code openPostcodeSettings}, {@code openHomeSettings} and {@code closeSettings} are
  * re-created every render, as the inline handlers they replace were; {@code openSubRegionsSettings} and
@@ -24,9 +24,9 @@ import { warmSettingsModal } from '../utils/settingsModalChunk.js';
  *   openSettings: function, openPostcodeSettings: function, openHomeSettings: function,
  *   openSubRegionsSettings: function, closeSettings: function, handleSubRegionsSaved: function
  * }} the dialog's open flag (the one condition it mounts on, and what the Plan shell is told), the field and the
- *   focus fallback it is handed, the counter the briefing provider refetches on, the four doors into the dialog
- *   (the masthead's cog, its postcode nudge, the Map's ⌂, and the Map's sub-region buttons, which the briefing
- *   provider hands on), its close, and the sub-region save handler
+ *   focus fallback it is handed, the counter the briefing provider refetches on, the four door functions into the
+ *   dialog (the ☰ Settings row, the postcode doors, the Map's ⌂, and the Map's sub-region buttons, which the
+ *   briefing provider hands on), its close, and the sub-region save handler
  */
 export function useSettingsDialog({ streamsReady, refresh }) {
   const [showSettings, setShowSettings] = useState(false);
@@ -36,8 +36,9 @@ export function useSettingsDialog({ streamsReady, refresh }) {
   const [settingsFocus, setSettingsFocus] = useState(null);
   /**
    * Where the settings dialog puts focus on close if the element that opened it has gone — a
-   * function returning that element, or null. Only the masthead's "set a postcode" nudge supplies
-   * one, because only its control is REPLACED by the save it exists for: on the Map tab a saved
+   * function returning that element, or null. The ☰ "Change postcode" row, the masthead's nudge, Ask's
+   * postcode nudge and the Map's sub-region buttons supply one; the nudge is the clearest case, because
+   * its control is REPLACED by the save it exists for: on the Map tab a saved
    * home swaps the nudge for a non-interactive statement the moment `homeSaved` updates the record,
    * while the dialog is still open, so its recorded opener is detached by the time it closes and
    * focus fell to `<body>`. The cog and the map's ⌂ keep their node through a save (the ⌂ goes from
@@ -86,10 +87,11 @@ export function useSettingsDialog({ streamsReady, refresh }) {
     setSettingsFocus('subRegions');
   }, []);
   /**
-   * Whether the settings dialog is open — the one condition it mounts on below, and what the Plan
-   * shell is told. The dialog is a sibling of the shell here, so the shell cannot see it arrive;
-   * three routes open it (the masthead cog and nudge, and the Map tab's ⌂ through the map pane),
-   * and the ⌂ is the one that never passes through the shell. Hearing this, the shell takes its own
+   * Whether the settings dialog is open — the one condition `App` mounts it on, and what the Plan
+   * shell is told. The dialog is a sibling of the shell, so the shell cannot see it arrive;
+   * six routes open it (the ☰ Settings and "Change postcode" rows, the masthead nudge, Ask's postcode
+   * nudge, the Map's sub-region buttons, and the Map tab's ⌂ through the map pane),
+   * and the ⌂ and the sub-region buttons never pass through the shell. Hearing this, the shell takes its own
    * dialogs down in the same commit.
    */
   const settingsOpen = Boolean(showSettings || settingsFocus);

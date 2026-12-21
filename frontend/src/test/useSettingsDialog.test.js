@@ -256,6 +256,15 @@ describe('useSettingsDialog — a sub-region save', () => {
     act(() => { result.current.handleSubRegionsSaved(); });
 
     expect(second).toHaveBeenCalledTimes(1);
+  });
+
+  it('no longer reloads through the old refresh after it changes', () => {
+    const first = vi.fn();
+    const { result, rerender } = mount({ refresh: first });
+    rerender({ streamsReady: false, refresh: vi.fn() });
+
+    act(() => { result.current.handleSubRegionsSaved(); });
+
     expect(first).toHaveBeenCalledTimes(0);
   });
 
@@ -281,12 +290,20 @@ describe('useSettingsDialog — a sub-region save', () => {
 });
 
 describe('useSettingsDialog — handler identities', () => {
-  it('keeps the sub-region door across renders and refresh changes', () => {
-    const { result, rerender } = mount();
+  it('keeps the sub-region door across a state change', () => {
+    const { result } = mount();
     const before = result.current.openSubRegionsSettings;
 
     act(() => { result.current.openSettings(); });
-    rerender({ streamsReady: true, refresh: vi.fn() });
+
+    expect(result.current.openSubRegionsSettings).toBe(before);
+  });
+
+  it('keeps the sub-region door when refresh changes', () => {
+    const { result, rerender } = mount();
+    const before = result.current.openSubRegionsSettings;
+
+    rerender({ streamsReady: false, refresh: vi.fn() });
 
     expect(result.current.openSubRegionsSettings).toBe(before);
   });
@@ -333,6 +350,14 @@ describe('useSettingsDialog — warming the chunk', () => {
 
     act(() => { result.current.openSettings(); });
     rerender({ streamsReady: true, refresh });
+
+    expect(warmSettingsModal).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not warm it again when only refresh changes', () => {
+    const { rerender } = mount({ streamsReady: true });
+
+    rerender({ streamsReady: true, refresh: vi.fn() });
 
     expect(warmSettingsModal).toHaveBeenCalledTimes(1);
   });

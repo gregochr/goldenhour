@@ -5,8 +5,8 @@ import SettingsFallback from '../SettingsFallback.jsx';
 import { loadSettingsModal } from '../../utils/settingsModalChunk.js';
 
 // The settings dialog, fetched the first time it opens. It carries the sub-region picker with it.
-// The fallback is null: the dialog is an overlay, so nothing on the page moves while it loads, and
-// `settingsOpen` has already told the shell to take its own dialogs down, so the dialog rules hold
+// While it loads, `SettingsFallback` stands in: an overlay that is already a modal dialog, so nothing on the page
+// moves, and `settingsOpen` has already told the shell to take its own dialogs down, so the dialog rules hold
 // whether or not the chunk has arrived.
 const UserSettingsModal = lazy(loadSettingsModal);
 

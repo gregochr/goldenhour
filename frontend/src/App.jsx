@@ -782,10 +782,8 @@ function AppInner() {
               // The Map pane's own home marker source, reused so the Plan surfaces' home marker and
               // reach rings can never name a different point (field-geography plan §2.1).
               homeCoords={homeCoords}
-              // The band's nudge exists to get a postcode saved, so it lands ON that field
-              // rather than on the settings screen in general — the same field the map's
-              // "you have no postcode" branch opens. It also hands over a way to find its own
-              // successor, for the dialog's close (see `settingsReturnFocus`).
+              // The band's nudge lands on the postcode field and hands over a way to find its own
+              // successor for the dialog's close (see `useSettingsDialog`).
               onSetPostcode={openPostcodeSettings}
               contentDisabled={isDown}
               // The map doors (D2) — withheld under the identical rule that withholds `mapPane`
