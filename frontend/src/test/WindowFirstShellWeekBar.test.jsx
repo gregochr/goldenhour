@@ -45,22 +45,30 @@ describe('the This week bar', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'This week' })).toHaveAttribute('tabindex', '-1');
   });
 
-  it('draws the best button as a plain button with a hidden arrow and a spoken tail', async () => {
+  it('draws the best button as a plain button', async () => {
     await renderBar([BEST]);
-    const best = screen.getByTestId('this-week-best');
-    expect(best).toHaveAttribute('type', 'button');
-    const [, arrow, tail] = best.children;
+    expect(screen.getByRole('button', { name: /the week's best/ })).toHaveAttribute('type', 'button');
+  });
+
+  it('hides the best button\'s arrow from assistive tech', async () => {
+    await renderBar([BEST]);
+    const [, arrow] = screen.getByRole('button', { name: /the week's best/ }).children;
     expect(arrow).toHaveAttribute('aria-hidden', 'true');
     expect(arrow).toHaveTextContent('›');
+  });
+
+  it('gives the best button a spoken tail', async () => {
+    await renderBar([BEST]);
+    const [, , tail] = screen.getByRole('button', { name: /the week's best/ }).children;
     expect(tail).toHaveClass('sr-only');
     expect(tail).toHaveTextContent(', the week\'s best, opens the map');
   });
 
-  it('names the jump "Further ahead" with its arrow hidden', async () => {
+  it('names the jump "Further ahead", its arrow hidden from the name', async () => {
     await renderBar([]);
-    const jump = screen.getByTestId('further-ahead-jump');
+    const jump = screen.getByRole('button', { name: 'Further ahead' });
     expect(jump).toHaveAttribute('type', 'button');
-    expect(jump).toHaveTextContent('Further ahead ↓');
-    expect(screen.getByRole('button', { name: /^Further ahead/ })).toBe(jump);
+    expect(jump).toHaveTextContent(/^Further ahead ↓$/);
+    expect(jump).toBe(screen.getByTestId('further-ahead-jump'));
   });
 });

@@ -51,6 +51,7 @@ export default function PaneStatus({ loading, empty, pendingSlow }) {
 }
 
 PaneStatus.propTypes = {
+  // Optional only because existing test mocks of the briefing context omit it (the plan forbids editing them).
   loading: PropTypes.bool,
   empty: PropTypes.bool.isRequired,
   pendingSlow: PropTypes.bool.isRequired,

@@ -7,13 +7,20 @@ const LOADING = 'Loading the forecast…';
 const SLOW = 'Still loading the forecast — taking longer than usual.';
 
 describe('PaneStatus', () => {
-  it('always renders its status wrapper, as its own root, and empty when the pane has items', () => {
+  it('renders its status wrapper as its own root', () => {
     const { container } = render(<PaneStatus loading={false} empty={false} pendingSlow={false} />);
-    const status = screen.getByRole('status');
-    expect(status.parentElement).toBe(container);
-    expect(status).toHaveAttribute('data-testid', 'window-first-pane-status');
-    expect(status).toHaveClass('wf-pane-status');
-    expect(status).toBeEmptyDOMElement();
+    expect(screen.getByRole('status').parentElement).toBe(container);
+  });
+
+  it('carries the test id and the gap-cancelling class on the wrapper', () => {
+    render(<PaneStatus loading={false} empty={false} pendingSlow={false} />);
+    expect(screen.getByRole('status')).toHaveAttribute('data-testid', 'window-first-pane-status');
+    expect(screen.getByRole('status')).toHaveClass('wf-pane-status');
+  });
+
+  it('leaves the wrapper empty when the pane has items', () => {
+    render(<PaneStatus loading={false} empty={false} pendingSlow={false} />);
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
   it('keeps the wrapper empty while loading with items already showing', () => {

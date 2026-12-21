@@ -28,18 +28,36 @@ afterEach(() => {
 });
 
 describe('ThisWeekBar', () => {
-  it('renders the bar as its own root, with the class the lens reserve measures', () => {
+  it('renders the bar as its own root', () => {
     const { container } = renderBar();
-    const bar = screen.getByTestId('this-week-bar');
-    expect(bar.parentElement).toBe(container);
-    expect(bar).toHaveClass('wf-sec-bar', 'wf-sec-bar-week');
+    expect(screen.getByTestId('this-week-bar').parentElement).toBe(container);
   });
 
-  it('names the heading "This week" alone and makes it a focus target', () => {
+  it('carries the class the lens reserve measures', () => {
+    renderBar();
+    expect(screen.getByTestId('this-week-bar')).toHaveClass('wf-sec-bar', 'wf-sec-bar-week');
+  });
+
+  it('names the heading "This week" alone', () => {
     renderBar({ weekBest: BEST });
-    const heading = screen.getByRole('heading', { level: 2, name: 'This week' });
-    expect(heading).toHaveAttribute('id', 'wf-this-week-h');
-    expect(heading).toHaveAttribute('tabindex', '-1');
+    expect(screen.getByRole('heading', { level: 2, name: 'This week' })).toHaveAttribute('id', 'wf-this-week-h');
+  });
+
+  it('makes the heading a focus target', () => {
+    renderBar();
+    expect(screen.getByRole('heading', { level: 2, name: 'This week' })).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('draws the help in its compact size on a phone', () => {
+    renderBar({ isMobile: true });
+    expect(screen.getByRole('button', { name: 'What the colours and outlines mean' }))
+      .toHaveClass('wf-guide-link--compact');
+  });
+
+  it('draws the help in its default size otherwise', () => {
+    renderBar();
+    expect(screen.getByRole('button', { name: 'What the colours and outlines mean' }))
+      .not.toHaveClass('wf-guide-link--compact');
   });
 
   it('opens the guide at the key section with the forecast age as its note', () => {
@@ -60,24 +78,24 @@ describe('ThisWeekBar', () => {
 
   it('names the week\'s best by its visible words, the stars and a spoken tail', () => {
     renderBar({ weekBest: BEST });
-    expect(screen.getByRole('button', { name: /^Mon 10 sunrise, Crimdon Beach 4 stars,? the week's best, opens the map$/ }))
+    expect(screen.getByRole('button', { name: 'Mon 10 sunrise, Crimdon Beach 4 stars, the week\'s best, opens the map' }))
       .toHaveAttribute('data-testid', 'this-week-best');
   });
 
   it('leaves the stars out when the best has no rating', () => {
     renderBar({ weekBest: { ...BEST, rating: null } });
-    expect(screen.getByTestId('this-week-best')).toHaveAccessibleName(
-      /^Mon 10 sunrise, Crimdon Beach,? the week's best, opens the map$/,
-    );
+    expect(screen.getByRole('button', { name: 'Mon 10 sunrise, Crimdon Beach, the week\'s best, opens the map' }))
+      .toHaveAttribute('data-testid', 'this-week-best');
   });
 
   it('hands the press to openWeekBest with the event', () => {
     let pressed = null;
     const openWeekBest = vi.fn((event) => { pressed = event.currentTarget; });
     renderBar({ weekBest: BEST, openWeekBest });
-    fireEvent.click(screen.getByTestId('this-week-best'));
+    const best = screen.getByRole('button', { name: /the week's best/ });
+    fireEvent.click(best);
     expect(openWeekBest).toHaveBeenCalledTimes(1);
-    expect(pressed).toBe(screen.getByTestId('this-week-best'));
+    expect(pressed).toBe(best);
   });
 
   it('draws no best button without a best', () => {
@@ -85,23 +103,33 @@ describe('ThisWeekBar', () => {
     expect(screen.queryByTestId('this-week-best')).toBeNull();
   });
 
-  it('gives the jump the label it is handed as its name, and opens Further ahead on a press', () => {
+  it('gives the jump the label it is handed as its name', () => {
+    renderBar({ furtherAheadJumpLabel: 'Further ahead, 3 new' });
+    expect(screen.getByRole('button', { name: 'Further ahead, 3 new' })).toHaveAttribute('data-testid', 'further-ahead-jump');
+  });
+
+  it('opens Further ahead on a press of the jump', () => {
     const openFurtherAhead = vi.fn();
-    renderBar({ furtherAheadJumpLabel: 'Further ahead, 3 new', openFurtherAhead });
-    fireEvent.click(screen.getByRole('button', { name: 'Further ahead, 3 new' }));
+    renderBar({ openFurtherAhead });
+    fireEvent.click(screen.getByRole('button', { name: 'Further ahead' }));
     expect(openFurtherAhead).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the watching count and no badge when only places are watched', () => {
+  it('shows the watching count, hidden from assistive tech', () => {
     renderBar({ watchingCount: 2 });
-    expect(screen.getByTestId('further-ahead-jump-watching')).toHaveTextContent('2');
+    expect(screen.getByTestId('further-ahead-jump-watching')).toHaveTextContent(/^2$/);
     expect(screen.getByTestId('further-ahead-jump-watching')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('shows no badge when only places are watched', () => {
+    renderBar({ watchingCount: 2 });
     expect(screen.queryByTestId('further-ahead-jump-badge')).toBeNull();
   });
 
-  it('shows no watching mark for a count of zero', () => {
+  it('shows no watching mark, and no stray zero, for a count of zero', () => {
     renderBar();
     expect(screen.queryByTestId('further-ahead-jump-watching')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Further ahead' })).toHaveTextContent(/^Further ahead ↓$/);
   });
 
   it('shows the badge\'s count in the ordinary band', () => {
