@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
 /**
@@ -53,6 +54,20 @@ class EvaluationConfigTest {
         assertThat(strategies).containsOnlyKeys(
                 EvaluationModel.HAIKU, EvaluationModel.SONNET, EvaluationModel.SONNET_55,
                 EvaluationModel.HAIKU_55, EvaluationModel.OPUS, EvaluationModel.WILDLIFE);
+    }
+
+    @Test
+    @DisplayName("each Claude strategy is built for the model it is keyed by, and the map is immutable")
+    void evaluationStrategies_eachStrategyHasItsOwnModel() {
+        Map<EvaluationModel, EvaluationStrategy> strategies =
+                config.evaluationStrategies(anthropicApiClient, promptBuilder, coastalPromptBuilder,
+                        objectMapper, new SunsetEvaluationParser());
+
+        for (EvaluationModel model : EvaluationModel.selectable()) {
+            assertThat(((ClaudeEvaluationStrategy) strategies.get(model)).getEvaluationModel()).isEqualTo(model);
+        }
+        assertThatThrownBy(() -> strategies.remove(EvaluationModel.HAIKU))
+                .isInstanceOf(UnsupportedOperationException.class);
     }
 
     @Test

@@ -31,7 +31,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import tools.jackson.databind.ObjectMapper;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -198,6 +200,51 @@ class ModelRequestShapeTest {
             assertThat(factory.buildWoodlandRequest("wd-1-2026-11-16-SUNRISE", model, data, 512)
                     .params().outputConfig()).contains(woodlandBuilder.buildOutputConfig());
         }
+    }
+
+    /**
+     * What each model's sky request must look like, written out as literals.
+     *
+     * @param effortLow        effort low is sent
+     * @param thinkingDisabled {@code thinking: disabled} is sent
+     * @param maxTokens        the sky ceiling
+     * @param askCeiling       the ceiling sent when the answer budget is 256
+     */
+    private record Shape(boolean effortLow, boolean thinkingDisabled, long maxTokens, int askCeiling) {
+    }
+
+    private static final Map<EvaluationModel, Shape> SHAPES = Map.of(
+            EvaluationModel.HAIKU, new Shape(false, false, 512, 256),
+            EvaluationModel.HAIKU_55, new Shape(true, true, 512, 256),
+            EvaluationModel.SONNET, new Shape(false, false, 1024, 256),
+            EvaluationModel.SONNET_ET, new Shape(false, false, 1024, 256),
+            EvaluationModel.SONNET_55, new Shape(true, false, 4096, 4352),
+            EvaluationModel.OPUS, new Shape(false, false, 512, 256),
+            EvaluationModel.OPUS_ET, new Shape(false, false, 512, 256));
+
+    @Test
+    @DisplayName("every Claude model sends exactly the request shape listed for it, batch and Ask ceiling")
+    void shapeTable_everyClaudeModel() {
+        assertThat(SHAPES).containsOnlyKeys(Arrays.stream(EvaluationModel.values())
+                .filter(m -> m != EvaluationModel.WILDLIFE).toList());
+        AtmosphericData data = TestAtmosphericData.builder()
+                .bluebellConditionScore(woodlandConditions()).build();
+
+        SHAPES.forEach((model, shape) -> {
+            BatchCreateParams.Request.Params params = factory.buildForecastRequest(
+                    "fc-1-2026-04-16-SUNRISE", model, data, model.getMaxTokens()).params();
+
+            assertThat(params.outputConfig().orElseThrow().effort().isPresent())
+                    .as("%s effort", model).isEqualTo(shape.effortLow());
+            params.outputConfig().orElseThrow().effort()
+                    .ifPresent(effort -> assertThat(effort).isEqualTo(OutputConfig.Effort.LOW));
+            assertThat(params.thinking().isPresent()).as("%s thinking", model)
+                    .isEqualTo(shape.thinkingDisabled());
+            params.thinking().ifPresent(thinking -> assertThat(thinking.isDisabled()).isTrue());
+            assertThat(params.maxTokens()).as("%s max_tokens", model).isEqualTo(shape.maxTokens());
+            assertThat(ModelRequestSupport.maxTokens(model, 256)).as("%s ceiling", model)
+                    .isEqualTo(shape.askCeiling());
+        });
     }
 
     // ── Synchronous strategy ──

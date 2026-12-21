@@ -300,7 +300,7 @@ public class SkyRatingEvalOverviewService {
 
         Instant lastTested = completed.isEmpty() ? null : finishedAt(completed.getFirst());
         boolean fresh = lastTested != null && !lastTested.isBefore(now.minus(Duration.ofDays(FRESH_DAYS)));
-        return new ModelStats(model, modelLabel(model), lanes, weeklyTotal.pct(), weeklyTotal.below,
+        return new ModelStats(model, model.getLabel(), lanes, weeklyTotal.pct(), weeklyTotal.below,
                 weeklyTotal.above, weeklyTotal.n, pair.afterPct(), pair.afterRuns(), pair.beforePct(),
                 pair.deltaPts(), status, meanCost(ctx, weekly), costPerRating(ctx, completed),
                 secondsPerRating(completed), lastTested, fresh);
@@ -425,7 +425,7 @@ public class SkyRatingEvalOverviewService {
             Map<EvaluationModel, ModelStats> stats) {
         List<EvaluationModel> production = laneModels.values().stream().distinct().toList();
         List<VerdictLine> lines = production.stream()
-                .map(m -> new VerdictLine(m, modelLabel(m), stats.get(m).previousVersionPct(),
+                .map(m -> new VerdictLine(m, m.getLabel(), stats.get(m).previousVersionPct(),
                         stats.get(m).onHeadPct()))
                 .toList();
         boolean droppedNonProd = stats.values().stream()
@@ -436,14 +436,14 @@ public class SkyRatingEvalOverviewService {
         }
         for (EvaluationModel m : production) {
             if (stats.get(m).status() == ModelStatus.DROPPED) {
-                return new Verdict(VerdictKind.DROPPED, sha + " made " + modelLabel(m) + " worse.", m, lines,
+                return new Verdict(VerdictKind.DROPPED, sha + " made " + m.getLabel() + " worse.", m, lines,
                         droppedNonProd);
             }
         }
         for (EvaluationModel m : production) {
             if (stats.get(m).status() == ModelStatus.UNCHECKED) {
                 return new Verdict(VerdictKind.UNCHECKED,
-                        sha + " hasn't been checked on " + modelLabel(m) + " yet.", m, lines, droppedNonProd);
+                        sha + " hasn't been checked on " + m.getLabel() + " yet.", m, lines, droppedNonProd);
             }
         }
         if (production.stream().noneMatch(m -> stats.get(m).status() == ModelStatus.HELD)) {
@@ -727,19 +727,6 @@ public class SkyRatingEvalOverviewService {
 
     private static Instant toInstant(LocalDateTime utc) {
         return utc == null ? null : utc.toInstant(ZoneOffset.UTC);
-    }
-
-    private static String modelLabel(EvaluationModel model) {
-        return switch (model) {
-            case HAIKU -> "Haiku 4.5";
-            case HAIKU_55 -> "Haiku 5.5";
-            case SONNET -> "Sonnet 4.6";
-            case SONNET_ET -> "Sonnet 4.6 (ET)";
-            case SONNET_55 -> "Sonnet 5.5";
-            case OPUS -> "Opus";
-            case OPUS_ET -> "Opus (ET)";
-            case WILDLIFE -> "Wildlife";
-        };
     }
 
     /** Attempts and outcomes for some set of results. */

@@ -146,6 +146,28 @@ class LocalH2EnumWidenerTest {
     }
 
     @Test
+    @DisplayName("every old evaluation-model column gains every model, so a new one needs no new target")
+    void oldModelColumnsGainEveryModel() throws SQLException {
+        DataSource ds = database();
+        List<String> columns = List.of("model_selection.active_model", "api_call_log.evaluation_model",
+                "job_run.evaluation_model", "forecast_evaluation.evaluation_model");
+        for (String column : columns) {
+            String[] parts = column.split("\\.");
+            sql(ds, "create table " + parts[0] + " (id int primary key, " + parts[1] + " enum('HAIKU','SONNET'))");
+        }
+
+        assertThat(new LocalH2EnumWidener(ds).widen(LocalH2EnumWidener.TARGETS)).isEqualTo(columns.size());
+
+        for (String column : columns) {
+            String[] parts = column.split("\\.");
+            int id = 0;
+            for (var model : com.gregochr.goldenhour.entity.EvaluationModel.values()) {
+                sql(ds, "insert into " + parts[0] + " values (" + id++ + ", '" + model.name() + "')");
+            }
+        }
+    }
+
+    @Test
     @DisplayName("the real target: an old job_run.run_type gains ASK and ASK_READY")
     void realTargetGainsTheAskRunTypes() throws SQLException {
         DataSource ds = database();

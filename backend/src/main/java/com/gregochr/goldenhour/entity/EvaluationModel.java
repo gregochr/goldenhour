@@ -20,30 +20,30 @@ import java.util.Optional;
 public enum EvaluationModel {
 
     /** Claude Haiku — lower cost, 1–5 rating output. */
-    HAIKU("4.5", Model.CLAUDE_HAIKU_4_5_20251001, true),
+    HAIKU("Haiku 4.5", "4.5", Model.CLAUDE_HAIKU_4_5_20251001, true, PricingTier.HAIKU, RequestStyle.PLAIN),
 
     /**
-     * Claude Haiku 5.5 — selectable only, never a default. Unlike Sonnet 5.5 it accepts
-     * {@code thinking: disabled} (at effort low, medium or high), so requests send thinking
-     * disabled plus effort low and it behaves like Haiku 4.5: no thinking tokens against the
-     * ceiling, so it keeps the Haiku answer budget. Its tokeniser counts about 30% more tokens
+     * Claude Haiku 5.5 — selectable only, never a default. Its request style is
+     * {@link RequestStyle#LOW_EFFORT_NO_THINKING}. Its tokeniser counts about 30% more tokens
      * than Haiku 4.5's for the same text. The enum name is 8 characters, inside the VARCHAR(10)
      * model columns described on {@link #SONNET_55}.
      *
      * <p>A refusal from this model counts as a failed result for {@code LocationFailureService}
      * exactly like any other failed result.
      */
-    HAIKU_55("5.5", Model.CLAUDE_HAIKU_5_5, true),
+    HAIKU_55("Haiku 5.5", "5.5", Model.CLAUDE_HAIKU_5_5, true, PricingTier.HAIKU_55,
+            RequestStyle.LOW_EFFORT_NO_THINKING),
 
     /** Claude Sonnet — higher accuracy, dual 0–100 score output. */
-    SONNET("4.6", Model.CLAUDE_SONNET_4_6, true),
+    SONNET("Sonnet 4.6", "4.6", Model.CLAUDE_SONNET_4_6, true, PricingTier.SONNET, RequestStyle.PLAIN),
 
     /** Claude Sonnet with extended thinking — same model, thinking enabled. */
-    SONNET_ET("4.6", Model.CLAUDE_SONNET_4_6, false),
+    SONNET_ET("Sonnet 4.6 (ET)", "4.6", Model.CLAUDE_SONNET_4_6, false, PricingTier.SONNET,
+            RequestStyle.PLAIN),
 
     /**
-     * Claude Sonnet 5.5 — selectable only, never a default. Thinking is left at the model's
-     * adaptive default (it rejects {@code thinking: disabled}) and effort is sent as low. The enum
+     * Claude Sonnet 5.5 — selectable only, never a default. Its request style is
+     * {@link RequestStyle#LOW_EFFORT_ADAPTIVE}. The enum
      * name is capped at 10 characters because every column storing a model name is VARCHAR(10) in
      * production (as of 2026-10-04): api_call_log.evaluation_model, forecast_evaluation.evaluation_model,
      * job_run.evaluation_model, model_selection.active_model and sky_rating_eval_run.model. (The
@@ -52,32 +52,60 @@ public enum EvaluationModel {
      * <p>A refusal from this model counts as a failed result for {@code LocationFailureService}
      * exactly like any other failed result (it can contribute to a place's auto-disable count).
      */
-    SONNET_55("5.5", Model.CLAUDE_SONNET_5_5, true),
+    SONNET_55("Sonnet 5.5", "5.5", Model.CLAUDE_SONNET_5_5, true, PricingTier.SONNET_55,
+            RequestStyle.LOW_EFFORT_ADAPTIVE),
 
     /** Claude Opus — highest accuracy, dual 0–100 score output. */
-    OPUS("4.6", Model.CLAUDE_OPUS_4_6, true),
+    OPUS("Opus", "4.6", Model.CLAUDE_OPUS_4_6, true, PricingTier.OPUS, RequestStyle.PLAIN),
 
     /** Claude Opus with extended thinking — same model, thinking enabled. */
-    OPUS_ET("4.6", Model.CLAUDE_OPUS_4_6, false),
+    OPUS_ET("Opus (ET)", "4.6", Model.CLAUDE_OPUS_4_6, false, PricingTier.OPUS, RequestStyle.PLAIN),
 
     /** No Claude call — raw comfort weather data only (temperature, wind, rain). */
-    WILDLIFE(null, null, false);
+    WILDLIFE("Wildlife", null, null, false, PricingTier.FREE, RequestStyle.PLAIN);
 
-    private static final int SONNET_55_MAX_TOKENS = 4096;
+    private static final int ADAPTIVE_THINKING_MAX_TOKENS = 4096;
 
+    private final String label;
     private final String version;
     private final String modelId;
     private final boolean selectable;
+    private final PricingTier pricingTier;
+    private final RequestStyle requestStyle;
 
     /**
-     * Each model id comes from the SDK's typed {@link Model} constants, so a typo is a compile error
-     * and the SDK's own deprecation markers are visible at the point of use. {@code WILDLIFE} makes
-     * no Claude call and so has no model.
+     * Every argument is required, so a new constant cannot leave one out. Each model id comes from
+     * the SDK's typed {@link Model} constants, so a typo is a compile error and the SDK's own
+     * deprecation markers are visible at the point of use. {@code WILDLIFE} makes no Claude call
+     * and so has no model.
      */
-    EvaluationModel(String version, Model model, boolean selectable) {
+    EvaluationModel(String label, String version, Model model, boolean selectable,
+            PricingTier pricingTier, RequestStyle requestStyle) {
+        this.label = label;
         this.version = version;
-        this.selectable = selectable;
         this.modelId = model == null ? null : model.asString();
+        this.selectable = selectable;
+        this.pricingTier = pricingTier;
+        this.requestStyle = requestStyle;
+    }
+
+    /**
+     * Returns the display label served to the screens. The frontend keeps a static mirror in
+     * {@code utils/modelLabels.js}, held equal by a test.
+     *
+     * @return the label, such as "Sonnet 5.5"
+     */
+    public String getLabel() {
+        return label;
+    }
+
+    /**
+     * Returns how a request for this model has to be shaped.
+     *
+     * @return the request style
+     */
+    public RequestStyle requestStyle() {
+        return requestStyle;
     }
 
     /**
@@ -91,9 +119,20 @@ public enum EvaluationModel {
     }
 
     /**
-     * The one list of platform models, in declaration order (family then version). Setting the
-     * {@code selectable} flag on a new constant is all it takes to add it to the Models screen, the
-     * weekly sky-rating eval and the eval screen.
+     * The one list of platform models, in declaration order (family then version).
+     *
+     * <p>A new constant with {@code selectable} set gets, from that one declaration (its other
+     * arguments are required), a place on the Models screen, the weekly sky-rating eval (unless
+     * opted out) and the eval screen, its served label, its request shape and token ceiling
+     * ({@link RequestStyle}), an evaluation strategy, its price (a {@link PricingTier} whose rates
+     * already exist; a new price needs a new tier and rates in the cost configuration) and, in an
+     * existing local H2 file, a widened column. Ask keeps its own, narrower model list, and a
+     * model id the SDK has no constant for needs an SDK upgrade first.
+     *
+     * <p>The frontend is not automatic. A test fails, naming the constant, until it has the same
+     * label in {@code utils/modelLabels.js}, a colour and swatch in {@code utils/skyEval.js}, the
+     * colour token in each theme block of {@code index.css}, and a speed and batch description in
+     * {@code ModelSelectionView}. The backend tests' per-model tables need a row too.
      *
      * @return the selectable models as an unmodifiable list
      */
@@ -130,20 +169,36 @@ public enum EvaluationModel {
     }
 
     /**
+     * How a request for a model has to be shaped. The two low-effort styles differ on one rule, and
+     * the difference is deliberate. A model in either of them rejects a non-default temperature,
+     * top-p, top-k, a {@code budget_tokens} thinking config and an assistant prefill, and no path
+     * sends one.
+     */
+    public enum RequestStyle {
+        /** No effort and no thinking setting: the request is exactly as the prompt builder built it. */
+        PLAIN,
+        /**
+         * Thinking disabled plus effort low, for a model that thinks by default but accepts
+         * {@code thinking: disabled} (at effort low, medium or high). It behaves like Haiku 4.5:
+         * no thinking tokens against the ceiling, so the answer budget is unchanged.
+         */
+        LOW_EFFORT_NO_THINKING,
+        /**
+         * Effort low with thinking left at the model's adaptive default, for a model that rejects
+         * {@code thinking: disabled}. Thinking tokens count against {@code max_tokens}, so the
+         * ceiling is larger.
+         */
+        LOW_EFFORT_ADAPTIVE
+    }
+
+    /**
      * Returns the billing tier this model is priced at — the single source of truth for the
      * model-to-rate mapping, which {@code CostCalculator} previously repeated once per rate kind.
      *
      * @return the pricing tier
      */
     public PricingTier pricingTier() {
-        return switch (this) {
-            case HAIKU -> PricingTier.HAIKU;
-            case SONNET, SONNET_ET -> PricingTier.SONNET;
-            case SONNET_55 -> PricingTier.SONNET_55;
-            case HAIKU_55 -> PricingTier.HAIKU_55;
-            case OPUS, OPUS_ET -> PricingTier.OPUS;
-            case WILDLIFE -> PricingTier.FREE;
-        };
+        return pricingTier;
     }
 
     /**
@@ -184,13 +239,14 @@ public enum EvaluationModel {
      *
      * <p>Sonnet tends to produce chain-of-thought reasoning in its output, so it needs
      * a larger token budget to complete the full JSON schema. Haiku and Opus are terser.
-     * Sonnet 5.5 thinks by default and thinking tokens count against the limit, so it gets 4096.
+     * An adaptively thinking model ({@link RequestStyle#LOW_EFFORT_ADAPTIVE}) gets 4096, because
+     * thinking tokens count against the limit.
      *
      * @return max output tokens
      */
     public int getMaxTokens() {
-        if (this == SONNET_55) {
-            return SONNET_55_MAX_TOKENS;
+        if (requestStyle == RequestStyle.LOW_EFFORT_ADAPTIVE) {
+            return ADAPTIVE_THINKING_MAX_TOKENS;
         }
         return (this == SONNET || this == SONNET_ET) ? 1024 : 512;
     }
