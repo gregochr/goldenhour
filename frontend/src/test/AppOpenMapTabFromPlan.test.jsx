@@ -572,3 +572,37 @@ describe('App — every map handoff draws a fresh nonce', () => {
     ]);
   });
 });
+
+describe('App — the page footer follows the map view and Operations (shell-app-split-plan.md A2)', () => {
+  const renderAdmin = async () => {
+    localStorage.setItem('goldenhour_token', 'test-token');
+    localStorage.setItem('goldenhour_role', 'ADMIN');
+    render(<App />);
+    await screen.findByTestId('stub-shell');
+  };
+  const footer = () => screen.getByRole('contentinfo', { hidden: true });
+
+  it('is inert while the map view is open and live again when it closes, never hidden by it', async () => {
+    await renderAdmin();
+    expect(footer()).not.toHaveAttribute('inert');
+
+    await act(async () => { ShellStub.lastProps.onScreenChange('map'); });
+    expect(footer()).toHaveAttribute('inert');
+    expect(footer()).not.toHaveAttribute('hidden');
+
+    await act(async () => { ShellStub.lastProps.onScreenChange('plan'); });
+    expect(footer()).not.toHaveAttribute('inert');
+  });
+
+  it('is hidden, and not inert, while Operations is open, and shown again when it closes', async () => {
+    await renderAdmin();
+    expect(footer()).not.toHaveAttribute('hidden');
+
+    await act(async () => { ShellStub.lastProps.onOpenOperations(); });
+    expect(footer()).toHaveAttribute('hidden');
+    expect(footer()).not.toHaveAttribute('inert');
+
+    await act(async () => { ShellStub.lastProps.onCloseOperations(); });
+    expect(footer()).not.toHaveAttribute('hidden');
+  });
+});
