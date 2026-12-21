@@ -181,6 +181,8 @@ Frontend (`docs/engineering/frontend-test-standards.md`):
 - Wind (`SkyCondition` has none). The map view's and location sheet's empty lines (the map header calls
   `bestReachLine` only with a served best or a withheld pick, so it never shows the line).
 
+**Superseded in part (2026-12-21):** `changeable-plan.md` splits the T+2/T+3 case out of `NOT_ATTEMPTED`: it reads `undecided` and its empty-pool Best row reads `wait and see`. Beyond the horizon `nothing to show` stands.
+
 ## 9. What the review changed
 
 Reach-acted cards keep "nothing in reach"; any visible topic but a tide suppresses the line; withers and the reach

@@ -383,7 +383,7 @@ function verdictMeanOf(scoped, top) {
  * one table keyed by the card's {@code blankedReason}. A LOOKUP on the served {@code coverageReason} enum, the
  * {@code VERDICT_LABEL} precedent: no threshold, no selection, no reason is ever derived on the client.
  *
- * <p>{@code visible} is short enough for the mean's own slot (about 54px at 10px for 9 characters); {@code spoken}
+ * <p>{@code visible} is short enough for the mean's own slot ("too far out", 11 characters, is the widest at about 48px at 10px; "undecided" has 9); {@code spoken}
  * is the honesty filter's served label in full, so the card, its {@code title}, its sentence and the region rail
  * speak one vocabulary. {@code AWAY}, {@code UNKNOWN} and an absent reason are deliberately not in the table: they
  * stay silent, as before. Away cards never print the note (the strip drops it), so {@code AWAY} never reaches a face.
@@ -395,6 +395,8 @@ export const BLANKED_REASON_WORDS = Object.freeze({
   STOOD_DOWN: Object.freeze({ visible: 'unsettled', spoken: 'Too unsettled to forecast' }),
   FOG: Object.freeze({ visible: 'fog', spoken: 'Fog forecast' }),
   NOT_ATTEMPTED: Object.freeze({ visible: 'too far out', spoken: 'Not scored at this range' }),
+  // A NOT_ATTEMPTED window still inside the rated horizon (T+2, T+3): the run waits for the pattern to settle.
+  CHANGEABLE: Object.freeze({ visible: 'undecided', spoken: 'Undecided, not rated yet' }),
   FAILED: Object.freeze({ visible: 'run failed', spoken: 'Forecast unavailable' }),
 });
 
@@ -403,11 +405,12 @@ export const BLANKED_REASON_WORDS = Object.freeze({
  * (a {@code BriefingWindow}, a tier window or an origin's {@code BriefingRegion}): a lookup, never a derivation.
  *
  * @param {?object} source the record to read
- * @returns {?string} {@code 'STOOD_DOWN' | 'FOG' | 'NOT_ATTEMPTED' | 'FAILED'}, or null (AWAY, UNKNOWN, absent)
+ * @returns {?string} {@code 'STOOD_DOWN' | 'FOG' | 'NOT_ATTEMPTED' | 'CHANGEABLE' | 'FAILED'}, or null (AWAY, UNKNOWN, absent)
  */
 function blankedReasonFrom(source) {
   const reason = source?.coverageReason;
   if (reason === 'STOOD_DOWN') return source.fog === true ? 'FOG' : 'STOOD_DOWN';
+  if (reason === 'NOT_ATTEMPTED' && source.changeable === true) return 'CHANGEABLE';
   return reason === 'NOT_ATTEMPTED' || reason === 'FAILED' ? reason : null;
 }
 
@@ -492,7 +495,7 @@ function verdictBlankedOf(verdict, scoped, es) {
  * @param {?object} scopedRegion the origin's region record, or null
  * @param {?object} win the served window projection
  * @param {?object} es the event summary
- * @returns {?string} {@code 'STOOD_DOWN' | 'FOG' | 'NOT_ATTEMPTED' | 'FAILED'}, or null
+ * @returns {?string} {@code 'STOOD_DOWN' | 'FOG' | 'NOT_ATTEMPTED' | 'CHANGEABLE' | 'FAILED'}, or null
  */
 function blankedReasonOf(verdict, scoped, scopedRegion, win, es) {
   const source = scoped ?? scopedRegion ?? win;

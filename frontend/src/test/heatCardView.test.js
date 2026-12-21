@@ -249,6 +249,14 @@ describe('heatCardView — the card cell', () => {
         .toBe('Open Tonight Sunrise on the map, 06:41, Poor, Not scored at this range, too far out');
     });
 
+    it('does not echo "undecided": the spoken label already holds it', () => {
+      const view = heatCardView(card({ blankedReason: 'CHANGEABLE', verdict: 'AWAITING', verdictLabel: 'Not scored' }),
+        ctxOf(), false);
+      expect(view.blankedWords).toStrictEqual({ visible: 'undecided', spoken: 'Undecided, not rated yet' });
+      expect(view.blankedSpoken).toBe('Undecided, not rated yet');
+      expect(view.accessibleName).toBe('Open Tonight Sunrise on the map, 06:41, Undecided, not rated yet');
+    });
+
     it('drops the verdict word beside a reason note on an AWAITING card, and keeps it on any other', () => {
       expect(nameOf(card({ blankedReason: 'FAILED', verdict: 'AWAITING' }), ctxOf()))
         .toBe('Open Tonight Sunrise on the map, 06:41, Forecast unavailable, run failed');

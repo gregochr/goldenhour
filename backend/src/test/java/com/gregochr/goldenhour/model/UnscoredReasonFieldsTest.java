@@ -120,6 +120,56 @@ class UnscoredReasonFieldsTest {
     }
 
     @Test
+    @DisplayName("a region's changeable flag is served and omitted when null, and every wither carries it")
+    void regionChangeableIsNonNullAndCarried() throws Exception {
+        BriefingRegion undecided = new BriefingRegion("North East", Verdict.GO, "s", List.of(), List.of(), 10.0, 9.0,
+                3.0, 1, null, null, DisplayVerdict.AWAITING, 0, "Undecided, not rated yet", null, null, null, null,
+                null, null, CoverageReason.NOT_ATTEMPTED, null, null, null, Boolean.TRUE);
+
+        assertThat(mapper.readTree(mapper.writeValueAsString(undecided)).get("changeable").asBoolean()).isTrue();
+        assertThat(mapper.readTree(mapper.writeValueAsString(blankedRegion(null))).has("changeable")).isFalse();
+        assertThat(undecided.withMeanRating(3.0).changeable()).isTrue();
+        assertThat(undecided.withBestRating(4).changeable()).isTrue();
+        assertThat(undecided.withConfidence(Confidence.LOW).changeable()).isTrue();
+        assertThat(undecided.withGloss("h", "d").changeable()).isTrue();
+        assertThat(undecided.withSlots(List.of()).changeable()).isTrue();
+        assertThat(undecided.withPicksBestRating(3).changeable()).isTrue();
+        assertThat(undecided.withSampleSufficient(true).changeable()).isTrue();
+        assertThat(undecided.withForcedSample(true).changeable()).isTrue();
+        assertThat(undecided.withMeanRatingDelta(0.5).changeable()).isTrue();
+    }
+
+    @Test
+    @DisplayName("the 24-component region form defaults changeable to null and keeps sky")
+    void twentyFourComponentRegionFormDefaultsChangeable() {
+        BriefingRegion twentyFour = new BriefingRegion("North East", Verdict.GO, "s", List.of(), List.of(), 10.0, 9.0,
+                3.0, 1, null, null, DisplayVerdict.STAND_DOWN, 0, null, null, null, null, null, null, null,
+                CoverageReason.STOOD_DOWN, 3, Boolean.TRUE, SkyCondition.RAIN);
+
+        assertThat(twentyFour.changeable()).isNull();
+        assertThat(twentyFour.sky()).isEqualTo(SkyCondition.RAIN);
+    }
+
+    @Test
+    @DisplayName("a window's changeable flag is served by name, omitted when null, and carried by every wither")
+    void windowChangeableIsNonNullAndCarried() throws Exception {
+        BriefingWindow undecided = window().withCoverage(CoverageReason.NOT_ATTEMPTED, null, null, Boolean.TRUE);
+
+        assertThat(mapper.readTree(mapper.writeValueAsString(undecided)).get("changeable").asBoolean()).isTrue();
+        assertThat(mapper.readTree(mapper.writeValueAsString(window())).has("changeable")).isFalse();
+        List<BriefingWindow> copies = List.of(undecided.withTide(null), undecided.withTideFacts(null),
+                undecided.withBadges(List.of()), undecided.withBestRating(null), undecided.withPick(null),
+                undecided.withWarnings(null, null));
+        for (BriefingWindow copy : copies) {
+            assertThat(copy.changeable()).isTrue();
+        }
+        BriefingWindow thirteen = new BriefingWindow(AT, DisplayVerdict.STAND_DOWN, null, null, null, List.of(), null,
+                null, null, null, CoverageReason.STOOD_DOWN, Boolean.TRUE, SkyCondition.RAIN);
+        assertThat(thirteen.changeable()).isNull();
+        assertThat(thirteen.sky()).isEqualTo(SkyCondition.RAIN);
+    }
+
+    @Test
     @DisplayName("the 22-component region form defaults fog to null")
     void twentyTwoComponentRegionFormDefaultsFog() {
         BriefingRegion twentyTwo = new BriefingRegion("North East", Verdict.GO, "s", List.of(), List.of(), 10.0, 9.0,
@@ -134,7 +184,7 @@ class UnscoredReasonFieldsTest {
     @Test
     @DisplayName("a window's coverage reason and fog are served by name and omitted when null")
     void windowReasonIsNonNull() throws Exception {
-        BriefingWindow reasoned = window().withCoverage(CoverageReason.NOT_ATTEMPTED, Boolean.TRUE, null);
+        BriefingWindow reasoned = window().withCoverage(CoverageReason.NOT_ATTEMPTED, Boolean.TRUE, null, null);
 
         JsonNode tree = mapper.readTree(mapper.writeValueAsString(reasoned));
         assertThat(tree.get("coverageReason").asText()).isEqualTo("NOT_ATTEMPTED");
@@ -147,7 +197,7 @@ class UnscoredReasonFieldsTest {
     @Test
     @DisplayName("a window's sky is served by name and omitted when null")
     void windowSkyIsNonNull() throws Exception {
-        BriefingWindow rainy = window().withCoverage(CoverageReason.STOOD_DOWN, null, SkyCondition.RAIN);
+        BriefingWindow rainy = window().withCoverage(CoverageReason.STOOD_DOWN, null, SkyCondition.RAIN, null);
 
         assertThat(mapper.readTree(mapper.writeValueAsString(rainy)).get("sky").asText()).isEqualTo("RAIN");
         assertThat(mapper.readTree(mapper.writeValueAsString(window())).has("sky")).isFalse();
@@ -156,7 +206,7 @@ class UnscoredReasonFieldsTest {
     @Test
     @DisplayName("every window wither carries the sky, and the 12-component form defaults it to null")
     void everyWindowWitherCarriesTheSky() {
-        BriefingWindow rainy = window().withCoverage(CoverageReason.STOOD_DOWN, null, SkyCondition.RAIN);
+        BriefingWindow rainy = window().withCoverage(CoverageReason.STOOD_DOWN, null, SkyCondition.RAIN, null);
 
         List<BriefingWindow> copies = List.of(rainy.withTide(null), rainy.withTideFacts(null),
                 rainy.withBadges(List.of()), rainy.withBestRating(null), rainy.withPick(null),
@@ -174,7 +224,7 @@ class UnscoredReasonFieldsTest {
     @Test
     @DisplayName("every window wither carries the coverage reason and fog")
     void everyWindowWitherCarriesTheReason() {
-        BriefingWindow reasoned = window().withCoverage(CoverageReason.NOT_ATTEMPTED, Boolean.TRUE, null);
+        BriefingWindow reasoned = window().withCoverage(CoverageReason.NOT_ATTEMPTED, Boolean.TRUE, null, null);
 
         List<BriefingWindow> copies = List.of(reasoned.withTide(null), reasoned.withTideFacts(null),
                 reasoned.withBadges(List.of()), reasoned.withBestRating(null), reasoned.withPick(null),

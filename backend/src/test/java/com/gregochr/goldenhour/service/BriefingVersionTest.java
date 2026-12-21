@@ -146,6 +146,22 @@ class BriefingVersionTest {
     }
 
     @Test
+    @DisplayName("changeable: a blanked region's changeable flag moves it")
+    void changeableMovesIt() {
+        BriefingRegion plain = new BriefingRegion("Northumberland", Verdict.GO, "summary", List.of(), List.of(),
+                12.0, 10.0, 1.0, 1, null, null, DisplayVerdict.AWAITING, 0, "label", null, null, null, null, null,
+                null, CoverageReason.NOT_ATTEMPTED, null, null, null, null);
+        BriefingRegion undecided = new BriefingRegion("Northumberland", Verdict.GO, "summary", List.of(), List.of(),
+                12.0, 10.0, 1.0, 1, null, null, DisplayVerdict.AWAITING, 0, "label", null, null, null, null, null,
+                null, CoverageReason.NOT_ATTEMPTED, null, null, null, Boolean.TRUE);
+
+        assertThat(BriefingVersion.of(List.of(new BriefingDay(TODAY, List.of(
+                new BriefingEventSummary(TargetType.SUNRISE, List.of(undecided), List.of())))), null, TODAY))
+                .isNotEqualTo(BriefingVersion.of(List.of(new BriefingDay(TODAY, List.of(
+                        new BriefingEventSummary(TargetType.SUNRISE, List.of(plain), List.of())))), null, TODAY));
+    }
+
+    @Test
     @DisplayName("prose and weather figures the reach computation never reads do not move it")
     void unreadFieldsDoNotMoveIt() {
         BriefingSlot withProse = slot(4, false, false).withFlags(List.of("Clear"));

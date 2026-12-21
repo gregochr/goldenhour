@@ -1137,6 +1137,18 @@ describe('buildWindowCards — topMeanRating, the Order control\'s ranking key',
     });
 
     it.each([
+      ['NOT_ATTEMPTED', true, 'CHANGEABLE'],
+      ['NOT_ATTEMPTED', false, 'NOT_ATTEMPTED'],
+      ['NOT_ATTEMPTED', undefined, 'NOT_ATTEMPTED'],
+      ['STOOD_DOWN', true, 'STOOD_DOWN'],
+      ['FAILED', true, 'FAILED'],
+      ['AWAY', true, null],
+    ])('%s with changeable %s on the window gives %s (changeable-plan)', (coverageReason, changeable, expected) => {
+      const [card] = build(served({ coverageReason, ...(changeable === undefined ? {} : { changeable }) }));
+      expect(card.blankedReason).toBe(expected);
+    });
+
+    it.each([
       ['STOOD_DOWN', undefined, 'RAIN', 'RAIN'],
       ['STOOD_DOWN', true, 'FOG', 'FOG'],
       ['STOOD_DOWN', undefined, undefined, null],

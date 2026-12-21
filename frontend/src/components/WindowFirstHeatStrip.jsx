@@ -788,7 +788,7 @@ WindowFirstHeatStrip.propTypes = {
      * tier" line, all of which claim a RATING stands behind the word.
      */
     verdictMean: PropTypes.number,
-    blankedReason: PropTypes.oneOf(['STOOD_DOWN', 'FOG', 'NOT_ATTEMPTED', 'FAILED']),
+    blankedReason: PropTypes.oneOf(['STOOD_DOWN', 'FOG', 'NOT_ATTEMPTED', 'CHANGEABLE', 'FAILED']),
     /** The served sky behind a weather stand-down, which the Best row's rest line reads. */
     blankedSky: PropTypes.string,
     /**

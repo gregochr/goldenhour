@@ -1,0 +1,3 @@
+### Fixed — a This week card waiting for the weather to settle says "undecided", not "too far out"
+
+A sunrise or sunset two or three days ahead that PhotoCast has not rated yet because the weather pattern is still changing used to read "too far out", beside a neighbouring card that was rated. Those cards now say "undecided" (spoken as "Undecided, not rated yet"), and their Best row reads "wait and see" instead of "nothing to show". Windows four or more days ahead keep the plain "too far out" wording. Backend: `BriefingRegion`, `BriefingWindow` and the reach `Window` carry a new NON_NULL `changeable` flag (no new `CoverageReason` value, so Ask is untouched); every briefing version changes once at deploy.

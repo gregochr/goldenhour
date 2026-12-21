@@ -125,6 +125,21 @@ final class BriefingHonestyFilter {
     static final String AWAY_GLOSS_DETAIL =
             "This day is marked as a travel day, so no per-location forecast was made for it.";
 
+    /** The first horizon (T+2) at which a not-attempted window is a stability skip, not a stale record. */
+    static final int CHANGEABLE_FROM_DAYS_AHEAD = 2;
+
+    /** Label for a window the run is holding back because the weather pattern is changeable. */
+    static final String CHANGEABLE_LABEL = "Undecided, not rated yet";
+
+    /** Summary for a window the run is holding back because the weather pattern is changeable. */
+    static final String CHANGEABLE_SUMMARY =
+            "Not rated yet — the weather pattern is too changeable this far ahead";
+
+    /** Gloss detail for a window the run is holding back because the weather pattern is changeable. */
+    static final String CHANGEABLE_GLOSS_DETAIL =
+            "The weather pattern is too changeable to rate this far ahead. PhotoCast looks again with every run, "
+            + "and always the day before.";
+
     /** Label for a window the scoring policy never attempts. */
     static final String NOT_ATTEMPTED_LABEL = "Not scored at this range";
 
@@ -134,8 +149,8 @@ final class BriefingHonestyFilter {
 
     /** Gloss detail for a window the scoring policy never attempts. */
     static final String NOT_ATTEMPTED_GLOSS_DETAIL =
-            "Forecasts this far ahead are only made when the weather pattern is stable enough, and not at "
-            + "all from four days out, so there is no per-location forecast for this window yet.";
+            "Forecasts this far ahead are not made at all from four days out, so there is no per-location "
+            + "forecast for this window yet.";
 
     /** Label for a window whose forecast run did not complete. */
     static final String FAILED_LABEL = "Forecast unavailable";
@@ -274,14 +289,13 @@ final class BriefingHonestyFilter {
             return r;
         }
         if (r.scoredLocationCount() == 0) {
+            int daysAhead = reasons == null ? 0 : ForecastHorizon.daysAhead(date, reasons.clock());
             CoverageReason reason = reasons == null ? CoverageReason.UNKNOWN
-                    : CoverageReasons.of(scoreableSlots, date, targetType,
-                            ForecastHorizon.daysAhead(date, reasons.clock()),
-                            reasons.latestBySlot());
+                    : CoverageReasons.of(scoreableSlots, date, targetType, daysAhead, reasons.latestBySlot());
             boolean fog = reason == CoverageReason.STOOD_DOWN && reasons != null
                     && CoverageReasons.fogMajority(scoreableSlots, date, targetType,
                             reasons.latestBySlot());
-            return fullRewrite(r, reason, fog);
+            return fullRewrite(r, reason, fog, daysAhead);
         }
         return r;
     }
@@ -322,7 +336,7 @@ final class BriefingHonestyFilter {
         CoverageReason reason = CoverageReasons.of(scoreable, date, type, daysAhead, latestBySlot);
         boolean fog = reason == CoverageReason.STOOD_DOWN
                 && CoverageReasons.fogMajority(scoreable, date, type, latestBySlot);
-        return fullRewrite(region, reason, fog);
+        return fullRewrite(region, reason, fog, daysAhead);
     }
 
     /**
@@ -340,12 +354,16 @@ final class BriefingHonestyFilter {
      * @return the blanked region
      */
     private static BriefingRegion fullRewrite(BriefingRegion r, CoverageReason reason,
-            boolean fog) {
+            boolean fog, int daysAhead) {
+        boolean changeable = isChangeable(reason, daysAhead);
         Wording w = switch (reason) {
             case AWAY -> new Wording(DisplayVerdict.AWAITING, AWAY_LABEL, AWAY_SUMMARY,
                     AWAY_GLOSS_DETAIL);
-            case NOT_ATTEMPTED -> new Wording(DisplayVerdict.AWAITING, NOT_ATTEMPTED_LABEL,
-                    NOT_ATTEMPTED_SUMMARY, NOT_ATTEMPTED_GLOSS_DETAIL);
+            case NOT_ATTEMPTED -> changeable
+                    ? new Wording(DisplayVerdict.AWAITING, CHANGEABLE_LABEL, CHANGEABLE_SUMMARY,
+                            CHANGEABLE_GLOSS_DETAIL)
+                    : new Wording(DisplayVerdict.AWAITING, NOT_ATTEMPTED_LABEL,
+                            NOT_ATTEMPTED_SUMMARY, NOT_ATTEMPTED_GLOSS_DETAIL);
             case FAILED -> new Wording(DisplayVerdict.AWAITING, FAILED_LABEL, FAILED_SUMMARY,
                     FAILED_GLOSS_DETAIL);
             case UNKNOWN -> new Wording(DisplayVerdict.AWAITING, UNKNOWN_LABEL, UNKNOWN_SUMMARY,
@@ -386,6 +404,22 @@ final class BriefingHonestyFilter {
                 fog ? Boolean.TRUE : null,
                 reason == CoverageReason.STOOD_DOWN
                         ? SkyCondition.commonOf(r.slots().stream().filter(BriefingSlot::couldCarryRating).toList())
-                        : null);
+                        : null,
+                changeable ? Boolean.TRUE : null);
+    }
+
+    /**
+     * Whether a not-attempted window is still inside the rated horizon: T+2 and T+3, where Gate 4 skips for an
+     * unsettled pattern, rather than T+4 and beyond, which is never scored. Below T+2 the nightly policy never
+     * stability-skips, so a not-attempted record there is a stale one and keeps the plain wording.
+     *
+     * @param reason    the region's coverage reason
+     * @param daysAhead the window's horizon from the UK civil date
+     * @return true for a changeable (waiting for the weather to settle) window
+     */
+    static boolean isChangeable(CoverageReason reason, int daysAhead) {
+        return reason == CoverageReason.NOT_ATTEMPTED
+                && daysAhead >= CHANGEABLE_FROM_DAYS_AHEAD
+                && daysAhead < CoverageReasons.NEVER_SCORED_FROM_DAYS_AHEAD;
     }
 }

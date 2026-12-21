@@ -405,13 +405,16 @@ function unscoredLine(card, topics) {
   // §2.5), so for a reader with no home postcode the pool was never gated and an empty one means
   // this window has no sky-gated slots at all; blaming a control that did nothing is §6 clause 7's
   // own sentence.
-  const emptyWord = reachActed(card) ? 'nothing in reach' : 'nothing to show';
+  // A changeable window (changeable-plan.md): the run is waiting for the pattern to settle, so "nothing to show"
+  // would say nothing is coming. Where the reach tier acted, "nothing in reach" still names the control to change.
+  const waiting = empty && card?.blankedReason === 'CHANGEABLE' && !reachActed(card);
+  const emptyWord = reachActed(card) ? 'nothing in reach' : (waiting ? 'wait and see' : 'nothing to show');
   return {
     rating: null,
     label: 'Best',
     value: empty ? emptyWord : 'not scored yet',
     muted: true,
-    title: null,
+    title: waiting ? 'Rated once the pattern settles' : null,
     tideAligned: false,
     tideState: null,
     // Both forms keep the visible label's own word, so WCAG 2.5.3's label-in-name holds for a

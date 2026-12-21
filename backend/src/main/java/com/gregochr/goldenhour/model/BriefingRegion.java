@@ -268,6 +268,13 @@ import java.util.List;
  *                                     card's Best row can suggest what to do instead by the weather
  *                                     (rest-line-plan 3); {@code null} (absent from the JSON) on every other
  *                                     region. Serve-time, never persisted. Every {@code with...} method carries it
+ * @param changeable                  {@code TRUE} when this blanked region is {@link CoverageReason#NOT_ATTEMPTED}
+ *                                     while still inside the rated horizon (T+2 and T+3), i.e. Gate 4 waited for
+ *                                     the weather pattern to settle rather than the date being out of range, so a
+ *                                     card can say "undecided" instead of "too far out"
+ *                                     (changeable-plan 2). Set ONLY by {@code BriefingHonestyFilter}'s rewrite;
+ *                                     {@code null} (absent from the JSON) on every other region. Serve-time, never
+ *                                     persisted. Every {@code with...} method carries it
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record BriefingRegion(
@@ -294,7 +301,8 @@ public record BriefingRegion(
         @JsonInclude(JsonInclude.Include.NON_NULL) CoverageReason coverageReason,
         @JsonInclude(JsonInclude.Include.NON_NULL) Integer picksBestRating,
         @JsonInclude(JsonInclude.Include.NON_NULL) Boolean fog,
-        @JsonInclude(JsonInclude.Include.NON_NULL) SkyCondition sky) {
+        @JsonInclude(JsonInclude.Include.NON_NULL) SkyCondition sky,
+        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean changeable) {
 
     /**
      * Canonical constructor: takes immutable copies of {@code tideHighlights} and {@code slots}, so
@@ -304,6 +312,52 @@ public record BriefingRegion(
     public BriefingRegion {
         tideHighlights = List.copyOf(tideHighlights);
         slots = List.copyOf(slots);
+    }
+
+    /**
+     * Backwards-compatible convenience constructor matching the pre-{@code changeable} canonical signature, so every
+     * existing 24-arg call site keeps compiling. Defaults {@code changeable} to {@code null}.
+     *
+     * @param regionName                       display name
+     * @param verdict                          triage verdict
+     * @param summary                          one-line summary
+     * @param tideHighlights                   tide summary lines
+     * @param slots                            per-location assessments
+     * @param regionTemperatureCelsius         representative temperature
+     * @param regionApparentTemperatureCelsius feels-like temperature
+     * @param regionWindSpeedMs                representative wind speed
+     * @param regionWeatherCode                WMO weather code
+     * @param glossHeadline                    Claude gloss headline
+     * @param glossDetail                      Claude gloss detail
+     * @param displayVerdict                   unified colour/label signal
+     * @param scoredLocationCount              how many locations contributed a rating
+     * @param verdictLabel                     pill-label override
+     * @param confidence                       derived confidence, or null
+     * @param meanRating                       the 1dp voting mean, or null
+     * @param bestRating                       the voting max, or null
+     * @param meanRatingDelta                  the 1dp movement since the last build, or null
+     * @param sampleSufficient                 whether the raw sample-size test passed, or null
+     * @param forcedSample                     whether the force-evaluation exemption applies, or null
+     * @param coverageReason                   why the honesty filter blanked the region, or null
+     * @param picksBestRating                  the picks-only best rating, or null
+     * @param fog                              TRUE for a visibility stand-down, or null
+     * @param sky                              the common sky of a stood-down region, or null
+     */
+    public BriefingRegion(String regionName, Verdict verdict, String summary,
+            List<String> tideHighlights, List<BriefingSlot> slots,
+            Double regionTemperatureCelsius, Double regionApparentTemperatureCelsius,
+            Double regionWindSpeedMs, Integer regionWeatherCode,
+            String glossHeadline, String glossDetail,
+            DisplayVerdict displayVerdict, int scoredLocationCount,
+            String verdictLabel, Confidence confidence,
+            Double meanRating, Integer bestRating, Double meanRatingDelta,
+            Boolean sampleSufficient, Boolean forcedSample, CoverageReason coverageReason,
+            Integer picksBestRating, Boolean fog, SkyCondition sky) {
+        this(regionName, verdict, summary, tideHighlights, slots,
+                regionTemperatureCelsius, regionApparentTemperatureCelsius,
+                regionWindSpeedMs, regionWeatherCode, glossHeadline, glossDetail,
+                displayVerdict, scoredLocationCount, verdictLabel, confidence, meanRating, bestRating,
+                meanRatingDelta, sampleSufficient, forcedSample, coverageReason, picksBestRating, fog, sky, null);
     }
 
     /**
@@ -620,7 +674,7 @@ public record BriefingRegion(
                 regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
                 scoredLocationCount, verdictLabel, confidence, newMeanRating,
                 bestRating, meanRatingDelta, sampleSufficient, forcedSample, coverageReason,
-                picksBestRating, fog, sky);
+                picksBestRating, fog, sky, changeable);
     }
 
     /**
@@ -639,7 +693,7 @@ public record BriefingRegion(
                 regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
                 scoredLocationCount, verdictLabel, confidence, meanRating,
                 newBestRating, meanRatingDelta, sampleSufficient, forcedSample, coverageReason,
-                picksBestRating, fog, sky);
+                picksBestRating, fog, sky, changeable);
     }
 
     /**
@@ -658,7 +712,7 @@ public record BriefingRegion(
                 regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
                 scoredLocationCount, verdictLabel, confidence, meanRating,
                 bestRating, newMeanRatingDelta, sampleSufficient, forcedSample, coverageReason,
-                picksBestRating, fog, sky);
+                picksBestRating, fog, sky, changeable);
     }
 
     /**
@@ -679,7 +733,7 @@ public record BriefingRegion(
                 regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
                 scoredLocationCount, verdictLabel, confidence, meanRating,
                 bestRating, meanRatingDelta, newSampleSufficient, forcedSample, coverageReason,
-                picksBestRating, fog, sky);
+                picksBestRating, fog, sky, changeable);
     }
 
     /**
@@ -698,7 +752,7 @@ public record BriefingRegion(
                 regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
                 scoredLocationCount, verdictLabel, confidence, meanRating,
                 bestRating, meanRatingDelta, sampleSufficient, newForcedSample, coverageReason,
-                picksBestRating, fog, sky);
+                picksBestRating, fog, sky, changeable);
     }
 
     /**
@@ -714,7 +768,7 @@ public record BriefingRegion(
                 regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
                 scoredLocationCount, verdictLabel, confidence, meanRating,
                 bestRating, meanRatingDelta, sampleSufficient, forcedSample, coverageReason,
-                newPicksBestRating, fog, sky);
+                newPicksBestRating, fog, sky, changeable);
     }
 
     /**
@@ -810,7 +864,7 @@ public record BriefingRegion(
                 regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
                 scoredLocationCount, verdictLabel, newConfidence, meanRating,
                 bestRating, meanRatingDelta, sampleSufficient, forcedSample, coverageReason,
-                picksBestRating, fog, sky);
+                picksBestRating, fog, sky, changeable);
     }
 
     /**
@@ -829,7 +883,7 @@ public record BriefingRegion(
                 regionWeatherCode, newGlossHeadline, newGlossDetail, displayVerdict,
                 scoredLocationCount, verdictLabel, confidence, meanRating,
                 bestRating, meanRatingDelta, sampleSufficient, forcedSample, coverageReason,
-                picksBestRating, fog, sky);
+                picksBestRating, fog, sky, changeable);
     }
 
     /**
@@ -850,7 +904,7 @@ public record BriefingRegion(
                 regionWeatherCode, glossHeadline, glossDetail, displayVerdict,
                 scoredLocationCount, verdictLabel, confidence, meanRating,
                 bestRating, meanRatingDelta, sampleSufficient, forcedSample, coverageReason,
-                picksBestRating, fog, sky);
+                picksBestRating, fog, sky, changeable);
     }
 
     /**

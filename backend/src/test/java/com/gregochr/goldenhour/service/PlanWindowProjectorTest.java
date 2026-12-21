@@ -1676,6 +1676,13 @@ class PlanWindowProjectorTest {
                 verdict, 0, "label", null, null, null, null, null, null, reason, null, fog, sky);
     }
 
+    /** A blanked region the filter marked changeable (a not-attempted window still inside the rated horizon). */
+    private static BriefingRegion changeableRegion(String name) {
+        return new BriefingRegion(name, Verdict.GO, "summary", List.of(), List.of(), 14.0, 13.0, 4.5, 3, null, null,
+                DisplayVerdict.AWAITING, 0, "label", null, null, null, null, null, null, CoverageReason.NOT_ATTEMPTED,
+                null, null, null, Boolean.TRUE);
+    }
+
     private static BriefingWindow windowOf(BriefingRegion... regions) {
         DailyBriefingResponse in = response(
                 List.of(new BriefingDay(TODAY, List.of(new BriefingEventSummary(
@@ -1733,6 +1740,28 @@ class PlanWindowProjectorTest {
 
         assertThat(rainy.sky()).isEqualTo(com.gregochr.goldenhour.model.SkyCondition.RAIN);
         assertThat(unsaid.sky()).isNull();
+    }
+
+    @Test
+    @DisplayName("changeable: the window's flag is the top blanked region's, and null when that region has none")
+    void blankedChangeableRidesTheWindow() {
+        BriefingWindow undecided = windowOf(changeableRegion("Alpha"));
+        BriefingWindow plain = windowOf(blankedFor("Alpha", CoverageReason.NOT_ATTEMPTED, null));
+
+        assertThat(undecided.changeable()).isTrue();
+        assertThat(undecided.coverageReason()).isEqualTo(CoverageReason.NOT_ATTEMPTED);
+        assertThat(plain.changeable()).isNull();
+    }
+
+    @Test
+    @DisplayName("changeable: a region that has slots, whatever it carries, gives the window no flag")
+    void aRegionWithSlotsGivesNoChangeable() {
+        BriefingRegion rated = new BriefingRegion("Rated", Verdict.GO, "summary", List.of(),
+                List.of(unratedSlot("Bamburgh")), 14.0, 13.0, 4.5, 3, HEADLINE, DETAIL,
+                DisplayVerdict.WORTH_IT, 1, null, Confidence.HIGH, 4.0, 4, null, true, null,
+                CoverageReason.NOT_ATTEMPTED, null, null, null, Boolean.TRUE);
+
+        assertThat(windowOf(rated).changeable()).isNull();
     }
 
     @Test

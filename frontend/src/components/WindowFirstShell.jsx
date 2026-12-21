@@ -1,7 +1,6 @@
 import React, {
-  lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
+  Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
 } from 'react';
-import PropTypes from 'prop-types';
 import { ASK_PROMPT } from '../utils/askModel.js';
 import BrandLockup from './shared/BrandLockup.jsx';
 import MastheadToday from './MastheadToday.jsx';
@@ -82,6 +81,11 @@ import useComingUpFeed from '../hooks/useComingUpFeed.js';
 import useLensReserve from '../hooks/useLensReserve.js';
 import useLensPastWeek from '../hooks/useLensPastWeek.js';
 import useStuckSentinel from '../hooks/useStuckSentinel.js';
+import { shellPropTypes } from './WindowFirstShell.propTypes.js';
+import {
+  AreaSheet, AskDock, AskSheet, LocationFourDaySheet, PlanSearch, WindowFirstHeatStrip,
+  warmAskDock, warmAskSheet, warmStackedChunks,
+} from './shell/shellChunks.js';
 
 /**
  * The Coming up pane's `onShowOnMap` when the shell was handed no Map door (no forecast to map). The
@@ -94,92 +98,6 @@ const NO_MAP_DOOR = () => {};
 const HOME_AND_PLACE = 'home-and-place';
 /** "Known empty": the Coming up pane's way of withholding every map door. */
 const NO_FORECAST_DATES = Object.freeze([]);
-
-/**
- * The heat strip, behind a lazy boundary for chunk hygiene.
- *
- * <p>{@code App} imports this shell STATICALLY (unlike `MapView`, `WindowFirstMapPane`,
- * and `ManageView`, which are all `lazy()`), so a static import here would put the
- * strip — and through it `heatField.js`'s `d3-geo` and `topojson-client` — in the entry chunk for
- * every reader. Measured: a 24.14 KB / 9.19 KB-gzip `geo` chunk, fetched render-blocking on first
- * paint, for a strip that always renders below the fold. Lazy keeps that chunk out of the entry.
- *
- * <p>The fallback is {@code null} rather than a skeleton: the strip's own canvases paint
- * asynchronously anyway (they wait on the vendored topology), so a placeholder would be a second
- * loading state for the same wait. The window rows below are unaffected either way.
- */
-const WindowFirstHeatStrip = lazy(() => import('./WindowFirstHeatStrip.jsx'));
-
-/**
- * Search, lazily — it is a dialog, so it is not on any first-paint path, and it drags in nothing
- * the shell already has (the matching lives in {@code planSearch.js}).
- */
-const PlanSearch = lazy(() => import('./PlanSearch.jsx'));
-
-/**
- * An area's spots (find-and-favourites-plan.md F2): a dialog reached only from an Areas row in Find, so it is lazy
- * for the same reason search is.
- */
-const AreaSheet = lazy(() => import('./AreaSheet.jsx'));
-
-/**
- * The four-day location sheet, on the same terms — a dialog, mounted only while open (P8).
- *
- * <p>Lazy for the reason search is, and for one more: it pulls in {@code locationSheet.js} and the
- * slot-time index, neither of which any other surface reads. A reader who never searches for a
- * place never downloads them.
- */
-const LocationFourDaySheet = lazy(() => import('./LocationFourDaySheet.jsx'));
-
-/**
- * Ask PhotoCast's dock and sheet, lazily (performance plan P2d). Both draw only once a reader opens
- * them, and they are what pull in the whole conversation (`AskConversation` and its cards), so a
- * reader who never asks never downloads it. The shell reads their identifiers from {@code askIds.js}
- * so those two constants do not drag the components in. {@code AskContext}, the entry fields, the bar
- * and the upsell popover stay eager: they are the way in, and small.
- */
-const loadAskDock = () => import('./ask/AskDock.jsx');
-const loadAskSheet = () => import('./ask/AskSheet.jsx');
-const AskDock = lazy(loadAskDock);
-const AskSheet = lazy(loadAskSheet);
-/** Prefetch on the field's pointer-enter and focus; a failure is swallowed, `lazy` retries when it renders. */
-const warmAskDock = () => { loadAskDock().catch(() => {}); };
-const warmAskSheet = () => { loadAskSheet().catch(() => {}); };
-
-/**
- * Warms the three lazy dialog chunks that can be STACKED over another layer.
- *
- * <h2>⚠️ This is a correctness mitigation, not a speed one</h2>
- *
- * <p>Since M5 a covered layer is {@code inert} — and {@code stacked} is derived from the shell's
- * intent, which is synchronous, while the layer doing the covering arrives when its chunk does.
- * Measured in a browser with the sheet's chunk throttled to 2.5 s: for the whole fetch the page held
- * <b>one dialog and zero live layers</b> — the lower layer inert (every control, the backdrop and its
- * Escape all dead) and the sheet not yet mounted, with {@code fallback={null}} rendering nothing in
- * between. Before M5 the lower layer merely declined Escape and stayed clickable, so this is a regression
- * the {@code inert} work introduced rather than an inherited gap.
- *
- * <p><b>Why warming rather than a loading dialog or a mount signal.</b> A {@code Modal} fallback
- * would flash a second loading state on every cold open for a wait that is usually zero; deferring
- * {@code stacked} until the arriving layer reports its mount means a new prop on three components
- * and an extra commit on the hottest interaction on the page, at the settling commit. Warming
- * removes the window on every route that exists: a spot row on the area sheet, a map callout's
- * {@code Four days here ›} and the masthead's ⌕ are each reachable only after the reader has already read the layer
- * they come from, so the fetch has that reading time to finish. It is idempotent (the module registry dedupes), it is fire-and-forget, and a failure is
- * the same failure the real import would have had.
- *
- * <p><b>Residual, stated rather than defended against:</b> a reader who opens a sheet and clicks a
- * row inside the same few hundred milliseconds on a cold, slow connection can still reach the gap.
- * §11 records it, and the real fix — gate {@code stacked} on the covering layer having mounted — is
- * named there rather than smuggled in here.
- */
-function warmStackedChunks() {
-  // Only the lazy ones. `WindowSpotSheet` is a static import and is already in the entry graph, which is why it
-  // never shows the gap.
-  import('./LocationFourDaySheet.jsx').catch(() => {});
-  import('./PlanSearch.jsx').catch(() => {});
-  import('./AreaSheet.jsx').catch(() => {});
-}
 
 /**
  * How long the first fetch has to run before the Plan pane's pending line admits it is taking a
@@ -3161,138 +3079,4 @@ export default function WindowFirstShell({
   );
 }
 
-WindowFirstShell.propTypes = {
-  /**
-   * The dates the reader holds a colour forecast for (`App`'s `allDates`), handed to the Coming up
-   * tab so it can withhold a map door onto a date with nothing to draw. Null or absent means the
-   * forecast is not known yet and nothing is withheld; an empty array is known-empty.
-   */
-  forecastDates: PropTypes.arrayOf(PropTypes.string),
-  /**
-   * The shell→App channel for the screen in force: {@code 'plan'} (the screen), {@code 'map'} (the map view is open) or
-   * {@code 'operations'}, fired on mount and on every change, and {@code null} on unmount. `App` cannot otherwise learn
-   * it (the view's state is shell-internal), and it needs it to lift the session notice over the map view, to inert
-   * the page's own banners behind it and to tell the guide which page to follow.
-   */
-  onScreenChange: PropTypes.func,
-  onOpenSettings: PropTypes.func.isRequired,
-  /**
-   * Whether `App`'s settings dialog is open. The shell does not render that dialog, so this is the
-   * only way it can hear one has opened by a route that bypasses its own controls — the Map tab's
-   * ⌂ — and take its own dialogs down in the same commit. See the `settingsWasOpen` edge.
-   */
-  settingsOpen: PropTypes.bool,
-  onSignOut: PropTypes.func.isRequired,
-  contentDisabled: PropTypes.bool,
-  onEvaluationScoresChange: PropTypes.func,
-  /** Lifts `briefing.seasonalFeatures` to App. Optional-called, so
-      every existing test renders without it. */
-  onSeasonalFeaturesChange: PropTypes.func,
-  locations: PropTypes.array,
-  /** The Map pane. Absent means no map view and no door onto one. */
-  mapPane: PropTypes.node,
-  /**
-   * Registers a "close my dialogs" callback with `App` (called with the closer, and with null on
-   * unmount) - the aurora banner sits outside the shell and must be able to take a Map-hosted
-   * four-day sheet down before it changes the window under it.
-   */
-  registerCloseDialogs: PropTypes.func,
-  /**
-   * Hands the Map a Find pick that is not a window (find-and-favourites-plan.md F1): `{kind: 'location', id,
-   * name}` or `{kind: 'region', name}`. Absent when there is no Map pane to receive it.
-   */
-  onFindOnMap: PropTypes.func,
-  /** Told whether Find is open, so the Map pane can close its menus while it is. */
-  onFindOpenChange: PropTypes.func,
-  /** The Map tab callout's four-day-sheet handoff (map-tab-v2-plan.md §3 P9) — `App.jsx`'s
-   * `openLocationSheet`, `openFullMapTab`'s shape in reverse. `inPlan` is the destination: true
-   * moves to the Plan tab (the callout's `Open in Plan` button), false/absent leaves the reader on
-   * whichever tab asked, with the sheet over it (the prose's `Four days here ›`). `date`/
-   * `targetType` seed the sheet's open window — see the handoff effect's own note. */
-  locationSheetHandoff: PropTypes.shape({
-    id: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
-    name: PropTypes.string,
-    regionName: PropTypes.string,
-    inPlan: PropTypes.bool,
-    date: PropTypes.string,
-    targetType: PropTypes.string,
-    nonce: PropTypes.number,
-  }),
-  /**
-   * The map doors' shared entry (doors D2, `plan-to-map-doors-plan.md` §3) — `App.jsx`'s
-   * `openMapTabFromPlan`, called by the shell's own `openMap` (which closes the layers first and merges in the live
-   * lens values). Absent whenever there is nothing
-   * to map (`App`'s own `hasForecastData` gate) — no door renders without it: a control that opens
-   * nothing is banned, so every producer's control is withheld with it.
-   */
-  onOpenMapTab: PropTypes.func,
-  /**
-   * The Operations pane. Absent means no Operations view and no ☰ menu row for it, and that is the admin gate in full:
-   * the caller holds the role and withholds the pane, so nothing role-shaped reaches this component.
-   */
-  operationsPane: PropTypes.node,
-  /** Whether the page's address says Operations is open (`#manage...`, read by `App`); shown only with the pane. */
-  operationsOpen: PropTypes.bool,
-  /** Opens Operations from the ☰ menu's row. Absent means the menu has no Operations row. */
-  onOpenOperations: PropTypes.func,
-  /** The "‹ PhotoCast" button's handler: leaves Operations for the screen. */
-  onCloseOperations: PropTypes.func,
-  /**
-   * The masthead's status pill, on the same terms as {@code operationsPane}: absent means no pill,
-   * which is how the admin gate reaches this arm without a role crossing into it.
-   */
-  healthPill: PropTypes.node,
-  /**
-   * The phone masthead's status dot and the ⋯ menu's status line (compact-chrome plan R1): the same
-   * health reading as {@code healthPill}, on the same terms — absent means none, which is how the admin
-   * gate reaches them without a role crossing in. The pill is not drawn on the phone; these are.
-   */
-  healthDot: PropTypes.node,
-  healthStatusLine: PropTypes.node,
-  /**
-   * Today's light at home, for the masthead and the heat strip. Three states in one value — undefined while the answer
-   * is outstanding, null once it has arrived with no home saved, the day otherwise. Deliberately
-   * not shape-checked here: {@link MastheadToday} owns that contract, and restating it would give
-   * one payload two definitions that can drift.
-   */
-  light: PropTypes.object,
-  /**
-   * Opens settings on the postcode field for the band's nudge; falls back to onOpenSettings. Called
-   * with a function returning the element the dialog's close should restore focus to.
-   */
-  onSetPostcode: PropTypes.func,
-  /**
-   * The user's saved geocode, or null with no postcode saved — the same value {@code App} already
-   * hands the Map pane, reused so the Plan surfaces' home marker (and, at G3, its reach rings) can
-   * never name a different point (field-geography plan §2.1). Never a constant.
-   */
-  homeCoords: PropTypes.shape({
-    lat: PropTypes.number,
-    lon: PropTypes.number,
-  }),
-  /**
-   * Registers {@code openMap} with `App` (called with an opener, and with null on unmount): the aurora banner is outside
-   * the shell and asks it to show the map view after handing the map its own handoff.
-   */
-  registerOpenMap: PropTypes.func,
-  /**
-   * Whether the one-time "Your places appear here" hint is still due (screen-spec.md D8): the server's own
-   * {@code placesHintDue}, read with the reader's settings. False while unknown. Handed to Your places.
-   */
-  placesHintDue: PropTypes.bool,
-  /** Records the hint's dismissal (hides it at once and writes the flag). Absent in tests that do not render the hint. */
-  onDismissPlacesHint: PropTypes.func,
-  /** Told once the reader has saved a favourite while the hint was due, so the page's own flag drops with no write. */
-  onSettlePlacesHint: PropTypes.func,
-  /**
-   * The map view to open at load (one-screen-plan.md D4): `{date, eventType, locationId}` from the page's own `#map/...`
-   * address. Null means open nothing: every device opens on This week.
-   */
-  loadMapRoute: PropTypes.shape({
-    date: PropTypes.string,
-    eventType: PropTypes.string,
-    locationId: PropTypes.number,
-  }),
-  /** Told once the shell has acted on (or dropped) {@code loadMapRoute}, so `App` can spend it. */
-  onLoadMapRouteHandled: PropTypes.func,
-};
+WindowFirstShell.propTypes = shellPropTypes;
