@@ -340,7 +340,7 @@ export function isNightOver(date, { todayStr, nightDate = null }) {
  * <p>⚠️ <b>A NIGHT selection is the one "past" date a reader may deliberately choose, and refusing
  * it is a regression this function shipped once.</b> A night runs dusk-to-dawn, so which night you
  * are in is not a calendar question — between UK midnight and dawn the night in progress is
- * YESTERDAY's date, and {@code App.handleAuroraViewOnMap} sets it on purpose so the aurora viewline
+ * YESTERDAY's date, and {@code handleAuroraViewOnMap} (`hooks/useBannerDoors.js`) sets it on purpose so the aurora viewline
  * (gated on {@code nightDate === auroraNight}) lands on the night the banner is about. That fix has
  * its own review history and its own comment in {@code App}; the clamp below undid it silently for
  * up to seven hours a night in midwinter, and {@code MapView}'s auto-jump cannot recover it (it

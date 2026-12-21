@@ -40,7 +40,11 @@ const pressDoor = (over = {}, lens = undefined) => {
   return view;
 };
 /** Runs an async handler of the latest render, letting the settle resolve on the way. */
-const run = (view, name, ...args) => act(async () => { await view.result.current[name](...args); });
+const run = (view, name, ...args) => act(async () => {
+  const pending = view.result.current[name](...args);
+  await vi.advanceTimersByTimeAsync(1);
+  await pending;
+});
 
 describe('useBannerDoors', () => {
   beforeEach(() => {
@@ -53,9 +57,11 @@ describe('useBannerDoors', () => {
       return Promise.resolve();
     });
     window.history.replaceState(null, '', '/');
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     act(() => { window.history.replaceState(null, '', '/'); });
   });
 
@@ -117,7 +123,7 @@ describe('useBannerDoors', () => {
       expect(openMapTabFromPlan.mock.calls[0][0].date).toBe('2026-08-14');
     });
 
-    it('then asks the shell to show the view, with an empty request', () => {
+    it('hands the door over before asking the shell to show the view', () => {
       pressDoor();
 
       expect(order).toEqual(['door', 'open']);
@@ -188,11 +194,18 @@ describe('useBannerDoors', () => {
       expect(window.location.hash).toBe('#manage/runs/start');
     });
 
-    it('leaves the view\'s openers alone', async () => {
+    it('does not close the view', async () => {
       const view = render();
       await run(view, 'openOperations');
 
-      expect([doors.close.mock.calls.length, mockHistory.whenSettled.mock.calls.length]).toEqual([0, 0]);
+      expect(doors.close).toHaveBeenCalledTimes(0);
+    });
+
+    it('does not wait for the history', async () => {
+      const view = render();
+      await run(view, 'openOperations');
+
+      expect(mockHistory.whenSettled).toHaveBeenCalledTimes(0);
     });
 
     it('opens nothing for a reader who is not an admin', async () => {
@@ -235,7 +248,7 @@ describe('useBannerDoors', () => {
       let pending;
       act(() => { pending = view.result.current.openOperations(); });
       const before = mockHistory.whenSettled.mock.calls.length;
-      await act(async () => { await pending; });
+      await act(async () => { await vi.advanceTimersByTimeAsync(1); await pending; });
 
       expect([before, mockHistory.whenSettled.mock.calls.length]).toEqual([0, 1]);
     });
@@ -246,7 +259,7 @@ describe('useBannerDoors', () => {
       const view = render({ mapViewOpen: true });
       let pending;
       act(() => { pending = view.result.current.openOperations(); });
-      await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 10); }); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(10); });
       const before = window.location.hash;
       await act(async () => { settle(); await pending; });
 

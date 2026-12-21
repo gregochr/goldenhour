@@ -34,7 +34,6 @@ export function useMapHandoffs({ rewind, selectDate, visibleLocations, briefingS
   // them coincide.
   const handoffNonce = useRef(0);
 
-
   /**
    * The handoff the MAP VIEW should act on.
    *

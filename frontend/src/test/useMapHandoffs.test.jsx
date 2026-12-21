@@ -1,7 +1,6 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { useMapHandoffs } from '../hooks/useMapHandoffs.js';
-import { PLAN_DOOR, SPOT, FIND_PICK as PICK, LOCATION_TRIGGER } from './appMapHandoffsHarness.jsx';
 
 /**
  * The Map handoffs, on their own (shell-app-split-plan.md, step A8): the three channels, the one nonce they share and
@@ -23,6 +22,15 @@ const LOCATIONS = [BAMBURGH];
 const SCORES = new Map([['Bamburgh|2026-08-15|SUNSET', { rating: 4 }]]);
 const SELECT_DATE = vi.fn();
 const FOCUS = { date: '2026-08-15', eventType: 'SUNSET' };
+const PLAN_DOOR = {
+  locationName: 'Bamburgh', limitMinutes: 90, minRating: 4, region: 'Northumberland', targetType: 'SUNSET',
+  date: '2026-08-15',
+};
+const SPOT = {
+  name: 'Bamburgh', id: 7, regionName: 'Northumberland', date: '2026-08-14', inPlan: true, targetType: 'SUNSET',
+};
+const PICK = { kind: 'location', id: 7, name: 'Bamburgh' };
+const LOCATION_TRIGGER = { kind: 'location', locationName: 'Bamburgh', date: '2026-08-15', eventType: 'SUNSET' };
 const OUTLIERS = new Set(['Bamburgh|2026-08-15|SUNSET']);
 const TRIGGER = { ...LOCATION_TRIGGER, outlierKeys: OUTLIERS };
 
@@ -33,7 +41,6 @@ const defaults = () => ({
 const render = (over = {}) => renderHook((props) => useMapHandoffs(props), { initialProps: { ...defaults(), ...over } });
 /** The context a `location` trigger was resolved against, from a fresh render. */
 const resolvedContext = () => {
-  mockDoor.doorFromTrigger.mockClear();
   call(render(), 'openMapTabFromPlan', TRIGGER);
   return mockDoor.doorFromTrigger.mock.calls[0][1];
 };
@@ -41,6 +48,11 @@ const resolvedContext = () => {
 const call = (view, name, ...args) => act(() => { view.result.current[name](...args); });
 
 describe('useMapHandoffs', () => {
+  beforeEach(() => {
+    SELECT_DATE.mockClear();
+    mockDoor.doorFromTrigger.mockClear();
+  });
+
   describe('the channels at rest', () => {
     it('starts the map handoff empty', () => {
       expect(render().result.current.mapTabHandoff).toBe(null);
@@ -106,14 +118,12 @@ describe('useMapHandoffs', () => {
     });
 
     it('selects the door\'s date with no flags for a solar door', () => {
-      SELECT_DATE.mockClear();
       call(render(), 'openMapTabFromPlan', PLAN_DOOR);
 
       expect(SELECT_DATE.mock.calls).toEqual([['2026-08-15']]);
     });
 
     it('selects the door\'s date as a night for a night door', () => {
-      SELECT_DATE.mockClear();
       call(render(), 'openMapTabFromPlan', {
         date: '2026-08-13', targetType: 'AURORA', night: { kind: 'aurora', date: '2026-08-13' },
       });
@@ -122,7 +132,6 @@ describe('useMapHandoffs', () => {
     });
 
     it('selects the door\'s date for an in-place door too', () => {
-      SELECT_DATE.mockClear();
       call(render(), 'openMapTabFromPlan', { ...PLAN_DOOR, inPlace: true });
 
       expect(SELECT_DATE.mock.calls).toEqual([['2026-08-15']]);
@@ -159,7 +168,6 @@ describe('useMapHandoffs', () => {
     });
 
     it('does not resolve a plain door as a trigger', () => {
-      mockDoor.doorFromTrigger.mockClear();
       call(render(), 'openMapTabFromPlan', PLAN_DOOR);
 
       expect(mockDoor.doorFromTrigger).toHaveBeenCalledTimes(0);
@@ -300,7 +308,6 @@ describe('useMapHandoffs', () => {
     });
 
     it('reads the latest inputs in the handler of the latest render', () => {
-      SELECT_DATE.mockClear();
       const later = vi.fn();
       const view = render();
       view.rerender({ ...defaults(), selectDate: later });
