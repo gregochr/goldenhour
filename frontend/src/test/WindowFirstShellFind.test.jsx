@@ -1016,3 +1016,20 @@ describe('Your places through the shell (find-and-favourites-plan.md F4)', () =>
     expect(screen.queryByTestId('your-places-hint')).toBeNull();
   });
 });
+
+describe('Find rates a place while it is the only thing open (location-sheet indexes, W5)', () => {
+  it('a location row prints the place\'s own rating with no sheet, area sheet or watchlist open', async () => {
+    const ctx = {
+      ...findCtx(),
+      scoreRows: [{
+        locationId: WHITBY, locationName: 'Whitby', date: TODAY, targetType: 'SUNSET', rating: 4,
+      }],
+    };
+    mount({ ctx });
+    await ready();
+    fireEvent.click(findButton());
+    await type('whitby');
+    const row = screen.getByRole('option', { name: /Whitby/ });
+    expect(row).toHaveTextContent('4★Tonight Sunset');
+  });
+});
