@@ -110,3 +110,7 @@ only (it no longer reaches the Your places line, which sits under it); `this-wee
 (its crop starts at the warning lane); `menu` shows a sliver of it under the lens bar, behind the open menu. New sizes: `your-places-row` 1600 x 102, `this-week-days` 1600 x 1298,
 `quiet-days` 780 x 338, `this-week-top` 1680 x 296; the others keep theirs.
 
+## Heat colours blend (2026-12-21, `docs/design/heat-ramp-blend/`)
+
+- [ ] `map-phone.webp` (a production capture), `field-map.webp` and `field-decide.webp` show the pre-blend heat colours (tan and
+  rust in light, the old gold ramp in dark) and need a production recapture. The local capture script does not retake them.

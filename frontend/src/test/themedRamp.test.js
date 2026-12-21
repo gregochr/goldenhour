@@ -5,6 +5,7 @@ import {
 import {
   AURORA_BANNER, BANNER_PALETTE, PALETTE, STOPS_DARK, STOPS_LIGHT, THEME_COLOR_META, paletteFor,
 } from '../utils/palette.js';
+import { lab } from './colourDelta.js';
 
 /** WCAG relative luminance of '#rrggbb'. */
 function lum(hex) {
@@ -39,11 +40,11 @@ describe('D3: the light ramp table (docs/design/fell-restyle/DECISIONS.md)', () 
       { score: 1, hex: '#B3C3D5' },
       { score: 2.2, hex: '#9DB0C5' },
       { score: 2.8, hex: '#8799B1' },
-      { score: 3, hex: '#D2A06A' },
-      { score: 3.2, hex: '#D3965C' },
-      { score: 3.9, hex: '#D9772A' },
-      { score: 4.3, hex: '#BD501B' },
-      { score: 5, hex: '#A33A17' },
+      { score: 3, hex: '#EDB54E' },
+      { score: 3.2, hex: '#EFA340' },
+      { score: 3.9, hex: '#EC7322' },
+      { score: 4.3, hex: '#DE561A' },
+      { score: 5, hex: '#C43E10' },
     ]);
     expect(STOPS_LIGHT.map((s) => s.score)).toEqual(STOPS_DARK.map((s) => s.score));
   });
@@ -57,7 +58,7 @@ describe('D3: the light ramp table (docs/design/fell-restyle/DECISIONS.md)', () 
     light.slice(4).forEach((v, i) => expect(v).toBeLessThan(light[i + 3]));
     dark.slice(1).forEach((v, i) => expect(v).toBeGreaterThan(dark[i]));
     expect(light[0]).toBeCloseTo(0.53, 1);
-    expect(light[7]).toBeCloseTo(0.109, 2);
+    expect(light[7]).toBeCloseTo(0.152, 2);
   });
 
   it.each(STOPS_LIGHT.map((s) => [s.score, s.hex]))('takes black or white text at 4.5:1 or better at %s (%s)', (score, hex) => {
@@ -78,8 +79,8 @@ describe('rampFor', () => {
     STOPS_DARK.forEach((stop) => expect(ramp.hex(stop.score)).toBe(stop.hex));
     expect(ramp.rgb(1.6)).toEqual([48, 66, 85]);
     expect(ramp.gradientCss).toBe(
-      'linear-gradient(90deg, #2B3A4B 0.0%, #34495F 30.0%, #4F6177 45.0%, #B0743A 50.0%, #BC7B3B 55.0%, '
-      + '#E8963F 72.5%, #F3AA58 82.5%, #FFC98E 100.0%)',
+      'linear-gradient(90deg, #2B3A4B 0.0%, #34495F 30.0%, #4F6177 45.0%, #C4883A 50.0%, #CF8C36 55.0%, '
+      + '#FF9F40 72.5%, #FFB650 82.5%, #FFD27A 100.0%)',
     );
     expect([ramp.min, ramp.max]).toEqual([1, 5]);
   });
@@ -92,17 +93,17 @@ describe('rampFor', () => {
 
   it('serves the light ramp for light, and dark for a theme it does not know', () => {
     expect(rampFor('light')).toBe(RAMPS.light);
-    expect(rampFor('light').hex(5)).toBe('#A33A17');
+    expect(rampFor('light').hex(5)).toBe('#C43E10');
     expect(rampFor('mauve-theme')).toBe(RAMPS.dark);
   });
 
   it('builds the light ramp from STOPS_LIGHT', () => {
     expect(RAMPS.light).not.toBe(RAMPS.dark);
     expect(RAMPS.light.hex(1)).toBe('#B3C3D5');
-    expect(RAMPS.light.hex(5)).toBe('#A33A17');
-    expect(RAMPS.light.hex(3.9)).toBe('#D9772A');
+    expect(RAMPS.light.hex(5)).toBe('#C43E10');
+    expect(RAMPS.light.hex(3.9)).toBe('#EC7322');
     expect(RAMPS.light.gradientCss).toContain('#B3C3D5 0.0%');
-    expect(RAMPS.light.gradientCss).toContain('#A33A17 100.0%');
+    expect(RAMPS.light.gradientCss).toContain('#C43E10 100.0%');
   });
 
   it('keeps RAMP_MIN and RAMP_MAX theme-invariant: both lists span 1 to 5', () => {
@@ -163,7 +164,7 @@ describe('paletteFor', () => {
   it('blooms in both themes (D6 revised): an additive ember in dark, a subtractive ink bloom in light', () => {
     expect(PALETTE.dark.bloom).toEqual([255, 138, 66]);
     expect(PALETTE.dark.bloomComposite).toBe('lighter');
-    expect(PALETTE.light.bloom).toEqual([163, 58, 23]);
+    expect(PALETTE.light.bloom).toEqual([196, 62, 16]);
     expect(PALETTE.light.bloomComposite).toBe('multiply');
   });
 
@@ -175,5 +176,24 @@ describe('paletteFor', () => {
 
   it('names the theme-color meta per theme, dark on today\'s background', () => {
     expect(THEME_COLOR_META).toEqual({ dark: '#0E141B', light: '#F2F5F8' });
+  });
+});
+
+describe('the warm stops are saturated (heat ramp blend, owner 2026-12-21)', () => {
+  /** CIELAB chroma of '#rrggbb'. */
+  const chroma = (hex) => {
+    const [, a, b] = lab(hex);
+    return Math.hypot(a, b);
+  };
+
+  it.each([['dark', STOPS_DARK], ['light', STOPS_LIGHT]])('every %s stop from 3 stars up has CIELAB chroma of 45 or more', (_theme, stops) => {
+    const warm = stops.filter((st) => st.score >= 3);
+    expect(warm).toHaveLength(5);
+    warm.forEach((st) => expect(chroma(st.hex)).toBeGreaterThanOrEqual(45));
+  });
+
+  it('measures chroma on a known pair, so the guard cannot pass vacuously', () => {
+    expect(chroma('#D2A06A')).toBeLessThan(45);
+    expect(chroma('#A33A17')).toBeLessThan(60);
   });
 });

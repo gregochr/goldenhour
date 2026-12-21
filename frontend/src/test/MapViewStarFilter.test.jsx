@@ -527,9 +527,9 @@ describe('MapView stand-down filter pill', () => {
 const EXPECTED_DOT_RGB = {
   1: 'rgb(43, 58, 75)',    // #2B3A4B
   2: 'rgb(51, 71, 92)',    // #33475C
-  3: 'rgb(176, 116, 58)',  // #B0743A
-  4: 'rgb(235, 155, 69)',  // #EB9B45
-  5: 'rgb(255, 201, 142)', // #FFC98E
+  3: 'rgb(196, 136, 58)',  // #C4883A
+  4: 'rgb(255, 165, 68)',  // #FFA544
+  5: 'rgb(255, 210, 122)', // #FFD27A
 };
 
 function getDot(pill) {

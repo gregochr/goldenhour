@@ -73,7 +73,7 @@ describe('the lit aurora ramp (B)', () => {
 
   it.each(Object.entries(VISIONS))('is at least 10 delta-E76 from every warm token under %s, and 16 from the score ramp peach', (vision, matrix) => {
     const peach = rampFor('dark').hex(5);
-    expect(peach.toUpperCase()).toBe('#FFC98E');
+    expect(peach.toUpperCase()).toBe('#FFD27A');
     const warm = [...warmTokens().map(([, v]) => v), ...[3.5, 4, 4.5, 5].map((s) => rampFor('dark').hex(s).toUpperCase())];
     STOPS.forEach((stop) => {
       warm.forEach((w) => expect(deltaE76(stop, w, matrix), `${stop} vs ${w}`).toBeGreaterThanOrEqual(10));

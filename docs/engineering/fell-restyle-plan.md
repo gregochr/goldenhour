@@ -552,7 +552,7 @@ through `useTheme`); then F4b, the visible light theme. F4a has no release const
   until F4b. `bloom`: `HEAT_BLOOM_RGB` in dark, `null` in light (D6); hosts bloom only when
   `bloomAllowed && palette.bloom`. Theme-invariant: `BADGE_INK_*`, sunrise/sunset lines,
   `VIEWLINE_FORECAST`.
-- **scoreRamp.js:** `STOPS_LIGHT` (D3's 8 light stops, `#B3C3D5` … `#A33A17`; the three stops below 3★ were retuned 2026-12-19 from `#E4E9EF` / `#D0D8E1` / `#B8C2CC` to `#B3C3D5` / `#9DB0C5` / `#8799B1` so a poor region reads as visible cool blue-grey, each at least ΔE2000 6 from both the thumbnail land plate `#EEEFF0` (at the thumbnail's field alpha) and the live map's Esri Light Gray land, taken as `#E3E3E1`) beside `STOPS_DARK` in
+- **scoreRamp.js:** `STOPS_LIGHT` (D3's 8 light stops, `#B3C3D5` … `#C43E10`, the blend 2026-12-21; the three stops below 3★ were retuned 2026-12-19 from `#E4E9EF` / `#D0D8E1` / `#B8C2CC` to `#B3C3D5` / `#9DB0C5` / `#8799B1` so a poor region reads as visible cool blue-grey, each at least ΔE2000 6 from both the thumbnail land plate `#EEEFF0` (at the thumbnail's field alpha) and the live map's Esri Light Gray land, taken as `#E3E3E1`) beside `STOPS_DARK` in
   palette.js. `rampHex`/`rampRgb`/`rampGradientCss` are replaced by memoised `rampFor(theme)` →
   `{hex, rgb, gradientCss, min, max}`; the old exports are deleted (no shims), so a missed site fails
   at import, never silently dark.
@@ -923,6 +923,29 @@ which overrides the handoff's older prompt and README; drawings in `Fell States.
   is warm". Pins: `scoreRamp.test.js` (below 3 cool and 3 and up warm, both themes; colour-blind
   distinctness of 2★ to 3★, 3★ to 4★, 4★ to 5★). The decision's home file `DECISIONS.md` (D3) is not in
   the repo tree, so it is recorded here.
+
+  **The saturated warm blend (owner, 2026-12-21; supersedes the warm stops, tokens and light bloom above):**
+  the cool stops (1, 2.2, 2.8) stay Fell's, the warm stops (3 and up) become saturated gold to fire orange, and the
+  luminance rules stay (dark rises to 5★; light's warm stops deepen to 5★). Dark 3, 3.2, 3.9, 4.3, 5 are `#C4883A`,
+  `#CF8C36`, `#FF9F40`, `#FFB650`, `#FFD27A`; light are `#EDB54E`, `#EFA340`, `#EC7322`, `#DE561A`, `#C43E10`.
+  `--color-heat-3/4/5` are dark `#C4883A` / `#FFA544` / `#FFD27A` and light `#EDB54E` / `#E96C20` / `#C43E10`. The light
+  ink bloom is the new light 5★, `[196, 62, 16]` (still `multiply`, alpha 255); dark's ember is unchanged. Why: the light
+  theme read muddy (a tan 3★, a rust 5★ and a rust ink bloom painted a Worth it morning as terracotta). The pre-Fell
+  temperature ramp sold conditions, but its dark 5★ was darker than its 4★, its 4.3 and 5 stops left the warm hue band
+  (and red means a Met Office warning), and its 3★ to 4★ colour-blind separation was 9. The blend measures, with the
+  repo's own rules:
+
+  | | Dark | Light |
+  |---|---|---|
+  | Luminance order | rises at every stop | cool stops fall; warm stops 3 to 5 fall (5★ 0.152) |
+  | Worst text contrast, black or white (needs 4.5) | 6.3:1 | 5.2:1 |
+  | Warmth | none below 3★; all 3★ and up warm (saturation above 0.15, hue 15 to 60 degrees) | same |
+  | Whole-star ΔE, deuteranopia and protanopia | 2 to 3 is 69, 3 to 4 is 17, 4 to 5 is 17 | 2 to 3 is 72, 3 to 4 is 16, 4 to 5 is 15 |
+
+  1★ to 2★ is about 6 in both themes, unchanged. A new test pins CIELAB chroma of 45 or more on every warm stop, so the tan and
+  rust cannot come back. The light "Maybe" window bar (`heat-4` inset on the pill) drops from 2.91 to 2.63:1 against the chip;
+  the tier word carries the meaning, so this is accepted and flagged in the PR. Drawings and the handoff:
+  `docs/design/heat-ramp-blend/`.
 - **D4:** delete the verdict colour scale (`STOPS_VERDICT`, the mode switch, its setting, tests).
 - **D6:** bloom off in light mode.
 - **D7:** the floating-items table in `DECISIONS.md`: one toolbar (Regions, List, Tide, Filters),

@@ -121,7 +121,7 @@ describe('the DOM palette users repaint on a theme change', () => {
 describe('the helpers that take a ramp as a parameter follow the one they are given', () => {
   it('spotBadgeStyle and bestDotHex use the ramp they are handed', () => {
     expect(spotBadgeStyle(3, rampFor('light')).background).toBe(LIGHT_SWATCH);
-    expect(spotBadgeStyle(3, rampFor('dark')).background).toBe('#B0743A');
+    expect(spotBadgeStyle(3, rampFor('dark')).background).toBe('#C4883A');
     expect(bestDotHex({ kind: 'astro', bestRating: 3 }, rampFor('light'))).toBe(LIGHT_SWATCH);
   });
 });

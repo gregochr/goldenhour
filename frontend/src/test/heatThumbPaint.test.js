@@ -245,7 +245,7 @@ describe('bloomLayer', () => {
   it('is null where the theme\'s palette carries no bloom, and subtractive ink in light', () => {
     expect(bloomLayer(CARD, { ...DARK, bloom: null })).toBeNull();
     expect(bloomLayer(CARD, PALETTE.light)).toEqual({
-      bloom: 1, bloomRGB: [163, 58, 23], bloomComposite: 'multiply', bloomFrom: 3, bloomA: 255, bloomBlur: 0.9,
+      bloom: 1, bloomRGB: [196, 62, 16], bloomComposite: 'multiply', bloomFrom: 3, bloomA: 255, bloomBlur: 0.9,
     });
   });
 

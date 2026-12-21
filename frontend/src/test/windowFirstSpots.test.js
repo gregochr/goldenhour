@@ -413,12 +413,12 @@ describe('the rating badge', () => {
     // D2, the P5 half: a badge and the heat field beneath it mean the same thing by the same
     // colour. Literal stops, not a restatement of rampHex(rating) — v1's separate marker palette
     // is gone entirely, so there is no second table left to disagree with.
-    expect(spotBadgeStyle(5, rampFor('dark')).background).toBe('#FFC98E');
+    expect(spotBadgeStyle(5, rampFor('dark')).background).toBe('#FFD27A');
     expect(spotBadgeStyle(1, rampFor('dark')).background).toBe('#2B3A4B');
   });
 
   it('picks the light ink exactly where the dark one would fail', () => {
-    // The flip lands between 2.8★ and 3★ on this ramp since the 3★ warm amendment (3★ #B0743A is a flat amber that
+    // The flip lands between 2.8★ and 3★ on this ramp since the 3★ warm amendment (3★ #C4883A is a flat amber that
     // takes white at only 3.89 and the dark ink at 5.41). Pinned per step rather than as a rule,
     // because a palette edit moves the flip first.
     expect(spotBadgeStyle(1, rampFor('dark')).color).toBe('#FFFFFF');

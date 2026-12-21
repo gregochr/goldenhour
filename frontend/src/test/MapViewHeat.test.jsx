@@ -1466,7 +1466,7 @@ describe('MapView heat — the ramp is the map\'s only score colour language (D2
     // handed over, so a `MapView` that started handing the wrong rating would be caught here.
     for (const spot of spots) {
       expect(spot.rating).toBe(4);
-      expect(rampHex(spot.rating)).toBe('#EB9B45');
+      expect(rampHex(spot.rating)).toBe('#FFA544');
     }
   });
 

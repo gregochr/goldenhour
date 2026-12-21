@@ -317,7 +317,7 @@ describe('laterCellKind', () => {
 
 describe('colours and words', () => {
   it('uses the score ramp for a night row that is not aurora', () => {
-    expect(bestDotHex({ kind: 'astro', bestRating: 4 }, rampFor('dark'))).toBe('#EB9B45');
+    expect(bestDotHex({ kind: 'astro', bestRating: 4 }, rampFor('dark'))).toBe('#FFA544');
     expect(bestDotHex({ kind: 'astro', bestRating: 1 }, rampFor('dark'))).toBe('#2B3A4B');
   });
 
