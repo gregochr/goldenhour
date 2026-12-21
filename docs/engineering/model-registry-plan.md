@@ -55,3 +55,11 @@ Two PRs, the second branched from `main` after the first merges.
 
 One adversarial review before the build (2026-12-21) found no blocker. It added items 4 (three-way), 8 and 9, and
 confirmed that Phase 1 reproduces today's requests and strategy map for all eight constants.
+
+## Phase 3: drop the `headline` output field from sky ratings (queued, owner 2026-12-21)
+
+Expected saving about 6% of the Sonnet sky-rating cost (ledger, "Prompt trims"), roughly $5 a month. Its own PR after Phase 2, so
+that it does not blur the Sonnet 5.6 comparison. Ask must read the served `summary` in its place; every other reader of
+`claudeHeadline` and the stored column is to be listed and checked before the build, and stored headlines stay readable.
+It changes the prompt and the output schema, so it waits for the owner's Haiku 4.5 Sky-Rating Eval (8 runs) before merge.
+The ratings of the bluebell and woodland lanes are the same question on their own prompts and are decided in that plan.
