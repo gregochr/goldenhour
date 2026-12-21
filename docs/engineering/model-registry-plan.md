@@ -1,0 +1,57 @@
+# Model registry plan: one enum line adds a model
+
+Owner decision, 2026-12-21. `EvaluationModel.selectable()` says setting the flag "is all it takes" to add a model.
+That is only true of visibility. The request rules, the token ceiling, the strategy map and the local H2 columns were
+separate edits, and forgetting the request rules or the ceiling is silent: a thinking model gets a 512-token ceiling.
+Two PRs, the second branched from `main` after the first merges.
+
+## Phase 1: the enum carries the facts (no request for an existing model changes)
+
+1. `EvaluationModel` constants take required arguments: label, version, `Model`, selectable, `PricingTier`, and a new
+   nested `RequestStyle`: `PLAIN` (HAIKU, SONNET, SONNET_ET, OPUS, OPUS_ET, WILDLIFE), `LOW_EFFORT_NO_THINKING`
+   (HAIKU_55), `LOW_EFFORT_ADAPTIVE` (SONNET_55). Add `getLabel()` and `requestStyle()`. `pricingTier()` returns the field.
+   Constant names, order, ids and versions do not change.
+2. `ModelRequestSupport.usesLowEffort / disablesThinking / thinksAdaptively` read `requestStyle()`; none names a model.
+   `getMaxTokens()` gives every `LOW_EFFORT_ADAPTIVE` model 4096. The 1024 for SONNET and SONNET_ET and 512 otherwise stay.
+3. `EvaluationConfig.evaluationStrategies` is built by looping over `selectable()`, plus `WILDLIFE`; same keys as today.
+4. `SkyRatingEvalOverviewService.modelLabel` goes; callers use `getLabel()`. Label text is unchanged.
+5. `LocalH2EnumWidener.TARGETS` gains the four missing model columns: `model_selection.active_model`,
+   `api_call_log.evaluation_model`, `job_run.evaluation_model`, `forecast_evaluation.evaluation_model`.
+6. Frontend guard: a Vitest test reads `EvaluationModel.java` from the repository, takes every constant except
+   `WILDLIFE`, and fails, naming the constant, unless `modelLabels.js` has the same label as the enum, `skyEval.js` has a
+   `MODEL_COLOURS` and a `SWATCH_CLASS` entry, `index.css` declares the token in every theme block that declares
+   `--color-model-other`, and (selectable models only) `ModelSelectionView` has a speed and a batch description. It must
+   fail if it parses no constants. The frontend labels stay static on purpose.
+7. Tests assert a table of the request shape per model, so a wrong style on an existing constant fails.
+8. Correct the `selectable()` Javadoc so that it states exactly what one line gives and what the frontend still needs.
+
+## Phase 2: Sonnet 5.6 and the price correction
+
+1. `anthropic-java` 3.24.0 to 3.26.0 (typed `CLAUDE_SONNET_5_6` and `StopReason.SCHEMA_ENFORCEMENT_FAILED`).
+2. `SONNET_56("Sonnet 5.6", "5.6", Model.CLAUDE_SONNET_5_6, true, PricingTier.SONNET_55, LOW_EFFORT_ADAPTIVE)`, declared
+   after `SONNET_55`. It shares the tier because all five published rates are equal. It is selectable, never a default.
+3. Sonnet 5.5 cache-read rate $0.20 to **$0.10** per million tokens (0.05x input), in `CostProperties` and
+   `application-example.yml`. Checked on Anthropic's pricing page on 2026-12-21. Past `api_call_log` costs are not rewritten.
+   Note it in `claude-cost-ledger.md`: Sonnet 5.5 figures recorded before this date overstate the cache-read share by 2x.
+4. `stop_reason: schema_enforcement_failed` (HTTP 200, output does not match the schema) is a failed, billed reply in all
+   four stop-reason checks: `ClaudeEvaluationStrategy.checkStopReason`, `BatchResultProcessor.rejectedStopReason`,
+   `AuroraBatchPass`, `SkyRatingEvalBatchClient`. Error type `EvaluationFailure.TYPE_REPLY_UNREADABLE`; never parsed.
+   `AuroraBatchPass.failRejectedResponse` is a two-way refusal/truncation choice today and must become three-way, so
+   the new reason is not logged as a `max_tokens` truncation.
+5. Ask keeps its list: 5.6 rejects forced `tool_choice` as 5.5 does. The two notes in `ModelSelectionView` that name
+   Sonnet 5.5, and the Javadoc in `ModelSelectionService` and `AskProperties`, cover both models.
+6. Frontend entries the Phase 1 guard demands, with a colour distinct from the other model colours in each theme.
+7. **Sonnet 5.6 is selected for nothing** (owner). No `model_selection` row changes, and a Flyway migration inserts a
+   `sky_rating_eval_model_exclusion` row for `SONNET_56`, so the weekly eval starts with it unticked; the owner ticks it
+   in Operations → Sky Eval. The opt-out rule itself is unchanged for later models. A Testcontainers test proves the row,
+   and that deleting it (the tick) schedules the model.
+8. `PromptReplayBatch` (the paid replay harness, `src/test`) prices cache reads at 0.1x for every model: make it 0.05x
+   for Sonnet 5.5 and 5.6, and give `price()` a 5.6 case. Add 5.6 to `scripts/far-cloud-p1/replay_set.py` `PRICES`.
+9. An `application.yml` copied from the example (gitignored) keeps the old 0.20 and overrides the new default. The PR
+   body tells the owner to check production's.
+10. Not changed: the CI model (`SKY_MODEL`), prompt-regression assertions, landing copy.
+
+## Review
+
+One adversarial review before the build (2026-12-21) found no blocker. It added items 4 (three-way), 8 and 9, and
+confirmed that Phase 1 reproduces today's requests and strategy map for all eight constants.
