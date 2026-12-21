@@ -29,6 +29,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -584,11 +585,12 @@ class PlanWindowProjectorTest {
         }
 
         @Test
-        void namesNoLocationWhenNothingIsRated() {
+        @DisplayName("a region with nothing rated averages 0 and is no pick at all")
+        void nothingRatedMeansNoPick() {
             BriefingRegion r = regionWithSlots("R", List.of(unratedSlot("Loc")),
                     DisplayVerdict.MAYBE, null, HEADLINE);
 
-            assertThat(projectOne(r).pick().locationName()).isNull();
+            assertThat(projectOne(r).pick()).isNull();
         }
 
         @Test
@@ -693,6 +695,49 @@ class PlanWindowProjectorTest {
 
             assertThat(firstWindow(out, 0).pick().kind()).isEqualTo(BriefingWindow.PickKind.BEST);
             assertThat(firstWindow(out, 1).pick()).isNull();
+        }
+
+        @Test
+        @DisplayName("a sole window averaging 2.1 is no Best Bet: the forecast has no pick at all")
+        void aPoorWindowIsNotPickedEvenWhenItIsTheOnlyOne() {
+            BriefingWindow w = projectOne(region("Poor", 2, 2, 2, 2, 2, 2, 2, 2, 2, 3));
+
+            assertThat(w.pick()).isNull();
+            assertThat(w.bestRating()).isEqualTo(3);
+        }
+
+        @Test
+        @DisplayName("an average of exactly 3.0 is a Best Bet")
+        void anAverageOfExactlyThreeIsPicked() {
+            BriefingWindow w = projectOne(region("Fair", 3, 3));
+
+            assertThat(w.pick().kind()).isEqualTo(BriefingWindow.PickKind.BEST);
+            assertThat(w.pick().averageRating()).isEqualTo(3.0);
+        }
+
+        @Test
+        @DisplayName("a poor eligible window is not named Best because a 4.7 window failed the sample gate")
+        void aPoorWindowDoesNotInheritThePickFromAnIneligibleOne() {
+            DailyBriefingResponse out = projectDays(
+                    dayOf(TODAY, region("Poor", 2, 2, 2, 2, 2, 2, 2, 2, 2, 3)),
+                    dayOf(TODAY.plusDays(1), region("Thin", 5, 5, 4).withSampleSufficient(false)));
+
+            assertThat(picksOf(out)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("a re-projection over pruned regions applies the same minimum to its own mean")
+        void reprojectionAppliesTheMinimumToo() {
+            Set<PlanWindowProjector.WindowKey> rendered = Set.of(keyOf(TargetType.SUNSET));
+
+            Map<PlanWindowProjector.WindowKey, PlanWindowProjector.ScopedWindow> poor =
+                    PlanWindowProjector.reproject(List.of(dayOf(TODAY, region("Poor", 3, 3, 2, 2, 2))), rendered);
+            Map<PlanWindowProjector.WindowKey, PlanWindowProjector.ScopedWindow> fair =
+                    PlanWindowProjector.reproject(List.of(dayOf(TODAY, region("Fair", 3, 3))), rendered);
+
+            assertThat(poor.get(keyOf(TargetType.SUNSET)).window().pick()).isNull();
+            assertThat(fair.get(keyOf(TargetType.SUNSET)).window().pick().kind())
+                    .isEqualTo(BriefingWindow.PickKind.BEST);
         }
 
         @Test
@@ -1599,7 +1644,9 @@ class PlanWindowProjectorTest {
         // renders perfectly: the only way to see it is to open the drill-down.
         BriefingRegion zeroCoverage = new BriefingRegion(
                 "North East", Verdict.GO, "summary", List.of(),
-                List.of(unratedSlot("Bamburgh"), unratedSlot("Alnmouth")),
+                // Rated slots behind a zero scored count: unrated ones would average 0 and be refused by the
+                // pick minimum whichever order ran, leaving nothing to prove the ordering with.
+                List.of(ratedSlot("Bamburgh", 4, false), ratedSlot("Alnmouth", 4, false)),
                 14.0, 13.0, 4.5, 3, HEADLINE, DETAIL,
                 DisplayVerdict.WORTH_IT, 0, null, Confidence.HIGH)
                 .withSampleSufficient(true);

@@ -1,7 +1,9 @@
 package com.gregochr.goldenhour.service;
 
 /**
- * The quality floor a second region must clear before a window offers it as "Also good".
+ * The quality floor a forecast-wide pick must clear: its absolute half ({@link #MIN_ABSOLUTE}) governs both the
+ * Best Bet and "Also good" (owner, 2026-12-21: a 2.1 window must not wear "best this week"), and the gap half
+ * governs "Also good" alone. With no window clearing it, the forecast has no pick at all.
  *
  * <p><b>This rule is authored here, not lifted from anywhere.</b> The plan for the window-first
  * Plan tab described it as an existing floor to be shared with the (since retired) Claude best-bet
@@ -14,14 +16,14 @@ package com.gregochr.goldenhour.service;
  * offer a second region whose own paragraph says not to go — a label contradicted by its body.
  * An honest silence is better than a padded recommendation.
  *
- * <p><b>Both terms are needed.</b> The absolute floor stops a poor night promoting its
+ * <p><b>Both terms are needed for "Also good".</b> The absolute floor stops a poor night promoting its
  * least-poor region; the gap stops a genuinely good night promoting a region far behind the first.
  * Either alone admits the case the other exists to refuse.
  */
 public final class AlsoGoodFloor {
 
     /**
-     * The lowest average rating a second region may have and still be offered.
+     * The lowest average rating a region may have and still be offered as a pick, Best Bet or Also good.
      */
     public static final double MIN_ABSOLUTE = 3.0;
 
@@ -29,6 +31,16 @@ public final class AlsoGoodFloor {
     public static final double MAX_GAP_FROM_TOP = 0.5;
 
     private AlsoGoodFloor() {
+    }
+
+    /**
+     * Whether a region's average rating is high enough to be offered as a pick at all. Inclusive.
+     *
+     * @param average the region's average rating
+     * @return {@code true} when it is at least {@link #MIN_ABSOLUTE}
+     */
+    public static boolean clearsMinimum(double average) {
+        return average >= MIN_ABSOLUTE;
     }
 
     /**
@@ -46,7 +58,7 @@ public final class AlsoGoodFloor {
      * @return {@code true} when the candidate clears both the absolute floor and the gap
      */
     public static boolean qualifies(double topAverage, double candidateAverage) {
-        return candidateAverage >= MIN_ABSOLUTE
+        return clearsMinimum(candidateAverage)
                 && topAverage - candidateAverage <= MAX_GAP_FROM_TOP;
     }
 }

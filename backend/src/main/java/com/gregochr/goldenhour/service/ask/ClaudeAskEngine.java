@@ -287,31 +287,44 @@ public class ClaudeAskEngine implements AskEngine {
     }
 
     /**
-     * Whether every window an anchored Ready question covers is a stay-home one (ask regression triage, B9):
-     * each has a spread over the conversation's scope that is mostly scored, rates places, and has fewer than
-     * {@link #STAY_HOME_GAME_ON_PCT} percent of them game-on; some covered window carries the BEST BET; and at
-     * least one has a game-on place (when none does, B2's empty-day lines apply instead). A window with no
-     * spread makes it false, and so does a typed, night-bound, coastal-high or AM-or-PM question.
+     * Whether a spread is a stay-home one: it rates places, is mostly scored, and fewer than
+     * {@link #STAY_HOME_GAME_ON_PCT} percent of the rated places are game-on.
      */
-    private static boolean allStayHome(AskConversation conversation, AskSnapshot snapshot) {
+    private static boolean isStayHomeSpread(AskSnapshot.Spread spread) {
+        return spread.rated() > 0 && spread.gameOn() * 100 < STAY_HOME_GAME_ON_PCT * spread.rated()
+                && isMostlyScored(spread);
+    }
+
+    /**
+     * Which stay-home line an anchored Ready question is told (ask regression triage, B9). Every covered window
+     * must be a stay-home one ({@link #isStayHomeSpread} over the conversation's scope). Then, when some covered
+     * window carries the BEST BET and at least one has a game-on place,
+     * {@link AskPromptBuilder.StayHome#WITH_PICK}; when none carries it and a pickable game-on place exists
+     * ({@link ReadyRelevance#mayHaveNoPick} is false), {@link AskPromptBuilder.StayHome#WITHOUT_PICK}. Otherwise
+     * none: with no game-on place at all, B2's empty-day lines apply instead. A window with no spread makes it
+     * none, and so does a typed, night-bound, coastal-high or AM-or-PM question.
+     */
+    private static AskPromptBuilder.StayHome stayHome(AskConversation conversation, AskSnapshot snapshot) {
         AskAnswerValidator.ReadyBasis basis = conversation.options().readyBasis();
         if (basis == null || !basis.question().anchored() || basis.offer().coveredWindowIds().isEmpty()) {
-            return false;
+            return AskPromptBuilder.StayHome.NONE;
         }
         boolean best = false;
         boolean anyGameOn = false;
         for (String id : basis.offer().coveredWindowIds()) {
             Optional<AskSnapshot.Window> window = snapshot.window(id);
             Optional<AskSnapshot.Spread> spread = snapshot.spread(id, conversation.scope());
-            if (window.isEmpty() || spread.isEmpty() || spread.get().rated() <= 0
-                    || spread.get().gameOn() * 100 >= STAY_HOME_GAME_ON_PCT * spread.get().rated()
-                    || !isMostlyScored(spread.get())) {
-                return false;
+            if (window.isEmpty() || spread.isEmpty() || !isStayHomeSpread(spread.get())) {
+                return AskPromptBuilder.StayHome.NONE;
             }
             best |= window.get().pick() != null && window.get().pick().kind() == BriefingWindow.PickKind.BEST;
             anyGameOn |= spread.get().gameOn() > 0;
         }
-        return best && anyGameOn;
+        if (best) {
+            return anyGameOn ? AskPromptBuilder.StayHome.WITH_PICK : AskPromptBuilder.StayHome.NONE;
+        }
+        return ReadyRelevance.mayHaveNoPick(basis.question(), basis.offer(), snapshot, conversation.scope())
+                ? AskPromptBuilder.StayHome.NONE : AskPromptBuilder.StayHome.WITHOUT_PICK;
     }
 
     /**
@@ -413,7 +426,7 @@ public class ClaudeAskEngine implements AskEngine {
                         .covering(coveredWindows(conversation))
                         .withWarningsInForce(conversation.tools().hasWarningFacts())
                         .withEmptyDates(emptyCoveredDates(conversation, snapshot))
-                        .withAllStayHome(allStayHome(conversation, snapshot))
+                        .withStayHome(stayHome(conversation, snapshot))
                         .withComparisonPicks(comparisonPicks(conversation, snapshot)));
     }
 

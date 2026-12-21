@@ -5,6 +5,7 @@ import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.entity.UserRole;
 import com.gregochr.goldenhour.model.BriefingRegion;
 import com.gregochr.goldenhour.service.DriveTimeResolver;
+import com.gregochr.goldenhour.service.ask.AskPromptBuilder.StayHome;
 import com.gregochr.goldenhour.service.ask.AskPromptBuilder.SystemPromptRequest;
 import com.gregochr.goldenhour.service.ask.ThreadExchange.EventRef;
 import com.gregochr.goldenhour.service.ask.ThreadExchange.PickRef;
@@ -718,15 +719,23 @@ class AskPromptBuilderTest {
                 SystemPromptRequest.of(MONDAY, TestScopes.of(), false).covering(covered).withEmptyDates(empty));
 
         assertThat(builder.systemPromptBlocks(SystemPromptRequest.of(MONDAY, TestScopes.of(), false)
-                .covering(covered).withEmptyDates(empty).withAllStayHome(false))).isEqualTo(older);
+                .covering(covered).withEmptyDates(empty).withStayHome(StayHome.NONE))).isEqualTo(older);
         AskPromptBuilder.SystemPrompt told = builder.systemPromptBlocks(
                 SystemPromptRequest.of(MONDAY, TestScopes.of(), false).covering(covered).withEmptyDates(empty)
-                        .withAllStayHome(true));
+                        .withStayHome(StayHome.WITH_PICK));
         String line = "Every window this question covers is a stay-home one: open the summary by saying so, then "
                 + "name the forecast's pick, and any places worth going to as exceptions.\n";
         assertThat(told.staticPart()).isEqualTo(older.staticPart());
         assertThat(told.dynamicPart()).isEqualTo(older.dynamicPart() + line);
         assertThat(older.dynamicPart()).doesNotContain("stay-home");
+        AskPromptBuilder.SystemPrompt noPick = builder.systemPromptBlocks(
+                SystemPromptRequest.of(MONDAY, TestScopes.of(), false).covering(covered).withEmptyDates(empty)
+                        .withStayHome(StayHome.WITHOUT_PICK));
+        assertThat(noPick.staticPart()).isEqualTo(older.staticPart());
+        assertThat(noPick.dynamicPart()).isEqualTo(older.dynamicPart() + "Every window this question covers is "
+                + "a stay-home one and the forecast has no pick among them: open the summary by saying so, then "
+                + "give the places worth going to as the picks, as exceptions. An answer with no pick is not "
+                + "shown.\n");
     }
 
     @Test
@@ -751,7 +760,8 @@ class AskPromptBuilderTest {
         assertThat(older.dynamicPart()).doesNotContain("compares a sunrise");
 
         AskPromptBuilder.SystemPrompt both = builder.systemPromptBlocks(
-                SystemPromptRequest.of(MONDAY, TestScopes.of(), false).covering(covered).withAllStayHome(true)
+                SystemPromptRequest.of(MONDAY, TestScopes.of(), false).covering(covered)
+                        .withStayHome(StayHome.WITH_PICK)
                         .withComparisonPicks(true));
         assertThat(both.dynamicPart()).endsWith(AskPromptBuilder.STAY_HOME_LINE + "\n" + line);
     }
@@ -777,7 +787,7 @@ class AskPromptBuilderTest {
             + "first exception")
     void bothPromptsFrameAStayHomeWindowFirst() {
         String sentence = "When every window the question is about is a stay-home one, the summary's first "
-                + "sentence says so, and the forecast's pick follows as the first exception.";
+                + "sentence says so, and the forecast's pick, if it has one, follows as the first exception.";
 
         assertThat(builder.systemPrompt(MONDAY, TestScopes.of(), null, true)).contains(sentence);
         assertThat(builder.systemPrompt(MONDAY, TestScopes.of(), null, false)).contains(sentence);

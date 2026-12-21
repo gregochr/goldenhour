@@ -51,8 +51,9 @@ import java.util.List;
  *   <li>{@code confidence} — unknown. Deliberately nullable: an unknown signal must read
  *       provisional rather than falsely confident.</li>
  *   <li>{@code pick} — this window is neither of the forecast's two picks, which is the normal
- *       case: exactly two windows in the whole forecast carry one. It is <em>not</em> a statement
- *       that the window has no good region.</li>
+ *       case: at most two windows in the whole forecast carry one (none when no
+ *       window's region averages at least 3.0). It is <em>not</em> a statement that the window has no good
+ *       region.</li>
  *   <li>{@code tide} — no coastal location could be resolved, or the one that was has no day with
  *       both a high and a low water on this date. The row falls back to {@link #tideFacts}'s
  *       per-location fact line. It is <em>not</em> a statement that the tide is unremarkable, and
@@ -338,15 +339,15 @@ public record BriefingWindow(
 
     /** Which of the forecast's two picks this is. */
     public enum PickKind {
-        /** The single window worth planning for across the whole forecast. */
+        /** The single window worth planning for across the whole forecast; its region averages at least 3.0. */
         BEST,
         /** The runner-up, which may fall on a different day entirely. */
         ALSO
     }
 
     /**
-     * A forecast-wide pick — one of exactly two across the whole briefing, carried on the window it
-     * falls on.
+     * A forecast-wide pick — one of at most two across the whole briefing, carried on the window it
+     * falls on. A pick's region averages at least 3.0; with none clearing that there is no pick.
      *
      * <p><b>Authored once.</b> The rail's pick chip and the window card's header badge both read
      * this same object; nothing duplicates the prose. The two picks may land on the same day or on

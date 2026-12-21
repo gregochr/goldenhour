@@ -89,9 +89,12 @@ class ServedBriefingAssemblerNeighbourGuardTest {
                 false, List.of(), List.of());
     }
 
-    /** Sunrise on the fixture day: a 4-star slot (id 1), two 2-star neighbours, a 3-star place 8 km away. */
+    /**
+     * Sunrise on the fixture day: a 5-star slot (id 1), two 2-star neighbours, a 3-star place 8 km away. The
+     * region averages 3.0, the least a pick needs.
+     */
     private static DailyBriefingResponse caw() {
-        return snapshot(day(D, TargetType.SUNRISE, region("North", sky(1L, "Caw Gap", 4),
+        return snapshot(day(D, TargetType.SUNRISE, region("North", sky(1L, "Caw Gap", 5),
                 sky(2L, "Cawfields", 2), sky(3L, "Steel Rigg", 2), sky(4L, "Housesteads", 3))));
     }
 
@@ -113,11 +116,11 @@ class ServedBriefingAssemblerNeighbourGuardTest {
         assertThat(slotsOf(served)).filteredOn(s -> Boolean.TRUE.equals(s.neighbourOutlier()))
                 .extracting(BriefingSlot::locationName).containsExactly("Caw Gap");
         assertThat(slotsOf(served)).as("the star stays").filteredOn(s -> s.locationId() == 1L)
-                .extracting(BriefingSlot::claudeRating).containsExactly(4);
+                .extracting(BriefingSlot::claudeRating).containsExactly(5);
         BriefingWindow.Pick pick = windowOf(served).pick();
         assertThat(pick.locationName()).isEqualTo("Housesteads");
         assertThat(pick.locationId()).isEqualTo(4L);
-        assertThat(windowOf(served).bestRating()).as("the window's served best is unchanged").isEqualTo(4);
+        assertThat(windowOf(served).bestRating()).as("the window's served best is unchanged").isEqualTo(5);
     }
 
     @Test
@@ -164,7 +167,7 @@ class ServedBriefingAssemblerNeighbourGuardTest {
     void nextBelowTheNamedFloorGivesNoDestination() {
         stubPoints();
         DailyBriefingResponse served = assembler.assembleForPlan(snapshot(day(D, TargetType.SUNRISE,
-                region("North", sky(1L, "Caw Gap", 4), sky(2L, "Cawfields", 2), sky(3L, "Steel Rigg", 2)))),
+                region("North", sky(1L, "Caw Gap", 5), sky(2L, "Cawfields", 2), sky(3L, "Steel Rigg", 2)))),
                 0.5);
 
         BriefingWindow.Pick pick = windowOf(served).pick();

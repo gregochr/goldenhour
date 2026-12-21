@@ -124,7 +124,7 @@ export function buildHeatStripCards(
       // The served sky behind a weather stand-down (rest-line-plan.md), nulled when away as the reason is.
       blankedSky: away ? null : (card?.blankedSky ?? null),
       // The forecast's own pick, served on the window projection — never a client-side "which of
-      // these six looks best" (plan §2.12). Exactly two picks exist across the whole forecast, and
+      // these six looks best" (plan §2.12). At most two picks exist across the whole forecast, and
       // the matrix rides BOTH on the card's border as legends, so the kind is carried rather than
       // a boolean for the Best one alone.
       //
