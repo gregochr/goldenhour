@@ -25,7 +25,7 @@ import {
   ASK_DOCK_CONTEXT, ASK_FIELD_WIDTH, ASK_VIEW, loadRouteFocus, loadRouteNote,
 } from '../utils/shellTables.js';
 import {
-  askHighlightOf, comingUpEntryIdsOf, mapFindWindowsOf, picksFactsOf, planSafetyOf, sheetLocationOf, sheetPlanFromOf,
+  askHighlightOf, comingUpEntryIdsOf, mapFindWindowsOf, sheetLocationOf, sheetPlanFromOf,
 } from '../utils/shellDerivations.js';
 import ChunkErrorBoundary from './shared/ChunkErrorBoundary.jsx';
 import { warmSettingsModal } from '../utils/settingsModalChunk.js';
@@ -42,8 +42,6 @@ import { warningsKey } from '../utils/comingUpWarnings.js';
 import { isOutsidePicks } from '../utils/pickScope.js';
 import { formatRelativeAge } from '../utils/relativeTime.js';
 import { buildLocationTypeMap } from '../utils/locationTypes.js';
-import { scopeRegions } from '../utils/planOrigin.js';
-import { buildTopicIndex } from '../utils/windowFirstTopics.js';
 import { buildPlanConflict } from '../utils/planConflicts.js';
 import {
   buildEclipseIndex, buildScoreIndex, buildSlotIndex, buildTideAlignmentIndex,
@@ -56,9 +54,13 @@ import {
 import { closeWithMotion, openWithMotion, thumbnailOf } from '../utils/mapMotion.js';
 import MapScreen from './MapScreen.jsx';
 import useDockEdge from '../hooks/useDockEdge.js';
+import usePendingSlow from '../hooks/usePendingSlow.js';
+import useScreenReport from '../hooks/useScreenReport.js';
+import useLiftToApp from '../hooks/useLiftToApp.js';
+import useShellDerivations from '../hooks/useShellDerivations.js';
 import { formatMapRoute, routeWindowStatus } from '../utils/mapRoute.js';
 import { areaMapWindow } from '../utils/areaFind.js';
-import { normalizeMapTrigger, outlierKeysOf } from '../utils/mapDoor.js';
+import { normalizeMapTrigger } from '../utils/mapDoor.js';
 import { foreignDialogOpen } from '../utils/shellForeignDialog.js';
 import { isFindKey, isTypingTarget } from '../utils/findKey.js';
 import useListedFeed from '../hooks/useListedFeed.js';
@@ -98,18 +100,6 @@ const NO_MAP_DOOR = () => {};
 const HOME_AND_PLACE = 'home-and-place';
 /** "Known empty": the Coming up pane's way of withholding every map door. */
 const NO_FORECAST_DATES = Object.freeze([]);
-
-/**
- * How long the first fetch has to run before the Plan pane's pending line admits it is taking a
- * while (2026-10-01, the 2026-09-30 incident — a `GET /api/briefing` request that never completed
- * in production, timing out against Cloudflare's 100s limit (36s was a lab measurement on
- * production-sized data, not a production observation); fixed in #957. The Plan pane below the
- * lens bar rendered nothing at all for the whole of that wait: no matrix, no doors, no count line, no
- * empty-state sentence, because the pane had no pending state of its own). Far above a healthy
- * round-trip and short enough that a reader staring at a frozen pane is not left guessing for a
- * minute.
- */
-const PENDING_SLOW_AFTER_MS = 10_000;
 
 /** The design's frame: 1080px. */
 const WRAP_MAX_WIDTH = '1080px';
@@ -270,35 +260,12 @@ export default function WindowFirstShell({
     allowedLocationIds,
   } = useWindowFirstBriefing();
   const { openSubRegions } = useSubRegionStatus();
-  // What the strip's key and note need on a body shaped by the reader's sub-region picks (S5b-1): the places the picks
-  // cover (the served list) and the roster. Null for every other reader. Memoised so the strip's props are stable.
-  const picksFacts = useMemo(
-    () => picksFactsOf(allowedLocationIds, heatSpots.length),
-    [allowedLocationIds, heatSpots.length],
-  );
-  /**
-   * Whether the first fetch has been running long enough that the pending line should admit it is
-   * taking a while, rather than quietly repeating "Loading the forecast…" with nothing to show
-   * for it. Armed on a plain `setTimeout`, not a derivation of `loading` alone, because `loading`
-   * carries no timestamp — only whether a fetch is in flight right now.
-   *
-   * <p>No reset branch for `loading` going true→false: `WindowFirstBriefingContext`'s only
-   * `setLoading(false)` site is the one fetch's own `finally`, so `loading` goes true→false at
-   * most once per provider mount — there is no "next loading session" in which a stale
-   * `pendingSlow=true` could wrongly resurface. And even within this one mount, the text below
-   * renders only while `loading` is still true, so a `pendingSlow` left at `true` after loading
-   * ends is simply never read. The same arm-and-clear shape as the `PREFERRED_TAB_GRACE_MS` timer
-   * below (which arms once at mount; this one re-arms per `loading` transition, but both clear on
-   * unmount/dep-change with no reset branch) rather than fighting `react-hooks/set-state-in-effect`
-   * for a state the clock cannot produce — the same trade this file's `windowCards` key-release
-   * note, below, already argues.
-   */
-  const [pendingSlow, setPendingSlow] = useState(false);
-  useEffect(() => {
-    if (!loading) return undefined;
-    const timer = setTimeout(() => setPendingSlow(true), PENDING_SLOW_AFTER_MS);
-    return () => clearTimeout(timer);
-  }, [loading]);
+  const {
+    picksFacts, outlierKeys, planScopeNames, planWindowKeys, safety,
+  } = useShellDerivations({
+    allowedLocationIds, heatSpots, briefing, reachById, origin, windowCards,
+  });
+  const pendingSlow = usePendingSlow(loading);
   /**
    * The search dialog's open state, and the region it should be pre-filled with.
    *
@@ -427,12 +394,7 @@ export default function WindowFirstShell({
    * state rather than starting from a guess.
    */
   const reportedScreen = operationsShown ? 'operations' : (mapOpen ? 'map' : 'plan');
-  useEffect(() => { onScreenChange?.(reportedScreen); }, [reportedScreen, onScreenChange]);
-  // Gone (a crash under `PlanErrorBoundary`, a sign-out): the page behind must not stay inert or pinned for a view that
-  // no longer exists, so the shell reports no screen at all.
-  const onScreenChangeRef = useRef(onScreenChange);
-  useEffect(() => { onScreenChangeRef.current = onScreenChange; });
-  useEffect(() => () => { onScreenChangeRef.current?.(null); }, []);
+  useScreenReport(reportedScreen, onScreenChange);
   // `true`, unconditionally — the "Further ahead" jump's badge (plan D3/D4/D13) needs to know about arrivals
   // whether or not the reader ever scrolls there, so the fetch fires after first paint for every reader.
   // See useComingUpFeed.js's own class doc for the reversal.
@@ -763,12 +725,6 @@ export default function WindowFirstShell({
     setOperationsWasShown(operationsShown);
     if (operationsShown) closeShellLayers();
   }
-  /**
-   * The map's address facts and load-time answers, memoised once: the served briefing's neighbour-outlier marks, for
-   * `resolveDoor` (App is outside the provider and the scores endpoint carries no flag). Rides every trigger to `App`,
-   * which moves it into the resolution context; `doorFromTrigger` never copies it into the door.
-   */
-  const outlierKeys = useMemo(() => outlierKeysOf({ days: briefing?.days }), [briefing?.days]);
   /** Whether the map view is open, readable from a callback that was made on an earlier render. */
   const mapOpenRef = useRef(false);
   // A layout effect, so a close's own layout effect (below) and any cleanup that runs after it read the new value.
@@ -1128,28 +1084,10 @@ export default function WindowFirstShell({
     onBack: () => closeMap(),
   });
   useBackLayer({ open: searchSeed != null, onBack: () => setSearchSeed(null) });
-  /**
-   * The served topics, indexed once for the whole page.
-   *
-   * <p>The matrix builds its own for its cards; this one feeds the banner's window topics, and both call
-   * {@code buildTopicIndex} on the same field. That is the plan's A8 rule in force — one join, one
-   * scope filter, in {@code windowFirstTopics.js} — and it is why the consumers take an index rather than a list of
-   * pre-joined rows: the rows are per window.
-   */
-  const topicIndex = useMemo(() => buildTopicIndex(briefing?.hotTopics), [briefing?.hotTopics]);
 
-  // Lifted to App for the Map tab's doors. Without this a tile handed to the map lands on a map that
-  // has filtered out every unrated pin - see the provider's note on why this arm fetches them at all.
-  useEffect(() => {
-    onEvaluationScoresChange?.(evaluationScores);
-  }, [evaluationScores, onEvaluationScoresChange]);
-
-  // The same lift for the seasonal features. `briefing?.seasonalFeatures` rather than `briefing`:
-  // the provider replaces that object on every poll and every window focus, and depending on the
-  // parent would re-fire this on each one.
-  useEffect(() => {
-    onSeasonalFeaturesChange?.(briefing?.seasonalFeatures ?? []);
-  }, [briefing?.seasonalFeatures, onSeasonalFeaturesChange]);
+  useLiftToApp({
+    evaluationScores, onEvaluationScoresChange, seasonalFeatures: briefing?.seasonalFeatures, onSeasonalFeaturesChange,
+  });
 
   /**
    * Whether a sheet layer (the Map's spot list, a four-day sheet or the area sheet) is up — the whole of the Escape order.
@@ -1751,35 +1689,6 @@ export default function WindowFirstShell({
     [sheetSpot, searchSeed, areaSheet, watchlistShown, scoreRows],
   );
   /**
-   * The region names the page is planning over — the planning area at home, the origin's own region
-   * away. It is the SCOPE, never the reach lens: the sheet's "outside your plan" badge reports that
-   * a place is not in the plan the reader framed, and a spot three hours out is still somewhere
-   * they could go.
-   *
-   * <p>⚠️ Built from {@code reachById}, the HOME map, not {@code effectiveReachById}. The planning
-   * area is a statement about home — the provider publishes both side by side for exactly this
-   * reason — and the away arm ignores the map entirely.
-   *
-   * <p>No longer gated on a sheet being open, because it has a second reader: the deleted window popup's topic
-   * scope filter (A8 rule 2) is the same question about the same scope, and the matrix already
-   * makes this exact call on every render for the cards' own filter. One memo over three stable
-   * inputs is cheaper than two calls and — the reason that matters — makes it impossible for the
-   * cards and the deleted window popup they open to be filtered against two different scopes.
-   */
-  const planScopeNames = useMemo(
-    () => scopeRegions(heatSpots, reachById, origin),
-    [heatSpots, reachById, origin],
-  );
-  /**
-   * The keys of the windows Plan renders a card for — the only windows a Coming up lane can open
-   * (Plan shows six; passed and travel-day windows are dropped), so the lanes' tap target is chosen
-   * from this set and falls back to plain {@code goToPlan} when none of a segment's windows is in it.
-   */
-  const planWindowKeys = useMemo(
-    () => new Set(windowCards.map((card) => card.key)),
-    [windowCards],
-  );
-  /**
    * The map view at load (`docs/engineering/one-screen-plan.md` D4, D10): the page's own `#map/...` address (read
    * once by `App`, which already rewrote the address bar to the bare path). Every device opens on This week; the view
    * opens at load only for an address. Waits for the map pane and the briefing, so the window can be judged. A route
@@ -2139,25 +2048,6 @@ export default function WindowFirstShell({
   // exclude it, or the jump leaves a lens-sized gap above the heading.
   useLensReserve(shellRef, { hidden: !lensVerdictShown });
 
-  /**
-   * The safety warning a topic on this plan carries, and the window it is about.
-   *
-   * <p>⚠️ <b>Page-level because the surface that used to guarantee it is gone.</b>
-   * {@code BriefingWindow.Badge.safetyNote} carries the "do not look at the sun without a filter"
-   * class of warning, and the window card's own comment named that card as "the ONE surface
-   * guaranteed to be on screen whenever a topic is" — the Hot Topics door is shut on a fresh
-   * session, and the promoted strip that once carried a second copy is gone (M5, D-1). Deleting the
-   * card list would have put the warning behind a click, which is not somewhere a hazard notice may
-   * live. So it is stated once, above the matrix, naming its window; the deleted window popup's topic row states it
-   * again for a reader who has opened that window, exactly as the door already does.
-   *
-   * <p>One line rather than one per badge: a warning is about the hazard, not about the chip, and
-   * the card's own rule was already "whichever badge carries one".
-   */
-  const safety = useMemo(
-    () => planSafetyOf(windowCards, topicIndex, planScopeNames),
-    [windowCards, topicIndex, planScopeNames],
-  );
 
   /**
    * The Ask entry fields and the Lite upsell popover: one set, drawn in the masthead while the screen is showing and in
