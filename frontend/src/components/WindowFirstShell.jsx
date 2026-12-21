@@ -52,6 +52,7 @@ import useFurtherAheadFeed from '../hooks/useFurtherAheadFeed.js';
 import useFurtherAheadShellState from '../hooks/useFurtherAheadShellState.js';
 import useLocationSheetIndexes from '../hooks/useLocationSheetIndexes.js';
 import useLiftToApp from '../hooks/useLiftToApp.js';
+import useMapViewState from '../hooks/useMapViewState.js';
 import useShellDerivations from '../hooks/useShellDerivations.js';
 import { formatMapRoute, routeWindowStatus } from '../utils/mapRoute.js';
 import { areaMapWindow } from '../utils/areaFind.js';
@@ -342,32 +343,15 @@ export default function WindowFirstShell({
    */
   const [sheetWindowKey, setSheetWindowKey] = useState(null);
 
-  /**
-   * The map VIEW (`docs/engineering/one-screen-plan.md` D1, D2, D3): {@code null} while closed, otherwise
-   * {@code {loadTime}}, where {@code loadTime} says the open came from the page's own address
-   * rather than a press (its Back layer is then activation-gated, so the first gesture pushes the
-   * entry). A view that is open while the shell has no map pane is let go during render, below.
-   */
-  const [mapView, setMapView] = useState(null);
-  /** Latched the first time the view opens: the pane mounts then, visible from its first commit (D10). */
-  const [mapMounted, setMapMounted] = useState(false);
-  /** The pane's current `{date, eventType, locationId}`, published through `MapScreenContext`; the layer's url. */
-  const [mapRoute, setMapRoute] = useState(null);
-  /** A one-line note under the view's header (a load-time window that has passed), or null. */
-  const [mapNote, setMapNote] = useState(null);
-  /** The element focus returns to when the view closes (a card, a button), kept out of state: nothing renders it. */
-  const mapFromRef = useRef(null);
-  /** 'skip' when the closer places focus itself (a route into a sheet on the screen); otherwise 'restore'. */
-  const mapFocusReturnRef = useRef('restore');
-  /** The view's title: initial focus on open, and the focus fallback for every surface that names the map. */
-  const mapTitleRef = useRef(null);
   const hasMapPane = mapPane != null;
   /** Whether Operations is showing: the page's address says so and `App` handed over the pane (admin only). */
   const operationsShown = operationsOpen && operationsPane != null;
-  /** Whether the map view is showing. A view left open when its pane is withdrawn (an aurora alert clearing) goes. */
-  const mapOpen = mapView != null && hasMapPane && !operationsShown;
-  if (mapView != null && (!hasMapPane || operationsShown)) setMapView(null);
-  if (mapOpen && !mapMounted) setMapMounted(true);
+  // The map view's state, its refs, the render-phase release, the two map layout effects and the screen's focus targets
+  // (shell-app-split-plan.md W7a). Called where the state block sat, so the release is still the first adjustment.
+  const {
+    mapView, setMapView, mapMounted, mapRoute, setMapRoute, mapNote, setMapNote, mapOpen, mapOpenRef, mapFromRef,
+    mapFocusReturnRef, mapTitleRef, screenHeadingNode, screenFocusNode,
+  } = useMapViewState({ hasMapPane, operationsShown });
   /**
    * The shell→App channel for the guide and the aurora door: {@code 'operations'} while Operations is open,
    * {@code 'map'} while the map view is, otherwise {@code 'plan'}. Fired on mount too, so `App` learns the opening
@@ -550,10 +534,6 @@ export default function WindowFirstShell({
     setOperationsWasShown(operationsShown);
     if (operationsShown) closeShellLayers();
   }
-  /** Whether the map view is open, readable from a callback that was made on an earlier render. */
-  const mapOpenRef = useRef(false);
-  // A layout effect, so a close's own layout effect (below) and any cleanup that runs after it read the new value.
-  useLayoutEffect(() => { mapOpenRef.current = mapOpen; });
   /**
    * The element a door was pressed on, for focus to return to when the view closes. Safari and Firefox on macOS do
    * not focus a button on a click, so a door passes its own node when it has one; otherwise the focused element.
@@ -676,39 +656,10 @@ export default function WindowFirstShell({
   /** The latest {@link openMap} and {@link closeMap}, for the registration made once on mount. */
   const mapDoorsRef = useRef(null);
   useEffect(() => { mapDoorsRef.current = { open: openMap, close: closeMap }; });
-  /**
-   * The screen's focus target, for every focus fallback: the map view's title while the view is open, otherwise This
-   * week's heading (which carries {@code tabIndex=-1}). Read from the DOM and a ref, because it runs in a close's own
-   * cleanup, before a ref would have caught up.
-   */
-  const screenHeadingNode = useCallback(() => document.getElementById(THIS_WEEK_HEADING_ID), []);
-  const screenFocusNode = useCallback(() => {
-    const title = mapTitleRef.current;
-    // Only a title that is still on screen: a view that is closing has `hidden` set in the same commit.
-    const titleShown = mapOpenRef.current && title?.isConnected && !title.closest('[hidden]');
-    return titleShown ? title : screenHeadingNode();
-  }, [screenHeadingNode]);
-  /**
-   * Focus, when the view closes: back to the element that opened it if it is still on screen, otherwise the screen's
-   * target. A layout effect, so it runs in the commit that removes `inert` and sets `hidden`, before anything paints.
-   */
   // The element the open was pressed on, kept by an effect (the close that needs it runs after the state is gone).
+  // `mapFromRef` is a ref from `useMapViewState`, stable for the shell's life, which the lint cannot see through the hook.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (mapView) mapFromRef.current = mapView.from; }, [mapView]);
-  const mapWasOpen = useRef(false);
-  useLayoutEffect(() => {
-    if (mapWasOpen.current && !mapOpen) {
-      const mode = mapFocusReturnRef.current;
-      mapFocusReturnRef.current = 'restore';
-      if (mode !== 'skip') {
-        const from = mapFromRef.current;
-        const usable = from?.isConnected && !from.closest('[inert]') && !from.closest('[hidden]');
-        // This week's heading, never the view's own (now hidden) title: this runs in the commit that hides it.
-        (usable ? from : screenHeadingNode())?.focus({ preventScroll: true });
-      }
-      mapFromRef.current = null;
-    }
-    mapWasOpen.current = mapOpen;
-  }, [mapOpen, screenHeadingNode]);
   /**
    * The Plan tab's "show this on the map" producers' ONE entry — the spot sheet's rows and the Coming up cards and
    * day chips: {@link normalizeMapTrigger} turns whatever the producer sends into the one trigger shape and
@@ -818,7 +769,6 @@ export default function WindowFirstShell({
     // closes. Otherwise the sheet is layer 1 over the view, which stays.
     if (toScreen) {
       // A handoff arriving from OUTSIDE this component: responding to it is the effect's whole purpose.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       if (mapOpen) closeMap({ restoreFocus: false });
     }
     closeShellLayers();
@@ -1002,6 +952,8 @@ export default function WindowFirstShell({
     setMapRoute((prev) => (prev && route
       && prev.date === route.date && prev.eventType === route.eventType && prev.locationId === route.locationId
       ? prev : route));
+    // `setMapRoute` is a state setter from `useMapViewState`, stable for the shell's life, which the lint cannot see.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   /** The guide page the menu's Guide row opens for the screen in force; none on Operations. */
   const guideScreenPage = operationsShown ? null : (SCREEN_GUIDE[mapOpen ? 'map' : 'plan'] ?? null);
