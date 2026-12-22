@@ -16,7 +16,9 @@ import { fetchAreaDirectory, fetchAreaOutlook } from '../api/areasApi.js';
  */
 const calls = vi.hoisted(() => []);
 vi.mock('../hooks/useAskChoiceSuperseded.js', () => ({
-  default: () => ({ overtakenNonce: null, overtake: () => calls.push('overtake') }),
+  default: () => ({
+    overtakenNonce: null, overtakenAnswerId: null, overtake: () => calls.push('overtake'),
+  }),
 }));
 vi.mock('../api/askApi.js', async (original) => ({
   ...(await original()), getReady: vi.fn(), ask: vi.fn(), getAskSettings: vi.fn(),
