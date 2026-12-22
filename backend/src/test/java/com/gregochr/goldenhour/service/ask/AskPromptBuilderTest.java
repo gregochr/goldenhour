@@ -154,7 +154,7 @@ class AskPromptBuilderTest {
         String ready = builder.systemPrompt(MONDAY, TestScopes.of(), null, false);
         String bullet = "When the reader asks what the light or colour will be like and names no place (\"is "
                 + "tomorrow a fiery morning?\", \"fiery or soft tonight?\"), give the spread first as for any "
-                + "window, then rank_spots. Describe each place's light in its headline's words and add its "
+                + "window, then rank_spots. Describe each place's light from its headline and add its "
                 + "fierySky and goldenHour as Red Sky N and Golden Hour N, out of 100, for at most two places. "
                 + "Never answer yes or no from a figure alone, never call a figure strong, high, low, fiery or "
                 + "soft, and never say one is stronger than the other: if the headlines do not say which, say "
@@ -795,7 +795,7 @@ class AskPromptBuilderTest {
     @Test
     @DisplayName("every prompt, Ready and typed, says how to read a spot's headline")
     void headlineRuleIsSharedByReadyAndTyped() {
-        String rule = "- A spot's headline describes its sky: use its meaning in plain words, never its distances or "
+        String rule = "- A spot's headline describes its light: use its meaning in plain words, never its distances or "
                 + "percentages.";
 
         assertThat(new AskPromptBuilder().systemPrompt(LocalDate.of(2026, 10, 5), AskScope.ALL, null, false))

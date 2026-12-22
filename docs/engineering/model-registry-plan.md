@@ -138,13 +138,17 @@ evaluation, carried through `BriefingEvaluationResult`, the roll-up and `Briefin
    No migration, no column dropped, no wire field removed.
 3. **Ask reads the summary when there is no headline.** `spotInfo` fills its existing `headline` value from the served summary,
    cleaned the way `LookUpPlaceTool.detail` cleans it (one shared helper) and never the "not forecast" placeholder. A served
-   headline wins, unchanged at its 120-character cap. A summary used this way has its own cap of 160: at 200 the largest result (a
-   busy-day `list_windows` plus eight marked, tidal spots with lead and companion) could pass the 9,000-character limit, and
-   the whole result would be refused. That largest case gets a budget test.
+   headline wins, unchanged at its 120-character cap. A summary used this way must never be why a result is
+   refused. Its cap is 160, and where a result carrying summaries would not fit what is left of the 9,000-character
+   conversation limit it is rebuilt with 80, then with no summary headline (`AskToolContext.finishFitting`; served
+   headlines are never shortened; a result too big even then is refused as before). The largest case (a busy-day
+   `list_windows` plus eight marked, tidal spots with lead and companion) fits at 160 over six windows and needs 80
+   over eight. Budget tests pin both and every step of the ladder.
 4. **`look_up_place` rows** that carry `detail.summary` do not repeat it. Rows with no `detail` because of several partial matches
    or a later page get the same fallback; unrated and neighbour-outlier rows never do.
-5. **One Ask prompt line, in the shared rules** so that Ready answers get it too: "A spot's headline describes its sky: use its
-   meaning in plain words, never its distances or percentages." Nothing else checks prose for a distance. `AskToolSchemas`
+5. **One Ask prompt line, in the shared rules** so that Ready answers get it too: "A spot's headline describes its light: use its
+   meaning in plain words, never its distances or percentages" ("light", so it also holds for a wood). The typed
+   light bullet says "from its headline", not "in its headline's words". Nothing else checks prose for a distance. `AskToolSchemas`
    stops promising a headline. The prompt hashes are re-pinned.
 6. Javadoc and docs that call the headline a "card header in the UI" are corrected; the ledger entry moves to built, with the
    saving left to be measured.

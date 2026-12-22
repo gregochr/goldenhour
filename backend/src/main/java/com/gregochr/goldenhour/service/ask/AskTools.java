@@ -62,11 +62,17 @@ public class AskTools {
     public static final int HEADLINE_CAP = 120;
 
     /**
-     * The longest forecast summary that stands in for a missing headline. Lower than {@link #SUMMARY_CAP}: at 200 a
-     * busy-day {@code list_windows} plus eight marked, tidal spots with a lead and companion could pass
-     * {@link #RESULT_CHAR_CAP}, and the whole result would be refused.
+     * The longest forecast summary that stands in for a missing headline, where the result fits the conversation's
+     * {@link #RESULT_CHAR_CAP}. Lower than {@link #SUMMARY_CAP}.
      */
     public static final int SUMMARY_HEADLINE_CAP = 160;
+
+    /**
+     * The cap a result's summary headlines are rebuilt with when it does not fit at {@link #SUMMARY_HEADLINE_CAP}
+     * (eight windows of busy-day {@code list_windows} plus a full {@code rank_spots} does not). Below this they are
+     * left out.
+     */
+    public static final int SHORT_SUMMARY_HEADLINE_CAP = 80;
 
     /** The longest detail returned for a topic or an entry. */
     public static final int DETAIL_CAP = 200;

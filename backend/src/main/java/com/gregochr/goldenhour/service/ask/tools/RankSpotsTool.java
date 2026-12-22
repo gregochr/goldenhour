@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.IntFunction;
 
 import static com.gregochr.goldenhour.service.ask.AskTools.DEFAULT_LIMIT;
 import static com.gregochr.goldenhour.service.ask.AskTools.MAX_SPOTS;
@@ -77,8 +78,10 @@ public final class RankSpotsTool {
             return ctx.finish(TOOL, new RankSpotsResult(List.of(),
                     joinNotes(NOTHING_ELIGIBLE_NOTE, heldBackNote)), () -> { });
         }
-        RankSpotsResult result = assemble(q, select(q, pool), heldBackNote);
-        return ctx.finish(TOOL, result, () -> recordEvidence(result));
+        IntFunction<Selection> render = select(q, pool);
+        IntFunction<RankSpotsResult> resultAt = summaryCap -> assemble(q, render.apply(summaryCap), heldBackNote);
+        // The places and ids are the same at every cap, so the evidence is read from the result with no summaries.
+        return ctx.finishFitting(TOOL, resultAt, () -> recordEvidence(resultAt.apply(0)));
     }
 
     /** One validation step's outcome: a value to carry on with, or the finished result that stops the call. */
@@ -291,8 +294,11 @@ public final class RankSpotsTool {
         return pool;
     }
 
-    /** Applies the drive, tide, coastal and home filters, ranks, and renders the places the call keeps. */
-    private Selection select(Query q, List<AskSnapshot.Candidate> pool) {
+    /**
+     * Applies the drive, tide, coastal and home filters and ranks; returns the rendering of the places the call
+     * keeps, given the longest summary that may stand in for a headline.
+     */
+    private IntFunction<Selection> select(Query q, List<AskSnapshot.Candidate> pool) {
         Map<Long, Integer> minutes = q.maxDrive() == null ? Map.of() : ctx.driveMinutesByLocation();
         List<AskSnapshot.Candidate> matching = matching(q, pool, minutes);
         // Both orders over the whole matching set (find-and-favourites-plan D4b): the favourite key breaks ties
@@ -311,7 +317,8 @@ public final class RankSpotsTool {
         if (favouritesShown) {
             ctx.personal = true;
         }
-        return render(q, kept, pairing, minutes, q.favouritesAsked() || favouritesShown);
+        boolean marks = q.favouritesAsked() || favouritesShown;
+        return summaryCap -> render(q, kept, pairing, minutes, marks, summaryCap);
     }
 
     private List<AskSnapshot.Candidate> matching(Query q, List<AskSnapshot.Candidate> pool,
@@ -326,17 +333,18 @@ public final class RankSpotsTool {
     }
 
     private Selection render(Query q, List<AskSnapshot.Candidate> kept, Pairing pairing,
-            Map<Long, Integer> minutes, boolean marks) {
+            Map<Long, Integer> minutes, boolean marks, int summaryCap) {
         List<SpotInfo> spots = kept.stream()
-                .map(c -> ctx.spotInfo(c, minutesFor(minutes, q.maxDrive(), c), marks)).toList();
+                .map(c -> ctx.spotInfo(c, minutesFor(minutes, q.maxDrive(), c), marks, summaryCap)).toList();
         SpotInfo lead = null;
         SpotInfo companion = null;
         if (marks && pairing.lead() != null) {
-            lead = ctx.spotInfo(pairing.lead(), minutesFor(minutes, q.maxDrive(), pairing.lead()), true);
+            lead = ctx.spotInfo(pairing.lead(), minutesFor(minutes, q.maxDrive(), pairing.lead()), true,
+                    summaryCap);
         }
         if (marks && pairing.companion() != null) {
             companion = ctx.spotInfo(pairing.companion(), minutesFor(minutes, q.maxDrive(), pairing.companion()),
-                    true);
+                    true, summaryCap);
         }
         return new Selection(spots, lead, companion, companion == null ? null : pairing.kind());
     }

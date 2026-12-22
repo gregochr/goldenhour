@@ -110,7 +110,7 @@ public class AskPromptBuilder {
             If none fits, answer answerable false and name the suggestions as the places they may mean.
             - When the reader asks what the light or colour will be like and names no place ("is tomorrow a \
             fiery morning?", "fiery or soft tonight?"), give the spread first as for any window, then \
-            rank_spots. Describe each place's light in its headline's words and add its fierySky and \
+            rank_spots. Describe each place's light from its headline and add its fierySky and \
             goldenHour as Red Sky N and Golden Hour N, out of 100, for at most two places. Never answer \
             yes or no from a figure alone, never call a figure strong, high, low, fiery or soft, and never \
             say one is stronger than the other: if the headlines do not say which, say the forecast does \
@@ -207,7 +207,7 @@ public class AskPromptBuilder {
             your answer leads elsewhere, the summary says why.
             - Say the tide "suits" a spot only when tideAligned is true. tideState is the water at \
             the event; tideAligned is whether it is the water that spot wants.
-            - A spot's headline describes its sky: use its meaning in plain words, never its distances or \
+            - A spot's headline describes its light: use its meaning in plain words, never its distances or \
             percentages.
             - Never give advice about access, parking, walking, crowds, opening times or safety, \
             and never state a score, time or drive time that a tool did not return.
