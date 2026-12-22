@@ -13,3 +13,51 @@ test.describe('Ask PhotoCast (stub engine)', () => {
     await expect(page.getByTestId('ask-allowance')).toBeVisible();
   });
 });
+
+/** Two rated places of one served sunset, as the picks of a typed answer. */
+async function picksFromTheBriefing(page) {
+  const token = await page.evaluate(() => localStorage.getItem('goldenhour_token'));
+  const briefing = await (await page.request.get('/api/briefing', { headers: { Authorization: `Bearer ${token}` } })).json();
+  const day = briefing.days[2];
+  const sunset = day.eventSummaries.find((summary) => summary.targetType === 'SUNSET');
+  return sunset.regions
+    .flatMap((region) => region.slots.map((slot) => ({ ...slot, regionName: region.regionName })))
+    .slice(0, 2)
+    .map((slot, index) => ({
+      rank: index + 1,
+      locationId: slot.locationId,
+      locationName: slot.locationName,
+      regionName: slot.regionName,
+      date: day.date,
+      targetType: 'SUNSET',
+      windowId: `${day.date}_sunset`,
+      why: 'Clear to the west.',
+    }));
+}
+
+test.describe('Ask PhotoCast’s sheet over the map view (tablet)', () => {
+  test.use({ viewport: { width: 800, height: 900 } });
+
+  test('“Show in This week” opens the sheet on the screen', async ({ page }) => {
+    await loginAndWaitForForecast(page);
+    const picks = await picksFromTheBriefing(page);
+    // The stub engine cannot answer a typed question on this fixture, so the answer is served here.
+    await page.route('**/api/ask', (route) => route.fulfill({
+      json: {
+        answerable: true, kind: 'own', summary: 'Two good places.', picks, events: [], missing: null, try: [],
+        allowanceLeft: 2, allowanceLimit: 3, charged: true, generatedAt: '2026-01-01T06:00:00', runLabel: '06:00',
+      },
+    }));
+    await page.getByTestId('wf-heat-card').filter({ visible: true }).first().click();
+    await expect(page.locator('[data-testid="map-labels"][data-placed="true"]')).toBeAttached();
+    await page.getByTestId('ask-field').click();
+    await page.getByTestId('ask-input').fill('Best spot?');
+    await page.getByTestId('ask-send').click();
+    await page.getByTestId('ask-plan-this-1').click();
+    await page.getByTestId('ask-plan-open').click();
+
+    await expect(page.getByTestId('location-sheet')).toBeVisible();
+    await expect(page.getByTestId('map-screen')).toBeHidden();
+    await expect(page.getByTestId('plan-error')).toHaveCount(0);
+  });
+});

@@ -806,3 +806,124 @@ describe('the camera announces its own moves (F4: the peek sheet must tell them 
     expect(flyToBounds).toHaveBeenCalledTimes(1);
   });
 });
+
+/** A frame with no box, as a browser reports a hidden view: every measure zero. */
+function setBox(width, height) {
+  const el = testMap.getContainer();
+  Object.defineProperty(el, 'clientWidth', { value: width, configurable: true });
+  Object.defineProperty(el, 'clientHeight', { value: height, configurable: true });
+  Object.defineProperty(el, 'offsetWidth', { value: width, configurable: true });
+  Object.defineProperty(el, 'offsetHeight', { value: height, configurable: true });
+}
+
+/** The box comes back and Leaflet is told, as the pane does on a reveal. */
+const reveal = () => act(() => {
+  setBox(LEAFLET_FRAME.width, LEAFLET_FRAME.height);
+  testMap.invalidateSize({ animate: false });
+});
+
+const PICK = {
+  lat: 55.0, lng: -1.4, nonce: 2,
+};
+
+describe('a frame with no box', () => {
+  const spies = () => ({
+    fly: vi.spyOn(testMap, 'flyToBounds'),
+    choose: vi.spyOn(testMap, 'flyTo'),
+    fit: vi.spyOn(testMap, 'fitBounds'),
+    invalidate: vi.spyOn(testMap, 'invalidateSize'),
+  });
+
+  it('is not flown, however active the controller is told it is', () => {
+    const { fly, invalidate } = spies();
+    setBox(0, 0);
+
+    render(controller());
+
+    expect(fly).not.toHaveBeenCalled();
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it('gets its fit exactly once when it gets a box, for an answer that was held', () => {
+    // A map opened with no box: Leaflet caches 0x0, so telling it of the box fires `resize`.
+    testMap.remove();
+    testMap = makeMap({ width: 0, height: 0 });
+    const { fly } = spies();
+    setBox(0, 0);
+    render(controller());
+
+    reveal();
+    reveal();
+
+    expect(fly).toHaveBeenCalledTimes(1);
+  });
+
+  it('gets its fit exactly once when the controller is turned active again', () => {
+    const { fly } = spies();
+    setBox(0, 0);
+    const { rerender } = render(controller());
+
+    rerender(controller({ active: false }));
+    setBox(LEAFLET_FRAME.width, LEAFLET_FRAME.height);
+    rerender(controller());
+
+    expect(fly).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a choice unspent until the frame can be flown', () => {
+    const { choose } = spies();
+    const { rerender } = render(controller());
+    setBox(0, 0);
+    choose.mockClear(); // `flyToBounds` flies through `flyTo`, so the first fit is already on it
+
+    rerender(controller({ selection: PICK }));
+    expect(choose).not.toHaveBeenCalled();
+    rerender(controller({ selection: PICK, active: false }));
+    setBox(LEAFLET_FRAME.width, LEAFLET_FRAME.height);
+    rerender(controller({ selection: PICK }));
+
+    expect(choose).toHaveBeenCalledTimes(1);
+  });
+
+  it('owes the re-apply whose settle timer ran out on it, until the map is shown', () => {
+    vi.useFakeTimers();
+    const { fit } = spies();
+    const { rerender } = render(controller());
+    act(() => { testMap.fire('resize'); });
+    setBox(0, 0);
+    act(() => { vi.advanceTimersByTime(SETTLE_REFIT_MS); });
+    expect(fit).not.toHaveBeenCalled();
+
+    rerender(controller({ active: false }));
+    setBox(LEAFLET_FRAME.width, LEAFLET_FRAME.height);
+    rerender(controller());
+
+    expect(fit).toHaveBeenCalledTimes(1);
+  });
+
+  it('owes the re-apply whose settle timer the hold cancelled', () => {
+    vi.useFakeTimers();
+    const { fit } = spies();
+    const { rerender } = render(controller());
+    act(() => { testMap.fire('resize'); });
+
+    rerender(controller({ active: false }));
+    act(() => { vi.advanceTimersByTime(SETTLE_REFIT_MS); });
+    expect(fit).not.toHaveBeenCalled();
+    rerender(controller());
+
+    expect(fit).toHaveBeenCalledTimes(1);
+  });
+
+  it('owes nothing once a newer answer has been fitted', () => {
+    vi.useFakeTimers();
+    const { fit } = spies();
+    const { rerender } = render(controller());
+    act(() => { testMap.fire('resize'); });
+
+    rerender(controller({ active: false }));
+    rerender(controller({ answerId: 2 }));
+
+    expect(fit).not.toHaveBeenCalled();
+  });
+});
