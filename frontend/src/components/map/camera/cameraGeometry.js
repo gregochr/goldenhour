@@ -15,28 +15,6 @@ export function panelPx(map, open) {
 }
 
 /**
- * Maps Leaflet zoom level to azimuth line length in km.
- * Zoomed out (zoom 7-8) → long lines; zoomed in (zoom 13+) → short lines.
- */
-export const ZOOM_TO_LINE_KM = {
-  7: 200, 8: 150, 9: 100, 10: 70, 11: 40, 12: 20, 13: 10, 14: 5,
-};
-
-export function lineKmForZoom(zoom) {
-  const keys = Object.keys(ZOOM_TO_LINE_KM).map(Number).sort((a, b) => a - b);
-  if (zoom <= keys[0]) return ZOOM_TO_LINE_KM[keys[0]];
-  if (zoom >= keys[keys.length - 1]) return ZOOM_TO_LINE_KM[keys[keys.length - 1]];
-
-  // Interpolate between two zoom levels
-  const z = Math.floor(zoom);
-  const nextZ = z + 1;
-  if (!ZOOM_TO_LINE_KM[z] || !ZOOM_TO_LINE_KM[nextZ]) return 50;
-
-  const frac = zoom - z;
-  return ZOOM_TO_LINE_KM[z] + (ZOOM_TO_LINE_KM[nextZ] - ZOOM_TO_LINE_KM[z]) * frac;
-}
-
-/**
  * Whether Leaflet's container has no box right now (a pane mounted or kept behind the `hidden` attribute). Any view
  * move made against it computes NaN or Infinity and clamps to the map's cap: the door landed zoomed right in.
  * `panelShown` cannot say this on its own, because it starts true and only falls on the pane's first
@@ -131,7 +109,7 @@ export function homeAndPlacePadding(isMobile) {
 
 /**
  * Calculates a destination lat/lon given a start point, bearing and distance.
- * Uses the spherical law of cosines (accurate enough for distances under 500km).
+ * The exact great-circle formula on a spherical Earth of radius 6371 km, good at any distance.
  *
  * @param {number} lat - Start latitude in decimal degrees.
  * @param {number} lon - Start longitude in decimal degrees.
@@ -158,4 +136,30 @@ export function destinationPoint(lat, lon, bearingDeg, distanceKm) {
     );
 
   return [lat2 * (180 / Math.PI), lon2 * (180 / Math.PI)];
+}
+
+/** The sun line's length: further than a wide screen reaches at about zoom 7 at UK latitudes, so it leaves the map. */
+const SUN_LINE_KM = 2500;
+/** The spacing of the points sampled along the sun line. */
+const SUN_LINE_STEP_KM = 25;
+
+/**
+ * The sunrise or sunset line from a place: the place, then points every {@link SUN_LINE_STEP_KM} along the great
+ * circle leaving it on `bearingDeg`, out to {@link SUN_LINE_KM}.
+ *
+ * <p>Why sample: Leaflet joins two points with a straight Mercator segment, and over this distance the segment to
+ * the far endpoint would leave the place many degrees off the served azimuth. The sampled path leaves on it.
+ * Longitude stays continuous for any UK start (the antimeridian is out of reach).
+ *
+ * @param {number} lat - Place latitude in decimal degrees.
+ * @param {number} lon - Place longitude in decimal degrees.
+ * @param {number} bearingDeg - The sun's azimuth, degrees clockwise from North.
+ * @returns {Array<[number, number]>} [lat, lon] points, starting at the place.
+ */
+export function sunLinePoints(lat, lon, bearingDeg) {
+  const points = [[lat, lon]];
+  for (let km = SUN_LINE_STEP_KM; km <= SUN_LINE_KM; km += SUN_LINE_STEP_KM) {
+    points.push(destinationPoint(lat, lon, bearingDeg, km));
+  }
+  return points;
 }

@@ -18,8 +18,7 @@ import { useMapEvents } from 'react-leaflet';
  *
  * <p>The reference-layer gate (map-tab-v2-plan.md §3 P3) was the first consumer for which this
  * guess was VISIBLE — a whole extra tile layer either mounted or not — but every other reader of
- * the same `zoom` state had the identical gap, silently: the azimuth-length interpolation
- * (`lineKmForZoom`) drew wrong-length lines for the same pre-first-zoom window, and any later
+ * the same `zoom` state had the identical gap, silently, and any later
  * phase's own zoom threshold would have inherited it too. This fixes the state at its one source
  * rather than patching each consumer.
  *
