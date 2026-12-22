@@ -5,6 +5,105 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.45.7] - 2026-12-22
+
+### Fixed — watching a tide that falls with a supermoon now marks it
+
+Watching a spring or king tide that falls with a supermoon saved the date but did not mark it: the row
+still read "Watch this date". This happened for dates further ahead than the tide figures reach. The row
+is now marked, and can be un-watched.
+
+### Added — Sonnet 5.6 can be selected, and is selected for nothing
+
+Sonnet 5.6 (`claude-sonnet-5-6`) is now offered in Run Config and the Sky Eval. No run type uses it and no
+default changes; the weekly eval starts with it unticked (V238). It is priced like Sonnet 5.5 and called the
+same way (effort low, adaptive thinking). Ask does not offer it. The Anthropic Java SDK moves to 3.26.0.
+
+### Fixed — a reply that misses the output schema is now a failed reply
+
+A Claude reply with `stop_reason: schema_enforcement_failed` is recorded as `reply_unreadable` and never
+parsed, on the sky, aurora and Sky Eval paths.
+
+### Added — the Sky Eval shows what each model would cost a month
+
+Each model in the Sky Eval now has an estimate of what it would cost a month on the near-term and on the
+far-term lane, in the All models table, on the lane cards and in "Compared with". The estimate takes the lane's
+own logged sky-rating calls, scales their tokens by how much the model used on the same eval runs, and prices
+them at today's batch rates, so a manual run's higher price or an old stored cost never distorts it. A missing
+figure shows a dash, with the reason and the model to run beside the lane's model. The cost multiple is gone.
+
+A refused, truncated or unreadable reply no longer fails a whole manual eval run: it counts as a non-pass, at
+its real tokens, as it already did on the weekly batch run.
+
+### Refactor — the map list door and the load-time map route move out of the shell
+
+The map list door's ref refresh (`useMapListDoorRef`) and the load-time `#map` route (`useMapLoadRoute`) now live in two small hooks, each called at the slot of the code it took, with no visible change. `WindowFirstShell.jsx` sheds 14 counted lines (1,249 to 1,235); the suppression sum is unchanged (324 to 324 on main as of this change).
+
+### Refactor — the map view header's Find and origin controls move out of the shell
+
+The map view's Find button, origin chip, away-from-home button and the phone's origin button now live in three small components under `components/shell/` (`MapScreenFind`, `MapScreenOrigin`, `MapScreenOriginFact`), and `WindowFirstShell` renders them where the markup was; nothing on screen changes. The shell sheds 47 counted lines (1,235 to 1,188), and its suppression row stays at four rules (324 on main as of this change, before and after).
+
+### Refactor — the map view's doors move out of the shell into useMapDoors
+
+The map view's doors (`openMap` and its body, `closeMap`, the animated close, the doors ref, `showOnMap` and the registration with `App`) now live in `useMapDoors`, with no visible change. `WindowFirstShell.jsx` sheds 74 counted lines (1,323 to 1,249); the suppression sum is unchanged (324 to 324 on main as of this change).
+
+### Added — test Haiku 5.5 with thinking in the Sky Eval
+
+A new model, "Haiku 5.5 (thinking)", can be run from Operations → Sky Eval: Haiku 5.5 at medium effort
+with its adaptive thinking left on. It is for the eval only. No run type offers or accepts it, nothing
+selects it by default, and the weekly eval starts with it unticked (V237). Haiku 5.5 itself still runs
+with thinking off.
+
+### Fixed — the Sonnet 5.5 cache-read price was double
+
+Cache reads on Sonnet 5.5 are now priced at $0.10 per million tokens, not $0.20. Costs already recorded
+are not rewritten, so earlier Sonnet 5.5 figures overstate the cache-read share by 2x. An
+`application.yml` that sets `cost.sonnet55-cache-read-usd-per-mtok` overrides the new default and needs
+the same change.
+
+### Refactor — App's banner block and pane elements move out of App.jsx
+
+The banner block (the rewind pill, the aurora banner and the sighting slot, the backend-down notice) now lives in `components/app/AppBannerBlock.jsx`, and the map and Operations pane elements are built by `buildMapPane` and `buildOperationsPane` in `components/app/appPanes.jsx`, with no visible change. `App.jsx` sheds 49 counted lines (375 to 326); the suppression sum is unchanged (324 before and after on main as of this change).
+
+### Refactor — the lens moves out of the shell into hooks and a ShellLensBar component
+
+The lens bar, its sticky sentinel, the plan-conflict verdict and its action, the past-week state and the reserve now live in `useShellLens`, `useShellLensPlan` and `components/shell/ShellLensBar.jsx`, with no visible change. The shell file sheds 42 counted lines (1,392 to 1,350); the suppression sum is unchanged (324 on main as of this change).
+
+### Docs — Plan: one enum line adds a model
+
+- `docs/engineering/model-registry-plan.md`: the evaluation model enum carries its label, price tier and request style, then Haiku 5.5 with thinking is tested, Sonnet 5.6 is added, the Sky Eval shows cost, and the unused headline field goes.
+
+### Changed — the evaluation model enum carries its label, price tier and request style
+
+Every `EvaluationModel` constant now has to state its display label, price tier and request style,
+so a new model cannot be added without them (a missed request rule or token ceiling was silent).
+The strategy map is built from `selectable()`, and local H2 files widen every model column. A new
+frontend test reads the enum and fails, naming the constant, when a label, colour or Models-screen
+description is missing. No request sent for an existing model has changed.
+
+### Refactor — the map view's state moves out of the shell into useMapViewState
+
+The map view's state (open or closed, the pane latch, the route and note), the render-phase release of a view whose pane is withdrawn, the open ref, the two map focus layout effects and the screen's two focus targets now live in `useMapViewState`, with no visible change. `WindowFirstShell.jsx` sheds 27 counted lines (1,350 to 1,323); the suppression sum is unchanged (324 to 324 on main as of this change).
+
+### Refactor — App's map handoffs and banner doors move into hooks
+
+The Map handoffs (the shared nonce, the map, sheet and Find channels with the rewind seed, and the three door handlers) now live in `useMapHandoffs`, and the aurora banner's two doors with the Operations route live in `useBannerDoors`, with no visible change. `App.jsx` sheds 51 counted lines (426 to 375); the suppression sum is unchanged (324 to 324 on main as of this change).
+
+### Refactor — App's map date domain moves into its own hook
+
+The Map's date domain (the selection and its two flags, the visible locations, the dates a window can be drawn for, the automatic pick, today and tomorrow, the aurora offer, the map chunk's preload and the date the pane is handed) moved out of `App.jsx` into `hooks/useMapDateDomain.js`, with no visible change; `App.jsx` falls from 473 to 426 counted lines and `AppInner` loses its `max-statements` suppression row (frontend sum 325 to 324 on main as of this change).
+
+### Refactor — the location sheet's indexes move out of the shell into one hook
+
+The eight memos behind the location sheet (the type map, gloss, roster record, slot, tide, eclipse and score indexes, and the "plan from here" offer) now live in `useLocationSheetIndexes`, with no visible change. The shell file sheds 25 counted lines (1,417 to 1,392); the suppression sum is unchanged (325 on main as of this change).
+
+### Changed — the Best bet needs a regional average of at least 3.0
+
+A sunrise or sunset whose best region averaged 2.1 could be named the week's Best bet, because every
+better window was not eligible for a pick. The Best bet now has to clear the same 3.0 average as
+"Also good". When nothing clears it there is no pick: This week stands on its own, and Ask's
+stay-home answers no longer point at a forecast pick that does not exist.
+
 ## [v2.45.6] - 2026-12-21
 
 ### Refactor — three parts of This week become their own components
