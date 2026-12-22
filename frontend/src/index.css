@@ -14737,6 +14737,12 @@ div.wf-hc.wf-hc:where([data-control])[data-ask-highlight='true']:hover {
   cursor: pointer;
 }
 .wf-guide-why:hover { text-decoration: underline; }
+/* The `flex-start` above is for column popovers. In these four centred rows it lifted the link above the rest of the row
+   (ux-findings-plan.md F4). */
+.wf-lens > .wf-guide-why,
+.wf-hstrip-key > .wf-guide-why,
+.wf-legend-ground-item > .wf-guide-why,
+.wf-filters-chips > .wf-guide-why { align-self: center; }
 
 /* Compact guide door (C6): 16px drawn, 10px glyph, a 24px target (44px on a phone). A prop on GuideLink, never a
    parent override. */
@@ -15129,6 +15135,15 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
   align-items: center;
 }
 .wf-sky-bar-row { display: contents; }
+/* "Cloud overhead" (ux-findings-plan.md F2) spans the three columns above Low, Mid and High; Rain sits a little apart so
+   it does not read as captioned. */
+.wf-sky-bars-caption {
+  grid-column: 1 / -1;
+  font-size: var(--side-k, 10px);
+  font-weight: 600;
+  color: var(--color-ink-3);
+}
+.wf-sky-bars-caption ~ .wf-sky-bar-row[data-bar='rain'] > * { margin-top: 4px; }
 .wf-sky-bar-k {
   font-size: var(--side-k, 10px);
   font-weight: 600;

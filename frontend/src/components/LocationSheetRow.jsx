@@ -13,6 +13,7 @@ import { spotBadgeStyle } from '../utils/windowFirstSpots.js';
 import { rampFor } from '../utils/scoreRamp.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { SKY_LABEL } from '../utils/skyCondition.js';
+import { regionKicker } from '../utils/regionKicker.js';
 import Facts from './shared/Facts.jsx';
 import {
   dimOf, noWhyTextOf, rowFactsOf, showsNoWhy, stateTextOf,
@@ -281,7 +282,7 @@ function RowWhy({ row, scoresLocked, outsidePicks }) {
             window, is a claim nothing made. */}
         {row.summaryRegion && (
           <span data-testid="location-sheet-why-region" className="wf-loc-why-region">
-            {`${row.summaryRegion} sky · `}
+            {regionKicker(row.summaryRegion)}
           </span>
         )}
         {row.summary}

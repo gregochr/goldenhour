@@ -1,4 +1,6 @@
 import React from 'react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import GuideLink, { GuideWhy } from '../components/guide/GuideLink.jsx';
@@ -68,6 +70,16 @@ describe('GuideWhy', () => {
     fireEvent.click(screen.getByTestId('guide-why'));
     expect(onCard).not.toHaveBeenCalled();
     expect(mockOpenGuide.mock.calls[0][2].returnFocus()).toBe(target);
+  });
+});
+
+describe('the guide link in a centred row', () => {
+  it('is centred under each of the four rows, not held to the top by the popover rule', () => {
+    const css = readFileSync(resolve(__dirname, '../index.css'), 'utf8');
+
+    expect(css).toMatch(/\.wf-lens > \.wf-guide-why,\s*\.wf-hstrip-key > \.wf-guide-why,\s*\.wf-legend-ground-item > \.wf-guide-why,\s*\.wf-filters-chips > \.wf-guide-why \{ align-self: center; \}/);
+    // The popovers keep the base rule.
+    expect(css).toMatch(/\n\.wf-guide-why \{\s*align-self: flex-start;/);
   });
 });
 
