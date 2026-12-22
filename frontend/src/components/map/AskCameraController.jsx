@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import L from 'leaflet';
 import { useMap } from 'react-leaflet';
 import {
   ASK_FIT_MAX_ZOOM, ASK_SELECT_ZOOM, chromeHeightOf, fitPadding, NO_INSET, prefersReducedMotion, selectOffset,
 } from '../../utils/askCamera.js';
-import { containerIsUnsized, holdUntilResize } from './camera/cameraGeometry.js';
+import { containerIsUnsized } from './camera/cameraGeometry.js';
 
 /** How long after the LAST frame resize the picks are fitted again, in ms (the dock animates 280ms). */
 export const SETTLE_REFIT_MS = 250;
@@ -21,9 +21,9 @@ const FLIGHT_SECONDS = 0.7;
 const OWN_MOVE_MS = FLIGHT_SECONDS * 1000 + 200;
 
 /**
- * Whether the map's frame has no box at all (the view is hidden). Both measures, which a browser zeroes together:
- * the shared test is `clientWidth`, and `offsetWidth` as well keeps a frame whose size nothing states (jsdom
- * has no layout, and no `offsetWidth`) reading as sized.
+ * Whether the map's frame has no box at all (the view is hidden). A browser zeroes `clientWidth` and `offsetWidth`
+ * together. `clientWidth` alone (the siblings' {@code containerIsUnsized}) is what Leaflet measures with, but jsdom
+ * leaves it at 0 and the fake maps of the Ask chain tests state their frame through `offsetWidth` only.
  */
 function frameHasNoBox(map) {
   if (!containerIsUnsized(map)) return false;
@@ -78,8 +78,7 @@ const insetKeyOf = (inset) => `${inset.top ?? 0}|${inset.right ?? 0}|${inset.bot
  * Ask sheet) stands over it — nothing moves, and the move that is owed happens when it turns true.
  * That is what makes the fit happen when the sheet CLOSES rather than behind it. A frame with no box (0×0) is
  * refused too, whatever {@code active} says, since a flight computed against it is {@code NaN} and Leaflet
- * throws: the answer is not marked fitted nor the choice spent, and a re-apply that could not run (or whose
- * settle timer was cancelled by the hold) runs when the map is next shown. A new answer with no
+ * throws: the answer is not marked fitted nor the choice spent, and a re-apply due on it is skipped. A new answer with no
  * picks moves nothing; clearing an answer never moves the camera back; {@code answerId} unchanged (a
  * refusal that put an earlier answer back) fits nothing.
  *
@@ -115,10 +114,6 @@ export default function AskCameraController({
   const selectedNonce = useRef(null);
   /** The last move, so a settled resize or a changed inset can apply it again. */
   const lastMove = useRef(null);
-  /** True while a re-apply was due and could not run (the frame had no box, or the map was held). */
-  const moveOwed = useRef(false);
-  /** Bumped when a frame that had no box gets one, so the move held for it runs. */
-  const [sizeTick, setSizeTick] = useState(0);
   /** The inset the last move was made under. */
   const appliedInset = useRef(insetKeyOf(inset));
   /** The time before which a zoom is the camera's own (see {@link OWN_MOVE_MS}). */
@@ -159,11 +154,11 @@ export default function AskCameraController({
     // A cleared answer leaves nothing to re-apply on a later resize (and the camera stays put).
     if (answerId == null || !hasPoints) {
       lastMove.current = null;
-      return undefined;
+      return;
     }
-    if (!active || typeof map?.getSize !== 'function') return undefined;
+    if (!active || typeof map?.getSize !== 'function') return;
     // A 0×0 frame makes the flight's maths NaN and Leaflet throws. Nothing below is marked done, so it is owed.
-    if (frameHasNoBox(map)) return holdUntilResize(map, setSizeTick);
+    if (frameHasNoBox(map)) return;
     const { points: pts, selection: sel, inset: pad } = latest.current;
     // The size Leaflet holds may be stale (the pane was hidden, the dock just animated).
     remeasure();
@@ -177,10 +172,9 @@ export default function AskCameraController({
       const bounds = L.latLngBounds(pts.map((p) => [p.lat, p.lng]));
       const options = fitOptions(map, pad);
       lastMove.current = { kind: 'fit', bounds };
-      moveOwed.current = false;
       if (reduced) map.fitBounds(bounds, { ...options, animate: false });
       else map.flyToBounds(bounds, { ...options, duration: FLIGHT_SECONDS });
-      return undefined;
+      return;
     }
     if (sel && sel.nonce !== selectedNonce.current) {
       selectedNonce.current = sel.nonce;
@@ -189,18 +183,16 @@ export default function AskCameraController({
         // is left to re-apply — a later resize or inset change must not snap the map back to an earlier
         // move the reader has since left behind.
         lastMove.current = null;
-        return undefined;
+        return;
       }
-      moveOwed.current = false;
       startOwnMove();
       const at = selectCentre(map, sel, pad);
       lastMove.current = { kind: 'pick', sel };
       if (reduced) map.setView(at, ASK_SELECT_ZOOM, { animate: false });
       else map.flyTo(at, ASK_SELECT_ZOOM, { duration: FLIGHT_SECONDS });
     }
-    return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `remeasure` closes over refs and `map`
-  }, [map, active, answerId, hasPoints, selection?.nonce, sizeTick]);
+  }, [map, active, answerId, hasPoints, selection?.nonce]);
 
   // The last move, applied again without animation: after a settled resize, and when the inset changed.
   useEffect(() => {
@@ -208,10 +200,8 @@ export default function AskCameraController({
     let timer = 0;
     const reapply = () => {
       const move = lastMove.current;
-      if (!move) return;
-      // Before `remeasure`: Leaflet must not be handed the 0×0 box either.
-      moveOwed.current = frameHasNoBox(map);
-      if (moveOwed.current) return;
+      // Before `remeasure`: Leaflet must not be handed a 0×0 box either.
+      if (!move || frameHasNoBox(map)) return;
       remeasure();
       const pad = latest.current.inset;
       appliedInset.current = insetKeyOf(pad);
@@ -246,7 +236,7 @@ export default function AskCameraController({
     // first move leaves the Draggable holding the map pane's OLD position, so the drag then starts from
     // somewhere the map no longer is. Held until the last pointer is up instead: a drag has cleared the
     // move by then (nothing to re-apply — the reader has taken the camera), and a tap re-applies on release.
-    if (appliedInset.current !== insetKey || moveOwed.current) {
+    if (appliedInset.current !== insetKey) {
       if (pointersDown.current.size > 0) reapplyOwed.current = true;
       else reapply();
     }
@@ -257,8 +247,6 @@ export default function AskCameraController({
       map.off('resize', onResize);
       map.off('dragstart', onReaderDrag);
       map.off('zoomstart', onReaderZoom);
-      // A settle still waiting when the map is held is owed, not dropped.
-      if (timer) moveOwed.current = true;
       clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `remeasure` closes over refs and `map`

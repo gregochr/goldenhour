@@ -36,7 +36,6 @@ import { ratedCountByWindow } from '../utils/outcomeRatingJoin.js';
 import { emptyOlderDay, olderDayState } from '../utils/mapOlderDay.js';
 import { isShaped } from '../utils/pickScope.js';
 import { regionPickSummaries } from '../utils/pickGeography.js';
-import { useMapScreen } from '../context/MapScreenContext.jsx';
 
 /**
  * The framing pad, in degrees of latitude — the bundle's own figure (`map-tab.js`), and the same
@@ -293,15 +292,7 @@ export default function WindowFirstMapPane({
    *       the tree while the dialog stands — once it closes.</li>
    * </ul>
    */
-  /**
-   * Whether the map view holding this pane is open (no view above the pane reads as open). ⚠️ Not the same fact as
-   * {@code panelShown}, which is read off a {@code ResizeObserver} and so is still {@code true} in the very commit
-   * that hides the view. One press can close the Ask sheet and the view together (its "Show in This week"), and
-   * without this term {@code paneVisible} was {@code true} for that commit: Ask's camera flew a 0×0 map.
-   */
-  const mapScreen = useMapScreen();
-  const screenOpen = mapScreen == null || mapScreen.open;
-  const paneVisible = panelShown && screenOpen && pageInFront && !foreignModalOverPane;
+  const paneVisible = panelShown && pageInFront && !foreignModalOverPane;
   /**
    * Warms the four-day sheet's lazy chunk, the Map-tab twin of `WindowFirstShell`'s own
    * {@code warmStackedChunks} (`shell/shellChunks.js`; which the PLAN routes get for free, since the sheet is opened from the shell).
