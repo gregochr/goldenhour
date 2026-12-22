@@ -136,6 +136,16 @@ describe('AppMain', () => {
     expect(g.shell[name]).toBe(source(props));
   });
 
+  it.each([
+    ['settingsOpen', having('settings', { settingsOpen: true })],
+    ['contentDisabled', having('session', { isDown: true })],
+    ['operationsOpen', having('bannerDoors', { operations: { isOpen: true, open: vi.fn(), close: vi.fn() } })],
+  ])('tells the shell that only %s is on', (flag, props) => {
+    mount(props);
+
+    expect(['settingsOpen', 'contentDisabled', 'operationsOpen'].filter((name) => g.shell[name])).toEqual([flag]);
+  });
+
   it('gives no forecast dates while the first fetch is out', () => {
     mount(having('forecasts', { loading: true }));
 
@@ -167,14 +177,27 @@ describe('AppMain', () => {
     expect(g.shell.onOpenMapTab).toBeUndefined();
   });
 
+  // An aurora alert offers the map with no forecast behind it.
+  it('keeps Find\'s map picks when only an alert offers the map', () => {
+    const props = mount(having('dateDomain', { hasForecastData: false }));
+
+    expect(g.shell.onFindOnMap).toBe(props.handoffs.openFindOnMap);
+  });
+
+  it('builds the map pane when only an alert offers the map', () => {
+    mount(having('dateDomain', { hasForecastData: false }));
+
+    expect(g.shell.mapPane).toBe('map pane');
+  });
+
   it('withholds Find\'s map picks when no map is offered', () => {
-    mount(having('dateDomain', { mapOffered: false }));
+    mount(having('dateDomain', { hasForecastData: false, mapOffered: false }));
 
     expect(g.shell.onFindOnMap).toBeUndefined();
   });
 
   it('hands the shell no map pane when no map is offered', () => {
-    mount(having('dateDomain', { mapOffered: false }));
+    mount(having('dateDomain', { hasForecastData: false, mapOffered: false }));
 
     expect(g.shell.mapPane).toBeNull();
     expect(g.mapArgs).toBeNull();

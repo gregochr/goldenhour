@@ -45,11 +45,11 @@ const inputs = () => ({
     driveTimesVersion: 2,
   },
   forecasts: { loading: false, error: null },
-  dateDomain: { setServedDates: vi.fn(), visibleLocations: [{ id: 7, name: 'Bamburgh' }], mapOffered: true },
+  dateDomain: { setServedDates: vi.fn(), visibleLocations: [{ id: 7, name: 'Bamburgh' }], mapOffered: false },
   handoffs: { locationSheetHandoff: null },
   bannerDoors: { handleAuroraViewOnMap: vi.fn(), openOperations: vi.fn() },
   lifted: { briefingScores: new Map() },
-  session: { isAdmin: true, role: 'ADMIN', isDown: false, rewind: null },
+  session: { isAdmin: false, role: 'PRO_USER', isDown: false, rewind: { to: '2026-08-01T12:00:00Z' } },
   todaysLight: null,
   loadMapRoute: null,
 });
@@ -101,8 +101,7 @@ describe('AppScreen', () => {
     expect(props.dateDomain.setServedDates.mock.calls).toEqual([[['2026-08-15', '2026-08-16', '2026-08-17']]]);
   });
 
-  it('lifts an empty list before the briefing has served any date', () => {
-    g.events = undefined;
+  it('lifts an empty list while the briefing serves no date', () => {
     const props = mount();
 
     expect(props.dateDomain.setServedDates.mock.calls).toEqual([[[]]]);
@@ -151,6 +150,14 @@ describe('AppScreen', () => {
     const props = mount();
 
     expect(g.banner[name]).toBe(source(props));
+  });
+
+  it.each(['mapViewOpen', 'mapOffered', 'isAdmin', 'isDown'])('tells the banner block that only %s is on', (flag) => {
+    const props = inputs();
+    const group = { mapViewOpen: 'bridge', mapOffered: 'dateDomain', isAdmin: 'session', isDown: 'session' }[flag];
+    mount({ [group]: { ...props[group], [flag]: true } });
+
+    expect(['mapViewOpen', 'mapOffered', 'isAdmin', 'isDown'].filter((name) => g.banner[name])).toEqual([flag]);
   });
 
   it('hands main every group it was given, without the slot ref', () => {

@@ -98,6 +98,12 @@ describe('AppOverlays', () => {
     expect(g.subRegions.suppressed).toBe(false);
   });
 
+  it('holds the area prompt back under a rewind', () => {
+    render(<AppOverlays {...inputs()} rewind={{ to: '2026-08-01T12:00:00Z' }} />);
+
+    expect(g.subRegions.suppressed).toBe(true);
+  });
+
   it('tells the settings owner when the area prompt saves', () => {
     const props = inputs();
     render(<AppOverlays {...props} />);

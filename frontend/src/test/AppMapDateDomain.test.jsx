@@ -52,6 +52,8 @@ import { getTodaysLight } from '../api/lightApi.js';
 import { getAuroraNights, getAuroraStatus, getAuroraAlert } from '../api/auroraApi.js';
 import { getNlcSighting } from '../api/nlcApi.js';
 import { getSubRegions } from '../api/subRegionApi.js';
+import * as appPanes from '../components/app/appPanes.jsx';
+import * as settingsHost from '../components/app/SettingsDialogHost.jsx';
 
 /** 11:00 UK on 14 August; the sun sets at 20:37 UK, so the next event is today's sunset. */
 const MIDDAY = '2026-08-14T10:00:00Z';
@@ -957,6 +959,13 @@ describe('App — the Map date domain', () => {
 
         expect(seen.shell.placesHintDue).toBe(false);
       });
+
+      it('sends no dismissal when the shell settles the hint', async () => {
+        await mountApp();
+        await press(() => seen.shell.onSettlePlacesHint());
+
+        expect(markPlacesHintDismissed).toHaveBeenCalledTimes(0);
+      });
     });
 
     describe('the reader\'s own facts', () => {
@@ -994,6 +1003,47 @@ describe('App — the Map date domain', () => {
       });
     });
 
+    describe('when a pane fails to build', () => {
+      let paneSpy;
+      let consoleSpy;
+
+      beforeEach(() => { consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {}); });
+      afterEach(() => {
+        paneSpy.mockRestore();
+        consoleSpy.mockRestore();
+      });
+
+      /** Mounts, opens settings, then has the next render throw while it builds the map pane. */
+      const crashWithSettingsOpen = async () => {
+        await mountApp();
+        await press(() => seen.shell.onOpenSettings());
+        paneSpy = vi.spyOn(appPanes, 'buildMapPane').mockImplementation(() => { throw new Error('pane broke'); });
+        await press(() => seen.shell.onEvaluationScoresChange(new Map()));
+      };
+
+      it('shows the Plan\'s fallback rather than a blank page', async () => {
+        await crashWithSettingsOpen();
+
+        expect(screen.getByRole('heading', { name: 'This week stopped working' })).toBeInTheDocument();
+      });
+
+      it('leaves the open settings dialog standing', async () => {
+        const hostSpy = vi.spyOn(settingsHost, 'default')
+          .mockImplementation(() => <div role="dialog" aria-label="Settings stand-in" />);
+        await crashWithSettingsOpen();
+
+        expect(screen.getByRole('dialog', { name: 'Settings stand-in' })).toBeInTheDocument();
+        hostSpy.mockRestore();
+      });
+
+      it('signs the reader out from the fallback', async () => {
+        await crashWithSettingsOpen();
+        await press(() => fireEvent.click(screen.getByRole('button', { name: 'Sign out' })));
+
+        expect(localStorage.getItem('goldenhour_token')).toBe(null);
+      });
+    });
+
     describe('the dates the briefing serves', () => {
       let served;
       let briefingSpy;
@@ -1028,8 +1078,8 @@ describe('App — the Map date domain', () => {
         expect(after).toBe(before);
       });
 
-      it('keeps This week\'s own cut when the briefing has served nothing yet', async () => {
-        served = undefined;
+      it('keeps This week\'s own cut while the briefing serves no date', async () => {
+        served = [];
         await mountApp();
 
         expect(seen.shell.forecastDates).toEqual(['2026-08-13', '2026-08-14', '2026-08-15']);
