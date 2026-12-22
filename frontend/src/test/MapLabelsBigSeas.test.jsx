@@ -5,6 +5,7 @@ import {
 import {
   act, cleanup, fireEvent, render, screen,
 } from '@testing-library/react';
+import { refuseHiddenFocus } from './refuseHiddenFocus.js';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -18,7 +19,6 @@ let currentMap = null;
 vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
 
 import MapLabels from './mapLabelsHost.jsx';
-import { refuseHiddenFocus } from './refuseHiddenFocus.js';
 import { bigSeasChipItems } from '../utils/mapLabels.js';
 import { SATURDAY } from './bigSeasFixtures.js';
 
