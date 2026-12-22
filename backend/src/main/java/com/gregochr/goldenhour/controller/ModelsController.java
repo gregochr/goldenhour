@@ -35,7 +35,9 @@ public class ModelsController {
      * measured cost of each Run Config tab (ADMIN only).
      *
      * <p>{@code allowedByRunType} lists the models of a run type whose choice is narrower than
-     * {@code available} (Ask); a run type absent from it accepts every available model.
+     * {@code available}; a run type absent from it accepts every available model. {@code available}
+     * includes the eval-only models (the Sky Eval screens read it) and no run type allows one, so
+     * today every configurable run type is listed.
      *
      * <p>{@code costProfiles} is keyed by run type and empty when the figures could not be computed;
      * {@code tokenRates} is the configured price of each selectable model; {@code gbpPerUsd} is the

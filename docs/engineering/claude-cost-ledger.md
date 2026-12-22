@@ -10,6 +10,15 @@ docker exec -i goldenhour-db psql -U goldenhour -d goldenhour < docs/engineering
 
 Never judge the bill from local logs or the local database.
 
+## Correction (2026-12-21): the Sonnet 5.5 cache-read rate was double
+
+`CostProperties` and `application-example.yml` priced a Sonnet 5.5 cache read at $0.20 per million tokens. The
+published rate is **$0.10** (0.05x input, not the 0.1x the other models use). Checked on Anthropic's pricing page
+on 2026-12-21 and corrected then. **Sonnet 5.5 figures recorded before this date overstate the cache-read share by
+2x**, including the "~27% cache reads" split in the baseline below. Past `api_call_log`, `job_run` and Sky Eval
+costs are not rewritten. An `application.yml` copied from the older example still holds 0.20 and overrides the
+default: check `cost.sonnet55-cache-read-usd-per-mtok` on the production host.
+
 ## Baseline (2026-11-01, 30 days, production `api_call_log`)
 
 The total was **£89.29 ($119.64)**. The owner called this "a large monthly cost".

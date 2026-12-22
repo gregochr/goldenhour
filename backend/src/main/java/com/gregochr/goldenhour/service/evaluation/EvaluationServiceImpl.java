@@ -260,7 +260,8 @@ public class EvaluationServiceImpl implements EvaluationService {
         try {
             String prefixKey = batchRequestFactory.cachePrefixKey(task.model(), task.data());
             int maxTokens = task.model().getMaxTokens();
-            String settings = ModelRequestSupport.usesLowEffort(task.model()) + "|"
+            String settings = ModelRequestSupport.effort(task.model())
+                    .map(Object::toString).orElse("default") + "|"
                     + ModelRequestSupport.disablesThinking(task.model()) + "|"
                     + ModelRequestSupport.thinksAdaptively(task.model());
             BatchShareKeys.Keys keys = BatchShareKeys.keysFor(new BatchShareKeys.Input(

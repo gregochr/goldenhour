@@ -62,7 +62,8 @@ public class ModelSelectionService {
 
     /**
      * The models an admin may choose for a run type: the engine's own set for Ask, every
-     * {@link EvaluationModel#selectable() selectable} model for the others.
+     * {@link EvaluationModel#selectable() selectable} model for the others, in both cases without
+     * the {@link EvaluationModel#isEvalOnly() eval-only} ones.
      *
      * @param runType the run type
      * @return the allowed models in declaration order; never null
@@ -71,7 +72,7 @@ public class ModelSelectionService {
         if (runType == RunType.ASK || runType == RunType.ASK_READY) {
             return ASK_MODELS;
         }
-        return EvaluationModel.selectable();
+        return EvaluationModel.selectable().stream().filter(m -> !m.isEvalOnly()).toList();
     }
 
     /**

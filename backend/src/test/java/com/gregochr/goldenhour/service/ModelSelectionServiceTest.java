@@ -12,6 +12,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -340,15 +341,19 @@ class ModelSelectionServiceTest {
 
     @Test
     @DisplayName("Ask accepts exactly Haiku 4.5, Haiku 5.5 and Sonnet 4.6; every other run type keeps all "
-            + "selectable models")
+            + "selectable models but the eval-only one")
     void allowedModelsPerRunType() {
         assertThat(ModelSelectionService.allowedModels(RunType.ASK))
                 .containsExactly(EvaluationModel.HAIKU, EvaluationModel.HAIKU_55, EvaluationModel.SONNET);
         assertThat(ModelSelectionService.allowedModels(RunType.ASK_READY))
                 .isEqualTo(ModelSelectionService.allowedModels(RunType.ASK));
-        assertThat(ModelSelectionService.allowedModels(RunType.BATCH_NEAR_TERM))
-                .isEqualTo(EvaluationModel.selectable());
-        assertThat(ModelSelectionService.allowedModels(RunType.BRIEFING_BEST_BET))
-                .isEqualTo(EvaluationModel.selectable());
+        List<EvaluationModel> production = List.of(EvaluationModel.HAIKU, EvaluationModel.HAIKU_55,
+                EvaluationModel.SONNET, EvaluationModel.SONNET_55, EvaluationModel.OPUS);
+        assertThat(ModelSelectionService.allowedModels(RunType.BATCH_NEAR_TERM)).isEqualTo(production);
+        assertThat(ModelSelectionService.allowedModels(RunType.BRIEFING_BEST_BET)).isEqualTo(production);
+        for (RunType runType : RunType.values()) {
+            assertThat(ModelSelectionService.allowedModels(runType))
+                    .as(runType.name()).doesNotContain(EvaluationModel.HAIKU_55_T);
+        }
     }
 }

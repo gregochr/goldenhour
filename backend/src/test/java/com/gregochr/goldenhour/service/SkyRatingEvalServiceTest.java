@@ -21,6 +21,7 @@ import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.repository.SkyRatingEvalModelExclusionRepository;
 import com.gregochr.goldenhour.repository.SkyRatingEvalResultRepository;
 import com.gregochr.goldenhour.repository.SkyRatingEvalRunRepository;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -340,6 +341,35 @@ class SkyRatingEvalServiceTest {
         assertThat(run.getCostMicroDollars()).isEqualTo((long) fixtures * RUNS * COST_PER_CALL);
         assertThat(run.getCompletedAt()).isNotNull();
         assertThat(run.getDurationMs()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("a Haiku 5.5 (thinking) run is scored, and priced, with the model on its run row")
+    void executeRunTakesTheModelFromTheRunRow() {
+        SkyRatingEvalRunEntity run = runningRun();
+        run.setModel(EvaluationModel.HAIKU_55_T);
+        TokenUsage usage = new TokenUsage(3_800, 180, 0, 0);
+        when(runRepository.findById(run.getId())).thenReturn(Optional.of(run));
+        List<AtmosphericData> fixtureData = SkyRatingEvalFixtures.ALL.stream()
+                .map(SkyRatingEvalFixtures::load).toList();
+        assertThat(fixtureData).doesNotHaveDuplicates();
+        for (AtmosphericData data : fixtureData) {
+            when(evaluationService.evaluateWithDetails(eq(data), eq(EvaluationModel.HAIKU_55_T), isNull()))
+                    .thenReturn(new EvaluationDetail(
+                            new SunsetEvaluation(3, 55, 60, "A controlled summary."),
+                            "prompt", "raw", 250L, usage));
+        }
+
+        service().executeRun(run.getId());
+
+        for (AtmosphericData data : fixtureData) {
+            verify(evaluationService, times(RUNS))
+                    .evaluateWithDetails(eq(data), eq(EvaluationModel.HAIKU_55_T), isNull());
+        }
+        verifyNoMoreInteractions(evaluationService);
+        int calls = fixtureData.size() * RUNS;
+        verify(costCalculator, times(calls)).calculateCostMicroDollars(
+                eq(EvaluationModel.HAIKU_55_T), eq(usage), eq(false));
     }
 
     @Test

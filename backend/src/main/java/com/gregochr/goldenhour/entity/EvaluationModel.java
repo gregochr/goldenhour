@@ -10,8 +10,8 @@ import java.util.Optional;
  * Identifies which evaluation path produced a {@code ForecastEvaluationEntity} row.
  *
  * <p>Constant order matters: {@code BatchResultProcessor.resolveEvaluationModel} returns the first
- * constant whose model id is contained in a response's model id, so a base model must precede its
- * extended-thinking variant.
+ * constant whose model id is contained in a response's model id, so a base model must precede any
+ * variant sharing its id (the extended-thinking variants, and {@code HAIKU_55_T}).
  *
  * <p>{@code HAIKU} rows carry a 1–5 {@code rating}; {@code SONNET} rows carry
  * {@code fierySkyPotential} and {@code goldenHourPotential} (0–100 each);
@@ -33,6 +33,19 @@ public enum EvaluationModel {
      */
     HAIKU_55("Haiku 5.5", "5.5", Model.CLAUDE_HAIKU_5_5, true, PricingTier.HAIKU_55,
             RequestStyle.LOW_EFFORT_NO_THINKING),
+
+    /**
+     * Claude Haiku 5.5 with its adaptive thinking left on, at medium effort — <b>eval-only</b>
+     * ({@link #isEvalOnly()}): the Sky Eval can score it, no run type can use it. It shares
+     * {@link #HAIKU_55}'s model id and price tier, so anything resolving a model from a response
+     * or an id ({@code resolveEvaluationModel}, {@link #fromModelId}) returns {@code HAIKU_55},
+     * which is declared first. Production use would therefore log these calls as
+     * {@code HAIKU_55}; that must be solved before it is ever selected
+     * ({@code docs/engineering/model-registry-plan.md}, Phase 2). The enum name is exactly
+     * 10 characters, the column limit described on {@link #SONNET_55}.
+     */
+    HAIKU_55_T("Haiku 5.5 (thinking)", "5.5", Model.CLAUDE_HAIKU_5_5, true, PricingTier.HAIKU_55,
+            RequestStyle.MEDIUM_EFFORT_ADAPTIVE),
 
     /** Claude Sonnet — higher accuracy, dual 0–100 score output. */
     SONNET("Sonnet 4.6", "4.6", Model.CLAUDE_SONNET_4_6, true, PricingTier.SONNET, RequestStyle.PLAIN),
@@ -119,15 +132,29 @@ public enum EvaluationModel {
     }
 
     /**
+     * Whether only the sky-rating eval may use this model. An eval-only model is
+     * {@link #isSelectable() selectable} (the Sky Eval offers and schedules it like any other) but
+     * {@code ModelSelectionService.allowedModels} leaves it out of every run type, so Run Config
+     * does not offer it and the API refuses it. A model is eval-only while its calls cannot be told
+     * apart from another constant's, which is the case when two share a model id.
+     *
+     * @return true only for {@link #HAIKU_55_T}
+     */
+    public boolean isEvalOnly() {
+        return this == HAIKU_55_T;
+    }
+
+    /**
      * The one list of platform models, in declaration order (family then version).
      *
      * <p>A new constant with {@code selectable} set gets, from that one declaration (its other
-     * arguments are required), a place on the Models screen, the weekly sky-rating eval (unless
-     * opted out) and the eval screen, its served label, its request shape and token ceiling
-     * ({@link RequestStyle}), an evaluation strategy, its price (a {@link PricingTier} whose rates
-     * already exist; a new price needs a new tier and rates in the cost configuration) and, in an
-     * existing local H2 file, a widened column. Ask keeps its own, narrower model list, and a
-     * model id the SDK has no constant for needs an SDK upgrade first.
+     * arguments are required), a place on the Models screen (unless {@link #isEvalOnly()
+     * eval-only}), the weekly sky-rating eval (unless opted out) and the eval screen, its served
+     * label, its request shape and token ceiling ({@link RequestStyle}), an evaluation strategy,
+     * its price (a {@link PricingTier} whose rates already exist; a new price needs a new tier and
+     * rates in the cost configuration) and, in an existing local H2 file, a widened column. Ask
+     * keeps its own, narrower model list, and a model id the SDK has no constant for needs an SDK
+     * upgrade first.
      *
      * <p>The frontend is not automatic. A test fails, naming the constant, until it has the same
      * label in {@code utils/modelLabels.js}, a colour and swatch in {@code utils/skyEval.js}, the
@@ -169,10 +196,10 @@ public enum EvaluationModel {
     }
 
     /**
-     * How a request for a model has to be shaped. The two low-effort styles differ on one rule, and
-     * the difference is deliberate. A model in either of them rejects a non-default temperature,
-     * top-p, top-k, a {@code budget_tokens} thinking config and an assistant prefill, and no path
-     * sends one.
+     * How a request for a model has to be shaped. The styles other than {@link #PLAIN} send an
+     * explicit effort and differ on whether thinking is left on. A model in any of them rejects a
+     * non-default temperature, top-p, top-k, a {@code budget_tokens} thinking config and an
+     * assistant prefill, and no path sends one.
      */
     public enum RequestStyle {
         /** No effort and no thinking setting: the request is exactly as the prompt builder built it. */
@@ -188,7 +215,21 @@ public enum EvaluationModel {
          * {@code thinking: disabled}. Thinking tokens count against {@code max_tokens}, so the
          * ceiling is larger.
          */
-        LOW_EFFORT_ADAPTIVE
+        LOW_EFFORT_ADAPTIVE,
+        /**
+         * Effort medium with thinking left at the model's adaptive default (no {@code thinking}
+         * field). Thinking tokens count against {@code max_tokens}, so the ceiling is larger.
+         */
+        MEDIUM_EFFORT_ADAPTIVE;
+
+        /**
+         * Whether a request of this style leaves the model thinking adaptively.
+         *
+         * @return true for the two adaptive styles
+         */
+        public boolean thinksAdaptively() {
+            return this == LOW_EFFORT_ADAPTIVE || this == MEDIUM_EFFORT_ADAPTIVE;
+        }
     }
 
     /**
@@ -239,13 +280,13 @@ public enum EvaluationModel {
      *
      * <p>Sonnet tends to produce chain-of-thought reasoning in its output, so it needs
      * a larger token budget to complete the full JSON schema. Haiku and Opus are terser.
-     * An adaptively thinking model ({@link RequestStyle#LOW_EFFORT_ADAPTIVE}) gets 4096, because
+     * An adaptively thinking model ({@link RequestStyle#thinksAdaptively()}) gets 4096, because
      * thinking tokens count against the limit.
      *
      * @return max output tokens
      */
     public int getMaxTokens() {
-        if (requestStyle == RequestStyle.LOW_EFFORT_ADAPTIVE) {
+        if (requestStyle.thinksAdaptively()) {
             return ADAPTIVE_THINKING_MAX_TOKENS;
         }
         return (this == SONNET || this == SONNET_ET) ? 1024 : 512;

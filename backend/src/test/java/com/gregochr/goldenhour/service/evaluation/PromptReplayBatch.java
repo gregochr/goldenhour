@@ -83,6 +83,8 @@ final class PromptReplayBatch {
     private static final double ONE_HOUR_WRITE_MULTIPLE = 2.0;
     private static final double FIVE_MINUTE_WRITE_MULTIPLE = 1.25;
     private static final double READ_MULTIPLE = 0.1;
+    /** Sonnet 5.5's cache reads are half the usual multiple of its input rate. */
+    private static final double SONNET_55_READ_MULTIPLE = 0.05;
     private static final double BATCH_MULTIPLE = 0.5;
     private static final double TOKENS_PER_MTOK = 1_000_000.0;
 
@@ -639,20 +641,25 @@ final class PromptReplayBatch {
 
     /**
      * Standard prices per model, from {@code cost.*} in {@code application-example.yml} (the cache
-     * rates there are fixed multiples of the input rate, applied in {@link #cost}).
+     * rates there are multiples of the input rate, applied in {@link #cost}).
      *
      * @param model the model
      * @return its standard input and output prices
      */
     static Price price(EvaluationModel model) {
         return switch (model) {
-            case HAIKU_55 -> new Price(0.10, 0.50);
+            case HAIKU_55, HAIKU_55_T -> new Price(0.10, 0.50);
             case HAIKU -> new Price(1.00, 5.00);
             case SONNET_55 -> new Price(2.00, 10.00);
             case SONNET, SONNET_ET -> new Price(3.00, 15.00);
             case OPUS, OPUS_ET -> new Price(5.00, 25.00);
             default -> throw new IllegalArgumentException("No price known for " + model);
         };
+    }
+
+    /** The cache-read price as a multiple of the model's input price. */
+    private static double readMultiple(EvaluationModel model) {
+        return model == EvaluationModel.SONNET_55 ? SONNET_55_READ_MULTIPLE : READ_MULTIPLE;
     }
 
     /**
@@ -670,7 +677,7 @@ final class PromptReplayBatch {
         double dollars = (usage.inputTokens() * p.input()
                 + oneHour * p.input() * ONE_HOUR_WRITE_MULTIPLE
                 + fiveMinute * p.input() * FIVE_MINUTE_WRITE_MULTIPLE
-                + usage.cacheReadInputTokens() * p.input() * READ_MULTIPLE
+                + usage.cacheReadInputTokens() * p.input() * readMultiple(model)
                 + usage.outputTokens() * p.output()) / TOKENS_PER_MTOK;
         return batch ? dollars * BATCH_MULTIPLE : dollars;
     }

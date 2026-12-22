@@ -1,11 +1,13 @@
 package com.gregochr.goldenhour.service.evaluation;
 
 import com.anthropic.models.messages.MessageCreateParams;
+import com.anthropic.models.messages.MessageParam;
 import com.anthropic.errors.AnthropicServiceException;
 import com.anthropic.models.messages.ContentBlock;
 import com.anthropic.models.messages.Message;
 import com.anthropic.models.messages.StopReason;
 import com.anthropic.models.messages.TextBlock;
+import com.anthropic.models.messages.TextBlockParam;
 import com.anthropic.models.messages.Usage;
 import com.anthropic.models.messages.batches.BatchCreateParams;
 import com.gregochr.goldenhour.TestAtmosphericData;
@@ -16,7 +18,9 @@ import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.RegionEntity;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.model.AtmosphericData;
+import com.gregochr.goldenhour.model.CacheDiagnostics;
 import com.gregochr.goldenhour.model.SpaceWeatherData;
+import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.service.JobRunService;
 import com.gregochr.goldenhour.service.aurora.ClaudeAuroraInterpreter;
 import com.gregochr.goldenhour.service.aurora.TriggerType;
@@ -797,6 +801,24 @@ class EvaluationServiceImplTest {
                 SPACE_WEATHER, TriggerType.REALTIME, null);
     }
 
+    /** Stubs the aurora user message for exactly the inputs on the task. */
+    private void stubAuroraUserMessage(EvaluationTask.Aurora task) {
+        when(claudeAuroraInterpreter.buildUserMessage(eq(task.alertLevel()), eq(task.viableLocations()),
+                eq(task.cloudByLocation()), eq(task.spaceWeather()), eq(task.triggerType()),
+                org.mockito.ArgumentMatchers.isNull()))
+                .thenReturn("user-message");
+    }
+
+    /** The one system block both aurora transports send. */
+    private static TextBlockParam auroraSystemBlock() {
+        return TextBlockParam.builder().text(ClaudeAuroraInterpreter.systemPrompt()).build();
+    }
+
+    /** The one user turn, carrying the text {@link #stubAuroraUserMessage} returns. */
+    private static MessageParam auroraUserTurn() {
+        return MessageParam.ofUser("user-message");
+    }
+
     private EvaluationTask.Forecast forecastTaskFor(EvaluationModel model) {
         LocationEntity loc = new LocationEntity();
         loc.setId(42L);
@@ -813,48 +835,52 @@ class EvaluationServiceImplTest {
         };
     }
 
-    /** Aurora answer budget for one location (256 + 110), plus the thinking allowance for 5.5. */
+    /** Aurora answer budget for one location (256 + 110), plus the thinking allowance for adaptive models. */
     private static long auroraCeiling(EvaluationModel model) {
-        return model == EvaluationModel.SONNET_55 ? 366 + 4096 : 366;
+        return model == EvaluationModel.SONNET_55 || model == EvaluationModel.HAIKU_55_T ? 366 + 4096 : 366;
     }
 
     @Test
-    @DisplayName("aurora batch request: literal model id, effort only for Sonnet 5.5, additive ceiling")
+    @DisplayName("aurora batch request: literal model id, effort only for the 5.5 models, additive ceiling")
     void submit_auroraRequestShape_perModel() {
         for (EvaluationModel model : List.of(EvaluationModel.HAIKU, EvaluationModel.SONNET,
-                EvaluationModel.SONNET_55, EvaluationModel.HAIKU_55)) {
+                EvaluationModel.SONNET_55, EvaluationModel.HAIKU_55, EvaluationModel.HAIKU_55_T)) {
             org.mockito.Mockito.clearInvocations(batchSubmissionService);
             EvaluationTask.Aurora task = auroraTaskFor(model);
-            when(claudeAuroraInterpreter.buildUserMessage(any(), any(), any(), any(), any(), any()))
-                    .thenReturn("user-message");
+            stubAuroraUserMessage(task);
             when(batchSubmissionService.submit(
-                    any(), eq(BatchType.AURORA), eq(BatchTriggerSource.SCHEDULED), anyString()))
+                    any(), eq(BatchType.AURORA), eq(BatchTriggerSource.SCHEDULED),
+                    eq("EvaluationService aurora (SCHEDULED)")))
                     .thenReturn(new BatchSubmitResult(888L, "msgbatch_aurora", 1));
 
             service.submit(List.of(task), BatchTriggerSource.SCHEDULED);
 
             ArgumentCaptor<List<BatchCreateParams.Request>> captor = ArgumentCaptor.forClass(List.class);
             verify(batchSubmissionService).submit(captor.capture(), eq(BatchType.AURORA),
-                    eq(BatchTriggerSource.SCHEDULED), anyString());
-            ModelRequestAssertions.assertBatch(captor.getValue().get(0).params(), model,
-                    auroraCeiling(model), Optional.empty());
+                    eq(BatchTriggerSource.SCHEDULED), eq("EvaluationService aurora (SCHEDULED)"));
+            assertThat(captor.getValue()).hasSize(1);
+            assertThat(captor.getValue().get(0).customId()).isEqualTo("au-MODERATE-2026-04-16");
+            BatchCreateParams.Request.Params params = captor.getValue().get(0).params();
+            ModelRequestAssertions.assertBatch(params, model, auroraCeiling(model), Optional.empty());
+            assertThat(params.system().orElseThrow().asTextBlockParams()).containsExactly(auroraSystemBlock());
+            assertThat(params.messages()).containsExactly(auroraUserTurn());
         }
     }
 
     @Test
-    @DisplayName("sync aurora request: literal model id, effort-only config for Sonnet 5.5, additive ceiling")
+    @DisplayName("sync aurora request: literal model id, effort-only config for the 5.5 models, additive ceiling")
     void evaluateNow_auroraRequestShape_perModel() {
         for (EvaluationModel model : List.of(EvaluationModel.HAIKU, EvaluationModel.SONNET,
-                EvaluationModel.SONNET_55, EvaluationModel.HAIKU_55)) {
+                EvaluationModel.SONNET_55, EvaluationModel.HAIKU_55, EvaluationModel.HAIKU_55_T)) {
             org.mockito.Mockito.clearInvocations(anthropicApiClient);
             EvaluationTask.Aurora task = auroraTaskFor(model);
-            when(claudeAuroraInterpreter.buildUserMessage(any(), any(), any(), any(), any(), any()))
-                    .thenReturn("user-message");
+            stubAuroraUserMessage(task);
             when(anthropicApiClient.createMessage(any(MessageCreateParams.class)))
                     .thenReturn(ModelRequestAssertions.message(
                             List.of(ModelRequestAssertions.text(AURORA_JSON)), StopReason.END_TURN));
+            ResultContext context = ResultContext.forSync(null, BatchTriggerSource.SCHEDULED);
             when(auroraResultHandler.handleSyncResult(eq(task), any(ClaudeSyncOutcome.class),
-                    any(ResultContext.class))).thenReturn(new EvaluationResult.Errored("x", "x"));
+                    eq(context))).thenReturn(new EvaluationResult.Errored("x", "x"));
 
             service.evaluateNow(task, BatchTriggerSource.SCHEDULED);
 
@@ -862,6 +888,15 @@ class EvaluationServiceImplTest {
             verify(anthropicApiClient).createMessage(captor.capture());
             ModelRequestAssertions.assertMessage(captor.getValue(), model, auroraCeiling(model),
                     Optional.empty());
+            assertThat(captor.getValue().system().orElseThrow().asTextBlockParams())
+                    .containsExactly(auroraSystemBlock());
+            assertThat(captor.getValue().messages()).containsExactly(auroraUserTurn());
+            // The outcome is only partly knowable (duration is timed), so the rest is compared whole.
+            ArgumentCaptor<ClaudeSyncOutcome> outcome = ArgumentCaptor.forClass(ClaudeSyncOutcome.class);
+            verify(auroraResultHandler).handleSyncResult(eq(task), outcome.capture(), eq(context));
+            assertThat(outcome.getValue()).usingRecursiveComparison().ignoringFields("durationMs")
+                    .isEqualTo(ClaudeSyncOutcome.success(AURORA_JSON, new TokenUsage(10, 20, 0, 0),
+                            model, 0, CacheDiagnostics.EMPTY));
         }
     }
 
