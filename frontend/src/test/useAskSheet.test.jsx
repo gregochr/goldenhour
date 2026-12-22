@@ -27,6 +27,20 @@ function renderSheet(initial = {}) {
   );
 }
 
+/** A hook whose sheet the reader has opened, on the phone bar. */
+function renderOpened() {
+  const hook = renderSheet();
+  act(() => hook.result.current.openAskSheet());
+  return hook;
+}
+
+/** Presses open and asserts that nothing happened, the typeahead included. */
+function expectRefused(result) {
+  act(() => result.current.openAskSheet());
+  expect(result.current.askSheetOpen).toBe(false);
+  expect(startAskTypeahead).not.toHaveBeenCalled();
+}
+
 beforeEach(() => {
   document.body.innerHTML = '';
   shell = document.body.appendChild(document.createElement('div'));
@@ -44,22 +58,19 @@ describe('useAskSheet', () => {
   });
 
   it('opens, starting the typeahead once, and latches the sheet as loaded', () => {
-    const { result } = renderSheet();
-    act(() => result.current.openAskSheet());
+    const { result } = renderOpened();
     expect(result.current).toMatchObject({ askSheetShown: true, askSheetLoaded: true });
     expect(startAskTypeahead).toHaveBeenCalledTimes(1);
   });
 
   it('stays loaded when it is closed, so a close is not an unmount', () => {
-    const { result } = renderSheet();
-    act(() => result.current.openAskSheet());
+    const { result } = renderOpened();
     act(() => result.current.closeAskSheet());
     expect(result.current).toMatchObject({ askSheetOpen: false, askSheetShown: false, askSheetLoaded: true });
   });
 
   it('lets go of both the intent and the latch in the render the entry goes', () => {
-    const { result, rerender } = renderSheet();
-    act(() => result.current.openAskSheet());
+    const { result, rerender } = renderOpened();
 
     rerender({ askEntry: null, askLocked: false });
     expect(result.current).toMatchObject({ askSheetOpen: false, askSheetShown: false, askSheetLoaded: false });
@@ -69,25 +80,20 @@ describe('useAskSheet', () => {
   });
 
   it('is kept when one entry replaces another', () => {
-    const { result, rerender } = renderSheet();
-    act(() => result.current.openAskSheet());
+    const { result, rerender } = renderOpened();
     rerender({ askEntry: 'field', askLocked: false });
     expect(result.current).toMatchObject({ askSheetShown: true, askSheetLoaded: true });
   });
 
   it('refuses a locked reader, and starts no typeahead', () => {
     const { result } = renderSheet({ askLocked: true });
-    act(() => result.current.openAskSheet());
-    expect(result.current.askSheetOpen).toBe(false);
-    expect(startAskTypeahead).not.toHaveBeenCalled();
+    expectRefused(result);
   });
 
   it('refuses over a dialog outside the shell, and starts no typeahead', () => {
     const foreign = document.body.appendChild(document.createElement('div'));
     foreign.setAttribute('role', 'dialog');
     const { result } = renderSheet();
-    act(() => result.current.openAskSheet());
-    expect(result.current.askSheetOpen).toBe(false);
-    expect(startAskTypeahead).not.toHaveBeenCalled();
+    expectRefused(result);
   });
 });
