@@ -629,6 +629,25 @@ describe('App — the banner block and the pane elements it hands the shell (she
     expect(ShellStub.lastProps.mapPane).toBeNull();
   });
 
+  it('withholds the map door from a stale night even while stored aurora scores exist, when there is no forecast', async () => {
+    const { getAuroraLocations } = await import('../api/auroraApi.js');
+    getAuroraLocations.mockImplementation(() => Promise.resolve([
+      { location: { id: 7, name: 'Bamburgh', lat: 55.608, lon: -1.719 }, stars: 4 },
+    ]));
+    try {
+      fetchForecasts.mockResolvedValue([]);
+      getAuroraStatus.mockResolvedValue(alert({ currentNightEndsAt: '2020-01-01T05:00:00Z' }));
+      renderApp();
+      const banner = await screen.findByTestId('aurora-banner');
+      await act(async () => { await Promise.resolve(); });
+
+      expect(banner).toHaveAttribute('data-actionable', 'false');
+      expect(screen.queryByTestId('aurora-banner-cta')).toBeNull();
+    } finally {
+      getAuroraLocations.mockImplementation(() => Promise.resolve([]));
+    }
+  });
+
   it('keeps the banner block to one banners box holding the aurora banner then the sighting slot, for a Pro reader live', async () => {
     await mounted();
 
