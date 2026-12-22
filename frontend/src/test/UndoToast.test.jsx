@@ -205,10 +205,10 @@ describe('UndoToast', () => {
     expect(toast).toHaveClass('bottom-6', 'max-w-[calc(100vw-2rem)]');
   });
 
-  it('sits above a phone safe area on a phone, and takes no Escape', () => {
+  it('sits above the Ask bar line and the safe area on a phone, and takes no Escape', () => {
     mockIsMobile = true;
     setup({ id: 6, message: 'Added.', onUndo: vi.fn() });
-    expect(screen.getByTestId('undo-toast').className).toContain('bottom-[max(1.5rem,var(--safe-b))]');
+    expect(screen.getByTestId('undo-toast').className).toContain('bottom-[calc(10px+var(--safe-b)+48px+8px)]');
     const onKey = vi.fn();
     document.addEventListener('keydown', onKey);
     fireEvent.keyDown(screen.getByTestId('undo-toast'), { key: 'Escape' });

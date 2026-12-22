@@ -24,6 +24,10 @@ import CloseButton from '../shared/CloseButton.jsx';
  * the screen only and a short sentence wraps. {@code w-max} sizes it to its sentence instead, still capped at the
  * viewport less 2rem; the buttons never shrink, so a long name wraps in the sentence. Desktop and tablet are unchanged.
  *
+ * <p><b>Height on a phone.</b> It sits on the line just above the Ask bar ({@code .wf-ask-bar}: 10px + the safe area
+ * + 48px, then an 8px gap), so it no longer covers the bar, and it has more room over a browser's bottom toolbar.
+ * Why a real iPhone's Safari toolbar covered it at the old height has not been established.
+ *
  * @param {object} props
  * @param {?{id: number, message: string, onUndo: ?function, returnTo: ?(Element|function)}} props.toast what to show, or null
  * @param {function(): void} props.onDismiss closes it
@@ -62,7 +66,7 @@ export default function UndoToast({ toast, onDismiss, onPause, onResume }) {
     // The wrapper only listens, so the pause is the same for a mouse and a keyboard reader.
     <div
       className={`fixed left-1/2 z-[10001] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-lg border border-line bg-chip px-4 py-2 text-sm text-ink shadow-lg ${
-        isMobile ? 'w-max bottom-[max(1.5rem,var(--safe-b))]' : 'bottom-6'
+        isMobile ? 'w-max bottom-[calc(10px+var(--safe-b)+48px+8px)]' : 'bottom-6'
       } ${toast ? '' : 'pointer-events-none opacity-0'}`}
       data-testid={toast ? 'undo-toast' : 'undo-toast-idle'}
       onMouseEnter={() => sync('hover', true)}
