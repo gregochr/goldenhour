@@ -834,6 +834,15 @@ describe('a frame with no box', () => {
     invalidate: vi.spyOn(testMap, 'invalidateSize'),
   });
 
+  /** An answer fitted, then a frame resize whose settle timer is still waiting. */
+  const settling = () => {
+    vi.useFakeTimers();
+    const { fit } = spies();
+    const { rerender } = render(controller());
+    act(() => { testMap.fire('resize'); });
+    return { fit, rerender };
+  };
+
   it('is not flown, however active the controller is told it is', () => {
     const { fly, invalidate } = spies();
     setBox(0, 0);
@@ -886,10 +895,7 @@ describe('a frame with no box', () => {
   });
 
   it('owes the re-apply whose settle timer ran out on it, until the map is shown', () => {
-    vi.useFakeTimers();
-    const { fit } = spies();
-    const { rerender } = render(controller());
-    act(() => { testMap.fire('resize'); });
+    const { fit, rerender } = settling();
     setBox(0, 0);
     act(() => { vi.advanceTimersByTime(SETTLE_REFIT_MS); });
     expect(fit).not.toHaveBeenCalled();
@@ -902,10 +908,7 @@ describe('a frame with no box', () => {
   });
 
   it('owes the re-apply whose settle timer the hold cancelled', () => {
-    vi.useFakeTimers();
-    const { fit } = spies();
-    const { rerender } = render(controller());
-    act(() => { testMap.fire('resize'); });
+    const { fit, rerender } = settling();
 
     rerender(controller({ active: false }));
     act(() => { vi.advanceTimersByTime(SETTLE_REFIT_MS); });
@@ -916,10 +919,7 @@ describe('a frame with no box', () => {
   });
 
   it('owes nothing once a newer answer has been fitted', () => {
-    vi.useFakeTimers();
-    const { fit } = spies();
-    const { rerender } = render(controller());
-    act(() => { testMap.fire('resize'); });
+    const { fit, rerender } = settling();
 
     rerender(controller({ active: false }));
     rerender(controller({ answerId: 2 }));
