@@ -53,6 +53,8 @@ import useMapLoadRoute from '../hooks/useMapLoadRoute.js';
 import useMapViewState from '../hooks/useMapViewState.js';
 import useAskUpsell from '../hooks/useAskUpsell.js';
 import useAskSheet from '../hooks/useAskSheet.js';
+import useAskDock from '../hooks/useAskDock.js';
+import useAskSlashKey from '../hooks/useAskSlashKey.js';
 import useShellDerivations from '../hooks/useShellDerivations.js';
 import { formatMapRoute } from '../utils/mapRoute.js';
 import { areaMapWindow } from '../utils/areaFind.js';
@@ -63,7 +65,7 @@ import {
 } from '../utils/askEntry.js';
 import { isFindKey, isTypingTarget } from '../utils/findKey.js';
 import useAskSurface from '../hooks/useAskSurface.js';
-import { AskPlaceSlotContext, useAskPlaceSlotOffer } from '../context/AskPlaceSlotContext.jsx';
+import { AskPlaceSlotContext } from '../context/AskPlaceSlotContext.jsx';
 import useAreaFind from '../hooks/useAreaFind.js';
 import { useFavourites } from '../context/FavouritesContext.jsx';
 import YourPlacesRow from './YourPlacesRow.jsx';
@@ -293,17 +295,6 @@ export default function WindowFirstShell({
    * {@code AskContext}, which holds the conversation and nothing about a surface.
    */
   const [askSheetOpen, setAskSheetOpen] = useState(false);
-  /**
-   * Whether Ask PhotoCast's DOCK is open (F2) — its own state, deliberately not a value of
-   * {@code askSheetOpen}/{@code askEntry}. {@code askSheetShown} drives the app container's {@code inert}, and
-   * the dock is not modal: folding it in would make the dock inert itself and the page beside it dead.
-   *
-   * <p>Not on {@link closeShellLayers}' list either, and that is the point of a dock: it survives a move
-   * between the screen and the map view (the conversation chips and suggestions follow the view). It goes
-   * when nothing can draw it any more — Operations, a band below 1024px, Ask switched off — through the
-   * same render-time release {@code askSheetOpen} uses.
-   */
-  const [askDockOpen, setAskDockOpen] = useState(false);
   /** The Ask bar or field that is on screen, where closing the sheet or the dock returns focus. */
   const askTriggerRef = useRef(null);
   /**
@@ -762,38 +753,13 @@ export default function WindowFirstShell({
   } = useAskSheet({
     askSheetOpen, setAskSheetOpen, askEntry, askLocked, shellRef,
   });
-  // The dock's twin: Operations, a window narrowed below 1024px and Ask switched off all take away what
-  // the dock hangs from, and a state left true would bring it back unasked the next time one exists.
-  // A tab switch between Plan, Coming up and Map is NOT one of them — see `askDockOpen`.
-  if (askDockOpen && !askDockEntry) setAskDockOpen(false);
-  /**
-   * The docked guide (G2, presentation 1) takes the Ask dock's slot, so the two are exclusive both
-   * ways: while the guide is docked the dock is HIDDEN, not closed ({@code askDockOpen} is the
-   * remembered {@code dockWasOpen}), and closing the guide brings it back. Opening the dock closes the
-   * guide ({@code openAskDock}). On Operations there is no docked row, so the guide is not shown there
-   * (GuideProvider closes it on entering the tab).
-   */
-  const guideDockShown = guide.open && guide.presentation === 'docked' && askDocked && !operationsShown;
-  const askDockShown = askDockOpen && askDockEntry && !guideDockShown;
-  /**
-   * What the dock offers the Map's place panel (map-place-panel-plan.md K5): the slot a selected place stacks in, and the
-   * doors between them. The panel stacks only while the dock is on screen; the docked guide, which takes the dock's
-   * column, sends it back to the map's edge.
-   */
-  const askPlaceSlot = useAskPlaceSlotOffer({ dockShown: askDockShown, band: askSurface });
-  // The dock returns, after the docked guide closed, WITHOUT stealing focus from the guide's door: the
-  // reader asked to leave the guide, not to type. (A door that lived in the dock is gone with it; that
-  // case, and the dock-field press that closed the guide, keep the dock's usual focus on its field.)
-  // During render, with this component's own setters, like the releases above.
-  const [seenGuideDock, setSeenGuideDock] = useState(false);
-  const [dockQuiet, setDockQuiet] = useState(false);
-  if (guideDockShown !== seenGuideDock) {
-    setSeenGuideDock(guideDockShown);
-    setDockQuiet(!guideDockShown && askDockOpen && askDockEntry
-      && guide.lastClose.restoreFocus && !guide.lastClose.doorInDock);
-  } else if (dockQuiet && !askDockShown) {
-    setDockQuiet(false);
-  }
+  // The dock's state, release, offer to the Map and quiet return (shell-app-split-plan.md W9c). `openAskDock` and
+  // `closeAskDock` stay below: they read `askRestoreFallback`.
+  const {
+    guideDockShown, askDockShown, dockQuiet, askPlaceSlot, setAskDockOpen,
+  } = useAskDock({
+    askDockEntry, askDocked, operationsShown, guide, askSurface,
+  });
   /** One flag for the layout: either docked occupant makes the shell root a row. */
   const dockedRow = askDockShown || guideDockShown;
   /** Where the dock column begins, so the map view ends there and leaves the dock beside it, interactive (D12). */
@@ -1108,6 +1074,8 @@ export default function WindowFirstShell({
       startAskTypeahead();
       setAskDockOpen(true);
     }
+    // `setAskDockOpen` is `useAskDock`'s state setter, stable for the shell's life, which the lint cannot see.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [askDockShown, askLocked, guideDockShown, guide, askPlaceSlot.backRef]);
   /**
    * The ✕ and Escape inside the dock: CLOSE, keep the conversation, and put focus on the field.
@@ -1324,46 +1292,10 @@ export default function WindowFirstShell({
       focus: { kind: 'names', focusNames: names },
     });
   };
-  /**
-   * {@code /} moves to Ask — at 1024px and up, on Plan, Coming up and the Map (plan §6 Q1, decided).
-   * It opens the dock when it is closed and puts the cursor in its question field when it is open.
-   * It used to open Plan search; search is now reached through the masthead's ⌕ and the origin button
-   * ONLY, and below 1024px {@code /} does nothing (the sheet is the surface there, and it has no key).
-   *
-   * <p>Guarded the way the search shortcut was, because the reasons did not change: a bare global
-   * {@code /} listener is a well-known way to make a page hostile. It is ignored while the reader is in
-   * a field (input, textarea, select, or anything {@code contenteditable} — the settings modal is a
-   * sibling in {@code AppOverlays}); when a modifier is held, so browser and OS shortcuts are untouched (Shift
-   * is NOT refused: on a German layout {@code /} is Shift+7); and while anything is over the shell —
-   * any of its own dialogs, the sheets included, search, settings, a dialog this shell does not
-   * own, or a dead backend. {@code askKeyRefused} is every one of the shell's own PLUS the lock (a LITE reader's
-   * field is a live door to the upsell, and the key must not open a sales popover or swallow the browser's
-   * quick-find), and it contains the flag that disables the field ({@code askBlocked}), so the key can never
-   * be live where the control beside it is not.
-   *
-   * <p>⚠️ <b>A sheet refuses it.</b> Search is anchored to the masthead, a surface a sheet is drawn over, and the dock
-   * is a column beside the page that a sheet's scrim covers. Opening it under an {@code aria-modal}
-   * dialog would put a live control where the sheet says nothing is, so the sheet stays.
-   */
-  useEffect(() => {
-    if (!askDockEntry) return undefined;
-    const onKeyDown = (event) => {
-      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
-      if (askKeyRefused) return;
-      // ⚠️ A dialog this shell does not own still refuses, which is a DIFFERENT question from the flag
-      // above: `UserSettingsModal` and the postcode prompt are siblings of the shell (`AppOverlays`), invisible to
-      // its state. Containment answers it — see `foreignDialogOpen`.
-      if (foreignDialogOpen(shellRef.current)) return;
-      const el = event.target;
-      const tag = el?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el?.isContentEditable) return;
-      event.preventDefault();
-      // Past every refusal, `/` means exactly what the field's press means.
-      openAskDock();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [askDockEntry, askKeyRefused, openAskDock]);
+  // `/` opens or focuses the dock. Here, after Find's key listener and `openAskDock`.
+  useAskSlashKey({
+    askDockEntry, askKeyRefused, shellRef, openAskDock,
+  });
 
   const { conflict, applyConflictAction, lensPast } = useShellLensPlan({
     windowCards, origin, reachLens, ratingLens, reachMeasured, weekNode, isMobile, shellRef,
