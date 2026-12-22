@@ -56,6 +56,6 @@ class SnowTopsHotTopicStrategyNullLocationTest {
 
         assertThat(topics).hasSize(1);
         assertThat(topics.get(0).regions()).containsExactly("The Lake District");
-        assertThat(topics.get(0).facts()).extracting(f -> f.value()).containsExactly("Helvellyn white");
+        assertThat(topics.get(0).facts()).extracting(f -> f.value()).containsExactly("Helvellyn");
     }
 }

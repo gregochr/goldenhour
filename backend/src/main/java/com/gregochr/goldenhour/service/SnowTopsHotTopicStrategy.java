@@ -198,7 +198,7 @@ public class SnowTopsHotTopicStrategy implements HotTopicStrategy {
         return new HotTopic("SNOW_TOPS", LABEL, detail, date, PRIORITY, null,
                 new ArrayList<>(regions), description, null)
                 .withLocations(new ArrayList<>(names))
-                .withScience(List.of(HotTopicFact.metric(null, commonestSummit(ringed).name() + " white")),
+                .withScience(List.of(HotTopicFact.metric(null, commonestSummit(ringed).name())),
                         TOPS_NOTE);
     }
 
