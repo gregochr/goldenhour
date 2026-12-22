@@ -82,8 +82,10 @@ function spanOf(entry, tide) {
 }
 
 /**
- * Whether a stored watch is this served entry: the same type family (a tide matches either tide type, and an entry that
- * merges a tide into a supermoon still counts as holding it) with overlapping dates. A tide watch covers
+ * Whether a stored watch is this served entry. An entry whose own key ({@link watchKeyOf}) is the stored key always
+ * matches: it is what the reader pressed, and a merged entry may serve no days for its tide to be judged by. Otherwise:
+ * the same type family (a tide matches either tide type, and an entry that merges a tide into a supermoon still counts
+ * as holding it) with overlapping dates. A tide watch covers
  * {@link TIDE_DRIFT_DAYS} either side of its start; every other type matches when the entry covers the watched day.
  *
  * @param {string} key the stored watch
@@ -93,6 +95,7 @@ function spanOf(entry, tide) {
 export function entryMatchesWatch(key, entry) {
   const watch = parseWatchKey(key);
   if (!watch || !entry || entry.warning) return false;
+  if (watchKeyOf(entry) === key) return true;
   const tide = TIDE_FAMILY.includes(watch.type);
   if (!holdsType(entry, tide ? TIDE_FAMILY : [watch.type])) return false;
   const span = spanOf(entry, tide);
@@ -289,9 +292,11 @@ function resolveWatches({ dates, entries, windows, hotTopics, todayStr }) {
     const entry = matchWatchToEntry(key, entries);
     const watch = parseWatchKey(key);
     if (!entry || !watch) continue;
+    // No span (a merged tide entry with no served days, matched by its own key): no window to plan, but the entry is
+    // still watched, so a topic lane that carries it keeps the mark. Its end is then the entry's own.
     const span = spanOf(entry, TIDE_FAMILY.includes(watch.type));
-    if (!span || span.last < todayStr) continue;
-    const plan = planFor(entry, watch, windows ?? [], hotTopics);
+    if ((span?.last ?? entry.endDate) < todayStr) continue;
+    const plan = span ? planFor(entry, watch, windows ?? [], hotTopics) : null;
     // One result per entry, whichever keys name it: the first key, unless it has no plan and a later one does.
     const held = byEntry.get(entry.id);
     if (!held || (!held.plan && plan)) byEntry.set(entry.id, { key, entry, span, plan });

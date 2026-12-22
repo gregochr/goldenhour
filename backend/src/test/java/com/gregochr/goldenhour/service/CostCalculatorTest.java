@@ -59,17 +59,29 @@ class CostCalculatorTest {
         // Input: 1000 * 2.00 = 2000
         // Output: 100 * 10.00 = 1000
         // Cache write (5m): 500 * 2.50 = 1250
-        // Cache read: 200 * 0.20 = 40
-        // Total: 4290
-        assertThat(cost).isEqualTo(4290);
+        // Cache read: 200 * 0.10 = 20
+        // Total: 4270
+        assertThat(cost).isEqualTo(4270);
     }
 
     @Test
-    @DisplayName("calculateCostMicroDollars() for Sonnet 5.5 via batch: half of 4290 = 2145")
+    @DisplayName("calculateCostMicroDollars() for Sonnet 5.5 via batch: half of 4270 = 2135")
     void calculateCostMicroDollars_sonnet55_batch() {
         TokenUsage usage = new TokenUsage(1000, 100, 500, 200);
         long cost = calculator().calculateCostMicroDollars(EvaluationModel.SONNET_55, usage, true);
-        assertThat(cost).isEqualTo(2145);
+        assertThat(cost).isEqualTo(2135);
+    }
+
+    @Test
+    @DisplayName("Sonnet 5.5 cache reads are $0.10 per million tokens, by default and in the example config")
+    void sonnet55_cacheReadRate() throws java.io.IOException {
+        assertThat(new com.gregochr.goldenhour.config.CostProperties().getSonnet55CacheReadUsdPerMtok())
+                .isEqualTo(0.10);
+        assertThat(java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/resources/application-example.yml")))
+                .containsPattern("sonnet55-cache-read-usd-per-mtok: 0\\.10\\b");
+        assertThat(calculator().calculateCostMicroDollars(EvaluationModel.SONNET_55,
+                new TokenUsage(0, 0, 0, 1_000_000))).isEqualTo(100_000);
     }
 
     @Test

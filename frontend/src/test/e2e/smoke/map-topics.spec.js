@@ -1,4 +1,5 @@
 import { test, expect, loginAndWaitForForecast, openMapView } from './fixture.js';
+import { injectTopics } from './topic-helpers.js';
 
 /**
  * Fell F5j T3 (docs/engineering/map-topics-back-plan.md): the hot-topic chips are back on the map, and several can be on
@@ -8,34 +9,6 @@ import { test, expect, loginAndWaitForForecast, openMapView } from './fixture.js
  * never scrolls sideways. At 390 the column's computed `flex-direction` is `column` and it sits at the right edge, which
  * jsdom cannot show (it does not evaluate the media query or the layout).
  */
-const REGIONS = ['Northumberland Coast', 'Lake District', 'Yorkshire Dales'];
-const MIST_PLACES = ['Blencathra', 'Haweswater', 'Cheviot Edge'];
-const SNOW_PLACES = ['Blencathra', 'Coniston Old Man', 'Ingleborough'];
-
-/** A served place-marking topic on one window. */
-function topic(type, label, date, eventType, locationNames) {
-  return {
-    type, label, date, eventType, regions: REGIONS, locationNames, priority: 3, filterAction: null,
-    description: label, glance: { value: null, badge: null, weather: false },
-  };
-}
-
-/** Adds MIST and SNOW_FRESH to every sunrise and sunset the briefing serves. */
-async function injectTopics(page) {
-  await page.route(/\/api\/briefing(\?.*)?$/, async (route) => {
-    const res = await route.fetch();
-    const json = await res.json();
-    const topics = [];
-    for (const day of json.days) {
-      for (const eventType of ['SUNRISE', 'SUNSET']) {
-        topics.push(topic('MIST', 'Mist', day.date, eventType, MIST_PLACES));
-        topics.push(topic('SNOW_FRESH', 'Fresh snow', day.date, eventType, SNOW_PLACES));
-      }
-    }
-    await route.fulfill({ response: res, json: { ...json, hotTopics: topics } });
-  });
-}
-
 /** Switches both topics on and checks they both stay on, and the page does not widen. */
 async function pressBoth(page, W) {
   const mist = page.getByTestId('wf-topic-chip-MIST');

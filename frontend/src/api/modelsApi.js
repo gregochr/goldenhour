@@ -7,6 +7,7 @@ import apiClient from './axiosClient.js';
  * `costProfiles` is keyed by run type and is empty when the figures could not be computed;
  * `allowedByRunType` lists the models of a run type whose choice is narrower than `available` (the two
  * Ask run types); a run type missing from it accepts every available model.
+ * `available` also holds eval-only models (for the Sky Eval screens) that no run type accepts.
  * `gbpPerUsd` is absent when no job run has recorded an exchange rate.
  *
  * @returns {Promise<{

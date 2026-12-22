@@ -5,12 +5,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Proves V213 against a real Postgres (Flyway runs every migration in {@link IntegrationTestBase}): the
- * {@code sky_rating_eval_model_exclusion} opt-out table exists, starts empty (so every selectable model is
- * scheduled by default), and is keyed by model.
+ * {@code sky_rating_eval_model_exclusion} opt-out table exists, holds only the rows later migrations seed
+ * (V237: {@code HAIKU_55_T}), so every other selectable model is scheduled by default, and is keyed by model.
  *
  * <p>CI-only: it needs the Postgres Testcontainer, and there is no Docker on the development machine (see
  * CLAUDE.md), so the migration is proven before merge only by CI's Backend job.
@@ -21,15 +23,15 @@ class EvalModelExclusionMigrationTest extends IntegrationTestBase {
     private JdbcTemplate jdbc;
 
     @Test
-    @DisplayName("the exclusion table exists and starts empty")
-    void tableExistsAndIsEmpty() {
+    @DisplayName("the exclusion table exists and holds only the seeded opt-out")
+    void tableExistsWithOnlyTheSeededRow() {
         String regclass = jdbc.queryForObject(
                 "SELECT to_regclass('sky_rating_eval_model_exclusion')::text", String.class);
-        Integer rows = jdbc.queryForObject(
-                "SELECT count(*) FROM sky_rating_eval_model_exclusion", Integer.class);
+        List<String> rows = jdbc.queryForList(
+                "SELECT model FROM sky_rating_eval_model_exclusion ORDER BY model", String.class);
 
         assertThat(regclass).isEqualTo("sky_rating_eval_model_exclusion");
-        assertThat(rows).isZero();
+        assertThat(rows).containsExactly("HAIKU_55_T");
     }
 
     @Test

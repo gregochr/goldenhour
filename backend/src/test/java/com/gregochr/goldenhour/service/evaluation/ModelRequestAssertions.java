@@ -35,9 +35,10 @@ final class ModelRequestAssertions {
             EvaluationModel.HAIKU, "claude-haiku-4-5-20251001",
             EvaluationModel.SONNET, "claude-sonnet-4-6",
             EvaluationModel.SONNET_55, "claude-sonnet-5-5",
-            EvaluationModel.HAIKU_55, "claude-haiku-5-5");
+            EvaluationModel.HAIKU_55, "claude-haiku-5-5",
+            EvaluationModel.HAIKU_55_T, "claude-haiku-5-5");
 
-    /** The thinking allowance added to an answer budget for Sonnet 5.5. */
+    /** The thinking allowance added to an answer budget for an adaptively thinking model. */
     static final int THINKING_ALLOWANCE = 4096;
 
     private ModelRequestAssertions() {
@@ -45,8 +46,9 @@ final class ModelRequestAssertions {
 
     /**
      * Asserts a message request: model id, token ceiling, effort and the absence of every
-     * parameter the 5.5 models reject. For the 5.5 models the output config carries effort LOW (and the
-     * given format when there is one); for any other model there is no effort, and the output
+     * parameter the 5.5 models reject. For the 5.5 models the output config carries effort LOW, MEDIUM
+     * for {@code HAIKU_55_T} (and the given format when there is one); for any other model there is no
+     * effort, and the output
      * config is exactly the format (or absent when there is none).
      */
     static void assertMessage(MessageCreateParams params, EvaluationModel model, long maxTokens,
@@ -82,9 +84,11 @@ final class ModelRequestAssertions {
 
     private static void assertOutputConfig(Optional<OutputConfig> actual, EvaluationModel model,
             Optional<JsonOutputFormat> expectedFormat) {
-        if (model == EvaluationModel.SONNET_55 || model == EvaluationModel.HAIKU_55) {
+        if (model == EvaluationModel.SONNET_55 || model == EvaluationModel.HAIKU_55
+                || model == EvaluationModel.HAIKU_55_T) {
             assertThat(actual).isPresent();
-            assertThat(actual.get().effort()).contains(OutputConfig.Effort.LOW);
+            assertThat(actual.get().effort()).contains(model == EvaluationModel.HAIKU_55_T
+                    ? OutputConfig.Effort.MEDIUM : OutputConfig.Effort.LOW);
             assertThat(actual.get().format()).isEqualTo(expectedFormat);
         } else if (expectedFormat.isPresent()) {
             assertThat(actual).isPresent();

@@ -479,16 +479,29 @@ class PromptReplayBatchTest {
     }
 
     @Test
-    @DisplayName("batch prices are half of standard; cache reads a tenth, 1-hour writes 2x, 5-minute writes 1.25x")
+    @DisplayName("batch is half of standard; Sonnet 5.5 cache reads a twentieth, 1h writes 2x, 5m writes 1.25x")
     void cost_isHalfOfStandard() {
         TokenUsage usage = new TokenUsage(1_000_000, 1_000_000, 2_000_000, 1_000_000, 1_000_000);
 
         double standard = PromptReplayBatch.cost(MODEL, usage, false);
         double batch = PromptReplayBatch.cost(MODEL, usage, true);
 
-        // sonnet55: 2.00 in, 10.00 out; 1h write 4.00 (1M), 5m write 2.50 (the other 1M), read 0.20
-        assertThat(standard).isEqualTo(2.00 + 10.00 + 4.00 + 2.50 + 0.20, org.assertj.core.data.Offset.offset(1e-9));
+        // sonnet55: 2.00 in, 10.00 out; 1h write 4.00 (1M), 5m write 2.50 (the other 1M), read 0.10
+        assertThat(standard).isEqualTo(2.00 + 10.00 + 4.00 + 2.50 + 0.10, org.assertj.core.data.Offset.offset(1e-9));
         assertThat(batch).isEqualTo(standard / 2, org.assertj.core.data.Offset.offset(1e-9));
+    }
+
+    @Test
+    @DisplayName("every model other than Sonnet 5.5 reads its cache at a tenth of its input price")
+    void cost_cacheReadMultipleOfTheOtherModels() {
+        TokenUsage reads = new TokenUsage(0, 0, 0, 1_000_000);
+
+        assertThat(PromptReplayBatch.cost(EvaluationModel.SONNET, reads, false))
+                .isEqualTo(0.30, org.assertj.core.data.Offset.offset(1e-9));
+        assertThat(PromptReplayBatch.cost(EvaluationModel.HAIKU, reads, false))
+                .isEqualTo(0.10, org.assertj.core.data.Offset.offset(1e-9));
+        assertThat(PromptReplayBatch.cost(EvaluationModel.HAIKU_55_T, reads, false))
+                .isEqualTo(0.01, org.assertj.core.data.Offset.offset(1e-9));
     }
 
     // ------------------------------------------------------------------------------------------
