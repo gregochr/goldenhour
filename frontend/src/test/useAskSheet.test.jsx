@@ -63,6 +63,12 @@ describe('useAskSheet', () => {
     expect(startAskTypeahead).toHaveBeenCalledTimes(1);
   });
 
+  it('starts no second typeahead for a sheet that is already open', () => {
+    const { result } = renderOpened();
+    act(() => result.current.openAskSheet());
+    expect(startAskTypeahead).toHaveBeenCalledTimes(1);
+  });
+
   it('stays loaded when it is closed, so a close is not an unmount', () => {
     const { result } = renderOpened();
     act(() => result.current.closeAskSheet());
