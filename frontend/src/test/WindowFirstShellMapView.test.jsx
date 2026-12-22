@@ -1393,3 +1393,80 @@ describe('the map view state, as the shell wires it (split plan W7a)', () => {
     });
   });
 });
+
+describe('the load-time route, as the shell hands it on (split plan W7c)', () => {
+  const ROUTE = { date: TODAY, eventType: 'SUNSET', locationId: 11 };
+  const ctxWith = (extra) => vi.spyOn(briefingContext, 'useWindowFirstBriefing')
+    .mockReturnValue(shellCtx({ ...matrixCtx(), ...extra }));
+
+  it('reports the route handled only once the map pane arrives', async () => {
+    const handled = vi.fn();
+    const { rerenderShell } = mount({ props: { mapPane: null, loadMapRoute: ROUTE, onLoadMapRouteHandled: handled } });
+    await act(async () => {});
+    expect(handled).not.toHaveBeenCalled();
+    await act(async () => { rerenderShell({ mapPane: <StubPane /> }); });
+    expect(handled).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for the briefing to load before opening the view', async () => {
+    const handled = vi.fn();
+    const { rerenderShell } = mount({
+      ctx: { loading: true }, props: { loadMapRoute: ROUTE, onLoadMapRouteHandled: handled },
+    });
+    await act(async () => {});
+    expect(handled).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('map-screen')).toBeNull();
+    ctxWith({ loading: false });
+    await act(async () => { rerenderShell({}); });
+    expect(handled).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the view for an address that arrives after the shell has mounted', async () => {
+    const handled = vi.fn();
+    const { rerenderShell } = mount({ props: { onLoadMapRouteHandled: handled } });
+    await act(async () => {});
+    expect(screen.queryByTestId('map-screen')).toBeNull();
+    await act(async () => { rerenderShell({ loadMapRoute: ROUTE }); });
+    expect(viewIsOpen()).toBe(true);
+    expect(handled).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not reopen the view after the reader closes it, when the roster changes', async () => {
+    const { onOpenMapTab, rerenderShell } = mount({ props: { loadMapRoute: ROUTE } });
+    await act(async () => {});
+    await act(async () => { fireEvent.click(screen.getByTestId('map-screen-close')); });
+    await browser.settle();
+    expect(viewIsOpen()).toBe(false);
+    await act(async () => { rerenderShell({ locations: [{ id: 11, name: 'Whitby' }, { id: 12, name: 'Staithes' }] }); });
+    expect(viewIsOpen()).toBe(false);
+    expect(onOpenMapTab).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves no layer when Back closes the view after the first gesture pushed its entry', async () => {
+    mount({ props: { loadMapRoute: ROUTE } });
+    await act(async () => {});
+    expect(layers()).toBe(0);
+    await act(async () => { fireEvent.click(document.body); });
+    await browser.settle();
+    expect(layers()).toBe(1);
+    await browser.back();
+    expect(viewIsOpen()).toBe(false);
+    expect(layers()).toBe(0);
+  });
+
+  it('reports the route handled while Operations holds the page, and draws no map view', async () => {
+    const handled = vi.fn();
+    mount({
+      props: {
+        loadMapRoute: ROUTE,
+        onLoadMapRouteHandled: handled,
+        operationsOpen: true,
+        operationsPane: <div data-testid="operations-stub">ops</div>,
+      },
+    });
+    await act(async () => {});
+    expect(handled).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('map-screen')).toBeNull();
+    expect(screen.getByTestId('operations-stub')).toBeInTheDocument();
+  });
+});
