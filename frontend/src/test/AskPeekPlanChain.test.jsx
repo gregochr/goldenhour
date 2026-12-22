@@ -122,8 +122,9 @@ vi.mock('../components/BottomSheet.jsx', async (importOriginal) => {
   return { default: (props) => (mockRealSheet ? <Sheet {...props} /> : <div>{props.children}</div>) };
 });
 /**
- * Set by the tablet block: the location sheet's lazy chunk has not arrived, so no second modal mounts in the commit
- * that closes the first. Said outright, because the real chunk is warm once any earlier case has opened the sheet.
+ * Set by the tablet block: the location sheet's lazy chunk has not arrived, so the second modal in the commit that
+ * closes the first is the shell's stand-in. Said outright, because the real chunk is warm once any earlier case has
+ * opened the sheet.
  */
 let mockLocationSheetPending = false;
 vi.mock('../components/LocationFourDaySheet.jsx', async (importOriginal) => {
@@ -708,7 +709,10 @@ describe('an Ask answer’s camera and a map door, through the real shell (deskt
   });
 });
 
-describe('Show in This week, from the tablet’s Ask sheet over the map view, through the real shell', () => {
+describe.each([
+  ['its stand-in, the chunk still pending', true],
+  ['the real sheet', false],
+])('Show in This week, from the tablet’s Ask sheet over the map view, through the real shell (%s)', (_label, pending) => {
   // The sheet and the view close on one press, and the pane's ResizeObserver has not yet reported the hidden box
   // (here it never does unless `paneBox` is called), so only the view's own state says the map is off screen.
   beforeEach(async () => {
@@ -716,7 +720,7 @@ describe('Show in This week, from the tablet’s Ask sheet over the map view, th
     await import('../components/ask/AskSheet.jsx');
     mockIsMobile = false;
     mockRealSheet = true;
-    mockLocationSheetPending = true;
+    mockLocationSheetPending = pending;
     installViewport(800);
     // The map's frame has no box while its view is hidden, as a browser's does.
     for (const side of ['offsetWidth', 'offsetHeight']) {
@@ -731,7 +735,8 @@ describe('Show in This week, from the tablet’s Ask sheet over the map view, th
     resetViewport();
   });
 
-  async function showInThisWeek() {
+  /** A Ready answer in Ask's sheet, over the open map view. */
+  async function askOverTheMap() {
     render(<Host onOpenSettings={vi.fn()} />);
     await waitFor(() => expect(ask$?.availability).toBe('on'));
     openMapView();
@@ -741,10 +746,48 @@ describe('Show in This week, from the tablet’s Ask sheet over the map view, th
     ask.mockResolvedValue(ownResponse({ events: [] }));
     await act(async () => { fireEvent.click(await screen.findByTestId('ask-ready-BEST_NEXT')); });
     await screen.findByTestId('ask-picks');
+  }
+
+  async function showInThisWeek() {
+    await askOverTheMap();
     // Held: the sheet is modal over the map.
     expect(fakeMap.flyToBoundsCalls).toHaveLength(0);
     await act(async () => { fireEvent.click(screen.getByTestId('ask-plan-this-1')); });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Show in This week/ })); });
+  }
+
+  /** A Ready answer whose pick is tomorrow's sunrise, not the window the map is on. */
+  const answerWithSunrise = () => {
+    const ready = readyResponse();
+    ready.questions[0].answer.picks = [pick({ date: TOMORROW, targetType: 'SUNRISE', windowId: `${TOMORROW}_sunrise` })];
+    getReady.mockResolvedValue(ready);
+  };
+
+  // The control for the tests below: while the view is open, the modal sheet over it does hold the pane.
+  it('⚠️ holds the pick’s window and camera while the view is open under the sheet', async () => {
+    answerWithSunrise();
+
+    await askOverTheMap();
+
+    expect(screen.getByTestId('map-screen')).not.toHaveAttribute('hidden');
+    expect(screen.getByTestId('map-screen-title')).not.toHaveTextContent(/sunrise/i);
+    expect(fakeMap.flyToBoundsCalls).toHaveLength(0);
+  });
+
+  // Only the pending arm has a stand-in to cancel.
+  if (pending) {
+    it('⚠️ Escape on the place stand-in drops it and returns focus to the Ask trigger', async () => {
+      await showInThisWeek();
+      expect(screen.getByTestId('location-sheet-fallback')).toBeInTheDocument();
+      // jsdom lets a control in the hidden view keep focus; a browser drops it to <body>.
+      act(() => { document.activeElement.blur(); });
+
+      await act(async () => { fireEvent.keyDown(document.body, { key: 'Escape' }); });
+
+      expect(screen.queryByTestId('location-sheet-fallback')).toBeNull();
+      const trigger = screen.getAllByTestId('ask-field').find((node) => !node.closest('[data-map-screen]'));
+      expect(document.activeElement).toBe(trigger);
+    });
   }
 
   it('leaves the camera where it is while the view is closing', async () => {
@@ -756,9 +799,7 @@ describe('Show in This week, from the tablet’s Ask sheet over the map view, th
 
   // A choice still waiting here would be applied by the next opening, over the window its door asked for.
   it('applies the “Plan this” window as the view closes, holding nothing for the next opening', async () => {
-    const ready = readyResponse();
-    ready.questions[0].answer.picks = [pick({ date: TOMORROW, targetType: 'SUNRISE', windowId: `${TOMORROW}_sunrise` })];
-    getReady.mockResolvedValue(ready);
+    answerWithSunrise();
 
     await showInThisWeek();
 

@@ -5,6 +5,7 @@ import PropTypes from 'prop-types';
 import MapView from './MapView.jsx';
 import { useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
 import { useMapList } from '../context/MapListContext.jsx';
+import { useMapScreen } from '../context/MapScreenContext.jsx';
 import { useAsk } from '../context/AskContext.jsx';
 import { buildMapAskContext } from '../utils/askMapContext.js';
 // From `heatGeometry`, NOT `heatField` — this is the whole reason that module exists. `heatField`
@@ -291,26 +292,21 @@ export default function WindowFirstMapPane({
    *       to be found already full — or never found at all, in an engine that prunes the pane from
    *       the tree while the dialog stands — once it closes.</li>
    * </ul>
+   *
+   * <p>A dialog over the pane counts only while the map view is open. "Show in This week" closes the view in the same
+   * commit that mounts the location sheet, or its stand-in, on the screen, and {@code panelShown} is still true there
+   * (the observer reports later), so the pending window choice is applied then and the camera move is spent on the
+   * boxless frame ({@code AskCameraController}), not held for the next opening to override its own door.
    */
-  const paneVisible = panelShown && pageInFront && !foreignModalOverPane;
+  const viewOpen = useMapScreen()?.open ?? true;
+  const paneVisible = panelShown && pageInFront && !(viewOpen && foreignModalOverPane);
   /**
    * Warms the four-day sheet's lazy chunk, the Map-tab twin of `WindowFirstShell`'s own
    * {@code warmStackedChunks} (`shell/shellChunks.js`; which the PLAN routes get for free, since the sheet is opened from the shell).
    *
-   * <p>⚠️ <b>Not a performance nicety — it closes a window in which `Esc` deselects.</b> The
-   * callout's `Four days here ›` mounts `LocationFourDaySheet` behind `&lt;Suspense fallback={null}&gt;`,
-   * so between the press and the chunk landing there is NO dialog element in the document: the
-   * sheet's own Escape listener is not installed yet, and `MapView`'s `handleMapPaneKeyDown` —
-   * which stands down while a foreign modal is open — finds none to stand down for. A press in that
-   * gap therefore closes nothing and drops the selection the sheet is about to describe. Firing at
-   * PANE MOUNT rather than at the press gives the fetch the reader's whole time on the map, which
-   * is the same argument the shell's own warm makes with the reader's reading time.
-   *
-   * <p><b>Residual, stated rather than defended against</b> (the shell's warm records the identical
-   * one): a cold, slow first paint of the Map tab in which the reader selects and presses inside
-   * the fetch can still reach the gap. The structural fix is to gate the pane's Escape on the
-   * shell's sheet INTENT rather than on a dialog being in the DOM, which needs `sheetSpot` plumbed
-   * to a pane that is handed to the shell as an opaque node — named here, not smuggled in.
+   * <p>The shell's stand-in ({@code DialogFallback}) is the dialog while the chunk loads, so `Esc` cancels the sheet
+   * rather than deselecting on the map. Warming at PANE MOUNT keeps that bare scrim usually too short to see: the
+   * fetch has the reader's whole time on the map.
    */
   useEffect(() => { import('./LocationFourDaySheet.jsx').catch(() => {}); }, []);
   const {

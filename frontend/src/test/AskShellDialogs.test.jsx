@@ -40,6 +40,7 @@ vi.mock('../api/askApi.js', async (importOriginal) => ({
   getAskSettings: vi.fn(),
 }));
 import { getAskSettings, getReady } from '../api/askApi.js';
+import { findAskSheet } from './findAskSheet.js';
 
 const bar = () => screen.getByTestId('ask-bar');
 const askDialog = () => screen.queryByRole('dialog', { name: 'Ask PhotoCast' });
@@ -70,7 +71,7 @@ describe('Ask over an open dialog is refused, and nothing is closed', () => {
    */
   async function openAndCloseAsk() {
     fireEvent.click(await screen.findByTestId('ask-bar'));
-    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    await findAskSheet();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(askDialog()).toBeNull();
   }
@@ -140,7 +141,7 @@ describe('with Ask\'s sheet open, nothing else can open', () => {
   it('the "/" key does nothing under the sheet: below 1024px it has no meaning at all (the dock\'s own suite holds the controls)', async () => {
     renderAskShell({ width: 390 });
     fireEvent.click(await screen.findByTestId('ask-bar'));
-    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    await findAskSheet();
 
     const pressed = fireEvent.keyDown(document, { key: '/' });
 
@@ -155,7 +156,7 @@ describe('with Ask\'s sheet open, nothing else can open', () => {
     renderAskShell({ width: 390, ctx: matrixCtx() });
     await screen.findByTestId('wf-heat-strip');
     fireEvent.click(await screen.findByTestId('ask-bar'));
-    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    await findAskSheet();
     const container = screen.getByTestId('window-first-shell').closest('body > *');
     expect(container).toHaveAttribute('inert');
     expect(container).toContainElement(screen.getAllByTestId('wf-heat-card')[0]);
@@ -167,7 +168,7 @@ describe('with Ask\'s sheet open, nothing else can open', () => {
     renderAskShell({ width: 390, ctx: matrixCtx() });
     await screen.findByTestId('wf-heat-strip');
     fireEvent.click(await screen.findByTestId('ask-bar'));
-    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    await findAskSheet();
     fireEvent.click(screen.getByTestId('further-ahead-jump'));
     expect(askDialog()).toBeNull();
     expect(modalCount()).toBe(0);
@@ -209,7 +210,7 @@ describe('the Map List and the depth cap', () => {
   it('is refused over Ask\'s sheet, which stays open', async () => {
     const report = mountOnMap();
     fireEvent.click(await screen.findByTestId('ask-field'));
-    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    await findAskSheet();
     await pressList();
     expect(report).toHaveBeenCalledWith(false);
     expect(screen.queryByTestId('window-spot-sheet')).toBeNull();
