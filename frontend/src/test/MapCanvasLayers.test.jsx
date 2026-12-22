@@ -72,6 +72,7 @@ vi.mock('../components/map/controllers/CentreOnHomeControl.jsx', () => ({
 }));
 
 import MapCanvasLayers from '../components/map/MapCanvasLayers.jsx';
+import { sunLinePoints } from '../components/map/camera/cameraGeometry.js';
 import { MapSurfaceThemeContext } from '../hooks/useMapSurfaceTheme.js';
 import { AURORA_RAMP, AURORA_BLOOM } from '../utils/auroraRamp.js';
 import { rampFor } from '../utils/scoreRamp.js';
@@ -160,7 +161,7 @@ function props(over = {}) {
     viewline: { eligible: false, viewline: { path: [] } },
     selection: {
       loc: null, activeMapEvent: null, hideDayCard: false,
-      sunriseAzimuth: null, sunsetAzimuth: null, eventType: 'SUNSET', lineKm: 12,
+      sunriseAzimuth: null, sunsetAzimuth: null, eventType: 'SUNSET',
     },
     card: {
       auroraAlertNight: 'night',
@@ -214,13 +215,17 @@ function props(over = {}) {
   return out;
 }
 
-function mount(over) {
-  const p = props(over);
-  const view = render(
+function inMap(p) {
+  return (
     <MapContainer center={[54.5, -3.1]} zoom={9}>
       <MapCanvasLayers {...p} />
-    </MapContainer>,
+    </MapContainer>
   );
+}
+
+function mount(over) {
+  const p = props(over);
+  const view = render(inMap(p));
   return { p, view };
 }
 
@@ -312,14 +317,14 @@ describe('MapCanvasLayers azimuth lines', () => {
     selection: { loc: LOC, activeMapEvent: SOLAR, sunriseAzimuth: 80, sunsetAzimuth: 260, ...over },
   });
 
-  it('draws the sunrise ray for a sunrise event, from the place out lineKm', () => {
+  it('draws the sunrise ray for a sunrise event, from the place out off the map', () => {
     mount(sel({ eventType: 'SUNRISE' }));
 
     expect(screen.getByTestId('azimuth-sunrise')).toBeInTheDocument();
     ABSENT('azimuth-sunset');
     const { positions, color, weight, opacity, dashArray } = seen['azimuth-sunrise'];
-    expect(positions[0]).toEqual([54.9, -1.35]);
-    expect(positions[1]).toHaveLength(2);
+    expect(positions).toEqual(sunLinePoints(54.9, -1.35, 80));
+    expect(positions).toHaveLength(101);
     expect([color, weight, opacity, dashArray]).toEqual(['#f97316', 3, 1, '10 6']);
   });
 
@@ -329,6 +334,26 @@ describe('MapCanvasLayers azimuth lines', () => {
     expect(screen.getByTestId('azimuth-sunset')).toBeInTheDocument();
     ABSENT('azimuth-sunrise');
     expect(seen['azimuth-sunset'].color).toBe('#a855f7');
+    expect(seen['azimuth-sunset'].positions).toEqual(sunLinePoints(54.9, -1.35, 260));
+    expect(seen['azimuth-sunset'].positions).toHaveLength(101);
+  });
+
+  it.each(['SUNRISE', 'SUNSET'])('draws the %s ray non-interactive, so it takes no pointer events', (eventType) => {
+    mount(sel({ eventType }));
+
+    expect(seen[`azimuth-${eventType.toLowerCase()}`].interactive).toBe(false);
+  });
+
+  it('hands Leaflet the same positions on a re-render, and new ones when the azimuth changes', () => {
+    const { view, p } = mount(sel({ eventType: 'SUNSET' }));
+    const first = seen['azimuth-sunset'].positions;
+
+    view.rerender(inMap({ ...p, zoom: 12 }));
+    expect(seen['azimuth-sunset'].positions).toBe(first);
+
+    view.rerender(inMap({ ...p, selection: { ...p.selection, sunsetAzimuth: 250 } }));
+    expect(seen['azimuth-sunset'].positions).not.toBe(first);
+    expect(seen['azimuth-sunset'].positions).toEqual(sunLinePoints(54.9, -1.35, 250));
   });
 
   it('draws no ray for another event type', () => {
