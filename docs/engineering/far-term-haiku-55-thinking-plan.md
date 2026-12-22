@@ -167,6 +167,10 @@ The owner decided on 2026-12-22 that the bars below replace that rule for this m
 1. **Start only if Phase 0 passes** (it failed one bar, accepted by the owner for Phase 1; see its result). Its Sonnet comparison is an early read at T+2/T+3, not evidence for T+0/T+1.
 2. **Sample** stored T+0/T+1 sky prompts on the current prompt (10,012 since 3 December). Take whole runs, one picked at
    random for each window and horizon, so neighbours stay together: about 2,500 prompts.
+   **As drawn, 2026-12-22 (seed 20261222), before any replay:** one run for each window and horizon came to 5,266 prompts,
+   too many for the budget, so whole runs were then taken in random order up to a cap of 2,350: **2,166 prompts in 20 runs, 3,547
+   near-twin pairs, 309 same-cell groups**. Stored Sonnet had 10 of those pairs (0.3%) 2+ apart. Sunrises are
+   two thirds of it, and only one prompt was stored at 1 star.
 3. **Replay** `HAIKU_55_T` twice and `SONNET_55` once, about $7. The stored rating is Sonnet's own answer to the same prompt, so
    stored against fresh shows how often Sonnet disagrees with itself: the fairest limit to hold Haiku to.
 4. **Bars (owner, 2026-12-22, set before the run).** The Sky Eval bands are the guardrail: they are the owner's acceptable
@@ -191,7 +195,7 @@ The owner decided on 2026-12-22 that the bars below replace that rule for this m
 
 1. Approve about $5 of API spend for the Phase 0 replay, plus two regression runs (cost not estimated here).
 2. Confirm the pass bars before the run. (1 and 2 approved 2026-12-22.)
-3. Phase 3 bars: agreed 2026-12-22. Its spend (about $7) is still to be approved.
+3. Phase 3 bars: agreed 2026-12-22. Its spend (about $7) approved 2026-12-22, with Phase 0's failed bar known.
 
 ## Review
 
