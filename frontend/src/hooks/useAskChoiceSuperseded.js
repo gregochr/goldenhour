@@ -8,7 +8,8 @@ import { useCallback, useState } from 'react';
  * <p>Call it in something that is always mounted (the shell): the map pane is lazy and can be withdrawn, and a
  * `MapView` that mounts later cannot tell which came first. At each new map-handoff nonce, the first one seen
  * included, it remembers the latest Ask nonce issued by then. The rewind's seed handoff (a negative nonce) is not a
- * press and is ignored. `overtake` is a press on the map itself.
+ * press and is ignored. `overtake` is a press on the map itself: a window picked there, the ‹ load, or a place, region
+ * or area picked in Find over the map (a Find pick on This week is not one).
  *
  * @param {?number} doorNonce the latest map handoff's nonce, or null
  * @param {number} latestNonce the latest Ask choice nonce issued, readable while a follow-up is in flight

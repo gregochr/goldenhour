@@ -1,4 +1,4 @@
-import { test, expect, loginAndWaitForForecast } from './fixture.js';
+import { test, expect, loginAndWaitForForecast, readWindowRows } from './fixture.js';
 
 test.describe('Ask PhotoCast (stub engine)', () => {
   test('the box opens and shows its allowance', async ({ page }) => {
@@ -38,10 +38,10 @@ async function picksFromTheBriefing(page) {
 test.describe('Ask PhotoCast’s sheet over the map view (tablet)', () => {
   test.use({ viewport: { width: 800, height: 900 } });
 
-  /** Signs in and serves a typed answer of two picks to whatever is asked next. The picks are returned. */
-  async function serveAnswer(page) {
+  /** Signs in and serves a typed answer to whatever is asked next: two picks, or what `adapt` makes of them. */
+  async function serveAnswer(page, adapt = (two) => two) {
     await loginAndWaitForForecast(page);
-    const picks = await picksFromTheBriefing(page);
+    const picks = adapt(await picksFromTheBriefing(page));
     // The stub engine cannot answer a typed question on this fixture, so the answer is served here.
     await page.route('**/api/ask', (route) => route.fulfill({
       json: {
@@ -118,6 +118,51 @@ test.describe('Ask PhotoCast’s sheet over the map view (tablet)', () => {
     await card.click();
 
     await expect(page.getByTestId('map-screen-title')).toHaveText(new RegExp(`^${window}`, 'i'));
+  });
+
+  test('a place picked in Find beats a night pick still waiting for its rows', async ({ page }) => {
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    let night;
+    let place;
+    // The map's list of astro nights is held back, so the chosen night has no row to apply to yet.
+    await page.route(/\/api\/astro\/conditions\/available-dates/, async (route) => {
+      await held;
+      await route.fulfill({ json: [night.date] });
+    });
+    // The pick's card is drawn from the night's conditions, so they are served straight away.
+    await page.route(/\/api\/astro\/conditions\?/, (route) => route.fulfill({
+      json: [{
+        locationId: night.locationId, locationName: night.locationName, bortleClass: 3, stars: 5, summary: 'Clear.',
+        cloudExplanation: 'Clear.', visibilityExplanation: 'Good.', moonExplanation: 'No moon.',
+        forecastDate: night.date, moonPhase: 'NEW_MOON', moonIlluminationPct: 1,
+        nightStart: `${night.date}T18:00:00`, nightEnd: `${night.date}T23:59:00`,
+      }],
+    }));
+    await serveAnswer(page, ([first, second]) => {
+      night = { ...first, targetType: 'ASTRO', windowId: `${first.date}_astro` };
+      place = second.locationName;
+      return [night];
+    });
+    await askBestSpot(page);
+    await page.getByTestId('ask-show-on-map-1').click();
+    await page.getByTestId('map-screen-find').click();
+    await page.getByTestId('plan-search-input').fill(place);
+    await page.locator('[data-testid="plan-search-row"][data-kind="location"]').filter({ hasText: place }).first().click();
+    await expect(page.getByTestId('map-callout-head')).toContainText(place);
+    const title = await page.getByTestId('map-screen-title').textContent();
+    const active = (await readWindowRows(page)).find((row) => row.active).id;
+
+    const arrived = page.waitForResponse(/\/api\/astro\/conditions\/available-dates/);
+    release();
+    await arrived;
+
+    // The night's row is in the window menu, so the pick could have been applied by now.
+    await expect.poll(async () => (await readWindowRows(page)).map((row) => row.id))
+      .toContain(`astro:${night.date}:ASTRO`);
+    expect((await readWindowRows(page)).find((row) => row.active).id).toBe(active);
+    await expect(page.getByTestId('map-screen-title')).toHaveText(title);
+    await expect(page.getByTestId('map-callout-head')).toContainText(place);
   });
 
   test('“Show on map” from This week opens on the pick’s window', async ({ page }) => {
