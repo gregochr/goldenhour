@@ -71,12 +71,15 @@ export const warmAskSheet = () => { loadAskSheet().catch(() => {}); };
  * the {@code inert} work introduced rather than an inherited gap.
  *
  * <p><b>Why warming rather than a loading dialog or a mount signal.</b> A {@code Modal} fallback
- * would flash a second loading state on every cold open for a wait that is usually zero; deferring
+ * would flash a second loading state on every cold open for a wait that is usually zero (Find has since gained a
+ * bare stand-in, {@code DialogFallback}, for Escape's sake; a first open always shows it briefly, even when the chunk
+ * is warm); deferring
  * {@code stacked} until the arriving layer reports its mount means a new prop on three components
  * and an extra commit on the hottest interaction on the page, at the settling commit. Warming
- * removes the window on every route that exists: a spot row on the area sheet, a map callout's
+ * narrows the window on the routes that stack one layer over another: a spot row on the area sheet, a map callout's
  * {@code Four days here ›} and the masthead's ⌕ are each reachable only after the reader has already read the layer
- * they come from, so the fetch has that reading time to finish. It is idempotent (the module registry dedupes), it is fire-and-forget, and a failure is
+ * they come from, so a warm started earlier has that reading time to finish. Opening Find does not itself call this
+ * (opening the map view, a Your places row and Ask's open-in-plan do). It is idempotent (the module registry dedupes), it is fire-and-forget, and a failure is
  * the same failure the real import would have had.
  *
  * <p><b>Residual, stated rather than defended against:</b> a reader who opens a sheet and clicks a

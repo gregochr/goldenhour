@@ -429,13 +429,13 @@ describe('WindowFirstShell — the compact phone masthead', () => {
       expect(screen.queryByTestId('window-first-lens-floors')).toBeNull();
     });
 
-    it('"Times for another place ›" opens Find', () => {
+    it('"Times for another place ›" opens Find', async () => {
       renderShell({ light: LIGHT });
       fireEvent.click(screen.getByTestId('masthead-light-button'));
       fireEvent.click(screen.getByTestId('masthead-light-another'));
       expect(screen.queryByTestId('masthead-light-popover')).toBeNull();
       // Find really opened: its panel is up, and the masthead's own Find steps out of the tab order beneath it.
-      expect(screen.getByTestId('plan-search-panel')).toBeInTheDocument();
+      expect(await screen.findByTestId('plan-search-panel')).toBeInTheDocument();
       expect(screen.getByTestId('window-first-search')).toHaveAttribute('tabindex', '-1');
     });
 

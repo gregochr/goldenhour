@@ -2,6 +2,7 @@ import React, {
   Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
 } from 'react';
 import { ASK_PROMPT } from '../utils/askModel.js';
+import DialogFallback from './shared/DialogFallback.jsx';
 import BrandLockup from './shared/BrandLockup.jsx';
 import MastheadToday from './MastheadToday.jsx';
 import { MastheadFind, MastheadFindField } from './MastheadFind.jsx';
@@ -1853,7 +1854,18 @@ export default function WindowFirstShell({
           Keyed on the seed so opening it from the beyond line always mounts a fresh box with that
           region typed in, rather than reusing one that has already been edited. */}
       {searchSeed != null && (
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={(
+            // Escape must cancel Find, not reach the map view under it, while the chunk is on its way. Back is already
+            // covered: the shell registers that layer from `searchSeed`.
+            <DialogFallback
+              label="Search days, regions, areas and places"
+              data-testid="plan-search-fallback"
+              stacked={guideModal}
+              onClose={() => setSearchSeed(null)}
+            />
+          )}
+        >
           <PlanSearch
             key={searchSeed}
             stacked={guideModal}
