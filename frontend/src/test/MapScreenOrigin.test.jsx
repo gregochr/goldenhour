@@ -87,6 +87,19 @@ describe('MapScreenOrigin home button', () => {
     expect(setOrigin).toHaveBeenCalledExactlyOnceWith(null);
   });
 
+  it('throws nothing when there is no way to clear the origin', () => {
+    const errors = [];
+    const onError = (event) => { errors.push(event.message); event.preventDefault(); };
+    window.addEventListener('error', onError);
+    try {
+      draw({ origin: AWAY, setOrigin: undefined });
+      fireEvent.click(home());
+    } finally {
+      window.removeEventListener('error', onError);
+    }
+    expect(errors).toEqual([]);
+  });
+
   it('still focuses the title when there is no way to clear the origin', () => {
     const focus = vi.fn();
     draw({ origin: AWAY, setOrigin: undefined, mapTitleRef: title(focus) });
