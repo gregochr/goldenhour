@@ -415,8 +415,9 @@ export function labelBoxStyle(box, isMeasured) {
 }
 
 /**
- * {@link labelBoxStyle} for a label that can hold focus and can be moved in the DOM (a place chip, a big-seas chip:
- * the selection goes first, so closing a callout moves the chip that has focus). It parks off-screen without
+ * {@link labelBoxStyle} for a label that is a button, so can hold focus while it is moved in the DOM. A place chip,
+ * big-seas chip or stood-down label goes first while selected, so closing its callout moves the one that has focus;
+ * badges alone follow the pool's order, which the caller can change. It parks off-screen without
  * {@code visibility: hidden}: React puts focus back on a moved element in the same commit, before the measuring
  * pass, and a browser refuses focus on a hidden one, so focus fell to {@code <body>}. The pass is a layout effect,
  * so the parked state is never painted.

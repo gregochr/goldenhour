@@ -100,7 +100,7 @@ function aloneBadges(entry, view) {
       marks={spot.topicMarks}
       placeName={spot.name}
       ariaLabel={model.ariaLabel}
-      style={view.styleFor(`topic:${spot.name}`)}
+      style={view.buttonStyleFor(`topic:${spot.name}`)}
       refCallback={storeRef(view.nodes.aloneRefs, spot.name)}
       dataAsk={model.dataAsk}
       dataWarn={model.dataWarn}
@@ -199,7 +199,8 @@ export default function MapLabelLayer(props) {
   });
   const boxFor = (key) => (isMeasured ? placement.placed.get(key) : undefined);
   const styleFor = (key) => labelBoxStyle(boxFor(key), isMeasured);
-  // Chips only: the labels the selection reorders, so the one holding focus can be moved (see `buttonBoxStyle`).
+  // Every label that is a button (chips, big-seas chips, stood-down labels, badges alone): a reorder can move the one
+  // holding focus (see `buttonBoxStyle`). The span labels (home, rings, regions) take no focus and keep `styleFor`.
   const buttonStyleFor = (key) => buttonBoxStyle(boxFor(key), isMeasured);
   const view = {
     ...props,
@@ -245,7 +246,7 @@ export default function MapLabelLayer(props) {
           key={`stood:${place.key}`}
           place={place}
           refCallback={storeRef(nodes.stoodRefs, place.key)}
-          style={styleFor(`stood:${place.key}`)}
+          style={buttonStyleFor(`stood:${place.key}`)}
           selected={selectedName === place.name}
           tiny={frame.tiny}
           askActive={askActive}

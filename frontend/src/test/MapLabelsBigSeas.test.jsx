@@ -170,20 +170,24 @@ describe('MapLabels — big-seas chips', () => {
     expect(chips[0].querySelector('[data-icon="BIG_SEAS"]')).toHaveAttribute('aria-hidden', 'true');
   });
 
-  it('keeps focus on a selected chip when its callout closes and it moves back', async () => {
-    const restoreFocus = refuseHiddenFocus();
-    const { rerender } = await mountSeas({ selectedName: 'Amble' });
-    const amble = () => seasChips().find((c) => c.textContent.startsWith('Amble'));
-    const chip = amble();
-    act(() => { chip.focus(); });
-    const before = seasChips().indexOf(chip);
+  describe('focus', () => {
+    let restoreFocus;
+    beforeEach(() => { restoreFocus = refuseHiddenFocus(); });
+    afterEach(() => { restoreFocus(); });
 
-    await act(async () => { rerender(<MapLabels spots={SPOTS} bigSeasChips={chipsFor()} />); });
-    await act(async () => { runFrames(); });
-    restoreFocus();
+    it('keeps focus on a selected chip when its callout closes and it moves back', async () => {
+      const { rerender } = await mountSeas({ selectedName: 'Amble' });
+      const amble = () => seasChips().find((c) => c.textContent.startsWith('Amble'));
+      const chip = amble();
+      act(() => { chip.focus(); });
+      const before = seasChips().indexOf(chip);
 
-    expect([before, seasChips().indexOf(chip)]).toEqual([0, 2]);
-    expect(document.activeElement).toBe(chip);
+      await act(async () => { rerender(<MapLabels spots={SPOTS} bigSeasChips={chipsFor()} />); });
+      await act(async () => { runFrames(); });
+
+      expect([before, seasChips().indexOf(chip)]).toEqual([0, 2]);
+      expect(document.activeElement).toBe(chip);
+    });
   });
 
   it('is ringed only on the aligned event', async () => {

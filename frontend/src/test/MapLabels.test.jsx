@@ -2063,13 +2063,13 @@ describe('a focused chip that the selection moves', () => {
     await act(async () => { runFrames(); });
     const chip = currentMap.panes['wf-labels'].querySelector('[aria-label^="Buttermere"]');
     act(() => { chip.focus(); });
-    const wasFirst = chip.previousElementSibling?.matches('[data-testid="map-label-chip"]') ?? false;
+    const chipBefore = chip.previousElementSibling?.matches('[data-testid="map-label-chip"]') ?? false;
 
     await act(async () => { rerender(<MapLabels spots={SPOTS} />); });
     await act(async () => { runFrames(); });
 
     // The close really moved it behind a better-rated chip: without the move there is nothing to prove.
-    expect(wasFirst).toBe(false);
+    expect(chipBefore).toBe(false);
     expect(chip.previousElementSibling).toHaveAttribute('aria-label', expect.stringMatching(/^Bamburgh/));
     expect(document.activeElement).toBe(chip);
   });
