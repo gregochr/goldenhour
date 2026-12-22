@@ -47,6 +47,29 @@ import { getAskSettings, getReady } from '../api/askApi.js';
 vi.mock('../api/areasApi.js', () => ({ fetchAreaDirectory: vi.fn(), fetchAreaOutlook: vi.fn() }));
 import { fetchAreaDirectory, fetchAreaOutlook } from '../api/areasApi.js';
 
+/** Holds a sheet's chunk "pending" on demand: the real component, unless its flag is up. */
+const held = vi.hoisted(() => ({ area: false, place: false }));
+vi.mock('../components/AreaSheet.jsx', async (original) => {
+  const { default: Real } = await original();
+  return {
+    default: (props) => {
+      if (held.area) throw new Promise(() => {});
+      return <Real {...props} />;
+    },
+  };
+});
+vi.mock('../components/LocationFourDaySheet.jsx', async (original) => {
+  const real = await original();
+  const Real = real.default;
+  return {
+    ...real,
+    default: (props) => {
+      if (held.place) throw new Promise(() => {});
+      return <Real {...props} />;
+    },
+  };
+});
+
 // The first test to open a lazy chunk pays for fetching it.
 vi.setConfig({ testTimeout: 30000 });
 
@@ -161,6 +184,8 @@ beforeEach(() => {
   fetchAreaOutlook.mockResolvedValue([]);
   b = installBackBrowser();
   favouritesCtx = null;
+  held.area = false;
+  held.place = false;
 });
 
 afterEach(() => {
@@ -664,6 +689,43 @@ describe('areas in Find (F2)', () => {
 
     expect(screen.getByRole('option', { name: /Whitby/ })).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Areas' })).toBeNull();
+  });
+
+  describe('while a sheet\'s chunk is still pending', () => {
+    it('⚠️ Escape cancels the area sheet and, after a ⌘K open, puts focus on the Find button', async () => {
+      held.area = true;
+      mount({ ctx: areaCtx() });
+      await ready();
+      expect(document.activeElement).toBe(document.body);
+      await expectActs();
+      await settle();
+      fireEvent.change(input(), { target: { value: 'hadrian' } });
+      pickWall();
+      await settle();
+      expect(screen.getByTestId('area-sheet-fallback')).toHaveAccessibleName("Hadrian's Wall");
+      expect(document.activeElement).toBe(document.body);
+
+      fireEvent.keyDown(document, { key: 'Escape' });
+
+      expect(screen.queryByTestId('area-sheet-fallback')).toBeNull();
+      expect(document.activeElement).toBe(findButton());
+    });
+
+    it('⚠️ Escape cancels a place sheet loading over an open area sheet, which comes back live', async () => {
+      await openWall();
+      held.place = true;
+
+      fireEvent.click(screen.getAllByTestId('area-sheet-spot')[0]);
+      await settle();
+      expect(screen.getByTestId('location-sheet-fallback')).toBeInTheDocument();
+      expect(areaSheet()).toHaveAttribute('inert');
+
+      fireEvent.keyDown(document, { key: 'Escape' });
+
+      expect(screen.queryByTestId('location-sheet-fallback')).toBeNull();
+      expect(areaSheet()).not.toHaveAttribute('inert');
+      expect(areaSheet()).toHaveAttribute('aria-modal', 'true');
+    });
   });
 
   describe('on This week', () => {
