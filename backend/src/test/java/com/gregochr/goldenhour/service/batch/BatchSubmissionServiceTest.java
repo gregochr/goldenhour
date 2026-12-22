@@ -18,6 +18,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.ArgumentMatcher;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -30,6 +31,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -394,7 +396,9 @@ class BatchSubmissionServiceTest {
     void submit_requestModels_setBeforeFirstSave() {
         stubBatchCreate("msgbatch_models");
         List<String> atSave = new ArrayList<>();
-        when(batchRepository.save(any(ForecastBatchEntity.class))).thenAnswer(invocation -> {
+        ArgumentMatcher<ForecastBatchEntity> thisBatch =
+                e -> "msgbatch_models".equals(e.getAnthropicBatchId());
+        when(batchRepository.save(argThat(thisBatch))).thenAnswer(invocation -> {
             ForecastBatchEntity saved = invocation.getArgument(0);
             atSave.add(saved.getRequestModels());
             return saved;
@@ -427,7 +431,8 @@ class BatchSubmissionServiceTest {
     @DisplayName("submit: the ORPHANED BATCH line names the requested models, for the hand-inserted row")
     void submit_persistFails_orphanLineNamesModels() {
         stubBatchCreate("msgbatch_orphan_models");
-        when(batchRepository.save(any(ForecastBatchEntity.class)))
+        when(batchRepository.save(argThat((ForecastBatchEntity e) ->
+                "msgbatch_orphan_models".equals(e.getAnthropicBatchId()))))
                 .thenThrow(new IllegalStateException("db down"));
 
         assertThatThrownBy(() -> service.submit(List.of(aRequest()), BatchType.FORECAST,

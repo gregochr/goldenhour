@@ -178,18 +178,20 @@ class EvaluationServiceImplTest {
         EvaluationTask.Forecast sonnet = modelTask(43L, EvaluationModel.SONNET_55);
         EvaluationTask.Forecast thinking = modelTask(44L, EvaluationModel.HAIKU_55_T);
         EvaluationTask.Forecast sonnetAgain = modelTask(45L, EvaluationModel.SONNET_55);
+        List<BatchCreateParams.Request> requests = new java.util.ArrayList<>();
         for (EvaluationTask.Forecast task : List.of(haiku, sonnet, thinking, sonnetAgain)) {
+            BatchCreateParams.Request request = mock(BatchCreateParams.Request.class);
+            requests.add(request);
             when(batchRequestFactory.buildForecastRequestAndPrompt(
                     eq("fc-" + task.location().getId() + "-2026-04-16-SUNRISE"), eq(task.model()),
                     eq(task.data()), eq(task.model().getMaxTokens())))
-                    .thenReturn(new BatchRequestFactory.ForecastRequest(
-                            mock(BatchCreateParams.Request.class), "msg", null));
+                    .thenReturn(new BatchRequestFactory.ForecastRequest(request, "msg", null));
         }
 
         service.submit(List.of(haiku, sonnet, thinking, sonnetAgain), BatchTriggerSource.SCHEDULED);
 
         verify(batchSubmissionService).submit(
-                org.mockito.ArgumentMatchers.argThat((List<BatchCreateParams.Request> r) -> r.size() == 4),
+                eq(requests),
                 eq(BatchType.FORECAST), eq(BatchTriggerSource.SCHEDULED),
                 eq("EvaluationService forecast (SCHEDULED)"),
                 org.mockito.ArgumentMatchers.isNull(), eq(false),

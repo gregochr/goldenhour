@@ -60,8 +60,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.mockito.junit.jupiter.MockitoSettings;
-import org.mockito.quality.Strictness;
 import org.slf4j.LoggerFactory;
 import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.databind.ObjectMapper;
@@ -76,7 +74,6 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -92,7 +89,6 @@ import static org.mockito.Mockito.when;
  * model id, so only the batch's {@code request_models} separates them.
  */
 @ExtendWith(MockitoExtension.class)
-@MockitoSettings(strictness = Strictness.LENIENT)
 class BatchResultProcessorModelAttributionTest {
 
     private static final LocalDate DATE = LocalDate.of(2026, 4, 16);
@@ -100,6 +96,9 @@ class BatchResultProcessorModelAttributionTest {
     private static final String HAIKU_55_ID = "claude-haiku-5-5";
     private static final String SONNET_55_ID = "claude-sonnet-5-5";
     private static final long JOB_RUN = 55L;
+    private static final String SKY_TEXT = "{\"rating\":4}";
+    private static final String BLUEBELL_TEXT = "{\"rating\":4,\"summary\":\"Blooming\"}";
+    private static final String WOODLAND_TEXT = "{\"rating\":3,\"summary\":\"Misty\"}";
 
     @Mock
     private AnthropicClient anthropicClient;
@@ -135,12 +134,13 @@ class BatchResultProcessorModelAttributionTest {
     private SupersedingDispositionService supersedingDispositionService;
 
     private BatchResultProcessor processor;
+    private final ObjectMapper objectMapper = new ObjectMapper();
     private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
 
     @BeforeEach
     void setUp() {
         ForecastResultHandler handler = new ForecastResultHandler(briefingEvaluationService,
-                jobRunService, new ObjectMapper(),
+                jobRunService, objectMapper,
                 new RatingCombiner(List.of(new SkyVisitor(), new TideVisitor(),
                         new BluebellVisitor(), new WoodlandVisitor())),
                 forecastDataAugmentor, forecastScoreWriter, parser, forecastEvaluationRepository,
@@ -152,14 +152,6 @@ class BatchResultProcessorModelAttributionTest {
                 evaluationAbandonmentService, pipelineRunRepository, new ServedBriefingEpoch());
         when(anthropicClient.messages()).thenReturn(messageService);
         when(messageService.batches()).thenReturn(batchService);
-        when(locationRepository.findAll()).thenReturn(List.of(location(42L), location(43L)));
-        when(parser.parseEvaluationWithMetadata(anyString(), any(ObjectMapper.class)))
-                .thenReturn(new SunsetEvaluationParser.ParseResult(
-                        new SunsetEvaluation(4, 70, 65, "X"), false));
-        when(parser.parseBluebellEvaluation(anyString(), any(ObjectMapper.class)))
-                .thenReturn(new BluebellEvaluation(4, "Blooming", null));
-        when(parser.parseWoodlandEvaluation(anyString(), any(ObjectMapper.class)))
-                .thenReturn(new WoodlandEvaluation(3, "Misty", null));
         logs.start();
     }
 
@@ -177,8 +169,10 @@ class BatchResultProcessorModelAttributionTest {
         ForecastBatchEntity batch = batch(column);
         ForecastEvaluationEntity row = ForecastEvaluationEntity.builder().build();
         when(forecastEvaluationRepository.findById(777L)).thenReturn(Optional.of(row));
+        stubLocations();
+        stubSkyParser();
         stream(reply(CustomIdFactory.forForecast(42L, DATE, TargetType.SUNRISE, 777L, false),
-                HAIKU_55_ID, null));
+                HAIKU_55_ID, SKY_TEXT));
 
         processor.processResults(batch);
 
@@ -194,7 +188,7 @@ class BatchResultProcessorModelAttributionTest {
     @DisplayName("a rejected reply is logged under the listed model")
     void rejectedReply_loggedUnderListedModel(String stopReason) {
         ForecastBatchEntity batch = batch("HAIKU_55_T");
-        stream(reply(CustomIdFactory.forForecast(42L, DATE, TargetType.SUNRISE, 777L, false),
+        stream(rejectedReply(CustomIdFactory.forForecast(42L, DATE, TargetType.SUNRISE, 777L, false),
                 HAIKU_55_ID, StopReason.of(stopReason)));
 
         processor.processResults(batch);
@@ -207,8 +201,15 @@ class BatchResultProcessorModelAttributionTest {
     @DisplayName("woodland and bluebell replies are logged under the listed model")
     void woodlandAndBluebellReplies_loggedUnderListedModel() {
         ForecastBatchEntity batch = batch("HAIKU_55_T");
-        stream(reply(CustomIdFactory.forWoodland(42L, DATE, TargetType.SUNRISE), HAIKU_55_ID, null),
-                reply(CustomIdFactory.forBluebell(43L, DATE, TargetType.SUNRISE), HAIKU_55_ID, null));
+        stubLocations();
+        when(parser.parseWoodlandEvaluation(WOODLAND_TEXT, objectMapper))
+                .thenReturn(new WoodlandEvaluation(3, "Misty", null));
+        when(parser.parseBluebellEvaluation(BLUEBELL_TEXT, objectMapper))
+                .thenReturn(new BluebellEvaluation(4, "Blooming", null));
+        stream(reply(CustomIdFactory.forWoodland(42L, DATE, TargetType.SUNRISE), HAIKU_55_ID,
+                        WOODLAND_TEXT),
+                reply(CustomIdFactory.forBluebell(43L, DATE, TargetType.SUNRISE), HAIKU_55_ID,
+                        BLUEBELL_TEXT));
 
         processor.processResults(batch);
 
@@ -224,10 +225,12 @@ class BatchResultProcessorModelAttributionTest {
         ForecastEvaluationEntity haikuRow = ForecastEvaluationEntity.builder().build();
         when(forecastEvaluationRepository.findById(1L)).thenReturn(Optional.of(sonnetRow));
         when(forecastEvaluationRepository.findById(2L)).thenReturn(Optional.of(haikuRow));
+        stubLocations();
+        stubSkyParser();
         stream(reply(CustomIdFactory.forForecast(42L, DATE, TargetType.SUNRISE, 1L, false),
-                        SONNET_55_ID, null),
+                        SONNET_55_ID, SKY_TEXT),
                 reply(CustomIdFactory.forForecast(43L, DATE, TargetType.SUNRISE, 2L, false),
-                        HAIKU_55_ID, null));
+                        HAIKU_55_ID, SKY_TEXT));
 
         processor.processResults(batch);
 
@@ -242,9 +245,12 @@ class BatchResultProcessorModelAttributionTest {
             + "HAIKU_55 for both and warns")
     void bothHaiku55Listed_recordsHaiku55AndWarns() {
         ForecastBatchEntity batch = batch("HAIKU_55,HAIKU_55_T");
-        stream(reply(CustomIdFactory.forForecast(42L, DATE, TargetType.SUNRISE), HAIKU_55_ID, null),
+        stubLocations();
+        stubSkyParser();
+        stream(reply(CustomIdFactory.forForecast(42L, DATE, TargetType.SUNRISE), HAIKU_55_ID,
+                        SKY_TEXT),
                 reply(CustomIdFactory.forForecast(43L, DATE.plusDays(2), TargetType.SUNRISE),
-                        HAIKU_55_ID, null));
+                        HAIKU_55_ID, SKY_TEXT));
         Logger logger = (Logger) LoggerFactory.getLogger(BatchResultProcessor.class);
         logger.addAppender(logs);
         try {
@@ -274,7 +280,7 @@ class BatchResultProcessorModelAttributionTest {
 
     private List<EvaluationModel> loggedModels(int rows) {
         ArgumentCaptor<ModelUsage> usage = ArgumentCaptor.forClass(ModelUsage.class);
-        verify(jobRunService, times(rows)).logBatchResult(anyLong(), eq(BATCH_ID), anyString(),
+        verify(jobRunService, times(rows)).logBatchResult(eq(JOB_RUN), eq(BATCH_ID), anyString(),
                 any(), usage.capture(), any(), any());
         return usage.getAllValues().stream().map(ModelUsage::model).toList();
     }
@@ -286,14 +292,47 @@ class BatchResultProcessorModelAttributionTest {
         when(batchService.resultsStreaming(BATCH_ID)).thenReturn(stream);
     }
 
+    private void stubLocations() {
+        when(locationRepository.findAll()).thenReturn(List.of(location(42L), location(43L)));
+    }
+
+    private void stubSkyParser() {
+        when(parser.parseEvaluationWithMetadata(SKY_TEXT, objectMapper))
+                .thenReturn(new SunsetEvaluationParser.ParseResult(
+                        new SunsetEvaluation(4, 70, 65, "X"), false));
+    }
+
+    /** A succeeded reply that stops normally, whose text the processor goes on to read. */
     private static MessageBatchIndividualResponse reply(String customId, String modelId,
+            String replyText) {
+        MessageBatchIndividualResponse response = mock(MessageBatchIndividualResponse.class);
+        Message message = billedMessage(response, customId, modelId);
+        // An adaptively thinking reply leads with a thinking block, so the text is not the first block.
+        ContentBlock thinking = mock(ContentBlock.class);
+        when(thinking.isText()).thenReturn(false);
+        ContentBlock block = mock(ContentBlock.class);
+        when(block.isText()).thenReturn(true);
+        TextBlock text = mock(TextBlock.class);
+        when(block.asText()).thenReturn(text);
+        when(text.text()).thenReturn(replyText);
+        when(message.content()).thenReturn(List.of(thinking, block));
+        return response;
+    }
+
+    /** A succeeded, billed reply the processor rejects on its stop reason, without reading content. */
+    private static MessageBatchIndividualResponse rejectedReply(String customId, String modelId,
             StopReason stopReason) {
         MessageBatchIndividualResponse response = mock(MessageBatchIndividualResponse.class);
+        Message message = billedMessage(response, customId, modelId);
+        when(message.stopReason()).thenReturn(Optional.of(stopReason));
+        return response;
+    }
+
+    private static Message billedMessage(MessageBatchIndividualResponse response, String customId,
+            String modelId) {
         MessageBatchResult result = mock(MessageBatchResult.class);
         MessageBatchSucceededResult succeeded = mock(MessageBatchSucceededResult.class);
         Message message = mock(Message.class);
-        ContentBlock block = mock(ContentBlock.class);
-        TextBlock text = mock(TextBlock.class);
         Usage usage = mock(Usage.class);
         when(response.result()).thenReturn(result);
         when(response.customId()).thenReturn(customId);
@@ -301,20 +340,12 @@ class BatchResultProcessorModelAttributionTest {
         when(result.succeeded()).thenReturn(Optional.of(succeeded));
         when(succeeded.message()).thenReturn(message);
         when(message.model()).thenReturn(Model.of(modelId));
-        when(message.stopReason()).thenReturn(Optional.ofNullable(stopReason));
-        // An adaptively thinking reply leads with a thinking block, so the text is not the first block.
-        ContentBlock thinking = mock(ContentBlock.class);
-        when(thinking.isText()).thenReturn(false);
-        when(message.content()).thenReturn(List.of(thinking, block));
-        when(block.isText()).thenReturn(true);
-        when(block.asText()).thenReturn(text);
-        when(text.text()).thenReturn("{\"rating\":4}");
         when(message.usage()).thenReturn(usage);
         when(usage.inputTokens()).thenReturn(500L);
         when(usage.outputTokens()).thenReturn(200L);
         when(usage.cacheReadInputTokens()).thenReturn(Optional.empty());
         when(usage.cacheCreationInputTokens()).thenReturn(Optional.empty());
-        return response;
+        return message;
     }
 
     private static LocationEntity location(long id) {
