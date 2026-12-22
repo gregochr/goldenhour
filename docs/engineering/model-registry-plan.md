@@ -74,22 +74,36 @@ extra output tokens a rating, unmeasured).
 8. `PromptReplayBatch.price()` (the paid replay harness, `src/test`) and `scripts/far-cloud-p1/replay_set.py` `PRICES` get 5.6.
 9. Not changed: the CI model (`SKY_MODEL`), prompt-regression assertions, landing copy.
 
-## Phase 4: cost beside quality in the Sky Eval (owner, 2026-12-21)
+## Phase 4: cost beside quality in the Sky Eval (owner, 2026-12-21; detail 2026-12-22)
 
-The page judges models on the in-range percentage alone, though each run already stores cost and tokens. Outline; the build
-detail is written and reviewed when Phase 3 merges.
+The page judges models on the in-range percentage alone. The question to answer beside it is "what would this model cost me a
+month in Near-Term, or in Far-Term?". Eval runs cannot be compared by their stored cost: manual runs pay double the batch price,
+caches fill differently, and Sonnet 5.5 rows before V237 carry the wrong cache-read price. **Tokens have none of those
+problems, so the comparison uses tokens and today's prices, never a stored cost.**
 
-1. Serve and show, beside the in-range percentage in the All models table and the lane cards: **output tokens per
-   rating**, **cost per rating**, and an **estimated monthly cost** in the lane's production run type. All derived on the server.
-2. One price basis: batch prices, as production pays. Weekly runs are batch and manual runs are not (2x), so a manual
-   run is converted or left out, never averaged in raw. The existing `costPerRatingGbp` feeds the manual-run estimate and
-   keeps its meaning.
-3. A migration adds cache-read, cache-write and 1-hour cache-write tokens to `sky_rating_eval_run`, nullable, so a run
-   can be repriced and a cache-filling run told from a cache-reading one. Old rows stay null and are never shown as zero.
-4. Runs priced before the Phase 2 correction overstate Sonnet 5.5 and cannot be repriced: they are left out of the cost
-   comparison (not of the token one), and the page says when there is no comparable cost yet.
-5. The monthly estimate states its basis (measured request count for the run type times cost per rating) and is absent,
-   not zero, without one. Eval fixtures are not the production mix, so it is labelled an estimate.
+1. **A failed reply no longer fails a manual run** (Phase 2 review). `SkyRatingEvalService.executeRun` counts a refused,
+   truncated, unreadable or schema-mismatched reply as one non-pass and carries on, with the same row and wording as the
+   batch path (`persistFailureRow`, `Aggregate.recordFailure`, all failed = FAILED). Anything else (API errors, an open circuit
+   breaker) still fails the run. The billed tokens of such a reply are recorded where the exception can carry them.
+2. **V239** adds nullable `cache_read_tokens`, `cache_write_tokens` and `cache_write_1h_tokens` to `sky_rating_eval_run`, written by
+   both paths. Old rows stay null and are never read as zero.
+3. **Projected monthly cost**, per model and lane, derived on the server:
+   - Lane basis, from `RunCostProfileService`: calls a day, and the lane model's average input, cache-write, cache-read and
+     output tokens per call over the 30-day window. No basis, no figure.
+   - Two ratios, from the eval: this model's prompt tokens per attempt (input + write + read) over the lane model's, and the
+     same for output tokens. Both sides come from completed runs on the **same version and the same fixtures**, the newest
+     such version, with the V239 columns filled. This is what carries each model's tokeniser and its thinking.
+   - Projection: the lane's average tokens times the ratios, priced by `CostCalculator` at the batch rate (writes at the
+     1-hour rate, as `RunCostProfileService.estimate` does), times calls a day times 30, in GBP at that service's rate.
+   - The lane's own model shows its **measured** cost instead.
+   - Null, never zero, when any input is missing.
+4. **Served and shown.** `ModelStats` gains `outputTokensPerRating` (over the same newest runs) and a projected monthly figure per
+   lane, each marked measured or estimate. The All models table shows Output per rating, Near-term a month and Far-term a
+   month; it is the table every model reaches, including ones that only ever ran a manual check. The lane card's "Per eval
+   run" tile becomes "Per month"; the per-run cost stays in the table. A dash has a reason in words under the table: run both
+   models in one check to compare their cost. The served `costMultiple` goes from the lane rows, replaced by the monthly figure.
+5. Figures are labelled estimates: the fixtures are not the production mix, which the ratios reduce but do not remove.
+6. `costPerRatingGbp` keeps feeding the manual-run estimate, unchanged.
 
 ## Phase 5: drop the `headline` output field from sky ratings (queued, owner 2026-12-21)
 
