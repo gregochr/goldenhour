@@ -57,10 +57,29 @@ def load_manifest(path):
             "days_ahead": int(row["days_ahead"]),
             "clouds": tuple(int(row[c]) if row[c] != "" else None for c in CLOUDS),
             "coastal": row["coastal"] == "True",
+            "stored": row["stored_sky_rating"],
         }
     if not prompts:
         raise BadInput("manifest: no prompts")
     return prompts
+
+
+def parse_run(row):
+    """One runs.csv row as {rating (None if unusable), kind, tokens}; an uncollected batch is bad input."""
+    failure = row["failure"]
+    if failure.startswith("BatchNotCollected"):
+        raise BadInput(f"runs: incomplete run, ({row['label']}, {row['model']}) is BatchNotCollected")
+    rating, kind = None, None
+    if failure:
+        kind = failure.split(":", 1)[0]
+    elif row["rating"] == "":
+        kind = NO_RATING
+    else:
+        rating = int(row["rating"])
+        if not 1 <= rating <= 5:
+            rating, kind = None, "rating out of range"
+    tokens = {t: int(row[t]) for t in TOKENS if row.get(t)}
+    return {"rating": rating, "kind": kind, "tokens": tokens}
 
 
 def load_runs(path, prompts):
@@ -76,20 +95,7 @@ def load_runs(path, prompts):
             raise BadInput(f"runs: ({label}, {model}) has attempt {row['attempt']}; only one attempt is allowed")
         if (label, model) in runs:
             raise BadInput(f"runs: duplicate row for ({label}, {model})")
-        failure = row["failure"]
-        if failure.startswith("BatchNotCollected"):
-            raise BadInput(f"runs: incomplete run, ({label}, {model}) is BatchNotCollected")
-        rating, kind = None, None
-        if failure:
-            kind = failure.split(":", 1)[0]
-        elif row["rating"] == "":
-            kind = NO_RATING
-        else:
-            rating = int(row["rating"])
-            if not 1 <= rating <= 5:
-                rating, kind = None, "rating out of range"
-        tokens = {t: int(row[t]) for t in TOKENS if row.get(t)}
-        runs[(label, model)] = {"rating": rating, "kind": kind, "tokens": tokens}
+        runs[(label, model)] = parse_run(row)
     missing = [(label, m) for label in prompts for m in MODELS if (label, m) not in runs]
     if missing:
         raise BadInput(f"runs: incomplete run, {len(missing)} request(s) missing, e.g. {missing[0]}")
@@ -129,6 +135,10 @@ def cell_groups(prompts):
     return [g for g in groups.values() if len({p["location"] for p in g}) >= 2]
 
 
+def share(count, of):
+    return f"{count}/{of} ({100 * count / of:.2f}%)" if of else "n/a"
+
+
 def measure(prompts, runs):
     """All six bars over a subset of prompts. Comparisons use only prompts all three models rated."""
     rated = [p for p in prompts if all(runs[(p["id"], m)]["rating"] is not None for m in MODELS)]
@@ -143,9 +153,6 @@ def measure(prompts, runs):
     off = {m: sum(abs(r[m][i] - r[YARDSTICK][i]) >= 2 for i in r[m]) for m in MODELS}
     sums = {m: sum(r[m].values()) for m in MODELS}
     unusable = {m: sum(runs[(p["id"], m)]["rating"] is None for p in prompts) for m in MODELS}
-
-    def share(count, of):
-        return f"{count}/{of} ({100 * count / of:.2f}%)" if of else "n/a"
 
     def mean(m):
         return f"{sums[m] / n:.3f}" if n else "n/a"
@@ -186,6 +193,25 @@ def counts_line(result):
             f"twin pairs: {len(result['pairs'])}; same-cell groups: {len(result['groups'])}.\n")
 
 
+def cross_table(name, ratings, yardstick):
+    """Stars of one set (rows) against the yardstick (columns), over the ids in ratings."""
+    cross = Counter((v, yardstick[i]) for i, v in ratings.items())
+    return table([name, 1, 2, 3, 4, 5], [[a, *(cross[(a, b)] for b in range(1, 6))] for a in range(1, 6)])
+
+
+def token_section(runs_by_name):
+    """Mean tokens per reply for {name: [run]}, as report lines; empty when no run has a token column."""
+    present = [t for t in TOKENS if any(t in run["tokens"] for group in runs_by_name.values() for run in group)]
+    if not present:
+        return []
+    rows = []
+    for name, group in runs_by_name.items():
+        used = [run["tokens"] for run in group if any(run["tokens"].values())]
+        rows.append([name, len(used), *(f"{sum(u.get(t, 0) for u in used) / len(used):.1f}" if used else "n/a"
+                                        for t in present)])
+    return ["## Mean tokens per reply (rows with any usage)\n", table(["Model", "Rows", *present], rows)]
+
+
 def report(prompts, runs):
     """Returns (markdown, passed)."""
     everything = list(prompts.values())
@@ -207,9 +233,7 @@ def report(prompts, runs):
 
     for model in (CANDIDATE, INCUMBENT):
         out.append(f"## {model} (rows) vs {YARDSTICK} (columns)\n")
-        cross = Counter((v, result["ratings"][YARDSTICK][i]) for i, v in result["ratings"][model].items())
-        out.append(table([model, 1, 2, 3, 4, 5],
-                         [[a, *(cross[(a, b)] for b in range(1, 6))] for a in range(1, 6)]))
+        out.append(cross_table(model, result["ratings"][model], result["ratings"][YARDSTICK]))
 
     out.append("## Splits (informational, no verdict)\n")
     out.append("A pair or group that mixes inland and coastal places is in neither of those two splits.\n")
@@ -221,15 +245,7 @@ def report(prompts, runs):
         part = measure(subset, runs)
         out += [f"### {name}\n", counts_line(part), bar_table(part)]
 
-    token_rows = []
-    present = [t for t in TOKENS if any(t in run["tokens"] for run in runs.values())]
-    for m in MODELS:
-        used = [run["tokens"] for (_, model), run in runs.items() if model == m and any(run["tokens"].values())]
-        token_rows.append([m, len(used), *(f"{sum(u.get(t, 0) for u in used) / len(used):.1f}" if used else "n/a"
-                                           for t in present)])
-    if present:
-        out.append("## Mean tokens per reply (rows with any usage)\n")
-        out.append(table(["Model", "Rows", *present], token_rows))
+    out += token_section({m: [run for (_, model), run in runs.items() if model == m] for m in MODELS})
 
     out.append("## Widest candidate twin disagreements\n")
     ratings = result["ratings"][CANDIDATE]

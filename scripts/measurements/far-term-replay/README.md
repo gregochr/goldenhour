@@ -35,3 +35,21 @@ Reading the report:
 - A failure row, an empty rating or a rating outside 1 to 5 is "no usable rating".
 - With no prompt rated by all three, or no twin pair, there is no verdict (exit 2).
 - In the inland/coastal splits, mixed pairs and groups are in neither.
+
+## Near-Term (Phase 3): `analyse_near_term.py`
+
+Judges `HAIKU_55_T`, run twice, against a fresh `SONNET_55` run on stored T+0/T+1 prompts. The bars are the
+plan's Phase 3 bars (`docs/engineering/far-term-haiku-55-thinking-plan.md`), except the Sky Eval band bar,
+which is judged elsewhere.
+
+`python3 -I analyse_near_term.py --haiku-runs haiku.csv --sonnet-runs sonnet.csv --manifest manifest.csv > report.md`
+
+- `haiku.csv` holds only `HAIKU_55_T`, attempts 1 and 2 for every prompt; `sonnet.csv` only `SONNET_55`,
+  attempt 1. The manifest has the Phase 0 columns, with `stored_sky_rating` (production's earlier Sonnet
+  answer) filled on every row.
+- Each attempt is judged separately and a bar passes only if both do. Comparisons use prompts usable in all
+  four ratings; the no-usable-rating bar counts over all prompts.
+- The list of disagreements also includes a prompt whose other attempt has no usable rating.
+- Exit 0 pass, 1 fail, 2 bad or incomplete input (no verdict), including no comparable prompt or no twin pair.
+
+Tests: `python3 -I test_analyse_near_term.py -v`.
