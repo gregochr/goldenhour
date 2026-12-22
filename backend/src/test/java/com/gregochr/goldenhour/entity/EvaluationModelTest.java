@@ -194,6 +194,7 @@ class EvaluationModelTest {
     @CsvSource({
         "HAIKU,     Haiku 4.5,       HAIKU,     PLAIN,                  512",
         "HAIKU_55,  Haiku 5.5,       HAIKU_55,  LOW_EFFORT_NO_THINKING, 512",
+        "HAIKU_55_T, Haiku 5.5 (thinking), HAIKU_55, MEDIUM_EFFORT_ADAPTIVE, 4096",
         "SONNET,    Sonnet 4.6,      SONNET,    PLAIN,                  1024",
         "SONNET_ET, Sonnet 4.6 (ET), SONNET,    PLAIN,                  1024",
         "SONNET_55, Sonnet 5.5,      SONNET_55, LOW_EFFORT_ADAPTIVE,    4096",
@@ -223,11 +224,11 @@ class EvaluationModelTest {
     // ── selectable ──
 
     @Test
-    @DisplayName("selectable() is exactly the five platform models, in family-then-version order")
+    @DisplayName("selectable() is exactly the six platform models, in family-then-version order")
     void selectable_isThePlatformModelsInOrder() {
         assertThat(EvaluationModel.selectable()).containsExactly(
-                EvaluationModel.HAIKU, EvaluationModel.HAIKU_55, EvaluationModel.SONNET,
-                EvaluationModel.SONNET_55, EvaluationModel.OPUS);
+                EvaluationModel.HAIKU, EvaluationModel.HAIKU_55, EvaluationModel.HAIKU_55_T,
+                EvaluationModel.SONNET, EvaluationModel.SONNET_55, EvaluationModel.OPUS);
     }
 
     @Test
@@ -259,6 +260,32 @@ class EvaluationModelTest {
         assertThat(EvaluationModel.OPUS.ordinal()).isLessThan(EvaluationModel.OPUS_ET.ordinal());
     }
 
+    // ── Haiku 5.5 (thinking): eval-only ──
+
+    @Test
+    @DisplayName("HAIKU_55_T shares Haiku 5.5's id and tier, has a 10-character name and is declared right after it")
+    void haiku55Thinking_identity() {
+        assertThat(EvaluationModel.HAIKU_55_T.getModelId()).isEqualTo("claude-haiku-5-5");
+        assertThat(EvaluationModel.HAIKU_55_T.getVersion()).isEqualTo("5.5");
+        assertThat(EvaluationModel.HAIKU_55_T.pricingTier()).isEqualTo(EvaluationModel.PricingTier.HAIKU_55);
+        assertThat(EvaluationModel.HAIKU_55_T.isExtendedThinking()).isFalse();
+        assertThat(EvaluationModel.HAIKU_55_T.name()).hasSize(10);
+        assertThat(EvaluationModel.HAIKU_55_T.ordinal()).isEqualTo(EvaluationModel.HAIKU_55.ordinal() + 1);
+    }
+
+    @ParameterizedTest
+    @EnumSource(EvaluationModel.class)
+    @DisplayName("only HAIKU_55_T is eval-only")
+    void onlyHaiku55ThinkingIsEvalOnly(EvaluationModel model) {
+        assertThat(model.isEvalOnly()).isEqualTo(model == EvaluationModel.HAIKU_55_T);
+    }
+
+    @Test
+    @DisplayName("the shared Haiku 5.5 id resolves to HAIKU_55, never the eval-only variant")
+    void fromModelId_sharedHaiku55Id_resolvesToThinkingOff() {
+        assertThat(EvaluationModel.fromModelId("claude-haiku-5-5")).contains(EvaluationModel.HAIKU_55);
+    }
+
     // ── SDK constants ──
 
     /** The ids as they were typed by hand, before they were derived from the SDK's constants. */
@@ -270,6 +297,7 @@ class EvaluationModelTest {
         WIRE_IDS.put(EvaluationModel.SONNET_ET, "claude-sonnet-4-6");
         WIRE_IDS.put(EvaluationModel.SONNET_55, "claude-sonnet-5-5");
         WIRE_IDS.put(EvaluationModel.HAIKU_55, "claude-haiku-5-5");
+        WIRE_IDS.put(EvaluationModel.HAIKU_55_T, "claude-haiku-5-5");
         WIRE_IDS.put(EvaluationModel.OPUS, "claude-opus-4-6");
         WIRE_IDS.put(EvaluationModel.OPUS_ET, "claude-opus-4-6");
         WIRE_IDS.put(EvaluationModel.WILDLIFE, null);

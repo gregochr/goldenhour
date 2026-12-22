@@ -94,6 +94,7 @@ describe('the literal-role tokens', () => {
 
   it.each([
     ['sonnet-55', 'oklch(0.74 0.14 340)'], ['haiku', 'oklch(0.72 0.11 250)'], ['haiku-55', 'oklch(0.8 0.1 200)'],
+    ['haiku-55-t', 'oklch(0.7 0.16 25)'],
     ['sonnet', 'oklch(0.72 0.12 300)'], ['sonnet-et', 'oklch(0.78 0.13 150)'], ['opus', 'oklch(0.82 0.12 85)'],
     ['opus-et', 'oklch(0.8 0.12 55)'], ['other', 'oklch(0.7 0.02 70)'],
   ])('declares the Sky Eval model colour --color-model-%s as %s', (name, value) => {

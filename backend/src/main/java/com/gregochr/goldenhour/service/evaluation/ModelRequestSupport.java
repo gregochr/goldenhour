@@ -10,12 +10,14 @@ import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.EvaluationModel.RequestStyle;
 import com.gregochr.goldenhour.exception.ClaudeRefusalException;
 
+import java.util.Optional;
+
 /**
  * Per-model request tuning shared by every path that sends an evaluation request to Claude.
  *
  * <p>Which rules apply comes from the model's {@link EvaluationModel.RequestStyle}, where the
- * difference between the styles is described. A low-effort model is sent
- * {@code output_config.effort = low} alongside any existing output format; one that disables
+ * difference between the styles is described. A model whose style names an effort is sent that
+ * {@code output_config.effort} alongside any existing output format; one that disables
  * thinking is also sent {@code thinking: disabled}; one that thinks adaptively gets a max-token
  * ceiling large enough for the thinking tokens that count against it. Every plain model
  * gets exactly the request it always got: each method here returns its input unchanged for them.
@@ -31,14 +33,17 @@ public final class ModelRequestSupport {
     }
 
     /**
-     * Whether requests for this model carry an explicit low effort.
+     * The explicit effort requests for this model carry.
      *
      * @param model the evaluation model
-     * @return true for either low-effort request style
+     * @return the style's effort, or empty for a plain model, which sends none
      */
-    public static boolean usesLowEffort(EvaluationModel model) {
-        return model.requestStyle() == RequestStyle.LOW_EFFORT_NO_THINKING
-                || model.requestStyle() == RequestStyle.LOW_EFFORT_ADAPTIVE;
+    public static Optional<OutputConfig.Effort> effort(EvaluationModel model) {
+        return switch (model.requestStyle()) {
+            case PLAIN -> Optional.empty();
+            case LOW_EFFORT_NO_THINKING, LOW_EFFORT_ADAPTIVE -> Optional.of(OutputConfig.Effort.LOW);
+            case MEDIUM_EFFORT_ADAPTIVE -> Optional.of(OutputConfig.Effort.MEDIUM);
+        };
     }
 
     /**
@@ -56,24 +61,23 @@ public final class ModelRequestSupport {
      * {@code max_tokens} and the ceiling must leave room for them.
      *
      * @param model the evaluation model
-     * @return true only for {@link EvaluationModel.RequestStyle#LOW_EFFORT_ADAPTIVE}
+     * @return true for either adaptive request style
      */
     public static boolean thinksAdaptively(EvaluationModel model) {
-        return model.requestStyle() == RequestStyle.LOW_EFFORT_ADAPTIVE;
+        return model.requestStyle().thinksAdaptively();
     }
 
     /**
-     * Adds low effort to an existing output config for models that need it.
+     * Adds the model's effort to an existing output config for models that need one.
      *
      * @param base  the output config (format) built by a prompt builder
      * @param model the evaluation model
-     * @return {@code base} itself for every plain model, else a copy with effort low
+     * @return {@code base} itself for every plain model, else a copy with the style's effort
      */
     public static OutputConfig withEffort(OutputConfig base, EvaluationModel model) {
-        if (!usesLowEffort(model)) {
-            return base;
-        }
-        return base.toBuilder().effort(OutputConfig.Effort.LOW).build();
+        return effort(model)
+                .map(effort -> base.toBuilder().effort(effort).build())
+                .orElse(base);
     }
 
     /**
@@ -119,9 +123,8 @@ public final class ModelRequestSupport {
      */
     public static MessageCreateParams.Builder tune(MessageCreateParams.Builder builder,
             EvaluationModel model) {
-        if (usesLowEffort(model)) {
-            builder.outputConfig(OutputConfig.builder().effort(OutputConfig.Effort.LOW).build());
-        }
+        effort(model).ifPresent(effort ->
+                builder.outputConfig(OutputConfig.builder().effort(effort).build()));
         return withThinkingSetting(builder, model);
     }
 
@@ -134,9 +137,8 @@ public final class ModelRequestSupport {
      */
     public static BatchCreateParams.Request.Params.Builder tune(
             BatchCreateParams.Request.Params.Builder builder, EvaluationModel model) {
-        if (usesLowEffort(model)) {
-            builder.outputConfig(OutputConfig.builder().effort(OutputConfig.Effort.LOW).build());
-        }
+        effort(model).ifPresent(effort ->
+                builder.outputConfig(OutputConfig.builder().effort(effort).build()));
         return withThinkingSetting(builder, model);
     }
 

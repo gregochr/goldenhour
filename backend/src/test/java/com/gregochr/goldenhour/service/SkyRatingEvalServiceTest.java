@@ -21,6 +21,7 @@ import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.repository.SkyRatingEvalModelExclusionRepository;
 import com.gregochr.goldenhour.repository.SkyRatingEvalResultRepository;
 import com.gregochr.goldenhour.repository.SkyRatingEvalRunRepository;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -340,6 +341,26 @@ class SkyRatingEvalServiceTest {
         assertThat(run.getCostMicroDollars()).isEqualTo((long) fixtures * RUNS * COST_PER_CALL);
         assertThat(run.getCompletedAt()).isNotNull();
         assertThat(run.getDurationMs()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("a Haiku 5.5 (thinking) run is scored, and priced, with the model on its run row")
+    void executeRunTakesTheModelFromTheRunRow() {
+        SkyRatingEvalRunEntity run = runningRun();
+        run.setModel(EvaluationModel.HAIKU_55_T);
+        when(runRepository.findById(run.getId())).thenReturn(Optional.of(run));
+        when(evaluationService.evaluateWithDetails(any(AtmosphericData.class),
+                eq(EvaluationModel.HAIKU_55_T), isNull())).thenReturn(new EvaluationDetail(
+                        new SunsetEvaluation(3, 55, 60, "A controlled summary."),
+                        "prompt", "raw", 250L, new TokenUsage(3_800, 180, 0, 0)));
+
+        service().executeRun(run.getId());
+
+        int calls = SkyRatingEvalFixtures.ALL.size() * RUNS;
+        verify(evaluationService, times(calls)).evaluateWithDetails(any(AtmosphericData.class),
+                eq(EvaluationModel.HAIKU_55_T), isNull());
+        verify(costCalculator, times(calls)).calculateCostMicroDollars(
+                eq(EvaluationModel.HAIKU_55_T), any(), eq(false));
     }
 
     @Test

@@ -38,7 +38,8 @@ class CostCalculatorRatesTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = EvaluationModel.class, names = {"HAIKU", "HAIKU_55", "SONNET", "SONNET_55", "OPUS"})
+    @EnumSource(value = EvaluationModel.class, names = {
+            "HAIKU", "HAIKU_55", "HAIKU_55_T", "SONNET", "SONNET_55", "OPUS"})
     @DisplayName("a calculator built from the stored rate snapshot prices identically, 1-hour writes included")
     void snapshotReproducesTheCost(EvaluationModel model) {
         CostCalculator original = new CostCalculator(new CostProperties());

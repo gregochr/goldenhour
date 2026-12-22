@@ -815,14 +815,14 @@ class EvaluationServiceImplTest {
 
     /** Aurora answer budget for one location (256 + 110), plus the thinking allowance for 5.5. */
     private static long auroraCeiling(EvaluationModel model) {
-        return model == EvaluationModel.SONNET_55 ? 366 + 4096 : 366;
+        return model == EvaluationModel.SONNET_55 || model == EvaluationModel.HAIKU_55_T ? 366 + 4096 : 366;
     }
 
     @Test
     @DisplayName("aurora batch request: literal model id, effort only for Sonnet 5.5, additive ceiling")
     void submit_auroraRequestShape_perModel() {
         for (EvaluationModel model : List.of(EvaluationModel.HAIKU, EvaluationModel.SONNET,
-                EvaluationModel.SONNET_55, EvaluationModel.HAIKU_55)) {
+                EvaluationModel.SONNET_55, EvaluationModel.HAIKU_55, EvaluationModel.HAIKU_55_T)) {
             org.mockito.Mockito.clearInvocations(batchSubmissionService);
             EvaluationTask.Aurora task = auroraTaskFor(model);
             when(claudeAuroraInterpreter.buildUserMessage(any(), any(), any(), any(), any(), any()))
@@ -845,7 +845,7 @@ class EvaluationServiceImplTest {
     @DisplayName("sync aurora request: literal model id, effort-only config for Sonnet 5.5, additive ceiling")
     void evaluateNow_auroraRequestShape_perModel() {
         for (EvaluationModel model : List.of(EvaluationModel.HAIKU, EvaluationModel.SONNET,
-                EvaluationModel.SONNET_55, EvaluationModel.HAIKU_55)) {
+                EvaluationModel.SONNET_55, EvaluationModel.HAIKU_55, EvaluationModel.HAIKU_55_T)) {
             org.mockito.Mockito.clearInvocations(anthropicApiClient);
             EvaluationTask.Aurora task = auroraTaskFor(model);
             when(claudeAuroraInterpreter.buildUserMessage(any(), any(), any(), any(), any(), any()))

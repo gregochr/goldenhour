@@ -30,6 +30,7 @@ describe('skyEval tables', () => {
     expect(mod.modelColour('SONNET_55')).toBe('var(--color-model-sonnet-55)');
     expect(mod.modelColour('HAIKU')).toBe('var(--color-model-haiku)');
     expect(mod.modelColour('HAIKU_55')).toBe('var(--color-model-haiku-55)');
+    expect(mod.modelColour('HAIKU_55_T')).toBe('var(--color-model-haiku-55-t)');
     expect(mod.modelColour('SONNET')).toBe('var(--color-model-sonnet)');
     expect(mod.modelColour('SONNET_ET')).toBe('var(--color-model-sonnet-et)');
     expect(mod.modelColour('OPUS')).toBe('var(--color-model-opus)');

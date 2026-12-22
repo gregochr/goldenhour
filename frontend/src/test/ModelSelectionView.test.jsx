@@ -921,6 +921,19 @@ describe('ModelSelectionView', () => {
       getAvailableModels.mockResolvedValue(ASK_DATA);
     });
 
+    it('shows no card for a served eval-only model on a tab whose allowed list leaves it out', async () => {
+      getAvailableModels.mockResolvedValue({
+        ...MOCK_DATA,
+        available: ['HAIKU', 'HAIKU_55', 'HAIKU_55_T', 'SONNET'],
+        allowedByRunType: { AURORA_EVALUATION: ['HAIKU', 'HAIKU_55', 'SONNET'] },
+      });
+      render(<ModelSelectionView />);
+
+      expect(await screen.findByTestId('switch-AURORA_EVALUATION-HAIKU_55')).toBeInTheDocument();
+      expect(screen.queryByTestId('switch-AURORA_EVALUATION-HAIKU_55_T')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('card-cost-HAIKU_55_T')).not.toBeInTheDocument();
+    });
+
     it('shows both tabs to an admin, labelled Ask and Ask ready answers, with their active model', async () => {
       render(<ModelSelectionView />);
 

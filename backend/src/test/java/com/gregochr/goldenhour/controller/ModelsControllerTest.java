@@ -6,6 +6,7 @@ import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.entity.UserRole;
 import com.gregochr.goldenhour.model.RunCostProfile;
 import com.gregochr.goldenhour.service.JwtService;
+import com.gregochr.goldenhour.service.ModelSelectionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -175,10 +176,12 @@ class ModelsControllerTest extends AbstractControllerTest {
                 .andExpect(jsonPath("$.available[0].version").value("4.5"))
                 .andExpect(jsonPath("$.available[1].name").value("HAIKU_55"))
                 .andExpect(jsonPath("$.available[1].version").value("5.5"))
-                .andExpect(jsonPath("$.available[3].name").value("SONNET_55"))
-                .andExpect(jsonPath("$.available[3].version").value("5.5"))
-                .andExpect(jsonPath("$.available[4].name").value("OPUS"))
-                .andExpect(jsonPath("$.available[4].version").value("4.6"));
+                .andExpect(jsonPath("$.available[2].name").value("HAIKU_55_T"))
+                .andExpect(jsonPath("$.available[2].version").value("5.5"))
+                .andExpect(jsonPath("$.available[4].name").value("SONNET_55"))
+                .andExpect(jsonPath("$.available[4].version").value("5.5"))
+                .andExpect(jsonPath("$.available[5].name").value("OPUS"))
+                .andExpect(jsonPath("$.available[5].version").value("4.6"));
     }
 
     @Test
@@ -322,6 +325,22 @@ class ModelsControllerTest extends AbstractControllerTest {
     }
 
     @Test
+    @DisplayName("PUT /api/models/active refuses the eval-only Haiku 5.5 (thinking) with 400, for every run type")
+    void setActiveModel_evalOnlyModel_badRequest() throws Exception {
+        String adminToken = jwtService.generateAccessToken("admin", UserRole.ADMIN);
+
+        for (RunType runType : ModelSelectionService.configurableRunTypes()) {
+            mockMvc.perform(put("/api/models/active")
+                    .header("Authorization", "Bearer " + adminToken)
+                    .contentType("application/json")
+                    .content("{\"runType\":\"" + runType.name() + "\",\"model\":\"HAIKU_55_T\"}"))
+                    .andExpect(status().isBadRequest());
+        }
+
+        verify(modelSelectionService, never()).setActiveModel(any(RunType.class), any(EvaluationModel.class));
+    }
+
+    @Test
     @DisplayName("PUT /api/models/active accepts Haiku 5.5")
     void setActiveModel_haiku55_ok() throws Exception {
         String adminToken = jwtService.generateAccessToken("admin", UserRole.ADMIN);
@@ -387,7 +406,7 @@ class ModelsControllerTest extends AbstractControllerTest {
     }
 
     @Test
-    @DisplayName("GET /api/models exposes the models Ask allows, and only for the run types that narrow the set")
+    @DisplayName("GET /api/models lists what each configurable run type allows, never the eval-only model")
     void getAvailableModels_exposesTheAskSet() throws Exception {
         String token = jwtService.generateAccessToken("admin", UserRole.ADMIN);
         when(modelSelectionService.getAllConfigs()).thenReturn(buildDefaultConfigs());
@@ -398,7 +417,14 @@ class ModelsControllerTest extends AbstractControllerTest {
                         org.hamcrest.Matchers.contains("HAIKU", "HAIKU_55", "SONNET")))
                 .andExpect(jsonPath("$.allowedByRunType.ASK_READY").value(
                         org.hamcrest.Matchers.contains("HAIKU", "HAIKU_55", "SONNET")))
-                .andExpect(jsonPath("$.allowedByRunType.BATCH_NEAR_TERM").doesNotExist());
+                .andExpect(jsonPath("$.allowedByRunType.BATCH_NEAR_TERM").value(
+                        org.hamcrest.Matchers.contains("HAIKU", "HAIKU_55", "SONNET", "SONNET_55", "OPUS")));
+        for (RunType runType : ModelSelectionService.configurableRunTypes()) {
+            mockMvc.perform(get("/api/models").header("Authorization", "Bearer " + token))
+                    .andExpect(jsonPath("$.allowedByRunType." + runType.name()).value(
+                            org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem("HAIKU_55_T"))))
+                    .andExpect(jsonPath("$.allowedByRunType." + runType.name()).isNotEmpty());
+        }
     }
 
     @Test

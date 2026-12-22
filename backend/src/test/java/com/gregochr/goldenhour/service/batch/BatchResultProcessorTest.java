@@ -924,6 +924,13 @@ class BatchResultProcessorTest {
     }
 
     @Test
+    @DisplayName("resolveEvaluationModel returns HAIKU_55 for the id it shares with the eval-only HAIKU_55_T")
+    void resolveEvaluationModel_sharedHaiku55Id_isThinkingOff() {
+        assertThat(BatchResultProcessor.resolveEvaluationModel("claude-haiku-5-5"))
+                .isEqualTo(EvaluationModel.HAIKU_55);
+    }
+
+    @Test
     @DisplayName("resolveEvaluationModel falls back to Sonnet for unknown model strings")
     void resolveEvaluationModel_unknownModel_fallsBackToSonnet() {
         assertThat(BatchResultProcessor.resolveEvaluationModel("claude-future-99"))
