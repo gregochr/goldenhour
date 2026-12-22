@@ -42,6 +42,7 @@ vi.mock('../api/askApi.js', async (importOriginal) => ({
   getAskSettings: vi.fn(),
 }));
 import { getAskSettings, getReady } from '../api/askApi.js';
+import { findAskSheet } from './findAskSheet.js';
 
 // The first test to open a lazy chunk pays for fetching it.
 vi.setConfig({ testTimeout: 30000 });
@@ -407,7 +408,7 @@ describe('the Ask surfaces\' own `?`', () => {
   it('the tablet\'s Ask sheet carries one, which opens the guide as a second sheet; Escape closes only the guide', async () => {
     mount({ width: 800 });
     fireEvent.click(await screen.findByTestId('ask-field'));
-    const askSheet = await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    const askSheet = await findAskSheet();
     fireEvent.click(screen.getByTestId('ask-sheet-guide'));
     expect(screen.getByRole('dialog', { name: 'PhotoCast guide' })).toBeInTheDocument();
     expect(frameSrc()).toBe(page('ask-photocast'));
@@ -420,7 +421,7 @@ describe('the Ask surfaces\' own `?`', () => {
   it('is on the phone sheet too', async () => {
     mount({ width: 390 });
     fireEvent.click(await screen.findByTestId('ask-bar'));
-    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    await findAskSheet();
     expect(screen.getByTestId('ask-sheet-guide')).toHaveAccessibleName('Guide for Ask PhotoCast');
   });
 });

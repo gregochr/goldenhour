@@ -75,4 +75,16 @@ test.describe('Ask PhotoCast’s sheet over the map view (tablet)', () => {
     await expect(page.getByTestId('map-callout-head')).toContainText(pick.locationName);
   });
 
+  test('after “Show in This week”, the next card opens the map on its own window, not the pick’s', async ({ page }) => {
+    await showInThisWeek(page);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('location-sheet')).toHaveCount(0);
+
+    const card = page.getByTestId('wf-heat-card').filter({ visible: true }).first();
+    const [, window] = /Open (.+?) on the map/.exec(await card.getByTestId('wf-heat-card-button').textContent());
+    await card.click();
+
+    await expect(page.getByTestId('map-screen')).toBeVisible();
+    await expect(page.getByTestId('map-screen-title')).toHaveText(new RegExp(`^${window}`, 'i'));
+  });
 });

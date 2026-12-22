@@ -45,6 +45,7 @@ vi.mock('../api/astroApi.js', async (importOriginal) => ({
   getAstroConditions: vi.fn(),
 }));
 import { getAstroConditions } from '../api/astroApi.js';
+import { findAskSheet } from './findAskSheet.js';
 
 const TOMORROW = '2026-10-06';
 
@@ -126,7 +127,7 @@ async function dockWithAnswer({
 async function sheetWithAnswer({ width = 390, props = {}, response } = {}) {
   const view = renderAskShell({ width, ctx: planCtx(), props });
   fireEvent.click(await screen.findByTestId(width < 640 ? 'ask-bar' : 'ask-field'));
-  await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+  await findAskSheet();
   await askOne(response);
   return view;
 }
@@ -496,7 +497,7 @@ describe.each([
     fireEvent.click(screen.getByTestId('location-sheet-close'));
     await waitFor(() => expect(locationSheet()).toBeNull());
     fireEvent.click(screen.getByTestId(width < 640 ? 'ask-bar' : 'ask-field'));
-    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    await findAskSheet();
     const foreign = foreignDialog('The map overlay');
 
     fireEvent.click(screen.getByTestId('ask-plan-open'));
@@ -516,7 +517,7 @@ describe.each([
       ctx: { ...planCtx(), reachById: new Map(), homePlace: null },
     });
     fireEvent.click(await screen.findByTestId(width < 640 ? 'ask-bar' : 'ask-field'));
-    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    await findAskSheet();
     await askOne();
     await planThis(1);
 
@@ -560,7 +561,7 @@ describe.each([
 
     fireEvent.click(screen.getByTestId(width < 640 ? 'ask-bar' : 'ask-field'));
 
-    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    await findAskSheet();
     expect(screen.getByTestId('ask-plan')).toBeInTheDocument();
   });
 
@@ -584,13 +585,13 @@ describe('the tablet sheet over the Map', () => {
   it('"Open in Plan ›" leaves the Map for the Plan tab with the Ask sheet closed first', async () => {
     renderAskShell({ width: 800, ctx: planCtx(), props: { mapPane: MAP_PANE } });
     fireEvent.click(await screen.findByTestId('ask-field'));
-    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    await findAskSheet();
     // Ask from the Map tab itself.
     fireEvent.click(within(askSheet()).getByRole('button', { name: 'Close Ask PhotoCast' }));
     await waitFor(() => expect(askSheet()).toBeNull());
     openMapView();
     fireEvent.click(screen.getByTestId('ask-field'));
-    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    await findAskSheet();
     await askOne();
     await planThis(1);
 

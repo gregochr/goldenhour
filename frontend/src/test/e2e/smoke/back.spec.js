@@ -233,7 +233,8 @@ test.describe('Back closes the top dialog: the guide', () => {
 test.describe('Back closes the top dialog: phone sheets', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  const askSheet = (page) => page.getByRole('dialog', { name: 'Ask PhotoCast' });
+  // The real sheet: the stand-in shown while its chunk loads has the same role and name.
+  const askSheet = (page) => page.getByRole('dialog', { name: 'Ask PhotoCast' }).and(page.getByTestId('bottom-sheet'));
   const guideSheet = (page) => page.getByRole('dialog', { name: 'PhotoCast guide' });
 
   test('goBack closes the Ask sheet, and the guide sheet over it first', async ({ page, hygiene }) => {
