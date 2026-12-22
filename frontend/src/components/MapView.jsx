@@ -264,6 +264,18 @@ function getNextEventType(locations, date) {
 }
 
 /**
+ * Whether a followed Ask choice leaves the selection alone: a place the reader tapped since the choice always
+ * stays; a choice that wants its callout also yields to the reopened Ask section and to another selected place
+ * (one a Pick ‹ › step is replacing excepted).
+ *
+ * @returns {boolean}
+ */
+function keepsSelectionOverAsk({ selected, tappedSince, wantsCallout, askSectionOpen, place, freshStep }) {
+  if (selected != null && tappedSince) return true;
+  return wantsCallout && (askSectionOpen || (selected != null && selected !== place && !freshStep));
+}
+
+/**
  * The selection callout's five new props (map-tab-v2-plan.md §3 P9):
  *
  * - `scoreIndex`/`scoresKnown` — from `utils/locationSheet.buildScoreIndex` over the SAME
@@ -3121,6 +3133,15 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    */
   /** The last `askWindow` nonce this map applied — see the window-follow effect below. */
   const appliedAskNonce = useRef(null);
+  /**
+   * The newest Ask choice seen, kept while {@code askWindow} is null (a typed follow-up out: a refusal brings the
+   * same nonce back), and the one that stood when the reader last tapped a place ({@code selectMapLocation}).
+   */
+  const lastAskNonce = useRef(null);
+  const tappedOverAskNonce = useRef(null);
+  useEffect(() => {
+    if (askWindow?.nonce != null) lastAskNonce.current = askWindow.nonce;
+  }, [askWindow?.nonce]);
   /** A later press has overtaken the choice, so it is neither followed nor flown to (`useAskChoiceSuperseded`). */
   const askSuperseded = askWindow != null && mapScreen?.askOvertaken != null
     && askWindow.nonce <= mapScreen.askOvertaken;
@@ -3159,7 +3180,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * and nothing else. No lens (the rating floor, the reach tier and the scope are the reader's and
    * stay), no breadcrumb, no camera (`AskCameraController` owns that), and no callout of its own
    * choosing: the selected location is CLEARED, because a callout left open for another window would
-   * contradict the window the map just moved to.
+   * contradict the window the map just moved to. The exception is a place the reader tapped AFTER the choice,
+   * while it was still waiting (a night with no row yet): the window still follows, the place stays open.
    *
    * <p>The one exception is a choice that ASKED for its callout ({@code askWindow.callout}: a pick chip on
    * the phone, `handleSelectAskPick`). Once the pick's row has been found and followed (or kept local, for
@@ -3210,23 +3232,28 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     const place = wantsCallout
       ? askPlaceName(askWindow.locationId, askPicks.find((p) => p.rank === askSelectedRank)?.name)
       : null;
-    // ⚠️ A DEFERRED choice (a night waiting for its row) can outlive its moment: if the reader has since
-    // reopened the Ask section (`'peek:ask'`) or selected another place, the callout it would open is stale —
-    // the window still follows, but the selection (the reader's, or the open sheet's) is left alone. An
-    // immediate choice is never stale: its handler has already cleared a different place and any open
-    // section, and a re-tap's own place is the selection already.
+    // ⚠️ A DEFERRED choice (a night waiting for its row) can outlive its moment: a place the reader has tapped
+    // since it was made stays selected, and for a choice that asked for its callout so does any other selected
+    // place, or none is opened over the Ask section (`'peek:ask'`) reopened since. The window still follows;
+    // only the selection is left alone. An immediate choice finds nothing to keep: its handler has already
+    // cleared a different place and any open section, and a re-tap's own place is the selection already.
     // A Pick ‹ › step keeps the panel up (so focus stays on the arrow) and so leaves the old place selected: that place is
     // not "the reader's own other selection", it is the one the step is replacing.
     const freshStep = stepPlaceRef.current != null && stepPlaceRef.current === place;
     stepPlaceRef.current = null;
-    const calloutStale = wantsCallout
-      && (openMapMenu === 'peek:ask'
-        || (selectedLocationName != null && selectedLocationName !== place && !freshStep));
+    const keepSelection = keepsSelectionOverAsk({
+      selected: selectedLocationName,
+      tappedSince: tappedOverAskNonce.current === askWindow.nonce,
+      wantsCallout,
+      askSectionOpen: openMapMenu === 'peek:ask',
+      place,
+      freshStep,
+    });
     (async () => {
-      if (!calloutStale) setSelectedLocationName(null);
+      if (!keepSelection) setSelectedLocationName(null);
       const row = mapEvents[findEvIndex(mapEvents, askWindow.eventType, askWindow.date)];
       if (!followWindowRow(row)) return;
-      if (wantsCallout && !calloutStale && place != null) setSelectedLocationName(place);
+      if (wantsCallout && !keepSelection && place != null) setSelectedLocationName(place);
     })();
     // The nonce IS the trigger (every other handoff effect here reasons the same way), the pane
     // being on screen is the other, and a night row's arrival the third; the rest are read at the
@@ -5289,8 +5316,12 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * <p>A plain function, like {@code selectEvRow} above — NOT {@code useCallback}, which would be
    * a hook called after this component's own conditional early return a few screens up and so
    * break the Rules of Hooks.
+   *
+   * <p>It also notes which Ask choice the tap came after, so a choice still waiting for its row leaves this
+   * place open (see the window-follow effect).
    */
   function selectMapLocation(name) {
+    tappedOverAskNonce.current = lastAskNonce.current;
     setSelectedLocationName(name);
   }
 
