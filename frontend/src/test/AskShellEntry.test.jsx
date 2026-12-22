@@ -11,6 +11,7 @@ import { AskApiError } from '../api/askApi.js';
 import { READY_ONLY_PLACEHOLDER } from '../utils/askModel.js';
 import WindowFirstShell from '../components/WindowFirstShell.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
+import * as shellChunks from '../components/shell/shellChunks.js';
 import { installViewport, resetViewport } from './askViewport.js';
 import {
   MAP_PANE, OPERATIONS_PANE, renderAskShell, shellCtx,
@@ -984,5 +985,41 @@ describe('the sheet: the press-time refusal and the inert it sets', () => {
 
     await waitFor(() => expect(opener).toHaveFocus());
     expect(inertAtFocus).toEqual([false]);
+  });
+});
+
+describe('what each Ask door tells the reader and warms (before W10)', () => {
+  const LITE = { isPro: false, isLiteUser: true };
+
+  it('the tablet field says it is expanded while its sheet is open', async () => {
+    renderAskShell({ width: 800 });
+    const door = await fieldReady();
+    expect(door).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(door);
+    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    expect(field()).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it.each([
+    ['tablet field', 800, 'warmAskSheet'],
+    ['dock field', 1280, 'warmAskDock'],
+  ])('the %s fetches its chunk ahead, on pointer and on focus', async (_name, width, warmer) => {
+    const warm = vi.spyOn(shellChunks, warmer).mockImplementation(() => {});
+    renderAskShell({ width });
+    const door = await fieldReady();
+    fireEvent.pointerEnter(door);
+    fireEvent.focus(door);
+    expect(warm).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    [390, 'ask-bar', 'bar'],
+    [800, 'ask-field', 'field'],
+  ])('at %i a locked reader gets one upsell, placed by its door', async (width, door, placement) => {
+    renderAskShell({ width, ctx: LITE });
+    fireEvent.click(await screen.findByTestId(door));
+    const popovers = await screen.findAllByTestId('wf-ask-upsell');
+    expect(popovers).toHaveLength(1);
+    expect(popovers[0]).toHaveAttribute('data-placement', placement);
   });
 });
