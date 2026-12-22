@@ -22,7 +22,7 @@ export default function ModelsTab({ overview, now, onRunCheck, onSeeFixtures }) 
     cur.includes(model) ? cur.filter((x) => x !== model) : [...cur, model]
   ));
   const onClear = () => setHighlighted([]);
-  const { head, lanes, models, sessions, versions, verdict, comparisons, fixtures } = overview;
+  const { head, lanes, models, sessions, versions, verdict, comparisons, monthlyNotes } = overview;
   return (
     <div className="flex min-w-0 flex-col gap-4" data-testid="sky-eval-models-tab">
       <VerdictCard verdict={verdict} head={head} models={models} now={now} />
@@ -34,7 +34,6 @@ export default function ModelsTab({ overview, now, onRunCheck, onSeeFixtures }) 
             stats={models.find((m) => m.model === lane.model)}
             models={models}
             head={head}
-            fixtureCount={fixtures.length}
             now={now}
             onRunCheck={onRunCheck}
             onSeeFixtures={onSeeFixtures}
@@ -57,6 +56,7 @@ export default function ModelsTab({ overview, now, onRunCheck, onSeeFixtures }) 
         head={head}
         highlighted={highlighted}
         onToggle={onToggle}
+        monthlyNotes={monthlyNotes}
         now={now}
       />
     </div>
@@ -72,7 +72,7 @@ ModelsTab.propTypes = {
     versions: PropTypes.array.isRequired,
     verdict: PropTypes.object.isRequired,
     comparisons: PropTypes.array.isRequired,
-    fixtures: PropTypes.array.isRequired,
+    monthlyNotes: PropTypes.arrayOf(PropTypes.string),
   }).isRequired,
   now: PropTypes.instanceOf(Date).isRequired,
   onRunCheck: PropTypes.func.isRequired,

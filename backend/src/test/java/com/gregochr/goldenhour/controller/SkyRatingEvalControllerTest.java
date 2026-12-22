@@ -338,7 +338,8 @@ class SkyRatingEvalControllerTest extends AbstractControllerTest {
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
                 new SkyEvalOverview.Verdict(SkyEvalOverview.VerdictKind.UNCHECKED,
                         "a91b0e2 hasn't been checked on Haiku 4.5 yet.", EvaluationModel.HAIKU, List.of(), false),
-                List.of(), new SkyEvalOverview.CheckDefaults(List.of(EvaluationModel.HAIKU), 3, List.of()));
+                List.of(), new SkyEvalOverview.CheckDefaults(List.of(EvaluationModel.HAIKU), 3, List.of()),
+                List.of("No Near-term figure for Opus."));
         when(skyRatingEvalOverviewService.overview()).thenReturn(overview);
 
         mockMvc.perform(get("/api/admin/sky-rating-eval/overview"))
@@ -346,7 +347,8 @@ class SkyRatingEvalControllerTest extends AbstractControllerTest {
                 .andExpect(jsonPath("$.head.shortSha").value("a91b0e2"))
                 .andExpect(jsonPath("$.schedule.label").value("weekly, Mon 04:00"))
                 .andExpect(jsonPath("$.verdict.kind").value("UNCHECKED"))
-                .andExpect(jsonPath("$.checkDefaults.runsPerFixture").value(3));
+                .andExpect(jsonPath("$.checkDefaults.runsPerFixture").value(3))
+                .andExpect(jsonPath("$.monthlyNotes[0]").value("No Near-term figure for Opus."));
     }
 
     private static SkyRatingEvalRunEntity checkRun(long id, EvaluationModel model) {

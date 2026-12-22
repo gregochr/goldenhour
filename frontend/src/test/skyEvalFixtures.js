@@ -33,6 +33,9 @@ export function modelStats(overrides = {}) {
     secondsPerRating: 0.5,
     lastTestedAt: '2026-11-02T08:36:00Z',
     fresh: true,
+    outputTokensPerRating: 240,
+    nearTermMonthlyGbp: null,
+    farTermMonthlyGbp: null,
     ...overrides,
   };
 }
@@ -69,14 +72,16 @@ export function overview(overrides = {}) {
   const sonnet = modelStats({
     model: 'SONNET_55', label: 'Sonnet 5.5', lanes: ['BATCH_NEAR_TERM'], last4WeeklyPct: 98.8, last4Below: 1,
     last4Above: 3, onHeadPct: 99.4, onHeadRuns: 2, previousVersionPct: 97.5, deltaPts: 1.9, status: 'HELD',
-    costPerRunGbp: 0.28, costPerRatingGbp: 0.0035, secondsPerRating: 1.4,
+    costPerRunGbp: 0.28, costPerRatingGbp: 0.0035, secondsPerRating: 1.4, outputTokensPerRating: 310,
+    nearTermMonthlyGbp: 12.4, farTermMonthlyGbp: 15.1,
   });
   const haiku = modelStats({
     model: 'HAIKU', label: 'Haiku 4.5', lanes: ['BATCH_FAR_TERM'], last4WeeklyPct: 93.4, last4Below: 11,
     last4Above: 10, onHeadPct: 91.9, onHeadRuns: 2, previousVersionPct: 93.8, deltaPts: -1.9, status: 'HELD',
-    costPerRunGbp: 0.08, costPerRatingGbp: 0.001, secondsPerRating: 0.8,
+    costPerRunGbp: 0.08, costPerRatingGbp: 0.001, secondsPerRating: 0.8, outputTokensPerRating: 1240,
+    nearTermMonthlyGbp: 4.2, farTermMonthlyGbp: 5.5,
   });
-  const haiku55 = modelStats({ lanes: [] });
+  const haiku55 = modelStats({ lanes: [], nearTermMonthlyGbp: 1.1, farTermMonthlyGbp: 1.4 });
   const opus = modelStats({
     model: 'OPUS', label: 'Opus', last4WeeklyPct: 97.8, onHeadPct: null, onHeadRuns: 0, previousVersionPct: null,
     deltaPts: null, status: 'UNCHECKED', costPerRunGbp: 0.61, costPerRatingGbp: 0.0076, secondsPerRating: 3,
@@ -91,15 +96,15 @@ export function overview(overrides = {}) {
         model: 'SONNET_55',
         compared: [
           {
-            model: 'HAIKU', lanes: ['BATCH_FAR_TERM'], last4WeeklyPct: 93.4, deltaPts: -5.3, costMultiple: 0.3,
+            model: 'HAIKU', lanes: ['BATCH_FAR_TERM'], last4WeeklyPct: 93.4, deltaPts: -5.3, monthlyGbp: 4.2,
             fellToOnHeadPct: null,
           },
           {
-            model: 'HAIKU_55', lanes: [], last4WeeklyPct: 96.3, deltaPts: -2.5, costMultiple: 0.04,
+            model: 'HAIKU_55', lanes: [], last4WeeklyPct: 96.3, deltaPts: -2.5, monthlyGbp: 1.1,
             fellToOnHeadPct: 90.4,
           },
           {
-            model: 'OPUS', lanes: [], last4WeeklyPct: 97.8, deltaPts: -1, costMultiple: 2.2, fellToOnHeadPct: null,
+            model: 'OPUS', lanes: [], last4WeeklyPct: 97.8, deltaPts: -1, monthlyGbp: null, fellToOnHeadPct: null,
           },
         ],
       },
@@ -108,7 +113,7 @@ export function overview(overrides = {}) {
         purpose: 'Balance rating quality and cost', model: 'HAIKU',
         compared: [
           {
-            model: 'SONNET_55', lanes: ['BATCH_NEAR_TERM'], last4WeeklyPct: 98.8, deltaPts: 5.3, costMultiple: 3.3,
+            model: 'SONNET_55', lanes: ['BATCH_NEAR_TERM'], last4WeeklyPct: 98.8, deltaPts: 5.3, monthlyGbp: 15.1,
             fellToOnHeadPct: null,
           },
         ],
@@ -173,6 +178,10 @@ export function overview(overrides = {}) {
           },
         ],
       },
+    ],
+    monthlyNotes: [
+      'No Near-term figure for Opus: run it in the same check as Sonnet 5.5.',
+      'No Far-term figure for Opus: run it in the same check as Haiku 4.5.',
     ],
     checkDefaults: {
       models: ['SONNET_55', 'HAIKU'],

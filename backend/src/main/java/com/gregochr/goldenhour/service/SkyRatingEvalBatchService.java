@@ -356,21 +356,11 @@ public class SkyRatingEvalBatchService {
                 }
             }
         }
-        if (agg.failedCount() == 0) {
-            evalService.finalise(ctx.run(), agg, SkyRatingEvalStatus.COMPLETED, null,
-                    startMillis(ctx.run()));
-            return;
+        String message = agg.failureReport(attempted);
+        if (message != null) {
+            LOG.warn("Sky-rating eval run {} (batch {}): {}", ctx.run().getId(), batchId, message);
         }
-        boolean allFailed = agg.failedCount() >= attempted;
-        String message = (allFailed
-                ? "Every evaluation failed: " + agg.failedCount() + " of " + attempted
-                : agg.failedCount() + " of " + attempted
-                        + " evaluations failed and count as non-passes")
-                + " (" + agg.failureSummary() + ")";
-        LOG.warn("Sky-rating eval run {} (batch {}): {}", ctx.run().getId(), batchId, message);
-        evalService.finalise(ctx.run(), agg,
-                allFailed ? SkyRatingEvalStatus.FAILED : SkyRatingEvalStatus.COMPLETED,
-                message, startMillis(ctx.run()));
+        evalService.finalise(ctx.run(), agg, agg.statusFor(attempted), message, startMillis(ctx.run()));
     }
 
     /** Fails a RUNNING run that has aged past the timeout without ever recording a batch id. */

@@ -26,6 +26,7 @@ import java.util.List;
  * @param verdict         the headline over the production lanes
  * @param comparisons     before and after for the last five versions
  * @param checkDefaults   what the Run a check panel opens with
+ * @param monthlyNotes    why each missing monthly figure is missing; empty when none are
  */
 public record SkyEvalOverview(
         Version head,
@@ -39,7 +40,8 @@ public record SkyEvalOverview(
         List<ModelFixture> modelFixtures,
         Verdict verdict,
         List<Comparison> comparisons,
-        CheckDefaults checkDefaults) {
+        CheckDefaults checkDefaults,
+        List<String> monthlyNotes) {
 
     /**
      * A version: one commit.
@@ -82,11 +84,11 @@ public record SkyEvalOverview(
      * @param lanes            the lanes that model serves (empty = eval only)
      * @param last4WeeklyPct   its pooled in-band share over its last four scheduled runs
      * @param deltaPts         points above (positive) or below the lane's model; null if either is unknown
-     * @param costMultiple     its cost per run divided by the lane model's; null if either is unknown
+     * @param monthlyGbp       what this lane would cost a month on it, in pounds; null if unknown
      * @param fellToOnHeadPct  its in-band share on HEAD when it fell three points or more there, else null
      */
     public record Compared(EvaluationModel model, List<RunType> lanes, Double last4WeeklyPct, Double deltaPts,
-            Double costMultiple, Double fellToOnHeadPct) {
+            Double monthlyGbp, Double fellToOnHeadPct) {
     }
 
     /**
@@ -210,11 +212,15 @@ public record SkyEvalOverview(
      * @param secondsPerRating   seconds per attempt over those manual runs, or null
      * @param lastTestedAt       completion of its newest completed run, or null
      * @param fresh              tested within 21 days
+     * @param outputTokensPerRating output tokens per billed attempt over its recent completed runs, or null
+     * @param nearTermMonthlyGbp what the near-term lane would cost a month on it, or null
+     * @param farTermMonthlyGbp  what the far-term lane would cost a month on it, or null
      */
     public record ModelStats(EvaluationModel model, String label, List<RunType> lanes, Double last4WeeklyPct,
             long last4Below, long last4Above, long last4Ratings, Double onHeadPct, int onHeadRuns,
             Double previousVersionPct, Double deltaPts, ModelStatus status, Double costPerRunGbp,
-            Double costPerRatingGbp, Double secondsPerRating, Instant lastTestedAt, boolean fresh) {
+            Double costPerRatingGbp, Double secondsPerRating, Instant lastTestedAt, boolean fresh,
+            Double outputTokensPerRating, Double nearTermMonthlyGbp, Double farTermMonthlyGbp) {
     }
 
     /**

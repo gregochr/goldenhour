@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 import { modelLabel } from '../../utils/modelLabels.js';
 import {
-  comparedTone, formatAgo, formatCostMultiple, formatGbp, formatPct, formatPts, laneBarState,
+  comparedTone, formatAgo, formatGbp, formatMonthlyGbp, formatPct, formatPts, laneBarState, laneMonthlyGbp,
 } from '../../utils/skyEval.js';
 import { CARD_CLASS, ModelName, ProdTag, Swatch, VersionTag } from './parts.jsx';
 
@@ -161,14 +161,14 @@ StatusBar.propTypes = {
  * @param {object|undefined} props.stats the lane model's row in {@code models}
  * @param {Array<object>} props.models every served model row (for the stale footnote)
  * @param {object|null} props.head the running build
- * @param {number} props.fixtureCount the fixture count
  * @param {Date} props.now the moment ages are measured to
  * @param {(models: string[]) => void} props.onRunCheck opens the Run a check panel prefilled
  * @param {(model: string) => void} props.onSeeFixtures opens the Fixtures tab on that model
  */
-export function LaneCard({ lane, stats, models, head, fixtureCount, now, onRunCheck, onSeeFixtures }) {
+export function LaneCard({ lane, stats, models, head, now, onRunCheck, onSeeFixtures }) {
   const stale = models.filter((m) => !m.fresh && m.lastTestedAt != null && m.model !== lane.model);
   const hasHead = head?.sha != null;
+  const monthly = laneMonthlyGbp(stats, lane.runType);
   return (
     <section className={CARD_CLASS} data-testid={`sky-eval-lane-${lane.runType}`}>
       <div className="flex flex-col gap-0.5">
@@ -207,7 +207,7 @@ export function LaneCard({ lane, stats, models, head, fixtureCount, now, onRunCh
           sub={stats && stats.last4Ratings > 0 ? `of ${stats.last4Ratings} ratings` : 'no weekly runs yet'}
           testId="sky-eval-lane-stat-misses"
         />
-        <Stat label="Per eval run" value={formatGbp(stats?.costPerRunGbp)} sub={`weekly, ${fixtureCount} fixtures`} testId="sky-eval-lane-stat-cost" />
+        <Stat label="Per month" value={formatGbp(monthly)} sub={monthly == null ? 'see All models' : 'estimate'} testId="sky-eval-lane-stat-cost" />
       </div>
 
       <StatusBar stats={stats} head={head} onRunCheck={onRunCheck} onSeeFixtures={onSeeFixtures} />
@@ -219,7 +219,7 @@ export function LaneCard({ lane, stats, models, head, fixtureCount, now, onRunCh
         {lane.compared.map((c) => (
           <div
             key={c.model}
-            className="grid grid-cols-[minmax(0,1fr)_64px_76px_76px] items-center gap-2.5 border-t border-line py-1.5 text-row max-[479px]:grid-cols-[minmax(0,1fr)_52px_64px]"
+            className="grid grid-cols-[minmax(0,1fr)_64px_76px_76px] items-center gap-2.5 border-t border-line py-1.5 text-row max-[479px]:grid-cols-[minmax(0,1fr)_40px_54px_66px] max-[479px]:gap-1.5"
             data-testid={`sky-eval-compared-${lane.runType}-${c.model}`}
           >
             <span className="flex min-w-0 flex-wrap items-center gap-[7px]">
@@ -230,7 +230,7 @@ export function LaneCard({ lane, stats, models, head, fixtureCount, now, onRunCh
             <span className={`text-right tabular-nums text-xs ${COMPARED_TONE_TEXT[comparedTone(c.deltaPts)]}`} data-testid="sky-eval-compared-pts">
               {formatPts(c.deltaPts)}
             </span>
-            <span className="text-right tabular-nums text-xs max-[479px]:hidden">{formatCostMultiple(c.costMultiple)}</span>
+            <span className="text-right tabular-nums text-xs" data-testid="sky-eval-compared-monthly">{formatMonthlyGbp(c.monthlyGbp)}</span>
             {c.fellToOnHeadPct != null && (
               <span className="col-span-full -mt-0.5 pl-[15px] text-row text-caution" data-testid="sky-eval-compared-fell">
                 Fell to {formatPct(c.fellToOnHeadPct)} on {head?.shortSha ?? 'this version'}
@@ -268,7 +268,6 @@ LaneCard.propTypes = {
   stats: PropTypes.object,
   models: PropTypes.array.isRequired,
   head: PropTypes.object,
-  fixtureCount: PropTypes.number.isRequired,
   now: PropTypes.instanceOf(Date).isRequired,
   onRunCheck: PropTypes.func.isRequired,
   onSeeFixtures: PropTypes.func.isRequired,

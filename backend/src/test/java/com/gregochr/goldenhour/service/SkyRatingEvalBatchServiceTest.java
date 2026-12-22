@@ -333,6 +333,25 @@ class SkyRatingEvalBatchServiceTest {
         assertThat(agg.costMicroDollars()).isZero();
     }
 
+    @Test
+    @DisplayName("an errored or unanswered evaluation was not billed: it is in neither token divisor")
+    void unbilledAttemptsStayOutOfTheDivisors() {
+        SkyRatingEvalRunEntity run = runningRun(14L, EvaluationModel.SONNET_55, "batch5", recentStart());
+        TokenUsage usage = new TokenUsage(3_800, 180, 500, 2_000);
+        when(evalService.batchCostMicroDollars(run, usage)).thenReturn(3_300L);
+        when(batchClient.collectResults("batch5")).thenReturn(List.of(
+                ClaudeBatchOutcome.failure("e_14_0_1", "REFUSAL", "refusal", "refused", usage),
+                ClaudeBatchOutcome.failure("e_14_0_2", "ERRORED", "batch_error", "nope")));
+
+        service.processResults("batch5", List.of(run));
+
+        SkyRatingEvalService.Aggregate agg = finalisedAggregate(run, SkyRatingEvalStatus.FAILED,
+                "Every evaluation failed: " + ATTEMPTED + " of " + ATTEMPTED + " (ERRORED=1, MISSING="
+                        + (ATTEMPTED - 2) + ", REFUSAL=1)");
+        assertThat(agg.billedAttempts()).isEqualTo(1);
+        assertThat(agg.promptTokens()).isEqualTo(3_800 + 500 + 2_000);
+    }
+
     private List<org.mockito.invocation.Invocation> calls(String method) {
         return org.mockito.Mockito.mockingDetails(evalService).getInvocations().stream()
                 .filter(i -> i.getMethod().getName().equals(method)).toList();

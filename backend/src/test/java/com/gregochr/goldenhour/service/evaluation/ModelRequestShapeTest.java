@@ -14,6 +14,7 @@ import com.anthropic.models.messages.StopReason;
 import com.anthropic.models.messages.TextBlock;
 import com.anthropic.models.messages.TextBlockParam;
 import com.anthropic.models.messages.ThinkingBlock;
+import com.anthropic.models.messages.ThinkingConfigDisabled;
 import com.anthropic.models.messages.Usage;
 import com.anthropic.models.messages.batches.BatchCreateParams;
 import com.gregochr.goldenhour.TestAtmosphericData;
@@ -21,6 +22,7 @@ import com.gregochr.goldenhour.entity.BluebellExposure;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.service.EvaluationFailure;
 import com.gregochr.goldenhour.model.BluebellConditionScore;
+import com.gregochr.goldenhour.exception.ClaudeEvaluationFailedException;
 import com.gregochr.goldenhour.exception.ClaudeRefusalException;
 import com.gregochr.goldenhour.exception.ClaudeReplyUnreadableException;
 import com.gregochr.goldenhour.model.AtmosphericData;
@@ -404,24 +406,30 @@ class ModelRequestShapeTest {
     @Test
     @DisplayName("a refusal fails the evaluation with ClaudeRefusalException")
     void response_refusal_throwsRefusal() {
-        when(anthropicApiClient.createMessage(any(MessageCreateParams.class)))
+        AtmosphericData data = TestAtmosphericData.defaults();
+        when(anthropicApiClient.createMessage(expectedSkyRequest("claude-sonnet-5-5",
+                (long) EvaluationModel.SONNET_55.getMaxTokens(), OutputConfig.Effort.LOW, data)))
                 .thenReturn(message(List.of(), StopReason.REFUSAL));
 
         assertThatThrownBy(() -> strategy(EvaluationModel.SONNET_55)
-                .evaluate(TestAtmosphericData.defaults()))
-                .isInstanceOf(ClaudeRefusalException.class);
+                .evaluate(data))
+                .isInstanceOf(ClaudeEvaluationFailedException.class)
+                .hasCauseInstanceOf(ClaudeRefusalException.class);
     }
 
     @Test
     @DisplayName("a thinking-only reply with no text block fails as unreadable, not as an empty success")
     void response_noTextBlock_throwsUnreadable() {
         ThinkingBlock thinking = ThinkingBlock.builder().thinking("hmm").signature("sig").build();
-        when(anthropicApiClient.createMessage(any(MessageCreateParams.class)))
+        AtmosphericData data = TestAtmosphericData.defaults();
+        when(anthropicApiClient.createMessage(expectedSkyRequest("claude-sonnet-5-5",
+                (long) EvaluationModel.SONNET_55.getMaxTokens(), OutputConfig.Effort.LOW, data)))
                 .thenReturn(message(List.of(ContentBlock.ofThinking(thinking)), StopReason.END_TURN));
 
         assertThatThrownBy(() -> strategy(EvaluationModel.SONNET_55)
-                .evaluate(TestAtmosphericData.defaults()))
-                .isInstanceOf(ClaudeReplyUnreadableException.class);
+                .evaluate(data))
+                .isInstanceOf(ClaudeEvaluationFailedException.class)
+                .hasCauseInstanceOf(ClaudeReplyUnreadableException.class);
     }
 
     // ── Sonnet 5.6 ──
@@ -476,7 +484,8 @@ class ModelRequestShapeTest {
                 .thenReturn(message(List.of(text(JSON)), StopReason.SCHEMA_ENFORCEMENT_FAILED));
 
         assertThatThrownBy(() -> strategy(EvaluationModel.SONNET_56).evaluate(data))
-                .isInstanceOf(ClaudeReplyUnreadableException.class)
+                .isInstanceOf(ClaudeEvaluationFailedException.class)
+                .hasCauseInstanceOf(ClaudeReplyUnreadableException.class)
                 .hasMessage("Claude's response did not match the requested output schema "
                         + "(stop_reason=schema_enforcement_failed)")
                 .satisfies(e -> assertThat(EvaluationFailure.errorTypeOf(e))
@@ -542,15 +551,20 @@ class ModelRequestShapeTest {
     @Test
     @DisplayName("a reply with no thinking block parses, and a refusal fails, for Haiku 5.5")
     void haiku55_responseHandling() {
-        when(anthropicApiClient.createMessage(any(MessageCreateParams.class)))
+        AtmosphericData data = TestAtmosphericData.defaults();
+        when(anthropicApiClient.createMessage(expectedSkyRequest("claude-haiku-5-5",
+                (long) EvaluationModel.HAIKU_55.getMaxTokens(), OutputConfig.Effort.LOW, data).toBuilder()
+                .thinking(ThinkingConfigDisabled.builder().build())
+                .build()))
                 .thenReturn(message(List.of(text(JSON)), StopReason.END_TURN))
                 .thenReturn(message(List.of(), StopReason.REFUSAL));
 
-        assertThat(strategy(EvaluationModel.HAIKU_55).evaluate(TestAtmosphericData.defaults())
+        assertThat(strategy(EvaluationModel.HAIKU_55).evaluate(data)
                 .rating()).isEqualTo(4);
         assertThatThrownBy(() -> strategy(EvaluationModel.HAIKU_55)
-                .evaluate(TestAtmosphericData.defaults()))
-                .isInstanceOf(ClaudeRefusalException.class);
+                .evaluate(data))
+                .isInstanceOf(ClaudeEvaluationFailedException.class)
+                .hasCauseInstanceOf(ClaudeRefusalException.class);
     }
 
     @Test

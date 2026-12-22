@@ -81,6 +81,11 @@ import java.util.stream.Collectors;
  * never moves a figure. Before and after are compared over the fixtures both sides scored, so a quick check
  * of a few fixtures is set against the same fixtures before it. An "earlier" version is one committed earlier.
  * Costs are summed in micro-dollars per run and converted once at the exchange rate of the run's start date.
+ *
+ * <p><b>Monthly figures</b> are estimates at today's prices, never from a stored cost: the lane model's logged
+ * sky calls give the tokens and calls a day ({@link RunCostProfileService}), and the eval gives each other
+ * model's prompt and output tokens per billed attempt relative to the lane model's, on the newest version and
+ * fixture set both have run.
  */
 @Service
 public class SkyRatingEvalOverviewService {
@@ -145,6 +150,7 @@ public class SkyRatingEvalOverviewService {
     private final ModelSelectionService modelSelectionService;
     private final ExchangeRateService exchangeRateService;
     private final SchedulerJobConfigRepository schedulerJobConfigRepository;
+    private final RunCostProfileService runCostProfileService;
     private final Clock clock;
 
     /**
@@ -157,13 +163,15 @@ public class SkyRatingEvalOverviewService {
      * @param modelSelectionService        the models the production lanes run on
      * @param exchangeRateService          GBP per USD by date
      * @param schedulerJobConfigRepository the weekly job's cron and status
+     * @param runCostProfileService        the lanes' logged tokens and calls, and today's prices
      * @param clock                        "now" for freshness and the schedule label
      */
     public SkyRatingEvalOverviewService(SkyRatingEvalRunRepository runRepository,
             SkyRatingEvalResultRepository resultRepository, SkyRatingEvalService evalService,
             GitInfoService gitInfoService, ModelSelectionService modelSelectionService,
             ExchangeRateService exchangeRateService, SchedulerJobConfigRepository schedulerJobConfigRepository,
-            Clock clock) {
+            RunCostProfileService runCostProfileService, Clock clock) {
+        this.runCostProfileService = runCostProfileService;
         this.runRepository = runRepository;
         this.resultRepository = resultRepository;
         this.evalService = evalService;
@@ -194,7 +202,7 @@ public class SkyRatingEvalOverviewService {
 
         Map<EvaluationModel, ModelStats> stats = new LinkedHashMap<>();
         for (EvaluationModel model : modelOrder) {
-            stats.put(model, modelStats(ctx, model, lanesOf(model, laneModels), now));
+            stats.put(model, modelStats(ctx, model, laneModels, now));
         }
         List<ModelStats> sortedStats = stats.values().stream()
                 .sorted(Comparator.comparing(ModelStats::fresh).reversed()
@@ -216,7 +224,8 @@ public class SkyRatingEvalOverviewService {
                 modelFixtures(ctx, modelOrder),
                 verdict(ctx, laneModels, stats),
                 comparisons(ctx, laneModels, modelOrder),
-                checkDefaults(ctx, laneModels, sessions));
+                checkDefaults(ctx, laneModels, sessions),
+                monthlyNotes(laneModels, sortedStats));
     }
 
     // ---- loading -----------------------------------------------------------------------------------------
@@ -281,7 +290,9 @@ public class SkyRatingEvalOverviewService {
 
     // ---- model rows --------------------------------------------------------------------------------------
 
-    private ModelStats modelStats(Ctx ctx, EvaluationModel model, List<RunType> lanes, Instant now) {
+    private ModelStats modelStats(Ctx ctx, EvaluationModel model, Map<RunType, EvaluationModel> laneModels,
+            Instant now) {
+        List<RunType> lanes = lanesOf(model, laneModels);
         List<SkyRatingEvalRunEntity> completed = completedNewestFirst(ctx, model);
         List<SkyRatingEvalRunEntity> weekly = completed.stream()
                 .filter(r -> r.getTriggerSource() == SkyRatingEvalTrigger.SCHEDULED).limit(WEEKLY_RUNS).toList();
@@ -303,7 +314,117 @@ public class SkyRatingEvalOverviewService {
         return new ModelStats(model, model.getLabel(), lanes, weeklyTotal.pct(), weeklyTotal.below,
                 weeklyTotal.above, weeklyTotal.n, pair.afterPct(), pair.afterRuns(), pair.beforePct(),
                 pair.deltaPts(), status, meanCost(ctx, weekly), costPerRating(ctx, completed),
-                secondsPerRating(completed), lastTested, fresh);
+                secondsPerRating(completed), lastTested, fresh, outputTokensPerRating(completed),
+                monthlyGbp(ctx, RunType.BATCH_NEAR_TERM, model, laneModels.get(RunType.BATCH_NEAR_TERM)),
+                monthlyGbp(ctx, RunType.BATCH_FAR_TERM, model, laneModels.get(RunType.BATCH_FAR_TERM)));
+    }
+
+    // ---- monthly cost ------------------------------------------------------------------------------------
+
+    /** Null, never zero, when any input is missing. The lane's own model needs no eval: both ratios are 1. */
+    private Double monthlyGbp(Ctx ctx, RunType lane, EvaluationModel model, EvaluationModel laneModel) {
+        Optional<RunCostProfileService.LaneBasis> basis = runCostProfileService.laneBasis(lane, laneModel);
+        if (basis.isEmpty()) {
+            return null;
+        }
+        if (model == laneModel) {
+            return runCostProfileService.monthlyGbp(basis.get(), model, 1.0, 1.0);
+        }
+        return tokenRatios(ctx, model, laneModel)
+                .map(r -> runCostProfileService.monthlyGbp(basis.get(), model, r.prompt(), r.output()))
+                .orElse(null);
+    }
+
+    /**
+     * A model's prompt and output tokens per billed attempt over another's, both pooled over their completed
+     * runs on one version and fixture set both have. A set of every fixture is preferred whatever its version,
+     * so a quick one-fixture check never replaces a full comparison; then the newest version, then the set run
+     * most recently.
+     */
+    private static Optional<TokenRatios> tokenRatios(Ctx ctx, EvaluationModel model, EvaluationModel base) {
+        Map<RunSet, List<SkyRatingEvalRunEntity>> mine = measuredRuns(ctx, model);
+        Map<RunSet, List<SkyRatingEvalRunEntity>> theirs = measuredRuns(ctx, base);
+        Optional<RunSet> shared = mine.keySet().stream().filter(theirs::containsKey)
+                .max(Comparator.<RunSet, Boolean>comparing(k -> k.fixtureNames() == null)
+                        .thenComparing(k -> ctx.versions.get(k.version()).committedAt)
+                        .thenComparing(k -> newestStart(mine.get(k), theirs.get(k))));
+        if (shared.isEmpty()) {
+            return Optional.empty();
+        }
+        PerRating a = perRating(mine.get(shared.get()));
+        PerRating b = perRating(theirs.get(shared.get()));
+        if (b.prompt() <= 0.0 || b.output() <= 0.0 || a.prompt() <= 0.0 || a.output() <= 0.0) {
+            return Optional.empty();
+        }
+        return Optional.of(new TokenRatios(a.prompt() / b.prompt(), a.output() / b.output()));
+    }
+
+    private static Map<RunSet, List<SkyRatingEvalRunEntity>> measuredRuns(Ctx ctx, EvaluationModel model) {
+        return completedNewestFirst(ctx, model).stream()
+                .filter(r -> versionOf(r) != null && measured(r))
+                .collect(Collectors.groupingBy(r -> new RunSet(versionOf(r), r.getFixtureNames()),
+                        LinkedHashMap::new, Collectors.toList()));
+    }
+
+    /** Whether the run has the V239 columns filled. */
+    private static boolean measured(SkyRatingEvalRunEntity run) {
+        return run.getPromptTokens() != null && run.getBilledAttempts() != null && run.getBilledAttempts() > 0;
+    }
+
+    private static LocalDateTime newestStart(List<SkyRatingEvalRunEntity> a, List<SkyRatingEvalRunEntity> b) {
+        LocalDateTime first = a.getFirst().getStartedAt();
+        LocalDateTime second = b.getFirst().getStartedAt();
+        return first.isAfter(second) ? first : second;
+    }
+
+    private static PerRating perRating(List<SkyRatingEvalRunEntity> runs) {
+        long attempts = runs.stream().mapToLong(SkyRatingEvalRunEntity::getBilledAttempts).sum();
+        double prompt = runs.stream().mapToLong(SkyRatingEvalRunEntity::getPromptTokens).sum();
+        double output = runs.stream().mapToLong(SkyRatingEvalRunEntity::getOutputTokens).sum();
+        return new PerRating(prompt / attempts, output / attempts);
+    }
+
+    private static Double outputTokensPerRating(List<SkyRatingEvalRunEntity> completed) {
+        List<SkyRatingEvalRunEntity> runs = completed.stream()
+                .filter(SkyRatingEvalOverviewService::measured).limit(ESTIMATE_RUNS).toList();
+        return runs.isEmpty() ? null : perRating(runs).output();
+    }
+
+    /** One sentence per missing monthly figure's cause, naming what would fill it. */
+    private List<String> monthlyNotes(Map<RunType, EvaluationModel> laneModels, List<ModelStats> stats) {
+        if (runCostProfileService.readFailed()) {
+            return List.of("No monthly figures: the cost figures could not be read just now.");
+        }
+        if (runCostProfileService.gbpPerUsd().isEmpty()) {
+            return List.of("No monthly figures: no exchange rate has been recorded yet.");
+        }
+        List<String> notes = new ArrayList<>();
+        for (Map.Entry<RunType, EvaluationModel> lane : laneModels.entrySet()) {
+            boolean near = lane.getKey() == RunType.BATCH_NEAR_TERM;
+            String name = near ? "Near-term" : "Far-term";
+            EvaluationModel base = lane.getValue();
+            if (runCostProfileService.laneBasis(lane.getKey(), base).isEmpty()) {
+                notes.add("No " + name + " figures: " + base.getLabel() + " has no " + name
+                        + " sky forecast calls in the last " + RunCostProfileService.WINDOW_DAYS + " days.");
+                continue;
+            }
+            List<String> missing = stats.stream()
+                    .filter(s -> (near ? s.nearTermMonthlyGbp() : s.farTermMonthlyGbp()) == null)
+                    .map(ModelStats::label).toList();
+            if (!missing.isEmpty()) {
+                notes.add("No " + name + " figure for " + joined(missing) + ": run "
+                        + (missing.size() == 1 ? "it" : "them") + " in the same check as " + base.getLabel()
+                        + ".");
+            }
+        }
+        return notes;
+    }
+
+    /** "A", "A and B", "A, B and C". */
+    private static String joined(List<String> names) {
+        int last = names.size() - 1;
+        return last == 0 ? names.getFirst()
+                : String.join(", ", names.subList(0, last)) + " and " + names.get(last);
     }
 
     private Double meanCost(Ctx ctx, List<SkyRatingEvalRunEntity> runs) {
@@ -406,7 +527,7 @@ public class SkyRatingEvalOverviewService {
                     .sorted(Comparator.comparing(ModelStats::last4WeeklyPct).reversed())
                     .forEach(s -> compared.add(new Compared(s.model(), s.lanes(), s.last4WeeklyPct(),
                             own.last4WeeklyPct() == null ? null : s.last4WeeklyPct() - own.last4WeeklyPct(),
-                            costMultiple(s.costPerRunGbp(), own.costPerRunGbp()),
+                            near ? s.nearTermMonthlyGbp() : s.farTermMonthlyGbp(),
                             s.status() == ModelStatus.DROPPED ? s.onHeadPct() : null)));
             lanes.add(new Lane(entry.getKey(),
                     near ? "T and T+1 forecasts" : "T+2 and T+3 look-ahead",
@@ -415,10 +536,6 @@ public class SkyRatingEvalOverviewService {
                     entry.getValue(), compared));
         }
         return lanes;
-    }
-
-    private static Double costMultiple(Double other, Double own) {
-        return other == null || own == null || own <= 0.0 ? null : other / own;
     }
 
     private Verdict verdict(Ctx ctx, Map<RunType, EvaluationModel> laneModels,
@@ -727,6 +844,18 @@ public class SkyRatingEvalOverviewService {
 
     private static Instant toInstant(LocalDateTime utc) {
         return utc == null ? null : utc.toInstant(ZoneOffset.UTC);
+    }
+
+    /** A version and the fixtures a run scored (null = every fixture). */
+    private record RunSet(String version, String fixtureNames) {
+    }
+
+    /** Average prompt and output tokens per billed attempt. */
+    private record PerRating(double prompt, double output) {
+    }
+
+    /** One model's tokens per rating over another's. */
+    private record TokenRatios(double prompt, double output) {
     }
 
     /** Attempts and outcomes for some set of results. */

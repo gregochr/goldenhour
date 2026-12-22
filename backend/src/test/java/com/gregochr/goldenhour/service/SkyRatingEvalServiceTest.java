@@ -12,6 +12,8 @@ import com.gregochr.goldenhour.entity.SkyRatingEvalTrigger;
 import com.gregochr.goldenhour.eval.MissDirection;
 import com.gregochr.goldenhour.eval.SkyRatingEvalFixture;
 import com.gregochr.goldenhour.eval.SkyRatingEvalFixtures;
+import com.gregochr.goldenhour.exception.ClaudeEvaluationFailedException;
+import com.gregochr.goldenhour.exception.ClaudeRefusalException;
 import com.gregochr.goldenhour.model.AtmosphericData;
 import com.gregochr.goldenhour.model.EvaluationDetail;
 import com.gregochr.goldenhour.model.ScheduledModelView;
@@ -580,6 +582,165 @@ class SkyRatingEvalServiceTest {
             assertThat(run.getRunsPerFixture()).isEqualTo(SkyRatingEvalService.DEFAULT_RUNS_PER_FIXTURE);
             assertThat(run.getStatus()).isEqualTo(SkyRatingEvalStatus.COMPLETED);
         });
+    }
+
+    // ---- billed replies that cannot be scored ------------------------------------------------------------
+
+    private static final TokenUsage SCORED = new TokenUsage(100, 20, 1_000, 3_000);
+    private static final TokenUsage REFUSED = new TokenUsage(200, 5, 0, 4_000);
+
+    @Test
+    @DisplayName("a billed reply that cannot be scored is a non-pass at the non-batch price, and the run goes on")
+    void aFailedReplyIsANonPassAndTheRunCarriesOn() {
+        SkyRatingEvalRunEntity run = subsetRun(3);
+        SkyRatingEvalFixture fixture = SkyRatingEvalFixtures.ALL.get(0);
+        AtmosphericData data = SkyRatingEvalFixtures.load(fixture);
+        int inBand = fixture.band().min();
+        when(evaluationService.evaluateWithDetails(eq(data), eq(EvaluationModel.SONNET), isNull()))
+                .thenReturn(scored(inBand))
+                .thenThrow(refusal())
+                .thenReturn(scored(inBand));
+        when(costCalculator.calculateCostMicroDollars(EvaluationModel.SONNET, SCORED, false)).thenReturn(10L);
+        when(costCalculator.calculateCostMicroDollars(EvaluationModel.SONNET, REFUSED, false)).thenReturn(7L);
+
+        SkyRatingEvalStatus status = service().executeRun(run.getId());
+
+        assertThat(status).isEqualTo(SkyRatingEvalStatus.COMPLETED);
+        assertThat(run.getStatus()).isEqualTo(SkyRatingEvalStatus.COMPLETED);
+        assertThat(run.getErrorMessage())
+                .isEqualTo("1 of 3 evaluations failed and count as non-passes (REFUSAL=1)");
+        assertThat(run.getTotalRuns()).isEqualTo(3);
+        assertThat(run.getTotalPasses()).isEqualTo(2);
+        assertThat(run.getCostMicroDollars()).isEqualTo(27L);
+        // prompt = input + cache write + cache read, over all three billed attempts
+        assertThat(run.getPromptTokens()).isEqualTo(4_100L + 4_200L + 4_100L);
+        assertThat(run.getBilledAttempts()).isEqualTo(3);
+        assertThat(run.getInputTokens()).isEqualTo(400L);
+        assertThat(run.getOutputTokens()).isEqualTo(45L);
+        ArgumentCaptor<SkyRatingEvalResultEntity> rows = ArgumentCaptor.forClass(SkyRatingEvalResultEntity.class);
+        verify(resultRepository, times(3)).save(rows.capture());
+        assertThat(rows.getAllValues()).extracting(SkyRatingEvalResultEntity::getRunIndex).containsExactly(1, 2, 3);
+        assertThat(rows.getAllValues()).extracting(SkyRatingEvalResultEntity::getRating)
+                .containsExactly(inBand, null, inBand);
+        SkyRatingEvalResultEntity failed = rows.getAllValues().get(1);
+        assertThat(failed.getSummary()).isEqualTo("FAILED: REFUSAL");
+        assertThat(failed.getInputTokens()).isEqualTo(200L);
+        assertThat(failed.getOutputTokens()).isEqualTo(5L);
+    }
+
+    @Test
+    @DisplayName("a run whose every reply failed is FAILED, with the batch path's wording and no throw")
+    void everyReplyFailedMarksTheRunFailed() {
+        SkyRatingEvalRunEntity run = subsetRun(2);
+        AtmosphericData data = SkyRatingEvalFixtures.load(SkyRatingEvalFixtures.ALL.get(0));
+        when(evaluationService.evaluateWithDetails(eq(data), eq(EvaluationModel.SONNET), isNull()))
+                .thenThrow(refusal());
+        when(costCalculator.calculateCostMicroDollars(EvaluationModel.SONNET, REFUSED, false)).thenReturn(7L);
+
+        SkyRatingEvalStatus status = service().executeRun(run.getId());
+
+        assertThat(status).isEqualTo(SkyRatingEvalStatus.FAILED);
+        assertThat(run.getStatus()).isEqualTo(SkyRatingEvalStatus.FAILED);
+        assertThat(run.getErrorMessage()).isEqualTo("Every evaluation failed: 2 of 2 (REFUSAL=2)");
+        assertThat(run.getTotalRuns()).isEqualTo(2);
+        assertThat(run.getCostMicroDollars()).isEqualTo(14L);
+        assertThat(run.getBilledAttempts()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("an API error still fails the run, and a run with nothing billed stores no token divisors")
+    void anApiErrorStillFailsTheRun() {
+        SkyRatingEvalRunEntity run = subsetRun(2);
+        AtmosphericData data = SkyRatingEvalFixtures.load(SkyRatingEvalFixtures.ALL.get(0));
+        when(evaluationService.evaluateWithDetails(eq(data), eq(EvaluationModel.SONNET), isNull()))
+                .thenThrow(new IllegalStateException("API overloaded"));
+
+        assertThatThrownBy(() -> service().executeRun(run.getId()))
+                .isInstanceOf(IllegalStateException.class).hasMessage("API overloaded");
+
+        assertThat(run.getStatus()).isEqualTo(SkyRatingEvalStatus.FAILED);
+        assertThat(run.getPromptTokens()).isNull();
+        assertThat(run.getBilledAttempts()).isNull();
+        verifyNoInteractions(resultRepository, costCalculator);
+    }
+
+    @Test
+    @DisplayName("finalising a run in which nothing was billed stores null, not zero, for both divisors")
+    void finaliseWithNothingBilledStoresNoDivisors() {
+        SkyRatingEvalRunEntity run = runningRun();
+        SkyRatingEvalService.Aggregate agg = new SkyRatingEvalService.Aggregate();
+        agg.recordFailure("ERRORED");
+        agg.recordFailure("MISSING");
+
+        service().finalise(run, agg, SkyRatingEvalStatus.FAILED, "all failed", System.currentTimeMillis());
+
+        assertThat(run.getTotalRuns()).isEqualTo(2);
+        assertThat(run.getPromptTokens()).isNull();
+        assertThat(run.getBilledAttempts()).isNull();
+        verify(runRepository).save(run);
+    }
+
+    @Test
+    @DisplayName("one scored attempt and one unanswered one: the divisors count the scored one only")
+    void unansweredAttemptStaysOutOfTheDivisors() {
+        SkyRatingEvalRunEntity run = runningRun();
+        SkyRatingEvalService service = service();
+        SkyRatingEvalService.Aggregate agg = new SkyRatingEvalService.Aggregate();
+        when(costCalculator.calculateCostMicroDollars(EvaluationModel.SONNET, SCORED, true)).thenReturn(10L);
+
+        service.persistResult(run, SkyRatingEvalFixtures.ALL.get(0), 1, scored(3).evaluation(), SCORED, null,
+                true, agg);
+        agg.recordFailure("MISSING");
+        service.finalise(run, agg, SkyRatingEvalStatus.COMPLETED, "1 missing", System.currentTimeMillis());
+
+        assertThat(run.getTotalRuns()).isEqualTo(2);
+        assertThat(run.getBilledAttempts()).isEqualTo(1);
+        assertThat(run.getPromptTokens()).isEqualTo(4_100L);
+        verify(runRepository).save(run);
+    }
+
+    @Test
+    @DisplayName("runScheduled counts a run that ended FAILED without throwing")
+    void runScheduledReadsTheRunStatus() {
+        when(exclusionRepository.findAll()).thenReturn(EvaluationModel.selectable().stream()
+                .filter(m -> m != EvaluationModel.SONNET).map(m -> exclusion(m.name())).toList());
+        AtomicReference<SkyRatingEvalRunEntity> stored = new AtomicReference<>();
+        when(runRepository.save(argThat(r -> r != null && r.getModel() == EvaluationModel.SONNET)))
+                .thenAnswer(inv -> {
+                    SkyRatingEvalRunEntity r = inv.getArgument(0);
+                    r.setId(7L);
+                    stored.set(r);
+                    return r;
+                });
+        when(runRepository.findById(7L)).thenAnswer(inv -> Optional.of(stored.get()));
+        for (SkyRatingEvalFixture fixture : SkyRatingEvalFixtures.ALL) {
+            when(evaluationService.evaluateWithDetails(eq(SkyRatingEvalFixtures.load(fixture)),
+                    eq(EvaluationModel.SONNET), isNull())).thenThrow(refusal());
+        }
+        when(costCalculator.calculateCostMicroDollars(EvaluationModel.SONNET, REFUSED, false)).thenReturn(7L);
+
+        SchedulerFireOutcome.Report report = SchedulerFireOutcome.capture(() -> service().runScheduled());
+
+        assertThat(report.status()).isEqualTo(SchedulerFireStatus.FAILED);
+        assertThat(report.summary()).isEqualTo("0 of 1 model runs completed");
+        assertThat(stored.get().getStatus()).isEqualTo(SkyRatingEvalStatus.FAILED);
+    }
+
+    /** A running SONNET run over the first fixture only, {@code repeats} times. */
+    private SkyRatingEvalRunEntity subsetRun(int repeats) {
+        SkyRatingEvalRunEntity run = runningRun();
+        run.setRunsPerFixture(repeats);
+        run.setFixtureNames(SkyRatingEvalFixtures.ALL.get(0).name());
+        when(runRepository.findById(run.getId())).thenReturn(Optional.of(run));
+        return run;
+    }
+
+    private static EvaluationDetail scored(int rating) {
+        return new EvaluationDetail(new SunsetEvaluation(rating, 55, 60, "s"), "prompt", "raw", 100L, SCORED);
+    }
+
+    private static ClaudeEvaluationFailedException refusal() {
+        return new ClaudeEvaluationFailedException("REFUSAL", REFUSED, new ClaudeRefusalException("refused"));
     }
 
     private SkyRatingEvalRunEntity runningRun() {

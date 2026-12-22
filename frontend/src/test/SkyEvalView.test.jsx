@@ -185,7 +185,9 @@ describe('SkyEvalView: lane cards', () => {
     expect(within(lane).getByTestId('sky-eval-lane-stat-weekly')).toHaveTextContent('Last 4 weekly98.8%in band');
     expect(within(lane).getByTestId('sky-eval-lane-stat-misses')).toHaveTextContent('1 below 3 above');
     expect(within(lane).getByTestId('sky-eval-lane-stat-misses')).toHaveTextContent('of 320 ratings');
-    expect(within(lane).getByTestId('sky-eval-lane-stat-cost')).toHaveTextContent('£0.28');
+    expect(within(lane).getByTestId('sky-eval-lane-stat-cost')).toHaveTextContent('Per month£12.40estimate');
+    expect(within(screen.getByTestId('sky-eval-lane-BATCH_FAR_TERM')).getByTestId('sky-eval-lane-stat-cost'))
+      .toHaveTextContent('Per month£5.50estimate');
     expect(screen.getByTestId('sky-eval-lane-BATCH_FAR_TERM')).toHaveTextContent('Haiku 4.5');
   });
 
@@ -292,17 +294,17 @@ describe('SkyEvalView: lane cards', () => {
     expect(bar).toHaveTextContent('Nothing to compare a91b0e2 with yet');
   });
 
-  it('lists the compared models with points, cost multiple and a PROD tag where relevant', async () => {
+  it('lists the compared models with points, monthly cost and a PROD tag where relevant', async () => {
     await mountView();
     const haiku = screen.getByTestId('sky-eval-compared-BATCH_NEAR_TERM-HAIKU');
     expect(haiku).toHaveTextContent('Haiku 4.5');
     expect(haiku).toHaveTextContent('93.4%');
     expect(haiku).toHaveTextContent('−5.3 pts');
-    expect(haiku).toHaveTextContent('0.30× cost');
+    expect(within(haiku).getByTestId('sky-eval-compared-monthly')).toHaveTextContent('£4.20/mo');
     expect(within(haiku).getByTestId('sky-eval-prod-tag')).toBeInTheDocument();
     const opus = screen.getByTestId('sky-eval-compared-BATCH_NEAR_TERM-OPUS');
     expect(within(opus).queryByTestId('sky-eval-prod-tag')).not.toBeInTheDocument();
-    expect(opus).toHaveTextContent('2.2× cost');
+    expect(within(opus).getByTestId('sky-eval-compared-monthly')).toHaveTextContent('—');
   });
 
   it('colours the difference green when better and amber when worse', async () => {
@@ -532,6 +534,34 @@ describe('SkyEvalView: all models', () => {
     expect(sonnet).toHaveTextContent('1 / 3');
     expect(sonnet).toHaveTextContent('£0.28');
     expect(screen.getByTestId('sky-eval-model-row-OPUS')).toHaveTextContent('—');
+  });
+
+  it('shows output per rating and both monthly figures, with the served reasons for the dashes', async () => {
+    await mountView();
+    const haiku = screen.getByTestId('sky-eval-model-row-HAIKU');
+    expect(within(haiku).getByTestId('sky-eval-model-output')).toHaveTextContent('1,240');
+    expect(within(haiku).getByTestId('sky-eval-model-near')).toHaveTextContent('£4.20');
+    expect(within(haiku).getByTestId('sky-eval-model-far')).toHaveTextContent('£5.50');
+    const opus = screen.getByTestId('sky-eval-model-row-OPUS');
+    expect(within(opus).getByTestId('sky-eval-model-near')).toHaveTextContent('—');
+    expect(within(opus).getByTestId('sky-eval-model-far')).toHaveTextContent('—');
+    const notes = screen.getByTestId('sky-eval-monthly-notes');
+    expect(notes).toHaveTextContent('No Near-term figure for Opus: run it in the same check as Sonnet 5.5.');
+    expect(notes).toHaveTextContent('estimates from logged tokens at today\'s prices, on sky ratings only');
+    expect(notes).toHaveTextContent('they assume every model uses the same number of tokens');
+  });
+
+  it('renders an overview that carries no monthly notes at all', async () => {
+    await mountView(overview({ monthlyNotes: undefined }));
+    expect(screen.getByTestId('sky-eval-monthly-notes').querySelectorAll('p')).toHaveLength(1);
+  });
+
+  it('says where the reason is on a lane card with no monthly figure', async () => {
+    await mountView(overview({
+      models: [modelStats({ model: 'SONNET_55', lanes: ['BATCH_NEAR_TERM'], nearTermMonthlyGbp: null })],
+    }));
+    const tile = within(screen.getByTestId('sky-eval-lane-BATCH_NEAR_TERM')).getByTestId('sky-eval-lane-stat-cost');
+    expect(tile).toHaveTextContent('Per month—see All models');
   });
 
   it('dims a stale model and marks it older version', async () => {
