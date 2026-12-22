@@ -75,6 +75,16 @@ function formatDuration(ms) {
 }
 
 /**
+ * The version worth showing a reader: none while it is missing or `'dev'`.
+ *
+ * @param {?string} appVersion the running build's version
+ * @returns {?string} the version, or null
+ */
+function releaseVersion(appVersion) {
+  return appVersion && appVersion !== 'dev' ? appVersion : null;
+}
+
+/**
  * Health status indicator: green (UP), amber (DEGRADED), red (DOWN).
  * Click to expand a panel with service probes, database, build info, and session details.
  *
@@ -212,6 +222,9 @@ export default function HealthIndicator({
   const serviceEntries = services ? Object.entries(services) : [];
 
   const isDot = trigger === 'dot';
+  const version = releaseVersion(appVersion);
+  // The pill already carries the version; the dot has no words, so its panel does.
+  const panelVersion = isDot ? version : null;
 
   return (
     <>
@@ -258,9 +271,9 @@ export default function HealthIndicator({
           style={{ backgroundColor: tone.dot }}
         />
         <span className="flex-shrink-0">{label}</span>
-        {appVersion && appVersion !== 'dev' && (
+        {version && (
           <span className="opacity-70 flex-shrink-0">
-            {appVersion}
+            {version}
           </span>
         )}
       </button>
@@ -291,10 +304,15 @@ export default function HealthIndicator({
             )}
           </div>
 
-          {/* Backend start time */}
-          {startedAtStr && (
-            <div className={`px-3 py-2 border-b ${panelEdge} ${quietInk}`} data-testid="health-started-at">
-              Backend started {startedAtStr}
+          {/* Version (dot panel only) and backend start time */}
+          {(panelVersion || startedAtStr) && (
+            <div className={`px-3 py-2 border-b ${panelEdge}`}>
+              {panelVersion && (
+                <div className={quietInk} data-testid="health-version">Version {panelVersion}</div>
+              )}
+              {startedAtStr && (
+                <div className={quietInk} data-testid="health-started-at">Backend started {startedAtStr}</div>
+              )}
             </div>
           )}
 
@@ -368,6 +386,7 @@ export default function HealthIndicator({
 export function HealthStatusLine({ status, appVersion, onPress }) {
   if (!status) return null;
   const label = status === 'UP' || status === 'DEGRADED' ? status : 'DOWN';
+  const version = releaseVersion(appVersion);
   return (
     <button
       type="button"
@@ -379,8 +398,8 @@ export function HealthStatusLine({ status, appVersion, onPress }) {
     >
       <span aria-hidden="true" className="wf-mast-dot-disc" data-status={label} />
       <span aria-hidden="true" className="wf-mast-status-word" data-status={label}>{label}</span>
-      {appVersion && appVersion !== 'dev' && (
-        <span aria-hidden="true" className="opacity-70">{`· ${appVersion}`}</span>
+      {version && (
+        <span aria-hidden="true" className="opacity-70">{`· ${version}`}</span>
       )}
     </button>
   );
