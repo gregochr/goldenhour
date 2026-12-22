@@ -14,6 +14,7 @@ const MODEL_LABELS = {
   SONNET: 'Sonnet 4.6',
   SONNET_ET: 'Sonnet 4.6 (ET)',
   SONNET_55: 'Sonnet 5.5',
+  SONNET_56: 'Sonnet 5.6',
   OPUS: 'Opus',
   OPUS_ET: 'Opus (ET)',
 };

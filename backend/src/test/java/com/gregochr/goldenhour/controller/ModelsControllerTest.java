@@ -181,8 +181,10 @@ class ModelsControllerTest extends AbstractControllerTest {
                 .andExpect(jsonPath("$.available[2].version").value("5.5"))
                 .andExpect(jsonPath("$.available[4].name").value("SONNET_55"))
                 .andExpect(jsonPath("$.available[4].version").value("5.5"))
-                .andExpect(jsonPath("$.available[5].name").value("OPUS"))
-                .andExpect(jsonPath("$.available[5].version").value("4.6"));
+                .andExpect(jsonPath("$.available[5].name").value("SONNET_56"))
+                .andExpect(jsonPath("$.available[5].version").value("5.6"))
+                .andExpect(jsonPath("$.available[6].name").value("OPUS"))
+                .andExpect(jsonPath("$.available[6].version").value("4.6"));
     }
 
     @Test
@@ -419,11 +421,13 @@ class ModelsControllerTest extends AbstractControllerTest {
 
         assertThat(ModelSelectionService.configurableRunTypes()).contains(
                 RunType.ASK, RunType.ASK_READY, RunType.BATCH_NEAR_TERM, RunType.BATCH_FAR_TERM);
+
         for (RunType runType : ModelSelectionService.configurableRunTypes()) {
             boolean ask = runType == RunType.ASK || runType == RunType.ASK_READY;
             response.andExpect(jsonPath("$.allowedByRunType." + runType.name()).value(
                     ask ? org.hamcrest.Matchers.contains("HAIKU", "HAIKU_55", "SONNET")
-                            : org.hamcrest.Matchers.contains("HAIKU", "HAIKU_55", "SONNET", "SONNET_55", "OPUS")));
+                            : org.hamcrest.Matchers.contains(
+                                    "HAIKU", "HAIKU_55", "SONNET", "SONNET_55", "SONNET_56", "OPUS")));
         }
     }
 

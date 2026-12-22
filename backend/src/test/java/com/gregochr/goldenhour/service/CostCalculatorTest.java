@@ -85,6 +85,15 @@ class CostCalculatorTest {
     }
 
     @Test
+    @DisplayName("Sonnet 5.6 is priced at the Sonnet 5.5 rates, standard and batch")
+    void calculateCostMicroDollars_sonnet56_sharesSonnet55Rates() {
+        TokenUsage usage = new TokenUsage(1000, 100, 500, 200);
+        assertThat(calculator().calculateCostMicroDollars(EvaluationModel.SONNET_56, usage)).isEqualTo(4270);
+        assertThat(calculator().calculateCostMicroDollars(EvaluationModel.SONNET_56, usage, true))
+                .isEqualTo(2135);
+    }
+
+    @Test
     @DisplayName("calculateCostMicroDollars() for Haiku 5.5: mixed tokens at its own rates")
     void calculateCostMicroDollars_haiku55_mixedTokens() {
         TokenUsage usage = new TokenUsage(1000, 100, 500, 200);

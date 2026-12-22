@@ -37,6 +37,7 @@ const MODEL_INFO = {
   HAIKU_55_T: { name: modelLabel('HAIKU_55_T'), speed: 'Moderate' },
   SONNET: { name: modelLabel('SONNET'), speed: 'Moderate' },
   SONNET_55: { name: modelLabel('SONNET_55'), speed: 'Moderate' },
+  SONNET_56: { name: modelLabel('SONNET_56'), speed: 'Moderate' },
   OPUS: { name: modelLabel('OPUS'), speed: 'Slower' },
 };
 
@@ -73,6 +74,7 @@ const BATCH_MODEL_DESCRIPTIONS = {
   HAIKU_55: 'Selectable newer Haiku for scheduled batch runs, about a tenth of Haiku 4.5\'s price per token (its tokeniser counts about 30% more tokens).',
   HAIKU_55_T: 'Haiku 5.5 with thinking on, at medium effort. For the Sky Eval only: no run type can use it.',
   SONNET_55: 'Selectable newer Sonnet for scheduled batch runs. Costs about the same as Sonnet 4.6 because its tokeniser counts more input tokens.',
+  SONNET_56: 'Selectable Sonnet 5.6 for scheduled batch runs, at the same price per token as Sonnet 5.5.',
   OPUS: 'The highest-priced model per token.',
 };
 
@@ -490,8 +492,8 @@ export default function ModelSelectionView() {
           <p className="text-sm font-medium text-ink">Models Ask can run on</p>
           <p className="text-xs text-ink-2 mt-1">
             Ask offers {modelsForTab.map((m) => modelInfoFor(m).name).join(', ')}. Models not listed are not
-            offered: Ask runs with thinking off to keep its token and time budgets, and Sonnet 5.5 cannot
-            switch thinking off. Ask has no extended-thinking switch. A switch applies to the next question (typed) or the next
+            offered: Ask runs with thinking off to keep its token and time budgets, and Sonnet 5.5 and
+            Sonnet 5.6 cannot switch thinking off. Ask has no extended-thinking switch. A switch applies to the next question (typed) or the next
             precompute (ready answers).
           </p>
         </div>
@@ -502,9 +504,9 @@ export default function ModelSelectionView() {
         <div className="card border border-line" data-testid="aurora-thinking-note">
           <p className="text-sm font-medium text-ink">Thinking and reply size</p>
           <p className="text-xs text-ink-2 mt-1">
-            One call rates every viable location. Sonnet 5.5 thinks adaptively at low effort; Haiku 5.5 runs
-            with thinking off; the other models run without thinking. The reply budget is about 220 tokens per
-            location, plus 4,096 for Sonnet 5.5&apos;s thinking.
+            One call rates every viable location. Sonnet 5.5 and Sonnet 5.6 think adaptively at low effort;
+            Haiku 5.5 runs with thinking off; the other models run without thinking. The reply budget is about
+            220 tokens per location, plus 4,096 for Sonnet 5.5&apos;s or 5.6&apos;s thinking.
           </p>
         </div>
       )}

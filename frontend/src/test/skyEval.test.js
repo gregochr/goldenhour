@@ -542,7 +542,7 @@ describe('Fixtures grid helpers', () => {
 });
 
 describe('model colours', () => {
-  const LABELLED_MODELS = ['HAIKU', 'HAIKU_55', 'SONNET', 'SONNET_ET', 'SONNET_55', 'OPUS', 'OPUS_ET'];
+  const LABELLED_MODELS = ['HAIKU', 'HAIKU_55', 'SONNET', 'SONNET_ET', 'SONNET_55', 'SONNET_56', 'OPUS', 'OPUS_ET'];
 
   it('gives every labelled model its own colour and a swatch class that matches it', () => {
     LABELLED_MODELS.forEach((m) => {

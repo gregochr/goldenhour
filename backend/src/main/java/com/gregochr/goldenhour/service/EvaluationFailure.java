@@ -35,7 +35,7 @@ public final class EvaluationFailure {
     /** {@code errorType} for a refusal stop reason. */
     public static final String TYPE_REFUSAL = "refusal";
 
-    /** {@code errorType} for a truncated or empty reply. */
+    /** {@code errorType} for a truncated or empty reply, or one that does not match the output schema. */
     public static final String TYPE_REPLY_UNREADABLE = "reply_unreadable";
 
     /** {@code errorType} for a call the circuit breaker refused. */

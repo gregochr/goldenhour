@@ -35,11 +35,11 @@ class HaikuThinkingExclusionMigrationTest extends IntegrationTestBase {
     private SkyRatingEvalService skyRatingEvalService;
 
     @Test
-    @DisplayName("HAIKU_55_T is excluded from the weekly eval and no other selectable model is")
+    @DisplayName("HAIKU_55_T is excluded from the weekly eval and V238's SONNET_56 is the only other")
     void onlyTheThinkingModelIsUnscheduled() {
         assertThat(skyRatingEvalService.scheduledModels())
                 .containsExactlyElementsOf(EvaluationModel.selectable().stream()
-                        .filter(m -> m != EvaluationModel.HAIKU_55_T).toList());
+                        .filter(m -> m != EvaluationModel.HAIKU_55_T && m != EvaluationModel.SONNET_56).toList());
     }
 
     @Test

@@ -128,7 +128,8 @@ public class ClaudeEvaluationStrategy implements EvaluationStrategy {
 
     /**
      * Fails fast with a clear diagnostic when Claude did not produce a complete evaluation to
-     * parse, rather than letting a refusal, context-window overflow, or token-limit truncation
+     * parse, rather than letting a refusal, context-window overflow, output that does not match the
+     * schema, or token-limit truncation
      * surface downstream as an opaque {@code SunsetEvaluationParser} JSON-parse failure — or
      * worse, as a silent success: the parser's regex-salvage fallback can reconstruct a
      * valid-looking {@link SunsetEvaluation} from a truncated prefix (rating, potentials, and a
@@ -152,6 +153,11 @@ public class ClaudeEvaluationStrategy implements EvaluationStrategy {
             throw new ClaudeReplyUnreadableException(
                     "Claude's response was cut short by the context window limit "
                             + "(stop_reason=model_context_window_exceeded)");
+        }
+        if (StopReason.SCHEMA_ENFORCEMENT_FAILED.equals(stopReason)) {
+            throw new ClaudeReplyUnreadableException(
+                    "Claude's response did not match the requested output schema "
+                            + "(stop_reason=schema_enforcement_failed)");
         }
         if (StopReason.MAX_TOKENS.equals(stopReason)) {
             throw new ClaudeReplyUnreadableException(

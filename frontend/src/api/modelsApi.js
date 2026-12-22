@@ -35,7 +35,7 @@ export async function getAvailableModels() {
  * Set the active evaluation model for a specific run type (admin only).
  *
  * @param {string} runType - a configurable run type (e.g. AURORA_EVALUATION, BATCH_NEAR_TERM)
- * @param {string} model - model name (HAIKU, HAIKU_55, SONNET, SONNET_55, OPUS)
+ * @param {string} model - model name (HAIKU, HAIKU_55, SONNET, SONNET_55, SONNET_56, OPUS)
  * @returns {Promise<{runType: string, active: string}>} the updated config
  */
 export async function setActiveModel(runType, model) {

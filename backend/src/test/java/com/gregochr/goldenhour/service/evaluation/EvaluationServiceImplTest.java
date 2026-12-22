@@ -837,14 +837,15 @@ class EvaluationServiceImplTest {
 
     /** Aurora answer budget for one location (256 + 110), plus the thinking allowance for adaptive models. */
     private static long auroraCeiling(EvaluationModel model) {
-        return model == EvaluationModel.SONNET_55 || model == EvaluationModel.HAIKU_55_T ? 366 + 4096 : 366;
+        return model.requestStyle().thinksAdaptively() ? 366 + 4096 : 366;
     }
 
     @Test
-    @DisplayName("aurora batch request: literal model id, effort only for the 5.5 models, additive ceiling")
+    @DisplayName("aurora batch request: literal model id, effort only for the 5.5 and 5.6 models, additive ceiling")
     void submit_auroraRequestShape_perModel() {
         for (EvaluationModel model : List.of(EvaluationModel.HAIKU, EvaluationModel.SONNET,
-                EvaluationModel.SONNET_55, EvaluationModel.HAIKU_55, EvaluationModel.HAIKU_55_T)) {
+                EvaluationModel.SONNET_55, EvaluationModel.HAIKU_55, EvaluationModel.HAIKU_55_T,
+                EvaluationModel.SONNET_56, EvaluationModel.OPUS)) {
             org.mockito.Mockito.clearInvocations(batchSubmissionService);
             EvaluationTask.Aurora task = auroraTaskFor(model);
             stubAuroraUserMessage(task);
@@ -868,10 +869,11 @@ class EvaluationServiceImplTest {
     }
 
     @Test
-    @DisplayName("sync aurora request: literal model id, effort-only config for the 5.5 models, additive ceiling")
+    @DisplayName("sync aurora request: literal model id, effort-only config for 5.5 and 5.6 models, additive ceiling")
     void evaluateNow_auroraRequestShape_perModel() {
         for (EvaluationModel model : List.of(EvaluationModel.HAIKU, EvaluationModel.SONNET,
-                EvaluationModel.SONNET_55, EvaluationModel.HAIKU_55, EvaluationModel.HAIKU_55_T)) {
+                EvaluationModel.SONNET_55, EvaluationModel.HAIKU_55, EvaluationModel.HAIKU_55_T,
+                EvaluationModel.SONNET_56, EvaluationModel.OPUS)) {
             org.mockito.Mockito.clearInvocations(anthropicApiClient);
             EvaluationTask.Aurora task = auroraTaskFor(model);
             stubAuroraUserMessage(task);

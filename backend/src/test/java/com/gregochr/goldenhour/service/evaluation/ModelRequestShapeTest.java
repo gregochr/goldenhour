@@ -19,6 +19,7 @@ import com.anthropic.models.messages.batches.BatchCreateParams;
 import com.gregochr.goldenhour.TestAtmosphericData;
 import com.gregochr.goldenhour.entity.BluebellExposure;
 import com.gregochr.goldenhour.entity.EvaluationModel;
+import com.gregochr.goldenhour.service.EvaluationFailure;
 import com.gregochr.goldenhour.model.BluebellConditionScore;
 import com.gregochr.goldenhour.exception.ClaudeRefusalException;
 import com.gregochr.goldenhour.exception.ClaudeReplyUnreadableException;
@@ -223,6 +224,7 @@ class ModelRequestShapeTest {
             EvaluationModel.SONNET, new Shape(null, false, 1024, 256),
             EvaluationModel.SONNET_ET, new Shape(null, false, 1024, 256),
             EvaluationModel.SONNET_55, new Shape(OutputConfig.Effort.LOW, false, 4096, 4352),
+            EvaluationModel.SONNET_56, new Shape(OutputConfig.Effort.LOW, false, 4096, 4352),
             EvaluationModel.OPUS, new Shape(null, false, 512, 256),
             EvaluationModel.OPUS_ET, new Shape(null, false, 512, 256));
 
@@ -422,14 +424,74 @@ class ModelRequestShapeTest {
                 .isInstanceOf(ClaudeReplyUnreadableException.class);
     }
 
+    // ── Sonnet 5.6 ──
+
+    @Test
+    @DisplayName("strategy request for Sonnet 5.6: effort low, 4096 tokens, no thinking or tool choice")
+    void strategy_sonnet56_requestShape() {
+        AtmosphericData data = TestAtmosphericData.defaults();
+        // Stubbed on the whole request: any other model, setting, system or user text fails the call.
+        when(anthropicApiClient.createMessage(
+                expectedSkyRequest("claude-sonnet-5-6", 4096L, OutputConfig.Effort.LOW, data)))
+                .thenReturn(message(List.of(text(JSON)), StopReason.END_TURN));
+
+        assertThat(strategy(EvaluationModel.SONNET_56).evaluate(data).rating()).isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("every batch lane and the primer send Sonnet 5.6 effort low, no thinking field")
+    void batch_sonnet56() {
+        AtmosphericData data = TestAtmosphericData.builder()
+                .bluebellConditionScore(woodlandConditions()).build();
+        EvaluationModel model = EvaluationModel.SONNET_56;
+
+        BatchCreateParams.Request.Params sky = factory.buildForecastRequest(
+                "fc-1-2026-04-16-SUNRISE", model, data, model.getMaxTokens()).params();
+        BatchCreateParams.Request.Params bluebell = factory.buildBluebellRequest(
+                "bb-1-2026-04-16-SUNRISE", model, data, 4096).params();
+        BatchCreateParams.Request.Params woodland = factory.buildWoodlandRequest(
+                "wd-1-2026-11-16-SUNRISE", model, data, 4096).params();
+        BatchCreateParams.Request.Params primer = factory.buildCachePrimerRequest(
+                "primer-0", model, data, model.getMaxTokens()).params();
+
+        for (BatchCreateParams.Request.Params params : List.of(sky, bluebell, woodland, primer)) {
+            assertThat(params.model().asString()).isEqualTo("claude-sonnet-5-6");
+            assertThat(params.maxTokens()).isEqualTo(4096L);
+            assertThat(params.thinking()).isEmpty();
+            assertThat(params.outputConfig().orElseThrow().effort()).contains(OutputConfig.Effort.LOW);
+        }
+        assertThat(primer.outputConfig()).isEqualTo(sky.outputConfig());
+        assertPrompt(sky, inlandBuilder.getSystemPrompt(), inlandBuilder.buildUserMessage(data));
+        assertPrompt(primer, inlandBuilder.getSystemPrompt(), inlandBuilder.buildUserMessage(data));
+        assertPrompt(bluebell, bluebellBuilder.getSystemPrompt(), bluebellBuilder.buildUserMessage(data));
+        assertPrompt(woodland, woodlandBuilder.getSystemPrompt(), woodlandBuilder.buildUserMessage(data));
+    }
+
+    @Test
+    @DisplayName("a schema_enforcement_failed reply is unreadable and never parsed, though its text would parse")
+    void response_schemaEnforcementFailed_throwsUnreadable() {
+        AtmosphericData data = TestAtmosphericData.defaults();
+        when(anthropicApiClient.createMessage(
+                expectedSkyRequest("claude-sonnet-5-6", 4096L, OutputConfig.Effort.LOW, data)))
+                .thenReturn(message(List.of(text(JSON)), StopReason.SCHEMA_ENFORCEMENT_FAILED));
+
+        assertThatThrownBy(() -> strategy(EvaluationModel.SONNET_56).evaluate(data))
+                .isInstanceOf(ClaudeReplyUnreadableException.class)
+                .hasMessage("Claude's response did not match the requested output schema "
+                        + "(stop_reason=schema_enforcement_failed)")
+                .satisfies(e -> assertThat(EvaluationFailure.errorTypeOf(e))
+                        .isEqualTo(EvaluationFailure.TYPE_REPLY_UNREADABLE));
+    }
+
     // ── ModelRequestSupport ──
 
     @Test
-    @DisplayName("withEffort returns the same instance for every model but the 5.5 ones")
+    @DisplayName("withEffort returns the same instance for every model but the 5.5 and 5.6 ones")
     void support_withEffort_sameInstanceForOthers() {
         OutputConfig base = inlandBuilder.buildOutputConfig();
         for (EvaluationModel model : EvaluationModel.values()) {
-            if (model == EvaluationModel.SONNET_55 || model == EvaluationModel.HAIKU_55
+            if (model == EvaluationModel.SONNET_55 || model == EvaluationModel.SONNET_56
+                    || model == EvaluationModel.HAIKU_55
                     || model == EvaluationModel.HAIKU_55_T) {
                 assertThat(ModelRequestSupport.withEffort(base, model)).isNotSameAs(base);
             } else {
