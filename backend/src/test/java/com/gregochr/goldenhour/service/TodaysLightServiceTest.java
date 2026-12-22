@@ -8,6 +8,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import com.gregochr.goldenhour.entity.RegionEntity;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.quality.Strictness;
 import org.springframework.security.core.Authentication;
 
 import java.time.Clock;
@@ -24,6 +25,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
 
 /**
  * The masthead's sunrise and sunset.
@@ -224,6 +226,103 @@ class TodaysLightServiceTest {
                 Clock.fixed(Instant.parse("2026-06-21T09:00:00Z"), ZoneOffset.UTC));
 
         assertThat(service.buildFor(LAT, LON, POSTCODE, MIDSUMMER)).isNull();
+    }
+
+    @Nested
+    @DisplayName("The light for the forecast days")
+    class ForecastDays {
+
+        @Test
+        @DisplayName("Runs from four days back to five ahead of the UK date, not the UTC one")
+        void datesAroundTheUkDateAtABstMidnight() {
+            when(settingsService.getHomeLocation(auth)).thenReturn(home(LAT, LON, POSTCODE));
+
+            // 23:30 UTC on 20 June is 00:30 BST on the 21st.
+            TodaysLightResponse light = serviceAt("2027-06-20T23:30:00Z").getTodaysLight(auth);
+
+            assertThat(light.days()).extracting(TodaysLightResponse.Day::date).containsExactly(
+                    LocalDate.of(2027, 6, 17), LocalDate.of(2027, 6, 18), LocalDate.of(2027, 6, 19),
+                    LocalDate.of(2027, 6, 20), LocalDate.of(2027, 6, 21), LocalDate.of(2027, 6, 22),
+                    LocalDate.of(2027, 6, 23), LocalDate.of(2027, 6, 24), LocalDate.of(2027, 6, 25),
+                    LocalDate.of(2027, 6, 26));
+        }
+
+        @Test
+        @DisplayName("Each date carries its own UK offset across the March clock change")
+        void timesAcrossTheSpringClockChange() {
+            TodaysLightResponse light = serviceAt("2027-03-27T09:00:00Z")
+                    .buildFor(LAT, LON, POSTCODE, LocalDate.of(2027, 3, 27));
+
+            // The clocks go forward on 28 March 2027.
+            assertThat(light.days()).contains(
+                    new TodaysLightResponse.Day(LocalDate.of(2027, 3, 27), "05:52", "18:32"),
+                    new TodaysLightResponse.Day(LocalDate.of(2027, 3, 28), "06:49", "19:34"));
+        }
+
+        @Test
+        @DisplayName("Each date carries its own UK offset across the October clock change")
+        void timesAcrossTheAutumnClockChange() {
+            TodaysLightResponse light = serviceAt("2027-10-30T09:00:00Z")
+                    .buildFor(LAT, LON, POSTCODE, LocalDate.of(2027, 10, 30));
+
+            // The clocks go back on 31 October 2027.
+            assertThat(light.days()).contains(
+                    new TodaysLightResponse.Day(LocalDate.of(2027, 10, 30), "08:06", "17:34"),
+                    new TodaysLightResponse.Day(LocalDate.of(2027, 10, 31), "07:08", "16:32"));
+        }
+
+        @Test
+        @DisplayName("Today's entry is the pair the top level states")
+        void todaysEntryEqualsTheTopLevelPair() {
+            when(settingsService.getHomeLocation(auth)).thenReturn(home(LAT, LON, POSTCODE));
+
+            TodaysLightResponse light = serviceAt("2027-06-21T09:00:00Z").getTodaysLight(auth);
+
+            assertThat(light.days()).filteredOn(d -> d.date().equals(LocalDate.of(2027, 6, 21)))
+                    .containsExactly(new TodaysLightResponse.Day(
+                            LocalDate.of(2027, 6, 21), light.sunrise(), light.sunset()));
+        }
+
+        @Test
+        @DisplayName("An away origin's days are for the base's coordinates, not home's")
+        void originDaysUseTheBase() {
+            // Lerwick, far enough from Alnwick that every time differs by many minutes.
+            when(regionService.findById(3L)).thenReturn(region(true, "Lerwick", 60.15, -1.15));
+            LocalDate tomorrow = LocalDate.of(2027, 6, 22);
+
+            TodaysLightResponse light = serviceAt("2027-06-21T09:00:00Z").getTodaysLight(auth, 3L);
+
+            TodaysLightResponse.Day served = light.days().stream()
+                    .filter(d -> d.date().equals(tomorrow)).findFirst().orElseThrow();
+            assertThat(served.sunrise()).isEqualTo(clockAt(solarService.sunriseUtc(60.15, -1.15, tomorrow)))
+                    .isNotEqualTo(clockAt(solarService.sunriseUtc(LAT, LON, tomorrow)));
+            assertThat(served.sunset()).isEqualTo(clockAt(solarService.sunsetUtc(60.15, -1.15, tomorrow)));
+            verifyNoInteractions(settingsService);
+        }
+
+        @Test
+        @DisplayName("A date with no sunrise or no sunset is left out, whether null or the midnight sentinel")
+        void datesWithoutBothEventsAreOmitted() {
+            LocalDate today = LocalDate.of(2027, 6, 21);
+            SolarService patchy = mock(SolarService.class, withSettings().strictness(Strictness.LENIENT));
+            TodaysLightService service = new TodaysLightService(patchy, settingsService, regionService,
+                    Clock.fixed(Instant.parse("2027-06-21T09:00:00Z"), ZoneOffset.UTC));
+            for (int offset = -4; offset <= 5; offset++) {
+                LocalDate date = today.plusDays(offset);
+                when(patchy.sunriseUtc(LAT, LON, date)).thenReturn(date.atTime(4, 0));
+                when(patchy.sunsetUtc(LAT, LON, date)).thenReturn(date.atTime(20, 0));
+            }
+            when(patchy.sunriseUtc(LAT, LON, today.minusDays(4))).thenReturn(null);
+            when(patchy.sunsetUtc(LAT, LON, today.minusDays(1))).thenReturn(null);
+            when(patchy.sunriseUtc(LAT, LON, today.plusDays(2))).thenReturn(today.plusDays(2).atStartOfDay());
+            when(patchy.sunsetUtc(LAT, LON, today.plusDays(5))).thenReturn(today.plusDays(5).atStartOfDay());
+
+            TodaysLightResponse light = service.buildFor(LAT, LON, POSTCODE, today);
+
+            assertThat(light.days()).extracting(TodaysLightResponse.Day::date).containsExactly(
+                    today.minusDays(3), today.minusDays(2), today, today.plusDays(1), today.plusDays(3),
+                    today.plusDays(4));
+        }
     }
 
     private static RegionEntity region(boolean enabled, String baseName, Double lat, Double lon) {

@@ -1,5 +1,8 @@
 package com.gregochr.goldenhour.model;
 
+import java.time.LocalDate;
+import java.util.List;
+
 /**
  * Today's light at the caller's home or at an away origin, as the masthead draws it.
  *
@@ -17,6 +20,9 @@ package com.gregochr.goldenhour.model;
  * @param sunrise     sunrise, {@code HH:mm}
  * @param sunset      sunset, {@code HH:mm}
  * @param civilDusk   end of the evening blue hour, {@code HH:mm}
+ * @param days        sunrise and sunset at the same place for each UK civil date the map can show, oldest
+ *                    first, today included (its pair equals {@code sunrise} and {@code sunset}). A date
+ *                    with no sunrise or no sunset is left out
  */
 public record TodaysLightResponse(
         String label,
@@ -24,5 +30,21 @@ public record TodaysLightResponse(
         String civilDawn,
         String sunrise,
         String sunset,
-        String civilDusk) {
+        String civilDusk,
+        List<Day> days) {
+
+    /** Copies the list, so the record cannot be changed through a caller's reference. */
+    public TodaysLightResponse {
+        days = List.copyOf(days);
+    }
+
+    /**
+     * One date's sunrise and sunset at the response's place.
+     *
+     * @param date    the UK civil date, serialised as ISO {@code yyyy-MM-dd}
+     * @param sunrise sunrise, {@code HH:mm} UK civil time
+     * @param sunset  sunset, {@code HH:mm} UK civil time
+     */
+    public record Day(LocalDate date, String sunrise, String sunset) {
+    }
 }
