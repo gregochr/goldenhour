@@ -897,3 +897,19 @@ case: a stand-down the sky bore out. The stored runs for the slot:
 **Decision.** Nothing changes. Taken with the third case, the owner has now seen one stand-down that lit (16 Dec, where the
 cone swung within the day) and one the sky bore out (17 Dec, where the cone held). Two cases are not a rate. The
 same-day study (`same-day-downgrade-plan.md`) is still the measurement, run once 16 Dec is verified in ERA5.
+
+**ERA5 and three more evenings (added 2026-12-22).**
+
+- **16 Dec (third case).** ERA5 cone **43**, far **7**. That is closer to the 05:00 run (21) than to the 13:16 run
+  (81), and under the 60% line, so ERA5's sky would not have been stood down. It is consistent with the lit canvas
+  the owner saw. The same-day study (`same-day-downgrade-plan.md` §10) puts it in D and O, and reads row 7 overall:
+  no late-rise flaw. One case is not a rate.
+- **18 Dec.** Both T+0 runs stood Copt Hill down (cone 97, then 85). The owner saw 1★ from home: a correct
+  stand-down. ERA5 is pending.
+- **21 Dec.** Both T+0 runs stood it down (cone 100, then 100). The owner saw 1★: correct. ERA5 is pending.
+- **22 Dec.** The 05:04 run stood it down (cone 65). The 13:15 run rated it **2★** (cone 45, far 38), and that was
+  the served rating. From home: a clear horizon with a pale peach band, about 2★. A correct late change, in the
+  opposite direction from 16 Dec.
+
+**Tally of what the owner saw (Copt Hill sunsets, 16–22 Dec).** Four of five served calls matched the sky
+(17, 18, 21 and 22 Dec). The miss was 16 Dec, a stand-down that lit. Nothing changes.
