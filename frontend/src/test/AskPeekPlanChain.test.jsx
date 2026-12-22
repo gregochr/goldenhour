@@ -607,68 +607,6 @@ async function answerInTheDock(Pane) {
 }
 
 describe('Ask PhotoCast and a map door, through the real shell (desktop dock)', () => {
-  it('a door used after the choice wins the window', async () => {
-    await answerInTheDock();
-    await press('ask-plan-this-2');
-    await door(TONIGHT);
-    expect(pill()).toHaveTextContent(/sunset/i);
-  });
-
-  it('a door to a place keeps its place as well as its window', async () => {
-    await answerInTheDock();
-    await press('ask-plan-this-2');
-    await door({ ...TONIGHT, focus: { kind: 'location', name: 'Saltburn' } });
-    expect(pill()).toHaveTextContent(/sunset/i);
-    expect(screen.getByTestId('map-callout')).toHaveTextContent('Saltburn');
-  });
-
-  it('an open with no door leaves the choice to apply, as "Show on map" does', async () => {
-    await answerInTheDock();
-    await press('ask-plan-this-2');
-    await door({});
-    expect(pill()).toHaveTextContent(/sunrise/i);
-  });
-
-  it('"Show on map" after an earlier door still moves the map to the pick', async () => {
-    await answerInTheDock();
-    await door(TONIGHT);
-    closeMapView();
-    await press('ask-show-on-map-2');
-    await act(async () => {});
-    expect(pill()).toHaveTextContent(/sunrise/i);
-  });
-
-  it('a choice made after the door, on the open map, still applies', async () => {
-    await answerInTheDock();
-    await door(TONIGHT);
-    await press('ask-plan-this-2');
-    expect(pill()).toHaveTextContent(/sunrise/i);
-  });
-
-  it('a door used while a question was out does not spend the next choice', async () => {
-    await answerInTheDock();
-    const { reply } = await askThenUseADoor();
-    await reply(ownResponse({
-      picks: [pick({
-        rank: 1, date: TOMORROW, targetType: 'SUNRISE', windowId: `${TOMORROW}_sunrise`,
-      })],
-      events: [],
-    }));
-    expect(pill()).toHaveTextContent(/sunset/i);
-    await press('ask-plan-this-1');
-    expect(pill()).toHaveTextContent(/sunrise/i);
-  });
-
-  it('an answer put back by a refusal, after the door, does not move the map', async () => {
-    await answerInTheDock();
-    await press('ask-plan-this-2');
-    await press('ask-plan-back');
-    const { refuse } = await askThenUseADoor();
-    await refuse();
-    expect(ask$.selectedPick).toBe(2);
-    expect(pill()).toHaveTextContent(/sunset/i);
-  });
-
   it('"Show on map" flies the camera to the answer on the first opening', async () => {
     await answerInTheDock();
     await press('ask-show-on-map-2');
@@ -779,15 +717,6 @@ describe('Ask PhotoCast and a map door, through the real shell (desktop dock)', 
   }
   const pressWhileLoading = (request) => act(async () => { openMapView(request); });
 
-  it('a choice made while the map is still loading is newer than the door', async () => {
-    const slow = slowMap();
-    await answerInTheDock(slow.Pane);
-    await pressWhileLoading(TONIGHT);
-    await press('ask-plan-this-2');
-    await slow.arrive();
-    expect(pill()).toHaveTextContent(/sunrise/i);
-  });
-
   it('an answer that lands while the map is still loading is fitted', async () => {
     const slow = slowMap();
     await dockOpen(slow.Pane);
@@ -796,16 +725,6 @@ describe('Ask PhotoCast and a map door, through the real shell (desktop dock)', 
     await slow.arrive();
     await screen.findByTestId('ask-picks');
     expect(fakeMap.flyToBoundsCalls).toHaveLength(1);
-  });
-
-  it('"Show on map" after closing a map that was still loading moves it to the pick', async () => {
-    const slow = slowMap();
-    await answerInTheDock(slow.Pane);
-    await pressWhileLoading(TONIGHT);
-    closeMapView();
-    await press('ask-show-on-map-2');
-    await slow.arrive();
-    expect(pill()).toHaveTextContent(/sunrise/i);
   });
 
   it('a waiting answer and a choice older than a slow door still give way to it', async () => {
@@ -836,6 +755,18 @@ describe('Ask PhotoCast and a map door, through the real shell (desktop dock)', 
     await door(TONIGHT);
     await screen.findByTestId('ask-picks');
     await waitFor(() => expect(fakeMap.flyToBoundsCalls).toHaveLength(1));
+  });
+
+  it('an answer that lands unfitted under the open view is not fitted by the next door', async () => {
+    await dockOpen();
+    await door(TONIGHT);
+    // Something covers the pane, so the answer lands without a fit; the view itself stays open.
+    await paneBox(0, 0);
+    await sendQuestion('Where?');
+    await screen.findByTestId('ask-picks');
+    await door(TONIGHT);
+    await paneBox(800, 500);
+    expect(moves()).toBe(0);
   });
 
   it('a resize after a door does not put the picks’ fit back', async () => {

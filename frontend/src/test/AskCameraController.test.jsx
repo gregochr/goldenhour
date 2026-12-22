@@ -1,5 +1,4 @@
-import { StrictMode } from 'react';
-import React from 'react';
+import React, { StrictMode } from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
