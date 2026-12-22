@@ -197,6 +197,15 @@ describe('the focus repair', () => {
     expect(document.activeElement).toBe(nodes.screen);
   });
 
+  it('does nothing when the trigger has gone and the screen has no focus target', () => {
+    nodes.trigger.remove();
+    screenNode.mockReturnValue(null);
+
+    letGo({ askEntryKind: null });
+
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('focuses without scrolling the page', () => {
     const spy = vi.spyOn(nodes.trigger, 'focus');
 
