@@ -72,6 +72,8 @@ test.describe('Map tab', () => {
     await expect(page.getByTestId('map-callout')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('map-callout')).toHaveCount(0);
+    // The labels re-place a frame or two after the close, and the move happens then: read focus only after it.
+    await settledChipStars(page);
     await expect(chip).toBeFocused();
   });
 });
