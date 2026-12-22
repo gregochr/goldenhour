@@ -475,39 +475,46 @@ function DoorHost() {
   );
 }
 
-describe('an Ask choice and a map door, through the real shell (desktop dock)', () => {
-  const TONIGHT = { window: { date: TODAY, eventType: 'SUNSET' } };
-  const pill = () => screen.getByTestId('wf-win-pill');
-  const press = (testId) => act(async () => { fireEvent.click(screen.getByTestId(testId)); });
-  const door = async (request) => {
-    openMapView(request);
-    await screen.findByTestId('wf-win-pill');
-    await act(async () => {});
-  };
-  const sendQuestion = async (text) => {
-    await act(async () => { fireEvent.change(screen.getByTestId('ask-input'), { target: { value: text } }); });
-    await act(async () => { fireEvent.submit(screen.getByTestId('ask-input-row')); });
-  };
-  /** The dock holds an answer whose pick 2 is Whitby at tomorrow's sunrise; the map has not been opened. */
-  async function answerInTheDock() {
-    mockIsMobile = false;
-    render(<DoorHost />);
-    await waitFor(() => expect(ask$?.availability).toBe('on'));
-    await press('ask-field');
-    await screen.findByTestId('ask-dock');
-    ask.mockResolvedValue(ownResponse({
-      picks: [
-        pick({ rank: 1, locationId: SALTBURN, locationName: 'Saltburn' }),
-        pick({
-          rank: 2, date: TOMORROW, targetType: 'SUNRISE', windowId: `${TOMORROW}_sunrise`,
-        }),
-      ],
-      events: [],
-    }));
-    await sendQuestion('Where?');
-    await screen.findByTestId('ask-picks');
-  }
+/* The dock at desktop width, for the two door suites below. */
+const TONIGHT = { window: { date: TODAY, eventType: 'SUNSET' } };
+const pill = () => screen.getByTestId('wf-win-pill');
+const press = (testId) => act(async () => { fireEvent.click(screen.getByTestId(testId)); });
+const door = async (request) => {
+  openMapView(request);
+  await screen.findByTestId('wf-win-pill');
+  await act(async () => {});
+};
+const sendQuestion = async (text) => {
+  await act(async () => { fireEvent.change(screen.getByTestId('ask-input'), { target: { value: text } }); });
+  await act(async () => { fireEvent.submit(screen.getByTestId('ask-input-row')); });
+};
+/** Pick 1 is Saltburn tonight; pick 2 is Whitby at tomorrow's sunrise. */
+const twoPicks = () => ownResponse({
+  picks: [
+    pick({ rank: 1, locationId: SALTBURN, locationName: 'Saltburn' }),
+    pick({
+      rank: 2, date: TOMORROW, targetType: 'SUNRISE', windowId: `${TOMORROW}_sunrise`,
+    }),
+  ],
+  events: [],
+});
+const moves = () => fakeMap.flyToBoundsCalls.length + fakeMap.flyToCalls.length;
+async function dockOpen() {
+  mockIsMobile = false;
+  render(<DoorHost />);
+  await waitFor(() => expect(ask$?.availability).toBe('on'));
+  await press('ask-field');
+  await screen.findByTestId('ask-dock');
+  ask.mockResolvedValue(twoPicks());
+}
+/** The dock holds an answer and the map has not been opened. */
+async function answerInTheDock() {
+  await dockOpen();
+  await sendQuestion('Where?');
+  await screen.findByTestId('ask-picks');
+}
 
+describe('an Ask choice and a map door, through the real shell (desktop dock)', () => {
   it('a door used after the choice wins the window', async () => {
     await answerInTheDock();
     await press('ask-plan-this-2');
@@ -580,40 +587,22 @@ describe('an Ask choice and a map door, through the real shell (desktop dock)', 
 });
 
 describe('an Ask answer’s camera and a map door, through the real shell (desktop dock)', () => {
-  const TONIGHT = { window: { date: TODAY, eventType: 'SUNSET' } };
-  const press = (testId) => act(async () => { fireEvent.click(screen.getByTestId(testId)); });
-  const door = async (request) => {
-    openMapView(request);
-    await screen.findByTestId('wf-win-pill');
+  it('"Show on map" flies the camera to the answer on the first opening', async () => {
+    await answerInTheDock();
+    await press('ask-show-on-map-2');
     await act(async () => {});
-  };
-  const sendQuestion = async (text) => {
-    await act(async () => { fireEvent.change(screen.getByTestId('ask-input'), { target: { value: text } }); });
-    await act(async () => { fireEvent.submit(screen.getByTestId('ask-input-row')); });
-  };
-  const PICKS = () => ownResponse({
-    picks: [
-      pick({ rank: 1, locationId: SALTBURN, locationName: 'Saltburn' }),
-      pick({
-        rank: 2, date: TOMORROW, targetType: 'SUNRISE', windowId: `${TOMORROW}_sunrise`,
-      }),
-    ],
-    events: [],
+    expect(fakeMap.flyToBoundsCalls).toHaveLength(1);
   });
-  const moves = () => fakeMap.flyToBoundsCalls.length + fakeMap.flyToCalls.length;
-  async function dockOpen() {
-    mockIsMobile = false;
-    render(<DoorHost />);
-    await waitFor(() => expect(ask$?.availability).toBe('on'));
-    await press('ask-field');
-    await screen.findByTestId('ask-dock');
-    ask.mockResolvedValue(PICKS());
-  }
-  async function answerInTheDock() {
-    await dockOpen();
-    await sendQuestion('Where?');
-    await screen.findByTestId('ask-picks');
-  }
+
+  it('"Show on map" after an earlier door flies to its pick, without fitting the answer again', async () => {
+    await answerInTheDock();
+    await door(TONIGHT);
+    closeMapView();
+    await press('ask-show-on-map-2');
+    await act(async () => {});
+    expect(fakeMap.flyToCalls).toHaveLength(1);
+    expect(fakeMap.flyToBoundsCalls).toHaveLength(0);
+  });
 
   it('an open with no door fits a waiting answer’s picks', async () => {
     await answerInTheDock();
@@ -667,7 +656,7 @@ describe('an Ask answer’s camera and a map door, through the real shell (deskt
     ask.mockReturnValueOnce(new Promise((resolve) => { reply = resolve; }));
     await sendQuestion('And later?');
     await door(TONIGHT);
-    await act(async () => { reply(PICKS()); });
+    await act(async () => { reply(twoPicks()); });
     await screen.findByTestId('ask-picks');
     expect(fakeMap.flyToBoundsCalls).toHaveLength(1);
   });
@@ -696,7 +685,7 @@ describe('an Ask answer’s camera and a map door, through the real shell (deskt
     await door(TONIGHT);
     closeMapView();
     await paneBox(0, 0);
-    await act(async () => { reply(PICKS()); });
+    await act(async () => { reply(twoPicks()); });
     await screen.findByTestId('ask-picks');
     await refuseAQuestion();
     expect(moves()).toBe(0);
