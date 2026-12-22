@@ -1,15 +1,18 @@
 package com.gregochr.goldenhour.service.evaluation;
 
+import com.anthropic.models.messages.CacheControlEphemeral;
 import com.anthropic.models.messages.CacheCreation;
 import com.anthropic.models.messages.ContentBlock;
 import com.anthropic.models.messages.Message;
 import com.anthropic.models.messages.MessageCreateParams;
+import com.anthropic.models.messages.MessageParam;
 import com.anthropic.models.messages.Model;
 import com.anthropic.models.messages.OutputConfig;
 import com.anthropic.models.messages.OutputTokensDetails;
 import com.anthropic.models.messages.ServerToolUsage;
 import com.anthropic.models.messages.StopReason;
 import com.anthropic.models.messages.TextBlock;
+import com.anthropic.models.messages.TextBlockParam;
 import com.anthropic.models.messages.ThinkingBlock;
 import com.anthropic.models.messages.Usage;
 import com.anthropic.models.messages.batches.BatchCreateParams;
@@ -334,24 +337,22 @@ class ModelRequestShapeTest {
             assertThat(params.outputConfig().orElseThrow().effort()).contains(OutputConfig.Effort.MEDIUM);
         }
         assertThat(primer.outputConfig()).isEqualTo(sky.outputConfig());
+        assertPrompt(sky, inlandBuilder.getSystemPrompt(), inlandBuilder.buildUserMessage(data));
+        assertPrompt(primer, inlandBuilder.getSystemPrompt(), inlandBuilder.buildUserMessage(data));
+        assertPrompt(bluebell, bluebellBuilder.getSystemPrompt(), bluebellBuilder.buildUserMessage(data));
+        assertPrompt(woodland, woodlandBuilder.getSystemPrompt(), woodlandBuilder.buildUserMessage(data));
     }
 
     @Test
     @DisplayName("strategy request for Haiku 5.5 (thinking): effort medium, 4096 tokens, no thinking field")
     void strategy_haiku55Thinking_requestShape() {
-        ClaudeEvaluationStrategy strategy = strategy(EvaluationModel.HAIKU_55_T);
-        when(anthropicApiClient.createMessage(any(MessageCreateParams.class)))
+        AtmosphericData data = TestAtmosphericData.defaults();
+        // Stubbed on the whole request: any other model, setting, system or user text fails the call.
+        when(anthropicApiClient.createMessage(
+                expectedSkyRequest("claude-haiku-5-5", 4096L, OutputConfig.Effort.MEDIUM, data)))
                 .thenReturn(message(List.of(text(JSON)), StopReason.END_TURN));
 
-        strategy.evaluate(TestAtmosphericData.defaults());
-
-        MessageCreateParams params = captured();
-        assertThat(params.model().asString()).isEqualTo("claude-haiku-5-5");
-        assertThat(params.maxTokens()).isEqualTo(4096L);
-        assertThat(params.thinking()).isEmpty();
-        OutputConfig config = params.outputConfig().orElseThrow();
-        assertThat(config.effort()).contains(OutputConfig.Effort.MEDIUM);
-        assertThat(config.format()).isEqualTo(inlandBuilder.buildOutputConfig().format());
+        assertThat(strategy(EvaluationModel.HAIKU_55_T).evaluate(data).rating()).isEqualTo(4);
     }
 
     @Test
@@ -505,6 +506,36 @@ class ModelRequestShapeTest {
         return new ClaudeEvaluationStrategy(anthropicApiClient, inlandBuilder,
                 new CoastalPromptBuilder(), new ObjectMapper(), model,
                 new SunsetEvaluationParser());
+    }
+
+    /**
+     * The whole synchronous inland sky request for this data, with no {@code thinking} field: the
+     * cached system prompt, the output format at this effort and the one user message.
+     */
+    private MessageCreateParams expectedSkyRequest(String modelId, long maxTokens,
+            OutputConfig.Effort effort, AtmosphericData data) {
+        return MessageCreateParams.builder()
+                .model(modelId)
+                .maxTokens(maxTokens)
+                .systemOfTextBlockParams(List.of(systemBlock(inlandBuilder.getSystemPrompt())))
+                .outputConfig(inlandBuilder.buildOutputConfig().toBuilder().effort(effort).build())
+                .addUserMessage(inlandBuilder.buildUserMessage(data))
+                .build();
+    }
+
+    private static TextBlockParam systemBlock(String text) {
+        return TextBlockParam.builder()
+                .text(text)
+                .cacheControl(CacheControlEphemeral.builder().build())
+                .build();
+    }
+
+    /** Asserts a batch request's system text and its one user message; cache lifetime aside. */
+    private static void assertPrompt(BatchCreateParams.Request.Params params, String system, String user) {
+        assertThat(params.system().orElseThrow().asTextBlockParams())
+                .extracting(TextBlockParam::text).containsExactly(system);
+        assertThat(params.messages()).containsExactly(
+                MessageParam.ofUser(user));
     }
 
     private MessageCreateParams captured() {
