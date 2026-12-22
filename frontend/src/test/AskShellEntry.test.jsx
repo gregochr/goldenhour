@@ -44,6 +44,7 @@ vi.mock('../api/askApi.js', async (importOriginal) => ({
   getAskSettings: vi.fn(),
 }));
 import { ask, getAskSettings, getReady } from '../api/askApi.js';
+import { findAskSheet } from './findAskSheet.js';
 
 const bar = () => screen.getByTestId('ask-bar');
 const field = () => screen.getByTestId('ask-field');
@@ -63,7 +64,7 @@ const fieldReady = () => screen.findByTestId('ask-field');
 /** Presses the bar and returns the open sheet. */
 async function openSheet() {
   fireEvent.click(await barReady());
-  return screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+  return findAskSheet();
 }
 
 beforeEach(() => {
@@ -223,7 +224,7 @@ describe('the tablet field (640 to 1023px)', () => {
     await fieldReady();
     openMapView();
     fireEvent.click(field());
-    expect(await screen.findByRole('dialog', { name: 'Ask PhotoCast' })).toBeInTheDocument();
+    expect(await findAskSheet()).toBeInTheDocument();
     expect(screen.getByTestId('ask-context')).toHaveTextContent('Map · all regions');
   });
 });
@@ -451,7 +452,7 @@ describe('the sheet', () => {
       await barReady();
       bar().focus();
       fireEvent.click(bar());
-      await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+      await findAskSheet();
       fireEvent.keyDown(document, { key: 'Escape' });
       await waitFor(() => expect(bar()).toHaveFocus());
     });
@@ -459,7 +460,7 @@ describe('the sheet', () => {
     it('returns focus to the tablet field, which is the opener there', async () => {
       renderAskShell({ width: 800 });
       fireEvent.click(await fieldReady());
-      await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+      await findAskSheet();
       fireEvent.keyDown(document, { key: 'Escape' });
       await waitFor(() => expect(field()).toHaveFocus());
     });
@@ -558,7 +559,7 @@ describe('the sheet', () => {
     it('does not reopen when the window is widened past 1023px and narrowed again', async () => {
       const { viewport } = renderAskShell({ width: 800 });
       fireEvent.click(await fieldReady());
-      await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+      await findAskSheet();
 
       act(() => viewport.resize(1024));
       expect(screen.queryByRole('dialog', { name: 'Ask PhotoCast' })).toBeNull();
@@ -574,7 +575,7 @@ describe('the sheet', () => {
       await fieldReady();
       openMapView();
       fireEvent.click(field());
-      await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+      await findAskSheet();
 
       act(() => viewport.resize(390));
       expect(screen.queryByRole('dialog', { name: 'Ask PhotoCast' })).toBeNull();
@@ -720,7 +721,7 @@ describe('"Show on map ›"', () => {
     // A press focuses a button in the browsers this matters in; `fireEvent` does not, so the opener is named.
     field().focus();
     fireEvent.click(field());
-    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    await findAskSheet();
     fireEvent.click(await screen.findByTestId('ask-ready-COASTAL_HIGH'));
     await screen.findByTestId('ask-picks');
 
@@ -732,21 +733,21 @@ describe('"Show on map ›"', () => {
     expect(document.activeElement).toBe(field());
     // The chosen pick is still chosen when the sheet is reopened.
     fireEvent.click(field());
-    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    await findAskSheet();
     expect(screen.getByTestId('ask-pick-select-1')).toHaveAttribute('aria-current', 'true');
   });
 
   it('on the tablet\'s Map the field reopens the sheet with the answer retained', async () => {
     renderAskShell({ width: 800, props: { mapPane: MAP_PANE } });
     fireEvent.click(await fieldReady());
-    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    await findAskSheet();
     fireEvent.click(await screen.findByTestId('ask-ready-BEST_NEXT'));
     await screen.findByTestId('ask-picks');
     fireEvent.click(screen.getByTestId('ask-show-on-map-1'));
     expect(screen.getByTestId('map-screen')).not.toHaveAttribute('hidden');
 
     fireEvent.click(field());
-    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    await findAskSheet();
     expect(screen.getByTestId('ask-picks')).toBeInTheDocument();
   });
 });
@@ -948,7 +949,7 @@ describe('the sheet: the press-time refusal and the inert it sets', () => {
 
     fireEvent.click(field());
 
-    expect(await screen.findByRole('dialog', { name: 'Ask PhotoCast' })).toBeInTheDocument();
+    expect(await findAskSheet()).toBeInTheDocument();
   });
 
   it('leaves an app container that was already inert exactly as it found it', async () => {
@@ -971,7 +972,7 @@ describe('the sheet: the press-time refusal and the inert it sets', () => {
     const container = appContainer();
     opener.focus();
     fireEvent.click(opener);
-    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    await findAskSheet();
     await waitFor(() => expect(screen.getByTestId('ask-input')).toHaveFocus());
     const inertAtFocus = [];
     const focus = opener.focus.bind(opener);

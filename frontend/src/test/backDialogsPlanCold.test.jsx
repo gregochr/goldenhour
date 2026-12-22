@@ -3,7 +3,7 @@ import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import {
-  act, cleanup, fireEvent, render, screen,
+  act, cleanup, fireEvent, render, screen, within,
 } from '@testing-library/react';
 import { openMapView, pressMenuRow, registerMapDoor } from './shellMapDoor.js';
 import { installViewport, resetViewport } from './askViewport.js';
@@ -32,6 +32,9 @@ vi.mock('../components/PlanSearch.jsx', () => ({
   default: () => { throw new Promise(() => {}); },
 }));
 vi.mock('../components/LocationFourDaySheet.jsx', () => ({
+  default: () => { throw new Promise(() => {}); },
+}));
+vi.mock('../components/ask/AskSheet.jsx', () => ({
   default: () => { throw new Promise(() => {}); },
 }));
 vi.mock('../api/almanacApi.js', () => ({
@@ -193,5 +196,53 @@ describe('Escape while Find is still loading', () => {
 
     fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(fallback()).toBeNull();
+  });
+});
+
+describe('Escape while a sheet over the map is still loading', () => {
+  it('⚠️ the location sheet: its stand-in is cancelled and the map stays', async () => {
+    const { rerenderShell } = renderAskShell({ width: 1280, ctx: matrixCtx(), props: { mapPane: MAP_PANE } });
+    await screen.findByTestId('wf-heat-strip');
+    openMapView();
+    rerenderShell({
+      mapPane: MAP_PANE,
+      locationSheetHandoff: {
+        id: WHITBY, name: 'Whitby', regionName: 'North York Moors & Coast', nonce: 1,
+      },
+    });
+    await act(async () => {});
+    expect(screen.getByTestId('location-sheet-fallback')).toHaveAccessibleName('Whitby');
+
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+
+    expect(screen.queryByTestId('location-sheet-fallback')).toBeNull();
+    expect(mapShown()).toBe(true);
+  });
+
+  it.each([
+    ['Escape', async () => { fireEvent.keyDown(document.body, { key: 'Escape' }); }],
+    ['Back', async (browser) => { await browser.back(); }],
+  ])('⚠️ Ask on a tablet: %s drops the stand-in, keeps the map, frees the app and refocuses the trigger', async (_label, cancel) => {
+    const browser = installBackBrowser();
+    renderAskShell({ width: 800, ctx: matrixCtx(), props: { mapPane: MAP_PANE } });
+    await screen.findByTestId('wf-heat-strip');
+    openMapView();
+    const trigger = await within(screen.getByTestId('map-screen')).findByTestId('ask-field');
+    const appContainer = screen.getByTestId('window-first-shell').closest('body > *');
+    trigger.focus();
+    fireEvent.click(trigger);
+    await act(async () => {});
+    await browser.settle();
+    expect(screen.getByTestId('ask-sheet-fallback').parentElement).toBe(document.body);
+    expect(appContainer).toHaveAttribute('inert');
+    // jsdom has no `inert`: a browser drops focus from the trigger to <body> here.
+    act(() => { trigger.blur(); });
+
+    await act(async () => { await cancel(browser); });
+
+    expect(screen.queryByTestId('ask-sheet-fallback')).toBeNull();
+    expect(mapShown()).toBe(true);
+    expect(appContainer).not.toHaveAttribute('inert');
+    expect(document.activeElement).toBe(trigger);
   });
 });
