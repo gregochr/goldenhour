@@ -1455,7 +1455,7 @@ export default function WindowFirstShell({
       if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
       if (askKeyRefused) return;
       // ⚠️ A dialog this shell does not own still refuses, which is a DIFFERENT question from the flag
-      // above: `UserSettingsModal` and the postcode prompt are siblings of the shell in `App`, invisible to
+      // above: `UserSettingsModal` and the postcode prompt are siblings of the shell (`AppOverlays`), invisible to
       // its state. Containment answers it — see `foreignDialogOpen`.
       if (foreignDialogOpen(shellRef.current)) return;
       const el = event.target;

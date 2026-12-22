@@ -93,7 +93,7 @@ export function useMapDateDomain({ locations, rewind, role, streamsReady }) {
   const lastPlanDate = lastPlanDateStr(ukDateStr());
   //
   // ⚠️ The cut never drops a date the briefing SERVES a window for (`servedDates`, lifted by
-  // `ServedDatesReporter`): the server's rendered set is the authority, and a device whose UK date is
+  // `AppScreen`'s `ServedDatesReporter`): the server's rendered set is the authority, and a device whose UK date is
   // behind the server's would otherwise list the server's T+3 as a Map row `resolveMapDate` refuses.
   const [servedDates, setServedDates] = useState([]);
   const allDates = useMemo(() => {
