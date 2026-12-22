@@ -153,6 +153,25 @@ test.describe('Find everywhere', () => {
     await findButton.click();
     await expect(FIND(page)).toBeVisible();
   });
+
+  test('⚠️ Escape while a place sheet is still loading over the Map cancels it and keeps the callout', async ({ page }) => {
+    const release = await holdChunk(page, /\/assets\/LocationFourDaySheet-[^/]*\.js/);
+    await openMapView(page);
+    await visibleChips(page).first().click();
+    const callout = page.getByTestId('map-callout');
+    const fallback = page.getByTestId('location-sheet-fallback');
+
+    await page.getByTestId('map-callout-reason').click();
+    await expect(fallback).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await expect(fallback).toHaveCount(0);
+    await expect(callout).toBeVisible();
+    await expect(page.getByTestId('map-screen')).toBeVisible();
+
+    await release();
+    await expect(page.getByTestId('location-sheet')).toHaveCount(0);
+  });
 });
 
 test.describe('Ask over the map, on a tablet', () => {

@@ -5,6 +5,7 @@ import PropTypes from 'prop-types';
 import MapView from './MapView.jsx';
 import { useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
 import { useMapList } from '../context/MapListContext.jsx';
+import { useMapScreen } from '../context/MapScreenContext.jsx';
 import { useAsk } from '../context/AskContext.jsx';
 import { buildMapAskContext } from '../utils/askMapContext.js';
 // From `heatGeometry`, NOT `heatField` — this is the whole reason that module exists. `heatField`
@@ -291,8 +292,14 @@ export default function WindowFirstMapPane({
    *       to be found already full — or never found at all, in an engine that prunes the pane from
    *       the tree while the dialog stands — once it closes.</li>
    * </ul>
+   *
+   * <p>A dialog over the pane counts only while the map view is open. "Show in This week" closes the view in the same
+   * commit that mounts the location sheet, or its stand-in, on the screen, and {@code panelShown} is still true there
+   * (the observer reports later), so the pending window choice is applied then and the camera move is spent on the
+   * boxless frame ({@code AskCameraController}), not held for the next opening to override its own door.
    */
-  const paneVisible = panelShown && pageInFront && !foreignModalOverPane;
+  const viewOpen = useMapScreen()?.open ?? true;
+  const paneVisible = panelShown && pageInFront && !(viewOpen && foreignModalOverPane);
   /**
    * Warms the four-day sheet's lazy chunk, the Map-tab twin of `WindowFirstShell`'s own
    * {@code warmStackedChunks} (`shell/shellChunks.js`; which the PLAN routes get for free, since the sheet is opened from the shell).
