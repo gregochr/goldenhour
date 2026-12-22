@@ -259,7 +259,7 @@ never widened.
 |---|---|---|
 | SNOW_FRESH | `fresh ~N cm` when `snowfall24hCm ≥ 1`, else `lying` | Detail "Fresh snow overnight" when it fell in the last 24 h, else "Snow lying" (owner **Q6**; the label stays "Fresh snow") |
 | SNOW_MIST | as SNOW_FRESH, plus the existing frost and mist facts | Frost wording unchanged |
-| SNOW_TOPS | `<summit> white` (the summit most places are nearest; one name, because the first fact becomes the glance chip) | Per the day's variant (§3.3). **Green below:** today's description, "fell tops are capped with snow while valleys stay green". **White throughout:** a new description, "Snow from the valley floor to the summits: a white landscape with the fells standing out against the sky." **Unknown below:** "Fell tops are capped with snow." The sim copy ("above 600m") is updated to match. |
+| SNOW_TOPS | `<summit>` (the summit most places are nearest; one name, because the first fact becomes the glance chip. Owner, 2026-12-22: "white" dropped as the topic already says it) | Per the day's variant (§3.3). **Green below:** today's description, "fell tops are capped with snow while valleys stay green". **White throughout:** a new description, "Snow from the valley floor to the summits: a white landscape with the fells standing out against the sky." **Unknown below:** "Fell tops are capped with snow." The sim copy ("above 600m") is updated to match. |
 
 The `snow line` and `N m below the tops` facts go. Nothing derives a freezing level: the old S3 is dropped.
 The pressure-level derivation measured MAE 109 m (227 m in the lowest layer), for a fact no rule needs.
