@@ -912,3 +912,77 @@ describe('the question field', () => {
     });
   });
 });
+
+describe('the sheet: the press-time refusal and the inert it sets', () => {
+  afterEach(() => {
+    document.querySelectorAll('[data-foreign-dialog]').forEach((node) => node.remove());
+  });
+
+  it('a dialog this shell does not own refuses the press even with the sheet already loaded', async () => {
+    renderAskShell({ width: 390 });
+    // Open and close once: the lazy sheet has arrived and stays mounted, so a press that is let through
+    // draws it in the same commit, and a refusal cannot be mistaken for a chunk still on its way.
+    await openSheet();
+    fireEvent.click(screen.getByTestId('bottom-sheet-close'));
+    const foreign = document.createElement('div');
+    foreign.setAttribute('role', 'dialog');
+    foreign.setAttribute('data-foreign-dialog', '');
+    document.body.appendChild(foreign);
+
+    fireEvent.click(bar());
+
+    expect(screen.queryByRole('dialog', { name: 'Ask PhotoCast' })).toBeNull();
+    expect(bar()).toHaveAttribute('aria-expanded', 'false');
+    // The positive control: the same press opens it once the other dialog has gone.
+    foreign.remove();
+    fireEvent.click(bar());
+    expect(screen.getByRole('dialog', { name: 'Ask PhotoCast' })).toBeInTheDocument();
+  });
+
+  it('a panel of the shell\'s own (a map popover) does not refuse the press', async () => {
+    const pane = <div role="dialog" aria-label="Map legend">{MAP_PANE}</div>;
+    renderAskShell({ width: 800, props: { mapPane: pane } });
+    await fieldReady();
+    openMapView();
+    expect(screen.getByRole('dialog', { name: 'Map legend' })).toBeInTheDocument();
+
+    fireEvent.click(field());
+
+    expect(await screen.findByRole('dialog', { name: 'Ask PhotoCast' })).toBeInTheDocument();
+  });
+
+  it('leaves an app container that was already inert exactly as it found it', async () => {
+    renderAskShell({ width: 390 });
+    await barReady();
+    const container = appContainer();
+    container.setAttribute('inert', '');
+
+    await openSheet();
+    fireEvent.click(screen.getByTestId('bottom-sheet-close'));
+
+    expect(screen.queryByRole('dialog', { name: 'Ask PhotoCast' })).toBeNull();
+    expect(container).toHaveAttribute('inert');
+  });
+
+  it('has taken the inert off before focus is handed back to the bar (an inert node takes none)', async () => {
+    renderAskShell({ width: 390 });
+    await barReady();
+    const opener = bar();
+    const container = appContainer();
+    opener.focus();
+    fireEvent.click(opener);
+    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    await waitFor(() => expect(screen.getByTestId('ask-input')).toHaveFocus());
+    const inertAtFocus = [];
+    const focus = opener.focus.bind(opener);
+    vi.spyOn(opener, 'focus').mockImplementation((options) => {
+      inertAtFocus.push(container.hasAttribute('inert'));
+      focus(options);
+    });
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+
+    await waitFor(() => expect(opener).toHaveFocus());
+    expect(inertAtFocus).toEqual([false]);
+  });
+});

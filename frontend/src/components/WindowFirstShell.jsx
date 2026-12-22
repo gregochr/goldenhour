@@ -52,10 +52,12 @@ import useMapListDoorRef from '../hooks/useMapListDoorRef.js';
 import useMapLoadRoute from '../hooks/useMapLoadRoute.js';
 import useMapViewState from '../hooks/useMapViewState.js';
 import useAskUpsell from '../hooks/useAskUpsell.js';
+import useAskSheet from '../hooks/useAskSheet.js';
 import useShellDerivations from '../hooks/useShellDerivations.js';
 import { formatMapRoute } from '../utils/mapRoute.js';
 import { areaMapWindow } from '../utils/areaFind.js';
 import { foreignDialogOpen } from '../utils/shellForeignDialog.js';
+import useAppInertWhile from '../hooks/useAppInertWhile.js';
 import {
   askDockEntryFor, askEntryFor, askEntryKindFor, isAskDocked, isAskUpsellOpen,
 } from '../utils/askEntry.js';
@@ -291,8 +293,6 @@ export default function WindowFirstShell({
    * {@code AskContext}, which holds the conversation and nothing about a surface.
    */
   const [askSheetOpen, setAskSheetOpen] = useState(false);
-  /** Whether the sheet has been opened since its entry last appeared: gates mounting the lazy chunk. */
-  const [askSheetLoaded, setAskSheetLoaded] = useState(false);
   /**
    * Whether Ask PhotoCast's DOCK is open (F2) — its own state, deliberately not a value of
    * {@code askSheetOpen}/{@code askEntry}. {@code askSheetShown} drives the app container's {@code inert}, and
@@ -740,7 +740,7 @@ export default function WindowFirstShell({
    * four ways, because {@code useDialogFocus} is deliberately not a focus trap: the entry is DISABLED
    * while any shell dialog or settings is open (opening Ask never closes one — a refusal, not a
    * take-down), and {@code openAskSheet} refuses over a dialog this shell does not own; the whole React app
-   * container is {@code inert} while the sheet is open (the layout effect below), so a keyboard
+   * container is {@code inert} while the sheet is open ({@code useAppInertWhile} below), so a keyboard
    * reader who Tabs out of the sheet reaches neither a card behind the scrim nor a banner above the
    * shell; and {@link closeShellLayers} closes the sheet on any route off the screen.
    */
@@ -755,17 +755,13 @@ export default function WindowFirstShell({
   const askDockEntry = askDockEntryFor({
     availability: ask.availability, askLocked, askDocked, operationsShown,
   });
-  // ⚠️ `askSheetOpen` would otherwise be held while NOTHING draws the sheet — the window crossing 1024px, a
-  // phone Map, Ask switched off — and bring the sheet back by itself the next time an entry exists (an
-  // iPad turned landscape and back reopened it, unasked, focus and all). So it is let go the render
-  // the entry goes: during render and with this component's own setter, the shape the settings edge
-  // above uses, so no commit holds both states. The conversation is untouched.
-  if (askSheetOpen && askEntry === null) setAskSheetOpen(false);
-  const askSheetShown = askSheetOpen && askEntry !== null;
-  // Latched the render the sheet first shows (the same during-render shape as the two lines above), so
-  // the lazy sheet stays mounted once fetched and a close is not an unmount.
-  if (askSheetShown && !askSheetLoaded) setAskSheetLoaded(true);
-  if (askEntry === null && askSheetLoaded) setAskSheetLoaded(false);
+  // The sheet's releases, latch and open/close handlers (shell-app-split-plan.md W9b). `askSheetOpen` stays above:
+  // `closeShellLayers` clears it.
+  const {
+    askSheetShown, askSheetLoaded, openAskSheet, closeAskSheet,
+  } = useAskSheet({
+    askSheetOpen, setAskSheetOpen, askEntry, askLocked, shellRef,
+  });
   // The dock's twin: Operations, a window narrowed below 1024px and Ask switched off all take away what
   // the dock hangs from, and a state left true would bring it back unasked the next time one exists.
   // A tab switch between Plan, Coming up and Map is NOT one of them — see `askDockOpen`.
@@ -838,26 +834,6 @@ export default function WindowFirstShell({
   });
   const askViewSpec = mapOpen ? ASK_VIEW.map : ASK_VIEW.plan;
   const askFieldWidth = ASK_FIELD_WIDTH[askSurface] ?? 260;
-  /**
-   * Opens the sheet. The entry is {@code disabled} (a real attribute, so no press reaches this) while
-   * one of THIS shell's dialogs or settings stands; what that flag cannot see is a dialog this shell
-   * does not own (the settings dialog, the postcode prompt) — so it is found the way {@code /} finds it (any
-   * {@code role="dialog"} outside this root), at press time, and refused with nothing taken down.
-   */
-  const openAskSheet = () => {
-    if (askLocked) return;
-    if (foreignDialogOpen(shellRef.current)) return;
-    // Keys typed before the lazy sheet focuses its field are kept (utils/askTypeahead.js).
-    if (!askSheetOpen) startAskTypeahead();
-    setAskSheetOpen(true);
-  };
-  /**
-   * The ✕, the scrim and Escape: CLOSE, and keep the conversation (plan §2.6, §2.8 — the answer
-   * survives a close, and a Plan-card highlight is "applied when the sheet closes"). Ending it is the
-   * sheet's own "New conversation" control. A scrim is a full-viewport target and Escape is global; either
-   * discarding an answer the reader was charged a question for would be a trap.
-   */
-  const closeAskSheet = () => setAskSheetOpen(false);
   // Back closes the sheet like the ✕ (the conversation is kept). Registered here, from the open INTENT and outside
   // the lazy `Suspense`, so a cold chunk neither delays the entry nor turns a swap into a pop and a push.
   useBackLayer({ open: askSheetShown, onBack: closeAskSheet });
@@ -1146,35 +1122,8 @@ export default function WindowFirstShell({
     askRestoreFallback()?.focus({ preventScroll: true });
     setAskDockOpen(false);
   };
-  /**
-   * The page behind the sheet, dead while it is open: {@code inert} on the app's own container (the
-   * ancestor of this shell that sits directly under {@code <body>} — {@code #root} in production).
-   * The sheet is portalled to a different child of {@code <body>}, so it is not covered; the banners
-   * above the shell, the footer, the masthead and the screen all are.
-   *
-   * <p>⚠️ <b>A layout effect, and an attribute set by hand, on purpose.</b> {@code useDialogFocus}
-   * restores focus to the opener in a PASSIVE cleanup when the sheet closes, and a node inside an
-   * {@code inert} subtree cannot take focus. This effect's cleanup runs earlier in the SAME commit, so
-   * {@code inert} is already gone when the restore runs. The same attribute driven by a React state in
-   * an ancestor would come off one commit later, after the restore had failed. The reverse is handled
-   * too: setting it blurs the opener before the sheet reads it as its return address, which is why the
-   * sheet takes {@code restoreFallback}. jsdom has no {@code inert}; tests assert the attribute.
-   */
-  useLayoutEffect(() => {
-    if (!askSheetShown) return undefined;
-    let container = shellRef.current;
-    while (container?.parentElement && container.parentElement !== document.body) {
-      container = container.parentElement;
-    }
-    // Never <body> or <html> themselves: a shell mounted straight into <body> has no container below it.
-    if (!container || container === document.body || container === document.documentElement) {
-      return undefined;
-    }
-    // Not ours to set, nor to clear, if something else already holds it.
-    if (container.hasAttribute('inert')) return undefined;
-    container.setAttribute('inert', '');
-    return () => container.removeAttribute('inert');
-  }, [askSheetShown]);
+  // The page behind the sheet, dead while it is open. Here, between the layout effects either side of it.
+  useAppInertWhile(askSheetShown, shellRef);
   const dimmed = contentDisabled ? ' opacity-50 pointer-events-none' : '';
   // The shared tiers, not a local copy: `generatedAt` is a zone-less UTC instant, and the one
   // formatter that already knows that is the one that appends the Z. Hand-rolling it here read an
