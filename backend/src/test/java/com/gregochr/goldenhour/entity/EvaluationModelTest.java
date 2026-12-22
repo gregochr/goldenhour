@@ -198,6 +198,7 @@ class EvaluationModelTest {
         "SONNET,    Sonnet 4.6,      SONNET,    PLAIN,                  1024",
         "SONNET_ET, Sonnet 4.6 (ET), SONNET,    PLAIN,                  1024",
         "SONNET_55, Sonnet 5.5,      SONNET_55, LOW_EFFORT_ADAPTIVE,    4096",
+        "SONNET_56, Sonnet 5.6,      SONNET_55, LOW_EFFORT_ADAPTIVE,    4096",
         "OPUS,      Opus,            OPUS,      PLAIN,                  512",
         "OPUS_ET,   Opus (ET),       OPUS,      PLAIN,                  512",
         "WILDLIFE,  Wildlife,        FREE,      PLAIN,                  512"
@@ -224,11 +225,12 @@ class EvaluationModelTest {
     // ── selectable ──
 
     @Test
-    @DisplayName("selectable() is exactly the six platform models, in family-then-version order")
+    @DisplayName("selectable() is exactly the seven platform models, in family-then-version order")
     void selectable_isThePlatformModelsInOrder() {
         assertThat(EvaluationModel.selectable()).containsExactly(
                 EvaluationModel.HAIKU, EvaluationModel.HAIKU_55, EvaluationModel.HAIKU_55_T,
-                EvaluationModel.SONNET, EvaluationModel.SONNET_55, EvaluationModel.OPUS);
+                EvaluationModel.SONNET, EvaluationModel.SONNET_55, EvaluationModel.SONNET_56,
+                EvaluationModel.OPUS);
     }
 
     @Test
@@ -258,6 +260,21 @@ class EvaluationModelTest {
     void declarationOrder_baseBeforeVariant() {
         assertThat(EvaluationModel.SONNET.ordinal()).isLessThan(EvaluationModel.SONNET_ET.ordinal());
         assertThat(EvaluationModel.OPUS.ordinal()).isLessThan(EvaluationModel.OPUS_ET.ordinal());
+    }
+
+    // ── Sonnet 5.6 ──
+
+    @Test
+    @DisplayName("SONNET_56 has its own id, is declared right after SONNET_55, is selectable and fits the column")
+    void sonnet56_identity() {
+        assertThat(EvaluationModel.SONNET_56.getModelId()).isEqualTo("claude-sonnet-5-6");
+        assertThat(EvaluationModel.SONNET_56.ordinal()).isEqualTo(EvaluationModel.SONNET_55.ordinal() + 1);
+        assertThat(EvaluationModel.SONNET_56.isSelectable()).isTrue();
+        assertThat(EvaluationModel.SONNET_56.isEvalOnly()).isFalse();
+        assertThat(EvaluationModel.SONNET_56.isExtendedThinking()).isFalse();
+        assertThat(EvaluationModel.SONNET_56.name().length()).isLessThanOrEqualTo(10);
+        assertThat(EvaluationModel.fromModelId("claude-sonnet-5-6")).contains(EvaluationModel.SONNET_56);
+        assertThat(EvaluationModel.fromModelId("claude-sonnet-5-5")).contains(EvaluationModel.SONNET_55);
     }
 
     // ── Haiku 5.5 (thinking): eval-only ──
@@ -296,6 +313,7 @@ class EvaluationModelTest {
         WIRE_IDS.put(EvaluationModel.SONNET, "claude-sonnet-4-6");
         WIRE_IDS.put(EvaluationModel.SONNET_ET, "claude-sonnet-4-6");
         WIRE_IDS.put(EvaluationModel.SONNET_55, "claude-sonnet-5-5");
+        WIRE_IDS.put(EvaluationModel.SONNET_56, "claude-sonnet-5-6");
         WIRE_IDS.put(EvaluationModel.HAIKU_55, "claude-haiku-5-5");
         WIRE_IDS.put(EvaluationModel.HAIKU_55_T, "claude-haiku-5-5");
         WIRE_IDS.put(EvaluationModel.OPUS, "claude-opus-4-6");

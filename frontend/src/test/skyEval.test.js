@@ -4,7 +4,7 @@ import {
   fixtureModels, fixtureRows, historyWindow, historyX, historyY, modelRunColumns,
   CHART, barWidthPct, buildAccuracySeries, changeTone, chartWindow, chartX, chartY, comparedTone, estimateCheck,
   FALLBACK_COLOUR, FALLBACK_SWATCH_CLASS,
-  formatAgo, formatClockUk, formatCostMultiple, formatDayUk, formatGbp, formatPct, formatPts, formatSeconds,
+  formatAgo, formatClockUk, formatDayUk, formatGbp, formatMonthlyGbp, formatTokens, laneMonthlyGbp, formatPct, formatPts, formatSeconds,
   formatShortDateUk, isKnownTab, laneBarState, laneShortLabel, modelColour, paginateSessions, passTone,
   pointTitle, swatchClass, timeTicks, triggerLabel, versionMarkers,
 } from '../utils/skyEval.js';
@@ -26,12 +26,19 @@ describe('formatting', () => {
     expect(formatPts(null)).toBe('—');
   });
 
-  it('prints pounds, cost multiples and durations', () => {
+  it('prints pounds, monthly figures, token counts and durations', () => {
     expect(formatGbp(0.284)).toBe('£0.28');
     expect(formatGbp(null)).toBe('—');
-    expect(formatCostMultiple(0.15)).toBe('0.15× cost');
-    expect(formatCostMultiple(3.27)).toBe('3.3× cost');
-    expect(formatCostMultiple(null)).toBe('');
+    expect(formatMonthlyGbp(4.2)).toBe('£4.20/mo');
+    expect(formatMonthlyGbp(null)).toBe('—');
+    expect(formatMonthlyGbp(NaN)).toBe('—');
+    expect(formatTokens(1239.6)).toBe('1,240');
+    expect(formatTokens(null)).toBe('—');
+    expect(formatTokens(NaN)).toBe('—');
+    const stats = { nearTermMonthlyGbp: 12, farTermMonthlyGbp: 3 };
+    expect(laneMonthlyGbp(stats, 'BATCH_NEAR_TERM')).toBe(12);
+    expect(laneMonthlyGbp(stats, 'BATCH_FAR_TERM')).toBe(3);
+    expect(laneMonthlyGbp(undefined, 'BATCH_FAR_TERM')).toBeUndefined();
     expect(formatSeconds(135)).toBe('2m 15s');
     expect(formatSeconds(45.4)).toBe('45s');
     expect(formatSeconds(125)).toBe('2m 05s');
@@ -542,7 +549,7 @@ describe('Fixtures grid helpers', () => {
 });
 
 describe('model colours', () => {
-  const LABELLED_MODELS = ['HAIKU', 'HAIKU_55', 'SONNET', 'SONNET_ET', 'SONNET_55', 'OPUS', 'OPUS_ET'];
+  const LABELLED_MODELS = ['HAIKU', 'HAIKU_55', 'SONNET', 'SONNET_ET', 'SONNET_55', 'SONNET_56', 'OPUS', 'OPUS_ET'];
 
   it('gives every labelled model its own colour and a swatch class that matches it', () => {
     LABELLED_MODELS.forEach((m) => {

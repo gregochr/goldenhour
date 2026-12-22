@@ -74,22 +74,52 @@ extra output tokens a rating, unmeasured).
 8. `PromptReplayBatch.price()` (the paid replay harness, `src/test`) and `scripts/far-cloud-p1/replay_set.py` `PRICES` get 5.6.
 9. Not changed: the CI model (`SKY_MODEL`), prompt-regression assertions, landing copy.
 
-## Phase 4: cost beside quality in the Sky Eval (owner, 2026-12-21)
+## Phase 4: cost beside quality in the Sky Eval (owner, 2026-12-21; detail and review 2026-12-22)
 
-The page judges models on the in-range percentage alone, though each run already stores cost and tokens. Outline; the build
-detail is written and reviewed when Phase 3 merges.
+The page judges models on the in-range percentage alone. The question to answer beside it is "what would this model cost me a
+month in Near-Term, or in Far-Term?". Stored costs cannot answer it: manual runs pay double the batch price, caches fill
+differently, and Sonnet 5.5 costs recorded before Phase 2 carry the wrong cache-read price (in `api_call_log` too, for the whole
+30-day window). **The comparison therefore uses tokens at today's prices, never a stored cost, for every model including the
+one in production.**
 
-1. Serve and show, beside the in-range percentage in the All models table and the lane cards: **output tokens per
-   rating**, **cost per rating**, and an **estimated monthly cost** in the lane's production run type. All derived on the server.
-2. One price basis: batch prices, as production pays. Weekly runs are batch and manual runs are not (2x), so a manual
-   run is converted or left out, never averaged in raw. The existing `costPerRatingGbp` feeds the manual-run estimate and
-   keeps its meaning.
-3. A migration adds cache-read, cache-write and 1-hour cache-write tokens to `sky_rating_eval_run`, nullable, so a run
-   can be repriced and a cache-filling run told from a cache-reading one. Old rows stay null and are never shown as zero.
-4. Runs priced before the Phase 2 correction overstate Sonnet 5.5 and cannot be repriced: they are left out of the cost
-   comparison (not of the token one), and the page says when there is no comparable cost yet.
-5. The monthly estimate states its basis (measured request count for the run type times cost per rating) and is absent,
-   not zero, without one. Eval fixtures are not the production mix, so it is labelled an estimate.
+1. **A failed reply no longer fails a manual run** (Phase 2 review).
+   - `evaluateWithDetails` turns a refusal, an unreadable reply (truncated, context overflow, schema mismatch, no text) and
+     unparseable JSON into one typed exception carrying the call's `TokenUsage` and the status name the batch path uses
+     (`REFUSAL`, `MAX_TOKENS`, `SCHEMA_ENFORCEMENT_FAILED`, `PARSE_ERROR` ...). Production forecasts use the batch path and do
+     not call it. The shared static `checkStopReason` is not changed (aurora and Ask use it).
+   - `executeRun` catches only that type: one non-pass, `persistFailureRow` and `Aggregate.recordFailure` with its tokens at the
+     **non-batch** price, then carries on. All failed = FAILED, partly failed = COMPLETED with the count and reasons, in the
+     batch path's words. API errors, an open circuit breaker and "no strategy" still fail the run.
+   - `runScheduled` must read the run's status, because an all-failed run no longer throws.
+2. **V239** adds two nullable columns to `sky_rating_eval_run`, written by both paths: `prompt_tokens` (input + cache write + cache
+   read) and `billed_attempts` (attempts that returned usage). Old rows stay null and are never read as zero. Averages divide
+   by `billed_attempts`, so an attempt with no reply never dilutes them.
+3. **Projected monthly cost**, per model and lane, derived on the server:
+   - Basis, a new method on `RunCostProfileService` (not on `/api/models`): the lane's **active** model's own successful `fc-`
+     (sky) rows in the 30-day window for the average input, write, read and output tokens, and calls a day from the tab's
+     successful `fc-` rows on every model. No rows for the active model (it was just switched), no figure.
+   - Ratios, from the eval: this model's prompt tokens per billed attempt over the lane model's, and the same for output.
+     Both sides pool the completed runs on one version and `fixture_names` both have (null = all) with the V239 columns
+     filled: an all-fixtures set first whatever its version (a quick check must not replace a full comparison), then the
+     newest version, then the newest start. A blank hash is no version. This carries each model's tokeniser and its thinking.
+   - Projection: average tokens times the ratios, priced by `CostCalculator` at the batch rate (writes at the 1-hour rate, as
+     `estimate` does), times calls a day times 30, in GBP at that service's rate. The lane's own model is the same sum
+     with both ratios 1.
+   - Null, never zero, when any input is missing.
+4. **Served and shown.**
+   - `ModelStats` gains `outputTokensPerRating` and a projected monthly figure per lane. The All models table shows Output per
+     rating, Near-term a month and Far-term a month; every model reaches that table, including one that only ran a
+     manual check. State which columns hide below 900px: the monthly figures stay, Misses and Last tested go first.
+   - The lane card's "Per eval run" tile becomes "Per month". The per-run cost stays in the table.
+   - `costMultiple` goes (payload, `LaneCards`, `formatCostMultiple`, their tests), replaced in the lane rows by the monthly figure.
+   - A dash has its reason under the table and names the model to add: run it in the same check as the lane's model.
+   - One line says these are estimates from logged tokens at today's prices, on sky ratings only, and that Run Config's
+     differ because they assume every model uses the same number of tokens.
+5. `costPerRatingGbp` keeps feeding the manual-run estimate, unchanged.
+6. Docs: `sky-eval-redesign-plan.md` section 17 and its cost-multiple line, `api-endpoints.md`, `database-migrations.md`.
+
+**The owner's check, once this is deployed:** Sonnet 5.5, Haiku 4.5, Haiku 5.5 (thinking) and Sonnet 5.6, 8 runs, all fixtures, in
+one check. Haiku 4.5 is there because Far-Term runs on it: without it there is no Far-Term figure.
 
 ## Phase 5: drop the `headline` output field from sky ratings (queued, owner 2026-12-21)
 
@@ -118,3 +148,6 @@ One adversarial review before the build (2026-12-21) found no blocker. It added 
 harness prices and the `application.yml` check, and
 confirmed that Phase 1 reproduces today's requests and strategy map for all eight constants. The owner then put the
 Haiku test ahead of Sonnet 5.6 (same day): Sonnet 5.5 already scores 100%, so 5.6 can at best match it.
+
+The Phase 4 detail had its own review (2026-12-22). It found that the production figure still used stored cost, that the check
+needed Haiku 4.5, that failed attempts diluted the averages, and that failed replies lost their tokens; all four are above.

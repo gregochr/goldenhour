@@ -77,6 +77,8 @@ class SkyRatingEvalOverviewServiceTest {
     private ExchangeRateService exchangeRateService;
     @Mock
     private SchedulerJobConfigRepository schedulerJobConfigRepository;
+    @Mock
+    private RunCostProfileService runCostProfileService;
 
     private final List<SkyRatingEvalRunEntity> runs = new ArrayList<>();
     private final List<SkyRatingEvalFixtureAggregate> aggregates = new ArrayList<>();
@@ -142,7 +144,8 @@ class SkyRatingEvalOverviewServiceTest {
         when(evalService.scheduledModels()).thenReturn(List.of(EvaluationModel.HAIKU, EvaluationModel.SONNET_55));
         when(schedulerJobConfigRepository.findByJobKey("sky_rating_eval")).thenReturn(job);
         return new SkyRatingEvalOverviewService(runRepository, resultRepository, evalService, gitInfoService,
-                modelSelectionService, exchangeRateService, schedulerJobConfigRepository, clock).overview();
+                modelSelectionService, exchangeRateService, schedulerJobConfigRepository, runCostProfileService,
+                clock).overview();
     }
 
     private static ModelStats stats(SkyEvalOverview o, EvaluationModel model) {
@@ -819,16 +822,16 @@ class SkyRatingEvalOverviewServiceTest {
         assertThat(haiku.lanes()).containsExactly(RunType.BATCH_FAR_TERM);
         assertThat(haiku.last4WeeklyPct()).isCloseTo(87.5, within(1e-9));
         assertThat(haiku.deltaPts()).isCloseTo(-12.5, within(1e-9));
-        assertThat(haiku.costMultiple()).isCloseTo(0.2, within(1e-9));
+        assertThat(haiku.monthlyGbp()).isNull();
         assertThat(haiku.fellToOnHeadPct()).isNull();
         SkyEvalOverview.Compared opus = near.compared().get(1);
         assertThat(opus.lanes()).isEmpty();
         assertThat(opus.fellToOnHeadPct()).isCloseTo(50.0, within(1e-9));
-        assertThat(opus.costMultiple()).isCloseTo(2.0, within(1e-9));
+        assertThat(opus.monthlyGbp()).isNull();
     }
 
     @Test
-    @DisplayName("a lane whose model has no weekly history leaves deltas and multiples null")
+    @DisplayName("a lane whose model has no weekly history leaves deltas and monthly figures null")
     void laneWithoutHistory() {
         done(EvaluationModel.HAIKU, SkyRatingEvalTrigger.SCHEDULED, SUN, MID, 7);
 
@@ -837,7 +840,7 @@ class SkyRatingEvalOverviewServiceTest {
         SkyEvalOverview.Compared haiku = o.lanes().get(0).compared().get(0);
         assertThat(haiku.model()).isEqualTo(EvaluationModel.HAIKU);
         assertThat(haiku.deltaPts()).isNull();
-        assertThat(haiku.costMultiple()).isNull();
+        assertThat(haiku.monthlyGbp()).isNull();
     }
 
     // ---- comparisons -------------------------------------------------------------------------------------
@@ -1117,5 +1120,203 @@ class SkyRatingEvalOverviewServiceTest {
 
         assertThat(o.schedule().label()).isEqualTo("no weekly schedule");
         assertThat(o.schedule().jobStatus()).isNull();
+    }
+
+    // ---- monthly figures ---------------------------------------------------------------------------------
+
+    private static final RunCostProfileService.LaneBasis NEAR_BASIS =
+            new RunCostProfileService.LaneBasis(1_000, 200, 400, 4_000, 100);
+    private static final RunCostProfileService.LaneBasis FAR_BASIS =
+            new RunCostProfileService.LaneBasis(900, 150, 0, 3_000, 250);
+
+    /** A completed run with the V239 columns: {@code billed} attempts of so many prompt and output tokens. */
+    private SkyRatingEvalRunEntity measuredRun(EvaluationModel model, LocalDateTime start, String sha,
+            int billed, long promptPer, long outputPer, String fixtureNames) {
+        SkyRatingEvalRunEntity run = done(model, SkyRatingEvalTrigger.MANUAL, start, sha, 8);
+        run.setBilledAttempts(billed);
+        run.setPromptTokens(billed * promptPer);
+        run.setOutputTokens(billed * outputPer);
+        run.setFixtureNames(fixtureNames);
+        return run;
+    }
+
+    private void lanesHaveBases() {
+        when(runCostProfileService.gbpPerUsd()).thenReturn(Optional.of(RATE));
+        when(runCostProfileService.laneBasis(RunType.BATCH_NEAR_TERM, EvaluationModel.SONNET_55))
+                .thenReturn(Optional.of(NEAR_BASIS));
+        when(runCostProfileService.laneBasis(RunType.BATCH_FAR_TERM, EvaluationModel.HAIKU))
+                .thenReturn(Optional.of(FAR_BASIS));
+    }
+
+    private void price(RunCostProfileService.LaneBasis basis, EvaluationModel model, double prompt,
+            double output, double gbp) {
+        when(runCostProfileService.monthlyGbp(basis, model, prompt, output)).thenReturn(gbp);
+    }
+
+    @Test
+    @DisplayName("each model's figure scales the lane model's tokens by its ratios; the lane's own ratios are 1")
+    void monthlyFiguresUseTheEvalRatios() {
+        measuredRun(EvaluationModel.SONNET_55, SUN, MID, 30, 4_000, 200, null);
+        measuredRun(EvaluationModel.HAIKU, SUN, MID, 30, 5_000, 100, null);
+        // Opus pools two runs: (10 x 5000 + 30 x 7000) / 40 = 6500 prompt, (10 x 200 + 30 x 440) / 40 = 380 out
+        measuredRun(EvaluationModel.OPUS, SUN, MID, 10, 5_000, 200, null);
+        measuredRun(EvaluationModel.OPUS, SUN.plusHours(1), MID, 30, 7_000, 440, null);
+        lanesHaveBases();
+        price(NEAR_BASIS, EvaluationModel.SONNET_55, 1.0, 1.0, 11.0);
+        price(NEAR_BASIS, EvaluationModel.HAIKU, 5_000.0 / 4_000, 100.0 / 200, 3.0);
+        price(NEAR_BASIS, EvaluationModel.OPUS, 6_500.0 / 4_000, 380.0 / 200, 40.0);
+        price(FAR_BASIS, EvaluationModel.HAIKU, 1.0, 1.0, 5.0);
+        price(FAR_BASIS, EvaluationModel.SONNET_55, 4_000.0 / 5_000, 200.0 / 100, 21.0);
+        price(FAR_BASIS, EvaluationModel.OPUS, 6_500.0 / 5_000, 380.0 / 100, 90.0);
+
+        SkyEvalOverview o = build();
+
+        assertThat(stats(o, EvaluationModel.SONNET_55).nearTermMonthlyGbp()).isEqualTo(11.0);
+        assertThat(stats(o, EvaluationModel.HAIKU).farTermMonthlyGbp()).isEqualTo(5.0);
+        assertThat(stats(o, EvaluationModel.OPUS).nearTermMonthlyGbp()).isEqualTo(40.0);
+        assertThat(stats(o, EvaluationModel.OPUS).farTermMonthlyGbp()).isEqualTo(90.0);
+        assertThat(stats(o, EvaluationModel.OPUS).outputTokensPerRating()).isEqualTo(380.0);
+        assertThat(o.monthlyNotes()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("the lane rows carry that lane's monthly figure for the other model")
+    void comparedRowsCarryTheLaneFigure() {
+        done(EvaluationModel.SONNET_55, SkyRatingEvalTrigger.SCHEDULED, SUN, MID, 8);
+        done(EvaluationModel.HAIKU, SkyRatingEvalTrigger.SCHEDULED, SUN, MID, 7);
+        measuredRun(EvaluationModel.SONNET_55, SUN.plusHours(1), MID, 24, 4_000, 200, null);
+        measuredRun(EvaluationModel.HAIKU, SUN.plusHours(1), MID, 24, 4_000, 200, null);
+        lanesHaveBases();
+        price(NEAR_BASIS, EvaluationModel.SONNET_55, 1.0, 1.0, 11.0);
+        price(NEAR_BASIS, EvaluationModel.HAIKU, 1.0, 1.0, 3.0);
+        price(FAR_BASIS, EvaluationModel.HAIKU, 1.0, 1.0, 5.0);
+        price(FAR_BASIS, EvaluationModel.SONNET_55, 1.0, 1.0, 21.0);
+
+        SkyEvalOverview o = build();
+
+        assertThat(o.lanes().get(0).compared()).singleElement()
+                .satisfies(c -> assertThat(c.monthlyGbp()).isEqualTo(3.0));
+        assertThat(o.lanes().get(1).compared()).singleElement()
+                .satisfies(c -> assertThat(c.monthlyGbp()).isEqualTo(21.0));
+    }
+
+    @Test
+    @DisplayName("a full comparison on an older version is used before a subset on a newer one")
+    void ratiosPreferAFullComparisonToANewerSubset() {
+        measuredRun(EvaluationModel.SONNET_55, SUN2, OLD, 8, 1_000, 100, null);
+        measuredRun(EvaluationModel.OPUS, SUN2, OLD, 8, 3_000, 300, null);
+        measuredRun(EvaluationModel.SONNET_55, SUN, MID, 8, 1_000, 100, "a");
+        measuredRun(EvaluationModel.OPUS, SUN, MID, 8, 2_000, 200, "a");
+        lanesHaveBases();
+        price(NEAR_BASIS, EvaluationModel.SONNET_55, 1.0, 1.0, 11.0);
+        price(NEAR_BASIS, EvaluationModel.OPUS, 3.0, 3.0, 40.0);
+        price(FAR_BASIS, EvaluationModel.HAIKU, 1.0, 1.0, 5.0);
+
+        assertThat(stats(build(), EvaluationModel.OPUS).nearTermMonthlyGbp()).isEqualTo(40.0);
+    }
+
+    @Test
+    @DisplayName("with no full comparison, the newest version's shared subset is used")
+    void ratiosFallBackToTheNewestSharedSubset() {
+        measuredRun(EvaluationModel.SONNET_55, SUN2, OLD, 8, 1_000, 100, "a,b");
+        measuredRun(EvaluationModel.OPUS, SUN2, OLD, 8, 3_000, 300, "a,b");
+        measuredRun(EvaluationModel.SONNET_55, SUN, MID, 8, 1_000, 100, "a,b");
+        measuredRun(EvaluationModel.OPUS, SUN, MID, 8, 2_000, 200, "a,b");
+        // a subset only one model ran, and runs with no version or no V239 figures, are left out
+        measuredRun(EvaluationModel.OPUS, SUN.plusHours(1), MID, 8, 9_000, 900, "c");
+        measuredRun(EvaluationModel.SONNET_55, SUN.plusHours(2), "", 8, 1_000, 100, null);
+        measuredRun(EvaluationModel.OPUS, SUN.plusHours(2), "", 8, 9_000, 900, null);
+        done(EvaluationModel.OPUS, SkyRatingEvalTrigger.MANUAL, HEAD_DATE, HEAD, 8);
+        done(EvaluationModel.SONNET_55, SkyRatingEvalTrigger.MANUAL, HEAD_DATE, HEAD, 8);
+        lanesHaveBases();
+        price(NEAR_BASIS, EvaluationModel.SONNET_55, 1.0, 1.0, 11.0);
+        price(NEAR_BASIS, EvaluationModel.OPUS, 2.0, 2.0, 40.0);
+        price(FAR_BASIS, EvaluationModel.HAIKU, 1.0, 1.0, 5.0);
+
+        SkyEvalOverview o = build();
+
+        assertThat(stats(o, EvaluationModel.OPUS).nearTermMonthlyGbp()).isEqualTo(40.0);
+        assertThat(stats(o, EvaluationModel.OPUS).farTermMonthlyGbp()).isNull();
+    }
+
+    @Test
+    @DisplayName("on the same version, the all-fixtures set is preferred to a subset run later")
+    void ratiosPreferEveryFixture() {
+        measuredRun(EvaluationModel.SONNET_55, SUN, MID, 8, 1_000, 100, null);
+        measuredRun(EvaluationModel.OPUS, SUN, MID, 8, 3_000, 300, null);
+        measuredRun(EvaluationModel.SONNET_55, SUN.plusHours(1), MID, 8, 1_000, 100, "a");
+        measuredRun(EvaluationModel.OPUS, SUN.plusHours(1), MID, 8, 5_000, 500, "a");
+        lanesHaveBases();
+        price(NEAR_BASIS, EvaluationModel.SONNET_55, 1.0, 1.0, 11.0);
+        price(NEAR_BASIS, EvaluationModel.OPUS, 3.0, 3.0, 40.0);
+        price(FAR_BASIS, EvaluationModel.HAIKU, 1.0, 1.0, 5.0);
+
+        assertThat(stats(build(), EvaluationModel.OPUS).nearTermMonthlyGbp()).isEqualTo(40.0);
+    }
+
+    @Test
+    @DisplayName("a model never run beside the lane's model has no figure, and the note names what to run")
+    void missingFigureNamesTheModelToAdd() {
+        measuredRun(EvaluationModel.SONNET_55, SUN, MID, 8, 1_000, 100, null);
+        measuredRun(EvaluationModel.HAIKU, SUN, MID, 8, 1_000, 100, null);
+        measuredRun(EvaluationModel.OPUS, SUN2, OLD, 8, 1_000, 100, null);
+        done(EvaluationModel.HAIKU_55, SkyRatingEvalTrigger.MANUAL, SUN, MID, 8);
+        lanesHaveBases();
+        price(NEAR_BASIS, EvaluationModel.SONNET_55, 1.0, 1.0, 11.0);
+        price(NEAR_BASIS, EvaluationModel.HAIKU, 1.0, 1.0, 3.0);
+        price(FAR_BASIS, EvaluationModel.HAIKU, 1.0, 1.0, 5.0);
+        price(FAR_BASIS, EvaluationModel.SONNET_55, 1.0, 1.0, 21.0);
+
+        SkyEvalOverview o = build();
+
+        assertThat(stats(o, EvaluationModel.OPUS).nearTermMonthlyGbp()).isNull();
+        assertThat(stats(o, EvaluationModel.HAIKU_55).farTermMonthlyGbp()).isNull();
+        assertThat(o.monthlyNotes()).containsExactly(
+                "No Near-term figure for Haiku 5.5 and Opus: run them in the same check as Sonnet 5.5.",
+                "No Far-term figure for Haiku 5.5 and Opus: run them in the same check as Haiku 4.5.");
+    }
+
+    @Test
+    @DisplayName("no basis for a lane: every figure on it is null and the note says why")
+    void noBasisForALane() {
+        measuredRun(EvaluationModel.SONNET_55, SUN, MID, 8, 1_000, 100, null);
+        when(runCostProfileService.gbpPerUsd()).thenReturn(Optional.of(RATE));
+        when(runCostProfileService.laneBasis(RunType.BATCH_NEAR_TERM, EvaluationModel.SONNET_55))
+                .thenReturn(Optional.empty());
+        when(runCostProfileService.laneBasis(RunType.BATCH_FAR_TERM, EvaluationModel.HAIKU))
+                .thenReturn(Optional.empty());
+
+        SkyEvalOverview o = build();
+
+        assertThat(stats(o, EvaluationModel.SONNET_55).nearTermMonthlyGbp()).isNull();
+        assertThat(o.monthlyNotes()).containsExactly(
+                "No Near-term figures: Sonnet 5.5 has no Near-term sky forecast calls in the last 30 days.",
+                "No Far-term figures: Haiku 4.5 has no Far-term sky forecast calls in the last 30 days.");
+    }
+
+    @Test
+    @DisplayName("no exchange rate: one note, no figures")
+    void noRateNote() {
+        when(runCostProfileService.gbpPerUsd()).thenReturn(Optional.empty());
+
+        assertThat(build().monthlyNotes())
+                .containsExactly("No monthly figures: no exchange rate has been recorded yet.");
+    }
+
+    @Test
+    @DisplayName("a failed read says so, rather than that there are no calls or no rate")
+    void failedReadNote() {
+        when(runCostProfileService.readFailed()).thenReturn(true);
+
+        assertThat(build().monthlyNotes())
+                .containsExactly("No monthly figures: the cost figures could not be read just now.");
+    }
+
+    @Test
+    @DisplayName("output per rating is null for a model whose runs carry no token counts")
+    void outputPerRatingNeedsMeasuredRuns() {
+        done(EvaluationModel.HAIKU, SkyRatingEvalTrigger.SCHEDULED, SUN, MID, 7);
+
+        assertThat(stats(build(), EvaluationModel.HAIKU).outputTokensPerRating()).isNull();
     }
 }

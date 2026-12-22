@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import AllModelsTable from '../components/skyeval/AllModelsTable.jsx';
 
@@ -19,6 +19,9 @@ const model = (name, over = {}) => ({
   last4Below: 1,
   last4Above: 2,
   costPerRunGbp: 0.28,
+  outputTokensPerRating: 240,
+  nearTermMonthlyGbp: 12,
+  farTermMonthlyGbp: 3,
   lastTestedAt: '2026-11-03T12:00:00Z',
   ...over,
 });
@@ -32,6 +35,7 @@ function setup(models, props = {}) {
       head={{ shortSha: 'abc1234' }}
       highlighted={[]}
       onToggle={onToggle}
+      monthlyNotes={[]}
       now={NOW}
       {...props}
     />,
@@ -102,11 +106,52 @@ describe('AllModelsTable', () => {
   });
 
   it('dashes the misses column and age when nothing was rated or tested', () => {
-    setup([model('OPUS', { last4Ratings: 0, lastTestedAt: null, costPerRunGbp: null })]);
+    setup([model('OPUS', {
+      last4Ratings: 0, lastTestedAt: null, costPerRunGbp: null, outputTokensPerRating: null,
+      nearTermMonthlyGbp: null, farTermMonthlyGbp: null,
+    })]);
     const r = row('OPUS');
     expect(r).not.toHaveTextContent('/');
     expect(r).not.toHaveTextContent('ago');
-    expect(r).not.toHaveTextContent('£');
+    expect(r).not.toHaveTextContent(/£\d/);
+  });
+
+  it('formats the output tokens and the monthly figures', () => {
+    setup([model('HAIKU', { outputTokensPerRating: 1239.6 })]);
+    const r = row('HAIKU');
+    expect(within(r).getByTestId('sky-eval-model-output')).toHaveTextContent('1,240');
+    expect(within(r).getByTestId('sky-eval-model-near')).toHaveTextContent('£12.00');
+    expect(within(r).getByTestId('sky-eval-model-far')).toHaveTextContent('£3.00');
+  });
+
+  it('names each figure in the row button, since the column headings are not read with it', () => {
+    setup([model('HAIKU', { costPerRunGbp: 0.08, outputTokensPerRating: 1240 })]);
+    expect(row('HAIKU')).toHaveAccessibleName(
+      /£ per run\s*£0\.08\s*output tokens per rating\s*1,240\s*near-term a month\s*£12\.00\s*far-term a month\s*£3\.00/,
+    );
+  });
+
+  it('renders with no served reasons, showing only the estimate line', () => {
+    setup([model('HAIKU')], { monthlyNotes: undefined });
+    expect(screen.getByTestId('sky-eval-monthly-notes').querySelectorAll('p')).toHaveLength(1);
+  });
+
+  it('keeps the monthly figures at every width and drops Misses and Last tested first', () => {
+    setup([model('HAIKU')]);
+    const r = row('HAIKU');
+    expect(within(r).getByTestId('sky-eval-model-near').className).not.toContain('hidden');
+    expect(within(r).getByTestId('sky-eval-model-far').className).not.toContain('hidden');
+    expect(screen.getByText('Last tested').className).toContain('max-[899px]:hidden');
+    expect(screen.getByText('Misses ↓/↑').className).toContain('max-[899px]:hidden');
+    expect(screen.getByText('Output tokens per rating').className).toContain('max-[639px]:hidden');
+    expect(screen.getByText('Near-term a month').className).not.toContain('hidden');
+  });
+
+  it('lists the served reasons under the table, above the estimate line', () => {
+    setup([model('HAIKU')], { monthlyNotes: ['No Far-term figure for Opus: run it in the same check as Haiku 4.5.'] });
+    const notes = screen.getByTestId('sky-eval-monthly-notes');
+    expect(notes).toHaveTextContent('No Far-term figure for Opus');
+    expect(notes).toHaveTextContent('on sky ratings only');
   });
 
   it('dims a stale model and labels its age as an older version', () => {

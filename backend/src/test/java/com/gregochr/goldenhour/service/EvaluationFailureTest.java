@@ -9,6 +9,8 @@ import io.github.resilience4j.bulkhead.Bulkhead;
 import io.github.resilience4j.bulkhead.BulkheadFullException;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import com.gregochr.goldenhour.exception.ClaudeEvaluationFailedException;
+import com.gregochr.goldenhour.model.TokenUsage;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -190,5 +192,16 @@ class EvaluationFailureTest {
     void messageOf_otherException_isGetMessage() {
         assertThat(EvaluationFailure.messageOf(new IllegalStateException("boom"))).isEqualTo("boom");
         assertThat(EvaluationFailure.messageOf(new IllegalStateException())).isNull();
+    }
+
+    @Test
+    @DisplayName("errorTypeOf names a billed, unusable reply after what rejected it, not after the wrapper")
+    void errorTypeOf_evaluationFailed_namesTheCause() {
+        TokenUsage usage = new TokenUsage(1, 1, 0, 0);
+
+        assertThat(EvaluationFailure.errorTypeOf(new ClaudeEvaluationFailedException("REFUSAL", usage,
+                new ClaudeRefusalException("no")))).isEqualTo(EvaluationFailure.TYPE_REFUSAL);
+        assertThat(EvaluationFailure.errorTypeOf(new ClaudeEvaluationFailedException("PARSE_ERROR", usage,
+                new IllegalArgumentException("bad")))).isEqualTo("IllegalArgumentException");
     }
 }

@@ -449,6 +449,26 @@ describe('ModelSelectionView', () => {
     });
   });
 
+  it('offers Sonnet 5.6 on the batch tabs with its own description, ordered after Sonnet 5.5', async () => {
+    getAvailableModels.mockResolvedValue({
+      ...MOCK_DATA,
+      available: [{ name: 'SONNET_55', version: '5.5' }, { name: 'SONNET_56', version: '5.6' }],
+      configs: { ...MOCK_DATA.configs, BATCH_NEAR_TERM: 'SONNET_55' },
+    });
+    setActiveModel.mockResolvedValue({ runType: 'BATCH_NEAR_TERM', active: 'SONNET_56' });
+    render(<ModelSelectionView />);
+    fireEvent.click(await screen.findByTestId('config-tab-BATCH_NEAR_TERM'));
+
+    const sonnet56 = await screen.findByTestId('switch-BATCH_NEAR_TERM-SONNET_56');
+    expect(sonnet56).toHaveTextContent('Switch to Sonnet 5.6');
+    expect(screen.getByText(
+      'Selectable Sonnet 5.6 for scheduled batch runs, at the same price per token as Sonnet 5.5.',
+    )).toBeInTheDocument();
+
+    fireEvent.click(sonnet56);
+    await waitFor(() => expect(setActiveModel).toHaveBeenCalledWith('BATCH_NEAR_TERM', 'SONNET_56'));
+  });
+
   it('shows a generic card, switch button and a dash cost row for an unknown future model', async () => {
     getAvailableModels.mockResolvedValue({
       ...MOCK_DATA,
@@ -857,7 +877,8 @@ describe('ModelSelectionView', () => {
       const note = await screen.findByTestId('aurora-thinking-note');
 
       expect(note).toHaveTextContent('One call rates every viable location.');
-      expect(note).toHaveTextContent('about 220 tokens per location, plus 4,096 for Sonnet 5.5');
+      expect(note).toHaveTextContent('Sonnet 5.5 and Sonnet 5.6 think adaptively at low effort');
+      expect(note).toHaveTextContent('about 220 tokens per location, plus 4,096 for Sonnet 5.5\'s or 5.6\'s thinking');
       expect(screen.queryByTestId('toggle-extended-thinking')).not.toBeInTheDocument();
     });
   });
@@ -997,12 +1018,13 @@ describe('ModelSelectionView', () => {
       });
     });
 
-    it.each(['ASK', 'ASK_READY'])('%s has no extended-thinking switch, and says why Sonnet 5.5 is missing', async (tab) => {
+    it.each(['ASK', 'ASK_READY'])('%s has no extended-thinking switch, and says why Sonnet 5.5 and 5.6 are missing', async (tab) => {
       render(<ModelSelectionView />);
       fireEvent.click(await screen.findByTestId(`config-tab-${tab}`));
 
       const note = await screen.findByTestId('ask-model-note');
       expect(note).toHaveTextContent('Ask offers Haiku 4.5, Haiku 5.5, Sonnet 4.6.');
+      expect(note).toHaveTextContent('Sonnet 5.5 and Sonnet 5.6 cannot switch thinking off.');
       expect(screen.queryByTestId('toggle-extended-thinking')).not.toBeInTheDocument();
       expect(screen.queryByTestId('extended-thinking-panel')).not.toBeInTheDocument();
     });

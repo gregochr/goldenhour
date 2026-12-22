@@ -2,6 +2,7 @@ package com.gregochr.goldenhour.service;
 
 import com.anthropic.errors.AnthropicServiceException;
 import com.gregochr.goldenhour.config.ClaudeRetryPredicate;
+import com.gregochr.goldenhour.exception.ClaudeEvaluationFailedException;
 import com.gregochr.goldenhour.exception.ClaudeRefusalException;
 import com.gregochr.goldenhour.exception.ClaudeReplyUnreadableException;
 import io.github.resilience4j.bulkhead.BulkheadFullException;
@@ -35,7 +36,7 @@ public final class EvaluationFailure {
     /** {@code errorType} for a refusal stop reason. */
     public static final String TYPE_REFUSAL = "refusal";
 
-    /** {@code errorType} for a truncated or empty reply. */
+    /** {@code errorType} for a truncated or empty reply, or one that does not match the output schema. */
     public static final String TYPE_REPLY_UNREADABLE = "reply_unreadable";
 
     /** {@code errorType} for a call the circuit breaker refused. */
@@ -63,6 +64,10 @@ public final class EvaluationFailure {
      *         for the two reply exceptions, otherwise the exception's simple name
      */
     public static String errorTypeOf(Throwable e) {
+        // The wrapper only adds the billed tokens: the failure is still named after what rejected the reply.
+        if (e instanceof ClaudeEvaluationFailedException && e.getCause() != null) {
+            return errorTypeOf(e.getCause());
+        }
         if (e instanceof AnthropicServiceException svc) {
             if (ClaudeRetryPredicate.isContentFilter(svc)) {
                 return TYPE_CONTENT_FILTER;

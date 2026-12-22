@@ -114,6 +114,8 @@
 | V235 | `DROP COLUMN IF EXISTS app_user.map_colour_scale` (V147's retired Map colours setting; unmapped in Fell F3a, dropped once 2.44.5 had shipped without it). Proven by CI only (`DropMapColourScaleMigrationTest`). |
 | V236 | `forecast_run_disposition.solar_low_cloud`, `far_solar_low_cloud`, `low_cloud` (nullable `INTEGER`): the low-cloud readings triage used for the candidate (solar-horizon cone, far solar point, observer), kept for the skipped-slot drift measurement (`skipped-slot-drift-plan.md` §4). Null where triage did not run, the place had no directional-cloud sample, or the row predates V236. Insert-only |
 | V237 | Inserts the `sky_rating_eval_model_exclusion` row for `HAIKU_55_T` ("Haiku 5.5 (thinking)"), so the weekly Sky-Rating Eval starts with it unticked (`model-registry-plan.md`, Phase 2); `ON CONFLICT DO NOTHING`. Proven only in CI by `HaikuThinkingExclusionMigrationTest`. |
+| V238 | Inserts the `sky_rating_eval_model_exclusion` row for `SONNET_56` (Sonnet 5.6), so the weekly Sky-Rating Eval starts with it unticked (`model-registry-plan.md`, Phase 3); `ON CONFLICT DO NOTHING`. Proven only in CI by `Sonnet56ExclusionMigrationTest`. |
+| V239 | `sky_rating_eval_run.prompt_tokens BIGINT NULL` and `billed_attempts INTEGER NULL` (`model-registry-plan.md`, Phase 4): prompt tokens (input, cache writes and cache reads) over the attempts that returned usage, and their count, for the monthly cost projection. Null on every earlier row and never read as zero. Proven only in CI by `SkyRatingEvalRunTokensMigrationTest`. |
 | **latest** | **Deliberately not written down — every number recorded here has rotted.** Read it from the tree before adding a migration: `ls backend/src/main/resources/db/migration/ \| sort -V \| tail -1` |
 
 ---

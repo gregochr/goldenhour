@@ -344,7 +344,8 @@ public class BatchResultProcessor {
         }
 
         /**
-         * Fails a response whose stop reason is {@code max_tokens} or {@code refusal}.
+         * Fails a response whose stop reason is {@code max_tokens}, {@code refusal} or
+         * {@code schema_enforcement_failed}.
          *
          * @param customId      the request's custom id
          * @param message       the response message
@@ -369,6 +370,19 @@ public class BatchResultProcessor {
                         "truncation_error",
                         "Claude's response was truncated at the max_tokens limit "
                                 + "(stop_reason=max_tokens)", null, null,
+                        ModelUsage.batch(responseModel, responseUsage, CacheDiagnostics.from(message)));
+                return true;
+            }
+
+            // Output that does not match the schema arrives as a succeeded, billed result: it is
+            // never parsed.
+            if (StopReason.SCHEMA_ENFORCEMENT_FAILED.equals(message.stopReason().orElse(null))) {
+                LOG.warn("Forecast batch: schema enforcement failed for '{}'", customId);
+                errored++;
+                inlineFailureLog(context, customId,
+                        EvaluationFailure.TYPE_REPLY_UNREADABLE,
+                        "Claude's response did not match the requested output schema "
+                                + "(stop_reason=schema_enforcement_failed)", null, null,
                         ModelUsage.batch(responseModel, responseUsage, CacheDiagnostics.from(message)));
                 return true;
             }

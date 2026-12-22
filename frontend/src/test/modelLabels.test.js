@@ -8,12 +8,13 @@ describe('modelLabel', () => {
     expect(modelLabel('SONNET')).toBe('Sonnet 4.6');
     expect(modelLabel('SONNET_ET')).toBe('Sonnet 4.6 (ET)');
     expect(modelLabel('SONNET_55')).toBe('Sonnet 5.5');
+    expect(modelLabel('SONNET_56')).toBe('Sonnet 5.6');
     expect(modelLabel('OPUS')).toBe('Opus');
     expect(modelLabel('OPUS_ET')).toBe('Opus (ET)');
   });
 
   it('gives no two models the same label', () => {
-    const names = ['HAIKU', 'HAIKU_55', 'SONNET', 'SONNET_ET', 'SONNET_55', 'OPUS', 'OPUS_ET'];
+    const names = ['HAIKU', 'HAIKU_55', 'SONNET', 'SONNET_ET', 'SONNET_55', 'SONNET_56', 'OPUS', 'OPUS_ET'];
     expect(new Set(names.map(modelLabel)).size).toBe(names.length);
   });
 

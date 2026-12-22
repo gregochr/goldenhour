@@ -68,6 +68,17 @@ public enum EvaluationModel {
     SONNET_55("Sonnet 5.5", "5.5", Model.CLAUDE_SONNET_5_5, true, PricingTier.SONNET_55,
             RequestStyle.LOW_EFFORT_ADAPTIVE),
 
+    /**
+     * Claude Sonnet 5.6 — selectable only, never a default, and selected for no run type. Its request
+     * style is {@link RequestStyle#LOW_EFFORT_ADAPTIVE}: thinking cannot be switched off and the
+     * model's default effort is medium, so effort low is sent explicitly and no {@code thinking}
+     * field is sent. It bills at {@link PricingTier#SONNET_55} because all five published rates are
+     * equal. It is opted out of the weekly sky-rating eval until ticked (V238). The enum name is
+     * 9 characters, inside the limit described on {@link #SONNET_55}.
+     */
+    SONNET_56("Sonnet 5.6", "5.6", Model.CLAUDE_SONNET_5_6, true, PricingTier.SONNET_55,
+            RequestStyle.LOW_EFFORT_ADAPTIVE),
+
     /** Claude Opus — highest accuracy, dual 0–100 score output. */
     OPUS("Opus", "4.6", Model.CLAUDE_OPUS_4_6, true, PricingTier.OPUS, RequestStyle.PLAIN),
 
@@ -185,7 +196,7 @@ public enum EvaluationModel {
         HAIKU,
         /** Sonnet rates — also used by SONNET_ET. */
         SONNET,
-        /** Sonnet 5.5 rates. */
+        /** Sonnet 5.5 rates — also used by SONNET_56. */
         SONNET_55,
         /** Haiku 5.5 rates. */
         HAIKU_55,

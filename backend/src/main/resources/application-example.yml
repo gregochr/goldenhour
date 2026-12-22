@@ -49,6 +49,7 @@ cost:
   sonnet-cache-write-usd-per-mtok: 3.75
   sonnet-cache-write-1h-usd-per-mtok: 6.00   # 2x input; the 1-hour cache lifetime
   sonnet-cache-read-usd-per-mtok: 0.30
+  # sonnet55-* also price Sonnet 5.6, whose five published rates are equal
   sonnet55-input-usd-per-mtok: 2.00
   sonnet55-output-usd-per-mtok: 10.00
   sonnet55-cache-write-usd-per-mtok: 2.50

@@ -34,7 +34,7 @@ public class ModelSelectionService {
 
     /**
      * The models Ask's engine runs on: it forces {@code tool_choice} on its last turn, which Sonnet 5.5
-     * (adaptive thinking it cannot switch off) rejects, and Opus is not priced for it.
+     * and Sonnet 5.6 (adaptive thinking they cannot switch off) reject, and Opus is not priced for it.
      */
     private static final List<EvaluationModel> ASK_MODELS =
             List.of(EvaluationModel.HAIKU, EvaluationModel.HAIKU_55, EvaluationModel.SONNET);

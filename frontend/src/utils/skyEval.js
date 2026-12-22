@@ -42,6 +42,7 @@ export const RUNS_OPTIONS = [1, 3, 8];
  */
 export const MODEL_COLOURS = {
   SONNET_55: 'var(--color-model-sonnet-55)',
+  SONNET_56: 'var(--color-model-sonnet-56)',
   HAIKU: 'var(--color-model-haiku)',
   HAIKU_55: 'var(--color-model-haiku-55)',
   HAIKU_55_T: 'var(--color-model-haiku-55-t)',
@@ -57,6 +58,7 @@ export const FALLBACK_COLOUR = 'var(--color-model-other)';
 /** Swatch backgrounds, whole literal class strings (token utilities) so Tailwind can see them. */
 export const SWATCH_CLASS = {
   SONNET_55: 'bg-model-sonnet-55',
+  SONNET_56: 'bg-model-sonnet-56',
   HAIKU: 'bg-model-haiku',
   HAIKU_55: 'bg-model-haiku-55',
   HAIKU_55_T: 'bg-model-haiku-55-t',
@@ -126,14 +128,36 @@ export function formatGbp(gbp) {
 }
 
 /**
- * A cost multiple: two decimals under 1, one from 1 up ("0.15× cost", "3.3× cost").
+ * A served monthly estimate for a lane row: "£4.20/mo".
  *
- * @param {number|null|undefined} multiple the other model's cost over this lane model's
- * @returns {string} the text, or '' for none
+ * @param {number|null|undefined} gbp pounds a month
+ * @returns {string} the text, or an em dash for none
  */
-export function formatCostMultiple(multiple) {
-  if (multiple == null || Number.isNaN(multiple)) return '';
-  return `${multiple.toFixed(multiple < 1 ? 2 : 1)}× cost`;
+export function formatMonthlyGbp(gbp) {
+  if (gbp == null || Number.isNaN(gbp)) return '—';
+  return `${formatGbp(gbp)}/mo`;
+}
+
+/**
+ * An average token count, whole: "1,240".
+ *
+ * @param {number|null|undefined} tokens tokens
+ * @returns {string} the text, or an em dash for none
+ */
+export function formatTokens(tokens) {
+  if (tokens == null || Number.isNaN(tokens)) return '—';
+  return Math.round(tokens).toLocaleString('en-GB');
+}
+
+/**
+ * The served monthly figure of a model row for one lane.
+ *
+ * @param {object|undefined} stats a served model row
+ * @param {string} runType BATCH_NEAR_TERM or BATCH_FAR_TERM
+ * @returns {number|null|undefined} pounds a month, or nothing
+ */
+export function laneMonthlyGbp(stats, runType) {
+  return runType === 'BATCH_NEAR_TERM' ? stats?.nearTermMonthlyGbp : stats?.farTermMonthlyGbp;
 }
 
 /**
