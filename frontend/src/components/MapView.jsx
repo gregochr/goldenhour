@@ -1060,6 +1060,22 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     }
   }, [autoEventType, userHasOverriddenEvent]);
 
+  /** The last Ask choice this map is done with: applied by the window-follow effect below, or overtaken by a door. */
+  const appliedAskNonce = useRef(null);
+  /**
+   * A door landed while a question was out, when `askWindow` is null: a refusal puts the earlier answer and its
+   * choice back, and that choice is older than the door. Declared before the window-follow effect, so it spends the
+   * choice in the commit that brings it back.
+   */
+  const doorLandedWhileBusy = useRef(false);
+  useEffect(() => {
+    if (askPhase === 'busy' || !doorLandedWhileBusy.current) return;
+    doorLandedWhileBusy.current = false;
+    if (askWindow) appliedAskNonce.current = askWindow.nonce;
+    // The phase leaving `busy` is the moment; the choice is read as it stands then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [askPhase]);
+
   /**
    * A door landing (D2, `plan-to-map-doors-plan.md` §3 D2 task 2) — ONE nonce-keyed effect applying
    * the WHOLE payload, not four more fields folded onto the handoff effects above. Those effects'
@@ -1108,6 +1124,10 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    *       a filtered lookup.</li>
    * </ul>
    *
+   * <p>The reader's latest press decides: a door also spends the Ask choice made before it. A choice made with the
+   * map closed waits for the pane to show, which is the commit the door lands in, so it would otherwise apply over
+   * the door's window and place. "Show on map" sends no door, and a choice made after a door has a new nonce.
+   *
    * <p>The date needs no write here — {@code selectedDate} arrived through {@code App} before this
    * component ever saw the door, and {@code findEvIndex} derives the active row from it below.
    *
@@ -1119,6 +1139,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    */
   useEffect(() => {
     if (!planHandoff) return;
+    if (askWindow) appliedAskNonce.current = askWindow.nonce;
+    doorLandedWhileBusy.current = askPhase === 'busy';
     (async () => {
       applyDoorWindow(planHandoff);
       // A night door marks the window as the reader's own only once its row is actually followed
@@ -3119,8 +3141,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * <p>Keyed on primitives, not on a fresh facts object, so a render that changed none of them
    * publishes nothing. The pane turns names into region ids and words (`utils/askMapContext.js`).
    */
-  /** The last `askWindow` nonce this map applied — see the window-follow effect below. */
-  const appliedAskNonce = useRef(null);
   /**
    * Whether the EV list holds the row a chosen pick names — by (date, kind), never by the row's id (the Map's
    * night ids, `astro:DATE:ASTRO`, are not Ask's, and no door ever converts one to the other). A plain value
