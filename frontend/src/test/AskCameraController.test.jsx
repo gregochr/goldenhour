@@ -806,3 +806,114 @@ describe('the camera announces its own moves (F4: the peek sheet must tell them 
     expect(flyToBounds).toHaveBeenCalledTimes(1);
   });
 });
+
+/** A frame with no box, as a browser reports a hidden view: every measure zero. */
+function setBox(width, height) {
+  const el = testMap.getContainer();
+  Object.defineProperty(el, 'clientWidth', { value: width, configurable: true });
+  Object.defineProperty(el, 'clientHeight', { value: height, configurable: true });
+  Object.defineProperty(el, 'offsetWidth', { value: width, configurable: true });
+  Object.defineProperty(el, 'offsetHeight', { value: height, configurable: true });
+}
+
+const PICK = {
+  lat: 55.0, lng: -1.4, nonce: 2,
+};
+
+const BOXED = [LEAFLET_FRAME.width, LEAFLET_FRAME.height];
+
+describe('a frame with no box', () => {
+  const spies = () => ({
+    fly: vi.spyOn(testMap, 'flyToBounds'),
+    choose: vi.spyOn(testMap, 'flyTo'),
+    fit: vi.spyOn(testMap, 'fitBounds'),
+    invalidate: vi.spyOn(testMap, 'invalidateSize'),
+  });
+
+  /** An answer whose fit was refused, the map since given its box back. */
+  const refused = () => {
+    const spied = spies();
+    const onOwnMove = vi.fn();
+    setBox(0, 0);
+    const { rerender } = render(controller({ onOwnMove }));
+    setBox(...BOXED);
+    return { ...spied, onOwnMove, rerender };
+  };
+
+  /** Held by `active`, then shown again. */
+  const holdAndShow = (rerender, props = {}) => {
+    rerender(controller({ ...props, active: false }));
+    rerender(controller(props));
+  };
+
+  it('is not flown, however active the controller is told it is', () => {
+    const { fly, invalidate, onOwnMove } = refused();
+
+    expect(fly).not.toHaveBeenCalled();
+    expect(invalidate).not.toHaveBeenCalled();
+    expect(onOwnMove).not.toHaveBeenCalled();
+  });
+
+  it('spends the fit it refused, so the next showing keeps its own view', () => {
+    const { fly, rerender } = refused();
+
+    holdAndShow(rerender);
+
+    expect(fly).not.toHaveBeenCalled();
+  });
+
+  it('spends the choice it refused with the fit', () => {
+    const { choose } = spies();
+    setBox(0, 0);
+    const { rerender } = render(controller({ selection: PICK }));
+    setBox(...BOXED);
+
+    holdAndShow(rerender, { selection: PICK });
+
+    expect(choose).not.toHaveBeenCalled();
+  });
+
+  it('still flies to a later choice from the refused answer', () => {
+    const { choose, rerender } = refused();
+
+    rerender(controller({ selection: PICK }));
+
+    expect(choose).toHaveBeenCalledTimes(1);
+  });
+
+  it('still fits a later answer', () => {
+    const { fly, rerender } = refused();
+
+    rerender(controller({ answerId: 2 }));
+
+    expect(fly).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves nothing from an earlier move to re-apply once a later answer is refused', () => {
+    vi.useFakeTimers();
+    const { fit } = spies();
+    const { rerender } = render(controller());
+    setBox(0, 0);
+    rerender(controller({ answerId: 2 }));
+    setBox(...BOXED);
+
+    act(() => { testMap.fire('resize'); });
+    act(() => { vi.advanceTimersByTime(SETTLE_REFIT_MS); });
+
+    expect(fit).not.toHaveBeenCalled();
+  });
+
+  it('skips a re-apply whose settle timer runs out on it', () => {
+    vi.useFakeTimers();
+    const { fit, invalidate } = spies();
+    render(controller());
+    invalidate.mockClear();
+    act(() => { testMap.fire('resize'); });
+    setBox(0, 0);
+
+    act(() => { vi.advanceTimersByTime(SETTLE_REFIT_MS); });
+
+    expect(fit).not.toHaveBeenCalled();
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+});
