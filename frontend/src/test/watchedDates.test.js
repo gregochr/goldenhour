@@ -519,3 +519,45 @@ describe('watched dates at the edges of their served data', () => {
     expect(rows.map((r) => r.key)).toEqual(['meteor:2026-12-14']);
   });
 });
+
+describe('a far-ahead tide run merged into another event (no tide days served yet)', () => {
+  // The served shape on 22 Dec 2026 for the last row of the 90-day feed: a spring tide run on a supermoon, beyond the tide
+  // data, so `coincidence` is set and `dayRanges` is absent. Its own days are unknown, but the watch was made from it.
+  const far = {
+    id: 'spring-tide:2027-03-21:2027-03-22',
+    type: 'spring-tide',
+    family: 'coastal',
+    title: 'Spring tide run, on a supermoon',
+    startDate: '2027-03-21',
+    endDate: '2027-03-22',
+    coincidence: [
+      { family: 'coastal', name: 'Spring tide run', type: 'spring-tide' },
+      { family: 'sun-moon', name: 'Supermoon', type: 'supermoon' },
+    ],
+  };
+  const key = 'spring-tide:2027-03-21';
+
+  it('is the watch made from it, by its own key', () => {
+    expect(watchKeyOf(far)).toBe(key);
+    expect(entryMatchesWatch(key, far)).toBe(true);
+    expect(matchWatchToEntry(key, [far])).toBe(far);
+    expect(watchedKeysFor([{ key }], far, [far])).toEqual([key]);
+    expect(watchKeysMatching([{ key }], far)).toEqual([key]);
+  });
+
+  it('still counts as to come, and is not called unlisted', () => {
+    expect(watchedStillToCome({ dates: [{ key }], entries: [far], todayStr: '2026-12-22' })).toBe(1);
+    expect(unlistedWatches({ dates: [{ key }], entries: [far], todayStr: '2026-12-22' })).toEqual([]);
+  });
+
+  it('does not let a drifted key claim it: the tolerance needs a span', () => {
+    expect(entryMatchesWatch('spring-tide:2027-03-20', far)).toBe(false);
+    expect(entryMatchesWatch('king-tide:2027-03-22', far)).toBe(false);
+  });
+
+  it('marks one entry only, and nothing once the watch is taken away', () => {
+    const other = { ...far, id: 'spring-tide:2027-04-05:2027-04-06', startDate: '2027-04-05', endDate: '2027-04-06' };
+    expect(watchedKeysFor([{ key }], other, [far, other])).toEqual([]);
+    expect(watchedKeysFor([], far, [far, other])).toEqual([]);
+  });
+});

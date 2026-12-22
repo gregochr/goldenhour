@@ -84,7 +84,8 @@ function spanOf(entry, tide) {
 /**
  * Whether a stored watch is this served entry: the same type family (a tide matches either tide type, and an entry that
  * merges a tide into a supermoon still counts as holding it) with overlapping dates. A tide watch covers
- * {@link TIDE_DRIFT_DAYS} either side of its start; every other type matches when the entry covers the watched day.
+ * {@link TIDE_DRIFT_DAYS} either side of its start; every other type matches when the entry covers the watched day. A
+ * tide entry whose own days are not served yet (merged, beyond the tide data) matches only its own key, with no drift.
  *
  * @param {string} key the stored watch
  * @param {object} entry a served almanac entry
@@ -96,7 +97,9 @@ export function entryMatchesWatch(key, entry) {
   const tide = TIDE_FAMILY.includes(watch.type);
   if (!holdsType(entry, tide ? TIDE_FAMILY : [watch.type])) return false;
   const span = spanOf(entry, tide);
-  if (!span) return false;
+  // A tide's own days are unknown for a run merged into another event and beyond the tide data (no `dayRanges` yet).
+  // The watch was made from this very entry, so its own key still names it; only the drift tolerance needs a span.
+  if (!span) return tide && watchKeyOf(entry) === key;
   const from = tide ? shiftDateStr(watch.date, -TIDE_DRIFT_DAYS) : watch.date;
   const to = tide ? shiftDateStr(watch.date, TIDE_DRIFT_DAYS) : watch.date;
   return from <= span.last && to >= span.first;
