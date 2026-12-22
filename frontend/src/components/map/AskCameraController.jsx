@@ -173,8 +173,14 @@ export default function AskCameraController({
     if (answerId <= overtakenAnswerId) fittedFor.current = answerId;
   };
 
-  // A door leaves nothing to re-apply. Declared before the fit below, so a move made in the same commit is kept.
-  useEffect(() => { lastMove.current = null; }, [doorNonce]);
+  // A door leaves nothing to re-apply. Declared before the fit below, so a move made in the same commit is kept. Only a
+  // change of door clears: StrictMode runs the mount effects twice, and the second pass would drop the fit just made.
+  const lastDoor = useRef(doorNonce);
+  useEffect(() => {
+    if (lastDoor.current === doorNonce) return;
+    lastDoor.current = doorNonce;
+    lastMove.current = null;
+  }, [doorNonce]);
 
   // Fit once per answer; fly to a chosen pick. Held while inactive, and run when it turns active.
   useEffect(() => {
@@ -224,7 +230,7 @@ export default function AskCameraController({
       if (reduced) map.setView(at, ASK_SELECT_ZOOM, { animate: false });
       else map.flyTo(at, ASK_SELECT_ZOOM, { duration: FLIGHT_SECONDS });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `remeasure` and `spendMove` close over refs, `map` and `answerId`
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `remeasure` and `spendMove` close over refs, `map` and `answerId` (`passOverOld` over `answerId` and `overtakenAnswerId`, read when it runs)
   }, [map, active, answerId, hasPoints, selection?.nonce]);
 
   // The last move, applied again without animation: after a settled resize, and when the inset changed.

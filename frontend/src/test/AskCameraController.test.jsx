@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
@@ -930,5 +931,16 @@ describe('an answer whose picks arrive after a later door', () => {
     rerender(controller({ answerId, overtakenAnswerId: 9 }));
 
     expect(flyToBounds).toHaveBeenCalledTimes(fits);
+  });
+});
+
+describe('under StrictMode, which runs the mount effects twice', () => {
+  it('keeps the fit made at mount, so a change of inset still applies it again', () => {
+    const { rerender } = render(<StrictMode>{controller({ inset: { right: 0 } })}</StrictMode>);
+    const fitBounds = vi.spyOn(testMap, 'fitBounds');
+
+    rerender(<StrictMode>{controller({ inset: { right: 200 } })}</StrictMode>);
+
+    expect(fitBounds).toHaveBeenCalledTimes(1);
   });
 });

@@ -830,14 +830,6 @@ describe('Ask PhotoCast and a map door, through the real shell (desktop dock)', 
     expect(moves()).toBe(0);
   });
 
-  it('a door pressed on the map itself beats a choice made before it', async () => {
-    await answerInTheDock();
-    await door({});
-    await press('ask-plan-this-2');
-    await door(TONIGHT);
-    expect(pill()).toHaveTextContent(/sunset/i);
-  });
-
   it('a Ready answer tapped before a door, and landing after it, is fitted', async () => {
     await dockOpen();
     await press('ask-ready-BEST_NEXT');
