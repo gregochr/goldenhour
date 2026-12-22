@@ -38,12 +38,13 @@ class AskWarningPromptTest {
      * All four were re-pinned again for the Part C prompt nudges (B7 adds two sentences to the typed prompt's
      * look_up_place rules; B8 adds the stay-home first-sentence rule to {@code RULES}).
      * All four were re-pinned for the summary rule stating its 60-word limit.
+     * All four were re-pinned when the stay-home sentence allowed for a forecast with no pick ("if it has one").
      */
     private static final Map<String, String> PRE_W6 = Map.of(
-            "true,true", "14305:540baab89f67ab127dc2f9d27d517584e746f4da3e02d51a4b00713efc0f9111",
-            "true,false", "13034:0c9235ba0e6c5ddcbc1e9d6de36403cb9111e0748a716405d0188ac67bc084a2",
-            "false,true", "7625:e1bf43f221aed2482090eb771efcdd01227971c34f1ed15926eebf24c2568aa4",
-            "false,false", "6354:2ebec137ccfcf312982371744617794d018b6ce586d39cd0cb8050d34b09f030");
+            "true,true", "14321:16a383be2548101c424e21b8bb422eef2f9ae08cba1d5ba702d26d137bac992d",
+            "true,false", "13050:bec40b9f956ecbec8f8fa210e8e85ac0847559603068a233d931e5012591977b",
+            "false,true", "7641:dc6d63b979dded8e87cc9ce4ea76d59565b3afbc7d1246480989c9f1c72ee1db",
+            "false,false", "6370:34310b2d0b439158176ebc3307199c7f61660125f2b781e5ed8227c3d92fa3c7");
 
     private static String fingerprint(String text) throws Exception {
         byte[] digest = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));

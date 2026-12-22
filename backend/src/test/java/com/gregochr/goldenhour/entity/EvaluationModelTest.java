@@ -3,6 +3,9 @@ package com.gregochr.goldenhour.entity;
 import com.anthropic.models.messages.Model;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -183,6 +186,38 @@ class EvaluationModelTest {
     @DisplayName("WILDLIFE gets 512 max tokens")
     void getMaxTokens_wildlife_returns512() {
         assertThat(EvaluationModel.WILDLIFE.getMaxTokens()).isEqualTo(512);
+    }
+
+    // ── the per-model facts ──
+
+    @ParameterizedTest(name = "{0}: label {1}, tier {2}, style {3}, {4} max tokens")
+    @CsvSource({
+        "HAIKU,     Haiku 4.5,       HAIKU,     PLAIN,                  512",
+        "HAIKU_55,  Haiku 5.5,       HAIKU_55,  LOW_EFFORT_NO_THINKING, 512",
+        "SONNET,    Sonnet 4.6,      SONNET,    PLAIN,                  1024",
+        "SONNET_ET, Sonnet 4.6 (ET), SONNET,    PLAIN,                  1024",
+        "SONNET_55, Sonnet 5.5,      SONNET_55, LOW_EFFORT_ADAPTIVE,    4096",
+        "OPUS,      Opus,            OPUS,      PLAIN,                  512",
+        "OPUS_ET,   Opus (ET),       OPUS,      PLAIN,                  512",
+        "WILDLIFE,  Wildlife,        FREE,      PLAIN,                  512"
+    })
+    @DisplayName("each constant carries its label, price tier, request style and token ceiling")
+    void constantFacts(EvaluationModel model, String label, EvaluationModel.PricingTier tier,
+            EvaluationModel.RequestStyle style, int maxTokens) {
+        assertThat(model.getLabel()).isEqualTo(label);
+        assertThat(model.pricingTier()).isEqualTo(tier);
+        assertThat(model.requestStyle()).isEqualTo(style);
+        assertThat(model.getMaxTokens()).isEqualTo(maxTokens);
+    }
+
+    @ParameterizedTest
+    @EnumSource(EvaluationModel.class)
+    @DisplayName("the table above has a row for every constant")
+    void constantFacts_coverEveryConstant(EvaluationModel model) throws NoSuchMethodException {
+        CsvSource table = EvaluationModelTest.class.getDeclaredMethod("constantFacts", EvaluationModel.class,
+                String.class, EvaluationModel.PricingTier.class, EvaluationModel.RequestStyle.class, int.class)
+                .getAnnotation(CsvSource.class);
+        assertThat(table.value()).anyMatch(row -> row.startsWith(model.name() + ","));
     }
 
     // ── selectable ──

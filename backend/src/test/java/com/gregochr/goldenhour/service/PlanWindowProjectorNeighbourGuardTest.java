@@ -48,12 +48,9 @@ class PlanWindowProjectorNeighbourGuardTest {
     }
 
     @Test
-    @DisplayName("with no outlier the highest-rated slot is named, however low")
-    void noOutlierNamesTheTopSlotEvenAtTwo() {
-        BriefingWindow.Pick pick = pickOf(sky(1L, "Low", 2), sky(2L, "Lower", 1));
-
-        assertThat(pick.locationName()).isEqualTo("Low");
-        assertThat(pick.locationId()).isEqualTo(1L);
+    @DisplayName("a region averaging below 3.0 is no pick, so no slot is named")
+    void regionBelowTheMinimumNamesNothing() {
+        assertThat(pickOf(sky(1L, "Low", 2), sky(2L, "Lower", 1))).isNull();
     }
 
     @Test
