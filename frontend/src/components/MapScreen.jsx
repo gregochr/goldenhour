@@ -68,11 +68,14 @@ const DEFAULT_TITLE = 'Map';
  * @param {React.ReactNode} [props.originFact] the phone's origin button (it rides the pull-down)
  * @param {boolean} [props.phone] draw the phone's header (no tools row)
  * @param {React.ReactNode} [props.ask] the Ask field (tablet and desktop)
+ * @param {?number} [props.askOvertaken] the newest Ask choice nonce a later press overtook (`useAskChoiceSuperseded`)
+ * @param {function(): void} [props.overtakeAsk] a window the reader picked on the map
  * @param {React.ReactNode} props.children the pane
  */
 export default function MapScreen({
   open, onClose, onScrimPress, onRoute, titleRef, right = 0, note = null, onDismissNote = undefined,
-  find = null, origin = null, originFact = null, phone = false, ask = null, children,
+  find = null, origin = null, originFact = null, phone = false, ask = null, askOvertaken = null, overtakeAsk = undefined,
+  children,
 }) {
   const titleId = useId();
   const rootRef = useRef(null);
@@ -113,8 +116,10 @@ export default function MapScreen({
       focusTitle,
       open,
       originSlot,
+      askOvertaken,
+      overtakeAsk,
     }),
-    [windowSlot, onRoute, publishEscape, publishStep, focusTitle, open, originSlot],
+    [windowSlot, onRoute, publishEscape, publishStep, focusTitle, open, originSlot, askOvertaken, overtakeAsk],
   );
 
   // Escape with focus on <body> (the reader clicked the dimmed screen, or a focused control unmounted): no element
@@ -296,5 +301,7 @@ MapScreen.propTypes = {
   originFact: PropTypes.node,
   phone: PropTypes.bool,
   ask: PropTypes.node,
+  askOvertaken: PropTypes.number,
+  overtakeAsk: PropTypes.func,
   children: PropTypes.node,
 };

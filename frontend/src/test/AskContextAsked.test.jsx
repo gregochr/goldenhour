@@ -395,6 +395,18 @@ describe('selectPick numbers every choice', () => {
     expect(ctx.selectionNonce).toBe(before);
   });
 
+  it('keeps the latest nonce readable while a follow-up is in flight, the answer and its picks gone', async () => {
+    await answered();
+    act(() => ctx.selectPick(1));
+    const chosen = ctx.selectionNonce;
+    ask.mockReturnValue(new Promise(() => {}));
+
+    act(() => { ctx.askTyped('And tomorrow?', { view: 'plan' }); });
+
+    expect(ctx.selectionNonce).toBe(0);
+    expect(ctx.latestSelectionNonce).toBe(chosen);
+  });
+
   it('never reuses a nonce across answers', async () => {
     await answered();
     act(() => ctx.selectPick(1));

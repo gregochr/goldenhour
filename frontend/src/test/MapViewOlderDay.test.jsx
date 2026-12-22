@@ -74,6 +74,9 @@ vi.mock('../components/MapHeatLayer.jsx', () => ({ default: () => <div /> }));
 vi.mock('../components/map/MapLabels.jsx', () => ({ default: () => null }));
 
 import MapView from '../components/MapView.jsx';
+import AskOrderHost from './askOrderHost.jsx';
+import { getAstroAvailableDates } from '../api/astroApi.js';
+import { deferred } from './askFixtures.js';
 import { buildPastSolarWindows } from '../utils/mapEvents.js';
 
 const T4 = '2026-01-11';
@@ -138,7 +141,9 @@ afterEach(() => {
  * the loading date and the rows, and `ctl.finish(days)` lands a day — rows and end of loading in one
  * render. `onLoad` records what the pane was asked to fetch.
  */
-function Harness({ register, onLoad, onSelect, startDate = T2, baseDays = BASE_DAYS }) {
+function Harness({
+  register, onLoad, onSelect, startDate = T2, baseDays = BASE_DAYS, registerAsk = null,
+}) {
   const [date, setDate] = React.useState(startDate);
   const [loading, setLoading] = React.useState(null);
   const [extra, setExtra] = React.useState({});
@@ -164,8 +169,12 @@ function Harness({ register, onLoad, onSelect, startDate = T2, baseDays = BASE_D
       setLoading(null);
     });
   }, [register]);
-  return (
+  // A chosen Ask pick's window, and the latest choice nonce, handed in through `registerAsk`.
+  const [askWindow, setAskWindow] = React.useState(null);
+  React.useEffect(() => { registerAsk?.(setAskWindow); }, [registerAsk]);
+  const map = (
     <MapView
+      askWindow={askWindow}
       locations={locations}
       pastSolarWindows={buildPastSolarWindows(locations, TODAY)}
       forecastDates={dates}
@@ -180,6 +189,9 @@ function Harness({ register, onLoad, onSelect, startDate = T2, baseDays = BASE_D
       onLoadOlderDay={(d) => { setLoading(d); onLoad(d); }}
     />
   );
+  return registerAsk
+    ? <AskOrderHost planHandoff={null} latest={askWindow?.nonce ?? 0}>{map}</AskOrderHost>
+    : map;
 }
 
 async function mount(props = {}) {
@@ -446,6 +458,53 @@ describe('the phone sheet\'s Load row', () => {
 
     await finish(ctl, T3, { sunrise: sunrise(T3), sunset: sunset(T3) });
     expect(onSelect).toHaveBeenLastCalledWith(T3, { isNight: false, isPast: true });
+    expect(pill()).toHaveTextContent('Mon 12');
+  });
+});
+
+describe('the ‹ load and an Ask night choice still waiting for its row', () => {
+  const NIGHT = { date: TODAY, eventType: 'ASTRO', nonce: 1 };
+
+  afterEach(() => {
+    getAstroAvailableDates.mockReset();
+    getAstroAvailableDates.mockResolvedValue([]);
+  });
+
+  /** Mounts with the astro list held back; `choose()` makes the choice, `land()` delivers the night's row. */
+  async function mountWithAsk() {
+    const gate = deferred();
+    getAstroAvailableDates.mockReturnValue(gate.promise);
+    let setAskWindow;
+    const mounted = await mount({ registerAsk: (set) => { setAskWindow = set; } });
+    return {
+      ...mounted,
+      choose: () => act(async () => { setAskWindow(NIGHT); }),
+      land: () => act(async () => { gate.resolve([TODAY]); await gate.promise; }),
+    };
+  }
+
+  it('a choice made after the ‹ press survives the day’s landing, and wins', async () => {
+    const { ctl, choose, land } = await mountWithAsk();
+    fireEvent.click(screen.getByTestId('wf-win-prev'));
+    await choose();
+
+    await finish(ctl, T3, { sunset: sunset(T3) });
+    // The premise: the landing did happen, with the choice still waiting.
+    expect(pill()).toHaveTextContent('Mon 12');
+    await land();
+
+    expect(pill()).toHaveTextContent(/astro/i);
+  });
+
+  it('the ‹ press overtakes a choice made before it', async () => {
+    const { ctl, choose, land } = await mountWithAsk();
+    await choose();
+    fireEvent.click(screen.getByTestId('wf-win-prev'));
+
+    await land();
+    await finish(ctl, T3, { sunset: sunset(T3) });
+
+    expect(pill()).not.toHaveTextContent(/astro/i);
     expect(pill()).toHaveTextContent('Mon 12');
   });
 });

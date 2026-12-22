@@ -187,6 +187,18 @@ describe('App — openMapTabFromPlan (doors D2)', () => {
     expect(typeof handoff.nonce).toBe('number');
   });
 
+  it('hands the shell the same handoff it hands the pane, so the shell can order it against Ask’s picks', async () => {
+    renderApp();
+    await screen.findByTestId('stub-map-pane');
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('trigger-door'));
+    });
+
+    expect(ShellStub.lastProps.mapHandoff).toBe(MapPaneStub.lastProps.handoff);
+    expect(ShellStub.lastProps.mapHandoff.source).toBe('plan');
+  });
+
   it('raises no tab request: the shell shows the map view itself (openMap), App only hands the map its landing', async () => {
     renderApp();
     await screen.findByTestId('stub-map-pane');
