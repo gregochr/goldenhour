@@ -52,9 +52,13 @@ Otherwise:
 | reach acted | unchanged: `nothing in reach` |
 | `FAILED`, null, Lite `picksScoped`, withheld, beyond reach | unchanged |
 
+*Amended 2026-12-22 (`ux-findings-plan.md` F3): the Lite `picksScoped` row above and the paragraph below are
+superseded for a reader who holds sub-regions and whose pool is empty. The rest line still does not apply to them.*
+
 **Roles.** No gate. `sky` is weather, not a rating, and SK1 already serves it to Lite unstripped. A Pro reader and an
-unshaped Lite reader see the line; a sub-region-shaped Lite reader returns early in `picksScopedLine` and, with an
-empty pool, draws no Best row at all. Deliberate.
+unshaped Lite reader see the line; a sub-region-shaped Lite reader returns early in `picksScopedLine`. With an empty
+pool and no sub-region chosen it draws no Best row. With sub-regions chosen (F3) it says `some places stood down` or
+`stood down by the weather` where their places stood down, else `Nothing rated in your sub-regions`.
 
 ## 3. Backend: a `sky` on the blanked region, the window and the reach window
 

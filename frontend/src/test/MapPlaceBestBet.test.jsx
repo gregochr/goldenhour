@@ -60,7 +60,7 @@ describe('"Why it\'s the best bet" on the docked panel', () => {
     expect(section).toHaveAccessibleName('Why it’s the best bet');
     const gloss = screen.getByTestId('map-callout-bestbet-gloss');
     const why = screen.getByTestId('map-callout-bestbet-why');
-    expect(gloss).toHaveTextContent('North East sky · A settled coastal evening.');
+    expect(gloss).toHaveTextContent('North East overall · A settled coastal evening.');
     expect(why).toHaveTextContent('A warm, layered sky with a clean sea horizon.');
     expect(gloss.compareDocumentPosition(why) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

@@ -311,6 +311,72 @@ describe('B2: a place outside the picks is in neither half of any count', () => 
   });
 });
 
+describe('F3: a reader with sub-regions whose pool the honesty filter emptied', () => {
+  // The filter empties the slots of a region with nothing rated, so only the gated (outside) slots are left.
+  const EMPTIED = { mine: [] };
+  const nameText = () => document.getElementById(cardControl().getAttribute('aria-labelledby')).textContent;
+  const occurrences = (text, words) => text.split(words).length - 1;
+
+  it('says "stood down by the weather" when all the reader\'s places stood down, as the sibling cards do', async () => {
+    await renderStrip(shapedProps({ rated: false, stood: [1, 7], summaryOverrides: EMPTIED }));
+
+    expect(screen.getByTestId('wf-heat-best')).toHaveTextContent(/^stood down by the weather$/);
+    expect(screen.getByTestId('wf-heat-card')).toHaveTextContent('Best');
+    expect(occurrences(nameText(), 'stood down by the weather — no place rated')).toBe(1);
+    expect(nameText()).not.toContain('Nothing rated');
+  });
+
+  it('says "some places stood down" when only some of them did', async () => {
+    await renderStrip(shapedProps({ rated: false, stood: [1], summaryOverrides: EMPTIED }));
+
+    expect(screen.getByTestId('wf-heat-best')).toHaveTextContent(/^some places stood down$/);
+    expect(occurrences(nameText(), 'some places stood down')).toBe(1);
+    expect(nameText()).not.toContain('Nothing rated');
+  });
+
+  it('says "Nothing rated in your sub-regions" when nothing stood down, once in the name', async () => {
+    await renderStrip(shapedProps({ rated: false, summaryOverrides: EMPTIED }));
+
+    expect(screen.getByTestId('wf-heat-best')).toHaveTextContent(/^Nothing rated in your sub-regions$/);
+    expect(occurrences(nameText(), 'best, Nothing rated in your sub-regions')).toBe(1);
+    expect(nameText()).not.toMatch(/not scored|in reach|nothing to show/i);
+  });
+
+  it('says the same for picks that are all woodland, dropped from a window that has a sky slot', async () => {
+    const woodland = {
+      mine: [slot(1, 'Bamburgh', 4, { canopy: true }), slot(7, 'Craster', null, { canopy: true })],
+    };
+    await renderStrip(shapedProps({ summaryOverrides: woodland }));
+
+    expect(screen.getByTestId('wf-heat-best')).toHaveTextContent(/^Nothing rated in your sub-regions$/);
+    expect(occurrences(nameText(), 'Nothing rated in your sub-regions')).toBe(1);
+  });
+
+  it('keeps the old line for a pool with places and none rated', async () => {
+    await renderStrip(shapedProps({
+      rated: false, summaryOverrides: { mine: [slot(1, 'Bamburgh', null), slot(7, 'Craster', null)] },
+    }));
+
+    expect(screen.getByTestId('wf-heat-best'))
+      .toHaveTextContent('None of your sub-regions are rated for this sunset yet.');
+    expect(occurrences(nameText(), 'None of your sub-regions are rated for this sunset yet.')).toBe(1);
+  });
+
+  it('leaves a Pro reader\'s empty pool saying "nothing to show"', async () => {
+    const days = [{ date: TODAY, eventSummaries: [summary({ mine: [] })] }];
+    days[0].eventSummaries[0].regions[0].slots = [];
+    const cards = buildWindowCards(EVENTS, days, TODAY, TOMORROW, new Set(), new Map(), {
+      limitMinutes: null, defaultLimitMinutes: null,
+    });
+    const stripCards = buildHeatStripCards(EVENTS, cards, new Set(), days, TODAY, TOMORROW);
+    expect(stripCards[0]).not.toHaveProperty('hasPicks');
+    const props = shapedProps({ rated: false, summaryOverrides: EMPTIED });
+    await renderStrip({ cards: stripCards, spots: props.spots, pointSets: props.pointSets });
+
+    expect(screen.getByTestId('wf-heat-best')).toHaveTextContent(/^nothing to show$/);
+  });
+});
+
 describe('the thumbnails', () => {
   const lastOpts = () => drawGeo.mock.calls.at(-1)[5];
 

@@ -106,7 +106,7 @@ describe('LocationFourDaySheet — a reader without the scores', () => {
     const sat = within(row('2026-08-15:SUNSET'));
     expect(sat.getByTestId('location-sheet-why'))
       .toHaveTextContent('High cloud canvas with modest colour potential across the region.');
-    expect(sat.getByTestId('location-sheet-why-region')).toHaveTextContent('Northumberland sky');
+    expect(sat.getByTestId('location-sheet-why-region')).toHaveTextContent('Northumberland overall');
   });
 
   it('still says "Ratings are still loading." while the ratings are unknown', () => {

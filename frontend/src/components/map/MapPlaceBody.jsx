@@ -25,6 +25,7 @@ import { useRowFocusRescue } from '../../hooks/useRowFocusRescue.js';
 import WarningStrip from '../WarningStrip.jsx';
 import Chevron from '../shared/Chevron.jsx';
 import MapSkyBlock from './MapSkyBlock.jsx';
+import { regionKicker } from '../../utils/regionKicker.js';
 import MapPlaceTopics from './MapPlaceTopics.jsx';
 
 /** `pendingNightRowIds`' default — one shared empty set rather than a fresh one per render. */
@@ -527,7 +528,7 @@ export default function MapPlaceBody({
             {bestBetGloss && (
               <p className="wf-callout-bestbet-gloss" data-testid="map-callout-bestbet-gloss">
                 {location.regionName && (
-                  <span className="wf-callout-reason-region">{`${location.regionName} sky · `}</span>
+                  <span className="wf-callout-reason-region">{regionKicker(location.regionName)}</span>
                 )}
                 {bestBetGloss}
               </p>
@@ -574,7 +575,7 @@ export default function MapPlaceBody({
             <span className="wf-callout-reason-text">
               {reasonRegion && (
                 <span data-testid="map-callout-reason-region" className="wf-callout-reason-region">
-                  {`${reasonRegion} sky · `}
+                  {regionKicker(reasonRegion)}
                 </span>
               )}
               {reason}
@@ -588,9 +589,9 @@ export default function MapPlaceBody({
                 that the name is the whole summary and then the place — it does NOT open with the
                 place, whatever an earlier draft of this comment claimed, and a speech-input user
                 still has the visible "Four days here" inside it (2.5.3). When the prose is a
-                borrowed region gloss the name opens with the kicker ("North East sky · …"), which
+                borrowed region gloss the name opens with the kicker ("North East overall · …"), which
                 is the point: the owner of the prose is announced before the prose. The kicker is
-                NOT CSS-uppercased for exactly this reason — a transformed "SKY" or a short region
+                NOT CSS-uppercased for exactly this reason — a transformed "OVERALL" or a short region
                 name can be spelt out as an initialism, and this is the first kicker in the app
                 that sits inside a control's name.
 

@@ -222,7 +222,9 @@ function reachActed(card) {
  * </ul>
  *
  * <p><b>On a body shaped by the reader's sub-regions (S5b-1)</b> the pool holds their places only, so an empty one
- * is the picks' doing and the line is {@code null} (the row is not drawn); a pool with places and no star says
+ * is the picks' doing: with no sub-region chosen the line is {@code null} (the row is not drawn), and with some chosen
+ * it says {@code Nothing rated in your sub-regions} (the card swaps in its "stood down" words where their places stood
+ * down, ux-findings-plan.md F3). A pool with places and no star says
  * {@code None of your sub-regions are rated for this sunrise yet.}; and the beyond-reach and "nothing in reach"
  * lines never fire, since a Lite reader has no tier to be beyond.
  *
@@ -234,7 +236,7 @@ function reachActed(card) {
  *        whether the rest line may show; omitted means unknown, and the line fails closed
  * @returns {?{rating: ?number, label: ?string, value: string, muted: boolean, title: ?string,
  *          tideAligned: boolean, tideState: ?string, spoken: string}} what to draw and what to say; null where
- *          the row is omitted (a shaped reader with no place of their own)
+ *          the row is omitted (a shaped reader with no sub-region chosen and no place in the pool)
  */
 export function bestReachLine(card, topics) {
   const best = card?.bestReach ?? null;
@@ -246,7 +248,8 @@ export function bestReachLine(card, topics) {
   if (card?.bestReachWithheld === true) return withheldLine(card);
   // A body shaped by the reader's sub-regions (S5b-1): the pool holds only the places inside them, so an empty
   // one is the picks' doing, never "nothing in reach" or "nothing to show", and "not scored yet" is true only of
-  // places the reader holds. No place in the pool: the row is omitted (null). Places, none rated: its own line.
+  // places the reader holds. No place in the pool: omitted (null) with no sub-region chosen, else "nothing rated
+  // in your sub-regions". Places, none rated: its own line.
   if (card?.picksScoped === true) return picksScopedLine(card);
   const beyond = verdictBeyondReach(card);
   if (beyond) return beyond;
@@ -334,12 +337,15 @@ function withheldLine(card) {
  * The line for a body shaped by the reader's sub-regions.
  *
  * @param {object} card the thumbnail descriptor
- * @returns {?object} the line, or null when the pool is empty
+ * @returns {?object} the line, or null when the pool is empty and the reader has chosen no sub-region
  */
 function picksScopedLine(card) {
-  if ((card.pool?.length ?? 0) === 0) return null;
+  const empty = (card.pool?.length ?? 0) === 0;
+  if (empty && card.hasPicks !== true) return null;
   const event = card.targetType === 'SUNRISE' ? 'sunrise' : 'sunset';
-  const value = `None of your sub-regions are rated for this ${event} yet.`;
+  const value = empty
+    ? 'Nothing rated in your sub-regions'
+    : `None of your sub-regions are rated for this ${event} yet.`;
   return {
     rating: null,
     label: 'Best',

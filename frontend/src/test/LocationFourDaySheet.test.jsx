@@ -1006,7 +1006,7 @@ describe('LocationFourDaySheet — a borrowed region gloss', () => {
     expect(r.getByTestId('location-sheet-why'))
       .toHaveTextContent('High cloud canvas with modest colour potential across the region.');
     expect(r.queryByTestId('location-sheet-nowhy')).toBeNull();
-    expect(r.getByTestId('location-sheet-why-region')).toHaveTextContent('Northumberland sky');
+    expect(r.getByTestId('location-sheet-why-region')).toHaveTextContent('Northumberland overall');
   });
 
   it('a rated window shows its own prose and no region label', () => {

@@ -705,14 +705,14 @@ describe('MapCallout — whose prose the reason is', () => {
     await mount({ rating: null, scoreIndex: null, regionGlossIndex });
     expect(screen.getByTestId('map-callout-reason'))
       .toHaveTextContent('A settled coastal evening across the region.');
-    expect(screen.getByTestId('map-callout-reason-region')).toHaveTextContent('North East sky');
+    expect(screen.getByTestId('map-callout-reason-region')).toHaveTextContent('North East overall');
   });
 
   it('announces the prose\'s owner first — the reason button\'s name opens with the region kicker', async () => {
     await mount({ rating: null, scoreIndex: null, regionGlossIndex });
     // `\s*` because the jsdom name polyfill trims each element's text at the span boundary — in a
     // browser the space survives. The claim is the ORDER: owner, then prose, then the place.
-    expect(screen.getByRole('button', { name: /^North East sky ·\s*A settled coastal evening/ }))
+    expect(screen.getByRole('button', { name: /^North East overall ·\s*A settled coastal evening/ }))
       .toBe(screen.getByTestId('map-callout-reason'));
   });
 

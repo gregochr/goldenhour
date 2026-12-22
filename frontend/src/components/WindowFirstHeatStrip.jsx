@@ -811,6 +811,8 @@ WindowFirstHeatStrip.propTypes = {
     reachMeasured: PropTypes.bool,
     /** Present (true) only on a body the server shaped by the reader's sub-regions (S5b-1): the pool holds their places only. */
     picksScoped: PropTypes.bool,
+    /** With `picksScoped`: whether the reader has chosen any sub-region. */
+    hasPicks: PropTypes.bool,
     /** The places of the window outside the reader's sub-regions; only on a shaped body's card. */
     outsideCount: PropTypes.number,
   })).isRequired,

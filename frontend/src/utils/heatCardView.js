@@ -83,6 +83,19 @@ function stoodView(card, ctx) {
 }
 
 /**
+ * Whether a card's Best row may say its places stood down: a pool with places, or the emptied pool of a shaped reader
+ * who has sub-regions (ux-findings-plan.md F3).
+ *
+ * @param {object} card the thumbnail descriptor
+ * @param {object} ctx the per-render values (see {@link heatCardView})
+ * @param {number} poolTotal how many places the reader's pool holds
+ * @returns {boolean}
+ */
+function mayStand(card, ctx, poolTotal) {
+  return poolTotal > 0 || (ctx.shaped && card.hasPicks === true);
+}
+
+/**
  * The Best row's own flags: whether it says "stood down" instead of a place, whether the pick is
  * bookmarked, and whether its clause joins the spoken sentence.
  *
@@ -90,7 +103,9 @@ function stoodView(card, ctx) {
  * "Stood down by the weather — no place rated for this event"). "none rated yet" / "not scored yet"
  * read as a fault or "too far ahead" over a hatch that means the weather ruled the places out. Read
  * off the values just computed, never a second predicate; a non-empty pool only — an empty pool
- * keeps "nothing in reach". The shaped body gets the same words: its stood places are limited to
+ * keeps "nothing in reach". The one empty pool that gets the words is a shaped reader's who has
+ * sub-regions (ux-findings-plan.md F3): the honesty filter empties a region with nothing rated, so
+ * the reader's pool is empty because the weather ruled it out. The shaped body gets the same words: its stood places are limited to
  * the reader's own inside `stoodInFrame`, and its "some places stood down" test reads
  * `ground.unrated`, so ground outside the picks never makes it say "stood down". `derived` stays
  * stood-blind; this overrides at render.
@@ -116,7 +131,7 @@ function bestView(card, ctx, part) {
   const {
     facts, notScored, stoodHere, poolTotal,
   } = part;
-  const stoodWords = notScored && stoodHere.length > 0 && poolTotal > 0;
+  const stoodWords = notScored && stoodHere.length > 0 && mayStand(card, ctx, poolTotal);
   const bestStood = stoodWords && facts.best && facts.best.rating == null && !facts.best.beyond;
   const bestStarred = facts.best?.locationId != null && ctx.isStarred(facts.best.locationId);
   const bestSpoken = !(card.away || !facts.best || (ctx.shaped && notScored)

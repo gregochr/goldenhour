@@ -267,8 +267,8 @@ describe('LocationSheetRow — the body', () => {
 
   it('names the region whose gloss a borrowed sentence is', () => {
     setup({ summary: 'Cloud breaks.', summaryRegion: 'Northumberland' });
-    expect(screen.getByTestId('location-sheet-why-region')).toHaveTextContent('Northumberland sky ·');
-    expect(screen.getByTestId('location-sheet-why')).toHaveTextContent('Northumberland sky · Cloud breaks.');
+    expect(screen.getByTestId('location-sheet-why-region')).toHaveTextContent('Northumberland overall ·');
+    expect(screen.getByTestId('location-sheet-why')).toHaveTextContent('Northumberland overall · Cloud breaks.');
   });
 
   it('says "Nothing written about this one yet." when the ratings are in and no prose was served', () => {

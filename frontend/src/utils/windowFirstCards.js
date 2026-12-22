@@ -1112,7 +1112,7 @@ function reachFields(k) {
     pool: pops.pool,
     // Present ONLY on a shaped body's card (S5b-1), so every Pro, Admin and flag-off card is the object it
     // always was.
-    ...(ctx.allowedIds ? { outsideCount, picksScoped: true } : {}),
+    ...(ctx.allowedIds ? { outsideCount, picksScoped: true, hasPicks: ctx.allowedIds.size > 0 } : {}),
     bestReach: reachPick.bestReach,
     bestReachWithheld: reachPick.withheld,
     reachTotal: pops.allSpots.length - outsideCount,
