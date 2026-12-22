@@ -5,6 +5,7 @@ import { useMap } from 'react-leaflet';
 import {
   ASK_FIT_MAX_ZOOM, ASK_SELECT_ZOOM, chromeHeightOf, fitPadding, NO_INSET, prefersReducedMotion, selectOffset,
 } from '../../utils/askCamera.js';
+import { containerIsUnsized } from './camera/cameraGeometry.js';
 
 /** How long after the LAST frame resize the picks are fitted again, in ms (the dock animates 280ms). */
 export const SETTLE_REFIT_MS = 250;
@@ -18,6 +19,17 @@ const FLIGHT_SECONDS = 0.7;
  * re-fit), not the reader's; outside it, it is the reader, and the controller stops re-applying.
  */
 const OWN_MOVE_MS = FLIGHT_SECONDS * 1000 + 200;
+
+/**
+ * Whether the map's frame has no box at all (the view is hidden). A browser zeroes `clientWidth` and `offsetWidth`
+ * together, so either would do there. Both are read because jsdom has no layout and gives 0 for both unless a test
+ * states one: the real-Leaflet tests state `clientWidth` only, the Ask chain's fake maps `offsetWidth` only.
+ */
+function frameHasNoBox(map) {
+  if (!containerIsUnsized(map)) return false;
+  const el = map.getContainer();
+  return el.offsetWidth === 0 && el.offsetHeight === 0;
+}
 
 /** The fit's options: the clamped padding as Leaflet's two corners, and the zoom cap. */
 function fitOptions(map, inset) {
@@ -67,6 +79,11 @@ const insetKeyOf = (inset) => `${inset.top ?? 0}|${inset.right ?? 0}|${inset.bot
  * That is what makes the fit happen when the sheet CLOSES rather than behind it. A new answer with no
  * picks moves nothing; clearing an answer never moves the camera back; {@code answerId} unchanged (a
  * refusal that put an earlier answer back) fits nothing.
+ *
+ * <p>A frame with no box (0×0) is refused whatever {@code active} says, since a flight computed against it is
+ * {@code NaN} and Leaflet throws. Unlike a hold by {@code active}, a refused move is spent: the answer counts
+ * as fitted and the choice as flown, and nothing is left to re-apply. A later choice or a new answer moves as
+ * usual.
  *
  * <p>⚠️ <b>A reader's own move ends the re-applying.</b> The settle re-fit would otherwise undo a pan,
  * a zoom or a Regions jump made after the fit the moment the dock closed. A Leaflet {@code dragstart}
@@ -135,6 +152,13 @@ export default function AskCameraController({
     resizing.current = false;
   };
 
+  /** Counts the answer as fitted and the choice as flown, with nothing left to re-apply. */
+  const spendMove = () => {
+    fittedFor.current = answerId;
+    selectedNonce.current = latest.current.selection?.nonce ?? null;
+    lastMove.current = null;
+  };
+
   // Fit once per answer; fly to a chosen pick. Held while inactive, and run when it turns active.
   useEffect(() => {
     // A cleared answer leaves nothing to re-apply on a later resize (and the camera stays put).
@@ -143,6 +167,12 @@ export default function AskCameraController({
       return;
     }
     if (!active || typeof map?.getSize !== 'function') return;
+    // Active with no box: the commit in which the reader's own press closes the view (`active` is a commit late).
+    // A flight there is NaN and Leaflet throws. The move is over, not owed: the next door decides what is shown.
+    if (frameHasNoBox(map)) {
+      spendMove();
+      return;
+    }
     const { points: pts, selection: sel, inset: pad } = latest.current;
     // The size Leaflet holds may be stale (the pane was hidden, the dock just animated).
     remeasure();
@@ -175,7 +205,7 @@ export default function AskCameraController({
       if (reduced) map.setView(at, ASK_SELECT_ZOOM, { animate: false });
       else map.flyTo(at, ASK_SELECT_ZOOM, { duration: FLIGHT_SECONDS });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `remeasure` closes over refs and `map`
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `remeasure` and `spendMove` close over refs, `map` and `answerId`
   }, [map, active, answerId, hasPoints, selection?.nonce]);
 
   // The last move, applied again without animation: after a settled resize, and when the inset changed.
@@ -184,7 +214,8 @@ export default function AskCameraController({
     let timer = 0;
     const reapply = () => {
       const move = lastMove.current;
-      if (!move) return;
+      // Before `remeasure`: Leaflet must not be handed a 0×0 box either.
+      if (!move || frameHasNoBox(map)) return;
       remeasure();
       const pad = latest.current.inset;
       appliedInset.current = insetKeyOf(pad);

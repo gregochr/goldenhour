@@ -1,4 +1,5 @@
 import { openMapView, registerMapDoor } from './shellMapDoor.js';
+import { installViewport, resetViewport } from './askViewport.js';
 /**
  * The phone Map's "Open in Plan ›" as ONE chain (F5, `docs/engineering/ask-photocast-plan.md` §2.8, and F4's
  * "For F5 (5)"): the real `WindowFirstShell` hosting the real Map pane and peek sheet, with a host that does
@@ -114,7 +115,27 @@ vi.mock('react-leaflet', () => ({
 vi.mock('../components/MapHeatLayer.jsx', () => ({
   default: ({ dim }) => <div data-testid="map-heat-layer" data-dim={dim} />,
 }));
-vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
+/** Set by the tablet block below: its Ask sheet must be the real, modal one, which is what holds the camera. */
+let mockRealSheet = false;
+vi.mock('../components/BottomSheet.jsx', async (importOriginal) => {
+  const { default: Sheet } = await importOriginal();
+  return { default: (props) => (mockRealSheet ? <Sheet {...props} /> : <div>{props.children}</div>) };
+});
+/**
+ * Set by the tablet block: the location sheet's lazy chunk has not arrived, so no second modal mounts in the commit
+ * that closes the first. Said outright, because the real chunk is warm once any earlier case has opened the sheet.
+ */
+let mockLocationSheetPending = false;
+vi.mock('../components/LocationFourDaySheet.jsx', async (importOriginal) => {
+  const { default: Sheet } = await importOriginal();
+  const never = new Promise(() => {});
+  return {
+    default: (props) => {
+      if (mockLocationSheetPending) throw never;
+      return <Sheet {...props} />;
+    },
+  };
+});
 vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
 vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER' }) }));
@@ -413,4 +434,74 @@ describe('Open in Plan, from the phone Map’s Ask section, through the real she
     await waitFor(() => expect(screen.queryByTestId('location-sheet')).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('this-week-heading')));
   });
+});
+
+describe('Show in This week, from the tablet’s Ask sheet over the map view, through the real shell', () => {
+  // The sheet and the view close on one press, and the pane's ResizeObserver has not yet reported the hidden box
+  // (here it never does unless `paneBox` is called), so only the view's own state says the map is off screen.
+  beforeEach(async () => {
+    // The Ask sheet is a lazy chunk; loaded here so a busy machine cannot outlast the wait for its first control.
+    await import('../components/ask/AskSheet.jsx');
+    mockIsMobile = false;
+    mockRealSheet = true;
+    mockLocationSheetPending = true;
+    installViewport(800);
+    // The map's frame has no box while its view is hidden, as a browser's does.
+    for (const side of ['offsetWidth', 'offsetHeight']) {
+      Object.defineProperty(fakeMap.container, side, {
+        configurable: true, get: () => (document.querySelector('[data-map-screen]')?.hidden ? 0 : 500),
+      });
+    }
+  });
+  afterEach(() => {
+    mockRealSheet = false;
+    mockLocationSheetPending = false;
+    resetViewport();
+  });
+
+  async function showInThisWeek() {
+    render(<Host onOpenSettings={vi.fn()} />);
+    await waitFor(() => expect(ask$?.availability).toBe('on'));
+    openMapView();
+    await screen.findByTestId('map-screen-title');
+    await paneBox(800, 500);
+    await act(async () => { fireEvent.click(screen.getByTestId('ask-field')); });
+    ask.mockResolvedValue(ownResponse({ events: [] }));
+    await act(async () => { fireEvent.click(await screen.findByTestId('ask-ready-BEST_NEXT')); });
+    await screen.findByTestId('ask-picks');
+    // Held: the sheet is modal over the map.
+    expect(fakeMap.flyToBoundsCalls).toHaveLength(0);
+    await act(async () => { fireEvent.click(screen.getByTestId('ask-plan-this-1')); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Show in This week/ })); });
+  }
+
+  it('leaves the camera where it is while the view is closing', async () => {
+    await showInThisWeek();
+
+    expect(screen.getByTestId('map-screen')).toHaveAttribute('hidden');
+    expect(fakeMap.flyToBoundsCalls).toHaveLength(0);
+  });
+
+  // A choice still waiting here would be applied by the next opening, over the window its door asked for.
+  it('applies the “Plan this” window as the view closes, holding nothing for the next opening', async () => {
+    const ready = readyResponse();
+    ready.questions[0].answer.picks = [pick({ date: TOMORROW, targetType: 'SUNRISE', windowId: `${TOMORROW}_sunrise` })];
+    getReady.mockResolvedValue(ready);
+
+    await showInThisWeek();
+
+    expect(screen.getByTestId('map-screen-title')).toHaveTextContent(/sunrise/i);
+  });
+
+  it('leaves the next opening to the door, with no fit held over', async () => {
+    await showInThisWeek();
+    await paneBox(0, 0);
+
+    // Opening the map again puts the pending sheet away, as every door does.
+    openMapView();
+    await paneBox(800, 500);
+
+    expect(fakeMap.flyToBoundsCalls).toHaveLength(0);
+  });
+
 });
