@@ -939,6 +939,18 @@ describe('the sheet: the press-time refusal and the inert it sets', () => {
     expect(screen.getByRole('dialog', { name: 'Ask PhotoCast' })).toBeInTheDocument();
   });
 
+  it('a panel of the shell\'s own (a map popover) does not refuse the press', async () => {
+    const pane = <div role="dialog" aria-label="Map legend">{MAP_PANE}</div>;
+    renderAskShell({ width: 800, props: { mapPane: pane } });
+    await fieldReady();
+    openMapView();
+    expect(screen.getByRole('dialog', { name: 'Map legend' })).toBeInTheDocument();
+
+    fireEvent.click(field());
+
+    expect(await screen.findByRole('dialog', { name: 'Ask PhotoCast' })).toBeInTheDocument();
+  });
+
   it('leaves an app container that was already inert exactly as it found it', async () => {
     renderAskShell({ width: 390 });
     await barReady();
