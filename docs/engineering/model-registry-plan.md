@@ -137,14 +137,21 @@ evaluation, carried through `BriefingEvaluationResult`, the roll-up and `Briefin
 2. **Parsing stays tolerant.** A reply or stored row that has a headline still reads; one without is null, as today.
    No migration, no column dropped, no wire field removed.
 3. **Ask reads the summary when there is no headline.** `spotInfo` fills its existing `headline` value from the served summary,
-   cleaned the way `LookUpPlaceTool.detail` cleans it and never the "not forecast" placeholder. The key, the Ask prompt and the
-   golden files for slots with a headline do not change, so stored and new ratings both work on the day of the release.
-   `look_up_place` does not repeat it: its rows already carry `detail.summary`. The cap for a summary used this way must
-   keep a whole sentence, and the row budget must still hold at the largest result.
-4. **Watch:** a summary can carry distances and figures, which the prompt already says not to repeat for `look_up_place` but not
-   for `rank_spots`. If that needs a prompt line, it is an Ask prompt change and gets the `run-prompt-regression` label last.
-5. Javadoc and docs that call the headline a "card header in the UI" are corrected; the ledger entry moves to done, with the
+   cleaned the way `LookUpPlaceTool.detail` cleans it (one shared helper) and never the "not forecast" placeholder. A served
+   headline wins, unchanged at its 120-character cap. A summary used this way has its own cap of 160: at 200 the largest result (a
+   busy-day `list_windows` plus eight marked, tidal spots with lead and companion) could pass the 9,000-character limit, and
+   the whole result would be refused. That largest case gets a budget test.
+4. **`look_up_place` rows** that carry `detail.summary` do not repeat it. Rows with no `detail` because of several partial matches
+   or a later page get the same fallback; unrated and neighbour-outlier rows never do.
+5. **One Ask prompt line, in the shared rules** so that Ready answers get it too: "A spot's headline describes its sky: use its
+   meaning in plain words, never its distances or percentages." Nothing else checks prose for a distance. `AskToolSchemas`
+   stops promising a headline. The prompt hashes are re-pinned.
+6. Javadoc and docs that call the headline a "card header in the UI" are corrected; the ledger entry moves to built, with the
    saving left to be measured.
+
+The paid Ask regression tests set a headline on their spots, so they do not exercise the fallback; unit tests must. No assertion
+under a regression test changes. Both the sky and Ask prompts change, so the `run-prompt-regression` label is due last, and it
+spends money: the owner adds it or asks for it.
 
 ## Model retirement (checked on Anthropic's deprecations page, 2026-12-21)
 
