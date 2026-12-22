@@ -58,7 +58,7 @@ function mount(initial = OPEN) {
   const stable = refs();
   return renderHook(
     (state) => useAskUpsell({
-      ...state, setAskUpsellFor, screenFocusNode: screenNode, ...stable,
+      setAskUpsellFor, screenFocusNode: screenNode, ...stable, ...state,
     }),
     { initialProps: initial },
   );
@@ -244,7 +244,7 @@ describe('the focus repair', () => {
   it('does nothing while it stays open', () => {
     const { rerender } = mount(OPEN);
 
-    rerender({ ...OPEN, askBlocked: true });
+    rerender({ ...OPEN, screenFocusNode: () => nodes.screen });
 
     expect(document.activeElement).toBe(document.body);
   });

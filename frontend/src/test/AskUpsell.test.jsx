@@ -6,8 +6,9 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { resetViewport } from './askViewport.js';
-import { MAP_PANE, matrixCtx, renderAskShell } from './askShellHarness.jsx';
-import { shellCtx } from './askShellHarness.jsx';
+import {
+  MAP_PANE, matrixCtx, renderAskShell, shellCtx,
+} from './askShellHarness.jsx';
 import { NOW, readyResponse, settings } from './askFixtures.js';
 import {
   ASK_UPSELL_BODY, ASK_UPSELL_HEADING, AskUpsellPreview,
@@ -570,5 +571,51 @@ describe('a resize that leaves no entry at all', () => {
 
     expect(popover()).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Map' }));
+  });
+});
+
+describe('the repair’s memory after a close', () => {
+  it('is cleared, so widening later leaves focus on <body>', async () => {
+    const { viewport } = await openUpsell(800, 'ask-field');
+    await act(async () => { fireEvent.pointerDown(document.body); });
+    expect(popover()).toBeNull();
+    expect(document.activeElement).toBe(document.body);
+
+    act(() => viewport.resize(1280));
+    await act(async () => {});
+
+    expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe.each([800, 1280])('a press on the map with the upsell open, at %i px', (width) => {
+  // The real map's frame (`useOutsideDismiss` reads this test id), so a listener that skipped presses inside it shows.
+  const pane = <div className="wf-map-tab"><div data-testid="map-container">map</div></div>;
+
+  async function openOverMap() {
+    renderLite(width, { props: { mapPane: pane } });
+    await screen.findByTestId('ask-field');
+    await act(async () => { openMapView(); });
+    await press(screen.getByTestId('ask-field'));
+    expect(popover()).toBeInTheDocument();
+    return screen.getByTestId('map-container');
+  }
+
+  it('closes the upsell', async () => {
+    const map = await openOverMap();
+
+    await act(async () => { fireEvent.pointerDown(map); });
+
+    expect(popover()).toBeNull();
+  });
+
+  it('still reaches the map’s own listener', async () => {
+    const map = await openOverMap();
+    const onPress = vi.fn();
+    map.addEventListener('pointerdown', onPress);
+
+    await act(async () => { fireEvent.pointerDown(map); });
+
+    expect(onPress).toHaveBeenCalledTimes(1);
   });
 });

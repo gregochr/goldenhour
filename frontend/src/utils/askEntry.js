@@ -10,7 +10,7 @@
  *
  * @param {object} input
  * @param {string} input.availability the server's Ask availability
- * @param {boolean} input.askLocked a reader who is not PRO or ADMIN
+ * @param {boolean} input.askLocked {@code availability === 'locked'}: false for a LITE reader while Ask is off or pending
  * @param {string} input.askSurface the width band
  * @param {boolean} input.operationsShown
  * @param {boolean} input.mapOpen

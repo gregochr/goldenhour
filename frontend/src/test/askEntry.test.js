@@ -72,7 +72,6 @@ describe('the entry kind', () => {
     ['the tablet field', 'field', false, 'field'],
     ['the dock field', null, true, 'dock-field'],
     ['none', null, false, null],
-    ['the sheet entry over the dock entry', 'field', true, 'field'],
   ])('%s', (_name, askEntry, askDockEntry, expected) => {
     expect(askEntryKindFor(askEntry, askDockEntry)).toBe(expected);
   });

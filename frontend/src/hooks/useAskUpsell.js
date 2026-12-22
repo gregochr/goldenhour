@@ -28,6 +28,7 @@ export default function useAskUpsell({
   askUpsellFor, setAskUpsellFor, askUpsellOpen, askEntryKind, askLocked, askBlocked, askDialogOpen, shellRef,
   askUpsellRootRef, askTriggerRef, screenFocusNode,
 }) {
+  // Let go during render, so no commit holds a state that is not open (the cases: `isAskUpsellOpen`'s doc).
   if (askUpsellFor !== null && !askUpsellOpen) setAskUpsellFor(null);
   // An outside press closes the upsell. A `document` listener in the CAPTURE phase so nothing on the page
   // (Leaflet stops some of its own pointer events) can hide the press; it swallows nothing, so a Plan card
