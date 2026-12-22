@@ -1341,13 +1341,19 @@ describe('the map view state, as the shell wires it (split plan W7a)', () => {
       const shell = mount();
       await openView();
       await handOff(shell, true);
-      await screen.findByRole('dialog', { name: /the next \d+ windows?/ });
+      const sheet = await screen.findByRole('dialog', { name: /the next \d+ windows?/ });
       await browser.settle();
+      // The shell and the sheet each move focus in an animation frame, the shell's asked for first. Back before those
+      // have run leaves focus on the hidden view's title (jsdom does not blur it) and leaks a frame into the next test.
+      await waitFor(() => expect(sheet).toHaveFocus());
       await browser.back();
       expect(document.activeElement).toBe(screen.getByTestId('this-week-heading'));
     });
 
     it('asks for focus on This week\'s heading in the frame after Open in Plan takes the view down', async () => {
+      // A frame an earlier test left pending would focus this test's heading early, and the `focus` counted below
+      // would then never fire. Let any such frame run before anything is mounted.
+      await new Promise((resolve) => { requestAnimationFrame(resolve); });
       vi.stubGlobal('requestAnimationFrame', (callback) => { callback(); return 0; });
       const shell = mount();
       await openView();
