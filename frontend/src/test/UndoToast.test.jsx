@@ -188,10 +188,27 @@ describe('UndoToast', () => {
     expect(onResume).toHaveBeenCalledTimes(1);
   });
 
-  it('sits above a phone safe area on a phone, and takes no Escape', () => {
+  // jsdom does no layout, so these pin the classes that carry the geometry (measured in Chrome at 320-1280px).
+  it('⚠️ on a phone is as wide as its sentence, not half the screen, and its buttons never shrink or wrap', () => {
+    mockIsMobile = true;
+    setup({ id: 7, message: 'Bookmarked Angram & Thwaite Barns.', onUndo: vi.fn() });
+    expect(screen.getByTestId('undo-toast')).toHaveClass('w-max', 'max-w-[calc(100vw-2rem)]');
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveClass('shrink-0', 'whitespace-nowrap');
+    mockIsMobile = false;
+  });
+
+  it('keeps its auto width and bottom offset on desktop and tablet', () => {
+    mockIsMobile = false;
+    setup({ id: 8, message: 'Added.', onUndo: vi.fn() });
+    const toast = screen.getByTestId('undo-toast');
+    expect(toast).not.toHaveClass('w-max');
+    expect(toast).toHaveClass('bottom-6', 'max-w-[calc(100vw-2rem)]');
+  });
+
+  it('sits above the Ask bar line and the safe area on a phone, and takes no Escape', () => {
     mockIsMobile = true;
     setup({ id: 6, message: 'Added.', onUndo: vi.fn() });
-    expect(screen.getByTestId('undo-toast').className).toContain('bottom-[max(1.5rem,var(--safe-b))]');
+    expect(screen.getByTestId('undo-toast').className).toContain('bottom-[calc(10px+var(--safe-b)+48px+8px)]');
     const onKey = vi.fn();
     document.addEventListener('keydown', onKey);
     fireEvent.keyDown(screen.getByTestId('undo-toast'), { key: 'Escape' });
