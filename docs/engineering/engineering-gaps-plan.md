@@ -910,6 +910,9 @@ Build notes (2026-11-08), where the build chose or departed from the text above:
   **Now real for images built after `feature/info-git-commit`:** `GitCommitInfoContributor` publishes
   `git.commit.id` and `git.commit.time` from `GitInfoService` when Boot has no `GitProperties`. The first deploy after
   it merges still warns, because the outgoing image lacks it.
+  **Correction (2026-12-22):** that rule never fired in production. The image has a `git.properties` holding only the
+  plugin's comment line, so Boot had an empty `GitProperties` and the contributor stayed silent. It now asks whether
+  that bean carries a commit id.
 - **Probe ordering when they disagree (revised after review): `1`, then `4`, then `3`.** A real break is never hidden
   behind a misconfiguration or an edge answer elsewhere. Every Cloudflare edge response is `3` (challenge, WAF page,
   1015), a login that 5xx'd and is then refused is `1`, and login is tried at most 3 times.
