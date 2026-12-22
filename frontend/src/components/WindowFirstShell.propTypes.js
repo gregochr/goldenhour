@@ -44,6 +44,8 @@ export const shellPropTypes = {
   onFindOnMap: PropTypes.func,
   /** Told whether Find is open, so the Map pane can close its menus while it is. */
   onFindOpenChange: PropTypes.func,
+  /** `App`'s map handoff (`mapTabHandoff`); the shell reads only its `nonce`, to order it against Ask's picks. */
+  mapHandoff: PropTypes.shape({ nonce: PropTypes.number }),
   /** The Map tab callout's four-day-sheet handoff (map-tab-v2-plan.md §3 P9) — `App.jsx`'s
    * `openLocationSheet`, `openFullMapTab`'s shape in reverse. `inPlan` is the destination: true
    * moves to the Plan tab (the callout's `Open in Plan` button), false/absent leaves the reader on
