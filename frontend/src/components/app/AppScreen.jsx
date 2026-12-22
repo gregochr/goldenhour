@@ -17,10 +17,11 @@ import { WindowFirstBriefingProvider, useWindowFirstBriefing } from '../../conte
  */
 function ServedDatesReporter({ onChange }) {
   const { upcomingEvents } = useWindowFirstBriefing();
-  const key = [...new Set((upcomingEvents ?? []).map((e) => e.date))]
+  const key = [...new Set(upcomingEvents.map((e) => e.date))]
+    // The `Set` has removed repeats, so two dates are never equal here.
     .sort((a, b) => {
       if (a < b) return -1;
-      return a > b ? 1 : 0;
+      return 1;
     })
     .join(',');
   useEffect(() => {
