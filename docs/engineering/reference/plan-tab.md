@@ -214,7 +214,8 @@ turns a swap into a pop and a push):
 **A dialog's Escape listener is attached in a layout effect, never a passive one** (`Modal`, `BottomSheet`). A lazy
 dialog (Find, the Ask sheet) is committed by a Suspense retry, and React then runs its passive effects in a later task,
 possibly after the browser has painted it, so an Escape pressed in that gap was lost and the dialog stayed open. Focus
-capture and restore (`useDialogFocus`) stays passive. Pinned by the mount-commit tests in `shared/Modal.test.jsx` and
+capture and restore (`useDialogFocus`) stays passive. The guide's own dialog (`GuidePanel`) keeps a passive listener on
+purpose: it is not lazy and opens from a press, whose commit runs passive effects before paint. Pinned by the mount-commit tests in `shared/Modal.test.jsx` and
 `BottomSheetTall.test.jsx`.
 
 Tests: `backDialogsPlan.test.jsx` (the shell, over the fake history) and `smoke/back.spec.js` (the Plan surfaces). See "Back
