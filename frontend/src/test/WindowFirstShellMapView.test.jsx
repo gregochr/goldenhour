@@ -1479,6 +1479,16 @@ describe('the view header\'s Find and origin, as the shell hands them on (split 
   const AWAY = { id: 'lakes', name: 'Lake District', baseName: 'Keswick' };
   const PHONE_ICON = 'inline-flex h-11 w-11 flex-none items-center justify-center rounded-ctl border border-edge bg-surface';
   const find = () => within(view()).getByRole('button', { name: 'Find' });
+  /** What has focus at the moment the home button clears the origin, with focus put on the button first. */
+  async function focusSeenByClear(width) {
+    const seenFocus = [];
+    const setOrigin = vi.fn(() => { seenFocus.push(document.activeElement); });
+    mount({ width, ctx: { origin: AWAY, setOrigin } });
+    await openView();
+    screen.getByTestId('map-screen-origin-home').focus();
+    await act(async () => { fireEvent.click(screen.getByTestId('map-screen-origin-home')); });
+    return seenFocus;
+  }
 
   describe('at 1280', () => {
     it('draws Find as a text button with the glyph and the word', async () => {
@@ -1573,13 +1583,7 @@ describe('the view header\'s Find and origin, as the shell hands them on (split 
     });
 
     it('focuses the title before it clears the origin', async () => {
-      const seenFocus = [];
-      const setOrigin = vi.fn(() => { seenFocus.push(document.activeElement); });
-      mount({ ctx: { origin: AWAY, setOrigin } });
-      await openView();
-      screen.getByTestId('map-screen-origin-home').focus();
-      await act(async () => { fireEvent.click(screen.getByTestId('map-screen-origin-home')); });
-      expect(seenFocus).toEqual([screen.getByTestId('map-screen-title')]);
+      expect(await focusSeenByClear(1280)).toEqual([screen.getByTestId('map-screen-title')]);
     });
 
     it('focuses the title and throws nothing when the roster gives no way to clear the origin', async () => {
@@ -1658,13 +1662,7 @@ describe('the view header\'s Find and origin, as the shell hands them on (split 
     });
 
     it('focuses the title before it clears the origin', async () => {
-      const seenFocus = [];
-      const setOrigin = vi.fn(() => { seenFocus.push(document.activeElement); });
-      mount({ width: 390, ctx: { origin: AWAY, setOrigin } });
-      await openView();
-      screen.getByTestId('map-screen-origin-home').focus();
-      await act(async () => { fireEvent.click(screen.getByTestId('map-screen-origin-home')); });
-      expect(seenFocus).toEqual([screen.getByTestId('map-screen-title')]);
+      expect(await focusSeenByClear(390)).toEqual([screen.getByTestId('map-screen-title')]);
     });
   });
 });
