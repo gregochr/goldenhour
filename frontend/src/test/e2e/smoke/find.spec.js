@@ -114,4 +114,30 @@ test.describe('Find everywhere', () => {
 
     await expect(FIND(page)).toHaveCount(0);
   });
+
+  test('⚠️ Escape while Find is still loading over the Map cancels Find and keeps the Map', async ({ page }) => {
+    // Hold Find's chunk. Opening the map warms it, so the route is in place first and the warm request is held too.
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    await page.route(/\/assets\/PlanSearch-[^/]*\.js/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await openMapView(page);
+    const findButton = page.getByTestId('map-screen-find');
+    const fallback = page.getByTestId('plan-search-fallback');
+
+    await findButton.click();
+    await expect(fallback).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await expect(fallback).toHaveCount(0);
+    await expect(page.getByTestId('map-screen')).toBeVisible();
+
+    release();
+    await expect(FIND(page)).toHaveCount(0);
+    // The chunk arrives now, and only the reader's new press opens Find.
+    await findButton.click();
+    await expect(FIND(page)).toBeVisible();
+  });
 });

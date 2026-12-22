@@ -218,6 +218,14 @@ capture and restore (`useDialogFocus`) stays passive. The guide's own dialog (`G
 purpose: it is not lazy and opens from a press, whose commit runs passive effects before paint. Pinned by the mount-commit tests in `shared/Modal.test.jsx` and
 `BottomSheetTall.test.jsx`.
 
+**While a lazy dialog's chunk loads, a stand-in holds its place** (`shared/DialogFallback`: Find and Settings). A null
+fallback left no modal on screen, so Escape over the map view closed the map (Find then opened over This week), and
+Settings ignored Escape. The stand-in is a named modal dialog that cancels on Escape (not when stacked, where it also
+drops `aria-modal`); it takes no focus, so the real dialog still records the opener, and a press on its scrim does
+nothing, because the second click of a double-click would cancel the dialog. The caller owns Back. `AreaSheet`,
+`LocationFourDaySheet` and the Ask sheet still have null fallbacks. Pinned by `shared/DialogFallback.test.jsx`,
+`shellFindPending.test.jsx`, `SettingsDialogHostPending.test.jsx` and `smoke/find.spec.js`.
+
 Tests: `backDialogsPlan.test.jsx` (the shell, over the fake history) and `smoke/back.spec.js` (the Plan surfaces). See "Back
 (dialog history)" in `dev-and-testing.md`.
 
