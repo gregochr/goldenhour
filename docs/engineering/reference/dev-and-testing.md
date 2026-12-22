@@ -614,6 +614,62 @@ Exit `0` is the gate; the grep is only for reading the detail. Use the `!**/inte
 
 **Backend changed-lines check.** On `pull_request` runs the backend job also runs `diff-cover` (pinned `10.0.0`) over `backend/target/site/jacoco/jacoco.xml` against the PR's base branch and fails when under 90% of the lines the PR adds or changes under `backend/src/main` are covered; it needs `fetch-depth: 0` on the checkout and a `git fetch` of the base ref, like the frontend step. JaCoCo's `sourcefile` paths are package-relative (`com/gregochr/.../Foo.java`), so `--src-roots backend/src/main/java` is required to map them onto the diff's `backend/src/main/java/...` paths, and it must run from the repo root. ⚠️ Without `--src-roots` nothing matches, diff-cover prints "No lines with coverage information in this diff" and exits 0 (proved locally), so a green run on a PR that changes `src/main` must show real percentages in the job summary. Tests, resources and a PR with no `src/main` change are absent from the report and pass. Line coverage only. Locally, after the `verify` command above (the per-class gate may fail it; the XML is written at the `test` phase either way): `pip install diff-cover==10.0.0` then, from the repo root, `diff-cover backend/target/site/jacoco/jacoco.xml --src-roots backend/src/main/java --compare-branch=origin/main --fail-under=90`. The diff covers committed, staged and unstaged changes.
 
+### The build lock: one heavy build at a time per machine
+
+Several agents build in worktrees of this repository on one box, and parallel full builds can bring it down.
+`scripts/with-build-lock.py CMD [ARGS...]` (Python 3.9 or later, standard library only) runs `CMD` while holding an
+`flock` on `~/.cache/goldenhour/build.lock` (directory override: `GOLDENHOUR_BUILD_LOCK_DIR`), so every session and
+worktree of one user on one machine queues for the same lock. It is a convention, not an enforcement: a command run
+without the prefix ignores it.
+
+**Wrap the heavy commands only:** `clean verify`, `npm run test:coverage`, the E2E smoke and the `-Plocal-dev`
+package. Not `compile`, a single test class, Checkstyle, lint, `dup` or `npm run build`. CI workflows and
+`release.sh` do not use it.
+
+```bash
+# from backend/
+python3 -I ../scripts/with-build-lock.py ./mvnw clean verify --batch-mode --no-transfer-progress \
+  -Dtest='!**/integration/**' -DfailIfNoSpecifiedTests=false >/tmp/v.log 2>&1; echo "exit: $?"
+python3 -I ../scripts/with-build-lock.py ./mvnw -Plocal-dev -Dmaven.test.skip=true package >/tmp/p.log 2>&1; echo "exit: $?"
+
+# from frontend/
+python3 -I ../scripts/with-build-lock.py npm run test:coverage
+python3 -I ../scripts/with-build-lock.py npm run test:e2e:smoke
+```
+
+**Exit 75 means "not run, the machine is busy": retry in a new call.** It is neither a pass nor a fail, so never
+report it as either. The last line the wrapper writes to stderr says so; with output redirected, that line is at the
+end of the log. Any other exit status is the command's own (128+n if signal n killed it; 126 or 127 if it could not
+be started).
+
+**Waiting.** A busy wrapper says at once who holds the lock (pid, start time, directory, command), repeats that
+every 60 s, and prints the time waited when it gets the lock. It gives up after `--max-wait` seconds (default 90,
+`0` = try once), which leaves most of a 600 s foreground command limit for the build itself. To queue for longer,
+run the call in the background and say how long:
+
+```bash
+python3 -I ../scripts/with-build-lock.py --max-wait 3600 ./mvnw clean verify ...   # with run_in_background
+```
+
+This is the exception to "run Maven in the foreground": use it when the machine stays busy across retries.
+
+**Behaviour and limits.**
+
+- The kernel frees an `flock` when its holders die, so there is no stale lock to delete. Deleting the lock file
+  while a build holds it lets a second build start.
+- The command inherits the lock: if the wrapper is `SIGKILL`ed, the orphaned build keeps holding it until it ends.
+  Once the command itself exits, the wrapper unlocks, so a daemon it left behind does not keep the lock, and any
+  work such a process still does is not covered.
+- A wrapped command that calls the wrapper again runs straight through (`GOLDENHOUR_BUILD_LOCK_HELD=1`). A
+  long-lived process started from a wrapped command inherits that variable and so skips the lock.
+- It fails open: if the lock file cannot be created or locked (read-only home, sandbox, a filesystem without
+  locks) it warns and runs the command unlocked.
+- Users with different home directories, containers and other machines do not share a lock.
+- SIGTERM, SIGINT and SIGHUP are forwarded to the direct child, which shares the wrapper's process group, so a
+  signal sent to the whole group (Ctrl-C) reaches the child twice.
+- Tested on Linux only (`scripts/test/with-build-lock.test.sh`, in CI's "Shell — script tests" job); it has not
+  been run on macOS.
+
 ### Code-metrics budget (Checkstyle)
 
 Plan: `docs/engineering/code-quality-plan.md` §2.2 to §2.3. `backend/checkstyle.xml` stays the hard gate. A second config, `backend/checkstyle-metrics.xml`, counts size and complexity debt in `src/main` as **warnings**: `FileLength` 500, `MethodLength` 60 (blank lines not counted), `CyclomaticComplexity` 12, `ClassFanOutComplexity` 25, `NPathComplexity` 200, and `ParameterNumber` 7 on **methods only** (counted on constructors it is about 200, nearly all DTOs and records). It has no suppression filters, so `@SuppressWarnings("checkstyle:...")` and `CHECKSTYLE:OFF` do nothing.

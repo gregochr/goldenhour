@@ -1133,6 +1133,10 @@ function reachFields(k) {
 function tailFields(k) {
   const { win, es, scoped, served } = k;
   return {
+    // The served `earlyPromise` from the record the card's word comes from: the tier window while a scoped headline
+    // is worn, else the origin's region, else the served window (the server set it from the region its verdict came
+    // from). A lookup: never a region chosen here, and never re-derived from the sample flags.
+    earlyPromise: (scoped ?? k.scopedRegion ?? win)?.earlyPromise === true,
     tide: win?.tide ?? null,
     allBadges: win?.badges || [],
     pick: scoped ? (k.input.picksLocked ? null : cardPick(scoped.pick, es)) : served.pick,
