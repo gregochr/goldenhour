@@ -119,7 +119,7 @@ const WRAP_MAX_WIDTH = '1080px';
  * notice is being unable to see whether the backend is up.
  *
  * <p>So it returns as {@code healthPill}, a NODE the caller supplies, on the same idiom as
- * {@code operationsPane}: {@code App} holds {@code isAdmin} and withholds the node, so a pilot user
+ * {@code operationsPane}: {@code AppMain} holds {@code isAdmin} and withholds the node, so a pilot user
  * still sees no pill and no role and no isAdmin crosses this boundary; derived booleans such as reachLocked and isPro are allowed (plan §5c). The unconditional
  * pill the design draws is still not what ships — the design has no roles in it.
  *
@@ -499,7 +499,7 @@ export default function WindowFirstShell({
   /**
    * Takes every dialog this shell owns down when `App`'s settings dialog opens — by whichever route.
    *
-   * <p>⚠️ {@code UserSettingsModal} is a SIBLING of this shell in `App`: it is not a `Modal` rendered
+   * <p>⚠️ {@code UserSettingsModal} is a SIBLING of this shell in `AppOverlays`: it is not a `Modal` rendered
    * here, {@code stackedOverLayer} cannot see it, and it takes no {@code stacked} opt-in. So it cannot
    * be ordered against a dialog of ours — it can only arrive with none of ours up, or two elements
    * claim {@code aria-modal="true"} and the lower one's Escape listener, still armed, closes the
@@ -1384,7 +1384,7 @@ export default function WindowFirstShell({
    * <p>Guarded the way the search shortcut was, because the reasons did not change: a bare global
    * {@code /} listener is a well-known way to make a page hostile. It is ignored while the reader is in
    * a field (input, textarea, select, or anything {@code contenteditable} — the settings modal is a
-   * sibling in {@code App}); when a modifier is held, so browser and OS shortcuts are untouched (Shift
+   * sibling in {@code AppOverlays}); when a modifier is held, so browser and OS shortcuts are untouched (Shift
    * is NOT refused: on a German layout {@code /} is Shift+7); and while anything is over the shell —
    * any of its own dialogs, the sheets included, search, settings, a dialog this shell does not
    * own, or a dead backend. {@code askKeyRefused} is every one of the shell's own PLUS the lock (a LITE reader's
@@ -1402,7 +1402,7 @@ export default function WindowFirstShell({
       if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
       if (askKeyRefused) return;
       // ⚠️ A dialog this shell does not own still refuses, which is a DIFFERENT question from the flag
-      // above: `UserSettingsModal` and the postcode prompt are siblings of the shell in `App`, invisible to
+      // above: `UserSettingsModal` and the postcode prompt are siblings of the shell (`AppOverlays`), invisible to
       // its state. Containment answers it — see `foreignDialogOpen`.
       if (foreignDialogOpen(shellRef.current)) return;
       const el = event.target;

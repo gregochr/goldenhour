@@ -20,7 +20,7 @@ function ViewFallback() {
 
 /**
  * The map pane's element, for the shell's {@code mapPane} prop (shell-app-split-plan.md, step A9). A builder rather
- * than a component, so the shell still sees an element (or the {@code null} {@code App} passes while there is nothing
+ * than a component, so the shell still sees an element (or the {@code null} {@code AppMain} passes while there is nothing
  * to map): it decides on {@code mapPane != null}, and a component in that slot would never be null. Built on every
  * render it is called from, exactly as the inline element was; nothing here is memoised.
  *

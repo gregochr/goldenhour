@@ -9,7 +9,7 @@ import { lazy } from 'react';
 /**
  * The heat strip, behind a lazy boundary for chunk hygiene.
  *
- * <p>{@code App} imports this shell STATICALLY (unlike `MapView`, `WindowFirstMapPane`,
+ * <p>{@code AppMain} imports this shell STATICALLY (unlike `MapView`, `WindowFirstMapPane`,
  * and `ManageView`, which are all `lazy()`), so a static import here would put the
  * strip — and through it `heatField.js`'s `d3-geo` and `topojson-client` — in the entry chunk for
  * every reader. Measured: a 24.14 KB / 9.19 KB-gzip `geo` chunk, fetched render-blocking on first

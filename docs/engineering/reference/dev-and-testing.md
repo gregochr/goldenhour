@@ -341,7 +341,7 @@ prints the hygiene findings below instead of failing on them, which is how to di
   local profile does not run), so no scheduled job registers. A spec asserts `GET /api/admin/scheduler/jobs` is empty, so a
   future seeder that adds rows fails loudly (the seeder never writes `scheduler_job_config` or `model_selection`).
   `photocast.ask.seed-local-fixture` stays off: it triggers a briefing build.
-- **The Map tab appears late.** `App.jsx` offers it only once a forecast (or a real aurora alert) exists, so the tab bar
+- **The Map tab appears late.** `AppMain.jsx` offers it only once a forecast (or a real aurora alert) exists, so the tab bar
   has three tabs for a moment after login. Every spec waits for the Map tab before reading the bar.
 - **Ask** renders its box and the allowance line. A typed question returns 503 `TYPED_UNAVAILABLE` from the stub, which the
   dock renders gracefully but which is a console error, so the spec sends none.

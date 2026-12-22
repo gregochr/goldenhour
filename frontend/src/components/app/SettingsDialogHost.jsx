@@ -12,7 +12,7 @@ const UserSettingsModal = lazy(loadSettingsModal);
 
 /**
  * The settings dialog's mount: the lazy dialog behind its Suspense fallback and chunk-failure boundary
- * (shell-app-split-plan.md, step A6). `App` renders it only while {@code settingsOpen}, so a mount is one opening
+ * (shell-app-split-plan.md, step A6). `AppOverlays` renders it only while {@code settingsOpen}, so a mount is one opening
  * of the dialog and its chunk fetch is the first one.
  *
  * @param {object} props the component props
