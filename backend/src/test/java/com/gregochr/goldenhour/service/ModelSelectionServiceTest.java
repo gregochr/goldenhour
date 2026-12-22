@@ -348,7 +348,7 @@ class ModelSelectionServiceTest {
         assertThat(ModelSelectionService.allowedModels(RunType.ASK_READY))
                 .isEqualTo(ModelSelectionService.allowedModels(RunType.ASK));
         List<EvaluationModel> production = List.of(EvaluationModel.HAIKU, EvaluationModel.HAIKU_55,
-                EvaluationModel.SONNET, EvaluationModel.SONNET_55, EvaluationModel.OPUS);
+                EvaluationModel.SONNET, EvaluationModel.SONNET_55, EvaluationModel.SONNET_56, EvaluationModel.OPUS);
         assertThat(ModelSelectionService.allowedModels(RunType.BATCH_NEAR_TERM)).isEqualTo(production);
         assertThat(ModelSelectionService.allowedModels(RunType.BRIEFING_BEST_BET)).isEqualTo(production);
         for (RunType runType : RunType.values()) {

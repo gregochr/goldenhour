@@ -236,6 +236,32 @@ class BatchResultProcessorAuroraOrderTest {
     }
 
     @Test
+    @DisplayName("schema enforcement failure: costs, logs a reply_unreadable row, then fails the batch")
+    void schemaEnforcementFailed_logsUnreadableRowThenFailsBatch() {
+        stubStream(rejected("au-MODERATE-2026-04-07", StopReason.SCHEMA_ENFORCEMENT_FAILED));
+        when(costCalculator.calculateCostMicroDollars(
+                EvaluationModel.SONNET_55, new TokenUsage(700, 123, 300, 40, 0), true))
+                .thenReturn(1_234_567L);
+
+        processor.processResults(batch);
+
+        InOrder order = inOrder(costCalculator, jobRunService, batchRepository);
+        order.verify(costCalculator).calculateCostMicroDollars(
+                EvaluationModel.SONNET_55, new TokenUsage(700, 123, 300, 40, 0), true);
+        order.verify(jobRunService).logBatchResult(
+                JOB_RUN_ID, BATCH_ID, "au-MODERATE-2026-04-07",
+                CallOutcome.failed("Claude's aurora response did not match the requested output schema "
+                        + "(stop_reason=schema_enforcement_failed)", "reply_unreadable"),
+                ModelUsage.batch(EvaluationModel.SONNET_55, new TokenUsage(700, 123, 300, 40, 0),
+                        CacheDiagnostics.EMPTY),
+                TargetEvent.NONE, null);
+        order.verify(batchRepository).save(batch);
+        order.verify(jobRunService).completeBatchRun(JOB_RUN_ID, 0, 1, 1_234_567L);
+        verifyNoMoreInteractions(auroraResultHandler, costCalculator, batchRepository, jobRunService);
+        assertThat(logs()).contains("WARN Aurora batch: schema enforcement failed for 'au-MODERATE-2026-04-07'");
+    }
+
+    @Test
     @DisplayName("handler failure: handler, then cost, then save, then completion with the cost")
     void handlerFailure_runsHandlerThenCostThenSaveThenCompletion() {
         stubStream(succeeded("au-STRONG-2026-04-07", "[]", "claude-sonnet-4-6", 500, 200, 0, 1000));

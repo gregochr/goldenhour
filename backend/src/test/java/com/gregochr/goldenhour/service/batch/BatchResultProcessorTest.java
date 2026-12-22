@@ -450,6 +450,40 @@ class BatchResultProcessorTest {
     }
 
     @Test
+    @DisplayName("FORECAST: schema_enforcement_failed → handler not called, no cache write, "
+            + "a billed reply_unreadable row")
+    void forecast_schemaEnforcementFailed_logsInlineFailureAndDoesNotPersist() {
+        stubBatchService();
+        ForecastBatchEntity batch = buildBatchWithJobRun(BatchType.FORECAST, "msgbatch_fail", 1, 55L);
+
+        MessageBatchIndividualResponse response = succeededResponseWithStopReason(
+                "fc-42-2026-04-07-SUNRISE", StopReason.SCHEMA_ENFORCEMENT_FAILED);
+        @SuppressWarnings("unchecked")
+        StreamResponse<MessageBatchIndividualResponse> streamResp = mock(StreamResponse.class);
+        when(streamResp.stream()).thenReturn(Stream.of(response));
+        when(batchService.resultsStreaming("msgbatch_fail")).thenReturn(streamResp);
+
+        processor.processResults(batch);
+
+        verify(forecastResultHandler, never()).parseBatchResponse(any(), any(), any(), any());
+        verify(forecastResultHandler, never()).mergeCacheKey(any(), any());
+        verify(jobRunService).logBatchResult(
+                eq(55L), eq("msgbatch_fail"), eq("fc-42-2026-04-07-SUNRISE"),
+                eq(new CallOutcome(false, "Claude's response did not match the requested output schema "
+                        + "(stop_reason=schema_enforcement_failed)", "reply_unreadable")),
+                eq(ModelUsage.batch(EvaluationModel.SONNET_55, new TokenUsage(700, 123, 300, 40, 0),
+                        CacheDiagnostics.EMPTY)),
+                eq(TargetEvent.NONE), eq(null));
+
+        ArgumentCaptor<ForecastBatchEntity> captor =
+                ArgumentCaptor.forClass(ForecastBatchEntity.class);
+        verify(batchRepository).save(captor.capture());
+        assertThat(captor.getValue().getErroredCount()).isEqualTo(1);
+        assertThat(captor.getValue().getSucceededCount()).isZero();
+        assertThat(captor.getValue().getStatus()).isEqualTo(BatchStatus.FAILED);
+    }
+
+    @Test
     @DisplayName("FORECAST: refusal (stop_reason=refusal) → handler not called, REFUSAL logged as errored")
     void forecast_refusal_logsInlineFailureAndDoesNotPersist() {
         stubBatchService();
@@ -928,6 +962,15 @@ class BatchResultProcessorTest {
     void resolveEvaluationModel_sharedHaiku55Id_isThinkingOff() {
         assertThat(BatchResultProcessor.resolveEvaluationModel("claude-haiku-5-5"))
                 .isEqualTo(EvaluationModel.HAIKU_55);
+    }
+
+    @Test
+    @DisplayName("resolveEvaluationModel tells Sonnet 5.6 from Sonnet 5.5")
+    void resolveEvaluationModel_sonnet55And56() {
+        assertThat(BatchResultProcessor.resolveEvaluationModel("claude-sonnet-5-6"))
+                .isEqualTo(EvaluationModel.SONNET_56);
+        assertThat(BatchResultProcessor.resolveEvaluationModel("claude-sonnet-5-5"))
+                .isEqualTo(EvaluationModel.SONNET_55);
     }
 
     @Test

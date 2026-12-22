@@ -20,8 +20,9 @@ import java.math.RoundingMode;
  * and a bad value is caught the day it is written, not the day the consumer ships.
  *
  * <p>The model is not a property: it is the {@code ASK} and {@code ASK_READY} {@code model_selection} rows
- * (Operations, Run Config), restricted by {@code ModelSelectionService#allowedModels}. Sonnet 5.5 is not
- * allowed because it cannot disable thinking, which breaks the token and time budgets below.
+ * (Operations, Run Config), restricted by {@code ModelSelectionService#allowedModels}. Sonnet 5.5 and
+ * Sonnet 5.6 are not allowed because they cannot disable thinking, which breaks the token and time budgets
+ * below.
  */
 @Component
 @ConfigurationProperties(prefix = "photocast.ask")

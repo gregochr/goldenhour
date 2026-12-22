@@ -42,6 +42,7 @@ export const RUNS_OPTIONS = [1, 3, 8];
  */
 export const MODEL_COLOURS = {
   SONNET_55: 'var(--color-model-sonnet-55)',
+  SONNET_56: 'var(--color-model-sonnet-56)',
   HAIKU: 'var(--color-model-haiku)',
   HAIKU_55: 'var(--color-model-haiku-55)',
   HAIKU_55_T: 'var(--color-model-haiku-55-t)',
@@ -57,6 +58,7 @@ export const FALLBACK_COLOUR = 'var(--color-model-other)';
 /** Swatch backgrounds, whole literal class strings (token utilities) so Tailwind can see them. */
 export const SWATCH_CLASS = {
   SONNET_55: 'bg-model-sonnet-55',
+  SONNET_56: 'bg-model-sonnet-56',
   HAIKU: 'bg-model-haiku',
   HAIKU_55: 'bg-model-haiku-55',
   HAIKU_55_T: 'bg-model-haiku-55-t',

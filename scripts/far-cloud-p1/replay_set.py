@@ -39,9 +39,10 @@ PINNED_TRAINING_IDS = {
 }
 
 # Approximate USD per million tokens, from backend/src/main/resources/application-example.yml
-# (cost.sonnet55-*, cost.sonnet-*, cost.haiku-*). Standard (not batch) prices, no cache discount.
+# (cost.sonnet55-*, shared by Sonnet 5.6; cost.sonnet-*; cost.haiku-*). Standard (not batch) prices, no cache discount.
 PRICES = {
     "SONNET_55": (2.00, 10.00),
+    "SONNET_56": (2.00, 10.00),
     "SONNET": (3.00, 15.00),
     "HAIKU": (1.00, 5.00),
 }

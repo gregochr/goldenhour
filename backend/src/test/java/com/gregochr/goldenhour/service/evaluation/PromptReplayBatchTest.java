@@ -492,7 +492,7 @@ class PromptReplayBatchTest {
     }
 
     @Test
-    @DisplayName("every model other than Sonnet 5.5 reads its cache at a tenth of its input price")
+    @DisplayName("every model outside the Sonnet 5.5 price tier reads its cache at a tenth of its input price")
     void cost_cacheReadMultipleOfTheOtherModels() {
         TokenUsage reads = new TokenUsage(0, 0, 0, 1_000_000);
 
@@ -502,6 +502,10 @@ class PromptReplayBatchTest {
                 .isEqualTo(0.10, org.assertj.core.data.Offset.offset(1e-9));
         assertThat(PromptReplayBatch.cost(EvaluationModel.HAIKU_55_T, reads, false))
                 .isEqualTo(0.01, org.assertj.core.data.Offset.offset(1e-9));
+        assertThat(PromptReplayBatch.cost(EvaluationModel.SONNET_56, reads, false))
+                .isEqualTo(0.10, org.assertj.core.data.Offset.offset(1e-9));
+        assertThat(PromptReplayBatch.price(EvaluationModel.SONNET_56))
+                .isEqualTo(new PromptReplayBatch.Price(2.00, 10.00));
     }
 
     // ------------------------------------------------------------------------------------------

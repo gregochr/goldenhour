@@ -202,6 +202,7 @@
      (`bg-model-*`) read these, so the oklch values are written once, here. `model-other` is the fallback for a
      model with no entry. Static, so they survive when only a JS string names them. */
   --color-model-sonnet-55: oklch(0.74 0.14 340);
+  --color-model-sonnet-56: oklch(0.86 0.17 118);
   --color-model-haiku: oklch(0.72 0.11 250);
   --color-model-haiku-55: oklch(0.8 0.1 200);
   --color-model-haiku-55-t: oklch(0.7 0.16 25);
@@ -496,6 +497,7 @@
   --color-wx-wind: #4085D7;
   --color-wx-rain: #088DBF;
   --color-model-sonnet-55: oklch(0.63 0.14 340);
+  --color-model-sonnet-56: oklch(0.58 0.13 118);
   --color-model-haiku: oklch(0.61 0.11 250);
   --color-model-haiku-55: oklch(0.6 0.1 200);
   --color-model-haiku-55-t: oklch(0.58 0.16 25);
@@ -653,6 +655,7 @@
   --color-wx-wind: #60A5FA;
   --color-wx-rain: #38BDF8;
   --color-model-sonnet-55: oklch(0.74 0.14 340);
+  --color-model-sonnet-56: oklch(0.86 0.17 118);
   --color-model-haiku: oklch(0.72 0.11 250);
   --color-model-haiku-55: oklch(0.8 0.1 200);
   --color-model-haiku-55-t: oklch(0.7 0.16 25);

@@ -35,6 +35,7 @@ final class ModelRequestAssertions {
             EvaluationModel.HAIKU, "claude-haiku-4-5-20251001",
             EvaluationModel.SONNET, "claude-sonnet-4-6",
             EvaluationModel.SONNET_55, "claude-sonnet-5-5",
+            EvaluationModel.SONNET_56, "claude-sonnet-5-6",
             EvaluationModel.HAIKU_55, "claude-haiku-5-5",
             EvaluationModel.HAIKU_55_T, "claude-haiku-5-5");
 
@@ -46,7 +47,7 @@ final class ModelRequestAssertions {
 
     /**
      * Asserts a message request: model id, token ceiling, effort and the absence of every
-     * parameter the 5.5 models reject. For the 5.5 models the output config carries effort LOW, MEDIUM
+     * parameter the 5.5 and 5.6 models reject. For those models the output config carries effort LOW, MEDIUM
      * for {@code HAIKU_55_T} (and the given format when there is one); for any other model there is no
      * effort, and the output
      * config is exactly the format (or absent when there is none).
@@ -84,7 +85,8 @@ final class ModelRequestAssertions {
 
     private static void assertOutputConfig(Optional<OutputConfig> actual, EvaluationModel model,
             Optional<JsonOutputFormat> expectedFormat) {
-        if (model == EvaluationModel.SONNET_55 || model == EvaluationModel.HAIKU_55
+        if (model == EvaluationModel.SONNET_55 || model == EvaluationModel.SONNET_56
+                || model == EvaluationModel.HAIKU_55
                 || model == EvaluationModel.HAIKU_55_T) {
             assertThat(actual).isPresent();
             assertThat(actual.get().effort()).contains(model == EvaluationModel.HAIKU_55_T

@@ -134,8 +134,8 @@ final class AuroraBatchPass {
     }
 
     /**
-     * Records the message's text, model, diagnostics and usage, then rejects a refused or
-     * truncated answer.
+     * Records the message's text, model, diagnostics and usage, then rejects a refused,
+     * truncated or schema-mismatched answer.
      *
      * @return false when the response was rejected and the batch failed
      */
@@ -150,11 +150,12 @@ final class AuroraBatchPass {
                 + "cacheCreate={}", customId, tokens.inputTokens(), tokens.outputTokens(),
                 tokens.cacheReadInputTokens(), tokens.cacheCreationInputTokens());
 
-        // A refused or truncated aurora answer was still billed, so its usage is
+        // A refused, truncated or schema-mismatched aurora answer was still billed, so its usage is
         // costed on the batch and logged on a failed row before the batch is
         // failed. A truncated array must never reach the parser, for any model.
         StopReason stop = message.stopReason().orElse(null);
-        if (StopReason.REFUSAL.equals(stop) || StopReason.MAX_TOKENS.equals(stop)) {
+        if (StopReason.REFUSAL.equals(stop) || StopReason.MAX_TOKENS.equals(stop)
+                || StopReason.SCHEMA_ENFORCEMENT_FAILED.equals(stop)) {
             failRejectedResponse(message, stop);
             return false;
         }
@@ -209,20 +210,17 @@ final class AuroraBatchPass {
     }
 
     /**
-     * Fails the batch for a single response that was refused or cut off at max_tokens: logs a
-     * failed {@code api_call_log} row (error type {@link EvaluationFailure#TYPE_REFUSAL} or
-     * {@code truncation_error}) carrying the response's real usage, costs the batch, and marks
-     * it FAILED.
+     * Fails the batch for a single response that was refused, cut off at max_tokens, or did not
+     * match the output schema: logs a failed {@code api_call_log} row (error type
+     * {@link EvaluationFailure#TYPE_REFUSAL}, {@code truncation_error} or
+     * {@link EvaluationFailure#TYPE_REPLY_UNREADABLE}) carrying the response's real usage, costs the
+     * batch, and marks it FAILED.
      */
     private void failRejectedResponse(Message message, StopReason stop) {
-        boolean refusal = StopReason.REFUSAL.equals(stop);
-        String errorType = refusal ? EvaluationFailure.TYPE_REFUSAL : "truncation_error";
-        String reason = refusal
-                ? "Claude refused to interpret the aurora conditions (stop_reason=refusal)"
-                : "Claude's aurora response was truncated at the max_tokens limit "
-                        + "(stop_reason=max_tokens)";
-        BatchResultProcessor.LOG.warn("Aurora batch: {} for '{}'",
-                refusal ? "Claude refused" : "response truncated", customId);
+        Rejection rejection = Rejection.of(stop);
+        String errorType = rejection.errorType();
+        String reason = rejection.reason();
+        BatchResultProcessor.LOG.warn("Aurora batch: {} for '{}'", rejection.logText(), customId);
         persistUsage();
         // A null jobRunId skips the row silently here: that drop is announced by the per-batch
         // WARN at the top of run().
@@ -242,6 +240,28 @@ final class AuroraBatchPass {
         } catch (Exception e) {
             BatchResultProcessor.LOG.warn("Aurora batch: failed to persist api_call_log for customId={}: {}",
                     customId, e.getMessage());
+        }
+    }
+
+    /** How each rejected stop reason is logged and stored. */
+    private record Rejection(String errorType, String reason, String logText) {
+
+        private static Rejection of(StopReason stop) {
+            if (StopReason.REFUSAL.equals(stop)) {
+                return new Rejection(EvaluationFailure.TYPE_REFUSAL,
+                        "Claude refused to interpret the aurora conditions (stop_reason=refusal)",
+                        "Claude refused");
+            }
+            if (StopReason.SCHEMA_ENFORCEMENT_FAILED.equals(stop)) {
+                return new Rejection(EvaluationFailure.TYPE_REPLY_UNREADABLE,
+                        "Claude's aurora response did not match the requested output schema "
+                                + "(stop_reason=schema_enforcement_failed)",
+                        "schema enforcement failed");
+            }
+            return new Rejection("truncation_error",
+                    "Claude's aurora response was truncated at the max_tokens limit "
+                            + "(stop_reason=max_tokens)",
+                    "response truncated");
         }
     }
 }

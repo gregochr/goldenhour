@@ -196,6 +196,22 @@ class SkyRatingEvalBatchClientTest {
     }
 
     @Test
+    @DisplayName("a schema_enforcement_failed reply is a billed failure, never scored")
+    void collectResultsSchemaEnforcementFailedIsFailure() {
+        ClaudeBatchOutcome outcome =
+                collectWithStopReason(StopReason.SCHEMA_ENFORCEMENT_FAILED, "{\"rating\":4}").get(0);
+
+        assertThat(outcome.succeeded()).isFalse();
+        assertThat(outcome.status()).isEqualTo("SCHEMA_ENFORCEMENT_FAILED");
+        assertThat(outcome.errorType()).isEqualTo("reply_unreadable");
+        assertThat(outcome.errorMessage()).isEqualTo(
+                "Claude's response did not match the requested output schema "
+                        + "(stop_reason=schema_enforcement_failed)");
+        assertThat(outcome.rawText()).isNull();
+        assertThat(outcome.tokenUsage()).isEqualTo(new TokenUsage(900, 120, 300, 40, 0));
+    }
+
+    @Test
     @DisplayName("a billed reply with no text block keeps its usage")
     void collectResultsNoTextKeepsUsage() {
         MessageBatchIndividualResponse response = mock(MessageBatchIndividualResponse.class);
