@@ -1,6 +1,6 @@
 ### Fixed — intermittent failures in the focus tests, and one test that could not fail
 
-All three were faults in the tests, not the app.
+All of these were faults in the tests, not the app.
 
 Two tests for the settings dialog's focus sometimes failed in CI. An earlier block in the same file faked
 `setTimeout`, and jsdom could lose the timer that runs animation frames when the real timers came back, so no later
