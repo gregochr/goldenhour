@@ -135,6 +135,8 @@ const EMPTY_THREAD = [];
  *           until one is made): the map's window follow and camera key on it
  * @property {number} latestSelectionNonce the newest choice nonce still reachable, readable while a follow-up is in
  *           flight (the settled conversation's): the shell measures it against the map's doors
+ * @property {number} latestAnswerId the newest answer that has landed (0 for none), readable the same way: the
+ *           shell records it at each map door, so the camera leaves an answer older than the press unfitted
  * @property {boolean} selectionCallout whether that choice asked for the pick's callout (a phone chip
  *           did; a card, and {@code openPlan}, never do) — it rides the nonce, so a later choice can
  *           never inherit it
@@ -205,6 +207,7 @@ const AskContext = createContext({
   selectedPick: null,
   selectionNonce: 0,
   latestSelectionNonce: 0,
+  latestAnswerId: 0,
   selectionCallout: false,
   mapContext: null,
   planPick: null,
@@ -490,6 +493,7 @@ export function AskProvider({ children }) {
     selectedPick,
     selectionNonce: conv.selectionNonce,
     latestSelectionNonce: conv.settled?.selectionNonce ?? conv.selectionNonce,
+    latestAnswerId: (conv.settled ?? conv).answer?.id ?? 0,
     selectionCallout: conv.selectionCallout,
     mapContext,
     planPick,

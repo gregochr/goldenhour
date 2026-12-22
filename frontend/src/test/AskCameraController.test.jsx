@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { StrictMode } from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
@@ -915,5 +915,31 @@ describe('a frame with no box', () => {
 
     expect(fit).not.toHaveBeenCalled();
     expect(invalidate).not.toHaveBeenCalled();
+  });
+});
+
+// A night pick joins no card until the night is fetched, so its answer can reach the camera after a later door.
+describe('an answer whose picks arrive after a later door', () => {
+  it.each([
+    ['had landed when the door was pressed, and is not fitted', 5, 0],
+    ['landed after the door, and is fitted', 12, 1],
+  ])('%s', (_label, answerId, fits) => {
+    const flyToBounds = vi.spyOn(testMap, 'flyToBounds');
+    const { rerender } = render(controller({ answerId, points: [], overtakenAnswerId: 9 }));
+
+    rerender(controller({ answerId, overtakenAnswerId: 9 }));
+
+    expect(flyToBounds).toHaveBeenCalledTimes(fits);
+  });
+});
+
+describe('under StrictMode, which runs the mount effects twice', () => {
+  it('keeps the fit made at mount, so a change of inset still applies it again', () => {
+    const { rerender } = render(<StrictMode>{controller({ inset: { right: 0 } })}</StrictMode>);
+    const fitBounds = vi.spyOn(testMap, 'fitBounds');
+
+    rerender(<StrictMode>{controller({ inset: { right: 200 } })}</StrictMode>);
+
+    expect(fitBounds).toHaveBeenCalledTimes(1);
   });
 });

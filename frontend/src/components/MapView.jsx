@@ -6039,6 +6039,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               askSelection,
               askInset,
               stampAskMove,
+              doorNonce: planHandoff?.nonce ?? null,
+              overtakenAnswerId: mapScreen?.askOvertakenAnswer,
             }}
             chrome={{
               setZoom,
