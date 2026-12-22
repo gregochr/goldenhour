@@ -555,9 +555,13 @@ describe('a far-ahead tide run merged into another event (no tide days served ye
     expect(entryMatchesWatch('king-tide:2027-03-22', far)).toBe(false);
   });
 
-  it('marks one entry only, and nothing once the watch is taken away', () => {
-    const other = { ...far, id: 'spring-tide:2027-04-05:2027-04-06', startDate: '2027-04-05', endDate: '2027-04-06' };
-    expect(watchedKeysFor([{ key }], other, [far, other])).toEqual([]);
-    expect(watchedKeysFor([], far, [far, other])).toEqual([]);
+  it('is still the watch when the run is reclassified king, but not a day off (no drift without days)', () => {
+    expect(entryMatchesWatch('king-tide:2027-03-21', far)).toBe(true);
+    expect(entryMatchesWatch('spring-tide:2027-03-22', far)).toBe(false);
+    expect(entryMatchesWatch('king-tide:2027-03-20', far)).toBe(false);
+  });
+
+  it('stops counting once its date has passed', () => {
+    expect(watchedStillToCome({ dates: [{ key }], entries: [far], todayStr: '2027-04-01' })).toBe(0);
   });
 });
