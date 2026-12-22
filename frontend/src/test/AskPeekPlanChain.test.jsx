@@ -482,6 +482,17 @@ describe('Show in This week, from the tablet’s Ask sheet over the map view, th
     expect(fakeMap.flyToBoundsCalls).toHaveLength(0);
   });
 
+  // A choice still waiting here would be applied by the next opening, over the window its door asked for.
+  it('applies the “Plan this” window as the view closes, holding nothing for the next opening', async () => {
+    const ready = readyResponse();
+    ready.questions[0].answer.picks = [pick({ date: TOMORROW, targetType: 'SUNRISE', windowId: `${TOMORROW}_sunrise` })];
+    getReady.mockResolvedValue(ready);
+
+    await showInThisWeek();
+
+    expect(screen.getByTestId('map-screen-title')).toHaveTextContent(/sunrise/i);
+  });
+
   it('leaves the next opening to the door, with no fit held over', async () => {
     await showInThisWeek();
     await paneBox(0, 0);

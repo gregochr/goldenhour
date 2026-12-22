@@ -75,14 +75,4 @@ test.describe('Ask PhotoCast’s sheet over the map view (tablet)', () => {
     await expect(page.getByTestId('map-callout-head')).toContainText(pick.locationName);
   });
 
-  test('a sunrise card opened afterwards opens on its sunrise', async ({ page }) => {
-    await showInThisWeek(page);
-    await page.keyboard.press('Escape');
-    await expect(page.getByTestId('location-sheet')).toHaveCount(0);
-
-    const sunrise = page.getByRole('button', { name: /^Open .*sunrise on the map/ });
-    await page.getByTestId('wf-heat-card').filter({ visible: true }).filter({ has: sunrise }).last().click();
-
-    await expect(page.getByTestId('map-screen-title')).toContainText('sunrise');
-  });
 });
