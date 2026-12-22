@@ -224,7 +224,7 @@ Settings ignored Escape. The stand-in is a named modal dialog that cancels on Es
 drops `aria-modal`); it takes no focus, so the real dialog still records the opener, and a press on its scrim does
 nothing, because the second click of a double-click would cancel the dialog. The caller owns Back. `AreaSheet`,
 `LocationFourDaySheet` and the Ask sheet still have null fallbacks. Pinned by `shared/DialogFallback.test.jsx`,
-`shellFindPending.test.jsx`, `SettingsDialogHostPending.test.jsx` and `smoke/find.spec.js`.
+`backDialogsPlanCold.test.jsx`, `SettingsDialogHostPending.test.jsx` and `smoke/find.spec.js`.
 
 Tests: `backDialogsPlan.test.jsx` (the shell, over the fake history) and `smoke/back.spec.js` (the Plan surfaces). See "Back
 (dialog history)" in `dev-and-testing.md`.
