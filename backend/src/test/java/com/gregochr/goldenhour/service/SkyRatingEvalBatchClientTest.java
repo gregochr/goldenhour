@@ -202,6 +202,7 @@ class SkyRatingEvalBatchClientTest {
                 collectWithStopReason(StopReason.SCHEMA_ENFORCEMENT_FAILED, "{\"rating\":4}").get(0);
 
         assertThat(outcome.succeeded()).isFalse();
+        assertThat(outcome.customId()).isEqualTo("e_7_0_1");
         assertThat(outcome.status()).isEqualTo("SCHEMA_ENFORCEMENT_FAILED");
         assertThat(outcome.errorType()).isEqualTo("reply_unreadable");
         assertThat(outcome.errorMessage()).isEqualTo(

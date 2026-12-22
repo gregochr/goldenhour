@@ -258,7 +258,17 @@ class BatchResultProcessorAuroraOrderTest {
         order.verify(batchRepository).save(batch);
         order.verify(jobRunService).completeBatchRun(JOB_RUN_ID, 0, 1, 1_234_567L);
         verifyNoMoreInteractions(auroraResultHandler, costCalculator, batchRepository, jobRunService);
-        assertThat(logs()).contains("WARN Aurora batch: schema enforcement failed for 'au-MODERATE-2026-04-07'");
+        assertThat(batch.getStatus()).isEqualTo(BatchStatus.FAILED);
+        assertThat(batch.getErrorMessage()).isEqualTo(
+                "Aurora batch request failed: Claude's aurora response did not match the requested "
+                        + "output schema (stop_reason=schema_enforcement_failed)");
+        assertThat(logs()).containsExactly(
+                "INFO Processing batch results: batchId=msgbatch_aurora, type=AURORA",
+                "INFO Batch token usage [au-MODERATE-2026-04-07]: input=700, output=123, cacheRead=40, "
+                        + "cacheCreate=300",
+                "WARN Aurora batch: schema enforcement failed for 'au-MODERATE-2026-04-07'",
+                "INFO Batch cost summary [msgbatch_aurora]: model=claude-sonnet-5-5, input=0k, output=0k, "
+                        + "cacheRead=0k, cacheCreate=0k, estimated cost=$1.234567 USD");
     }
 
     @Test

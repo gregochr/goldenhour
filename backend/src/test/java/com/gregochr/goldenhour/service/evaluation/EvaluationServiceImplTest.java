@@ -869,7 +869,7 @@ class EvaluationServiceImplTest {
     }
 
     @Test
-    @DisplayName("sync aurora request: literal model id, effort-only config for the 5.5 and 5.6 models, additive ceiling")
+    @DisplayName("sync aurora request: literal model id, effort-only config for 5.5 and 5.6 models, additive ceiling")
     void evaluateNow_auroraRequestShape_perModel() {
         for (EvaluationModel model : List.of(EvaluationModel.HAIKU, EvaluationModel.SONNET,
                 EvaluationModel.SONNET_55, EvaluationModel.HAIKU_55, EvaluationModel.HAIKU_55_T,
