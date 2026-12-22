@@ -191,6 +191,28 @@ The owner decided on 2026-12-22 that the bars below replace that rule for this m
 6. **On a pass**, `allowedModels` also offers the model for `BATCH_NEAR_TERM`, the ledger rule is rewritten, and the owner
    switches in Run Config after Far-Term has held for its week. Undo is the same setting.
 
+### Result, 2026-12-22: passed every bar
+
+2,166 prompts, all rated by both models; $6.46 before primers. Judged by `analyse_near_term.py`, committed before the run.
+
+| Question | Bar | Haiku 5.5 (thinking), run 1 | run 2 | Sonnet 5.5 against its stored self |
+|---|---|---|---|---|
+| Sky Eval in band | at least 99% | 175/176 (99.4%), both eval runs pooled | | 88/88 |
+| 2+ stars from fresh Sonnet | at most 1% | 10 (0.46%) | 7 (0.32%) | 2 (0.09%) |
+| Near-twin pairs 2+ apart, of 3,547 | at most 1% | 30 (0.85%) | 15 (0.42%) | fresh 19 (0.54%), stored 10 (0.28%) |
+| Mean against fresh Sonnet | within 0.15 | -0.031 | -0.012 | +0.009 |
+| No usable rating | under 1% | 0 | 0 | 0 |
+| Same stars as fresh Sonnet | none | 67.0% | 67.1% | 88.9% |
+
+- **A third of ratings would differ from Sonnet's, nearly all by one star.** Haiku matched itself on 80.6%, and was never 2+ apart.
+- **Coastal places are weaker** (486 prompts, no bar was set for them): mean -0.17 and -0.13, twins 2+ apart 1.06% and 0.80%.
+- **Five prompts were 2+ stars from Sonnet on both runs.** Redcar 12 Dec (1, 1 against 4) called the sky cloudless though the
+  antisolar side was overcast. Holy Island Causeway 20 Dec (2, 2 against 4) went against a `rate 4` label. Gordale Scar twice (4, 4
+  against 2) gave little weight to 92% to 99% low cloud overhead. Low Hauxley 23 Dec (4, 4 against 2, stored 3).
+- **The first two are not a pattern.** Of 205 `rate 4` labels Haiku gave a 4 to 99 and 104, Sonnet to 121. Of 32 skies clear overhead
+  and sunward with cloud behind, Haiku gave one a 1.
+- Cost was $0.000284 a call against $0.00241, so Near-Term would be about $4.50 a month against $34.44.
+
 ## Owner decisions
 
 1. Approve about $5 of API spend for the Phase 0 replay, plus two regression runs (cost not estimated here).
