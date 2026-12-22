@@ -1,3 +1,4 @@
+import { refuseHiddenFocus } from './refuseHiddenFocus.js';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
@@ -315,5 +316,26 @@ describe('the density budget a stood-down place label shares with the chips', ()
       stoodPlaces: [stoodPlace('Tynemouth')],
     });
     expect(stoods()).toHaveLength(1);
+  });
+});
+
+describe('a focused stood-down label that the selection moves', () => {
+  let restoreFocus;
+  beforeEach(() => { restoreFocus = refuseHiddenFocus(); });
+  afterEach(() => { restoreFocus(); });
+
+  it('keeps focus when its callout closes and it goes back to its place', async () => {
+    restoreMeasure = withMeasuredLabels(60, 14);
+    currentMap = makeMap();
+    const places = ['Alnwick', 'Bamburgh', 'Craster'].map((name, i) => stoodPlace(name, { lng: -2 + i }));
+    const { rerender } = await mount({ stoodPlaces: places, selectedName: 'Craster' });
+    const [label] = stoods();
+    act(() => { label.focus(); });
+
+    await act(async () => { rerender(<MapLabels spots={[]} stoodPlaces={places} />); });
+    await act(async () => { runFrames(); });
+
+    expect(stoods().indexOf(label)).toBe(2);
+    expect(document.activeElement).toBe(label);
   });
 });
