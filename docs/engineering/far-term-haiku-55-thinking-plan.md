@@ -1,6 +1,7 @@
 # Far-Term on Haiku 5.5 (thinking)
 
-**Status:** 2026-12-22. Phase 0 done, its one failed bar accepted by the owner; Phase 1 being built. Nothing switched. Follows `model-registry-plan.md`, Phase 2.
+**Status:** 2026-12-22. Phases 0 and 3 done (Phase 0's one failed bar accepted by the owner); Phase 1 being built. Production not
+switched: the owner switches both batch run types as soon as the release is live. Follows `model-registry-plan.md`, Phase 2.
 
 ## Why
 
@@ -19,8 +20,7 @@ retirement, **not money**.
 - **The saving is small.** Production, 30 days to 22 Dec: Far-Term cost **$2.32** (2,427 sky and 243 woodland
   calls). Haiku 5.5 (thinking) should be about a quarter to a third of that, so it saves under $2 a month.
 
-**Near-Term** is where the money is, and has its own stage and its own bars (Phase 3). It stays on Sonnet 5.5 until it
-passes them. **Out of scope:** prompts, schema and regression assertions do not change.
+**Near-Term** is where the money is, and has its own stage and its own bars (Phase 3). It passed them on 2026-12-22. **Out of scope:** prompts, schema and regression assertions do not change.
 
 ## Phase 0: evidence on real forecasts (no production change)
 
@@ -135,16 +135,23 @@ switches them.
 
 ## Phase 2: switch and watch (owner)
 
-1. After the release is live, the owner sets Batch Far-Term to Haiku 5.5 (thinking) in Run Config and ticks it for the
-   weekly Sky Eval.
-2. After the first nightly run, check that new **scored** T+2/T+3 rows say `HAIKU_55_T`, that failures are under 1%, and
-   that the cost a call matches Phase 0. A pending far-term row still names the Near-Term model until it is scored; that is
-   today's behaviour and is left alone.
-3. After 7 nights, re-run `scripts/measurements/same-cell-rating-spread/` from the switch date, and read the woodland
-   ratings by eye. **Woodland and bluebell use their own prompts, which neither the Sky Eval nor Phase 0 tests.**
-4. **Undo:** set Far-Term back to Haiku 4.5 in Run Config. No deploy. Batches in flight finish and are recorded correctly.
+**Owner decision, 2026-12-22:** Batch Far-Term and Batch Near-Term both move to Haiku 5.5 (thinking) as soon as the release
+is live, together, with no waiting week and no waiting night. This replaces the earlier order (Far-Term first, Near-Term
+once it had held for a week).
+
+1. On release day the owner sets Batch Near-Term and Batch Far-Term to Haiku 5.5 (thinking) in Run Config and ticks it for
+   the weekly Sky Eval.
+2. After the first overnight run, check for both run types that new **scored** rows (T+0/T+1 and T+2/T+3) say `HAIKU_55_T`,
+   that failures are under 1%, and that the cost a call matches Phase 3 (Near-Term) and Phase 0 (Far-Term). A pending
+   far-term row still names the Near-Term model until it is scored; that is today's behaviour and is left alone.
+3. After 7 nights, re-run `scripts/measurements/same-cell-rating-spread/` from the switch date for both, and read the
+   woodland ratings by eye. **Woodland and bluebell use their own prompts, which neither the Sky Eval nor Phases 0 and 3
+   test.** They are about 11% of Near-Term calls (1,732 of 15,694 in the Phase 3 cost table), so compare the new woodland
+   ratings with Sonnet's recent ones in the first days, not only at 7 nights.
+4. **Undo, per run type, in Run Config:** Far-Term back to Haiku 4.5, Near-Term back to Sonnet 5.5. No deploy. Batches in
+   flight finish and are recorded correctly.
 5. Once it has held, a docs change moves the owner rule in `CLAUDE.md` step 6 and `dev-and-testing.md` (prompt changes
-   wait for the owner's **Haiku 4.5** eval) to the new model, and corrects the model named under `CLAUDE.md`'s invariants.
+   wait for the owner's **Haiku 4.5** eval) to the new model, and corrects the models named under `CLAUDE.md`'s invariants.
 
 **Not covered here:** the code still falls back to Haiku 4.5 when a run type has no row, and the gloss run types use
 Haiku 4.5. Both need moving before it retires, as their own change.
@@ -190,7 +197,7 @@ The owner decided on 2026-12-22 that the bars below replace that rule for this m
 5. **Read the disagreements.** Every case 2 or more stars apart, and a sample of the rest, goes to the owner. Sonnet is the
    yardstick, not the truth.
 6. **It passed.** `allowedModels` offers the model for `BATCH_NEAR_TERM` and the ledger rule is rewritten, both in the Phase 1
-   PR. The owner switches in Run Config after Far-Term has held for its week. Undo is the same setting.
+   PR. The owner switches in Run Config on release day, with Far-Term (Phase 2). Undo is the same setting.
 
 ### Result, 2026-12-22: passed every bar
 

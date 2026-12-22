@@ -240,7 +240,8 @@ public class EvaluationServiceImpl implements EvaluationService {
         BatchSubmitResult result = batchSubmissionService.submit(
                 requests, BatchType.FORECAST, trigger,
                 "EvaluationService forecast (" + trigger + ")",
-                pipelineRunId, isRetry);
+                pipelineRunId, isRetry,
+                tasks.stream().map(EvaluationTask.Forecast::model).distinct().toList());
         if (result != null) {
             // Best-effort and never fails the submission: the store catches its own failures.
             forecastPromptStore.store(skyPrompts);

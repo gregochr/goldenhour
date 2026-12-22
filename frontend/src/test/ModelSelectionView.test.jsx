@@ -942,7 +942,7 @@ describe('ModelSelectionView', () => {
       getAvailableModels.mockResolvedValue(ASK_DATA);
     });
 
-    it('shows no card for a served eval-only model on a tab whose allowed list leaves it out', async () => {
+    it('shows no card for a served model on a tab whose allowed list leaves it out', async () => {
       getAvailableModels.mockResolvedValue({
         ...MOCK_DATA,
         available: ['HAIKU', 'HAIKU_55', 'HAIKU_55_T', 'SONNET'],
@@ -954,6 +954,23 @@ describe('ModelSelectionView', () => {
       expect(screen.getByTestId('card-cost-HAIKU_55')).toBeInTheDocument();
       expect(screen.queryByTestId('switch-AURORA_EVALUATION-HAIKU_55_T')).not.toBeInTheDocument();
       expect(screen.queryByTestId('card-cost-HAIKU_55_T')).not.toBeInTheDocument();
+    });
+
+    it('offers Haiku 5.5 with thinking on both batch tabs, which the served list does not narrow', async () => {
+      getAvailableModels.mockResolvedValue({
+        ...MOCK_DATA,
+        available: ['HAIKU', 'HAIKU_55', 'HAIKU_55_T', 'SONNET'],
+        allowedByRunType: { AURORA_EVALUATION: ['HAIKU', 'HAIKU_55', 'SONNET'] },
+      });
+      render(<ModelSelectionView />);
+
+      for (const tab of ['BATCH_NEAR_TERM', 'BATCH_FAR_TERM']) {
+        fireEvent.click(await screen.findByTestId(`config-tab-${tab}`));
+        expect(await screen.findByTestId(`switch-${tab}-HAIKU_55_T`)).toBeInTheDocument();
+        expect(screen.getByText(
+          'Haiku 5.5 with thinking on, at medium effort. Offered for near-term and far-term batch runs only.',
+        )).toBeInTheDocument();
+      }
     });
 
     it('shows both tabs to an admin, labelled Ask and Ask ready answers, with their active model', async () => {
