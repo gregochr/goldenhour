@@ -152,6 +152,13 @@ export default function AskCameraController({
     resizing.current = false;
   };
 
+  /** Counts the answer as fitted and the choice as flown, with nothing left to re-apply. */
+  const spendMove = () => {
+    fittedFor.current = answerId;
+    selectedNonce.current = latest.current.selection?.nonce ?? null;
+    lastMove.current = null;
+  };
+
   // Fit once per answer; fly to a chosen pick. Held while inactive, and run when it turns active.
   useEffect(() => {
     // A cleared answer leaves nothing to re-apply on a later resize (and the camera stays put).
@@ -163,9 +170,7 @@ export default function AskCameraController({
     // Active with no box: the commit in which the reader's own press closes the view (`active` is a commit late).
     // A flight there is NaN and Leaflet throws. The move is over, not owed: the next door decides what is shown.
     if (frameHasNoBox(map)) {
-      fittedFor.current = answerId;
-      selectedNonce.current = latest.current.selection?.nonce ?? null;
-      lastMove.current = null;
+      spendMove();
       return;
     }
     const { points: pts, selection: sel, inset: pad } = latest.current;
@@ -200,7 +205,7 @@ export default function AskCameraController({
       if (reduced) map.setView(at, ASK_SELECT_ZOOM, { animate: false });
       else map.flyTo(at, ASK_SELECT_ZOOM, { duration: FLIGHT_SECONDS });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `remeasure` closes over refs and `map`
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `remeasure` and `spendMove` close over refs, `map` and `answerId`
   }, [map, active, answerId, hasPoints, selection?.nonce]);
 
   // The last move, applied again without animation: after a settled resize, and when the inset changed.
