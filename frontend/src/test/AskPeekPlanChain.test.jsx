@@ -1,4 +1,5 @@
 import { closeMapView, openMapView, registerMapDoor } from './shellMapDoor.js';
+import { installViewport, resetViewport } from './askViewport.js';
 /**
  * The phone Map's "Open in Plan ›" as ONE chain (F5, `docs/engineering/ask-photocast-plan.md` §2.8, and F4's
  * "For F5 (5)"): the real `WindowFirstShell` hosting the real Map pane and peek sheet, with a host that does
@@ -114,7 +115,27 @@ vi.mock('react-leaflet', () => ({
 vi.mock('../components/MapHeatLayer.jsx', () => ({
   default: ({ dim }) => <div data-testid="map-heat-layer" data-dim={dim} />,
 }));
-vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
+/** Set by the tablet block below: its Ask sheet must be the real, modal one, which is what holds the camera. */
+let mockRealSheet = false;
+vi.mock('../components/BottomSheet.jsx', async (importOriginal) => {
+  const { default: Sheet } = await importOriginal();
+  return { default: (props) => (mockRealSheet ? <Sheet {...props} /> : <div>{props.children}</div>) };
+});
+/**
+ * Set by the tablet block: the location sheet's lazy chunk has not arrived, so no second modal mounts in the commit
+ * that closes the first. Said outright, because the real chunk is warm once any earlier case has opened the sheet.
+ */
+let mockLocationSheetPending = false;
+vi.mock('../components/LocationFourDaySheet.jsx', async (importOriginal) => {
+  const { default: Sheet } = await importOriginal();
+  const never = new Promise(() => {});
+  return {
+    default: (props) => {
+      if (mockLocationSheetPending) throw never;
+      return <Sheet {...props} />;
+    },
+  };
+});
 vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
 vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER' }) }));
@@ -149,6 +170,7 @@ vi.mock('../context/WindowFirstBriefingContext.jsx', () => ({
 
 import WindowFirstMapPane from '../components/WindowFirstMapPane.jsx';
 import WindowFirstShell from '../components/WindowFirstShell.jsx';
+import { SETTLE_REFIT_MS } from '../components/map/AskCameraController.jsx';
 import { shellCtx } from './askShellHarness.jsx';
 import { AskProvider, useAsk } from '../context/AskContext.jsx';
 import { AskApiError } from '../api/askApi.js';
@@ -555,4 +577,214 @@ describe('an Ask choice and a map door, through the real shell (desktop dock)', 
     expect(ask$.selectedPick).toBe(2);
     expect(pill()).toHaveTextContent(/sunset/i);
   });
+});
+
+describe('an Ask answer’s camera and a map door, through the real shell (desktop dock)', () => {
+  const TONIGHT = { window: { date: TODAY, eventType: 'SUNSET' } };
+  const press = (testId) => act(async () => { fireEvent.click(screen.getByTestId(testId)); });
+  const door = async (request) => {
+    openMapView(request);
+    await screen.findByTestId('wf-win-pill');
+    await act(async () => {});
+  };
+  const sendQuestion = async (text) => {
+    await act(async () => { fireEvent.change(screen.getByTestId('ask-input'), { target: { value: text } }); });
+    await act(async () => { fireEvent.submit(screen.getByTestId('ask-input-row')); });
+  };
+  const PICKS = () => ownResponse({
+    picks: [
+      pick({ rank: 1, locationId: SALTBURN, locationName: 'Saltburn' }),
+      pick({
+        rank: 2, date: TOMORROW, targetType: 'SUNRISE', windowId: `${TOMORROW}_sunrise`,
+      }),
+    ],
+    events: [],
+  });
+  const moves = () => fakeMap.flyToBoundsCalls.length + fakeMap.flyToCalls.length;
+  async function dockOpen() {
+    mockIsMobile = false;
+    render(<DoorHost />);
+    await waitFor(() => expect(ask$?.availability).toBe('on'));
+    await press('ask-field');
+    await screen.findByTestId('ask-dock');
+    ask.mockResolvedValue(PICKS());
+  }
+  async function answerInTheDock() {
+    await dockOpen();
+    await sendQuestion('Where?');
+    await screen.findByTestId('ask-picks');
+  }
+
+  it('an open with no door fits a waiting answer’s picks', async () => {
+    await answerInTheDock();
+    await door({});
+    expect(fakeMap.flyToBoundsCalls).toHaveLength(1);
+  });
+
+  it('a waiting answer does not move the camera over a door', async () => {
+    await answerInTheDock();
+    await door(TONIGHT);
+    expect(moves()).toBe(0);
+  });
+
+  it('nor does a choice made before the door', async () => {
+    await answerInTheDock();
+    await press('ask-plan-this-2');
+    await door(TONIGHT);
+    expect(moves()).toBe(0);
+  });
+
+  it('a choice made after the door flies to its pick', async () => {
+    await answerInTheDock();
+    await door(TONIGHT);
+    await press('ask-plan-this-2');
+    expect(fakeMap.flyToCalls).toHaveLength(1);
+    expect(fakeMap.flyToBoundsCalls).toHaveLength(0);
+  });
+
+  it('an answer that lands after the door is fitted', async () => {
+    await dockOpen();
+    await door(TONIGHT);
+    await sendQuestion('Where?');
+    await screen.findByTestId('ask-picks');
+    expect(fakeMap.flyToBoundsCalls).toHaveLength(1);
+  });
+
+  it('an answer put back by a refusal, after the door, is not fitted over it', async () => {
+    await answerInTheDock();
+    let refuse;
+    ask.mockReturnValueOnce(new Promise((resolve, reject) => { refuse = reject; }));
+    await sendQuestion('And later?');
+    await door(TONIGHT);
+    await act(async () => { refuse(new AskApiError({ status: 429, code: 'RATE_LIMITED', error: 'Slow down.' })); });
+    await screen.findByTestId('ask-picks');
+    expect(moves()).toBe(0);
+  });
+
+  it('a new answer to a question that was out when the door landed is fitted', async () => {
+    await answerInTheDock();
+    let reply;
+    ask.mockReturnValueOnce(new Promise((resolve) => { reply = resolve; }));
+    await sendQuestion('And later?');
+    await door(TONIGHT);
+    await act(async () => { reply(PICKS()); });
+    await screen.findByTestId('ask-picks');
+    expect(fakeMap.flyToBoundsCalls).toHaveLength(1);
+  });
+
+  const refuseAQuestion = async () => {
+    // Refused after the question has been drawn as busy, as a real reply is.
+    let refuse;
+    ask.mockReturnValueOnce(new Promise((resolve, reject) => { refuse = reject; }));
+    await sendQuestion('One more?');
+    await act(async () => { refuse(new AskApiError({ status: 429, code: 'RATE_LIMITED', error: 'Slow down.' })); });
+    await screen.findByTestId('ask-picks');
+  };
+
+  it('a refusal with no door leaves a waiting answer to be fitted', async () => {
+    await answerInTheDock();
+    await refuseAQuestion();
+    await door({});
+    expect(fakeMap.flyToBoundsCalls).toHaveLength(1);
+  });
+
+  it('a door during one question does not spend the answer a later refusal puts back', async () => {
+    await dockOpen();
+    let reply;
+    ask.mockReturnValueOnce(new Promise((resolve) => { reply = resolve; }));
+    await sendQuestion('Where?');
+    await door(TONIGHT);
+    closeMapView();
+    await paneBox(0, 0);
+    await act(async () => { reply(PICKS()); });
+    await screen.findByTestId('ask-picks');
+    await refuseAQuestion();
+    expect(moves()).toBe(0);
+    await door({});
+    await paneBox(800, 500);
+    expect(fakeMap.flyToBoundsCalls).toHaveLength(1);
+  });
+
+  it('a resize after a door does not put the picks’ fit back', async () => {
+    const listened = vi.spyOn(fakeMap, 'on');
+    const refit = vi.spyOn(fakeMap, 'fitBounds');
+    await answerInTheDock();
+    await door({});
+    await door(TONIGHT);
+    await act(async () => {
+      listened.mock.calls.filter(([name]) => name === 'resize').forEach(([, handler]) => handler());
+      await new Promise((resolve) => { setTimeout(resolve, SETTLE_REFIT_MS + 50); });
+    });
+    expect(refit).not.toHaveBeenCalled();
+  });
+});
+
+describe('Show in This week, from the tablet’s Ask sheet over the map view, through the real shell', () => {
+  // The sheet and the view close on one press, and the pane's ResizeObserver has not yet reported the hidden box
+  // (here it never does unless `paneBox` is called), so only the view's own state says the map is off screen.
+  beforeEach(async () => {
+    // The Ask sheet is a lazy chunk; loaded here so a busy machine cannot outlast the wait for its first control.
+    await import('../components/ask/AskSheet.jsx');
+    mockIsMobile = false;
+    mockRealSheet = true;
+    mockLocationSheetPending = true;
+    installViewport(800);
+    // The map's frame has no box while its view is hidden, as a browser's does.
+    for (const side of ['offsetWidth', 'offsetHeight']) {
+      Object.defineProperty(fakeMap.container, side, {
+        configurable: true, get: () => (document.querySelector('[data-map-screen]')?.hidden ? 0 : 500),
+      });
+    }
+  });
+  afterEach(() => {
+    mockRealSheet = false;
+    mockLocationSheetPending = false;
+    resetViewport();
+  });
+
+  async function showInThisWeek() {
+    render(<Host onOpenSettings={vi.fn()} />);
+    await waitFor(() => expect(ask$?.availability).toBe('on'));
+    openMapView();
+    await screen.findByTestId('map-screen-title');
+    await paneBox(800, 500);
+    await act(async () => { fireEvent.click(screen.getByTestId('ask-field')); });
+    ask.mockResolvedValue(ownResponse({ events: [] }));
+    await act(async () => { fireEvent.click(await screen.findByTestId('ask-ready-BEST_NEXT')); });
+    await screen.findByTestId('ask-picks');
+    // Held: the sheet is modal over the map.
+    expect(fakeMap.flyToBoundsCalls).toHaveLength(0);
+    await act(async () => { fireEvent.click(screen.getByTestId('ask-plan-this-1')); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Show in This week/ })); });
+  }
+
+  it('leaves the camera where it is while the view is closing', async () => {
+    await showInThisWeek();
+
+    expect(screen.getByTestId('map-screen')).toHaveAttribute('hidden');
+    expect(fakeMap.flyToBoundsCalls).toHaveLength(0);
+  });
+
+  // A choice still waiting here would be applied by the next opening, over the window its door asked for.
+  it('applies the “Plan this” window as the view closes, holding nothing for the next opening', async () => {
+    const ready = readyResponse();
+    ready.questions[0].answer.picks = [pick({ date: TOMORROW, targetType: 'SUNRISE', windowId: `${TOMORROW}_sunrise` })];
+    getReady.mockResolvedValue(ready);
+
+    await showInThisWeek();
+
+    expect(screen.getByTestId('map-screen-title')).toHaveTextContent(/sunrise/i);
+  });
+
+  it('leaves the next opening to the door, with no fit held over', async () => {
+    await showInThisWeek();
+    await paneBox(0, 0);
+
+    // Opening the map again puts the pending sheet away, as every door does.
+    openMapView();
+    await paneBox(800, 500);
+
+    expect(fakeMap.flyToBoundsCalls).toHaveLength(0);
+  });
+
 });

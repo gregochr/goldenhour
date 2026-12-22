@@ -328,6 +328,7 @@ function getNextEventType(locations, date) {
  * <ul>
  *   <li>{@code askOffered} — the peek sheet draws the Ask button (Ask is on, locked (a live door to the upsell), or
  *       unreachable and shown disabled; never while rewound). False draws the sheet exactly as it was before Ask.</li>
+ *   <li>{@code askRestored} — the answer on screen is an earlier one put back (the camera's, after a door).</li>
  *   <li>{@code askPhase} — {@code AskContext.phase}. Whether an answer is SETTLED decides whether the
  *       buttons or the minimised line are drawn (the resting height is 74 either way), and a map touch
  *       leaves an answer that is still being fetched alone.</li>
@@ -361,7 +362,7 @@ function getNextEventType(locations, date) {
  *       draws as the corner badge. Per-user joins, not derivations.</li>
  * </ul>
  */
-function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_DATES, pastSolarWindows = NO_PAST_WINDOWS, autoEventType, briefingScores = new Map(), seasonalFeatures = [], homeCoords, origin = null, onOpenSettings = null, resizeNonce = null, paneVisible = true, heat = null, mapTideMode = 'auto', saveTideMode = null, scoreIndex = null, slotIndex = null, scoresKnown = false, regionGlossIndex = null, regionBestIndex = null, regionVerdictIndex = null, shapedLeadIndex = null, tideAlignmentIndex = null, eclipseIndex = null, reachById = null, onOpenLocationSheet = null, planHandoff = null, askPicks = NO_ASK_PICKS, askSelectedRank = null, onSelectAskPick = null, askWindow = null, askAnswerId = null, onAskContext = null, askOffered = false, tideLocked = false, driveLocked = false, reachLens = null, reachMeasured = null, reachScope = null, askPhase = 'empty', panelShown = true, outcomeRatings = null, ratedCounts = null, canLoadOlder = false, olderDayDate = null, emptyOlderDayDate = null, olderDayLoading = null, onLoadOlderDay = null, bigSeas = NO_BIG_SEAS, hotTopics = NO_HOT_TOPICS, findPick = null, findOpen = false, windowCardsByKey = null, onOpenList = null }) {
+function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_DATES, pastSolarWindows = NO_PAST_WINDOWS, autoEventType, briefingScores = new Map(), seasonalFeatures = [], homeCoords, origin = null, onOpenSettings = null, resizeNonce = null, paneVisible = true, heat = null, mapTideMode = 'auto', saveTideMode = null, scoreIndex = null, slotIndex = null, scoresKnown = false, regionGlossIndex = null, regionBestIndex = null, regionVerdictIndex = null, shapedLeadIndex = null, tideAlignmentIndex = null, eclipseIndex = null, reachById = null, onOpenLocationSheet = null, planHandoff = null, askPicks = NO_ASK_PICKS, askSelectedRank = null, onSelectAskPick = null, askWindow = null, askAnswerId = null, onAskContext = null, askOffered = false, tideLocked = false, driveLocked = false, reachLens = null, reachMeasured = null, reachScope = null, askPhase = 'empty', askRestored = false, panelShown = true, outcomeRatings = null, ratedCounts = null, canLoadOlder = false, olderDayDate = null, emptyOlderDayDate = null, olderDayLoading = null, onLoadOlderDay = null, bigSeas = NO_BIG_SEAS, hotTopics = NO_HOT_TOPICS, findPick = null, findOpen = false, windowCardsByKey = null, onOpenList = null }) {
   // `mapTideMode` and `saveTideMode` (map-mobile-sheet-plan.md M4) are threaded
   // — App.jsx's `useReaderSettings` → `WindowFirstMapPane` → here — one hook instance shared by
   // both phases. M5 is the first consumer: `mapTideMode` feeds `tideCuesOn`'s Auto/Always/Off rule
@@ -6008,6 +6009,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               askSelection,
               askInset,
               stampAskMove,
+              doorNonce: planHandoff?.nonce ?? null,
+              asking: askPhase === 'busy',
+              askRestored,
             }}
             chrome={{
               setZoom,
@@ -6764,6 +6768,7 @@ MapView.propTypes = {
     windowKeys: PropTypes.instanceOf(Set).isRequired,
   }),
   askPhase: PropTypes.oneOf(['empty', 'busy', 'answer', 'plan', 'cant', 'error']),
+  askRestored: PropTypes.bool,
   panelShown: PropTypes.bool,
   /**
    * The reader's own outcome ratings (`hooks/useOutcomeRatings.js`'s return value) — handed to the
