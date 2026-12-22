@@ -107,10 +107,10 @@ for the active one. Cost would still be right: the two share a price tier.
 in flight would reject the paid results, as the `-f` note in `CustomIdFactory` describes); and inferring it from a
 thinking block in the reply (adaptive thinking may produce none).
 
-**Make it selectable, for Far-Term only.**
+**Make it selectable, for Far-Term and Near-Term.** (Near-Term added by the owner on 2026-12-22, after Phase 3 passed.)
 
-6. `ModelSelectionService.allowedModels` offers `HAIKU_55_T` for `BATCH_FAR_TERM` and no other run type. `isEvalOnly()`
-   goes. The API still refuses it elsewhere, with a 400. `BATCH_FAR_TERM` then allows every selectable model, so it drops
+6. `ModelSelectionService.allowedModels` offers `HAIKU_55_T` for `BATCH_FAR_TERM` and `BATCH_NEAR_TERM` and no other run type. `isEvalOnly()`
+   goes. The API still refuses it elsewhere, with a 400. Any run type that then allows every selectable model drops
    out of `allowedByRunType` in `GET /api/models`; the screen already reads a missing key as "all".
 7. `ModelSelectionView` text no longer says "for the Sky Eval only". Correct the comments there and in `modelsApi.js`, and
    the Javadoc on `EvaluationModel`.
@@ -130,7 +130,8 @@ thinking block in the reply (adaptive thinking may produce none).
 `changelog.d/` entry. **Gates:** the full backend ladder, the five frontend commands, an adversarial review of the
 diff, CI and Codex.
 
-**Deploying this changes nothing by itself.** Far-Term stays on Haiku 4.5 until the owner switches it.
+**Deploying this changes nothing by itself.** Far-Term stays on Haiku 4.5 and Near-Term on Sonnet 5.5 until the owner
+switches them.
 
 ## Phase 2: switch and watch (owner)
 
@@ -188,8 +189,8 @@ The owner decided on 2026-12-22 that the bars below replace that rule for this m
 
 5. **Read the disagreements.** Every case 2 or more stars apart, and a sample of the rest, goes to the owner. Sonnet is the
    yardstick, not the truth.
-6. **On a pass**, `allowedModels` also offers the model for `BATCH_NEAR_TERM`, the ledger rule is rewritten, and the owner
-   switches in Run Config after Far-Term has held for its week. Undo is the same setting.
+6. **It passed.** `allowedModels` offers the model for `BATCH_NEAR_TERM` and the ledger rule is rewritten, both in the Phase 1
+   PR. The owner switches in Run Config after Far-Term has held for its week. Undo is the same setting.
 
 ### Result, 2026-12-22: passed every bar
 
