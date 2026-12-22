@@ -1,6 +1,8 @@
 import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import {
+  act, cleanup, fireEvent, render, screen,
+} from '@testing-library/react';
 import SettingsDialogHost from '../components/app/SettingsDialogHost.jsx';
 import { installBackBrowser, uninstallBackBrowser } from './backTestKit.js';
 
@@ -48,6 +50,15 @@ describe('SettingsDialogHost while the chunk is pending', () => {
     await browser.settle();
 
     await browser.back();
+
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes through the stand-in when Escape is pressed', () => {
+    const props = handlers();
+    render(<SettingsDialogHost focusField={null} restoreFocusFallback={null} {...props} />);
+
+    fireEvent.keyDown(document, { key: 'Escape' });
 
     expect(props.onClose).toHaveBeenCalledTimes(1);
   });

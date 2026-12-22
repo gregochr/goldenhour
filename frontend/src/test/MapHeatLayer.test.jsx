@@ -172,6 +172,7 @@ beforeEach(() => {
   // Re-asserted here, not left to `vi.clearAllMocks()`: that clears CALLS, not implementations, so
   // one test's `mockReturnValue` would otherwise be in force for every test after it.
   radiusFor.mockReturnValue(120);
+  landMaskGet.mockReset().mockReturnValue(null);
   // P4 RE-PIN: one test's resolved `load()` must not leave `land()` answering non-null for the
   // next test's "topology not here yet" fixture.
   mockLandLoaded = false;

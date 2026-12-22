@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { radiusFor, REACH_DESAT, REACH_FADE } from '../utils/heatFieldDraw.js';
 import { load } from '../utils/heatFieldKernel.js';
 import { installCanvasStub, PATH_METHODS } from './heatFieldCanvasStub.js';
@@ -9,7 +9,7 @@ import { drawGeoOn, drawTiles } from './heatHost.js';
  * `heatFieldReach.test.js` and the unknown/stand-down/outside suites pin the same drawing through
  * the barrel; this suite pins {@code drawGeoOn}'s steps, {@code drawTiles} and {@code radiusFor}
  * on their own. The land geometry is a module-level latch, so the "declines before it loads" case
- * runs first, in its own describe, before any test loads it.
+ * takes a fresh module graph, whose latch no other test has filled.
  */
 
 const stub = installCanvasStub((c) => ({
@@ -32,10 +32,12 @@ const names = (ctx) => ctx.calls.map((c) => c.name).filter((n) => !PATH_METHODS.
 const count = (ctx, name) => ctx.calls.filter((c) => c.name === name).length;
 
 describe('drawGeoOn before the land geometry has loaded', () => {
-  it('declines, drawing nothing', () => {
+  it('declines, drawing nothing', async () => {
+    vi.resetModules();
+    const { drawGeoOn: cold } = await import('./heatHost.js');
     const cv = document.createElement('canvas');
 
-    expect(drawGeoOn(host(cv), { fit: FIT })).toBeNull();
+    expect(cold(host(cv), { fit: FIT })).toBeNull();
     expect(stub.allContexts).toEqual([]);
   });
 });
