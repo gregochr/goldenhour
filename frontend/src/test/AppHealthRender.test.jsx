@@ -270,15 +270,17 @@ describe('App — the backend-down banner sits inside the inert banner block (sh
 });
 
 describe('App — the banner block\'s children keep their order (shell-app-split-plan.md A9 characterisation)', () => {
+  const RESOLVES = [
+    [fetchForecasts, []], [fetchLocations, []], [getAllEvaluationScores, []], [fetchTravelDayRanges, []],
+    [getDailyBriefing, null], [getAuroraStatus, null], [getNlcSighting, null], [getAstroConditions, null],
+    [getTodaysLight, null], [getSettings, SETTINGS], [getReach, { reach: [] }],
+    [getAlmanac, { entries: [], bands: null }],
+  ];
+
   beforeEach(() => {
     vi.clearAllMocks();
+    RESOLVES.forEach(([mock, value]) => mock.mockResolvedValue(value));
     Object.keys(streams).forEach((k) => delete streams[k]);
-    [fetchForecasts, fetchLocations, getAllEvaluationScores, fetchTravelDayRanges].forEach((m) => m.mockResolvedValue([]));
-    [getDailyBriefing, getAuroraStatus, getNlcSighting, getAstroConditions, getTodaysLight]
-      .forEach((m) => m.mockResolvedValue(null));
-    getSettings.mockResolvedValue(SETTINGS);
-    getReach.mockResolvedValue({ reach: [] });
-    getAlmanac.mockResolvedValue({ entries: [], bands: null });
     localStorage.setItem('goldenhour_token', 'test-token');
     localStorage.setItem('goldenhour_role', 'ADMIN');
     vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockReturnValue(ctx());
@@ -287,8 +289,8 @@ describe('App — the banner block\'s children keep their order (shell-app-split
   afterEach(async () => {
     const { setRewind } = await import('../utils/rewind.js');
     act(() => setRewind(null));
-    localStorage.clear();
     vi.restoreAllMocks();
+    localStorage.clear();
   });
 
   it('lists the rewind pill, then the banners box, then the backend-down notice, for an admin rewound with the backend down', async () => {

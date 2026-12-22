@@ -37,19 +37,17 @@ const REWIND = { to: '2026-10-04T04:58:00Z' };
 const viewOnMap = () => 'view on map';
 const openOperations = () => 'open operations';
 
-/** The block with every gate open, so a test names only what it changes. */
-const block = (overrides = {}) => (
-  <AppBannerBlock
-    mapViewOpen={false}
-    mapOffered
-    isAdmin
-    role="ADMIN"
-    rewind={REWIND}
-    isDown
-    doors={{ handleAuroraViewOnMap: viewOnMap, openOperations }}
-    {...overrides}
-  />
-);
+/** Every gate open, so a test names only what it changes. */
+const OPEN = {
+  mapViewOpen: false,
+  mapOffered: true,
+  isAdmin: true,
+  role: 'ADMIN',
+  rewind: REWIND,
+  isDown: true,
+  doors: { handleAuroraViewOnMap: viewOnMap, openOperations },
+};
+const block = (overrides = {}) => <AppBannerBlock {...OPEN} {...overrides} />;
 
 describe('AppBannerBlock', () => {
   beforeEach(() => {
@@ -70,13 +68,13 @@ describe('AppBannerBlock', () => {
     expect(screen.getByTestId('app-banner-block')).not.toHaveAttribute('inert');
   });
 
-  it('lists the rewind pill, the banners box and the backend-down notice, in that order', () => {
+  it('shows the rewind pill, the aurora banner, the sighting slot and the backend-down notice, in that order', () => {
     render(block());
 
-    const order = Array.from(screen.getByTestId('app-banner-block').children)
-      .map((child) => child.dataset.testid ?? child.className);
+    const shown = screen.getAllByTestId(/^(rewind-pill|aurora-stub|nlc-stub|backend-down-banner)$/);
 
-    expect(order).toEqual(['rewind-pill', 'wf-banners max-w-4xl mx-auto px-4 mt-4', 'backend-down-banner']);
+    expect(shown.map((el) => el.dataset.testid)).toEqual(['rewind-pill', 'aurora-stub', 'nlc-stub', 'backend-down-banner']);
+    expect(screen.getByTestId('app-banner-block').children).toHaveLength(3);
   });
 
   it('puts the aurora banner then the sighting slot inside the banners box', () => {

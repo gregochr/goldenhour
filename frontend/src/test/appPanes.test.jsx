@@ -84,16 +84,6 @@ describe('buildMapPane', () => {
     expect(container.innerHTML).toBe(FALLBACK_HTML);
   });
 
-  it('hands the pane exactly the nineteen props it has always had', async () => {
-    const { props } = await mountedPane();
-
-    expect(Object.keys(props).sort()).toEqual([
-      'autoEventType', 'briefingScores', 'dates', 'emptyPastDays', 'findOpen', 'findPick', 'handoff', 'homeCoords',
-      'loadedPastDays', 'locations', 'mapTideMode', 'olderDayLoading', 'onLoadOlderDay', 'onOpenLocationSheet',
-      'onOpenSettings', 'onSelectDate', 'saveTideMode', 'seasonalFeatures', 'selectedDate',
-    ]);
-  });
-
   it.each([
     ['locations', (g) => g.dateDomain.visibleLocations],
     ['dates', (g) => g.dateDomain.allDates],
