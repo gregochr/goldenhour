@@ -548,6 +548,29 @@ matched-forecast-star BL minus CL difference whose lower bound is above 0. `bl_s
 not this list, and files canvas slots under OTHER, so FS, FO and OL do not affect it. Tests:
 `python3 -m unittest tests.test_bl_size`.
 
+## 8e. Skipped-slot drift (offline, no network)
+
+Part C of `docs/engineering/skipped-slot-drift-plan.md` (section 5, pre-registered): among rated slots left alone by a skip
+(`SKIPPED_NO_REFRESH_NEEDED`, SETTLED or the evening deferral) whose fresh solar cone rose 20 points or more above the served
+row's, is the next run more often a downgrade than for steady slots at the same cloud level? Needs Part B live (the three
+`forecast_run_disposition` columns are null before it). **Earliest run: the 10th distinct date of B data** (day 1 is the first
+date with a non-null cone), and before day 28 only when every count gate is met (population, steady and drifted); from day 28
+it runs whatever the counts are, so an unmet gate gives INCONCLUSIVE (counts), RARE or INCONCLUSIVE (drifted). Disposition rows are pruned after 30 days, so export on the day you run, and keep the CSVs: the one allowed rerun
+(day 42) joins the earlier export. Take both exports the same day, the same way as section 1:
+
+```
+cd scripts/far-cloud-p1
+ssh gregochr@<host> 'docker exec -i goldenhour-db psql -X -U goldenhour -d goldenhour -v ON_ERROR_STOP=1 -f -' < export_forecasts.sql     > p1_forecasts.csv
+ssh gregochr@<host> 'docker exec -i goldenhour-db psql -X -U goldenhour -d goldenhour -v ON_ERROR_STOP=1 -f -' < export_dispositions.sql > p1_dispositions.csv
+python3 drift.py --forecasts p1_forecasts.csv --dispositions p1_dispositions.csv --out out/
+```
+
+`head -1 p1_dispositions.csv` starts `disposition_id,job_run_id,location_id,...` and ends `region_name`. Writes `out/drift.md` (counts,
+gates, numbers 1 to 6, the verdict row, sensitivities and splits) and `out/drift_slots.csv` (one row per slot). Exit 3 means "no
+verdict allowed yet" (before the 10th date, or a count gate unmet before day 28); the counts are still written. Pass several files to
+`--forecasts` / `--dispositions` to join an earlier export (de-duplicated by id). Seed 20261217 and 2000 draws are fixed by the
+plan. Measurement only: it changes nothing in production. Tests: `python3 -m unittest tests.test_drift` from this directory.
+
 ## 9. Send back to Claude
 
 `out/part_b.md`, `out/part_d.md`, `out/case_2026-10-13.md` (plus what you saw on Meteosat), `out/pilot.md`,
