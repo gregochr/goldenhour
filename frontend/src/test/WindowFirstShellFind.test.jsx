@@ -881,6 +881,9 @@ describe('areas in Find (F2)', () => {
       expect(sheet()).toBeNull();
       expect(ctx.setOrigin).toHaveBeenCalledWith(REGION);
       expect(document.querySelector('[aria-modal="true"]')).toBeNull();
+      // Both dialogs are gone, so focus goes to the first card a frame later. Waited for, or that frame fires in the
+      // next test and moves its focus to a card before it opens Find.
+      await waitFor(() => expect(document.activeElement).toBe(screen.getAllByTestId('wf-heat-card-button')[0]));
     });
 
     it('⚠️ the place sheet\'s "Show on map" door takes the area sheet under it down too', async () => {
