@@ -890,6 +890,12 @@ describe('App — panes handed to WindowFirstShell', () => {
    * runs. The instant is `mapDates.js`'s own documented example (BST, the hour after UK midnight),
    * so it also keeps the UK and UTC calendars naming different days here — the exact case the
    * never-past clamp exists for.
+   *
+   * <p>⚠️ <b>Fake {@code Date} only, never {@code setTimeout}.</b> jsdom runs animation frames off
+   * the global {@code setTimeout}, and schedules one after a DOM change. A frame still pending on a
+   * fake clock when the real timers come back is dropped, and jsdom then never schedules another:
+   * {@code requestAnimationFrame} stays dead for the rest of this file, and the settings dialog's
+   * tests further down fail because their dialog never takes focus (CI, 2026-12-22).
    */
   describe('the date handed to the Map pane', () => {
     const NOW_ISO = '2026-08-13T23:30:00Z'; // 00:30 BST on the 14th
@@ -898,7 +904,7 @@ describe('App — panes handed to WindowFirstShell', () => {
     const LATER = '2026-08-21'; // Any today-forward date works; a week out avoids edge overlap.
 
     beforeEach(() => {
-      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.useFakeTimers({ toFake: ['Date'] });
       vi.setSystemTime(new Date(NOW_ISO));
     });
     afterEach(() => {
@@ -1055,26 +1061,20 @@ describe('App — panes handed to WindowFirstShell', () => {
       await act(async () => { mapPaneProps.last.onSelectDate(YESTERDAY, { isNight: true }); });
       expect(mapPaneProps.last.selectedDate).not.toBe(YESTERDAY);
 
-      // From here the timing has to be exact, so the clock stops tracking real time — every later
-      // step moves only as far as an explicit `advanceTimersByTimeAsync` takes it. Vitest carries
-      // the frozen instant across the re-install (the new clock reads its start time from the
-      // `Date` the old one already faked), so this does not restart the night at NOW_ISO.
-      vi.useFakeTimers({ shouldAdvanceTime: false });
+      // `Date` is frozen (the block's `beforeEach`), so the end stays ahead until this test moves
+      // the clock, however slowly the machine gets here. The provider's own timer is real: while the
+      // end is ahead it only re-arms, and its first look after the clock has moved re-renders.
       await act(async () => {
         land({
           level: 'MODERATE', kpIndex: 6, currentNightDate: YESTERDAY, simulated: false,
-          currentNightEndsAt: new Date(Date.now() + 1500).toISOString(),
+          currentNightEndsAt: new Date(Date.now() + 200).toISOString(),
         });
-        await vi.advanceTimersByTimeAsync(0); // settles the resolved status without moving the clock
       });
-      // Control: while the end is ahead, the night is honoured — and this genuinely does not race
-      // the clock, since nothing from here on waits for real time to pass to prove it.
+      // Control: while the end is ahead, the night is honoured.
       expect(mapPaneProps.last.selectedDate).toBe(YESTERDAY);
 
-      // Deliberately past the end, in one jump, rather than a `waitFor` racing the same 1.5s
-      // against however loaded the machine happens to be.
-      await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
-      expect(mapPaneProps.last.selectedDate).not.toBe(YESTERDAY);
+      vi.setSystemTime(Date.now() + 1000); // past the end; no status, prop or press changes with it
+      await waitFor(() => expect(mapPaneProps.last.selectedDate).not.toBe(YESTERDAY));
       expect(mapPaneProps.last.selectedDate >= TODAY).toBe(true);
     });
   });
