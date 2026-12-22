@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
-  cleanup, fireEvent, render, screen,
+  act, cleanup, fireEvent, render, screen,
 } from '@testing-library/react';
 import MapScreenOrigin from '../components/shell/MapScreenOrigin.jsx';
 
@@ -87,13 +87,13 @@ describe('MapScreenOrigin home button', () => {
     expect(setOrigin).toHaveBeenCalledExactlyOnceWith(null);
   });
 
-  it('throws nothing when there is no way to clear the origin', () => {
+  it('throws nothing when there is no way to clear the origin', async () => {
     const errors = [];
     const onError = (event) => { errors.push(event.message); event.preventDefault(); };
     window.addEventListener('error', onError);
     try {
-      draw({ origin: AWAY, setOrigin: undefined });
-      fireEvent.click(home());
+      draw({ origin: AWAY, setOrigin: null });
+      await act(async () => { fireEvent.click(home()); });
     } finally {
       window.removeEventListener('error', onError);
     }
@@ -102,7 +102,7 @@ describe('MapScreenOrigin home button', () => {
 
   it('still focuses the title when there is no way to clear the origin', () => {
     const focus = vi.fn();
-    draw({ origin: AWAY, setOrigin: undefined, mapTitleRef: title(focus) });
+    draw({ origin: AWAY, setOrigin: null, mapTitleRef: title(focus) });
     fireEvent.click(home());
     expect(focus).toHaveBeenCalledTimes(1);
   });

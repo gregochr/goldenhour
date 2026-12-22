@@ -1606,7 +1606,7 @@ describe('the view header\'s Find and origin, as the shell hands them on (split 
       const onError = (event) => { errors.push(event.message); event.preventDefault(); };
       window.addEventListener('error', onError);
       try {
-        await pressHome({ setOrigin: undefined });
+        await pressHome({ setOrigin: null });
       } finally {
         window.removeEventListener('error', onError);
       }
@@ -1614,7 +1614,7 @@ describe('the view header\'s Find and origin, as the shell hands them on (split 
     });
 
     it('still focuses the title when the roster gives no way to clear the origin', async () => {
-      await pressHome({ setOrigin: undefined });
+      await pressHome({ setOrigin: null });
       expect(document.activeElement).toBe(screen.getByTestId('map-screen-title'));
     });
   });
