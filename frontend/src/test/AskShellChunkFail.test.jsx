@@ -1,0 +1,47 @@
+import {
+  describe, it, expect, vi, afterEach,
+} from 'vitest';
+import {
+  act, cleanup, fireEvent, screen,
+} from '@testing-library/react';
+import { renderAskShell } from './askShellHarness.jsx';
+import { resetViewport } from './askViewport.js';
+import { __inspectForTests } from '../utils/dialogHistory.js';
+
+/** The dock and the sheet whose chunks fail (pinned through the shell before W10). */
+const sheetRenders = vi.hoisted(() => vi.fn());
+vi.mock('../components/ask/AskDock.jsx', () => ({ default: () => { throw new Error('chunk'); } }));
+vi.mock('../components/ask/AskSheet.jsx', () => ({ default: () => { sheetRenders(); throw new Error('chunk'); } }));
+vi.mock('../api/askApi.js', async (importOriginal) => ({
+  ...(await importOriginal()), getReady: vi.fn(() => new Promise(() => {})), getAskSettings: vi.fn(),
+}));
+
+afterEach(() => { cleanup(); vi.restoreAllMocks(); resetViewport(); });
+
+describe('the Ask dock that fails to load', () => {
+  it('names the column that says so, for what failed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    renderAskShell({ width: 1280 });
+    fireEvent.click(await screen.findByTestId('ask-field'));
+
+    // Where it is drawn, its id and its Dismiss are `LazyEntryAskFailure.test.jsx`'s.
+    expect(await screen.findByRole('complementary', { name: 'Ask PhotoCast' })).toBeInTheDocument();
+  });
+});
+
+describe('the Ask sheet that fails to load', () => {
+  it('is not rendered before the reader opens it, and its failure adds no Back layer to the sheet\'s own', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    renderAskShell({ width: 390 });
+    const bar = await screen.findByTestId('ask-bar');
+    // Let any chunk the shell asked for arrive and render before saying none was drawn.
+    await act(() => vi.dynamicImportSettled());
+    await act(() => vi.dynamicImportSettled());
+    expect(sheetRenders).not.toHaveBeenCalled();
+
+    fireEvent.click(bar);
+
+    expect(await screen.findByTestId('chunk-error')).toBeInTheDocument();
+    expect(__inspectForTests().layers).toBe(1);
+  });
+});
