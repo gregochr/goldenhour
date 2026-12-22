@@ -132,6 +132,9 @@ export function buildHeatStripCards(
       // does that, and this fold must not reconstruct one. An away plan showing no legend at all is
       // the accepted deviation (plan-matrix D-5).
       pickKind: card?.pick?.kind ?? null,
+      // A rated-highly-but-thin "Worth it" (served per region, folded from the card). Never a pick: it takes the
+      // notch only where `pickKind` is null. An away cell has no card and says nothing.
+      earlyPromise: !away && card?.earlyPromise === true,
       // ⚠️ **The pick's own REGION, carried since map-landing-plan.md §3 L6.** The kind alone is all
       // a WINDOW-subject medallion needs, which is what this fold's own comment used to say and why
       // the region was dropped — but the map's region panel puts the same medallion in a header

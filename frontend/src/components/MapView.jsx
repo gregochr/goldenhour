@@ -110,7 +110,7 @@ import {
   buildPanelRegionRows,
 } from '../utils/mapDrilldown.js';
 import {
-  HOME_AND_PLACE_MAX_ZOOM, homeAndPlacePadding, lineKmForZoom,
+  HOME_AND_PLACE_MAX_ZOOM, homeAndPlacePadding,
 } from './map/camera/cameraGeometry.js';
 import { useMapCamera } from '../hooks/useMapCamera.js';
 import { paneIsOffScreen } from '../utils/paneIsOffScreen.js';
@@ -223,7 +223,7 @@ import { isDarkSkyLocation } from '../utils/locationPredicates.js';
 
 /**
  * Map view showing all locations as a score field with label chips for a given date.
- * Selecting a location draws orange (sunrise) and purple (sunset) azimuth lines.
+ * Selecting a location draws an orange (sunrise) or purple (sunset) azimuth line off the edge of the map.
  *
  * @param {object} props
  * @param {Array<{name: string, lat: number, lon: number, forecastsByDate: Map}>} props.locations
@@ -1475,8 +1475,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     eventType, nightDate, storedAuroraAnswer, astroAnswer, astroConditionsByDate, auroraResultsByDate,
   });
 
-  const lineKm = lineKmForZoom(zoom);
-
   function toggleTypeFilter(type) {
     if (activeTypeFilters.has(type)) forgetDoorFilters({ types: [type] });
     setActiveTypeFilters((prev) => {
@@ -2192,8 +2190,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   ));
 
   // Full filter pipeline → the locations actually drawn. Memoised so a re-render that touches no
-  // filter input (e.g. a zoom change, which only affects the azimuth line length) reuses the same
-  // location list.
+  // filter input (e.g. a zoom change) reuses the same location list.
   const visibleLocations = useMemo(() => {
     const ratingFiltered = typeFiltered.filter((loc) => {
       // A spot the door NAMED (`focusLensNames`, a Coming up card's exact set) is exempt from the
@@ -6020,7 +6017,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               sunriseAzimuth,
               sunsetAzimuth,
               eventType,
-              lineKm,
             }}
             card={{
               auroraAlertNight,

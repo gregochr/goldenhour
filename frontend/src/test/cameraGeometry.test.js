@@ -3,7 +3,7 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import {
-  panelPx, containerIsUnsized, lineKmForZoom, ZOOM_TO_LINE_KM, HOME_AND_PLACE_MAX_ZOOM,
+  panelPx, containerIsUnsized, sunLinePoints, HOME_AND_PLACE_MAX_ZOOM,
   homeAndPlacePadding, destinationPoint, holdUntilResize, fitAndAnnounce, CAMERA_FIT_EVENT,
 } from '../components/map/camera/cameraGeometry.js';
 
@@ -35,28 +35,6 @@ describe('containerIsUnsized', () => {
     expect(containerIsUnsized({})).toBe(false);
     expect(containerIsUnsized({ getContainer: () => ({}) })).toBe(false);
     expect(containerIsUnsized(null)).toBe(false);
-  });
-});
-
-describe('lineKmForZoom', () => {
-  it('clamps to the longest line at or below the lowest zoom', () => {
-    expect(lineKmForZoom(7)).toBe(200);
-    expect(lineKmForZoom(3)).toBe(200);
-  });
-
-  it('clamps to the shortest line at or above the highest zoom', () => {
-    expect(lineKmForZoom(14)).toBe(5);
-    expect(lineKmForZoom(18)).toBe(5);
-  });
-
-  it('is the table value on a whole zoom and interpolates between', () => {
-    expect(lineKmForZoom(10)).toBe(ZOOM_TO_LINE_KM[10]);
-    expect(lineKmForZoom(10.5)).toBe(55);
-    expect(lineKmForZoom(12.25)).toBeCloseTo(17.5);
-  });
-
-  it('falls back to 50 when a neighbouring level is missing', () => {
-    expect(lineKmForZoom(Number.NaN)).toBe(50);
   });
 });
 
@@ -156,5 +134,47 @@ describe('fitAndAnnounce', () => {
     const fit = vi.fn();
     fitAndAnnounce({}, fit);
     expect(fit).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('sunLinePoints', () => {
+  const RAD = Math.PI / 180;
+  const haversineKm = ([lat1, lon1], [lat2, lon2]) => {
+    const h = Math.sin(((lat2 - lat1) * RAD) / 2) ** 2
+      + Math.cos(lat1 * RAD) * Math.cos(lat2 * RAD) * Math.sin(((lon2 - lon1) * RAD) / 2) ** 2;
+    return 2 * 6371 * Math.asin(Math.sqrt(h));
+  };
+  /** Web Mercator, in radians: x east, y north. */
+  const mercator = ([lat, lon]) => [lon * RAD, Math.log(Math.tan(Math.PI / 4 + (lat * RAD) / 2))];
+  /** The bearing a reader sees on screen from one point to the next, degrees clockwise from up. */
+  const screenBearing = (from, to) => {
+    const [x1, y1] = mercator(from);
+    const [x2, y2] = mercator(to);
+    return (Math.atan2(x2 - x1, y2 - y1) / RAD + 360) % 360;
+  };
+
+  it('starts at the place and reaches 2500 km from it', () => {
+    const points = sunLinePoints(55, -2.3, 130);
+
+    expect(points[0]).toEqual([55, -2.3]);
+    expect(haversineKm(points[0], points[points.length - 1])).toBeCloseTo(2500, 3);
+  });
+
+  it('is sampled every 25 km', () => {
+    const points = sunLinePoints(55, -2.3, 230);
+
+    expect(points).toHaveLength(101);
+    points.slice(1).forEach((point, i) => expect(haversineKm(points[i], point)).toBeCloseTo(25, 3));
+  });
+
+  it.each([
+    ['sunrise', 130, 1],
+    ['sunset', 230, -1],
+  ])('leaves the place on screen along the %s azimuth %d', (_, azimuth, eastwards) => {
+    const points = sunLinePoints(55, -2.3, azimuth);
+
+    expect(Math.abs(screenBearing(points[0], points[1]) - azimuth)).toBeLessThan(0.2);
+    // Longitude keeps heading the same way the whole length, with no wrap.
+    points.slice(1).forEach((point, i) => expect((point[1] - points[i][1]) * eastwards).toBeGreaterThan(0));
   });
 });
