@@ -1,25 +1,28 @@
-import { useEffect, useState } from 'react';
-import { useIsMobile } from './useIsMobile.js';
+import { useSyncExternalStore } from 'react';
 
+const PHONE_QUERY = '(max-width: 639px)';
 const TABLET_QUERY = '(max-width: 1023px)';
 const WIDE_QUERY = '(min-width: 1180px)';
 
-/** Whether {@code query} holds now, kept current as the viewport crosses it. */
-function useMatches(query) {
-  const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
-  useEffect(() => {
-    const mql = window.matchMedia(query);
-    const handler = (event) => setMatches(event.matches);
-    mql.addEventListener('change', handler);
-    return () => mql.removeEventListener('change', handler);
-  }, [query]);
-  return matches;
+/** Calls {@code onChange} as the viewport crosses any of the band edges. */
+function subscribe(onChange) {
+  const lists = [PHONE_QUERY, TABLET_QUERY, WIDE_QUERY].map((query) => window.matchMedia(query));
+  lists.forEach((list) => list.addEventListener('change', onChange));
+  return () => lists.forEach((list) => list.removeEventListener('change', onChange));
+}
+
+/** The band the viewport is in now, from all three queries read together. */
+function currentBand() {
+  const holds = (query) => window.matchMedia(query).matches;
+  if (holds(PHONE_QUERY)) return 'phone';
+  if (holds(TABLET_QUERY)) return 'tablet';
+  return holds(WIDE_QUERY) ? 'wide' : 'desktop';
 }
 
 /**
  * Which of Ask PhotoCast's four width bands the viewport is in (plan §2.6's surface table):
- * {@code 'phone'} below 640px — exactly {@link useIsMobile}'s own query, so the two can never
- * disagree about where the phone ends — {@code 'tablet'} from 640 to 1023px, {@code 'desktop'} from
+ * {@code 'phone'} below 640px — the same query as {@code useIsMobile}'s, so the two agree about
+ * where the phone ends — {@code 'tablet'} from 640 to 1023px, {@code 'desktop'} from
  * 1024 to 1179px (a 360px dock beside a 260px field) and {@code 'wide'} from 1180px (a 380px dock
  * beside a 340px field with the {@code /} key hint).
  *
@@ -28,17 +31,17 @@ function useMatches(query) {
  * and are unchanged by F2; the last two are the docked column's, and what separates them is only the
  * widths — the dock is the same surface from 1024px up.
  *
- * <p>Needs {@code matchMedia}, as {@link useIsMobile} does (which this calls first): jsdom has none, and
+ * <p>⚠️ The band is read from the live queries, never held as one state per query: a resize across two
+ * edges at once delivers one {@code change} event at a time with a render between, and separate states
+ * would draw a band the viewport was never in (390 to 1280px passed through {@code 'tablet'}, and focus
+ * repaired onto that band's Ask field was lost with it).
+ *
+ * <p>Needs {@code matchMedia}, as {@code useIsMobile} does: jsdom has none, and
  * `test/setup.js` supplies a default that matches nothing — the {@code 'desktop'} band, the narrower of
  * the two docked ones.
  *
  * @returns {'phone'|'tablet'|'desktop'|'wide'}
  */
 export default function useAskSurface() {
-  const phone = useIsMobile();
-  const tablet = useMatches(TABLET_QUERY);
-  const wide = useMatches(WIDE_QUERY);
-  if (phone) return 'phone';
-  if (tablet) return 'tablet';
-  return wide ? 'wide' : 'desktop';
+  return useSyncExternalStore(subscribe, currentBand);
 }
