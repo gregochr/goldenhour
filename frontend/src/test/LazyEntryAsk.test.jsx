@@ -18,8 +18,8 @@ import { ASK_DOCK_ID } from '../components/ask/askIds.js';
  * focus return, the `askSheetLoaded` latch (closing keeps the instance, losing the entry resets it),
  * and the dock's stand-in carrying the id `aria-controls` names.
  *
- * The chunk is loaded once per file, so the order of the tests is the order of the gates: sheet
- * first, dock second.
+ * A chunk is loaded once per file, so the test that sees it pending runs first: the sheet's describe
+ * is not shuffled. Its later tests open the gate themselves; the dock has its own gate.
  */
 const g = vi.hoisted(() => {
   const gate = () => {
@@ -78,7 +78,7 @@ afterEach(() => {
   resetViewport();
 });
 
-describe('the sheet (phone)', () => {
+describe('the sheet (phone)', { shuffle: false }, () => {
   it('makes the page inert on the press, before its chunk arrives, and hands focus back on close', async () => {
     renderAskShell({ width: 390, props: { mapPane: MAP_PANE } });
     const bar = await screen.findByTestId('ask-bar');
@@ -101,6 +101,7 @@ describe('the sheet (phone)', () => {
   });
 
   it('keeps the sheet instance mounted across a close and a reopen (the latch)', async () => {
+    g.sheet.resolve();
     renderAskShell({ width: 390, props: { mapPane: MAP_PANE } });
     const bar = await screen.findByTestId('ask-bar');
     fireEvent.click(bar);
@@ -119,6 +120,7 @@ describe('the sheet (phone)', () => {
   });
 
   it('lets the sheet go, and the latch with it, when the entry goes (the Map has no phone bar)', async () => {
+    g.sheet.resolve();
     renderAskShell({ width: 390, props: { mapPane: MAP_PANE } });
     const bar = await screen.findByTestId('ask-bar');
     fireEvent.click(bar);

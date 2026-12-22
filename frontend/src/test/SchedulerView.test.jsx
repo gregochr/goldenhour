@@ -760,6 +760,14 @@ describe('SchedulerView: the Run now confirmation', () => {
     return () => release();
   }
 
+  /**
+   * jsdom runs its own animation frame on the faked `setTimeout` (a focus fixup after a DOM change, when no real frame
+   * is already pending). Runs it, far short of the screen's own 2 s and 30 s timers.
+   */
+  function drainFrame() {
+    act(() => { vi.advanceTimersByTime(20); });
+  }
+
   /** The message every "nothing left on the clock" assertion carries. */
   const OUTLIVED = 'a timer outlived the screen (a dismiss timer, or the poll interval)';
 
@@ -846,6 +854,7 @@ describe('SchedulerView: the Run now confirmation', () => {
       unmount();
       release();
       await pump();
+      drainFrame();
 
       expect(vi.getTimerCount(), OUTLIVED).toBe(0);
     } finally {
@@ -870,6 +879,7 @@ describe('SchedulerView: the Run now confirmation', () => {
       expect(vi.getTimerCount()).toBeGreaterThan(1);
 
       unmount();
+      drainFrame();
       expect(vi.getTimerCount(), OUTLIVED).toBe(0);
     } finally {
       vi.useRealTimers();

@@ -310,7 +310,7 @@ afterEach(() => {
 });
 
 
-describe('the settings dialog while its chunk is pending', () => {
+describe('the settings dialog while its chunk is pending', { shuffle: false }, () => {
   // First on purpose: the chunk gate is spent once per file, and this test leaves it pending.
   it('Back on the stand-in closes Settings before the chunk has arrived', async () => {
     const b = installBackBrowser();
