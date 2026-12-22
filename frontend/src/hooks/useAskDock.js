@@ -24,7 +24,7 @@ export default function useAskDock({
    * {@code askSheetOpen}/{@code askEntry}. {@code askSheetShown} drives the app container's {@code inert}, and
    * the dock is not modal: folding it in would make the dock inert itself and the page beside it dead.
    *
-   * <p>It survives a move between Plan, Coming up and Map (one conversation, one column), and it survives a move
+   * <p>Not on {@code closeShellLayers}' list either, and that is the point of a dock: it survives a move
    * between the screen and the map view (the conversation chips and suggestions follow the view). It goes
    * when nothing can draw it any more — Operations, a band below 1024px, Ask switched off — through the
    * same render-time release {@code askSheetOpen} uses.
@@ -32,7 +32,7 @@ export default function useAskDock({
   const [askDockOpen, setAskDockOpen] = useState(false);
   // The dock's twin: Operations, a window narrowed below 1024px and Ask switched off all take away what
   // the dock hangs from, and a state left true would bring it back unasked the next time one exists.
-  // A tab switch between Plan, Coming up and Map is NOT one of them — see `askDockOpen`.
+  // A move between the screen and the map view is NOT one of them — see `askDockOpen`.
   if (askDockOpen && !askDockEntry) setAskDockOpen(false);
   /**
    * The docked guide (G2, presentation 1) takes the Ask dock's slot, so the two are exclusive both
@@ -52,7 +52,7 @@ export default function useAskDock({
   // The dock returns, after the docked guide closed, WITHOUT stealing focus from the guide's door: the
   // reader asked to leave the guide, not to type. (A door that lived in the dock is gone with it; that
   // case, and the dock-field press that closed the guide, keep the dock's usual focus on its field.)
-  // During render, with this component's own setters, like the releases above.
+  // During render, with this hook's own setters, like the release above.
   const [seenGuideDock, setSeenGuideDock] = useState(false);
   const [dockQuiet, setDockQuiet] = useState(false);
   if (guideDockShown !== seenGuideDock) {

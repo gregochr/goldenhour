@@ -755,7 +755,7 @@ export default function WindowFirstShell({
     askSheetOpen, setAskSheetOpen, askEntry, askLocked, shellRef,
   });
   // The dock's state, release, offer to the Map and quiet return (shell-app-split-plan.md W9c). `openAskDock` and
-  // `closeAskDock` stay below: they read `askRestoreFallback`.
+  // `closeAskDock` stay below (`closeAskDock` reads `askRestoreFallback`, which is declared further down).
   const {
     guideDockShown, askDockShown, dockQuiet, askPlaceSlot, setAskDockOpen,
   } = useAskDock({

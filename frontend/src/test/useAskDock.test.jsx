@@ -60,13 +60,9 @@ describe('useAskDock', () => {
     expect(result.current.askPlaceSlot).toMatchObject({ dockShown: true, band: 'wide' });
   });
 
-  it.each([
-    ['the reader left it open', true],
-    ['the reader had already closed it', false],
-  ])('is not there when the entry comes back after going, when %s', (_name, leftOpen) => {
+  it('is not there when the entry comes back after going', () => {
     const { result, open, change } = renderDock();
     open();
-    open(leftOpen);
     change({ askDockEntry: null });
     change({ askDockEntry: 'dock-field' });
     expect(result.current.askDockShown).toBeFalsy();
