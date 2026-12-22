@@ -1250,3 +1250,137 @@ describe('the place panel shares Ask\'s column (K5)', () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe('a door and a waiting Ask choice: whichever the reader pressed later wins', () => {
+  // The door names SUNRISE and the choice SUNSET, the map's own default: an applied choice shows as sunset.
+  const SUNRISE_DOOR = { ...DOOR, eventType: 'SUNRISE', nonce: 1 };
+  const CHOICE = { date: TODAY, eventType: 'SUNSET', nonce: 1 };
+  const NIGHT = { date: TODAY, eventType: 'ASTRO', nonce: 1 };
+  const pill = () => screen.getByTestId('wf-win-pill');
+
+  afterEach(() => {
+    getAstroAvailableDates.mockReset();
+    getAstroAvailableDates.mockResolvedValue([]);
+    getAuroraForecastAvailableDates.mockReset();
+    getAuroraForecastAvailableDates.mockResolvedValue([]);
+  });
+
+  /** A night list still in flight; `land()` delivers tonight's row. */
+  function heldNight(api) {
+    const gate = deferred();
+    api.mockReturnValue(gate.promise);
+    return { land: () => act(async () => { gate.resolve([TODAY]); await gate.promise; }) };
+  }
+
+  it('first mount with both: the door’s window', async () => {
+    await renderTab({ planHandoff: SUNRISE_DOOR, askWindow: CHOICE, askLatestNonce: 1 });
+
+    expect(pill()).toHaveTextContent(/sunrise/i);
+  });
+
+  it('a choice waiting on a hidden map, then a door, then shown: the door’s window', async () => {
+    await renderTab({ paneVisible: false });
+    await rerenderTab({ paneVisible: false, askWindow: CHOICE, askLatestNonce: 1 });
+    await rerenderTab({
+      paneVisible: false, askWindow: CHOICE, askLatestNonce: 1, planHandoff: SUNRISE_DOOR,
+    });
+
+    await rerenderTab({ askWindow: CHOICE, askLatestNonce: 1, planHandoff: SUNRISE_DOOR });
+
+    expect(pill()).toHaveTextContent(/sunrise/i);
+  });
+
+  it('a night choice waiting for its row is not applied over a later door', async () => {
+    const astro = heldNight(getAstroAvailableDates);
+    const waiting = { askWindow: NIGHT, askLatestNonce: 1 };
+    await renderTab(waiting);
+    await rerenderTab({ ...waiting, planHandoff: SUNRISE_DOOR });
+
+    await astro.land();
+
+    expect(pill()).toHaveTextContent(/sunrise/i);
+    expect(pill()).not.toHaveTextContent(/astro/i);
+  });
+
+  it('a window the reader picks on the map spends a choice still waiting for its row', async () => {
+    const astro = heldNight(getAstroAvailableDates);
+    await renderTab({ askWindow: NIGHT, askLatestNonce: 1 });
+    await act(async () => { screen.getByTestId('wf-win-prev').click(); });
+    const chosen = pill().textContent;
+    expect(chosen).toMatch(/sunrise/i);
+
+    await astro.land();
+
+    expect(pill().textContent).toBe(chosen);
+  });
+
+  it('a window the reader picks while a follow-up is in flight spends the choice the refusal puts back', async () => {
+    const hidden = { paneVisible: false, askWindow: CHOICE, askLatestNonce: 1 };
+    await renderTab(hidden);
+    await rerenderTab({ askLatestNonce: 1 });
+    await act(async () => { screen.getByTestId('wf-win-prev').click(); });
+
+    await rerenderTab({ askWindow: CHOICE, askLatestNonce: 1 });
+
+    expect(pill()).toHaveTextContent(/sunrise/i);
+  });
+
+  it.each([
+    ['already mounted', true],
+    ['first mounted by the door', false],
+  ])('a follow-up in flight, a door, then the refusal’s restored choice: the door’s window (%s)', async (_l, mounted) => {
+    const inFlight = { askWindow: null, askLatestNonce: 1 };
+    if (mounted) await renderTab({ paneVisible: false, ...inFlight });
+    const show = mounted ? rerenderTab : renderTab;
+    await show({ ...inFlight, planHandoff: SUNRISE_DOOR });
+
+    await rerenderTab({ askWindow: CHOICE, askLatestNonce: 1, planHandoff: SUNRISE_DOOR });
+
+    expect(pill()).toHaveTextContent(/sunrise/i);
+  });
+
+  it('a choice made after the door applies, the door’s nonce 0 included', async () => {
+    const door = { ...SUNRISE_DOOR, nonce: 0 };
+    await renderTab({ planHandoff: door, askLatestNonce: 1 });
+
+    await rerenderTab({ planHandoff: door, askWindow: { ...CHOICE, nonce: 2 }, askLatestNonce: 2 });
+
+    expect(pill()).toHaveTextContent(/sunset/i);
+  });
+
+  it.each([
+    ['the astro row first', 'astro'],
+    ['the aurora row first', 'aurora'],
+  ])('an ASTRO choice newer than a waiting aurora door wins (%s)', async (_l, first) => {
+    const rows = { astro: heldNight(getAstroAvailableDates), aurora: heldNight(getAuroraForecastAvailableDates) };
+    const door = {
+      ...DOOR, eventType: 'AURORA', night: { kind: 'aurora', date: TODAY }, nonce: 1,
+    };
+    await renderTab({ planHandoff: door });
+    await rerenderTab({ planHandoff: door, askWindow: NIGHT, askLatestNonce: 1 });
+
+    await rows[first].land();
+    await rows[first === 'astro' ? 'aurora' : 'astro'].land();
+
+    expect(pill()).toHaveTextContent(/astro/i);
+  });
+
+  it('the camera is not sent to a pick the door beat', async () => {
+    await renderTab({
+      askPicks: [pick()], askSelectedRank: 1, askAnswerId: 5, askWindow: CHOICE, askLatestNonce: 1,
+      planHandoff: SUNRISE_DOOR,
+    });
+
+    expect(cameraCalls.at(-1).selection).toBeNull();
+  });
+
+  it.each([
+    ['no door at all', null],
+    // An admin's rewind seeds the map's handoff with nonce -1 before anything is pressed.
+    ['only the rewind’s seed', { ...SUNRISE_DOOR, source: 'map', nonce: -1 }],
+  ])('“Show on map” with %s opens on the pick', async (_l, planHandoff) => {
+    await renderTab({ planHandoff, askWindow: CHOICE, askLatestNonce: 1 });
+
+    expect(pill()).toHaveTextContent(/sunset/i);
+  });
+});

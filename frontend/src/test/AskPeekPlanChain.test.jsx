@@ -242,6 +242,7 @@ function context() {
 
 let ask$;
 let openHandoff;
+let pressDoor;
 function Capture() {
   const value = useAsk();
   useEffect(() => { ask$ = value; });
@@ -251,8 +252,10 @@ function Capture() {
 /** What `App` does: the pane's door becomes the shell's `locationSheetHandoff`, with a nonce. */
 function Host({ onOpenSettings }) {
   const [handoff, setHandoff] = useState(null);
+  const [door, setDoor] = useState(null);
   const nonce = useRef(0);
   useEffect(() => {
+    pressDoor = setDoor;
     openHandoff = (spot) => { nonce.current += 1; setHandoff({ ...spot, nonce: nonce.current }); };
   }, []);
   return (
@@ -266,6 +269,7 @@ function Host({ onOpenSettings }) {
         locationSheetHandoff={handoff}
         mapPane={(
           <WindowFirstMapPane
+            handoff={door}
             locations={LOCATIONS}
             dates={[TODAY, TOMORROW]}
             selectedDate={TODAY}
@@ -434,6 +438,31 @@ describe('Open in Plan, from the phone Map’s Ask section, through the real she
 
     await waitFor(() => expect(screen.queryByTestId('location-sheet')).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('this-week-heading')));
+  });
+});
+
+describe('a door pressed after an Ask choice, through the real provider and pane', () => {
+  it('opens the map on the door’s window, not the planned pick’s', async () => {
+    render(<Host onOpenSettings={vi.fn()} />);
+    await waitFor(() => expect(ask$?.availability).toBe('on'));
+    const ready = readyResponse().questions[0];
+    ready.answer.picks = [pick({ date: TOMORROW, targetType: 'SUNRISE', windowId: `${TOMORROW}_sunrise` })];
+    act(() => ask$.openReady(ready));
+    await waitFor(() => expect(ask$.pickCards).toHaveLength(1));
+    act(() => ask$.openPlan(1));
+
+    // What `App` does for a card press: the handoff and the view's opening, in one batch.
+    act(() => {
+      pressDoor({
+        source: 'plan', eventType: 'SUNSET', date: TODAY, region: null, minRating: null, limitMinutes: null,
+        locationName: null, nonce: 1,
+      });
+      openMapView();
+    });
+    await screen.findByTestId('window-first-map-pane');
+
+    expect(screen.getByTestId('map-screen-title')).toHaveTextContent(/sunset/i);
+    expect(screen.getByTestId('map-screen-title')).not.toHaveTextContent(/sunrise/i);
   });
 });
 

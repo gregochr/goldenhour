@@ -112,6 +112,7 @@ import {
 import {
   HOME_AND_PLACE_MAX_ZOOM, homeAndPlacePadding,
 } from './map/camera/cameraGeometry.js';
+import useAskChoiceSuperseded from '../hooks/useAskChoiceSuperseded.js';
 import { useMapCamera } from '../hooks/useMapCamera.js';
 import { paneIsOffScreen } from '../utils/paneIsOffScreen.js';
 import { useMapFilters, DEFAULT_MIN_STARS } from '../hooks/useMapFilters.js';
@@ -319,6 +320,8 @@ function getNextEventType(locations, date) {
  *       floor, reach tier, scope) and mounts the breadcrumb for every source that is not
  *       {@code 'map'}, and is one slot a second writer would clobber. This one sets the window and
  *       nothing else (no lens, no scope, no camera, no breadcrumb).</li>
+ *   <li>{@code askLatestNonce} — the newest choice nonce issued, so a door pressed after a choice beats it
+ *       ({@code useAskChoiceSuperseded}).</li>
  *   <li>{@code askAnswerId} — the answer on screen, so the camera fits ONCE per answer.</li>
  *   <li>{@code onAskContext} — called with the facts a question asked from here carries (the region in
  *       scope, the window on the pill), whenever they change.</li>
@@ -361,7 +364,7 @@ function getNextEventType(locations, date) {
  *       draws as the corner badge. Per-user joins, not derivations.</li>
  * </ul>
  */
-function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_DATES, pastSolarWindows = NO_PAST_WINDOWS, autoEventType, briefingScores = new Map(), seasonalFeatures = [], homeCoords, origin = null, onOpenSettings = null, resizeNonce = null, paneVisible = true, heat = null, mapTideMode = 'auto', saveTideMode = null, scoreIndex = null, slotIndex = null, scoresKnown = false, regionGlossIndex = null, regionBestIndex = null, regionVerdictIndex = null, shapedLeadIndex = null, tideAlignmentIndex = null, eclipseIndex = null, reachById = null, onOpenLocationSheet = null, planHandoff = null, askPicks = NO_ASK_PICKS, askSelectedRank = null, onSelectAskPick = null, askWindow = null, askAnswerId = null, onAskContext = null, askOffered = false, tideLocked = false, driveLocked = false, reachLens = null, reachMeasured = null, reachScope = null, askPhase = 'empty', panelShown = true, outcomeRatings = null, ratedCounts = null, canLoadOlder = false, olderDayDate = null, emptyOlderDayDate = null, olderDayLoading = null, onLoadOlderDay = null, bigSeas = NO_BIG_SEAS, hotTopics = NO_HOT_TOPICS, findPick = null, findOpen = false, windowCardsByKey = null, onOpenList = null }) {
+function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_DATES, pastSolarWindows = NO_PAST_WINDOWS, autoEventType, briefingScores = new Map(), seasonalFeatures = [], homeCoords, origin = null, onOpenSettings = null, resizeNonce = null, paneVisible = true, heat = null, mapTideMode = 'auto', saveTideMode = null, scoreIndex = null, slotIndex = null, scoresKnown = false, regionGlossIndex = null, regionBestIndex = null, regionVerdictIndex = null, shapedLeadIndex = null, tideAlignmentIndex = null, eclipseIndex = null, reachById = null, onOpenLocationSheet = null, planHandoff = null, askPicks = NO_ASK_PICKS, askSelectedRank = null, onSelectAskPick = null, askWindow = null, askLatestNonce = 0, askAnswerId = null, onAskContext = null, askOffered = false, tideLocked = false, driveLocked = false, reachLens = null, reachMeasured = null, reachScope = null, askPhase = 'empty', panelShown = true, outcomeRatings = null, ratedCounts = null, canLoadOlder = false, olderDayDate = null, emptyOlderDayDate = null, olderDayLoading = null, onLoadOlderDay = null, bigSeas = NO_BIG_SEAS, hotTopics = NO_HOT_TOPICS, findPick = null, findOpen = false, windowCardsByKey = null, onOpenList = null }) {
   // `mapTideMode` and `saveTideMode` (map-mobile-sheet-plan.md M4) are threaded
   // — App.jsx's `useReaderSettings` → `WindowFirstMapPane` → here — one hook instance shared by
   // both phases. M5 is the first consumer: `mapTideMode` feeds `tideCuesOn`'s Auto/Always/Off rule
@@ -3121,6 +3124,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    */
   /** The last `askWindow` nonce this map applied — see the window-follow effect below. */
   const appliedAskNonce = useRef(null);
+  /** The waiting choice predates the latest door, so it is neither followed nor flown to. */
+  const askSuperseded = useAskChoiceSuperseded(planHandoff, askWindow, askLatestNonce);
   /**
    * Whether the EV list holds the row a chosen pick names — by (date, kind), never by the row's id (the Map's
    * night ids, `astro:DATE:ASTRO`, are not Ask's, and no door ever converts one to the other). A plain value
@@ -3165,6 +3170,10 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * tap chose the card and the camera flew. A card choice carries {@code callout: false}, so it can never
    * inherit a chip's intent.
    *
+   * <p>Whichever the reader pressed later wins: a choice made before the latest door ({@code planHandoff}), and
+   * still waiting here (hidden map, night row, follow-up in flight), is spent without being applied, and a window
+   * the reader picks on the map spends it too ({@code selectEvRow}).
+   *
    * <p>The row goes through the same forwarding rule {@code selectEvRow} applies ({@code
    * isForwardableRow}): a window {@code App} would refuse is not followed, so the map and its parent
    * can never name two different days. The rating-floor reset {@code selectEvRow} makes on a change of
@@ -3181,6 +3190,10 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     // chosen in the tablet's sheet applies when the sheet closes, with the camera. A choice made while
     // the pane was never mounted applies on its first mount, which is what "Show on map ›" needs.
     if (!askWindow || !paneVisible || appliedAskNonce.current === askWindow.nonce) return;
+    if (askSuperseded) {
+      appliedAskNonce.current = askWindow.nonce;
+      return;
+    }
     // ⚠️ A NIGHT choice is not spent until its row exists. The astro and aurora rows arrive from fetches of
     // their own (the availability lists, then the nights), so on a Map that has only just mounted — "Show on
     // map ›" from the Plan tab is exactly that — the row is not there when the handoff fires, and marking the
@@ -4156,7 +4169,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
 
   /** The chosen pick, as the camera flies to it: `askWindow.nonce` is new on every choice. */
   const askSelectedSpot = askPickSpots.find((spot) => spot.askPick.selected) ?? null;
-  const askSelection = askWindow && askSelectedSpot
+  const askSelection = askWindow && !askSuperseded && askSelectedSpot
     ? {
       lat: askSelectedSpot.lat,
       lng: askSelectedSpot.lng,
@@ -5183,6 +5196,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     const typeChanged = row.eventType !== eventType && !hwStep;
     // A window the reader chose themselves spends any door night still waiting for its row.
     if (planHandoff) appliedPlanNightNonce.current = planHandoff.nonce;
+    // ...and any Ask choice still waiting, one behind a follow-up in flight included.
+    if (askLatestNonce) appliedAskNonce.current = askLatestNonce;
     spendTopicDoor();
     setUserHasOverriddenEvent(true);
     setEventType(row.eventType);
@@ -6717,6 +6732,7 @@ MapView.propTypes = {
     callout: PropTypes.bool,
     locationId: PropTypes.number,
   }),
+  askLatestNonce: PropTypes.number,
   askAnswerId: PropTypes.number,
   onAskContext: PropTypes.func,
   askOffered: PropTypes.bool,
