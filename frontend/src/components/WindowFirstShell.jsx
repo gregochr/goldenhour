@@ -63,7 +63,9 @@ import { useFavourites } from '../context/FavouritesContext.jsx';
 import YourPlacesRow from './YourPlacesRow.jsx';
 import { weekBestOf } from '../utils/weekBest.js';
 import { startAskTypeahead } from '../utils/askTypeahead.js';
-import Caret from './shared/Caret.jsx';
+import MapScreenFind from './shell/MapScreenFind.jsx';
+import MapScreenOrigin from './shell/MapScreenOrigin.jsx';
+import MapScreenOriginFact from './shell/MapScreenOriginFact.jsx';
 import useBackLayer from '../hooks/useBackLayer.js';
 import useShellLens from '../hooks/useShellLens.js';
 import useShellLensPlan from '../hooks/useShellLensPlan.js';
@@ -1880,72 +1882,18 @@ export default function WindowFirstShell({
           note={mapNote}
           onDismissNote={() => setMapNote(null)}
           phone={isMobile}
-          find={isMobile ? (
-            // The phone's Find is an icon button in the header's action group (PT2): the name is "Find", the glyph is
-            // decoration.
-            <button
-              type="button"
-              data-testid="map-screen-find"
-              className="inline-flex h-11 w-11 flex-none items-center justify-center rounded-ctl border border-edge bg-surface tabular-nums text-xl leading-none text-ink hover:bg-chip focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-              aria-label="Find"
-              onClick={openFind}
-              aria-keyshortcuts="Meta+K Control+K"
-            >
-              <span aria-hidden="true">⌕</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              data-testid="map-screen-find"
-              className="wf-map-screen-btn tabular-nums"
-              onClick={openFind}
-              aria-keyshortcuts="Meta+K Control+K"
-            >
-              <span aria-hidden="true">⌕ </span>
-              Find
-            </button>
-          )}
+          find={<MapScreenFind isMobile={isMobile} openFind={openFind} />}
           origin={(origin?.baseName || homePlace) ? (
-            <>
-              {!isMobile && (
-                <span data-testid="map-screen-origin" className="wf-map-screen-btn wf-map-screen-origin tabular-nums">
-                  {origin?.baseName ? `From ${origin.baseName}` : `Home · ${homePlace}`}
-                  {/* True on the map, where every drive time and leave-by is measured from this place. */}
-                  <span className="hidden md:inline">{' · drive times from here'}</span>
-                </span>
-              )}
-              {/* The masthead's ⌂ is inert behind the view, so an away origin is undone from here. Its press removes
-                  it, so focus goes to the title first (never <body>). On a phone it is a 44px icon button, first in the
-                  header's action group. */}
-              {origin?.baseName && (
-                <button
-                  type="button"
-                  data-testid="map-screen-origin-home"
-                  className={isMobile ? 'inline-flex h-11 w-11 flex-none items-center justify-center rounded-ctl border border-edge bg-surface tabular-nums text-xl leading-none text-ink hover:bg-chip focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus' : 'wf-map-screen-btn tabular-nums'}
-                  aria-label="Plan from home again"
-                  onClick={() => {
-                    mapTitleRef.current?.focus({ preventScroll: true });
-                    setOrigin?.(null);
-                  }}
-                >
-                  <span aria-hidden="true">⌂</span>
-                </button>
-              )}
-            </>
+            <MapScreenOrigin
+              isMobile={isMobile}
+              origin={origin}
+              homePlace={homePlace}
+              setOrigin={setOrigin}
+              mapTitleRef={mapTitleRef}
+            />
           ) : null}
           originFact={isMobile && (origin?.baseName || homePlace) ? (
-            // The phone's origin: a quiet text button in the facts line that opens Find (which lists the places to plan
-            // from). It is not the desktop's inert chip, so it carries the full name for a screen reader.
-            <button
-              type="button"
-              data-testid="map-screen-origin"
-              className="relative inline-flex max-w-[170px] items-center gap-1 border-b border-dotted border-ink-3 text-ink after:absolute after:-inset-x-1 after:-inset-y-3 after:content-[''] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-              aria-label={origin?.baseName ? `Plan from: ${origin.baseName}. Change` : `Plan from: Home, ${homePlace}. Change`}
-              onClick={openFind}
-            >
-              <span className="truncate">{origin?.baseName ? `from ${origin.baseName}` : 'from Home'}</span>
-              <Caret className="flex-none" />
-            </button>
+            <MapScreenOriginFact origin={origin} homePlace={homePlace} openFind={openFind} />
           ) : null}
           ask={mapOpen && !isMobile ? askFields : null}
         >
