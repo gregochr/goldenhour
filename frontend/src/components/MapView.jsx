@@ -3121,6 +3121,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    */
   /** The last `askWindow` nonce this map applied — see the window-follow effect below. */
   const appliedAskNonce = useRef(null);
+  /** A later press has overtaken the choice, so it is neither followed nor flown to (`useAskChoiceSuperseded`). */
+  const askSuperseded = askWindow != null && mapScreen?.askOvertaken != null
+    && askWindow.nonce <= mapScreen.askOvertaken;
   /**
    * Whether the EV list holds the row a chosen pick names — by (date, kind), never by the row's id (the Map's
    * night ids, `astro:DATE:ASTRO`, are not Ask's, and no door ever converts one to the other). A plain value
@@ -3165,6 +3168,11 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * tap chose the card and the camera flew. A card choice carries {@code callout: false}, so it can never
    * inherit a chip's intent.
    *
+   * <p>Whichever the reader pressed later wins: a choice made before the latest door ({@code planHandoff}), or
+   * before a window the reader picked on the map ({@code selectEvRow}, the ‹ load), is not applied if it is still
+   * waiting here (hidden map, night row, follow-up in flight). The shell holds that order, so it survives a pane
+   * that mounts later.
+   *
    * <p>The row goes through the same forwarding rule {@code selectEvRow} applies ({@code
    * isForwardableRow}): a window {@code App} would refuse is not followed, so the map and its parent
    * can never name two different days. The rating-floor reset {@code selectEvRow} makes on a change of
@@ -3181,6 +3189,10 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     // chosen in the tablet's sheet applies when the sheet closes, with the camera. A choice made while
     // the pane was never mounted applies on its first mount, which is what "Show on map ›" needs.
     if (!askWindow || !paneVisible || appliedAskNonce.current === askWindow.nonce) return;
+    if (askSuperseded) {
+      appliedAskNonce.current = askWindow.nonce;
+      return;
+    }
     // ⚠️ A NIGHT choice is not spent until its row exists. The astro and aurora rows arrive from fetches of
     // their own (the availability lists, then the nights), so on a Map that has only just mounted — "Show on
     // map ›" from the Plan tab is exactly that — the row is not there when the handoff fires, and marking the
@@ -3453,7 +3465,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       const dayRows = mapEvents.filter((row) => row.kind === EVENT_KIND.SOLAR && row.date === loaded);
       const landing = dayRows.find((row) => row.eventType === 'SUNSET')
         ?? dayRows.find((row) => row.eventType === 'SUNRISE');
-      if (landing) selectEvRow(landing);
+      // Not a press: the ‹ that asked for this day is, and it overtook the Ask choice then.
+      if (landing) applyEvRow(landing);
     })();
     // The loading edge IS the trigger; the rows and the active window are read at the moment it fires.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -3468,6 +3481,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   function startOlderLoad() {
     if (!canLoadOlder || !olderDayDate || olderDayLoading || !onLoadOlderDay) return;
     olderLanding.current.pending = { date: olderDayDate, fromId: activeMapEvent?.id ?? null };
+    mapScreen?.overtakeAsk?.();
     onLoadOlderDay(olderDayDate);
   }
 
@@ -4156,7 +4170,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
 
   /** The chosen pick, as the camera flies to it: `askWindow.nonce` is new on every choice. */
   const askSelectedSpot = askPickSpots.find((spot) => spot.askPick.selected) ?? null;
-  const askSelection = askWindow && askSelectedSpot
+  const askSelection = askWindow && !askSuperseded && askSelectedSpot
     ? {
       lat: askSelectedSpot.lat,
       lng: askSelectedSpot.lng,
@@ -5169,6 +5183,12 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * unknown toggles the reader only just set.
    */
   function selectEvRow(row) {
+    // The reader's own press: it overtakes any Ask choice made before it.
+    mapScreen?.overtakeAsk?.();
+    applyEvRow(row);
+  }
+  /** {@link selectEvRow} without the press: the older day's landing. */
+  function applyEvRow(row) {
     // ⚠️ No reset when EITHER side is the daylight High-water row (hot-topics-by-day-plan §3 M3), in either
     // direction. Stepping sunrise -> HW -> sunset must not wipe the reader's saved star floor, and comparing
     // against "the last solar type" does not work: after sunrise -> HW the HW -> sunset step would compare

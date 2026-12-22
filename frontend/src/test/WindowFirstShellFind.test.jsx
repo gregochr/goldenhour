@@ -7,7 +7,8 @@ import {
   act, cleanup, fireEvent, render, screen, waitFor, within,
 } from '@testing-library/react';
 import WindowFirstShell from '../components/WindowFirstShell.jsx';
-import { AskProvider } from '../context/AskContext.jsx';
+import { AskProvider, useAsk } from '../context/AskContext.jsx';
+import { useMapScreen } from '../context/MapScreenContext.jsx';
 import { GuideProvider } from '../context/GuideContext.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { resetViewport, installViewport } from './askViewport.js';
@@ -524,6 +525,81 @@ describe('what a pick does on the Map', () => {
     await toMap();
     await type('whitby');
     expect(screen.getByRole('option', { name: /Whitby/ })).toHaveTextContent('Show on map');
+  });
+});
+
+describe('a Find pick and a waiting Ask pick (whichever was pressed later wins)', () => {
+  let ask$;
+  let overtaken;
+  /** The map pane's stand-in: what it would read to know whether a choice has been overtaken. */
+  function Probe() {
+    const ask = useAsk();
+    const overtakenNonce = useMapScreen()?.askOvertaken ?? null;
+    React.useEffect(() => { ask$ = ask; overtaken = overtakenNonce; });
+    return null;
+  }
+  const isOvertaken = () => overtaken !== null && ask$.selectionNonce <= overtaken;
+
+  const PICKS = [
+    ['a place', 'whitby', /Whitby/],
+    ['a region', 'north york', /North York Moors/],
+    ['an area', 'hadrian', /^Hadrian's Wall/],
+  ];
+
+  beforeEach(() => {
+    fetchAreaDirectory.mockResolvedValue([{
+      id: 1, name: "Hadrian's Wall", kind: 'NAMED', aliases: [], regionId: null, regionName: null, locationIds: [WHITBY],
+    }]);
+  });
+
+  /** The map view opened once (so the pane is mounted) and, for This week, closed again; then a pick is chosen. */
+  async function choose({ onTheMap }) {
+    mount({ props: { mapPane: <Probe />, onFindOnMap: vi.fn() } });
+    await ready();
+    openMapView();
+    if (!onTheMap) {
+      fireEvent.click(screen.getByTestId('map-screen-close'));
+      await settle();
+    }
+    await waitFor(() => expect(ask$.availability).toBe('on'));
+    act(() => ask$.openReady(readyResponse().questions[0]));
+    await waitFor(() => expect(ask$.pickCards.length).toBeGreaterThan(0));
+    act(() => ask$.selectPick(1));
+    expect(isOvertaken()).toBe(false);
+  }
+
+  async function findAndPick(query, option) {
+    fireEvent.click(findButton());
+    await screen.findByTestId('plan-search-panel');
+    await settle();
+    fireEvent.change(input(), { target: { value: query } });
+    fireEvent.click(screen.getByRole('option', { name: option }));
+  }
+
+  it.each(PICKS)('%s picked over the map overtakes it', async (_what, query, option) => {
+    await choose({ onTheMap: true });
+
+    await findAndPick(query, option);
+
+    expect(isOvertaken()).toBe(true);
+  });
+
+  it.each(PICKS)('%s picked on This week does not', async (_what, query, option) => {
+    await choose({ onTheMap: false });
+
+    await findAndPick(query, option);
+
+    expect(find()).toBeNull();
+    expect(isOvertaken()).toBe(false);
+  });
+
+  it('an Ask pick made after a Find pick is not overtaken', async () => {
+    await choose({ onTheMap: true });
+    await findAndPick('whitby', /Whitby/);
+
+    act(() => ask$.selectPick(1));
+
+    expect(isOvertaken()).toBe(false);
   });
 });
 

@@ -1,5 +1,8 @@
+import { refuseHiddenFocus } from './refuseHiddenFocus.js';
 import React, { useState } from 'react';
-import { describe, it, expect, vi } from 'vitest';
+import {
+  describe, it, expect, vi, beforeEach, afterEach,
+} from 'vitest';
 import { act, fireEvent } from '@testing-library/react';
 
 vi.mock('leaflet', async () => (await import('./mapLabelsKit.js')).leafletMock());
@@ -421,3 +424,24 @@ describe('MapLabels: a marked place no label spot names (a Big seas structure th
   });
 });
 
+
+describe('MapLabels: focused badges alone that the pool moves', () => {
+  let restoreFocus;
+  beforeEach(() => { restoreFocus = refuseHiddenFocus(); });
+  afterEach(() => { restoreFocus(); });
+
+  it('keeps focus when the pool order changes', async () => {
+    crowded();
+    const winners = [spot('West winner', 55.0, -2.0, { rating: 5 }), spot('East winner', 55.0, 0.0, { rating: 5 })];
+    const west = spot('West', 55.0, -2.0, { rating: 3, topicMarks: [MIST] });
+    const east = spot('East', 55.0, 0.0, { rating: 3, topicMarks: [MIST] });
+    const { rerender } = await renderLabels(h, <MapLabels spots={[...winners, west, east]} />);
+    const badges = aloneFor('West');
+    act(() => { badges.focus(); });
+
+    await act(async () => { rerender(<MapLabels spots={[...winners, east, west]} />); });
+
+    expect(badges.previousElementSibling).toHaveAttribute('data-place', 'East');
+    expect(document.activeElement).toBe(badges);
+  });
+});
