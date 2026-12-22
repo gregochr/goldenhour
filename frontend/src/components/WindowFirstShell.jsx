@@ -1,7 +1,6 @@
 import React, {
   Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
 } from 'react';
-import { ASK_PROMPT } from '../utils/askModel.js';
 import DialogFallback from './shared/DialogFallback.jsx';
 import BrandLockup from './shared/BrandLockup.jsx';
 import MastheadToday from './MastheadToday.jsx';
@@ -17,24 +16,22 @@ import {
 import WindowSpotSheet from './WindowSpotSheet.jsx';
 import { MapListContext } from '../context/MapListContext.jsx';
 import { heatSpotKey } from '../utils/heatSpots.js';
-import AskBar from './ask/AskBar.jsx';
-import { ASK_DOCK_ID, ASK_SHEET_LABEL } from './ask/askIds.js';
-import AskDockFallback from './shell/AskDockFallback.jsx';
+import { ASK_SHEET_LABEL } from './ask/askIds.js';
 import PaneStatus from './shell/PaneStatus.jsx';
 import PlanSafetyNote from './shell/PlanSafetyNote.jsx';
+import ShellAskBar from './shell/ShellAskBar.jsx';
+import ShellAskDocks from './shell/ShellAskDocks.jsx';
+import ShellAskFields from './shell/ShellAskFields.jsx';
+import ShellAskSheet from './shell/ShellAskSheet.jsx';
 import ShellLensBar from './shell/ShellLensBar.jsx';
 import ThisWeekBar from './shell/ThisWeekBar.jsx';
 import {
-  ASK_DOCK_CONTEXT, ASK_FIELD_WIDTH, ASK_VIEW,
+  ASK_FIELD_WIDTH, ASK_VIEW,
 } from '../utils/shellTables.js';
 import { askHighlightOf, mapFindWindowsOf } from '../utils/shellDerivations.js';
-import ChunkErrorBoundary from './shared/ChunkErrorBoundary.jsx';
 import { warmSettingsModal } from '../utils/settingsModalChunk.js';
-import AskField from './ask/AskField.jsx';
-import AskUpsellPopover from './ask/AskUpsell.jsx';
 import { useAsk } from '../context/AskContext.jsx';
 import { useGuide } from '../context/GuideContext.jsx';
-import GuideDock from './guide/GuideDock.jsx';
 import { SCREEN_GUIDE } from '../utils/guide.js';
 import { useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
 import { useSubRegionStatus } from '../context/SubRegionStatusContext.jsx';
@@ -80,8 +77,7 @@ import useShellLens from '../hooks/useShellLens.js';
 import useShellLensPlan from '../hooks/useShellLensPlan.js';
 import { shellPropTypes } from './WindowFirstShell.propTypes.js';
 import {
-  AreaSheet, AskDock, AskSheet, LocationFourDaySheet, PlanSearch, WindowFirstHeatStrip,
-  warmAskDock, warmAskSheet, warmStackedChunks,
+  AreaSheet, LocationFourDaySheet, PlanSearch, WindowFirstHeatStrip, warmStackedChunks,
 } from './shell/shellChunks.js';
 
 /**
@@ -1303,60 +1299,26 @@ export default function WindowFirstShell({
   });
 
 
-  /**
-   * The Ask entry fields and the Lite upsell popover: one set, drawn in the masthead while the screen is showing and in
-   * the map view's header while the view is open (the masthead is inert behind it). Never both.
-   */
+  // Ask's JSX (shell-app-split-plan.md W10) is four components in `shell/`, mounted where its blocks were. The fields are
+  // drawn in the masthead while the screen is showing and in the map view's header while the view is open. Never both.
+  const askDoor = {
+    askLocked, askBlocked, askUpsellOpen, askUpsellId, askUpsellRootRef, askTriggerRef, onAskTriggerKeyDown,
+    toggleAskUpsell, closeAskUpsell, isForeignDialogOpen,
+  };
+  const askContent = { askViewSpec, askPickActions, askPlanActions };
   const askFields = (
-    <>
-      {askEntry === 'field' && (
-        <AskField
-          width={260}
-          prompt={ASK_PROMPT}
-          disabled={askBlocked}
-          locked={askLocked}
-          expanded={askSheetShown}
-          upsellOpen={askUpsellOpen}
-          upsellId={askUpsellId}
-          onKeyDown={askUpsellOpen ? onAskTriggerKeyDown : undefined}
-          onOpen={askLocked ? toggleAskUpsell : openAskSheet}
-          onWarm={askLocked ? undefined : warmAskSheet}
-          buttonRef={askTriggerRef}
-        />
-      )}
-      {/* From 1024px the same field opens the DOCK, and says so: no popup-dialog claim, a pointer at the
-          dock while it is open, and the `/` key cap only where there is room for it (the 340px form,
-          from 1180px). `controls` is what takes the dialog claim off (see `AskField`). */}
-      {askDockEntry && (
-        <AskField
-          width={askFieldWidth}
-          showKeyHint={askSurface === 'wide'}
-          keyShortcut
-          prompt={ASK_PROMPT}
-          disabled={askBlocked}
-          locked={askLocked}
-          expanded={askDockShown}
-          controls={ASK_DOCK_ID}
-          upsellOpen={askUpsellOpen}
-          upsellId={askUpsellId}
-          onKeyDown={askUpsellOpen ? onAskTriggerKeyDown : undefined}
-          onOpen={askLocked ? toggleAskUpsell : openAskDock}
-          onWarm={askLocked ? undefined : warmAskDock}
-          buttonRef={askTriggerRef}
-        />
-      )}
-      {askUpsellOpen && askEntryKind !== 'bar' && (
-        <AskUpsellPopover
-          id={askUpsellId}
-          rootRef={askUpsellRootRef}
-          triggerRef={askTriggerRef}
-          placement="field"
-          onClose={() => closeAskUpsell({ restoreFocus: true })}
-          onFocusAway={() => closeAskUpsell({ restoreFocus: false })}
-          foreignOpen={isForeignDialogOpen}
-        />
-      )}
-    </>
+    <ShellAskFields
+      askDoor={askDoor}
+      askEntry={askEntry}
+      askDockEntry={askDockEntry}
+      askEntryKind={askEntryKind}
+      askSurface={askSurface}
+      askFieldWidth={askFieldWidth}
+      askSheetShown={askSheetShown}
+      askDockShown={askDockShown}
+      openAskSheet={openAskSheet}
+      openAskDock={openAskDock}
+    />
   );
 
   /**
@@ -1730,94 +1692,35 @@ export default function WindowFirstShell({
         </MapScreen>
       )}
 
-      {/* Ask PhotoCast's DOCK — the second child of the root row, a sibling of the whole shell column
-          (F2, plan §2.6/D-4). Mounted only while open and only from 1024px, on Plan, Coming up and the
-          Map. NOT a dialog: the page beside it stays live, and it is `inert` (never the page) while
-          a shell dialog, search or settings is open. Under a dead backend it is NOT inert — the field
-          is disabled and `/` refused, but a dock already open must stay closable (an inert ✕ would
-          pin it there, dimmed, for as long as the backend is down). On the Map the dock is the
-          frame's own height and the map pane's `ResizeObserver` tells Leaflet about its new width;
-          on Plan and Coming up it sticks to the viewport with the input row at its foot. */}
-      {askDockShown && (
-        <ChunkErrorBoundary variant="inline" label="Ask PhotoCast" id={ASK_DOCK_ID} onClose={closeAskDock}>
-        <Suspense fallback={<AskDockFallback band={askSurface} sticky />}>
-        <AskDock
-          band={askSurface}
-          sticky
-          inert={askDialogOpen}
-          view={askViewSpec.view}
-          viewLabel={askViewSpec.label}
-          contextLabel={mapOpen ? ASK_DOCK_CONTEXT.map : ASK_DOCK_CONTEXT.plan}
-          inputRef={askDockInputRef}
-          onClose={closeAskDock}
-          fallbackFocus={screenFocusNode}
-          pickActions={askPickActions}
-          planActions={askPlanActions}
-          focusOnMount={!dockQuiet}
-        />
-        </Suspense>
-        </ChunkErrorBoundary>
-      )}
+      <ShellAskDocks
+        askDockShown={askDockShown}
+        guideDockShown={guideDockShown}
+        askSurface={askSurface}
+        askDialogOpen={askDialogOpen}
+        mapOpen={mapOpen}
+        askDockInputRef={askDockInputRef}
+        closeAskDock={closeAskDock}
+        screenFocusNode={screenFocusNode}
+        dockQuiet={dockQuiet}
+        askContent={askContent}
+      />
 
-      {/* The guide's docked column (G2, presentation 1): the Ask dock's slot, never both. Not a dialog,
-          so it claims no modality; it is `inert` (never the page) under a shell dialog, search or
-          settings, as the dock is. Closed on entering Operations and followed across tabs by
-          `GuideProvider`. */}
-      {guideDockShown && (
-        <GuideDock
-          band={askSurface}
-          sticky
-          inert={askDialogOpen}
-        />
-      )}
+      <ShellAskBar
+        askDoor={askDoor}
+        askEntry={askEntry}
+        askEntryKind={askEntryKind}
+        askSheetShown={askSheetShown}
+        openAskSheet={openAskSheet}
+      />
 
-      {/* Ask PhotoCast. The phone's bar is `position: fixed` and sits BELOW every `Modal` (z-50) and
-          the sheet's scrim; the sheet is a `BottomSheet`, portalled to <body>. Both are drawn only
-          where `askEntry` says (plan §2.6). */}
-      {askEntry === 'bar' && (
-        <AskBar
-          prompt={ASK_PROMPT}
-          disabled={askBlocked}
-          locked={askLocked}
-          expanded={askSheetShown}
-          upsellOpen={askUpsellOpen}
-          upsellId={askUpsellId}
-          onKeyDown={askUpsellOpen ? onAskTriggerKeyDown : undefined}
-          onOpen={askLocked ? toggleAskUpsell : openAskSheet}
-          onWarm={askLocked ? undefined : warmAskSheet}
-          buttonRef={askTriggerRef}
-        />
-      )}
-      {/* ...and the bar's upsell, a fixed popover above it (same stacking tier as the bar, below `Modal`). */}
-      {askUpsellOpen && askEntryKind === 'bar' && (
-        <AskUpsellPopover
-          id={askUpsellId}
-          rootRef={askUpsellRootRef}
-          triggerRef={askTriggerRef}
-          placement="bar"
-          onClose={() => closeAskUpsell({ restoreFocus: true })}
-          onFocusAway={() => closeAskUpsell({ restoreFocus: false })}
-          foreignOpen={isForeignDialogOpen}
-        />
-      )}
-      {/* The sheet's chunk is fetched the first time it opens; after that it stays mounted (closed) for as
-          long as an entry exists, as it always has, so closing restores focus through the same instance.
-          Its fallback is null: the sheet is an overlay, so nothing in the page moves while it loads. */}
-      {askEntry !== null && (askSheetShown || askSheetLoaded) && (
-        <ChunkErrorBoundary variant="overlay" label="Ask PhotoCast" open={askSheetShown} onClose={closeAskSheet} backLayer={false}>
-        <Suspense fallback={null}>
-          <AskSheet
-            open={askSheetShown}
-            onClose={closeAskSheet}
-            view={askViewSpec.view}
-            viewLabel={askViewSpec.label}
-            pickActions={askPickActions}
-            planActions={askPlanActions}
-            restoreFallback={askRestoreFallback}
-          />
-        </Suspense>
-        </ChunkErrorBoundary>
-      )}
+      <ShellAskSheet
+        askEntry={askEntry}
+        askSheetShown={askSheetShown}
+        askSheetLoaded={askSheetLoaded}
+        closeAskSheet={closeAskSheet}
+        askRestoreFallback={askRestoreFallback}
+        askContent={askContent}
+      />
 
       {/* The Map's spot list (glance-to-map-plan.md G1). Keyed on the window, so opening a different card's list mounts
           a fresh one rather than carrying the previous window's widening across. Both axes start from the Map's own
