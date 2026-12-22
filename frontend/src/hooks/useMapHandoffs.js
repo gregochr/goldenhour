@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react';
-import { markPressed } from '../utils/pressOrder.js';
 import { doorFromTrigger } from '../utils/mapDoor.js';
 import { inPlaceMapHandoff, planMapHandoff } from '../utils/mapHandoff.js';
 
@@ -161,12 +160,12 @@ export function useMapHandoffs({ rewind, selectDate, visibleLocations, briefingS
       // convergence C5, and the pane drops it). The payload rides the STRUCTURED channel, where the
       // event is treated as an explicit selection, and carries no lens fields at all — `MapView` skips the lens/scope/camera block
       // and the landing strip for a map-sourced one.
-      setMapTabHandoff(markPressed({ ...inPlaceMapHandoff(door), nonce: handoffNonce.current++ }));
+      setMapTabHandoff({ ...inPlaceMapHandoff(door), nonce: handoffNonce.current++ });
       return;
     }
     // The shell shows the view (`openMap`): this only hands the map its landing, and the view's own opener (the
     // shell's `openMap`, which called this) raises it in the same batch.
-    setMapTabHandoff(markPressed({ ...planMapHandoff(door), nonce: handoffNonce.current++ }));
+    setMapTabHandoff({ ...planMapHandoff(door), nonce: handoffNonce.current++ });
   };
 
   return {

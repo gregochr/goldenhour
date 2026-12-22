@@ -31,11 +31,6 @@ function frameHasNoBox(map) {
   return el.offsetWidth === 0 && el.offsetHeight === 0;
 }
 
-/** Whether a chosen pick must not fly: a choice that opens in place, or one a map door has since overtaken. */
-function staysPut(sel, doorPress) {
-  return sel.still || sel.nonce < doorPress;
-}
-
 /** The fit's options: the clamped padding as Leaflet's two corners, and the zoom cap. */
 function fitOptions(map, inset) {
   const pad = fitPadding(map.getSize(), inset, chromeHeightOf(map.getContainer?.()));
@@ -78,10 +73,11 @@ const insetKeyOf = (inset) => `${inset.top ?? 0}|${inset.right ?? 0}|${inset.bot
  *       peek sheet does — F4's seam).</li>
  * </ul>
  *
- * <h2>A map door beats what came before it</h2>
- * <p>The reader's latest press decides. An answer that landed before the last map door was pressed is never fitted,
- * and a choice made before it never flies, so the door's frame stands; a door also ends the re-applying. An answer
- * that lands after the press, and a choice made after it, move as usual, however long the map takes to appear.
+ * <h2>A map door beats the answer before it</h2>
+ * <p>The reader's latest press decides ({@code hooks/useAskChoiceSuperseded.js}). An answer that had landed when the
+ * last press was made is never fitted, so the door's frame stands, and a door also ends the re-applying. An answer
+ * that lands afterwards is fitted as usual, however long the map takes to appear. An overtaken choice never reaches
+ * here: {@code selection} is null for it.
  *
  * <h2>When it does nothing</h2>
  * <p>While {@code active} is false — the map is hidden behind another tab, or a modal (the tablet's
@@ -113,14 +109,15 @@ const insetKeyOf = (inset) => `${inset.top ?? 0}|${inset.right ?? 0}|${inset.bot
  * @param {{top: number, right: number, bottom: number, left: number}} [props.inset] what a surface
  *        covers of the frame; none by default. The phone's peek sheet is the one caller that passes one
  *        (F4): 470 with the Ask section open, 112 for the minimised line — a change re-applies the move
- * @param {number} [props.doorPress] when the last map door was pressed, on the order {@code answerId} and the choice's
- *        nonce are numbered in ({@code utils/pressOrder.js}); 0 with no door
+ * @param {?number} [props.doorNonce] the last map door's handoff nonce, or null
+ * @param {?number} [props.overtakenAnswerId] the newest answer id a later press overtook, or null
  * @param {function(number): void} [props.onOwnMove] called, before each move of the camera's own, with
  *        the {@code Date.now()} value at which it will have ended — so whoever must tell the camera's
  *        zooms from a hand's (the peek sheet's map-touch listener) can
  */
 export default function AskCameraController({
-  active, answerId, points, selection, inset = NO_INSET, onOwnMove = null, doorPress = 0,
+  active, answerId, points, selection, inset = NO_INSET, onOwnMove = null, doorNonce = null,
+  overtakenAnswerId = null,
 }) {
   const map = useMap();
   /** The answer already fitted — never fitted twice. */
@@ -171,14 +168,13 @@ export default function AskCameraController({
     lastMove.current = null;
   };
 
-  /** An answer older than the last door is done with unfitted; a choice made since still flies. */
+  /** An answer that a later press overtook is done with unfitted; a choice made since still flies. */
   const passOverOld = () => {
-    if (answerId < doorPress) fittedFor.current = answerId;
+    if (answerId <= overtakenAnswerId) fittedFor.current = answerId;
   };
 
-  // A door leaves nothing to re-apply. Declared before the fit below, so a move newer than the door, made in the
-  // same commit, is still the one kept.
-  useEffect(() => { lastMove.current = null; }, [doorPress]);
+  // A door leaves nothing to re-apply. Declared before the fit below, so a move made in the same commit is kept.
+  useEffect(() => { lastMove.current = null; }, [doorNonce]);
 
   // Fit once per answer; fly to a chosen pick. Held while inactive, and run when it turns active.
   useEffect(() => {
@@ -215,7 +211,7 @@ export default function AskCameraController({
     }
     if (sel && sel.nonce !== selectedNonce.current) {
       selectedNonce.current = sel.nonce;
-      if (staysPut(sel, doorPress)) {
+      if (sel.still) {
         // A choice that must not move the camera (a phone chip opening its callout): spent, and nothing
         // is left to re-apply — a later resize or inset change must not snap the map back to an earlier
         // move the reader has since left behind.
@@ -336,5 +332,6 @@ AskCameraController.propTypes = {
     top: PropTypes.number, right: PropTypes.number, bottom: PropTypes.number, left: PropTypes.number,
   }),
   onOwnMove: PropTypes.func,
-  doorPress: PropTypes.number,
+  doorNonce: PropTypes.number,
+  overtakenAnswerId: PropTypes.number,
 };

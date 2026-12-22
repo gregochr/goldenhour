@@ -156,7 +156,8 @@ export function CameraControllers({ camera, panelShown, placePanelOpen }) {
         selection={camera.askSelection}
         inset={camera.askInset}
         onOwnMove={camera.stampAskMove}
-        doorPress={camera.doorPress}
+        doorNonce={camera.doorNonce}
+        overtakenAnswerId={camera.overtakenAnswerId}
       />
     </>
   );
@@ -174,7 +175,8 @@ CameraControllers.propTypes = {
     askSelection: PropTypes.any,
     askInset: PropTypes.any,
     stampAskMove: PropTypes.func,
-    doorPress: PropTypes.number,
+    doorNonce: PropTypes.number,
+    overtakenAnswerId: PropTypes.number,
   }).isRequired,
   panelShown: PropTypes.bool,
   placePanelOpen: PropTypes.bool,

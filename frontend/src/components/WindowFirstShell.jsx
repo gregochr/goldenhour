@@ -52,6 +52,7 @@ import useMapDoors from '../hooks/useMapDoors.js';
 import useMapListDoorRef from '../hooks/useMapListDoorRef.js';
 import useMapLoadRoute from '../hooks/useMapLoadRoute.js';
 import useMapViewState from '../hooks/useMapViewState.js';
+import useAskChoiceSuperseded from '../hooks/useAskChoiceSuperseded.js';
 import useAskUpsell from '../hooks/useAskUpsell.js';
 import useAskSheet from '../hooks/useAskSheet.js';
 import useAskDock from '../hooks/useAskDock.js';
@@ -234,7 +235,7 @@ export default function WindowFirstShell({
   onSeasonalFeaturesChange, locations, mapPane, operationsPane, operationsOpen = false, onOpenOperations = null,
   onCloseOperations = null, healthPill,
   healthDot = null, healthStatusLine = null, light, onSetPostcode, homeCoords = null, onScreenChange = null,
-  locationSheetHandoff = null, onOpenMapTab = null, settingsOpen = false,
+  locationSheetHandoff = null, mapHandoff = null, onOpenMapTab = null, settingsOpen = false,
   forecastDates = null, registerCloseDialogs = null, onFindOnMap = null, onFindOpenChange = null,
   registerOpenMap = null, loadMapRoute = null, onLoadMapRouteHandled = null,
   placesHintDue = false, onDismissPlacesHint = null, onSettlePlacesHint = null,
@@ -312,6 +313,10 @@ export default function WindowFirstShell({
   /** The dock's question field, so `/` can focus it when the dock is already open. */
   const askDockInputRef = useRef(null);
   const ask = useAsk();
+  // Which was pressed later, an Ask pick or a door onto the map. Held here because the map pane can mount later.
+  const { overtakenNonce, overtakenAnswerId, overtake } = useAskChoiceSuperseded(
+    mapHandoff?.nonce ?? null, ask.latestSelectionNonce, ask.latestAnswerId,
+  );
   const askSurface = useAskSurface();
   /** The in-app guide (G2): its door here is the ☰ menu's Guide row. */
   const guide = useGuide();
@@ -1208,13 +1213,18 @@ export default function WindowFirstShell({
     () => mapFindWindowsOf(heatStripCards, forecastDates),
     [heatStripCards, forecastDates],
   );
+  /** A Find pick on the map view: a press on the map, so it overtakes a waiting Ask pick, then goes to the pane. */
+  const findOnMap = (pick) => {
+    overtake();
+    onFindOnMap?.(pick);
+  };
   /**
    * A place picked in Find, by context. The screen: the next-days sheet, as ever. The map view: fly there and open
    * its callout, through the Map pane's own channel.
    */
   const pickFindLocation = (spot) => {
     if (mapOpen) {
-      onFindOnMap?.({ kind: 'location', id: spot.id ?? null, name: spot.name });
+      findOnMap({ kind: 'location', id: spot.id ?? null, name: spot.name });
       return;
     }
     sheetFromFindRef.current = true;
@@ -1233,7 +1243,7 @@ export default function WindowFirstShell({
    */
   const pickFindRegion = (region) => {
     if (mapOpen) {
-      onFindOnMap?.({ kind: 'region', name: region.name });
+      findOnMap({ kind: 'region', name: region.name });
       return;
     }
     openSheetLayer(null);
@@ -1246,7 +1256,7 @@ export default function WindowFirstShell({
    */
   const pickFindArea = (area) => {
     if (mapOpen) {
-      onFindOnMap?.({ kind: 'area', id: area.id, name: area.name, ids: area.locationIds });
+      findOnMap({ kind: 'area', id: area.id, name: area.name, ids: area.locationIds });
       return;
     }
     areaFromFindRef.current = true;
@@ -1705,6 +1715,9 @@ export default function WindowFirstShell({
           the Ask dock or the docked guide open it ends at the dock column's edge, and the dock stays beside it. */}
       {mapPane != null && mapMounted && (
         <MapScreen
+          askOvertaken={overtakenNonce}
+          askOvertakenAnswer={overtakenAnswerId}
+          overtakeAsk={overtake}
           open={mapOpen}
           onClose={closeMapAnimated}
           // The scrim closes the view only when nothing is stacked over it: a press that lands there while a sheet or

@@ -1,4 +1,4 @@
-import { test, expect, loginAndWaitForForecast } from './fixture.js';
+import { test, expect, loginAndWaitForForecast, readWindowRows } from './fixture.js';
 
 test.describe('Ask PhotoCast (stub engine)', () => {
   test('the box opens and shows its allowance', async ({ page }) => {
@@ -38,10 +38,10 @@ async function picksFromTheBriefing(page) {
 test.describe('Ask PhotoCast’s sheet over the map view (tablet)', () => {
   test.use({ viewport: { width: 800, height: 900 } });
 
-  /** A typed answer on the map view, planned, then “Show in This week”. The first pick is returned. */
-  async function showInThisWeek(page) {
+  /** Signs in and serves a typed answer to whatever is asked next: two picks, or what `adapt` makes of them. */
+  async function serveAnswer(page, adapt = (two) => two) {
     await loginAndWaitForForecast(page);
-    const picks = await picksFromTheBriefing(page);
+    const picks = adapt(await picksFromTheBriefing(page));
     // The stub engine cannot answer a typed question on this fixture, so the answer is served here.
     await page.route('**/api/ask', (route) => route.fulfill({
       json: {
@@ -49,11 +49,27 @@ test.describe('Ask PhotoCast’s sheet over the map view (tablet)', () => {
         allowanceLeft: 2, allowanceLimit: 3, charged: true, generatedAt: '2026-01-01T06:00:00', runLabel: '06:00',
       },
     }));
-    await page.getByTestId('wf-heat-card').filter({ visible: true }).first().click();
-    await expect(page.locator('[data-testid="map-labels"][data-placed="true"]')).toBeAttached();
+    return picks;
+  }
+
+  /** Types the question into Ask's sheet, from whichever view is showing. */
+  async function askBestSpot(page) {
     await page.getByTestId('ask-field').click();
     await page.getByTestId('ask-input').fill('Best spot?');
     await page.getByTestId('ask-send').click();
+  }
+
+  /** The window a heat card opens, as its button names it. */
+  async function cardWindow(card) {
+    return /Open (.+?) on the map/.exec(await card.getByTestId('wf-heat-card-button').textContent())[1];
+  }
+
+  /** A typed answer on the map view, planned, then “Show in This week”. The first pick is returned. */
+  async function showInThisWeek(page) {
+    const picks = await serveAnswer(page);
+    await page.getByTestId('wf-heat-card').filter({ visible: true }).first().click();
+    await expect(page.locator('[data-testid="map-labels"][data-placed="true"]')).toBeAttached();
+    await askBestSpot(page);
     await page.getByTestId('ask-plan-this-1').click();
     await page.getByTestId('ask-plan-open').click();
     await expect(page.getByTestId('location-sheet')).toBeVisible();
@@ -81,10 +97,83 @@ test.describe('Ask PhotoCast’s sheet over the map view (tablet)', () => {
     await expect(page.getByTestId('location-sheet')).toHaveCount(0);
 
     const card = page.getByTestId('wf-heat-card').filter({ visible: true }).first();
-    const [, window] = /Open (.+?) on the map/.exec(await card.getByTestId('wf-heat-card-button').textContent());
+    const window = await cardWindow(card);
     await card.click();
 
     await expect(page.getByTestId('map-screen')).toBeVisible();
+    await expect(page.getByTestId('map-screen-title')).toHaveText(new RegExp(`^${window}`, 'i'));
+  });
+
+  test('after “Plan this” on This week, a card opens the map on its own window, not the pick’s', async ({ page }) => {
+    const [pick] = await serveAnswer(page);
+    await askBestSpot(page);
+    await page.getByTestId('ask-plan-this-1').click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Ask PhotoCast' })).toHaveCount(0);
+
+    const card = page.getByTestId('wf-heat-card').filter({ visible: true }).first();
+    // The premise: the card is another day's window than the pick's.
+    await expect(card).not.toHaveAttribute('data-date', pick.date);
+    const window = await cardWindow(card);
+    await card.click();
+
+    await expect(page.getByTestId('map-screen-title')).toHaveText(new RegExp(`^${window}`, 'i'));
+  });
+
+  test('a place picked in Find beats a night pick still waiting for its rows', async ({ page }) => {
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    let night;
+    let place;
+    // The map's list of astro nights is held back, so the chosen night has no row to apply to yet.
+    await page.route(/\/api\/astro\/conditions\/available-dates/, async (route) => {
+      await held;
+      await route.fulfill({ json: [night.date] });
+    });
+    // The pick's card is drawn from the night's conditions, so they are served straight away.
+    await page.route(/\/api\/astro\/conditions\?/, (route) => route.fulfill({
+      json: [{
+        locationId: night.locationId, locationName: night.locationName, bortleClass: 3, stars: 5, summary: 'Clear.',
+        cloudExplanation: 'Clear.', visibilityExplanation: 'Good.', moonExplanation: 'No moon.',
+        forecastDate: night.date, moonPhase: 'NEW_MOON', moonIlluminationPct: 1,
+        nightStart: `${night.date}T18:00:00`, nightEnd: `${night.date}T23:59:00`,
+      }],
+    }));
+    await serveAnswer(page, ([first, second]) => {
+      night = { ...first, targetType: 'ASTRO', windowId: `${first.date}_astro` };
+      place = second.locationName;
+      return [night];
+    });
+    await askBestSpot(page);
+    await page.getByTestId('ask-show-on-map-1').click();
+    await page.getByTestId('map-screen-find').click();
+    await page.getByTestId('plan-search-input').fill(place);
+    await page.locator('[data-testid="plan-search-row"][data-kind="location"]').filter({ hasText: place }).first().click();
+    await expect(page.getByTestId('map-callout-head')).toContainText(place);
+    const title = await page.getByTestId('map-screen-title').textContent();
+    const active = (await readWindowRows(page)).find((row) => row.active).id;
+
+    const arrived = page.waitForResponse(/\/api\/astro\/conditions\/available-dates/);
+    release();
+    await arrived;
+
+    // The night's row is in the window menu, so the pick could have been applied by now.
+    await expect.poll(async () => (await readWindowRows(page)).map((row) => row.id))
+      .toContain(`astro:${night.date}:ASTRO`);
+    expect((await readWindowRows(page)).find((row) => row.active).id).toBe(active);
+    await expect(page.getByTestId('map-screen-title')).toHaveText(title);
+    await expect(page.getByTestId('map-callout-head')).toContainText(place);
+  });
+
+  test('“Show on map” from This week opens on the pick’s window', async ({ page }) => {
+    const [pick] = await serveAnswer(page);
+    const pickCard = page.locator(`[data-testid="wf-heat-card"][data-date="${pick.date}"]`)
+      .filter({ visible: true, hasText: /sunset/i });
+    const window = await cardWindow(pickCard);
+    await askBestSpot(page);
+
+    await page.getByTestId('ask-show-on-map-1').click();
+
     await expect(page.getByTestId('map-screen-title')).toHaveText(new RegExp(`^${window}`, 'i'));
   });
 });

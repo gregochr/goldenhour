@@ -54,7 +54,7 @@ export default function AppMain({
   const { homeCoords, placesHintDue, dismissPlacesHint, settlePlacesHint } = reader;
   const { loading: forecastsLoading, error: forecastsError } = forecasts;
   const { visibleLocations, allDates, hasForecastData, mapOffered } = dateDomain;
-  const { locationSheetHandoff, setMapFindOpen, openMapTabFromPlan, openFindOnMap } = handoffs;
+  const { mapTabHandoff, locationSheetHandoff, setMapFindOpen, openMapTabFromPlan, openFindOnMap } = handoffs;
   const { operations } = bannerDoors;
   const { isAdmin, isDown, logout, rewind } = session;
   const { briefingScores, seasonalFeatures, handleEvaluationScoresChange, handleSeasonalFeaturesChange } = lifted;
@@ -122,6 +122,7 @@ export default function AppMain({
           onSeasonalFeaturesChange={handleSeasonalFeaturesChange}
           locations={visibleLocations}
           locationSheetHandoff={locationSheetHandoff}
+          mapHandoff={mapTabHandoff}
           // Find's Map picks (a place or a region), and Find's open state for the Map's menus. Withheld
           // with the Map door, under the same rule: a pick onto no map is a control that does nothing.
           onFindOnMap={mapOffered ? openFindOnMap : undefined}
@@ -174,6 +175,7 @@ AppMain.propTypes = {
     mapOffered: PropTypes.bool.isRequired,
   }).isRequired,
   handoffs: PropTypes.shape({
+    mapTabHandoff: PropTypes.object,
     locationSheetHandoff: PropTypes.object,
     setMapFindOpen: PropTypes.func.isRequired,
     openMapTabFromPlan: PropTypes.func.isRequired,
