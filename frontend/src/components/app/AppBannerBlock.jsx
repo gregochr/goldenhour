@@ -9,7 +9,7 @@ import BackendDownBanner from './BackendDownBanner.jsx';
  * The banner block above {@code <main>} (shell-app-split-plan.md, step A9): the admin's rewind pill, the aurora banner
  * and the sighting slot, and the backend-down notice. Its root is the inert {@code div} itself, so the page's DOM is
  * unchanged by the extraction. It is rendered INSIDE {@code WindowFirstBriefingProvider}, which {@code AuroraBannerRoot}
- * reads; the session notice and its slot stay beside it in {@code App}.
+ * reads; the session notice and its slot stay beside it in {@code AppScreen}.
  *
  * <p>Everything in it is covered by the map view, so it is inert while the view stands (the screen column is made
  * inert by the shell; this block and the footer sit outside it).
