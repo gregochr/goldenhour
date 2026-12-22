@@ -688,6 +688,30 @@ describe('the registered opener (the aurora banner, outside the shell)', () => {
     await act(async () => { register.mock.calls[0][0].open({}); });
     expect(onOpenMapTab).not.toHaveBeenCalled();
   });
+
+  it('registers the doors once, however often the shell renders (split plan W7b)', async () => {
+    const register = vi.fn();
+    const shell = mount({ props: { registerOpenMap: register } });
+    await act(async () => { shell.rerenderShell({ onFindOnMap: vi.fn() }); });
+    await act(async () => { shell.rerenderShell({ onOpenMapTab: vi.fn() }); });
+    expect(register).toHaveBeenCalledTimes(1);
+  });
+
+  it('warms the stacked chunks when the registered open shows the view (split plan W7b)', async () => {
+    const register = vi.fn();
+    mount({ props: { registerOpenMap: register } });
+    const warm = vi.spyOn(shellChunks, 'warmStackedChunks').mockImplementation(() => {});
+    await act(async () => { register.mock.calls[0][0].open({}); });
+    expect(warm).toHaveBeenCalledTimes(1);
+  });
+
+  it('warms nothing when the registered open has no map pane to show (split plan W7b)', async () => {
+    const register = vi.fn();
+    mount({ props: { registerOpenMap: register, mapPane: null } });
+    const warm = vi.spyOn(shellChunks, 'warmStackedChunks').mockImplementation(() => {});
+    await act(async () => { register.mock.calls[0][0].open({}); });
+    expect(warm).not.toHaveBeenCalled();
+  });
 });
 
 describe('Find in both contexts', () => {
@@ -1121,6 +1145,7 @@ describe('the header on a phone (PT2)', () => {
 // W7a (shell-app-split-plan.md): the map view's state moved into `useMapViewState`. These pin what the move must keep.
 import { waitFor } from '@testing-library/react';
 import * as mapMotion from '../utils/mapMotion.js';
+import * as shellChunks from '../components/shell/shellChunks.js';
 
 describe('the map view state, as the shell wires it (split plan W7a)', () => {
   const WHITBY_ID = 11;
