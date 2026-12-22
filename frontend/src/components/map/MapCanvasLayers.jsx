@@ -1,4 +1,4 @@
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { TileLayer, Polyline } from 'react-leaflet';
 import AuroraViewlineOverlay from '../AuroraViewlineOverlay.jsx';
@@ -6,7 +6,7 @@ import MapCallout from './MapCallout.jsx';
 import MapPlacePanel from './MapPlacePanel.jsx';
 import HeatBoundsController from './camera/HeatBoundsController.jsx';
 import { ChromeControllers, DismissControllers, CameraControllers } from './MapCanvasControllers.jsx';
-import { destinationPoint } from './camera/cameraGeometry.js';
+import { sunLinePoints } from './camera/cameraGeometry.js';
 import { AURORA_RAMP, AURORA_BLOOM } from '../../utils/auroraRamp.js';
 import { MAP_SUNRISE_LINE, MAP_SUNSET_LINE } from '../../utils/palette.js';
 import { rampFor } from '../../utils/scoreRamp.js';
@@ -279,14 +279,17 @@ BasemapLayers.propTypes = {
   zoom: PropTypes.number,
 };
 
-/** The selected location's azimuth line for the active event: a sunrise or a sunset ray, dashed. */
-function AzimuthLine({ loc, azimuth, colour, lineKm }) {
+/**
+ * The selected location's azimuth line for the active event: a sunrise or a sunset ray, dashed, running off the map.
+ * Non-interactive: nothing listens to it, so it must not take the pointer or show a clickable cursor along its length.
+ */
+function AzimuthLine({ loc, azimuth, colour }) {
+  // Memoised so a re-render hands Leaflet the same positions, not a new array to redraw.
+  const positions = useMemo(() => sunLinePoints(loc.lat, loc.lon, azimuth), [loc.lat, loc.lon, azimuth]);
   return (
     <Polyline
-      positions={[
-        [loc.lat, loc.lon],
-        destinationPoint(loc.lat, loc.lon, azimuth, lineKm),
-      ]}
+      positions={positions}
+      interactive={false}
       color={colour}
       weight={3}
       opacity={1}
@@ -299,7 +302,6 @@ AzimuthLine.propTypes = {
   loc: PropTypes.shape({ lat: PropTypes.number, lon: PropTypes.number }).isRequired,
   azimuth: PropTypes.number.isRequired,
   colour: PropTypes.string.isRequired,
-  lineKm: PropTypes.number,
 };
 
 /** The wildlife hide's hourly comfort rows for the window, SOLAR windows only; `null` otherwise. */
@@ -533,7 +535,7 @@ export default function MapCanvasLayers({
   heatBounds, heatLayer, labels, camera, chrome, dismiss, viewline, selection, card,
 }) {
   const {
-    loc, activeMapEvent, hideDayCard, sunriseAzimuth, sunsetAzimuth, eventType, lineKm,
+    loc, activeMapEvent, hideDayCard, sunriseAzimuth, sunsetAzimuth, eventType,
   } = selection;
   return (
     <>
@@ -604,10 +606,10 @@ export default function MapCanvasLayers({
 
       {/* Azimuth lines for the selected location. */}
       {loc && sunriseAzimuth != null && eventType === 'SUNRISE' && (
-        <AzimuthLine loc={loc} azimuth={sunriseAzimuth} colour={SUNRISE_LINE_COLOUR} lineKm={lineKm} />
+        <AzimuthLine loc={loc} azimuth={sunriseAzimuth} colour={SUNRISE_LINE_COLOUR} />
       )}
       {loc && sunsetAzimuth != null && eventType === 'SUNSET' && (
-        <AzimuthLine loc={loc} azimuth={sunsetAzimuth} colour={SUNSET_LINE_COLOUR} lineKm={lineKm} />
+        <AzimuthLine loc={loc} azimuth={sunsetAzimuth} colour={SUNSET_LINE_COLOUR} />
       )}
 
       {loc && (activeMapEvent || hideDayCard) && (
@@ -646,7 +648,6 @@ MapCanvasLayers.propTypes = {
     sunriseAzimuth: PropTypes.number,
     sunsetAzimuth: PropTypes.number,
     eventType: PropTypes.string,
-    lineKm: PropTypes.number,
   }).isRequired,
   card: SelectionCard.propTypes.card,
 };

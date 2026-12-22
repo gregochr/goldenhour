@@ -3019,7 +3019,8 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
    ⚠️ The card must stay `overflow: visible` for this to be on screen at all.
 
    The inks are the ramp's own verdict tokens, `verdict-5` for BEST BET and `verdict-4` (at 600) for ALSO GOOD, on the
-   plain surface (8.2:1 or better). */
+   plain surface (8.2:1 or better). With no pick, EARLY PROMISE (a thin "Worth it", `[data-early]`) takes the same
+   notch in muted `ink-2`, at 600: it is a qualifier and not a pick, so no ramp colour and no ring. */
 .wf-hc-lg {
   position: absolute;
   top: -8px;
@@ -3033,6 +3034,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 }
 .wf-hc-lg[data-pick="best"] { color: var(--color-verdict-5); }
 .wf-hc-lg[data-pick="also"] { color: var(--color-verdict-4); font-weight: 600; }
+.wf-hc-lg[data-early] { color: var(--color-ink-2); font-weight: 600; }
 /* The week's best window: its notch says "Best this week" in the ring's own colour (14:1 on the card), not the green. */
 .wf-hc-lg[data-best-week] { color: var(--color-accent); }
 .wf-hstrip-foot:empty { display: none; }

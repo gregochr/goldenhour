@@ -120,7 +120,7 @@ class SnowTopsHotTopicStrategyTest {
         assertThat(topic.date()).isEqualTo(FROM);
         assertThat(topic.regions()).containsExactly(LAKES);
         assertThat(topic.locationNames()).containsExactly("Grasmere");
-        assertThat(topic.facts()).extracting(f -> f.value()).containsExactly("Helvellyn white");
+        assertThat(topic.facts()).extracting(f -> f.value()).containsExactly("Helvellyn");
         assertThat(topic.note()).isEqualTo("shoot from low ground looking up, before cloud builds");
     }
 
@@ -250,7 +250,7 @@ class SnowTopsHotTopicStrategyTest {
                 List.of(summit("skiddaw", FROM, 1.0), summit("helvellyn", FROM, 40.0),
                         own(keswick, FROM, 0.0, 30))).get(0);
 
-        assertThat(topic.facts()).extracting(f -> f.value()).containsExactly("Helvellyn white");
+        assertThat(topic.facts()).extracting(f -> f.value()).containsExactly("Helvellyn");
     }
 
     @Test
@@ -367,19 +367,19 @@ class SnowTopsHotTopicStrategyTest {
                 own(g1, FROM, 0.0, 30), own(g2, FROM, 0.0, 30), own(k1, FROM, 0.0, 30)));
 
         assertThat(detect(List.of(g1, g2, k1), base).get(0).facts()).extracting(f -> f.value())
-                .containsExactly("Helvellyn white");
+                .containsExactly("Helvellyn");
 
         List<SnowStateEntity> tied = new ArrayList<>(List.of(
                 summit("helvellyn", FROM, 40.0), summit("skiddaw", FROM, 40.0),
                 own(g1, FROM, 0.0, 30), own(k1, FROM, 0.0, 30)));
         assertThat(detect(List.of(g1, k1), tied).get(0).facts()).extracting(f -> f.value())
-                .containsExactly("Helvellyn white");
+                .containsExactly("Helvellyn");
 
         List<SnowStateEntity> skiddawWins = new ArrayList<>(List.of(
                 summit("helvellyn", FROM, 40.0), summit("skiddaw", FROM, 40.0),
                 own(g1, FROM, 0.0, 30), own(k1, FROM, 0.0, 30), own(nearSkiddaw(4, "K2"), FROM, 0.0, 30)));
         assertThat(detect(List.of(g1, k1, nearSkiddaw(4, "K2")), skiddawWins).get(0).facts())
-                .extracting(f -> f.value()).containsExactly("Skiddaw white");
+                .extracting(f -> f.value()).containsExactly("Skiddaw");
     }
 
     @Test
