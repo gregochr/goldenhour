@@ -51,10 +51,14 @@ import useMapDoors from '../hooks/useMapDoors.js';
 import useMapListDoorRef from '../hooks/useMapListDoorRef.js';
 import useMapLoadRoute from '../hooks/useMapLoadRoute.js';
 import useMapViewState from '../hooks/useMapViewState.js';
+import useAskUpsell from '../hooks/useAskUpsell.js';
 import useShellDerivations from '../hooks/useShellDerivations.js';
 import { formatMapRoute } from '../utils/mapRoute.js';
 import { areaMapWindow } from '../utils/areaFind.js';
 import { foreignDialogOpen } from '../utils/shellForeignDialog.js';
+import {
+  askDockEntryFor, askEntryFor, askEntryKindFor, isAskDocked, isAskUpsellOpen,
+} from '../utils/askEntry.js';
 import { isFindKey, isTypingTarget } from '../utils/findKey.js';
 import useAskSurface from '../hooks/useAskSurface.js';
 import { AskPlaceSlotContext, useAskPlaceSlotOffer } from '../context/AskPlaceSlotContext.jsx';
@@ -307,8 +311,8 @@ export default function WindowFirstShell({
    * ask-upsell-plan.md §3.2): {@code 'bar'} (the phone's), {@code 'field'} (the tablet's) or
    * {@code 'dock-field'} (the field from 1024px), or null when it is closed. The KIND is recorded, not a
    * bare boolean, because a breakpoint change swaps one entry for another and a state that only asked
-   * "is there an entry" would carry the popover across to the wrong one. Let go during render below, and
-   * cleared by {@link closeShellLayers}.
+   * "is there an entry" would carry the popover across to the wrong one. Let go during render by
+   * {@code useAskUpsell}, and cleared by {@link closeShellLayers}.
    */
   const [askUpsellFor, setAskUpsellFor] = useState(null);
   const askUpsellId = useId();
@@ -744,19 +748,13 @@ export default function WindowFirstShell({
   // opens the worded upsell (docs/engineering/ask-upsell-plan.md). `locked` draws wherever `on` and `down` do;
   // the sheet and the dock openers and the `/` key still refuse it, so nothing of Ask itself is reachable.
   const askLocked = ask.availability === 'locked';
-  const askEntry = (() => {
-    if (ask.availability !== 'on' && ask.availability !== 'down' && !askLocked) return null;
-    // Operations has no Ask entry at all. The phone's map view has its own entry in the peek; the bar belongs to the
-    // screen under it.
-    if (askSurface === 'phone') return !operationsShown && !mapOpen ? 'bar' : null;
-    if (askSurface === 'tablet') return !operationsShown ? 'field' : null;
-    return null;
-  })();
-  // The docked surface's entry: the same tabs as the tablet's field, from 1024px. "Is there a dock to
-  // open" — `askDockOpen` is "is it open".
-  const askDocked = askSurface === 'desktop' || askSurface === 'wide';
-  const askDockEntry = (ask.availability === 'on' || ask.availability === 'down' || askLocked)
-    && askDocked && !operationsShown;
+  const askEntry = askEntryFor({
+    availability: ask.availability, askLocked, askSurface, operationsShown, mapOpen,
+  });
+  const askDocked = isAskDocked(askSurface);
+  const askDockEntry = askDockEntryFor({
+    availability: ask.availability, askLocked, askDocked, operationsShown,
+  });
   // ⚠️ `askSheetOpen` would otherwise be held while NOTHING draws the sheet — the window crossing 1024px, a
   // phone Map, Ask switched off — and bring the sheet back by itself the next time an entry exists (an
   // iPad turned landscape and back reopened it, unasked, focus and all). So it is let go the render
@@ -828,14 +826,16 @@ export default function WindowFirstShell({
   // never live where the control beside it is not, and a LITE reader's `/` still reaches the browser.
   const askBlocked = ask.availability === 'down' || Boolean(contentDisabled) || askDialogOpen;
   const askKeyRefused = askBlocked || askLocked;
-  // The entry the upsell would hang from now, and whether it is open: for THAT kind of entry, while the
-  // reader is still locked and nothing blocks the control. Anything else lets the state go during render
-  // (the `askSheetOpen` shape): a breakpoint change that removes or swaps the entry, Operations, a shell
-  // dialog or settings opening, or the role turning PRO. A state left set would bring the popover back
-  // unasked, or hold it on an entry that is not the one that was pressed.
-  const askEntryKind = askEntry ?? (askDockEntry ? 'dock-field' : null);
-  const askUpsellOpen = askUpsellFor !== null && askUpsellFor === askEntryKind && askLocked && !askBlocked;
-  if (askUpsellFor !== null && !askUpsellOpen) setAskUpsellFor(null);
+  // The entry the upsell would hang from now, and whether it is open (`utils/askEntry.js` says when it is let go).
+  const askEntryKind = askEntryKindFor(askEntry, askDockEntry);
+  const askUpsellOpen = isAskUpsellOpen({
+    askUpsellFor, askEntryKind, askLocked, askBlocked,
+  });
+  // The upsell's release, the two listeners that close it and its focus repair (shell-app-split-plan.md W9a).
+  useAskUpsell({
+    askUpsellFor, setAskUpsellFor, askUpsellOpen, askEntryKind, askLocked, askBlocked, askDialogOpen, shellRef,
+    askUpsellRootRef, askTriggerRef, screenFocusNode,
+  });
   const askViewSpec = mapOpen ? ASK_VIEW.map : ASK_VIEW.plan;
   const askFieldWidth = ASK_FIELD_WIDTH[askSurface] ?? 260;
   /**
@@ -989,59 +989,6 @@ export default function WindowFirstShell({
     event.preventDefault();
     closeAskUpsell({ restoreFocus: false });
   };
-  // An outside press closes the upsell. A `document` listener in the CAPTURE phase so nothing on the page
-  // (Leaflet stops some of its own pointer events) can hide the press; it swallows nothing, so a Plan card
-  // still opens its popup on the same click. ⚠️ Not `useOutsideDismiss`: that ignores presses inside the map
-  // frame, and a press on the map must close this popover, which belongs to the masthead and not the map.
-  // It stands down over a dialog this shell does not own (the postcode prompt, the four-day sheet), where a
-  // press would otherwise close the upsell invisibly behind it. The trigger's own press toggles, so it is
-  // excluded here.
-  useEffect(() => {
-    if (!askUpsellOpen) return undefined;
-    const onPointerDown = (event) => {
-      if (foreignDialogOpen(shellRef.current)) return;
-      const target = event.target;
-      if (askUpsellRootRef.current?.contains(target) || askTriggerRef.current?.contains(target)) return;
-      setAskUpsellFor(null);
-    };
-    document.addEventListener('pointerdown', onPointerDown, true);
-    return () => document.removeEventListener('pointerdown', onPointerDown, true);
-  }, [askUpsellOpen]);
-  // Focus leaving through the TRIGGER (Shift+Tab from the heading lands on it, the popover stays open, and a
-  // second Shift+Tab goes on into the tab list or the page) never fires the popover's own `onBlur`, which only
-  // sees blurs inside the popover. So, while open, any focus arriving outside both the popover and the trigger
-  // closes it WITHOUT moving focus. Focus events with a null target are not focus arriving anywhere.
-  useEffect(() => {
-    if (!askUpsellOpen) return undefined;
-    const onFocusIn = (event) => {
-      const target = event.target;
-      if (!(target instanceof Node)) return;
-      if (askUpsellRootRef.current?.contains(target) || askTriggerRef.current?.contains(target)) return;
-      setAskUpsellFor(null);
-    };
-    document.addEventListener('focusin', onFocusIn);
-    return () => document.removeEventListener('focusin', onFocusIn);
-  }, [askUpsellOpen]);
-  // A swap strands focus: the trigger (or the popover that held it) unmounts when the entry changes kind
-  // or the lock goes, and focus cannot be moved during the render that lets the state go. So, once the
-  // upsell has been dropped for THAT reason (not by a close, which put focus back itself, and not by a
-  // dialog opening, which owns focus now) and focus is on <body> or detached, send it to the new trigger,
-  // else to the tab in force.
-  const askUpsellWasOpenFor = useRef(null);
-  useLayoutEffect(() => {
-    const was = askUpsellWasOpenFor.current;
-    askUpsellWasOpenFor.current = askUpsellOpen ? askUpsellFor : null;
-    if (was === null || askUpsellOpen) return;
-    // A plain close put focus back itself, and a dialog opening owns it now. A block that is NOT a dialog (the
-    // backend going down disables the trigger) has no owner, so it falls through to the repair.
-    const blockedWithoutDialog = askBlocked && !askDialogOpen;
-    if (was === askEntryKind && askLocked && !blockedWithoutDialog) return;
-    const active = document.activeElement;
-    if (active && active !== document.body && active.isConnected) return;
-    const trigger = askTriggerRef.current;
-    const target = trigger?.isConnected && !trigger.disabled ? trigger : screenFocusNode();
-    target?.focus({ preventScroll: true });
-  }, [askUpsellOpen, askUpsellFor, askEntryKind, askLocked, askBlocked, askDialogOpen, screenFocusNode]);
   /**
    * The location sheet's focus-return address when its opener cannot take focus back: the Ask trigger (or the
    * tab) for a sheet opened from Ask's sheet, whose own close leaves nothing holding focus; the tab in force for

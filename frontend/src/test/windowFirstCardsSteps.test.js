@@ -681,12 +681,13 @@ describe('whole cards through buildWindowCards', () => {
       bestReach: SPOT_1,
       bestReachWithheld: false,
       reachTotal: 1,
+      earlyPromise: false,
       tide: null,
       allBadges: [{ type: 'TIDE' }],
       pick: PICK,
     });
     expect(Object.keys(card)).toStrictEqual([
-      ...BASE_KEYS, 'bestReach', 'bestReachWithheld', 'reachTotal', 'tide', 'allBadges', 'pick',
+      ...BASE_KEYS, 'bestReach', 'bestReachWithheld', 'reachTotal', 'earlyPromise', 'tide', 'allBadges', 'pick',
     ]);
   });
 
@@ -745,6 +746,7 @@ describe('whole cards through buildWindowCards', () => {
       bestReach: SPOT_1,
       bestReachWithheld: false,
       reachTotal: 1,
+      earlyPromise: false,
       tide: null,
       allBadges: [{ type: 'TIDE' }],
       pick: PICK,
@@ -756,7 +758,7 @@ describe('whole cards through buildWindowCards', () => {
       regionPick: PICK,
     });
     expect(Object.keys(card)).toStrictEqual([
-      ...BASE_KEYS, 'outsideCount', 'picksScoped', 'bestReach', 'bestReachWithheld', 'reachTotal', 'tide',
+      ...BASE_KEYS, 'outsideCount', 'picksScoped', 'bestReach', 'bestReachWithheld', 'reachTotal', 'earlyPromise', 'tide',
       'allBadges', 'pick', 'verdictScope', 'regionVerdict', 'regionVerdictMean', 'regionHotRegionName',
       'regionConfidence', 'regionPick',
     ]);

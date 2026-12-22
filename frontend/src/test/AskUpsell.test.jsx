@@ -6,8 +6,11 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { resetViewport } from './askViewport.js';
-import { MAP_PANE, matrixCtx, renderAskShell } from './askShellHarness.jsx';
+import {
+  MAP_PANE, matrixCtx, renderAskShell, shellCtx,
+} from './askShellHarness.jsx';
 import { NOW, readyResponse, settings } from './askFixtures.js';
+import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import {
   ASK_UPSELL_BODY, ASK_UPSELL_HEADING, AskUpsellPreview,
 } from '../components/ask/AskUpsell.jsx';
@@ -473,5 +476,146 @@ describe('a press on a Plan card while the upsell is open', () => {
 
     expect(popover()).toBeNull();
     expect(onOpenMapTab).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Pins written before the upsell's state machine moved to `useAskUpsell` (shell-app-split-plan.md W9a): the repair's
+// three outcomes that nothing above asserts, and which of the two document listeners a foreign dialog silences.
+describe('the focus repair after the lock lifts', () => {
+  it.each([[390, 'ask-bar'], [800, 'ask-field'], [1280, 'ask-field']])(
+    'at %i px the upsell closes, and focus goes to the live trigger',
+    async (width, testId) => {
+      const { rerenderShell } = await openUpsell(width, testId);
+      expect(document.activeElement).toBe(heading());
+
+      briefingContext.useWindowFirstBriefing.mockReturnValue(shellCtx({ isPro: true, isLiteUser: false }));
+      rerenderShell({});
+      await act(async () => {});
+
+      expect(popover()).toBeNull();
+      expect(document.activeElement).toBe(screen.getByTestId(testId));
+    },
+  );
+});
+
+describe.each([[390, 'ask-bar'], [800, 'ask-field'], [1280, 'ask-field']])('no focus repair at %i px', (width, testId) => {
+  it('a plain close by an outside press leaves focus on <body>, not on the trigger', async () => {
+    await openUpsell(width, testId);
+    expect(document.activeElement).toBe(heading());
+
+    await act(async () => { fireEvent.pointerDown(document.body); });
+
+    expect(popover()).toBeNull();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('settings opening leaves focus on <body>, because the dialog owns it now', async () => {
+    const { rerenderShell } = await openUpsell(width, testId);
+    expect(document.activeElement).toBe(heading());
+
+    rerenderShell({ settingsOpen: true });
+    await act(async () => {});
+
+    expect(popover()).toBeNull();
+    expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe.each([[390, 'ask-bar'], [1280, 'ask-field']])('the document listeners over a foreign dialog, at %i px', (width, testId) => {
+  it('a press on the page behind it does not close the upsell', async () => {
+    await openUpsell(width, testId);
+    addForeignDialog();
+
+    await act(async () => { fireEvent.pointerDown(screen.getByTestId('further-ahead-jump')); });
+
+    expect(popover()).toBeInTheDocument();
+  });
+
+  it('focus arriving inside it from the trigger does close the upsell, and stays where it landed', async () => {
+    const { trigger } = await openUpsell(width, testId);
+    // From the trigger, so only the document listener can see it: the popover's own blur never fires.
+    await act(async () => { trigger.focus(); });
+    expect(popover()).toBeInTheDocument();
+    const { inside } = addForeignDialog();
+
+    await act(async () => { inside.focus(); });
+
+    expect(popover()).toBeNull();
+    expect(document.activeElement).toBe(inside);
+  });
+});
+
+describe('Find opening over the upsell', () => {
+  it('leaves Find to own focus, so closing it goes back to the Find button, not the heading', async () => {
+    await openUpsell(1280, 'ask-field');
+
+    await act(async () => { fireEvent.keyDown(heading(), { key: 'k', ctrlKey: true }); });
+    const box = await screen.findByRole('combobox');
+    expect(popover()).toBeNull();
+    await act(async () => { fireEvent.keyDown(box, { key: 'Escape' }); });
+
+    expect(document.activeElement).toBe(screen.getByTestId('window-first-search'));
+  });
+});
+
+describe('a resize that leaves no entry at all', () => {
+  it('over the map view, down to the phone, sends stranded focus to the view’s title', async () => {
+    const view = renderLite(1280, { props: { mapPane: MAP_PANE } });
+    await screen.findByTestId('ask-field');
+    await act(async () => { openMapView(); });
+    await press(screen.getByTestId('ask-field'));
+    expect(document.activeElement).toBe(heading());
+
+    act(() => view.viewport.resize(390));
+    await act(async () => {});
+
+    expect(popover()).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Map' }));
+  });
+});
+
+describe('the repair’s memory after a close', () => {
+  it('is cleared, so widening later leaves focus on <body>', async () => {
+    const { viewport } = await openUpsell(800, 'ask-field');
+    await act(async () => { fireEvent.pointerDown(document.body); });
+    expect(popover()).toBeNull();
+    expect(document.activeElement).toBe(document.body);
+
+    act(() => viewport.resize(1280));
+    await act(async () => {});
+
+    expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe.each([800, 1280])('a press on the map with the upsell open, at %i px', (width) => {
+  // The real map's frame (`useOutsideDismiss` reads this test id), so a listener that skipped presses inside it shows.
+  const pane = <div className="wf-map-tab"><div data-testid="map-container">map</div></div>;
+
+  async function openOverMap() {
+    renderLite(width, { props: { mapPane: pane } });
+    await screen.findByTestId('ask-field');
+    await act(async () => { openMapView(); });
+    await press(screen.getByTestId('ask-field'));
+    expect(popover()).toBeInTheDocument();
+    return screen.getByTestId('map-container');
+  }
+
+  it('closes the upsell', async () => {
+    const map = await openOverMap();
+
+    await act(async () => { fireEvent.pointerDown(map); });
+
+    expect(popover()).toBeNull();
+  });
+
+  it('still reaches the map’s own listener', async () => {
+    const map = await openOverMap();
+    const onPress = vi.fn();
+    map.addEventListener('pointerdown', onPress);
+
+    await act(async () => { fireEvent.pointerDown(map); });
+
+    expect(onPress).toHaveBeenCalledTimes(1);
   });
 });

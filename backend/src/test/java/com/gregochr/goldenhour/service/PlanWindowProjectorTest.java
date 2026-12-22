@@ -1730,6 +1730,26 @@ class PlanWindowProjectorTest {
                 null, null, null, Boolean.TRUE);
     }
 
+    /** A forced, thin "Worth it" with a place still to rate (so early), or the same region on a sufficient sample. */
+    private static BriefingRegion promising(String name, double mean, boolean early) {
+        return new BriefingRegion(name, Verdict.GO, "summary", List.of(),
+                List.of(unratedSlot(name + " spot")), 14.0, 13.0, 4.5, 3, null, null, DisplayVerdict.WORTH_IT, 0,
+                null, null, mean, null, null, !early, early, null, null, null, null);
+    }
+
+    @Test
+    @DisplayName("the window's early promise is the top region's, whichever way round")
+    void earlyPromiseComesFromTheTopRegion() {
+        assertThat(projectOne(promising("A", 4.5, true), promising("B", 4.0, false)).earlyPromise()).isTrue();
+        assertThat(projectOne(promising("A", 4.5, false), promising("B", 4.0, true)).earlyPromise()).isNull();
+    }
+
+    @Test
+    @DisplayName("a window with no region carries no early promise")
+    void noRegionNoEarlyPromise() {
+        assertThat(projectOne().earlyPromise()).isNull();
+    }
+
     private static BriefingWindow windowOf(BriefingRegion... regions) {
         DailyBriefingResponse in = response(
                 List.of(new BriefingDay(TODAY, List.of(new BriefingEventSummary(
