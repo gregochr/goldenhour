@@ -308,3 +308,50 @@ describe('WindowFirstShell: the Map List door', () => {
     expect(screen.queryByTestId('window-spot-sheet')).toBeNull();
   });
 });
+
+describe('WindowFirstShell: the Map List door after the shell re-renders (split plan W7c)', () => {
+  const shellElement = (request, report) => (
+    <WindowFirstShell
+      onOpenSettings={vi.fn()}
+      onSignOut={vi.fn()}
+      onOpenMapTab={vi.fn()}
+      locations={LOCATIONS}
+      mapPane={<MapProbe request={request} report={report} />}
+      loadMapRoute={{ preferred: true }}
+    />
+  );
+
+  it('refuses a window whose card has left the week since the door was handed over', async () => {
+    const request = baseRequest();
+    const { report, rerender } = renderShell(request);
+    vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockReturnValue({ ...ctx(), windowCards: [], paneItems: [] });
+    await act(async () => { rerender(shellElement(request, report)); });
+    await press();
+    expect(report).toHaveBeenCalledExactlyOnceWith(false);
+    expect(screen.queryByTestId('window-spot-sheet')).toBeNull();
+  });
+
+  it('keeps handing the Map the same door across a re-render', async () => {
+    const seen = [];
+    function DoorSpy() {
+      seen.push(useMapList());
+      return <div className="wf-map-tab" data-testid="map-probe" />;
+    }
+    vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockReturnValue(ctx());
+    const element = () => (
+      <WindowFirstShell
+        onOpenSettings={vi.fn()}
+        onSignOut={vi.fn()}
+        onOpenMapTab={vi.fn()}
+        locations={LOCATIONS}
+        mapPane={<DoorSpy />}
+        loadMapRoute={{ preferred: true }}
+      />
+    );
+    const { rerender } = render(element());
+    const first = seen[seen.length - 1];
+    await act(async () => { rerender(element()); });
+    expect(seen[seen.length - 1]).toBe(first);
+    expect(typeof first.openList).toBe('function');
+  });
+});

@@ -24,7 +24,7 @@ import PlanSafetyNote from './shell/PlanSafetyNote.jsx';
 import ShellLensBar from './shell/ShellLensBar.jsx';
 import ThisWeekBar from './shell/ThisWeekBar.jsx';
 import {
-  ASK_DOCK_CONTEXT, ASK_FIELD_WIDTH, ASK_VIEW, loadRouteFocus, loadRouteNote,
+  ASK_DOCK_CONTEXT, ASK_FIELD_WIDTH, ASK_VIEW,
 } from '../utils/shellTables.js';
 import { askHighlightOf, mapFindWindowsOf } from '../utils/shellDerivations.js';
 import ChunkErrorBoundary from './shared/ChunkErrorBoundary.jsx';
@@ -48,9 +48,11 @@ import useFurtherAheadShellState from '../hooks/useFurtherAheadShellState.js';
 import useLocationSheetIndexes from '../hooks/useLocationSheetIndexes.js';
 import useLiftToApp from '../hooks/useLiftToApp.js';
 import useMapDoors from '../hooks/useMapDoors.js';
+import useMapListDoorRef from '../hooks/useMapListDoorRef.js';
+import useMapLoadRoute from '../hooks/useMapLoadRoute.js';
 import useMapViewState from '../hooks/useMapViewState.js';
 import useShellDerivations from '../hooks/useShellDerivations.js';
-import { formatMapRoute, routeWindowStatus } from '../utils/mapRoute.js';
+import { formatMapRoute } from '../utils/mapRoute.js';
 import { areaMapWindow } from '../utils/areaFind.js';
 import { foreignDialogOpen } from '../utils/shellForeignDialog.js';
 import { isFindKey, isTypingTarget } from '../utils/findKey.js';
@@ -887,7 +889,7 @@ export default function WindowFirstShell({
     });
     return true;
   };
-  useEffect(() => { openMapListRef.current = tryOpenMapList; });
+  useMapListDoorRef(openMapListRef, tryOpenMapList);
   const openMapList = useCallback((request) => openMapListRef.current(request), []);
   const mapListDoor = useMemo(() => ({ openList: openMapList }), [openMapList]);
   /**
@@ -1230,39 +1232,11 @@ export default function WindowFirstShell({
   // hour young in BST — parsing bare takes the string as local, so a 34-minute-old forecast said
   // "1h ago". Caught by looking at the running app, not by a test.
   const age = formatRelativeAge(briefing?.generatedAt);
-  /**
-   * The map view at load (`docs/engineering/one-screen-plan.md` D4, D10): the page's own `#map/...` address (read
-   * once by `App`, which already rewrote the address bar to the bare path). Every device opens on This week; the view
-   * opens at load only for an address. Waits for the map pane and the briefing, so the window can be judged. A route
-   * names a window and optionally a place: a past or unforecast window opens the view on the map's own window with a
-   * one-line note, an unknown or disabled place opens with no focus (Lite is focused like anyone else: the roster is
-   * role-free). An address is a request and is always honoured. Its Back layer is activation-gated, so the first
-   * gesture pushes the entry.
-   */
-  const loadRouteHandledRef = useRef(false);
-  useEffect(() => {
-    if (!loadMapRoute || loadRouteHandledRef.current || !hasMapPane || loading) return;
-    if (loadMapRoute.date && forecastDates == null) return;
-    loadRouteHandledRef.current = true;
-    const { date, eventType, locationId } = loadMapRoute;
-    const status = routeWindowStatus({ date, eventType }, { todayStr, forecastDates, windowKeys: planWindowKeys });
-    const win = date && status === 'ok' ? { date, eventType } : null;
-    const place = win && locationId != null && Array.isArray(locations)
-      ? locations.find((l) => l?.id === locationId) : null;
-    const note = loadRouteNote(status, eventType);
-    // Responding to an address that arrives from OUTSIDE this component is the effect's whole purpose, once.
-    // A night's address names the night, not a place: the aurora door and the astro night door reopen it.
-    const focus = loadRouteFocus(win, place);
-    openMap({
-      window: win,
-      focus,
-      loadTime: true,
-      note,
-    });
-    onLoadMapRouteHandled?.();
-    // `openMap` is rebuilt every render; the handled ref is the once-only guard.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loadMapRoute, hasMapPane, loading, forecastDates, todayStr, planWindowKeys, locations]);
+  // The map view at load, from the page's own `#map/...` address (`useMapLoadRoute`; one-screen-plan.md D4, D10).
+  useMapLoadRoute({
+    loadMapRoute, hasMapPane, loading, forecastDates, todayStr, planWindowKeys, locations, openMap,
+    onLoadMapRouteHandled,
+  });
   /**
    * A window opened on the Map (G2a, glance-to-map-plan.md): a Glance card, a lane's tap-through and a warning lane
    * all land here. The window selects on the Map through the one {@code kind: 'event'} door ({@link showOnMap}, which
