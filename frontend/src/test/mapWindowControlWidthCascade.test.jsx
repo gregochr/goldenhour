@@ -364,3 +364,41 @@ describe('the phone rule hands the width back (map-tab-v2-plan.md §3 P12)', () 
     expect(computedStyleFor(extractRules(LABEL, 'phone'), 'wf-win-label').flexGrow).toBe('0');
   });
 });
+
+/**
+ * The thin-sample count on a phone. Beside the word it overflowed the squeezed cell and painted over the caret
+ * (seen at 393px): the cell is now a two-row grid that never shrinks below its text. jsdom lays nothing out, so this
+ * pins the resolved declarations; the pixel claims were measured in Chromium.
+ */
+describe('the thin-sample count takes the verdict cell\'s second line on a phone', () => {
+  const TAB_CELL = ['wf-map-tab'];
+  const CELL = ['.wf-win-verdict'];
+  const inCell = (viewport, className, cell = 'wf-win-verdict') => computedStyleFor(
+    extractRules(CELL, viewport), className, [...TAB_CELL, cell],
+  );
+
+  it('the cell is a grid that never shrinks below its text, and the line box is dissolved', () => {
+    const rules = extractRules(CELL, 'phone');
+    const cell = computedStyleFor(rules, 'wf-win-verdict', TAB_CELL);
+    expect(cell.display).toBe('inline-grid');
+    expect(cell.minWidth).toBe('max-content');
+    expect(inCell('phone', 'wf-win-verdict-line').display).toBe('contents');
+  });
+
+  it('puts the count on row two without its separator, and beside the scope with it when scoped', () => {
+    expect(inCell('phone', 'wf-win-verdict-count').gridArea).toBe('2 / 1');
+    expect(inCell('phone', 'wf-win-verdict-count-sep').display).toBe('none');
+    const scoped = 'wf-win-verdict wf-win-verdict--scoped';
+    expect(inCell('phone', 'wf-win-verdict-count', scoped).gridColumn).toBe('2');
+    expect(inCell('phone', 'wf-win-verdict-count-sep', scoped).display).not.toBe('none');
+    expect(inCell('phone', 'wf-win-verdict-sub').gridArea).toBe('2 / 1');
+  });
+
+  it('keeps desktop and tablet on the one-line form', () => {
+    for (const viewport of ['desktop', 'tablet']) {
+      expect(inCell(viewport, 'wf-win-verdict-line').display).not.toBe('contents');
+      expect(inCell(viewport, 'wf-win-verdict-count-sep').display).not.toBe('none');
+      expect(computedStyleFor(extractRules(CELL, viewport), 'wf-win-verdict', TAB_CELL).minWidth).toBe('0px');
+    }
+  });
+});

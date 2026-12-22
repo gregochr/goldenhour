@@ -63,6 +63,13 @@ describe('the pill\'s verdict cell', () => {
     expect(name).not.toContain('≤');
   });
 
+  it('names a thin scoped verdict word, count, scope in that order, whatever the stylesheet moves', () => {
+    renderControl(SCOPE_45, { thinCounts: new Map([[SUNRISE_ID, 72]]) });
+
+    const name = computeAccessibleName(screen.getByTestId('wf-win-pill')).replace(/\s+/g, ' ').replace(/ ,/g, ',');
+    expect(name).toContain('Poor, 72 places rated Northumberland +1, within 45 min');
+  });
+
   it('prints two spellings of the scope for the stylesheet to swap: the full one and the short ≤ form', () => {
     for (const [minutes, full, short] of [[45, 'within 45m', '≤45m'], [90, 'within 1h30', '≤1h30'], [150, 'within 2h30', '≤2h30']]) {
       const { unmount } = renderControl({ scope: { tierMinutes: minutes } });
@@ -169,7 +176,7 @@ describe('the phone: the scope words take the hidden region line\'s slot', () =>
   });
 
   it('clips the scoped line inside its cell, so nothing can paint into the caret', () => {
-    const rule = css.match(/\.wf-win-verdict-sub\s*\{([^}]*)\}/)[1];
+    const rule = css.match(/^\.wf-win-verdict-sub\s*\{([^}]*)\}/m)[1];
     expect(rule).toMatch(/overflow:\s*hidden/);
     expect(rule).toMatch(/min-width:\s*0/);
   });
