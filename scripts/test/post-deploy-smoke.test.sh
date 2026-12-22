@@ -65,4 +65,28 @@ assert_contains "names the cause" "$OUT" "characters the SSH forwarding can mang
 assert_not_contains "never prints it" "$OUT" 'bad$pw'
 assert_eq "curl was never called" "" "$(cat "$LOG")"
 
+echo "-- the running build: git.commit.id as a plain string (GitCommitInfoContributor's shape) is read"
+SHA=0123456789abcdef0123456789abcdef01234567
+printf '#!/bin/bash\necho %s\n' "$SHA" > "$BIN/git"
+# Answers /actuator/info with $INFO_BODY and everything else with a 404.
+cat > "$BIN/curl" <<'EOF'
+#!/bin/bash
+out=/dev/null
+while [ $# -gt 1 ]; do
+    [ "$1" = -o ] && out="$2"
+    shift
+done
+case "$1" in
+    */actuator/info) printf '%s' "$INFO_BODY" > "$out"; printf '200' ;;
+    *) printf '404' ;;
+esac
+EOF
+chmod +x "$BIN/git" "$BIN/curl"
+export INFO_BODY="{\"git\":{\"commit\":{\"id\":\"${SHA}\",\"time\":\"2026-11-08T09:30:15Z\"}}}"
+SMOKE_RETRY_SECONDS=0 RELEASE_VERSION=v0.0.0 run_smoke
+assert_contains "the served commit matches the tag" "$OUT" "ok  running build: /actuator/info git.commit.id ${SHA} matches v0.0.0"
+INFO_BODY='{"git":{"commit":{"id":"fedcba9876543210fedcba9876543210fedcba98"}}}'
+SMOKE_RETRY_SECONDS=0 RELEASE_VERSION=v0.0.0 run_smoke
+assert_contains "another commit fails the probe" "$OUT" "FAIL running build"
+
 finish_tests
