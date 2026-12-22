@@ -129,6 +129,23 @@ describe('bestReachLine — a body shaped by the reader sub-regions', () => {
     expect(bestReachLine({ picksScoped: true, pool: [] })).toBeNull();
   });
 
+  it('omits the row when an emptied pool may not be spoken for', () => {
+    expect(bestReachLine({ picksScoped: true, emptyPicksRow: false, pool: [] })).toBeNull();
+  });
+
+  it('says nothing is rated in the sub-regions when the card may speak for an empty pool', () => {
+    expect(bestReachLine({ picksScoped: true, emptyPicksRow: true, pool: [], targetType: 'SUNRISE' })).toEqual({
+      rating: null,
+      label: 'Best',
+      value: 'Nothing rated in your sub-regions',
+      muted: true,
+      title: null,
+      tideAligned: false,
+      tideState: null,
+      spoken: 'best, Nothing rated in your sub-regions',
+    });
+  });
+
   it('omits the row when there is no pool at all', () => {
     expect(bestReachLine({ picksScoped: true })).toBeNull();
   });
