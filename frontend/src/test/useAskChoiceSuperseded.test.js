@@ -21,6 +21,13 @@ describe('useAskChoiceSuperseded, the answer a press overtook', () => {
     expect(view.result.current.overtakenAnswerId).toBe(2);
   });
 
+  it('is not taken at the rewind’s seed handoff, whose nonce is negative and no press', () => {
+    const view = render();
+    view.rerender({ door: -1, choice: 1, answer: 2 });
+
+    expect(view.result.current.overtakenAnswerId).toBeNull();
+  });
+
   it('is the one that had landed at a press on the map itself', () => {
     const view = render();
     view.rerender({ door: null, choice: 1, answer: 4 });

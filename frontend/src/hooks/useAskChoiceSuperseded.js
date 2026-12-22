@@ -21,7 +21,9 @@ import { useCallback, useState } from 'react';
 export default function useAskChoiceSuperseded(doorNonce, latestNonce, latestAnswerId) {
   const [seen, setSeen] = useState({ door: null, nonce: null, answerId: null });
   // Set during render (the `planDoor` pattern in `MapView`), so no effect can act on the stale answer.
-  if (doorNonce !== null && doorNonce >= 0 && doorNonce !== seen.door) setSeen({ door: doorNonce, nonce: latestNonce, answerId: latestAnswerId });
+  if (doorNonce !== null && doorNonce >= 0 && doorNonce !== seen.door) {
+    setSeen({ door: doorNonce, nonce: latestNonce, answerId: latestAnswerId });
+  }
   const overtake = useCallback(
     () => setSeen((s) => ({ ...s, nonce: latestNonce, answerId: latestAnswerId })),
     [latestNonce, latestAnswerId],
