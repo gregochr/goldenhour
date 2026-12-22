@@ -149,6 +149,15 @@ public class GitInfoService {
     }
 
     /**
+     * Returns the abbreviated commit hash.
+     *
+     * @return short SHA-1 hash, or empty string if unavailable
+     */
+    public String getCommitAbbrev() {
+        return commitAbbrev != null ? commitAbbrev : "";
+    }
+
+    /**
      * Returns the commit's subject line.
      *
      * @return the subject line, or null when unknown (never blank)

@@ -2,6 +2,7 @@ package com.gregochr.goldenhour.controller;
 
 import com.gregochr.goldenhour.model.StatusResponse;
 import com.gregochr.goldenhour.model.StatusResponse.SessionInfo;
+import com.gregochr.goldenhour.service.GitInfoService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -20,7 +21,9 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
@@ -48,6 +51,8 @@ class StatusControllerTest {
 
     @Mock private HealthEndpoint healthEndpoint;
 
+    private static final GitInfoService NO_GIT = new GitInfoService(name -> null);
+
     private static final SessionInfo TEST_SESSION = new SessionInfo("admin", "ADMIN", null);
 
     @Nested
@@ -68,7 +73,7 @@ class StatusControllerTest {
                             "claudeApi", claudeApiProbe));
             when(healthEndpoint.health()).thenReturn(root);
 
-            StatusController controller = new StatusController(healthEndpoint, null, null);
+            StatusController controller = new StatusController(healthEndpoint, null, null, NO_GIT);
             StatusResponse response = controller.buildStatus(TEST_SESSION);
 
             assertThat(response.status()).isEqualTo("UP");
@@ -86,7 +91,7 @@ class StatusControllerTest {
             HealthDescriptor root = compositeOf(Map.of("db", dbHealth));
             when(healthEndpoint.health()).thenReturn(root);
 
-            StatusController controller = new StatusController(healthEndpoint, null, null);
+            StatusController controller = new StatusController(healthEndpoint, null, null, NO_GIT);
             StatusResponse response = controller.buildStatus(TEST_SESSION);
 
             assertThat(response.status()).isEqualTo("DOWN");
@@ -101,7 +106,7 @@ class StatusControllerTest {
             HealthDescriptor root = compositeOf(Map.of("db", dbHealth, "mail", mailHealth));
             when(healthEndpoint.health()).thenReturn(root);
 
-            StatusController controller = new StatusController(healthEndpoint, null, null);
+            StatusController controller = new StatusController(healthEndpoint, null, null, NO_GIT);
             StatusResponse response = controller.buildStatus(TEST_SESSION);
 
             assertThat(response.status()).isEqualTo("DEGRADED");
@@ -117,7 +122,7 @@ class StatusControllerTest {
                     Map.of("db", dbHealth, "rateLimiters", rlHealth));
             when(healthEndpoint.health()).thenReturn(root);
 
-            StatusController controller = new StatusController(healthEndpoint, null, null);
+            StatusController controller = new StatusController(healthEndpoint, null, null, NO_GIT);
             StatusResponse response = controller.buildStatus(TEST_SESSION);
 
             assertThat(response.status()).isEqualTo("UP");
@@ -136,7 +141,7 @@ class StatusControllerTest {
             props.setProperty("dirty", "false");
             GitProperties gitProperties = new GitProperties(props);
 
-            StatusController controller = new StatusController(healthEndpoint, gitProperties, null);
+            StatusController controller = new StatusController(healthEndpoint, gitProperties, null, NO_GIT);
             StatusResponse response = controller.buildStatus(TEST_SESSION);
 
             assertThat(response.build().commitId()).isEqualTo("abc1234");
@@ -153,7 +158,7 @@ class StatusControllerTest {
                     Map.of("db", dbHealth, "openMeteo", openMeteoProbe));
             when(healthEndpoint.health()).thenReturn(root);
 
-            StatusController controller = new StatusController(healthEndpoint, null, null);
+            StatusController controller = new StatusController(healthEndpoint, null, null, NO_GIT);
             StatusResponse response = controller.buildStatus(TEST_SESSION);
 
             assertThat(response.status()).isEqualTo("DEGRADED");
@@ -166,10 +171,89 @@ class StatusControllerTest {
             HealthDescriptor root = compositeOf(Map.of());
             when(healthEndpoint.health()).thenReturn(root);
 
-            StatusController controller = new StatusController(healthEndpoint, null, null);
+            StatusController controller = new StatusController(healthEndpoint, null, null, NO_GIT);
             StatusResponse response = controller.buildStatus(TEST_SESSION);
 
             assertThat(response.build().commitId()).isNull();
+        }
+    }
+
+    @Nested
+    @DisplayName("buildStatus build info")
+    class BuildInfoFallbackTests {
+
+        private static final String SHA = "0123456789abcdef0123456789abcdef01234567";
+
+        private GitInfoService environmentGit(Map<String, String> env) throws IOException {
+            GitInfoService service = new GitInfoService(env::get);
+            service.load(new ByteArrayInputStream(
+                    "#Generated by Git-Commit-Id-Plugin\n".getBytes(StandardCharsets.UTF_8)));
+            return service;
+        }
+
+        private StatusResponse.BuildInfo buildOf(GitProperties spring, GitInfoService gitInfo) {
+            HealthDescriptor root = compositeOf(Map.of());
+            when(healthEndpoint.health()).thenReturn(root);
+            return new StatusController(healthEndpoint, spring, null, gitInfo)
+                    .buildStatus(TEST_SESSION).build();
+        }
+
+        private GitInfoService environmentCommit() throws IOException {
+            return environmentGit(Map.of(
+                    "GIT_COMMIT_SHA", SHA,
+                    "GIT_COMMIT_TIME", "2026-11-08T10:30:15+01:00"));
+        }
+
+        @Test
+        @DisplayName("Spring's commit wins over the environment's")
+        void springCommitWins() throws IOException {
+            Properties props = new Properties();
+            props.setProperty("commit.id", "fedcba9876543210fedcba9876543210fedcba98");
+            props.setProperty("branch", "main");
+
+            StatusResponse.BuildInfo build = buildOf(new GitProperties(props), environmentCommit());
+
+            assertThat(build).isEqualTo(new StatusResponse.BuildInfo("fedcba9", "main", null, false));
+        }
+
+        @Test
+        @DisplayName("An empty GitProperties falls back to the environment commit, with no branch")
+        void emptySpringFallsBack() throws IOException {
+            StatusResponse.BuildInfo build = buildOf(new GitProperties(new Properties()), environmentCommit());
+
+            assertThat(build).isEqualTo(
+                    new StatusResponse.BuildInfo("0123456", null, "2026-11-08T09:30:15Z", false));
+        }
+
+        @Test
+        @DisplayName("A null GitProperties falls back to the environment commit")
+        void nullSpringFallsBack() throws IOException {
+            StatusResponse.BuildInfo build = buildOf(null, environmentCommit());
+
+            assertThat(build).isEqualTo(
+                    new StatusResponse.BuildInfo("0123456", null, "2026-11-08T09:30:15Z", false));
+        }
+
+        @Test
+        @DisplayName("A commit with no time, on a dirty named branch, carries what is known")
+        void fallbackCarriesDirtyAndBranch() throws IOException {
+            GitInfoService gitInfo = new GitInfoService(name -> null);
+            gitInfo.load(new ByteArrayInputStream(
+                    ("git.commit.id=" + SHA + "\ngit.commit.id.abbrev=0123456\ngit.dirty=true\n"
+                            + "git.branch=feature/x\n").getBytes(StandardCharsets.UTF_8)));
+
+            StatusResponse.BuildInfo build = buildOf(new GitProperties(new Properties()), gitInfo);
+
+            assertThat(build).isEqualTo(new StatusResponse.BuildInfo("0123456", "feature/x", null, true));
+        }
+
+        @Test
+        @DisplayName("Nothing known anywhere gives the all-null build info")
+        void nothingKnown() throws IOException {
+            StatusResponse.BuildInfo build =
+                    buildOf(new GitProperties(new Properties()), environmentGit(Map.of()));
+
+            assertThat(build).isEqualTo(new StatusResponse.BuildInfo(null, null, null, false));
         }
     }
 
@@ -184,7 +268,7 @@ class StatusControllerTest {
             when(healthEndpoint.health()).thenReturn(root);
 
             Authentication auth = mockAuth("testuser", "ROLE_ADMIN");
-            StatusController controller = new StatusController(healthEndpoint, null, null);
+            StatusController controller = new StatusController(healthEndpoint, null, null, NO_GIT);
             jakarta.servlet.http.HttpServletRequest request =
                     mock(jakarta.servlet.http.HttpServletRequest.class);
 
@@ -199,7 +283,7 @@ class StatusControllerTest {
             HealthDescriptor root = compositeOf(Map.of());
             when(healthEndpoint.health()).thenReturn(root);
 
-            StatusController controller = new StatusController(healthEndpoint, null, null);
+            StatusController controller = new StatusController(healthEndpoint, null, null, NO_GIT);
             jakarta.servlet.http.HttpServletRequest request =
                     mock(jakarta.servlet.http.HttpServletRequest.class);
 
@@ -218,7 +302,7 @@ class StatusControllerTest {
             when(auth.getName()).thenReturn("user");
             org.mockito.Mockito.doReturn(List.of()).when(auth).getAuthorities();
 
-            StatusController controller = new StatusController(healthEndpoint, null, null);
+            StatusController controller = new StatusController(healthEndpoint, null, null, NO_GIT);
             jakarta.servlet.http.HttpServletRequest request =
                     mock(jakarta.servlet.http.HttpServletRequest.class);
 
@@ -238,7 +322,7 @@ class StatusControllerTest {
             HealthDescriptor root = compositeOf(Map.of());
             when(healthEndpoint.health()).thenReturn(root);
 
-            StatusController controller = new StatusController(healthEndpoint, null, null);
+            StatusController controller = new StatusController(healthEndpoint, null, null, NO_GIT);
             jakarta.servlet.http.HttpServletRequest request =
                     mock(jakarta.servlet.http.HttpServletRequest.class);
 
@@ -277,7 +361,7 @@ class StatusControllerTest {
             HealthDescriptor root = compositeOf(Map.of());
             when(healthEndpoint.health()).thenReturn(root);
 
-            StatusController controller = new StatusController(healthEndpoint, null, null);
+            StatusController controller = new StatusController(healthEndpoint, null, null, NO_GIT);
 
             try (MockedConstruction<SseEmitter> mocked = mockConstruction(SseEmitter.class)) {
                 controller.stream(mockAuth("user", "ROLE_PRO_USER"), request);
@@ -308,7 +392,7 @@ class StatusControllerTest {
             HealthDescriptor root = compositeOf(Map.of());
             when(healthEndpoint.health()).thenReturn(root);
 
-            StatusController controller = new StatusController(healthEndpoint, null, null);
+            StatusController controller = new StatusController(healthEndpoint, null, null, NO_GIT);
             jakarta.servlet.http.HttpServletRequest request =
                     mock(jakarta.servlet.http.HttpServletRequest.class);
 
@@ -362,7 +446,7 @@ class StatusControllerTest {
             when(healthEndpoint.health()).thenReturn(root);
 
             Authentication auth = mockAuth("alice", "ROLE_PRO_USER");
-            StatusController controller = new StatusController(healthEndpoint, null, null);
+            StatusController controller = new StatusController(healthEndpoint, null, null, NO_GIT);
             jakarta.servlet.http.HttpServletRequest request =
                     mock(jakarta.servlet.http.HttpServletRequest.class);
             SseEmitter emitter = controller.stream(auth, request);
@@ -387,7 +471,7 @@ class StatusControllerTest {
             when(jwtService.extractIssuedAt("test-token")).thenReturn(loginTime);
 
             Authentication auth = mockAuth("alice", "ROLE_ADMIN");
-            StatusController controller = new StatusController(healthEndpoint, null, jwtService);
+            StatusController controller = new StatusController(healthEndpoint, null, jwtService, NO_GIT);
             jakarta.servlet.http.HttpServletRequest request =
                     mock(jakarta.servlet.http.HttpServletRequest.class);
             when(request.getHeader("Authorization")).thenReturn("Bearer test-token");
@@ -407,7 +491,7 @@ class StatusControllerTest {
                     mock(com.gregochr.goldenhour.service.JwtService.class);
 
             Authentication auth = mockAuth("alice", "ROLE_ADMIN");
-            StatusController controller = new StatusController(healthEndpoint, null, jwtService);
+            StatusController controller = new StatusController(healthEndpoint, null, jwtService, NO_GIT);
             jakarta.servlet.http.HttpServletRequest request =
                     mock(jakarta.servlet.http.HttpServletRequest.class);
             when(request.getHeader("Authorization")).thenReturn(null);
@@ -431,7 +515,7 @@ class StatusControllerTest {
                     .thenThrow(new RuntimeException("Invalid token"));
 
             Authentication auth = mockAuth("alice", "ROLE_ADMIN");
-            StatusController controller = new StatusController(healthEndpoint, null, jwtService);
+            StatusController controller = new StatusController(healthEndpoint, null, jwtService, NO_GIT);
             jakarta.servlet.http.HttpServletRequest request =
                     mock(jakarta.servlet.http.HttpServletRequest.class);
             when(request.getHeader("Authorization")).thenReturn("Bearer bad-token");
@@ -448,7 +532,7 @@ class StatusControllerTest {
             when(healthEndpoint.health()).thenReturn(root);
 
             Authentication auth = mockAuth("alice", "ROLE_ADMIN");
-            StatusController controller = new StatusController(healthEndpoint, null, null);
+            StatusController controller = new StatusController(healthEndpoint, null, null, NO_GIT);
             jakarta.servlet.http.HttpServletRequest request =
                     mock(jakarta.servlet.http.HttpServletRequest.class);
             when(request.getHeader("Authorization")).thenReturn("Bearer some-token");
@@ -469,7 +553,7 @@ class StatusControllerTest {
             HealthDescriptor root = indicated(Status.UP, null);
             when(healthEndpoint.health()).thenReturn(root);
 
-            StatusController controller = new StatusController(healthEndpoint, null, null);
+            StatusController controller = new StatusController(healthEndpoint, null, null, NO_GIT);
             StatusResponse response = controller.buildStatus(TEST_SESSION);
 
             assertThat(response.status()).isEqualTo("UP");
@@ -490,7 +574,7 @@ class StatusControllerTest {
             props.setProperty("dirty", "true");
             GitProperties gitProperties = new GitProperties(props);
 
-            StatusController controller = new StatusController(healthEndpoint, gitProperties, null);
+            StatusController controller = new StatusController(healthEndpoint, gitProperties, null, NO_GIT);
             StatusResponse response = controller.buildStatus(TEST_SESSION);
 
             assertThat(response.build().dirty()).isTrue();
@@ -506,7 +590,7 @@ class StatusControllerTest {
                     Map.of("db", dbHealth, "circuitBreakers", cbHealth));
             when(healthEndpoint.health()).thenReturn(root);
 
-            StatusController controller = new StatusController(healthEndpoint, null, null);
+            StatusController controller = new StatusController(healthEndpoint, null, null, NO_GIT);
             StatusResponse response = controller.buildStatus(TEST_SESSION);
 
             assertThat(response.services()).isEmpty();
@@ -518,7 +602,7 @@ class StatusControllerTest {
             HealthDescriptor root = compositeOf(Map.of());
             when(healthEndpoint.health()).thenReturn(root);
 
-            StatusController controller = new StatusController(healthEndpoint, null, null);
+            StatusController controller = new StatusController(healthEndpoint, null, null, NO_GIT);
             StatusResponse response = controller.buildStatus(TEST_SESSION);
 
             assertThat(response.database().status()).isEqualTo("UNKNOWN");
@@ -531,7 +615,7 @@ class StatusControllerTest {
             HealthDescriptor root = compositeOf(Map.of());
             when(healthEndpoint.health()).thenReturn(root);
 
-            StatusController controller = new StatusController(healthEndpoint, null, null);
+            StatusController controller = new StatusController(healthEndpoint, null, null, NO_GIT);
             StatusResponse response = controller.buildStatus(TEST_SESSION);
 
             assertThat(response.checkedAt()).isNotNull();
@@ -544,7 +628,7 @@ class StatusControllerTest {
             HealthDescriptor root = compositeOf(Map.of("appVersion", appVersionHealth));
             when(healthEndpoint.health()).thenReturn(root);
 
-            StatusController controller = new StatusController(healthEndpoint, null, null);
+            StatusController controller = new StatusController(healthEndpoint, null, null, NO_GIT);
             StatusResponse response = controller.buildStatus(TEST_SESSION);
 
             assertThat(response.appVersion()).isEqualTo("v2.3.1");
@@ -556,7 +640,7 @@ class StatusControllerTest {
             HealthDescriptor root = compositeOf(Map.of());
             when(healthEndpoint.health()).thenReturn(root);
 
-            StatusController controller = new StatusController(healthEndpoint, null, null);
+            StatusController controller = new StatusController(healthEndpoint, null, null, NO_GIT);
             StatusResponse response = controller.buildStatus(TEST_SESSION);
 
             assertThat(response.appVersion()).isNull();
@@ -570,7 +654,7 @@ class StatusControllerTest {
             HealthDescriptor root = compositeOf(Map.of("db", dbHealth, "appVersion", appVersionHealth));
             when(healthEndpoint.health()).thenReturn(root);
 
-            StatusController controller = new StatusController(healthEndpoint, null, null);
+            StatusController controller = new StatusController(healthEndpoint, null, null, NO_GIT);
             StatusResponse response = controller.buildStatus(TEST_SESSION);
 
             assertThat(response.status()).isEqualTo("UP");
@@ -583,7 +667,7 @@ class StatusControllerTest {
             HealthDescriptor root = compositeOf(Map.of());
             when(healthEndpoint.health()).thenReturn(root);
 
-            StatusController controller = new StatusController(healthEndpoint, null, null);
+            StatusController controller = new StatusController(healthEndpoint, null, null, NO_GIT);
             StatusResponse response = controller.buildStatus(TEST_SESSION);
 
             long jvmStartMs = java.lang.management.ManagementFactory.getRuntimeMXBean().getStartTime();
@@ -597,7 +681,7 @@ class StatusControllerTest {
             HealthDescriptor root = compositeOf(Map.of());
             when(healthEndpoint.health()).thenReturn(root);
 
-            StatusController controller = new StatusController(healthEndpoint, null, null);
+            StatusController controller = new StatusController(healthEndpoint, null, null, NO_GIT);
             StatusResponse response = controller.buildStatus(TEST_SESSION);
 
             assertThat(response.startedAt()).isBefore(response.checkedAt());
@@ -609,7 +693,7 @@ class StatusControllerTest {
             HealthDescriptor root = compositeOf(Map.of());
             when(healthEndpoint.health()).thenReturn(root);
 
-            StatusController controller = new StatusController(healthEndpoint, null, null);
+            StatusController controller = new StatusController(healthEndpoint, null, null, NO_GIT);
             StatusResponse first = controller.buildStatus(TEST_SESSION);
             StatusResponse second = controller.buildStatus(TEST_SESSION);
 

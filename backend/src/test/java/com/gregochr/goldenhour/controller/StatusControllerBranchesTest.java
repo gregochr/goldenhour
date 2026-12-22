@@ -7,6 +7,7 @@ import java.util.function.Consumer;
 
 import com.gregochr.goldenhour.model.StatusResponse;
 import com.gregochr.goldenhour.model.StatusResponse.SessionInfo;
+import com.gregochr.goldenhour.service.GitInfoService;
 import com.gregochr.goldenhour.service.JwtService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.DisplayName;
@@ -45,6 +46,8 @@ import static org.mockito.Mockito.withSettings;
 class StatusControllerBranchesTest {
 
     private static final SessionInfo SESSION = new SessionInfo("admin", "ADMIN", null);
+
+    private static final GitInfoService NO_GIT = new GitInfoService(name -> null);
 
     @Mock
     private HealthEndpoint healthEndpoint;
@@ -88,7 +91,7 @@ class StatusControllerBranchesTest {
     /** Opens one stream, fires the chosen lifecycle callback, and reports whether a broadcast still reaches it. */
     private boolean broadcastReachesEmitterAfter(Consumer<SseEmitter> fireCallback) throws IOException {
         stubHealth(compositeOf(Map.of()));
-        StatusController controller = new StatusController(healthEndpoint, null, null);
+        StatusController controller = new StatusController(healthEndpoint, null, null, NO_GIT);
         HttpServletRequest request = mock(HttpServletRequest.class);
         try (MockedConstruction<SseEmitter> mocked = mockConstruction(SseEmitter.class)) {
             controller.stream(auth("alice"), request);
@@ -146,7 +149,7 @@ class StatusControllerBranchesTest {
     @Test
     @DisplayName("a broadcast with nobody connected evaluates no health at all")
     void broadcastWithNoEmitters_doesNothing() {
-        StatusController controller = new StatusController(healthEndpoint, null, null);
+        StatusController controller = new StatusController(healthEndpoint, null, null, NO_GIT);
 
         controller.broadcastStatus();
 
@@ -157,7 +160,7 @@ class StatusControllerBranchesTest {
     @DisplayName("an initial event that cannot be written ends the stream with the error and registers no emitter")
     void unwritableFirstEvent_completesWithError() throws IOException {
         stubHealth(compositeOf(Map.of()));
-        StatusController controller = new StatusController(healthEndpoint, null, null);
+        StatusController controller = new StatusController(healthEndpoint, null, null, NO_GIT);
         IOException closed = new IOException("closed before first event");
         try (MockedConstruction<SseEmitter> mocked = mockConstruction(SseEmitter.class,
                 withSettings().defaultAnswer(invocation -> {
@@ -182,7 +185,7 @@ class StatusControllerBranchesTest {
     @DisplayName("a second connection reuses the broadcast schedule rather than starting another")
     void secondConnection_reusesSchedule() {
         stubHealth(compositeOf(Map.of()));
-        StatusController controller = new StatusController(healthEndpoint, null, null);
+        StatusController controller = new StatusController(healthEndpoint, null, null, NO_GIT);
         try (MockedConstruction<SseEmitter> mocked = mockConstruction(SseEmitter.class)) {
             controller.stream(auth("alice"), mock(HttpServletRequest.class));
             controller.stream(auth("bob"), mock(HttpServletRequest.class));
@@ -202,7 +205,7 @@ class StatusControllerBranchesTest {
     void unknownHardComponent_isNotDown() {
         stubHealth(compositeOf(Map.of("db", indicated(Status.UNKNOWN, Map.of()))));
 
-        StatusResponse response = new StatusController(healthEndpoint, null, null).buildStatus(SESSION);
+        StatusResponse response = new StatusController(healthEndpoint, null, null, NO_GIT).buildStatus(SESSION);
 
         assertThat(response.status()).isEqualTo("UP");
         assertThat(response.database().status()).isEqualTo("UNKNOWN");
@@ -214,7 +217,7 @@ class StatusControllerBranchesTest {
         stubHealth(compositeOf(Map.of(
                 "db", indicated(Status.UP, Map.of("state", "CLOSED")))));
 
-        StatusResponse response = new StatusController(healthEndpoint, null, null).buildStatus(SESSION);
+        StatusResponse response = new StatusController(healthEndpoint, null, null, NO_GIT).buildStatus(SESSION);
 
         assertThat(response.database().detail()).isEqualTo("CLOSED");
         assertThat(response.database().latencyMs()).isNull();
@@ -228,7 +231,7 @@ class StatusControllerBranchesTest {
                 "db", indicated(Status.UP, null),
                 "openMeteo", plain)));
 
-        StatusResponse response = new StatusController(healthEndpoint, null, null).buildStatus(SESSION);
+        StatusResponse response = new StatusController(healthEndpoint, null, null, NO_GIT).buildStatus(SESSION);
 
         assertThat(response.database().status()).isEqualTo("UP");
         assertThat(response.database().detail()).isNull();
@@ -243,14 +246,14 @@ class StatusControllerBranchesTest {
         HealthDescriptor plain = nestedComposite();
 
         stubHealth(compositeOf(Map.of("appVersion", indicated(Status.UP, null))));
-        assertThat(new StatusController(healthEndpoint, null, null).buildStatus(SESSION).appVersion()).isNull();
+        assertThat(new StatusController(healthEndpoint, null, null, NO_GIT).buildStatus(SESSION).appVersion()).isNull();
 
         stubHealth(compositeOf(Map.of(
                 "appVersion", indicated(Status.UP, Map.of("build", "x")))));
-        assertThat(new StatusController(healthEndpoint, null, null).buildStatus(SESSION).appVersion()).isNull();
+        assertThat(new StatusController(healthEndpoint, null, null, NO_GIT).buildStatus(SESSION).appVersion()).isNull();
 
         stubHealth(compositeOf(Map.of("appVersion", plain)));
-        assertThat(new StatusController(healthEndpoint, null, null).buildStatus(SESSION).appVersion()).isNull();
+        assertThat(new StatusController(healthEndpoint, null, null, NO_GIT).buildStatus(SESSION).appVersion()).isNull();
     }
 
     @Test
@@ -260,7 +263,7 @@ class StatusControllerBranchesTest {
         JwtService jwtService = mock(JwtService.class);
         HttpServletRequest request = mock(HttpServletRequest.class);
         when(request.getHeader("Authorization")).thenReturn("Basic YWxpY2U6cGFzcw==");
-        StatusController controller = new StatusController(healthEndpoint, null, jwtService);
+        StatusController controller = new StatusController(healthEndpoint, null, jwtService, NO_GIT);
 
         try (MockedConstruction<SseEmitter> mocked = mockConstruction(SseEmitter.class)) {
             controller.stream(auth("alice"), request);

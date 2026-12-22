@@ -56,7 +56,8 @@ ARG APP_VERSION=dev
 ENV APP_VERSION=${APP_VERSION}
 
 # The commit this image was built from (deploy.yml passes them; the image has no .git, so git.properties
-# is absent). GitInfoService falls back to these so every Sky Eval run records its version.
+# holds no commit: only the plugin's comment line). GitInfoService falls back to these, so every Sky Eval run
+# records its version and /actuator/info and the status panel can name the running build.
 ARG GIT_COMMIT_SHA=
 ARG GIT_COMMIT_TIME=
 ARG GIT_COMMIT_MESSAGE=
