@@ -12,6 +12,7 @@ import { GuideProvider } from '../context/GuideContext.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { GUIDE_ORIGIN } from '../utils/guide.js';
 import { installViewport, resetViewport } from './askViewport.js';
+import { useAskPlaceSlot } from '../context/AskPlaceSlotContext.jsx';
 import {
   MAP_PANE, OPERATIONS_PANE, matrixCtx, shellCtx,
 } from './askShellHarness.jsx';
@@ -422,5 +423,44 @@ describe('the Ask surfaces\' own `?`', () => {
     fireEvent.click(await screen.findByTestId('ask-bar'));
     await findAskSheet();
     expect(screen.getByTestId('ask-sheet-guide')).toHaveAccessibleName('Guide for Ask PhotoCast');
+  });
+});
+
+/** Stands where the Map stands: shows what the dock offers it through the shell's context. */
+function SlotProbe() {
+  const slot = useAskPlaceSlot();
+  return <div data-testid="slot-probe">{`${slot?.dockShown ? 'shown' : 'hidden'}:${slot?.band}`}</div>;
+}
+
+describe('what the dock offers the map while the guide holds, or does not hold, its column', () => {
+  const probe = () => screen.getByTestId('slot-probe').textContent;
+
+  it.each([
+    [1280, 'wide'],
+    [1100, 'desktop'],
+  ])('at %ipx offers a dock that is on screen, in the %s band, and withdraws it under the docked guide', async (width, band) => {
+    mount({ width, props: { mapPane: <SlotProbe /> } });
+    await screen.findByTestId('ask-field');
+    openMapView();
+    expect(probe()).toBe(`hidden:${band}`);
+    await openAskDock();
+    expect(probe()).toBe(`shown:${band}`);
+
+    openGuide();
+    expect(guideDock()).not.toBeNull();
+    expect(probe()).toBe(`hidden:${band}`);
+  });
+
+  it('keeps the dock in its column when the guide opens as a dialog over search', async () => {
+    mount({ ctx: matrixCtx() });
+    await screen.findByTestId('wf-heat-strip');
+    await openAskDock();
+    fireEvent.click(screen.getByTestId('window-first-search'));
+    await screen.findByTestId('plan-search', {}, SLOW);
+
+    openGuide();
+
+    expect(screen.getByTestId('guide-dialog')).toBeInTheDocument();
+    expect(askDock()).not.toBeNull();
   });
 });
