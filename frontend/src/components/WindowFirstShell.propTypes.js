@@ -59,10 +59,10 @@ export const shellPropTypes = {
     nonce: PropTypes.number,
   }),
   /**
-   * The map doors' shared entry (doors D2, `plan-to-map-doors-plan.md` §3) — `App.jsx`'s
+   * The map doors' shared entry (doors D2, `plan-to-map-doors-plan.md` §3) — `useMapHandoffs`'
    * `openMapTabFromPlan`, called by the shell's own `openMap` (which closes the layers first and merges in the live
    * lens values). Absent whenever there is nothing
-   * to map (`App`'s own `hasForecastData` gate) — no door renders without it: a control that opens
+   * to map (`AppMain`'s own `hasForecastData` gate) — no door renders without it: a control that opens
    * nothing is banned, so every producer's control is withheld with it.
    */
   onOpenMapTab: PropTypes.func,

@@ -1189,7 +1189,7 @@
    been made — `index.html` carries `viewport-fit=cover` and the "Safe areas" block near the top of
    this file names the four elements that answer for the insets — but the second half of the
    original objection is what survives, and it is the half that keeps the band out of that list:
-   this is not the element that touches the top of the document. `App.jsx` wraps the Plan in
+   this is not the element that touches the top of the document. `AppMain.jsx` wraps the Plan in
    `<main className="px-4 py-6">` (the Map tab keeps the same 24px top padding, `pt-6`), so the
    band already starts 24px down, and the app root's own `.app-safe` padding sits above even that.
    An inset term HERE would therefore be added to both: on a notched phone it would push the
@@ -1631,7 +1631,7 @@
   .wf-mast-status-word[data-status='UP'] { color: var(--color-ok); }
   .wf-mast-status-word[data-status='DEGRADED'] { color: var(--color-caution); }
   .wf-mast-status-word[data-status='DOWN'] { color: var(--color-danger); }
-  /* 8px on a phone (screen-spec.md section 4); `<main>` gives no top padding there either (App.jsx). */
+  /* 8px on a phone (screen-spec.md section 4); `<main>` gives no top padding there either (AppMain.jsx). */
   .wf-body { padding: 8px var(--wf-gutter) 18px; }
   /* The banner block above the masthead (`components/app/AppBannerBlock.jsx`) is `mt-4` plus an empty `mt-2` row, which is 16px of nothing at the top
      of a phone whenever no banner is showing (screen-spec.md P4 measured it). With no non-empty descendant it is not drawn;

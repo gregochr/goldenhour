@@ -87,7 +87,7 @@ export function useSettingsDialog({ streamsReady, refresh }) {
     setSettingsFocus('subRegions');
   }, []);
   /**
-   * Whether the settings dialog is open — the one condition `App` mounts it on, and what the Plan
+   * Whether the settings dialog is open — the one condition `AppOverlays` mounts it on, and what the Plan
    * shell is told. The dialog is a sibling of the shell, so the shell cannot see it arrive;
    * six routes open it (the ☰ Settings and "Change postcode" rows, the masthead nudge, Ask's postcode
    * nudge, the Map's sub-region buttons, and the Map tab's ⌂ through the map pane),

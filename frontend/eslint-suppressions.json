@@ -1,12 +1,4 @@
 {
-  "src/App.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/api/authApi.js": {
     "max-params": {
       "count": 1
