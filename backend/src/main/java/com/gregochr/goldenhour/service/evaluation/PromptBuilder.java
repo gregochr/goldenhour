@@ -67,7 +67,9 @@ public class PromptBuilder {
      * about 4,090 tokens, i.e. <em>just under</em> the 4,096 floor, so this constant does not by
      * itself guarantee cacheability; the live prompts clear it with ~15% to spare because they have
      * grown well past it, not because the constant is tight. The earlier ~3.75 figure above came
-     * from production usage on a shorter prompt.
+     * from production usage on a shorter prompt. Removing the headline output field
+     * ({@code model-registry-plan.md} Phase 5) took 764 characters off both prompts (inland 17,900 to
+     * 17,136, coastal 18,159 to 17,395); the token counts were not re-measured.
      *
      * <p>The floor here is deliberately the <em>cacheability</em> boundary rather than today's
      * length, so ordinary rewording is free and only a real reduction fails. It is a
@@ -321,19 +323,6 @@ public class PromptBuilder {
             + "trajectory where low AND mid/high both fall toward bald blue is NOT a clearance — it is "
             + "the clear-sky case (no canvas, cap rating ≤3), and it carries no [CLEARING] label.\n\n"
             + "Do not use double-quote characters within the summary text.\n\n"
-            + "HEADLINE FIELD (optional): you may also output a `headline` field — a single, "
-            + "short fragment (4-9 words) that captures the verdict at a glance. The headline "
-            + "becomes the card header in the UI, so it must read naturally on its own. Write "
-            + "in Claude's voice, not as a clinical assessment. Examples:\n"
-            + "  - 4-5★ \"Pre-frontal fire — mid cloud catches colour\"\n"
-            + "  - 3★ \"Soft pastels overhead but the horizon's blocked\"\n"
-            + "  - 1-2★ \"Blanket overcast — no canvas, no colour\"\n"
-            + "  - 1-2★ \"Heavy rain — stay in and edit\"\n"
-            + "  - 1-2★ \"Sun blocked at the eastern horizon\"\n"
-            + "Do not write \"headline:\" or include the rating in the headline text. "
-            + "Match the headline's tone to the rating: do not write \"worth a look\" for "
-            + "a 1-2★ result.\n"
-            + "Do not use double-quote characters within the headline text.\n\n"
             + "CRITICAL OUTPUT FORMAT RULES:\n"
             + "- Respond ONLY with a single valid JSON object.\n"
             + "- Do NOT write reasoning, thinking, or commentary inside the JSON values.\n"
@@ -881,7 +870,7 @@ public class PromptBuilder {
      * Builds the structured output configuration constraining Claude's response to the
      * evaluation JSON schema.
      *
-     * <p>The property order is fixed: {@code rating, fiery_sky, golden_hour, summary, headline,
+     * <p>The property order is fixed: {@code rating, fiery_sky, golden_hour, summary,
      * inversion_score, inversion_potential, mist_potential}.
      * Structured outputs emit fields in the schema's property order, so the order decides whether
      * the model commits to a rating before or after writing its explanation. The maps are
@@ -922,10 +911,6 @@ public class PromptBuilder {
                                                         + "rating from the actual conditions; never "
                                                         + "a placeholder such as 'test', "
                                                         + "'placeholder', or an ellipsis.")),
-                                        Map.entry("headline", PromptUtils.ordered(
-                                                "type", "string",
-                                                "description",
-                                                "4-9 word card header in Claude's voice.")),
                                         Map.entry("inversion_score", PromptUtils.ordered(
                                                 "type", "integer",
                                                 "description", "0-10 inclusive.")),

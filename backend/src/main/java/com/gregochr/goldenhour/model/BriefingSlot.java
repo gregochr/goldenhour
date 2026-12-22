@@ -69,9 +69,9 @@ import java.util.List;
  *                            their own prompt. So a non-null rating here is not evidence the slot
  *                            was judged as sky, and anything reducing slots to one number must
  *                            filter on this flag rather than on whether a rating is present.
- * @param claudeHeadline      4-9 word Claude-authored card header (Gate 2 redesign), or null
- *                            when no Claude evaluation has been performed or the result
- *                            pre-dates the headline field
+ * @param claudeHeadline      short Claude-authored headline, or null when no Claude evaluation has been
+ *                            performed or the result has none (sky ratings no longer ask for one). No screen
+ *                            shows it
  * @param eclipse             the moon's geometry and the dawn/dusk race data for a lunar eclipse
  *                            whose own window (date + {@code targetType}) this slot falls on, or
  *                            null every other night — see {@link EclipseSight}. Deliberately
@@ -167,7 +167,7 @@ public record BriefingSlot(
      * @param goldenHourPotential cached Claude golden hour score 0-100, or null
      * @param claudeSummary       cached Claude prose summary, or null
      * @param displayVerdict      unified colour/label signal
-     * @param claudeHeadline      4-9 word Claude-authored card header, or null
+     * @param claudeHeadline      Claude-authored headline, or null
      * @param canopy              true when this slot came from the woodland evaluator
      * @param eclipse             the lunar eclipse sight, or null
      * @param neighbourOutlier    the neighbour guard's outlier mark, or null
@@ -206,7 +206,7 @@ public record BriefingSlot(
      * @param goldenHourPotential cached Claude golden hour score 0-100, or null
      * @param claudeSummary       cached Claude prose summary, or null
      * @param displayVerdict      unified colour/label signal
-     * @param claudeHeadline      4-9 word Claude-authored card header, or null
+     * @param claudeHeadline      Claude-authored headline, or null
      * @param canopy              true when this slot came from the woodland evaluator
      * @param eclipse             the lunar eclipse sight, or null
      * @param neighbourOutlier    the neighbour guard's outlier mark, or null
@@ -243,7 +243,7 @@ public record BriefingSlot(
      * @param goldenHourPotential cached Claude golden hour score 0-100, or null
      * @param claudeSummary       cached Claude prose summary, or null
      * @param displayVerdict      unified colour/label signal
-     * @param claudeHeadline      4-9 word Claude-authored card header, or null
+     * @param claudeHeadline      Claude-authored headline, or null
      * @param canopy              true when this slot came from the woodland evaluator
      * @param eclipse             the lunar eclipse sight, or null
      * @param neighbourOutlier    the neighbour guard's outlier mark, or null
@@ -283,7 +283,7 @@ public record BriefingSlot(
      * @param goldenHourPotential cached Claude golden hour score 0-100, or null
      * @param claudeSummary       cached Claude prose summary, or null
      * @param displayVerdict      unified colour/label signal
-     * @param claudeHeadline      4-9 word Claude-authored card header, or null
+     * @param claudeHeadline      Claude-authored headline, or null
      * @param canopy              true when this slot came from the woodland evaluator
      * @param eclipse             the lunar eclipse sight, or null
      */
@@ -321,7 +321,7 @@ public record BriefingSlot(
      * @param goldenHourPotential cached Claude golden hour score 0-100, or null
      * @param claudeSummary       cached Claude prose summary, or null
      * @param displayVerdict      unified colour/label signal
-     * @param claudeHeadline      4-9 word Claude-authored card header, or null
+     * @param claudeHeadline      Claude-authored headline, or null
      * @param canopy              true when this slot came from the woodland evaluator
      */
     public BriefingSlot(Long locationId, String locationName, LocalDateTime solarEventTime,
@@ -610,7 +610,7 @@ public record BriefingSlot(
     }
 
     /**
-     * Returns a copy of this slot with Claude evaluation scores and the synthesised headline
+     * Returns a copy of this slot with Claude evaluation scores and the headline
      * populated, sky component unknown. The {@code displayVerdict} is recomputed from the new
      * rating.
      *
@@ -618,7 +618,7 @@ public record BriefingSlot(
      * @param fierySky    red sky potential 0-100
      * @param goldenHour  golden hour potential 0-100
      * @param summary     Claude prose summary
-     * @param headline    4-9 word Claude-authored card header, or null when omitted
+     * @param headline    Claude-authored headline, or null when the result has none
      * @return new slot with Claude fields and headline set, {@link #skyRating} left null
      */
     public BriefingSlot withClaudeScores(Integer rating, Integer fierySky,
@@ -628,7 +628,7 @@ public record BriefingSlot(
 
     /**
      * Returns a copy of this slot with Claude evaluation scores, the sky-only component score,
-     * and the synthesised headline populated. The {@code displayVerdict} is recomputed from the
+     * and the headline populated. The {@code displayVerdict} is recomputed from the
      * new (combined) rating — never from {@code skyRating}, which is a display-only figure that
      * plays no part in the verdict or the region roll-up.
      *
@@ -637,7 +637,7 @@ public record BriefingSlot(
      * @param fierySky    red sky potential 0-100
      * @param goldenHour  golden hour potential 0-100
      * @param summary     Claude prose summary
-     * @param headline    4-9 word Claude-authored card header, or null when omitted
+     * @param headline    Claude-authored headline, or null when the result has none
      * @return new slot with Claude fields, sky component and headline set
      */
     public BriefingSlot withClaudeScores(Integer rating, Integer skyRating, Integer fierySky,

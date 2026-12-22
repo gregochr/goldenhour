@@ -8,6 +8,7 @@ import com.gregochr.goldenhour.model.BriefingRegion;
 import com.gregochr.goldenhour.model.BriefingSlot;
 import com.gregochr.goldenhour.model.BriefingWindow;
 import com.gregochr.goldenhour.model.DisplayVerdict;
+import com.gregochr.goldenhour.model.FavouriteLocations;
 import com.gregochr.goldenhour.model.Verdict;
 import com.gregochr.goldenhour.model.comingup.ComingUpEntry;
 import com.gregochr.goldenhour.service.DriveTimeResolver;
@@ -20,6 +21,7 @@ import com.gregochr.goldenhour.service.ask.AskTools.ListWindowsResult;
 import com.gregochr.goldenhour.service.ask.AskTools.RankSpotsArgs;
 import com.gregochr.goldenhour.service.ask.AskTools.RankSpotsResult;
 import com.gregochr.goldenhour.service.ask.AskTools.SpotInfo;
+import com.gregochr.goldenhour.service.evaluation.ForecastResultHandler;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -27,6 +29,9 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.LongStream;
 
 import static com.gregochr.goldenhour.service.ask.AskFixtures.TODAY;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -1690,6 +1695,117 @@ class AskToolsTest {
                 + ", cap/2 = " + AskTools.RESULT_CHAR_CAP / 2);
         assertThat(with.length()).isLessThan(AskTools.RESULT_CHAR_CAP / 2);
         assertThat(with.length() - without.length()).isLessThanOrEqualTo(8 * 32);
+    }
+
+    // -- the summary standing in for a missing headline (model-registry plan Phase 5) ------
+
+    /** The one spot rank_spots returns for a 4-star place carrying this headline and summary. */
+    private SpotInfo spotFor(String headline, String summary) {
+        return spots(tools(snapshotOfRegions(AskFixtures.region("Coast", true,
+                AskFixtures.withSummary(AskFixtures.slot(1L, "A", 4), headline, summary)))).rankSpots(rank(1)))
+                .getFirst();
+    }
+
+    @Test
+    @DisplayName("a served headline wins over the summary")
+    void rankSpots_headlineWinsOverSummary() {
+        assertThat(spotFor("Clear west", "Thick low cloud at the horizon.").headline()).isEqualTo("Clear west");
+    }
+
+    @Test
+    @DisplayName("with a null or blank headline the served summary stands in")
+    void rankSpots_summaryStandsInForNoHeadline() {
+        assertThat(spotFor(null, "Thick low cloud at the horizon.").headline())
+                .isEqualTo("Thick low cloud at the horizon.");
+        assertThat(spotFor("   ", "Thick low cloud at the horizon.").headline())
+                .isEqualTo("Thick low cloud at the horizon.");
+    }
+
+    @Test
+    @DisplayName("the not-forecast placeholder, a blank summary or no summary gives no headline at all")
+    void rankSpots_noUsableSummaryMeansNoHeadline() {
+        assertThat(spotFor(null, ForecastResultHandler.SKY_NOT_FORECAST_SUMMARY).headline()).isNull();
+        assertThat(spotFor(null, "  ").headline()).isNull();
+        assertThat(spotFor(null, "\\\\").headline()).isNull();
+        assertThat(spotFor(null, null).headline()).isNull();
+    }
+
+    @Test
+    @DisplayName("a summary standing in has its quotes made apostrophes and its backslashes dropped")
+    void rankSpots_summaryIsQuoteSafe() {
+        assertThat(spotFor(null, "A \"red\" sky \\ tonight").headline()).isEqualTo("A 'red' sky  tonight");
+    }
+
+    @Test
+    @DisplayName("a summary standing in is cut to 160 characters, and one of exactly 160 is left whole")
+    void rankSpots_summaryIsCappedAt160() {
+        assertThat(AskTools.SUMMARY_HEADLINE_CAP).isEqualTo(160);
+        assertThat(spotFor(null, "x".repeat(160)).headline()).isEqualTo("x".repeat(160));
+        assertThat(spotFor(null, "x".repeat(161)).headline()).hasSize(160).endsWith("…");
+    }
+
+    @Test
+    @DisplayName("a neighbour-outlier spot never takes its summary; a served headline still rides")
+    void spotInfo_outlierNeverTakesTheSummary() {
+        AskSnapshot snapshot = snapshotOfRegions(AskFixtures.region("Coast", true,
+                AskFixtures.outlier(AskFixtures.withSummary(AskFixtures.slot(2L, "Outlier", 5), null, "Cloud.")),
+                AskFixtures.outlier(AskFixtures.withSummary(AskFixtures.slot(3L, "Held", 5), "Own", "Cloud."))));
+        AskTools tools = tools(snapshot);
+
+        assertThat(tools.spotInfo(snapshot.slotAt(TODAY_SUNSET, 2L).orElseThrow(), null).headline()).isNull();
+        assertThat(tools.spotInfo(snapshot.slotAt(TODAY_SUNSET, 3L).orElseThrow(), null).headline())
+                .isEqualTo("Own");
+    }
+
+    @Test
+    @DisplayName("budget: a busy-day list_windows at six windows, then eight marked, tidal spots with a lead and "
+            + "companion and no headlines, stays under the conversation cap")
+    void rankSpots_summaryHeadlinesLargestCaseFitsTheCap() {
+        List<com.gregochr.goldenhour.model.BriefingDay> days = new ArrayList<>();
+        String[] names = {"Northumberland", "North York Moors & Coast", "Lake District", "Yorkshire Dales"};
+        String fit = "wants low water · mid tide, rising at 05:42 · 2.6 m of 4.3 m ·";
+        for (int d = 0; d < 6; d++) {
+            BriefingRegion[] regions = new BriefingRegion[5];
+            for (int r = 0; r < 4; r++) {
+                regions[r] = AskFixtures.bandedRegion(names[r], 1_000L * (d * 4 + r + 1), 2, 8, 20, 25 + r, 6);
+            }
+            List<BriefingSlot> coast = new ArrayList<>();
+            for (long i = 1; i <= 9; i++) {
+                coast.add(AskFixtures.withSummary(AskFixtures.withPotentials(AskFixtures.coastal(i,
+                        "Saint Cuthbert's Cross, Alnmouth Bay " + i, 5, "HIGH", true, fit), 100, 100), null,
+                        "Thick low cloud at the eastern horizon. ".repeat(10)));
+            }
+            regions[4] = AskFixtures.region("Northumberland Coast", true, coast.toArray(BriefingSlot[]::new));
+            days.add(AskFixtures.sunsetDay(TODAY.plusDays(d), null, regions));
+        }
+        Set<Long> favourites = Set.of(2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L);
+        Map<Long, String> areas = favourites.stream()
+                .collect(Collectors.toMap(id -> id, id -> "Northumberland Heritage Coast"));
+        AskUserContext reader = new AskUserContext(7L, UserRole.PRO_USER, true, null,
+                new FavouriteLocations(favourites, areas));
+        when(driveTimes.getAllMinutes(7L)).thenReturn(LongStream.rangeClosed(1, 9).boxed()
+                .collect(Collectors.toMap(id -> id, id -> 180)));
+        AskTools tools = tools(AskFixtures.snapshotOf(AskFixtures.briefing(days, List.of())), reader,
+                TestScopes.of());
+
+        AskToolResult listed = tools.listWindows();
+        AskToolResult<RankSpotsResult> ranked = tools.rankSpots(
+                new RankSpotsArgs(null, null, true, null, 240, null, 8, null, null));
+
+        System.out.println("Phase 5 budget: list_windows = " + listed.content().length()
+                + ", rank_spots(8, lead + companion) = " + ranked.content().length() + ", total = "
+                + tools.charsUsed() + " of " + AskTools.RESULT_CHAR_CAP);
+        assertThat(listed.error()).isFalse();
+        assertThat(ranked.error()).as(ranked.content()).isFalse();
+        assertThat(ranked.payload().spots()).hasSize(8);
+        assertThat(ranked.payload().lead()).isNotNull();
+        assertThat(ranked.payload().companion()).isNotNull();
+        assertThat(ranked.payload().spots()).allSatisfy(s -> {
+            assertThat(s.headline()).hasSize(AskTools.SUMMARY_HEADLINE_CAP);
+            assertThat(s.favourite()).isTrue();
+            assertThat(s.driveMinutes()).isEqualTo(180);
+        });
+        assertThat(tools.charsUsed()).isLessThan(AskTools.RESULT_CHAR_CAP);
     }
 
     @Test

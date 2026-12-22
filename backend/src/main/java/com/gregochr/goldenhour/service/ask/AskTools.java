@@ -61,6 +61,13 @@ public class AskTools {
     /** The longest headline returned for a spot. */
     public static final int HEADLINE_CAP = 120;
 
+    /**
+     * The longest forecast summary that stands in for a missing headline. Lower than {@link #SUMMARY_CAP}: at 200 a
+     * busy-day {@code list_windows} plus eight marked, tidal spots with a lead and companion could pass
+     * {@link #RESULT_CHAR_CAP}, and the whole result would be refused.
+     */
+    public static final int SUMMARY_HEADLINE_CAP = 160;
+
     /** The longest detail returned for a topic or an entry. */
     public static final int DETAIL_CAP = 200;
 
@@ -482,7 +489,10 @@ public class AskTools {
      * @param tideAligned   whether the location's own wanted water is the water at the event; null
      *                      for an inland place. Separate from {@code tideState}, never merged
      * @param tideFitPhrase the served tide-fit sentence, or null
-     * @param headline      the served headline, at most {@value AskTools#HEADLINE_CAP} characters, or null
+     * @param headline      the served headline, at most {@value AskTools#HEADLINE_CAP} characters; where none is
+     *                      served, the slot's cleaned summary at most {@value AskTools#SUMMARY_HEADLINE_CAP}
+     *                      (never for an unrated or neighbour-outlier slot, never the "not forecast" placeholder);
+     *                      or null
      * @param pick          BEST or ALSO when this is the window's forecast-wide pick, else null
      * @param driveMinutes  minutes from the asker's home; present only when a drive limit was given
      * @param fierySky      the slot's served Red Sky potential out of 100; present only in a typed
@@ -705,7 +715,10 @@ public class AskTools {
      * @param event         sunrise or sunset
      * @param rating        the served rating, or null when it is absent or off the 1-5 scale
      * @param verdict       the slot's served verdict, or null
-     * @param headline      the served headline, at most {@value AskTools#HEADLINE_CAP} characters, or null
+     * @param headline      the served headline, at most {@value AskTools#HEADLINE_CAP} characters; where none is
+     *                      served and the row carries no {@code detail.summary}, the slot's cleaned summary at most
+     *                      {@value AskTools#SUMMARY_HEADLINE_CAP} (never for an unrated or neighbour-outlier row,
+     *                      never the "not forecast" placeholder); or null
      * @param tideState     the served tide state at the event; null for an inland place
      * @param tideAligned   whether the location's own wanted water is the water at the event; null inland
      * @param tideFitPhrase the served tide-fit sentence, or null

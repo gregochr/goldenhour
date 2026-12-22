@@ -207,6 +207,8 @@ public class AskPromptBuilder {
             your answer leads elsewhere, the summary says why.
             - Say the tide "suits" a spot only when tideAligned is true. tideState is the water at \
             the event; tideAligned is whether it is the water that spot wants.
+            - A spot's headline describes its sky: use its meaning in plain words, never its distances or \
+            percentages.
             - Never give advice about access, parking, walking, crowds, opening times or safety, \
             and never state a score, time or drive time that a tool did not return.
             - If the tools cannot answer the question, do not guess: submit answerable false with \

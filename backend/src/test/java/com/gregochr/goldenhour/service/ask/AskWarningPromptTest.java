@@ -39,12 +39,14 @@ class AskWarningPromptTest {
      * look_up_place rules; B8 adds the stay-home first-sentence rule to {@code RULES}).
      * All four were re-pinned for the summary rule stating its 60-word limit.
      * All four were re-pinned when the stay-home sentence allowed for a forecast with no pick ("if it has one").
+     * All four were re-pinned when the sky rating lost its headline (model-registry plan Phase 5: one {@code RULES}
+     * bullet on how to read a spot's headline).
      */
     private static final Map<String, String> PRE_W6 = Map.of(
-            "true,true", "14321:16a383be2548101c424e21b8bb422eef2f9ae08cba1d5ba702d26d137bac992d",
-            "true,false", "13050:bec40b9f956ecbec8f8fa210e8e85ac0847559603068a233d931e5012591977b",
-            "false,true", "7641:dc6d63b979dded8e87cc9ce4ea76d59565b3afbc7d1246480989c9f1c72ee1db",
-            "false,false", "6370:34310b2d0b439158176ebc3307199c7f61660125f2b781e5ed8227c3d92fa3c7");
+            "true,true", "14428:093ad55b52c53ad4437eefe7ea36e85d413e4150befed1b60b0a514e656668c9",
+            "true,false", "13157:a54646c227582ee04a629d11d64d364b4630af2270cb798ecde2df4a5fda3d39",
+            "false,true", "7748:76efa80c51be3f72b810c68bd124eb7c976cd63e8cc970e3e5dc563d112b1720",
+            "false,false", "6477:4ffa6e20bda3dd58a001d66f73ebfdf711dfe6272d46b1ec121aa86570ca0d28");
 
     private static String fingerprint(String text) throws Exception {
         byte[] digest = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));

@@ -13,7 +13,6 @@ import com.gregochr.goldenhour.service.ask.AskTools.PlaceInfo;
 import com.gregochr.goldenhour.service.ask.AskTools.PlaceStatus;
 import com.gregochr.goldenhour.service.ask.tools.PlaceSpellings.Reach;
 import com.gregochr.goldenhour.service.ask.tools.PlaceSpellings.Spelling;
-import com.gregochr.goldenhour.service.evaluation.ForecastResultHandler;
 import com.gregochr.goldenhour.util.PlaceNames;
 
 import java.util.ArrayList;
@@ -25,7 +24,6 @@ import java.util.Locale;
 import java.util.Map;
 
 import static com.gregochr.goldenhour.service.ask.AskTools.CLOSEST_TO_CAP;
-import static com.gregochr.goldenhour.service.ask.AskTools.HEADLINE_CAP;
 import static com.gregochr.goldenhour.service.ask.AskTools.MAX_DETAIL_ROWS;
 import static com.gregochr.goldenhour.service.ask.AskTools.MAX_LATER_TIDE_ROWS;
 import static com.gregochr.goldenhour.service.ask.AskTools.MAX_PLACE_MATCHES;
@@ -460,15 +458,12 @@ public final class LookUpPlaceTool {
      * keeps its summary only, because its potentials and sky score read the opposite way round.
      */
     private static PlaceDetail detail(AskSnapshot.Slot s, PlaceStatus status) {
-        if (status == PlaceStatus.UNRATED || status == PlaceStatus.NEIGHBOUR_OUTLIER
-                || ForecastResultHandler.SKY_NOT_FORECAST_SUMMARY.equals(s.summary())) {
+        if (status == PlaceStatus.UNRATED || status == PlaceStatus.NEIGHBOUR_OUTLIER) {
             return null;
         }
-        // Quotes become apostrophes and backslashes go, so JSON escaping cannot grow the text past its cap.
-        String summary = s.summary() == null ? null
-                : cap(s.summary().replace('"', '\'').replace("\\", ""), SUMMARY_CAP);
+        String summary = AskToolContext.quoteSafeSummary(s.summary(), SUMMARY_CAP);
         // The scores explain nothing without the reason they came with, and a row of them costs row budget.
-        if (summary == null || summary.isBlank()) {
+        if (summary == null) {
             return null;
         }
         if (status == PlaceStatus.CANOPY) {
@@ -483,7 +478,10 @@ public final class LookUpPlaceTool {
         Integer rating = status == PlaceStatus.UNRATED ? null : s.rating();
         return new PlaceInfo(locationId, s.name(), row.region().name(), row.window().id(),
                 ctx.dayWord(row.window().date()), row.window().targetType().name().toLowerCase(Locale.ROOT),
-                rating, s.verdict() == null ? null : s.verdict().name(), cap(s.headline(), HEADLINE_CAP),
+                rating, s.verdict() == null ? null : s.verdict().name(),
+                // A row carrying detail already has the summary; an unrated or outlier row never gets it.
+                AskToolContext.spotHeadline(s, detail == null && status != PlaceStatus.UNRATED
+                        && status != PlaceStatus.NEIGHBOUR_OUTLIER && !s.neighbourOutlier()),
                 s.tideState(), s.coastal() ? s.tideAligned() : null, s.tideFitPhrase(), status.name(),
                 matchedAlias, detail, nearestTide);
     }

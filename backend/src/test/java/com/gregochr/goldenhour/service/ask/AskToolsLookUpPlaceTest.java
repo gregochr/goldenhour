@@ -678,6 +678,95 @@ class AskToolsLookUpPlaceTest {
         return base.withClaudeScores(base.claudeRating(), sky, fiery, golden, summary, base.claudeHeadline());
     }
 
+    // -- the summary standing in for a missing headline (model-registry plan Phase 5) ------------
+
+    @Test
+    @DisplayName("a row that carries detail.summary does not repeat it as a headline")
+    void headlineFallbackNotRepeatedBesideDetail() {
+        BriefingSlot slot = AskFixtures.withSummary(AskFixtures.slot(1L, "Bamburgh", 4), null, "Clear east.");
+
+        AskToolResult<LookUpPlaceResult> result = tools(snapshotOf(AskFixtures.region("Coast", true, slot)))
+                .lookUpPlace(name("Bamburgh"));
+
+        PlaceInfo info = only(ok(result));
+        assertThat(info.detail().summary()).isEqualTo("Clear east.");
+        assertThat(info.headline()).isNull();
+        assertThat(result.content()).containsOnlyOnce("Clear east.");
+    }
+
+    @Test
+    @DisplayName("a served headline stays beside the detail")
+    void servedHeadlineStaysBesideDetail() {
+        BriefingSlot slot = AskFixtures.withSummary(AskFixtures.slot(1L, "Bamburgh", 4), "Big sky", "Clear east.");
+
+        PlaceInfo info = lookUp(AskFixtures.region("Coast", true, slot), "Bamburgh");
+
+        assertThat(info.headline()).isEqualTo("Big sky");
+        assertThat(info.detail().summary()).isEqualTo("Clear east.");
+    }
+
+    @Test
+    @DisplayName("several partial matches carry no detail for the second place, so its row takes the summary")
+    void partialMatchRowsTakeTheSummary() {
+        LookUpPlaceResult result = ok(tools(snapshotOf(AskFixtures.region("Coast", true,
+                AskFixtures.withSummary(AskFixtures.slot(1L, "Bamburgh Castle", 4), null, "Castle cloud."),
+                AskFixtures.withSummary(AskFixtures.slot(2L, "Bamburgh Stag Rock", 4), null, "A \"rock\" sky."))))
+                .lookUpPlace(name("Bamburgh")));
+
+        assertThat(result.places()).extracting(PlaceInfo::detail).containsOnlyNulls();
+        assertThat(result.places()).extracting(PlaceInfo::headline)
+                .containsExactlyInAnyOrder("Castle cloud.", "A 'rock' sky.");
+    }
+
+    @Test
+    @DisplayName("a later page: the place after the exact match gets no detail and takes the summary, capped at 160")
+    void laterPlaceTakesTheCappedSummary() {
+        LookUpPlaceResult result = ok(tools(snapshotOf(AskFixtures.region("Coast", true,
+                AskFixtures.withSummary(AskFixtures.slot(1L, "Bamburgh", 4), null, "First."),
+                AskFixtures.withSummary(AskFixtures.slot(2L, "Bamburgh Castle", 4), null, "y".repeat(300)))))
+                .lookUpPlace(name("Bamburgh")));
+
+        assertThat(result.places().getFirst().headline()).isNull();
+        assertThat(result.places().getLast().detail()).isNull();
+        assertThat(result.places().getLast().headline()).hasSize(AskTools.SUMMARY_HEADLINE_CAP).endsWith("…");
+    }
+
+    @Test
+    @DisplayName("unrated, neighbour-outlier and placeholder rows never take their summary")
+    void unratedOutlierAndPlaceholderRowsTakeNothing() {
+        LookUpPlaceResult result = ok(tools(snapshotOf(AskFixtures.region("Coast", true,
+                AskFixtures.withSummary(AskFixtures.slot(1L, "Caw North", null), null, "Unrated cloud."),
+                AskFixtures.outlier(AskFixtures.withSummary(AskFixtures.slot(2L, "Caw South", 4), null,
+                        "Outlier cloud.")),
+                AskFixtures.withSummary(AskFixtures.slot(3L, "Caw West", 4), null,
+                        ForecastResultHandler.SKY_NOT_FORECAST_SUMMARY))))
+                .lookUpPlace(name("Caw")));
+
+        assertThat(result.places()).extracting(PlaceInfo::status)
+                .containsExactlyInAnyOrder("UNRATED", "NEIGHBOUR_OUTLIER", "PICK");
+        assertThat(result.places()).extracting(PlaceInfo::headline).containsOnlyNulls();
+    }
+
+    @Test
+    @DisplayName("budget: several places over several windows, every row taking a 160-character summary, stays under "
+            + "the lookup's bound")
+    void summaryHeadlineRowsStayUnderTheLookUpBound() {
+        List<BriefingSlot> slots = new ArrayList<>();
+        for (long i = 1; i <= AskTools.MAX_PLACE_MATCHES; i++) {
+            slots.add(AskFixtures.withSummary(AskFixtures.coastal(i, "Place " + i + " " + "n".repeat(30), 4, "HIGH",
+                    true, "T".repeat(70)), null, "S ".repeat(200)));
+        }
+        AskTools tools = tools(daysOf(4, AskFixtures.region("Coast", true, slots.toArray(BriefingSlot[]::new))));
+
+        AskToolResult<LookUpPlaceResult> result = tools.lookUpPlace(name("Place"));
+
+        System.out.println("Phase 5 budget: look_up_place with summary headlines = " + result.content().length());
+        assertThat(ok(result).places()).hasSize(AskTools.MAX_PLACE_ROWS);
+        assertThat(ok(result).places()).allSatisfy(p ->
+                assertThat(p.headline()).hasSize(AskTools.SUMMARY_HEADLINE_CAP));
+        assertThat(result.content().length()).isLessThan(4_500);
+    }
+
     private static AskSnapshot daysOf(int days, BriefingRegion... regions) {
         List<com.gregochr.goldenhour.model.BriefingDay> list = new ArrayList<>();
         for (int d = 0; d < days; d++) {
@@ -820,8 +909,8 @@ class AskToolsLookUpPlaceTest {
 
     @Test
     @DisplayName("rank_spots differs for a slot with and without the forecast's reason fields only by the served "
-            + "Red Sky and Golden Hour")
-    void rankSpotsIgnoresTheReasonFields() {
+            + "Red Sky and Golden Hour and by the summary standing in as the missing headline")
+    void rankSpotsDiffersOnlyByTheScoresAndTheHeadlineFallback() {
         BriefingSlot plain = AskFixtures.coastal(1L, "Bamburgh", 4, "HIGH", true);
         BriefingSlot rich = explained(plain, 5, 60, 70, "Clear east.");
         RankSpotsArgs args = new RankSpotsArgs(null, null, null, null, null, null);
@@ -829,10 +918,11 @@ class AskToolsLookUpPlaceTest {
         String without = tools(snapshotOf(AskFixtures.region("Coast", true, plain))).rankSpots(args).content();
         String with = tools(snapshotOf(AskFixtures.region("Coast", true, rich))).rankSpots(args).content();
 
-        // The typed result also carries the served Red Sky and Golden Hour (F1); nothing else differs.
-        assertThat(with.replace(",\"fierySky\":60,\"goldenHour\":70", "")).isEqualTo(without);
+        assertThat(without).doesNotContain("\"headline\"");
+        assertThat(with.replace(",\"fierySky\":60,\"goldenHour\":70", "").replace(",\"headline\":\"Clear east.\"", ""))
+                .isEqualTo(without);
         assertThat(with).contains("\"fierySky\":60").contains("\"goldenHour\":70")
-                .doesNotContain("detail").doesNotContain("Clear east");
+                .contains("\"headline\":\"Clear east.\"").doesNotContain("detail").doesNotContain("skyRating");
     }
 
     /** A worst-case slot: long tide fit and headline, and a summary of quotes and backslashes at twice its cap. */

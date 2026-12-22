@@ -3,7 +3,8 @@
 The harness behind the figure in `docs/engineering/basic-tier-removal-plan.md`: **92% of a sky call's
 billed output tokens are the JSON answer, and thinking is about 19 tokens a call** (one Batch
 Near-Term job run, 2026-11-01). It is the measurement to repeat before deciding whether an output field
-(for example `headline`, see `claude-cost-ledger.md`) is worth dropping.
+is worth dropping, and to check what dropping the sky `headline` actually saved (see
+`claude-cost-ledger.md`).
 
 ## What it does
 

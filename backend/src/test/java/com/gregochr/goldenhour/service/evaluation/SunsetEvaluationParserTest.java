@@ -57,6 +57,29 @@ class SunsetEvaluationParserTest {
     }
 
     @Test
+    @DisplayName("a sky reply that still carries a headline parses it as before")
+    void parseEvaluation_replyWithHeadline_keepsIt() {
+        SunsetEvaluation result = parser.parseEvaluation(
+                "{\"rating\": 4, \"fiery_sky\": 70, \"golden_hour\": 60, \"summary\": \"Canvas.\","
+                + " \"headline\": \"High cloud lights up\"}",
+                new ObjectMapper());
+
+        assertThat(result.headline()).isEqualTo("High cloud lights up");
+        assertThat(result.summary()).isEqualTo("Canvas.");
+    }
+
+    @Test
+    @DisplayName("a sky reply without a headline parses with a null one")
+    void parseEvaluation_replyWithoutHeadline_isNull() {
+        SunsetEvaluation result = parser.parseEvaluation(
+                "{\"rating\": 4, \"fiery_sky\": 70, \"golden_hour\": 60, \"summary\": \"Canvas.\"}",
+                new ObjectMapper());
+
+        assertThat(result.headline()).isNull();
+        assertThat(result.rating()).isEqualTo(4);
+    }
+
+    @Test
     @DisplayName("parseBluebellEvaluation() parses rating, summary and headline (strict JSON)")
     void parseBluebellEvaluation_strictJson_parsesAllFields() {
         BluebellEvaluation result = parser.parseBluebellEvaluation(

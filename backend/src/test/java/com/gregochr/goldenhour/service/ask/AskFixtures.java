@@ -145,6 +145,12 @@ final class AskFixtures {
                 headline, base.canopy(), null);
     }
 
+    /** The slot with the served headline and summary set; a sky rating carries no headline any more. */
+    static BriefingSlot withSummary(BriefingSlot base, String headline, String summary) {
+        return base.withClaudeScores(base.claudeRating(), base.skyRating(), base.fierySkyPotential(),
+                base.goldenHourPotential(), summary, headline);
+    }
+
     /** The slot with the served Red Sky and Golden Hour potentials set, everything else as it was. */
     static BriefingSlot withPotentials(BriefingSlot base, Integer fiery, Integer golden) {
         return new BriefingSlot(base.locationId(), base.locationName(), base.solarEventTime(),

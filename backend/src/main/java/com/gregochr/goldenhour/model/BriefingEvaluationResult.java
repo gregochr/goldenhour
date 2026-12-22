@@ -29,8 +29,8 @@ import java.time.Instant;
  * @param summary             Claude's plain-English explanation, or null
  * @param triageReason        categorised stand-down reason, or null if Claude-scored
  * @param triageMessage       formatted stand-down explanation text, or null
- * @param headline            4-9 word Claude-authored card header (Gate 2 redesign), or null
- *                            for legacy results that pre-date the field
+ * @param headline            short Claude-authored headline, or null. Only bluebell and woodland results and
+ *                            stored sky results from before the field was dropped carry one
  * @param evaluatedAt         when this location's result was written, or null — see above
  * @param skyRating           the sky visitor's own 1-5 component score, with no tide (or other
  *                            foreground) contribution averaged in — see {@code
@@ -197,7 +197,7 @@ public record BriefingEvaluationResult(
      * @param summary             Claude's explanation, or null
      * @param triageReason        categorised stand-down reason, or null
      * @param triageMessage       formatted stand-down explanation, or null
-     * @param headline            Claude-authored card header, or null
+     * @param headline            Claude-authored headline, or null
      */
     public BriefingEvaluationResult(String locationName, Integer rating,
             Integer fierySkyPotential, Integer goldenHourPotential, String summary,
@@ -221,7 +221,7 @@ public record BriefingEvaluationResult(
      * @param summary             Claude's explanation, or null
      * @param triageReason        categorised stand-down reason, or null
      * @param triageMessage       formatted stand-down explanation, or null
-     * @param headline            Claude-authored card header, or null
+     * @param headline            Claude-authored headline, or null
      * @param evaluatedAt         when this location's result was written, or null
      */
     public BriefingEvaluationResult(String locationName, Integer rating,
@@ -247,7 +247,7 @@ public record BriefingEvaluationResult(
      * @param summary             Claude's explanation, or null
      * @param triageReason        categorised stand-down reason, or null
      * @param triageMessage       formatted stand-down explanation, or null
-     * @param headline            Claude-authored card header, or null
+     * @param headline            Claude-authored headline, or null
      * @param evaluatedAt         when this location's result was written, or null
      * @param skyRating           the sky visitor's own component score, or null
      */

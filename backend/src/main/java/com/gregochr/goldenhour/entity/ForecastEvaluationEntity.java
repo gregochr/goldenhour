@@ -191,7 +191,7 @@ public class ForecastEvaluationEntity {
     @Column(name = "summary", columnDefinition = "TEXT")
     private String summary;
 
-    /** Claude-authored short headline (4–9 words). Null for historical rows or when Claude omitted it. */
+    /** Claude-authored short headline; null when the reply had none. Sky ratings no longer ask for one. */
     @Column(name = "headline", length = 255)
     private String headline;
 

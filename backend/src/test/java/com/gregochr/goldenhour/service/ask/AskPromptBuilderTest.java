@@ -792,4 +792,16 @@ class AskPromptBuilderTest {
         assertThat(builder.systemPrompt(MONDAY, TestScopes.of(), null, true)).contains(sentence);
         assertThat(builder.systemPrompt(MONDAY, TestScopes.of(), null, false)).contains(sentence);
     }
+    @Test
+    @DisplayName("every prompt, Ready and typed, says how to read a spot's headline")
+    void headlineRuleIsSharedByReadyAndTyped() {
+        String rule = "- A spot's headline describes its sky: use its meaning in plain words, never its distances or "
+                + "percentages.";
+
+        assertThat(new AskPromptBuilder().systemPrompt(LocalDate.of(2026, 10, 5), AskScope.ALL, null, false))
+                .contains(rule);
+        assertThat(new AskPromptBuilder().systemPrompt(LocalDate.of(2026, 10, 5), AskScope.ALL, null, true))
+                .contains(rule);
+    }
+
 }

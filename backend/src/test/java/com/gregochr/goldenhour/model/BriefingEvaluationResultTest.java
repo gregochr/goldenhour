@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.model;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -21,6 +22,19 @@ class BriefingEvaluationResultTest {
 
     private static BriefingEvaluationResult rated(boolean forced) {
         return new BriefingEvaluationResult("X", 4, 70, 65, "sky").withForced(forced);
+    }
+
+    // ── stored rows: the headline is optional (model-registry plan Phase 5) ──
+
+    @Test
+    @DisplayName("a stored evaluation that carries a headline reads as before, and one without reads as null")
+    void storedEvaluation_headlineIsOptional() throws Exception {
+        ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+        String stored = "{\"locationName\":\"X\",\"rating\":4,\"summary\":\"sky\"%s}";
+
+        assertThat(mapper.readValue(stored.formatted(",\"headline\":\"Old header\""), BriefingEvaluationResult.class)
+                .headline()).isEqualTo("Old header");
+        assertThat(mapper.readValue(stored.formatted(""), BriefingEvaluationResult.class).headline()).isNull();
     }
 
     // ── withRating — a rebuild site that clears the mark, deliberately ──

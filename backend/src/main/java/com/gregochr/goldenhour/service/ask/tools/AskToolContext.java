@@ -15,6 +15,7 @@ import com.gregochr.goldenhour.service.ask.AskTools.SpotInfo;
 import com.gregochr.goldenhour.service.ask.AskTools.ToolCall;
 import com.gregochr.goldenhour.service.ask.AskTools.WarningsInfo;
 import com.gregochr.goldenhour.service.ask.AskUserContext;
+import com.gregochr.goldenhour.service.evaluation.ForecastResultHandler;
 import com.gregochr.goldenhour.util.DayLabels;
 import com.gregochr.goldenhour.util.GeoUtils;
 
@@ -35,6 +36,7 @@ import java.util.stream.Collectors;
 import static com.gregochr.goldenhour.service.ask.AskTools.HEADLINE_CAP;
 import static com.gregochr.goldenhour.service.ask.AskTools.KNOWN_AREAS_CAP;
 import static com.gregochr.goldenhour.service.ask.AskTools.RESULT_CHAR_CAP;
+import static com.gregochr.goldenhour.service.ask.AskTools.SUMMARY_HEADLINE_CAP;
 import static com.gregochr.goldenhour.service.ask.tools.AskPickOrder.pickKind;
 import static com.gregochr.goldenhour.service.ask.tools.PlaceMatching.matchArea;
 import static com.gregochr.goldenhour.service.ask.tools.PlaceMatching.placeWords;
@@ -222,10 +224,42 @@ public final class AskToolContext {
         return new SpotInfo(s.locationId(), s.name(), c.region().name(), c.window().id(),
                 s.rating(), s.verdict() == null ? null : s.verdict().name(), s.tideState(),
                 s.coastal() ? s.tideAligned() : null, s.tideFitPhrase(),
-                cap(s.headline(), HEADLINE_CAP), kind.map(Enum::name).orElse(null), minutes,
+                spotHeadline(s, !s.neighbourOutlier()), kind.map(Enum::name).orElse(null), minutes,
                 user.hasUser() ? s.fierySky() : null, user.hasUser() ? s.goldenHour() : null,
                 marks && user.isFavourite(s.locationId()) ? Boolean.TRUE : null,
                 marks ? user.favouriteAreaOf(s.locationId()) : null);
+    }
+
+    /**
+     * The {@code headline} a spot is returned with: the served one, else the summary where the caller allows it to
+     * stand in (model-registry plan Phase 5: sky ratings no longer carry a headline).
+     *
+     * @param s                   the slot
+     * @param summaryMayStandIn   false when the row is unrated, a neighbour outlier, or already carries the summary
+     * @return the headline, or null
+     */
+    static String spotHeadline(AskSnapshot.Slot s, boolean summaryMayStandIn) {
+        if (s.headline() != null && !s.headline().isBlank()) {
+            return cap(s.headline(), HEADLINE_CAP);
+        }
+        return summaryMayStandIn ? quoteSafeSummary(s.summary(), SUMMARY_HEADLINE_CAP) : null;
+    }
+
+    /**
+     * The served summary as a tool result carries it: quotes become apostrophes and backslashes go, so JSON
+     * escaping cannot grow the text past its cap.
+     *
+     * @param summary the served summary, or null
+     * @param max     the most characters to keep
+     * @return the cleaned text, or null when there is none, it is blank, or it is the "not forecast" placeholder
+     *         (which names Claude)
+     */
+    static String quoteSafeSummary(String summary, int max) {
+        if (summary == null || ForecastResultHandler.SKY_NOT_FORECAST_SUMMARY.equals(summary)) {
+            return null;
+        }
+        String cleaned = cap(summary.replace('"', '\'').replace("\\", ""), max);
+        return cleaned.isBlank() ? null : cleaned;
     }
 
     /** {@code Today}, {@code Tomorrow} or the weekday: the shared relative day, capitalised for a tool result. */

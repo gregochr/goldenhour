@@ -1521,10 +1521,9 @@ public class EvaluationViewService {
      *
      * <p>The row's own {@code headline} rides along with its rating and summary. It is not
      * decoration: {@code BriefingService.enrichSlot} <em>assigns</em> whatever it is given, so
-     * passing null here would actively blank a card header the slot already had — and the drill-down
-     * renders that header with no fallback. Every scored row carries one ({@code ForecastService}
-     * persists it on the sole write path), so dropping it would discard prose that exists rather
-     * than represent an absence. Whichever store wins the gate supplies all three fields together.
+     * passing null here would actively blank a headline the slot already had. Bluebell, woodland and
+     * historical sky rows carry one, so dropping it would discard prose that exists rather than
+     * represent an absence. Whichever store wins the gate supplies all three fields together.
      *
      * <p>The row's {@code sky_rating} (V164) rides along too, so a row-served slot carries the
      * sky component exactly as a cache-served one does and the tide-fit block can say
