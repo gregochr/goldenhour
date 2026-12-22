@@ -713,6 +713,75 @@ describe('a NIGHT pick\'s window (docs/engineering/ask-night-plan.md §2.1, N3)'
     expect(onSelectDate).not.toHaveBeenCalled();
   });
 
+  /** A night choice made by a card (no callout of its own), waiting for tonight's astro row. */
+  async function waitingCardChoice(over = {}) {
+    const gate = deferred();
+    getAstroAvailableDates.mockReturnValue(gate.promise);
+    await renderTab(over);
+    await rerenderTab({ ...over, askWindow: { ...NIGHT, callout: false } });
+    return { land: () => act(async () => { gate.resolve([TODAY]); await gate.promise; }) };
+  }
+  const tapPlace = (name) => act(async () => { lastLabels().onSelect(name); });
+
+  it('⚠️ a place tapped while a card choice waits stays open, and the window still follows', async () => {
+    const astro = await waitingCardChoice();
+    await tapPlace('Weak');
+
+    await astro.land();
+
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+    expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Weak');
+  });
+
+  it('a place tapped while a follow-up has taken the choice away is kept when the refusal brings it back', async () => {
+    const astro = await waitingCardChoice();
+    await rerenderTab({ askWindow: null });
+    await tapPlace('Weak');
+    await rerenderTab({ askWindow: { ...NIGHT, callout: false } });
+
+    await astro.land();
+
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+    expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Weak');
+  });
+
+  it('a place already open before the card choice is cleared when the row lands', async () => {
+    const gate = deferred();
+    getAstroAvailableDates.mockReturnValue(gate.promise);
+    await renderTab();
+    await tapPlace('Weak');
+    await rerenderTab({ askWindow: { ...NIGHT, callout: false } });
+    expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Weak');
+
+    await act(async () => { gate.resolve([TODAY]); await gate.promise; });
+
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+    expect(screen.queryByTestId('probe-callout')).toBeNull();
+  });
+
+  it('a place tapped during one choice is cleared by a newer card choice', async () => {
+    const astro = await waitingCardChoice();
+    await tapPlace('Weak');
+    await rerenderTab({ askWindow: { ...NIGHT, nonce: 2, callout: false } });
+
+    await astro.land();
+
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+    expect(screen.queryByTestId('probe-callout')).toBeNull();
+  });
+
+  it('a place tapped and then closed while a card choice waits is not reopened', async () => {
+    const astro = await waitingCardChoice();
+    await tapPlace('Weak');
+    await act(async () => { calloutCalls.at(-1).onClose(); });
+    expect(screen.queryByTestId('probe-callout')).toBeNull();
+
+    await astro.land();
+
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+    expect(screen.queryByTestId('probe-callout')).toBeNull();
+  });
+
   it('follows a night row that is already there at once, with the row\'s own provenance', async () => {
     getAstroAvailableDates.mockResolvedValue([TODAY]);
     const onSelectDate = vi.fn();
@@ -1023,6 +1092,31 @@ describe('the place panel shares Ask\'s column (K5)', () => {
       await act(async () => { lastCallout().pickNav.onStep(delta); });
       await act(async () => { view.rerender(inShell(rerenderProps)); });
     }
+
+    it('a place tapped after a step, while the step\'s night waits, is kept when the row lands', async () => {
+      const gate = deferred();
+      getAstroAvailableDates.mockReturnValueOnce(gate.promise);
+      const picks = [pick({ eventType: 'SUNSET' }), pick({
+        rank: 2, locationId: FAR.id, name: 'Far', eventType: 'ASTRO', label: 'Pick 2, Far, Tonight astro, 4 stars',
+      })];
+      const base = {
+        askPicks: picks, askAnswerId: 5, onSelectAskPick: vi.fn(), planHandoff: NEAR_DOOR,
+      };
+      await renderBesideDock({ ...base, askSelectedRank: 1 });
+      await step({
+        ...base,
+        askSelectedRank: 2,
+        askWindow: {
+          date: TODAY, eventType: 'ASTRO', nonce: 2, callout: true, locationId: FAR.id,
+        },
+      });
+      await act(async () => { lastLabels().onSelect('Weak'); });
+
+      await act(async () => { gate.resolve([TODAY]); await gate.promise; });
+
+      expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+      expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Weak');
+    });
 
     it('stepping to a pick at another place in the SAME window shows that place, on the same mounted panel', async () => {
       const sunsetPicks = [pick({ eventType: 'SUNSET' }), pick({

@@ -120,12 +120,15 @@ test.describe('Ask PhotoCast’s sheet over the map view (tablet)', () => {
     await expect(page.getByTestId('map-screen-title')).toHaveText(new RegExp(`^${window}`, 'i'));
   });
 
-  test('a place picked in Find beats a night pick still waiting for its rows', async ({ page }) => {
+  /**
+   * A night pick chosen by its card while the map's list of astro nights is held back, so it has no row to apply to
+   * yet. `land()` delivers the list and waits for the night's row to be in the window menu.
+   */
+  async function showWaitingNightPick(page) {
     let release;
     const held = new Promise((resolve) => { release = resolve; });
     let night;
-    let place;
-    // The map's list of astro nights is held back, so the chosen night has no row to apply to yet.
+    let other;
     await page.route(/\/api\/astro\/conditions\/available-dates/, async (route) => {
       await held;
       await route.fulfill({ json: [night.date] });
@@ -141,11 +144,27 @@ test.describe('Ask PhotoCast’s sheet over the map view (tablet)', () => {
     }));
     await serveAnswer(page, ([first, second]) => {
       night = { ...first, targetType: 'ASTRO', windowId: `${first.date}_astro` };
-      place = second.locationName;
+      other = second.locationName;
       return [night];
     });
     await askBestSpot(page);
     await page.getByTestId('ask-show-on-map-1').click();
+    const rowId = `astro:${night.date}:ASTRO`;
+    return {
+      other,
+      rowId,
+      land: async () => {
+        const arrived = page.waitForResponse(/\/api\/astro\/conditions\/available-dates/);
+        release();
+        await arrived;
+        // The night's row is in the window menu, so the pick could have been applied by now.
+        await expect.poll(async () => (await readWindowRows(page)).map((row) => row.id)).toContain(rowId);
+      },
+    };
+  }
+
+  test('a place picked in Find beats a night pick still waiting for its rows', async ({ page }) => {
+    const { other: place, land } = await showWaitingNightPick(page);
     await page.getByTestId('map-screen-find').click();
     await page.getByTestId('plan-search-input').fill(place);
     await page.locator('[data-testid="plan-search-row"][data-kind="location"]').filter({ hasText: place }).first().click();
@@ -153,15 +172,27 @@ test.describe('Ask PhotoCast’s sheet over the map view (tablet)', () => {
     const title = await page.getByTestId('map-screen-title').textContent();
     const active = (await readWindowRows(page)).find((row) => row.active).id;
 
-    const arrived = page.waitForResponse(/\/api\/astro\/conditions\/available-dates/);
-    release();
-    await arrived;
+    await land();
 
-    // The night's row is in the window menu, so the pick could have been applied by now.
-    await expect.poll(async () => (await readWindowRows(page)).map((row) => row.id))
-      .toContain(`astro:${night.date}:ASTRO`);
     expect((await readWindowRows(page)).find((row) => row.active).id).toBe(active);
     await expect(page.getByTestId('map-screen-title')).toHaveText(title);
+    await expect(page.getByTestId('map-callout-head')).toContainText(place);
+  });
+
+  test('a place tapped while a night pick waits stays open, and the window follows the pick', async ({ page }) => {
+    const { rowId, land } = await showWaitingNightPick(page);
+    await expect(page.locator('[data-testid="map-labels"][data-placed="true"]')).toBeAttached();
+    // An ordinary place's chip, never the pick's own numbered one.
+    const chip = page.locator('[data-testid="map-label-chip"]:not([data-ask="pick"])').filter({ visible: true }).first();
+    const place = await chip.locator('.wf-maplab-chip-n').textContent();
+    await chip.click();
+    await expect(page.getByTestId('map-callout-head')).toContainText(place);
+    const title = await page.getByTestId('map-screen-title').textContent();
+
+    await land();
+
+    await expect.poll(async () => (await readWindowRows(page)).find((row) => row.active).id).toBe(rowId);
+    await expect(page.getByTestId('map-screen-title')).not.toHaveText(title);
     await expect(page.getByTestId('map-callout-head')).toContainText(place);
   });
 
