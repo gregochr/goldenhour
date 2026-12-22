@@ -45,18 +45,6 @@ const bar = () => screen.getByTestId('ask-bar');
 const askDialog = () => screen.queryByRole('dialog', { name: 'Ask PhotoCast' });
 const modalCount = () => document.querySelectorAll('[aria-modal="true"]').length;
 
-/**
- * Opens Ask and closes it, so its lazy sheet has rendered once. From then on a press that is let through draws the
- * dialog at once, so `askDialog()` being null straight after a press means it was refused. Without this the sheet is
- * still loading at that moment whether or not anything refused it.
- */
-async function openAndCloseAsk() {
-  fireEvent.click(await screen.findByTestId('ask-bar'));
-  await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
-  fireEvent.keyDown(document, { key: 'Escape' });
-  expect(askDialog()).toBeNull();
-}
-
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(NOW);
@@ -75,6 +63,18 @@ afterEach(() => {
 });
 
 describe('Ask over an open dialog is refused, and nothing is closed', () => {
+  /**
+   * Opens Ask and closes it, so its lazy sheet has rendered once. From then on a press that is let through draws the
+   * dialog at once, so `askDialog()` being null straight after a press means it was refused. Without this the sheet is
+   * still loading at that moment whether or not anything refused it.
+   */
+  async function openAndCloseAsk() {
+    fireEvent.click(await screen.findByTestId('ask-bar'));
+    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(askDialog()).toBeNull();
+  }
+
   it('search: the bar is disabled while search is open, and search stays', async () => {
     renderAskShell({ width: 390 });
     await openAndCloseAsk();
