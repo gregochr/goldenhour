@@ -145,7 +145,7 @@ session is RUNNING (stop when none is).
   Runs, expand the new session. Opened prefilled from the lane "Run a check" link (that model) and the stale
   footnote link (the stale models).
 - **Models tab**: verdict card, two lane cards (stat strip, status bar, "Compared with, last 4 weekly" rows with
-  points diff and cost multiple, stale footnote), Accuracy over time chart, "Did a change make ratings worse?",
+  points diff and the lane's monthly figure (was a cost multiple until model-registry Phase 4), stale footnote), Accuracy over time chart, "Did a change make ratings worse?",
   All models table — all exactly as the README. Charts: hand-rolled SVG like the prototype (no chart library is
   required; check whether one is already used in Operations and use it only if it can do the encodings). Hollow
   manual points, gold dashed version lines with staggered 4-char labels and hover titles, production models
@@ -156,7 +156,7 @@ session is RUNNING (stop when none is).
 
 Tests: `docs/engineering/frontend-test-standards.md`. Replace `SkyRatingEvalView.test.jsx`. Cover: tab persistence
 with storage throwing; each verdict kind's headline; lane status bar three states + links; compare rows (pts
-colour, cost multiple, "Fell to"); version chips switch comparison; "Not run on this version"; All models sort and
+colour, monthly figure, "Fell to"); version chips switch comparison; "Not run on this version"; All models sort and
 stale dimming; chip multi-select and Clear; Run a check defaults, Production pair, Missed-last-time count and disabled state,
 estimate arithmetic, POST body, post-submit tab switch, prefilled open from both links; polling starts and stops;
 Scheduler's moved checkboxes (port the existing schedule tests). Update `instantsAbroad.test.jsx` mocks if the
@@ -232,9 +232,19 @@ Never trigger a real eval run locally to "see it work" (it bills the Anthropic k
     model is UNCHECKED until a check runs, then NO_BASELINE until the next version. Expected; copy handles it.
 17. **More served fields (backend-heavy):** `sessions[].byModel[{model, runCount, inBandPct}]` (the chart point and
     the Runs chip); `modelFixtures[{model, fixture, last4Misses, last4Pct}]` (Fixtures tab sort and right column);
-    `lanes[].compared[{model, lanes, last4WeeklyPct, deltaPts, costMultiple, fellToOnHeadPct|null}]` (the lane
-    card's "Compared with" rows; `fellTo` set when that model's `deltaPts ≤ -3` on HEAD). Points diff and cost
-    multiple are relative to the lane's model.
+    `lanes[].compared[{model, lanes, last4WeeklyPct, deltaPts, monthlyGbp|null, fellToOnHeadPct|null}]` (the lane
+    card's "Compared with" rows; `fellTo` set when that model's `deltaPts ≤ -3` on HEAD). The points diff is
+    relative to the lane's model.
+    **Model-registry Phase 4** replaced `costMultiple` with the monthly figure and added, on each `models[]` row,
+    `outputTokensPerRating`, `nearTermMonthlyGbp`, `farTermMonthlyGbp`, plus a top-level `monthlyNotes[]` (the
+    reason for every dash). The figures compare tokens at today's prices, never a stored cost: the lane model's
+    logged sky (`fc-`) calls give the token averages and the tab's calls a day, and completed eval runs on the
+    newest version and fixture set both models share give each model's prompt and output tokens per billed
+    attempt (`prompt_tokens`, `billed_attempts`, V239) relative to the lane model's. A missing input gives
+    null, never zero. A reply that was billed but cannot be scored is now a non-pass in a manual run too,
+    priced at the non-batch rate, instead of failing the run.
+    Below 900 px the All models table hides Used for, Misses and Last tested; on a phone (below 640 px) it also
+    hides On HEAD, £/run, Output tokens per rating and the bar, so the two monthly figures never sit off-screen.
 18. **Estimate inputs:** `costPerRatingGbp` and `secondsPerRating` come from completed **MANUAL** runs (sync, not
     batch-discounted); null when none → "no estimate" for that model.
 

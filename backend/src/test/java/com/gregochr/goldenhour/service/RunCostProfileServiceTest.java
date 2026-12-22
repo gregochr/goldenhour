@@ -25,6 +25,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -518,5 +519,126 @@ class RunCostProfileServiceTest {
         assertThat(rates.get("HAIKU_55").outputUsdPerMtok()).isEqualTo(costProperties.getHaiku55OutputUsdPerMtok());
         assertThat(rates.get("OPUS").inputUsdPerMtok()).isEqualTo(costProperties.getOpusInputUsdPerMtok());
         assertThat(rates.get("OPUS").outputUsdPerMtok()).isEqualTo(costProperties.getOpusOutputUsdPerMtok());
+    }
+
+    // ---- the lane basis and the monthly projection -------------------------------------------------------
+
+    private static ApiCallCostRow skyCall(String customId, EvaluationModel model, boolean ok, long input,
+            long output, long write, long read) {
+        return new ApiCallCostRow(RunType.SCHEDULED_BATCH, LocalDateTime.of(2026, 10, 30, 2, 0), customId, true,
+                ok, model, LocalDate.of(2026, 10, 30), input, output, write, read, 1_000L, 510L, 10L);
+    }
+
+    @Test
+    @DisplayName("the basis averages the model's own successful fc- calls, with calls a day from the whole tab")
+    void laneBasisAveragesTheModelsSkyCalls() {
+        rows(skyCall("fc-1-2026-10-30-SUNRISE", EvaluationModel.SONNET_55, true, 1_000, 200, 4_000, 0),
+                skyCall("fc-2-2026-10-30-SUNRISE", EvaluationModel.SONNET_55, true, 2_000, 301, 0, 4_000),
+                // another model's sky call counts towards calls a day, not towards these averages
+                skyCall("fc-6-2026-10-30-SUNRISE", EvaluationModel.HAIKU, true, 9_000, 900, 0, 0),
+                // bluebell and woodland calls are not sky ratings: they count for neither
+                skyCall("bb-3-2026-10-30-SUNRISE", EvaluationModel.SONNET_55, true, 9_000, 900, 0, 0),
+                skyCall("wd-4-2026-10-30-SUNRISE", EvaluationModel.HAIKU, true, 9_000, 900, 0, 0),
+                // a failed call counts for neither
+                skyCall("fc-5-2026-10-30-SUNRISE", EvaluationModel.SONNET_55, false, 9_000, 900, 0, 0));
+
+        RunCostProfileService.LaneBasis basis =
+                service.laneBasis(RunType.BATCH_NEAR_TERM, EvaluationModel.SONNET_55).orElseThrow();
+
+        assertThat(basis.inputTokens()).isEqualTo(1_500.0);
+        assertThat(basis.outputTokens()).isEqualTo(250.5);
+        assertThat(basis.cacheWriteTokens()).isEqualTo(2_000.0);
+        assertThat(basis.cacheReadTokens()).isEqualTo(2_000.0);
+        assertThat(basis.callsPerDay()).isEqualTo(3 / 30.0);
+        assertThat(service.laneBasis(RunType.BATCH_FAR_TERM, EvaluationModel.SONNET_55)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a model with no sky calls on the lane has no basis, though the lane ran")
+    void laneBasisAbsentForAModelThatHasNotRun() {
+        rows(skyCall("fc-1-2026-10-30-SUNRISE", EvaluationModel.HAIKU, true, 1_000, 200, 0, 0),
+                skyCall("bb-2-2026-10-30-SUNRISE", EvaluationModel.SONNET_55, true, 1_000, 200, 0, 0));
+
+        assertThat(service.laneBasis(RunType.BATCH_NEAR_TERM, EvaluationModel.SONNET_55)).isEmpty();
+        assertThat(service.laneBasis(RunType.BATCH_NEAR_TERM, EvaluationModel.HAIKU)).isPresent();
+        assertThat(service.readFailed()).isFalse();
+    }
+
+    @Test
+    @DisplayName("a month is the scaled tokens at batch rates, writes at the 1-hour rate, x calls x 30 x GBP")
+    void monthlyProjectionScalesTokensAndPrices() {
+        rows();
+        when(jobRunRepository.findLatestExchangeRates(LATEST_RATE_PAGE)).thenReturn(List.of(0.8));
+        RunCostProfileService.LaneBasis basis = new RunCostProfileService.LaneBasis(1_000, 200, 400, 4_000, 100);
+
+        Double gbp = service.monthlyGbp(basis, EvaluationModel.OPUS, 1.5, 2.0);
+
+        TokenUsage scaled = new TokenUsage(1_500, 400, 600, 6_000, 600);
+        double perCall = costCalculator.calculateCostMicroDollars(EvaluationModel.OPUS, scaled, true) / 1_000_000.0;
+        assertThat(gbp).isCloseTo(perCall * 100 * 30 * 0.8, within(1e-9));
+        assertThat(gbp).isGreaterThan(service.monthlyGbp(basis, EvaluationModel.OPUS, 1.0, 1.0));
+    }
+
+    @Test
+    @DisplayName("with no exchange rate there is no monthly figure")
+    void monthlyProjectionNeedsARate() {
+        rows();
+
+        assertThat(service.monthlyGbp(new RunCostProfileService.LaneBasis(1_000, 200, 0, 0, 10),
+                EvaluationModel.OPUS, 1.0, 1.0)).isNull();
+    }
+
+    @Test
+    @DisplayName("a failed read leaves no basis")
+    void laneBasisEmptyWhenTheReadFails() {
+        when(apiCallLogRepository.findCostRowsSince(WINDOW_START)).thenThrow(new IllegalStateException("db down"));
+
+        assertThat(service.laneBasis(RunType.BATCH_NEAR_TERM, EvaluationModel.HAIKU)).isEmpty();
+        assertThat(service.readFailed()).isTrue();
+    }
+
+    @Test
+    @DisplayName("rows missing a model, an outcome, an id or a token count are left out of the averages")
+    void laneBasisSkipsIncompleteRows() {
+        LocalDateTime started = LocalDateTime.of(2026, 10, 30, 2, 0);
+        LocalDate target = LocalDate.of(2026, 10, 30);
+        rows(skyCall("fc-1-x", EvaluationModel.HAIKU, true, 1_000, 200, 0, 0),
+                new ApiCallCostRow(RunType.SCHEDULED_BATCH, started, "fc-2-x", true, true, null, target,
+                        9_000L, 900L, 0L, 0L, 1_000L, 510L, 10L),
+                new ApiCallCostRow(RunType.SCHEDULED_BATCH, started, "fc-3-x", true, null, EvaluationModel.HAIKU,
+                        target, 9_000L, 900L, 0L, 0L, 1_000L, 510L, 10L),
+                new ApiCallCostRow(RunType.SCHEDULED_BATCH, started, null, true, true, EvaluationModel.HAIKU,
+                        target, 9_000L, 900L, 0L, 0L, 1_000L, 510L, 10L),
+                new ApiCallCostRow(RunType.SCHEDULED_BATCH, started, "fc-4-x", true, true, EvaluationModel.HAIKU,
+                        target, null, 900L, 0L, 0L, 1_000L, 510L, 10L),
+                new ApiCallCostRow(RunType.SCHEDULED_BATCH, started, "fc-5-x", true, true, EvaluationModel.HAIKU,
+                        target, 9_000L, null, 0L, 0L, 1_000L, 510L, 10L),
+                // a missing cache count is no cached tokens
+                new ApiCallCostRow(RunType.SCHEDULED_BATCH, started, "fc-6-x", true, true, EvaluationModel.HAIKU,
+                        target, 3_000L, 400L, null, null, 1_000L, 510L, 10L));
+
+        RunCostProfileService.LaneBasis basis =
+                service.laneBasis(RunType.BATCH_NEAR_TERM, EvaluationModel.HAIKU).orElseThrow();
+
+        assertThat(basis.inputTokens()).isEqualTo(2_000.0);
+        assertThat(basis.outputTokens()).isEqualTo(300.0);
+        assertThat(basis.cacheWriteTokens()).isZero();
+        assertThat(basis.cacheReadTokens()).isZero();
+        // every successful fc- call with a model counts a day's calls, whether or not it logged tokens
+        assertThat(basis.callsPerDay()).isEqualTo(4 / 30.0);
+    }
+
+    @Test
+    @DisplayName("a missing or zero exchange rate is passed over for the next one")
+    void monthlyProjectionSkipsAnUnusableRate() {
+        rows();
+        when(jobRunRepository.findLatestExchangeRates(LATEST_RATE_PAGE)).thenReturn(Arrays.asList(null, 0.0, 0.8));
+        RunCostProfileService.LaneBasis basis = new RunCostProfileService.LaneBasis(1_000, 200, 0, 0, 10);
+
+        Double gbp = service.monthlyGbp(basis, EvaluationModel.OPUS, 1.0, 1.0);
+
+        TokenUsage usage = new TokenUsage(1_000, 200, 0, 0, 0);
+        double perCall = costCalculator.calculateCostMicroDollars(EvaluationModel.OPUS, usage, true) / 1_000_000.0;
+        assertThat(gbp).isCloseTo(perCall * 10 * 30 * 0.8, within(1e-9));
     }
 }

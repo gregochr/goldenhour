@@ -10,6 +10,7 @@ import com.gregochr.goldenhour.entity.SkyRatingEvalTrigger;
 import com.gregochr.goldenhour.eval.MissDirection;
 import com.gregochr.goldenhour.eval.SkyRatingEvalFixture;
 import com.gregochr.goldenhour.eval.SkyRatingEvalFixtures;
+import com.gregochr.goldenhour.exception.ClaudeEvaluationFailedException;
 import com.gregochr.goldenhour.model.AtmosphericData;
 import com.gregochr.goldenhour.model.EvaluationDetail;
 import com.gregochr.goldenhour.model.ScheduledModelView;
@@ -240,12 +241,15 @@ public class SkyRatingEvalService {
     /**
      * Executes a previously-started run: scores every fixture {@code runsPerFixture} times, persists
      * each result with its band and direction bucket, then finalises the run with aggregate
-     * pass-rate, miss counts, token cost, and duration. On any error the run is marked FAILED with
-     * the message preserved.
+     * pass-rate, miss counts, token cost, and duration. A reply that was billed but cannot be scored
+     * (refusal, truncation, off-schema, no text, unparseable) is a failed attempt, counted as a
+     * non-pass; the run carries on. Any other error marks the run FAILED with the message preserved
+     * and is rethrown.
      *
      * @param runId the id of a RUNNING run produced by {@link #startRun}
+     * @return the status the run was finalised with: COMPLETED, or FAILED when every attempt failed
      */
-    public void executeRun(Long runId) {
+    public SkyRatingEvalStatus executeRun(Long runId) {
         SkyRatingEvalRunEntity run = runRepository.findById(runId)
                 .orElseThrow(() -> new IllegalArgumentException("No sky-rating eval run: " + runId));
         long startMs = System.currentTimeMillis();
@@ -257,10 +261,17 @@ public class SkyRatingEvalService {
                     scoreOnce(run, fixture, data, runIndex, agg);
                 }
             }
-            finalise(run, agg, SkyRatingEvalStatus.COMPLETED, null, startMs);
-            LOG.info("Sky-rating eval run {} COMPLETED: {}/{} in band ({}%), {} DOWN, {} UP, cost {}µ$",
-                    run.getId(), agg.passes, agg.totalRuns, Math.round(agg.passRate() * 100),
+            int attempted = agg.totalRuns();
+            SkyRatingEvalStatus status = agg.statusFor(attempted);
+            String message = agg.failureReport(attempted);
+            finalise(run, agg, status, message, startMs);
+            if (message != null) {
+                LOG.warn("Sky-rating eval run {}: {}", run.getId(), message);
+            }
+            LOG.info("Sky-rating eval run {} {}: {}/{} in band ({}%), {} DOWN, {} UP, cost {}µ$",
+                    run.getId(), status, agg.passes, agg.totalRuns, Math.round(agg.passRate() * 100),
                     agg.below, agg.above, agg.costMicroDollars);
+            return status;
         } catch (RuntimeException e) {
             finalise(run, agg, SkyRatingEvalStatus.FAILED, failureMessage(e), startMs);
             LOG.error("Sky-rating eval run {} FAILED after {} results", run.getId(), agg.totalRuns, e);
@@ -311,7 +322,9 @@ public class SkyRatingEvalService {
                     DEFAULT_RUNS_PER_FIXTURE);
             runs.add(run);
             try {
-                executeRun(run.getId());
+                if (executeRun(run.getId()) == SkyRatingEvalStatus.FAILED) {
+                    failedRuns++;
+                }
             } catch (RuntimeException e) {
                 failedRuns++;
                 // executeRun already marked the run FAILED; keep going so the other models still run.
@@ -467,7 +480,18 @@ public class SkyRatingEvalService {
 
     private void scoreOnce(SkyRatingEvalRunEntity run, SkyRatingEvalFixture fixture,
             AtmosphericData data, int runIndex, Aggregate agg) {
-        EvaluationDetail detail = evaluationService.evaluateWithDetails(data, run.getModel(), null);
+        EvaluationDetail detail;
+        try {
+            detail = evaluationService.evaluateWithDetails(data, run.getModel(), null);
+        } catch (ClaudeEvaluationFailedException e) {
+            LOG.warn("Sky-rating eval run {}: fixture {} run {} failed ({}), counted as a non-pass",
+                    run.getId(), fixture.name(), runIndex, e.status(), e);
+            // A manual run is a live call, so the failed reply is priced at the non-batch rate.
+            agg.recordFailure(e.status(), e.tokenUsage(),
+                    costCalculator.calculateCostMicroDollars(run.getModel(), e.tokenUsage(), false));
+            persistFailureRow(run, fixture, runIndex, e.status(), e.tokenUsage());
+            return;
+        }
         persistResult(run, fixture, runIndex, detail.evaluation(), detail.tokenUsage(),
                 detail.durationMs(), false, agg);
     }
@@ -557,6 +581,9 @@ public class SkyRatingEvalService {
         run.setPassRate(agg.passRate());
         run.setInputTokens(agg.inputTokens);
         run.setOutputTokens(agg.outputTokens);
+        // Null, never zero, when nothing was billed: these are divisors for per-attempt averages.
+        run.setPromptTokens(agg.billedAttempts == 0 ? null : agg.promptTokens);
+        run.setBilledAttempts(agg.billedAttempts == 0 ? null : agg.billedAttempts);
         run.setCostMicroDollars(agg.costMicroDollars);
         run.setDurationMs(System.currentTimeMillis() - startMs);
         run.setCompletedAt(LocalDateTime.now(ZoneOffset.UTC));
@@ -582,6 +609,8 @@ public class SkyRatingEvalService {
         private long inputTokens;
         private long outputTokens;
         private long costMicroDollars;
+        private long promptTokens;
+        private int billedAttempts;
 
         private void record(MissDirection direction, TokenUsage usage, long cost) {
             totalRuns++;
@@ -592,8 +621,16 @@ public class SkyRatingEvalService {
             } else if (direction == MissDirection.ABOVE) {
                 above++;
             }
+            addBilled(usage, cost);
+        }
+
+        /** Folds in one response Anthropic returned usage for. */
+        private void addBilled(TokenUsage usage, long cost) {
+            billedAttempts++;
             inputTokens += usage.inputTokens();
             outputTokens += usage.outputTokens();
+            promptTokens += usage.inputTokens() + usage.cacheCreationInputTokens()
+                    + usage.cacheReadInputTokens();
             costMicroDollars += cost;
         }
 
@@ -611,17 +648,37 @@ public class SkyRatingEvalService {
          *
          * @param type  why it failed
          * @param usage usage of the billed response, or null when none was billed
-         * @param cost  batch-priced cost of that usage in micro-dollars
+         * @param cost  cost of that usage in micro-dollars, at the rate the run is billed at
          */
         void recordFailure(String type, TokenUsage usage, long cost) {
             totalRuns++;
             failed++;
             failuresByType.merge(type == null ? "UNKNOWN" : type, 1, Integer::sum);
             if (usage != null) {
-                inputTokens += usage.inputTokens();
-                outputTokens += usage.outputTokens();
-                costMicroDollars += cost;
+                addBilled(usage, cost);
             }
+        }
+
+        /** The status of a run with this many attempts: FAILED only when every one of them failed. */
+        SkyRatingEvalStatus statusFor(int attempted) {
+            return failed > 0 && failed >= attempted
+                    ? SkyRatingEvalStatus.FAILED : SkyRatingEvalStatus.COMPLETED;
+        }
+
+        /**
+         * The text a run with failures stores, so its pass rate is never presented as complete.
+         *
+         * @param attempted how many evaluations the run attempted
+         * @return the message with the count and per-type reasons, or null when none failed
+         */
+        String failureReport(int attempted) {
+            if (failed == 0) {
+                return null;
+            }
+            return (statusFor(attempted) == SkyRatingEvalStatus.FAILED
+                    ? "Every evaluation failed: " + failed + " of " + attempted
+                    : failed + " of " + attempted + " evaluations failed and count as non-passes")
+                    + " (" + failureSummary() + ")";
         }
 
         int totalRuns() {
@@ -634,6 +691,14 @@ public class SkyRatingEvalService {
 
         long outputTokens() {
             return outputTokens;
+        }
+
+        long promptTokens() {
+            return promptTokens;
+        }
+
+        int billedAttempts() {
+            return billedAttempts;
         }
 
         long costMicroDollars() {

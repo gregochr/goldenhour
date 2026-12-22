@@ -11,9 +11,13 @@ import com.anthropic.models.messages.OutputTokensDetails;
 import com.anthropic.models.messages.ServerToolUsage;
 import com.anthropic.models.messages.StopReason;
 import com.anthropic.models.messages.TextBlock;
+import com.anthropic.models.messages.TextBlockParam;
 import com.anthropic.models.messages.Usage;
 import tools.jackson.databind.ObjectMapper;
 import com.gregochr.goldenhour.entity.EvaluationModel;
+import com.gregochr.goldenhour.exception.ClaudeEvaluationFailedException;
+import com.gregochr.goldenhour.exception.ClaudeRefusalException;
+import com.gregochr.goldenhour.exception.ClaudeReplyUnreadableException;
 import com.gregochr.goldenhour.TestAtmosphericData;
 import com.gregochr.goldenhour.model.AtmosphericData;
 import com.gregochr.goldenhour.model.CacheDiagnosticsFixtures;
@@ -119,11 +123,12 @@ class ClaudeEvaluationStrategyTest {
                 .usage(buildUsage(10, 20, 0, 0))
                 .build();
 
-        when(anthropicApiClient.createMessage(any(MessageCreateParams.class))).thenReturn(response);
+        when(anthropicApiClient.createMessage(expectedRequest(data))).thenReturn(response);
 
         assertThatThrownBy(() -> strategy.evaluate(data))
-                .isInstanceOf(com.gregochr.goldenhour.exception.ClaudeReplyUnreadableException.class)
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOfSatisfying(ClaudeEvaluationFailedException.class,
+                        e -> assertFailure(e, strategy.extractTokenUsage(response),
+                                "NO_TEXT", ClaudeReplyUnreadableException.class))
                 .hasMessageContaining("no text content");
     }
 
@@ -134,11 +139,12 @@ class ClaudeEvaluationStrategyTest {
         Message response = buildMessageWithStopReason(
                 "I can't help with evaluating this.", StopReason.REFUSAL);
 
-        when(anthropicApiClient.createMessage(any(MessageCreateParams.class))).thenReturn(response);
+        when(anthropicApiClient.createMessage(expectedRequest(data))).thenReturn(response);
 
         assertThatThrownBy(() -> strategy.evaluate(data))
-                .isInstanceOf(com.gregochr.goldenhour.exception.ClaudeRefusalException.class)
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOfSatisfying(ClaudeEvaluationFailedException.class,
+                        e -> assertFailure(e, strategy.extractTokenUsage(response),
+                                "REFUSAL", ClaudeRefusalException.class))
                 .hasMessageContaining("refused")
                 .hasMessageContaining("stop_reason=refusal");
     }
@@ -151,11 +157,12 @@ class ClaudeEvaluationStrategyTest {
         Message response = buildMessageWithStopReason(
                 "{\"rating\": 4, \"fiery_sky\": 70,", StopReason.MODEL_CONTEXT_WINDOW_EXCEEDED);
 
-        when(anthropicApiClient.createMessage(any(MessageCreateParams.class))).thenReturn(response);
+        when(anthropicApiClient.createMessage(expectedRequest(data))).thenReturn(response);
 
         assertThatThrownBy(() -> strategy.evaluate(data))
-                .isInstanceOf(com.gregochr.goldenhour.exception.ClaudeReplyUnreadableException.class)
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOfSatisfying(ClaudeEvaluationFailedException.class,
+                        e -> assertFailure(e, strategy.extractTokenUsage(response),
+                                "CONTEXT_WINDOW_EXCEEDED", ClaudeReplyUnreadableException.class))
                 .hasMessageContaining("context window")
                 .hasMessageContaining("stop_reason=model_context_window_exceeded");
     }
@@ -188,11 +195,12 @@ class ClaudeEvaluationStrategyTest {
                 "{\"rating\": 4, \"fiery_sky\": 70, \"golden_hour\": 75,"
                 + " \"summary\": \"Promising conditions.\"}", StopReason.MAX_TOKENS);
 
-        when(anthropicApiClient.createMessage(any(MessageCreateParams.class))).thenReturn(response);
+        when(anthropicApiClient.createMessage(expectedRequest(data))).thenReturn(response);
 
         assertThatThrownBy(() -> strategy.evaluate(data))
-                .isInstanceOf(com.gregochr.goldenhour.exception.ClaudeReplyUnreadableException.class)
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOfSatisfying(ClaudeEvaluationFailedException.class,
+                        e -> assertFailure(e, strategy.extractTokenUsage(response),
+                                "MAX_TOKENS", ClaudeReplyUnreadableException.class))
                 .hasMessageContaining("truncated")
                 .hasMessageContaining("stop_reason=max_tokens");
     }
@@ -610,7 +618,62 @@ class ClaudeEvaluationStrategyTest {
         assertThat(detail.promptSent()).contains("Durham UK");
     }
 
+    @Test
+    @DisplayName("a reply that does not match the schema is SCHEMA_ENFORCEMENT_FAILED, with its billed tokens")
+    void evaluateWithDetails_schemaFailure_carriesStatusAndUsage() {
+        AtmosphericData data = buildAtmosphericData();
+        Message response = buildMessageWithStopReason("{}", StopReason.SCHEMA_ENFORCEMENT_FAILED);
+        when(anthropicApiClient.createMessage(expectedRequest(data))).thenReturn(response);
+
+        assertThatThrownBy(() -> strategy.evaluateWithDetails(data))
+                .isInstanceOfSatisfying(ClaudeEvaluationFailedException.class, e -> {
+                    assertFailure(e, strategy.extractTokenUsage(response),
+                            "SCHEMA_ENFORCEMENT_FAILED", ClaudeReplyUnreadableException.class);
+                });
+    }
+
+    @Test
+    @DisplayName("unparseable JSON is PARSE_ERROR, with the tokens the call was billed for")
+    void evaluateWithDetails_unparseable_isParseError() {
+        AtmosphericData data = buildAtmosphericData();
+        Message response = buildMessage("this is not JSON at all", 3_100, 210, 40, 900);
+        when(anthropicApiClient.createMessage(expectedRequest(data))).thenReturn(response);
+
+        assertThatThrownBy(() -> strategy.evaluateWithDetails(data))
+                .isInstanceOfSatisfying(ClaudeEvaluationFailedException.class, e -> {
+                    assertFailure(e, strategy.extractTokenUsage(response),
+                            "PARSE_ERROR", IllegalArgumentException.class);
+                    assertThat(e.tokenUsage().inputTokens()).isEqualTo(3_100);
+                    assertThat(e.tokenUsage().outputTokens()).isEqualTo(210);
+                    assertThat(e.tokenUsage().cacheCreationInputTokens()).isEqualTo(40);
+                    assertThat(e.tokenUsage().cacheReadInputTokens()).isEqualTo(900);
+                });
+    }
+
+    private static void assertFailure(ClaudeEvaluationFailedException e, TokenUsage billed, String status,
+            Class<? extends Throwable> cause) {
+        assertThat(e.status()).isEqualTo(status);
+        assertThat(e.tokenUsage()).isEqualTo(billed);
+        assertThat(e.getCause()).isInstanceOf(cause);
+        assertThat(e.getMessage()).isEqualTo(e.getCause().getMessage());
+    }
+
     // --- Helper methods ---
+
+    /** The request the SONNET strategy sends for inland data with no surge. */
+    private static MessageCreateParams expectedRequest(AtmosphericData data) {
+        PromptBuilder builder = new PromptBuilder();
+        return ModelRequestSupport.withThinkingSetting(MessageCreateParams.builder()
+                .model(EvaluationModel.SONNET.getModelId())
+                .maxTokens(EvaluationModel.SONNET.getMaxTokens())
+                .systemOfTextBlockParams(List.of(TextBlockParam.builder()
+                        .text(builder.getSystemPrompt())
+                        .cacheControl(CacheControlEphemeral.builder().build())
+                        .build()))
+                .outputConfig(ModelRequestSupport.withEffort(builder.buildOutputConfig(), EvaluationModel.SONNET))
+                .addUserMessage(builder.buildUserMessage(data)), EvaluationModel.SONNET)
+                .build();
+    }
 
     private Message buildMessage(String text) {
         return buildMessage(text, 10, 20, 0, 0);

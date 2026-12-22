@@ -96,11 +96,12 @@ one in production.**
    by `billed_attempts`, so an attempt with no reply never dilutes them.
 3. **Projected monthly cost**, per model and lane, derived on the server:
    - Basis, a new method on `RunCostProfileService` (not on `/api/models`): the lane's **active** model's own successful `fc-`
-     (sky) rows in the 30-day window for the average input, write, read and output tokens, and calls a day from the whole
-     tab. No rows for the active model (it was just switched), no figure.
+     (sky) rows in the 30-day window for the average input, write, read and output tokens, and calls a day from the tab's
+     successful `fc-` rows on every model. No rows for the active model (it was just switched), no figure.
    - Ratios, from the eval: this model's prompt tokens per billed attempt over the lane model's, and the same for output.
-     Both sides pool the completed runs on the newest version both have, with the same `fixture_names` (null = all) and V239
-     columns filled. A blank hash is no version. This carries each model's tokeniser and its thinking.
+     Both sides pool the completed runs on one version and `fixture_names` both have (null = all) with the V239 columns
+     filled: an all-fixtures set first whatever its version (a quick check must not replace a full comparison), then the
+     newest version, then the newest start. A blank hash is no version. This carries each model's tokeniser and its thinking.
    - Projection: average tokens times the ratios, priced by `CostCalculator` at the batch rate (writes at the 1-hour rate, as
      `estimate` does), times calls a day times 30, in GBP at that service's rate. The lane's own model is the same sum
      with both ratios 1.

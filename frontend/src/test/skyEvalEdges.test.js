@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
-  formatPct, formatPts, formatCostMultiple, formatSeconds, formatAgo, formatDayUk,
+  formatPct, formatPts, formatSeconds, formatAgo, formatDayUk,
   comparedTone, barWidthPct, versionMarkers, buildAccuracySeries, laneShortLabel,
   paginateSessions, SESSIONS_SHOWN, modelRunColumns, fixtureRows, cellTitle, historyX,
   dotKind, historyWindow, buildFixtureHistory, chartX, chartY, historyY,
@@ -30,12 +30,6 @@ describe('skyEval edges — formatters at their thresholds', () => {
     expect(formatPct(70.5)).toBe('70.5%');
     expect(formatPts(5)).toBe('+5 pts');
     expect(formatPts(-1.5)).toBe('−1.5 pts');
-  });
-
-  it('uses two decimals strictly below a multiple of one', () => {
-    expect(formatCostMultiple(0.15)).toBe('0.15× cost');
-    expect(formatCostMultiple(1)).toBe('1.0× cost');
-    expect(formatCostMultiple(3.33)).toBe('3.3× cost');
   });
 
   it('switches to minutes at exactly sixty seconds', () => {

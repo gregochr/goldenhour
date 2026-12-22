@@ -67,7 +67,28 @@ public class RunCostProfileService {
 
     private static final double MICRO = 1_000_000.0;
 
-    private record Snapshot(Map<String, RunCostProfile> profiles, Double gbpPerUsd, boolean ok) {
+    /** Days in the month a projection covers, the same length as the window it is measured over. */
+    private static final int DAYS_PER_MONTH = WINDOW_DAYS;
+
+    /** The custom id prefix of a sky (colour) rating request; bluebell and woodland ones differ. */
+    private static final String SKY_BATCH_PREFIX = "fc-";
+
+    /**
+     * What one sky rating on a batch lane looks like on the lane's model, and how many calls a day the
+     * lane makes.
+     *
+     * @param inputTokens      average uncached input tokens of the model's own sky calls
+     * @param outputTokens     average output tokens
+     * @param cacheWriteTokens average cache-write tokens
+     * @param cacheReadTokens  average cache-read tokens
+     * @param callsPerDay      successful sky ({@code fc-}) calls a day on the tab, on every model
+     */
+    public record LaneBasis(double inputTokens, double outputTokens, double cacheWriteTokens,
+            double cacheReadTokens, double callsPerDay) {
+    }
+
+    private record Snapshot(Map<String, RunCostProfile> profiles,
+            Map<RunType, Map<EvaluationModel, LaneBasis>> laneBases, Double gbpPerUsd, boolean ok) {
     }
 
     private record Memo(Instant computedAt, Snapshot snapshot) {
@@ -114,6 +135,52 @@ public class RunCostProfileService {
      */
     public Optional<Double> gbpPerUsd() {
         return Optional.ofNullable(snapshot().gbpPerUsd());
+    }
+
+    /**
+     * Whether the logged calls or the exchange rate could not be read, so an absent figure says nothing about
+     * whether the calls or a rate exist.
+     *
+     * @return true when the last read failed
+     */
+    public boolean readFailed() {
+        return !snapshot().ok();
+    }
+
+    /**
+     * What a batch lane's sky ratings look like on a model, from that model's own successful sky calls
+     * on the lane in the window. Not part of {@code /api/models}.
+     *
+     * @param tab   {@code BATCH_NEAR_TERM} or {@code BATCH_FAR_TERM}
+     * @param model the model the lane runs on
+     * @return the basis, or empty when the model has no such calls (it was just switched, say) or the
+     *         figures could not be computed
+     */
+    public Optional<LaneBasis> laneBasis(RunType tab, EvaluationModel model) {
+        return Optional.ofNullable(snapshot().laneBases().getOrDefault(tab, Map.of()).get(model));
+    }
+
+    /**
+     * Prices a month of a lane on a model: the basis' tokens scaled by the model's own prompt and output
+     * ratios, at today's batch rates (every cache write at the 1-hour rate), times calls a day, times 30.
+     *
+     * @param basis       the lane's measured basis
+     * @param model       the model to price
+     * @param promptRatio the model's prompt tokens per rating over the lane model's
+     * @param outputRatio the same for output tokens
+     * @return pounds a month, or null when no exchange rate is known
+     */
+    public Double monthlyGbp(LaneBasis basis, EvaluationModel model, double promptRatio, double outputRatio) {
+        Double rate = snapshot().gbpPerUsd();
+        if (rate == null) {
+            return null;
+        }
+        long write = Math.round(basis.cacheWriteTokens() * promptRatio);
+        TokenUsage usage = new TokenUsage(Math.round(basis.inputTokens() * promptRatio),
+                Math.round(basis.outputTokens() * outputRatio), write,
+                Math.round(basis.cacheReadTokens() * promptRatio), write);
+        double perCall = costCalculator.calculateCostMicroDollars(model, usage, true) / MICRO;
+        return perCall * basis.callsPerDay() * DAYS_PER_MONTH * rate;
     }
 
     /**
@@ -165,6 +232,7 @@ public class RunCostProfileService {
 
     private Snapshot compute() {
         Map<String, RunCostProfile> profiles = new LinkedHashMap<>();
+        Map<RunType, Map<EvaluationModel, LaneBasis>> laneBases = new EnumMap<>(RunType.class);
         boolean ok = true;
         try {
             LocalDate today = ForecastHorizon.today(clock);
@@ -174,10 +242,14 @@ public class RunCostProfileService {
             for (RunType tab : List.of(RunType.AURORA_EVALUATION,
                     RunType.BATCH_NEAR_TERM, RunType.BATCH_FAR_TERM, RunType.ASK, RunType.ASK_READY)) {
                 profiles.put(tab.name(), profile(tab, byTab.getOrDefault(tab, List.of()), isBatchTab(tab)));
+                if (isBatchTab(tab)) {
+                    laneBases.put(tab, laneBases(byTab.getOrDefault(tab, List.of())));
+                }
             }
         } catch (RuntimeException e) {
             LOG.warn("Run Config cost profiles could not be computed: {}", e.toString());
             profiles.clear();
+            laneBases.clear();
             ok = false;
         }
         Double rate = null;
@@ -188,7 +260,28 @@ public class RunCostProfileService {
             LOG.warn("Run Config exchange rate could not be read: {}", e.toString());
             ok = false;
         }
-        return new Snapshot(Map.copyOf(profiles), rate, ok);
+        return new Snapshot(Map.copyOf(profiles), Map.copyOf(laneBases), rate, ok);
+    }
+
+    /** Each model's basis on a batch tab: its own sky calls' averages, and every model's sky calls a day. */
+    private static Map<EvaluationModel, LaneBasis> laneBases(List<ApiCallCostRow> rows) {
+        List<ApiCallCostRow> succeeded = rows.stream()
+                .filter(r -> r.evaluationModel() != null && Boolean.TRUE.equals(r.succeeded())).toList();
+        List<ApiCallCostRow> skyCalls = succeeded.stream()
+                .filter(r -> r.customId() != null && r.customId().startsWith(SKY_BATCH_PREFIX)).toList();
+        double callsPerDay = skyCalls.size() / (double) WINDOW_DAYS;
+        Map<EvaluationModel, List<ApiCallCostRow>> sky = new EnumMap<>(EvaluationModel.class);
+        for (ApiCallCostRow row : skyCalls) {
+            if (row.inputTokens() != null && row.outputTokens() != null) {
+                sky.computeIfAbsent(row.evaluationModel(), m -> new ArrayList<>()).add(row);
+            }
+        }
+        Map<EvaluationModel, LaneBasis> bases = new EnumMap<>(EvaluationModel.class);
+        sky.forEach((model, calls) -> bases.put(model, new LaneBasis(
+                mean(calls, ApiCallCostRow::inputTokens), mean(calls, ApiCallCostRow::outputTokens),
+                mean(calls, ApiCallCostRow::cacheCreationTokens), mean(calls, ApiCallCostRow::cacheReadTokens),
+                callsPerDay)));
+        return bases;
     }
 
     private static boolean isBatchTab(RunType tab) {
@@ -294,7 +387,11 @@ public class RunCostProfileService {
     }
 
     private static long average(List<ApiCallCostRow> rows, Function<ApiCallCostRow, Long> column) {
-        return Math.round(rows.stream().mapToLong(r -> nz(column.apply(r))).sum() / (double) rows.size());
+        return Math.round(mean(rows, column));
+    }
+
+    private static double mean(List<ApiCallCostRow> rows, Function<ApiCallCostRow, Long> column) {
+        return rows.stream().mapToLong(r -> nz(column.apply(r))).sum() / (double) rows.size();
     }
 
     private static long nz(Long value) {

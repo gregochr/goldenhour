@@ -9,6 +9,7 @@ import com.anthropic.models.messages.TextBlock;
 import com.anthropic.models.messages.TextBlockParam;
 import tools.jackson.databind.ObjectMapper;
 import com.gregochr.goldenhour.entity.EvaluationModel;
+import com.gregochr.goldenhour.exception.ClaudeEvaluationFailedException;
 import com.gregochr.goldenhour.exception.ClaudeRefusalException;
 import com.gregochr.goldenhour.exception.ClaudeReplyUnreadableException;
 import com.gregochr.goldenhour.model.AtmosphericData;
@@ -85,6 +86,8 @@ public class ClaudeEvaluationStrategy implements EvaluationStrategy {
      *
      * @param data the atmospheric forecast data to evaluate
      * @return full evaluation detail including prompt, raw response, duration, and token usage
+     * @throws ClaudeEvaluationFailedException when Claude answered but the reply cannot be scored (refusal,
+     *                                         cut short, off-schema, no text or unparseable)
      */
     @Override
     public EvaluationDetail evaluateWithDetails(AtmosphericData data) {
@@ -98,21 +101,51 @@ public class ClaudeEvaluationStrategy implements EvaluationStrategy {
                 : builder.buildUserMessage(data);
 
         Message response = invokeClaude(userMessage, builder);
-        checkStopReason(response);
+        String text;
+        try {
+            checkStopReason(response);
+            text = response.content().stream()
+                    .filter(ContentBlock::isText)
+                    .map(ContentBlock::asText)
+                    .map(TextBlock::text)
+                    .findFirst()
+                    .orElseThrow(() -> new ClaudeReplyUnreadableException("Claude returned no text content"));
+        } catch (ClaudeRefusalException | ClaudeReplyUnreadableException e) {
+            throw new ClaudeEvaluationFailedException(failureStatus(response), extractTokenUsage(response), e);
+        }
         TokenUsage tokenUsage = extractTokenUsage(response);
 
-        String text = response.content().stream()
-                .filter(ContentBlock::isText)
-                .map(ContentBlock::asText)
-                .map(TextBlock::text)
-                .findFirst()
-                .orElseThrow(() -> new ClaudeReplyUnreadableException("Claude returned no text content"));
-
-        SunsetEvaluation result = parser.parseEvaluation(text, objectMapper);
+        SunsetEvaluation result;
+        try {
+            result = parser.parseEvaluation(text, objectMapper);
+        } catch (RuntimeException e) {
+            throw new ClaudeEvaluationFailedException("PARSE_ERROR", tokenUsage, e);
+        }
         long durationMs = System.currentTimeMillis() - startMs;
 
         return new EvaluationDetail(result, userMessage, text, durationMs, tokenUsage,
                 CacheDiagnostics.from(response));
+    }
+
+    /**
+     * The name for why a billed reply could not be scored: the batch path's, except that
+     * {@code CONTEXT_WINDOW_EXCEEDED} and {@code NO_TEXT} are this path's own.
+     */
+    private static String failureStatus(Message response) {
+        StopReason stopReason = response.stopReason().orElse(null);
+        if (StopReason.REFUSAL.equals(stopReason)) {
+            return "REFUSAL";
+        }
+        if (StopReason.SCHEMA_ENFORCEMENT_FAILED.equals(stopReason)) {
+            return "SCHEMA_ENFORCEMENT_FAILED";
+        }
+        if (StopReason.MAX_TOKENS.equals(stopReason)) {
+            return "MAX_TOKENS";
+        }
+        if (StopReason.MODEL_CONTEXT_WINDOW_EXCEEDED.equals(stopReason)) {
+            return "CONTEXT_WINDOW_EXCEEDED";
+        }
+        return "NO_TEXT";
     }
 
     /**
