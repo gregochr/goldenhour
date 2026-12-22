@@ -8,7 +8,7 @@ import { LocationChip } from './MapLabelChips.jsx';
 import { TopicBadgesAlone } from './MapTopicSymbols.jsx';
 import { rankOnPress } from '../../utils/askPickChip.js';
 import {
-  aloneBadgeModel, inDomOrder, isBookmarked, labelBoxStyle, regionWarns, storeRef, tipPlaceLine, tipRatingLine, tipTideLine, warnOf,
+  aloneBadgeModel, buttonBoxStyle, inDomOrder, isBookmarked, labelBoxStyle, regionWarns, storeRef, tipPlaceLine, tipRatingLine, tipTideLine, warnOf,
 } from '../../utils/mapLabelLayout.js';
 
 /**
@@ -25,7 +25,7 @@ function seasChip(entry, view) {
     <BigSeasChip
       key={it.key}
       item={it}
-      style={view.styleFor(it.key)}
+      style={view.buttonStyleFor(it.key)}
       // Only a PLACED chip may carry the selected mark: a hidden one is the first match for `closeCallout`'s
       // lookup and would take focus nowhere. Unplaced, the visible fallback ordinary chip of the same place
       // carries it.
@@ -55,7 +55,7 @@ function renderChip(entry, view) {
   const common = {
     spot,
     refCallback: storeRef(view.nodes.chipRefs, spot.name),
-    style: view.styleFor(`chip:${spot.name}`),
+    style: view.buttonStyleFor(`chip:${spot.name}`),
     selectedName: view.selectedName,
     warnCovered: view.warnCovered,
   };
@@ -199,10 +199,13 @@ export default function MapLabelLayer(props) {
   });
   const boxFor = (key) => (isMeasured ? placement.placed.get(key) : undefined);
   const styleFor = (key) => labelBoxStyle(boxFor(key), isMeasured);
+  // Chips only: the labels the selection reorders, so the one holding focus can be moved (see `buttonBoxStyle`).
+  const buttonStyleFor = (key) => buttonBoxStyle(boxFor(key), isMeasured);
   const view = {
     ...props,
     boxFor,
     styleFor,
+    buttonStyleFor,
     rememberFocus,
     press: (name) => () => {
       // Belt and braces: a tooltip already showing never sits over the callout this opens.

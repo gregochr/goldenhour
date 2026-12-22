@@ -19,6 +19,7 @@ import MapLabels from './mapLabelsHost.jsx';
 import { rampFor } from '../utils/scoreRamp.js';
 import { labelInNameResult } from './labelInNameCheck.js';
 import { withFavourites } from './favouritesKit.jsx';
+import { refuseHiddenFocus } from './refuseHiddenFocus.js';
 import { cssNumber } from './cssTestKit.js';
 
 // F4a: the ramp is theme-keyed; these tests pin the dark ramp, byte for byte as before.
@@ -2047,5 +2048,29 @@ describe('MapLabels chip mark — the unrated ring and the gated dot (Fell F3a)'
     expect(ring).not.toHaveAttribute('data-gated');
     expect(chip).not.toHaveAttribute('data-gated', 'true');
     expect(chip).toHaveAttribute('aria-label', 'Unrated Point');
+  });
+});
+
+describe('a focused chip that the selection moves', () => {
+  let restoreFocus;
+  beforeEach(() => { restoreFocus = refuseHiddenFocus(); });
+  afterEach(() => { restoreFocus(); });
+
+  it('keeps focus when its callout closes and it goes back to its rank', async () => {
+    restoreMeasure = withMeasuredLabels(30, 14);
+    currentMap = makeFullMap();
+    const { rerender } = await mount({ selectedName: 'Buttermere' });
+    await act(async () => { runFrames(); });
+    const chip = currentMap.panes['wf-labels'].querySelector('[aria-label^="Buttermere"]');
+    act(() => { chip.focus(); });
+    const wasFirst = chip.previousElementSibling?.matches('[data-testid="map-label-chip"]') ?? false;
+
+    await act(async () => { rerender(<MapLabels spots={SPOTS} />); });
+    await act(async () => { runFrames(); });
+
+    // The close really moved it behind a better-rated chip: without the move there is nothing to prove.
+    expect(wasFirst).toBe(false);
+    expect(chip.previousElementSibling).toHaveAttribute('aria-label', expect.stringMatching(/^Bamburgh/));
+    expect(document.activeElement).toBe(chip);
   });
 });

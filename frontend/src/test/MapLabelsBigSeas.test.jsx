@@ -18,6 +18,7 @@ let currentMap = null;
 vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
 
 import MapLabels from './mapLabelsHost.jsx';
+import { refuseHiddenFocus } from './refuseHiddenFocus.js';
 import { bigSeasChipItems } from '../utils/mapLabels.js';
 import { SATURDAY } from './bigSeasFixtures.js';
 
@@ -167,6 +168,22 @@ describe('MapLabels — big-seas chips', () => {
     // Placed: none left in the off-screen measuring spot, none dropped.
     expect(chips.every((c) => c.style.left !== '-9999px' && c.style.display !== 'none')).toBe(true);
     expect(chips[0].querySelector('[data-icon="BIG_SEAS"]')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('keeps focus on a selected chip when its callout closes and it moves back', async () => {
+    const restoreFocus = refuseHiddenFocus();
+    const { rerender } = await mountSeas({ selectedName: 'Amble' });
+    const amble = () => seasChips().find((c) => c.textContent.startsWith('Amble'));
+    const chip = amble();
+    act(() => { chip.focus(); });
+    const before = seasChips().indexOf(chip);
+
+    await act(async () => { rerender(<MapLabels spots={SPOTS} bigSeasChips={chipsFor()} />); });
+    await act(async () => { runFrames(); });
+    restoreFocus();
+
+    expect([before, seasChips().indexOf(chip)]).toEqual([0, 2]);
+    expect(document.activeElement).toBe(chip);
   });
 
   it('is ringed only on the aligned event', async () => {
