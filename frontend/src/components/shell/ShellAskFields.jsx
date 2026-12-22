@@ -14,7 +14,7 @@ import { warmAskDock, warmAskSheet } from './shellChunks.js';
  * @param {object} props
  * @param {object} props.askDoor what every Ask door shares (`shellAskPropTypes.js`)
  * @param {?string} props.askEntry the entry that opens the sheet, or null; this draws its `'field'` form
- * @param {?string} props.askDockEntry the entry that opens the dock, or null
+ * @param {boolean} props.askDockEntry there is a dock to open
  * @param {?string} props.askEntryKind which entry the upsell hangs from; the bar's is drawn by `ShellAskBar`
  * @param {string} props.askSurface the band by width
  * @param {number} props.askFieldWidth the dock field's width
@@ -87,7 +87,7 @@ export default function ShellAskFields({
 ShellAskFields.propTypes = {
   askDoor: askDoorPropType.isRequired,
   askEntry: PropTypes.string,
-  askDockEntry: PropTypes.string,
+  askDockEntry: PropTypes.bool.isRequired,
   askEntryKind: PropTypes.string,
   askSurface: PropTypes.string.isRequired,
   askFieldWidth: PropTypes.number.isRequired,

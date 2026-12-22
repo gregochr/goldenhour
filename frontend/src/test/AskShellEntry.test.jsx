@@ -1016,6 +1016,7 @@ describe('what each Ask door tells the reader and warms (before W10)', () => {
   it.each([
     [390, 'ask-bar', 'bar'],
     [800, 'ask-field', 'field'],
+    [1280, 'ask-field', 'field'],
   ])('at %i a locked reader gets one upsell, placed by its door', async (width, door, placement) => {
     renderAskShell({ width, ctx: LITE });
     fireEvent.click(await screen.findByTestId(door));

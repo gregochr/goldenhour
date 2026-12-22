@@ -41,21 +41,21 @@ function draw(over = {}) {
   drawn.fields.length = 0;
   drawn.popovers.length = 0;
   const props = {
-    askDoor: door(), askEntry: null, askDockEntry: null, askEntryKind: null, askSurface: 'wide', askFieldWidth: 340,
+    askDoor: door(), askEntry: null, askDockEntry: false, askEntryKind: null, askSurface: 'wide', askFieldWidth: 340,
     askSheetShown: false, askDockShown: false, openAskSheet, openAskDock, ...over,
   };
   render(<ShellAskFields {...props} />);
   return { props, field: drawn.fields[0], popover: drawn.popovers[0] };
 }
 
-const SHEET = { askEntry: 'field' };
-const DOCK = { askDockEntry: 'dock-field' };
+const SHEET = { askEntry: 'field', askEntryKind: 'field' };
+const DOCK = { askDockEntry: true, askEntryKind: 'dock-field' };
 
 afterEach(cleanup);
 
 describe('ShellAskFields', () => {
   it('draws nothing without an entry or an upsell, and no field for the phone bar', () => {
-    draw({ askEntry: 'bar' });
+    draw({ askEntry: 'bar', askEntryKind: 'bar' });
     expect(screen.queryByTestId('a-field')).toBeNull();
     expect(screen.queryByTestId('a-popover')).toBeNull();
   });
@@ -93,16 +93,16 @@ describe('ShellAskFields', () => {
 
   it.each([['sheet', SHEET], ['dock', DOCK]])('a locked %s field toggles the upsell and warms nothing', (_name, entry) => {
     const askDoor = door({ askLocked: true, askUpsellOpen: true });
-    const { field } = draw({ ...entry, askDoor, askEntryKind: 'bar' });
+    const { field } = draw({ ...entry, askDoor });
     expect(field).toMatchObject({ locked: true, onOpen: askDoor.toggleAskUpsell, onKeyDown: askDoor.onAskTriggerKeyDown });
     expect(field.onWarm).toBeUndefined();
   });
 
   it('draws the upsell under a field, and leaves the bar\'s to the bar', () => {
     const askDoor = door({ askLocked: true, askUpsellOpen: true });
-    expect(draw({ askDoor, askEntryKind: 'bar' }).popover).toBeUndefined();
+    expect(draw({ askDoor, askEntry: 'bar', askEntryKind: 'bar' }).popover).toBeUndefined();
     cleanup();
-    const { popover } = draw({ askDoor, askEntryKind: 'dock-field' });
+    const { popover } = draw({ ...DOCK, askDoor });
     expect(popover).toMatchObject({
       id: 'upsell-id', placement: 'field', rootRef: askDoor.askUpsellRootRef, triggerRef: askDoor.askTriggerRef,
       foreignOpen: askDoor.isForeignDialogOpen,

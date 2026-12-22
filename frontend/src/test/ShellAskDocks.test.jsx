@@ -21,6 +21,7 @@ vi.mock('../components/guide/GuideDock.jsx', () => ({
 }));
 
 import { ASK_DOCK_ID } from '../components/ask/askIds.js';
+import { ASK_DOCK_CONTEXT } from '../utils/shellTables.js';
 import ShellAskDocks from '../components/shell/ShellAskDocks.jsx';
 
 const askContent = { askViewSpec: { view: 'plan', label: 'This week' }, askPickActions: vi.fn(), askPlanActions: {} };
@@ -67,10 +68,10 @@ describe('ShellAskDocks', () => {
 
   it('follows the map view, a dialog over the column and a quiet return', () => {
     draw();
-    const onScreen = dockChild.props.contextLabel;
+    expect(dockChild.props.contextLabel).toBe(ASK_DOCK_CONTEXT.plan);
     cleanup();
     draw({ mapOpen: true, askDialogOpen: true, dockQuiet: true });
-    expect(dockChild.props.contextLabel).not.toBe(onScreen);
+    expect(dockChild.props.contextLabel).toBe(ASK_DOCK_CONTEXT.map);
     expect(dockChild.props).toMatchObject({ inert: true, focusOnMount: false });
   });
 

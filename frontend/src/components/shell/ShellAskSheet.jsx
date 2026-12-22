@@ -15,7 +15,8 @@ import { AskSheet } from './shellChunks.js';
  * @param {boolean} props.askSheetShown
  * @param {boolean} props.askSheetLoaded it has been opened since the entry appeared
  * @param {function} props.closeAskSheet
- * @param {function} props.askRestoreFallback where focus goes when the trigger has gone
+ * @param {function} props.askRestoreFallback where focus goes as the sheet closes: the trigger if it is still usable,
+ *        else the screen's own node
  * @param {object} props.askContent the view, pick actions and plan actions (`shellAskPropTypes.js`)
  */
 export default function ShellAskSheet({

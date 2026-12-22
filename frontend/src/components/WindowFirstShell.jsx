@@ -19,7 +19,7 @@ import { heatSpotKey } from '../utils/heatSpots.js';
 import { ASK_SHEET_LABEL } from './ask/askIds.js';
 import PaneStatus from './shell/PaneStatus.jsx';
 import PlanSafetyNote from './shell/PlanSafetyNote.jsx';
-import ShellAskBar from './shell/ShellAskBar.jsx';
+import ShellAskBar, { ShellAskBarUpsell } from './shell/ShellAskBar.jsx';
 import ShellAskDocks from './shell/ShellAskDocks.jsx';
 import ShellAskFields from './shell/ShellAskFields.jsx';
 import ShellAskSheet from './shell/ShellAskSheet.jsx';
@@ -1723,13 +1723,13 @@ export default function WindowFirstShell({
         askContent={askContent}
       />
 
-      <ShellAskBar
-        askDoor={askDoor}
-        askEntry={askEntry}
-        askEntryKind={askEntryKind}
-        askSheetShown={askSheetShown}
-        openAskSheet={openAskSheet}
-      />
+      {/* Ask PhotoCast. The phone's bar is `position: fixed` and sits BELOW every `Modal` (z-50) and the sheet's
+          scrim. Drawn only where `askEntry` says (plan §2.6). Both conditions stay HERE: the bar and its upsell leave the
+          page with the shell's other children, before anything above them changes (shell-app-split-plan.md §4). */}
+      {askEntry === 'bar' && (
+        <ShellAskBar askDoor={askDoor} askSheetShown={askSheetShown} openAskSheet={openAskSheet} />
+      )}
+      {askUpsellOpen && askEntryKind === 'bar' && <ShellAskBarUpsell askDoor={askDoor} />}
 
       <ShellAskSheet
         askEntry={askEntry}

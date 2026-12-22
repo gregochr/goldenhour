@@ -6,10 +6,9 @@ import {
 } from '@testing-library/react';
 import { renderAskShell } from './askShellHarness.jsx';
 import { resetViewport } from './askViewport.js';
-import { ASK_DOCK_ID } from '../components/ask/askIds.js';
 import { __inspectForTests } from '../utils/dialogHistory.js';
 
-/** The dock and the sheet whose chunks never arrive (pinned through the shell before W10). */
+/** The dock and the sheet whose chunks fail (pinned through the shell before W10). */
 const sheetRenders = vi.hoisted(() => vi.fn());
 vi.mock('../components/ask/AskDock.jsx', () => ({ default: () => { throw new Error('chunk'); } }));
 vi.mock('../components/ask/AskSheet.jsx', () => ({ default: () => { sheetRenders(); throw new Error('chunk'); } }));
@@ -20,17 +19,13 @@ vi.mock('../api/askApi.js', async (importOriginal) => ({
 afterEach(() => { cleanup(); vi.restoreAllMocks(); resetViewport(); });
 
 describe('the Ask dock that fails to load', () => {
-  it('says so in the dock\'s own column, under the dock\'s id, and can be dismissed', async () => {
+  it('names the column that says so, for what failed', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     renderAskShell({ width: 1280 });
     fireEvent.click(await screen.findByTestId('ask-field'));
 
-    const column = await screen.findByRole('complementary', { name: 'Ask PhotoCast' });
-    expect(column.id).toBe(ASK_DOCK_ID);
-    expect(screen.queryByRole('dialog', { name: 'Ask PhotoCast' })).toBeNull();
-
-    fireEvent.click(screen.getByTestId('chunk-error-close'));
-    expect(screen.queryByRole('complementary', { name: 'Ask PhotoCast' })).toBeNull();
+    // Where it is drawn, its id and its Dismiss are `LazyEntryAskFailure.test.jsx`'s.
+    expect(await screen.findByRole('complementary', { name: 'Ask PhotoCast' })).toBeInTheDocument();
   });
 });
 

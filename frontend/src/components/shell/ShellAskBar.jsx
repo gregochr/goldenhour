@@ -7,61 +7,64 @@ import { askDoorPropType } from './shellAskPropTypes.js';
 import { warmAskSheet } from './shellChunks.js';
 
 /**
- * The phone's Ask bar, and the Lite upsell popover above it.
+ * The phone's Ask bar. The shell decides whether it is drawn, so that React removes it with the shell's own children
+ * (`shell-app-split-plan.md` §4).
  *
  * @param {object} props
  * @param {object} props.askDoor what every Ask door shares (`shellAskPropTypes.js`)
- * @param {?string} props.askEntry the entry that opens the sheet, or null; this draws its `'bar'` form
- * @param {?string} props.askEntryKind which entry the upsell hangs from
  * @param {boolean} props.askSheetShown
  * @param {function} props.openAskSheet
  */
-export default function ShellAskBar({
-  askDoor, askEntry, askEntryKind, askSheetShown, openAskSheet,
-}) {
+export default function ShellAskBar({ askDoor, askSheetShown, openAskSheet }) {
   const {
-    askLocked, askBlocked, askUpsellOpen, askUpsellId, askUpsellRootRef, askTriggerRef, onAskTriggerKeyDown,
-    toggleAskUpsell, closeAskUpsell, isForeignDialogOpen,
+    askLocked, askBlocked, askUpsellOpen, askUpsellId, askTriggerRef, onAskTriggerKeyDown, toggleAskUpsell,
   } = askDoor;
   return (
-    <>
-      {/* Ask PhotoCast. The phone's bar is `position: fixed` and sits BELOW every `Modal` (z-50) and
-          the sheet's scrim; the sheet is a `BottomSheet`, portalled to <body>. Both are drawn only
-          where `askEntry` says (plan §2.6). */}
-      {askEntry === 'bar' && (
-        <AskBar
-          prompt={ASK_PROMPT}
-          disabled={askBlocked}
-          locked={askLocked}
-          expanded={askSheetShown}
-          upsellOpen={askUpsellOpen}
-          upsellId={askUpsellId}
-          onKeyDown={askUpsellOpen ? onAskTriggerKeyDown : undefined}
-          onOpen={askLocked ? toggleAskUpsell : openAskSheet}
-          onWarm={askLocked ? undefined : warmAskSheet}
-          buttonRef={askTriggerRef}
-        />
-      )}
-      {/* ...and the bar's upsell, a fixed popover above it (same stacking tier as the bar, below `Modal`). */}
-      {askUpsellOpen && askEntryKind === 'bar' && (
-        <AskUpsellPopover
-          id={askUpsellId}
-          rootRef={askUpsellRootRef}
-          triggerRef={askTriggerRef}
-          placement="bar"
-          onClose={() => closeAskUpsell({ restoreFocus: true })}
-          onFocusAway={() => closeAskUpsell({ restoreFocus: false })}
-          foreignOpen={isForeignDialogOpen}
-        />
-      )}
-    </>
+    <AskBar
+      prompt={ASK_PROMPT}
+      disabled={askBlocked}
+      locked={askLocked}
+      expanded={askSheetShown}
+      upsellOpen={askUpsellOpen}
+      upsellId={askUpsellId}
+      onKeyDown={askUpsellOpen ? onAskTriggerKeyDown : undefined}
+      onOpen={askLocked ? toggleAskUpsell : openAskSheet}
+      onWarm={askLocked ? undefined : warmAskSheet}
+      buttonRef={askTriggerRef}
+    />
   );
 }
 
 ShellAskBar.propTypes = {
   askDoor: askDoorPropType.isRequired,
-  askEntry: PropTypes.string,
-  askEntryKind: PropTypes.string,
   askSheetShown: PropTypes.bool.isRequired,
   openAskSheet: PropTypes.func.isRequired,
+};
+
+/**
+ * The bar's Lite upsell, a fixed popover above it (same stacking tier as the bar, below `Modal`). Mounted by the shell
+ * while it is open, like the bar.
+ *
+ * @param {object} props
+ * @param {object} props.askDoor what every Ask door shares (`shellAskPropTypes.js`)
+ */
+export function ShellAskBarUpsell({ askDoor }) {
+  const {
+    askUpsellId, askUpsellRootRef, askTriggerRef, closeAskUpsell, isForeignDialogOpen,
+  } = askDoor;
+  return (
+    <AskUpsellPopover
+      id={askUpsellId}
+      rootRef={askUpsellRootRef}
+      triggerRef={askTriggerRef}
+      placement="bar"
+      onClose={() => closeAskUpsell({ restoreFocus: true })}
+      onFocusAway={() => closeAskUpsell({ restoreFocus: false })}
+      foreignOpen={isForeignDialogOpen}
+    />
+  );
+}
+
+ShellAskBarUpsell.propTypes = {
+  askDoor: askDoorPropType.isRequired,
 };
