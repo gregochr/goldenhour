@@ -160,6 +160,12 @@ describe('useFindKeys — the map pane and focus', () => {
     expect(document.activeElement).toBe(document.body);
   });
 
+  it('manages with no Find button to go back to, as when Operations has taken the screen', () => {
+    const hook = draw({ searchSeed: '' });
+    hook.button('window-first-search').remove();
+    expect(() => hook.redraw({ searchSeed: null, findOffered: false })).not.toThrow();
+  });
+
   it('leaves focus with whoever holds it', () => {
     const hook = draw({ searchSeed: '' });
     const other = document.body.appendChild(document.createElement('button'));
