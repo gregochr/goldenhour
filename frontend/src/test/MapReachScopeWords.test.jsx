@@ -63,7 +63,7 @@ describe('the pill\'s verdict cell', () => {
     expect(name).not.toContain('≤');
   });
 
-  it('names a thin scoped verdict word, count, scope in that order, whatever the stylesheet moves', () => {
+  it('names a thin scoped verdict word, count, scope in that order, from the DOM order alone', () => {
     renderControl(SCOPE_45, { thinCounts: new Map([[SUNRISE_ID, 72]]) });
 
     const name = computeAccessibleName(screen.getByTestId('wf-win-pill')).replace(/\s+/g, ' ').replace(/ ,/g, ',');

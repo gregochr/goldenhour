@@ -4216,11 +4216,14 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   :is(.wf-map-tab, .wf-map-screen-head) .wf-win-verdict-sub { grid-area: 2 / 1; }
   :is(.wf-map-tab, .wf-map-screen-head) .wf-win-verdict--scoped .wf-win-verdict-count { grid-column: 2; margin-left: 4px; }
   :is(.wf-map-tab, .wf-map-screen-head) .wf-win-verdict--scoped .wf-win-verdict-count-sep { display: inline; }
-  /* With a count the cell is wider, so the pill gives up its spare spacing and then the medallion (visually only:
-     its words stay in the accessible name), ahead of the day label. */
-  :is(.wf-map-tab, .wf-map-screen-head) .wf-win-pill:has(.wf-win-verdict-count) { gap: 4px; padding-left: 8px; padding-right: 8px; }
-  :is(.wf-map-tab, .wf-map-screen-head) .wf-win-pill:has(.wf-win-verdict-count) .wf-win-verdict { padding-left: 0; border-left: none; }
-  :is(.wf-map-tab, .wf-map-screen-head) .wf-win-pill:has(.wf-win-verdict-count) .wf-win-pick { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+  /* A cell that never shrinks takes room from the day label, so every pill with a verdict gives up its spare spacing
+     and the cell divider (counted or not, so the divider does not come and go). A scoped count ("≤45m · 72 rated") is
+     the widest cell, so there the medallion goes too (visually only: its words stay in the accessible name). An
+     unscoped pill keeps it down to 390px; below that the ≤389px rule drops every medallion. */
+  :is(.wf-map-tab, .wf-map-screen-head) .wf-win-pill:has(.wf-win-verdict) { gap: 4px; padding-left: 8px; padding-right: 8px; }
+  :is(.wf-map-tab, .wf-map-screen-head) .wf-win-pill:has(.wf-win-verdict) .wf-win-verdict { padding-left: 0; border-left: none; }
+  :is(.wf-map-tab, .wf-map-screen-head) .wf-win-pill:has(.wf-win-verdict) .wf-hc-sun { padding-left: 3px; padding-right: 3px; }
+  :is(.wf-map-tab, .wf-map-screen-head) .wf-win-pill:has(.wf-win-verdict--scoped .wf-win-verdict-count) .wf-win-pick { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); }
 
   /* `.wf-jump`/`.wf-filters` are plain `position: relative` boxes on every other viewport — giving
      them `display: flex` here is what lets their own chip child stretch to the bar's full height
@@ -5428,24 +5431,21 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
     padding-left: 8px;
     padding-right: 8px;
   }
-  /* A scoped verdict with a count is the widest cell. The kind chip gives up side padding, and clips as a last
-     resort, so the caret never leaves the pill at 320px. */
+  /* Tighter again below 390px, for the same reason. */
+  :is(.wf-map-tab, .wf-map-screen-head) .wf-win-pill:has(.wf-win-verdict) { gap: 3px; padding-left: 6px; padding-right: 6px; }
+  /* A scoped verdict with a count is the widest cell. The kind chip clips as a last resort, so the caret never leaves
+     the pill at 320px. */
   :is(.wf-map-tab, .wf-map-screen-head) .wf-win-pill:has(.wf-win-verdict--scoped .wf-win-verdict-count) .wf-hc-sun {
     flex-shrink: 1;
-    padding-left: 3px;
-    padding-right: 3px;
   }
   :is(.wf-map-tab, .wf-map-screen-head) .wf-win-pill:has(.wf-win-verdict--scoped .wf-win-verdict-count) .wf-win-label {
     flex-shrink: 999;
   }
-  /* ⚠️ **Residual, measured and accepted.** At exactly 320px — the WCAG 1.4.10 reflow width, and a
-     640px window at 200% zoom — a row carrying a verdict is still 5px short, so a weekday day label
-     renders "Wednesda…". The pre-L2 control did NOT clip there, so this IS a regression of this
-     phase and is recorded as one rather than filed as a pre-existing limit. It was bought down from
-     11px by the two rules above; closing the last 5px means dropping either the time or the
-     verdict word, and losing the verdict outright on the smallest phone is the worse trade. The
-     full label stays in the pill's accessible name either way. 360px and up are clean without a thin-sample count;
-     with one, a scoped verdict's wider cell can still ellipsise the day label up to about 430px. */
+  /* ⚠️ **Residual, measured and accepted** (Chromium, the longest labels). The verdict cell never shrinks, so the day
+     label takes any shortfall and ellipsises; its full text stays in the pill's accessible name. At 320px (the WCAG
+     1.4.10 reflow width) it is cut on most unscoped pills (by up to about 40px), and a scoped pill with a count shows
+     no day label at all. A scoped pill with a count still cuts it at 360-393px (by up to 42px at 360, 17px at 393).
+     An unscoped counted pill is cut by a few px at most at 360px ("Tomorrow", 1px) and above. */
 }
 
 /* ── Names kept from the landing card (removed by map-landing-nocard-plan.md P1) ───────────────
