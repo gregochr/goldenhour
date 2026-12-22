@@ -244,7 +244,13 @@ describe('useHeatCanvas — the two resize triggers', () => {
       }
     };
 
-    afterEach(() => { vi.useRealTimers(); });
+    // ⚠️ Run any animation frame before the real timers come back. jsdom drives frames off the global
+    // `setTimeout`, faked in this block; one still pending at `useRealTimers()` is dropped, and
+    // `requestAnimationFrame` then never runs again for the rest of this file.
+    afterEach(() => {
+      act(() => { vi.advanceTimersByTime(20); });
+      vi.useRealTimers();
+    });
 
     it('⚠️ paints a LONE observation immediately, with no wait', async () => {
       // The half a plain trailing debounce gets wrong. A pane revealed from `display: none` has

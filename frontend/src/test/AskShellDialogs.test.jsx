@@ -63,9 +63,21 @@ afterEach(() => {
 });
 
 describe('Ask over an open dialog is refused, and nothing is closed', () => {
+  /**
+   * Opens Ask and closes it, so its lazy sheet has rendered once. From then on a press that is let through draws the
+   * dialog at once, so `askDialog()` being null straight after a press means it was refused. Without this the sheet is
+   * still loading at that moment whether or not anything refused it.
+   */
+  async function openAndCloseAsk() {
+    fireEvent.click(await screen.findByTestId('ask-bar'));
+    await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(askDialog()).toBeNull();
+  }
+
   it('search: the bar is disabled while search is open, and search stays', async () => {
     renderAskShell({ width: 390 });
-    await screen.findByTestId('ask-bar');
+    await openAndCloseAsk();
     fireEvent.click(screen.getByTestId('window-first-search'));
     expect(await screen.findByTestId('plan-search-panel')).toBeInTheDocument();
     expect(bar()).toBeDisabled();
@@ -76,7 +88,7 @@ describe('Ask over an open dialog is refused, and nothing is closed', () => {
 
   it('the four-day location sheet (a handoff from the Map): disabled, and the sheet stays', async () => {
     const { rerenderShell } = renderAskShell({ width: 390 });
-    await screen.findByTestId('ask-bar');
+    await openAndCloseAsk();
     rerenderShell({
       locationSheetHandoff: {
         id: WHITBY, name: 'Whitby', regionName: 'North York Moors & Coast', nonce: 1,
@@ -91,7 +103,7 @@ describe('Ask over an open dialog is refused, and nothing is closed', () => {
 
   it('settings: disabled while it is open, and re-enabled when it closes', async () => {
     const { rerenderShell } = renderAskShell({ width: 390 });
-    await screen.findByTestId('ask-bar');
+    await openAndCloseAsk();
     rerenderShell({ settingsOpen: true });
     expect(bar()).toBeDisabled();
     fireEvent.click(bar());
@@ -104,7 +116,7 @@ describe('Ask over an open dialog is refused, and nothing is closed', () => {
     // The map overlay and the settings modal are siblings of the shell, so the shell cannot see them
     // as state — it finds them the way `/` does, in the document, at press time.
     renderAskShell({ width: 390 });
-    await screen.findByTestId('ask-bar');
+    await openAndCloseAsk();
     const foreign = document.createElement('div');
     foreign.setAttribute('role', 'dialog');
     foreign.setAttribute('aria-modal', 'true');
@@ -115,6 +127,11 @@ describe('Ask over an open dialog is refused, and nothing is closed', () => {
 
     expect(askDialog()).toBeNull();
     expect(modalCount()).toBe(1);
+
+    // The control: the same press with the foreign dialog gone draws the sheet at once.
+    foreign.remove();
+    fireEvent.click(bar());
+    expect(askDialog()).not.toBeNull();
   });
 
 });
