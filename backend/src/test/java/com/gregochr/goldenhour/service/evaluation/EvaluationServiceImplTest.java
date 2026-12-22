@@ -797,6 +797,14 @@ class EvaluationServiceImplTest {
                 SPACE_WEATHER, TriggerType.REALTIME, null);
     }
 
+    /** Stubs the aurora user message for exactly the inputs on the task. */
+    private void stubAuroraUserMessage(EvaluationTask.Aurora task) {
+        when(claudeAuroraInterpreter.buildUserMessage(eq(task.alertLevel()), eq(task.viableLocations()),
+                eq(task.cloudByLocation()), eq(task.spaceWeather()), eq(task.triggerType()),
+                org.mockito.ArgumentMatchers.isNull()))
+                .thenReturn("user-message");
+    }
+
     private EvaluationTask.Forecast forecastTaskFor(EvaluationModel model) {
         LocationEntity loc = new LocationEntity();
         loc.setId(42L);
@@ -813,20 +821,19 @@ class EvaluationServiceImplTest {
         };
     }
 
-    /** Aurora answer budget for one location (256 + 110), plus the thinking allowance for 5.5. */
+    /** Aurora answer budget for one location (256 + 110), plus the thinking allowance for adaptive models. */
     private static long auroraCeiling(EvaluationModel model) {
         return model == EvaluationModel.SONNET_55 || model == EvaluationModel.HAIKU_55_T ? 366 + 4096 : 366;
     }
 
     @Test
-    @DisplayName("aurora batch request: literal model id, effort only for Sonnet 5.5, additive ceiling")
+    @DisplayName("aurora batch request: literal model id, effort only for the 5.5 models, additive ceiling")
     void submit_auroraRequestShape_perModel() {
         for (EvaluationModel model : List.of(EvaluationModel.HAIKU, EvaluationModel.SONNET,
                 EvaluationModel.SONNET_55, EvaluationModel.HAIKU_55, EvaluationModel.HAIKU_55_T)) {
             org.mockito.Mockito.clearInvocations(batchSubmissionService);
             EvaluationTask.Aurora task = auroraTaskFor(model);
-            when(claudeAuroraInterpreter.buildUserMessage(any(), any(), any(), any(), any(), any()))
-                    .thenReturn("user-message");
+            stubAuroraUserMessage(task);
             when(batchSubmissionService.submit(
                     any(), eq(BatchType.AURORA), eq(BatchTriggerSource.SCHEDULED), anyString()))
                     .thenReturn(new BatchSubmitResult(888L, "msgbatch_aurora", 1));
@@ -842,14 +849,13 @@ class EvaluationServiceImplTest {
     }
 
     @Test
-    @DisplayName("sync aurora request: literal model id, effort-only config for Sonnet 5.5, additive ceiling")
+    @DisplayName("sync aurora request: literal model id, effort-only config for the 5.5 models, additive ceiling")
     void evaluateNow_auroraRequestShape_perModel() {
         for (EvaluationModel model : List.of(EvaluationModel.HAIKU, EvaluationModel.SONNET,
                 EvaluationModel.SONNET_55, EvaluationModel.HAIKU_55, EvaluationModel.HAIKU_55_T)) {
             org.mockito.Mockito.clearInvocations(anthropicApiClient);
             EvaluationTask.Aurora task = auroraTaskFor(model);
-            when(claudeAuroraInterpreter.buildUserMessage(any(), any(), any(), any(), any(), any()))
-                    .thenReturn("user-message");
+            stubAuroraUserMessage(task);
             when(anthropicApiClient.createMessage(any(MessageCreateParams.class)))
                     .thenReturn(ModelRequestAssertions.message(
                             List.of(ModelRequestAssertions.text(AURORA_JSON)), StopReason.END_TURN));

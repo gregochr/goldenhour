@@ -350,16 +350,24 @@ class SkyRatingEvalServiceTest {
         run.setModel(EvaluationModel.HAIKU_55_T);
         TokenUsage usage = new TokenUsage(3_800, 180, 0, 0);
         when(runRepository.findById(run.getId())).thenReturn(Optional.of(run));
-        when(evaluationService.evaluateWithDetails(any(AtmosphericData.class),
-                eq(EvaluationModel.HAIKU_55_T), isNull())).thenReturn(new EvaluationDetail(
-                        new SunsetEvaluation(3, 55, 60, "A controlled summary."),
-                        "prompt", "raw", 250L, usage));
+        List<AtmosphericData> fixtureData = SkyRatingEvalFixtures.ALL.stream()
+                .map(SkyRatingEvalFixtures::load).toList();
+        assertThat(fixtureData).doesNotHaveDuplicates();
+        for (AtmosphericData data : fixtureData) {
+            when(evaluationService.evaluateWithDetails(eq(data), eq(EvaluationModel.HAIKU_55_T), isNull()))
+                    .thenReturn(new EvaluationDetail(
+                            new SunsetEvaluation(3, 55, 60, "A controlled summary."),
+                            "prompt", "raw", 250L, usage));
+        }
 
         service().executeRun(run.getId());
 
-        int calls = SkyRatingEvalFixtures.ALL.size() * RUNS;
-        verify(evaluationService, times(calls)).evaluateWithDetails(any(AtmosphericData.class),
-                eq(EvaluationModel.HAIKU_55_T), isNull());
+        for (AtmosphericData data : fixtureData) {
+            verify(evaluationService, times(RUNS))
+                    .evaluateWithDetails(eq(data), eq(EvaluationModel.HAIKU_55_T), isNull());
+        }
+        verifyNoMoreInteractions(evaluationService);
+        int calls = fixtureData.size() * RUNS;
         verify(costCalculator, times(calls)).calculateCostMicroDollars(
                 eq(EvaluationModel.HAIKU_55_T), eq(usage), eq(false));
     }

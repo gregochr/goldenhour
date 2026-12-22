@@ -930,6 +930,7 @@ describe('ModelSelectionView', () => {
       render(<ModelSelectionView />);
 
       expect(await screen.findByTestId('switch-AURORA_EVALUATION-HAIKU_55')).toBeInTheDocument();
+      expect(screen.getByTestId('card-cost-HAIKU_55')).toBeInTheDocument();
       expect(screen.queryByTestId('switch-AURORA_EVALUATION-HAIKU_55_T')).not.toBeInTheDocument();
       expect(screen.queryByTestId('card-cost-HAIKU_55_T')).not.toBeInTheDocument();
     });

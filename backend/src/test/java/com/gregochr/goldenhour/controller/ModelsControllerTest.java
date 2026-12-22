@@ -12,6 +12,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -334,7 +335,9 @@ class ModelsControllerTest extends AbstractControllerTest {
                     .header("Authorization", "Bearer " + adminToken)
                     .contentType("application/json")
                     .content("{\"runType\":\"" + runType.name() + "\",\"model\":\"HAIKU_55_T\"}"))
-                    .andExpect(status().isBadRequest());
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error").value(
+                            "Model HAIKU_55_T is not allowed for " + runType.name()));
         }
 
         verify(modelSelectionService, never()).setActiveModel(any(RunType.class), any(EvaluationModel.class));
@@ -411,19 +414,16 @@ class ModelsControllerTest extends AbstractControllerTest {
         String token = jwtService.generateAccessToken("admin", UserRole.ADMIN);
         when(modelSelectionService.getAllConfigs()).thenReturn(buildDefaultConfigs());
 
-        mockMvc.perform(get("/api/models").header("Authorization", "Bearer " + token))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.allowedByRunType.ASK").value(
-                        org.hamcrest.Matchers.contains("HAIKU", "HAIKU_55", "SONNET")))
-                .andExpect(jsonPath("$.allowedByRunType.ASK_READY").value(
-                        org.hamcrest.Matchers.contains("HAIKU", "HAIKU_55", "SONNET")))
-                .andExpect(jsonPath("$.allowedByRunType.BATCH_NEAR_TERM").value(
-                        org.hamcrest.Matchers.contains("HAIKU", "HAIKU_55", "SONNET", "SONNET_55", "OPUS")));
+        ResultActions response = mockMvc.perform(get("/api/models").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+
+        assertThat(ModelSelectionService.configurableRunTypes()).contains(
+                RunType.ASK, RunType.ASK_READY, RunType.BATCH_NEAR_TERM, RunType.BATCH_FAR_TERM);
         for (RunType runType : ModelSelectionService.configurableRunTypes()) {
-            mockMvc.perform(get("/api/models").header("Authorization", "Bearer " + token))
-                    .andExpect(jsonPath("$.allowedByRunType." + runType.name()).value(
-                            org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem("HAIKU_55_T"))))
-                    .andExpect(jsonPath("$.allowedByRunType." + runType.name()).isNotEmpty());
+            boolean ask = runType == RunType.ASK || runType == RunType.ASK_READY;
+            response.andExpect(jsonPath("$.allowedByRunType." + runType.name()).value(
+                    ask ? org.hamcrest.Matchers.contains("HAIKU", "HAIKU_55", "SONNET")
+                            : org.hamcrest.Matchers.contains("HAIKU", "HAIKU_55", "SONNET", "SONNET_55", "OPUS")));
         }
     }
 
