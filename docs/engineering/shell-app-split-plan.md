@@ -144,7 +144,7 @@ written against `main`, pass there, and land in the same PR before the move. Lin
 | A7 | The map date domain: the `selectedDate` trio and `selectDate` (its only writer); the locations memos; `servedDates`; `allDates` vs `hasForecastData` (deliberately different questions, 578–582); `autoSelection`; today/tomorrow; `auroraNightStr`, `auroraTabOn`, `mapOffered`; the preload effect, which returns `preloadMapChunk`'s cancel as its cleanup; and `effectiveDate`. Split into two inner hooks if one passes 40 statements. | `hooks/useMapDateDomain.js` | — | medium | **First,** in the same harness as A6 with `utils/mapChunk.js` mocked: `preloadMapChunk` runs only when `streamsReady && mapOffered`, and its cancel runs on unmount. The `rewind?.focus` seed is still read once per mount. Pins: `AppPastSelection` (13), `AppAuroraOnlyTab` (10), `AppOpenMapTabFromPlan`. |
 | A8 | The map handoffs: `handoffNonce` as **one** ref for the three channels, `mapTabHandoff` with its rewind seed, `locationSheetHandoff`, `mapFindPick`/`mapFindOpen`, `openMapTabFromPlan`, `openLocationSheet` and `openFindOnMap`. Then the banner doors: `handleAuroraViewOnMap`, `useOperationsRoute` and `openOperations`. | `hooks/useMapHandoffs.js`, `hooks/useBannerDoors.js` | `max-statements` likely → 0 | medium–high | Handlers stay **non-memoised**. **First:** `briefingScores`, `seasonalFeatures`, `mapFindPick` and `mapFindOpen` reach the pane unchanged. Pins: `AppOpenMapTabFromPlan` (nonce inequality), `AppAuroraBannerDoor` (24), `AppRewind`. Never in flight with W1 or W7 (rule 12). |
 | A9 | JSX. (1) The banner block (939–979) becomes a component; it stays **inside** `WindowFirstBriefingProvider`, which `AuroraBannerRoot` reads. (2) The map and Operations pane elements become **element builders** (`buildMapPane(...)`, `buildOperationsPane(...)`), not components, because the shell decides on `mapPane != null` / `operationsPane != null` (WFS 488, 490). The `hasForecastData \|\| auroraTabOn` and `isAdmin` ternaries stay in `AppInner` and still pass `null`. The builders take grouped inputs (the A7 and A8 hook results whole; rule 4) rather than 20 loose names. `ViewFallback` and the two lazies move to the builders' module scope, so there is no import cycle with `App.jsx`. (3) Where 958, 1053 and 1060 repeat `mapOffered`'s exact expression, they read `mapOffered` (verified textually identical). | `components/app/AppBannerBlock.jsx`, `components/app/appPanes.jsx` | `complexity` likely → 0 | medium | Pins: `AppAuroraBannerDoor` (inert block, slot outside it, `operationsPane` null for Pro at 394–395), `App.test` DOM order, every suite capturing `WindowFirstMapPane`'s props. Never in flight with W7 (rule 12). |
-| A10 | `max-lines-per-function` for `AppInner`, and whatever rows A1–A9 have not already pruned. Written into this table in a docs-only PR after A9 merges, from a measured prototype (§1). The candidates, measured against each other: **(a)** `useShellProps`, which *calls* the hooks whose outputs feed only the shell element and the panes (from A7, A8 and the builders) at the slot of the first of them, with a slot table proving the hook order is unchanged, and returns the same flat prop names, spread onto `<WindowFirstShell>`; **(b)** an `AppScreen` child below `PlanErrorBoundary` that takes grouped objects. Passing ~33 loose names back into a hook does not reach 80 (R2-1), so neither candidate does that. | `hooks/useShellProps.js` or `components/app/AppScreen.jsx` | `max-lines-per-function` 2 → 0 (the other rows, if not already pruned) | medium | Pins: the ten `App*` suites (four stub the shell and capture props, six render the real shell). |
+| A10 | *Written 2026-12-22 from the measured prototype (§2.1).* `AppInner` keeps every hook it calls today, in today's order, and returns three things below its providers: the error boundary around `AppScreen`, `AppFooter`, and `AppOverlays`. **`AppScreen`** (below `PlanErrorBoundary`) holds the briefing provider, `ServedDatesReporter` (moves with it), the session slot, `AppBannerBlock` and `AppMain`. **`AppMain`** holds `<main>`, `AskWhenLive` (moves with it) and the `<WindowFirstShell>` element with its 31 props under today's names. **`AppOverlays`** holds the settings dialog, the sub-region sign-in prompt and the postcode prompt, on today's mount conditions. All three are stateless, call no hook of their own (`ServedDatesReporter` keeps its two) and are not memoised. They take the hook results whole, as grouped objects (rule 4); `sessionSlotRef` stays a prop of its own, because inside a group `react-hooks/refs` fails lint. | `components/app/AppScreen.jsx`, `AppMain.jsx`, `AppOverlays.jsx` | `complexity` 1 → 0 and `max-lines-per-function` 1 → 0 (sum 324 → 322); `App.jsx` leaves the suppressions file | medium | **First**, against `main`, one mutation each: the nine wirings no suite pins today (§2.1), and `ServedDatesReporter` with two or more dates out of order, a repeated date, and no `upcomingEvents`. Pins: the ten `App*` suites, `AppHealthRender`, `LazyEntry*`, `backDialogs*`, `safeAreas`. Rule 8's asset-list comparison applies. |
 
 **What does not move in track A:**
 
@@ -155,6 +155,42 @@ written against `main`, pass there, and land in the same PR before the move. Lin
   tree);
 - no state moves between `App` and the shell. Lifting `briefingScores` into the pane's own context read would be a
   behaviour change, and it belongs in its own plan.
+
+### 2.1 A10, measured
+
+A prototype of each cut was built on `main` at `a9008dce8` (after A9), linted, and run against the `App*`, `LazyEntry*` and
+`backDialogs*` suites (502 of 502 on all three). None was merged. Each cell is counted lines / statements / complexity,
+against limits of 80 / 40 / 15.
+
+| cut | `AppInner` | new functions | `App.jsx` counted | rows left |
+|---|---|---|---|---|
+| `main` | 157 / 25 / 16 | – | 326 | 2 |
+| (a) `useShellProps` | **125** / 26 / 5 | `useShellProps` 45 / 5 / 12 | 291 | 1 |
+| (b) one `AppScreen` | **88** / 27 / 4 | `AppScreen` **102** / 10 / 13 | 228 | 1, and a new breach |
+| **(c) `AppScreen` + `AppMain` + `AppOverlays`** | **73 / 26 / 2** | `AppScreen` 43 / 7 / 2, `AppMain` 62 / 10 / 12, `AppOverlays` 25 / 1 / 3 | **211** | **0** |
+
+**(c) is the step.** It is (b) with the child split where `<main>` begins and the dialogs outside the boundary taken out
+too. Without `AppOverlays`, `AppInner` is 84 lines, so all three are needed. No amendment to `code-quality-plan.md` §6 is
+needed.
+
+- **(a) fails on its premise.** Only two hooks (`useState(takeMapRoute)` and `useTodaysLight`) feed nothing but the shell
+  and the panes, and the hook cannot sit at the slot of the first of them, because its other inputs are declared below.
+- **Hook order:** the 19 hook calls in `AppInner` are the same, in the same order. No layout effect moves and no state
+  changes owner.
+- **One stated difference.** The shell's prop expressions and the two pane builders are evaluated below
+  `PlanErrorBoundary` instead of above it. A throw there would show the boundary's fallback, where today it blanks the
+  page. The A10 PR says so. The boundary never resets, and the new children hold no state, so a crash loses nothing more.
+- **Props:** a probe compared the shell's 31 props and the map pane's props with `main`'s for Admin, Pro and Lite. Keys,
+  `null` against `undefined`, element types and values matched; functions were compared by type only.
+- **Unpinned today,** found by breaking one wiring at a time: `loadMapRoute`, `onLoadMapRouteHandled`, `placesHintDue`,
+  `onDismissPlacesHint`, `onSettlePlacesHint`, `light`, `homeCoords`, the shell's `onSignOut`, and
+  `SubRegionSignInPrompt`'s `suppressed` under a rewind.
+- **Coverage:** `AppScreen.jsx` was at 70% branches, all in `ServedDatesReporter`, whose gaps `App.jsx`'s average hid.
+- **Bundle:** the entry closure grew by 4.3 KB raw and 0.4 KB gzip, mostly PropTypes. `subRegionApi`, which `main`
+  already preloads with the entry, merged into it. No lazy chunk moved into the first load.
+- **Headroom:** `AppInner` ends 7 lines under the limit. A later prop group added there needs its own cut.
+- **Text to reword:** the boundary comment's "this file's `<main>`", the admin-gate comment's "the role stays here",
+  `platform.md` (`AskWhenLive`), and `plan-tab.md` and `map-tab.md` where they say `App` hands a prop to the shell.
 
 ---
 
