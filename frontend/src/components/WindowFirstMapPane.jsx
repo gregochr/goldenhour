@@ -338,7 +338,7 @@ export default function WindowFirstMapPane({
   const ask = useAsk();
   const {
     pickCards, selectedPick, selectionNonce, selectionCallout, answer: askAnswer, selectPick: selectAskPick,
-    registerMapContext, availability: askAvailability, phase: askPhase, restored: askRestored,
+    registerMapContext, availability: askAvailability, phase: askPhase,
   } = ask;
   /**
    * Whether the phone's peek sheet draws Ask's row (F4): Ask is on, locked (a live door to the upsell), or unreachable and shown disabled
@@ -945,7 +945,6 @@ export default function WindowFirstMapPane({
         reachMeasured={reachMeasured}
         reachScope={reachScope}
         askPhase={askPhase}
-        askRestored={askRestored}
         panelShown={panelShown}
         outcomeRatings={rewound ? null : outcomeRatings}
         ratedCounts={ratedCounts}

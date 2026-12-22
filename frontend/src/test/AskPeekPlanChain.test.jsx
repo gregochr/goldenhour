@@ -1,3 +1,7 @@
+import { Suspense, lazy } from 'react';
+import { AskApiError } from '../api/askApi.js';
+import { SETTLE_REFIT_MS } from '../components/map/AskCameraController.jsx';
+import { useMapHandoffs } from '../hooks/useMapHandoffs.js';
 import { closeMapView, openMapView, registerMapDoor } from './shellMapDoor.js';
 import { installViewport, resetViewport } from './askViewport.js';
 /**
@@ -171,11 +175,8 @@ vi.mock('../context/WindowFirstBriefingContext.jsx', () => ({
 
 import WindowFirstMapPane from '../components/WindowFirstMapPane.jsx';
 import WindowFirstShell from '../components/WindowFirstShell.jsx';
-import { SETTLE_REFIT_MS } from '../components/map/AskCameraController.jsx';
 import { shellCtx } from './askShellHarness.jsx';
 import { AskProvider, useAsk } from '../context/AskContext.jsx';
-import { AskApiError } from '../api/askApi.js';
-import { planMapHandoff } from '../utils/mapHandoff.js';
 import {
   briefing, NOW, ownResponse, pick, readyResponse, SALTBURN, settings, WHITBY,
 } from './askFixtures.js';
@@ -444,10 +445,12 @@ describe('Open in Plan, from the phone Map’s Ask section, through the real she
  * The reader's latest press decides: an Ask choice made while the map was closed must not fire over the door that
  * opens it afterwards. The host hands the pane each door the way `App` does (`planMapHandoff`, a new nonce).
  */
-function DoorHost() {
+function DoorHost({ Pane = WindowFirstMapPane }) {
   const [date, setDate] = useState(TODAY);
-  const [handoff, setHandoff] = useState(null);
-  const nonce = useRef(0);
+  // `App`'s own hook, so each door is handed to the pane exactly as the app hands it.
+  const { openMapTabFromPlan, mapTabHandoff } = useMapHandoffs({
+    rewind: null, selectDate: setDate, visibleLocations: LOCATIONS, briefingScores: new Map(), todayStr: TODAY, tomorrowStr: TOMORROW,
+  });
   return (
     <AskProvider>
       <Capture />
@@ -455,28 +458,26 @@ function DoorHost() {
         onOpenSettings={vi.fn()}
         onSignOut={vi.fn()}
         onShowOnMap={vi.fn()}
-        onOpenMapTab={(door) => {
-          nonce.current += 1;
-          setDate(door.date);
-          setHandoff({ ...planMapHandoff(door), nonce: nonce.current });
-        }}
+        onOpenMapTab={openMapTabFromPlan}
         locations={[]}
         mapPane={(
-          <WindowFirstMapPane
-            locations={LOCATIONS}
-            dates={[TODAY, TOMORROW]}
-            selectedDate={date}
-            onSelectDate={setDate}
-            autoEventType="SUNSET"
-            handoff={handoff}
-          />
+          <Suspense fallback={null}>
+            <Pane
+              locations={LOCATIONS}
+              dates={[TODAY, TOMORROW]}
+              selectedDate={date}
+              onSelectDate={setDate}
+              autoEventType="SUNSET"
+              handoff={mapTabHandoff}
+            />
+          </Suspense>
         )}
       />
     </AskProvider>
   );
 }
 
-/* The dock at desktop width, for the two door suites below. */
+/* The dock at desktop width, for the door suite below. */
 const TONIGHT = { window: { date: TODAY, eventType: 'SUNSET' } };
 const pill = () => screen.getByTestId('wf-win-pill');
 const press = (testId) => act(async () => { fireEvent.click(screen.getByTestId(testId)); });
@@ -500,22 +501,34 @@ const twoPicks = () => ownResponse({
   events: [],
 });
 const moves = () => fakeMap.flyToBoundsCalls.length + fakeMap.flyToCalls.length;
-async function dockOpen() {
+async function dockOpen(Pane) {
   mockIsMobile = false;
-  render(<DoorHost />);
+  render(<DoorHost Pane={Pane} />);
   await waitFor(() => expect(ask$?.availability).toBe('on'));
   await press('ask-field');
   await screen.findByTestId('ask-dock');
   ask.mockResolvedValue(twoPicks());
 }
+/** A follow-up is still out when tonight's door is used; answer it with `reply` or `refuse`. */
+async function askThenUseADoor() {
+  let resolve;
+  let reject;
+  ask.mockReturnValueOnce(new Promise((res, rej) => { resolve = res; reject = rej; }));
+  await sendQuestion('And later?');
+  await door(TONIGHT);
+  return {
+    reply: (data) => act(async () => { resolve(data); }),
+    refuse: () => act(async () => { reject(new AskApiError({ status: 429, code: 'RATE_LIMITED', error: 'Slow down.' })); }),
+  };
+}
 /** The dock holds an answer and the map has not been opened. */
-async function answerInTheDock() {
-  await dockOpen();
+async function answerInTheDock(Pane) {
+  await dockOpen(Pane);
   await sendQuestion('Where?');
   await screen.findByTestId('ask-picks');
 }
 
-describe('an Ask choice and a map door, through the real shell (desktop dock)', () => {
+describe('Ask PhotoCast and a map door, through the real shell (desktop dock)', () => {
   it('a door used after the choice wins the window', async () => {
     await answerInTheDock();
     await press('ask-plan-this-2');
@@ -556,18 +569,13 @@ describe('an Ask choice and a map door, through the real shell (desktop dock)', 
 
   it('a door used while a question was out does not spend the next choice', async () => {
     await answerInTheDock();
-    let reply;
-    ask.mockReturnValueOnce(new Promise((resolve) => { reply = resolve; }));
-    await sendQuestion('And later?');
-    await door(TONIGHT);
-    await act(async () => {
-      reply(ownResponse({
-        picks: [pick({
-          rank: 1, date: TOMORROW, targetType: 'SUNRISE', windowId: `${TOMORROW}_sunrise`,
-        })],
-        events: [],
-      }));
-    });
+    const { reply } = await askThenUseADoor();
+    await reply(ownResponse({
+      picks: [pick({
+        rank: 1, date: TOMORROW, targetType: 'SUNRISE', windowId: `${TOMORROW}_sunrise`,
+      })],
+      events: [],
+    }));
     expect(pill()).toHaveTextContent(/sunset/i);
     await press('ask-plan-this-1');
     expect(pill()).toHaveTextContent(/sunrise/i);
@@ -576,18 +584,13 @@ describe('an Ask choice and a map door, through the real shell (desktop dock)', 
   it('an answer put back by a refusal, after the door, does not move the map', async () => {
     await answerInTheDock();
     await press('ask-plan-this-2');
-    let refuse;
-    ask.mockReturnValueOnce(new Promise((resolve, reject) => { refuse = reject; }));
     await press('ask-plan-back');
-    await sendQuestion('And later?');
-    await door(TONIGHT);
-    await act(async () => { refuse(new AskApiError({ status: 429, code: 'RATE_LIMITED', error: 'Slow down.' })); });
+    const { refuse } = await askThenUseADoor();
+    await refuse();
     expect(ask$.selectedPick).toBe(2);
     expect(pill()).toHaveTextContent(/sunset/i);
   });
-});
 
-describe('an Ask answer’s camera and a map door, through the real shell (desktop dock)', () => {
   it('"Show on map" flies the camera to the answer on the first opening', async () => {
     await answerInTheDock();
     await press('ask-show-on-map-2');
@@ -642,22 +645,16 @@ describe('an Ask answer’s camera and a map door, through the real shell (deskt
 
   it('an answer put back by a refusal, after the door, is not fitted over it', async () => {
     await answerInTheDock();
-    let refuse;
-    ask.mockReturnValueOnce(new Promise((resolve, reject) => { refuse = reject; }));
-    await sendQuestion('And later?');
-    await door(TONIGHT);
-    await act(async () => { refuse(new AskApiError({ status: 429, code: 'RATE_LIMITED', error: 'Slow down.' })); });
+    const { refuse } = await askThenUseADoor();
+    await refuse();
     await screen.findByTestId('ask-picks');
     expect(moves()).toBe(0);
   });
 
   it('a new answer to a question that was out when the door landed is fitted', async () => {
     await answerInTheDock();
-    let reply;
-    ask.mockReturnValueOnce(new Promise((resolve) => { reply = resolve; }));
-    await sendQuestion('And later?');
-    await door(TONIGHT);
-    await act(async () => { reply(twoPicks()); });
+    const { reply } = await askThenUseADoor();
+    await reply(twoPicks());
     await screen.findByTestId('ask-picks');
     expect(fakeMap.flyToBoundsCalls).toHaveLength(1);
   });
@@ -686,13 +683,89 @@ describe('an Ask answer’s camera and a map door, through the real shell (deskt
     await door(TONIGHT);
     closeMapView();
     await paneBox(0, 0);
-    await act(async () => { reply(twoPicks()); });
+    await reply(twoPicks());
     await screen.findByTestId('ask-picks');
     await refuseAQuestion();
     expect(moves()).toBe(0);
     await door({});
     await paneBox(800, 500);
     expect(fakeMap.flyToBoundsCalls).toHaveLength(1);
+  });
+
+  /** The map's chunk has not arrived when the door is pressed; `arrive` delivers it. */
+  function slowMap() {
+    let deliver;
+    const Pane = lazy(() => new Promise((resolve) => { deliver = resolve; }));
+    const arrive = () => act(async () => { deliver({ default: WindowFirstMapPane }); });
+    return { Pane, arrive };
+  }
+  const pressWhileLoading = (request) => act(async () => { openMapView(request); });
+
+  it('a choice made while the map is still loading is newer than the door', async () => {
+    const slow = slowMap();
+    await answerInTheDock(slow.Pane);
+    await pressWhileLoading(TONIGHT);
+    await press('ask-plan-this-2');
+    await slow.arrive();
+    expect(pill()).toHaveTextContent(/sunrise/i);
+  });
+
+  it('an answer that lands while the map is still loading is fitted', async () => {
+    const slow = slowMap();
+    await dockOpen(slow.Pane);
+    await pressWhileLoading(TONIGHT);
+    await sendQuestion('Where?');
+    await slow.arrive();
+    await screen.findByTestId('ask-picks');
+    expect(fakeMap.flyToBoundsCalls).toHaveLength(1);
+  });
+
+  it('"Show on map" after closing a map that was still loading moves it to the pick', async () => {
+    const slow = slowMap();
+    await answerInTheDock(slow.Pane);
+    await pressWhileLoading(TONIGHT);
+    closeMapView();
+    await press('ask-show-on-map-2');
+    await slow.arrive();
+    expect(pill()).toHaveTextContent(/sunrise/i);
+  });
+
+  it('a waiting answer and a choice older than a slow door still give way to it', async () => {
+    const slow = slowMap();
+    await answerInTheDock(slow.Pane);
+    await press('ask-plan-this-2');
+    await pressWhileLoading(TONIGHT);
+    await slow.arrive();
+    expect(pill()).toHaveTextContent(/sunset/i);
+    expect(moves()).toBe(0);
+  });
+
+  it('a door that reopens a hidden map beats an answer that arrived while it was closed', async () => {
+    await dockOpen();
+    await door(TONIGHT);
+    closeMapView();
+    await paneBox(0, 0);
+    await sendQuestion('Where?');
+    await screen.findByTestId('ask-picks');
+    await door(TONIGHT);
+    await paneBox(800, 500);
+    expect(moves()).toBe(0);
+  });
+
+  it('a door pressed on the map itself beats a choice made before it', async () => {
+    await answerInTheDock();
+    await door({});
+    await press('ask-plan-this-2');
+    await door(TONIGHT);
+    expect(pill()).toHaveTextContent(/sunset/i);
+  });
+
+  it('a Ready answer tapped before a door, and landing after it, is fitted', async () => {
+    await dockOpen();
+    await press('ask-ready-BEST_NEXT');
+    await door(TONIGHT);
+    await screen.findByTestId('ask-picks');
+    await waitFor(() => expect(fakeMap.flyToBoundsCalls).toHaveLength(1));
   });
 
   it('a resize after a door does not put the picks’ fit back', async () => {

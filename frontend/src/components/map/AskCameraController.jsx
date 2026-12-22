@@ -31,6 +31,11 @@ function frameHasNoBox(map) {
   return el.offsetWidth === 0 && el.offsetHeight === 0;
 }
 
+/** Whether a chosen pick must not fly: a choice that opens in place, or one a map door has since overtaken. */
+function staysPut(sel, doorPress) {
+  return sel.still || sel.nonce < doorPress;
+}
+
 /** The fit's options: the clamped padding as Leaflet's two corners, and the zoom cap. */
 function fitOptions(map, inset) {
   const pad = fitPadding(map.getSize(), inset, chromeHeightOf(map.getContainer?.()));
@@ -74,10 +79,9 @@ const insetKeyOf = (inset) => `${inset.top ?? 0}|${inset.right ?? 0}|${inset.bot
  * </ul>
  *
  * <h2>A map door beats what came before it</h2>
- * <p>The reader's latest press decides. A new {@code doorNonce} counts the answer on screen as fitted and the choice
- * as flown, so neither moves the camera over the door's frame, and a later resize re-applies nothing. A door used
- * while a question is out does the same to the answer a refusal then puts back ({@code restored}). An answer that
- * lands afterwards, and a choice made afterwards, move as usual.
+ * <p>The reader's latest press decides. An answer that landed before the last map door was pressed is never fitted,
+ * and a choice made before it never flies, so the door's frame stands; a door also ends the re-applying. An answer
+ * that lands after the press, and a choice made after it, move as usual, however long the map takes to appear.
  *
  * <h2>When it does nothing</h2>
  * <p>While {@code active} is false — the map is hidden behind another tab, or a modal (the tablet's
@@ -109,24 +113,20 @@ const insetKeyOf = (inset) => `${inset.top ?? 0}|${inset.right ?? 0}|${inset.bot
  * @param {{top: number, right: number, bottom: number, left: number}} [props.inset] what a surface
  *        covers of the frame; none by default. The phone's peek sheet is the one caller that passes one
  *        (F4): 470 with the Ask section open, 112 for the minimised line — a change re-applies the move
- * @param {?number} [props.doorNonce] the last map door's nonce, or null when no door has been used
- * @param {boolean} [props.asking] a question is out, so no answer is on screen
- * @param {boolean} [props.restored] the answer on screen is an earlier one, put back
+ * @param {number} [props.doorPress] when the last map door was pressed, on the order {@code answerId} and the choice's
+ *        nonce are numbered in ({@code utils/pressOrder.js}); 0 with no door
  * @param {function(number): void} [props.onOwnMove] called, before each move of the camera's own, with
  *        the {@code Date.now()} value at which it will have ended — so whoever must tell the camera's
  *        zooms from a hand's (the peek sheet's map-touch listener) can
  */
 export default function AskCameraController({
-  active, answerId, points, selection, inset = NO_INSET, onOwnMove = null,
-  doorNonce = null, asking = false, restored = false,
+  active, answerId, points, selection, inset = NO_INSET, onOwnMove = null, doorPress = 0,
 }) {
   const map = useMap();
   /** The answer already fitted — never fitted twice. */
   const fittedFor = useRef(null);
   /** The selection already flown to, by nonce. */
   const selectedNonce = useRef(null);
-  /** A door landed while a question was out: the answer it may put back is older than the door. */
-  const doorWhileAsking = useRef(false);
   /** The last move, so a settled resize or a changed inset can apply it again. */
   const lastMove = useRef(null);
   /** The inset the last move was made under. */
@@ -171,21 +171,14 @@ export default function AskCameraController({
     lastMove.current = null;
   };
 
-  // A door, and the answer a refusal puts back after one. Declared before the fit below, which they must precede
-  // in the commit where the map is first on screen.
-  useEffect(() => {
-    if (doorNonce == null) return;
-    doorWhileAsking.current = asking;
-    spendMove();
-    // The door's nonce is the event; the rest is read as it stands then.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doorNonce]);
-  useEffect(() => {
-    if (asking || !doorWhileAsking.current) return;
-    doorWhileAsking.current = false;
-    if (restored) spendMove();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [asking]);
+  /** An answer older than the last door is done with unfitted; a choice made since still flies. */
+  const passOverOld = () => {
+    if (answerId < doorPress) fittedFor.current = answerId;
+  };
+
+  // A door leaves nothing to re-apply. Declared before the fit below, so a move newer than the door, made in the
+  // same commit, is still the one kept.
+  useEffect(() => { lastMove.current = null; }, [doorPress]);
 
   // Fit once per answer; fly to a chosen pick. Held while inactive, and run when it turns active.
   useEffect(() => {
@@ -207,6 +200,8 @@ export default function AskCameraController({
     const reduced = prefersReducedMotion();
     appliedInset.current = insetKeyOf(pad);
 
+    passOverOld();
+
     if (fittedFor.current !== answerId) {
       startOwnMove();
       fittedFor.current = answerId;
@@ -220,7 +215,7 @@ export default function AskCameraController({
     }
     if (sel && sel.nonce !== selectedNonce.current) {
       selectedNonce.current = sel.nonce;
-      if (sel.still) {
+      if (staysPut(sel, doorPress)) {
         // A choice that must not move the camera (a phone chip opening its callout): spent, and nothing
         // is left to re-apply — a later resize or inset change must not snap the map back to an earlier
         // move the reader has since left behind.
@@ -341,7 +336,5 @@ AskCameraController.propTypes = {
     top: PropTypes.number, right: PropTypes.number, bottom: PropTypes.number, left: PropTypes.number,
   }),
   onOwnMove: PropTypes.func,
-  doorNonce: PropTypes.number,
-  asking: PropTypes.bool,
-  restored: PropTypes.bool,
+  doorPress: PropTypes.number,
 };

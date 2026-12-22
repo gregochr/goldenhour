@@ -917,3 +917,18 @@ describe('a frame with no box', () => {
     expect(invalidate).not.toHaveBeenCalled();
   });
 });
+
+// A night pick joins no card until the night is fetched, so its answer can reach the camera after a later door.
+describe('an answer whose picks arrive after a later door', () => {
+  it.each([
+    ['landed before the press, and is not fitted', 5, 0],
+    ['landed after the press, and is fitted', 12, 1],
+  ])('%s', (_label, answerId, fits) => {
+    const flyToBounds = vi.spyOn(testMap, 'flyToBounds');
+    const { rerender } = render(controller({ answerId, points: [], doorPress: 9 }));
+
+    rerender(controller({ answerId, doorPress: 9 }));
+
+    expect(flyToBounds).toHaveBeenCalledTimes(fits);
+  });
+});

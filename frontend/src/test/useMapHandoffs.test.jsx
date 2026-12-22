@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { nextPressOrder, pressOrderOf } from '../utils/pressOrder.js';
 import { act, renderHook } from '@testing-library/react';
 import { useMapHandoffs } from '../hooks/useMapHandoffs.js';
 
@@ -314,6 +315,21 @@ describe('useMapHandoffs', () => {
       call(view, 'openMapTabFromPlan', PLAN_DOOR);
 
       expect([SELECT_DATE.mock.calls.length, later.mock.calls.length]).toEqual([0, 1]);
+    });
+  });
+
+  describe('the press a door was made with', () => {
+    it('is recorded for a door from the screen and one pressed on the map, in the order pressed, and not for the seed', () => {
+      expect(pressOrderOf(render({ rewind: { focus: FOCUS } }).result.current.mapTabHandoff)).toBe(0);
+      const view = render();
+      const before = nextPressOrder();
+      call(view, 'openMapTabFromPlan', PLAN_DOOR);
+      const fromScreen = pressOrderOf(view.result.current.mapTabHandoff);
+      call(view, 'openMapTabFromPlan', { ...PLAN_DOOR, inPlace: true });
+      const onMap = pressOrderOf(view.result.current.mapTabHandoff);
+
+      expect(fromScreen).toBeGreaterThan(before);
+      expect(onMap).toBeGreaterThan(fromScreen);
     });
   });
 });

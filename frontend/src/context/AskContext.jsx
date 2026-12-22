@@ -13,6 +13,7 @@ import {
 } from '../utils/askConversation.js';
 import { buildPickCards } from '../utils/askModel.js';
 import { ukDateStr } from '../utils/mapDates.js';
+import { nextPressOrder } from '../utils/pressOrder.js';
 
 /**
  * Ask PhotoCast's conversation (`docs/engineering/ask-photocast-plan.md` §2.6).
@@ -248,13 +249,9 @@ export function AskProvider({ children }) {
   const [removedWindow, setRemovedWindow] = useState(null);
   const [blocked, setBlocked] = useState(null);
   const [serverOff, setServerOff] = useState(false);
-  /** Numbers every choice of a pick, so the same pick chosen twice is two choices. */
-  const selectionSeq = useRef(0);
 
   /** Bumped by every ask, Ready tap and clear; a response that finds it moved is stale. */
   const sequence = useRef(0);
-  /** Numbers the answers that land; see {@code AskContextValue.answer.id}. */
-  const answerSeq = useRef(0);
   const openTimer = useRef(null);
   // A Ready answer still opening must not land on an unmounted provider; a response still out needs
   // no such guard — React ignores an update to a tree that is gone.
@@ -300,13 +297,13 @@ export function AskProvider({ children }) {
         refetchAllowance();
         return 'superseded';
       }
-      const answer = normaliseAnswer(data, { id: answerSeq.current + 1 });
+      // Numbered as it lands, on the order map doors are pressed in (`utils/pressOrder.js`).
+      const answer = normaliseAnswer(data, { id: nextPressOrder() });
       if (!answer) {
         dispatch({ type: ACTION.FAILED, error: errorFor({ status: 200, code: null, error: null }) });
         refetchAllowance();
         return 'failed';
       }
-      answerSeq.current += 1;
       // The server ended the thread (the forecast moved): the new answer is the first of a fresh one.
       if (data.threadReset === true) {
         dispatch({ type: ACTION.THREAD_RESET, reason: data.threadResetReason });
@@ -361,7 +358,6 @@ export function AskProvider({ children }) {
   const openReady = useCallback((readyQuestion, context = {}) => {
     if (!isPro) return;
     const answer = normaliseAnswer(readyQuestion?.answer, {
-      id: answerSeq.current + 1,
       ready: true,
       runLabel: readyQuestion?.runLabel,
       generatedAt: readyQuestion?.generatedAt,
@@ -379,7 +375,6 @@ export function AskProvider({ children }) {
       windowId: null,
       windowLabel: null,
     };
-    answerSeq.current += 1;
     // Bumping the sequence strands a typed question still out; clearing the timer strands a Ready
     // answer still opening. Both are needed — they guard different requests.
     sequence.current += 1;
@@ -388,7 +383,11 @@ export function AskProvider({ children }) {
     dispatch({
       type: ACTION.READY_OPENED, question, asked, runLabel: answer.runLabel,
     });
-    openTimer.current = setTimeout(() => dispatch({ type: ACTION.ANSWERED, answer }), READY_OPEN_MS);
+    openTimer.current = setTimeout(
+      // Numbered when it lands, not when tapped: a door pressed while it was opening is older than the answer.
+      () => dispatch({ type: ACTION.ANSWERED, answer: { ...answer, id: nextPressOrder() } }),
+      READY_OPEN_MS,
+    );
   }, [isPro]);
 
   const clear = useCallback(() => {
@@ -439,16 +438,14 @@ export function AskProvider({ children }) {
       return;
     }
     if (!pickCards.some((card) => card.rank === rank)) return;
-    selectionSeq.current += 1;
     dispatch({
-      type: ACTION.PICK_SELECTED, rank, nonce: selectionSeq.current, callout: options?.callout === true,
+      type: ACTION.PICK_SELECTED, rank, nonce: nextPressOrder(), callout: options?.callout === true,
     });
   }, [pickCards]);
 
   const openPlan = useCallback((rank) => {
     if (!pickCards.some((card) => card.rank === rank)) return;
-    selectionSeq.current += 1;
-    dispatch({ type: ACTION.PLAN_OPENED, rank, nonce: selectionSeq.current });
+    dispatch({ type: ACTION.PLAN_OPENED, rank, nonce: nextPressOrder() });
   }, [pickCards]);
 
   const backToAnswer = useCallback(() => dispatch({ type: ACTION.PLAN_LEFT }), []);
