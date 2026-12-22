@@ -121,13 +121,30 @@ one in production.**
 **The owner's check, once this is deployed:** Sonnet 5.5, Haiku 4.5, Haiku 5.5 (thinking) and Sonnet 5.6, 8 runs, all fixtures, in
 one check. Haiku 4.5 is there because Far-Term runs on it: without it there is no Far-Term figure.
 
-## Phase 5: drop the `headline` output field from sky ratings (queued, owner 2026-12-21)
+## Phase 5: drop the `headline` output field from sky ratings (owner 2026-12-21; detail 2026-12-22)
 
 Expected saving about 6% of the Sonnet sky-rating cost (ledger, "Prompt trims"), roughly $5 a month. Its own PR after Phase 4, so
-that it does not blur the Sonnet 5.6 comparison and the new cost columns can measure the saving. Ask must read the served `summary` in its place; every other reader of
-`claudeHeadline` and the stored column is to be listed and checked before the build, and stored headlines stay readable.
-It changes the prompt and the output schema, so it waits for the owner's Haiku 4.5 Sky-Rating Eval (8 runs) before merge.
-The ratings of the bluebell and woodland lanes are the same question on their own prompts and are decided in that plan.
+that the new cost columns can measure it. It changes the prompt and the output schema, so **it is not merged until the owner's
+Haiku 4.5 Sky-Rating Eval (8 runs)**.
+
+**Who reads the sky headline today** (traced on `main` after Phase 3): it is stored in `forecast_evaluation.headline` and the cached
+evaluation, carried through `BriefingEvaluationResult`, the roll-up and `BriefingSlot.claudeHeadline`, and served on
+`/api/briefing` and the forecast DTO. No screen shows it: the client only strips it for Lite. **Ask is the one real reader**
+(`AskToolContext.spotInfo` and `LookUpPlaceTool.placeInfo`).
+
+1. **Prompt and schema.** Remove the HEADLINE FIELD block and the `headline` property from `PromptBuilder` (the coastal prompt
+   builds on it). Property order of the rest is unchanged, so rating still comes first. Bluebell and woodland keep theirs.
+2. **Parsing stays tolerant.** A reply or stored row that has a headline still reads; one without is null, as today.
+   No migration, no column dropped, no wire field removed.
+3. **Ask reads the summary when there is no headline.** `spotInfo` fills its existing `headline` value from the served summary,
+   cleaned the way `LookUpPlaceTool.detail` cleans it and never the "not forecast" placeholder. The key, the Ask prompt and the
+   golden files for slots with a headline do not change, so stored and new ratings both work on the day of the release.
+   `look_up_place` does not repeat it: its rows already carry `detail.summary`. The cap for a summary used this way must
+   keep a whole sentence, and the row budget must still hold at the largest result.
+4. **Watch:** a summary can carry distances and figures, which the prompt already says not to repeat for `look_up_place` but not
+   for `rank_spots`. If that needs a prompt line, it is an Ask prompt change and gets the `run-prompt-regression` label last.
+5. Javadoc and docs that call the headline a "card header in the UI" are corrected; the ledger entry moves to done, with the
+   saving left to be measured.
 
 ## Model retirement (checked on Anthropic's deprecations page, 2026-12-21)
 
