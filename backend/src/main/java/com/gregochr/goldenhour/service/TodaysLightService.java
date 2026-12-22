@@ -1,6 +1,7 @@
 package com.gregochr.goldenhour.service;
 
 import com.gregochr.goldenhour.entity.RegionEntity;
+import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.model.TodaysLightResponse;
 import com.gregochr.goldenhour.util.ForecastHorizon;
 import org.springframework.security.core.Authentication;
@@ -12,13 +13,17 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.function.Predicate;
+import java.util.stream.IntStream;
 
 /**
  * Today's light at the caller's home, for the masthead's sunrise and sunset.
  *
- * <p>The masthead states sunrise and sunset, with the blue-hour edges. This service
+ * <p>The masthead states sunrise and sunset, with the blue-hour edges. The same answer carries the
+ * sunrise and sunset of each date the map can show, for the same place. This service
  * answers from one place: it resolves the caller's saved home, asks {@link SolarService} for
  * that point's real solar times, and returns them already converted to the UK civil clock.
  *
@@ -158,7 +163,48 @@ public class TodaysLightService {
                 clockOf(civilDawn),
                 clockOf(sunrise),
                 clockOf(sunset),
-                clockOf(civilDusk));
+                clockOf(civilDusk),
+                daysAround(lat, lon, date));
+    }
+
+    /**
+     * Sunrise and sunset for each date the map can show, from the oldest stored day it can fetch to the
+     * furthest day it is served.
+     *
+     * @param lat   latitude in decimal degrees
+     * @param lon   longitude in decimal degrees
+     * @param today the UK civil date the range is built around
+     * @return the dates that have both events, oldest first
+     */
+    private List<TodaysLightResponse.Day> daysAround(double lat, double lon, LocalDate today) {
+        return IntStream.rangeClosed(-ForecastHorizon.MAX_PAST_DAYS, RunType.FORECAST_HORIZON_DAYS)
+                .mapToObj(today::plusDays)
+                .map(date -> dayOf(lat, lon, date))
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
+    /**
+     * One date's sunrise and sunset.
+     *
+     * @param lat  latitude in decimal degrees
+     * @param lon  longitude in decimal degrees
+     * @param date the UK civil date
+     * @return the pair, or null when either event is missing or is the library's midnight sentinel
+     *         (see {@link #boundary})
+     */
+    private TodaysLightResponse.Day dayOf(double lat, double lon, LocalDate date) {
+        LocalDateTime sunrise = solarService.sunriseUtc(lat, lon, date);
+        LocalDateTime sunset = solarService.sunsetUtc(lat, lon, date);
+        if (!occurs(sunrise, date) || !occurs(sunset, date)) {
+            return null;
+        }
+        return new TodaysLightResponse.Day(date, clockOf(sunrise), clockOf(sunset));
+    }
+
+    /** Whether solar-utils answered with a real event: not null, and not the requested date's midnight. */
+    private static boolean occurs(LocalDateTime value, LocalDate date) {
+        return value != null && !value.equals(date.atStartOfDay());
     }
 
     /**
@@ -212,7 +258,7 @@ public class TodaysLightService {
      */
     private static LocalDateTime boundary(LocalDateTime value, LocalDate date,
             Predicate<LocalDateTime> brackets, LocalDateTime fallback) {
-        if (value == null || value.equals(date.atStartOfDay()) || !brackets.test(value)) {
+        if (!occurs(value, date) || !brackets.test(value)) {
             return fallback;
         }
         return value;
