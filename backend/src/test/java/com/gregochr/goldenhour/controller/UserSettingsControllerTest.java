@@ -20,6 +20,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -316,13 +317,22 @@ class UserSettingsControllerTest extends AbstractControllerTest {
     @DisplayName("GET /api/user/settings/light returns the labelled times and no stops field")
     void getTodaysLight_returnsTheDaysLight() throws Exception {
         when(todaysLightService.getTodaysLight(any(), isNull())).thenReturn(new TodaysLightResponse(
-                "Home · NE66 1NG", "NE66 1NG", "05:32", "06:04", "19:58", "20:31"));
+                "Home · NE66 1NG", "NE66 1NG", "05:32", "06:04", "19:58", "20:31",
+                List.of(new TodaysLightResponse.Day(LocalDate.of(2027, 3, 7), "06:04", "17:58"),
+                        new TodaysLightResponse.Day(LocalDate.of(2027, 3, 8), "06:02", "18:00"))));
 
         mockMvc.perform(get("/api/user/settings/light"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.label").value("Home · NE66 1NG"))
                 .andExpect(jsonPath("$.sunrise").value("06:04"))
                 .andExpect(jsonPath("$.civilDusk").value("20:31"))
+                // Through the real (Jackson 3) converter: an ISO date string, never a numeric array.
+                .andExpect(jsonPath("$.days.length()").value(2))
+                .andExpect(jsonPath("$.days[0].date").value("2027-03-07"))
+                .andExpect(jsonPath("$.days[0].sunrise").value("06:04"))
+                .andExpect(jsonPath("$.days[0].sunset").value("17:58"))
+                .andExpect(jsonPath("$.days[0].length()").value(3))
+                .andExpect(jsonPath("$.days[1].date").value("2027-03-08"))
                 .andExpect(jsonPath("$.stops").doesNotExist());
 
         verify(todaysLightService).getTodaysLight(any(), isNull());
@@ -333,7 +343,7 @@ class UserSettingsControllerTest extends AbstractControllerTest {
     @DisplayName("GET /api/user/settings/light?origin= serves the region's light, and is 200 with no postcode")
     void getTodaysLight_away_returns200() throws Exception {
         when(todaysLightService.getTodaysLight(any(), eq(3L))).thenReturn(new TodaysLightResponse(
-                "Keswick", "Keswick", "04:10", "05:12", "21:30", "22:31"));
+                "Keswick", "Keswick", "04:10", "05:12", "21:30", "22:31", List.of()));
 
         mockMvc.perform(get("/api/user/settings/light").param("origin", "3"))
                 .andExpect(status().isOk())

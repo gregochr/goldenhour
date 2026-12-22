@@ -261,6 +261,8 @@ public class UserSettingsController {
      * <p>{@code 204 No Content} when no postcode is saved. That is the masthead's empty state, not
      * an error: it renders a dim rule and the nudge.
      *
+     * <p>{@code days} lists sunrise and sunset at the same place for each UK civil date the map can show.
+     *
      * <p>The optional {@code origin} is the same region id the reach-verdicts call takes: the times are
      * then the region base's, labelled with the base's name, and an unknown or disabled region is 404
      * (never home's times under another name). An origin with no saved postcode is still 200.
