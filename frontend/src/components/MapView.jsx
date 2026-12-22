@@ -3183,7 +3183,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * contradict the window the map just moved to. The exception is a place the reader tapped AFTER the choice,
    * while it was still waiting (a night with no row yet): the window still follows, the place stays open.
    *
-   * <p>The one exception is a choice that ASKED for its callout ({@code askWindow.callout}: a pick chip on
+   * <p>The other exception is a choice that ASKED for its callout ({@code askWindow.callout}: a pick chip on
    * the phone, `handleSelectAskPick`). Once the pick's row has been found and followed (or kept local, for
    * a night), the pick's place is selected in the same batch, so the callout describes the pick's OWN
    * window and never the one the pill was on. A row that is missing or not forwardable opens none: the
