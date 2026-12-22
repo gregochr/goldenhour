@@ -129,8 +129,8 @@ opt-in over (`map-tab-v2-plan.md` **O-20** records the consequences and why `ine
 added). Two per-route guards were needed to hold
 the peek: `MapView`'s own Escape rule stands down while a foreign `aria-modal` dialog is open (one
 press used to close the sheet AND deselect the location), and the map pane warms the sheet's lazy
-chunk on mount, because a `Suspense fallback={null}` window is a window in which no dialog exists
-for that guard to find. ⚠️ **That stand-down used to be on the PANE handler alone**, so
+chunk on mount. While the chunk loads, the shell's stand-in dialog is what that guard finds (below); the
+warm keeps it usually too short to see. ⚠️ **That stand-down used to be on the PANE handler alone**, so
 an `Escape` reaching one of the six other surfaces on this tab operated it behind the sheet. **FIXED
 2026-09-07**, and the shape of the fix is the point: `foreignModalOver` moved out of `MapView`'s
 module scope into `utils/mapForeignModal.js` (the components that need it cannot import from
@@ -218,13 +218,17 @@ capture and restore (`useDialogFocus`) stays passive. The guide's own dialog (`G
 purpose: it is not lazy and opens from a press, whose commit runs passive effects before paint. Pinned by the mount-commit tests in `shared/Modal.test.jsx` and
 `BottomSheetTall.test.jsx`.
 
-**While a lazy dialog's chunk loads, a stand-in holds its place** (`shared/DialogFallback`: Find and Settings). A null
-fallback left no modal on screen, so Escape over the map view closed the map (Find then opened over This week), and
-Settings ignored Escape. The stand-in is a named modal dialog that cancels on Escape (not when stacked, where it also
+**While a lazy dialog's chunk loads, a stand-in holds its place** (`shared/DialogFallback`: Settings and every lazy
+dialog of the shell, that is Find, the area sheet, the location sheet and Ask's sheet). A null fallback left no modal
+on screen, so Escape was lost, or reached what was underneath (the map view closed, or its callout did), and the
+dialog opened anyway. The stand-in is a named modal dialog that cancels on Escape (not when stacked, where it also
 drops `aria-modal`); it takes no focus, so the real dialog still records the opener, and a press on its scrim does
-nothing, because the second click of a double-click would cancel the dialog. The caller owns Back. `AreaSheet`,
-`LocationFourDaySheet` and the Ask sheet still have null fallbacks. Pinned by `shared/DialogFallback.test.jsx`,
-`backDialogsPlanCold.test.jsx`, `SettingsDialogHostPending.test.jsx` and `smoke/find.spec.js`.
+nothing, because the second click of a double-click would cancel the dialog. The caller owns Back. Ask's is
+portalled to `<body>`, past the `inert` app. A cancelled stand-in hands focus back through `restoreFocus`, in a
+passive cleanup, only when focus is nowhere and no modal dialog has taken its place. A test that waits for a real
+sheet must not settle for the stand-in, which has Ask's role and name (`findAskSheet`). Pinned by
+`shared/DialogFallback.test.jsx`, `backDialogsPlanCold.test.jsx`, `LazyEntryAsk.test.jsx`,
+`SettingsDialogHostPending.test.jsx`, `smoke/find.spec.js` and `smoke/back.spec.js`.
 
 Tests: `backDialogsPlan.test.jsx` (the shell, over the fake history) and `smoke/back.spec.js` (the Plan surfaces). See "Back
 (dialog history)" in `dev-and-testing.md`.

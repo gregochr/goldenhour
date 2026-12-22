@@ -61,6 +61,7 @@ vi.mock('../api/askApi.js', async (importOriginal) => ({
   getAskSettings: vi.fn(),
 }));
 import { getAskSettings, getReady } from '../api/askApi.js';
+import { findAskSheet } from './findAskSheet.js';
 
 const appContainer = () => screen.getByTestId('window-first-shell').closest('body > *');
 
@@ -85,13 +86,14 @@ describe('the sheet (phone)', { shuffle: false }, () => {
     act(() => { bar.focus(); });
     fireEvent.click(bar);
 
-    // The chunk is held: no sheet yet, but the shell has already taken the page out of play.
-    expect(screen.queryByRole('dialog', { name: 'Ask PhotoCast' })).toBeNull();
+    // The chunk is held: no sheet yet, only its stand-in, but the shell has already taken the page out of play.
+    expect(screen.getByTestId('ask-sheet-fallback')).toBeInTheDocument();
+    expect(screen.queryByTestId('bottom-sheet')).toBeNull();
     expect(appContainer().hasAttribute('inert')).toBe(true);
     expect(g.mounts).toBe(0);
 
     await act(async () => { g.sheet.resolve(); });
-    const sheet = await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    const sheet = await findAskSheet();
     expect(g.mounts).toBe(1);
 
     fireEvent.click(within(sheet).getByRole('button', { name: /close/i }));
@@ -105,7 +107,7 @@ describe('the sheet (phone)', { shuffle: false }, () => {
     renderAskShell({ width: 390, props: { mapPane: MAP_PANE } });
     const bar = await screen.findByTestId('ask-bar');
     fireEvent.click(bar);
-    const sheet = await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    const sheet = await findAskSheet();
     const mountsAfterFirstOpen = g.mounts;
     const unmountsBefore = g.unmounts;
 
@@ -115,7 +117,7 @@ describe('the sheet (phone)', { shuffle: false }, () => {
     expect(g.unmounts).toBe(unmountsBefore);
 
     fireEvent.click(screen.getByTestId('ask-bar'));
-    expect(await screen.findByRole('dialog', { name: 'Ask PhotoCast' })).toBeInTheDocument();
+    expect(await findAskSheet()).toBeInTheDocument();
     expect(g.mounts).toBe(mountsAfterFirstOpen);
   });
 
@@ -124,7 +126,7 @@ describe('the sheet (phone)', { shuffle: false }, () => {
     renderAskShell({ width: 390, props: { mapPane: MAP_PANE } });
     const bar = await screen.findByTestId('ask-bar');
     fireEvent.click(bar);
-    const sheet = await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    const sheet = await findAskSheet();
     fireEvent.click(within(sheet).getByRole('button', { name: /close/i }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ask PhotoCast' })).toBeNull());
     const unmountsBefore = g.unmounts;

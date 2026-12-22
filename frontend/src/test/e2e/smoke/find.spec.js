@@ -23,6 +23,24 @@ async function aChipName(page) {
   return name;
 }
 
+/**
+ * Holds the built chunk matching {@code chunk} until the returned function is called, which resolves once the whole
+ * response has arrived. Route it before anything can warm the chunk, so the warm request is held too.
+ */
+async function holdChunk(page, chunk) {
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  await page.route(chunk, async (route) => {
+    await held;
+    await route.continue();
+  });
+  return async () => {
+    const arrived = page.waitForResponse(chunk);
+    release();
+    await (await arrived).finished();
+  };
+}
+
 test.describe('Find everywhere', () => {
   test.beforeEach(async ({ page }) => {
     await loginAndWaitForForecast(page);
@@ -116,14 +134,8 @@ test.describe('Find everywhere', () => {
   });
 
   test('⚠️ Escape while Find is still loading over the Map cancels Find and keeps the Map', async ({ page }) => {
-    // Hold Find's chunk. Opening the map warms it, so the route is in place first and the warm request is held too.
-    let release;
-    const held = new Promise((resolve) => { release = resolve; });
-    const chunk = /\/assets\/PlanSearch-[^/]*\.js/;
-    await page.route(chunk, async (route) => {
-      await held;
-      await route.continue();
-    });
+    // Hold Find's chunk. Opening the map warms it.
+    const release = await holdChunk(page, /\/assets\/PlanSearch-[^/]*\.js/);
     await openMapView(page);
     const findButton = page.getByTestId('map-screen-find');
     const fallback = page.getByTestId('plan-search-fallback');
@@ -135,12 +147,39 @@ test.describe('Find everywhere', () => {
     await expect(fallback).toHaveCount(0);
     await expect(page.getByTestId('map-screen')).toBeVisible();
 
-    const arrived = page.waitForResponse(chunk);
-    release();
-    await (await arrived).finished();
+    await release();
     await expect(FIND(page)).toHaveCount(0);
     // The chunk arrives now, and only the reader's new press opens Find.
     await findButton.click();
     await expect(FIND(page)).toBeVisible();
+  });
+});
+
+test.describe('Ask over the map, on a tablet', () => {
+  test.use({ viewport: { width: 800, height: 900 } });
+
+  test.beforeEach(async ({ page }) => {
+    await loginAndWaitForForecast(page);
+  });
+
+  test('⚠️ Escape while Ask is still loading over the Map cancels Ask and keeps the Map', async ({ page }) => {
+    const release = await holdChunk(page, /\/assets\/AskSheet-[^/]*\.js/);
+    await openMapView(page);
+    const askField = page.getByTestId('map-screen').getByTestId('ask-field');
+    const fallback = page.getByTestId('ask-sheet-fallback');
+
+    await askField.click();
+    await expect(fallback).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await expect(fallback).toHaveCount(0);
+    await expect(page.getByTestId('map-screen')).toBeVisible();
+    await expect(askField).toBeFocused();
+
+    await release();
+    await expect(page.getByTestId('bottom-sheet')).toHaveCount(0);
+    // The chunk has arrived, and only the reader's new press opens Ask.
+    await askField.click();
+    await expect(page.getByTestId('bottom-sheet')).toBeVisible();
   });
 });

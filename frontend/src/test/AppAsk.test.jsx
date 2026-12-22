@@ -95,6 +95,7 @@ import { getAstroConditions } from '../api/astroApi.js';
 import { getAlmanac } from '../api/almanacApi.js';
 import { getTodaysLight } from '../api/lightApi.js';
 import { ask, getAskSettings, getReady } from '../api/askApi.js';
+import { findAskSheet } from './findAskSheet.js';
 
 const TOMORROW = ukDateStrOffset(1);
 const LOCATION_META = [{
@@ -265,7 +266,7 @@ describe('App — where Ask PhotoCast is mounted', () => {
   it('with the sheet open, the footer and the banners are as dead as the shell: the whole app container is inert', async () => {
     renderApp('PRO_USER');
     fireEvent.click(await screen.findByTestId('ask-bar'));
-    const sheet = await screen.findByRole('dialog', { name: 'Ask PhotoCast' });
+    const sheet = await findAskSheet();
 
     const footerLink = screen.getByRole('link', { name: 'Instagram' });
     expect(footerLink.closest('[inert]')).not.toBeNull();
