@@ -900,6 +900,142 @@ describe('App — the Map date domain', () => {
       });
     });
   });
+
+  describe('what the screen below the hooks is handed (plan A10)', () => {
+    beforeEach(() => {
+      __resetMapRouteForTests();
+      markPlacesHintDismissed.mockResolvedValue(undefined);
+      apiLogout.mockResolvedValue(undefined);
+    });
+    afterEach(() => { __resetMapRouteForTests(); });
+
+    /** Runs `change` inside `act` and settles what it set off. */
+    const press = async (change) => {
+      await act(async () => { change(); });
+      await settle();
+    };
+
+    describe('the load-time map route', () => {
+      const ADDRESS = '/#map/2026-08-14/sunset';
+
+      it('hands the shell the window the page\'s address named', async () => {
+        window.history.replaceState(null, '', ADDRESS);
+        await mountApp();
+
+        expect(seen.shell.loadMapRoute).toEqual({ date: '2026-08-14', eventType: 'SUNSET', locationId: null });
+      });
+
+      it('does not replay the route after the shell has handled it', async () => {
+        window.history.replaceState(null, '', ADDRESS);
+        await mountApp();
+        await press(() => seen.shell.onLoadMapRouteHandled());
+        await press(() => setRewind(MIDDAY));
+
+        expect(seen.shell.loadMapRoute).toBe(null);
+      });
+    });
+
+    describe('the one-time places hint', () => {
+      beforeEach(() => { getSettings.mockResolvedValue({ role: 'PRO_USER', placesHintDue: true }); });
+
+      it('tells the shell the hint is due', async () => {
+        await mountApp();
+
+        expect(seen.shell.placesHintDue).toBe(true);
+      });
+
+      it('records a dismissal the shell reports', async () => {
+        await mountApp();
+        await press(() => seen.shell.onDismissPlacesHint());
+
+        expect(markPlacesHintDismissed).toHaveBeenCalledTimes(1);
+      });
+
+      it('drops the hint once the shell settles it', async () => {
+        await mountApp();
+        await press(() => seen.shell.onSettlePlacesHint());
+
+        expect(seen.shell.placesHintDue).toBe(false);
+      });
+    });
+
+    describe('the reader\'s own facts', () => {
+      it('hands the shell today\'s light as it was answered', async () => {
+        const light = { date: '2026-08-14' };
+        getTodaysLight.mockResolvedValue(light);
+        await mountApp();
+
+        expect(seen.shell.light).toBe(light);
+      });
+
+      it('hands the shell the home coordinates', async () => {
+        getSettings.mockResolvedValue({ role: 'PRO_USER', homeLatitude: 54.97, homeLongitude: -1.61 });
+        await mountApp();
+
+        expect(seen.shell.homeCoords).toEqual({ lat: 54.97, lon: -1.61 });
+      });
+
+      it('ends the session when the shell signs out', async () => {
+        await mountApp();
+        await press(() => seen.shell.onSignOut());
+
+        expect(localStorage.getItem('goldenhour_token')).toBe(null);
+      });
+    });
+
+    describe('the sub-region sign-in prompt', () => {
+      it('stays away under a rewind', async () => {
+        localStorage.setItem('goldenhour_role', 'LITE_USER');
+        getSubRegions.mockResolvedValue(FIRST_CHOICE);
+        setRewind(MIDDAY);
+        await mountApp();
+
+        expect(screen.queryByRole('dialog', { name: 'Choose your sub-regions' })).toBe(null);
+      });
+    });
+
+    describe('the dates the briefing serves', () => {
+      let served;
+      let briefingSpy;
+
+      beforeEach(() => {
+        const real = briefingContext.useWindowFirstBriefing;
+        briefingSpy = vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockImplementation(() => ({
+          ...real(), upcomingEvents: served,
+        }));
+      });
+      afterEach(() => { briefingSpy.mockRestore(); });
+
+      /** Mounts with `first` served, then re-renders the app with `next` served; returns both date lists. */
+      const serveThen = async (first, next) => {
+        served = first.map((date) => ({ date }));
+        await mountApp();
+        const before = seen.shell.forecastDates;
+        served = next.map((date) => ({ date }));
+        await press(() => seen.shell.onEvaluationScoresChange(new Map()));
+        return [before, seen.shell.forecastDates];
+      };
+
+      it('keeps the date list when a later answer serves the same dates in another order', async () => {
+        const [before, after] = await serveThen(['2026-08-18', '2026-08-14'], ['2026-08-14', '2026-08-18']);
+
+        expect(after).toBe(before);
+      });
+
+      it('keeps the date list when a later answer repeats a served date', async () => {
+        const [before, after] = await serveThen(['2026-08-18'], ['2026-08-18', '2026-08-18']);
+
+        expect(after).toBe(before);
+      });
+
+      it('keeps This week\'s own cut when the briefing has served nothing yet', async () => {
+        served = undefined;
+        await mountApp();
+
+        expect(seen.shell.forecastDates).toEqual(['2026-08-13', '2026-08-14', '2026-08-15']);
+      });
+    });
+  });
 });
 
 // Plan A8 (map handoffs and banner doors): `doorFromTrigger` records the context it is asked to resolve against, and
@@ -918,3 +1054,7 @@ vi.mock('../utils/mapDoor.js', async (importOriginal) => {
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { getAuroraLocations, getAuroraForecastResults } from '../api/auroraApi.js';
 import { fireEvent, waitFor } from '@testing-library/react';
+import { markPlacesHintDismissed } from '../api/settingsApi.js';
+import { logout as apiLogout } from '../api/authApi.js';
+import { __resetMapRouteForTests } from '../utils/mapRoute.js';
+import { FIRST_CHOICE } from './subRegionFixtures.js';
