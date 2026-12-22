@@ -2,6 +2,7 @@ package com.gregochr.goldenhour.service.batch;
 
 import com.anthropic.models.messages.batches.BatchCreateParams;
 import com.anthropic.models.messages.batches.MessageBatch;
+import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity.BatchType;
 import com.gregochr.goldenhour.entity.JobRunEntity;
@@ -12,6 +13,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -121,6 +123,28 @@ public class BatchSubmissionService {
     public BatchSubmitResult submit(List<BatchCreateParams.Request> requests,
             BatchType batchType, BatchTriggerSource triggerSource, String logPrefix,
             Long pipelineRunId, boolean isRetry) {
+        return submit(requests, batchType, triggerSource, logPrefix, pipelineRunId, isRetry, List.of());
+    }
+
+    /**
+     * As the retry-aware variant, additionally stamping {@code forecast_batch.request_models} with the
+     * models the requests ask for, at row creation so the value is there the instant the batch is
+     * pollable.
+     *
+     * @param requests      the requests to submit; empty list is handled gracefully
+     * @param batchType     FORECAST or AURORA
+     * @param triggerSource what triggered this submission
+     * @param logPrefix     human-readable label used in log lines
+     * @param pipelineRunId orchestrated cycle id, or {@code null} for ad-hoc submissions
+     * @param isRetry       {@code true} to mark the persisted batch as a retry
+     * @param requestModels the models the requests ask for; duplicates are ignored, empty leaves the
+     *                      column null
+     * @return a result describing the submitted batch, or {@code null} if the batch was
+     *         empty or the API call failed
+     */
+    public BatchSubmitResult submit(List<BatchCreateParams.Request> requests,
+            BatchType batchType, BatchTriggerSource triggerSource, String logPrefix,
+            Long pipelineRunId, boolean isRetry, Collection<EvaluationModel> requestModels) {
         if (requests.isEmpty()) {
             LOG.info("{} skipped: no requests (trigger={})", logPrefix, triggerSource);
             return null;
@@ -154,6 +178,9 @@ public class BatchSubmissionService {
                 entity.setPipelineRunId(pipelineRunId);
             }
             entity.setRetry(isRetry);
+            entity.setRequestModels(requestModels);
+            // Read before the save, so the recovery line below can name the models if it fails.
+            String recordedModels = entity.getRequestModels();
             try {
                 entity = batchRepository.save(entity);
             } catch (Exception persistFailure) {
@@ -165,9 +192,10 @@ public class BatchSubmissionService {
                 // we lost the record" must never be reported as an ordinary empty submission.
                 LOG.error("ORPHANED BATCH {}: submitted to Anthropic but the tracking row could "
                                 + "not be persisted, so polling will never discover it. "
-                                + "{} request(s), trigger={}, expires={}. Recover by inserting a "
-                                + "forecast_batch row for this id.",
-                        batch.id(), requests.size(), triggerSource, expiresAt, persistFailure);
+                                + "{} request(s), trigger={}, expires={}, request_models={}. Recover by "
+                                + "inserting a forecast_batch row for this id.",
+                        batch.id(), requests.size(), triggerSource, expiresAt, recordedModels,
+                        persistFailure);
                 throw new OrphanedBatchException(batch.id(), persistFailure);
             }
 

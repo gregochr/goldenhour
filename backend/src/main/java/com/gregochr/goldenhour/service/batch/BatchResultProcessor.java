@@ -279,7 +279,8 @@ public class BatchResultProcessor {
             }
 
             TokenUsage tokens = totals.add(customId, message.usage(), message.model().asString());
-            EvaluationModel responseModel = resolveEvaluationModel(message.model().asString());
+            EvaluationModel responseModel = resolveEvaluationModel(
+                    message.model().asString(), batch.requestedModels());
             TokenUsage responseUsage = TokenUsage.from(message.usage());
 
             if (rejectedStopReason(customId, message, responseModel, responseUsage)) {
@@ -310,9 +311,8 @@ public class BatchResultProcessor {
                 return;
             }
 
-            EvaluationModel model = resolveEvaluationModel(message.model().asString());
             ClaudeBatchOutcome outcome = ClaudeBatchOutcome.success(
-                    customId, text, tokens, model, CacheDiagnostics.from(message));
+                    customId, text, tokens, responseModel, CacheDiagnostics.from(message));
             parseAndSink(routing, location, outcome);
         }
 
@@ -779,7 +779,7 @@ public class BatchResultProcessor {
         batch.setTotalCacheReadTokens(totalCacheRead);
         batch.setTotalCacheCreationTokens(totalCacheCreate);
 
-        EvaluationModel evalModel = resolveEvaluationModel(modelId);
+        EvaluationModel evalModel = resolveEvaluationModel(modelId, batch.requestedModels());
         TokenUsage tokenUsage = new TokenUsage(totalInput, totalOutput, totalCacheCreate,
                 totalCacheRead, totalCacheCreate1h);
         long costMicroDollars = costCalculator.calculateCostMicroDollars(evalModel, tokenUsage, true);
@@ -792,6 +792,36 @@ public class BatchResultProcessor {
                 batch.getAnthropicBatchId(), modelId != null ? modelId : "unknown",
                 totalInput / 1000, totalOutput / 1000, totalCacheRead / 1000,
                 totalCacheCreate / 1000, costUsd.toPlainString());
+    }
+
+    /**
+     * Resolves a response's model id against the models its batch recorded asking for, so that
+     * constants sharing an id ({@code HAIKU_55} and {@code HAIKU_55_T}) are told apart. Where exactly
+     * one recorded model has the id, that is the answer; where none does (or none is recorded) it is
+     * {@link #resolveEvaluationModel(String)}'s; where several do, the id cannot separate them, so it
+     * is that answer too, with a warning.
+     *
+     * @param modelId     the response's model id, or null
+     * @param batchModels the models the batch asked for; empty when not recorded
+     * @return the model to record
+     */
+    static EvaluationModel resolveEvaluationModel(String modelId, List<EvaluationModel> batchModels) {
+        if (modelId != null) {
+            List<EvaluationModel> matches = batchModels.stream()
+                    .filter(m -> m.getModelId() != null && modelId.contains(m.getModelId()))
+                    .distinct()
+                    .toList();
+            if (matches.size() == 1) {
+                return matches.get(0);
+            }
+            if (matches.size() > 1) {
+                EvaluationModel fallback = resolveEvaluationModel(modelId);
+                LOG.warn("Batch asked for {} which share model id {}: recording {}",
+                        matches, modelId, fallback);
+                return fallback;
+            }
+        }
+        return resolveEvaluationModel(modelId);
     }
 
     /**
