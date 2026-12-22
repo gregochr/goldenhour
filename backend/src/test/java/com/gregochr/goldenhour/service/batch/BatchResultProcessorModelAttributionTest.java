@@ -302,7 +302,10 @@ class BatchResultProcessorModelAttributionTest {
         when(succeeded.message()).thenReturn(message);
         when(message.model()).thenReturn(Model.of(modelId));
         when(message.stopReason()).thenReturn(Optional.ofNullable(stopReason));
-        when(message.content()).thenReturn(List.of(block));
+        // An adaptively thinking reply leads with a thinking block, so the text is not the first block.
+        ContentBlock thinking = mock(ContentBlock.class);
+        when(thinking.isText()).thenReturn(false);
+        when(message.content()).thenReturn(List.of(thinking, block));
         when(block.isText()).thenReturn(true);
         when(block.asText()).thenReturn(text);
         when(text.text()).thenReturn("{\"rating\":4}");

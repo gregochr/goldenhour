@@ -290,7 +290,7 @@ class EvaluationModelTest {
     }
 
     @Test
-    @DisplayName("the shared Haiku 5.5 id resolves to HAIKU_55, never the eval-only variant")
+    @DisplayName("the shared Haiku 5.5 id resolves to HAIKU_55, never the thinking variant")
     void fromModelId_sharedHaiku55Id_resolvesToThinkingOff() {
         assertThat(EvaluationModel.fromModelId("claude-haiku-5-5")).contains(EvaluationModel.HAIKU_55);
     }
