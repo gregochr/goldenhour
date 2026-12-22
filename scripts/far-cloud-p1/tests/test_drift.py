@@ -471,7 +471,12 @@ class Report(unittest.TestCase):
         self.assertEqual((len(settled), len(sunset)), (20, 40))
 
     def test_same_seed_same_report(self):
-        self.assertEqual(run(matters_world())[0], run(matters_world())[0])
+        first = run(matters_world())[0]
+        second = run(matters_world())[0]
+        self.assertEqual(first, second)
+        frows, disps = world(matters_world())
+        other = drift.render(frows, disps, 0, DRAWS, SEED + 1)[0]
+        self.assertNotEqual(first, other)
 
     def test_context_counts_stand_downs_too(self):
         specs = [dict(i=0, served=20, fresh=75, kind='SKIPPED_TRIAGED', detail=LOW)]
