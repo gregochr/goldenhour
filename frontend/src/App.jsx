@@ -1,8 +1,6 @@
 import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import SessionExpiryBanner from './components/SessionExpiryBanner.jsx';
-import AuroraBannerRoot from './components/AuroraBannerRoot.jsx';
-import NlcSightingBanner from './components/NlcSightingBanner.jsx';
 import PostcodePromptOverlay from './components/auth/PostcodePromptOverlay.jsx';
 import SubRegionSignInPrompt from './components/subregions/SubRegionSignInPrompt.jsx';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
@@ -26,9 +24,9 @@ import { useShellBridge } from './hooks/useShellBridge.js';
 import { useSessionBannerOffset } from './hooks/useSessionBannerOffset.js';
 import { setRewind } from './utils/rewind.js';
 import { clearForecastDetailCache } from './api/forecastApi.js';
-import RewindPill from './components/RewindPill.jsx';
 import AppFooter from './components/app/AppFooter.jsx';
-import BackendDownBanner from './components/app/BackendDownBanner.jsx';
+import AppBannerBlock from './components/app/AppBannerBlock.jsx';
+import { buildMapPane, buildOperationsPane } from './components/app/appPanes.jsx';
 import WindowFirstShell from './components/WindowFirstShell.jsx';
 import PlanErrorBoundary from './components/PlanErrorBoundary.jsx';
 import { WindowFirstBriefingProvider, useWindowFirstBriefing } from './context/WindowFirstBriefingContext.jsx';
@@ -39,15 +37,6 @@ import ChunkErrorBoundary from './components/shared/ChunkErrorBoundary.jsx';
 import SettingsDialogHost from './components/app/SettingsDialogHost.jsx';
 import { bootDialogHistory } from './utils/dialogHistory.js';
 import { takeMapRoute, consumeMapRoute } from './utils/mapRoute.js';
-import { loadMapChunk } from './utils/mapChunk.js';
-
-// Code-split the heavy subtrees so they stay out of the initial bundle: the Leaflet map stack and
-// the admin-only Manage view. They load on demand behind the Suspense boundaries. The map chunk is
-// PRELOADED on idle after first paint (`preloadMapChunk` in `useMapDateDomain`) for a reader with forecast data, so the
-// first open of the map view is instant; the pane itself mounts on that first open
-// (`docs/engineering/one-screen-plan.md` D10).
-const WindowFirstMapPane = lazy(loadMapChunk);
-const ManageView = lazy(() => import('./components/ManageView.jsx'));
 
 // Sign-in and the other auth pages, as ONE route chunk (`components/auth/AuthPages.jsx` re-exports all
 // five; five `lazy()` calls on one module fetch it once). A signed-in reader never loads it, except
@@ -80,15 +69,6 @@ function AuthSuspense({ children }) {
 }
 
 AuthSuspense.propTypes = { children: PropTypes.node.isRequired };
-
-/** Lightweight fallback shown while a lazily-loaded view chunk is fetched. */
-function ViewFallback() {
-  return (
-    <div className="flex justify-center py-16">
-      <p className="text-ink-2 animate-pulse">Loading…</p>
-    </div>
-  );
-}
 
 /**
  * Auth gate — renders {@link LoginPage} when no token is present,
@@ -277,10 +257,8 @@ function AppInner() {
     mapViewDoors, registerOpenMap,
   } = useShellBridge();
   const sessionSlotRef = useSessionBannerOffset(mapViewOpen);
-  const {
-    locations, loading: forecastsLoading, error: forecastsError, refresh,
-    loadOlderDay, olderDayLoading, loadedPastDays, emptyPastDays,
-  } = useForecasts();
+  const forecasts = useForecasts();
+  const { locations, loading: forecastsLoading, error: forecastsError, refresh } = forecasts;
   // Defer the long-lived health-status SSE stream until after first paint so it doesn't compete with
   // the critical forecast/briefing fetches during boot.
   const streamsReady = useAfterFirstPaint();
@@ -310,15 +288,13 @@ function AppInner() {
    * them can drop a request a newer move supersedes. A counter rather than the values themselves:
    * its readers depend on server-side state this component never sees. See the hook.
    */
+  const reader = useReaderSettings();
   const {
     homePlace, homeCoords, comingUpLastSeenDate, setComingUpLastSeenDate, postcodePromptDue,
     placesHintDue, dismissPlacesHint, settlePlacesHint,
     homeSettingsVersion, driveTimesVersion,
     startSettingsRead, homeSaved, driveTimesRecalculated,
-    // Threaded to the Map pane (map-mobile-sheet-plan.md M4) — unread by any UI until M5, which is
-    // why nothing here calls `saveTideMode` yet.
-    mapTideMode, saveTideMode,
-  } = useReaderSettings();
+  } = reader;
   const { showPostcodePrompt, handlePromptSaved, handlePromptNotNow } = usePostcodePrompt({
     postcodePromptDue, postcodePromptSuppressed, suppressPostcodePrompt, rewind, homeSaved, startSettingsRead,
   });
@@ -331,18 +307,18 @@ function AppInner() {
    */
   const todaysLight = useTodaysLight(homeSettingsVersion);
 
+  const dateDomain = useMapDateDomain({ locations, rewind, role, streamsReady });
   const {
-    selectDate, setServedDates, visibleLocations, allDates, hasForecastData, autoSelection, todayStr, tomorrowStr,
-    auroraNightStr, auroraTabOn, effectiveDate,
-  } = useMapDateDomain({ locations, rewind, role, streamsReady });
+    selectDate, setServedDates, visibleLocations, allDates, hasForecastData, todayStr, tomorrowStr, auroraNightStr,
+    mapOffered,
+  } = dateDomain;
 
-  const {
-    mapTabHandoff, locationSheetHandoff, mapFindPick, mapFindOpen, setMapFindOpen, openMapTabFromPlan,
-    openLocationSheet, openFindOnMap,
-  } = useMapHandoffs({ rewind, selectDate, visibleLocations, briefingScores, todayStr, tomorrowStr });
-  const { operations, handleAuroraViewOnMap, openOperations } = useBannerDoors({
+  const handoffs = useMapHandoffs({ rewind, selectDate, visibleLocations, briefingScores, todayStr, tomorrowStr });
+  const { locationSheetHandoff, setMapFindOpen, openMapTabFromPlan, openFindOnMap } = handoffs;
+  const bannerDoors = useBannerDoors({
     isAdmin, mapViewOpen, closeShellDialogs, mapViewDoors, auroraNightStr, openMapTabFromPlan,
   });
+  const { operations } = bannerDoors;
 
   return (
     // `app-safe` carries the viewport's safe-area insets as padding, so everything in normal flow below is inset
@@ -393,26 +369,15 @@ function AppInner() {
         >
           <SessionExpiryBanner />
         </div>
-        {/* Everything else up here is covered by the view, so it is inert while the view stands (the screen column is
-            made inert by the shell; this block and the footer sit outside it). */}
-        <div inert={mapViewOpen} data-testid="app-banner-block">
-        {isAdmin && rewind && <RewindPill rewind={rewind} />}
-        <div className="wf-banners max-w-4xl mx-auto px-4 mt-4">
-          {/* The banner's two doors, each WITHHELD when it would lead nowhere (the dead-control ban): the
-              Map tab when it is offered at all (a forecast, or a real alert - `auroraTabOn`), and
-              Operations for a SIMULATED alert, which has no map (`utils/auroraTab.js`), for an admin. */}
-          <AuroraBannerRoot
-            onViewOnMap={hasForecastData || auroraTabOn ? handleAuroraViewOnMap : undefined}
-            onOpenSimulated={isAdmin ? openOperations : undefined}
-          />
-          <div className="mt-2">
-            {/* Inert: the window-first Plan has no Map tab to switch to and no route to give it. */}
-            <NlcSightingBanner eligible={role === 'PRO_USER' || role === 'ADMIN'} />
-          </div>
-        </div>
-
-        {isDown && <BackendDownBanner />}
-        </div>
+        <AppBannerBlock
+          mapViewOpen={mapViewOpen}
+          mapOffered={mapOffered}
+          isAdmin={isAdmin}
+          role={role}
+          rewind={rewind}
+          isDown={isDown}
+          doors={bannerDoors}
+        />
       </div>
 
       <main className="px-4 pt-0 pb-6 sm:pt-6">
@@ -481,52 +446,21 @@ function AppInner() {
               locationSheetHandoff={locationSheetHandoff}
               // Find's Map picks (a place or a region), and Find's open state for the Map's menus. Withheld
               // with the Map door, under the same rule: a pick onto no map is a control that does nothing.
-              onFindOnMap={hasForecastData || auroraTabOn ? openFindOnMap : undefined}
+              onFindOnMap={mapOffered ? openFindOnMap : undefined}
               onFindOpenChange={setMapFindOpen}
               // Withheld when there is nothing to map, which is the same rule the Operations tab
               // follows and §6's ban on controls that open nothing. `hasForecastData` is false
               // whenever `GET /api/forecast` returned no rows for a visible location, and a Map tab
               // onto no data would be a tab onto a blank. (`allDates` can be empty while this is
               // true — a hides-only forecast — and then the pane draws chips and no window.)
-              mapPane={hasForecastData || auroraTabOn ? (
-                <Suspense fallback={<ViewFallback />}>
-                  <WindowFirstMapPane
-                    locations={visibleLocations}
-                    dates={allDates}
-                    selectedDate={effectiveDate}
-                    onSelectDate={selectDate}
-                    // Without this the pane's event type is whatever it derived at mount — and
-                    // because this pane is never unmounted, opening the map at dawn and returning
-                    // after sunset would still show the morning's event.
-                    autoEventType={autoSelection?.eventType ?? null}
-                    handoff={mapTabHandoff}
-                    findPick={mapFindPick}
-                    findOpen={mapFindOpen}
-                    briefingScores={briefingScores}
-                    // The Map tab's older-day fetch (outcome-rating-plan.md §2 #2): `useForecasts` owns
-                    // the fetch and merges the day into `locations`, so `allDates` above widens by itself.
-                    onLoadOlderDay={loadOlderDay}
-                    olderDayLoading={olderDayLoading}
-                    loadedPastDays={loadedPastDays}
-                    emptyPastDays={emptyPastDays}
-                    seasonalFeatures={seasonalFeatures}
-                    homeCoords={homeCoords}
-                    mapTideMode={mapTideMode}
-                    saveTideMode={saveTideMode}
-                    onOpenSettings={openHomeSettings}
-                    onOpenLocationSheet={openLocationSheet}
-                  />
-                </Suspense>
-              ) : null}
+              mapPane={mapOffered ? buildMapPane({
+                dateDomain, handoffs, forecasts, reader, briefingScores, seasonalFeatures, onOpenSettings: openHomeSettings,
+              }) : null}
               // The admin gate, in full. The shell takes no role, no `isAdmin` boolean and no prop shaped like one: it
               // draws the ☰ menu's Operations row and the view only for a pane it was handed, so withholding the pane
               // (and the opener) withholds both. The role stays here, where it already lives, and nothing role-derived
               // crosses this boundary (plan §5c).
-              operationsPane={isAdmin ? (
-                <Suspense fallback={<ViewFallback />}>
-                  <ManageView onComplete={refresh} />
-                </Suspense>
-              ) : null}
+              operationsPane={isAdmin ? buildOperationsPane({ forecasts }) : null}
               operationsOpen={operations.isOpen}
               onOpenOperations={isAdmin ? () => operations.open() : undefined}
               onCloseOperations={operations.close}

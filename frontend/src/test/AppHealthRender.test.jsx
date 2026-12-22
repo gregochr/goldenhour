@@ -268,3 +268,42 @@ describe('App — the backend-down banner sits inside the inert banner block (sh
     expect(screen.getByTestId('backend-down-banner').closest('[data-testid="app-banner-block"]')).not.toBeNull();
   });
 });
+
+describe('App — the banner block\'s children keep their order (shell-app-split-plan.md A9 characterisation)', () => {
+  const RESOLVES = [
+    [fetchForecasts, []], [fetchLocations, []], [getAllEvaluationScores, []], [fetchTravelDayRanges, []],
+    [getDailyBriefing, null], [getAuroraStatus, null], [getNlcSighting, null], [getAstroConditions, null],
+    [getTodaysLight, null], [getSettings, SETTINGS], [getReach, { reach: [] }],
+    [getAlmanac, { entries: [], bands: null }],
+  ];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    RESOLVES.forEach(([mock, value]) => mock.mockResolvedValue(value));
+    Object.keys(streams).forEach((k) => delete streams[k]);
+    localStorage.setItem('goldenhour_token', 'test-token');
+    localStorage.setItem('goldenhour_role', 'ADMIN');
+    vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockReturnValue(ctx());
+  });
+
+  afterEach(async () => {
+    const { setRewind } = await import('../utils/rewind.js');
+    act(() => setRewind(null));
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it('lists the rewind pill, then the banners box, then the backend-down notice, for an admin rewound with the backend down', async () => {
+    const { setRewind } = await import('../utils/rewind.js');
+    act(() => setRewind('2026-10-04T04:58:00Z'));
+    render(<App />);
+    await screen.findByTestId('shell-stub');
+    await waitFor(() => expect(streams['/api/status/stream']).toBeDefined());
+    await tick('DOWN');
+
+    const order = Array.from(screen.getByTestId('app-banner-block').children)
+      .map((child) => child.dataset.testid ?? child.className);
+
+    expect(order).toEqual(['rewind-pill', 'wf-banners max-w-4xl mx-auto px-4 mt-4', 'backend-down-banner']);
+  });
+});
