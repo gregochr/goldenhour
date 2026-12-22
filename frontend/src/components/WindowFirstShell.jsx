@@ -1211,13 +1211,18 @@ export default function WindowFirstShell({
     () => mapFindWindowsOf(heatStripCards, forecastDates),
     [heatStripCards, forecastDates],
   );
+  /** A Find pick on the map view: a press on the map, so it overtakes a waiting Ask pick, then goes to the pane. */
+  const findOnMap = (pick) => {
+    overtake();
+    onFindOnMap?.(pick);
+  };
   /**
    * A place picked in Find, by context. The screen: the next-days sheet, as ever. The map view: fly there and open
    * its callout, through the Map pane's own channel.
    */
   const pickFindLocation = (spot) => {
     if (mapOpen) {
-      onFindOnMap?.({ kind: 'location', id: spot.id ?? null, name: spot.name });
+      findOnMap({ kind: 'location', id: spot.id ?? null, name: spot.name });
       return;
     }
     sheetFromFindRef.current = true;
@@ -1236,7 +1241,7 @@ export default function WindowFirstShell({
    */
   const pickFindRegion = (region) => {
     if (mapOpen) {
-      onFindOnMap?.({ kind: 'region', name: region.name });
+      findOnMap({ kind: 'region', name: region.name });
       return;
     }
     openSheetLayer(null);
@@ -1249,7 +1254,7 @@ export default function WindowFirstShell({
    */
   const pickFindArea = (area) => {
     if (mapOpen) {
-      onFindOnMap?.({ kind: 'area', id: area.id, name: area.name, ids: area.locationIds });
+      findOnMap({ kind: 'area', id: area.id, name: area.name, ids: area.locationIds });
       return;
     }
     areaFromFindRef.current = true;
