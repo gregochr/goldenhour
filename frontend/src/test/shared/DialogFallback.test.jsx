@@ -89,4 +89,57 @@ describe('DialogFallback', () => {
 
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it('with portal set it is drawn under <body>, outside its parent', () => {
+    const { container } = render(<DialogFallback label="Loading" onClose={vi.fn()} portal />);
+
+    expect(container).toBeEmptyDOMElement();
+    expect(screen.getByRole('dialog', { name: 'Loading' }).parentElement).toBe(document.body);
+  });
+});
+
+describe('DialogFallback restoreFocus, as the stand-in goes', () => {
+  /** An opener beside the stand-in; `open` mounts the stand-in, `other` a second modal that outlives it. */
+  const tree = ({ open, restoreFocus, other = false }) => (
+    <>
+      <button type="button">Opener</button>
+      <button type="button">Elsewhere</button>
+      {open && <DialogFallback label="Loading" onClose={vi.fn()} restoreFocus={restoreFocus} />}
+      {other && <div role="dialog" aria-modal="true" aria-label="Real" />}
+    </>
+  );
+  const opener = () => screen.getByRole('button', { name: 'Opener' });
+
+  it('focuses what it names when focus is nowhere, with the latest function', () => {
+    const stale = vi.fn(() => null);
+    const latest = vi.fn(() => opener());
+    const { rerender } = render(tree({ open: true, restoreFocus: stale }));
+    rerender(tree({ open: true, restoreFocus: latest }));
+
+    rerender(tree({ open: false }));
+
+    expect(document.activeElement).toBe(opener());
+    expect(stale).not.toHaveBeenCalled();
+    expect(latest).toHaveBeenCalledOnce();
+  });
+
+  it('⚠️ leaves a reader who is somewhere else where they are', () => {
+    const restoreFocus = vi.fn(() => opener());
+    const { rerender } = render(tree({ open: true, restoreFocus }));
+    screen.getByRole('button', { name: 'Elsewhere' }).focus();
+
+    rerender(tree({ open: false, restoreFocus }));
+
+    expect(restoreFocus).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Elsewhere' }));
+  });
+
+  it('⚠️ does nothing when a modal dialog has taken its place', () => {
+    const restoreFocus = vi.fn(() => opener());
+    const { rerender } = render(tree({ open: true, restoreFocus }));
+
+    rerender(tree({ open: false, restoreFocus, other: true }));
+
+    expect(restoreFocus).not.toHaveBeenCalled();
+  });
 });

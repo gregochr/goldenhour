@@ -6,7 +6,7 @@
 |---|---|---|---|
 | **A. Stopgap** (one PR) | A place whose rating was carried forward is never named as a pick when a place within 5 km stands down on low cloud | none | the star stays; it is no longer a numbered pick or a Best |
 | **B. Capture** (one PR) | Store the triage inputs on every disposition | none | nothing |
-| **C. Measurement** | Pre-registered; the owner runs it once its gates are met (day 10 of B's data at the earliest) | none | nothing |
+| **C. Measurement** | Pre-registered; **script built** (`scripts/far-cloud-p1/drift.py`, `export_dispositions.sql`); the owner runs it once its gates are met (day 10 of B's data at the earliest) | none | nothing |
 | **D. Trigger** | Named only; a separate reviewed plan if C says so | some | — |
 
 A and B are independent and can merge in either order. C needs B to be live. D needs C's verdict. A is removed or
@@ -193,7 +193,7 @@ Store the triage inputs on the disposition row of every candidate that was triag
 
 **When it runs.** On the first day both gates below are met, and never before the 10th distinct date of B's data.
 Day 1 is the first date with a non-null cone in `forecast_run_disposition`. The stopping rule is fixed here, so
-there is no peeking. If the gates are not met by day 28 (inside retention), the verdict is INCONCLUSIVE (counts).
+there is no peeking. "Both gates" is read as every count gate: population, steady and drifted (`drift.py`'s `stopping_state`). If the gates are not met by day 28 (inside retention), the verdict is INCONCLUSIVE (counts).
 It may be rerun once, from a fresh export on day 42, with the earlier export kept and joined. No other rerun.
 
 **Data.** Two read-only exports, taken the same day:

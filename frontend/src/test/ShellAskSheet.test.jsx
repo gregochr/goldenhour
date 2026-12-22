@@ -40,7 +40,7 @@ function draw({
   );
 }
 
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.resetAllMocks(); });
 
 describe('ShellAskSheet', () => {
   it.each([
@@ -64,9 +64,25 @@ describe('ShellAskSheet', () => {
     });
   });
 
-  it('draws nothing while the chunk is on the way', () => {
+  it('stands in as the dialog, outside the page, while the chunk is on the way, and Escape cancels', () => {
     const { container } = draw({ mode: 'wait' });
     expect(container).toBeEmptyDOMElement();
+    expect(screen.getByRole('dialog', { name: 'Ask PhotoCast' })).toBe(screen.getByTestId('ask-sheet-fallback'));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(closeAskSheet).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives focus back where the shell says when the stand-in goes and leaves it nowhere', () => {
+    const door = document.body.appendChild(document.createElement('button'));
+    askRestoreFallback.mockReturnValue(door);
+    draw({ mode: 'wait' }).unmount();
+    expect(document.activeElement).toBe(door);
+    door.remove();
+  });
+
+  it('leaves no stand-in once the sheet is closed', () => {
+    draw({ mode: 'wait', askSheetShown: false, askSheetLoaded: true });
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('says so over the page when the chunk fails, registers no Back layer of its own, and closes', () => {

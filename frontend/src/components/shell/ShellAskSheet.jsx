@@ -1,6 +1,8 @@
 import React, { Suspense } from 'react';
 import PropTypes from 'prop-types';
 import ChunkErrorBoundary from '../shared/ChunkErrorBoundary.jsx';
+import DialogFallback from '../shared/DialogFallback.jsx';
+import { ASK_SHEET_LABEL } from '../ask/askIds.js';
 import { askContentPropType } from './shellAskPropTypes.js';
 import { AskSheet } from './shellChunks.js';
 
@@ -24,10 +26,21 @@ export default function ShellAskSheet({
     <>
       {/* The sheet's chunk is fetched the first time it opens; after that it stays mounted (closed) for as
           long as an entry exists, as it always has, so closing restores focus through the same instance.
-          Its fallback is null: the sheet is an overlay, so nothing in the page moves while it loads. */}
+          Its fallback is a stand-in dialog (`DialogFallback`), portalled past the inert app, only while the sheet is
+          open: the latch keeps this mounted, closed, afterwards. */}
       {askEntry !== null && (askSheetShown || askSheetLoaded) && (
         <ChunkErrorBoundary variant="overlay" label="Ask PhotoCast" open={askSheetShown} onClose={closeAskSheet} backLayer={false}>
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={askSheetShown ? (
+            <DialogFallback
+              portal
+              label={ASK_SHEET_LABEL}
+              data-testid="ask-sheet-fallback"
+              onClose={closeAskSheet}
+              restoreFocus={askRestoreFallback}
+            />
+          ) : null}
+        >
           <AskSheet
             open={askSheetShown}
             onClose={closeAskSheet}

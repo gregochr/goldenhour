@@ -948,6 +948,14 @@ export default function WindowFirstShell({
     [askRestoreFallback, screenFocusNode],
   );
   /**
+   * The area sheet's focus-return address: the Find button, the door a Find pick came through; otherwise null, so
+   * {@code useDialogFocus}'s own restore stands. Read at CLOSE time.
+   */
+  const areaSheetFallback = () => {
+    const find = shellRef.current?.querySelector('[data-testid="window-first-search"]');
+    return areaFromFindRef.current && find?.isConnected ? find : null;
+  };
+  /**
    * "Open in Plan ›" on a pick's "Plan this" view (F5, plan §2.8): the Plan tab, the pick's own location
    * sheet, opened AT the pick's window.
    *
@@ -1835,7 +1843,17 @@ export default function WindowFirstShell({
           pick), so it is inert and withholds Escape while that sheet stands. Focus goes back to the Find button, the
           door the reader came through. */}
       {areaSheet && (
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={(
+            <DialogFallback
+              label={areaSheet.name}
+              data-testid="area-sheet-fallback"
+              stacked={sheetSpot != null || guideModal}
+              onClose={() => setAreaSheet(null)}
+              restoreFocus={areaSheetFallback}
+            />
+          )}
+        >
           <AreaSheet
             key={areaSheet.id}
             area={areaSheet}
@@ -1845,10 +1863,7 @@ export default function WindowFirstShell({
             reachById={effectiveReachById}
             allowedLocationIds={allowedLocationIds}
             stacked={sheetSpot != null || guideModal}
-            restoreFocusFallback={() => {
-              const find = shellRef.current?.querySelector('[data-testid="window-first-search"]');
-              return areaFromFindRef.current && find?.isConnected ? find : null;
-            }}
+            restoreFocusFallback={areaSheetFallback}
             onClose={() => setAreaSheet(null)}
             onOpenSpot={(spot) => openSheetLayer({ spot })}
             onShowOnMap={onOpenMapTab ? showAreaOnMap : null}
@@ -1861,7 +1876,17 @@ export default function WindowFirstShell({
           once per mount, and reusing the instance would carry one location's open rows onto
           another's. */}
       {sheetSpot && (
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={(
+            <DialogFallback
+              label={sheetSpot.name}
+              data-testid="location-sheet-fallback"
+              stacked={searchSeed != null || guideModal}
+              onClose={() => openSheetLayer(null)}
+              restoreFocus={askSheetFallback}
+            />
+          )}
+        >
           <LocationFourDaySheet
             key={sheetSpot.id ?? sheetSpot.name}
             spot={sheetSpot}
