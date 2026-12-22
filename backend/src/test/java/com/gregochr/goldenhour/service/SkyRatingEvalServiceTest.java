@@ -348,11 +348,12 @@ class SkyRatingEvalServiceTest {
     void executeRunTakesTheModelFromTheRunRow() {
         SkyRatingEvalRunEntity run = runningRun();
         run.setModel(EvaluationModel.HAIKU_55_T);
+        TokenUsage usage = new TokenUsage(3_800, 180, 0, 0);
         when(runRepository.findById(run.getId())).thenReturn(Optional.of(run));
         when(evaluationService.evaluateWithDetails(any(AtmosphericData.class),
                 eq(EvaluationModel.HAIKU_55_T), isNull())).thenReturn(new EvaluationDetail(
                         new SunsetEvaluation(3, 55, 60, "A controlled summary."),
-                        "prompt", "raw", 250L, new TokenUsage(3_800, 180, 0, 0)));
+                        "prompt", "raw", 250L, usage));
 
         service().executeRun(run.getId());
 
@@ -360,7 +361,7 @@ class SkyRatingEvalServiceTest {
         verify(evaluationService, times(calls)).evaluateWithDetails(any(AtmosphericData.class),
                 eq(EvaluationModel.HAIKU_55_T), isNull());
         verify(costCalculator, times(calls)).calculateCostMicroDollars(
-                eq(EvaluationModel.HAIKU_55_T), any(), eq(false));
+                eq(EvaluationModel.HAIKU_55_T), eq(usage), eq(false));
     }
 
     @Test
