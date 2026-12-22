@@ -11,3 +11,6 @@ pending then fired inside the next test. It now waits for the sheet to hold focu
 
 The test that Ask stays shut over a dialog the Plan screen does not own passed even with that refusal deleted, because
 the lazy sheet could never have appeared by the time it looked. It and its neighbours now load the sheet first.
+
+The heat canvas tests had the same latent fault as the settings dialog's: a block that fakes `setTimeout` could leave
+`requestAnimationFrame` dead for the tests after it. It now runs any pending frame before restoring the real timers.
