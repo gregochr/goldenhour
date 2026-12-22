@@ -24,7 +24,8 @@ Judges a replay of stored Far-Term (Haiku, T+2/T+3) sky prompts on `HAIKU_55_T` 
    ```
 3. **Replay** with `PromptReplayHarnessTest` (`REPLAY_PROMPTS_DIR`, `REPLAY_MODELS=HAIKU_55_T,HAIKU,SONNET_55`,
    `REPLAY_N=1`). It spends real money; its Javadoc has the confirmation and resume settings.
-4. **Judge**: `python3 -I analyse.py --runs runs.csv --manifest manifest.csv > report.md`.
+4. **Judge**, from the folder holding the data files (a path outside the working directory is refused):
+   `python3 -I <this folder>/analyse.py --runs runs.csv --manifest manifest.csv > report.md`.
    Exit 0 pass, 1 fail, 2 bad or incomplete input (no verdict).
 
 Tests (not run by CI, like `scripts/far-cloud-p1`): `python3 -I test_analyse.py -v`.
@@ -42,9 +43,11 @@ Judges `HAIKU_55_T`, run twice, against a fresh `SONNET_55` run on stored T+0/T+
 plan's Phase 3 bars (`docs/engineering/far-term-haiku-55-thinking-plan.md`), except the Sky Eval band bar,
 which is judged elsewhere.
 
-`python3 -I analyse_near_term.py --haiku-runs haiku.csv --sonnet-runs sonnet.csv --manifest manifest.csv > report.md`
+Run it from the folder holding the data files (a path outside the working directory is refused):
 
-- `haiku.csv` holds only `HAIKU_55_T`, attempts 1 and 2 for every prompt; `sonnet.csv` only `SONNET_55`,
+`python3 -I <this folder>/analyse_near_term.py --haiku-runs haiku-runs.csv --sonnet-runs sonnet-runs.csv --manifest manifest.csv > report.md`
+
+- `haiku-runs.csv` holds only `HAIKU_55_T`, attempts 1 and 2 for every prompt; `sonnet-runs.csv` only `SONNET_55`,
   attempt 1. The manifest has the Phase 0 columns, with `stored_sky_rating` (production's earlier Sonnet
   answer) filled on every row.
 - Each attempt is judged separately and a bar passes only if both do. Comparisons use prompts usable in all

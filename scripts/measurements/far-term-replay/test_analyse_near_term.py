@@ -2,6 +2,7 @@ import contextlib
 import csv
 import importlib.util
 import io
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -139,20 +140,47 @@ class CommandTest(unittest.TestCase):
         return [[k, k, 55.0, -2.0, 55.0, -2.0, "2026-12-05", "SUNSET", "2026-12-04 21", 1, 10, 20, 30, s, "False"]
                 for k, s in zip((1, 2), stored)]
 
-    def run_main(self, haiku, sonnet, manifest=None):
-        directory = tempfile.TemporaryDirectory()
-        self.addCleanup(directory.cleanup)
+    NAMES = ("haiku.csv", "sonnet.csv", "manifest.csv")
+
+    def write(self, folder, haiku, sonnet, manifest=None):
         files = (("haiku.csv", self.HEADER, haiku), ("sonnet.csv", self.HEADER, sonnet),
                  ("manifest.csv", analyse.MANIFEST_COLUMNS, manifest or self.manifest()))
-        paths = []
         for name, head, body in files:
-            paths.append(str(Path(directory.name, name)))
-            with open(paths[-1], "w", newline="") as handle:
+            with open(Path(folder, name), "w", newline="") as handle:
                 csv.writer(handle).writerows([head, *body])
+
+    @staticmethod
+    def call(paths):
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             code = near.main(["--haiku-runs", paths[0], "--sonnet-runs", paths[1], "--manifest", paths[2]])
         return code, out.getvalue(), err.getvalue()
+
+    def run_main(self, haiku, sonnet, manifest=None):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.write(directory.name, haiku, sonnet, manifest)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(directory.name)
+        return self.call(self.NAMES)
+
+    def test_a_file_outside_the_working_directory_gives_exit_two(self):
+        with tempfile.TemporaryDirectory() as root:
+            here = Path(root, "here")
+            here.mkdir()
+            for folder in (root, here):
+                self.write(folder, self.haiku(), self.sonnet())
+            self.addCleanup(os.chdir, os.getcwd())
+            os.chdir(here)
+            self.assertEqual(0, self.call(self.NAMES)[0])
+            for position, name in enumerate(self.NAMES):
+                for outside in (str(Path(root, name)), f"../{name}"):
+                    paths = list(self.NAMES)
+                    paths[position] = outside
+                    code, out, err = self.call(paths)
+                    self.assertEqual((2, ""), (code, out))
+                    self.assertIn("outside the working directory", err)
+                    self.assertEqual(1, len(err.splitlines()))
 
     def test_pass_exits_zero_and_reports_stored_against_fresh(self):
         code, out, _ = self.run_main(self.haiku(), self.sonnet())

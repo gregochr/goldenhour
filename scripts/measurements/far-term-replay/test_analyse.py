@@ -2,6 +2,7 @@ import contextlib
 import csv
 import importlib.util
 import io
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -124,23 +125,77 @@ class TwinTest(unittest.TestCase):
         self.assertFalse(analyse.is_twin(prompt(1), prompt(2, days=3)))
 
 
+@contextlib.contextmanager
+def working_directory(path):
+    old = os.getcwd()
+    os.chdir(path)
+    try:
+        yield
+    finally:
+        os.chdir(old)
+
+
+class SafePathTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = os.path.realpath(directory.name)
+        self.inside = os.path.join(self.root, "inside")
+        os.mkdir(self.inside)
+        self.outside = os.path.join(self.root, "outside.csv")
+        Path(self.outside).write_text("a\n1\n")
+        Path(self.inside, "data.csv").write_text("a\n2\n")
+
+    def assert_refused(self, path):
+        with self.assertRaisesRegex(analyse.BadInput, "outside the working directory"):
+            analyse.read_csv(path, ("a",))
+
+    def test_relative_and_absolute_paths_inside_are_read(self):
+        with working_directory(self.inside):
+            for path in ("data.csv", os.path.join(self.inside, "data.csv")):
+                self.assertEqual([{"a": "2"}], analyse.read_csv(path, ("a",)))
+
+    def test_absolute_path_and_dot_dot_escape_are_refused(self):
+        with working_directory(self.inside):
+            self.assert_refused(self.outside)
+            self.assert_refused("../outside.csv")
+
+    def test_symlink_pointing_outside_is_refused(self):
+        os.symlink(self.outside, os.path.join(self.inside, "link.csv"))
+        with working_directory(self.inside):
+            self.assert_refused("link.csv")
+
+    def test_sibling_sharing_the_name_prefix_is_refused(self):
+        os.mkdir(self.inside + "-more")
+        Path(self.inside + "-more", "data.csv").write_text("a\n3\n")
+        with working_directory(self.inside):
+            self.assert_refused("../inside-more/data.csv")
+
+
 class CommandTest(unittest.TestCase):
     MANIFEST = [[k, k, 55.0, -2.0, 55.0, -2.0, "2026-12-01", "SUNSET", "2026-11-29 03", 2, 10, 20, 30, "", "False"]
                 for k in (1, 2)]
 
+    @staticmethod
+    def write(folder, rows, manifest):
+        header = ["label", "model", "attempt", "rating", "fiery", "golden", "failure", "summary",
+                  "system_prompt", "mode", "batch_id", "input_tokens", "output_tokens"]
+        for name, head, body in (("runs.csv", header, rows), ("manifest.csv", analyse.MANIFEST_COLUMNS, manifest)):
+            with open(folder / name, "w", newline="") as handle:
+                csv.writer(handle).writerows([head, *body])
+
     def run_main(self, rows, manifest=None):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        paths = [Path(directory.name, "runs.csv"), Path(directory.name, "manifest.csv")]
-        header = ["label", "model", "attempt", "rating", "fiery", "golden", "failure", "summary",
-                  "system_prompt", "mode", "batch_id", "input_tokens", "output_tokens"]
-        for path, head, body in ((paths[0], header, rows),
-                                 (paths[1], analyse.MANIFEST_COLUMNS, manifest or self.MANIFEST)):
-            with open(path, "w", newline="") as handle:
-                csv.writer(handle).writerows([head, *body])
+        self.write(Path(directory.name), rows, manifest or self.MANIFEST)
+        with working_directory(directory.name):
+            return self.call("runs.csv", "manifest.csv")
+
+    @staticmethod
+    def call(runs, manifest):
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = analyse.main(["--runs", str(paths[0]), "--manifest", str(paths[1])])
+            code = analyse.main(["--runs", runs, "--manifest", manifest])
         return code, out.getvalue(), err.getvalue()
 
     @staticmethod
@@ -161,6 +216,21 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(1, code)
         self.assertIn("| 2 | 1, 2 | 1, 2 | 3, 5 |", out)
         self.assertTrue(out.rstrip().endswith("## Verdict: FAIL"))
+
+    def test_a_file_outside_the_working_directory_gives_exit_two(self):
+        with tempfile.TemporaryDirectory() as root:
+            here = Path(root, "here")
+            here.mkdir()
+            runs = [self.row(k, m, rating=5 if (k, m) == (2, I) else 3) for k in (1, 2) for m in (C, I, Y)]
+            for folder in (Path(root), here):
+                self.write(folder, runs, self.MANIFEST)
+            with working_directory(here):
+                self.assertEqual(0, self.call("runs.csv", "manifest.csv")[0])
+                for arguments in ((str(Path(root, "runs.csv")), "manifest.csv"), ("runs.csv", "../manifest.csv")):
+                    code, out, err = self.call(*arguments)
+                    self.assertEqual((2, ""), (code, out))
+                    self.assertIn("outside the working directory", err)
+                    self.assertEqual(1, len(err.splitlines()))
 
     def test_null_rating_and_failure_are_reported_separately(self):
         rows = self.rows(rating="", failure="BatchErrored: boom: x")

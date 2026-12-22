@@ -7,6 +7,7 @@ Exit 0 = pass, 1 = fail, 2 = bad or incomplete input (no verdict). See README.md
 import argparse
 import csv
 import math
+import os
 import sys
 from collections import Counter, defaultdict
 
@@ -25,7 +26,17 @@ class BadInput(Exception):
     """Input that allows no verdict."""
 
 
+def safe_path(p, base=None):
+    """Resolves p and requires it to be the working directory or under it; otherwise it is bad input."""
+    root = os.path.realpath(base or os.getcwd())
+    full = os.path.realpath(os.path.join(root, p))
+    if full != root and not full.startswith(root + os.sep):
+        raise BadInput(f"{p} is outside the working directory {root}; run from a directory that holds it")
+    return full
+
+
 def read_csv(path, required):
+    path = safe_path(path)
     csv.field_size_limit(10_000_000)
     with open(path, newline="", encoding="utf-8") as handle:
         reader = csv.DictReader(handle)
