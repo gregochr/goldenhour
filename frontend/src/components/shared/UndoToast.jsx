@@ -20,6 +20,10 @@ import CloseButton from '../shared/CloseButton.jsx';
  *       target may be a function ({@code utils/focusReturn.js}), resolved at that moment, for a control that moves.</li>
  * </ul>
  *
+ * <p><b>Width on a phone.</b> It is centred with {@code left: 50%}, so an auto width shrinks to fit the RIGHT HALF of
+ * the screen only and a short sentence wraps. {@code w-max} sizes it to its sentence instead, still capped at the
+ * viewport less 2rem; the buttons never shrink, so a long name wraps in the sentence. Desktop and tablet are unchanged.
+ *
  * @param {object} props
  * @param {?{id: number, message: string, onUndo: ?function, returnTo: ?(Element|function)}} props.toast what to show, or null
  * @param {function(): void} props.onDismiss closes it
@@ -58,7 +62,7 @@ export default function UndoToast({ toast, onDismiss, onPause, onResume }) {
     // The wrapper only listens, so the pause is the same for a mouse and a keyboard reader.
     <div
       className={`fixed left-1/2 z-[10001] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-lg border border-line bg-chip px-4 py-2 text-sm text-ink shadow-lg ${
-        isMobile ? 'bottom-[max(1.5rem,var(--safe-b))]' : 'bottom-6'
+        isMobile ? 'w-max bottom-[max(1.5rem,var(--safe-b))]' : 'bottom-6'
       } ${toast ? '' : 'pointer-events-none opacity-0'}`}
       data-testid={toast ? 'undo-toast' : 'undo-toast-idle'}
       onMouseEnter={() => sync('hover', true)}
@@ -70,7 +74,7 @@ export default function UndoToast({ toast, onDismiss, onPause, onResume }) {
       {toast?.onUndo && (
         <button
           type="button"
-          className="rounded-md border border-edge bg-transparent px-3 py-1 text-xs text-ink hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus font-semibold"
+          className="shrink-0 whitespace-nowrap rounded-md border border-edge bg-transparent px-3 py-1 text-xs text-ink hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus font-semibold"
           data-testid="undo-toast-undo"
           onClick={() => closeAndReturn(toast.onUndo)}
         >
