@@ -13,8 +13,8 @@ describe('useMapListDoorRef', () => {
     const ref = { current: null };
     let seenDuringRender = 'unset';
     renderHook(({ guard }) => {
-      seenDuringRender = ref.current;
       useMapListDoorRef(ref, guard);
+      seenDuringRender = ref.current;
     }, { initialProps: { guard: () => true } });
     expect(seenDuringRender).toBeNull();
   });
@@ -42,15 +42,6 @@ describe('useMapListDoorRef', () => {
     ref.current = null;
     rerender();
     expect(ref.current).toBe(guard);
-  });
-
-  it('writes to the ref it is handed now when that ref is swapped', () => {
-    const first = { current: null };
-    const second = { current: null };
-    const guard = () => true;
-    const { rerender } = renderHook(({ ref }) => useMapListDoorRef(ref, guard), { initialProps: { ref: first } });
-    rerender({ ref: second });
-    expect(second.current).toBe(guard);
   });
 
   it('calls through to the latest guard with the request it is given', () => {

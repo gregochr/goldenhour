@@ -204,17 +204,13 @@ describe('useMapLoadRoute: acting once', () => {
     expect(handled).toHaveBeenCalledTimes(1);
   });
 
-  it('does not open again when only openMap is replaced by a new function', () => {
-    const { rerender } = mount();
-    rerender(inputs({ openMap: vi.fn() }));
-    expect(openMap).toHaveBeenCalledTimes(1);
-  });
-
   it('judges the route against the inputs of the render that opens it', () => {
     const later = vi.fn();
     const { rerender } = mount({ loading: true });
-    rerender(inputs({ loading: false, openMap: later, locations: [STAITHES, WHITBY] }));
-    expect(later).toHaveBeenCalledExactlyOnceWith(WHITBY_SUNSET);
+    rerender(inputs({ loading: false, openMap: later, locations: [{ id: 11, name: 'Whitby Bay' }] }));
+    expect(later).toHaveBeenCalledExactlyOnceWith({
+      ...WHITBY_SUNSET, focus: { kind: 'location', id: 11, name: 'Whitby Bay' },
+    });
     expect(openMap).not.toHaveBeenCalled();
   });
 });

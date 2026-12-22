@@ -40,7 +40,7 @@ export default function useMapLoadRoute({
     const place = win && locationId != null && Array.isArray(locations)
       ? locations.find((l) => l?.id === locationId) : null;
     const note = loadRouteNote(status, eventType);
-    // Responding to an address that arrives from OUTSIDE this component is the effect's whole purpose, once.
+    // Responding to an address that arrives from OUTSIDE the shell is the effect's whole purpose, once.
     // A night's address names the night, not a place: the aurora door and the astro night door reopen it.
     const focus = loadRouteFocus(win, place);
     openMap({
