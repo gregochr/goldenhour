@@ -126,6 +126,7 @@ vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <di
 vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
 vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
 
+import AskOrderHost from './askOrderHost.jsx';
 import MapView from '../components/MapView.jsx';
 import { AskPlaceSlotContext, createCoverStore } from '../context/AskPlaceSlotContext.jsx';
 import { getAstroAvailableDates } from '../api/astroApi.js';
@@ -1258,6 +1259,19 @@ describe('a door and a waiting Ask choice: whichever the reader pressed later wi
   const NIGHT = { date: TODAY, eventType: 'ASTRO', nonce: 1 };
   const pill = () => screen.getByTestId('wf-win-pill');
 
+  /** The map under {@link AskOrderHost}: `latest` is the newest Ask choice nonce issued by then. */
+  const ordered = ({ latest = 0, ...over }) => (
+    <AskOrderHost planHandoff={over.planHandoff ?? null} latest={latest}>
+      <MapView {...baseProps(over)} />
+    </AskOrderHost>
+  );
+  const renderOrdered = async (over) => {
+    await act(async () => { view = render(ordered(over)); });
+  };
+  const rerenderOrdered = async (over) => {
+    await act(async () => { view.rerender(ordered(over)); });
+  };
+
   afterEach(() => {
     getAstroAvailableDates.mockReset();
     getAstroAvailableDates.mockResolvedValue([]);
@@ -1273,28 +1287,51 @@ describe('a door and a waiting Ask choice: whichever the reader pressed later wi
   }
 
   it('first mount with both: the door’s window', async () => {
-    await renderTab({ planHandoff: SUNRISE_DOOR, askWindow: CHOICE, askLatestNonce: 1 });
+    await renderOrdered({ planHandoff: SUNRISE_DOOR, askWindow: CHOICE, latest: 1 });
 
     expect(pill()).toHaveTextContent(/sunrise/i);
   });
 
   it('a choice waiting on a hidden map, then a door, then shown: the door’s window', async () => {
-    await renderTab({ paneVisible: false });
-    await rerenderTab({ paneVisible: false, askWindow: CHOICE, askLatestNonce: 1 });
-    await rerenderTab({
-      paneVisible: false, askWindow: CHOICE, askLatestNonce: 1, planHandoff: SUNRISE_DOOR,
+    await renderOrdered({ paneVisible: false });
+    await rerenderOrdered({ paneVisible: false, askWindow: CHOICE, latest: 1 });
+    await rerenderOrdered({
+      paneVisible: false, askWindow: CHOICE, latest: 1, planHandoff: SUNRISE_DOOR,
     });
 
-    await rerenderTab({ askWindow: CHOICE, askLatestNonce: 1, planHandoff: SUNRISE_DOOR });
+    await rerenderOrdered({ askWindow: CHOICE, latest: 1, planHandoff: SUNRISE_DOOR });
 
+    expect(pill()).toHaveTextContent(/sunrise/i);
+  });
+
+  it('a door with nonce 0 beats a choice already waiting', async () => {
+    const door = { ...SUNRISE_DOOR, nonce: 0 };
+    const hidden = { paneVisible: false, askWindow: CHOICE, latest: 1 };
+    await renderOrdered(hidden);
+    await rerenderOrdered({ ...hidden, planHandoff: door });
+
+    await rerenderOrdered({ askWindow: CHOICE, latest: 1, planHandoff: door });
+
+    expect(pill()).toHaveTextContent(/sunrise/i);
+  });
+
+  it('no camera flight to a pick the reader’s own window overtook while a follow-up was in flight', async () => {
+    const picks = { askPicks: [pick()], askSelectedRank: 1, askAnswerId: 5 };
+    await renderOrdered({ ...picks, paneVisible: false, askWindow: CHOICE, latest: 1 });
+    await rerenderOrdered({ latest: 1 });
+    await act(async () => { screen.getByTestId('wf-win-prev').click(); });
+
+    await rerenderOrdered({ ...picks, askWindow: CHOICE, latest: 1 });
+
+    expect(cameraCalls.at(-1).selection).toBeNull();
     expect(pill()).toHaveTextContent(/sunrise/i);
   });
 
   it('a night choice waiting for its row is not applied over a later door', async () => {
     const astro = heldNight(getAstroAvailableDates);
-    const waiting = { askWindow: NIGHT, askLatestNonce: 1 };
-    await renderTab(waiting);
-    await rerenderTab({ ...waiting, planHandoff: SUNRISE_DOOR });
+    const waiting = { askWindow: NIGHT, latest: 1 };
+    await renderOrdered(waiting);
+    await rerenderOrdered({ ...waiting, planHandoff: SUNRISE_DOOR });
 
     await astro.land();
 
@@ -1304,7 +1341,7 @@ describe('a door and a waiting Ask choice: whichever the reader pressed later wi
 
   it('a window the reader picks on the map spends a choice still waiting for its row', async () => {
     const astro = heldNight(getAstroAvailableDates);
-    await renderTab({ askWindow: NIGHT, askLatestNonce: 1 });
+    await renderOrdered({ askWindow: NIGHT, latest: 1 });
     await act(async () => { screen.getByTestId('wf-win-prev').click(); });
     const chosen = pill().textContent;
     expect(chosen).toMatch(/sunrise/i);
@@ -1315,12 +1352,12 @@ describe('a door and a waiting Ask choice: whichever the reader pressed later wi
   });
 
   it('a window the reader picks while a follow-up is in flight spends the choice the refusal puts back', async () => {
-    const hidden = { paneVisible: false, askWindow: CHOICE, askLatestNonce: 1 };
-    await renderTab(hidden);
-    await rerenderTab({ askLatestNonce: 1 });
+    const hidden = { paneVisible: false, askWindow: CHOICE, latest: 1 };
+    await renderOrdered(hidden);
+    await rerenderOrdered({ latest: 1 });
     await act(async () => { screen.getByTestId('wf-win-prev').click(); });
 
-    await rerenderTab({ askWindow: CHOICE, askLatestNonce: 1 });
+    await rerenderOrdered({ askWindow: CHOICE, latest: 1 });
 
     expect(pill()).toHaveTextContent(/sunrise/i);
   });
@@ -1329,21 +1366,21 @@ describe('a door and a waiting Ask choice: whichever the reader pressed later wi
     ['already mounted', true],
     ['first mounted by the door', false],
   ])('a follow-up in flight, a door, then the refusal’s restored choice: the door’s window (%s)', async (_l, mounted) => {
-    const inFlight = { askWindow: null, askLatestNonce: 1 };
-    if (mounted) await renderTab({ paneVisible: false, ...inFlight });
-    const show = mounted ? rerenderTab : renderTab;
+    const inFlight = { askWindow: null, latest: 1 };
+    if (mounted) await renderOrdered({ paneVisible: false, ...inFlight });
+    const show = mounted ? rerenderOrdered : renderOrdered;
     await show({ ...inFlight, planHandoff: SUNRISE_DOOR });
 
-    await rerenderTab({ askWindow: CHOICE, askLatestNonce: 1, planHandoff: SUNRISE_DOOR });
+    await rerenderOrdered({ askWindow: CHOICE, latest: 1, planHandoff: SUNRISE_DOOR });
 
     expect(pill()).toHaveTextContent(/sunrise/i);
   });
 
   it('a choice made after the door applies, the door’s nonce 0 included', async () => {
     const door = { ...SUNRISE_DOOR, nonce: 0 };
-    await renderTab({ planHandoff: door, askLatestNonce: 1 });
+    await renderOrdered({ planHandoff: door, latest: 1 });
 
-    await rerenderTab({ planHandoff: door, askWindow: { ...CHOICE, nonce: 2 }, askLatestNonce: 2 });
+    await rerenderOrdered({ planHandoff: door, askWindow: { ...CHOICE, nonce: 2 }, latest: 2 });
 
     expect(pill()).toHaveTextContent(/sunset/i);
   });
@@ -1356,8 +1393,8 @@ describe('a door and a waiting Ask choice: whichever the reader pressed later wi
     const door = {
       ...DOOR, eventType: 'AURORA', night: { kind: 'aurora', date: TODAY }, nonce: 1,
     };
-    await renderTab({ planHandoff: door });
-    await rerenderTab({ planHandoff: door, askWindow: NIGHT, askLatestNonce: 1 });
+    await renderOrdered({ planHandoff: door });
+    await rerenderOrdered({ planHandoff: door, askWindow: NIGHT, latest: 1 });
 
     await rows[first].land();
     await rows[first === 'astro' ? 'aurora' : 'astro'].land();
@@ -1366,8 +1403,8 @@ describe('a door and a waiting Ask choice: whichever the reader pressed later wi
   });
 
   it('the camera is not sent to a pick the door beat', async () => {
-    await renderTab({
-      askPicks: [pick()], askSelectedRank: 1, askAnswerId: 5, askWindow: CHOICE, askLatestNonce: 1,
+    await renderOrdered({
+      askPicks: [pick()], askSelectedRank: 1, askAnswerId: 5, askWindow: CHOICE, latest: 1,
       planHandoff: SUNRISE_DOOR,
     });
 
@@ -1379,7 +1416,7 @@ describe('a door and a waiting Ask choice: whichever the reader pressed later wi
     // An admin's rewind seeds the map's handoff with nonce -1 before anything is pressed.
     ['only the rewind’s seed', { ...SUNRISE_DOOR, source: 'map', nonce: -1 }],
   ])('“Show on map” with %s opens on the pick', async (_l, planHandoff) => {
-    await renderTab({ planHandoff, askWindow: CHOICE, askLatestNonce: 1 });
+    await renderOrdered({ planHandoff, askWindow: CHOICE, latest: 1 });
 
     expect(pill()).toHaveTextContent(/sunset/i);
   });

@@ -337,8 +337,7 @@ export default function WindowFirstMapPane({
   // exactly what it did before.
   const ask = useAsk();
   const {
-    pickCards, selectedPick, selectionNonce, latestSelectionNonce, selectionCallout,
-    answer: askAnswer, selectPick: selectAskPick,
+    pickCards, selectedPick, selectionNonce, selectionCallout, answer: askAnswer, selectPick: selectAskPick,
     registerMapContext, availability: askAvailability, phase: askPhase,
   } = ask;
   /**
@@ -937,7 +936,6 @@ export default function WindowFirstMapPane({
         askSelectedRank={selectedPick}
         onSelectAskPick={selectAskPick}
         askWindow={askWindow}
-        askLatestNonce={latestSelectionNonce}
         askAnswerId={askAnswerId}
         onAskContext={onAskContext}
         askOffered={askOffered}

@@ -243,6 +243,7 @@ function context() {
 let ask$;
 let openHandoff;
 let pressDoor;
+let setPaneThere;
 function Capture() {
   const value = useAsk();
   useEffect(() => { ask$ = value; });
@@ -253,9 +254,11 @@ function Capture() {
 function Host({ onOpenSettings }) {
   const [handoff, setHandoff] = useState(null);
   const [door, setDoor] = useState(null);
+  const [paneThere, setPane] = useState(true);
   const nonce = useRef(0);
   useEffect(() => {
     pressDoor = setDoor;
+    setPaneThere = setPane;
     openHandoff = (spot) => { nonce.current += 1; setHandoff({ ...spot, nonce: nonce.current }); };
   }, []);
   return (
@@ -267,7 +270,8 @@ function Host({ onOpenSettings }) {
         onShowOnMap={vi.fn()}
         locations={[]}
         locationSheetHandoff={handoff}
-        mapPane={(
+        mapHandoff={door}
+        mapPane={paneThere ? (
           <WindowFirstMapPane
             handoff={door}
             locations={LOCATIONS}
@@ -277,7 +281,7 @@ function Host({ onOpenSettings }) {
             autoEventType="SUNSET"
             onOpenLocationSheet={(spot) => { nonce.current += 1; setHandoff({ ...spot, nonce: nonce.current }); }}
           />
-        )}
+        ) : null}
       />
     </AskProvider>
   );
@@ -441,28 +445,72 @@ describe('Open in Plan, from the phone Map’s Ask section, through the real she
   });
 });
 
-describe('a door pressed after an Ask choice, through the real provider and pane', () => {
-  it('opens the map on the door’s window, not the planned pick’s', async () => {
+describe('an Ask choice and a door onto the map, in press order, through the real shell and pane', () => {
+  const DOOR_TODAY = {
+    source: 'plan', eventType: 'SUNSET', date: TODAY, region: null, minRating: null, limitMinutes: null,
+    locationName: null, nonce: 1,
+  };
+  const title = () => screen.getByTestId('map-screen-title');
+
+  async function signedIn() {
     render(<Host onOpenSettings={vi.fn()} />);
     await waitFor(() => expect(ask$?.availability).toBe('on'));
+  }
+
+  /** Plans a Ready answer's pick, which is tomorrow's sunrise. */
+  async function planSunrise() {
     const ready = readyResponse().questions[0];
     ready.answer.picks = [pick({ date: TOMORROW, targetType: 'SUNRISE', windowId: `${TOMORROW}_sunrise` })];
     act(() => ask$.openReady(ready));
     await waitFor(() => expect(ask$.pickCards).toHaveLength(1));
     act(() => ask$.openPlan(1));
+  }
 
-    // What `App` does for a card press: the handoff and the view's opening, in one batch.
+  /** What `App` does for a card press: the handoff and the view's opening, in one batch. */
+  async function pressCardAndOpen() {
     act(() => {
-      pressDoor({
-        source: 'plan', eventType: 'SUNSET', date: TODAY, region: null, minRating: null, limitMinutes: null,
-        locationName: null, nonce: 1,
-      });
+      pressDoor(DOOR_TODAY);
       openMapView();
     });
     await screen.findByTestId('window-first-map-pane');
+  }
 
-    expect(screen.getByTestId('map-screen-title')).toHaveTextContent(/sunset/i);
-    expect(screen.getByTestId('map-screen-title')).not.toHaveTextContent(/sunrise/i);
+  async function openAfterwards() {
+    act(() => openMapView());
+    await screen.findByTestId('window-first-map-pane');
+  }
+
+  it('choice, then door: the door’s window', async () => {
+    await signedIn();
+    await planSunrise();
+
+    await pressCardAndOpen();
+
+    expect(title()).toHaveTextContent(/sunset/i);
+    expect(title()).not.toHaveTextContent(/sunrise/i);
+  });
+
+  it('door, then choice, then the pane’s first mount: the choice’s window', async () => {
+    await signedIn();
+    act(() => pressDoor(DOOR_TODAY));
+    await planSunrise();
+
+    await openAfterwards();
+
+    expect(title()).toHaveTextContent(/sunrise/i);
+  });
+
+  it('the pane withdrawn and returned, then a new choice: the choice’s window', async () => {
+    await signedIn();
+    await pressCardAndOpen();
+    fireEvent.click(screen.getByTestId('map-screen-close'));
+    act(() => setPaneThere(false));
+    await planSunrise();
+    act(() => setPaneThere(true));
+
+    await openAfterwards();
+
+    expect(title()).toHaveTextContent(/sunrise/i);
   });
 });
 

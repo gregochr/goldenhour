@@ -134,7 +134,7 @@ const EMPTY_THREAD = [];
  * @property {number} selectionNonce new on EVERY choice of a pick, the same pick again included (0
  *           until one is made): the map's window follow and camera key on it
  * @property {number} latestSelectionNonce the newest choice nonce still reachable, readable while a follow-up is in
- *           flight (the settled conversation's): the map measures it against its latest door
+ *           flight (the settled conversation's): the shell measures it against the map's doors
  * @property {boolean} selectionCallout whether that choice asked for the pick's callout (a phone chip
  *           did; a card, and {@code openPlan}, never do) — it rides the nonce, so a later choice can
  *           never inherit it
