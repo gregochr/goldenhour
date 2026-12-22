@@ -119,7 +119,8 @@ test.describe('Find everywhere', () => {
     // Hold Find's chunk. Opening the map warms it, so the route is in place first and the warm request is held too.
     let release;
     const held = new Promise((resolve) => { release = resolve; });
-    await page.route(/\/assets\/PlanSearch-[^/]*\.js/, async (route) => {
+    const chunk = /\/assets\/PlanSearch-[^/]*\.js/;
+    await page.route(chunk, async (route) => {
       await held;
       await route.continue();
     });
@@ -134,7 +135,9 @@ test.describe('Find everywhere', () => {
     await expect(fallback).toHaveCount(0);
     await expect(page.getByTestId('map-screen')).toBeVisible();
 
+    const arrived = page.waitForResponse(chunk);
     release();
+    await (await arrived).finished();
     await expect(FIND(page)).toHaveCount(0);
     // The chunk arrives now, and only the reader's new press opens Find.
     await findButton.click();

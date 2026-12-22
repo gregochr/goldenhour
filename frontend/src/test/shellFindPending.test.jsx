@@ -1,12 +1,19 @@
+import React, { useCallback, useRef } from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import {
-  act, cleanup, fireEvent, screen,
+  act, cleanup, fireEvent, render, screen,
 } from '@testing-library/react';
-import { openMapView } from './shellMapDoor.js';
-import { resetViewport } from './askViewport.js';
-import { MAP_PANE, matrixCtx, renderAskShell } from './askShellHarness.jsx';
+import { openMapView, pressMenuRow, registerMapDoor } from './shellMapDoor.js';
+import { installViewport, resetViewport } from './askViewport.js';
+import {
+  MAP_PANE, matrixCtx, renderAskShell, shellCtx,
+} from './askShellHarness.jsx';
+import WindowFirstShell from '../components/WindowFirstShell.jsx';
+import { AskProvider } from '../context/AskContext.jsx';
+import { GuideProvider } from '../context/GuideContext.jsx';
+import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { NOW, readyResponse, settings } from './askFixtures.js';
 import { installBackBrowser, uninstallBackBrowser } from './backTestKit.js';
 
@@ -40,6 +47,27 @@ async function mount() {
   renderAskShell({ width: 1280, ctx: matrixCtx(), props: { mapPane: MAP_PANE } });
   await screen.findByTestId('wf-heat-strip');
   await act(async () => {});
+}
+
+/** The shell under the guide and Ask providers, as `App` mounts them (see `WindowFirstShellFind.test.jsx`). */
+function GuideRig() {
+  const closeRef = useRef(null);
+  const closeDialogs = useCallback(() => closeRef.current?.(), []);
+  const register = useCallback((fn) => { closeRef.current = fn; }, []);
+  return (
+    <GuideProvider closeShellDialogs={closeDialogs} activeScreen="plan">
+      <AskProvider>
+        <WindowFirstShell
+          registerOpenMap={registerMapDoor}
+          registerCloseDialogs={register}
+          locations={[]}
+          onShowOnMap={vi.fn()}
+          onSignOut={vi.fn()}
+          onOpenSettings={vi.fn()}
+        />
+      </AskProvider>
+    </GuideProvider>
+  );
 }
 
 beforeEach(() => {
@@ -103,6 +131,30 @@ describe('Escape while Find is still loading', () => {
 
     fireEvent.keyDown(document.body, { key: 'Escape' });
 
+    expect(fallback()).toBeNull();
+  });
+
+  it('⚠️ with the guide stacked over it, Escape closes the guide first and the stand-in next', async () => {
+    installViewport(1280);
+    vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockReturnValue(shellCtx(matrixCtx()));
+    render(<GuideRig />);
+    await screen.findByTestId('wf-heat-strip');
+    await act(async () => {});
+    fireEvent.click(screen.getByTestId('window-first-search'));
+    await act(async () => {});
+    expect(fallback()).toBeInTheDocument();
+
+    pressMenuRow('masthead-menu-guide');
+    expect(await screen.findByTestId('guide-dialog')).toBeInTheDocument();
+    await act(async () => {});
+    expect(fallback()).not.toHaveAttribute('aria-modal');
+
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+
+    expect(screen.queryByTestId('guide-dialog')).toBeNull();
+    expect(fallback()).toBeInTheDocument();
+
+    fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(fallback()).toBeNull();
   });
 });
