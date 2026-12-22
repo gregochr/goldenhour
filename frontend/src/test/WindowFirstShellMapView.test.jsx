@@ -1341,7 +1341,10 @@ describe('the map view state, as the shell wires it (split plan W7a)', () => {
       const shell = mount();
       await openView();
       await handOff(shell, true);
-      await screen.findByRole('dialog', { name: /the next \d+ windows?/ });
+      const sheet = await screen.findByRole('dialog', { name: /the next \d+ windows?/ });
+      // Back only once the sheet holds focus. Its frame is asked for after the shell's (the heading's), so both have
+      // run: pressed sooner, focus can still be on the hidden view's title, and the shell's frame outlives the test.
+      await waitFor(() => expect(sheet).toHaveFocus());
       await browser.settle();
       await browser.back();
       expect(document.activeElement).toBe(screen.getByTestId('this-week-heading'));
