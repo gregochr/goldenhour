@@ -8,7 +8,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import com.gregochr.goldenhour.entity.RegionEntity;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.mockito.quality.Strictness;
 import org.springframework.security.core.Authentication;
 
 import java.time.Clock;
@@ -25,7 +24,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.withSettings;
 
 /**
  * The masthead's sunrise and sunset.
@@ -304,18 +302,26 @@ class TodaysLightServiceTest {
         @DisplayName("A date with no sunrise or no sunset is left out, whether null or the midnight sentinel")
         void datesWithoutBothEventsAreOmitted() {
             LocalDate today = LocalDate.of(2027, 6, 21);
-            SolarService patchy = mock(SolarService.class, withSettings().strictness(Strictness.LENIENT));
+            SolarService patchy = mock(SolarService.class);
             TodaysLightService service = new TodaysLightService(patchy, settingsService, regionService,
                     Clock.fixed(Instant.parse("2027-06-21T09:00:00Z"), ZoneOffset.UTC));
+            // Strict stubs, one per call: a wrong coordinate or date fails the test instead of returning null.
+            // Four dates each lack one event: a null sunrise or sunset, or the library's midnight sentinel.
             for (int offset = -4; offset <= 5; offset++) {
                 LocalDate date = today.plusDays(offset);
-                when(patchy.sunriseUtc(LAT, LON, date)).thenReturn(date.atTime(4, 0));
-                when(patchy.sunsetUtc(LAT, LON, date)).thenReturn(date.atTime(20, 0));
+                LocalDateTime sunrise = switch (offset) {
+                    case -4 -> null;
+                    case 2 -> date.atStartOfDay();
+                    default -> date.atTime(4, 0);
+                };
+                LocalDateTime sunset = switch (offset) {
+                    case -1 -> null;
+                    case 5 -> date.atStartOfDay();
+                    default -> date.atTime(20, 0);
+                };
+                when(patchy.sunriseUtc(LAT, LON, date)).thenReturn(sunrise);
+                when(patchy.sunsetUtc(LAT, LON, date)).thenReturn(sunset);
             }
-            when(patchy.sunriseUtc(LAT, LON, today.minusDays(4))).thenReturn(null);
-            when(patchy.sunsetUtc(LAT, LON, today.minusDays(1))).thenReturn(null);
-            when(patchy.sunriseUtc(LAT, LON, today.plusDays(2))).thenReturn(today.plusDays(2).atStartOfDay());
-            when(patchy.sunsetUtc(LAT, LON, today.plusDays(5))).thenReturn(today.plusDays(5).atStartOfDay());
 
             TodaysLightResponse light = service.buildFor(LAT, LON, POSTCODE, today);
 
