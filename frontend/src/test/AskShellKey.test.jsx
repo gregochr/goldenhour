@@ -368,3 +368,15 @@ describe('what / does NOT do', () => {
     await expectActs();
   });
 });
+
+describe('/ with a panel of the shell\'s own open', () => {
+  it('still opens the dock: a map popover is not a dialog that refuses it', async () => {
+    const pane = <div role="dialog" aria-label="Map legend">{MAP_PANE}</div>;
+    renderAskShell({ width: 1280, props: { mapPane: pane } });
+    await fieldReady();
+    openMapView();
+    expect(screen.getByRole('dialog', { name: 'Map legend' })).toBeInTheDocument();
+
+    await expectActs();
+  });
+});
