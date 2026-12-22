@@ -63,29 +63,17 @@ export const warmAskSheet = () => { loadAskSheet().catch(() => {}); };
  * <h2>⚠️ This is a correctness mitigation, not a speed one</h2>
  *
  * <p>Since M5 a covered layer is {@code inert} — and {@code stacked} is derived from the shell's
- * intent, which is synchronous, while the layer doing the covering arrives when its chunk does.
- * Measured in a browser with the sheet's chunk throttled to 2.5 s: for the whole fetch the page held
- * <b>one dialog and zero live layers</b> — the lower layer inert (every control, the backdrop and its
- * Escape all dead) and the sheet not yet mounted, with {@code fallback={null}} rendering nothing in
- * between. Before M5 the lower layer merely declined Escape and stayed clickable, so this is a regression
- * the {@code inert} work introduced rather than an inherited gap.
+ * intent, which is synchronous, while the layer doing the covering arrives when its chunk does. With
+ * {@code fallback={null}} that left one dialog and zero live layers for the whole fetch (measured with the sheet's
+ * chunk throttled to 2.5 s). Each of these dialogs now has a stand-in ({@code DialogFallback}), which is the live
+ * layer during the load: it is the modal and answers Escape. It is a bare scrim, so warming still matters, to keep
+ * that wait usually too short to see.
  *
- * <p><b>Why warming rather than a loading dialog or a mount signal.</b> A {@code Modal} fallback
- * would flash a second loading state on every cold open for a wait that is usually zero (Find has since gained a
- * bare stand-in, {@code DialogFallback}, for Escape's sake; a first open always shows it briefly, even when the chunk
- * is warm); deferring
- * {@code stacked} until the arriving layer reports its mount means a new prop on three components
- * and an extra commit on the hottest interaction on the page, at the settling commit. Warming
- * narrows the window on the routes that stack one layer over another: a spot row on the area sheet, a map callout's
- * {@code Four days here ›} and the masthead's ⌕ are each reachable only after the reader has already read the layer
- * they come from, so a warm started earlier has that reading time to finish. Opening Find does not itself call this
- * (opening the map view, a Your places row and Ask's open-in-plan do). It is idempotent (the module registry dedupes), it is fire-and-forget, and a failure is
- * the same failure the real import would have had.
- *
- * <p><b>Residual, stated rather than defended against:</b> a reader who opens a sheet and clicks a
- * row inside the same few hundred milliseconds on a cold, slow connection can still reach the gap.
- * §11 records it, and the real fix — gate {@code stacked} on the covering layer having mounted — is
- * named there rather than smuggled in here.
+ * <p>Warming narrows the window on the routes that stack one layer over another: a spot row on the area sheet, a
+ * map callout's {@code Four days here ›} and the masthead's ⌕ are each reachable only after the reader has already
+ * read the layer they come from, so a warm started earlier has that reading time to finish. Opening Find does not
+ * itself call this (opening the map view, a Your places row and Ask's open-in-plan do). It is idempotent (the module
+ * registry dedupes), it is fire-and-forget, and a failure is the same failure the real import would have had.
  */
 export function warmStackedChunks() {
   // Only the lazy ones. `WindowSpotSheet` is a static import and is already in the entry graph, which is why it

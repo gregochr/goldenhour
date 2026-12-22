@@ -47,6 +47,7 @@ vi.mock('../api/askApi.js', async (importOriginal) => ({
   getAskSettings: vi.fn(),
 }));
 import { ask, getAskSettings, getReady } from '../api/askApi.js';
+import { findAskSheet } from './findAskSheet.js';
 
 const FIRST = 'Are there any locations where tide matches sunrise?';
 const SECOND = 'Are there any closer to home?';
@@ -68,7 +69,7 @@ const answerOne = () => ownResponse({
 
 async function openSheet() {
   fireEvent.click(await screen.findByTestId('ask-bar'));
-  return screen.findByRole('dialog', SHEET);
+  return findAskSheet();
 }
 
 /** The phone shell (Plan, with a Map pane to go to), the sheet open, and question 1 answered. */
