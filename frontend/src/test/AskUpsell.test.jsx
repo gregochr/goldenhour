@@ -10,6 +10,7 @@ import {
   MAP_PANE, matrixCtx, renderAskShell, shellCtx,
 } from './askShellHarness.jsx';
 import { NOW, readyResponse, settings } from './askFixtures.js';
+import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import {
   ASK_UPSELL_BODY, ASK_UPSELL_HEADING, AskUpsellPreview,
 } from '../components/ask/AskUpsell.jsx';
@@ -38,7 +39,6 @@ vi.mock('../api/askApi.js', async (importOriginal) => ({
 }));
 import { ask, getAskSettings, getReady } from '../api/askApi.js';
 import { openMapView } from './shellMapDoor.js';
-import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 
 const LITE = { isPro: false, isLiteUser: true };
 const BANDS = [
