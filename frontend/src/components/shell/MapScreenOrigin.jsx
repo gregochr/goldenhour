@@ -5,7 +5,7 @@ import PropTypes from 'prop-types';
  * The map view's origin chip and its away-from-home button, handed to {@code MapScreen} as its {@code origin} node.
  * The shell draws it only when there is an origin base name or a home place. Off the phone it is the inert chip naming
  * where every drive time is measured from; on the phone only the ⌂ button remains (the phone's origin is
- * {@link MapScreenOriginFact}).
+ * {@link MapScreenOriginFact}), and it rides the window control's pull-down ({@code originSlot}), not the header.
  *
  * @param {object} props
  * @param {boolean} props.isMobile the phone arm
@@ -27,8 +27,8 @@ export default function MapScreenOrigin({
         </span>
       )}
       {/* The masthead's ⌂ is inert behind the view, so an away origin is undone from here. Its press removes
-          it, so focus goes to the title first (never <body>). On a phone it is a 44px icon button, first in the
-          header's action group. */}
+          it, so focus goes to the title first (never <body>). On a phone it is a 44px icon button, handed on with the
+          origin button for the window control's pull-down (Fell F5e). */}
       {origin?.baseName && (
         <button
           type="button"
