@@ -121,6 +121,29 @@ class BriefingRegionEarlyPromiseTest {
     }
 
     @Test
+    @DisplayName("a place the weather stood down is not left to rate")
+    void triagedUnratedDoesNotCount() {
+        List<BriefingSlot> slots = List.of(slot("A", 5, false), slot("B", null, false).withReachStamps(false, true));
+        BriefingRegion region = region(DisplayVerdict.WORTH_IT, false, true, slots);
+
+        assertThat(region.earlyPromise()).isNull();
+        assertThat(region.withSlots(region.slots().stream().map(BriefingSlot::forGated).toList()).earlyPromise())
+                .isNull();
+    }
+
+    @Test
+    @DisplayName("one place still to rate beside a stood-down one is early, gated or not")
+    void unratedBesideTriagedStillCounts() {
+        List<BriefingSlot> slots = List.of(slot("A", 5, false), slot("B", null, false).withReachStamps(false, true),
+                slot("C", null, false));
+        BriefingRegion region = region(DisplayVerdict.WORTH_IT, false, true, slots);
+
+        assertThat(region.earlyPromise()).isTrue();
+        assertThat(region.withSlots(region.slots().stream().map(BriefingSlot::forGated).toList()).earlyPromise())
+                .isTrue();
+    }
+
+    @Test
     @DisplayName("both mappers write true only when it applies, and read it back")
     void wireFormatAndRoundTrip() throws Exception {
         BriefingRegion early = region(DisplayVerdict.WORTH_IT, false, true, oneRatedOneNot());

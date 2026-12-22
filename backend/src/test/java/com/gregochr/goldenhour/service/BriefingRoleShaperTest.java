@@ -77,6 +77,15 @@ class BriefingRoleShaperTest {
         assertThat(lite.earlyPromise()).isTrue();
     }
 
+    @Test
+    @DisplayName("LITE keeps the window's early promise through every wither")
+    void liteKeepsWindowEarlyPromise() {
+        BriefingWindow window = new BriefingWindow(AT, DisplayVerdict.WORTH_IT, 4, null, pick(), List.of(), null,
+                null, null, null, null, null, null, null, Boolean.TRUE);
+
+        assertThat(summaryOf(shaper.forLite(response(window))).window().earlyPromise()).isTrue();
+    }
+
     private static BriefingSlot slot(String name, List<String> flags, String standdownReason) {
         return new BriefingSlot(7L, name, AT, Verdict.GO, null, null, flags, null, null, null, null, null,
         DisplayVerdict.AWAITING, null, false, null);
@@ -288,7 +297,7 @@ class BriefingRoleShaperTest {
         Set<String> stripped = Set.of("pick");
         Set<String> handledAsTide = Set.of("tide", "tideFacts", "badges");
         Set<String> kept = Set.of("eventTime", "verdict", "bestRating", "confidence", "warningIds",
-                "warningPlaceCounts", "coverageReason", "fog", "sky", "changeable");
+                "warningPlaceCounts", "coverageReason", "fog", "sky", "changeable", "earlyPromise");
 
         assertThat(componentNames(BriefingWindow.class))
                 .as("a new component must be classified here and handled in forLite()")

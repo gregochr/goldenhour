@@ -1,5 +1,5 @@
 /**
- * "Early promise": the served per-region qualifier on a thin "Worth it", from the card model to the notch.
+ * "Early promise": the served qualifier on a thin "Worth it", from the card model to the notch.
  * Never re-derived from sample flags, never a pick.
  */
 import React from 'react';
@@ -29,10 +29,10 @@ const region = (regionName, meanRating, over = {}) => ({
   ...over,
 });
 
-const cardFor = (regions, lens, travel = new Set()) => buildWindowCards(
+const cardFor = (regions, lens, win = {}) => buildWindowCards(
   EVENTS,
-  [{ date: TODAY, eventSummaries: [{ targetType: 'SUNSET', regions, window: { verdict: 'WORTH_IT' } }] }],
-  TODAY, TOMORROW, travel, new Map(), lens,
+  [{ date: TODAY, eventSummaries: [{ targetType: 'SUNSET', regions, window: { verdict: 'WORTH_IT', ...win } }] }],
+  TODAY, TOMORROW, new Set(), new Map(), lens,
 )[0];
 
 const tierLens = (entry) => ({
@@ -42,29 +42,36 @@ const tierLens = (entry) => ({
 });
 
 describe('buildWindowCards earlyPromise', () => {
-  it('reads the flag of the top region', () => {
-    const card = cardFor([region('A', 4.7, { earlyPromise: true }), region('B', 3.0)]);
-    expect(card.earlyPromise).toBe(true);
+  it('reads the served window\'s flag', () => {
+    expect(cardFor([region('A', 4.7)], undefined, { earlyPromise: true }).earlyPromise).toBe(true);
   });
 
-  it('ignores the flag of a region that is not the top one', () => {
-    const card = cardFor([region('A', 4.7), region('B', 3.0, { earlyPromise: true })]);
-    expect(card.earlyPromise).toBe(false);
+  it('shows it on a picks-shaped body, where no region carries a mean', () => {
+    const regions = [region('A', undefined), region('B', undefined)];
+    expect(cardFor(regions, undefined, { earlyPromise: true }).earlyPromise).toBe(true);
+  });
+
+  it('takes the window\'s word over a tied region that sorts first, both ways round', () => {
+    const tied = (flag) => [region('A', 4.0, { earlyPromise: flag }), region('B', 4.0, { earlyPromise: !flag })];
+    expect(cardFor(tied(false), undefined, { earlyPromise: true }).earlyPromise).toBe(true);
+    expect(cardFor(tied(true), undefined, {}).earlyPromise).toBe(false);
   });
 
   it('never derives it from the sample flags', () => {
     expect(cardFor([region('A', 4.7)]).earlyPromise).toBe(false);
   });
 
-  it('reads the origin region when away with no tier', () => {
+  it('reads the origin region when away with no tier, not the window', () => {
     const regions = [region('A', 4.7), region('B', 3.0, { earlyPromise: true })];
-    const card = cardFor(regions, { limitMinutes: null, origin: { id: 1, name: 'B', baseName: 'B' } });
-    expect(card.earlyPromise).toBe(true);
+    const lens = { limitMinutes: null, origin: { id: 1, name: 'B', baseName: 'B' } };
+    expect(cardFor(regions, lens).earlyPromise).toBe(true);
+    const other = [region('A', 4.7, { earlyPromise: true }), region('B', 3.0)];
+    expect(cardFor(other, lens, { earlyPromise: true }).earlyPromise).toBe(false);
   });
 
-  it('wears the tier window\'s flag over the served region\'s', () => {
+  it('wears the tier window\'s flag over the served window\'s', () => {
     expect(cardFor([region('A', 4.7)], tierLens({ earlyPromise: true })).earlyPromise).toBe(true);
-    expect(cardFor([region('A', 4.7, { earlyPromise: true })], tierLens({})).earlyPromise).toBe(false);
+    expect(cardFor([region('A', 4.7)], tierLens({}), { earlyPromise: true }).earlyPromise).toBe(false);
   });
 });
 

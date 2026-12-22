@@ -81,7 +81,9 @@ final class ReviewedTypes {
                 "verdict", "warningIds", "warningPlaceCounts",
                 // coverageReason and fog (unscored-reason-card C1): why a blanked window has no forecast; a fact
                 // about the pipeline's record, not a rating or prose, the same for every role.
-                "coverageReason", "fog", "sky", "changeable")),
+                "coverageReason", "fog", "sky", "changeable",
+                // earlyPromise: the free verdict's own qualifier, no rating and no prose, the same for every role.
+                "earlyPromise")),
         entry("BriefingWindow$WarningPlaceCount", Set.of(
                 "covered", "regionName", "total", "warningId")),
         entry("BriefingWindow$Pick", Set.of(
