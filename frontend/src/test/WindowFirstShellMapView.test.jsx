@@ -1470,3 +1470,201 @@ describe('the load-time route, as the shell hands it on (split plan W7c)', () =>
     expect(screen.getByTestId('operations-stub')).toBeInTheDocument();
   });
 });
+
+// W8 (shell-app-split-plan.md): the header's Find, origin and phone origin button moved out of the shell. These pin
+// what the move must keep, at both widths, through the real shell and the real `MapScreen`.
+import { within } from '@testing-library/react';
+
+describe('the view header\'s Find and origin, as the shell hands them on (split plan W8)', () => {
+  const AWAY = { id: 'lakes', name: 'Lake District', baseName: 'Keswick' };
+  const PHONE_ICON = 'inline-flex h-11 w-11 flex-none items-center justify-center rounded-ctl border border-edge bg-surface';
+  const find = () => within(view()).getByRole('button', { name: 'Find' });
+
+  describe('at 1280', () => {
+    it('draws Find as a text button with the glyph and the word', async () => {
+      mount();
+      await openView();
+      expect(find().textContent).toBe('⌕ Find');
+    });
+
+    it('draws Find in the pane button style', async () => {
+      mount();
+      await openView();
+      expect(find()).toHaveClass('wf-map-screen-btn', 'tabular-nums');
+    });
+
+    it('names the Find shortcut on the button', async () => {
+      mount();
+      await openView();
+      expect(find()).toHaveAttribute('aria-keyshortcuts', 'Meta+K Control+K');
+    });
+
+    it('opens Find from the button', async () => {
+      mount();
+      await openView();
+      await act(async () => { fireEvent.click(find()); });
+      expect(screen.getByTestId('plan-search-panel')).toBeInTheDocument();
+    });
+
+    it('names the home place in the chip, with the drive-time clause', async () => {
+      mount();
+      await openView();
+      expect(screen.getByTestId('map-screen-origin').textContent).toBe('Home · Newcastle · drive times from here');
+    });
+
+    it('hides the drive-time clause below the md breakpoint', async () => {
+      mount();
+      await openView();
+      expect(within(screen.getByTestId('map-screen-origin')).getByText('· drive times from here'))
+        .toHaveClass('hidden', 'md:inline');
+    });
+
+    it('names an away origin in the chip, with the drive-time clause', async () => {
+      mount({ ctx: { origin: AWAY } });
+      await openView();
+      expect(screen.getByTestId('map-screen-origin').textContent).toBe('From Keswick · drive times from here');
+    });
+
+    it('draws the chip as an inert span that opens nothing', async () => {
+      mount();
+      await openView();
+      await act(async () => { fireEvent.click(screen.getByTestId('map-screen-origin')); });
+      expect(screen.queryByTestId('plan-search-panel')).toBeNull();
+    });
+
+    it('draws one origin element, with no phone button beside the chip', async () => {
+      mount();
+      await openView();
+      expect(screen.getAllByTestId('map-screen-origin')).toHaveLength(1);
+    });
+
+    it('draws the away home button as the glyph alone in the pane button style', async () => {
+      mount({ ctx: { origin: AWAY } });
+      await openView();
+      const home = screen.getByTestId('map-screen-origin-home');
+      expect(home.textContent).toBe('⌂');
+      expect(home).toHaveAttribute('class', 'wf-map-screen-btn tabular-nums');
+    });
+
+    it('hides the home glyph from a screen reader', async () => {
+      mount({ ctx: { origin: AWAY } });
+      await openView();
+      expect(screen.getByTestId('map-screen-origin-home').firstElementChild).toHaveAttribute('aria-hidden', 'true');
+    });
+
+    it('draws neither chip nor home button with no home place and no origin', async () => {
+      mount({ ctx: { homePlace: null } });
+      await openView();
+      expect(screen.queryByTestId('map-screen-origin')).toBeNull();
+      expect(screen.queryByTestId('map-screen-origin-home')).toBeNull();
+    });
+
+    it('names an away origin in the chip when there is no home place', async () => {
+      mount({ ctx: { homePlace: null, origin: AWAY } });
+      await openView();
+      expect(screen.getByTestId('map-screen-origin').textContent).toBe('From Keswick · drive times from here');
+    });
+
+    it('names the home place for an origin that carries no base name, and draws no home button', async () => {
+      mount({ ctx: { origin: { id: 'home', name: 'Home' } } });
+      await openView();
+      expect(screen.getByTestId('map-screen-origin').textContent).toBe('Home · Newcastle · drive times from here');
+      expect(screen.queryByTestId('map-screen-origin-home')).toBeNull();
+    });
+
+    it('focuses the title before it clears the origin', async () => {
+      const seenFocus = [];
+      const setOrigin = vi.fn(() => { seenFocus.push(document.activeElement); });
+      mount({ ctx: { origin: AWAY, setOrigin } });
+      await openView();
+      screen.getByTestId('map-screen-origin-home').focus();
+      await act(async () => { fireEvent.click(screen.getByTestId('map-screen-origin-home')); });
+      expect(seenFocus).toEqual([screen.getByTestId('map-screen-title')]);
+    });
+
+    it('focuses the title and throws nothing when the roster gives no way to clear the origin', async () => {
+      const errors = [];
+      const onError = (event) => { errors.push(event.message); event.preventDefault(); };
+      window.addEventListener('error', onError);
+      mount({ ctx: { origin: AWAY, setOrigin: undefined } });
+      await openView();
+      screen.getByTestId('map-screen-origin-home').focus();
+      await act(async () => { fireEvent.click(screen.getByTestId('map-screen-origin-home')); });
+      window.removeEventListener('error', onError);
+      expect(errors).toEqual([]);
+      expect(document.activeElement).toBe(screen.getByTestId('map-screen-title'));
+    });
+  });
+
+  describe('at 390', () => {
+    it('draws Find as the glyph alone in a 44px icon button', async () => {
+      mount({ width: 390 });
+      await openView();
+      expect(find().textContent).toBe('⌕');
+      expect(find()).toHaveClass(...PHONE_ICON.split(' '));
+    });
+
+    it('opens Find from the icon button', async () => {
+      mount({ width: 390 });
+      await openView();
+      await act(async () => { fireEvent.click(find()); });
+      expect(screen.getByTestId('plan-search-panel')).toBeInTheDocument();
+    });
+
+    it('draws the away home button as a 44px icon button', async () => {
+      mount({ width: 390, ctx: { origin: AWAY } });
+      await openView();
+      expect(screen.getByTestId('map-screen-origin-home')).toHaveClass(...PHONE_ICON.split(' '));
+    });
+
+    it('draws one origin element, the quiet button, with no chip beside it', async () => {
+      mount({ width: 390 });
+      await openView();
+      expect(screen.getAllByTestId('map-screen-origin')).toHaveLength(1);
+    });
+
+    it('ends the origin button with a caret after the label', async () => {
+      mount({ width: 390 });
+      await openView();
+      const origin = screen.getByTestId('map-screen-origin');
+      expect(origin.lastElementChild).toHaveClass('wf-caret', 'flex-none');
+      expect(origin.firstElementChild).toHaveClass('truncate');
+    });
+
+    it('limits the origin button to 170px', async () => {
+      mount({ width: 390 });
+      await openView();
+      expect(screen.getByTestId('map-screen-origin')).toHaveClass('max-w-[170px]');
+    });
+
+    it('draws no origin and no home button with no home place and no origin', async () => {
+      mount({ width: 390, ctx: { homePlace: null } });
+      await openView();
+      expect(screen.queryByTestId('map-screen-origin')).toBeNull();
+      expect(screen.queryByTestId('map-screen-origin-home')).toBeNull();
+    });
+
+    it('names an away origin on the button when there is no home place', async () => {
+      mount({ width: 390, ctx: { homePlace: null, origin: AWAY } });
+      await openView();
+      expect(screen.getByTestId('map-screen-origin')).toHaveAccessibleName('Plan from: Keswick. Change');
+    });
+
+    it('names the home place for an origin that carries no base name', async () => {
+      mount({ width: 390, ctx: { origin: { id: 'home', name: 'Home' } } });
+      await openView();
+      expect(screen.getByTestId('map-screen-origin')).toHaveAccessibleName('Plan from: Home, Newcastle. Change');
+      expect(screen.getByTestId('map-screen-origin')).toHaveTextContent(/^from Home$/);
+    });
+
+    it('focuses the title before it clears the origin', async () => {
+      const seenFocus = [];
+      const setOrigin = vi.fn(() => { seenFocus.push(document.activeElement); });
+      mount({ width: 390, ctx: { origin: AWAY, setOrigin } });
+      await openView();
+      screen.getByTestId('map-screen-origin-home').focus();
+      await act(async () => { fireEvent.click(screen.getByTestId('map-screen-origin-home')); });
+      expect(seenFocus).toEqual([screen.getByTestId('map-screen-title')]);
+    });
+  });
+});
