@@ -366,8 +366,9 @@ same slot: 16,233 re-ratings, $44.36.
    - **Cost:** estimated about **$4.50 per 30 days** against $34.44 on Sonnet 5.5 (production, 22 Nov to 21 Dec).
    - **Phase 0 (the Far-Term evidence) failed its regression-suite bar** on two sub-scores (not on stars); the owner
      accepted that on 2026-12-22. Assertions unchanged.
-   - **Order of switching (owner, in Run Config):** Far-Term first, then Near-Term once Far-Term has held for a week.
-     Undo is the same setting.
+   - **Switching (owner decision, 2026-12-22):** Far-Term and Near-Term move together, in Run Config, as soon as the
+     release is live, with no waiting week or night. Undo is per run type: Far-Term back to Haiku 4.5, Near-Term back
+     to Sonnet 5.5. Woodland and bluebell prompts (about 11% of Near-Term calls) are untested on this model.
 2. **Cadence.** This is a freshness choice, not an engineering one. Measured on 2026-11-04
    (`short-term-looks.sql`): the overnight's looks earn their cost, so "overnight does far-term only" was
    rejected, a stability gate on its T+0 sunrise shelved, and moving tomorrow to Far-Term rejected (see
