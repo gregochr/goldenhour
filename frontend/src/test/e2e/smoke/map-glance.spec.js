@@ -284,6 +284,12 @@ async function chromeBoxes(page) {
     const el = page.getByTestId(id).first();
     if (await el.isVisible()) boxes[id] = await el.boundingBox();
   }
+  // The hot-topic chips are the toolbar's last flex, after Filters (Fell F5j T3), and are controls like the rest.
+  const chips = page.getByTestId('wf-map-toolbar').locator('[data-testid^="wf-topic-chip-"]');
+  for (let i = 0; i < await chips.count(); i += 1) {
+    const chip = chips.nth(i);
+    if (await chip.isVisible()) boxes[await chip.getAttribute('data-testid')] = await chip.boundingBox();
+  }
   const zoom = page.locator('.leaflet-control-zoom').first();
   if (await zoom.isVisible()) boxes['leaflet-control-zoom'] = await zoom.boundingBox();
   return boxes;
@@ -309,12 +315,17 @@ for (const W of [768, 1024, 1440]) {
       await expect(panel).toBeVisible();
       const panelBox = await panel.boundingBox();
 
-      // Every control in the order the toolbar names them: Regions first, Filters last.
+      // Every control in the order the toolbar names them: Regions first, then Filters, then (when the served window has
+      // hot topics) nothing but the hot-topic chips (screen-spec.md, Map chrome).
       const order = await toolbar.locator('button').evaluateAll(
         (els) => els.map((el) => el.getAttribute('data-testid')).filter(Boolean),
       );
       expect(order[0], 'Regions leads the toolbar').toBe('wf-jump-chip');
-      expect(order.at(-1), 'Filters ends the toolbar').toBe('wf-filters-chip');
+      const filtersAt = order.indexOf('wf-filters-chip');
+      expect(filtersAt, 'Filters is in the toolbar, after Regions').toBeGreaterThan(0);
+      const isTopicChip = (id) => id.startsWith('wf-topic-chip-');
+      expect(order.slice(0, filtersAt).filter(isTopicChip), 'no hot-topic chip comes before Filters').toEqual([]);
+      expect(order.slice(filtersAt + 1).filter((id) => !isTopicChip(id)), 'only hot-topic chips follow Filters').toEqual([]);
 
       const check = async (label) => {
         const boxes = await chromeBoxes(page);
