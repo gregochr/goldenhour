@@ -364,3 +364,131 @@ describe('the phone rule hands the width back (map-tab-v2-plan.md §3 P12)', () 
     expect(computedStyleFor(extractRules(LABEL, 'phone'), 'wf-win-label').flexGrow).toBe('0');
   });
 });
+
+/**
+ * The thin-sample count on a phone. Beside the word it overflowed the squeezed cell and painted over the caret
+ * (seen at 393px): the cell is now a two-row grid that never shrinks below its text. jsdom lays nothing out, so this
+ * pins the resolved declarations; the pixel claims were measured in Chromium.
+ */
+describe('the thin-sample count takes the verdict cell\'s second line on a phone', () => {
+  const TAB_CELL = ['wf-map-tab'];
+  const CELL = ['.wf-win-verdict'];
+  const inCell = (viewport, className, cell = 'wf-win-verdict') => computedStyleFor(
+    extractRules(CELL, viewport), className, [...TAB_CELL, cell],
+  );
+
+  it('the cell is a grid that never shrinks below its text, and the line box is dissolved', () => {
+    const rules = extractRules(CELL, 'phone');
+    const cell = computedStyleFor(rules, 'wf-win-verdict', TAB_CELL);
+    expect(cell.display).toBe('inline-grid');
+    expect(cell.minWidth).toBe('max-content');
+    expect(inCell('phone', 'wf-win-verdict-line').display).toBe('contents');
+  });
+
+  it('puts the count on row two without its separator, and beside the scope with it when scoped', () => {
+    expect(inCell('phone', 'wf-win-verdict-count').gridArea).toBe('2 / 1');
+    expect(inCell('phone', 'wf-win-verdict-count-sep').display).toBe('none');
+    const scoped = 'wf-win-verdict wf-win-verdict--scoped';
+    expect(inCell('phone', 'wf-win-verdict-count', scoped).gridColumn).toBe('2');
+    expect(inCell('phone', 'wf-win-verdict-count-sep', scoped).display).not.toBe('none');
+    expect(inCell('phone', 'wf-win-verdict-sub').gridArea).toBe('2 / 1');
+  });
+
+  it('keeps desktop and tablet on the one-line form', () => {
+    for (const viewport of ['desktop', 'tablet']) {
+      expect(inCell(viewport, 'wf-win-verdict-line').display).not.toBe('contents');
+      expect(inCell(viewport, 'wf-win-verdict-count-sep').display).not.toBe('none');
+      expect(computedStyleFor(extractRules(CELL, viewport), 'wf-win-verdict', TAB_CELL).minWidth).toBe('0px');
+    }
+  });
+});
+
+/**
+ * A counted pill keeps its medallion wherever it fits: hiding it on every counted pill would drop a sighted reader's
+ * Best bet mark. Only the scoped count (the widest cell) hides it above 389px.
+ */
+describe('the medallion on a counted pill', () => {
+  /** A pill holding a medallion and a verdict cell, as `WindowControl` nests them; returns the medallion's style. */
+  function medallionStyle(viewport, { scoped }) {
+    const style = document.createElement('style');
+    style.textContent = extractRules(['.wf-win-pick'], viewport);
+    document.head.appendChild(style);
+    const root = document.createElement('div');
+    root.className = 'wf-map-tab';
+    root.innerHTML = `<div class="wf-win-pill"><span class="wf-win-pick"></span>
+      <span class="wf-win-verdict${scoped ? ' wf-win-verdict--scoped' : ''}"><span class="wf-win-verdict-count"></span>
+      </span></div>`;
+    document.body.appendChild(root);
+    cleanupFns.push(() => { style.remove(); root.remove(); });
+    return getComputedStyle(root.querySelector('.wf-win-pick'));
+  }
+
+  it('stays visible beside an unscoped count on a 390px phone', () => {
+    const style = medallionStyle('phone', { scoped: false });
+    expect(style.display).not.toBe('none');
+    expect(style.position).not.toBe('absolute');
+  });
+
+  it('is hidden visually, not removed, beside a scoped count', () => {
+    const style = medallionStyle('phone', { scoped: true });
+    expect(style.display).not.toBe('none');
+    expect(style.position).toBe('absolute');
+    expect(style.clipPath).toBe('inset(50%)');
+  });
+
+  it('leaves the layout below 390px, counted or not', () => {
+    expect(medallionStyle('tiny', { scoped: false }).display).toBe('none');
+  });
+
+  it('is untouched on tablet, scoped or not', () => {
+    expect(medallionStyle('tablet', { scoped: true }).position).not.toBe('absolute');
+  });
+});
+
+/**
+ * The verdict cell never shrinks, so the pill gives up spare spacing to pay for it, and the word spans both grid
+ * columns. Without any of these the day label loses width again, or the word is squeezed into the count's column.
+ */
+describe('a phone pill with a verdict gives up its spare spacing', () => {
+  /** A counted, scoped pill as `WindowControl` nests it; returns the computed style of the queried element. */
+  function inPill(viewport, selector, { scoped = true } = {}) {
+    const style = document.createElement('style');
+    style.textContent = extractRules(['.wf-win-pill', '.wf-win-verdict', '.wf-win-label', '.wf-hc-sun'], viewport);
+    document.head.appendChild(style);
+    const root = document.createElement('div');
+    root.className = 'wf-map-tab';
+    root.innerHTML = `<div class="wf-win-pill"><span class="wf-hc-sun"></span><span class="wf-win-label"></span>
+      <span class="wf-win-verdict${scoped ? ' wf-win-verdict--scoped' : ''}"><b class="wf-win-verdict-word"></b>
+      <span class="wf-win-verdict-count"></span></span></div>`;
+    document.body.appendChild(root);
+    cleanupFns.push(() => { style.remove(); root.remove(); });
+    return getComputedStyle(root.querySelector(selector));
+  }
+
+  it('tightens the gap, the padding, the chip and the cell divider at 390px', () => {
+    const pill = inPill('phone', '.wf-win-pill', { scoped: false });
+    expect(pill.gap).toBe('4px');
+    expect(pill.paddingLeft).toBe('8px');
+    expect(inPill('phone', '.wf-hc-sun').paddingLeft).toBe('3px');
+    const cell = inPill('phone', '.wf-win-verdict', { scoped: false });
+    expect(cell.paddingLeft).toBe('0px');
+    expect(cell.borderLeftStyle).toBe('none');
+  });
+
+  it('tightens further below 390px', () => {
+    const pill = inPill('tiny', '.wf-win-pill', { scoped: false });
+    expect(pill.gap).toBe('3px');
+    expect(pill.paddingLeft).toBe('6px');
+  });
+
+  it('spans the word over both columns', () => {
+    expect(inPill('phone', '.wf-win-verdict-word').gridArea).toBe('1 / 1 / auto / -1');
+  });
+
+  it('lets the chip clip only after the label below 390px, on a scoped counted pill', () => {
+    // Phone first: an injected sheet stays in the document until the test ends.
+    expect(inPill('phone', '.wf-win-label').flexShrink).not.toBe('999');
+    expect(inPill('tiny', '.wf-hc-sun').flexShrink).toBe('1');
+    expect(inPill('tiny', '.wf-win-label').flexShrink).toBe('999');
+  });
+});
