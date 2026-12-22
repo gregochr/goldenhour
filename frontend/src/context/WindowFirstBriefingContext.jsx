@@ -853,6 +853,8 @@ export function WindowFirstBriefingProvider({
           origin,
           // Outside the reader's sub-regions (S5b-1): null unless the body is shaped.
           allowedIds: allowedIdSet,
+          // Whether the reader holds a place in the origin's scope, for an emptied pool's line.
+          locations,
           // The server's headline for each tier (R2), or null until a matching answer is held.
           reachVerdicts,
         },
@@ -861,7 +863,7 @@ export function WindowFirstBriefingProvider({
       : []),
     [briefing, upcomingEvents, travelDayDates, todayStr, tomorrowStr, effectiveReachById, reachMeasured,
       reachLens.tier.limitMinutes, defaultLimitMinutes,
-      ratingLens.minRating, origin, picksLocked, allowedIdSet, reachVerdicts],
+      ratingLens.minRating, origin, picksLocked, allowedIdSet, reachVerdicts, locations],
   );
 
   /**

@@ -191,11 +191,11 @@ export function buildHeatStripCards(
         placeIds: card.placeIds ?? [],
       } : {}),
       // A shaped (Lite) body's facts about the reader's picks, folded from the card and present only there (S5b-1): the
-      // Best row asks `picksScoped` to tell a pool emptied by the picks from one emptied by the reach tier, `hasPicks`
-      // whether the reader chose any sub-region at all, and the thumbnail names how many places lie outside. Never on a
+      // Best row asks `picksScoped` to tell a pool emptied by the picks from one emptied by the reach tier, `emptyPicksRow`
+      // whether that emptied pool may be spoken for, and the thumbnail names how many places lie outside. Never on a
       // Pro, Admin or flag-off card.
       ...(card?.picksScoped === true
-        ? { picksScoped: true, hasPicks: card.hasPicks === true, outsideCount: card.outsideCount ?? 0 } : {}),
+        ? { picksScoped: true, emptyPicksRow: card.emptyPicksRow === true, outsideCount: card.outsideCount ?? 0 } : {}),
       // Whether a drive time exists for the reach tier to have gated on — one boolean, folded like
       // everything else here rather than re-derived from a second copy of `allSpots`. It decides
       // whether this card's own empty-pool words may say "in reach" at all; see

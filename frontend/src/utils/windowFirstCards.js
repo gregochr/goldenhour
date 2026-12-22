@@ -746,7 +746,7 @@ export function buildWindowCards(
  * @param {?object} lens      the page-wide lens (see {@link buildWindowCards})
  * @param {?Map}    reachById per-user drive minutes and distance, keyed by location id
  * @returns {{limitMinutes: ?number, minRating: ?number, origin: ?object, defaultLimitMinutes: ?number,
- *            measured: boolean, scopedWindows: ?Map<string, object>, allowedIds: ?Set}}
+ *            measured: boolean, scopedWindows: ?Map<string, object>, allowedIds: ?Set, picksInScope: boolean}}
  * @internal Exported for tests; callers use buildWindowCards.
  */
 export function readLensContext(lens, reachById) {
@@ -769,7 +769,42 @@ export function readLensContext(lens, reachById) {
     // The served `allowedLocationIds` as a Set, on a body the server SHAPED by the reader's sub-region picks only
     // (S5b-1); null for every Pro, Admin and flag-off reader, which leaves every spot exactly as it was.
     allowedIds: lens?.allowedIds instanceof Set ? lens.allowedIds : null,
+    picksInScope: holdsPickInScope(lens),
   };
+}
+
+/**
+ * Whether the reader holds a place in the page's current scope: any sub-region place at home, and away one that the
+ * origin gate ({@code gateSpotsByOrigin}) would keep. Asked of the locations list, not the window's slots, because the
+ * honesty filter empties those (ux-findings-plan.md F3). Away with no list in hand it says no.
+ *
+ * @param {?object} lens the page-wide lens
+ * @returns {boolean}
+ */
+function holdsPickInScope(lens) {
+  const allowedIds = lens?.allowedIds;
+  if (!(allowedIds instanceof Set) || allowedIds.size === 0) return false;
+  if (!lens.origin) return true;
+  const own = (lens.locations ?? []).filter((location) => allowedIds.has(location.id));
+  return gateSpotsByOrigin(own, lens.origin).length > 0;
+}
+
+/**
+ * Whether a place of the reader's carries a rating on a woodland slot the sky window dropped
+ * ({@code buildWindowSpots}), so that "nothing rated in your sub-regions" would be false. Read by running the same
+ * spot builder over the woodland slots alone, where they are kept, then the same origin and picks rules.
+ *
+ * @param {?object} es  the window's served event summary
+ * @param {object}  ctx the lens context ({@link readLensContext})
+ * @returns {boolean}
+ */
+function hasRatedOwnWood(es, ctx) {
+  const woods = {
+    ...es,
+    regions: (es?.regions ?? []).map((region) => ({ ...region, slots: (region.slots ?? []).filter((s) => s.canopy) })),
+  };
+  const spots = buildWindowSpots(woods, new Map(), null, ctx.allowedIds);
+  return placesOf(gateSpotsByOrigin(spots, ctx.origin)).some((spot) => spot.rating != null);
 }
 
 /**
@@ -1099,7 +1134,7 @@ function populationFields(k) {
  * @returns {object}
  */
 function reachFields(k) {
-  const { ctx, pops, counts } = k;
+  const { ctx, es, pops, counts } = k;
   const outsideCount = pops.allSpots.length - pops.ownSpots.length;
   const reachPick = bestReachOf(pops.pool);
   return {
@@ -1112,7 +1147,13 @@ function reachFields(k) {
     pool: pops.pool,
     // Present ONLY on a shaped body's card (S5b-1), so every Pro, Admin and flag-off card is the object it
     // always was.
-    ...(ctx.allowedIds ? { outsideCount, picksScoped: true, hasPicks: ctx.allowedIds.size > 0 } : {}),
+    ...(ctx.allowedIds ? {
+      outsideCount,
+      picksScoped: true,
+      // Whether an emptied pool may say so (ux-findings-plan.md F3): only where the reader holds a place in scope and
+      // none of their dropped woods is rated.
+      emptyPicksRow: ctx.picksInScope && !hasRatedOwnWood(es, ctx),
+    } : {}),
     bestReach: reachPick.bestReach,
     bestReachWithheld: reachPick.withheld,
     reachTotal: pops.allSpots.length - outsideCount,

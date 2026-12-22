@@ -83,8 +83,8 @@ function stoodView(card, ctx) {
 }
 
 /**
- * Whether a card's Best row may say its places stood down: a pool with places, or the emptied pool of a shaped reader
- * who has sub-regions (ux-findings-plan.md F3).
+ * Whether a card's Best row may say its places stood down: a pool with places, or a shaped reader's emptied pool that
+ * the card may speak for (ux-findings-plan.md F3).
  *
  * @param {object} card the thumbnail descriptor
  * @param {object} ctx the per-render values (see {@link heatCardView})
@@ -92,7 +92,7 @@ function stoodView(card, ctx) {
  * @returns {boolean}
  */
 function mayStand(card, ctx, poolTotal) {
-  return poolTotal > 0 || (ctx.shaped && card.hasPicks === true);
+  return poolTotal > 0 || (ctx.shaped && card.emptyPicksRow === true);
 }
 
 /**
@@ -103,9 +103,10 @@ function mayStand(card, ctx, poolTotal) {
  * "Stood down by the weather — no place rated for this event"). "none rated yet" / "not scored yet"
  * read as a fault or "too far ahead" over a hatch that means the weather ruled the places out. Read
  * off the values just computed, never a second predicate; a non-empty pool only — an empty pool
- * keeps "nothing in reach". The one empty pool that gets the words is a shaped reader's who has
- * sub-regions (ux-findings-plan.md F3): the honesty filter empties a region with nothing rated, so
- * the reader's pool is empty because the weather ruled it out. The shaped body gets the same words: its stood places are limited to
+ * keeps "nothing in reach". The one empty pool that gets the words is a shaped reader's whose
+ * card may speak for it ({@code emptyPicksRow}, ux-findings-plan.md F3): the honesty filter empties a
+ * region with nothing rated, for a weather stand-down and also for AWAY, NOT_ATTEMPTED, FAILED and
+ * UNKNOWN, so the words still need stood ground in frame. The shaped body gets the same words: its stood places are limited to
  * the reader's own inside `stoodInFrame`, and its "some places stood down" test reads
  * `ground.unrated`, so ground outside the picks never makes it say "stood down". `derived` stays
  * stood-blind; this overrides at render.

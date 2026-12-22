@@ -57,7 +57,8 @@ superseded for a reader who holds sub-regions and whose pool is empty. The rest 
 
 **Roles.** No gate. `sky` is weather, not a rating, and SK1 already serves it to Lite unstripped. A Pro reader and an
 unshaped Lite reader see the line; a sub-region-shaped Lite reader returns early in `picksScopedLine`. With an empty
-pool and no sub-region chosen it draws no Best row. With sub-regions chosen (F3) it says `some places stood down` or
+pool it draws no Best row when no sub-region is chosen, when the away origin's region holds none of their picks, or
+when a woodland place of theirs that the sky window dropped is rated. Otherwise (F3) it says `some places stood down` or
 `stood down by the weather` where their places stood down, else `Nothing rated in your sub-regions`.
 
 ## 3. Backend: a `sky` on the blanked region, the window and the reach window

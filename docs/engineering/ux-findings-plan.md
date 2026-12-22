@@ -40,11 +40,14 @@ For a shaped card with an empty pool:
 
 | Reader | Best row |
 |---|---|
-| No sub-regions chosen (`allowedIds` empty, or `hasPicks` absent) | none, as today; the strip's foot offers Choose |
-| Has sub-regions, stood ground in frame | the existing words, `some places stood down` or `stood down by the weather`, as its sibling cards say |
-| Has sub-regions, no stood ground | `Best  Nothing rated in your sub-regions` |
+| No sub-regions chosen (`allowedIds` empty) | none, as today; the strip's foot offers Choose |
+| Has sub-regions, but none of their places is in the current scope (away origin) | none, as before this PR |
+| A woodland place of theirs, dropped from a sky window, is rated | none, as before this PR |
+| Otherwise, stood ground in frame | the existing words, `some places stood down` or `stood down by the weather`, as its sibling cards say |
+| Otherwise, no stood ground | `Best  Nothing rated in your sub-regions` |
 
-- `hasPicks` goes inside the shaped-only spread in `windowFirstCards.js`, then through `windowFirstStrip.js`'s
+- One flag, `emptyPicksRow`, says whether an emptied pool may be spoken for. "In scope" is the origin gate's own rule
+  (`gateSpotsByOrigin`) over the locations list, not the slots, which the honesty filter empties. It goes inside the shaped-only spread in `windowFirstCards.js`, then through `windowFirstStrip.js`'s
   descriptor and the PropTypes. Pro, Admin and flag-off cards stay the same objects.
 - `heatCardView.bestView`'s stood test needs `poolTotal > 0` today; let a shaped card with picks through as well.
 - The printed words are in the accessible name exactly once (WCAG 2.5.3), in every row of the table.
@@ -55,7 +58,8 @@ For a shaped card with an empty pool:
   `plan-tab.md` and the `bestReachLine` Javadoc.
 
 **Tests:** each row of the table, Pro, picks with a pool and none rated, picks that are all woodland (dropped from a
-window with any sky slot); the spoken sentence each time. `windowFirstCardsSteps.test.js` pins the key list.
+window with any sky slot, unrated and rated), an origin with and without a pick, scores still loading; the spoken
+sentence each time. `windowFirstCardsSteps.test.js` pins the key list.
 
 ## 4. F1: whose sunrise is it? The rule
 
@@ -139,6 +143,8 @@ digest wording, and any prompt change.
 - The base light had no route to the map, and filler rows would have gained times.
 - F3 said the card could not tell that places were stood down. It can, so it now says so in the existing words.
 - F4 was in four rows, not one.
+- The PR 1 review found two readers for whom "Nothing rated in your sub-regions" was false: one planning from a region
+  holding none of their picks, and one whose rated woodland place a sky window drops. Both now get no row (section 3).
 
 ## 10. PR 4: four more from the Pro walk-through (owner, 2026-12-22)
 

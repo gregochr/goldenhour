@@ -99,18 +99,20 @@ const scoreRows = ({ rated = true, stood = [] } = {}) => ([
  * @param {boolean} [opts.rated] whether Bamburgh is rated in the scores
  * @param {boolean} [opts.scoresLoaded] whether the scores have answered
  * @param {number[]} [opts.stood] ids of the reader's places whose score row carries a triage reason (stood down)
+ * @param {?object} [opts.origin] the Plan's away origin, or null for home
+ * @param {?Array} [opts.scores] the score rows, overriding the built ones ({@code []} while they are loading)
  */
 function shapedProps({
-  allowed = [1, 7], rated = true, scoresLoaded = true, summaryOverrides, stood = [],
+  allowed = [1, 7], rated = true, scoresLoaded = true, summaryOverrides, stood = [], origin = null, scores = null,
 } = {}) {
   const sum = summary(summaryOverrides);
   const days = [{ date: TODAY, eventSummaries: [sum] }];
   const allowedIds = new Set(allowed);
   const cards = buildWindowCards(EVENTS, days, TODAY, TOMORROW, new Set(), new Map(), {
-    limitMinutes: null, defaultLimitMinutes: null, allowedIds,
+    limitMinutes: null, defaultLimitMinutes: null, allowedIds, origin, locations: LOCATIONS,
   });
   const stripCards = buildHeatStripCards(EVENTS, cards, new Set(), days, TODAY, TOMORROW);
-  const spots = buildHeatSpots(LOCATIONS, scoreRows({ rated, stood }), EVENTS, allowedIds);
+  const spots = buildHeatSpots(LOCATIONS, scores ?? scoreRows({ rated, stood }), EVENTS, allowedIds);
   return {
     cards: stripCards,
     spots,
@@ -342,13 +344,59 @@ describe('F3: a reader with sub-regions whose pool the honesty filter emptied', 
     expect(nameText()).not.toMatch(/not scored|in reach|nothing to show/i);
   });
 
-  it('says the same for picks that are all woodland, dropped from a window that has a sky slot', async () => {
-    const woodland = {
-      mine: [slot(1, 'Bamburgh', 4, { canopy: true }), slot(7, 'Craster', null, { canopy: true })],
-    };
-    await renderStrip(shapedProps({ summaryOverrides: woodland }));
+  const woods = (rating) => ({
+    mine: [slot(1, 'Bamburgh', rating, { canopy: true }), slot(7, 'Craster', null, { canopy: true })],
+  });
+
+  it('says the same for picks that are all unrated woodland, dropped from a window that has a sky slot', async () => {
+    await renderStrip(shapedProps({ rated: false, summaryOverrides: woods(null) }));
 
     expect(screen.getByTestId('wf-heat-best')).toHaveTextContent(/^Nothing rated in your sub-regions$/);
+    expect(occurrences(nameText(), 'Nothing rated in your sub-regions')).toBe(1);
+  });
+
+  it('draws no row where a dropped wood of the reader\'s is rated: the line would be false', async () => {
+    await renderStrip(shapedProps({ summaryOverrides: woods(4) }));
+
+    expect(screen.queryByTestId('wf-heat-best')).toBeNull();
+    expect(nameText()).not.toMatch(/Nothing rated|best,/);
+  });
+
+  it('ignores a rated wood outside the reader\'s sub-regions', async () => {
+    const outsideWood = { mine: [slot(2, 'Malham', 5, { canopy: true, gated: true })] };
+    await renderStrip(shapedProps({ rated: false, summaryOverrides: outsideWood }));
+
+    expect(screen.getByTestId('wf-heat-best')).toHaveTextContent(/^Nothing rated in your sub-regions$/);
+  });
+
+  const AWAY_ELSEWHERE = { id: 2, name: 'Lakes' };
+
+  it('draws no row when planning from a region holding none of the reader\'s picks', async () => {
+    await renderStrip(shapedProps({ origin: AWAY_ELSEWHERE }));
+
+    expect(screen.queryByTestId('wf-heat-best')).toBeNull();
+    expect(nameText()).not.toMatch(/Nothing rated|best,/);
+  });
+
+  it('says no stood-down words there either, though the reader\'s places stood down', async () => {
+    await renderStrip(shapedProps({
+      rated: false, stood: [1, 7], summaryOverrides: EMPTIED, origin: AWAY_ELSEWHERE,
+    }));
+
+    expect(screen.queryByTestId('wf-heat-best')).toBeNull();
+  });
+
+  it('still says it when the origin\'s region does hold one of the reader\'s picks', async () => {
+    await renderStrip(shapedProps({ rated: false, summaryOverrides: EMPTIED, origin: { id: 1, name: 'Coast' } }));
+
+    expect(screen.getByTestId('wf-heat-best')).toHaveTextContent(/^Nothing rated in your sub-regions$/);
+  });
+
+  it('says "Nothing rated" while the scores are still loading, having no stood ground to name yet', async () => {
+    await renderStrip(shapedProps({ scores: [], scoresLoaded: false, summaryOverrides: EMPTIED }));
+
+    expect(screen.getByTestId('wf-heat-best')).toHaveTextContent(/^Nothing rated in your sub-regions$/);
+    expect(cardButton()).not.toHaveAttribute('data-unscored');
     expect(occurrences(nameText(), 'Nothing rated in your sub-regions')).toBe(1);
   });
 
