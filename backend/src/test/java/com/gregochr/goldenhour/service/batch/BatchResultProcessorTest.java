@@ -465,8 +465,7 @@ class BatchResultProcessorTest {
 
         processor.processResults(batch);
 
-        verify(forecastResultHandler, never()).parseBatchResponse(any(), any(), any(), any());
-        verify(forecastResultHandler, never()).mergeCacheKey(any(), any());
+        verifyNoInteractions(forecastResultHandler);
         verify(jobRunService).logBatchResult(
                 eq(55L), eq("msgbatch_fail"), eq("fc-42-2026-04-07-SUNRISE"),
                 eq(new CallOutcome(false, "Claude's response did not match the requested output schema "
