@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { describe, it, expect, vi } from 'vitest';
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
@@ -29,6 +29,19 @@ function TriggerAndDialog({ removeTriggerOnClose = false, ...modalProps }) {
       )}
     </div>
   );
+}
+
+/**
+ * Presses Escape inside the commit that mounts the dialog. The child's layout effects have run by
+ * then and its passive ones have not, which is the window where a dialog is drawn but a passive
+ * listener is not yet attached. Render it directly: opening by a click flushes passive effects
+ * synchronously and hides the gap.
+ */
+function EscapeInMountCommit(props) {
+  useLayoutEffect(() => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  }, []);
+  return <Modal label="Test" {...props}><p>Content</p></Modal>;
 }
 
 describe('Modal', () => {
@@ -667,6 +680,18 @@ describe('Modal', () => {
 
       fireEvent.keyDown(document, { key: 'Escape' });
       expect(onClose).toHaveBeenCalledOnce();
+    });
+
+    it('answers an Escape pressed as the dialog is committed, before passive effects run', () => {
+      const onClose = vi.fn();
+      render(<EscapeInMountCommit onClose={onClose} closeOnEscape />);
+      expect(onClose).toHaveBeenCalledOnce();
+    });
+
+    it('still ignores that early Escape when the caller did not opt in', () => {
+      const onClose = vi.fn();
+      render(<EscapeInMountCommit onClose={onClose} />);
+      expect(onClose).not.toHaveBeenCalled();
     });
 
     it('ignores an Escape that is cancelling an IME composition', () => {
