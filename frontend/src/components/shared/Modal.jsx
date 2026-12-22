@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import useDialogFocus from '../../hooks/useDialogFocus.js';
 import useBackLayer from '../../hooks/useBackLayer.js';
@@ -256,7 +256,10 @@ export default function Modal({
     // times over twenty re-renders. `useDialogFocus` returns a `useRef`, so this holds today.
   }, [stacked, dialogRef]);
 
-  useEffect(() => {
+  // A layout effect, not a passive one: the listener must be live in the commit, before paint. A lazy
+  // dialog (committed by a Suspense retry) runs its passive effects in a later task, after the browser
+  // may have painted it, so an early Escape was lost.
+  useLayoutEffect(() => {
     if (!closeOnEscape || !onClose) return undefined;
     // Document-level: the dialog root is focusable but its descendants are where a reader actually
     // is, and keydown from a portalled child would not bubble through this subtree at all.

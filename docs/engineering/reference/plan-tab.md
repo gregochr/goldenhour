@@ -211,6 +211,13 @@ turns a swap into a pop and a push):
 
 **PR 3 guards the two first-run prompts**, `PostcodePromptOverlay` and `SubRegionSignInPrompt`, with `useBackLayer({ open: true, mode: 'block', activationGated: true, ref: dialogRef })`. **once the reader has interacted**, the first Back is absorbed while either is open: the prompt stays, focus stays in it, the URL is unchanged. A quick second Back with no tap between may still leave the app on Chrome, because the engine's re-push from `popstate` has no activation of its own (the same best-effort limit as `temp-password-modal`; accepted). `activationGated` registers the layer at open only if `navigator.userActivation.isActive`; otherwise a capture-phase `click` / `keyup` listener on the prompt (never `pointerdown`, which is not activation-triggering on touch) registers it on the first gesture that finds the page active (with no `userActivation` API at all the layer registers on the gesture but the engine pushes no entry, so there is no guard and Back behaves as before), then removes itself, and closing first pushes nothing. Before any activation there is no entry, so Back leaves the page as it did (Chromium would mark the entry skippable anyway; no `beforeunload`). Save, Not now and Continue release it. The two prompts never stack (each waits for the other), so at most one guard is live. Tests: `backActivationGate.test.jsx` (the hook), `backFirstRunPrompts.test.jsx` (both prompts) and the `First-run prompts` block of `smoke/back.spec.js`, which raises each prompt by patching the real settings / sub-region read per test (no seeded account shows either) and withholds Playwright's ambient activation.
 
+**A dialog's Escape listener is attached in a layout effect, never a passive one** (`Modal`, `BottomSheet`). A lazy
+dialog (Find, the Ask sheet) is committed by a Suspense retry, and React then runs its passive effects in a later task,
+possibly after the browser has painted it, so an Escape pressed in that gap was lost and the dialog stayed open. Focus
+capture and restore (`useDialogFocus`) stays passive. The guide's own dialog (`GuidePanel`) keeps a passive listener on
+purpose: it is not lazy and opens from a press, whose commit runs passive effects before paint. Pinned by the mount-commit tests in `shared/Modal.test.jsx` and
+`BottomSheetTall.test.jsx`.
+
 Tests: `backDialogsPlan.test.jsx` (the shell, over the fake history) and `smoke/back.spec.js` (the Plan surfaces). See "Back
 (dialog history)" in `dev-and-testing.md`.
 

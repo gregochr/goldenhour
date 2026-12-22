@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import PropTypes from 'prop-types';
 import useDialogFocus from '../hooks/useDialogFocus.js';
@@ -129,7 +129,8 @@ export default function BottomSheet({
 
   // Escape, only as the topmost dialog. DOM order is paint order here (see `closeOnEscape`), so a
   // sheet that is not last in the document is under another one and must not answer the press.
-  useEffect(() => {
+  // A layout effect so the listener is live before paint: see the same effect in shared/Modal.jsx.
+  useLayoutEffect(() => {
     if (!open || !closeOnEscape) return undefined;
     const onKeyDown = (event) => {
       if (event.key !== 'Escape' || event.isComposing) return;
