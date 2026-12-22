@@ -560,3 +560,84 @@ describe('App — the session-banner offset without a ResizeObserver (plan A4 ch
     }
   });
 });
+
+describe('App — the banner block and the pane elements it hands the shell (shell-app-split-plan.md A9 characterisation)', () => {
+  const FALLBACK_HTML = '<div class="flex justify-center py-16"><p class="text-ink-2 animate-pulse">Loading…</p></div>';
+
+  /** Mounts the app and waits for the first shell render that carries the pane under test. */
+  const mounted = async (role) => {
+    renderApp(role);
+    await screen.findByTestId('aurora-banner');
+    await act(async () => { await Promise.resolve(); });
+  };
+
+  it('hands the shell the map pane as one Suspense whose fallback is the "Loading…" box', async () => {
+    await mounted();
+
+    const { mapPane } = ShellStub.lastProps;
+
+    expect(mapPane.type).toBe(React.Suspense);
+    const { container } = render(mapPane.props.fallback);
+    expect(container.innerHTML).toBe(FALLBACK_HTML);
+  });
+
+  it('gives the map pane exactly these nineteen props, no more and no fewer', async () => {
+    await mounted();
+
+    const paneProps = ShellStub.lastProps.mapPane.props.children.props;
+
+    expect(Object.keys(paneProps).sort()).toEqual([
+      'autoEventType', 'briefingScores', 'dates', 'emptyPastDays', 'findOpen', 'findPick', 'handoff', 'homeCoords',
+      'loadedPastDays', 'locations', 'mapTideMode', 'olderDayLoading', 'onLoadOlderDay', 'onOpenLocationSheet',
+      'onOpenSettings', 'onSelectDate', 'saveTideMode', 'seasonalFeatures', 'selectedDate',
+    ]);
+  });
+
+  it('hands an admin the Operations pane as one Suspense with the same fallback, over one lazy view taking onComplete', async () => {
+    await mounted('ADMIN');
+
+    const { operationsPane } = ShellStub.lastProps;
+
+    expect(operationsPane.type).toBe(React.Suspense);
+    expect(render(operationsPane.props.fallback).container.innerHTML).toBe(FALLBACK_HTML);
+    expect(operationsPane.props.children.type.$$typeof).toBe(Symbol.for('react.lazy'));
+    expect(Object.keys(operationsPane.props.children.props)).toEqual(['onComplete']);
+  });
+
+  it('wires the Operations pane\'s onComplete to the forecast refresh, which fetches the forecast again', async () => {
+    await mounted('ADMIN');
+    const fetchesBefore = fetchForecasts.mock.calls.length;
+
+    await act(async () => { ShellStub.lastProps.operationsPane.props.children.props.onComplete(); });
+
+    expect(fetchForecasts).toHaveBeenCalledTimes(fetchesBefore + 1);
+  });
+
+  it('hands a Pro reader exactly null for the Operations pane, not undefined', async () => {
+    await mounted('PRO_USER');
+
+    expect(ShellStub.lastProps.operationsPane).toBeNull();
+  });
+
+  it('hands the shell exactly null for the map pane while there is nothing to map', async () => {
+    fetchForecasts.mockResolvedValue([]);
+    getAuroraStatus.mockResolvedValue(null);
+    renderApp();
+    await screen.findByTestId('stub-shell');
+    await act(async () => { await Promise.resolve(); });
+
+    expect(ShellStub.lastProps.mapPane).toBeNull();
+  });
+
+  it('keeps the banner block to one banners box holding the aurora banner then the sighting slot, for a Pro reader live', async () => {
+    await mounted();
+
+    const [banners, ...rest] = screen.getByTestId('app-banner-block').children;
+
+    expect(rest).toEqual([]);
+    expect(banners.className).toBe('wf-banners max-w-4xl mx-auto px-4 mt-4');
+    expect(banners.children[0]).toBe(screen.getByTestId('aurora-banner'));
+    expect(banners.children[1].className).toBe('mt-2');
+    expect(banners.children).toHaveLength(2);
+  });
+});
