@@ -69,13 +69,14 @@ const DEFAULT_TITLE = 'Map';
  * @param {boolean} [props.phone] draw the phone's header (no tools row)
  * @param {React.ReactNode} [props.ask] the Ask field (tablet and desktop)
  * @param {?number} [props.askOvertaken] the newest Ask choice nonce a later press overtook (`useAskChoiceSuperseded`)
+ * @param {?number} [props.askOvertakenAnswer] the newest Ask answer id a later press overtook
  * @param {function(): void} [props.overtakeAsk] a window the reader picked on the map
  * @param {React.ReactNode} props.children the pane
  */
 export default function MapScreen({
   open, onClose, onScrimPress, onRoute, titleRef, right = 0, note = null, onDismissNote = undefined,
-  find = null, origin = null, originFact = null, phone = false, ask = null, askOvertaken = null, overtakeAsk = undefined,
-  children,
+  find = null, origin = null, originFact = null, phone = false, ask = null, askOvertaken = null, askOvertakenAnswer = null,
+  overtakeAsk = undefined, children,
 }) {
   const titleId = useId();
   const rootRef = useRef(null);
@@ -117,9 +118,10 @@ export default function MapScreen({
       open,
       originSlot,
       askOvertaken,
+      askOvertakenAnswer,
       overtakeAsk,
     }),
-    [windowSlot, onRoute, publishEscape, publishStep, focusTitle, open, originSlot, askOvertaken, overtakeAsk],
+    [windowSlot, onRoute, publishEscape, publishStep, focusTitle, open, originSlot, askOvertaken, askOvertakenAnswer, overtakeAsk],
   );
 
   // Escape with focus on <body> (the reader clicked the dimmed screen, or a focused control unmounted): no element
@@ -302,6 +304,7 @@ MapScreen.propTypes = {
   phone: PropTypes.bool,
   ask: PropTypes.node,
   askOvertaken: PropTypes.number,
+  askOvertakenAnswer: PropTypes.number,
   overtakeAsk: PropTypes.func,
   children: PropTypes.node,
 };

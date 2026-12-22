@@ -13,7 +13,7 @@ export const PREV = {
   sha: PREV_SHA, shortSha: 'c41e2d8', message: 'Scorer: per-fixture band tolerance', committedAt: '2026-10-24T09:00:00Z',
 };
 
-/** A served model row; the defaults are a fresh eval-only model with a baseline and no change. */
+/** A served model row; the defaults are a fresh model with a baseline and no change. */
 export function modelStats(overrides = {}) {
   return {
     model: 'HAIKU_55',

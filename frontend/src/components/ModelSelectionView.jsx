@@ -72,7 +72,7 @@ const BATCH_MODEL_DESCRIPTIONS = {
   HAIKU: 'Fast, cost-efficient model.',
   SONNET: 'Strong reasoning at low cost with batch pricing and prompt caching applied.',
   HAIKU_55: 'Selectable newer Haiku for scheduled batch runs, about a tenth of Haiku 4.5\'s price per token (its tokeniser counts about 30% more tokens).',
-  HAIKU_55_T: 'Haiku 5.5 with thinking on, at medium effort. For the Sky Eval only: no run type can use it.',
+  HAIKU_55_T: 'Haiku 5.5 with thinking on, at medium effort. Offered for near-term and far-term batch runs only.',
   SONNET_55: 'Selectable newer Sonnet for scheduled batch runs. Costs about the same as Sonnet 4.6 because its tokeniser counts more input tokens.',
   SONNET_56: 'Selectable Sonnet 5.6 for scheduled batch runs, at the same price per token as Sonnet 5.5.',
   OPUS: 'The highest-priced model per token.',
@@ -365,8 +365,9 @@ export default function ModelSelectionView() {
 
   const activeModelForTab = configs[activeTab] || 'HAIKU';
   const activeProfile = costProfiles?.[activeTab];
-  // A run type the backend narrows shows only the models it accepts (every run type leaves out the
-  // Sky Eval's eval-only models; Ask is narrower still). A run type it does not list shows every model.
+  // A run type the backend narrows shows only the models it accepts (every run type but the two
+  // batch ones leaves out Haiku 5.5 with thinking; Ask is narrower still). A run type it does not
+  // list shows every model.
   const allowedForTab = allowedByRunType[activeTab];
   const modelsForTab = allowedForTab
     ? availableModels.filter((m) => allowedForTab.includes(m))

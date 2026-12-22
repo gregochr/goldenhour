@@ -312,7 +312,9 @@ export default function WindowFirstShell({
   const askDockInputRef = useRef(null);
   const ask = useAsk();
   // Which was pressed later, an Ask pick or a door onto the map. Held here because the map pane can mount later.
-  const { overtakenNonce, overtake } = useAskChoiceSuperseded(mapHandoff?.nonce ?? null, ask.latestSelectionNonce);
+  const { overtakenNonce, overtakenAnswerId, overtake } = useAskChoiceSuperseded(
+    mapHandoff?.nonce ?? null, ask.latestSelectionNonce, ask.latestAnswerId,
+  );
   const askSurface = useAskSurface();
   /** The in-app guide (G2): its door here is the ☰ menu's Guide row. */
   const guide = useGuide();
@@ -1568,6 +1570,7 @@ export default function WindowFirstShell({
       {mapPane != null && mapMounted && (
         <MapScreen
           askOvertaken={overtakenNonce}
+          askOvertakenAnswer={overtakenAnswerId}
           overtakeAsk={overtake}
           open={mapOpen}
           onClose={closeMapAnimated}
