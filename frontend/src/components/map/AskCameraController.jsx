@@ -22,8 +22,8 @@ const OWN_MOVE_MS = FLIGHT_SECONDS * 1000 + 200;
 
 /**
  * Whether the map's frame has no box at all (the view is hidden). A browser zeroes `clientWidth` and `offsetWidth`
- * together. `clientWidth` alone (the siblings' {@code containerIsUnsized}) is what Leaflet measures with, but jsdom
- * leaves it at 0 and the fake maps of the Ask chain tests state their frame through `offsetWidth` only.
+ * together, so either would do there. Both are read because jsdom has no layout and gives 0 for both unless a test
+ * states one: the real-Leaflet tests state `clientWidth` only, the Ask chain's fake maps `offsetWidth` only.
  */
 function frameHasNoBox(map) {
   if (!containerIsUnsized(map)) return false;
@@ -76,11 +76,14 @@ const insetKeyOf = (inset) => `${inset.top ?? 0}|${inset.right ?? 0}|${inset.bot
  * <h2>When it does nothing</h2>
  * <p>While {@code active} is false — the map is hidden behind another tab, or a modal (the tablet's
  * Ask sheet) stands over it — nothing moves, and the move that is owed happens when it turns true.
- * That is what makes the fit happen when the sheet CLOSES rather than behind it. A frame with no box (0×0) is
- * refused too, whatever {@code active} says, since a flight computed against it is {@code NaN} and Leaflet
- * throws: the answer is not marked fitted nor the choice spent, and a re-apply due on it is skipped. A new answer with no
+ * That is what makes the fit happen when the sheet CLOSES rather than behind it. A new answer with no
  * picks moves nothing; clearing an answer never moves the camera back; {@code answerId} unchanged (a
  * refusal that put an earlier answer back) fits nothing.
+ *
+ * <p>A frame with no box (0×0) is refused whatever {@code active} says, since a flight computed against it is
+ * {@code NaN} and Leaflet throws. Unlike a hold by {@code active}, a refused move is spent: the answer counts
+ * as fitted and the choice as flown, and nothing is left to re-apply. A later choice or a new answer moves as
+ * usual.
  *
  * <p>⚠️ <b>A reader's own move ends the re-applying.</b> The settle re-fit would otherwise undo a pan,
  * a zoom or a Regions jump made after the fit the moment the dock closed. A Leaflet {@code dragstart}
@@ -157,8 +160,14 @@ export default function AskCameraController({
       return;
     }
     if (!active || typeof map?.getSize !== 'function') return;
-    // A 0×0 frame makes the flight's maths NaN and Leaflet throws. Nothing below is marked done, so it is owed.
-    if (frameHasNoBox(map)) return;
+    // Active with no box: the commit in which the reader's own press closes the view (`active` is a commit late).
+    // A flight there is NaN and Leaflet throws. The move is over, not owed: the next door decides what is shown.
+    if (frameHasNoBox(map)) {
+      fittedFor.current = answerId;
+      selectedNonce.current = latest.current.selection?.nonce ?? null;
+      lastMove.current = null;
+      return;
+    }
     const { points: pts, selection: sel, inset: pad } = latest.current;
     // The size Leaflet holds may be stale (the pane was hidden, the dock just animated).
     remeasure();

@@ -446,6 +446,12 @@ describe('Show in This week, from the tablet’s Ask sheet over the map view, th
     mockRealSheet = true;
     mockLocationSheetPending = true;
     installViewport(800);
+    // The map's frame has no box while its view is hidden, as a browser's does.
+    for (const side of ['offsetWidth', 'offsetHeight']) {
+      Object.defineProperty(fakeMap.container, side, {
+        configurable: true, get: () => (document.querySelector('[data-map-screen]')?.hidden ? 0 : 500),
+      });
+    }
   });
   afterEach(() => {
     mockRealSheet = false;
@@ -476,7 +482,7 @@ describe('Show in This week, from the tablet’s Ask sheet over the map view, th
     expect(fakeMap.flyToBoundsCalls).toHaveLength(0);
   });
 
-  it('fits the picks once when the map is opened again', async () => {
+  it('leaves the next opening to the door, with no fit held over', async () => {
     await showInThisWeek();
     await paneBox(0, 0);
 
@@ -484,6 +490,7 @@ describe('Show in This week, from the tablet’s Ask sheet over the map view, th
     openMapView();
     await paneBox(800, 500);
 
-    expect(fakeMap.flyToBoundsCalls).toHaveLength(1);
+    expect(fakeMap.flyToBoundsCalls).toHaveLength(0);
   });
+
 });

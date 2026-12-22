@@ -816,15 +816,11 @@ function setBox(width, height) {
   Object.defineProperty(el, 'offsetHeight', { value: height, configurable: true });
 }
 
-/** The box comes back and Leaflet is told, as the pane does on a reveal. */
-const reveal = () => act(() => {
-  setBox(LEAFLET_FRAME.width, LEAFLET_FRAME.height);
-  testMap.invalidateSize({ animate: false });
-});
-
 const PICK = {
   lat: 55.0, lng: -1.4, nonce: 2,
 };
+
+const BOXED = [LEAFLET_FRAME.width, LEAFLET_FRAME.height];
 
 describe('a frame with no box', () => {
   const spies = () => ({
@@ -834,96 +830,90 @@ describe('a frame with no box', () => {
     invalidate: vi.spyOn(testMap, 'invalidateSize'),
   });
 
-  /** An answer fitted, then a frame resize whose settle timer is still waiting. */
-  const settling = () => {
-    vi.useFakeTimers();
-    const { fit } = spies();
-    const { rerender } = render(controller());
-    act(() => { testMap.fire('resize'); });
-    return { fit, rerender };
+  /** An answer whose fit was refused, the map since given its box back. */
+  const refused = () => {
+    const spied = spies();
+    const onOwnMove = vi.fn();
+    setBox(0, 0);
+    const { rerender } = render(controller({ onOwnMove }));
+    setBox(...BOXED);
+    return { ...spied, onOwnMove, rerender };
+  };
+
+  /** Held by `active`, then shown again. */
+  const holdAndShow = (rerender, props = {}) => {
+    rerender(controller({ ...props, active: false }));
+    rerender(controller(props));
   };
 
   it('is not flown, however active the controller is told it is', () => {
-    const { fly, invalidate } = spies();
-    setBox(0, 0);
-
-    render(controller());
+    const { fly, invalidate, onOwnMove } = refused();
 
     expect(fly).not.toHaveBeenCalled();
     expect(invalidate).not.toHaveBeenCalled();
+    expect(onOwnMove).not.toHaveBeenCalled();
   });
 
-  it('gets its fit exactly once when it gets a box, for an answer that was held', () => {
-    // A map opened with no box: Leaflet caches 0x0, so telling it of the box fires `resize`.
-    testMap.remove();
-    testMap = makeMap({ width: 0, height: 0 });
-    const { fly } = spies();
-    setBox(0, 0);
-    render(controller());
+  it('spends the fit it refused, so the next showing keeps its own view', () => {
+    const { fly, rerender } = refused();
 
-    reveal();
-    reveal();
+    holdAndShow(rerender);
 
-    expect(fly).toHaveBeenCalledTimes(1);
+    expect(fly).not.toHaveBeenCalled();
   });
 
-  it('gets its fit exactly once when the controller is turned active again', () => {
-    const { fly } = spies();
-    setBox(0, 0);
-    const { rerender } = render(controller());
-
-    rerender(controller({ active: false }));
-    setBox(LEAFLET_FRAME.width, LEAFLET_FRAME.height);
-    rerender(controller());
-
-    expect(fly).toHaveBeenCalledTimes(1);
-  });
-
-  it('keeps a choice unspent until the frame can be flown', () => {
+  it('spends the choice it refused with the fit', () => {
     const { choose } = spies();
-    const { rerender } = render(controller());
     setBox(0, 0);
-    choose.mockClear(); // `flyToBounds` flies through `flyTo`, so the first fit is already on it
+    const { rerender } = render(controller({ selection: PICK }));
+    setBox(...BOXED);
 
-    rerender(controller({ selection: PICK }));
+    holdAndShow(rerender, { selection: PICK });
+
     expect(choose).not.toHaveBeenCalled();
-    rerender(controller({ selection: PICK, active: false }));
-    setBox(LEAFLET_FRAME.width, LEAFLET_FRAME.height);
+  });
+
+  it('still flies to a later choice from the refused answer', () => {
+    const { choose, rerender } = refused();
+
     rerender(controller({ selection: PICK }));
 
     expect(choose).toHaveBeenCalledTimes(1);
   });
 
-  it('owes the re-apply whose settle timer ran out on it, until the map is shown', () => {
-    const { fit, rerender } = settling();
-    setBox(0, 0);
-    act(() => { vi.advanceTimersByTime(SETTLE_REFIT_MS); });
-    expect(fit).not.toHaveBeenCalled();
+  it('still fits a later answer', () => {
+    const { fly, rerender } = refused();
 
-    rerender(controller({ active: false }));
-    setBox(LEAFLET_FRAME.width, LEAFLET_FRAME.height);
-    rerender(controller());
-
-    expect(fit).toHaveBeenCalledTimes(1);
-  });
-
-  it('owes the re-apply whose settle timer the hold cancelled', () => {
-    const { fit, rerender } = settling();
-
-    rerender(controller({ active: false }));
-    act(() => { vi.advanceTimersByTime(SETTLE_REFIT_MS); });
-    expect(fit).not.toHaveBeenCalled();
-    rerender(controller());
-
-    expect(fit).toHaveBeenCalledTimes(1);
-  });
-
-  it('owes nothing once a newer answer has been fitted', () => {
-    const { fit, rerender } = settling();
-
-    rerender(controller({ active: false }));
     rerender(controller({ answerId: 2 }));
 
+    expect(fly).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves nothing from an earlier move to re-apply once a later answer is refused', () => {
+    vi.useFakeTimers();
+    const { fit } = spies();
+    const { rerender } = render(controller());
+    setBox(0, 0);
+    rerender(controller({ answerId: 2 }));
+    setBox(...BOXED);
+
+    act(() => { testMap.fire('resize'); });
+    act(() => { vi.advanceTimersByTime(SETTLE_REFIT_MS); });
+
     expect(fit).not.toHaveBeenCalled();
+  });
+
+  it('skips a re-apply whose settle timer runs out on it', () => {
+    vi.useFakeTimers();
+    const { fit, invalidate } = spies();
+    render(controller());
+    invalidate.mockClear();
+    act(() => { testMap.fire('resize'); });
+    setBox(0, 0);
+
+    act(() => { vi.advanceTimersByTime(SETTLE_REFIT_MS); });
+
+    expect(fit).not.toHaveBeenCalled();
+    expect(invalidate).not.toHaveBeenCalled();
   });
 });

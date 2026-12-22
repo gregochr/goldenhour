@@ -38,7 +38,8 @@ async function picksFromTheBriefing(page) {
 test.describe('Ask PhotoCast’s sheet over the map view (tablet)', () => {
   test.use({ viewport: { width: 800, height: 900 } });
 
-  test('“Show in This week” opens the sheet on the screen', async ({ page }) => {
+  /** A typed answer on the map view, planned, then “Show in This week”. The first pick is returned. */
+  async function showInThisWeek(page) {
     await loginAndWaitForForecast(page);
     const picks = await picksFromTheBriefing(page);
     // The stub engine cannot answer a typed question on this fixture, so the answer is served here.
@@ -55,9 +56,33 @@ test.describe('Ask PhotoCast’s sheet over the map view (tablet)', () => {
     await page.getByTestId('ask-send').click();
     await page.getByTestId('ask-plan-this-1').click();
     await page.getByTestId('ask-plan-open').click();
-
     await expect(page.getByTestId('location-sheet')).toBeVisible();
+    return picks[0];
+  }
+
+  test('“Show in This week” opens the sheet on the screen', async ({ page }) => {
+    await showInThisWeek(page);
+
     await expect(page.getByTestId('map-screen')).toBeHidden();
     await expect(page.getByTestId('plan-error')).toHaveCount(0);
+  });
+
+  test('the sheet’s map button then opens the map on the place', async ({ page }) => {
+    const pick = await showInThisWeek(page);
+
+    await page.getByTestId('location-sheet-map').first().click();
+
+    await expect(page.getByTestId('map-callout-head')).toContainText(pick.locationName);
+  });
+
+  test('a sunrise card opened afterwards opens on its sunrise', async ({ page }) => {
+    await showInThisWeek(page);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('location-sheet')).toHaveCount(0);
+
+    const sunrise = page.getByRole('button', { name: /^Open .*sunrise on the map/ });
+    await page.getByTestId('wf-heat-card').filter({ visible: true }).filter({ has: sunrise }).last().click();
+
+    await expect(page.getByTestId('map-screen-title')).toContainText('sunrise');
   });
 });
