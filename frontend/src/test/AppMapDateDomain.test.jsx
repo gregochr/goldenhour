@@ -54,6 +54,10 @@ import { getNlcSighting } from '../api/nlcApi.js';
 import { getSubRegions } from '../api/subRegionApi.js';
 import * as appPanes from '../components/app/appPanes.jsx';
 import * as settingsHost from '../components/app/SettingsDialogHost.jsx';
+import { markPlacesHintDismissed } from '../api/settingsApi.js';
+import { logout as apiLogout } from '../api/authApi.js';
+import { __resetMapRouteForTests } from '../utils/mapRoute.js';
+import { FIRST_CHOICE } from './subRegionFixtures.js';
 
 /** 11:00 UK on 14 August; the sun sets at 20:37 UK, so the next event is today's sunset. */
 const MIDDAY = '2026-08-14T10:00:00Z';
@@ -1104,7 +1108,3 @@ vi.mock('../utils/mapDoor.js', async (importOriginal) => {
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { getAuroraLocations, getAuroraForecastResults } from '../api/auroraApi.js';
 import { fireEvent, waitFor } from '@testing-library/react';
-import { markPlacesHintDismissed } from '../api/settingsApi.js';
-import { logout as apiLogout } from '../api/authApi.js';
-import { __resetMapRouteForTests } from '../utils/mapRoute.js';
-import { FIRST_CHOICE } from './subRegionFixtures.js';
