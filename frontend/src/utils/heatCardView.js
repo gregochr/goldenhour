@@ -213,7 +213,7 @@ function forecastClauses(card, view) {
 }
 
 /**
- * The clauses said last: the pick kind and Ask's rank, after the forecast's own claims, so it reads
+ * The clauses said last: the pick kind (or, with none, the early-promise qualifier) and Ask's rank, after the forecast's own claims, so it reads
  * as what it is: Ask's pick, not the forecast's. The rank circle that draws it is aria-hidden.
  *
  * @param {object} card the thumbnail descriptor
@@ -225,6 +225,7 @@ function pickClauses(card, askRank, bestWeek) {
   return []
     .concat(card.pickKind === 'best' && !bestWeek ? ['best bet'] : [])
     .concat(card.pickKind === 'also' ? ['also good'] : [])
+    .concat(!card.pickKind && card.earlyPromise ? ['early promise, too few places rated to be sure yet'] : [])
     .concat(askRank !== null ? [`Ask pick ${askRank}`] : []);
 }
 

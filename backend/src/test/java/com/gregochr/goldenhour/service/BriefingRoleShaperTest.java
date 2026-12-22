@@ -57,6 +57,26 @@ class BriefingRoleShaperTest {
                 "Tide suits this spot");
     }
 
+    @Test
+    @DisplayName("LITE keeps a region's early promise: it qualifies the free verdict")
+    void liteKeepsEarlyPromise() {
+        BriefingSlot rated = new BriefingSlot(7L, "Bamburgh", AT, Verdict.GO, null, null, List.of(), 5, null, 80,
+                null, null, DisplayVerdict.WORTH_IT, null, false, null);
+        BriefingSlot unrated = slot("Whitby", List.of(), null);
+        BriefingRegion region = new BriefingRegion("North East", Verdict.GO, "s", List.of(),
+                List.of(rated, unrated), null, null, null, null, null, null, DisplayVerdict.WORTH_IT, 1, null,
+                null, 5.0, 5, null, false, true, null, null, null, null);
+        BriefingEventSummary summary = new BriefingEventSummary(TargetType.SUNRISE, List.of(region), List.of(), AT,
+                null);
+        DailyBriefingResponse full = new DailyBriefingResponse(AT, "h",
+                List.of(new BriefingDay(LocalDate.of(2026, 10, 11), List.of(summary))), null, null, false, List.of(),
+                List.of());
+
+        BriefingRegion lite = shaper.forLite(full).days().get(0).eventSummaries().get(0).regions().get(0);
+
+        assertThat(lite.earlyPromise()).isTrue();
+    }
+
     private static BriefingSlot slot(String name, List<String> flags, String standdownReason) {
         return new BriefingSlot(7L, name, AT, Verdict.GO, null, null, flags, null, null, null, null, null,
         DisplayVerdict.AWAITING, null, false, null);

@@ -2,6 +2,7 @@ package com.gregochr.goldenhour.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 
 /**
@@ -276,7 +277,7 @@ import java.util.List;
  *                                     {@code null} (absent from the JSON) on every other region. Serve-time, never
  *                                     persisted. Every {@code with...} method carries it
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
+@JsonIgnoreProperties(value = "earlyPromise", allowGetters = true, ignoreUnknown = true)
 public record BriefingRegion(
         String regionName,
         Verdict verdict,
@@ -809,6 +810,36 @@ public record BriefingRegion(
      */
     public boolean pickEligible() {
         return Boolean.TRUE.equals(sampleSufficient);
+    }
+
+    /**
+     * Whether this region's "Worth it" rests on an early, thin sample, so a card may say "Early promise": the word
+     * is {@code WORTH_IT}, it is there only through the {@link #forcedSample} exemption (not a
+     * {@link #sampleSufficient sufficient} sample) and at least one voting place is still unrated. It qualifies the
+     * free verdict; it is never a pick, and it moves no verdict, star or order (owner, 2026-12-22).
+     *
+     * <p>Derived, serialised and read-only: never a record component, so it takes no part in equality or in any
+     * constructor, and a cached payload carrying it reads back without it.
+     *
+     * <p>On a body shaped for a Lite reader's picks the unpicked places carry no rating
+     * ({@link BriefingSlot#forGated}), so a gated region is judged from {@link #scoredLocationCount} instead: fewer
+     * rated places (woods included) than voting places proves a voting place is unrated. It can only stay silent
+     * where the unshaped answer would speak, never the reverse.
+     *
+     * @return TRUE, or null (absent from the JSON) when it does not apply
+     */
+    @JsonProperty("earlyPromise")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public Boolean earlyPromise() {
+        if (displayVerdict != DisplayVerdict.WORTH_IT || !Boolean.TRUE.equals(forcedSample) || pickEligible()) {
+            return null;
+        }
+        List<BriefingSlot> voting = BriefingSlot.votingSlots(slots);
+        boolean gated = voting.stream().anyMatch(slot -> Boolean.TRUE.equals(slot.gated()));
+        boolean unrated = gated
+                ? scoredLocationCount < voting.size()
+                : voting.stream().anyMatch(slot -> slot.claudeRating() == null);
+        return unrated ? Boolean.TRUE : null;
     }
 
     /**

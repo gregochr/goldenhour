@@ -1133,6 +1133,9 @@ function reachFields(k) {
 function tailFields(k) {
   const { win, es, scoped, served } = k;
   return {
+    // The served `earlyPromise` of the region whose word the card wears: the tier window's while a scoped headline
+    // is worn, else the region `verdictMeanOf` reads. A lookup, never re-derived from the sample flags.
+    earlyPromise: (scoped ?? k.scopedRegion ?? topRegion(es))?.earlyPromise === true,
     tide: win?.tide ?? null,
     allBadges: win?.badges || [],
     pick: scoped ? (k.input.picksLocked ? null : cardPick(scoped.pick, es)) : served.pick,
