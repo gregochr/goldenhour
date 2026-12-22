@@ -36,6 +36,7 @@ final class ModelRequestAssertions {
             EvaluationModel.SONNET, "claude-sonnet-4-6",
             EvaluationModel.SONNET_55, "claude-sonnet-5-5",
             EvaluationModel.SONNET_56, "claude-sonnet-5-6",
+            EvaluationModel.OPUS, "claude-opus-4-6",
             EvaluationModel.HAIKU_55, "claude-haiku-5-5",
             EvaluationModel.HAIKU_55_T, "claude-haiku-5-5");
 

@@ -458,6 +458,11 @@ class ModelRequestShapeTest {
                         + "(stop_reason=schema_enforcement_failed)")
                 .satisfies(e -> assertThat(EvaluationFailure.errorTypeOf(e))
                         .isEqualTo(EvaluationFailure.TYPE_REPLY_UNREADABLE));
+
+        MessageCreateParams params = captured();
+        assertThat(params.model().asString()).isEqualTo("claude-sonnet-5-6");
+        assertThat(params.outputConfig().orElseThrow().effort()).contains(OutputConfig.Effort.LOW);
+        assertThat(params.thinking()).isEmpty();
     }
 
     // ── ModelRequestSupport ──
