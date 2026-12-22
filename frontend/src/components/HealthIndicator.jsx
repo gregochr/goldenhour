@@ -200,7 +200,7 @@ export default function HealthIndicator({
   });
 
   const buildStr = build?.commitId
-    ? `${build.commitId}${build.dirty ? ' (dirty)' : ''} on ${build.branch || 'unknown'}`
+    ? `${build.commitId}${build.dirty ? ' (dirty)' : ''}${build.branch ? ` on ${build.branch}` : ''}`
     : null;
 
   const buildTimeStr = formatInstantUk(build?.commitTime, {
