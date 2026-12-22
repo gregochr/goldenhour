@@ -128,7 +128,7 @@ VerdictLine.propTypes = VerdictLinePropTypes;
 function VerdictScopedSub({ verdict, region, scopeText }) {
   return (
     // The second line of a reach-scoped verdict. On desktop and tablet the region and the drive-tier scope share it;
-    // at ≤639px the stylesheet hides the region (and the rated count) and the scope words take that slot
+    // at ≤639px the stylesheet hides the region and the scope words take that slot, with any rated count beside them
     // (reach-scoped-card-plan R3, step 4). Printed short, spoken long, as the Plan card's scope line is (R2): the
     // visible form is aria-hidden and the long form rides sr-only, so the name reads "Worth it, Northumberland +2,
     // within 45 min". An unscoped verdict renders exactly the region span in `VerdictCell`, unchanged.
