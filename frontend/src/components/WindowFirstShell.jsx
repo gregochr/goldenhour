@@ -740,7 +740,7 @@ export default function WindowFirstShell({
    * four ways, because {@code useDialogFocus} is deliberately not a focus trap: the entry is DISABLED
    * while any shell dialog or settings is open (opening Ask never closes one — a refusal, not a
    * take-down), and {@code openAskSheet} refuses over a dialog this shell does not own; the whole React app
-   * container is {@code inert} while the sheet is open (the layout effect below), so a keyboard
+   * container is {@code inert} while the sheet is open ({@code useAppInertWhile} below), so a keyboard
    * reader who Tabs out of the sheet reaches neither a card behind the scrim nor a banner above the
    * shell; and {@link closeShellLayers} closes the sheet on any route off the screen.
    */

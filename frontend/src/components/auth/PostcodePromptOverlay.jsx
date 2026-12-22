@@ -27,7 +27,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([t
  * holds the app (never {@code <body>} or {@code <html>} themselves, and never if something else —
  * Ask's sheet — already holds {@code inert}) and sets the attribute. Started from the dialog, a
  * {@code <body>} child, the walk would end on the dialog itself. This is the shape
- * {@code WindowFirstShell} uses for the Ask sheet, and for the same reason it is a LAYOUT effect
+ * {@code hooks/useAppInertWhile.js} uses for the Ask sheet, and for the same reason it is a LAYOUT effect
  * with a hand-set attribute: the cleanup removes {@code inert} in the same commit that hands focus
  * back, and a node inside an inert subtree cannot take it. jsdom has no {@code inert}; tests assert
  * the attribute.

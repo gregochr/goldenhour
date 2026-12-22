@@ -44,6 +44,13 @@ describe('useAppInertWhile', () => {
     expect(container).not.toHaveAttribute('inert');
   });
 
+  it('sets it again the next time it becomes active', () => {
+    const { rerender } = renderInert(true);
+    rerender({ on: false });
+    rerender({ on: true });
+    expect(container).toHaveAttribute('inert', '');
+  });
+
   it('takes it off on unmount', () => {
     const { unmount } = renderInert(true);
     unmount();

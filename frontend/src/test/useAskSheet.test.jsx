@@ -2,7 +2,7 @@ import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import { act, cleanup, renderHook } from '@testing-library/react';
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import useAskSheet from '../hooks/useAskSheet.js';
 import { startAskTypeahead } from '../utils/askTypeahead.js';
 
@@ -13,6 +13,8 @@ vi.mock('../utils/askTypeahead.js', () => ({ startAskTypeahead: vi.fn() }));
  * and the two handlers. The shell-level behaviour is `AskShellEntry.test.jsx`.
  */
 let shell;
+/** What each commit held, read in a layout effect: a render React threw away never appears here. */
+let commits;
 
 function renderSheet(initial = {}) {
   return renderHook(
@@ -20,6 +22,11 @@ function renderSheet(initial = {}) {
       const [askSheetOpen, setAskSheetOpen] = useState(false);
       const sheet = useAskSheet({
         askSheetOpen, setAskSheetOpen, askEntry, askLocked, shellRef: { current: shell },
+      });
+      useLayoutEffect(() => {
+        commits.push({
+          askEntry, open: askSheetOpen, shown: sheet.askSheetShown, loaded: sheet.askSheetLoaded,
+        });
       });
       return { ...sheet, askSheetOpen };
     },
@@ -43,6 +50,7 @@ function expectRefused(result) {
 
 beforeEach(() => {
   document.body.innerHTML = '';
+  commits = [];
   shell = document.body.appendChild(document.createElement('div'));
 });
 
@@ -83,6 +91,26 @@ describe('useAskSheet', () => {
 
     rerender({ askEntry: 'field', askLocked: false });
     expect(result.current).toMatchObject({ askSheetOpen: false, askSheetShown: false, askSheetLoaded: false });
+  });
+
+  it('lets go of the latch when the entry goes after the sheet was already closed', () => {
+    const { result, rerender } = renderOpened();
+    act(() => result.current.closeAskSheet());
+
+    rerender({ askEntry: null, askLocked: false });
+    expect(result.current.askSheetLoaded).toBe(false);
+    rerender({ askEntry: 'field', askLocked: false });
+    expect(result.current.askSheetLoaded).toBe(false);
+  });
+
+  it('commits no frame that shows the sheet unlatched, or holds it open or latched with no entry', () => {
+    const { rerender } = renderOpened();
+    rerender({ askEntry: null, askLocked: false });
+
+    expect(commits.some((c) => c.shown)).toBe(true);
+    expect(commits.filter((c) => c.shown && !c.loaded)).toEqual([]);
+    expect(commits.filter((c) => c.askEntry === null && c.open)).toEqual([]);
+    expect(commits.filter((c) => c.askEntry === null && c.loaded)).toEqual([]);
   });
 
   it('is kept when one entry replaces another', () => {
