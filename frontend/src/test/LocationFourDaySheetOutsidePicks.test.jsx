@@ -153,7 +153,7 @@ describe('LocationFourDaySheet: a place outside the reader\'s sub-regions', () =
 
     fireEvent.click(within(rows()[1]).getByTestId('location-sheet-row-toggle'));
 
-    expect(within(rows()[1]).getByTestId('location-sheet-why-region')).toHaveTextContent('The Yorkshire Dales sky');
+    expect(within(rows()[1]).getByTestId('location-sheet-why-region')).toHaveTextContent('The Yorkshire Dales overall');
     expect(within(rows()[1]).getByTestId('location-sheet-why')).toHaveTextContent('Cloud breaks over the Three Peaks');
   });
 

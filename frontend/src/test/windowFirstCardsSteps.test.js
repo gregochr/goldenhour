@@ -47,6 +47,7 @@ describe('readLensContext', () => {
       measured: false,
       scopedWindows: null,
       allowedIds: null,
+      picksInScope: false,
     });
   });
 
@@ -84,7 +85,19 @@ describe('readLensContext', () => {
       measured: true,
       scopedWindows: new Map([['2026-08-04:SUNSET', entry]]),
       allowedIds,
+      picksInScope: false,
     });
+  });
+
+  it('holds a pick in scope at home with any allowed id, and away only where the origin gate keeps one', () => {
+    const allowedIds = new Set([1]);
+    const locations = [{ id: 1, regionName: 'North East' }, { id: 2, regionName: 'Cumbria' }];
+    const scope = (origin) => readLensContext({ allowedIds, origin, locations }, null).picksInScope;
+
+    expect(scope(null)).toBe(true);
+    expect(scope({ name: 'North East' })).toBe(true);
+    expect(scope({ name: 'Cumbria' })).toBe(false);
+    expect(readLensContext({ allowedIds: new Set(), locations }, null).picksInScope).toBe(false);
   });
 
   it('ignores an allowed-id list that is not a Set', () => {
@@ -743,6 +756,7 @@ describe('whole cards through buildWindowCards', () => {
       pool: [SPOT_1],
       outsideCount: 0,
       picksScoped: true,
+      emptyPicksRow: true,
       bestReach: SPOT_1,
       bestReachWithheld: false,
       reachTotal: 1,
@@ -758,7 +772,7 @@ describe('whole cards through buildWindowCards', () => {
       regionPick: PICK,
     });
     expect(Object.keys(card)).toStrictEqual([
-      ...BASE_KEYS, 'outsideCount', 'picksScoped', 'bestReach', 'bestReachWithheld', 'reachTotal', 'earlyPromise', 'tide',
+      ...BASE_KEYS, 'outsideCount', 'picksScoped', 'emptyPicksRow', 'bestReach', 'bestReachWithheld', 'reachTotal', 'earlyPromise', 'tide',
       'allBadges', 'pick', 'verdictScope', 'regionVerdict', 'regionVerdictMean', 'regionHotRegionName',
       'regionConfidence', 'regionPick',
     ]);

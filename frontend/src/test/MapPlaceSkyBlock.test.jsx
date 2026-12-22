@@ -107,6 +107,22 @@ describe('the sky block in the place panel', () => {
       .toEqual(['4%', '0%', '8%', '50%']);
   });
 
+  it('captions the cloud bars "Cloud overhead"', async () => {
+    await mount();
+    expect(screen.getByTestId('map-sky-bars-caption')).toHaveTextContent(/^Cloud overhead$/);
+  });
+
+  it('draws no caption over a rain bar alone', () => {
+    render(<MapSkyBlock slot={{ sky: 'DRIZZLE', precipitationMm: 2 }} eventType="SUNSET" />);
+    expect(screen.getAllByTestId('map-sky-bar-row')).toHaveLength(1);
+    expect(screen.queryByTestId('map-sky-bars-caption')).toBeNull();
+  });
+
+  it('draws no caption when only the header line shows', () => {
+    render(<MapSkyBlock slot={{ sky: 'CLEAR', lowCloudPercent: 10 }} eventType="SUNSET" headerOnly />);
+    expect(screen.queryByTestId('map-sky-bars-caption')).toBeNull();
+  });
+
   it('clamps the rain bar at full', () => {
     render(<MapSkyBlock slot={{ ...slotIndexOf({ ...CLEAR_SLOT, precipitationMm: 12 }).byId.values().next().value }} eventType="SUNSET" />);
     expect(screen.getAllByTestId('map-sky-bar-fill')[3].style.width).toBe('100%');

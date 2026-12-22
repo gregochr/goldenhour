@@ -199,6 +199,20 @@ describe('WindowFirstBriefingProvider: a shaped body on the Plan', () => {
   });
 });
 
+describe('WindowFirstBriefingProvider: whether an emptied pool may be spoken for (ux-findings-plan.md F3)', () => {
+  it('follows the origin: true at home and in the pick\'s region, false in a region holding none', async () => {
+    await mountWith(shapedBody());
+    expect(last().windowCards[0].emptyPicksRow).toBe(true);
+
+    await act(async () => { last().setOrigin({ id: 2, name: 'Dales', baseName: 'Settle', baseLat: 54.07, baseLon: -2.28 }); });
+    expect(last().windowCards[0].emptyPicksRow).toBe(false);
+    expect(last().heatStripCards[0].emptyPicksRow).toBe(false);
+
+    await act(async () => { last().setOrigin({ id: 1, name: 'North East', baseName: 'Alnwick', baseLat: 55.41, baseLon: -1.71 }); });
+    expect(last().windowCards[0].emptyPicksRow).toBe(true);
+  });
+});
+
 describe('WindowFirstBriefingProvider: every other body is untouched', () => {
   it.each(['PRO_USER', 'ADMIN'])('%s: no grounds, and cards without the shaped fields', async (role) => {
     mockRole = role;

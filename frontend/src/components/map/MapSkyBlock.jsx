@@ -23,6 +23,10 @@ function fillPct(value, full) {
  * <p>{@code headerOnly} is for a wildlife hide on a comfort day, whose comfort block already prints the temperature
  * and wind: only the header line is drawn.
  *
+ * <p>The LOW, MID and HIGH bars are captioned {@code Cloud overhead}: they are the slot's cloud over the place, while
+ * the prose below them may describe the sky toward the sun (ux-findings-plan.md F2). The caption is drawn only with a
+ * cloud bar.
+ *
  * @param {object} props
  * @param {?object} props.slot the {@code buildSlotIndex} entry for this place and window
  * @param {?string} props.eventType {@code SUNRISE} or {@code SUNSET}
@@ -44,6 +48,7 @@ export default function MapSkyBlock({ slot, eventType, headerOnly = false }) {
     { key: 'high', label: 'High', value: num(slot.highCloudPercent), full: 100, unit: '%' },
     { key: 'rain', label: 'Rain', value: num(slot.precipitationMm), full: RAIN_FULL_MM, unit: ' mm' },
   ].filter((bar) => Number.isFinite(bar.value));
+  const hasCloudBar = bars.some((bar) => bar.key !== 'rain');
   return (
     <div className="wf-sky-block" data-testid="map-sky-block">
       <div className="wf-sky-head">
@@ -57,6 +62,9 @@ export default function MapSkyBlock({ slot, eventType, headerOnly = false }) {
       </div>
       {!headerOnly && bars.length > 0 && (
         <div className="wf-sky-bars" data-testid="map-sky-bars">
+          {hasCloudBar && (
+            <span className="wf-sky-bars-caption" data-testid="map-sky-bars-caption">Cloud overhead</span>
+          )}
           {bars.map((bar) => (
             <div key={bar.key} className="wf-sky-bar-row" data-testid="map-sky-bar-row" data-bar={bar.key}>
               <span className="wf-sky-bar-k">{bar.label}</span>
