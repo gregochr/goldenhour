@@ -184,6 +184,8 @@ cd backend && ./mvnw test -Dtest=SomeClassTest -q                  # one class
 cd backend && ./mvnw checkstyle:check >/tmp/cs.log 2>&1; echo "exit: $?"   # ~15 s
 cd backend && ./mvnw clean verify --batch-mode --no-transfer-progress \
   -Dtest='!**/integration/**' -DfailIfNoSpecifiedTests=false >/tmp/v.log 2>&1; echo "exit: $?"
+# Heavy runs (clean verify, test:coverage, E2E smoke, local-dev package), one per machine: prefix Maven/npm with
+# python3 -I ../scripts/with-build-lock.py  (exit 75 = not run, busy: retry in a new call; neither pass nor fail)
 ```
 
 The last command is the local equivalent of CI's backend job (it reaches `jacoco:check`, 95% line and 90% branch coverage **per class**, and `spotbugs:check`); PRs also run a changed-lines check (90% of changed `src/main` lines; see `dev-and-testing.md`). Run Maven in the foreground with a timeout, not as a background task. `validate` also runs a second Checkstyle execution, `metrics` (`checkstyle-metrics.xml`, warnings only); after a build, `python3 -I scripts/quality/checkstyle_budget.py check` must exit 0 against `backend/checkstyle-metrics-budget.json` (a cleanup runs `write` to lower it; the sum never rises; `dev-and-testing.md`, "Code-metrics budget").
