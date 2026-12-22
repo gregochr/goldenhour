@@ -565,6 +565,9 @@ ssh gregochr@<host> 'docker exec -i goldenhour-db psql -X -U goldenhour -d golde
 python3 drift.py --forecasts p1_forecasts.csv --dispositions p1_dispositions.csv --out out/
 ```
 
+The exports (and `--out`) must sit inside the folder you run from: `drift.py` refuses (exit 2) any input or output path that
+resolves outside it. The commands above put them there.
+
 `head -1 p1_dispositions.csv` starts `disposition_id,job_run_id,location_id,...` and ends `region_name`. Writes `out/drift.md` (counts,
 gates, numbers 1 to 6, the verdict row, sensitivities and splits) and `out/drift_slots.csv` (one row per slot). Exit 3 means "no
 verdict allowed yet" (before the 10th date, or a count gate unmet before day 28); the counts are still written. Pass several files to

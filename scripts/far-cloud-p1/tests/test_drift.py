@@ -555,6 +555,40 @@ class Cli(unittest.TestCase):
             self.assertEqual(sorted(os.listdir(cwd)), ['d.csv', 'f.csv'])
             self.assertFalse(os.path.exists(os.path.join(cwd, '..', 'escape')))
 
+    def test_an_input_outside_the_working_directory_is_refused(self):
+        with tempfile.TemporaryDirectory() as td:
+            cwd, elsewhere = os.path.join(td, 'cwd'), os.path.join(td, 'elsewhere')
+            os.mkdir(cwd)
+            os.mkdir(elsewhere)
+            f, d = self.files(cwd, many(3, served=20, fresh=45))
+            of, od = self.files(elsewhere, many(3, served=20, fresh=45))
+            for outside_f, outside_d in ((of, od),
+                                         (os.path.join('..', 'elsewhere', 'f.csv'),
+                                          os.path.join('..', 'elsewhere', 'd.csv'))):
+                for inputs in (([outside_f], [d]), ([f], [outside_d]), ([f, outside_f], [d])):
+                    err = io.StringIO()
+                    with in_dir(cwd), contextlib.redirect_stderr(err):
+                        code = drift.main(['--forecasts', *inputs[0], '--dispositions', *inputs[1], '--out', 'out'])
+                    self.assertEqual(code, 2)
+                    self.assertIn('--forecasts/--dispositions must be inside the working directory', err.getvalue())
+                    self.assertEqual(sorted(os.listdir(cwd)), ['d.csv', 'f.csv'])
+
+    def test_an_output_file_linked_outside_the_working_directory_is_refused(self):
+        with tempfile.TemporaryDirectory() as cwd, tempfile.TemporaryDirectory() as elsewhere:
+            f, d = self.files(cwd, many(3, served=20, fresh=45))
+            os.mkdir(os.path.join(cwd, 'out'))
+            os.symlink(os.path.join(elsewhere, 'x.csv'), os.path.join(cwd, 'out', 'drift_slots.csv'))
+            with in_dir(cwd), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(drift.main(['--forecasts', f, '--dispositions', d, '--out', 'out']), 2)
+            self.assertEqual(os.listdir(elsewhere), [])
+
+    def test_relative_inputs_inside_the_working_directory_work(self):
+        with tempfile.TemporaryDirectory() as td:
+            self.files(td, matters_world())
+            with in_dir(td), contextlib.redirect_stdout(io.StringIO()):
+                code = drift.main(['--forecasts', 'f.csv', '--dispositions', 'd.csv', '--out', 'out', '--draws', '100'])
+            self.assertEqual(code, 0)
+
     def test_defaults_are_the_pre_registered_ones(self):
         self.assertEqual((drift.SEED, drift.DRAWS, drift.DRIFT_BAR), (20261217, 2000, 20))
         self.assertEqual(stats.MAX_DROPPED_FRACTION, 0.05)

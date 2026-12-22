@@ -650,6 +650,14 @@ def write_units(units, path: str) -> None:
             w.writerow([BAND_LABELS[u[c]] if c == 'band' else ('' if u[c] is None else u[c]) for c in cols])
 
 
+def confined(path: str, root: str) -> str:
+    """The resolved ``path``; ValueError when it is not inside ``root`` (symlinks and ``..`` are resolved first)."""
+    resolved = os.path.realpath(path)
+    if os.path.commonpath([root, resolved]) != root:
+        raise ValueError('%s is outside %s' % (resolved, root))
+    return resolved
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--forecasts', nargs='+', required=True, help='export_forecasts.sql output (several: joined)')
@@ -658,23 +666,31 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument('--draws', type=int, default=DRAWS)
     ap.add_argument('--seed', type=int, default=SEED)
     args = ap.parse_args(argv)
-    out_dir = os.path.realpath(args.out)
     root = os.path.realpath(os.getcwd())
-    if os.path.commonpath([root, out_dir]) != root:
+    try:
+        out_dir = confined(args.out, root)
+        path = confined(os.path.join(out_dir, 'drift.md'), root)
+        units_path = confined(os.path.join(out_dir, 'drift_slots.csv'), root)
+    except ValueError:
         print('error: --out must be inside the working directory (%s)' % root, file=sys.stderr)
         return 2
     try:
-        frows = load_forecasts([os.path.realpath(p) for p in args.forecasts])
-        disps, null_id = load_dispositions([os.path.realpath(p) for p in args.dispositions])
+        forecast_paths = [confined(p, root) for p in args.forecasts]
+        disposition_paths = [confined(p, root) for p in args.dispositions]
+    except ValueError:
+        print('error: --forecasts/--dispositions must be inside the working directory (%s)' % root, file=sys.stderr)
+        return 2
+    try:
+        frows = load_forecasts(forecast_paths)
+        disps, null_id = load_dispositions(disposition_paths)
     except (ValueError, OSError) as e:
         print('error: %s' % e, file=sys.stderr)
         return 2
     report, row, state, units, _ = render(frows, disps, null_id, args.draws, args.seed)
     os.makedirs(out_dir, exist_ok=True)
-    path = os.path.join(out_dir, 'drift.md')
     with open(path, 'w', encoding='utf-8') as f:
         f.write(report)
-    write_units(units, os.path.join(out_dir, 'drift_slots.csv'))
+    write_units(units, units_path)
     print('wrote %s' % path)
     if row is None:
         print('NO VERDICT YET (%s): see the counts in %s' % (state, path), file=sys.stderr)
