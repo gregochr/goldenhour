@@ -96,6 +96,42 @@ describe('matching a watch to a served entry', () => {
     expect(entryMatchesWatch('king-tide:2026-12-05', { ...merged, dayRanges: [] })).toBe(false);
   });
 
+  describe('a tide-hosted merged entry that serves no days for its tide', () => {
+    // A spring tide run that falls with a supermoon, past the tide data: the entry is the tide's own, with no dayRanges.
+    const merged = tide({
+      id: 'spring-tide:2026-12-03:2026-12-07',
+      type: 'spring-tide',
+      title: 'Spring tide run and supermoon',
+      coincidence: [{ type: 'spring-tide' }, { type: 'supermoon' }],
+    });
+    const key = 'spring-tide:2026-12-03';
+    const args = {
+      dates: [{ key }], entries: [merged], windows: [card('2026-12-03', 'SUNRISE')], hotTopics: [], todayStr: TODAY,
+    };
+
+    it('is matched by its own key, so it is marked and can be un-watched', () => {
+      expect(entryMatchesWatch(key, merged)).toBe(true);
+      // The row mark and the toggle's pressed state (and so what un-watch removes) read these two.
+      expect(watchedKeysFor([{ key }], merged, [merged])).toEqual([key]);
+      expect(watchKeysMatching([{ key }], merged)).toEqual([key]);
+      expect(unlistedWatches(args)).toEqual([]);
+      expect(watchedStillToCome(args)).toBe(1);
+    });
+
+    it('draws no lane of its own, and still marks a topic lane that carries it', () => {
+      expect(buildWatchedLanes(args)).toEqual([]);
+      expect(watchedWithoutPlan(args)).toEqual([{ key, entryId: merged.id }]);
+      expect(watchedWithoutPlan({ ...args, todayStr: '2026-12-08' })).toEqual([]);
+    });
+
+    it('is not matched by another entry\'s key, and a warning still matches nothing', () => {
+      expect(entryMatchesWatch('spring-tide:2026-12-04', merged)).toBe(false);
+      expect(entryMatchesWatch('king-tide:2026-12-03', merged)).toBe(false);
+      expect(entryMatchesWatch('supermoon:2026-12-12', merged)).toBe(false);
+      expect(entryMatchesWatch(key, { ...merged, warning: {} })).toBe(false);
+    });
+  });
+
   it('nothing matches a warning, a bad key or a missing entry', () => {
     expect(entryMatchesWatch('king-tide:2026-12-03', tide({ warning: {} }))).toBe(false);
     expect(entryMatchesWatch('nonsense', tide())).toBe(false);
