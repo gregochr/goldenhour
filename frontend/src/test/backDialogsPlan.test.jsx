@@ -40,6 +40,18 @@ vi.mock('../api/askApi.js', async (importOriginal) => ({
 }));
 import { getAskSettings, getReady } from '../api/askApi.js';
 
+// While held, the location sheet suspends: the chunk is "pending" whether or not an earlier test loaded it.
+const held = vi.hoisted(() => ({ sheet: null }));
+vi.mock('../components/LocationFourDaySheet.jsx', async (importOriginal) => {
+  const { default: Sheet } = await importOriginal();
+  return {
+    default: function HeldSheet(props) {
+      if (held.sheet) throw held.sheet;
+      return <Sheet {...props} />;
+    },
+  };
+});
+
 // The first test to open a lazy chunk pays for fetching it.
 vi.setConfig({ testTimeout: 30000 });
 
@@ -141,11 +153,14 @@ describe('registration from the derived open state', () => {
   it('registers in the commit that opens the sheet, without waiting for its lazy chunk', async () => {
     const view = mount();
     await screen.findByTestId('ask-field');
+    let release;
+    held.sheet = new Promise((resolve) => { release = resolve; });
     // A bare synchronous rerender: only the shell's own effects have run, so a layer here is the shell's registration.
     act(() => view.rerenderShell(handoff(WHITBY, 'Whitby', 1)));
-    // The chunk is cold (this is the first open in the file): a layer with no sheet on screen is the shell's own.
+    // The sheet is held: a layer with no sheet on screen is the shell's own.
     expect(locationSheet()).toBeNull();
     expect(layers()).toBe(1);
+    await act(async () => { held.sheet = null; release(); });
     await screen.findByRole('dialog', { name: /the next \d+ windows?/ });
     await settle();
     // The chunk arriving added no layer and no entry.

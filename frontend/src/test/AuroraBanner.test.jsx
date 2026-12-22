@@ -44,6 +44,8 @@ vi.mock('../context/WindowFirstBriefingContext.jsx', () => ({
 // rejection at render, the same path the boundary under test catches).
 let mockThumbThrows = false;
 let mockThumbThrown = 0;
+// While set, the stub suspends on it: the pending state, whether or not an earlier test loaded the lazy chunk.
+let mockThumbHeld = null;
 // Every render of the stub, so a test can see whether the thumbnail was handed the SAME spots and
 // frame (the redraw keys) across a re-render that only changed the viewline.
 let mockThumbRenders = [];
@@ -57,6 +59,7 @@ vi.mock('../components/AuroraFieldThumb.jsx', () => ({
       onViewlineDrawn(mockLineDrawn && Boolean(viewline));
       return () => onViewlineDrawn(false);
     }, [onViewlineDrawn, viewline]);
+    if (mockThumbHeld) throw mockThumbHeld;
     if (mockThumbThrows) {
       mockThumbThrown += 1;
       throw new Error('chunk failed to load');
@@ -1002,11 +1005,14 @@ describe('AuroraBanner', () => {
 
     it('draws the lazy field in the thumbnail slot, and shows the pending slot until it has loaded', async () => {
       scored(rated(1, 'Kielder', 5));
+      let release;
+      mockThumbHeld = new Promise((resolve) => { release = resolve; });
       renderBanner(FORECAST);
       // The Suspense fallback IS the pending slot — the swap is invisible in layout.
       const thumb = screen.getByTestId('aurora-banner-thumb');
       expect(within(thumb).getByTestId('aurora-banner-slot')).toBeInTheDocument();
 
+      await act(async () => { mockThumbHeld = null; release(); });
       const field = await within(thumb).findByTestId('aurora-field-stub');
       expect(field).toHaveAttribute('data-names', 'Kielder');
       expect(within(thumb).queryByTestId('aurora-banner-slot')).not.toBeInTheDocument();
