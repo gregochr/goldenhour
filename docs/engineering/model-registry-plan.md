@@ -74,36 +74,51 @@ extra output tokens a rating, unmeasured).
 8. `PromptReplayBatch.price()` (the paid replay harness, `src/test`) and `scripts/far-cloud-p1/replay_set.py` `PRICES` get 5.6.
 9. Not changed: the CI model (`SKY_MODEL`), prompt-regression assertions, landing copy.
 
-## Phase 4: cost beside quality in the Sky Eval (owner, 2026-12-21; detail 2026-12-22)
+## Phase 4: cost beside quality in the Sky Eval (owner, 2026-12-21; detail and review 2026-12-22)
 
 The page judges models on the in-range percentage alone. The question to answer beside it is "what would this model cost me a
-month in Near-Term, or in Far-Term?". Eval runs cannot be compared by their stored cost: manual runs pay double the batch price,
-caches fill differently, and Sonnet 5.5 rows before V237 carry the wrong cache-read price. **Tokens have none of those
-problems, so the comparison uses tokens and today's prices, never a stored cost.**
+month in Near-Term, or in Far-Term?". Stored costs cannot answer it: manual runs pay double the batch price, caches fill
+differently, and Sonnet 5.5 costs recorded before Phase 2 carry the wrong cache-read price (in `api_call_log` too, for the whole
+30-day window). **The comparison therefore uses tokens at today's prices, never a stored cost, for every model including the
+one in production.**
 
-1. **A failed reply no longer fails a manual run** (Phase 2 review). `SkyRatingEvalService.executeRun` counts a refused,
-   truncated, unreadable or schema-mismatched reply as one non-pass and carries on, with the same row and wording as the
-   batch path (`persistFailureRow`, `Aggregate.recordFailure`, all failed = FAILED). Anything else (API errors, an open circuit
-   breaker) still fails the run. The billed tokens of such a reply are recorded where the exception can carry them.
-2. **V239** adds nullable `cache_read_tokens`, `cache_write_tokens` and `cache_write_1h_tokens` to `sky_rating_eval_run`, written by
-   both paths. Old rows stay null and are never read as zero.
+1. **A failed reply no longer fails a manual run** (Phase 2 review).
+   - `evaluateWithDetails` turns a refusal, an unreadable reply (truncated, context overflow, schema mismatch, no text) and
+     unparseable JSON into one typed exception carrying the call's `TokenUsage` and the status name the batch path uses
+     (`REFUSAL`, `MAX_TOKENS`, `SCHEMA_ENFORCEMENT_FAILED`, `PARSE_ERROR` ...). Production forecasts use the batch path and do
+     not call it. The shared static `checkStopReason` is not changed (aurora and Ask use it).
+   - `executeRun` catches only that type: one non-pass, `persistFailureRow` and `Aggregate.recordFailure` with its tokens at the
+     **non-batch** price, then carries on. All failed = FAILED, partly failed = COMPLETED with the count and reasons, in the
+     batch path's words. API errors, an open circuit breaker and "no strategy" still fail the run.
+   - `runScheduled` must read the run's status, because an all-failed run no longer throws.
+2. **V239** adds two nullable columns to `sky_rating_eval_run`, written by both paths: `prompt_tokens` (input + cache write + cache
+   read) and `billed_attempts` (attempts that returned usage). Old rows stay null and are never read as zero. Averages divide
+   by `billed_attempts`, so an attempt with no reply never dilutes them.
 3. **Projected monthly cost**, per model and lane, derived on the server:
-   - Lane basis, from `RunCostProfileService`: calls a day, and the lane model's average input, cache-write, cache-read and
-     output tokens per call over the 30-day window. No basis, no figure.
-   - Two ratios, from the eval: this model's prompt tokens per attempt (input + write + read) over the lane model's, and the
-     same for output tokens. Both sides come from completed runs on the **same version and the same fixtures**, the newest
-     such version, with the V239 columns filled. This is what carries each model's tokeniser and its thinking.
-   - Projection: the lane's average tokens times the ratios, priced by `CostCalculator` at the batch rate (writes at the
-     1-hour rate, as `RunCostProfileService.estimate` does), times calls a day times 30, in GBP at that service's rate.
-   - The lane's own model shows its **measured** cost instead.
+   - Basis, a new method on `RunCostProfileService` (not on `/api/models`): the lane's **active** model's own successful `fc-`
+     (sky) rows in the 30-day window for the average input, write, read and output tokens, and calls a day from the whole
+     tab. No rows for the active model (it was just switched), no figure.
+   - Ratios, from the eval: this model's prompt tokens per billed attempt over the lane model's, and the same for output.
+     Both sides pool the completed runs on the newest version both have, with the same `fixture_names` (null = all) and V239
+     columns filled. A blank hash is no version. This carries each model's tokeniser and its thinking.
+   - Projection: average tokens times the ratios, priced by `CostCalculator` at the batch rate (writes at the 1-hour rate, as
+     `estimate` does), times calls a day times 30, in GBP at that service's rate. The lane's own model is the same sum
+     with both ratios 1.
    - Null, never zero, when any input is missing.
-4. **Served and shown.** `ModelStats` gains `outputTokensPerRating` (over the same newest runs) and a projected monthly figure per
-   lane, each marked measured or estimate. The All models table shows Output per rating, Near-term a month and Far-term a
-   month; it is the table every model reaches, including ones that only ever ran a manual check. The lane card's "Per eval
-   run" tile becomes "Per month"; the per-run cost stays in the table. A dash has a reason in words under the table: run both
-   models in one check to compare their cost. The served `costMultiple` goes from the lane rows, replaced by the monthly figure.
-5. Figures are labelled estimates: the fixtures are not the production mix, which the ratios reduce but do not remove.
-6. `costPerRatingGbp` keeps feeding the manual-run estimate, unchanged.
+4. **Served and shown.**
+   - `ModelStats` gains `outputTokensPerRating` and a projected monthly figure per lane. The All models table shows Output per
+     rating, Near-term a month and Far-term a month; every model reaches that table, including one that only ran a
+     manual check. State which columns hide below 900px: the monthly figures stay, Misses and Last tested go first.
+   - The lane card's "Per eval run" tile becomes "Per month". The per-run cost stays in the table.
+   - `costMultiple` goes (payload, `LaneCards`, `formatCostMultiple`, their tests), replaced in the lane rows by the monthly figure.
+   - A dash has its reason under the table and names the model to add: run it in the same check as the lane's model.
+   - One line says these are estimates from logged tokens at today's prices, on sky ratings only, and that Run Config's
+     differ because they assume every model uses the same number of tokens.
+5. `costPerRatingGbp` keeps feeding the manual-run estimate, unchanged.
+6. Docs: `sky-eval-redesign-plan.md` section 17 and its cost-multiple line, `api-endpoints.md`, `database-migrations.md`.
+
+**The owner's check, once this is deployed:** Sonnet 5.5, Haiku 4.5, Haiku 5.5 (thinking) and Sonnet 5.6, 8 runs, all fixtures, in
+one check. Haiku 4.5 is there because Far-Term runs on it: without it there is no Far-Term figure.
 
 ## Phase 5: drop the `headline` output field from sky ratings (queued, owner 2026-12-21)
 
@@ -132,3 +147,6 @@ One adversarial review before the build (2026-12-21) found no blocker. It added 
 harness prices and the `application.yml` check, and
 confirmed that Phase 1 reproduces today's requests and strategy map for all eight constants. The owner then put the
 Haiku test ahead of Sonnet 5.6 (same day): Sonnet 5.5 already scores 100%, so 5.6 can at best match it.
+
+The Phase 4 detail had its own review (2026-12-22). It found that the production figure still used stored cost, that the check
+needed Haiku 4.5, that failed attempts diluted the averages, and that failed replies lost their tokens; all four are above.
