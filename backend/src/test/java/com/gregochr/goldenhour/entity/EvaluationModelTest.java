@@ -270,14 +270,13 @@ class EvaluationModelTest {
         assertThat(EvaluationModel.SONNET_56.getModelId()).isEqualTo("claude-sonnet-5-6");
         assertThat(EvaluationModel.SONNET_56.ordinal()).isEqualTo(EvaluationModel.SONNET_55.ordinal() + 1);
         assertThat(EvaluationModel.SONNET_56.isSelectable()).isTrue();
-        assertThat(EvaluationModel.SONNET_56.isEvalOnly()).isFalse();
         assertThat(EvaluationModel.SONNET_56.isExtendedThinking()).isFalse();
         assertThat(EvaluationModel.SONNET_56.name().length()).isLessThanOrEqualTo(10);
         assertThat(EvaluationModel.fromModelId("claude-sonnet-5-6")).contains(EvaluationModel.SONNET_56);
         assertThat(EvaluationModel.fromModelId("claude-sonnet-5-5")).contains(EvaluationModel.SONNET_55);
     }
 
-    // ── Haiku 5.5 (thinking): eval-only ──
+    // ── Haiku 5.5 (thinking) ──
 
     @Test
     @DisplayName("HAIKU_55_T shares Haiku 5.5's id and tier, has a 10-character name and is declared right after it")
@@ -288,13 +287,6 @@ class EvaluationModelTest {
         assertThat(EvaluationModel.HAIKU_55_T.isExtendedThinking()).isFalse();
         assertThat(EvaluationModel.HAIKU_55_T.name()).hasSize(10);
         assertThat(EvaluationModel.HAIKU_55_T.ordinal()).isEqualTo(EvaluationModel.HAIKU_55.ordinal() + 1);
-    }
-
-    @ParameterizedTest
-    @EnumSource(EvaluationModel.class)
-    @DisplayName("only HAIKU_55_T is eval-only")
-    void onlyHaiku55ThinkingIsEvalOnly(EvaluationModel model) {
-        assertThat(model.isEvalOnly()).isEqualTo(model == EvaluationModel.HAIKU_55_T);
     }
 
     @Test

@@ -6,6 +6,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.anthropic.models.messages.batches.BatchCreateParams;
 import com.anthropic.models.messages.batches.MessageBatch;
+import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity.BatchType;
 import com.gregochr.goldenhour.entity.JobRunEntity;
@@ -23,6 +24,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
 
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -384,6 +386,72 @@ class BatchSubmissionServiceTest {
         } finally {
             serviceLogger.setLevel(original);
         }
+    }
+
+    @Test
+    @DisplayName("submit: request_models is already set on the entity given to the first save, distinct "
+            + "and in declaration order")
+    void submit_requestModels_setBeforeFirstSave() {
+        stubBatchCreate("msgbatch_models");
+        List<String> atSave = new ArrayList<>();
+        when(batchRepository.save(any(ForecastBatchEntity.class))).thenAnswer(invocation -> {
+            ForecastBatchEntity saved = invocation.getArgument(0);
+            atSave.add(saved.getRequestModels());
+            return saved;
+        });
+        when(jobRunService.startBatchRun(1, "msgbatch_models")).thenReturn(null);
+
+        service.submit(List.of(aRequest()), BatchType.FORECAST, BatchTriggerSource.SCHEDULED,
+                "Test models", null, false,
+                List.of(EvaluationModel.SONNET_55, EvaluationModel.HAIKU_55_T, EvaluationModel.SONNET_55));
+
+        assertThat(atSave).containsExactly("HAIKU_55_T,SONNET_55");
+    }
+
+    @Test
+    @DisplayName("submit: a caller that names no models leaves request_models null")
+    void submit_noRequestModels_leavesColumnNull() {
+        stubBatchCreate("msgbatch_nomodels");
+        stubSaveEchoes();
+        when(jobRunService.startBatchRun(1, "msgbatch_nomodels")).thenReturn(null);
+
+        service.submit(List.of(aRequest()), BatchType.AURORA, BatchTriggerSource.SCHEDULED,
+                "Test aurora");
+
+        ArgumentCaptor<ForecastBatchEntity> captor = ArgumentCaptor.forClass(ForecastBatchEntity.class);
+        verify(batchRepository).save(captor.capture());
+        assertThat(captor.getValue().getRequestModels()).isNull();
+    }
+
+    @Test
+    @DisplayName("submit: the ORPHANED BATCH line names the requested models, for the hand-inserted row")
+    void submit_persistFails_orphanLineNamesModels() {
+        stubBatchCreate("msgbatch_orphan_models");
+        when(batchRepository.save(any(ForecastBatchEntity.class)))
+                .thenThrow(new IllegalStateException("db down"));
+
+        assertThatThrownBy(() -> service.submit(List.of(aRequest()), BatchType.FORECAST,
+                BatchTriggerSource.SCHEDULED, "Test orphan", null, false,
+                List.of(EvaluationModel.HAIKU_55_T)))
+                .isInstanceOf(OrphanedBatchException.class);
+
+        assertThat(logAppender.list)
+                .filteredOn(e -> e.getLevel() == Level.ERROR)
+                .extracting(ILoggingEvent::getFormattedMessage)
+                .singleElement()
+                .asString()
+                .startsWith("ORPHANED BATCH msgbatch_orphan_models")
+                .contains("request_models=HAIKU_55_T.");
+    }
+
+    @Test
+    @DisplayName("every model name joined together fits request_models VARCHAR(100)")
+    void requestModels_allNamesFitTheColumn() {
+        ForecastBatchEntity entity = new ForecastBatchEntity();
+
+        entity.setRequestModels(List.of(EvaluationModel.values()));
+
+        assertThat(entity.getRequestModels().length()).isLessThanOrEqualTo(100);
     }
 
     private static BatchCreateParams.Request aRequest() {

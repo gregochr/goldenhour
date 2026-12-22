@@ -353,10 +353,21 @@ same slot: 16,233 re-ratings, $44.36.
 
 ## Remaining levers, ranked
 
-1. **The Near-Term model.** This is the only large lever, ~$53/month. **On hold by owner decision
-   (2026-11-04): it stays on Sonnet 5.5 until a Haiku model is as good as Sonnet 5.5.** "As good" means
-   matching it on the weekly Sky Eval (100%, same rating on repeats) and the prompt regression suite, with
-   no rating spread between neighbouring cells. Re-check when a new Haiku model ships.
+1. **The Near-Term model.** The only large lever. **Unlocked for Haiku 5.5 (thinking) on 2026-12-22; production has
+   not been switched.** Plan: `docs/engineering/far-term-haiku-55-thinking-plan.md`.
+   - **The old rule (owner, 2026-11-04), now replaced for this model:** Near-Term stays on Sonnet 5.5 until a Haiku is
+     as good as it, meaning a match on the weekly Sky Eval (100%, same rating on repeats) and the prompt regression
+     suite, with no rating spread between neighbouring cells. Haiku 5.5 (thinking) does not meet it (175/176 in band,
+     92% to 95.5% same rating on repeats). On 2026-12-22 the owner replaced it with the plan's Phase 3 bars.
+   - **Phase 3 result, 2026-12-22: passed every bar** on 2,166 real T+0/T+1 prompts. Sky Eval 175/176 (99.4%, bar 99%);
+     2+ stars from fresh Sonnet 0.46% and 0.32% over two runs (bar 1%); near-twin pairs 2+ apart 0.85% and 0.42% (bar
+     1%); mean against fresh Sonnet -0.031 and -0.012 stars (bar 0.15); no unusable reply. About 67% of ratings were
+     the same as Sonnet's, and nearly all the rest differed by one star. Coastal places were weaker (no bar was set).
+   - **Cost:** estimated about **$4.50 per 30 days** against $34.44 on Sonnet 5.5 (production, 22 Nov to 21 Dec).
+   - **Phase 0 (the Far-Term evidence) failed its regression-suite bar** on two sub-scores (not on stars); the owner
+     accepted that on 2026-12-22. Assertions unchanged.
+   - **Order of switching (owner, in Run Config):** Far-Term first, then Near-Term once Far-Term has held for a week.
+     Undo is the same setting.
 2. **Cadence.** This is a freshness choice, not an engineering one. Measured on 2026-11-04
    (`short-term-looks.sql`): the overnight's looks earn their cost, so "overnight does far-term only" was
    rejected, a stability gate on its T+0 sunrise shelved, and moving tomorrow to Far-Term rejected (see

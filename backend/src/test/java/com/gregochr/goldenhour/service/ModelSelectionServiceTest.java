@@ -8,6 +8,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.ParameterizedTest;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -339,21 +341,21 @@ class ModelSelectionServiceTest {
         assertThat(modelSelectionService.getAllConfigs()).containsKeys(RunType.ASK, RunType.ASK_READY);
     }
 
-    @Test
-    @DisplayName("Ask accepts exactly Haiku 4.5, Haiku 5.5 and Sonnet 4.6; every other run type keeps all "
-            + "selectable models but the eval-only one")
-    void allowedModelsPerRunType() {
-        assertThat(ModelSelectionService.allowedModels(RunType.ASK))
-                .containsExactly(EvaluationModel.HAIKU, EvaluationModel.HAIKU_55, EvaluationModel.SONNET);
-        assertThat(ModelSelectionService.allowedModels(RunType.ASK_READY))
-                .isEqualTo(ModelSelectionService.allowedModels(RunType.ASK));
-        List<EvaluationModel> production = List.of(EvaluationModel.HAIKU, EvaluationModel.HAIKU_55,
-                EvaluationModel.SONNET, EvaluationModel.SONNET_55, EvaluationModel.SONNET_56, EvaluationModel.OPUS);
-        assertThat(ModelSelectionService.allowedModels(RunType.BATCH_NEAR_TERM)).isEqualTo(production);
-        assertThat(ModelSelectionService.allowedModels(RunType.BRIEFING_BEST_BET)).isEqualTo(production);
-        for (RunType runType : RunType.values()) {
-            assertThat(ModelSelectionService.allowedModels(runType))
-                    .as(runType.name()).doesNotContain(EvaluationModel.HAIKU_55_T);
-        }
+    @ParameterizedTest
+    @EnumSource(RunType.class)
+    @DisplayName("every run type's allowed models: Ask's set, everything selectable for the two batch "
+            + "types, and everything but Haiku 5.5 (thinking) elsewhere")
+    void allowedModelsPerRunType(RunType runType) {
+        List<EvaluationModel> expected = switch (runType) {
+            case ASK, ASK_READY -> List.of(EvaluationModel.HAIKU, EvaluationModel.HAIKU_55,
+                    EvaluationModel.SONNET);
+            case BATCH_NEAR_TERM, BATCH_FAR_TERM -> List.of(EvaluationModel.HAIKU, EvaluationModel.HAIKU_55,
+                    EvaluationModel.HAIKU_55_T, EvaluationModel.SONNET, EvaluationModel.SONNET_55,
+                    EvaluationModel.SONNET_56, EvaluationModel.OPUS);
+            default -> List.of(EvaluationModel.HAIKU, EvaluationModel.HAIKU_55, EvaluationModel.SONNET,
+                    EvaluationModel.SONNET_55, EvaluationModel.SONNET_56, EvaluationModel.OPUS);
+        };
+
+        assertThat(ModelSelectionService.allowedModels(runType)).containsExactlyElementsOf(expected);
     }
 }

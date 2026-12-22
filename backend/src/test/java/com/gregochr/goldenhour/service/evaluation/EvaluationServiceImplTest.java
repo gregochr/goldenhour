@@ -148,7 +148,7 @@ class EvaluationServiceImplTest {
                 .thenReturn(new BatchRequestFactory.ForecastRequest(req2, "msg2", null));
         when(batchSubmissionService.submit(
                 any(), eq(BatchType.FORECAST), eq(BatchTriggerSource.SCHEDULED), anyString(),
-                org.mockito.ArgumentMatchers.isNull(), eq(false)))
+                org.mockito.ArgumentMatchers.isNull(), eq(false), eq(List.of(EvaluationModel.HAIKU))))
                 .thenReturn(new BatchSubmitResult(777L, "msgbatch_x", 2));
 
         EvaluationHandle handle = service.submit(
@@ -167,8 +167,33 @@ class EvaluationServiceImplTest {
         verify(batchSubmissionService).submit(
                 captor.capture(), eq(BatchType.FORECAST),
                 eq(BatchTriggerSource.SCHEDULED), anyString(),
-                org.mockito.ArgumentMatchers.isNull(), eq(false));
+                org.mockito.ArgumentMatchers.isNull(), eq(false), eq(List.of(EvaluationModel.HAIKU)));
         assertThat(captor.getValue()).containsExactly(req1, req2);
+    }
+
+    @Test
+    @DisplayName("submit: the distinct models of the tasks are handed to the submission")
+    void submit_mixedModels_passesEachDistinctModel() {
+        EvaluationTask.Forecast haiku = forecastTask(42L, "Castlerigg", "Lake District");
+        EvaluationTask.Forecast sonnet = modelTask(43L, EvaluationModel.SONNET_55);
+        EvaluationTask.Forecast thinking = modelTask(44L, EvaluationModel.HAIKU_55_T);
+        EvaluationTask.Forecast sonnetAgain = modelTask(45L, EvaluationModel.SONNET_55);
+        for (EvaluationTask.Forecast task : List.of(haiku, sonnet, thinking, sonnetAgain)) {
+            when(batchRequestFactory.buildForecastRequestAndPrompt(
+                    eq("fc-" + task.location().getId() + "-2026-04-16-SUNRISE"), eq(task.model()),
+                    eq(task.data()), eq(task.model().getMaxTokens())))
+                    .thenReturn(new BatchRequestFactory.ForecastRequest(
+                            mock(BatchCreateParams.Request.class), "msg", null));
+        }
+
+        service.submit(List.of(haiku, sonnet, thinking, sonnetAgain), BatchTriggerSource.SCHEDULED);
+
+        verify(batchSubmissionService).submit(
+                org.mockito.ArgumentMatchers.argThat((List<BatchCreateParams.Request> r) -> r.size() == 4),
+                eq(BatchType.FORECAST), eq(BatchTriggerSource.SCHEDULED),
+                eq("EvaluationService forecast (SCHEDULED)"),
+                org.mockito.ArgumentMatchers.isNull(), eq(false),
+                eq(List.of(EvaluationModel.HAIKU, EvaluationModel.SONNET_55, EvaluationModel.HAIKU_55_T)));
     }
 
     @Test
@@ -182,7 +207,7 @@ class EvaluationServiceImplTest {
                 .thenReturn(req);
         when(batchSubmissionService.submit(
                 any(), eq(BatchType.FORECAST), eq(BatchTriggerSource.SCHEDULED), anyString(),
-                org.mockito.ArgumentMatchers.isNull(), eq(false)))
+                org.mockito.ArgumentMatchers.isNull(), eq(false), eq(List.of(EvaluationModel.HAIKU))))
                 .thenReturn(new BatchSubmitResult(901L, "msgbatch_bb", 1));
 
         EvaluationHandle handle = service.submit(List.of(bb), BatchTriggerSource.SCHEDULED);
@@ -197,7 +222,7 @@ class EvaluationServiceImplTest {
         verify(batchSubmissionService).submit(
                 captor.capture(), eq(BatchType.FORECAST),
                 eq(BatchTriggerSource.SCHEDULED), anyString(),
-                org.mockito.ArgumentMatchers.isNull(), eq(false));
+                org.mockito.ArgumentMatchers.isNull(), eq(false), eq(List.of(EvaluationModel.HAIKU)));
         assertThat(captor.getValue()).containsExactly(req);
     }
 
@@ -252,7 +277,7 @@ class EvaluationServiceImplTest {
                 org.mockito.ArgumentMatchers.anyInt()))
                 .thenReturn(new BatchRequestFactory.ForecastRequest(req, "message-no-row", "hash-none"));
         when(batchSubmissionService.submit(any(), any(), any(), anyString(),
-                org.mockito.ArgumentMatchers.isNull(), eq(false)))
+                org.mockito.ArgumentMatchers.isNull(), eq(false), eq(List.of(EvaluationModel.HAIKU))))
                 .thenReturn(new BatchSubmitResult(1L, "msgbatch_x", 2));
 
         service.submit(List.of(withRow, noRow), BatchTriggerSource.SCHEDULED);
@@ -283,7 +308,7 @@ class EvaluationServiceImplTest {
                 org.mockito.ArgumentMatchers.anyInt()))
                 .thenReturn(new BatchRequestFactory.ForecastRequest(req, "m3", "no-row-hash"));
         when(batchSubmissionService.submit(any(), any(), any(), anyString(),
-                org.mockito.ArgumentMatchers.isNull(), eq(false)))
+                org.mockito.ArgumentMatchers.isNull(), eq(false), eq(List.of(EvaluationModel.HAIKU))))
                 .thenReturn(new BatchSubmitResult(1L, "msgbatch_x", 3));
 
         service.submit(List.of(withRow, otherRow, noRow), BatchTriggerSource.SCHEDULED);
@@ -304,7 +329,7 @@ class EvaluationServiceImplTest {
                 .thenReturn(new BatchRequestFactory.ForecastRequest(
                         mock(BatchCreateParams.Request.class), "m", "inland-hash"));
         when(batchSubmissionService.submit(any(), any(), any(), anyString(),
-                org.mockito.ArgumentMatchers.isNull(), eq(false)))
+                org.mockito.ArgumentMatchers.isNull(), eq(false), eq(List.of(EvaluationModel.HAIKU))))
                 .thenReturn(new BatchSubmitResult(1L, "msgbatch_x", 1));
 
         service.submit(List.of(withRow), BatchTriggerSource.SCHEDULED);
@@ -312,7 +337,7 @@ class EvaluationServiceImplTest {
         org.mockito.InOrder order = org.mockito.Mockito.inOrder(forecastPromptStore, batchSubmissionService);
         order.verify(forecastPromptStore).stampPromptHashes(any());
         order.verify(batchSubmissionService).submit(any(), any(), any(), anyString(),
-                org.mockito.ArgumentMatchers.isNull(), eq(false));
+                org.mockito.ArgumentMatchers.isNull(), eq(false), eq(List.of(EvaluationModel.HAIKU)));
     }
 
     @Test
@@ -323,7 +348,7 @@ class EvaluationServiceImplTest {
                 org.mockito.ArgumentMatchers.anyInt()))
                 .thenReturn(mock(BatchCreateParams.Request.class));
         when(batchSubmissionService.submit(any(), any(), any(), anyString(),
-                org.mockito.ArgumentMatchers.isNull(), eq(false)))
+                org.mockito.ArgumentMatchers.isNull(), eq(false), eq(List.of(EvaluationModel.HAIKU))))
                 .thenReturn(new BatchSubmitResult(1L, "msgbatch_x", 1));
 
         service.submit(List.of(bb), BatchTriggerSource.SCHEDULED);
@@ -345,7 +370,7 @@ class EvaluationServiceImplTest {
                 .thenReturn(new BatchRequestFactory.ForecastRequest(
                         mock(BatchCreateParams.Request.class), "m", null));
         when(batchSubmissionService.submit(any(), any(), any(), anyString(),
-                org.mockito.ArgumentMatchers.isNull(), eq(false)))
+                org.mockito.ArgumentMatchers.isNull(), eq(false), eq(List.of(EvaluationModel.HAIKU))))
                 .thenReturn(null);
 
         service.submit(List.of(withRow), BatchTriggerSource.SCHEDULED);
@@ -363,7 +388,7 @@ class EvaluationServiceImplTest {
                         mock(BatchCreateParams.Request.class), "msg", null));
         when(batchSubmissionService.submit(
                 any(), any(), any(), anyString(),
-                org.mockito.ArgumentMatchers.isNull(), eq(false)))
+                org.mockito.ArgumentMatchers.isNull(), eq(false), eq(List.of(EvaluationModel.HAIKU))))
                 .thenReturn(null);
 
         EvaluationHandle handle = service.submit(List.of(task), BatchTriggerSource.SCHEDULED);
@@ -692,7 +717,7 @@ class EvaluationServiceImplTest {
         when(batchSubmissionService.submit(
                 any(), eq(BatchType.FORECAST), eq(BatchTriggerSource.SCHEDULED),
                 eq("EvaluationService forecast (SCHEDULED)"),
-                org.mockito.ArgumentMatchers.isNull(), eq(false)))
+                org.mockito.ArgumentMatchers.isNull(), eq(false), eq(List.of(EvaluationModel.HAIKU))))
                 .thenReturn(new BatchSubmitResult(902L, "msgbatch_wd", 1));
 
         EvaluationHandle handle = service.submit(List.of(wd), BatchTriggerSource.SCHEDULED);
@@ -702,7 +727,7 @@ class EvaluationServiceImplTest {
         verify(batchSubmissionService).submit(
                 captor.capture(), eq(BatchType.FORECAST), eq(BatchTriggerSource.SCHEDULED),
                 eq("EvaluationService forecast (SCHEDULED)"),
-                org.mockito.ArgumentMatchers.isNull(), eq(false));
+                org.mockito.ArgumentMatchers.isNull(), eq(false), eq(List.of(EvaluationModel.HAIKU)));
         assertThat(captor.getValue()).containsExactly(req);
         // never(): no sky request may be built for a woodland task, whatever its arguments.
         verify(batchRequestFactory, org.mockito.Mockito.never())
@@ -754,6 +779,13 @@ class EvaluationServiceImplTest {
         loc.setRegion(region);
         return new EvaluationTask.Forecast(
                 loc, DATE, TargetType.SUNRISE, EvaluationModel.HAIKU, ATMOSPHERIC);
+    }
+
+    private EvaluationTask.Forecast modelTask(long id, EvaluationModel model) {
+        LocationEntity loc = new LocationEntity();
+        loc.setId(id);
+        loc.setName("Place " + id);
+        return new EvaluationTask.Forecast(loc, DATE, TargetType.SUNRISE, model, ATMOSPHERIC);
     }
 
     private EvaluationTask.Forecast forecastTaskWithRow(long id, String name, Long evalRowId) {

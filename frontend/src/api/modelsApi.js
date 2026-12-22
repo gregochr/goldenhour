@@ -5,9 +5,8 @@ import apiClient from './axiosClient.js';
  * measured cost of each tab (admin only).
  *
  * `costProfiles` is keyed by run type and is empty when the figures could not be computed;
- * `allowedByRunType` lists the models of a run type whose choice is narrower than `available` (the two
- * Ask run types); a run type missing from it accepts every available model.
- * `available` also holds eval-only models (for the Sky Eval screens) that no run type accepts.
+ * `allowedByRunType` lists the models of a run type whose choice is narrower than `available`; a run
+ * type missing from it (today BATCH_NEAR_TERM and BATCH_FAR_TERM) accepts every available model.
  * `gbpPerUsd` is absent when no job run has recorded an exchange rate.
  *
  * @returns {Promise<{
