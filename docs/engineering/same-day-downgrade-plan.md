@@ -144,3 +144,40 @@ One adversarial review before any data was pulled. Every finding is folded in:
 - **The build:** the functions that need parameters are named, and the ERA5 wait is gated on verification, not a date.
 - **Codex (PR #2267):** the verdict was labelled sunsets only while sunrise pairs still fed it; when sunrise fails its own gates, sunrise slots are now left out of the verdict, subsets, sensitivities, splits and CSV.
 - **Codex (PR #2267):** the S_O reading ignored the 5% dropped-draw rule and a missing point estimate; it now applies both, as the primary verdict does.
+
+## 10. Result (2026-12-22)
+
+The owner ran `latedown.py --same-day` on 2026-12-22, once 16 Dec was verified in ERA5. The export had 205,145
+rows, giving 17,914 pairs, of which 17,806 were sky locations. 2,642 pairs had no ERA5 for the driver.
+
+**Verdict: ERA5 DISAGREES BOTH WAYS (row 7).**
+
+| quantity | value | B 5-day |
+|---|---|---|
+| a: D slots where ERA5 sides with E | 1542/2031 = 75.9% | [68.4%, 82.6%] |
+| u: U slots where ERA5 sides with L (raw) | 1006/1260 = 79.8% | — |
+| S = a − u_w, level-matched | −3.6 points (u_w 79.5%) | [−10.1, +4.3] |
+| a_O (printed only) | 233/318 = 73.3% | [59.5%, 85.8%] |
+| S_O = a_O − u′_w | −3.3 points (u′_w 76.5%) | [−18.6, +14.4] (drop 0.5%) |
+
+- **Gates.** D 2,031 slots on 80 dates; U 1,260 on 72; O 318 on 46; O′ 195 on 37. All met. ERA5 stability: 0 of
+  15,697 pairs.
+- **Reading.** ERA5 sides with the run that had less low cloud, whichever run that was: the earlier run in D
+  (76%), the later run in U (80%). That is ERA5's lower low-cloud reading, not a fault in the afternoon run. The
+  late rise is no worse than the late fall, within 10 points. S_O is not positive.
+- **Sensitivities.** Every one reads row 7: rise 30, decisive siding, gap ≥4 h, first-run E, no stand-down,
+  without 2026-10-15, without 2026-12-16, cone only, far only.
+- **Scope.** Sunsets only: no sunrise slot has two T+0 runs. 26,194 sky slots had a single T+0 run and 7,555 had
+  no eligible T+0 run, so they are not paired.
+- **The trigger slot.** Copt Hill, 16 Dec: E 05:00 rated 4★ (cone 21, far 39), L 13:16 a stand-down (cone 81,
+  far 74), ERA5 cone 43, far 7. It is in D (ERA5 sides with E) and in O. It is a real case of the pattern, and a
+  typical one.
+- **Descriptive only, deciding nothing:**
+  - "phantom" within D (forecast ≥60 at L, ERA5 under 20) is 25.2% (514/2041);
+  - under 3 h lead, a = 66.7% against u = 79.9%;
+  - from 2026-11-16 (the 60% line), a = 68.6% and u = 71.8%.
+  No follow-on plan may rest on a split (§5).
+
+**Decision.** Nothing changes, per §6. The same-day flip on 16 Dec is not evidence of a fault in the afternoon run.
+The afternoon run moves away from ERA5 no more often when it adds cloud than when it removes it. Both studies,
+day-before (`late-downgrade-plan.md` §11) and same-day, now read row 7.
