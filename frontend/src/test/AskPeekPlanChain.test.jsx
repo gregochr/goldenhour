@@ -737,10 +737,14 @@ describe('Ask PhotoCast and a map door, through the real shell (desktop dock)', 
     expect(moves()).toBe(0);
   });
 
-  it('a door that reopens a hidden map beats an answer that arrived while it was closed', async () => {
+  // The pane has no box while the answer lands (the view closed, or something over it), so it is not fitted then.
+  it.each([
+    ['reopens a hidden map', () => closeMapView()],
+    ['is used with the view still open', () => {}],
+  ])('a door that %s beats an answer that landed unfitted', async (_name, leave) => {
     await dockOpen();
     await door(TONIGHT);
-    closeMapView();
+    leave();
     await paneBox(0, 0);
     await sendQuestion('Where?');
     await screen.findByTestId('ask-picks');
@@ -755,18 +759,6 @@ describe('Ask PhotoCast and a map door, through the real shell (desktop dock)', 
     await door(TONIGHT);
     await screen.findByTestId('ask-picks');
     await waitFor(() => expect(fakeMap.flyToBoundsCalls).toHaveLength(1));
-  });
-
-  it('an answer that lands unfitted under the open view is not fitted by the next door', async () => {
-    await dockOpen();
-    await door(TONIGHT);
-    // Something covers the pane, so the answer lands without a fit; the view itself stays open.
-    await paneBox(0, 0);
-    await sendQuestion('Where?');
-    await screen.findByTestId('ask-picks');
-    await door(TONIGHT);
-    await paneBox(800, 500);
-    expect(moves()).toBe(0);
   });
 
   it('a resize after a door does not put the picks’ fit back', async () => {

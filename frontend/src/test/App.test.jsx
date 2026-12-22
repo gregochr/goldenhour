@@ -1312,7 +1312,10 @@ describe('App — the settings dialog hands focus back from the masthead\'s nudg
     expect(screen.getByTestId('masthead-menu-button')).toHaveFocus();
   });
 
-  it('⚠️ forgets the nudge\'s return address on close, so a later opening from the cog cannot use it', async () => {
+  // The Map's ⌂ is the door that sets no return address of its own, so only the close can have cleared the nudge's. The
+  // fallback is asked only when the opener cannot take focus back, hence a press that leaves focus nowhere. Not the
+  // menu's Settings row: it focuses the ☰ button first, and the fallback is never consulted.
+  it('⚠️ forgets the nudge\'s return address on close, so a later opening from the Map\'s ⌂ cannot use it', async () => {
     getSettings.mockResolvedValue(SETTINGS_NO_HOME);
     renderApp();
     const nudge = await mapTabNudge();
@@ -1322,23 +1325,20 @@ describe('App — the settings dialog hands focus back from the masthead\'s nudg
     closeSettings(nudgeDialog);
     await waitFor(() => expect(nudge, 'control: the close restored to the nudge').toHaveFocus());
 
-    // A pointer press on the menu's Settings row — which macOS Safari does not focus — opens it with focus nowhere.
+    // A pointer press on the ⌂ — which macOS Safari does not focus — opens settings with focus nowhere.
     nudge.blur();
     expect(document.activeElement, 'precondition: focus is nowhere').toBe(document.body);
-    fireEvent.click(menuRow('window-first-settings'));
-    const cogDialog = await screen.findByTestId('settings-modal');
-    await within(cogDialog).findByTestId('settings-postcode-input');
-    await waitFor(() => expect(cogDialog).toHaveFocus()); // its own landing is spent
+    act(() => mapPaneProps.last.onOpenSettings());
+    const homeDialog = await screen.findByTestId('settings-modal');
+    await waitFor(() => expect(within(homeDialog).getByTestId('settings-postcode-input')).toHaveFocus());
 
-    closeSettings(cogDialog);
+    closeSettings(homeDialog);
     await waitFor(() => expect(screen.queryByTestId('settings-modal')).toBeNull());
 
     expect(nudge.isConnected, 'precondition: a stale return address would still have somewhere to send focus')
       .toBe(true);
-    // The menu's row hands focus to the ☰ button before it opens settings (so the dialog records the button as its opener),
-    // which is where the close returns: never the stale nudge, whose address was forgotten.
-    expect(document.activeElement, 'the menu\'s opening returns to the ☰ button, not to the forgotten nudge')
-      .toBe(screen.getByTestId('masthead-menu-button'));
+    expect(document.activeElement, 'the ⌂\'s opening has nowhere to return to, so focus is not sent to the nudge')
+      .toBe(document.body);
   });
 });
 
