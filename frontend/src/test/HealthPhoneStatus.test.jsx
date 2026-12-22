@@ -68,6 +68,41 @@ describe('HealthIndicator — the dot trigger', () => {
   });
 });
 
+describe('the version in the panel', () => {
+  const STARTED = '2026-03-01T08:00:00Z';
+  const openPanel = (props) => {
+    render(<HealthIndicator status="UP" degraded={[]} checkedAt={CHECKED} {...props} />);
+    fireEvent.click(screen.getByTestId(props.trigger === 'dot' ? 'health-dot' : 'health-indicator'));
+  };
+
+  it('is a line directly above "Backend started" in the dot\'s panel', () => {
+    openPanel({ trigger: 'dot', appVersion: 'v2.45.7', startedAt: STARTED });
+    const version = screen.getByTestId('health-version');
+    expect(version).toHaveTextContent(/^Version v2\.45\.7$/);
+    expect(version).toHaveClass('text-ink-2');
+    expect(version.nextElementSibling).toBe(screen.getByTestId('health-started-at'));
+  });
+
+  it.each([['dev'], [null], [undefined]])('is absent when the version is %s', (appVersion) => {
+    openPanel({ trigger: 'dot', appVersion, startedAt: STARTED });
+    expect(screen.queryByTestId('health-version')).toBeNull();
+    expect(screen.getByTestId('health-started-at')).toBeInTheDocument();
+  });
+
+  it('still shows when the start time is missing', () => {
+    openPanel({ trigger: 'dot', appVersion: 'v2.45.7' });
+    expect(screen.getByTestId('health-version')).toHaveTextContent('Version v2.45.7');
+    expect(screen.queryByTestId('health-started-at')).toBeNull();
+  });
+
+  it('is not repeated in the pill\'s panel, which the pill already labels', () => {
+    openPanel({ trigger: 'pill', appVersion: 'v2.45.7', startedAt: STARTED });
+    expect(screen.getByTestId('health-indicator')).toHaveTextContent('v2.45.7');
+    expect(screen.getByTestId('health-panel')).not.toHaveTextContent('v2.45.7');
+    expect(screen.queryByTestId('health-version')).toBeNull();
+  });
+});
+
 describe('HealthStatusLine', () => {
   it('reads "UP · v2.37.0" and names the action', () => {
     render(<HealthStatusLine status="UP" appVersion="v2.37.0" onPress={vi.fn()} />);
