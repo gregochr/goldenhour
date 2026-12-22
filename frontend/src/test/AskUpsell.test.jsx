@@ -443,6 +443,24 @@ describe('a breakpoint change swaps the entry, and the popover is let go with it
   });
 });
 
+describe('a resize across two breakpoints, one media query change per render', () => {
+  it.each([
+    [390, 'ask-bar', 1280],
+    [390, 'ask-bar', 1400],
+    [1280, 'ask-field', 390],
+    [1400, 'ask-field', 390],
+  ])('from %i px (%s) to %i px: closed, and focus is on the new entry', async (from, testId, to) => {
+    const { viewport } = await openUpsell(from, testId);
+
+    viewport.resize(to, (notify) => act(notify));
+    await act(async () => {});
+
+    expect(popover()).toBeNull();
+    const entry = screen.getByTestId(to < 640 ? 'ask-bar' : 'ask-field');
+    expect(document.activeElement).toBe(entry);
+  });
+});
+
 describe('the preview is a static sketch', () => {
   it('takes no props and holds no text', () => {
     expect(AskUpsellPreview.length).toBe(0);

@@ -29,7 +29,7 @@ function queryMatches(query, width) {
  * Installs the width-aware `matchMedia` and returns a handle to move the width.
  *
  * @param {number} width the starting width in CSS px
- * @returns {{resize: function(number): void, width: number}}
+ * @returns {{resize: function(number, function=): void, width: number}}
  */
 export function installViewport(width) {
   const handle = { width };
@@ -51,7 +51,9 @@ export function installViewport(width) {
     lists.add(list);
     return list;
   };
-  handle.resize = (next) => {
+  // `deliver` wraps each list's notification. A browser renders between two lists' `change` events, so a
+  // test crossing two breakpoints at once passes `act` here to see the renders in between.
+  handle.resize = (next, deliver = (notify) => notify()) => {
     handle.width = next;
     window.innerWidth = next;
     lists.forEach((list) => {
@@ -59,7 +61,9 @@ export function installViewport(width) {
       const before = list.lastMatches;
       const matches = queryMatches(list.media, next);
       list.lastMatches = matches;
-      if (matches !== before) list.handlers.forEach((fn) => fn({ matches, media: list.media }));
+      if (matches !== before) {
+        deliver(() => list.handlers.forEach((fn) => fn({ matches, media: list.media })));
+      }
     });
   };
   return handle;
