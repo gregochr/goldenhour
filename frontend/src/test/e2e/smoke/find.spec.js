@@ -5,7 +5,7 @@ import {
 /**
  * Find on the screen and the map view (find-and-favourites-plan.md F1), on the seeded fixture: the masthead button and
  * ⌘K / Ctrl K, and what a pick does on each. A place picked on the Map flies the map to it and opens its callout without
- * moving the reader's window; picked with Further ahead on screen it opens its sheet there, as on the rest of the screen;
+ * moving the reader's window; picked with Further ahead on screen it opens the map view on it, as on the rest of the screen;
  * one Escape closes only Find over a selected callout; a second ⌘K closes it.
  *
  * <p>The place is read from the page (a visible chip), never assumed, so the spec does not mirror the fixture's
@@ -104,7 +104,7 @@ test.describe('Find everywhere', () => {
     await expect(callout).toHaveCount(0);
   });
 
-  test('⚠️ with Further ahead on screen a place opens its sheet there, on the same screen', async ({ page }) => {
+  test('⚠️ with Further ahead on screen a place opens the map view on it, and Back returns to the screen', async ({ page }) => {
     await openMapView(page);
     const name = await aChipName(page);
     await closeMapView(page);
@@ -117,10 +117,11 @@ test.describe('Find everywhere', () => {
     await expect(page.getByTestId('plan-search-panel')).toBeInViewport();
     await page.getByRole('option', { name: new RegExp(name) }).first().click();
 
+    await expect(page.getByTestId('map-screen')).toBeVisible();
+    await expect(page.getByTestId('map-callout')).toContainText(name);
+    await page.goBack();
     await expect(page.getByTestId('map-screen')).toBeHidden();
-    await expect(page.getByTestId('location-sheet')).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(page.getByTestId('location-sheet')).toHaveCount(0);
+    await expect(page.getByTestId('window-first-search')).toBeFocused();
   });
 
   test('Back closes Find on the Map', async ({ page }) => {
@@ -152,28 +153,6 @@ test.describe('Find everywhere', () => {
     // The chunk arrives now, and only the reader's new press opens Find.
     await findButton.click();
     await expect(FIND(page)).toBeVisible();
-  });
-
-  test('⚠️ Escape while a place sheet is still loading over the Map cancels it and keeps the callout', async ({ page }) => {
-    const release = await holdChunk(page, /\/assets\/LocationFourDaySheet-[^/]*\.js/);
-    await openMapView(page);
-    await visibleChips(page).first().click();
-    const callout = page.getByTestId('map-callout');
-    const fallback = page.getByTestId('location-sheet-fallback');
-
-    await page.getByTestId('wf-win-pill').click();
-    await page.getByTestId('wf-win-more').click();
-    await page.getByTestId('wf-win-panel-row').first().click();
-    await page.getByTestId('wf-reg-panel-row').first().click();
-    await expect(fallback).toBeVisible();
-    await page.keyboard.press('Escape');
-
-    await expect(fallback).toHaveCount(0);
-    await expect(callout).toBeVisible();
-    await expect(page.getByTestId('map-screen')).toBeVisible();
-
-    await release();
-    await expect(page.getByTestId('location-sheet')).toHaveCount(0);
   });
 });
 

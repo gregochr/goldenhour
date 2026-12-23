@@ -1,115 +1,23 @@
-import { daysOut, resolveConfidence } from './confidenceUtils.js';
 import { windowTail } from './windowKeys.js';
 import { formatDriveDuration, formatTime } from './briefingDisplay.js';
 import { GLANCE_MINUTES } from './planningArea.js';
 import { leaveByParts } from './leaveBy.js';
-import { DARK_SKY_THRESHOLD } from './darkSky.js';
-import { subjectWordsOf } from './locationTypes.js';
-import { filterCalloutTopics } from './windowFirstTopics.js';
-
-/**
- * Whether a location is coastal — it has at least one {@code TideType} preference.
- *
- * <p>⚠️ <b>A second copy of `mapCallout.isCoastalTidalLocation`, deliberately and temporarily.</b>
- * `mapCallout.js` imports {@code shortDow} from THIS module, so importing it back would close a
- * cycle, and the predicate is one line. PR #749 introduces a served per-location tide answer and is
- * the natural home for a shared one — this stays local until that lands rather than minting a third
- * module the same week. It asks an ASTRONOMICAL question (is this place on the coast at all), never
- * a preference-weighted one: nothing here compares an extreme's kind to the configured
- * {@code TideType}, which is the conflation CLAUDE.md's two-tide-axes rule forbids.
- */
-function isCoastalTidal(location) {
-  return Array.isArray(location?.tideType) && location.tideType.length > 0;
-}
-import { regionGlossFor } from './regionGloss.js';
 import { SLOT_VERDICT_LABEL } from './windowFirstCards.js';
 
 /**
- * The four-day location sheet — one place, its rendered windows (up to eight), and what each of them costs to reach
- * (plan D10, P8).
+ * The per-place, per-window index builders the map's place card, Ask's "Plan this" and Find share. (The file is named
+ * for the four-day location sheet they were first written for, deleted in one-place-card-plan.md §6.)
  *
- * <h2>Three payloads meet here, and each one answers exactly one question</h2>
+ * <p>Nothing here derives a fact a payload already carries, and no fact is taken from two places: the rating and the
+ * "why" come from ONE score row per window ({@link buildScoreIndex}), and the event time, sky and slot weather from the
+ * briefing slot ({@link buildSlotIndex}).
  *
- * <p>Nothing in this module derives a fact a payload already carries, and no fact is taken from two
- * places:
+ * <h2>⚠️ Both indexes join id-first</h2>
  *
- * <ul>
- *   <li><b>Which windows (up to eight)</b>, their day and their event come from {@code buildHeatStripCards}'
- *       descriptors, unchanged — the same ones the strip draws and the pane opens, so a sheet cannot
- *       name a window the page behind it does not have. Away days keep their slot here for the
- *       reason they keep it there: the sheet is a picture of the week, and a missing row would
- *       silently renumber it.</li>
- *   <li><b>The rating and the "why"</b> come from <b>one</b> score row per window
- *       ({@code LocationEvaluationView}: {@code rating} + {@code summary}, which is the field D10
- *       names — {@code claudeSummary} is the briefing payload's name for the same prose). Taking the
- *       star from one store and the sentence from another would let a card print 4★ over a
- *       paragraph written for a 2★ evaluation; whichever store wins supplies both, which is the rule
- *       {@code EvaluationViewService.toEnrichmentResult} states from the other end. Since #405 the
- *       view path and the briefing-enrichment path share one freshness resolver, so this row agrees
- *       with the spot card's {@code claudeRating} by construction rather than by luck.</li>
- *   <li><b>The event time, the region's confidence, the sky and the slot's weather</b> (temperature, feels-like, wind
- *       speed and direction, rain chance and precipitation, which the row's comfort block prints) come from the
- *       briefing slot, through {@link buildSlotIndex} — the score rows carry none of them.</li>
- * </ul>
- *
- * <h2>⚠️ Both indexes join id-first, and the score one had to be rebuilt to do it</h2>
- *
- * <p>P8's first cut looked its ratings up through the provider's {@code scoreIndex}, which is keyed
- * on {@code date|targetType|locationName} alone. An adversarial review caught it against a note the
- * provider had already written for this phase by name: that index "is name-keyed and drops every row
- * missing a region or location name, i.e. a different population from the one the heat join saw".
- * The consequence was visible rather than theoretical — the sheet timed its rows <em>id-first</em>
- * (this file's own {@link buildSlotIndex}) and rated them name-only, so a location renamed since the
- * last evaluation run showed a correct departure time under "Not scored yet" while the heat field
- * behind the dialog, which is id-first, still painted its rating. Two roster entries sharing a
- * display name resolved to whichever was indexed first, printing another place's stars and another
- * place's prose. So {@link buildScoreIndex} reads the raw {@code scoreRows} the provider now
- * publishes, and both indexes here apply one key policy: id first, name second, an id hit ends the
- * lookup, first-inserted wins. A name is a display string a user can edit; an id is not.
- *
- * <h2>⚠️ The confidence is the LOCATION'S OWN region's, not the window's</h2>
- *
- * <p>The strip reads {@code card.confidence}, which {@code buildWindowCards} documents as <em>the
- * top region's</em> — correct there, because a thumbnail is a picture of the whole roster. It is
- * wrong here, and the first cut used it: search matches the whole roster, so the location on screen
- * is routinely in a different region from the one that led its window, and the row's provisional
- * mark then qualified a Northumberland rating with the Lake District's certainty — silently, in both
- * directions. {@code BriefingRegion.confidence} is served per region on the same
- * {@code eventSummary.regions[]} this file already walks for the event time, so it costs nothing to
- * take the right one.
- *
- * <h2>⚠️ The ratings are NOT {@code heatSpots[].scores}, and the difference is deliberate</h2>
- *
- * <p>That array is the field's population and it withholds every rating for a location that is not a
- * sky subject — a woodland GO means heavy cloud and mist, so blending one into a field of sky scores
- * would bloom gold over coasts rated 1 on precisely the morning the sky is at its worst. The rule is
- * about <em>blending and comparing across locations</em>. This sheet does neither: its rows are one
- * place, so every star on it is on one polarity and the comparison it invites is between Thursday
- * and Friday at the same wood. Reading the field's array here would leave a searched wood with six
- * blank rows and no explanation. Per-location detail is canopy-inclusive where
- * the aggregate above it is not.
- *
- * <h2>The drive is measured from the page's origin, and marked when the place is out of scope</h2>
- *
- * <p>{@link buildLocationSheet} takes whatever reach map the page is planning from
- * ({@code effectiveReachById}) rather than the per-user home map. At home the two are the same
- * object, so this is the prototype's own rule ("home minutes"); away it is the base-measured drive
- * every other figure on the screen already means, and the sheet says which base it measured from.
- * The alternative — home minutes under an away origin — would put two journeys on one screen: the
- * spot card behind the sheet would read "42 min" and the sheet "3h 10" for the same place, with the
- * lens bar above both saying {@code Drive from Keswick}. P5 recorded the single-producer rule and P7
- * implemented it at the provider precisely so that every consumer switches together.
- *
- * <p>What the prototype's marker carries is a different fact, and it is kept — <b>but it names its
- * own scope</b>, which the prototype's bare "outside your plan" does not. The scope means two things
- * ({@code planOrigin.scopeRegions}: the planning area at home, the origin's own region away), and
- * only one of them is about distance. A Dales spot forty-five minutes from a Keswick base is outside
- * the plan and near — so a bare badge sat over "45 min from Keswick" and read as broken. It now says
- * {@code outside Lake District} / {@code outside your 3h area}, which is the fact in both cases.
+ * <p>Id first, name second, an id hit ends the lookup, first-inserted wins. A name is a display string a user can edit;
+ * an id is not: joined by name alone, a renamed location reads "Not scored yet" under a heat field that still paints
+ * its rating, and two places sharing a display name resolve to each other's stars.
  */
-
-/** How many stars a window needs before the lead line counts it. */
-const STRONG_RATING = 4;
 
 /** The projector's own rating bounds. A value outside them is discarded, never displayed. */
 const MIN_RATING = 1;
@@ -137,7 +45,7 @@ function isoOrNull(value) {
  * One labelled light window as {@code {label, range}}, or null when either end is unprintable.
  *
  * <p>Both ends or neither. Half a window is a claim the reader cannot act on — "golden 20:47–"
- * says the light starts and never says it ends — and the sheet's rule everywhere else is that an
+ * says the light starts and never says it ends — and the rule everywhere else is that an
  * absent fact is silence rather than a partial one.
  */
 function lightWindow(label, startIso, endIso) {
@@ -299,7 +207,7 @@ export function buildSlotIndex(days) {
         // place the verdict of a slot the SCORES endpoint has no row for can be read: that endpoint
         // (`EvaluationViewService.buildViews`) drops a `Source.NONE` slot outright, and a weather
         // GO/MARGINAL slot with no Claude result is exactly that — yet the briefing serves it as
-        // `UNRATED`. {@link buildLocationSheet} and `MapCallout` read it as the FALLBACK behind the
+        // `UNRATED`. The place card reads it as the FALLBACK behind the
         // score row's own verdict ({@link slotVerdictOf} states the precedence). Fail-soft: a slot
         // with no field (a legacy payload) or a non-string is null.
         displayVerdict: typeof slot.displayVerdict === 'string' && slot.displayVerdict !== ''
@@ -312,7 +220,7 @@ export function buildSlotIndex(days) {
         temperatureCelsius: slot.temperatureCelsius ?? null,
         apparentTemperatureCelsius: slot.apparentTemperatureCelsius ?? null,
         windSpeedMs: slot.windSpeedMs ?? null,
-        // With the temperature and wind, the one weather set the four-day sheet prints from the slot
+        // With the temperature and wind, the one weather set the place card prints from the slot
         // (ux-findings-plan.md F7). Absent on a slot cached before the two fields existed.
         windDirectionDegrees: slot.windDirectionDegrees ?? null,
         precipitationProbabilityPercent: slot.precipitationProbabilityPercent ?? null,
@@ -358,7 +266,7 @@ function ratedTideFields(fact, slot) {
  * question ("does an extreme land on the light") WITH the PREFERENCE answer ("is it the water this
  * spot wants") — they disagree exactly where a HIGH-wanting spot has LOW water on the light, and
  * folding one into the other is the defect the rule exists to stop. This increment's readers WILL
- * be (the map chip's glyph/ring/tiebreak, the tooltip, the callout block, the sheet block, the tide
+ * be (the map chip's glyph/ring/tiebreak, the tooltip, the callout block, the card block, the tide
  * strip — none of them wired to this field yet; T3 is plumbing only, "no visible change") asking the
  * PREFERENCE question ON PURPOSE — "is the tide right for this spot" is what {@code tideAligned}
  * answers, so reading it here answers the axis it was built for, not the other one wearing its
@@ -379,8 +287,7 @@ function ratedTideFields(fact, slot) {
  * contribution averaged into it (unlike the served, combined {@code claudeRating} every other
  * rating surface reads). It lives here rather than in {@link buildScoreIndex} because it is a
  * TIDE-FIT fact in the sense that matters to a reader: it exists to answer "was the light itself
- * good, whatever the water did", which is precisely the question {@code TideFitBlock} — this
- * index's one consumer — was built to answer. Folding it into the rating index would put a
+ * good, whatever the water did", which is precisely the question the card's tide row asks. Folding it into the rating index would put a
  * tide-adjacent figure beside a scoreRows shape ({@code buildScoreIndex}) that search results also
  * populate from a different backend source with no {@code skyRating} of its own.
  *
@@ -461,13 +368,12 @@ export function buildEclipseIndex(days) {
 
 /**
  * The word a SLOT with no rating of its own prints once its ratings source HAS answered — the one
- * home of the three-way choice, read by the location sheet's window rows (via
- * {@link buildLocationSheet}'s {@code unratedWord}) and by {@code MapCallout}'s verdict slot
+ * home of the three-way choice, read by the place card's window row and verdict
  * (unrated-verdict-plan.md U2; the Codex review of #1140, P1).
  *
  * <p>Why it exists: U2 gave the client a slot-level vocabulary ({@code SLOT_VERDICT_LABEL}) and
- * wired only Ask's pick card to it, so the two surfaces that look at ONE place's windows — the sheet
- * and the callout — still hardcoded "Not scored yet" for every unrated slot. For a slot the weather
+ * wired only Ask's pick card to it, so the two surfaces that looked at ONE place's windows (the since-deleted
+ * sheet and the callout) still hardcoded "Not scored yet" for every unrated slot. For a slot the weather
  * screen passed and no rating called, that is a false statement ("nothing has looked yet" — the
  * pipeline did look, and the server now says UNRATED); for a weather stand-down it hid a decision
  * the place was never asked to rate. The server already serves the answer
@@ -536,8 +442,7 @@ export function slotVerdictOf(score, slot) {
  *
  * <p>And the four golden/blue hour boundaries (Phase 2), kept RAW here — UTC ISO strings exactly as
  * the backend serves them — because this index is the join and formatting is the render's job. They
- * are turned into UK clock times once, in {@link buildLocationSheet}, beside the row's own event
- * time, which is already formatted there for the same reason. Unlike the scores there is no range
+ * are turned into UK clock times once, by {@link lightWindows}. Unlike the scores there is no range
  * to bound: an unparseable string produces no clock time and therefore no line, which is the same
  * discard by a different mechanism.
  *
@@ -631,12 +536,6 @@ export function warningInputsFor(location, event, slotIndex, scoreIndex) {
   return { row, eventIso: slot?.eventTime ?? eventInstantOf(score, event.eventType) };
 }
 
-/** Day of the month for the row's date box, on the UK calendar the dates are already keyed to. */
-function dayOfMonth(dateStr) {
-  return new Date(`${dateStr}T12:00:00Z`)
-    .toLocaleDateString('en-GB', { day: 'numeric', timeZone: 'UTC' });
-}
-
 /**
  * Three-letter weekday for a date — the strip's own {@code calDow}, which is module-private there.
  *
@@ -662,11 +561,11 @@ export function shortDow(dateStr) {
  * <p>Named here rather than in the component so the ONE thing a renderer has to do with it is print
  * it. {@code dayWord} is null exactly when the departure shares the event's UK day. Exported because
  * Ask PhotoCast's "Plan this" (F5) shows the same departure in its "Leave home" cell: one function,
- * so the cell and the sheet's row cannot answer differently for the same fixture.
+ * so the cell and the place card cannot answer differently for the same fixture.
  *
  * @param {string|Date|null} eventTimeUtc the slot's own {@code solarEventTime}
- * @param {?number} driveMinutes the drive to the spot (the caller chooses whose: this sheet's page
- *        origin, Ask's home)
+ * @param {?number} driveMinutes the drive to the spot (the caller chooses whose: the map's origin,
+ *        Ask's home)
  * @returns {?{time: string, date: string, sameDay: boolean, dayWord: ?string}} or null on the terms
  *          {@code leaveByParts} answers null
  */
@@ -676,78 +575,12 @@ export function departureWithDay(eventTimeUtc, driveMinutes) {
 }
 
 /**
- * The window this sheet's one map handoff should open on.
- *
- * <p>The best-rated window, because that is the one a reader who searched a place came to find; the
- * first forecast window when nothing here is rated, so the action is never withheld. Ties break
- * earliest, which is the only tie-break that does not require inventing a preference.
- *
- * <p><b>An away window is never chosen while any forecast one exists.</b> A travel day's slots are
- * collected and never evaluated, so opening the map there lands on a date the pipeline skipped.
- * Where <em>every</em> window is away the answer is the first row anyway — the sheet must still
- * offer the map, and a footer that vanished exactly when the rest of the card is emptiest would be
- * the worst moment to withhold it.
- *
- * @param {Array} rows the built rows
- * @returns {?object} the row to hand off, or null when there are no rows at all
- */
-function handoffRow(rows, focusKey = null) {
-  if (rows.length === 0) return null;
-  // ⚠️ The window the reader ARRIVED on wins, when there is one and it was forecast. Adversarial
-  // review, confirmed: increment §2 says `◍ Show on map →` "returns to the map at the current
-  // window", and before this the sheet had no idea what the current window was — so it handed back
-  // its best-RATED one, i.e. a reader who came from Tonight Sunset was offered Saturday Sunrise.
-  // An AWAY focus window falls through: opening the map on a date the pipeline skipped is the very
-  // thing this function's own javadoc refuses.
-  const focused = focusKey ? rows.find((row) => row.key === focusKey && !row.away) : null;
-  if (focused) return focused;
-  const forecast = rows.filter((row) => !row.away);
-  const rated = forecast.filter((row) => row.rating != null);
-  if (rated.length > 0) {
-    return rated.reduce((best, row) => (row.rating > best.rating ? row : best));
-  }
-  return forecast[0] ?? rows[0];
-}
-
-/**
- * The lead line — what the windows add up to, or null when they add up to nothing sayable.
- *
- * <p><b>It states no denominator, and that is a rule rather than a simplification.</b> The prototype
- * prints "N of 6", which is true of a demo where every window is scored and false of a real forecast
- * at T+4. The obvious repair — "N of the SCORED windows" — was built and then removed by an
- * adversarial review, because the window-first §6 sweep bans exactly that sentence: <em>"No counts
- * of our own data ('11 aligned' is a fact about the database, not about tonight)"</em>, and "3
- * scored windows" is a count of evaluation rows the pipeline produced. It also put two integers
- * meaning different things side by side ("The next 4 days here · 2 of 4"). What is left is a count
- * of the sky.
- *
- * <p>Null when the ratings are not known — an unfetched or failed request is not evidence that
- * nothing was rated. "None at {@code 4★+}" when they are known and none reaches the bar: that is the
- * "don't bother" signal, and it is the only place on the sheet that gives it.
- *
- * @param {Array}   rows       the built rows
- * @param {number}  dayCount   how many distinct days the windows span
- * @param {boolean} scoresKnown whether the ratings response has actually arrived
- * @returns {?string} the sentence, or null
- */
-function leadLine(rows, dayCount, scoresKnown) {
-  if (!scoresKnown || rows.length === 0) return null;
-  const strong = rows.filter((row) => row.rating != null && row.rating >= STRONG_RATING).length;
-  const days = `The next ${dayCount} day${dayCount === 1 ? '' : 's'} here`;
-  const count = strong === 0
-    ? `none at ${STRONG_RATING}★+`
-    : `${strong} window${strong === 1 ? '' : 's'} at ${STRONG_RATING}★+`;
-  return `${days} · ${count}`;
-}
-
-/**
  * What the "outside" badge says, which is never just "outside your plan".
  *
  * <p>Exported since M3 because the search dropdown makes the same claim on the same rows, and the
  * bundle's own copy for it there ("outside your plan") is the vague form this function exists to
  * refuse — a reader who has moved the origin needs to know WHICH plan. One vocabulary, two
- * surfaces, so a place can never be "outside your 3h area" on the sheet and "outside your plan" in
- * the box that opened it.
+ * surfaces, so a place is never "outside your 3h area" on one and "outside your plan" on another.
  *
  * @param {?object} origin the origin descriptor, or null for home
  * @returns {string} the badge's words
@@ -756,261 +589,4 @@ export function outsideLabel(origin) {
   return origin
     ? `outside ${origin.name}`
     : `outside your ${formatDriveDuration(GLANCE_MINUTES)} area`;
-}
-
-/**
- * The one row the map adds to this sheet (increment §2, "What the map adds: one row").
- *
- * <h2>Why it is here rather than on a second panel</h2>
- *
- * <p>These facts — subject tags, dark sky, coastal/tide, the week's topics — previously existed
- * ONLY on the map callout. That is what made routing the callout's prose into this sheet safe to
- * begin with: with them, the callout is a strict SUBSET of the sheet, and clicking through to the
- * deeper surface can never show less than the shallower one did. Without them the route would lose
- * information, which is what a second parallel panel was built to avoid and then thrown away for.
- *
- * <h2>It is not map-only</h2>
- *
- * <p>Derived from the location record and the windows the sheet already holds, so EVERY entry point
- * gets it — search, a spot card, the map callout. A row that appeared only on
- * the map's route would make one dialog two dialogs again, one screen down.
- *
- * <p>Each fact is omitted rather than half-stated when its input is missing, the silence rule this
- * whole module follows: {@code null} {@code bortleClass} is "not enriched", not "bright".
- *
- * @param {?object} location the roster record — {@code locationType}, {@code bortleClass},
- *        {@code tideType}. Null (no record joined) yields an empty list, never a placeholder row
- * @param {Array} windows {@code buildHeatStripCards}' descriptors, for the week's topics
- * @returns {Array<{key: string, text: string}>} the facts, in the increment's own reading order
- */
-function sheetMetaFacts(location, windows) {
-  const facts = [];
-  if (!location) return facts;
-
-  const subjects = subjectWordsOf(location.locationType);
-  if (subjects.length > 0) facts.push({ key: 'subjects', text: subjects.join(' · ') });
-
-  // The SAME threshold and the SAME wording the callout's own fact list uses
-  // (`mapCallout.calloutFacts`) — two spellings of one number is how a reader concludes the two
-  // surfaces are measuring different things.
-  if (Number.isFinite(location.bortleClass)) {
-    facts.push({
-      key: 'darksky',
-      text: location.bortleClass <= DARK_SKY_THRESHOLD
-        ? `Dark sky ${location.bortleClass}, dark`
-        : `Dark sky ${location.bortleClass}`,
-    });
-  }
-
-  // ⚠️ "the tide matters here", not the increment's literal "tide applies". The increment predates
-  // #748's plain-English copy pass, whose whole thesis was removing exactly this register from
-  // customer-facing surfaces ("held back" -> "not listed", "drive from origin" -> "drive time").
-  // "Applies" is the legalistic form that pass was written to delete, so the string is reconciled
-  // to the house style rather than shipped against it. Recorded in map-tab-v2-plan.md §4.
-  if (isCoastalTidal(location)) facts.push({ key: 'coastal', text: 'Coastal, the tide matters here' });
-
-  // The week's topics, de-duplicated by label across every window the sheet shows, and filtered to
-  // this location exactly the way the callout filters its own — a day-scoped tide topic is not
-  // about an inland place, and `filterCalloutTopics` is the one implementation of that rule.
-  const seen = new Set();
-  for (const card of Array.isArray(windows) ? windows : []) {
-    for (const badge of filterCalloutTopics(card?.badges, isCoastalTidal(location))) {
-      const label = typeof badge?.label === 'string' ? badge.label.trim() : '';
-      if (!label || seen.has(label)) continue;
-      seen.add(label);
-      facts.push({ key: `topic:${label}`, text: label });
-    }
-  }
-  return facts;
-}
-
-/**
- * Everything the sheet renders for one location.
- *
- * <p>Only the location's <em>identity</em> is held by the caller; every figure here is looked up
- * live from the payloads on each render, so a sheet left open across a poll shows the new forecast
- * rather than a snapshot of the old one.
- *
- * @param {object}  spot        a heat spot — {@code id}, {@code name}, {@code regionName}
- * @param {Array}   windows     {@code buildHeatStripCards}' descriptors, in render order
- * @param {object}  sources
- * @param {?object} sources.scoreIndex from {@link buildScoreIndex}
- * @param {?object} sources.slotIndex  from {@link buildSlotIndex}
- * @param {boolean} [sources.scoresKnown] whether the ratings response has arrived. False makes no
- *        claim about what is scored — the rule {@code scoresLoaded} exists for, stated at its
- *        declaration: "a failed or in-flight fetch is not evidence that nothing was rated"
- * @param {?Map}    sources.reachById  the reach map the PAGE plans from
- *        ({@code effectiveReachById}) — see the module comment for why not the home one
- * @param {string[]} [sources.scopeRegionNames] the region names in scope, from
- *        {@code planOrigin.scopeRegions}. Absent OR EMPTY means "not known", which marks nothing
- * @param {?object} [sources.origin]  the origin descriptor, for the badge's wording
- * @param {string}  sources.todayStr  today's UK date, for the confidence fallback
- * @param {?string} [sources.focusWindowKey] {@code date:targetType} of the window the reader
- *        arrived on (the map callout's route only). Seeds the expansion and the footer's map action;
- *        null everywhere else, which keeps those two on their existing rules
- * @param {?Map} [sources.regionGlossIndex] from {@code regionGloss.buildRegionGlossIndex} — the
- *        prose fallback, so this sheet can never show less than the callout that routes into it
- * @param {?object} [sources.location] this place's roster record ({@code locationType},
- *        {@code bortleClass}, {@code tideType}), for the meta row and the per-row tide sentence.
- *        Null is an ordinary state — the roster and the briefing arrive over two fetches — and
- *        yields no meta row rather than a row of blanks
- * @returns {object} the sheet's content
- */
-export function buildLocationSheet(spot, windows, {
-  scoreIndex = null, slotIndex = null, scoresKnown = false, reachById = null,
-  scopeRegionNames = null, origin = null, todayStr = '', location = null, focusWindowKey = null,
-  regionGlossIndex = null,
-} = {}) {
-  const name = spot?.name ?? '';
-  const locationId = spot?.id ?? null;
-  const driveMinutes = (locationId == null ? null : reachById?.get(locationId)?.driveMinutes) ?? null;
-  // The drive point the minutes are measured to ("Glenridding"), when the place has one (reach-scoped-card-plan R1c).
-  const driveTo = (locationId == null ? null : reachById?.get(locationId)?.driveTo) ?? null;
-  const rows = (Array.isArray(windows) ? windows : []).filter(Boolean).map((card) => {
-    const slot = lookupForWindow(slotIndex, locationId, name, card.date, card.targetType);
-    // Not looked up at all on an away day: a travel day's slots are collected and never evaluated,
-    // so even a stale row for one must not become a forecast for a night nobody forecast.
-    const score = card.away
-      ? null
-      : lookupForWindow(scoreIndex, locationId, name, card.date, card.targetType);
-    const rating = score?.rating ?? null;
-    const ownSummary = card.away ? null : (score?.summary ?? null);
-    // The region's gloss is read only when the location has no prose of its own, and the row
-    // records WHOSE prose it is showing — the sheet labels a borrowed sky read as the region's,
-    // because unlabelled it reads as a read of this place, which is exactly what confused a reader
-    // on a tide-gated window.
-    const regionSummary = card.away || ownSummary != null
-      ? null
-      : regionGlossFor(regionGlossIndex, card.date, card.targetType, spot?.regionName);
-    const leave = card.away ? null : departureWithDay(slot?.eventTime, driveMinutes);
-    return {
-      key: card.key,
-      date: card.date,
-      targetType: card.targetType,
-      dow: card.dow,
-      dayNum: dayOfMonth(card.date),
-      eventWord: card.sunrise ? 'Sunrise' : 'Sunset',
-      // The strip's own name for this window ("Tonight Sunset", "Sat Sunrise"), folded rather than
-      // rebuilt: the footer's map action names the window it opens, and a second vocabulary for the
-      // same window would make the reader translate between the button and the strip behind it.
-      // Falls back to the row's own two words for a descriptor that carries no label.
-      label: card.label || `${card.dow} ${card.sunrise ? 'sunrise' : 'sunset'}`,
-      // ⚠️ THIS LOCATION'S own event time, not the window header's. `card.time` is the window's
-      // single header time — the roster-wide earliest when the backend served one, and an
-      // order-dependent first slot when it fell back to `getEventTime` — so on a sheet about one
-      // place it is somebody else's clock, printed one line above a departure derived from the
-      // right one. The first cut did exactly that and the two disagreed by four minutes in its own
-      // fixture, with nothing on screen to explain the gap. Second choice is this location's own
-      // event instant recovered from its score row (see `eventInstantOf` — the light line is built
-      // from the same geometry, so without this the two could print different sunrises one line
-      // apart). The window's SERVED clock survives only as the LAST resort, for a window with neither, and with no
-      // served instant the row prints no time: never `card.time`, which is the reader's base time
-      // (ux-findings-plan.md F1) and no time of this place.
-      time: formatTime(slot?.eventTime)
-        || formatTime(card.away ? null : eventInstantOf(score, card.targetType))
-        || formatTime(card.eventIso ?? card.awayEventIso),
-      away: Boolean(card.away),
-      // This place's own event instant as served (UTC), which the sheet matches against `GET /api/warnings` for the
-      // weather-warning chips. A travel day has no score lookup, so only the briefing slot can name its instant.
-      eventInstant: slot?.eventTime
-        ?? (card.away ? null : (eventInstantOf(score, card.targetType) ?? null)),
-      stateLabel: card.verdictLabel,
-      // This place's briefing slot, whose weather the row's comfort block prints (ux-findings-plan.md F7). Never on an
-      // away day.
-      weather: card.away ? null : slot,
-      // This place's served sky for the row's symbol (sky-symbols-plan.md, SK2). Never on an away day, whose slot is
-      // collected and never forecast, and null when the slot has no weather.
-      sky: card.away ? null : (slot?.sky ?? null),
-      rating,
-      // The word for a row with no rating once the ratings response has arrived — chosen HERE, by
-      // the slot's own served verdict ({@link unratedSlotWord}), so the component prints a string
-      // and decides nothing. The score row's verdict wins; the briefing slot's is the fallback for
-      // a slot the scores endpoint has no row for ({@link slotVerdictOf}, Codex #1140 round 2). An
-      // away day has no score lookup at all (above), so its verdict is never asked for — but `slot`
-      // IS looked up on an away day, so the away guard must hold here too.
-      unratedWord: unratedSlotWord(card.away ? null : slotVerdictOf(score, slot)),
-      /**
-       * This window's prose — this location's own served summary first, its REGION's gloss second.
-       *
-       * <p>⚠️ The fallback is not decoration; it is what makes increment §2's "strict subset" claim
-       * true. The map callout has always had it ({@code MapCallout}'s own {@code reason}), and since
-       * §1 the callout's clamped prose is a BUTTON into this sheet — so without the same fallback a
-       * reader could click a sentence and arrive at "No read for this window yet.", losing the one
-       * thing they clicked for. Found by adversarial review against the first cut.
-       *
-       * <p>Same order and same index as the callout's, so the two can never show different prose for
-       * one window. Null on an away day, like every sibling here.
-       */
-      summary: ownSummary ?? regionSummary,
-      /** The region whose gloss `summary` is, or null when the prose is this location's own. */
-      summaryRegion: regionSummary != null ? (spot?.regionName ?? null) : null,
-      // Location-sheet superset plan, Phase 1: the SAME score row rating and summary come from —
-      // never a second lookup, which is P8's load-bearing rule restated for two more fields.
-      fierySky: card.away ? null : (score?.fierySky ?? null),
-      goldenHour: card.away ? null : (score?.goldenHour ?? null),
-      // Phase 2, and from that SAME row again. Formatted here rather than in the component,
-      // beside `time` above, so this sheet holds one UTC→UK rule and not two. The `card.away`
-      // test mirrors its three neighbours rather than doing the work — the lookup itself is
-      // already skipped for a travel day, so either gate alone suffices and neither is pinnable
-      // on its own. What the tests pin is the behaviour: astronomy is true of a travel day, but
-      // nothing was consulted for it, and a light window under "nothing was forecast" reads as a
-      // forecast withheld rather than as a day off.
-      light: card.away ? null : lightWindows(score, card.targetType),
-      leave,
-      // ⚠️ The LOCATION'S OWN region's confidence, never `card.confidence` (which is the top
-      // region's — right for a roster-wide thumbnail, wrong for one place in another region). Null
-      // on an unrated row: this channel qualifies a forecast, and there is no forecast to qualify.
-      confidence: rating == null
-        ? null
-        : resolveConfidence({ confidence: slot?.confidence ?? null },
-          daysOut(card.date, todayStr)),
-      // "Nothing has looked at this window yet" is a claim about the pipeline, and an unfetched or
-      // failed ratings request is no evidence for it.
-      scoresKnown: Boolean(scoresKnown),
-    };
-  });
-
-  // A max over one is not a comparison, so a single rated window claims no "best" — the same rule
-  // the tide runs state ("a one-day run claims no peak"). Ties break earliest.
-  const rated = rows.filter((row) => row.rating != null);
-  const best = rated.length > 1
-    ? rated.reduce((top, row) => (row.rating > top.rating ? row : top))
-    : null;
-  const handoff = handoffRow(rows, focusWindowKey);
-  const scopeKnown = Array.isArray(scopeRegionNames) && scopeRegionNames.length > 0;
-
-  return {
-    name,
-    regionName: spot?.regionName || null,
-    driveMinutes,
-    driveTo,
-    // ⚠️ An EMPTY scope array is unknown, not "outside everything". At home `scopeRegions` folds to
-    // `areaRegions`, which is empty whenever the catalogue is — a state the sheet can be open
-    // across. The badge claims a place is out of the plan; an unmeasured or unloaded planning area
-    // is no evidence for it, which is the same direction `areaRegions` resolves an unmeasured
-    // region in.
-    outsideScope: scopeKnown
-      && Boolean(spot?.regionName)
-      && !scopeRegionNames.includes(spot.regionName),
-    outsideLabel: outsideLabel(origin),
-    rows,
-    bestKey: best?.key ?? null,
-    handoffKey: handoff?.key ?? null,
-    lead: leadLine(rows, new Set(rows.map((row) => row.date)).size, scoresKnown),
-    meta: sheetMetaFacts(location, windows),
-    /**
-     * The window the reader ARRIVED on, when one was named and this sheet actually has it.
-     *
-     * <p>Increment §1's promise is "the rest of THIS narrative", so the row carrying the prose the
-     * reader clicked must be the one that opens. Distinct from {@link #bestKey}, which is a max over
-     * this location's own windows and is what seeds every OTHER entry point.
-     *
-     * <p>Resolved against the built rows rather than passed through, so a key naming a window this
-     * sheet does not contain (the map browses further than the briefing — plan D-13) degrades to the
-     * ordinary seeding instead of opening nothing.
-     */
-    focusKey: focusWindowKey && rows.some((row) => row.key === focusWindowKey)
-      ? focusWindowKey
-      : null,
-  };
 }

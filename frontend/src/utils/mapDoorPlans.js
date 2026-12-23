@@ -185,6 +185,23 @@ export function doorPlaceFraming(door, { heat, origin, homeCoords }) {
   return regionFramed ? 'none' : 'fly';
 }
 
+/**
+ * A plan door with its place's region added when that place lies outside the reader's area, so the map's scope widens
+ * to it as Find over the map does, instead of resetting to My area and leaving the place out of scope
+ * (one-place-card-plan.md §6). A door that already names a region, names no place, or is a window door (its own
+ * {@code frame} camera) comes back as it was. A {@code source: 'map'} handoff never moves the scope.
+ *
+ * @param {object} door the plan handoff
+ * @param {Array<object>} locations the roster
+ * @param {?object} heat the heat roster
+ * @returns {object} the door, or a copy carrying {@code region}
+ */
+export function withOutsideRegion(door, locations, heat) {
+  if (door.source !== 'plan' || door.region || door.frame || !door.locationName) return door;
+  const loc = locations.find((l) => l.name === door.locationName && l.enabled !== false);
+  return loc && outsideAreaOf(loc, true, heat) ? { ...door, region: loc.regionName } : door;
+}
+
 // ── A Find pick ───────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -225,7 +242,7 @@ function driveFilterHides(loc, tier, driveMinutesFor) {
  * @param {?object} heat the heat roster
  * @returns {boolean} true when outside
  */
-function outsideAreaOf(loc, heatArea, heat) {
+export function outsideAreaOf(loc, heatArea, heat) {
   return Boolean(heatArea && heat?.enabled && Boolean(loc.regionName)
     && !(heat.areaSpots || EMPTY_POINTS).some((s) => s?.regionName === loc.regionName)
     && (heat.spots || EMPTY_POINTS).some((s) => s?.regionName === loc.regionName));

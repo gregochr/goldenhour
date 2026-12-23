@@ -89,15 +89,7 @@ function RegionLevel({ activeMapEvent, region }) {
       // so the pressed button goes with the panel and focus falls to `<body>`. Same
       // survivor, same reason.
       onZoomToRegion={(name) => { region.winPillRef.current?.focus(); region.onJumpToRegion(name); }}
-      // ⚠️ `inPlan: false` — the sheet opens OVER the map with the panel's own window
-      // focused, the same peek route the callout's `Four days here ›` takes since O-18,
-      // so the sheet's footer map door is stamped `inPlace` and cannot import the Plan's
-      // lens onto the map this reader is already looking at. The region is added here
-      // rather than carried on the row: the panel IS one region, so a row repeating it
-      // would be a second place for the same string to be wrong.
-      onOpenLocationSheet={(spot) => region.onOpenLocationSheet(
-        false, { ...spot, regionName: row.name },
-      )}
+      onSelectLocation={region.onSelectLocation}
     />
   );
 }
@@ -189,7 +181,7 @@ const REGION_SHAPE = PropTypes.shape({
   onSetReturnTo: PropTypes.func.isRequired,
   onClose: PropTypes.func.isRequired,
   onJumpToRegion: PropTypes.func.isRequired,
-  onOpenLocationSheet: PropTypes.func.isRequired,
+  onSelectLocation: PropTypes.func.isRequired,
 });
 
 const WINDOW_SHAPE = PropTypes.shape({

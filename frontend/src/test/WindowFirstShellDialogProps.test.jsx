@@ -1,6 +1,6 @@
 /**
- * What `WindowFirstShell` hands each of its four dialogs and their loading stand-ins: the spot list, Find, the area
- * sheet and the four-day location sheet. Every child and every derivation hook behind a prop is a stub that records or
+ * What `WindowFirstShell` hands each of its three dialogs and their loading stand-ins: the spot list, Find and the area
+ * sheet. Every child and every derivation hook behind a prop is a stub that records or
  * returns a distinct value, so a prop that is dropped, swapped or frozen shows. Pinned before the dialogs' JSX moves
  * (shell-app-split-plan.md W12).
  */
@@ -18,20 +18,14 @@ import { openMapView, registerMapDoor } from './shellMapDoor.js';
 import { lensShellCtx } from './shellLensHarness.jsx';
 
 const seen = vi.hoisted(() => ({
-  list: null, strip: null, find: null, area: null, place: null, standIn: null,
+  list: null, strip: null, find: null, area: null, standIn: null,
 }));
 const guide = vi.hoisted(() => ({ modal: false }));
-const held = vi.hoisted(() => ({ find: false, area: false, place: false }));
+const held = vi.hoisted(() => ({ find: false, area: false }));
 const made = vi.hoisted(() => ({
   indexes: {
     typesByName: new Map([['Bamburgh', ['SEASCAPE']]]),
-    sheetGlossIndex: new Map([['g', 1]]),
-    sheetLocation: { id: 42, name: 'Bamburgh' },
-    slotIndex: { slot: 1 },
-    sheetTideAlignmentIndex: { tide: 1 },
-    sheetEclipseIndex: { eclipse: 1 },
     detailScoreIndex: { score: 1 },
-    sheetPlanFrom: { region: { id: 3, name: 'North East' } },
   },
   areaFind: { directory: [{ id: 8, name: 'North', locationIds: [42] }], outlook: new Map([[8, { x: 1 }]]) },
   derived: {
@@ -54,7 +48,6 @@ vi.mock('../components/WindowFirstHeatStrip.jsx', () => ({ default: (props) => {
 vi.mock('../components/WindowSpotSheet.jsx', stub('list'));
 vi.mock('../components/PlanSearch.jsx', stub('find'));
 vi.mock('../components/AreaSheet.jsx', stub('area'));
-vi.mock('../components/LocationFourDaySheet.jsx', stub('place'));
 vi.mock('../components/shared/DialogFallback.jsx', () => ({
   default: (props) => { seen.standIn = props; return <div data-testid={props['data-testid']} />; },
 }));
@@ -137,7 +130,6 @@ const openFind = () => settle(() => fireEvent.click(screen.getByTestId('window-f
 /** A pick in Find as the box makes it: the pick, then its own close. */
 const pick = async (run) => { await openFind(); await settle(() => { run(seen.find); seen.find.onClose(); }); };
 const openArea = () => pick((find) => find.onPickArea(made.areaFind.directory[0]));
-const openPlace = () => pick((find) => find.onPickLocation({ id: 42, name: 'Bamburgh' }));
 
 beforeEach(() => {
   localStorage.clear();
@@ -148,8 +140,8 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   Object.assign(guide, { modal: false });
-  Object.assign(held, { find: false, area: false, place: false });
-  Object.assign(seen, { list: null, find: null, area: null, place: null, standIn: null });
+  Object.assign(held, { find: false, area: false });
+  Object.assign(seen, { list: null, find: null, area: null, standIn: null });
 });
 
 describe('WindowFirstShell — what the spot list is handed', () => {
@@ -256,17 +248,18 @@ describe('WindowFirstShell — what the area sheet is handed', () => {
     expect(seen.area.onShowOnMap).toBeNull();
   });
 
-  it('is covered by a place sheet over it, and by the guide', async () => {
+  it('is covered by the guide', async () => {
     const { coverWithGuide } = draw();
     await openArea();
-    await settle(() => seen.area.onOpenSpot({ id: 42, name: 'Bamburgh' }));
-    expect(seen.place.spot).toEqual({ id: 42, name: 'Bamburgh' });
-    expect(seen.area.stacked).toBe(true);
-
-    await settle(() => seen.place.onClose());
     expect(seen.area.stacked).toBe(false);
     await coverWithGuide();
     expect(seen.area.stacked).toBe(true);
+  });
+
+  it('hands the spot rows no door where there is no map', async () => {
+    draw({}, { onOpenMapTab: null });
+    await openArea();
+    expect(seen.area.onOpenSpot).toBeFalsy();
   });
 
   it('is stood in for under its own name, covered by the guide alike', async () => {
@@ -274,71 +267,6 @@ describe('WindowFirstShell — what the area sheet is handed', () => {
     const { coverWithGuide } = draw();
     await openArea();
     expect(seen.standIn).toMatchObject({ label: 'North', stacked: false, restoreFocus: expect.any(Function) });
-    await coverWithGuide();
-    expect(seen.standIn.stacked).toBe(true);
-  });
-});
-
-describe('WindowFirstShell — what the location sheet is handed', () => {
-  it('carries the place, its indexes, the reader\'s tier and the away origin', async () => {
-    draw();
-    await openPlace();
-
-    expect(seen.place).toMatchObject({
-      spot: { id: 42, name: 'Bamburgh' }, scoresKnown: true, originLabel: 'Keswick', todayStr: TODAY,
-      focusWindowKey: null, isPro: true, scoresLocked: false, outsidePicks: true, escapeEnabled: true,
-      onOpenSubRegions: null,
-    });
-    expect(seen.place.windows).toBe(context.heatStripCards);
-    expect(seen.place.reachById).toBe(AWAY_REACH);
-    expect(seen.place.origin).toBe(ORIGIN);
-    expect(seen.place.scopeRegionNames).toBe(made.derived.planScopeNames);
-    expect(seen.place.scoreIndex).toBe(made.indexes.detailScoreIndex);
-    expect(seen.place.slotIndex).toBe(made.indexes.slotIndex);
-    expect(seen.place.location).toBe(made.indexes.sheetLocation);
-    expect(seen.place.regionGlossIndex).toBe(made.indexes.sheetGlossIndex);
-    expect(seen.place.tideAlignmentIndex).toBe(made.indexes.sheetTideAlignmentIndex);
-    expect(seen.place.eclipseIndex).toBe(made.indexes.sheetEclipseIndex);
-    expect(seen.place.planFrom).toBe(made.indexes.sheetPlanFrom);
-  });
-
-  it('reads the served flags for a locked reader, at home', async () => {
-    draw({
-      origin: null, isPro: false, scoresLocked: true, scoresLoaded: false, allowedLocationIds: [42],
-    });
-    await openPlace();
-
-    expect(seen.place).toMatchObject({
-      scoresKnown: false, originLabel: 'Newcastle', isPro: false, scoresLocked: true, tideAlignmentIndex: null,
-      outsidePicks: false,
-    });
-  });
-
-  it('reads a place picked without an id by its roster record', async () => {
-    // The roster record (id 42) is not among the picks, so only an id read from it can say so.
-    draw({ allowedLocationIds: ALLOWED });
-    await pick((find) => find.onPickLocation({ name: 'Bamburgh' }));
-    expect(seen.place.outsidePicks).toBe(true);
-  });
-
-  it('says "home" when the settings have not named it', async () => {
-    draw({ origin: null, homePlace: null });
-    await openPlace();
-    expect(seen.place.originLabel).toBe('home');
-  });
-
-  it('withholds Escape while the guide stands over it', async () => {
-    const { coverWithGuide } = draw();
-    await openPlace();
-    await coverWithGuide();
-    expect(seen.place.escapeEnabled).toBe(false);
-  });
-
-  it('is stood in for under its own name, covered by the guide alike', async () => {
-    held.place = true;
-    const { coverWithGuide } = draw();
-    await openPlace();
-    expect(seen.standIn).toMatchObject({ label: 'Bamburgh', stacked: false, restoreFocus: expect.any(Function) });
     await coverWithGuide();
     expect(seen.standIn.stacked).toBe(true);
   });

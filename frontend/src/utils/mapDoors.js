@@ -7,7 +7,7 @@
  * only caller" plan §3 D2 task 1 promises D2 delivers — a plain function taking its collaborators
  * as arguments, callable directly from a test with no component render at all.
  *
- * <p><b>Ordering.</b> Closes the sheet layers FIRST, mirroring every other existing map route in `WindowFirstShell.jsx` (the location sheet's own `onShowOnMap` wrapper, in `shell/ShellLocationSheet.jsx`) — a door
+ * <p><b>Ordering.</b> Closes the sheet layers FIRST, mirroring every other existing map route in `WindowFirstShell.jsx`  — a door
  * onto the map must never leave a Plan dialog mounted underneath the Map tab.
  *
  * <p><b>The lens merge is read-through, not copied.</b> `door` itself may carry stale or absent
@@ -18,7 +18,7 @@
  * `undefined`, which `onOpenMapTab`'s own consumers (`App.jsx`'s `openMapTabFromPlan`) branch on.
  *
  * @param {object} params
- * @param {Function} params.openSheetLayer closes the Map list, four-day sheet or area sheet layer (`(null) => void`)
+ * @param {Function} params.openSheetLayer closes the Map list or area sheet layer (`(null) => void`)
  * @param {?Function} params.onOpenMapTab `App.jsx`'s `openMapTabFromPlan`, or undefined when there
  *        is nothing to map (`allDates.length === 0`) — optional-chained, so this function still
  *        performs the close even with nothing to hand the payload to

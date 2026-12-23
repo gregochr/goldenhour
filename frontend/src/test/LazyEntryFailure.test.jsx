@@ -68,25 +68,16 @@ vi.mock('../api/authApi.js', () => ({
   setPasswordForNewUser: vi.fn(),
   submitWaitlist: vi.fn(),
 }));
-/** What the callout's `Four days here ›` hands `App` — the peek, which does not move the tab. */
-const PEEK = {
-  id: 1, name: 'Derwentwater', regionName: 'Lake District',
-  date: '2026-08-14', targetType: 'SUNSET', inPlan: false,
-};
-
 /**
- * The Map pane, cut down to the two controls this file drives. Each carries the accessible name
+ * The Map pane, cut down to the control this file drives. Each carries the accessible name
  * its real counterpart has, so the test reads as the reader's route; the test-ids say they are
  * stand-ins.
  */
 vi.mock('../components/WindowFirstMapPane.jsx', () => ({
-  default: ({ onOpenSettings, onOpenLocationSheet, handoff }) => (
+  default: ({ onOpenSettings, handoff }) => (
     <div data-testid="map-pane-stub">
       {/* What `App` handed the pane as its door, so a test reads the payload straight off it. */}
       <output data-testid="stub-handoff">{handoff ? JSON.stringify(handoff) : ''}</output>
-      <button type="button" data-testid="stub-four-days" onClick={() => onOpenLocationSheet?.(PEEK)}>
-        Four days here
-      </button>
       <button type="button" data-testid="stub-home-control" onClick={() => onOpenSettings?.()}>
         Set your home postcode in Settings
       </button>
@@ -166,7 +157,7 @@ const LENS = {
 };
 
 /**
- * The shell's context: one window the matrix can open, one place the four-day sheet can describe,
+ * The shell's context: one window the matrix can open, one place,
  * and — the point — no home, so the tick line carries the nudge and not the origin button.
  */
 const ctx = () => ({

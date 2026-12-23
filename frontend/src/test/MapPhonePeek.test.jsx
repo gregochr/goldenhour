@@ -90,7 +90,6 @@ function props(over = {}) {
       rowOn: true,
       seenError: 'seen-err',
       onSeenError: vi.fn(),
-      onOpenLocationSheet: null,
       onOpenSettings: null,
       setSelectedLocationName: vi.fn(),
     },
@@ -431,29 +430,16 @@ describe('MapPhonePeek Ask slots', () => {
 
   it('gives the answer no plan actions when neither handler is wired', () => {
     render(<MapPhonePeek {...props()} />);
-    expect(seen.ask.planActions).toEqual({ openInPlan: undefined, setPostcode: undefined });
+    expect(seen.ask.planActions).toEqual({ showOnMap: undefined, canShow: undefined, setPostcode: undefined });
   });
 
-  it('opens a card in Plan through the location sheet', () => {
+  it('hands the answer the map\'s own show and can-show for a pick card', () => {
     const p = props();
-    p.ask.onOpenLocationSheet = vi.fn();
+    p.ask.onShowPick = vi.fn();
+    p.ask.canShowPick = vi.fn(() => true);
     render(<MapPhonePeek {...p} />);
-    seen.ask.planActions.openInPlan({
-      locationId: 4, name: 'Bamburgh', regionName: 'Coast', date: '2026-12-05', targetType: 'SUNRISE',
-    });
-    expect(p.ask.onOpenLocationSheet).toHaveBeenCalledWith({
-      id: 4, name: 'Bamburgh', regionName: 'Coast', inPlan: true, date: '2026-12-05', targetType: 'SUNRISE',
-    });
-  });
-
-  it('defaults a card without a location id or region to null', () => {
-    const p = props();
-    p.ask.onOpenLocationSheet = vi.fn();
-    render(<MapPhonePeek {...p} />);
-    seen.ask.planActions.openInPlan({ name: 'Bamburgh', date: 'd', targetType: 'SUNSET' });
-    expect(p.ask.onOpenLocationSheet).toHaveBeenCalledWith({
-      id: null, name: 'Bamburgh', regionName: null, inPlan: true, date: 'd', targetType: 'SUNSET',
-    });
+    expect(seen.ask.planActions.showOnMap).toBe(p.ask.onShowPick);
+    expect(seen.ask.planActions.canShow).toBe(p.ask.canShowPick);
   });
 
   it('opens Settings for the postcode without passing the press event on', () => {

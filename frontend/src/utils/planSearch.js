@@ -195,7 +195,7 @@ function windowRatingFor(spot, card, scoreIndex) {
  *
  * <p>⚠️ It aggregates nothing across locations, which is what keeps it inside P8's recorded licence
  * rather than reopening Rule 1: it is a max over one place's own windows, the same shape
- * {@code buildLocationSheet} computes for the sheet this row opens. Ties break earliest, because
+ * the place card shows for the window this row opens. Ties break earliest, because
  * the walk is in render order and the comparison is strict.
  *
  * <p>⚠️ <b>The sky-subject gate fronts it</b> (ground rule 12). {@code buildHeatSpots} keeps a
@@ -567,9 +567,7 @@ function screenRegionRow(region, verdict, marks) {
 /**
  * The regions group's rows — never at rest (an empty query returns none).
  *
- * <p>⚠️ ONE eligibility TEST, shared with the location sheet's `Plan from <region>` footer
- * (M4.3); the WORDS are this surface's own, because its subject is a region and the sheet's
- * is a place. A disabled region is switched off across the whole app, so the briefing carries no event
+ * <p>⚠️ ONE eligibility TEST, shared with the other surfaces that offer a region as an origin. A disabled region is switched off across the whole app, so the briefing carries no event
  * summaries for it: made an origin, every window would land on the away empty state. Shown rather than hidden,
  * for the same reason a baseless one is — the reason is the useful part.
  *
@@ -665,7 +663,7 @@ function areaRowsFor(areas, ctx) {
 /**
  * Whether a place is outside the plan's regions.
  *
- * <p>⚠️ An EMPTY scope array is unknown, not "outside everything" — `buildLocationSheet`'s own rule, and the badge
+ * <p>⚠️ An EMPTY scope array is unknown, not "outside everything" — the badge
  * here makes the identical claim. At home `scopeRegions` folds to `areaRegions`, which is empty whenever the
  * catalogue is, and an unloaded planning area is no evidence that a place is out of the plan.
  *

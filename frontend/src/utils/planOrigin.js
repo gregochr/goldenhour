@@ -112,9 +112,8 @@ export function canBeOrigin(region) {
  *
  * <h2>Why this is one function and not two inline ladders</h2>
  *
- * <p>Search has asked this question since M3; the location sheet's {@code Plan from &lt;region&gt;}
- * footer (plan-matrix §6 M4.3) asks exactly the same one about the region a searched place sits in.
- * Two ladders would be two answers — a region the search box calls unplannable and the sheet offers
+ * <p>Search has asked this question since M3, and the area sheet asks the same one. Two ladders
+ * would be two answers — a region the search box calls unplannable and another surface offers
  * anyway, one dialog apart.
  *
  * <p>Three disqualifiers: <b>switched off</b> (the briefing carries no event summaries for it at
@@ -261,7 +260,7 @@ export function scopeSpots(spots, reachById, origin) {
  * filters on. Extracting it changed no answer, and {@code planOrigin.test.js} passing unedited is
  * the proof.
  *
- * <p>It exists because {@code LocationFourDaySheet} asks a one-spot question — "is the place I just
+ * <p>It exists for a one-spot question — "is the place I just
  * searched for inside the plan?" — that the spot list cannot answer. Handing {@code scopeSpots} a
  * single-element array would compute the planning area <em>from that one spot</em>, so its own
  * drive would become its region's minimum and a region reachable through a nearer neighbour could

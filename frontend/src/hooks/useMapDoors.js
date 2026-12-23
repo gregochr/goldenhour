@@ -13,7 +13,7 @@ import {
  * (Module scope: it reads no state, and the hook's counted lines stay under the function limit.)
  */
 const resolveFrom = (from) => {
-  if (from instanceof HTMLElement) return from;
+  if (from instanceof HTMLElement || typeof from === 'function') return from;
   const active = document.activeElement;
   return active instanceof HTMLElement && active !== document.body && active !== document.documentElement
     ? active : null;
@@ -70,7 +70,7 @@ export default function useMapDoors({
   /**
    * Opens the map view, or re-targets it when it is already open: the ONE function behind every door onto the map
    * (`docs/engineering/one-screen-plan.md` D2) — a Glance card or lane, a Coming up card or chip, a Find pick, a spot
-   * sheet row, the location sheet's footer, the area sheet's foot, Ask's "Show on map", the aurora banner
+   * sheet row, a place row, the area sheet's foot, Ask's "Show on map", the aurora banner
    * and the page's own address at load.
    *
    * <p>Underneath it keeps today's handoff (`mapTabHandoff` → `planHandoff` → `MapView`'s `planDoor`), so the landing,
@@ -87,7 +87,7 @@ export default function useMapDoors({
    * @param {?{date: string, eventType: string}} [request.window] null opens on the map's own window
    * @param {?object} [request.focus] `{kind: 'location', id|name}`, `{kind: 'region', name}`,
    *        `{kind: 'names', focusNames}`, `{kind: 'warning', warningId, regionId}`, `{kind: 'aurora'}` or null
-   * @param {?Element} [request.from] the element focus returns to; the focused element when omitted
+   * @param {?(Element|function(): ?Element)} [request.from] the element focus returns to (or a lookup for it, run when the view closes); the focused element when omitted
    * @param {?object} [request.trigger] a normalised trigger from `normalizeMapTrigger`
    * @param {boolean} [request.loadTime] the open came from the page's own address, not a press
    * @param {?string} [request.note] a line the view shows under its header
@@ -144,8 +144,8 @@ export default function useMapDoors({
     setMapNote(note);
   };
   /**
-   * Closes the map view. {@code restoreFocus: false} is for a route that places focus itself (the "Show in This week"
-   * routes, which open a sheet on the screen and return focus there when it closes). Scroll is untouched: the screen
+   * Closes the map view. {@code restoreFocus: false} is for a route that places focus itself (a route that opens a sheet on
+   * the screen and returns focus there when it closes). Scroll is untouched: the screen
    * never unmounts under the view, it only goes inert, and the view locks the body's scroll while it stands (D11).
    */
   const closeMap = ({ restoreFocus = true } = {}) => {

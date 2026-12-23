@@ -33,8 +33,8 @@ export const shellPropTypes = {
   mapPane: PropTypes.node,
   /**
    * Registers a "close my dialogs" callback with `App` (called with the closer, and with null on
-   * unmount) - the aurora banner sits outside the shell and must be able to take a Map-hosted
-   * four-day sheet down before it changes the window under it.
+   * unmount) - the aurora banner sits outside the shell and must be able to take the shell's dialogs
+   * down before it changes the window under them.
    */
   registerCloseDialogs: PropTypes.func,
   /**
@@ -46,20 +46,6 @@ export const shellPropTypes = {
   onFindOpenChange: PropTypes.func,
   /** `App`'s map handoff (`mapTabHandoff`); the shell reads only its `nonce`, to order it against Ask's picks. */
   mapHandoff: PropTypes.shape({ nonce: PropTypes.number }),
-  /** The Map tab callout's four-day-sheet handoff (map-tab-v2-plan.md §3 P9) — `App.jsx`'s
-   * `openLocationSheet`, `openFullMapTab`'s shape in reverse. `inPlan` is the destination: true
-   * moves to the Plan tab (the callout's `Open in Plan` button), false/absent leaves the reader on
-   * whichever tab asked, with the sheet over it (the prose's `Four days here ›`). `date`/
-   * `targetType` seed the sheet's open window — see `useLocationSheetHandoff`'s own note. */
-  locationSheetHandoff: PropTypes.shape({
-    id: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
-    name: PropTypes.string,
-    regionName: PropTypes.string,
-    inPlan: PropTypes.bool,
-    date: PropTypes.string,
-    targetType: PropTypes.string,
-    nonce: PropTypes.number,
-  }),
   /**
    * The map doors' shared entry (doors D2, `plan-to-map-doors-plan.md` §3) — `useMapHandoffs`'
    * `openMapTabFromPlan`, called by the shell's own `openMap` (which closes the layers first and merges in the live

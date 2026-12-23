@@ -56,14 +56,20 @@ const FOCUS_DOORS = {
 
 /**
  * The door a request becomes. A normalised trigger wins and is returned as it came. With no trigger and a window that
- * has a date, the focus decides: its kind's door, else a named place's, else the event door. With no date, no door.
+ * has a date, the focus decides: its kind's door, else a named place's, else the event door. With no date, a named
+ * place still gets a door, marked {@code keepWindow}: the map opens (or stays) on its own window with that place
+ * selected (a place with nothing rated to open on; one-place-card-plan.md §6). Anything else with no date has no door.
  *
  * @param {{win: ?object, focus: ?object, trigger: ?object}} request the request, defaults applied
  * @param {*} locations the roster
  * @returns {*} the door, or the (falsy) trigger when there is none
  */
 export function doorFromRequest({ win, focus, trigger }, locations) {
-  if (trigger || !win?.date) return trigger;
+  if (trigger) return trigger;
+  if (!win?.date) {
+    const named = focusPlaceName(focus, locations);
+    return named ? { ...normalizeMapTrigger(undefined, undefined, named), keepWindow: true } : trigger;
+  }
   const kind = focus?.kind;
   const make = typeof kind === 'string' && Object.hasOwn(FOCUS_DOORS, kind) ? FOCUS_DOORS[kind] : null;
   if (make) return make(win, focus);
@@ -75,7 +81,7 @@ export function doorFromRequest({ win, focus, trigger }, locations) {
 /**
  * The door as the map receives it: the outlier keys on it, and the camera frame when the request named one. A WINDOW
  * door's camera (`'home-and-place'`), set only by the callers that open a window (a Glance card, a lane, a Your places
- * chip); a door about a place (the location sheet, Find, Ask, the area sheet) never passes one.
+ * chip); a door about a place (a place row, Find, Ask, the area sheet) never passes one.
  *
  * @param {*} door the door, or a falsy value for none
  * @param {Set<string>} outlierKeys the served briefing's outlier slots

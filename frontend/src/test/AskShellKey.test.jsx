@@ -287,18 +287,15 @@ describe('what / does NOT do', () => {
     await expectActs();
   });
 
-  it('⚠️ is ignored over the four-day location sheet', async () => {
-    const { rerenderShell } = renderAskShell({ width: 1280 });
+  it('⚠️ is ignored over search', async () => {
+    renderAskShell({ width: 1280 });
     await fieldReady();
-    rerenderShell({
-      locationSheetHandoff: {
-        id: 123, name: 'Whitby', regionName: 'North York Moors & Coast', nonce: 1,
-      },
-    });
-    expect(await screen.findByTestId('location-sheet')).toBeInTheDocument();
+    await act(async () => { fireEvent.click(screen.getByTestId('window-first-search')); });
+    await screen.findByTestId('plan-search');
+    screen.getByTestId('plan-search-input').blur();
     expect(field()).toBeDisabled();
     expectRefused(slash());
-    expect(screen.getByTestId('location-sheet')).toBeInTheDocument();
+    expect(screen.getByTestId('plan-search')).toBeInTheDocument();
   });
 
   it('⚠️ is ignored while settings is open, and acts again when it closes', async () => {

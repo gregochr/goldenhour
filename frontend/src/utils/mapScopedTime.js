@@ -60,7 +60,7 @@ function scopedLocations(spots, locations) {
  *
  * <p><b>Display only.</b> The row's {@code time} is a label, read by every surface that prints a window's clock: the
  * pill and its menu, the peek sheet, the drilldown, the callout's header and every-window strip, the map tooltips,
- * {@code TideFitBlock}'s next-fit line and the tide strip's sunrise/sunset labels and "height at" line. ⚠️ That last one
+ * the card's next-fit line and the tide strip's sunrise/sunset labels and "height at" line. ⚠️ That last one
  * pairs the tide station's height (computed at the station's own event time) with this time, which may be some minutes
  * away; it was already paired with a different minute before, so this is no regression, but it is not the station's own
  * minute. Nothing here touches what decides that a window has passed: that stays the served instant.
