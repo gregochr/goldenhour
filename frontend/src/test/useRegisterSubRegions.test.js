@@ -87,12 +87,23 @@ describe('useRegisterSubRegions', () => {
     expect(page.setStep).toHaveBeenCalledWith('SUCCESS');
   });
 
-  it('leaves no timer behind once the read answers', async () => {
-    vi.useFakeTimers();
+  it('starts with nothing chosen and nothing to choose from', () => {
     const { result } = mount();
+
+    expect(result.current).toMatchObject({ state: null, selected: [], error: '', busy: false });
+  });
+
+  it.each([
+    ['answers', () => {}, 'SUB_REGIONS'],
+    ['fails', () => getSubRegions.mockRejectedValue(new Error('down')), 'SUCCESS'],
+  ])('moves on at once and leaves no timer behind once the read %s', async (_how, arrange, step) => {
+    vi.useFakeTimers();
+    arrange();
+    const { result, page } = mount();
 
     await arrive(result);
 
+    expect(page.setStep).toHaveBeenCalledWith(step);
     expect(vi.getTimerCount()).toBe(0);
   });
 
