@@ -251,20 +251,17 @@ export function isCoastalTidalLocation(location) {
 /**
  * Topic tags filtered to the location.
  *
- * <p>⚠️ <b>Moved, not copied.</b> {@code locationSheet.js} would need it too, and `locationSheet.js` importing THIS module would close a cycle — `mapCallout` already
- * imports `shortDow` from it. The implementation moved to `windowFirstTopics.js`, beside the
- * {@code DAY_SCOPED_TOPIC_TYPES} set it has always read, which is where it belonged anyway. This
- * re-export keeps the callout arm's own vocabulary and its existing importers intact.
+ * <p>⚠️ <b>Moved, not copied.</b> The implementation lives in `windowFirstTopics.js`, beside the
+ * {@code DAY_SCOPED_TOPIC_TYPES} set it reads. This module imports `shortDow` from `locationSheet.js`, so the latter
+ * could not import it back from here. The re-export keeps the callout's own name for it and its importers intact.
  */
 export { filterCalloutTopics } from './windowFirstTopics.js';
 
 /**
  * The briefing's per-window region glosses.
  *
- * <p>⚠️ <b>Moved, not copied</b> — the third such move in this file, and for the third time the same
- * reason: it is the card's prose FALLBACK, and `locationSheet.js`
- * importing THIS module would close a cycle. The implementation lives in `utils/regionGloss.js`;
- * these re-exports keep the callout arm's own vocabulary and its existing importers intact.
+ * <p>⚠️ <b>Moved, not copied.</b> The implementation lives in `utils/regionGloss.js`, below both this module and
+ * `locationSheet.js` (which must not import from here). The re-exports keep the callout's importers intact.
  */
 // ⚠️ `regionGlossEntry` is deliberately NOT re-exported here, and L6 added it before L7's sweep took
 // it out. This line's own doc says the re-exports exist to keep "existing importers" intact —

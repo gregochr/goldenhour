@@ -34,14 +34,13 @@ import { foreignDialogOpen } from '../utils/shellForeignDialog.js';
  * @param {{current: ?Element}} input.shellRef
  * @param {boolean} input.mapOpen
  * @param {?function} input.onFindOpenChange
- * @param {?object} input.sheetSpot with {@code sheetKey} and {@code areaSheet}: a dialog a pick left standing
- * @param {?string} input.sheetKey
+ * @param {?string} input.sheetKey with {@code areaSheet}: a dialog a pick left standing
  * @param {?object} input.areaSheet
  * @returns {function(): void} opens Find, refusing where the button must
  */
 export default function useFindKeys({
   searchSeed, setSearchSeed, findOffered, stackedOverLayer, guideModal, setLensPopover, shellRef, mapOpen,
-  onFindOpenChange, sheetSpot, sheetKey, areaSheet,
+  onFindOpenChange, sheetKey, areaSheet,
 }) {
   // The Find button the reader came through: the view's own while it is open (the masthead's is inert behind it).
   const findNode = () => shellRef.current?.querySelector(
@@ -85,7 +84,7 @@ export default function useFindKeys({
     const was = findWasOpen.current;
     findWasOpen.current = searchSeed != null;
     if (!was || searchSeed != null) return;
-    if (sheetSpot != null || sheetKey != null || areaSheet != null) return;
+    if (sheetKey != null || areaSheet != null) return;
     const focused = document.activeElement;
     if (focused && focused !== document.body && focused !== document.documentElement) return;
     findNode()?.focus({ preventScroll: true });

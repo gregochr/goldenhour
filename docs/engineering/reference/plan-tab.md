@@ -135,7 +135,7 @@ app-wide, and Tab still leaves the topmost dialog and cycles to the rest of the 
 sheet, `LocationFourDaySheet`, was deleted). Your places, a Find place pick, an area sheet's place row and Ask's
 `Show on map ›` call the shell's `openPlaceOnMap` / `askShowPickOnMap`, which hand `openMap` the place as `focus` with
 its best rated window among those the map accepts (`mapFindWindowsOf`; Ask passes the pick's own window) and keep the
-window on screen (`keepWindow`) when it has none. A place outside My area carries its region, so it is not stranded out
+window on screen (`keepWindow`) when that is an upcoming sunrise or sunset, else on the next one, when it has none. A place outside My area carries its region, so it is not stranded out
 of scope (`withOutsideRegion`, `utils/mapDoorPlans.js`). A place the map cannot show (disabled, no coordinates, no map)
 has no control, not a dead one (`mappablePlaceOf`). Focus returns to the pressed control, or to the Find or Ask button
 when the control went with its dialog, and one Back closes the map view. Ask's sheet closes with the press; its dock

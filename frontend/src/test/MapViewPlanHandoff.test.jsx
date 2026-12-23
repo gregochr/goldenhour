@@ -730,24 +730,16 @@ describe('MapView — focusNames: a TEMPORARY, NAMED spot-set lens, restored who
     expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Near');
   });
 
-  it('a focusPoints fit clears a selection that is not one of its pins, and keeps one that is', async () => {
+  // A focusPoints door is a forecast card: it names no place, so no selection rides it, a pin's included.
+  it.each(['Far', 'Near'])('a focusPoints fit drops the selected place (%s), one of its pins or not', async (name) => {
     const { rerender } = await renderTab({
       heat: HEAT_WITH_POINTS,
-      planHandoff: { ...DOOR_BASE, locationName: 'Far', nonce: 1 },
+      planHandoff: { ...DOOR_BASE, locationName: name, nonce: 1 },
     });
     await rerenderWith(rerender, {
       planHandoff: { ...DOOR_BASE, focusPoints: [[55.61, -1.71], [55.62, -1.72]], nonce: 2 },
     });
     expect(screen.queryByTestId('probe-callout')).toBeNull();
-
-    await rerenderWith(rerender, {
-      planHandoff: { ...DOOR_BASE, locationName: 'Near', nonce: 3 },
-    });
-    expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Near');
-    await rerenderWith(rerender, {
-      planHandoff: { ...DOOR_BASE, focusPoints: [[55.61, -1.71], [55.62, -1.72]], nonce: 4 },
-    });
-    expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Near');
   });
 
   it('is ignored when absent: no narrowing, no clause', async () => {
@@ -1432,5 +1424,166 @@ describe('MapView — a windowless place door (keepWindow)', () => {
     expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/sunrise/i);
     // Far lies outside the reader's area, so the scope widens to its own region rather than stranding it.
     expect(filtersPopoverCalls.at(-1).heatArea).toBe(false);
+  });
+});
+
+const YESTERDAY = '2026-01-14';
+
+/** MapView with `App`'s side of the date: `onSelectDate` moves it, as the real shell does. */
+function DatedMap({ start, onSelectDate, ...props }) {
+  const [date, setDate] = React.useState(start);
+  return (
+    <MapView
+      locations={ALL_LOCATIONS}
+      autoEventType="SUNSET"
+      forecastDates={[YESTERDAY, TODAY]}
+      pastSolarWindows={[{ date: YESTERDAY, targetType: 'SUNRISE', earliestEventTime: `${YESTERDAY}T08:12:00` }]}
+      heat={HEAT}
+      {...props}
+      date={date}
+      onSelectDate={(next, opts) => { onSelectDate(next, opts); setDate(next); }}
+    />
+  );
+}
+
+describe('MapView — a windowless place door leaves a window that is over', () => {
+  const KEEP = { source: 'plan', locationName: 'Far', keepWindow: true, nonce: 2 };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${TODAY}T10:00:00Z`));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    getAstroAvailableDates.mockReset();
+    getAstroAvailableDates.mockResolvedValue([]);
+  });
+
+  /** Mounts with `first`, then lands `second` on the same map. */
+  async function land(start, first, second) {
+    const onSelectDate = vi.fn();
+    let result;
+    await act(async () => {
+      result = render(<DatedMap start={start} onSelectDate={onSelectDate} planHandoff={first} />);
+    });
+    onSelectDate.mockClear();
+    await act(async () => {
+      result.rerender(<DatedMap start={start} onSelectDate={onSelectDate} planHandoff={second} />);
+    });
+    return onSelectDate;
+  }
+
+  const pill = () => screen.getByTestId('wf-win-pill');
+
+  it('past: takes the next window and its date', async () => {
+    const past = { ...DOOR_BASE, eventType: 'SUNRISE', date: YESTERDAY, nonce: 1 };
+    const onSelectDate = await land(YESTERDAY, past, KEEP);
+    expect(onSelectDate).toHaveBeenCalledWith(TODAY, undefined);
+    expect(pill()).toHaveTextContent(/sunset/i);
+    expect(pill()).not.toHaveTextContent(/past/i);
+    expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Far');
+  });
+
+  it('night: leaves the night for the next sunrise or sunset', async () => {
+    getAstroAvailableDates.mockResolvedValue([TODAY]);
+    const night = { ...DOOR_BASE, eventType: 'ASTRO', night: { kind: 'astro', date: TODAY }, nonce: 1 };
+    await land(TODAY, night, KEEP);
+    expect(pill()).toHaveTextContent(/sunset/i);
+    expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Far');
+  });
+
+  it('upcoming: keeps the sunrise or sunset the map is on', async () => {
+    const upcoming = { ...DOOR_BASE, eventType: 'SUNRISE', nonce: 1 };
+    const onSelectDate = await land(TODAY, upcoming, KEEP);
+    expect(onSelectDate).not.toHaveBeenCalled();
+    expect(pill()).toHaveTextContent(/sunrise/i);
+  });
+
+  it('a door pressed on the map itself never moves the window', async () => {
+    const past = { ...DOOR_BASE, eventType: 'SUNRISE', date: YESTERDAY, nonce: 1 };
+    const onSelectDate = await land(YESTERDAY, past, { ...KEEP, source: 'map' });
+    expect(onSelectDate).not.toHaveBeenCalled();
+    expect(pill()).toHaveTextContent(/sunrise/i);
+  });
+});
+
+describe('MapView — the saved star floor under a door from This week', () => {
+  const KEY = 'mapFilterMinStars';
+  const callout = () => screen.getByTestId('probe-callout-name');
+  const floorNow = () => filtersPopoverCalls.at(-1).minStars;
+
+  it.each([
+    ['a place with no window of its own', { source: 'plan', locationName: 'Filtered Out', keepWindow: true, nonce: 1 }],
+    ['a place at its best window', { ...DOOR_BASE, locationName: 'Filtered Out', nonce: 1 }],
+  ])('keeps a saved 4 for %s, and still draws and selects it', async (_, door) => {
+    localStorage.setItem(KEY, '4');
+    await renderTab({ planHandoff: door });
+    expect(localStorage.getItem(KEY)).toBe('4');
+    expect(floorNow()).toBe(4);
+    expect(callout()).toHaveTextContent('Filtered Out');
+    const drawn = mapLabelsCalls.at(-1).spots.map((s) => s.name);
+    expect(drawn).toContain('Filtered Out');
+    expect(drawn).not.toContain('Excluded Unselected');
+  });
+
+  it('takes the floor a door carries', async () => {
+    localStorage.setItem(KEY, '4');
+    await renderTab({ planHandoff: { ...DOOR_BASE, locationName: 'Near', minRating: 3, nonce: 1 } });
+    expect(localStorage.getItem(KEY)).toBe('3');
+  });
+
+  it('still sets 1 for a door that names no place and carries none', async () => {
+    localStorage.setItem(KEY, '4');
+    await renderTab({ planHandoff: { ...DOOR_BASE, nonce: 1 } });
+    expect(localStorage.getItem(KEY)).toBe('1');
+  });
+});
+
+describe('MapView — a door naming no place drops the last place’s card', () => {
+  const FIRST = { ...DOOR_BASE, locationName: 'Near', nonce: 1 };
+
+  async function land(second, extra = {}) {
+    const { rerender } = await renderTab({ planHandoff: FIRST });
+    await act(async () => {
+      rerender(
+        <MapView
+          locations={ALL_LOCATIONS}
+          date={TODAY}
+          autoEventType="SUNSET"
+          forecastDates={[TODAY]}
+          heat={HEAT}
+          planHandoff={second}
+          {...extra}
+        />,
+      );
+    });
+  }
+
+  it('clears it for a forecast card', async () => {
+    await land({ ...DOOR_BASE, eventType: 'SUNRISE', nonce: 2 });
+    expect(screen.queryByTestId('probe-callout')).toBeNull();
+  });
+
+  // Every real card door carries the fit over its regions' spots, the last card's place among them.
+  it('clears it for a forecast card whose camera fit holds the place', async () => {
+    await land({ ...DOOR_BASE, eventType: 'SUNRISE', focusPoints: [[NEAR.lat, NEAR.lon], [FAR.lat, FAR.lon]], nonce: 2 });
+    expect(screen.queryByTestId('probe-callout')).toBeNull();
+  });
+
+  it('keeps it inside a named-spot lens', async () => {
+    await land({ ...DOOR_BASE, focusNames: ['Near', 'Far'], nonce: 2 });
+    expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Near');
+  });
+
+  it('lets that window’s best place open instead', async () => {
+    const cards = new Map([[`${TODAY}:SUNRISE`, { pick: { locationId: 3, locationName: 'Far' } }]]);
+    await land({ ...DOOR_BASE, eventType: 'SUNRISE', nonce: 2 }, { windowCardsByKey: cards });
+    expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Far');
+  });
+
+  it('keeps it for a door pressed on the map itself', async () => {
+    await land({ source: 'map', date: TODAY, eventType: 'SUNRISE', locationName: null, nonce: 2 });
+    expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Near');
   });
 });

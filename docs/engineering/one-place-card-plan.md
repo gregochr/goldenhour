@@ -29,6 +29,7 @@ Phase 4 (the sheet deleted, every route on the map card, public copy) built 2026
 | D10 | Not mentioned | The sheet's "Plan from <region>" and "Outside your plan" badge | Dropped: Find and the origin picker still set the origin |
 | D11 | Delete `TideFitBlock` | It holds the "Next low water on the light" jump | Goes with it. The Tide panel keeps its own jump |
 | D12 | `round(...)`, with checkpoints 30 → 96 and 120 → 52 | `round` gives 97 and 53; `floor` gives all six checkpoints | `floor`: the checkpoints are what the owner asked to pin |
+| D13 | Not mentioned | The sheet listed every window's weather warnings at once | Dropped: the card shows the warnings of the window on screen, one window at a time |
 
 ## 3. Phase 1: backend `tideMatch` (one PR)
 

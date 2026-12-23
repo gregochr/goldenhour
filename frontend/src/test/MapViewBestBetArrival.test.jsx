@@ -115,12 +115,13 @@ describe('the best bet on arrival, tablet and desktop', () => {
     expect(selected()).toBeNull();
   });
 
-  it('opens nothing over a place the reader already has selected', async () => {
+  // The door drops the last door's place (one-place-card-plan.md §6), so the window's best opens in its stead.
+  it('replaces the place an earlier door selected with the window\'s best', async () => {
     const view = await renderMap({ planHandoff: null });
     await view.again({ planHandoff: { ...WINDOW_DOOR, locationName: 'Bamburgh', nonce: 2 } });
     expect(selected()).toBe('Bamburgh');
     await view.again({ planHandoff: { ...WINDOW_DOOR, nonce: 3 } });
-    expect(selected()).toBe('Bamburgh');
+    expect(selected()).toBe('Wastwater');
   });
 
   it.each([
@@ -266,11 +267,11 @@ describe('a pin door tells its fit whether a place will open', () => {
     expect(fitTarget.wouldDock).toBe(false);
   });
 
-  it('says not for a place kept from before, which the door clears and no best bet replaces', async () => {
+  it('says so over a place kept from before, which the door drops for the best bet', async () => {
     const view = await renderMap({ planHandoff: { ...WINDOW_DOOR, locationName: 'Tynemouth' } });
     await view.again({ planHandoff: { ...PINS, nonce: 2, focusPoints: [[55.61, -1.71]] } });
-    expect(selected()).toBeNull();
-    expect(opens()).toBe(false);
+    expect(selected()).toBe('Wastwater');
+    expect(opens()).toBe(true);
   });
 
   // The pane is still hidden in the commit that applies a door on every reopen, and the fit waits for it.

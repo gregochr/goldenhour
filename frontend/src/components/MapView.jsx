@@ -13,7 +13,7 @@ import {
 import { auroraUpsellLabel } from './shared/ProUpsell.jsx';
 import { isLiteAlertShown } from '../utils/auroraLiteAlert.js';
 import { fetchTravelDayRanges } from '../api/travelDayApi.js';
-import { formatEventTimeUk, parseUtcInstant } from '../utils/conversions.js';
+import { computeAutoSelection, formatEventTimeUk, parseUtcInstant } from '../utils/conversions.js';
 import { fitBoundsKey } from '../utils/fitBoundsKey.js';
 import { buildBriefingScoreIndex, lookupBriefingScore } from '../utils/briefingScoreIndex.js';
 import { lightWindows, lookupForWindow } from '../utils/locationSheet.js';
@@ -1180,8 +1180,13 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * @param {object} door the plan handoff
    */
   function applyDoorWindow(door) {
-    // A place door with no window of its own (`keepWindow`) leaves the map on the window it has.
-    if (door.night || door.keepWindow) return;
+    // A place door with no window of its own (`keepWindow`) leaves the map on the window it has, unless that window is
+    // over or is not a sunrise or sunset. A door pressed on the map itself (`source: 'map'`) never moves it.
+    if (door.keepWindow) {
+      if (door.source !== 'map') leaveStaleWindow();
+      return;
+    }
+    if (door.night) return;
     if (door.eventType) {
       setEventType(door.eventType);
       setLocalNightDate(null);
@@ -1191,6 +1196,22 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       setUserHasOverriddenEvent(false);
       if (autoEventType) setEventType(autoEventType);
     }
+  }
+  /**
+   * A place with nothing rated must not open on a window the reader stepped back to, on a night, or on the High-water
+   * row: the map takes its automatic next window instead, worked out now rather than at load. An upcoming sunrise or
+   * sunset is kept.
+   */
+  function leaveStaleWindow() {
+    const light = eventType === 'SUNRISE' || eventType === 'SUNSET';
+    if (light && !activeWindowPast && date >= mapTodayStr) return;
+    const next = computeAutoSelection(locations, appNow());
+    if (!next) return;
+    setLocalNightDate(null);
+    setEventType(next.eventType);
+    // Left to auto-follow only when it agrees; otherwise the auto effect would put the load-time window back.
+    setUserHasOverriddenEvent(next.eventType !== autoEventType);
+    onSelectDate?.(next.date);
   }
   /**
    * A door's floor, scope and camera (a map-sourced handoff takes none of it).
@@ -1206,7 +1227,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * @param {object} door the plan handoff
    */
   function applyDoorScope(door) {
-    filters.setMinStarsPersisted(door.minRating ?? 1);
+    // A door about one place that carries no floor leaves the reader's saved one alone: the selected place is drawn
+    // whatever the floor says. Any other door sets the floor it names, or 1.
+    if (door.minRating != null || !door.locationName) filters.setMinStarsPersisted(door.minRating ?? 1);
     const fitsPoints = door.focusPoints?.length > 0;
     if (door.region) jumpToRegion(door.region, false);
     else if (fitsPoints || door.warnFilter) {
@@ -1223,7 +1246,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     if (fitsPoints) {
       setFitBoundsTarget({
         points: door.focusPoints, key: fitBoundsKey('door', door.nonce), instant: door.nonce === mountDoorNonce,
-        opensPlace: doorOpensPlace(door, { windowCardsByKey, locations, selectedName: selectedLocationName }),
+        opensPlace: doorOpensPlace(door, {
+          windowCardsByKey, locations, selectedName: doorDropsSelection(door) ? null : selectedLocationName,
+        }),
       });
     }
   }
@@ -1270,7 +1295,14 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * @param {object} door the plan handoff
    */
   function applyDoorPlace(door) {
-    if (!door.locationName) return;
+    if (!door.locationName) {
+      if (doorDropsSelection(door)) {
+        // The arrival effect runs in this same commit and still reads the old name: this tells it to disregard it.
+        droppedSelection.current = { nonce: door.nonce, name: selectedLocationName };
+        setSelectedLocationName(null);
+      }
+      return;
+    }
     const loc = locations.find((l) => l.name === door.locationName && l.enabled !== false);
     if (!loc) return;
     setSelectedLocationName(loc.name);
@@ -1286,6 +1318,18 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     } else if (framing === 'fly') {
       setFlyTarget({ lat: loc.lat, lon: loc.lon });
     }
+  }
+
+  /**
+   * Whether a door drops the place already selected: one from This week that names no place (a forecast card over the
+   * last card read). A card's `focusPoints` is only its camera fit, so it drops too; a named-spot lens
+   * (`focusNames`, the area sheet's foot) keeps a selection inside it (`selectionAfterDoorLens`).
+   *
+   * @param {object} door the plan handoff
+   * @returns {boolean} true when the selection goes
+   */
+  function doorDropsSelection(door) {
+    return door.source !== 'map' && !door.locationName && !doorLensScope(door).lensNames;
   }
 
   /** The map frame's height, px: 0 while the pane is hidden or unmounted. */
@@ -2966,6 +3010,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * The last door nonce whose arrival is SPENT (Fell F5g): the best bet opened, or the door named a place of its own, or
    * the reader chose something first. One chance per door.
    */
+  /** The selection the last placeless door cleared, with that door's nonce. */
+  const droppedSelection = useRef(null);
   const arrivalSpentNonce = useRef(null);
   /** The door nonce whose own window has been on screen, and the place the arrival opened until the reader touches the map. */
   const arrivalLandedNonce = useRef(null);
@@ -2978,7 +3024,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * where it wants it.
    *
    * <p>Never over a door that names a place, a region, a spot set, a night, a warning, a topic or a lens (those arrive
-   * with their own subject), nor over a place the reader has already selected. Nothing is derived: no pick (Lite, an
+   * with their own subject). A door naming none drops the last selection first (`doorDropsSelection`), so it never
+   * lands under the previous place's card. Nothing is derived: no pick (Lite, an
    * away origin that scoped it out, a region-only pick under the neighbour guard) opens nothing. On a phone nothing opens
    * on arrival; the best place's sheet carries the same "Why it's the best bet" when the reader opens it.
    */
@@ -2989,8 +3036,10 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       arrivalSpentNonce.current = planHandoff.nonce;
       return;
     }
+    const dropped = droppedSelection.current;
+    const stale = dropped?.nonce === planHandoff.nonce && dropped.name === selectedLocationName;
     const arrival = bestBetArrival({
-      door: planHandoff, selectedName: selectedLocationName, activeMapEvent, windowCardsByKey, locations,
+      door: planHandoff, selectedName: stale ? null : selectedLocationName, activeMapEvent, windowCardsByKey, locations,
       wasLanded: arrivalLandedNonce.current === planHandoff.nonce,
     });
     if (arrival.landed) arrivalLandedNonce.current = planHandoff.nonce;
