@@ -1,14 +1,10 @@
 /**
  * Tests for `utils/mapCallout.js` — the Map tab selection callout's pure logic (map-tab-v2-plan.md
- * §3 P9, `docs/design/map-tab-v2/README.md` §7, `docs/design/map-tab-v2/map-tab-v2.js`'s
- * `calBand`/`anchorCal`).
+ * §3 P9, `docs/design/map-tab-v2/README.md` §7).
  *
- * Covers: the band's ≥50%-frame-width bar rule and its 90px floor; `anchorCallout`'s below/flip/
- * clamp maths at the exact paddings the design bundle authored — and that it places no TAIL, the
- * card's pointer having been removed on 2026-09-05 (map-tab-v2-plan.md §4.30); the facts row's
- * `reachMeasured` discipline (drive/miles/leave-by/dark-sky, each independently gated); the
- * midnight-crossing leave-by rule's both branches; the tide-topic type-map filter; and the region-
- * gloss index join.
+ * Covers: the facts row's `reachMeasured` discipline (drive/miles/leave-by/dark-sky, each independently gated); the
+ * midnight-crossing leave-by rule's both branches; the tide-topic type-map filter; the docked place panel's width, pan
+ * and fit padding; and the region-gloss index join. The phone sheet's geometry is `placeSheet.test.js`'s.
  */
 import { describe, it, expect } from 'vitest';
 import { SETUP_MINUTES } from '../utils/leaveBy.js';

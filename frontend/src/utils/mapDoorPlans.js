@@ -4,6 +4,7 @@
  * frames the camera. Each returns a plain value; MapView applies the writes (state setters, refs, the camera) in the
  * same order the effects always did, so nothing here sets state or touches a ref.
  */
+import { clampPadding } from './askCamera.js';
 import { isDarkSkyLocation } from './locationPredicates.js';
 import { EMPTY_POINTS } from './mapViewModel.js';
 import { windowKey } from './windowKeys.js';
@@ -366,4 +367,23 @@ export function warnFitFrame(pool, isMobile, chromeHeight, peekHeight, maxZoom) 
     paddingTopLeft: [side, (chromeHeight ?? 40) + 16],
     paddingBottomRight: [side, isMobile ? Math.max(peekHeight ?? 0, 74) + 16 : 60],
   };
+}
+
+/**
+ * A fit's padding kept within its frame: with the phone's place sheet up the top and bottom insets can together exceed
+ * the map, and Leaflet then fits the whole world (or jumps to maximum zoom). Scaled as Ask's fit is, so room is always
+ * left for the places. A frame already within the cap, or with no size, is returned unchanged.
+ *
+ * @param {object} fit {@link warnFitFrame}'s result
+ * @param {?{x: number, y: number}} size the map's size in px
+ * @returns {object} the fit, its padding clamped
+ */
+export function fitWithinFrame(fit, size) {
+  if (!(size?.x > 0) || !(size?.y > 0)) return fit;
+  const [left, top] = fit.paddingTopLeft;
+  const [right, bottom] = fit.paddingBottomRight;
+  const pad = clampPadding(size, {
+    top, right, bottom, left,
+  });
+  return { ...fit, paddingTopLeft: [pad.left, pad.top], paddingBottomRight: [pad.right, pad.bottom] };
 }

@@ -18,6 +18,7 @@ vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
 vi.mock('../api/warningsApi.js', () => ({ getWarnings: vi.fn() }));
 
 import MapCallout from '../components/map/MapCallout.jsx';
+import { openFullView } from './sheetKit.js';
 import { getWarnings } from '../api/warningsApi.js';
 import { WarningsProvider } from '../context/WarningsContext.jsx';
 import { buildScoreIndex, buildSlotIndex } from '../utils/locationSheet.js';
@@ -118,6 +119,7 @@ async function mount(served, props = {}) {
       </WarningsProvider>,
     );
   });
+  openFullView();
 }
 
 describe('MapCallout warnings', () => {
@@ -230,64 +232,6 @@ describe('MapCallout warnings', () => {
     await mount(response([YELLOW, RED], { enabled: false, stale: true }));
     expect(screen.queryByTestId('warning-strip')).toBeNull();
     expect(screen.queryByTestId('warning-chip')).toBeNull();
-  });
-
-  it('re-places the card when a poll adds a chip (the strip changes its height)', async () => {
-    getWarnings.mockResolvedValueOnce(response([]));
-    getWarnings.mockResolvedValue(response([YELLOW]));
-    await act(async () => {
-      render(
-        <WarningsProvider>
-          <MapCallout location={LOCATION} event={EVENT} rating={4} ratingKnown scoresKnown />
-        </WarningsProvider>,
-      );
-    });
-    expect(screen.queryByTestId('warning-chip')).toBeNull();
-    const spy = vi.spyOn(currentMap, 'latLngToContainerPoint');
-    const before = spy.mock.calls.length;
-    // The next visible-page poll lands: past the minimum gap, the window regains focus.
-    vi.setSystemTime(new Date(NOW.getTime() + 3 * 60 * 1000));
-    await act(async () => { window.dispatchEvent(new Event('focus')); });
-    expect(screen.getByTestId('warning-chip')).toBeInTheDocument();
-    expect(spy.mock.calls.length).toBeGreaterThan(before);
-  });
-
-  it('re-places the card when the stale line appears', async () => {
-    getWarnings.mockResolvedValueOnce(response([YELLOW]));
-    getWarnings.mockResolvedValue(response([YELLOW], { stale: true }));
-    await act(async () => {
-      render(
-        <WarningsProvider>
-          <MapCallout location={LOCATION} event={EVENT} rating={4} ratingKnown scoresKnown />
-        </WarningsProvider>,
-      );
-    });
-    const spy = vi.spyOn(currentMap, 'latLngToContainerPoint');
-    const before = spy.mock.calls.length;
-    vi.setSystemTime(new Date(NOW.getTime() + 3 * 60 * 1000));
-    await act(async () => { window.dispatchEvent(new Event('focus')); });
-    expect(screen.getByTestId('warning-stale')).toBeInTheDocument();
-    expect(spy.mock.calls.length).toBeGreaterThan(before);
-  });
-
-  it('re-places an open card when the chrome group changes height (chromeKey), and not otherwise (W4)', async () => {
-    let rerender;
-    await act(async () => {
-      ({ rerender } = render(
-        <MapCallout location={LOCATION} event={EVENT} rating={4} ratingKnown scoresKnown chromeKey={1} />,
-      ));
-    });
-    const spy = vi.spyOn(currentMap, 'latLngToContainerPoint');
-    const calls = () => spy.mock.calls.length;
-    const still = calls();
-    await act(async () => {
-      rerender(<MapCallout location={LOCATION} event={EVENT} rating={4} ratingKnown scoresKnown chromeKey={1} />);
-    });
-    expect(calls()).toBe(still);
-    await act(async () => {
-      rerender(<MapCallout location={LOCATION} event={EVENT} rating={4} ratingKnown scoresKnown chromeKey={2} />);
-    });
-    expect(calls()).toBeGreaterThan(still);
   });
 
   it('renders as before outside any provider', async () => {

@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import {
-  describe, it, expect, vi, beforeEach, afterEach,
+  describe, it, expect, vi, afterEach,
 } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import PropTypes from 'prop-types';
@@ -28,34 +28,9 @@ const MODEL = {
   visible: true, namedCoastal: [{}, {}], dimmed: [], matched: [], nextFitRow: -1,
 };
 
-let observers;
-let originalRO;
-let originalHeight;
-
-beforeEach(() => {
-  observers = [];
-  originalRO = global.ResizeObserver;
-  global.ResizeObserver = class {
-    constructor(cb) { this.cb = cb; this.disconnected = false; observers.push(this); }
-
-    observe(el) { this.target = el; }
-
-    disconnect() { this.disconnected = true; }
-  };
-  originalHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
-  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => 61.4 });
-});
-
 afterEach(() => {
-  global.ResizeObserver = originalRO;
-  if (originalHeight) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', originalHeight);
-  else delete HTMLElement.prototype.offsetHeight;
   vi.restoreAllMocks();
 });
-
-function pane() {
-  return { current: document.createElement('div') };
-}
 
 /** Records uncaught errors a React event handler reports, so a handler that throws fails the test. */
 function trackWindowErrors() {
@@ -74,68 +49,6 @@ describe('the strip root', () => {
   it('draws nothing when the model is hidden', () => {
     render(<MapTideStrip model={{ ...MODEL, visible: false }} tide={TIDE} />);
     expect(screen.queryByRole('group', { name: 'Tide' })).toBeNull();
-  });
-});
-
-describe('height report', () => {
-  it('reports the rounded height on mount and null on unmount', () => {
-    const onHeightChange = vi.fn();
-    const { unmount } = render(
-      <MapTideStrip model={MODEL} tide={TIDE} mapPaneRef={pane()} onHeightChange={onHeightChange} />,
-    );
-    expect(onHeightChange.mock.calls).toStrictEqual([[61]]);
-    expect(observers).toHaveLength(1);
-    expect(observers[0].target).toBe(screen.getByRole('group', { name: 'Tide' }));
-    unmount();
-    expect(onHeightChange.mock.calls).toStrictEqual([[61], [null]]);
-    expect(observers[0].disconnected).toBe(true);
-  });
-
-  it('reports again when the observed size changes', () => {
-    const onHeightChange = vi.fn();
-    render(<MapTideStrip model={MODEL} tide={TIDE} mapPaneRef={pane()} onHeightChange={onHeightChange} />);
-    observers[0].cb();
-    expect(onHeightChange.mock.calls).toStrictEqual([[61], [61]]);
-  });
-
-  it('observes nothing without a pane ref', () => {
-    const onHeightChange = vi.fn();
-    render(<MapTideStrip model={MODEL} tide={TIDE} onHeightChange={onHeightChange} />);
-    expect(observers).toHaveLength(0);
-    expect(onHeightChange).not.toHaveBeenCalled();
-  });
-
-  it('observes nothing while the pane ref is still empty', () => {
-    const onHeightChange = vi.fn();
-    render(
-      <MapTideStrip model={MODEL} tide={TIDE} mapPaneRef={{ current: null }} onHeightChange={onHeightChange} />,
-    );
-    expect(observers).toHaveLength(0);
-    expect(onHeightChange).not.toHaveBeenCalled();
-  });
-
-  it('observes nothing where there is no ResizeObserver', () => {
-    global.ResizeObserver = undefined;
-    const onHeightChange = vi.fn();
-    render(<MapTideStrip model={MODEL} tide={TIDE} mapPaneRef={pane()} onHeightChange={onHeightChange} />);
-    expect(onHeightChange).not.toHaveBeenCalled();
-  });
-
-  it('measures without a callback to report to', () => {
-    render(<MapTideStrip model={MODEL} tide={TIDE} mapPaneRef={pane()} />);
-    expect(() => observers[0].cb()).not.toThrow();
-  });
-
-  it('reports null when the strip stops being visible', () => {
-    const onHeightChange = vi.fn();
-    const mapPaneRef = pane();
-    const { rerender } = render(
-      <MapTideStrip model={MODEL} tide={TIDE} mapPaneRef={mapPaneRef} onHeightChange={onHeightChange} />,
-    );
-    rerender(
-      <MapTideStrip model={{ ...MODEL, visible: false }} tide={TIDE} mapPaneRef={mapPaneRef} onHeightChange={onHeightChange} />,
-    );
-    expect(onHeightChange.mock.calls).toStrictEqual([[61], [null]]);
   });
 });
 

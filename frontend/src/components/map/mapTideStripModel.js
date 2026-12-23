@@ -164,7 +164,7 @@ export function headerMeta(tide) {
 export function resolveStripProps(props) {
   const defaults = {
     model: null, tide: null, activeRow: null, sunriseTime: null, sunsetTime: null,
-    onToggleCollapse: undefined, onSelectEv: undefined, mapPaneRef: null, onHeightChange: undefined,
+    onToggleCollapse: undefined, onSelectEv: undefined,
   };
   const resolved = {};
   Object.keys(defaults).forEach((key) => {

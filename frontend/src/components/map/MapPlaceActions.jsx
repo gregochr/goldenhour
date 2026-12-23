@@ -35,10 +35,12 @@ GoLink.propTypes = {
 };
 
 /** The secondary action: "Zoom to it" on a past window, "Show in This week" on a live one. */
-function SecondaryAction({ past, onZoom, onOpenInPlan }) {
+function SecondaryAction({
+  zoom, inPlan, onZoom, onOpenInPlan,
+}) {
   return (
     <>
-      {past && (
+      {zoom && (
         <button
           type="button"
           className="wf-btn wf-btn--secondary"
@@ -50,7 +52,7 @@ function SecondaryAction({ past, onZoom, onOpenInPlan }) {
       )}
       {/* Withheld on a PAST window (outcome-rating-plan.md section 4 #14): the location sheet this opens is built from
           the briefing's windows, which never hold a past one. */}
-      {!past && (
+      {inPlan && (
         <button
           type="button"
           className="wf-btn wf-btn--quiet wf-place-secondary"
@@ -66,10 +68,41 @@ function SecondaryAction({ past, onZoom, onOpenInPlan }) {
 }
 
 SecondaryAction.propTypes = {
-  past: PropTypes.bool.isRequired,
+  zoom: PropTypes.bool.isRequired,
+  inPlan: PropTypes.bool.isRequired,
   onZoom: PropTypes.func.isRequired,
   onOpenInPlan: PropTypes.func.isRequired,
 };
+
+/**
+ * Which actions a part of the row draws: the phone sheet splits it, the primary (the go link, or a past window's "Zoom to
+ * it") standing in the first view and "Show in This week" in the full one.
+ */
+function actionsShown(past, part) {
+  return {
+    go: !past && part !== 'secondary',
+    zoom: past && part !== 'secondary',
+    inPlan: !past && part !== 'primary',
+  };
+}
+
+/** The Lite viewline offer above the panel's actions, when there is one to make. */
+function ViewlineOffer({ offer }) {
+  return offer?.show ? <ViewlineUpsellChip onDismiss={offer.onDismiss} mapPaneRef={offer.mapPaneRef} /> : null;
+}
+
+ViewlineOffer.propTypes = {
+  offer: PropTypes.shape({
+    show: PropTypes.bool,
+    onDismiss: PropTypes.func,
+    mapPaneRef: PropTypes.shape({ current: PropTypes.any }),
+  }),
+};
+
+/** The go link's facts when the part draws it, else null. */
+function goIf(wanted, facts) {
+  return wanted ? placeGo(facts) : null;
+}
 
 /**
  * The place card's actions, shared by the docked panel and the phone card (Fell F5g, `screen-spec.md` C4).
@@ -95,22 +128,28 @@ SecondaryAction.propTypes = {
  * @param {function(): void} props.onZoom flies the map to the place (the past window's one action)
  * @param {function(HTMLElement): void} props.onOpenInPlan opens the place's four days; takes the pressed button
  * @param {?{show: boolean, onDismiss: function(): void, mapPaneRef: object}} [props.viewlineUpsell] the Lite offer
+ * @param {'all'|'primary'|'secondary'} [props.part] which actions: the go link (or "Zoom to it") alone, "Show in
+ *        This week" alone, or both (the panel)
  */
 export default function MapPlaceActions({
-  location, event = null, scoreIndex = null, driveMinutes = null, distanceMiles = null, driveTo = null, className, testId = null,
-  onZoom, onOpenInPlan, viewlineUpsell = null,
+  location, event = null, scoreIndex = null, driveMinutes = null, distanceMiles = null, driveTo = null, className, testId = undefined,
+  onZoom, onOpenInPlan, viewlineUpsell = null, part = 'all',
 }) {
-  const past = Boolean(event?.past);
-  const go = past ? null : placeGo({
+  const shown = actionsShown(Boolean(event?.past), part);
+  if (!shown.go && !shown.zoom && !shown.inPlan) return null;
+  const go = goIf(shown.go, {
     location, event, scoreIndex, driveMinutes, driveTo, distanceMiles,
   });
   return (
-    <div className={className} data-testid={testId ?? undefined}>
-      {viewlineUpsell?.show && (
-        <ViewlineUpsellChip onDismiss={viewlineUpsell.onDismiss} mapPaneRef={viewlineUpsell.mapPaneRef} />
-      )}
+    <div className={className} data-testid={testId}>
+      <ViewlineOffer offer={viewlineUpsell} />
       {go && <GoLink go={go} />}
-      <SecondaryAction past={past} onZoom={onZoom} onOpenInPlan={onOpenInPlan} />
+      <SecondaryAction
+        zoom={shown.zoom}
+        inPlan={shown.inPlan}
+        onZoom={onZoom}
+        onOpenInPlan={onOpenInPlan}
+      />
     </div>
   );
 }
@@ -138,4 +177,5 @@ MapPlaceActions.propTypes = {
     onDismiss: PropTypes.func,
     mapPaneRef: PropTypes.shape({ current: PropTypes.any }),
   }),
+  part: PropTypes.oneOf(['all', 'primary', 'secondary']),
 };
