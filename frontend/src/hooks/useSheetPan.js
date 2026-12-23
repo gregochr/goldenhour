@@ -68,9 +68,10 @@ export function useSheetPan(map, {
     const place = latestRef.current.location;
     if (!before || !container || !place || typeof map?.latLngToContainerPoint !== 'function') return;
     const psh = restingPeek(container);
-    const { y } = map.latLngToContainerPoint([place.lat, place.lon]);
+    const { x, y } = map.latLngToContainerPoint([place.lat, place.lon]);
+    const size = map.getSize();
     if (newlyCovered({
-      y, height: map.getSize().y, before: before + psh, after: height + psh,
+      x, y, width: size.x, height: size.y, before: before + psh, after: height + psh,
     })) {
       // Look again.
       pannedForRef.current = null;

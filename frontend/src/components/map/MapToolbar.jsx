@@ -22,8 +22,6 @@ const TIDE_SHAPE = PropTypes.shape({
   sunriseTime: PropTypes.string,
   sunsetTime: PropTypes.string,
   onSelectEv: PropTypes.func,
-  mapPaneRef: REF_SHAPE,
-  onHeightChange: PropTypes.func,
   upsell: PropTypes.shape({
     open: PropTypes.bool,
     id: PropTypes.string,
@@ -134,8 +132,6 @@ function MapTidePanels({ tide, onCloseStrip }) {
             sunsetTime={tide.sunsetTime}
             onToggleCollapse={onCloseStrip}
             onSelectEv={tide.onSelectEv}
-            mapPaneRef={tide.mapPaneRef}
-            onHeightChange={tide.onHeightChange}
           />
         </div>
       )}

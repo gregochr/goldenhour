@@ -109,6 +109,33 @@ async function expectNoSidewaysScroll(page) {
   expect(overflow).toEqual({ page: 0, body: 0 });
 }
 
+/** A real finger: CDP touch events, from one point to another in steps. */
+async function swipe(page, from, to) {
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type, point) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] });
+  await send('touchStart', from);
+  for (let i = 1; i <= 8; i += 1) {
+    await send('touchMove', { x: from.x + ((to.x - from.x) * i) / 8, y: from.y + ((to.y - from.y) * i) / 8 });
+  }
+  await send('touchEnd');
+  await cdp.detach();
+}
+
+const centre = (box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+
+/**
+ * Whether a press across {@code button}'s box, top to bottom and side to side, lands on it. Sampled 5px in from the
+ * edges: the very corners are rounded away and are nobody's.
+ */
+async function pressedAcross(button) {
+  return button.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const xs = [r.left + 5, r.left + r.width / 2, r.right - 5];
+    const ys = [r.top + 5, r.top + r.height / 2, r.bottom - 5];
+    return xs.every((x) => ys.every((y) => el.contains(document.elementFromPoint(x, y))));
+  });
+}
+
 for (const [W, H] of [[390, 844], [320, 568]]) {
   test.describe(`The place sheet on a ${W}x${H} phone`, () => {
     test.use({ viewport: { width: W, height: H } });
@@ -155,6 +182,15 @@ for (const [W, H] of [[390, 844], [320, 568]]) {
       await expect.poll(() => ringAboveSheet(page), { timeout: 10_000 }).toBe('clear');
     });
 
+    test('the bookmark and close are pressable over their whole box, clear of the grabber', async ({ page }) => {
+      test.setTimeout(60_000);
+      await loginAndWaitForForecast(page, 'pro');
+      await openPlaceByFind(page, 'Coniston Old Man');
+      for (const id of ['map-callout-favourite', 'map-callout-close']) {
+        expect(await pressedAcross(page.getByTestId(id)), `${id} is pressable across its box`).toBe(true);
+      }
+    });
+
     test('a marker tap keeps its place above the sheet, and × closes it', async ({ page }) => {
       test.setTimeout(60_000);
       await loginAndWaitForForecast(page, 'pro');
@@ -173,3 +209,36 @@ for (const [W, H] of [[390, 844], [320, 568]]) {
     });
   });
 }
+
+test.describe('The place sheet under a finger', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('a drag on the grabber opens and closes it, and a swipe on its body never moves the map', async ({ page }) => {
+    test.setTimeout(60_000);
+    await loginAndWaitForForecast(page, 'pro');
+    await openPlaceByFind(page, 'Coniston Old Man');
+    const sheet = page.getByTestId('map-callout');
+    const grabber = page.getByTestId('map-sheet-grabber');
+    await expect.poll(() => ringAboveSheet(page), { timeout: 10_000 }).toBe('clear');
+
+    let from = centre(await grabber.boundingBox());
+    await swipe(page, from, { x: from.x, y: from.y - 120 });
+    await expect(sheet).toHaveAttribute('data-view', 'full');
+    from = centre(await grabber.boundingBox());
+    await swipe(page, from, { x: from.x, y: from.y + 120 });
+    await expect(sheet).toHaveAttribute('data-view', 'first');
+    // A touch drag fires no click: the grabber's next press must still count.
+    await grabber.focus();
+    await page.keyboard.press('Enter');
+    await expect(sheet).toHaveAttribute('data-view', 'full');
+
+    const ring = page.getByTestId('map-selection-ring');
+    const before = await ring.boundingBox();
+    const body = await page.getByTestId('map-sheet-body').boundingBox();
+    const start = centre(body);
+    await swipe(page, start, { x: start.x + 60, y: start.y - 100 });
+    await swipe(page, start, { x: start.x - 60, y: start.y + 60 });
+    await page.waitForTimeout(500);
+    expect(await ring.boundingBox()).toEqual(before);
+  });
+});

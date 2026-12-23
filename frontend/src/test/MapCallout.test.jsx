@@ -1348,6 +1348,15 @@ describe('MapCallout — a wildlife hide shows its comfort forecast, not "Not sc
     expect(screen.queryByText(/layered sky/)).toBeNull();
   });
 
+  it('has the hide note and comfort summary in the FIRST view of a solar window, the rest staying collapsed', async () => {
+    await mount({ now: DAY_BEFORE, location: HIDE, rating: null, ratingKnown: true, hourlyRows: HOURS });
+    fireEvent.click(screen.getByTestId('map-sheet-more'));
+    const first = document.querySelector('.wf-psheet-first');
+    expect(first).toContainElement(screen.getByTestId('map-callout-hide-note'));
+    expect(first).toContainElement(screen.getByTestId('map-callout-comfort'));
+    expect(screen.queryByTestId('map-sheet-rest')).toBeNull();
+  });
+
   it('renders the same card on the phone — the callout IS the phone\'s selection surface', async () => {
     // The peek sheet holds no selected-place facts (its three sections are windows, tide and
     // layers), so the comfort summary has to live on the place sheet and nowhere else.
@@ -1646,6 +1655,16 @@ describe('MapCallout — day mode: a wildlife hide with no map event at all', ()
     expect(screen.getByTestId('map-callout-verdict')).toBeInTheDocument();
     expect(screen.getByTestId('map-callout-comfort-caption')).toHaveTextContent('Comfort forecast · Mon 15 Jun');
     expect(screen.getByTestId('map-callout-strip-toggle')).toBeInTheDocument();
+  });
+
+  it('has the comfort summary in the sheet\'s FIRST view, which would otherwise be a blank strip', async () => {
+    await mountDay(hide([[TODAY, entry(dayOf(TODAY))]]));
+    fireEvent.click(screen.getByTestId('map-sheet-more'));
+    expect(screen.getByTestId('map-callout')).toHaveAttribute('data-view', 'first');
+    const first = document.querySelector('.wf-psheet-first');
+    expect(first).toContainElement(screen.getByTestId('map-callout-comfort'));
+    expect(first).toContainElement(screen.getByTestId('map-callout-hide-note'));
+    expect(screen.queryByTestId('map-callout-strip-toggle')).toBeNull();
   });
 
   it('renders the same day card on the phone', async () => {

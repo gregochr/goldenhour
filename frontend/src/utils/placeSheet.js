@@ -59,16 +59,18 @@ export function placeSheetPan({
  * one case in which a place already on screen is panned again (a warning or a score landing late).
  *
  * @param {object} args
+ * @param {number} args.x the place's container pixel column; a place the reader has panned off to the side stays there
  * @param {number} args.y the place's container pixel row
+ * @param {number} args.width the frame's width
  * @param {number} args.height the frame's height
  * @param {number} args.before what was covered before, px
  * @param {number} args.after what is covered now, px
  * @returns {boolean}
  */
 export function newlyCovered({
-  y, height, before, after,
+  x, y, width, height, before, after,
 }) {
-  return after > before && y > height - after - CLEAR_MARGIN && y <= height - before - CLEAR_MARGIN;
+  return after > before && x >= 0 && x <= width && y > height - after - CLEAR_MARGIN && y <= height - before - CLEAR_MARGIN;
 }
 
 /**

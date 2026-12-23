@@ -24,9 +24,7 @@ export {
  * <p><b>Renders {@code null} unless {@code model.visible}</b> (§5 #7: solar row ∧ served window
  * tide ∧ ≥ 1 coastal spot in the padded viewport) — not a mode, no toggle, the only control is
  * close. `MapView` mounts this unconditionally as the last child of `.wf-map-chrome-bl` so the
- * legend chip and the viewline-upsell chip clear it by flex order (§4 #6, §1 #8). The bottom-centre
- * counts footer clears it by `MapView`'s own measurement (`footerLift`), fed by this component's
- * `onHeightChange`; there is no CSS custom property or tab-root class for it any more.
+ * legend chip and the viewline-upsell chip clear it by flex order (§4 #6, §1 #8).
  *
  * <p><b>Every string is server-formatted</b> (§5 #5) except the footer's own count sentence, which
  * is the client's licensed tally over served facts (§1 #12) — {@link footerModel} and
@@ -243,37 +241,6 @@ TideStripFooter.propTypes = {
 };
 
 /**
- * Reports the strip's REAL `offsetHeight` up to `onHeightChange`, via the callback-ref +
- * synchronous-measure-then-`ResizeObserver` shape `WindowFirstHeatStrip`'s `--wf-dh-h` uses: open and
- * collapsed are roughly 3× apart (design §2). It used to publish `--tsh` and `wf-tide-strip-on` on the
- * `.wf-map-tab` root for the counts footer's CSS lift; nothing reads either any more (the footer is
- * lifted by `MapView`'s measurement), so neither is written.
- *
- * <p>Reports `null` on unmount OR the moment the strip stops being visible, since a hidden strip
- * (`return null` in the component) unmounts this effect's own node.
- *
- * <p>Nothing in the app passes {@code onHeightChange} today: its one reader was the placement band of the phone's old
- * marker-anchored card, which the full-width place sheet replaced (one-place-card-plan.md section 4).
- */
-function useStripHeight(node, mapPaneRef, onHeightChange) {
-  useEffect(() => {
-    const pane = mapPaneRef?.current;
-    if (!node || !pane || typeof ResizeObserver === 'undefined') return undefined;
-    const write = () => {
-      const h = Math.round(node.offsetHeight);
-      onHeightChange?.(h);
-    };
-    write();
-    const observer = new ResizeObserver(write);
-    observer.observe(node);
-    return () => {
-      observer.disconnect();
-      onHeightChange?.(null);
-    };
-  }, [node, mapPaneRef, onHeightChange]);
-}
-
-/**
  * The upsell is anchored to the teaser row, so the owner is told when that row goes away: the strip
  * stops being visible (a window change, no coast in view) or unmounts (a breakpoint flip). Only the
  * true -> false transition fires, so an upsell opened where the teaser never showed is left alone.
@@ -321,7 +288,7 @@ TideStripBody.propTypes = {
 
 export default function MapTideStrip(props) {
   const {
-    model, tide, activeRow, sunriseTime, sunsetTime, onToggleCollapse, onSelectEv, mapPaneRef, onHeightChange,
+    model, tide, activeRow, sunriseTime, sunsetTime, onToggleCollapse, onSelectEv,
   } = resolveStripProps(props);
   const [node, setNode] = useState(null);
   /**
@@ -331,12 +298,11 @@ export default function MapTideStrip(props) {
    * behaviour.
    */
   const focusStrip = () => node?.focus();
-  useStripHeight(node, mapPaneRef, onHeightChange);
 
   if (!stripIsDrawn(model, tide)) return null;
 
   // The ROOT is kept exactly in every body — the band bar, the footer lift and the obstacle lists all find
-  // the strip by `data-testid="wf-tide-strip"`, and `onHeightChange` fires only through `ref={setNode}`.
+  // the strip by `data-testid="wf-tide-strip"`.
   return (
     <div
       className="wf-map-tide-strip" ref={setNode} tabIndex={-1}
@@ -372,6 +338,4 @@ MapTideStrip.propTypes = {
   /** Called by the header's close control. */
   onToggleCollapse: PropTypes.func,
   onSelectEv: PropTypes.func,
-  mapPaneRef: PropTypes.object,
-  onHeightChange: PropTypes.func,
 };

@@ -64,14 +64,21 @@ describe('placeSheetPan', () => {
 });
 
 describe('newlyCovered', () => {
-  const at = (y, before, after) => newlyCovered({
-    y, height: 700, before, after,
+  const at = (y, before, after, x = 100) => newlyCovered({
+    x, y, width: 390, height: 700, before, after,
   });
 
   it('is true only for a place the growth itself has just covered', () => {
     expect(at(300, 300, 450)).toBe(true);
     expect(at(600, 300, 450)).toBe(false); // already under before
     expect(at(100, 300, 450)).toBe(false); // still clear
+  });
+
+  it('is false for a place off either side of the frame: the reader put it there', () => {
+    expect(at(300, 300, 450, -1)).toBe(false);
+    expect(at(300, 300, 450, 391)).toBe(false);
+    expect(at(300, 300, 450, 0)).toBe(true);
+    expect(at(300, 300, 450, 390)).toBe(true);
   });
 
   it('is false for a sheet that shrank or did not move', () => {

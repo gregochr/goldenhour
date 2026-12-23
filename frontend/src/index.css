@@ -8266,8 +8266,9 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 .wf-psheet > :not(.wf-callout-body) {
   flex: none;
 }
-/* The grabber is a real 44px button; its lower half lies over the head's text (never over a control: it is centred and
-   120px wide, the head's buttons are at the right), so the sheet spends 22px on it, not 44. */
+/* The grabber is a real 44px button, pulled 30px under what follows so the sheet spends 14px on it, not 44. It is
+   centred and 120px wide; the head's two buttons are grouped at the right and stacked above it
+   (`.wf-psheet-controls`), so a press anywhere on them is theirs. */
 .wf-psheet-grab {
   position: relative;
   z-index: 1;
@@ -8294,6 +8295,14 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   outline: 2px solid var(--color-focus);
   outline-offset: -2px;
   border-radius: var(--r-ctl);
+}
+.wf-psheet-controls {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: 16px;
 }
 /* A drag starts on the grabber or head only, so the body's own scroll and the map's pan are never fought. */
 .wf-psheet-head {

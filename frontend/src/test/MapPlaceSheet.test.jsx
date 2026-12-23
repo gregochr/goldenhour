@@ -152,7 +152,7 @@ describe('the two views', () => {
   it('a drag up on the grabber opens, a drag down on the head closes, and the drag\'s own click does nothing', async () => {
     await mount();
     drag(grabber(), 500, 400);
-    fireEvent.click(grabber());
+    fireEvent.click(grabber(), { detail: 1 });
     expect(sheet()).toHaveAttribute('data-view', 'full');
     drag(screen.getByTestId('map-callout-head'), 100, 220);
     expect(sheet()).toHaveAttribute('data-view', 'first');
@@ -172,6 +172,35 @@ describe('the two views', () => {
     drag(grabber(), 500, 495);
     fireEvent.click(grabber());
     expect(sheet()).toHaveAttribute('data-view', 'full');
+  });
+
+  const tap = (node) => fireEvent.click(node, { detail: 1 });
+  const enter = (node) => fireEvent.click(node, { detail: 0 });
+
+  it('a mouse drag on the grabber does not toggle again with its own click', async () => {
+    await mount();
+    drag(grabber(), 500, 400);
+    tap(grabber());
+    expect(sheet()).toHaveAttribute('data-view', 'full');
+  });
+
+  it('a touch drag fires no click, and the next keyboard press on the grabber still works', async () => {
+    await mount();
+    drag(grabber(), 500, 400);
+    expect(sheet()).toHaveAttribute('data-view', 'full');
+    enter(grabber());
+    expect(sheet()).toHaveAttribute('data-view', 'first');
+  });
+
+  it('a drag on the head leaves no click to swallow: the next press on the grabber works', async () => {
+    await mount();
+    drag(screen.getByTestId('map-callout-head'), 500, 400);
+    expect(sheet()).toHaveAttribute('data-view', 'full');
+    tap(grabber());
+    expect(sheet()).toHaveAttribute('data-view', 'first');
+    drag(screen.getByTestId('map-callout-head'), 500, 400);
+    enter(grabber());
+    expect(sheet()).toHaveAttribute('data-view', 'first');
   });
 
   it('moves focus from inside the rest to the grabber when it collapses', async () => {
@@ -219,19 +248,29 @@ describe('the marker stays above the sheet', () => {
     expect(currentMap.pans).toHaveLength(1);
   });
 
-  it('reads the peek bar\'s height from --psh, and the top chrome\'s lower edge', async () => {
-    currentMap.pane.style.setProperty('--psh', '126px');
+  /** A top-chrome control whose lower edge is at {@code bottom}. */
+  function addChrome(bottom) {
     const chrome = document.createElement('div');
     chrome.setAttribute('data-testid', 'wf-map-chrome-tl');
     const control = document.createElement('button');
     control.getBoundingClientRect = () => ({
-      top: 8, bottom: 52, width: 200, height: 44,
+      top: bottom - 44, bottom, width: 200, height: 44,
     });
     chrome.appendChild(control);
     currentMap.pane.appendChild(chrome);
+  }
+
+  // The pan's row is 600 less the middle of the clear area, from (chrome + 26) to (700 - (psh + 300) - 26).
+  it.each([
+    ['neither: the fallback 74px bar and no chrome (26..300)', null, null, 600 - 163],
+    ['--psh alone (26..248)', '126px', null, 600 - 137],
+    ['the chrome\'s lower edge alone (118..300)', null, 92, 600 - 209],
+    ['both (118..248)', '126px', 92, 600 - 183],
+  ])('reads the clear area from the pane: %s', async (_, psh, chromeBottom, y) => {
+    if (psh) currentMap.pane.style.setProperty('--psh', psh);
+    if (chromeBottom) addChrome(chromeBottom);
     await mount({ location: LOW });
-    // bottom = 700 - (126 + 300) - 26 = 248; top = 52 + 26 = 78.
-    expect(currentMap.pans[0][0]).toEqual([0, 600 - 163]);
+    expect(currentMap.pans[0][0]).toEqual([0, y]);
   });
 
   it('pans again when a fit moves the camera under the selection', async () => {
@@ -241,7 +280,7 @@ describe('the marker stays above the sheet', () => {
     expect(currentMap.pans).toHaveLength(2);
   });
 
-  it('waits for a door\'s fly to finish, and for a hidden pane to show', async () => {
+  it('waits for a door\'s fly to finish', async () => {
     const flyInFlightRef = { current: true };
     await mount({ location: LOW, flyInFlightRef });
     expect(currentMap.pans).toHaveLength(0);
@@ -249,6 +288,27 @@ describe('the marker stays above the sheet', () => {
     await act(async () => { currentMap.fire('moveend'); });
     await settle();
     expect(currentMap.pans).toHaveLength(1);
+  });
+
+  it('waits for a hidden pane to show: no pan at zero width', async () => {
+    let width = 0;
+    Object.defineProperty(currentMap.container, 'offsetWidth', { get: () => width, configurable: true });
+    await mount({ location: LOW });
+    expect(currentMap.pans).toHaveLength(0);
+    width = SIZE.x;
+    await act(async () => { currentMap.fire('resize'); });
+    await settle();
+    expect(currentMap.pans).toHaveLength(1);
+  });
+
+  it('does not pan back to a place the reader has panned off to the side, however the sheet grows', async () => {
+    let x = 130;
+    currentMap.latLngToContainerPoint = () => ({ x, y: 250 });
+    await mount();
+    x = -40;
+    sheetHeight = 385;
+    await act(async () => { resizeCallbacks.forEach((c) => c.run()); });
+    expect(currentMap.pans).toHaveLength(0);
   });
 
   it('does not pan to a place Ask\'s camera has taken the view from', async () => {

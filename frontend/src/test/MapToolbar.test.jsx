@@ -35,8 +35,6 @@ function tideProps(over = {}) {
     onToggle: vi.fn(),
     onClose: vi.fn(),
     onSelectEv: vi.fn(),
-    mapPaneRef: { current: null },
-    onHeightChange: vi.fn(),
     upsell: {
       open: false, id: 'tide-upsell', rootRef: { current: null }, openerRef: { current: null },
       onOpen: vi.fn(), onTeaserGone: vi.fn(), onClose: vi.fn(), onFocusAway: vi.fn(),

@@ -9,7 +9,7 @@ import { dragIntent } from '../utils/placeSheet.js';
  * @param {?*} locKey the selected place's id or name
  * @returns {{expanded: boolean, setExpanded: function(boolean): void, toggle: function(): void,
  *            grabberRef: {current: ?HTMLElement}, restRef: {current: ?HTMLElement}, drag: object,
- *            swallowClick: function(): boolean}}
+ *            swallowClick: function(object): boolean}}
  */
 export function useSheetExpansion(locKey) {
   const [expanded, setState] = useState(false);
@@ -43,15 +43,20 @@ export function useSheetExpansion(locKey) {
       if (from == null) return;
       const intent = dragIntent(e.clientY - from);
       if (intent == null) return;
-      draggedRef.current = true;
+      // Only the grabber is itself a button that a drag's click would toggle; a head drag leaves no click to swallow.
+      draggedRef.current = e.currentTarget === grabberRef.current;
       setExpanded(intent);
     },
     onPointerCancel: () => { startRef.current = null; },
   };
 
-  /** True once after a drag: the click the browser fires for it must not also toggle. */
-  const swallowClick = useCallback(() => {
-    const was = draggedRef.current;
+  /**
+   * True once after a mouse drag on the grabber: the click the browser fires for it must not also toggle. A touch drag
+   * fires no click, so the flag can outlive it: a keyboard press ({@code detail} 0) is never swallowed, and the next
+   * pointer press clears the flag.
+   */
+  const swallowClick = useCallback((event) => {
+    const was = draggedRef.current && event?.detail !== 0;
     draggedRef.current = false;
     return was;
   }, []);

@@ -52,17 +52,11 @@ export default function MapPlaceHead({
           <span className={panel ? 'wf-place-sub' : 'wf-callout-sub'} title={panel ? undefined : sub}>{sub}</span>
         )}
       </div>
-      {panel ? (
-        <div className="wf-place-controls">
-          {bookmark}
-          {close}
-        </div>
-      ) : (
-        <>
-          {bookmark}
-          {close}
-        </>
-      )}
+      {/* Grouped at the right on both, so the bookmark never sits mid-row (on the sheet, under the grabber). */}
+      <div className={panel ? 'wf-place-controls' : 'wf-psheet-controls'}>
+        {bookmark}
+        {close}
+      </div>
     </div>
   );
 }

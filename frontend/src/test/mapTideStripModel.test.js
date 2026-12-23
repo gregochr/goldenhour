@@ -97,8 +97,6 @@ describe('resolveStripProps', () => {
       sunsetTime: null,
       onToggleCollapse: undefined,
       onSelectEv: undefined,
-      mapPaneRef: null,
-      onHeightChange: undefined,
     });
   });
 
@@ -108,8 +106,8 @@ describe('resolveStripProps', () => {
   });
 
   it('replaces an explicit undefined with the default', () => {
-    expect(resolveStripProps({ sunriseTime: undefined, mapPaneRef: undefined }))
-      .toMatchObject({ sunriseTime: null, mapPaneRef: null });
+    expect(resolveStripProps({ sunriseTime: undefined, activeRow: undefined }))
+      .toMatchObject({ sunriseTime: null, activeRow: null });
   });
 
   it('keeps a falsy value that is not undefined', () => {

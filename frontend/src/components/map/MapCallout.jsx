@@ -26,6 +26,7 @@ function SheetBody({
     <div className="wf-callout-body wf-psheet-body" data-testid="map-sheet-body">
       <div className="wf-psheet-first">
         {parts.lead}
+        {parts.comfort}
         {parts.topics}
       </div>
       <div className="wf-psheet-foot">
@@ -44,6 +45,7 @@ function SheetBody({
       </div>
       {expanded && (
         <div className="wf-psheet-rest" id={restId} ref={restRef} data-testid="map-sheet-rest">
+          {parts.skyBlock}
           {parts.sky}
           {parts.tide}
           {parts.strip}
@@ -57,6 +59,8 @@ function SheetBody({
 SheetBody.propTypes = {
   parts: PropTypes.shape({
     lead: PropTypes.node,
+    skyBlock: PropTypes.node,
+    comfort: PropTypes.node,
     sky: PropTypes.node,
     rating: PropTypes.node,
     tide: PropTypes.node,
@@ -298,7 +302,7 @@ export default function MapCallout(props) {
           aria-expanded={expanded}
           aria-label={`Full details for ${location.name}`}
           {...drag}
-          onClick={() => { if (!swallowClick()) toggle(); }}
+          onClick={(e) => { if (!swallowClick(e)) toggle(); }}
         >
           <span aria-hidden="true" />
         </button>

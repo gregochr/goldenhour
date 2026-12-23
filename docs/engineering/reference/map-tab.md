@@ -384,7 +384,8 @@ Back entry, `role="group"`. A peek press still clears the selection, so an open 
 
 - **Two views** (`data-view`). *First* is capped at `max(55%, 300px)` of the frame (`SHEET_FIRST_VIEW_SHARE` / `_MIN` in
   `utils/placeSheet.js`; 300px because a 55% sheet clips the go link at 320x568): the head, then the verdict, warnings,
-  topic marks, High-water lead, aurora level, travel day, outside-picks state and topics, which scroll; the foot holds a
+  topic marks, High-water lead, aurora level, travel day, outside-picks state, a wildlife hide's note and comfort
+  summary (not the hourly table) and topics, which scroll; the foot holds a
   past window's rating block, "More about this place" and the go link (or "Zoom to it"). *Full* reaches up to the window
   control and adds the sky block, reason, "Four days here", best bet, facts, tide fit, eclipse, the every-event strip and
   "Show in This week". The rest is unmounted while collapsed.

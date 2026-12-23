@@ -126,7 +126,8 @@ import {
 } from '../utils/mapViewModel.js';
 import {
   bestBetArrival, doorOpensPlace, doorFocusNames, doorLensPlan, doorLensScope, doorPlaceFraming, findPickLocation,
-  findPickRelaxation, selectionAfterDoorLens, topicDoorStep, warnFitFrame, warnFitPool,
+  findPickRelaxation, selectionAfterDoorLens, topicDoorStep, fitWithinFrame, warnFitFrame,
+  warnFitPool,
 } from '../utils/mapDoorPlans.js';
 
 /** No stood-down place labels: one frozen identity, so an empty answer never repaints the label pass. */
@@ -3036,11 +3037,14 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     const chrome = pane?.querySelector('[data-testid="wf-map-chrome-tl"]');
     const peek = isMobile ? pane?.querySelector('[data-testid="wf-map-peek"]') : null;
     warnFitNonce.current += 1;
-    const { points, ...frame } = warnFitFrame(
+    const mapBox = pane?.querySelector('.leaflet-container');
+    const fit = warnFitFrame(
       // With a place open the phone's sheet covers more than the peek bar.
       pool, isMobile, chrome?.offsetHeight,
       (peek?.offsetHeight ?? 0) + (isMobile && selectedLoc ? placeSheetHeight : 0), HOME_AND_PLACE_MAX_ZOOM,
     );
+    const { points, ...frame } = isMobile
+      ? fitWithinFrame(fit, { x: mapBox?.clientWidth, y: mapBox?.clientHeight }) : fit;
     const instant = doorNonce != null && doorNonce === mountDoorNonce;
     // A door's entry carries its nonce; a press has none, and is the reader's own move.
     const readerPick = doorNonce == null;
@@ -6226,7 +6230,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
                 sunriseTime: tideStripSunriseTime,
                 sunsetTime: tideStripSunsetTime,
                 onSelectEv: selectEvRow,
-                mapPaneRef,
                 upsell: {
                   open: tideUpsellOpen,
                   id: tideUpsellId,

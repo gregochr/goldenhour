@@ -330,29 +330,6 @@ describe('Map tide lock — the desktop Tide button (§5.2; Fell F5f moved the t
     expect(screen.getByTestId('wf-tide-strip')).toHaveTextContent(HEIGHT);
   });
 
-  it('the locked teaser still reports its height through onHeightChange (the callout band and footer lift follow it)', async () => {
-    const seen = [];
-    const RealRO = global.ResizeObserver;
-    global.ResizeObserver = class { observe() {} disconnect() {} };
-    try {
-      const { default: MapTideStrip } = await import('../components/map/MapTideStrip.jsx');
-      const pane = { current: document.createElement('div') };
-      render(
-        <MapTideStrip
-          locked
-          model={{ visible: true, dimmed: [], matched: [], namedCoastal: [{}] }}
-          tide={TIDE}
-          mapPaneRef={pane}
-          onHeightChange={(h) => seen.push(h)}
-        />,
-      );
-    } finally {
-      global.ResizeObserver = RealRO;
-    }
-    expect(seen.length).toBeGreaterThan(0);
-    expect(typeof seen[0]).toBe('number');
-  });
-
   it('the default is unlocked: a render that passes no tideLocked is the PRO strip', async () => {
     mockRole = 'ADMIN';
     await renderMap({ tideLocked: undefined });
