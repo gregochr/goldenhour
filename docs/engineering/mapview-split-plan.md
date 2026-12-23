@@ -237,7 +237,7 @@ and the file, before and after, in §9.
 
 | step | branch | PR | date | function | file | notes |
 |---|---|---|---|---|---|---|
-| M1 | `refactor/mapview-m1` | #TBD | 2026-12-23 | 2,822 / 557 / 590 → unchanged | 3,166 → 2,965 | `MapView.propTypes.js`, `utils/mapViewHelpers.js` (pinned), `utils/mapViewConstants.js` |
+| M1 | `refactor/mapview-m1` | #2439 | 2026-12-23 | 2,822 / 557 / 590 → unchanged | 3,166 → 2,965 | `MapView.propTypes.js`, `utils/mapViewHelpers.js` (pinned), `utils/mapViewConstants.js` |
 
 ## 10. What the reviews of draft 1 changed
 
