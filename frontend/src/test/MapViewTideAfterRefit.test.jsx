@@ -9,88 +9,47 @@
  * `useMapEvents` resubscribes when the handlers object changes, as react-leaflet's does.
  */
 import {
-  describe, it, expect, vi, beforeEach, afterEach,
+  describe, it, expect, beforeEach, afterEach, vi,
 } from 'vitest';
+import { useEffect } from 'react';
 import {
   act, fireEvent, render, screen,
 } from '@testing-library/react';
-
-const leafletMap = vi.hoisted(() => {
-  const handlers = new Set();
-  /** `[[south, west], [north, east]]`, Leaflet's own corner order; null until the first fit. */
-  let view = null;
-  const boundsOf = (box) => ({
-    contains: ([lat, lng]) => lat >= box[0][0] && lat <= box[1][0] && lng >= box[0][1] && lng <= box[1][1],
-    pad: () => boundsOf(box),
-  });
-  const map = {
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500 }),
-    getZoom: () => 9,
-    once: () => {},
-    off: () => {},
-    on: () => {},
-    fire: () => {},
-    flyTo: () => {},
-    getBounds: () => boundsOf(view),
-    fitBounds: (box) => {
-      view = box;
-      handlers.forEach((h) => h.moveend?.({ target: map }));
-    },
-  };
-  return { map, handlers, reset: (box) => { view = box; handlers.clear(); } };
-});
-
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  return { default: { icon, divIcon, point }, icon, divIcon, point };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-vi.mock('react-leaflet', async () => {
-  const { useEffect } = await import('react');
-  return {
-    MapContainer: ({ children }) => <div>{children}</div>,
-    TileLayer: () => null,
-    Popup: ({ children }) => <div>{children}</div>,
-    Polyline: () => null,
-    useMap: () => leafletMap.map,
-    useMapEvents: (events) => {
-      useEffect(() => {
-        leafletMap.handlers.add(events);
-        return () => leafletMap.handlers.delete(events);
-      }, [events]);
-      return leafletMap.map;
-    },
-  };
-});
-
-vi.mock('../components/MapHeatLayer.jsx', () => ({ default: () => <div /> }));
-vi.mock('../components/map/MapLabels.jsx', () => ({ default: () => <div /> }));
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER' }) }));
-vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null }) }));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/settingsApi.js', () => ({}));
-vi.mock('../api/astroApi.js', () => ({
-  getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
-vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
-vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
-vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
-
+import { mapViewState } from './mapViewMocks.jsx';
 import MapView from '../components/MapView.jsx';
 import { windowKey } from '../utils/windowKeys.js';
 import { tideIndexOf } from './tideFactsFixture.js';
+
+const subscribers = new Set();
+/** `[[south, west], [north, east]]`, Leaflet's own corner order. */
+let viewBox = null;
+const boundsOf = (box) => ({
+  contains: ([lat, lng]) => lat >= box[0][0] && lat <= box[1][0] && lng >= box[0][1] && lng <= box[1][1],
+  pad: () => boundsOf(box),
+});
+const movingMap = {
+  eachLayer: () => {},
+  getContainer: () => ({ clientHeight: 500 }),
+  getZoom: () => 9,
+  once: () => {},
+  off: () => {},
+  on: () => {},
+  fire: () => {},
+  flyTo: () => {},
+  getBounds: () => boundsOf(viewBox),
+  fitBounds: (box) => {
+    viewBox = box;
+    subscribers.forEach((h) => h.moveend?.({ target: movingMap }));
+  },
+};
+/** Resubscribes when the handlers object changes, as react-leaflet's hook does. */
+function useMovingMapEvents(handlers) {
+  useEffect(() => {
+    subscribers.add(handlers);
+    return () => subscribers.delete(handlers);
+  }, [handlers]);
+  return movingMap;
+}
 
 const TODAY = '2026-01-15';
 const KEY = windowKey(TODAY, 'SUNSET');
@@ -161,13 +120,16 @@ const heat = () => ({
 
 beforeEach(() => {
   localStorage.clear();
-  leafletMap.reset(AREA_BOX);
+  viewBox = AREA_BOX;
+  subscribers.clear();
+  mapViewState.liveMap = { map: movingMap, useMapEvents: useMovingMapEvents };
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(`${TODAY}T09:40:00Z`));
 });
 afterEach(() => {
   vi.useRealTimers();
   localStorage.clear();
+  mapViewState.liveMap = null;
 });
 
 describe('the Tide button after a scope switch that refits the map', () => {

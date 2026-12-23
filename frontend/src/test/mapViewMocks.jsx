@@ -9,6 +9,9 @@
  * <p>The factories are built once inside `vi.hoisted` and handed to `vi.mock` by name, so each mock is defined in one
  * place and this file stays a short list of registrations rather than a copy of the inline mock blocks older map tests
  * carry.
+ *
+ * <p>The camera here records fits and does not move. A test that needs a map that does (`fitBounds` moving the
+ * viewport and telling `useMapEvents` subscribers) hands its own as `mapViewState.liveMap`.
  */
 import { vi } from 'vitest';
 
@@ -19,6 +22,8 @@ const kit = vi.hoisted(() => {
     role: 'PRO_USER', isMobile: false, realSheets: false, labelProps: null, fits: [], inView: true,
     // Every Leaflet geometry layer created by hand (`L.polygon` ...) or added to the map, so a test can prove none was.
     geometryCalls: [], addedLayers: [],
+    // `{ map, useMapEvents }` standing in for both hooks, or null for the still camera below.
+    liveMap: null,
   };
   const settled = (value) => vi.fn().mockResolvedValue(value);
   const nothing = () => ({ default: () => null });
@@ -55,8 +60,8 @@ const kit = vi.hoisted(() => {
         Circle: geometry,
         CircleMarker: geometry,
         SVGOverlay: geometry,
-        useMapEvents: () => null,
-        useMap: () => ({
+        useMapEvents: (events) => (state.liveMap ? state.liveMap.useMapEvents(events) : null),
+        useMap: () => state.liveMap?.map ?? ({
           eachLayer: noop,
           addLayer: (layer) => { state.addedLayers.push(layer); },
           getContainer: () => ({ clientHeight: 500 }),
