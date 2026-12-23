@@ -121,17 +121,41 @@ function doorWindowLanded(activeMapEvent, door) {
 export function bestBetArrival({
   door, selectedName, activeMapEvent, windowCardsByKey, locations, wasLanded = false,
 }) {
-  if (doorNamesSubject(door) || selectedName != null) return { wait: false, name: null, landed: wasLanded };
+  if (arrivalBarred(door, selectedName)) return { wait: false, name: null, landed: wasLanded };
   if (!doorWindowLanded(activeMapEvent, door)) {
     // The window landed once and has since moved on: the chance is gone, so a return minutes later never pops it open.
     return { wait: !wasLanded, name: null, landed: wasLanded };
   }
   const card = windowCardsByKey?.get(windowKey(door.date, door.eventType));
   if (!card) return { wait: true, name: null, landed: true };
-  const pick = card.pick ?? null;
-  const placed = pick && locations.find((l) => l.enabled !== false
-    && (pick.locationId != null ? l.id === pick.locationId : pick.locationName != null && l.name === pick.locationName));
+  const placed = placedPick(card, locations);
   return { wait: false, name: placed ? placed.name : null, landed: true };
+}
+
+/** The enabled place a window card's served pick names (id first), or nothing. */
+function placedPick(card, locations) {
+  const pick = card?.pick ?? null;
+  return pick && locations.find((l) => l.enabled !== false
+    && (pick.locationId != null ? l.id === pick.locationId : pick.locationName != null && l.name === pick.locationName));
+}
+
+/** A door with a subject of its own, or a map that already has a selection, gets no best bet. */
+function arrivalBarred(door, selectedName) {
+  return doorNamesSubject(door) || selectedName != null;
+}
+
+/**
+ * Whether a door's arrival will open the best bet, asked as the door applies: the camera fit reads this rather than the
+ * open panel, because the selection can open the panel after the fit has run. A door naming its own place is not asked:
+ * it selects in the same batch as its fit.
+ *
+ * @param {object} door the plan handoff
+ * @param {object} ctx {@code windowCardsByKey}, {@code locations} and {@code selectedName} (selected as the door applies)
+ * @returns {boolean} true when a place will be selected after the fit
+ */
+export function doorOpensPlace(door, { windowCardsByKey, locations, selectedName = null }) {
+  if (arrivalBarred(door, selectedName)) return false;
+  return Boolean(placedPick(windowCardsByKey?.get(windowKey(door.date, door.eventType)), locations));
 }
 
 // ── A plan door's place ───────────────────────────────────────────────────────────────────────────────────────
