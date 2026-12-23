@@ -264,7 +264,8 @@ class JwtServiceTest {
         byte[] otherSecret = "completely-different-secret-key!".getBytes(StandardCharsets.UTF_8);
         String forged = compressedTokenWithUnreadablePayload(otherSecret);
         // Control: correctly signed, the same payload gets as far as unpacking and fails there.
-        assertThatThrownBy(() -> service.extractUsername(compressedTokenWithUnreadablePayload(ENCRYPTION_SIZED_SECRET)))
+        String correctlySigned = compressedTokenWithUnreadablePayload(ENCRYPTION_SIZED_SECRET);
+        assertThatThrownBy(() -> service.extractUsername(correctlySigned))
                 .isNotInstanceOf(SignatureException.class)
                 .hasStackTraceContaining("GZIPInputStream");
 
