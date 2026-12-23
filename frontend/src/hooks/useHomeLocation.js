@@ -19,8 +19,8 @@ import useGeolocationPostcode from './useGeolocationPostcode.js';
 export default function useHomeLocation({
   homeWrites, setSettings, setRadiusError, setDriveTimesPostcode, setFocusRequest, onHomeSaved,
 }) {
-  // Focused once settings have loaded, not on mount: the input is disabled for a LITE user and
-  // the section only becomes meaningful with the payload in hand.
+  // The field. `UserSettingsModal`'s focus effect lands on it once settings have loaded, not on mount:
+  // the field is not drawn until the payload is in hand.
   const postcodeRef = useRef(null);
   const [postcode, setPostcode] = useState('');
   const [lookupResult, setLookupResult] = useState(null);
@@ -118,7 +118,7 @@ export default function useHomeLocation({
   };
 
   const handleKeyDown = (e) => {
-    if (e.key === 'Enter') handleLookup();
+    if (e.key === 'Enter') void handleLookup();
   };
 
   // A location request's own failure replaces the typed lookup's line; the two never show together.

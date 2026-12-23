@@ -473,4 +473,34 @@ describe('RegisterPage branches', () => {
       expect(before[1]).toHaveFocus();
     });
   });
+
+  describe('the registration form stays mounted through a refusal', () => {
+    const ids = [
+      'register-form', 'reg-email', 'reg-username', 'reg-terms-accepted', 'reg-marketing-opt-in', 'reg-submit',
+    ];
+
+    it('keeps the same form, fields, ticks and button, and the field keeps focus', async () => {
+      const widgets = installCapturingTurnstile();
+      AuthApi.register.mockRejectedValue({ response: { data: { error: 'That username is taken' } } });
+      renderPage();
+      fillForm();
+      answer(widgets, 0, 'reg-token');
+      const before = ids.map((id) => screen.getByTestId(id));
+      before[2].focus();
+
+      fireEvent.submit(before[0]);
+      expect(await screen.findByTestId('reg-error')).toHaveTextContent('That username is taken');
+
+      ids.forEach((id, i) => expect(screen.getByTestId(id)).toBe(before[i]));
+      expect(before[2]).toHaveFocus();
+    });
+
+    it('names both fields to a password manager', () => {
+      installCapturingTurnstile();
+      renderPage();
+
+      expect(screen.getByTestId('reg-email')).toHaveAttribute('autocomplete', 'email');
+      expect(screen.getByTestId('reg-username')).toHaveAttribute('autocomplete', 'username');
+    });
+  });
 });
