@@ -74,11 +74,11 @@ describe('useSetPassword', () => {
 
     await submitHook(result);
 
+    expect(props.setError.mock.calls).toEqual([['']]);
+    expect(props.setLoading.mock.calls).toEqual([[true], [false]]);
     expect(setPasswordForNewUser).toHaveBeenCalledWith('setup', 'Abcdef1!');
     expect(props.completeRegistration).toHaveBeenCalledWith({ accessToken: 'a' });
     expect(props.setStep).toHaveBeenCalledWith('HOME');
-    expect(props.setError.mock.calls).toEqual([['']]);
-    expect(props.setLoading.mock.calls).toEqual([[true], [false]]);
   });
 
   it.each([
