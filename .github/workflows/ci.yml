@@ -639,8 +639,8 @@ jobs:
         run: cd frontend && npm run build
 
       # Keyed on the installed playwright-core version (read after npm ci), so a bump that changes the browser
-      # revision misses the cache and reinstalls. The cache holds the browser only; the apt packages are NOT cached,
-      # so install-deps always runs.
+      # revision misses the cache and reinstalls. This cache holds the browser only; the apt packages have their own
+      # (.github/actions/chromium-deps).
       - name: Read the installed Playwright version
         if: needs.changes.outputs.docs_only != 'true'
         id: pw-version
@@ -660,7 +660,7 @@ jobs:
 
       - name: Install Chromium system dependencies
         if: needs.changes.outputs.docs_only != 'true'
-        run: cd frontend && npx playwright install-deps chromium
+        uses: ./.github/actions/chromium-deps
 
       # The suite serves the built frontend through the PRODUCTION nginx.conf in nginx:alpine (frontend/scripts/
       # e2e-smoke-nginx.sh). The pull is its own step so image-pull time is not charged to Playwright's 60 s

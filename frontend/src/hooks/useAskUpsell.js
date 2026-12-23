@@ -34,7 +34,7 @@ export default function useAskUpsell({
   // (Leaflet stops some of its own pointer events) can hide the press; it swallows nothing, so a Plan card
   // still opens its popup on the same click. ⚠️ Not `useOutsideDismiss`: that ignores presses inside the map
   // frame, and a press on the map must close this popover, which belongs to the masthead and not the map.
-  // It stands down over a dialog this shell does not own (the postcode prompt, the four-day sheet), where a
+  // It stands down over a dialog this shell does not own (the postcode prompt, a sheet), where a
   // press would otherwise close the upsell invisibly behind it. The trigger's own press toggles, so it is
   // excluded here.
   useEffect(() => {

@@ -2,11 +2,11 @@ import { useMemo } from 'react';
 import { mapFindWindowsOf } from '../utils/shellDerivations.js';
 
 /**
- * What a pick in Find does (find-and-favourites-plan.md F1): on the screen it opens a sheet or moves the origin, over
+ * What a pick in Find does (find-and-favourites-plan.md F1): on the screen it opens the map or a sheet, or moves the origin, over
  * the map view it goes to the Map pane's own channel. Find closes because every route here takes it down (the shell's
  * {@code closeShellLayers}, or the dialog's own close).
  *
- * <p>No effects. The two {@code FromFind} refs are the shell's, which reads them for focus return and clears them.
+ * <p>No effects. The {@code areaFromFindRef} is the shell's, which reads it for focus return and clears it.
  *
  * @param {object} input
  * @param {Array<object>} input.heatStripCards
@@ -14,9 +14,9 @@ import { mapFindWindowsOf } from '../utils/shellDerivations.js';
  * @param {boolean} input.mapOpen
  * @param {function(): void} input.overtake a press on the map, against a waiting Ask pick
  * @param {?function} input.onFindOnMap the Map pane's channel
- * @param {{current: boolean}} input.sheetFromFindRef
  * @param {{current: boolean}} input.areaFromFindRef
  * @param {function} input.openSheetLayer
+ * @param {function({id: *, name: string}): void} input.openPlace opens the map on a place picked from the screen
  * @param {function} input.openWindowOnMap
  * @param {?function} input.setOrigin
  * @param {function} input.setAreaSheet
@@ -24,7 +24,7 @@ import { mapFindWindowsOf } from '../utils/shellDerivations.js';
  *   pickFindRegion: function, pickFindArea: function}}
  */
 export default function useFindPicks({
-  heatStripCards, forecastDates, mapOpen, overtake, onFindOnMap, sheetFromFindRef, areaFromFindRef, openSheetLayer,
+  heatStripCards, forecastDates, mapOpen, overtake, onFindOnMap, areaFromFindRef, openSheetLayer, openPlace,
   openWindowOnMap, setOrigin, setAreaSheet,
 }) {
   /** The windows Find offers on the Map: only those the map's own window control can reach. */
@@ -38,16 +38,15 @@ export default function useFindPicks({
     onFindOnMap?.(pick);
   };
   /**
-   * A place picked in Find, by context. The screen: the next-days sheet, as ever. The map view: fly there and open
-   * its callout, through the Map pane's own channel.
+   * A place picked in Find, by context. The screen: the map view on that place (one-place-card-plan.md §6). The map
+   * view: fly there and open its card, through the Map pane's own channel.
    */
   const pickFindLocation = (spot) => {
     if (mapOpen) {
       findOnMap({ kind: 'location', id: spot.id ?? null, name: spot.name });
       return;
     }
-    sheetFromFindRef.current = true;
-    openSheetLayer({ spot });
+    openPlace(spot);
   };
   /**
    * A window picked in Find (G2a): the Map with that window selected, from any tab. On the Map it is selected in place;

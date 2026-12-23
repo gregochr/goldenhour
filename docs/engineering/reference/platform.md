@@ -234,7 +234,7 @@ changing or clearing it changes the routing target, so `LocationService.update` 
 `drive_target_changed_at`, delete the location's `user_drive_time` and `region_drive_time` rows, via
 `invalidateDriveTimes`); a pin move behind a drive point, or a rename over the same coordinates, changes no target and
 invalidates nothing. The reach payload carries `driveTo` (the name) and the Plan/Map drive line reads
-`1h 20min to Glenridding` (callout, the Plan strip's peek chip, the four-day sheet's meta line), with miles dropped on
+`1h 20min to Glenridding` (callout, the Plan strip's peek chip), with miles dropped on
 that line; list rows, leave times and verdicts do not name it.
 **The 422** (`DriveRoutabilityGuard`, called by `LocationController` *before* the service's transaction opens): a create,
 a coordinate move on a place with no drive point, and clearing a drive point are refused with `422

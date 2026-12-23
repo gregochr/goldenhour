@@ -97,8 +97,7 @@ export function footerModel({
  * The footer's right-aligned jump — the next window that gives the dominant want, or the honest
  * denial when none is in the served horizon (§4 #7, §7 check 6). {@code null} when there is nothing
  * dimmed to jump away from. A third, plain-text kind ({@code 'noStrip'}) names a fitting window the
- * strip itself cannot show (it has no tide there), so the footer never denies a window the callout
- * and the four-day sheet would name.
+ * strip itself cannot show (it has no tide there), so the footer never denies a window the card would name.
  *
  * @param {object} model `stripModel`'s result
  * @param {?{eventType: string}} activeRow the window on screen — its OWN kind decides the "beyond"

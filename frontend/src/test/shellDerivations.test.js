@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   NO_HIGHLIGHT, askHighlightOf, comingUpEntryIdsOf, mapFindWindowsOf, picksFactsOf, planSafetyOf,
-  sheetLocationOf, sheetPlanFromOf,
+  mappablePlaceOf,
 } from '../utils/shellDerivations.js';
 
 describe('picksFactsOf', () => {
@@ -47,43 +47,35 @@ describe('comingUpEntryIdsOf', () => {
   });
 });
 
-describe('sheetLocationOf', () => {
+describe('mappablePlaceOf', () => {
+  const at = { lat: 55, lon: -1 };
   const roster = [
-    { id: 1, name: 'Bamburgh' },
-    { id: 2, name: 'Seahouses' },
-    null,
-    { id: 3, name: 'Seahouses' },
+    { id: 1, name: 'Bamburgh', ...at },
+    { id: 2, name: 'Craster', ...at },
+    { id: 3, name: 'Craster', ...at },
+    { name: 'No id', ...at },
+    { id: 4, name: 'Switched off', enabled: false, ...at },
+    { id: 5, name: 'No coordinates' },
   ];
 
   it('finds the location by id first', () => {
-    expect(sheetLocationOf({ id: 3, name: 'Seahouses' }, roster)).toBe(roster[3]);
+    expect(mappablePlaceOf({ id: 3, name: 'Bamburgh' }, roster)).toBe(roster[2]);
   });
 
-  it('falls back to the first location with the name when the id matches nothing', () => {
-    expect(sheetLocationOf({ id: 99, name: 'Seahouses' }, roster)).toBe(roster[1]);
+  it('falls back to the first location with the name when the id matches nothing, or there is none', () => {
+    expect(mappablePlaceOf({ id: 99, name: 'Craster' }, roster)).toBe(roster[1]);
+    expect(mappablePlaceOf({ name: 'Craster' }, roster)).toBe(roster[1]);
   });
 
-  it('matches by name alone when the spot has no id', () => {
-    expect(sheetLocationOf({ id: null, name: 'Bamburgh' }, roster)).toBe(roster[0]);
-    expect(sheetLocationOf({ name: 'Bamburgh' }, roster)).toBe(roster[0]);
+  it('⚠️ is null for a place the map cannot show: switched off, or with no coordinates', () => {
+    expect(mappablePlaceOf({ id: 4, name: 'Switched off' }, roster)).toBeNull();
+    expect(mappablePlaceOf({ id: 5, name: 'No coordinates' }, roster)).toBeNull();
   });
 
-  it('does not let a spot with no id match a roster entry that has no id', () => {
-    const noId = [{ id: null, name: 'Other' }, { id: 1, name: 'Bamburgh' }];
-    expect(sheetLocationOf({ id: null, name: 'Nowhere' }, noId)).toBeNull();
-  });
-
-  it('is null when neither id nor name matches', () => {
-    expect(sheetLocationOf({ id: 99, name: 'Nowhere' }, roster)).toBeNull();
-  });
-
-  it('is null with no spot', () => {
-    expect(sheetLocationOf(null, roster)).toBeNull();
-  });
-
-  it('is null when the roster is not an array', () => {
-    expect(sheetLocationOf({ id: 1, name: 'Bamburgh' }, null)).toBeNull();
-    expect(sheetLocationOf({ id: 1, name: 'Bamburgh' }, undefined)).toBeNull();
+  it('is null when nothing matches, with no place, or with no roster', () => {
+    expect(mappablePlaceOf({ id: 99, name: 'Alnmouth' }, roster)).toBeNull();
+    expect(mappablePlaceOf(null, roster)).toBeNull();
+    expect(mappablePlaceOf({ id: 1, name: 'Bamburgh' }, null)).toBeNull();
   });
 });
 
@@ -151,69 +143,6 @@ describe('askHighlightOf', () => {
   it('shares one empty map for every no-highlight answer', () => {
     expect(NO_HIGHLIGHT.size).toBe(0);
     expect(askHighlightOf({ ...on, askActiveRank: null })).toBe(askHighlightOf({ ...on, mapOpen: true }));
-  });
-});
-
-describe('sheetPlanFromOf', () => {
-  const north = { id: 1, name: 'North', enabled: true, baseName: 'Alnwick', baseLat: 55.4, baseLon: -1.7 };
-
-  it('offers the region as the origin when nothing rules it out', () => {
-    expect(sheetPlanFromOf({ regionName: 'North' }, [north], { id: 2 })).toEqual({
-      name: 'North', reason: null, region: north,
-    });
-  });
-
-  it('is null for a spot with no region name', () => {
-    expect(sheetPlanFromOf({ regionName: '' }, [north], null)).toBeNull();
-    expect(sheetPlanFromOf({}, [north], null)).toBeNull();
-    expect(sheetPlanFromOf(null, [north], null)).toBeNull();
-  });
-
-  it('is null for a spot with no region name even when a roster record has a null name', () => {
-    expect(sheetPlanFromOf({}, [{ id: 1, name: null, enabled: true }], null)).toBeNull();
-  });
-
-  it('skips empty roster entries when looking for the region record', () => {
-    expect(sheetPlanFromOf({ regionName: 'North' }, [null, north], { id: 2 })).toEqual({
-      name: 'North', reason: null, region: north,
-    });
-  });
-
-  it('is null when the region record is not in the roster', () => {
-    expect(sheetPlanFromOf({ regionName: 'Gone' }, [north], null)).toBeNull();
-    expect(sheetPlanFromOf({ regionName: 'North' }, null, null)).toBeNull();
-  });
-
-  it('says a switched-off region is switched off, and offers no region', () => {
-    const off = { ...north, enabled: false };
-    expect(sheetPlanFromOf({ regionName: 'North' }, [off], null)).toEqual({
-      name: 'North', reason: 'North is switched off', region: null,
-    });
-  });
-
-  it('says a region with no base town has no base town to plan from', () => {
-    const baseless = { id: 1, name: 'North', enabled: true, baseName: '', baseLat: null, baseLon: null };
-    expect(sheetPlanFromOf({ regionName: 'North' }, [baseless], null)).toEqual({
-      name: 'North', reason: 'North has no base town to plan from', region: null,
-    });
-  });
-
-  it('says the current origin is already the one planned from', () => {
-    expect(sheetPlanFromOf({ regionName: 'North' }, [north], { id: 1 })).toEqual({
-      name: 'North', reason: 'Already planning from North', region: null,
-    });
-  });
-
-  it('puts switched off ahead of no base and already planning when all three hold', () => {
-    const all = { id: 1, name: 'North', enabled: false, baseName: '' };
-    expect(sheetPlanFromOf({ regionName: 'North' }, [all], { id: 1 }).reason).toBe('North is switched off');
-  });
-
-  it('puts no base ahead of already planning when both hold', () => {
-    const both = { id: 1, name: 'North', enabled: true, baseName: '' };
-    expect(sheetPlanFromOf({ regionName: 'North' }, [both], { id: 1 }).reason).toBe(
-      'North has no base town to plan from',
-    );
   });
 });
 

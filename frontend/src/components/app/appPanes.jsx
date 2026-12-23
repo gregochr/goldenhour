@@ -65,7 +65,6 @@ export function buildMapPane({
         mapTideMode={reader.mapTideMode}
         saveTideMode={reader.saveTideMode}
         onOpenSettings={onOpenSettings}
-        onOpenLocationSheet={handoffs.openLocationSheet}
       />
     </Suspense>
   );

@@ -17,7 +17,7 @@
  * foreign: not locating your own root is not evidence that nothing is over you.
  *
  * <p>{@code ignore} names the one dialog a caller is about to close itself: Ask's own sheet is outside the
- * root, and "Open in Plan ›" pressed inside it closes it first, so it is not a second modal for that press
+ * root, and "Show on map" pressed inside it closes it first, so it is not a second modal for that press
  * to refuse (F5). Nothing else is ever ignored.
  *
  * @param {?Element} root the shell's root node
