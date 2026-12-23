@@ -2222,3 +2222,15 @@ describe('UserSettingsModal — a home save that fails says so', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
+
+describe('UserSettingsModal — the Drive times door sits with Drive times', () => {
+  it('draws a LITE reader\'s "What does this do?" in the Drive times section, not under Emails', async () => {
+    getSettings.mockReset().mockResolvedValue(LITE_SETTINGS);
+    renderModal();
+
+    const door = await screen.findByTestId('guide-why-drive');
+
+    expect(door.closest('section')).toContainElement(screen.getByTestId('settings-refresh-drive-btn'));
+    expect(screen.getByTestId('settings-marketing-section')).not.toContainElement(door);
+  });
+});

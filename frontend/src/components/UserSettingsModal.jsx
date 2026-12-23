@@ -920,6 +920,8 @@ export default function UserSettingsModal({
                 </p>
               )}
             </div>
+            {/* Outside the greyed wrapper, which is pointer-events-none. */}
+            {!isPro && <GuideWhy section="settingsDrive" testId="guide-why-drive" />}
           </section>
 
           {/* Emails — every role, no Pro pill: consent is not a feature. The wording is the
@@ -959,8 +961,6 @@ export default function UserSettingsModal({
                 </p>
               )}
             </div>
-            {/* Outside the greyed wrapper, which is pointer-events-none. */}
-            {!isPro && <GuideWhy section="settingsDrive" testId="guide-why-drive" />}
           </section>
           {!isPro && (
             <p className="text-center text-ink-2 text-ctl">
