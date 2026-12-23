@@ -87,7 +87,7 @@ Reaching 15 therefore needs cuts that move these too (§3.1, W-final).
 
 ## 1. Goals and end state
 
-**The goal is that both files reach zero suppression rows** (App 6 → 0 and shell 5 → 0, so the frontend sum falls by
+**The goal is that both files reach zero suppression rows** (for the shell, subject to §3.3) (App 6 → 0 and shell 5 → 0, so the frontend sum falls by
 11). That is what `code-quality-plan.md` §6 counts as done for the top eight ("each below their own §1.3 thresholds").
 
 No file of this size has yet reached the limits. MapView 2f is the precedent for *grouped-prop children* only:
@@ -99,8 +99,7 @@ function-level rows". So the two final cuts are measured before they are built:
   remove about 30 complexity points, and the statement count falls below 40 at about A8. `max-lines-per-function` needs
   A10. A10 is written from a measured prototype (below).
 - **`WindowFirstShell`** ends as a composition root: every cluster in a hook, and the returned tree in children that take
-  grouped prop objects. Its final cut, W-final, needs the three moves named in §3.1 on top of the hook and JSX steps,
-  and it is rated high.
+  grouped prop objects. Its final cut, W-final, is measured in §3.3: the file clears its limit, and the function probably needs one exception.
 - **Measure before building the last cut.** The A10 table (after A9 merges) and the W-final table (after W13 merges) are
   each written in a **docs-only PR** to this plan, as follows:
   - Each table carries an ESLint measurement of a prototype cut. Sonnet makes the prototype in a throwaway worktree, and
@@ -224,11 +223,11 @@ about it.
 | W11b | The sheet layers and the location-sheet handoff. `useSheetLayers` at 746 is state-only: it holds `sheetKey`/`sheetScope`, plus `sheetSpot`/`sheetWindowKey` (no reader between 455 and 746) and `openSheetLayer` (776). `areaSheet` stays at 397 with the shell, because `useAreaFind` reads it at 399. `useLocationSheetHandoff` sits at 1129: `closeShellLayers()` and `setSheetSpot` stay in **one effect body** (1129–1171, with the `set-state-in-effect` disable at 1143 re-placed), never split across two effects or across an effect and a handler. The `useBackLayer` calls for sheet card, spot, area and search stay at their slots (1218–1220, 1233). | `hooks/` | ~60 | high | **First:** Back with two layers (the area sheet with a location sheet over it: one Back closes only the top; `go(-2)` behaviour per `plan-tab.md`). Pins: `…LocationSheetHandoff` (10), `backDialogsPlan`, `backDialogsPlanCold`. *After review:* the "control outside the panel over Ask" case is defensive (the app sends no such opener), kept because it is the only thing that fails if the guard goes. The pin that focus returns to an opener inside the dock holds in jsdom only: in a browser focus stays on the map title, on `main` too; a separate fix follows. |
 | W12 | The dialogs JSX: `ShellSpotList`, `ShellFind`, `ShellAreaSheet` and `ShellLocationSheet`, rendered in today's order (spot list → Find → area → location; the area sheet stacks under the location sheet at equal `z-50`) with today's keys (`sheetCard.key`, `searchSeed`, `areaSheet.id`, `sheetSpot.id ?? name`). Each lazy keeps its own `Suspense fallback={null}`, and the two-deep guards (`stacked`, `escapeEnabled`) move verbatim. | `components/shell/` | ~118 | medium | Pins: `…Sheet`, `locationSheetShell`, `…Find`, `backDialogsPlan(Cold)`. |
 | W13 | The masthead: `ShellMasthead` (band 2397–2486, both arms) and the menu element (2327–2351, which carries `onWarmSettings`). `mastMenuOpen` and `menuBtnRef` stay in the shell and are passed in (the close list, the Operations focus return, and the guide, postcode and tick-line fallbacks use them). The three `WRAP_MAX_WIDTH` wrappers stay in the shell. | `components/shell/ShellMasthead.jsx` | ~70 | medium | **First:** 2484. Pins: `…Masthead` (40), `AppSettingsRoutes`, `GuideShell`, `askDockCss`. |
-| W-final | The cut that brings `WindowFirstShell` under 80 / 40 / 15 and the file under 500. It is written into this table in a docs-only PR after W13 merges, from a measured prototype (§1), and is expected to span several PRs. The candidates, all needed in some form, given the measured floor (§0.2): **(1)** the 21 signature defaults move into two or more `withShellDefaults*` helpers of at most 14 defaults each. A plain `{ ...DEFAULTS, ...props }` is **not** equivalent: App passes explicit `undefined` (`App.jsx:1035, 1053, 1101`), and a destructuring default replaces `undefined` where a spread keeps it. The helpers test `=== undefined`. **(2)** `useBackLayer` calls and the render-phase edges (813–824) move into custom hooks called at today's slots, ties unchanged (§3.2 allows this). **(3)** `useShellLayerState()`, called at 391, above the first reader of any close-list state (`useAreaFind` at 399). **(4)** One or more layout children taking grouped prop objects; a single `ShellLayout` holding the ~150+ counted lines of JSX left after W13 would itself break 80, so it splits. | — | — | high | — |
+| W-final | **Measured in §3.3 (F1 to F7).** It was to bring `WindowFirstShell` under 80 / 40 / 15 and the file under 500. The prototype clears the file; the function's floor is measured again after phase 4. | see §3.3 | — | medium to high | Place card phase 4; then §3.3. |
 
 **`max-lines` for the shell:** the gross lines out sum to about 1,042 through W11 and about 1,230 through W13. With
 100–200 counted lines added back for call sites and imports, the file is at roughly 520–620 after W13. The forecast for
-clearing it is **W-final, possibly W13**, and that PR prunes it.
+clearing it was W-final, possibly W13. **It was missed: the file was 835 after W13. F7 clears it** (§3.3) and prunes it.
 
 ### 3.2 What stays in the shell, and why
 
@@ -238,7 +237,7 @@ clearing it is **W-final, possibly W13**, and that PR prunes it.
   - It is defined at 646 and first called during render on the settings edge (814–817) and the Operations edge
     (821–824), so every setter it calls must exist before 814.
 
-  The nine states it writes are `sheetKey`, `sheetScope`, `sheetSpot`, `sheetWindowKey`, `searchSeed`, `areaSheet`,
+  The eleven states it writes are `lightPopOpen` and `lensPopover` (both added since this was first written), `sheetKey`, `sheetScope`, `sheetSpot`, `sheetWindowKey`, `searchSeed`, `areaSheet`,
   `askSheetOpen`, `askUpsellFor` and `mastMenuOpen`. Each is owned either by the shell's own `useState` or by a
   **state-only hook** (`useState`/`useCallback`, no effects) called above that state's first reader. Behaviour hooks
   (those with effects) receive `[value, setter]` pairs. No hook hands the list a `release()`.
@@ -277,6 +276,67 @@ clearing it is **W-final, possibly W13**, and that PR prunes it.
 - **`MapScreen` stays rendered inside the shell root, never portalled.** In the words of the comment at 2774–2776: "so
   `foreignDialogOpen` keeps seeing the dialogs *outside* the shell, and Ask, `/` and ⌘K keep working".
 - **`useIsMobile` is read once, in the shell,** and passed to children as `isMobile`.
+
+### 3.3 W-final, measured
+
+The prototype is `prototype/shell-final` at `a273eef17`: ten commits on W13's reviewed code, never merged. **Coverage, E2E
+and a browser were not run on it**, so these are sizes, not proof of behaviour.
+
+| cumulative cut | function lines / statements / complexity | file lines |
+|---|---|---|
+| after W13 | 746 / 136 / 100 | 835 |
+| 1. signature defaults through one `withDefaults` helper | 744 / 137 / 79 | 841 |
+| 2. `useShellLayerState` | 725 / 128 / 79 | 821 |
+| 3. Back layers, close edges and close registration in hooks | 695 / 111 / 73 | 791 |
+| 4. seven hooks for Ask, the map's list and the sheet's return | 539 / 74 / 59 | 626 |
+| 5. map actions, Ask's door, popover releases, sheet card, screen jumps | 463 / 61 / 48 | 549 |
+| 6. layout children, values by name, **breaks rule 15** | 295 / 61 / 20 | 360 |
+| 6, with rule 15 kept | **342 / 61 / 28** | not measured |
+| 7. as 6, whole result objects, **breaks rule 15** | 209 / 71 / 20 | 274 |
+| 7 with five domain hooks (review's sketch), **breaks rule 15** | 110 / 40 / 9 | 170 |
+| 8–10. four "model" hooks and grouped children, breaks rules 1 and 15 | 52 / 9 / 6 | 77 |
+
+Measured with the repo's ESLint settings. Rule 15 is that a conditional block keeps its mount condition in the shell. Rows 6 and
+later moved six of them into children. W10 measured what that does for the Ask bar: a visible scroll jump on rotation.
+
+**What is settled**
+
+- **The file's `max-lines` row clears**, at row 6 in any form.
+- **Rows 8 to 10 are not built.** Two of their hooks are slices, not concerns (one takes 5 inputs and returns 61 names),
+  `askDockCss.test.js` fails, and `ShellThisWeek` is still over 80 lines.
+- **Whole objects are cheap.** The children's statements go from 1 to between 6 and 12 and their complexity does not change,
+  but `ShellThisWeek` (86) and `ShellScreenBody` (82) pass 80 lines and must be split or take some values by name.
+- **No route to 80 lines was found**, by the prototype or by either review.
+
+**What is not settled: the function's floor.** The right shape is the sketch's (`useAskHost`, `useFurtherAhead`, `useShellSheets`,
+`useShellAsk`, a `shellStack` helper, `ShellScreenPane`) with rule 15 kept. That was not measured. Adding row 6's difference gives
+about 157 / 40 / 17, which is an estimate. Phase 4 of the place card series then removes one of the six conditions, one Back layer, and
+much of the sheet-return and Ask code. **So the floor is measured once more after phase 4 (step F5a), and the owner is asked
+then, with that number.** The expected question is one named exception, for function length only. `code-quality-plan.md` §6
+would then say that a named exception does not count towards a rule "reaching zero", and would record the size, because
+`eslint-suppressions.json` stores a count and enforces no size.
+
+**The steps.** All wait for phase 4 of `one-place-card-plan.md`. "Function after" is from before it.
+
+| step | what | function after | risk | pin first |
+|---|---|---|---|---|
+| F1 | Lint: `no-restricted-globals` for 37 browser names (`origin`, `name`, `status`, `screen`, `event` …). 0 hits on `main` today | — | low | — |
+| F2 | `withDefaults`, testing `=== undefined`, never a spread | 744 / 137 / 79 | low | all 21 defaults by name and value (20 after phase 4); `null`, `false` and `0` survive |
+| F3 | `useShellLayerState`, above `useAreaFind` | 725 / 128 / 79 | low–medium | `closeShellLayers` clears all eleven states (nine after phase 4) |
+| F4 | Three hooks at today's slots: close edges, before `useMapDoors`; close registration with Operations' focus return, straight after it; the first five Back layers (four after phase 4). **Ask's own Back layer stays in the shell**: it needs a value computed later | 695 / 111 / 73 | medium | Back closes layers in order; each close edge; focus to the ☰ button when Operations closes |
+| F5 | What phase 4 leaves of the Ask hooks, the map's List door and the area sheet's focus flag | 539 / 74 / 59 | medium | focus after closing the dock, the upsell and the Ask sheet; both "Show on map" routes; focus to Find after the area sheet |
+| F5a | Prototype the sketch's shape with rule 15 kept; a docs PR; the owner's decision | — | — | — |
+| F6 | Map actions and the small hooks | 463 / 61 / 48 | medium | each Find door; the light and lens popovers' releases, at home and away |
+| F7 | Layout children in the shape F5a settles | F5a | medium–high | each arm's DOM; an away origin in the masthead, lens bar, map header and Find; W10's rotation case in a browser |
+
+**Traps the prototype fell into**
+
+- **A name dropped from a destructure can be a browser global.** `origin` became `window.origin`, first in F6's popover hook
+  and then in the children. Lint and the build passed; only tests caught it. F1 reports every one.
+- **A child that renders another child** was missed when props were regrouped (`ShellThisWeek` inside the screen body).
+- **`askDockCss.test.js` reads the shell's source**, so the column's `div` and the two inner width wrappers stay (§3.2).
+- **Hook order:** F3 moves `useSheetLayers`, one `useRef` and five `useState` calls above `useAreaFind` and `useIsMobile`. By
+  reading, those are state only, with no effects.
 
 ---
 
@@ -377,7 +437,7 @@ clearing it is **W-final, possibly W13**, and that PR prunes it.
 
 | risk | where | mitigation |
 |---|---|---|
-| A render-phase edge reaches a setter not yet defined (temporal dead zone) | W7, W9, W11 | §3.2: the close list's nine states are owned above their first reader; no `release()`. Rule 3's slot table proves every input is initialised above its hook. |
+| A render-phase edge reaches a setter not yet defined (temporal dead zone) | W7, W9, W11 | §3.2: the close list's states are owned above their first reader; no `release()`. Rule 3's slot table proves every input is initialised above its hook. |
 | A hook is handed a binding declared after its slot (a TDZ crash on every render) | W9, W11, W-final | Rule 3. W9 keeps `closeAskDock`, `openAskDock` and the upsell handlers in the shell; `askKeyRefused` is read only at 2145. |
 | Layout effects reorder and focus lands elsewhere | W6, W7, W9 | §3.2 inventory; hooks split wherever an inventory item lies between their slots (W6, W7c, W9b, W9c). |
 | The Ask dock starts closing on routes | W9 | §3.2: not on the list; `AskShellDock` 619/651 pin it. |
@@ -395,7 +455,7 @@ clearing it is **W-final, possibly W13**, and that PR prunes it.
 
 ## 6. After the series
 
-Both files are at zero rows. `scripts/quality/hotspots.py` is re-run and its top five are appended to
+`App.jsx` is at zero rows. The shell is at zero, or at the one named exception §3.3 may ask for. `scripts/quality/hotspots.py` is re-run and its top five are appended to
 `code-quality-plan.md`'s log (that plan's §6). The next tightening step (§6 there) applies to these files like any
 other.
 
@@ -503,4 +563,4 @@ Each row records the step's measured counts after it lands (rule 13).
 | W11a | `refactor/find-hooks` | #2396 | 2026-12-22 | shell 1,019 | `WindowFirstShell` 930 / 145 / 140 (was 994 / 155 / 140, measured on main with #2382); new `hooks/useFindState.js` 4 lines, `hooks/useFindKeys.js` 47 (44 / 7 / 1), `hooks/useFindPicks.js` 46 (44 / 7 / 1). Shell file 1,081 → 1,019. `useFindState` is state only, at the old `searchSeed` slot above `useAreaFind`; `useFindKeys` holds `openFind`, `findNode` and the three effects at the slot they had; `useFindPicks` holds `mapFindWindows` and the five picks and has no effect. *Inventory:* unchanged. The ⌘K `document` listener stays after the shell's pointerdown and focusin listeners and before the `/` listener, the `onFindOpenChange` and focus-after-close effects stay between the same neighbours, no layout effect moved, and the six `useBackLayer` calls and both `FromFind` clearing effects stay in the shell. The listener's dependency array gained `setSearchSeed` and `shellRef`, both stable. *Tests:* pinned on the old code first: focus after a ⌘K close over the map view (the view's own button, `preventScroll`), Find's windows following `forecastDates` and a data refresh, focus left alone while a picked place's sheet loads, and overtake-before-pane (`FindOvertakeOrder.test.jsx`, the order being invisible on screen). Left to the hooks' own tests, though a reader can reach them: the button's refusal under the guide (below the docked width it is live behind the guide sheet) and `openSheetLayer(null)` in the region and area picks (with Find open, a Your places chip with no window opens a sheet under it, and the pick closes it). Unpinned in the shell, no input telling them apart: the button's refusal when not offered, the key's `guideModal` refusal with Find closed (the guide's panel is a foreign dialog), a seed changing while open, the `sheetKey` arm of focus-after-close, and a place with no id. The hooks' own tests cover each. *Stryker:* state 100, picks 100, keys 96.43 (left: an unreachable optional chain, the `documentElement` arm, and `findWasOpen`'s value, which differs only under StrictMode). *Browser* (seeded E2E backend, production builds, main against the branch, 390/800/1280, `pro` and `lite`): opening and closing by button, ⌘K, Escape, Back and backdrop, each pick over the map and the window, area and place picks on the screen, and Find held loading then failed gave the same focus, address, history length, scroll and dialogs; the map pane's offset differed by up to 7px, less than main against itself (11px); the review's five repeats per build matched exactly. Not reachable in the seed: a region pick on the screen and the light popover's door. |
 | W11b | `refactor/sheet-layers` | #2398 | 2026-12-23 | shell 993 | `WindowFirstShell` 902 / 139 / 136 (was 930 / 145 / 140); new `hooks/useSheetLayers.js` 17 lines (16 / 6 / 1), `hooks/useLocationSheetHandoff.js` 32 (31 / 3 / 5). Shell file 1,019 → 993. `useSheetLayers` is state only, at the old `sheetKey` slot, and now holds `sheetSpot`/`sheetWindowKey` too (declared earlier before; nothing between read them during render, and the settings edge, `closeShellLayers`' first call in render, is below). `useLocationSheetHandoff` holds the nonce refs and the one effect, at its old slot, with `closeShellLayers()` and `setSheetSpot` still in one body and the dependency list unchanged (`exhaustive-deps` disabled, the reason rewritten: the rest are new each render or change with the view). There was no `set-state-in-effect` disable to move. *Inventory:* unchanged: no layout effect or listener moved, the handoff effect keeps its place between the register-close pair and the area flag's clearing effect, and the refs it sets are still declared above it. *Tests:* pinned on the old code first: one Back per layer over the area sheet, its cold chunk too, and `go(-2)` when both leave; the handoff's opener (inside and outside the panel over Ask), region name and arrival as the only layer. Unpinned and left so, the app not sending them: a truthy non-boolean `inPlan`, a non-element or lingering opener, a place with fields omitted, a date without a target type, `closeMap` with no view open. *Stryker:* handoff 95.24, layers 90.91 (left: `||` for the date/type pair, the heading's `?.`, the constant dependency list). *Browser* (seeded E2E backend, production builds, the W11a head against this branch, 390/800/1280, `pro`, `lite` and `admin`): the spot list, the callout's two routes, area and place sheets opened and closed by Escape, Back, Forward, buttons, backdrop and a route off the screen, and settings and Operations over a sheet, matched on focus, address, history length, scroll, dialogs and callout. Not offered and so not run: the List on a phone and "Four days here" for `lite`. Not reached: a handoff with an opener from the panel over Ask. |
 | W12 | `refactor/dialogs-jsx` | #2403 | 2026-12-23 | shell 897 | `WindowFirstShell` 806 / 138 / 111 (on `78a97be8d`: 901 / 138 / 134; file 991 → 897). New in `components/shell/`: `ShellSpotList` (19 lines, complexity 4), `ShellFind` (40, 6), `ShellAreaSheet` (33, 3), `ShellLocationSheet` (63, 14). The shell keeps all state, handlers, hooks, `useBackLayer` calls and the four mount conditions (rule 15). Each key stays on the element it was on; each lazy keeps its `Suspense` and stand-in, moved with it. None of the four has its own `ChunkErrorBoundary`, before or after: a failed dialog chunk is caught by the screen's. Handlers: the multi-statement ones (the list's row pick, Edit sub-regions, Plan from, Show on map) moved, every value they read being a prop, statement order kept; the area sheet's `showAreaOnMap` stays named in the shell. Props are the shell's own names; no memo or object prop added. *Tests:* pinned first in `WindowFirstShellDialogProps.test.jsx`, what each dialog and stand-in is handed. Of 119 prop mutants on the old code, left unpinned and why: the four keys and `area={areaSheet}` (equivalent, or an identity that cannot change under a modal), and the halves of `stacked` / `escapeEnabled` / the id fallback that need search or a place sheet where neither can be. A sweep of the 117 call arguments: 2 survivors per sheet-over-search half (`searchSeed`, same reason). *Browser* (seeded E2E backend, production builds of W11b against this branch, 390/800/1280, `pro` and `lite`, light and dark): each dialog from its doors, two stacked, closed by button, Escape, Back, backdrop and pick, resized and rotated while open, chunks held (Escape and Back during the stand-in, then released) and failed (retry), compared on focus, address, history length, page and sheet scroll, open dialogs, their HTML and console. All matched; the only differences were chunk file hashes in the failure message. The review added the List on a phone, Lite's Four days here and Ask's Open in Plan: all match. Also here: one assertion on a `loadTime` of `0` deleted from `mapOpenRequest.test.js` (SonarCloud S5845; the explicit-null line above it fails under `??` and `||`), the one existing test line changed. *Bundles* (rule 8), `main` e0905e320 against the branch with it merged: identical asset list (hash-stripped, 59 files); entry closure 1115.52 → 1120.10 KB raw (+4.58) and 298.18 → 298.83 KB gzip (+0.65), from the new `propTypes` and call sites. |
-| W13 | `refactor/shell-masthead` | #2409 | 2026-12-23 | shell 806 | `WindowFirstShell` 746 / 136 / 100 (on `34c4901ca`: 806 / 138 / 111; file 1,583 → 1,493). New in `components/shell/`: `ShellMasthead` (41 lines, complexity 4), `ShellMastMenu` (32, 9), `ShellMastLight` (26, 5). The shell keeps `mastMenuOpen`, `menuBtnRef`, the two render-phase popover releases and the three `WRAP_MAX_WIDTH` wrappers. *Departures from the row:* three files, not one, to stay under the size limits; the menu and the light row are built in the shell's JSX and handed to `ShellMasthead` as nodes, as is the Ask field, so the two width arms stay in one component and the light row is not remounted on a resize. *Tests:* `fallbackFocus` to ☰ (plan line 2484) pinned first, with the rest of the wiring the old code left unpinned (18 of 73 prop mutants survived the suite; 5 after `WindowFirstShellMastheadWiring.test.jsx`, all equivalent: dropping the `if (next)` condition alone from either `if (next) setLensPopover(null)` (the lines themselves are pinned by `WindowFirstShellMasthead.test.jsx` and must stay), and the light popover's and its Find door's second guards). A sweep of the 68 values the shell passes: 3 survivors, the light's three second guards. Stryker: `ShellMasthead` 100, `ShellMastLight` 88.24, `ShellMastMenu` 84.62, the survivors optional calls on handlers that are always passed and the two `if (next)` above. *Browser* (seeded E2E backend, production builds of `34c4901ca` against this branch with it merged, 390/800/1280, `pro`, `lite` and `admin`, light and dark): the ☰ menu and each row, the postcode nudge (the seeded users have no postcode), both Find buttons, a sheet and the map over the masthead, resizing with each open; masthead HTML, size, tab stops, focus, address, history length, open dialogs and console matched in all 72 cases. A second run with a saved home, light and region base towns stubbed in the browser covered the phone's light popover (with its Find door) and planning away and home, `pro`, `lite` and `admin`: all 36 cases matched. *Bundles* (rule 8), `main` 192ddac64 against this branch with it merged: identical asset list (hash-stripped, 59 files); entry closure 1120.30 → 1122.99 KB raw (+2.69) and 298.87 → 299.38 KB gzip (+0.51), from the new `propTypes` and call sites. The review's browser run compared this branch with `main` 192ddac64 merged, as `pro`, `lite` and `admin`, at 390/800/1280 and resized across 640 and 1024, with no difference. |
+| W13 | `refactor/shell-masthead` | #2409 | 2026-12-23 | shell 835 (this row first said 806, the function's size before the step) | `WindowFirstShell` 746 / 136 / 100 (on `34c4901ca`: 806 / 138 / 111; file 1,583 → 1,493). New in `components/shell/`: `ShellMasthead` (41 lines, complexity 4), `ShellMastMenu` (32, 9), `ShellMastLight` (26, 5). The shell keeps `mastMenuOpen`, `menuBtnRef`, the two render-phase popover releases and the three `WRAP_MAX_WIDTH` wrappers. *Departures from the row:* three files, not one, to stay under the size limits; the menu and the light row are built in the shell's JSX and handed to `ShellMasthead` as nodes, as is the Ask field, so the two width arms stay in one component and the light row is not remounted on a resize. *Tests:* `fallbackFocus` to ☰ (plan line 2484) pinned first, with the rest of the wiring the old code left unpinned (18 of 73 prop mutants survived the suite; 5 after `WindowFirstShellMastheadWiring.test.jsx`, all equivalent: dropping the `if (next)` condition alone from either `if (next) setLensPopover(null)` (the lines themselves are pinned by `WindowFirstShellMasthead.test.jsx` and must stay), and the light popover's and its Find door's second guards). A sweep of the 68 values the shell passes: 3 survivors, the light's three second guards. Stryker: `ShellMasthead` 100, `ShellMastLight` 88.24, `ShellMastMenu` 84.62, the survivors optional calls on handlers that are always passed and the two `if (next)` above. *Browser* (seeded E2E backend, production builds of `34c4901ca` against this branch with it merged, 390/800/1280, `pro`, `lite` and `admin`, light and dark): the ☰ menu and each row, the postcode nudge (the seeded users have no postcode), both Find buttons, a sheet and the map over the masthead, resizing with each open; masthead HTML, size, tab stops, focus, address, history length, open dialogs and console matched in all 72 cases. A second run with a saved home, light and region base towns stubbed in the browser covered the phone's light popover (with its Find door) and planning away and home, `pro`, `lite` and `admin`: all 36 cases matched. *Bundles* (rule 8), `main` 192ddac64 against this branch with it merged: identical asset list (hash-stripped, 59 files); entry closure 1120.30 → 1122.99 KB raw (+2.69) and 298.87 → 299.38 KB gzip (+0.51), from the new `propTypes` and call sites. The review's browser run compared this branch with `main` 192ddac64 merged, as `pro`, `lite` and `admin`, at 390/800/1280 and resized across 640 and 1024, with no difference. |
