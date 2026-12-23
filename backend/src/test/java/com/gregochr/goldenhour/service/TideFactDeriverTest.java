@@ -577,7 +577,8 @@ class TideFactDeriverTest {
 
     private Integer matchFor(Set<TideType> wants, TideData data, Long midOffset) {
         stubSolarWindow();
-        when(tideService.deriveDualWindowTideData(eq(LOC_ID), eq(EVENT_TIME), anyLong(), anyLong()))
+        // The stubbed 30-minute solar span gives a 15-minute tight window, widened by 60.
+        when(tideService.deriveDualWindowTideData(eq(LOC_ID), eq(EVENT_TIME), eq(15L), eq(75L)))
                 .thenReturn(Optional.of(new TideService.DualWindowTideData(data, data, midOffset)));
         when(tideService.calculateTideAligned(data, wants)).thenReturn(false);
         return deriver().derive(LOC_ID, EVENT_TIME, wants, LAT, LON, TargetType.SUNSET)

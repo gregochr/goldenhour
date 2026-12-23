@@ -499,7 +499,8 @@ class TideServiceTest {
         assertThat(d.tideAligned()).isFalse();
         assertThat(d.tideMatch()).isEqualTo(52);
         verify(tideExtremeRepository).findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
-                eq(1L), any(), any());
+                eq(1L), eq(event.minusDays(2)), eq(event.plusDays(2)));
+        verifyNoMoreInteractions(tideExtremeRepository);
     }
 
     // -------------------------------------------------------------------------
