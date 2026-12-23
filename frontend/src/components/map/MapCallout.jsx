@@ -99,11 +99,6 @@ SheetBody.propTypes = {
  *        discipline. Reading `aligned` here answers the question it was built for (CLAUDE.md's
  *        two-tide-axes rule; see `buildTideAlignmentIndex`'s own doc for the full argument) — it
  *        would only be the forbidden conflation if used to answer the ON-THE-LIGHT question instead
- * @param {?object} [props.tideAlignmentIndex] the FULL index `tideOnLight` above is one entry of
- *        (`utils/locationSheet.buildTideAlignmentIndex`'s own result, not `lookupForWindow`'s
- *        single-window read) — needed only to scan FORWARD for this location's next fit
- *        (`utils/mapTideFit.js#nextAlignedRow`), since a single window's own fact cannot answer
- *        "when does it next align". Null renders the miss block's denial line rather than crashing
  * @param {?object} [props.eclipseSight] this window's served `BriefingSlot.EclipseSight` for THIS
  *        location, from `utils/locationSheet.buildEclipseIndex` via `lookupForWindow` (L4, L7,
  *        `docs/engineering/lunar-eclipse-plan.md`) — mounted as `EclipseSpotLine`, a sibling block
@@ -171,15 +166,6 @@ SheetBody.propTypes = {
  *        tests; the card re-reads it on any repaint, not on a timer
  * @param {?Function} [props.onSelectEv] `(row) => void` — switches the active window (the P6
  *        selection path, `MapView.jsx`'s `selectEvRow`)
- * @param {?Function} [props.onOpenSheet] `() => void` — the clamped prose's `Four days here ›`
- *        (increment §1). Opens this location's `LocationFourDaySheet` as the only dialog layer
- *        OVER the map, with this callout still mounted behind it, so dismissing the sheet returns
- *        the reader to the selection they opened it from. Called with no arguments: the CALLER
- *        reads the active window off its own state, because it already holds the one the map is on
- *        and a second copy passed from here could disagree with it
- * @param {?Function} [props.onOpenInPlan] `() => void` — the actions row's `Open in Plan`. The same
- *        sheet as `onOpenSheet`, plus the tab move its label promises. The two are deliberately
- *        NOT one control: the prose is a peek that keeps the map, the button names a destination
  * @param {?Function} [props.onClose] `() => void` — the ✕ button and the map-background click rule
  * @param {?string} [props.userRole] the reader's role, `'ADMIN' | 'PRO_USER' | 'LITE_USER'` — read only by
  *        the rating block (outcome-rating-plan.md §2 #5); null mounts none

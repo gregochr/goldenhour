@@ -3,7 +3,7 @@ import {
   installDialogDepthObserver, dialogDepth, fetchBriefing,
 } from './fixture.js';
 import {
-  waitForDetail, servedRow, servedSlot, sheetRows, expectExpandedRow, openSheetFromMap,
+  waitForDetail, servedRow, servedSlot, sheetRows, expectExpandedRow, openSheetFromMap, regionPanelFirstPlace,
 } from './sheet-helpers.js';
 
 /**
@@ -20,8 +20,10 @@ test.describe('Forecast drill-down from the Map', () => {
     const forecast = await fetchForecast(page);
     const briefing = await fetchBriefing(page);
 
-    // Chip -> callout. The callout names the place and prints its served written why.
-    const chip = visibleChips(page).first();
+    // Chip -> callout. The callout names the place and prints its served written why. Never the region panel's first
+    // row: the card would already have fetched the detail the sheet is about to be watched fetching.
+    const panelFirst = await regionPanelFirstPlace(page);
+    const chip = visibleChips(page).filter({ hasNotText: panelFirst }).first();
     await chip.click();
     const callout = page.getByTestId('map-callout');
     await expect(callout).toBeVisible();

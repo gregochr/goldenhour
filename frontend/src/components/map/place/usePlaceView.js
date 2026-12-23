@@ -1,5 +1,5 @@
 import { isCoastalTidalLocation, filterCalloutTopics, regionGlossFor } from '../../../utils/mapCallout.js';
-import { lookupForWindow } from '../../../utils/locationSheet.js';
+import { lookupForWindow, slotVerdictOf } from '../../../utils/locationSheet.js';
 import {
   buildPlaceCells, starBreakdown, unratedWordFor, windowState,
 } from '../../../utils/placeCard.js';
@@ -61,6 +61,15 @@ function headline(props, { isHide, away, scoreEntry, slotEntry }) {
   });
 }
 
+/**
+ * The headline's own words for the served "Not rated" of a window whose answer is in: the cell keeps the short word.
+ */
+function headlineWords(verdict, { ratingKnown }, { scoreEntry, slotEntry }) {
+  return verdict?.state === 'word' && ratingKnown && slotVerdictOf(scoreEntry, slotEntry) === 'UNRATED'
+    ? { ...verdict, word: 'Not rated in this window' }
+    : verdict;
+}
+
 /** The row's cells; none in day mode, which has no window. */
 function cellsFor(props, verdict, isHide) {
   const {
@@ -87,13 +96,16 @@ function cellsFor(props, verdict, isHide) {
 
 /** The Pro figures of a window: the two score bars and the tide fact, and the breakdown when it is provably true. */
 function proFigures(props, gates, { scoreEntry, verdict, coastal }) {
+  const locationType = props.location.locationType ?? [];
   const tide = gates.scores ? props.tideOnLight : null;
   return {
     tide,
     fiery: gates.scores ? (scoreEntry?.fierySky ?? null) : null,
     golden: gates.scores ? (scoreEntry?.goldenHour ?? null) : null,
     breakdown: gates.scores && verdict?.state === 'rating'
-      ? starBreakdown({ rating: verdict.rating, fact: tide, coastal })
+      ? starBreakdown({
+        rating: verdict.rating, fact: tide, coastal, locationType,
+      })
       : null,
   };
 }
@@ -146,7 +158,7 @@ export function placeView(rawProps) {
     now: props.now ?? appNow(),
     isHide,
     away,
-    verdict,
+    verdict: headlineWords(verdict, props, entries),
     isPro: gates.isPro,
     scoresLocked: gates.locked,
     cells: event && !isDay ? cellsFor(props, verdict, isHide) : [],

@@ -172,7 +172,6 @@ function props(over = {}) {
       driveToFor: vi.fn(() => 'drive'),
       getTideOnLightForLocation: vi.fn(() => 'tide'),
       getEclipseForLocation: vi.fn(() => 'eclipse'),
-      mapTideIndex: { i: 1 },
       scoreIndex: { s: 1 },
       slotIndex: { l: 1 },
       scoresKnown: true,
@@ -438,7 +437,6 @@ describe('MapCanvasLayers selection card', () => {
     expect(card.evRows).toBe(p.card.mapEvents);
     expect(card.scoreIndex).toBe(p.card.scoreIndex);
     expect(card.slotIndex).toBe(p.card.slotIndex);
-    expect(card.tideAlignmentIndex).toBe(p.card.mapTideIndex);
     expect(card.regionGlossIndex).toBe(p.card.regionGlossIndex);
     expect(card.astroConditionsByDate).toBe(p.card.astroConditionsByDate);
     expect(card.auroraResultsByDate).toBe(p.card.auroraNightRows);

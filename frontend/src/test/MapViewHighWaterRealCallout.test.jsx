@@ -64,6 +64,7 @@ vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null 
 
 import MapView from '../components/MapView.jsx';
 import { windowKey } from '../utils/windowKeys.js';
+import { buildPastSolarWindows } from '../utils/mapEvents.js';
 import { FRIDAY_HW } from './bigSeasFixtures.js';
 
 const TODAY = '2026-10-22';
@@ -136,6 +137,7 @@ const LOCATIONS = [{
 const ratings = {
   loaded: true,
   covers: () => true,
+  wasRead: () => true,
   canRate: true,
   mine: new Map(),
   saving: new Set(),
@@ -147,11 +149,11 @@ const ratings = {
   clearSaveError: vi.fn(),
 };
 
-function Pane() {
+function Pane({ locations = LOCATIONS, ...rest }) {
   const [date, setDate] = React.useState(FRI);
   return (
     <MapView
-      locations={LOCATIONS}
+      locations={locations}
       date={date}
       forecastDates={[TODAY, FRI]}
       autoEventType="SUNSET"
@@ -160,6 +162,7 @@ function Pane() {
       bigSeas={[FRIDAY_HW]}
       outcomeRatings={ratings}
       onSelectDate={(d) => setDate(d)}
+      {...rest}
     />
   );
 }
@@ -231,5 +234,33 @@ describe('MapView with the real place panel: stepping the card\'s own window row
     const sunset = screen.getAllByTestId('wf-win-row').find((r) => r.getAttribute('data-ev-id') === `solar:${FRI}:SUNSET`);
     await act(async () => { fireEvent.click(sunset); });
     expect(localStorage.getItem('mapFilterMinStars')).toBeNull();
+  });
+});
+
+describe('MapView with the real place panel: a past cell', () => {
+  // Today's sunrise has gone. The forecast row says 2; a briefing score left over from before it says 5.
+  const locations = [{
+    ...LOCATIONS[0],
+    forecastsByDate: new Map([
+      ...LOCATIONS[0].forecastsByDate,
+      [TODAY, { sunrise: { rating: 2, solarEventTime: `${TODAY}T06:20:00` } }],
+    ]),
+  }];
+  const briefingScores = new Map([[`${NE}|${TODAY}|SUNRISE|${SPOT.name}`, { rating: 5 }]]);
+  const pastCell = () => screen.getByTestId('map-callout-window-row')
+    .querySelector(`[data-ev-id="solar:${TODAY}:SUNRISE"]`);
+
+  it('agrees with the headline that window has when it is stepped to', async () => {
+    await act(async () => {
+      render(<Pane
+        locations={locations}
+        briefingScores={briefingScores}
+        pastSolarWindows={buildPastSolarWindows(locations, TODAY)}
+      />);
+    });
+    await act(async () => { fireEvent.click(screen.getByTestId('probe-chip')); });
+    expect(pastCell()).toHaveTextContent('2★');
+    await act(async () => { fireEvent.click(pastCell()); });
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent('2★');
   });
 });

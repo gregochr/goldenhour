@@ -168,14 +168,17 @@ export function buildPlaceCells(args) {
 }
 
 /**
- * The "4★ sky · tide on the light +1" line, only when it is provably true (plan item 5): a coastal place, the slot's
+ * The "4★ sky · tide on the light +1" line, only when it is provably true (plan item 5): a coastal place that is not a
+ * bluebell one (bluebells can move its stars too), the slot's
  * own combined rating equal to the one printed (so two payloads a generation apart print nothing), the sky score one
  * star away, and the tide fact agreeing with the direction.
  *
  * @returns {?{sky: number, detail: string}}
  */
-export function starBreakdown({ rating, fact, coastal }) {
-  if (!coastal || !fact || !Number.isFinite(rating) || !Number.isFinite(fact.skyRating)) return null;
+export function starBreakdown({
+  rating, fact, coastal, locationType = [],
+}) {
+  if (!coastal || locationType.includes('BLUEBELL') || !fact || !Number.isFinite(rating) || !Number.isFinite(fact.skyRating)) return null;
   const printed = Math.round(rating);
   if (fact.slotRating !== printed) return null;
   const difference = printed - fact.skyRating;

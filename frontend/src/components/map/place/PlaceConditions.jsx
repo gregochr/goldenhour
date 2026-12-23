@@ -53,7 +53,7 @@ Badges.propTypes = { badges: PropTypes.arrayOf(PropTypes.object).isRequired };
 
 /** The sky word, the weather line and the badges, in one box. */
 function ConditionsBox({
-  sky, headline, line, badges, reserve,
+  sky, headline, line, badges,
 }) {
   return (
     <div className="wf-place-cond" data-testid="map-callout-conditions">
@@ -64,9 +64,7 @@ function ConditionsBox({
         </div>
       )}
       {line && <p data-testid="map-callout-weather">{line}</p>}
-      {reserve && (
-        <div className="wf-place-reserve">{badges.length > 0 && <Badges badges={badges} />}</div>
-      )}
+      {badges.length > 0 && <Badges badges={badges} />}
     </div>
   );
 }
@@ -76,7 +74,6 @@ ConditionsBox.propTypes = {
   headline: PropTypes.string,
   line: PropTypes.string,
   badges: PropTypes.arrayOf(PropTypes.object).isRequired,
-  reserve: PropTypes.bool.isRequired,
 };
 
 /** A stood-down window says why; every other one says when its score was made. */
@@ -84,14 +81,16 @@ function stampOf({
   forecast, detail, scoreEntry, isPro, rated,
 }) {
   return forecast?.triageReason && !rated
-    ? generatedFooter(forecast, detail, false, isPro, false)
+    // The figures above are the briefing slot's, so the row's run time dates its stand-down and nothing else: the
+    // wording names no model, and does not change when the detail lands.
+    ? generatedFooter(forecast, detail, false, isPro, true)
     : forecastStamp(scoreEntry);
 }
 
 /**
  * The conditions box and the forecast stamp of one solar window. The slot gives the sky word and the one weather line;
- * the per-window detail (badges, and a stand-down's reason) is fetched only while this block is mounted, keeps one
- * line reserved while it loads, and draws nothing if it fails.
+ * the per-window detail (badges) is fetched only while this block is mounted and draws nothing if it fails. No line is
+ * held for it: most windows carry no badge, so a held line would be the jump.
  *
  * @param {object} props
  * @param {?object} props.slot the briefing slot
@@ -105,20 +104,19 @@ function stampOf({
 export default function PlaceConditions({
   slot, forecast, scoreEntry, eventType, isPro, rated, tideStated = false,
 }) {
-  const { detail, detailLoading } = useForecastDetail(forecast);
+  const { detail } = useForecastDetail(forecast);
   const headline = skyHeadline(slot?.sky);
   const line = conditionsLine(slot);
   // One tide statement, not two: the storm surge badge is a different claim and stays.
   const badges = (forecast ? detailBadges(detail, { eventType, isPro }) : [])
     .filter((badge) => !(tideStated && badge.key === 'rising-tide'));
   const stamp = stampOf({ forecast, detail, scoreEntry, isPro, rated });
-  const reserve = Boolean(forecast?.id) && (detailLoading || badges.length > 0);
-  const boxed = Boolean(headline || line || reserve);
+  const boxed = Boolean(headline || line || badges.length > 0);
   if (!boxed && !stamp) return null;
   return (
     <>
       {boxed && (
-        <ConditionsBox sky={slot?.sky} headline={headline} line={line} badges={badges} reserve={reserve} />
+        <ConditionsBox sky={slot?.sky} headline={headline} line={line} badges={badges} />
       )}
       {stamp && <p className="wf-place-stamp" data-testid="map-callout-stamp">{stamp}</p>}
     </>

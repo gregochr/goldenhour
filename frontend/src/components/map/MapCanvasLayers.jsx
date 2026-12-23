@@ -404,7 +404,6 @@ function SelectionCard({ selection, card, isMobile }) {
       // The window card's served pick: "Why it's the best bet" opens the place it names (null for a Lite reader).
       pick={card.bestPick}
       tideOnLight={card.getTideOnLightForLocation(loc)}
-      tideAlignmentIndex={card.mapTideIndex}
       eclipseSight={card.getEclipseForLocation(loc)}
       scoreIndex={card.scoreIndex}
       slotIndex={card.slotIndex}
@@ -469,7 +468,6 @@ SelectionCard.propTypes = {
     bestPick: PropTypes.object,
     viewlineUpsell: PropTypes.object,
     getTideOnLightForLocation: PropTypes.func.isRequired,
-    mapTideIndex: PropTypes.any,
     getEclipseForLocation: PropTypes.func.isRequired,
     scoreIndex: PropTypes.any,
     slotIndex: PropTypes.any,

@@ -8354,11 +8354,6 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   color: var(--color-ink-2);
   cursor: pointer;
 }
-/* The go row's own rule, where the full view ends with "Show in This week" alone. */
-.wf-psheet-rest .wf-callout-actions {
-  border-top: 0;
-  padding-top: 0;
-}
 /* The one flexible child, and it is ALWAYS rendered. `flex: 1 1 auto` + `min-height: 0` lets a card
    at its band ceiling squeeze this and only this; `overscroll-behavior` keeps a scroll that runs out
    from panning the map underneath, which reads as the callout dragging the world with it. */
@@ -9230,11 +9225,6 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   gap: 8px;
   font-size: var(--fs-row);
   color: var(--color-ink);
-}
-/* One line held for the per-window detail while it loads, so nothing jumps when it lands. */
-.wf-place-reserve {
-  min-height: 1.5em;
-  font-size: var(--fs-meta);
 }
 .wf-place-panel .wf-place-breakdown,
 .wf-place-panel .wf-place-light,

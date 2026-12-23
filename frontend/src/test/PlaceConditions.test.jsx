@@ -1,12 +1,14 @@
 /**
  * The place card's conditions box, light line and forecast stamp (one-place-card-plan.md §5): the slot's sky word and
- * one weather line, the per-window detail badges fetched only while the block is mounted, one line held while it loads,
- * and the stamp. What breaks if these fail: a fetch from a collapsed sheet, a jump when the detail lands, or a
+ * one weather line, the per-window detail badges fetched only while the block is mounted, no line held for them,
+ * and the stamp. What breaks if these fail: a fetch from a collapsed sheet, a jump when a badgeless detail lands, or a
  * stand-down's reason said as an ordinary forecast.
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import {
+  act, render, screen, waitFor,
+} from '@testing-library/react';
 import PlaceConditions, { PlaceLight } from '../components/map/place/PlaceConditions.jsx';
 import { clearForecastDetailCache, getForecastDetail } from '../api/forecastApi.js';
 
@@ -50,25 +52,48 @@ describe('PlaceConditions', () => {
     expect(getForecastDetail).not.toHaveBeenCalled();
   });
 
-  it('holds one line while the detail loads, then fills it with the badges, so nothing jumps', async () => {
-    getForecastDetail.mockResolvedValue({ surgeTotalMetres: 1.2, inversionPotential: 'STRONG' });
+  it('holds no line while the detail loads, so a window with no badge never changes height', async () => {
+    let land;
+    getForecastDetail.mockReturnValue(new Promise((resolve) => { land = resolve; }));
     const { container } = box({ forecast: FORECAST });
-    expect(container.querySelector('.wf-place-reserve')).not.toBeNull();
-    await waitFor(() => expect(getForecastDetail).toHaveBeenCalledWith(41));
+    const before = container.innerHTML;
+    await act(async () => { land({}); });
+    expect(getForecastDetail).toHaveBeenCalledWith(41);
+    expect(container.innerHTML).toBe(before);
   });
 
   it('draws nothing extra when the fetch fails', async () => {
     getForecastDetail.mockRejectedValue(new Error('down'));
     const { container } = box({ forecast: FORECAST });
-    await waitFor(() => expect(container.querySelector('.wf-place-reserve')).toBeNull());
+    await waitFor(() => expect(getForecastDetail).toHaveBeenCalled());
+    expect(container.querySelector('.wf-place-badges')).toBeNull();
     expect(screen.getByTestId('map-callout-weather')).toBeInTheDocument();
   });
 
-  it('dates a stood-down window by its own run and reason, not by a score', () => {
+  it('says a stood-down window was not evaluated, naming its run and no model, before and after the detail', async () => {
+    let land;
+    getForecastDetail.mockReturnValue(new Promise((resolve) => { land = resolve; }));
     box({
-      forecast: { forecastRunAt: '2026-12-22T05:04:00', triageReason: 'PRECIPITATION' }, scoreEntry: null, rated: false,
+      forecast: { id: 41, forecastRunAt: '2026-12-22T05:04:00', triageReason: 'PRECIPITATION' },
+      scoreEntry: null,
+      rated: false,
     });
-    expect(screen.getByTestId('map-callout-stamp')).toHaveTextContent('not evaluated by Claude due to');
+    const stamp = () => screen.getByTestId('map-callout-stamp').textContent;
+    const first = stamp();
+    expect(first).toMatch(/^Not evaluated by Claude in the .+ forecast run, due to /);
+    expect(first).not.toContain('Forecast generated');
+    await act(async () => { land({ evaluationModel: 'SONNET' }); });
+    expect(stamp()).toBe(first);
+  });
+
+  it('gives a Lite reader the generic reason for a tide stand-down', () => {
+    box({
+      forecast: { forecastRunAt: '2026-12-22T05:04:00', triageReason: 'TIDE_MISALIGNED' },
+      scoreEntry: null,
+      rated: false,
+      isPro: false,
+    });
+    expect(screen.getByTestId('map-callout-stamp').textContent).not.toMatch(/tide/i);
   });
 
   it('keeps the score stamp on a rated window that once stood down', () => {

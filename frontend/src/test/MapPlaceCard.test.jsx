@@ -210,3 +210,108 @@ describe('one tide statement on the card', () => {
     expect(screen.queryByTestId('map-callout-fact-rising-tide') != null).toBe(badged);
   });
 });
+
+describe('focus and scroll in the window row', () => {
+  const sunriseCell = () => cells()[1];
+
+  it('rescues focus to the close button when the focused cell leaves the row', async () => {
+    const view = await mount();
+    act(() => sunriseCell().focus());
+    await act(async () => { view.rerender(card({ evRows: [SUNSET_EVENT, LATER] })); });
+    expect(document.activeElement).toBe(screen.getByTestId('map-callout-close'));
+  });
+
+  it('takes no focus while the focused cell stays in the row', async () => {
+    const view = await mount();
+    const cell = sunriseCell();
+    act(() => cell.focus());
+    await act(async () => { view.rerender(card({ evRows: [SUNSET_EVENT, SUNRISE] })); });
+    expect(document.activeElement).toBe(cell);
+  });
+
+  it.each([
+    ['the Next arrow', next],
+    ['a cell', sunriseCell],
+  ])('keeps focus on %s through the step it asked for', async (_, get) => {
+    const view = await mount();
+    const control = get();
+    act(() => control.focus());
+    fireEvent.click(control);
+    await act(async () => { view.rerender(card({ event: SUNRISE, rating: 2 })); });
+    expect(document.activeElement).toBe(control);
+  });
+
+  it('scrolls the row so the window on screen shows, the one before it whole', async () => {
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetLeft');
+    Object.defineProperty(HTMLElement.prototype, 'offsetLeft', {
+      configurable: true,
+      get() { return this.dataset.evId ? [...this.parentElement.children].indexOf(this) * 60 : 0; },
+    });
+    try {
+      await mount({ event: LATER, rating: 5 });
+      expect(cells()[0].parentElement.scrollLeft).toBe(60);
+    } finally {
+      if (original) Object.defineProperty(HTMLElement.prototype, 'offsetLeft', original);
+      else delete HTMLElement.prototype.offsetLeft;
+    }
+  });
+});
+
+describe('a step to a window still loading', () => {
+  const said = () => screen.getByTestId('map-callout-window-said').textContent;
+  const loading = {
+    rating: null, ratingKnown: false, scoresKnown: false, ratingFor: () => null,
+  };
+
+  it('announces the answer once when it arrives for the window on screen', async () => {
+    const view = await mount(loading);
+    fireEvent.click(next());
+    expect(said()).toBe('Tue sunrise, loading');
+    const arrived = { ...loading, event: SUNRISE };
+    await act(async () => { view.rerender(card(arrived)); });
+    expect(said()).toBe('Tue sunrise, loading');
+    await act(async () => { view.rerender(card({ ...arrived, rating: 2, ratingKnown: true })); });
+    expect(said()).toBe('Tue sunrise, 2 stars');
+    await act(async () => { view.rerender(card({ ...arrived, rating: 3, ratingKnown: true })); });
+    expect(said()).toBe('Tue sunrise, 2 stars');
+  });
+
+  it('says nothing for a window the reader has already stepped away from', async () => {
+    const view = await mount(loading);
+    fireEvent.click(next());
+    await act(async () => { view.rerender(card({ ...loading, event: LATER, rating: 5, ratingKnown: true })); });
+    expect(said()).toBe('Tue sunrise, loading');
+  });
+});
+
+describe('the unrated words', () => {
+  const unrated = (displayVerdict) => ({
+    rating: null,
+    ratingFor: () => null,
+    scoreIndex: buildScoreIndex([scoreRow({ rating: null, displayVerdict })]),
+  });
+
+  it('says "Not rated in this window" in the headline only, once the ratings are in', async () => {
+    await mount(unrated('UNRATED'));
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(/^Not rated in this window$/);
+    expect(current()).toHaveTextContent('Not rated');
+    expect(current()).not.toHaveTextContent('in this window');
+  });
+
+  it.each([
+    ['stood down', unrated('STAND_DOWN'), 'Stood down'],
+    ['still loading', { ...unrated('UNRATED'), ratingKnown: false }, 'Loading…'],
+  ])('keeps its own words when %s', async (_, props, words) => {
+    await mount(props);
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(words);
+    expect(screen.getByTestId('map-callout-score')).not.toHaveTextContent('in this window');
+  });
+
+  it('shows no Pro door to a role it does not know', async () => {
+    await mount({ userRole: null, rating: 5 });
+    expect(screen.queryByTestId('map-callout-scores-door')).toBeNull();
+    await mount({ userRole: 'SOMETHING_NEW', rating: 5 });
+    expect(screen.queryByTestId('map-callout-scores-door')).toBeNull();
+    expect(screen.queryByTestId('map-callout-scores')).toBeNull();
+  });
+});

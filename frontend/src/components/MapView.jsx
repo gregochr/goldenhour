@@ -6183,7 +6183,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
                 mapPaneRef,
               },
               getTideOnLightForLocation,
-              mapTideIndex,
               getEclipseForLocation,
               scoreIndex,
               slotIndex,

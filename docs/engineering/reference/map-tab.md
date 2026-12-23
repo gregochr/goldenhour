@@ -198,7 +198,7 @@ below), not the 266px card anchored to the marker. `MapView` mounts one or the o
   entry), the written why as a paragraph or the best-bet section, the Pro `ScoreBar`s (Red Sky, Golden Hour, `tide` in a
   flat `--color-tide` with the served `fitPhrase` under it; Lite gets one `ProUpsellDoor`), light times, the eclipse
   line, one conditions box (sky word, one weather line from the slot, the served detail badges; the detail is fetched
-  only while the box is mounted, with one line reserved) and the stamp `Forecast 22 Dec 05:04` from the score row's
+  only while the box is mounted; no line is held for the badges, most windows having none) and the stamp `Forecast 22 Dec 05:04` from the score row's
   `evaluatedAt`. A wildlife hide shows its comfort summary, then every served day's `HourlyComfortTable` (the window's
   day first); on a night, "Comfort forecast covers daylight hours." with the tables under it. A travel day drops the
   stale score, why, light and conditions.
@@ -433,6 +433,10 @@ Back entry, `role="group"`. A peek press still clears the selection, so an open 
   measure is now covered, by the sheet growing or the map shortening (drive times landing do both at once). "Was" is
   judged with the frame, cover and position of that measure (a `moveend` refreshes the position), so a place the reader
   panned away is left alone. Under `max-height: 600px` the first view's middle fades at its foot.
+- A stood-down window's stamp is "Not evaluated by Claude in the … forecast run, due to …" (the weather above it is
+  the slot's, so the row's run time dates only the stand-down). The headline alone says "Not rated in this window" for
+  a served `UNRATED` whose ratings are in; a bluebell location never gets the `N★ sky` line; a step to a window still
+  loading announces its answer once when it lands.
 - On the card the rising-tide badge is dropped when the Tide match subline is shown; storm surge and the four-day sheet
   keep theirs.
 - **Two views** (`data-view`). *First* is capped at `max(55%, 300px)` of the frame (`SHEET_FIRST_VIEW_SHARE` / `_MIN` in

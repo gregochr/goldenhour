@@ -158,6 +158,12 @@ describe('starBreakdown', () => {
     })).toEqual({ sky: 4, detail: 'tide badly timed −1' });
   });
 
+  it('says nothing for a bluebell place, whose stars the bluebells can move', () => {
+    expect(starBreakdown({
+      rating: 5, fact: fact(), coastal: true, locationType: ['SEASCAPE', 'BLUEBELL'],
+    })).toBeNull();
+  });
+
   it.each([
     ['inland', { coastal: false }],
     ['no fact', { fact: null }],

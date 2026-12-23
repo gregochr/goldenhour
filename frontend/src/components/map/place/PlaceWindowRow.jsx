@@ -10,6 +10,11 @@ function cellMark(row) {
   return row.eventType === 'SUNRISE' ? '☀' : '☾';
 }
 
+/** Whether a cell has no answer yet. */
+function isAwaiting(cell) {
+  return cell.state === 'loading' || cell.state === 'retry';
+}
+
 /** One window of the row: the day, its mark, this place's stars (or what stands in for them), and the best dot. */
 function Cell({ cell, onPick }) {
   const {
@@ -85,9 +90,17 @@ Arrow.propTypes = {
 export default function PlaceWindowRow({ cells, onPick, fallbackRef }) {
   const scrollerRef = useRef(null);
   const [said, setSaid] = useState('');
+  // The window stepped to while it was still loading: its answer is announced once, when it arrives on screen.
+  const [awaited, setAwaited] = useState(null);
   const rescue = useRowFocusRescue({ active: true, rowIds: cells.map((c) => c.row.id), fallbackRef });
   const at = cells.findIndex((c) => c.current);
   const currentId = at >= 0 ? cells[at].row.id : null;
+
+  const onScreen = at >= 0 ? cells[at] : null;
+  if (awaited != null && onScreen?.row.id === awaited && !isAwaiting(onScreen)) {
+    setAwaited(null);
+    setSaid(`${spokenWindow(onScreen.row)}, ${onScreen.spoken}`);
+  }
 
   useEffect(() => {
     const scroller = scrollerRef.current;
@@ -100,6 +113,7 @@ export default function PlaceWindowRow({ cells, onPick, fallbackRef }) {
   const pick = (cell) => {
     if (cell.current) return;
     setSaid(`${spokenWindow(cell.row)}, ${cell.spoken}`);
+    setAwaited(isAwaiting(cell) ? cell.row.id : null);
     onPick(cell.row);
   };
   return (
