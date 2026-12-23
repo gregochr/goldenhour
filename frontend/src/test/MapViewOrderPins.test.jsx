@@ -34,8 +34,11 @@ vi.mock('../components/map/AskCameraController.jsx', () => ({
 
 const { renderMap } = installGlanceHooks();
 
-/** A night beyond the forecast's own dates: the astro fetch offers it, and `App` refuses it as its date. */
-const FAR_NIGHT = '2026-10-16';
+/**
+ * A night the forecast has no date for (the night job writes only tonight and tomorrow): the astro fetch offers it,
+ * and `App` refuses it as its date. The order only matters in that case; with a forecast date there is no fallback.
+ */
+const FAR_NIGHT = '2026-01-17';
 
 beforeEach(() => {
   askCamera.takeOnMount = false;
@@ -78,5 +81,22 @@ describe('the best bet on arrival after Ask\'s camera has taken the view', () =>
 
     expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Wastwater');
     expect(mapViewState.viewTakenRef.current).toBe('Wastwater');
+  });
+});
+
+describe('the "do not pan to it" mark', () => {
+  it('is dropped once another place is selected', async () => {
+    askCamera.takeOnMount = true;
+    const door = {
+      source: 'plan', nonce: 1, date: TODAY, eventType: 'SUNSET', region: null, minRating: null, limitMinutes: null,
+      locationName: null,
+    };
+    const view = await renderMap({ planHandoff: door });
+    expect(mapViewState.viewTakenRef.current).toBe('Wastwater');
+
+    await view.again({ planHandoff: { ...door, nonce: 2, locationName: 'Bamburgh' } });
+
+    expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Bamburgh');
+    expect(mapViewState.viewTakenRef.current).toBeNull();
   });
 });
