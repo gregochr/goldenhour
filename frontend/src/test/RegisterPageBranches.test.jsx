@@ -380,4 +380,62 @@ describe('RegisterPage branches', () => {
       expect(screen.queryByTestId('sp-username')).toBeNull();
     });
   });
+
+  describe('busy fields keep their place', () => {
+    const never = () => new Promise(() => {});
+    /** Held still but not `disabled`, which would drop the focus of a reader who pressed Enter in it. */
+    const expectHeld = (testId) => {
+      expect(screen.getByTestId(testId)).toHaveAttribute('readonly');
+      expect(screen.getByTestId(testId)).not.toBeDisabled();
+    };
+
+    it('holds the registration fields and ticks while the account is being created', () => {
+      AuthApi.register.mockImplementation(never);
+      const widgets = installCapturingTurnstile();
+      renderPage();
+      fillForm();
+      answer(widgets, 0, 'reg-token');
+
+      fireEvent.click(screen.getByTestId('reg-submit'));
+      expectHeld('reg-email');
+      expectHeld('reg-username');
+      for (const [testId, checked] of [['reg-terms-accepted', true], ['reg-marketing-opt-in', false]]) {
+        const box = screen.getByTestId(testId);
+        fireEvent.click(box);
+        expect(box).toHaveAttribute('aria-disabled', 'true');
+        expect(box).not.toBeDisabled();
+        expect(box.checked).toBe(checked);
+      }
+    });
+
+    it('holds the waitlist email while it is being sent', async () => {
+      AuthApi.register.mockRejectedValue({ response: { status: 403 } });
+      AuthApi.submitWaitlist.mockImplementation(never);
+      const widgets = installCapturingTurnstile();
+      renderPage();
+      fillForm();
+      answer(widgets, 0, 'reg-token');
+      fireEvent.click(screen.getByTestId('reg-submit'));
+      await waitFor(() => expect(widgets.length).toBe(2));
+      answer(widgets, 1, 'wl-token');
+
+      fireEvent.click(screen.getByTestId('waitlist-submit'));
+
+      expectHeld('waitlist-email');
+    });
+
+    it('holds both password fields while the password is being set', async () => {
+      AuthApi.verifyEmail.mockResolvedValue({ setupToken: 'setup-tok' });
+      AuthApi.setPasswordForNewUser.mockImplementation(never);
+      renderPage({ verifyToken: 'tok' });
+      await screen.findByTestId('set-password-form');
+      fireEvent.change(screen.getByTestId('sp-password'), { target: { value: 'Abcdef1!' } });
+      fireEvent.change(screen.getByTestId('sp-confirm'), { target: { value: 'Abcdef1!' } });
+
+      fireEvent.click(screen.getByTestId('sp-submit'));
+
+      expectHeld('sp-password');
+      expectHeld('sp-confirm');
+    });
+  });
 });
