@@ -2,6 +2,7 @@ import React, {
   Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
 } from 'react';
 import OperationsScreen from './OperationsScreen.jsx';
+import withDefaults from '../utils/withDefaults.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import FurtherAhead from './FurtherAhead.jsx';
 import {
@@ -97,6 +98,15 @@ const NO_FORECAST_DATES = Object.freeze([]);
 
 /** The design's frame: 1080px. */
 const WRAP_MAX_WIDTH = '1080px';
+
+/** The defaulted props, applied by {@code withDefaults}. */
+const SHELL_DEFAULTS = {
+  operationsOpen: false, onOpenOperations: null, onCloseOperations: null, healthDot: null, healthStatusLine: null,
+  homeCoords: null, onScreenChange: null, locationSheetHandoff: null, mapHandoff: null, onOpenMapTab: null,
+  settingsOpen: false, forecastDates: null, registerCloseDialogs: null, onFindOnMap: null, onFindOpenChange: null,
+  registerOpenMap: null, loadMapRoute: null, onLoadMapRouteHandled: null, placesHintDue: false, onDismissPlacesHint:
+  null, onSettlePlacesHint: null,
+};
 
 /**
  * The one screen's shell — the masthead and the frame the screen sits in.
@@ -228,16 +238,14 @@ const WRAP_MAX_WIDTH = '1080px';
  *        is safe only because every Plan surface draws a home and none prompts for one — the map's
  *        ⌂ does, which is why `WindowFirstMapPane` and `MapView` take the prop bare.
  */
-export default function WindowFirstShell({
-  onOpenSettings, onSignOut, contentDisabled, onEvaluationScoresChange,
-  onSeasonalFeaturesChange, locations, mapPane, operationsPane, operationsOpen = false, onOpenOperations = null,
-  onCloseOperations = null, healthPill,
-  healthDot = null, healthStatusLine = null, light, onSetPostcode, homeCoords = null, onScreenChange = null,
-  locationSheetHandoff = null, mapHandoff = null, onOpenMapTab = null, settingsOpen = false,
-  forecastDates = null, registerCloseDialogs = null, onFindOnMap = null, onFindOpenChange = null,
-  registerOpenMap = null, loadMapRoute = null, onLoadMapRouteHandled = null,
-  placesHintDue = false, onDismissPlacesHint = null, onSettlePlacesHint = null,
-}) {
+export default function WindowFirstShell(props) {
+  const {
+    onOpenSettings, onSignOut, contentDisabled, onEvaluationScoresChange, onSeasonalFeaturesChange, locations,
+    mapPane, operationsPane, operationsOpen, onOpenOperations, onCloseOperations, healthPill, healthDot,
+    healthStatusLine, light, onSetPostcode, homeCoords, onScreenChange, locationSheetHandoff, mapHandoff,
+    onOpenMapTab, settingsOpen, forecastDates, registerCloseDialogs, onFindOnMap, onFindOpenChange, registerOpenMap,
+    loadMapRoute, onLoadMapRouteHandled, placesHintDue, onDismissPlacesHint, onSettlePlacesHint,
+  } = withDefaults(props, SHELL_DEFAULTS);
   const {
     heatStripCards, heatPointSets, heatUnratedSets, heatStoodSets, heatGroundSets,
     heatSpots, reachById,
