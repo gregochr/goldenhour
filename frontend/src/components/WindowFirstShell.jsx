@@ -1,32 +1,13 @@
-import React, { Suspense, useId, useRef } from 'react';
+import React, { useId, useRef } from 'react';
 import OperationsScreen from './OperationsScreen.jsx';
 import withDefaults from '../utils/withDefaults.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
-import FurtherAhead from './FurtherAhead.jsx';
-import {
-  FURTHER_AHEAD_HEADING_ID, FURTHER_AHEAD_ID, THIS_WEEK_HEADING_ID, THIS_WEEK_ID,
-} from '../utils/screenSections.js';
-import { MapListContext } from '../context/MapListContext.jsx';
-import PaneStatus from './shell/PaneStatus.jsx';
-import PlanSafetyNote from './shell/PlanSafetyNote.jsx';
-import ShellAskBar, { ShellAskBarUpsell } from './shell/ShellAskBar.jsx';
-import ShellAskDocks from './shell/ShellAskDocks.jsx';
-import ShellAskSheet from './shell/ShellAskSheet.jsx';
-import ShellAreaSheet from './shell/ShellAreaSheet.jsx';
-import ShellFind from './shell/ShellFind.jsx';
-import ShellLocationSheet from './shell/ShellLocationSheet.jsx';
-import ShellMastLight from './shell/ShellMastLight.jsx';
-import ShellMastMenu from './shell/ShellMastMenu.jsx';
-import ShellMasthead from './shell/ShellMasthead.jsx';
-import ShellSpotList from './shell/ShellSpotList.jsx';
 import ShellLensBar from './shell/ShellLensBar.jsx';
-import ThisWeekBar from './shell/ThisWeekBar.jsx';
 import { useAsk } from '../context/AskContext.jsx';
 import { useGuide } from '../context/GuideContext.jsx';
 import { useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
 import { useSubRegionStatus } from '../context/SubRegionStatusContext.jsx';
 import { formatRelativeAge } from '../utils/relativeTime.js';
-import MapScreen from './MapScreen.jsx';
 import usePendingSlow from '../hooks/usePendingSlow.js';
 import useScreenReport from '../hooks/useScreenReport.js';
 import useFurtherAheadFeed from '../hooks/useFurtherAheadFeed.js';
@@ -45,17 +26,10 @@ import { AskPlaceSlotContext } from '../context/AskPlaceSlotContext.jsx';
 import useAreaFind from '../hooks/useAreaFind.js';
 import useLocationSheetHandoff from '../hooks/useLocationSheetHandoff.js';
 import { useFavourites } from '../context/FavouritesContext.jsx';
-import YourPlacesRow from './YourPlacesRow.jsx';
-import MapScreenFind from './shell/MapScreenFind.jsx';
-import MapScreenOrigin from './shell/MapScreenOrigin.jsx';
-import MapScreenOriginFact from './shell/MapScreenOriginFact.jsx';
 import useBackLayer from '../hooks/useBackLayer.js';
 import useShellLens from '../hooks/useShellLens.js';
 import useShellLensPlan from '../hooks/useShellLensPlan.js';
 import { shellPropTypes } from './WindowFirstShell.propTypes.js';
-import {
-  WindowFirstHeatStrip, warmStackedChunks,
-} from './shell/shellChunks.js';
 import useShellLayerState from '../hooks/useShellLayerState.js';
 import useShellBackLayers from '../hooks/useShellBackLayers.js';
 import useShellCloseEdges from '../hooks/useShellCloseEdges.js';
@@ -72,6 +46,11 @@ import useShellAskDoor from '../hooks/useShellAskDoor.jsx';
 import useShellPopoverReleases from '../hooks/useShellPopoverReleases.js';
 import useShellSheetCard from '../hooks/useShellSheetCard.js';
 import useShellScreenJumps from '../hooks/useShellScreenJumps.js';
+import ShellScreenBody from './shell/ShellScreenBody.jsx';
+import ShellMastheadBlock from './shell/ShellMastheadBlock.jsx';
+import ShellMapLayer from './shell/ShellMapLayer.jsx';
+import ShellAskSurfaces from './shell/ShellAskSurfaces.jsx';
+import ShellDialogs from './shell/ShellDialogs.jsx';
 
 /**
  * The Coming up pane's `onShowOnMap` when the shell was handed no Map door (no forecast to map). The
@@ -514,35 +493,17 @@ export default function WindowFirstShell(props) {
         className="mx-auto w-full"
         style={{ maxWidth: WRAP_MAX_WIDTH }}
       >
-      <ShellMasthead
-        isMobile={isMobile} findOffered={findOffered} openFind={openFind} searchOpen={searchSeed != null || stackedOverLayer}
-        healthDot={healthDot} healthPill={healthPill} askRoom={!mapOpen && askFields}
-        light={(
-            <ShellMastLight
-              light={light} awayLight={awayLight} origin={origin} homePlace={homePlace} phone={isMobile}
-              isMobile={isMobile} lightPopOpen={lightPopOpen} lightShown={lightShown}
-              setLensPopover={setLensPopover} setLightPopOpen={setLightPopOpen} findOffered={findOffered}
-              openFind={openFind} closeShellLayers={closeShellLayers} onSetPostcode={onSetPostcode}
-              onOpenSettings={onOpenSettings} searchOpen={searchSeed != null || stackedOverLayer}
-              menuBtnRef={menuBtnRef}
-            />
-        )}
-        menu={(
-            <ShellMastMenu
-              isMobile={isMobile} mastMenuOpen={mastMenuOpen} setMastMenuOpen={setMastMenuOpen}
-              setLensPopover={setLensPopover} menuBtnRef={menuBtnRef} healthStatusLine={healthStatusLine}
-              closeShellLayers={closeShellLayers} onOpenSettings={onOpenSettings} onSetPostcode={onSetPostcode}
-              onSignOut={onSignOut} origin={origin} setOrigin={setOrigin} guideScreenPage={guideScreenPage}
-              toggleGuide={toggleGuide} guide={guide} guideDockShown={guideDockShown}
-              onOpenOperations={onOpenOperations} operationsPane={operationsPane}
-            />
-        )}
+      <ShellMastheadBlock
+        isMobile={isMobile} findOffered={findOffered} openFind={openFind} searchSeed={searchSeed}
+        stackedOverLayer={stackedOverLayer} healthDot={healthDot} healthPill={healthPill} mapOpen={mapOpen}
+        askFields={askFields} light={light} awayLight={awayLight} homePlace={homePlace} lightPopOpen={lightPopOpen}
+        lightShown={lightShown} setLensPopover={setLensPopover} setLightPopOpen={setLightPopOpen}
+        closeShellLayers={closeShellLayers} onSetPostcode={onSetPostcode} onOpenSettings={onOpenSettings}
+        menuBtnRef={menuBtnRef} mastMenuOpen={mastMenuOpen} setMastMenuOpen={setMastMenuOpen}
+        healthStatusLine={healthStatusLine} onSignOut={onSignOut} setOrigin={setOrigin}
+        guideScreenPage={guideScreenPage} toggleGuide={toggleGuide} guide={guide} guideDockShown={guideDockShown}
+        onOpenOperations={onOpenOperations} operationsPane={operationsPane}
       />
-
-      {/* ⚠️ THE RAIL FOOTER IS GONE: `PlanOriginChip` and the "Home not set" line are the tick line's origin button and its
-          empty state, and "Edit reach" is the ⚙ it already opened. The forecast's AGE is the This week `?` panel's note
-          ("Last forecast run 6h ago", strip-back-plan.md SB1), and the strip's movers line keeps its own age beside the
-          movement it explains: never a bare second age on the page. */}
 
       </div>
 
@@ -579,122 +540,25 @@ export default function WindowFirstShell(props) {
             sibling of the section and not inside it (so it is not under the heading's aria-labelledby): it is independent
             of the plan, and under the heading it read as tied to the days (screen-spec.md D15, 2026-12-19). Or the
             one-time hint that teaches bookmarking (a Lite reader's carries the Pro pill). Renders nothing for anyone else. */}
-        <YourPlacesRow
-          hintDue={placesHintDue}
-          onDismissHint={onDismissPlacesHint}
-          onSettleHint={onSettlePlacesHint}
-          spots={heatSpots}
-          windows={heatStripCards}
-          scoreIndex={detailScoreIndex}
-          reachById={effectiveReachById}
-          allowedLocationIds={allowedLocationIds}
-          onOpenWindow={openYourPlace}
-          onOpenPlace={(spot) => {
-            warmStackedChunks();
-            openSheetLayer({ spot });
-          }}
-          onOpenArea={(area) => {
-            warmStackedChunks();
-            setAreaSheet(area);
-          }}
-        />
-      {/* THIS WEEK (one-screen-plan.md O2): the forecast, under a sticky heading that carries the "Further ahead ↓" jump
-          and its NEW badge. Its own `<section>` so the heading sticks for exactly as long as the section is on screen and
-          is then replaced by Further ahead's, which is a sibling section below. The jump's accessible name carries the
-          badge's meaning (the badge span is `aria-hidden`), so the heading's own name stays "This week" (the week's best is a sibling button, never inside it). */}
-      <section
-        id={THIS_WEEK_ID}
-        ref={setWeekNode}
-        aria-labelledby={THIS_WEEK_HEADING_ID}
-        className="wf-sec wf-this-week"
-        data-testid="this-week"
-      >
-        <ThisWeekBar
-          isMobile={isMobile}
-          age={age}
-          weekBest={weekBest}
-          openWeekBest={openWeekBest}
-          furtherAheadJumpLabel={furtherAheadJumpLabel}
-          openFurtherAhead={openFurtherAhead}
-          watchingCount={watchingCount}
-          comingUpBadge={comingUpBadge}
-        />
-
-        {/* The hazard notice, page-level for the reason the memo records: the card list that used
-            to guarantee it is on screen whenever a topic is has been deleted. */}
-        <PlanSafetyNote safety={safety} />
-
-        {/* THE PLAN. Six pictures in a day × event grid, each one the control that opens its own
-            window's popup — the strip stopped being an index into a list at M1 and the list itself
-            goes at M2. Inside the greyed region, because it is forecast content. */}
-        <Suspense fallback={null}>
-          <WindowFirstHeatStrip
-            bestWindow={weekBest ? { date: weekBest.date, eventType: weekBest.eventType } : null}
-            cards={heatStripCards}
-            pointSets={heatPointSets}
-            unratedSets={heatUnratedSets}
-            stoodSets={heatStoodSets}
-            // Outside the reader's sub-regions (S5b-1): a body shaped by their picks hands the strip each window's
-            // two grounds and the facts for its key and note. Both are null/empty for every other reader.
-            groundSets={heatGroundSets}
-            picks={picksFacts}
-            spots={heatSpots}
-            reachById={reachById}
-            fieldReachById={effectiveReachById}
-            /* The served topics, for the matrix's scope filter (plan-matrix A8). Read straight off
-               the briefing rather than through a derivation, because the join key is the topic's
-               OWN `eventType` + `date` and any client re-shaping is a chance to lose the NIGHT
-               bucketing. */
-            hotTopics={briefing?.hotTopics}
-            // The day header's topic pills (glance-topic-strip-plan.md): the same Map door, forecast dates and
-            // window keys the Coming up block they replaced was handed, so a pill's routes are unchanged.
-            comingUpEntries={comingUp.events?.entries}
-            renderedEntryIds={comingUpEntryIds}
-            openableKeys={planWindowKeys}
-            forecastDates={showOnMap ? forecastDates : NO_FORECAST_DATES}
-            onLaneEntryIds={setGraduatedIds}
-            quietOpen={openQuietDays}
-            onQuietToggle={toggleQuietDay}
-            onShowOnMap={showOnMap ?? NO_MAP_DOOR}
-            onOpenLaneOnMap={openWindowOnMap}
-            onOpenWatched={openYourPlace}
-            highlightKeys={askHighlight}
-            todayStr={todayStr}
-            runAge={age}
-            light={light}
-            onOpenWindow={openWindowOnMap}
-            origin={origin ?? null}
-            homeCoords={homeCoords}
-            picksLocked={picksLocked}
-            onSearchRegion={(regionName) => { if (stackedOverLayer || guideModal) return; setSearchSeed(regionName); }}
-          />
-        </Suspense>
-
-        {/* ⚠️ Always mounted: `PaneStatus` renders its `role="status"` wrapper from the first render (a live region that
-            mounts with its text does not announce). */}
-        <PaneStatus loading={loading} empty={paneItems.length === 0} pendingSlow={pendingSlow} />
-      </section>
-
-      {/* FURTHER AHEAD (D5): Coming up's almanac, as the bottom section of the screen. It lists what This week does not
-          already draw as a lane (`graduatedIds`, reported by the heat strip; runs stay listed), and the one-off NEW-badge bootstrap fires
-          when its heading first reaches the viewport (D6). */}
-      <FurtherAhead
-        id={FURTHER_AHEAD_ID}
-        headingId={FURTHER_AHEAD_HEADING_ID}
-        graduatedIds={graduatedIds}
-        onHeadingSeen={handleFurtherAheadSeen}
-        status={comingUp.status}
-        events={comingUp.events}
-        todayStr={todayStr}
-        onRetry={comingUp.retry}
-        onGoToPlan={goToPlan}
-        onShowOnMap={showOnMap ?? NO_MAP_DOOR}
-        focusRequest={comingUpFocus}
-        onFocusHandled={handleComingUpFocusHandled}
-        comingUpLastSeenDate={comingUpLastSeenDate}
-        forecastDates={showOnMap ? forecastDates : NO_FORECAST_DATES}
-        onMarkSeen={markSeen}
-        locations={locations}
+      <ShellScreenBody
+        placesHintDue={placesHintDue} onDismissPlacesHint={onDismissPlacesHint}
+        onSettlePlacesHint={onSettlePlacesHint} heatSpots={heatSpots} heatStripCards={heatStripCards}
+        detailScoreIndex={detailScoreIndex} effectiveReachById={effectiveReachById}
+        allowedLocationIds={allowedLocationIds} openYourPlace={openYourPlace} openSheetLayer={openSheetLayer}
+        setAreaSheet={setAreaSheet} setWeekNode={setWeekNode} isMobile={isMobile} age={age} weekBest={weekBest}
+        openWeekBest={openWeekBest} furtherAheadJumpLabel={furtherAheadJumpLabel}
+        openFurtherAhead={openFurtherAhead} watchingCount={watchingCount} comingUpBadge={comingUpBadge}
+        safety={safety} heatPointSets={heatPointSets} heatUnratedSets={heatUnratedSets}
+        heatStoodSets={heatStoodSets} heatGroundSets={heatGroundSets} picksFacts={picksFacts} reachById={reachById}
+        briefing={briefing} comingUp={comingUp} comingUpEntryIds={comingUpEntryIds} planWindowKeys={planWindowKeys}
+        showOnMap={showOnMap} forecastDates={forecastDates} NO_FORECAST_DATES={NO_FORECAST_DATES}
+        setGraduatedIds={setGraduatedIds} openQuietDays={openQuietDays} toggleQuietDay={toggleQuietDay}
+        NO_MAP_DOOR={NO_MAP_DOOR} openWindowOnMap={openWindowOnMap} askHighlight={askHighlight} todayStr={todayStr}
+        light={light} homeCoords={homeCoords} picksLocked={picksLocked} stackedOverLayer={stackedOverLayer}
+        guideModal={guideModal} setSearchSeed={setSearchSeed} loading={loading} paneItems={paneItems}
+        pendingSlow={pendingSlow} graduatedIds={graduatedIds} handleFurtherAheadSeen={handleFurtherAheadSeen}
+        goToPlan={goToPlan} comingUpFocus={comingUpFocus} handleComingUpFocusHandled={handleComingUpFocusHandled}
+        comingUpLastSeenDate={comingUpLastSeenDate} markSeen={markSeen} locations={locations}
       />
       </div>
 
@@ -716,127 +580,40 @@ export default function WindowFirstShell(props) {
           and stays mounted behind the `hidden` attribute when closed. It sits above the Ask bar and below `Modal`; with
           the Ask dock or the docked guide open it ends at the dock column's edge, and the dock stays beside it. */}
       {mapPane != null && mapMounted && (
-        <MapScreen
-          askOvertaken={overtakenNonce}
-          askOvertakenAnswer={overtakenAnswerId}
-          overtakeAsk={overtake}
-          open={mapOpen}
-          onClose={closeMapAnimated}
-          // The scrim closes the view only when nothing is stacked over it: a press that lands there while a sheet or
-          // Find stands belongs to that layer's own backdrop.
-          onScrimPress={() => {
-            if (stackedOverLayer || searchSeed != null || guideModal || askSheetShown) return;
-            closeMap();
-          }}
-          onRoute={handleMapRoute}
-          titleRef={mapTitleRef}
-          right={dockEdge}
-          note={mapNote}
-          onDismissNote={() => setMapNote(null)}
-          phone={isMobile}
-          find={<MapScreenFind isMobile={isMobile} openFind={openFind} />}
-          origin={(origin?.baseName || homePlace) ? (
-            <MapScreenOrigin
-              isMobile={isMobile}
-              origin={origin}
-              homePlace={homePlace}
-              setOrigin={setOrigin}
-              mapTitleRef={mapTitleRef}
-            />
-          ) : null}
-          originFact={isMobile && (origin?.baseName || homePlace) ? (
-            <MapScreenOriginFact origin={origin} homePlace={homePlace} openFind={openFind} />
-          ) : null}
-          ask={mapOpen && !isMobile ? askFields : null}
-        >
-          <MapListContext.Provider value={mapListDoor}>{mapPane}</MapListContext.Provider>
-        </MapScreen>
-      )}
-
-      <ShellAskDocks
-        askDockShown={askDockShown}
-        guideDockShown={guideDockShown}
-        askSurface={askSurface}
-        askDialogOpen={askDialogOpen}
-        mapOpen={mapOpen}
-        askDockInputRef={askDockInputRef}
-        closeAskDock={closeAskDock}
-        screenFocusNode={screenFocusNode}
-        dockQuiet={dockQuiet}
-        askContent={askContent}
+      <ShellMapLayer
+        overtakenNonce={overtakenNonce} overtakenAnswerId={overtakenAnswerId} overtake={overtake} mapOpen={mapOpen}
+        closeMapAnimated={closeMapAnimated} stackedOverLayer={stackedOverLayer} searchSeed={searchSeed}
+        guideModal={guideModal} askSheetShown={askSheetShown} closeMap={closeMap} handleMapRoute={handleMapRoute}
+        mapTitleRef={mapTitleRef} dockEdge={dockEdge} mapNote={mapNote} setMapNote={setMapNote} isMobile={isMobile}
+        openFind={openFind} homePlace={homePlace} setOrigin={setOrigin} askFields={askFields}
+        mapListDoor={mapListDoor} mapPane={mapPane}
       />
-
-      {/* Ask PhotoCast. The phone's bar is `position: fixed` and sits BELOW every `Modal` (z-50) and the sheet's
-          scrim. Drawn only where `askEntry` says (plan §2.6). Both conditions stay HERE: the bar and its upsell leave the
-          page with the shell's other children, before anything above them changes (shell-app-split-plan.md §4). */}
-      {askEntry === 'bar' && (
-        <ShellAskBar askDoor={askDoor} askSheetShown={askSheetShown} openAskSheet={openAskSheet} />
       )}
-      {askUpsellOpen && askEntryKind === 'bar' && <ShellAskBarUpsell askDoor={askDoor} />}
-
-      <ShellAskSheet
-        askEntry={askEntry}
-        askSheetShown={askSheetShown}
-        askSheetLoaded={askSheetLoaded}
-        closeAskSheet={closeAskSheet}
-        askRestoreFallback={askRestoreFallback}
-        askContent={askContent}
+      <ShellAskSurfaces
+        askDockShown={askDockShown} guideDockShown={guideDockShown} askSurface={askSurface}
+        askDialogOpen={askDialogOpen} mapOpen={mapOpen} askDockInputRef={askDockInputRef}
+        closeAskDock={closeAskDock} screenFocusNode={screenFocusNode} dockQuiet={dockQuiet} askContent={askContent}
+        askEntry={askEntry} askDoor={askDoor} askSheetShown={askSheetShown} openAskSheet={openAskSheet}
+        askUpsellOpen={askUpsellOpen} askEntryKind={askEntryKind} askSheetLoaded={askSheetLoaded}
+        closeAskSheet={closeAskSheet} askRestoreFallback={askRestoreFallback}
       />
-
-      {/* The Map's spot list (glance-to-map-plan.md G1). Keyed on the window, so opening a different card's list mounts
-          a fresh one rather than carrying the previous window's widening across. Both axes start from the Map's own
-          tier and floor and are local from there on, so neither carries across: the sheet reads no storage at all. */}
-      {sheetCard && (
-        <ShellSpotList
-          sheetCard={sheetCard} sheetCardShown={sheetCardShown} sheetScope={sheetScope} isMobile={isMobile}
-          reachLens={reachLens} typesByName={typesByName} searchSeed={searchSeed} guideModal={guideModal}
-          openSheetLayer={openSheetLayer}
-        />
-      )}
-
-      {/* Lazy, and mounted only while open — it is a dialog, so it is on no first-paint path.
-          Keyed on the seed so opening it from the beyond line always mounts a fresh box with that
-          region typed in, rather than reusing one that has already been edited. */}
-      {searchSeed != null && (
-        <ShellFind
-          searchSeed={searchSeed} setSearchSeed={setSearchSeed} guideModal={guideModal} mapOpen={mapOpen}
-          mapFindWindows={mapFindWindows} heatStripCards={heatStripCards} regions={regions} heatSpots={heatSpots}
-          origin={origin} effectiveReachById={effectiveReachById} detailScoreIndex={detailScoreIndex}
-          planScopeNames={planScopeNames} areaFind={areaFind} pickFindRegion={pickFindRegion}
-          pickFindWindow={pickFindWindow} pickFindLocation={pickFindLocation} pickFindArea={pickFindArea}
-        />
-      )}
-
-      {/* The area sheet (F2): under the place sheet when a row of it is opened (two deep, Find having closed on the
-          pick), so it is inert and withholds Escape while that sheet stands. Focus goes back to the Find button, the
-          door the reader came through. */}
-      {areaSheet && (
-        <ShellAreaSheet
-          areaSheet={areaSheet} setAreaSheet={setAreaSheet} sheetSpot={sheetSpot} guideModal={guideModal}
-          areaSheetFallback={areaSheetFallback} heatSpots={heatSpots} heatStripCards={heatStripCards}
-          detailScoreIndex={detailScoreIndex} effectiveReachById={effectiveReachById}
-          allowedLocationIds={allowedLocationIds} openSheetLayer={openSheetLayer}
-          onShowOnMap={onOpenMapTab ? showAreaOnMap : null}
-        />
-      )}
-
-      {/* Lazy and mounted only while open, exactly as search is. Keyed on the spot's identity so
-          picking a second place from search mounts a fresh sheet — the expanded-row seed is chosen
-          once per mount, and reusing the instance would carry one location's open rows onto
-          another's. */}
-      {sheetSpot && (
-        <ShellLocationSheet
-          sheetSpot={sheetSpot} searchSeed={searchSeed} guideModal={guideModal} openSheetLayer={openSheetLayer}
-          askSheetFallback={askSheetFallback} heatStripCards={heatStripCards} detailScoreIndex={detailScoreIndex}
-          slotIndex={slotIndex} scoresLoaded={scoresLoaded} effectiveReachById={effectiveReachById}
-          planScopeNames={planScopeNames} origin={origin} homePlace={homePlace} todayStr={todayStr}
-          sheetLocation={sheetLocation} sheetWindowKey={sheetWindowKey} sheetGlossIndex={sheetGlossIndex}
-          isPro={isPro} sheetTideAlignmentIndex={sheetTideAlignmentIndex} sheetEclipseIndex={sheetEclipseIndex}
-          scoresLocked={scoresLocked} allowedLocationIds={allowedLocationIds} openSubRegions={openSubRegions}
-          screenFocusNode={screenFocusNode} sheetPlanFrom={sheetPlanFrom} setAreaSheet={setAreaSheet}
-          setOrigin={setOrigin} onOpenMapTab={onOpenMapTab} openMap={openMap} askOpenerRef={askOpenerRef}
-        />
-      )}
+      <ShellDialogs
+        sheetCard={sheetCard} sheetCardShown={sheetCardShown} sheetScope={sheetScope} isMobile={isMobile}
+        reachLens={reachLens} typesByName={typesByName} searchSeed={searchSeed} guideModal={guideModal}
+        openSheetLayer={openSheetLayer} setSearchSeed={setSearchSeed} mapOpen={mapOpen}
+        mapFindWindows={mapFindWindows} heatStripCards={heatStripCards} regions={regions} heatSpots={heatSpots}
+        effectiveReachById={effectiveReachById} detailScoreIndex={detailScoreIndex} planScopeNames={planScopeNames}
+        areaFind={areaFind} pickFindRegion={pickFindRegion} pickFindWindow={pickFindWindow}
+        pickFindLocation={pickFindLocation} pickFindArea={pickFindArea} areaSheet={areaSheet}
+        setAreaSheet={setAreaSheet} sheetSpot={sheetSpot} areaSheetFallback={areaSheetFallback}
+        allowedLocationIds={allowedLocationIds} onOpenMapTab={onOpenMapTab} showAreaOnMap={showAreaOnMap}
+        askSheetFallback={askSheetFallback} slotIndex={slotIndex} scoresLoaded={scoresLoaded} homePlace={homePlace}
+        todayStr={todayStr} sheetLocation={sheetLocation} sheetWindowKey={sheetWindowKey}
+        sheetGlossIndex={sheetGlossIndex} isPro={isPro} sheetTideAlignmentIndex={sheetTideAlignmentIndex}
+        sheetEclipseIndex={sheetEclipseIndex} scoresLocked={scoresLocked} openSubRegions={openSubRegions}
+        screenFocusNode={screenFocusNode} sheetPlanFrom={sheetPlanFrom} setOrigin={setOrigin} openMap={openMap}
+        askOpenerRef={askOpenerRef}
+      />
     </div>
     </AskPlaceSlotContext.Provider>
   );
