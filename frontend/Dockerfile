@@ -3,7 +3,7 @@ FROM node:22-slim AS builder
 ARG VITE_TURNSTILE_SITE_KEY
 WORKDIR /app
 COPY package*.json ./
-RUN npm ci
+RUN npm ci --ignore-scripts
 COPY . .
 RUN npm run build
 

@@ -107,7 +107,9 @@ Add the `COPY` line in the same commit as the file (not needed under `guide/`).
 
 **Asset URLs are fingerprinted at image build.** nginx and Cloudflare cache css/js/images for 30
 days under fixed URLs, so a changed file would be masked. A `RUN` step in `Dockerfile` hashes each
-`*.css *.js *.webp *.png` and rewrites its exact quoted reference in the pages to `"file?v=<hash>"`.
+`*.css *.js *.webp *.png *.svg` (and `guide/shots/*.webp`, which the home page also shows) and rewrites its
+exact quoted reference in the pages to `"file?v=<hash>"`. A root page that references an asset in any other
+subfolder needs that folder added to the loop.
 The source HTML keeps plain URLs (local previews are unchanged), and plain paths are still served.
 
 **Caching split.** HTML is served `Cache-Control: no-cache` (revalidated on every visit, a cheap 304), so a
@@ -154,13 +156,13 @@ holds the one map of moved ids and redirects `planning.html#<id>` (also on `hash
 string, and the two retired stubs go straight to the page that holds the id. Deploy the landing site before any
 app build that links `this-week` or `further-ahead`.
 
-**Filling a placeholder screenshot.** Placeholders (`map#shot-tide-match`, `further-ahead#shot-warn-coming-up`,
-`night-sky#shot-banner`) are `<figure id="shot-…">`
+**Filling a placeholder screenshot.** Placeholders (`further-ahead#shot-warn-coming-up`,
+`weather-warnings#shot-warn-ask`, `weather-warnings#shot-warn-stale`) are `<figure id="shot-…">`
 blocks holding a `<div class="ph">`. Add the WebP to `guide/shots/`, replace the `ph` div with an
 `<img src="shots/name.webp" width height alt>` like its neighbours, and deploy; no `COPY` line is needed.
 
-**Retaking the guide's screenshots.** `frontend/scripts/guide-shots/capture.mjs` retakes every `guide/shots/*.webp` and
-`shot-ahead.webp` (never the `field-*.webp` photographs) from a local build at 2× and writes them in place, so the
+**Retaking the guide's screenshots.** `frontend/scripts/guide-shots/capture.mjs` retakes the local-build
+`guide/shots/*.webp` (never the `field-*.webp` photographs) from a local build at 2× and writes them in place, so the
 pages and their `width`/`height` attributes stay as they are unless a shot's size changes. It signs in as the seeded
 `pro` reader on the E2E-safe stack (`bash scripts/e2e-smoke-backend.sh` on :8083 and `vite preview` on :4173; the header
 comment has the exact commands) and intercepts the API to add what the seed lacks (hot topics, a tide curve, an
@@ -172,7 +174,13 @@ whatever day it is retaken. Alt text for a retaken shot should therefore name no
 ("Today", "Tomorrow"). It needs `cwebp` (libwebp), found at `$CWEBP` (an absolute path) or `/opt/homebrew/bin`, `/usr/local/bin` or `/usr/bin`; run `node scripts/guide-shots/capture.mjs
 name` for one shot. An annotated figure (`.anno`) is cropped by the script but pinned in `guide.css`: after a retake,
 check each numbered pin still sits on the element its key names and move it by its `xy-` class. The script is not
-part of any CI job or test run. It runs full Chromium in new headless (`channel: 'chromium'`; `npx playwright install chromium`), because Playwright's default headless shell draws bright 1px lines along the basemap's tile edges. `landing/map-phone.webp` (the home page's map phone) is a production capture and the script never retakes it.
+part of any CI job or test run. It runs full Chromium in new headless (`channel: 'chromium'`; `npx playwright install chromium`), because Playwright's default headless shell draws bright 1px lines along the basemap's tile edges.
+
+**Production captures.** `landing/map-phone.webp` (the home page's map phone), `shot-ahead.webp`, and
+`guide/shots/this-week-phone.webp`, `map-place-panel.webp`, `tide-match.webp`, `find-open.webp`, `bookmark-undo.webp`
+and `aurora-banner.webp` were taken from production (2026-12-23). The script never takes `map-phone.webp`, `tide-match`,
+`find-open`, `bookmark-undo` or `aurora-banner`. It does know `this-week-phone`, `shot-ahead` and `map-place-panel`, so a
+run with no names skips those three; naming one retakes it and overwrites the production capture with a local one.
 
 ## A note on the skin
 
