@@ -4,7 +4,8 @@ import { lazy } from 'react';
  * `WindowFirstShell`'s lazy chunks and the warmers that prefetch them. Imported by the shell and its `shell/` children only, never by a lazy
  * chunk such as `WindowFirstMapPane` (the entry chunk must not gain, or lose, a static edge by this file). Each
  * `lazy()` is declared once, here, at module scope. The `Suspense` boundaries and mount conditions are the shell's, or
- * its `shell/ShellAsk*` children's for Ask's dock and sheet.
+ * its `shell/` children's: `ShellAsk*` for Ask's dock and sheet, `ShellFind`, `ShellAreaSheet` and
+ * `ShellLocationSheet` for their dialogs' boundaries.
  */
 
 /**

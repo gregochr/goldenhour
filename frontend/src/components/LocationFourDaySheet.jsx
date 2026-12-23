@@ -70,7 +70,7 @@ function useOpenRows(sheet, outsidePicks, scoresKnown) {
   const focusRow = (key) => {
     setOpen((current) => withKeyOpen(current, key));
     // ⚠️ Deferred a frame (adversarial review, accessibility lens), the same defensive pattern
-    // `WindowFirstShell.jsx`'s own focus moves use: `setOpen` above is a request, not a commit —
+    // `shell/ShellLocationSheet.jsx`'s Plan-from focus move uses: `setOpen` above is a request, not a commit —
     // React flushes and re-renders AFTER this handler returns, so calling `.focus()` synchronously
     // here would land on `aria-expanded="false"` for one paint, a state/reality mismatch a screen
     // reader could announce as "collapsed" on a row that is in fact expanding. `requestAnimationFrame`
