@@ -1,11 +1,13 @@
 import {
   test, expect, loginAndWaitForForecast, openMapView, visibleChips, fetchForecast,
-  installDialogDepthObserver, dialogDepth, CHIP_NAME, fetchBriefing,
+  installDialogDepthObserver, dialogDepth, fetchBriefing,
 } from './fixture.js';
-import { waitForDetail, servedRow, servedSlot, sheetRows, expectExpandedRow } from './sheet-helpers.js';
+import {
+  waitForDetail, servedRow, servedSlot, sheetRows, expectExpandedRow, openSheetFromMap,
+} from './sheet-helpers.js';
 
 /**
- * Drilling into one forecast from the Map: chip, callout, "Four days here", the location sheet, and a second
+ * Drilling into one forecast from the Map: chip, callout, the region panel, the location sheet, and a second
  * row's lazily fetched detail. Every figure is checked against the served `/api/forecast` row; the dialogs are
  * counted by an observer installed before the page loads, so a transient third dialog cannot be missed.
  */
@@ -18,27 +20,19 @@ test.describe('Forecast drill-down from the Map', () => {
     const forecast = await fetchForecast(page);
     const briefing = await fetchBriefing(page);
 
-    // Chip -> callout. The callout names the place and agrees with its served star.
+    // Chip -> callout. The callout names the place and prints its served written why.
     const chip = visibleChips(page).first();
-    const [, name] = CHIP_NAME.exec(await chip.getAttribute('aria-label'));
     await chip.click();
     const callout = page.getByTestId('map-callout');
     await expect(callout).toBeVisible();
-    await expect(callout).toContainText(name);
-    // The reason line carries the seeded summary and opens the four-day sheet ("Four days here"). The
-    // four-days variant is the LITE outside-picks one; an admin gets the reason.
-    const reason = page.getByTestId('map-callout-reason');
-    await expect(reason).toBeVisible();
-    await expect(reason).toContainText('Seeded E2E fixture');
-    await expect(reason).toContainText('Four days here');
+    await expect(callout.getByTestId('map-callout-reason')).toContainText('Seeded E2E fixture');
 
-    // The sheet opens with one row already expanded, so that row's detail is fetched by THIS click: the
-    // waiter is registered first.
+    // The sheet, over the map by the region panel. It opens with one row already expanded, so that row's detail is
+    // fetched by that press: the waiter is registered first.
     const firstDetail = waitForDetail(page);
-    await reason.click();
+    const name = await openSheetFromMap(page);
     const sheet = page.getByTestId('location-sheet');
     await expect(sheet).toBeVisible();
-    await expect(page.getByTestId('location-sheet-title')).toHaveText(name);
     expect((await firstDetail).status()).toBe(200);
 
     const rows = await sheetRows(sheet);
@@ -58,12 +52,10 @@ test.describe('Forecast drill-down from the Map', () => {
     expect((await secondDetail).status()).toBe(200);
     await expectExpandedRow(sheet, second.key, secondServed, servedSlot(briefing, name, second.key));
 
-    // Escape order: the sheet closes first, focus returns to the callout's reason line, and the next Escape
-    // clears the selection.
+    // Escape order: the sheet closes first, and the next Escapes clear what is under it.
     await page.keyboard.press('Escape');
     await expect(sheet).toHaveCount(0);
     await expect(callout).toBeVisible();
-    await expect(reason).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(callout).toHaveCount(0);
 
@@ -77,8 +69,7 @@ test.describe('Forecast drill-down from the Map', () => {
   test('the sheet closes with its own close button too', async ({ page }) => {
     await loginAndWaitForForecast(page);
     await openMapView(page);
-    await visibleChips(page).first().click();
-    await page.getByTestId('map-callout-reason').click();
+    await openSheetFromMap(page);
     const sheet = page.getByTestId('location-sheet');
     await expect(sheet).toBeVisible();
     await page.getByTestId('location-sheet-close').click();

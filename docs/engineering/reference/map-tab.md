@@ -170,25 +170,42 @@ on list rows, leave-by times or verdicts. The Map's drive filter is unchanged.
 
 On every width that is not the phone (`useIsMobile()` false, 640px and up) the place card is **`MapPlacePanel`**, docked to
 the map's right edge: full height of the map pane, `width: min(384px, 50%)`, a fixed head (name wrapping, the **icon**
-bookmark, ✕), one scrolling body, fixed actions (the go button and Show in This week, or Zoom to it alone on a past window; `--side-ctl-h` tall, 44px, or 34px on a fine pointer with no coarse one, radius 9). It is **not modal** and
+bookmark, ✕), one scrolling body, fixed actions (the go button, or Zoom to it alone on a past window; `--side-ctl-h` tall, 44px, or 34px on a fine pointer with no coarse one, radius 9). It is **not modal** and
 not a Back layer (`role="group"`, `aria-label "<name>, selected"`, `data-testid="map-callout"`, `data-variant="panel"`).
 The phone's card is `MapCallout` (`data-variant="card"`), since 2026-12-23 a full-width sheet (*The phone's place sheet*
 below), not the 266px card anchored to the marker. `MapView` mounts one or the other from the same props.
 
-- **Content is shared.** `MapPlaceBody` (`variant: 'panel' | 'card'`) renders everything between the header and the
-  actions, and `MapPlaceHead` the header. The phone passes `arrange` to lay the body's blocks into the sheet's two views;
-  the panel passes none and keeps the default order. The state both depend on (`stripOpen`, `changing`, `adminOpen`, the
-  rating and Admin-list strings) lives in `hooks/usePlaceBodyState`, called by BOTH parents and passed in as `state`.
-  `placeCardPropTypes` is the shared prop list.
-
-- **Panel-only content (K2, K3, K4).** The reason is Figtree 14/1.5, never clamped (the clamp
-  stays on the phone card, `.wf-place-panel .wf-callout-reason-text` undoes it). The verdict row is a **line**: the rating
-  badge (or the state that replaces it: unscored, outside sub-regions, Loading…, retry, "Big seas") then a quiet tabular
-  `sunrise tomorrow` (the kind word lower-cased, the day word lower-cased when it is one word; an aurora window keeps its
-  `data-aurora-level` colour); the ramp box and the event time are gone. Leave by is the go button's (Fell F5g: "Leave by 06:51" over the drive and arrival; see the F5g section below). Topics are one line,
-  `Topics here: A · B` (not pressable). The bookmark is `FavouriteToggle`'s `icon` form: the mark alone, the words
-  ("Bookmark <name>" / "Remove bookmark <name>") in `sr-only`, **no `aria-pressed`**, lilac only when set; a Lite reader's
-  icon keeps its Pro pill and the worded upsell (`map-callout-favourite-locked`).
+- **Content is shared** (one-place-card-plan.md phase 3, 2026-12-23). `MapPlaceBody` renders everything between the
+  header and the action, and `MapPlaceHead` the header (`region · type · Dark sky N · drive`; no drive on a past window
+  or when unmeasured). The blocks are files under `components/map/place/` with their view model in `place/usePlaceView.js`
+  and the pure helpers in `utils/placeCard.js`; the prop list is `place/placeCardPropTypes.js`. The phone passes
+  `arrange` to lay `{lead, rating, rest}` into the sheet; the panel passes none. The state both depend on (`changing`,
+  `adminOpen`, the rating and Admin-list strings) lives in `hooks/usePlaceBodyState`, called by BOTH parents.
+- **The window row** (`PlaceWindowRow`): every solar window in the control's order, a night where this place has a served
+  rating (or its preview is still pending), and always the window on screen. A cell shows stars or what stands in for
+  them: the served unrated word, "Not forecast" on a travel day, "…" while unknown, "—" (spoken as "comfort only" or
+  "outside your sub-regions") for a wildlife hide or a place outside the picks. `placeCard.windowState` is the ONE
+  precedence for cells and verdict (high water, travel day, rating, hide, outside picks, served word, request state), so
+  they cannot disagree. A press or ‹ › calls `selectEvRow(row, {keepFilters: true})`: same place, the reader's star floor
+  and toggles kept (the header steppers still reset them on a sunrise/sunset change). Focus stays on the control pressed,
+  `useRowFocusRescue` falls back to the close button, a polite line says "Fri sunrise, 3 stars". The amber dot is the
+  highest-rated upcoming solar window (earliest on a tie, only when more than one is rated). The other cells read
+  `MapView.getRowRating` (the same `ratingForLocation` the headline uses).
+- **The blocks.** The verdict line (`PlaceVerdict`: pill, word, `sunrise Thu 08:30 · medium confidence`; confidence only
+  for a rated upcoming solar window with a served tier), warnings and notes, the breakdown (`placeCard.starBreakdown`,
+  Pro only, prints only when the printed star equals the slot's own `claudeRating` and is one star from its `skyRating`
+  in the direction the tide fact supports), topics with `TopicIcon` (a selected mark adds its detail to its topic's
+  entry), the written why as a paragraph or the best-bet section, the Pro `ScoreBar`s (Red Sky, Golden Hour, `tide` in a
+  flat `--color-tide` with the served `fitPhrase` under it; Lite gets one `ProUpsellDoor`), light times, the eclipse
+  line, one conditions box (sky word, one weather line from the slot, the served detail badges; the detail is fetched
+  only while the box is mounted, with one line reserved) and the stamp `Forecast 22 Dec 05:04` from the score row's
+  `evaluatedAt`. A wildlife hide shows its comfort summary, then every served day's `HourlyComfortTable` (the window's
+  day first); on a night, "Comfort forecast covers daylight hours." with the tables under it. A travel day drops the
+  stale score, why, light and conditions.
+- The bookmark is `FavouriteToggle`'s `icon` form: the mark alone, the words ("Bookmark <name>" / "Remove bookmark
+  <name>") in `sr-only`, **no `aria-pressed`**, lilac only when set; a Lite reader's icon keeps its Pro pill and the worded
+  upsell (`map-callout-favourite-locked`). The card no longer opens the four-day sheet (it still opens from its other doors
+  until phase 4) and `TideFitBlock` lives on only in that sheet.
 - **Keep the view; pan only if needed.** `placePanelPan` (`utils/mapCallout.js`) returns the offset to give `map.panBy`
   (which moves the VIEW, so the content moves by its negative: `point - centre`, never `centre - point`) that carries a
   newly selected place to the centre of the clear area (the map less 60px on every side and less the panel), or null.
@@ -333,9 +350,9 @@ hover peek, `MapPeekAsk`). Escape and the on-screen controls keep closing them e
 selected and leaves with the selection) when focus was inside the map pane; an Escape pressed on the map view's own header
 (`publishEscape`) keeps the focus it has.
 
-The one Map route that is a layer is the **location sheet opened over the map** (the callout's "Four days here ›", or a
+The one Map route that is a layer is the **location sheet opened over the map** (a region panel row, or a
 region row's peek): `WindowFirstShell` registers it from `sheetSpot != null`, like the Plan's. Back closes the sheet only,
-focus returns to the place card's reason line (`map-callout-reason`), and the card stays mounted behind it; a second Back is
+focus returns to the control that opened it, and the card stays mounted behind it; a second Back is
 today's Back (it leaves the page). Covered by `smoke/back.spec.js` ("over the Map").
 
 ## A Map built inside a hidden tab (map-zoom-hidden-mount, 2026-11-07)
@@ -400,9 +417,9 @@ warning on the forecast map so the ones inside stand out; **the area itself is n
 ## The place panel's best bet and go action (Fell F5g, 2026-12-17)
 
 - **Best bet on arrival** (`MapView`, tablet and desktop only; `utils/mapDoorPlans.js` `bestBetArrival`). A `source: 'plan'` door that names no subject (no place, region, spot set, night, warning, topic, filter or dark-sky lens: `doorNamesSubject`) opens the window's served pick (`card.pick`, from `windowCardsByKey`) selected, the one state write a chip press makes (`setSelectedLocationName`). It waits for the door's own live solar window and its card to land, spends one chance per door nonce (also on a phone, and once the door's window has landed and then moved on, so a rotation or a return minutes later never pops it open), and is spent at once when the door names a subject or a place is already selected. A bare `focusPoints` set is NOT a subject: it is the multi-region window door's fit (`multiRegionDoor` selects no place of its own, which is exactly why the map's own best bet can open); `focusNames` (a qualifying set) is. **Escape:** an arrival selection the reader has not touched is not a ladder rung (`arrivalOpenName` in `MapView`): the first Escape closes the view as on main. A press, a key or a focus inside the map pane, or choosing another place, makes it an ordinary layer. **Camera:** a door's fit that lands after the selection (`FitBoundsController`, `HeatBoundsController`, via `fitAndAnnounce`) fires `wf:camerafit` once the camera is quiet, and the panel pans its place clear again (the once-per-place latch is reset); the pan's obstacles now include the top-left chrome and the window control as well as the top-right chrome and the legend. It never moves focus, and the view's Back layer is untouched: the route effect republishes the layer's `#map/...` url exactly as for any selection, and nothing is pushed, so Back still closes the map view. A Lite reader (null pick), an away origin that scoped the pick out, a region-only pick and a place the roster does not hold open nothing. A phone opens nothing on arrival.
-- **"Why it's the best bet"** (`MapPlaceBody`, both variants; `pick` prop = `card.pick`). When the served pick names THIS place (`locationId`, else `locationName`), a section headed "Why it's the best bet" ("Why it's also good" for an "also" pick) holds ONE text: the place's own served write-up (`scoreEntry.summary`), else the region gloss (`regionGlossFor`) under its region kicker (ux-findings F6, 2026-12-23: the two were printed together and a region's read could contradict the place's own). A blank summary is no summary (`buildScoreIndex` nulls it, for this section and the reason button alike). With neither there is no section. The generic reason button is then not drawn and a plain "Four days here ›" button (`map-callout-four-days`) is the route to the sheet.
+- **"Why it's the best bet"** (`MapPlaceBody`, both variants; `pick` prop = `card.pick`). When the served pick names THIS place (`locationId`, else `locationName`), a section headed "Why it's the best bet" ("Why it's also good" for an "also" pick) holds ONE text: the place's own served write-up (`scoreEntry.summary`), else the region gloss (`regionGlossFor`) under its region kicker (ux-findings F6, 2026-12-23: the two were printed together and a region's read could contradict the place's own). A blank summary is no summary (`buildScoreIndex` nulls it, for this section and the reason paragraph alike). With neither there is no section. The plain reason paragraph is then not drawn.
 - **The pill is for region-only picks.** `MapBestBetWhy` / `MapBestBetPanel` get `regionOnlyPick` (a pick with neither `locationName` nor `locationId`); a pick that names a place has no pill, and the panel no longer prints a place line.
-- **The go action** (`MapPlaceActions`, shared by `MapPlacePanel` and `MapCallout`; model in `utils/mapPlaceGo.js`). A live window's one primary (`.wf-btn--go`, the amber `--color-go` fill C4 reserves) is a link, drawn as the design's `.mv .primary` (64px, icon left, label `--fs-title`/700 over the sub-line `--fs-read`/600): "Leave by 06:13" over "1h 48min drive · 54 mi, arrive 08:01, 20 min before sunrise" (the served miles, home origin only, none when the minutes are to a drive point). The label, day word, arrival detail and past suppression are `calloutFacts`' (never rebuilt from `leaveByParts`); the drive and leave facts leave the facts row (only Dark sky is left there). It reads "Directions" with no measured drive, on a night window (aurora, astro) and for a Lite reader; an away origin uses the origin's served drive as the facts always did. The `href` carries coordinates only (`directionsUrl`): `drivePointLat/Lon` when the minutes are measured to a drive point (`driveTo`), else the place's own `lat/lon`; never the home postcode or an origin. `target="_blank"`, `rel="noopener noreferrer"`. "Show in This week" is a filled chip button (44px, bold, `.wf-place-secondary`); a past window shows "Zoom to it" alone, a live one never does.
+- **The go action** (`MapPlaceActions`, shared by `MapPlacePanel` and `MapCallout`; model in `utils/mapPlaceGo.js`). A live window's one primary (`.wf-btn--go`, the amber `--color-go` fill C4 reserves) is a link, drawn as the design's `.mv .primary` (64px, icon left, label `--fs-title`/700 over the sub-line `--fs-read`/600): "Leave by 06:13" over "1h 48min drive · 54 mi, arrive 08:01, 20 min before sunrise" (the served miles, home origin only, none when the minutes are to a drive point). The label, day word, arrival detail and past suppression are `calloutFacts`' (never rebuilt from `leaveByParts`); the drive and leave facts leave the facts row (only Dark sky is left there). It reads "Directions" with no measured drive, on a night window (aurora, astro) and for a Lite reader; an away origin uses the origin's served drive as the facts always did. The `href` carries coordinates only (`directionsUrl`): `drivePointLat/Lon` when the minutes are measured to a drive point (`driveTo`), else the place's own `lat/lon`; never the home postcode or an origin. `target="_blank"`, `rel="noopener noreferrer"`. A past window shows "Zoom to it" alone, a live one never does.
 - **The Lite viewline offer** (`ViewlineUpsellChip`, moved out of `MapBottomLeftChrome`) sits above the panel's actions, at its natural width, while a place panel is open (`card.viewlineUpsell`); with no place open on tablet and desktop, and always on a phone, it stays in the bottom-left corner (`MapBottomLeftChrome`), so it is never drawn twice and never lost.
 
 ## The phone's place sheet (one-place-card-plan.md phase 2, 2026-12-23)
@@ -414,11 +431,11 @@ Back entry, `role="group"`. A peek press still clears the selection, so an open 
 
 - **Two views** (`data-view`). *First* is capped at `max(55%, 300px)` of the frame (`SHEET_FIRST_VIEW_SHARE` / `_MIN` in
   `utils/placeSheet.js`; 300px because a 55% sheet clips the go link at 320x568): the head, then the verdict, warnings,
-  topic marks, High-water lead, aurora level, travel day, outside-picks state, a wildlife hide's note and comfort
-  summary (not the hourly table) and topics, which scroll; the foot holds a
+  High-water lead, aurora level, travel day, outside-picks state, a wildlife hide's note and comfort
+  summary (not the hourly table), breakdown and topics, which scroll, under the window row; the foot holds a
   past window's rating block, "More about this place" and the go link (or "Zoom to it"). *Full* reaches up to the window
-  control and adds the sky block, reason, "Four days here", best bet, facts, tide fit, eclipse, the every-event strip and
-  "Show in This week". The rest is unmounted while collapsed.
+  control and adds the written why or best bet, the Pro bars, light times, eclipse, conditions, stamp and a hide's hourly
+  tables. The rest is unmounted while collapsed.
 - **Three ways between them** (`hooks/useSheetExpansion`): the grabber (a 44px button, `aria-expanded`), "More about this
   place", and a drag of 40px or more on the grabber or head only (`touch-action: none` there; the body's scroll and the
   map's pan are untouched). The choice survives a window step and resets for a new place; collapsing moves focus from the

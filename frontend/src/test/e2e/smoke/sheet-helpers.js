@@ -88,3 +88,20 @@ export async function expectExpandedRow(sheet, key, served, slot, { risingTide }
     await expect(row.getByTestId('location-sheet-fact-rising-tide')).toHaveCount(0);
   }
 }
+
+/**
+ * Opens the location sheet over the Map by the region panel: the window pill, "more", the first region, then its first
+ * place row (the place card holds its own copy of what the sheet shows, so the sheet's map door is the region panel's).
+ * Returns the place's name.
+ *
+ * @param {import('@playwright/test').Page} page
+ * @returns {Promise<string>}
+ */
+export async function openSheetFromMap(page) {
+  await page.getByTestId('wf-win-pill').click();
+  await page.getByTestId('wf-win-more').click();
+  await page.getByTestId('wf-win-panel-row').first().click();
+  const row = page.getByTestId('wf-reg-panel-row').first();
+  await row.click();
+  return page.getByTestId('location-sheet-title').textContent();
+}

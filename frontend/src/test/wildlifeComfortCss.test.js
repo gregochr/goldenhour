@@ -65,14 +65,8 @@ function specificity(selector) {
 }
 const greater = (a, b) => (a[0] - b[0]) || (a[1] - b[1]) || (a[2] - b[2]);
 
-describe('the hide\'s callout button', () => {
-  it('draws its focus ring INSET — the callout body clips an outset ring left and right', () => {
-    const body = ruleBody('.wf-callout-comfort:focus-visible');
-    expect(declared(body, 'outline')).toContain('2px solid');
-    expect(declared(body, 'outline-offset')).toBe('-2px');
-  });
-
-  it('never uppercases its caption by CSS — it sits inside the button\'s accessible name', () => {
+describe('the hide\'s comfort block on the card', () => {
+  it('never uppercases its caption by CSS — it is read aloud as words', () => {
     expect(declared(ruleBody('.wf-callout-comfort-k'), 'text-transform')).toBeNull();
   });
 
@@ -108,7 +102,7 @@ describe('the hourly table', () => {
   });
 
   it('caps the sheet\'s table width so its columns read as one row', () => {
-    expect(declared(ruleBody('.wf-loc-hourly .wf-hourly'), 'max-width')).toBe('28rem');
+    expect(declared(ruleBody('.wf-hourly-days .wf-hourly'), 'max-width')).toBe('28rem');
   });
 
   it('gives the sheet\'s one scroller a visible focus style when it is focusable', () => {
@@ -119,29 +113,29 @@ describe('the hourly table', () => {
 });
 
 describe('the phone rules for the sheet\'s table', () => {
-  const blocks = () => phoneMediaBlocks().filter((b) => b.includes('.wf-loc-hourly'));
+  const blocks = () => phoneMediaBlocks().filter((b) => b.includes('.wf-hourly-days'));
 
   it('exist in exactly one max-width: 639px block — the arm\'s single breakpoint', () => {
     expect(blocks()).toHaveLength(1);
   });
 
-  it('are every one scoped under `.wf-loc-hourly`, so they can never reach the frozen overlay popup', () => {
+  it('are every one scoped under `.wf-hourly-days`, so they can never reach the frozen overlay popup', () => {
     const block = blocks()[0];
     const selectorLists = block.split('}').map((r) => r.split('{')[0].trim()).filter(Boolean);
     expect(selectorLists.length).toBeGreaterThan(0);
     for (const list of selectorLists) {
       for (const selector of list.split(',').map((x) => x.trim())) {
-        expect(selector, `unscoped phone selector "${selector}"`).toMatch(/^\.wf-loc-hourly /);
+        expect(selector, `unscoped phone selector "${selector}"`).toMatch(/^\.wf-hourly-days /);
       }
     }
   });
 
   it('hide the glyphs, swap to the short headers, and zero the header cell\'s trailing padding too', () => {
     const block = blocks()[0];
-    expect(block).toContain('.wf-loc-hourly .wf-wx-icon { display: none; }');
-    expect(block).toContain('.wf-loc-hourly .wf-hourly-h-long { display: none; }');
-    expect(block).toContain('.wf-loc-hourly .wf-hourly-h-short { display: inline; }');
-    expect(block).toContain('.wf-loc-hourly .wf-hourly th:last-child, .wf-loc-hourly .wf-hourly td:last-child { padding-right: 0; }');
+    expect(block).toContain('.wf-hourly-days .wf-wx-icon { display: none; }');
+    expect(block).toContain('.wf-hourly-days .wf-hourly-h-long { display: none; }');
+    expect(block).toContain('.wf-hourly-days .wf-hourly-h-short { display: inline; }');
+    expect(block).toContain('.wf-hourly-days .wf-hourly th:last-child, .wf-hourly-days .wf-hourly td:last-child { padding-right: 0; }');
   });
 
   it('keep the short header form hidden everywhere else', () => {

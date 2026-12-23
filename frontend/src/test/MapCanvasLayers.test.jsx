@@ -487,19 +487,12 @@ describe('MapCanvasLayers selection card', () => {
     expect(seen.callout).not.toHaveProperty('onBackToAsk');
   });
 
-  it('opens the location sheet with the opener only while stacked over Ask', () => {
-    const stackNode = document.createElement('div');
-    const { p, view } = mount({ selection: { loc: LOC, activeMapEvent: SOLAR }, card: { stackNode } });
-    const opener = document.createElement('button');
-    seen['place-panel'].onOpenSheet(opener);
-    seen['place-panel'].onOpenInPlan(opener);
-    expect(p.card.handleOpenLocationSheet.mock.calls).toEqual([[false, null, opener], [true, null, opener]]);
-    view.unmount();
-
-    const second = mount({ selection: { loc: LOC, activeMapEvent: SOLAR } });
-    seen['place-panel'].onOpenSheet(opener);
-    seen['place-panel'].onOpenInPlan(opener);
-    expect(second.p.card.handleOpenLocationSheet.mock.calls).toEqual([[false, null, null], [true, null, null]]);
+  it('hands the card the travel ranges and the map\'s own rating accessor, for its window row', () => {
+    const ratingFor = vi.fn();
+    const travelRanges = [{ startDate: '2026-06-16', endDate: '2026-06-16' }];
+    mount({ selection: { loc: LOC, activeMapEvent: SOLAR }, card: { ratingFor, travelRanges } });
+    expect(seen['place-panel'].ratingFor).toBe(ratingFor);
+    expect(seen['place-panel'].travelRanges).toBe(travelRanges);
   });
 
   it('marks a place outside a shaped reader\'s sub-regions, and only when shaped', () => {

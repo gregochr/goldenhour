@@ -1246,27 +1246,6 @@ describe('the place panel shares Ask\'s column (K5)', () => {
     });
   });
 
-  describe('the four-day sheet from a stacked panel', () => {
-    it('passes the pressed control, so focus can return to it', async () => {
-      const onOpenLocationSheet = vi.fn();
-      await renderBesideDock({ planHandoff: NEAR_DOOR, onOpenLocationSheet });
-      const pressed = document.createElement('button');
-
-      lastCallout().onOpenSheet(pressed);
-
-      expect(onOpenLocationSheet).toHaveBeenCalledWith(expect.objectContaining({ name: 'Near', opener: pressed }));
-    });
-
-    it('carries no opener from a panel at the map\'s edge, whose own restore already works', async () => {
-      const onOpenLocationSheet = vi.fn();
-      await renderBesideDock({ planHandoff: NEAR_DOOR, onOpenLocationSheet }, { node: null });
-
-      lastCallout().onOpenSheet(document.createElement('button'));
-
-      expect(onOpenLocationSheet.mock.calls[0][0]).not.toHaveProperty('opener');
-    });
-  });
-
   it('tells a dock that opens over a place that one is up, so it mounts without taking focus', async () => {
     await renderBesideDock({ planHandoff: NEAR_DOOR });
     expect(offer.placeOpenRef.current).toBe(true);

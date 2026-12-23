@@ -2,6 +2,7 @@ import {
   test, expect, loginAndWaitForForecast, openOperations, tokenOf, stubGuideFrame, openMapView, visibleChips, CHIP_NAME,
   installDialogDepthObserver, dialogDepth,
 } from './fixture.js';
+import { openSheetFromMap } from './sheet-helpers.js';
 
 /**
  * The browser Back button closes the top dialog (docs/engineering/back-closes-dialogs-plan.md, PR 2a: Settings,
@@ -475,7 +476,7 @@ test.describe('Back closes the top dialog: the Plan surfaces', () => {
     await expectBaseline(page, base);
   });
 
-  test('over the Map: callout, "Four days here", the sheet; goBack closes the sheet and keeps the callout', async ({ page }) => {
+  test('over the Map: callout, region panel, the sheet; goBack closes the sheet and keeps the callout', async ({ page }) => {
     test.setTimeout(60_000);
     await loginAndWaitForForecast(page);
     await openMapView(page);
@@ -492,8 +493,7 @@ test.describe('Back closes the top dialog: the Plan surfaces', () => {
     await settled(page, 1);
     expect(await entryIndex(page)).toBe(base);
 
-    const reason = page.getByTestId('map-callout-reason');
-    await reason.click();
+    await openSheetFromMap(page);
     const sheet = page.getByTestId('location-sheet');
     await expect(sheet).toBeVisible();
     await settled(page, 2);
@@ -503,7 +503,6 @@ test.describe('Back closes the top dialog: the Plan surfaces', () => {
     await expect(sheet).toHaveCount(0);
     await expect(callout).toBeVisible();
     await expect(callout).toContainText(name);
-    await expect(reason).toBeFocused();
     // The sheet's entry went; the view's stays.
     await settled(page, 1);
     expect(await entryIndex(page)).toBe(base);

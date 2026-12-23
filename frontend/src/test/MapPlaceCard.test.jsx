@@ -1,0 +1,188 @@
+/**
+ * The place card's content through its docked host (`MapPlacePanel`, one-place-card-plan.md §5): the row of windows and
+ * its steps, the cell that restates the headline in every state, the Pro figures and the Lite door, and what a travel
+ * day or a place outside the reader's picks may show. The pure rules are `placeCard.test.js`.
+ *
+ * <p>What breaks if these fail: a reader on one place loses their place when they step a window, a cell contradicts
+ * the line above it, or a Lite reader is shown a Pro figure.
+ */
+import React from 'react';
+import {
+  describe, it, expect, vi, beforeEach, afterEach,
+} from 'vitest';
+import {
+  act, fireEvent, render, screen, within,
+} from '@testing-library/react';
+import { buildScoreIndex } from '../utils/locationSheet.js';
+import {
+  LOCATION, SUNSET_EVENT, TODAY, makeMap, scoreRow,
+} from './placePanelKit.jsx';
+
+let currentMap = null;
+vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
+
+import MapPlacePanel from '../components/map/MapPlacePanel.jsx';
+
+const SUNRISE = {
+  id: 'solar:2026-06-16:SUNRISE', kind: 'solar', eventType: 'SUNRISE', date: '2026-06-16', time: '04:30', badges: [],
+};
+const LATER = {
+  id: 'solar:2026-06-16:SUNSET', kind: 'solar', eventType: 'SUNSET', date: '2026-06-16', time: '21:45', badges: [],
+};
+const ROWS = [SUNSET_EVENT, SUNRISE, LATER];
+const RATINGS = { [SUNSET_EVENT.id]: 4, [SUNRISE.id]: 2, [LATER.id]: 5 };
+const TIDE = {
+  state: 'HIGH', aligned: true, onTheLight: true, tideMatch: 82, skyRating: 4, slotRating: 5,
+  fitPhrase: 'high water · HW 21:00 · 10m before sunset · 4.4 m',
+};
+
+beforeEach(() => { currentMap = makeMap(); });
+afterEach(() => { currentMap = null; document.body.innerHTML = ''; vi.clearAllMocks(); });
+
+function card(props = {}) {
+  return (
+    <MapPlacePanel
+      location={LOCATION}
+      event={SUNSET_EVENT}
+      rating={4}
+      ratingKnown
+      scoresKnown
+      evRows={ROWS}
+      ratingFor={(_, row) => RATINGS[row.id] ?? null}
+      userRole="PRO_USER"
+      {...props}
+    />
+  );
+}
+
+async function mount(props = {}) {
+  let result;
+  await act(async () => { result = render(card(props)); });
+  return result;
+}
+
+const cells = () => screen.getAllByTestId('map-callout-window');
+const current = () => cells().find((c) => c.getAttribute('aria-current') === 'true');
+const prev = () => screen.getByTestId('map-callout-window-prev');
+const next = () => screen.getByTestId('map-callout-window-next');
+
+describe('the window row', () => {
+  it('names every cell, marks the window on screen, and dots the best one', async () => {
+    await mount();
+    expect(cells().map((c) => c.textContent)).toEqual(['Mon ☾4★', 'Tue ☀2★', 'Tue ☾5★']);
+    expect(current()).toHaveAccessibleName('Mon sunset, 4 stars');
+    expect(screen.getByRole('button', { name: 'Tue sunset, 5 stars, best here' })).toContainElement(
+      screen.getByTestId('map-callout-best-dot'),
+    );
+    expect(screen.getByRole('group', { name: 'Sunrises and sunsets here' })).toBeInTheDocument();
+  });
+
+  it('steps with the arrows, keeping the filters and saying the new window', async () => {
+    const onSelectEv = vi.fn();
+    await mount({ onSelectEv });
+    expect(prev()).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(prev());
+    expect(onSelectEv).not.toHaveBeenCalled();
+    expect(next()).toHaveAccessibleName('Next window here');
+    fireEvent.click(next());
+    expect(onSelectEv).toHaveBeenCalledWith(SUNRISE, { keepFilters: true });
+    expect(screen.getByTestId('map-callout-window-said')).toHaveTextContent('Tue sunrise, 2 stars');
+  });
+
+  it('disables the next arrow at the last window and steps back from it', async () => {
+    const onSelectEv = vi.fn();
+    await mount({ event: LATER, rating: 5, onSelectEv });
+    expect(next()).toHaveAttribute('aria-disabled', 'true');
+    expect(prev()).toHaveAccessibleName('Previous window here');
+    fireEvent.click(prev());
+    expect(onSelectEv).toHaveBeenCalledWith(SUNRISE, { keepFilters: true });
+  });
+
+  it('a press on a cell picks it; a press on the cell already on screen does nothing', async () => {
+    const onSelectEv = vi.fn();
+    await mount({ onSelectEv });
+    fireEvent.click(current());
+    expect(onSelectEv).not.toHaveBeenCalled();
+    fireEvent.click(cells()[2]);
+    expect(onSelectEv).toHaveBeenCalledWith(LATER, { keepFilters: true });
+  });
+
+  it.each([
+    ['still loading', { rating: null, ratingKnown: false }, 'Loading…', '…'],
+    ['failed and asking again', { rating: null, ratingKnown: false, ratingRetrying: true }, 'Couldn’t load', '…'],
+    ['answered with no score', { rating: null }, 'Not scored yet', 'Not scored yet'],
+    ['outside the reader\'s picks', { rating: null, outsidePicks: true }, 'Outside your sub-regions', '—'],
+    ['on a travel day', { travelDay: true }, 'Not forecast', 'Not forecast'],
+    ['a past window with no score', { rating: null, event: { ...SUNSET_EVENT, past: true } }, 'Not scored', 'Not scored'],
+  ])('the cell and the headline agree when %s', async (_, props, headline, cellText) => {
+    await mount(props);
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent(headline);
+    expect(current()).toHaveTextContent(cellText);
+    expect(current()).not.toHaveTextContent('★');
+  });
+
+  it('on a wildlife hide, says comfort only in both places', async () => {
+    await mount({ location: { ...LOCATION, locationType: ['WILDLIFE'] }, rating: null, ratingFor: () => null });
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent('Comfort only');
+    expect(current()).toHaveAccessibleName('Mon sunset, comfort only');
+    expect(current()).toHaveTextContent('—');
+  });
+});
+
+describe('the Pro figures', () => {
+  const scoreIndex = buildScoreIndex([scoreRow()]);
+
+  it('gives Pro the two scores, the tide match with its served phrase, and the breakdown', async () => {
+    await mount({
+      rating: 5, scoreIndex, tideOnLight: TIDE, location: { ...LOCATION, tideType: ['HIGH'] },
+    });
+    const scores = screen.getByTestId('map-callout-scores');
+    expect(within(scores).getByTestId('map-callout-fiery')).toHaveTextContent('70');
+    expect(within(scores).getByTestId('map-callout-golden')).toHaveTextContent('65');
+    expect(within(scores).getByTestId('map-callout-tide-match')).toHaveTextContent('82');
+    expect(screen.getByTestId('map-callout-tide-fit')).toHaveTextContent(TIDE.fitPhrase);
+    expect(screen.getByTestId('map-callout-breakdown')).toHaveTextContent('4★ sky · tide on the light +1');
+    expect(screen.queryByTestId('map-callout-scores-door')).toBeNull();
+  });
+
+  it('gives a Lite reader one door and none of the figures', async () => {
+    await mount({
+      rating: 5, userRole: 'LITE_USER', scoreIndex, tideOnLight: TIDE, location: { ...LOCATION, tideType: ['HIGH'] },
+    });
+    expect(screen.getAllByTestId('map-callout-scores-door')).toHaveLength(1);
+    expect(screen.queryByTestId('map-callout-scores')).toBeNull();
+    expect(screen.queryByTestId('map-callout-breakdown')).toBeNull();
+    expect(screen.queryByText(TIDE.fitPhrase)).toBeNull();
+  });
+
+  it.each([
+    ['a past window', { event: { ...SUNSET_EVENT, past: true } }],
+    ['a travel day', { travelDay: true }],
+    ['a night window', {
+      event: {
+        id: `astro:${TODAY}:ASTRO`, kind: 'astro', eventType: 'ASTRO', date: TODAY, badges: [],
+      },
+    }],
+  ])('offers no scores and no door on %s', async (_, props) => {
+    await mount({ scoreIndex, tideOnLight: TIDE, ...props });
+    expect(screen.queryByTestId('map-callout-scores')).toBeNull();
+    expect(screen.queryByTestId('map-callout-scores-door')).toBeNull();
+    await mount({ userRole: 'LITE_USER', ...props });
+    expect(screen.queryByTestId('map-callout-scores-door')).toBeNull();
+  });
+
+  it('shows no stale figure or reason on a travel day, and says why', async () => {
+    await mount({ travelDay: true, scoreIndex });
+    expect(screen.getByTestId('map-callout-travel-day')).toHaveTextContent('travel day');
+    expect(screen.queryByTestId('map-callout-reason')).toBeNull();
+  });
+
+  it('keeps the outside-picks block above the topics, with no scores for a place outside', async () => {
+    await mount({ rating: null, outsidePicks: true, userRole: 'LITE_USER' });
+    const block = screen.getByTestId('map-callout-outside');
+    expect(within(block).getByTestId('map-callout-outside-text')).toHaveTextContent(LOCATION.name);
+    expect(screen.queryByTestId('map-callout-scores-door')).toBeNull();
+    expect(block.compareDocumentPosition(screen.getByTestId('map-callout-topics'))
+      & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});

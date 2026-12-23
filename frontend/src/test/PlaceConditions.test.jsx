@@ -1,0 +1,86 @@
+/**
+ * The place card's conditions box, light line and forecast stamp (one-place-card-plan.md §5): the slot's sky word and
+ * one weather line, the per-window detail badges fetched only while the block is mounted, one line held while it loads,
+ * and the stamp. What breaks if these fail: a fetch from a collapsed sheet, a jump when the detail lands, or a
+ * stand-down's reason said as an ordinary forecast.
+ */
+import React from 'react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import PlaceConditions, { PlaceLight } from '../components/map/place/PlaceConditions.jsx';
+import { clearForecastDetailCache, getForecastDetail } from '../api/forecastApi.js';
+
+vi.mock('../api/forecastApi.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  getForecastDetail: vi.fn(),
+}));
+
+const SLOT = {
+  sky: 'CLEAR', temperatureCelsius: 8, apparentTemperatureCelsius: 6, windSpeedMs: 5, windDirectionDegrees: 270,
+  precipitationProbabilityPercent: 10,
+};
+const SCORE = { evaluatedAt: '2026-12-22T05:04:00Z' };
+const FORECAST = { id: 41 };
+
+beforeEach(() => {
+  clearForecastDetailCache();
+  getForecastDetail.mockReset();
+});
+
+function box(props = {}) {
+  return render(
+    <PlaceConditions
+      slot={SLOT}
+      forecast={null}
+      scoreEntry={SCORE}
+      eventType="SUNSET"
+      isPro
+      rated
+      {...props}
+    />,
+  );
+}
+
+describe('PlaceConditions', () => {
+  it('prints the sky word, one weather line and the stamp, and fetches nothing without a row', () => {
+    box();
+    expect(screen.getByTestId('map-callout-sky')).toHaveTextContent('Clear overhead');
+    expect(screen.getByTestId('map-callout-weather').textContent).toContain('8°C');
+    expect(screen.getByTestId('map-callout-stamp')).toHaveTextContent('Forecast 22 Dec 05:04');
+    expect(getForecastDetail).not.toHaveBeenCalled();
+  });
+
+  it('holds one line while the detail loads, then fills it with the badges, so nothing jumps', async () => {
+    getForecastDetail.mockResolvedValue({ surgeTotalMetres: 1.2, inversionPotential: 'STRONG' });
+    const { container } = box({ forecast: FORECAST });
+    expect(container.querySelector('.wf-place-reserve')).not.toBeNull();
+    await waitFor(() => expect(getForecastDetail).toHaveBeenCalledWith(41));
+  });
+
+  it('draws nothing extra when the fetch fails', async () => {
+    getForecastDetail.mockRejectedValue(new Error('down'));
+    const { container } = box({ forecast: FORECAST });
+    await waitFor(() => expect(container.querySelector('.wf-place-reserve')).toBeNull());
+    expect(screen.getByTestId('map-callout-weather')).toBeInTheDocument();
+  });
+
+  it('draws nothing at all with no slot weather and no score', () => {
+    const { container } = box({ slot: null, scoreEntry: null });
+    expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe('PlaceLight', () => {
+  const entry = {
+    goldenHourStart: '2026-06-15T19:30:00Z', goldenHourEnd: '2026-06-15T20:10:00Z',
+    blueHourStart: '2026-06-15T20:10:00Z', blueHourEnd: '2026-06-15T20:50:00Z',
+  };
+  it('prints the golden and blue hour ranges on one line', () => {
+    render(<PlaceLight scoreEntry={entry} eventType="SUNSET" />);
+    expect(screen.getByTestId('map-callout-light').textContent).toMatch(/\d{2}:\d{2}.\d{2}:\d{2}/);
+  });
+  it('draws nothing without the times', () => {
+    const { container } = render(<PlaceLight scoreEntry={null} eventType="SUNSET" />);
+    expect(container).toBeEmptyDOMElement();
+  });
+});

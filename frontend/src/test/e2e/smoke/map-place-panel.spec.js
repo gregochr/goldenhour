@@ -167,7 +167,7 @@ for (const [W, H] of [[390, 844], [320, 568]]) {
       await page.getByTestId('map-sheet-more').click();
       await expect(sheet).toHaveAttribute('data-view', 'full');
       await expect(grabber).toHaveAttribute('aria-expanded', 'true');
-      const secondary = page.getByTestId('map-callout-open-in-plan');
+      const secondary = page.getByTestId('map-callout-light');
       await secondary.scrollIntoViewIfNeeded();
       // Sub-pixel rounding at the sheet's clipped edge: all but a fraction of a pixel.
       await expect(secondary).toBeInViewport({ ratio: 0.95 });
@@ -241,4 +241,37 @@ test.describe('The place sheet under a finger', () => {
     await page.waitForTimeout(500);
     expect(await ring.boundingBox()).toEqual(before);
   });
+});
+
+test.describe('Stepping windows on the place card', () => {
+  for (const [name, viewport] of [['phone 390', { width: 390, height: 844 }], ['desktop 1280', { width: 1280, height: 800 }]]) {
+    test(`Next and a cell change the window and keep the card on the same place (${name})`, async ({ page }) => {
+      test.setTimeout(60_000);
+      await page.setViewportSize(viewport);
+      await loginAndWaitForForecast(page, 'pro');
+      await openPlaceByFind(page, 'Coniston Old Man');
+      const card = page.getByTestId('map-callout');
+      const currentCell = () => card.locator('[data-testid="map-callout-window"][aria-current="true"]');
+      const next = card.getByTestId('map-callout-window-next');
+      // Start from the first cell so that Next has somewhere to go.
+      await card.getByTestId('map-callout-window').first().click();
+      const before = await currentCell().getAttribute('data-ev-id');
+      await next.click();
+      await expect(currentCell()).not.toHaveAttribute('data-ev-id', before);
+      await expect(card.getByTestId('map-callout-head')).toContainText('Coniston Old Man');
+      const stepped = await currentCell().getAttribute('data-ev-id');
+      const other = card.getByTestId('map-callout-window').last();
+      const target = await other.getAttribute('data-ev-id');
+      await other.click();
+      await expect(currentCell()).toHaveAttribute('data-ev-id', target);
+      expect(target).not.toBe(stepped);
+      await expect(card.getByTestId('map-callout-head')).toContainText('Coniston Old Man');
+      for (const testId of ['map-callout-window-prev', 'map-callout-window-next']) {
+        const box = await card.getByTestId(testId).boundingBox();
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+      }
+      await expectNoSidewaysScroll(page);
+    });
+  }
 });

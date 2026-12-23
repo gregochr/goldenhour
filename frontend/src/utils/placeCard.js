@@ -1,0 +1,261 @@
+/**
+ * The map place card's view-model helpers (docs/engineering/one-place-card-plan.md §5). Pure functions over served
+ * data: nothing here re-derives a rating or a verdict. The derivations they do make (the row of windows, the amber
+ * "best here" dot, the star breakdown, the conditions line) are licensed in architecture-decisions.md "Backend-heavy".
+ */
+import { lookupForWindow, shortDow, slotVerdictOf, unratedSlotWord } from './locationSheet.js';
+import { formatTemperature, formatWind } from './hourlyComfort.js';
+import { formatInstantUk, isTravelDate } from './conversions.js';
+import { modelLabel } from './modelLabels.js';
+import { SKY_LABEL } from './skyCondition.js';
+import { AWAY_STATE_LABEL } from './windowFirstStrip.js';
+import { NIGHT_RETRY_LINE } from './mapCallout.js';
+import { CONFIDENCE_TIERS } from './confidenceUtils.js';
+
+/** The clear-or-cloud sky words that may be followed by "overhead"; fog, rain and the rest never are. */
+const OVERHEAD_SKIES = new Set(['HIGH_CLOUD', 'CLEAR', 'MOSTLY_CLEAR', 'PARTLY_CLOUDY', 'CLOUDY', 'OVERCAST']);
+
+/** The event's display word: 'Sunrise'/'Sunset'/'High water'/'Astro'/'Aurora'. */
+export function kindWord(event) {
+  if (event.kind === 'solar') return event.eventType === 'SUNRISE' ? 'Sunrise' : 'Sunset';
+  if (event.kind === 'hw') return 'High water';
+  return event.eventType === 'ASTRO' ? 'Astro' : 'Aurora';
+}
+
+/** The kind's styling key, shared with the window control's chips. */
+export function kindClass(event) {
+  if (event.kind === 'solar') return event.eventType === 'SUNRISE' ? 'am' : 'pm';
+  if (event.kind === 'hw') return 'hw';
+  return event.eventType === 'AURORA' ? 'aurora' : 'night';
+}
+
+/** "Thu sunrise": how a window is named aloud (the step announcement and a cell's name). */
+export function spokenWindow(row) {
+  const word = kindWord(row).toLowerCase();
+  return [shortDow(row.date), word].filter(Boolean).join(' ');
+}
+
+/** "Not scored yet" promises a score still to come; on a window that has passed none is. */
+export function pastUnratedWord(word, past) {
+  return past && word === 'Not scored yet' ? 'Not scored' : word;
+}
+
+/** Whether a solar window falls on a travel day (the forecast is not run on one). */
+export function isAwayWindow(row, travelRanges) {
+  return row?.kind === 'solar' && isTravelDate(row.date, travelRanges);
+}
+
+/** No answer yet: what the request is doing. */
+function awaiting(retrying) {
+  return retrying
+    ? { state: 'retry', rating: null, word: NIGHT_RETRY_LINE }
+    : { state: 'loading', rating: null, word: 'Loading…' };
+}
+
+/**
+ * The one precedence the verdict line and every cell share, so a cell can never disagree with the headline:
+ * high water, travel day, a rating, a wildlife hide, outside the reader's picks, the slot's served word, and only
+ * then what the request is doing.
+ *
+ * @returns {{state: string, rating: ?number, word: ?string}}
+ */
+export function windowState({
+  isHighWater = false, away = false, rating = null, comfort = false, outsidePicks = false, known = false,
+  retrying = false, unratedWord = null,
+}) {
+  const stateOf = (state, word) => ({ state, rating: null, word });
+  if (isHighWater) return stateOf('hw', 'Big seas');
+  if (away) return stateOf('away', AWAY_STATE_LABEL);
+  if (Number.isFinite(rating)) return { state: 'rating', rating: Math.round(rating), word: null };
+  if (comfort) return stateOf('comfort', 'Comfort only');
+  if (outsidePicks) return stateOf('outside', 'Outside your sub-regions');
+  if (known) return stateOf('word', unratedWord);
+  return awaiting(retrying);
+}
+
+/** What a cell prints for a state, and what a screen reader hears. */
+export function cellText({ state, rating, word }) {
+  if (state === 'rating') return { text: `${rating}★`, spoken: `${rating} ${rating === 1 ? 'star' : 'stars'}` };
+  if (state === 'comfort' || state === 'outside') return { text: '—', spoken: word.toLowerCase() };
+  if (state === 'loading' || state === 'retry') return { text: '…', spoken: word.replace('…', '').toLowerCase() };
+  return { text: word, spoken: word.toLowerCase() };
+}
+
+/** The unrated word a solar window carries: its score row's served verdict, else its briefing slot's. */
+export function unratedWordFor(row, scoreEntry, slotEntry) {
+  return pastUnratedWord(unratedSlotWord(slotVerdictOf(scoreEntry, slotEntry)), row.past);
+}
+
+/** This place's rating in a night window's served list, or null. */
+export function nightStars(row, location, { astroConditionsByDate, auroraResultsByDate }) {
+  const rows = row.kind === 'astro'
+    ? astroConditionsByDate?.get(row.date)
+    : auroraResultsByDate?.get(row.date);
+  const entry = (Array.isArray(rows) ? rows : []).find((r) => r?.locationName === location.name);
+  return Number.isFinite(entry?.stars) ? entry.stars : null;
+}
+
+/** A solar window's rating as the map's own accessor reads it, for a caller that hands none. */
+function fallbackSolarRating(row, location, scoreEntry) {
+  const day = location.forecastsByDate?.get?.(row.date);
+  const forecast = row.eventType === 'SUNRISE' ? day?.sunrise : day?.sunset;
+  const served = row.past ? null : scoreEntry?.rating;
+  return served ?? forecast?.rating ?? null;
+}
+
+/**
+ * Which rows of the window control this place's card shows (plan D7): every solar window, a night where this place
+ * has a served rating (or its preview has not answered yet), and always the window on screen.
+ */
+export function placeRows({
+  evRows, currentId, location, pendingNightRowIds, astroConditionsByDate, auroraResultsByDate,
+}) {
+  const nights = { astroConditionsByDate, auroraResultsByDate };
+  return (Array.isArray(evRows) ? evRows : []).filter((row) => {
+    if (row.id === currentId || row.kind === 'solar') return true;
+    if (row.kind === 'hw') return false;
+    return pendingNightRowIds.has(row.id) || nightStars(row, location, nights) != null;
+  });
+}
+
+/** One row's state as a cell shows it (not the window on screen, which restates the headline). */
+function otherCellState(row, args) {
+  const {
+    location, scoreIndex, slotIndex, scoresKnown, travelRanges, outsidePicks, isHide, pendingNightRowIds, ratingFor,
+  } = args;
+  if (row.kind !== 'solar') {
+    return windowState({
+      rating: nightStars(row, location, args),
+      outsidePicks,
+      known: !pendingNightRowIds.has(row.id),
+      unratedWord: pastUnratedWord('Not scored yet', row.past),
+    });
+  }
+  const scoreEntry = lookupForWindow(scoreIndex, location.id, location.name, row.date, row.eventType);
+  const slotEntry = lookupForWindow(slotIndex, location.id, location.name, row.date, row.eventType);
+  const rating = ratingFor ? ratingFor(location, row) : fallbackSolarRating(row, location, scoreEntry);
+  return windowState({
+    away: isAwayWindow(row, travelRanges),
+    rating,
+    comfort: isHide,
+    outsidePicks,
+    known: scoresKnown || Boolean(row.past),
+    unratedWord: unratedWordFor(row, scoreEntry, slotEntry),
+  });
+}
+
+/** The highest-rated upcoming solar window, the earliest on a tie, only when more than one is rated. */
+export function bestCellId(cells) {
+  const rated = cells.filter((c) => c.row.kind === 'solar' && !c.row.past && c.state === 'rating');
+  if (rated.length < 2) return null;
+  return rated.reduce((best, c) => (c.rating > best.rating ? c : best)).row.id;
+}
+
+/**
+ * The window row's cells. `current` is the headline's own state, restated in the cell for the window on screen.
+ *
+ * @returns {Array<{row: object, state: string, rating: ?number, text: string, spoken: string, current: boolean,
+ *          best: boolean}>}
+ */
+export function buildPlaceCells(args) {
+  const { event, current } = args;
+  const cells = placeRows({ ...args, currentId: event.id }).map((row) => {
+    const state = row.id === event.id ? current : otherCellState(row, args);
+    return { row, current: row.id === event.id, ...state, ...cellText(state) };
+  });
+  const bestId = bestCellId(cells);
+  return cells.map((c) => ({ ...c, best: c.row.id === bestId }));
+}
+
+/**
+ * The "4★ sky · tide on the light +1" line, only when it is provably true (plan item 5): a coastal place, the slot's
+ * own combined rating equal to the one printed (so two payloads a generation apart print nothing), the sky score one
+ * star away, and the tide fact agreeing with the direction.
+ *
+ * @returns {?{sky: number, detail: string}}
+ */
+export function starBreakdown({ rating, fact, coastal }) {
+  if (!coastal || !fact || !Number.isFinite(rating) || !Number.isFinite(fact.skyRating)) return null;
+  const printed = Math.round(rating);
+  if (fact.slotRating !== printed) return null;
+  const difference = printed - fact.skyRating;
+  if (difference === 1 && fact.aligned === true && fact.skyRating >= 4) {
+    return { sky: fact.skyRating, detail: fact.onTheLight ? 'tide on the light +1' : 'the tide it wants +1' };
+  }
+  if (difference === -1 && fact.aligned === false) {
+    return { sky: fact.skyRating, detail: 'tide badly timed −1' };
+  }
+  return null;
+}
+
+/** "medium confidence", or null when the slot serves no known tier. */
+export function confidenceWords(slot) {
+  const tier = typeof slot?.confidence === 'string' ? slot.confidence.toLowerCase() : null;
+  return CONFIDENCE_TIERS.includes(tier) ? `${tier} confidence` : null;
+}
+
+/** The quiet line after the verdict word: "sunrise Thu 08:30 · medium confidence". */
+export function verdictWhen(event, { rated, slot }) {
+  // High water names its day only: its lead line under the verdict states the tide times.
+  const time = event.kind === 'hw' ? null : event.time;
+  const when = [kindWord(event).toLowerCase(), shortDow(event.date), time].filter(Boolean).join(' ');
+  const confidence = rated && event.kind === 'solar' && !event.past ? confidenceWords(slot) : null;
+  return { when, confidence };
+}
+
+/** The sky word of the conditions box; "overhead" follows a clear or cloud word only. */
+export function skyHeadline(sky) {
+  const word = sky ? SKY_LABEL[sky] : null;
+  if (!word) return null;
+  return OVERHEAD_SKIES.has(sky) ? `${word} overhead` : word;
+}
+
+/** The rain words: millimetres when some fell, else a chance, else "no rain" when the slot said so. */
+function rainWords(slot) {
+  const mm = slot.precipitationMm == null ? null : Number(slot.precipitationMm);
+  const chance = slot.precipitationProbabilityPercent;
+  if (Number.isFinite(mm) && mm > 0) return `${mm} mm`;
+  if (Number.isFinite(chance) && chance > 0) return `${chance}% rain chance`;
+  return mm === 0 || chance === 0 ? 'no rain' : null;
+}
+
+/** The one conditions line, "12°C feels 9°C · 14 mph SW · no rain", from the slot alone. */
+export function conditionsLine(slot) {
+  if (!slot) return null;
+  const temperature = formatTemperature(slot.temperatureCelsius);
+  const feels = formatTemperature(slot.apparentTemperatureCelsius);
+  const temp = temperature && [temperature, feels ? `feels ${feels}` : null].filter(Boolean).join(' ');
+  const wind = formatWind(slot.windSpeedMs, slot.windDirectionDegrees);
+  const parts = [temp, wind, rainWords(slot)].filter(Boolean);
+  return parts.length > 0 ? parts.join(' · ') : null;
+}
+
+/** "Forecast 22 Dec 05:04", with the model when the score row names one. Null with no evaluation time. */
+export function forecastStamp(scoreEntry) {
+  const at = scoreEntry?.evaluatedAt;
+  if (!at) return null;
+  const day = formatInstantUk(at, { day: 'numeric', month: 'short' });
+  const time = formatInstantUk(at, { hour: '2-digit', minute: '2-digit', hour12: false });
+  if (!day || !time) return null;
+  const model = scoreEntry.evaluationModel && scoreEntry.evaluationModel !== 'WILDLIFE'
+    ? modelLabel(scoreEntry.evaluationModel) : null;
+  return `Forecast ${day} ${time}${model ? ` by ${model}` : ''}`;
+}
+
+/**
+ * The window's topics and the selected marks as one list: a mark whose type a badge already names adds its detail to
+ * that entry, so nothing is named twice.
+ *
+ * @returns {{entries: Array<{type: ?string, label: string, detail: ?string}>, extraMarks: object[]}}
+ */
+export function mergeTopics(badges, marks) {
+  const byType = new Map((marks ?? []).map((m) => [String(m.type).toUpperCase(), m]));
+  const seen = new Set();
+  const entries = badges.map((badge) => {
+    const type = String(badge.type || '').toUpperCase();
+    seen.add(type);
+    return { type: badge.type ?? null, label: badge.label, detail: byType.get(type)?.detail ?? null };
+  });
+  const extraMarks = (marks ?? []).filter((m) => !seen.has(String(m.type).toUpperCase()));
+  return { entries, extraMarks };
+}

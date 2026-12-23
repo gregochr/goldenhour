@@ -7,7 +7,8 @@ import { usePlaceBodyState } from '../../hooks/usePlaceBodyState.js';
 import { useMapPoint } from '../../hooks/useMapPoint.js';
 import { useSheetExpansion } from '../../hooks/useSheetExpansion.js';
 import { useSheetPan } from '../../hooks/useSheetPan.js';
-import MapPlaceBody, { placeCardPropTypes } from './MapPlaceBody.jsx';
+import MapPlaceBody from './MapPlaceBody.jsx';
+import { placeCardPropTypes } from './place/placeCardPropTypes.js';
 import MapPlaceActions from './MapPlaceActions.jsx';
 import MapPlaceHead from './MapPlaceHead.jsx';
 
@@ -26,8 +27,6 @@ function SheetBody({
     <div className="wf-callout-body wf-psheet-body" data-testid="map-sheet-body">
       <div className="wf-psheet-first">
         {parts.lead}
-        {parts.comfort}
-        {parts.topics}
       </div>
       <div className="wf-psheet-foot">
         {parts.rating}
@@ -41,15 +40,11 @@ function SheetBody({
         >
           {expanded ? 'Less about this place' : 'More about this place'}
         </button>
-        <MapPlaceActions {...actions} part="primary" />
+        <MapPlaceActions {...actions} />
       </div>
       {expanded && (
         <div className="wf-psheet-rest" id={restId} ref={restRef} data-testid="map-sheet-rest">
-          {parts.skyBlock}
-          {parts.sky}
-          {parts.tide}
-          {parts.strip}
-          <MapPlaceActions {...actions} part="secondary" />
+          {parts.rest}
         </div>
       )}
     </div>
@@ -57,16 +52,7 @@ function SheetBody({
 }
 
 SheetBody.propTypes = {
-  parts: PropTypes.shape({
-    lead: PropTypes.node,
-    skyBlock: PropTypes.node,
-    comfort: PropTypes.node,
-    sky: PropTypes.node,
-    rating: PropTypes.node,
-    tide: PropTypes.node,
-    topics: PropTypes.node,
-    strip: PropTypes.node,
-  }).isRequired,
+  parts: PropTypes.shape({ lead: PropTypes.node, rating: PropTypes.node, rest: PropTypes.node }).isRequired,
   actions: PropTypes.object.isRequired,
   expanded: PropTypes.bool.isRequired,
   onToggle: PropTypes.func.isRequired,
@@ -226,7 +212,7 @@ SheetBody.propTypes = {
 export default function MapCallout(props) {
   const {
     location, event = null, dayMode = false, userRole = null, ratings = null, slotIndex = null, scoreIndex = null,
-    onOpenInPlan = null, onClose = null, driveMinutes = null, distanceMiles = null, driveTo = null,
+    onClose = null, driveMinutes = null, distanceMiles = null, driveTo = null,
     onSheetHeight = null, onProgrammaticMove = null, flyInFlightRef = null, viewTakenRef = null,
   } = props;
   const map = useMap();
@@ -274,7 +260,6 @@ export default function MapCallout(props) {
     distanceMiles,
     driveTo,
     onZoom: () => map?.flyTo?.([location.lat, location.lon], Math.max(map.getZoom?.() ?? 0, ZOOM_TO_FLOOR)),
-    onOpenInPlan: () => onOpenInPlan?.(),
   };
 
   return createPortal(
@@ -313,6 +298,8 @@ export default function MapCallout(props) {
           closeRef={closeRef}
           onClose={() => onClose?.()}
           dragHandlers={drag}
+          driveMinutes={driveMinutes}
+          past={Boolean(event?.past)}
         />
         <FavouriteUpsell upsell={favouriteUpsell} />
         <MapPlaceBody

@@ -206,7 +206,9 @@ describe('the two views', () => {
   it('moves focus from inside the rest to the grabber when it collapses', async () => {
     await mount();
     fireEvent.click(more());
-    screen.getByTestId('map-callout-reason').focus();
+    const inRest = screen.getByTestId('map-callout-reason');
+    inRest.tabIndex = -1;
+    inRest.focus();
     fireEvent.click(grabber());
     expect(grabber()).toHaveFocus();
   });
