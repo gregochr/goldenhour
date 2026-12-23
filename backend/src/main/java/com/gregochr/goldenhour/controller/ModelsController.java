@@ -36,7 +36,8 @@ public class ModelsController {
      *
      * <p>{@code allowedByRunType} lists the models of a run type whose choice is narrower than
      * {@code available}; a run type absent from it accepts every available model, which today is
-     * {@code BATCH_NEAR_TERM} and {@code BATCH_FAR_TERM} (the two offered Haiku 5.5 with thinking).
+     * {@code BRIEFING_GLOSS}, {@code BATCH_NEAR_TERM} and {@code BATCH_FAR_TERM} (the three offered Haiku 5.5
+     * with thinking).
      *
      * <p>{@code costProfiles} is keyed by run type and empty when the figures could not be computed;
      * {@code tokenRates} is the configured price of each selectable model; {@code gbpPerUsd} is the

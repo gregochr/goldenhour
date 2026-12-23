@@ -112,6 +112,7 @@ thinking block in the reply (adaptive thinking may produce none).
 6. `ModelSelectionService.allowedModels` offers `HAIKU_55_T` for `BATCH_FAR_TERM` and `BATCH_NEAR_TERM` and no other run type. `isEvalOnly()`
    goes. The API still refuses it elsewhere, with a 400. Any run type that then allows every selectable model drops
    out of `allowedByRunType` in `GET /api/models`; the screen already reads a missing key as "all".
+   (2026-12-23: `BRIEFING_GLOSS` offers it too; see `claude-cost-ledger.md`.)
 7. `ModelSelectionView` text no longer says "for the Sky Eval only". Correct the comments there and in `modelsApi.js`, and
    the Javadoc on `EvaluationModel`.
 

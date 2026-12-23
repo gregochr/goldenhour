@@ -328,14 +328,16 @@ class ModelsControllerTest extends AbstractControllerTest {
     }
 
     @Test
-    @DisplayName("PUT /api/models/active refuses Haiku 5.5 (thinking) with 400 for every run type but the batch two")
+    @DisplayName("PUT /api/models/active refuses Haiku 5.5 (thinking) with 400 for every run type but briefing gloss "
+            + "and the batch two")
     void setActiveModel_haiku55Thinking_badRequestOutsideBatch() throws Exception {
         String adminToken = jwtService.generateAccessToken("admin", UserRole.ADMIN);
 
         List<RunType> refusing = ModelSelectionService.configurableRunTypes().stream()
-                .filter(type -> type != RunType.BATCH_NEAR_TERM && type != RunType.BATCH_FAR_TERM)
+                .filter(type -> type != RunType.BRIEFING_GLOSS && type != RunType.BATCH_NEAR_TERM
+                        && type != RunType.BATCH_FAR_TERM)
                 .toList();
-        assertThat(refusing).containsExactly(RunType.BRIEFING_GLOSS, RunType.AURORA_EVALUATION,
+        assertThat(refusing).containsExactly(RunType.AURORA_EVALUATION,
                 RunType.AURORA_GLOSS, RunType.BLUEBELL_GLOSS, RunType.ASK, RunType.ASK_READY);
         for (RunType runType : refusing) {
             mockMvc.perform(put("/api/models/active")
@@ -351,9 +353,9 @@ class ModelsControllerTest extends AbstractControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"BATCH_NEAR_TERM", "BATCH_FAR_TERM"})
-    @DisplayName("PUT /api/models/active accepts Haiku 5.5 (thinking) for both batch run types")
-    void setActiveModel_haiku55Thinking_batch_ok(String runType) throws Exception {
+    @ValueSource(strings = {"BRIEFING_GLOSS", "BATCH_NEAR_TERM", "BATCH_FAR_TERM"})
+    @DisplayName("PUT /api/models/active accepts Haiku 5.5 (thinking) for briefing gloss and both batch types")
+    void setActiveModel_haiku55Thinking_accepted_ok(String runType) throws Exception {
         String adminToken = jwtService.generateAccessToken("admin", UserRole.ADMIN);
         when(modelSelectionService.setActiveModel(RunType.valueOf(runType), EvaluationModel.HAIKU_55_T))
                 .thenReturn(EvaluationModel.HAIKU_55_T);
@@ -432,7 +434,8 @@ class ModelsControllerTest extends AbstractControllerTest {
     }
 
     @Test
-    @DisplayName("GET /api/models lists what each narrowed run type allows; the batch types allow everything")
+    @DisplayName("GET /api/models lists what each narrowed run type allows; briefing gloss and the batch types "
+            + "allow everything")
     void getAvailableModels_exposesTheAskSet() throws Exception {
         String token = jwtService.generateAccessToken("admin", UserRole.ADMIN);
         when(modelSelectionService.getAllConfigs()).thenReturn(buildDefaultConfigs());
@@ -446,7 +449,8 @@ class ModelsControllerTest extends AbstractControllerTest {
         for (RunType runType : ModelSelectionService.configurableRunTypes()) {
             String path = "$.allowedByRunType." + runType.name();
             switch (runType) {
-                case BATCH_NEAR_TERM, BATCH_FAR_TERM -> response.andExpect(jsonPath(path).doesNotExist());
+                case BRIEFING_GLOSS, BATCH_NEAR_TERM, BATCH_FAR_TERM ->
+                        response.andExpect(jsonPath(path).doesNotExist());
                 case ASK, ASK_READY -> response.andExpect(jsonPath(path).value(
                         org.hamcrest.Matchers.contains("HAIKU", "HAIKU_55", "SONNET")));
                 default -> response.andExpect(jsonPath(path).value(org.hamcrest.Matchers.contains(
