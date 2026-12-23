@@ -1472,7 +1472,7 @@
   }
   /* The compact phone masthead (map-mobile-compact README §1; plan C1): 8px above ONE 34px line, then
      the 2px rule. Every phone tab, since a header that changes shape with the tab is worse than either
-     shape. The line is `WindowFirstShell`'s `.wf-mast-row`: the compact wordmark, then the right-hand
+     shape. The line is `.wf-mast-row`, drawn in `shell/ShellMasthead.jsx`: the compact wordmark, then the right-hand
      group (golden times, the admin's status dot, the ⋯ menu). */
   .wf-mast { padding: 0 var(--wf-gutter); }
   /* ≤ 52px in all (Fell F5c; screen-spec.md section 4): 51px of row and the band's 1px bottom border. The light is
