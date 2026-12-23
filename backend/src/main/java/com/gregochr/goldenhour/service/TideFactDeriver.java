@@ -45,6 +45,15 @@ public class TideFactDeriver {
      */
     public static final long WIDENED_ALIGNMENT_EXTENSION_MINUTES = 60;
 
+    /** Minutes from the wanted water at which the tide match has fallen to zero. */
+    static final long TIDE_MATCH_ZERO_MINUTES = 186;
+
+    /** The tide match when the event is on the wanted water. */
+    static final int TIDE_MATCH_MAX = 100;
+
+    /** Added before flooring, so a cosine that should be a whole number never floors one short. */
+    private static final double TIDE_MATCH_FLOOR_TOLERANCE = 1e-9;
+
     private final TideService tideService;
     private final LunarPhaseService lunarPhaseService;
     private final SolarService solarService;
@@ -122,6 +131,8 @@ public class TideFactDeriver {
             return Optional.empty();
         }
         TideData tideData = dualMaybe.get().tight();
+        Integer tideMatch = computeTideMatch(eventTime, tideData,
+                dualMaybe.get().midpointOffsetMinutes(), tideTypes);
         boolean tideAligned = tideService.calculateTideAligned(tideData, tideTypes);
         boolean widenedAligned = tideService.calculateTideAligned(dualMaybe.get().widened(), tideTypes);
         Double tideAlignmentQuality = tideAligned
@@ -188,7 +199,50 @@ public class TideFactDeriver {
                 heightAboveSpringThreshold,
                 springTideThresholdMetres,
                 avgRangeMetres,
-                tideAlignmentQuality));
+                tideAlignmentQuality,
+                tideMatch));
+    }
+
+    /**
+     * How close the event is to the nearest water the location wants, 0 to 100. A location that
+     * wants every state suits any tide, so it scores the maximum. A wanted state with no usable
+     * time is skipped; when none is usable the answer is unknown. Not gated on alignment.
+     *
+     * @param eventTime             UTC time of the solar event
+     * @param tideData              the tide data carrying the nearest high and low times
+     * @param midpointOffsetMinutes signed minutes to the nearest bracketing midpoint, or null
+     * @param tideTypes             the location's wanted tide states
+     * @return the match, or {@code null} when no wanted water has a usable time
+     */
+    private static Integer computeTideMatch(LocalDateTime eventTime, TideData tideData,
+            Long midpointOffsetMinutes, Set<TideType> tideTypes) {
+        if (TideType.coversEveryState(tideTypes)) {
+            return TIDE_MATCH_MAX;
+        }
+        Long nearest = null;
+        for (TideType want : tideTypes) {
+            Long offset = switch (want) {
+                case HIGH -> minutesBetween(eventTime, tideData.nearestHighTideTime());
+                case LOW -> minutesBetween(eventTime, tideData.nearestLowTideTime());
+                case MID -> midpointOffsetMinutes;
+            };
+            if (offset != null && (nearest == null || Math.abs(offset) < nearest)) {
+                nearest = Math.abs(offset);
+            }
+        }
+        return nearest == null ? null : tideMatchFromOffset(nearest);
+    }
+
+    /**
+     * {@code floor(100 * cos(PI/2 * min(|minutes|, 186) / 186))}.
+     *
+     * @param minutes minutes between the event and the wanted water, either sign
+     * @return the match, 0 to 100
+     */
+    static int tideMatchFromOffset(long minutes) {
+        long capped = Math.min(Math.abs(minutes), TIDE_MATCH_ZERO_MINUTES);
+        double cosine = Math.cos(Math.PI / 2 * capped / TIDE_MATCH_ZERO_MINUTES);
+        return (int) Math.floor(TIDE_MATCH_MAX * cosine + TIDE_MATCH_FLOOR_TOLERANCE);
     }
 
     /**

@@ -60,6 +60,12 @@ import java.time.LocalDateTime;
  *                                   slot has no "how well" to report. When more than one wanted
  *                                   state is aligned, the best of them. Never derived from level
  *                                   or height (CLAUDE.md's two-tide-axes rule)
+ * @param tideMatch                  how close the event is to the nearest water the location wants,
+ *                                   0 to 100 on a cosine over minutes: 100 on the water, 0 at or
+ *                                   beyond 186 minutes. 100 for a location that wants every state.
+ *                                   {@code null} when no wanted water has a usable time. Timing
+ *                                   only (never height, level, size or lunar), and <em>not</em>
+ *                                   gated on {@link #tideAligned}
  */
 public record TideDerivation(
         TideState tideState,
@@ -78,7 +84,8 @@ public record TideDerivation(
         boolean heightAboveSpringThreshold,
         BigDecimal springTideThresholdMetres,
         BigDecimal avgRangeMetres,
-        Double tideAlignmentQuality) {
+        Double tideAlignmentQuality,
+        Integer tideMatch) {
 
     /**
      * Legacy 16-field constructor, retained so the existing call sites (mostly tests) that
@@ -114,7 +121,45 @@ public record TideDerivation(
         this(tideState, nextHighTideTime, nextHighTideHeightMetres, nextLowTideTime,
                 nextLowTideHeightMetres, tideAligned, widenedAligned, nearestHighTideTime,
                 nearestLowTideTime, lunarTideType, lunarPhase, moonAtPerigee, heightAboveP95,
-                heightAboveSpringThreshold, springTideThresholdMetres, avgRangeMetres, null);
+                heightAboveSpringThreshold, springTideThresholdMetres, avgRangeMetres, null, null);
+    }
+
+    /**
+     * Legacy 17-field constructor, retained so the call sites that predate {@link #tideMatch} keep
+     * compiling unchanged. Defaults the new field to {@code null}, "not computed here".
+     *
+     * @param tideState                  tide state at the solar event
+     * @param nextHighTideTime           time of the next high tide
+     * @param nextHighTideHeightMetres   height of the next high tide, or {@code null}
+     * @param nextLowTideTime            time of the next low tide
+     * @param nextLowTideHeightMetres    height of the next low tide, or {@code null}
+     * @param tideAligned                whether the tide aligns within the tight window
+     * @param widenedAligned             whether the tide aligns within the widened window
+     * @param nearestHighTideTime        time of the nearest high tide to the solar event
+     * @param nearestLowTideTime         time of the nearest low tide to the solar event
+     * @param lunarTideType              lunar classification for the date
+     * @param lunarPhase                 moon phase name for the date
+     * @param moonAtPerigee              whether the moon is at perigee, or {@code null}
+     * @param heightAboveP95             true if the next high tide exceeds the historical P95
+     * @param heightAboveSpringThreshold true if the next high tide exceeds the spring threshold
+     * @param springTideThresholdMetres  the location's spring-tide height threshold, or
+     *                                   {@code null}
+     * @param avgRangeMetres             the location's average tidal range, or {@code null}
+     * @param tideAlignmentQuality       the alignment quality, or {@code null}
+     */
+    public TideDerivation(TideState tideState, LocalDateTime nextHighTideTime,
+            BigDecimal nextHighTideHeightMetres, LocalDateTime nextLowTideTime,
+            BigDecimal nextLowTideHeightMetres, boolean tideAligned, boolean widenedAligned,
+            LocalDateTime nearestHighTideTime, LocalDateTime nearestLowTideTime,
+            LunarTideType lunarTideType, String lunarPhase, Boolean moonAtPerigee,
+            boolean heightAboveP95, boolean heightAboveSpringThreshold,
+            BigDecimal springTideThresholdMetres, BigDecimal avgRangeMetres,
+            Double tideAlignmentQuality) {
+        this(tideState, nextHighTideTime, nextHighTideHeightMetres, nextLowTideTime,
+                nextLowTideHeightMetres, tideAligned, widenedAligned, nearestHighTideTime,
+                nearestLowTideTime, lunarTideType, lunarPhase, moonAtPerigee, heightAboveP95,
+                heightAboveSpringThreshold, springTideThresholdMetres, avgRangeMetres,
+                tideAlignmentQuality, null);
     }
 
     /**

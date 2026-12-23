@@ -16,6 +16,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
@@ -561,5 +564,86 @@ class TideFactDeriverTest {
         assertThat(d.widenedAligned()).isTrue();
         assertThat(d.tideAlignmentQuality()).isNull();
         assertThat(warnLogMessages()).isEmpty();
+    }
+
+    // ── tideMatch ───────────────────────────────────────────────────────────
+
+    /** High and low tides placed by offset from the event, in minutes; null means unknown. */
+    private static TideData waters(Long highOffset, Long lowOffset) {
+        return new TideData(TideState.MID, false, null, null, null, null,
+                highOffset == null ? null : EVENT_TIME.plusMinutes(highOffset),
+                lowOffset == null ? null : EVENT_TIME.plusMinutes(lowOffset));
+    }
+
+    private Integer matchFor(Set<TideType> wants, TideData data, Long midOffset) {
+        stubSolarWindow();
+        when(tideService.deriveDualWindowTideData(eq(LOC_ID), eq(EVENT_TIME), anyLong(), anyLong()))
+                .thenReturn(Optional.of(new TideService.DualWindowTideData(data, data, midOffset)));
+        when(tideService.calculateTideAligned(data, wants)).thenReturn(false);
+        return deriver().derive(LOC_ID, EVENT_TIME, wants, LAT, LON, TargetType.SUNSET)
+                .orElseThrow().tideMatch();
+    }
+
+    @ParameterizedTest(name = "{0} minutes from the wanted water scores {1}")
+    @CsvSource({"0,100", "30,96", "50,91", "60,87", "120,52", "180,5", "186,0", "187,0", "400,0"})
+    void tideMatchCheckpoints(long offset, int expected) {
+        assertThat(matchFor(COASTAL, waters(offset, null), null)).isEqualTo(expected);
+    }
+
+    @ParameterizedTest(name = "{0} minutes before scores the same as after")
+    @CsvSource({"30,96", "120,52"})
+    void tideMatchIsSymmetric(long offset, int expected) {
+        assertThat(matchFor(COASTAL, waters(-offset, null), null)).isEqualTo(expected);
+    }
+
+    @Test
+    @DisplayName("a LOW want reads the low water, not the high")
+    void tideMatchLowReadsTheLowWater() {
+        assertThat(matchFor(Set.of(TideType.LOW), waters(0L, 60L), null)).isEqualTo(87);
+    }
+
+    @Test
+    @DisplayName("a MID want reads the carried midpoint offset, with no second extremes read")
+    void tideMatchMidReadsTheMidpointOffset() {
+        assertThat(matchFor(Set.of(TideType.MID), waters(0L, 0L), -120L)).isEqualTo(52);
+        verify(tideService, never()).nearestMidpointOffsetMinutes(any(), any());
+    }
+
+    @Test
+    @DisplayName("{HIGH, LOW} takes whichever wanted water is nearer, either way round")
+    void tideMatchTakesTheNearerWater() {
+        Set<TideType> wants = Set.of(TideType.HIGH, TideType.LOW);
+        assertThat(matchFor(wants, waters(120L, -30L), null)).isEqualTo(96);
+    }
+
+    @Test
+    @DisplayName("{HIGH, LOW} with the high nearer takes the high")
+    void tideMatchTakesTheNearerHigh() {
+        assertThat(matchFor(Set.of(TideType.HIGH, TideType.LOW), waters(30L, 120L), null)).isEqualTo(96);
+    }
+
+    @Test
+    @DisplayName("a location wanting all three states scores 100 however far the water is")
+    void tideMatchAllThreeStatesIsAlwaysFull() {
+        assertThat(matchFor(Set.of(TideType.HIGH, TideType.MID, TideType.LOW), waters(400L, 400L), 90L))
+                .isEqualTo(100);
+    }
+
+    @Test
+    @DisplayName("a wanted water with no time is skipped in favour of the others")
+    void tideMatchSkipsAMissingExtreme() {
+        assertThat(matchFor(Set.of(TideType.HIGH, TideType.LOW), waters(null, 60L), null)).isEqualTo(87);
+    }
+
+    @ParameterizedTest(name = "a lone {0} want with no usable time is unknown")
+    @EnumSource(TideType.class)
+    void tideMatchNullWhenNoWantedWaterIsUsable(TideType want) {
+        assertThat(matchFor(Set.of(want), waters(null, null), null)).isNull();
+    }
+
+    @Test
+    @DisplayName("tide match is not gated on tideAligned: a miss still reports the figure")
+    void tideMatchPresentOnAMiss() {
+        assertThat(matchFor(COASTAL, waters(120L, null), null)).isEqualTo(52);
     }
 }

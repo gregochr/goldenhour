@@ -405,8 +405,21 @@ public class TideService {
      *
      * @param tight   tide data classified at the tight alignment window
      * @param widened tide data classified at the widened alignment window
+     * @param midpointOffsetMinutes signed minutes from the event to the nearest bracketing
+     *                              midpoint of the same fetched extremes, or {@code null} when fewer
+     *                              than two extremes were read
      */
-    public record DualWindowTideData(TideData tight, TideData widened) {
+    public record DualWindowTideData(TideData tight, TideData widened, Long midpointOffsetMinutes) {
+
+        /**
+         * The two classifications with no midpoint offset.
+         *
+         * @param tight   tide data classified at the tight alignment window
+         * @param widened tide data classified at the widened alignment window
+         */
+        public DualWindowTideData(TideData tight, TideData widened) {
+            this(tight, widened, null);
+        }
     }
 
     /**
@@ -457,7 +470,8 @@ public class TideService {
         }
         return Optional.of(new DualWindowTideData(
                 buildTideData(extremes, eventTime, tightWindowMinutes),
-                buildTideData(extremes, eventTime, widenedWindowMinutes)));
+                buildTideData(extremes, eventTime, widenedWindowMinutes),
+                TideClassifier.computeMidpointOffsetMinutes(extremes, eventTime)));
     }
 
     /**

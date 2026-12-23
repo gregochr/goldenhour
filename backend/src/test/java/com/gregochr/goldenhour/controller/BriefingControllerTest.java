@@ -304,6 +304,48 @@ class BriefingControllerTest extends AbstractControllerTest {
     private static final String WINDOW = "$.days[0].eventSummaries[0].window";
     private static final String SLOT = "$.days[0].eventSummaries[0].regions[0].slots[0]";
 
+    private static DailyBriefingResponse ratedSlotBriefing() {
+        BriefingSlot.TideInfo tide = new BriefingSlot.TideInfo("LOW", false, null, null, false, false, null,
+                null, null, null, null, null, null, null, "RISING", null, null, null, null, 52);
+        BriefingSlot slot = new BriefingSlot(7L, "Bamburgh", LocalDateTime.of(2026, 10, 11, 6, 0),
+                Verdict.GO, null, tide, List.of(), 3, 4, 80, 70, "Why.", DisplayVerdict.MAYBE, "Head", false, null);
+        BriefingRegion region = new BriefingRegion("North East", Verdict.GO, "s", List.of(),
+                List.of(slot), null, null, null, null, null, null, DisplayVerdict.MAYBE, 1, null, null);
+        BriefingEventSummary summary = new BriefingEventSummary(TargetType.SUNRISE, List.of(region),
+                List.of(), null, null);
+        return new DailyBriefingResponse(LocalDateTime.of(2026, 10, 8, 6, 0), "h",
+                List.of(new BriefingDay(LocalDate.of(2026, 10, 11), List.of(summary))), null, null, false, List.of(),
+                List.of());
+    }
+
+    @Test
+    @WithMockUser(roles = {"LITE_USER"})
+    @DisplayName("GET /api/briefing as LITE: a slot keeps its combined star but not the sky component "
+            + "or the tide match")
+    void getBriefing_liteSlotHasNoSkyRatingOrTideMatch() throws Exception {
+        when(briefingService.getCachedBriefingForApi()).thenReturn(ratedSlotBriefing());
+
+        mockMvc.perform(get("/api/briefing"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(SLOT + ".claudeRating").value(3))
+                .andExpect(jsonPath(SLOT + ".skyRating").doesNotExist())
+                .andExpect(jsonPath(SLOT + ".tideMatch").doesNotExist())
+                .andExpect(jsonPath(SLOT + ".tideState").value("LOW"));
+    }
+
+    @Test
+    @WithMockUser(roles = {"PRO_USER"})
+    @DisplayName("GET /api/briefing as PRO serves the sky component and the tide match on the slot")
+    void getBriefing_proSlotHasSkyRatingAndTideMatch() throws Exception {
+        when(briefingService.getCachedBriefingForApi()).thenReturn(ratedSlotBriefing());
+
+        mockMvc.perform(get("/api/briefing"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(SLOT + ".claudeRating").value(3))
+                .andExpect(jsonPath(SLOT + ".skyRating").value(4))
+                .andExpect(jsonPath(SLOT + ".tideMatch").value(52));
+    }
+
     private static DailyBriefingResponse tideBriefing() {
         BriefingWindowTide tide = new BriefingWindowTide("Whitby", TideState.MID,
                 BriefingWindowTide.Direction.FALLING, "HW", "19:28", "1h43 before sunset",
@@ -313,7 +355,7 @@ class BriefingControllerTest extends AbstractControllerTest {
                 "HW", "4.6 m", "20:49");
         LocationTideFact fact = new LocationTideFact(7L, "Bamburgh", "HIGH", true, 0.61, true,
                 "HW 06:12 · 25m after sunrise", 0.83, "RISING", "4.9 m", "wants higher",
-                "Tide suits this spot");
+                "Tide suits this spot", 87);
         BriefingWindow window = new BriefingWindow(null, DisplayVerdict.WORTH_IT, 4, null, null,
                 List.of(), tide, List.of(fact));
         BriefingSlot slot = new BriefingSlot(7L, "Bamburgh", LocalDateTime.of(2026, 10, 11, 6, 0),
@@ -366,6 +408,7 @@ class BriefingControllerTest extends AbstractControllerTest {
                 .andExpect(jsonPath(WINDOW + ".tide.eventTime").doesNotExist())
                 .andExpect(jsonPath(WINDOW + ".tideFacts[0].tideOnTheLight").doesNotExist())
                 .andExpect(jsonPath(WINDOW + ".tideFacts[0].nearestSolarOffsetPhrase").doesNotExist())
+                .andExpect(jsonPath(WINDOW + ".tideFacts[0].tideMatch").doesNotExist())
                 .andExpect(jsonPath(SLOT + ".flags.length()").value(1))
                 .andExpect(jsonPath(SLOT + ".flags[0]").value("Clear all layers"));
     }
@@ -392,6 +435,7 @@ class BriefingControllerTest extends AbstractControllerTest {
                 .andExpect(jsonPath(WINDOW + ".tideFacts[0].tideAligned").value(true))
                 .andExpect(jsonPath(WINDOW + ".tideFacts[0].tideFitPhrase")
                         .value("Tide suits this spot"))
+                .andExpect(jsonPath(WINDOW + ".tideFacts[0].tideMatch").value(87))
                 .andExpect(jsonPath(SLOT + ".flags.length()").value(2))
                 .andExpect(jsonPath(SLOT + ".flags[0]").value("Tide aligned"));
     }
