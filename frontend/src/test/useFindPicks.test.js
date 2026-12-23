@@ -28,10 +28,11 @@ describe('useFindPicks', () => {
   it('offers only the windows the map\'s control reaches, and follows both inputs', () => {
     const hook = draw();
     expect(hook.picks().mapFindWindows).toBe(CARDS);
-    hook.rerender({ ...hook.input, forecastDates: ['2026-10-06'] });
+    const dates = ['2026-10-06'];
+    hook.rerender({ ...hook.input, forecastDates: dates });
     expect(hook.picks().mapFindWindows).toEqual([CARDS[1]]);
     const later = [{ date: '2026-10-06', key: 'new' }];
-    hook.rerender({ ...hook.input, forecastDates: ['2026-10-06'], heatStripCards: later });
+    hook.rerender({ ...hook.input, forecastDates: dates, heatStripCards: later });
     expect(hook.picks().mapFindWindows).toEqual(later);
   });
 
