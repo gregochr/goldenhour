@@ -6,8 +6,8 @@ import RewindPill from '../RewindPill.jsx';
 import BackendDownBanner from './BackendDownBanner.jsx';
 
 /**
- * The banner block above {@code <main>} (shell-app-split-plan.md, step A9): the admin's rewind pill, the aurora banner
- * and the sighting slot, and the backend-down notice. Its root is the inert {@code div} itself, so the page's DOM is
+ * The banner block above {@code <main>} (shell-app-split-plan.md, step A9): the admin's rewind pill, then the banners
+ * box holding, in order, the backend-down notice, the aurora banner and the sighting slot. Its root is the inert {@code div} itself, so the page's DOM is
  * unchanged by the extraction. It is rendered INSIDE {@code WindowFirstBriefingProvider}, which {@code AuroraBannerRoot}
  * reads; the session notice and its slot stay beside it in {@code AppScreen}.
  *
@@ -29,7 +29,10 @@ export default function AppBannerBlock({ mapViewOpen, mapOffered, isAdmin, role,
   return (
     <div inert={mapViewOpen} data-testid="app-banner-block">
       {isAdmin && rewind && <RewindPill rewind={rewind} />}
-      <div className="wf-banners max-w-4xl mx-auto px-4 mt-4">
+      {/* The cap is the shell's WRAP_MAX_WIDTH (1080px) plus this box's own px-4, so the banners' inner width matches
+          the page frame inside <main>'s px-4 at every width. */}
+      <div className="wf-banners max-w-[calc(1080px+2rem)] mx-auto px-4 mt-4">
+        {isDown && <BackendDownBanner />}
         {/* The banner's two doors, each WITHHELD when it would lead nowhere (the dead-control ban): the
             Map tab when it is offered at all (a forecast, or a real alert - `auroraTabOn`), and
             Operations for a SIMULATED alert, which has no map (`utils/auroraTab.js`), for an admin. */}
@@ -42,8 +45,6 @@ export default function AppBannerBlock({ mapViewOpen, mapOffered, isAdmin, role,
           <NlcSightingBanner eligible={role === 'PRO_USER' || role === 'ADMIN'} />
         </div>
       </div>
-
-      {isDown && <BackendDownBanner />}
     </div>
   );
 }

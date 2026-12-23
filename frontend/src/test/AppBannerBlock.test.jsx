@@ -1,4 +1,6 @@
 import React from 'react';
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import AppBannerBlock from '../components/app/AppBannerBlock.jsx';
@@ -68,24 +70,44 @@ describe('AppBannerBlock', () => {
     expect(screen.getByTestId('app-banner-block')).not.toHaveAttribute('inert');
   });
 
-  it('shows the rewind pill, the aurora banner, the sighting slot and the backend-down notice, in that order', () => {
+  it('shows the rewind pill, the backend-down notice, the aurora banner and the sighting slot, in that order', () => {
     render(block());
 
     const shown = screen.getAllByTestId(/^(rewind-pill|aurora-stub|nlc-stub|backend-down-banner)$/);
 
-    expect(shown.map((el) => el.dataset.testid)).toEqual(['rewind-pill', 'aurora-stub', 'nlc-stub', 'backend-down-banner']);
-    expect(screen.getByTestId('app-banner-block').children).toHaveLength(3);
+    expect(shown.map((el) => el.dataset.testid)).toEqual(['rewind-pill', 'backend-down-banner', 'aurora-stub', 'nlc-stub']);
+    expect(screen.getByTestId('app-banner-block').children).toHaveLength(2);
   });
 
-  it('puts the aurora banner then the sighting slot inside the banners box', () => {
+  it('puts the backend-down notice, the aurora banner then the sighting slot inside the banners box', () => {
     render(block());
 
     const banners = screen.getByTestId('app-banner-block').children[1];
 
+    expect(banners.children[0]).toBe(screen.getByTestId('backend-down-banner'));
+    expect(banners.children[1]).toBe(screen.getByTestId('aurora-stub'));
+    expect(banners.children[2].className).toBe('mt-2');
+    expect(banners.children[2].firstElementChild).toBe(screen.getByTestId('nlc-stub'));
+    expect(banners.children).toHaveLength(3);
+  });
+
+  it('leads the banners box with the aurora banner when the backend is up', () => {
+    render(block({ isDown: false }));
+
+    const banners = screen.getByTestId('app-banner-block').children[1];
+
     expect(banners.children[0]).toBe(screen.getByTestId('aurora-stub'));
-    expect(banners.children[1].className).toBe('mt-2');
-    expect(banners.children[1].firstElementChild).toBe(screen.getByTestId('nlc-stub'));
     expect(banners.children).toHaveLength(2);
+  });
+
+  it('caps the banners box at the shell\'s own WRAP_MAX_WIDTH plus its px-4', () => {
+    const src = resolve(process.cwd(), 'src/components');
+    const wrap = /const WRAP_MAX_WIDTH = '(\d+px)';/.exec(readFileSync(join(src, 'WindowFirstShell.jsx'), 'utf8'))[1];
+    render(block());
+
+    const banners = screen.getByTestId('app-banner-block').children[1];
+
+    expect(banners).toHaveClass(`max-w-[calc(${wrap}+2rem)]`, 'px-4', 'mx-auto');
   });
 
   it('hands the pill the rewind for an admin who is rewound', () => {

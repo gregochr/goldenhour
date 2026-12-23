@@ -324,6 +324,45 @@ describe('the aurora banner stylesheet', () => {
     });
   });
 
+  describe('the backend-down strip', () => {
+    it('takes the danger tokens, a wash of at most 25% and a full-width fill', () => {
+      const body = ruleBody('.wf-aurora-strip--down');
+      expect(declares(body, '--acc', 'var(--color-danger)')).toBe(true);
+      expect(declares(body, '--acc-ink', 'var(--color-danger-2)')).toBe(true);
+      expect(declares(body, '--fill', '100%')).toBe(true);
+      expect(declares(body, '--fill-ratio', '1')).toBe(true);
+      expect(declares(body, 'background-color', 'color-mix(in srgb, var(--color-danger) 20%, var(--color-surface))'))
+        .toBe(true);
+      expect(body).toMatch(/border-color:\s*color-mix\(in srgb, var\(--color-danger\)/);
+      expect(body).not.toMatch(/#[0-9A-Fa-f]{3,8}\b/);
+    });
+
+    it('wraps both lines rather than ellipsising them', () => {
+      for (const line of ['l1', 'l2']) {
+        const body = ruleBody(`.wf-aurora-strip--down .wf-aurora-strip-${line}`);
+        expect(declares(body, 'white-space', 'normal')).toBe(true);
+      }
+    });
+
+    it('pads its words top and bottom with the specificity to beat the 640px shorthand, and after it', () => {
+      const body = ruleBody('.wf-aurora-strip.wf-aurora-strip--down');
+      expect(declares(body, 'padding-top', '8px')).toBe(true);
+      expect(declares(body, 'padding-bottom', '10px')).toBe(true);
+      // (0,2,0) ties `.wf-aurora-strip:not(--lite)`, so source order decides, at both widths.
+      expect(block.indexOf('.wf-aurora-strip.wf-aurora-strip--down'))
+        .toBeGreaterThan(block.indexOf('.wf-aurora-strip:not(.wf-aurora-strip--lite)'));
+      expect(declares(ruleBody('.wf-aurora-strip'), 'min-height', '56px')).toBe(true);
+    });
+
+    it('draws a solid danger edge with no ramp, after the base edge it overrides', () => {
+      const body = ruleBody('.wf-aurora-strip--down::after');
+      expect(declares(body, 'background-image', 'none')).toBe(true);
+      expect(declares(body, 'background-color', 'var(--color-danger)')).toBe(true);
+      expect(block.indexOf('.wf-aurora-strip--down::after'))
+        .toBeGreaterThan(block.indexOf('.wf-aurora-strip::after'));
+    });
+  });
+
   it('leaves no trace of the old pulse animation or the old banner classes anywhere in src', () => {
     const offenders = sourceFiles(SRC)
       .filter((f) => !f.endsWith('auroraBannerCss.test.js'))

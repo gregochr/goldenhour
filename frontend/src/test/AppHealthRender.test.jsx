@@ -293,7 +293,7 @@ describe('App — the banner block\'s children keep their order (shell-app-split
     localStorage.clear();
   });
 
-  it('lists the rewind pill, then the banners box, then the backend-down notice, for an admin rewound with the backend down', async () => {
+  it('lists the rewind pill, then the banners box led by the backend-down notice, for an admin rewound with the backend down', async () => {
     const { setRewind } = await import('../utils/rewind.js');
     act(() => setRewind('2026-10-04T04:58:00Z'));
     render(<App />);
@@ -304,6 +304,8 @@ describe('App — the banner block\'s children keep their order (shell-app-split
     const order = Array.from(screen.getByTestId('app-banner-block').children)
       .map((child) => child.dataset.testid ?? child.className);
 
-    expect(order).toEqual(['rewind-pill', 'wf-banners max-w-4xl mx-auto px-4 mt-4', 'backend-down-banner']);
+    expect(order).toEqual(['rewind-pill', 'wf-banners max-w-[calc(1080px+2rem)] mx-auto px-4 mt-4']);
+    expect(screen.getByTestId('app-banner-block').children[1].firstElementChild)
+      .toBe(screen.getByTestId('backend-down-banner'));
   });
 });
