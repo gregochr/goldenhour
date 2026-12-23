@@ -95,6 +95,8 @@ final class BriefingSlotTideFacts {
      *                                  light (C0's served figure) — see {@link
      *                                  BriefingSlot.TideInfo#tideAlignmentQuality}; relayed
      *                                  unchanged from {@link com.gregochr.goldenhour.model.TideDerivation}
+     * @param tideMatch                 closeness of the event to the wanted water, 0 to 100, or
+     *                                  null; relayed unchanged from the derivation
      */
     record TideResult(String tideState, boolean tideAligned,
             LocalDateTime nearestHighTime, BigDecimal nearestHighHeight,
@@ -103,11 +105,11 @@ final class BriefingSlotTideFacts {
             Integer nearestSolarOffsetMinutes, String nearestExtremeKind, Boolean tideOnTheLight,
             String nearestSolarOffsetPhrase, Double tideLevel, String tideDirection,
             String tideHeight, String tideShortfall, String tideFitPhrase,
-            Double tideAlignmentQuality) {
+            Double tideAlignmentQuality, Integer tideMatch) {
 
         static final TideResult NONE =
                 new TideResult(null, false, null, null, false, false, null, null, null,
-                        null, null, null, null, null, null, null, null, null, null);
+                        null, null, null, null, null, null, null, null, null, null, null);
 
         /**
          * The verdict evaluator's view of these facts, for building the slot's flags.
@@ -132,7 +134,7 @@ final class BriefingSlotTideFacts {
                     heightAboveP95, heightAboveSpringThreshold, lunarTideType, lunarPhase,
                     moonAtPerigee, nearestSolarOffsetMinutes, nearestExtremeKind, tideOnTheLight,
                     nearestSolarOffsetPhrase, tideLevel, tideDirection, tideHeight,
-                    tideShortfall, tideFitPhrase, tideAlignmentQuality);
+                    tideShortfall, tideFitPhrase, tideAlignmentQuality, tideMatch);
         }
     }
 
@@ -229,7 +231,7 @@ final class BriefingSlotTideFacts {
                 d.lunarTideType(), d.lunarPhase(), d.moonAtPerigee(),
                 nearest.offsetMinutes(), nearest.kind(), nearest.onTheLight(), nearest.phrase(),
                 fit.level(), fit.direction(), fit.height(), fit.shortfall(), fit.fitPhrase(),
-                d.tideAlignmentQuality());
+                d.tideAlignmentQuality(), d.tideMatch());
     }
 
     /**

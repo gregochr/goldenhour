@@ -55,6 +55,18 @@ class LocationTideFactTest {
                         java.util.List.of()))).isNull();
     }
 
+    @Test
+    @DisplayName("from() copies tideMatch and forLite() removes it")
+    void fromCopiesTideMatchAndForLiteRemovesIt() {
+        BriefingSlot.TideInfo tide = new BriefingSlot.TideInfo("LOW", false, null, null, false, false, null,
+                null, null, null, null, null, null, null, null, null, null, null, null, 52);
+        LocationTideFact fact = LocationTideFact.from(new BriefingSlot(7L, "Bamburgh", null, Verdict.GO, null,
+                tide, java.util.List.of()));
+
+        assertThat(fact.tideMatch()).isEqualTo(52);
+        assertThat(fact.forLite().tideMatch()).isNull();
+    }
+
     private static Class<?> boxed(Class<?> type) {
         if (type == boolean.class) {
             return Boolean.class;

@@ -346,6 +346,23 @@ class BriefingSlotTideFactsTest {
         }
 
         @Test
+        @DisplayName("the derivation's tide match is relayed onto the result and the slot's tide block")
+        void relaysTideMatch() {
+            LocationEntity loc = coastal(Set.of(TideType.HIGH));
+            when(locationService.isCoastal(loc)).thenReturn(true);
+            when(tideFactDeriver.derive(10L, NINE_AM, Set.of(TideType.HIGH), 55.6, -1.7,
+                    TargetType.SUNRISE, null)).thenReturn(Optional.of(new TideDerivation(
+                    TideState.LOW, null, null, null, null, false, false, null, null,
+                    LunarTideType.REGULAR_TIDE, "NEW_MOON", Boolean.FALSE, false, false, null, null,
+                    null, 52)));
+
+            TideResult result = facts.calculate(loc, NINE_AM, TargetType.SUNRISE, null);
+
+            assertThat(result.tideMatch()).isEqualTo(52);
+            assertThat(result.toTideInfo().tideMatch()).isEqualTo(52);
+        }
+
+        @Test
         @DisplayName("an aligned high at the light carries every fact, the curve and the match phrase")
         void alignedHighAtTheLight() {
             LocationEntity loc = coastal(Set.of(TideType.HIGH));
@@ -368,7 +385,7 @@ class BriefingSlotTideFactsTest {
             assertThat(result).isEqualTo(new TideResult("HIGH", true, NINE_AM,
                     new BigDecimal("5.50"), true, false, LunarTideType.SPRING_TIDE, "FULL_MOON",
                     Boolean.TRUE, 0, "HW", Boolean.TRUE, "HW 09:00 · at sunrise", 1.0, "FALLING",
-                    "5.5 m", null, "high water, falling · HW 09:00 · at sunrise · 5.5 m", 0.75));
+                    "5.5 m", null, "high water, falling · HW 09:00 · at sunrise · 5.5 m", 0.75, null));
             verify(tideFactDeriver).tightAlignmentWindowMinutes(55.6, -1.7, NINE_AM,
                     TargetType.SUNRISE);
         }
@@ -388,7 +405,7 @@ class BriefingSlotTideFactsTest {
 
             assertThat(result).isEqualTo(new TideResult("LOW", false, null,
                     new BigDecimal("5.50"), false, false, LunarTideType.SPRING_TIDE, "FULL_MOON",
-                    Boolean.TRUE, null, null, null, null, null, null, null, "HIGHER", null, null));
+                    Boolean.TRUE, null, null, null, null, null, null, null, "HIGHER", null, null, null));
         }
     }
 
@@ -510,7 +527,7 @@ class BriefingSlotTideFactsTest {
             return new TideResult("HIGH", aligned, NINE_AM, new BigDecimal("5.50"), p95, spring,
                     LunarTideType.KING_TIDE, "NEW_MOON", Boolean.TRUE, -36, "HW",
                     Boolean.FALSE, "HW 08:24 · 36m before sunrise", 0.5, "RISING", "3.1 m",
-                    "LOWER", "a phrase", 0.25);
+                    "LOWER", "a phrase", 0.25, 87);
         }
 
         @Test
@@ -547,7 +564,7 @@ class BriefingSlotTideFactsTest {
             return new BriefingSlot.TideInfo("HIGH", aligned, NINE_AM, new BigDecimal("5.50"), p95,
                     spring, LunarTideType.KING_TIDE, "NEW_MOON", Boolean.TRUE, -36, "HW",
                     Boolean.FALSE, "HW 08:24 · 36m before sunrise", 0.5, "RISING", "3.1 m",
-                    "LOWER", "a phrase", 0.25);
+                    "LOWER", "a phrase", 0.25, 87);
         }
 
         @Test

@@ -68,7 +68,9 @@ final class ReviewedTypes {
                 "nearestExtremeKind", "nearestHighTideHeight", "nearestHighTideTime",
                 "nearestSolarOffsetMinutes", "nearestSolarOffsetPhrase", "tideAligned", "tideAlignmentQuality",
                 "tideDirection", "tideFitPhrase", "tideHeight", "tideLevel", "tideOnTheLight", "tideShortfall",
-                "tideState")),
+                // tideMatch (one-place-card): a Pro timing figure, no rating or prose; BriefingRoleShaper nulls
+                // it before LitePickShaper runs.
+                "tideState", "tideMatch")),
         entry("BriefingSlot$EclipseSight", Set.of(
                 "maximum", "moonAltAtMax", "moonAzAtMax", "moonAzCardinal", "moonrise", "moonset", "race",
                 "risesInShadow", "setsInShadow", "stops", "type", "umbraEnd", "umbraStart")),
@@ -108,7 +110,7 @@ final class ReviewedTypes {
         entry("LocationTideFact", Set.of(
                 "locationId", "locationName", "nearestSolarOffsetPhrase", "tideAligned",
                 "tideAlignmentQuality", "tideDirection", "tideFitPhrase", "tideHeight", "tideLevel",
-                "tideOnTheLight", "tideShortfall", "tideState")),
+                "tideOnTheLight", "tideShortfall", "tideState", "tideMatch")),
         entry("BriefingDayPeak", Set.of(
                 "events", "regions", "verdict")),
         entry("BriefingDayPeak$PeakRegion", Set.of(
