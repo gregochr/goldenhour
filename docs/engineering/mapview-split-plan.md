@@ -1,7 +1,12 @@
 # `MapView.jsx`: decomposition plan
 
 **Status: draft 3, 2026-12-23.** Surveyed at `3bff98213`; every line number is that commit's. #2408 has merged since and
-moved MapView by +37/−17, so each step finds its ranges again before it starts. Draft 1 went through three adversarial
+moved MapView by +37/−17, so each step finds its ranges again before it starts.
+
+**Re-measured at M1** (`main` plus #2430, after place card phase 4, #2427): before M1 the function was 2,822 counted
+lines, 557 statements and complexity 590 in a file of 3,166, with 55 props, 51 with defaults. The figures and line numbers
+below are still the survey's. Phase 4 removed `onOpenLocationSheet` and `handleOpenLocationSheet`; every other name the
+later steps move is still in the file. Draft 1 went through three adversarial
 reviews (hooks, effect order, scope) and draft 2 through a fourth: §10 lists what they changed.
 
 **In short:**
@@ -198,13 +203,12 @@ question. `useMapFilters` and `useMapEvents` are taken (by our own hook and by r
 
 ## 6. Other work in the same files
 
-- **The place card series** (`one-place-card-plan.md`, another session). Phases 1 and 2 have merged. Phase 3 changes
-  `applyEvRow` and the card's props. Phase 4 deletes the four-day sheet, re-points the region panel's rows and Ask's phone
-  pick, drops the `onOpenLocationSheet` prop, and gives a door with no window somewhere to land. **So M15, M20, M21, M23 and M24 wait for phase 4**, and
-  `handleOpenLocationSheet`, which only opens that sheet, is left alone until then. The rest do not meet it.
-- **`MapPlaceBody.jsx`'s split waits for phase 4 too**, then is measured afresh. `UserSettingsModal` and `RegisterPage`
+- **The place card series** (`one-place-card-plan.md`, another session). Phases 1 to 4 have merged. Phase 4 (#2427)
+  deleted the four-day sheet, the `onOpenLocationSheet` prop and `handleOpenLocationSheet`, so **the waits of M15, M20,
+  M21, M23 and M24 on it are met**. It changed what those steps move, so each reads its ranges again.
+- **`MapPlaceBody.jsx`'s split** waited for phase 4 too; it is measured afresh before it starts. `UserSettingsModal` and `RegisterPage`
   depend on neither, so they can go first if the series runs long.
-- `fix/door-frame-kept` merges before M12, M14, M16, M20, M21 and M24.
+- The door-frame fix (#2412) has merged; M12, M14, M16, M20, M21 and M24 no longer wait for it.
 - MapView changes on most days. Each step is small and starts from that day's `main`. Where another PR conflicts, the
   refactor gives way and is redone.
 - W-final (`WindowFirstShell.jsx`) does not touch this file, so the two series can run side by side, except for M25.
@@ -213,11 +217,11 @@ question. `useMapFilters` and `useMapEvents` are taken (by our own hook and by r
 
 | what | status |
 |---|---|
-| A warning's door that steps the map to another window is never announced: one effect sets the sentence, a later one clears it in the same commit (3044, 3942) | reproduced in jsdom; before M18 and M19 |
-| An Ask answer that opens a place crashes the map when it has no locations: the effect at 3225 reads `askMayOpenPlace`, declared below the early return | reproduced in jsdom; whether the app can reach it is being checked; before M20. Declare `askRowOn` and `askMayOpenPlace` just after 2847 |
-| Closing a place whose chip is drawn only because it is selected may lose focus | by reading |
-| Aurora and astro confidence may keep yesterday's strength over UK midnight (1734, 1748) | by reading |
-| After a scope change the tide strip may show the old view's places until the next pan (§4) | probe in jsdom; being checked in a browser; before M12 |
+| A warning's door that steps the map to another window is never announced: one effect sets the sentence, a later one clears it in the same commit (3044, 3942) | fixed, #2411 |
+| An Ask answer that opens a place crashes the map when it has no locations: the effect at 3225 reads `askMayOpenPlace`, declared below the early return | fixed, #2432: the two flags are declared beside `dockPickOn` |
+| Closing a place whose chip is drawn only because it is selected may lose focus | fixed, #2411 |
+| Aurora and astro confidence may keep yesterday's strength over UK midnight (1734, 1748) | fixed, #2411 |
+| After a scope change the tide strip may show the old view's places until the next pan (§4) | reproduced; fix in #2430, which M1 is built on; before M12 |
 | `placeShiftNonce` is the constant 0 and still passed down | harmless; `MapCanvasLayers` tests assert it, so its own PR, not M1 |
 
 ## 8. Gates
@@ -229,6 +233,7 @@ and the file, before and after, in §9.
 
 | step | branch | PR | date | function | file | notes |
 |---|---|---|---|---|---|---|
+| M1 | `refactor/mapview-m1` | #TBD | 2026-12-23 | 2,822 / 557 / 590 → unchanged | 3,166 → 2,965 | `MapView.propTypes.js`, `utils/mapViewHelpers.js` (pinned), `utils/mapViewConstants.js` |
 
 ## 10. What the reviews of draft 1 changed
 
@@ -277,7 +282,7 @@ and the file, before and after, in §9.
 | empty states, placement, region rows | 4314, 4648–4747, 4782–4804 | M2 |
 | prop bundles | 5612–5758, 5910–5916 | M3 |
 | the two peek values | 3553–3554 | stays |
-| `handleOpenLocationSheet` | 5146–5190 | place card phase 4 |
+| `handleOpenLocationSheet` | 5146–5190 | removed by place card phase 4 |
 | JSX | 5917–6479 | M24 |
 
 ## Appendix B. Every effect, in order (at `3bff98213`)
