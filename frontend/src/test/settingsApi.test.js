@@ -43,7 +43,7 @@ describe('settingsApi', () => {
       expect(await saveHome('NE1 1AA', 54.9, -1.6)).toBe('body');
       expect(apiClient.put).toHaveBeenCalledWith(`${BASE}/home`, {
         postcode: 'NE1 1AA', latitude: 54.9, longitude: -1.6, localRadiusMiles: null,
-      });
+      }, { timeout: 10000 });
     });
 
     it('sends a given radius', async () => {

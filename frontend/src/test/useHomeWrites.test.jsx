@@ -77,4 +77,16 @@ describe('useHomeWrites — what leaves the browser', () => {
     expect(requests).toHaveLength(2);
     expect(requests[1].config.headers.Authorization).toBe('Bearer alice-token-2');
   });
+
+  it('gives up on a request that never answers, so that the next write goes out', async () => {
+    vi.useFakeTimers();
+    const outcomes = await homeSaveWithRadiusWaiting();
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(9_999); });
+    expect(requests).toHaveLength(1);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+
+    expect(requests.map((r) => r.body.postcode)).toEqual(['NE61 1AA', 'DH1 3LE']);
+    expect((await outcomes[0]).code).toBe('ECONNABORTED');
+  });
 });
