@@ -1,7 +1,7 @@
 # One place card: the four-day sheet merges into the map card
 
 Owner handoff, 2026-12-23 (`one_place_card/PROMPT.md` + `mock.html`). Base: `main` @ aa35afd.
-Status: **draft, under adversarial review**.
+Status: reviewed adversarially (three reviewers, 2026-12-23), findings folded in below; approved by the owner.
 
 ## 1. Decisions already made by the owner
 
@@ -16,10 +16,10 @@ Status: **draft, under adversarial review**.
 
 | # | Handoff | Code | Decision |
 |---|---|---|---|
-| D1 | Phone "sheet", with a peek and a swipe up | `MapCallout` is a 266px floating card anchored to the marker | Build the mock: a full-width sheet docked above the peek bar's resting 74px, with a first view and a full view (P3) |
+| D1 | Phone "sheet", with a peek and a swipe up | `MapCallout` is a 266px floating card anchored to the marker | Build the mock: a full-width sheet docked above the peek bar's resting 74px, with a first view and a full view (P2) |
 | D2 | Subline "Low water 09:20 (−1.8 m)" | The served height is the height **at the light**, not at low water | Print the served `fitPhrase` verbatim. Never rebuild it so the height attaches to the extreme |
 | D3 | "big spring tide, top 14% of the year" | No per-location per-window percentile is served; only Coming up's per-port day ranks | Neither is printed. The kind is not served either (`stripSlotTide` nulls `slot.tide`), and the per-date class can disagree with the topic, which names the whole run. The Spring / King tide **topic** on the same card says it. Reported to the owner |
-| D4 | Hourly table goes "if nothing else imports it" | It is the hides' only hour-by-hour forecast, and the card's "Hour by hour ›" opens the sheet | Keep `HourlyComfortTable`; the card draws the selected day's table inline |
+| D4 | Hourly table goes "if nothing else imports it" | It is the hides' only hour-by-hour forecast, and the card's "Hour by hour ›" opens the sheet | Keep `HourlyComfortTable`; the card draws every served day (`hourlyDaysOf`), the selected day first, in day mode too. On a night: the sentence "Comfort forecast covers daylight hours" with the tables under it |
 | D5 | Not mentioned | The sheet holds the outside-your-sub-regions block (explanation, Edit sub-regions, Pro door) | Move it into the card, under the verdict |
 | D6 | Five routes listed | Also: Find on This week (`useFindPicks.pickFindLocation`), the area sheet's rows (`ShellAreaSheet.onOpenSpot`), three buttons in `MapRegionPanel` (247, 330, 393), the shell's own `askOpenInPlan` | All open the map on the place (§5) |
 | D7 | Mock's row is solar only | The strip also has astro and aurora nights | Row = every solar window, plus a night where this place has a served rating, plus always the window on screen |
@@ -47,7 +47,29 @@ Status: **draft, under adversarial review**.
   bodies at controller level carry none; reflection completeness tests updated; Pro body gains only this field.
 - Docs: `api-endpoints.md`, `roles-and-gating.md`, `architecture-decisions.md` (two axes), changelog.
 
-## 4. Phase 2: the card's content (one PR)
+## 4. Phase 2: the phone sheet's shell (one PR, phone only)
+
+First, because the new content does not fit the 266px anchored card. It carries today's content.
+
+- Full width, `bottom: var(--psh)`, z 1350, above the peek bar (74px, z 1120, unchanged). Not a dialog, no backdrop, no
+  Back entry. `handlePeekPress` still clears the selection, so an open peek section and the sheet never coexist (D-7).
+- **First view** (capped near 55% of the pane): head and Leave by fixed, the middle scrolls. It holds the verdict, weather
+  warnings, travel day, aurora level, High-water lead, topics and the outside-picks state. On a past window the rating
+  block and "Zoom to it" stand where Leave by would. **Full view:** everything else, up to the header band.
+- A 44px grabber button (`aria-expanded`), a drag on the grabber and head only (`touch-action: none` there), and a real
+  "More about this place" button. The choice survives a window step and resets for a new place. The rest is unmounted
+  while collapsed; focus inside it moves to the grabber. × stays (the mock omits it; nothing else visible closes it).
+- Escape closes the card, as now. Opening a place on the phone closes any drilldown it would cover.
+- **The marker stays visible.** Reuse `MapPlacePanel.attemptPan`'s logic (waits for `flyInFlightRef`, re-checks on
+  `moveend` and `CAMERA_FIT_EVENT`) as a shared hook with a bottom obstacle = first-view height + `--psh`; door fits and
+  `askInset` take the same bottom inset. E2E at 390 and 320: a door opens a place and its ring is above the sheet.
+- Short landscape phones (≥ 640px wide) get `MapPlacePanel`, as today.
+- Delete `anchorCallout`, `calloutBand` and the placement effects if nothing else uses them. One shared head for sheet and
+  panel (jscpd's ceiling is 0.5%). Desktop and tablet unchanged.
+- Tests that pin the old card: `mapCalloutClampCascade`, `mapCalloutVerdictWrap`, `uiControlsU2Css`,
+  `mapChromeZLadderCascade`, `map-place-panel.spec.js`. Prune `eslint-suppressions.json`, never add to it.
+
+## 5. Phase 3: the card's content (one PR)
 
 `MapPlaceBody` is 900 lines, so new blocks are new files under `components/map/place/`, with view-model logic in
 `utils/placeCard.js` (pure, tested).
@@ -87,39 +109,57 @@ section → scores → light → conditions → stamp → actions.
 10. Hides, day mode, high water, aurora, travel day, eclipse line and the rating block keep their behaviour.
 11. **Delete:** strip toggle, `stripOpen`, `TideFitBlock` from the card, the bars and caption in `MapSkyBlock`,
     `wf-callout-topics*`, `onOpenSheet`, `onOpenInPlan`, "Show in This week". "Zoom to it" stays on a past window.
-12. `MapCallout`'s repaint dependencies change with the content (new async inputs must re-measure) until P3 replaces it.
+12. **`TideFitBlock.jsx` itself survives until phase 4** (`LocationSheetRow` imports it).
 
-## 5. Phase 3: the phone sheet (one PR, phone only)
+Added by the review:
 
-- Replace the anchored card with a full-width sheet docked above the peek bar's resting height. Not a dialog, no
-  backdrop, no Back entry: the same contract the card has today.
-- First view: head, row, verdict, breakdown, topics, Leave by. Full view: the rest, scrolling inside, up to the clear
-  band under the header. A 44px grabber button (`aria-expanded`) and a vertical drag both toggle it; the choice survives
-  a window step and resets for a new place.
-- The hidden part is `inert`/unmounted in the first view, not merely off screen.
-- On selection the map pans the marker into the area above the sheet, once per place.
-- The ring stays. `anchorCallout`, `calloutBand` and the placement effects are deleted if nothing else uses them.
-- Desktop and tablet unchanged.
+- **Step keeps the filters.** `applyEvRow` resets the saved star floor and the unrated / stood-down toggles whenever the
+  event type changes, so nearly every › would wipe them. The row calls `selectEvRow` with `{keepFilters: true}`. The
+  map header's own steppers are unchanged. Test: 4★ floor → › → still 4★, still in storage.
+- **One word for one state:** `placeCellWord()` shares the verdict slot's precedence, so a cell and the headline never
+  disagree (hide "Comfort only", high water "Big seas", travel day, outside picks, loading, retry). Past cells read the
+  forecast row the past headline reads. "Not rated in this window" replaces only the served `UNRATED` word once
+  `ratingKnown`. A pending night shows as "…" from the start, so › does not change target mid-use.
+- **Topics merge by type:** a selected topic's mark detail ("HW 15:42 · 4.4 m") prints on that topic's entry.
+- **Outside-picks block and hourly tables** move in here (D4, D5), with their tests; the hourly table's phone-fit CSS moves
+  from `.wf-loc-hourly` to a neutral class.
+- **Detail fetch:** dust, inversion and surge come from `useForecastDetail`, per place and window. Fetch only when the block
+  is on screen (the phone's full view), reserve one line, draw nothing on failure, keep its LITE rules.
+- **Focus and announcement:** `useRowFocusRescue` falls back to `closeRef`. A polite line says "Fri sunrise, 3 stars" on a
+  step. Arrow names are "Previous / Next window here", since the Ask-stacked panel has its own pick arrows.
+- `EclipseSpotLine` sits after Light.
+- The guide's `map.html` and `reading-the-forecast.html` text changes here, with the controls it describes.
 
 ## 6. Phase 4: delete the sheet and re-point the routes (one PR)
 
 | Route | New |
 |---|---|
-| Your places row | `openMap` on the place at its best window; none rated: the map's own window |
+| Your places `onOpenPlace` (quiet, unrated or outside-picks places; ≥ 3★ already opens the map) | the map on the place at its best window, else the map's own window |
 | Find on This week | same |
-| Area sheet row | same (the area sheet closes, as every door closes the layers) |
-| Ask "Open in Plan" (shell and phone peek) | the place at Ask's window; label becomes "Open on map" if "Show on map" is not already beside it, else the button goes |
-| Region panel rows (3) | `selectMapLocation` in the current window; the panel closes |
+| Area sheet row | same. Back no longer returns to the area sheet: accepted, reported to the owner |
+| Ask's plan view, shell ("Show in This week") | relabelled "Show on map": the place at Ask's window; keeps the foreign-dialog refusal |
+| Ask's plan view, phone peek | `handleSelectAskPick(rank)`: follows the window, opens the card, collapses the peek |
+| Region panel's two row types | `closeDrilldown()`, then `selectMapLocation`; no `aria-haspopup` |
+| Region panel's "Four days at X" | deleted: it duplicates the first row |
 | No map pane (no forecast) | the control is withheld, not dead |
 
-- Delete the sheet's files, `useLocationSheetHandoff`, the handoff in `useMapHandoffs`, `ShellLocationSheet`, the chunk and
-  preloads, `sheetSpot`/`sheetWindowKey`, `buildLocationSheet` and helpers only it used, dead CSS and tests.
-  Shared-builder assertions move to the builder's own tests first.
-- `useSheetLayers` keeps the spot list (`sheetKey`/`sheetScope`), which the handoff overlooked.
-- Back, focus return and `MAX_LAYER_DEPTH` re-proved by `back.spec.js`.
-- Guide (`map`, `reading-the-forecast`, `your-places`, `getting-started`, `weather-warnings`), landing grep, reference
-  docs, `screen-spec.md`, this plan. Screenshots retaken where a local capture can show them; the rest go on
-  `landing-screenshots-to-replace.md`.
+- **A windowless location door must work.** Today `doorFromRequest` drops a focus that has no window. With a location focus
+  and no window it returns a place door on the map's own window. Test against a real `MapView` with a stale selection.
+- **Out-of-area places** carry their region, so the scope widens as Find over the map does.
+- **Best window** is chosen over `mapFindWindows`, only dates the map accepts.
+- **Focus return:** Find and area rows pass the Find button as `from`; Your places passes the pressed element. Delete
+  `askOpenerRef`, `askSheetReturnRef`, `sheetTabReturnRef`, `sheetFromFindRef`, `askSheetFallback` and the `sheetSpot`
+  effect and inputs. Keep `areaFromFindRef`.
+- Delete the sheet's files, `TideFitBlock`, `useLocationSheetHandoff`, its channel in `useMapHandoffs`,
+  `ShellLocationSheet`, the chunk and preloads, `buildLocationSheet` and helpers only it used, dead CSS and tests.
+  Shared-builder assertions move first.
+- **Keep:** `wf-loc-rows`, `wf-loc-map`, `wf-sheet-card` (area sheet, spot list), `detailScoreIndex`, `typesByName`,
+  `outsideLabel`, `departureWithDay`, `forecastDetailFacts.js`, and `useSheetLayers`' spot list.
+- **E2E driven through the sheet today:** `back`, `find`, `ask`, `roles`, `drilldown-plan`, `drilldown-map`, `sheet-weather`,
+  `sheet-helpers.js`, `a11y.spec.js`. Port what they assert; do not drop it.
+- **Guide:** `map.html`, `your-places.html` (37, 41, 47), `finding-places.html` (59, 61, 67), `planning.html` (51, 81),
+  `reading-the-forecast.html` (51), `weather-warnings.html` (66). Keep the id `shot-star-toggle`. Reference docs,
+  `screen-spec.md` and this plan. Screenshots a local capture cannot show go on `landing-screenshots-to-replace.md`.
 
 ## 7. Gates for every phase
 
