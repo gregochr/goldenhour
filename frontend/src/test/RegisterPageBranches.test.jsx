@@ -260,6 +260,22 @@ describe('RegisterPage branches', () => {
     });
   });
 
+  /** From a filled, answered form that will be refused as full, to a waitlist step ready to send. */
+  async function sendIntoWaitlist(widgets) {
+    fireEvent.click(screen.getByTestId('reg-submit'));
+    await waitFor(() => expect(widgets.length).toBe(2));
+    answer(widgets, 1, 'wl-token');
+  }
+
+  /** The set-password step with both fields filled with a password that passes; returns the form. */
+  async function fillPasswords() {
+    renderPage({ verifyToken: 'tok' });
+    const form = await screen.findByTestId('set-password-form');
+    fireEvent.change(screen.getByTestId('sp-password'), { target: { value: 'Abcdef1!' } });
+    fireEvent.change(screen.getByTestId('sp-confirm'), { target: { value: 'Abcdef1!' } });
+    return form;
+  }
+
   describe('busy buttons keep their place', () => {
     const never = () => new Promise(() => {});
     /** Held, but not `disabled`: a browser drops focus from a focused button that becomes `disabled`. */
@@ -323,9 +339,7 @@ describe('RegisterPage branches', () => {
       let refuse;
       AuthApi.submitWaitlist.mockReturnValue(new Promise((_, reject) => { refuse = reject; }));
       const widgets = toForm();
-      fireEvent.click(screen.getByTestId('reg-submit'));
-      await waitFor(() => expect(widgets.length).toBe(2));
-      answer(widgets, 1, 'wl-token');
+      await sendIntoWaitlist(widgets);
 
       fireEvent.click(screen.getByTestId('waitlist-submit'));
       expectHeld('waitlist-submit');
@@ -340,10 +354,7 @@ describe('RegisterPage branches', () => {
     it('holds Complete registration while its request is out, and sends one', async () => {
       AuthApi.verifyEmail.mockResolvedValue({ setupToken: 'setup-tok' });
       AuthApi.setPasswordForNewUser.mockImplementation(never);
-      renderPage({ verifyToken: 'tok' });
-      const form = await screen.findByTestId('set-password-form');
-      fireEvent.change(screen.getByTestId('sp-password'), { target: { value: 'Abcdef1!' } });
-      fireEvent.change(screen.getByTestId('sp-confirm'), { target: { value: 'Abcdef1!' } });
+      const form = await fillPasswords();
 
       fireEvent.click(screen.getByTestId('sp-submit'));
       expectHeld('sp-submit');
@@ -415,9 +426,7 @@ describe('RegisterPage branches', () => {
       renderPage();
       fillForm();
       answer(widgets, 0, 'reg-token');
-      fireEvent.click(screen.getByTestId('reg-submit'));
-      await waitFor(() => expect(widgets.length).toBe(2));
-      answer(widgets, 1, 'wl-token');
+      await sendIntoWaitlist(widgets);
 
       fireEvent.click(screen.getByTestId('waitlist-submit'));
 
@@ -427,10 +436,7 @@ describe('RegisterPage branches', () => {
     it('holds both password fields while the password is being set', async () => {
       AuthApi.verifyEmail.mockResolvedValue({ setupToken: 'setup-tok' });
       AuthApi.setPasswordForNewUser.mockImplementation(never);
-      renderPage({ verifyToken: 'tok' });
-      await screen.findByTestId('set-password-form');
-      fireEvent.change(screen.getByTestId('sp-password'), { target: { value: 'Abcdef1!' } });
-      fireEvent.change(screen.getByTestId('sp-confirm'), { target: { value: 'Abcdef1!' } });
+      await fillPasswords();
 
       fireEvent.click(screen.getByTestId('sp-submit'));
 
