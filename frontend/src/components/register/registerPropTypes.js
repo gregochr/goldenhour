@@ -33,3 +33,17 @@ export const registerForm = PropTypes.shape({
   held: PropTypes.bool.isRequired,
   submit: PropTypes.func.isRequired,
 });
+
+/** What {@code useSetPassword} returns. */
+export const passwordForm = PropTypes.shape({
+  password: PropTypes.string.isRequired,
+  setPassword: PropTypes.func.isRequired,
+  confirmPassword: PropTypes.string.isRequired,
+  setConfirmPassword: PropTypes.func.isRequired,
+  checks: PropTypes.arrayOf(PropTypes.shape({
+    label: PropTypes.string.isRequired,
+    ok: PropTypes.bool.isRequired,
+  })).isRequired,
+  allPassed: PropTypes.bool.isRequired,
+  submit: PropTypes.func.isRequired,
+});
