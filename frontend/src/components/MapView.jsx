@@ -3850,7 +3850,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   // change with the viewport still must update it, or a later pan could be judged against a stale answer).
   // A LAYOUT effect, on purpose: `HeatBoundsController`'s synchronous refit fires `moveend` from a child's
   // PASSIVE effect in the same commit as a pool change (a scope switch), and layout effects all run before
-  // any passive one, so the report is judged against this commit's pools, never the previous ones.
+  // any passive one, so the report is judged against this commit's pools, never the previous ones. The report
+  // is heard at all only because `BoundsTracker`'s handlers keep one identity, so it stays subscribed.
   useLayoutEffect(() => {
     tidePoolsRef.current = { gatePool: tideGatePool, stripPool: labelSpots };
     tideRenderedSigRef.current = tideBoundsVersion > 0
