@@ -452,7 +452,8 @@ Pinned by `warningLensCascade.test.jsx`.
 **The strip.** `N places inside` is served; with a region ` · 14 in Northumberland & Tyneside` (served `placeCount`); ` · M hidden by your
 filters` counts only covered places the reader's own filters hide (star floor, drive, dark sky, Find area, subject chips), never a place held back
 for the role or not rated, and never calls those filters. Announced politely in the tab's one status region ("Showing 23 places inside the Yellow
-warning of rain"). When the warning rows' own box is not on screen the strip carries the attribution footer itself. Screen-spec section 4: the
+warning of rain"). An entry that had to step the window parks the sentence
+(`pendingTopicAnnounce`), so the row change's own clear cannot wipe it. When the warning rows' own box is not on screen the strip carries the attribution footer itself. Screen-spec section 4: the
 strip is one 36 px row added to the top-left chrome group (it displaces the label obstacle by that height and nothing else; the group's width bound
 is untouched because the row takes the warning rows' own width).
 

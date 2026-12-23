@@ -454,6 +454,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const [zoom, setZoom] = useState(9);
   // What the tab's status region says about the last toggle — see `components/map/MapStatusAndDoors.jsx`.
   const [topicAnnounce, setTopicAnnounce] = useState('');
+  /** The window row the status region was last cleared for: differs from the active row only in the changing commit. */
+  const clearedForRow = useRef(null);
   // Publishes the chrome-tl group's height on EVERY day (not only big-seas days) - §1.12.
   // The nonce is the label layers' repaint key: it moves when that published height does.
   const [chromeTlRef, chromeTlNonce] = useChromeTlHeight();
@@ -1400,10 +1402,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * the two memos below bust exactly when the date rolls and not otherwise. Three independent
    * {@code ukDateStr()} calls could not disagree WITHIN a render — but two of them sat behind memos
    * keyed on other things, so across UK midnight they could and did disagree with the third.
-   *
-   * <p>Not every date read on this tab: {@code astroConfidenceScalar} and {@code auroraConfidenceScalar} read their own
-   * {@code ukDateStr()}. They feed a haze scalar rather than deciding whether a row or a rating exists, so neither is on
-   * this rule's path — named here so the omission reads as a bound, not an oversight.
    */
   const mapTodayStr = ukDateStr();
 
@@ -1749,8 +1747,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   /** The aurora field's own confidence — the astro arm's formula, on the aurora night (plan D2). */
   const auroraConfidenceScalar = useMemo(() => {
     if (!isAuroraMode) return null;
-    return confidenceScalar(resolveConfidence(null, daysOut(nightDate, ukDateStr())));
-  }, [isAuroraMode, nightDate]);
+    return confidenceScalar(resolveConfidence(null, daysOut(nightDate, mapTodayStr)));
+  }, [isAuroraMode, nightDate, mapTodayStr]);
 
   /**
    * The astro field's own confidence — adversarial review finding (real #3). Astro carries no
@@ -1763,8 +1761,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    */
   const astroConfidenceScalar = useMemo(() => {
     if (!isAstroMode) return null;
-    return confidenceScalar(resolveConfidence(null, daysOut(nightDate, ukDateStr())));
-  }, [isAstroMode, nightDate]);
+    return confidenceScalar(resolveConfidence(null, daysOut(nightDate, mapTodayStr)));
+  }, [isAstroMode, nightDate, mapTodayStr]);
 
   /**
    * This window's kernel points, narrowed to that pool.
@@ -3055,7 +3053,10 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     setWarnFilter((cur) => (cur && cur.warningId === entry.warningId ? { ...cur, pending: false } : cur));
     fitToWarningPlaces(entry.doorNonce);
     if (lensWarning) {
-      setTopicAnnounce(lensStripModel({ warning: lensWarning, regionId: entry.regionId, applies: true }).announcement);
+      const sentence = lensStripModel({ warning: lensWarning, regionId: entry.regionId, applies: true }).announcement;
+      // An entry that stepped the window finishes in the commit whose row-change clear would wipe the sentence.
+      if (clearedForRow.current !== (activeMapEvent?.id ?? null)) pendingTopicAnnounce.current = sentence;
+      else setTopicAnnounce(sentence);
     }
   }
   // The entry: keep the window when the warning applies to it, else step to the first window it applies to (the very
@@ -3960,8 +3961,11 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   // change that ends the selection the auto-clear's sentence (set after) is the one that is spoken -
   // once, and then timed out like any other.
   /* eslint-disable react-hooks/set-state-in-effect -- one-shot reconciliations, each ending the condition that fired it */
-  useEffect(() => { setTopicAnnounce(''); }, [topicRowId]);
-  // A move of the window (the High-water jump, or its expiry): the sentence is parked in `pendingTopicAnnounce` and
+  useEffect(() => {
+    clearedForRow.current = topicRowId;
+    setTopicAnnounce('');
+  }, [topicRowId]);
+  // A move of the window (the High-water jump, its expiry, or a warning's entry step): the sentence is parked in `pendingTopicAnnounce` and
   // spoken here, once, AFTER the row-change clear above has run (declaration order).
   useEffect(() => {
     const pending = pendingTopicAnnounce.current;
@@ -5388,8 +5392,19 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    */
   function closeCallout() {
     placeOpenerRef.current = null;
+    clearSelectionKeepingFocus();
+  }
+
+  /**
+   * Focus to the selected marker, then the selection goes. A chip drawn only for being selected leaves with it, a
+   * label paint later, taking the focus to the page's body: the pane takes it back, so Escape still works.
+   */
+  function clearSelectionKeepingFocus() {
     returnFocusToSelection();
     setSelectedLocationName(null);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (document.activeElement === document.body) mapPaneRef.current?.focus({ preventScroll: true });
+    }));
   }
 
   /**
@@ -5909,9 +5924,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     if (selectedLocationName != null && arrivalOpenName.current?.name !== selectedLocationName) {
       // Escape closes the card the way its ✕ does: focus to the marker. But only when focus was inside the map pane:
       // an Escape pressed on the map view's own header (`publishEscape`) must keep the focus it has.
-      if (mapPaneRef.current?.contains(document.activeElement)) returnFocusToSelection();
       placeOpenerRef.current = null;
-      setSelectedLocationName(null);
+      if (mapPaneRef.current?.contains(document.activeElement)) clearSelectionKeepingFocus();
+      else setSelectedLocationName(null);
       return true;
     }
     // The selected hot topics are the LAST layer to go, after the callout: one press clears them all, one level.

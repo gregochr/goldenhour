@@ -353,6 +353,16 @@ describe('the door from Further ahead (planHandoff.warnFilter)', () => {
     expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/Tomorrow/);
   });
 
+  // The step changes the window row, which clears the status region in the same commit as the entry.
+  it('announces the places after stepping the window, once', async () => {
+    await renderPane(response([WIND]), { planHandoff: door({ warningId: 'wind', regionId: null }) });
+    expect(screen.getByTestId('map-status')).toHaveTextContent('Showing 2 places inside the Amber warning of wind');
+
+    await clickAct(screen.getByTestId('wf-win-prev'));
+
+    expect(screen.getByTestId('map-status')).not.toHaveTextContent('Showing 2 places');
+  });
+
   it('keeps the window when the warning already applies to it', async () => {
     await renderPane(response([RAIN]), { planHandoff: door({ warningId: 'rain', regionId: 11 }) });
     expect(covered()).toEqual(['Tarn Hows']);
