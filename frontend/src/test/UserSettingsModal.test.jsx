@@ -2792,3 +2792,52 @@ describe('UserSettingsModal — the home location, pinned before it is split', (
     expect(refreshButton()).toBeEnabled();
   });
 });
+
+describe('UserSettingsModal — what the one read on opening seeds, pinned before it moves', () => {
+  const SERVED = {
+    ...PRO_SETTINGS,
+    homeLatitude: 55.95,
+    homeLongitude: -3.19,
+    localRadiusMiles: 36,
+    marketingEmailOptIn: true,
+    driveTimesCalculatedAt: '2026-04-01T10:00:00Z',
+  };
+
+  beforeEach(() => {
+    [getSettings, lookupPostcode, saveHome, refreshDriveTimes].forEach((fn) => fn.mockReset());
+    getSettings.mockResolvedValue(SERVED);
+  });
+
+  it('seeds the field, the radius, the consent box and which home the drive times are for', async () => {
+    renderModal();
+    expect(await screen.findByTestId('settings-postcode-input')).toHaveValue('EH1 1BB');
+    expect(screen.getByTestId('settings-radius-slider')).toHaveValue('36');
+    expect(screen.getByRole('checkbox', { name: /occasional emails/i })).toBeChecked();
+    expect(screen.getByTestId('settings-refresh-drive-btn')).toBeDisabled();
+  });
+
+  it('gives the write queue the served radius, which the next home save carries', async () => {
+    lookupPostcode.mockResolvedValue(MORPETH);
+    saveHome.mockReturnValue(new Promise(() => {}));
+    renderModal();
+    fireEvent.change(await screen.findByTestId('settings-postcode-input'), { target: { value: 'NE61 1AA' } });
+    await land(() => fireEvent.click(screen.getByTestId('settings-lookup-btn')));
+
+    await land(() => fireEvent.click(screen.getByTestId('settings-save-home-btn')));
+
+    expect(saveHome).toHaveBeenCalledExactlyOnceWith('NE61 1AA', 55.17, -1.69, 36);
+  });
+
+  it('reads once per opening, through a refresh and back, and does not take the field again', async () => {
+    getSettings.mockResolvedValue({ ...SERVED, driveTimesCalculatedAt: null });
+    refreshDriveTimes.mockResolvedValue({ locationsUpdated: 1, calculatedAt: new Date().toISOString() });
+    renderModal({ focusField: 'postcode' });
+    await waitFor(() => expect(screen.getByTestId('settings-postcode-input')).toHaveFocus());
+
+    await land(() => fireEvent.click(screen.getByTestId('settings-refresh-drive-btn')));
+    await land(() => fireEvent.click(screen.getByTestId('settings-refresh-dismiss')));
+
+    expect(screen.getByTestId('settings-drive-calc-time')).toHaveFocus();
+    expect(getSettings).toHaveBeenCalledTimes(1);
+  });
+});
