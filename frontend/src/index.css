@@ -9508,7 +9508,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 }
 .wf-place-when {
   font-variant-numeric: tabular-nums;
-  font-size: var(--side-val);
+  font-size: var(--side-val, var(--fs-meta));
   color: var(--color-ink-2);
 }
 .wf-place-kind[data-kind="aurora"] {

@@ -93,7 +93,8 @@ export default function PlaceWindowRow({ cells, onPick, fallbackRef }) {
     const scroller = scrollerRef.current;
     const cell = scroller?.querySelector('[aria-current="true"]');
     // The row's own scroll only: `scrollIntoView` would move the card and the page too.
-    if (cell) scroller.scrollLeft = cell.offsetLeft - (scroller.clientWidth - cell.offsetWidth) / 2;
+    // The window before stays whole on the left, so only the far end of the row is ever cut.
+    if (cell) scroller.scrollLeft = (cell.previousElementSibling ?? cell).offsetLeft;
   }, [currentId, cells.length]);
 
   const pick = (cell) => {
