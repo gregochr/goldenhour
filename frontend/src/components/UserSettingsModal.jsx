@@ -1,32 +1,19 @@
 import {
-  useState, useEffect, useCallback, useRef,
+  useState,
 } from 'react';
 import PropTypes from 'prop-types';
 import Modal from './shared/Modal';
 import useBackLayer from '../hooks/useBackLayer.js';
-import SubRegionSettingsSection from './subregions/SubRegionSettingsSection.jsx';
-import {
-  getSettings,
-} from '../api/settingsApi';
 import { useIsMobile } from '../hooks/useIsMobile.js';
-import useHomeWrites from '../hooks/useHomeWrites.js';
 import { useGuide } from '../context/GuideContext.jsx';
-import DangerZoneSection from './settings/DangerZoneSection.jsx';
-import DriveTimesSection from './settings/DriveTimesSection.jsx';
-import EmailsSection from './settings/EmailsSection.jsx';
-import HomeLocationSection from './settings/HomeLocationSection.jsx';
-import LocalRadiusControl from './settings/LocalRadiusControl.jsx';
-import ProfileSection from './settings/ProfileSection.jsx';
+import SettingsBody from './settings/SettingsBody.jsx';
 import SettingsHeader from './settings/SettingsHeader.jsx';
 import { RefreshResult, RefreshSpinner } from './settings/RefreshViews.jsx';
 import useAccountDeletion from '../hooks/useAccountDeletion.js';
-import useDriveTimeRefresh from '../hooks/useDriveTimeRefresh.js';
 import useFocusLanding from '../hooks/useFocusLanding.js';
-import useHomeLocation from '../hooks/useHomeLocation.js';
-import useLocalRadius, { DEFAULT_RADIUS_MILES } from '../hooks/useLocalRadius.js';
+import useHomeRecord from '../hooks/useHomeRecord.js';
 import useMinuteClock from '../hooks/useMinuteClock.js';
 import useMarketingConsent, { useMarketingRefocus } from '../hooks/useMarketingConsent.js';
-import AppearanceSetting from './AppearanceSetting.jsx';
 
 /**
  * Settings modal — user profile, home postcode, and drive time management.
@@ -36,7 +23,6 @@ export default function UserSettingsModal({
   focusField = null, restoreFocusFallback = null,
   onSignOut = undefined, onSubRegionsSaved = undefined,
 }) {
-  const [settings, setSettings] = useState(null);
   // True while a sub-region dialog (the phone picker sheet, or the save confirmation) is over this one:
   // `Modal`'s `stacked` then makes this layer inert so only one dialog is ever THE modal.
   const [subRegionsStacked, setSubRegionsStacked] = useState(false);
@@ -44,85 +30,25 @@ export default function UserSettingsModal({
   const { openGuide, guideModal } = useGuide();
   const stacked = subRegionsStacked || guideModal;
   const isMobile = useIsMobile();
-  // The read on opening starts through the newest callback without the read re-running when the
-  // callback's identity changes — it is made once, from a mount effect.
-  const startSettingsReadRef = useRef(startSettingsRead);
-  useEffect(() => { startSettingsReadRef.current = startSettingsRead; }, [startSettingsRead]);
-  const [loading, setLoading] = useState(true);
-  const homeWrites = useHomeWrites(DEFAULT_RADIUS_MILES);
-  // Marketing-email consent. Seeded ONLY from the settings read below, never from `AuthContext`.
+  // Marketing-email consent. Seeded ONLY from the settings read, never from `AuthContext`.
+  const marketing = useMarketingConsent();
   const {
-    marketingOptIn, setMarketingOptIn, marketingSaving, marketingSaved, marketingError, marketingErrorId,
-    marketingBoxRef, marketingRefocusRef, marketingSavingRef, handleMarketingChange,
-  } = useMarketingConsent();
+    setMarketingOptIn, marketingSaving, marketingBoxRef, marketingRefocusRef, marketingSavingRef,
+  } = marketing;
   // Where focus goes when a step of this dialog removes the control the reader pressed.
   const { viewRef, setFocusRequest } = useFocusLanding();
   // Deleting the account. Its state lives here, above the views that replace the body.
   const deletion = useAccountDeletion({ setFocusRequest, onSignOut });
   const { deleting } = deletion;
-  // Drive times. Above the radius and the home save, which both forget which home the times are for.
-  const drive = useDriveTimeRefresh({
-    setFocusRequest, settings, setSettings, onDriveTimesRefreshed, onDriveTimesRecalculated,
+  // The one server record of the reader's home, and everything that reads or writes it.
+  const record = useHomeRecord({
+    setFocusRequest, marketingSavingRef, setMarketingOptIn, startSettingsRead, onDriveTimesRefreshed,
+    onDriveTimesRecalculated, onHomeSaved, focusField,
   });
   const {
-    refreshing, refreshResult, setDriveTimesPostcode, refreshStatusRef, refreshDismissRef,
-    refreshResultId, dismissRefreshResult,
-  } = drive;
-  // The local radius. It reads and writes the served settings, and its save can find the drive times gone.
-  const {
-    radius, setRadius, radiusSaving, radiusError, setRadiusError, handleRadiusCommit,
-  } = useLocalRadius({
-    settings, setSettings, homeWrites, setDriveTimesPostcode,
-  });
-  // The home postcode. After the radius and drive times, whose state a home save writes.
-  const home = useHomeLocation({
-    homeWrites, setSettings, setRadiusError, setDriveTimesPostcode, setFocusRequest, onHomeSaved,
-  });
-  const { postcodeRef, setPostcode } = home;
-  const fetchSettings = useCallback(async () => {
-    // Numbered by the page as it is ASKED, so an answer that lands after a newer one — this
-    // dialog closed before it answered, then reopened and saved in — is dropped there.
-    const report = startSettingsReadRef.current?.();
-    try {
-      const data = await getSettings();
-      setSettings(data);
-      if (!marketingSavingRef.current) setMarketingOptIn(data.marketingEmailOptIn === true);
-      if (data.homePostcode) setPostcode(data.homePostcode);
-      setRadius(data.localRadiusMiles ?? DEFAULT_RADIUS_MILES);
-      // The hook keeps what the SERVER holds apart from the slider's display fallback. Without that the first
-      // postcode save wrote 22 into the column V136 deliberately leaves NULL, converting "never chosen" into
-      // "chose 22" and overriding the server-side default for a user who never touched the slider.
-      homeWrites.load(data);
-      if (data.driveTimesCalculatedAt && data.homePostcode) {
-        setDriveTimesPostcode(data.homePostcode);
-      }
-      // A fresh read of the server, and how a home or its drive times changed elsewhere reach the
-      // page. Nothing in THIS opening of the dialog can be saved until it has landed — the form is
-      // not drawn before — but a save from an earlier opening can be, which is why it is numbered.
-      report?.(data);
-    } catch {
-      // Settings fetch failed — modal will show skeleton state
-    } finally {
-      setLoading(false);
-    }
-  }, [homeWrites, marketingSavingRef, setMarketingOptIn, setRadius, setDriveTimesPostcode, setPostcode]);
-
-  // Land on the field the caller opened the dialog for. The map's "centre on home" control, with
-  // no postcode saved, is a signpost — it exists to say where the missing setting is — so it must
-  // put the cursor there rather than leave the reader to find it among four sections.
-  useEffect(() => {
-    if (loading || focusField !== 'postcode') return;
-    postcodeRef.current?.focus();
-    postcodeRef.current?.select();
-  }, [loading, focusField, postcodeRef]);
-
+    refreshing, refreshResult, refreshStatusRef, refreshDismissRef, refreshResultId, dismissRefreshResult,
+  } = record.drive;
   const now = useMinuteClock();
-
-  useEffect(() => {
-    (async () => {
-      await fetchSettings();
-    })();
-  }, [fetchSettings]);
 
   useMarketingRefocus(marketingSaving, marketingRefocusRef, marketingBoxRef);
 
@@ -143,9 +69,6 @@ export default function UserSettingsModal({
    * `back` because each view hands `Modal` a different `onClose`.
    */
   useBackLayer({ open: true, onBack: onClose, mode: refreshing || deleting ? 'block' : 'close' });
-
-  const hasHome = settings?.homePostcode != null;
-  const isPro = settings?.role === 'ADMIN' || settings?.role === 'PRO_USER';
 
   // ⚠️ The three views below share ONE `Modal` (same type, same place in the tree — the dialog
   // root keeps its identity, which is right), so without a `key` on each view's first element React
@@ -195,90 +118,6 @@ export default function UserSettingsModal({
     );
   }
 
-  // The body is ALWAYS wrapped in the same div: a phone rotated to landscape crosses 639px, and
-  // swapping a Fragment for a div at that moment would remount everything inside (the sub-region
-  // section would refetch, lose its draft and reopen its picker). On a phone the div is the scroller;
-  // elsewhere `contents` removes its box, so the layout is the one it always was.
-  const body = (
-    <>
-      {/* Appearance is the device's own choice: no request, so it sits OUTSIDE the settings fetch's loading and
-          failed branches and works when the fetch fails (Fell F4b). */}
-      <AppearanceSetting />
-      {loading ? (
-        <p className="text-sm text-ink-3 py-4">Loading…</p>
-      ) : settings ? (
-        <div className="flex flex-col gap-5">
-          {/* Profile */}
-          <ProfileSection settings={settings} />
-
-          {/* Home location — deliberately ungated.
-
-              The postcode used to sit behind the same Pro gate as the drive times it feeds, on the
-              reasoning that it exists FOR those drive times. It no longer does: the masthead's
-              light rule is drawn from this postcode too, and its empty state nudges the reader
-              here to set one. A nudge that lands on a control the reader cannot operate is a dead
-              end, and it would leave the band permanently dim for exactly the accounts the nudge
-              is written for. So the split moved one level down — light times free, drive times and
-              the local radius Pro — and it is enforced on those two controls individually.
-
-              Nothing was unlocked on the backend by this: `UserSettingsController` has only ever
-              carried `@PreAuthorize("isAuthenticated()")`, so `PUT /home` was already open to any
-              account. The gate was frontend-only. */}
-          <HomeLocationSection settings={settings} hasHome={hasHome} isPro={isPro} home={home}>
-            <LocalRadiusControl
-              isPro={isPro}
-              hasHome={Boolean(settings?.homePostcode)}
-              radius={radius}
-              saving={radiusSaving}
-              failed={radiusError}
-              setRadius={setRadius}
-              onCommit={handleRadiusCommit}
-              saveOnLeave={homeWrites.saveRadiusOnLeave}
-            />
-          </HomeLocationSection>
-
-          {/* Your sub-regions — drawn only when the server says enforcement is on (it renders nothing
-              otherwise, for every role), so with the flag off Settings is exactly what it was. */}
-          <SubRegionSettingsSection
-            userRole={settings.role}
-            autoOpen={focusField === 'subRegions'}
-            onStackedChange={setSubRegionsStacked}
-            onSaved={onSubRegionsSaved}
-          />
-
-          {/* Drive Times */}
-          <DriveTimesSection
-            drive={drive}
-            isPro={isPro}
-            hasHome={hasHome}
-            calculatedAt={settings.driveTimesCalculatedAt}
-            now={now}
-          />
-
-          {/* Emails — every role. */}
-          <EmailsSection
-            boxRef={marketingBoxRef}
-            checked={marketingOptIn}
-            saving={marketingSaving}
-            saved={marketingSaved}
-            failed={marketingError}
-            errorId={marketingErrorId}
-            onChange={handleMarketingChange}
-          />
-          {!isPro && (
-            <p className="text-center text-ink-2 text-ctl">
-              Your postcode sets your light times. Pro accounts also get drive times from home.
-            </p>
-          )}
-
-          <DangerZoneSection deletion={deletion} />
-        </div>
-      ) : (
-        <p className="text-sm text-danger py-4">Failed to load settings.</p>
-      )}
-    </>
-  );
-
   return (
     <Modal
       label="Settings"
@@ -307,11 +146,23 @@ export default function UserSettingsModal({
         onClose={closeUnlessDeleting}
       />
 
+      {/* The body is ALWAYS wrapped in the same div: a phone rotated to landscape crosses 639px, and swapping a
+          Fragment for a div at that moment would remount everything inside (the sub-region section would
+          refetch, lose its draft and reopen its picker). On a phone the div is the scroller; elsewhere
+          `contents` removes its box, so the layout is the one it always was. */}
       <div
         className={isMobile ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain' : 'contents'}
         data-testid="settings-body"
       >
-        {body}
+        <SettingsBody
+          record={record}
+          marketing={marketing}
+          deletion={deletion}
+          now={now}
+          focusField={focusField}
+          onStackedChange={setSubRegionsStacked}
+          onSubRegionsSaved={onSubRegionsSaved}
+        />
       </div>
     </Modal>
   );
