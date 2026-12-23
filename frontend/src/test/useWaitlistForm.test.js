@@ -61,6 +61,8 @@ describe('useWaitlistForm', () => {
   it.each([
     [{ response: { data: { error: 'Not just now.' } } }, 'Not just now.'],
     [new Error('network'), 'Something went wrong. Please try again.'],
+    [{ response: {} }, 'Something went wrong. Please try again.'],
+    [undefined, 'Something went wrong. Please try again.'],
   ])('on a failure shows the sentence and asks for a new challenge (%#)', async (failure, sentence) => {
     submitWaitlist.mockRejectedValue(failure);
     const props = page();

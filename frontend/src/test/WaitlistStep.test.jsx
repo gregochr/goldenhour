@@ -34,6 +34,7 @@ describe('WaitlistStep', () => {
     draw(list);
 
     expect(screen.getByLabelText('Email')).toHaveValue('a@b.co');
+    expect(screen.getByTestId('waitlist-submit')).not.toHaveAttribute('aria-disabled');
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'c@d.co' } });
     fireEvent.click(screen.getByRole('button', { name: 'Notify me' }));
 
