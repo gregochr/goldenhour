@@ -4,7 +4,6 @@ import useHomeLocation from '../hooks/useHomeLocation.js';
 import { lookupPostcode, reverseLookupPostcode } from '../api/settingsApi';
 
 vi.mock('../api/settingsApi', () => ({ lookupPostcode: vi.fn(), reverseLookupPostcode: vi.fn() }));
-vi.mock('../api/settingsApi.js', () => ({ lookupPostcode: vi.fn(), reverseLookupPostcode: vi.fn() }));
 
 const FOUND = { postcode: 'NE61 1AA', placeName: 'Morpeth', latitude: 55.17, longitude: -1.69 };
 
@@ -107,7 +106,9 @@ describe('useHomeLocation', () => {
   });
 
   it('keeps the drive times of an answer that still carries their stamp, with no one to tell', async () => {
-    const view = draw({ updated: { driveTimesCalculatedAt: 'stamp' }, onHomeSaved: undefined });
+    const view = draw({
+      updated: { homePostcode: 'NE61 1AA', driveTimesCalculatedAt: 'stamp' }, onHomeSaved: undefined,
+    });
     await lookUp(view.result);
     await run(() => view.result.current.handleSave());
     expect(view.setDriveTimesPostcode).not.toHaveBeenCalled();
@@ -120,6 +121,15 @@ describe('useHomeLocation', () => {
     await lookUp(view.result);
     await run(() => view.result.current.handleSave());
     expect(view.result.current).toMatchObject({ failedSave: FOUND, lookupResult: FOUND, saving: false });
+    expect(view.setRadiusError).not.toHaveBeenCalled();
+    expect(view.setFocusRequest).not.toHaveBeenCalled();
+  });
+
+  it('keeps the place name the save itself answers with', async () => {
+    const view = draw({ updated: { homePostcode: 'NE61 1AA', homePlaceName: 'Served' } });
+    await lookUp(view.result);
+    await run(() => view.result.current.handleSave());
+    expect(view.setSettings).toHaveBeenCalledExactlyOnceWith({ homePostcode: 'NE61 1AA', homePlaceName: 'Served' });
   });
 
   it('saves nothing with nothing found', async () => {
@@ -128,7 +138,7 @@ describe('useHomeLocation', () => {
     expect(view.homeWrites.saveNewHome).not.toHaveBeenCalled();
   });
 
-  it('lands a located postcode in the field, and shows a location failure over a typed one', async () => {
+  it('lands a located postcode in the field, and shows a location failure, keeping the last result', async () => {
     Object.defineProperty(navigator, 'geolocation', {
       configurable: true,
       value: { getCurrentPosition: (ok) => ok({ coords: { latitude: 1, longitude: 2 } }) },

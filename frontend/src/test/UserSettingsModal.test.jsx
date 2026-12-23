@@ -2629,7 +2629,7 @@ describe('UserSettingsModal — the "last calculated" label moves on while the d
   });
 });
 
-describe('UserSettingsModal — the home location, pinned before it is split', () => {
+describe('UserSettingsModal — the home location', () => {
   const NO_HOME = {
     ...PRO_SETTINGS, homePostcode: null, homeLatitude: null, homeLongitude: null, homePlaceName: null,
   };
@@ -2652,6 +2652,19 @@ describe('UserSettingsModal — the home location, pinned before it is split', (
   const lookUp = () => land(() => fireEvent.click(screen.getByTestId('settings-lookup-btn')));
   const save = () => land(() => fireEvent.click(screen.getByTestId('settings-save-home-btn')));
   const refreshButton = () => screen.getByTestId('settings-refresh-drive-btn');
+
+  it('saves the postcode found, not one typed over it since', async () => {
+    saveHome.mockReturnValue(new Promise(() => {}));
+    await open();
+    type('NE61 1AA');
+    await lookUp();
+    type('EH1');
+
+    await save();
+
+    expect(saveHome.mock.lastCall.slice(0, 3)).toEqual(['NE61 1AA', MORPETH.latitude, MORPETH.longitude]);
+    expect(screen.getByTestId('settings-postcode-input')).toHaveValue('EH1');
+  });
 
   it('names a home by its postcode when neither the save nor the lookup gave a place', async () => {
     const onHomeSaved = vi.fn();

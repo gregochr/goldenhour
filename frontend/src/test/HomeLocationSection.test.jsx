@@ -51,7 +51,7 @@ describe('HomeLocationSection', () => {
     expect(screen.queryByTestId('settings-lookup-result')).not.toBeInTheDocument();
   });
 
-  it('falls back to the postcode, and draws no line with no home', () => {
+  it('falls back to the postcode for a home with no place name', () => {
     draw({}, { settings: { homePostcode: 'EH1 1BB' } });
     expect(screen.getByTestId('settings-home-current')).toHaveTextContent('EH1 1BB');
   });
@@ -79,7 +79,7 @@ describe('HomeLocationSection', () => {
     expect(button).toHaveAttribute('aria-disabled', 'true');
   });
 
-  it('marks the field invalid for a typed error and only describes it for a location error', () => {
+  it('marks the field invalid and describes it for a typed error', () => {
     draw({ lookupError: 'Invalid postcode', shownError: 'Invalid postcode' });
     expect(field()).toHaveAttribute('aria-invalid', 'true');
     expect(field()).toHaveClass('field-error');
@@ -99,7 +99,7 @@ describe('HomeLocationSection', () => {
     expect(screen.getByTestId('settings-lookup-result')).toHaveTextContent('Morpeth55.1667, -1.6900');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(home.handleSave).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('alert')).toHaveTextContent('Couldn’t save. Try again.'.replace('’', "'"));
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't save. Try again.");
   });
 
   it('keeps an older failure off another result, and says Saving… without disabling', () => {

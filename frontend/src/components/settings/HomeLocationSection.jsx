@@ -22,7 +22,7 @@ export default function HomeLocationSection({
       <h3 id="settings-home-heading" className="text-xs font-semibold text-ink-3 mb-2">Home location</h3>
       <div>
         {hasHome && !lookupResult && (
-          // Focusable only by the save that draws it (see `handleSave`), never by Tab.
+          // Focusable only by the save that draws it (see `useHomeLocation`'s `handleSave`), never by Tab.
           <p
             ref={homeLineRef}
             tabIndex={-1}
