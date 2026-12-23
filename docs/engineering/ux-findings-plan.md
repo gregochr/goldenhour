@@ -179,5 +179,9 @@ digest wording, and any prompt change.
   alone, and a slot missing wind.
 - **Docs:** `map-tab.md` (the best-bet section, the List), `plan-tab.md` (the sheet's facts), `screen-spec.md` where it
   describes them.
+- **Built in PR 4a (2026-12-23): F5, F6, F8. F7 follows as PR 4b and is untouched.**
+  - **F5 (reproduced in Chrome 159 at 768 and 1280):** cards 78px with 104px of content, 9 of them spilling over another card; fixed with `grid-auto-rows: max-content` (then 115px, no spill). On a phone the list is in a bottom sheet that scrolls as a whole, so the fault does not occur there.
+  - **F6:** as above. A blank own summary was already nulled by `buildScoreIndex`, so the section and the reason button agree without new code; tests pin it. The location sheet (`locationSheet.js`) already prints one of the two, so it needed no change.
+  - **F8 (measured, differs from the plan):** in Chrome the icons did not leave their cell or the menu. They touched (no gap, the big-seas wave against the tide emoji), and the score column moved by up to 58px between rows, because each row is its own grid. The clipping the owner saw was not reproduced. Fix: one box per icon (1.4em, 2px apart) and one topics-column width per list (the widest row's count, at most seven). The menu is 504px at every width it is drawn (640px and up; a phone has no dropdown), so no cap was needed.
 - **Not in PR 4:** why the region text said "unsuitable" of a region whose places mostly rate 4 stars. The gloss prompt
   already says to let the ratings stand, so that is a prompt question with its own review.
