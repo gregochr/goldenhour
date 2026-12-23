@@ -175,3 +175,13 @@ describe('AppScreen', () => {
     expect(Array.from(container.children, (el) => el.tagName)).toEqual(['DIV', 'MAIN']);
   });
 });
+
+describe('AppScreen — the light it hands the provider', () => {
+  it.each([true, false])('passes the home light and whether it is still loading (%s)', (pending) => {
+    const light = { sunrise: '05:30' };
+    mount({ todaysLight: light, todaysLightPending: pending });
+
+    expect(g.provider.homeLight).toBe(light);
+    expect(g.provider.homeLightPending).toBe(pending);
+  });
+});

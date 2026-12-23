@@ -7,7 +7,7 @@ import { AuroraViewlineProvider } from './context/AuroraViewlineContext.jsx';
 import { useForecasts } from './hooks/useForecasts.js';
 import { HealthStatusProvider, useHealthIsDown } from './context/HealthStatusContext.jsx';
 import useAfterFirstPaint from './hooks/useAfterFirstPaint.js';
-import useTodaysLight from './hooks/useTodaysLight.js';
+import { useTodaysLightState } from './hooks/useTodaysLight.js';
 import useReaderSettings from './hooks/useReaderSettings.js';
 import { usePostcodePrompt } from './hooks/usePostcodePrompt.js';
 import { useSettingsDialog } from './hooks/useSettingsDialog.js';
@@ -242,7 +242,7 @@ function AppInner() {
    * home counter alone — a drive-time recalculation cannot change the light — so saving a postcode
    * lights the rule without a reload.
    */
-  const todaysLight = useTodaysLight(homeSettingsVersion);
+  const { light: todaysLight, pending: todaysLightPending } = useTodaysLightState(homeSettingsVersion);
 
   const dateDomain = useMapDateDomain({ locations, rewind, role, streamsReady });
   const {
@@ -293,6 +293,7 @@ function AppInner() {
           session={{ isAdmin, role, isDown, logout, rewind }}
           sessionSlotRef={sessionSlotRef}
           todaysLight={todaysLight}
+          todaysLightPending={todaysLightPending}
           loadMapRoute={loadMapRoute}
         />
       </PlanErrorBoundary>

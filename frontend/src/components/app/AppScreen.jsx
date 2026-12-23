@@ -45,8 +45,10 @@ ServedDatesReporter.propTypes = {
  *        {@code react-hooks/refs}
  * @returns {React.ReactElement} the provider and what it wraps
  */
-export default function AppScreen({ sessionSlotRef, ...groups }) {
-  const { bridge, settings, reader, dateDomain, bannerDoors, session } = groups;
+export default function AppScreen({ sessionSlotRef, todaysLightPending = false, ...groups }) {
+  const {
+    bridge, settings, reader, dateDomain, bannerDoors, session, todaysLight,
+  } = groups;
   const { mapViewOpen } = bridge;
   const { subRegionsVersion, openSubRegionsSettings } = settings;
   const { homePlace, comingUpLastSeenDate, setComingUpLastSeenDate, homeSettingsVersion, driveTimesVersion } = reader;
@@ -67,6 +69,8 @@ export default function AppScreen({ sessionSlotRef, ...groups }) {
       comingUpLastSeenDate={comingUpLastSeenDate}
       setComingUpLastSeenAt={setComingUpLastSeenDate}
       locations={visibleLocations}
+      homeLight={todaysLight}
+      homeLightPending={todaysLightPending}
     >
       <ServedDatesReporter onChange={setServedDates} />
       <div>
@@ -98,6 +102,7 @@ AppScreen.propTypes = {
   // Every group goes on to AppMain; the ones named again below carry what is read HERE.
   ...AppMain.propTypes,
   sessionSlotRef: PropTypes.shape({ current: PropTypes.instanceOf(Element) }).isRequired,
+  todaysLightPending: PropTypes.bool,
   bridge: PropTypes.shape({ mapViewOpen: PropTypes.bool.isRequired }).isRequired,
   settings: PropTypes.shape({
     subRegionsVersion: PropTypes.number.isRequired,

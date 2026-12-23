@@ -971,3 +971,26 @@ describe('WindowControl — the day-dot jump flash (collapse-and-topic-pips-plan
   });
 });
 
+
+describe('WindowControl — the held time (ux-findings-plan.md F1)', () => {
+  const waiting = EVENTS.map((event) => (event.kind === 'solar' ? { ...event, time: '', timePending: true } : event));
+
+  it('holds the time\'s space on the pill and on each waiting row, hidden from the name', () => {
+    renderControl({ events: waiting });
+    const pill = screen.getByTestId('wf-win-pill');
+    expect(within(pill).getByTestId('wf-clock-held')).toHaveClass('wf-win-time', 'invisible');
+    expect(pill).not.toHaveAccessibleName(expect.stringContaining('00:00'));
+
+    fireEvent.click(pill);
+    const rows = screen.getAllByTestId('wf-win-row');
+    expect(within(rows[0]).getByTestId('wf-clock-held')).toHaveClass('wf-win-row-time');
+    expect(within(rows[2]).queryByTestId('wf-clock-held')).toBeNull();
+    expect(rows[0]).not.toHaveAccessibleName(expect.stringContaining('00:00'));
+  });
+
+  it('holds nothing for a row that has no time and is waiting for none', () => {
+    renderControl({ events: EVENTS.map((event) => ({ ...event, time: '' })) });
+    fireEvent.click(screen.getByTestId('wf-win-pill'));
+    expect(screen.queryByTestId('wf-clock-held')).toBeNull();
+  });
+});

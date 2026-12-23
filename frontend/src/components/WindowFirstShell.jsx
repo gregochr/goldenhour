@@ -4,7 +4,6 @@ import React, {
 import BrandLockup from './shared/BrandLockup.jsx';
 import MastheadToday from './MastheadToday.jsx';
 import { MastheadFind, MastheadFindField } from './MastheadFind.jsx';
-import useTodaysLight from '../hooks/useTodaysLight.js';
 import MastheadMenu from './MastheadMenu.jsx';
 import OperationsScreen from './OperationsScreen.jsx';
 import { useIsMobile } from '../hooks/useIsMobile.js';
@@ -219,7 +218,7 @@ const WRAP_MAX_WIDTH = '1080px';
  *        whole subtree would take the cog and Sign out with it — leaving a user staring at a
  *        greyed page with no route anywhere, at exactly the moment they most need one.
  * @param {object|null} [props.light] today's light at the reader's home, for the masthead's sunrise and
- *        sunset (the shell fetches the AWAY light itself) and the heat strip's gone note. Resolved by {@code App}, not here, so the shell stays a render layer and every test
+ *        sunset (the AWAY light comes from the briefing provider) and the heat strip's gone note. Resolved by {@code App}, not here, so the shell stays a render layer and every test
  *        can put the band in any of its three states. {@code undefined} is "not yet answered" and
  *        {@code null} is "answered, no home saved" — see {@link MastheadToday}.
  * @param {function} [props.onSetPostcode] opens settings on the home-postcode field, for the
@@ -244,7 +243,7 @@ export default function WindowFirstShell({
   const {
     heatStripCards, heatPointSets, heatUnratedSets, heatStoodSets, heatGroundSets,
     heatSpots, reachById,
-    windowCards, paneItems, loading, briefing, evaluationScores, scoresLoaded,
+    windowCards, paneItems, loading, briefing, evaluationScores, scoresLoaded, awayLight,
     scoreRows, todayStr, reachLens, ratingLens, homePlace,
     origin, setOrigin, regions, effectiveReachById, reachMeasured,
     comingUpLastSeenDate, setComingUpLastSeenAt, isPro, scoresLocked, picksLocked,
@@ -286,9 +285,6 @@ export default function WindowFirstShell({
   // The phone lens's two popovers (Fell F5d): `'drive'`, `'rating'` or null, one open at a time. The same shape: shell
   // state, cleared in `closeShellLayers`, no history entry, no `useBackLayer`.
   const [lensPopover, setLensPopover] = useState(null);
-  // The AWAY light (Fell F5c, review H1). `light` is HOME's and also feeds the heat strip's "Sunrise · gone" note, which
-  // stays home-only; the header shows this one while away. Nothing is requested while at home.
-  const awayLight = useTodaysLight(0, origin?.id ?? null, { enabled: Boolean(origin) });
   /**
    * Whether Ask PhotoCast's sheet is open (plan §2.6: whether Ask is OPEN is SHELL state).
    *

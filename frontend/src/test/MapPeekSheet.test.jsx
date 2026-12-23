@@ -757,6 +757,12 @@ describe('MapPeekWindowsSection — the EARLIER group', () => {
     expect(screen.queryByTestId('wf-map-peek-sub')).not.toBeInTheDocument();
   });
 
+  it('holds the time\'s space on a waiting row, past or ahead, hidden from its name', () => {
+    renderSection({ rows: ROWS.map((r) => ({ ...r, time: '', timePending: true })) });
+    expect(screen.getAllByTestId('wf-clock-held')).toHaveLength(ROWS.length);
+    screen.getAllByTestId('wf-clock-held').forEach((held) => expect(held).toHaveAttribute('aria-hidden', 'true'));
+  });
+
   it('sub-heads each past day and puts PAST where a verdict would be, sunrise first', () => {
     renderSection();
     expect(screen.getAllByTestId('wf-map-peek-sub').map((el) => el.textContent)).toEqual(['Yesterday', 'Today']);

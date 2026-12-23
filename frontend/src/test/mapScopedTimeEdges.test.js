@@ -15,7 +15,8 @@ const loc = (id, name, sunset) => ({
   forecastsByDate: new Map([[DATE, { sunset: { solarEventTime: sunset } }]]),
 });
 const sunsetRow = (over = {}) => ({
-  id: `solar:${DATE}:SUNSET`, kind: 'solar', date: DATE, eventType: 'SUNSET', time: '18:09', ...over,
+  id: `solar:${DATE}:SUNSET`, kind: 'solar', date: DATE, eventType: 'SUNSET', time: '18:09',
+  served: false, past: true, ...over,
 });
 /** Echoes the raw instant, so which of two equal instants was kept shows in the printed time. */
 const echo = (raw) => raw;

@@ -86,7 +86,8 @@ const PEEK_PILL_CLEARANCE = 64;
  *   `MapView.handleSelectAskPick`, docs/engineering/phone-pick-callout-plan.md; this layer only reports
  *   the press.) A spot is a pick by carrying {@code askPick}; without this prop a pick chip falls back
  *   to {@code onSelect}
- * @param {string}   [props.eventLabel] the active EV row's label+time, for the hover tooltip's
+ * @param {string|function} [props.eventLabel] the active EV row's label+time (or a function of the hovered spot
+ *   giving it, while a place is selected), for the hover tooltip's
  *   "event" line (e.g. "Sunset · Tonight 19:58")
  * @param {number}   [props.bottomInset] the height in px of a surface standing over the frame's bottom
  *   edge that is NOT in the DOM list above — the phone's peek sheet, while an answer's picks are on the
@@ -353,7 +354,7 @@ MapLabels.propTypes = {
   selectedName: PropTypes.string,
   onSelect: PropTypes.func,
   onSelectAskPick: PropTypes.func,
-  eventLabel: PropTypes.string,
+  eventLabel: PropTypes.oneOfType([PropTypes.string, PropTypes.func]),
   bottomInset: PropTypes.number,
   chromeKey: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
 };

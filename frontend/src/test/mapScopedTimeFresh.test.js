@@ -22,7 +22,7 @@ const place = {
   }]]),
 };
 const row = (eventType, time) => ({
-  id: `solar:${DATE}:${eventType}`, kind: 'solar', date: DATE, eventType, time,
+  id: `solar:${DATE}:${eventType}`, kind: 'solar', date: DATE, eventType, time, served: false, past: true,
 });
 
 describe('withScopedSolarTimes: the slot a window reads', () => {

@@ -7,6 +7,7 @@ import { verdictScopeShort, verdictScopeSpoken, verdictScopeText } from '../../u
 import TopicIcon from './TopicIcon.jsx';
 import VerdictWord from '../shared/VerdictWord.jsx';
 import { drawsBigSeas, kindClass, kindText, rowTopicIcons, scoreCellKind } from './windowControlModel.js';
+import RowClock from './RowClock.jsx';
 import {
   MedallionPropTypes, VerdictLinePropTypes, VerdictScopedSubPropTypes, VerdictCellPropTypes,
   StepTickPropTypes, KindChipPropTypes, WindowRowMainPropTypes, WindowRowScorePropTypes, RatedCellPropTypes,
@@ -209,7 +210,7 @@ function WindowRowMain({ row }) {
       <b>{row.dayLabel ?? row.label}</b>
       {' '}
       <span className="wf-win-row-sub">
-        {row.time && <span className="wf-win-row-time">{row.time}</span>}
+        <RowClock time={row.time} pending={row.timePending} className="wf-win-row-time" />
         {' '}
         {/* Inside the label cell rather than as a fifth grid child: the row's
             `grid-template-columns` is a fixed four, and a conditional fifth child would leave the
@@ -337,7 +338,7 @@ function PastWindowRow({
       <span className="wf-win-row-main">
         <b className="wf-win-row-pasttime">
           <span className="sr-only">{`${row.dayLabel ?? row.label} `}</span>
-          {row.time}
+          <RowClock time={row.time} pending={row.timePending} />
         </b>
       </span>
       <span className="wf-win-row-score">
