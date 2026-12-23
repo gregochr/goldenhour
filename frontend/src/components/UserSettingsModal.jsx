@@ -368,6 +368,7 @@ export default function UserSettingsModal({
     setRadiusError(false);
     try {
       const updated = await write.done;
+      if (!updated) return;
       // Merge rather than replace: saveHome's response carries no resolved place name (it does
       // not geocode), so assigning it wholesale blanked the "Durham, County Durham" line the
       // user was looking at.

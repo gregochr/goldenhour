@@ -60,7 +60,8 @@ export default function useHomeWrites(defaultRadius) {
 
   /**
    * Saves a radius against the stored home. Null when there is nothing to send; otherwise `done`, the server's
-   * answer, and `isLatest`, false once a newer radius has been chosen (this answer must not move the slider).
+   * answer (null if a newer radius overtook it
+   * before its turn), and `isLatest`, false once a newer radius has been chosen (this answer must not move the slider).
    */
   const saveRadius = useCallback((next) => {
     // One gesture can end twice (touchend, then mouseup), and a press that moved nothing chose nothing.
@@ -71,6 +72,8 @@ export default function useHomeWrites(defaultRadius) {
     const seq = latest.current;
     const isLatest = () => seq === latest.current;
     const done = inOrder(async () => {
+      // A newer radius is waiting behind this one: several quick presses end in one save, not one each.
+      if (!isLatest()) return null;
       const { postcode, latitude, longitude } = home.current;
       try {
         const updated = await saveHome(postcode, latitude, longitude, next);

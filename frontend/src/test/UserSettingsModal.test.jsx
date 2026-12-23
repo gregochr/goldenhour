@@ -2304,3 +2304,59 @@ describe('UserSettingsModal — a radius left without releasing the key', () => 
     expect(saveHome).not.toHaveBeenCalled();
   });
 });
+
+describe('UserSettingsModal — radius choices that overtake one another', () => {
+  const choose = (value) => land(() => {
+    fireEvent.change(screen.getByTestId('settings-radius-slider'), { target: { value } });
+    fireEvent.mouseUp(screen.getByTestId('settings-radius-slider'));
+  });
+  /** 30 sent and unanswered, with 40 waiting behind it. */
+  const thirtyOutFortyWaiting = async () => {
+    getSettings.mockReset().mockResolvedValue(HOMED);
+    lookupPostcode.mockReset().mockResolvedValue(MORPETH);
+    const first = deferred();
+    const second = deferred();
+    saveHome.mockReset().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+      .mockResolvedValue({ ...HOMED, localRadiusMiles: 40 });
+    renderModal();
+    await screen.findByTestId('settings-radius-slider');
+    await choose('30');
+    await choose('40');
+    return { first, second };
+  };
+  const thirty = { ...HOMED, localRadiusMiles: 30 };
+
+  it('sends only the newest of the radii that waited', async () => {
+    const { first } = await thirtyOutFortyWaiting();
+    await choose('44');
+    await choose('46');
+
+    await land(() => first.resolve(thirty));
+
+    expect(saveHome.mock.calls.map((c) => c[3])).toEqual([30, 46]);
+  });
+
+  it('says nothing of an older save that failed while a newer one is still to go', async () => {
+    const { first } = await thirtyOutFortyWaiting();
+
+    await land(() => first.reject(new Error('down')));
+
+    expect(screen.queryByTestId('settings-radius-error')).toBeNull();
+    await choose('40');
+    expect(saveHome).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the newer choice for the next home save when an older save answers', async () => {
+    const { first, second } = await thirtyOutFortyWaiting();
+    await land(() => first.resolve(thirty));
+    await choose('40');
+    expect(saveHome).toHaveBeenCalledTimes(2);
+    fireEvent.change(screen.getByTestId('settings-postcode-input'), { target: { value: 'NE61 1AA' } });
+    await land(() => fireEvent.click(screen.getByTestId('settings-lookup-btn')));
+    await land(() => fireEvent.click(screen.getByTestId('settings-save-home-btn')));
+
+    await land(() => second.reject(new Error('down')));
+
+    expect(saveHome).toHaveBeenLastCalledWith('NE61 1AA', 55.17, -1.69, 40);
+  });
+});
