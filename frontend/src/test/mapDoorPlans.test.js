@@ -4,9 +4,10 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import {
-  bestBetArrival, doorFocusNames, doorLensPlan, doorLensScope, doorPlaceFraming, findPickLocation, findPickRelaxation,
+  bestBetArrival, doorFocusNames, doorOpensPlace, doorLensPlan, doorLensScope, doorPlaceFraming, findPickLocation, findPickRelaxation,
   selectionAfterDoorLens, topicDoorStep, warnFitFrame, warnFitPool,
 } from '../utils/mapDoorPlans.js';
+import { windowKey } from '../utils/windowKeys.js';
 
 // ── The door's lens ───────────────────────────────────────────────────────────────────────────────────────────
 
@@ -730,5 +731,32 @@ describe('bestBetArrival', () => {
     ['no card for the window', { windowCardsByKey: new Map() }],
   ])('waits for the door\'s own window and card: %s', (_name, over) => {
     expect(arrive(over)).toMatchObject({ wait: true, name: null });
+  });
+});
+
+describe('doorOpensPlace', () => {
+  const door = { date: '2026-10-22', eventType: 'SUNSET' };
+  const locations = [{ id: 1, name: 'Bamburgh' }, { id: 2, name: 'Shut', enabled: false }];
+  const cards = (pick) => new Map([[windowKey(door.date, door.eventType), { pick }]]);
+  const opens = (over, pick = { locationId: 1 }, selectedName = null) => doorOpensPlace(
+    { ...door, ...over }, { windowCardsByKey: cards(pick), locations, selectedName },
+  );
+
+  it('is true for a plain door whose card picks an enabled place', () => {
+    expect(opens({})).toBe(true);
+  });
+
+  it('is false for a plain door with no pick, or a pick that is not enabled', () => {
+    expect(opens({}, null)).toBe(false);
+    expect(opens({}, { locationId: 2 })).toBe(false);
+  });
+
+  it('is false while a place is already selected: no best bet opens over it', () => {
+    expect(opens({}, { locationId: 1 }, 'Bamburgh')).toBe(false);
+  });
+
+  it('is false for a door with a subject of its own, its own place included', () => {
+    expect(opens({ region: 'The Lakes' })).toBe(false);
+    expect(opens({ locationName: 'Bamburgh' })).toBe(false);
   });
 });
