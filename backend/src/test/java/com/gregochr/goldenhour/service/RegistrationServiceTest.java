@@ -770,4 +770,12 @@ class RegistrationServiceTest {
                 .passwordChangeRequired(false)
                 .build();
     }
+
+    @Test
+    @DisplayName("a verified-email result prints without its setup token")
+    void verifiedEmail_toString_redactsTheSetupToken() {
+        assertThat(new RegistrationService.VerifiedEmail(7L, "raw-setup-secret", "newbie").toString())
+                .doesNotContain("raw-setup-secret")
+                .isEqualTo("VerifiedEmail[userId=7, username=newbie, setupToken=<redacted>]");
+    }
 }

@@ -384,6 +384,8 @@ describe('RegisterPage branches', () => {
       expect(form).toContainElement(field);
       expect(field).toHaveValue('newuser');
       expect(field).toHaveAttribute('autocomplete', 'username');
+      expect(field).toHaveAttribute('name', 'username');
+      expect(field).toHaveClass('sr-only');
       expect(field).toHaveAttribute('tabindex', '-1');
       expect(field).toHaveAttribute('aria-hidden', 'true');
       expect(field).toHaveAttribute('readonly');

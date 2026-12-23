@@ -94,6 +94,11 @@ public class RegistrationService {
      *                   account row is gone
      */
     public record VerifiedEmail(Long userId, String setupToken, String username) {
+        /** Keeps the raw setup token out of a log line or an assertion failure message. */
+        @Override
+        public String toString() {
+            return "VerifiedEmail[userId=" + userId + ", username=" + username + ", setupToken=<redacted>]";
+        }
     }
 
     /**
@@ -230,7 +235,7 @@ public class RegistrationService {
 
         LOG.info("Email verified: userId={}", token.getUserId());
         // Read only after this call has won the single-use rotation, so the name goes to no one but the holder
-        // of the mailed link, once.
+        // of the mailed link, once. Same transaction: if this read throws, the rotation rolls back and the link works.
         String username = userRepository.findById(token.getUserId()).map(AppUserEntity::getUsername).orElse(null);
         return new VerifiedEmail(token.getUserId(), setupToken, username);
     }
