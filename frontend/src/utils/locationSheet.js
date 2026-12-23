@@ -305,12 +305,9 @@ export function buildSlotIndex(days) {
         displayVerdict: typeof slot.displayVerdict === 'string' && slot.displayVerdict !== ''
           ? slot.displayVerdict
           : null,
-        // The served sky and the weather numbers behind the place panel's bars (sky-symbols-plan.md, SK2). The wire
+        // The served sky and the weather numbers behind the place card's conditions box (sky-symbols-plan.md, SK2). The wire
         // names, each `?? null`: a slot with no weather draws no symbol and never a 0 bar.
         sky: slot.sky ?? null,
-        lowCloudPercent: slot.lowCloudPercent ?? null,
-        midCloudPercent: slot.midCloudPercent ?? null,
-        highCloudPercent: slot.highCloudPercent ?? null,
         precipitationMm: slot.precipitationMm ?? null,
         temperatureCelsius: slot.temperatureCelsius ?? null,
         apparentTemperatureCelsius: slot.apparentTemperatureCelsius ?? null,
@@ -321,6 +318,19 @@ export function buildSlotIndex(days) {
         precipitationProbabilityPercent: slot.precipitationProbabilityPercent ?? null,
       },
     })));
+}
+
+/**
+ * The tide fields that need more than the water: the Pro tide score (0-100) and, off the window's slot, its combined
+ * rating and sky score, which the place card's breakdown checks against the printed star. A window the honesty filter
+ * blanked has no slot, so both read as none.
+ */
+function ratedTideFields(fact, slot) {
+  return {
+    tideMatch: fact.tideMatch ?? null,
+    slotRating: slot?.claudeRating ?? null,
+    skyRating: slot?.skyRating ?? null,
+  };
 }
 
 /**
@@ -377,7 +387,7 @@ export function buildSlotIndex(days) {
  * @param {Array} days {@code briefing.days}
  * @returns {{byId: Map<string, object>, byName: Map<string, object>}} the two indexes, each valued
  *          {@code {aligned, state, onTheLight, phrase, level, direction, height, shortfall,
- *          fitPhrase, skyRating}} — {@code state} is the served {@code tideState}
+ *          fitPhrase, tideMatch, slotRating, skyRating}} — {@code state} is the served {@code tideState}
  *          (HIGH/MID/LOW), so a reader can ask WHICH want an alignment satisfied, not only that
  *          one did
  */
@@ -417,9 +427,7 @@ export function buildTideAlignmentIndex(days) {
             height: fact.tideHeight ?? null,
             shortfall: fact.tideShortfall ?? null,
             fitPhrase: fact.tideFitPhrase ?? null,
-            // The evaluation-side field lives on the window's slot, not the fact: a window the
-            // honesty filter blanked has no slot, so it defaults to "no sky rating".
-            skyRating: slot?.skyRating ?? null,
+            ...ratedTideFields(fact, slot),
           },
         };
       });
@@ -567,6 +575,9 @@ export function buildScoreIndex(scoreRows) {
         summary,
         fierySky,
         goldenHour,
+        // The place card's stamp (one-place-card-plan.md §5): when this score was made and by which model.
+        evaluatedAt: isoOrNull(row.evaluatedAt),
+        evaluationModel: typeof row.evaluationModel === 'string' ? row.evaluationModel : null,
         goldenHourStart: isoOrNull(row.goldenHourStart),
         goldenHourEnd: isoOrNull(row.goldenHourEnd),
         blueHourStart: isoOrNull(row.blueHourStart),

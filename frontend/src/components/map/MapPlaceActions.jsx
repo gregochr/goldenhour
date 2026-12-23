@@ -34,57 +34,16 @@ GoLink.propTypes = {
   }).isRequired,
 };
 
-/** The secondary action: "Zoom to it" on a past window, "Show in This week" on a live one. */
-function SecondaryAction({
-  zoom, inPlan, onZoom, onOpenInPlan,
-}) {
+/** "Zoom to it" on a past window. */
+function ZoomAction({ onZoom }) {
   return (
-    <>
-      {zoom && (
-        <button
-          type="button"
-          className="wf-btn wf-btn--secondary"
-          data-testid="map-callout-zoom"
-          onClick={onZoom}
-        >
-          Zoom to it
-        </button>
-      )}
-      {/* Withheld on a PAST window (outcome-rating-plan.md section 4 #14): the location sheet this opens is built from
-          the briefing's windows, which never hold a past one. */}
-      {inPlan && (
-        <button
-          type="button"
-          className="wf-btn wf-btn--quiet wf-place-secondary"
-          data-testid="map-callout-open-in-plan"
-          aria-haspopup="dialog"
-          onClick={(press) => onOpenInPlan(press.currentTarget)}
-        >
-          Show in This week
-        </button>
-      )}
-    </>
+    <button type="button" className="wf-btn wf-btn--secondary" data-testid="map-callout-zoom" onClick={onZoom}>
+      Zoom to it
+    </button>
   );
 }
 
-SecondaryAction.propTypes = {
-  zoom: PropTypes.bool.isRequired,
-  inPlan: PropTypes.bool.isRequired,
-  onZoom: PropTypes.func.isRequired,
-  onOpenInPlan: PropTypes.func.isRequired,
-};
-
-/**
- * Which actions a part of the row draws: the phone sheet splits it, the primary (the go link, or a past window's "Zoom to
- * it") standing in the first view and "Show in This week" in the full one.
- */
-function actionsShown(past, part) {
-  return {
-    go: !past && part !== 'secondary',
-    zoom: past && part !== 'secondary',
-    inPlan: !past && part !== 'primary',
-  };
-}
+ZoomAction.propTypes = { onZoom: PropTypes.func.isRequired };
 
 /** The Lite viewline offer above the panel's actions, when there is one to make. */
 function ViewlineOffer({ offer }) {
@@ -99,22 +58,16 @@ ViewlineOffer.propTypes = {
   }),
 };
 
-/** The go link's facts when the part draws it, else null. */
-function goIf(wanted, facts) {
-  return wanted ? placeGo(facts) : null;
-}
-
 /**
- * The place card's actions, shared by the docked panel and the phone card (Fell F5g, `screen-spec.md` C4).
+ * The place card's one action, shared by the docked panel and the phone card (Fell F5g, `screen-spec.md` C4).
  *
- * <p>A LIVE window has one primary {@code go} action, "Leave by 06:13" with its drive and arrival under it, or
+ * <p>A LIVE window has the primary {@code go} action, "Leave by 06:13" with its drive and arrival under it, or
  * "Directions" when there is no leave-by to give (no measured drive, a night, a Lite reader). It is a link to a maps
- * page carrying only coordinates ({@link placeGo}), opening a new tab, and "Show in This week" stays under it as a
- * filled secondary. A PAST window has neither: its trip is not one to make, so "Zoom to it" stands alone (and a live
- * window has no "Zoom to it": the go action takes the map to the place).
+ * page carrying only coordinates ({@link placeGo}), opening a new tab. A PAST window has no trip to make, so
+ * "Zoom to it" stands in its place (and a live window has no "Zoom to it": the go action takes the map to the place).
  *
- * <p>On the panel the Lite viewline offer sits above the actions, in the reader's eye line rather than in the map's
- * corner ({@code viewlineUpsell}); the phone keeps it in its corner.
+ * <p>On the panel the Lite viewline offer sits above the action ({@code viewlineUpsell}); the phone keeps it in its
+ * corner.
  *
  * @param {object} props
  * @param {object} props.location the selected place
@@ -126,30 +79,21 @@ function goIf(wanted, facts) {
  * @param {string} props.className the row's layout class
  * @param {?string} [props.testId] the row's test id
  * @param {function(): void} props.onZoom flies the map to the place (the past window's one action)
- * @param {function(HTMLElement): void} props.onOpenInPlan opens the place's four days; takes the pressed button
  * @param {?{show: boolean, onDismiss: function(): void, mapPaneRef: object}} [props.viewlineUpsell] the Lite offer
- * @param {'all'|'primary'|'secondary'} [props.part] which actions: the go link (or "Zoom to it") alone, "Show in
- *        This week" alone, or both (the panel)
  */
 export default function MapPlaceActions({
-  location, event = null, scoreIndex = null, driveMinutes = null, distanceMiles = null, driveTo = null, className, testId = undefined,
-  onZoom, onOpenInPlan, viewlineUpsell = null, part = 'all',
+  location, event = null, scoreIndex = null, driveMinutes = null, distanceMiles = null, driveTo = null, className,
+  testId = undefined, onZoom, viewlineUpsell = null,
 }) {
-  const shown = actionsShown(Boolean(event?.past), part);
-  if (!shown.go && !shown.zoom && !shown.inPlan) return null;
-  const go = goIf(shown.go, {
+  const past = Boolean(event?.past);
+  const go = past ? null : placeGo({
     location, event, scoreIndex, driveMinutes, driveTo, distanceMiles,
   });
   return (
     <div className={className} data-testid={testId}>
       <ViewlineOffer offer={viewlineUpsell} />
       {go && <GoLink go={go} />}
-      <SecondaryAction
-        zoom={shown.zoom}
-        inPlan={shown.inPlan}
-        onZoom={onZoom}
-        onOpenInPlan={onOpenInPlan}
-      />
+      {past && <ZoomAction onZoom={onZoom} />}
     </div>
   );
 }
@@ -171,11 +115,9 @@ MapPlaceActions.propTypes = {
   className: PropTypes.string.isRequired,
   testId: PropTypes.string,
   onZoom: PropTypes.func.isRequired,
-  onOpenInPlan: PropTypes.func.isRequired,
   viewlineUpsell: PropTypes.shape({
     show: PropTypes.bool,
     onDismiss: PropTypes.func,
     mapPaneRef: PropTypes.shape({ current: PropTypes.any }),
   }),
-  part: PropTypes.oneOf(['all', 'primary', 'secondary']),
 };

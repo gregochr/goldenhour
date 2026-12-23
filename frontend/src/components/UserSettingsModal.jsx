@@ -9,17 +9,21 @@ import PasswordInput from './auth/PasswordInput.jsx';
 import { deleteAccount } from '../api/accountApi.js';
 import { updateMarketingEmailOptIn } from '../api/authApi';
 import {
-  getSettings, lookupPostcode, saveHome, refreshDriveTimes,
+  getSettings, lookupPostcode, refreshDriveTimes,
 } from '../api/settingsApi';
 import { formatRelativeAge } from '../utils/relativeTime.js';
 import { apiErrorMessage } from '../utils/apiError.js';
 import { BUSY_BUTTON, BUSY_BUTTON_DANGER } from '../utils/busyButton.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import useGeolocationPostcode from '../hooks/useGeolocationPostcode.js';
+import useHomeWrites from '../hooks/useHomeWrites.js';
 import { useGuide } from '../context/GuideContext.jsx';
 import { GuideWhy } from './guide/GuideLink.jsx';
 import CloseButton from './shared/CloseButton.jsx';
 import AppearanceSetting from './AppearanceSetting.jsx';
+
+/** The keys that move a range slider. Releasing any other (Tab, Escape, a modifier) is not a choice. */
+const SLIDER_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']);
 
 const ROLE_LABELS = {
   ADMIN: { text: 'Admin', cls: 'bg-danger/15 border-danger/50 text-danger-2' },
@@ -107,7 +111,7 @@ export default function UserSettingsModal({
   const [radius, setRadius] = useState(null);
   const [radiusSaving, setRadiusSaving] = useState(false);
   const [radiusError, setRadiusError] = useState(false);
-  const [radiusChosen, setRadiusChosen] = useState(false);
+  const homeWrites = useHomeWrites(DEFAULT_RADIUS_MILES);
   // Marketing-email consent (UK GDPR Art 7(3): withdrawing must be as easy as giving). Seeded ONLY
   // from the server's settings payload, never from `AuthContext`, whose copy defaults to true when
   // unknown. A missing field is "not consented".
@@ -133,6 +137,8 @@ export default function UserSettingsModal({
   // A newer typed lookup supersedes a location request still out: that result is then dropped.
   const lookupSeq = useRef(0);
   const [saving, setSaving] = useState(false);
+  // The lookup result whose save failed: the message belongs under that postcode and no other.
+  const [failedSave, setFailedSave] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshResult, setRefreshResult] = useState(null);
   const [refreshError, setRefreshError] = useState(null);
@@ -223,11 +229,10 @@ export default function UserSettingsModal({
       if (!marketingSavingRef.current) setMarketingOptIn(data.marketingEmailOptIn === true);
       if (data.homePostcode) setPostcode(data.homePostcode);
       setRadius(data.localRadiusMiles ?? DEFAULT_RADIUS_MILES);
-      // Whether the value came from the SERVER or is just the slider's display fallback. Without
-      // this the first postcode save wrote 22 into the column V136 deliberately leaves NULL,
-      // converting "never chosen" into "chose 22" and overriding the server-side default for a
-      // user who never touched the slider.
-      setRadiusChosen(data.localRadiusMiles != null);
+      // The hook keeps what the SERVER holds apart from the slider's display fallback. Without that the first
+      // postcode save wrote 22 into the column V136 deliberately leaves NULL, converting "never chosen" into
+      // "chose 22" and overriding the server-side default for a user who never touched the slider.
+      homeWrites.load(data);
       if (data.driveTimesCalculatedAt && data.homePostcode) {
         setDriveTimesPostcode(data.homePostcode);
       }
@@ -240,7 +245,7 @@ export default function UserSettingsModal({
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [homeWrites]);
 
   // Land on the field the caller opened the dialog for. The map's "centre on home" control, with
   // no postcode saved, is a signpost — it exists to say where the missing setting is — so it must
@@ -317,16 +322,19 @@ export default function UserSettingsModal({
     // about to land on.
     lookupSeq.current += 1;
     setSaving(true);
+    setFailedSave(null);
     try {
-      // null when the user has never chosen one, so the column stays NULL and the server keeps
-      // deciding what the default means.
-      const updated = await saveHome(lookupResult.postcode, lookupResult.latitude,
-        lookupResult.longitude, radiusChosen ? radius : null);
+      const updated = await homeWrites.saveNewHome(lookupResult);
+      // The newest chosen radius went with it, so an earlier failure to save one is settled.
+      setRadiusError(false);
       // The save does not geocode, so its response names no place; the lookup it saved does, from
       // the same postcodes.io answer the settings read would give.
       const saved = { ...updated, homePlaceName: updated?.homePlaceName ?? lookupResult.placeName ?? null };
       setSettings(saved);
       setLookupResult(null);
+      // No stamp means the server holds no drive times for this home (a move discards them), whatever was
+      // measured for this postcode before: forget it, so that Refresh is offered.
+      if (!updated?.driveTimesCalculatedAt) setDriveTimesPostcode(null);
       // Reported from here, not from the close: this continuation runs even if the dialog was
       // closed while the save was in flight, so a save that lands late still reaches the page.
       onHomeSaved?.(saved);
@@ -335,7 +343,8 @@ export default function UserSettingsModal({
       // be drawn from what the server sent back.
       setFocusRequest([homeLineRef, postcodeRef]);
     } catch {
-      // Save failed — leave lookup result visible for retry
+      // The lookup result stays, so that Save can be pressed again.
+      setFailedSave(lookupResult);
     } finally {
       setSaving(false);
     }
@@ -346,30 +355,35 @@ export default function UserSettingsModal({
    *
    * Requires a saved home, because the radius is measured FROM it — the field is disabled without
    * one. Sends the stored postcode back unchanged rather than inventing a radius-only endpoint:
-   * the two settings belong to the same record and the same screen.
+   * the two settings belong to the same record and the same screen — and so the two writes take
+   * turns (`useHomeWrites`).
    */
-  const handleRadiusCommit = async (next) => {
+  const handleRadiusCommit = async (next, save = homeWrites.saveRadius) => {
     if (!settings?.homePostcode || settings.homeLatitude == null) return;
     // Moving the slider IS choosing.
-    setRadiusChosen(true);
+    const write = save(next);
+    if (!write) return;
     setRadiusSaving(true);
     setRadiusError(false);
     try {
-      const updated = await saveHome(settings.homePostcode, settings.homeLatitude,
-        settings.homeLongitude, next);
+      const updated = await write.done;
+      if (!updated) return;
       // Merge rather than replace: saveHome's response carries no resolved place name (it does
       // not geocode), so assigning it wholesale blanked the "Durham, County Durham" line the
       // user was looking at.
       setSettings((prev) => ({ ...prev, ...updated, homePlaceName: updated?.homePlaceName
-        ?? prev?.homePlaceName }));
+        ?? prev?.homePlaceName, driveTimesCalculatedAt: updated?.driveTimesCalculatedAt ?? null }));
+      // As after a home save: a radius save finds the drive times cleared when the home moved elsewhere, or when
+      // an earlier save's answer was lost.
+      if (!updated?.driveTimesCalculatedAt) setDriveTimesPostcode(null);
       // Trust the server's echo over the local value — it clamps to 10-50.
-      if (updated?.localRadiusMiles != null) setRadius(updated.localRadiusMiles);
+      if (write.isLatest() && updated?.localRadiusMiles != null) setRadius(updated.localRadiusMiles);
     } catch {
       // Surfaced, not swallowed. A silent failure left the slider showing a value that was never
       // persisted, so the setting looked applied and the panel disagreed with it.
-      setRadiusError(true);
+      if (write.isLatest()) setRadiusError(true);
     } finally {
-      setRadiusSaving(false);
+      if (write.isLatest()) setRadiusSaving(false);
     }
   };
 
@@ -766,6 +780,11 @@ export default function UserSettingsModal({
                   </button>
                 </div>
               )}
+              {lookupResult && failedSave === lookupResult && (
+                <p className="text-sm text-danger mt-1" role="alert" data-testid="settings-save-home-error">
+                  Couldn&apos;t save. Try again.
+                </p>
+              )}
 
               {/* Local radius — directly beneath the postcode it is measured from, and still Pro.
                   Nothing on the page reads it now: the map's ⌂ used to frame this radius, until
@@ -819,7 +838,8 @@ export default function UserSettingsModal({
                     // a PUT per stop would hammer the endpoint for one decision.
                     onMouseUp={(e) => handleRadiusCommit(Number(e.target.value))}
                     onTouchEnd={(e) => handleRadiusCommit(Number(e.target.value))}
-                    onKeyUp={(e) => handleRadiusCommit(Number(e.target.value))}
+                    onBlur={(e) => handleRadiusCommit(Number(e.target.value), homeWrites.saveRadiusOnLeave)}
+                    onKeyUp={(e) => { if (SLIDER_KEYS.has(e.key)) void handleRadiusCommit(Number(e.target.value)); }}
                     className="flex-1"
                     data-testid="settings-radius-slider"
                   />
@@ -904,6 +924,8 @@ export default function UserSettingsModal({
                 </p>
               )}
             </div>
+            {/* Outside the greyed wrapper, which is pointer-events-none. */}
+            {!isPro && <GuideWhy section="settingsDrive" testId="guide-why-drive" />}
           </section>
 
           {/* Emails — every role, no Pro pill: consent is not a feature. The wording is the
@@ -943,8 +965,6 @@ export default function UserSettingsModal({
                 </p>
               )}
             </div>
-            {/* Outside the greyed wrapper, which is pointer-events-none. */}
-            {!isPro && <GuideWhy section="settingsDrive" testId="guide-why-drive" />}
           </section>
           {!isPro && (
             <p className="text-center text-ink-2 text-ctl">

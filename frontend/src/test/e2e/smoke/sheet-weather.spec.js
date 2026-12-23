@@ -3,7 +3,7 @@ import {
 } from './fixture.js';
 
 /**
- * The map panel and the four-day sheet print the same temperature and wind for one place and window
+ * The map card and the location sheet print the same temperature and wind for one place and window
  * (ux-findings-plan.md F7). The panel reads the briefing slot; the sheet used to read the forecast row, which keeps its
  * nightly fetch's weather, so the two could print different figures. The responses are shaped here so that they DO
  * differ: every slot gets its own temperature and wind, and every forecast row gets another pair.
@@ -23,7 +23,7 @@ async function shape(route, edit) {
 const ROW_TEMPERATURE = 7.2;
 const ROW_WIND = 4.12;
 
-test('the map panel and the four-day sheet print the same temperature and wind', async ({ page }) => {
+test('the map card and the location sheet print the same temperature and wind', async ({ page }) => {
   test.setTimeout(60_000);
   await page.route(/\/api\/briefing(\?.*)?$/, (route) => shape(route, (json) => {
     let window = 0;
@@ -55,12 +55,17 @@ test('the map panel and the four-day sheet print the same temperature and wind',
   await openMapView(page);
   await visibleChips(page).first().click();
 
-  const facts = page.getByTestId('map-sky-facts');
+  const facts = page.getByTestId('map-callout-weather');
   await expect(facts).toBeVisible();
-  const [, temperature, wind] = /(-?\d+°C) · (\d+(?:\.\d)? mph)/.exec(await facts.textContent());
+  const [, temperature, wind] = /(-?\d+°C).*? (\d+(?:\.\d)? mph)/.exec(await facts.textContent());
   expect(temperature, 'the panel reads the slot').not.toBe(`${Math.round(ROW_TEMPERATURE)}°C`);
 
-  await page.getByTestId('map-callout-reason').click();
+  // The sheet for the same place and window, over the map by the region panel.
+  const name = await page.getByTestId('map-callout-head').locator('b').first().textContent();
+  await page.getByTestId('wf-win-pill').click();
+  await page.getByTestId('wf-win-more').click();
+  await page.getByTestId('wf-win-panel-row').first().click();
+  await page.getByTestId('wf-reg-panel-row').filter({ hasText: name }).first().click();
   const sheet = page.getByTestId('location-sheet');
   await expect(sheet).toBeVisible();
   const open = sheet.locator('[data-testid="location-sheet-row"]', {

@@ -100,8 +100,7 @@ const SLOTS = buildSlotIndex(DAYS);
 
 /** What a slot with no weather indexes as: every figure null, so the place panel never draws a 0 bar. */
 const NO_WEATHER = {
-  sky: null, lowCloudPercent: null, midCloudPercent: null, highCloudPercent: null,
-  precipitationMm: null, precipitationProbabilityPercent: null,
+  sky: null, precipitationMm: null, precipitationProbabilityPercent: null,
   temperatureCelsius: null, apparentTemperatureCelsius: null,
   windSpeedMs: null, windDirectionDegrees: null,
 };
@@ -133,7 +132,7 @@ describe('buildSlotIndex', () => {
       }],
     }]);
     expect(lookupForWindow(idx, 7, 'Bamburgh', '2026-08-14', 'SUNRISE')).toMatchObject({
-      sky: 'CLEAR', lowCloudPercent: 4, midCloudPercent: 0, highCloudPercent: 8, precipitationMm: 0.2,
+      sky: 'CLEAR', precipitationMm: 0.2,
       temperatureCelsius: 2.5, windSpeedMs: 3.1,
     });
     expect(lookupForWindow(idx, 8, 'Seahouses', '2026-08-14', 'SUNRISE')).toMatchObject(NO_WEATHER);
@@ -314,6 +313,8 @@ describe('buildTideAlignmentIndex', () => {
       height: '3.9 m',
       shortfall: null,
       fitPhrase: 'high water, falling · HW 19:52 · 36m before sunset · 3.9 m',
+      tideMatch: null,
+      slotRating: null,
       skyRating: null,
     });
   });
@@ -388,6 +389,8 @@ describe('buildTideAlignmentIndex', () => {
       height: null,
       shortfall: null,
       fitPhrase: null,
+      tideMatch: null,
+      slotRating: null,
       skyRating: null,
     });
   });
@@ -649,7 +652,7 @@ describe('buildScoreIndex', () => {
     ]);
     expect(lookupForWindow(idx, 7, 'Bamburgh', '2026-08-14', 'SUNSET'))
       .toEqual({
-        rating: 5, displayVerdict: null, summary: 'Here.', fierySky: null, goldenHour: null,
+        rating: 5, displayVerdict: null, summary: 'Here.', fierySky: null, goldenHour: null, evaluatedAt: null, evaluationModel: null,
         goldenHourStart: null, goldenHourEnd: null, blueHourStart: null, blueHourEnd: null,
       });
   });

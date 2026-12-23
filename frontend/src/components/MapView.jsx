@@ -2107,6 +2107,19 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   ]);
 
   /**
+   * One place's rating for a SOLAR row other than the one on screen (the place card's window row): the same accessor,
+   * asked about that row, so a cell can never disagree with the headline a step later.
+   */
+  const getRowRating = useCallback((loc, row) => ratingForLocation({
+    loc,
+    eventType: row.eventType,
+    date: row.date,
+    briefingScoreIndex,
+    solarWindowOnScreen: () => true,
+    activeWindowPast: Boolean(row.past),
+  }), [briefingScoreIndex]);
+
+  /**
    * Whether {@link getRatingForLocation}'s own request has actually answered for the window on
    * screen — what decides whether the callout's null rating reads "Not scored yet" or, until then,
    * "Loading…" (`MapCallout`'s `ratingKnown`; after a failure, {@link ratingRetrying}'s wording
@@ -5267,13 +5280,13 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * old {@code DateStrip}'s entire job) must not silently clear a star floor or the stand-down/
    * unknown toggles the reader only just set.
    */
-  function selectEvRow(row) {
+  function selectEvRow(row, options) {
     // The reader's own press: it overtakes any Ask choice made before it.
     mapScreen?.overtakeAsk?.();
-    applyEvRow(row);
+    applyEvRow(row, options);
   }
   /** {@link selectEvRow} without the press: the older day's landing. */
-  function applyEvRow(row) {
+  function applyEvRow(row, { keepFilters = false } = {}) {
     // ⚠️ No reset when EITHER side is the daylight High-water row (hot-topics-by-day-plan §3 M3), in either
     // direction. Stepping sunrise -> HW -> sunset must not wipe the reader's saved star floor, and comparing
     // against "the last solar type" does not work: after sunrise -> HW the HW -> sunset step would compare
@@ -5291,7 +5304,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     spendTopicDoor();
     setUserHasOverriddenEvent(true);
     setEventType(row.eventType);
-    if (typeChanged) {
+    // The place card's own window row keeps the reader's saved star floor and toggles (one-place-card-plan.md §5):
+    // stepping one place's windows is not a change of what the map is looking for.
+    if (typeChanged && !keepFilters) {
       filters.resetMinStars();
       setShowUnrated(false);
       filters.resetShowStandDown();
@@ -6168,7 +6183,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
                 mapPaneRef,
               },
               getTideOnLightForLocation,
-              mapTideIndex,
               getEclipseForLocation,
               scoreIndex,
               slotIndex,
@@ -6194,7 +6208,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               bigSeasSelection,
               topicMarks: selectedPlaceMarks,
               selectEvRow,
-              handleOpenLocationSheet,
+              ratingFor: getRowRating,
               stackNode,
               panelPickNav,
               backToAsk,

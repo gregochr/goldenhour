@@ -73,8 +73,7 @@ describe('buildSlotIndex', () => {
     expect([...idx.byId.keys()]).toEqual([`2|${TAIL}`]);
     expect(idx.byId.get(`2|${TAIL}`)).toEqual({
       eventTime: '2026-08-19T19:41:00', confidence: null, displayVerdict: null,
-      sky: null, lowCloudPercent: null, midCloudPercent: null, highCloudPercent: null,
-      precipitationMm: null, precipitationProbabilityPercent: null,
+      sky: null, precipitationMm: null, precipitationProbabilityPercent: null,
       temperatureCelsius: null, apparentTemperatureCelsius: null,
       windSpeedMs: null, windDirectionDegrees: null,
     });

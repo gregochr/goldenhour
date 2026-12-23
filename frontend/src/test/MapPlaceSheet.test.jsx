@@ -206,7 +206,9 @@ describe('the two views', () => {
   it('moves focus from inside the rest to the grabber when it collapses', async () => {
     await mount();
     fireEvent.click(more());
-    screen.getByTestId('map-callout-reason').focus();
+    const inRest = screen.getByTestId('map-callout-reason');
+    inRest.tabIndex = -1;
+    inRest.focus();
     fireEvent.click(grabber());
     expect(grabber()).toHaveFocus();
   });
@@ -331,6 +333,61 @@ describe('the marker stays above the sheet', () => {
     await act(async () => { resizeCallbacks.forEach((c) => c.run()); });
     expect(currentMap.pans).toHaveLength(1);
     expect(onSheetHeight).toHaveBeenLastCalledWith(385);
+  });
+
+  /** A map whose frame the test can shorten, with Leaflet's cached size and its refresh. */
+  function shortenableMap(y) {
+    const frame = { dom: SIZE.y, cached: SIZE.y, y };
+    Object.defineProperty(currentMap.container, 'offsetHeight', { get: () => frame.dom, configurable: true });
+    currentMap.getSize = () => ({ x: SIZE.x, y: frame.cached });
+    currentMap.invalidateSize = vi.fn(() => { frame.cached = frame.dom; });
+    currentMap.latLngToContainerPoint = () => ({ x: 130, y: frame.y });
+    return frame;
+  }
+  const resized = () => act(async () => { resizeCallbacks.forEach((c) => c.run()); });
+
+  it('pans when the map shortens and the sheet grows in one commit', async () => {
+    // y = 290 is clear of 74 + 300 on a 700px frame (limit 300), and under 74 + 316 on a 665px one (249).
+    const frame = shortenableMap(290);
+    await mount();
+    frame.dom = 665;
+    sheetHeight = 316;
+    await resized();
+    expect(currentMap.invalidateSize).toHaveBeenCalledWith({ animate: false });
+    expect(currentMap.pans).toHaveLength(1);
+  });
+
+  it('pans when only the map shortens over a place that was clear', async () => {
+    const frame = shortenableMap(290);
+    await mount();
+    frame.dom = 620;
+    await resized();
+    expect(currentMap.pans).toHaveLength(1);
+  });
+
+  it.each([
+    ['behind the sheet', 500],
+    ['off the top of the frame and back under it', 650],
+  ])('leaves alone a place the reader had panned %s', async (_, y) => {
+    const frame = shortenableMap(200);
+    await mount();
+    frame.y = y;
+    await act(async () => { currentMap.fire('moveend'); });
+    frame.dom = 665;
+    sheetHeight = 316;
+    await resized();
+    expect(currentMap.pans).toHaveLength(0);
+  });
+
+  it('pans for a place the reader moved into the clear and the sheet then covers', async () => {
+    const frame = shortenableMap(600);
+    await mount();
+    expect(currentMap.pans).toHaveLength(1);
+    frame.y = 290;
+    await act(async () => { currentMap.fire('moveend'); });
+    sheetHeight = 385;
+    await resized();
+    expect(currentMap.pans).toHaveLength(2);
   });
 
   it('ignores the full view\'s height, so the door fits keep the first view\'s', async () => {
