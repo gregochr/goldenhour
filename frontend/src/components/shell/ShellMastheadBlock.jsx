@@ -17,7 +17,7 @@ export default function ShellMastheadBlock({ isMobile, map, layers, stackedOverL
   } = p;
   const { mapOpen } = view;
   const { askFields } = askUi;
-  const { awayLight, homePlace, setOrigin } = data;
+  const { awayLight, homePlace, setOrigin, origin } = data;
   const { guideScreenPage, toggleGuide, guideDockShown } = entry;
   return (
     <>

@@ -17,7 +17,7 @@ export default function ShellMapLayer({ screen, sheets, askModel, rest, p }) {
   const { searchSeed } = layers;
   const { askSheetShown, handleMapRoute, dockEdge } = entry;
   const { openFind } = map;
-  const { homePlace, setOrigin } = data;
+  const { homePlace, setOrigin, origin } = data;
   const { askFields } = askUi;
   const { mapPane } = p;
   return (

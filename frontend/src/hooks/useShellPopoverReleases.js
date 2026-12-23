@@ -1,7 +1,7 @@
 /** Releases a popover whose button has gone, during render. */
 export default function useShellPopoverReleases(input) {
   const { data, p, layers, isMobile, lensPlan } = input;
-  const { awayLight } = data;
+  const { awayLight, origin } = data;
   const { light } = p;
   const { lightPopOpen, setLightPopOpen, lensPopover, setLensPopover } = layers;
   const { lensPast } = lensPlan;

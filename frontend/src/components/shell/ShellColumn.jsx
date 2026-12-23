@@ -8,8 +8,8 @@ import ShellScreenBody from './ShellScreenBody.jsx';
 export default function ShellColumn({ screen, askModel, WRAP_MAX_WIDTH, rest, p, sheets, NO_FORECAST_DATES, NO_MAP_DOOR }) {
   const {
     mapOpen, operationsShown, isMobile, layers, view, data, guide, reachLens, ratingLens, lensSentinelRef, lensStuck,
-    lensPopover, setLensPopover, lens, feed, openFurtherAhead, derived, ahead, guideModal, pendingSlow, goToPlan,
-  } = screen;
+    lensPopover, setLensPopover, lens, feed, openFurtherAhead, derived, ahead, guideModal, pendingSlow, goToPlan } = screen;
+  const { origin } = data;
   const { dockedRow, stackedOverLayer, entry, controls } = askModel;
   const { map, askUi, lightShown, lensPast, conflict, applyConflictAction, dimmed, age } = rest;
   const { sheet, doors } = sheets;

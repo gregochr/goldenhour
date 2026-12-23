@@ -20,8 +20,7 @@ export default function ShellThisWeek({
   const { safety, picksFacts, planWindowKeys } = derived;
   const {
     heatStripCards, heatPointSets, heatUnratedSets, heatStoodSets, heatGroundSets, heatSpots, reachById,
-    effectiveReachById, briefing, todayStr, picksLocked, loading, paneItems,
-  } = data;
+    effectiveReachById, briefing, todayStr, picksLocked, loading, paneItems, origin } = data;
   const { showOnMap } = doors;
   const { forecastDates, light, homeCoords } = p;
   const { openQuietDays, toggleQuietDay } = ahead;

@@ -16,8 +16,7 @@ export default function ShellDialogs({ sheets, screen, rest, askModel, p }) {
   } = layers;
   const {
     reachLens, heatStripCards, regions, heatSpots, effectiveReachById, allowedLocationIds, scoresLoaded, homePlace,
-    todayStr, isPro, scoresLocked, setOrigin,
-  } = data;
+    todayStr, isPro, scoresLocked, setOrigin, origin } = data;
   const {
     typesByName, detailScoreIndex, slotIndex, sheetLocation, sheetGlossIndex, sheetTideAlignmentIndex,
     sheetEclipseIndex, sheetPlanFrom,

@@ -12,24 +12,29 @@ export default function ShellScreenBody({
     ahead, NO_MAP_DOOR, controls, stackedOverLayer, guideModal, pendingSlow, goToPlan,
   }) {
   const {
-    placesHintDue, onDismissPlacesHint, onSettlePlacesHint, forecastDates, light, homeCoords, locations,
+    placesHintDue, onDismissPlacesHint, onSettlePlacesHint, forecastDates, locations,
   } = p;
   const {
-    heatSpots, heatStripCards, effectiveReachById, allowedLocationIds, heatPointSets, heatUnratedSets, heatStoodSets,
-    heatGroundSets, reachById, briefing, todayStr, picksLocked, loading, paneItems, comingUpLastSeenDate,
+    heatSpots, heatStripCards, effectiveReachById, allowedLocationIds, todayStr, comingUpLastSeenDate,
   } = data;
-  const { detailScoreIndex } = sheet;
-  const { openYourPlace, weekBest, openWeekBest, openWindowOnMap } = map;
-  const { openSheetLayer, setAreaSheet, setSearchSeed } = layers;
-  const { setWeekNode } = lens;
   const {
-    furtherAheadJumpLabel, watchingCount, comingUpBadge, comingUp, comingUpEntryIds, setGraduatedIds, graduatedIds,
-    handleFurtherAheadSeen, markSeen,
+    detailScoreIndex,
+  } = sheet;
+  const {
+    openYourPlace,
+  } = map;
+  const {
+    openSheetLayer, setAreaSheet,
+  } = layers;
+  const {
+    comingUp, graduatedIds, handleFurtherAheadSeen, markSeen,
   } = feed;
-  const { safety, picksFacts, planWindowKeys } = derived;
-  const { showOnMap } = doors;
-  const { openQuietDays, toggleQuietDay, comingUpFocus, handleComingUpFocusHandled } = ahead;
-  const { askHighlight } = controls;
+  const {
+    showOnMap,
+  } = doors;
+  const {
+    comingUpFocus, handleComingUpFocusHandled,
+  } = ahead;
   return (
     <>
         <YourPlacesRow
@@ -56,19 +61,10 @@ export default function ShellScreenBody({
           is then replaced by Further ahead's, which is a sibling section below. The jump's accessible name carries the
           badge's meaning (the badge span is `aria-hidden`), so the heading's own name stays "This week" (the week's best is a sibling button, never inside it). */}
       <ShellThisWeek
-        setWeekNode={setWeekNode} isMobile={isMobile} age={age} weekBest={weekBest} openWeekBest={openWeekBest}
-        furtherAheadJumpLabel={furtherAheadJumpLabel} openFurtherAhead={openFurtherAhead}
-        watchingCount={watchingCount} comingUpBadge={comingUpBadge} safety={safety} heatStripCards={heatStripCards}
-        heatPointSets={heatPointSets} heatUnratedSets={heatUnratedSets} heatStoodSets={heatStoodSets}
-        heatGroundSets={heatGroundSets} picksFacts={picksFacts} heatSpots={heatSpots} reachById={reachById}
-        effectiveReachById={effectiveReachById} briefing={briefing} comingUp={comingUp}
-        comingUpEntryIds={comingUpEntryIds} planWindowKeys={planWindowKeys} showOnMap={showOnMap}
-        forecastDates={forecastDates} NO_FORECAST_DATES={NO_FORECAST_DATES} setGraduatedIds={setGraduatedIds}
-        openQuietDays={openQuietDays} toggleQuietDay={toggleQuietDay} NO_MAP_DOOR={NO_MAP_DOOR}
-        openWindowOnMap={openWindowOnMap} openYourPlace={openYourPlace} askHighlight={askHighlight}
-        todayStr={todayStr} light={light} homeCoords={homeCoords} picksLocked={picksLocked}
-        stackedOverLayer={stackedOverLayer} guideModal={guideModal} setSearchSeed={setSearchSeed} loading={loading}
-        paneItems={paneItems} pendingSlow={pendingSlow}
+        lens={lens} isMobile={isMobile} age={age} map={map} feed={feed} openFurtherAhead={openFurtherAhead}
+        derived={derived} data={data} doors={doors} p={p} NO_FORECAST_DATES={NO_FORECAST_DATES} ahead={ahead}
+        NO_MAP_DOOR={NO_MAP_DOOR} controls={controls} stackedOverLayer={stackedOverLayer} guideModal={guideModal}
+        layers={layers} pendingSlow={pendingSlow}
       />
       <FurtherAhead
         id={FURTHER_AHEAD_ID}

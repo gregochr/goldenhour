@@ -20,8 +20,8 @@ export default function useShellRestModel(input) {
   const {
     shellRef, briefing, hasMapPane, loading, todayStr, planWindowKeys, operationsShown, layers, guideModal, view,
     data, overtake, areaFind, windowCards, reachLens, ratingLens, reachMeasured, weekNode, isMobile, askUpsellId,
-    askUpsellRootRef, askTriggerRef, askSurface,
-  } = screen;
+    askUpsellRootRef, askTriggerRef, askSurface } = screen;
+  const { origin } = data;
   const { openMap, doors, sheetFromFindRef, areaFromFindRef } = sheets;
   // The page behind the sheet, dead while it is open. Here, between the layout effects either side of it.
   useAppInertWhile(askSheetShown, shellRef);

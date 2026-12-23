@@ -18,8 +18,8 @@ export default function useShellDoorsModel(input) {
     layers, data, operationsShown, hasMapPane, mapOpen, mapOpenRef, mapFromRef, mapFocusReturnRef, mapTitleRef,
     setMapView, setMapRoute, setMapNote, outlierKeys, ratingLens, reachLens, closeShellLayers, view, setSheetSpot,
     setSheetWindowKey, screenHeadingNode, sheetSpot, briefing, searchSeed, areaSheet, favouritesState, scoreRows,
-    regions, evaluationScores,
-  } = screen;
+    regions, evaluationScores } = screen;
+  const { origin } = data;
   const { sheetCard, sheetCardShown } = useShellSheetCard({ layers, data });
   useShellCloseEdges({ p, layers, operationsShown });
   // The map view's doors: `openMap` and its body, `closeMap`, the animated close, `showOnMap` and the registration with
