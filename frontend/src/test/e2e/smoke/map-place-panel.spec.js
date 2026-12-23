@@ -277,3 +277,53 @@ test.describe('Stepping windows on the place card', () => {
     });
   }
 });
+
+test.describe('Drive times landing under an open place sheet', () => {
+  test.use({ viewport: { width: 390, height: 667 }, hasTouch: true, isMobile: true });
+
+  // The reader's 45 min tier only takes hold once drives are measured: the "Carrying within 45 min" line then shortens
+  // the map in the same commit that grows the sheet. The seeded admin has no drives, so the served reach is given them.
+  test('the place stays above the sheet as the map shortens and the sheet grows', async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.addInitScript(() => {
+      const reachDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
+      localStorage.setItem('photocast.planReach', JSON.stringify({ reach: '45', reachDay }));
+    });
+    let land;
+    const held = new Promise((resolve) => { land = resolve; });
+    await page.route('**/api/user/settings/reach', async (route) => {
+      const res = await route.fetch();
+      const entries = await res.json();
+      await held;
+      await route.fulfill({
+        response: res,
+        json: entries.map((e) => ({ ...e, driveStatus: 'MEASURED', driveMinutes: 45, distanceMiles: 23 })),
+      });
+    });
+    await loginAndWaitForForecast(page, 'pro');
+    await openMapView(page, 0, { plain: true });
+    await page.getByTestId('wf-map-peek-btn-win').click();
+    await page.getByTestId('wf-map-peek-list').click();
+    await page.getByTestId('window-spot').filter({ hasText: 'Druridge Bay' }).click();
+    await expect(page.getByTestId('map-callout')).toBeVisible();
+    await expect.poll(() => ringAboveSheet(page), { timeout: 10_000 }).toBe('clear');
+    // The reader drags the place to just above the sheet, where the shorter map will carry it under.
+    const ring = centre(await page.getByTestId('map-selection-ring').boundingBox());
+    const top = (await page.getByTestId('map-callout').boundingBox()).y;
+    const x = 40;
+    await page.mouse.move(x, ring.y);
+    await page.mouse.down();
+    await page.mouse.move(x, ring.y + (top - 30 - ring.y), { steps: 12 });
+    await page.waitForTimeout(400);
+    await page.mouse.up();
+    await page.waitForTimeout(600);
+    await expect.poll(() => ringAboveSheet(page)).toBe('clear');
+    const before = await page.locator('.leaflet-container').first().boundingBox();
+
+    land();
+    await expect.poll(async () => (await page.locator('.leaflet-container').first().boundingBox()).height)
+      .toBeLessThan(before.height);
+    await expect(page.getByTestId('map-callout')).toContainText('45 min');
+    await expect.poll(() => ringAboveSheet(page), { timeout: 10_000 }).toBe('clear');
+  });
+});

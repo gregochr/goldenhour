@@ -1130,7 +1130,8 @@ describe('MapCallout, the phone card follows the map and survives a bare one', (
     await act(async () => { currentMap.fire('move'); });
     expect(frames.filter(Boolean)).toHaveLength(1);
     await act(async () => { currentMap.fire('moveend'); });
-    expect(project).toHaveBeenCalledTimes(1);
+    // Two projections: the card's one repaint, and the sheet noting where the reader left the place.
+    expect(project).toHaveBeenCalledTimes(2);
     expect(frames.filter(Boolean)).toHaveLength(0);
   });
 

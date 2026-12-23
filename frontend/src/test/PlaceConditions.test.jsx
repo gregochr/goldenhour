@@ -85,6 +85,25 @@ describe('PlaceConditions', () => {
     expect(await screen.findByTestId('map-callout-fact-inversion')).toHaveTextContent('Strong cloud inversion');
   });
 
+  const TIDE_AND_SURGE = {
+    solarEventTime: '2026-06-15T21:10:00', nextHighTideTime: '2026-06-15T21:55:00', surgeTotalMetres: 1.2,
+    surgeRiskLevel: 'HIGH',
+  };
+
+  it('drops the rising-tide badge when the card already states the tide, and keeps the surge', async () => {
+    getForecastDetail.mockResolvedValue(TIDE_AND_SURGE);
+    box({ forecast: FORECAST, tideStated: true });
+    expect(await screen.findByTestId('map-callout-fact-surge')).toHaveTextContent('Surge 1.2 m');
+    expect(screen.queryByTestId('map-callout-fact-rising-tide')).toBeNull();
+  });
+
+  it('keeps the rising-tide badge when it is the only tide statement', async () => {
+    getForecastDetail.mockResolvedValue(TIDE_AND_SURGE);
+    box({ forecast: FORECAST });
+    expect(await screen.findByTestId('map-callout-fact-rising-tide')).toHaveTextContent('Rising tide');
+    expect(screen.getByTestId('map-callout-fact-surge')).toBeInTheDocument();
+  });
+
   it('shows the sky word alone when the slot has no weather', () => {
     box({ slot: { sky: 'CLEAR' }, scoreEntry: null });
     expect(screen.getByTestId('map-callout-sky')).toHaveTextContent('Clear overhead');

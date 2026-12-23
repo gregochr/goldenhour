@@ -429,6 +429,12 @@ the full width of the map, standing on the peek bar (`bottom: var(--psh)`, z 135
 Back entry, `role="group"`. A peek press still clears the selection, so an open peek section and the sheet never coexist
 (D-7). Opening a place on the phone also closes an open drilldown or Best bet reason, which the sheet would cover.
 
+- **The marker stays clear** (`hooks/useSheetPan.js`): a second pan only when a place that was clear at the last
+  measure is now covered, by the sheet growing or the map shortening (drive times landing do both at once). "Was" is
+  judged with the frame, cover and position of that measure (a `moveend` refreshes the position), so a place the reader
+  panned away is left alone. Under `max-height: 600px` the first view's middle fades at its foot.
+- On the card the rising-tide badge is dropped when the Tide match subline is shown; storm surge and the four-day sheet
+  keep theirs.
 - **Two views** (`data-view`). *First* is capped at `max(55%, 300px)` of the frame (`SHEET_FIRST_VIEW_SHARE` / `_MIN` in
   `utils/placeSheet.js`; 300px because a 55% sheet clips the go link at 320x568): the head, then the verdict, warnings,
   High-water lead, aurora level, travel day, outside-picks state, a wildlife hide's note and comfort

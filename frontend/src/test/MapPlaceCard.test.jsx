@@ -19,6 +19,12 @@ import {
 } from './placePanelKit.jsx';
 
 let currentMap = null;
+vi.mock('../api/forecastApi.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  getForecastDetail: vi.fn().mockResolvedValue({
+    solarEventTime: '2026-06-15T21:10:00', nextHighTideTime: '2026-06-15T21:55:00',
+  }),
+}));
 vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
 
 import MapPlacePanel from '../components/map/MapPlacePanel.jsx';
@@ -185,5 +191,22 @@ describe('the Pro figures', () => {
     expect(screen.queryByTestId('map-callout-scores-door')).toBeNull();
     expect(block.compareDocumentPosition(screen.getByTestId('map-callout-topics'))
       & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+describe('one tide statement on the card', () => {
+  const coast = {
+    ...LOCATION,
+    tideType: ['HIGH'],
+    forecastsByDate: new Map([[TODAY, { sunset: { id: 41 } }]]),
+  };
+
+  it.each([
+    ['the Tide match subline is shown: no rising-tide badge', TIDE, false],
+    ['there is no tide match (an old briefing): the badge stays', { ...TIDE, tideMatch: undefined }, true],
+  ])('%s', async (_, tideOnLight, badged) => {
+    await mount({ location: coast, tideOnLight });
+    await act(async () => { await Promise.resolve(); });
+    expect(screen.queryByTestId('map-callout-fact-rising-tide') != null).toBe(badged);
   });
 });

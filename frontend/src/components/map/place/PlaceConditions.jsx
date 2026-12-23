@@ -100,14 +100,17 @@ function stampOf({
  * @param {string} props.eventType
  * @param {boolean} props.isPro
  * @param {boolean} props.rated whether the window shows a rating
+ * @param {boolean} [props.tideStated] the Tide match subline is on the card, so the rising-tide badge is not repeated
  */
 export default function PlaceConditions({
-  slot, forecast, scoreEntry, eventType, isPro, rated,
+  slot, forecast, scoreEntry, eventType, isPro, rated, tideStated = false,
 }) {
   const { detail, detailLoading } = useForecastDetail(forecast);
   const headline = skyHeadline(slot?.sky);
   const line = conditionsLine(slot);
-  const badges = forecast ? detailBadges(detail, { eventType, isPro }) : [];
+  // One tide statement, not two: the storm surge badge is a different claim and stays.
+  const badges = (forecast ? detailBadges(detail, { eventType, isPro }) : [])
+    .filter((badge) => !(tideStated && badge.key === 'rising-tide'));
   const stamp = stampOf({ forecast, detail, scoreEntry, isPro, rated });
   const reserve = Boolean(forecast?.id) && (detailLoading || badges.length > 0);
   const boxed = Boolean(headline || line || reserve);
@@ -129,4 +132,5 @@ PlaceConditions.propTypes = {
   eventType: PropTypes.string.isRequired,
   isPro: PropTypes.bool.isRequired,
   rated: PropTypes.bool.isRequired,
+  tideStated: PropTypes.bool,
 };

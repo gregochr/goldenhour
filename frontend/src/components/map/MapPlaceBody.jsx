@@ -176,6 +176,11 @@ function forecastRowOf(location, event) {
   return (event.eventType === 'SUNRISE' ? day?.sunrise : day?.sunset) ?? null;
 }
 
+/** Whether the card prints the Tide match subline, which then is the tide's one statement. */
+function statesTide(tide) {
+  return tide?.tideMatch != null && Boolean(tide.fitPhrase);
+}
+
 /** The full view: the written why, the Pro figures, the light and conditions, and a hide's hourly days. */
 function Rest({
   view, event, location, isDay, eclipseSight,
@@ -203,6 +208,7 @@ function Rest({
           eventType={event.eventType}
           isPro={view.isPro}
           rated={rated}
+          tideStated={statesTide(view.tide)}
         />
       )}
       {(view.comfortDay || view.comfortNight) && (
