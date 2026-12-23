@@ -2584,3 +2584,15 @@ describe('UserSettingsModal — what a radius save does with the home it gets ba
     expect(screen.getByTestId('settings-refresh-drive-btn')).toBeDisabled();
   });
 });
+
+describe('UserSettingsModal — the radius of a Pro reader with no home', () => {
+  it('is disabled, and says to set a postcode first', async () => {
+    getSettings.mockReset().mockResolvedValue({ ...PRO_SETTINGS, homePostcode: null });
+    renderModal();
+
+    const slider = await screen.findByTestId('settings-radius-slider');
+
+    expect(slider).toBeDisabled();
+    expect(screen.getByText('Set a home postcode first — the radius is measured from it.')).toBeInTheDocument();
+  });
+});
