@@ -4,8 +4,21 @@ import L from 'leaflet';
 import { useMap } from 'react-leaflet';
 import { panelFitPadding } from '../../../utils/mapCallout.js';
 import {
-  containerIsUnsized, fitAndAnnounce, holdUntilResize, panelPx, VIEW_TAKEN_EVENT,
+  containerIsUnsized, fitAndAnnounce, holdUntilResize, panelPx, VIEW_FRAMED_EVENT, VIEW_TAKEN_EVENT,
 } from './cameraGeometry.js';
+
+/**
+ * Makes the fit and says the view is framed. The reader's own press ({@code onTakeView}) is never announced, so the open
+ * place is not panned back to (as in {@code HeatBoundsController}).
+ */
+function frame(map, fit, onTakeView) {
+  if (onTakeView) {
+    onTakeView();
+    map.fire?.(VIEW_TAKEN_EVENT);
+    fit();
+  } else fitAndAnnounce(map, fit);
+  map.fire?.(VIEW_FRAMED_EVENT);
+}
 
 /**
  * Fits the map to a region's locations when handed off from a Plan-tab bet card.
@@ -49,12 +62,7 @@ export default function FitBoundsController({
       }
       : { ...panelFitPadding([60, 60], rightInset), maxZoom: 12, animate };
     const fit = () => map.fitBounds(L.latLngBounds(target.points), options);
-    // The reader's own press is never announced, so the open place is not panned back to (as in `HeatBoundsController`).
-    if (target.readerPick && onTakeView) {
-      onTakeView();
-      map.fire?.(VIEW_TAKEN_EVENT);
-      fit();
-    } else fitAndAnnounce(map, fit);
+    frame(map, fit, target.readerPick ? onTakeView : null);
     return undefined;
     // Only re-fit when the handoff key changes (or the pane shows), not on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
