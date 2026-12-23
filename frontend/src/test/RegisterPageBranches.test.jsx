@@ -260,34 +260,6 @@ describe('RegisterPage branches', () => {
     });
   });
 
-  describe('resending, one request per press', () => {
-    async function toCheckEmail() {
-      const widgets = installCapturingTurnstile();
-      AuthApi.register.mockResolvedValue({});
-      renderPage();
-      fillForm();
-      answer(widgets, 0, 'reg-token');
-      fireEvent.click(screen.getByTestId('reg-submit'));
-      return screen.findByTestId('resend-button');
-    }
-
-    it('sends nothing for a second press while the first is out, or during the cooldown', async () => {
-      const button = await toCheckEmail();
-      let land;
-      AuthApi.resendVerification.mockReturnValue(new Promise((resolve) => { land = resolve; }));
-
-      fireEvent.click(button);
-      fireEvent.click(button);
-      expect(button).toHaveAttribute('aria-disabled', 'true');
-      expect(button).not.toBeDisabled();
-      await act(async () => { land({}); });
-      fireEvent.click(button);
-
-      expect(AuthApi.resendVerification).toHaveBeenCalledTimes(1);
-      expect(button).not.toBeDisabled();
-    });
-  });
-
   describe('busy buttons keep their place', () => {
     const never = () => new Promise(() => {});
     /** Held, but not `disabled`: a browser drops focus from a focused button that becomes `disabled`. */
@@ -302,6 +274,24 @@ describe('RegisterPage branches', () => {
       answer(widgets, 0, 'reg-token');
       return widgets;
     };
+
+    it('sends one resend for two presses, and none during the cooldown, without disabling the button', async () => {
+      AuthApi.register.mockResolvedValue({});
+      let land;
+      AuthApi.resendVerification.mockReturnValue(new Promise((resolve) => { land = resolve; }));
+      toForm();
+      fireEvent.click(screen.getByTestId('reg-submit'));
+      const button = await screen.findByTestId('resend-button');
+
+      fireEvent.click(button);
+      fireEvent.click(button);
+      expectHeld('resend-button');
+      await act(async () => { land({}); });
+      fireEvent.click(button);
+
+      expect(AuthApi.resendVerification).toHaveBeenCalledTimes(1);
+      expectHeld('resend-button');
+    });
 
     it('holds Create account while its request is out, and sends one', () => {
       AuthApi.register.mockImplementation(never);
