@@ -209,11 +209,15 @@ reason, verdict row, labelled bookmark and topic pills are unchanged. `MapView` 
   after the Ask fit. (2) The door's animated fit is a Leaflet CSS zoom, which `flyTo` does not cancel, so its end handler
   wrote the door's view back after the flight. The door already waiting when the map mounts (`target.instant`, the nonce
   `MapView` held at mount) therefore fits with `animate: false`; later doors animate as before.
-- **The reader's own region or area pick takes the view the same way** (Find, and the Regions menu): `HeatBoundsController`
-  gets `onTakeView` for it (`jumpFitOverride.readerPick`), marks the selection, fires `wf:viewtaken` and fits without
-  `fitAndAnnounce`, so the panel does not pan back to a still-selected place. A door's region jump, and the jump made for
-  a place picked outside My area (a new selection), are announced as before. The scope segment and the jump's reset row
-  are unchanged.
+- **One rule for every reframe: the reader's press on the map is never announced, a door's is.** The reader's presses are
+  a region or area pick (Find, the Regions menu), the "My area / Everywhere" and picks scope segments, ⌂, the jump's reset
+  row and the door lens's Clear. `HeatBoundsController` gets `onTakeView` for them (`jumpFitOverride.readerPick`, else
+  `useMapCamera`'s `heatFitByReader`), marks the selection, fires `wf:viewtaken` and fits without `fitAndAnnounce`, so
+  the panel does not pan back to a still-selected place, even one outside the new frame. A door (`resetToMyArea(false)`,
+  `jumpToRegion(…, false)`, `forgetReaderFit`) and the jump made for a place picked outside My area (a new selection) are
+  announced as before.
+- **A best bet that opens late is not panned to** if the view was taken since its door (`markLateArrival`): the card's
+  pick can be selected after the answer has framed its own places.
 - **Narrow frames.** Under 932px (`placePanelNarrow`: the map width less the panel is under `PLACE_CLEAR_MIN`, 548px, the room the
   bottom-left legend bar and the scored toast need side by side; it takes in a 768px tablet and the 664px an Ask dock
   leaves a 1024px window) `MapView` sets `data-place-narrow` on the pane (from a ResizeObserver), which hides the

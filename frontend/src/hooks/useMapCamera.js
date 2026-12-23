@@ -10,20 +10,29 @@ const TIDE_UPSELL_OWN_MOVE_MS = 1500;
  * `components/map/camera/`.
  *
  * @param {?string} [selectedName] the selected place's name, or null
+ * @param {?number} [doorNonce] the last map door's handoff nonce, or null
  *
  * @returns {{
  *   flyTarget: ?object, setFlyTarget: Function, fitBoundsTarget: ?object, setFitBoundsTarget: Function,
- *   heatFitNonce: number, bumpHeatFit: Function, nextJumpFitNonce: Function,
+ *   heatFitNonce: number, heatFitByReader: boolean, bumpHeatFit: Function, forgetReaderFit: Function,
+ *   nextJumpFitNonce: Function,
  *   flyInFlightRef: {current: boolean}, setFlyInFlight: Function,
  *   ownCameraMoveRef: {current: number}, stampOwnCameraMove: Function,
- *   viewTakenRef: {current: ?string}, stampViewTaken: Function,
+ *   viewTakenRef: {current: ?string}, stampViewTaken: Function, markLateArrival: Function,
  * }}
  */
-export function useMapCamera(selectedName = null) {
+export function useMapCamera(selectedName = null, doorNonce = null) {
   const [flyTarget, setFlyTarget] = useState(null);
   const [fitBoundsTarget, setFitBoundsTarget] = useState(null);
-  const [heatFitNonce, setHeatFitNonce] = useState(0);
-  const bumpHeatFit = useCallback(() => setHeatFitNonce((n) => n + 1), []);
+  // The heat fit's nonce, and whether the reader's own press asked for it (the default): such a fit is announced to
+  // nobody, where a door's is. A door passes false.
+  const [heatFit, setHeatFit] = useState({ nonce: 0, byReader: false });
+  const bumpHeatFit = useCallback((byReader = true) => setHeatFit((fit) => ({ nonce: fit.nonce + 1, byReader })), []);
+  /** A door that refits nothing of its own: what follows is not the reader's press. */
+  const forgetReaderFit = useCallback(
+    () => setHeatFit((fit) => (fit.byReader ? { ...fit, byReader: false } : fit)),
+    [],
+  );
   /** Monotonic source for {@code jumpFitOverride.nonce} — a ref, not state, since bumping it is
    *  always paired with a `setJumpFitOverride` call that already triggers the re-render. */
   const jumpFitSeq = useRef(0);
@@ -47,24 +56,38 @@ export function useMapCamera(selectedName = null) {
     ownCameraMoveRef.current = Date.now() + TIDE_UPSELL_OWN_MOVE_MS;
   }, []);
   /**
-   * The name of the place that was selected as the Ask camera took the view, until the docked place panel has
+   * The name of the place that was selected as a later move took the view, until the docked place panel has
    * counted that selection as handled: a pan back to it would take the map off the picks. Dropped when the
    * selection changes, so it never stands for another place, or for the same place opened again.
    */
   const viewTakenRef = useRef(null);
-  const stampViewTaken = useCallback(() => { viewTakenRef.current = selectedName; }, [selectedName]);
+  const takenForDoorRef = useRef(null);
+  const stampViewTaken = useCallback(() => {
+    viewTakenRef.current = selectedName;
+    takenForDoorRef.current = doorNonce;
+  }, [selectedName, doorNonce]);
+  /**
+   * A door's own selection made late (the best bet on arrival, once the window's card lands): if the view was taken
+   * since that door, the place is selected but not panned to.
+   */
+  const markLateArrival = useCallback((name) => {
+    if (takenForDoorRef.current === doorNonce) viewTakenRef.current = name;
+  }, [doorNonce]);
   useEffect(() => {
     if (viewTakenRef.current !== selectedName) viewTakenRef.current = null;
   }, [selectedName]);
   return {
     viewTakenRef,
     stampViewTaken,
+    markLateArrival,
     flyTarget,
     setFlyTarget,
     fitBoundsTarget,
     setFitBoundsTarget,
-    heatFitNonce,
+    heatFitNonce: heatFit.nonce,
+    heatFitByReader: heatFit.byReader,
     bumpHeatFit,
+    forgetReaderFit,
     nextJumpFitNonce,
     flyInFlightRef,
     setFlyInFlight,

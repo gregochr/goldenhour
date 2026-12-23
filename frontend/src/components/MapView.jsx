@@ -632,10 +632,11 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    */
   const [heatArea, setHeatArea] = useState(true);
   const {
-    flyTarget, setFlyTarget, fitBoundsTarget, setFitBoundsTarget, heatFitNonce, bumpHeatFit,
+    flyTarget, setFlyTarget, fitBoundsTarget, setFitBoundsTarget, heatFitNonce, heatFitByReader, bumpHeatFit,
+    forgetReaderFit, markLateArrival,
     nextJumpFitNonce, flyInFlightRef, setFlyInFlight, ownCameraMoveRef, stampOwnCameraMove,
     viewTakenRef, stampViewTaken,
-  } = useMapCamera(selectedLocationName);
+  } = useMapCamera(selectedLocationName, planHandoff?.nonce ?? null);
   /** The door already waiting when this map first mounted: its fit jumps (see `FitBoundsController`'s `instant`). */
   const [mountDoorNonce] = useState(() => planHandoff?.nonce ?? null);
   /**
@@ -1207,8 +1208,10 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     filters.setMinStarsPersisted(door.minRating ?? 1);
     const fitsPoints = door.focusPoints?.length > 0;
     if (door.region) jumpToRegion(door.region, false);
-    else if (fitsPoints || door.warnFilter) setJumpFitOverride(null);
-    else resetToMyArea();
+    else if (fitsPoints || door.warnFilter) {
+      setJumpFitOverride(null);
+      forgetReaderFit();
+    } else resetToMyArea(false);
     setWarnFilter(door.warnFilter
       ? {
         warningId: door.warnFilter.warningId,
@@ -2963,9 +2966,10 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     arrivalSpentNonce.current = planHandoff.nonce;
     if (arrival.name != null) {
       arrivalOpenName.current = { name: arrival.name, seen: false };
+      markLateArrival(arrival.name);
       void (async () => { setSelectedLocationName(arrival.name); })();
     }
-  }, [isMobile, planHandoff, selectedLocationName, activeMapEvent, windowCardsByKey, locations]);
+  }, [isMobile, planHandoff, selectedLocationName, activeMapEvent, windowCardsByKey, locations, markLateArrival]);
   // Until the reader touches the map, the arrival selection is not a layer of theirs: Escape closes the view, not it.
   useEffect(() => {
     const open = arrivalOpenName.current;
@@ -4787,11 +4791,11 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * scope" means. Clears any standing jump override first: a stale region fit must not survive a
    * reader's own, later choice to reframe by scope.
    */
-  function resetToMyArea() {
+  function resetToMyArea(byReader = true) {
     setJumpFitOverride(null);
     setPicksView(null);
     setHeatArea(true);
-    bumpHeatFit();
+    bumpHeatFit(byReader);
   }
   /**
    * The breadcrumb's `clear` for the door's TEMPORARY lenses (overlay convergence C1): the named
@@ -6004,7 +6008,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               bounds: heatBounds,
               nonce: heatBoundsNonce,
               padding: heatBoundsPadding,
-              readerPick: jumpFitOverride?.readerPick === true,
+              readerPick: jumpFitOverride ? jumpFitOverride.readerPick === true : heatFitByReader,
               fallbackBounds: bounds,
             }}
             heatLayer={{

@@ -6,4 +6,5 @@ framing. The map now stays on the answer's picks. The first view of the map afte
 card opened it.
 
 The same pull-back happened without Ask: with a place open, picking a region or area from Find or the Regions menu zoomed
-in but stayed centred on the old place. The map now moves to the region.
+in but stayed centred on the old place; so could "My area" when the open place lay outside it. The map now stays where
+the press put it.

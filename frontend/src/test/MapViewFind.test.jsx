@@ -41,6 +41,7 @@ vi.mock('leaflet', () => {
     icon: () => ({}),
     divIcon: (options) => ({ options }),
     point: (x, y) => ({ x, y }),
+    latLngBounds: (points) => points,
     Control,
     DomEvent: { disableClickPropagation() {}, disableScrollPropagation() {} },
   };
@@ -625,5 +626,41 @@ describe('which framings take the view from the selected place', () => {
     await show2();
     await show2({ planHandoff: { source: 'plan', nonce: 1, date: TODAY, eventType: 'SUNSET', region: 'Lake District', locationName: 'Far' } });
     expect(taken()).toBe(0);
+  });
+});
+
+// Every press of the reader's own on the map takes the view; a door never does.
+describe('the scope segment and the home button take the view, a plain door does not', () => {
+  const taken = () => h.fire.mock.calls.filter(([name]) => name === 'wf:viewtaken').length;
+  const press = async (fn) => { await act(async () => { fn(); }); };
+
+  it('Everywhere, then My area', async () => {
+    await show({ heat: HEAT_WITH_HOME });
+    await press(() => h.filters.at(-1).onSelectScope(false));
+    expect(taken()).toBe(1);
+    await press(() => h.filters.at(-1).onSelectScope(true));
+    expect(taken()).toBe(2);
+  });
+
+  it('a door with no region resets the scope without taking the view, even after a reader\'s press', async () => {
+    await show({ heat: HEAT_WITH_HOME });
+    await press(() => h.filters.at(-1).onSelectScope(false));
+    await show({ heat: HEAT_WITH_HOME, planHandoff: { source: 'plan', nonce: 1, date: TODAY, eventType: 'SUNSET' } });
+    expect(h.filters.at(-1).heatArea).toBe(true);
+    expect(taken()).toBe(1);
+  });
+
+  it('a door that fits its own points ends the reader\'s press: a later refit of the area does not take the view', async () => {
+    await show({ heat: HEAT_WITH_HOME });
+    await press(() => h.filters.at(-1).onSelectScope(false));
+    const door = { source: 'plan', nonce: 2, date: TODAY, eventType: 'SUNSET', focusPoints: [[55.6, -1.7], [54.4, -3.0]] };
+    await show({ heat: HEAT_WITH_HOME, planHandoff: door });
+    const before = taken();
+
+    // A data refresh moves the box the map is framed on.
+    const moved = { ...HEAT_WITH_HOME, areaBounds: [[54.2, -3.4], [55.7, -1.3]], catalogueBounds: [[53.8, -3.4], [55.7, -1.3]] };
+    await show({ heat: moved, planHandoff: door });
+
+    expect(taken()).toBe(before);
   });
 });
