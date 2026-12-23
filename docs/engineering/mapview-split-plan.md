@@ -83,7 +83,9 @@ ruled out: it would drop the map's state when the list emptied. A child componen
 candidates.
 
 **D3. A hook returns one named object and it is passed whole.** The receiver destructures it before any dependency list
-(`shell-app-split-plan.md` rule 4). This is what halves the function.
+(`shell-app-split-plan.md` rule 4). This is what halves the function. The shell's prototype showed the price: receivers gain
+unpacking lines and complexity, and a drawn child can go over its own limit. So an object is passed whole between hooks
+and builders, but to a drawn child only where it is one coherent group; M-shape measures both sides, not only MapView.
 
 **D4. State and what writes it move to one file**, which may export several hooks when the cluster has several slots. A
 "slot" is the place in MapView where a call sits; it decides when its effects run.
@@ -117,7 +119,10 @@ wide as well. In addition:
    its disables before and after, and M-shape reports the likely total.
 7. **MapView's own branch cover is 94% from its own suites and falls to about 88.5% at M25** (the floor is 90), because
    the well-covered code leaves. M24 lists what is left uncovered, and tests it.
-8. **Functions stay under 80 lines too.** Ten of the units below are at or over that today, so their files hold two or
+8. **A dropped name must not become a browser global.** In the shell's prototype `origin`, lost from a destructure, became
+   `window.origin`, and lint and the build both passed. The shell series' F1 adds the lint rule; until it lands, each PR
+   checks `origin`, `name`, `status`, `screen`, `location` and `event` by hand.
+9. **Functions stay under 80 lines too.** Ten of the units below are at or over that today, so their files hold two or
    more functions. The brief names the split.
 
 ## 4. Order hazards
