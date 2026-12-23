@@ -2505,3 +2505,45 @@ describe('UserSettingsModal — one dialog node across the drive-time refresh', 
     expect(screen.getByRole('button', { name: 'Back to settings' })).toHaveFocus();
   });
 });
+
+describe('UserSettingsModal — an open delete region outlives a drive-time refresh', () => {
+  beforeEach(() => {
+    [getSettings, refreshDriveTimes].forEach((fn) => fn.mockReset());
+  });
+
+  /** Opens the region, types a password, then presses Refresh with its request held. */
+  const typeThenRefresh = async () => {
+    getSettings.mockResolvedValue(PRO_SETTINGS);
+    const request = deferred();
+    refreshDriveTimes.mockReturnValue(request.promise);
+    renderModal();
+    fireEvent.click(await screen.findByTestId('settings-delete-open'));
+    fireEvent.change(screen.getByTestId('settings-delete-password'), { target: { value: 'hunter2!' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh drive times' }));
+    expect(screen.queryByTestId('settings-delete-region')).not.toBeInTheDocument();
+    return request;
+  };
+
+  const expectRegionAsLeft = () => {
+    expect(screen.getByTestId('settings-delete-region')).toBeInTheDocument();
+    expect(screen.getByTestId('settings-delete-password')).toHaveValue('hunter2!');
+    expect(screen.queryByTestId('settings-delete-open')).not.toBeInTheDocument();
+  };
+
+  it('is still open, with the password, after the result is dismissed', async () => {
+    const request = await typeThenRefresh();
+    await land(() => request.resolve({ locationsUpdated: 3, calculatedAt: '2026-04-02T10:00:00Z' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to settings' }));
+
+    expectRegionAsLeft();
+  });
+
+  it('is still open, with the password, when the refresh fails', async () => {
+    const request = await typeThenRefresh();
+
+    await land(() => request.reject(new Error('down')));
+
+    expectRegionAsLeft();
+  });
+});
