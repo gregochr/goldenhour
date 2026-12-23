@@ -1,11 +1,9 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useAuth } from '../context/AuthContext.jsx';
-import { resendVerification, verifyEmail, setPasswordForNewUser } from '../api/authApi.js';
+import { resendVerification } from '../api/authApi.js';
 import AuthShell from './auth/AuthShell.jsx';
 import AuthHeading from './auth/AuthHeading.jsx';
-import PasswordInput from './auth/PasswordInput.jsx';
-import PasswordChecklist from './auth/PasswordChecklist.jsx';
 import PostcodeCapture from './auth/PostcodeCapture.jsx';
 import { markPostcodePromptDismissed } from '../api/settingsApi.js';
 import { getSubRegions } from '../api/subRegionApi.js';
@@ -13,11 +11,15 @@ import SubRegionStepCard from './subregions/SubRegionStepCard.jsx';
 import { persistSubRegions } from '../utils/subRegionSave.js';
 import { pickerApplies, SAVE_FAILED } from '../utils/subRegionCopy.js';
 import { apiErrorMessage } from '../utils/apiError.js';
-import { BUSY_BUTTON, BUSY_BUTTON_SECONDARY } from '../utils/busyButton.js';
+import { BUSY_BUTTON_SECONDARY } from '../utils/busyButton.js';
 import { STEPS, SUB_REGIONS_KICKER } from '../utils/registerSteps.js';
 import useRegisterForm from '../hooks/useRegisterForm.js';
+import useSetPassword from '../hooks/useSetPassword.js';
+import useVerifyLink from '../hooks/useVerifyLink.js';
 import useWaitlistForm from '../hooks/useWaitlistForm.js';
 import RegisterForm from './register/RegisterForm.jsx';
+import SetPasswordStep from './register/SetPasswordStep.jsx';
+import VerifyStep from './register/VerifyStep.jsx';
 import WaitlistStep from './register/WaitlistStep.jsx';
 /** How long registration waits for the sub-region read before carrying on to the Welcome without the step. */
 const SUB_REGION_READ_MS = 4000;
@@ -57,18 +59,6 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
   const form = useRegisterForm({
     email, error, loading, inviteToken, setStep, setError, setLoading, openWaitlist: waitlist.open,
   });
-  // The ROTATED setup token returned by verify, not the emailed link and not the user id, identifies the
-  // account when the password is set. React state only: never storage, never the URL.
-  const [setupToken, setSetupToken] = useState(null);
-  // The verified account's name, for a password manager to file the new password under. Null from a server that
-  // does not send it.
-  const [verifiedUsername, setVerifiedUsername] = useState(null);
-  // True once a verify has succeeded. StrictMode fires the verify effect twice in dev (a double click can
-  // in prod): the second call loses the server's compare-and-set and fails with "already used", which
-  // must not overwrite the password step the first one opened.
-  const verifiedRef = useRef(false);
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [resendCooldown, setResendCooldown] = useState(0);
   const [resending, setResending] = useState(false);
   // The SUB_REGIONS step: the GET's answer, the ids chosen so far (client state; nothing is saved until
@@ -86,33 +76,12 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
     return () => clearTimeout(timer);
   }, [resendCooldown]);
 
-  // Auto-verify when verifyToken is provided
-  const handleVerify = useCallback(async (token) => {
-    setStep(STEPS.VERIFY);
-    setLoading(true);
-    setError('');
-    try {
-      const data = await verifyEmail(token);
-      verifiedRef.current = true;
-      setSetupToken(data?.setupToken ?? null);
-      setVerifiedUsername(data?.username ?? null);
-      setError('');
-      setStep(STEPS.SET_PASSWORD);
-    } catch (err) {
-      if (verifiedRef.current) return; // a late failure of a duplicate verify, after SET_PASSWORD opened
-      setError(err?.response?.data?.error ?? 'Verification failed. The link may be invalid or expired.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (verifyToken) {
-      (async () => {
-        await handleVerify(verifyToken);
-      })();
-    }
-  }, [verifyToken, handleVerify]);
+  const { setupToken, verifiedUsername } = useVerifyLink({
+    verifyToken, setStep, setError, setLoading,
+  });
+  const passwordForm = useSetPassword({
+    setupToken, loading, setStep, setError, setLoading, completeRegistration,
+  });
 
   async function handleResend() {
     // One request per press: the cooldown only starts once the server has answered.
@@ -131,31 +100,6 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
       }
     } finally {
       setResending(false);
-    }
-  }
-
-  const checks = [
-    { label: 'At least 8 characters', ok: password.length >= 8 },
-    { label: 'One uppercase letter', ok: /[A-Z]/.test(password) },
-    { label: 'One lowercase letter', ok: /[a-z]/.test(password) },
-    { label: 'One number', ok: /[0-9]/.test(password) },
-    { label: 'One special character', ok: /[^A-Za-z0-9]/.test(password) },
-    { label: 'Passwords match', ok: confirmPassword.length > 0 && password === confirmPassword },
-  ];
-  const allPassed = checks.every((c) => c.ok);
-  async function handleSetPassword(event) {
-    event.preventDefault();
-    if (loading || !allPassed) return;
-    setError('');
-    setLoading(true);
-    try {
-      const data = await setPasswordForNewUser(setupToken, password);
-      completeRegistration(data);
-      setStep(STEPS.HOME);
-    } catch (err) {
-      setError(err?.response?.data?.error ?? 'Failed to set password. Please try again.');
-    } finally {
-      setLoading(false);
     }
   }
 
@@ -270,92 +214,17 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
 
         {/* VERIFY step (loading spinner) */}
         {step === STEPS.VERIFY && (
-          <div className="card flex flex-col gap-4" data-testid="verify-step">
-            {loading && (
-              <p className="text-sm text-ink-2 animate-pulse">Verifying your email…</p>
-            )}
-            {!loading && error && (
-              <>
-                <AuthHeading>Verification failed</AuthHeading>
-                <p className="text-xs text-ink-2" data-testid="verify-error">{error}</p>
-                <button
-                  type="button"
-                  className="text-xs text-ink-2 hover:text-ink underline"
-                  onClick={onBackToLogin}
-                >
-                  Request a new verification email
-                </button>
-              </>
-            )}
-          </div>
+          <VerifyStep loading={loading} error={error} onBackToLogin={onBackToLogin} />
         )}
 
         {/* SET_PASSWORD step */}
         {step === STEPS.SET_PASSWORD && (
-          <form onSubmit={handleSetPassword} className="card flex flex-col gap-4" data-testid="set-password-form">
-            <div>
-              <AuthHeading>Set your password</AuthHeading>
-              <p className="text-xs text-ink-2 mt-1">
-                Your email has been verified. Choose a password to complete registration.
-              </p>
-            </div>
-
-            {/* The standard pattern for password managers: present in the form and filled, but not on screen, not
-                in the tab order and not announced. `display: none` or `hidden` would be skipped by some. */}
-            {verifiedUsername && (
-              <input
-                type="text"
-                name="username"
-                autoComplete="username"
-                value={verifiedUsername}
-                readOnly
-                tabIndex={-1}
-                aria-hidden="true"
-                className="sr-only"
-                data-testid="sp-username"
-              />
-            )}
-
-            <div>
-              <label className="block text-xs text-ink-2 mb-1" htmlFor="sp-password">Password</label>
-              <PasswordInput
-                id="sp-password"
-                testId="sp-password"
-                autoComplete="new-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                readOnly={loading}
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs text-ink-2 mb-1" htmlFor="sp-confirm">Confirm password</label>
-              <PasswordInput
-                id="sp-confirm"
-                testId="sp-confirm"
-                autoComplete="new-password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                readOnly={loading}
-              />
-            </div>
-
-            <PasswordChecklist checks={checks} testId="sp-checklist" />
-
-            {error && (
-              <p className="text-xs text-danger" role="alert" data-testid="sp-error">{error}</p>
-            )}
-
-            <button
-              type="submit"
-              data-testid="sp-submit"
-              className={`btn-primary ${BUSY_BUTTON}`}
-              disabled={!loading && !allPassed}
-              aria-disabled={loading || undefined}
-            >
-              {loading ? 'Setting up…' : 'Complete registration'}
-            </button>
-          </form>
+          <SetPasswordStep
+            form={passwordForm}
+            verifiedUsername={verifiedUsername}
+            error={error}
+            loading={loading}
+          />
         )}
 
         {/* HOME step — the account exists and is signed in; the postcode is optional */}

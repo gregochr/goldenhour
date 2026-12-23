@@ -9,7 +9,9 @@ import { fileURLToPath } from 'node:url';
  */
 const HOOKS_AND_UTILS = [
   '../hooks/useRegisterForm.js',
+  '../hooks/useSetPassword.js',
   '../hooks/useTurnstileSlot.js',
+  '../hooks/useVerifyLink.js',
   '../hooks/useWaitlistForm.js',
   '../utils/registerSteps.js',
 ];
