@@ -1,6 +1,6 @@
 # Splitting `UserSettingsModal.jsx` and `RegisterPage.jsx`
 
-**Status: planned, not started (2026-12-23).** These are the last two of the four over-length files that follow
+**Status: settings in progress, registration not started (2026-12-23). Landed steps are in §9.** These are the last two of the four over-length files that follow
 `shell-app-split-plan.md`. Both splits are **behaviour-preserving**, and every step follows that plan's §4 rules (pins first, a hook
 keeps its slot, a drawn block keeps its mount condition in the parent, one PR per step).
 
@@ -214,3 +214,11 @@ By reading only: a tap on the slider can fire both `touchend` and an emulated `m
 - **No browser run.** Focus, `inert`, autofill, Turnstile and phone rotation are by reading or jsdom.
 - E2E smoke, the full Vitest suite, mutation tests and the changed-lines check were not run on the prototype.
 - The prototype followed the final shape, not each intermediate step, so per-step counts are sums from today's code.
+
+## 9. Phase log
+
+Measured counts after each step (that plan's rule 13). Function counts are lines / statements / complexity of the main function.
+
+| step | branch | PR | date | file counted | function | notes |
+|---|---|---|---|---|---|---|
+| S1 | `refactor/settings-views` | #2422 | 2026-12-23 | `USM` 790 → 730 | 737 / 85 / 75 → 684 / 82 / 70 | It took 53 / 3 / 5 off the function, against 77 / 4 / 5 in §5.1. That column is before replacement calls, so expect later steps to come out short too. No suppression row changed. `useFocusLanding` sits where the `focusRequest` state was, and any hook that takes `setFocusRequest` must come after it. The source scans read `src/test/settingsSources.js`: add each new hook or util there; files in `components/settings/` join by themselves. |
