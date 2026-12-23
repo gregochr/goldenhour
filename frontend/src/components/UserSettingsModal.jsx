@@ -731,7 +731,7 @@ export default function UserSettingsModal({
                     onMouseUp={(e) => handleRadiusCommit(Number(e.target.value))}
                     onTouchEnd={(e) => handleRadiusCommit(Number(e.target.value))}
                     onBlur={(e) => handleRadiusCommit(Number(e.target.value), homeWrites.saveRadiusOnLeave)}
-                    onKeyUp={(e) => { if (SLIDER_KEYS.has(e.key)) handleRadiusCommit(Number(e.target.value)); }}
+                    onKeyUp={(e) => { if (SLIDER_KEYS.has(e.key)) void handleRadiusCommit(Number(e.target.value)); }}
                     className="flex-1"
                     data-testid="settings-radius-slider"
                   />
