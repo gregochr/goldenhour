@@ -114,6 +114,10 @@ describe('buildHidesOnlyStates', () => {
     expect(hides({ locations: [place(['WILDLIFE'])] }).hidesOnlyForecast).toBe(false);
   });
 
+  it('speaks for one hide among other places', () => {
+    expect(hides({ locations: [place(['LANDSCAPE']), hide] }).hidesOnlyForecast).toBe(true);
+  });
+
   it('does not speak for a sky place with hourly rows', () => {
     expect(hides({ locations: [place(['LANDSCAPE'], [{}])] }).hidesOnlyForecast).toBe(false);
   });

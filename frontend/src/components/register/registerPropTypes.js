@@ -18,3 +18,32 @@ export const waitlistForm = PropTypes.shape({
   held: PropTypes.bool.isRequired,
   submit: PropTypes.func.isRequired,
 });
+
+/** What {@code useRegisterForm} returns. */
+export const registerForm = PropTypes.shape({
+  username: PropTypes.string.isRequired,
+  setUsername: PropTypes.func.isRequired,
+  usernameValid: PropTypes.bool.isRequired,
+  emailValid: PropTypes.bool.isRequired,
+  marketingOptIn: PropTypes.bool.isRequired,
+  setMarketingOptIn: PropTypes.func.isRequired,
+  termsAccepted: PropTypes.bool.isRequired,
+  setTermsAccepted: PropTypes.func.isRequired,
+  turnstile: turnstileSlot.isRequired,
+  held: PropTypes.bool.isRequired,
+  submit: PropTypes.func.isRequired,
+});
+
+/** What {@code useSetPassword} returns. */
+export const passwordForm = PropTypes.shape({
+  password: PropTypes.string.isRequired,
+  setPassword: PropTypes.func.isRequired,
+  confirmPassword: PropTypes.string.isRequired,
+  setConfirmPassword: PropTypes.func.isRequired,
+  checks: PropTypes.arrayOf(PropTypes.shape({
+    label: PropTypes.string.isRequired,
+    ok: PropTypes.bool.isRequired,
+  })).isRequired,
+  allPassed: PropTypes.bool.isRequired,
+  submit: PropTypes.func.isRequired,
+});

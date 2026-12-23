@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildRegionJumpRows } from '../utils/mapJumpRows.js';
 import { EVENT_KIND } from '../utils/mapEvents.js';
-import { buildJumpRows } from '../utils/regionsJump.js';
 
 const DATE = '2026-01-15';
 const SPOTS = [
@@ -22,9 +21,7 @@ const best = (list, name) => list.find((row) => row.name === name).bestRating;
 
 describe('buildRegionJumpRows', () => {
   it('lists the regions of the whole catalogue', () => {
-    expect(rows().map((r) => r.name).sort()).toEqual(
-      buildJumpRows({ spots: SPOTS, driveMap: null, bestRatingFor: () => null }).map((r) => r.name).sort(),
-    );
+    expect(rows().map((r) => r.name).sort()).toEqual(['Borders', 'Northumberland']);
   });
 
   it('scores an astro night from the astro rows', () => {
@@ -51,6 +48,14 @@ describe('buildRegionJumpRows', () => {
       regionBestIndex: new Map([[`${DATE}|SUNSET|Northumberland`, 5]]),
     });
     expect(best(list, 'Northumberland')).toBe(5);
+  });
+
+  it('reads the served best of the event on screen, sunrise apart from sunset', () => {
+    const list = rows({
+      activeMapEvent: { kind: EVENT_KIND.SOLAR, date: DATE, eventType: 'SUNRISE' },
+      regionBestIndex: new Map([[`${DATE}|SUNSET|Northumberland`, 5], [`${DATE}|SUNRISE|Northumberland`, 3]]),
+    });
+    expect(best(list, 'Northumberland')).toBe(3);
   });
 
   it("takes the menu rows' order", () => {
