@@ -14,6 +14,8 @@
     "format": "prettier --write src",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "test:shard": "vitest run --coverage --coverage.thresholds=false",
+    "test:merge": "vitest --merge-reports=vitest-reports/blob --coverage",
     "test:watch": "vitest",
     "test:mutation": "stryker run",
     "test:e2e": "playwright test",
