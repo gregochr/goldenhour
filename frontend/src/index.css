@@ -14248,6 +14248,42 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   height: calc(100dvh - var(--safe-b) - var(--wf-dock-top, 0px));
 }
 .wf-guide-dock:not([data-sticky]) { align-self: stretch; min-height: 0; }
+
+/* The banners box above <main> (`AppBannerBlock`) sits outside the shell row, centred on the window, so a docked
+   column would leave it behind. With D the dock's width, widening the cap AND the right padding by D makes its
+   content box follow the shell column. D repeats each dock's `--wf-dock-w` (set on the dock, which the banners
+   cannot inherit; the wide value is the unqualified rule, as the chunk-failure aside has no `data-band`) and 1080px
+   is the shell's WRAP_MAX_WIDTH; `bannersDockCss.test.js` holds both equal. The animation starts at the undocked
+   values on the dock's own timing; one name per dock, so a swap replays it as the new dock replays its own.
+   Unlayered, so it beats the box's Tailwind utilities. Inside the docks' own 1024px floor, so phones have no
+   `.wf-banners` rule from here. */
+@media (min-width: 1024px) {
+  .app-safe:has(.wf-ask-dock) .wf-banners {
+    --wf-banner-dock: 380px;
+    animation: wf-banners-ask-in .28s cubic-bezier(.3, .7, .2, 1);
+  }
+  .app-safe:has(.wf-ask-dock[data-band="desktop"]) .wf-banners { --wf-banner-dock: 360px; }
+  .app-safe:has(.wf-guide-dock) .wf-banners {
+    --wf-banner-dock: 440px;
+    animation: wf-banners-guide-in .28s cubic-bezier(.3, .7, .2, 1);
+  }
+  .app-safe:has(.wf-guide-dock[data-band="desktop"]) .wf-banners { --wf-banner-dock: 380px; }
+  .app-safe:has(.wf-ask-dock) .wf-banners,
+  .app-safe:has(.wf-guide-dock) .wf-banners {
+    max-width: calc(1080px + 2rem + var(--wf-banner-dock));
+    padding-right: calc(1rem + var(--wf-banner-dock));
+  }
+  @keyframes wf-banners-ask-in {
+    from { max-width: calc(1080px + 2rem); padding-right: 1rem; }
+  }
+  @keyframes wf-banners-guide-in {
+    from { max-width: calc(1080px + 2rem); padding-right: 1rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .app-safe:has(.wf-ask-dock) .wf-banners,
+    .app-safe:has(.wf-guide-dock) .wf-banners { animation: none; }
+  }
+}
 .wf-guide-dock-inner {
   width: var(--wf-dock-w);
   flex: 1 1 auto;
