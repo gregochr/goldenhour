@@ -283,6 +283,13 @@ confirms, the aurora modals and the sub-region sheet), and `back.spec.js` tests 
   `dockerd`, the owner's laptop has none and does not need it). CI pulls the image in its own step, so pull time is not
   charged to Playwright's 60 s server timeout.
 
+**Chromium's apt packages in CI** (`.github/actions/chromium-deps`, used by the smoke job and `a11y.yml`;
+`scripts/ci-chromium-deps.sh`): the `.deb` files are cached, keyed on the runner image version, the Playwright version
+and the script, and a hit installs them with `dpkg` and fetches nothing. A miss runs `playwright install-deps` with apt
+set to download only, 150 s per mirror (the runner's own, then `archive.ubuntu.com`, then `mirrors.edge.kernel.org`), and
+installs from the files. All mirrors failing fails the job. The package list is Playwright's own on both routes. Its
+tests are `scripts/test/ci-chromium-deps.test.sh`.
+
 **Run it locally** (JDK 25, as for any backend work; no `application.yml` needed; ports 8083 and 4173 free, or 8082 and 80 in nginx mode):
 
 ```bash

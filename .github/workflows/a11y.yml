@@ -91,7 +91,7 @@ jobs:
         run: cd frontend && npx playwright install chromium
 
       - name: Install Chromium system dependencies
-        run: cd frontend && npx playwright install-deps chromium
+        uses: ./.github/actions/chromium-deps
 
       - name: Pull the nginx image
         run: docker pull nginx:alpine
