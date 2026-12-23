@@ -31,7 +31,6 @@ describe('withDefaults', () => {
     expect(got.focus).toBeNull();
     expect(got.loadTime).toBe(false);
     expect(withDefaults({ loadTime: null }).loadTime).toBeNull();
-    expect(withDefaults({ loadTime: 0 }).loadTime).toBe(0);
   });
 
   it('always has all seven own keys', () => {

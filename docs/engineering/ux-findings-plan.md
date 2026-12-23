@@ -183,5 +183,20 @@ digest wording, and any prompt change.
   - **F5 (reproduced in Chrome 159 at 768 and 1280):** cards 78px with 104px of content, 9 of them spilling over another card; fixed with `grid-auto-rows: max-content` (then 115px, no spill). On a phone the list is in a bottom sheet that scrolls as a whole, so the fault does not occur there.
   - **F6:** as above. A blank own summary was already nulled by `buildScoreIndex`, so the section and the reason button agree without new code; tests pin it. The location sheet (`locationSheet.js`) already prints one of the two, so it needed no change.
   - **F8 (measured, differs from the plan):** in Chrome the icons did not leave their cell or the menu. They touched (no gap, the big-seas wave against the tide emoji), and the score column moved by up to 58px between rows, because each row is its own grid. The clipping the owner saw was not reproduced. Fix: one box per icon (1.4em, 2px apart) and one topics-column width per list (the widest row's count, at most seven). The menu is 504px at every width it is drawn (640px and up; a phone has no dropdown), so no cap was needed.
+- **Built in PR 4b (2026-12-23): F7.**
+  - **The trace:** there is no unit, height, hour, day or gust difference in the code. The panel reads the briefing slot,
+    rebuilt with every briefing; the sheet read the slim forecast row, which can keep its nightly fetch's weather. The two
+    are different Open-Meteo fetches. A lock test (`BriefingSlotWeatherAgreementTest`) pins that one response gives the
+    same temperature, wind speed, direction and rain chance through `BriefingSlotBuilder` and through
+    `OpenMeteoResponseParser.extractAtmosphericData`.
+  - **Not proven:** that the forecast itself moved as far as 13°C against 7°C and 18.3 against 9.2 mph. A wrong stored
+    grid cell for that place would also explain it and has not been ruled out. The source switch is not claimed to fix
+    the cause, only that the two surfaces now print one set.
+  - **Built:** the slot serves `windDirectionDegrees` and `precipitationProbabilityPercent` (nullable; the briefing request
+    already asked for both). The sheet's comfort rows use the slot when it has temperature and wind, else the row, never a
+    mix. When the slot supplied them the "Forecast generated" footer is not printed, because
+    `forecastRunAt` dates neither those figures nor reliably the star shown (`plan-tab.md`, "The sheet's facts"). It does
+    date the row's own stand-down, so a stand-down reads "Not evaluated by Claude in the {time} forecast run, due to …"
+    rather than standing undated under newer, possibly dry, figures.
 - **Not in PR 4:** why the region text said "unsuitable" of a region whose places mostly rate 4 stars. The gloss prompt
   already says to let the ratings stand, so that is a prompt question with its own review.

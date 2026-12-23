@@ -61,7 +61,8 @@ final class ReviewedTypes {
                 "windSpeedMs",
                 // Horizon cloud percentages: plain weather figures, no rating or prose to strip.
                 "sunSideLowCloudPercent", "sunSideMidCloudPercent", "sunSideHighCloudPercent",
-                "antiSunSideMidCloudPercent", "antiSunSideHighCloudPercent")),
+                "antiSunSideMidCloudPercent", "antiSunSideHighCloudPercent",
+                "windDirectionDegrees", "precipitationProbabilityPercent")),
         entry("BriefingSlot$TideInfo", Set.of(
                 "heightAboveP95", "heightAboveSpringThreshold", "lunarPhase", "lunarTideType", "moonAtPerigee",
                 "nearestExtremeKind", "nearestHighTideHeight", "nearestHighTideTime",

@@ -115,6 +115,23 @@ since overlay convergence C4 (2026-10-20), six of the seven producers that used 
 (through the shell's `showOnMap`) call the shell's `openMapTab` (`utils/mapDoors.js` `openMapDoor`) —
 the seventh, the aurora banner, sits outside the shell and goes through `handleAuroraViewOnMap` (`hooks/useBannerDoors.js`, called by `App`) — which closes the sheet layers FIRST — the door's
 own version of what the cog already does — before handing the window off to the Map tab. A new route out of the plan has to do the same; nothing enforces it structurally.
+⚠️ **The sheet's facts: which weather a row prints** (ux-findings-plan.md F7, 2026-12-23). The comfort rows under an
+open window row (temperature, feels-like, wind speed and direction, rain chance, precipitation) come from the BRIEFING
+slot (`buildSlotIndex`, the same entry the map panel's sky block reads) when it has both a temperature and a wind speed,
+and otherwise from the slim forecast row. It is one set or the other, never a mix (`comfortReading`,
+`utils/forecastDetailFacts.js`): a slot cached before `windDirectionDegrees` and `precipitationProbabilityPercent`
+existed prints no direction and no rain chance rather than borrowing the row's. In either set a missing figure prints
+nothing (no "feels like" repeating the air temperature, no "0% rain chance", no direction means speed alone). The panel
+and the sheet share `formatTemperature` and `formatWind`. A window with no forecast row still draws no block, even if it
+has a slot; an away row draws none. **The footer:** when the row supplied the weather it is unchanged ("Forecast
+generated: {time} by {model}"). When the slot did, no time or model is printed: `forecastRunAt` dates the row, not the
+figures, and not reliably the star either (the star can come from `cached_evaluation`, a different run, see
+`ratings-stores.md`), so no "Rated {time}" either. It does date the row's own stand-down (`ForecastService` builds the
+row with the run time and `standDown()` writes the reason onto it), so a stand-down row reads "Not evaluated by Claude
+in the {time} forecast run, due to …" (no model; Lite's generic reason), which keeps its reason from reading as a
+statement about the newer figures above it. Any other row has no footer. The conditions badges still come from
+the row and its detail, and carry no date.
+
 ⚠️ **Since 2026-09-05 the sheet has a SECOND host: the Map tab.** The callout's `Four days here ›`
 opens `LocationFourDaySheet` over the map without moving the tab (an owner ask — back out of the
 peek to the selection you opened it from), so the shell's dialog state is no longer "about the Plan
@@ -203,7 +220,9 @@ turns a swap into a pop and a push):
 - **Always registered while open, never mirrored from `escapeEnabled` / `stacked`**: the store's order picks the top layer, so
   an area sheet then a place sheet gives depth 2 and the first Back closes the place sheet only.
 - **Where the state lives.** `sheetKey`, `sheetScope`, `sheetSpot`, `sheetWindowKey` and `openSheetLayer` are `hooks/useSheetLayers.js`
-  (state only); the Map callout's handoff into the location sheet is `hooks/useLocationSheetHandoff.js`. The `useBackLayer` calls, the
+  (state only); the Map callout's handoff into the location sheet is `hooks/useLocationSheetHandoff.js`. The four dialogs' JSX
+  (with each lazy one's `Suspense` and stand-in) is `components/shell/{ShellSpotList,ShellFind,ShellAreaSheet,ShellLocationSheet}.jsx`;
+  their mount conditions stay in the shell. The `useBackLayer` calls, the
   area sheet and `closeShellLayers` stay in the shell.
 - **A swap is the same depth.** `openSheetLayer` replaces the sheet layer in one commit (a place to another place), so the registration stays and the engine makes no `go` and no push. A card that leaves `windowCards` on a data refresh simply unregisters (the engine traverses; `go` needs no
   activation), and a card that returns registers entry-less, which is today's behaviour.
