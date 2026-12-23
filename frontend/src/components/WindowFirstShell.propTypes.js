@@ -50,7 +50,7 @@ export const shellPropTypes = {
    * `openLocationSheet`, `openFullMapTab`'s shape in reverse. `inPlan` is the destination: true
    * moves to the Plan tab (the callout's `Open in Plan` button), false/absent leaves the reader on
    * whichever tab asked, with the sheet over it (the prose's `Four days here ›`). `date`/
-   * `targetType` seed the sheet's open window — see the handoff effect's own note. */
+   * `targetType` seed the sheet's open window — see `useLocationSheetHandoff`'s own note. */
   locationSheetHandoff: PropTypes.shape({
     id: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
     name: PropTypes.string,
