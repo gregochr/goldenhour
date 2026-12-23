@@ -24,11 +24,12 @@ function Cell({ cell, onPick }) {
       data-ev-id={row.id}
       data-state={state}
       aria-current={current ? 'true' : undefined}
-      aria-label={name}
       onClick={() => onPick(cell)}
     >
-      <span className="wf-pw-day">{`${shortDow(row.date) ?? ''} ${cellMark(row)}`.trim()}</span>
-      <span className={`wf-pw-value${state === 'rating' ? '' : ' quiet'}`}>{text}</span>
+      {/* The name is the hidden words, not an `aria-label`: the marks and stars on show are not words to read out. */}
+      <span className="sr-only">{name}</span>
+      <span className="wf-pw-day" aria-hidden="true">{`${shortDow(row.date) ?? ''} ${cellMark(row)}`.trim()}</span>
+      <span className={`wf-pw-value${state === 'rating' ? '' : ' quiet'}`} aria-hidden="true">{text}</span>
       {best && <i className="wf-pw-dot" data-testid="map-callout-best-dot" aria-hidden="true" />}
     </button>
   );

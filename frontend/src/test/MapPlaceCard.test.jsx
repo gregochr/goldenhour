@@ -69,7 +69,8 @@ const next = () => screen.getByTestId('map-callout-window-next');
 describe('the window row', () => {
   it('names every cell, marks the window on screen, and dots the best one', async () => {
     await mount();
-    expect(cells().map((c) => c.textContent)).toEqual(['Mon ☾4★', 'Tue ☀2★', 'Tue ☾5★']);
+    const shown = (c) => [...c.querySelectorAll('[aria-hidden="true"]')].map((el) => el.textContent).join('');
+    expect(cells().map(shown)).toEqual(['Mon ☾4★', 'Tue ☀2★', 'Tue ☾5★']);
     expect(current()).toHaveAccessibleName('Mon sunset, 4 stars');
     expect(screen.getByRole('button', { name: 'Tue sunset, 5 stars, best here' })).toContainElement(
       screen.getByTestId('map-callout-best-dot'),
