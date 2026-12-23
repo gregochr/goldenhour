@@ -1,22 +1,22 @@
 # Splitting `UserSettingsModal.jsx` and `RegisterPage.jsx`
 
-**Status: settings in progress, registration not started (2026-12-23). Landed steps are in §9.** These are the last two of the four over-length files that follow
+**Status: settings in progress, registration surveyed again and ready to start at R2 (2026-12-23). Landed steps are in §9.** These are the last two of the four over-length files that follow
 `shell-app-split-plan.md`. Both splits are **behaviour-preserving**, and every step follows that plan's §4 rules (pins first, a hook
 keeps its slot, a drawn block keeps its mount condition in the parent, one PR per step).
 
 **One departure from those rules:** rule 2 says a test that reads source text is honoured by keeping that text in place. Here that would block
 the split, so the scans in §4 are widened to the new folders instead. Each PR body that does so says it.
 
-Surveyed at `a5c5cebcf`, then amended after a review against #2416 (settings bug fixes) and `fix/register-form-gaps`. **Line numbers are from
+Surveyed at `a5c5cebcf`, then amended after a review against #2416 (settings bug fixes) and #2419. **Settings line numbers are from
 `a5c5cebcf` and have moved**: go by the names. `USM` = `frontend/src/components/UserSettingsModal.jsx`, `RP` =
 `frontend/src/components/RegisterPage.jsx`. Counts are lines / statements / complexity with the repo's ESLint config.
 
-**Order:** settings after #2416 merges. Registration after `fix/register-form-gaps` and `feat/verify-email-username` merge, and after its §2.2, §3.2 and
-§5.2 are surveyed again: they predate both. The two files share nothing, so either series can run beside the map work.
+**Order:** the bug fixes both series waited for have merged (#2416, #2419, #2423). The registration parts (§2.2, §3.2, §4.1, §5.2) were surveyed again at
+`a1fb08fe1`, after all three. The two files share nothing, so the series can run beside each other and beside the map work.
 
 **In short**
-- **Both files are forecast to clear all four of their suppression rows.** Throwaway prototypes of the code before the bug fixes did, and every new file
-  was clean. It is a forecast until re-measured on today's code.
+- **Both files are forecast to clear all four of their suppression rows.** Registration was prototyped again on today's code, step by step. The Settings
+  prototype predates the bug fixes, so its figures are a forecast.
 - Prototype behaviour: 539 of 542 related tests pass. The 3 failures are source-text pins in `fieldClass.test.jsx`, which stop matching once the JSX leaves `USM` (§4). S1 settles them.
 - Seven PRs for settings, four for registration. Neither file has MapView-style obstacles: no early return above hooks, no render-phase ref or state writes.
 - Eight bugs found (§7). The worst: tabbing onto the radius slider saves a radius the reader never chose.
@@ -26,14 +26,14 @@ Surveyed at `a5c5cebcf`, then amended after a review against #2416 (settings bug
 | | file (max 500) | main function (80 / 40 / 15) | suppression rows |
 |---|---|---|---|
 | `USM` (1,130 physical) | 776 | 725 / 84 / 73 (line 80) | 4 (`eslint-suppressions.json:218`) |
-| `RP` (646 physical) | 548 | 514 / 44 / 46 (line 54) | 4 (`:140`) |
+| `RP` at `a1fb08fe1` | 584 | 549 / 48 / 59 | 4 |
 | **`USM` prototype** | **96** | **74 / 15 / 12** | **0** |
-| **`RP` prototype** | **98** | **72 / 13 / 13** | **0** |
+| **`RP` prototype** | **99** | **75 / 13 / 13** | **0** |
 
 No other function in either file breaches a limit. Largest today: `handleRefresh` 27/19/10 (USM:422), `handleRegister` 33/23/12 (RP:134).
-Inline disables: USM none; RP one, `jsx-a11y/no-autofocus` (544), which stays with the HOME step.
+Inline disables: USM none; RP one, `jsx-a11y/no-autofocus` (583), which moves to `HomeStep` in R5.
 
-After the bug fixes, measured in review: `USM` 790 file lines, main function 737 / 85 / 75 (#2416); `RP` 566, 531 / 47 / 55 (`fix/register-form-gaps`).
+After the bug fixes, measured in review: `USM` 790 file lines, main function 737 / 85 / 75 (#2416).
 `handleRadiusCommit` is now 19 / 13 / **15**, at the complexity limit, so it moves verbatim, second parameter included.
 
 ## 2. Clusters
@@ -59,19 +59,24 @@ After the bug fixes, measured in review: `USM` 790 file lines, main function 737
 
 ### 2.2 Registration
 
-| cluster | state and handlers | JSX | leaves |
-|---|---|---|---|
-| Shared step, error, loading | 56, 59, 60 | - | stays |
-| Turnstile, two copies | 74-79, 84-86 | 373-385, 587-599 | 32/6/4 |
-| Registration form | 57-58, 72-73, 129-166 | 286-421 | 152/9/16 |
-| Check email, resend | 70, 96-100, 168-181 | 426-456 | 48/3/2 |
-| Verify link | 63-67, 103-127 | 461-478 | 44/4/3 |
-| Password | 68-69, 183-207 | 483-529 | 68/5/4 |
-| Waitlist | 80-81, 209-223 | 569-627 | 63/3/4 |
-| Home and sub-regions | 27-38, 89-93, 229-270 | 534-565 | 62/8/2 |
-| Welcome | 274-280 (effect) | 632-635 | stays |
+Line numbers are from `a1fb08fe1`. "Leaves" is not given per cluster: §5.2 has the measured size after each step.
 
-Links between them: `email` is read by check-email and copied into the waitlist on a 403 (155). `error` and `loading` are one pair shared by all steps, each handler clearing them. `setupToken` goes from verify to password.
+| cluster | state, refs, handlers | JSX | reads / gives |
+|---|---|---|---|
+| Shared `step`, `email`, `error`, `loading` | 57, 59-61 | - | stays in the parent; every handler clears `error` first |
+| Registration form | `username` 58; marketing, terms 77-78; Turnstile 79-84; patterns 135-138; `handleRegister` 140-174; `registerHeld` 207 | 303-441 | reads `email`, `inviteToken`; a 403 fills and opens the waitlist (163-165) |
+| Waitlist | 85-86; its own Turnstile 89-91; `waitlistHeld` 208; submit 226-241 | 607-673 | filled by the form's 403 |
+| Check email, resend | 74-75; effect 101-105; `handleResend` 176-194 | 444-479 | reads `email`; uses `resending`, **not** `loading` |
+| Verify link | `setupToken` 64, `verifiedUsername` 67, `verifiedRef` 71; `handleVerify` 108-125; effect 127-133 | 482-501 | gives `setupToken` and `verifiedUsername` to the password step |
+| Password | 72-73; `checks`, `allPassed` 196-204; submit 210-224 | 504-569 | reads `setupToken`; calls `completeRegistration` |
+| Home and sub-regions | 26-41; 94-98; 247-288 | 572-604 | calls `suppressPostcodePrompt`; its `subError` and `subBusy` are its own |
+| Welcome | effect 292-298 | 676-681 | stays; calls `finishRegistration` |
+
+**Every hook call, in order:** `useAuth` 56; `step` 57, `username` 58, `email` 59, `error` 60, `loading` 61, `setupToken` 64, `verifiedUsername` 67, `verifiedRef` 71,
+`password` 72, `confirmPassword` 73, `resendCooldown` 74, `resending` 75, `marketingOptIn` 77, `termsAccepted` 78, `turnstileToken` 79, `turnstileResetKey` 80,
+`turnstileLoadFailed` 84, `waitlistEmail` 85, `waitlistSubmitted` 86, the three waitlist Turnstile states 89-91, `subState` 94, `subSelected` 95, `subEditedRef` 96, `subError` 97, `subBusy` 98;
+then cooldown effect 101 `[resendCooldown]`, `handleVerify` 108 (`useCallback`, `[]`), verify effect 127 `[verifyToken, handleVerify]`, Welcome effect 292 `[step, finishRegistration]`.
+All three effects are passive. There is no `useId`, no layout effect, no `useMemo` and no early return.
 
 ## 3. Order and focus hazards
 
@@ -91,22 +96,31 @@ Links between them: `email` is read by check-email and copied into the waitlist 
 
 ### 3.2 Registration
 
-1. **`AuthGate` renders two `<RegisterPage>` branches with no key** (`App.jsx:112`, `126`) and relies on type and position to keep `step`. The component must stay mounted from verify to Welcome, so state stays in it or in hooks it calls.
-2. **Effect order:** cooldown 96, verify 121, Welcome 274. The prototype keeps it by call order.
-3. **`verifiedRef` (67)** guards the StrictMode double verify. It moves with `handleVerify`, whose late failure must not overwrite the password step.
-4. **Turnstile:** the `key` (`reg-N`, `wait-N`) is what makes a new widget after a failure. A changed key or position spends a token or shows a stale one. The two widgets are never mounted together. `loadFailed` is not reset by a retry.
-5. **Autofill:** ids `reg-email`, `reg-username`, `sp-password`, `sp-confirm` and their `autoComplete` values (295, 319, 496, 508) must not change, and each step stays one `<form>` with its submit inside. Fields must not remount while a request is out.
-6. **HOME** autofocus is honoured only with a fine pointer, inside `PostcodeCapture`. Back from sub-regions already remounts it. `subEditedRef` keeps the reader's edits across that.
-7. **`setupToken`** is React state only: never storage, never the address (62).
-8. **Welcome** clears the address and ends in `finishRegistration` after 2 s; its cleanup must survive.
-9. **Lazy chunk:** `AuthPages.jsx` is one chunk and is **precached for offline sign-in** (`vite.config.js:70`). New files must stay in its static closure, with no new `lazy()`.
+1. **`AuthGate` renders two `<RegisterPage>` branches with no key** (`App.jsx:112`, `126`) and relies on type and position to keep `step`. The page must stay mounted from verify to Welcome, so state stays in it or in hooks it calls, never in a step component.
+2. **Effect order: cooldown, verify, Welcome.** R4 calls `useVerifyLink` below the cooldown effect. R5 puts `useResendCooldown` in that effect's place, above `useVerifyLink`. The Welcome effect stays last.
+3. **Call order (a wrong one crashes the page).** `step`, `email`, `error` and `loading` first, because the two held flags read `error` and `loading`. Then the waitlist before the form, which takes the waitlist's `open`. Then the verify link before the password, which takes `setupToken`.
+4. **`handleVerify` must keep stable dependencies.** Its list goes from `[]` to `[setStep, setError, setLoading]`. Pass those raw setters, and nothing made during a render.
+   Checked: with `onBackToLogin` added to that list, all 100 registration tests still pass and the link is verified again on a parent re-render.
+5. **`verifiedRef`** moves with `handleVerify`. In StrictMode the second verify is refused, and that refusal must not overwrite the password step.
+6. **`setupToken` and `verifiedUsername`** are React state only: never storage, never the address.
+7. **Turnstile.** The `key` (`reg-N`, `wait-N`) makes a new widget after a failure. A changed key or position spends a token or shows a stale one. The two widgets are never mounted together. `loadFailed` is not reset by a retry.
+8. **The held flags (#2419).** `held = loading || (error && !token)`, worked out on every render from the shared `error` and that form's own token. It is used in three places: the handler's guard, `disabled`, and `aria-disabled`.
+   Keep the three together, and keep `disabled` as it is: `!termsAccepted || (!held && !token)` on the form, `!held && !token` on the waitlist, `!loading && !allPassed` on the password.
+9. **Focus (#2419).** The pressed button and the fields must be the same DOM nodes before, during and after a request. No `key` that depends on `loading`, and no swapping one component for another while busy. The fields use `readOnly`, and the tick boxes use `aria-disabled` with a refusal inside `onChange`.
+10. **Resend (#2419)** has its own `resending` flag. Do not fold it into `loading`. Its accessible name stays steady during the countdown.
+11. **Autofill.** Ids and `autoComplete` values must not change on `reg-email`, `reg-username`, `waitlist-email`, `sp-password` and `sp-confirm`. Each step stays one `<form>` with its submit inside.
+    The hidden username (#2423) stays inside the password `<form>`, before the password fields, and is drawn only when there is a name.
+12. **HOME** autofocus is honoured only with a fine pointer, inside `PostcodeCapture`. Back from sub-regions remounts it today. `PostcodeCapture` holds its buttons until the promise from `onSaved` or `onSkip` settles, so both must go on returning it. `subEditedRef` keeps the reader's choices across Back.
+13. **Welcome** clears the address and ends in `finishRegistration` after 2 s; its cleanup must survive.
+14. **Lazy chunk:** `AuthPages.jsx` is one chunk and is **precached for offline sign-in**. New files stay in its static closure, with no new `lazy()`.
+15. **Conditions.** `RegisterPage` keeps every `step ===` test, and `subRegions.state &&` beside the sub-region one. `error`, `loadFailed`, `!termsAccepted`, `submitted` and `verifiedUsername` stay inside the step beside the same host element as today. No new component returns `null` for itself.
 
 No focus is moved on any registration step change today; that is existing behaviour, to be kept.
 
 ### 3.3 Both files
 
 1. **Dependency lists across a hook boundary.** Once a setter or ref arrives as an argument, `exhaustive-deps` asks for it, and one unstable entry
-   runs a request again. In review, a changing dependency on `handleVerify` sent the verify request twice with all 95 registration tests green.
+   runs a request again. In review, a changing dependency on `handleVerify` sent the verify request twice with every registration test green.
    Pass raw setters one by one and list them one by one: never a hook's result object, and never a closure made each render.
 2. **One write queue.** A second `useHomeWrites` call makes a second queue, and an old home can land last again (4 tests catch it). No step changes that hook.
 3. **Call order in settings:** landing, the `settings` state, `useHomeWrites`, drive times, radius, home, the read, the focus field. Drive times come
@@ -122,11 +136,11 @@ No focus is moved on any registration step change today; that is existing behavi
 | | direct suites | tests |
 |---|---|---|
 | Settings | `UserSettingsModal` 128, `MarketingEmails` 14, `SubRegions` 13, `EscapeAndPhone` 12, `GuideSettings` 8, `AppearanceSetting` 7, `backDialogsSettings` 6, `DriveStamp` 2, `LazyEntrySettings` 2 | about 192 `it` calls |
-| Registration | `RegisterPage` 49, `SubRegions` 17, `Branches` 12, `Home` 11 | 89 |
+| Registration | see §4.1 | 100 |
 
-`App.test.jsx:1690` covers registration through the real gate. E2E: `e2e/smoke/back.spec.js` drives Settings; I found no E2E of the registration steps.
+`App.test.jsx:1690` covers registration through the real gate. E2E: `e2e/smoke/back.spec.js` drives Settings.
 
-**Coverage** (direct suites, after the bug fixes): USM 99.7% lines, 93.7% branches; RP 100%.
+**Coverage** (direct suites, after the bug fixes): USM 99.7% lines, 93.7% branches.
 
 **Below the 90% branch floor once split:** the drive-time handler (63%), the radius handler (87%) and the radius control (89%). Every other range is at 92% or more.
 
@@ -139,15 +153,51 @@ No focus is moved on any registration step change today; that is existing behavi
   - The positive counts run over `USM` plus the folder, thresholds unchanged, and the listing is asserted non-empty.
   - `utils/settingsLanding.js` is scanned too, as it will hold class strings.
   - One mutation per guard, made in a **moved** file, turns it red.
-- **Two guards would go quiet instead of failing:** `fieldClass.test.jsx:232` and `formFieldFocusRules.test.js:435` name `RP` and `USM` only. Same treatment. Do not put
-  registration steps in `components/auth/`: `fieldClass` pins that folder's exact list.
+- **One guard would go quiet instead of failing** for each file: `formFieldFocusRules.test.js` names `USM` and `RP` only. Settings is done (S1); registration is in §4.1.
 - `controlsStandard`, `buttonFocusRules`, `qualityDirectives` and `formFieldFocusRules` scans stayed green on the prototype.
 
-**Mocks to respect:** `context/AuthContext.jsx`, `api/settingsApi`, `api/accountApi`, `api/authApi`, `api/subRegionApi.js`, `GuideContext.jsx`. Import the same modules.
+**Mocks to respect (Settings):** `context/AuthContext.jsx`, `api/settingsApi`, `api/accountApi`, `api/authApi`, `api/subRegionApi.js`, `GuideContext.jsx`. Import the same modules.
+
+### 4.1 Registration, surveyed again at `a1fb08fe1`
+
+**Direct suites:** `RegisterPage` 49, `Branches` 23, `SubRegions` 17, `Home` 11: **100 tests**, about 6 seconds. `App.test.jsx:1690` covers registration through the real gate. I found no E2E of the registration steps.
+
+**Coverage from those suites alone:** 100% of lines and branches in `RP` and in all 18 new files. No coverage gap to close first. Rule 6 still asks for a test file per new file.
+
+**Tests that read source text.** Two would go quiet instead of failing, because they name `RP` only:
+- `fieldClass.test.jsx:233`: raw red, green and amber, muted hint ink, placeholder colours.
+- `formFieldFocusRules.test.js:437`: per-file outline utilities.
+
+**The least change, in R2:** a new `src/test/registerSources.js` copied from `settingsSources.js`. It exports `REGISTER_FOLDER` (a listing of `components/register/`, so new files join by themselves) and `REGISTER_SOURCES` (`RP`, the folder, and the hooks and util, listed by hand).
+- In both guards replace the one `'../components/RegisterPage.jsx'` entry with `...REGISTER_SOURCES`, and assert that the folder is not empty.
+- Prove each guard with one mutation in a **moved** file.
+- R3, R4 and R5 only add their new hooks to that list.
+- This changes one existing line in each of the two tests, the departure from rule 2 that the plan already records. Say so in R2's body.
+
+There are no positive counts over `RP`'s text, so nothing like the three `USM` failures happens here. Do not put steps in `components/auth/`: `fieldClass.test.jsx:253` pins that folder's exact list.
+
+The other `fieldClass` tests render the page and read the DOM; they passed. So did `formFieldFocusRules`, `controlsStandard`, `buttonFocusRules`, `qualityDirectives` and `App.test.jsx` on the final prototype: 833 tests in 37 files, none edited.
+
+**Mocks to respect:** `api/authApi.js`, `api/settingsApi.js`, `api/subRegionApi.js`, and `window.turnstile`. Import the same modules.
+
+**Missing pins.** Each passes on today's code. For the first five, breaking the behaviour left all 100 current tests green and turned the pin red.
+
+| pin | the break it catches | step |
+|---|---|---|
+| waitlist: step, field and button are the same nodes, and the field keeps focus, through a refusal | the step remounts when `loading` changes | R2 |
+| registration form: same for the form, both fields, both ticks and the button | the fields remount when `loading` changes | R3 |
+| one verify request when the parent re-renders with a new `onBackToLogin` | an unstable dependency on `handleVerify` | R4 |
+| password: same for the form, the hidden username, both fields and the button | the step remounts when `loading` changes | R4 |
+| Resend: same button, still focused, once the cooldown starts | the step remounts when the count changes | R5 |
+| `autoComplete` on `reg-email`, `reg-username`, `sp-password`, `sp-confirm` (found by search: only the waitlist field and the hidden username are pinned) | a value lost in the move | R3, R4 |
+
+Already pinned, so no new test: a new widget after a refusal (both forms), the 403 carrying the address over, the double verify, the hidden username inside the form.
+
+Clearing the waitlist's token on a 403 (164) has no effect a test can see, because it is always empty then. Move it anyway and add no test.
 
 ## 5. Candidate steps
 
-One PR each. "Leaves" is lines / statements / complexity before replacement calls. Settings files go in `components/settings/`, registration in `components/register/`, hooks in `hooks/`.
+One PR each. In §5.1 "leaves" is lines / statements / complexity before replacement calls; §5.2 gives measured sizes with them. Settings files go in `components/settings/`, registration in `components/register/`, hooks in `hooks/`.
 
 ### 5.1 Settings
 
@@ -171,19 +221,32 @@ One PR each. "Leaves" is lines / statements / complexity before replacement call
 
 ### 5.2 Registration
 
-To be surveyed again before it starts. The shape:
+Four PRs, in this order. Sizes are **measured on a prototype after each step**, call sites included. All 100 registration tests passed at every step.
 
-| step | what moves | to | risk | pin first |
-|---|---|---|---|---|
-| R2 | Turnstile state, and the waitlist as its first user | `useTurnstileSlot`, `useWaitlistForm`, `WaitlistStep`, `utils/registerSteps.js` | low | a failed submit makes a new widget; a 403 carries the email over; the widened scans |
-| R3 | Registration form | `useRegisterForm`, `RegisterForm`, `RegisterIdentityFields`, `RegisterConsents` | medium | ids, `autoComplete`, `aria-disabled`, and field nodes kept through a failure |
-| R4 | Verify and password | `useVerifyLink`, `useSetPassword`, `VerifyStep`, `SetPasswordStep` | medium | one verify request when the parent re-renders with a new `onBackToLogin`; the username field inside the form |
-| R5 | Resend; home and sub-regions logic | `useResendCooldown`, `useRegisterSubRegions`, `CheckEmailStep` | low | - |
+| step | what moves | to | file after | function after | risk | pin first |
+|---|---|---|---|---|---|---|
+| today | | | 584 | 549 / 48 / 59 | | |
+| R2 | Turnstile state (both copies), the waitlist | `useTurnstileSlot`, `useWaitlistForm`, `WaitlistStep`, `registerPropTypes.js`, `utils/registerSteps.js` | 497 | 459 / 40 / 50 | low | the waitlist pin; the widened scans |
+| R3 | Registration form | `useRegisterForm`, `RegisterForm`, `RegisterIdentityFields`, `RegisterConsents` | 343 | 305 / 31 / 27 | medium | the form pin; `autoComplete` |
+| R4 | Verify and password | `useVerifyLink`, `useSetPassword`, `VerifyStep`, `SetPasswordStep` | 226 | 186 / 23 / 18 | medium | one verify request; the password pin; `autoComplete` |
+| R5 | Resend; home and sub-regions, **JSX included** | `useResendCooldown`, `useRegisterSubRegions`, `CheckEmailStep`, `HomeStep`, `SubRegionsStep` | **99** | **75 / 13 / 13** | low | the Resend pin |
 
-- R2 comes before R3 because the form's 403 opens the waitlist. R5 keeps the two sub-region and home JSX blocks in the parent.
-- A browser check with a real password manager is worth having after R3 and R4: jsdom cannot show it.
+- **Suppression rows.** `max-lines` and `max-statements` go at R2, `complexity` and `max-lines-per-function` at R5.
+  R2 has 3 lines and no statements to spare, so its rows may only clear at R3. Prune whatever has cleared and do not squeeze the code to get there.
+- **R5 has 5 lines to spare.** With the home and sub-region blocks left in the parent it is 97 lines and the last row stays. If the real one lands over 80, look at the call sites first; do not hide unrelated hook calls in one hook.
+- **Order.** R2 comes before R3 because the form's 403 opens the waitlist. R3 and R4 do not depend on each other. R5 is last because of the effect order (§3.2 item 2).
+- **R5 could be two PRs.** After Resend alone the file is 174 and the function 134 / 20 / 13. Both halves are low risk, so it stays one.
+- **Largest new units:** `WaitlistStep` 70 lines, `SetPasswordStep` 62, `RegisterForm` 55, `RegisterIdentityFields` 50, `useRegisterForm` 47. All 18 new files lint clean.
+- **The two Turnstile blocks stay written out**, one in each form. A shared component would take their conditions away from the form element. `jscpd` did not flag the pair (0.39% overall, ceiling 0.5%).
+- **`email` stays in the parent**: the form, check-email and the waitlist's 403 all use it.
+- **Hook results** may be passed whole to a step, never into a dependency list (§3.3).
+- **Disables:** one, `jsx-a11y/no-autofocus`, which moves with its comment to `HomeStep` in R5. None added.
+- **Docs:** `platform.md:6` names `RegisterPage` for the postcode step. It stays true, and `HomeStep` can be added in R5.
+- **Browser checks** at desktop and 390px in every step: press the button from the keyboard, let the request fail, and see that focus stays. After R3 and R4, a real password manager as well.
 
-**Bundles** (prototype build): Settings chunk 26.2 to 31.7 KB raw (7.8 to 9.1 gzip), auth chunk 23.9 to 27.4 KB (6.2 to 7.0 gzip), mostly prop types and hook objects. `check:entry` passed. jscpd ran at 0.39% of lines against a 0.5% ceiling.
+**Bundle, registration** (prototype build): the auth chunk goes from 25.0 to 30.6 KB raw (6.4 to 7.6 KB gzip). `check:entry` passed.
+
+**Bundle, Settings** (prototype build): the Settings chunk 26.2 to 31.7 KB raw (7.8 to 9.1 gzip), mostly prop types and hook objects. `check:entry` passed. jscpd ran at 0.39% of lines against a 0.5% ceiling.
 
 ## 6. Churn and open work
 
@@ -200,14 +263,23 @@ To be surveyed again before it starts. The shape:
 3. **Move home and back, and Refresh stays disabled.** Reproduced. Save A to B to A in one opening: the server has cleared the drive times, but the client still thinks A was measured (141, 550). Reopening Settings fixes it.
 4. **A failed home save says nothing** (337). Reproduced. `PostcodeCapture` says "Couldn't save. Try again."
 5. **The Drive times "What does this do?" link is drawn in the Emails section** (947). Reproduced.
-6. **The waitlist email field has no label and no `autoComplete`** (577), only a placeholder. Reproduced.
-7. **The set-password form has no username field** (483). Reproduced as absent. By reading, a password manager may save the new password without a username; not tried in a browser.
-8. **A double press on Resend sends two emails' worth of requests** (168): the cooldown starts only after the answer. Reproduced.
+6. ~~The waitlist email field has no label and no `autoComplete`.~~ Fixed in #2419.
+7. ~~The set-password form has no username field.~~ Fixed in #2423. Still not tried with a real password manager.
+8. ~~A double press on Resend sends two requests.~~ Fixed in #2419, with the focus dropped by `disabled` buttons.
+9. **New. A late duplicate verify frees the held password button.** Reproduced under `StrictMode` in jsdom. The second verify's `finally` (`RP:123`) sets `loading` to false even when its failure is ignored (`RP:120`).
+   If the reader has already pressed Complete registration, the button comes back and a second press sends a second set-password request.
+   By reading, the effect runs once in production, so this looks like a development-only fault today. The fix is small: skip that `setLoading` for the ignored failure.
+10. **New, by reading. "Request a new verification email" does not do that** (`RP:491-497`). It calls `onBackToLogin`, which opens the sign-in page, and that page has no resend.
+   Registering again with the same address works only with a **different username**: `UserService.createPendingUser` refuses a taken username before it clears the unfinished account.
+   Otherwise the reader waits for a reminder email, days later. The fix: ask for the address on that screen and call `POST /api/auth/resend-verification`, which already exists and is rate limited.
 
-By reading only: a tap on the slider can fire both `touchend` and an emulated `mouseup` (820-821), so two saves; and registration buttons use `disabled` while busy, which drops focus in a browser, the problem `busyButton.js` was written for.
+By reading only: a tap on the slider can fire both `touchend` and an emulated `mouseup` (820-821), so two saves.
 
-**A split preserves the fixed behaviour.** 1 to 5 are fixed in #2416; 6, 8 and the dropped focus on `fix/register-form-gaps`; 7 on
-`feat/verify-email-username`. The double save on a tap was not found in a browser.
+**A split preserves the fixed behaviour.** 1 to 5 are fixed in #2416, 6 to 8 as noted. The double save on a tap was not found in a browser.
+
+Also seen, and harmless by reading: the Welcome's `replaceState({}, …)` (`RP:294`) does not copy `history.state`, which `CLAUDE.md` asks of every `replaceState`. By reading, no dialog is open at that point.
+
+**Decided:** 9 and 10 are fixed together in one PR after R5, when `VerifyStep` and `useVerifyLink` exist. Until then R4 moves 9 as it is.
 
 ## 8. Not checked
 
@@ -222,3 +294,4 @@ Measured counts after each step (that plan's rule 13). Function counts are lines
 | step | branch | PR | date | file counted | function | notes |
 |---|---|---|---|---|---|---|
 | S1 | `refactor/settings-views` | #2422 | 2026-12-23 | `USM` 790 → 730 | 737 / 85 / 75 → 684 / 82 / 70 | It took 53 / 3 / 5 off the function, against 77 / 4 / 5 in §5.1. That column is before replacement calls, so expect later steps to come out short too. No suppression row changed. `useFocusLanding` sits where the `focusRequest` state was, and any hook that takes `setFocusRequest` must come after it. The source scans read `src/test/settingsSources.js`: add each new hook or util there; files in `components/settings/` join by themselves. |
+| S3 | `refactor/settings-emails` | #2425 | 2026-12-23 | `USM` 730 → 673 | 684 / 82 / 70 → 626 / 74 / 66 | It took 58 / 8 / 4 off the function, against 73 / 10 / 5 in §5.1. `hooks/useMarketingConsent.js` has two hooks, not one: `useMarketingConsent` above the settings read (the read lists its setter and ref) and `useMarketingRefocus` where the effect was, so the passive order of §3.1 (4) is unchanged. Its second-press guard is defence in depth: a real press is stopped by the disabled element in the browser, though a dispatched click still reaches `onChange`. No suppression row changed. |

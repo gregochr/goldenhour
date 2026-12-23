@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
  */
 const HOOKS_AND_UTILS = [
   '../hooks/useFocusLanding.js',
+  '../hooks/useMarketingConsent.js',
   '../utils/settingsLanding.js',
 ];
 
