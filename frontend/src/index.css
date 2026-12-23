@@ -8341,7 +8341,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 @media (max-height: 600px) {
   .wf-psheet[data-view='first'] .wf-psheet-first {
     padding-bottom: 16px;
-    mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent calc(100% - 4px));
+    mask-image: linear-gradient(to bottom, var(--color-ink) calc(100% - 16px), transparent calc(100% - 4px));
   }
 }
 .wf-psheet-more {
