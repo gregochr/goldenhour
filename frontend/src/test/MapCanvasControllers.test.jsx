@@ -171,6 +171,7 @@ describe('CameraControllers', () => {
     askSelection: { name: 'p' },
     askInset: { bottom: 1 },
     stampAskMove: vi.fn(),
+    stampViewTaken: vi.fn(),
   };
 
   it('mounts fly-to, then fit, then Ask in that order (the door fit must land last)', () => {
@@ -205,5 +206,6 @@ describe('CameraControllers', () => {
     expect(seen['fit-bounds'].target).toBe(camera.fitBoundsTarget);
     expect(seen['ask-camera'].points).toBe(camera.askPickSpots);
     expect(seen['ask-camera'].onOwnMove).toBe(camera.stampAskMove);
+    expect(seen['ask-camera'].onTakeView).toBe(camera.stampViewTaken);
   });
 });

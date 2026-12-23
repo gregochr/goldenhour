@@ -82,7 +82,16 @@ describe('useLocationSheetHandoff', () => {
     const hook = draw();
     const opener = control(inPlaceSlot);
     hook.arrive({ ...ASK, opener });
-    expect(hook.input.askOpenerRef.current).toBe(inPlaceSlot ? opener : null);
+    expect(hook.input.askOpenerRef.current).toEqual(inPlaceSlot ? { node: opener, overView: true } : null);
+  });
+
+  it.each([
+    ['the route that leaves the view (`inPlan`)', { inPlan: true }, true],
+    ['a view that was not open', { inPlan: false }, false],
+  ])('does not record the view as under the sheet for %s', (_route, extra, mapOpen) => {
+    const hook = draw({ mapOpen });
+    hook.arrive({ ...ASK, ...extra, opener: control(true) });
+    expect(hook.input.askOpenerRef.current.overView).toBe(false);
   });
 
   it('acts once per nonce, and not on one already there at mount', () => {

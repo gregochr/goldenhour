@@ -62,7 +62,7 @@ export default function ShellFind({
         // outright: all three routes into search guard on `stackedOverLayer`, which counts `sheetSpot`, so the
         // supported stack is two deep — an area sheet under a place sheet, or search alone (plan-matrix §4 A22).
         // So this arm cannot fire with a sheet up today. It stays because the invariant is
-        // stated once per route — `onGoHome` above and the sheet's own footer state it too —
+        // stated once per route — the ☰ menu's `onGoHome` (in the shell) and the sheet's own footer state it too —
         // and a route added later inherits it instead of rediscovering why this one was
         // exempt. One rule, every route.
         // Per tab since F1: Plan and Coming up plan from the region (the line above is why any sheet
@@ -100,7 +100,7 @@ ShellFind.propTypes = {
   origin: PropTypes.object,
   effectiveReachById: PropTypes.instanceOf(Map),
   detailScoreIndex: PropTypes.object,
-  planScopeNames: PropTypes.object,
+  planScopeNames: PropTypes.arrayOf(PropTypes.string),
   areaFind: PropTypes.object.isRequired,
   pickFindRegion: PropTypes.func.isRequired,
   pickFindWindow: PropTypes.func.isRequired,
