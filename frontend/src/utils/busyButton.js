@@ -12,8 +12,8 @@
  * indicator stays drawn through the request where `disabled` used to take the focus, and the
  * indicator, away — dimmed with the button to 40%.
  *
- * <p>For `.btn-primary`. A `.btn-secondary` button would need its own hover
- * background, not gold.
+ * <p>For `.btn-primary`. A `.btn-secondary` button takes {@link BUSY_BUTTON_SECONDARY}, whose hover
+ * keeps its own fill rather than gold.
  */
 export const BUSY_BUTTON = 'aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-on';
 

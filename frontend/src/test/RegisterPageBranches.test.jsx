@@ -94,7 +94,9 @@ describe('RegisterPage branches', () => {
       // the spent token is gone and a fresh widget was mounted
       expect(screen.getByTestId('reg-submit')).toHaveAttribute('aria-disabled', 'true');
       fireEvent.click(screen.getByTestId('reg-submit'));
+      fireEvent.submit(screen.getByTestId('register-form'));
       expect(AuthApi.register).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId('reg-error')).toHaveTextContent('Registration failed. Please try again.');
       await waitFor(() => expect(widgets.length).toBe(2));
     });
   });
@@ -170,7 +172,7 @@ describe('RegisterPage branches', () => {
       AuthApi.resendVerification.mockRejectedValueOnce({ response: { status: 500, data: { error: 'Mail is down' } } });
       fireEvent.click(screen.getByTestId('resend-button'));
       expect(await screen.findByTestId('resend-error')).toHaveTextContent('Mail is down');
-      expect(screen.getByTestId('resend-button')).toBeEnabled();
+      expect(screen.getByTestId('resend-button')).not.toHaveAttribute('aria-disabled');
 
       AuthApi.resendVerification.mockRejectedValueOnce(new Error('network'));
       fireEvent.click(screen.getByTestId('resend-button'));
@@ -307,6 +309,9 @@ describe('RegisterPage branches', () => {
 
       expect(AuthApi.resendVerification).toHaveBeenCalledTimes(1);
       expectHeld('resend-button');
+      // The count on screen changes every second; the name a screen reader is following does not.
+      expect(screen.getByTestId('resend-button')).toHaveTextContent('Resend in 60s');
+      expect(screen.getByTestId('resend-button')).toHaveAccessibleName('Resend in a moment');
     });
 
     it('holds Create account while its request is out, and sends one', () => {
@@ -347,6 +352,7 @@ describe('RegisterPage branches', () => {
       await act(async () => { refuse(new Error('boom')); });
       expectHeld('waitlist-submit');
       fireEvent.click(screen.getByTestId('waitlist-submit'));
+      expect(screen.getByTestId('waitlist-error')).toHaveTextContent('Something went wrong. Please try again.');
 
       expect(AuthApi.submitWaitlist).toHaveBeenCalledTimes(1);
     });

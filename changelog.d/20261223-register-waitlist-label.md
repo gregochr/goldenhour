@@ -1,4 +1,4 @@
 ### Fixed — the waiting-list email box now has a label
 
-The email box on the "Early access is full" screen had only grey example text, which screen readers can miss and which
-disappears as you type. It is now labelled Email, and your browser can fill it in for you.
+The email box on the "Early access is full" screen had no label of its own, so a screen reader could not reliably
+say what it was for. It is now labelled Email, and your browser can fill it in.

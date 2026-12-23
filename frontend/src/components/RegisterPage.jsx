@@ -77,7 +77,7 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   // The Turnstile script never loaded (blocked, or the domain is not whitelisted). Unlike sign-in,
   // registration has NO server-side fallback (login-registration plan §4 #1): the form says so and
-  // the submit stays disabled.
+  // the submit cannot send (`disabled`, or held after a refusal).
   const [turnstileLoadFailed, setTurnstileLoadFailed] = useState(false);
   const [waitlistEmail, setWaitlistEmail] = useState('');
   const [waitlistSubmitted, setWaitlistSubmitted] = useState(false);
@@ -135,7 +135,8 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
 
   async function handleRegister(event) {
     event.preventDefault();
-    if (loading) return;
+    // A held button (see `registerHeld`) still submits: refused here, so the server's reason stays on screen.
+    if (registerHeld) return;
     if (!emailValid) {
       setError('Please enter a valid email address.');
       return;
@@ -455,6 +456,9 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
               className={`btn-secondary text-xs ${BUSY_BUTTON_SECONDARY}`}
               onClick={handleResend}
               aria-disabled={resending || resendCooldown > 0 || undefined}
+              // The visible count changes every second and the button keeps focus: a steady name, so that a
+              // screen reader is not told it sixty times.
+              aria-label={resendCooldown > 0 ? 'Resend in a moment' : undefined}
               data-testid="resend-button"
             >
               {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend verification email'}
