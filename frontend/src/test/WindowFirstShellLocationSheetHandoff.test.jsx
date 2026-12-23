@@ -334,3 +334,53 @@ describe('WindowFirstShell — the Map callout\'s four-day-sheet handoff', () =>
     raf.mockRestore();
   });
 });
+
+describe('WindowFirstShell — what the handoff carries into the sheet (pinned before W11b)', () => {
+  const ask = (extra = {}) => ({
+    id: 1, name: 'Spot 1', regionName: 'North East', nonce: 1, ...extra,
+  });
+  /** A control in, or outside, the panel stacked over the Ask dock. */
+  const control = (inPlaceSlot) => {
+    const host = document.body.appendChild(document.createElement('div'));
+    if (inPlaceSlot) host.setAttribute('data-place-slot', '');
+    return host.appendChild(document.createElement('button'));
+  };
+  const openAndClose = async (handoff) => {
+    const { setHandoff } = renderWithHandoff();
+    openMapView();
+    act(() => { document.activeElement.blur(); });
+    act(() => setHandoff(handoff));
+    fireEvent.click(await screen.findByTestId('location-sheet-close'));
+    expect(screen.queryByTestId('location-sheet')).toBeNull();
+  };
+
+  afterEach(() => { document.body.innerHTML = ''; });
+
+  it('returns focus to the control it was told of, when that is in the panel over Ask', async () => {
+    const opener = control(true);
+    await openAndClose(ask({ opener }));
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('does not take focus to a control outside that panel', async () => {
+    const opener = control(false);
+    const focus = vi.spyOn(opener, 'focus');
+    await openAndClose(ask({ opener }));
+    expect(focus).not.toHaveBeenCalled();
+  });
+
+  it('names the region it was given on the sheet', async () => {
+    const { setHandoff } = renderWithHandoff();
+    act(() => setHandoff(ask()));
+    expect(await screen.findByTestId('location-sheet')).toHaveTextContent('North East');
+  });
+
+  it('takes Find down as it lands, being the only layer', async () => {
+    const { setHandoff } = renderWithHandoff();
+    fireEvent.keyDown(document, { key: 'k', metaKey: true });
+    await screen.findByTestId('plan-search-panel');
+    act(() => setHandoff(ask()));
+    await screen.findByTestId('location-sheet');
+    expect(screen.queryByTestId('plan-search-panel')).toBeNull();
+  });
+});

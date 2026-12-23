@@ -67,6 +67,8 @@ import useAreaFind from '../hooks/useAreaFind.js';
 import useFindKeys from '../hooks/useFindKeys.js';
 import useFindPicks from '../hooks/useFindPicks.js';
 import useFindState from '../hooks/useFindState.js';
+import useLocationSheetHandoff from '../hooks/useLocationSheetHandoff.js';
+import useSheetLayers from '../hooks/useSheetLayers.js';
 import { useFavourites } from '../context/FavouritesContext.jsx';
 import YourPlacesRow from './YourPlacesRow.jsx';
 import { weekBestOf } from '../utils/weekBest.js';
@@ -315,27 +317,6 @@ export default function WindowFirstShell({
   /** The in-app guide (G2): its door here is the ☰ menu's Guide row. */
   const guide = useGuide();
   const { guideModal } = guide;
-  /**
-   * The location whose four-day sheet is open, or null (P8).
-   *
-   * <p>Only the spot's identity is held. Every figure the sheet prints — the rating, the prose, the
-   * drive, the departure — is looked up live from the payloads on each render, so a sheet left open
-   * across a poll shows the new forecast rather than a snapshot of the old one. Holding the derived
-   * sheet here instead would be the same freeze, one level up.
-   */
-  const [sheetSpot, setSheetSpot] = useState(null);
-  /**
-   * The window the open sheet should FOCUS — `date:targetType`, or null.
-   *
-   * <p>Only the map's callout route sets it (increment §1): that route promises "the rest of THIS
-   * narrative", so the sheet must open on the window whose prose was clicked, not on its own best.
-   * Every other entry point leaves it null and keeps `buildLocationSheet`'s own seeding.
-   *
-   * <p>Held beside {@code sheetSpot} rather than on it, because it is not part of the location's
-   * identity — the sheet is keyed on `sheetSpot.id ?? sheetSpot.name`, and folding a window into
-   * that key would remount the whole dialog whenever the map's window changed underneath it.
-   */
-  const [sheetWindowKey, setSheetWindowKey] = useState(null);
 
   const hasMapPane = mapPane != null;
   /** Whether Operations is showing: the page's address says so and `App` handed over the pane (admin only). */
@@ -439,27 +420,12 @@ export default function WindowFirstShell({
   const {
     lensSentinelRef, lensStuck, weekNode, setWeekNode,
   } = useShellLens();
-  /**
-   * The drill-down's window, held by KEY rather than by the card object.
-   *
-   * <p>A card is a derived snapshot: the provider rebuilds every one of them on the ten-minute
-   * poll, when the reach fetch lands, and whenever the lens tier moves. Holding the object would
-   * leave the sheet describing a list the page behind it had already replaced — and the reach
-   * control inside it filtering an array nothing else on screen still uses. Holding the key means
-   * the sheet always reads the live card, and a window that has passed simply closes it rather than
-   * becoming a dialog about a window that no longer exists.
-   */
-  const [sheetKey, setSheetKey] = useState(null);
+  // The sheet layers' state (`useSheetLayers`), and the card the spot list shows, derived live from its key.
+  const {
+    sheetKey, setSheetKey, sheetScope, setSheetScope, sheetSpot, setSheetSpot, sheetWindowKey, setSheetWindowKey,
+    openSheetLayer,
+  } = useSheetLayers();
   const sheetCard = sheetKey == null ? null : windowCards.find((c) => c.key === sheetKey) || null;
-  /**
-   * The Map's snapshot at the press that opened the list (glance-to-map-plan.md G1), so the list says what the Map
-   * says. {@code {spotKeys, floorId, tierId, onPick}}: the {@code heatSpotKey}s the Map held in scope (the list's
-   * spots are intersected with them, so its counts match the Map's), the Map's own rating floor and drive tier ids
-   * (what the sheet opens on), and the callback that selects a place on the Map in place. The list opens only from
-   * the Map, so this is set and cleared together with {@code sheetKey} in {@code openSheetLayer}: a stale snapshot
-   * can never ride onto another opening.
-   */
-  const [sheetScope, setSheetScope] = useState(null);
   /** The card the list shows: the live card, its spots narrowed to the Map's in-scope set. */
   const sheetCardShown = sheetCard != null
     ? {
@@ -470,23 +436,6 @@ export default function WindowFirstShell({
     }
     : null;
 
-  /**
-   * Opens exactly ONE sheet layer (the list, the four-day location sheet or a spot sheet), taking down whatever else
-   * was there.
-   *
-   * <p>Two of them open together would answer one Escape press twice, which breaches the one-layer-per-press rule, and
-   * {@code useDialogFocus} is deliberately not a focus trap, so a keyboard reader can Tab back onto a layer under a
-   * backdrop. Making them exclusive rather than ordering them is the smaller change and the better one: one layer, one
-   * press to take it off.
-   */
-  const openSheetLayer = useCallback((next) => {
-    setSheetSpot(next?.spot ?? null);
-    // Every caller here is a PLAN surface, which carries no map window — and clearing rather than
-    // leaving it is what stops one route's focused window riding onto another's sheet.
-    setSheetWindowKey(null);
-    setSheetKey(next?.sheetKey ?? null);
-    setSheetScope(next?.sheetScope ?? null);
-  }, []);
   /**
    * Takes every dialog this shell owns down when `App`'s settings dialog opens — by whichever route.
    *
@@ -570,27 +519,6 @@ export default function WindowFirstShell({
     return () => registerCloseDialogs?.(null);
   }, [registerCloseDialogs]);
 
-  /**
-   * The Map tab callout's four-day-sheet handoff (map-tab-v2-plan.md §3 P9) — `openFullMapTab`'s
-   * shape, in reverse.
-   *
-   * <p><b>The sheet lands as the ONLY dialog layer on either route, and the two routes differ only
-   * in whether the tab moves.</b> {@code inPlan} is true for the callout's `Open in Plan` button,
-   * whose label names the Plan tab, and false for the clamped prose's `Four days here ›`, which is
-   * a peek: the map stays on screen behind the sheet and the callout stays mounted, so dismissing
-   * the sheet returns the reader to the selection they opened it from (an owner ask — "I'd like it
-   * to stay with the map behind, then I can back track on my user journey").
-   *
-   * <p>⚠️ <b>Both routes go through {@link closeShellLayers}.</b> It is the shell's one list of "take every dialog
-   * this shell owns down", so a dialog added later cannot reach one route and miss the other.
-   *
-   * <p>⚠️ <b>The clearing and the {@code setSheetSpot} must stay in ONE synchronous body.</b>
-   * {@link closeShellLayers} clears {@code sheetSpot} (along with the Map list's `sheetKey`), so the
-   * {@code setSheetSpot} call below survives only because it is in the SAME React batch: two calls to one setter inside
-   * one commit resolve to the LAST one, never the {@code null} made a line earlier.
-   *
-   * <p>Guarded by its own nonce and its own ref, so a stale handoff is never acted on twice.
-   */
   // Declared before the handoff effect that sets them (`react-hooks/immutability`).
   // True while the location sheet up was opened from Ask's SHEET (set by `askOpenInPlan`).
   const askSheetReturnRef = useRef(false);
@@ -605,50 +533,11 @@ export default function WindowFirstShell({
   const sheetFromFindRef = useRef(false);
   // True while the area sheet up was opened by a Find pick: its close returns focus to the Find button.
   const areaFromFindRef = useRef(false);
-  const sheetHandoffNonce = locationSheetHandoff?.nonce ?? null;
-  const lastHandledSheetHandoff = useRef(locationSheetHandoff?.nonce ?? null);
-  useEffect(() => {
-    if (sheetHandoffNonce == null || sheetHandoffNonce === lastHandledSheetHandoff.current) return;
-    lastHandledSheetHandoff.current = sheetHandoffNonce;
-    const toScreen = locationSheetHandoff.inPlan === true;
-    // A sheet opened from a place panel stacked over the dock (K5): the pressed control is inside the dock, which goes
-    // inert under the sheet, so it is passed explicitly (Safari does not focus a pressed button) and focus is returned
-    // to it on close, by the effect that does the same for "Open in Plan".
-    const stackedOpener = locationSheetHandoff.opener;
-    askOpenerRef.current = stackedOpener instanceof HTMLElement && stackedOpener.closest('[data-place-slot]')
-      ? stackedOpener : null;
-    // `inPlan`: close the map view and open the sheet on the screen (D12); focus returns to the screen when the sheet
-    // closes. Otherwise the sheet is layer 1 over the view, which stays.
-    if (toScreen) {
-      // A handoff arriving from OUTSIDE this component: responding to it is the effect's whole purpose.
-      if (mapOpen) closeMap({ restoreFocus: false });
-    }
-    closeShellLayers();
-    setSheetSpot({
-      id: locationSheetHandoff.id ?? null,
-      name: locationSheetHandoff.name ?? '',
-      regionName: locationSheetHandoff.regionName ?? null,
-    });
-    // The window the map was on, so the sheet opens ON it rather than on its own best — see
-    // `MapView.handleOpenLocationSheet`'s note for the defect this closes. Null for every other
-    // entry point (search, a field chip, a spot card), which keeps their seeding exactly as it was.
-    setSheetWindowKey(locationSheetHandoff.date && locationSheetHandoff.targetType
-      ? `${locationSheetHandoff.date}:${locationSheetHandoff.targetType}`
-      : null);
-    // ⚠️ ONLY on the route that leaves the map view: an external ask arrives with focus wherever the caller (a callout
-    // button that is about to be hidden along with its whole view) left it. On the peek route the view is NOT hidden —
-    // the button is still on screen behind the sheet — so moving focus to the heading would both send the reader
-    // somewhere they did not ask to go and overwrite the very element `useDialogFocus` is about to capture as the
-    // sheet's return address.
-    if (toScreen) {
-      // The opener (on the map view) goes hidden and a browser refuses focus there: close returns to the screen.
-      sheetTabReturnRef.current = true;
-      requestAnimationFrame(() => screenHeadingNode()?.focus());
-    }
-    // `setSheetSpot` is deliberately absent from the dependency list — it is rebuilt every render, and the nonce is
-    // the trigger already in it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sheetHandoffNonce, locationSheetHandoff]);
+  // The Map callout's handoff into the four-day sheet, its effect at this slot (`useLocationSheetHandoff`).
+  useLocationSheetHandoff({
+    locationSheetHandoff, mapOpen, closeMap, closeShellLayers, setSheetSpot, setSheetWindowKey, screenHeadingNode,
+    askOpenerRef, sheetTabReturnRef,
+  });
 
   // ⚠️ A key whose card has gone stops rendering but is not released, and the effect that would
   // release it is a `setState` inside `useEffect` that `react-hooks/set-state-in-effect` rejects.
@@ -970,7 +859,7 @@ export default function WindowFirstShell({
    * {@code stackedOverLayer}). A dialog this shell does not own (settings, the postcode prompt) refuses the press, as
    * {@code openAskSheet} does — a second {@code aria-modal} over it is the thing the rule is for.
    *
-   * <p>The sheet is the Plan tab's own, with the window the handoff effect above gives the map's callout:
+   * <p>The sheet is the Plan tab's own, with the window `useLocationSheetHandoff` gives the map's callout:
    * {@code sheetWindowKey} is {@code date:targetType}, so it opens on the pick's window rather than on its
    * own best. {@link closeShellLayers} clears {@code sheetSpot}, and the setter after it wins only because both
    * are in ONE batch — the reason that effect's own note records, and why this is a handler and not
