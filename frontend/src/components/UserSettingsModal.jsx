@@ -18,27 +18,20 @@ import { useGuide } from '../context/GuideContext.jsx';
 import { GuideWhy } from './guide/GuideLink.jsx';
 import DangerZoneSection from './settings/DangerZoneSection.jsx';
 import EmailsSection from './settings/EmailsSection.jsx';
+import LocalRadiusControl from './settings/LocalRadiusControl.jsx';
 import ProfileSection from './settings/ProfileSection.jsx';
 import SettingsHeader from './settings/SettingsHeader.jsx';
 import { RefreshResult, RefreshSpinner } from './settings/RefreshViews.jsx';
 import useAccountDeletion from '../hooks/useAccountDeletion.js';
 import useFocusLanding from '../hooks/useFocusLanding.js';
+import useLocalRadius, { DEFAULT_RADIUS_MILES } from '../hooks/useLocalRadius.js';
 import useMarketingConsent, { useMarketingRefocus } from '../hooks/useMarketingConsent.js';
 import { LANDING_TARGET } from '../utils/settingsLanding.js';
 import AppearanceSetting from './AppearanceSetting.jsx';
 
-/** The keys that move a range slider. Releasing any other (Tab, Escape, a modifier) is not a choice. */
-const SLIDER_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']);
-
 /**
  * Settings modal — user profile, home postcode, and drive time management.
  */
-/**
- * Slider fallback when the user has never chosen a radius. Display only — the value is not sent
- * unless the user actually moves the control, so the server keeps deciding what null means.
- */
-const DEFAULT_RADIUS_MILES = 22;
-
 export default function UserSettingsModal({
   onClose, onDriveTimesRefreshed, startSettingsRead, onHomeSaved, onDriveTimesRecalculated,
   focusField = null, restoreFocusFallback = null,
@@ -61,14 +54,6 @@ export default function UserSettingsModal({
   const postcodeRef = useRef(null);
   const [loading, setLoading] = useState(true);
   const [postcode, setPostcode] = useState('');
-  // Null until settings load, then the saved value or the 22-mile default. Kept separate from
-  // the postcode's lookup/save cycle because the radius can be changed on its own.
-  // Null until settings load. NOT defaulted to 22 here: a client-side default gets written back
-  // on the next save and would silently override a server-configured one for a user who never
-  // touched the slider.
-  const [radius, setRadius] = useState(null);
-  const [radiusSaving, setRadiusSaving] = useState(false);
-  const [radiusError, setRadiusError] = useState(false);
   const homeWrites = useHomeWrites(DEFAULT_RADIUS_MILES);
   // Marketing-email consent. Seeded ONLY from the settings read below, never from `AuthContext`.
   const {
@@ -112,6 +97,12 @@ export default function UserSettingsModal({
   const refreshErrorRef = useRef(null);
   const refreshResultId = useId();
   const refreshErrorId = useId();
+  // The local radius. It reads and writes the served settings, and its save can find the drive times gone.
+  const {
+    radius, setRadius, radiusSaving, radiusError, setRadiusError, handleRadiusCommit,
+  } = useLocalRadius({
+    settings, setSettings, homeWrites, setDriveTimesPostcode,
+  });
   const fetchSettings = useCallback(async () => {
     // Numbered by the page as it is ASKED, so an answer that lands after a newer one — this
     // dialog closed before it answered, then reopened and saved in — is dropped there.
@@ -138,7 +129,7 @@ export default function UserSettingsModal({
     } finally {
       setLoading(false);
     }
-  }, [homeWrites, marketingSavingRef, setMarketingOptIn]);
+  }, [homeWrites, marketingSavingRef, setMarketingOptIn, setRadius]);
 
   // Land on the field the caller opened the dialog for. The map's "centre on home" control, with
   // no postcode saved, is a signpost — it exists to say where the missing setting is — so it must
@@ -240,43 +231,6 @@ export default function UserSettingsModal({
       setFailedSave(lookupResult);
     } finally {
       setSaving(false);
-    }
-  };
-
-  /**
-   * Persists the radius on its own.
-   *
-   * Requires a saved home, because the radius is measured FROM it — the field is disabled without
-   * one. Sends the stored postcode back unchanged rather than inventing a radius-only endpoint:
-   * the two settings belong to the same record and the same screen — and so the two writes take
-   * turns (`useHomeWrites`).
-   */
-  const handleRadiusCommit = async (next, save = homeWrites.saveRadius) => {
-    if (!settings?.homePostcode || settings.homeLatitude == null) return;
-    // Moving the slider IS choosing.
-    const write = save(next);
-    if (!write) return;
-    setRadiusSaving(true);
-    setRadiusError(false);
-    try {
-      const updated = await write.done;
-      if (!updated) return;
-      // Merge rather than replace: saveHome's response carries no resolved place name (it does
-      // not geocode), so assigning it wholesale blanked the "Durham, County Durham" line the
-      // user was looking at.
-      setSettings((prev) => ({ ...prev, ...updated, homePlaceName: updated?.homePlaceName
-        ?? prev?.homePlaceName, driveTimesCalculatedAt: updated?.driveTimesCalculatedAt ?? null }));
-      // As after a home save: a radius save finds the drive times cleared when the home moved elsewhere, or when
-      // an earlier save's answer was lost.
-      if (!updated?.driveTimesCalculatedAt) setDriveTimesPostcode(null);
-      // Trust the server's echo over the local value — it clamps to 10-50.
-      if (write.isLatest() && updated?.localRadiusMiles != null) setRadius(updated.localRadiusMiles);
-    } catch {
-      // Surfaced, not swallowed. A silent failure left the slider showing a value that was never
-      // persisted, so the setting looked applied and the panel disagreed with it.
-      if (write.isLatest()) setRadiusError(true);
-    } finally {
-      if (write.isLatest()) setRadiusSaving(false);
     }
   };
 
@@ -555,90 +509,16 @@ export default function UserSettingsModal({
                 </p>
               )}
 
-              {/* Local radius — directly beneath the postcode it is measured from, and still Pro.
-                  Nothing on the page reads it now: the map's ⌂ used to frame this radius, until
-                  map-tab-v2 P11 made the ⌂ a scope reset; Ask's nearHome still does. It carries
-                  its own greying now that the section around it is open, per the role-gating
-                  pattern. */}
-              <div
-                className={`mt-4${!isPro ? ' opacity-45 pointer-events-none' : ''}`}
-                data-testid="settings-local-radius"
-              >
-                {/* The label names the slider and the hint describes it. Named by the whole label,
-                    the slider read "Local radiusHow far counts as close to home." (measured in
-                    Chromium), so the two are split by id.
-
-                    The label's own text needs a real space between them too. What reads that text
-                    rather than the slider's name — copy, `innerText`, and the accessibility tree a
-                    screen reader's reading mode walks — got the same glued words, because the gap a
-                    sighted reader sees used to be the hint's margin, and a margin is not text. A bare space would widen that gap by its own width, so the
-                    space sits in a fixed 0.5rem box that replaces the 0.5rem margin. Measured in
-                    Chromium, WebKit and Firefox with the web font loaded: every box identical at
-                    64 widths from 240 to 1440px, and each engine's `innerText` separated.
-                    ⚠️ `whitespace-pre` is load-bearing: without it the lone space collapses, and
-                    the text stays glued in all three. */}
-                <label
-                  htmlFor="local-radius"
-                  className="block text-sm text-ink mb-1"
-                >
-                  <span id="local-radius-label">Local radius</span>
-                  <span className="inline-block w-2 whitespace-pre" data-testid="settings-radius-label-gap">
-                    {' '}
-                  </span>
-                  <span id="local-radius-hint" className="text-ink-3 text-xs">
-                    How far counts as close to home.
-                  </span>
-                </label>
-                <div className="flex items-center gap-3">
-                  <input
-                    id="local-radius"
-                    aria-labelledby="local-radius-label"
-                    aria-describedby="local-radius-hint"
-                    type="range"
-                    min="10"
-                    max="50"
-                    step="2"
-                    value={radius ?? DEFAULT_RADIUS_MILES}
-                    // NOT disabled while saving: toggling disabled mid-interaction blurs the
-                    // slider and drops the keyboard focus a user is still arrow-keying with.
-                    disabled={!isPro || !settings?.homePostcode}
-                    onChange={(e) => setRadius(Number(e.target.value))}
-                    // Commit on release, not on every drag frame: the slider spans 21 stops and
-                    // a PUT per stop would hammer the endpoint for one decision.
-                    onMouseUp={(e) => handleRadiusCommit(Number(e.target.value))}
-                    onTouchEnd={(e) => handleRadiusCommit(Number(e.target.value))}
-                    onBlur={(e) => handleRadiusCommit(Number(e.target.value), homeWrites.saveRadiusOnLeave)}
-                    onKeyUp={(e) => { if (SLIDER_KEYS.has(e.key)) void handleRadiusCommit(Number(e.target.value)); }}
-                    className="flex-1"
-                    data-testid="settings-radius-slider"
-                  />
-                  <span
-                    className="tabular-nums text-sm text-ink w-16 text-right max-[639px]:w-[5.5rem] max-[639px]:whitespace-nowrap"
-                    data-testid="settings-radius-value"
-                  >
-                    {radius ?? DEFAULT_RADIUS_MILES} miles
-                  </span>
-                  {/* Feedback WITHOUT disabling the slider: toggling `disabled` mid-interaction
-                      blurs the control and drops the focus of a user still arrow-keying it. */}
-                  <span
-                    className="tabular-nums text-xs text-ink-3 w-12"
-                    aria-live="polite"
-                    data-testid="settings-radius-status"
-                  >
-                    {radiusSaving ? 'Saving…' : ''}
-                  </span>
-                </div>
-                {!settings?.homePostcode && (
-                  <p className="text-xs text-ink-3 mt-1">
-                    Set a home postcode first — the radius is measured from it.
-                  </p>
-                )}
-                {radiusError && (
-                  <p className="text-xs text-danger mt-1" data-testid="settings-radius-error">
-                    Could not save the radius. Try again.
-                  </p>
-                )}
-              </div>
+              <LocalRadiusControl
+                isPro={isPro}
+                hasHome={Boolean(settings?.homePostcode)}
+                radius={radius}
+                saving={radiusSaving}
+                failed={radiusError}
+                setRadius={setRadius}
+                onCommit={handleRadiusCommit}
+                saveOnLeave={homeWrites.saveRadiusOnLeave}
+              />
               {/* Outside the greyed wrapper: pointer-events-none would make the door unpressable. */}
               {!isPro && <GuideWhy section="settingsRadius" testId="guide-why-radius" />}
             </div>
