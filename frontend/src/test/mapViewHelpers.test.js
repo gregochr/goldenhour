@@ -4,6 +4,7 @@ import {
 import {
   returnTideButtonFocus, toolbarRoomStyle, getNextEventType, keepsSelectionOverAsk,
 } from '../utils/mapViewHelpers.js';
+import { setRewind } from '../utils/rewind.js';
 import { placePanelWidth } from '../utils/mapCallout.js';
 
 describe('returnTideButtonFocus', () => {
@@ -63,7 +64,11 @@ describe('getNextEventType', () => {
   });
 
   it('is sunset on any other date', () => {
-    expect(getNextEventType([at(['LANDSCAPE'], `${TODAY}T10:00:00`)], '2026-01-16')).toBe('SUNSET');
+    const tomorrow = [{
+      locationType: ['LANDSCAPE'],
+      forecastsByDate: new Map([['2026-01-16', { sunrise: { solarEventTime: '2026-01-16T08:00:00' } }]]),
+    }];
+    expect(getNextEventType(tomorrow, '2026-01-16')).toBe('SUNSET');
   });
 
   it('reads past a wildlife-only place', () => {
@@ -103,5 +108,43 @@ describe('keepsSelectionOverAsk', () => {
 
   it('lets the choice open with nothing selected', () => {
     expect(keepsSelectionOverAsk({ ...asked, selected: null })).toBe(false);
+  });
+});
+
+describe("getNextEventType's own clock and places", () => {
+  const place = (date, locationType, sunrise) => [{
+    locationType, forecastsByDate: new Map([[date, { sunrise: { solarEventTime: sunrise } }]]),
+  }];
+
+  beforeEach(() => vi.useFakeTimers({ toFake: ['Date'] }));
+  afterEach(() => {
+    setRewind(null);
+    vi.useRealTimers();
+  });
+
+  it('takes today from the UK calendar just after a summer midnight', () => {
+    vi.setSystemTime(new Date('2026-06-15T23:30:00Z'));
+    expect(getNextEventType(place('2026-06-16', ['LANDSCAPE'], '2026-06-16T03:40:00'), '2026-06-16')).toBe('SUNRISE');
+  });
+
+  it('reads the rewound instant', () => {
+    vi.setSystemTime(new Date('2026-01-20T12:00:00Z'));
+    setRewind('2026-01-15T07:00:00Z');
+    expect(getNextEventType(place('2026-01-15', ['LANDSCAPE'], '2026-01-15T08:20:00'), '2026-01-15')).toBe('SUNRISE');
+  });
+
+  it('reads a place that is wildlife as well as landscape', () => {
+    vi.setSystemTime(new Date('2026-01-15T07:00:00Z'));
+    const both = place('2026-01-15', ['LANDSCAPE', 'WILDLIFE'], '2026-01-15T08:20:00');
+    expect(getNextEventType(both, '2026-01-15')).toBe('SUNRISE');
+  });
+
+  it('reads past a place with no types', () => {
+    vi.setSystemTime(new Date('2026-01-15T09:00:00Z'));
+    const places = [
+      ...place('2026-01-15', [], '2026-01-15T08:20:00'),
+      ...place('2026-01-15', ['LANDSCAPE'], '2026-01-15T10:00:00'),
+    ];
+    expect(getNextEventType(places, '2026-01-15')).toBe('SUNRISE');
   });
 });

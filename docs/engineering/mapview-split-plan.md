@@ -3,7 +3,7 @@
 **Status: draft 3, 2026-12-23.** Surveyed at `3bff98213`; every line number is that commit's. #2408 has merged since and
 moved MapView by +37/−17, so each step finds its ranges again before it starts.
 
-**Re-measured at M1** (`main` plus #2430, after place card phase 4, #2427): before M1 the function was 2,822 counted
+**Re-measured at M1** (`main`, after place card phase 4, #2427): before M1 the function was 2,822 counted
 lines, 557 statements and complexity 590 in a file of 3,166, with 55 props, 51 with defaults. The figures and line numbers
 below are still the survey's. Phase 4 removed `onOpenLocationSheet` and `handleOpenLocationSheet`; every other name the
 later steps move is still in the file. Draft 1 went through three adversarial
@@ -179,15 +179,15 @@ of the rows is a preference, by risk. Every range is in Appendix A.
 | M12 | Tide cues; label spots; the bounds hand-off; big seas; the pulse. The strip model is a builder below. MapView reads the bounds (3579) between the first two calls and passes them in | `useMapTide`, `useMapSpots` | 124/34/21 | 936, 3580, 3742, 3782, 3830, 3843 | high | 3 | M0 |
 | M13 | Reach; filter toggles after the door's filter functions; clear-all and the count as a builder below | `useMapReach`, `useMapFilterActions` | 71/26/24 | 506, after 707 | medium | 2 | — |
 | M14 | Scope and camera state; frame bounds and jumps | `useMapScope` | 55/17/32 | 633, 689, 1909 | medium | 3 | M0 |
-| M15 | Window state, date invalidation, resets, aurora auto-jump, the live-only night, the row writers | `useMapWindow` | 100/15/7 | 398, 444, 1039, 1392, 1958, 3138 | high | 3 | M0; place card phase 4 |
+| M15 | Window state, date invalidation, resets, aurora auto-jump, the live-only night, the row writers | `useMapWindow` | 100/15/7 | 398, 444, 1039, 1392, 1958, 3138 | high | 3 | M0 |
 | M16 | Best bet on arrival | `useBestBetArrival` | 37/6/0 | 2945, below the camera's | medium | 3 | M0 |
 | M17 | Older-day landing | `useOlderDayLanding` | 34/7/2 | 3498 | low | 2 | — |
-| M18 | Status sentence (its state stays at 454, where earlier hooks need it), then topics, then High-water expiry | `useMapSentence`, `useMapTopics`, `useHighWaterExpiry` | 146/32/11 | 454, 3931, 3970, 4021, 4097 | high | 3 | M0; the sentence fix (§7) |
-| M19 | Warnings and lens | `useWarningLens` | 145/28/25 | 707, 2757, 3001 | medium-high | 3 | the sentence fix (§7) |
-| M20 | Ask; then selection and focus return. `panelPickNav`, `askMode` and `askInset` are builders below | `useMapAsk`, `useMapSelection` | 156/37/33 | 451, 468, 727, 2847, 3156, 3836 | high, two PRs | full | the crash fix (§7); place card phase 4; tests for 5410–5420 |
-| M21 | Plan door landing and night; then the lens and its lifetime. `doorLens` is a builder below | `usePlanDoor`, `useDoorLens` | 206/51/41 | 586, 707, 1136, 3454 | **highest**, two PRs | full | M0; place card phase 4 |
+| M18 | Status sentence (its state stays at 454, where earlier hooks need it), then topics, then High-water expiry | `useMapSentence`, `useMapTopics`, `useHighWaterExpiry` | 146/32/11 | 454, 3931, 3970, 4021, 4097 | high | 3 | M0 |
+| M19 | Warnings and lens | `useWarningLens` | 145/28/25 | 707, 2757, 3001 | medium-high | 3 | — |
+| M20 | Ask; then selection and focus return. `panelPickNav`, `askMode` and `askInset` are builders below | `useMapAsk`, `useMapSelection` | 156/37/33 | 451, 468, 727, 2847, 3156, 3836 | high, two PRs | full | tests for 5410–5420 |
+| M21 | Plan door landing and night; then the lens and its lifetime. `doorLens` is a builder below | `usePlanDoor`, `useDoorLens` | 206/51/41 | 586, 707, 1136, 3454 | **highest**, two PRs | full | M0 |
 | M22 | Find | `useMapFind` | 65/11/9 | 3289 | medium | 3 | tests for 3319–3340 |
-| M23 | Menus, panels and releases as hooks; then the Escape ladder as a builder below | `useMapDialogs`, `buildEscapeLadder` | 172/45/28 | 689, 767, 1326, 4205 | high, two PRs | full | place card phase 4 |
+| M23 | Menus, panels and releases as hooks; then the Escape ladder as a builder below | `useMapDialogs`, `buildEscapeLadder` | 172/45/28 | 689, 767, 1326, 4205 | high, two PRs | full | — |
 | M24 | The JSX's prop objects | builders in `components/map/` | JSX 469 → ~40 | below | medium | full | all above |
 | M25 | The 52 defaults | `withMapDefaults*`: `=== undefined`, never a spread | complexity ~52 | top | medium | 2 | W-final, whose pattern it copies |
 
