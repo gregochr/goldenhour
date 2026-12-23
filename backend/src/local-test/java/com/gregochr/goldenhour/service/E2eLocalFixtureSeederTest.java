@@ -317,9 +317,9 @@ class E2eLocalFixtureSeederTest {
     private E2eLocalFixtureSeeder seeder(DataSource ds, String... profiles) {
         StandardEnvironment env = new StandardEnvironment();
         env.setActiveProfiles(profiles);
-        return new E2eLocalFixtureSeeder(regionRepository, locationRepository, tideRepository, tideService, forecastRepository,
-                cacheRepository, evaluationService, briefingService, slotBuilder, hierarchyBuilder, rollup,
-                headlineGenerator, viewService, almanac, freshness, ds, env, CLOCK, MAPPER, health, roleUsers,
+        return new E2eLocalFixtureSeeder(regionRepository, locationRepository, tideRepository, tideService,
+                forecastRepository, cacheRepository, evaluationService, briefingService, slotBuilder, hierarchyBuilder,
+                rollup, headlineGenerator, viewService, almanac, freshness, ds, env, CLOCK, MAPPER, health, roleUsers,
                 warningFixture);
     }
 
