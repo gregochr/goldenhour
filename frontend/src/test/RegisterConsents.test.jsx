@@ -18,6 +18,7 @@ describe('RegisterConsents', () => {
   it('draws both ticks as given, and reports a press on either', () => {
     const props = draw();
 
+    [terms(), marketing()].forEach((tick) => expect(tick).not.toHaveAttribute('aria-disabled'));
     fireEvent.click(terms());
     fireEvent.click(marketing());
 

@@ -56,6 +56,8 @@ describe('useRegisterForm', () => {
     ['a'.repeat(31), false],
     ['has space', false],
     ['ok_na-me1', true],
+    ['!abc', false],
+    ['abc!', false],
   ])('judges the username %s', (username, valid) => {
     const { result } = renderHook(() => useRegisterForm(page()));
     act(() => result.current.setUsername(username));
@@ -64,7 +66,7 @@ describe('useRegisterForm', () => {
   });
 
   it.each([
-    ['a@b.co', true], ['a@b', false], ['a b@c.co', false], ['@b.co', false], ['a@b.co x', false], [' a@b.co', false],
+    ['a@b.co', true], ['ab@cd.ef', true], ['a@b', false], ['a b@c.co', false], ['@b.co', false], ['a@b.co x', false], [' a@b.co', false],
   ])('judges the address %s', (email, valid) => {
     const { result } = renderHook(() => useRegisterForm(page({ email })));
 
@@ -92,6 +94,7 @@ describe('useRegisterForm', () => {
     await submit(result);
 
     expect(register).toHaveBeenCalledWith('alice', 'a@b.co', 'tok', true, true, 'inv');
+    expect(props.setError.mock.calls).toEqual([['']]);
     expect(props.setStep).toHaveBeenCalledWith('CHECK_EMAIL');
     expect(props.setLoading.mock.calls).toEqual([[true], [false]]);
   });
