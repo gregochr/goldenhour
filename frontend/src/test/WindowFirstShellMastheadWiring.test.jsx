@@ -173,3 +173,16 @@ describe.each([['wide', false], ['phone', true]])('WindowFirstShell — the mast
     expect(row.getAttribute('aria-controls')).toBe(controls);
   });
 });
+
+describe('WindowFirstShell — the light row across the two widths', () => {
+  it.each([['wide to phone', false], ['phone to wide', true]])('keeps the focus on the nudge, %s', (_way, phone) => {
+    mockIsMobile = phone;
+    const view = draw({ homePlace: null }, { light: null });
+    act(() => { screen.getByTestId('masthead-set-postcode').focus(); });
+
+    mockIsMobile = !phone;
+    act(() => { view.change({}); });
+
+    expect(document.activeElement).toBe(screen.getByTestId('masthead-set-postcode'));
+  });
+});
