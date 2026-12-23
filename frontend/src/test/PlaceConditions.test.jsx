@@ -64,6 +64,39 @@ describe('PlaceConditions', () => {
     expect(screen.getByTestId('map-callout-weather')).toBeInTheDocument();
   });
 
+  it('dates a stood-down window by its own run and reason, not by a score', () => {
+    box({
+      forecast: { forecastRunAt: '2026-12-22T05:04:00', triageReason: 'PRECIPITATION' }, scoreEntry: null, rated: false,
+    });
+    expect(screen.getByTestId('map-callout-stamp')).toHaveTextContent('not evaluated by Claude due to');
+  });
+
+  it('keeps the score stamp on a rated window that once stood down', () => {
+    box({ forecast: { triageReason: 'PRECIPITATION' } });
+    expect(screen.getByTestId('map-callout-stamp')).toHaveTextContent('Forecast 22 Dec 05:04');
+  });
+
+  it('draws the served badges, with their line icon or glyph and the Lite lock', async () => {
+    getForecastDetail.mockResolvedValue({
+      surgeTotalMetres: 1.2, surgeRiskLevel: 'HIGH', inversionPotential: 'STRONG', lowCloudBasePresent: true,
+      aerosolOpticalDepth: 0.6, dust: 80, pm25: 2,
+    });
+    box({ forecast: FORECAST });
+    expect(await screen.findByTestId('map-callout-fact-inversion')).toHaveTextContent('Strong cloud inversion');
+  });
+
+  it('shows the sky word alone when the slot has no weather', () => {
+    box({ slot: { sky: 'CLEAR' }, scoreEntry: null });
+    expect(screen.getByTestId('map-callout-sky')).toHaveTextContent('Clear overhead');
+    expect(screen.queryByTestId('map-callout-weather')).toBeNull();
+  });
+
+  it('shows the weather line alone when the slot names no sky', () => {
+    box({ slot: { temperatureCelsius: 3 }, scoreEntry: null });
+    expect(screen.queryByTestId('map-callout-sky')).toBeNull();
+    expect(screen.getByTestId('map-callout-weather')).toHaveTextContent('3°C');
+  });
+
   it('draws nothing at all with no slot weather and no score', () => {
     const { container } = box({ slot: null, scoreEntry: null });
     expect(container).toBeEmptyDOMElement();
