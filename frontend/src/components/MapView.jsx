@@ -634,7 +634,10 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const {
     flyTarget, setFlyTarget, fitBoundsTarget, setFitBoundsTarget, heatFitNonce, bumpHeatFit,
     nextJumpFitNonce, flyInFlightRef, setFlyInFlight, ownCameraMoveRef, stampOwnCameraMove,
-  } = useMapCamera();
+    askTookViewRef, stampAskTookView,
+  } = useMapCamera(selectedLocationName);
+  /** The door already waiting when this map first mounted: its fit jumps (see `FitBoundsController`'s `instant`). */
+  const [mountDoorNonce] = useState(() => planHandoff?.nonce ?? null);
   /**
    * The scope segment of a SHAPED body (sub-regions S5a-2): which frame the camera was last asked for, 'picks'
    * (the allowed places' box) or 'all' (the roster's). Null until the reader presses it, so the camera opens on
@@ -1214,7 +1217,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
         doorNonce: door.nonce,
       } : null);
     if (fitsPoints) {
-      setFitBoundsTarget({ points: door.focusPoints, key: fitBoundsKey('door', door.nonce) });
+      setFitBoundsTarget({
+        points: door.focusPoints, key: fitBoundsKey('door', door.nonce), instant: door.nonce === mountDoorNonce,
+      });
     }
   }
   /**
@@ -1269,6 +1274,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       setFitBoundsTarget({
         points: [[homeCoords.lat, homeCoords.lon], [loc.lat, loc.lon]],
         key: fitBoundsKey('door', door.nonce),
+        instant: door.nonce === mountDoorNonce,
         maxZoom: HOME_AND_PLACE_MAX_ZOOM,
         ...homeAndPlacePadding(isMobile),
       });
@@ -2993,7 +2999,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * phone the peek sheet's) and its zoom cap. Skipped when the open place is itself covered or a region panel or jump
    * holds the camera.
    */
-  function fitToWarningPlaces() {
+  function fitToWarningPlaces(doorNonce) {
     const pool = warnFitPool({
       warnCoverage, warnApplies, selectedLoc, panelRegion, jumpFitOverride, visibleLocations, locations,
       bounds: tideBoundsRef.current,
@@ -3006,12 +3012,13 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     const { points, ...frame } = warnFitFrame(
       pool, isMobile, chrome?.offsetHeight, peek?.offsetHeight, HOME_AND_PLACE_MAX_ZOOM,
     );
-    setFitBoundsTarget({ points, key: fitBoundsKey('warn', warnFitNonce.current), ...frame });
+    const instant = doorNonce != null && doorNonce === mountDoorNonce;
+    setFitBoundsTarget({ points, key: fitBoundsKey('warn', warnFitNonce.current), ...frame, instant });
   }
   /** The entry is over: the window is where it will stay, so the camera frames the places and the lens is announced. */
   function finishWarnEntry(entry) {
     setWarnFilter((cur) => (cur && cur.warningId === entry.warningId ? { ...cur, pending: false } : cur));
-    fitToWarningPlaces();
+    fitToWarningPlaces(entry.doorNonce);
     if (lensWarning) {
       setTopicAnnounce(lensStripModel({ warning: lensWarning, regionId: entry.regionId, applies: true }).announcement);
     }
@@ -6039,6 +6046,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               askSelection,
               askInset,
               stampAskMove,
+              stampAskTookView,
               doorNonce: planHandoff?.nonce ?? null,
               overtakenAnswerId: mapScreen?.askOvertakenAnswer,
             }}
@@ -6120,6 +6128,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               closeCallout,
               stampOwnCameraMove,
               flyInFlightRef,
+              askTookViewRef,
             }}
           />
         </MapContainer>

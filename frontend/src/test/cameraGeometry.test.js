@@ -5,6 +5,7 @@ import { describe, it, expect, vi } from 'vitest';
 import {
   panelPx, containerIsUnsized, sunLinePoints, HOME_AND_PLACE_MAX_ZOOM,
   homeAndPlacePadding, destinationPoint, holdUntilResize, fitAndAnnounce, CAMERA_FIT_EVENT,
+  ASK_VIEW_EVENT,
 } from '../components/map/camera/cameraGeometry.js';
 
 describe('panelPx', () => {
@@ -127,6 +128,24 @@ describe('fitAndAnnounce', () => {
     vi.advanceTimersByTime(5000);
     expect(map.fire).not.toHaveBeenCalledWith(CAMERA_FIT_EVENT);
     expect(map.handlers.moveend.size).toBe(0);
+    vi.useRealTimers();
+  });
+
+  it('drops the announcement once the Ask camera takes the view, and the next fit announces again', () => {
+    vi.useFakeTimers();
+    const map = fakeMap();
+    fitAndAnnounce(map, () => {});
+    map.fire('moveend');
+    map.fire(ASK_VIEW_EVENT);
+    map.fire('moveend');
+    vi.advanceTimersByTime(5000);
+    expect(map.fire).not.toHaveBeenCalledWith(CAMERA_FIT_EVENT);
+    expect([map.handlers.moveend.size, map.handlers[ASK_VIEW_EVENT].size]).toEqual([0, 0]);
+
+    fitAndAnnounce(map, () => {});
+    map.fire('moveend');
+    vi.advanceTimersByTime(500);
+    expect(map.fire).toHaveBeenCalledWith(CAMERA_FIT_EVENT);
     vi.useRealTimers();
   });
 

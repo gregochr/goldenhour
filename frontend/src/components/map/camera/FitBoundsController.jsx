@@ -9,7 +9,8 @@ import {
 
 /**
  * Fits the map to a region's locations when handed off from a Plan-tab bet card.
- * The {@code key} (a monotonic nonce) lets the same region re-fit on repeat taps.
+ * The {@code key} (a monotonic nonce) lets the same region re-fit on repeat taps. {@code target.instant} marks the
+ * door that was waiting when the map first mounted: it jumps.
  */
 export default function FitBoundsController({
   target, active = true, onProgrammaticMove = undefined, placePanelOpen = false,
@@ -34,14 +35,17 @@ export default function FitBoundsController({
     // A door that frames two points (home and its best place) brings its own insets and a lower zoom cap, so two
     // close points do not crop in and neither sits under the callout, the header or the phone's peek sheet.
     const rightInset = panelPx(map, placePanelOpen);
+    // ⚠️ The map's first frame is not animated: Leaflet's animated fit is a CSS zoom whose end handler writes this
+    // view back, and a `flyTo` (the Ask camera) starting in the same commit does not cancel it.
+    const animate = !target.instant;
     const options = target.paddingTopLeft
       ? {
         paddingTopLeft: target.paddingTopLeft,
         paddingBottomRight: [target.paddingBottomRight[0] + rightInset, target.paddingBottomRight[1]],
         maxZoom: target.maxZoom,
-        animate: true,
+        animate,
       }
-      : { ...panelFitPadding([60, 60], rightInset), maxZoom: 12, animate: true };
+      : { ...panelFitPadding([60, 60], rightInset), maxZoom: 12, animate };
     fitAndAnnounce(map, () => map.fitBounds(L.latLngBounds(target.points), options));
     return undefined;
     // Only re-fit when the handoff key changes (or the pane shows), not on every render.
@@ -58,6 +62,7 @@ FitBoundsController.propTypes = {
     maxZoom: PropTypes.number,
     paddingTopLeft: PropTypes.arrayOf(PropTypes.number),
     paddingBottomRight: PropTypes.arrayOf(PropTypes.number),
+    instant: PropTypes.bool,
   }),
   active: PropTypes.bool,
   onProgrammaticMove: PropTypes.func,

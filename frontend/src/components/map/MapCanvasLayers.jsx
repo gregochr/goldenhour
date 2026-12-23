@@ -453,6 +453,7 @@ function SelectionCard({ selection, card, isMobile }) {
       // The docked panel moves the camera on open when it must; the phone card pans with `panInside`.
       onProgrammaticMove={card.stampOwnCameraMove}
       flyInFlightRef={card.flyInFlightRef}
+      askTookViewRef={card.askTookViewRef}
     />
   );
 }
@@ -508,6 +509,7 @@ SelectionCard.propTypes = {
     closeCallout: PropTypes.func,
     stampOwnCameraMove: PropTypes.func,
     flyInFlightRef: PropTypes.shape({ current: PropTypes.any }),
+    askTookViewRef: PropTypes.shape({ current: PropTypes.any }),
   }).isRequired,
   isMobile: PropTypes.bool,
 };

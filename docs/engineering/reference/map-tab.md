@@ -198,6 +198,17 @@ reason, verdict row, labelled bookmark and topic pills are unchanged. `MapView` 
   stamps `ownCameraMoveRef` (`onProgrammaticMove` = `stampOwnCameraMove`, both in `hooks/useMapCamera.js`) so the tide upsell does not close on our own move. Never on a re-render, a
   resize or a close; the map does not jump back. Other camera fits (`HeatBoundsController`, `FitBoundsController`, both in `components/map/camera/`, and so
   the home-and-place door and Regions jumps) pad their right edge by the panel width while it is open (`panelFitPadding`).
+- **When Ask takes the view, the pan owed to the door is dropped** (2026-12-23). A card door leaves its place selected, and
+  an answer already waiting when the map first mounts is fitted in the same commit as the door's fit. Two things then moved
+  the map off the picks on a slow machine, and both are stopped. (1) `fitAndAnnounce` settled on the Ask flight's own
+  `moveend`, fired `wf:camerafit`, and the panel panned back to the door's place. The Ask camera now fires `wf:askview`
+  before a fit or a flown pick (never for a `still` choice, a passed-over answer, a spent move or a re-apply):
+  `fitAndAnnounce` drops its pending announcement, and `useMapCamera`'s `askTookViewRef` holds the selected place's name so
+  the panel counts that selection as handled. It is used up once, and dropped when the selection changes, so a later
+  selection, a later door or a reopened place pans as before. A plain event would not do for the panel: its effects run
+  after the Ask fit. (2) The door's animated fit is a Leaflet CSS zoom, which `flyTo` does not cancel, so its end handler
+  wrote the door's view back after the flight. The door already waiting when the map mounts (`target.instant`, the nonce
+  `MapView` held at mount) therefore fits with `animate: false`; later doors animate as before.
 - **Narrow frames.** Under 932px (`placePanelNarrow`: the map width less the panel is under `PLACE_CLEAR_MIN`, 548px, the room the
   bottom-left legend bar and the scored toast need side by side; it takes in a 768px tablet and the 664px an Ask dock
   leaves a 1024px window) `MapView` sets `data-place-narrow` on the pane (from a ResizeObserver), which hides the

@@ -141,7 +141,7 @@ function props(over = {}) {
       askPickSpots: [{ name: 'p' }],
       askSelection: { name: 'p' },
       askInset: { bottom: 40 },
-      ...fns('stampOwnCameraMove', 'setFlyInFlight', 'stampAskMove'),
+      ...fns('stampOwnCameraMove', 'setFlyInFlight', 'stampAskMove', 'stampAskTookView'),
     },
     chrome: {
       homeCoords: { lat: 54.5, lon: -3.1 },
@@ -205,6 +205,7 @@ function props(over = {}) {
       closeCallout: vi.fn(),
       stampOwnCameraMove: vi.fn(),
       flyInFlightRef: { current: false },
+      askTookViewRef: { current: null },
     },
   };
   const out = { ...base, ...over };
@@ -457,6 +458,7 @@ describe('MapCanvasLayers selection card', () => {
     expect(card.onClose).toBe(p.card.closeCallout);
     expect(card.onProgrammaticMove).toBe(p.card.stampOwnCameraMove);
     expect(card.flyInFlightRef).toBe(p.card.flyInFlightRef);
+    expect(card.askTookViewRef).toBe(p.card.askTookViewRef);
   });
 
   it('hands the selected place\'s topic marks to the card and to the panel, for the topic line', () => {
@@ -813,6 +815,7 @@ describe('MapCanvasLayers controllers', () => {
     expect(c.selection).toBe(p.camera.askSelection);
     expect(c.inset).toBe(p.camera.askInset);
     expect(c.onOwnMove).toBe(p.camera.stampAskMove);
+    expect(c.onTakeView).toBe(p.camera.stampAskTookView);
   });
 
   it('hands the trackers and the home control their callbacks by identity', () => {

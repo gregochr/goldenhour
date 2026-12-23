@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 /** A Leaflet move this close after the camera's own move is the camera's, not a hand (the upsell's map-move close). */
 const TIDE_UPSELL_OWN_MOVE_MS = 1500;
@@ -9,14 +9,17 @@ const TIDE_UPSELL_OWN_MOVE_MS = 1500;
  * the tide upsell's map-move close reads. State and refs only; the controllers that act on them are in
  * `components/map/camera/`.
  *
+ * @param {?string} [selectedName] the selected place's name, or null
+ *
  * @returns {{
  *   flyTarget: ?object, setFlyTarget: Function, fitBoundsTarget: ?object, setFitBoundsTarget: Function,
  *   heatFitNonce: number, bumpHeatFit: Function, nextJumpFitNonce: Function,
  *   flyInFlightRef: {current: boolean}, setFlyInFlight: Function,
  *   ownCameraMoveRef: {current: number}, stampOwnCameraMove: Function,
+ *   askTookViewRef: {current: ?string}, stampAskTookView: Function,
  * }}
  */
-export function useMapCamera() {
+export function useMapCamera(selectedName = null) {
   const [flyTarget, setFlyTarget] = useState(null);
   const [fitBoundsTarget, setFitBoundsTarget] = useState(null);
   const [heatFitNonce, setHeatFitNonce] = useState(0);
@@ -43,7 +46,19 @@ export function useMapCamera() {
   const stampOwnCameraMove = useCallback(() => {
     ownCameraMoveRef.current = Date.now() + TIDE_UPSELL_OWN_MOVE_MS;
   }, []);
+  /**
+   * The name of the place that was selected as the Ask camera took the view, until the docked place panel has
+   * counted that selection as handled: a pan back to it would take the map off the picks. Dropped when the
+   * selection changes, so it never stands for another place, or for the same place opened again.
+   */
+  const askTookViewRef = useRef(null);
+  const stampAskTookView = useCallback(() => { askTookViewRef.current = selectedName; }, [selectedName]);
+  useEffect(() => {
+    if (askTookViewRef.current !== selectedName) askTookViewRef.current = null;
+  }, [selectedName]);
   return {
+    askTookViewRef,
+    stampAskTookView,
     flyTarget,
     setFlyTarget,
     fitBoundsTarget,
