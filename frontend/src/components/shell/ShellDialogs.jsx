@@ -6,10 +6,11 @@ import ShellAreaSheet from './ShellAreaSheet.jsx';
 import ShellLocationSheet from './ShellLocationSheet.jsx';
 
 /** The four dialogs, in their stacking order. */
-export default function ShellDialogs({
-    sheetCard, sheetCardShown, layers, isMobile, data, sheet, guideModal, view, map, derived, areaFind, restore, p,
-    openSubRegions, doors, askOpenerRef,
-  }) {
+export default function ShellDialogs({ sheets, screen, rest, askModel, p }) {
+  const { sheetCard, sheetCardShown, sheet, doors, askOpenerRef } = sheets;
+  const { layers, isMobile, data, guideModal, view, derived, areaFind, openSubRegions } = screen;
+  const { map } = rest;
+  const { restore } = askModel;
   const {
     sheetScope, searchSeed, openSheetLayer, setSearchSeed, areaSheet, setAreaSheet, sheetSpot, sheetWindowKey,
   } = layers;
@@ -86,20 +87,9 @@ export default function ShellDialogs({
 }
 
 ShellDialogs.propTypes = {
-  sheetCard: PropTypes.any,
-  sheetCardShown: PropTypes.any,
-  layers: PropTypes.any,
-  isMobile: PropTypes.any,
-  data: PropTypes.any,
-  sheet: PropTypes.any,
-  guideModal: PropTypes.any,
-  view: PropTypes.any,
-  map: PropTypes.any,
-  derived: PropTypes.any,
-  areaFind: PropTypes.any,
-  restore: PropTypes.any,
+  sheets: PropTypes.any,
+  screen: PropTypes.any,
+  rest: PropTypes.any,
+  askModel: PropTypes.any,
   p: PropTypes.any,
-  openSubRegions: PropTypes.any,
-  doors: PropTypes.any,
-  askOpenerRef: PropTypes.any,
 };

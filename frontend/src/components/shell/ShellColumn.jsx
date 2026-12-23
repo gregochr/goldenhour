@@ -5,12 +5,14 @@ import ShellLensBar from './ShellLensBar.jsx';
 import ShellScreenBody from './ShellScreenBody.jsx';
 
 /** The screen's column: masthead, lens and body. */
-export default function ShellColumn({
-    mapOpen, operationsShown, dockedRow, WRAP_MAX_WIDTH, isMobile, map, layers, stackedOverLayer, p, view, askUi,
-    data, lightShown, entry, guide, reachLens, ratingLens, lensSentinelRef, lensStuck, lensPast, conflict,
-    applyConflictAction, lensPopover, setLensPopover, dimmed, sheet, lens, age, feed, openFurtherAhead, derived,
-    doors, NO_FORECAST_DATES, ahead, NO_MAP_DOOR, controls, guideModal, pendingSlow, goToPlan,
-  }) {
+export default function ShellColumn({ screen, askModel, WRAP_MAX_WIDTH, rest, p, sheets, NO_FORECAST_DATES, NO_MAP_DOOR }) {
+  const {
+    mapOpen, operationsShown, isMobile, layers, view, data, guide, reachLens, ratingLens, lensSentinelRef, lensStuck,
+    lensPopover, setLensPopover, lens, feed, openFurtherAhead, derived, ahead, guideModal, pendingSlow, goToPlan,
+  } = screen;
+  const { dockedRow, stackedOverLayer, entry, controls } = askModel;
+  const { map, askUi, lightShown, lensPast, conflict, applyConflictAction, dimmed, age } = rest;
+  const { sheet, doors } = sheets;
   return (
     <>
       <div
@@ -96,43 +98,12 @@ export default function ShellColumn({
 }
 
 ShellColumn.propTypes = {
-  mapOpen: PropTypes.any,
-  operationsShown: PropTypes.any,
-  dockedRow: PropTypes.any,
+  screen: PropTypes.any,
+  askModel: PropTypes.any,
   WRAP_MAX_WIDTH: PropTypes.any,
-  isMobile: PropTypes.any,
-  map: PropTypes.any,
-  layers: PropTypes.any,
-  stackedOverLayer: PropTypes.any,
+  rest: PropTypes.any,
   p: PropTypes.any,
-  view: PropTypes.any,
-  askUi: PropTypes.any,
-  data: PropTypes.any,
-  lightShown: PropTypes.any,
-  entry: PropTypes.any,
-  guide: PropTypes.any,
-  reachLens: PropTypes.any,
-  ratingLens: PropTypes.any,
-  lensSentinelRef: PropTypes.any,
-  lensStuck: PropTypes.any,
-  lensPast: PropTypes.any,
-  conflict: PropTypes.any,
-  applyConflictAction: PropTypes.any,
-  lensPopover: PropTypes.any,
-  setLensPopover: PropTypes.any,
-  dimmed: PropTypes.any,
-  sheet: PropTypes.any,
-  lens: PropTypes.any,
-  age: PropTypes.any,
-  feed: PropTypes.any,
-  openFurtherAhead: PropTypes.any,
-  derived: PropTypes.any,
-  doors: PropTypes.any,
+  sheets: PropTypes.any,
   NO_FORECAST_DATES: PropTypes.any,
-  ahead: PropTypes.any,
   NO_MAP_DOOR: PropTypes.any,
-  controls: PropTypes.any,
-  guideModal: PropTypes.any,
-  pendingSlow: PropTypes.any,
-  goToPlan: PropTypes.any,
 };

@@ -9,11 +9,14 @@ import useShellAskDockControls from './useShellAskDockControls.js';
 
 /** Third slice: Ask. */
 export default function useShellAskModel(input) {
+  const { sheets, screen, p } = input;
   const {
-    sheetCard, sheetSpot, areaSheet, searchSeed, guideModal, ask, askSurface, operationsShown, view, layers,
-    shellRef, guide, p, askUpsellRootRef, askTriggerRef, data, doors, askSheetReturnRef, sheetFromFindRef,
-    sheetTabReturnRef, areaFromFindRef, askOpenerRef, askDockInputRef,
-  } = input;
+    sheetCard, doors, askSheetReturnRef, sheetFromFindRef, sheetTabReturnRef, areaFromFindRef, askOpenerRef,
+  } = sheets;
+  const {
+    sheetSpot, areaSheet, searchSeed, guideModal, ask, askSurface, operationsShown, view, layers, shellRef, guide,
+    askUpsellRootRef, askTriggerRef, data, askDockInputRef,
+  } = screen;
 
   /**
    * Whether a sheet layer (the Map's spot list, a four-day sheet or the area sheet) is up — the whole of the Escape order.

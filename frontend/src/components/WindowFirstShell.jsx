@@ -173,39 +173,17 @@ export default function WindowFirstShell(props) {
     operationsOpen, onCloseOperations, onScreenChange, locationSheetHandoff, mapHandoff, onOpenMapTab, forecastDates,
     registerOpenMap, loadMapRoute, onLoadMapRouteHandled,
   } = p;
-  const {
-    layers, data, operationsShown, hasMapPane, mapOpen, mapOpenRef, mapFromRef, mapFocusReturnRef, mapTitleRef,
-    setMapView, setMapRoute, setMapNote, outlierKeys, ratingLens, reachLens, closeShellLayers, view, setSheetSpot,
-    setSheetWindowKey, screenHeadingNode, sheetSpot, briefing, searchSeed, areaSheet, favouritesState, scoreRows,
-    regions, evaluationScores, guideModal, ask, askSurface, shellRef, guide, askUpsellRootRef, askTriggerRef,
-    askDockInputRef, loading, todayStr, planWindowKeys, overtake, areaFind, windowCards, reachMeasured, weekNode,
-    isMobile, askUpsellId, lensSentinelRef, lensStuck, lensPopover, setLensPopover, lens, feed, openFurtherAhead,
-    derived, ahead, pendingSlow, goToPlan, mapMounted, overtakenNonce, overtakenAnswerId, openSubRegions,
-  } = useShellScreenModel({ mapHandoff, mapPane, operationsOpen, operationsPane, onScreenChange });
-  const {
-    sheetCard, doors, askSheetReturnRef, sheetFromFindRef, sheetTabReturnRef, areaFromFindRef, askOpenerRef, openMap,
-    sheet, sheetCardShown,
-  } = useShellDoorsModel({
-    layers, data, p, operationsShown, hasMapPane, mapOpen, mapOpenRef, mapFromRef, mapFocusReturnRef, mapTitleRef,
-    setMapView, setMapRoute, setMapNote, locations, outlierKeys, ratingLens, reachLens, onOpenMapTab,
-    closeShellLayers, registerOpenMap, view, locationSheetHandoff, setSheetSpot, setSheetWindowKey,
-    screenHeadingNode, sheetSpot, briefing, searchSeed, areaSheet, favouritesState, scoreRows, regions,
-    evaluationScores, onEvaluationScoresChange, onSeasonalFeaturesChange,
+  const screen = useShellScreenModel({ mapHandoff, mapPane, operationsOpen, operationsPane, onScreenChange });
+  const { operationsShown, shellRef, mapMounted } = screen;
+  const sheets = useShellDoorsModel({
+    screen, p, locations, onOpenMapTab, registerOpenMap, locationSheetHandoff, onEvaluationScoresChange,
+    onSeasonalFeaturesChange,
   });
-  const {
-    askSheetShown, stackedOverLayer, askDockEntry, askKeyRefused, openAskDock, entry, restore, askPickActions,
-    controls, askPlaceSlot, dockedRow, askEntry, mapListDoor,
-  } = useShellAskModel({
-    sheetCard, sheetSpot, areaSheet, searchSeed, guideModal, ask, askSurface, operationsShown, view, layers,
-    shellRef, guide, p, askUpsellRootRef, askTriggerRef, data, doors, askSheetReturnRef, sheetFromFindRef,
-    sheetTabReturnRef, areaFromFindRef, askOpenerRef, askDockInputRef,
-  });
-  const { map, askUi, lightShown, lensPast, conflict, applyConflictAction, dimmed, age } = useShellRestModel({
-    askSheetShown, shellRef, contentDisabled, briefing, loadMapRoute, hasMapPane, loading, forecastDates, todayStr,
-    planWindowKeys, locations, openMap, onLoadMapRouteHandled, doors, HOME_AND_PLACE, operationsShown, layers,
-    stackedOverLayer, guideModal, view, p, data, overtake, sheetFromFindRef, areaFromFindRef, areaFind, askDockEntry,
-    askKeyRefused, openAskDock, windowCards, reachLens, ratingLens, reachMeasured, weekNode, isMobile, entry,
-    askUpsellId, askUpsellRootRef, askTriggerRef, restore, askPickActions, controls, askSurface,
+  const askModel = useShellAskModel({ sheets, screen, p });
+  const { askPlaceSlot, dockedRow, askEntry } = askModel;
+  const rest = useShellRestModel({
+    askModel, screen, contentDisabled, loadMapRoute, forecastDates, locations, sheets, onLoadMapRouteHandled,
+    HOME_AND_PLACE, p,
   });
 
   return (
@@ -228,15 +206,8 @@ export default function WindowFirstShell(props) {
           together and the two columns never drift apart, which a dock inside either wrapper could not promise. Undocked it
           is a plain block, so nothing about the layout changes when Ask is off or closed. */}
       <ShellColumn
-        mapOpen={mapOpen} operationsShown={operationsShown} dockedRow={dockedRow} WRAP_MAX_WIDTH={WRAP_MAX_WIDTH}
-        isMobile={isMobile} map={map} layers={layers} stackedOverLayer={stackedOverLayer} p={p} view={view}
-        askUi={askUi} data={data} lightShown={lightShown} entry={entry} guide={guide} reachLens={reachLens}
-        ratingLens={ratingLens} lensSentinelRef={lensSentinelRef} lensStuck={lensStuck} lensPast={lensPast}
-        conflict={conflict} applyConflictAction={applyConflictAction} lensPopover={lensPopover}
-        setLensPopover={setLensPopover} dimmed={dimmed} sheet={sheet} lens={lens} age={age} feed={feed}
-        openFurtherAhead={openFurtherAhead} derived={derived} doors={doors} NO_FORECAST_DATES={NO_FORECAST_DATES}
-        ahead={ahead} NO_MAP_DOOR={NO_MAP_DOOR} controls={controls} guideModal={guideModal}
-        pendingSlow={pendingSlow} goToPlan={goToPlan}
+        screen={screen} askModel={askModel} WRAP_MAX_WIDTH={WRAP_MAX_WIDTH} rest={rest} p={p} sheets={sheets}
+        NO_FORECAST_DATES={NO_FORECAST_DATES} NO_MAP_DOOR={NO_MAP_DOOR}
       />
       {operationsShown && (
         <OperationsScreen onClose={onCloseOperations}>{operationsPane}</OperationsScreen>
@@ -249,19 +220,14 @@ export default function WindowFirstShell(props) {
           the Ask dock or the docked guide open it ends at the dock column's edge, and the dock stays beside it. */}
       {mapPane != null && mapMounted && (
       <ShellMapLayer
-        overtakenNonce={overtakenNonce} overtakenAnswerId={overtakenAnswerId} overtake={overtake} view={view}
-        doors={doors} stackedOverLayer={stackedOverLayer} layers={layers} guideModal={guideModal} entry={entry}
-        isMobile={isMobile} map={map} data={data} askUi={askUi} mapListDoor={mapListDoor} p={p}
+        screen={screen} sheets={sheets} askModel={askModel} rest={rest} p={p}
       />
       )}
       <ShellAskSurfaces
-        entry={entry} askSurface={askSurface} view={view} askDockInputRef={askDockInputRef} controls={controls}
-        askUi={askUi} restore={restore}
+        askModel={askModel} screen={screen} rest={rest}
       />
       <ShellDialogs
-        sheetCard={sheetCard} sheetCardShown={sheetCardShown} layers={layers} isMobile={isMobile} data={data}
-        sheet={sheet} guideModal={guideModal} view={view} map={map} derived={derived} areaFind={areaFind}
-        restore={restore} p={p} openSubRegions={openSubRegions} doors={doors} askOpenerRef={askOpenerRef}
+        sheets={sheets} screen={screen} rest={rest} askModel={askModel} p={p}
       />
     </div>
     </AskPlaceSlotContext.Provider>

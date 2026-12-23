@@ -5,7 +5,10 @@ import ShellAskBar, { ShellAskBarUpsell } from './ShellAskBar.jsx';
 import ShellAskSheet from './ShellAskSheet.jsx';
 
 /** Ask's docks, bar and sheet. */
-export default function ShellAskSurfaces({ entry, askSurface, view, askDockInputRef, controls, askUi, restore }) {
+export default function ShellAskSurfaces({ askModel, screen, rest }) {
+  const { entry, controls, restore } = askModel;
+  const { askSurface, view, askDockInputRef } = screen;
+  const { askUi } = rest;
   const {
     askDockShown, guideDockShown, askDialogOpen, dockQuiet, askEntry, askSheetShown, openAskSheet, askUpsellOpen,
     askEntryKind, askSheetLoaded, closeAskSheet,
@@ -56,11 +59,7 @@ export default function ShellAskSurfaces({ entry, askSurface, view, askDockInput
 }
 
 ShellAskSurfaces.propTypes = {
-  entry: PropTypes.any,
-  askSurface: PropTypes.any,
-  view: PropTypes.any,
-  askDockInputRef: PropTypes.any,
-  controls: PropTypes.any,
-  askUi: PropTypes.any,
-  restore: PropTypes.any,
+  askModel: PropTypes.any,
+  screen: PropTypes.any,
+  rest: PropTypes.any,
 };

@@ -11,12 +11,15 @@ import useLiftToApp from './useLiftToApp.js';
 /** Second slice: the map doors, the sheets and the Back layers. */
 export default function useShellDoorsModel(input) {
   const {
-    layers, data, p, operationsShown, hasMapPane, mapOpen, mapOpenRef, mapFromRef, mapFocusReturnRef, mapTitleRef,
-    setMapView, setMapRoute, setMapNote, locations, outlierKeys, ratingLens, reachLens, onOpenMapTab,
-    closeShellLayers, registerOpenMap, view, locationSheetHandoff, setSheetSpot, setSheetWindowKey,
-    screenHeadingNode, sheetSpot, briefing, searchSeed, areaSheet, favouritesState, scoreRows, regions,
-    evaluationScores, onEvaluationScoresChange, onSeasonalFeaturesChange,
+    screen, p, locations, onOpenMapTab, registerOpenMap, locationSheetHandoff, onEvaluationScoresChange,
+    onSeasonalFeaturesChange,
   } = input;
+  const {
+    layers, data, operationsShown, hasMapPane, mapOpen, mapOpenRef, mapFromRef, mapFocusReturnRef, mapTitleRef,
+    setMapView, setMapRoute, setMapNote, outlierKeys, ratingLens, reachLens, closeShellLayers, view, setSheetSpot,
+    setSheetWindowKey, screenHeadingNode, sheetSpot, briefing, searchSeed, areaSheet, favouritesState, scoreRows,
+    regions, evaluationScores,
+  } = screen;
   const { sheetCard, sheetCardShown } = useShellSheetCard({ layers, data });
   useShellCloseEdges({ p, layers, operationsShown });
   // The map view's doors: `openMap` and its body, `closeMap`, the animated close, `showOnMap` and the registration with

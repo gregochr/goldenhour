@@ -10,12 +10,19 @@ import useShellPopoverReleases from './useShellPopoverReleases.js';
 /** Last slice: the hooks after Ask. */
 export default function useShellRestModel(input) {
   const {
-    askSheetShown, shellRef, contentDisabled, briefing, loadMapRoute, hasMapPane, loading, forecastDates, todayStr,
-    planWindowKeys, locations, openMap, onLoadMapRouteHandled, doors, HOME_AND_PLACE, operationsShown, layers,
-    stackedOverLayer, guideModal, view, p, data, overtake, sheetFromFindRef, areaFromFindRef, areaFind, askDockEntry,
-    askKeyRefused, openAskDock, windowCards, reachLens, ratingLens, reachMeasured, weekNode, isMobile, entry,
-    askUpsellId, askUpsellRootRef, askTriggerRef, restore, askPickActions, controls, askSurface,
+    askModel, screen, contentDisabled, loadMapRoute, forecastDates, locations, sheets, onLoadMapRouteHandled,
+    HOME_AND_PLACE, p,
   } = input;
+  const {
+    askSheetShown, stackedOverLayer, askDockEntry, askKeyRefused, openAskDock, entry, restore, askPickActions,
+    controls,
+  } = askModel;
+  const {
+    shellRef, briefing, hasMapPane, loading, todayStr, planWindowKeys, operationsShown, layers, guideModal, view,
+    data, overtake, areaFind, windowCards, reachLens, ratingLens, reachMeasured, weekNode, isMobile, askUpsellId,
+    askUpsellRootRef, askTriggerRef, askSurface,
+  } = screen;
+  const { openMap, doors, sheetFromFindRef, areaFromFindRef } = sheets;
   // The page behind the sheet, dead while it is open. Here, between the layout effects either side of it.
   useAppInertWhile(askSheetShown, shellRef);
   const dimmed = contentDisabled ? ' opacity-50 pointer-events-none' : '';

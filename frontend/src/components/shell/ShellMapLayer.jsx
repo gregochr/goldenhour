@@ -7,10 +7,11 @@ import MapScreenOriginFact from './MapScreenOriginFact.jsx';
 import { MapListContext } from '../../context/MapListContext.jsx';
 
 /** The map view. */
-export default function ShellMapLayer({
-    overtakenNonce, overtakenAnswerId, overtake, view, doors, stackedOverLayer, layers, guideModal, entry, isMobile,
-    map, data, askUi, mapListDoor, p,
-  }) {
+export default function ShellMapLayer({ screen, sheets, askModel, rest, p }) {
+  const { overtakenNonce, overtakenAnswerId, overtake, view, layers, guideModal, isMobile, data } = screen;
+  const { doors } = sheets;
+  const { stackedOverLayer, entry, mapListDoor } = askModel;
+  const { map, askUi } = rest;
   const { mapOpen, mapTitleRef, mapNote, setMapNote } = view;
   const { closeMapAnimated, closeMap } = doors;
   const { searchSeed } = layers;
@@ -62,19 +63,9 @@ export default function ShellMapLayer({
 }
 
 ShellMapLayer.propTypes = {
-  overtakenNonce: PropTypes.any,
-  overtakenAnswerId: PropTypes.any,
-  overtake: PropTypes.any,
-  view: PropTypes.any,
-  doors: PropTypes.any,
-  stackedOverLayer: PropTypes.any,
-  layers: PropTypes.any,
-  guideModal: PropTypes.any,
-  entry: PropTypes.any,
-  isMobile: PropTypes.any,
-  map: PropTypes.any,
-  data: PropTypes.any,
-  askUi: PropTypes.any,
-  mapListDoor: PropTypes.any,
+  screen: PropTypes.any,
+  sheets: PropTypes.any,
+  askModel: PropTypes.any,
+  rest: PropTypes.any,
   p: PropTypes.any,
 };
