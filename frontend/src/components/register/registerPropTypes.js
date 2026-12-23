@@ -33,3 +33,34 @@ export const registerForm = PropTypes.shape({
   held: PropTypes.bool.isRequired,
   submit: PropTypes.func.isRequired,
 });
+
+/** What {@code useSetPassword} returns. */
+export const passwordForm = PropTypes.shape({
+  password: PropTypes.string.isRequired,
+  setPassword: PropTypes.func.isRequired,
+  confirmPassword: PropTypes.string.isRequired,
+  setConfirmPassword: PropTypes.func.isRequired,
+  checks: PropTypes.arrayOf(PropTypes.shape({
+    label: PropTypes.string.isRequired,
+    ok: PropTypes.bool.isRequired,
+  })).isRequired,
+  allPassed: PropTypes.bool.isRequired,
+  submit: PropTypes.func.isRequired,
+});
+
+/** What {@code useResendCooldown} returns. */
+export const resendForm = PropTypes.shape({
+  resending: PropTypes.bool.isRequired,
+  cooldown: PropTypes.number.isRequired,
+  resend: PropTypes.func.isRequired,
+});
+
+/** What the sub-region step is given of {@code useRegisterSubRegions}: the postcode handlers stay with the page. */
+export const subRegionChoice = PropTypes.shape({
+  state: PropTypes.shape({ limit: PropTypes.number.isRequired }),
+  selected: PropTypes.arrayOf(PropTypes.number).isRequired,
+  choose: PropTypes.func.isRequired,
+  save: PropTypes.func.isRequired,
+  error: PropTypes.string.isRequired,
+  busy: PropTypes.bool.isRequired,
+});

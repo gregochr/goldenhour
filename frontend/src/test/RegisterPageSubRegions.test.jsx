@@ -266,6 +266,17 @@ describe('RegisterPage SUB_REGIONS step (S4 A2)', () => {
       expect(await screen.findByTestId('sub-regions-step')).toBeInTheDocument();
     });
 
+    it('holds Skip while the read is slow, so a second press sends no second dismissal', async () => {
+      const user = userEvent.setup();
+      getSubRegions.mockReturnValue(new Promise(() => {}));
+      await throughHomeBySkipping(user);
+
+      await user.click(screen.getByTestId('home-secondary'));
+
+      expect(screen.getByTestId('home-secondary')).toBeDisabled();
+      expect(SettingsApi.markPostcodePromptDismissed).toHaveBeenCalledTimes(1);
+    });
+
     it('carries on to the Welcome when the read never answers, after four seconds', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout'] });
       try {
@@ -317,6 +328,18 @@ describe('RegisterPage SUB_REGIONS step (S4 A2)', () => {
       expect(localStorage.getItem(storageKey('briefing:LITE_USER'))).toBeNull();
     });
 
+    it('sends one save for a double press on Continue', async () => {
+      const user = userEvent.setup();
+      getSubRegions.mockResolvedValue(FIRST_CHOICE);
+      saveSubRegions.mockReturnValue(new Promise(() => {}));
+      await throughHomeBySkipping(user);
+      await step();
+
+      await user.dblClick(screen.getByTestId('sub-regions-step-continue'));
+
+      expect(saveSubRegions).toHaveBeenCalledTimes(1);
+    });
+
     it('shows the server sentence in an error banner above the buttons on a 400, and stays', async () => {
       const user = userEvent.setup();
       getSubRegions.mockResolvedValue(FIRST_CHOICE);
@@ -324,9 +347,12 @@ describe('RegisterPage SUB_REGIONS step (S4 A2)', () => {
       await throughHomeBySkipping(user);
       await step();
 
-      await user.click(screen.getByTestId('sub-regions-step-continue'));
+      const button = screen.getByTestId('sub-regions-step-continue');
+      await user.click(button);
 
       expect(await screen.findByTestId('sub-regions-step-error')).toHaveTextContent('Choose at most 3 sub-regions');
+      expect(screen.getByTestId('sub-regions-step-continue')).toBe(button);
+      expect(button).toHaveFocus();
       expect(screen.getByTestId('sub-regions-step')).toBeInTheDocument();
       expect(screen.queryByTestId('success-step')).toBeNull();
       expect(screen.getByTestId('sub-regions-step-continue')).not.toHaveAttribute('aria-disabled');

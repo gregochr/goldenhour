@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import useRegisterForm from '../hooks/useRegisterForm.js';
 import { register } from '../api/authApi.js';
+import { pageSetters, submitHook } from './registerHookFixtures.js';
 
 vi.mock('../api/authApi.js', () => ({ register: vi.fn() }));
 
@@ -10,9 +11,7 @@ const page = (over = {}) => ({
   error: '',
   loading: false,
   inviteToken: null,
-  setStep: vi.fn(),
-  setError: vi.fn(),
-  setLoading: vi.fn(),
+  ...pageSetters(),
   openWaitlist: vi.fn(),
   ...over,
 });
@@ -28,12 +27,6 @@ function filled(over = {}) {
   });
   return { ...view, props };
 }
-
-const submit = async (result) => {
-  const event = { preventDefault: vi.fn() };
-  await act(() => result.current.submit(event));
-  expect(event.preventDefault).toHaveBeenCalled();
-};
 
 describe('useRegisterForm', () => {
   beforeEach(() => {
@@ -81,7 +74,7 @@ describe('useRegisterForm', () => {
     const { result, props } = filled(over);
     act(() => spoil(result.current));
 
-    await submit(result);
+    await submitHook(result);
 
     expect(props.setError.mock.calls).toEqual([[sentence]]);
     expect(register).not.toHaveBeenCalled();
@@ -91,7 +84,7 @@ describe('useRegisterForm', () => {
     const { result, props } = filled({ inviteToken: 'inv' });
     act(() => result.current.setMarketingOptIn(true));
 
-    await submit(result);
+    await submitHook(result);
 
     expect(register).toHaveBeenCalledWith('alice', 'a@b.co', 'tok', true, true, 'inv');
     expect(props.setError.mock.calls).toEqual([['']]);
@@ -103,7 +96,7 @@ describe('useRegisterForm', () => {
     register.mockRejectedValue({ response: { status: 403 } });
     const { result, props } = filled();
 
-    await submit(result);
+    await submitHook(result);
 
     expect(props.openWaitlist).toHaveBeenCalledWith('a@b.co');
     expect(result.current.turnstile.resetKey).toBe(0);
@@ -119,7 +112,7 @@ describe('useRegisterForm', () => {
     register.mockRejectedValue(failure);
     const { result, props } = filled();
 
-    await submit(result);
+    await submitHook(result);
 
     expect(props.setError).toHaveBeenLastCalledWith(sentence);
     expect(result.current.turnstile).toMatchObject({ token: '', resetKey: 1 });
@@ -137,7 +130,7 @@ describe('useRegisterForm', () => {
     expect(result.current.held).toBe(held);
 
     if (held) {
-      await submit(result);
+      await submitHook(result);
       expect(props.setError).not.toHaveBeenCalled();
       expect(register).not.toHaveBeenCalled();
     }

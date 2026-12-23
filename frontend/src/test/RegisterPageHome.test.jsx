@@ -1,4 +1,4 @@
-import { render, screen, act } from '@testing-library/react';
+import { render, screen, act, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import RegisterPage from '../components/RegisterPage.jsx';
@@ -237,5 +237,28 @@ describe('RegisterPage HOME step (R4b)', () => {
     expect(screen.getByTestId('probe-pending')).toHaveTextContent('false');
     expect(screen.getByTestId('probe-token')).toHaveTextContent('new-access');
     timers.mockRestore();
+  });
+
+  describe('leaving the Welcome', () => {
+    it('clears the emailed token from the address, and cancels the two-second timer if the page goes', async () => {
+      window.history.pushState({}, '', '/verify?token=spent');
+      const user = userEvent.setup();
+      await toHome(user);
+      const timers = vi.spyOn(globalThis, 'setTimeout');
+      const cleared = vi.spyOn(globalThis, 'clearTimeout');
+      await user.click(screen.getByTestId('home-secondary'));
+      await screen.findByTestId('success-step');
+
+      expect(window.location.pathname).toBe('/verify');
+      expect(window.location.search).toBe('');
+      const at = timers.mock.calls.findIndex(([, ms]) => ms === 2000);
+      expect(at).toBeGreaterThan(-1);
+      cleanup();
+
+      expect(cleared).toHaveBeenCalledWith(timers.mock.results[at].value);
+      timers.mockRestore();
+      cleared.mockRestore();
+      window.history.pushState({}, '', '/');
+    });
   });
 });
