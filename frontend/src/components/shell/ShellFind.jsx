@@ -100,7 +100,7 @@ ShellFind.propTypes = {
   origin: PropTypes.object,
   effectiveReachById: PropTypes.instanceOf(Map),
   detailScoreIndex: PropTypes.object,
-  planScopeNames: PropTypes.object,
+  planScopeNames: PropTypes.arrayOf(PropTypes.string),
   areaFind: PropTypes.object.isRequired,
   pickFindRegion: PropTypes.func.isRequired,
   pickFindWindow: PropTypes.func.isRequired,

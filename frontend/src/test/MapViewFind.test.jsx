@@ -16,6 +16,7 @@ import {
 
 const h = vi.hoisted(() => ({
   flyTo: vi.fn(),
+  fire: vi.fn(),
   corner: null,
   labels: [],
   filters: [],
@@ -40,6 +41,7 @@ vi.mock('leaflet', () => {
     icon: () => ({}),
     divIcon: (options) => ({ options }),
     point: (x, y) => ({ x, y }),
+    latLngBounds: (points) => points,
     Control,
     DomEvent: { disableClickPropagation() {}, disableScrollPropagation() {} },
   };
@@ -65,6 +67,7 @@ vi.mock('react-leaflet', () => {
       getZoom: () => 9,
       getContainer: () => ({ clientHeight: 500 }),
       flyTo: h.flyTo,
+      fire: h.fire,
       _corner: h.corner,
     }),
   };
@@ -591,5 +594,112 @@ describe('Your places in the Regions list (find-and-favourites-plan.md F4)', () 
     await act(async () => { fireEvent.click(screen.getByTestId('wf-jump-favourite-locked')); });
     expect(screen.getByTestId('wf-jump-favourite-upsell-panel')).toBeInTheDocument();
     expect(screen.queryByTestId('map-find-area')).toBeNull();
+  });
+});
+
+// A region or area the reader picks takes the view from the selected place: `wf:viewtaken` is what keeps the place
+// panel from panning back to it. A door's jump, and a jump made for a newly selected place, must not say it.
+describe('which framings take the view from the selected place', () => {
+  const taken = () => h.fire.mock.calls.filter(([name]) => name === 'wf:viewtaken').length;
+  const show2 = (over = {}) => show({ heat: HEAT_WITH_HOME, ...over });
+
+  it('a region picked in Find does', async () => {
+    await show2();
+    await show2({ findPick: { kind: 'region', name: 'Lake District', nonce: 1 } });
+    expect(taken()).toBe(1);
+  });
+
+  it('an area picked in Find does', async () => {
+    await show2();
+    await show2({ findPick: { kind: 'area', id: 9, name: 'Lake District', ids: [FAR.id], nonce: 1 } });
+    expect(taken()).toBe(1);
+  });
+
+  it('a place outside My area, framed by its region, does not: it is the new selection', async () => {
+    await show2();
+    await show2({ findPick: pickOf({ id: FAR.id, name: 'Far' }) });
+    expect(calloutName()).toBe('Far');
+    expect(taken()).toBe(0);
+  });
+
+  it('a map door that names a region does not', async () => {
+    await show2();
+    await show2({ planHandoff: { source: 'plan', nonce: 1, date: TODAY, eventType: 'SUNSET', region: 'Lake District', locationName: 'Far' } });
+    expect(taken()).toBe(0);
+  });
+});
+
+// Every press of the reader's own on the map takes the view; a door never does.
+describe('the scope segment and the home button take the view, a plain door does not', () => {
+  const taken = () => h.fire.mock.calls.filter(([name]) => name === 'wf:viewtaken').length;
+  const press = async (fn) => { await act(async () => { fn(); }); };
+
+  it('Everywhere, then My area', async () => {
+    await show({ heat: HEAT_WITH_HOME });
+    await press(() => h.filters.at(-1).onSelectScope(false));
+    expect(taken()).toBe(1);
+    await press(() => h.filters.at(-1).onSelectScope(true));
+    expect(taken()).toBe(2);
+  });
+
+  it('a door with no region resets the scope without taking the view, even after a reader\'s press', async () => {
+    await show({ heat: HEAT_WITH_HOME });
+    await press(() => h.filters.at(-1).onSelectScope(false));
+    await show({ heat: HEAT_WITH_HOME, planHandoff: { source: 'plan', nonce: 1, date: TODAY, eventType: 'SUNSET' } });
+    expect(h.filters.at(-1).heatArea).toBe(true);
+    expect(taken()).toBe(1);
+  });
+
+  it('a door that fits its own points ends the reader\'s press: a later refit of the area does not take the view', async () => {
+    await show({ heat: HEAT_WITH_HOME });
+    await press(() => h.filters.at(-1).onSelectScope(false));
+    const door = { source: 'plan', nonce: 2, date: TODAY, eventType: 'SUNSET', focusPoints: [[55.6, -1.7], [54.4, -3.0]] };
+    await show({ heat: HEAT_WITH_HOME, planHandoff: door });
+    const before = taken();
+
+    // A data refresh moves the box the map is framed on.
+    const moved = { ...HEAT_WITH_HOME, areaBounds: [[54.2, -3.4], [55.7, -1.3]], catalogueBounds: [[53.8, -3.4], [55.7, -1.3]] };
+    await show({ heat: moved, planHandoff: door });
+
+    expect(taken()).toBe(before);
+  });
+});
+
+// The reset row is the reader's own press too: without this the panel pans back to a place the reset left out of frame.
+describe('the jump\'s reset row takes the view', () => {
+  const taken = () => h.fire.mock.calls.filter(([name]) => name === 'wf:viewtaken').length;
+  const press = async (testId) => { await act(async () => { fireEvent.click(screen.getByTestId(testId)); }); };
+
+  it('once for the region pick and once for the way back', async () => {
+    await renderTab({ heat: HEAT_WITH_HOME });
+    await press('wf-jump-chip');
+    await act(async () => { fireEvent.click(screen.getAllByTestId('wf-jump-row')[0]); });
+    const afterPick = taken();
+    await press('wf-jump-chip');
+
+    await press('wf-jump-reset');
+
+    expect(taken()).toBe(afterPick + 1);
+  });
+});
+
+describe('the picks segment and the door lens\'s Clear take the view', () => {
+  const taken = () => h.fire.mock.calls.filter(([name]) => name === 'wf:viewtaken').length;
+  const press = async (fn) => { await act(async () => { fn(); }); };
+
+  it('a press on the picks segment', async () => {
+    await show({ heat: { ...HEAT_WITH_HOME, shaped: true, allowedBounds: [[54.3, -3.4], [55.0, -1.3]] } });
+    await press(() => h.filters.at(-1).picksScope.onSelect('picks'));
+    expect(taken()).toBe(1);
+  });
+
+  it('a press on the Clear of what a door narrowed', async () => {
+    await show({
+      heat: HEAT_WITH_HOME,
+      planHandoff: { source: 'plan', nonce: 1, date: TODAY, eventType: 'SUNSET', focusNames: ['Near'] },
+    });
+    const before = taken();
+    await press(() => h.filters.at(-1).doorLens.onClear());
+    expect(taken()).toBe(before + 1);
   });
 });

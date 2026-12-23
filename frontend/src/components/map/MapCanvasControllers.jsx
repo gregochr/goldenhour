@@ -144,6 +144,7 @@ export function CameraControllers({ camera, panelShown, placePanelOpen }) {
         active={panelShown}
         onProgrammaticMove={camera.stampOwnCameraMove}
         placePanelOpen={placePanelOpen}
+        onTakeView={camera.stampViewTaken}
       />
       {/* Ask PhotoCast's camera (F3): fits the picks once per answer and flies to a chosen one.
           `active` is the pane's own "is this on screen with nothing modal over it"
@@ -156,6 +157,7 @@ export function CameraControllers({ camera, panelShown, placePanelOpen }) {
         selection={camera.askSelection}
         inset={camera.askInset}
         onOwnMove={camera.stampAskMove}
+        onTakeView={camera.stampViewTaken}
         doorNonce={camera.doorNonce}
         overtakenAnswerId={camera.overtakenAnswerId}
       />
@@ -168,6 +170,7 @@ CameraControllers.propTypes = {
     flyTarget: PropTypes.any,
     stampOwnCameraMove: PropTypes.func,
     setFlyInFlight: PropTypes.func,
+    stampViewTaken: PropTypes.func,
     fitBoundsTarget: PropTypes.any,
     paneVisible: PropTypes.bool,
     askAnswerId: PropTypes.any,

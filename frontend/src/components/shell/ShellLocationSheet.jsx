@@ -13,7 +13,7 @@ export default function ShellLocationSheet({
   sheetSpot, searchSeed, guideModal, openSheetLayer, askSheetFallback, heatStripCards, detailScoreIndex, slotIndex,
   scoresLoaded, effectiveReachById, planScopeNames, origin, homePlace, todayStr, sheetLocation, sheetWindowKey,
   sheetGlossIndex, isPro, sheetTideAlignmentIndex, sheetEclipseIndex, scoresLocked, allowedLocationIds,
-  openSubRegions, screenFocusNode, sheetPlanFrom, setAreaSheet, setOrigin, onOpenMapTab, openMap,
+  openSubRegions, screenFocusNode, sheetPlanFrom, setAreaSheet, setOrigin, onOpenMapTab, openMap, askOpenerRef,
 }) {
   return (
     <Suspense
@@ -120,6 +120,9 @@ export default function ShellLocationSheet({
         // `LocationFourDaySheet` renders `location-sheet-nomap`'s sentence in its place.
         onShowOnMap={onOpenMapTab
           ? (date, targetType, name) => {
+            // The view moves to another window, where the control that opened the sheet may not be drawn: no
+            // return to it.
+            askOpenerRef.current = null;
             openMap({ window: { date, eventType: targetType }, focus: { kind: 'location', name } });
           }
           : undefined}
@@ -139,7 +142,7 @@ ShellLocationSheet.propTypes = {
   slotIndex: PropTypes.object,
   scoresLoaded: PropTypes.bool,
   effectiveReachById: PropTypes.instanceOf(Map),
-  planScopeNames: PropTypes.object,
+  planScopeNames: PropTypes.arrayOf(PropTypes.string),
   origin: PropTypes.object,
   homePlace: PropTypes.string,
   todayStr: PropTypes.string.isRequired,
@@ -158,4 +161,5 @@ ShellLocationSheet.propTypes = {
   setOrigin: PropTypes.func,
   onOpenMapTab: PropTypes.func,
   openMap: PropTypes.func.isRequired,
+  askOpenerRef: PropTypes.shape({ current: PropTypes.any }).isRequired,
 };

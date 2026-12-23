@@ -880,7 +880,7 @@ export default function WindowFirstShell({
     // The control that was pressed — passed by the view, because Safari and Firefox on macOS do not focus a
     // button on a mouse press, so `activeElement` would be <body> there and there would be nothing to return to.
     const opener = pressed instanceof HTMLElement ? pressed : document.activeElement;
-    askOpenerRef.current = askDockShown && opener instanceof HTMLElement ? opener : null;
+    askOpenerRef.current = askDockShown && opener instanceof HTMLElement ? { node: opener, overView: false } : null;
     askSheetReturnRef.current = askSheetShown;
     warmStackedChunks();
     // The sheet opens on the screen: the view (if it was open) goes, and focus returns to the screen on close.
@@ -908,14 +908,14 @@ export default function WindowFirstShell({
     askOpenerRef.current = null;
     const focused = document.activeElement;
     const nowhere = !focused || focused === document.body || focused === document.documentElement;
-    // Only a reader who was left where the sheet's own restore parks them — the screen's heading, which the
-    // dock's rescue chose — or on nowhere is sent back. Anywhere else they have Tabbed is a choice: the same rule
-    // `useDialogFocus`'s own restore keeps.
-    if ((nowhere || focused === screenHeadingNode())
-      && opener.isConnected && !opener.closest('[inert]')) {
-      opener.focus({ preventScroll: true });
+    // Send back only a reader left on nowhere, or where the dock's rescue parks focus under the sheet: the screen's
+    // heading, or the map view's title when the view was already open as the opener was recorded (`overView`). A view
+    // that opens as the sheet closes has just focused its title, and keeps it. Anywhere else is the reader's choice.
+    const parked = focused === screenHeadingNode() || (opener.overView && focused === screenFocusNode());
+    if ((nowhere || parked) && opener.node.isConnected && !opener.node.closest('[inert]')) {
+      opener.node.focus({ preventScroll: true });
     }
-  }, [sheetSpot, screenHeadingNode]);
+  }, [sheetSpot, screenHeadingNode, screenFocusNode]);
   /**
    * The postcode nudge inside "Plan this": the tick line's own route (close what is open, then
    * settings on the postcode field), with the Ask return address as its restore target.
@@ -1572,7 +1572,7 @@ export default function WindowFirstShell({
           isPro={isPro} sheetTideAlignmentIndex={sheetTideAlignmentIndex} sheetEclipseIndex={sheetEclipseIndex}
           scoresLocked={scoresLocked} allowedLocationIds={allowedLocationIds} openSubRegions={openSubRegions}
           screenFocusNode={screenFocusNode} sheetPlanFrom={sheetPlanFrom} setAreaSheet={setAreaSheet}
-          setOrigin={setOrigin} onOpenMapTab={onOpenMapTab} openMap={openMap}
+          setOrigin={setOrigin} onOpenMapTab={onOpenMapTab} openMap={openMap} askOpenerRef={askOpenerRef}
         />
       )}
     </div>
