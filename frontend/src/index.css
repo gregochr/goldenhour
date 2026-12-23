@@ -576,8 +576,8 @@
 }
 
 /* ── The night islands (aurora-light README, decision 1; fell-restyle-plan.md "aurora lit addendum" A) ──
-   Two places stay dark inside a light page: the aurora banner (card, strip, Lite, NLC sighting) and the Coming-up aurora
-   lane, and the map's panes while an aurora window is on screen (`data-map-surface="night"`, set by MapView). Inside
+   Two places stay dark inside a light page: the aurora banner (card, strip, Lite, NLC sighting, and the backend-down
+   notice, which wears the strip's class) and the Coming-up aurora lane, and the map's panes while an aurora window is on screen (`data-map-surface="night"`, set by MapView). Inside
    them every colour token resolves to its dark value, by this one block, so nothing in a component branches on the theme.
    The toolbar, legend, panels, header and peek sheet are not inside either selector and stay in the page theme. The
    values are the dark block's own, byte for byte (`lightTokens.test.js` fails on drift); the selector list is pinned. */
@@ -13012,6 +13012,28 @@ section.wf-yp > .wf-cu-note { grid-column: 2; margin: 0; }
   width: auto;
   z-index: 19;
 }
+/* The backend-down notice (`components/app/BackendDownBanner.jsx`): the strip in red. The wash is 20% of danger into
+   the surface and must not pass 25% (`--color-ink-2` fails 4.5:1 beyond about 30%). Its own vertical padding keeps
+   wrapped words off the edges, and the doubled class is so it also beats the 640px `:not(--lite)` padding shorthand
+   above. The edge is a solid danger bar, with no ramp image; the words wrap rather than ellipsise. */
+.wf-aurora-strip--down {
+  --acc: var(--color-danger);
+  --acc-ink: var(--color-danger-2);
+  --fill: 100%;
+  --fill-ratio: 1;
+  background-color: color-mix(in srgb, var(--color-danger) 20%, var(--color-surface));
+  border-color: color-mix(in srgb, var(--color-danger) 45%, transparent);
+}
+.wf-aurora-strip.wf-aurora-strip--down {
+  padding-top: 8px;
+  padding-bottom: 10px;
+}
+.wf-aurora-strip--down::after {
+  background-image: none;
+  background-color: var(--color-danger);
+}
+.wf-aurora-strip--down .wf-aurora-strip-l1,
+.wf-aurora-strip--down .wf-aurora-strip-l2 { white-space: normal; }
 /* The curtain (Fell F4c, aurora-light ADDENDUM-lit D): a faint aurora along the plate's top edge, CSS gradients only
    (no image, so nothing for the CSP). An empty `<span class="wf-aurora-curtain">` is the root's FIRST child (the Pro card
    and strip and the Lite ones alike): radial washes in the ramp's top colours, masked out by 96px; its `::before` carries
