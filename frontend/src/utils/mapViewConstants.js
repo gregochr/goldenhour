@@ -15,7 +15,7 @@ export const STOOD_DOWN_SOME_UNRATED_LINE = 'Some places stood down by the weath
 export const EMPTY_ROWS = [];
 
 /**
- * One empty date array, shared — the same reasoning as {@link EMPTY_POINTS} one level up, for the
+ * One empty date array, shared — the same reasoning as {@code EMPTY_POINTS} in `mapViewModel.js`, for the
  * `forecastDates` prop's own default (PR #731 review).
  *
  * <p>`forecastDates = []` as an ordinary destructuring default builds a FRESH array literal on
@@ -73,6 +73,6 @@ export const NO_PAST_WINDOWS = [];
 
 /**
  * Subject filter chips, in display order. BLUEBELL is excluded here because it gets its own
- * season-gated chip below — see DISPLAY_TYPES for why that distinction is deliberate.
+ * season-gated chip in `FiltersPopover` — see DISPLAY_TYPES for why that distinction is deliberate.
  */
 export const MAP_FILTER_CHIPS = DISPLAY_TYPES.map((type) => [type, LOCATION_TYPE_META[type]]);

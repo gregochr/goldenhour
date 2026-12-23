@@ -1136,6 +1136,33 @@ describe('the place panel shares Ask\'s column (K5)', () => {
       expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Weak');
     });
 
+    describe('a place tapped and closed again while the step\'s night waits', () => {
+      it('leaves the pick\'s place to open when the row lands', async () => {
+        const gate = deferred();
+        getAstroAvailableDates.mockReturnValueOnce(gate.promise);
+        const picks = [pick({ eventType: 'SUNSET' }), pick({
+          rank: 2, locationId: FAR.id, name: 'Far', eventType: 'ASTRO', label: 'Pick 2, Far, Tonight astro, 4 stars',
+        })];
+        const base = {
+          askPicks: picks, askAnswerId: 5, onSelectAskPick: vi.fn(), planHandoff: NEAR_DOOR,
+        };
+        await renderBesideDock({ ...base, askSelectedRank: 1 });
+        await step({
+          ...base,
+          askSelectedRank: 2,
+          askWindow: {
+            date: TODAY, eventType: 'ASTRO', nonce: 2, callout: true, locationId: FAR.id,
+          },
+        });
+        await act(async () => { lastLabels().onSelect('Weak'); });
+        await act(async () => { lastCallout().onClose(); });
+
+        await act(async () => { gate.resolve([TODAY]); await gate.promise; });
+
+        expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Far');
+      });
+    });
+
     it('stepping to a pick at another place in the SAME window shows that place, on the same mounted panel', async () => {
       const sunsetPicks = [pick({ eventType: 'SUNSET' }), pick({
         rank: 2, locationId: FAR.id, name: 'Far', eventType: 'SUNSET', label: 'Pick 2, Far, Thursday sunset, 4 stars',
