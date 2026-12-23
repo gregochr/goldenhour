@@ -254,7 +254,8 @@ reason, verdict row, labelled bookmark and topic pills are unchanged. `MapView` 
   - **The four-day sheet from a stacked panel** carries the pressed control as `opener` in the handoff, so the shell returns
     focus into the dock when the sheet closes (the dock goes inert under it). While it is inert, focus is parked on
     `screenFocusNode()` (the map view's title), so the shell's restore hands it back from there, not only from the screen
-    heading.
+    heading. The sheet's own "Show on map" is the exception: it moves the view to another window, where the control may
+    not be drawn, so it gives no return.
   - **Tests:** `MapPlacePanelStacked.test.jsx`, `AskShellPlaceSlot.test.jsx`, `MapViewAsk.test.jsx` ("the place panel shares
     Ask's column"), `mapCallout.test.js` (`placePanelBesideAsk`), `mapPlacePanelCascade.test.jsx`.
 
