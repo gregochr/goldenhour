@@ -2097,6 +2097,17 @@ describe('UserSettingsModal — the radius is saved only when the reader chooses
     expect(saveHome).toHaveBeenCalledTimes(1);
   });
 
+  it('does not retry a failed save just because Tab is released on the slider', async () => {
+    const el = await slider();
+    saveHome.mockRejectedValueOnce(new Error('down'));
+    fireEvent.change(el, { target: { value: '30' } });
+    await land(() => fireEvent.mouseUp(el));
+
+    await land(() => fireEvent.keyUp(el, { key: 'Tab' }));
+
+    expect(saveHome).toHaveBeenCalledTimes(1);
+  });
+
   it('sends the same value again after a save of it failed', async () => {
     const el = await slider();
     saveHome.mockRejectedValueOnce(new Error('down'));
