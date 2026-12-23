@@ -1041,6 +1041,24 @@ describe('the place panel shares Ask\'s column (K5)', () => {
     expect(cameraCalls.at(-1).selection).toMatchObject({ nonce: 9, still: true });
   });
 
+  // A map mounted again on a choice it has not applied, before the places are there: nothing may be read too early.
+  it('takes a choice that asked for its panel while the location list is empty, and opens it when the list arrives', async () => {
+    const chosen = {
+      askPicks: TWO,
+      askAnswerId: 5,
+      askSelectedRank: 1,
+      askWindow: {
+        date: TODAY, eventType: 'SUNRISE', nonce: 9, callout: true, locationId: NEAR.id,
+      },
+    };
+    await renderBesideDock({ ...chosen, locations: [] });
+    expect(screen.queryByTestId('probe-callout')).toBeNull();
+
+    await act(async () => { view.rerender(inShell(chosen)); });
+
+    expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Near');
+  });
+
   it('the same choice with no dock beside the map opens nothing and the camera flies', async () => {
     await renderBesideDock({
       askPicks: TWO,
