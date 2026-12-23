@@ -5,6 +5,113 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.45.10] - 2026-12-23
+
+### Docs — the last cut of `WindowFirstShell.jsx`, measured
+
+`docs/engineering/shell-app-split-plan.md` §3.3 replaces the W-final forecast with a measured prototype: the file can clear
+its 500-line limit, no route to an 80-line function was found, and the steps wait for the place card series' phase 4, when
+the function's floor is measured again. It also corrects W13's log entry: the file was 835 counted lines after it, not 806. No code change.
+
+### Changed — Settings: the profile, header and refresh views are their own files
+
+Step S1 of the Settings split (`docs/engineering/settings-register-split-plan.md`), with no change to what a reader
+sees. The Profile section, the heading row and the contents of the drive-time spinner and result views are in
+`components/settings/`; focus landing is `hooks/useFocusLanding.js` with its two helpers in
+`utils/settingsLanding.js`. The source scans that read the dialog's text now also read everything under
+`components/settings/`, `hooks/useFocusLanding.js` and `utils/settingsLanding.js`, so a raw colour or a stray
+outline utility in any of them fails.
+
+### Docs — a plan for splitting the settings window and the registration page
+
+`docs/engineering/settings-register-split-plan.md` sets out seven steps for `UserSettingsModal.jsx` and four for
+`RegisterPage.jsx`. A linted prototype of each cleared every size limit. It also lists eight bugs to fix separately.
+
+### Fixed — Refresh drive times stayed greyed out after moving home back
+
+If you saved a different home and then your first one again without closing Settings, your drive times had been
+cleared but Refresh drive times could not be pressed. It can now.
+
+### Fixed — tabbing past the radius slider no longer saves a radius
+
+In Settings, pressing Tab to reach the Local radius slider saved the value it happened to show, as though you had
+chosen it. A radius is now saved only when you change it, including one you move with a held arrow key and leave with
+Tab before letting go.
+
+### Fixed — Settings now says when saving your home fails
+
+A home postcode that failed to save gave no message. It now says "Couldn't save. Try again.", and Save is still
+there to press.
+
+### Fixed — changing the radius while a new home was saving could bring back the old home
+
+If you changed the Local radius while a new home postcode was still being saved, the radius could be sent with your
+old postcode and arrive last, restoring the old home and clearing your drive times. While Settings stays open the two
+are now saved one after the other. Closing and reopening Settings while a save is still going can still do it.
+
+### Changed — Settings: the email consent is its own hook and section
+
+Step S3 of the Settings split (`docs/engineering/settings-register-split-plan.md`), with no change to what a reader
+sees. The marketing-email checkbox's state and save are `hooks/useMarketingConsent.js`, and its section is
+`components/settings/EmailsSection.jsx`. It is still seeded only from the settings read. The source scans read the new hook too.
+
+### Fixed — the drive-times help link is back under Drive times
+
+For free accounts, the "What does this do?" link about drive times appeared under Emails. It is now in the Drive
+times section.
+
+### Fixed — the waiting-list email box now has a label
+
+The email box on the "Early access is full" screen had no label of its own, so a screen reader could not reliably
+say what it was for. It is now labelled Email, and your browser can fill it in.
+
+### Fixed — a double press on Resend now sends one request
+
+A double press on "Resend verification email" sent two requests. It now sends one, and the button keeps keyboard
+focus while it works and while it counts down, without announcing every second to a screen reader.
+
+### Added — your password manager can save your new password with your username
+
+When you set your password after confirming your email, the page now tells your password manager which username the
+password belongs to.
+
+### Fixed — pressing Enter in a sign-up field dropped keyboard focus
+
+Sending a sign-up form with Enter jumped keyboard focus to the top of the page. It now stays in the field you were in.
+
+### Fixed — keyboard users lost their place when a sign-up button was working
+
+Pressing Create account, Notify me or Complete registration from the keyboard dropped focus to the top of the page
+while the request was sent. The button now keeps focus, including when the request is refused.
+
+### Docs — a plan for splitting `MapView.jsx`
+
+`docs/engineering/mapview-split-plan.md`: about 32 small PRs that take the map view's file from 3,113 counted
+lines to about 300, the order hazards and tests that come first, and where the series can stop. No code change.
+
+### Changed — the four-day sheet is gone; every door opens the place on the map
+
+Phase 4 of `docs/engineering/one-place-card-plan.md`. A place now has one view: the card on the map.
+
+- Your places, Find, an area sheet's rows, the region panel's rows and Ask PhotoCast's "Show on map" (was "Show in
+  This week") open the map on that place's card, at its best rated sunrise or sunset, or, when it has
+  none, at the next sunrise or sunset (an upcoming one already on the map is kept). A saved star rating filter is left
+  alone, and a forecast card no longer leaves the last place's card open. A place outside My area widens the map to its region, and one Back returns to
+  This week. A place the map cannot show has no control.
+- The "Four days at …" button in the region panel is removed, and the four-day sheet with its tide block, hand-off
+  and styles is deleted.
+- The user guide no longer mentions the sheet.
+
+### Fixed — a slow Ubuntu mirror can no longer use up the browser tests' time in CI
+
+Chromium's system packages are now cached between runs. When they have to be downloaded, each mirror gets a time limit
+and another one is tried after it.
+
+### Fixed — an Ask smoke test that chose a map chip while the camera was still moving
+
+"A place tapped while a night pick waits" read the first chip during the flight to the pick, when chips are still
+leaving the frame, so it could tap a different place from the one it named. It now chooses once no chip is moving.
+
 ## [v2.45.9] - 2026-12-23
 
 ### Fixed — screen readers hear a warning's places when the map changes window
