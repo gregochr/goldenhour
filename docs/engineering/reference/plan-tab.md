@@ -202,7 +202,9 @@ turns a swap into a pop and a push):
 - **Always registered while open, never mirrored from `escapeEnabled` / `stacked`**: the store's order picks the top layer, so
   an area sheet then a place sheet gives depth 2 and the first Back closes the place sheet only.
 - **Where the state lives.** `sheetKey`, `sheetScope`, `sheetSpot`, `sheetWindowKey` and `openSheetLayer` are `hooks/useSheetLayers.js`
-  (state only); the Map callout's handoff into the location sheet is `hooks/useLocationSheetHandoff.js`. The `useBackLayer` calls, the
+  (state only); the Map callout's handoff into the location sheet is `hooks/useLocationSheetHandoff.js`. The four dialogs' JSX
+  (with each lazy one's `Suspense` and stand-in) is `components/shell/{ShellSpotList,ShellFind,ShellAreaSheet,ShellLocationSheet}.jsx`;
+  their mount conditions stay in the shell. The `useBackLayer` calls, the
   area sheet and `closeShellLayers` stay in the shell.
 - **A swap is the same depth.** `openSheetLayer` replaces the sheet layer in one commit (a place to another place), so the registration stays and the engine makes no `go` and no push. A card that leaves `windowCards` on a data refresh simply unregisters (the engine traverses; `go` needs no
   activation), and a card that returns registers entry-less, which is today's behaviour.
