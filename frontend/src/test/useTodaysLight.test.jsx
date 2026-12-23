@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
-import useTodaysLight from '../hooks/useTodaysLight.js';
+import useTodaysLight, { useTodaysLightState } from '../hooks/useTodaysLight.js';
 
 vi.mock('../api/lightApi.js', () => ({ getTodaysLight: vi.fn() }));
 import { getTodaysLight } from '../api/lightApi.js';
@@ -237,5 +237,36 @@ describe('useTodaysLight', () => {
 
       expect(state()).toBe('unresolved');
     });
+  });
+});
+
+describe('useTodaysLightState — loading told apart from failed (ux-findings-plan.md F1)', () => {
+  function State({ origin = null, enabled = true }) {
+    const { light, pending } = useTodaysLightState(0, origin, { enabled });
+    return <span data-testid="state">{`${pending} ${light === undefined ? 'none' : (light?.label ?? 'null')}`}</span>;
+  }
+
+  it('is pending until the answer lands', async () => {
+    getTodaysLight.mockResolvedValue(LIGHT);
+    render(<State />);
+    expect(state()).toBe('true none');
+    await waitFor(() => expect(state()).toBe('false Home · NE66 1NG'));
+  });
+
+  it('stops being pending when the request fails', async () => {
+    getTodaysLight.mockRejectedValue(new Error('network'));
+    render(<State />);
+    expect(state()).toBe('true none');
+    await waitFor(() => expect(state()).toBe('false none'));
+  });
+
+  it('is pending again, with no light, for a new origin, and never for a disabled hook', async () => {
+    getTodaysLight.mockResolvedValueOnce(LIGHT).mockReturnValue(new Promise(() => {}));
+    const { rerender } = render(<State />);
+    await waitFor(() => expect(state()).toBe('false Home · NE66 1NG'));
+    rerender(<State origin={3} />);
+    expect(state()).toBe('true none');
+    rerender(<State origin={3} enabled={false} />);
+    expect(state()).toBe('false none');
   });
 });

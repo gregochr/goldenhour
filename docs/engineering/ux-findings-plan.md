@@ -110,6 +110,9 @@ dates). The existing fields do not change.
   today's scoped time. Keep unchanged rows as the same objects and check no effect re-runs because a selection
   re-made the list.
 - The menu's golden and blue hour name their place whenever no place is selected.
+- **Built (PR 3):** the location sheet's last-resort clock was `card.time`, so it now reads the served instant instead
+  (`eventIso`; an away cell carries `awayEventIso`, which warnings do not read). Away cells get the base time from
+  `withBaseTimes`. A served map row already holds the card's value, so "today's scoped time" now reaches only past rows.
 - Correct the "nothing a reader could see" Javadoc on `earliestEventTime`.
 
 **Tests:** each row of section 4's table for Pro and Lite; an away origin while its light loads and after it fails;

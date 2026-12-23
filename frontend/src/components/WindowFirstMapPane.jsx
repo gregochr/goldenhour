@@ -313,6 +313,7 @@ export default function WindowFirstMapPane({
     heatSpots, heatPointSets, heatStripCards, upcomingEvents, reachById, homePlace, todayStr,
     origin, effectiveReachById, scoreRows, scoresLoaded, briefing, regions, tideLocked, driveLocked,
     allowedLocationIds, reachLens = null, reachVerdicts = null, reachMeasured, windowCards = null,
+    baseLight = null,
   } = useWindowFirstBriefing();
   /**
    * The Plan's window cards by {@code windowKey}, for the Map's "Best bet · why" and List (glance-to-map-plan.md G1):
@@ -949,6 +950,7 @@ export default function WindowFirstMapPane({
         outcomeRatings={rewound ? null : outcomeRatings}
         ratedCounts={ratedCounts}
         windowCardsByKey={windowCardsByKey}
+        baseLight={baseLight}
         onOpenList={mapList?.openList ?? null}
       />
     </div>

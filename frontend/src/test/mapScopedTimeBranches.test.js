@@ -14,8 +14,9 @@ function loc(id, name, sunset, extra = {}) {
   };
 }
 
+// A PAST row: it has no Plan card, so the scope pool decides its time (ux-findings-plan.md F1).
 const ROW = {
-  id: 'solar', kind: 'solar', date: DATE, eventType: 'SUNSET', time: '18:09', served: true,
+  id: 'solar', kind: 'solar', date: DATE, eventType: 'SUNSET', time: '18:09', served: false, past: true,
 };
 
 const run = (events, spots, locations) => withScopedSolarTimes({
@@ -69,11 +70,16 @@ describe('withScopedSolarTimes row eligibility', () => {
   });
 
   it('leaves a withdrawn filler alone but narrows a past row', () => {
-    const filler = { ...ROW, served: false };
-    const past = { ...ROW, served: false, past: true };
+    const filler = { ...ROW, past: false };
+    const past = { ...ROW };
     const out = run([filler, past], spots, places);
     expect(out[0]).toBe(filler);
     expect(out[1].time).toBe('17:10');
+  });
+
+  it('keeps a served row\'s card value, whatever the scope holds', () => {
+    const served = { ...ROW, served: true, past: false };
+    expect(run([served], spots, places)[0]).toBe(served);
   });
 
   it('keeps the same row when the scoped time equals it, or the scope holds no timed place', () => {

@@ -85,9 +85,11 @@ public record BriefingEventSummary(
      *
      * <p>Earliest rather than any-one-slot because it must be deterministic: the alternative the
      * client used to rely on — "first slot encountered" — varies with region grouping order, so
-     * two runs over the same data could disagree. The spread across a region set is a few minutes
-     * against a 30-minute afterglow window, so the choice between earliest and latest changes
-     * nothing a reader could see.
+     * two runs over the same data could disagree. The spread across the roster is not always a few
+     * minutes (10 to 16 were seen in production), so a reader is not shown this instant when the
+     * frontend knows a better one: the card and map print the reader's base (postcode or away origin)
+     * time, else the named best place's own, and fall back to this. It still decides when a window is
+     * over, against a 30-minute afterglow.
      *
      * @param slots the slots for one date and event type
      * @return the earliest event time, or null if {@code slots} is empty

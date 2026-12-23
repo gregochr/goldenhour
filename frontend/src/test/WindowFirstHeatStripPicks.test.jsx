@@ -416,8 +416,8 @@ describe('F3: a reader with sub-regions whose pool the honesty filter emptied', 
     const cards = buildWindowCards(EVENTS, days, TODAY, TOMORROW, new Set(), new Map(), {
       limitMinutes: null, defaultLimitMinutes: null,
     });
-    const stripCards = buildHeatStripCards(EVENTS, cards, new Set(), days, TODAY, TOMORROW);
-    expect(stripCards[0]).not.toHaveProperty('hasPicks');
+    const stripCards = buildHeatStripCards(EVENTS, cards, new Set(), days, TODAY);
+    expect(stripCards[0]).not.toHaveProperty('emptyPicksRow');
     const props = shapedProps({ rated: false, summaryOverrides: EMPTIED });
     await renderStrip({ cards: stripCards, spots: props.spots, pointSets: props.pointSets });
 

@@ -30,16 +30,32 @@ import { ukDateStr } from '../utils/mapDates.js';
  * cannot paint under the new one's name. The shell fetches the away light with it (Fell F5c), while `App` keeps the
  * home light for the heat strip's "Sunrise · gone" note: two values, never one hook switching between them.
  *
+ * <p><b>Loading or failed.</b> Both are {@code undefined} above. {@link useTodaysLightState} also says which:
+ * {@code pending} is true only while the answer for the current origin is outstanding, never after a failure. A card
+ * holds its time blank while pending and falls back to another clock once the request has failed.
+ *
  * @param {number} [settingsVersion] bumped when the caller's home settings may have changed
  * @param {number|null} [originRegionId] the away origin's region id, or null for home
  * @param {{enabled?: boolean}} [options] `enabled: false` asks for nothing at all (the shell's away light while at home)
  * @returns {object|null|undefined} the day's light, null when no home is saved, undefined while
  *   the answer is outstanding
  */
-export default function useTodaysLight(settingsVersion = 0, originRegionId = null, { enabled = true } = {}) {
+export default function useTodaysLight(settingsVersion = 0, originRegionId = null, options = {}) {
+  return useTodaysLightState(settingsVersion, originRegionId, options).light;
+}
+
+/**
+ * {@link useTodaysLight}'s answer beside whether it is still outstanding.
+ *
+ * @param {number} [settingsVersion] as above
+ * @param {number|null} [originRegionId] as above
+ * @param {{enabled?: boolean}} [options] as above
+ * @returns {{light: (object|null|undefined), pending: boolean}}
+ */
+export function useTodaysLightState(settingsVersion = 0, originRegionId = null, { enabled = true } = {}) {
   const origin = originRegionId ?? null;
   // The answer travels with the origin it was fetched for; see the away note above.
-  const [answer, setAnswer] = useState({ origin: null, light: undefined });
+  const [answer, setAnswer] = useState({ origin: null, light: undefined, settled: false });
   // Bumped when the tab returns on a later UK day; drives the refetch through the same effect.
   const [dayTick, setDayTick] = useState(0);
   // The UK civil date the current answer describes. A ref, not state: it is read inside an event
@@ -52,7 +68,7 @@ export default function useTodaysLight(settingsVersion = 0, originRegionId = nul
     answeredFor.current = ukDateStr();
     getTodaysLight(origin ?? undefined)
       .then((result) => {
-        if (live) setAnswer({ origin, light: result ?? null });
+        if (live) setAnswer({ origin, light: result ?? null, settled: true });
       })
       // ⚠️ `undefined`, NOT `null`. A failed request and a 204 are different facts and the masthead
       // says different things about them: `null` renders "Set your home postcode…", which is a
@@ -61,7 +77,7 @@ export default function useTodaysLight(settingsVersion = 0, originRegionId = nul
       // honest picture and needs no fourth state. This was `null` and an adversarial review caught
       // that it contradicted the principle stated two lines up.
       .catch(() => {
-        if (live) setAnswer({ origin, light: undefined });
+        if (live) setAnswer({ origin, light: undefined, settled: true });
       });
     return () => { live = false; };
   }, [settingsVersion, dayTick, origin, enabled]);
@@ -84,5 +100,6 @@ export default function useTodaysLight(settingsVersion = 0, originRegionId = nul
     };
   }, []);
 
-  return enabled && answer.origin === origin ? answer.light : undefined;
+  const current = answer.settled && answer.origin === origin;
+  return { light: enabled && current ? answer.light : undefined, pending: enabled && !current };
 }

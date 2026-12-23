@@ -156,8 +156,8 @@ function lightWindow(label, startIso, endIso) {
  *
  * <p>⚠️ It exists because Phase 2 made an old gap visible. When the briefing carries no slot for a
  * window — which `BriefingHonestyFilter` produces deliberately, by emptying the slot list of a
- * region nothing has scored — the header time falls back to `card.time`, the window's roster-wide
- * header clock, i.e. some other location's. That was quietly wrong before; with a light line under
+ * region nothing has scored — the header time falls back to the window's roster-wide served
+ * instant, i.e. some other location's. That was quietly wrong before; with a light line under
  * it built from THIS location's geometry, it becomes two sunrise times minutes apart on one row
  * with nothing explaining the gap. This is the same defect the header comment below records the
  * first cut having, arriving by a different route.
@@ -886,9 +886,11 @@ export function buildLocationSheet(spot, windows, {
       // fixture, with nothing on screen to explain the gap. Second choice is this location's own
       // event instant recovered from its score row (see `eventInstantOf` — the light line is built
       // from the same geometry, so without this the two could print different sunrises one line
-      // apart). `card.time` survives only as the LAST resort, for a window with neither.
+      // apart). The window's SERVED clock survives only as the LAST resort, for a window with neither: never
+      // `card.time`, which is the reader's base time (ux-findings-plan.md F1) and no time of this place.
       time: formatTime(slot?.eventTime)
         || formatTime(card.away ? null : eventInstantOf(score, card.targetType))
+        || formatTime(card.eventIso ?? card.awayEventIso)
         || card.time,
       away: Boolean(card.away),
       // This place's own event instant as served (UTC), which the sheet matches against `GET /api/warnings` for the

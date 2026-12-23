@@ -24,7 +24,7 @@ const TODAY = '2026-08-08';
 // did; the phone twins at the bottom flip this flag.
 let mockIsMobile = false;
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
-// The shell fetches the AWAY light itself (Fell F5c, review H1): the answer is the test's to give.
+// The AWAY light comes from the provider's context (ux-findings-plan.md F1); this spy pins that the shell asks for none.
 vi.mock('../api/lightApi.js', () => ({ getTodaysLight: vi.fn() }));
 
 /** Stands in for the real pill — this file's subject is the slot, not what fills it. */
@@ -84,7 +84,6 @@ beforeEach(() => {
   localStorage.clear();
   mockIsMobile = false;
   getTodaysLight.mockReset();
-  getTodaysLight.mockRejectedValue(new Error('no away light in this test'));
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -362,18 +361,17 @@ describe('WindowFirstShell — the compact phone masthead', () => {
     });
 
     it('names an away origin in the light ("At Keswick", the away times) and never shows home\'s', async () => {
-      getTodaysLight.mockResolvedValue({ ...LIGHT, label: 'Keswick', sunrise: '06:09', sunset: '19:50' });
-      renderShell({ light: LIGHT }, { origin: { id: 3, ...LAKES }, setOrigin: vi.fn() });
-      expect(await screen.findByTestId('masthead-today-away')).toHaveTextContent('At Keswick');
+      renderShell({ light: LIGHT }, {
+        origin: { id: 3, ...LAKES }, setOrigin: vi.fn(), awayLight: { ...LIGHT, label: 'Keswick', sunrise: '06:09', sunset: '19:50' },
+      });
+      expect(screen.getByTestId('masthead-today-away')).toHaveTextContent('At Keswick');
       expect(screen.getByTestId('masthead-light-button')).toHaveTextContent('06:09 19:50');
       expect(screen.queryByText('06:04')).toBeNull();
-      expect(getTodaysLight).toHaveBeenCalledWith(3);
     });
 
     it('away with no light for the origin (404): the label alone, never home\'s times', async () => {
-      getTodaysLight.mockRejectedValue(Object.assign(new Error('Request failed with status code 404'), { response: { status: 404 } }));
       renderShell({ light: LIGHT }, { origin: { id: 3, ...LAKES }, setOrigin: vi.fn() });
-      expect(await screen.findByTestId('masthead-today-phone-name')).toHaveTextContent('At Keswick');
+      expect(screen.getByTestId('masthead-today-phone-name')).toHaveTextContent('At Keswick');
       expect(screen.queryByText('06:04')).toBeNull();
     });
 
@@ -602,10 +600,11 @@ describe('WindowFirstShell — the compact phone masthead', () => {
     });
 
     it('away: "Today at Keswick" with the away times, undone from the ☰ menu (the same row as the phone)', async () => {
-      getTodaysLight.mockResolvedValue({ ...LIGHT, label: 'Keswick', sunrise: '06:09', sunset: '19:50' });
       const setOrigin = vi.fn();
-      renderShell({ light: LIGHT }, { origin: { id: 3, ...LAKES }, setOrigin });
-      expect(await screen.findByText('Today at Keswick')).toBeInTheDocument();
+      renderShell({ light: LIGHT }, {
+        origin: { id: 3, ...LAKES }, setOrigin, awayLight: { ...LIGHT, label: 'Keswick', sunrise: '06:09', sunset: '19:50' },
+      });
+      expect(screen.getByText('Today at Keswick')).toBeInTheDocument();
       expect(screen.getByTestId('masthead-sunrise')).toHaveTextContent('06:09');
       expect(screen.queryByText('06:04')).toBeNull();
       openMenu();
@@ -615,7 +614,7 @@ describe('WindowFirstShell — the compact phone masthead', () => {
 
     it('away with no light for the origin (404): "Today at Keswick" alone, never home\'s times', async () => {
       renderShell({ light: LIGHT }, { origin: { id: 3, ...LAKES }, setOrigin: vi.fn() });
-      expect(await screen.findByText('Today at Keswick')).toBeInTheDocument();
+      expect(screen.getByText('Today at Keswick')).toBeInTheDocument();
       expect(screen.queryByTestId('masthead-sunrise')).toBeNull();
       expect(screen.queryByText('06:04')).toBeNull();
     });
@@ -635,8 +634,8 @@ describe('WindowFirstShell — the compact phone masthead', () => {
       expect(screen.queryByTestId('health-status-line')).toBeNull();
     });
 
-    it('asks for nothing at home: the away light is fetched only while away', () => {
-      renderShell({ light: LIGHT });
+    it('asks for no light of its own: the provider fetches the away one, once, and hands it over', () => {
+      renderShell({ light: LIGHT }, { origin: { id: 3, ...LAKES }, setOrigin: vi.fn() });
       expect(getTodaysLight).not.toHaveBeenCalled();
     });
 

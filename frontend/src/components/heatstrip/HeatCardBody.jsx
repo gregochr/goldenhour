@@ -53,7 +53,8 @@ export default function HeatCardBody({
       <HeatCardTop sunrise={card.sunrise} warnings={warningsHere} askRank={askRank} />
       {well}
       <span data-testid="wf-heat-value-grid" className="wf-hc-pls" aria-hidden="true">
-        <span data-testid="wf-heat-time" className="wf-hc-t">{card.time}</span>
+        {/* Blank while the base's light loads: a non-breaking space holds the line, so nothing shifts. */}
+        <span data-testid="wf-heat-time" className="wf-hc-t">{card.time || '\u00a0'}</span>
         <HeatVerdictRow
           verdict={card.verdict}
           verdictLabel={card.verdictLabel}
