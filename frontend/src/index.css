@@ -6121,7 +6121,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 .wf-win-day:first-child { border-top: none; }
 .wf-win-row {
   display: grid;
-  grid-template-columns: auto 1fr auto auto;
+  grid-template-columns: auto 1fr auto var(--wf-topic-col, auto);
   align-items: center;
   gap: 8px;
   width: 100%;
@@ -6218,9 +6218,33 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
    and what this is. */
 .wf-win-row-unscored { color: var(--color-ink-a52); }
 .wf-win-row-topics {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
   font-size: var(--fs-meta);
   min-width: 14px;
-  text-align: right;
+}
+/* One icon's box. 1.4em holds an emoji (about 1.27em) and leaves the drawn big-seas wave (1em) clear of its neighbour. */
+.wf-win-topic {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  width: 1.4em;
+  white-space: nowrap;
+}
+/* ⚠️ Every row is its own grid, so an `auto` topics column moved the score column with each row's icon count (ux-findings
+   F8). The listbox says how many icons its widest row draws (`data-topic-slots`, `topicSlotCount`; seven is the most
+   there can be, the wave and the six channels) and every row's column is that wide: 1.4em of `--fs-meta` each, with the
+   cell's 2px gap, never under the 14px an empty cell had. */
+[data-topic-slots="1"] { --wf-topic-slots: 1; }
+[data-topic-slots="2"] { --wf-topic-slots: 2; }
+[data-topic-slots="3"] { --wf-topic-slots: 3; }
+[data-topic-slots="4"] { --wf-topic-slots: 4; }
+[data-topic-slots="5"] { --wf-topic-slots: 5; }
+[data-topic-slots="6"] { --wf-topic-slots: 6; }
+[data-topic-slots="7"] { --wf-topic-slots: 7; }
+[data-topic-slots] .wf-win-row {
+  --wf-topic-col: max(14px, calc(var(--wf-topic-slots, 0) * var(--fs-meta) * 1.4 + (var(--wf-topic-slots, 0) - 1) * 2px));
 }
 /* The week menu's big-seas marker on the row whose event the high water lands on (big-seas plan F1).
    Teal, not the storm-surge amber: that colour is banned on the map. It is the breaking-wave `TopicIcon` (BIG_SEAS), which takes `currentColor`. */
@@ -10138,6 +10162,10 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   padding: 8px 16px 16px;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* ⚠️ Every row is as tall as its content (ux-findings F5). The list has a limited height inside the dialog, and an
+     `auto` row there may be squeezed to the item's `min-height` (`.wf-spot`'s 78px) while the card's content is 104px,
+     which printed "Open on map" over the next card's name. The overflow is the list's to scroll. */
+  grid-auto-rows: max-content;
   gap: 8px;
 }
 /* This list is its own scroll container, so tabbing to a card in a row below the fold scrolls it
