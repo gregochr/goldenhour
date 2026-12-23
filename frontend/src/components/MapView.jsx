@@ -632,9 +632,13 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    */
   const [heatArea, setHeatArea] = useState(true);
   const {
-    flyTarget, setFlyTarget, fitBoundsTarget, setFitBoundsTarget, heatFitNonce, bumpHeatFit,
+    flyTarget, setFlyTarget, fitBoundsTarget, setFitBoundsTarget, heatFitNonce, heatFitByReader, bumpHeatFit,
+    forgetReaderFit, markLateArrival,
     nextJumpFitNonce, flyInFlightRef, setFlyInFlight, ownCameraMoveRef, stampOwnCameraMove,
-  } = useMapCamera();
+    viewTakenRef, stampViewTaken,
+  } = useMapCamera(selectedLocationName, planHandoff?.nonce ?? null);
+  /** The door already waiting when this map first mounted: its fit jumps (see `FitBoundsController`'s `instant`). */
+  const [mountDoorNonce] = useState(() => planHandoff?.nonce ?? null);
   /**
    * The scope segment of a SHAPED body (sub-regions S5a-2): which frame the camera was last asked for, 'picks'
    * (the allowed places' box) or 'all' (the roster's). Null until the reader presses it, so the camera opens on
@@ -1203,9 +1207,11 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   function applyDoorScope(door) {
     filters.setMinStarsPersisted(door.minRating ?? 1);
     const fitsPoints = door.focusPoints?.length > 0;
-    if (door.region) jumpToRegion(door.region);
-    else if (fitsPoints || door.warnFilter) setJumpFitOverride(null);
-    else resetToMyArea();
+    if (door.region) jumpToRegion(door.region, false);
+    else if (fitsPoints || door.warnFilter) {
+      setJumpFitOverride(null);
+      forgetReaderFit();
+    } else resetToMyArea(false);
     setWarnFilter(door.warnFilter
       ? {
         warningId: door.warnFilter.warningId,
@@ -1214,7 +1220,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
         doorNonce: door.nonce,
       } : null);
     if (fitsPoints) {
-      setFitBoundsTarget({ points: door.focusPoints, key: fitBoundsKey('door', door.nonce) });
+      setFitBoundsTarget({
+        points: door.focusPoints, key: fitBoundsKey('door', door.nonce), instant: door.nonce === mountDoorNonce,
+      });
     }
   }
   /**
@@ -1269,6 +1277,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       setFitBoundsTarget({
         points: [[homeCoords.lat, homeCoords.lon], [loc.lat, loc.lon]],
         key: fitBoundsKey('door', door.nonce),
+        instant: door.nonce === mountDoorNonce,
         maxZoom: HOME_AND_PLACE_MAX_ZOOM,
         ...homeAndPlacePadding(isMobile),
       });
@@ -2964,9 +2973,10 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     arrivalSpentNonce.current = planHandoff.nonce;
     if (arrival.name != null) {
       arrivalOpenName.current = { name: arrival.name, seen: false };
+      markLateArrival(arrival.name);
       void (async () => { setSelectedLocationName(arrival.name); })();
     }
-  }, [isMobile, planHandoff, selectedLocationName, activeMapEvent, windowCardsByKey, locations]);
+  }, [isMobile, planHandoff, selectedLocationName, activeMapEvent, windowCardsByKey, locations, markLateArrival]);
   // Until the reader touches the map, the arrival selection is not a layer of theirs: Escape closes the view, not it.
   useEffect(() => {
     const open = arrivalOpenName.current;
@@ -3000,7 +3010,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * phone the peek sheet's) and its zoom cap. Skipped when the open place is itself covered or a region panel or jump
    * holds the camera.
    */
-  function fitToWarningPlaces() {
+  function fitToWarningPlaces(doorNonce) {
     const pool = warnFitPool({
       warnCoverage, warnApplies, selectedLoc, panelRegion, jumpFitOverride, visibleLocations, locations,
       bounds: tideBoundsRef.current,
@@ -3013,12 +3023,15 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     const { points, ...frame } = warnFitFrame(
       pool, isMobile, chrome?.offsetHeight, peek?.offsetHeight, HOME_AND_PLACE_MAX_ZOOM,
     );
-    setFitBoundsTarget({ points, key: fitBoundsKey('warn', warnFitNonce.current), ...frame });
+    const instant = doorNonce != null && doorNonce === mountDoorNonce;
+    // A door's entry carries its nonce; a press has none, and is the reader's own move.
+    const readerPick = doorNonce == null;
+    setFitBoundsTarget({ points, key: fitBoundsKey('warn', warnFitNonce.current), ...frame, instant, readerPick });
   }
   /** The entry is over: the window is where it will stay, so the camera frames the places and the lens is announced. */
   function finishWarnEntry(entry) {
     setWarnFilter((cur) => (cur && cur.warningId === entry.warningId ? { ...cur, pending: false } : cur));
-    fitToWarningPlaces();
+    fitToWarningPlaces(entry.doorNonce);
     if (lensWarning) {
       setTopicAnnounce(lensStripModel({ warning: lensWarning, regionId: entry.regionId, applies: true }).announcement);
     }
@@ -3369,7 +3382,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       if (plan.driveRelaxed) setDriveRelaxedFor(loc.name);
       // Outside the area the map is framed to: frame its region (which widens the scope, as the picker does)
       // rather than flying to a pin the area frame would then refit away from.
-      if (plan.outsideArea) jumpToRegion(loc.regionName);
+      if (plan.outsideArea) jumpToRegion(loc.regionName, false);
       else setFlyTarget({ lat: loc.lat, lon: loc.lon });
       const { relaxed } = plan;
       setSelectedLocationName(loc.name);
@@ -4787,11 +4800,11 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * scope" means. Clears any standing jump override first: a stale region fit must not survive a
    * reader's own, later choice to reframe by scope.
    */
-  function resetToMyArea() {
+  function resetToMyArea(byReader = true) {
     setJumpFitOverride(null);
     setPicksView(null);
     setHeatArea(true);
-    bumpHeatFit();
+    bumpHeatFit(byReader);
   }
   /**
    * The breadcrumb's `clear` for the door's TEMPORARY lenses (overlay convergence C1): the named
@@ -4981,12 +4994,12 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * would make every subsequent one a fresh re-open (adversarial review + live browser finding,
    * map-tab-v2-plan.md §3 P11).
    */
-  function jumpToRegion(regionName) {
+  function jumpToRegion(regionName, readerPick = true) {
     const spots = heat?.spots || EMPTY_POINTS;
     const regionSpots = spots.filter((s) => s?.regionName === regionName);
     if (regionSpots.length === 0) return;
     const inArea = (heat?.areaSpots || EMPTY_POINTS).some((s) => s?.regionName === regionName);
-    fitToSpots(regionSpots, regionName, inArea);
+    fitToSpots(regionSpots, regionName, inArea, readerPick);
   }
 
   /**
@@ -4997,8 +5010,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * @param {Array}   regionSpots the heat spots to frame (non-empty)
    * @param {?string} regionName  the region framed, or null for an area (the breadcrumb's region clause reads it)
    * @param {boolean} inArea      whether they already lie inside the scope in force
+   * @param {boolean} [readerPick]  false for a door's jump, or one that comes with a newly selected place
    */
-  function fitToSpots(regionSpots, regionName, inArea) {
+  function fitToSpots(regionSpots, regionName, inArea, readerPick = true) {
     // The scope this jump CHANGED, so `clearRegionJump` below can undo the whole of it. Carried
     // FORWARD across a second jump rather than re-derived there: the flip happens once, on the
     // first region outside the area, and `heatArea` is already false by the time the next row is
@@ -5013,6 +5027,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       bounds: latLngBounds(regionSpots, 0.06),
       nonce: nextJumpFitNonce(),
       restoreArea,
+      // The reader's own region or area pick: the selected place is not panned back into view after it.
+      readerPick,
       // The door breadcrumb's region clause (D2, plan-to-map-doors-plan.md §3 D2 task 3, §5
       // rule 3) reads THIS field to answer "is the carried region's jump still the scope in
       // force" — `jumpFitOverride` otherwise carries only bounds and a fit nonce, neither of
@@ -6001,6 +6017,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               bounds: heatBounds,
               nonce: heatBoundsNonce,
               padding: heatBoundsPadding,
+              readerPick: jumpFitOverride ? jumpFitOverride.readerPick === true : heatFitByReader,
               fallbackBounds: bounds,
             }}
             heatLayer={{
@@ -6046,6 +6063,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               askSelection,
               askInset,
               stampAskMove,
+              stampViewTaken,
               doorNonce: planHandoff?.nonce ?? null,
               overtakenAnswerId: mapScreen?.askOvertakenAnswer,
             }}
@@ -6127,6 +6145,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               closeCallout,
               stampOwnCameraMove,
               flyInFlightRef,
+              viewTakenRef,
             }}
           />
         </MapContainer>

@@ -200,6 +200,31 @@ reason, verdict row, labelled bookmark and topic pills are unchanged. `MapView` 
   stamps `ownCameraMoveRef` (`onProgrammaticMove` = `stampOwnCameraMove`, both in `hooks/useMapCamera.js`) so the tide upsell does not close on our own move. Never on a re-render, a
   resize or a close; the map does not jump back. Other camera fits (`HeatBoundsController`, `FitBoundsController`, both in `components/map/camera/`, and so
   the home-and-place door and Regions jumps) pad their right edge by the panel width while it is open (`panelFitPadding`).
+- **When Ask takes the view, the pan owed to the door is dropped** (2026-12-23). A card door leaves its place selected, and
+  an answer already waiting when the map first mounts is fitted in the same commit as the door's fit. Two things then moved
+  the map off the picks on a slow machine, and both are stopped. (1) `fitAndAnnounce` settled on the Ask flight's own
+  `moveend`, fired `wf:camerafit`, and the panel panned back to the door's place. The Ask camera now fires `wf:viewtaken`
+  before a fit or a flown pick (never for a `still` choice, a passed-over answer, a spent move or a re-apply):
+  `fitAndAnnounce` drops its pending announcement, and `useMapCamera`'s `viewTakenRef` holds the selected place's name so
+  the panel counts that selection as handled. It is used up once, and dropped when the selection changes, so a later
+  selection, a later door or a reopened place pans as before. A plain event would not do for the panel: its effects run
+  after the Ask fit. (2) The door's animated fit is a Leaflet CSS zoom, which `flyTo` does not cancel, so its end handler
+  wrote the door's view back after the flight. The door already waiting when the map mounts (`target.instant`, the nonce
+  `MapView` held at mount) therefore fits with `animate: false`; later doors animate as before.
+- **One rule for every reframe: the reader's press on the map is never announced, a door's is.** The reader's presses are
+  a region or area pick (Find, the Regions menu), the "My area / Everywhere" and picks scope segments, ⌂, the jump's reset
+  row, the door lens's Clear and a warning's "Pick out these places" or Where toggle (a warning door's entry carries a
+  `doorNonce`, so it is a door and is announced; a press does not, and `FitBoundsController` fits it quietly).
+  `HeatBoundsController` gets `onTakeView` for them (`jumpFitOverride.readerPick`, else
+  `useMapCamera`'s `heatFitByReader`), marks the selection, fires `wf:viewtaken` and fits without `fitAndAnnounce`, so
+  the panel does not pan back to a still-selected place, even one outside the new frame. A door (`resetToMyArea(false)`,
+  `jumpToRegion(…, false)`, `forgetReaderFit`) and the jump made for a place picked outside My area (a new selection) are
+  announced as before.
+- **One case the door still wins:** a later door on an already mounted map can beat an answer landing at the same moment
+  (its animated fit ends after the answer's flight starts). Seen only when the answer was released with the press itself:
+  0 of 40 runs from 60ms after it.
+- **A best bet that opens late is not panned to** if the view was taken since its door (`markLateArrival`): the card's
+  pick can be selected after the answer has framed its own places.
 - **Narrow frames.** Under 932px (`placePanelNarrow`: the map width less the panel is under `PLACE_CLEAR_MIN`, 548px, the room the
   bottom-left legend bar and the scored toast need side by side; it takes in a 768px tablet and the 664px an Ask dock
   leaves a 1024px window) `MapView` sets `data-place-narrow` on the pane (from a ResizeObserver), which hides the
