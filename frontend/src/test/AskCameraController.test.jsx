@@ -10,8 +10,9 @@ vi.mock('react-leaflet', () => ({ useMap: () => testMap }));
 
 import AskCameraController, { SETTLE_REFIT_MS } from '../components/map/AskCameraController.jsx';
 import FitBoundsController from '../components/map/camera/FitBoundsController.jsx';
+import HeatBoundsController from '../components/map/camera/HeatBoundsController.jsx';
 import MapPlacePanel from '../components/map/MapPlacePanel.jsx';
-import { ASK_VIEW_EVENT } from '../components/map/camera/cameraGeometry.js';
+import { VIEW_TAKEN_EVENT } from '../components/map/camera/cameraGeometry.js';
 import { useMapCamera } from '../hooks/useMapCamera.js';
 import { LOCATION, SUNSET_EVENT } from './placePanelKit.jsx';
 
@@ -961,17 +962,27 @@ describe('a map door and the answer waiting for it, both on the first frame', ()
     key: 'door:1', points: [[53.5, -3.0], [53.7, -2.8]], instant: true,
   };
 
-  function Stage({ door = null, answerId = null, place = null }) {
+  function Stage({
+    door = null, answerId = null, place = null, frame = null, flyInFlightRef = undefined,
+  }) {
     const camera = useMapCamera(place?.name ?? null);
     return (
       <>
         <FitBoundsController target={door} placePanelOpen={place != null} />
+        {frame && (
+          <HeatBoundsController
+            bounds={frame.bounds}
+            nonce={frame.nonce}
+            placePanelOpen={place != null}
+            onTakeView={frame.readerPick ? camera.stampViewTaken : null}
+          />
+        )}
         <AskCameraController
           active
           answerId={answerId}
           points={TWO_PICKS}
           selection={null}
-          onTakeView={camera.stampAskTookView}
+          onTakeView={camera.stampViewTaken}
         />
         {place && (
           <MapPlacePanel
@@ -979,7 +990,8 @@ describe('a map door and the answer waiting for it, both on the first frame', ()
             event={SUNSET_EVENT}
             rating={4}
             ratingKnown
-            askTookViewRef={camera.askTookViewRef}
+            viewTakenRef={camera.viewTakenRef}
+            flyInFlightRef={flyInFlightRef}
           />
         )}
       </>
@@ -1033,6 +1045,37 @@ describe('a map door and the answer waiting for it, both on the first frame', ()
     expect(panBy).toHaveBeenCalled();
   });
 
+  /** A region's box well south of the place, and the one the map already shows. */
+  const AREA = { bounds: [[53.5, -3.0], [53.7, -2.8]], nonce: 0 };
+  const REGION = [[51.0, -1.5], [51.4, -1.0]];
+
+  it.each([
+    ['the reader\'s own region pick leaves the map on the region', true, 0],
+    ['a door\'s jump still pans its place back into view', false, 1],
+  ])('%s', async (_label, readerPick, pans) => {
+    const { rerender } = render(<Stage place={PLACE} frame={AREA} />);
+    await later(1000);
+    const panBy = vi.spyOn(testMap, 'panBy');
+
+    rerender(<Stage place={PLACE} frame={{ bounds: REGION, nonce: 1, readerPick }} />);
+    await later(1000);
+
+    expect(panBy).toHaveBeenCalledTimes(pans);
+  });
+
+  it('does not pan a place whose pan a door\'s flight was still holding when the reader picked a region', async () => {
+    const flight = { current: true };
+    testMap.setView([53.6, -2.9], 9, { animate: false });
+    const { rerender } = render(<Stage place={PLACE} frame={AREA} flyInFlightRef={flight} />);
+    const panBy = vi.spyOn(testMap, 'panBy');
+
+    flight.current = false;
+    rerender(<Stage place={PLACE} frame={{ bounds: REGION, nonce: 1, readerPick: true }} flyInFlightRef={flight} />);
+    await later(1000);
+
+    expect(panBy).not.toHaveBeenCalled();
+  });
+
   it('pans for a place selected after the answer took the view', async () => {
     const { rerender } = render(<Stage door={DOOR} answerId={1} place={PLACE} />);
     await later(1000);
@@ -1058,13 +1101,13 @@ describe('a map door and the answer waiting for it, both on the first frame', ()
 
   it('pans for the same place closed and opened again, when no panel counted the first opening', async () => {
     const { result, rerender } = renderHook(({ name }) => useMapCamera(name), { initialProps: { name: PLACE.name } });
-    act(() => result.current.stampAskTookView());
-    expect(result.current.askTookViewRef.current).toBe(PLACE.name);
+    act(() => result.current.stampViewTaken());
+    expect(result.current.viewTakenRef.current).toBe(PLACE.name);
 
     rerender({ name: null });
     rerender({ name: PLACE.name });
 
-    expect(result.current.askTookViewRef.current).toBeNull();
+    expect(result.current.viewTakenRef.current).toBeNull();
   });
 });
 
@@ -1077,7 +1120,7 @@ describe('telling the map the answer has taken the view', () => {
   it('says so for a fit and for a flown pick', () => {
     const onTakeView = vi.fn();
     const heard = vi.fn();
-    testMap.on(ASK_VIEW_EVENT, heard);
+    testMap.on(VIEW_TAKEN_EVENT, heard);
     const { rerender } = render(controller({ onTakeView }));
     expect([count(onTakeView), count(heard)]).toEqual([1, 1]);
 

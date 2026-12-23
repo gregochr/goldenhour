@@ -453,7 +453,7 @@ function SelectionCard({ selection, card, isMobile }) {
       // The docked panel moves the camera on open when it must; the phone card pans with `panInside`.
       onProgrammaticMove={card.stampOwnCameraMove}
       flyInFlightRef={card.flyInFlightRef}
-      askTookViewRef={card.askTookViewRef}
+      viewTakenRef={card.viewTakenRef}
     />
   );
 }
@@ -509,7 +509,7 @@ SelectionCard.propTypes = {
     closeCallout: PropTypes.func,
     stampOwnCameraMove: PropTypes.func,
     flyInFlightRef: PropTypes.shape({ current: PropTypes.any }),
-    askTookViewRef: PropTypes.shape({ current: PropTypes.any }),
+    viewTakenRef: PropTypes.shape({ current: PropTypes.any }),
   }).isRequired,
   isMobile: PropTypes.bool,
 };
@@ -582,6 +582,7 @@ export default function MapCanvasLayers({
         nonce={heatBounds.nonce}
         padding={heatBounds.padding}
         onProgrammaticMove={camera.stampOwnCameraMove}
+        onTakeView={heatBounds.readerPick ? camera.stampViewTaken : null}
         active={panelShown}
         fallbackBounds={heatBounds.fallbackBounds}
         placePanelOpen={placePanelOpen}
@@ -636,6 +637,7 @@ MapCanvasLayers.propTypes = {
     nonce: PropTypes.any,
     padding: PropTypes.any,
     fallbackBounds: PropTypes.any,
+    readerPick: PropTypes.bool,
   }).isRequired,
   heatLayer: HeatFieldLayer.propTypes.heatLayer,
   labels: LabelsLayer.propTypes.labels,

@@ -107,13 +107,13 @@ function controlObstacles(container, size, panelWidth) {
  * @param {?{show: boolean, onDismiss: function(): void, mapPaneRef: object}} [props.viewlineUpsell] the Lite viewline
  *        offer, drawn above the actions (it left the map's bottom-left corner on this width, Fell F5g)
  * @param {?{current: boolean}} [props.flyInFlightRef] true while a door's fly-to is moving the camera: the pan waits
- * @param {?{current: ?string}} [props.askTookViewRef] the place selected as the Ask camera took the view: not panned to
+ * @param {?{current: ?string}} [props.viewTakenRef] the place selected as the Ask camera took the view: not panned to
  */
 export default function MapPlacePanel(props) {
   const {
     location, event = null, dayMode = false, userRole = null, ratings = null, slotIndex = null, scoreIndex = null,
     onOpenInPlan = null, onClose = null, onProgrammaticMove = null, flyInFlightRef = null,
-    askTookViewRef = null,
+    viewTakenRef = null,
     stackNode = null, pickNav = null, onBackToAsk = null, driveMinutes = null, distanceMiles = null, driveTo = null,
     viewlineUpsell = null,
   } = props;
@@ -147,7 +147,7 @@ export default function MapPlacePanel(props) {
   const latestRef = useRef(null);
   useEffect(() => {
     latestRef.current = {
-      location, locKey, onProgrammaticMove, flyInFlightRef, askTookViewRef, stacked,
+      location, locKey, onProgrammaticMove, flyInFlightRef, viewTakenRef, stacked,
     };
   });
   const pannedForRef = useRef(null);
@@ -157,8 +157,8 @@ export default function MapPlacePanel(props) {
     const latest = latestRef.current;
     if (!latest?.location) return;
     // Ask took the view while this place was selected: the selection is handled, and a later one pans as ever.
-    if (latest.askTookViewRef?.current === latest.location.name) {
-      latest.askTookViewRef.current = null;
+    if (latest.viewTakenRef?.current === latest.location.name) {
+      latest.viewTakenRef.current = null;
       pannedForRef.current = latest.locKey;
     }
     if (pannedForRef.current === latest.locKey) return;
@@ -389,7 +389,7 @@ MapPlacePanel.propTypes = {
   ...placeCardPropTypes,
   onProgrammaticMove: PropTypes.func,
   flyInFlightRef: PropTypes.shape({ current: PropTypes.bool }),
-  askTookViewRef: PropTypes.shape({ current: PropTypes.string }),
+  viewTakenRef: PropTypes.shape({ current: PropTypes.string }),
   stackNode: PropTypes.instanceOf(Element),
   pickNav: PropTypes.shape({
     n: PropTypes.number.isRequired,

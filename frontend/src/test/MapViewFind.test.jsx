@@ -16,6 +16,7 @@ import {
 
 const h = vi.hoisted(() => ({
   flyTo: vi.fn(),
+  fire: vi.fn(),
   corner: null,
   labels: [],
   filters: [],
@@ -65,6 +66,7 @@ vi.mock('react-leaflet', () => {
       getZoom: () => 9,
       getContainer: () => ({ clientHeight: 500 }),
       flyTo: h.flyTo,
+      fire: h.fire,
       _corner: h.corner,
     }),
   };
@@ -591,5 +593,37 @@ describe('Your places in the Regions list (find-and-favourites-plan.md F4)', () 
     await act(async () => { fireEvent.click(screen.getByTestId('wf-jump-favourite-locked')); });
     expect(screen.getByTestId('wf-jump-favourite-upsell-panel')).toBeInTheDocument();
     expect(screen.queryByTestId('map-find-area')).toBeNull();
+  });
+});
+
+// A region or area the reader picks takes the view from the selected place: `wf:viewtaken` is what keeps the place
+// panel from panning back to it. A door's jump, and a jump made for a newly selected place, must not say it.
+describe('which framings take the view from the selected place', () => {
+  const taken = () => h.fire.mock.calls.filter(([name]) => name === 'wf:viewtaken').length;
+  const show2 = (over = {}) => show({ heat: HEAT_WITH_HOME, ...over });
+
+  it('a region picked in Find does', async () => {
+    await show2();
+    await show2({ findPick: { kind: 'region', name: 'Lake District', nonce: 1 } });
+    expect(taken()).toBe(1);
+  });
+
+  it('an area picked in Find does', async () => {
+    await show2();
+    await show2({ findPick: { kind: 'area', id: 9, name: 'Lake District', ids: [FAR.id], nonce: 1 } });
+    expect(taken()).toBe(1);
+  });
+
+  it('a place outside My area, framed by its region, does not: it is the new selection', async () => {
+    await show2();
+    await show2({ findPick: pickOf({ id: FAR.id, name: 'Far' }) });
+    expect(calloutName()).toBe('Far');
+    expect(taken()).toBe(0);
+  });
+
+  it('a map door that names a region does not', async () => {
+    await show2();
+    await show2({ planHandoff: { source: 'plan', nonce: 1, date: TODAY, eventType: 'SUNSET', region: 'Lake District', locationName: 'Far' } });
+    expect(taken()).toBe(0);
   });
 });

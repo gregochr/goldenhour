@@ -47,10 +47,10 @@ export function holdUntilResize(map, setSizeTick) {
 /** The map event a door's fit announces once it has settled, so the docked place panel can pan its place clear again. */
 export const CAMERA_FIT_EVENT = 'wf:camerafit';
 /**
- * Fired on the map as the Ask camera takes the view (a fit or a pick of its own): a door's pending
- * {@link CAMERA_FIT_EVENT} is dropped, since the moves that follow are not the door's.
+ * Fired on the map as a later move takes the view from the one before it (the Ask camera's fit or pick, or the
+ * reader's own region or area pick): a pending {@link CAMERA_FIT_EVENT} is dropped, so nothing pans back.
  */
-export const ASK_VIEW_EVENT = 'wf:askview';
+export const VIEW_TAKEN_EVENT = 'wf:viewtaken';
 
 /** How quiet the camera must be after a fit's last move before the fit is announced, ms. */
 const FIT_SETTLE_MS = 120;
@@ -62,8 +62,8 @@ const FIT_GIVE_UP_MS = 3000;
  * LAST {@code moveend} of a run of moves, not the first (a place panel's own pan may be mid-flight when the fit
  * starts, and its {@code moveend} must not stand for the fit's). A fit that moves nothing announces nothing: nothing
  * needs a second look. The place panel re-pans on it (Fell F5g), so a fit landing after a place was selected cannot
- * leave the place under a control. {@link ASK_VIEW_EVENT} drops it: otherwise the Ask flight's own {@code moveend}
- * stood for the fit's, and the panel panned the map off the picks.
+ * leave the place under a control. {@link VIEW_TAKEN_EVENT} drops it: otherwise the Ask flight's own {@code moveend}
+ * stood for the door fit's, and the panel panned the map off the picks.
  *
  * @param {object} map the Leaflet map
  * @param {Function} fit the call that moves the camera
@@ -80,7 +80,7 @@ export function fitAndAnnounce(map, fit) {
     clearTimeout(giveUpTimer);
     map.off('moveend', settle);
     map.off('movestart', hold);
-    map.off(ASK_VIEW_EVENT, stop);
+    map.off(VIEW_TAKEN_EVENT, stop);
   };
   function hold() {
     clearTimeout(settleTimer);
@@ -94,7 +94,7 @@ export function fitAndAnnounce(map, fit) {
   }
   map.on('moveend', settle);
   map.on('movestart', hold);
-  map.on(ASK_VIEW_EVENT, stop);
+  map.on(VIEW_TAKEN_EVENT, stop);
   giveUpTimer = setTimeout(stop, FIT_GIVE_UP_MS);
   fit();
 }

@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import { useMap } from 'react-leaflet';
 import { panelFitPadding } from '../../../utils/mapCallout.js';
 import {
-  containerIsUnsized, fitAndAnnounce, holdUntilResize, panelPx,
+  containerIsUnsized, fitAndAnnounce, holdUntilResize, panelPx, VIEW_TAKEN_EVENT,
 } from './cameraGeometry.js';
 
 /** Baseline marker: the map was constructed inside a hidden (0x0) pane, so its opening fit is not trusted. */
@@ -28,12 +28,21 @@ function openedSized(map) {
  * @param {number[][]} target the box to fit
  * @param {number[]} padding the padding, px
  * @param {boolean} placePanelOpen whether the docked place panel is open
- * @param {?Function} onProgrammaticMove stamps the move as the camera's own
+ * @param {{onProgrammaticMove: ?Function, onTakeView: ?Function}} stamps {@code onProgrammaticMove} stamps the move
+ *        as the camera's own; {@code onTakeView} is set for the reader's own region or area pick: the fit is then announced to nobody,
+ *        and the selected place is not panned back to
  */
-function jumpTo(map, target, padding, placePanelOpen, onProgrammaticMove) {
+function jumpTo(map, target, padding, placePanelOpen, { onProgrammaticMove, onTakeView = null }) {
   onProgrammaticMove?.();
   map.invalidateSize?.({ animate: false });
-  fitAndAnnounce(map, () => map.fitBounds(target, { ...panelFitPadding(padding, panelPx(map, placePanelOpen)), animate: false }));
+  const fit = () => map.fitBounds(target, { ...panelFitPadding(padding, panelPx(map, placePanelOpen)), animate: false });
+  if (!onTakeView) {
+    fitAndAnnounce(map, fit);
+    return;
+  }
+  onTakeView();
+  map.fire?.(VIEW_TAKEN_EVENT);
+  fit();
 }
 
 /**
@@ -56,7 +65,7 @@ function jumpTo(map, target, padding, placePanelOpen, onProgrammaticMove) {
  */
 export default function HeatBoundsController({
   bounds, nonce, padding = [28, 28], onProgrammaticMove = undefined, active = true, fallbackBounds = null,
-  placePanelOpen = false,
+  placePanelOpen = false, onTakeView = null,
 }) {
   const map = useMap();
   /**
@@ -105,13 +114,13 @@ export default function HeatBoundsController({
       // No heat field, but the map was built unsized and sits at maxZoom: refit to the catalogue box
       // MapContainer itself was given.
       if (wasUnsized && fallbackBounds) {
-        jumpTo(map, fallbackBounds, [60, 60], placePanelOpen, onProgrammaticMove);
+        jumpTo(map, fallbackBounds, [60, 60], placePanelOpen, { onProgrammaticMove });
       }
       return undefined;
     }
     // A programmatic move: the tide upsell's map-move close must not read its zoom as a hand's.
     // Re-measure first (see `FitBoundsController`); the optional call keeps size-less test maps working.
-    jumpTo(map, bounds, padding, placePanelOpen, onProgrammaticMove);
+    jumpTo(map, bounds, padding, placePanelOpen, { onProgrammaticMove, onTakeView });
     return undefined;
     // Keyed on the composed value, not on the bounds ARRAY identity, which is rebuilt on every poll.
     // `padding` is deliberately NOT a dependency either: it always changes in lockstep with `bounds`
@@ -127,6 +136,7 @@ HeatBoundsController.propTypes = {
   nonce: PropTypes.number,
   padding: PropTypes.arrayOf(PropTypes.number),
   onProgrammaticMove: PropTypes.func,
+  onTakeView: PropTypes.func,
   placePanelOpen: PropTypes.bool,
   active: PropTypes.bool,
   fallbackBounds: PropTypes.arrayOf(PropTypes.arrayOf(PropTypes.number)),

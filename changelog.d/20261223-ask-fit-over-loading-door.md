@@ -4,3 +4,6 @@ On a slower computer or tablet, pressing a card to open the map while Ask was st
 of the map: the side panel moved it back to the card's place, or the card's own zoom finished late and undid the answer's
 framing. The map now stays on the answer's picks. The first view of the map after it loads is no longer animated when a
 card opened it.
+
+The same pull-back happened without Ask: with a place open, picking a region or area from Find or the Regions menu zoomed
+in but stayed centred on the old place. The map now moves to the region.

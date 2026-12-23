@@ -5,7 +5,7 @@ import { describe, it, expect, vi } from 'vitest';
 import {
   panelPx, containerIsUnsized, sunLinePoints, HOME_AND_PLACE_MAX_ZOOM,
   homeAndPlacePadding, destinationPoint, holdUntilResize, fitAndAnnounce, CAMERA_FIT_EVENT,
-  ASK_VIEW_EVENT,
+  VIEW_TAKEN_EVENT,
 } from '../components/map/camera/cameraGeometry.js';
 
 describe('panelPx', () => {
@@ -136,11 +136,11 @@ describe('fitAndAnnounce', () => {
     const map = fakeMap();
     fitAndAnnounce(map, () => {});
     map.fire('moveend');
-    map.fire(ASK_VIEW_EVENT);
+    map.fire(VIEW_TAKEN_EVENT);
     map.fire('moveend');
     vi.advanceTimersByTime(5000);
     expect(map.fire).not.toHaveBeenCalledWith(CAMERA_FIT_EVENT);
-    expect([map.handlers.moveend.size, map.handlers[ASK_VIEW_EVENT].size]).toEqual([0, 0]);
+    expect([map.handlers.moveend.size, map.handlers[VIEW_TAKEN_EVENT].size]).toEqual([0, 0]);
 
     fitAndAnnounce(map, () => {});
     map.fire('moveend');

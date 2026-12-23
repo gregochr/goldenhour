@@ -5,7 +5,7 @@ import { useMap } from 'react-leaflet';
 import {
   ASK_FIT_MAX_ZOOM, ASK_SELECT_ZOOM, chromeHeightOf, fitPadding, NO_INSET, prefersReducedMotion, selectOffset,
 } from '../../utils/askCamera.js';
-import { ASK_VIEW_EVENT, containerIsUnsized } from './camera/cameraGeometry.js';
+import { VIEW_TAKEN_EVENT, containerIsUnsized } from './camera/cameraGeometry.js';
 
 /** How long after the LAST frame resize the picks are fitted again, in ms (the dock animates 280ms). */
 export const SETTLE_REFIT_MS = 250;
@@ -145,7 +145,7 @@ export default function AskCameraController({
   /** A fit or a pick takes the view from the door before it: tell the pan and the announcement still owed to it. */
   const takeView = () => {
     onTakeView?.();
-    map.fire?.(ASK_VIEW_EVENT);
+    map.fire?.(VIEW_TAKEN_EVENT);
   };
   /** The pointers (fingers, a mouse button) currently down on the map — see the re-apply below. */
   const pointersDown = useRef(new Set());

@@ -16,7 +16,7 @@ const TIDE_UPSELL_OWN_MOVE_MS = 1500;
  *   heatFitNonce: number, bumpHeatFit: Function, nextJumpFitNonce: Function,
  *   flyInFlightRef: {current: boolean}, setFlyInFlight: Function,
  *   ownCameraMoveRef: {current: number}, stampOwnCameraMove: Function,
- *   askTookViewRef: {current: ?string}, stampAskTookView: Function,
+ *   viewTakenRef: {current: ?string}, stampViewTaken: Function,
  * }}
  */
 export function useMapCamera(selectedName = null) {
@@ -51,14 +51,14 @@ export function useMapCamera(selectedName = null) {
    * counted that selection as handled: a pan back to it would take the map off the picks. Dropped when the
    * selection changes, so it never stands for another place, or for the same place opened again.
    */
-  const askTookViewRef = useRef(null);
-  const stampAskTookView = useCallback(() => { askTookViewRef.current = selectedName; }, [selectedName]);
+  const viewTakenRef = useRef(null);
+  const stampViewTaken = useCallback(() => { viewTakenRef.current = selectedName; }, [selectedName]);
   useEffect(() => {
-    if (askTookViewRef.current !== selectedName) askTookViewRef.current = null;
+    if (viewTakenRef.current !== selectedName) viewTakenRef.current = null;
   }, [selectedName]);
   return {
-    askTookViewRef,
-    stampAskTookView,
+    viewTakenRef,
+    stampViewTaken,
     flyTarget,
     setFlyTarget,
     fitBoundsTarget,

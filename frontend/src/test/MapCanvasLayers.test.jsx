@@ -141,7 +141,7 @@ function props(over = {}) {
       askPickSpots: [{ name: 'p' }],
       askSelection: { name: 'p' },
       askInset: { bottom: 40 },
-      ...fns('stampOwnCameraMove', 'setFlyInFlight', 'stampAskMove', 'stampAskTookView'),
+      ...fns('stampOwnCameraMove', 'setFlyInFlight', 'stampAskMove', 'stampViewTaken'),
     },
     chrome: {
       homeCoords: { lat: 54.5, lon: -3.1 },
@@ -205,7 +205,7 @@ function props(over = {}) {
       closeCallout: vi.fn(),
       stampOwnCameraMove: vi.fn(),
       flyInFlightRef: { current: false },
-      askTookViewRef: { current: null },
+      viewTakenRef: { current: null },
     },
   };
   const out = { ...base, ...over };
@@ -458,7 +458,7 @@ describe('MapCanvasLayers selection card', () => {
     expect(card.onClose).toBe(p.card.closeCallout);
     expect(card.onProgrammaticMove).toBe(p.card.stampOwnCameraMove);
     expect(card.flyInFlightRef).toBe(p.card.flyInFlightRef);
-    expect(card.askTookViewRef).toBe(p.card.askTookViewRef);
+    expect(card.viewTakenRef).toBe(p.card.viewTakenRef);
   });
 
   it('hands the selected place\'s topic marks to the card and to the panel, for the topic line', () => {
@@ -815,7 +815,7 @@ describe('MapCanvasLayers controllers', () => {
     expect(c.selection).toBe(p.camera.askSelection);
     expect(c.inset).toBe(p.camera.askInset);
     expect(c.onOwnMove).toBe(p.camera.stampAskMove);
-    expect(c.onTakeView).toBe(p.camera.stampAskTookView);
+    expect(c.onTakeView).toBe(p.camera.stampViewTaken);
   });
 
   it('hands the trackers and the home control their callbacks by identity', () => {
@@ -956,5 +956,17 @@ describe('MapCanvasLayers: the basemap follows the theme, and the night island o
     expect(urls().base).toContain('World_Light_Gray_Base');
     expect(seen['map-labels'].rampHex(3)).toBe(LIGHT_SWATCH);
     await act(async () => { setFakeTheme('dark'); });
+  });
+});
+
+describe('MapCanvasLayers, which framing takes the view from the selected place', () => {
+  const frame = { bounds: [[54, -2], [55, -1]], nonce: 1, padding: [40, 40] };
+
+  it('hands the heat camera the marker for the reader\'s own pick, and nothing otherwise', () => {
+    const { p } = mount({ heatBounds: { ...frame, readerPick: true } });
+    expect(seen['heat-bounds'].onTakeView).toBe(p.camera.stampViewTaken);
+
+    mount({ heatBounds: { ...frame, readerPick: false } });
+    expect(seen['heat-bounds'].onTakeView).toBeNull();
   });
 });

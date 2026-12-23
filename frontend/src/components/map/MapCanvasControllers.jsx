@@ -156,7 +156,7 @@ export function CameraControllers({ camera, panelShown, placePanelOpen }) {
         selection={camera.askSelection}
         inset={camera.askInset}
         onOwnMove={camera.stampAskMove}
-        onTakeView={camera.stampAskTookView}
+        onTakeView={camera.stampViewTaken}
         doorNonce={camera.doorNonce}
         overtakenAnswerId={camera.overtakenAnswerId}
       />
@@ -169,7 +169,7 @@ CameraControllers.propTypes = {
     flyTarget: PropTypes.any,
     stampOwnCameraMove: PropTypes.func,
     setFlyInFlight: PropTypes.func,
-    stampAskTookView: PropTypes.func,
+    stampViewTaken: PropTypes.func,
     fitBoundsTarget: PropTypes.any,
     paneVisible: PropTypes.bool,
     askAnswerId: PropTypes.any,
