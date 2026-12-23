@@ -5,10 +5,14 @@ import { resendVerification } from '../api/authApi.js';
  * Sends the verification email again, at most once a minute. It has its own {@code resending} flag, not
  * the page's {@code loading}.
  *
- * @param {object} page the page's {@code email} and its raw setter {@code setError}
- * @returns {{resending: boolean, cooldown: number, resend: Function}} what {@code CheckEmailStep} draws
+ * @param {object} page the page's {@code email} and its raw setter {@code setError}; {@code onSent} is told of a
+ *   send, and with {@code limitIsSent} of a 429 too, which then sets no error
+ * @returns {{resending: boolean, cooldown: number, resend: Function}} what {@code CheckEmailStep} and
+ *   {@code RequestLinkForm} draw
  */
-export default function useResendCooldown({ email, setError }) {
+export default function useResendCooldown({
+  email, setError, onSent = undefined, limitIsSent = false,
+}) {
   const [cooldown, setCooldown] = useState(0);
   const [resending, setResending] = useState(false);
 
@@ -27,10 +31,12 @@ export default function useResendCooldown({ email, setError }) {
     try {
       await resendVerification(email);
       setCooldown(60);
+      onSent?.();
     } catch (err) {
       if (err?.response?.status === 429) {
         setCooldown(60);
-        setError('Too many requests. Please wait before trying again.');
+        if (limitIsSent) onSent?.();
+        else setError('Too many requests. Please wait before trying again.');
       } else {
         setError(err?.response?.data?.error ?? 'Failed to resend. Please try again.');
       }
