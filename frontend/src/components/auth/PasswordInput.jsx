@@ -30,6 +30,7 @@ export default function PasswordInput({
   onChange = undefined,
   autoComplete,
   disabled = false,
+  readOnly = false,
   required = true,
   testId = undefined,
   eyeLabel = 'password',
@@ -53,6 +54,7 @@ export default function PasswordInput({
         className="field pr-10"
         {...(controlled ? { value, onChange } : {})}
         disabled={disabled}
+        readOnly={readOnly}
         required={required}
       />
       <button
@@ -84,6 +86,8 @@ PasswordInput.propTypes = {
   onChange: PropTypes.func,
   autoComplete: PropTypes.string.isRequired,
   disabled: PropTypes.bool,
+  /** Holds the value still while a request is out, without dropping focus as `disabled` would. */
+  readOnly: PropTypes.bool,
   required: PropTypes.bool,
   testId: PropTypes.string,
   eyeLabel: PropTypes.string,

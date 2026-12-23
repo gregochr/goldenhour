@@ -12,8 +12,8 @@ function draw(over = {}) {
   const record = (name) => vi.fn((...args) => calls.push([name, ...args]));
   const input = {
     heatStripCards: CARDS, forecastDates: null, mapOpen: false, overtake: record('overtake'),
-    onFindOnMap: record('onMap'), sheetFromFindRef: { current: false }, areaFromFindRef: { current: false },
-    openSheetLayer: record('layer'), openWindowOnMap: record('window'), setOrigin: record('origin'),
+    onFindOnMap: record('onMap'), areaFromFindRef: { current: false },
+    openSheetLayer: record('layer'), openPlace: record('place'), openWindowOnMap: record('window'), setOrigin: record('origin'),
     setAreaSheet: record('area'), ...over,
   };
   const view = renderHook((props) => useFindPicks(props), { initialProps: input });
@@ -44,7 +44,6 @@ describe('useFindPicks', () => {
     const hook = draw({ mapOpen: true });
     pick(hook.picks());
     expect(hook.calls).toEqual([['overtake'], ['onMap', sent]]);
-    expect(hook.input.sheetFromFindRef.current).toBe(false);
     expect(hook.input.areaFromFindRef.current).toBe(false);
   });
 
@@ -56,11 +55,10 @@ describe('useFindPicks', () => {
     expect(() => deaf.picks().pickFindRegion(REGION)).not.toThrow();
   });
 
-  it('on the screen, a place opens its sheet and remembers it came from Find', () => {
+  it('on the screen, a place opens the map on it and closes nothing here (openMap does)', () => {
     const hook = draw();
     hook.picks().pickFindLocation(SPOT);
-    expect(hook.calls).toEqual([['layer', { spot: SPOT }]]);
-    expect(hook.input.sheetFromFindRef.current).toBe(true);
+    expect(hook.calls).toEqual([['place', SPOT]]);
   });
 
   it('on the screen, a region clears the sheets and moves the origin, where there is one to move', () => {

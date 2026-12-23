@@ -46,7 +46,7 @@ const inputs = () => ({
   },
   forecasts: { loading: false, error: null },
   dateDomain: { setServedDates: vi.fn(), visibleLocations: [{ id: 7, name: 'Bamburgh' }], mapOffered: false },
-  handoffs: { locationSheetHandoff: null },
+  handoffs: {},
   bannerDoors: { handleAuroraViewOnMap: vi.fn(), openOperations: vi.fn() },
   lifted: { briefingScores: new Map() },
   session: { isAdmin: false, role: 'PRO_USER', isDown: false, rewind: { to: '2026-08-01T12:00:00Z' } },

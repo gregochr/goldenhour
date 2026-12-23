@@ -99,9 +99,9 @@ function useKeepFocusAlive(ref, inert, fallbackFocus) {
  * @param {function(object): React.ReactNode} [props.pickActions] controls for each pick card's row
  * @param {boolean} [props.focusOnMount] false when the dock returns after the docked guide closed with focus
  *        already back on the guide's door; the question field is then left alone. Default true.
- * @param {{openInPlan: ?function(object): void, setPostcode: ?function(): void}} [props.planActions]
- *        the doors out of "Plan this" (F5). The dock is not modal, so {@code openInPlan} leaves it open
- *        beside the location sheet it opens (which makes it {@code inert} while it is up)
+ * @param {{showOnMap: ?function(object): void, setPostcode: ?function(): void}} [props.planActions]
+ *        the doors out of "Plan this" (F5). The dock is not modal, so {@code showOnMap} leaves it open
+ *        behind the map view it opens (which holds focus while it is up)
  */
 export default function AskDock({
   band, sticky, inert, view, viewLabel, contextLabel, inputRef, onClose, fallbackFocus,

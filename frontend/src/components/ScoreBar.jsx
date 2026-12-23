@@ -61,9 +61,11 @@ export default function ScoreBar({
   // starFromScore validates `metric` by throwing on an unrecognised one (5a's own guard) — called
   // unconditionally, even for a null score, so a typo'd metric fails immediately at the call site
   // that introduced it rather than staying silent until that same slot happens to receive a score.
-  const rawStar = starFromScore(pct ?? 0, metric);
-  const rampScore = pct != null ? rawStar : null;
-  const fill = rampScore != null ? ramp.hex(rampScore) : null;
+  // The tide match is the one bar off the ramp (one-place-card-plan.md §5): it is not a sky score, so it takes the
+  // tide token whatever its value.
+  const rawStar = metric === 'tide' ? null : starFromScore(pct ?? 0, metric);
+  const rampFill = rawStar != null && pct != null ? ramp.hex(rawStar) : null;
+  const fill = metric === 'tide' && pct != null ? 'var(--color-tide)' : rampFill;
 
   if (dense) {
     return (
@@ -107,7 +109,7 @@ ScoreBar.propTypes = {
   // unscored slot) and PropTypes' `.isRequired` has no clean way to say "present but nullable" — it
   // would warn on every legitimate null.
   score: PropTypes.number,
-  metric: PropTypes.oneOf(['fiery', 'golden']).isRequired,
+  metric: PropTypes.oneOf(['fiery', 'golden', 'tide']).isRequired,
   testId: PropTypes.string.isRequired,
   tooltip: PropTypes.node,
   dense: PropTypes.bool,

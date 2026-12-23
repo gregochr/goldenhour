@@ -15,23 +15,21 @@ import { AskProvider } from '../context/AskContext.jsx';
 import { GuideProvider } from '../context/GuideContext.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import {
-  NOW, readyResponse, settings, WHITBY,
+  NOW, readyResponse, settings,
 } from './askFixtures.js';
 import { installBackBrowser, uninstallBackBrowser } from './backTestKit.js';
 import { __inspectForTests } from '../utils/dialogHistory.js';
 
 /**
  * Back on the Plan shell's lazy dialogs while their chunks NEVER arrive (back-closes-dialogs-plan.md, PR 2b,
- * refuter amendment 6). `PlanSearch` and `LocationFourDaySheet` are replaced by components that suspend forever, so
+ * refuter amendment 6). `PlanSearch` is replaced by a component that suspends forever, so
  * the only thing that can put a layer in the store is the shell's own registration from its derived open state: a
  * registration moved inside either lazy component would leave `layers()` at 0 and fail here. The second describe covers
  * Escape on Find's Suspense fallback while its chunk is pending: without a dialog there, Escape fell through to the map
- * view and closed it, leaving Find to open later over This week.
+ * view and closed it, leaving Find to open later over This week. The area sheet's own pending-chunk Escape is in
+ * `WindowFirstShellFind.test.jsx`.
  */
 vi.mock('../components/PlanSearch.jsx', () => ({
-  default: () => { throw new Promise(() => {}); },
-}));
-vi.mock('../components/LocationFourDaySheet.jsx', () => ({
   default: () => { throw new Promise(() => {}); },
 }));
 vi.mock('../components/ask/AskSheet.jsx', () => ({
@@ -79,20 +77,6 @@ describe('a registration made by the shell, not by a lazy chunk', () => {
     fireEvent.click(screen.getByRole('button', { name: /Find a place, region or day/ }));
 
     expect(screen.queryByTestId('plan-search')).toBeNull();
-    expect(layers()).toBe(1);
-  });
-
-  it('the location sheet registers in the commit that opens it, with its chunk still pending', async () => {
-    const { rerenderShell } = renderAskShell({ width: 1280, ctx: shellCtx() });
-    await screen.findByTestId('ask-field');
-
-    rerenderShell({
-      locationSheetHandoff: {
-        id: WHITBY, name: 'Whitby', regionName: 'North York Moors & Coast', nonce: 1,
-      },
-    });
-
-    expect(screen.queryByTestId('location-sheet')).toBeNull();
     expect(layers()).toBe(1);
   });
 });
@@ -199,26 +183,7 @@ describe('Escape while Find is still loading', () => {
   });
 });
 
-describe('Escape while a sheet over the map is still loading', () => {
-  it('⚠️ the location sheet: its stand-in is cancelled and the map stays', async () => {
-    const { rerenderShell } = renderAskShell({ width: 1280, ctx: matrixCtx(), props: { mapPane: MAP_PANE } });
-    await screen.findByTestId('wf-heat-strip');
-    openMapView();
-    rerenderShell({
-      mapPane: MAP_PANE,
-      locationSheetHandoff: {
-        id: WHITBY, name: 'Whitby', regionName: 'North York Moors & Coast', nonce: 1,
-      },
-    });
-    await act(async () => {});
-    expect(screen.getByTestId('location-sheet-fallback')).toHaveAccessibleName('Whitby');
-
-    fireEvent.keyDown(document.body, { key: 'Escape' });
-
-    expect(screen.queryByTestId('location-sheet-fallback')).toBeNull();
-    expect(mapShown()).toBe(true);
-  });
-
+describe('Escape while Ask’s sheet over the map is still loading', () => {
   it.each([
     ['Escape', async () => { fireEvent.keyDown(document.body, { key: 'Escape' }); }],
     ['Back', async (browser) => { await browser.back(); }],

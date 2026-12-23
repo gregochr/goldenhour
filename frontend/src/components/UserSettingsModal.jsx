@@ -1,5 +1,5 @@
 import {
-  useState, useEffect, useLayoutEffect, useCallback, useRef, useId,
+  useState, useEffect, useCallback, useRef, useId,
 } from 'react';
 import PropTypes from 'prop-types';
 import Modal from './shared/Modal';
@@ -7,25 +7,28 @@ import useBackLayer from '../hooks/useBackLayer.js';
 import SubRegionSettingsSection from './subregions/SubRegionSettingsSection.jsx';
 import PasswordInput from './auth/PasswordInput.jsx';
 import { deleteAccount } from '../api/accountApi.js';
-import { updateMarketingEmailOptIn } from '../api/authApi';
 import {
-  getSettings, lookupPostcode, saveHome, refreshDriveTimes,
+  getSettings, lookupPostcode, refreshDriveTimes,
 } from '../api/settingsApi';
 import { formatRelativeAge } from '../utils/relativeTime.js';
 import { apiErrorMessage } from '../utils/apiError.js';
 import { BUSY_BUTTON, BUSY_BUTTON_DANGER } from '../utils/busyButton.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import useGeolocationPostcode from '../hooks/useGeolocationPostcode.js';
+import useHomeWrites from '../hooks/useHomeWrites.js';
 import { useGuide } from '../context/GuideContext.jsx';
 import { GuideWhy } from './guide/GuideLink.jsx';
-import CloseButton from './shared/CloseButton.jsx';
+import EmailsSection from './settings/EmailsSection.jsx';
+import ProfileSection from './settings/ProfileSection.jsx';
+import SettingsHeader from './settings/SettingsHeader.jsx';
+import { RefreshResult, RefreshSpinner } from './settings/RefreshViews.jsx';
+import useFocusLanding from '../hooks/useFocusLanding.js';
+import useMarketingConsent, { useMarketingRefocus } from '../hooks/useMarketingConsent.js';
+import { LANDING_TARGET } from '../utils/settingsLanding.js';
 import AppearanceSetting from './AppearanceSetting.jsx';
 
-const ROLE_LABELS = {
-  ADMIN: { text: 'Admin', cls: 'bg-danger/15 border-danger/50 text-danger-2' },
-  PRO_USER: { text: 'Pro', cls: 'bg-caution/15 border-caution/50 text-caution' },
-  LITE_USER: { text: 'Lite', cls: 'bg-tide/15 border-tide/50 text-tide-light' },
-};
+/** The keys that move a range slider. Releasing any other (Tab, Escape, a modifier) is not a choice. */
+const SLIDER_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']);
 
 /**
  * Settings modal — user profile, home postcode, and drive time management.
@@ -45,37 +48,6 @@ const DELETE_REFUSAL_FALLBACKS = {
 
 /** Anything else the delete can fail with — a 400, a 5xx, a lost connection. */
 const DELETE_FAILED = 'Couldn’t delete your account. Try again.';
-
-/**
- * The lines this dialog moves focus ONTO — the new home, the refresh's status line, its "last
- * calculated" line, its error. They are text, not controls: `tabIndex={-1}` keeps them out of the
- * Tab order, and an indicator is drawn only for a keyboard landing, in the gold the dialog's
- * buttons use.
- *
- * <p>⚠️ An OUTLINE, not the buttons' `ring`, for two measured reasons. Forced-colours mode (Windows
- * High Contrast) removes every `box-shadow`, and a ring IS one, so the landing showed no focus there
- * at all; the mode keeps an outline and repaints it in a system colour. And a ring with its 2px
- * offset stood 4px proud of the line — exactly the `mt-1` between "Last calculated" and the Refresh
- * button above it, so it sat ON the button's edge. The outline stands 2px proud, and the
- * `-mx-1 px-1` pair gives the text room inside it without moving the text.
- *
- * <p>⚠️ Text landings only. Two landings are buttons — "Back to settings" (`.btn-secondary`) and
- * Refresh (`.btn-primary`) — and take their class's own focus treatment instead: the ring, and the
- * transparent outline forced colours repaints, both on `focus-visible:` (index.css, the `.btn*`
- * rules). A fix to that belongs in those classes, not here.
- */
-const LANDING_TARGET = '-mx-1 px-1 rounded-sm focus-visible:outline-2 focus-visible:outline-focus';
-
-/**
- * Whether focus has been ORPHANED — `<body>`, the document, nothing, or this dialog's own root —
- * rather than the reader having moved on to a control. The one rule both focus restorers in this
- * dialog share: neither may take focus back from a reader who chose where they are.
- */
-function isFocusOrphaned(dialog) {
-  const focused = document.activeElement;
-  return !focused || focused === document.body
-    || focused === document.documentElement || focused === dialog;
-}
 
 export default function UserSettingsModal({
   onClose, onDriveTimesRefreshed, startSettingsRead, onHomeSaved, onDriveTimesRecalculated,
@@ -107,21 +79,12 @@ export default function UserSettingsModal({
   const [radius, setRadius] = useState(null);
   const [radiusSaving, setRadiusSaving] = useState(false);
   const [radiusError, setRadiusError] = useState(false);
-  const [radiusChosen, setRadiusChosen] = useState(false);
-  // Marketing-email consent (UK GDPR Art 7(3): withdrawing must be as easy as giving). Seeded ONLY
-  // from the server's settings payload, never from `AuthContext`, whose copy defaults to true when
-  // unknown. A missing field is "not consented".
-  const [marketingOptIn, setMarketingOptIn] = useState(false);
-  const [marketingSaving, setMarketingSaving] = useState(false);
-  const [marketingSaved, setMarketingSaved] = useState(false);
-  const [marketingError, setMarketingError] = useState(false);
-  const marketingBoxRef = useRef(null);
-  const marketingErrorId = useId();
-  // True when the checkbox held focus as a save began: a disabled control drops focus, so the
-  // reader is put back once the save settles (see the effect below).
-  const marketingRefocus = useRef(false);
-  // A read that lands while a save is out must not overwrite the save's own answer.
-  const marketingSavingRef = useRef(false);
+  const homeWrites = useHomeWrites(DEFAULT_RADIUS_MILES);
+  // Marketing-email consent. Seeded ONLY from the settings read below, never from `AuthContext`.
+  const {
+    marketingOptIn, setMarketingOptIn, marketingSaving, marketingSaved, marketingError, marketingErrorId,
+    marketingBoxRef, marketingRefocusRef, marketingSavingRef, handleMarketingChange,
+  } = useMarketingConsent();
   const [lookupResult, setLookupResult] = useState(null);
   const [lookupError, setLookupError] = useState(null);
   const [lookingUp, setLookingUp] = useState(false);
@@ -133,6 +96,8 @@ export default function UserSettingsModal({
   // A newer typed lookup supersedes a location request still out: that result is then dropped.
   const lookupSeq = useRef(0);
   const [saving, setSaving] = useState(false);
+  // The lookup result whose save failed: the message belongs under that postcode and no other.
+  const [failedSave, setFailedSave] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshResult, setRefreshResult] = useState(null);
   const [refreshError, setRefreshError] = useState(null);
@@ -160,33 +125,8 @@ export default function UserSettingsModal({
   const deleteSentenceId = useId();
   const deleteErrorId = useId();
 
-  // ── Where focus goes when a step of this dialog removes the control the reader pressed ─────────
-  //
-  // Five of this dialog's steps take the focused control away: a save that lands removes its own
-  // Save button with the lookup result it sat in; the drive-time refresh swaps the whole body for a
-  // spinner, then the spinner for a result — or, when it fails, back for the body; and "Back to
-  // settings" swaps the result for the body. Each left focus on `<body>` INSIDE an open dialog — the
-  // next Tab walked the page behind the backdrop, and a screen reader lost its place. So each such
-  // step names where the reader lands instead, and the effect below moves them there once the new
-  // content is in the DOM.
-  //
-  // ⚠️ Only when focus has actually been orphaned — `<body>`, the document, or this dialog's own
-  // root — never when the reader has moved on: a Tab to the radius slider while a save is still in
-  // flight is a choice, and the save landing must not take it back. That is `Modal`'s rule for a
-  // dialog that stays open — "a reader who Tabbed out into the page while the top layer was up has
-  // chosen where they are" — widened to the document, where `Modal` records a lost focus measured
-  // landing, and to this dialog's root, where its opening frame or a press on blank space leaves a
-  // reader: a container, not a place to work from. It is deliberately NOT `useDialogFocus`'s close
-  // rule, which also pulls a reader back from outside a layer still claiming modality. That rule is
-  // for a dialog being destroyed; here the layer claiming modality is this dialog, still open.
-  //
-  // A list, not one target, because a target can be absent from the content it expects (no
-  // "last calculated" line without a timestamp) or refuse the focus; the dialog's own root is the
-  // last resort, which is where an open would have put them.
-  const [focusRequest, setFocusRequest] = useState(null);
-  // The first element of whichever of the three views is showing — the settings body, the spinner,
-  // the result — so the effect can find the dialog root without `Modal` handing out its ref.
-  const viewRef = useRef(null);
+  // Where focus goes when a step of this dialog removes the control the reader pressed.
+  const { viewRef, setFocusRequest } = useFocusLanding();
   const homeLineRef = useRef(null);
   const refreshBtnRef = useRef(null);
   const refreshStatusRef = useRef(null);
@@ -195,24 +135,6 @@ export default function UserSettingsModal({
   const refreshErrorRef = useRef(null);
   const refreshResultId = useId();
   const refreshErrorId = useId();
-  // Layout, not passive: the removal and the landing then happen in one task, so there is no frame
-  // in which a keypress reaches `<body>`. Pinned by "lands the reader in the same commit that
-  // removes the Save button": the page's own layout effect in that commit runs after this one and
-  // already sees the landing, which a passive effect here would not yet have made.
-  useLayoutEffect(() => {
-    if (!focusRequest) return;
-    const dialog = viewRef.current?.closest('[role="dialog"]') ?? null;
-    if (!isFocusOrphaned(dialog)) return;
-    for (const ref of focusRequest) {
-      const el = ref.current;
-      if (!el) continue;
-      el.focus();
-      // Confirmed, not assumed: `focus()` is a silent no-op on a disabled control.
-      if (document.activeElement === el) return;
-    }
-    dialog?.focus();
-  }, [focusRequest]);
-
   const fetchSettings = useCallback(async () => {
     // Numbered by the page as it is ASKED, so an answer that lands after a newer one — this
     // dialog closed before it answered, then reopened and saved in — is dropped there.
@@ -223,11 +145,10 @@ export default function UserSettingsModal({
       if (!marketingSavingRef.current) setMarketingOptIn(data.marketingEmailOptIn === true);
       if (data.homePostcode) setPostcode(data.homePostcode);
       setRadius(data.localRadiusMiles ?? DEFAULT_RADIUS_MILES);
-      // Whether the value came from the SERVER or is just the slider's display fallback. Without
-      // this the first postcode save wrote 22 into the column V136 deliberately leaves NULL,
-      // converting "never chosen" into "chose 22" and overriding the server-side default for a
-      // user who never touched the slider.
-      setRadiusChosen(data.localRadiusMiles != null);
+      // The hook keeps what the SERVER holds apart from the slider's display fallback. Without that the first
+      // postcode save wrote 22 into the column V136 deliberately leaves NULL, converting "never chosen" into
+      // "chose 22" and overriding the server-side default for a user who never touched the slider.
+      homeWrites.load(data);
       if (data.driveTimesCalculatedAt && data.homePostcode) {
         setDriveTimesPostcode(data.homePostcode);
       }
@@ -240,7 +161,7 @@ export default function UserSettingsModal({
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [homeWrites, marketingSavingRef, setMarketingOptIn]);
 
   // Land on the field the caller opened the dialog for. The map's "centre on home" control, with
   // no postcode saved, is a signpost — it exists to say where the missing setting is — so it must
@@ -317,16 +238,19 @@ export default function UserSettingsModal({
     // about to land on.
     lookupSeq.current += 1;
     setSaving(true);
+    setFailedSave(null);
     try {
-      // null when the user has never chosen one, so the column stays NULL and the server keeps
-      // deciding what the default means.
-      const updated = await saveHome(lookupResult.postcode, lookupResult.latitude,
-        lookupResult.longitude, radiusChosen ? radius : null);
+      const updated = await homeWrites.saveNewHome(lookupResult);
+      // The newest chosen radius went with it, so an earlier failure to save one is settled.
+      setRadiusError(false);
       // The save does not geocode, so its response names no place; the lookup it saved does, from
       // the same postcodes.io answer the settings read would give.
       const saved = { ...updated, homePlaceName: updated?.homePlaceName ?? lookupResult.placeName ?? null };
       setSettings(saved);
       setLookupResult(null);
+      // No stamp means the server holds no drive times for this home (a move discards them), whatever was
+      // measured for this postcode before: forget it, so that Refresh is offered.
+      if (!updated?.driveTimesCalculatedAt) setDriveTimesPostcode(null);
       // Reported from here, not from the close: this continuation runs even if the dialog was
       // closed while the save was in flight, so a save that lands late still reaches the page.
       onHomeSaved?.(saved);
@@ -335,7 +259,8 @@ export default function UserSettingsModal({
       // be drawn from what the server sent back.
       setFocusRequest([homeLineRef, postcodeRef]);
     } catch {
-      // Save failed — leave lookup result visible for retry
+      // The lookup result stays, so that Save can be pressed again.
+      setFailedSave(lookupResult);
     } finally {
       setSaving(false);
     }
@@ -346,74 +271,45 @@ export default function UserSettingsModal({
    *
    * Requires a saved home, because the radius is measured FROM it — the field is disabled without
    * one. Sends the stored postcode back unchanged rather than inventing a radius-only endpoint:
-   * the two settings belong to the same record and the same screen.
+   * the two settings belong to the same record and the same screen — and so the two writes take
+   * turns (`useHomeWrites`).
    */
-  const handleRadiusCommit = async (next) => {
+  const handleRadiusCommit = async (next, save = homeWrites.saveRadius) => {
     if (!settings?.homePostcode || settings.homeLatitude == null) return;
     // Moving the slider IS choosing.
-    setRadiusChosen(true);
+    const write = save(next);
+    if (!write) return;
     setRadiusSaving(true);
     setRadiusError(false);
     try {
-      const updated = await saveHome(settings.homePostcode, settings.homeLatitude,
-        settings.homeLongitude, next);
+      const updated = await write.done;
+      if (!updated) return;
       // Merge rather than replace: saveHome's response carries no resolved place name (it does
       // not geocode), so assigning it wholesale blanked the "Durham, County Durham" line the
       // user was looking at.
       setSettings((prev) => ({ ...prev, ...updated, homePlaceName: updated?.homePlaceName
-        ?? prev?.homePlaceName }));
+        ?? prev?.homePlaceName, driveTimesCalculatedAt: updated?.driveTimesCalculatedAt ?? null }));
+      // As after a home save: a radius save finds the drive times cleared when the home moved elsewhere, or when
+      // an earlier save's answer was lost.
+      if (!updated?.driveTimesCalculatedAt) setDriveTimesPostcode(null);
       // Trust the server's echo over the local value — it clamps to 10-50.
-      if (updated?.localRadiusMiles != null) setRadius(updated.localRadiusMiles);
+      if (write.isLatest() && updated?.localRadiusMiles != null) setRadius(updated.localRadiusMiles);
     } catch {
       // Surfaced, not swallowed. A silent failure left the slider showing a value that was never
       // persisted, so the setting looked applied and the panel disagreed with it.
-      setRadiusError(true);
+      if (write.isLatest()) setRadiusError(true);
     } finally {
-      setRadiusSaving(false);
+      if (write.isLatest()) setRadiusSaving(false);
     }
   };
 
-  /**
-   * Saves the marketing-email consent. One save at a time: the checkbox is disabled while the request
-   * is out. The state follows the SERVER's answer on success and reverts on failure.
-   */
-  const handleMarketingChange = async (e) => {
-    if (marketingSavingRef.current) return;
-    const next = e.target.checked;
-    marketingRefocus.current = document.activeElement === marketingBoxRef.current;
-    marketingSavingRef.current = true;
-    // Optimistic: the box shows the pending value (disabled) while the request is out, so a failure's
-    // revert below is a real change the reader sees, not a no-op.
-    setMarketingOptIn(next);
-    setMarketingSaving(true);
-    setMarketingSaved(false);
-    setMarketingError(false);
-    try {
-      const updated = await updateMarketingEmailOptIn(next);
-      setMarketingOptIn(updated?.marketingEmailOptIn === true);
-      setMarketingSaved(true);
-    } catch {
-      setMarketingOptIn(!next);
-      setMarketingError(true);
-    } finally {
-      marketingSavingRef.current = false;
-      setMarketingSaving(false);
-    }
-  };
-
-  // The checkbox is enabled again: if it held focus when the save began, give it back.
-  useEffect(() => {
-    if (marketingSaving || !marketingRefocus.current) return;
-    marketingRefocus.current = false;
-    const box = marketingBoxRef.current;
-    if (box && isFocusOrphaned(box.closest('[role="dialog"]'))) box.focus();
-  }, [marketingSaving]);
+  useMarketingRefocus(marketingSaving, marketingRefocusRef, marketingBoxRef);
 
   /**
    * Recalculates the drive times, through three views of this one dialog: the settings body, a
    * spinner while the calculation runs, then the result — or the body again, with the error.
    *
-   * <p>Each view replaces the last whole, so each carries its own landing (see `focusRequest`): the
+   * <p>Each view replaces the last whole, so each carries its own landing (see `useFocusLanding`): the
    * spinner's status line, so the wait is announced rather than silent; the result's "Back to
    * settings", described by the count it reports; on a failure the Refresh button again, described
    * by the error, so a retry is one press away; and the error line itself should that button be
@@ -542,7 +438,6 @@ export default function UserSettingsModal({
   // A location request's own failure replaces the typed lookup's line; the two never show together.
   const shownError = locateError || lookupError;
 
-  const roleBadge = settings?.role ? ROLE_LABELS[settings.role] : null;
   const hasHome = settings?.homePostcode != null;
   const isPro = settings?.role === 'ADMIN' || settings?.role === 'PRO_USER';
 
@@ -559,9 +454,11 @@ export default function UserSettingsModal({
   // spinner's focused status `<p>` survived as the result's `<p>` — still focused, its `tabindex`
   // stripped. jsdom leaves focus there; the browsers do not (measured: removing `tabindex` from a
   // focused element sends focus to `<body>` at once in Chromium, within a few frames in WebKit and
-  // Firefox), so the reader was on `<body>` again while `focusRequest`'s effect, having seen focus
+  // Firefox), so the reader was on `<body>` again while the landing effect, having seen focus
   // still on the reused node, stood down. The keys make every view change a replacement, which is
   // what the landings assume.
+  // The three views' first elements are different components, so React replaces them without the keys
+  // too. The keys keep that true if one wrapper is ever shared between them.
 
   // Blocking spinner during drive time refresh. Its status line is the one thing in it that can
   // hold focus, and it is where the reader lands — see `handleRefresh`.
@@ -572,18 +469,7 @@ export default function UserSettingsModal({
         restoreFocusFallback={restoreFocusFallback}
         data-testid="settings-modal"
       >
-        <div key="refresh-spinner" ref={viewRef} className="flex flex-col items-center gap-3 py-6">
-          <div className="w-8 h-8 border-2 border-on border-t-transparent rounded-full animate-spin" />
-          <p
-            ref={refreshStatusRef}
-            tabIndex={-1}
-            className={`text-sm text-ink ${LANDING_TARGET}`}
-            data-testid="settings-refresh-status"
-          >
-            Calculating drive times…
-          </p>
-          <p className="text-xs text-ink-3">Please wait — this takes a few seconds</p>
-        </div>
+        <RefreshSpinner key="refresh-spinner" viewRef={viewRef} statusRef={refreshStatusRef} />
       </Modal>
     );
   }
@@ -598,23 +484,14 @@ export default function UserSettingsModal({
         restoreFocusFallback={restoreFocusFallback}
         data-testid="settings-modal"
       >
-        <div key="refresh-result" ref={viewRef} className="flex flex-col items-center gap-3 py-6">
-          <span className="text-3xl">&#x2705;</span>
-          <p id={refreshResultId} className="text-sm text-ink">
-            Done — {refreshResult.locationsUpdated} locations updated
-          </p>
-          {/* Where the reader lands, and it carries the count as its description — so landing on
-              it says what happened, and one press goes back. */}
-          <button
-            ref={refreshDismissRef}
-            className="btn-secondary text-xs mt-2"
-            onClick={dismissRefreshResult}
-            aria-describedby={refreshResultId}
-            data-testid="settings-refresh-dismiss"
-          >
-            Back to settings
-          </button>
-        </div>
+        <RefreshResult
+          key="refresh-result"
+          viewRef={viewRef}
+          dismissRef={refreshDismissRef}
+          resultId={refreshResultId}
+          locationsUpdated={refreshResult.locationsUpdated}
+          onDismiss={dismissRefreshResult}
+        />
       </Modal>
     );
   }
@@ -633,20 +510,7 @@ export default function UserSettingsModal({
       ) : settings ? (
         <div className="flex flex-col gap-5">
           {/* Profile */}
-          <section>
-            <h3 className="text-xs font-semibold text-ink-3 mb-2">Profile</h3>
-            <div className="flex flex-col gap-1 text-sm">
-              <div className="flex items-center gap-2">
-                <span className="text-ink">{settings.username}</span>
-                {roleBadge && (
-                  <span className={`text-xs px-2 py-0.5 rounded-full border ${roleBadge.cls}`} data-testid="settings-role-badge">
-                    {roleBadge.text}
-                  </span>
-                )}
-              </div>
-              {settings.email && <span className="text-ink-2">{settings.email}</span>}
-            </div>
-          </section>
+          <ProfileSection settings={settings} />
 
           {/* Home location — deliberately ungated.
 
@@ -766,6 +630,11 @@ export default function UserSettingsModal({
                   </button>
                 </div>
               )}
+              {lookupResult && failedSave === lookupResult && (
+                <p className="text-sm text-danger mt-1" role="alert" data-testid="settings-save-home-error">
+                  Couldn&apos;t save. Try again.
+                </p>
+              )}
 
               {/* Local radius — directly beneath the postcode it is measured from, and still Pro.
                   Nothing on the page reads it now: the map's ⌂ used to frame this radius, until
@@ -819,7 +688,8 @@ export default function UserSettingsModal({
                     // a PUT per stop would hammer the endpoint for one decision.
                     onMouseUp={(e) => handleRadiusCommit(Number(e.target.value))}
                     onTouchEnd={(e) => handleRadiusCommit(Number(e.target.value))}
-                    onKeyUp={(e) => handleRadiusCommit(Number(e.target.value))}
+                    onBlur={(e) => handleRadiusCommit(Number(e.target.value), homeWrites.saveRadiusOnLeave)}
+                    onKeyUp={(e) => { if (SLIDER_KEYS.has(e.key)) void handleRadiusCommit(Number(e.target.value)); }}
                     className="flex-1"
                     data-testid="settings-radius-slider"
                   />
@@ -904,48 +774,20 @@ export default function UserSettingsModal({
                 </p>
               )}
             </div>
-          </section>
-
-          {/* Emails — every role, no Pro pill: consent is not a feature. The wording is the
-              registration checkbox's, so withdrawing reads as giving did. */}
-          <section data-testid="settings-marketing-section">
-            <h3 className="text-xs font-semibold text-ink-3 mb-2">Emails</h3>
-            <div className="flex flex-col gap-1">
-              <label className="flex items-start gap-2 text-sm text-ink cursor-pointer">
-                <input
-                  ref={marketingBoxRef}
-                  type="checkbox"
-                  checked={marketingOptIn}
-                  onChange={handleMarketingChange}
-                  disabled={marketingSaving}
-                  aria-describedby={marketingError ? marketingErrorId : undefined}
-                  className="mt-0.5 accent-on"
-                  data-testid="settings-marketing-checkbox"
-                />
-                <span>Send me occasional emails about new features and photography tips</span>
-              </label>
-              <p className="text-xs text-ink-3">We only send account emails otherwise.</p>
-              <span
-                className="tabular-nums text-xs text-ink-3"
-                aria-live="polite"
-                data-testid="settings-marketing-status"
-              >
-                {marketingSaving ? 'Saving…' : marketingSaved ? 'Saved' : ''}
-              </span>
-              {marketingError && (
-                <p
-                  id={marketingErrorId}
-                  role="alert"
-                  className="text-xs text-danger"
-                  data-testid="settings-marketing-error"
-                >
-                  Could not save the email preference. Try again.
-                </p>
-              )}
-            </div>
             {/* Outside the greyed wrapper, which is pointer-events-none. */}
             {!isPro && <GuideWhy section="settingsDrive" testId="guide-why-drive" />}
           </section>
+
+          {/* Emails — every role. */}
+          <EmailsSection
+            boxRef={marketingBoxRef}
+            checked={marketingOptIn}
+            saving={marketingSaving}
+            saved={marketingSaved}
+            failed={marketingError}
+            errorId={marketingErrorId}
+            onChange={handleMarketingChange}
+          />
           {!isPro && (
             <p className="text-center text-ink-2 text-ctl">
               Your postcode sets your light times. Pro accounts also get drive times from home.
@@ -1063,19 +905,13 @@ export default function UserSettingsModal({
       restoreFocusFallback={restoreFocusFallback}
       data-testid="settings-modal"
     >
-      <div key="settings" ref={viewRef} className={`flex items-center justify-between${isMobile ? ' shrink-0' : ''}`}>
-        <h2 className="text-lg font-semibold text-ink">Settings</h2>
-        <button
-          type="button"
-          onClick={() => openGuide('settings')}
-          className="ml-auto mr-3 w-6 h-6 rounded-full border border-edge text-ink-3 hover:text-ink text-sm tabular-nums leading-none"
-          aria-label="Guide for Settings"
-          data-testid="settings-guide"
-        >
-          ?
-        </button>
-        <CloseButton label="Close Settings" testId="settings-close" onClick={closeUnlessDeleting} />
-      </div>
+      <SettingsHeader
+        key="settings"
+        viewRef={viewRef}
+        isMobile={isMobile}
+        openGuide={openGuide}
+        onClose={closeUnlessDeleting}
+      />
 
       <div
         className={isMobile ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain' : 'contents'}

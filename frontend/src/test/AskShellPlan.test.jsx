@@ -8,24 +8,22 @@ import {
 import userEvent from '@testing-library/user-event';
 import { AskApiError } from '../api/askApi.js';
 import { resetViewport } from './askViewport.js';
-import { __resetForTests as resetDialogHistory } from '../utils/dialogHistory.js';
 import {
   MAP_PANE, matrixCtx, renderAskShell, TODAY,
 } from './askShellHarness.jsx';
 import {
-  astroRow, nightPick, NOW, ownResponse, pick, readyResponse, SALTBURN, settings,
+  astroRow, nightPick, NOW, ownResponse, pick, readyResponse, SALTBURN, settings, WHITBY,
 } from './askFixtures.js';
 
 /**
- * "Plan this" and "Open in Plan ›" as the shell wires them on the dock, the tablet's sheet and the
- * phone's sheet (F5, plan §2.8) — the phone Map's peek is on the real chain in
- * {@code AskPeekChain.test.jsx}: the second seam (the two doors out of the plan view), the two-deep rule
- * on each host, focus both ways across the location sheet, the Plan-card highlight's liveness, and a tab
- * switch that keeps the plan.
+ * "Plan this" and "Show on map" as the shell wires them on the dock, the tablet's sheet and the phone's sheet (F5, plan
+ * §2.8; one-place-card-plan.md §6) — the phone Map's peek is on the real chain in {@code AskPeekChain.test.jsx}: the
+ * second seam (the doors out of the plan view), the two-deep rule on each host, focus back from the map view, the
+ * Plan-card highlight's liveness, and a map view opening that keeps the plan.
  *
  * <p>jsdom has no layout and no {@code inert}: what is asserted is the attribute the shell sets and the
- * behaviour it has, never a browser's refusal to focus an inert node. The lazy matrix and location sheet
- * are real, so each file pays that boundary once.
+ * behaviour it has, never a browser's refusal to focus an inert node. The lazy matrix is real, so each file
+ * pays that boundary once.
  */
 vi.mock('../api/almanacApi.js', () => ({
   getAlmanac: vi.fn(() => Promise.resolve({
@@ -52,18 +50,24 @@ const TOMORROW = '2026-10-06';
 const modalCount = () => document.querySelectorAll('[aria-modal="true"]').length;
 const dock = () => screen.queryByTestId('ask-dock');
 const askSheet = () => screen.queryByRole('dialog', { name: 'Ask PhotoCast' });
-const locationSheet = () => screen.queryByTestId('location-sheet');
 // The name is on the card's inner button, the data-* marks on the card: find the one, hand back the other.
 const heatCard = (key) => screen.queryAllByTestId('wf-heat-card-button')
   .find((el) => el.getAttribute('aria-labelledby')?.endsWith(key.replace(/:/g, '-')))
   ?.closest('[data-testid="wf-heat-card"]');
 const highlighted = () => screen.queryAllByTestId('wf-heat-card')
   .filter((card) => card.getAttribute('data-ask-highlight') === 'true');
-const sheetRows = () => screen.getAllByTestId('location-sheet-row');
-const rowToggle = (row) => within(row).getByTestId('location-sheet-row-toggle');
-/** The window key of the one row the location sheet has OPEN, or undefined. */
-const openRowKey = () => sheetRows().find((row) => rowToggle(row).getAttribute('aria-expanded') === 'true')?.dataset.window;
-const rowKeyed = (key) => sheetRows().find((row) => row.dataset.window === key);
+const mapView = () => screen.queryByTestId('map-screen');
+const viewOpen = () => Boolean(mapView()) && !mapView().hasAttribute('hidden');
+/** The roster the map can show: both of the answer's places, with coordinates. */
+const ROSTER = [
+  { id: WHITBY, name: 'Whitby', lat: 54.49, lon: -0.61 },
+  { id: SALTBURN, name: 'Saltburn', lat: 54.58, lon: -0.97 },
+];
+/** The props that offer a map: a pane, the roster, and the door the map is handed through. */
+const mapProps = () => ({ mapPane: MAP_PANE, locations: ROSTER, onOpenMapTab: vi.fn() });
+const showOnMap = () => act(async () => { fireEvent.click(screen.getByTestId('ask-plan-open')); });
+/** The door the shell handed App on the last press. */
+const lastDoor = (props) => props.onOpenMapTab.mock.calls.at(-1)[0];
 /** A dialog this shell does not own, as the map overlay or settings is. */
 function foreignDialog(label = 'Something else') {
   const node = document.createElement('div');
@@ -116,7 +120,7 @@ const planThis = (rank) => act(async () => { fireEvent.click(screen.getByTestId(
 async function dockWithAnswer({
   width = 1280, props = {}, response, ctx = {},
 } = {}) {
-  const view = renderAskShell({ width, ctx: { ...planCtx(), ...ctx }, props });
+  const view = renderAskShell({ width, ctx: { ...planCtx(), ...ctx }, props: { ...mapProps(), ...props } });
   fireEvent.click(await screen.findByTestId('ask-field'));
   await screen.findByTestId('ask-dock');
   await askOne(response);
@@ -125,7 +129,7 @@ async function dockWithAnswer({
 
 /** The phone's sheet, with an answer, on Plan. */
 async function sheetWithAnswer({ width = 390, props = {}, response } = {}) {
-  const view = renderAskShell({ width, ctx: planCtx(), props });
+  const view = renderAskShell({ width, ctx: planCtx(), props: { ...mapProps(), ...props } });
   fireEvent.click(await screen.findByTestId(width < 640 ? 'ask-bar' : 'ask-field'));
   await findAskSheet();
   await askOne(response);
@@ -163,176 +167,74 @@ describe('on the dock (1024px and up)', () => {
     expect(within(dock()).getByTestId('ask-input')).toBeInTheDocument();
   });
 
-  it('"Open in Plan ›" opens the location sheet at the PICK’s window, as the one modal — the dock stays and goes inert', async () => {
-    await dockWithAnswer();
+  it('"Show on map" opens the map on the PICK’s place and window, and the dock stays beside it', async () => {
+    const { props } = await dockWithAnswer();
     await planThis(1);
+    expect(screen.getByTestId('ask-plan-open')).toHaveTextContent('Show on map');
 
-    fireEvent.click(screen.getByTestId('ask-plan-open'));
+    await showOnMap();
 
-    expect(await screen.findByTestId('location-sheet')).toBeInTheDocument();
-    expect(screen.getByTestId('location-sheet-title')).toHaveTextContent('Whitby');
-    // Pick 1 is TOMORROW's sunrise: that row is the open one, not the sheet's own first/best row.
-    expect(openRowKey()).toBe(`${TOMORROW}:SUNRISE`);
-    expect(rowToggle(rowKeyed(`${TODAY}:SUNSET`))).toHaveAttribute('aria-expanded', 'false');
-    // Two-deep: one modal, the dock beside it dead rather than a second layer.
-    expect(modalCount()).toBe(1);
+    expect(viewOpen()).toBe(true);
+    // Pick 1 is TOMORROW's sunrise at Whitby: that window, not the map's own.
+    expect(lastDoor(props)).toMatchObject({ date: TOMORROW, eventType: 'SUNRISE', locationName: 'Whitby' });
+    // The map view is not a modal: the dock is beside it, live.
+    expect(modalCount()).toBe(0);
     expect(dock()).toBeInTheDocument();
-    expect(dock()).toHaveAttribute('inert');
-    expect(screen.queryByTestId('map-screen')?.hasAttribute('hidden') ?? true).toBe(true);
+    expect(dock()).not.toHaveAttribute('inert');
   });
 
-  it('from the MAP tab it moves to Plan, and the dock stays open beside it', async () => {
-    await dockWithAnswer({ props: { mapPane: MAP_PANE } });
+  it('pressed over an open map view, it changes the window in place', async () => {
+    const { props } = await dockWithAnswer();
     openMapView();
-    expect(screen.getByTestId('map-screen')).not.toHaveAttribute('hidden');
     await planThis(2);
 
-    fireEvent.click(screen.getByTestId('ask-plan-open'));
+    await showOnMap();
 
-    expect(await screen.findByTestId('location-sheet')).toBeInTheDocument();
-    expect(screen.queryByTestId('map-screen')?.hasAttribute('hidden') ?? true).toBe(true);
-    expect(dock()).toBeInTheDocument();
-    expect(screen.getByTestId('location-sheet-title')).toHaveTextContent('Saltburn');
-    // Pick 2 is Saltburn TONIGHT: the window comes from the pick, whichever tab it was pressed on.
-    expect(openRowKey()).toBe(`${TODAY}:SUNSET`);
-    expect(modalCount()).toBe(1);
-  });
-
-  it('from the map view, "Open in Plan ›" swaps the view\'s entry for the sheet\'s and takes the #map address down', async () => {
-    // A live user activation, so the view owns a real history entry (the swap is then the engine's same-depth swap).
-    Object.defineProperty(window.navigator, 'userActivation', { configurable: true, value: { isActive: true } });
-    resetDialogHistory();
-    try {
-      await dockWithAnswer({ props: { mapPane: MAP_PANE } });
-      openMapView();
-      await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 30); }); });
-      expect(window.location.hash).toMatch(/^#map/);
-      await planThis(2);
-
-      fireEvent.click(screen.getByTestId('ask-plan-open'));
-
-      expect(await screen.findByTestId('location-sheet')).toBeInTheDocument();
-      await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 30); }); });
-      expect(window.location.hash).toBe('');
-    } finally {
-      delete window.navigator.userActivation;
-      resetDialogHistory();
-      window.history.replaceState(null, '', '/');
-    }
-  });
-
-  it('the way OUT: closing the location sheet returns focus to the dock’s "Open in Plan ›", never <body>', async () => {
-    await dockWithAnswer();
-    await planThis(1);
-    const open = screen.getByTestId('ask-plan-open');
-    open.focus();
-    fireEvent.click(open);
-    await screen.findByTestId('location-sheet');
-    // The sheet takes focus for itself (a frame later); the dock went inert, so nothing in it holds it.
-    await waitFor(() => expect(document.activeElement).toBe(locationSheet()));
-    expect(dock()).toHaveAttribute('inert');
-
-    fireEvent.click(screen.getByTestId('location-sheet-close'));
-
-    await waitFor(() => expect(locationSheet()).toBeNull());
-    expect(dock()).not.toHaveAttribute('inert');
-    expect(document.activeElement).toBe(screen.getByTestId('ask-plan-open'));
-    expect(document.activeElement).not.toBe(document.body);
-  });
-
-  it('the way OUT after a mouse press that focused nothing (Safari, Firefox): still the dock’s button, not <body>', async () => {
-    await dockWithAnswer();
-    await planThis(1);
-    // A click with no focus() first: `activeElement` is <body>, as it is for a mouse press on a button there.
-    expect(document.activeElement).not.toBe(screen.getByTestId('ask-plan-open'));
-    fireEvent.click(screen.getByTestId('ask-plan-open'));
-    await screen.findByTestId('location-sheet');
-
-    fireEvent.click(screen.getByTestId('location-sheet-close'));
-    await waitFor(() => expect(locationSheet()).toBeNull());
-
-    expect(document.activeElement).toBe(screen.getByTestId('ask-plan-open'));
-  });
-
-  // The view opening as the sheet closes focuses its title afresh: that is not focus parked there by the dock, so the
-  // dock's button must not take it back.
-  it.each([
-    ['the sheet\'s own "Show on map"', () => fireEvent.click(screen.getByTestId('location-sheet-map'))],
-    ['another door (the aurora banner\'s registration)', () => openMapView()],
-  ])('the view opening as the sheet closes keeps its title focused: %s', async (_name, open) => {
-    await dockWithAnswer({ props: { mapPane: MAP_PANE, onOpenMapTab: () => openMapView() } });
-    await planThis(1);
-    fireEvent.click(screen.getByTestId('ask-plan-open'));
-    await screen.findByTestId('location-sheet');
-
-    await act(async () => { open(); });
-
-    await waitFor(() => expect(locationSheet()).toBeNull());
-    expect(document.activeElement).toBe(screen.getByTestId('map-screen-title'));
-  });
-
-  // "Show on map" moves the open view to another window, where the panel's control may not be drawn: the sheet it
-  // closes keeps no claim on focus, which stays where the dock parked it.
-  it('the sheet\'s "Show on map" over the open view leaves focus on the title, not the panel\'s control', async () => {
-    const view = await dockWithAnswer({ props: { mapPane: MAP_PANE, onOpenMapTab: vi.fn() } });
-    openMapView();
-    const slot = document.body.appendChild(document.createElement('div'));
-    slot.setAttribute('data-place-slot', '');
-    const opener = slot.appendChild(document.createElement('button'));
-    await act(async () => {
-      view.rerenderShell({
-        locationSheetHandoff: { id: SALTBURN, name: 'Saltburn', regionName: 'North East', nonce: 1, opener },
-      });
+    expect(viewOpen()).toBe(true);
+    expect(lastDoor(props)).toMatchObject({
+      date: TODAY, eventType: 'SUNSET', locationName: 'Saltburn', inPlace: true,
     });
-    const door = await screen.findByTestId('location-sheet-map');
-    act(() => screen.getByTestId('map-screen-title').focus());
-
-    await act(async () => { fireEvent.click(door); });
-
-    await waitFor(() => expect(locationSheet()).toBeNull());
-    expect(document.activeElement).toBe(screen.getByTestId('map-screen-title'));
-    slot.remove();
   });
 
-  it('the way out never yanks a reader who has gone elsewhere', async () => {
+  it.each([
+    ['after the button took focus', true],
+    ['after a mouse press that focused nothing (Safari, Firefox)', false],
+  ])('the way OUT %s: closing the map view returns focus to the dock’s button, never <body>', async (_when, focused) => {
     await dockWithAnswer();
     await planThis(1);
-    const open = screen.getByTestId('ask-plan-open');
-    open.focus();
-    fireEvent.click(open);
-    await screen.findByTestId('location-sheet');
-    // The reader Tabs out of the (non-trapping) sheet onto something real.
-    const search = screen.getByTestId('window-first-search');
-    search.focus();
+    if (focused) screen.getByTestId('ask-plan-open').focus();
+    await showOnMap();
 
-    fireEvent.click(screen.getByTestId('location-sheet-close'));
-    await waitFor(() => expect(locationSheet()).toBeNull());
+    fireEvent.click(screen.getByTestId('map-screen-close'));
 
-    // Left exactly where they chose to be — neither yanked back to the dock nor dropped to <body>.
-    expect(document.activeElement).toBe(search);
+    await waitFor(() => expect(viewOpen()).toBe(false));
+    expect(document.activeElement).toBe(screen.getByTestId('ask-plan-open'));
+  });
+
+  it.each([
+    ['there is no map to open', { mapPane: null }],
+    ['the roster has no record with coordinates for the place', { locations: [{ id: WHITBY, name: 'Whitby' }] }],
+    ['the place is switched off', { locations: [{ ...ROSTER[0], enabled: false }] }],
+  ])('withholds "Show on map" when %s', async (_why, override) => {
+    await dockWithAnswer({ props: override });
+    await planThis(1);
+
+    expect(screen.getByTestId('ask-plan')).toBeInTheDocument();
+    expect(screen.queryByTestId('ask-plan-open')).toBeNull();
   });
 
   it('a dialog this shell does not own refuses the press — nothing opens over it (with the press shown to work first)', async () => {
-    await dockWithAnswer();
+    const { props } = await dockWithAnswer();
     await planThis(1);
-    // The positive control, which also warms the lazy sheet: without it a sheet that DID open would be
-    // only the Suspense fallback and the negative below would pass vacuously.
-    fireEvent.click(screen.getByTestId('ask-plan-open'));
-    await screen.findByTestId('location-sheet');
-    fireEvent.click(screen.getByTestId('location-sheet-close'));
-    await waitFor(() => expect(locationSheet()).toBeNull());
     const foreign = foreignDialog();
 
-    fireEvent.click(screen.getByTestId('ask-plan-open'));
-    await act(async () => { await Promise.resolve(); });
+    await showOnMap();
 
-    expect(locationSheet()).toBeNull();
-    expect(modalCount()).toBe(1);
-    expect(dock()).not.toHaveAttribute('inert');
-    // ...and once the foreign dialog is gone the same press works again.
+    expect(viewOpen()).toBe(false);
+    expect(props.onOpenMapTab).not.toHaveBeenCalled();
     foreign.remove();
-    fireEvent.click(screen.getByTestId('ask-plan-open'));
-    expect(await screen.findByTestId('location-sheet')).toBeInTheDocument();
+    await showOnMap();
+    expect(viewOpen()).toBe(true);
   });
 
   it('the postcode nudge opens settings on the postcode with a return address; the dock, which is not a layer, stays', async () => {
@@ -407,7 +309,7 @@ describe('a NIGHT pick on the dock (docs/engineering/ask-night-plan.md §2.6)', 
     expect(screen.queryByTestId('wf-heat-ask-rank')).toBeNull();
   });
 
-  it('offers "Show on map ›" and "Plan this ›" on the card, and no "Open in Plan ›" in the plan view', async () => {
+  it('offers "Show on map ›" and "Plan this ›" on the card, and no "Show on map" in the plan view', async () => {
     getAstroConditions.mockResolvedValue([astroRow()]);
     renderAskShell({ width: 1280, ctx: planCtx(), props: { mapPane: MAP_PANE } });
     fireEvent.click(await screen.findByTestId('ask-field'));
@@ -514,41 +416,31 @@ describe.each([
     expect(within(askSheet()).getByTestId('ask-input')).toBeInTheDocument();
   });
 
-  it('"Open in Plan ›" CLOSES the Ask sheet first, then the location sheet is the single modal at the pick’s window', async () => {
-    await sheetWithAnswer({ width });
+  it('"Show on map" CLOSES the Ask sheet first, then the map view opens at the pick’s window', async () => {
+    const { props } = await sheetWithAnswer({ width });
     await planThis(1);
 
-    fireEvent.click(screen.getByTestId('ask-plan-open'));
+    await showOnMap();
 
-    expect(await screen.findByTestId('location-sheet')).toBeInTheDocument();
-    expect(askSheet()).toBeNull();
-    expect(modalCount()).toBe(1);
-    expect(screen.getByTestId('location-sheet-title')).toHaveTextContent('Whitby');
-    expect(openRowKey()).toBe(`${TOMORROW}:SUNRISE`);
-    expect(screen.queryByTestId('map-screen')?.hasAttribute('hidden') ?? true).toBe(true);
+    await waitFor(() => expect(askSheet()).toBeNull());
+    expect(viewOpen()).toBe(true);
+    expect(modalCount()).toBe(0);
+    expect(lastDoor(props)).toMatchObject({ date: TOMORROW, eventType: 'SUNRISE', locationName: 'Whitby' });
   });
 
   it('refuses over a dialog this shell does not own — and only Ask’s OWN sheet is excused, not any dialog', async () => {
-    await sheetWithAnswer({ width });
+    const { props } = await sheetWithAnswer({ width });
     await planThis(1);
-    // The positive control: the same press works with only Ask's sheet standing (and warms the lazy sheet).
-    fireEvent.click(screen.getByTestId('ask-plan-open'));
-    await screen.findByTestId('location-sheet');
-    fireEvent.click(screen.getByTestId('location-sheet-close'));
-    await waitFor(() => expect(locationSheet()).toBeNull());
-    fireEvent.click(screen.getByTestId(width < 640 ? 'ask-bar' : 'ask-field'));
-    await findAskSheet();
     const foreign = foreignDialog('The map overlay');
 
-    fireEvent.click(screen.getByTestId('ask-plan-open'));
-    await act(async () => { await Promise.resolve(); });
+    await showOnMap();
 
-    expect(locationSheet()).toBeNull();
+    expect(props.onOpenMapTab).not.toHaveBeenCalled();
     expect(askSheet()).not.toBeNull();
     foreign.remove();
-    fireEvent.click(screen.getByTestId('ask-plan-open'));
-    expect(await screen.findByTestId('location-sheet')).toBeInTheDocument();
-    expect(askSheet()).toBeNull();
+    await showOnMap();
+    await waitFor(() => expect(askSheet()).toBeNull());
+    expect(viewOpen()).toBe(true);
   });
 
   it('the postcode nudge closes the Ask sheet FIRST, then opens settings on the postcode with a return address', async () => {
@@ -571,33 +463,26 @@ describe.each([
     expect(props.onOpenSettings).toHaveBeenCalledWith(expect.any(Function));
   });
 
-  it.each([
-    ['once it has taken focus', true],
-    ['at once, before it has', false],
-  ])('the way OUT, %s: focus returns to the Ask trigger that opened the sheet — never <body>', async (_when, settle) => {
+  it('the way OUT: closing the map view returns focus to the Ask trigger that opened the sheet, never <body>', async () => {
     await sheetWithAnswer({ width });
     await planThis(1);
-    const open = screen.getByTestId('ask-plan-open');
-    open.focus();
-    fireEvent.click(open);
-    await screen.findByTestId('location-sheet');
-    if (settle) await waitFor(() => expect(document.activeElement).toBe(locationSheet()));
+    await showOnMap();
+    await waitFor(() => expect(askSheet()).toBeNull());
 
-    fireEvent.click(screen.getByTestId('location-sheet-close'));
+    fireEvent.click(screen.getByTestId('map-screen-close'));
 
-    await waitFor(() => expect(locationSheet()).toBeNull());
-    expect(document.activeElement).not.toBe(document.body);
-    // The trigger is disabled while a dialog is up and enabled again by now: it is where the reader came from.
-    expect(document.activeElement).toBe(screen.getByTestId(width < 640 ? 'ask-bar' : 'ask-field'));
+    await waitFor(() => expect(viewOpen()).toBe(false));
+    await waitFor(() => expect(document.activeElement)
+      .toBe(screen.getByTestId(width < 640 ? 'ask-bar' : 'ask-field')));
   });
 
   it('keeps the conversation: the plan is there when Ask is reopened', async () => {
     await sheetWithAnswer({ width });
     await planThis(1);
-    fireEvent.click(screen.getByTestId('ask-plan-open'));
-    await screen.findByTestId('location-sheet');
-    fireEvent.click(screen.getByTestId('location-sheet-close'));
-    await waitFor(() => expect(locationSheet()).toBeNull());
+    await showOnMap();
+    await waitFor(() => expect(askSheet()).toBeNull());
+    fireEvent.click(screen.getByTestId('map-screen-close'));
+    await waitFor(() => expect(viewOpen()).toBe(false));
 
     fireEvent.click(screen.getByTestId(width < 640 ? 'ask-bar' : 'ask-field'));
 
@@ -618,28 +503,5 @@ describe.each([
     await waitFor(() => expect(askSheet()).toBeNull());
     expect(heatCard(`${TODAY}:SUNSET`)).toHaveAttribute('data-ask-highlight', 'true');
     expect(within(heatCard(`${TODAY}:SUNSET`)).getByTestId('wf-heat-ask-rank')).toHaveTextContent('2');
-  });
-});
-
-describe('the tablet sheet over the Map', () => {
-  it('"Open in Plan ›" leaves the Map for the Plan tab with the Ask sheet closed first', async () => {
-    renderAskShell({ width: 800, ctx: planCtx(), props: { mapPane: MAP_PANE } });
-    fireEvent.click(await screen.findByTestId('ask-field'));
-    await findAskSheet();
-    // Ask from the Map tab itself.
-    fireEvent.click(within(askSheet()).getByRole('button', { name: 'Close Ask PhotoCast' }));
-    await waitFor(() => expect(askSheet()).toBeNull());
-    openMapView();
-    fireEvent.click(screen.getByTestId('ask-field'));
-    await findAskSheet();
-    await askOne();
-    await planThis(1);
-
-    fireEvent.click(screen.getByTestId('ask-plan-open'));
-
-    expect(await screen.findByTestId('location-sheet')).toBeInTheDocument();
-    expect(askSheet()).toBeNull();
-    expect(screen.queryByTestId('map-screen')?.hasAttribute('hidden') ?? true).toBe(true);
-    expect(modalCount()).toBe(1);
   });
 });

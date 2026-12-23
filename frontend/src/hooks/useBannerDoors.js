@@ -67,7 +67,7 @@ export function useBannerDoors({
    * `inPlace` takes {@link openMapTabFromPlan}'s `source: 'map'` branch (no lens, floor, reach or scope write), which
    * carries the night so `MapView` selects the aurora row and leaves any standing door lens alone. (A map-sourced door
    * that names a place also selects it and flies to it; an aurora door names none.) The shell's own dialogs (a
-   * Map-hosted four-day sheet) are closed first, through the closer the shell registered. Pressed with the view closed
+   * Map-hosted sheet) are closed first, through the closer the shell registered. Pressed with the view closed
    * it hands the map its handoff and asks the shell to show the view (`registerOpenMap`; one-screen-plan.md D2). Only
    * offered when the map is.
    *

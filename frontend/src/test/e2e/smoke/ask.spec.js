@@ -1,4 +1,6 @@
-import { test, expect, loginAndWaitForForecast, readWindowRows } from './fixture.js';
+import {
+  test, expect, loginAndWaitForForecast, readWindowRows, chipsAtRest,
+} from './fixture.js';
 
 test.describe('Ask PhotoCast (stub engine)', () => {
   test('the box opens and shows its allowance', async ({ page }) => {
@@ -64,37 +66,29 @@ test.describe('Ask PhotoCast’s sheet over the map view (tablet)', () => {
     return /Open (.+?) on the map/.exec(await card.getByTestId('wf-heat-card-button').textContent())[1];
   }
 
-  /** A typed answer on the map view, planned, then “Show in This week”. The first pick is returned. */
-  async function showInThisWeek(page) {
+  /** A typed answer on the map view, planned, then “Show on map”. The first pick is returned. */
+  async function showOnMap(page) {
     const picks = await serveAnswer(page);
     await page.getByTestId('wf-heat-card').filter({ visible: true }).first().click();
     await expect(page.locator('[data-testid="map-labels"][data-placed="true"]')).toBeAttached();
     await askBestSpot(page);
     await page.getByTestId('ask-plan-this-1').click();
     await page.getByTestId('ask-plan-open').click();
-    await expect(page.getByTestId('location-sheet')).toBeVisible();
     return picks[0];
   }
 
-  test('“Show in This week” opens the sheet on the screen', async ({ page }) => {
-    await showInThisWeek(page);
+  test('“Show on map” keeps the map open on the pick’s place, with its card', async ({ page }) => {
+    const pick = await showOnMap(page);
 
-    await expect(page.getByTestId('map-screen')).toBeHidden();
+    await expect(page.getByTestId('map-screen')).toBeVisible();
+    await expect(page.getByTestId('map-callout')).toContainText(pick.locationName);
     await expect(page.getByTestId('plan-error')).toHaveCount(0);
   });
 
-  test('the sheet’s map button then opens the map on the place', async ({ page }) => {
-    const pick = await showInThisWeek(page);
-
-    await page.getByTestId('location-sheet-map').first().click();
-
-    await expect(page.getByTestId('map-callout-head')).toContainText(pick.locationName);
-  });
-
-  test('after “Show in This week”, the next card opens the map on its own window, not the pick’s', async ({ page }) => {
-    await showInThisWeek(page);
-    await page.keyboard.press('Escape');
-    await expect(page.getByTestId('location-sheet')).toHaveCount(0);
+  test('after “Show on map”, the next card opens the map on its own window, not the pick’s', async ({ page }) => {
+    await showOnMap(page);
+    await page.getByTestId('map-screen-close').click();
+    await expect(page.getByTestId('map-screen')).toBeHidden();
 
     const card = page.getByTestId('wf-heat-card').filter({ visible: true }).first();
     const window = await cardWindow(card);
@@ -183,8 +177,12 @@ test.describe('Ask PhotoCast’s sheet over the map view (tablet)', () => {
     const { rowId, land } = await showWaitingNightPick(page);
     await expect(page.locator('[data-testid="map-labels"][data-placed="true"]')).toBeAttached();
     // An ordinary place's chip, never the pick's own numbered one.
-    const chip = page.locator('[data-testid="map-label-chip"]:not([data-ask="pick"])').filter({ visible: true }).first();
-    const place = await chip.locator('.wf-maplab-chip-n').textContent();
+    // "Show on map" is still flying the camera to the pick, and chips leave the frame as it goes: one chosen now can
+    // be gone, or no longer the first, by the time of the tap. So choose only once no chip has moved for three frames.
+    await chipsAtRest(page);
+    const chips = page.locator('[data-testid="map-label-chip"]:not([data-ask="pick"])').filter({ visible: true });
+    const place = await chips.first().locator('.wf-maplab-chip-n').textContent();
+    const chip = chips.filter({ has: page.getByText(place, { exact: true }) });
     await chip.click();
     await expect(page.getByTestId('map-callout-head')).toContainText(place);
     const title = await page.getByTestId('map-screen-title').textContent();

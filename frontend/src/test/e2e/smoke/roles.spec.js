@@ -66,7 +66,7 @@ test.describe('Every non-admin reader', () => {
 });
 
 test.describe('LITE reader', () => {
-  test('Pro doors open a worded upsell, on the Plan tab and in the location sheet, and never a link', async ({ page }) => {
+  test('Pro doors open a worded upsell, on the Plan tab and on the place card, and never a link', async ({ page }) => {
     test.setTimeout(60_000);
     await loginAndWaitForForecast(page, 'lite');
 
@@ -79,11 +79,9 @@ test.describe('LITE reader', () => {
     await page.getByTestId('wf-heat-bestbets-upsell-dismiss').click();
     await expect(page.getByTestId('wf-heat-bestbets-upsell-popover')).toHaveCount(0);
 
-    // The location sheet of a place INSIDE the picks: "Scores and the why".
+    // The card of a place INSIDE the picks: "Scores and the why".
     await openMapView(page);
     await visibleChips(page).first().click();
-    await page.getByTestId('map-callout-reason').click();
-    await expect(page.getByTestId('location-sheet')).toBeVisible();
     const scores = page.getByTestId('wf-scores-upsell-trigger');
     await expect(scores).toBeVisible();
     await expect(scores.locator('.wf-lens-pro')).toBeVisible();
@@ -91,8 +89,8 @@ test.describe('LITE reader', () => {
     await expectWordedUpsell(page, 'wf-scores-upsell-popover');
     await page.getByTestId('wf-scores-upsell-dismiss').click();
     await expect(page.getByTestId('wf-scores-upsell-popover')).toHaveCount(0);
-    // The sheet itself stays open under a dismissed door.
-    await expect(page.getByTestId('location-sheet')).toBeVisible();
+    // The card itself stays open under a dismissed door.
+    await expect(page.getByTestId('map-callout')).toBeVisible();
   });
 
   test('Ask shows the Pro lens, opens the upsell, and no /api/ask request is ever made', async ({ page }) => {
@@ -161,7 +159,7 @@ test.describe('LITE reader', () => {
     expect(writes, 'a LITE tap calls nothing').toEqual([]);
   });
 
-  test('chips outside the picks are gated, and the callout and the location sheet say so', async ({ page }) => {
+  test('chips outside the picks are gated, and the callout says so', async ({ page }) => {
     test.setTimeout(60_000);
     await loginAndWaitForForecast(page, 'lite');
     await openMapView(page, 0);
@@ -200,17 +198,14 @@ test.describe('LITE reader', () => {
       expect(Number(star), `${name} carries its served star`).toBe(stars.get(name));
     }
 
-    // Callout, then the sheet, on an outside place.
+    // The card of an outside place says why, with a Pro door.
     await page.getByRole('button', { name: OUTSIDE_CHIP }).first().click();
     await expect(page.getByTestId('map-callout-score')).toHaveText('Outside your sub-regions');
-    await page.getByTestId('map-callout-reason').click();
-    const sheet = page.getByTestId('location-sheet');
-    await expect(sheet).toBeVisible();
-    await expect(sheet.getByTestId('location-sheet-outside')).toHaveText('Outside your sub-regions');
-    await expect(sheet.getByTestId('location-sheet-outside-block')).toBeVisible();
-    await expect(sheet.getByTestId('location-sheet-outside-text')).toContainText('has no ratings for you');
+    const block = page.getByTestId('map-callout-outside');
+    await expect(block.getByTestId('map-callout-outside-text')).toContainText('has no ratings for you');
+    await expect(page.getByTestId('map-callout-scores-door')).toHaveCount(0);
     // The door is a Pro door: a worded upsell, never a link.
-    await sheet.getByTestId('wf-subregions-place-upsell-trigger').click();
+    await block.getByTestId('wf-subregions-place-upsell-trigger').click();
     await expectWordedUpsell(page, 'wf-subregions-place-upsell-popover');
   });
 
@@ -265,7 +260,7 @@ test.describe('LITE reader', () => {
 });
 
 test.describe('PRO reader', () => {
-  test('none of the LITE locks appear, on the Plan, the Map, the callout and the location sheet', async ({ page }) => {
+  test('none of the LITE locks appear, on the Plan, the Map and the callout', async ({ page }) => {
     test.setTimeout(60_000);
     await loginAndWaitForForecast(page, 'pro');
 
@@ -285,19 +280,13 @@ test.describe('PRO reader', () => {
     await expect(page.locator('[data-testid="map-label-chip"][data-gated="true"]')).toHaveCount(0);
     await expect(page.getByRole('button', { name: OUTSIDE_CHIP })).toHaveCount(0);
 
-    // The callout and the location sheet: no outside wording, no scores door.
+    // The card: no outside wording, no Lite door, and the two scores are there.
     await visibleChips(page).first().click();
     await expect(page.getByTestId('map-callout')).toBeVisible();
     await expect(page.getByTestId('map-callout-score')).not.toContainText('Outside your sub-regions');
-    await page.getByTestId('map-callout-reason').click();
-    const sheet = page.getByTestId('location-sheet');
-    await expect(sheet).toBeVisible();
-    await expect(sheet.getByTestId('location-sheet-outside')).toHaveCount(0);
-    await expect(sheet.getByTestId('location-sheet-outside-block')).toHaveCount(0);
-    await expect(sheet.getByTestId('wf-scores-upsell-door')).toHaveCount(0);
-    await expect(sheet.getByTestId('location-sheet-rating').first()).toBeVisible();
-    await page.getByTestId('location-sheet-close').click();
-    await expect(sheet).toHaveCount(0);
+    await expect(page.getByTestId('map-callout-outside')).toHaveCount(0);
+    await expect(page.getByTestId('map-callout-scores-door')).toHaveCount(0);
+    await expect(page.getByTestId('map-callout-scores')).toBeVisible();
     // The open callout would sit over the chip the next step clicks.
     await page.getByTestId('map-callout-close').click();
     await expect(page.getByTestId('map-callout')).toHaveCount(0);
