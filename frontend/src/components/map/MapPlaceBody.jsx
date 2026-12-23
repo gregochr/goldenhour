@@ -198,7 +198,7 @@ function Rest({
       )}
       <PlaceScores fiery={view.fiery} golden={view.golden} tide={view.tide} locked={view.scoresLocked} />
       {view.showLight && <PlaceLight scoreEntry={view.scoreEntry} eventType={event.eventType} />}
-      {/* The eclipse spot line, the same "one look, two hosts" component the location sheet mounts. */}
+      {/* The eclipse spot line. */}
       <EclipseSpotLine sight={eclipseSight} />
       {view.showSky && (
         <PlaceConditions

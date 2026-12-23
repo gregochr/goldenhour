@@ -93,7 +93,7 @@ SheetBody.propTypes = {
  *        survives only as the offset clause inside `fitPhrase`) AND `aligned`/`state`/`level`/
  *        `direction`/`height`/`shortfall`/`fitPhrase` (the preference question). Since T5
  *        (`docs/engineering/tide-window-plan.md`) this component reads the LATTER, through
- *        `TideFitBlock`: the row is now keyed on `tideOnLight != null` (a served tide fact at all)
+ *        the tide row: it is now keyed on `tideOnLight != null` (a served tide fact at all)
  *        rather than `onTheLight`, and is omitted entirely when `tideOnLight` is null or carries no
  *        `fitPhrase` — never a "no alignment" line, matching this component's own unmeasured-facts
  *        discipline. Reading `aligned` here answers the question it was built for (CLAUDE.md's
@@ -102,7 +102,7 @@ SheetBody.propTypes = {
  * @param {?object} [props.eclipseSight] this window's served `BriefingSlot.EclipseSight` for THIS
  *        location, from `utils/locationSheet.buildEclipseIndex` via `lookupForWindow` (L4, L7,
  *        `docs/engineering/lunar-eclipse-plan.md`) — mounted as `EclipseSpotLine`, a sibling block
- *        right after `TideFitBlock`. Null renders no block at all, the same honest degrade
+ *        after the tide row. Null renders no block at all, the same honest degrade
  *        `tideOnLight` gets
  * @param {?object} [props.scoreIndex] from `utils/locationSheet.buildScoreIndex` — the per-location
  *        per-window rating/summary join, reused rather than re-derived (plan §3 P9)
@@ -114,7 +114,7 @@ SheetBody.propTypes = {
  *        "Not scored yet" as before
  * @param {boolean} [props.scoresKnown] whether the `scoreIndex` response has actually landed — a
  *        failed or in-flight fetch is not evidence that nothing was rated (the same rule
- *        `LocationFourDaySheet`'s `scoresKnown` states). The strip's SOLAR cells read it — all but
+ *        `scoresKnown` states). The strip's SOLAR cells read it — all but
  *        the one on screen; it says nothing about a night, so neither the headline nor a night
  *        cell does
  * @param {boolean} [props.ratingKnown] whether `rating`'s own source has actually answered for the

@@ -88,8 +88,7 @@ export default function WindowControl(props) {
    * ⚠️ **The pill is this tab's return address, and `MapView` needs to reach it.** Two routes it
    * owns destroy their own trigger and must leave focus somewhere stable inside the pane, or it
    * falls to `<body>` where the pane's React `onKeyDown` never fires and `useDialogFocus` records
-   * nothing to restore to: closing a drilldown panel with its ✕, and handing off to the four-day
-   * sheet from a region row. The caller may therefore supply the ref; the internal uses below are
+   * nothing to restore to: closing a drilldown panel with its ✕. The caller may therefore supply the ref; the internal uses below are
    * unchanged (map-landing-plan.md §4 #40).
    */
   const ownPillRef = useRef(null);

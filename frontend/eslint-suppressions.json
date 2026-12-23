@@ -14,11 +14,6 @@
       "count": 1
     }
   },
-  "src/components/AreaSheet.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/AuroraForecastModal.jsx": {
     "complexity": {
       "count": 1
@@ -501,11 +496,6 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/map/TideFitBlock.jsx": {
-    "complexity": {
       "count": 1
     }
   },
@@ -1092,9 +1082,6 @@
     }
   },
   "src/utils/locationSheet.js": {
-    "complexity": {
-      "count": 2
-    },
     "max-params": {
       "count": 1
     }

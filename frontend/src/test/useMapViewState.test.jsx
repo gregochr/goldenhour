@@ -530,3 +530,53 @@ describe('focus when the view closes', () => {
     expect(screen.getByRole('heading', { name: 'This week' })).toHaveFocus();
   });
 });
+
+describe('focus return to a control that is inert for the closing commit', () => {
+  /** A frame callback held back, so a test says when the next frame runs. */
+  function holdFrames() {
+    const frames = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { frames.push(cb); return frames.length; });
+    return () => act(() => { frames.splice(0).forEach((cb) => cb(0)); });
+  }
+
+  /** The view open from a button inside a covered wrapper, then closed. */
+  function closeFromCovered() {
+    const heading = addHeading();
+    const wrapper = put('div', { inert: '' });
+    const opener = addOpener(wrapper);
+    const runFrames = holdFrames();
+    const { result } = run();
+    result.current.mapFromRef.current = opener;
+    open(result);
+    close(result);
+    return {
+      heading, wrapper, opener, runFrames,
+    };
+  }
+
+  it('gives the control focus a frame later, once it is no longer inert', () => {
+    const { heading, wrapper, opener, runFrames } = closeFromCovered();
+    expect(heading).toHaveFocus();
+
+    wrapper.removeAttribute('inert');
+    runFrames();
+
+    expect(opener).toHaveFocus();
+  });
+
+  it('leaves focus on the heading while the control stays inert', () => {
+    const { heading, runFrames } = closeFromCovered();
+    runFrames();
+    expect(heading).toHaveFocus();
+  });
+
+  it('does not take focus back from where the reader has moved it', () => {
+    const { wrapper, runFrames } = closeFromCovered();
+    const elsewhere = focusElsewhere();
+
+    wrapper.removeAttribute('inert');
+    runFrames();
+
+    expect(elsewhere).toHaveFocus();
+  });
+});

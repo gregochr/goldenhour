@@ -32,7 +32,6 @@ const ICON_SURFACES = [
   /^components\/WindowGlanceLanes[^/]*$/,
   /^utils\/topicPalette\.js$/,
   /^utils\/forecastDetailFacts\.js$/,
-  /^components\/map\/LocationSheetFacts\.jsx$/,
 ];
 
 function walk(dir) {
@@ -69,6 +68,5 @@ describe('The topic line icons replace the almanac and badge emoji', () => {
     const rels = sourceFiles().map(([rel]) => rel);
     expect(rels).toContain('components/shared/FamilyTile.jsx');
     expect(rels).toContain('utils/forecastDetailFacts.js');
-    expect(rels).toContain('components/map/LocationSheetFacts.jsx');
   });
 });

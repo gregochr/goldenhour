@@ -5,7 +5,7 @@
 A full-stack app that evaluates sunrise/sunset colour potential at configured locations.
 
 - **Backend**: Spring Boot 4 REST API — Open-Meteo weather + air quality, WorldTides tide data, Claude (Anthropic SDK) evaluation, H2/PostgreSQL persistence, scheduled runs, admin alert emails and user emails.
-- **Frontend**: React 19 + Vite + Tailwind — one screen with no tabs (This week: the day × event heatmap whose cards open the map, Your places and the location sheet; then Further ahead, the almanac feed), the map as a full-screen view (Leaflet, v2: heat field default, chronological window control), Operations as an admin-only view in the ☰ menu, JWT-authenticated, and **Ask PhotoCast** (Pro and Admin; a flag-gated plain-English question box over the served forecasts, linked to the map view and This week). Outcome recording has one UI: the map view's "How was it?" block, where Pro and Admin readers rate a past sunrise or sunset in the location callout (`docs/engineering/outcome-rating-plan.md`); the older free-text `POST /api/outcome` stack was deleted in code (`docs/engineering/v1-retirement-plan.md` §8; its `actual_outcome` table was dropped in V195, its one row moved to `outcome_rating`).
+- **Frontend**: React 19 + Vite + Tailwind — one screen with no tabs (This week: the day × event heatmap whose cards open the map, and Your places; then Further ahead, the almanac feed), the map as a full-screen view (Leaflet, v2: heat field default, chronological window control), Operations as an admin-only view in the ☰ menu, JWT-authenticated, and **Ask PhotoCast** (Pro and Admin; a flag-gated plain-English question box over the served forecasts, linked to the map view and This week). Outcome recording has one UI: the map view's "How was it?" block, where Pro and Admin readers rate a past sunrise or sunset in the location callout (`docs/engineering/outcome-rating-plan.md`); the older free-text `POST /api/outcome` stack was deleted in code (`docs/engineering/v1-retirement-plan.md` §8; its `actual_outcome` table was dropped in V195, its one row moved to `outcome_rating`).
 
 ---
 
@@ -75,7 +75,7 @@ Still never done by a session: creating or deleting tags, cutting a release (the
 |---|---|
 | **The one screen's specification** (the owner's single source of truth for the screen; amend it rather than work around it; phases in `docs/engineering/screen-spec-plan.md`) | `docs/engineering/screen-spec.md` |
 | Core pipeline, scoring, evaluation, cost tracking, job metrics and per-location failure tracking, resilience, batch cache primer | `docs/engineering/reference/pipeline.md` |
-| Daily Briefing, the Plan tab matrix (cards, location sheet, dialog stacking, Back), Plan-screen confidence, `VerdictSampleGate`, neighbour guard | `docs/engineering/reference/plan-tab.md` |
+| Daily Briefing, the Plan tab matrix (cards, dialog stacking, Back), Plan-screen confidence, `VerdictSampleGate`, neighbour guard | `docs/engineering/reference/plan-tab.md` |
 | Map tab (v2), locations, thin-sample hatch, verdict and picks, phone peek sheet, past windows, "How was it?" rating | `docs/engineering/reference/map-tab.md` |
 | Ask PhotoCast (Ready answers, engine, typed guards, thread, night tool, client) | `docs/engineering/reference/ask-photocast.md` |
 | Aurora (polling, state machine, banner, viewline, simulation) | `docs/engineering/reference/aurora.md` |

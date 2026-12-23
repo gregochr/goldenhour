@@ -235,14 +235,14 @@ function Capture() {
 let selectedDates;
 /** A parent that owns the date, as `App` does — a pick moves the window only if the parent follows. */
 function Harness({
-  onSelectDate, onOpenLocationSheet, onOpenSettings, freezeDate = false,
+  onSelectDate, onOpenSettings, freezeDate = false, locations = LOCATIONS,
 }) {
   const [date, setDate] = useState(TODAY);
   return (
     <AskProvider>
       <Capture />
       <WindowFirstMapPane
-        locations={LOCATIONS}
+        locations={locations}
         dates={[TODAY, TOMORROW]}
         selectedDate={date}
         onSelectDate={(d, opts) => {
@@ -252,7 +252,6 @@ function Harness({
           if (!freezeDate) setDate(d);
         }}
         autoEventType="SUNSET"
-        onOpenLocationSheet={onOpenLocationSheet}
         onOpenSettings={onOpenSettings}
       />
     </AskProvider>
@@ -295,7 +294,7 @@ async function renderMap(props = {}) {
     result = render(
       <Harness
         onSelectDate={props.onSelectDate}
-        onOpenLocationSheet={props.onOpenLocationSheet}
+        locations={props.locations}
         onOpenSettings={props.onOpenSettings}
         freezeDate={props.freezeDate}
       />,
@@ -752,33 +751,20 @@ describe('Plan this, in the expanded Ask section (F5)', () => {
     expect(selectedDates).toContain(TOMORROW);
   });
 
-  it('"Open in Plan ›" hands the shell the PICK’s own place and window, with inPlan set', async () => {
-    const onOpenLocationSheet = vi.fn();
-    await planPickTwo({ onOpenLocationSheet });
-
-    await act(async () => { fireEvent.click(screen.getByTestId('ask-plan-open')); });
-
-    expect(onOpenLocationSheet).toHaveBeenCalledTimes(1);
-    expect(onOpenLocationSheet).toHaveBeenCalledWith({
-      id: WHITBY, name: 'Whitby', regionName: 'North York Moors & Coast', inPlan: true,
-      date: TOMORROW, targetType: 'SUNRISE',
-    });
-  });
-
-  it('"Open in Plan ›" names the PICK’s window even when the map is showing another — it never reads the map’s own', async () => {
-    const onOpenLocationSheet = vi.fn();
-    // The parent does not follow the pick's date, so the map stays on tonight while pick 2 is tomorrow's sunrise.
-    await planPickTwo({ onOpenLocationSheet, freezeDate: true });
-
-    await act(async () => { fireEvent.click(screen.getByTestId('ask-plan-open')); });
-
-    expect(onOpenLocationSheet).toHaveBeenCalledWith(expect.objectContaining({
-      id: WHITBY, date: TOMORROW, targetType: 'SUNRISE', inPlan: true,
-    }));
-  });
-
-  it('draws no "Open in Plan ›" when the host gave the pane no door — never a button that does nothing', async () => {
+  it('"Show on map ›" follows the PICK’s window, opens its place’s card and keeps the conversation', async () => {
+    // The parent does not follow the pick's date on the first pass, so the press has a window to move to.
     await planPickTwo();
+
+    await act(async () => { fireEvent.click(screen.getByTestId('ask-plan-open')); });
+
+    expect(selectedDates.at(-1)).toBe(TOMORROW);
+    expect(await screen.findByTestId('map-callout')).toHaveTextContent('Whitby');
+    expect(ask$.selectedPick).toBe(2);
+    expect(ask$.pickCards).toHaveLength(2);
+  });
+
+  it('draws no "Show on map ›" for a place the map cannot show — never a button that does nothing', async () => {
+    await planPickTwo({ locations: LOCATIONS.map((l) => (l.id === WHITBY ? { ...l, enabled: false } : l)) });
 
     expect(screen.getByTestId('ask-plan')).toBeInTheDocument();
     expect(screen.queryByTestId('ask-plan-open')).toBeNull();
