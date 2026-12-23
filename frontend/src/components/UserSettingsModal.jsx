@@ -351,7 +351,7 @@ export default function UserSettingsModal({
    * Recalculates the drive times, through three views of this one dialog: the settings body, a
    * spinner while the calculation runs, then the result — or the body again, with the error.
    *
-   * <p>Each view replaces the last whole, so each carries its own landing (see `focusRequest`): the
+   * <p>Each view replaces the last whole, so each carries its own landing (see `useFocusLanding`): the
    * spinner's status line, so the wait is announced rather than silent; the result's "Back to
    * settings", described by the count it reports; on a failure the Refresh button again, described
    * by the error, so a retry is one press away; and the error line itself should that button be
@@ -496,11 +496,11 @@ export default function UserSettingsModal({
   // spinner's focused status `<p>` survived as the result's `<p>` — still focused, its `tabindex`
   // stripped. jsdom leaves focus there; the browsers do not (measured: removing `tabindex` from a
   // focused element sends focus to `<body>` at once in Chromium, within a few frames in WebKit and
-  // Firefox), so the reader was on `<body>` again while `focusRequest`'s effect, having seen focus
+  // Firefox), so the reader was on `<body>` again while the landing effect, having seen focus
   // still on the reused node, stood down. The keys make every view change a replacement, which is
   // what the landings assume.
-  // The three first elements are separate components now, which React would replace anyway; the keys
-  // stay, so that a wrapper shared between them cannot quietly bring the reuse back.
+  // The three views' first elements are different components, so React replaces them without the keys
+  // too. The keys keep that true if one wrapper is ever shared between them.
 
   // Blocking spinner during drive time refresh. Its status line is the one thing in it that can
   // hold focus, and it is where the reader lands — see `handleRefresh`.
