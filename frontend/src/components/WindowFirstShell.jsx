@@ -1,7 +1,6 @@
 import React, {
   Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
 } from 'react';
-import DialogFallback from './shared/DialogFallback.jsx';
 import BrandLockup from './shared/BrandLockup.jsx';
 import MastheadToday from './MastheadToday.jsx';
 import { MastheadFind, MastheadFindField } from './MastheadFind.jsx';
@@ -13,7 +12,6 @@ import FurtherAhead from './FurtherAhead.jsx';
 import {
   FURTHER_AHEAD_HEADING_ID, FURTHER_AHEAD_ID, THIS_WEEK_HEADING_ID, THIS_WEEK_ID,
 } from '../utils/screenSections.js';
-import WindowSpotSheet from './WindowSpotSheet.jsx';
 import { MapListContext } from '../context/MapListContext.jsx';
 import { heatSpotKey } from '../utils/heatSpots.js';
 import { ASK_SHEET_LABEL } from './ask/askIds.js';
@@ -23,6 +21,10 @@ import ShellAskBar, { ShellAskBarUpsell } from './shell/ShellAskBar.jsx';
 import ShellAskDocks from './shell/ShellAskDocks.jsx';
 import ShellAskFields from './shell/ShellAskFields.jsx';
 import ShellAskSheet from './shell/ShellAskSheet.jsx';
+import ShellAreaSheet from './shell/ShellAreaSheet.jsx';
+import ShellFind from './shell/ShellFind.jsx';
+import ShellLocationSheet from './shell/ShellLocationSheet.jsx';
+import ShellSpotList from './shell/ShellSpotList.jsx';
 import ShellLensBar from './shell/ShellLensBar.jsx';
 import ThisWeekBar from './shell/ThisWeekBar.jsx';
 import {
@@ -35,7 +37,6 @@ import { useGuide } from '../context/GuideContext.jsx';
 import { SCREEN_GUIDE } from '../utils/guide.js';
 import { useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
 import { useSubRegionStatus } from '../context/SubRegionStatusContext.jsx';
-import { isOutsidePicks } from '../utils/pickScope.js';
 import { formatRelativeAge } from '../utils/relativeTime.js';
 import MapScreen from './MapScreen.jsx';
 import useDockEdge from '../hooks/useDockEdge.js';
@@ -82,7 +83,7 @@ import useShellLens from '../hooks/useShellLens.js';
 import useShellLensPlan from '../hooks/useShellLensPlan.js';
 import { shellPropTypes } from './WindowFirstShell.propTypes.js';
 import {
-  AreaSheet, LocationFourDaySheet, PlanSearch, WindowFirstHeatStrip, warmStackedChunks,
+  WindowFirstHeatStrip, warmStackedChunks,
 } from './shell/shellChunks.js';
 
 /**
@@ -1528,30 +1529,10 @@ export default function WindowFirstShell({
           a fresh one rather than carrying the previous window's widening across. Both axes start from the Map's own
           tier and floor and are local from there on, so neither carries across: the sheet reads no storage at all. */}
       {sheetCard && (
-        <WindowSpotSheet
-          key={sheetCard.key}
-          card={sheetCardShown}
-          // The sheet inherits the MAP's tier and rating floor, and on a phone it is a bottom sheet (the Map's phone
-          // dialog shape, not the centred modal). Its own changes to either are local and die with the dialog.
-          presentation={isMobile ? 'sheet' : 'modal'}
-          barTierId={sheetScope.tierId}
-          barFloorId={sheetScope.floorId}
-          warnIds={sheetScope.warnIds ?? null}
-          // A boolean, never the role — plan §5c's rule that `role` enters this arm at the provider
-          // and stops there. The sheet's reach control is the same PRO control the bar is (§7), so
-          // it takes the same lock; the rating floor and the type are not gated at all.
-          reachLocked={reachLens.locked}
-          typesByName={typesByName}
-          // ⚠️ The same one-layer-per-press predicate its sibling layers carry. Search is refused while anything is
-          // stacked (`stackedOverLayer` counts this sheet), so nothing can sit over this one but the guide, and with
-          // two layers standing the guide opens its full page in a new tab instead of a third layer. Kept in the
-          // shared shape because `WindowSpotSheet` derives `stacked` from it, and those two must never come apart.
-          escapeEnabled={searchSeed == null && !guideModal}
-          onClose={() => openSheetLayer(null)}
-          // A row selects the place IN PLACE on the Map it came from and closes the list: not `openMapTab`, which
-          // would re-door the Map (and rewrite its lens). The callout is no Back layer, so it stacks freely over
-          // what is left.
-          onOpenSpot={(spot) => { const pick = sheetScope.onPick; openSheetLayer(null); pick?.(spot); }}
+        <ShellSpotList
+          sheetCard={sheetCard} sheetCardShown={sheetCardShown} sheetScope={sheetScope} isMobile={isMobile}
+          reachLens={reachLens} typesByName={typesByName} searchSeed={searchSeed} guideModal={guideModal}
+          openSheetLayer={openSheetLayer}
         />
       )}
 
@@ -1559,110 +1540,26 @@ export default function WindowFirstShell({
           Keyed on the seed so opening it from the beyond line always mounts a fresh box with that
           region typed in, rather than reusing one that has already been edited. */}
       {searchSeed != null && (
-        <Suspense
-          fallback={(
-            // Escape must cancel Find, not reach the map view under it, while the chunk is on its way. Back is already
-            // covered: the shell registers that layer from `searchSeed`.
-            <DialogFallback
-              label="Search days, regions, areas and places"
-              data-testid="plan-search-fallback"
-              stacked={guideModal}
-              onClose={() => setSearchSeed(null)}
-            />
-          )}
-        >
-          <PlanSearch
-            key={searchSeed}
-            stacked={guideModal}
-            initialQuery={searchSeed}
-            context={mapOpen ? 'map' : 'screen'}
-            windows={mapOpen ? mapFindWindows : heatStripCards}
-            regions={regions}
-            locations={heatSpots}
-            originId={origin?.id ?? null}
-            // The figure and sub-line columns (M3.4). Every one is a value some other surface on
-            // this page already draws — the sheet's id-first ratings, the page's reach map and its
-            // planning area — handed over rather than re-derived, so the box cannot state a
-            // different answer from the thing it opens. (The window figure needs no prop at all:
-            // `heatStripCards` already carries each window's own `bestReach`.)
-            reachById={effectiveReachById}
-            scoreIndex={detailScoreIndex}
-            scopeRegionNames={planScopeNames}
-            origin={origin ?? null}
-            onClose={() => setSearchSeed(null)}
-            // ⚠️ CLOSES ANY SHEET LAYER IN THE SAME COMMIT, and that is the P8 invariant rather than
-            // tidiness. (Not an ordering: React batches both setters out of one handler, so the
-            // unmount and the origin change land together and there is no frame in which a sheet
-            // is rendered against the new origin — a stronger guarantee than "close, then move".)
-            // Moving the origin with a sheet up would swap `effectiveReachById` underneath it: the drive, the
-            // base named beside it, the outside badge and every leave-by would re-derive while the reader looks at
-            // them. P8 refused to build exactly that, and M4.3's `Plan from <region>` footer is specified as
-            // close-then-move for the same reason — two contradictory semantics for one action on
-            // one screen is what this avoids.
-            // ⚠️ `openSheetLayer(null)` as well — the SAME rule, applied at every route that moves
-            // the origin rather than only at the reachable ones. Moving it with a location sheet up
-            // is the exact thing M4.3's close-then-move footer goes to trouble to prevent: the
-            // drive, the base named beside it, the outside badge and every departure would all
-            // change under the reader.
-            // ⚠️ It is NOT here because search can sit over that sheet — it cannot. The third layer is refused
-            // outright: all three routes into search guard on `stackedOverLayer`, which counts `sheetSpot`, so the
-            // supported stack is two deep — an area sheet under a place sheet, or search alone (plan-matrix §4 A22).
-            // So this arm cannot fire with a sheet up today. It stays because the invariant is
-            // stated once per route — `onGoHome` above and the sheet's own footer state it too —
-            // and a route added later inherits it instead of rediscovering why this one was
-            // exempt. One rule, every route.
-            // Per tab since F1: Plan and Coming up plan from the region (the line above is why any sheet
-            // closes in the same commit); the Map only pans and frames it — see `pickFindRegion`.
-            onPickRegion={pickFindRegion}
-            // ⚠️ The same belt here, and for the reason above rather than a new one: nothing can be over search
-            // when a pick fires, because a sheet layer is what refuses search. A pick on a window selects it on the
-            // Map (`pickFindWindow`), which closes any sheet through `closeShellLayers` first.
-            onPickWindow={pickFindWindow}
-            // P8: a location result opens that place's own six-window timeline rather than jumping
-            // straight to the map. The map is not lost — the sheet's footer carries it and names
-            // the window it opens.
-            //
-            // Closes any sheet first, for the same reason `onPickRegion` above does: arriving from search is a
-            // different gesture from reading a sheet, and it is the one the shell's own "closes FIRST" rule already
-            // governs everywhere else.
-            onPickLocation={pickFindLocation}
-            areas={areaFind.directory}
-            areaOutlook={areaFind.outlook}
-            onPickArea={pickFindArea}
-          />
-        </Suspense>
+        <ShellFind
+          searchSeed={searchSeed} setSearchSeed={setSearchSeed} guideModal={guideModal} mapOpen={mapOpen}
+          mapFindWindows={mapFindWindows} heatStripCards={heatStripCards} regions={regions} heatSpots={heatSpots}
+          origin={origin} effectiveReachById={effectiveReachById} detailScoreIndex={detailScoreIndex}
+          planScopeNames={planScopeNames} areaFind={areaFind} pickFindRegion={pickFindRegion}
+          pickFindWindow={pickFindWindow} pickFindLocation={pickFindLocation} pickFindArea={pickFindArea}
+        />
       )}
 
       {/* The area sheet (F2): under the place sheet when a row of it is opened (two deep, Find having closed on the
           pick), so it is inert and withholds Escape while that sheet stands. Focus goes back to the Find button, the
           door the reader came through. */}
       {areaSheet && (
-        <Suspense
-          fallback={(
-            <DialogFallback
-              label={areaSheet.name}
-              data-testid="area-sheet-fallback"
-              stacked={sheetSpot != null || guideModal}
-              onClose={() => setAreaSheet(null)}
-              restoreFocus={areaSheetFallback}
-            />
-          )}
-        >
-          <AreaSheet
-            key={areaSheet.id}
-            area={areaSheet}
-            spots={heatSpots}
-            windows={heatStripCards}
-            scoreIndex={detailScoreIndex}
-            reachById={effectiveReachById}
-            allowedLocationIds={allowedLocationIds}
-            stacked={sheetSpot != null || guideModal}
-            restoreFocusFallback={areaSheetFallback}
-            onClose={() => setAreaSheet(null)}
-            onOpenSpot={(spot) => openSheetLayer({ spot })}
-            onShowOnMap={onOpenMapTab ? showAreaOnMap : null}
-          />
-        </Suspense>
+        <ShellAreaSheet
+          areaSheet={areaSheet} setAreaSheet={setAreaSheet} sheetSpot={sheetSpot} guideModal={guideModal}
+          areaSheetFallback={areaSheetFallback} heatSpots={heatSpots} heatStripCards={heatStripCards}
+          detailScoreIndex={detailScoreIndex} effectiveReachById={effectiveReachById}
+          allowedLocationIds={allowedLocationIds} openSheetLayer={openSheetLayer}
+          onShowOnMap={onOpenMapTab ? showAreaOnMap : null}
+        />
       )}
 
       {/* Lazy and mounted only while open, exactly as search is. Keyed on the spot's identity so
@@ -1670,115 +1567,17 @@ export default function WindowFirstShell({
           once per mount, and reusing the instance would carry one location's open rows onto
           another's. */}
       {sheetSpot && (
-        <Suspense
-          fallback={(
-            <DialogFallback
-              label={sheetSpot.name}
-              data-testid="location-sheet-fallback"
-              stacked={searchSeed != null || guideModal}
-              onClose={() => openSheetLayer(null)}
-              restoreFocus={askSheetFallback}
-            />
-          )}
-        >
-          <LocationFourDaySheet
-            key={sheetSpot.id ?? sheetSpot.name}
-            spot={sheetSpot}
-            windows={heatStripCards}
-            scoreIndex={detailScoreIndex}
-            slotIndex={slotIndex}
-            // A failed or in-flight ratings fetch is not evidence that nothing was rated, so the
-            // sheet's "Not scored yet" is gated on the same flag the strip's unscored mark is.
-            scoresKnown={scoresLoaded}
-            // The map the PAGE plans from, so the sheet and the cards behind it describe one
-            // journey. At home it is the per-user map unchanged; away it is the shared matrix.
-            reachById={effectiveReachById}
-            scopeRegionNames={planScopeNames}
-            origin={origin}
-            // "home" rather than nothing when the settings fetch has not named the place: the drive
-            // figure needs an origin on it to be placeable, and "from home" is true either way.
-            originLabel={origin ? origin.baseName : (homePlace || 'home')}
-            todayStr={todayStr}
-            // The roster record behind the open sheet, for its meta row (increment §2) and its
-            // per-window tide sentence (§3).
-            location={sheetLocation}
-            // The window the map's callout was on — see `sheetWindowKey`. Null from every other
-            // entry point, which keeps their seeding unchanged.
-            focusWindowKey={sheetWindowKey}
-            // The prose FALLBACK, so this sheet can never show less than the callout that routes
-            // into it — the callout has had a region gloss behind its summary since P9.
-            regionGlossIndex={sheetGlossIndex}
-            // The tide-fit block, per solar row (T5).
-            // The per-location tide match is Pro (tide-pro-gate-plan.md, Q2): a locked reader's sheet gets no index,
-            // so no TideFitBlock and no next-fit line.
-            tideAlignmentIndex={isPro ? sheetTideAlignmentIndex : null}
-            // The eclipse spot line, per solar row (L7).
-            eclipseIndex={sheetEclipseIndex}
-            // The C2 forecast-detail block's tier gating (a boolean, never the role — plan §5c).
-            isPro={isPro}
-            // Scores and the written why are Pro: the sheet drops its "nothing written" line and draws the door.
-            scoresLocked={scoresLocked}
-            // Outside the reader's sub-regions (S5a-3): the served list leaves this place out. Its own state on the
-            // sheet; the block's button closes this sheet before Settings opens.
-            outsidePicks={isOutsidePicks(allowedLocationIds, sheetSpot.id ?? sheetLocation?.id ?? null)}
-            onOpenSubRegions={openSubRegions
-              ? () => { openSheetLayer(null); openSubRegions(screenFocusNode); }
-              : null}
-            // Where the close lands when the sheet was opened from Ask's sheet (F5); null for every
-            // other opening, which keeps its restore exactly as it was.
-            restoreFocusFallback={askSheetFallback}
-            escapeEnabled={searchSeed == null && !guideModal}
-            // The footer's origin action (M4.3, D-4). `planFrom` is null when the shell holds no
-            // record for the place's region, which is the honest answer rather than a guessed
-            // reason — `originAction`'s three are all statements ABOUT a record.
-            planFrom={sheetPlanFrom}
-            // ⚠️ Present only when the region may actually be an origin, and that presence is what
-            // the sheet reads to decide between a control and a stated reason. Undefined is
-            // deliberate rather than a no-op function: a button that does nothing is plan §3
-            // rule 14's ban.
-            onPlanFrom={sheetPlanFrom?.region
-              ? () => {
-                // An area sheet under this place sheet goes with it: the origin must not move under an open surface.
-                setAreaSheet(null);
-                setOrigin?.(sheetPlanFrom.region);
-                // ⚠️ The focus move, and the reason is the one `applyConflictAction` already
-                // records: this commit unmounts BOTH dialogs, so `useDialogFocus`'s restore finds
-                // its captured trigger — a chip or a card that lived inside the deleted window popup — detached,
-                // declines to focus it, and the reader is dropped at `<body>` while the page
-                // re-frames underneath them. The card's inner button (`wf-heat-card-button`), because
-                // the card is a `<div>` and an away window has no button: `querySelector` returns DOM
-                // order — which, since the rails restructure, lands on the first card of the
-                // SUNRISE row rather than the first day's own first window (matrix-axis plan D20).
-                // Deferred a frame because the matrix is re-rendering on this very commit, and
-                // optional-CALLED because jsdom implements no layout.
-                requestAnimationFrame(() => {
-                  document.querySelector('[data-testid="wf-heat-card-button"]')?.focus?.();
-                });
-              }
-              : undefined}
-            onClose={() => openSheetLayer(null)}
-            // Door 2 (doors D3, `plan-to-map-doors-plan.md` §3 D3 task 1). `openMapTab` (the
-            // `openMapDoor` wrapper above) does its OWN close-then-move: `openSheetLayer(null)` (since G2a
-            // it no longer calls `openWindow(null)`) before it reads the live lens and hands the door to `onOpenMapTab`, so
-            // nothing here repeats that ordering — repeating it would just be two callers racing to
-            // close the same two pieces of state. `region: null` because this door names a LOCATION,
-            // never a region (the deleted pick dialog's two actions below take the same door since C4).
-            //
-            // ⚠️ WITHHELD, not just unwired, when there is no map door: `App` hands this shell
-            // `undefined` for `onOpenMapTab` whenever there is nothing to map
-            // (no `hasForecastData`; this component's own default parameter is `null`, but no
-            // production caller ever omits the prop, so `App`'s value is the one that reaches here),
-            // and passing a function regardless would leave the sheet's `handoff && onShowOnMap`
-            // gate rendering a button that calls nothing — the dead-control ban the sheet's own
-            // footer comment names for `onPlanFrom`. `undefined`, never a no-op arrow, so
-            // `LocationFourDaySheet` renders `location-sheet-nomap`'s sentence in its place.
-            onShowOnMap={onOpenMapTab
-              ? (date, targetType, name) => {
-                openMap({ window: { date, eventType: targetType }, focus: { kind: 'location', name } });
-              }
-              : undefined}
-          />
-        </Suspense>
+        <ShellLocationSheet
+          sheetSpot={sheetSpot} searchSeed={searchSeed} guideModal={guideModal} openSheetLayer={openSheetLayer}
+          askSheetFallback={askSheetFallback} heatStripCards={heatStripCards} detailScoreIndex={detailScoreIndex}
+          slotIndex={slotIndex} scoresLoaded={scoresLoaded} effectiveReachById={effectiveReachById}
+          planScopeNames={planScopeNames} origin={origin} homePlace={homePlace} todayStr={todayStr}
+          sheetLocation={sheetLocation} sheetWindowKey={sheetWindowKey} sheetGlossIndex={sheetGlossIndex}
+          isPro={isPro} sheetTideAlignmentIndex={sheetTideAlignmentIndex} sheetEclipseIndex={sheetEclipseIndex}
+          scoresLocked={scoresLocked} allowedLocationIds={allowedLocationIds} openSubRegions={openSubRegions}
+          screenFocusNode={screenFocusNode} sheetPlanFrom={sheetPlanFrom} setAreaSheet={setAreaSheet}
+          setOrigin={setOrigin} onOpenMapTab={onOpenMapTab} openMap={openMap}
+        />
       )}
     </div>
     </AskPlaceSlotContext.Provider>
