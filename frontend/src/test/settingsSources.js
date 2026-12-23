@@ -11,6 +11,7 @@ const HOOKS_AND_UTILS = [
   '../hooks/useFocusLanding.js',
   '../hooks/useMarketingConsent.js',
   '../hooks/useAccountDeletion.js',
+  '../hooks/useLocalRadius.js',
   '../utils/settingsLanding.js',
 ];
 
