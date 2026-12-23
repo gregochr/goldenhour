@@ -9,7 +9,7 @@ const TOP_CHROME_SELECTOR = '[data-testid="wf-map-chrome-tl"] *';
 /** `--psh`, the peek bar's resting height the sheet stands on. */
 function restingPeek(container) {
   const pane = container.closest('.wf-map-tab');
-  const psh = pane ? parseFloat(getComputedStyle(pane).getPropertyValue('--psh')) : NaN;
+  const psh = pane ? Number.parseFloat(getComputedStyle(pane).getPropertyValue('--psh')) : Number.NaN;
   return psh > 0 ? psh : PEEK_HEIGHT.resting;
 }
 
