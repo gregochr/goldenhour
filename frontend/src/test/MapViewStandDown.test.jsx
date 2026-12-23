@@ -12,7 +12,7 @@ import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import {
-  act, render, screen, fireEvent, within, waitFor,
+  act, render, screen, fireEvent, within,
 } from '@testing-library/react';
 
 vi.mock('leaflet', () => {
@@ -805,7 +805,8 @@ describe('MapView stand-down — the stood place labels MapLabels names', () => 
     expect(document.activeElement).toBe(chip);
     chip.remove();
 
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('wf-map-pane')));
+    await act(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+    expect(document.activeElement).toBe(screen.getByTestId('wf-map-pane'));
   });
 
   it('a selected place that is NOT stood is still pushed as a chip, as ever', async () => {
