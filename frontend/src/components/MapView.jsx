@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef, useId } from 'react';
 import { flushSync } from 'react-dom';
-import PropTypes from 'prop-types';
 import { MapContainer } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -24,7 +23,7 @@ import {
 import { auroraTabOffered } from '../utils/auroraTab.js';
 import { appNow, getRewindTo } from '../utils/rewind.js';
 import {
-  LOCATION_TYPE_META, DISPLAY_TYPES, isWildlifeOnly,
+  isWildlifeOnly,
 } from '../utils/locationTypes.js';
 import { viewlineDrawable } from '../utils/viewlineDrawable.js';
 import { rampFor } from '../utils/scoreRamp.js';
@@ -96,7 +95,7 @@ import {
 } from '../utils/regionsJump.js';
 import { landingRows, betterNextWindow } from '../utils/mapLanding.js';
 import {
-  NIGHT_RETRY_LINE, isCoastalTidalLocation, placePanelNarrow, placePanelWidth,
+  NIGHT_RETRY_LINE, isCoastalTidalLocation, placePanelNarrow,
 } from '../utils/mapCallout.js';
 import { isEventTimePast, AFTERGLOW_MS, formatDriveDuration } from '../utils/briefingDisplay.js';
 import { bestReachLine } from './WindowFirstHeatStrip.jsx';
@@ -129,156 +128,23 @@ import {
   findPickRelaxation, selectionAfterDoorLens, topicDoorStep, fitWithinFrame, warnFitFrame,
   warnFitPool,
 } from '../utils/mapDoorPlans.js';
-
-/** No stood-down place labels: one frozen identity, so an empty answer never repaints the label pass. */
-const NO_STOOD_PLACES = Object.freeze([]);
-
-/** The Heat view's key-slot line for a window where every place stood down (big-seas plan F3). */
-const STOOD_DOWN_UNSCORED_LINE = 'Stood down by the weather — no place rated for this event';
-/** The same line when the window still has places nobody has looked at. */
-const STOOD_DOWN_SOME_UNRATED_LINE = 'Some places stood down by the weather — none rated yet';
-/** Stable empty rows — the window panel's fallback while it is closed (map-landing-plan.md §3 L5). */
-const EMPTY_ROWS = [];
-
-/**
- * One empty date array, shared — the same reasoning as {@link EMPTY_POINTS} one level up, for the
- * `forecastDates` prop's own default (PR #731 review).
- *
- * <p>`forecastDates = []` as an ordinary destructuring default builds a FRESH array literal on
- * every call — i.e. every render — which is harmless where `forecastDates` is only ever read
- * inline, but became a genuine infinite loop the moment `horizonDates`/`bounded*AvailableDates`
- * below started depending on it inside a `useMemo`: a new array reference every render forces
- * those memos to recompute every render, which produces new array references for the multi-date
- * fetch effects' OWN dependency arrays, which re-fires `Promise.all(...).then(setState(...))` on
- * every render, whose `setState` triggers the next render — forever. A caller that never passes
- * `forecastDates` at all (most of this file's own test fixtures) hit this every time; production's
- * one caller (`WindowFirstMapPane.jsx`) already forwards a `useMemo`'d `allDates`, so it likely
- * never surfaced there — but the fix belongs at the default, not at the one caller that happens to
- * dodge it.
- */
-const EMPTY_DATES = [];
-/**
- * Stable empty list: no big-seas day served (big-seas plan F1). The {@code bigSeas} prop's default,
- * for the reason {@link EMPTY_DATES} gives: a fresh {@code []} per render would defeat the memo.
- */
-const NO_BIG_SEAS = [];
-/**
- * Stable empty list: no hot topics served. The {@code hotTopics} prop's default, for the reason
- * {@link EMPTY_DATES} gives.
- */
-const NO_HOT_TOPICS = [];
-/** No selected topic types (the marks' input while symbols cannot be drawn). */
-const NO_TOPIC_TYPES = [];
-/** No whole-sky topic chips are on. */
-const NO_TOPIC_CHIPS = [];
-/**
- * The topic types that are a Pro map view for a LITE reader (docs/engineering/tide-pro-gate-plan.md §6.2,
- * Q4): the two tide topics. Their doors open the tide upsell instead of selecting the topic.
- */
-const TIDE_TOPIC_TYPES = ['SPRING_TIDE', 'KING_TIDE'];
-const NO_LOCKED_TOPIC_TYPES = [];
-
-/**
- * Escape closes the Tide strip with focus possibly inside it: the strip unmounts with the press, so focus goes back to the
- * Tide button (Fell F5f), never to {@code <body>}. A reader whose focus is elsewhere keeps it.
- *
- * @param {?HTMLElement} pane the map pane root
- */
-function returnTideButtonFocus(pane) {
-  const panel = pane?.querySelector('[data-testid="wf-map-tide-panel"]');
-  if (panel?.contains(document.activeElement)) {
-    pane.querySelector('[data-testid="map-tide-button"]')?.focus({ preventScroll: true });
-  }
-}
-/**
- * The map room left of the docked place panel, as the pane's `--wf-room-w` (px), or no style before the pane is measured.
- *
- * @param {number} paneWidth the pane's width, px
- * @param {boolean} placePanelOpen whether the place panel is docked
- * @returns {?object} the style, or undefined
- */
-function toolbarRoomStyle(paneWidth, placePanelOpen) {
-  if (!(paneWidth > 0)) return undefined;
-  return { '--wf-room-w': `${paneWidth - (placePanelOpen ? placePanelWidth(paneWidth) : 0)}px` };
-}
-/** The pull-down's High-water times when the grid has no Big seas row: one stable empty list. */
-const NO_HW_TICKS = [];
-/** How long a topic announcement stays in the status region before it is cleared (one-shot). */
-const TOPIC_ANNOUNCE_MS = 6000;
-/**
- * The longest a High-water row's deadline timer sleeps before it re-reads the clock. A wall-clock
- * deadline must not rest on one long `setTimeout`: a hidden tab throttles and can suspend it.
- */
-const HW_DEADLINE_SLICE_MS = 30000;
-/** The pastness tick fires this long after the boundary, so the strict elapsed tests are true by then. */
-const PAST_TICK_EPSILON_MS = 50;
-/** Stable empty list: no Ask answer on screen. A fresh `[]` per render would defeat `MapView`'s memo. */
-const NO_ASK_PICKS = [];
-/**
- * Stable empty list: no past solar windows. The `pastSolarWindows` prop's default, for the same
- * reason as {@link EMPTY_DATES} — a fresh `[]` per render would bust the `solarRowExists` memo.
- */
-const NO_PAST_WINDOWS = [];
-
 import { DARK_SKY_THRESHOLD } from '../utils/darkSky.js';
 import { isDarkSkyLocation } from '../utils/locationPredicates.js';
+import {
+  NO_STOOD_PLACES, STOOD_DOWN_UNSCORED_LINE, STOOD_DOWN_SOME_UNRATED_LINE, EMPTY_ROWS, EMPTY_DATES, NO_BIG_SEAS,
+  NO_HOT_TOPICS, NO_TOPIC_TYPES, NO_TOPIC_CHIPS, TIDE_TOPIC_TYPES, NO_LOCKED_TOPIC_TYPES, NO_HW_TICKS,
+  TOPIC_ANNOUNCE_MS, HW_DEADLINE_SLICE_MS, PAST_TICK_EPSILON_MS, NO_ASK_PICKS, NO_PAST_WINDOWS, MAP_FILTER_CHIPS,
+} from '../utils/mapViewConstants.js';
+import {
+  returnTideButtonFocus, toolbarRoomStyle, getNextEventType, keepsSelectionOverAsk,
+} from '../utils/mapViewHelpers.js';
+import { mapViewPropTypes } from './MapView.propTypes.js';
 
 /**
  * Map view showing all locations as a score field with label chips for a given date.
  * Selecting a location draws an orange (sunrise) or purple (sunset) azimuth line off the edge of the map.
  *
- * @param {object} props
- * @param {Array<{name: string, lat: number, lon: number, forecastsByDate: Map}>} props.locations
- * @param {string|null} props.date - The target date (YYYY-MM-DD) to display ratings for.
- */
-/**
- * Subject filter chips, in display order. BLUEBELL is excluded here because it gets its own
- * season-gated chip below — see DISPLAY_TYPES for why that distinction is deliberate.
- */
-const MAP_FILTER_CHIPS = DISPLAY_TYPES.map((type) => [type, LOCATION_TYPE_META[type]]);
-
-/**
- * Determines whether the next solar event is sunrise or sunset based on the
- * current time relative to today's sunrise. For future dates, defaults to SUNSET.
- *
- * @param {Array} locations - Location data with forecastsByDate maps.
- * @param {string} date - The selected date (YYYY-MM-DD).
- * @returns {string} 'SUNRISE' or 'SUNSET'.
- */
-function getNextEventType(locations, date) {
-  const now = appNow();
-  // UK calendar — `date` is a backend date keyed to Europe/London, so judging it on the browser's
-  // zone made a reader outside the UK take the future-date branch on the actual current day.
-  const todayStr = ukDateStr(now);
-  if (date !== todayStr) return 'SUNSET';
-
-  for (const loc of locations) {
-    // ⚠️ Not `isWildlifeOnly`: `.every` with no length guard, so an UNTYPED location also skips here.
-    // Left as it was (a known divergent site, named in `isWildlifeOnly`'s JSDoc).
-    if ((loc.locationType ?? []).every((t) => t === 'WILDLIFE')) continue;
-    const dayData = loc.forecastsByDate.get(date);
-    const sunriseTime = dayData?.sunrise?.solarEventTime;
-    if (sunriseTime) {
-      return new Date(sunriseTime + 'Z') > now ? 'SUNRISE' : 'SUNSET';
-    }
-  }
-  return 'SUNSET';
-}
-
-/**
- * Whether a followed Ask choice leaves the selection alone: a place the reader tapped since the choice always
- * stays; a choice that wants its callout also yields to the reopened Ask section and to another selected place
- * (one a Pick ‹ › step is replacing excepted).
- *
- * @returns {boolean}
- */
-function keepsSelectionOverAsk({ selected, tappedSince, wantsCallout, askSectionOpen, place, freshStep }) {
-  if (selected != null && tappedSince) return true;
-  return wantsCallout && (askSectionOpen || (selected != null && selected !== place && !freshStep));
-}
-
-/**
- * The selection callout's five new props (map-tab-v2-plan.md §3 P9):
+ * <p>The selection callout's five new props (map-tab-v2-plan.md §3 P9):
  *
  * - `scoreIndex`/`scoresKnown` — from `utils/locationSheet.buildScoreIndex` over the SAME
  *   `scoreRows` the screen reads (`WindowFirstBriefingContext`), so the card's reason prose and
@@ -368,6 +234,10 @@ function keepsSelectionOverAsk({ selected, tappedSince, wantsCallout, askSection
  *       own record for a place, set ONLY while the window on screen is past, which {@code MapLabels}
  *       draws as the corner badge. Per-user joins, not derivations.</li>
  * </ul>
+ *
+ * @param {object} props
+ * @param {Array<{name: string, lat: number, lon: number, forecastsByDate: Map}>} props.locations
+ * @param {string|null} props.date - The target date (YYYY-MM-DD) to display ratings for.
  */
 function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_DATES, pastSolarWindows = NO_PAST_WINDOWS, autoEventType, briefingScores = new Map(), seasonalFeatures = [], homeCoords, origin = null, onOpenSettings = null, resizeNonce = null, paneVisible = true, heat = null, mapTideMode = 'auto', saveTideMode = null, scoreIndex = null, slotIndex = null, scoresKnown = false, regionGlossIndex = null, regionBestIndex = null, regionVerdictIndex = null, shapedLeadIndex = null, tideAlignmentIndex = null, eclipseIndex = null, reachById = null, planHandoff = null, askPicks = NO_ASK_PICKS, askSelectedRank = null, onSelectAskPick = null, askWindow = null, askAnswerId = null, onAskContext = null, askOffered = false, tideLocked = false, driveLocked = false, reachLens = null, reachMeasured = null, reachScope = null, askPhase = 'empty', panelShown = true, outcomeRatings = null, ratedCounts = null, canLoadOlder = false, olderDayDate = null, emptyOlderDayDate = null, olderDayLoading = null, onLoadOlderDay = null, bigSeas = NO_BIG_SEAS, hotTopics = NO_HOT_TOPICS, findPick = null, findOpen = false, windowCardsByKey = null, onOpenList = null, baseLight = null }) {
   // `mapTideMode` and `saveTideMode` (map-mobile-sheet-plan.md M4) are threaded
@@ -1357,7 +1227,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planHandoff?.source, planHandoff?.nonce]);
 
-
   /**
    * **Any INSTALLED selection collapses an open peek section** (map-mobile-sheet-plan.md §3 M2
    * task 7, §5 D-7's reverse-order clause) — the other half of the callout/sheet mutual-exclusion
@@ -2074,7 +1943,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     solarRowExists, forecastDates, solarWindows: heat?.windows || [],
   }), [solarRowExists, forecastDates, heat]);
 
-
   /** True when this location's forecast for the current event was triaged (stand-down). */
   const isStandDownLocation = useCallback((loc) => {
     if (eventType === 'AURORA' || eventType === HIGH_WATER) return false;
@@ -2786,7 +2654,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * never hit.
    */
   const nextTwo = landingRows({ events: mapEvents, verdicts: evVerdicts });
-
 
   /** Which EV row is "now showing" — derived from `eventType`/`nightDate`, never a second store. */
   const activeEvIndex = findEvIndex(mapEvents, eventType, nightDate);
@@ -4467,7 +4334,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * The cause word is not repeated here (it is named on the ground).
    */
   const standFooterCount = standDownFooterCount(scopeBasePool, standGround.entry?.stood);
-
 
   /**
    * The counts footer's second line — "Beyond {@code N}h: …" in My area, or the whole-catalogue
@@ -6501,396 +6367,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   );
 }
 
-MapView.propTypes = {
-  locations: PropTypes.arrayOf(
-    PropTypes.shape({
-      name: PropTypes.string.isRequired,
-      lat: PropTypes.number.isRequired,
-      lon: PropTypes.number.isRequired,
-      forecastsByDate: PropTypes.instanceOf(Map).isRequired,
-      locationType: PropTypes.arrayOf(PropTypes.string),
-    })
-  ).isRequired,
-  date: PropTypes.string,
-  /**
-   * Asks the parent to move the selected date. Used to land on the aurora night when aurora mode
-   * is entered, and — since map-tab-v2-plan.md §3 P6 — by the window control whenever a picked EV
-   * row's date is in {@code forecastDates}; the parent stays the owner of the date and may ignore
-   * one not on the strip.
-   */
-  /**
-   * Asks the parent to adopt a date: {@code (date, { isNight }) => void}.
-   *
-   * <p>⚠️ <b>The second argument is the selection's PROVENANCE and is not optional in practice.</b>
-   * `App` clamps a past date away unless the selection NAMED A NIGHT, and it cannot infer that from
-   * the value — in the small hours the night in progress and a stale solar pick are the same
-   * string. This file has exactly TWO call sites (the aurora auto-jump and {@code selectEvRow});
-   * both pass it, both are pinned by test, and a third must do the same. Omitting it is silent:
-   * the date is simply refused and the map stays where it was.
-   */
-  onSelectDate: PropTypes.func,
-  /**
-   * Every date `GET /api/forecast` returned (`WindowFirstMapPane`'s `dates`/App's `allDates`) —
-   * the map's own full browsable domain, wider than the briefing's rendered horizon. Feeds two
-   * things (map-tab-v2-plan.md §3 P6): `utils/mapEvents.js`'s D-13 beyond-briefing solar rows, and
-   * the EV-ownership rule deciding whether a picked row's date may be forwarded via
-   * `onSelectDate` at all.
-   */
-  forecastDates: PropTypes.arrayOf(PropTypes.string),
-  /**
-   * Every (date, targetType) with at least one forecast row and `date <= today`, as
-   * `WindowFirstMapPane` builds them from `forecastsByDate` — `{date, targetType,
-   * earliestEventTime}`, the earliest `solarEventTime` among the rows (UTC-naive). The input that
-   * lets `utils/mapEvents.js` offer a window the briefing has withdrawn as a PAST row
-   * (outcome-rating-plan.md §2 #2).
-   */
-  pastSolarWindows: PropTypes.arrayOf(PropTypes.shape({
-    date: PropTypes.string.isRequired,
-    targetType: PropTypes.oneOf(['SUNRISE', 'SUNSET']).isRequired,
-    earliestEventTime: PropTypes.string,
-  })),
-  autoEventType: PropTypes.string,
-  briefingScores: PropTypes.instanceOf(Map),
-  seasonalFeatures: PropTypes.arrayOf(PropTypes.string),
-  /**
-   * Bumped by a caller whose map lives in a container that can change size while the map is not
-   * looking — currently the Map pane, whose panel is `display: none` between visits.
-   */
-  resizeNonce: PropTypes.number,
-  /**
-   * Whether this map is on screen for the reader — false while the Map pane's panel is hidden
-   * between visits (the pane reads it off its ResizeObserver's zero box), while the document is
-   * hidden (a background browser tab), while the window is not focused (another app in front) — the
-   * pane's `useSyncExternalStore` on `visibilitychange`, `focus` and `blur` — or while a dialog
-   * foreign to the pane is open over it (a sheet, settings), read the same way
-   * against the pane's own wrapper via `utils/mapForeignModal.js`'s `foreignModalOver`. Gates the
-   * status region (`components/map/MapStatusAndDoors.jsx`), so a failure while the reader is elsewhere — including behind a
-   * dialog they are looking at instead — is announced when they come back rather than to nobody.
-   */
-  paneVisible: PropTypes.bool,
-  /**
-   * The heat field's opt-in. Default `null`: with none there is no field and no toolbar
-   * (`MapViewHeat.test.jsx` pins the default-off).
-   */
-  heat: PropTypes.shape({
-    enabled: PropTypes.bool,
-    hasHome: PropTypes.bool,
-    /** The briefing body was shaped by the reader's sub-region picks (`Array.isArray(allowedLocationIds)`). */
-    shaped: PropTypes.bool,
-    /** The count of places the picks cover (the served `allowedLocationIds` length); null unshaped. */
-    allowedCount: PropTypes.number,
-    spots: PropTypes.array,
-    areaSpots: PropTypes.array,
-    pointsByKey: PropTypes.instanceOf(Map),
-    windowStates: PropTypes.instanceOf(Map),
-    tideByWindow: PropTypes.instanceOf(Map),
-    windows: PropTypes.arrayOf(PropTypes.shape({
-      key: PropTypes.string,
-      date: PropTypes.string,
-      targetType: PropTypes.string,
-      label: PropTypes.string,
-      time: PropTypes.string,
-      /**
-       * The window's served best rating — null means nothing in it is rated. For a `past` entry
-       * it is the pane's client max over the PAINTED points (`mapEvents.pastWindowBest`).
-       */
-      bestRating: PropTypes.number,
-      conf: PropTypes.number,
-      /** map-tab-v2-plan.md §3 P6 — the resolved confidence tier `utils/mapEvents.js` reads. */
-      confidenceTier: PropTypes.oneOf(['high', 'medium', 'low']),
-      /** The window's served topic badges — the window control's dropdown reads these directly. */
-      badges: PropTypes.array,
-      /**
-       * ⚠️ The three the map-landing increment added, and this shape was three behind its producer
-       * until L7's completeness sweep — the same shape as the `isSolar` argument L5 passed to a
-       * function that did not destructure it, which survived a whole phase.
-       *
-       * <p>`away` is whether the window is a TRAVEL day (L4); `pickKind` is the forecast's own
-       * Best bet / Also good (L1); `pickRegion` is the region that pick NAMES (L6), carried WITH
-       * the kind so a medallion whose subject is a region can test it — see `MapRegionPanel`.
-       */
-      away: PropTypes.bool,
-      pickKind: PropTypes.oneOf(['best', 'also']),
-      pickRegion: PropTypes.string,
-      /**
-       * outcome-rating-plan.md §2 #3 (O3c): the pane lists a PAST window here so the field can
-       * paint it. `true` means the briefing does NOT serve it — `buildMapEvents`,
-       * `solarRowPredicate` and `activeWindowPast` all ignore such an entry as a served window.
-       */
-      past: PropTypes.bool,
-    })),
-    areaBounds: PropTypes.arrayOf(PropTypes.arrayOf(PropTypes.number)),
-    catalogueBounds: PropTypes.arrayOf(PropTypes.arrayOf(PropTypes.number)),
-    /**
-     * Drive minutes keyed by location id, measured from wherever the caller is planning from.
-     * Present, it REPLACES the per-user home times outright — see `driveMinutesFor`. Absent, this
-     * component behaves exactly as it did before the field existed.
-     */
-    driveOverrideById: PropTypes.instanceOf(Map),
-    /** What to call the framed area. Defaults to "My area"; an away origin names its base town. */
-    areaLabel: PropTypes.string,
-    /**
-     * Region names beyond the {@code GLANCE_MINUTES} threshold, home-origin only (map-tab-v2-plan.md
-     * §3 P7) — the counts footer's "Beyond {@code N}h: …" second line. `[]` when there is nothing
-     * beyond, or when planning from an away origin (a single-region scope has nothing to be
-     * "beyond").
-     */
-    beyondRegionNames: PropTypes.arrayOf(PropTypes.string),
-  }),
-  /**
-   * `{ lat, lon }` of the user's saved home postcode, null when none is saved, or `undefined` while
-   * that is not known — which draws the same nothing but must not reach `CentreOnHomeControl` as
-   * null, whose prompt to set a postcode is a claim an unanswered read is no evidence for (hence no
-   * default here). The RAW value — `MapView` derives its own origin-gated `homeGeo` from this for
-   * the drawn home geography (D1); this prop itself is untouched by origin, and
-   * `CentreOnHomeControl` deliberately keeps reading it directly (see its own O-D5 doc note).
-   */
-  homeCoords: PropTypes.shape({ lat: PropTypes.number, lon: PropTypes.number }),
-  /**
-   * `{id, name, baseName}` of the origin in force, or null at home (D1, plan-to-map-doors-plan.md
-   * §3). The pane passes the shared `WindowFirstBriefingContext`'s live value. Gates the HOME marker, the reach rings,
-   * their labels and the legend's rings toggle onto home-only via the derived `homeGeo`; the ⌂
-   * control stays present and reads raw `homeCoords` regardless (O-D5).
-   */
-  origin: PropTypes.shape({
-    id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
-    name: PropTypes.string,
-    baseName: PropTypes.string,
-  }),
-  /** Opens the settings dialog on the postcode field. */
-  onOpenSettings: PropTypes.func,
-  /**
-   * The caller's persisted Map tab tide mode (map-mobile-sheet-plan.md M4) — threaded here from
-   * `App.jsx`'s `useReaderSettings` through `WindowFirstMapPane`. Not read by this component in this phase; M5 is its first consumer.
-   */
-  mapTideMode: PropTypes.oneOf(['auto', 'always', 'off']),
-  /**
-   * The serialised save action for `mapTideMode` — threaded on the same route, forwarded straight
-   * through. Not called by this component in this phase; M5 is its first consumer.
-   */
-  saveTideMode: PropTypes.func,
-  /**
-   * From `utils/locationSheet.buildScoreIndex` over `WindowFirstBriefingContext`'s `scoreRows` —
-   * the selection callout's reason prose and "every window" strip (map-tab-v2-plan.md §3 P9).
-   */
-  scoreIndex: PropTypes.object,
-  /**
-   * The BRIEFING slot index (`utils/locationSheet.buildSlotIndex`, over the SAME `briefing.days` the
-   * pane's other indexes read) — `MapCallout` reads only its served `displayVerdict`, as the fallback
-   * behind `scoreIndex`'s for a slot the scores endpoint has no row for (unrated-verdict-plan.md U2,
-   * Codex review of #1140, round 2). Unlike `scoreIndex` it needs no `scoresKnown` gate of its own:
-   * it arrives with the briefing, and the callout still waits on `ratingKnown` before printing.
-   */
-  slotIndex: PropTypes.object,
-  /** Whether the ratings response `scoreIndex` is built from has actually landed — an unfetched
-   * response is not evidence that nothing was rated (the same rule `scoresLoaded` states everywhere
-   * else it is read). It speaks for the SOLAR windows alone; a night's equivalent is derived in the
-   * component (`ratingKnown`), because this flag says nothing about an astro or aurora request. */
-  scoresKnown: PropTypes.bool,
-  /** From `utils/mapCallout.buildRegionGlossIndex` — the callout's reason-prose fallback. */
-  regionGlossIndex: PropTypes.object,
-  /**
-   * From `utils/regionsJump.buildRegionBestIndex` — the Regions jump list's per-window "best score"
-   * join (map-tab-v2-plan.md §3 P11), the served `BriefingRegion.bestRating` keyed by
-   * `date|targetType|regionName`.
-   */
-  regionBestIndex: PropTypes.instanceOf(Map),
-  /**
-   * The window verdict's per-region source (map-landing-plan.md §3 L1) — `date|targetType|
-   * regionName` to that region's served record, from `utils/mapVerdict.buildRegionVerdictIndex`.
-   */
-  regionVerdictIndex: PropTypes.instanceOf(Map),
-  /**
-   * `date|targetType` to the window's served `shapedLeadRegion`, from
-   * `utils/mapVerdict.buildShapedLeadIndex` — read only for a shaped body (sub-regions S5a).
-   */
-  shapedLeadIndex: PropTypes.instanceOf(Map),
-  /**
-   * From `utils/locationSheet.buildTideAlignmentIndex` (bundle rev 2's tide-chip tweak) — whether
-   * this window's water lands on the light per location, read through `lookupForWindow` exactly
-   * like `scoreIndex`.
-   */
-  tideAlignmentIndex: PropTypes.object,
-  /**
-   * From `utils/locationSheet.buildEclipseIndex` (L4) — a location's own lunar eclipse sight per
-   * window, read through `lookupForWindow` exactly like `tideAlignmentIndex` (L7,
-   * `docs/engineering/lunar-eclipse-plan.md` §3 L7).
-   */
-  eclipseIndex: PropTypes.object,
-  /**
-   * The served {@code briefing.bigSeas}: one summary per qualifying day, absent when none does
-   * (big-seas plan F1). Read by {@code BigSeasLine} and the week menu's big-seas wave via {@code buildMapEvents}.
-   */
-  bigSeas: PropTypes.arrayOf(PropTypes.object),
-  /**
-   * The served {@code briefing.hotTopics}: what the topic chips and rings are made of
-   * (hot-topics-by-day-plan M1). Absent when none is served.
-   */
-  hotTopics: PropTypes.arrayOf(PropTypes.object),
-  /**
-   * The per-user HOME reach map (`{driveMinutes, distanceMiles}`). Originally read ONLY for the
-   * callout's straight-line miles fact; since D1 (plan-to-map-doors-plan.md) also the tab's home
-   * source for `driveMinutesFor`'s minutes, the Regions jump list and `mapReachMeasured` — see this
-   * component's own prop-block comment above `function MapView` for why it stays a separate map
-   * from `heat.driveOverrideById` rather than being folded into it.
-   */
-  reachById: PropTypes.instanceOf(Map),
-   /**
-   * A STRUCTURED landing payload (D2, `plan-to-map-doors-plan.md` §3 D2 task 1) — forwarded by
-   * `WindowFirstMapPane` whenever `handoff` names a `source`. Applied by ONE nonce-keyed effect. Two sources ride it:
-   *
-   * <ul>
-   *   <li>`{source: 'plan', eventType, date, region, minRating, limitMinutes, locationName, nonce}`
-   *       — a DOOR onto the map view. Applies the lens, the scope and the camera; a named-spot or subject lens it
-   *       applies is stated by the lens note above the map frame, which also lifts it.</li>
-   *   <li>`{source: 'map', eventType, date, locationName, nonce}` — a door pressed while the map is
-   *       already on screen (the aurora banner). Moves the window and the selection and
-   *       nothing else: no lens, no scope, no camera reframe, no landing strip. ⚠️ It shares this
-   *       channel deliberately — see the effect's own ⚠️ for the auto-selection race that made the
-   *       hatch's per-field props the wrong home for it.</li>
-   * </ul>
-   */
-  planHandoff: PropTypes.shape({
-    source: PropTypes.string,
-    eventType: PropTypes.string,
-    date: PropTypes.string,
-    region: PropTypes.string,
-    minRating: PropTypes.number,
-    limitMinutes: PropTypes.number,
-    locationName: PropTypes.string,
-    /** `'home-and-place'` on a window door only: frame home and `locationName` together instead of flying to it. */
-    frame: PropTypes.oneOf(['home-and-place']),
-    // Overlay convergence C1 - each ABSENT unless the door asked; see the planHandoff effects.
-    // (The payload: source, eventType, date, region, minRating, limitMinutes, locationName, night,
-    // focusNames, focusPoints, filterAction, darkSky, title, caption, nonce.)
-    /** A night to select ({kind, date}); applied once its row exists. */
-    night: PropTypes.shape({ kind: PropTypes.oneOf(['aurora', 'astro']), date: PropTypes.string }),
-    /** A temporary, named spot-set lens (the breadcrumb says so; `clear` removes it). */
-    focusNames: PropTypes.arrayOf(PropTypes.string),
-    /** A warning's places picked out on arrival (the warning lens, weather-warnings-plan.md section 16.6): ABSENT unless a warning door sent it. */
-    warnFilter: PropTypes.shape({
-      warningId: PropTypes.string.isRequired,
-      regionId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
-    }),
-    /** Pins to fit the camera to. */
-    focusPoints: PropTypes.arrayOf(PropTypes.arrayOf(PropTypes.number)),
-    /** A hot-topic type to select once its chip is on the landed window (a Coming up weather chip's door). */
-    topicType: PropTypes.string,
-    /** The subject filter and dark-sky toggle the door switches on (promoted from the legacy props). */
-    filterAction: PropTypes.string,
-    darkSky: PropTypes.bool,
-    /** The breadcrumb's headline, printed `title · caption`. */
-    title: PropTypes.string,
-    caption: PropTypes.string,
-    nonce: PropTypes.number,
-  }),
-  /**
-   * A place or region picked in Find on this tab (find-and-favourites-plan.md F1), applied once per `nonce`
-   * while the pane is on screen — see the effect beside the `askWindow` one. Its own channel, not `planHandoff`.
-   */
-  findPick: PropTypes.shape({
-    kind: PropTypes.oneOf(['location', 'region', 'area']).isRequired,
-    id: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
-    /** An area pick's member location ids, resolved to the lens's names against the map's own roster. */
-    ids: PropTypes.arrayOf(PropTypes.number),
-    name: PropTypes.string.isRequired,
-    nonce: PropTypes.number.isRequired,
-  }),
-  /** Whether Find is open: the map closes its menus while it is (they are not dialogs). */
-  findOpen: PropTypes.bool,
-  /** The Plan's window cards by {@code windowKey}: the source of the Best bet reason and the List (G1). */
-  windowCardsByKey: PropTypes.instanceOf(Map),
-  /** The reader's base light (home, or the away origin's) and whether it is loading; null on the standalone map. */
-  baseLight: PropTypes.shape({ light: PropTypes.object, pending: PropTypes.bool }),
-  /** The shell's List door; withheld, the Map draws no List control. */
-  onOpenList: PropTypes.func,
-  /**
-   * Ask PhotoCast's picks (F3) — see the six-prop note above `MapView`. {@code rating}/{@code verdict}
-   * are the PICK'S window's, joined by `utils/askModel.buildPickCards`.
-   */
-  askPicks: PropTypes.arrayOf(PropTypes.shape({
-    rank: PropTypes.number.isRequired,
-    locationId: PropTypes.number,
-    name: PropTypes.string.isRequired,
-    date: PropTypes.string,
-    eventType: PropTypes.string,
-    shortWindow: PropTypes.string,
-    rating: PropTypes.number,
-    verdict: PropTypes.string,
-    label: PropTypes.string,
-  })),
-  askSelectedRank: PropTypes.number,
-  onSelectAskPick: PropTypes.func,
-  askWindow: PropTypes.shape({
-    date: PropTypes.string.isRequired,
-    eventType: PropTypes.string.isRequired,
-    nonce: PropTypes.number.isRequired,
-    callout: PropTypes.bool,
-    locationId: PropTypes.number,
-  }),
-  askAnswerId: PropTypes.number,
-  onAskContext: PropTypes.func,
-  askOffered: PropTypes.bool,
-  /** The Map's tide curve and per-location tide match are Pro (tide-pro-gate-plan.md): true for LITE. */
-  tideLocked: PropTypes.bool,
-  driveLocked: PropTypes.bool,
-  /**
-   * The Plan bar's shared reach lens (`hooks/useReachLens.js`'s return value), handed down by the pane
-   * (reach-scoped-card-plan R3): the Map's drive tier IS this one. Absent (a standalone mount), the Map keeps a
-   * local tier pinned to Any.
-   */
-  reachLens: PropTypes.shape({
-    tier: PropTypes.shape({ id: PropTypes.string, limitMinutes: PropTypes.number }),
-    selectTier: PropTypes.func,
-  }),
-  /** The provider's reader-level "are this origin's drives measured" answer; absent, derived from the reach map. */
-  reachMeasured: PropTypes.bool,
-  /**
-   * The active drive tier's served per-region verdicts (`mapVerdict.buildReachVerdictIndex` plus `tierMinutes`), or
-   * null when the pill is not reach-scoped (Any, Lite, unmeasured, version mismatch, a shaped body).
-   */
-  reachScope: PropTypes.shape({
-    tierMinutes: PropTypes.number.isRequired,
-    index: PropTypes.instanceOf(Map).isRequired,
-    windowKeys: PropTypes.instanceOf(Set).isRequired,
-  }),
-  askPhase: PropTypes.oneOf(['empty', 'busy', 'answer', 'plan', 'cant', 'error']),
-  panelShown: PropTypes.bool,
-  /**
-   * The reader's own outcome ratings (`hooks/useOutcomeRatings.js`'s return value) — handed to the
-   * callout's rating block (outcome-rating-plan.md §2 #5). Null when none are offered (a rewind). One memoised object from the pane, so the memo'd `MapView`
-   * re-renders when a rating, a save or a read changes it and not otherwise.
-   */
-  outcomeRatings: PropTypes.shape({
-    loaded: PropTypes.bool,
-    /** True after the newest read settled FAILED (the counts and badge go silent; the block stays usable). */
-    readFailed: PropTypes.bool,
-    covers: PropTypes.func,
-    /** Whether the server was asked about a date (range-based for every role) — what a count/badge needs. */
-    wasRead: PropTypes.func,
-    mine: PropTypes.instanceOf(Map),
-    saving: PropTypes.instanceOf(Set),
-    saveError: PropTypes.instanceOf(Set),
-    rate: PropTypes.func,
-    clearSaveError: PropTypes.func,
-  }),
-  /**
-   * The reader's rated-location count per PAST window, EV row id to count ({@code utils/
-   * outcomeRatingJoin.ratedCountByWindow}, built in the pane; outcome-rating-plan.md §2 #6, O4b).
-   * An id absent from it is UNKNOWN (not yet read, a failed read, a rewind) and prints nothing; 0
-   * prints {@code Not rated}. Forwarded to the window control and the phone peek sheet.
-   */
-  ratedCounts: PropTypes.instanceOf(Map),
-  /** One more stored past day can be fetched (outcome-rating-plan.md §2 #2); false under a rewind and at T-4. */
-  canLoadOlder: PropTypes.bool,
-  /** The day {@code canLoadOlder} would fetch, YYYY-MM-DD. */
-  olderDayDate: PropTypes.string,
-  /** The most recently loaded older day when it returned no rows, YYYY-MM-DD, else null. */
-  emptyOlderDayDate: PropTypes.string,
-  /** The older day being fetched now, YYYY-MM-DD, or null. */
-  olderDayLoading: PropTypes.string,
-  /** {@code (date) => void}: fetches that older day (`useForecasts.loadOlderDay`). */
-  onLoadOlderDay: PropTypes.func,
-};
+MapView.propTypes = mapViewPropTypes;
 
 export default React.memo(MapView);

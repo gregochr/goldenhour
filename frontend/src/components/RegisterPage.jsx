@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useAuth } from '../context/AuthContext.jsx';
-import { register, resendVerification, verifyEmail, setPasswordForNewUser } from '../api/authApi.js';
-import TurnstileWidget from './TurnstileWidget.jsx';
+import { resendVerification, verifyEmail, setPasswordForNewUser } from '../api/authApi.js';
 import AuthShell from './auth/AuthShell.jsx';
 import AuthHeading from './auth/AuthHeading.jsx';
 import PasswordInput from './auth/PasswordInput.jsx';
@@ -16,8 +15,9 @@ import { pickerApplies, SAVE_FAILED } from '../utils/subRegionCopy.js';
 import { apiErrorMessage } from '../utils/apiError.js';
 import { BUSY_BUTTON, BUSY_BUTTON_SECONDARY } from '../utils/busyButton.js';
 import { STEPS, SUB_REGIONS_KICKER } from '../utils/registerSteps.js';
-import useTurnstileSlot from '../hooks/useTurnstileSlot.js';
+import useRegisterForm from '../hooks/useRegisterForm.js';
 import useWaitlistForm from '../hooks/useWaitlistForm.js';
+import RegisterForm from './register/RegisterForm.jsx';
 import WaitlistStep from './register/WaitlistStep.jsx';
 /** How long registration waits for the sub-region read before carrying on to the Welcome without the step. */
 const SUB_REGION_READ_MS = 4000;
@@ -48,12 +48,14 @@ function readSubRegionsWithin(ms) {
 export default function RegisterPage({ verifyToken = null, inviteToken = null, onBackToLogin }) {
   const { completeRegistration, finishRegistration, suppressPostcodePrompt } = useAuth();
   const [step, setStep] = useState(verifyToken ? STEPS.VERIFY : STEPS.REGISTER);
-  const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const waitlist = useWaitlistForm({
     error, loading, setStep, setError, setLoading,
+  });
+  const form = useRegisterForm({
+    email, error, loading, inviteToken, setStep, setError, setLoading, openWaitlist: waitlist.open,
   });
   // The ROTATED setup token returned by verify, not the emailed link and not the user id, identifies the
   // account when the password is set. React state only: never storage, never the URL.
@@ -69,13 +71,6 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
   const [confirmPassword, setConfirmPassword] = useState('');
   const [resendCooldown, setResendCooldown] = useState(0);
   const [resending, setResending] = useState(false);
-  // Marketing consent is an active opt-in (UK PECR/GDPR): unticked until the reader ticks it.
-  const [marketingOptIn, setMarketingOptIn] = useState(false);
-  const [termsAccepted, setTermsAccepted] = useState(false);
-  // The Turnstile script can fail to load (blocked, or the domain is not whitelisted). Unlike sign-in,
-  // registration has NO server-side fallback (login-registration plan §4 #1): the form says so and
-  // the submit cannot send (`disabled`, or held after a refusal).
-  const turnstile = useTurnstileSlot();
   // The SUB_REGIONS step: the GET's answer, the ids chosen so far (client state; nothing is saved until
   // Continue), and whether the reader has edited them, which stops a returning Back from re-suggesting.
   const [subState, setSubState] = useState(null);
@@ -119,44 +114,6 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
     }
   }, [verifyToken, handleVerify]);
 
-  const usernamePattern = /^[a-zA-Z0-9_-]{3,30}$/;
-  const usernameValid = usernamePattern.test(username);
-  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  const emailValid = emailPattern.test(email);
-
-  async function handleRegister(event) {
-    event.preventDefault();
-    // A held button (see `registerHeld`) still submits: refused here, so the server's reason stays on screen.
-    if (registerHeld) return;
-    if (!emailValid) {
-      setError('Please enter a valid email address.');
-      return;
-    }
-    if (!usernameValid) {
-      setError('Username must be 3-30 characters: letters, numbers, hyphens, or underscores.');
-      return;
-    }
-    if (!turnstile.token) {
-      setError('Please complete the verification challenge.');
-      return;
-    }
-    setError('');
-    setLoading(true);
-    try {
-      await register(username, email, turnstile.token, marketingOptIn, termsAccepted, inviteToken);
-      setStep(STEPS.CHECK_EMAIL);
-    } catch (err) {
-      if (err?.response?.status === 403) {
-        waitlist.open(email);
-      } else {
-        setError(err?.response?.data?.error ?? 'Registration failed. Please try again.');
-        turnstile.reset();
-      }
-    } finally {
-      setLoading(false);
-    }
-  }
-
   async function handleResend() {
     // One request per press: the cooldown only starts once the server has answered.
     if (resending || resendCooldown > 0) return;
@@ -186,10 +143,6 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
     { label: 'Passwords match', ok: confirmPassword.length > 0 && password === confirmPassword },
   ];
   const allPassed = checks.every((c) => c.ok);
-  // A button the reader has just pressed is never made `disabled` under them (utils/busyButton.js): it is held with
-  // `aria-disabled` while its request is out, and after a refusal while the fresh challenge is still being solved.
-  const registerHeld = loading || (!!error && !turnstile.token);
-
   async function handleSetPassword(event) {
     event.preventDefault();
     if (loading || !allPassed) return;
@@ -267,143 +220,14 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
     <AuthShell wide={step === STEPS.SUB_REGIONS}>
         {/* REGISTER step */}
         {step === STEPS.REGISTER && (
-          <form onSubmit={handleRegister} className="card flex flex-col gap-4" data-testid="register-form">
-            <AuthHeading>Create an account</AuthHeading>
-
-            <div>
-              <label className="block text-xs text-ink-2 mb-1" htmlFor="reg-email">Email</label>
-              <input
-                id="reg-email"
-                type="email"
-                data-testid="reg-email"
-                autoComplete="email"
-                aria-describedby="reg-email-hint"
-                className={`field ${email.length > 0 && !emailValid ? 'field-error' : ''}`}
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                readOnly={loading}
-                required
-              />
-              <p
-                id="reg-email-hint"
-                className={`text-xs mt-1 ${email.length > 0 && !emailValid ? 'text-danger' : 'text-ink-2'}`}
-              >
-                {email.length > 0 && !emailValid
-                  ? 'Please enter a valid email address'
-                  : "We'll send a link to confirm it."}
-              </p>
-            </div>
-
-            <div>
-              <label className="block text-xs text-ink-2 mb-1" htmlFor="reg-username">Username</label>
-              <input
-                id="reg-username"
-                type="text"
-                data-testid="reg-username"
-                autoComplete="username"
-                aria-describedby="reg-username-hint"
-                className={`field ${username.length > 0 && !usernameValid ? 'field-error' : ''}`}
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                readOnly={loading}
-                required
-              />
-              <p
-                id="reg-username-hint"
-                className={`text-xs mt-1 ${username.length > 0 && !usernameValid ? 'text-danger' : 'text-ink-2'}`}
-              >
-                3–30 letters, numbers, - or _
-              </p>
-            </div>
-
-            <label className="flex items-start gap-2 cursor-pointer text-xs text-ink-2">
-              <input
-                type="checkbox"
-                data-testid="reg-terms-accepted"
-                checked={termsAccepted}
-                onChange={(e) => { if (!loading) setTermsAccepted(e.target.checked); }}
-                aria-disabled={loading || undefined}
-                className="mt-0.5 accent-on aria-disabled:opacity-40"
-              />
-              {/* All three `{' '}`s in this span are LOAD-BEARING in a browser: the text and both
-                  links are plain inline content, so removing any one glues two words in the
-                  checkbox's accessible name ("…Conditions andPrivacy Policy") — measured for one
-                  on 2026-09-11 and for all three on 2026-09-14, confirmed against Chromium's
-                  native accessibility tree. */}
-              <span>
-                I agree to the{' '}
-                <a href="https://photocast.online/terms.html" target="_blank" rel="noopener noreferrer" className="text-on underline underline-offset-2 hover:decoration-2">
-                  Terms &amp; Conditions
-                </a>{' '}
-                and{' '}
-                <a href="https://photocast.online/privacy.html" target="_blank" rel="noopener noreferrer" className="text-on underline underline-offset-2 hover:decoration-2">
-                  Privacy Policy
-                </a>
-              </span>
-            </label>
-
-            <label className="flex items-start gap-2 cursor-pointer text-xs text-ink-2">
-              <input
-                type="checkbox"
-                data-testid="reg-marketing-opt-in"
-                checked={marketingOptIn}
-                onChange={(e) => { if (!loading) setMarketingOptIn(e.target.checked); }}
-                aria-disabled={loading || undefined}
-                className="mt-0.5 accent-on aria-disabled:opacity-40"
-              />
-              <span>Send me occasional emails about new features and photography tips</span>
-            </label>
-
-            {!turnstile.loadFailed && (
-              <TurnstileWidget
-                key={`reg-${turnstile.resetKey}`}
-                onVerify={(token) => turnstile.setToken(token)}
-                onExpire={() => turnstile.setToken('')}
-                onLoadFail={() => turnstile.setLoadFailed(true)}
-              />
-            )}
-            {turnstile.loadFailed && (
-              <p className="text-xs text-ink-2" role="status" data-testid="turnstile-unavailable">
-                Security check couldn&apos;t load. Try another browser, or turn off your ad-blocker for this page.
-              </p>
-            )}
-
-            {error && (
-              <p className="text-xs text-danger" role="alert" data-testid="reg-error">{error}</p>
-            )}
-
-            <button
-              type="submit"
-              data-testid="reg-submit"
-              className={`btn-primary ${BUSY_BUTTON}`}
-              disabled={!termsAccepted || (!registerHeld && !turnstile.token)}
-              aria-disabled={registerHeld || undefined}
-              aria-describedby={termsAccepted ? undefined : 'reg-terms-hint'}
-            >
-              {loading ? 'Creating account…' : 'Create account'}
-            </button>
-            {!termsAccepted && (
-              <p
-                id="reg-terms-hint"
-                className="text-xs text-ink-2 text-center -mt-2"
-                data-testid="reg-terms-hint"
-              >
-                Agree to the terms to continue
-              </p>
-            )}
-
-            <div className="text-center">
-              <button
-                type="button"
-                className="text-xs text-ink-2 hover:text-ink"
-                onClick={onBackToLogin}
-                data-testid="reg-back-to-login"
-              >
-                Already have an account? Sign in
-              </button>
-            </div>
-
-          </form>
+          <RegisterForm
+            form={form}
+            email={email}
+            setEmail={setEmail}
+            error={error}
+            loading={loading}
+            onBackToLogin={onBackToLogin}
+          />
         )}
 
         {/* CHECK_EMAIL step */}
