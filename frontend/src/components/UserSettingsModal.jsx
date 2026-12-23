@@ -1,5 +1,5 @@
 import {
-  useState, useEffect, useLayoutEffect, useCallback, useRef, useId,
+  useState, useEffect, useCallback, useRef, useId,
 } from 'react';
 import PropTypes from 'prop-types';
 import Modal from './shared/Modal';
@@ -19,17 +19,15 @@ import useGeolocationPostcode from '../hooks/useGeolocationPostcode.js';
 import useHomeWrites from '../hooks/useHomeWrites.js';
 import { useGuide } from '../context/GuideContext.jsx';
 import { GuideWhy } from './guide/GuideLink.jsx';
-import CloseButton from './shared/CloseButton.jsx';
+import ProfileSection from './settings/ProfileSection.jsx';
+import SettingsHeader from './settings/SettingsHeader.jsx';
+import { RefreshResult, RefreshSpinner } from './settings/RefreshViews.jsx';
+import useFocusLanding from '../hooks/useFocusLanding.js';
+import { LANDING_TARGET, isFocusOrphaned } from '../utils/settingsLanding.js';
 import AppearanceSetting from './AppearanceSetting.jsx';
 
 /** The keys that move a range slider. Releasing any other (Tab, Escape, a modifier) is not a choice. */
 const SLIDER_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']);
-
-const ROLE_LABELS = {
-  ADMIN: { text: 'Admin', cls: 'bg-danger/15 border-danger/50 text-danger-2' },
-  PRO_USER: { text: 'Pro', cls: 'bg-caution/15 border-caution/50 text-caution' },
-  LITE_USER: { text: 'Lite', cls: 'bg-tide/15 border-tide/50 text-tide-light' },
-};
 
 /**
  * Settings modal — user profile, home postcode, and drive time management.
@@ -49,37 +47,6 @@ const DELETE_REFUSAL_FALLBACKS = {
 
 /** Anything else the delete can fail with — a 400, a 5xx, a lost connection. */
 const DELETE_FAILED = 'Couldn’t delete your account. Try again.';
-
-/**
- * The lines this dialog moves focus ONTO — the new home, the refresh's status line, its "last
- * calculated" line, its error. They are text, not controls: `tabIndex={-1}` keeps them out of the
- * Tab order, and an indicator is drawn only for a keyboard landing, in the gold the dialog's
- * buttons use.
- *
- * <p>⚠️ An OUTLINE, not the buttons' `ring`, for two measured reasons. Forced-colours mode (Windows
- * High Contrast) removes every `box-shadow`, and a ring IS one, so the landing showed no focus there
- * at all; the mode keeps an outline and repaints it in a system colour. And a ring with its 2px
- * offset stood 4px proud of the line — exactly the `mt-1` between "Last calculated" and the Refresh
- * button above it, so it sat ON the button's edge. The outline stands 2px proud, and the
- * `-mx-1 px-1` pair gives the text room inside it without moving the text.
- *
- * <p>⚠️ Text landings only. Two landings are buttons — "Back to settings" (`.btn-secondary`) and
- * Refresh (`.btn-primary`) — and take their class's own focus treatment instead: the ring, and the
- * transparent outline forced colours repaints, both on `focus-visible:` (index.css, the `.btn*`
- * rules). A fix to that belongs in those classes, not here.
- */
-const LANDING_TARGET = '-mx-1 px-1 rounded-sm focus-visible:outline-2 focus-visible:outline-focus';
-
-/**
- * Whether focus has been ORPHANED — `<body>`, the document, nothing, or this dialog's own root —
- * rather than the reader having moved on to a control. The one rule both focus restorers in this
- * dialog share: neither may take focus back from a reader who chose where they are.
- */
-function isFocusOrphaned(dialog) {
-  const focused = document.activeElement;
-  return !focused || focused === document.body
-    || focused === document.documentElement || focused === dialog;
-}
 
 export default function UserSettingsModal({
   onClose, onDriveTimesRefreshed, startSettingsRead, onHomeSaved, onDriveTimesRecalculated,
@@ -166,33 +133,8 @@ export default function UserSettingsModal({
   const deleteSentenceId = useId();
   const deleteErrorId = useId();
 
-  // ── Where focus goes when a step of this dialog removes the control the reader pressed ─────────
-  //
-  // Five of this dialog's steps take the focused control away: a save that lands removes its own
-  // Save button with the lookup result it sat in; the drive-time refresh swaps the whole body for a
-  // spinner, then the spinner for a result — or, when it fails, back for the body; and "Back to
-  // settings" swaps the result for the body. Each left focus on `<body>` INSIDE an open dialog — the
-  // next Tab walked the page behind the backdrop, and a screen reader lost its place. So each such
-  // step names where the reader lands instead, and the effect below moves them there once the new
-  // content is in the DOM.
-  //
-  // ⚠️ Only when focus has actually been orphaned — `<body>`, the document, or this dialog's own
-  // root — never when the reader has moved on: a Tab to the radius slider while a save is still in
-  // flight is a choice, and the save landing must not take it back. That is `Modal`'s rule for a
-  // dialog that stays open — "a reader who Tabbed out into the page while the top layer was up has
-  // chosen where they are" — widened to the document, where `Modal` records a lost focus measured
-  // landing, and to this dialog's root, where its opening frame or a press on blank space leaves a
-  // reader: a container, not a place to work from. It is deliberately NOT `useDialogFocus`'s close
-  // rule, which also pulls a reader back from outside a layer still claiming modality. That rule is
-  // for a dialog being destroyed; here the layer claiming modality is this dialog, still open.
-  //
-  // A list, not one target, because a target can be absent from the content it expects (no
-  // "last calculated" line without a timestamp) or refuse the focus; the dialog's own root is the
-  // last resort, which is where an open would have put them.
-  const [focusRequest, setFocusRequest] = useState(null);
-  // The first element of whichever of the three views is showing — the settings body, the spinner,
-  // the result — so the effect can find the dialog root without `Modal` handing out its ref.
-  const viewRef = useRef(null);
+  // Where focus goes when a step of this dialog removes the control the reader pressed.
+  const { viewRef, setFocusRequest } = useFocusLanding();
   const homeLineRef = useRef(null);
   const refreshBtnRef = useRef(null);
   const refreshStatusRef = useRef(null);
@@ -201,24 +143,6 @@ export default function UserSettingsModal({
   const refreshErrorRef = useRef(null);
   const refreshResultId = useId();
   const refreshErrorId = useId();
-  // Layout, not passive: the removal and the landing then happen in one task, so there is no frame
-  // in which a keypress reaches `<body>`. Pinned by "lands the reader in the same commit that
-  // removes the Save button": the page's own layout effect in that commit runs after this one and
-  // already sees the landing, which a passive effect here would not yet have made.
-  useLayoutEffect(() => {
-    if (!focusRequest) return;
-    const dialog = viewRef.current?.closest('[role="dialog"]') ?? null;
-    if (!isFocusOrphaned(dialog)) return;
-    for (const ref of focusRequest) {
-      const el = ref.current;
-      if (!el) continue;
-      el.focus();
-      // Confirmed, not assumed: `focus()` is a silent no-op on a disabled control.
-      if (document.activeElement === el) return;
-    }
-    dialog?.focus();
-  }, [focusRequest]);
-
   const fetchSettings = useCallback(async () => {
     // Numbered by the page as it is ASKED, so an answer that lands after a newer one — this
     // dialog closed before it answered, then reopened and saved in — is dropped there.
@@ -427,7 +351,7 @@ export default function UserSettingsModal({
    * Recalculates the drive times, through three views of this one dialog: the settings body, a
    * spinner while the calculation runs, then the result — or the body again, with the error.
    *
-   * <p>Each view replaces the last whole, so each carries its own landing (see `focusRequest`): the
+   * <p>Each view replaces the last whole, so each carries its own landing (see `useFocusLanding`): the
    * spinner's status line, so the wait is announced rather than silent; the result's "Back to
    * settings", described by the count it reports; on a failure the Refresh button again, described
    * by the error, so a retry is one press away; and the error line itself should that button be
@@ -556,7 +480,6 @@ export default function UserSettingsModal({
   // A location request's own failure replaces the typed lookup's line; the two never show together.
   const shownError = locateError || lookupError;
 
-  const roleBadge = settings?.role ? ROLE_LABELS[settings.role] : null;
   const hasHome = settings?.homePostcode != null;
   const isPro = settings?.role === 'ADMIN' || settings?.role === 'PRO_USER';
 
@@ -573,9 +496,11 @@ export default function UserSettingsModal({
   // spinner's focused status `<p>` survived as the result's `<p>` — still focused, its `tabindex`
   // stripped. jsdom leaves focus there; the browsers do not (measured: removing `tabindex` from a
   // focused element sends focus to `<body>` at once in Chromium, within a few frames in WebKit and
-  // Firefox), so the reader was on `<body>` again while `focusRequest`'s effect, having seen focus
+  // Firefox), so the reader was on `<body>` again while the landing effect, having seen focus
   // still on the reused node, stood down. The keys make every view change a replacement, which is
   // what the landings assume.
+  // The three views' first elements are different components, so React replaces them without the keys
+  // too. The keys keep that true if one wrapper is ever shared between them.
 
   // Blocking spinner during drive time refresh. Its status line is the one thing in it that can
   // hold focus, and it is where the reader lands — see `handleRefresh`.
@@ -586,18 +511,7 @@ export default function UserSettingsModal({
         restoreFocusFallback={restoreFocusFallback}
         data-testid="settings-modal"
       >
-        <div key="refresh-spinner" ref={viewRef} className="flex flex-col items-center gap-3 py-6">
-          <div className="w-8 h-8 border-2 border-on border-t-transparent rounded-full animate-spin" />
-          <p
-            ref={refreshStatusRef}
-            tabIndex={-1}
-            className={`text-sm text-ink ${LANDING_TARGET}`}
-            data-testid="settings-refresh-status"
-          >
-            Calculating drive times…
-          </p>
-          <p className="text-xs text-ink-3">Please wait — this takes a few seconds</p>
-        </div>
+        <RefreshSpinner key="refresh-spinner" viewRef={viewRef} statusRef={refreshStatusRef} />
       </Modal>
     );
   }
@@ -612,23 +526,14 @@ export default function UserSettingsModal({
         restoreFocusFallback={restoreFocusFallback}
         data-testid="settings-modal"
       >
-        <div key="refresh-result" ref={viewRef} className="flex flex-col items-center gap-3 py-6">
-          <span className="text-3xl">&#x2705;</span>
-          <p id={refreshResultId} className="text-sm text-ink">
-            Done — {refreshResult.locationsUpdated} locations updated
-          </p>
-          {/* Where the reader lands, and it carries the count as its description — so landing on
-              it says what happened, and one press goes back. */}
-          <button
-            ref={refreshDismissRef}
-            className="btn-secondary text-xs mt-2"
-            onClick={dismissRefreshResult}
-            aria-describedby={refreshResultId}
-            data-testid="settings-refresh-dismiss"
-          >
-            Back to settings
-          </button>
-        </div>
+        <RefreshResult
+          key="refresh-result"
+          viewRef={viewRef}
+          dismissRef={refreshDismissRef}
+          resultId={refreshResultId}
+          locationsUpdated={refreshResult.locationsUpdated}
+          onDismiss={dismissRefreshResult}
+        />
       </Modal>
     );
   }
@@ -647,20 +552,7 @@ export default function UserSettingsModal({
       ) : settings ? (
         <div className="flex flex-col gap-5">
           {/* Profile */}
-          <section>
-            <h3 className="text-xs font-semibold text-ink-3 mb-2">Profile</h3>
-            <div className="flex flex-col gap-1 text-sm">
-              <div className="flex items-center gap-2">
-                <span className="text-ink">{settings.username}</span>
-                {roleBadge && (
-                  <span className={`text-xs px-2 py-0.5 rounded-full border ${roleBadge.cls}`} data-testid="settings-role-badge">
-                    {roleBadge.text}
-                  </span>
-                )}
-              </div>
-              {settings.email && <span className="text-ink-2">{settings.email}</span>}
-            </div>
-          </section>
+          <ProfileSection settings={settings} />
 
           {/* Home location — deliberately ungated.
 
@@ -1083,19 +975,13 @@ export default function UserSettingsModal({
       restoreFocusFallback={restoreFocusFallback}
       data-testid="settings-modal"
     >
-      <div key="settings" ref={viewRef} className={`flex items-center justify-between${isMobile ? ' shrink-0' : ''}`}>
-        <h2 className="text-lg font-semibold text-ink">Settings</h2>
-        <button
-          type="button"
-          onClick={() => openGuide('settings')}
-          className="ml-auto mr-3 w-6 h-6 rounded-full border border-edge text-ink-3 hover:text-ink text-sm tabular-nums leading-none"
-          aria-label="Guide for Settings"
-          data-testid="settings-guide"
-        >
-          ?
-        </button>
-        <CloseButton label="Close Settings" testId="settings-close" onClick={closeUnlessDeleting} />
-      </div>
+      <SettingsHeader
+        key="settings"
+        viewRef={viewRef}
+        isMobile={isMobile}
+        openGuide={openGuide}
+        onClose={closeUnlessDeleting}
+      />
 
       <div
         className={isMobile ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain' : 'contents'}
