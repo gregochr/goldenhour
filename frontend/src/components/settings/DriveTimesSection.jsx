@@ -22,7 +22,7 @@ export default function DriveTimesSection({
   return (
     <section>
       <h3 className="text-xs font-semibold text-ink-3 mb-2">Drive times</h3>
-      <div className={!isPro ? 'opacity-45 pointer-events-none' : undefined}>
+      <div className={isPro ? undefined : 'opacity-45 pointer-events-none'}>
         <button
           ref={refreshBtnRef}
           className="btn-primary text-sm w-full"

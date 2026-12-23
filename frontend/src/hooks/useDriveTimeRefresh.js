@@ -2,7 +2,7 @@ import { useState, useRef, useId } from 'react';
 import { refreshDriveTimes } from '../api/settingsApi';
 import { apiErrorMessage } from '../utils/apiError.js';
 
-const normalise = (pc) => (pc || '').replace(/\s+/g, '').toLowerCase();
+const normalise = (pc) => (pc || '').replaceAll(/\s+/g, '').toLowerCase();
 
 /**
  * The Settings dialog's drive times: which home they are for, the recalculation, and the focus

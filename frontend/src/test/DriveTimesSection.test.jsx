@@ -2,6 +2,7 @@ import { createRef } from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import DriveTimesSection from '../components/settings/DriveTimesSection.jsx';
+import { LANDING_TARGET } from '../utils/settingsLanding.js';
 
 vi.mock('../components/guide/GuideLink.jsx', () => ({
   GuideWhy: ({ section }) => <span data-testid="why">{section}</span>,
@@ -36,6 +37,9 @@ describe('DriveTimesSection', () => {
     const line = screen.getByTestId('settings-drive-calc-time');
     expect(line).toHaveTextContent('Last calculated: 5 min ago');
     expect(drive.driveCalcRef.current).toBe(line);
+    // A place focus is put, never a tab stop, with the outline that shows it got there.
+    expect(line).toHaveAttribute('tabindex', '-1');
+    expect(line).toHaveClass(...LANDING_TARGET.split(' '));
     expect(screen.queryByTestId('settings-refresh-error')).not.toBeInTheDocument();
     expect(screen.queryByTestId('why')).not.toBeInTheDocument();
     fireEvent.click(button());
@@ -78,6 +82,8 @@ describe('DriveTimesSection', () => {
     expect(error).toHaveTextContent('No');
     expect(error).toHaveAttribute('id', 'e');
     expect(drive.refreshErrorRef.current).toBe(error);
+    expect(error).toHaveAttribute('tabindex', '-1');
+    expect(error).toHaveClass(...LANDING_TARGET.split(' '));
     expect(button()).toHaveAttribute('aria-describedby', 'e');
   });
 });

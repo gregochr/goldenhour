@@ -2611,3 +2611,20 @@ describe('UserSettingsModal — what a refused refresh says', () => {
     expect(await screen.findByTestId('settings-refresh-error')).toHaveTextContent(sentence);
   });
 });
+
+describe('UserSettingsModal — the "last calculated" label moves on while the dialog is open', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('counts the minutes without being reopened', async () => {
+    vi.useFakeTimers({ now: Date.parse('2026-04-01T10:00:10Z') });
+    getSettings.mockReset().mockResolvedValue({ ...PRO_SETTINGS, driveTimesCalculatedAt: '2026-04-01T10:00:00Z' });
+    renderModal();
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    const line = screen.getByTestId('settings-drive-calc-time');
+    expect(line).toHaveTextContent('Last calculated: Just now');
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(5 * 60_000); });
+
+    expect(line).toHaveTextContent('Last calculated: 5 min ago');
+  });
+});

@@ -80,7 +80,7 @@ export default function UserSettingsModal({
   const deletion = useAccountDeletion({ setFocusRequest, onSignOut });
   const { deleting } = deletion;
   const homeLineRef = useRef(null);
-  // Drive times. Above the radius and home writes, which both forget which home they are for.
+  // Drive times. Above the radius and the home save, which both forget which home the times are for.
   const drive = useDriveTimeRefresh({
     setFocusRequest, settings, setSettings, onDriveTimesRefreshed, onDriveTimesRecalculated,
   });
