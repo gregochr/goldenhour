@@ -107,7 +107,9 @@ Add the `COPY` line in the same commit as the file (not needed under `guide/`).
 
 **Asset URLs are fingerprinted at image build.** nginx and Cloudflare cache css/js/images for 30
 days under fixed URLs, so a changed file would be masked. A `RUN` step in `Dockerfile` hashes each
-`*.css *.js *.webp *.png` and rewrites its exact quoted reference in the pages to `"file?v=<hash>"`.
+`*.css *.js *.webp *.png *.svg` (and `guide/shots/*.webp`, which the home page also shows) and rewrites its
+exact quoted reference in the pages to `"file?v=<hash>"`. A root page that references an asset in any other
+subfolder needs that folder added to the loop.
 The source HTML keeps plain URLs (local previews are unchanged), and plain paths are still served.
 
 **Caching split.** HTML is served `Cache-Control: no-cache` (revalidated on every visit, a cheap 304), so a
