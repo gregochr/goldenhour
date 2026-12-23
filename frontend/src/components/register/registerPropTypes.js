@@ -1,0 +1,20 @@
+import PropTypes from 'prop-types';
+
+/** What a step is given of {@code useTurnstileSlot}: {@code reset} stays with the hook that sends. */
+export const turnstileSlot = PropTypes.shape({
+  token: PropTypes.string.isRequired,
+  setToken: PropTypes.func.isRequired,
+  resetKey: PropTypes.number.isRequired,
+  loadFailed: PropTypes.bool.isRequired,
+  setLoadFailed: PropTypes.func.isRequired,
+});
+
+/** What the waitlist step is given of {@code useWaitlistForm}: {@code open} stays with the page. */
+export const waitlistForm = PropTypes.shape({
+  email: PropTypes.string.isRequired,
+  setEmail: PropTypes.func.isRequired,
+  submitted: PropTypes.bool.isRequired,
+  turnstile: turnstileSlot.isRequired,
+  held: PropTypes.bool.isRequired,
+  submit: PropTypes.func.isRequired,
+});

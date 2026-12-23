@@ -452,4 +452,25 @@ describe('RegisterPage branches', () => {
       expectHeld('sp-confirm');
     });
   });
+
+  describe('the waitlist step stays mounted through a refusal', () => {
+    it('keeps the same step, field and button, and the field keeps focus', async () => {
+      const widgets = installCapturingTurnstile();
+      AuthApi.register.mockRejectedValue({ response: { status: 403 } });
+      AuthApi.submitWaitlist.mockRejectedValue({ response: { data: { error: 'Not just now.' } } });
+      renderPage();
+      fillForm();
+      answer(widgets, 0, 'reg-token');
+      await sendIntoWaitlist(widgets);
+      const nodes = () => ['waitlist-step', 'waitlist-email', 'waitlist-submit'].map((id) => screen.getByTestId(id));
+      const before = nodes();
+      before[1].focus();
+
+      fireEvent.submit(before[1].closest('form'));
+      expect(await screen.findByTestId('waitlist-error')).toHaveTextContent('Not just now.');
+
+      nodes().forEach((node, i) => expect(node).toBe(before[i]));
+      expect(before[1]).toHaveFocus();
+    });
+  });
 });

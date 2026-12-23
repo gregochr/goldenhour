@@ -2914,6 +2914,11 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    */
   const dockPickOn = !isMobile && placeSlot?.dockShown === true && (mapScreen == null || mapScreen.open)
     && panelShown;
+  // Declared above the Ask effects and the no-places return, which read them on a map with no places yet. The Ask
+  // button and body of the phone's sheet are derived from `askRowOn` further down.
+  const askRowOn = isMobile && askOffered;
+  /** A pick may OPEN its place: the phone's chips (`askRowOn`) and, beside Ask's dock, the laptop's cards and markers. */
+  const askMayOpenPlace = askRowOn || dockPickOn;
   const headerCard = activeMapEvent?.kind === EVENT_KIND.SOLAR && !activeMapEvent.past && activeMapEvent.served !== false
     ? (windowCardsByKey?.get(windowKey(activeMapEvent.date, activeMapEvent.eventType)) ?? null)
     : null;
@@ -3327,9 +3332,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     appliedAskNonce.current = askWindow.nonce;
     // The async wrapper is this file's own idiom for `react-hooks/set-state-in-effect` (see the
     // handoff effects above): the body still runs synchronously in this tick.
-    // The pick's callout, if this choice asked for one (phone chips only; see the JSDoc). ⚠️ `askRowOn` is
-    // declared further down this component: it is a closure read at run time, after the render that declared
-    // it, not a value read while the effect is defined.
+    // The pick's callout, if this choice asked for one (see the JSDoc).
     const wantsCallout = askWindow.callout && askMayOpenPlace;
     const place = wantsCallout
       ? askPlaceName(askWindow.locationId, askPicks.find((p) => p.rank === askSelectedRank)?.name)
@@ -3907,7 +3910,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   // change with the viewport still must update it, or a later pan could be judged against a stale answer).
   // A LAYOUT effect, on purpose: `HeatBoundsController`'s synchronous refit fires `moveend` from a child's
   // PASSIVE effect in the same commit as a pool change (a scope switch), and layout effects all run before
-  // any passive one, so the report is judged against this commit's pools, never the previous ones.
+  // any passive one, so the report is judged against this commit's pools, never the previous ones. The report
+  // is heard at all only because `BoundsTracker`'s handlers keep one identity, so it stays subscribed.
   useLayoutEffect(() => {
     tidePoolsRef.current = { gatePool: tideGatePool, stripPool: labelSpots };
     tideRenderedSigRef.current = tideBoundsVersion > 0
@@ -4309,9 +4313,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       nonce: askWindow.nonce,
       // A phone chip choice (the one that opens the pick's callout): the chip was on screen to be tapped,
       // so the camera stays where the reader has it — flying would only move a point already on screen.
-      // `MapCallout`'s own one-shot pan keeps it above the place sheet, as for an ordinary chip. The
-      // expression is `askRowOn`'s (declared further down, so not read here).
-      still: askWindow.callout === true && ((isMobile && askOffered) || dockPickOn),
+      // `MapCallout`'s own one-shot pan keeps it above the place sheet, as for an ordinary chip.
+      still: askWindow.callout === true && askMayOpenPlace,
     }
     : null;
 
@@ -5456,9 +5459,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   // `openMapMenu`, D-1's one gate), is another section open, and is an answer SETTLED (Ask's state).
   // "Minimised" is no flag: it is a settled answer with nothing open. The button exists only on a phone,
   // and while Ask is offered.
-  const askRowOn = isMobile && askOffered;
-  /** A pick may OPEN its place: the phone's chips (`askRowOn`) and, beside Ask's dock, the laptop's cards and markers. */
-  const askMayOpenPlace = askRowOn || dockPickOn;
   const askMode = askPeekMode({
     offered: askRowOn,
     expanded: askRowOn && openMapMenu === 'peek:ask',

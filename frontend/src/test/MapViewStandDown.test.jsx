@@ -809,6 +809,21 @@ describe('MapView stand-down — the stood place labels MapLabels names', () => 
     expect(document.activeElement).toBe(screen.getByTestId('wf-map-pane'));
   });
 
+  // The pane takes focus back only when it fell to the body: a reader who has moved on keeps their place.
+  it('leaves focus where the reader has moved it before the dropped chip is looked for', async () => {
+    await renderMap({ heat: heatFor({ rated: [1], bestRating: 4 }), autoEventType: 'SUNSET' });
+    await act(async () => { labelProps.last.onSelect(`Wastwater-${nonce}`); });
+    const close = await screen.findByTestId('map-callout-close');
+    const elsewhere = document.body.appendChild(document.createElement('button'));
+
+    await act(async () => { fireEvent.click(close); });
+    elsewhere.focus();
+    await act(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+
+    expect(document.activeElement).toBe(elsewhere);
+    elsewhere.remove();
+  });
+
   it('a selected place that is NOT stood is still pushed as a chip, as ever', async () => {
     await renderMap({ heat: heatFor({ rated: [1], stood: { 3: 'HIGH_CLOUD' }, bestRating: 4 }), triaged: { 3: 'HIGH_CLOUD' } });
     const name = `Kelso-${nonce}`;

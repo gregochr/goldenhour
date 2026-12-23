@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useAuth } from '../context/AuthContext.jsx';
-import { register, resendVerification, verifyEmail, setPasswordForNewUser, submitWaitlist } from '../api/authApi.js';
+import { register, resendVerification, verifyEmail, setPasswordForNewUser } from '../api/authApi.js';
 import TurnstileWidget from './TurnstileWidget.jsx';
 import AuthShell from './auth/AuthShell.jsx';
 import AuthHeading from './auth/AuthHeading.jsx';
@@ -15,15 +15,10 @@ import { persistSubRegions } from '../utils/subRegionSave.js';
 import { pickerApplies, SAVE_FAILED } from '../utils/subRegionCopy.js';
 import { apiErrorMessage } from '../utils/apiError.js';
 import { BUSY_BUTTON, BUSY_BUTTON_SECONDARY } from '../utils/busyButton.js';
-const STEPS = { REGISTER: 'REGISTER', CHECK_EMAIL: 'CHECK_EMAIL', VERIFY: 'VERIFY', SET_PASSWORD: 'SET_PASSWORD', HOME: 'HOME', SUB_REGIONS: 'SUB_REGIONS', SUCCESS: 'SUCCESS', WAITLIST: 'WAITLIST' };
-
-/**
- * The steps a reader counts through when the sub-region step is shown, in order: the registration form,
- * the emailed link, the password, home, sub-regions, the welcome. The step skips itself (flag off, or a
- * Pro or Admin default role), and when it is shown it is always the fifth of these six, so the kicker is
- * read off this list rather than typed.
- */
-const SUB_REGION_FLOW = ['REGISTER', 'VERIFY_EMAIL', 'SET_PASSWORD', 'HOME', 'SUB_REGIONS', 'WELCOME'];
+import { STEPS, SUB_REGIONS_KICKER } from '../utils/registerSteps.js';
+import useTurnstileSlot from '../hooks/useTurnstileSlot.js';
+import useWaitlistForm from '../hooks/useWaitlistForm.js';
+import WaitlistStep from './register/WaitlistStep.jsx';
 /** How long registration waits for the sub-region read before carrying on to the Welcome without the step. */
 const SUB_REGION_READ_MS = 4000;
 
@@ -37,8 +32,6 @@ function readSubRegionsWithin(ms) {
     );
   });
 }
-
-const SUB_REGIONS_KICKER = `Step ${SUB_REGION_FLOW.indexOf('SUB_REGIONS') + 1} of ${SUB_REGION_FLOW.length}`;
 
 /**
  * Multi-step self-registration component with internal state machine.
@@ -59,6 +52,9 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const waitlist = useWaitlistForm({
+    error, loading, setStep, setError, setLoading,
+  });
   // The ROTATED setup token returned by verify, not the emailed link and not the user id, identifies the
   // account when the password is set. React state only: never storage, never the URL.
   const [setupToken, setSetupToken] = useState(null);
@@ -76,19 +72,10 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
   // Marketing consent is an active opt-in (UK PECR/GDPR): unticked until the reader ticks it.
   const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
-  const [turnstileToken, setTurnstileToken] = useState('');
-  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
-  // The Turnstile script never loaded (blocked, or the domain is not whitelisted). Unlike sign-in,
+  // The Turnstile script can fail to load (blocked, or the domain is not whitelisted). Unlike sign-in,
   // registration has NO server-side fallback (login-registration plan §4 #1): the form says so and
   // the submit cannot send (`disabled`, or held after a refusal).
-  const [turnstileLoadFailed, setTurnstileLoadFailed] = useState(false);
-  const [waitlistEmail, setWaitlistEmail] = useState('');
-  const [waitlistSubmitted, setWaitlistSubmitted] = useState(false);
-  // The waitlist step has its OWN Turnstile: the register step's token is spent by the failed register
-  // call, and the two widgets are never mounted together. Strict like registration: no token, no submit.
-  const [waitlistTurnstileToken, setWaitlistTurnstileToken] = useState('');
-  const [waitlistTurnstileResetKey, setWaitlistTurnstileResetKey] = useState(0);
-  const [waitlistTurnstileLoadFailed, setWaitlistTurnstileLoadFailed] = useState(false);
+  const turnstile = useTurnstileSlot();
   // The SUB_REGIONS step: the GET's answer, the ids chosen so far (client state; nothing is saved until
   // Continue), and whether the reader has edited them, which stops a returning Back from re-suggesting.
   const [subState, setSubState] = useState(null);
@@ -149,24 +136,21 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
       setError('Username must be 3-30 characters: letters, numbers, hyphens, or underscores.');
       return;
     }
-    if (!turnstileToken) {
+    if (!turnstile.token) {
       setError('Please complete the verification challenge.');
       return;
     }
     setError('');
     setLoading(true);
     try {
-      await register(username, email, turnstileToken, marketingOptIn, termsAccepted, inviteToken);
+      await register(username, email, turnstile.token, marketingOptIn, termsAccepted, inviteToken);
       setStep(STEPS.CHECK_EMAIL);
     } catch (err) {
       if (err?.response?.status === 403) {
-        setWaitlistEmail(email);
-        setWaitlistTurnstileToken('');
-        setStep(STEPS.WAITLIST);
+        waitlist.open(email);
       } else {
         setError(err?.response?.data?.error ?? 'Registration failed. Please try again.');
-        setTurnstileToken('');
-        setTurnstileResetKey((k) => k + 1);
+        turnstile.reset();
       }
     } finally {
       setLoading(false);
@@ -204,8 +188,7 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
   const allPassed = checks.every((c) => c.ok);
   // A button the reader has just pressed is never made `disabled` under them (utils/busyButton.js): it is held with
   // `aria-disabled` while its request is out, and after a refusal while the fresh challenge is still being solved.
-  const registerHeld = loading || (!!error && !turnstileToken);
-  const waitlistHeld = loading || (!!error && !waitlistTurnstileToken);
+  const registerHeld = loading || (!!error && !turnstile.token);
 
   async function handleSetPassword(event) {
     event.preventDefault();
@@ -218,23 +201,6 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
       setStep(STEPS.HOME);
     } catch (err) {
       setError(err?.response?.data?.error ?? 'Failed to set password. Please try again.');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function handleWaitlistSubmit(event) {
-    event.preventDefault();
-    if (loading || !waitlistTurnstileToken) return;
-    setError('');
-    setLoading(true);
-    try {
-      await submitWaitlist(waitlistEmail, waitlistTurnstileToken);
-      setWaitlistSubmitted(true);
-    } catch (err) {
-      setError(err?.response?.data?.error ?? 'Something went wrong. Please try again.');
-      setWaitlistTurnstileToken('');
-      setWaitlistTurnstileResetKey((k) => k + 1);
     } finally {
       setLoading(false);
     }
@@ -388,15 +354,15 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
               <span>Send me occasional emails about new features and photography tips</span>
             </label>
 
-            {!turnstileLoadFailed && (
+            {!turnstile.loadFailed && (
               <TurnstileWidget
-                key={`reg-${turnstileResetKey}`}
-                onVerify={(token) => setTurnstileToken(token)}
-                onExpire={() => setTurnstileToken('')}
-                onLoadFail={() => setTurnstileLoadFailed(true)}
+                key={`reg-${turnstile.resetKey}`}
+                onVerify={(token) => turnstile.setToken(token)}
+                onExpire={() => turnstile.setToken('')}
+                onLoadFail={() => turnstile.setLoadFailed(true)}
               />
             )}
-            {turnstileLoadFailed && (
+            {turnstile.loadFailed && (
               <p className="text-xs text-ink-2" role="status" data-testid="turnstile-unavailable">
                 Security check couldn&apos;t load. Try another browser, or turn off your ad-blocker for this page.
               </p>
@@ -410,7 +376,7 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
               type="submit"
               data-testid="reg-submit"
               className={`btn-primary ${BUSY_BUTTON}`}
-              disabled={!termsAccepted || (!registerHeld && !turnstileToken)}
+              disabled={!termsAccepted || (!registerHeld && !turnstile.token)}
               aria-disabled={registerHeld || undefined}
               aria-describedby={termsAccepted ? undefined : 'reg-terms-hint'}
             >
@@ -605,71 +571,7 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
 
         {/* WAITLIST step */}
         {step === STEPS.WAITLIST && (
-          <div className="card flex flex-col gap-4" data-testid="waitlist-step">
-            {!waitlistSubmitted ? (
-              <form onSubmit={handleWaitlistSubmit} className="flex flex-col gap-4">
-                <AuthHeading>Early access is full</AuthHeading>
-                <p className="text-xs text-ink-2">
-                  We&apos;re currently at capacity. Leave your email and we&apos;ll email you an invitation when a
-                  place opens.
-                </p>
-                <div>
-                  <label className="block text-xs text-ink-2 mb-1" htmlFor="waitlist-email">Email</label>
-                  <input
-                    id="waitlist-email"
-                    type="email"
-                    data-testid="waitlist-email"
-                    autoComplete="email"
-                    className="field"
-                    value={waitlistEmail}
-                    onChange={(e) => setWaitlistEmail(e.target.value)}
-                    placeholder="you@example.com"
-                    readOnly={loading}
-                    required
-                  />
-                </div>
-                {!waitlistTurnstileLoadFailed && (
-                  <TurnstileWidget
-                    key={`wait-${waitlistTurnstileResetKey}`}
-                    onVerify={(token) => setWaitlistTurnstileToken(token)}
-                    onExpire={() => setWaitlistTurnstileToken('')}
-                    onLoadFail={() => setWaitlistTurnstileLoadFailed(true)}
-                  />
-                )}
-                {waitlistTurnstileLoadFailed && (
-                  <p className="text-xs text-ink-2" role="status" data-testid="waitlist-turnstile-unavailable">
-                    Security check couldn&apos;t load. Try another browser, or turn off your ad-blocker for this page.
-                  </p>
-                )}
-                {error && (
-                  <p className="text-xs text-danger" role="alert" data-testid="waitlist-error">{error}</p>
-                )}
-                <button
-                  type="submit"
-                  className={`btn-primary ${BUSY_BUTTON}`}
-                  data-testid="waitlist-submit"
-                  disabled={!waitlistHeld && !waitlistTurnstileToken}
-                  aria-disabled={waitlistHeld || undefined}
-                >
-                  {loading ? 'Submitting…' : 'Notify me'}
-                </button>
-              </form>
-            ) : (
-              <>
-                <AuthHeading>You&apos;re on the list</AuthHeading>
-                <p className="text-xs text-ink-2" data-testid="waitlist-success">
-                  We&apos;ll email you an invitation when a place opens.
-                </p>
-              </>
-            )}
-            <button
-              type="button"
-              className="text-xs text-ink-2 hover:text-ink"
-              onClick={onBackToLogin}
-            >
-              Back to sign in
-            </button>
-          </div>
+          <WaitlistStep waitlist={waitlist} error={error} loading={loading} onBackToLogin={onBackToLogin} />
         )}
 
         {/* SUCCESS step */}
