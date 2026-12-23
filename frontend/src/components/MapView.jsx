@@ -452,6 +452,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const [zoom, setZoom] = useState(9);
   // What the tab's status region says about the last toggle — see `components/map/MapStatusAndDoors.jsx`.
   const [topicAnnounce, setTopicAnnounce] = useState('');
+  /** The window row the status region was last cleared for: differs from the active row only in the changing commit. */
+  const clearedForRow = useRef(null);
   // Publishes the chrome-tl group's height on EVERY day (not only big-seas days) - §1.12.
   // The nonce is the label layers' repaint key: it moves when that published height does.
   const [chromeTlRef, chromeTlNonce] = useChromeTlHeight();
@@ -3034,7 +3036,10 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     setWarnFilter((cur) => (cur && cur.warningId === entry.warningId ? { ...cur, pending: false } : cur));
     fitToWarningPlaces(entry.doorNonce);
     if (lensWarning) {
-      setTopicAnnounce(lensStripModel({ warning: lensWarning, regionId: entry.regionId, applies: true }).announcement);
+      const sentence = lensStripModel({ warning: lensWarning, regionId: entry.regionId, applies: true }).announcement;
+      // An entry that stepped the window finishes in the commit whose row-change clear would wipe the sentence.
+      if (clearedForRow.current !== (activeMapEvent?.id ?? null)) pendingTopicAnnounce.current = sentence;
+      else setTopicAnnounce(sentence);
     }
   }
   // The entry: keep the window when the warning applies to it, else step to the first window it applies to (the very
@@ -3939,8 +3944,11 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   // change that ends the selection the auto-clear's sentence (set after) is the one that is spoken -
   // once, and then timed out like any other.
   /* eslint-disable react-hooks/set-state-in-effect -- one-shot reconciliations, each ending the condition that fired it */
-  useEffect(() => { setTopicAnnounce(''); }, [topicRowId]);
-  // A move of the window (the High-water jump, or its expiry): the sentence is parked in `pendingTopicAnnounce` and
+  useEffect(() => {
+    clearedForRow.current = topicRowId;
+    setTopicAnnounce('');
+  }, [topicRowId]);
+  // A move of the window (the High-water jump, its expiry, or a warning's entry step): the sentence is parked in `pendingTopicAnnounce` and
   // spoken here, once, AFTER the row-change clear above has run (declaration order).
   useEffect(() => {
     const pending = pendingTopicAnnounce.current;
