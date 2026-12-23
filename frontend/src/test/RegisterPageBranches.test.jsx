@@ -92,7 +92,11 @@ describe('RegisterPage branches', () => {
       fireEvent.click(screen.getByTestId('reg-submit'));
       expect(await screen.findByTestId('reg-error')).toHaveTextContent('Registration failed. Please try again.');
       // the spent token is gone and a fresh widget was mounted
-      expect(screen.getByTestId('reg-submit')).toBeDisabled();
+      expect(screen.getByTestId('reg-submit')).toHaveAttribute('aria-disabled', 'true');
+      fireEvent.click(screen.getByTestId('reg-submit'));
+      fireEvent.submit(screen.getByTestId('register-form'));
+      expect(AuthApi.register).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId('reg-error')).toHaveTextContent('Registration failed. Please try again.');
       await waitFor(() => expect(widgets.length).toBe(2));
     });
   });
@@ -150,7 +154,7 @@ describe('RegisterPage branches', () => {
       await act(async () => { await Promise.resolve(); });
       expect(AuthApi.resendVerification).toHaveBeenCalledWith('new@example.com');
       expect(screen.getByTestId('resend-button')).toHaveTextContent('Resend in 60s');
-      expect(screen.getByTestId('resend-button')).toBeDisabled();
+      expect(screen.getByTestId('resend-button')).toHaveAttribute('aria-disabled', 'true');
       await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
       expect(screen.getByTestId('resend-button')).toHaveTextContent('Resend in 59s');
     });
@@ -168,7 +172,7 @@ describe('RegisterPage branches', () => {
       AuthApi.resendVerification.mockRejectedValueOnce({ response: { status: 500, data: { error: 'Mail is down' } } });
       fireEvent.click(screen.getByTestId('resend-button'));
       expect(await screen.findByTestId('resend-error')).toHaveTextContent('Mail is down');
-      expect(screen.getByTestId('resend-button')).toBeEnabled();
+      expect(screen.getByTestId('resend-button')).not.toHaveAttribute('aria-disabled');
 
       AuthApi.resendVerification.mockRejectedValueOnce(new Error('network'));
       fireEvent.click(screen.getByTestId('resend-button'));
@@ -238,6 +242,184 @@ describe('RegisterPage branches', () => {
       expect(screen.getByRole('checkbox', { name: /Alnwick/ })).toBeChecked();
       expect(screen.getByRole('checkbox', { name: /Newcastle/ })).toBeChecked();
       expect(screen.getByRole('checkbox', { name: /Berwick/ })).not.toBeChecked();
+    });
+  });
+
+  describe('the waitlist email field', () => {
+    it('is labelled Email and offers the reader\'s own address', async () => {
+      const widgets = installCapturingTurnstile();
+      AuthApi.register.mockRejectedValue({ response: { status: 403 } });
+      renderPage();
+      fillForm();
+      answer(widgets, 0, 'reg-token');
+      fireEvent.click(screen.getByTestId('reg-submit'));
+
+      await screen.findByTestId('waitlist-step');
+      const field = screen.getByRole('textbox', { name: 'Email' });
+
+      expect(field).toBe(screen.getByTestId('waitlist-email'));
+      expect(field).toHaveAttribute('autocomplete', 'email');
+    });
+  });
+
+  /** From a filled, answered form that will be refused as full, to a waitlist step ready to send. */
+  async function sendIntoWaitlist(widgets) {
+    fireEvent.click(screen.getByTestId('reg-submit'));
+    await waitFor(() => expect(widgets.length).toBe(2));
+    answer(widgets, 1, 'wl-token');
+  }
+
+  /** The set-password step with both fields filled with a password that passes; returns the form. */
+  async function fillPasswords() {
+    renderPage({ verifyToken: 'tok' });
+    const form = await screen.findByTestId('set-password-form');
+    fireEvent.change(screen.getByTestId('sp-password'), { target: { value: 'Abcdef1!' } });
+    fireEvent.change(screen.getByTestId('sp-confirm'), { target: { value: 'Abcdef1!' } });
+    return form;
+  }
+
+  describe('busy buttons keep their place', () => {
+    const never = () => new Promise(() => {});
+    /** Held, but not `disabled`: a browser drops focus from a focused button that becomes `disabled`. */
+    const expectHeld = (testId) => {
+      expect(screen.getByTestId(testId)).toHaveAttribute('aria-disabled', 'true');
+      expect(screen.getByTestId(testId)).not.toBeDisabled();
+    };
+    const toForm = () => {
+      const widgets = installCapturingTurnstile();
+      renderPage();
+      fillForm();
+      answer(widgets, 0, 'reg-token');
+      return widgets;
+    };
+
+    it('sends one resend for two presses, and none during the cooldown, without disabling the button', async () => {
+      AuthApi.register.mockResolvedValue({});
+      let land;
+      AuthApi.resendVerification.mockReturnValue(new Promise((resolve) => { land = resolve; }));
+      toForm();
+      fireEvent.click(screen.getByTestId('reg-submit'));
+      const button = await screen.findByTestId('resend-button');
+
+      fireEvent.click(button);
+      fireEvent.click(button);
+      expectHeld('resend-button');
+      await act(async () => { land({}); });
+      fireEvent.click(button);
+
+      expect(AuthApi.resendVerification).toHaveBeenCalledTimes(1);
+      expectHeld('resend-button');
+      // The count on screen changes every second; the name a screen reader is following does not.
+      expect(screen.getByTestId('resend-button')).toHaveTextContent('Resend in 60s');
+      expect(screen.getByTestId('resend-button')).toHaveAccessibleName('Resend in a moment');
+    });
+
+    it('holds Create account while its request is out, and sends one', () => {
+      AuthApi.register.mockImplementation(never);
+      toForm();
+
+      fireEvent.click(screen.getByTestId('reg-submit'));
+      expectHeld('reg-submit');
+      fireEvent.submit(screen.getByTestId('register-form'));
+
+      expect(AuthApi.register).toHaveBeenCalledTimes(1);
+    });
+
+    it('frees Create account once the fresh challenge answers after a refusal', async () => {
+      AuthApi.register.mockRejectedValue(new Error('network'));
+      const widgets = toForm();
+      fireEvent.click(screen.getByTestId('reg-submit'));
+      await screen.findByTestId('reg-error');
+      await waitFor(() => expect(widgets.length).toBe(2));
+      expectHeld('reg-submit');
+
+      answer(widgets, 1, 'reg-token-2');
+
+      expect(screen.getByTestId('reg-submit')).not.toHaveAttribute('aria-disabled');
+      expect(screen.getByTestId('reg-submit')).toBeEnabled();
+    });
+
+    it('holds Notify me while its request is out and after it is refused', async () => {
+      AuthApi.register.mockRejectedValue({ response: { status: 403 } });
+      let refuse;
+      AuthApi.submitWaitlist.mockReturnValue(new Promise((_, reject) => { refuse = reject; }));
+      const widgets = toForm();
+      await sendIntoWaitlist(widgets);
+
+      fireEvent.click(screen.getByTestId('waitlist-submit'));
+      expectHeld('waitlist-submit');
+      fireEvent.submit(screen.getByTestId('waitlist-submit').closest('form'));
+      await act(async () => { refuse(new Error('boom')); });
+      expectHeld('waitlist-submit');
+      fireEvent.click(screen.getByTestId('waitlist-submit'));
+      expect(screen.getByTestId('waitlist-error')).toHaveTextContent('Something went wrong. Please try again.');
+
+      expect(AuthApi.submitWaitlist).toHaveBeenCalledTimes(1);
+    });
+
+    it('holds Complete registration while its request is out, and sends one', async () => {
+      AuthApi.verifyEmail.mockResolvedValue({ setupToken: 'setup-tok' });
+      AuthApi.setPasswordForNewUser.mockImplementation(never);
+      const form = await fillPasswords();
+
+      fireEvent.click(screen.getByTestId('sp-submit'));
+      expectHeld('sp-submit');
+      fireEvent.submit(form);
+
+      expect(AuthApi.setPasswordForNewUser).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('busy fields keep their place', () => {
+    const never = () => new Promise(() => {});
+    /** Held still but not `disabled`, which would drop the focus of a reader who pressed Enter in it. */
+    const expectHeld = (testId) => {
+      expect(screen.getByTestId(testId)).toHaveAttribute('readonly');
+      expect(screen.getByTestId(testId)).not.toBeDisabled();
+    };
+
+    it('holds the registration fields and ticks while the account is being created', () => {
+      AuthApi.register.mockImplementation(never);
+      const widgets = installCapturingTurnstile();
+      renderPage();
+      fillForm();
+      answer(widgets, 0, 'reg-token');
+
+      fireEvent.click(screen.getByTestId('reg-submit'));
+      expectHeld('reg-email');
+      expectHeld('reg-username');
+      for (const [testId, checked] of [['reg-terms-accepted', true], ['reg-marketing-opt-in', false]]) {
+        const box = screen.getByTestId(testId);
+        fireEvent.click(box);
+        expect(box).toHaveAttribute('aria-disabled', 'true');
+        expect(box).not.toBeDisabled();
+        expect(box.checked).toBe(checked);
+      }
+    });
+
+    it('holds the waitlist email while it is being sent', async () => {
+      AuthApi.register.mockRejectedValue({ response: { status: 403 } });
+      AuthApi.submitWaitlist.mockImplementation(never);
+      const widgets = installCapturingTurnstile();
+      renderPage();
+      fillForm();
+      answer(widgets, 0, 'reg-token');
+      await sendIntoWaitlist(widgets);
+
+      fireEvent.click(screen.getByTestId('waitlist-submit'));
+
+      expectHeld('waitlist-email');
+    });
+
+    it('holds both password fields while the password is being set', async () => {
+      AuthApi.verifyEmail.mockResolvedValue({ setupToken: 'setup-tok' });
+      AuthApi.setPasswordForNewUser.mockImplementation(never);
+      await fillPasswords();
+
+      fireEvent.click(screen.getByTestId('sp-submit'));
+
+      expectHeld('sp-password');
+      expectHeld('sp-confirm');
     });
   });
 });
