@@ -280,18 +280,214 @@ jobs:
           echo "This check reports success so branch protection is satisfied."
 
   # ── Frontend ─────────────────────────────────────────────────────────────────
-  frontend:
+  # Three jobs. `frontend-tests` runs Vitest as two shards, `frontend-checks` runs everything that is not
+  # Vitest beside them, and `frontend` is the REQUIRED check: it fails unless both succeeded, merges the shard
+  # reports and applies the coverage floors to the whole suite. To change the shard count, edit the matrix,
+  # `--shard` total and the check-shard-reports.mjs argument together.
+  frontend-tests:
     needs: changes
-    name: Frontend — Lint, Test & Build
+    if: needs.changes.outputs.docs_only != 'true'
+    name: Frontend — tests (shard ${{ matrix.shard }} of 2)
     runs-on: ubuntu-latest
-    # Added alongside the Vitest `testTimeout` raise in `frontend/vite.config.js`. That raise is a
-    # 4x multiplier on what a genuinely hung test costs the runner, and with no job timeout the
-    # ceiling was GitHub's default of 360 minutes. This job runs in ~3m and the suite alone is ~8m
-    # under load, so 20 gives ample headroom while capping the multiplier. The idiom is already used
-    # in `codeql.yml`, `security-scan.yml` and `real-api-smoke.yml`; `ci.yml` simply never had it.
     timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
 
     steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: cd frontend && npm ci --ignore-scripts
+
+      # Coverage is collected here and judged only after the merge: half the suite cannot meet a floor. The
+      # `default` reporter keeps failing test names in this log and `github-actions` annotates them.
+      - name: Unit tests (Vitest shard)
+        run: |
+          cd frontend && npm run test:shard -- --shard=${{ matrix.shard }}/2 \
+            --reporter=default --reporter=github-actions --reporter=blob --reporter=json \
+            --outputFile.blob=vitest-reports/blob/blob-${{ matrix.shard }}.json \
+            --outputFile.json=vitest-reports/summary/summary-${{ matrix.shard }}.json
+
+      # `overwrite` lets a re-run of this shard replace its own report; the other shard's stays.
+      - name: Upload the shard report
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-shard-${{ matrix.shard }}
+          path: frontend/vitest-reports/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  frontend-checks:
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
+    name: Frontend — lint, audit and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The suppressions ratchet reads the base commit.
+          fetch-depth: 0
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: cd frontend && npm ci --ignore-scripts
+
+      - name: Lint
+        run: cd frontend && npm run lint
+
+      # jscpd's percentage is a CEILING (about 0.1% is a hundred lines on this tree), set at the measured figure
+      # rounded up in `npm run dup`. Lower it when a cleanup reduces duplication; never raise it. A failure here
+      # means a PR added copy-pasted blocks of 8+ lines: extract the shared code rather than raising the number.
+      - name: Duplication ceiling (jscpd)
+        run: cd frontend && npm run dup
+
+      # The size and complexity baseline (frontend/eslint-suppressions.json) may only shrink. Lint already fails on
+      # a new violation, but a re-run of `--suppress-all` would quietly re-baseline it; this compares the sum of
+      # the counts with the base branch's file and fails when it rose. The base is the commit the checkout was merged
+      # onto (HEAD^1 of the pull_request merge commit), not a freshly fetched origin/<base>: another PR merging to
+      # main after this run's checkout would otherwise lower the base under an unchanged head and fail a PR that
+      # raised nothing (scripts/quality/ratchet_base.sh; a non-merge checkout falls back to origin/<base>). A base
+      # without the file (the first PR to add it) passes, decided by `git cat-file` (exit 3 from the script), never by
+      # an empty or failed `git show`, so a failed fetch or a wrong ref fails the step instead of reading as a first
+      # PR. Failure mode: a PR that raised a count or added an entry: remove the new violation, or prune and re-home
+      # a moved one (eslint-suppressions.README.md).
+      - name: Lint suppressions never rise
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          BASE_FILE=/nonexistent
+          if scripts/quality/ratchet_base.sh frontend/eslint-suppressions.json "$RUNNER_TEMP/base-suppressions.json"; then
+            BASE_FILE="$RUNNER_TEMP/base-suppressions.json"
+          else
+            rc=$?
+            [ "$rc" -eq 3 ] || exit "$rc"
+          fi
+          python3 -I scripts/quality/ratchet_sum.py --base "$BASE_FILE" --head frontend/eslint-suppressions.json
+
+      # ⚠️ NOT a bare `npm audit`, and the reason is not the obvious one. This job went red on
+      # 2026-09-04 on a PR touching no dependency file, with a 400 from
+      # `/-/npm/v1/security/audits/quick` and a notice that the endpoint is being retired — and it
+      # passed on re-run with an identical tree.
+      #
+      # npm does not CHOOSE that endpoint. Arborist 8.x (npm 10, which Node 22 ships) tries the
+      # bulk advisory endpoint first and falls back to the quick one when it throws, logging the
+      # real failure at `silly` — which CI never prints. So the error on screen came from a
+      # fallback nobody picked, while the actual bulk outage stayed invisible. `scripts/npm-audit.sh`
+      # carries the full account; in short it runs the audit under npm 11 (which deleted the quick
+      # fallback entirely) and retries ONLY on transport errors, never on a finding.
+      - name: OWASP Dependency Audit (frontend)
+        run: ./scripts/npm-audit.sh frontend high
+
+      - name: Build
+        run: cd frontend && npm run build
+
+      - name: Entry closure (Leaflet stays off the first load)
+        run: cd frontend && npm run check:entry
+
+      # ⚠️ Nothing else checks nginx.conf's syntax before production. deploy.yml writes the file from
+      # the release tag onto the host and recreates the frontend container (`restart: always`), so a
+      # stray brace takes app.photocast.online down until a rollback — and neither this machine nor
+      # any other step here has nginx. `nginx -t` in the pinned image is the check.
+      #
+      # The one edit to the file is the upstream: `goldenhour-backend` only resolves on the compose
+      # network, and an unresolvable upstream fails `-t` by itself, which would say nothing about
+      # the syntax. The sed is guarded on both sides (the name gone, the stub present) so it cannot
+      # quietly do nothing and leave the step proving a different file.
+      #
+      # This step must fail on a broken file. It does so by exit code alone: `nginx -t` exits
+      # non-zero on any syntax or semantic error, and `set -e` carries that out of the step.
+      - name: nginx -t (nginx.conf syntax)
+        run: |
+          set -euo pipefail
+          CHECKED="$RUNNER_TEMP/nginx.checked.conf"
+          sed 's/goldenhour-backend:8082/127.0.0.1:8082/g' nginx.conf > "$CHECKED"
+          if grep -q 'goldenhour-backend' "$CHECKED"; then
+            echo "an upstream name is still unresolved in the copy — the stub did not apply" >&2
+            exit 1
+          fi
+          grep -q '127.0.0.1:8082' "$CHECKED"
+          docker run --rm -v "$CHECKED:/etc/nginx/nginx.conf:ro" nginx:1.27-alpine nginx -t
+
+      # The access log must never carry a query string: one-time links (/verify?token=, /reset?token=)
+      # and stream tokens ride in it (docs/engineering/token-log-redaction-plan.md, step 1). A syntax
+      # check cannot see that, so this RUNS the shipped image (nginx:alpine, what frontend/Dockerfile
+      # uses) and reads its log. scripts/nginx-log-canary.sh carries the full account and fails by exit
+      # code alone: on a CANARY marker in the access log, a missing path/referer, or a missing.js line
+      # in the error log. It reuses the stubbed copy the step above wrote.
+      - name: nginx access log redaction canary (nginx.conf)
+        run: |
+          set -euo pipefail
+          CHECKED="$RUNNER_TEMP/nginx.checked.conf"
+          test -s "$CHECKED"
+          ./scripts/nginx-log-canary.sh "$CHECKED" api 18080
+
+      # landing/nginx.conf had no check at all. Its image bakes the file in, and release-landing.sh ships
+      # it separately from the app; security-headers.conf is included from it, so it is mounted beside it.
+      - name: nginx -t and redaction canary (landing/nginx.conf)
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -v "$PWD/landing/nginx.conf:/etc/nginx/nginx.conf:ro" \
+            -v "$PWD/landing/security-headers.conf:/etc/nginx/security-headers.conf:ro" \
+            nginx:alpine nginx -t
+          ./scripts/nginx-log-canary.sh "$PWD/landing/nginx.conf" static 18081 "$PWD/landing/security-headers.conf"
+
+  # The required check. `always()` because a skipped required check passes: without it, a failed or cancelled
+  # shard would skip this job and the PR could merge.
+  frontend:
+    needs: [changes, frontend-tests, frontend-checks]
+    if: always()
+    name: Frontend — Lint, Test & Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+
+    steps:
+      - name: Require every frontend job to have succeeded
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+          TESTS: ${{ needs.frontend-tests.result }}
+          CHECKS: ${{ needs.frontend-checks.result }}
+        run: |
+          echo "changes=$CHANGES docs_only=$DOCS_ONLY tests=$TESTS checks=$CHECKS"
+          if [ "$CHANGES" != "success" ]; then
+            echo "::error::the docs-only detection did not succeed ($CHANGES)"
+            exit 1
+          fi
+          if [ "$DOCS_ONLY" = "true" ]; then
+            exit 0
+          fi
+          if [ "$TESTS" != "success" ] || [ "$CHECKS" != "success" ]; then
+            echo "::error::Vitest shards: $TESTS; lint, audit and build: $CHECKS"
+            exit 1
+          fi
+
       - uses: actions/checkout@v4
         if: needs.changes.outputs.docs_only != 'true'
         with:
@@ -308,47 +504,25 @@ jobs:
 
       - name: Install dependencies
         if: needs.changes.outputs.docs_only != 'true'
-        run: cd frontend && npm ci
+        run: cd frontend && npm ci --ignore-scripts
 
-      - name: Lint
+      - name: Download the shard reports
         if: needs.changes.outputs.docs_only != 'true'
-        run: cd frontend && npm run lint
+        uses: actions/download-artifact@v4
+        with:
+          pattern: frontend-shard-*
+          path: frontend/vitest-reports
+          merge-multiple: true
 
-      # jscpd's percentage is a CEILING (about 0.1% is a hundred lines on this tree), set at the measured figure
-      # rounded up in `npm run dup`. Lower it when a cleanup reduces duplication; never raise it. A failure here
-      # means a PR added copy-pasted blocks of 8+ lines: extract the shared code rather than raising the number.
-      - name: Duplication ceiling (jscpd)
+      # Vitest merges whatever blobs it finds, so this first fails on a missing report or an empty shard.
+      - name: Check every shard reported tests
         if: needs.changes.outputs.docs_only != 'true'
-        run: cd frontend && npm run dup
+        run: cd frontend && node scripts/check-shard-reports.mjs vitest-reports 2
 
-      # The size and complexity baseline (frontend/eslint-suppressions.json) may only shrink. Lint already fails on
-      # a new violation, but a re-run of `--suppress-all` would quietly re-baseline it; this compares the sum of
-      # the counts with the base branch's file and fails when it rose. The base is the commit the checkout was merged
-      # onto (HEAD^1 of the pull_request merge commit), not a freshly fetched origin/<base>: another PR merging to
-      # main after this run's checkout would otherwise lower the base under an unchanged head and fail a PR that
-      # raised nothing (scripts/quality/ratchet_base.sh; a non-merge checkout falls back to origin/<base>). A base
-      # without the file (the first PR to add it) passes, decided by `git cat-file` (exit 3 from the script), never by
-      # an empty or failed `git show`, so a failed fetch or a wrong ref fails the step instead of reading as a first
-      # PR. Failure mode: a PR that raised a count or added an entry: remove the new violation, or prune and re-home
-      # a moved one (eslint-suppressions.README.md).
-      - name: Lint suppressions never rise
-        if: github.event_name == 'pull_request' && needs.changes.outputs.docs_only != 'true'
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: |
-          set -euo pipefail
-          BASE_FILE=/nonexistent
-          if scripts/quality/ratchet_base.sh frontend/eslint-suppressions.json "$RUNNER_TEMP/base-suppressions.json"; then
-            BASE_FILE="$RUNNER_TEMP/base-suppressions.json"
-          else
-            rc=$?
-            [ "$rc" -eq 3 ] || exit "$rc"
-          fi
-          python3 -I scripts/quality/ratchet_sum.py --base "$BASE_FILE" --head frontend/eslint-suppressions.json
-
-      - name: Unit tests + coverage floor (Vitest)
+      # The global and per-file floors in vite.config.js, on the merged coverage.
+      - name: Coverage floor on the merged shards (Vitest)
         if: needs.changes.outputs.docs_only != 'true'
-        run: cd frontend && npm run test:coverage
+        run: cd frontend && npm run test:merge
 
       # Changed-lines coverage: at least 90% of the lines a PR adds or changes under frontend/src
       # must be covered (the global floor above cannot see a PR that adds untested code to an
@@ -385,80 +559,6 @@ jobs:
             cat "$RUNNER_TEMP/diff-cover.md" 2>/dev/null || true
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$STATUS"
-
-      # ⚠️ NOT a bare `npm audit`, and the reason is not the obvious one. This job went red on
-      # 2026-09-04 on a PR touching no dependency file, with a 400 from
-      # `/-/npm/v1/security/audits/quick` and a notice that the endpoint is being retired — and it
-      # passed on re-run with an identical tree.
-      #
-      # npm does not CHOOSE that endpoint. Arborist 8.x (npm 10, which Node 22 ships) tries the
-      # bulk advisory endpoint first and falls back to the quick one when it throws, logging the
-      # real failure at `silly` — which CI never prints. So the error on screen came from a
-      # fallback nobody picked, while the actual bulk outage stayed invisible. `scripts/npm-audit.sh`
-      # carries the full account; in short it runs the audit under npm 11 (which deleted the quick
-      # fallback entirely) and retries ONLY on transport errors, never on a finding.
-      - name: OWASP Dependency Audit (frontend)
-        if: needs.changes.outputs.docs_only != 'true'
-        run: ./scripts/npm-audit.sh frontend high
-
-      - name: Build
-        if: needs.changes.outputs.docs_only != 'true'
-        run: cd frontend && npm run build
-
-      - name: Entry closure (Leaflet stays off the first load)
-        if: needs.changes.outputs.docs_only != 'true'
-        run: cd frontend && npm run check:entry
-
-      # ⚠️ Nothing else checks nginx.conf's syntax before production. deploy.yml writes the file from
-      # the release tag onto the host and recreates the frontend container (`restart: always`), so a
-      # stray brace takes app.photocast.online down until a rollback — and neither this machine nor
-      # any other step here has nginx. `nginx -t` in the pinned image is the check.
-      #
-      # The one edit to the file is the upstream: `goldenhour-backend` only resolves on the compose
-      # network, and an unresolvable upstream fails `-t` by itself, which would say nothing about
-      # the syntax. The sed is guarded on both sides (the name gone, the stub present) so it cannot
-      # quietly do nothing and leave the step proving a different file.
-      #
-      # This step must fail on a broken file. It does so by exit code alone: `nginx -t` exits
-      # non-zero on any syntax or semantic error, and `set -e` carries that out of the step.
-      - name: nginx -t (nginx.conf syntax)
-        if: needs.changes.outputs.docs_only != 'true'
-        run: |
-          set -euo pipefail
-          CHECKED="$RUNNER_TEMP/nginx.checked.conf"
-          sed 's/goldenhour-backend:8082/127.0.0.1:8082/g' nginx.conf > "$CHECKED"
-          if grep -q 'goldenhour-backend' "$CHECKED"; then
-            echo "an upstream name is still unresolved in the copy — the stub did not apply" >&2
-            exit 1
-          fi
-          grep -q '127.0.0.1:8082' "$CHECKED"
-          docker run --rm -v "$CHECKED:/etc/nginx/nginx.conf:ro" nginx:1.27-alpine nginx -t
-
-      # The access log must never carry a query string: one-time links (/verify?token=, /reset?token=)
-      # and stream tokens ride in it (docs/engineering/token-log-redaction-plan.md, step 1). A syntax
-      # check cannot see that, so this RUNS the shipped image (nginx:alpine, what frontend/Dockerfile
-      # uses) and reads its log. scripts/nginx-log-canary.sh carries the full account and fails by exit
-      # code alone: on a CANARY marker in the access log, a missing path/referer, or a missing.js line
-      # in the error log. It reuses the stubbed copy the step above wrote.
-      - name: nginx access log redaction canary (nginx.conf)
-        if: needs.changes.outputs.docs_only != 'true'
-        run: |
-          set -euo pipefail
-          CHECKED="$RUNNER_TEMP/nginx.checked.conf"
-          test -s "$CHECKED"
-          ./scripts/nginx-log-canary.sh "$CHECKED" api 18080
-
-      # landing/nginx.conf had no check at all. Its image bakes the file in, and release-landing.sh ships
-      # it separately from the app; security-headers.conf is included from it, so it is mounted beside it.
-      - name: nginx -t and redaction canary (landing/nginx.conf)
-        if: needs.changes.outputs.docs_only != 'true'
-        run: |
-          set -euo pipefail
-          docker run --rm \
-            -v "$PWD/landing/nginx.conf:/etc/nginx/nginx.conf:ro" \
-            -v "$PWD/landing/security-headers.conf:/etc/nginx/security-headers.conf:ro" \
-            nginx:alpine nginx -t
-          ./scripts/nginx-log-canary.sh "$PWD/landing/nginx.conf" static 18081 "$PWD/landing/security-headers.conf"
 
       - name: Documentation-only change — suite skipped
         if: needs.changes.outputs.docs_only == 'true'
@@ -608,7 +708,7 @@ jobs:
 
       - name: Install frontend dependencies
         if: needs.changes.outputs.docs_only != 'true'
-        run: cd frontend && npm ci
+        run: cd frontend && npm ci --ignore-scripts
 
       # src/local and src/local-test are outside the backend job (no JaCoCo, checkstyle or SpotBugs there), so the
       # fixture seeder's own gate runs here, before it is packaged into the jar the suite boots. The checkstyle
