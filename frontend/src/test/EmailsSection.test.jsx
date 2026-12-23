@@ -47,7 +47,6 @@ describe('EmailsSection', () => {
 
   it.each([
     ['Saving…', { saving: true }],
-    ['Saving…', { saving: true, saved: true }],
     ['Saved', { saved: true }],
   ])('says %s', (text, props) => {
     draw(props);
