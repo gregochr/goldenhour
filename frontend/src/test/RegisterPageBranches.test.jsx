@@ -352,4 +352,32 @@ describe('RegisterPage branches', () => {
       expect(AuthApi.setPasswordForNewUser).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe('the username a password manager files the new password under', () => {
+    const passwordStep = async (verified) => {
+      AuthApi.verifyEmail.mockResolvedValue(verified);
+      renderPage({ verifyToken: 'tok' });
+      return screen.findByTestId('set-password-form');
+    };
+
+    it('is in the set-password form, filled, out of the tab order and unannounced', async () => {
+      const form = await passwordStep({ setupToken: 'setup-tok', username: 'newuser' });
+
+      const field = screen.getByTestId('sp-username');
+      expect(form).toContainElement(field);
+      expect(field).toHaveValue('newuser');
+      expect(field).toHaveAttribute('autocomplete', 'username');
+      expect(field).toHaveAttribute('tabindex', '-1');
+      expect(field).toHaveAttribute('aria-hidden', 'true');
+      expect(field).toHaveAttribute('readonly');
+      expect(field).not.toHaveAttribute('hidden');
+      expect(screen.queryByRole('textbox')).toBeNull();
+    });
+
+    it('is left out when the server sends none', async () => {
+      await passwordStep({ setupToken: 'setup-tok' });
+
+      expect(screen.queryByTestId('sp-username')).toBeNull();
+    });
+  });
 });

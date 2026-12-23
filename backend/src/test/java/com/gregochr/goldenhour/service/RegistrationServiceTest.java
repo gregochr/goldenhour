@@ -434,6 +434,20 @@ class RegistrationServiceTest {
     }
 
     @Test
+    @DisplayName("verifyEmail returns the username of the account the rotated row belongs to (id 42)")
+    void verifyEmail_validToken_returnsTheAccountsUsername() {
+        stubRotationHashes();
+        when(tokenRepository.findByTokenHash("hash123"))
+                .thenReturn(Optional.of(unverified(LocalDateTime.now().plusHours(12))));
+        when(tokenRepository.rotateOnVerify(eq(1L), eq("hash123"), eq("setup-hash"),
+                org.mockito.ArgumentMatchers.any(LocalDateTime.class))).thenReturn(1);
+        when(userRepository.findById(42L)).thenReturn(Optional.of(AppUserEntity.builder()
+                .id(42L).username("newuser").build()));
+
+        assertThat(registrationService.verifyEmail("raw-token").username()).isEqualTo("newuser");
+    }
+
+    @Test
     @DisplayName("the setup token lives 30 minutes from now when the link has hours left")
     void verifyEmail_expiryIsThirtyMinutesWhenTheLinkHasLonger() {
         stubRotationHashes();
@@ -477,6 +491,7 @@ class RegistrationServiceTest {
                 .hasMessageContaining("already been used");
         verify(tokenRepository).findByTokenHash("bad-hash");
         org.mockito.Mockito.verifyNoMoreInteractions(tokenRepository);
+        org.mockito.Mockito.verifyNoInteractions(userRepository);
     }
 
     @Test
@@ -491,6 +506,7 @@ class RegistrationServiceTest {
                 .hasMessageContaining("expired");
         verify(tokenRepository).findByTokenHash("hash123");
         org.mockito.Mockito.verifyNoMoreInteractions(tokenRepository);
+        org.mockito.Mockito.verifyNoInteractions(userRepository);
     }
 
     @Test
@@ -506,6 +522,7 @@ class RegistrationServiceTest {
                 .hasMessage(RegistrationService.LINK_USED);
         verify(tokenRepository).findByTokenHash("hash123");
         org.mockito.Mockito.verifyNoMoreInteractions(tokenRepository);
+        org.mockito.Mockito.verifyNoInteractions(userRepository);
     }
 
     @Test
@@ -521,6 +538,7 @@ class RegistrationServiceTest {
         assertThatThrownBy(() -> registrationService.verifyEmail("raw-token"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage(RegistrationService.LINK_USED);
+        org.mockito.Mockito.verifyNoInteractions(userRepository);
     }
 
     @Test

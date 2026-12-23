@@ -41,6 +41,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -379,7 +380,8 @@ public class AuthController {
      * Verifies an email address using the token from the verification link.
      *
      * @param body map containing {@code token}
-     * @return 200 with userId, verified flag and the rotated {@code setupToken}, or 400 if the token is bad
+     * @return 200 with userId, verified flag, the rotated {@code setupToken} and the {@code username}, or 400 (with
+     *     none of them) if the token is unknown, expired or already used
      */
     @PostMapping("/verify-email")
     public ResponseEntity<Map<String, Object>> verifyEmail(@RequestBody Map<String, String> body) {
@@ -391,8 +393,12 @@ public class AuthController {
 
         try {
             RegistrationService.VerifiedEmail verified = registrationService.verifyEmail(token);
-            return ResponseEntity.ok(Map.of("userId", verified.userId(), "verified", true,
+            Map<String, Object> answer = new HashMap<>(Map.of("userId", verified.userId(), "verified", true,
                     "setupToken", verified.setupToken()));
+            if (verified.username() != null) {
+                answer.put("username", verified.username());
+            }
+            return ResponseEntity.ok(answer);
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest()
                     .body(Map.of("error", ex.getMessage()));

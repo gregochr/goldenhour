@@ -429,9 +429,14 @@ class CredentialInvalidationFlowTest {
         JsonNode verified = postJson("/api/auth/verify-email", "{\"token\":\"mailed\"}", 200);
         String setupToken = verified.get("setupToken").asText();
         assertThat(setupToken).isNotBlank().isNotEqualTo("mailed");
+        assertThat(verified.get("username").asText()).isEqualTo("newbie");
 
         JsonNode second = postJson("/api/auth/verify-email", "{\"token\":\"mailed\"}", 400);
         assertThat(second.get("error").asText()).contains("already been used");
+        assertThat(second.has("username")).as("a reused link names nobody").isFalse();
+        // The rotated token is not a mailed link either: it cannot be turned into the name again.
+        assertThat(postJson("/api/auth/verify-email", "{\"token\":\"" + setupToken + "\"}", 400).has("username"))
+                .isFalse();
         postJson("/api/auth/set-password", "{\"token\":\"mailed\",\"password\":\"" + NEW_PASSWORD + "\"}", 400);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM email_verification_token WHERE user_id = ? "
                 + "AND expires_at <= ?", Integer.class, pendingId, LocalDateTime.now().plusMinutes(31)))
