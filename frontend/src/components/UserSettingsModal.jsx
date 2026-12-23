@@ -1,15 +1,13 @@
 import {
-  useState, useEffect, useCallback, useRef, useId,
+  useState, useEffect, useCallback, useRef,
 } from 'react';
 import PropTypes from 'prop-types';
 import Modal from './shared/Modal';
 import useBackLayer from '../hooks/useBackLayer.js';
 import SubRegionSettingsSection from './subregions/SubRegionSettingsSection.jsx';
 import {
-  getSettings, lookupPostcode, refreshDriveTimes,
+  getSettings, lookupPostcode,
 } from '../api/settingsApi';
-import { formatRelativeAge } from '../utils/relativeTime.js';
-import { apiErrorMessage } from '../utils/apiError.js';
 import { BUSY_BUTTON } from '../utils/busyButton.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import useGeolocationPostcode from '../hooks/useGeolocationPostcode.js';
@@ -17,28 +15,24 @@ import useHomeWrites from '../hooks/useHomeWrites.js';
 import { useGuide } from '../context/GuideContext.jsx';
 import { GuideWhy } from './guide/GuideLink.jsx';
 import DangerZoneSection from './settings/DangerZoneSection.jsx';
+import DriveTimesSection from './settings/DriveTimesSection.jsx';
 import EmailsSection from './settings/EmailsSection.jsx';
+import LocalRadiusControl from './settings/LocalRadiusControl.jsx';
 import ProfileSection from './settings/ProfileSection.jsx';
 import SettingsHeader from './settings/SettingsHeader.jsx';
 import { RefreshResult, RefreshSpinner } from './settings/RefreshViews.jsx';
 import useAccountDeletion from '../hooks/useAccountDeletion.js';
+import useDriveTimeRefresh from '../hooks/useDriveTimeRefresh.js';
 import useFocusLanding from '../hooks/useFocusLanding.js';
+import useLocalRadius, { DEFAULT_RADIUS_MILES } from '../hooks/useLocalRadius.js';
+import useMinuteClock from '../hooks/useMinuteClock.js';
 import useMarketingConsent, { useMarketingRefocus } from '../hooks/useMarketingConsent.js';
 import { LANDING_TARGET } from '../utils/settingsLanding.js';
 import AppearanceSetting from './AppearanceSetting.jsx';
 
-/** The keys that move a range slider. Releasing any other (Tab, Escape, a modifier) is not a choice. */
-const SLIDER_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']);
-
 /**
  * Settings modal — user profile, home postcode, and drive time management.
  */
-/**
- * Slider fallback when the user has never chosen a radius. Display only — the value is not sent
- * unless the user actually moves the control, so the server keeps deciding what null means.
- */
-const DEFAULT_RADIUS_MILES = 22;
-
 export default function UserSettingsModal({
   onClose, onDriveTimesRefreshed, startSettingsRead, onHomeSaved, onDriveTimesRecalculated,
   focusField = null, restoreFocusFallback = null,
@@ -61,14 +55,6 @@ export default function UserSettingsModal({
   const postcodeRef = useRef(null);
   const [loading, setLoading] = useState(true);
   const [postcode, setPostcode] = useState('');
-  // Null until settings load, then the saved value or the 22-mile default. Kept separate from
-  // the postcode's lookup/save cycle because the radius can be changed on its own.
-  // Null until settings load. NOT defaulted to 22 here: a client-side default gets written back
-  // on the next save and would silently override a server-configured one for a user who never
-  // touched the slider.
-  const [radius, setRadius] = useState(null);
-  const [radiusSaving, setRadiusSaving] = useState(false);
-  const [radiusError, setRadiusError] = useState(false);
   const homeWrites = useHomeWrites(DEFAULT_RADIUS_MILES);
   // Marketing-email consent. Seeded ONLY from the settings read below, never from `AuthContext`.
   const {
@@ -88,30 +74,26 @@ export default function UserSettingsModal({
   const [saving, setSaving] = useState(false);
   // The lookup result whose save failed: the message belongs under that postcode and no other.
   const [failedSave, setFailedSave] = useState(null);
-  const [refreshing, setRefreshing] = useState(false);
-  const [refreshResult, setRefreshResult] = useState(null);
-  const [refreshError, setRefreshError] = useState(null);
-  // Tracks the postcode that drive times were last calculated for.
-  // Initialised from settings if drive times have been calculated before.
-  const [driveTimesPostcode, setDriveTimesPostcode] = useState(null);
-  // Current timestamp for relative "X min ago" labels. Read via an effect (not
-  // during render) so the render stays pure (react-hooks/purity), and refreshed
-  // every minute so the label stays current.
-  const [now, setNow] = useState(null);
-
   // Where focus goes when a step of this dialog removes the control the reader pressed.
   const { viewRef, setFocusRequest } = useFocusLanding();
   // Deleting the account. Its state lives here, above the views that replace the body.
   const deletion = useAccountDeletion({ setFocusRequest, onSignOut });
   const { deleting } = deletion;
   const homeLineRef = useRef(null);
-  const refreshBtnRef = useRef(null);
-  const refreshStatusRef = useRef(null);
-  const refreshDismissRef = useRef(null);
-  const driveCalcRef = useRef(null);
-  const refreshErrorRef = useRef(null);
-  const refreshResultId = useId();
-  const refreshErrorId = useId();
+  // Drive times. Above the radius and the home save, which both forget which home the times are for.
+  const drive = useDriveTimeRefresh({
+    setFocusRequest, settings, setSettings, onDriveTimesRefreshed, onDriveTimesRecalculated,
+  });
+  const {
+    refreshing, refreshResult, setDriveTimesPostcode, refreshStatusRef, refreshDismissRef,
+    refreshResultId, dismissRefreshResult,
+  } = drive;
+  // The local radius. It reads and writes the served settings, and its save can find the drive times gone.
+  const {
+    radius, setRadius, radiusSaving, radiusError, setRadiusError, handleRadiusCommit,
+  } = useLocalRadius({
+    settings, setSettings, homeWrites, setDriveTimesPostcode,
+  });
   const fetchSettings = useCallback(async () => {
     // Numbered by the page as it is ASKED, so an answer that lands after a newer one — this
     // dialog closed before it answered, then reopened and saved in — is dropped there.
@@ -138,7 +120,7 @@ export default function UserSettingsModal({
     } finally {
       setLoading(false);
     }
-  }, [homeWrites, marketingSavingRef, setMarketingOptIn]);
+  }, [homeWrites, marketingSavingRef, setMarketingOptIn, setRadius, setDriveTimesPostcode]);
 
   // Land on the field the caller opened the dialog for. The map's "centre on home" control, with
   // no postcode saved, is a signpost — it exists to say where the missing setting is — so it must
@@ -149,14 +131,7 @@ export default function UserSettingsModal({
     postcodeRef.current?.select();
   }, [loading, focusField]);
 
-  useEffect(() => {
-    function tick() {
-      setNow(Date.now());
-    }
-    tick();
-    const id = setInterval(tick, 60_000);
-    return () => clearInterval(id);
-  }, []);
+  const now = useMinuteClock();
 
   useEffect(() => {
     (async () => {
@@ -243,94 +218,7 @@ export default function UserSettingsModal({
     }
   };
 
-  /**
-   * Persists the radius on its own.
-   *
-   * Requires a saved home, because the radius is measured FROM it — the field is disabled without
-   * one. Sends the stored postcode back unchanged rather than inventing a radius-only endpoint:
-   * the two settings belong to the same record and the same screen — and so the two writes take
-   * turns (`useHomeWrites`).
-   */
-  const handleRadiusCommit = async (next, save = homeWrites.saveRadius) => {
-    if (!settings?.homePostcode || settings.homeLatitude == null) return;
-    // Moving the slider IS choosing.
-    const write = save(next);
-    if (!write) return;
-    setRadiusSaving(true);
-    setRadiusError(false);
-    try {
-      const updated = await write.done;
-      if (!updated) return;
-      // Merge rather than replace: saveHome's response carries no resolved place name (it does
-      // not geocode), so assigning it wholesale blanked the "Durham, County Durham" line the
-      // user was looking at.
-      setSettings((prev) => ({ ...prev, ...updated, homePlaceName: updated?.homePlaceName
-        ?? prev?.homePlaceName, driveTimesCalculatedAt: updated?.driveTimesCalculatedAt ?? null }));
-      // As after a home save: a radius save finds the drive times cleared when the home moved elsewhere, or when
-      // an earlier save's answer was lost.
-      if (!updated?.driveTimesCalculatedAt) setDriveTimesPostcode(null);
-      // Trust the server's echo over the local value — it clamps to 10-50.
-      if (write.isLatest() && updated?.localRadiusMiles != null) setRadius(updated.localRadiusMiles);
-    } catch {
-      // Surfaced, not swallowed. A silent failure left the slider showing a value that was never
-      // persisted, so the setting looked applied and the panel disagreed with it.
-      if (write.isLatest()) setRadiusError(true);
-    } finally {
-      if (write.isLatest()) setRadiusSaving(false);
-    }
-  };
-
   useMarketingRefocus(marketingSaving, marketingRefocusRef, marketingBoxRef);
-
-  /**
-   * Recalculates the drive times, through three views of this one dialog: the settings body, a
-   * spinner while the calculation runs, then the result — or the body again, with the error.
-   *
-   * <p>Each view replaces the last whole, so each carries its own landing (see `useFocusLanding`): the
-   * spinner's status line, so the wait is announced rather than silent; the result's "Back to
-   * settings", described by the count it reports; on a failure the Refresh button again, described
-   * by the error, so a retry is one press away; and the error line itself should that button be
-   * unable to take focus.
-   */
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    setRefreshResult(null);
-    setRefreshError(null);
-    setFocusRequest([refreshStatusRef]);
-    try {
-      const result = await refreshDriveTimes();
-      setRefreshResult(result);
-      setSettings((prev) => prev ? { ...prev, driveTimesCalculatedAt: result.calculatedAt } : prev);
-      setDriveTimesPostcode(settings?.homePostcode ?? null);
-      onDriveTimesRefreshed?.();
-      // The stamp alone. The server measured from the home it has stored, and `settings` here is
-      // this render's copy, which a postcode save landing under the spinner has already overtaken.
-      onDriveTimesRecalculated?.(result.calculatedAt);
-      setFocusRequest([refreshDismissRef]);
-    } catch (err) {
-      const status = err?.response?.status;
-      if (status === 429) {
-        setRefreshError(apiErrorMessage(err, 'Drive times were refreshed recently. Please wait before trying again.'));
-      } else if (status === 400) {
-        setRefreshError('Set a home location first.');
-      } else {
-        setRefreshError('Something went wrong — please try again.');
-      }
-      setFocusRequest([refreshBtnRef, refreshErrorRef]);
-    } finally {
-      setRefreshing(false);
-    }
-  };
-
-  /**
-   * Back from the refresh's result to the settings body — the button and the backdrop both. The
-   * Refresh button is disabled by now (the drive times match the postcode), so the landing is the
-   * line the refresh just changed, "Last calculated: Just now".
-   */
-  const dismissRefreshResult = () => {
-    setRefreshResult(null);
-    setFocusRequest([driveCalcRef, refreshBtnRef]);
-  };
 
   const handleKeyDown = (e) => {
     if (e.key === 'Enter') handleLookup();
@@ -360,13 +248,6 @@ export default function UserSettingsModal({
   const hasHome = settings?.homePostcode != null;
   const isPro = settings?.role === 'ADMIN' || settings?.role === 'PRO_USER';
 
-  const normalise = (pc) => (pc || '').replace(/\s+/g, '').toLowerCase();
-  const postcodeChanged = hasHome && normalise(settings.homePostcode) !== normalise(driveTimesPostcode);
-
-  // Verbose style ("Just now" / "5 min ago"); tiers live in the shared helper, which adds the
-  // days tier this stamp needs — it only moved on a button press, so "744h ago" was reachable.
-  const formatCalcTime = (iso) => (now == null ? null : formatRelativeAge(iso, { verbose: true, now }));
-
   // ⚠️ The three views below share ONE `Modal` (same type, same place in the tree — the dialog
   // root keeps its identity, which is right), so without a `key` on each view's first element React
   // reconciles one view's nodes INTO the next by position. Found by this component's own test: the
@@ -380,7 +261,7 @@ export default function UserSettingsModal({
   // too. The keys keep that true if one wrapper is ever shared between them.
 
   // Blocking spinner during drive time refresh. Its status line is the one thing in it that can
-  // hold focus, and it is where the reader lands — see `handleRefresh`.
+  // hold focus, and it is where the reader lands — see `useDriveTimeRefresh`.
   if (refreshing) {
     return (
       <Modal
@@ -555,90 +436,16 @@ export default function UserSettingsModal({
                 </p>
               )}
 
-              {/* Local radius — directly beneath the postcode it is measured from, and still Pro.
-                  Nothing on the page reads it now: the map's ⌂ used to frame this radius, until
-                  map-tab-v2 P11 made the ⌂ a scope reset; Ask's nearHome still does. It carries
-                  its own greying now that the section around it is open, per the role-gating
-                  pattern. */}
-              <div
-                className={`mt-4${!isPro ? ' opacity-45 pointer-events-none' : ''}`}
-                data-testid="settings-local-radius"
-              >
-                {/* The label names the slider and the hint describes it. Named by the whole label,
-                    the slider read "Local radiusHow far counts as close to home." (measured in
-                    Chromium), so the two are split by id.
-
-                    The label's own text needs a real space between them too. What reads that text
-                    rather than the slider's name — copy, `innerText`, and the accessibility tree a
-                    screen reader's reading mode walks — got the same glued words, because the gap a
-                    sighted reader sees used to be the hint's margin, and a margin is not text. A bare space would widen that gap by its own width, so the
-                    space sits in a fixed 0.5rem box that replaces the 0.5rem margin. Measured in
-                    Chromium, WebKit and Firefox with the web font loaded: every box identical at
-                    64 widths from 240 to 1440px, and each engine's `innerText` separated.
-                    ⚠️ `whitespace-pre` is load-bearing: without it the lone space collapses, and
-                    the text stays glued in all three. */}
-                <label
-                  htmlFor="local-radius"
-                  className="block text-sm text-ink mb-1"
-                >
-                  <span id="local-radius-label">Local radius</span>
-                  <span className="inline-block w-2 whitespace-pre" data-testid="settings-radius-label-gap">
-                    {' '}
-                  </span>
-                  <span id="local-radius-hint" className="text-ink-3 text-xs">
-                    How far counts as close to home.
-                  </span>
-                </label>
-                <div className="flex items-center gap-3">
-                  <input
-                    id="local-radius"
-                    aria-labelledby="local-radius-label"
-                    aria-describedby="local-radius-hint"
-                    type="range"
-                    min="10"
-                    max="50"
-                    step="2"
-                    value={radius ?? DEFAULT_RADIUS_MILES}
-                    // NOT disabled while saving: toggling disabled mid-interaction blurs the
-                    // slider and drops the keyboard focus a user is still arrow-keying with.
-                    disabled={!isPro || !settings?.homePostcode}
-                    onChange={(e) => setRadius(Number(e.target.value))}
-                    // Commit on release, not on every drag frame: the slider spans 21 stops and
-                    // a PUT per stop would hammer the endpoint for one decision.
-                    onMouseUp={(e) => handleRadiusCommit(Number(e.target.value))}
-                    onTouchEnd={(e) => handleRadiusCommit(Number(e.target.value))}
-                    onBlur={(e) => handleRadiusCommit(Number(e.target.value), homeWrites.saveRadiusOnLeave)}
-                    onKeyUp={(e) => { if (SLIDER_KEYS.has(e.key)) void handleRadiusCommit(Number(e.target.value)); }}
-                    className="flex-1"
-                    data-testid="settings-radius-slider"
-                  />
-                  <span
-                    className="tabular-nums text-sm text-ink w-16 text-right max-[639px]:w-[5.5rem] max-[639px]:whitespace-nowrap"
-                    data-testid="settings-radius-value"
-                  >
-                    {radius ?? DEFAULT_RADIUS_MILES} miles
-                  </span>
-                  {/* Feedback WITHOUT disabling the slider: toggling `disabled` mid-interaction
-                      blurs the control and drops the focus of a user still arrow-keying it. */}
-                  <span
-                    className="tabular-nums text-xs text-ink-3 w-12"
-                    aria-live="polite"
-                    data-testid="settings-radius-status"
-                  >
-                    {radiusSaving ? 'Saving…' : ''}
-                  </span>
-                </div>
-                {!settings?.homePostcode && (
-                  <p className="text-xs text-ink-3 mt-1">
-                    Set a home postcode first — the radius is measured from it.
-                  </p>
-                )}
-                {radiusError && (
-                  <p className="text-xs text-danger mt-1" data-testid="settings-radius-error">
-                    Could not save the radius. Try again.
-                  </p>
-                )}
-              </div>
+              <LocalRadiusControl
+                isPro={isPro}
+                hasHome={Boolean(settings?.homePostcode)}
+                radius={radius}
+                saving={radiusSaving}
+                failed={radiusError}
+                setRadius={setRadius}
+                onCommit={handleRadiusCommit}
+                saveOnLeave={homeWrites.saveRadiusOnLeave}
+              />
               {/* Outside the greyed wrapper: pointer-events-none would make the door unpressable. */}
               {!isPro && <GuideWhy section="settingsRadius" testId="guide-why-radius" />}
             </div>
@@ -654,48 +461,13 @@ export default function UserSettingsModal({
           />
 
           {/* Drive Times */}
-          <section>
-            <h3 className="text-xs font-semibold text-ink-3 mb-2">Drive times</h3>
-            <div className={!isPro ? 'opacity-45 pointer-events-none' : undefined}>
-              <button
-                ref={refreshBtnRef}
-                className="btn-primary text-sm w-full"
-                onClick={handleRefresh}
-                disabled={!isPro || !hasHome || !postcodeChanged}
-                // A failed refresh lands the reader back here; the error is what they need to hear.
-                aria-describedby={refreshError ? refreshErrorId : undefined}
-                data-testid="settings-refresh-drive-btn"
-              >
-                Refresh drive times
-              </button>
-              {!hasHome && (
-                <p className="text-xs text-ink-3 mt-1">Set a home location first.</p>
-              )}
-              {isPro && settings.driveTimesCalculatedAt && (
-                <p
-                  ref={driveCalcRef}
-                  tabIndex={-1}
-                  className={`text-xs text-ink-3 mt-1 ${LANDING_TARGET}`}
-                  data-testid="settings-drive-calc-time"
-                >
-                  Last calculated: {formatCalcTime(settings.driveTimesCalculatedAt)}
-                </p>
-              )}
-              {refreshError && (
-                <p
-                  id={refreshErrorId}
-                  ref={refreshErrorRef}
-                  tabIndex={-1}
-                  className={`text-sm text-danger mt-1 ${LANDING_TARGET}`}
-                  data-testid="settings-refresh-error"
-                >
-                  {refreshError}
-                </p>
-              )}
-            </div>
-            {/* Outside the greyed wrapper, which is pointer-events-none. */}
-            {!isPro && <GuideWhy section="settingsDrive" testId="guide-why-drive" />}
-          </section>
+          <DriveTimesSection
+            drive={drive}
+            isPro={isPro}
+            hasHome={hasHome}
+            calculatedAt={settings.driveTimesCalculatedAt}
+            now={now}
+          />
 
           {/* Emails — every role. */}
           <EmailsSection
