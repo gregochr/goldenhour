@@ -2490,4 +2490,18 @@ describe('UserSettingsModal — one dialog node across the drive-time refresh', 
     expect(screen.getByText('Something went wrong — please try again.')).toBeInTheDocument();
     expect(node()).toBe(dialog);
   });
+
+  it('still lands on Back to settings when the reader is resting on the dialog itself', async () => {
+    getSettings.mockResolvedValue(PRO_SETTINGS);
+    const request = deferred();
+    refreshDriveTimes.mockReturnValue(request.promise);
+    renderModal();
+    fireEvent.click(await screen.findByRole('button', { name: 'Refresh drive times' }));
+    // A press on blank space during the wait leaves focus on the root, which only the result view's
+    // own ref can tell apart from a control the reader chose.
+    node().focus();
+
+    await land(() => request.resolve({ locationsUpdated: 3, calculatedAt: '2026-04-02T10:00:00Z' }));
+    expect(screen.getByRole('button', { name: 'Back to settings' })).toHaveFocus();
+  });
 });

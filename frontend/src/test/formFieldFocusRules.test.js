@@ -432,8 +432,13 @@ describe('the shared .field class carries the forced-colours-safe outline', () =
   });
 
   it('no auth page, shared auth component or the Settings dialog carries a per-file outline utility any more', () => {
+    const settingsFolder = readdirSync(pathOf('../components/settings'))
+      .filter((f) => /\.jsx?$/.test(f))
+      .map((f) => `../components/settings/${f}`);
+    expect(settingsFolder.length).toBeGreaterThan(0);
     ['../components/LoginPage.jsx', '../components/RegisterPage.jsx', '../components/ChangePasswordPage.jsx',
-      '../components/auth/PasswordInput.jsx', '../components/UserSettingsModal.jsx'].forEach((file) => {
+      '../components/auth/PasswordInput.jsx', '../components/UserSettingsModal.jsx',
+      ...settingsFolder, '../utils/settingsLanding.js'].forEach((file) => {
       expect(read(file), file).not.toMatch(/outline-(none|hidden)/);
     });
   });
