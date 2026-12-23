@@ -1111,7 +1111,8 @@ describe('the place panel shares Ask\'s column (K5)', () => {
       await act(async () => { view.rerender(inShell(rerenderProps)); });
     }
 
-    it('a place tapped after a step, while the step\'s night waits, is kept when the row lands', async () => {
+    /** Steps to a night pick whose row is still being fetched, then taps another place. Resolve the gate to land it. */
+    async function tapWhileTheStepsNightWaits() {
       const gate = deferred();
       getAstroAvailableDates.mockReturnValueOnce(gate.promise);
       const picks = [pick({ eventType: 'SUNSET' }), pick({
@@ -1129,11 +1130,27 @@ describe('the place panel shares Ask\'s column (K5)', () => {
         },
       });
       await act(async () => { lastLabels().onSelect('Weak'); });
+      return gate;
+    }
+
+    it('a place tapped after a step, while the step\'s night waits, is kept when the row lands', async () => {
+      const gate = await tapWhileTheStepsNightWaits();
 
       await act(async () => { gate.resolve([TODAY]); await gate.promise; });
 
       expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
       expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Weak');
+    });
+
+    describe('a place tapped and closed again while the step\'s night waits', () => {
+      it('leaves the pick\'s place to open when the row lands', async () => {
+        const gate = await tapWhileTheStepsNightWaits();
+        await act(async () => { lastCallout().onClose(); });
+
+        await act(async () => { gate.resolve([TODAY]); await gate.promise; });
+
+        expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Far');
+      });
     });
 
     it('stepping to a pick at another place in the SAME window shows that place, on the same mounted panel', async () => {
