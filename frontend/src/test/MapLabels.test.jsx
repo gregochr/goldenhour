@@ -784,6 +784,17 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
     expect(document.querySelector('[data-testid="map-label-tip"]')).toBeNull();
   });
 
+  it('asks an event-label function for the hovered place\'s own line', async () => {
+    restoreMeasure = withMeasuredLabels(50, 14);
+    currentMap = makeFullMap({ zoom: 13 });
+    await mount({ eventLabel: (hover) => `Sunset ${hover.name === 'Bamburgh' ? '16:07' : ''}`.trim() });
+    await act(async () => { runFrames(); });
+    const chip = [...document.querySelectorAll('[data-testid="map-label-chip"]')]
+      .find((el) => el.textContent.includes('Bamburgh'));
+    fireEvent.pointerEnter(chip, MOUSE);
+    expect(screen.getByTestId('map-label-tip')).toHaveTextContent('Sunset 16:07');
+  });
+
   it('a TOUCH pointerenter never shows the tooltip — a tap must not leave one stuck over the callout it opens', async () => {
     restoreMeasure = withMeasuredLabels(50, 14);
     currentMap = makeFullMap({ zoom: 13 });

@@ -23,9 +23,27 @@ function lightBody() {
   };
 }
 
-test('a card and the unselected map header print the base time', async ({ page }) => {
+/** A favourites body watching every served almanac date, fulfilled so that nothing is written to the shared fixture. */
+async function watchEverything(page) {
+  await page.route('**/api/user/settings/favourites', async (route) => {
+    const headers = await route.request().allHeaders();
+    const almanac = await page.request.get('/api/almanac', { headers: { authorization: headers.authorization } });
+    const body = await almanac.json();
+    const entries = body.events?.entries ?? [];
+    const dates = entries.map((e) => ({ key: `${e.type}:${e.startDate}`, createdAt: '2026-01-01T00:00:00Z' }));
+    return route.fulfill({ json: { places: [], areas: [], locationIds: [], dates } });
+  });
+}
+
+test('a card, its watched lane and the unselected map header print the base time', async ({ page }) => {
   test.setTimeout(60_000);
-  await page.route('**/api/user/settings/light**', (route) => route.fulfill({ json: lightBody() }));
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  await page.route('**/api/user/settings/light**', async (route) => {
+    await held;
+    await route.fulfill({ json: lightBody() });
+  });
+  await watchEverything(page);
   await loginAndWaitForForecast(page);
 
   await expect.poll(() => page.getByTestId('wf-heat-card').count()).toBeGreaterThanOrEqual(6);
@@ -33,8 +51,19 @@ test('a card and the unselected map header print the base time', async ({ page }
   const event = (await card.getByTestId('wf-heat-sun').innerText()).toLowerCase().includes('sunrise')
     ? 'SUNRISE' : 'SUNSET';
   const expected = event === 'SUNRISE' ? SUNRISE : SUNSET;
+
+  // While the light is outstanding the card holds the time's space and prints nothing in it.
+  await expect(card.getByTestId('wf-heat-time')).toHaveText(/^\s*$/);
+  await expect(card.getByTestId('wf-heat-card-button')).not.toHaveAccessibleName(/\d\d:\d\d|undefined/);
+  release();
+
   await expect(card.getByTestId('wf-heat-time')).toHaveText(expected);
   await expect(card.getByTestId('wf-heat-card-button')).toHaveAccessibleName(new RegExp(expected));
+  const plans = page.getByTestId('wf-watched-plan').filter({ hasText: /\d\d:\d\d/ });
+  await expect(plans.first()).toBeVisible();
+  for (const text of await plans.allInnerTexts()) {
+    expect(text).toMatch(new RegExp(`sunrise\\s+${SUNRISE}|sunset\\s+${SUNSET}`, 'i'));
+  }
 
   await card.click();
   await expect(page.getByTestId('map-screen')).toBeVisible();

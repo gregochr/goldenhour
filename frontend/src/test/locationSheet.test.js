@@ -24,12 +24,12 @@ const TODAY = '2026-08-14';
 
 /** The six strip descriptors, as `buildHeatStripCards` shapes them. */
 const WINDOWS = [
-  { key: '2026-08-14:SUNSET', date: '2026-08-14', targetType: 'SUNSET', dow: 'Fri', sunrise: false, label: 'Tonight Sunset', time: '20:37', verdictLabel: 'Worth it', confidence: 'high', away: false },
-  { key: '2026-08-15:SUNRISE', date: '2026-08-15', targetType: 'SUNRISE', dow: 'Sat', sunrise: true, label: 'Tomorrow Sunrise', time: '05:38', verdictLabel: 'Maybe', confidence: 'high', away: false },
-  { key: '2026-08-15:SUNSET', date: '2026-08-15', targetType: 'SUNSET', dow: 'Sat', sunrise: false, label: 'Tomorrow Sunset', time: '20:35', verdictLabel: 'Poor', confidence: 'medium', away: false },
-  { key: '2026-08-16:SUNRISE', date: '2026-08-16', targetType: 'SUNRISE', dow: 'Sun', sunrise: true, label: 'Sun Sunrise', time: '05:40', verdictLabel: 'Maybe', confidence: 'medium', away: false },
-  { key: '2026-08-16:SUNSET', date: '2026-08-16', targetType: 'SUNSET', dow: 'Sun', sunrise: false, label: 'Sun Sunset', time: '20:33', verdictLabel: 'Awaiting', confidence: 'low', away: false },
-  { key: '2026-08-17:SUNRISE', date: '2026-08-17', targetType: 'SUNRISE', dow: 'Mon', sunrise: true, label: 'Mon Sunrise', time: '05:42', verdictLabel: 'Not forecast', confidence: null, away: true },
+  { key: '2026-08-14:SUNSET', date: '2026-08-14', targetType: 'SUNSET', dow: 'Fri', sunrise: false, label: 'Tonight Sunset', time: '20:37', eventIso: '2026-08-14T19:37:00', verdictLabel: 'Worth it', confidence: 'high', away: false },
+  { key: '2026-08-15:SUNRISE', date: '2026-08-15', targetType: 'SUNRISE', dow: 'Sat', sunrise: true, label: 'Tomorrow Sunrise', time: '05:38', eventIso: '2026-08-15T04:38:00', verdictLabel: 'Maybe', confidence: 'high', away: false },
+  { key: '2026-08-15:SUNSET', date: '2026-08-15', targetType: 'SUNSET', dow: 'Sat', sunrise: false, label: 'Tomorrow Sunset', time: '20:35', eventIso: '2026-08-15T19:35:00', verdictLabel: 'Poor', confidence: 'medium', away: false },
+  { key: '2026-08-16:SUNRISE', date: '2026-08-16', targetType: 'SUNRISE', dow: 'Sun', sunrise: true, label: 'Sun Sunrise', time: '05:40', eventIso: '2026-08-16T04:40:00', verdictLabel: 'Maybe', confidence: 'medium', away: false },
+  { key: '2026-08-16:SUNSET', date: '2026-08-16', targetType: 'SUNSET', dow: 'Sun', sunrise: false, label: 'Sun Sunset', time: '20:33', eventIso: '2026-08-16T19:33:00', verdictLabel: 'Awaiting', confidence: 'low', away: false },
+  { key: '2026-08-17:SUNRISE', date: '2026-08-17', targetType: 'SUNRISE', dow: 'Mon', sunrise: true, label: 'Mon Sunrise', time: '05:42', eventIso: '2026-08-17T04:42:00', verdictLabel: 'Not forecast', confidence: null, away: true },
 ];
 
 const SPOT = { id: 7, name: 'Bamburgh', regionName: 'Northumberland' };
@@ -1031,7 +1031,7 @@ describe('buildLocationSheet rows', () => {
     expect(sheet.rows[0].light[0].range).toContain('20:41');
   });
 
-  it('⚠️ still falls through to the window header when the row carries no geometry either', () => {
+  it('⚠️ still falls through to the served window instant when the row carries no geometry either', () => {
     const sheet = buildLocationSheet(SPOT, [WINDOWS[0]], {
       slotIndex: buildSlotIndex([]),
       scoreIndex: buildScoreIndex(rows([{ date: '2026-08-14', targetType: 'SUNSET', rating: 3 }])),

@@ -130,7 +130,7 @@ describe('the base light in the briefing provider', () => {
 
     await act(async () => { fail(new Error('404')); });
     expect(text('base')).toBe('none false');
-    expect(text('card-time')).not.toBe('08:28');
+    expect(text('card-time')).toBe('08:33');
   });
 
   it('prints the away base\'s time, and going home asks for nothing more', async () => {
@@ -142,6 +142,7 @@ describe('the base light in the briefing provider', () => {
     await flush();
     expect(text('away')).toBe('08:24');
     expect(text('base')).toBe('08:24 false');
+    expect(text('card-time')).toBe('08:24');
 
     await act(async () => { fireEvent.click(screen.getByTestId('home-btn')); });
     await flush();

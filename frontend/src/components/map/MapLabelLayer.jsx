@@ -309,14 +309,17 @@ MapLabelLayer.propTypes = {
  *
  * @param {object} props
  * @param {object} props.hover the hovered spot
- * @param {string} props.eventLabel the active event's label
+ * @param {string|function} props.eventLabel the active event's label, or a function of the hovered spot giving it
+ *   (while a place is selected, so another place never reads under that place's time)
  * @returns {import('react').ReactElement} the lines
  */
 export function ChipTipLines({ hover, eventLabel }) {
   return (
     <>
       <div className="wf-maplab-tip-n">{hover.name}</div>
-      <div className="wf-maplab-tip-s">{tipRatingLine(hover, eventLabel)}</div>
+      <div className="wf-maplab-tip-s">
+        {tipRatingLine(hover, typeof eventLabel === 'function' ? eventLabel(hover) : eventLabel)}
+      </div>
       <div className="wf-maplab-tip-s">{tipPlaceLine(hover)}</div>
       {hover.tideTier && hover.tideFitPhrase && (
         <div
@@ -336,5 +339,5 @@ ChipTipLines.propTypes = {
     tideTier: PropTypes.string,
     tideFitPhrase: PropTypes.string,
   }).isRequired,
-  eventLabel: PropTypes.string,
+  eventLabel: PropTypes.oneOfType([PropTypes.string, PropTypes.func]),
 };

@@ -5,11 +5,12 @@
  * <p>What breaks if these fail: a card and the map print different minutes for one window again; home's minute prints
  * under an away origin; a card flips from one minute to another as the light arrives.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { baseTimeFor, windowTime, withBaseTimes } from '../utils/baseLight.js';
 import { buildWindowCards } from '../utils/windowFirstCards.js';
 import { buildHeatStripCards } from '../utils/windowFirstStrip.js';
-import { buildLocationSheet } from '../utils/locationSheet.js';
+import { buildLocationSheet, buildSlotIndex } from '../utils/locationSheet.js';
+import { buildPlanConflict } from '../utils/planConflicts.js';
 import { buildSearchGroups } from '../utils/planSearch.js';
 import { buildWatchedLanes } from '../utils/watchedDates.js';
 import { isEventTimePast } from '../utils/briefingDisplay.js';
@@ -41,6 +42,74 @@ const daysOf = ({ rating = 4, eventTime = SERVED_ISO } = {}) => [{
 const cardFor = (base, options, travel = new Set()) => buildWindowCards(
   EVENTS, daysOf(options), TODAY, TOMORROW, travel, new Map(), { limitMinutes: null, base },
 )[0];
+
+afterEach(() => vi.useRealTimers());
+
+describe('a shaped Lite card', () => {
+  // The earliest and highest-rated place is outside the reader's sub-regions, so it is never the card's best place.
+  const days = [{
+    date: TODAY,
+    eventSummaries: [{
+      targetType: 'SUNRISE',
+      window: { verdict: 'WORTH_IT', badges: [], eventTime: SERVED_ISO },
+      unregioned: [],
+      regions: [{
+        regionName: 'North',
+        slots: [
+          { ...slot(1, 'Angel', SERVED_ISO, null), gated: true },
+          slot(2, 'Thrunton Wood', BEST_ISO, 4),
+        ],
+      }],
+    }],
+  }];
+  const liteCard = (base) => buildWindowCards(
+    EVENTS, days, TODAY, TOMORROW, new Set(), new Map(),
+    { limitMinutes: null, allowedIds: new Set([2]), locations: [], base },
+  )[0];
+
+  it('prints the base\'s time, and with no postcode its own best place\'s', () => {
+    expect(liteCard(SETTLED).time).toBe('08:28');
+    expect(liteCard({ light: null, pending: false }).time).toBe('08:33');
+    expect(liteCard({ light: null, pending: false }).bestReach.locationName).toBe('Thrunton Wood');
+  });
+});
+
+describe('the plan-conflict line', () => {
+  const line = (base) => buildPlanConflict({
+    cards: buildWindowCards(
+      EVENTS, daysOf(), TODAY, TOMORROW, new Set(), new Map(), { limitMinutes: null, minRating: 5, base },
+    ), tierId: 'any', limitMinutes: null, floorId: '5', minRating: 5,
+  }).line;
+
+  it('names the window with the base\'s time', () => {
+    expect(line(SETTLED).announce).toContain('08:28');
+  });
+
+  it('names the window with no time, and no "undefined", while the light loads', () => {
+    const { announce, text } = line({ light: undefined, pending: true });
+    expect(`${announce} ${text}`).not.toMatch(/\d\d:\d\d|undefined/);
+  });
+});
+
+describe('the location sheet\'s own time', () => {
+  const windows = () => buildHeatStripCards(EVENTS, [cardFor(SETTLED)], new Set(), daysOf(), TODAY);
+
+  it('is the place\'s own slot time where the base\'s differs', () => {
+    const sheet = buildLocationSheet({ id: 2, name: 'Thrunton Wood' }, windows(), {
+      slotIndex: buildSlotIndex(daysOf()), todayStr: TODAY,
+    });
+    expect(windows()[0].time).toBe('08:28');
+    expect(sheet.rows[0].time).toBe('08:33');
+  });
+
+  it('is empty, never the base\'s, for a window with no instant at all', () => {
+    const [cell] = windows();
+    const sheet = buildLocationSheet({ id: 2, name: 'Thrunton Wood' }, [{ ...cell, eventIso: null }], {
+      todayStr: TODAY,
+    });
+    expect(sheet.rows[0].time).toBe('');
+  });
+});
 
 describe('baseTimeFor', () => {
   it('looks the time up by date and event', () => {
@@ -100,8 +169,10 @@ describe('the card\'s time', () => {
     const later = { light: { days: [{ date: TODAY, sunrise: '08:33', sunset: '16:14' }] }, pending: false };
     const card = cardFor(later);
     expect(card.time).toBe('08:33');
-    expect(card.eventIso).toBe(SERVED_ISO);
-    expect(isEventTimePast(card.eventIso)).toBe(isEventTimePast(SERVED_ISO));
+    // 08:55: past the served 08:18 and its half hour, not yet past the base's 08:33 and its half hour.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${TODAY}T08:55:00Z`));
+    expect(isEventTimePast(card.eventIso)).toBe(true);
   });
 });
 

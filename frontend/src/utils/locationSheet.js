@@ -886,12 +886,12 @@ export function buildLocationSheet(spot, windows, {
       // fixture, with nothing on screen to explain the gap. Second choice is this location's own
       // event instant recovered from its score row (see `eventInstantOf` — the light line is built
       // from the same geometry, so without this the two could print different sunrises one line
-      // apart). The window's SERVED clock survives only as the LAST resort, for a window with neither: never
-      // `card.time`, which is the reader's base time (ux-findings-plan.md F1) and no time of this place.
+      // apart). The window's SERVED clock survives only as the LAST resort, for a window with neither, and with no
+      // served instant the row prints no time: never `card.time`, which is the reader's base time
+      // (ux-findings-plan.md F1) and no time of this place.
       time: formatTime(slot?.eventTime)
         || formatTime(card.away ? null : eventInstantOf(score, card.targetType))
-        || formatTime(card.eventIso ?? card.awayEventIso)
-        || card.time,
+        || formatTime(card.eventIso ?? card.awayEventIso),
       away: Boolean(card.away),
       // This place's own event instant as served (UTC), which the sheet matches against `GET /api/warnings` for the
       // weather-warning chips. A travel day has no score lookup, so only the briefing slot can name its instant.

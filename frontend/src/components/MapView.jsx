@@ -87,7 +87,7 @@ import { buildThinCounts } from '../utils/mapThinSample.js';
 import {
   standDownFooterCount, weatherStoodOf,
 } from '../utils/mapStandDown.js';
-import { withScopedSolarTimes, withSelectedPlaceTimes } from '../utils/mapScopedTime.js';
+import { withScopedSolarTimes, withSelectedPlaceTimes, tooltipEventLabel } from '../utils/mapScopedTime.js';
 import { confidenceScalar, daysOut, resolveConfidence } from '../utils/confidenceUtils.js';
 import { GLANCE_MINUTES } from '../utils/planningArea.js';
 import { latLngBounds } from '../utils/heatGeometry.js';
@@ -2730,7 +2730,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const mapEventLabel = (() => {
     const row = mapEvents[activeEvIndex];
     if (!row) return '';
-    return row.time ? `${row.label} ${row.time}` : row.label;
+    return tooltipEventLabel({
+      row, selected: selectedLoc, locations, slotIndex, scoreIndex, formatTimeUk: formatEventTimeUk,
+    });
   })();
 
   /** The row `MapCallout`'s verdict block and "every window" strip treat as "now showing" — the
