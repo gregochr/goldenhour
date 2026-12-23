@@ -308,7 +308,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - name: Install dependencies
-        run: cd frontend && npm ci
+        run: cd frontend && npm ci --ignore-scripts
 
       # Coverage is collected here and judged only after the merge: half the suite cannot meet a floor. The
       # `default` reporter keeps failing test names in this log and `github-actions` annotates them.
@@ -352,7 +352,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - name: Install dependencies
-        run: cd frontend && npm ci
+        run: cd frontend && npm ci --ignore-scripts
 
       - name: Lint
         run: cd frontend && npm run lint
@@ -504,7 +504,7 @@ jobs:
 
       - name: Install dependencies
         if: needs.changes.outputs.docs_only != 'true'
-        run: cd frontend && npm ci
+        run: cd frontend && npm ci --ignore-scripts
 
       - name: Download the shard reports
         if: needs.changes.outputs.docs_only != 'true'
@@ -708,7 +708,7 @@ jobs:
 
       - name: Install frontend dependencies
         if: needs.changes.outputs.docs_only != 'true'
-        run: cd frontend && npm ci
+        run: cd frontend && npm ci --ignore-scripts
 
       # src/local and src/local-test are outside the backend job (no JaCoCo, checkstyle or SpotBugs there), so the
       # fixture seeder's own gate runs here, before it is packaged into the jar the suite boots. The checkstyle
