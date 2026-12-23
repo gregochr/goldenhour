@@ -1386,10 +1386,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * the two memos below bust exactly when the date rolls and not otherwise. Three independent
    * {@code ukDateStr()} calls could not disagree WITHIN a render — but two of them sat behind memos
    * keyed on other things, so across UK midnight they could and did disagree with the third.
-   *
-   * <p>Not every date read on this tab: {@code astroConfidenceScalar} and {@code auroraConfidenceScalar} read their own
-   * {@code ukDateStr()}. They feed a haze scalar rather than deciding whether a row or a rating exists, so neither is on
-   * this rule's path — named here so the omission reads as a bound, not an oversight.
    */
   const mapTodayStr = ukDateStr();
 
@@ -1735,8 +1731,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   /** The aurora field's own confidence — the astro arm's formula, on the aurora night (plan D2). */
   const auroraConfidenceScalar = useMemo(() => {
     if (!isAuroraMode) return null;
-    return confidenceScalar(resolveConfidence(null, daysOut(nightDate, ukDateStr())));
-  }, [isAuroraMode, nightDate]);
+    return confidenceScalar(resolveConfidence(null, daysOut(nightDate, mapTodayStr)));
+  }, [isAuroraMode, nightDate, mapTodayStr]);
 
   /**
    * The astro field's own confidence — adversarial review finding (real #3). Astro carries no
@@ -1749,8 +1745,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    */
   const astroConfidenceScalar = useMemo(() => {
     if (!isAstroMode) return null;
-    return confidenceScalar(resolveConfidence(null, daysOut(nightDate, ukDateStr())));
-  }, [isAstroMode, nightDate]);
+    return confidenceScalar(resolveConfidence(null, daysOut(nightDate, mapTodayStr)));
+  }, [isAstroMode, nightDate, mapTodayStr]);
 
   /**
    * This window's kernel points, narrowed to that pool.

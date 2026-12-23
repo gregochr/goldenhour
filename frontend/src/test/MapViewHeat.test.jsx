@@ -1355,6 +1355,21 @@ describe('MapView heat — the modes it stands down for', () => {
     expect(heatLayerProps.last.conf).toBe(0.5);
   });
 
+  // Four days out is 'low'; past UK midnight the same night is three, 'medium'. Aurora takes the same formula.
+  it.each(['ASTRO', 'AURORA'])('re-reads the %s field\'s confidence on a map left open over UK midnight', async (kind) => {
+    vi.setSystemTime(new Date(`${TODAY}T23:30:00Z`));
+    auroraStatus = { active: true, level: 'QUIET' };
+    const night = { heat: heatProp(), date: '2026-01-19', autoEventType: kind };
+    const view = await renderMap(night);
+    await screen.findByTestId('map-heat-layer');
+    expect(heatLayerProps.last.conf).toBe(0.5);
+
+    vi.setSystemTime(new Date('2026-01-16T00:10:00Z'));
+    await act(async () => { view.rerender(<MapView locations={makeLocations()} {...night} />); });
+
+    expect(heatLayerProps.last.conf).toBe(0.82);
+  });
+
   it('bounds the astro multi-date preview fetch to the solar horizon, not the full available-dates list (PR #731 review)', async () => {
     // The real `getAstroConditions/getAstroAvailableDates` endpoints answer with every distinct
     // date ever persisted — a writer replaces a rerun date's row rather than pruning it — so an
