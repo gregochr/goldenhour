@@ -1,8 +1,7 @@
 /**
- * What only `MapView` can prove about its place card: that the briefing's slot index, the reader's role and the pane's
- * outcome ratings really reach it (the card's own suites hand those in directly), that a phone mounts no tide strip, and
- * that the phone's counts footer stays in the accessibility tree. (These cases lived in
- * `MapViewTideStripCalloutWiring.test.jsx`, whose tide-strip height wiring went with the marker-anchored phone card.)
+ * What only `MapView` can prove about its place card: the briefing's slot index, the reader's role and the outcome
+ * ratings reach it, a phone mounts no tide strip, and the phone's counts footer stays in the accessibility tree. The
+ * file keeps its name from the strip-height wiring it also held, which went with the marker-anchored phone card.
  */
 import React from 'react';
 import {
@@ -64,7 +63,16 @@ vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/M
 
 /** Stands in for the toolbar, whose Tide button is the strip's only mount. */
 vi.mock('../components/map/MapToolbar.jsx', () => ({
-  default: () => <div data-testid="probe-tide-strip" />,
+  default: () => {
+    return (
+      <button
+        type="button"
+        data-testid="probe-tide-strip"
+      >
+        tide strip
+      </button>
+    );
+  },
 }));
 
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER' }) }));
@@ -202,14 +210,16 @@ describe('MapView — the rating block\'s inputs reach MapCallout (outcome-ratin
   });
 });
 
-describe('MapView — the tide strip\'s only mount is the toolbar, which a phone does not have', () => {
-  it('mounts none on the phone', async () => {
+describe('MapView — the MapTideStrip mount', () => {
+  it('⚠️ M3: no MapTideStrip mounts on the phone at all any more — the peek sheet\'s Tide section replaced it', async () => {
     mockIsMobile = true;
     await renderMap();
+    await selectTheSpot();
+
     expect(document.querySelectorAll('[data-testid="probe-tide-strip"]')).toHaveLength(0);
   });
 
-  it('mounts exactly one on a wider screen', async () => {
+  it('exactly ONE MapTideStrip mount exists on the desktop/tablet viewport — the phone caller is gone, not merely inert', async () => {
     await renderMap();
     expect(document.querySelectorAll('[data-testid="probe-tide-strip"]')).toHaveLength(1);
   });
