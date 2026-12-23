@@ -12,7 +12,7 @@ import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import {
-  act, render, screen, fireEvent, within,
+  act, render, screen, fireEvent, within, waitFor,
 } from '@testing-library/react';
 
 vi.mock('leaflet', () => {
@@ -787,6 +787,25 @@ describe('MapView stand-down — the stood place labels MapLabels names', () => 
     const close = await screen.findByTestId('map-callout-close');
     await act(async () => { fireEvent.click(close); });
     expect(document.activeElement).toBe(screen.getByText('stood label'));
+  });
+
+  // A chip drawn only for being selected leaves a label paint after the selection does, focus and all.
+  it.each([
+    ['✕', (close) => fireEvent.click(close)],
+    ['Escape', (close) => fireEvent.keyDown(close, { key: 'Escape' })],
+  ])('keeps focus in the pane when the focused chip is dropped after %s', async (_, press) => {
+    await renderMap({ heat: heatFor({ rated: [1], bestRating: 4 }), autoEventType: 'SUNSET' });
+    await act(async () => { labelProps.last.onSelect(`Wastwater-${nonce}`); });
+    const close = await screen.findByTestId('map-callout-close');
+    const chip = screen.getByTestId('wf-map-pane').appendChild(document.createElement('button'));
+    Object.assign(chip.dataset, { testid: 'map-label-chip', selected: 'true' });
+    close.focus();
+
+    await act(async () => { press(close); });
+    expect(document.activeElement).toBe(chip);
+    chip.remove();
+
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('wf-map-pane')));
   });
 
   it('a selected place that is NOT stood is still pushed as a chip, as ever', async () => {

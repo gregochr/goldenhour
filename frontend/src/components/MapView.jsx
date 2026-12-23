@@ -5376,8 +5376,19 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    */
   function closeCallout() {
     placeOpenerRef.current = null;
+    clearSelectionKeepingFocus();
+  }
+
+  /**
+   * Focus to the selected marker, then the selection goes. A chip drawn only for being selected leaves with it, a
+   * label paint later, taking the focus to the page's body: the pane takes it back, so Escape still works.
+   */
+  function clearSelectionKeepingFocus() {
     returnFocusToSelection();
     setSelectedLocationName(null);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (document.activeElement === document.body) mapPaneRef.current?.focus({ preventScroll: true });
+    }));
   }
 
   /**
@@ -5894,9 +5905,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     if (selectedLocationName != null && arrivalOpenName.current?.name !== selectedLocationName) {
       // Escape closes the card the way its ✕ does: focus to the marker. But only when focus was inside the map pane:
       // an Escape pressed on the map view's own header (`publishEscape`) must keep the focus it has.
-      if (mapPaneRef.current?.contains(document.activeElement)) returnFocusToSelection();
       placeOpenerRef.current = null;
-      setSelectedLocationName(null);
+      if (mapPaneRef.current?.contains(document.activeElement)) clearSelectionKeepingFocus();
+      else setSelectedLocationName(null);
       return true;
     }
     // The selected hot topics are the LAST layer to go, after the callout: one press clears them all, one level.
