@@ -6054,7 +6054,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               padding: heatBoundsPadding,
               ownMoveUntil: tideUpsellMoveClocks,
               readerMark: heat?.framingMark,
-              doorNonce: planHandoff?.nonce ?? null,
+              // An in-place door (`source: 'map'`, the aurora banner) moves no camera of its own.
+              doorNonce: planHandoff?.source === 'map' ? null : (planHandoff?.nonce ?? null),
               tappedMark,
               readerPick: jumpFitOverride ? jumpFitOverride.readerPick === true : heatFitByReader,
               fallbackBounds: bounds,

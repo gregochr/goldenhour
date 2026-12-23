@@ -5,7 +5,8 @@
 import {
   describe, it, expect, beforeEach, vi,
 } from 'vitest';
-import { act, renderHook } from '@testing-library/react';
+import { StrictMode, useEffect, useRef } from 'react';
+import { act, render, renderHook } from '@testing-library/react';
 import L from 'leaflet';
 
 let fakeMap;
@@ -304,6 +305,37 @@ describe('a box that changes after the view was taken', () => {
     update({ doorNonce: 2, tappedMark: 2, bounds: THIRD });
     update({ doorNonce: 2, tappedMark: 2, bounds: OTHER });
     expect(fits()).toBe(1);
+  });
+
+  // The first handoff of a page load is nonce 0, which is a door like any other.
+  it('completes the framing for a door whose nonce is 0', () => {
+    const { update } = mount({ bounds: BOUNDS, nonce: 0, doorNonce: null });
+    fire('wf:viewframed');
+    update({ doorNonce: 0, bounds: OTHER });
+    expect(fits()).toBe(1);
+  });
+
+  // StrictMode runs the mount effects twice; a sibling's frame lands between the two passes.
+  it('keeps a frame made on mount under StrictMode', () => {
+    function Frames() {
+      const done = useRef(false);
+      useEffect(() => {
+        if (done.current) return;
+        done.current = true;
+        fire('wf:viewframed');
+      }, []);
+      return null;
+    }
+    const tree = (bounds) => (
+      <StrictMode>
+        <HeatBoundsController bounds={bounds} nonce={0} doorNonce={1} readerMark="home|0" />
+        <Frames />
+      </StrictMode>
+    );
+    const { rerender } = render(tree(BOUNDS));
+    const before = fits();
+    rerender(tree(OTHER));
+    expect(fits()).toBe(before);
   });
 
   it('keeps what was taken when the door is withdrawn', () => {

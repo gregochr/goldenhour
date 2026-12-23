@@ -8,7 +8,6 @@ import {
 } from 'vitest';
 import { screen, act } from '@testing-library/react';
 import { createCoverStore } from '../context/AskPlaceSlotContext.jsx';
-import { mapViewState } from './mapViewMocks.jsx';
 import { installGlanceHooks } from './mapViewGlanceHarness.jsx';
 import { mapViewState } from './mapViewMocks.jsx';
 import {
@@ -114,6 +113,8 @@ describe('what the area fit is told', () => {
     await view.again({ planHandoff: { ...DOOR, nonce: 2 } });
     expect(told.area.doorNonce).toBe(2);
     await view.again({ planHandoff: null });
+    expect(told.area.doorNonce).toBeNull();
+    await view.again({ planHandoff: { ...DOOR, source: 'map', nonce: 3 } });
     expect(told.area.doorNonce).toBeNull();
   });
 

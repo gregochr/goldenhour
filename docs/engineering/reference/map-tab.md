@@ -246,7 +246,8 @@ below), not the 266px card anchored to the marker. `MapView` mounts one or the o
   `VIEW_FRAMED_EVENT` once they have moved (a held one, when it runs). It is not `VIEW_TAKEN_EVENT`, which would also
   cancel the place panel's pan. The area fit's own moves never say it, so a door with no frame of its own is still
   completed by late data, as are a scope press, a region jump and "My area". A tapped place stays taken once closed (the
-  panel may have panned to it); the best bet on arrival is not a tap. A withdrawn door clears nothing. A zoom made within a door
+  panel may have panned to it); the best bet on arrival is not a tap. A withdrawn door clears nothing, and nor does an
+  in-place one (`source: 'map'`, the aurora banner), which moves no camera of its own. A zoom made within a door
   move's own 1.5 s stamp is not counted as the reader's (the tide upsell's rule, unchanged). For a Lite reader any change
   to the served allowed list counts as the reader's, even when it only landed.
 - **Ask's fit leaves the docked panel's room** (`panelRoom`), read as each move is made: the panel up, or a best bet still

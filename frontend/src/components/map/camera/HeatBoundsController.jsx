@@ -71,11 +71,23 @@ export default function HeatBoundsController({
 }) {
   const map = useMap();
   const takenRef = useViewTaken(map, ownMoveUntil);
-  // The reader changed what the framing is (their origin, home, drive times, sub-region picks, or a map door): the
-  // bounds that follow are theirs to see, whatever took the view before. Declared before the fit, for the same commit.
-  useEffect(() => { takenRef.current = false; }, [readerMark, takenRef]);
+  // The reader changed what the framing is (their origin, home, drive times or sub-region picks): the bounds that
+  // follow are theirs to see, whatever took the view before. Declared before the fit, for the same commit. Only a
+  // CHANGE clears, here and for a door: StrictMode runs the mount effects twice, and the second pass would forget a
+  // frame made between the two.
+  const lastMark = useRef(readerMark);
+  useEffect(() => {
+    if (lastMark.current === readerMark) return;
+    lastMark.current = readerMark;
+    takenRef.current = false;
+  }, [readerMark, takenRef]);
   // A new door, not a withdrawn one: a handoff cleared behind the reader leaves what they are looking at taken.
-  useEffect(() => { if (doorNonce != null) takenRef.current = false; }, [doorNonce, takenRef]);
+  const lastDoor = useRef(doorNonce);
+  useEffect(() => {
+    if (lastDoor.current === doorNonce) return;
+    lastDoor.current = doorNonce;
+    if (doorNonce != null) takenRef.current = false;
+  }, [doorNonce, takenRef]);
   // A place the reader tapped, which stays theirs once closed: the panel may have panned to it.
   useEffect(() => { if (tappedMark > 0) takenRef.current = true; }, [tappedMark, takenRef]);
   /** The framing asked for, apart from its box: a press bumps the nonce, a region jump brings its own padding. */
