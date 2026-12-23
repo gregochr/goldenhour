@@ -728,7 +728,7 @@ class AuthControllerTest extends AbstractControllerTest {
     @DisplayName("POST /api/auth/verify-email returns 200 with userId for valid token")
     void verifyEmail_valid_returns200() throws Exception {
         when(registrationService.verifyEmail("valid-token")).thenReturn(
-                new RegistrationService.VerifiedEmail(42L, "setup-raw"));
+                new RegistrationService.VerifiedEmail(42L, "setup-raw", "newuser"));
 
         mockMvc.perform(post("/api/auth/verify-email")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -736,7 +736,22 @@ class AuthControllerTest extends AbstractControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.userId").value(42))
                 .andExpect(jsonPath("$.verified").value(true))
-                .andExpect(jsonPath("$.setupToken").value("setup-raw"));
+                .andExpect(jsonPath("$.setupToken").value("setup-raw"))
+                .andExpect(jsonPath("$.username").value("newuser"));
+    }
+
+    @Test
+    @DisplayName("POST /api/auth/verify-email leaves username out when the account row is gone")
+    void verifyEmail_noAccountRow_omitsUsername() throws Exception {
+        when(registrationService.verifyEmail("orphan-token")).thenReturn(
+                new RegistrationService.VerifiedEmail(42L, "setup-raw", null));
+
+        mockMvc.perform(post("/api/auth/verify-email")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"orphan-token\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.setupToken").value("setup-raw"))
+                .andExpect(jsonPath("$.username").doesNotExist());
     }
 
     @Test
@@ -749,7 +764,8 @@ class AuthControllerTest extends AbstractControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"token\":\"bad-token\"}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("This link has already been used"));
+                .andExpect(jsonPath("$.error").value("This link has already been used"))
+                .andExpect(jsonPath("$.username").doesNotExist());
     }
 
     @Test

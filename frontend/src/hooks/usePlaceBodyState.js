@@ -18,14 +18,13 @@ import { isEventTimePast, AFTERGLOW_MS } from '../utils/briefingDisplay.js';
  *
  * <p>It lives in a hook, called by the parent and handed to {@code MapPlaceBody} as props, rather than inside the
  * body, for the reason the callout always gave: the phone card places itself from a dependency list of its own
- * props and state, and a child's private state cannot be named in it. {@code stripOpen}, {@code changing},
+ * props and state, and a child's private state cannot be named in it. {@code changing},
  * {@code adminOpen}, the rating block's layout string, the Admin list's layout string and the warning strip's
  * layout string all change the card's height, so the phone card's repaint reads them from here.
  *
- * <p>What it owns: the every-event strip's open flag, the rating block's two layout flags, the rating block's mount
+ * <p>What it owns: the rating block's two layout flags, the rating block's mount
  * condition and the reader's own rating for the slot, the Admin's "All ratings" rows, and the Met Office warnings for
- * the window. The strip and the rating flags reset during render when the selection (or, for the rating flags, the
- * window) changes, so a new selection never paints one frame with the previous place's state.
+ * the window. The rating flags reset during render when the selection or the window changes, so a new selection never paints one frame with the previous place's state.
  *
  * @param {object} args
  * @param {?object} args.location the selected location
@@ -41,7 +40,6 @@ export function usePlaceBodyState({
 }) {
   // The shared Met Office warnings (a hook, so called unconditionally by the parent).
   const served = useWarnings();
-  const [stripOpen, setStripOpen] = useState(false);
   // The rating block's two layout states are OWNED here, not by the block (outcome-rating-plan.md section 1 #3, 2 #5):
   // `changing` swaps a 40px "You rated" row for the 44px grid; `adminOpen` is the Admin's "All ratings" box (O5a).
   const [changing, setChanging] = useState(false);
@@ -103,14 +101,6 @@ export function usePlaceBodyState({
     ? `${served.stale ? 's' : 'f'}:${windowWarnings.map((w) => `${w.warningId}${w.updated ? 'u' : ''}`).join(',')}`
     : '';
 
-  // The strip collapses back to its default the moment the selection itself changes. Adjusted DURING RENDER (React's
-  // own pattern for "reset state when a prop changes") so a fresh selection never paints one frame with the previous
-  // location's strip still open.
-  const [prevLocKey, setPrevLocKey] = useState(locKey);
-  if (locKey !== prevLocKey) {
-    setPrevLocKey(locKey);
-    setStripOpen(false);
-  }
   // The rating block's two states reset on a new selection OR a new window (the admin list is per spot and window).
   const blockKey = `${locKey}|${event?.id ?? ''}`;
   const [prevBlockKey, setPrevBlockKey] = useState(blockKey);
@@ -124,8 +114,6 @@ export function usePlaceBodyState({
     locKey,
     blockKey,
     isHide,
-    stripOpen,
-    setStripOpen,
     changing,
     setChanging,
     adminOpen,

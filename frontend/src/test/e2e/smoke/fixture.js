@@ -241,7 +241,7 @@ export async function fetchForecast(page, date) {
 }
 
 /**
- * The briefing as this session is served it (the weather oracle for the location sheet's comfort rows).
+ * The briefing as this session is served it (the weather oracle for the place card's weather).
  *
  * @param {import('@playwright/test').Page} page a signed-in page
  * @returns {Promise<object>}
@@ -449,17 +449,35 @@ export async function chipStars(page) {
  * @returns {Promise<Array<{name: string, star: number}>>}
  */
 export async function settledChipStars(page) {
+  await unchangedOverThreeFrames(page, () => chipStars(page), 'the Map labels to settle after the last change');
+  return chipStars(page);
+}
+
+/** Polls until {@code read} returns the same thing on both sides of three animation frames. */
+async function unchangedOverThreeFrames(page, read, message) {
   let previous = null;
   await expect.poll(async () => {
     await page.evaluate(() => new Promise((resolve) => {
       requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     }));
-    const current = JSON.stringify(await chipStars(page));
+    const current = JSON.stringify(await read());
     const unchanged = current === previous;
     previous = current;
     return unchanged;
-  }, { message: 'the Map labels to settle after the last change' }).toBe(true);
-  return chipStars(page);
+  }, { message }).toBe(true);
+}
+
+/**
+ * Resolves once no visible chip has moved for three animation frames: the camera has come to rest. A flight can
+ * leave the chip LIST alone for longer than that while every chip is still travelling, so this compares positions.
+ *
+ * @param {import('@playwright/test').Page} page
+ */
+export async function chipsAtRest(page) {
+  await unchangedOverThreeFrames(page, () => visibleChips(page).evaluateAll((els) => els.map((el) => {
+    const box = el.getBoundingClientRect();
+    return [el.getAttribute('aria-label'), Math.round(box.left), Math.round(box.top)];
+  })), 'the Map labels to come to rest');
 }
 
 /**

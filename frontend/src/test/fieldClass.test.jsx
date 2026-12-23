@@ -13,6 +13,7 @@ import UserSettingsModal from '../components/UserSettingsModal.jsx';
 import { AuthProvider } from '../context/AuthContext.jsx';
 import * as AuthApi from '../api/authApi.js';
 import { getSettings } from '../api/settingsApi.js';
+import { SETTINGS_FOLDER, SETTINGS_SOURCES } from './settingsSources.js';
 
 vi.mock('../api/authApi.js');
 // Only the Settings test below reads the API; PostcodeCapture and the auth pages never call it here.
@@ -266,10 +267,21 @@ describe('the auth screens use status tokens, not raw colours', () => {
 });
 
 describe('the Settings dialog uses status tokens, not raw colours', () => {
-  const text = read('../components/UserSettingsModal.jsx');
+  const text = SETTINGS_SOURCES.map(read).join('\n');
   // The role badges keep their own palette on purpose (README task 13: "leave the role badges"),
   // so the one const that holds them is cut out before the scan rather than the scan loosened.
-  const withoutBadges = text.replace(/const ROLE_LABELS = \{[\s\S]*?\n\};/, '');
+  const stripBadges = (source) => source.replace(/const ROLE_LABELS = \{[\s\S]*?\n\};/, '');
+  const withoutBadges = stripBadges(text);
+
+  it('has a settings folder to scan', () => {
+    expect(SETTINGS_FOLDER.length).toBeGreaterThan(0);
+  });
+
+  it.each(SETTINGS_SOURCES)('%s names no raw colour and no per-file outline utility', (file) => {
+    const source = stripBadges(read(file));
+    expect(source).not.toMatch(/\b(?:text|border|bg)-(?:red|green|amber|sky|emerald)-\d{2,3}\b/);
+    expect(source).not.toMatch(/outline-(none|hidden)/);
+  });
 
   it('the badge const wears role tokens, and no raw red, green, amber or sky utility appears anywhere', () => {
     expect(text).toMatch(/ROLE_LABELS = \{[\s\S]*bg-danger\/15[\s\S]*bg-caution\/15[\s\S]*bg-tide\/15/);

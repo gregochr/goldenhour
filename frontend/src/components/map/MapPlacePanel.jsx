@@ -12,7 +12,8 @@ import { usePlaceBodyState } from '../../hooks/usePlaceBodyState.js';
 import { useMapPoint } from '../../hooks/useMapPoint.js';
 import { usePlacePan } from '../../hooks/usePlacePan.js';
 import MapPlaceHead from './MapPlaceHead.jsx';
-import MapPlaceBody, { placeCardPropTypes } from './MapPlaceBody.jsx';
+import MapPlaceBody from './MapPlaceBody.jsx';
+import { placeCardPropTypes } from './place/placeCardPropTypes.js';
 import MapPlaceActions from './MapPlaceActions.jsx';
 
 /** "Zoom to it" floors the zoom rather than merely flying to the point (README section 7 actions). */
@@ -110,7 +111,7 @@ function controlObstacles(container, size, panelWidth) {
 export default function MapPlacePanel(props) {
   const {
     location, event = null, dayMode = false, userRole = null, ratings = null, slotIndex = null, scoreIndex = null,
-    onOpenInPlan = null, onClose = null, onProgrammaticMove = null, flyInFlightRef = null,
+    onClose = null, onProgrammaticMove = null, flyInFlightRef = null,
     viewTakenRef = null,
     stackNode = null, pickNav = null, onBackToAsk = null, driveMinutes = null, distanceMiles = null, driveTo = null,
     viewlineUpsell = null,
@@ -281,6 +282,8 @@ export default function MapPlacePanel(props) {
           upsell={favouriteUpsell}
           closeRef={closeRef}
           onClose={stacked ? null : () => onClose?.()}
+          driveMinutes={driveMinutes}
+          past={Boolean(event?.past)}
         />
         {/* Between the head and the scroller, never inside the scroller: its trigger is in the fixed head, so an upsell
             that scrolled away with the body would open out of sight with focus on an invisible heading. */}
@@ -299,7 +302,6 @@ export default function MapPlacePanel(props) {
           driveTo={driveTo}
           viewlineUpsell={viewlineUpsell}
           onZoom={() => map?.flyTo?.([location.lat, location.lon], Math.max(map.getZoom?.() ?? 0, ZOOM_TO_FLOOR))}
-          onOpenInPlan={(opener) => onOpenInPlan?.(opener)}
         />
         </div>,
         host,

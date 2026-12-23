@@ -73,7 +73,7 @@ import { ukDateStr } from './mapDates.js';
  * sooner too. Both clauses moved in the safe direction.
  *
  * <p>⚠️ <b>P8 built that surface, and the day marker shipped with it — on a SECOND function.</b>
- * The condition P7 named is exactly {@code LocationFourDaySheet}: reached from search, which
+ * The condition P7 named was the four-day location sheet (since deleted): reached from search, which
  * matches the whole roster rather than the scope, over a shared matrix that covers the whole roster
  * too, so Keswick to the far north-east is hours rather than minutes and a wrap is ordinary there.
  * The home arm has the same hole from the other end — {@code GET /api/user/settings/reach} also
@@ -177,8 +177,8 @@ export function arrivalTime(eventTimeUtc, setupMinutes = SETUP_MINUTES) {
  *
  * <p>The same Javadoc then names the condition that reopens it: <em>"any future surface that renders
  * a base-measured drive to a spot outside the origin's region … a P8 sheet that reaches past the
- * card descriptor … If that is built, the day marker ships with it."</em> That surface is
- * {@code LocationFourDaySheet}. It is reached from search, search matches the whole roster rather
+ * card descriptor … If that is built, the day marker ships with it."</em> That surface was
+ * the four-day location sheet (since deleted). It was reached from search, search matches the whole roster rather
  * than the scope, and the shared matrix covers the whole roster too — so Keswick to the far
  * north-east is hours, and a 04:2x sunrise minus that drive minus setup lands on the previous
  * evening. The home arm has the same hole from the other end: {@code GET /api/user/settings/reach}

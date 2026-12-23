@@ -1,6 +1,6 @@
 /**
  * The Map tab's foreign-modal predicate — "is a dialog from OUTSIDE this pane currently over it":
- * the four-day sheet the callout opens, `UserSettingsModal`, a search overlay.
+ * the area sheet, `UserSettingsModal`, a search overlay.
  *
  * <p>⚠️ **One predicate, because the dismissal rules on this tab must never disagree.** There are
  * **seven** Escape rules across seven components — `MapView`'s pane-level `handleMapPaneKeyDown`,

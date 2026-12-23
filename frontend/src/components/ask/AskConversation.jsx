@@ -52,9 +52,9 @@ const NO_REGIONS = [];
  * conversation and not of the shell. In the {@code plan} phase the answer is replaced by that pick's
  * {@link AskPlanThis} view (the chips and the question bubble go with it, as in the design), outside the
  * answer's live region: the view takes focus when it opens, and its name is what is announced. The two
- * doors OUT of it — "Open in Plan ›" and the postcode nudge — are the surface's, handed in as
+ * doors OUT of it — "Show on map" and the postcode nudge — are the surface's, handed in as
  * {@code planActions}: a dock, a sheet and the phone's peek each close or keep what they must around the
- * location sheet, and none of that is the conversation's to know.
+ * map view, and none of that is the conversation's to know.
  *
  * <p><b>Focus, both ways.</b> The pressed "Plan this ›" unmounts with the answer, so focus is moved to
  * the plan view; "‹ Back to the answer" unmounts with it, so focus is moved back to the "Plan this ›" on
@@ -90,7 +90,7 @@ const NO_REGIONS = [];
  *        wherever the Map has published nothing to say instead
  * @param {function(object): React.ReactNode} [props.pickActions] controls for a pick card's own row,
  *        after the "Plan this ›" every card carries
- * @param {{openInPlan: ?function(object): void, setPostcode: ?function(): void}} [props.planActions]
+ * @param {{showOnMap: ?function(object): void, setPostcode: ?function(): void}} [props.planActions]
  *        the surface's two doors out of the plan view; see {@link AskPlanThis}
  */
 export default function AskConversation({

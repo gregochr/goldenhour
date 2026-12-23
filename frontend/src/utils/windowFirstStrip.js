@@ -185,7 +185,7 @@ export function buildHeatStripCards(
       // Met Office weather warnings (weather-warnings-plan.md W3), folded from the card only when there is one (none on
       // an away day, where nothing is matched): the window's event instant, the served overlay ids and the ids of the
       // window's own places. The strip's lanes and marker match these against the polled list; a rating never reads them.
-      // An away cell has no card: its served instant rides beside instead, for the location sheet's last-resort
+      // An away cell has no card: its served instant rides beside instead, for a last-resort
       // clock (its `time` may become the base's, `withBaseTimes`). Never `eventIso`, which warnings match on.
       ...(card ? {
         eventIso: card.eventIso ?? null,

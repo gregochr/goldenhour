@@ -112,13 +112,9 @@ export function isSkyPromptCandidate(types) {
  * A location's subject tags as display WORDS, in the catalogue's own declared order.
  *
  * <p>Deliberately not {@code locationTypeIcons}, whose own doc reserves it for "compact grid rows
- * that have no room for a label": every caller here is prose — the map callout's subtitle
- * ("Northumberland & Tyneside · Seascape") and the location sheet's meta row (increment §2) — where
+ * that have no room for a label": every caller here is prose — the place card's subtitle
+ * ("Northumberland & Tyneside · Seascape") — where
  * a row of icons has nothing to read them by.
- *
- * <p>Shared rather than duplicated because those two surfaces are one click apart and the sheet is
- * required to be a strict superset of the callout: two orderings, or two label tables, would show
- * the same place's subjects two ways across that click.
  *
  * @param {?string|?Array<string>} types the record's {@code locationType}
  * @returns {string[]} the display words, or empty
@@ -135,7 +131,7 @@ export function subjectWordsOf(types) {
  * <p>The client definition for "which places get a comfort forecast". It was written out as `types.length > 0 && types.every((t) => t ===
  * 'WILDLIFE')` in three places in `MapView.jsx` (the marker's colour, the stand-down exemption, the
  * rating floor's exemption) and once in the since-deleted `PromptTestView`, and it now also decides which locations
- * get a comfort forecast in place of a sky verdict (`MapCallout`, `LocationFourDaySheet`). It
+ * get a comfort forecast in place of a sky verdict (`MapCallout`). It
  * matches the backend's `LocationEntity.isWildlifeOnly()`, the predicate the hourly comfort job
  * selects on: a hide that is ALSO a landscape or seascape is a sky location and is not matched.
  * An untyped location is not a hide — the opposite of {@link isSkyPromptCandidate}, where untyped

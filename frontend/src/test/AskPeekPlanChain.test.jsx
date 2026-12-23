@@ -5,20 +5,19 @@ import { useMapHandoffs } from '../hooks/useMapHandoffs.js';
 import { closeMapView, openMapView, registerMapDoor } from './shellMapDoor.js';
 import { installViewport, resetViewport } from './askViewport.js';
 /**
- * The phone Map's "Open in Plan ›" as ONE chain (F5, `docs/engineering/ask-photocast-plan.md` §2.8, and F4's
- * "For F5 (5)"): the real `WindowFirstShell` hosting the real Map pane and peek sheet, with a host that does
- * what `App` does — turns the pane's `onOpenLocationSheet` into the shell's `locationSheetHandoff`. The pieces
- * are each tested alone (`AskPeekChain` the payload, `WindowFirstShellLocationSheetHandoff` the shell's half);
- * this proves they meet: the tab moves, the sheet opens at the pick's window, the pane goes hidden so the Ask
- * section closes and the Map comes back minimised, the conversation survives, and focus lands somewhere real
- * when the sheet closes. Only Leaflet, the heat canvas and the network are replaced.
+ * The phone Map's "Show on map" as ONE chain (F5, `docs/engineering/ask-photocast-plan.md` §2.8, and F4's
+ * "For F5 (5)"; one-place-card-plan.md §6): the real `WindowFirstShell` hosting the real Map pane and peek sheet, with
+ * a host that hands doors to the pane as `App` does. The pieces are each tested alone (`AskPeekChain` the peek's half);
+ * this proves they meet: the window moves to the pick's, the place's card opens, the view stays, and the conversation
+ * survives. Also the order of an Ask choice against a door onto the map. Only Leaflet, the heat canvas and the network
+ * are replaced.
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import {
-  act, fireEvent, render, screen, waitFor, within,
+  act, fireEvent, render, screen, waitFor,
 } from '@testing-library/react';
 
 vi.mock('leaflet', () => {
@@ -125,22 +124,6 @@ vi.mock('../components/BottomSheet.jsx', async (importOriginal) => {
   const { default: Sheet } = await importOriginal();
   return { default: (props) => (mockRealSheet ? <Sheet {...props} /> : <div>{props.children}</div>) };
 });
-/**
- * Set by the tablet block: the location sheet's lazy chunk has not arrived, so the second modal in the commit that
- * closes the first is the shell's stand-in. Said outright, because the real chunk is warm once any earlier case has
- * opened the sheet.
- */
-let mockLocationSheetPending = false;
-vi.mock('../components/LocationFourDaySheet.jsx', async (importOriginal) => {
-  const { default: Sheet } = await importOriginal();
-  const never = new Promise(() => {});
-  return {
-    default: (props) => {
-      if (mockLocationSheetPending) throw never;
-      return <Sheet {...props} />;
-    },
-  };
-});
 vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
 vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER' }) }));
@@ -245,7 +228,6 @@ function context() {
 }
 
 let ask$;
-let openHandoff;
 let pressDoor;
 let setPaneThere;
 function Capture() {
@@ -254,17 +236,19 @@ function Capture() {
   return null;
 }
 
-/** What `App` does: the pane's door becomes the shell's `locationSheetHandoff`, with a nonce. */
+/** What `App` does: its own hook hands the pane each door the shell's "Show on map" (or a test's press) makes. */
 function Host({ onOpenSettings }) {
-  const [handoff, setHandoff] = useState(null);
+  const [date, setDate] = useState(TODAY);
+  const { openMapTabFromPlan, mapTabHandoff } = useMapHandoffs({
+    rewind: null, selectDate: setDate, visibleLocations: LOCATIONS, briefingScores: new Map(), todayStr: TODAY, tomorrowStr: TOMORROW,
+  });
   const [door, setDoor] = useState(null);
   const [paneThere, setPane] = useState(true);
-  const nonce = useRef(0);
   useEffect(() => {
     pressDoor = setDoor;
     setPaneThere = setPane;
-    openHandoff = (spot) => { nonce.current += 1; setHandoff({ ...spot, nonce: nonce.current }); };
   }, []);
+  const handoff = door ?? mapTabHandoff;
   return (
     <AskProvider>
       <Capture />
@@ -272,18 +256,17 @@ function Host({ onOpenSettings }) {
         onOpenSettings={onOpenSettings}
         onSignOut={vi.fn()}
         onShowOnMap={vi.fn()}
-        locations={[]}
-        locationSheetHandoff={handoff}
-        mapHandoff={door}
+        locations={LOCATIONS}
+        mapHandoff={handoff}
+        onOpenMapTab={openMapTabFromPlan}
         mapPane={paneThere ? (
           <WindowFirstMapPane
-            handoff={door}
+            handoff={handoff}
             locations={LOCATIONS}
             dates={[TODAY, TOMORROW]}
-            selectedDate={TODAY}
-            onSelectDate={() => {}}
+            selectedDate={date}
+            onSelectDate={setDate}
             autoEventType="SUNSET"
-            onOpenLocationSheet={(spot) => { nonce.current += 1; setHandoff({ ...spot, nonce: nonce.current }); }}
           />
         ) : null}
       />
@@ -333,7 +316,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  openHandoff = null;
   restoreLayout();
   global.ResizeObserver = originalRO;
   briefingValue = null;
@@ -353,10 +335,6 @@ const paneBox = async (width, height) => {
   });
   await act(async () => { observers.forEach((o) => o.callback([])); });
 };
-const openRowKey = () => screen.getAllByTestId('location-sheet-row')
-  .find((row) => within(row).getByTestId('location-sheet-row-toggle').getAttribute('aria-expanded') === 'true')
-  ?.dataset.window;
-
 /** On the Map tab with an answer in the open Ask section, pick 2 (Whitby, TOMORROW's sunrise) planned. */
 async function planOnTheMap(onOpenSettings = vi.fn()) {
   render(<Host onOpenSettings={onOpenSettings} />);
@@ -381,71 +359,21 @@ async function planOnTheMap(onOpenSettings = vi.fn()) {
   await act(async () => { fireEvent.click(screen.getByTestId('ask-plan-this-2')); });
 }
 
-describe('Open in Plan, from the phone Map’s Ask section, through the real shell', () => {
-  it('moves to Plan and opens the location sheet at the PICK’s window — the pane goes hidden, the conversation stays', async () => {
+describe('Show on map, from the phone Map’s Ask section, through the real shell', () => {
+  it('goes to the PICK’s window with its place card, the view stays, and the conversation stays', async () => {
     await planOnTheMap();
     expect(ask$.phase).toBe('plan');
     expect(mode()).toBe('expanded');
 
     await act(async () => { fireEvent.click(screen.getByTestId('ask-plan-open')); });
 
-    expect(await screen.findByTestId('location-sheet')).toBeInTheDocument();
-    expect(screen.getByTestId('location-sheet-title')).toHaveTextContent('Whitby');
-    expect(screen.getByTestId('this-week-heading')).toBeInTheDocument();
-    expect(screen.getByTestId('map-screen')).toHaveAttribute('hidden');
-    expect(openRowKey()).toBe(`${TOMORROW}:SUNRISE`);
-    expect(document.querySelectorAll('[aria-modal="true"]')).toHaveLength(1);
-    // The conversation survives the move — the plan view is still the plan view.
-    expect(ask$.phase).toBe('plan');
-    expect(ask$.planPick).toBe(2);
-  });
-
-  it('the Map comes back with the Ask section CLOSED and the answer MINIMISED', async () => {
-    await planOnTheMap();
-    await act(async () => { fireEvent.click(screen.getByTestId('ask-plan-open')); });
-    await screen.findByTestId('location-sheet');
-    await paneBox(0, 0);
-
-    fireEvent.click(screen.getByTestId('location-sheet-close'));
-    await waitFor(() => expect(screen.queryByTestId('location-sheet')).toBeNull());
-    openMapView();
-    await paneBox(390, 500);
-
-    expect(mode()).toBe('minimised');
-    expect(screen.getByTestId('wf-map-peek-mini')).toHaveTextContent('Plan this');
-    expect(ask$.phase).toBe('plan');
-  });
-
-  it('closing the sheet leaves focus somewhere real — never <body>', async () => {
-    await planOnTheMap();
-    await act(async () => { fireEvent.click(screen.getByTestId('ask-plan-open')); });
-    await screen.findByTestId('location-sheet');
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('location-sheet')));
-
-    fireEvent.click(screen.getByTestId('location-sheet-close'));
-
-    await waitFor(() => expect(screen.queryByTestId('location-sheet')).toBeNull());
-    // Focus is handed back in an effect, a task after the sheet unmounts: wait for it.
-    await waitFor(() => {
-      expect(document.activeElement).not.toBe(document.body);
-      expect(screen.getByTestId('window-first-shell').contains(document.activeElement)).toBe(true);
-    });
-  });
-
-  it('a plain Map-callout "Open in Plan" (no Ask answer) returns focus to the Plan tab on close', async () => {
-    render(<Host onOpenSettings={vi.fn()} />);
-    await waitFor(() => expect(ask$?.availability).toBe('on'));
-    openMapView();
-    await screen.findByTestId('wf-map-peek');
-    act(() => openHandoff({
-      id: SALTBURN, name: 'Saltburn', regionName: null, inPlan: true,
-    }));
-    await screen.findByTestId('location-sheet');
-
-    fireEvent.click(screen.getByTestId('location-sheet-close'));
-
-    await waitFor(() => expect(screen.queryByTestId('location-sheet')).toBeNull());
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('this-week-heading')));
+    expect(screen.getByTestId('map-screen')).not.toHaveAttribute('hidden');
+    expect(screen.getByTestId('map-screen-title')).toHaveTextContent(/sunrise/i);
+    expect(await screen.findByTestId('map-callout')).toHaveTextContent('Whitby');
+    expect(document.querySelectorAll('[aria-modal="true"]')).toHaveLength(0);
+    // The press is what a tap on the pick's marker is: the pick is chosen, and the answer is kept.
+    expect(ask$.selectedPick).toBe(2);
+    expect(ask$.pickCards).toHaveLength(2);
   });
 });
 
@@ -775,18 +703,12 @@ describe('Ask PhotoCast and a map door, through the real shell (desktop dock)', 
   });
 });
 
-describe.each([
-  ['its stand-in, the chunk still pending', true],
-  ['the real sheet', false],
-])('Show in This week, from the tablet’s Ask sheet over the map view, through the real shell (%s)', (_label, pending) => {
-  // The sheet and the view close on one press, and the pane's ResizeObserver has not yet reported the hidden box
-  // (here it never does unless `paneBox` is called), so only the view's own state says the map is off screen.
+describe('Show on map, from the tablet’s Ask sheet over the map view, through the real shell', () => {
   beforeEach(async () => {
     // The Ask sheet is a lazy chunk; loaded here so a busy machine cannot outlast the wait for its first control.
     await import('../components/ask/AskSheet.jsx');
     mockIsMobile = false;
     mockRealSheet = true;
-    mockLocationSheetPending = pending;
     installViewport(800);
     // The map's frame has no box while its view is hidden, as a browser's does.
     for (const side of ['offsetWidth', 'offsetHeight']) {
@@ -797,7 +719,6 @@ describe.each([
   });
   afterEach(() => {
     mockRealSheet = false;
-    mockLocationSheetPending = false;
     resetViewport();
   });
 
@@ -814,12 +735,12 @@ describe.each([
     await screen.findByTestId('ask-picks');
   }
 
-  async function showInThisWeek() {
+  async function showOnMapFromTheSheet() {
     await askOverTheMap();
     // Held: the sheet is modal over the map.
     expect(fakeMap.flyToBoundsCalls).toHaveLength(0);
     await act(async () => { fireEvent.click(screen.getByTestId('ask-plan-this-1')); });
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Show in This week/ })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Show on map/ })); });
   }
 
   /** A Ready answer whose pick is tomorrow's sunrise, not the window the map is on. */
@@ -840,47 +761,14 @@ describe.each([
     expect(fakeMap.flyToBoundsCalls).toHaveLength(0);
   });
 
-  // Only the pending arm has a stand-in to cancel.
-  if (pending) {
-    it('⚠️ Escape on the place stand-in drops it and returns focus to the Ask trigger', async () => {
-      await showInThisWeek();
-      expect(screen.getByTestId('location-sheet-fallback')).toBeInTheDocument();
-      // jsdom lets a control in the hidden view keep focus; a browser drops it to <body>.
-      act(() => { document.activeElement.blur(); });
-
-      await act(async () => { fireEvent.keyDown(document.body, { key: 'Escape' }); });
-
-      expect(screen.queryByTestId('location-sheet-fallback')).toBeNull();
-      const trigger = screen.getAllByTestId('ask-field').find((node) => !node.closest('[data-map-screen]'));
-      expect(document.activeElement).toBe(trigger);
-    });
-  }
-
-  it('leaves the camera where it is while the view is closing', async () => {
-    await showInThisWeek();
-
-    expect(screen.getByTestId('map-screen')).toHaveAttribute('hidden');
-    expect(fakeMap.flyToBoundsCalls).toHaveLength(0);
-  });
-
-  // A choice still waiting here would be applied by the next opening, over the window its door asked for.
-  it('applies the “Plan this” window as the view closes, holding nothing for the next opening', async () => {
+  it('closes the sheet and keeps the map view open at the pick’s window', async () => {
     answerWithSunrise();
 
-    await showInThisWeek();
+    await showOnMapFromTheSheet();
 
+    expect(screen.queryByRole('dialog', { name: /Ask PhotoCast/ })).toBeNull();
+    expect(screen.getByTestId('map-screen')).not.toHaveAttribute('hidden');
     expect(screen.getByTestId('map-screen-title')).toHaveTextContent(/sunrise/i);
+    expect(ask$.phase).toBe('plan');
   });
-
-  it('leaves the next opening to the door, with no fit held over', async () => {
-    await showInThisWeek();
-    await paneBox(0, 0);
-
-    // Opening the map again puts the pending sheet away, as every door does.
-    openMapView();
-    await paneBox(800, 500);
-
-    expect(fakeMap.flyToBoundsCalls).toHaveLength(0);
-  });
-
 });

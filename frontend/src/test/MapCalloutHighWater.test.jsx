@@ -130,13 +130,13 @@ describe('MapCallout on the High-water row', () => {
   it('names the row, says "Big seas" instead of a score, and borrows no sunset stars', async () => {
     await mount();
     const verdict = screen.getByTestId('map-callout-verdict');
-    expect(verdict).toHaveTextContent('High water');
-    expect(verdict).toHaveTextContent('Tomorrow · 12:40');
+    expect(screen.getByTestId('map-callout-when')).toHaveTextContent(/^high water \w{3}$/);
+    expect(verdict.textContent).not.toContain('12:40');
     expect(screen.getByTestId('map-callout-hw-word')).toHaveTextContent('Big seas');
     expect(screen.queryByTestId('map-callout-score')).toBeNull();
     expect(verdict.textContent).not.toMatch(/★|Not scored|Loading/);
     // The kind chip is the tide-light variant, not a sunset's.
-    expect(verdict.querySelector('.wf-hc-sun')).toHaveClass('hw');
+    expect(verdict.querySelector('.wf-place-kind')).toHaveAttribute('data-kind', 'hw');
   });
 
   it('prints the lead copy in the body, and no region gloss or reason button', async () => {
@@ -145,11 +145,14 @@ describe('MapCallout on the High-water row', () => {
     expect(screen.queryByTestId('map-callout-reason')).toBeNull();
   });
 
-  it('leaves the row out of the every-window strip (it holds no figure for a place)', async () => {
+  it('gives the row one cell while it is the window on screen, saying why and holding no star', async () => {
     await mount();
-    act(() => { screen.getByTestId('map-callout-strip-toggle').click(); });
-    const cells = screen.getAllByTestId('map-callout-strip-cell');
-    expect(cells.map((c) => c.getAttribute('data-ev-id'))).toEqual([SUNSET.id]);
+    const cells = screen.getAllByTestId('map-callout-window');
+    expect(cells.map((c) => c.getAttribute('data-ev-id'))).toEqual([SUNSET.id, HW.id].filter((id) => (
+      cells.some((c) => c.getAttribute('data-ev-id') === id))));
+    const hwCell = cells.find((c) => c.getAttribute('data-ev-id') === HW.id);
+    expect(hwCell).toHaveTextContent('Big seas');
+    expect(hwCell.textContent).not.toContain('★');
   });
 
   // A PIN, not a mutation-proof guard: `ratingKey` is already null for any non-solar row (`kind === 'solar'`),

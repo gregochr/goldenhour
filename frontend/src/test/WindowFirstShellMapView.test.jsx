@@ -921,51 +921,6 @@ describe('review round 1: focus, the address and the origin', () => {
     expect(document.activeElement).toBe(selectedTab());
   });
 
-  it('the callout\'s "Open in Plan" takes the #map address down, with the view alone', async () => {
-    const { rerenderShell } = mount();
-    await openView();
-    expect(hash()).toMatch(/^#map\//);
-
-    await act(async () => {
-      rerenderShell({ locationSheetHandoff: { id: 11, name: 'Whitby', regionName: null, inPlan: true, nonce: 1 } });
-    });
-    await browser.settle();
-
-    expect(viewIsOpen()).toBe(false);
-    expect(hash()).toBe('');
-  });
-
-  it('...and with Find already stacked over the view', async () => {
-    const { rerenderShell } = mount();
-    await openView();
-    await act(async () => { fireEvent.click(screen.getByTestId('map-screen-find')); });
-    await browser.settle();
-    expect(layers()).toBe(2);
-
-    await act(async () => {
-      rerenderShell({ locationSheetHandoff: { id: 11, name: 'Whitby', regionName: null, inPlan: true, nonce: 1 } });
-    });
-    await browser.settle();
-
-    expect(viewIsOpen()).toBe(false);
-    expect(hash()).toBe('');
-  });
-
-  it('an inPlan handoff with the view CLOSED does not leave a skip that costs the next ✕ its focus return', async () => {
-    const { rerenderShell } = mount();
-    await act(async () => {
-      rerenderShell({ locationSheetHandoff: { id: 11, name: 'Whitby', regionName: null, inPlan: true, nonce: 1 } });
-    });
-    await browser.settle();
-    expect(screen.queryByTestId('map-screen')).toBeNull();
-
-    door().focus();
-    await openView();
-    await act(async () => { fireEvent.click(screen.getByTestId('map-screen-close')); });
-    await browser.settle();
-
-    expect(document.activeElement).toBe(door());
-  });
 
   it('reopening through the Map door writes the pane\'s current route, not a bare or stale address', async () => {
     mount();
@@ -1149,24 +1104,17 @@ import * as shellChunks from '../components/shell/shellChunks.js';
 
 describe('the map view state, as the shell wires it (split plan W7a)', () => {
   const WHITBY_ID = 11;
-  const handOff = (shell, inPlan) => act(async () => {
-    shell.rerenderShell({
-      locationSheetHandoff: {
-        id: WHITBY_ID, name: 'Whitby', regionName: null, inPlan, nonce: 1,
-      },
-    });
-  });
-  const sheetOpen = () => screen.queryByRole('dialog', { name: /the next \d+ windows?/ });
-  /** Opens the view from the door, then a location sheet over it (the callout's peek route). */
-  async function mountWithSheetOverView() {
+  /** Opens the view from the door, then Find over it (the dialog the view itself offers). */
+  async function mountWithFindOverView() {
     const shell = mount();
     door().focus();
     await openView();
-    await handOff(shell, false);
-    await screen.findByRole('dialog', { name: /the next \d+ windows?/ });
+    await act(async () => { fireEvent.click(screen.getByTestId('map-screen-find')); });
+    await screen.findByTestId('plan-search-panel');
     await browser.settle();
     return shell;
   }
+  const findPanel = () => screen.queryByTestId('plan-search-panel');
   const enabledAskField = () => waitFor(() => expect(screen.getAllByTestId('ask-field')[0]).toBeEnabled());
   const OPS_PANE = <div data-testid="operations-stub">ops</div>;
   /** An Operations pane that takes focus to its heading when it mounts, in a passive effect, as the real screen does. */
@@ -1178,62 +1126,62 @@ describe('the map view state, as the shell wires it (split plan W7a)', () => {
 
   afterEach(() => { vi.unstubAllGlobals(); });
 
-  describe('a location sheet over the view', () => {
+  describe('a dialog over the view', () => {
     it('is a second layer, with the view still open behind it', async () => {
-      await mountWithSheetOverView();
-      expect(sheetOpen()).toBeInTheDocument();
+      await mountWithFindOverView();
+      expect(findPanel()).toBeInTheDocument();
       expect(viewIsOpen()).toBe(true);
       expect(layers()).toBe(2);
     });
 
     it('leaves the view\'s url on the address', async () => {
-      await mountWithSheetOverView();
+      await mountWithFindOverView();
       expect(hash()).toBe(`#map/${TODAY}/sunset/5`);
     });
 
     it('is closed first by Back', async () => {
-      await mountWithSheetOverView();
+      await mountWithFindOverView();
       await browser.back();
-      expect(sheetOpen()).toBeNull();
+      expect(findPanel()).toBeNull();
       expect(viewIsOpen()).toBe(true);
     });
 
     it('leaves one layer and the url after Back closes it', async () => {
-      await mountWithSheetOverView();
+      await mountWithFindOverView();
       await browser.back();
       expect(layers()).toBe(1);
       expect(hash()).toBe(`#map/${TODAY}/sunset/5`);
     });
 
     it('hands focus back to the view\'s title when Back closes it', async () => {
-      await mountWithSheetOverView();
+      await mountWithFindOverView();
       await browser.back();
       expect(document.activeElement).toBe(screen.getByTestId('map-screen-title'));
     });
 
     it('lets the second Back close the view', async () => {
-      await mountWithSheetOverView();
+      await mountWithFindOverView();
       await browser.back();
       await browser.back();
       expect(viewIsOpen()).toBe(false);
     });
 
     it('leaves no layer after the second Back', async () => {
-      await mountWithSheetOverView();
+      await mountWithFindOverView();
       await browser.back();
       await browser.back();
       expect(layers()).toBe(0);
     });
 
     it('clears the url after the second Back', async () => {
-      await mountWithSheetOverView();
+      await mountWithFindOverView();
       await browser.back();
       await browser.back();
       expect(hash()).toBe('');
     });
 
     it('returns focus to the door after the second Back', async () => {
-      await mountWithSheetOverView();
+      await mountWithFindOverView();
       await browser.back();
       await browser.back();
       expect(document.activeElement).toBe(door());
@@ -1337,38 +1285,6 @@ describe('the map view state, as the shell wires it (split plan W7a)', () => {
       expect(document.activeElement).toBe(screen.getByTestId('this-week-heading'));
     });
 
-    it('lands on This week\'s heading when a sheet the callout opened over the screen closes', async () => {
-      const shell = mount();
-      await openView();
-      await handOff(shell, true);
-      const sheet = await screen.findByRole('dialog', { name: /the next \d+ windows?/ });
-      // Back only once the sheet holds focus. Its frame is asked for after the shell's (the heading's), so both have
-      // run: pressed sooner, focus can still be on the hidden view's title, and the shell's frame outlives the test.
-      await waitFor(() => expect(sheet).toHaveFocus());
-      await browser.settle();
-      await browser.back();
-      expect(document.activeElement).toBe(screen.getByTestId('this-week-heading'));
-    });
-
-    it('asks for focus on This week\'s heading in the frame after Open in Plan takes the view down', async () => {
-      vi.stubGlobal('requestAnimationFrame', (callback) => { callback(); return 0; });
-      const shell = mount();
-      await openView();
-      const onFocus = vi.fn();
-      screen.getByTestId('this-week-heading').addEventListener('focus', onFocus);
-      await handOff(shell, true);
-      expect(onFocus).toHaveBeenCalledTimes(1);
-    });
-
-    it('moves no focus to the door when Open in Plan takes the view down', async () => {
-      vi.stubGlobal('requestAnimationFrame', () => 0);
-      const shell = mount();
-      door().focus();
-      await openView();
-      await handOff(shell, true);
-      await browser.settle();
-      expect(door()).not.toHaveFocus();
-    });
   });
 
   describe('after a morph', () => {

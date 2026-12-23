@@ -10,8 +10,8 @@
  * callout said so in the definitive voice: its null-rating line reads "Loading…" only while the flag
  * it is handed is false, and it was handed `scoresKnown` — the SOLAR scores fetch's flag, true on
  * every night step once the solar scores had landed. So a night step read "Not scored yet" for a
- * request still in flight, sometimes above a strip cell already showing that night's star, because
- * the strip reads the window control's preview.
+ * request still in flight, sometimes above a row cell already showing that night's star, because
+ * the row reads the window control's preview.
  *
  * <p>What this pins, for BOTH night kinds — every shared rule runs once for astro and once for aurora
  * off one table ({@link KINDS}), because mutation testing found every aurora twin of an astro-only
@@ -26,7 +26,7 @@
  *       and, until then, the window control's preview rows for it — derived at render, so a preview
  *       that lands after the step, or after the night's own request has failed, fills it in. A
  *       preview row confirms nothing, and a failed request takes nothing away.</li>
- *   <li><b>The strip.</b> Its night cells ask whether their OWN night's preview has answered, never
+ *   <li><b>The window row.</b> Its night cells ask whether their OWN night's preview has answered, never
  *       the solar flag, and its cell for the window on screen restates the headline.</li>
  *   <li><b>The retry.</b> A failed night request is asked again — 2s, 10s, a minute, then every ten
  *       minutes, and at once when the reader comes back to the page — until it answers or the night
@@ -147,7 +147,7 @@ const LIVE_NIGHT = '2026-08-13';
  * test that WANTS a second run gets it.
  */
 const PREVIEWED = [NIGHT_A, NIGHT_B];
-/** The strip blocks' horizon: C is a third previewed night, off screen, to prove a run landed. */
+/** The window row blocks' horizon: C is a third previewed night, off screen, to prove a run landed. */
 const STRIP_PREVIEWED = [NIGHT_A, NIGHT_B, NIGHT_C];
 
 /**
@@ -583,8 +583,8 @@ describe.each(KINDS)('the callout and the map on an $name night the preview DOES
 describe.each(KINDS)('the callout strip\'s $name cells, through the map', (kind) => {
   beforeEach(() => { kind.arrange([NIGHT_A, NIGHT_B, NIGHT_C, BEYOND_NIGHT]); });
 
-  /** Opens the callout on night A with A, B and C previewed, A answered, and the strip expanded. */
-  async function stripOnNightA() {
+  /** Opens the callout on night A with A, B and C previewed, A answered, . */
+  async function rowOnNightA() {
     const result = await renderOn(NIGHT_A, kind.eventType, { forecastDates: STRIP_PREVIEWED });
     // BEYOND_NIGHT is a row in the window list but outside the preview's horizon, so nothing sends a
     // request for it: A's own, then the preview's A, B and C.
@@ -594,38 +594,46 @@ describe.each(KINDS)('the callout strip\'s $name cells, through the map', (kind)
     // with `visibility: hidden`, and a role query rightly treats that as out of the accessibility
     // tree. The toggle's role contract is pinned where the card IS placed, in `MapCallout.test.jsx`
     // ("names its toggle and its cells as buttons…").
-    fireEvent.click(screen.getByTestId('map-callout-strip-toggle'));
     return result;
   }
 
+  const idFor = (night) => `${kind.rowPrefix}:${night}:${kind.eventType}`;
+  const queryCell = (night) => screen.queryAllByTestId('map-callout-window')
+    .find((c) => c.getAttribute('data-ev-id') === idFor(night)) ?? null;
   const cellFor = (night) => {
-    const id = `${kind.rowPrefix}:${night}:${kind.eventType}`;
-    const cell = screen.getAllByTestId('map-callout-strip-cell')
-      .find((c) => c.getAttribute('data-ev-id') === id);
-    if (!cell) throw new Error(`no strip cell for ${id}`);
+    const cell = queryCell(night);
+    if (!cell) throw new Error(`no row cell for ${idFor(night)}`);
     return cell;
   };
 
+  /** Picks a night through the map's own window control: the card's row only lists a night it can rate. */
+  async function pickFromWindowControl(night) {
+    await act(async () => { fireEvent.click(screen.getByTestId('wf-win-pill')); });
+    const row = screen.getAllByTestId('wf-win-row').find((r) => r.getAttribute('data-ev-id') === idFor(night));
+    await act(async () => { fireEvent.click(row); });
+  }
+
   it('reads "…" for a night whose preview is still in flight — never "—" with the solar scores in', async () => {
-    await stripOnNightA();
+    await rowOnNightA();
     // Broken — the old rule, the SOLAR flag, true here — the cell claimed "unscored".
     expect(cellFor(NIGHT_B)).toHaveTextContent('…');
     expect(cellFor(NIGHT_B)).not.toHaveTextContent('—');
   });
 
-  it('reads "—" for a night whose preview has answered without this place', async () => {
-    await stripOnNightA();
+  it('drops a night whose preview has answered without this place from the row', async () => {
+    await rowOnNightA();
     await land(() => {
       nth(kind.requests, NIGHT_A, 1).resolve(A_ROWS);
       nth(kind.requests, NIGHT_B, 0).resolve([{ locationName: 'Cheviot', stars: 4 }]);
       nth(kind.requests, NIGHT_C, 0).resolve([]);
     });
-    expect(cellFor(NIGHT_B)).toHaveTextContent('—');
-    expect(cellFor(NIGHT_B)).not.toHaveTextContent('…');
+    expect(queryCell(NIGHT_B)).toBeNull();
+    expect(queryCell(NIGHT_C)).toBeNull();
+    expect(cellFor(NIGHT_A)).toHaveTextContent('4★');
   });
 
   it('keeps "…" for a night whose preview request FAILED — while the rest of that run lands', async () => {
-    await stripOnNightA();
+    await rowOnNightA();
     await land(() => {
       nth(kind.requests, NIGHT_A, 1).resolve(A_ROWS);
       nth(kind.requests, NIGHT_B, 0).reject(new Error('night B timed out'));
@@ -640,7 +648,7 @@ describe.each(KINDS)('the callout strip\'s $name cells, through the map', (kind)
   });
 
   it('keeps a night\'s earlier rows when a later preview run fails for it', async () => {
-    const result = await stripOnNightA();
+    const result = await rowOnNightA();
     await land(() => {
       nth(kind.requests, NIGHT_A, 1).resolve(A_ROWS);
       nth(kind.requests, NIGHT_B, 0).resolve([{ locationName: SELECTED, stars: 4 }]);
@@ -660,26 +668,18 @@ describe.each(KINDS)('the callout strip\'s $name cells, through the map', (kind)
     expect(cellFor(NIGHT_B)).toHaveTextContent('4★');
   });
 
-  it('keeps "—" for a night the preview never asks about — one beyond the horizon — rather than "…" for good', async () => {
-    // Pins the stated limit, not an oversight: nothing is loading for this night, so "…" would be
-    // the false claim. Broken — pending read as "not in the map" alone — this cell said "…" forever.
-    await stripOnNightA();
-    await land(() => {
-      nth(kind.requests, NIGHT_A, 1).resolve(A_ROWS);
-      nth(kind.requests, NIGHT_B, 0).resolve(B_PREVIEW);
-      nth(kind.requests, NIGHT_C, 0).resolve([]);
-    });
-    expect(cellFor(BEYOND_NIGHT)).toHaveTextContent('—');
-    expect(cellFor(BEYOND_NIGHT)).not.toHaveTextContent('…');
+  it('does not list a night the preview never asks about — nothing is known or loading for it', async () => {
+    await rowOnNightA();
+    expect(queryCell(BEYOND_NIGHT)).toBeNull();
   });
 
   it('asks for a beyond-horizon night\'s own answer when it is picked, and the callout follows THAT night', async () => {
     // ⚠️ The one route on which `nightDate` and `date` part company. A night outside the forecast's
-    // dates cannot be forwarded, so picking its cell keeps it local: the night moves and the map's
+    // dates cannot be forwarded, so picking it keeps it local: the night moves and the map's
     // `date` stays on A. Every other test here moves both together, so a flag or a draw keyed on
     // `date` passed them all; here it would say "Loading…" for good, or draw A's rows as that night's.
-    await stripOnNightA();
-    await act(async () => { fireEvent.click(cellFor(BEYOND_NIGHT)); });
+    await rowOnNightA();
+    await pickFromWindowControl(BEYOND_NIGHT);
     expect(sentFor(kind.requests, BEYOND_NIGHT)).toBe(1);
     expect(headline()).toHaveTextContent('Loading…');
 
@@ -693,19 +693,19 @@ describe.each(KINDS)('the callout strip\'s $name cells, through the map', (kind)
     // matched this night's failure, and the callout went on saying "Loading…" through the outage.
     // (Written against a PAST night; D-14, #841, stopped offering past nights, and this is the
     // route on which the two dates still part company.)
-    await stripOnNightA();
-    await act(async () => { fireEvent.click(cellFor(BEYOND_NIGHT)); });
+    await rowOnNightA();
+    await pickFromWindowControl(BEYOND_NIGHT);
     expect(headline()).toHaveTextContent('Loading…');
     await land(() => nth(kind.requests, BEYOND_NIGHT, 0).reject(new Error('beyond-horizon night timed out')));
     expect(headline()).toHaveTextContent(RETRYING);
   });
 
-  it('restates a picked beyond-horizon night\'s star in its own cell — never "—" beside the headline\'s star', async () => {
+  it('restates a picked beyond-horizon night\'s star in its own cell — never a gap beside the headline\'s star', async () => {
     // The preview never asks about a night beyond its horizon, so that cell's own source says
     // nothing; the cell for the window on screen restates the headline instead. Broken, it read "—"
     // beside "4★".
-    await stripOnNightA();
-    await act(async () => { fireEvent.click(cellFor(BEYOND_NIGHT)); });
+    await rowOnNightA();
+    await pickFromWindowControl(BEYOND_NIGHT);
     await land(() => nth(kind.requests, BEYOND_NIGHT, 0).resolve([{ locationName: SELECTED, stars: 4 }]));
     expect(headline()).toHaveTextContent('4★');
     expect(cellFor(BEYOND_NIGHT)).toHaveTextContent('4★');
@@ -717,29 +717,28 @@ describe.each(KINDS)('the callout strip\'s $name cells on a SUNSET callout', (ki
   // every night listed under it. Their rule must not depend on the kind of window on screen.
   beforeEach(() => { kind.arrange([NIGHT_A, NIGHT_B]); });
 
-  async function sunsetStrip() {
+  async function sunsetRow() {
     await renderOn(NIGHT_A, 'SUNSET', { forecastDates: PREVIEWED });
     // No night on screen, so no single-night request: the preview's A and B alone.
     expect(kind.requests.map((r) => r.night)).toEqual([NIGHT_A, NIGHT_B]);
-    fireEvent.click(screen.getByTestId('map-callout-strip-toggle'));
   }
 
-  const cellFor = (night) => screen.getAllByTestId('map-callout-strip-cell')
+  const cellFor = (night) => screen.getAllByTestId('map-callout-window')
     .find((c) => c.getAttribute('data-ev-id') === `${kind.rowPrefix}:${night}:${kind.eventType}`);
 
   it('reads "…" for a night whose preview is still in flight', async () => {
-    await sunsetStrip();
+    await sunsetRow();
     expect(cellFor(NIGHT_B)).toHaveTextContent('…');
     expect(cellFor(NIGHT_B)).not.toHaveTextContent('—');
   });
 
-  it('reads "—" once that preview has answered without this place', async () => {
-    await sunsetStrip();
+  it('drops the night from the row once that preview has answered without this place', async () => {
+    await sunsetRow();
     await land(() => {
       nth(kind.requests, NIGHT_A, 0).resolve(A_ROWS);
       nth(kind.requests, NIGHT_B, 0).resolve([{ locationName: 'Cheviot', stars: 4 }]);
     });
-    expect(cellFor(NIGHT_B)).toHaveTextContent('—');
+    expect(cellFor(NIGHT_B)).toBeUndefined();
   });
 });
 
