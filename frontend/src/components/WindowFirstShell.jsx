@@ -863,7 +863,7 @@ export default function WindowFirstShell({
    * {@code stackedOverLayer}). A dialog this shell does not own (settings, the postcode prompt) refuses the press, as
    * {@code openAskSheet} does — a second {@code aria-modal} over it is the thing the rule is for.
    *
-   * <p>The sheet is the Plan tab's own, with the window the handoff effect above gives the map's callout:
+   * <p>The sheet is the Plan tab's own, with the window `useLocationSheetHandoff` gives the map's callout:
    * {@code sheetWindowKey} is {@code date:targetType}, so it opens on the pick's window rather than on its
    * own best. {@link closeShellLayers} clears {@code sheetSpot}, and the setter after it wins only because both
    * are in ONE batch — the reason that effect's own note records, and why this is a handler and not

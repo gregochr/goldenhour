@@ -88,7 +88,7 @@ export function useMapHandoffs({ rewind, selectDate, visibleLocations, briefingS
    * puts the reader back on the callout they pressed it from (an owner ask — "I'd like it to stay
    * with the map behind, then I can back track on my user journey"), while the actions row's
    * `Open in Plan` names the screen and still goes there. `spot.inPlan` carries which, and
-   * `WindowFirstShell`'s handoff effect performs the move ITSELF: it closes the layers and then writes
+   * `useLocationSheetHandoff`'s effect performs the move ITSELF: it closes the layers and then writes
    * `sheetSpot` in the SAME synchronous body (i.e. the same React batch), which is the whole reason
    * the sheet survives the dialog-clearing. Two channels would put those two writes
    * in two effects and make the outcome depend on their declaration order.

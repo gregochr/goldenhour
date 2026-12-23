@@ -46,6 +46,7 @@ describe('useLocationSheetHandoff', () => {
       ['window', '2026-10-05:SUNSET'],
     ]);
     expect(hook.input.sheetTabReturnRef.current).toBe(false);
+    expect(hook.input.askOpenerRef.current).toBeNull();
   });
 
   it('`inPlan` closes the map view first and marks the return to the screen', () => {
@@ -69,6 +70,9 @@ describe('useLocationSheetHandoff', () => {
     hook.arrive({ date: null, targetType: null, nonce: 1 });
     expect(hook.calls).toContainEqual(['spot', { id: null, name: '', regionName: null }]);
     expect(hook.calls).toContainEqual(['window', null]);
+
+    hook.arrive({ date: '2026-10-05', targetType: null, nonce: 2 });
+    expect(hook.calls.filter(([name]) => name === 'window')).toEqual([['window', null], ['window', null]]);
   });
 
   it.each([
