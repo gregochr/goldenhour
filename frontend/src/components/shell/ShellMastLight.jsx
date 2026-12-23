@@ -4,7 +4,7 @@ import MastheadToday from '../MastheadToday.jsx';
 
 /**
  * The shell's light row (`shell-app-split-plan.md` W13): today's light, drawn in the brand row (Fell F5c). The nudge's
- * route into settings goes through {@link closeShellLayers}, exactly as the ☰ menu's rows do, and "Times for another
+ * route into settings goes through {@code closeShellLayers}, exactly as the ☰ menu's rows do, and "Times for another
  * place" opens Find.
  */
 export default function ShellMastLight({

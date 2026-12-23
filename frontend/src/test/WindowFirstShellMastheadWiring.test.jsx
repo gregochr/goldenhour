@@ -94,7 +94,7 @@ describe.each([['wide', false], ['phone', true]])('WindowFirstShell — the mast
     expect(screen.getByTestId('masthead-set-postcode')).toHaveAttribute('tabindex', '-1');
   });
 
-  it('takes the dialogs down before Change home postcode opens its own', async () => {
+  it('takes the dialogs down and hands Change home postcode on', async () => {
     const { props } = draw();
     await openFind();
     expect(await screen.findByTestId('plan-search')).toBeInTheDocument();
@@ -103,7 +103,7 @@ describe.each([['wide', false], ['phone', true]])('WindowFirstShell — the mast
     expect(props.onSetPostcode).toHaveBeenCalledTimes(1);
   });
 
-  it('takes the dialogs down before it plans from home again', async () => {
+  it('takes the dialogs down and plans from home again', async () => {
     const setOrigin = vi.fn();
     draw({ origin: LAKES, setOrigin });
     await openFind();
@@ -115,15 +115,17 @@ describe.each([['wide', false], ['phone', true]])('WindowFirstShell — the mast
 
   it('warms the settings chunk from its row', () => {
     draw();
+    const row = menuRow('window-first-settings');
     expect(warmSettingsModal).not.toHaveBeenCalled();
-    fireEvent.pointerEnter(menuRow('window-first-settings'));
+    fireEvent.pointerEnter(row);
     expect(warmSettingsModal).toHaveBeenCalled();
   });
 
+  // Docking needs 1024px, so the phone only ever has the sheet.
   it.each([
-    ['docked', 'wf-guide-dock'],
-    ['sheet', null],
-  ])('says the guide is up while it is %s', (presentation, controls) => {
+    ...(phone ? [] : [['a docked column', 'docked', 'wf-guide-dock']]),
+    ['a sheet', 'sheet', null],
+  ])('says the guide is up, shown as %s', (_as, presentation, controls) => {
     guide.value = {
       open: true, presentation, guideModal: presentation !== 'docked', page: 'plan', tracked: null,
     };
@@ -145,5 +147,27 @@ describe('WindowFirstShell — the light row across the two widths', () => {
     act(() => { view.change({}); });
 
     expect(document.activeElement).toBe(screen.getByTestId('masthead-set-postcode'));
+  });
+});
+
+describe('WindowFirstShell — the masthead\'s order and late reads', () => {
+  it('draws the admin\'s health pill ahead of the Ask field\'s room', () => {
+    draw({}, { healthPill: <span data-testid="health-pill">UP</span> });
+    const room = screen.getByTestId('masthead-ask-room');
+    expect(screen.getByTestId('health-pill').compareDocumentPosition(room)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('resolves the postcode row\'s focus target when asked, not when pressed', () => {
+    mockIsMobile = true;
+    const view = draw();
+    fireEvent.click(menuRow('masthead-menu-postcode'));
+    const [resolve] = view.props.onSetPostcode.mock.calls[0];
+    const pressed = screen.getByTestId('masthead-menu-button');
+
+    mockIsMobile = false;
+    act(() => { view.change({}); });
+
+    expect(pressed.isConnected).toBe(false);
+    expect(resolve()).toBe(screen.getByTestId('masthead-menu-button'));
   });
 });

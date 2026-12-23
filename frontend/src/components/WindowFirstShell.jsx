@@ -108,7 +108,7 @@ const WRAP_MAX_WIDTH = '1080px';
  * handlers, lifted rather than duplicated — this component owns no auth or modal state of its own.
  *
  * <p><b>Not the design's masthead brand, deliberately.</b> The mock draws a conic-gradient disc and
- * a 20px sans wordmark. This app's identity is {@link BrandLockup} — a film-perforation spine and a
+ * a 20px sans wordmark. This app's identity is {@code BrandLockup} (`shell/ShellMasthead.jsx`) — a film-perforation spine and a
  * serif wordmark — and that component's own Javadoc records why the previous {@code logo.png} went:
  * it "belonged to no part of the Kodachrome Field Guide system the rest of the app uses". Drawing
  * the disc would reintroduce exactly that, as the only mark of its kind in the product. The
@@ -160,7 +160,7 @@ const WRAP_MAX_WIDTH = '1080px';
  * <h2>The rail footer is gone, and the masthead's light is where three of its four jobs went</h2>
  *
  * <p>It outlived the rail it was named for and did not outlive M3. The masthead's light
- * ({@link MastheadToday}) is now the statement of where the plan is computed from at an away origin ("Today at
+ * ({@code MastheadToday}, mounted by `shell/ShellMastLight.jsx`) is now the statement of where the plan is computed from at an away origin ("Today at
  * Keswick"), undone from the ☰ menu, so the "Home not set" line became its empty state — the same
  * three-way rule, unchanged: {@code Home · <place>} when one is known, the prompt when the settings
  * response says there is none, and <b>nothing at all</b> while that is still unknown, because
@@ -218,10 +218,10 @@ const WRAP_MAX_WIDTH = '1080px';
  * @param {object|null} [props.light] today's light at the reader's home, for the masthead's sunrise and
  *        sunset (the AWAY light comes from the briefing provider) and the heat strip's gone note. Resolved by {@code App}, not here, so the shell stays a render layer and every test
  *        can put the band in any of its three states. {@code undefined} is "not yet answered" and
- *        {@code null} is "answered, no home saved" — see {@link MastheadToday}.
+ *        {@code null} is "answered, no home saved" — see {@code MastheadToday}.
  * @param {function} [props.onSetPostcode] opens settings on the home-postcode field, for the
  *        band's nudge. Defaults to {@code onOpenSettings}, so the nudge can never be a dead end.
- *        Called with the focus resolver {@link MastheadToday} hands over, passed through untouched.
+ *        Called with the focus resolver {@code MastheadToday} hands over, passed through untouched.
  * @param {?object} [props.homeCoords] {@code {lat, lon}}, or null with no postcode saved — reused
  *        by the heat strip's home marker and (at G3) the deleted window popup field's reach rings. `App` hands
  *        `undefined` while the home is not known, and the default folds that into null here, which

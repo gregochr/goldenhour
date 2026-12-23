@@ -6,7 +6,7 @@ import { warmSettingsModal } from '../../utils/settingsModalChunk.js';
 /**
  * The ☰ menu (one-screen-plan.md D9, D14), one mount at every width: Settings, Change home postcode, Guide,
  * Operations (an admin's only: `App` hands over {@code onOpenOperations} for no one else, so Pro and Lite get no row
- * at all) and Sign out. Every row takes the dialogs down first ({@link closeShellLayers}, the settings dialog is a
+ * at all) and Sign out. Every row takes the dialogs down first ({@code closeShellLayers}, the settings dialog is a
  * sibling of this shell) and the menu hands focus to its button before the handler runs, so what the row opens
  * records the button as its opener.
  */
@@ -55,15 +55,15 @@ ShellMastMenu.propTypes = {
   menuBtnRef: PropTypes.object.isRequired,
   healthStatusLine: PropTypes.node,
   closeShellLayers: PropTypes.func.isRequired,
-  onOpenSettings: PropTypes.func,
+  onOpenSettings: PropTypes.func.isRequired,
   onSetPostcode: PropTypes.func,
-  onSignOut: PropTypes.func,
+  onSignOut: PropTypes.func.isRequired,
   origin: PropTypes.object,
   setOrigin: PropTypes.func,
   guideScreenPage: PropTypes.string,
   toggleGuide: PropTypes.func.isRequired,
   guide: PropTypes.object.isRequired,
-  guideDockShown: PropTypes.bool,
+  guideDockShown: PropTypes.bool.isRequired,
   onOpenOperations: PropTypes.func,
   operationsPane: PropTypes.node,
 };
