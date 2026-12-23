@@ -171,8 +171,9 @@ describe('landing/Dockerfile fingerprints what the root pages reference', () => 
   const dockerfile = readFileSync(resolve(landing, 'Dockerfile'), 'utf8');
   // The first fingerprint loop rewrites only the root pages; the second runs inside guide/ and only its pages.
   const [, list] = dockerfile.match(/^RUN cd \/usr\/share\/nginx\/html && \\\n\s+for f in ([^;]+); do/m) ?? [];
+  const literal = (piece) => piece.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const globs = (list ?? '').trim().split(/\s+/).map(
-    (glob) => new RegExp(`^${glob.replace(/[.]/g, '\\.').replace(/\*/g, '[^/]*')}$`),
+    (glob) => new RegExp(`^${glob.split('*').map(literal).join('[^/]*')}$`),
   );
   const references = [
     ...new Set(
