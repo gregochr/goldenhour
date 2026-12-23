@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import turnstileSlotFixture from './turnstileSlotFixture.js';
 import WaitlistStep from '../components/register/WaitlistStep.jsx';
 
 /** A Turnstile that keeps each widget's options and answers none of them on its own. */
@@ -16,9 +17,7 @@ const waitlist = (over = {}, turnstile = {}) => ({
   submitted: false,
   held: false,
   submit: vi.fn((event) => event.preventDefault()),
-  turnstile: {
-    token: 'tok', setToken: vi.fn(), resetKey: 0, loadFailed: false, setLoadFailed: vi.fn(), ...turnstile,
-  },
+  turnstile: turnstileSlotFixture(turnstile),
   ...over,
 });
 const draw = (list, props = {}) => render(
