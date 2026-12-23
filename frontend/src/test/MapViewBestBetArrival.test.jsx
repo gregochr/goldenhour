@@ -286,6 +286,14 @@ describe('a pin door tells its fit whether a place will open', () => {
     askSlot.current.node.remove();
   });
 
+  it('does not count Ask while the map view is closed', async () => {
+    screenValue.current.open = false;
+    askSlot.current = dockSlot();
+    await renderMap({ planHandoff: PINS });
+    expect(fitTarget.wouldDock).toBe(true);
+    askSlot.current.node.remove();
+  });
+
   it('docks beside Ask where both fit', async () => {
     Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 1920 });
     askSlot.current = dockSlot();
