@@ -76,11 +76,11 @@ describe.each([['wide', false], ['phone', true]])('WindowFirstShell — the mast
   });
 
   it('takes Find and the nudge out of the tab order under Find', async () => {
-    const view = draw({ homePlace: null }, { light: null });
+    draw({ homePlace: null }, { light: null });
     expect(find()).not.toHaveAttribute('tabindex');
     expect(screen.getByTestId('masthead-set-postcode')).not.toHaveAttribute('tabindex');
 
-    await openFind(view);
+    await openFind();
 
     expect(find()).toHaveAttribute('tabindex', '-1');
     expect(screen.getByTestId('masthead-set-postcode')).toHaveAttribute('tabindex', '-1');
