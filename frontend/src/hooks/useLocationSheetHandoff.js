@@ -31,7 +31,8 @@ import { useEffect, useRef } from 'react';
  * @param {function} input.setSheetSpot
  * @param {function} input.setSheetWindowKey
  * @param {function} input.screenHeadingNode
- * @param {{current: ?Element}} input.askOpenerRef set to the control to return to, or null
+ * @param {{current: ?{node: Element, overView: boolean}}} input.askOpenerRef set to the control to return to (and
+ *     whether the map view stays open under the sheet), or null
  * @param {{current: boolean}} input.sheetTabReturnRef set when the sheet opened on the screen
  */
 export default function useLocationSheetHandoff({
@@ -48,8 +49,9 @@ export default function useLocationSheetHandoff({
     // inert under the sheet, so it is passed explicitly (Safari does not focus a pressed button) and focus is returned
     // to it on close, by the effect that does the same for "Open in Plan".
     const stackedOpener = locationSheetHandoff.opener;
+    // `overView`: the view stays open under the sheet, so the dock's rescue parks focus on the view's title.
     askOpenerRef.current = stackedOpener instanceof HTMLElement && stackedOpener.closest('[data-place-slot]')
-      ? stackedOpener : null;
+      ? { node: stackedOpener, overView: mapOpen && !toScreen } : null;
     // `inPlan`: close the map view and open the sheet on the screen (D12); focus returns to the screen when the sheet
     // closes. Otherwise the sheet is layer 1 over the view, which stays.
     if (toScreen) {

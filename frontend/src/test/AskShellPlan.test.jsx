@@ -254,6 +254,23 @@ describe('on the dock (1024px and up)', () => {
     expect(document.activeElement).toBe(screen.getByTestId('ask-plan-open'));
   });
 
+  // The view opening as the sheet closes focuses its title afresh: that is not focus parked there by the dock, so the
+  // dock's button must not take it back.
+  it.each([
+    ['the sheet\'s own "Show on map"', () => fireEvent.click(screen.getByTestId('location-sheet-map'))],
+    ['another door (the aurora banner\'s registration)', () => openMapView()],
+  ])('the view opening as the sheet closes keeps its title focused: %s', async (_name, open) => {
+    await dockWithAnswer({ props: { mapPane: MAP_PANE, onOpenMapTab: () => openMapView() } });
+    await planThis(1);
+    fireEvent.click(screen.getByTestId('ask-plan-open'));
+    await screen.findByTestId('location-sheet');
+
+    await act(async () => { open(); });
+
+    await waitFor(() => expect(locationSheet()).toBeNull());
+    expect(document.activeElement).toBe(screen.getByTestId('map-screen-title'));
+  });
+
   it('the way out never yanks a reader who has gone elsewhere', async () => {
     await dockWithAnswer();
     await planThis(1);
