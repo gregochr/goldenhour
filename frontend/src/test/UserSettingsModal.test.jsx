@@ -2051,3 +2051,457 @@ describe('UserSettingsModal — guide doors for the Pro locks (G3)', () => {
     expect(screen.queryByTestId('guide-why-drive')).toBeNull();
   });
 });
+
+const HOMED = { ...PRO_SETTINGS, homeLatitude: 55.95, homeLongitude: -3.19 };
+const MORPETH = {
+  postcode: 'NE61 1AA', latitude: 55.17, longitude: -1.69, placeName: 'Morpeth',
+};
+const EDINBURGH = {
+  postcode: 'EH1 1BB', latitude: 55.95, longitude: -3.19, placeName: 'Edinburgh',
+};
+
+/** Looks Morpeth's postcode up and saves it as home. */
+async function saveMorpeth() {
+  fireEvent.change(screen.getByTestId('settings-postcode-input'), { target: { value: 'NE61 1AA' } });
+  await land(() => fireEvent.click(screen.getByTestId('settings-lookup-btn')));
+  await land(() => fireEvent.click(screen.getByTestId('settings-save-home-btn')));
+}
+
+describe('UserSettingsModal — the radius is saved only when the reader chooses one', () => {
+  const slider = async () => {
+    getSettings.mockReset().mockResolvedValue(HOMED);
+    saveHome.mockReset().mockResolvedValue(HOMED);
+    renderModal();
+    return screen.findByTestId('settings-radius-slider');
+  };
+
+  /** The slider after the reader chose 30 miles and the save of it failed. */
+  const sliderWhoseNextSaveFails = async () => {
+    const el = await slider();
+    saveHome.mockRejectedValueOnce(new Error('down'));
+    fireEvent.change(el, { target: { value: '30' } });
+    await land(() => fireEvent.mouseUp(el));
+    return el;
+  };
+
+  it.each(['Tab', 'Shift', 'Escape', 'Control', 'Alt', 'Meta'])('saves nothing when %s is released on it', async (key) => {
+    const el = await slider();
+
+    await land(() => fireEvent.keyUp(el, { key }));
+
+    expect(saveHome).not.toHaveBeenCalled();
+  });
+
+  it.each(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'])(
+    'saves the value %s chose', async (key) => {
+      const el = await slider();
+      fireEvent.change(el, { target: { value: '30' } });
+
+      await land(() => fireEvent.keyUp(el, { key }));
+
+      expect(saveHome).toHaveBeenCalledExactlyOnceWith('EH1 1BB', 55.95, -3.19, 30);
+    },
+  );
+
+  it('sends one save for a tap, which ends in touchend and then mouseup', async () => {
+    const el = await slider();
+    fireEvent.change(el, { target: { value: '30' } });
+
+    await land(() => fireEvent.touchEnd(el));
+    await land(() => fireEvent.mouseUp(el));
+
+    expect(saveHome).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not retry a failed save just because Tab is released on the slider', async () => {
+    const el = await sliderWhoseNextSaveFails();
+    await land(() => fireEvent.keyUp(el, { key: 'Tab' }));
+
+    expect(saveHome).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends the same value again after a save of it failed', async () => {
+    const el = await sliderWhoseNextSaveFails();
+
+    await land(() => fireEvent.mouseUp(el));
+
+    expect(saveHome).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('UserSettingsModal — home and radius are written one at a time', () => {
+  const open = async () => {
+    getSettings.mockReset().mockResolvedValue(HOMED);
+    lookupPostcode.mockReset().mockResolvedValue(MORPETH);
+    saveHome.mockReset();
+    renderModal();
+    await screen.findByTestId('settings-radius-slider');
+  };
+  const stored = (postcode, latitude, longitude, localRadiusMiles) => ({
+    ...HOMED, homePostcode: postcode, homeLatitude: latitude, homeLongitude: longitude, localRadiusMiles,
+  });
+  const choose = (value) => land(() => {
+    fireEvent.change(screen.getByTestId('settings-radius-slider'), { target: { value } });
+    fireEvent.mouseUp(screen.getByTestId('settings-radius-slider'));
+  });
+
+  it('holds a radius chosen during a home save, then sends it with the new home', async () => {
+    await open();
+    const home = deferred();
+    saveHome.mockReturnValueOnce(home.promise).mockResolvedValue(stored('NE61 1AA', 55.17, -1.69, 30));
+
+    await saveMorpeth();
+    await choose('30');
+    expect(saveHome).toHaveBeenCalledTimes(1);
+    await land(() => home.resolve(stored('NE61 1AA', 55.17, -1.69, null)));
+
+    expect(saveHome).toHaveBeenLastCalledWith('NE61 1AA', 55.17, -1.69, 30);
+    expect(saveHome).toHaveBeenCalledTimes(2);
+  });
+
+  it('holds a home saved during a radius save, then sends it with that radius', async () => {
+    await open();
+    const radius = deferred();
+    saveHome.mockReturnValueOnce(radius.promise).mockResolvedValue(stored('NE61 1AA', 55.17, -1.69, 30));
+
+    await choose('30');
+    await saveMorpeth();
+    expect(saveHome).toHaveBeenCalledTimes(1);
+    await land(() => radius.resolve(stored('EH1 1BB', 55.95, -3.19, 30)));
+
+    expect(saveHome).toHaveBeenLastCalledWith('NE61 1AA', 55.17, -1.69, 30);
+    expect(saveHome).toHaveBeenCalledTimes(2);
+  });
+
+  it('sends a waiting radius with the home the server still holds when the home save fails', async () => {
+    await open();
+    const home = deferred();
+    saveHome.mockReturnValueOnce(home.promise).mockResolvedValue(stored('EH1 1BB', 55.95, -3.19, 30));
+
+    await saveMorpeth();
+    await choose('30');
+    await land(() => home.reject(new Error('down')));
+
+    expect(saveHome).toHaveBeenLastCalledWith('EH1 1BB', 55.95, -3.19, 30);
+  });
+
+  it('keeps the slider on the newer value, still saving, while an older radius save answers', async () => {
+    await open();
+    const first = deferred();
+    saveHome.mockReturnValueOnce(first.promise).mockReturnValue(new Promise(() => {}));
+
+    await choose('30');
+    await choose('40');
+    await land(() => first.resolve(stored('EH1 1BB', 55.95, -3.19, 30)));
+
+    expect(screen.getByTestId('settings-radius-value')).toHaveTextContent('40 miles');
+    expect(screen.getByTestId('settings-radius-status')).toHaveTextContent('Saving…');
+    expect(saveHome).toHaveBeenLastCalledWith('EH1 1BB', 55.95, -3.19, 40);
+  });
+});
+
+describe('UserSettingsModal — Refresh after the home moves away and back', () => {
+  it('is offered again when a home returns to the postcode the old drive times were measured from', async () => {
+    const measured = { ...HOMED, driveTimesCalculatedAt: '2026-04-01T10:00:00Z' };
+    const moved = { ...measured, driveTimesCalculatedAt: null };
+    getSettings.mockReset().mockResolvedValue(measured);
+    lookupPostcode.mockReset().mockResolvedValueOnce(MORPETH).mockResolvedValue(EDINBURGH);
+    saveHome.mockReset().mockResolvedValueOnce({ ...moved, homePostcode: 'NE61 1AA' }).mockResolvedValue(moved);
+    renderModal();
+    const refresh = await screen.findByTestId('settings-refresh-drive-btn');
+    expect(refresh).toBeDisabled();
+
+    for (const postcode of ['NE61 1AA', 'EH1 1BB']) {
+      fireEvent.change(screen.getByTestId('settings-postcode-input'), { target: { value: postcode } });
+      await land(() => fireEvent.click(screen.getByTestId('settings-lookup-btn')));
+      await land(() => fireEvent.click(screen.getByTestId('settings-save-home-btn')));
+    }
+
+    expect(refresh).toBeEnabled();
+  });
+});
+
+describe('UserSettingsModal — a home save that fails says so', () => {
+  it('announces the failure, and clears it when Save is pressed again', async () => {
+    getSettings.mockReset().mockResolvedValue(HOMED);
+    lookupPostcode.mockReset().mockResolvedValue(MORPETH);
+    saveHome.mockReset().mockRejectedValueOnce(new Error('down')).mockReturnValue(new Promise(() => {}));
+    renderModal();
+    fireEvent.change(await screen.findByTestId('settings-postcode-input'), { target: { value: 'NE61 1AA' } });
+    await land(() => fireEvent.click(screen.getByTestId('settings-lookup-btn')));
+
+    await land(() => fireEvent.click(screen.getByTestId('settings-save-home-btn')));
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't save. Try again.");
+
+    await land(() => fireEvent.click(screen.getByTestId('settings-save-home-btn')));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('UserSettingsModal — the Drive times door sits with Drive times', () => {
+  it('draws a LITE reader\'s "What does this do?" in the Drive times section, not under Emails', async () => {
+    getSettings.mockReset().mockResolvedValue(LITE_SETTINGS);
+    renderModal();
+
+    const door = await screen.findByTestId('guide-why-drive');
+
+    expect(door.closest('section')).toContainElement(screen.getByTestId('settings-refresh-drive-btn'));
+    expect(screen.getByTestId('settings-marketing-section')).not.toContainElement(door);
+  });
+});
+
+describe('UserSettingsModal — a radius save that finds the drive times gone', () => {
+  it('offers Refresh again, and drops the time they were last calculated', async () => {
+    const measured = { ...HOMED, driveTimesCalculatedAt: '2026-04-01T10:00:00Z' };
+    getSettings.mockReset().mockResolvedValue(measured);
+    saveHome.mockReset().mockResolvedValue({ ...measured, driveTimesCalculatedAt: null, localRadiusMiles: 30 });
+    renderModal();
+    const refresh = await screen.findByTestId('settings-refresh-drive-btn');
+    const slider = screen.getByTestId('settings-radius-slider');
+    fireEvent.change(slider, { target: { value: '30' } });
+
+    await land(() => fireEvent.mouseUp(slider));
+
+    expect(refresh).toBeEnabled();
+    expect(screen.queryByTestId('settings-drive-calc-time')).toBeNull();
+  });
+});
+
+describe('UserSettingsModal — a radius left without releasing the key', () => {
+  const movedSlider = async () => {
+    getSettings.mockReset().mockResolvedValue(HOMED);
+    saveHome.mockReset().mockResolvedValue({ ...HOMED, localRadiusMiles: 30 });
+    renderModal();
+    const slider = await screen.findByTestId('settings-radius-slider');
+    fireEvent.change(slider, { target: { value: '30' } });
+    return slider;
+  };
+
+  it('is saved when the slider loses focus', async () => {
+    const slider = await movedSlider();
+
+    await land(() => fireEvent.blur(slider));
+
+    expect(saveHome).toHaveBeenCalledExactlyOnceWith('EH1 1BB', 55.95, -3.19, 30);
+  });
+
+  it('is not sent again on leaving after its save failed', async () => {
+    const slider = await movedSlider();
+    saveHome.mockRejectedValueOnce(new Error('down'));
+    await land(() => fireEvent.mouseUp(slider));
+
+    await land(() => fireEvent.blur(slider));
+
+    expect(saveHome).toHaveBeenCalledTimes(1);
+  });
+
+  it('saves nothing when an untouched slider is left', async () => {
+    getSettings.mockReset().mockResolvedValue(HOMED);
+    saveHome.mockReset();
+    renderModal();
+
+    const slider = await screen.findByTestId('settings-radius-slider');
+    await land(() => fireEvent.blur(slider));
+
+    expect(saveHome).not.toHaveBeenCalled();
+  });
+});
+
+describe('UserSettingsModal — radius choices that overtake one another', () => {
+  const choose = (value) => land(() => {
+    fireEvent.change(screen.getByTestId('settings-radius-slider'), { target: { value } });
+    fireEvent.mouseUp(screen.getByTestId('settings-radius-slider'));
+  });
+  /** 30 sent and unanswered, with 40 waiting behind it. */
+  const thirtyOutFortyWaiting = async () => {
+    getSettings.mockReset().mockResolvedValue(HOMED);
+    lookupPostcode.mockReset().mockResolvedValue(MORPETH);
+    const first = deferred();
+    const second = deferred();
+    saveHome.mockReset().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+      .mockResolvedValue({ ...HOMED, localRadiusMiles: 40 });
+    renderModal();
+    await screen.findByTestId('settings-radius-slider');
+    await choose('30');
+    await choose('40');
+    return { first, second };
+  };
+  const thirty = { ...HOMED, localRadiusMiles: 30 };
+
+  it('sends only the newest of the radii that waited', async () => {
+    const { first } = await thirtyOutFortyWaiting();
+    await choose('44');
+    await choose('46');
+
+    await land(() => first.resolve(thirty));
+
+    expect(saveHome.mock.calls.map((c) => c[3])).toEqual([30, 46]);
+  });
+
+  it('says nothing of an older save that failed while a newer one is still to go, and does not send that twice', async () => {
+    const { first, second } = await thirtyOutFortyWaiting();
+
+    await land(() => first.reject(new Error('down')));
+    expect(screen.queryByTestId('settings-radius-error')).toBeNull();
+    await choose('40');
+    await land(() => second.resolve({ ...HOMED, localRadiusMiles: 40 }));
+
+    expect(saveHome).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not send the newer radius twice when the older save answers first', async () => {
+    const { first, second } = await thirtyOutFortyWaiting();
+
+    await land(() => first.resolve(thirty));
+    await choose('40');
+    await land(() => second.resolve({ ...HOMED, localRadiusMiles: 40 }));
+
+    expect(saveHome).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the newer choice for the next home save when an older save answers', async () => {
+    const { first, second } = await thirtyOutFortyWaiting();
+    await land(() => first.resolve(thirty));
+    await saveMorpeth();
+
+    await land(() => second.reject(new Error('down')));
+
+    expect(saveHome).toHaveBeenLastCalledWith('NE61 1AA', 55.17, -1.69, 40);
+  });
+});
+
+describe('UserSettingsModal — the save error stays with the postcode it was about', () => {
+  const lookUp = async (postcode) => {
+    fireEvent.change(screen.getByTestId('settings-postcode-input'), { target: { value: postcode } });
+    await land(() => fireEvent.click(screen.getByTestId('settings-lookup-btn')));
+  };
+  const save = () => land(() => fireEvent.click(screen.getByTestId('settings-save-home-btn')));
+  const open = async () => {
+    getSettings.mockReset().mockResolvedValue(HOMED);
+    // A fresh object per lookup, as the API answers.
+    lookupPostcode.mockReset().mockImplementation(async (pc) => ({ ...MORPETH, postcode: pc }));
+    saveHome.mockReset();
+    renderModal();
+    await screen.findByTestId('settings-radius-slider');
+    await lookUp('NE61 1AA');
+  };
+
+  it('is not shown under a postcode looked up while the failing save was out', async () => {
+    await open();
+    const out = deferred();
+    saveHome.mockReturnValue(out.promise);
+    await save();
+    await lookUp('NE1 7RU');
+
+    await land(() => out.reject(new Error('down')));
+
+    expect(screen.queryByTestId('settings-save-home-error')).toBeNull();
+  });
+
+  it('goes when another postcode is looked up', async () => {
+    await open();
+    saveHome.mockRejectedValue(new Error('down'));
+    await save();
+    expect(screen.getByTestId('settings-save-home-error')).toBeInTheDocument();
+
+    await lookUp('NE1 7RU');
+
+    expect(screen.queryByTestId('settings-save-home-error')).toBeNull();
+  });
+});
+
+describe('UserSettingsModal — what counts as already saved', () => {
+  const open = async (settings) => {
+    getSettings.mockReset().mockResolvedValue(settings);
+    lookupPostcode.mockReset().mockResolvedValue(MORPETH);
+    saveHome.mockReset().mockResolvedValue(settings);
+    renderModal();
+    return screen.findByTestId('settings-radius-slider');
+  };
+
+  it.each([['never chosen', null], ['stored', 30]])(
+    'saves nothing on a click that does not move a slider whose radius was %s', async (_, localRadiusMiles) => {
+      const slider = await open({ ...HOMED, localRadiusMiles });
+
+      await land(() => fireEvent.mouseUp(slider));
+
+      expect(saveHome).not.toHaveBeenCalled();
+    },
+  );
+
+  it('counts the radius a home save carried, and clears the error it had left', async () => {
+    const slider = await open(HOMED);
+    saveHome.mockRejectedValueOnce(new Error('down'));
+    fireEvent.change(slider, { target: { value: '30' } });
+    await land(() => fireEvent.mouseUp(slider));
+    expect(screen.getByTestId('settings-radius-error')).toBeInTheDocument();
+    fireEvent.change(screen.getByTestId('settings-postcode-input'), { target: { value: 'NE61 1AA' } });
+    await land(() => fireEvent.click(screen.getByTestId('settings-lookup-btn')));
+
+    await land(() => fireEvent.click(screen.getByTestId('settings-save-home-btn')));
+    await land(() => fireEvent.mouseUp(slider));
+
+    expect(screen.queryByTestId('settings-radius-error')).toBeNull();
+    expect(saveHome).toHaveBeenCalledTimes(2);
+    expect(saveHome).toHaveBeenLastCalledWith('NE61 1AA', 55.17, -1.69, 30);
+  });
+});
+
+describe('UserSettingsModal — one dialog node across the drive-time refresh', () => {
+  beforeEach(() => {
+    [getSettings, refreshDriveTimes].forEach((fn) => fn.mockReset());
+  });
+
+  const node = () => screen.getByRole('dialog');
+
+  it('keeps the same node through the settings body, the spinner, the result and back', async () => {
+    getSettings.mockResolvedValue(PRO_SETTINGS);
+    const request = deferred();
+    refreshDriveTimes.mockReturnValue(request.promise);
+    renderModal();
+    const refresh = await screen.findByRole('button', { name: 'Refresh drive times' });
+    const dialog = node();
+
+    fireEvent.click(refresh);
+    expect(screen.getByTestId('settings-refresh-status')).toBeInTheDocument();
+    expect(node()).toBe(dialog);
+
+    await land(() => request.resolve({ locationsUpdated: 3, calculatedAt: '2026-04-02T10:00:00Z' }));
+    expect(screen.getByRole('button', { name: 'Back to settings' })).toBeInTheDocument();
+    expect(node()).toBe(dialog);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to settings' }));
+    expect(screen.getByTestId('settings-body')).toBeInTheDocument();
+    expect(node()).toBe(dialog);
+  });
+
+  it('keeps the same node when the refresh fails and the body returns', async () => {
+    getSettings.mockResolvedValue(PRO_SETTINGS);
+    const request = deferred();
+    refreshDriveTimes.mockReturnValue(request.promise);
+    renderModal();
+    const refresh = await screen.findByRole('button', { name: 'Refresh drive times' });
+    const dialog = node();
+
+    fireEvent.click(refresh);
+    expect(node()).toBe(dialog);
+
+    await land(() => request.reject(new Error('down')));
+    expect(screen.getByText('Something went wrong — please try again.')).toBeInTheDocument();
+    expect(node()).toBe(dialog);
+  });
+
+  it('still lands on Back to settings when the reader is resting on the dialog itself', async () => {
+    getSettings.mockResolvedValue(PRO_SETTINGS);
+    const request = deferred();
+    refreshDriveTimes.mockReturnValue(request.promise);
+    renderModal();
+    fireEvent.click(await screen.findByRole('button', { name: 'Refresh drive times' }));
+    // A press on blank space during the wait leaves focus on the root, which only the result view's
+    // own ref can tell apart from a control the reader chose.
+    node().focus();
+
+    await land(() => request.resolve({ locationsUpdated: 3, calculatedAt: '2026-04-02T10:00:00Z' }));
+    expect(screen.getByRole('button', { name: 'Back to settings' })).toHaveFocus();
+  });
+});

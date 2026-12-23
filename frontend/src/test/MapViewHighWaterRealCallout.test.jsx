@@ -64,6 +64,7 @@ vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null 
 
 import MapView from '../components/MapView.jsx';
 import { windowKey } from '../utils/windowKeys.js';
+import { buildPastSolarWindows } from '../utils/mapEvents.js';
 import { FRIDAY_HW } from './bigSeasFixtures.js';
 
 const TODAY = '2026-10-22';
@@ -136,6 +137,7 @@ const LOCATIONS = [{
 const ratings = {
   loaded: true,
   covers: () => true,
+  wasRead: () => true,
   canRate: true,
   mine: new Map(),
   saving: new Set(),
@@ -147,11 +149,11 @@ const ratings = {
   clearSaveError: vi.fn(),
 };
 
-function Pane() {
+function Pane({ locations = LOCATIONS, ...rest }) {
   const [date, setDate] = React.useState(FRI);
   return (
     <MapView
-      locations={LOCATIONS}
+      locations={locations}
       date={date}
       forecastDates={[TODAY, FRI]}
       autoEventType="SUNSET"
@@ -160,6 +162,7 @@ function Pane() {
       bigSeas={[FRIDAY_HW]}
       outcomeRatings={ratings}
       onSelectDate={(d) => setDate(d)}
+      {...rest}
     />
   );
 }
@@ -189,7 +192,7 @@ describe('MapView with the real place panel on the High-water row', () => {
     const card = screen.getByTestId('map-callout-verdict');
     // The panel's verdict line: the neutral word, then a quiet "high water tomorrow" (the event time is the app bar's).
     expect(screen.getByTestId('map-callout')).toHaveAttribute('data-variant', 'panel');
-    expect(card).toHaveTextContent('high water tomorrow');
+    expect(card).toHaveTextContent('high water Fri');
     expect(card).not.toHaveTextContent('12:40');
     expect(screen.getByTestId('map-callout-hw-word')).toHaveTextContent('Big seas');
     expect(screen.queryByTestId('map-callout-score')).toBeNull();
@@ -199,5 +202,65 @@ describe('MapView with the real place panel on the High-water row', () => {
     );
     expect(screen.queryByTestId('outcome-rating-block')).toBeNull();
     expect(screen.queryByTestId('map-callout-reason')).toBeNull();
+  });
+});
+
+describe('MapView with the real place panel: stepping the card\'s own window row', () => {
+  const cell = () => screen.getByTestId('map-callout-window-row').querySelector('[aria-current="true"]');
+  const open = async () => {
+    localStorage.setItem('mapFilterMinStars', '4');
+    await act(async () => { render(<Pane />); });
+    await act(async () => { fireEvent.click(screen.getByTestId('probe-chip')); });
+  };
+
+  it('moves to the previous window on the same place and keeps the reader\'s saved star floor', async () => {
+    await open();
+    expect(cell()).toHaveAttribute('data-ev-id', `solar:${FRI}:SUNSET`);
+    await act(async () => { fireEvent.click(screen.getByTestId('map-callout-window-prev')); });
+    expect(cell()).toHaveAttribute('data-ev-id', `solar:${FRI}:SUNRISE`);
+    // The same place, on the sunrise it was rated 2 for: under the floor, and still open.
+    expect(screen.getByTestId('map-callout-head')).toHaveTextContent(SPOT.name);
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent('2★');
+    expect(cell()).toHaveTextContent('2★');
+    expect(localStorage.getItem('mapFilterMinStars')).toBe('4');
+  });
+
+  it('a press on a cell does the same, where the window pill resets the floor on a change of light', async () => {
+    await open();
+    const sunrise = screen.getByTestId('map-callout-window-row').querySelector(`[data-ev-id="solar:${FRI}:SUNRISE"]`);
+    await act(async () => { fireEvent.click(sunrise); });
+    expect(localStorage.getItem('mapFilterMinStars')).toBe('4');
+    await act(async () => { fireEvent.click(screen.getByTestId('wf-win-pill')); });
+    const sunset = screen.getAllByTestId('wf-win-row').find((r) => r.getAttribute('data-ev-id') === `solar:${FRI}:SUNSET`);
+    await act(async () => { fireEvent.click(sunset); });
+    expect(localStorage.getItem('mapFilterMinStars')).toBeNull();
+  });
+});
+
+describe('MapView with the real place panel: a past cell', () => {
+  // Today's sunrise has gone. The forecast row says 2; a briefing score left over from before it says 5.
+  const locations = [{
+    ...LOCATIONS[0],
+    forecastsByDate: new Map([
+      ...LOCATIONS[0].forecastsByDate,
+      [TODAY, { sunrise: { rating: 2, solarEventTime: `${TODAY}T06:20:00` } }],
+    ]),
+  }];
+  const briefingScores = new Map([[`${NE}|${TODAY}|SUNRISE|${SPOT.name}`, { rating: 5 }]]);
+  const pastCell = () => screen.getByTestId('map-callout-window-row')
+    .querySelector(`[data-ev-id="solar:${TODAY}:SUNRISE"]`);
+
+  it('agrees with the headline that window has when it is stepped to', async () => {
+    await act(async () => {
+      render(<Pane
+        locations={locations}
+        briefingScores={briefingScores}
+        pastSolarWindows={buildPastSolarWindows(locations, TODAY)}
+      />);
+    });
+    await act(async () => { fireEvent.click(screen.getByTestId('probe-chip')); });
+    expect(pastCell()).toHaveTextContent('2★');
+    await act(async () => { fireEvent.click(pastCell()); });
+    expect(screen.getByTestId('map-callout-score')).toHaveTextContent('2★');
   });
 });

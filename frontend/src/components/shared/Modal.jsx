@@ -171,7 +171,7 @@ export default function Modal({
    * Chromium only when the covering layer mounts a frame or more after the press, because a cover
    * that mounts in the same frame captures this root as its own return address and hands it back on
    * unmount. That delay is the normal case on first use — {@code PlanSearch},
-   * the area sheet and {@code LocationFourDaySheet} are all {@code lazy()} behind a
+   * the area sheet and {@code PlanSearch} are all {@code lazy()} behind a
    * {@code Suspense} boundary — and the rare one afterwards, when the chunk is warm.
    *
    * <p>⚠️ <b>Keyboard-only in practice, and an earlier draft of this comment claimed otherwise.</b>

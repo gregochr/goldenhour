@@ -58,7 +58,7 @@ function eventTitle(targetType) {
  * explicit about it — "AWAITING is reachable and means the window has neither a rating nor a triage
  * signal" — and the design's badge builder knows only three states, so the fourth needs a word the
  * product already speaks. That phrase is <b>"Not scored"</b>, on the neutral badge rather than
- * the red one — the same claim the matrix footer, the location sheet, the map callout and the
+ * the red one — the same claim the matrix footer, the map callout and the
  * field map's own overlay already make ("unshaded — not scored", "Not scored yet"), where
  * "Awaiting" (this label until the copy pass) never said what was awaited. Every surface that
  * renders this enum now prints one phrase.
@@ -123,8 +123,8 @@ export function shortVerdictLabel(verdict, label) {
 /**
  * The slot-level word for a display verdict — one LOCATION's row, not a region or a window.
  *
- * <p>Read by exactly three consumers: Ask's pick card ({@code askModel.js}), the location sheet's
- * window rows and the Map callout's verdict slot — the last two through
+ * <p>Read by exactly three consumers: Ask's pick card ({@code askModel.js}) and the Map callout's
+ * verdict slot — the latter through
  * {@code locationSheet.unratedSlotWord}, which carries the three-way choice for a slot with no
  * rating ("Not rated" / "Poor" / "Not scored yet"; the Codex review of #1140 caught that this
  * comment once named them while they still hardcoded "Not scored yet"). A spot chip is

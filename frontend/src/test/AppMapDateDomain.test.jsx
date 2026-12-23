@@ -433,9 +433,6 @@ describe('App — the Map date domain', () => {
       locationName: 'Bamburgh',
     };
     /** A location sheet's identity, as the callout builds it. */
-    const SPOT = {
-      id: 7, name: 'Bamburgh', regionName: 'Northumberland', inPlan: true, date: '2026-08-14', targetType: 'SUNSET',
-    };
     const FIND_PICK = { kind: 'location', id: 7, name: 'Bamburgh' };
     /** A `location` trigger as the shell hands it to the door. */
     const LOCATION_TRIGGER = {
@@ -640,32 +637,7 @@ describe('App — the Map date domain', () => {
       });
     });
 
-    describe('the location sheet request', () => {
-      it('hands the shell no sheet request before one is made', async () => {
-        await mount();
-
-        expect(seen.shell.locationSheetHandoff).toBe(null);
-      });
-
-      it('hands the shell the spot with the first nonce', async () => {
-        await mount();
-        await press(() => seen.pane.onOpenLocationSheet(SPOT));
-
-        expect(seen.shell.locationSheetHandoff).toEqual({
-          id: 7, name: 'Bamburgh', regionName: 'Northumberland', inPlan: true, date: '2026-08-14',
-          targetType: 'SUNSET', nonce: 0,
-        });
-      });
-
-      it('leaves the map handoff alone', async () => {
-        await mount();
-        await press(() => seen.pane.onOpenLocationSheet(SPOT));
-
-        expect(seen.pane.handoff).toBe(null);
-      });
-    });
-
-    describe('the nonce shared by the three channels', () => {
+    describe('the nonce shared by the two channels', () => {
       it('gives two plan doors in a row nonces 0 and 1', async () => {
         await mount();
         await press(() => seen.shell.onOpenMapTab(PLAN_DOOR));
@@ -687,12 +659,10 @@ describe('App — the Map date domain', () => {
       const DOOR = () => press(() => seen.shell.onOpenMapTab(PLAN_DOOR));
       const IN_PLACE = () => press(() => seen.shell.onOpenMapTab({ ...PLAN_DOOR, inPlace: true }));
       const PICK = () => press(() => seen.shell.onFindOnMap(FIND_PICK));
-      const SHEET = () => press(() => seen.pane.onOpenLocationSheet(SPOT));
 
       it.each([
         ['a find pick after a plan door', DOOR, PICK, () => seen.pane.findPick.nonce],
-        ['a sheet request after a find pick', PICK, SHEET, () => seen.shell.locationSheetHandoff.nonce],
-        ['a plan door after a sheet request', SHEET, DOOR, () => seen.pane.handoff.nonce],
+        ['a plan door after a find pick', PICK, DOOR, () => seen.pane.handoff.nonce],
         ['an in-place door after a plan door', DOOR, IN_PLACE, () => seen.pane.handoff.nonce],
       ])('gives %s the next nonce', async (_name, first, second, read) => {
         await mount();
@@ -705,7 +675,7 @@ describe('App — the Map date domain', () => {
       it('leaves an earlier channel\'s payload as it was when a later channel takes a nonce', async () => {
         await mount();
         await press(() => seen.shell.onFindOnMap(FIND_PICK));
-        await press(() => seen.pane.onOpenLocationSheet(SPOT));
+        await press(() => seen.shell.onOpenMapTab(PLAN_DOOR));
 
         expect(seen.pane.findPick.nonce).toBe(0);
       });

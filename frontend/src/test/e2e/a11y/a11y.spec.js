@@ -4,6 +4,7 @@ import AxeBuilder from '@axe-core/playwright';
 import {
   test, expect, loginAndWaitForForecast, stubGuideFrame, openMenu, openOperations, openFurtherAhead, openMapView, clickMiddleChip,
 } from '../smoke/fixture.js';
+import { openPlaceFromFind } from '../smoke/sheet-helpers.js';
 
 /**
  * The advisory accessibility scan (docs/engineering/engineering-gaps-plan.md, Phase 3c). One test per scan, so one
@@ -253,37 +254,38 @@ test.describe('Accessibility scan (advisory)', () => {
       await scan(page, testInfo, 'area-sheet');
     });
 
-    test('location sheet (from Find)', async ({ page }, testInfo) => {
-      await expect.poll(() => page.getByTestId('wf-heat-card').count()).toBeGreaterThanOrEqual(6);
-      await page.getByTestId('window-first-search').click();
-      await page.getByTestId('plan-search-input').fill('Bamburgh');
-      await page.getByTestId('plan-search-row').filter({ hasText: 'Bamburgh Beach' }).first().click();
-      await expect(page.getByTestId('location-sheet')).toBeVisible();
-      // The open row's detail has loaded (its skeleton is gone), so the scan sees the facts, not a placeholder.
-      await expect(page.getByTestId('location-sheet-facts')).toBeVisible();
-      await expect(page.getByTestId('location-sheet-facts-skeleton')).toHaveCount(0);
-      await scan(page, testInfo, 'location-sheet');
+    test('place card (from Find)', async ({ page }, testInfo) => {
+      await openPlaceFromFind(page, 'Bamburgh Beach');
+      await expect(page.getByTestId('map-callout-head')).toBeVisible();
+      await scan(page, testInfo, 'place-card');
     });
 
-    // Your places (find-and-favourites-plan.md F4): the toggle in the place sheet, then the undo toast it raises. The
+    // Your places (find-and-favourites-plan.md F4): the toggle on the place card, then the undo toast it raises. The
     // toast scan WRITES one favourite and takes it straight back with Undo, so the seeded reader's list ends as it began
-    // (the one exception to this suite's read-only rule, and the only way to show the toast).
-    test('location sheet with the Bookmark toggle, and its undo toast', async ({ page }, testInfo) => {
-      await expect.poll(() => page.getByTestId('wf-heat-card').count()).toBeGreaterThanOrEqual(6);
-      await page.getByTestId('window-first-search').click();
-      await page.getByTestId('plan-search-input').fill('Bamburgh');
-      await page.getByTestId('plan-search-row').filter({ hasText: 'Bamburgh Beach' }).first().click();
-      const toggle = page.getByTestId('location-sheet-favourite');
+    // (the one exception to this suite's read-only rule, and the only way to show the toast). Each project writes a
+    // place of its own: they run side by side as one reader.
+    const BOOKMARK_PLACE = {
+      'a11y-desktop': 'Bamburgh Beach',
+      'a11y-phone': 'Craster Rocks',
+      'a11y-desktop-light': 'Druridge Bay',
+      'a11y-phone-light': 'Blencathra',
+    };
+
+    test('place card with the Bookmark toggle, and its undo toast', async ({ page }, testInfo) => {
+      const place = BOOKMARK_PLACE[testInfo.project.name];
+      await openPlaceFromFind(page, place);
+      const toggle = page.getByTestId('map-callout-favourite');
+      // A desktop's icon button names the place; a phone's carries the bare word.
+      const unsaved = new RegExp(`^Bookmark( ${place})?$`);
       await expect(toggle).toBeVisible();
-      await expect(toggle).toHaveAccessibleName('Bookmark');
-      await expect(page.getByTestId('location-sheet-facts-skeleton')).toHaveCount(0);
+      await expect(toggle).toHaveAccessibleName(unsaved);
       await scan(page, testInfo, 'favourite-toggle');
       await toggle.click();
-      await expect(toggle).toHaveAccessibleName('Bookmarked');
-      await expect(page.getByTestId('undo-toast-status')).toContainText('Bookmarked Bamburgh Beach.');
+      await expect(toggle).toHaveAccessibleName(new RegExp(`^(Remove bookmark ${place}|Bookmarked)$`));
+      await expect(page.getByTestId('undo-toast-status')).toContainText(`Bookmarked ${place}.`);
       await scan(page, testInfo, 'undo-toast');
       await page.getByTestId('undo-toast-undo').click();
-      await expect(toggle).toHaveAccessibleName('Bookmark');
+      await expect(toggle).toHaveAccessibleName(unsaved);
     });
 
     test('Map view callout (the peek sheet on a phone)', async ({ page }, testInfo) => {

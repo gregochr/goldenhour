@@ -362,7 +362,7 @@ describe('MapView door camera - held while the Map pane is hidden', () => {
     });
 
     it('a place door without the frame still flies, even with a home', async () => {
-      await renderTab({ planHandoff: { ...DOOR_BASE, locationName: 'Far', nonce: 1 }, homeCoords: HOME });
+      await renderTab({ planHandoff: { ...DOOR_BASE, locationName: 'Near', nonce: 1 }, homeCoords: HOME });
       expect(doorFits()).toHaveLength(0);
       expect(flies()).toBe(1);
     });

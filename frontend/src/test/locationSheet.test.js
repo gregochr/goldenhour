@@ -1,38 +1,19 @@
 import { describe, it, expect } from 'vitest';
 import {
-  buildEclipseIndex, buildLocationSheet, buildScoreIndex, buildSlotIndex,
-  buildTideAlignmentIndex, lookupForWindow, slotVerdictOf, unratedSlotWord,
-  indexByWindow, windowsOf,
+  buildEclipseIndex, buildScoreIndex, buildSlotIndex, buildTideAlignmentIndex, departureWithDay, eventInstantOf,
+  indexByWindow, lightWindows, lookupForWindow, outsideLabel, slotVerdictOf, unratedSlotWord, windowsOf,
 } from '../utils/locationSheet.js';
-import { buildRegionGlossIndex } from '../utils/regionGloss.js';
 
 /**
- * The four-day location sheet's derivation (plan D10, P8).
+ * The shared per-place index and formatting builders (`utils/locationSheet.js`): what the map's place card, Ask's "Plan
+ * this" and Find read.
  *
- * <p><b>What breaks if these fail:</b> a sheet that prints a rating from one evaluation over prose
- * from another, or another location's rating entirely; a departure computed from somebody else's
- * sunrise; a "best here" claimed over a comparison never made; an "outside your plan" badge on a
- * place inside it; a lead line counting our own database rows; or a claim that nothing is scored
- * built out of a request that never came back.
- *
- * <p>Fixtures are explicit UTC instants in the bare shape the backend serialises a
- * {@code LocalDateTime} in, and every date is a real BST one — the suite runs on UTC, so a GMT
- * fixture could not tell the UK clock from the runner's.
+ * <p>Fixtures are explicit UTC instants in the bare shape the backend serialises a {@code LocalDateTime} in, and every
+ * date is a real BST one unless a test says otherwise — the suite runs on UTC, so a GMT fixture could not tell the UK
+ * clock from the runner's.
  */
 
-const TODAY = '2026-08-14';
 
-/** The six strip descriptors, as `buildHeatStripCards` shapes them. */
-const WINDOWS = [
-  { key: '2026-08-14:SUNSET', date: '2026-08-14', targetType: 'SUNSET', dow: 'Fri', sunrise: false, label: 'Tonight Sunset', time: '20:37', eventIso: '2026-08-14T19:37:00', verdictLabel: 'Worth it', confidence: 'high', away: false },
-  { key: '2026-08-15:SUNRISE', date: '2026-08-15', targetType: 'SUNRISE', dow: 'Sat', sunrise: true, label: 'Tomorrow Sunrise', time: '05:38', eventIso: '2026-08-15T04:38:00', verdictLabel: 'Maybe', confidence: 'high', away: false },
-  { key: '2026-08-15:SUNSET', date: '2026-08-15', targetType: 'SUNSET', dow: 'Sat', sunrise: false, label: 'Tomorrow Sunset', time: '20:35', eventIso: '2026-08-15T19:35:00', verdictLabel: 'Poor', confidence: 'medium', away: false },
-  { key: '2026-08-16:SUNRISE', date: '2026-08-16', targetType: 'SUNRISE', dow: 'Sun', sunrise: true, label: 'Sun Sunrise', time: '05:40', eventIso: '2026-08-16T04:40:00', verdictLabel: 'Maybe', confidence: 'medium', away: false },
-  { key: '2026-08-16:SUNSET', date: '2026-08-16', targetType: 'SUNSET', dow: 'Sun', sunrise: false, label: 'Sun Sunset', time: '20:33', eventIso: '2026-08-16T19:33:00', verdictLabel: 'Awaiting', confidence: 'low', away: false },
-  { key: '2026-08-17:SUNRISE', date: '2026-08-17', targetType: 'SUNRISE', dow: 'Mon', sunrise: true, label: 'Mon Sunrise', time: '05:42', eventIso: '2026-08-17T04:42:00', verdictLabel: 'Not forecast', confidence: null, away: true },
-];
-
-const SPOT = { id: 7, name: 'Bamburgh', regionName: 'Northumberland' };
 
 /** Raw `LocationEvaluationView` rows, which is what the sheet's ratings now come from. */
 const rows = (list) => list.map((r) => ({ locationId: 7, locationName: 'Bamburgh', ...r }));
@@ -100,21 +81,10 @@ const SLOTS = buildSlotIndex(DAYS);
 
 /** What a slot with no weather indexes as: every figure null, so the place panel never draws a 0 bar. */
 const NO_WEATHER = {
-  sky: null, lowCloudPercent: null, midCloudPercent: null, highCloudPercent: null,
-  precipitationMm: null, precipitationProbabilityPercent: null,
+  sky: null, precipitationMm: null, precipitationProbabilityPercent: null,
   temperatureCelsius: null, apparentTemperatureCelsius: null,
   windSpeedMs: null, windDirectionDegrees: null,
 };
-
-const build = (overrides = {}) => buildLocationSheet(SPOT, WINDOWS, {
-  scoreIndex: SCORES,
-  slotIndex: SLOTS,
-  scoresKnown: true,
-  reachById: new Map([[7, { driveMinutes: 66, distanceMiles: null }]]),
-  scopeRegionNames: ['Northumberland', 'North Pennines'],
-  todayStr: TODAY,
-  ...overrides,
-});
 
 describe('buildSlotIndex', () => {
   it('carries the served sky and weather figures (SK2), and a null-weather slot carries nulls, never zeros', () => {
@@ -133,7 +103,7 @@ describe('buildSlotIndex', () => {
       }],
     }]);
     expect(lookupForWindow(idx, 7, 'Bamburgh', '2026-08-14', 'SUNRISE')).toMatchObject({
-      sky: 'CLEAR', lowCloudPercent: 4, midCloudPercent: 0, highCloudPercent: 8, precipitationMm: 0.2,
+      sky: 'CLEAR', precipitationMm: 0.2,
       temperatureCelsius: 2.5, windSpeedMs: 3.1,
     });
     expect(lookupForWindow(idx, 8, 'Seahouses', '2026-08-14', 'SUNRISE')).toMatchObject(NO_WEATHER);
@@ -314,6 +284,8 @@ describe('buildTideAlignmentIndex', () => {
       height: '3.9 m',
       shortfall: null,
       fitPhrase: 'high water, falling · HW 19:52 · 36m before sunset · 3.9 m',
+      tideMatch: null,
+      slotRating: null,
       skyRating: null,
     });
   });
@@ -388,6 +360,8 @@ describe('buildTideAlignmentIndex', () => {
       height: null,
       shortfall: null,
       fitPhrase: null,
+      tideMatch: null,
+      slotRating: null,
       skyRating: null,
     });
   });
@@ -649,7 +623,7 @@ describe('buildScoreIndex', () => {
     ]);
     expect(lookupForWindow(idx, 7, 'Bamburgh', '2026-08-14', 'SUNSET'))
       .toEqual({
-        rating: 5, displayVerdict: null, summary: 'Here.', fierySky: null, goldenHour: null,
+        rating: 5, displayVerdict: null, summary: 'Here.', fierySky: null, goldenHour: null, evaluatedAt: null, evaluationModel: null,
         goldenHourStart: null, goldenHourEnd: null, blueHourStart: null, blueHourEnd: null,
       });
   });
@@ -815,725 +789,87 @@ describe('slotVerdictOf (unrated-verdict-plan.md U2, Codex review of #1140 round
   });
 });
 
-describe('buildLocationSheet rows', () => {
-  it('renders one row per rendered window, in the strip\'s own order', () => {
-    const sheet = build();
-    expect(sheet.rows.map((r) => r.key)).toEqual(WINDOWS.map((w) => w.key));
-    // The away day keeps its slot, exactly as it does on the strip — a missing row would silently
-    // renumber the week.
-    expect(sheet.rows[5].away).toBe(true);
-  });
+describe('lightWindows: UK clock times, ordered by the event side', () => {
+  const entry = (date, targetType, fields) => lookupForWindow(
+    buildScoreIndex(rows([{ date, targetType, rating: 3, ...fields }])), 7, 'Bamburgh', date, targetType,
+  );
+  const lightOf = (date, targetType, fields) => lightWindows(entry(date, targetType, fields), targetType);
 
-  it('takes the rating and the "why" from ONE score row', () => {
-    const sheet = build();
-    expect(sheet.rows[1].rating).toBe(5);
-    expect(sheet.rows[1].summary).toBe('A clear eastern horizon under mid cloud.');
-    // A window the score payload has nothing for is unrated AND unexplained — never a rating with
-    // borrowed prose or the reverse.
-    expect(sheet.rows[4].rating).toBeNull();
-    expect(sheet.rows[4].summary).toBeNull();
-  });
-
-  it('⚠️ names an unrated row by the slot\'s OWN served verdict (U2, Codex review of #1140)', () => {
-    // Four unrated shapes on one sheet: a weather-passed UNRATED slot, a triage STAND_DOWN slot,
-    // an AWAITING slot, and a window with no score row at all. Only the first two are decisions.
-    const scoreIndex = buildScoreIndex(rows([
-      { date: '2026-08-14', targetType: 'SUNSET', rating: 3, displayVerdict: 'MAYBE' },
-      { date: '2026-08-15', targetType: 'SUNRISE', rating: null, displayVerdict: 'UNRATED' },
-      { date: '2026-08-15', targetType: 'SUNSET', rating: null, displayVerdict: 'STAND_DOWN' },
-      { date: '2026-08-16', targetType: 'SUNRISE', rating: null, displayVerdict: 'AWAITING' },
-    ]));
-    const sheet = build({ scoreIndex });
-    expect(sheet.rows[1]).toMatchObject({ rating: null, unratedWord: 'Not rated' });
-    expect(sheet.rows[2]).toMatchObject({ rating: null, unratedWord: 'Stood down' });
-    expect(sheet.rows[3]).toMatchObject({ rating: null, unratedWord: 'Not scored yet' });
-    // No row at all, and a legacy row with no field: the old phrase.
-    expect(sheet.rows[4].unratedWord).toBe('Not scored yet');
-    // A rated row keeps its rating; the word is only ever consulted when there is none.
-    expect(sheet.rows[0].rating).toBe(3);
-  });
-
-  /**
-   * Codex review of #1140, round 2 (P1): the scores endpoint has NO row for a weather GO/MARGINAL
-   * slot with no Claude result (`EvaluationViewService.buildViews` drops `Source.NONE`), so the
-   * first cut — which read the score row alone — could never print "Not rated". The briefing slot,
-   * which the sheet already holds, carries `UNRATED` for exactly that case.
-   */
-  describe('falls back to the briefing slot\'s verdict where the scores endpoint has no row', () => {
-    /** A slot index with one slot per window, each carrying the given served verdict (or none). */
-    const slotsWith = (verdicts) => buildSlotIndex(
-      [['2026-08-14', 'SUNSET'], ['2026-08-15', 'SUNRISE'], ['2026-08-15', 'SUNSET'],
-        ['2026-08-16', 'SUNRISE'], ['2026-08-16', 'SUNSET']].map(([date, targetType], i) => ({
-        date,
-        eventSummaries: [{
-          targetType,
-          regions: [{ slots: [{
-            locationId: 7,
-            locationName: 'Bamburgh',
-            solarEventTime: `${date}T12:00:00`,
-            ...(verdicts[i] === undefined ? {} : { displayVerdict: verdicts[i] }),
-          }] }],
-        }],
-      })),
-    );
-
-    it('no score row + briefing UNRATED reads "Not rated"; briefing STAND_DOWN reads "Stood down"', () => {
-      const sheet = build({
-        scoreIndex: buildScoreIndex([]),
-        slotIndex: slotsWith(['UNRATED', 'UNRATED', 'STAND_DOWN']),
-      });
-      expect(sheet.rows[0]).toMatchObject({ rating: null, unratedWord: 'Not rated' });
-      expect(sheet.rows[1]).toMatchObject({ rating: null, unratedWord: 'Not rated' });
-      expect(sheet.rows[2]).toMatchObject({ rating: null, unratedWord: 'Stood down' });
-    });
-
-    it('⚠️ the score row wins when both speak: a triage STAND_DOWN beside a briefing UNRATED is "Stood down"', () => {
-      // The scores read is retraction-aware and more recent, so it can say STAND_DOWN for a triage
-      // row the briefing still shows otherwise. Reversing the order would print "Not rated" here.
-      const sheet = build({
-        scoreIndex: buildScoreIndex(rows([
-          { date: '2026-08-15', targetType: 'SUNRISE', rating: null, displayVerdict: 'STAND_DOWN' },
-        ])),
-        slotIndex: slotsWith([undefined, 'UNRATED']),
-      });
-      expect(sheet.rows[1].unratedWord).toBe('Stood down');
-    });
-
-    it('no score row and no briefing verdict keeps "Not scored yet"', () => {
-      const sheet = build({
-        scoreIndex: buildScoreIndex([]),
-        // A slot that carries no verdict (legacy payload), a null one, and a window with no slot.
-        slotIndex: slotsWith([undefined, null]),
-      });
-      expect(sheet.rows[0].unratedWord).toBe('Not scored yet');
-      expect(sheet.rows[1].unratedWord).toBe('Not scored yet');
-      expect(sheet.rows[2].unratedWord).toBe('Not scored yet');
-      expect(build({ scoreIndex: buildScoreIndex([]), slotIndex: null }).rows[0].unratedWord)
-        .toBe('Not scored yet');
-    });
-
-    it('asks nothing of the briefing on an away day', () => {
-      const sheet = build({
-        scoreIndex: buildScoreIndex([]),
-        slotIndex: buildSlotIndex([{
-          date: '2026-08-17',
-          eventSummaries: [{ targetType: 'SUNRISE', regions: [{ slots: [{
-            locationId: 7, locationName: 'Bamburgh', solarEventTime: '2026-08-17T04:00:00', displayVerdict: 'UNRATED',
-          }] }] }],
-        }]),
-      });
-      expect(sheet.rows[5].unratedWord).toBe('Not scored yet');
-    });
-  });
-
-  it('asks no verdict of an away day, whatever a stale row for it says', () => {
-    const scoreIndex = buildScoreIndex(rows([
-      { date: '2026-08-17', targetType: 'SUNRISE', rating: null, displayVerdict: 'UNRATED' },
-    ]));
-    expect(build({ scoreIndex }).rows[5].unratedWord).toBe('Not scored yet');
-  });
-
-  /**
-   * Location-sheet superset plan, Phase 1: the score bars must come from the SAME score row as the
-   * rating and summary — P8's rule ("one join, never a second lookup path") restated for two more
-   * fields. A second path is exactly the split-source defect P8 fixed.
-   */
-  it('⚠️ carries fierySky/goldenHour from the SAME score row as the rating and summary', () => {
-    const sheet = build();
-    expect(sheet.rows[0]).toMatchObject({ rating: 3, fierySky: 62, goldenHour: 58 });
-    expect(sheet.rows[1]).toMatchObject({ rating: 5, fierySky: 88, goldenHour: 91 });
-    // A window the score payload rates but does not carry bars for is unrated on THIS axis only —
-    // never a fabricated bar and never a rating withheld because a bar is missing.
-    expect(sheet.rows[2]).toMatchObject({ rating: 2, fierySky: null, goldenHour: null });
-    // A window with no score row at all has neither.
-    expect(sheet.rows[4]).toMatchObject({ rating: null, fierySky: null, goldenHour: null });
-  });
-
-  /**
-   * Location-sheet superset plan, Phase 2. Three claims, and each is a defect if it fails: the
-   * times are UK-converted (a raw UTC print is an hour wrong all summer), they are ORDERED by the
-   * event side (blue-then-golden at a sunrise, the reverse at a sunset — the map popup's own rule,
-   * and reversing it would have two surfaces telling different stories about one evening), and
-   * they come from the SAME score row as everything else on the line.
-   */
-  it('⚠️ formats the light windows to UK time and orders them by event side', () => {
-    const sheet = build();
-    // Sunset: golden first (sun falling to the horizon), then blue (horizon to civil dusk).
-    // 18:57 UTC → 19:57 BST, 19:41 → 20:41, 20:26 → 21:26.
-    expect(sheet.rows[0].light).toEqual([
+  it('⚠️ formats to UK time, golden then blue at sunset and blue then golden at sunrise', () => {
+    expect(lightWindows(lookupForWindow(SCORES, 7, 'Bamburgh', '2026-08-14', 'SUNSET'), 'SUNSET')).toEqual([
       { label: 'golden', range: '19:57–20:41' },
       { label: 'blue', range: '20:41–21:26' },
     ]);
-    // Sunrise: blue first (civil dawn to sunrise), then golden.
-    expect(sheet.rows[1].light).toEqual([
+    expect(lightWindows(lookupForWindow(SCORES, 7, 'Bamburgh', '2026-08-15', 'SUNRISE'), 'SUNRISE')).toEqual([
       { label: 'blue', range: '04:52–05:38' },
       { label: 'golden', range: '05:38–06:22' },
     ]);
-    // The third claim, asserted rather than narrated: ONE score row supplies all five fields on
-    // the line. Nothing here would fail if `light` came from a second lookup unless it is checked
-    // in the same object as the four that already ride that row.
-    expect(sheet.rows[0]).toMatchObject({
-      rating: 3,
-      summary: 'High cloud thins after eight.',
-      fierySky: 62,
-      goldenHour: 58,
-      light: [
-        { label: 'golden', range: '19:57–20:41' },
-        { label: 'blue', range: '20:41–21:26' },
-      ],
-    });
   });
 
-  it('⚠️ prints no light line at all for a window served without one', () => {
-    // Silence, never synthesis. Row 2 is rated and explained but carries no boundaries, and row 4
-    // has no score row at all — neither may borrow an almanac from a neighbouring window.
-    const sheet = build();
-    expect(sheet.rows[2].light).toBeNull();
-    expect(sheet.rows[4].light).toBeNull();
+  it('⚠️ prints nothing for a window served without one', () => {
+    expect(lightOf('2026-08-15', 'SUNSET', {})).toBeNull();
   });
 
   it('⚠️ drops a window whose boundary is a non-blank string that will not parse', () => {
-    // `isoOrNull` deliberately declines to range-check — it says the formatter downstream is the
-    // one that knows what parses. That contract is only real if something unparseable actually
-    // reaches the formatter, and every other fixture here is either valid ISO or blank. A gate on
-    // the INPUTS rather than the formatted outputs would render `golden –` for this row.
-    const sheet = build({
-      scoreIndex: buildScoreIndex(rows([{
-        date: '2026-08-14', targetType: 'SUNSET', rating: 3,
-        goldenHourStart: 'not-a-date', goldenHourEnd: '2026-08-14T19:41:00',
-        blueHourStart: '2026-08-14T19:41:00', blueHourEnd: '2026-08-14T20:26:00',
-      }])),
-    });
-    expect(sheet.rows[0].light).toEqual([{ label: 'blue', range: '20:41–21:26' }]);
+    expect(lightOf('2026-08-14', 'SUNSET', {
+      goldenHourStart: 'not-a-date', goldenHourEnd: '2026-08-14T19:41:00',
+      blueHourStart: '2026-08-14T19:41:00', blueHourEnd: '2026-08-14T20:26:00',
+    })).toEqual([{ label: 'blue', range: '20:41–21:26' }]);
   });
 
   it('⚠️ converts on a GMT date too — not a constant +1 hour', () => {
-    // Every other fixture in this file is a BST date, which separates UK from UTC but CANNOT
-    // separate UK from a hard-coded +60 minutes — and this codebase has shipped that exact wrong
-    // implementation before, so it is not a strawman. In January the two must be IDENTICAL.
-    const sheet = buildLocationSheet(SPOT, [{
-      key: '2026-01-15:SUNSET', date: '2026-01-15', targetType: 'SUNSET', dow: 'Thu',
-      sunrise: false, label: 'Thu Sunset', time: '16:04', verdictLabel: 'Maybe', away: false,
-    }], {
-      scoreIndex: buildScoreIndex(rows([{
-        date: '2026-01-15', targetType: 'SUNSET', rating: 3,
-        goldenHourStart: '2026-01-15T15:20:00', goldenHourEnd: '2026-01-15T16:04:00',
-        blueHourStart: '2026-01-15T16:04:00', blueHourEnd: '2026-01-15T16:47:00',
-      }])),
-      scoresKnown: true, todayStr: '2026-01-15',
-    });
-    expect(sheet.rows[0].light).toEqual([
+    expect(lightOf('2026-01-15', 'SUNSET', {
+      goldenHourStart: '2026-01-15T15:20:00', goldenHourEnd: '2026-01-15T16:04:00',
+      blueHourStart: '2026-01-15T16:04:00', blueHourEnd: '2026-01-15T16:47:00',
+    })).toEqual([
       { label: 'golden', range: '15:20–16:04' },
       { label: 'blue', range: '16:04–16:47' },
     ]);
   });
 
-  it('⚠️ falls back to THIS location\'s own event instant before the window header\'s clock', () => {
-    // `BriefingHonestyFilter` empties the slot list of a region nothing has scored, while its
-    // locations still produce triage score rows — so the sheet finds no slot and the header time
-    // used to fall straight through to `card.time`, the ROSTER-WIDE header clock. With a light
-    // line built from this location's own geometry underneath it, that printed two sunsets minutes
-    // apart on one row. The score row already carries this location's own sunset as a shared
-    // boundary, so it is tried first.
-    const sheet = buildLocationSheet(SPOT, [WINDOWS[0]], {
-      slotIndex: buildSlotIndex([]),
-      scoreIndex: buildScoreIndex(rows([{
-        date: '2026-08-14', targetType: 'SUNSET', rating: 3,
-        goldenHourStart: '2026-08-14T18:57:00', goldenHourEnd: '2026-08-14T19:41:00',
-        blueHourStart: '2026-08-14T19:41:00', blueHourEnd: '2026-08-14T20:26:00',
-      }])),
-      scoresKnown: true, todayStr: TODAY,
-    });
-    // 19:41 UTC = 20:41 BST — this location's own sunset, and the instant the light line's two
-    // windows meet at. The window header says 20:37, which is somebody else's.
-    expect(sheet.rows[0].time).toBe('20:41');
-    expect(sheet.rows[0].light[0].range).toContain('20:41');
-  });
-
-  it('⚠️ still falls through to the served window instant when the row carries no geometry either', () => {
-    const sheet = buildLocationSheet(SPOT, [WINDOWS[0]], {
-      slotIndex: buildSlotIndex([]),
-      scoreIndex: buildScoreIndex(rows([{ date: '2026-08-14', targetType: 'SUNSET', rating: 3 }])),
-      scoresKnown: true, todayStr: TODAY,
-    });
-    expect(sheet.rows[0].time).toBe('20:37');
-  });
-
-  it('⚠️ prints one light window when only the other is served — never half of one', () => {
-    // Both ends or neither, per window, and the two windows stay independent. "golden 19:57–" is a
-    // claim a reader cannot act on; a golden hour served without a blue one is a complete fact.
-    const sheet = build({
-      scoreIndex: buildScoreIndex(rows([{
-        date: '2026-08-14', targetType: 'SUNSET', rating: 3,
-        goldenHourStart: '2026-08-14T18:57:00', goldenHourEnd: '2026-08-14T19:41:00',
-        blueHourStart: '2026-08-14T19:41:00', blueHourEnd: null,
-      }])),
-    });
-    expect(sheet.rows[0].light).toEqual([{ label: 'golden', range: '19:57–20:41' }]);
-  });
-
-  it('looks up no scores at all for an away window — including the light line', () => {
-    // The away-gate already refuses rating, summary and the bars; the light line rides the same
-    // score lookup and must refuse with them. Astronomy is true of a travel day, but nothing was
-    // consulted for it, and a row that prints a light window while saying nothing was forecast
-    // reads as a forecast withheld rather than as a day off.
-    const sheet = build({
-      scoreIndex: buildScoreIndex(rows([{
-        date: '2026-08-17', targetType: 'SUNRISE', rating: 5,
-        blueHourStart: '2026-08-17T03:58:00', blueHourEnd: '2026-08-17T04:44:00',
-        goldenHourStart: '2026-08-17T04:44:00', goldenHourEnd: '2026-08-17T05:28:00',
-      }])),
-    });
-    expect(sheet.rows[5]).toMatchObject({ away: true, light: null });
-  });
-
-  it('looks up no scores at all for an away window — including the bars', () => {
-    // The away-gate already refuses rating and summary; the bars ride the same score lookup and
-    // must refuse with them, or a stale row would draw a forecast for a night nobody forecast.
-    const sheet = build({
-      scoreIndex: buildScoreIndex(rows([
-        { date: '2026-08-17', targetType: 'SUNRISE', rating: 5, fierySkyPotential: 80, goldenHourPotential: 80 },
-      ])),
-    });
-    expect(sheet.rows[5]).toMatchObject({ away: true, fierySky: null, goldenHour: null });
-  });
-
-  it('⚠️ prints THIS location\'s own event time, not the window header\'s', () => {
-    // Bamburgh's own sunset is 19:41 UTC = 20:41 BST; the window header says 20:37, which is the
-    // roster's earliest (or, on the fallback path, an order-dependent first slot). The first cut
-    // printed the header's time one line above a departure derived from the location's, and the two
-    // disagreed by four minutes with nothing on screen to explain the gap.
-    expect(WINDOWS[0].time).toBe('20:37');
-    expect(build().rows[0].time).toBe('20:41');
-    // The header's time survives ONLY as the fallback for a window with no slot.
-    expect(build().rows[3].time).toBe('05:40');
-  });
-
-  it('⚠️ takes the confidence from the LOCATION\'S region, not the window\'s top region', () => {
-    // Every `WINDOWS` entry names the window's TOP region's confidence; Northumberland's own is
-    // `low` on the Friday and `high` on the Saturday. Reading the card's would qualify a
-    // Northumberland rating with another region's certainty — silently, in both directions.
-    expect(WINDOWS[0].confidence).toBe('high');
-    expect(build().rows[0].confidence).toBe('low');
-    expect(build().rows[1].confidence).toBe('high');
-  });
-
-  it('carries no confidence on a row with no rating', () => {
-    // The channel qualifies a forecast; an away day and an unscored window have none to qualify, so
-    // a "provisional" mark beside "Not forecast" would be marking an absence.
-    expect(build().rows[4].confidence).toBeNull();
-    expect(build().rows[5].confidence).toBeNull();
-  });
-
-  it('looks nothing up at all for an away window', () => {
-    // A travel day's slots are collected and never evaluated. Even if a stale row existed for one,
-    // the sheet must not print a forecast for a night nobody forecast.
-    const sheet = build({
-      scoreIndex: buildScoreIndex(rows([
-        { date: '2026-08-17', targetType: 'SUNRISE', rating: 5, summary: 'Stale.' },
-      ])),
-    });
-    expect(sheet.rows[5].rating).toBeNull();
-    expect(sheet.rows[5].summary).toBeNull();
-    expect(sheet.rows[5].leave).toBeNull();
-    expect(sheet.rows[5].stateLabel).toBe('Not forecast');
-  });
-
-  it('folds the strip\'s own label for the map action', () => {
-    expect(build().rows[0].label).toBe('Tonight Sunset');
-    // A descriptor with no label falls back to the row's own two words rather than rendering blank.
-    const bare = buildLocationSheet(SPOT, [{ ...WINDOWS[0], label: undefined }], {});
-    expect(bare.rows[0].label).toBe('Fri sunset');
-  });
-
-  it('skips a null element rather than throwing at render', () => {
-    // Not reachable from `buildHeatStripCards`, and guarded anyway — the two index builders above
-    // guard every level, and an unguarded map inside a lazy `Suspense` has no error boundary.
-    expect(buildLocationSheet(SPOT, [null, WINDOWS[0], undefined], {}).rows).toHaveLength(1);
-  });
-
-  it('renders the day box from the UK calendar', () => {
-    // Both halves keyed at noon UTC with the zone named. `locationSheetAbroad.test.js` is where the
-    // zone half is actually separated; this is the local value guard.
-    expect(build().rows[0].dayNum).toBe('14');
-    expect(build().rows[5].dayNum).toBe('17');
+  it('⚠️ prints one window when only the other is served — never half of one', () => {
+    expect(lightOf('2026-08-14', 'SUNSET', {
+      goldenHourStart: '2026-08-14T18:57:00', blueHourStart: '2026-08-14T19:41:00', blueHourEnd: '2026-08-14T20:26:00',
+    })).toEqual([{ label: 'blue', range: '20:41–21:26' }]);
   });
 });
 
-describe('buildLocationSheet drive point', () => {
-  it('carries the drive point name the minutes are to, and null when the place has none', () => {
-    const named = build({ reachById: new Map([[7, { driveMinutes: 80, driveTo: 'Glenridding' }]]) });
-    expect(named.driveTo).toBe('Glenridding');
-    expect(named.driveMinutes).toBe(80);
-    expect(build().driveTo).toBeNull();
-    expect(build({ reachById: null }).driveTo).toBeNull();
+describe('eventInstantOf: this place\'s own sunrise or sunset, off its light boundaries', () => {
+  const row = {
+    blueHourStart: 'bs', blueHourEnd: 'be', goldenHourStart: 'gs', goldenHourEnd: 'ge',
+  };
+
+  it('reads the shared boundary for each side, with the twin as the fallback', () => {
+    expect(eventInstantOf(row, 'SUNRISE')).toBe('be');
+    expect(eventInstantOf(row, 'SUNSET')).toBe('ge');
+    expect(eventInstantOf({ goldenHourStart: 'gs' }, 'SUNRISE')).toBe('gs');
+    expect(eventInstantOf({ blueHourStart: 'bs' }, 'SUNSET')).toBe('bs');
+    expect(eventInstantOf({}, 'SUNSET')).toBeNull();
+    expect(eventInstantOf(null, 'SUNSET')).toBeNull();
   });
 });
 
-describe('buildLocationSheet departures', () => {
-  it('computes the departure from THIS location\'s own event time', () => {
-    // 20:41 BST − 1h6 − 20 min = 19:15. Deriving from the window header would answer 19:11, which
-    // is advice to one person from somebody else's sun.
-    expect(build().rows[0].leave.time).toBe('19:15');
-  });
-
-  it('names no day for an ordinary drive', () => {
-    expect(build().rows[1].leave.time).toBe('04:12');
-    expect(build().rows[1].leave.dayWord).toBeNull();
+describe('departureWithDay: from THIS location\'s own event time', () => {
+  it('computes the departure and names no day for an ordinary drive', () => {
+    // 20:41 BST − 1h6 − 20 min = 19:15.
+    expect(departureWithDay('2026-08-14T19:41:00', 66)).toMatchObject({ time: '19:15', dayWord: null });
+    expect(departureWithDay('2026-08-15T04:38:00', 66)).toMatchObject({ time: '04:12', dayWord: null });
   });
 
   it('⚠️ names the previous day for a drive search can now reach', () => {
-    // A 5h30 drive — reachable from a region base to the far side of the roster, which is what
-    // search makes possible and what the spot card never sees. 05:38 BST − 5h30 − 20 min = 23:48 on
-    // the FRIDAY, for a Saturday sunrise.
-    const far = build({ reachById: new Map([[7, { driveMinutes: 330 }]]) });
-    expect(far.rows[1].leave.time).toBe('23:48');
-    expect(far.rows[1].leave.dayWord).toBe('Fri');
+    // 05:38 BST − 5h30 − 20 min = 23:48 on the FRIDAY, for a Saturday sunrise.
+    expect(departureWithDay('2026-08-15T04:38:00', 330)).toMatchObject({ time: '23:48', dayWord: 'Fri' });
   });
 
-  it('gives no departure at all when the drive or the event time is unknown', () => {
-    // Two absences meaning two different things, both silence. The unmeasured drive is the normal
-    // first-run state; the missing slot is a window the briefing carries no slot for.
-    expect(build({ reachById: new Map() }).rows[0].leave).toBeNull();
-    expect(build({ reachById: null }).rows[0].leave).toBeNull();
-    // Windows 3 and 4 have scores but no slot in `DAYS`.
-    expect(build().rows[3].leave).toBeNull();
+  it('gives no departure when the drive or the event time is unknown', () => {
+    expect(departureWithDay('2026-08-14T19:41:00', null)).toBeNull();
+    expect(departureWithDay(null, 66)).toBeNull();
   });
 });
 
-describe('buildLocationSheet lead, best, handoff and scope', () => {
-  it('counts strong windows and states NO denominator', () => {
-    // ⚠️ "N of the scored windows" was built and removed: §6's sweep bans counts of our own data
-    // ("a fact about the database, not about tonight"), and "3 scored windows" is a count of
-    // evaluation rows. What is left is a count of the sky. Four scored (3, 5, 2, 4), two at 4★+,
-    // across four distinct dates — the away day included, because the span is what is on screen.
-    expect(build().lead).toBe('The next 4 days here · 2 windows at 4★+');
-  });
-
-  it('says so when nothing reaches the bar', () => {
-    // The only "don't bother" signal on the sheet. Reachable and worth having.
-    const poor = build({
-      scoreIndex: buildScoreIndex(rows([{ date: '2026-08-14', targetType: 'SUNSET', rating: 2 }])),
-    });
-    expect(poor.lead).toBe('The next 4 days here · none at 4★+');
-  });
-
-  it('⚠️ says NOTHING while the ratings are unknown', () => {
-    // An unfetched or failed request is not evidence that nothing was rated — `scoresLoaded`'s own
-    // rule, stated at its declaration. Without this the sheet reports our own network failure as a
-    // complete, confident picture of an empty forecast.
-    expect(build({ scoresKnown: false }).lead).toBeNull();
-    expect(build({ scoresKnown: false }).rows[0].scoresKnown).toBe(false);
-    expect(build().rows[0].scoresKnown).toBe(true);
-  });
-
-  it('singularises a lone window and a lone day', () => {
-    const sheet = buildLocationSheet(SPOT, [WINDOWS[1]], {
-      scoreIndex: SCORES, slotIndex: SLOTS, scoresKnown: true, todayStr: TODAY,
-    });
-    expect(sheet.lead).toBe('The next 1 day here · 1 window at 4★+');
-  });
-
-  it('marks the best window, earliest on a tie', () => {
-    expect(build().bestKey).toBe('2026-08-15:SUNRISE');
-    const tied = build({
-      scoreIndex: buildScoreIndex(rows([
-        { date: '2026-08-14', targetType: 'SUNSET', rating: 4 },
-        { date: '2026-08-15', targetType: 'SUNRISE', rating: 4 },
-      ])),
-    });
-    expect(tied.bestKey).toBe('2026-08-14:SUNSET');
-  });
-
-  it('claims no best when only one window was rated', () => {
-    // A max over one is not a comparison — the rule the tide runs state as "a one-day run claims no
-    // peak". The badge would otherwise assert a ranking that never happened.
-    const one = build({
-      scoreIndex: buildScoreIndex(rows([{ date: '2026-08-14', targetType: 'SUNSET', rating: 3 }])),
-    });
-    expect(one.bestKey).toBeNull();
-    const two = build({
-      scoreIndex: buildScoreIndex(rows([
-        { date: '2026-08-14', targetType: 'SUNSET', rating: 3 },
-        { date: '2026-08-15', targetType: 'SUNRISE', rating: 1 },
-      ])),
-    });
-    expect(two.bestKey).toBe('2026-08-14:SUNSET');
-  });
-
-  it('hands the map the best-rated window', () => {
-    expect(build().handoffKey).toBe('2026-08-15:SUNRISE');
-  });
-
-  it('⚠️ never hands the map an away window while a forecast one exists', () => {
-    // A travel day's slots are collected and never evaluated, so opening the map there lands on a
-    // date the pipeline skipped. The first window is the away one here and nothing is rated — the
-    // exact fixture that separates the filter from its absence.
-    const awayFirst = buildLocationSheet(SPOT, [
-      { ...WINDOWS[0], away: true }, WINDOWS[1], WINDOWS[2],
-    ], { slotIndex: SLOTS, scoresKnown: true, todayStr: TODAY });
-    expect(awayFirst.handoffKey).toBe('2026-08-15:SUNRISE');
-  });
-
-  it('falls back to the first row when EVERY window is away', () => {
-    // The map must still be offered — a footer that vanished exactly when the rest of the card is
-    // emptiest would be the worst moment to withhold it.
-    const allAway = buildLocationSheet(SPOT, WINDOWS.map((w) => ({ ...w, away: true })), {
-      scoreIndex: SCORES, slotIndex: SLOTS, scoresKnown: true, todayStr: TODAY,
-    });
-    expect(allAway.handoffKey).toBe('2026-08-14:SUNSET');
-  });
-
-  it('falls back to the first forecast window when nothing is rated', () => {
-    expect(build({ scoreIndex: null }).handoffKey).toBe('2026-08-14:SUNSET');
-  });
-
-  it('marks a place outside the scope, and NAMES which scope', () => {
-    expect(build().outsideScope).toBe(false);
-    const away = build({
-      scopeRegionNames: ['Lake District'],
-      origin: { id: 7, name: 'Lake District', baseName: 'Keswick' },
-    });
-    expect(away.outsideScope).toBe(true);
-    // ⚠️ Never a bare "outside your plan". The scope means two things and only one is about
-    // distance, so a Dales spot 45 min from a Keswick base wore the badge over "45 min from
-    // Keswick" and read as a broken filter.
-    expect(away.outsideLabel).toBe('outside Lake District');
-    expect(build({ scopeRegionNames: ['Lake District'] }).outsideLabel).toBe('outside your 3h area');
-  });
-
-  it('⚠️ marks nothing when the scope is unknown OR empty', () => {
-    // The badge claims a place is OUT of the plan; an unmeasured planning area is no evidence for
-    // it — the direction `areaRegions` resolves an unmeasured region in. An EMPTY array is the same
-    // claim: at home `scopeRegions` folds to `areaRegions`, which is empty whenever the catalogue
-    // is, a state the sheet can be open across.
-    expect(build({ scopeRegionNames: null }).outsideScope).toBe(false);
-    expect(build({ scopeRegionNames: [] }).outsideScope).toBe(false);
-    // A spot with no region cannot be outside a set of region names either.
-    expect(buildLocationSheet({ id: 7, name: 'Bamburgh' }, WINDOWS, { scopeRegionNames: ['Lake District'] })
-      .outsideScope).toBe(false);
-  });
-
-  it('resolves each rated row\'s confidence through the shared channel, at every horizon step', () => {
-    // A region carrying no confidence at all → inferred from the horizon and CAPPED at medium,
-    // which is `resolveConfidence`'s own rule: an inference never earns the top tier.
-    const unconfident = buildSlotIndex([{
-      date: '2026-08-14',
-      eventSummaries: [{
-        targetType: 'SUNSET',
-        regions: [{ slots: [{ locationId: 7, solarEventTime: '2026-08-14T19:41:00' }] }],
-      }],
-    }]);
-    const at = (date) => buildLocationSheet(SPOT, [{ ...WINDOWS[0], date, key: `${date}:SUNSET` }], {
-      scoreIndex: buildScoreIndex(rows([{ date, targetType: 'SUNSET', rating: 3 }])),
-      slotIndex: unconfident, scoresKnown: true, todayStr: TODAY,
-    }).rows[0].confidence;
-    expect(at('2026-08-14')).toBe('medium'); // T+0, inferred and capped
-    expect(at('2026-08-17')).toBe('medium'); // T+3, the last medium step
-    expect(at('2026-08-18')).toBe('low'); // T+4, below the cap and therefore kept
-  });
-
-  it('survives an empty catalogue and an absent spot without throwing', () => {
-    const empty = buildLocationSheet(null, null, {});
-    expect(empty.rows).toEqual([]);
-    expect(empty.lead).toBeNull();
-    expect(empty.bestKey).toBeNull();
-    expect(empty.handoffKey).toBeNull();
-    expect(empty.name).toBe('');
-    expect(empty.driveMinutes).toBeNull();
-  });
-});
-
-/**
- * The M4 entry points' one translation (plan-matrix §6 M4.2).
- *
- * <p><b>What breaks if these fail.</b> The popup's field chips and its ranked spot cards speak the
- * briefing's vocabulary ({@code locationId}/{@code locationName}); this sheet's identity is
- * {@code id}/{@code name}. Lose the id in the crossing and the sheet falls back to its name key —
- * which is the exact defect an adversarial review caught in P8: a renamed location timed correctly
- * and rated "Not scored yet" under a heat field that still painted its star.
- */
-/**
- * Increment §2's meta row (`docs/design/map-tab-v2/INCREMENT_sheet_and_tide.md`).
- *
- * <p><b>What breaks if these fail:</b> the map callout stops being a strict SUBSET of the sheet it
- * routes into, which is the whole reason routing the callout's clamped prose here is safe rather
- * than lossy. A missing meta row is not a cosmetic gap — it is the information the callout carried
- * and the sheet then did not.
- */
-describe('buildLocationSheet — the map’s one added row (increment §2)', () => {
-  const COASTAL = {
-    id: 7,
-    name: 'Bamburgh',
-    locationType: ['SEASCAPE', 'LANDSCAPE'],
-    bortleClass: 4,
-    tideType: ['HIGH'],
-  };
-
-  const build = (location, windows = WINDOWS) => buildLocationSheet(SPOT, windows, {
-    scoreIndex: SCORES, scoresKnown: true, todayStr: TODAY, location,
-  });
-
-  it('states subject tags, dark sky and coastal — the facts that lived only on the callout', () => {
-    const meta = build(COASTAL).meta.map((m) => m.text);
-    expect(meta).toContain('Landscape · Seascape');
-    expect(meta).toContain('Dark sky 4, dark');
-    expect(meta).toContain('Coastal, the tide matters here');
-  });
-
-  it('drops the "· dark" qualifier above the dark-sky threshold, matching the callout’s wording', () => {
-    const meta = build({ ...COASTAL, bortleClass: 7 }).meta.map((m) => m.text);
-    expect(meta).toContain('Dark sky 7');
-    expect(meta).not.toContain('Dark sky 7, dark');
-  });
-
-  it('omits a fact rather than half-stating it — an unenriched sky is not a bright one', () => {
-    const meta = build({ ...COASTAL, bortleClass: null }).meta.map((m) => m.text);
-    expect(meta.some((t) => t.startsWith('Dark sky'))).toBe(false);
-  });
-
-  it('says nothing about the coast for an inland place', () => {
-    const meta = build({ ...COASTAL, tideType: [] }).meta.map((m) => m.text);
-    expect(meta).not.toContain('Coastal, the tide matters here');
-  });
-
-  it('is ABSENT, not blank, when no roster record was joined', () => {
-    // Reachable: the roster and the briefing arrive over two independent fetches.
-    expect(build(null).meta).toEqual([]);
-    expect(buildLocationSheet(SPOT, WINDOWS, { todayStr: TODAY }).meta).toEqual([]);
-  });
-
-  it('carries the week’s topics once each, de-duplicated across windows', () => {
-    const withTopics = WINDOWS.map((w, i) => ({
-      ...w,
-      badges: i < 2
-        ? [{ type: 'METEOR', label: 'Perseids' }, { type: 'NLC', label: 'NLC season' }]
-        : [{ type: 'METEOR', label: 'Perseids' }],
-    }));
-    const meta = buildLocationSheet(SPOT, withTopics, {
-      scoreIndex: SCORES, scoresKnown: true, todayStr: TODAY, location: COASTAL,
-    }).meta.map((m) => m.text);
-    expect(meta.filter((t) => t === 'Perseids')).toHaveLength(1);
-    expect(meta).toContain('NLC season');
-  });
-
-  it('withholds a day-scoped TIDE topic from an inland place — the callout’s own filter', () => {
-    const withTide = WINDOWS.map((w) => ({
-      ...w, badges: [{ type: 'KING_TIDE', label: 'King tide' }],
-    }));
-    const coastal = buildLocationSheet(SPOT, withTide, {
-      scoresKnown: true, todayStr: TODAY, location: COASTAL,
-    }).meta.map((m) => m.text);
-    const inland = buildLocationSheet(SPOT, withTide, {
-      scoresKnown: true, todayStr: TODAY, location: { ...COASTAL, tideType: [] },
-    }).meta.map((m) => m.text);
-    expect(coastal).toContain('King tide');
-    expect(inland).not.toContain('King tide');
-  });
-});
-
-
-/**
- * The window the reader ARRIVED on — increment §1's "the rest of THIS narrative", and §2's
- * "`◍ Show on map →` returns to the map at the current window".
- *
- * <p><b>What breaks if these fail:</b> a reader clicks the clamped prose for Tonight Sunset,
- * arrives, and finds Tonight Sunset's prose behind a closed disclosure while another window's sits
- * open — the three dots still leading nowhere without a second, unprompted click. Found by two
- * independent review lenses against the first cut, which carried no window through the handoff at
- * all.
- */
-describe('buildLocationSheet — the focused window (increment §1/§2)', () => {
-  const build = (focusWindowKey) => buildLocationSheet(SPOT, WINDOWS, {
-    scoreIndex: SCORES, scoresKnown: true, todayStr: TODAY, focusWindowKey,
-  });
-
-  it('names the arrived-on window as the one to open', () => {
-    expect(build('2026-08-14:SUNSET').focusKey).toBe('2026-08-14:SUNSET');
-  });
-
-  it('points the map action BACK at it, not at the best-rated window', () => {
-    // Without this the sheet handed back its best-rated row: a reader who came from Tonight Sunset
-    // was offered a different window entirely. `bestKey` is deliberately a DIFFERENT row here, so
-    // the assertion cannot pass by coincidence.
-    const sheet = build('2026-08-14:SUNSET');
-    expect(sheet.handoffKey).toBe('2026-08-14:SUNSET');
-    expect(sheet.bestKey).not.toBe('2026-08-14:SUNSET');
-  });
-
-  it('falls back to the ordinary rules when no window was named', () => {
-    const sheet = build(null);
-    expect(sheet.focusKey).toBeNull();
-    // The pre-increment behaviour, unchanged: best-rated wins the handoff.
-    expect(sheet.handoffKey).toBe(sheet.bestKey);
-  });
-
-  it('ignores a window this sheet does not contain', () => {
-    // Reachable: the map browses further than the briefing renders (plan D-13), so a callout can
-    // name a date with no row here. Degrading to the ordinary seeding beats opening nothing.
-    const sheet = build('2027-01-01:SUNSET');
-    expect(sheet.focusKey).toBeNull();
-    expect(sheet.handoffKey).toBe(sheet.bestKey);
-  });
-
-  it('does not hand off to an AWAY window, even when it is the one named', () => {
-    // `handoffRow`'s own rule: a travel day's slots are collected and never evaluated, so opening
-    // the map there lands on a date the pipeline skipped.
-    const away = WINDOWS.find((w) => w.key === '2026-08-17:SUNRISE');
-    expect(away).toBeTruthy();
-    expect(build(away.key).handoffKey).not.toBe(away.key);
-  });
-});
-
-/**
- * The prose fallback — increment §2's "strict subset" property, on the one field §1 turned into a
- * hyperlink.
- */
-describe('buildLocationSheet — the region-gloss fallback (increment §2)', () => {
-  const GLOSS = buildRegionGlossIndex([{
-    date: '2026-08-14',
-    eventSummaries: [{
-      targetType: 'SUNSET',
-      regions: [{ regionName: 'Northumberland', glossHeadline: null, glossDetail: 'A settled coastal evening.' }],
-    }],
-  }]);
-
-  const rowFor = (key, opts) => buildLocationSheet(SPOT, WINDOWS, {
-    scoreIndex: SCORES, scoresKnown: true, todayStr: TODAY, ...opts,
-  }).rows.find((r) => r.key === key);
-
-  it('falls back to the region gloss where the location has no summary of its own', () => {
-    // ⚠️ Without this the callout could show prose the sheet it opens cannot — the exact
-    // information loss the meta row was added to prevent, on the one thing the reader clicked.
-    const noSummary = buildScoreIndex(rows([
-      { date: '2026-08-14', targetType: 'SUNSET', rating: 3, summary: null },
-    ]));
-    expect(rowFor('2026-08-14:SUNSET', { scoreIndex: noSummary, regionGlossIndex: GLOSS }).summary)
-      .toBe('A settled coastal evening.');
-  });
-
-  it('names the region whose gloss is borrowed, and no region when the prose is the location’s own', () => {
-    const noSummary = buildScoreIndex(rows([
-      { date: '2026-08-14', targetType: 'SUNSET', rating: 3, summary: null },
-    ]));
-    expect(rowFor('2026-08-14:SUNSET', { scoreIndex: noSummary, regionGlossIndex: GLOSS }).summaryRegion)
-      .toBe('Northumberland');
-    expect(rowFor('2026-08-14:SUNSET', { regionGlossIndex: GLOSS }).summaryRegion).toBeNull();
-  });
-
-  it('prefers the location’s OWN summary over the region gloss', () => {
-    expect(rowFor('2026-08-14:SUNSET', { regionGlossIndex: GLOSS }).summary)
-      .toBe('High cloud thins after eight.');
-  });
-
-  it('stays null on an away day — nothing was forecast, so there is nothing to gloss', () => {
-    expect(rowFor('2026-08-17:SUNRISE', { regionGlossIndex: GLOSS }).summary).toBeNull();
-  });
-
-  it('stays null when no gloss index was supplied at all', () => {
-    const noSummary = buildScoreIndex(rows([
-      { date: '2026-08-14', targetType: 'SUNSET', rating: 3, summary: null },
-    ]));
-    expect(rowFor('2026-08-14:SUNSET', { scoreIndex: noSummary }).summary).toBeNull();
+describe('outsideLabel: the badge names its own scope', () => {
+  it('names the planning area at home and the origin\'s region away', () => {
+    expect(outsideLabel(null)).toBe('outside your 3h area');
+    expect(outsideLabel({ name: 'Lake District' })).toBe('outside Lake District');
   });
 });

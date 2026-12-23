@@ -37,6 +37,17 @@ remains: `guide/moved.js` sends an old `planning.html#shot-warn-coming-up` bookm
 `further-ahead.html#shot-warn-coming-up`, which lands at the top of the right page while the
 figure is hidden. When filling a placeholder, restore any "See …" link you want to it.
 
+## Guide screenshots that show the card as it was before the one place card (`one-place-card-plan.md`)
+
+A local capture has made-up ratings, so these wait for a production capture. Their alt text describes what is in the
+picture today and must be rewritten with the new image.
+
+- [ ] `guide/shots/map-place-panel.webp` (`map#shot-map-place-panel`) — the old panel, with its `Four days here` link and
+  every-event list
+- [ ] `guide/shots/warn-callout.webp` (`map#shot-warn-callout`) — the old card, with its Low, Mid, High and Rain bars
+
+The two `map-phone.webp` images show the map with no place open, so this change does not touch them.
+
 ## Guide screenshots likely from local builds (confirm, replace when convenient)
 
 Committed with the one-screen and screen-spec series (2026-11-24/25) and probably captured
@@ -114,3 +125,16 @@ only (it no longer reaches the Your places line, which sits under it); `this-wee
 
 - [ ] `map-phone.webp` (a production capture), `field-map.webp` and `field-decide.webp` show the pre-blend heat colours (tan and
   rust in light, the old gold ramp in dark) and need a production recapture. The local capture script does not retake them.
+
+## Shots that still show the old place card (one-place-card phase 3, 2026-12-23)
+
+The map's place card now has a row of sunrises and sunsets, a conditions box without cloud bars, the Pro figures on the
+card, and no "Four days here" link, "Every event here" toggle or "Show in This week". Retake these from production,
+keeping the file name and figure id, and rewrite the alt text to match the new picture:
+
+- [ ] `guide/shots/map-place-panel.webp` (`map.html#shot-map-place-panel`): shows the old panel, with the cloud and rain
+  bars, "Four days here", "Every event here" and "Show in This week"; its alt text describes that old picture
+- [ ] `guide/shots/warn-callout.webp` (`map.html#shot-warn-callout`): the warning chip is unchanged, but the sky block
+  under it is the old one, with bars
+- [ ] `field-decide.webp` (home page): a historical Steel Rigg capture with a place panel open. It is a genuine capture,
+  so per the rule above never replace it; listed only so it is known that the panel in it is an older one

@@ -52,7 +52,6 @@ const inputs = () => ({
   forecasts: { loading: false, error: null },
   dateDomain: { visibleLocations: [BAMBURGH], allDates: ['2026-08-15'], hasForecastData: true, mapOffered: true },
   handoffs: {
-    locationSheetHandoff: { name: 'Bamburgh' },
     setMapFindOpen: vi.fn(),
     openMapTabFromPlan: vi.fn(),
     openFindOnMap: vi.fn(),
@@ -123,7 +122,6 @@ describe('AppMain', () => {
     ['onOpenMapTab', (p) => p.handoffs.openMapTabFromPlan],
     ['onFindOnMap', (p) => p.handoffs.openFindOnMap],
     ['onFindOpenChange', (p) => p.handoffs.setMapFindOpen],
-    ['locationSheetHandoff', (p) => p.handoffs.locationSheetHandoff],
     ['locations', (p) => p.dateDomain.visibleLocations],
     ['forecastDates', (p) => p.dateDomain.allDates],
     ['onEvaluationScoresChange', (p) => p.lifted.handleEvaluationScoresChange],

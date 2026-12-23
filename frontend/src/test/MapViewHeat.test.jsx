@@ -2668,7 +2668,7 @@ describe('the window panel — this window, region by region', () => {
  * than collapsing the drilldown (§4 #28), the sheet opens with `inPlan: false` after the panel is
  * closed, and the two looked-up per-location facts actually reach the row from `MapView`'s props.
  */
-describe('the region panel — one region, into the sheet that already exists', () => {
+describe('the region panel — one region, into the place it names', () => {
   /**
    * ⚠️ **TWO windows, and The Lakes has a row on both with DIFFERENT figures.** With one window the
    * "re-found by name, never stored" claim was structurally untestable — a review lens implemented
@@ -3005,15 +3005,14 @@ describe('the region panel — one region, into the sheet that already exists', 
    * survives, so it can. These cannot, and need a survivor: the pill the drilldown hangs from.
    * Measured in Chromium and WebKit against a control whose trigger stays mounted.
    */
-  it('⚠️ leaves focus on the pill when a region row hands off to the sheet', async () => {
-    const onOpenLocationSheet = vi.fn();
-    await renderMap(panelProps({ onOpenLocationSheet }));
+  it('⚠️ leaves focus on the pill, never <body>, when a region row selects its place', async () => {
+    await renderMap(panelProps());
     openPanel();
     openRegion('The Lakes');
 
     fireEvent.click(screen.getAllByTestId('wf-reg-panel-row')[0]);
 
-    expect(onOpenLocationSheet).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('wf-reg-panel')).toBeNull();
     expect(document.activeElement).toBe(screen.getByTestId('wf-win-pill'));
   });
 
@@ -3335,92 +3334,33 @@ describe('the region panel — one region, into the sheet that already exists', 
     expect(screen.getByRole('button', { name: 'My area' })).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('opens the four-day sheet OVER the map, and closes the panel first', async () => {
-    const onOpenLocationSheet = vi.fn();
-    await renderMap(panelProps({ onOpenLocationSheet }));
+  it('closes both drilldown levels as a row is pressed, so nothing is left over the card', async () => {
+    await renderMap(panelProps());
     openPanel();
-    openRegion('The Lakes');
+    openRegion('North East');
 
-    fireEvent.click(screen.getByTestId('wf-reg-panel-four-days'));
+    fireEvent.click(screen.getAllByTestId('wf-reg-panel-row')[0]);
 
-    // ⚠️ `inPlan: false` — the peek route (O-18), so the sheet's own footer map door is stamped
-    // `inPlace` and cannot import the Plan's lens onto the map this reader is already on.
-    expect(onOpenLocationSheet).toHaveBeenCalledWith(expect.objectContaining({
-      id: 3, regionName: 'The Lakes', inPlan: false, date: TODAY, targetType: 'SUNSET',
-    }));
-    // ⚠️ Closed FIRST — the close-then-move ordering every door onto a map already uses. These
-    // panels are not `Modal`s, and one left mounted under the sheet is O-20's named hazard.
     expect(screen.queryByTestId('wf-reg-panel')).toBeNull();
     expect(screen.queryByTestId('wf-win-panel')).toBeNull();
   });
 
-  it('opens it for a row pressed directly, not only for the one the action names', async () => {
-    const onOpenLocationSheet = vi.fn();
-    await renderMap(panelProps({ onOpenLocationSheet }));
-    openPanel();
-    openRegion('North East');
-
-    fireEvent.click(screen.getAllByTestId('wf-reg-panel-row')
-      .find((r) => r.getAttribute('data-location') === 'Alnmouth'));
-
-    expect(onOpenLocationSheet).toHaveBeenCalledWith(expect.objectContaining({
-      id: 5, name: 'Alnmouth', regionName: 'North East', inPlan: false,
-    }));
-  });
-
   /**
-   * ⚠️ **Rebuilt on the azimuth fixture, because the first cut could not fail.** Its only
-   * observable was `queryByTestId('map-callout')`, and `MapCallout` cannot render under this file's
-   * `react-leaflet` mock at all — it portals into `map.getContainer().parentElement` and the mocked
-   * container is a bare object. A review lens proved it by adding the very selection the test's name
-   * forbids and watching it stay green. The `Polyline` IS observable, and `MapView` draws it only
-   * for a selected location.
+   * The row pressed wins over what was already selected: the selection is proven first (the azimuth line), and the
+   * press must take it away for a place that has none.
    */
-  it('does not move the current selection on the way — the sheet is opened for a place, not by selecting it', async () => {
-    const onOpenLocationSheet = vi.fn();
-    const locations = [...makeAzimuthLocation(), ...makeLocations()];
-    await renderMap(panelProps({ onOpenLocationSheet, locations }));
-    openPanel();
-    openRegion('The Lakes');
-    polylineCalls.length = 0;
-
-    fireEvent.click(screen.getByTestId('wf-reg-panel-four-days'));
-
-    expect(onOpenLocationSheet).toHaveBeenCalledTimes(1);
-    // Nothing became selected: no azimuth line was drawn for AzimuthSpot or for anything else.
-    expect(polylineCalls).toHaveLength(0);
-  });
-
-  /**
-   * ⚠️ **The place the panel names WINS over the selection, and mutation testing is what exposed
-   * the gap.** Swapping the handler's `spot ?? selectedLoc` for `selectedLoc ?? spot` survived every
-   * test above, because none of them had a location selected — so the fallback answered for the
-   * argument. A reader with a callout open who presses a different location's row must get a sheet
-   * for the place they pressed, not for the pin still ringed behind the panel.
-   */
-  it('⚠️ opens the sheet for the row pressed, even with a DIFFERENT location selected', async () => {
-    const onOpenLocationSheet = vi.fn();
-    // ⚠️ The selection has to be PROVEN, or this passes whether or not one took — the fixture would
-    // then pre-satisfy its own predicate, which is how the last few dead tests in this repo hid.
-    // `MapCallout` cannot render under this file's `react-leaflet` mock (it portals into
-    // `map.getContainer().parentElement`, and the mocked container is a bare object), so the
-    // azimuth `Polyline` is the observable: `MapView` draws it only for a SELECTED location, and
-    // only `makeAzimuthLocation`'s fixture carries the `azimuthDeg` it needs.
+  it('⚠️ replaces a DIFFERENT selection with the row pressed', async () => {
     const locations = [...makeAzimuthLocation(), ...makeLocations()];
     polylineCalls.length = 0;
-    await renderMap(panelProps({
-      onOpenLocationSheet, locations, planHandoff: selectSpot('AzimuthSpot', 7),
-    }));
+    await renderMap(panelProps({ locations, planHandoff: selectSpot('AzimuthSpot', 7) }));
     expect(polylineCalls.length).toBeGreaterThan(0);
     openPanel();
-    // AzimuthSpot is in North East; the panel is opened on The Lakes, whose one place is Wastwater.
     openRegion('The Lakes');
+    polylineCalls.length = 0;
 
-    fireEvent.click(screen.getByTestId('wf-reg-panel-four-days'));
+    fireEvent.click(screen.getAllByTestId('wf-reg-panel-row')[0]);
 
-    expect(onOpenLocationSheet).toHaveBeenCalledWith(expect.objectContaining({
-      id: 3, regionName: 'The Lakes',
-    }));
+    expect(polylineCalls).toHaveLength(0);
   });
 });
 

@@ -86,7 +86,7 @@
   --color-standdown-ink-2: #B8C5DC;
   --color-standdown-count: #C9D2E4;
 
-  /* "Close to home" — the local/proximity channel's cool slate-blue (the location sheet's kicker, the home marker). Cool
+  /* "Close to home" — the local/proximity channel's cool slate-blue (the home marker). Cool
      on purpose: in Fell the only warm colour is good light. Deliberately NOT --color-on (which is ink) so the
      channel reads as its own accent rather than chrome. 9.1 / 8.1 / 7.2 on bg / surface / chip. */
   --color-close-to-home: #A8BCD8;
@@ -149,7 +149,7 @@
   --color-nudge-2: var(--color-ink);
   /* The eclipse chip's lifted text. */
   --color-eclipse-ink: #E3AEB3;
-  /* The location sheet's fact tones (amber, violet, blue, indigo). */
+  /* The condition badges' fact tones (amber, violet, blue, indigo). */
   --color-tone-amber: #F59E0B;
   --color-tone-violet: #AB47BC;
   --color-tone-violet-deep: #7B1FA2;
@@ -576,8 +576,8 @@
 }
 
 /* ── The night islands (aurora-light README, decision 1; fell-restyle-plan.md "aurora lit addendum" A) ──
-   Two places stay dark inside a light page: the aurora banner (card, strip, Lite, NLC sighting) and the Coming-up aurora
-   lane, and the map's panes while an aurora window is on screen (`data-map-surface="night"`, set by MapView). Inside
+   Two places stay dark inside a light page: the aurora banner (card, strip, Lite, NLC sighting, and the backend-down
+   notice, which wears the strip's class) and the Coming-up aurora lane, and the map's panes while an aurora window is on screen (`data-map-surface="night"`, set by MapView). Inside
    them every colour token resolves to its dark value, by this one block, so nothing in a component branches on the theme.
    The toolbar, legend, panels, header and peek sheet are not inside either selector and stay in the page theme. The
    values are the dark block's own, byte for byte (`lightTokens.test.js` fails on drift); the selector list is pinned. */
@@ -3002,7 +3002,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
    Left at the base 13×7, `preserveAspectRatio`'s default letterboxing would squeeze the 21×8
    viewBox down to `min(13/21, 7/8) ≈ 0.62`, rendering the letter at ~4.5px — found by adversarial
    review (CSS lens) to be a real, new legibility defect rather than the pre-existing arrow-only
-   squeeze `.wf-tide-fit svg` below still carries. 19×8, the same figure `.wf-maplab-chip-tw` and
+   squeeze the since-deleted tide-fit block still carried. 19×8, the same figure `.wf-maplab-chip-tw` and
    `.wf-reg-tide` already use for their own wide box, keeps the letter at the same size on every
    mount that can size it. */
 .wf-hc-best-tw[data-wide='true'] {
@@ -6958,19 +6958,19 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-tide) 45%, transparent);
 }
 /* The miss de-emphasis (design §3: `opacity:.72`, restored by hover and selection) — `.72` WON
-   over `.wf-loc-row`'s own `.8` precedent (index.css:8395's note). See T4's phase log for the full
+   over the since-deleted sheet row's own `.8` precedent. See T4's phase log for the full
    working: analytically, not pixel-sampled (the Esri tile is cross-origin, so a canvas sample of
    the live basemap throws a tainted-canvas error; the compositing itself was verified live —
    `getComputedStyle` on a real seeded chip confirmed `opacity: 0.72` and the star/swatch untouched).
    The chip's OWN plate (`rgba(14, 20, 27,.84)`, below) is already near-opaque, so unlike
-   `.wf-loc-row`'s translucent card — which genuinely failed AA at a lower value because the page's
+   that row's translucent card — which genuinely failed AA at a lower value because the page's
    own background showed through it — the container opacity barely moves the LOCAL text-vs-plate
    contrast at all: composited over a representative dark basemap (`rgb(14, 20, 27)`, this app's own
    figure for "the basemap's darkest sampled tile" elsewhere in this plan) the name text still reads
    ~8.5:1; even composited over this app's own light land tone (~`rgb(169, 182, 197)`, sampled by eye
    from a seeded screenshot) it holds ~6.2:1 — both comfortably clear AA's 4.5:1, so `.8` bought
    nothing here that `.72` did not already have. Applied to the WHOLE chip (name, star, swatch
-   included) — never excluded per-element the way `.wf-loc-row`'s dim spares its rating badge —
+   included) — never excluded per-element the way that row's dim spared its rating badge —
    because §5 #2's own rule is that a rated miss shows its STAR dimmed; §7 check 12 pins that the
    star's computed colour is untouched, only its opacity (confirmed live: a real 2★ miss chip's
    swatch `background-color` matched `rampHex(2)` exactly, opacity aside). */
@@ -8337,6 +8337,13 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+/* A short phone cuts the middle mid-line: fade it out instead. The padding lets its last line scroll clear of the fade. */
+@media (max-height: 600px) {
+  .wf-psheet[data-view='first'] .wf-psheet-first {
+    padding-bottom: 16px;
+    mask-image: linear-gradient(to bottom, var(--color-ink) calc(100% - 16px), transparent calc(100% - 4px));
+  }
+}
 .wf-psheet-more {
   min-height: 44px;
   border: 1px solid var(--color-edge);
@@ -8346,11 +8353,6 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   font-weight: 600;
   color: var(--color-ink-2);
   cursor: pointer;
-}
-/* The go row's own rule, where the full view ends with "Show in This week" alone. */
-.wf-psheet-rest .wf-callout-actions {
-  border-top: 0;
-  padding-top: 0;
 }
 /* The one flexible child, and it is ALWAYS rendered. `flex: 1 1 auto` + `min-height: 0` lets a card
    at its band ceiling squeeze this and only this; `overscroll-behavior` keeps a scroll that runs out
@@ -8401,24 +8403,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   text-overflow: ellipsis;
 }
 
-/* The verdict block — border/background from the ramp colour at 50%/10% alpha (README §7 item 2),
-   set inline by `MapCallout.jsx` since the colour is per-rating data, not a stylesheet constant. */
-.wf-callout-verdict {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 6px 8px;
-  border: 1px solid var(--color-edge);
-  border-radius: var(--r-ctl);
-}
-.wf-callout-verdict-label {
-  font-size: var(--fs-row);
-  font-weight: 600;
-  color: var(--color-ink);
-}
 .wf-callout-verdict-score {
-  margin-left: auto;
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-row);
   font-weight: 700;
@@ -8440,76 +8425,16 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   white-space: normal;
 }
 
-/* The reason line — upright prose in the sans
-   (`.wf-loc-why`'s own comment), clamped to 3 lines (README §7 item 3) and, since increment §1, a
-   BUTTON into the location sheet rather than a paragraph that stops at three dots.
-
-   ⚠️ THE CLAMP IS NOT ON THIS ELEMENT and must not be moved back onto it. `-webkit-line-clamp`
-   only works inside `display: -webkit-box`; a `display: block` later in this stylesheet (or a
-   utility class on the element) silently makes it inert, which is how the clamp died once during
-   the design. It would also clamp the caption away with the prose. The box lives on
-   `.wf-callout-reason-text` below; this element stays a plain block. */
+/* The written why, plain upright prose in the sans (as the region gloss is), never clamped. */
 .wf-callout-reason {
-  display: block;
-  width: 100%;
   margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  text-align: left;
   font-size: var(--fs-row);
   line-height: 1.5;
   color: var(--color-ink-2);
-  cursor: pointer;
-}
-.wf-callout-reason:hover .wf-callout-reason-text,
-.wf-callout-reason:focus-visible .wf-callout-reason-text {
-  color: var(--color-ink);
-}
-/* ⚠️ GOLD, like the other 37 focus rings in this file — including `.wf-callout-strip-cell` and
-   `.wf-callout-actions button` in this very card. The first cut used `--color-tide` on the "actionable
-   accent" argument; two review lenses pointed out that argument is about TEXT, that the focus system
-   is gold 37 times over, and that teal is the token this same commit establishes as the tide channel
-   — a wave glyph in that exact colour sits twenty pixels below. A focus indicator must not carry a
-   semantic hue. */
-.wf-callout-reason:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-  border-radius: var(--r-badge);
-}
-/* ⚠️ `user-select: text`. Firefox's UA stylesheet sets `-moz-user-select: none` on `button`, so
-   wrapping the narrative in one silently made it unselectable — no copy, no highlight-to-speak, no
-   dictionary lookup on the one piece of real prose the card carries. Scoped to the clamped text
-   rather than the button, so the caption stays unselectable and a drag that starts on the caption
-   still reads as a press. */
-.wf-callout-reason-text {
-  user-select: text;
-  -webkit-user-select: text;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-/* The caption the clamp's `⋯` now promises. Mono and teal — this arm's actionable accent
-   (`.wf-lens-reset`'s own note: "teal is this arm's actionable accent as well as its tide hue"),
-   which is also what keeps it from reading as more of the narrative. Always visible, never only on
-   overflow: a JS overflow test would run before the fonts settle and the affordance would blink. */
-.wf-callout-reason-more {
-  display: block;
-  margin-top: 3px;
-  font-variant-numeric: tabular-nums;
-  font-size: 10px;
-  letter-spacing: 0.04em;
-  color: var(--color-badge-tide);
 }
 
-/* A wildlife hide's body on the callout — what it is, then its comfort forecast for the window's
-   day. The note is mono and secondary, with `margin: 0` because the body is a flex column with an
-   8px gap. The comfort block is a BUTTON into the
-   four-day sheet, dressed like `.wf-callout-reason` (same focus ring, same unselectable-in-Firefox
-   fix) but a plain label rather than prose, because it is a set of readings, not generated prose, and
-   NOT line-clamped: it is two to five short lines, and clamping a figure away is worse than a longer
-   card (the card scrolls its own body at the band ceiling). */
+/* A wildlife hide's comfort summary and, under it in the full view, its hourly days. */
+
 /* The hide's verdict label — its own class, NOT `.wf-callout-verdict-score.unscored`, which sky
    locations share and which stays muted. "Comfort only" is a permanent label rather than a waiting
    state, so it takes the secondary text token (the muted one measures ~3.5:1 on the card). */
@@ -8538,35 +8463,19 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   overflow-wrap: anywhere;
 }
 .wf-callout-comfort {
-  display: block;
-  width: 100%;
-  margin: 0;
-  padding: 3px 4px;
-  border: 0;
-  background: none;
-  text-align: left;
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-meta);
   line-height: 1.5;
   color: var(--color-ink-2);
-  cursor: pointer;
 }
-.wf-callout-comfort:hover,
-.wf-callout-comfort:focus-visible {
-  color: var(--color-ink);
-}
-/* ⚠️ An INSET ring: the button is `width: 100%` inside `.wf-callout-body`, which scrolls
-   (`overflow-y: auto` clips on both axes) and has no horizontal padding, so an outset 2px ring at 2px
-   offset is cut off left and right. (`.wf-callout-reason` above has the same geometry and the same
-   clipping; it is left as it was.) */
-.wf-callout-comfort:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: -2px;
-  border-radius: var(--r-badge);
+.wf-callout-comfort-night {
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--color-ink-2);
 }
 /* The caption names the day ("Comfort for the rest of today", "Comfort forecast · Sat 3 Oct") and
-   sits inside the button's accessible name, so it is NOT uppercased by CSS — a transformed word can
-   be spelt out as an initialism by a screen reader (the note at `.wf-loc-why-region` below). */
+   is read aloud, so it is NOT uppercased by CSS — a transformed word can
+   be spelt out as an initialism by a screen reader (the region kicker's own note). */
 .wf-callout-comfort-k {
   display: block;
   font-size: 10px;
@@ -8580,7 +8489,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 }
 
 /* The hourly comfort table (`components/HourlyComfortTable.jsx`) — one table for the since-deleted
-   map popup (`MarkerPopupContent`) and the Map tab's four-day sheet. The popup's look is what it was when this was a
+   map popup (`MarkerPopupContent`) and the map's place card. The popup's look is what it was when this was a
    run of `display: table` divs: 11px, the time column muted, 8px between columns, 3px under a row.
    `th`/`td` are reset to left-aligned normal weight because the UA gives a `th` bold centred text. */
 .wf-hourly {
@@ -8645,9 +8554,9 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   flex-shrink: 0;
 }
 
-/* The four-day sheet's hourly section for a wildlife hide (`LocationFourDaySheet`) — one block per
+/* The place card's hourly section for a wildlife hide (`map/place/PlaceHide.jsx`) — one block per
    day under a small weekday heading, in the sheet's own mono register. */
-.wf-loc-hourly {
+.wf-hourly-days {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -8658,24 +8567,18 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   font-weight: 700;
   color: var(--color-ink);
 }
-.wf-loc-hourly .wf-loc-note {
-  padding-bottom: 0;
-}
+
 /* The sheet's table reads as ONE row only if its columns stay near each other: unbounded, an 880px
    dialog spread four columns ~200px apart. Capped, the slack is spent on the right, where there is
    nothing to track. The popup keeps `width: 100%` of its own (auto-sized) container. */
-.wf-loc-hourly .wf-hourly {
+.wf-hourly-days .wf-hourly {
   max-width: 28rem;
 }
 /* Time is a row header here, and on the sheet's dark ground the muted token is ~3.5:1: secondary. */
-.wf-loc-hourly .wf-hourly-time {
+.wf-hourly-days .wf-hourly-time {
   color: var(--color-ink-2);
 }
-/* The sheet's one scroller is a named, focusable region for a hide (nothing inside it takes focus). */
-.wf-loc-rows[tabindex]:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: -2px;
-}
+
 /* 639px, this arm's single breakpoint (`useIsMobile`'s own boundary). At 320px the sheet's body is
    286px wide and the table's nowrap content measures 315px at 11px type with 8px gutters, which
    made the whole body scroll sideways — and a reader at 400% zoom lands exactly there. The three
@@ -8683,30 +8586,14 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
    repeats of them) and the type and gutters tighten, measured in the browser at 320px and 375px
    rather than derived. */
 @media (max-width: 639px) {
-  .wf-loc-hourly .wf-hourly { font-size: 10px; }
-  .wf-loc-hourly .wf-hourly th,
-  .wf-loc-hourly .wf-hourly td { padding-right: 6px; }
-  .wf-loc-hourly .wf-hourly th:last-child,
-  .wf-loc-hourly .wf-hourly td:last-child { padding-right: 0; }
-  .wf-loc-hourly .wf-wx-icon { display: none; }
-  .wf-loc-hourly .wf-hourly-h-long { display: none; }
-  .wf-loc-hourly .wf-hourly-h-short { display: inline; }
-}
-
-.wf-callout-facts {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  font-variant-numeric: tabular-nums;
-  font-size: var(--fs-meta);
-  color: var(--color-ink-2);
-}
-.wf-callout-facts i {
-  font-style: normal;
-  color: var(--color-ink-3);
-  margin-right: 6px;
-  font-size: 10px;
-  font-weight: 600;
+  .wf-hourly-days .wf-hourly { font-size: 10px; }
+  .wf-hourly-days .wf-hourly th,
+  .wf-hourly-days .wf-hourly td { padding-right: 6px; }
+  .wf-hourly-days .wf-hourly th:last-child,
+  .wf-hourly-days .wf-hourly td:last-child { padding-right: 0; }
+  .wf-hourly-days .wf-wx-icon { display: none; }
+  .wf-hourly-days .wf-hourly-h-long { display: none; }
+  .wf-hourly-days .wf-hourly-h-short { display: inline; }
 }
 
 /* The outcome-rating block ("How was it?" — components/map/OutcomeRatingBlock.jsx, outcome-rating-
@@ -9066,204 +8953,163 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   }
 }
 
-/* The tide-fit block (tide-window-plan.md T5, design spec §4) — ONE shared component
-   (`components/map/TideFitBlock.jsx`) mounted by BOTH the map callout's own row and every solar
-   row of the location sheet, so a location's tide fact never wears two looks on two surfaces.
-   Started life as bundle rev 2's tide-chip tweak (a match-only, on-the-light row); T5 keeps that
-   look for the match tier UNCHANGED (the numbers below are already `--color-tide`'s own RGB, not
-   the design bundle's, so there is nothing to re-derive) and adds a miss tier. Lifted from
-   the deleted `.wf-frow` (border/background/kicker-ink triple) rather than the design bundle's `.ctide` values
-   verbatim — no `.ctide` rule exists anywhere in this file, and the flat `wf-tide-fit-<part>`
-   naming follows this app's own convention (§1 #9's Tokens table). Omitted entirely by the
-   component itself when there is no served fact to state — never a "no tide alignment" line.
-
-   Both tiers derive their tint through `color-mix()` off a repo TOKEN rather than a bundle rgba
-   literal (§1 #9's own rule): MISS is built off `--color-ink` (the bundle's own
-   rgba(237, 242, 247,…) miss tint, spelt through the token this time), mirroring how the rest of
-   this file already tints a border/background off a token (`:1824` etc.). */
-.wf-tide-fit {
+/* ── The place card's blocks (one-place-card-plan.md §5), shared by the docked panel and the phone sheet. ─────────── */
+.wf-pw {
   display: flex;
-  align-items: flex-start;
-  gap: 7px;
-  padding: 7px 9px;
-  border-radius: var(--r-ctl);
-}
-.wf-tide-fit[data-tier="match"] {
-  border: 1px solid color-mix(in srgb, var(--color-tide) 28%, transparent);
-  border-left: 2px solid var(--color-tide);
-  background: color-mix(in srgb, var(--color-tide) 5.5%, transparent);
-}
-.wf-tide-fit[data-tier="miss"] {
-  border: 1px solid color-mix(in srgb, var(--color-ink) 20%, transparent);
-  border-left: 2px solid color-mix(in srgb, var(--color-ink) 45%, transparent);
-  background: color-mix(in srgb, var(--color-ink) 5%, transparent);
-}
-.wf-tide-fit svg {
-  flex: none;
-  width: 15px;
-  height: 8px;
-  margin-top: 2px;
-  color: var(--color-tide);
-}
-/* The wide variant's own box (tide-window-plan.md §4 #21) — before the match glyph's state letter
-   existed, only the miss tier's arrow ever hit the 21×8 viewBox here, and the fixed 15×8 box above
-   squeezed it to `min(15/21, 8/8) ≈ 0.71` (a known, accepted squeeze — this mount's own history,
-   `TideFitBlock.jsx`, records that the arrow shipped before this rule was revisited). The state
-   letter now reaches the SAME fixed box on the far more common match tier, so the squeeze is no
-   longer a miss-only cosmetic footnote. 19×8, matching every other mount's own wide box. */
-.wf-tide-fit svg[data-wide='true'] {
-  width: 19px;
-}
-/* The miss tier's glyph takes the row's own secondary ink instead of the aligned wave's
-   `--color-tide` accent. ⚠️ T5 passes `shortfall` through to `TideWave` (`TideFitBlock.jsx`) so
-   the two changes compose, but `TideWave` does not read that prop YET — it draws today's
-   identical wave path on both tiers, coloured differently. The wrong-water ARROW shape is T4's
-   own addition to `TideWave` (`docs/engineering/tide-window-plan.md` T4 task 2); until it merges,
-   this rule is the ONLY thing distinguishing the two tiers' glyphs. */
-.wf-tide-fit[data-tier="miss"] svg {
-  color: var(--color-ink-2);
-}
-.wf-tide-fit-text {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  font-variant-numeric: tabular-nums;
-  font-size: var(--fs-meta);
-  color: var(--color-ink-2);
-}
-.wf-tide-fit-text b {
-  color: var(--color-badge-tide);
-  font-size: var(--fs-meta);
-  font-weight: 600;
-}
-/* The miss heading is a neutral statement, not a celebratory one — it takes full-strength text
-   ink rather than the tide accent `--color-badge-tide` carries for an aligned window. */
-.wf-tide-fit[data-tier="miss"] .wf-tide-fit-text b {
-  color: var(--color-ink);
-}
-/* The jump — design spec §4's text button, `var(--tide)` at 9.5px — on the same text-button
-   pattern `.wf-loc-map` (the sheet footer's own "Plan from…" action) already establishes: no
-   button chrome, inherited type, tide ink, underline on hover, a visible focus ring. */
-.wf-tide-fit-jump {
-  align-self: flex-start;
-  margin-top: 2px;
-  background: none;
-  border: 0;
-  padding: 0;
-  font: inherit;
-  font-size: 10px;
-  color: var(--color-tide);
-  font-weight: 600;
-  cursor: pointer;
-  text-align: left;
-}
-.wf-tide-fit-jump:hover { text-decoration: underline; }
-.wf-tide-fit-jump:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-/* The denial — design spec §4's `var(--ink-3)`, upright. ⚠️ NOT `--color-ink-3`: this file
-   has already made this exact correction for small type at this size (its own repeated note, e.g.
-   the callout/sheet secondary-ink corrections beside the deleted `.wf-frow`/`.wf-loc-*`) — `.42` measures
-   ≈3.5:1 on both this block's hosts, under AA's 4.5:1 floor for text this size. Secondary ink
-   keeps the denial visibly quieter than the jump beside it (`--color-tide`) without failing. */
-.wf-tide-fit-denial {
-  margin-top: 2px;
-  font-size: 10px;
-  color: var(--color-ink-2);
-}
-/* The sheet's `.wf-loc-body` is normal block flow and needs its own bottom margin, exactly the
-   reason the sheet and the callout need separate treatment: the
-   callout's `.wf-callout-body` is flex with its OWN 8px gap already, and a margin here would
-   stack on top of it there. Scoping by ancestor, rather than forking the class, keeps the ONE
-   component's CSS in one place. */
-.wf-loc-body .wf-tide-fit {
-  margin-bottom: 5px;
-}
-
-.wf-callout-topics {
-  display: flex;
-  flex-wrap: wrap;
+  align-items: stretch;
   gap: 4px;
+  min-width: 0;
 }
-.wf-callout-topics span {
-  font-size: var(--fs-meta);
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: var(--color-chip);
-  color: var(--color-ink-2);
-}
-
-.wf-callout-strip-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: none;
-  border: none;
-  border-top: 1px solid var(--color-line);
-  padding: 6px 0 0;
-  font-variant-numeric: tabular-nums;
-  font-size: var(--fs-meta);
-  color: var(--color-ink-2);
-  cursor: pointer;
-  text-align: left;
-}
-.wf-callout-strip-toggle:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 1px;
-}
-/* Bounded on its own, inside `.wf-callout-body`'s scroll. It does NOT own the card's squeeze — see
-   that rule's note for why a conditionally-rendered child cannot. */
-.wf-callout-strip {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 5px;
-  max-height: 200px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-.wf-callout-strip-cell {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 5px 6px;
+.wf-pw-arrow,
+.wf-pw-cell {
+  min-height: 44px;
   border: 1px solid var(--color-edge);
   border-radius: var(--r-ctl);
   background: var(--color-surface);
+  color: var(--color-ink);
   cursor: pointer;
-  text-align: left;
 }
-.wf-callout-strip-cell.on {
-  border-color: var(--color-home);
-  background: color-mix(in srgb, var(--color-home) 13%, transparent);
+.wf-pw-arrow {
+  flex: none;
+  width: 44px;
+  font-size: var(--fs-title);
 }
-.wf-callout-strip-cell:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 1px;
-}
-.wf-callout-strip-date {
-  font-variant-numeric: tabular-nums;
-  font-size: 10px;
+.wf-pw-arrow[aria-disabled='true'] {
   color: var(--color-ink-3);
+  cursor: default;
 }
-.wf-callout-strip-score {
+/* The one sideways scroller of the card: `position` makes a cell's `offsetLeft` its own. */
+.wf-pw-cells {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.wf-pw-cell {
+  position: relative;
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 56px;
+  padding: 4px 6px;
+  font-variant-numeric: tabular-nums;
+}
+.wf-pw-cell[aria-current='true'] {
+  outline: 2px solid var(--color-ink);
+  outline-offset: -2px;
+}
+.wf-pw-arrow:focus-visible,
+.wf-pw-cell:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+.wf-pw-day {
+  font-size: var(--fs-meta);
+  color: var(--color-ink-2);
+  white-space: nowrap;
+}
+.wf-pw-value {
+  font-size: var(--fs-row);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.wf-pw-value.quiet {
+  font-size: var(--fs-meta);
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
+.wf-pw-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-go);
+}
+.wf-place-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.wf-place-score-word {
+  font-size: var(--fs-read);
+  color: var(--color-ink);
+}
+.wf-place-breakdown,
+.wf-place-fit,
+.wf-place-light,
+.wf-place-stamp {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+  color: var(--color-ink-2);
+}
+.wf-place-breakdown b,
+.wf-place-light b {
+  color: var(--color-ink);
+}
+.wf-place-fit {
+  margin-top: -4px;
+}
+.wf-place-topline,
+.wf-place-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+  color: var(--color-ink-2);
+}
+.wf-place-topline li {
   display: flex;
   align-items: center;
   gap: 4px;
+}
+.wf-place-scores {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.wf-place-cond {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--r-ctl);
+}
+.wf-place-cond p {
+  margin: 0;
   font-variant-numeric: tabular-nums;
-  font-size: var(--fs-meta);
-  font-weight: 600;
+  font-size: var(--fs-row);
   color: var(--color-ink-2);
 }
-.wf-callout-strip-score i {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
+.wf-place-cond-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-row);
+  color: var(--color-ink);
 }
-/* Its own colour, for the reason `.wf-win-row-unscored` records. */
-.wf-callout-strip-score.unscored { color: var(--color-ink-a52); }
+.wf-place-panel .wf-place-breakdown,
+.wf-place-panel .wf-place-light,
+.wf-place-panel .wf-place-topline,
+.wf-place-panel .wf-place-badges,
+.wf-place-panel .wf-place-fit,
+.wf-place-panel .wf-place-stamp {
+  font-size: var(--side-val);
+}
 
 .wf-callout-actions {
   display: flex;
@@ -9423,18 +9269,6 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   line-height: 1.3;
   font-variant-numeric: tabular-nums;
 }
-/* "Show in This week", the design's `.mv .secondary`: a filled chip button, 44px, bold. */
-.wf-btn.wf-place-secondary,
-.wf-place-actions .wf-btn.wf-place-secondary {
-  flex: 1 1 100%;
-  min-height: 44px;
-  padding: 0 12px;
-  background: var(--color-chip);
-  color: var(--color-ink);
-  font-size: var(--fs-read);
-  font-weight: 700;
-}
-.wf-btn.wf-place-secondary:hover { background: var(--color-line); }
 /* The Lite viewline offer keeps its natural width: it is a pill, not a bar. */
 .wf-place-actions .wf-viewline-upsell { align-self: flex-start; }
 /* "Why it's the best bet" (Fell F5g): one text, the pick place's own write-up, else the region gloss. */
@@ -9547,7 +9381,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 }
 .wf-place-when {
   font-variant-numeric: tabular-nums;
-  font-size: var(--side-val);
+  font-size: var(--side-val, var(--fs-meta));
   color: var(--color-ink-2);
 }
 .wf-place-kind[data-kind="aurora"] {
@@ -9561,17 +9395,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 .wf-place-panel .wf-callout-reason {
   font-family: var(--font-sans);
   font-size: var(--side-prose);
-  line-height: 1.5;
   color: var(--color-ink);
-}
-.wf-place-panel .wf-callout-reason-text {
-  display: block;
-  -webkit-line-clamp: unset;
-  overflow: visible;
-}
-.wf-place-panel .wf-callout-reason-more {
-  margin-top: 6px;
-  font-size: var(--side-row);
 }
 .wf-place-panel .wf-callout-hide,
 .wf-place-panel .wf-callout-note {
@@ -9589,26 +9413,6 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   font-variant-numeric: tabular-nums;
   font-size: var(--side-k);
 }
-/* The labels (DRIVE, LEAVE BY, DARK SKY) and the values on the K6 scale. */
-.wf-place-panel .wf-callout-facts {
-  font-size: var(--side-val);
-}
-.wf-place-panel .wf-callout-facts i {
-  font-size: var(--side-k);
-  font-weight: 600;
-}
-/* K4: the topics are one line of text, not pills, so they do not look pressable. */
-.wf-callout-topics-line {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-  font-size: var(--side-val);
-  line-height: 1.5;
-  color: var(--color-ink-2);
-}
-.wf-place-panel .wf-callout-strip-toggle {
-  font-size: var(--side-val);
-}
-
 /* The bookmark's icon form (K3): the mark alone, lilac only when set; the words are `sr-only`. */
 .wf-fav.wf-fav--icon {
   min-width: var(--side-ctl-h, 34px);
@@ -10144,24 +9948,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   border-bottom: 1px solid var(--color-line);
   flex-wrap: wrap;
 }
-/* The map's one added row (increment §2's `.smeta`) — subject tags, dark sky, coastal/tide and the
-   week's topics, directly under the header. `--color-ink-2` rather than the design's
-   `--ink-3`: this file has made that correction repeatedly (see `.wf-lens-reset` and the six
-   citations around it) — bone at 0.42 is 3.4–3.5:1 on these grounds and fails AA for the 10.5px
-   type this row is set in, while secondary clears it. `flex-wrap` because the row is a variable
-   number of facts and a place with four subjects plus three topics must wrap rather than truncate. */
-.wf-loc-smeta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  /* The column gap IS the separator (see the note below), so it is wider than a decorative gap
-     would be — enough to read as a boundary beside facts that contain their own `·`. */
-  gap: 4px 18px;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--color-line);
-  font-size: var(--fs-meta);
-  color: var(--color-ink-2);
-}
+
 /* ⚠️ NO drawn separator, and two review lenses are why the first cut had one and this one does not.
 
    The first cut used `content: '·'` in a `::before` on every span but the first, coloured
@@ -11868,36 +11655,6 @@ section.wf-yp > .wf-cu-note { grid-column: 2; margin: 0; }
   .wf-search-row { gap: 9px; }
 }
 
-/* ── P8 · the four-day location sheet ─────────────────────────────────────────────────────────
-   It reuses `.wf-sheet-card`, `.wf-sheet-head`, `.wf-sheet-t`, `.wf-sheet-w` and
-   `.wf-sheet-foot` outright, so the two dialogs on this tab read as one dialog shape. Only what is
-   genuinely new is declared here: the "outside your plan" badge, the lead line, and the timeline
-   rows. The prototype's own card frame is narrower than the spot sheet's 880px grid, but a second
-   `max-width` would be a second number to keep in step for a card whose rows are full-width
-   anyway — the rows cap their own measure instead. */
-.wf-loc-out {
-  font-size: 10px;
-  font-weight: 600;
-  padding: 3px 7px;
-  border-radius: 999px;
-  /* The arm's "away/elsewhere" ink, which is what this badge means: the place is outside the plan
-     the reader has scoped, not beyond the reach lens. The old amber would read
-     as a judgement on the forecast, which is the one thing this badge says nothing about.
-     Measured on the real composited backdrop — the badge sits in `.wf-sheet-head`, which sets no
-     background, so `.wf-sheet-card`'s `--color-surface` shows through the 15% tint: `--color-tide` (#6CC3E0) on
-     that composite gives 6.10:1. (An earlier draft said 6.31, which is roughly a 4% tint; 6.66 is
-     the bare panel. The conclusion held, the number did not — and it matters, because line 155 of
-     this file records a near-identical 9.5px badge on a 16% tint measuring 4.47 and being rejected
-     for it. The real headroom here is 0.76, not 1.81.) */
-  color: var(--color-tide);
-  background: color-mix(in srgb, var(--color-tide) 15%, transparent);
-}
-/* Sub-regions S5a-3: a place outside the reader's picks wears the grey family, not the tide's teal. The ink is the
-   handoff's #C3CAD1 on the same 15% wash family as the veil, over `.wf-sheet-card`'s panel. */
-.wf-loc-out[data-scope="picks"] {
-  color: var(--color-picks-label);
-  background: color-mix(in srgb, var(--color-outside-ink) 14%, transparent);
-}
 /* The block above a gated place's rows: a faint grey wash (the region panel's `.wf-reg-outside-block` family), the
    sentence, the S4 line, then the button and the place door side by side. */
 .wf-loc-outside {
@@ -11933,46 +11690,7 @@ section.wf-yp > .wf-cu-note { grid-column: 2; margin: 0; }
 /* The region panel's two door homes: under the no-picks line, and under the actions row. */
 .wf-reg-door { margin-top: 8px; }
 .wf-reg-foot { padding: 0 12px 10px; }
-/* ⚠️ A CHILD of `.wf-loc-rows`, not a band of its own, and that is a reflow fix rather than a
-   layout preference. `.wf-sheet-card` is `overflow: hidden` with `max-height: calc(100dvh - 32px)`
-   and `Modal`'s overlay does not scroll, so only a shrinkable child can absorb a short viewport —
-   and `.wf-loc-rows` is the only one. With the lead as a fourth pinned band, a 320x256 viewport
-   (400% zoom) put the head, the lead and the footer over the whole budget and clipped the map
-   action with nothing able to scroll. the retired pick dialog records the same defect; three bands is
-   the shape both sibling dialogs already use. */
-/* The v3 lead block (plan-matrix §6 M4.1): the design's gold wash and its kicker treatment (Figtree, sentence case).
-   ⚠️ It carries ONE line, not the design's two — the second is the best window's prose, and the
-   best row arrives expanded eight pixels below, so `LocationFourDaySheet` refuses the repeat.
 
-   A bounded block with its own padding rather than a full-bleed band: `.wf-loc-rows` is the card's
-   one scroll container and the only shrinkable child, so a bled wash would need negative margins
-   that fight the 4px of horizontal inset its focus rings need.
-
-   9.5px rather than the design's 9, matching `.wf-loc-out`'s badge — that is the precedent, and a
-   second number half a pixel away would be one more to keep in step. (It is NOT the arm's smallest
-   size: `.wf-loc-dow`, `.wf-loc-tag`, `.wf-loc-car` and the deleted `.wf-mhint` are all 9px.)
-   Measured: `--color-ink-2` over the 6% cool wash on
-   `--color-surface` gives 7.13:1 (the Fell slate has one card ground, so the old two-backdrop split is gone). */
-.wf-loc-lead {
-  padding: 7px 10px 8px;
-  margin: 0 0 2px;
-  border-radius: var(--r-ctl);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--color-home) 6%, transparent), transparent);
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--color-ink-2);
-}
-/* The sheet's quiet admissions — "No forecast windows are loaded yet." — which shared `.wf-loc-lead`
-   until M4 turned that class into a gold-washed kicker. A headline treatment on the one
-   line that says nothing has arrived reads as emphasis on an absence; this is the plain form the
-   lead used to be. */
-.wf-loc-note {
-  padding: 2px 0 8px;
-  margin: 0;
-  font-size: var(--fs-meta);
-  letter-spacing: 0.02em;
-  color: var(--color-ink-2);
-}
 .wf-loc-rows {
   overflow-y: auto;
   /* The spot sheet's own inset and its own reasoning: `overflow-y: auto` clips on both axes, and a
@@ -11982,348 +11700,13 @@ section.wf-yp > .wf-cu-note { grid-column: 2; margin: 0; }
   flex-direction: column;
   gap: 6px;
 }
-.wf-loc-row {
-  border: 1px solid var(--color-line);
-  border-radius: var(--r-ctl);
-  background: var(--color-surface);
-  overflow: hidden;
-  /* ⚠️ `overflow: hidden` makes this flex item's automatic minimum height 0 (it is content-sized
-     only while overflow is `visible`), so with the default `flex-shrink: 1` the column squeezed
-     every row to fit `.wf-loc-rows` instead of scrolling, clipping an open row's prose. Rows keep
-     their natural height; the list scrolls. Pinned by `locationSheetRowsCss.test.js`. */
-  flex-shrink: 0;
-}
-/* The one row the sheet leads with, marked on the container rather than on the badge — the badge is
-   the quality signal and takes its colour from the ramp alone (D2). The wash is the design's, layered
-   over `--color-surface` rather than replacing it so the row still reads as the same object as
-   its siblings; measured, the row's 10px secondary line comes out at 6.33:1 on the strongest stop
-   and its `.wf-loc-tag` at 7.36:1. */
-.wf-loc-row[data-best='true'] {
-  border-color: var(--color-close-to-home);
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--color-home) 6%, transparent), color-mix(in srgb, var(--color-home) 1.5%, transparent)),
-    var(--color-surface);
-}
-/* ── The ≤2★ de-emphasis (design: `opacity .62` on the row) ──────────────────────────────────────
-   ⚠️ FOUR deliberate departures, all measured, and all of which would look like sloppiness without
-   this note. `opacity` on a parent cannot be undone by a child, so every exclusion is an omission
-   from the selector list rather than an override.
 
-   1. The RATING BADGE is excluded. Dimming the whole row composites the badge onto the row too, and
-      the 2★ stop's ink falls from 4.83:1 to 3.43:1 at .62 and 4.15:1 even at .8 — under AA at the
-      badge's 10px. It is also the quality signal, which CLAUDE.md is explicit is never dimmed by
-      any other channel.
-
-   2. The DATE BOX (`.wf-loc-day`) is excluded, for the same reason one level down: it carries its
-      own `rgba(0,0,0,.25)` plate, so dimming the group lightens the plate while it darkens the ink
-      and the two converge — `.wf-loc-dow` measures 7.02:1 undimmed and **3.20:1** at .8. It is also
-      `aria-hidden`, so the visual channel is the only one carrying which day the row is.
-
-   3. `.8`, NOT the design's `.62`. At .62 the row's own 10px leave-by line measures 3.40:1 against
-      its dimmed backdrop — a straight 1.4.3 failure on the line a reader acts on. .8 measures
-      4.80:1 on the resting surface and 4.63:1 while `.wf-loc-head:hover` lays its 3% white
-      underneath. The 12.5px event word is 9.32:1 at rest and 8.75:1 on hover.
-
-   4. The BEST row is excluded in the JSX (`LocationFourDaySheet`'s `data-dim`), not here — a place
-      whose every window is poor still has a best one, and it arrives expanded under a gold border
-      and an undimmed `◎ best here` tag. Left dimmed it also met this rule's tightest measured
-      point: `.wf-loc-lv` over the best row's gold wash under `:hover` is **4.38:1**, below AA.
-
-   Left undimmed on a dim row: the ramp chip, and — where that row's region reads `low` — the
-   provisional mark. Both are separate CHANNELS (quality, certainty) and neither is the thing being
-   de-emphasised; CLAUDE.md's rule is that they do not dim each other, and this is the same rule
-   pointing the third way. `.wf-loc-tag` simply cannot co-occur: it renders only on the best row,
-   which departure 4 excludes. ⚠️ Anything ADDED to a row later is silently undimmed — extend this
-   list with it, or say here why not.
-
-   5. Location-sheet superset plan Phase 1 added the score bars, and split them the same way the
-      badge and date box already are: `.wf-loc-score-label` (the bar's own label + number row, no
-      background of its own) joins this list, while the coloured track (`.wf-peek-bar`, filled from
-      `scoreRamp.js` since Stage 5b) does NOT — it carries its own plate exactly as the rating badge
-      does, for the same reason departure 1 states. The label text itself is
-      `text-ink-2`, the SAME token `.wf-loc-lv`'s own text carries (departure 3's
-      4.80:1 at rest), so it is covered by that measurement. The NUMBER carries
-      `--color-ink` and is covered the same way. ⚠️ It was briefly tinted from the ramp
-      (Stage 5b) and floored so the tint survived this rule's dimming; the tint was removed in
-      Stage 7's prerequisite, because a ramp is a FILL scale and cannot double as a TEXT scale —
-      the hot end has no headroom to survive a dim. Do not re-tint it from the ramp here or
-      anywhere: this rule's 0.8 opacity is precisely what a ramp-derived tint cannot survive.
-
-   6. Phase 2 added the light line, and it joins the list for the same reason the prose does: it is
-      plain text on the body's own ground with no plate of its own. It carries
-      `--color-ink-2`, the SAME token `.wf-loc-why` and `.wf-loc-lv` carry, so
-      departure 3's measurement covers it exactly: 6.75:1 at rest, 4.80:1 dimmed. The first cut
-      reached for `--color-ink-3` on the "almanac fact, quieter than a forecast" argument
-      and it measured 3.53:1 / 2.73:1 — see the `.wf-loc-light` rule for the arithmetic. */
-.wf-loc-row[data-dim='true'] .wf-loc-w,
-.wf-loc-row[data-dim='true'] .wf-loc-t,
-.wf-loc-row[data-dim='true'] .wf-loc-lv,
-.wf-loc-row[data-dim='true'] .wf-loc-car,
-.wf-loc-row[data-dim='true'] .wf-loc-score-label,
-.wf-loc-row[data-dim='true'] .wf-loc-light,
-.wf-loc-row[data-dim='true'] .wf-loc-why {
-  opacity: 0.8;
-}
-.wf-loc-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  width: 100%;
-  padding: 9px 11px;
-  background: none;
-  border: 0;
-  text-align: left;
-  cursor: pointer;
-  /* The row is its own scroll container's child, so tabbing to one below the fold would otherwise
-     scroll it flush against the card's edge and clip the ring. 6px = the 2px outline plus 4 of
-     slack. ⚠️ NOT `.wf-sheet-list > .wf-spot`'s derivation, which this comment used to cite: that
-     rule's terms are an outline, an OUTWARD 2px offset and a 2px `:hover` lift, and neither applies
-     here — the offset below is inset and the hover state is a background change with no lift. */
-  scroll-margin: 6px;
-}
-.wf-loc-head:hover { background: color-mix(in srgb, var(--color-wash) 3%, transparent); }
-/* Inside, not offset: `.wf-loc-row` clips at `overflow: hidden` with a 9px radius, so an outward
-   ring would lose its outer stroke to the rounded corner — the reasoning `.wf-seg-btn:focus-visible`
-   already states verbatim for the same shape. */
-.wf-loc-head:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: -2px;
-}
-/* 52px is the design's own `grid 52px 1fr`, and M4 took it — but only above the phone breakpoint.
-   The 34px it replaces was measured for 320px, where `.wf-loc-mid` has about 167px to hold roughly
-   231px of contents on a best-and-rated row; taking 18 more from it is the one width where that
-   trade does not pay, so the phone rule below keeps a narrower box. `.wf-loc-body`'s indent is
-   derived from this width and moves with it. */
-.wf-loc-day {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 52px;
-  padding: 3px 0;
-  border-radius: var(--r-ctl);
-  background: color-mix(in srgb, var(--color-tile-shade) 25%, transparent);
-  line-height: 1.1;
-}
-.wf-loc-dow {
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--color-ink-2);
-}
-.wf-loc-dn {
-  font-size: var(--fs-ctl);
-  font-weight: 600;
-  color: var(--color-ink);
-}
-.wf-loc-mid {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-  flex: 1 1 auto;
-}
-/* Wraps, and it is load-bearing rather than defensive: at 320px `.wf-loc-mid` is about 167px wide
-   (230 of button content, less the 34px date box, its 10px gap and the caret) against roughly 231px
-   of contents on a best-and-rated row. The precedent is `WindowSpotPeek`'s chip row — `flex
-   flex-wrap` in the JSX, not in this file, which is where an earlier draft of this comment sent the
-   reader. */
-.wf-loc-ttl {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 3px 7px;
-}
-.wf-loc-w {
-  font-size: var(--fs-row);
-  font-weight: 600;
-  color: var(--color-ink);
-}
-.wf-loc-t {
-  font-size: var(--fs-meta);
-  color: var(--color-ink-2);
-}
-.wf-loc-tag {
-  font-size: 10px;
-  font-weight: 600;
-  padding: 2px 6px;
-  border-radius: 999px;
-  /* The arm's own lead accent — this marks the row the sheet opens on, which is the same job the
-     kicker does for a lead card. ⚠️ It is `--color-close-to-home-LIGHT` as ink over a 14% tint of
-     `--color-close-to-home`, NOT the token `.wf-sheet-k` uses, which is `--color-close-to-home`
-     itself as ink; same family, two tokens, and an earlier draft of this comment conflated them.
-     Measured on the real backdrop (the tag is inside `.wf-loc-head`, which sets no background, over
-     `.wf-loc-row`'s `--color-surface`): #C8D6EA on rgb(38, 50, 63) gives 8.18:1, and 7.51:1
-     while `.wf-loc-head:hover` lays its `rgba(255,255,255,0.03)` underneath. (The 9.84 an earlier
-     draft recorded is the bare surface, with the tint left out of the arithmetic.) */
-  color: var(--color-close-to-home-light);
-  background: color-mix(in srgb, var(--color-home) 14%, transparent);
-}
-.wf-loc-st {
-  font-size: 10px;
-  font-weight: 600;
-  padding: 2px 5px;
-  border-radius: var(--r-badge);
-  white-space: nowrap;
-}
-.wf-loc-none {
-  font-size: 10px;
-  color: var(--color-ink-2);
-  white-space: nowrap;
-}
-.wf-loc-lv {
-  font-size: 10px;
-  color: var(--color-ink-2);
-}
-/* The design's two-tone, in this app's tokens rather than its #C8D6EA — the spot card's own
-   derivation (`--color-ink` means "this control is on" and would be a third gold). */
-.wf-loc-lv b {
-  font-weight: 600;
-  color: var(--color-ink);
-}
-.wf-loc-car {
-  flex: none;
-  align-self: center;
-  color: var(--color-ink-2);
-}
-/* 73px = the day box's 52 plus `.wf-loc-head`'s 11px inset and its 10px gap, so the prose starts
-   under the event word rather than under the date. The button and this div are siblings sharing
-   `.wf-loc-row`'s content box, and the button has no border, so the two left edges coincide.
-   ⚠️ DERIVED from `.wf-loc-day`'s width — it was 55 against a 34px box until M4 widened it to the
-   design's 52. Move one and move the other.
-   ⚠️ At the arm's 639px breakpoint the indent goes and the prose simply runs under the date box,
-   which stays in flow — an earlier draft of this comment claimed the box moved out of the way at a
-   480px breakpoint that exists nowhere in this file. */
-.wf-loc-body {
-  padding: 0 11px 10px 73px;
-}
-/* The score-bar block, above the prose — matching the peek's own order (bars, then clause). Bottom
-   margin only: the block sits flush under the row's header with no top gap of its own, and the
-   prose below already carries no margin (`.wf-loc-why`'s `margin: 0`), so each block owns exactly
-   the one gap under itself.
-
-   ⚠️ 10px here against `.wf-loc-light`'s 5px is a deliberate 2:1, not a rounding. Phase 2 put a
-   line reading `golden 19:57–20:41` six pixels under a bar labelled `Golden Hour 71`, in the same
-   family and the same token — one word, two meanings, at the closest distance the layout allows,
-   and a reader (or a listener, who gets them back to back with no visual grouping at all) can take
-   the clock window for an elaboration of the 0–100 score. The measured bars and the words about
-   them are two groups; proximity is what says so. The surface this phase is catching up with, the
-   map marker's popup, avoids the same collision by putting its light pills ABOVE the bars — the
-   plan fixes this arm's order the other way round, so spacing carries it here instead. */
-.wf-loc-scores {
-  margin: 0 0 10px;
-}
-/* The light line, between the bars and the prose. Mono at 10.5px and untracked, which is
-   `.wf-loc-t`'s own setting — the row's event time, the nearest thing on this row to what this line
-   is. The block's scale is 9 / 10 / 10.5 / 12.5 and 11px would have been new to it, and would have
-   set a supplementary line LARGER than the event time it elaborates; the 0.02em tracking belongs to
-   this block's prose kickers (`.wf-loc-lead`, `.wf-loc-note`), and neither clock-time class carries
-   any. `margin-bottom` only, mirroring `.wf-loc-scores` — see that rule for why the two gaps are 2:1.
-
-   ⚠️ `--color-ink-2`, NOT `--color-ink-3`, and this was measured rather than
-   chosen by feel. The muted token is `rgba(237, 242, 247, 0.42)`, which over `--color-surface`
-   (#172029) is 3.53:1 — already under AA for body text — and the poor-row dim at 0.8 takes it to
-   2.73:1, under even the 3:1 large-text floor. The secondary token is 6.75:1 and 4.80:1 dimmed,
-   which is departure 3's own measurement, so this line is covered by it rather than needing its
-   own. Muted would have read as the right weight and failed the check. */
-.wf-loc-light {
-  margin: 0 0 5px;
-  font-size: var(--fs-meta);
-  color: var(--color-ink-2);
-}
-.wf-loc-why {
-  margin: 0;
-  max-width: 68ch;
-  font-size: var(--fs-row);
-  line-height: 1.55;
-  color: var(--color-ink-2);
-}
-.wf-loc-why.muted {
-  font-variant-numeric: tabular-nums;
-  font-size: var(--fs-meta);
-}
-/* Overlay convergence C2 — the forecast detail the retired overlay popup showed, below a window row's prose:
-   conditions badges, wind and comfort rows, the generated-at footer. The sheet's own vocabulary
-   (mono, 10.5px, `--color-ink-2` — `.wf-loc-light`'s measured ink), never the deleted popup's
-   inline pills. `.wf-loc-why` carries no bottom margin, so the block owns the gap above itself.
-   The badge tones are the deleted popup's own hues, as borders and a faint wash with the INK left at the
-   secondary token: a tone is a colour on the edge, never the only carrier of the fact — the text is
-   the whole message, so no tone has to clear 4.5:1 on its own. */
-.wf-loc-facts {
-  margin-top: 8px;
-  font-size: var(--fs-meta);
-  color: var(--color-ink-2);
-}
-.wf-loc-facts-skeleton {
-  height: 14px;
-  width: 70%;
-  margin-bottom: 6px;
-  border-radius: 4px;
-  background: var(--color-chip);
-}
-.wf-loc-fact-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 0 0 6px;
-  padding: 0;
-  list-style: none;
-}
-.wf-loc-fact {
-  max-width: 100%;
-  padding: 2px 8px;
-  border: 1px solid var(--color-line);
-  border-radius: 999px;
-  font-size: var(--fs-meta);
-  line-height: 1.4;
-  color: var(--color-ink-2);
-  overflow-wrap: anywhere;
-}
-.wf-loc-fact-ico { margin-right: 0.3em; }
-.wf-loc-fact[data-tone='amber'] { border-color: color-mix(in srgb, var(--color-tone-amber) 45%, transparent); background: color-mix(in srgb, var(--color-tone-amber) 10%, transparent); }
-.wf-loc-fact[data-tone='violet'] { border-color: color-mix(in srgb, var(--color-tone-violet) 50%, transparent); background: color-mix(in srgb, var(--color-tone-violet-deep) 14%, transparent); }
-.wf-loc-fact[data-tone='blue'] { border-color: color-mix(in srgb, var(--color-tone-blue) 50%, transparent); background: color-mix(in srgb, var(--color-tone-blue) 14%, transparent); }
-.wf-loc-fact[data-tone='indigo'] { border-color: color-mix(in srgb, var(--color-tone-indigo) 30%, transparent); background: color-mix(in srgb, var(--color-tone-indigo) 8%, transparent); }
-.wf-loc-fact[data-tone='indigo-strong'] { border-color: color-mix(in srgb, var(--color-tone-indigo) 50%, transparent); background: color-mix(in srgb, var(--color-tone-indigo) 15%, transparent); }
-.wf-loc-fact[data-tone='sea'] { border-color: color-mix(in srgb, var(--color-tide) 45%, transparent); background: color-mix(in srgb, var(--color-tide) 12%, transparent); }
-/* The role-gating pattern for a PRO fact shown to LITE (CLAUDE.md, *Role gating — UI pattern*). */
-/* A locked (Pro) fact for a LITE reader. CLAUDE.md's greyed pattern (opacity .45, no pointer events) is
-   applied to the CONTAINER'S edge and wash, not to the text: .45 on 10.5px ink drops it under AA, and the
-   words ("Upgrade to Pro") are the whole point. The item is non-interactive, so pointer-events is moot. */
-.wf-loc-fact[data-locked='true'] {
-  border-style: dashed;
-  border-color: color-mix(in srgb, var(--color-tone-indigo) 20%, transparent);
-  background: transparent;
-  pointer-events: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .wf-loc-facts-skeleton { animation: none; }
-}
-.wf-loc-comfort {
-  margin: 0 0 6px;
-  padding-top: 6px;
-  border-top: 1px solid var(--color-line);
-  line-height: 1.8;
-}
-.wf-loc-comfort-row {
-  display: flex;
-  align-items: center;
-}
-.wf-loc-generated {
-  margin: 0;
-  padding-top: 6px;
-  border-top: 1px solid var(--color-line);
-  font-size: 10px;
-  /* The deleted popup's footer used the MUTED token; at 10px mono it is 3.53:1 over the surface, under AA. */
-  color: var(--color-ink-2);
-}
 /* Borrowed prose names its owner. A REGION's sky gloss shown under a location's name is labelled
    with a kicker in the prose's own colour, so it reads as a label on the prose rather than as part
    of it — and the same rule dresses the callout's kicker below.
    ⚠️ Never CSS-uppercased: the callout's copy sits INSIDE the reason button's accessible name, and
    a CSS-transformed "SKY" or a short region name ("FIFE") can be announced as an initialism. It
-   is a mixed-case caption in the caption family (`.wf-callout-reason-more`). */
-.wf-loc-why-region,
+   is a mixed-case caption in the caption family (`.wf-callout-comfort-k`). */
 .wf-callout-reason-region {
   font-variant-numeric: tabular-nums;
   font-style: normal;
@@ -12354,15 +11737,6 @@ section.wf-yp > .wf-cu-note { grid-column: 2; margin: 0; }
 .wf-loc-map:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
-}
-/* 639px, this arm's single breakpoint (`useIsMobile`'s own boundary) rather than a second number
-   19px away — the rule `.wf-sheet-list` already states. */
-@media (max-width: 639px) {
-  .wf-loc-body { padding-left: 11px; }
-  /* Back to the measured 34: see `.wf-loc-day`. At 320px `.wf-loc-mid` cannot spare the extra 18px,
-     and the date box is the one element on the row whose job the row's own words repeat (the
-     visually-hidden weekday and day-of-month inside `.wf-loc-ttl`). */
-  .wf-loc-day { width: 34px; }
 }
 
 /* ── The conflict action button (plan-matrix §6 M2.6; lens-verdict-line-plan.md) ──────────────
@@ -12410,12 +11784,8 @@ section.wf-yp > .wf-cu-note { grid-column: 2; margin: 0; }
 }
 
 /* The per-location eclipse line (lunar-eclipse-plan.md §3 L7) — ONE shared component
-   (`components/map/EclipseSpotLine.jsx`) mounted as a sibling block right after `.wf-tide-fit` in
-   both the map callout and every solar row of the location sheet, the same "one look, two hosts"
-   rule `.wf-tide-fit`'s own comment states. Mono, matching `.wf-tide-fit-text`'s register (a
-   measured fact, not generated prose), with the eclipse channel's lifted ink for the glyph only —
-   the line itself stays secondary so it reads as a fact beside the tide block, not a second
-   headline competing with it. */
+   (`components/map/EclipseSpotLine.jsx`). Mono (a measured fact, not generated prose), with the eclipse channel's
+   lifted ink for the glyph only — the line itself stays secondary so it reads as a fact, not a second headline. */
 .wf-eclipse-spot {
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-meta);
@@ -12424,9 +11794,6 @@ section.wf-yp > .wf-cu-note { grid-column: 2; margin: 0; }
 }
 .wf-eclipse-spot > span {
   color: var(--color-badge-eclipse);
-}
-.wf-loc-body .wf-eclipse-spot {
-  margin-bottom: 5px;
 }
 
 @media (max-width: 639px) {
@@ -13012,6 +12379,28 @@ section.wf-yp > .wf-cu-note { grid-column: 2; margin: 0; }
   width: auto;
   z-index: 19;
 }
+/* The backend-down notice (`components/app/BackendDownBanner.jsx`): the strip in red. The wash is 20% of danger into
+   the surface and must not pass 25% (`--color-ink-2` fails 4.5:1 beyond about 30%). Its own vertical padding keeps
+   wrapped words off the edges, and the doubled class is so it also beats the 640px `:not(--lite)` padding shorthand
+   above. The edge is a solid danger bar, with no ramp image; the words wrap rather than ellipsise. */
+.wf-aurora-strip--down {
+  --acc: var(--color-danger);
+  --acc-ink: var(--color-danger-2);
+  --fill: 100%;
+  --fill-ratio: 1;
+  background-color: color-mix(in srgb, var(--color-danger) 20%, var(--color-surface));
+  border-color: color-mix(in srgb, var(--color-danger) 45%, transparent);
+}
+.wf-aurora-strip.wf-aurora-strip--down {
+  padding-top: 8px;
+  padding-bottom: 10px;
+}
+.wf-aurora-strip--down::after {
+  background-image: none;
+  background-color: var(--color-danger);
+}
+.wf-aurora-strip--down .wf-aurora-strip-l1,
+.wf-aurora-strip--down .wf-aurora-strip-l2 { white-space: normal; }
 /* The curtain (Fell F4c, aurora-light ADDENDUM-lit D): a faint aurora along the plate's top edge, CSS gradients only
    (no image, so nothing for the CSP). An empty `<span class="wf-aurora-curtain">` is the root's FIRST child (the Pro card
    and strip and the Lite ones alike): radial washes in the ramp's top colours, masked out by 96px; its `::before` carries
@@ -14672,7 +14061,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
 .wf-ask-fig dd[data-tier="match"] { color: var(--color-badge-tide); }
 .wf-ask-fig dd[data-tier="miss"] { color: var(--color-ink-2); }
 /* Golden and blue hour are two ranges, one per line, smaller so a range fits the cell at 320px; the range
-   itself never breaks (the location sheet's own rule: a break inside it prints half a window). */
+   itself never breaks (a break inside it prints half a window). */
 .wf-ask-fig dd[data-multi="true"] {
   flex-direction: column;
   align-items: flex-start;
@@ -14708,7 +14097,7 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
-/* "Open in Plan ›" — the ONLY action (the primary "Add to Coming up" was removed), so it takes the primary
+/* "Show on map ›" — the ONLY action (the primary "Add to Coming up" was removed), so it takes the primary
    style (`.acts .pri`): a lone secondary button reads as disabled. */
 .wf-ask-acts { display: flex; gap: 6px; }
 .wf-ask-open {
@@ -14952,7 +14341,6 @@ div.wf-hc.wf-hc:where([data-control])[data-ask-highlight='true']:hover {
   .wf-fav-wrap { min-height: 44px; }
   .wf-fav { min-width: 30px; min-height: 30px; justify-content: center; padding: 0 6px; }
 }
-
 
 /* ═══ THE MAP VIEW (`docs/engineering/one-screen-plan.md` D1, D10, D11, D12) ═══════════════════════════════════════════
    A labelled REGION over an inert screen, rendered inside the shell root (`components/MapScreen.jsx`). Four rules:
@@ -15201,76 +14589,6 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
   font-family: var(--font-sans);
   font-size: var(--fs-row);
   line-height: 1.4;
-  color: var(--color-ink-2);
-}
-
-/* The sky block in the place panel and the phone callout (sky-symbols-plan.md, SK2): a header line, then time, temperature
-   and wind, then four thin bars. On the K6 side-column scale where the panel defines it (labels `--side-k`, values
-   `--side-val`); the fallbacks are the same figures, so the phone callout, which defines none, reads the same. Bars are
-   4px radius (`--r-badge`). The callout's body is its one scroller, so the block scrolls inside it under the max-height. */
-.wf-sky-block {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 2px 0;
-}
-.wf-sky-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.wf-sky-head-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.wf-sky-head-text b {
-  font-family: var(--font-sans);
-  font-size: var(--side-row, var(--fs-row));
-  font-weight: 600;
-  color: var(--color-ink);
-}
-.wf-sky-facts {
-  font-variant-numeric: tabular-nums;
-  font-size: var(--side-val, var(--fs-meta));
-  color: var(--color-ink-2);
-}
-.wf-sky-bars {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: 4px 8px;
-  align-items: center;
-}
-.wf-sky-bar-row { display: contents; }
-/* "Cloud overhead" (ux-findings-plan.md F2) spans the three columns above Low, Mid and High; Rain sits a little apart so
-   it does not read as captioned. */
-.wf-sky-bars-caption {
-  grid-column: 1 / -1;
-  font-size: var(--side-k, 10px);
-  font-weight: 600;
-  color: var(--color-ink-3);
-}
-.wf-sky-bars-caption ~ .wf-sky-bar-row[data-bar='rain'] > * { margin-top: 4px; }
-.wf-sky-bar-k {
-  font-size: var(--side-k, 10px);
-  font-weight: 600;
-  color: var(--color-ink-3);
-}
-.wf-sky-bar {
-  height: 6px;
-  border-radius: var(--r-badge);
-  overflow: hidden;
-}
-.wf-sky-bar > i {
-  display: block;
-  height: 100%;
-  background: var(--color-sky-cloud);
-}
-.wf-sky-bar > i.rain { background: var(--color-sky-rain); }
-.wf-sky-bar-v {
-  font-variant-numeric: tabular-nums;
-  font-size: var(--side-val, var(--fs-meta));
-  text-align: right;
   color: var(--color-ink-2);
 }
 

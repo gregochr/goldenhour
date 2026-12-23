@@ -102,7 +102,8 @@ export async function resendVerification(email) {
  * Verifies an email address using the token from the verification link.
  *
  * @param {string} token - The verification token from the email link.
- * @returns {Promise<{userId: number, verified: boolean}>}
+ * @returns {Promise<{userId: number, verified: boolean, setupToken: string, username?: string}>} username is absent
+ *   when the account row is gone, and from a server that predates it
  */
 export async function verifyEmail(token) {
   const response = await apiClient.post(`${BASE_URL}/verify-email`, { token }, { [SKIP_AUTH_REFRESH]: true });

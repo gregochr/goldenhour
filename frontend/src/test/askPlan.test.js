@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { planFigures } from '../utils/askPlan.js';
 import { buildPickCards } from '../utils/askModel.js';
 import {
-  buildLocationSheet, buildScoreIndex, buildSlotIndex, departureWithDay,
+  buildScoreIndex, buildSlotIndex, departureWithDay,
   lightWindows, lookupForWindow,
 } from '../utils/locationSheet.js';
 import { formatDriveDuration } from '../utils/briefingDisplay.js';
@@ -12,11 +12,9 @@ import {
 } from './askFixtures.js';
 
 /**
- * "Plan this"'s four figures (F5, plan §2.8) against the location sheet's own output for the SAME
- * fixture. This is the strongest pin the plan allows: both sides are built here from one briefing and
- * one score-row list, through the sheet's real {@code buildLocationSheet}, and compared value for value.
- * A figure that was re-derived in {@code askPlan.js} (a copy of the light windows, a second departure)
- * would pass a test of its own output and fail this one the first time the sheet changed.
+ * "Plan this"'s four figures (F5, plan §2.8) against the shared builders' own output for the SAME fixture (one briefing,
+ * one score-row list). A figure re-derived in {@code askPlan.js} (a copy of the light windows, a second departure) would
+ * pass a test of its own output and fail this one.
  */
 
 const TONIGHT = '2026-10-05';
@@ -42,32 +40,21 @@ function scoreRows() {
   ];
 }
 
-/** The window descriptors the sheet is built from — the two the fixture briefing carries. */
-const windows = () => [
-  {
-    key: `${TONIGHT}:SUNSET`, date: TONIGHT, targetType: 'SUNSET', dow: 'Mon', sunrise: false,
-    label: 'Tonight Sunset', time: '18:41', verdictLabel: 'Worth it', away: false,
-  },
-  {
-    key: `${TOMORROW}:SUNRISE`, date: TOMORROW, targetType: 'SUNRISE', dow: 'Tue', sunrise: true,
-    label: 'Tomorrow Sunrise', time: '06:58', verdictLabel: 'Worth it', away: false,
-  },
-];
-
-/** Both sides of the comparison, built from one briefing and one list of rows. */
+/** Both sides of the comparison, built from one briefing and one list of rows: Ask's figures and the builders'. */
 function both({ pickOver = {}, reach = home([[WHITBY, 95]]), rows = scoreRows(), days = briefing().days } = {}) {
   const scoreIndex = buildScoreIndex(rows);
   const [card] = buildPickCards([pick(pickOver)], days, reach);
-  const sheet = buildLocationSheet(
-    { id: card.locationId, name: card.name, regionName: card.regionName },
-    windows(),
-    { scoreIndex, slotIndex: buildSlotIndex(days), reachById: reach },
-  );
-  const row = sheet.rows.find((r) => r.key === `${card.date}:${card.targetType}`);
-  return { card, sheet, row, figures: planFigures(card, scoreIndex), scoreIndex, days };
+  const slot = card && lookupForWindow(buildSlotIndex(days), card.locationId, card.name, card.date, card.targetType);
+  const score = card && lookupForWindow(scoreIndex, card.locationId, card.name, card.date, card.targetType);
+  const driveMinutes = card ? reach.get(card.locationId)?.driveMinutes ?? null : null;
+  const row = card && {
+    leave: departureWithDay(slot?.eventTime ?? null, driveMinutes),
+    light: lightWindows(score, card.targetType),
+  };
+  return { card, driveMinutes, row, figures: planFigures(card, scoreIndex), scoreIndex, days };
 }
 
-describe('the four figures equal the location sheet’s own row for the same fixture', () => {
+describe('the four figures equal the place card’s builders for the same fixture', () => {
   it('Leave home is the sheet row’s departure, day word and all', () => {
     const { figures, row } = both();
 
@@ -102,9 +89,9 @@ describe('the four figures equal the location sheet’s own row for the same fix
   });
 
   it('Drive is the sheet’s drive in the same words', () => {
-    const { figures, sheet } = both();
+    const { figures, driveMinutes } = both();
 
-    expect(figures.drive).toBe(formatDriveDuration(sheet.driveMinutes));
+    expect(figures.drive).toBe(formatDriveDuration(driveMinutes));
     expect(figures.drive).toBe('1h 35min');
   });
 
@@ -132,13 +119,13 @@ describe('the four figures equal the location sheet’s own row for the same fix
 
 describe('what each figure does when its input is missing', () => {
   it('no drive time gives no departure and no drive — never a guess', () => {
-    const { figures, row, sheet } = both({ reach: home([]) });
+    const { figures, row, driveMinutes } = both({ reach: home([]) });
 
     expect(figures.leave).toBeNull();
     expect(figures.drive).toBeNull();
     // ...and the sheet agrees about the same state.
     expect(row.leave).toBeNull();
-    expect(sheet.driveMinutes).toBeNull();
+    expect(driveMinutes).toBeNull();
   });
 
   it('a drive of zero minutes is a real drive: the departure is the setup time before the light', () => {

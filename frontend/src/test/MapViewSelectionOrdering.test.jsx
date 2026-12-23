@@ -9,9 +9,6 @@
  *   deselects, and that is its whole job (`docs/design/map-landing/README.md` §5).
  * - The inbound location handoff: the tab selects the location (a map-sourced `planHandoff`); there
  *   is no Leaflet popup to open any more (the overlay's went in overlay convergence C5).
- * - The four-day-sheet handoff: BOTH of the callout's routes reach `onOpenLocationSheet` with the
- *   `{id, name, regionName}` shape `WindowFirstShell.jsx`'s `sheetSpotOf` already normalises onto,
- *   differing only in the `inPlan` flag that says whether the tab moves with them.
  * - PR #734 review: a DELIBERATE selection outranks the pool's own rating/subject/drive/dark-sky
  *   filters. `selectedLoc` used to be resolved from `visibleLocations` (the FILTERED pool), so the
  *   every-window strip switching to a window where the selection sits below the min-stars default
@@ -81,10 +78,8 @@ vi.mock('../components/map/MapLabels.jsx', () => ({
 
 /** The callout, mocked to a probe that exposes exactly what this file asserts on: whether it is
  * mounted at all (the selection state MapView feeds it), its own `rating` (PR #734 review — proves
- * a strip-switch shows that window's HONEST state rather than unmounting), a button that plays the
- * every-window strip's own `onSelectEv` action, and its TWO sheet routes (`onOpenSheet`, the prose's
- * `Four days here ›` peek, and `onOpenInPlan`, the actions row's tab move). Its own
- * content/anchoring is `MapCallout.test.jsx`'s job. */
+ * a strip-switch shows that window's HONEST state rather than unmounting), and a button that plays the
+ * every-window strip's own `onSelectEv` action. Its own content/anchoring is `MapCallout.test.jsx`'s job. */
 vi.mock('../components/map/MapCallout.jsx', () => ({
   default: (props) => (
     <div data-testid="probe-callout">
@@ -103,12 +98,6 @@ vi.mock('../components/map/MapCallout.jsx', () => ({
           {`select ${row.kind}`}
         </button>
       ))}
-      <button type="button" data-testid="probe-callout-open-in-plan" onClick={() => props.onOpenInPlan?.()}>
-        open in plan
-      </button>
-      <button type="button" data-testid="probe-callout-open-sheet" onClick={() => props.onOpenSheet?.()}>
-        four days here
-      </button>
     </div>
   ),
 }));
@@ -556,40 +545,6 @@ describe('MapView — Esc closes menus, THEN the callout', () => {
     } finally {
       inPane.remove();
     }
-  });
-});
-
-describe('MapView — both callout routes reach the shell handoff', () => {
-  it('calls onOpenLocationSheet with the sheet-spot shape AND the window on screen', async () => {
-    const onOpenLocationSheet = vi.fn();
-    await renderMap({ onOpenLocationSheet });
-    await selectTheSpot();
-    fireEvent.click(screen.getByTestId('probe-callout-open-in-plan'));
-    expect(onOpenLocationSheet).toHaveBeenCalledTimes(1);
-    const [handoff] = onOpenLocationSheet.mock.calls[0];
-    expect(handoff).toMatchObject({ id: SPOT.id, name: SPOT.name, regionName: SPOT.rid });
-    // ⚠️ The window is load-bearing, not decoration (increment §1). Without it the sheet seeds its
-    // expansion on its own BEST window and its footer hands back the best-RATED one — so a reader
-    // who clicked a narrative on Tonight Sunset arrived to find it behind a closed disclosure.
-    // Two review lenses found that independently against the first cut of this handoff.
-    expect(handoff.date).toBeTruthy();
-    expect(handoff.targetType).toBeTruthy();
-  });
-
-  it('marks the routes apart by `inPlan` ALONE — same spot, same window, different destination', async () => {
-    // ⚠️ The whole of what separates the peek from the tab move. Anything else that differed
-    // between the two payloads would be a way for one route to seed a sheet the other could not.
-    const onOpenLocationSheet = vi.fn();
-    await renderMap({ onOpenLocationSheet });
-    await selectTheSpot();
-    fireEvent.click(screen.getByTestId('probe-callout-open-sheet'));
-    fireEvent.click(screen.getByTestId('probe-callout-open-in-plan'));
-    expect(onOpenLocationSheet).toHaveBeenCalledTimes(2);
-    const [peek] = onOpenLocationSheet.mock.calls[0];
-    const [toPlan] = onOpenLocationSheet.mock.calls[1];
-    expect(peek.inPlan).toBe(false);
-    expect(toPlan.inPlan).toBe(true);
-    expect({ ...peek, inPlan: null }).toEqual({ ...toPlan, inPlan: null });
   });
 });
 

@@ -14,6 +14,7 @@ import SubRegionStepCard from './subregions/SubRegionStepCard.jsx';
 import { persistSubRegions } from '../utils/subRegionSave.js';
 import { pickerApplies, SAVE_FAILED } from '../utils/subRegionCopy.js';
 import { apiErrorMessage } from '../utils/apiError.js';
+import { BUSY_BUTTON, BUSY_BUTTON_SECONDARY } from '../utils/busyButton.js';
 const STEPS = { REGISTER: 'REGISTER', CHECK_EMAIL: 'CHECK_EMAIL', VERIFY: 'VERIFY', SET_PASSWORD: 'SET_PASSWORD', HOME: 'HOME', SUB_REGIONS: 'SUB_REGIONS', SUCCESS: 'SUCCESS', WAITLIST: 'WAITLIST' };
 
 /**
@@ -61,6 +62,9 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
   // The ROTATED setup token returned by verify, not the emailed link and not the user id, identifies the
   // account when the password is set. React state only: never storage, never the URL.
   const [setupToken, setSetupToken] = useState(null);
+  // The verified account's name, for a password manager to file the new password under. Null from a server that
+  // does not send it.
+  const [verifiedUsername, setVerifiedUsername] = useState(null);
   // True once a verify has succeeded. StrictMode fires the verify effect twice in dev (a double click can
   // in prod): the second call loses the server's compare-and-set and fails with "already used", which
   // must not overwrite the password step the first one opened.
@@ -68,6 +72,7 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [resendCooldown, setResendCooldown] = useState(0);
+  const [resending, setResending] = useState(false);
   // Marketing consent is an active opt-in (UK PECR/GDPR): unticked until the reader ticks it.
   const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -75,7 +80,7 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   // The Turnstile script never loaded (blocked, or the domain is not whitelisted). Unlike sign-in,
   // registration has NO server-side fallback (login-registration plan §4 #1): the form says so and
-  // the submit stays disabled.
+  // the submit cannot send (`disabled`, or held after a refusal).
   const [turnstileLoadFailed, setTurnstileLoadFailed] = useState(false);
   const [waitlistEmail, setWaitlistEmail] = useState('');
   const [waitlistSubmitted, setWaitlistSubmitted] = useState(false);
@@ -108,6 +113,7 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
       const data = await verifyEmail(token);
       verifiedRef.current = true;
       setSetupToken(data?.setupToken ?? null);
+      setVerifiedUsername(data?.username ?? null);
       setError('');
       setStep(STEPS.SET_PASSWORD);
     } catch (err) {
@@ -133,6 +139,8 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
 
   async function handleRegister(event) {
     event.preventDefault();
+    // A held button (see `registerHeld`) still submits: refused here, so the server's reason stays on screen.
+    if (registerHeld) return;
     if (!emailValid) {
       setError('Please enter a valid email address.');
       return;
@@ -166,6 +174,9 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
   }
 
   async function handleResend() {
+    // One request per press: the cooldown only starts once the server has answered.
+    if (resending || resendCooldown > 0) return;
+    setResending(true);
     setError('');
     try {
       await resendVerification(email);
@@ -177,6 +188,8 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
       } else {
         setError(err?.response?.data?.error ?? 'Failed to resend. Please try again.');
       }
+    } finally {
+      setResending(false);
     }
   }
 
@@ -189,10 +202,14 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
     { label: 'Passwords match', ok: confirmPassword.length > 0 && password === confirmPassword },
   ];
   const allPassed = checks.every((c) => c.ok);
+  // A button the reader has just pressed is never made `disabled` under them (utils/busyButton.js): it is held with
+  // `aria-disabled` while its request is out, and after a refusal while the fresh challenge is still being solved.
+  const registerHeld = loading || (!!error && !turnstileToken);
+  const waitlistHeld = loading || (!!error && !waitlistTurnstileToken);
 
   async function handleSetPassword(event) {
     event.preventDefault();
-    if (!allPassed) return;
+    if (loading || !allPassed) return;
     setError('');
     setLoading(true);
     try {
@@ -208,6 +225,7 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
 
   async function handleWaitlistSubmit(event) {
     event.preventDefault();
+    if (loading || !waitlistTurnstileToken) return;
     setError('');
     setLoading(true);
     try {
@@ -297,7 +315,7 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
                 className={`field ${email.length > 0 && !emailValid ? 'field-error' : ''}`}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                disabled={loading}
+                readOnly={loading}
                 required
               />
               <p
@@ -321,7 +339,7 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
                 className={`field ${username.length > 0 && !usernameValid ? 'field-error' : ''}`}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                disabled={loading}
+                readOnly={loading}
                 required
               />
               <p
@@ -337,9 +355,9 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
                 type="checkbox"
                 data-testid="reg-terms-accepted"
                 checked={termsAccepted}
-                onChange={(e) => setTermsAccepted(e.target.checked)}
-                disabled={loading}
-                className="mt-0.5 accent-on"
+                onChange={(e) => { if (!loading) setTermsAccepted(e.target.checked); }}
+                aria-disabled={loading || undefined}
+                className="mt-0.5 accent-on aria-disabled:opacity-40"
               />
               {/* All three `{' '}`s in this span are LOAD-BEARING in a browser: the text and both
                   links are plain inline content, so removing any one glues two words in the
@@ -363,9 +381,9 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
                 type="checkbox"
                 data-testid="reg-marketing-opt-in"
                 checked={marketingOptIn}
-                onChange={(e) => setMarketingOptIn(e.target.checked)}
-                disabled={loading}
-                className="mt-0.5 accent-on"
+                onChange={(e) => { if (!loading) setMarketingOptIn(e.target.checked); }}
+                aria-disabled={loading || undefined}
+                className="mt-0.5 accent-on aria-disabled:opacity-40"
               />
               <span>Send me occasional emails about new features and photography tips</span>
             </label>
@@ -391,8 +409,9 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
             <button
               type="submit"
               data-testid="reg-submit"
-              className="btn-primary"
-              disabled={loading || !turnstileToken || !termsAccepted}
+              className={`btn-primary ${BUSY_BUTTON}`}
+              disabled={!termsAccepted || (!registerHeld && !turnstileToken)}
+              aria-disabled={registerHeld || undefined}
               aria-describedby={termsAccepted ? undefined : 'reg-terms-hint'}
             >
               {loading ? 'Creating account…' : 'Create account'}
@@ -438,9 +457,12 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
 
             <button
               type="button"
-              className="btn-secondary text-xs"
+              className={`btn-secondary text-xs ${BUSY_BUTTON_SECONDARY}`}
               onClick={handleResend}
-              disabled={resendCooldown > 0}
+              aria-disabled={resending || resendCooldown > 0 || undefined}
+              // The visible count changes every second and the button keeps focus: a steady name, so that a
+              // screen reader is not told it sixty times.
+              aria-label={resendCooldown > 0 ? 'Resend in a moment' : undefined}
               data-testid="resend-button"
             >
               {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend verification email'}
@@ -488,6 +510,22 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
               </p>
             </div>
 
+            {/* The standard pattern for password managers: present in the form and filled, but not on screen, not
+                in the tab order and not announced. `display: none` or `hidden` would be skipped by some. */}
+            {verifiedUsername && (
+              <input
+                type="text"
+                name="username"
+                autoComplete="username"
+                value={verifiedUsername}
+                readOnly
+                tabIndex={-1}
+                aria-hidden="true"
+                className="sr-only"
+                data-testid="sp-username"
+              />
+            )}
+
             <div>
               <label className="block text-xs text-ink-2 mb-1" htmlFor="sp-password">Password</label>
               <PasswordInput
@@ -496,7 +534,7 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                disabled={loading}
+                readOnly={loading}
               />
             </div>
 
@@ -508,7 +546,7 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                disabled={loading}
+                readOnly={loading}
               />
             </div>
 
@@ -521,8 +559,9 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
             <button
               type="submit"
               data-testid="sp-submit"
-              className="btn-primary"
-              disabled={loading || !allPassed}
+              className={`btn-primary ${BUSY_BUTTON}`}
+              disabled={!loading && !allPassed}
+              aria-disabled={loading || undefined}
             >
               {loading ? 'Setting up…' : 'Complete registration'}
             </button>
@@ -574,16 +613,21 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
                   We&apos;re currently at capacity. Leave your email and we&apos;ll email you an invitation when a
                   place opens.
                 </p>
-                <input
-                  type="email"
-                  data-testid="waitlist-email"
-                  className="field"
-                  value={waitlistEmail}
-                  onChange={(e) => setWaitlistEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  disabled={loading}
-                  required
-                />
+                <div>
+                  <label className="block text-xs text-ink-2 mb-1" htmlFor="waitlist-email">Email</label>
+                  <input
+                    id="waitlist-email"
+                    type="email"
+                    data-testid="waitlist-email"
+                    autoComplete="email"
+                    className="field"
+                    value={waitlistEmail}
+                    onChange={(e) => setWaitlistEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    readOnly={loading}
+                    required
+                  />
+                </div>
                 {!waitlistTurnstileLoadFailed && (
                   <TurnstileWidget
                     key={`wait-${waitlistTurnstileResetKey}`}
@@ -602,9 +646,10 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
                 )}
                 <button
                   type="submit"
-                  className="btn-primary"
+                  className={`btn-primary ${BUSY_BUTTON}`}
                   data-testid="waitlist-submit"
-                  disabled={loading || !waitlistTurnstileToken}
+                  disabled={!waitlistHeld && !waitlistTurnstileToken}
+                  aria-disabled={waitlistHeld || undefined}
                 >
                   {loading ? 'Submitting…' : 'Notify me'}
                 </button>

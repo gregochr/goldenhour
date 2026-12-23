@@ -1,11 +1,10 @@
 /**
- * The forecast-detail facts the Plan-tab map overlay's popup showed and the location sheet did not
+ * The forecast-detail facts of one window (badges and the generated footer), shown on the map's place card
  * (overlay convergence C2, `docs/engineering/overlay-convergence-plan.md` §3 C2, owner decision D3).
  *
  * <p><b>Nothing here derives a verdict, a rating or a score.</b> Every figure is a field already
- * served by the forecast row (`GET /api/forecast`, slim), its detail row (`GET /api/forecast/{id}`)
- * or, for the comfort rows' weather, the briefing slot (`GET /api/briefing`; {@code comfortReading}
- * chooses slot or row), formatted for display; the badges are filter/map/select over those fields, the already
+ * served by the forecast row (`GET /api/forecast`, slim) or its detail row (`GET /api/forecast/{id}`),
+ * formatted for display; the badges are filter/map/select over those fields, the already
  * licensed class (CLAUDE.md, *Backend-heavy*). Two thresholds were carried over UNCHANGED from the
  * since-deleted `MarkerPopupContent.jsx` because the popup applied them client-side before this
  * module existed: the dust test (`isDustEnhanced`) and the rising-tide window (`risingTideOf`). They
@@ -17,7 +16,6 @@
  * rising tide carry no gate (the API serves them to every role).
  */
 import { formatEventTimeUk, formatGeneratedAtFull } from './conversions.js';
-import { formatCompass, formatTemperature, formatWind } from './hourlyComfort.js';
 import { modelLabel } from './modelLabels.js';
 
 /** The rising-tide window, minutes either side of the solar event — the popup's own constant. */
@@ -33,7 +31,7 @@ const BLUEBELL_MIN_SCORE = 2;
 /** Bluebell score from which the badge is emphasised. */
 const BLUEBELL_STRONG_SCORE = 4;
 
-/** User-facing label for each TriageReason enum value - the one table the sheet and the popup share. */
+/** User-facing label for each TriageReason enum value - one table. */
 const TRIAGE_REASON_LABELS = {
   HIGH_CLOUD: 'heavy low cloud at the solar horizon',
   PRECIPITATION: 'active precipitation forecast at event time',
@@ -193,78 +191,6 @@ export function detailBadges(detail, { eventType, isPro }) {
     });
   }
   return badges;
-}
-
-/** A served figure as a number, or null when it is absent (a missing figure is never read as 0). */
-function figure(value) {
-  if (value == null || value === '') return null;
-  const n = Number(value);
-  return Number.isFinite(n) ? n : null;
-}
-
-/**
- * The weather one window's comfort rows print, taken from ONE of two served sets and never a mix (ux-findings-plan.md
- * F7). The briefing slot, which is rebuilt with every briefing and is what the map panel prints, is used when it has
- * both a temperature and a wind speed; otherwise the slim forecast row, which can keep its nightly fetch's weather.
- * A figure the chosen set does not carry stays null: the other set is never asked for it.
- *
- * @param {?object} forecast the slim forecast row
- * @param {?object} [slot] the {@code buildSlotIndex} entry for this place and window
- * @returns {?{source: ('slot'|'row'), temperatureCelsius: number, apparentTemperatureCelsius: ?number,
- *   windSpeedMs: ?number, windDirectionDegrees: ?number, rainProbabilityPercent: ?number,
- *   precipitationMm: ?number}} null when the chosen set has no temperature
- */
-export function comfortReading(forecast, slot = null) {
-  const fromSlot = figure(slot?.temperatureCelsius) != null && figure(slot?.windSpeedMs) != null;
-  const set = fromSlot ? {
-    temperatureCelsius: slot.temperatureCelsius,
-    apparentTemperatureCelsius: slot.apparentTemperatureCelsius,
-    windSpeedMs: slot.windSpeedMs,
-    windDirectionDegrees: slot.windDirectionDegrees,
-    rainProbabilityPercent: slot.precipitationProbabilityPercent,
-    precipitationMm: slot.precipitationMm,
-  } : {
-    temperatureCelsius: forecast?.temperatureCelsius,
-    apparentTemperatureCelsius: forecast?.apparentTemperatureCelsius,
-    windSpeedMs: forecast?.windSpeed,
-    windDirectionDegrees: forecast?.windDirection,
-    rainProbabilityPercent: forecast?.precipitationProbabilityPercent,
-    precipitationMm: forecast?.precipitation,
-  };
-  if (figure(set.temperatureCelsius) == null) return null;
-  return {
-    source: fromSlot ? 'slot' : 'row',
-    ...Object.fromEntries(Object.entries(set).map(([key, value]) => [key, figure(value)])),
-  };
-}
-
-/**
- * The temperature, wind, rain chance and precipitation rows for one window, from the one reading
- * {@link comfortReading} chose. They need no detail fetch. A row is drawn only for a figure the reading carries:
- * no feels-like figure means no "feels like" text, no rain chance no rain row, no direction the speed alone.
- *
- * @param {?object} reading {@link comfortReading}'s result
- * @returns {Array<{key: string, icon: string, strong: string, rest: string}>}
- */
-export function comfortRows(reading) {
-  if (!reading) return [];
-  const feels = formatTemperature(reading.apparentTemperatureCelsius);
-  const rows = [{
-    key: 'temperature', icon: 'temperature',
-    strong: formatTemperature(reading.temperatureCelsius),
-    rest: feels ? ` · feels like ${feels}` : '',
-  }];
-  const wind = formatWind(reading.windSpeedMs, null);
-  if (wind) {
-    const compass = formatCompass(reading.windDirectionDegrees);
-    rows.push({ key: 'wind', icon: 'wind', strong: wind, rest: compass ? ` ${compass}` : '' });
-  }
-  if (reading.rainProbabilityPercent != null) {
-    rows.push({ key: 'rain', icon: 'rain', strong: `${reading.rainProbabilityPercent}%`, rest: ' rain chance' });
-  }
-  const mm = reading.precipitationMm ?? 0;
-  if (mm > 0) rows.push({ key: 'precip', icon: 'precip', strong: `${mm.toFixed(1)} mm`, rest: ' precip' });
-  return rows;
 }
 
 /**

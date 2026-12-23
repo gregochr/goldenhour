@@ -588,7 +588,7 @@ describe('App — the banner block and the pane elements it hands the shell (she
 
     expect(Object.keys(paneProps).sort()).toEqual([
       'autoEventType', 'briefingScores', 'dates', 'emptyPastDays', 'findOpen', 'findPick', 'handoff', 'homeCoords',
-      'loadedPastDays', 'locations', 'mapTideMode', 'olderDayLoading', 'onLoadOlderDay', 'onOpenLocationSheet',
+      'loadedPastDays', 'locations', 'mapTideMode', 'olderDayLoading', 'onLoadOlderDay',
       'onOpenSettings', 'onSelectDate', 'saveTideMode', 'seasonalFeatures', 'selectedDate',
     ]);
   });
@@ -654,7 +654,7 @@ describe('App — the banner block and the pane elements it hands the shell (she
     const [banners, ...rest] = screen.getByTestId('app-banner-block').children;
 
     expect(rest).toEqual([]);
-    expect(banners.className).toBe('wf-banners max-w-4xl mx-auto px-4 mt-4');
+    expect(banners.className).toBe('wf-banners max-w-[calc(1080px+2rem)] mx-auto px-4 mt-4');
     expect(banners.children[0]).toBe(screen.getByTestId('aurora-banner'));
     expect(banners.children[1].className).toBe('mt-2');
     expect(banners.children).toHaveLength(2);
