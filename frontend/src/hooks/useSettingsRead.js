@@ -59,7 +59,7 @@ export default function useSettingsRead({
   ]);
 
   useEffect(() => {
-    (async () => {
+    void (async () => {
       await fetchSettings();
     })();
   }, [fetchSettings]);
