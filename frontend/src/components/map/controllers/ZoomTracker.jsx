@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { useMapEvents } from 'react-leaflet';
 
@@ -24,9 +24,12 @@ import { useMapEvents } from 'react-leaflet';
  *
  * <p>`useMapEvents` returns the map instance (the same contract as `useMap()`), so no second hook
  * is needed to read the truth once, on mount.
+ *
+ * <p>⚠️ The handlers must keep one identity (see `BoundsTracker`): a resubscribe loses a refit's `zoomend`.
  */
 export default function ZoomTracker({ onZoom }) {
-  const map = useMapEvents({ zoomend: (e) => onZoom(e.target.getZoom()) });
+  const handlers = useMemo(() => ({ zoomend: (e) => onZoom(e.target.getZoom()) }), [onZoom]);
+  const map = useMapEvents(handlers);
   useEffect(() => {
     // Guarded the same way `MapSizeSync` (`controllers/MapSizeSync.jsx`) guards `invalidateSize` — several test harnesses
     // across this file stub `useMapEvents`/`useMap` returning `null` (they exercise a `zoomend`

@@ -24,8 +24,6 @@ describe('RegisterConsents', () => {
 
     expect(props.setTermsAccepted).toHaveBeenCalledWith(true);
     expect(props.setMarketingOptIn).toHaveBeenCalledWith(true);
-    expect(screen.getByRole('link', { name: 'Terms & Conditions' })).toHaveAttribute('target', '_blank');
-    expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
   it('shows the ticks as ticked', () => {
@@ -47,5 +45,24 @@ describe('RegisterConsents', () => {
       expect(tick).toHaveAttribute('aria-disabled', 'true');
       expect(tick).toBeEnabled();
     });
+  });
+
+  it.each([
+    ['Terms & Conditions', 'https://photocast.online/terms.html'],
+    ['Privacy Policy', 'https://photocast.online/privacy.html'],
+  ])('sends %s to its own page, in a new tab that cannot reach back', (name, href) => {
+    draw();
+
+    const link = screen.getByRole('link', { name });
+    expect(link).toHaveAttribute('href', href);
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('names each tick with its whole sentence, no two words run together', () => {
+    draw();
+
+    expect(terms()).toHaveAccessibleName('I agree to the Terms & Conditions and Privacy Policy');
+    expect(marketing()).toHaveAccessibleName('Send me occasional emails about new features and photography tips');
   });
 });
