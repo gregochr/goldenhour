@@ -6,7 +6,7 @@ import PropTypes from 'prop-types';
 import TopicIcon from './TopicIcon.jsx';
 import useForecastDetail from '../../hooks/useForecastDetail.js';
 import {
-  comfortRows, detailBadges, generatedFooter,
+  comfortReading, comfortRows, detailBadges, generatedFooter,
 } from '../../utils/forecastDetailFacts.js';
 import {
   ThermometerIcon, WindIcon, RainIcon, DropletIcon,
@@ -29,7 +29,9 @@ const COMFORT_ICONS = {
  * <p>Mounted by the sheet ONLY for an expanded row, so the lazy detail fetch
  * ({@code useForecastDetail}, memoised in `forecastApi`) happens on the reader opening a window,
  * never six times for a sheet that opens with one row showing. The badges wait on that fetch and
- * say so with a skeleton; the comfort rows and the footer read the slim row and appear at once. A
+ * say so with a skeleton; the comfort rows and the footer need no fetch and appear at once. The comfort rows read the
+ * briefing slot's weather when it has a temperature and a wind speed, else the slim row's ({@code comfortReading}:
+ * one set or the other, never a mix). A
  * failed fetch costs the badges quietly — the rest stands. Nothing here is computed: every figure is
  * a served field (see `utils/forecastDetailFacts.js`), and the block renders NOTHING for a window
  * with none of them, so a location with no detail to show draws the sheet it always drew.
@@ -43,16 +45,18 @@ const COMFORT_ICONS = {
  * @param {boolean} props.isPro true for PRO and ADMIN readers
  * @param {boolean} [props.triageSuperseded] true when a live rating outranks this row's triage
  *   verdict, which suppresses the footer's "not evaluated by Claude" clause
+ * @param {?object} [props.slot] the {@code buildSlotIndex} entry for this place and window
  */
 export default function LocationSheetFacts({
-  forecast, eventType, isPro, triageSuperseded = false,
+  forecast, eventType, isPro, triageSuperseded = false, slot = null,
 }) {
   const { detail, detailLoading } = useForecastDetail(forecast);
   if (!forecast) return null;
 
   const badges = detailBadges(detail, { eventType, isPro });
-  const comfort = comfortRows(forecast);
-  const footer = generatedFooter(forecast, detail, triageSuperseded, isPro);
+  const reading = comfortReading(forecast, slot);
+  const comfort = comfortRows(reading);
+  const footer = generatedFooter(forecast, detail, triageSuperseded, isPro, reading?.source === 'slot');
   if (!detailLoading && badges.length === 0 && comfort.length === 0 && !footer) return null;
 
   return (
@@ -117,4 +121,5 @@ LocationSheetFacts.propTypes = {
   eventType: PropTypes.string.isRequired,
   isPro: PropTypes.bool.isRequired,
   triageSuperseded: PropTypes.bool,
+  slot: PropTypes.object,
 };

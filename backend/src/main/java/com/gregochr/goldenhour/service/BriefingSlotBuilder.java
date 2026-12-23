@@ -309,7 +309,8 @@ public class BriefingSlotBuilder {
         BriefingSlot.WeatherConditions weather = new BriefingSlot.WeatherConditions(
                 s.lowCloud(), s.precip(), s.visibility(), s.humidity(), s.temp(), s.apparentTemp(),
                 s.weatherCode(), s.windSpeed(), s.midCloud(), s.highCloud(), horizon.sunLow(),
-                horizon.sunMid(), horizon.sunHigh(), horizon.antiSunMid(), horizon.antiSunHigh());
+                horizon.sunMid(), horizon.sunHigh(), horizon.antiSunMid(), horizon.antiSunHigh(),
+                s.windDirection(), s.precipProbability());
 
         return new BriefingSlot(loc.getId(), loc.getName(), solarTime, judgement.verdict(),
                 weather, tideResult.toTideInfo(), flags);
@@ -334,7 +335,8 @@ public class BriefingSlotBuilder {
 
         BriefingSlot.WeatherConditions weather = new BriefingSlot.WeatherConditions(
                 s.lowCloud(), s.precip(), s.visibility(), s.humidity(), s.temp(), s.apparentTemp(),
-                s.weatherCode(), s.windSpeed(), s.midCloud(), s.highCloud());
+                s.weatherCode(), s.windSpeed(), s.midCloud(), s.highCloud(), null, null, null, null, null,
+                s.windDirection(), s.precipProbability());
 
         return BriefingSlot.canopySlot(loc.getId(), loc.getName(), solarTime, verdict, weather,
                 flags);
@@ -353,10 +355,12 @@ public class BriefingSlotBuilder {
      * @param apparentTemp apparent temperature, or null when missing
      * @param weatherCode  WMO weather code, or null when missing
      * @param windSpeed    wind speed, scaled to two places
+     * @param windDirection wind direction in degrees, or null when missing
+     * @param precipProbability chance of precipitation (%), or null when missing
      */
     record HourSample(int lowCloud, int midCloud, int highCloud, BigDecimal precip,
             int visibility, int humidity, Double temp, Double apparentTemp, Integer weatherCode,
-            BigDecimal windSpeed) {
+            BigDecimal windSpeed, Integer windDirection, Integer precipProbability) {
 
         /**
          * Reads the sample at an hourly index; the optional layers fall back as documented on the
@@ -379,8 +383,10 @@ public class BriefingSlotBuilder {
             Integer weatherCode = valueAt(h.getWeatherCode(), idx, null);
             BigDecimal windSpeed = BigDecimal.valueOf(h.getWindSpeed10m().get(idx))
                     .setScale(DECIMAL_SCALE, RoundingMode.HALF_UP);
+            Integer windDirection = valueAt(h.getWindDirection10m(), idx, null);
+            Integer precipProbability = valueAt(h.getPrecipitationProbability(), idx, null);
             return new HourSample(lowCloud, midCloud, highCloud, precip, visibility, humidity,
-                    temp, apparentTemp, weatherCode, windSpeed);
+                    temp, apparentTemp, weatherCode, windSpeed, windDirection, precipProbability);
         }
 
         private static <T> T valueAt(List<T> values, int idx, T fallback) {

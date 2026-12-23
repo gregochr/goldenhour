@@ -101,7 +101,9 @@ const SLOTS = buildSlotIndex(DAYS);
 /** What a slot with no weather indexes as: every figure null, so the place panel never draws a 0 bar. */
 const NO_WEATHER = {
   sky: null, lowCloudPercent: null, midCloudPercent: null, highCloudPercent: null,
-  precipitationMm: null, temperatureCelsius: null, windSpeedMs: null,
+  precipitationMm: null, precipitationProbabilityPercent: null,
+  temperatureCelsius: null, apparentTemperatureCelsius: null,
+  windSpeedMs: null, windDirectionDegrees: null,
 };
 
 const build = (overrides = {}) => buildLocationSheet(SPOT, WINDOWS, {
@@ -135,6 +137,23 @@ describe('buildSlotIndex', () => {
       temperatureCelsius: 2.5, windSpeedMs: 3.1,
     });
     expect(lookupForWindow(idx, 8, 'Seahouses', '2026-08-14', 'SUNRISE')).toMatchObject(NO_WEATHER);
+  });
+
+  it('carries the feels-like, wind direction and rain chance the four-day sheet prints', () => {
+    const idx = buildSlotIndex([{
+      date: '2026-08-14',
+      eventSummaries: [{
+        targetType: 'SUNSET',
+        regions: [],
+        unregioned: [{
+          locationId: 7, locationName: 'Bamburgh', solarEventTime: '2026-08-14T19:41:00',
+          apparentTemperatureCelsius: 11.6, windDirectionDegrees: 0, precipitationProbabilityPercent: 0,
+        }],
+      }],
+    }]);
+    expect(lookupForWindow(idx, 7, 'Bamburgh', '2026-08-14', 'SUNSET')).toMatchObject({
+      apparentTemperatureCelsius: 11.6, windDirectionDegrees: 0, precipitationProbabilityPercent: 0,
+    });
   });
 
   it('carries each slot\'s own event time and its REGION\'s confidence', () => {
