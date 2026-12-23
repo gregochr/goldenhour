@@ -7,11 +7,16 @@ import { areaMapWindow } from '../utils/areaFind.js';
 /** Find and every other door from This week onto the map. */
 export default function useShellMapActions(input) {
   const {
-    showOnMap, HOME_AND_PLACE, operationsShown, searchSeed, setSearchSeed, stackedOverLayer, guideModal,
-    setLensPopover, shellRef, mapOpen, onFindOpenChange, sheetSpot, sheetKey, areaSheet, heatStripCards,
-    forecastDates, overtake, onFindOnMap, sheetFromFindRef, areaFromFindRef, openSheetLayer, setOrigin, setAreaSheet,
-    heatSpots, openMap, todayStr, areaFind,
+    doors, HOME_AND_PLACE, operationsShown, layers, stackedOverLayer, guideModal, shellRef, view, p, data, overtake,
+    sheetFromFindRef, areaFromFindRef, areaFind,
   } = input;
+  const { showOnMap, openMap } = doors;
+  const {
+    searchSeed, setSearchSeed, setLensPopover, sheetSpot, sheetKey, areaSheet, openSheetLayer, setAreaSheet,
+  } = layers;
+  const { mapOpen } = view;
+  const { onFindOpenChange, forecastDates, onFindOnMap } = p;
+  const { heatStripCards, setOrigin, heatSpots, todayStr } = data;
   /**
    * A window opened on the Map (G2a, glance-to-map-plan.md): a Glance card, a lane's tap-through and a warning lane
    * all land here. The window selects on the Map through the one {@code kind: 'event'} door ({@link showOnMap}, which

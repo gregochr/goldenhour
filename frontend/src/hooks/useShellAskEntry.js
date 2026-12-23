@@ -10,10 +10,12 @@ import { ASK_VIEW, ASK_FIELD_WIDTH } from '../utils/shellTables.js';
 /** Which Ask doors are offered, and the sheet, dock and upsell that hang off them. */
 export default function useShellAskEntry(input) {
   const {
-    ask, askSurface, operationsShown, mapOpen, askSheetOpen, setAskSheetOpen, shellRef, guide, setMapRoute,
-    menuBtnRef, modalOpenOverLayer, settingsOpen, contentDisabled, askUpsellFor, setAskUpsellFor, askUpsellRootRef,
-    askTriggerRef, screenFocusNode,
+    ask, askSurface, operationsShown, view, layers, shellRef, guide, modalOpenOverLayer, p, askUpsellRootRef,
+    askTriggerRef,
   } = input;
+  const { mapOpen, setMapRoute, screenFocusNode } = view;
+  const { askSheetOpen, setAskSheetOpen, menuBtnRef, askUpsellFor, setAskUpsellFor } = layers;
+  const { settingsOpen, contentDisabled } = p;
 
   /**
    * Ask PhotoCast's entry and sheet (plan §2.6, F1b).

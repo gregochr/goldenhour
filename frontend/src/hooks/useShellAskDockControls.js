@@ -6,10 +6,13 @@ import { startAskTypeahead } from '../utils/askTypeahead.js';
 /** The Ask surfaces' postcode route, highlighted pick and dock controls. */
 export default function useShellAskDockControls(input) {
   const {
-    closeShellLayers, onSetPostcode, onOpenSettings, askRestoreFallback, askOpenInPlan, ask, operationsShown,
-    mapOpen, askSheetShown, askLocked, shellRef, guideDockShown, guide, setAskDockOpen, askDockShown, askPlaceSlot,
-    askDockInputRef,
+    layers, p, restore, askOpenInPlan, ask, operationsShown, view, entry, shellRef, guide, askDockInputRef,
   } = input;
+  const { closeShellLayers } = layers;
+  const { onSetPostcode, onOpenSettings } = p;
+  const { askRestoreFallback } = restore;
+  const { mapOpen } = view;
+  const { askSheetShown, askLocked, guideDockShown, setAskDockOpen, askDockShown, askPlaceSlot } = entry;
   /**
    * The postcode nudge inside "Plan this": the tick line's own route (close what is open, then
    * settings on the postcode field), with the Ask return address as its restore target.

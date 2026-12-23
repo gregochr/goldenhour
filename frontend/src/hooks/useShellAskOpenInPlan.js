@@ -4,10 +4,11 @@ import { warmStackedChunks } from '../components/shell/shellChunks.js';
 
 /** A pick's "Open in Plan". */
 export default function useShellAskOpenInPlan(input) {
-  const {
-    askSheetShown, shellRef, askOpenerRef, askDockShown, askSheetReturnRef, mapOpen, closeMap, closeShellLayers,
-    setSheetSpot, setSheetWindowKey,
-  } = input;
+  const { entry, shellRef, askOpenerRef, askSheetReturnRef, view, doors, layers } = input;
+  const { askSheetShown, askDockShown } = entry;
+  const { mapOpen } = view;
+  const { closeMap } = doors;
+  const { closeShellLayers, setSheetSpot, setSheetWindowKey } = layers;
   /**
    * "Open in Plan ›" on a pick's "Plan this" view (F5, plan §2.8): the Plan tab, the pick's own location
    * sheet, opened AT the pick's window.

@@ -3,10 +3,10 @@ import { formatMapRoute } from '../utils/mapRoute.js';
 
 /** The shell's Back layers, at their slot and in their order. */
 export default function useShellBackLayers(input) {
-  const {
-    sheetCard, openSheetLayer, sheetSpot, areaSheet, setAreaSheet, mapOpen, mapRoute, mapView, closeMap, searchSeed,
-    setSearchSeed,
-  } = input;
+  const { sheetCard, layers, view, doors } = input;
+  const { openSheetLayer, sheetSpot, areaSheet, setAreaSheet, searchSeed, setSearchSeed } = layers;
+  const { mapOpen, mapRoute, mapView } = view;
+  const { closeMap } = doors;
   // Back closes the Plan dialogs (back-closes-dialogs-plan.md, PR 2b). Each registers from the shell's DERIVED open
   // state, outside every `Suspense`, never from the lazy dialog's mount: a cold chunk neither delays the entry nor
   // turns a swap into a pop and a push, and a card that leaves `windowCards` on a data refresh unregisters (the engine

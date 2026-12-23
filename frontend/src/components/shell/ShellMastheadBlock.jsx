@@ -5,12 +5,20 @@ import ShellMastLight from './ShellMastLight.jsx';
 import ShellMastMenu from './ShellMastMenu.jsx';
 
 /** The masthead with its light row and menu. */
-export default function ShellMastheadBlock({
-    isMobile, findOffered, openFind, searchSeed, stackedOverLayer, healthDot, healthPill, mapOpen, askFields, light,
-    awayLight, homePlace, lightPopOpen, lightShown, setLensPopover, setLightPopOpen, closeShellLayers, onSetPostcode,
-    onOpenSettings, menuBtnRef, mastMenuOpen, setMastMenuOpen, healthStatusLine, onSignOut, setOrigin,
-    guideScreenPage, toggleGuide, guide, guideDockShown, onOpenOperations, operationsPane,
-  }) {
+export default function ShellMastheadBlock({ isMobile, map, layers, stackedOverLayer, p, view, askUi, data, lightShown, entry, guide }) {
+  const { findOffered, openFind } = map;
+  const {
+    searchSeed, lightPopOpen, setLensPopover, setLightPopOpen, closeShellLayers, menuBtnRef, mastMenuOpen,
+    setMastMenuOpen,
+  } = layers;
+  const {
+    healthDot, healthPill, light, onSetPostcode, onOpenSettings, healthStatusLine, onSignOut, onOpenOperations,
+    operationsPane,
+  } = p;
+  const { mapOpen } = view;
+  const { askFields } = askUi;
+  const { awayLight, homePlace, setOrigin } = data;
+  const { guideScreenPage, toggleGuide, guideDockShown } = entry;
   return (
     <>
       <ShellMasthead
@@ -49,34 +57,14 @@ export default function ShellMastheadBlock({
 
 ShellMastheadBlock.propTypes = {
   isMobile: PropTypes.any,
-  findOffered: PropTypes.any,
-  openFind: PropTypes.any,
-  searchSeed: PropTypes.any,
+  map: PropTypes.any,
+  layers: PropTypes.any,
   stackedOverLayer: PropTypes.any,
-  healthDot: PropTypes.any,
-  healthPill: PropTypes.any,
-  mapOpen: PropTypes.any,
-  askFields: PropTypes.any,
-  light: PropTypes.any,
-  awayLight: PropTypes.any,
-  homePlace: PropTypes.any,
-  lightPopOpen: PropTypes.any,
+  p: PropTypes.any,
+  view: PropTypes.any,
+  askUi: PropTypes.any,
+  data: PropTypes.any,
   lightShown: PropTypes.any,
-  setLensPopover: PropTypes.any,
-  setLightPopOpen: PropTypes.any,
-  closeShellLayers: PropTypes.any,
-  onSetPostcode: PropTypes.any,
-  onOpenSettings: PropTypes.any,
-  menuBtnRef: PropTypes.any,
-  mastMenuOpen: PropTypes.any,
-  setMastMenuOpen: PropTypes.any,
-  healthStatusLine: PropTypes.any,
-  onSignOut: PropTypes.any,
-  setOrigin: PropTypes.any,
-  guideScreenPage: PropTypes.any,
-  toggleGuide: PropTypes.any,
+  entry: PropTypes.any,
   guide: PropTypes.any,
-  guideDockShown: PropTypes.any,
-  onOpenOperations: PropTypes.any,
-  operationsPane: PropTypes.any,
 };

@@ -5,11 +5,15 @@ import ShellAskBar, { ShellAskBarUpsell } from './ShellAskBar.jsx';
 import ShellAskSheet from './ShellAskSheet.jsx';
 
 /** Ask's docks, bar and sheet. */
-export default function ShellAskSurfaces({
-    askDockShown, guideDockShown, askSurface, askDialogOpen, mapOpen, askDockInputRef, closeAskDock, screenFocusNode,
-    dockQuiet, askContent, askEntry, askDoor, askSheetShown, openAskSheet, askUpsellOpen, askEntryKind,
-    askSheetLoaded, closeAskSheet, askRestoreFallback,
-  }) {
+export default function ShellAskSurfaces({ entry, askSurface, view, askDockInputRef, controls, askUi, restore }) {
+  const {
+    askDockShown, guideDockShown, askDialogOpen, dockQuiet, askEntry, askSheetShown, openAskSheet, askUpsellOpen,
+    askEntryKind, askSheetLoaded, closeAskSheet,
+  } = entry;
+  const { mapOpen, screenFocusNode } = view;
+  const { closeAskDock } = controls;
+  const { askContent, askDoor } = askUi;
+  const { askRestoreFallback } = restore;
   return (
     <>
 
@@ -52,23 +56,11 @@ export default function ShellAskSurfaces({
 }
 
 ShellAskSurfaces.propTypes = {
-  askDockShown: PropTypes.any,
-  guideDockShown: PropTypes.any,
+  entry: PropTypes.any,
   askSurface: PropTypes.any,
-  askDialogOpen: PropTypes.any,
-  mapOpen: PropTypes.any,
+  view: PropTypes.any,
   askDockInputRef: PropTypes.any,
-  closeAskDock: PropTypes.any,
-  screenFocusNode: PropTypes.any,
-  dockQuiet: PropTypes.any,
-  askContent: PropTypes.any,
-  askEntry: PropTypes.any,
-  askDoor: PropTypes.any,
-  askSheetShown: PropTypes.any,
-  openAskSheet: PropTypes.any,
-  askUpsellOpen: PropTypes.any,
-  askEntryKind: PropTypes.any,
-  askSheetLoaded: PropTypes.any,
-  closeAskSheet: PropTypes.any,
-  askRestoreFallback: PropTypes.any,
+  controls: PropTypes.any,
+  askUi: PropTypes.any,
+  restore: PropTypes.any,
 };

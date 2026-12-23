@@ -207,35 +207,27 @@ const SHELL_DEFAULTS = {
  *        ⌂ does, which is why `WindowFirstMapPane` and `MapView` take the prop bare.
  */
 export default function WindowFirstShell(props) {
+  const p = withDefaults(props, SHELL_DEFAULTS);
   const {
-    onOpenSettings, onSignOut, contentDisabled, onEvaluationScoresChange, onSeasonalFeaturesChange, locations,
-    mapPane, operationsPane, operationsOpen, onOpenOperations, onCloseOperations, healthPill, healthDot,
-    healthStatusLine, light, onSetPostcode, homeCoords, onScreenChange, locationSheetHandoff, mapHandoff,
-    onOpenMapTab, settingsOpen, forecastDates, registerCloseDialogs, onFindOnMap, onFindOpenChange, registerOpenMap,
-    loadMapRoute, onLoadMapRouteHandled, placesHintDue, onDismissPlacesHint, onSettlePlacesHint,
-  } = withDefaults(props, SHELL_DEFAULTS);
+    contentDisabled, onEvaluationScoresChange, onSeasonalFeaturesChange, locations, mapPane, operationsPane,
+    operationsOpen, onCloseOperations, onScreenChange, locationSheetHandoff, mapHandoff, onOpenMapTab, forecastDates,
+    registerOpenMap, loadMapRoute, onLoadMapRouteHandled,
+  } = p;
+  const data = useWindowFirstBriefing();
   const {
-    heatStripCards, heatPointSets, heatUnratedSets, heatStoodSets, heatGroundSets,
-    heatSpots, reachById,
-    windowCards, paneItems, loading, briefing, evaluationScores, scoresLoaded, awayLight,
-    scoreRows, todayStr, reachLens, ratingLens, homePlace,
-    origin, setOrigin, regions, effectiveReachById, reachMeasured,
-    comingUpLastSeenDate, setComingUpLastSeenAt, isPro, scoresLocked, picksLocked,
-    allowedLocationIds,
-  } = useWindowFirstBriefing();
+    heatSpots, reachById, windowCards, loading, briefing, evaluationScores, scoreRows, todayStr, reachLens,
+    ratingLens, origin, regions, reachMeasured, comingUpLastSeenDate, setComingUpLastSeenAt, allowedLocationIds,
+  } = data;
   const { openSubRegions } = useSubRegionStatus();
-  const {
-    picksFacts, outlierKeys, planScopeNames, planWindowKeys, safety,
-  } = useShellDerivations({
+  const derived = useShellDerivations({
     allowedLocationIds, heatSpots, briefing, reachById, origin, windowCards,
   });
+  const { outlierKeys, planWindowKeys } = derived;
   const pendingSlow = usePendingSlow(loading);
+  const layers = useShellLayerState();
   const {
-    searchSeed, areaSheet, closeShellLayers, sheetKey, sheetScope, menuBtnRef, setSheetSpot, setSheetWindowKey,
-    sheetSpot, openSheetLayer, setAreaSheet, setSearchSeed, askSheetOpen, setAskSheetOpen, askUpsellFor,
-    setAskUpsellFor, setLensPopover, lightPopOpen, setLightPopOpen, lensPopover, mastMenuOpen, setMastMenuOpen,
-    sheetWindowKey,
-  } = useShellLayerState();
+    searchSeed, areaSheet, closeShellLayers, setSheetSpot, setSheetWindowKey, sheetSpot, setLensPopover, lensPopover,
+  } = layers;
   // The area directory and the reader's outlook, fetched lazily: nothing is requested until Find first opens.
   const areaFind = useAreaFind(searchSeed != null || areaSheet != null);
   // The masthead's ☰ menu (one-screen-plan.md D9, D14), at every width: whether it is open, and its button, which is
@@ -262,10 +254,11 @@ export default function WindowFirstShell(props) {
   const operationsShown = operationsOpen && operationsPane != null;
   // The map view's state, its refs, the render-phase release, the two map layout effects and the screen's focus targets
   // (shell-app-split-plan.md W7a). Called where the state block sat, so the release is still the first adjustment.
+  const view = useMapViewState({ hasMapPane, operationsShown });
   const {
-    mapView, setMapView, mapMounted, mapRoute, setMapRoute, mapNote, setMapNote, mapOpen, mapOpenRef, mapFromRef,
-    mapFocusReturnRef, mapTitleRef, screenHeadingNode, screenFocusNode,
-  } = useMapViewState({ hasMapPane, operationsShown });
+    setMapView, mapMounted, setMapRoute, setMapNote, mapOpen, mapOpenRef, mapFromRef, mapFocusReturnRef, mapTitleRef,
+    screenHeadingNode,
+  } = view;
   /**
    * The shell→App channel for the guide and the aurora door: {@code 'operations'} while Operations is open,
    * {@code 'map'} while the map view is, otherwise {@code 'plan'}. Fired on mount too, so `App` learns the opening
@@ -276,15 +269,9 @@ export default function WindowFirstShell(props) {
   // The Further ahead feed and the screen's state around it (shell-app-split-plan.md W4a). `useFavourites` stays here
   // because the sheets read it too; the feed hook takes it for the "watching" count.
   const favouritesState = useFavourites();
-  const {
-    comingUp, comingUpEntryIds, comingUpBadge, watchingCount, furtherAheadJumpLabel,
-    graduatedIds, setGraduatedIds, markSeen, handleFurtherAheadSeen,
-  } = useFurtherAheadFeed({ todayStr, comingUpLastSeenDate, setComingUpLastSeenAt, favouritesState });
-  const {
-    comingUpFocus, requestFurtherAheadFocus, handleComingUpFocusHandled, scrollToThisWeek, openQuietDays,
-    toggleQuietDay,
-  } = useFurtherAheadShellState();
-  const { openFurtherAhead, goToPlan } = useShellScreenJumps({ closeShellLayers, scrollToThisWeek, requestFurtherAheadFocus });
+  const feed = useFurtherAheadFeed({ todayStr, comingUpLastSeenDate, setComingUpLastSeenAt, favouritesState });
+  const ahead = useFurtherAheadShellState();
+  const { openFurtherAhead, goToPlan } = useShellScreenJumps({ layers, ahead });
   /**
    * The arm's root, and the element that hosts `--wf-lens-reserve` and `--wf-lens-h`.
    *
@@ -295,23 +282,19 @@ export default function WindowFirstShell(props) {
    * `ResizeObserver` callback for properties that affect no layout of their own.
    */
   const shellRef = useRef(null);
-  const {
-    lensSentinelRef, lensStuck, weekNode, setWeekNode,
-  } = useShellLens();
-  const { sheetCard, sheetCardShown } = useShellSheetCard({ sheetKey, windowCards, sheetScope });
-  useShellCloseEdges({ settingsOpen, closeShellLayers, operationsShown });
+  const lens = useShellLens();
+  const { lensSentinelRef, lensStuck, weekNode } = lens;
+  const { sheetCard, sheetCardShown } = useShellSheetCard({ layers, data });
+  useShellCloseEdges({ p, layers, operationsShown });
   // The map view's doors: `openMap` and its body, `closeMap`, the animated close, `showOnMap` and the registration with
   // `App` (shell-app-split-plan.md W7b). Called at `resolveFrom`'s old slot; its register runs ahead of the `mapFromRef` copy, the `closeOwnDialogs` refresh and
   // `registerCloseDialogs` (independent refs, read only from click handlers), and after its own refresh.
-  const {
-    openMap, closeMap, closeMapAnimated, showOnMap,
-  } = useMapDoors({
+  const doors = useMapDoors({
     hasMapPane, mapOpen, mapOpenRef, mapFromRef, mapFocusReturnRef, mapTitleRef, setMapView, setMapRoute, setMapNote,
     locations, outlierKeys, ratingLens, reachLens, onOpenMapTab, closeShellLayers, registerOpenMap,
   });
-  useShellCloseRegistration({
-    mapView, mapFromRef, operationsShown, menuBtnRef, screenHeadingNode, closeShellLayers, registerCloseDialogs,
-  });
+  const { openMap, closeMap } = doors;
+  useShellCloseRegistration({ view, operationsShown, layers, p });
 
   // Declared before the handoff effect that sets them (`react-hooks/immutability`).
   // True while the location sheet up was opened from Ask's SHEET (set by `askOpenInPlan`).
@@ -341,16 +324,10 @@ export default function WindowFirstShell(props) {
   // does not come back. Fighting the linter for a state the clock cannot produce is the wrong trade.
   // (An admin's rewind — `utils/rewind.js` — is the one thing that moves the clock backwards, and
   // it remounts the whole app rather than relying on this: see `RewindGate` in `App.jsx`.)
-  const {
-    typesByName, sheetGlossIndex, sheetLocation, slotIndex, sheetTideAlignmentIndex, sheetEclipseIndex,
-    detailScoreIndex, sheetPlanFrom,
-  } = useLocationSheetIndexes({
+  const sheet = useLocationSheetIndexes({
     locations, sheetSpot, briefing, searchSeed, areaSheet, favouritesState, scoreRows, regions, origin,
   });
-  useShellBackLayers({
-    sheetCard, openSheetLayer, sheetSpot, areaSheet, setAreaSheet, mapOpen, mapRoute, mapView, closeMap, searchSeed,
-    setSearchSeed,
-  });
+  useShellBackLayers({ sheetCard, layers, view, doors });
 
   useLiftToApp({
     evaluationScores, onEvaluationScoresChange, seasonalFeatures: briefing?.seasonalFeatures, onSeasonalFeaturesChange,
@@ -374,43 +351,28 @@ export default function WindowFirstShell(props) {
    * disables Ask's entry points while one stands.
    */
   const modalOpenOverLayer = stackedOverLayer || searchSeed != null || guideModal;
-  const {
-    askSheetShown, closeAskSheet, askUpsellOpen, askEntryKind, askDockShown, askLocked, guideDockShown,
-    setAskDockOpen, askPlaceSlot, askDockEntry, askKeyRefused, askBlocked, askViewSpec, askEntry, askFieldWidth,
-    openAskSheet, dockedRow, guideScreenPage, toggleGuide, handleMapRoute, dockEdge, askDialogOpen, dockQuiet,
-    askSheetLoaded,
-  } = useShellAskEntry({
-    ask, askSurface, operationsShown, mapOpen, askSheetOpen, setAskSheetOpen, shellRef, guide, setMapRoute,
-    menuBtnRef, modalOpenOverLayer, settingsOpen, contentDisabled, askUpsellFor, setAskUpsellFor, askUpsellRootRef,
-    askTriggerRef, screenFocusNode,
+  const entry = useShellAskEntry({
+    ask, askSurface, operationsShown, view, layers, shellRef, guide, modalOpenOverLayer, p, askUpsellRootRef,
+    askTriggerRef,
   });
+  const { askSheetShown, closeAskSheet, askPlaceSlot, askDockEntry, askKeyRefused, askEntry, dockedRow } = entry;
   // Back closes the sheet like the ✕ (the conversation is kept). Registered here, from the open INTENT and outside
   // the lazy `Suspense`, so a cold chunk neither delays the entry nor turns a swap into a pop and a push.
   useBackLayer({ open: askSheetShown, onBack: closeAskSheet });
-  const { mapListDoor } = useShellMapList({
-    askSheetShown, stackedOverLayer, searchSeed, guideModal, settingsOpen, shellRef, windowCards, openSheetLayer,
+  const { mapListDoor } = useShellMapList({ entry, stackedOverLayer, layers, guideModal, p, shellRef, data });
+  const { askPickActions } = useShellAskPicks({ ask, view, entry, doors, p });
+  const restore = useShellAskRestore({
+    askTriggerRef, view, layers, entry, shellRef, askSheetReturnRef, sheetFromFindRef, sheetTabReturnRef,
+    areaFromFindRef,
   });
-  const { askPickActions } = useShellAskPicks({ ask, mapOpen, closeAskSheet, openMap, mapPane, askSheetShown });
-  const {
-    askRestoreFallback, onAskTriggerKeyDown, toggleAskUpsell, closeAskUpsell, isForeignDialogOpen, areaSheetFallback,
-    askSheetFallback,
-  } = useShellAskRestore({
-    askTriggerRef, screenFocusNode, setAskUpsellFor, askUpsellOpen, shellRef, askEntryKind, askSheetReturnRef,
-    sheetFromFindRef, sheetTabReturnRef, areaFromFindRef,
-  });
-  const { askOpenInPlan } = useShellAskOpenInPlan({
-    askSheetShown, shellRef, askOpenerRef, askDockShown, askSheetReturnRef, mapOpen, closeMap, closeShellLayers,
-    setSheetSpot, setSheetWindowKey,
-  });
+  const { askOpenInPlan } = useShellAskOpenInPlan({ entry, shellRef, askOpenerRef, askSheetReturnRef, view, doors, layers });
   useShellSheetReturn({
-    areaSheet, areaFromFindRef, sheetSpot, askSheetReturnRef, sheetTabReturnRef, sheetFromFindRef, askOpenerRef,
-    screenHeadingNode, screenFocusNode,
+    layers, areaFromFindRef, askSheetReturnRef, sheetTabReturnRef, sheetFromFindRef, askOpenerRef, view,
   });
-  const { openAskDock, askPlanActions, askHighlight, closeAskDock } = useShellAskDockControls({
-    closeShellLayers, onSetPostcode, onOpenSettings, askRestoreFallback, askOpenInPlan, ask, operationsShown,
-    mapOpen, askSheetShown, askLocked, shellRef, guideDockShown, guide, setAskDockOpen, askDockShown, askPlaceSlot,
-    askDockInputRef,
+  const controls = useShellAskDockControls({
+    layers, p, restore, askOpenInPlan, ask, operationsShown, view, entry, shellRef, guide, askDockInputRef,
   });
+  const { openAskDock } = controls;
   // The page behind the sheet, dead while it is open. Here, between the layout effects either side of it.
   useAppInertWhile(askSheetShown, shellRef);
   const dimmed = contentDisabled ? ' opacity-50 pointer-events-none' : '';
@@ -424,34 +386,26 @@ export default function WindowFirstShell(props) {
     loadMapRoute, hasMapPane, loading, forecastDates, todayStr, planWindowKeys, locations, openMap,
     onLoadMapRouteHandled,
   });
-  const {
-    findOffered, openFind, openYourPlace, weekBest, openWeekBest, openWindowOnMap, mapFindWindows, pickFindRegion,
-    pickFindWindow, pickFindLocation, pickFindArea, showAreaOnMap,
-  } = useShellMapActions({
-    showOnMap, HOME_AND_PLACE, operationsShown, searchSeed, setSearchSeed, stackedOverLayer, guideModal,
-    setLensPopover, shellRef, mapOpen, onFindOpenChange, sheetSpot, sheetKey, areaSheet, heatStripCards,
-    forecastDates, overtake, onFindOnMap, sheetFromFindRef, areaFromFindRef, openSheetLayer, setOrigin, setAreaSheet,
-    heatSpots, openMap, todayStr, areaFind,
+  const map = useShellMapActions({
+    doors, HOME_AND_PLACE, operationsShown, layers, stackedOverLayer, guideModal, shellRef, view, p, data, overtake,
+    sheetFromFindRef, areaFromFindRef, areaFind,
   });
   // `/` opens or focuses the dock. Here, after Find's key listener and `openAskDock`.
   useAskSlashKey({
     askDockEntry, askKeyRefused, shellRef, openAskDock,
   });
 
-  const { conflict, applyConflictAction, lensPast } = useShellLensPlan({
+  const lensPlan = useShellLensPlan({
     windowCards, origin, reachLens, ratingLens, reachMeasured, weekNode, isMobile, shellRef,
   });
+  const { conflict, applyConflictAction, lensPast } = lensPlan;
 
 
-  const { askFields, askContent, askDoor } = useShellAskDoor({
-    askLocked, askBlocked, askUpsellOpen, askUpsellId, askUpsellRootRef, askTriggerRef, onAskTriggerKeyDown,
-    toggleAskUpsell, closeAskUpsell, isForeignDialogOpen, askViewSpec, askPickActions, askPlanActions, askEntry,
-    askDockEntry, askEntryKind, askSurface, askFieldWidth, askSheetShown, askDockShown, openAskSheet, openAskDock,
+  const askUi = useShellAskDoor({
+    entry, askUpsellId, askUpsellRootRef, askTriggerRef, restore, askPickActions, controls, askSurface,
   });
 
-  const { lightShown } = useShellPopoverReleases({
-    awayLight, light, lightPopOpen, isMobile, setLightPopOpen, lensPopover, lensPast, setLensPopover,
-  });
+  const { lightShown } = useShellPopoverReleases({ data, p, layers, isMobile, lensPlan });
 
   return (
     <AskPlaceSlotContext.Provider value={askPlaceSlot}>
@@ -494,15 +448,8 @@ export default function WindowFirstShell(props) {
         style={{ maxWidth: WRAP_MAX_WIDTH }}
       >
       <ShellMastheadBlock
-        isMobile={isMobile} findOffered={findOffered} openFind={openFind} searchSeed={searchSeed}
-        stackedOverLayer={stackedOverLayer} healthDot={healthDot} healthPill={healthPill} mapOpen={mapOpen}
-        askFields={askFields} light={light} awayLight={awayLight} homePlace={homePlace} lightPopOpen={lightPopOpen}
-        lightShown={lightShown} setLensPopover={setLensPopover} setLightPopOpen={setLightPopOpen}
-        closeShellLayers={closeShellLayers} onSetPostcode={onSetPostcode} onOpenSettings={onOpenSettings}
-        menuBtnRef={menuBtnRef} mastMenuOpen={mastMenuOpen} setMastMenuOpen={setMastMenuOpen}
-        healthStatusLine={healthStatusLine} onSignOut={onSignOut} setOrigin={setOrigin}
-        guideScreenPage={guideScreenPage} toggleGuide={toggleGuide} guide={guide} guideDockShown={guideDockShown}
-        onOpenOperations={onOpenOperations} operationsPane={operationsPane}
+        isMobile={isMobile} map={map} layers={layers} stackedOverLayer={stackedOverLayer} p={p} view={view}
+        askUi={askUi} data={data} lightShown={lightShown} entry={entry} guide={guide}
       />
 
       </div>
@@ -541,24 +488,10 @@ export default function WindowFirstShell(props) {
             of the plan, and under the heading it read as tied to the days (screen-spec.md D15, 2026-12-19). Or the
             one-time hint that teaches bookmarking (a Lite reader's carries the Pro pill). Renders nothing for anyone else. */}
       <ShellScreenBody
-        placesHintDue={placesHintDue} onDismissPlacesHint={onDismissPlacesHint}
-        onSettlePlacesHint={onSettlePlacesHint} heatSpots={heatSpots} heatStripCards={heatStripCards}
-        detailScoreIndex={detailScoreIndex} effectiveReachById={effectiveReachById}
-        allowedLocationIds={allowedLocationIds} openYourPlace={openYourPlace} openSheetLayer={openSheetLayer}
-        setAreaSheet={setAreaSheet} setWeekNode={setWeekNode} isMobile={isMobile} age={age} weekBest={weekBest}
-        openWeekBest={openWeekBest} furtherAheadJumpLabel={furtherAheadJumpLabel}
-        openFurtherAhead={openFurtherAhead} watchingCount={watchingCount} comingUpBadge={comingUpBadge}
-        safety={safety} heatPointSets={heatPointSets} heatUnratedSets={heatUnratedSets}
-        heatStoodSets={heatStoodSets} heatGroundSets={heatGroundSets} picksFacts={picksFacts} reachById={reachById}
-        briefing={briefing} comingUp={comingUp} comingUpEntryIds={comingUpEntryIds} planWindowKeys={planWindowKeys}
-        showOnMap={showOnMap} forecastDates={forecastDates} NO_FORECAST_DATES={NO_FORECAST_DATES}
-        setGraduatedIds={setGraduatedIds} openQuietDays={openQuietDays} toggleQuietDay={toggleQuietDay}
-        NO_MAP_DOOR={NO_MAP_DOOR} openWindowOnMap={openWindowOnMap} askHighlight={askHighlight} todayStr={todayStr}
-        light={light} homeCoords={homeCoords} picksLocked={picksLocked} stackedOverLayer={stackedOverLayer}
-        guideModal={guideModal} setSearchSeed={setSearchSeed} loading={loading} paneItems={paneItems}
-        pendingSlow={pendingSlow} graduatedIds={graduatedIds} handleFurtherAheadSeen={handleFurtherAheadSeen}
-        goToPlan={goToPlan} comingUpFocus={comingUpFocus} handleComingUpFocusHandled={handleComingUpFocusHandled}
-        comingUpLastSeenDate={comingUpLastSeenDate} markSeen={markSeen} locations={locations}
+        p={p} data={data} sheet={sheet} map={map} layers={layers} lens={lens} isMobile={isMobile} age={age}
+        feed={feed} openFurtherAhead={openFurtherAhead} derived={derived} doors={doors}
+        NO_FORECAST_DATES={NO_FORECAST_DATES} ahead={ahead} NO_MAP_DOOR={NO_MAP_DOOR} controls={controls}
+        stackedOverLayer={stackedOverLayer} guideModal={guideModal} pendingSlow={pendingSlow} goToPlan={goToPlan}
       />
       </div>
 
@@ -581,38 +514,19 @@ export default function WindowFirstShell(props) {
           the Ask dock or the docked guide open it ends at the dock column's edge, and the dock stays beside it. */}
       {mapPane != null && mapMounted && (
       <ShellMapLayer
-        overtakenNonce={overtakenNonce} overtakenAnswerId={overtakenAnswerId} overtake={overtake} mapOpen={mapOpen}
-        closeMapAnimated={closeMapAnimated} stackedOverLayer={stackedOverLayer} searchSeed={searchSeed}
-        guideModal={guideModal} askSheetShown={askSheetShown} closeMap={closeMap} handleMapRoute={handleMapRoute}
-        mapTitleRef={mapTitleRef} dockEdge={dockEdge} mapNote={mapNote} setMapNote={setMapNote} isMobile={isMobile}
-        openFind={openFind} homePlace={homePlace} setOrigin={setOrigin} askFields={askFields}
-        mapListDoor={mapListDoor} mapPane={mapPane}
+        overtakenNonce={overtakenNonce} overtakenAnswerId={overtakenAnswerId} overtake={overtake} view={view}
+        doors={doors} stackedOverLayer={stackedOverLayer} layers={layers} guideModal={guideModal} entry={entry}
+        isMobile={isMobile} map={map} data={data} askUi={askUi} mapListDoor={mapListDoor} p={p}
       />
       )}
       <ShellAskSurfaces
-        askDockShown={askDockShown} guideDockShown={guideDockShown} askSurface={askSurface}
-        askDialogOpen={askDialogOpen} mapOpen={mapOpen} askDockInputRef={askDockInputRef}
-        closeAskDock={closeAskDock} screenFocusNode={screenFocusNode} dockQuiet={dockQuiet} askContent={askContent}
-        askEntry={askEntry} askDoor={askDoor} askSheetShown={askSheetShown} openAskSheet={openAskSheet}
-        askUpsellOpen={askUpsellOpen} askEntryKind={askEntryKind} askSheetLoaded={askSheetLoaded}
-        closeAskSheet={closeAskSheet} askRestoreFallback={askRestoreFallback}
+        entry={entry} askSurface={askSurface} view={view} askDockInputRef={askDockInputRef} controls={controls}
+        askUi={askUi} restore={restore}
       />
       <ShellDialogs
-        sheetCard={sheetCard} sheetCardShown={sheetCardShown} sheetScope={sheetScope} isMobile={isMobile}
-        reachLens={reachLens} typesByName={typesByName} searchSeed={searchSeed} guideModal={guideModal}
-        openSheetLayer={openSheetLayer} setSearchSeed={setSearchSeed} mapOpen={mapOpen}
-        mapFindWindows={mapFindWindows} heatStripCards={heatStripCards} regions={regions} heatSpots={heatSpots}
-        effectiveReachById={effectiveReachById} detailScoreIndex={detailScoreIndex} planScopeNames={planScopeNames}
-        areaFind={areaFind} pickFindRegion={pickFindRegion} pickFindWindow={pickFindWindow}
-        pickFindLocation={pickFindLocation} pickFindArea={pickFindArea} areaSheet={areaSheet}
-        setAreaSheet={setAreaSheet} sheetSpot={sheetSpot} areaSheetFallback={areaSheetFallback}
-        allowedLocationIds={allowedLocationIds} onOpenMapTab={onOpenMapTab} showAreaOnMap={showAreaOnMap}
-        askSheetFallback={askSheetFallback} slotIndex={slotIndex} scoresLoaded={scoresLoaded} homePlace={homePlace}
-        todayStr={todayStr} sheetLocation={sheetLocation} sheetWindowKey={sheetWindowKey}
-        sheetGlossIndex={sheetGlossIndex} isPro={isPro} sheetTideAlignmentIndex={sheetTideAlignmentIndex}
-        sheetEclipseIndex={sheetEclipseIndex} scoresLocked={scoresLocked} openSubRegions={openSubRegions}
-        screenFocusNode={screenFocusNode} sheetPlanFrom={sheetPlanFrom} setOrigin={setOrigin} openMap={openMap}
-        askOpenerRef={askOpenerRef}
+        sheetCard={sheetCard} sheetCardShown={sheetCardShown} layers={layers} isMobile={isMobile} data={data}
+        sheet={sheet} guideModal={guideModal} view={view} map={map} derived={derived} areaFind={areaFind}
+        restore={restore} p={p} openSubRegions={openSubRegions} doors={doors} askOpenerRef={askOpenerRef}
       />
     </div>
     </AskPlaceSlotContext.Provider>

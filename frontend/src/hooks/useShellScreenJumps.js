@@ -1,6 +1,8 @@
 /** The screen's own jumps. */
 export default function useShellScreenJumps(input) {
-  const { closeShellLayers, scrollToThisWeek, requestFurtherAheadFocus } = input;
+  const { layers, ahead } = input;
+  const { closeShellLayers } = layers;
+  const { scrollToThisWeek, requestFurtherAheadFocus } = ahead;
   /**
    * A Further ahead entry's "plan" action: closes the shell's layers, then scrolls back up to This week
    * ({@code scrollToThisWeek} says why). {@code onGoToPlan} accepts a date, which nothing reads yet (§11.9).

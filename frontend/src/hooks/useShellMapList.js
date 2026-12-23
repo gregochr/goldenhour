@@ -4,9 +4,11 @@ import useMapListDoorRef from './useMapListDoorRef.js';
 
 /** The Map's spot-list door. */
 export default function useShellMapList(input) {
-  const {
-    askSheetShown, stackedOverLayer, searchSeed, guideModal, settingsOpen, shellRef, windowCards, openSheetLayer,
-  } = input;
+  const { entry, stackedOverLayer, layers, guideModal, p, shellRef, data } = input;
+  const { askSheetShown } = entry;
+  const { searchSeed, openSheetLayer } = layers;
+  const { settingsOpen } = p;
+  const { windowCards } = data;
   /**
    * The Map's List door (glance-to-map-plan.md G1): opens the ranked spot list over the Map for the window the Map has
    * selected, as the shell's own dialog ({@code sheetKey}), so it is a layer OUTSIDE {@code .wf-map-tab} and every Map

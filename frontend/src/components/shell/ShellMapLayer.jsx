@@ -8,10 +8,17 @@ import { MapListContext } from '../../context/MapListContext.jsx';
 
 /** The map view. */
 export default function ShellMapLayer({
-    overtakenNonce, overtakenAnswerId, overtake, mapOpen, closeMapAnimated, stackedOverLayer, searchSeed, guideModal,
-    askSheetShown, closeMap, handleMapRoute, mapTitleRef, dockEdge, mapNote, setMapNote, isMobile, openFind,
-    homePlace, setOrigin, askFields, mapListDoor, mapPane,
+    overtakenNonce, overtakenAnswerId, overtake, view, doors, stackedOverLayer, layers, guideModal, entry, isMobile,
+    map, data, askUi, mapListDoor, p,
   }) {
+  const { mapOpen, mapTitleRef, mapNote, setMapNote } = view;
+  const { closeMapAnimated, closeMap } = doors;
+  const { searchSeed } = layers;
+  const { askSheetShown, handleMapRoute, dockEdge } = entry;
+  const { openFind } = map;
+  const { homePlace, setOrigin } = data;
+  const { askFields } = askUi;
+  const { mapPane } = p;
   return (
     <>
         <MapScreen
@@ -58,23 +65,16 @@ ShellMapLayer.propTypes = {
   overtakenNonce: PropTypes.any,
   overtakenAnswerId: PropTypes.any,
   overtake: PropTypes.any,
-  mapOpen: PropTypes.any,
-  closeMapAnimated: PropTypes.any,
+  view: PropTypes.any,
+  doors: PropTypes.any,
   stackedOverLayer: PropTypes.any,
-  searchSeed: PropTypes.any,
+  layers: PropTypes.any,
   guideModal: PropTypes.any,
-  askSheetShown: PropTypes.any,
-  closeMap: PropTypes.any,
-  handleMapRoute: PropTypes.any,
-  mapTitleRef: PropTypes.any,
-  dockEdge: PropTypes.any,
-  mapNote: PropTypes.any,
-  setMapNote: PropTypes.any,
+  entry: PropTypes.any,
   isMobile: PropTypes.any,
-  openFind: PropTypes.any,
-  homePlace: PropTypes.any,
-  setOrigin: PropTypes.any,
-  askFields: PropTypes.any,
+  map: PropTypes.any,
+  data: PropTypes.any,
+  askUi: PropTypes.any,
   mapListDoor: PropTypes.any,
-  mapPane: PropTypes.any,
+  p: PropTypes.any,
 };

@@ -2,9 +2,10 @@ import { useEffect, useRef, useLayoutEffect } from 'react';
 
 /** The map's remembered origin, the Operations focus return and the close handle App holds. */
 export default function useShellCloseRegistration(input) {
-  const {
-    mapView, mapFromRef, operationsShown, menuBtnRef, screenHeadingNode, closeShellLayers, registerCloseDialogs,
-  } = input;
+  const { view, operationsShown, layers, p } = input;
+  const { mapView, mapFromRef, screenHeadingNode } = view;
+  const { menuBtnRef, closeShellLayers } = layers;
+  const { registerCloseDialogs } = p;
   // The element the open was pressed on, kept by an effect (the close that needs it runs after the state is gone).
   // `mapFromRef` is a ref from `useMapViewState`, stable for the shell's life, which the lint cannot see through the hook.
   // eslint-disable-next-line react-hooks/exhaustive-deps

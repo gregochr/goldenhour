@@ -9,13 +9,24 @@ import PaneStatus from './PaneStatus.jsx';
 
 /** The "This week" section. */
 export default function ShellThisWeek({
-    setWeekNode, isMobile, age, weekBest, openWeekBest, furtherAheadJumpLabel, openFurtherAhead, watchingCount,
-    comingUpBadge, safety, heatStripCards, heatPointSets, heatUnratedSets, heatStoodSets, heatGroundSets, picksFacts,
-    heatSpots, reachById, effectiveReachById, briefing, comingUp, comingUpEntryIds, planWindowKeys, showOnMap,
-    forecastDates, NO_FORECAST_DATES, setGraduatedIds, openQuietDays, toggleQuietDay, NO_MAP_DOOR, openWindowOnMap,
-    openYourPlace, askHighlight, todayStr, light, homeCoords, picksLocked, stackedOverLayer, guideModal,
-    setSearchSeed, loading, paneItems, pendingSlow,
+    lens, isMobile, age, map, feed, openFurtherAhead, derived, data, doors, p, NO_FORECAST_DATES, ahead, NO_MAP_DOOR,
+    controls, stackedOverLayer, guideModal, layers, pendingSlow,
   }) {
+  const { setWeekNode } = lens;
+  const { weekBest, openWeekBest, openWindowOnMap, openYourPlace } = map;
+  const {
+    furtherAheadJumpLabel, watchingCount, comingUpBadge, comingUp, comingUpEntryIds, setGraduatedIds,
+  } = feed;
+  const { safety, picksFacts, planWindowKeys } = derived;
+  const {
+    heatStripCards, heatPointSets, heatUnratedSets, heatStoodSets, heatGroundSets, heatSpots, reachById,
+    effectiveReachById, briefing, todayStr, picksLocked, loading, paneItems,
+  } = data;
+  const { showOnMap } = doors;
+  const { forecastDates, light, homeCoords } = p;
+  const { openQuietDays, toggleQuietDay } = ahead;
+  const { askHighlight } = controls;
+  const { setSearchSeed } = layers;
   return (
     <>
       <section
@@ -100,47 +111,22 @@ export default function ShellThisWeek({
 }
 
 ShellThisWeek.propTypes = {
-  setWeekNode: PropTypes.any,
+  lens: PropTypes.any,
   isMobile: PropTypes.any,
   age: PropTypes.any,
-  weekBest: PropTypes.any,
-  openWeekBest: PropTypes.any,
-  furtherAheadJumpLabel: PropTypes.any,
+  map: PropTypes.any,
+  feed: PropTypes.any,
   openFurtherAhead: PropTypes.any,
-  watchingCount: PropTypes.any,
-  comingUpBadge: PropTypes.any,
-  safety: PropTypes.any,
-  heatStripCards: PropTypes.any,
-  heatPointSets: PropTypes.any,
-  heatUnratedSets: PropTypes.any,
-  heatStoodSets: PropTypes.any,
-  heatGroundSets: PropTypes.any,
-  picksFacts: PropTypes.any,
-  heatSpots: PropTypes.any,
-  reachById: PropTypes.any,
-  effectiveReachById: PropTypes.any,
-  briefing: PropTypes.any,
-  comingUp: PropTypes.any,
-  comingUpEntryIds: PropTypes.any,
-  planWindowKeys: PropTypes.any,
-  showOnMap: PropTypes.any,
-  forecastDates: PropTypes.any,
+  derived: PropTypes.any,
+  data: PropTypes.any,
+  doors: PropTypes.any,
+  p: PropTypes.any,
   NO_FORECAST_DATES: PropTypes.any,
-  setGraduatedIds: PropTypes.any,
-  openQuietDays: PropTypes.any,
-  toggleQuietDay: PropTypes.any,
+  ahead: PropTypes.any,
   NO_MAP_DOOR: PropTypes.any,
-  openWindowOnMap: PropTypes.any,
-  openYourPlace: PropTypes.any,
-  askHighlight: PropTypes.any,
-  todayStr: PropTypes.any,
-  light: PropTypes.any,
-  homeCoords: PropTypes.any,
-  picksLocked: PropTypes.any,
+  controls: PropTypes.any,
   stackedOverLayer: PropTypes.any,
   guideModal: PropTypes.any,
-  setSearchSeed: PropTypes.any,
-  loading: PropTypes.any,
-  paneItems: PropTypes.any,
+  layers: PropTypes.any,
   pendingSlow: PropTypes.any,
 };

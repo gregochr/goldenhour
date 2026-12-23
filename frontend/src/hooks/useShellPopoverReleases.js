@@ -1,8 +1,10 @@
 /** Releases a popover whose button has gone, during render. */
 export default function useShellPopoverReleases(input) {
-  const {
-    awayLight, light, lightPopOpen, isMobile, setLightPopOpen, lensPopover, lensPast, setLensPopover,
-  } = input;
+  const { data, p, layers, isMobile, lensPlan } = input;
+  const { awayLight } = data;
+  const { light } = p;
+  const { lightPopOpen, setLightPopOpen, lensPopover, setLensPopover } = layers;
+  const { lensPast } = lensPlan;
   // The popover belongs to a phone light that exists: it never reopens unasked when the light goes away (an origin
   // move to a place with no light) or the window grows past the phone width.
   const lightShown = Boolean(origin ? awayLight : light);

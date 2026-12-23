@@ -8,16 +8,28 @@ import { FURTHER_AHEAD_ID, FURTHER_AHEAD_HEADING_ID } from '../../utils/screenSe
 
 /** Your places, This week and Further ahead. */
 export default function ShellScreenBody({
-    placesHintDue, onDismissPlacesHint, onSettlePlacesHint, heatSpots, heatStripCards, detailScoreIndex,
-    effectiveReachById, allowedLocationIds, openYourPlace, openSheetLayer, setAreaSheet, setWeekNode, isMobile, age,
-    weekBest, openWeekBest, furtherAheadJumpLabel, openFurtherAhead, watchingCount, comingUpBadge, safety,
-    heatPointSets, heatUnratedSets, heatStoodSets, heatGroundSets, picksFacts, reachById, briefing, comingUp,
-    comingUpEntryIds, planWindowKeys, showOnMap, forecastDates, NO_FORECAST_DATES, setGraduatedIds, openQuietDays,
-    toggleQuietDay, NO_MAP_DOOR, openWindowOnMap, askHighlight, todayStr, light, homeCoords, picksLocked,
-    stackedOverLayer, guideModal, setSearchSeed, loading, paneItems, pendingSlow, graduatedIds,
-    handleFurtherAheadSeen, goToPlan, comingUpFocus, handleComingUpFocusHandled, comingUpLastSeenDate, markSeen,
-    locations,
+    p, data, sheet, map, layers, lens, isMobile, age, feed, openFurtherAhead, derived, doors, NO_FORECAST_DATES,
+    ahead, NO_MAP_DOOR, controls, stackedOverLayer, guideModal, pendingSlow, goToPlan,
   }) {
+  const {
+    placesHintDue, onDismissPlacesHint, onSettlePlacesHint, forecastDates, light, homeCoords, locations,
+  } = p;
+  const {
+    heatSpots, heatStripCards, effectiveReachById, allowedLocationIds, heatPointSets, heatUnratedSets, heatStoodSets,
+    heatGroundSets, reachById, briefing, todayStr, picksLocked, loading, paneItems, comingUpLastSeenDate,
+  } = data;
+  const { detailScoreIndex } = sheet;
+  const { openYourPlace, weekBest, openWeekBest, openWindowOnMap } = map;
+  const { openSheetLayer, setAreaSheet, setSearchSeed } = layers;
+  const { setWeekNode } = lens;
+  const {
+    furtherAheadJumpLabel, watchingCount, comingUpBadge, comingUp, comingUpEntryIds, setGraduatedIds, graduatedIds,
+    handleFurtherAheadSeen, markSeen,
+  } = feed;
+  const { safety, picksFacts, planWindowKeys } = derived;
+  const { showOnMap } = doors;
+  const { openQuietDays, toggleQuietDay, comingUpFocus, handleComingUpFocusHandled } = ahead;
+  const { askHighlight } = controls;
   return (
     <>
         <YourPlacesRow
@@ -82,62 +94,24 @@ export default function ShellScreenBody({
 }
 
 ShellScreenBody.propTypes = {
-  placesHintDue: PropTypes.any,
-  onDismissPlacesHint: PropTypes.any,
-  onSettlePlacesHint: PropTypes.any,
-  heatSpots: PropTypes.any,
-  heatStripCards: PropTypes.any,
-  detailScoreIndex: PropTypes.any,
-  effectiveReachById: PropTypes.any,
-  allowedLocationIds: PropTypes.any,
-  openYourPlace: PropTypes.any,
-  openSheetLayer: PropTypes.any,
-  setAreaSheet: PropTypes.any,
-  setWeekNode: PropTypes.any,
+  p: PropTypes.any,
+  data: PropTypes.any,
+  sheet: PropTypes.any,
+  map: PropTypes.any,
+  layers: PropTypes.any,
+  lens: PropTypes.any,
   isMobile: PropTypes.any,
   age: PropTypes.any,
-  weekBest: PropTypes.any,
-  openWeekBest: PropTypes.any,
-  furtherAheadJumpLabel: PropTypes.any,
+  feed: PropTypes.any,
   openFurtherAhead: PropTypes.any,
-  watchingCount: PropTypes.any,
-  comingUpBadge: PropTypes.any,
-  safety: PropTypes.any,
-  heatPointSets: PropTypes.any,
-  heatUnratedSets: PropTypes.any,
-  heatStoodSets: PropTypes.any,
-  heatGroundSets: PropTypes.any,
-  picksFacts: PropTypes.any,
-  reachById: PropTypes.any,
-  briefing: PropTypes.any,
-  comingUp: PropTypes.any,
-  comingUpEntryIds: PropTypes.any,
-  planWindowKeys: PropTypes.any,
-  showOnMap: PropTypes.any,
-  forecastDates: PropTypes.any,
+  derived: PropTypes.any,
+  doors: PropTypes.any,
   NO_FORECAST_DATES: PropTypes.any,
-  setGraduatedIds: PropTypes.any,
-  openQuietDays: PropTypes.any,
-  toggleQuietDay: PropTypes.any,
+  ahead: PropTypes.any,
   NO_MAP_DOOR: PropTypes.any,
-  openWindowOnMap: PropTypes.any,
-  askHighlight: PropTypes.any,
-  todayStr: PropTypes.any,
-  light: PropTypes.any,
-  homeCoords: PropTypes.any,
-  picksLocked: PropTypes.any,
+  controls: PropTypes.any,
   stackedOverLayer: PropTypes.any,
   guideModal: PropTypes.any,
-  setSearchSeed: PropTypes.any,
-  loading: PropTypes.any,
-  paneItems: PropTypes.any,
   pendingSlow: PropTypes.any,
-  graduatedIds: PropTypes.any,
-  handleFurtherAheadSeen: PropTypes.any,
   goToPlan: PropTypes.any,
-  comingUpFocus: PropTypes.any,
-  handleComingUpFocusHandled: PropTypes.any,
-  comingUpLastSeenDate: PropTypes.any,
-  markSeen: PropTypes.any,
-  locations: PropTypes.any,
 };

@@ -2,7 +2,9 @@ import { useState } from 'react';
 
 /** Closes every layer on the settings and Operations edges, during render. */
 export default function useShellCloseEdges(input) {
-  const { settingsOpen, closeShellLayers, operationsShown } = input;
+  const { p, layers, operationsShown } = input;
+  const { settingsOpen } = p;
+  const { closeShellLayers } = layers;
 
   /**
    * Takes every dialog this shell owns down when `App`'s settings dialog opens — by whichever route.

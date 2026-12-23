@@ -7,14 +7,26 @@ import ShellLocationSheet from './ShellLocationSheet.jsx';
 
 /** The four dialogs, in their stacking order. */
 export default function ShellDialogs({
-    sheetCard, sheetCardShown, sheetScope, isMobile, reachLens, typesByName, searchSeed, guideModal, openSheetLayer,
-    setSearchSeed, mapOpen, mapFindWindows, heatStripCards, regions, heatSpots, effectiveReachById, detailScoreIndex,
-    planScopeNames, areaFind, pickFindRegion, pickFindWindow, pickFindLocation, pickFindArea, areaSheet,
-    setAreaSheet, sheetSpot, areaSheetFallback, allowedLocationIds, onOpenMapTab, showAreaOnMap, askSheetFallback,
-    slotIndex, scoresLoaded, homePlace, todayStr, sheetLocation, sheetWindowKey, sheetGlossIndex, isPro,
-    sheetTideAlignmentIndex, sheetEclipseIndex, scoresLocked, openSubRegions, screenFocusNode, sheetPlanFrom,
-    setOrigin, openMap, askOpenerRef,
+    sheetCard, sheetCardShown, layers, isMobile, data, sheet, guideModal, view, map, derived, areaFind, restore, p,
+    openSubRegions, doors, askOpenerRef,
   }) {
+  const {
+    sheetScope, searchSeed, openSheetLayer, setSearchSeed, areaSheet, setAreaSheet, sheetSpot, sheetWindowKey,
+  } = layers;
+  const {
+    reachLens, heatStripCards, regions, heatSpots, effectiveReachById, allowedLocationIds, scoresLoaded, homePlace,
+    todayStr, isPro, scoresLocked, setOrigin,
+  } = data;
+  const {
+    typesByName, detailScoreIndex, slotIndex, sheetLocation, sheetGlossIndex, sheetTideAlignmentIndex,
+    sheetEclipseIndex, sheetPlanFrom,
+  } = sheet;
+  const { mapOpen, screenFocusNode } = view;
+  const { mapFindWindows, pickFindRegion, pickFindWindow, pickFindLocation, pickFindArea, showAreaOnMap } = map;
+  const { planScopeNames } = derived;
+  const { areaSheetFallback, askSheetFallback } = restore;
+  const { onOpenMapTab } = p;
+  const { openMap } = doors;
   return (
     <>
       {sheetCard && (
@@ -76,50 +88,18 @@ export default function ShellDialogs({
 ShellDialogs.propTypes = {
   sheetCard: PropTypes.any,
   sheetCardShown: PropTypes.any,
-  sheetScope: PropTypes.any,
+  layers: PropTypes.any,
   isMobile: PropTypes.any,
-  reachLens: PropTypes.any,
-  typesByName: PropTypes.any,
-  searchSeed: PropTypes.any,
+  data: PropTypes.any,
+  sheet: PropTypes.any,
   guideModal: PropTypes.any,
-  openSheetLayer: PropTypes.any,
-  setSearchSeed: PropTypes.any,
-  mapOpen: PropTypes.any,
-  mapFindWindows: PropTypes.any,
-  heatStripCards: PropTypes.any,
-  regions: PropTypes.any,
-  heatSpots: PropTypes.any,
-  effectiveReachById: PropTypes.any,
-  detailScoreIndex: PropTypes.any,
-  planScopeNames: PropTypes.any,
+  view: PropTypes.any,
+  map: PropTypes.any,
+  derived: PropTypes.any,
   areaFind: PropTypes.any,
-  pickFindRegion: PropTypes.any,
-  pickFindWindow: PropTypes.any,
-  pickFindLocation: PropTypes.any,
-  pickFindArea: PropTypes.any,
-  areaSheet: PropTypes.any,
-  setAreaSheet: PropTypes.any,
-  sheetSpot: PropTypes.any,
-  areaSheetFallback: PropTypes.any,
-  allowedLocationIds: PropTypes.any,
-  onOpenMapTab: PropTypes.any,
-  showAreaOnMap: PropTypes.any,
-  askSheetFallback: PropTypes.any,
-  slotIndex: PropTypes.any,
-  scoresLoaded: PropTypes.any,
-  homePlace: PropTypes.any,
-  todayStr: PropTypes.any,
-  sheetLocation: PropTypes.any,
-  sheetWindowKey: PropTypes.any,
-  sheetGlossIndex: PropTypes.any,
-  isPro: PropTypes.any,
-  sheetTideAlignmentIndex: PropTypes.any,
-  sheetEclipseIndex: PropTypes.any,
-  scoresLocked: PropTypes.any,
+  restore: PropTypes.any,
+  p: PropTypes.any,
   openSubRegions: PropTypes.any,
-  screenFocusNode: PropTypes.any,
-  sheetPlanFrom: PropTypes.any,
-  setOrigin: PropTypes.any,
-  openMap: PropTypes.any,
+  doors: PropTypes.any,
   askOpenerRef: PropTypes.any,
 };

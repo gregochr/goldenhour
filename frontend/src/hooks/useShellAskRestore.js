@@ -4,9 +4,12 @@ import { foreignDialogOpen } from '../utils/shellForeignDialog.js';
 /** The upsell's controls and where focus goes when an Ask surface or a sheet closes. */
 export default function useShellAskRestore(input) {
   const {
-    askTriggerRef, screenFocusNode, setAskUpsellFor, askUpsellOpen, shellRef, askEntryKind, askSheetReturnRef,
-    sheetFromFindRef, sheetTabReturnRef, areaFromFindRef,
+    askTriggerRef, view, layers, entry, shellRef, askSheetReturnRef, sheetFromFindRef, sheetTabReturnRef,
+    areaFromFindRef,
   } = input;
+  const { screenFocusNode } = view;
+  const { setAskUpsellFor } = layers;
+  const { askUpsellOpen, askEntryKind } = entry;
   /**
    * Where focus goes on close when the trigger cannot take it back (a tap never focused it, it was
    * unmounted by the press, or it is disabled): the trigger if it is still there, else the tab in

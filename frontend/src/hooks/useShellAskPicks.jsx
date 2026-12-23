@@ -1,6 +1,10 @@
 /** A pick's "Show on map" action. */
 export default function useShellAskPicks(input) {
-  const { ask, mapOpen, closeAskSheet, openMap, mapPane, askSheetShown } = input;
+  const { ask, view, entry, doors, p } = input;
+  const { mapOpen } = view;
+  const { closeAskSheet, askSheetShown } = entry;
+  const { openMap } = doors;
+  const { mapPane } = p;
   /**
    * "Show on map ›" on a pick: select that pick, leave the sheet, land on the Map tab, keep the
    * answer. {@link openMap} is the route (it closes the sheet with the rest of the layers); the

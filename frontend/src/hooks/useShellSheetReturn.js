@@ -3,9 +3,10 @@ import { useEffect } from 'react';
 /** Forgets how a sheet was opened once it has gone, and returns focus to an Ask control. */
 export default function useShellSheetReturn(input) {
   const {
-    areaSheet, areaFromFindRef, sheetSpot, askSheetReturnRef, sheetTabReturnRef, sheetFromFindRef, askOpenerRef,
-    screenHeadingNode, screenFocusNode,
+    layers, areaFromFindRef, askSheetReturnRef, sheetTabReturnRef, sheetFromFindRef, askOpenerRef, view,
   } = input;
+  const { areaSheet, sheetSpot } = layers;
+  const { screenHeadingNode, screenFocusNode } = view;
   // The area sheet's focus-return flag is spent once it is gone (the dialog's own restore has read it by then: a
   // child's cleanup runs before this effect).
   useEffect(() => {
