@@ -2547,3 +2547,40 @@ describe('UserSettingsModal — an open delete region outlives a drive-time refr
     expectRegionAsLeft();
   });
 });
+
+describe('UserSettingsModal — what a radius save does with the home it gets back', () => {
+  const MEASURED = { ...HOMED, driveTimesCalculatedAt: '2026-04-01T10:00:00Z' };
+
+  const commitRadius = async (settings, answer) => {
+    getSettings.mockReset().mockResolvedValue(settings);
+    saveHome.mockReset().mockResolvedValue(answer);
+    renderModal();
+    const slider = await screen.findByTestId('settings-radius-slider');
+    fireEvent.change(slider, { target: { value: '30' } });
+    await land(() => fireEvent.mouseUp(slider));
+    return slider;
+  };
+
+  it('sends nothing for a home with a postcode but no coordinates', async () => {
+    await commitRadius({ ...HOMED, homeLatitude: null }, HOMED);
+
+    expect(saveHome).not.toHaveBeenCalled();
+    expect(screen.getByTestId('settings-radius-status')).toHaveTextContent('');
+  });
+
+  it('keeps the place name when the answer carries none', async () => {
+    const { homePlaceName, ...unnamed } = { ...HOMED, homePlaceName: 'Edinburgh' };
+    await commitRadius({ ...unnamed, homePlaceName }, { ...unnamed, localRadiusMiles: 30 });
+
+    expect(saveHome).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('settings-home-current')).toHaveTextContent('Edinburgh');
+  });
+
+  it('keeps the drive times, and leaves Refresh off, when the answer still carries their stamp', async () => {
+    await commitRadius(MEASURED, { ...MEASURED, localRadiusMiles: 30 });
+
+    expect(saveHome).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('settings-drive-calc-time')).toBeInTheDocument();
+    expect(screen.getByTestId('settings-refresh-drive-btn')).toBeDisabled();
+  });
+});
