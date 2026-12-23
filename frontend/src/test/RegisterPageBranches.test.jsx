@@ -516,6 +516,14 @@ describe('RegisterPage branches', () => {
       AuthApi.verifyEmail.mockResolvedValue({ setupToken: 'setup', username: 'newuser' });
     });
 
+    it('says it is verifying while the link is checked', () => {
+      AuthApi.verifyEmail.mockReturnValue(new Promise(() => {}));
+
+      render(page(vi.fn()));
+
+      expect(screen.getByTestId('verify-step')).toHaveTextContent('Verifying your email…');
+    });
+
     it('verifies the link once, however often the parent hands down a new way back', async () => {
       const { rerender } = render(page(vi.fn()));
       await screen.findByTestId('set-password-form');

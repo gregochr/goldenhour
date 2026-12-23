@@ -44,6 +44,16 @@ describe('SetPasswordStep', () => {
     expect(screen.getByTestId('set-password-form')).toContainElement(name);
   });
 
+  it('puts that name, as a text field, ahead of both password fields, where a manager reads it', () => {
+    draw(form());
+
+    const name = screen.getByTestId('sp-username');
+    expect(name).toHaveAttribute('type', 'text');
+    ['sp-password', 'sp-confirm'].forEach((id) => {
+      expect(name.compareDocumentPosition(screen.getByTestId(id))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+  });
+
   it('draws no name field when the server sent none', () => {
     render(<SetPasswordStep form={form()} error="" loading={false} />);
 

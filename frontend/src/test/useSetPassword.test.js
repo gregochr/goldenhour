@@ -50,6 +50,22 @@ describe('useSetPassword', () => {
     expect(met(result)).toEqual(labels);
   });
 
+  it('refuses two entries that differ only in case', () => {
+    const { result } = typed('Abcdef1!', 'abcdef1!');
+
+    expect(met(result)).not.toContain('Passwords match');
+    expect(result.current.allPassed).toBe(false);
+  });
+
+  it('signs the account in before it leaves the step', async () => {
+    const { result, props } = typed('Abcdef1!');
+
+    await submitHook(result);
+
+    expect(props.completeRegistration.mock.invocationCallOrder[0])
+      .toBeLessThan(props.setStep.mock.invocationCallOrder[0]);
+  });
+
   it('does not count two different entries as matching', () => {
     const { result } = typed('Abcdef1!', 'Abcdef1?');
 
