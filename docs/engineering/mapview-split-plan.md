@@ -238,6 +238,7 @@ and the file, before and after, in §9.
 | step | branch | PR | date | function | file | notes |
 |---|---|---|---|---|---|---|
 | M1 | `refactor/mapview-m1` | #TBD | 2026-12-23 | 2,822 / 557 / 590 → unchanged | 3,166 → 2,965 | `MapView.propTypes.js`, `utils/mapViewHelpers.js` (pinned), `utils/mapViewConstants.js` |
+| M2 | `refactor/mapview-m2` | #TBD | 2026-12-23 | 2,822 / 557 / 590 → 2,796 / 540 / 553 | 2,965 → 2,939 | `utils/mapEmptyStates.js`, `utils/mapPlacePlacement.js`, `utils/mapJumpRows.js`; the no-data early return stays |
 
 ## 10. What the reviews of draft 1 changed
 
