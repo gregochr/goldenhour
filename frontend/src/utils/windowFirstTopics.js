@@ -361,8 +361,7 @@ export function windowTopics(key, badges, topicIndex, scopeNames) {
  * types" list — this module's own warning against a fork applies here as much as it does to the
  * window-scoped filter it was written for.
  *
- * <p>Lives here rather than in `mapCallout.js`, where it was written: the map callout and the
- * location sheet's meta row both apply it (increment §2), and `locationSheet.js` importing
+ * <p>Lives here rather than in `mapCallout.js`, where it was written: the card applies it, and `locationSheet.js` importing
  * `mapCallout.js` would close a cycle. `mapCallout` re-exports it under its original name.
  *
  * @param {Array<{type: ?string}>} badges the window's served badges

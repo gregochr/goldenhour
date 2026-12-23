@@ -12,7 +12,7 @@ import { foreignDialogOpen } from '../utils/shellForeignDialog.js';
  * and Find is not offered there (the masthead is hidden under it).
  *
  * <h2>The guards</h2>
- * <p>The button refuses while a sheet layer (the Map's spot list, the next-days sheet or the area sheet) or the
+ * <p>The button refuses while a sheet layer (the Map's spot list or the area sheet) or the
  * guide's modal is up (the two-deep rule: Find is never a third layer). The key is NOT a copy of {@code /}: it takes the
  * button's guard, any dialog this shell does not own ({@code foreignDialogOpen}, which covers settings and
  * Ask's sheet), and a field the reader is typing in, and it does NOT read {@code askKeyRefused}, which

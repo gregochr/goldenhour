@@ -86,7 +86,9 @@ function lineOf(row) {
  *
  * <p><b>What a tap does.</b> A place with a worthwhile window opens the map view on that window, focused on the place
  * or area ({@code onOpenWindow}). A place with no window to open (quiet, outside the reader's picks, not rated yet)
- * opens the place's or area's own sheet instead, so a control never opens nothing.
+ * opens the map on the place at its best rated window, or on the map's own window when it has none
+ * ({@code onOpenPlace}); an area with none opens its sheet. With no map (no forecast) a chip with nothing to open is
+ * plain text, so a control never opens nothing.
  *
  * <p><b>Fetching.</b> {@code useAreaOutlook} fetches only once the row has been on screen, so a reader who never
  * scrolls to a bookmarked area never pays for it.
@@ -104,10 +106,12 @@ function lineOf(row) {
  * @param {?object} props.scoreIndex from {@code buildScoreIndex}
  * @param {?Map} props.reachById the reach map the page plans from
  * @param {*} props.allowedLocationIds the briefing's served allowed list, on a shaped body only
- * @param {function(object): void} props.onOpenWindow opens the map view; given
- *        {@code {window: {date, eventType}, focus, from}}
- * @param {function(object): void} props.onOpenPlace opens a place's next-days sheet, given the heat spot
- * @param {function(object): void} props.onOpenArea opens an area's sheet, given the directory entry
+ * @param {?function(object): void} props.onOpenWindow opens the map view; given
+ *        {@code {window: {date, eventType}, focus, from}}. Null when there is no map
+ * @param {?function(object, Element): void} props.onOpenPlace opens the map on a place, given the heat spot and the
+ *        pressed control. Null when there is no map; the chip is then plain text
+ * @param {function(object, Element): void} props.onOpenArea opens an area's sheet, given the directory entry and the
+ *        pressed control
  * @param {boolean} [props.hintDue] whether the one-time hint is still due
  * @param {?function(): void} [props.onDismissHint] records the hint's dismissal
  */
@@ -219,7 +223,7 @@ export default function YourPlacesRow({
   // toggles only, once the hint is gone.
   if (locked || !ready || nothingStarred) return null;
 
-  /** The window a chip opens the map on, or null when it opens its sheet instead (quiet, gated or unrated). */
+  /** The window a chip opens the map on, or null when it has none of its own (quiet, gated or unrated). */
   const windowOf = (row) => {
     const figure = row.kind === 'area' ? row.figure : row.top;
     const rating = row.kind === 'area' ? figure?.topRating : figure?.rating;
@@ -235,8 +239,8 @@ export default function YourPlacesRow({
   const press = (row, event) => {
     const win = windowOf(row);
     if (!win) {
-      if (row.kind === 'area') onOpenArea(row.area);
-      else onOpenPlace(row.spot);
+      if (row.kind === 'area') onOpenArea(row.area, event.currentTarget);
+      else onOpenPlace(row.spot, event.currentTarget);
       return;
     }
     onOpenWindow({
@@ -264,21 +268,24 @@ export default function YourPlacesRow({
         >
           {rows.map((row) => {
             const line = lineOf(row);
+            const win = windowOf(row);
+            // With no map there is nothing to press for a place (an area still has its sheet): the line is text.
+            const pressable = win ? Boolean(onOpenWindow) : Boolean(row.kind === 'area' ? onOpenArea : onOpenPlace);
+            const Chip = pressable ? 'button' : 'span';
             return (
               <li key={row.key} className="wf-yp-item">
-                <button
-                  type="button"
+                <Chip
+                  {...(pressable ? { type: 'button', onClick: (event) => press(row, event) } : {})}
                   data-testid="your-places-chip"
                   data-kind={row.kind}
                   data-quiet={line.quiet ? 'true' : undefined}
                   className={`wf-yp-chip text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus${line.quiet ? ' wf-yp-quiet' : ''}`}
-                  onClick={(event) => press(row, event)}
                 >
                   <span className="wf-yp-name">{row.name}</span>
                   <span className="sr-only">,</span>
                   {' '}
                   <span className="wf-yp-detail" data-testid="your-places-detail">{line.node}</span>
-                </button>
+                </Chip>
               </li>
             );
           })}
@@ -311,7 +318,7 @@ YourPlacesRow.propTypes = {
   scoreIndex: PropTypes.shape({ byId: PropTypes.instanceOf(Map), byName: PropTypes.instanceOf(Map) }),
   reachById: PropTypes.instanceOf(Map),
   allowedLocationIds: PropTypes.arrayOf(PropTypes.number),
-  onOpenWindow: PropTypes.func.isRequired,
-  onOpenPlace: PropTypes.func.isRequired,
+  onOpenWindow: PropTypes.func,
+  onOpenPlace: PropTypes.func,
   onOpenArea: PropTypes.func.isRequired,
 };

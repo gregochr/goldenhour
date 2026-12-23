@@ -84,7 +84,7 @@ export default function MapWindowPanel({
     // `preventDefault` so the layer above still receives the press. `MapView`'s pane-level handler
     // has carried this rule since L3 and this one did not, which is the whole of
     // `map-landing-plan.md` §4 #37: both handlers run on one press (neither calls
-    // `stopPropagation`), so with the four-day sheet open the pane's stood down correctly and
+    // `stopPropagation`), so with a dialog over the map the pane's stood down correctly and
     // THIS one operated the panel behind it.
     //
     // ⚠️ It consults the shared predicate in `utils/mapForeignModal.js` — not a local
@@ -224,7 +224,7 @@ export default function MapWindowPanel({
                   {region.driveLabel ? `${region.driveLabel} · ` : ''}
                   {`${region.atFourPlus} of ${region.placeCount} at ${PANEL_STAR_FLOOR}`}
                   {/* ⚠️ The glyph is hidden and the word is spoken — this app's standing pattern
-                      (the retired window popup and `LocationFourDaySheet` each carry the same
+                      (the retired window popup carried the same
                       note): NVDA at its default symbol level does not speak U+2605, so this sentence
                       announced as "4 of 9 at 4 plus", with the unit stripped and a dangling plus. */}
                   <span aria-hidden="true">★+</span>

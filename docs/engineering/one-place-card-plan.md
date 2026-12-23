@@ -2,6 +2,7 @@
 
 Owner handoff, 2026-12-23 (`one_place_card/PROMPT.md` + `mock.html`). Base: `main` @ aa35afd.
 Status: reviewed adversarially (three reviewers, 2026-12-23), findings folded in below; approved by the owner.
+Phase 4 (the sheet deleted, every route on the map card, public copy) built 2026-12-23 on branch `opc-p4`.
 
 ## 1. Decisions already made by the owner
 

@@ -839,10 +839,11 @@ describe('MapView — a REGION door frames the region AND selects its top spot (
     expect(mapLabelsCalls.at(-1).spots.some((sp) => sp.name === 'Far')).toBe(true);
   });
 
-  it('...and without the region the same door would strand it out of scope (the defect the region carry fixes)', async () => {
+  it('a plan door that names no region takes the place’s own when it lies outside the area', async () => {
     await renderTab({ planHandoff: { ...DOOR_BASE, region: null, locationName: 'Far', nonce: 1 } });
-    // resetToMyArea: scope back to the area, where `Far`'s region is not.
-    expect(filtersPopoverCalls.at(-1).heatArea).toBe(true);
+
+    expect(filtersPopoverCalls.at(-1).heatArea).toBe(false);
+    expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Far');
   });
 
   it('the camera is the REGION\'s fit, not a fly to the one spot (the two would race)', async () => {
@@ -1400,5 +1401,36 @@ describe('MapView — night: select the night\'s row, but not until the row exis
     expect(onSelectDate).toHaveBeenCalledWith(TODAY, { isNight: true });
     // A map-sourced handoff is a window change and nothing more: no lens note, no lens.
     expect(screen.queryByTestId('map-lens-note')).toBeNull();
+  });
+});
+
+// one-place-card-plan.md §6: a place with no window of its own (a quiet or unrated place, a hide, one outside the
+// reader's picks) still opens its card, over whatever was selected, on the window the map is already on.
+describe('MapView — a windowless place door (keepWindow)', () => {
+  const tree = (planHandoff) => (
+    <MapView
+      locations={ALL_LOCATIONS}
+      date={TODAY}
+      autoEventType="SUNSET"
+      forecastDates={[TODAY]}
+      heat={HEAT}
+      planHandoff={planHandoff}
+    />
+  );
+
+  it('opens that place’s card in place of a stale selection, and leaves the window where it was', async () => {
+    const { rerender } = await renderTab({
+      planHandoff: { ...DOOR_BASE, eventType: 'SUNRISE', locationName: 'Near', nonce: 1 },
+    });
+    expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Near');
+
+    await act(async () => {
+      rerender(tree({ source: 'plan', locationName: 'Far', keepWindow: true, nonce: 2 }));
+    });
+
+    expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Far');
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/sunrise/i);
+    // Far lies outside the reader's area, so the scope widens to its own region rather than stranding it.
+    expect(filtersPopoverCalls.at(-1).heatArea).toBe(false);
   });
 });

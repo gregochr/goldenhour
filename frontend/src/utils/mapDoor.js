@@ -771,7 +771,7 @@ export function doorFocusFields(focus) {
  */
 export function doorPassthroughFields(trigger) {
   const fields = {};
-  ['minRating', 'limitMinutes', 'inPlace'].forEach((key) => {
+  ['minRating', 'limitMinutes', 'inPlace', 'keepWindow'].forEach((key) => {
     if (trigger[key] !== undefined) fields[key] = trigger[key];
   });
   return fields;

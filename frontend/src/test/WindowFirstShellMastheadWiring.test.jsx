@@ -53,11 +53,6 @@ const menuRow = (testId) => {
   fireEvent.click(screen.getByTestId('masthead-menu-button'));
   return screen.getByTestId(testId);
 };
-/** A place sheet over the screen, by the Map's handoff: the other thing Find refuses under. */
-const openSheet = (view) => act(async () => {
-  view.change({}, { locationSheetHandoff: { id: 1, name: 'Bamburgh', inPlan: false, nonce: 1 } });
-});
-
 beforeEach(() => {
   localStorage.clear();
   window.history.replaceState(null, '', '/');
@@ -80,15 +75,12 @@ describe.each([['wide', false], ['phone', true]])('WindowFirstShell — the mast
     expect(document.activeElement).toBe(screen.getByTestId('masthead-menu-button'));
   });
 
-  it.each([
-    ['Find', openFind],
-    ['a place sheet', openSheet],
-  ])('takes Find and the nudge out of the tab order under %s', async (_under, cover) => {
+  it('takes Find and the nudge out of the tab order under Find', async () => {
     const view = draw({ homePlace: null }, { light: null });
     expect(find()).not.toHaveAttribute('tabindex');
     expect(screen.getByTestId('masthead-set-postcode')).not.toHaveAttribute('tabindex');
 
-    await cover(view);
+    await openFind(view);
 
     expect(find()).toHaveAttribute('tabindex', '-1');
     expect(screen.getByTestId('masthead-set-postcode')).toHaveAttribute('tabindex', '-1');

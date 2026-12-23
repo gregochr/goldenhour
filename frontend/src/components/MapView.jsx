@@ -125,7 +125,7 @@ import {
   EMPTY_POINTS, addAskPickSpots, buildSpot, markedSpotsFor, markOnlySpotsFor, marksOf, ratingForLocation, standGroundFor, topicMarksFor,
 } from '../utils/mapViewModel.js';
 import {
-  bestBetArrival, doorOpensPlace, doorFocusNames, doorLensPlan, doorLensScope, doorPlaceFraming, findPickLocation,
+  bestBetArrival, doorOpensPlace, doorFocusNames, withOutsideRegion, doorLensPlan, doorLensScope, doorPlaceFraming, findPickLocation,
   findPickRelaxation, selectionAfterDoorLens, topicDoorStep, fitWithinFrame, warnFitFrame,
   warnFitPool,
 } from '../utils/mapDoorPlans.js';
@@ -281,9 +281,8 @@ function keepsSelectionOverAsk({ selected, tappedSince, wantsCallout, askSection
  * The selection callout's five new props (map-tab-v2-plan.md §3 P9):
  *
  * - `scoreIndex`/`scoresKnown` — from `utils/locationSheet.buildScoreIndex` over the SAME
- *   `scoreRows` `LocationFourDaySheet` already reads (`WindowFirstBriefingContext`), so the
- *   callout's reason prose and its "every window" strip can never disagree with the sheet one step
- *   away in the Plan tab about what this location was rated.
+ *   `scoreRows` the screen reads (`WindowFirstBriefingContext`), so the card's reason prose and
+ *   its "every window" strip can never disagree with it about what this location was rated.
  * - `slotIndex` — from `utils/locationSheet.buildSlotIndex` over the briefing's `days`; the callout
  *   reads only a slot's served `displayVerdict` from it, as the fallback behind `scoreIndex`'s for a
  *   slot the scores endpoint has no row for (unrated-verdict-plan.md U2, Codex #1140 round 2).
@@ -298,11 +297,6 @@ function keepsSelectionOverAsk({ selected, tappedSince, wantsCallout, askSection
  *   are measured from home, and printing them under an away drive would put two journeys on one
  *   line), so this prop is never consulted for MINUTES once `driveOverride` is set (it stays the
  *   miles source regardless, since `driveOverride` never carries miles either).
- * - `onOpenLocationSheet` — the real shell handoff (`App.jsx`'s `openLocationSheet`, mirroring
- *   `openFullMapTab`'s shape in reverse): opens this location's `LocationFourDaySheet` as the only
- *   dialog layer. The payload's `inPlan` says where the reader ends up — `false` for the prose's
- *   `Four days here ›`, which leaves the map on screen behind the sheet, `true` for the actions
- *   row's `Open in Plan`, which additionally closes the map view via `WindowFirstShell`'s `closeShellLayers`.
  * - `tideAlignmentIndex` — from `utils/locationSheet.buildTideAlignmentIndex` over the SAME
  *   `briefing.days` `regionGlossIndex`/`regionBestIndex` already read (bundle rev 2's tide-chip
  *   tweak): whether THIS window's water lands on the light for a location, read through
@@ -375,7 +369,7 @@ function keepsSelectionOverAsk({ selected, tappedSince, wantsCallout, askSection
  *       draws as the corner badge. Per-user joins, not derivations.</li>
  * </ul>
  */
-function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_DATES, pastSolarWindows = NO_PAST_WINDOWS, autoEventType, briefingScores = new Map(), seasonalFeatures = [], homeCoords, origin = null, onOpenSettings = null, resizeNonce = null, paneVisible = true, heat = null, mapTideMode = 'auto', saveTideMode = null, scoreIndex = null, slotIndex = null, scoresKnown = false, regionGlossIndex = null, regionBestIndex = null, regionVerdictIndex = null, shapedLeadIndex = null, tideAlignmentIndex = null, eclipseIndex = null, reachById = null, onOpenLocationSheet = null, planHandoff = null, askPicks = NO_ASK_PICKS, askSelectedRank = null, onSelectAskPick = null, askWindow = null, askAnswerId = null, onAskContext = null, askOffered = false, tideLocked = false, driveLocked = false, reachLens = null, reachMeasured = null, reachScope = null, askPhase = 'empty', panelShown = true, outcomeRatings = null, ratedCounts = null, canLoadOlder = false, olderDayDate = null, emptyOlderDayDate = null, olderDayLoading = null, onLoadOlderDay = null, bigSeas = NO_BIG_SEAS, hotTopics = NO_HOT_TOPICS, findPick = null, findOpen = false, windowCardsByKey = null, onOpenList = null, baseLight = null }) {
+function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_DATES, pastSolarWindows = NO_PAST_WINDOWS, autoEventType, briefingScores = new Map(), seasonalFeatures = [], homeCoords, origin = null, onOpenSettings = null, resizeNonce = null, paneVisible = true, heat = null, mapTideMode = 'auto', saveTideMode = null, scoreIndex = null, slotIndex = null, scoresKnown = false, regionGlossIndex = null, regionBestIndex = null, regionVerdictIndex = null, shapedLeadIndex = null, tideAlignmentIndex = null, eclipseIndex = null, reachById = null, planHandoff = null, askPicks = NO_ASK_PICKS, askSelectedRank = null, onSelectAskPick = null, askWindow = null, askAnswerId = null, onAskContext = null, askOffered = false, tideLocked = false, driveLocked = false, reachLens = null, reachMeasured = null, reachScope = null, askPhase = 'empty', panelShown = true, outcomeRatings = null, ratedCounts = null, canLoadOlder = false, olderDayDate = null, emptyOlderDayDate = null, olderDayLoading = null, onLoadOlderDay = null, bigSeas = NO_BIG_SEAS, hotTopics = NO_HOT_TOPICS, findPick = null, findOpen = false, windowCardsByKey = null, onOpenList = null, baseLight = null }) {
   // `mapTideMode` and `saveTideMode` (map-mobile-sheet-plan.md M4) are threaded
   // — App.jsx's `useReaderSettings` → `WindowFirstMapPane` → here — one hook instance shared by
   // both phases. M5 is the first consumer: `mapTideMode` feeds `tideCuesOn`'s Auto/Always/Off rule
@@ -590,8 +584,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const [focusLensNames, setFocusLensNames] = useState(null);
   /**
    * The last PLAN-sourced door, held apart from the latest handoff (overlay convergence C4, scope
-   * call S1). A map-sourced handoff - the aurora banner pressed ON this tab, the four-day sheet's
-   * footer - is "a window change and nothing more": it must not unmount the breadcrumb or end the
+   * call S1). A map-sourced handoff - the aurora banner pressed ON this tab - is "a window change and nothing more": it must not unmount the breadcrumb or end the
    * lens the last door applied while the floor, reach tier, scope and origin that door named stay in
    * force. So the breadcrumb, its clauses and the lens's lifetime follow THIS, and a new plan door
    * replaces it. Set during render (the nonce is the trigger) so the strip mounts in the commit the
@@ -786,8 +779,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    *
    * <p>⚠️ Two of them do, and both stranded focus on {@code <body>} until the cross-phase review on
    * #792 measured it in Chromium and WebKit: the drilldown's ✕ (a button inside the panel it
-   * unmounts) and the four-day-sheet handoff (which closes the panel in the same commit the sheet
-   * mounts, so {@code useDialogFocus} records {@code <body>} as the thing to restore to and the
+   * unmounts) and the four-day-sheet handoff, since deleted (which closed the panel in the same commit the sheet
+   * mounted, so {@code useDialogFocus} records {@code <body>} as the thing to restore to and the
    * peek cannot be backed out of). {@code MapCallout} already focuses its own trigger before
    * handing off for exactly this reason — its button survives, so it can; these cannot, and need a
    * survivor instead. The pill is the control the whole drilldown hangs from.
@@ -893,7 +886,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * the value it watches is a ref, so there is nothing for React to compare.
    *
    * <p>Two guards: never while the pane is off screen (panes mount and stay, so a closed tab must
-   * not steal focus), and never while a foreign modal is up — taking focus out of the four-day sheet would be worse than losing it.
+   * not steal focus), and never while a foreign modal is up — taking focus out of a dialog would be worse than losing it.
    */
   const drilldownOpenRef = useRef(false);
   const drilldownWasOpenRef = useRef(false);
@@ -1147,7 +1140,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       // (`followWindowRow`): marking it here, before the row exists, would suppress the
       // auto-selection that corrects the interim window while the night's rows are still loading.
       // ⚠️ EVERYTHING BELOW IS THE DOOR'S, and a map-sourced handoff takes none of it. `source:
-      // 'map'` is the four-day sheet's own footer pressed while that sheet is already OVER the map
+      // 'map'` is a door pressed while the map is already on screen (the aurora banner)
       // — the reader never left, so there is no lens to import and nothing was carried: applying
       // this block would overwrite the floor they set on this very map (and PERSIST it), overwrite
       // their reach tier, snap scope back to My area and refit the camera, all from a press that
@@ -1159,11 +1152,12 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       // replaces the named window with `autoEventType` a tick later — the first cut of this route
       // did exactly that, and `Show on map → Monday sunrise` landed on tonight's sunset (Codex
       // review, P1). The same true-to-false reset is what this effect's own existence records.
-      if (planHandoff.source !== 'map') {
-        applyDoorScope(planHandoff);
-        applyDoorFilterLens(planHandoff);
+      const door = withOutsideRegion(planHandoff, locations, heat);
+      if (door.source !== 'map') {
+        applyDoorScope(door);
+        applyDoorFilterLens(door);
       }
-      applyDoorPlace(planHandoff);
+      applyDoorPlace(door);
     })();
     // locations/jumpToRegion/resetToMyArea intentionally omitted — the nonce IS the trigger
     // (see the location/region handoffs above for the identical reasoning).
@@ -1186,7 +1180,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * @param {object} door the plan handoff
    */
   function applyDoorWindow(door) {
-    if (door.night) return;
+    // A place door with no window of its own (`keepWindow`) leaves the map on the window it has.
+    if (door.night || door.keepWindow) return;
     if (door.eventType) {
       setEventType(door.eventType);
       setLocalNightDate(null);
@@ -1304,7 +1299,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
 
   /**
    * A lens's lifetime is its plan door's. The breadcrumb that names the lenses follows the last
-   * `source: 'plan'` door (`planDoor`), so a `source: 'map'` handoff (the four-day sheet's footer, the
+   * `source: 'plan'` door (`planDoor`), so a `source: 'map'` handoff (the
    * aurora banner pressed on this tab) leaves both the strip and the lens standing - it changes the window
    * (and selects and flies to the place it names, if any) but never touches the lens, floor, reach,
    * scope or breadcrumb. What ends the lens is the handoff WITHDRAWN (the pane hands none, so `planHandoff`
@@ -5150,85 +5145,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   }
 
   /**
-   * The four-day-sheet handoff (map-tab-v2-plan.md §3 P9's "Open in Plan" action) — builds the SAME
-   * {@code {id, name, regionName}} shape `WindowFirstShell.jsx`'s `sheetSpotOf` already normalises
-   * every location-sheet entry point onto, so `App.jsx`'s `openLocationSheet` needs no second
-   * translation for this one more caller.
-   *
-   * <p>⚠️ {@code inPlan} is the callout's TWO routes into one sheet, not a preference: the clamped
-   * prose's `Four days here ›` passes {@code false} and the sheet opens over the map with this
-   * callout still behind it, so an Escape puts the reader back exactly where they pressed it; the
-   * actions row's `Open in Plan` passes {@code true} because its label names the Plan tab. One
-   * handler rather than two, so the payload the shell receives can never differ between them in
-   * anything but that flag.
-   *
-   * <p>⚠️ <b>{@code spot} is the THIRD caller's doing (map-landing-plan.md §3 L6), and it defaults
-   * to the selection for the two that came first.</b> The region panel opens the sheet for a
-   * location the reader has not selected — pressing a row there must not first move the callout —
-   * so the handler takes the place explicitly. It stays ONE handler for the reason the paragraph
-   * above gives: the payload the shell receives can then differ between the three routes in nothing
-   * but the flag and the place.
-   *
-   * <p>⚠️ <b>The panel is closed FIRST</b>, which is the close-then-move ordering
-   * {@code utils/mapDoors.js#openMapDoor} already encodes for every door onto a map and the shell's
-   * cog does for every dialog. The panels are not {@code Modal}s and must not become them
-   * ({@code map-tab-v2-plan.md} O-20); leaving one mounted under the sheet would put an interactive
-   * surface behind a dialog the shell has no {@code stacked} opt-in over, which is the exact
-   * hazard O-20 records. It is unconditional rather than gated on a panel being open — a
-   * {@code setState} to the value already held is a no-op, and a gate is one more thing to get
-   * wrong.
-   *
-   * @param {boolean} inPlan whether to move to the Plan tab as well as open the sheet
-   * @param {?{id: *, name: string, regionName: ?string}} [spot] the place to open the sheet for;
-   *        the current selection when omitted
-   */
-  function handleOpenLocationSheet(inPlan, spot = null, opener = null) {
-    const target = spot ?? selectedLoc;
-    if (!target) return;
-    // ⚠️ **Gated on the drilldown actually being open**, and the first cut was not. `openMapMenu`
-    // holds five values, not two, and this handler's two OTHER callers are the callout's own
-    // `Four days here ›` and `Open in Plan` — so an unconditional clear silently closed an open
-    // Filters, Legend or Regions popover on a route that has nothing to do with any of them, and on
-    // the O-18 peek, whose whole point is that backing out returns the reader to what they left.
-    // A review lens caught it; the comment defending it ("a setState to the value already held is a
-    // no-op") was true only of the value it happened to be tested with.
-    if (windowPanelOpen) {
-      // ⚠️ **Before the close, not after** — and this ordering is the whole of the peek's return
-      // leg. The button that was pressed is inside the panel this line unmounts, so without moving
-      // focus first `useDialogFocus` records `<body>` and closing the sheet restores to nothing:
-      // measured in Chromium and WebKit, against a control whose trigger survives.
-      winPillRef.current?.focus();
-      setOpenMapMenu(null);
-    }
-    onOpenLocationSheet?.({
-      id: target.id ?? null,
-      name: target.name,
-      regionName: target.regionName ?? null,
-      inPlan,
-      /**
-       * ⚠️ The WINDOW the map is on, and it is load-bearing rather than a convenience.
-       *
-       * <p>Adversarial review, confirmed: without it the sheet seeds its expansion on its own
-       * BEST window (`buildLocationSheet`'s `bestKey`) and its footer's map action hands back the
-       * best-RATED one. So a reader on Tonight Sunset clicked a clamped narrative captioned
-       * `Four days here ›`, arrived, and found Tonight Sunset's prose behind a closed disclosure
-       * while Saturday's sat open — the three dots still leading nowhere without a second,
-       * unprompted click. That is the whole defect increment §1 exists to close, surviving the fix
-       * for it.
-       *
-       * <p>Solar only, deliberately: the sheet's rows ARE the solar windows, so an astro/aurora
-       * selection has no row to focus and falls back to today's seeding rather than naming a
-       * window the sheet does not contain.
-       */
-      date: activeMapEvent?.kind === EVENT_KIND.SOLAR ? activeMapEvent.date : null,
-      targetType: activeMapEvent?.kind === EVENT_KIND.SOLAR ? activeMapEvent.eventType : null,
-      // The control pressed, from a panel stacked over Ask: it is inside the dock, which goes inert under the sheet, so
-      // the shell is told where focus returns to (Safari does not focus a pressed button, so it cannot read it).
-      ...(opener instanceof HTMLElement ? { opener } : {}),
-    });
-  }
-
-  /**
    * Opening the drilldown, at its FIRST level (map-landing-plan.md §3 L5, L6).
    *
    * <p>⚠️ <b>A function rather than an inline arrow, because it is a two-part invariant and a
@@ -5588,12 +5504,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * The two doors out of the Ask section's "Plan this" view (F5, plan §2.8) — the phone's version of what
    * the shell hands the dock and the sheet.
    *
-   * <p>"Open in Plan ›" is {@code onOpenLocationSheet} with {@code inPlan: true} and the PICK'S window —
-   * <b>not</b> {@code handleOpenLocationSheet}, which reads the date and the event off the active map
-   * window and the place off the selection (a card the map has not followed yet would open the wrong
-   * window). The shell's handoff effect moves the tab and opens the sheet in one batch; the pane then goes
-   * hidden, {@code panelShown} falls and the Ask section closes (the conversation, plan view and all,
-   * is kept), so the Map comes back minimised.
+   * <p>"Show on map ›" is {@link #handleSelectAskPick}: it follows the pick's window, opens its place's card and
+   * collapses the peek, the very thing a tap on that pick's marker does.
    *
    * <p>Each door exists only when the host handed one over: a control that does nothing is not drawn.
    */
@@ -5837,8 +5749,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * spared on press 1, which is the ordering this doc has always described.
    *
    * <p>⚠️ <b>AND it stands down entirely while a dialog from outside this pane is over the map</b>
-   * — the four-day sheet the callout's `Four days here ›` now opens without leaving the Map tab.
-   * That sheet dismisses on a document-level Escape listener of its own, and until this guard the
+   * — for instance Settings, opened from the card without leaving the map.
+   * Such a dialog dismisses on a document-level Escape listener of its own, and until this guard the
    * two answered the SAME press: the sheet closed and the selection underneath it closed with it,
    * so the peek's whole point (back out to the callout you opened it from) was lost, and focus fell
    * to `<body>` because `useDialogFocus` found its captured trigger detached. Measured in a real
@@ -5885,7 +5797,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     // this phase put the panel branch ABOVE it, which made the stand-down unreachable whenever any
     // panel was open — and L3 is what makes "panel open behind a foreign modal" an ordinary state,
     // because a press on the map no longer closes the panel on the way to opening the sheet. One
-    // Escape then closed the four-day sheet AND the panel behind it (`map-tab-v2-plan.md` O-20's
+    // Escape then closed a sheet over the map AND the panel behind it (`map-tab-v2-plan.md` O-20's
     // named defect), and with `UserSettingsModal` up it
     // silently closed a panel the reader could not even see (Settings now closes on Escape itself;
     // the `mapForeignModal` stand-down keeps the press from also acting on the map). The rule this handler's own doc states
@@ -6380,7 +6292,11 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
             onSetReturnTo: setPanelReturnTo,
             onClose: closeDrilldown,
             onJumpToRegion: jumpToRegion,
-            onOpenLocationSheet: handleOpenLocationSheet,
+            // A panel row: the drilldown closes first (it would cover the card), then the place is selected.
+            onSelectLocation: (place) => {
+              closeDrilldown();
+              selectMapLocation(askPlaceName(place.id ?? null, place.name));
+            },
           }}
           window={{
             rows: panelRows,
@@ -6411,7 +6327,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               rowOn: askRowOn,
               seenError: askSeenError,
               onSeenError: setAskSeenError,
-              onOpenLocationSheet,
+              onShowPick: (card) => handleSelectAskPick(card.rank),
+              canShowPick: (card) => locations.some((l) => l.name === askPlaceName(card.locationId ?? null, card.name)
+                && l.enabled !== false && Number.isFinite(l.lat) && Number.isFinite(l.lon)),
               onOpenSettings,
               setSelectedLocationName,
             }}
@@ -6595,7 +6513,7 @@ MapView.propTypes = {
    * between visits (the pane reads it off its ResizeObserver's zero box), while the document is
    * hidden (a background browser tab), while the window is not focused (another app in front) — the
    * pane's `useSyncExternalStore` on `visibilitychange`, `focus` and `blur` — or while a dialog
-   * foreign to the pane is open over it (the four-day sheet peek, settings), read the same way
+   * foreign to the pane is open over it (a sheet, settings), read the same way
    * against the pane's own wrapper via `utils/mapForeignModal.js`'s `foreignModalOver`. Gates the
    * status region (`components/map/MapStatusAndDoors.jsx`), so a failure while the reader is elsewhere — including behind a
    * dialog they are looking at instead — is announced when they come back rather than to nobody.
@@ -6768,11 +6686,6 @@ MapView.propTypes = {
    * from `heat.driveOverrideById` rather than being folded into it.
    */
   reachById: PropTypes.instanceOf(Map),
-  /**
-   * The callout's two routes into one four-day sheet — `(spot: {id, name, regionName, inPlan,
-   * date, targetType}) => void`, the real shell handoff (`App.jsx`'s `openLocationSheet`).
-   */
-  onOpenLocationSheet: PropTypes.func,
    /**
    * A STRUCTURED landing payload (D2, `plan-to-map-doors-plan.md` §3 D2 task 1) — forwarded by
    * `WindowFirstMapPane` whenever `handoff` names a `source`. Applied by ONE nonce-keyed effect. Two sources ride it:
@@ -6781,8 +6694,8 @@ MapView.propTypes = {
    *   <li>`{source: 'plan', eventType, date, region, minRating, limitMinutes, locationName, nonce}`
    *       — a DOOR onto the map view. Applies the lens, the scope and the camera; a named-spot or subject lens it
    *       applies is stated by the lens note above the map frame, which also lifts it.</li>
-   *   <li>`{source: 'map', eventType, date, locationName, nonce}` — the four-day sheet's own footer
-   *       pressed while that sheet is already OVER the map. Moves the window and the selection and
+   *   <li>`{source: 'map', eventType, date, locationName, nonce}` — a door pressed while the map is
+   *       already on screen (the aurora banner). Moves the window and the selection and
    *       nothing else: no lens, no scope, no camera reframe, no landing strip. ⚠️ It shares this
    *       channel deliberately — see the effect's own ⚠️ for the auto-selection race that made the
    *       hatch's per-field props the wrong home for it.</li>
