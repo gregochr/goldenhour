@@ -7,7 +7,6 @@ import useBackLayer from '../hooks/useBackLayer.js';
 import SubRegionSettingsSection from './subregions/SubRegionSettingsSection.jsx';
 import PasswordInput from './auth/PasswordInput.jsx';
 import { deleteAccount } from '../api/accountApi.js';
-import { updateMarketingEmailOptIn } from '../api/authApi';
 import {
   getSettings, lookupPostcode, refreshDriveTimes,
 } from '../api/settingsApi';
@@ -19,11 +18,13 @@ import useGeolocationPostcode from '../hooks/useGeolocationPostcode.js';
 import useHomeWrites from '../hooks/useHomeWrites.js';
 import { useGuide } from '../context/GuideContext.jsx';
 import { GuideWhy } from './guide/GuideLink.jsx';
+import EmailsSection from './settings/EmailsSection.jsx';
 import ProfileSection from './settings/ProfileSection.jsx';
 import SettingsHeader from './settings/SettingsHeader.jsx';
 import { RefreshResult, RefreshSpinner } from './settings/RefreshViews.jsx';
 import useFocusLanding from '../hooks/useFocusLanding.js';
-import { LANDING_TARGET, isFocusOrphaned } from '../utils/settingsLanding.js';
+import useMarketingConsent, { useMarketingRefocus } from '../hooks/useMarketingConsent.js';
+import { LANDING_TARGET } from '../utils/settingsLanding.js';
 import AppearanceSetting from './AppearanceSetting.jsx';
 
 /** The keys that move a range slider. Releasing any other (Tab, Escape, a modifier) is not a choice. */
@@ -79,20 +80,11 @@ export default function UserSettingsModal({
   const [radiusSaving, setRadiusSaving] = useState(false);
   const [radiusError, setRadiusError] = useState(false);
   const homeWrites = useHomeWrites(DEFAULT_RADIUS_MILES);
-  // Marketing-email consent (UK GDPR Art 7(3): withdrawing must be as easy as giving). Seeded ONLY
-  // from the server's settings payload, never from `AuthContext`, whose copy defaults to true when
-  // unknown. A missing field is "not consented".
-  const [marketingOptIn, setMarketingOptIn] = useState(false);
-  const [marketingSaving, setMarketingSaving] = useState(false);
-  const [marketingSaved, setMarketingSaved] = useState(false);
-  const [marketingError, setMarketingError] = useState(false);
-  const marketingBoxRef = useRef(null);
-  const marketingErrorId = useId();
-  // True when the checkbox held focus as a save began: a disabled control drops focus, so the
-  // reader is put back once the save settles (see the effect below).
-  const marketingRefocus = useRef(false);
-  // A read that lands while a save is out must not overwrite the save's own answer.
-  const marketingSavingRef = useRef(false);
+  // Marketing-email consent. Seeded ONLY from the settings read below, never from `AuthContext`.
+  const {
+    marketingOptIn, setMarketingOptIn, marketingSaving, marketingSaved, marketingError, marketingErrorId,
+    marketingBoxRef, marketingRefocusRef, marketingSavingRef, handleMarketingChange,
+  } = useMarketingConsent();
   const [lookupResult, setLookupResult] = useState(null);
   const [lookupError, setLookupError] = useState(null);
   const [lookingUp, setLookingUp] = useState(false);
@@ -169,7 +161,7 @@ export default function UserSettingsModal({
     } finally {
       setLoading(false);
     }
-  }, [homeWrites]);
+  }, [homeWrites, marketingSavingRef, setMarketingOptIn]);
 
   // Land on the field the caller opened the dialog for. The map's "centre on home" control, with
   // no postcode saved, is a signpost — it exists to say where the missing setting is — so it must
@@ -311,41 +303,7 @@ export default function UserSettingsModal({
     }
   };
 
-  /**
-   * Saves the marketing-email consent. One save at a time: the checkbox is disabled while the request
-   * is out. The state follows the SERVER's answer on success and reverts on failure.
-   */
-  const handleMarketingChange = async (e) => {
-    if (marketingSavingRef.current) return;
-    const next = e.target.checked;
-    marketingRefocus.current = document.activeElement === marketingBoxRef.current;
-    marketingSavingRef.current = true;
-    // Optimistic: the box shows the pending value (disabled) while the request is out, so a failure's
-    // revert below is a real change the reader sees, not a no-op.
-    setMarketingOptIn(next);
-    setMarketingSaving(true);
-    setMarketingSaved(false);
-    setMarketingError(false);
-    try {
-      const updated = await updateMarketingEmailOptIn(next);
-      setMarketingOptIn(updated?.marketingEmailOptIn === true);
-      setMarketingSaved(true);
-    } catch {
-      setMarketingOptIn(!next);
-      setMarketingError(true);
-    } finally {
-      marketingSavingRef.current = false;
-      setMarketingSaving(false);
-    }
-  };
-
-  // The checkbox is enabled again: if it held focus when the save began, give it back.
-  useEffect(() => {
-    if (marketingSaving || !marketingRefocus.current) return;
-    marketingRefocus.current = false;
-    const box = marketingBoxRef.current;
-    if (box && isFocusOrphaned(box.closest('[role="dialog"]'))) box.focus();
-  }, [marketingSaving]);
+  useMarketingRefocus(marketingSaving, marketingRefocusRef, marketingBoxRef);
 
   /**
    * Recalculates the drive times, through three views of this one dialog: the settings body, a
@@ -820,44 +778,16 @@ export default function UserSettingsModal({
             {!isPro && <GuideWhy section="settingsDrive" testId="guide-why-drive" />}
           </section>
 
-          {/* Emails — every role, no Pro pill: consent is not a feature. The wording is the
-              registration checkbox's, so withdrawing reads as giving did. */}
-          <section data-testid="settings-marketing-section">
-            <h3 className="text-xs font-semibold text-ink-3 mb-2">Emails</h3>
-            <div className="flex flex-col gap-1">
-              <label className="flex items-start gap-2 text-sm text-ink cursor-pointer">
-                <input
-                  ref={marketingBoxRef}
-                  type="checkbox"
-                  checked={marketingOptIn}
-                  onChange={handleMarketingChange}
-                  disabled={marketingSaving}
-                  aria-describedby={marketingError ? marketingErrorId : undefined}
-                  className="mt-0.5 accent-on"
-                  data-testid="settings-marketing-checkbox"
-                />
-                <span>Send me occasional emails about new features and photography tips</span>
-              </label>
-              <p className="text-xs text-ink-3">We only send account emails otherwise.</p>
-              <span
-                className="tabular-nums text-xs text-ink-3"
-                aria-live="polite"
-                data-testid="settings-marketing-status"
-              >
-                {marketingSaving ? 'Saving…' : marketingSaved ? 'Saved' : ''}
-              </span>
-              {marketingError && (
-                <p
-                  id={marketingErrorId}
-                  role="alert"
-                  className="text-xs text-danger"
-                  data-testid="settings-marketing-error"
-                >
-                  Could not save the email preference. Try again.
-                </p>
-              )}
-            </div>
-          </section>
+          {/* Emails — every role. */}
+          <EmailsSection
+            boxRef={marketingBoxRef}
+            checked={marketingOptIn}
+            saving={marketingSaving}
+            saved={marketingSaved}
+            failed={marketingError}
+            errorId={marketingErrorId}
+            onChange={handleMarketingChange}
+          />
           {!isPro && (
             <p className="text-center text-ink-2 text-ctl">
               Your postcode sets your light times. Pro accounts also get drive times from home.
