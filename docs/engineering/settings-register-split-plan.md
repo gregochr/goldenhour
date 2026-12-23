@@ -4,16 +4,21 @@
 `shell-app-split-plan.md`. Both splits are **behaviour-preserving**, and every step follows that plan's §4 rules (pins first, a hook
 keeps its slot, a drawn block keeps its mount condition in the parent, one PR per step).
 
-Surveyed at `a5c5cebcf`; line numbers are from there. `USM` = `frontend/src/components/UserSettingsModal.jsx`, `RP` =
+**One departure from those rules:** rule 2 says a test that reads source text is honoured by keeping that text in place. Here that would block
+the split, so the scans in §4 are widened to the new folders instead. Each PR body that does so says it.
+
+Surveyed at `a5c5cebcf`, then amended after a review against #2416 (settings bug fixes) and `fix/register-form-gaps`. **Line numbers are from
+`a5c5cebcf` and have moved**: go by the names. `USM` = `frontend/src/components/UserSettingsModal.jsx`, `RP` =
 `frontend/src/components/RegisterPage.jsx`. Counts are lines / statements / complexity with the repo's ESLint config.
 
-**Order:** the settings bugs (§7, 1 to 5) first, then S0 to S8, then R0 to R5. The two files share nothing, so either series can run
-beside the map work. S and R sizes are measured again after the bug fixes.
+**Order:** settings after #2416 merges. Registration after `fix/register-form-gaps` and `feat/verify-email-username` merge, and after its §2.2, §3.2 and
+§5.2 are surveyed again: they predate both. The two files share nothing, so either series can run beside the map work.
 
 **In short**
-- **Both files can clear all four of their suppression rows.** I built both splits as throwaway prototypes and linted them. Every new file is clean too.
-- Prototype behaviour: 539 of 542 related tests pass. The 3 failures are source-text pins in `fieldClass.test.jsx`, which stop matching once the JSX leaves `USM` (§4). S0 settles them.
-- Nine small PRs for settings, six for registration. Neither has MapView-style obstacles: no early return above hooks and no render-phase ref or state writes.
+- **Both files are forecast to clear all four of their suppression rows.** Throwaway prototypes of the code before the bug fixes did, and every new file
+  was clean. It is a forecast until re-measured on today's code.
+- Prototype behaviour: 539 of 542 related tests pass. The 3 failures are source-text pins in `fieldClass.test.jsx`, which stop matching once the JSX leaves `USM` (§4). S1 settles them.
+- Seven PRs for settings, four for registration. Neither file has MapView-style obstacles: no early return above hooks, no render-phase ref or state writes.
 - Eight bugs found (§7). The worst: tabbing onto the radius slider saves a radius the reader never chose.
 
 ## 1. Measured size
@@ -28,6 +33,9 @@ beside the map work. S and R sizes are measured again after the bug fixes.
 No other function in either file breaches a limit. Largest today: `handleRefresh` 27/19/10 (USM:422), `handleRegister` 33/23/12 (RP:134).
 Inline disables: USM none; RP one, `jsx-a11y/no-autofocus` (544), which stays with the HOME step.
 
+After the bug fixes, measured in review: `USM` 790 file lines, main function 737 / 85 / 75 (#2416); `RP` 566, 531 / 47 / 55 (`fix/register-form-gaps`).
+`handleRadiusCommit` is now 19 / 13 / **15**, at the complexity limit, so it moves verbatim, second parameter included.
+
 ## 2. Clusters
 
 ### 2.1 Settings
@@ -40,8 +48,9 @@ Inline disables: USM none; RP one, `jsx-a11y/no-autofocus` (544), which stays wi
 | Focus landing | 186-189, 202-214; `LANDING_TARGET` 67, `isFocusOrphaned` 74 | `viewRef` in all three views | 20/3/0 | gives `setFocusRequest` to save, refresh, dismiss, delete |
 | Appearance | none here | 630 | - | own component, outside the fetch branches |
 | Profile | 545 | 636-649 | 20/1/4 | reads `settings` |
-| Home location | 99-101, 125-135, 190, 269-342, 462, 543 | 664-769 | 157/15/19 | writes `settings`; **reads `radius`, `radiusChosen`** in the save (324); reports `onHomeSaved` |
-| Local radius (inside Home) | 107-110, 351-374 | 775-852, door 854 | 85/5/9 | reads and writes `settings`; its save sends the stored home |
+| Home location | 99-101, 125-135, 190, 269-342, 462, 543 | 664-769 | 157/15/19 | writes `settings`; a save clears the radius error; writes the drive-time postcode; reports `onHomeSaved` |
+| **Home writes** | `useHomeWrites` (#2416): the queue, the confirmed home, the chosen radius | - | - | **called once, above every user**, and passed to radius, home and the read |
+| Local radius (inside Home) | 107-110, 351-374 | 775-852, door 854 | 85/5/9 | reads and writes `settings`; writes the drive-time postcode |
 | Your sub-regions | 88 (`subRegionsStacked`) | 860-865 | - | own component; gives `stacked` to the `Modal` |
 | Drive times | 136-145, 191-197, 254-261, 422-460, 546-554 | 868-907; spinner 568-589; result 592-620 | 123/19/10 | reads and writes `settings`; swaps the whole view |
 | Emails | 114-124, 380-410 | 911-948 | 73/10/5 | self-contained apart from the seed |
@@ -94,8 +103,19 @@ Links between them: `email` is read by check-email and copied into the waitlist 
 
 No focus is moved on any registration step change today; that is existing behaviour, to be kept.
 
-**Rule 15.** Keep each step's `step === ...` test, and the two `!loadFailed` tests, in the drawing parent. My prototype folded the last pair into a child; the real step should not (lines allow it).
-For settings, conditions inside a section travel with that section. All removals happen in one commit and the only layout effect runs after them, so I see no risk; not measured in a browser.
+### 3.3 Both files
+
+1. **Dependency lists across a hook boundary.** Once a setter or ref arrives as an argument, `exhaustive-deps` asks for it, and one unstable entry
+   runs a request again. In review, a changing dependency on `handleVerify` sent the verify request twice with all 95 registration tests green.
+   Pass raw setters one by one and list them one by one: never a hook's result object, and never a closure made each render.
+2. **One write queue.** A second `useHomeWrites` call makes a second queue, and an old home can land last again (4 tests catch it). No step changes that hook.
+3. **Call order in settings:** landing, the `settings` state, `useHomeWrites`, drive times, radius, home, the read, the focus field. Drive times come
+   first because radius and home both write its postcode; `settings` sits above them all because home sets it and the read sets home's postcode.
+4. **Rule 15, as it applies here.** Every `cond && <X>` stays beside the same host element as today, and no new component returns `null` for itself.
+   `HomeLocationSection` tests `lookupResult`, the failed save, `shownError` and `canLocate`; `DangerZoneSection` tests `deleteOpen`; `RegisterForm` and
+   `WaitlistStep` test `turnstileLoadFailed`; `SetPasswordStep` tests `verifiedUsername`; `RegisterPage` tests `step`. S4 and S7 each need a browser scroll
+   check at 390px, scrolled to the end. One commit is not proof of safety: W10 in the shell plan was one commit and moved the page.
+5. **Every PR that adds a hook carries a slot table** (rule 3).
 
 ## 4. Tests
 
@@ -106,20 +126,24 @@ For settings, conditions inside a section travel with that section. All removals
 
 `App.test.jsx:1690` covers registration through the real gate. E2E: `e2e/smoke/back.spec.js` drives Settings; I found no E2E of the registration steps.
 
-**Coverage** (related suites only): USM 97.9% lines, 92.2% branches (200/217); 93.1% with the App suites. RP 100% branches (123/123).
+**Coverage** (direct suites, after the bug fixes): USM 99.7% lines, 93.7% branches; RP 100%.
 
-**Thin branches in USM:** the slider (817, 821, 822 never run; 352, 364, 366), refresh with no home echo (430-431), refresh 400 (441), non-Enter key (463), second marketing press (381), late read during a marketing save (223), save with no place name (327).
+**Below the 90% branch floor once split:** the drive-time handler (63%), the radius handler (87%) and the radius control (89%). Every other range is at 92% or more.
 
 **The floor of 95% lines / 90% branches is per file, so splitting exposes these.** From the direct suites alone the prototype fell short in: `LocalRadiusControl` (50% lines, 79% branches), `useLocalRadius` (75% branches), `useDriveTimeRefresh` (81%), `ProfileSection` (83%), `useMarketingConsent` (83%). Each step must close its own gap first.
 
 **Tests that read source text**
 - `fieldClass.test.jsx:269-296` requires `ROLE_LABELS`, five `text-danger`, two `bg-ok`, the delete error's class and `btn-danger` **in `USM`'s own text**. Three tests fail after the split.
-- **Decided:** S0 makes one test edit, so these scan `USM` plus `components/settings/*.jsx`. The rule they enforce stays the same; only
-  where they look widens. Keeping the pinned text in `USM` would mean leaving that JSX in place.
-- **Two guards go quiet instead of failing:** `fieldClass.test.jsx:232` (raw colours) and `formFieldFocusRules.test.js:435` (outline utilities) name `RP` and `USM` only, so moved JSX escapes them. S0 and R0 extend them to the new folders. Do not put registration steps in `components/auth/`: `fieldClass` pins that folder's exact list.
+- **Decided:** the scans are widened in the PR that creates each folder, not before, because reading a folder that does not exist fails.
+  - Each ban (raw colours, `outline-none` and `outline-hidden`) runs per file over a directory listing, so new files join by themselves.
+  - The positive counts run over `USM` plus the folder, thresholds unchanged, and the listing is asserted non-empty.
+  - `utils/settingsLanding.js` is scanned too, as it will hold class strings.
+  - One mutation per guard, made in a **moved** file, turns it red.
+- **Two guards would go quiet instead of failing:** `fieldClass.test.jsx:232` and `formFieldFocusRules.test.js:435` name `RP` and `USM` only. Same treatment. Do not put
+  registration steps in `components/auth/`: `fieldClass` pins that folder's exact list.
 - `controlsStandard`, `buttonFocusRules`, `qualityDirectives` and `formFieldFocusRules` scans stayed green on the prototype.
 
-**Mocks to respect:** `api/settingsApi`, `api/accountApi`, `api/authApi`, `api/subRegionApi.js`, `GuideContext.jsx`. Import the same modules.
+**Mocks to respect:** `context/AuthContext.jsx`, `api/settingsApi`, `api/accountApi`, `api/authApi`, `api/subRegionApi.js`, `GuideContext.jsx`. Import the same modules.
 
 ## 5. Candidate steps
 
@@ -129,36 +153,34 @@ One PR each. "Leaves" is lines / statements / complexity before replacement call
 
 | step | what moves | to | leaves | risk | pin first |
 |---|---|---|---|---|---|
-| S0 | Tests only: the pins below, and the source guards | tests | - | low | the `fieldClass` edit in §4 |
-| S1 | Profile, header, spinner and result children | `ProfileSection`, `SettingsHeader`, `RefreshViews` | 57/1/5 | low | dialog node identical across a refresh |
-| S2 | Focus landing and its two helpers | `useFocusLanding`, `utils/settingsLanding.js` | 20/3/0 | medium | already pinned (906-1230) |
-| S3 | Emails | `useMarketingConsent`, `EmailsSection` | 73/10/5 | low | late read during a save; second press |
-| S4 | Danger zone | `useAccountDeletion`, `DangerZoneSection`, `DeleteAccountRegion` | 128/12/7 | medium | open region and password survive a refresh |
-| S5 | Local radius | `useLocalRadius`, `LocalRadiusControl` | 85/5/9 | medium | the whole commit path, which is untested |
-| S6 | Drive times and minute clock | `useDriveTimeRefresh`, `useMinuteClock`, `DriveTimesSection` | about 94/19/10 | medium | refresh 400; no home echo |
-| S7 | Home location | `useHomeLocation`, `HomeLocationSection`, `PostcodeField`, `HomeLookupResult` | 157/15/19 | **highest** | radius sent as null when never chosen; both orders of save and locate (pinned) |
-| S8 | The read, body, and one composing hook | `useSettingsRead`, `useSettingsSections`, `SettingsBody` | about 52/6/3 | medium | seeds and effect-order slot table |
+| S1 | Profile, header, spinner and result children; focus landing and its helpers (they share `viewRef`) | `ProfileSection`, `SettingsHeader`, `RefreshViews`, `useFocusLanding`, `utils/settingsLanding.js` | 77/4/5 | medium | the same dialog node across a refresh; the widened scans |
+| S3 | Emails | `useMarketingConsent`, `EmailsSection` | 73/10/5 | low | a second press; a late read during a save (needs a `StrictMode` render) |
+| S4 | Danger zone | `useAccountDeletion`, `DangerZoneSection`, `DeleteAccountRegion` | 128/12/7 | medium | the open region and typed password survive a refresh |
+| S5 | Local radius | `useLocalRadius`, `LocalRadiusControl` | about 85/5/9 | medium | no home; an answer with no place name; an answer with a stamp; the control with `radius={null}` |
+| S6 | Drive times and minute clock | `useDriveTimeRefresh`, `useMinuteClock`, `DriveTimesSection` | about 94/19/10 | medium | refresh 400; by a hook test, an answer with no home |
+| S7 | Home location | `useHomeLocation`, `HomeLocationSection`, `PostcodeField`, `HomeLookupResult` | about 157/15/19 | **highest** | a save with no place name; a key other than Enter |
+| S8 | The read, the body, and one hook for the home record | `useSettingsRead`, `useHomeRecord`, `SettingsBody` | about 52/6/3 | medium | seeds; one settings read per opening |
 
-- Rows clear at about: file length S4-S5, statements S6, complexity and function length S8. These are forecasts from the counts.
-- S5 before S7, because the home save needs the radius.
-- S8 needs `useSettingsSections`. Without that hook the function measured 107 lines, still over; with it, 81, then 74 once the result view takes the drive-time object whole.
-- Biggest prototype units: `useHomeLocation` 72 lines, `LocalRadiusControl` 67, `DeleteAccountRegion` 64. All pass, but `useHomeLocation` has little headroom.
-- **Early stop:** after S4. The self-contained sections are out and the coupled home, radius and drive-time code is untouched.
+- S5 comes before S7 because the home section draws the radius control and a home save clears its error. Until S6 the drive-time state stays in
+  the parent and S5 takes its setter.
+- **S8's `useHomeRecord`** owns everything that reads or writes the one server record: `settings`, `useHomeWrites`, drive times, radius, home, the read
+  and the focus field. Landing, emails and deletion stay as visible calls in the component. A linted outline measured 72 / 15 / 12 for the component
+  and 26 lines for the hook. If the real one goes over 80 lines, keep that one row rather than hide unrelated calls in a hook.
+- `useHomeLocation` measures about 75 lines. If it reaches 78, split lookup and locate from the save.
+- File length is forecast to clear at S5, statements at S6, the other two at S8. **No row clears at S4**, though it is still a safe place to pause.
 
 ### 5.2 Registration
 
-| step | what moves | to | leaves | risk | pin first |
-|---|---|---|---|---|---|
-| R0 | Tests only: source guards, autofill attributes, widget `key` behaviour | tests | - | low | - |
-| R1 | Turnstile state, used twice | `useTurnstileSlot` | about 6/6/0 | low | a failed submit makes a new widget |
-| R2 | Waitlist | `useWaitlistForm`, `WaitlistStep` | 63/3/4 | low | 403 carries the email over |
-| R3 | Registration form | `useRegisterForm`, `RegisterForm`, `RegisterIdentityFields`, `RegisterConsents` | 152/9/16 | medium | ids, `autoComplete`, field nodes kept through a failure |
-| R4 | Verify and password | `useVerifyLink`, `useSetPassword`, `VerifyStep`, `SetPasswordStep` | 112/9/7 | medium | double verify (pinned) |
-| R5 | Resend; home and sub-regions logic | `useResendCooldown`, `useRegisterSubRegions`, `CheckEmailStep` | about 100/11/4 | low | - |
+To be surveyed again before it starts. The shape:
 
-- `STEPS` moves to `utils/registerSteps.js` with R2. R2 comes before R3 because the form's 403 opens the waitlist.
-- R5 keeps the two sub-region and home JSX blocks in the parent.
-- Rows clear at about: file length R2-R3, statements R2, complexity R4-R5, function length R5 (forecasts).
+| step | what moves | to | risk | pin first |
+|---|---|---|---|---|
+| R2 | Turnstile state, and the waitlist as its first user | `useTurnstileSlot`, `useWaitlistForm`, `WaitlistStep`, `utils/registerSteps.js` | low | a failed submit makes a new widget; a 403 carries the email over; the widened scans |
+| R3 | Registration form | `useRegisterForm`, `RegisterForm`, `RegisterIdentityFields`, `RegisterConsents` | medium | ids, `autoComplete`, `aria-disabled`, and field nodes kept through a failure |
+| R4 | Verify and password | `useVerifyLink`, `useSetPassword`, `VerifyStep`, `SetPasswordStep` | medium | one verify request when the parent re-renders with a new `onBackToLogin`; the username field inside the form |
+| R5 | Resend; home and sub-regions logic | `useResendCooldown`, `useRegisterSubRegions`, `CheckEmailStep` | low | - |
+
+- R2 comes before R3 because the form's 403 opens the waitlist. R5 keeps the two sub-region and home JSX blocks in the parent.
 - A browser check with a real password manager is worth having after R3 and R4: jsdom cannot show it.
 
 **Bundles** (prototype build): Settings chunk 26.2 to 31.7 KB raw (7.8 to 9.1 gzip), auth chunk 23.9 to 27.4 KB (6.2 to 7.0 gzip), mostly prop types and hook objects. `check:entry` passed. jscpd ran at 0.39% of lines against a 0.5% ceiling.
@@ -166,9 +188,8 @@ One PR each. "Leaves" is lines / statements / complexity before replacement call
 ## 6. Churn and open work
 
 - Last 90 days: USM 23 commits, RP 8. The last to touch either was the Fell restyle on 2026-12-16; before it, RP was last changed on 2026-10-27.
-- No open PR touches either file (#2413, #2410, #2355, #1855 checked over REST), and no fetched unmerged branch does.
 - `ui-controls-plan.md` names both only as screenshot subjects (386). `code-quality-plan.md:450` says `UserSettingsModal` "waits for the second hotspot run"; the owner's 2026-12-23 order in the MapView plan supersedes that.
-- Docs to move with the code: `platform.md:8`, `plan-tab.md:93` and `195`, `map-tab.md:125`.
+- Docs to move with the code: `platform.md:8` and `:10` (which names `useHomeWrites`), `plan-tab.md:93` and `195`, `map-tab.md:125`.
 
 ## 7. Bugs noticed (each its own PR, not part of a split)
 
@@ -185,7 +206,8 @@ One PR each. "Leaves" is lines / statements / complexity before replacement call
 
 By reading only: a tap on the slider can fire both `touchend` and an emulated `mouseup` (820-821), so two saves; and registration buttons use `disabled` while busy, which drops focus in a browser, the problem `busyButton.js` was written for.
 
-A split must preserve all of these. 1 to 5 are being fixed first, on `fix/settings-home-saves`; 6 to 8 come before R0. None is mixed into a step.
+**A split preserves the fixed behaviour.** 1 to 5 are fixed in #2416; 6, 8 and the dropped focus on `fix/register-form-gaps`; 7 on
+`feat/verify-email-username`. The double save on a tap was not found in a browser.
 
 ## 8. Not checked
 
