@@ -664,3 +664,21 @@ describe('the scope segment and the home button take the view, a plain door does
     expect(taken()).toBe(before);
   });
 });
+
+// The reset row is the reader's own press too: without this the panel pans back to a place the reset left out of frame.
+describe('the jump\'s reset row takes the view', () => {
+  const taken = () => h.fire.mock.calls.filter(([name]) => name === 'wf:viewtaken').length;
+  const press = async (testId) => { await act(async () => { fireEvent.click(screen.getByTestId(testId)); }); };
+
+  it('once for the region pick and once for the way back', async () => {
+    await renderTab({ heat: HEAT_WITH_HOME });
+    await press('wf-jump-chip');
+    await act(async () => { fireEvent.click(screen.getAllByTestId('wf-jump-row')[0]); });
+    const afterPick = taken();
+    await press('wf-jump-chip');
+
+    await press('wf-jump-reset');
+
+    expect(taken()).toBe(afterPick + 1);
+  });
+});
