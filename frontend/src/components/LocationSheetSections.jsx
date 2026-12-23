@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import PropTypes from 'prop-types';
 import ProUpsellDoor, {
-  regionInSentence, SCORES_UPSELL_BODY, SCORES_UPSELL_HEADING, SCORES_UPSELL_LABEL,
+  SCORES_UPSELL_BODY, SCORES_UPSELL_HEADING, SCORES_UPSELL_LABEL,
 } from './shared/ProUpsell.jsx';
 import { SubRegionActionButton, SubRegionStatusLine } from './subregions/SubRegionActions.jsx';
 import { PlaceDoor } from './subregions/SubRegionDoors.jsx';
@@ -10,23 +10,7 @@ import CloseButton from './shared/CloseButton.jsx';
 import HourlyComfortTable from './HourlyComfortTable.jsx';
 import { hourlyDaysOf } from '../utils/hourlyComfort.js';
 import Facts from './shared/Facts.jsx';
-
-/**
- * The sentence in the block above the rows of a place outside the reader's sub-regions (handoff task 5). With no
- * sub-region served the first clause names the place instead, and with no region the second says only the light.
- *
- * @param {{subRegionName: ?string, place: string, regionName: ?string}} facts
- * @returns {string}
- */
-export function outsideText({ subRegionName, place, regionName }) {
-  const why = subRegionName
-    ? `${subRegionName} isn't one of your sub-regions, so ${place} has no ratings for you.`
-    : `${place} isn't in one of your sub-regions, so it has no ratings for you.`;
-  const still = regionName
-    ? `Light times and the forecast for ${regionInSentence(regionName)} still show.`
-    : 'Light times still show.';
-  return `${why} ${still}`;
-}
+import { outsideText } from '../utils/outsideText.js';
 
 /**
  * The sheet's head: the place's name, its meta line, the one scope badge, the favourite toggle and the close button.
@@ -266,7 +250,7 @@ export function HourlySection({ sheet, location, todayStr }) {
     [location, todayStr, sheet.rows],
   );
   return (
-    <section data-testid="location-sheet-hourly" className="wf-loc-hourly">
+    <section data-testid="location-sheet-hourly" className="wf-loc-hourly wf-hourly-days">
       <p data-testid="location-sheet-hide-note" className="wf-loc-note tabular-nums">
         Wildlife hide: never scored for sky colour. Its hourly comfort forecast, by day, in UK time.
       </p>
@@ -398,3 +382,5 @@ SheetFooter.propTypes = {
   }),
   onShowOnMap: PropTypes.func,
 };
+
+export { outsideText };

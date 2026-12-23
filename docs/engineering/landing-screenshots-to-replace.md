@@ -114,3 +114,16 @@ only (it no longer reaches the Your places line, which sits under it); `this-wee
 
 - [ ] `map-phone.webp` (a production capture), `field-map.webp` and `field-decide.webp` show the pre-blend heat colours (tan and
   rust in light, the old gold ramp in dark) and need a production recapture. The local capture script does not retake them.
+
+## Shots that still show the old place card (one-place-card phase 3, 2026-12-23)
+
+The map's place card now has a row of sunrises and sunsets, a conditions box without cloud bars, the Pro figures on the
+card, and no "Four days here" link, "Every event here" toggle or "Show in This week". Retake these from production,
+keeping the file name and figure id, and rewrite the alt text to match the new picture:
+
+- [ ] `guide/shots/map-place-panel.webp` (`map.html#shot-map-place-panel`): shows the old panel, with the cloud and rain
+  bars, "Four days here", "Every event here" and "Show in This week"; its alt text describes that old picture
+- [ ] `guide/shots/warn-callout.webp` (`map.html#shot-warn-callout`): the warning chip is unchanged, but the sky block
+  under it is the old one, with bars
+- [ ] `field-decide.webp` (home page): a historical Steel Rigg capture with a place panel open. It is a genuine capture,
+  so per the rule above never replace it; listed only so it is known that the panel in it is an older one

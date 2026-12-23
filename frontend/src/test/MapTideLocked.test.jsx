@@ -382,19 +382,17 @@ describe('Map tide lock — no match cue anywhere (§5.1)', () => {
     expect(screen.getAllByTestId('wf-reg-panel-tide').length).toBeGreaterThan(0);
   });
 
-  it('LITE: the callout is handed no tide index and no tide-on-light fact (so no TideFitBlock, no next-fit jump)', async () => {
+  it('LITE: the callout is handed no tide-on-light fact (so no Tide match)', async () => {
     await renderMap();
     fireEvent.click(screen.getAllByTestId('probe-spot').find((s) => s.getAttribute('data-name') === 'Bamburgh'));
     expect(screen.getByTestId('mock-callout')).toBeInTheDocument();
-    expect(calloutProps.last.tideAlignmentIndex).toBeNull();
     expect(calloutProps.last.tideOnLight).toBeNull();
   });
 
-  it('PRO is handed the index and the fact for the same pick', async () => {
+  it('PRO is handed the fact for the same pick', async () => {
     mockRole = 'ADMIN';
     await renderMap({ tideLocked: false });
     fireEvent.click(screen.getAllByTestId('probe-spot').find((s) => s.getAttribute('data-name') === 'Bamburgh'));
-    expect(calloutProps.last.tideAlignmentIndex).not.toBeNull();
     expect(calloutProps.last.tideOnLight).not.toBeNull();
   });
 });

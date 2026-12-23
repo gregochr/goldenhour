@@ -8337,6 +8337,13 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+/* A short phone cuts the middle mid-line: fade it out instead. The padding lets its last line scroll clear of the fade. */
+@media (max-height: 600px) {
+  .wf-psheet[data-view='first'] .wf-psheet-first {
+    padding-bottom: 16px;
+    mask-image: linear-gradient(to bottom, var(--color-ink) calc(100% - 16px), transparent calc(100% - 4px));
+  }
+}
 .wf-psheet-more {
   min-height: 44px;
   border: 1px solid var(--color-edge);
@@ -8346,11 +8353,6 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   font-weight: 600;
   color: var(--color-ink-2);
   cursor: pointer;
-}
-/* The go row's own rule, where the full view ends with "Show in This week" alone. */
-.wf-psheet-rest .wf-callout-actions {
-  border-top: 0;
-  padding-top: 0;
 }
 /* The one flexible child, and it is ALWAYS rendered. `flex: 1 1 auto` + `min-height: 0` lets a card
    at its band ceiling squeeze this and only this; `overscroll-behavior` keeps a scroll that runs out
@@ -8401,24 +8403,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   text-overflow: ellipsis;
 }
 
-/* The verdict block — border/background from the ramp colour at 50%/10% alpha (README §7 item 2),
-   set inline by `MapCallout.jsx` since the colour is per-rating data, not a stylesheet constant. */
-.wf-callout-verdict {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 6px 8px;
-  border: 1px solid var(--color-edge);
-  border-radius: var(--r-ctl);
-}
-.wf-callout-verdict-label {
-  font-size: var(--fs-row);
-  font-weight: 600;
-  color: var(--color-ink);
-}
 .wf-callout-verdict-score {
-  margin-left: auto;
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-row);
   font-weight: 700;
@@ -8440,76 +8425,16 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   white-space: normal;
 }
 
-/* The reason line — upright prose in the sans
-   (`.wf-loc-why`'s own comment), clamped to 3 lines (README §7 item 3) and, since increment §1, a
-   BUTTON into the location sheet rather than a paragraph that stops at three dots.
-
-   ⚠️ THE CLAMP IS NOT ON THIS ELEMENT and must not be moved back onto it. `-webkit-line-clamp`
-   only works inside `display: -webkit-box`; a `display: block` later in this stylesheet (or a
-   utility class on the element) silently makes it inert, which is how the clamp died once during
-   the design. It would also clamp the caption away with the prose. The box lives on
-   `.wf-callout-reason-text` below; this element stays a plain block. */
+/* The written why, plain upright prose in the sans (`.wf-loc-why`'s own comment), never clamped. */
 .wf-callout-reason {
-  display: block;
-  width: 100%;
   margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  text-align: left;
   font-size: var(--fs-row);
   line-height: 1.5;
   color: var(--color-ink-2);
-  cursor: pointer;
-}
-.wf-callout-reason:hover .wf-callout-reason-text,
-.wf-callout-reason:focus-visible .wf-callout-reason-text {
-  color: var(--color-ink);
-}
-/* ⚠️ GOLD, like the other 37 focus rings in this file — including `.wf-callout-strip-cell` and
-   `.wf-callout-actions button` in this very card. The first cut used `--color-tide` on the "actionable
-   accent" argument; two review lenses pointed out that argument is about TEXT, that the focus system
-   is gold 37 times over, and that teal is the token this same commit establishes as the tide channel
-   — a wave glyph in that exact colour sits twenty pixels below. A focus indicator must not carry a
-   semantic hue. */
-.wf-callout-reason:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-  border-radius: var(--r-badge);
-}
-/* ⚠️ `user-select: text`. Firefox's UA stylesheet sets `-moz-user-select: none` on `button`, so
-   wrapping the narrative in one silently made it unselectable — no copy, no highlight-to-speak, no
-   dictionary lookup on the one piece of real prose the card carries. Scoped to the clamped text
-   rather than the button, so the caption stays unselectable and a drag that starts on the caption
-   still reads as a press. */
-.wf-callout-reason-text {
-  user-select: text;
-  -webkit-user-select: text;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-/* The caption the clamp's `⋯` now promises. Mono and teal — this arm's actionable accent
-   (`.wf-lens-reset`'s own note: "teal is this arm's actionable accent as well as its tide hue"),
-   which is also what keeps it from reading as more of the narrative. Always visible, never only on
-   overflow: a JS overflow test would run before the fonts settle and the affordance would blink. */
-.wf-callout-reason-more {
-  display: block;
-  margin-top: 3px;
-  font-variant-numeric: tabular-nums;
-  font-size: 10px;
-  letter-spacing: 0.04em;
-  color: var(--color-badge-tide);
 }
 
-/* A wildlife hide's body on the callout — what it is, then its comfort forecast for the window's
-   day. The note is mono and secondary, with `margin: 0` because the body is a flex column with an
-   8px gap. The comfort block is a BUTTON into the
-   four-day sheet, dressed like `.wf-callout-reason` (same focus ring, same unselectable-in-Firefox
-   fix) but a plain label rather than prose, because it is a set of readings, not generated prose, and
-   NOT line-clamped: it is two to five short lines, and clamping a figure away is worse than a longer
-   card (the card scrolls its own body at the band ceiling). */
+/* A wildlife hide's comfort summary and, under it in the full view, its hourly days. */
+
 /* The hide's verdict label — its own class, NOT `.wf-callout-verdict-score.unscored`, which sky
    locations share and which stays muted. "Comfort only" is a permanent label rather than a waiting
    state, so it takes the secondary text token (the muted one measures ~3.5:1 on the card). */
@@ -8538,34 +8463,18 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   overflow-wrap: anywhere;
 }
 .wf-callout-comfort {
-  display: block;
-  width: 100%;
-  margin: 0;
-  padding: 3px 4px;
-  border: 0;
-  background: none;
-  text-align: left;
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-meta);
   line-height: 1.5;
   color: var(--color-ink-2);
-  cursor: pointer;
 }
-.wf-callout-comfort:hover,
-.wf-callout-comfort:focus-visible {
-  color: var(--color-ink);
-}
-/* ⚠️ An INSET ring: the button is `width: 100%` inside `.wf-callout-body`, which scrolls
-   (`overflow-y: auto` clips on both axes) and has no horizontal padding, so an outset 2px ring at 2px
-   offset is cut off left and right. (`.wf-callout-reason` above has the same geometry and the same
-   clipping; it is left as it was.) */
-.wf-callout-comfort:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: -2px;
-  border-radius: var(--r-badge);
+.wf-callout-comfort-night {
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--color-ink-2);
 }
 /* The caption names the day ("Comfort for the rest of today", "Comfort forecast · Sat 3 Oct") and
-   sits inside the button's accessible name, so it is NOT uppercased by CSS — a transformed word can
+   is read aloud, so it is NOT uppercased by CSS — a transformed word can
    be spelt out as an initialism by a screen reader (the note at `.wf-loc-why-region` below). */
 .wf-callout-comfort-k {
   display: block;
@@ -8647,7 +8556,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 
 /* The four-day sheet's hourly section for a wildlife hide (`LocationFourDaySheet`) — one block per
    day under a small weekday heading, in the sheet's own mono register. */
-.wf-loc-hourly {
+.wf-hourly-days {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -8658,17 +8567,17 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   font-weight: 700;
   color: var(--color-ink);
 }
-.wf-loc-hourly .wf-loc-note {
+.wf-hourly-days .wf-loc-note {
   padding-bottom: 0;
 }
 /* The sheet's table reads as ONE row only if its columns stay near each other: unbounded, an 880px
    dialog spread four columns ~200px apart. Capped, the slack is spent on the right, where there is
    nothing to track. The popup keeps `width: 100%` of its own (auto-sized) container. */
-.wf-loc-hourly .wf-hourly {
+.wf-hourly-days .wf-hourly {
   max-width: 28rem;
 }
 /* Time is a row header here, and on the sheet's dark ground the muted token is ~3.5:1: secondary. */
-.wf-loc-hourly .wf-hourly-time {
+.wf-hourly-days .wf-hourly-time {
   color: var(--color-ink-2);
 }
 /* The sheet's one scroller is a named, focusable region for a hide (nothing inside it takes focus). */
@@ -8683,31 +8592,17 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
    repeats of them) and the type and gutters tighten, measured in the browser at 320px and 375px
    rather than derived. */
 @media (max-width: 639px) {
-  .wf-loc-hourly .wf-hourly { font-size: 10px; }
-  .wf-loc-hourly .wf-hourly th,
-  .wf-loc-hourly .wf-hourly td { padding-right: 6px; }
-  .wf-loc-hourly .wf-hourly th:last-child,
-  .wf-loc-hourly .wf-hourly td:last-child { padding-right: 0; }
-  .wf-loc-hourly .wf-wx-icon { display: none; }
-  .wf-loc-hourly .wf-hourly-h-long { display: none; }
-  .wf-loc-hourly .wf-hourly-h-short { display: inline; }
+  .wf-hourly-days .wf-hourly { font-size: 10px; }
+  .wf-hourly-days .wf-hourly th,
+  .wf-hourly-days .wf-hourly td { padding-right: 6px; }
+  .wf-hourly-days .wf-hourly th:last-child,
+  .wf-hourly-days .wf-hourly td:last-child { padding-right: 0; }
+  .wf-hourly-days .wf-wx-icon { display: none; }
+  .wf-hourly-days .wf-hourly-h-long { display: none; }
+  .wf-hourly-days .wf-hourly-h-short { display: inline; }
 }
 
-.wf-callout-facts {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  font-variant-numeric: tabular-nums;
-  font-size: var(--fs-meta);
-  color: var(--color-ink-2);
-}
-.wf-callout-facts i {
-  font-style: normal;
-  color: var(--color-ink-3);
-  margin-right: 6px;
-  font-size: 10px;
-  font-weight: 600;
-}
+
 
 /* The outcome-rating block ("How was it?" — components/map/OutcomeRatingBlock.jsx, outcome-rating-
    plan.md §2 #5, docs/design/outcome-rating/README.md §3). A past window only. It lives inside
@@ -9181,89 +9076,164 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   margin-bottom: 5px;
 }
 
-.wf-callout-topics {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.wf-callout-topics span {
-  font-size: var(--fs-meta);
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: var(--color-chip);
-  color: var(--color-ink-2);
-}
 
-.wf-callout-strip-toggle {
+/* ── The place card's blocks (one-place-card-plan.md §5), shared by the docked panel and the phone sheet. ─────────── */
+.wf-pw {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: none;
-  border: none;
-  border-top: 1px solid var(--color-line);
-  padding: 6px 0 0;
-  font-variant-numeric: tabular-nums;
-  font-size: var(--fs-meta);
-  color: var(--color-ink-2);
-  cursor: pointer;
-  text-align: left;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
 }
-.wf-callout-strip-toggle:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 1px;
-}
-/* Bounded on its own, inside `.wf-callout-body`'s scroll. It does NOT own the card's squeeze — see
-   that rule's note for why a conditionally-rendered child cannot. */
-.wf-callout-strip {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 5px;
-  max-height: 200px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-.wf-callout-strip-cell {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 5px 6px;
+.wf-pw-arrow,
+.wf-pw-cell {
+  min-height: 44px;
   border: 1px solid var(--color-edge);
   border-radius: var(--r-ctl);
   background: var(--color-surface);
+  color: var(--color-ink);
   cursor: pointer;
-  text-align: left;
 }
-.wf-callout-strip-cell.on {
-  border-color: var(--color-home);
-  background: color-mix(in srgb, var(--color-home) 13%, transparent);
+.wf-pw-arrow {
+  flex: none;
+  width: 44px;
+  font-size: var(--fs-title);
 }
-.wf-callout-strip-cell:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 1px;
-}
-.wf-callout-strip-date {
-  font-variant-numeric: tabular-nums;
-  font-size: 10px;
+.wf-pw-arrow[aria-disabled='true'] {
   color: var(--color-ink-3);
+  cursor: default;
 }
-.wf-callout-strip-score {
+/* The one sideways scroller of the card: `position` makes a cell's `offsetLeft` its own. */
+.wf-pw-cells {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.wf-pw-cell {
+  position: relative;
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 56px;
+  padding: 4px 6px;
+  font-variant-numeric: tabular-nums;
+}
+.wf-pw-cell[aria-current='true'] {
+  outline: 2px solid var(--color-ink);
+  outline-offset: -2px;
+}
+.wf-pw-arrow:focus-visible,
+.wf-pw-cell:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+.wf-pw-day {
+  font-size: var(--fs-meta);
+  color: var(--color-ink-2);
+  white-space: nowrap;
+}
+.wf-pw-value {
+  font-size: var(--fs-row);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.wf-pw-value.quiet {
+  font-size: var(--fs-meta);
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
+.wf-pw-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-go);
+}
+.wf-place-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.wf-place-score-word {
+  font-size: var(--fs-read);
+  color: var(--color-ink);
+}
+.wf-place-breakdown,
+.wf-place-fit,
+.wf-place-light,
+.wf-place-stamp {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+  color: var(--color-ink-2);
+}
+.wf-place-breakdown b,
+.wf-place-light b {
+  color: var(--color-ink);
+}
+.wf-place-fit {
+  margin-top: -4px;
+}
+.wf-place-topline,
+.wf-place-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+  color: var(--color-ink-2);
+}
+.wf-place-topline li {
   display: flex;
   align-items: center;
   gap: 4px;
+}
+.wf-place-scores {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.wf-place-cond {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--r-ctl);
+}
+.wf-place-cond p {
+  margin: 0;
   font-variant-numeric: tabular-nums;
-  font-size: var(--fs-meta);
-  font-weight: 600;
+  font-size: var(--fs-row);
   color: var(--color-ink-2);
 }
-.wf-callout-strip-score i {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
+.wf-place-cond-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-row);
+  color: var(--color-ink);
 }
-/* Its own colour, for the reason `.wf-win-row-unscored` records. */
-.wf-callout-strip-score.unscored { color: var(--color-ink-a52); }
+.wf-place-panel .wf-place-breakdown,
+.wf-place-panel .wf-place-light,
+.wf-place-panel .wf-place-topline,
+.wf-place-panel .wf-place-badges,
+.wf-place-panel .wf-place-fit,
+.wf-place-panel .wf-place-stamp {
+  font-size: var(--side-val);
+}
 
 .wf-callout-actions {
   display: flex;
@@ -9423,18 +9393,6 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   line-height: 1.3;
   font-variant-numeric: tabular-nums;
 }
-/* "Show in This week", the design's `.mv .secondary`: a filled chip button, 44px, bold. */
-.wf-btn.wf-place-secondary,
-.wf-place-actions .wf-btn.wf-place-secondary {
-  flex: 1 1 100%;
-  min-height: 44px;
-  padding: 0 12px;
-  background: var(--color-chip);
-  color: var(--color-ink);
-  font-size: var(--fs-read);
-  font-weight: 700;
-}
-.wf-btn.wf-place-secondary:hover { background: var(--color-line); }
 /* The Lite viewline offer keeps its natural width: it is a pill, not a bar. */
 .wf-place-actions .wf-viewline-upsell { align-self: flex-start; }
 /* "Why it's the best bet" (Fell F5g): one text, the pick place's own write-up, else the region gloss. */
@@ -9547,7 +9505,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 }
 .wf-place-when {
   font-variant-numeric: tabular-nums;
-  font-size: var(--side-val);
+  font-size: var(--side-val, var(--fs-meta));
   color: var(--color-ink-2);
 }
 .wf-place-kind[data-kind="aurora"] {
@@ -9561,17 +9519,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 .wf-place-panel .wf-callout-reason {
   font-family: var(--font-sans);
   font-size: var(--side-prose);
-  line-height: 1.5;
   color: var(--color-ink);
-}
-.wf-place-panel .wf-callout-reason-text {
-  display: block;
-  -webkit-line-clamp: unset;
-  overflow: visible;
-}
-.wf-place-panel .wf-callout-reason-more {
-  margin-top: 6px;
-  font-size: var(--side-row);
 }
 .wf-place-panel .wf-callout-hide,
 .wf-place-panel .wf-callout-note {
@@ -9589,26 +9537,6 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   font-variant-numeric: tabular-nums;
   font-size: var(--side-k);
 }
-/* The labels (DRIVE, LEAVE BY, DARK SKY) and the values on the K6 scale. */
-.wf-place-panel .wf-callout-facts {
-  font-size: var(--side-val);
-}
-.wf-place-panel .wf-callout-facts i {
-  font-size: var(--side-k);
-  font-weight: 600;
-}
-/* K4: the topics are one line of text, not pills, so they do not look pressable. */
-.wf-callout-topics-line {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-  font-size: var(--side-val);
-  line-height: 1.5;
-  color: var(--color-ink-2);
-}
-.wf-place-panel .wf-callout-strip-toggle {
-  font-size: var(--side-val);
-}
-
 /* The bookmark's icon form (K3): the mark alone, lilac only when set; the words are `sr-only`. */
 .wf-fav.wf-fav--icon {
   min-width: var(--side-ctl-h, 34px);
@@ -12322,7 +12250,7 @@ section.wf-yp > .wf-cu-note { grid-column: 2; margin: 0; }
    of it — and the same rule dresses the callout's kicker below.
    ⚠️ Never CSS-uppercased: the callout's copy sits INSIDE the reason button's accessible name, and
    a CSS-transformed "SKY" or a short region name ("FIFE") can be announced as an initialism. It
-   is a mixed-case caption in the caption family (`.wf-callout-reason-more`). */
+   is a mixed-case caption in the caption family (`.wf-callout-comfort-k`). */
 .wf-loc-why-region,
 .wf-callout-reason-region {
   font-variant-numeric: tabular-nums;
@@ -15226,75 +15154,6 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
   color: var(--color-ink-2);
 }
 
-/* The sky block in the place panel and the phone callout (sky-symbols-plan.md, SK2): a header line, then time, temperature
-   and wind, then four thin bars. On the K6 side-column scale where the panel defines it (labels `--side-k`, values
-   `--side-val`); the fallbacks are the same figures, so the phone callout, which defines none, reads the same. Bars are
-   4px radius (`--r-badge`). The callout's body is its one scroller, so the block scrolls inside it under the max-height. */
-.wf-sky-block {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 2px 0;
-}
-.wf-sky-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.wf-sky-head-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.wf-sky-head-text b {
-  font-family: var(--font-sans);
-  font-size: var(--side-row, var(--fs-row));
-  font-weight: 600;
-  color: var(--color-ink);
-}
-.wf-sky-facts {
-  font-variant-numeric: tabular-nums;
-  font-size: var(--side-val, var(--fs-meta));
-  color: var(--color-ink-2);
-}
-.wf-sky-bars {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: 4px 8px;
-  align-items: center;
-}
-.wf-sky-bar-row { display: contents; }
-/* "Cloud overhead" (ux-findings-plan.md F2) spans the three columns above Low, Mid and High; Rain sits a little apart so
-   it does not read as captioned. */
-.wf-sky-bars-caption {
-  grid-column: 1 / -1;
-  font-size: var(--side-k, 10px);
-  font-weight: 600;
-  color: var(--color-ink-3);
-}
-.wf-sky-bars-caption ~ .wf-sky-bar-row[data-bar='rain'] > * { margin-top: 4px; }
-.wf-sky-bar-k {
-  font-size: var(--side-k, 10px);
-  font-weight: 600;
-  color: var(--color-ink-3);
-}
-.wf-sky-bar {
-  height: 6px;
-  border-radius: var(--r-badge);
-  overflow: hidden;
-}
-.wf-sky-bar > i {
-  display: block;
-  height: 100%;
-  background: var(--color-sky-cloud);
-}
-.wf-sky-bar > i.rain { background: var(--color-sky-rain); }
-.wf-sky-bar-v {
-  font-variant-numeric: tabular-nums;
-  font-size: var(--side-val, var(--fs-meta));
-  text-align: right;
-  color: var(--color-ink-2);
-}
 
 /* ── The legend bar (Fell F5f, design D7: bottom-left; its popover opens above it) ─────────────────────────────────
    The colour key as a bar: the low word, the ramp, the high word and a ⌃. Pressing it opens the one legend popover

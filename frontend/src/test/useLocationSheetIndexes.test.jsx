@@ -100,9 +100,6 @@ describe('useLocationSheetIndexes values', () => {
       confidence: 'HIGH',
       displayVerdict: 'UNRATED',
       sky: null,
-      lowCloudPercent: null,
-      midCloudPercent: null,
-      highCloudPercent: null,
       precipitationMm: null,
       temperatureCelsius: null,
       windSpeedMs: null,
@@ -133,6 +130,8 @@ describe('useLocationSheetIndexes values', () => {
       height: null,
       shortfall: null,
       fitPhrase: null,
+      tideMatch: null,
+      slotRating: null,
       skyRating: null,
     });
   });
@@ -159,6 +158,8 @@ describe('useLocationSheetIndexes values', () => {
       summary: 'Fiery',
       fierySky: null,
       goldenHour: null,
+      evaluatedAt: null,
+      evaluationModel: null,
       goldenHourStart: null,
       goldenHourEnd: null,
       blueHourStart: null,

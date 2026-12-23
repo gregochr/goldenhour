@@ -389,7 +389,6 @@ function stackProps(isMobile, card) {
 function SelectionCard({ selection, card, isMobile }) {
   const PlaceCard = isMobile ? MapCallout : MapPlacePanel;
   const { loc, activeMapEvent, hideDayCard } = selection;
-  const { handleOpenLocationSheet, stackNode } = card;
   return (
     <PlaceCard
       chipAlertNight={card.auroraAlertNight}
@@ -405,7 +404,6 @@ function SelectionCard({ selection, card, isMobile }) {
       // The window card's served pick: "Why it's the best bet" opens the place it names (null for a Lite reader).
       pick={card.bestPick}
       tideOnLight={card.getTideOnLightForLocation(loc)}
-      tideAlignmentIndex={card.mapTideIndex}
       eclipseSight={card.getEclipseForLocation(loc)}
       scoreIndex={card.scoreIndex}
       slotIndex={card.slotIndex}
@@ -439,8 +437,8 @@ function SelectionCard({ selection, card, isMobile }) {
       travelDay={isTravelDate(activeMapEvent?.date ?? card.date, card.travelRanges)}
       highWaterLead={highWaterLeadFor(activeMapEvent, card.bigSeasSelection)}
       onSelectEv={card.selectEvRow}
-      onOpenSheet={(opener) => handleOpenLocationSheet(false, null, stackNode ? opener : null)}
-      onOpenInPlan={(opener) => handleOpenLocationSheet(true, null, stackNode ? opener : null)}
+      travelRanges={card.travelRanges}
+      ratingFor={card.ratingFor}
       onClose={card.closeCallout}
       // Stacked over Ask (K5), laptop only: the slot, "Pick n of N", and the way back.
       {...stackProps(isMobile, card)}
@@ -470,7 +468,6 @@ SelectionCard.propTypes = {
     bestPick: PropTypes.object,
     viewlineUpsell: PropTypes.object,
     getTideOnLightForLocation: PropTypes.func.isRequired,
-    mapTideIndex: PropTypes.any,
     getEclipseForLocation: PropTypes.func.isRequired,
     scoreIndex: PropTypes.any,
     slotIndex: PropTypes.any,
@@ -495,7 +492,7 @@ SelectionCard.propTypes = {
     date: PropTypes.string,
     bigSeasSelection: PropTypes.any,
     selectEvRow: PropTypes.func,
-    handleOpenLocationSheet: PropTypes.func.isRequired,
+    ratingFor: PropTypes.func,
     stackNode: PropTypes.any,
     panelPickNav: PropTypes.any,
     backToAsk: PropTypes.func,
