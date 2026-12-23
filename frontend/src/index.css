@@ -1472,7 +1472,7 @@
   }
   /* The compact phone masthead (map-mobile-compact README §1; plan C1): 8px above ONE 34px line, then
      the 2px rule. Every phone tab, since a header that changes shape with the tab is worse than either
-     shape. The line is `WindowFirstShell`'s `.wf-mast-row`: the compact wordmark, then the right-hand
+     shape. The line is `.wf-mast-row`, drawn in `shell/ShellMasthead.jsx`: the compact wordmark, then the right-hand
      group (golden times, the admin's status dot, the ⋯ menu). */
   .wf-mast { padding: 0 var(--wf-gutter); }
   /* ≤ 52px in all (Fell F5c; screen-spec.md section 4): 51px of row and the band's 1px bottom border. The light is
@@ -4272,7 +4272,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
      minimised answer's one line takes the buttons' place, so the three-valued 74 / 126 / 112 collapsed
      to one. `MapView` still writes it inline on `.wf-map-tab` (one route). The one deliberate break of
      D-7 is the minimised state, where a callout may stand over the line: the sheet's height is the
-     same 74px there (`MapCallout`'s `bandKey` still repaints the band when it changes).
+     same 74px there (the place sheet stands on `--psh`, so CSS moves it).
 
      The counts footer has no phone home (plan §4 #10, §6 Q3 — "hidden until asked") — WITHDRAWN
      from the lifted stack entirely rather than given a new row in it, so this query no longer
@@ -4399,11 +4399,11 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   }
 
   /* The peek sheet's own RESTING height, published as a CSS custom property rather than a
-     measured rect (map-mobile-sheet-plan.md §5 D-7, §3 M2 task 8) — `MapCallout`'s phone band
-     reads this INSTEAD of measuring `.wf-map-peek`'s real DOM rect, because the callout and an
+     measured rect (map-mobile-sheet-plan.md §5 D-7, §3 M2 task 8) — the phone's place sheet
+     stands on this INSTEAD of measuring `.wf-map-peek`'s real DOM rect, because the callout and an
      open (356 / 470px) sheet never coexist on the phone in either order (D-7: every
      callout-opening route is a map tap, which collapses the sheet; a peek press clears the
-     selection first), so the band only ever has to clear the RESTING figure — never the live height
+     selection first), so the sheet only ever has to clear the RESTING figure — never the live height
      a `ResizeObserver` would report while the sheet happens to be open.
      ⚠️ This is the DEFAULT and, since C2, the only figure (74px in every resting state, the minimised line
      included). `MapView` still writes it INLINE on the pane from `peekRestingHeight()` — an inline custom
@@ -5460,7 +5460,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
    closed or the corner is not lifted (while a menu is OPEN its corner takes 1500 itself, #1060). The
    effective ladder inside `#map-container` (itself `position: relative; z-index: 0`) is: heat 410 /
    ring pane 415 / labels 650 / chrome 1100 — and everything nested in it, menus included — / ring
-   `.wf-selmk` 1200 / callout `.wf-callout` 1350 / tooltip 1400, EXCEPT a corner holding an open
+   `.wf-selmk` 1200 / place sheet `.wf-psheet` 1350 / tooltip 1400, EXCEPT a corner holding an open
    menu, which sits at 1500 (above all of these). */
 /* The pick medallion. Its INK and WEIGHT come from the grouped `[data-pick]` rules above, shared
    with `.wf-win-pick`; only the box is its own — see this class's note there for why the pill's
@@ -8234,43 +8234,123 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
   }
 }
 
-.wf-callout {
+/* ── The phone's place sheet (one-place-card-plan.md section 4) ────────────────────────────────────────
+   Full width, standing on the peek bar (`--psh`, 74px), z 1350 above it (1120). Not a dialog: no backdrop, no Back
+   entry. Two views of one box: `first`, capped at 55% of the map frame (`SHEET_FIRST_VIEW_SHARE` in
+   `utils/placeSheet.js` states the same figure), and `full`, up to the window control's lower edge. Nothing here
+   animates, so `prefers-reduced-motion` has nothing to turn off. */
+.wf-psheet {
   position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--psh, 74px);
   z-index: 1350;
-  border-radius: var(--r-panel);
-  border: 1px solid var(--color-line);
-  background: color-mix(in srgb, var(--color-bg) 96.5%, transparent);
-  backdrop-filter: blur(7px);
-  box-shadow: 0 22px 50px color-mix(in srgb, var(--color-shade) 72%, transparent);
-  padding: 12px 13px 10px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  /* Never under 300px: at 320x568 a 55% sheet (250px) clips the go link under the head (measured). */
+  max-height: max(55%, 300px);
+  padding: 0 13px 8px;
+  border-top: 1px solid var(--color-line);
+  border-radius: var(--r-panel) var(--r-panel) 0 0;
+  background: color-mix(in srgb, var(--color-bg) 97%, transparent);
+  backdrop-filter: blur(7px);
+  box-shadow: 0 -10px 30px color-mix(in srgb, var(--color-shade) 50%, transparent);
   color: var(--color-ink);
   font-family: var(--font-sans);
-  /* ⚠️ `overflow: visible` and NOT `auto`, and it is not a preference: the card takes a `max-height`
-     (inline — measured from the live chrome band every paint) and `.wf-callout-body` below is what
-     actually absorbs it. A scroll declared HERE would take the squeeze off the body and put a second
-     scroller around it; `hidden` would clip the overflow away with no way to reach it.
-     (It was also what kept the 11px `.wf-callout-tail` — an absolutely positioned child at
-     `top`/`bottom: -6px` — from being clipped off the card. That pointer was removed on 2026-09-05
-     at the owner's request, map-tab-v2-plan.md §4.30; the two reasons above are what still hold this
-     value in place.)
-
-     ⚠️ THE SCROLL MUST NOT LIVE ON A CONDITIONALLY-RENDERED CHILD. It briefly lived on
-     `.wf-callout-strip`, which is only in the DOM while the "every window" strip is OPEN — so in
-     the default collapsed state nothing could shrink, `max-height` clamped the border box while
-     `overflow: visible` let the content paint straight past the plate, and `offsetHeight` (which
-     `anchorCallout` places the card by) returned the clamped height for a card that was drawing
-     taller. Three independent review lenses caught it; it re-created the very defect the ceiling was
-     added to fix. `.wf-callout-body` is unconditional, which is the whole point of it. */
-  overflow: visible;
 }
-/* `flex: none` on every direct child except the body. Without it a card at its ceiling shrinks all
-   of them proportionally and each overflows its own box — the head, the verdict and the actions all
-   clipping a few pixels rather than one region scrolling. */
-.wf-callout > * {
+.wf-psheet[data-view='full'] {
+  max-height: calc(100% - var(--psh, 74px) - var(--wf-chrome-tl-h, 44px) - 20px);
+}
+/* Everything but the body is rigid: the squeeze of a capped sheet lands on the body alone. */
+.wf-psheet > :not(.wf-callout-body) {
   flex: none;
+}
+/* The grabber is a real 44px button, pulled 30px under what follows so the sheet spends 14px on it, not 44. It is
+   centred and 120px wide; the head's two buttons are grouped at the right and stacked above it
+   (`.wf-psheet-controls`), so a press anywhere on them is theirs. */
+.wf-psheet-grab {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-self: center;
+  justify-content: center;
+  width: 120px;
+  height: 44px;
+  margin: 0 0 -30px;
+  padding: 7px 0 0;
+  border: 0;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+}
+.wf-psheet-grab > span {
+  width: 40px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--color-edge);
+}
+.wf-psheet-grab:focus-visible,
+.wf-psheet-more:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+  border-radius: var(--r-ctl);
+}
+.wf-psheet-controls {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: 16px;
+}
+/* A drag starts on the grabber or head only, so the body's own scroll and the map's pan are never fought. */
+.wf-psheet-head {
+  touch-action: none;
+}
+.wf-psheet-first,
+.wf-psheet-foot,
+.wf-psheet-rest {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wf-psheet-first > *,
+.wf-psheet-foot > *,
+.wf-psheet-rest > * {
+  flex: none;
+}
+/* The first view: the middle scrolls, the foot (Leave by, or a past window's rating block) stays put. */
+.wf-psheet[data-view='first'] .wf-psheet-body {
+  overflow: hidden;
+}
+/* The middle takes the squeeze (shrink 1000 to the foot's 1) down to one line's worth, then the foot scrolls. */
+.wf-psheet[data-view='first'] .wf-psheet-first {
+  flex: 1 1000 auto;
+  min-height: 44px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.wf-psheet[data-view='first'] .wf-psheet-foot {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.wf-psheet-more {
+  min-height: 44px;
+  border: 1px solid var(--color-edge);
+  border-radius: var(--r-ctl);
+  background: none;
+  font-size: var(--fs-ctl);
+  font-weight: 600;
+  color: var(--color-ink-2);
+  cursor: pointer;
+}
+/* The go row's own rule, where the full view ends with "Show in This week" alone. */
+.wf-psheet-rest .wf-callout-actions {
+  border-top: 0;
+  padding-top: 0;
 }
 /* The one flexible child, and it is ALWAYS rendered. `flex: 1 1 auto` + `min-height: 0` lets a card
    at its band ceiling squeeze this and only this; `overscroll-behavior` keeps a scroll that runs out
@@ -8448,7 +8528,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 }
 /* Overlay convergence C2 — a one-line fact under the verdict row (the aurora alert level, the
    travel-day notice). Same register as `.wf-callout-hide`; `overflow-wrap` so a long notice wraps
-   inside the phone card's 266px rather than pushing it wide. */
+   inside the phone sheet rather than pushing it wide. */
 .wf-callout-note {
   margin: 0;
   font-variant-numeric: tabular-nums;
@@ -8634,10 +8714,9 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
    `.wf-callout-body` (the card's one scroller), after the facts row, so it shares that scroll and the
    card's measured height; the callout names its layout in its repaint dependencies.
 
-   ⚠️ Sizes are the spec's: a 44px star, a 40px "Didn't see it" and "Change". The phone card is 266px
-   wide with 13px side padding (238px inside, not the plan's 226 — §4 #1 assumed 10px), so five
-   columns and four 5px gaps leave a 43.59px cell; the phone override below takes the gap to 4px to
-   bring it to 44.39px (both measured in headless Chromium over this stylesheet, plan §0 O4a row). */
+   ⚠️ Sizes are the spec's: a 44px star, a 40px "Didn't see it" and "Change". The phone's old 266px card
+   left 238px inside its 13px padding, where five columns and four 5px gaps gave a 43.59px cell, so the phone override
+   below takes the gap to 4px (44.39px, measured; plan §0 O4a row). The full-width sheet is wider, so the cells grow. */
 .wf-rate {
   border-top: 1px solid var(--color-line);
   padding-top: 9px;
@@ -8776,7 +8855,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
    238px inner width they do not fit one line (Inversion alone is ~84px), so `flex-wrap` puts the fourth
    on a second row and `flex: 1 1 auto` lets each row fill the width. 36px high, taller than the 24px
    WCAG 2.2 minimum and shorter than the 40/44px of the primary controls: this is a secondary choice and
-   two rows of it must not dominate a 266px card. The pressed chip takes the star control's selected
+   two rows of it must not dominate a phone card. The pressed chip takes the star control's selected
    treatment; saving dims to .55 and the Lite lock to .45, both `aria-disabled` and never `disabled`. */
 .wf-seen {
   display: flex;
@@ -9200,7 +9279,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 /* ── The docked place panel (map-place-panel-plan.md K1 to K4, K6's scale) ─────────────────────────────────────────────
    On every width that is not the phone, the place card is a panel docked to the map's right edge: full height, 384px and
    never more than half the map, a fixed head (name, bookmark, ✕), a scrolling body and fixed actions. It is NOT modal.
-   The phone keeps the floating `.wf-callout` above; this block is the panel's alone, so the phone is visibly unchanged.
+   The phone has its own sheet (`.wf-psheet`) above; this block is the panel's alone.
 
    · z-index 1350, the card's own rung: above the chrome (1100) and the drilldown panels (1150), below the tooltip (1400)
      and the menus (1500). The tooltip may paint over the panel's edge: accepted.

@@ -1,9 +1,10 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
+import { SHEET_FIRST_VIEW_MIN, SHEET_FIRST_VIEW_SHARE } from '../utils/placeSheet.js';
 
 /**
- * The callout's three-line clamp and its ceiling, asserted against the REAL `index.css` — increment
+ * The callout's three-line clamp and the phone sheet's two views, asserted against the REAL `index.css` — increment
  * §1 (`docs/design/map-tab-v2/INCREMENT_sheet_and_tide.md`).
  *
  * <h2>Why a source-level test and not a rendered one</h2>
@@ -74,32 +75,31 @@ describe('the PHONE card clamp — increment §1 (the docked panel has none: see
     expect(declared('.wf-callout-reason-text', 'user-select')).toBe('text');
   });
 
-  it('keeps the card itself unclipped, so the squeeze stays on the body', () => {
-    // `visible` is what leaves `.wf-callout-body` as the one scroller under the inline
-    // `max-height`: `auto`/`scroll` here would wrap it in a second one, `hidden` would clip the
-    // overflow away with no way to reach it. It ALSO used to be what kept `.wf-callout-tail` (an
-    // absolutely positioned child at top/bottom -6px) from being clipped off the card — that
-    // pointer was removed on 2026-09-05 (map-tab-v2-plan.md §4.30), so the rule below pins that it
-    // is gone from the stylesheet rather than merely unrendered.
-    expect(declared('.wf-callout', 'overflow')).toBe('visible');
-    // `css()` strips comments, so the removal note left at the `overflow` declaration cannot
-    // satisfy this — only a real rule coming back would.
-    expect(bodies('.wf-callout-tail')).toHaveLength(0);
-    expect(css()).not.toContain('wf-callout-tail');
+});
+
+describe('the phone place sheet\'s two views (one-place-card-plan.md section 4)', () => {
+  it('caps the first view at the share utils/placeSheet.js states, and the full view under the window control', () => {
+    expect(declared('.wf-psheet', 'max-height')).toBe(`max(${Math.round(SHEET_FIRST_VIEW_SHARE * 100)}%, ${SHEET_FIRST_VIEW_MIN}px)`);
+    expect(declared('.wf-psheet[data-view=\'full\']', 'max-height'))
+      .toBe('calc(100% - var(--psh, 74px) - var(--wf-chrome-tl-h, 44px) - 20px)');
+    expect(declared('.wf-psheet', 'bottom')).toBe('var(--psh, 74px)');
   });
 
-  it('puts the ceiling’s squeeze on the ALWAYS-rendered body, never a conditional child', () => {
-    // ⚠️ The regression three review lenses caught. The scroll briefly lived on
-    // `.wf-callout-strip`, which is only in the DOM while the strip is open — so a collapsed card
-    // at its ceiling had nothing able to shrink, painted past its own plate, and reported the
-    // clamped height to the placer. `.wf-callout-body` is unconditional.
+  it('puts the squeeze on the body alone, which is always rendered', () => {
+    expect(declared('.wf-psheet > :not(.wf-callout-body)', 'flex')).toBe('none');
     expect(declared('.wf-callout-body', 'overflow-y')).toBe('auto');
-    expect(declared('.wf-callout-body', 'flex')).toBe('1 1 auto');
     expect(declared('.wf-callout-body', 'min-height')).toBe('0');
-    // Every other direct child is rigid, so the squeeze lands on the body alone.
-    expect(declared('.wf-callout > *', 'flex')).toBe('none');
-    // And the strip does NOT claim the squeeze — that is what made it conditional-dependent.
+    // The first view scrolls its middle, so the foot (Leave by) stays on screen; the strip claims no squeeze.
+    expect(declared('.wf-psheet[data-view=\'first\'] .wf-psheet-body', 'overflow')).toBe('hidden');
+    expect(declared('.wf-psheet[data-view=\'first\'] .wf-psheet-first', 'overflow-y')).toBe('auto');
     expect(declared('.wf-callout-strip', 'flex')).toBeNull();
+  });
+
+  it('fights no scroll or pan: only the grabber and head claim the touch', () => {
+    expect(declared('.wf-psheet-grab', 'touch-action')).toBe('none');
+    expect(declared('.wf-psheet-head', 'touch-action')).toBe('none');
+    expect(declared('.wf-psheet', 'touch-action')).toBeNull();
+    expect(declared('.wf-callout-body', 'touch-action')).toBeNull();
   });
 });
 

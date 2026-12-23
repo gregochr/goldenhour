@@ -19,6 +19,7 @@ let mockIsMobile = false;
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
 
 import MapCallout from '../components/map/MapCallout.jsx';
+import { openFullView } from './sheetKit.js';
 import { EVENT_KIND } from '../utils/mapEvents.js';
 
 const TODAY = '2026-06-15';
@@ -73,6 +74,7 @@ async function mount(props = {}) {
   await act(async () => {
     result = render(<MapCallout location={LOCATION} event={SOLAR} rating={4} {...props} />);
   });
+  openFullView();
   // Unmounted by the caller between mounts — never by clearing the body, which would also remove
   // the map container the card places itself in and leave every later absence check vacuous.
   return result;
@@ -136,7 +138,7 @@ describe('MapCallout — the travel-day notice', () => {
   });
 });
 
-describe('MapCallout — both lines on the 266px phone card', () => {
+describe('MapCallout — both lines on the phone sheet', () => {
   // jsdom lays nothing out, so whether these lines FIT at 266px (or a 390px/320px viewport) is NOT
   // tested here: that is a browser-verification claim. What is pinned: the lines mount on the phone
   // card, carry the shared note class (the one the stylesheet makes wrap), and sit outside the
@@ -144,7 +146,7 @@ describe('MapCallout — both lines on the 266px phone card', () => {
   it('mounts them on the phone card, as note blocks outside the verdict row', async () => {
     mockIsMobile = true;
     const first = await mount({ event: AURORA, auroraAlertLevel: 'MODERATE' });
-    expect(screen.getByTestId('map-callout').style.width).toBe('266px');
+    expect(screen.getByTestId('map-callout')).toHaveAttribute('data-variant', 'card');
     expect(screen.getByTestId('map-callout')).toContainElement(screen.getByTestId('map-callout-aurora-level'));
     expect(screen.getByTestId('map-callout-aurora-level')).toHaveClass('wf-callout-note');
     first.unmount();
@@ -157,48 +159,8 @@ describe('MapCallout — both lines on the 266px phone card', () => {
   });
 });
 
-describe('MapCallout — both lines re-measure the card when they arrive with it open', () => {
-  // The travel-day ranges and the live aurora scoring are fetches that can land after the card is
-  // up, adding a whole line with nothing else in the repaint dependency list moving. The repaint
-  // path is observed through the map projection every `paint()` reads.
-  const projectionCalls = () => {
-    const spy = vi.fn(currentMap.latLngToContainerPoint);
-    currentMap.latLngToContainerPoint = spy;
-    return spy;
-  };
-  const rerender = async (view, props) => {
-    await act(async () => {
-      view.rerender(<MapCallout location={LOCATION} event={SOLAR} rating={4} {...props} />);
-    });
-  };
-
-  it('repaints when travelDay flips on', async () => {
-    const view = await mount({ travelDay: false });
-    const spy = projectionCalls();
-    await rerender(view, { travelDay: false });
-    const before = spy.mock.calls.length;
-    await rerender(view, { travelDay: true });
-    expect(spy.mock.calls.length).toBeGreaterThan(before);
-  });
-
-  it('repaints when auroraAlertLevel arrives', async () => {
-    const view = await mount({ event: AURORA, auroraAlertLevel: null });
-    const spy = projectionCalls();
-    const again = async (props) => {
-      await act(async () => {
-        view.rerender(<MapCallout location={LOCATION} event={AURORA} rating={4} {...props} />);
-      });
-    };
-    await again({ auroraAlertLevel: null });
-    const before = spy.mock.calls.length;
-    await again({ auroraAlertLevel: 'STRONG' });
-    expect(spy.mock.calls.length).toBeGreaterThan(before);
-  });
-});
-
 describe('MapCallout — the aurora kind literal', () => {
   it("the callout's 'aur' literal is mapEvents.EVENT_KIND.AURORA", () => {
     expect(EVENT_KIND.AURORA).toBe('aur');
   });
 });
-

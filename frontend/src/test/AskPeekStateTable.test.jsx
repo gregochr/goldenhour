@@ -499,7 +499,7 @@ describe('the sheet at rest', () => {
 
   // The same fixture with picks ON the map, so the phone-only props have something to be wrong about:
   // a sheet that is not there must never be an obstacle, an inset or a band.
-  it('desktop and tablet with picks on the map: no camera inset, no label obstacle, no callout band — the same fixture', async () => {
+  it('desktop and tablet with picks on the map: no camera inset, no label obstacle — the same fixture', async () => {
     mockIsMobile = false;
 
     await mount('answer', withPicks);
@@ -509,7 +509,6 @@ describe('the sheet at rest', () => {
       top: 0, right: 0, bottom: 0, left: 0,
     });
     expect(lastLabels().bottomInset).toBe(0);
-    expect(calloutCalls.at(-1).bandKey).toBeNull();
   });
 });
 
@@ -621,27 +620,15 @@ describe('§2.7 table — row: ordinary chip press', () => {
     expect(screen.getByTestId('mock-callout')).toHaveTextContent('Near');
   });
 
-  it('with the answer minimised: the callout opens over the minimised line, and its band is told the height', async () => {
+  it('with the answer minimised: the callout opens over the minimised line', async () => {
     await mount('answer');
 
     await pressOrdinaryChip();
 
     expect(mode()).toBe('minimised');
     expect(screen.getByTestId('mock-callout')).toHaveTextContent('Near');
-    // D-7 is broken in exactly this state, so the card's band must be measured against 74 — and
-    // repaint when that changes (`bandKey`, which is what a stale band is repainted on).
-    expect(calloutCalls.at(-1).bandKey).toBe(74);
-    expect(psh()).toBe('74px');
-  });
-
-  it('the callout\'s band follows the sheet when it changes height under a placed card', async () => {
-    await mount('answer');
-    await pressOrdinaryChip();
-    expect(calloutCalls.at(-1).bandKey).toBe(74);
-
-    await setPhase('empty'); // the answer is cleared elsewhere: the sheet comes down to the four buttons
-
-    expect(calloutCalls.at(-1).bandKey).toBe(74);
+    // D-7 is broken in exactly this state: the place sheet stands on the 74px line, which CSS reads off `--psh`
+    // (`.wf-psheet`, pinned in mapCalloutClampCascade).
     expect(psh()).toBe('74px');
   });
 });
@@ -707,7 +694,6 @@ describe('§2.7 table — row: pick chip press (phone, P1)', () => {
 
     expect(screen.getByTestId('mock-callout')).toHaveTextContent('Near');
     expect(mode()).toBe('minimised');
-    expect(calloutCalls.at(-1).bandKey).toBe(74);
   });
 
   it('with the answer minimised: stays minimised, and the callout opens over the line', async () => {
@@ -782,9 +768,7 @@ describe('§2.7 table — row: pick chip press (phone, P1)', () => {
     expect(screen.getByTestId('mock-callout')).toHaveTextContent('Near');
   });
 
-  // Panels about the map persist under a press on it (map-landing L3), and an ordinary chip's callout
-  // already opens over an open drilldown: a pick chip does the same.
-  it('with a drilldown open: it stays, the sheet stays at its line, and the callout opens over it', async () => {
+  it('with a drilldown open: the full-width place sheet would cover it, so it closes and the sheet stays at its line', async () => {
     await mountPicks('answer');
     pressPill();
     fireEvent.click(screen.getByTestId('wf-map-peek-drilldown'));
@@ -792,7 +776,8 @@ describe('§2.7 table — row: pick chip press (phone, P1)', () => {
 
     await chipChosen(2);
 
-    expect(screen.getByTestId('wf-win-panel')).toBeInTheDocument();
+    // one-place-card-plan.md section 4 supersedes map-landing L3 on the phone: the sheet is the frame's full width.
+    expect(screen.queryByTestId('wf-win-panel')).not.toBeInTheDocument();
     expect(mode()).toBe('minimised');
     expect(screen.getByTestId('mock-callout')).toHaveTextContent('Near');
   });

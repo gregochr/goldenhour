@@ -290,8 +290,18 @@ test.describe('Accessibility scan (advisory)', () => {
       await openMapView(page);
       await clickMiddleChip(page);
       await expect(page.getByTestId('map-callout')).toBeVisible();
-      await expect(page.getByTestId('map-callout-reason')).toBeVisible();
-      await scan(page, testInfo, 'map-callout');
+      // A phone draws the card as a sheet with two views; the reason is in the full one, so both are scanned.
+      if (testInfo.project.name.includes('phone')) {
+        await expect(page.getByTestId('map-callout')).toHaveAttribute('data-view', 'first');
+        await scan(page, testInfo, 'map-callout-first');
+        await page.getByTestId('map-sheet-more').click();
+        await expect(page.getByTestId('map-callout')).toHaveAttribute('data-view', 'full');
+        await expect(page.getByTestId('map-callout-reason')).toBeVisible();
+        await scan(page, testInfo, 'map-callout-full');
+      } else {
+        await expect(page.getByTestId('map-callout-reason')).toBeVisible();
+        await scan(page, testInfo, 'map-callout');
+      }
     });
   });
 });

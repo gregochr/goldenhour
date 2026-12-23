@@ -1,23 +1,7 @@
 /**
- * `MapView`'s `tideStripHeight` wiring (tide-window-plan.md T7 follow-up, Codex P1 on the T7 PR).
- * Modelled directly on `MapViewSelectionOrdering.test.jsx`'s own scaffold (the fixture that gets a
- * real selection through to a mocked `MapCallout` probe) — this file's own concern is narrower and
- * orthogonal to that one: does `MapView` actually carry `MapTideStrip`'s `onHeightChange` report
- * into `MapCallout`'s `tideStripHeight` prop?
- *
- * <p>⚠️ **Desktop/tablet-only since map-mobile-sheet-plan.md §3 M3 task 5.** Through T7 there were
- * TWO call sites sharing this state (desktop/tablet nested in `.wf-map-chrome-bl`, phone as its
- * sibling) — M3 retires the phone mount outright, so `tideStripHeight` now has exactly one writer.
- * On the phone `MapCallout`'s own band reads the peek sheet's fixed `--psh` instead (§5 D-7,
- * unchanged code, wired at M2) — never a live-measured strip height, which is what this file's own
- * phone-viewport test below proves: no `MapTideStrip` mounts at all, so the state this describe
- * block is about never moves on that viewport, full stop.
- *
- * `MapCallout.test.jsx` pins that a CHANGING `tideStripHeight` prop actually retriggers that
- * component's own repaint; `MapTideStrip.test.jsx` pins that `onHeightChange` itself is called with
- * the right numbers on the right occasions. This file is the missing middle link: that `MapView`
- * really does connect the two on the ONE viewport that still has a mount, rather than merely being
- * plausible from reading the three files in isolation.
+ * What only `MapView` can prove about its place card: the briefing's slot index, the reader's role and the outcome
+ * ratings reach it, a phone mounts no tide strip, and the phone's counts footer stays in the accessibility tree. The
+ * file keeps its name from the strip-height wiring it also held, which went with the marker-anchored phone card.
  */
 import React from 'react';
 import {
@@ -63,44 +47,27 @@ vi.mock('../components/map/MapLabels.jsx', () => ({
   ),
 }));
 
-/** This file's own core assertion target: every `tideStripHeight` value `MapCallout` was ever
- * handed, in render order. */
-const calloutTideStripHeights = [];
 /** Every `slotIndex` `MapCallout` was handed (unrated-verdict-plan.md U2, Codex #1140 round 2). */
 const calloutSlotIndexes = [];
 /** Every `{userRole, ratings}` pair `MapCallout` was handed (outcome-rating-plan.md §2 #5). */
 const calloutRatingProps = [];
 vi.mock('../components/map/MapCallout.jsx', () => ({
   default: (props) => {
-    calloutTideStripHeights.push(props.tideStripHeight);
     calloutSlotIndexes.push(props.slotIndex);
     calloutRatingProps.push({ userRole: props.userRole, ratings: props.ratings });
-    return <div data-testid="probe-callout">{JSON.stringify(props.tideStripHeight)}</div>;
+    return <div data-testid="probe-callout" />;
   },
 }));
 // MapView mounts the docked place panel on every width but the phone: it takes the card's probe above.
 vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
 
-/** The strip probe — exposes the SAME `onHeightChange` prop `MapView` hands it, via a button per
- * viewport-independent test value, so a test can invoke it directly without needing a real
- * `ResizeObserver`/`offsetHeight` or a served tide fact to make the real component visible at all
- * (`MapTideStrip.test.jsx`/`MapTideStrip`'s own `onHeightChange` contract is pinned there, not
- * here — this file only proves `MapView` WIRES the callback through, the same division of labour
- * `MapViewBriefingScoreWiring.test.jsx` draws for `briefingScore`). ⚠️ **Only ONE `MapView` call
- * site renders this mock since map-mobile-sheet-plan.md §3 M3 task 5** — the desktop/tablet mount
- * mounted by the toolbar's Tide button (`.wf-map-toolbar`). The phone's own former sibling mount (T7 #16) is retired; on the
- * phone `mockIsMobile` below picks a viewport where this mock never renders at all. */
-const tideStripCalls = [];
-// Fell F5f: the strip is mounted by the toolbar's Tide button (`MapToolbar`), which `MapView` hands the one
-// `onHeightChange`; the probe stands in for that mount, so this file still proves the callback is WIRED through.
+/** Stands in for the toolbar, whose Tide button is the strip's only mount. */
 vi.mock('../components/map/MapToolbar.jsx', () => ({
-  default: (props) => {
-    tideStripCalls.push(props.tide);
+  default: () => {
     return (
       <button
         type="button"
         data-testid="probe-tide-strip"
-        onClick={() => props.tide.onHeightChange?.(166)}
       >
         tide strip
       </button>
@@ -201,10 +168,8 @@ async function selectTheSpot() {
 beforeEach(() => {
   localStorage.clear();
   mockIsMobile = false;
-  calloutTideStripHeights.length = 0;
   calloutSlotIndexes.length = 0;
   calloutRatingProps.length = 0;
-  tideStripCalls.length = 0;
 });
 
 afterEach(() => {
@@ -245,33 +210,13 @@ describe('MapView — the rating block\'s inputs reach MapCallout (outcome-ratin
   });
 });
 
-describe('MapView — tideStripHeight reaches MapCallout (T7 follow-up, Codex P1)', () => {
-  it('starts at null before the strip has reported any height', async () => {
-    await renderMap();
-    await selectTheSpot();
-    expect(screen.getByTestId('probe-callout')).toBeInTheDocument();
-    expect(calloutTideStripHeights.at(-1)).toBeNull();
-  });
-
-  it('the desktop MapTideStrip mount\'s onHeightChange updates the SAME state MapCallout reads', async () => {
-    await renderMap();
-    await selectTheSpot();
-
-    fireEvent.click(await screenFindProbe('probe-tide-strip'));
-
-    expect(calloutTideStripHeights.at(-1)).toBe(166);
-  });
-
-  it('⚠️ M3: no MapTideStrip mounts on the phone at all any more — the peek sheet\'s Tide section replaced it, and MapCallout\'s phone band reads `--psh`, never this state', async () => {
+describe('MapView — the MapTideStrip mount', () => {
+  it('⚠️ M3: no MapTideStrip mounts on the phone at all any more — the peek sheet\'s Tide section replaced it', async () => {
     mockIsMobile = true;
     await renderMap();
     await selectTheSpot();
 
-    // No probe to click — the assertion IS its absence. `tideStripHeight` therefore never leaves
-    // the null it started at (the first test above), which is the whole point of retiring the
-    // phone mount rather than merely leaving it unreachable.
     expect(document.querySelectorAll('[data-testid="probe-tide-strip"]')).toHaveLength(0);
-    expect(calloutTideStripHeights.at(-1)).toBeNull();
   });
 
   it('exactly ONE MapTideStrip mount exists on the desktop/tablet viewport — the phone caller is gone, not merely inert', async () => {

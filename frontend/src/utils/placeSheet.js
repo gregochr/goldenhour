@@ -1,0 +1,86 @@
+/**
+ * The phone's place sheet (one-place-card-plan.md section 4), pure and DOM-free: how tall its first view may be, where a
+ * selected place must sit to stay visible above it, and what a drag on its grabber or head means.
+ */
+
+/** The first view's cap, as a share of the map frame's height (the stylesheet's `max-height` states the same figure). */
+export const SHEET_FIRST_VIEW_SHARE = 0.55;
+
+/** The cap's floor, px: on a short phone a 55% sheet would clip the go link (the stylesheet states it too). */
+export const SHEET_FIRST_VIEW_MIN = 300;
+
+/** How far a place keeps from the sheet's top, the frame's sides and the top chrome, px (its ring is 17px of radius). */
+const CLEAR_MARGIN = 26;
+
+/** A drag this far up or down on the grabber or head changes the view; shorter is a press. */
+export const SHEET_DRAG_PX = 40;
+
+/**
+ * What a sheet of the first view's cap would cover of the frame's bottom, px: the estimate a door's fit uses before the
+ * sheet exists to be measured.
+ *
+ * @param {number} frameHeight the map frame's height
+ * @param {number} psh the peek bar's resting height, which the sheet stands on
+ * @param {number} [measured] the first view's measured height, when a sheet is already up
+ * @returns {number} px, or 0 for a frame with no height
+ */
+export function sheetCover(frameHeight, psh, measured = 0) {
+  if (!(frameHeight > 0)) return 0;
+  const cap = Math.max(Math.round(frameHeight * SHEET_FIRST_VIEW_SHARE), SHEET_FIRST_VIEW_MIN);
+  return psh + (measured > 0 ? measured : cap);
+}
+
+/**
+ * The pan that brings a selected place clear of the sheet, or none. The clear area is the frame below the top chrome and
+ * above everything the sheet covers; a place already in it leaves the map where it is. When the frame is too short for
+ * any clear area at all, the place goes just above the sheet, never under it.
+ *
+ * @param {object} args
+ * @param {{x: number, y: number}} args.point the place's container pixel
+ * @param {{x: number, y: number}} args.size the frame's size
+ * @param {number} args.cover what the sheet and the peek bar cover of the frame's bottom, px
+ * @param {number} [args.top] the top chrome's lower edge, px
+ * @returns {?[number, number]} the offset for {@code map.panBy}, or null when the map should not move
+ */
+export function placeSheetPan({
+  point, size, cover, top = 0,
+}) {
+  const left = CLEAR_MARGIN;
+  const right = size.x - CLEAR_MARGIN;
+  const bottom = size.y - cover - CLEAR_MARGIN;
+  const upper = Math.min(top + CLEAR_MARGIN, bottom);
+  if (point.x >= left && point.x <= right && point.y >= upper && point.y <= bottom) return null;
+  const x = point.x >= left && point.x <= right ? point.x : size.x / 2;
+  return [point.x - x, point.y - (upper + bottom) / 2];
+}
+
+/**
+ * Whether a sheet that has grown from {@code before} to {@code after} has just covered a place that was clear of it: the
+ * one case in which a place already on screen is panned again (a warning or a score landing late).
+ *
+ * @param {object} args
+ * @param {number} args.x the place's container pixel column; a place the reader has panned off to the side stays there
+ * @param {number} args.y the place's container pixel row
+ * @param {number} args.width the frame's width
+ * @param {number} args.height the frame's height
+ * @param {number} args.before what was covered before, px
+ * @param {number} args.after what is covered now, px
+ * @returns {boolean}
+ */
+export function newlyCovered({
+  x, y, width, height, before, after,
+}) {
+  return after > before && x >= 0 && x <= width && y > height - after - CLEAR_MARGIN && y <= height - before - CLEAR_MARGIN;
+}
+
+/**
+ * What a finished drag asks for.
+ *
+ * @param {number} dy the pointer's travel down the screen, px (negative is up)
+ * @returns {?boolean} true to show the full view, false the first view, null for a press or a short wobble
+ */
+export function dragIntent(dy) {
+  if (dy <= -SHEET_DRAG_PX) return true;
+  if (dy >= SHEET_DRAG_PX) return false;
+  return null;
+}

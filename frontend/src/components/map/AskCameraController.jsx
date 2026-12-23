@@ -109,6 +109,8 @@ const insetKeyOf = (inset) => `${inset.top ?? 0}|${inset.right ?? 0}|${inset.bot
  * @param {{top: number, right: number, bottom: number, left: number}} [props.inset] what a surface
  *        covers of the frame; none by default. The phone's peek sheet is the one caller that passes one
  *        (F4): 470 with the Ask section open, 112 for the minimised line — a change re-applies the move
+ * @param {number} [props.placeCover] what the phone's place sheet and peek bar cover of the frame's bottom, px: a move
+ *        made while it is up pads by it (never a re-apply of its own)
  * @param {?number} [props.doorNonce] the last map door's handoff nonce, or null
  * @param {function(): void} [props.onTakeView] called before a fit or a pick of the camera's own (not a
  *        re-apply): the selected place's pan is then owed to nobody ({@code useMapCamera})
@@ -120,7 +122,7 @@ const insetKeyOf = (inset) => `${inset.top ?? 0}|${inset.right ?? 0}|${inset.bot
  */
 export default function AskCameraController({
   active, answerId, points, selection, inset = NO_INSET, onOwnMove = null, onTakeView = null, doorNonce = null,
-  overtakenAnswerId = null, panelRoom = null,
+  overtakenAnswerId = null, placeCover = 0, panelRoom = null,
 }) {
   const map = useMap();
   /** The answer already fitted — never fitted twice. */
@@ -157,7 +159,14 @@ export default function AskCameraController({
   /** True while this controller itself calls {@code invalidateSize} (its own resize is no news). */
   const resizing = useRef(false);
   const latest = useRef(null);
-  useEffect(() => { latest.current = { points, selection, inset, panelRoom }; });
+  // The phone's place sheet also covers the frame's bottom: every move reads it, but it is no part of `insetKey`, so a
+  // sheet opening never re-applies a move and drags the map off the place just tapped.
+  const covered = placeCover > (inset.bottom ?? 0) ? { ...inset, bottom: placeCover } : inset;
+  useEffect(() => {
+    latest.current = {
+      points, selection, inset: covered, insetKey: insetKeyOf(inset), panelRoom,
+    };
+  });
   /**
    * The inset with the docked place panel's width on the right, asked as a move is made: a panel that opens later does
    * not re-apply, or a pin tap would snap the map back to the picks.
@@ -216,7 +225,7 @@ export default function AskCameraController({
     // The size Leaflet holds may be stale (the pane was hidden, the dock just animated).
     remeasure();
     const reduced = prefersReducedMotion();
-    appliedInset.current = insetKeyOf(pad);
+    appliedInset.current = latest.current.insetKey;
 
     passOverOld();
 
@@ -261,7 +270,7 @@ export default function AskCameraController({
       if (!move || frameHasNoBox(map)) return;
       remeasure();
       const pad = latest.current.inset;
-      appliedInset.current = insetKeyOf(pad);
+      appliedInset.current = latest.current.insetKey;
       startOwnMove();
       if (move.kind === 'fit') {
         map.fitBounds(move.bounds, { ...fitOptions(map, clearOfPanel(pad)), animate: false });
@@ -359,5 +368,6 @@ AskCameraController.propTypes = {
   onTakeView: PropTypes.func,
   doorNonce: PropTypes.number,
   overtakenAnswerId: PropTypes.number,
+  placeCover: PropTypes.number,
   panelRoom: PropTypes.func,
 };

@@ -86,13 +86,13 @@ function kindShort(event) {
 }
 
 /**
- * The place card's CONTENT, shared by the phone's floating `MapCallout` and the docked `MapPlacePanel`
+ * The place card's CONTENT, shared by the phone's `MapCallout` sheet and the docked `MapPlacePanel`
  * (docs/engineering/map-place-panel-plan.md section 2.1). It renders everything between the header and the
  * actions: the verdict, warnings, notes, the reason, the facts, the rating block, the tide block, the topics and the
  * every-event strip. It positions nothing and keeps no layout state of its own: that lives in
  * `usePlaceBodyState`, called by the parent (the phone card places itself from it) and passed in as `state`.
  *
- * <p>`variant` is `'panel'` (the docked panel) or `'card'` (the phone card). Only the panel takes the K3 verdict
+ * <p>`variant` is `'panel'` (the docked panel) or `'card'` (the phone sheet). Only the panel takes the K3 verdict
  * line, the K4 leave-by wording and the topics line (section 6 #1); the card is unchanged. The reason's clamp and
  * typeface are the stylesheet's, scoped to the parent's root, not decided here. Every prop other than `variant`,
  * `state`, `isDay` and `closeRef` is the callout's own; see `MapCallout`'s documentation for each.
@@ -102,9 +102,11 @@ function kindShort(event) {
  * @param {object} props.state `usePlaceBodyState`'s return value
  * @param {boolean} props.isDay the wildlife hide's no-event "day mode" card
  * @param {{current: ?HTMLElement}} props.closeRef the parent's close button, the tide jump's focus survivor
+ * @param {?function(object): React.ReactNode} [props.arrange] lays out the named blocks `{lead, skyBlock, comfort, sky,
+ *        rating, tide, topics, strip}`; absent, they are drawn in that order
  */
 export default function MapPlaceBody({
-  variant, state, isDay, closeRef,
+  variant, state, isDay, closeRef, arrange = null,
   location, rating = null, event = null, driveMinutes = null, distanceMiles = null, driveTo = null,
   tideOnLight = null, tideAlignmentIndex = null, eclipseSight = null,
   scoreIndex = null, slotIndex = null, scoresKnown = false, ratingKnown = false, ratingRetrying = false,
@@ -365,7 +367,9 @@ export default function MapPlaceBody({
     </span>
   ));
 
-  return (
+  // The content as named blocks: the panel draws them in this order, the phone sheet (`arrange`) splits them between
+  // its first view (lead, topics), its foot (rating) and its full view (sky, tide, strip).
+  const lead = (
     <>
         {/* No verdict row in day mode: there is no window whose verdict it could state. */}
         {!isDay && !isPanel && (
@@ -419,7 +423,7 @@ export default function MapPlaceBody({
         {/* Overlay convergence C2 — the aurora alert level, the one word the popup's aurora block
             carried that the callout's stars did not. Its own line UNDER the verdict row rather than
             another chip IN it: that row already holds the kind word, the window label and the
-            rating badge, and a fourth item would wrap or push the badge off the 266px phone card.
+            rating badge, and a fourth item would wrap or push the badge off a phone's card.
             `'aur'` matches this file's existing literal kind tests (`'solar'`, `'astro'`); the value
             is pinned against `mapEvents.EVENT_KIND.AURORA` by a test. */}
         {!isDay && isHighWater && highWaterLead && (
@@ -438,24 +442,21 @@ export default function MapPlaceBody({
             Forecast not run — you&apos;re away (travel day).
           </p>
         )}
+    </>
+  );
+  // Three parts, in the panel's order: the sheet puts a hide's comfort summary in its first view and the rest in full.
+  const skyBlock = (
+    <>
         {/* The sky block (sky-symbols-plan.md, SK2): solar windows only, read off the served slot entry. A night
             window has no slot, so nothing shows; a hide's comfort day keeps its own temperature and wind, so it
             gets the header line alone. */}
         {!isDay && event?.kind === 'solar' && !travelDay && (
           <MapSkyBlock slot={slotEntry} eventType={event.eventType} headerOnly={comfortDay} />
         )}
-        {/* ⚠️ No status region here, deliberately: the failure line is announced by `MapView`'s
-            own (`statusLine`). A region inside this card would be mounted by the selection, so a
-            night that failed before a place was picked arrived in it already announced-to-nobody —
-            live regions announce changes, not what they are mounted with (Codex, #848). */}
-
-        {/* Increment §1 — the clamped prose IS the route, not a dead end.
-            ⚠️ THE CLAMP LIVES ON THE INNER SPAN, never on the button. `-webkit-line-clamp` requires
-            `display: -webkit-box`, so putting it on the button would (a) be silently killed by any
-            later `display: block` rule in this stylesheet — which is how the clamp died once during
-            the design — and (b) clamp the `Four days here ›` caption away along with the prose. The
-            button stays `display: block` and unclamped; only `.wf-callout-reason-text` is a box.
-            The `⋯` the clamp leaves is now a promise the caption keeps. */}
+    </>
+  );
+  const comfortSummaryBlock = (
+    <>
         {/* A wildlife hide's body on a SOLAR window: what it is, then its comfort forecast for this
             window's day, as the route into the four-day sheet (which holds the full hourly table) —
             the same press-to-peek shape the reason prose below has, and the same self-focus for the
@@ -499,6 +500,22 @@ export default function MapPlaceBody({
             </button>
           </>
         )}
+    </>
+  );
+  const sky = (
+    <>
+        {/* ⚠️ No status region here, deliberately: the failure line is announced by `MapView`'s
+            own (`statusLine`). A region inside this card would be mounted by the selection, so a
+            night that failed before a place was picked arrived in it already announced-to-nobody —
+            live regions announce changes, not what they are mounted with (Codex, #848). */}
+
+        {/* Increment §1 — the clamped prose IS the route, not a dead end.
+            ⚠️ THE CLAMP LIVES ON THE INNER SPAN, never on the button. `-webkit-line-clamp` requires
+            `display: -webkit-box`, so putting it on the button would (a) be silently killed by any
+            later `display: block` rule in this stylesheet — which is how the clamp died once during
+            the design — and (b) clamp the `Four days here ›` caption away along with the prose. The
+            button stays `display: block` and unclamped; only `.wf-callout-reason-text` is a box.
+            The `⋯` the clamp leaves is now a promise the caption keeps. */}
         {/* The same hide on an astro or aurora NIGHT: the verdict above is what it always was; this
             one line says where the daylight forecast is, through the same route. */}
         {comfortNight && (
@@ -622,6 +639,10 @@ export default function MapPlaceBody({
           </div>
         )}
 
+    </>
+  );
+  const ratingBlock = (
+    <>
         {/* "How was it?" (outcome-rating-plan.md §2 #5) — after the facts row (which a past window has
             already shortened) and ahead of the tide-fit block, so it sits between the why text and
             the actions as the design asks without being the last thing before them (§4 #12). Keyed on
@@ -663,6 +684,10 @@ export default function MapPlaceBody({
           />
         )}
 
+    </>
+  );
+  const tide = (
+    <>
         {/* The tide-fit block (T5, design spec §4) — keyed on a served tide fact EXISTING at all
             (`tideOnLight != null`), never on `onTheLight` (bundle rev 2's different, on-the-light
             question, which survives only inside `fitPhrase`'s offset clause — §1 #6). `TideFitBlock`
@@ -686,6 +711,10 @@ export default function MapPlaceBody({
             served sight for this location's own window. */}
         <EclipseSpotLine sight={eclipseSight} />
 
+    </>
+  );
+  const topicLine = (
+    <>
         {topics.length > 0 && !isPanel && (
           <div className="wf-callout-topics" data-testid="map-callout-topics">
             {topics.map((topic) => (
@@ -700,6 +729,10 @@ export default function MapPlaceBody({
           </p>
         )}
 
+    </>
+  );
+  const strip = (
+    <>
         {/* No every-event strip in day mode: there are no events. */}
         {!isDay && (
           <>
@@ -765,6 +798,22 @@ export default function MapPlaceBody({
         )}
           </>
         )}
+    </>
+  );
+
+  const parts = {
+    lead, skyBlock, comfort: comfortSummaryBlock, sky, rating: ratingBlock, tide, topics: topicLine, strip,
+  };
+  return arrange ? arrange(parts) : (
+    <>
+      {parts.lead}
+      {parts.skyBlock}
+      {parts.comfort}
+      {parts.sky}
+      {parts.rating}
+      {parts.tide}
+      {parts.topics}
+      {parts.strip}
     </>
   );
 }
@@ -856,11 +905,6 @@ export const placeCardPropTypes = {
   astroConditionsByDate: PropTypes.instanceOf(Map),
   auroraResultsByDate: PropTypes.instanceOf(Map),
   pendingNightRowIds: PropTypes.instanceOf(Set),
-  tideStripHeight: PropTypes.number,
-  bandKey: PropTypes.number,
-  /** The top-left chrome group's repaint nonce: it moves when the group's height does (a warning chip row arrives,
-   *  leaves or wraps), so the card is re-placed off the band the group makes. */
-  chromeKey: PropTypes.number,
   /** A hide's served hourly comfort rows for the active window's date — see the JSDoc above. */
   hourlyRows: PropTypes.arrayOf(PropTypes.object),
   /** A wildlife hide's card when the tab has no map event at all — see the JSDoc above. */
@@ -897,4 +941,6 @@ MapPlaceBody.propTypes = {
   state: PropTypes.object.isRequired,
   isDay: PropTypes.bool,
   closeRef: PropTypes.shape({ current: PropTypes.any }),
+  /** Given the named blocks, draws them (the phone sheet); absent, they are drawn in the panel's order. */
+  arrange: PropTypes.func,
 };

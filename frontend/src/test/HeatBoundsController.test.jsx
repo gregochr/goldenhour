@@ -6,6 +6,7 @@ import {
   describe, it, expect, beforeEach, vi,
 } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
+import L from 'leaflet';
 
 let fakeMap;
 vi.mock('react-leaflet', () => ({
@@ -159,6 +160,33 @@ describe('HeatBoundsController', () => {
     const { update } = mount({ bounds: BOUNDS, nonce: 0 });
 
     expect(() => update({ nonce: 1 })).not.toThrow();
+  });
+});
+
+// The phone's place sheet and the docked panel bring a hidden place out with `panBy` (`usePlacePan`). That is the app's
+// own move: data landing after it must still reframe, as it would have without the pan.
+describe('a place surface\'s own pan', () => {
+  it.each([
+    ['inside the frame', [0, 120]],
+    ['further than the frame', [0, 900]],
+  ])('does not take the view, %s', (_, offset) => {
+    const el = document.createElement('div');
+    Object.defineProperty(el, 'clientWidth', { value: 400, configurable: true });
+    Object.defineProperty(el, 'clientHeight', { value: 600, configurable: true });
+    document.body.appendChild(el);
+    const map = L.map(el, { zoomAnimation: false, fadeAnimation: false });
+    map.setView([54.5, -1.5], 7, { animate: false });
+    const moved = vi.fn();
+    map.on('moveend', moved);
+    const { result, unmount } = renderHook(() => useViewTaken(map));
+
+    act(() => { map.panBy(offset, { animate: false }); });
+
+    expect(moved).toHaveBeenCalled();
+    expect(result.current.current).toBe(false);
+    unmount();
+    map.remove();
+    el.remove();
   });
 });
 

@@ -19,6 +19,7 @@ vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
 
 import MapCallout from '../components/map/MapCallout.jsx';
+import { openFullView } from './sheetKit.js';
 import { buildScoreIndex } from '../utils/locationSheet.js';
 
 function withMeasuredCard(width, height) {
@@ -126,6 +127,7 @@ async function mount(props = {}) {
       <MapCallout location={LOCATION} event={PAST_EVENT} rating={4} {...props} />,
     );
   });
+  openFullView();
   return result;
 }
 
@@ -166,19 +168,4 @@ describe('MapCallout — a past window', () => {
     expect(screen.queryByTestId('map-callout-zoom')).not.toBeInTheDocument();
   });
 
-  it('re-measures the anchor when the window GOES past with its row id unchanged', async () => {
-    // The same id before and after: only `event.past` moved, so only it can trigger the repaint
-    // that re-anchors a card whose Drive / Leave by facts have just gone. Counted on the one
-    // `map.*` read `paint()` always makes (the shape MapCallout.test.jsx's event-id test uses).
-    const { rerender } = await mount({ event: FILLER_EVENT, driveMinutes: 65 });
-    const paintSpy = vi.spyOn(currentMap, 'latLngToContainerPoint');
-    const before = paintSpy.mock.calls.length;
-
-    await act(async () => {
-      rerender(<MapCallout location={LOCATION} event={PAST_EVENT} rating={4} driveMinutes={65} />);
-    });
-
-    expect(PAST_EVENT.id).toBe(FILLER_EVENT.id);
-    expect(paintSpy.mock.calls.length).toBeGreaterThan(before);
-  });
 });

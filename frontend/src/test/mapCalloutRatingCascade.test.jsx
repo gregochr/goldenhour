@@ -168,7 +168,7 @@ describe('the rating block — sizes (spec §3)', () => {
     expect(warmUses).toHaveLength(0);
   });
 
-  it('closes the grid\'s gap to 4px on the phone, so a 266px card\'s cell reaches 44px (plan §7)', () => {
+  it('closes the grid\'s gap to 4px on the phone, so a narrow card\'s cell reaches 44px (plan §7)', () => {
     const phone = phoneMedia();
     expect(declared('.wf-rate-grid', 'gap', phone)).toBe('4px');
   });

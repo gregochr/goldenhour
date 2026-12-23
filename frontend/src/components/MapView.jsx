@@ -116,6 +116,7 @@ import { useMapCamera } from '../hooks/useMapCamera.js';
 import { paneIsOffScreen } from '../utils/paneIsOffScreen.js';
 import { useMapFilters, DEFAULT_MIN_STARS } from '../hooks/useMapFilters.js';
 import { useMapMeasurements } from '../hooks/useMapMeasurements.js';
+import { sheetCover } from '../utils/placeSheet.js';
 import { askPeekMode, peekRestingHeight, peekTargetHeight } from '../utils/askPeek.js';
 import { askWindowOf } from '../utils/askMapContext.js';
 import { isNightType } from '../utils/askNights.js';
@@ -125,7 +126,8 @@ import {
 } from '../utils/mapViewModel.js';
 import {
   bestBetArrival, doorOpensPlace, doorFocusNames, doorLensPlan, doorLensScope, doorPlaceFraming, findPickLocation,
-  findPickRelaxation, selectionAfterDoorLens, topicDoorStep, warnFitFrame, warnFitPool,
+  findPickRelaxation, selectionAfterDoorLens, topicDoorStep, fitWithinFrame, warnFitFrame,
+  warnFitPool,
 } from '../utils/mapDoorPlans.js';
 
 /** No stood-down place labels: one frozen identity, so an empty answer never repaints the label pass. */
@@ -678,7 +680,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const mapPaneRef = useRef(null);
   const hasPane = Boolean(date) && locations.length > 0;
   const {
-    tideStripHeight, setTideStripHeight,
+    placeSheetHeight, setPlaceSheetHeight,
     paneWidth, ringsEnabled, toggleRings,
   } = useMapMeasurements({ mapPaneRef, hasPane });
   const placeBeside = usePlaceBesideAsk(placeSlot?.band ?? null, paneWidth);
@@ -1282,11 +1284,20 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
         key: fitBoundsKey('door', door.nonce),
         instant: door.nonce === mountDoorNonce,
         maxZoom: HOME_AND_PLACE_MAX_ZOOM,
-        ...homeAndPlacePadding(isMobile),
+        ...homeAndPlacePadding(isMobile, phoneSheetCover(), mapFrameHeight()),
       });
     } else if (framing === 'fly') {
       setFlyTarget({ lat: loc.lat, lon: loc.lon });
     }
+  }
+
+  /** The map frame's height, px: 0 while the pane is hidden or unmounted. */
+  function mapFrameHeight() {
+    return mapPaneRef.current?.querySelector('[data-testid="map-container"]')?.offsetHeight ?? 0;
+  }
+  /** What the phone's place sheet covers of the frame's bottom, peek bar included: measured, else its cap. 0 off the phone. */
+  function phoneSheetCover() {
+    return isMobile ? sheetCover(mapFrameHeight(), peekRestingHeight(), placeSheetHeight) : 0;
   }
 
   /**
@@ -1331,7 +1342,12 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     // Inline async wrapper (this file's own idiom, above) satisfies
     // react-hooks/set-state-in-effect while the setState still applies synchronously this tick.
     (async () => {
-      setOpenMapMenu((cur) => (typeof cur === 'string' && cur.startsWith('peek:') ? null : cur));
+      // The place sheet is the frame's full width, so a drilldown or a Best bet reason it would cover closes too
+      // (one-place-card-plan.md section 4).
+      setOpenMapMenu((cur) => (
+        typeof cur === 'string' && (cur.startsWith('peek:') || cur === 'window-panel') ? null : cur
+      ));
+      setBestBetKey(null);
     })();
     return undefined;
   }, [isMobile, selectedLocationName]);
@@ -3023,9 +3039,14 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     const chrome = pane?.querySelector('[data-testid="wf-map-chrome-tl"]');
     const peek = isMobile ? pane?.querySelector('[data-testid="wf-map-peek"]') : null;
     warnFitNonce.current += 1;
-    const { points, ...frame } = warnFitFrame(
-      pool, isMobile, chrome?.offsetHeight, peek?.offsetHeight, HOME_AND_PLACE_MAX_ZOOM,
+    const mapBox = pane?.querySelector('.leaflet-container');
+    const fit = warnFitFrame(
+      // With a place open the phone's sheet covers more than the peek bar.
+      pool, isMobile, chrome?.offsetHeight,
+      (peek?.offsetHeight ?? 0) + (isMobile && selectedLoc ? placeSheetHeight : 0), HOME_AND_PLACE_MAX_ZOOM,
     );
+    const { points, ...frame } = isMobile
+      ? fitWithinFrame(fit, { x: mapBox?.clientWidth, y: mapBox?.clientHeight }) : fit;
     const instant = doorNonce != null && doorNonce === mountDoorNonce;
     // A door's entry carries its nonce; a press has none, and is the reader's own move.
     const readerPick = doorNonce == null;
@@ -4226,9 +4247,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       lng: askSelectedSpot.lng,
       nonce: askWindow.nonce,
       // A phone chip choice (the one that opens the pick's callout): the chip was on screen to be tapped,
-      // so the camera stays where the reader has it — flying would put the point above the frame centre
-      // and the card (266px wide, ~300px tall) would then fit neither side of it and cover the ring just
-      // tapped; `MapCallout`'s own one-shot pan keeps the card in view, as for an ordinary chip. The
+      // so the camera stays where the reader has it — flying would only move a point already on screen.
+      // `MapCallout`'s own one-shot pan keeps it above the place sheet, as for an ordinary chip. The
       // expression is `askRowOn`'s (declared further down, so not read here).
       still: askWindow.callout === true && ((isMobile && askOffered) || dockPickOn),
     }
@@ -5450,7 +5470,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     section: sheetSection,
     phase: askPhase,
   });
-  /** What the sheet RESTS at — `--psh`, the callout's band and the chrome's floor. See `peekRestingHeight`. */
+  /** What the sheet RESTS at — `--psh`, the place sheet's floor and the chrome's. See `peekRestingHeight`. */
   const peekResting = isMobile ? peekRestingHeight() : null;
   /** What the sheet is heading for — the camera's inset, and the label placer's obstacle. */
   const peekTarget = peekTargetHeight(askMode, sheetSection != null);
@@ -5464,6 +5484,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * everywhere else it is no inset at all, which is what the camera was already being given.
    */
   const askInset = isMobile && askActive ? { ...NO_INSET, bottom: peekTarget } : NO_INSET;
+  /** The place sheet's cover, which a move of Ask's camera pads by too (read when it moves, never a re-apply of its own). */
+  const askPlaceCover = isMobile && selectedLocationName != null && placeSheetHeight > 0
+    ? peekResting + placeSheetHeight : 0;
 
   /**
    * A peek button (or the phone pill override) was pressed — the ONE toggle rule both routes share
@@ -5951,8 +5974,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       // the tree.
       data-testid="wf-map-pane"
       // The peek sheet's RESTING height, published for everything that clears it (`index.css`'s
-      // lifted stack, the Leaflet corner's padding) and for `MapCallout`'s band, which reads it off
-      // this element when it paints. 74 in every resting state (the minimised line included) since C2;
+      // lifted stack, the Leaflet corner's padding, the place sheet's `bottom`) and for the sheet's pan, which reads
+      // it off this element. 74 in every resting state (the minimised line included) since C2;
       // it was state-driven (74 / 126 / 112) while the Ask row stood above the buttons. Phone only — unset elsewhere, so desktop and tablet
       // see exactly the stylesheet's own value (none), as before.
       // Desktop and tablet publish the map room the docked place panel leaves (`--wf-room-w`), which bounds the toolbar's
@@ -6078,6 +6101,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               askPickSpots,
               askSelection,
               askInset,
+              placeCover: askPlaceCover,
               stampAskMove,
               stampViewTaken,
               doorNonce: planHandoff?.nonce ?? null,
@@ -6142,9 +6166,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               astroConditionsByDate,
               auroraNightRows,
               pendingNightRowIds,
-              tideStripHeight,
-              peekResting,
-              chromeTlNonce,
+              onSheetHeight: setPlaceSheetHeight,
               role,
               outcomeRatings,
               isAuroraMode,
@@ -6223,8 +6245,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
                 sunriseTime: tideStripSunriseTime,
                 sunsetTime: tideStripSunsetTime,
                 onSelectEv: selectEvRow,
-                mapPaneRef,
-                onHeightChange: setTideStripHeight,
                 upsell: {
                   open: tideUpsellOpen,
                   id: tideUpsellId,
