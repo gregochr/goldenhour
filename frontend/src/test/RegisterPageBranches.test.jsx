@@ -551,4 +551,26 @@ describe('RegisterPage branches', () => {
       expect(screen.getByTestId('sp-confirm')).toHaveAttribute('autocomplete', 'new-password');
     });
   });
+
+  describe('the Resend button stays mounted once the cooldown starts', () => {
+    it('is the same button, still focused', async () => {
+      const widgets = installCapturingTurnstile();
+      AuthApi.register.mockResolvedValue({});
+      AuthApi.resendVerification.mockResolvedValue({});
+      renderPage();
+      fillForm();
+      answer(widgets, 0, 'reg-token');
+      fireEvent.click(screen.getByTestId('reg-submit'));
+      await screen.findByTestId('check-email');
+      const button = screen.getByTestId('resend-button');
+      button.focus();
+
+      fireEvent.click(button);
+      await waitFor(() => expect(button).toHaveTextContent('Resend in 60s'));
+
+      expect(screen.getByTestId('resend-button')).toBe(button);
+      expect(button).toHaveFocus();
+      expect(button).toHaveAccessibleName('Resend in a moment');
+    });
+  });
 });
