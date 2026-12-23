@@ -70,14 +70,16 @@ sentence each time. `windowFirstCardsSteps.test.js` pins the key list.
 | Map with a place selected: all of the above, and the callout, its strip and the rating line | That place's own |
 | Leave by, location sheet | The place's own (unchanged) |
 | No postcode, or the light failed | The card's named best place's own time, else the served time. The map uses the same value |
-| Light still loading | The card's time is blank with its space held, so it never shows one minute and then another |
+| Light still loading (10 s at most, and again after a postcode change) | The card's time is blank with its space held, so it never shows one minute and then another. The map's window control, menu rows and peek rows hold the space too |
+| Map tooltip on a place that is not the selected one | That place's own time, else none |
 | Whether a window is over | Unchanged: the served earliest instant plus the afterglow |
 
 - **Change the time once, where the row is made, not in each reader.** Review found about ten readers of `card.time`
   and `row.time`, and none sorts, keys or expires on it. A second field would leave some of them behind.
 - `eventIso`, Leave by, warnings, expiry and tide **heights** never read the base's time. A tide height already sits
   beside a scoped time that is not its station's own minute (`mapScopedTime.js`), so its label follows the header.
-- A filler row (`served: false`, not past) stays without a time, by the guard `withScopedSolarTimes` has.
+- A filler row (`served: false`, not past) with no time stays without. One with a lent time takes the base's, so it does
+  not keep another place's minute beside base-time rows (*amended after the PR 3 review*).
 - Night windows are untouched.
 - On desktop and tablet, opening a card selects its best place, so the header then shows **that place's** minute, not
   the card's. That is the rule working: the place on screen is the one to set an alarm by.
@@ -110,11 +112,21 @@ dates). The existing fields do not change.
   today's scoped time. Keep unchanged rows as the same objects and check no effect re-runs because a selection
   re-made the list.
 - The menu's golden and blue hour name their place whenever no place is selected.
+- **Built (PR 3):** the location sheet's last-resort clock was `card.time`, so it now reads the served instant instead
+  (`eventIso`; an away cell carries `awayEventIso`, which warnings do not read), and prints no time when there is none.
+  Away cells get the base time from
+  `withBaseTimes`. A served map row already holds the card's value, so "today's scoped time" now reaches only past rows.
 - Correct the "nothing a reader could see" Javadoc on `earliestEventTime`.
+
+- **After the PR 3 review:** the request has a 10 s timeout; a failure is retried on the next focus or visibility event
+  (no timer); a failed refetch keeps the earlier answer's `days`, with today's pair taken from them (no civil times);
+  the answer is keyed on the settings version as well as the origin, never on the day.
 
 **Tests:** each row of section 4's table for Pro and Lite; an away origin while its light loads and after it fails;
 selecting and closing a place; a past window; a filler row; Find matching the printed time; expiry unchanged with a base
-15 minutes later than the earliest place. One E2E smoke check that the card, its lane and the unselected map header agree.
+15 minutes later than the earliest place. One E2E smoke check that the card and the unselected map header agree, with
+the light held back first. The watched lane is checked in a unit test (`baseLight.test.js`): the seeded fixture serves no
+watched date with a window plan in the pinned week.
 
 **Docs:** `screen-spec.md` section 5, `architecture-decisions.md` (rewrite sixth-class member (e) and its surface list),
 `map-tab.md`, `plan-tab.md`, and the guide wherever it explains a card's time.
@@ -141,6 +153,9 @@ digest wording, and any prompt change.
   line, the callout, the tooltip and the rating line, so the time is now set once at source.
 - The plan claimed the callout printed the place's own time. It prints the scoped time.
 - The base light had no route to the map, and filler rows would have gained times.
+- The PR 3 reviews: a request with no timeout would have blanked every time for good; one failed refetch dropped the
+  day's base times; a changed postcode left the old home's time up; the tooltip printed the selected place's minute
+  under another's name; filler rows kept the earliest place's time; the map's time shifted as it arrived.
 - F3 said the card could not tell that places were stood down. It can, so it now says so in the existing words.
 - F4 was in four rows, not one.
 - The PR 1 review found two readers for whom "Nothing rated in your sub-regions" was false: one planning from a region

@@ -81,10 +81,10 @@ function TodayStrip({ light, label }) {
 }
 
 const lightShape = PropTypes.shape({
-  civilDawn: PropTypes.string.isRequired,
+  civilDawn: PropTypes.string,
   sunrise: PropTypes.string.isRequired,
   sunset: PropTypes.string.isRequired,
-  civilDusk: PropTypes.string.isRequired,
+  civilDusk: PropTypes.string,
 });
 
 TodayStrip.propTypes = { light: lightShape, label: PropTypes.string.isRequired };
@@ -96,7 +96,8 @@ function LightPopover({ heading, light, onClose, onAnotherPlace }) {
     ['Sunrise', light.sunrise, SunUp],
     ['Sunset', light.sunset, SunDown],
     ['Blue hour until', light.civilDusk, SunDown],
-  ];
+    // A kept answer on a later day has no civil times to show (useTodaysLight).
+  ].filter(([, time]) => Boolean(time));
   return (
     <>
       <div

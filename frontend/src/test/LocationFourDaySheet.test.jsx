@@ -31,10 +31,10 @@ const TODAY = '2026-08-14';
 const SPOT = { id: 7, name: 'Bamburgh', regionName: 'Northumberland' };
 
 const WINDOWS = [
-  { key: '2026-08-14:SUNSET', date: '2026-08-14', targetType: 'SUNSET', dow: 'Fri', sunrise: false, label: 'Tonight Sunset', time: '20:37', verdictLabel: 'Worth it', confidence: 'high', away: false },
-  { key: '2026-08-15:SUNRISE', date: '2026-08-15', targetType: 'SUNRISE', dow: 'Sat', sunrise: true, label: 'Tomorrow Sunrise', time: '05:38', verdictLabel: 'Maybe', confidence: 'high', away: false },
-  { key: '2026-08-15:SUNSET', date: '2026-08-15', targetType: 'SUNSET', dow: 'Sat', sunrise: false, label: 'Tomorrow Sunset', time: '20:35', verdictLabel: 'Poor', confidence: 'high', away: false },
-  { key: '2026-08-16:SUNRISE', date: '2026-08-16', targetType: 'SUNRISE', dow: 'Sun', sunrise: true, label: 'Sun Sunrise', time: '05:40', verdictLabel: 'Not forecast', confidence: null, away: true },
+  { key: '2026-08-14:SUNSET', date: '2026-08-14', targetType: 'SUNSET', dow: 'Fri', sunrise: false, label: 'Tonight Sunset', time: '20:37', eventIso: '2026-08-14T19:37:00', verdictLabel: 'Worth it', confidence: 'high', away: false },
+  { key: '2026-08-15:SUNRISE', date: '2026-08-15', targetType: 'SUNRISE', dow: 'Sat', sunrise: true, label: 'Tomorrow Sunrise', time: '05:38', eventIso: '2026-08-15T04:38:00', verdictLabel: 'Maybe', confidence: 'high', away: false },
+  { key: '2026-08-15:SUNSET', date: '2026-08-15', targetType: 'SUNSET', dow: 'Sat', sunrise: false, label: 'Tomorrow Sunset', time: '20:35', eventIso: '2026-08-15T19:35:00', verdictLabel: 'Poor', confidence: 'high', away: false },
+  { key: '2026-08-16:SUNRISE', date: '2026-08-16', targetType: 'SUNRISE', dow: 'Sun', sunrise: true, label: 'Sun Sunrise', time: '05:40', eventIso: '2026-08-16T04:40:00', verdictLabel: 'Not forecast', confidence: null, away: true },
 ];
 
 const SCORES = buildScoreIndex([
@@ -520,7 +520,7 @@ describe('LocationFourDaySheet', () => {
     expect(screen.getAllByTestId('location-sheet-row')).toHaveLength(4);
     expect(screen.queryByTestId('location-sheet-best')).toBeNull();
     expect(screen.getByTestId('location-sheet-meta')).toHaveTextContent('Northumberland');
-    // The window header's time is the fallback when the briefing carries no slot for the row.
+    // The served window instant is the fallback when the briefing carries no slot for the row.
     expect(within(row('2026-08-14:SUNSET')).getByRole('button')).toHaveAccessibleName(/20:37/);
   });
 });

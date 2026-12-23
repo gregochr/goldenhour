@@ -10,6 +10,7 @@ import { VERDICT_LABEL } from '../../utils/windowFirstCards.js';
 import Caret from '../shared/Caret.jsx';
 import Chevron from '../shared/Chevron.jsx';
 import WindowMenu from './WindowControlMenu.jsx';
+import RowClock from './RowClock.jsx';
 import {
   HighWaterVerdict, KindChip, Medallion, StepTick, VerdictCell,
 } from './WindowControlParts.jsx';
@@ -405,7 +406,7 @@ function ActivePillContent({
           nothing. */}
       <span className="wf-win-label">{active.dayLabel ?? active.label}</span>
       {' '}
-      {active.time && <span className="wf-win-time">{active.time}</span>}
+      <RowClock time={active.time} pending={active.timePending} className="wf-win-time" />
       {/* ⚠️ Defensive, not load-bearing in a browser. The glued reading "20:28Also goodWorth
           iteverywhere in your area" is jsdom's: it computes no layout, so these flex items
           read as `display: inline` to it. In a browser `.wf-win-pill` is `display: flex` at

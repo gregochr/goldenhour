@@ -1,10 +1,11 @@
-import { formatTime, getEventTime } from './briefingDisplay.js';
+import { getEventTime } from './briefingDisplay.js';
 import { gateSpotsByReach, isUnroutableDropped, reachIsMeasured } from './reachLens.js';
 import { gateSpotsByRating } from './ratingLens.js';
 import { buildWindowSpots, placesOf } from './windowFirstSpots.js';
 import { gateSpotsByOrigin } from './planOrigin.js';
 import { resolveRegionDisplay } from './tierUtils.js';
 import { eventName } from './dayNames.js';
+import { windowTime } from './baseLight.js';
 
 /**
  * The window-card descriptors — one per rendered solar window.
@@ -734,7 +735,9 @@ export function buildWindowCards(
   picksLocked = false,
 ) {
   const ctx = readLensContext(lens, reachById);
-  const input = { briefingDays, todayStr, tomorrowStr, reachById, picksLocked };
+  const input = {
+    briefingDays, todayStr, tomorrowStr, reachById, picksLocked, base: lens?.base,
+  };
   const live = (upcomingEvents || []).filter((e) => !travelDayDates?.has(e.date));
   const cards = live.map((event, index) => buildWindowCard(event, index, input, ctx));
   return dropOrphanAlsos(cards);
@@ -1059,9 +1062,12 @@ function headFields(k) {
     when: kicker
       ? eventTitle(targetType)
       : eventName(date, eventWord(targetType), k.input.todayStr),
-    // The window's own time is the projection's answer; the slot scan is the fallback for a
-    // payload cached before windows existed.
-    time: formatTime(win?.eventTime || (es ? getEventTime(es) : null)) || '',
+    // The time at the reader's base, else the named best place's own, else the served one (the projection's answer,
+    // the slot scan being the fallback for a payload cached before windows existed). Blank while the light loads.
+    time: windowTime(
+      k.input.base, date, targetType, k.reachPick.bestReach?.solarEventTime ?? null,
+      win?.eventTime || (es ? getEventTime(es) : null),
+    ),
     verdict,
     verdictLabel: VERDICT_LABEL[verdict] || VERDICT_LABEL.AWAITING,
   };
@@ -1136,7 +1142,7 @@ function populationFields(k) {
 function reachFields(k) {
   const { ctx, es, pops, counts } = k;
   const outsideCount = pops.allSpots.length - pops.ownSpots.length;
-  const reachPick = bestReachOf(pops.pool);
+  const reachPick = k.reachPick;
   return {
     reachMeasured: ctx.measured,
     reachUnroutableRemoved: counts.unroutableRated,
@@ -1246,6 +1252,7 @@ function buildWindowCard(event, index, input, ctx) {
     servedVerdict,
     verdict: wornVerdictOf(scoped, servedVerdict),
     pops,
+    reachPick: bestReachOf(pops.pool),
     counts: removedRatedCountsOf(pops.ownSpots, pops.pool, ctx),
     served,
     input,

@@ -16,6 +16,8 @@ import { cacheGeneration, readSwrCache, writeSwrCache } from '../utils/swrCache.
 import { isTravelDate } from '../utils/conversions.js';
 import { isEventPast } from '../utils/briefingDisplay.js';
 import { buildWindowCards } from '../utils/windowFirstCards.js';
+import { withBaseTimes } from '../utils/baseLight.js';
+import { useTodaysLightState } from '../hooks/useTodaysLight.js';
 import { buildHeatStripCards } from '../utils/windowFirstStrip.js';
 import { buildPaneItems } from '../utils/windowFirstAway.js';
 import {
@@ -341,6 +343,7 @@ function selectUpcomingEvents(briefing) {
  */
 export function WindowFirstBriefingProvider({
   children, homeSettingsVersion, driveTimesVersion, subRegionsVersion = 0, homePlace, comingUpLastSeenDate,
+  homeLight, homeLightPending = false,
   setComingUpLastSeenAt = NOOP, locations = EMPTY_ARRAY, onOpenSubRegions = null,
 }) {
   const { role, username } = useAuth();
@@ -837,6 +840,17 @@ export function WindowFirstBriefingProvider({
     userId: username ?? null,
   });
 
+  /**
+   * The base's light: the away origin's (asked for here, only while away), else home's (asked for once by {@code App}
+   * and handed in). Chosen HERE, once, so cards, map and masthead share one answer and home's time never prints under
+   * an away origin whose light is loading or has failed (ux-findings-plan.md F1).
+   */
+  const away = useTodaysLightState(0, origin?.id ?? null, { enabled: Boolean(origin) });
+  const baseValue = origin ? away.light : homeLight;
+  const basePending = origin ? away.pending : homeLightPending;
+  const baseLight = useMemo(() => ({ light: baseValue, pending: basePending }), [baseValue, basePending]);
+  const awayLight = away.light;
+
   const windowCards = useMemo(
     () => (briefing
       ? buildWindowCards(
@@ -855,6 +869,8 @@ export function WindowFirstBriefingProvider({
           allowedIds: allowedIdSet,
           // Whether the reader holds a place in the origin's scope, for an emptied pool's line.
           locations,
+          // The time each card prints: the base's, or a fallback (F1). Display only.
+          base: baseLight,
           // The server's headline for each tier (R2), or null until a matching answer is held.
           reachVerdicts,
         },
@@ -863,7 +879,7 @@ export function WindowFirstBriefingProvider({
       : []),
     [briefing, upcomingEvents, travelDayDates, todayStr, tomorrowStr, effectiveReachById, reachMeasured,
       reachLens.tier.limitMinutes, defaultLimitMinutes,
-      ratingLens.minRating, origin, picksLocked, allowedIdSet, reachVerdicts, locations],
+      ratingLens.minRating, origin, picksLocked, allowedIdSet, reachVerdicts, locations, baseLight],
   );
 
   /**
@@ -879,11 +895,11 @@ export function WindowFirstBriefingProvider({
    */
   const heatStripCards = useMemo(
     () => (briefing
-      ? buildHeatStripCards(
+      ? withBaseTimes(buildHeatStripCards(
         upcomingEvents, windowCards, travelDayDates, briefing.days, todayStr,
-      )
+      ), baseLight)
       : []),
-    [briefing, upcomingEvents, windowCards, travelDayDates, todayStr],
+    [briefing, upcomingEvents, windowCards, travelDayDates, todayStr, baseLight],
   );
 
   // The pane's ordered contents — the cards with the away days folded back in where they fall. It
@@ -1015,7 +1031,7 @@ export function WindowFirstBriefingProvider({
       // wants the home one: the planning area and the beyond line are statements about HOME, and
       // framing them from an away base would make "beyond 3h from home" a claim about Keswick.
       origin, setOrigin, regions, effectiveReachById, reachMeasured,
-      comingUpLastSeenDate, setComingUpLastSeenAt, allowedLocationIds,
+      comingUpLastSeenDate, setComingUpLastSeenAt, allowedLocationIds, baseLight, awayLight,
     }),
     [briefing, loading, heatStripCards, windowCards, paneItems, upcomingEvents,
       travelDayDates, evaluationScores, scoresLoaded, scoreRows,
@@ -1023,7 +1039,7 @@ export function WindowFirstBriefingProvider({
       reachById, todayStr, tomorrowStr, reachLens, reachVerdicts,
       ratingLens, homePlace, isPro, tideLocked, scoresLocked, picksLocked, driveLocked,
       origin, setOrigin, regions, effectiveReachById, reachMeasured,
-      comingUpLastSeenDate, setComingUpLastSeenAt, allowedLocationIds],
+      comingUpLastSeenDate, setComingUpLastSeenAt, allowedLocationIds, baseLight, awayLight],
   );
 
   return (
@@ -1045,6 +1061,9 @@ WindowFirstBriefingProvider.propTypes = {
   children: PropTypes.node,
   homeSettingsVersion: PropTypes.number,
   driveTimesVersion: PropTypes.number,
+  /** Home's light from {@code App}'s own read, and whether it is still outstanding. */
+  homeLight: PropTypes.object,
+  homeLightPending: PropTypes.bool,
   subRegionsVersion: PropTypes.number,
   /** Opens Settings on the sub-region picker (S5a-3); absent, the Map's change buttons draw nothing. */
   onOpenSubRegions: PropTypes.func,

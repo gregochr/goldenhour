@@ -29,11 +29,13 @@ const PENSHAW = loc(2, 'Penshaw Monument', { sunrise: `${DATE}T06:30:00`, sunset
 const HOLY_ISLAND = loc(3, 'Holy Island', { sunrise: `${DATE}T06:33:00`, sunset: `${DATE}T17:09:00` });
 const LOCATIONS = [ANGEL, PENSHAW, HOLY_ISLAND];
 
+// PAST rows: the one kind with no Plan card behind it, so the scope pool decides its time (ux-findings-plan.md F1; a
+// served row keeps the card's value, `mapScopedTimeBase.test.js`).
 const SUNSET_ROW = {
-  id: `solar:${DATE}:SUNSET`, kind: 'solar', date: DATE, eventType: 'SUNSET', time: '18:09',
+  id: `solar:${DATE}:SUNSET`, kind: 'solar', date: DATE, eventType: 'SUNSET', time: '18:09', served: false, past: true,
 };
 const SUNRISE_ROW = {
-  id: `solar:${DATE}:SUNRISE`, kind: 'solar', date: DATE, eventType: 'SUNRISE', time: '07:33',
+  id: `solar:${DATE}:SUNRISE`, kind: 'solar', date: DATE, eventType: 'SUNRISE', time: '07:33', served: false, past: true,
 };
 const ASTRO_ROW = {
   id: `astro:${DATE}:ASTRO`, kind: 'astro', date: DATE, eventType: 'ASTRO', time: '19:40',
@@ -95,7 +97,7 @@ describe('withScopedSolarTimes', () => {
   });
 
   it('leaves a filler row (not served by the briefing) as it was', () => {
-    const filler = { ...SUNRISE_ROW, served: false, time: '' };
+    const filler = { ...SUNRISE_ROW, past: false, time: '' };
     const rows = run([filler], [{ id: 1, name: 'Angel of the North' }]);
     expect(rows[0]).toBe(filler);
   });
