@@ -4189,7 +4189,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * The map "in force" for reach-MEASUREMENT purposes (D1, plan-to-map-doors-plan.md §3) — the
    * SAME precedence {@code driveMinutesFor} applies (`driveOverride` away,
    * `reachById` at home), computed once here and reused by `mapReachMeasured` below and by the
-   * Regions jump list's own `buildJumpRows` call further down, so there is exactly one place that
+   * Regions menu's jump rows (`utils/mapJumpRows.js`), so there is exactly one place that
    * answers "which map is in force" (§1 #1 leak 1 — the jump list used to run its own second
    * precedence expression).
    */

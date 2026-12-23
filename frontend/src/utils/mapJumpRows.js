@@ -33,14 +33,8 @@ export function buildRegionJumpRows({
    * disagree about a night's best per region. Only a region with no served night rows at all still
    * renders with no score, the same em-dash `WindowControl`'s own unscored rows use.
    *
-   * <p>Built fresh every render rather than `useMemo`'d/`useCallback`'d — the SAME choice
-   * `MapView`'s `mapEvents` makes, and for the identical reason: every input already recomputes on its own
-   * cadence, so a memo here would carry an equally long dependency list for a builder over a few
-   * rows at most. (It also could not be a hook at all where `MapView` calls it: that is below the
-   * component's conditional early return — `if (!date || locations.length === 0)`, which comes
-   * before `mapEvents` too — so a `useCallback`/`useMemo` placed here would violate the Rules of
-   * Hooks on every render that takes that return — the same trap `selectMapLocation`'s own comment
-   * records a few screens down. This used to say the return sat between `mapEvents` and here.)
+   * <p>Built fresh every render, not memoised, the same choice `MapView`'s `mapEvents` makes: every input already
+   * recomputes on its own cadence, and `MapView` calls this below its early return, where no hook can go.
    */
   const activeNightRows = (() => {
     // Night kinds only: the daylight High-water row is neither a solar window nor a night, and must not be

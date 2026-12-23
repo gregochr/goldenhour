@@ -14,9 +14,8 @@ function askPanelRoomFor({
 }
 
 /**
- * Ask's place slot when the panel stacks over Ask (K5): the dock is on screen with a slot, the map is on screen, and the
- * window leaves less than 900px of map for both columns side by side. Null otherwise, and then the panel docks at the
- * map's edge as ever.
+ * Whether a place panel would stack over Ask (K5): the map is on screen, the dock shows its panel, and the window leaves
+ * less than 900px of map for both columns side by side. The caller reads the slot.
  */
 function goesOverAsk({ placeBeside, mapScreen, panelShown }) {
   return !placeBeside && (mapScreen == null || mapScreen.open) && panelShown;
@@ -34,6 +33,7 @@ export function buildPlacePlacement({
    */
   const placePanelAny = !isMobile && selectedLoc != null && Boolean(activeMapEvent || hideDayCard);
   const placeGoesOverAsk = goesOverAsk({ placeBeside, mapScreen, panelShown });
+  /** Ask's place slot when the panel stacks over Ask; null otherwise, and then the panel docks at the map's edge. */
   const stackNode = placePanelAny && placeGoesOverAsk && placeSlot?.node != null ? placeSlot.node : null;
   /** The panel is docked at the MAP's edge (the controls clear it, the camera pads for it); stacked, it is over Ask. */
   const placePanelOpen = placePanelAny && stackNode == null;

@@ -88,6 +88,10 @@ describe('buildPlacePlacement', () => {
       expect(place(arriving).askPanelRoom()).toBe(true);
     });
 
+    it('leaves none for a door to a window with no best bet', () => {
+      expect(place({ ...arriving, windowCardsByKey: new Map() }).askPanelRoom()).toBe(false);
+    });
+
     it('reads the spent arrival when it is asked', () => {
       const ref = { current: null };
       const got = place({ ...arriving, arrivalSpentNonce: ref });
