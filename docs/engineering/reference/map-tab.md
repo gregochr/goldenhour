@@ -252,7 +252,9 @@ reason, verdict row, labelled bookmark and topic pills are unchanged. `MapView` 
     selection is `still` (the panel's own pan replaces the fly; the answer-level `flyToBounds` is unchanged). Tablet and the
     phone sheet keep their behaviour (`callout: false` / the phone's chip rule).
   - **The four-day sheet from a stacked panel** carries the pressed control as `opener` in the handoff, so the shell returns
-    focus into the dock when the sheet closes (the dock goes inert under it).
+    focus into the dock when the sheet closes (the dock goes inert under it). While it is inert, focus is parked on
+    `screenFocusNode()` (the map view's title), so the shell's restore hands it back from there, not only from the screen
+    heading.
   - **Tests:** `MapPlacePanelStacked.test.jsx`, `AskShellPlaceSlot.test.jsx`, `MapViewAsk.test.jsx` ("the place panel shares
     Ask's column"), `mapCallout.test.js` (`placePanelBesideAsk`), `mapPlacePanelCascade.test.jsx`.
 

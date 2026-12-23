@@ -907,14 +907,15 @@ export default function WindowFirstShell({
     askOpenerRef.current = null;
     const focused = document.activeElement;
     const nowhere = !focused || focused === document.body || focused === document.documentElement;
-    // Only a reader who was left where the sheet's own restore parks them — the screen's heading, which the
-    // dock's rescue chose — or on nowhere is sent back. Anywhere else they have Tabbed is a choice: the same rule
+    // Only a reader who was left where the sheet's own restore parks them — the screen's focus target, which the
+    // dock's rescue chose (the map view's title while it is open, else the heading) — or on nowhere is sent back.
+    // Anywhere else they have Tabbed is a choice: the same rule
     // `useDialogFocus`'s own restore keeps.
-    if ((nowhere || focused === screenHeadingNode())
+    if ((nowhere || focused === screenFocusNode())
       && opener.isConnected && !opener.closest('[inert]')) {
       opener.focus({ preventScroll: true });
     }
-  }, [sheetSpot, screenHeadingNode]);
+  }, [sheetSpot, screenFocusNode]);
   /**
    * The postcode nudge inside "Plan this": the tick line's own route (close what is open, then
    * settings on the postcode field), with the Ask return address as its restore target.
