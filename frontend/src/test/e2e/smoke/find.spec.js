@@ -161,7 +161,10 @@ test.describe('Find everywhere', () => {
     const callout = page.getByTestId('map-callout');
     const fallback = page.getByTestId('location-sheet-fallback');
 
-    await page.getByTestId('map-callout-reason').click();
+    await page.getByTestId('wf-win-pill').click();
+    await page.getByTestId('wf-win-more').click();
+    await page.getByTestId('wf-win-panel-row').first().click();
+    await page.getByTestId('wf-reg-panel-row').first().click();
     await expect(fallback).toBeVisible();
     await page.keyboard.press('Escape');
 

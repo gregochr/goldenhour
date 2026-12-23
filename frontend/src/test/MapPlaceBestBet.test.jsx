@@ -11,7 +11,7 @@ import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { buildScoreIndex } from '../utils/locationSheet.js';
 import { buildRegionGlossIndex } from '../utils/mapCallout.js';
 import {
@@ -107,15 +107,10 @@ describe('"Why it\'s the best bet" on the docked panel', () => {
     expect(screen.queryByTestId('map-callout-bestbet-gloss')).toBeNull();
   });
 
-  it('prints one "why", not two: the generic reason button is replaced by a plain Four days here route', async () => {
-    const onOpenSheet = vi.fn();
-    await mountPanel({ pick: PICK, onOpenSheet });
+  it('prints one "why", not two: the generic reason paragraph is replaced by the best-bet section', async () => {
+    await mountPanel({ pick: PICK });
     expect(screen.queryByTestId('map-callout-reason')).toBeNull();
     expect(screen.getAllByText('A warm, layered sky with a clean sea horizon.')).toHaveLength(1);
-    const route = screen.getByTestId('map-callout-four-days');
-    expect(route).toHaveTextContent('Four days here');
-    fireEvent.click(route);
-    expect(onOpenSheet).toHaveBeenCalledTimes(1);
   });
 
   it('matches by id, else by name', async () => {
@@ -127,7 +122,7 @@ describe('"Why it\'s the best bet" on the docked panel', () => {
     ['no pick (a Lite reader, an away origin that scoped it out)', null],
     ['a pick that names a region only', { ...PICK, locationName: null, locationId: null }],
     ['a pick that names another place', { ...PICK, locationName: OTHER.name, locationId: OTHER.id }],
-  ])('has no section for %s, and keeps the ordinary reason button', async (_name, pick) => {
+  ])('has no section for %s, and keeps the ordinary reason paragraph', async (_name, pick) => {
     await mountPanel({ pick });
     expect(screen.queryByTestId('map-callout-bestbet')).toBeNull();
     expect(screen.getByTestId('map-callout-reason')).toHaveTextContent('A warm, layered sky');

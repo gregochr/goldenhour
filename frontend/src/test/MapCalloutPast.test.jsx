@@ -135,15 +135,14 @@ describe('MapCallout — a past window', () => {
   it('keeps the forecast star in the verdict strip', async () => {
     await mount({ rating: 2 });
     expect(screen.getByTestId('map-callout-score')).toHaveTextContent('2★ Poor');
-    expect(screen.getByTestId('map-callout-verdict')).toHaveTextContent('Yesterday · 21:10');
+    expect(screen.getByTestId('map-callout-verdict')).toHaveTextContent(/sunset \w{3} 21:10/);
   });
 
-  it('hides Drive and Leave by even when the drive is measured, and keeps Dark sky', async () => {
+  it('drops the drive from the head even when it is measured, keeps Dark sky, and offers no go link', async () => {
     await mount({ driveMinutes: 65, distanceMiles: 12, scoreIndex: SCORE_INDEX });
-    const facts = screen.getByTestId('map-callout-facts');
-    expect(facts).toHaveTextContent('Dark sky');
-    expect(facts.textContent).not.toMatch(/Drive/);
-    expect(facts.textContent).not.toMatch(/Leave by/);
+    const head = screen.getByTestId('map-callout-head');
+    expect(head).toHaveTextContent('Dark sky');
+    expect(head.textContent).not.toMatch(/\b65\b|\d+ min|Drive|Leave by/);
     // Nor does the go link: a past window has no trip to make, so "Zoom to it" stands alone (Fell F5g).
     expect(screen.queryByTestId('map-callout-go')).not.toBeInTheDocument();
   });
@@ -156,15 +155,13 @@ describe('MapCallout — a past window', () => {
     expect(screen.getByTestId('map-callout-go-sub')).toHaveTextContent('1h 5min drive');
   });
 
-  it('withholds "Open in Plan" and keeps "Zoom to it"', async () => {
-    await mount({ onOpenInPlan: vi.fn() });
-    expect(screen.queryByTestId('map-callout-open-in-plan')).not.toBeInTheDocument();
+  it('keeps "Zoom to it" on a past window and offers it on no live one', async () => {
+    await mount();
     expect(screen.getByTestId('map-callout-zoom')).toBeInTheDocument();
   });
 
-  it('control: a live window keeps "Open in Plan" and has no "Zoom to it"', async () => {
-    await mount({ event: FILLER_EVENT, onOpenInPlan: vi.fn() });
-    expect(screen.getByTestId('map-callout-open-in-plan')).toBeInTheDocument();
+  it('control: a live window has no "Zoom to it"', async () => {
+    await mount({ event: FILLER_EVENT });
     expect(screen.queryByTestId('map-callout-zoom')).not.toBeInTheDocument();
   });
 

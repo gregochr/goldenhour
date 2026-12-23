@@ -100,7 +100,8 @@ async function expectNoSidewaysScroll(page) {
   expect(sheet.x).toBeGreaterThanOrEqual(0);
   expect(sheet.x + sheet.width).toBeLessThanOrEqual(width);
   const overflow = await page.evaluate(() => {
-    const body = document.querySelector('[data-testid="map-sheet-body"]');
+    // The phone sheet's body; the desktop panel's one scroller.
+    const body = document.querySelector('[data-testid="map-sheet-body"], [data-testid="map-callout-scroll"]');
     return {
       page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       body: body.scrollWidth - body.clientWidth,
@@ -154,7 +155,8 @@ for (const [W, H] of [[390, 844], [320, 568]]) {
 
       // The first view: the go button on screen, the rest not mounted, the sheet capped and standing on the peek bar.
       const go = page.getByTestId('map-callout-go');
-      await expect(go).toBeInViewport({ ratio: 1 });
+      // Sub-pixel rounding at the sheet's edge: all but a fraction of a pixel.
+      await expect(go).toBeInViewport({ ratio: 0.99 });
       await expect(page.getByTestId('map-sheet-rest')).toHaveCount(0);
       const frame = await page.locator('.leaflet-container').first().boundingBox();
       const first = await sheet.boundingBox();
@@ -167,7 +169,7 @@ for (const [W, H] of [[390, 844], [320, 568]]) {
       await page.getByTestId('map-sheet-more').click();
       await expect(sheet).toHaveAttribute('data-view', 'full');
       await expect(grabber).toHaveAttribute('aria-expanded', 'true');
-      const secondary = page.getByTestId('map-callout-open-in-plan');
+      const secondary = page.getByTestId('map-callout-light');
       await secondary.scrollIntoViewIfNeeded();
       // Sub-pixel rounding at the sheet's clipped edge: all but a fraction of a pixel.
       await expect(secondary).toBeInViewport({ ratio: 0.95 });
@@ -240,5 +242,88 @@ test.describe('The place sheet under a finger', () => {
     await swipe(page, start, { x: start.x - 60, y: start.y + 60 });
     await page.waitForTimeout(500);
     expect(await ring.boundingBox()).toEqual(before);
+  });
+});
+
+test.describe('Stepping windows on the place card', () => {
+  for (const [name, viewport] of [['phone 390', { width: 390, height: 844 }], ['desktop 1280', { width: 1280, height: 800 }]]) {
+    test(`Next and a cell change the window and keep the card on the same place (${name})`, async ({ page }) => {
+      test.setTimeout(60_000);
+      await page.setViewportSize(viewport);
+      await loginAndWaitForForecast(page, 'pro');
+      await openPlaceByFind(page, 'Coniston Old Man');
+      const card = page.getByTestId('map-callout');
+      const currentCell = () => card.locator('[data-testid="map-callout-window"][aria-current="true"]');
+      const next = card.getByTestId('map-callout-window-next');
+      // Start from the first cell so that Next has somewhere to go.
+      await card.getByTestId('map-callout-window').first().click();
+      const before = await currentCell().getAttribute('data-ev-id');
+      await next.click();
+      await expect(currentCell()).not.toHaveAttribute('data-ev-id', before);
+      await expect(card.getByTestId('map-callout-head')).toContainText('Coniston Old Man');
+      const stepped = await currentCell().getAttribute('data-ev-id');
+      const other = card.getByTestId('map-callout-window').last();
+      const target = await other.getAttribute('data-ev-id');
+      await other.click();
+      await expect(currentCell()).toHaveAttribute('data-ev-id', target);
+      expect(target).not.toBe(stepped);
+      await expect(card.getByTestId('map-callout-head')).toContainText('Coniston Old Man');
+      for (const testId of ['map-callout-window-prev', 'map-callout-window-next']) {
+        const box = await card.getByTestId(testId).boundingBox();
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+      }
+      await expectNoSidewaysScroll(page);
+    });
+  }
+});
+
+test.describe('Drive times landing under an open place sheet', () => {
+  test.use({ viewport: { width: 390, height: 667 }, hasTouch: true, isMobile: true });
+
+  // The reader's 45 min tier only takes hold once drives are measured: the "Carrying within 45 min" line then shortens
+  // the map in the same commit that grows the sheet. The seeded admin has no drives, so the served reach is given them.
+  test('the place stays above the sheet as the map shortens and the sheet grows', async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.addInitScript(() => {
+      const reachDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
+      localStorage.setItem('photocast.planReach', JSON.stringify({ reach: '45', reachDay }));
+    });
+    let land;
+    const held = new Promise((resolve) => { land = resolve; });
+    await page.route('**/api/user/settings/reach', async (route) => {
+      const res = await route.fetch();
+      const entries = await res.json();
+      await held;
+      await route.fulfill({
+        response: res,
+        json: entries.map((e) => ({ ...e, driveStatus: 'MEASURED', driveMinutes: 45, distanceMiles: 23 })),
+      });
+    });
+    await loginAndWaitForForecast(page, 'pro');
+    await openMapView(page, 0, { plain: true });
+    await page.getByTestId('wf-map-peek-btn-win').click();
+    await page.getByTestId('wf-map-peek-list').click();
+    await page.getByTestId('window-spot').filter({ hasText: 'Druridge Bay' }).click();
+    await expect(page.getByTestId('map-callout')).toBeVisible();
+    await expect.poll(() => ringAboveSheet(page), { timeout: 10_000 }).toBe('clear');
+    // The reader drags the place to just above the sheet, where the shorter map will carry it under.
+    const ring = centre(await page.getByTestId('map-selection-ring').boundingBox());
+    const top = (await page.getByTestId('map-callout').boundingBox()).y;
+    const x = 40;
+    await page.mouse.move(x, ring.y);
+    await page.mouse.down();
+    await page.mouse.move(x, ring.y + (top - 30 - ring.y), { steps: 12 });
+    await page.waitForTimeout(400);
+    await page.mouse.up();
+    await page.waitForTimeout(600);
+    await expect.poll(() => ringAboveSheet(page)).toBe('clear');
+    const before = await page.locator('.leaflet-container').first().boundingBox();
+
+    land();
+    await expect.poll(async () => (await page.locator('.leaflet-container').first().boundingBox()).height)
+      .toBeLessThan(before.height);
+    await expect(page.getByTestId('map-callout')).toContainText('45 min');
+    await expect.poll(() => ringAboveSheet(page), { timeout: 10_000 }).toBe('clear');
   });
 });

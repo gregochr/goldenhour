@@ -99,24 +99,18 @@ describe('MapPlaceActions, a live window', () => {
     expect(screen.getByTestId('map-callout-go-label')).toHaveTextContent('Directions');
   });
 
-  it('has Show in This week as a quiet secondary, and no Zoom to it', () => {
-    const onOpenInPlan = vi.fn();
-    actions({ onOpenInPlan });
-    const quiet = screen.getByTestId('map-callout-open-in-plan');
-    expect(quiet).toHaveClass('wf-btn--quiet');
-    expect(quiet).toHaveAttribute('aria-haspopup', 'dialog');
-    fireEvent.click(quiet);
-    expect(onOpenInPlan).toHaveBeenCalledWith(quiet);
+  it('has no second action beside the go link on a live window', () => {
+    actions({});
     expect(screen.queryByTestId('map-callout-zoom')).toBeNull();
+    expect(screen.getByTestId('actions').children).toHaveLength(1);
   });
 });
 
 describe('MapPlaceActions, a past window', () => {
-  it('has "Zoom to it" alone: no go link, no Show in This week', () => {
+  it('has "Zoom to it" alone: no go link', () => {
     const onZoom = vi.fn();
     actions({ event: { ...SUNSET, past: true }, onZoom });
     expect(screen.queryByTestId('map-callout-go')).toBeNull();
-    expect(screen.queryByTestId('map-callout-open-in-plan')).toBeNull();
     fireEvent.click(screen.getByTestId('map-callout-zoom'));
     expect(onZoom).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('actions').children).toHaveLength(1);

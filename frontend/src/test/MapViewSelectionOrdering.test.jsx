@@ -559,40 +559,6 @@ describe('MapView — Esc closes menus, THEN the callout', () => {
   });
 });
 
-describe('MapView — both callout routes reach the shell handoff', () => {
-  it('calls onOpenLocationSheet with the sheet-spot shape AND the window on screen', async () => {
-    const onOpenLocationSheet = vi.fn();
-    await renderMap({ onOpenLocationSheet });
-    await selectTheSpot();
-    fireEvent.click(screen.getByTestId('probe-callout-open-in-plan'));
-    expect(onOpenLocationSheet).toHaveBeenCalledTimes(1);
-    const [handoff] = onOpenLocationSheet.mock.calls[0];
-    expect(handoff).toMatchObject({ id: SPOT.id, name: SPOT.name, regionName: SPOT.rid });
-    // ⚠️ The window is load-bearing, not decoration (increment §1). Without it the sheet seeds its
-    // expansion on its own BEST window and its footer hands back the best-RATED one — so a reader
-    // who clicked a narrative on Tonight Sunset arrived to find it behind a closed disclosure.
-    // Two review lenses found that independently against the first cut of this handoff.
-    expect(handoff.date).toBeTruthy();
-    expect(handoff.targetType).toBeTruthy();
-  });
-
-  it('marks the routes apart by `inPlan` ALONE — same spot, same window, different destination', async () => {
-    // ⚠️ The whole of what separates the peek from the tab move. Anything else that differed
-    // between the two payloads would be a way for one route to seed a sheet the other could not.
-    const onOpenLocationSheet = vi.fn();
-    await renderMap({ onOpenLocationSheet });
-    await selectTheSpot();
-    fireEvent.click(screen.getByTestId('probe-callout-open-sheet'));
-    fireEvent.click(screen.getByTestId('probe-callout-open-in-plan'));
-    expect(onOpenLocationSheet).toHaveBeenCalledTimes(2);
-    const [peek] = onOpenLocationSheet.mock.calls[0];
-    const [toPlan] = onOpenLocationSheet.mock.calls[1];
-    expect(peek.inPlan).toBe(false);
-    expect(toPlan.inPlan).toBe(true);
-    expect({ ...peek, inPlan: null }).toEqual({ ...toPlan, inPlan: null });
-  });
-});
-
 describe('MapView — an inbound location handoff (map-tab-v2-plan.md §3 P9)', () => {
   it('selects the location and shows its callout', async () => {
     vi.useFakeTimers();
