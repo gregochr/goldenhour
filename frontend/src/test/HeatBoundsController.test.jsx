@@ -5,7 +5,7 @@
 import {
   describe, it, expect, beforeEach, vi,
 } from 'vitest';
-import { act } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 
 let fakeMap;
 vi.mock('react-leaflet', () => ({
@@ -13,6 +13,7 @@ vi.mock('react-leaflet', () => ({
 }));
 
 import HeatBoundsController from '../components/map/camera/HeatBoundsController.jsx';
+import useViewTaken from '../components/map/camera/useViewTaken.js';
 import { makeCameraMap, mountController } from './cameraMapHarness.js';
 
 const mount = mountController(HeatBoundsController);
@@ -158,5 +159,135 @@ describe('HeatBoundsController', () => {
     const { update } = mount({ bounds: BOUNDS, nonce: 0 });
 
     expect(() => update({ nonce: 1 })).not.toThrow();
+  });
+});
+
+// Data landing (drive times, a poll) changes the box with nothing asked for; once the view has been taken it stays.
+describe('a box that changes after the view was taken', () => {
+  const THIRD = [[53, -2], [54, -1]];
+  const fits = () => fakeMap.fitBounds.mock.calls.length;
+  let listeners;
+  let element;
+  const handlers = (name) => [...(listeners.get(name) ?? [])];
+  // Events and a real element for the container: the shared fake map has neither.
+  beforeEach(() => {
+    listeners = new Map();
+    element = document.createElement('div');
+    Object.defineProperties(element, {
+      clientWidth: { get: () => 800 }, clientHeight: { get: () => 600 },
+    });
+    fakeMap.getContainer = () => element;
+    fakeMap.on = (name, fn) => listeners.set(name, (listeners.get(name) ?? new Set()).add(fn));
+    fakeMap.off = (name, fn) => listeners.get(name)?.delete(fn);
+  });
+  const fire = (name) => act(() => handlers(name).forEach((fn) => fn()));
+  /** A mounted controller on its opening framing, with one of the app's own moves stamped until {@code until}. */
+  const opened = (until = 0) => mount({ bounds: BOUNDS, nonce: 0, ownMoveUntil: [{ current: until }] });
+
+  it('refits when nothing took the view', () => {
+    const { update } = opened();
+    update({ bounds: OTHER });
+    expect(fits()).toBe(1);
+  });
+
+  it.each([
+    ['Ask or a reframe of the reader', 'wf:viewtaken'],
+    ['a drag', 'dragstart'],
+    ['a zoom of the reader', 'zoomstart'],
+  ])('stays after %s', (_, event) => {
+    const { update } = opened();
+    fire(event);
+    update({ bounds: OTHER });
+    expect(fits()).toBe(0);
+  });
+
+  it('refits after a zoom of the app\'s own', () => {
+    const { update } = opened(Date.now() + 60_000);
+    fire('zoomstart');
+    update({ bounds: OTHER });
+    expect(fits()).toBe(1);
+  });
+
+  const press = (key) => act(() => { element.dispatchEvent(new KeyboardEvent('keydown', { key })); });
+
+  it.each(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'])('stays after an %s pan', (key) => {
+    const { update } = opened();
+    press(key);
+    update({ bounds: OTHER });
+    expect(fits()).toBe(0);
+  });
+
+  it('refits after another key', () => {
+    const { update } = opened();
+    press('Tab');
+    update({ bounds: THIRD });
+    expect(fits()).toBe(1);
+  });
+
+  it('stops listening for keys once it is gone', () => {
+    const { result, unmount } = renderHook(() => useViewTaken(fakeMap));
+    unmount();
+    press('ArrowLeft');
+    expect(result.current.current).toBe(false);
+  });
+
+  it('counts a zoom inside any one live stamp as the app\'s own', () => {
+    const { update } = mount({ bounds: BOUNDS, nonce: 0, ownMoveUntil: [{ current: 0 }, { current: Date.now() + 60_000 }] });
+    fire('zoomstart');
+    update({ bounds: OTHER });
+    expect(fits()).toBe(1);
+  });
+
+  // A door press is one press: the box that lands after it, once the view is taken, is data again.
+  it('stays when data lands after a press and a later take', () => {
+    const { update } = opened();
+    update({ nonce: 1 });
+    fire('wf:viewtaken');
+    update({ nonce: 1, bounds: OTHER });
+    expect(fits()).toBe(1);
+  });
+
+  it('does not replay a box it has adopted, even after the reader\'s own change', () => {
+    const { update } = mount({ bounds: BOUNDS, nonce: 0, readerMark: 'home|0' });
+    fire('dragstart');
+    update({ bounds: OTHER });
+    update({ bounds: OTHER, readerMark: 'home|1' });
+    update({ bounds: OTHER, readerMark: 'home|1', active: false });
+    update({ bounds: OTHER, readerMark: 'home|1', active: true });
+    expect(fits()).toBe(0);
+  });
+
+  it('fits a press, and the data that lands after it', () => {
+    const { update } = opened();
+    fire('dragstart');
+    update({ nonce: 1 });
+    expect(fits()).toBe(1);
+    update({ nonce: 1, bounds: OTHER });
+    expect(fits()).toBe(2);
+  });
+
+  it('fits a region jump whose nonce repeats the scope nonce', () => {
+    const { update } = opened();
+    fire('dragstart');
+    update({ bounds: OTHER, padding: [40, 40] });
+    expect(fits()).toBe(1);
+  });
+
+  it('does not count its own reframe of the reader as a taken view', () => {
+    const onTakeView = vi.fn();
+    fakeMap.fire = vi.fn((name) => handlers(name).forEach((fn) => fn()));
+    const { update } = opened();
+    update({ nonce: 1, onTakeView });
+    update({ nonce: 1, onTakeView, bounds: OTHER });
+    expect(fits()).toBe(2);
+  });
+
+  it('refits a change the reader made: a new mark clears what took the view', () => {
+    const { update } = mount({ bounds: BOUNDS, nonce: 0, readerMark: 'home|0' });
+    fire('dragstart');
+    update({ readerMark: 'home|1' });
+    expect(fits()).toBe(0);
+    update({ readerMark: 'home|1', bounds: OTHER });
+    expect(fits()).toBe(1);
   });
 });

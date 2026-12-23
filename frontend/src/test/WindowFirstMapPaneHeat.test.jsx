@@ -751,3 +751,26 @@ describe('WindowFirstMapPane — the reach scope the pill follows (reach-scoped-
   });
 });
 
+
+// The map refits its area for a change of the reader's own, and not always for data landing: the mark tells them apart.
+describe('the mark of what the reader has made the area', () => {
+  const markFor = (overrides) => {
+    const view = renderPane(context(overrides));
+    const mark = MapStub.lastProps.heat.framingMark;
+    view.unmount();
+    return mark;
+  };
+
+  it.each([
+    ['their origin', { origin: { id: 'north-east', name: 'North East', baseName: 'Newcastle' } }],
+    ['their saved home', { homeSettingsVersion: 1 }],
+    ['their recalculated drive times', { driveTimesVersion: 1 }],
+    ['their sub-region picks', { allowedLocationIds: [1, 2] }],
+  ])('moves with %s', (_, change) => {
+    expect(markFor(change)).not.toBe(markFor({}));
+  });
+
+  it('holds while drive times land', () => {
+    expect(markFor({ reachById: new Map() })).toBe(markFor({}));
+  });
+});

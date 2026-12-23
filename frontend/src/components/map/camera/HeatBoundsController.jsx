@@ -5,6 +5,7 @@ import { panelFitPadding } from '../../../utils/mapCallout.js';
 import {
   containerIsUnsized, fitAndAnnounce, holdUntilResize, panelPx, VIEW_TAKEN_EVENT,
 } from './cameraGeometry.js';
+import useViewTaken from './useViewTaken.js';
 
 /** Baseline marker: the map was constructed inside a hidden (0x0) pane, so its opening fit is not trusted. */
 const OPENED_UNSIZED = Symbol('opened-unsized');
@@ -65,9 +66,16 @@ function jumpTo(map, target, padding, placePanelOpen, { onProgrammaticMove, onTa
  */
 export default function HeatBoundsController({
   bounds, nonce, padding = [28, 28], onProgrammaticMove = undefined, active = true, fallbackBounds = null,
-  placePanelOpen = false, onTakeView = null,
+  placePanelOpen = false, onTakeView = null, ownMoveUntil = undefined, readerMark = '',
 }) {
   const map = useMap();
+  const takenRef = useViewTaken(map, ownMoveUntil);
+  // The reader changed what the framing is (their origin, home, drive times, sub-region picks, or a map door): the
+  // bounds that follow are theirs to see, whatever took the view before. Declared before the fit, for the same commit.
+  useEffect(() => { takenRef.current = false; }, [readerMark, takenRef]);
+  /** The framing asked for, apart from its box: a press bumps the nonce, a region jump brings its own padding. */
+  const asked = `${nonce}|${padding}`;
+  const appliedAsk = useRef(asked);
   /**
    * The framing already applied, as a value rather than a "have I run yet" boolean.
    *
@@ -107,6 +115,14 @@ export default function HeatBoundsController({
     // Never make a view move (fit, fly, zoom) on a 0x0 container: Leaflet computes NaN and clamps or throws.
     // Hold, and wake on Leaflet's `resize`, which `invalidateSize` fires once the box really changes.
     if (containerIsUnsized(map)) return holdUntilResize(map, setSizeTick);
+    // A box that changed with nothing asked for it is data landing (drive times, a poll): adopted without moving once
+    // the view has been taken.
+    const pressed = appliedAsk.current !== asked;
+    appliedAsk.current = asked;
+    if (!pressed && takenRef.current) {
+      applied.current = key;
+      return undefined;
+    }
     const wasUnsized = applied.current === OPENED_UNSIZED;
     applied.current = key;
     if (typeof map?.fitBounds !== 'function') return undefined;
@@ -121,6 +137,8 @@ export default function HeatBoundsController({
     // A programmatic move: the tide upsell's map-move close must not read its zoom as a hand's.
     // Re-measure first (see `FitBoundsController`); the optional call keeps size-less test maps working.
     jumpTo(map, bounds, padding, placePanelOpen, { onProgrammaticMove, onTakeView });
+    // A framing of its own leaves nothing taken from it (`jumpTo` announces the reader's reframe as a taken view).
+    takenRef.current = false;
     return undefined;
     // Keyed on the composed value, not on the bounds ARRAY identity, which is rebuilt on every poll.
     // `padding` is deliberately NOT a dependency either: it always changes in lockstep with `bounds`
@@ -137,6 +155,8 @@ HeatBoundsController.propTypes = {
   padding: PropTypes.arrayOf(PropTypes.number),
   onProgrammaticMove: PropTypes.func,
   onTakeView: PropTypes.func,
+  ownMoveUntil: PropTypes.arrayOf(PropTypes.shape({ current: PropTypes.number })),
+  readerMark: PropTypes.string,
   placePanelOpen: PropTypes.bool,
   active: PropTypes.bool,
   fallbackBounds: PropTypes.arrayOf(PropTypes.arrayOf(PropTypes.number)),

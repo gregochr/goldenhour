@@ -1,0 +1,97 @@
+/**
+ * What `MapView` tells its two framing cameras: Ask's fit whether to leave the docked panel's room, and the area fit
+ * which changes are the reader's own. The cameras are stubbed; `AskCameraController.test.jsx` and
+ * `HeatBoundsController.test.jsx` pin what they do with it.
+ */
+import {
+  describe, it, expect, vi, beforeEach, afterEach,
+} from 'vitest';
+import { screen } from '@testing-library/react';
+import { createCoverStore } from '../context/AskPlaceSlotContext.jsx';
+import { installGlanceHooks } from './mapViewGlanceHarness.jsx';
+import {
+  TODAY, TOMORROW, CARD, cardsByKey, heatProp,
+} from './mapViewGlanceFixtures.js';
+
+const told = vi.hoisted(() => ({
+  screen: null, slot: null, panelRoom: null, readerMark: null, ownMoveUntil: null,
+}));
+vi.mock('../context/MapScreenContext.jsx', () => ({ useMapScreen: () => told.screen }));
+vi.mock('../context/AskPlaceSlotContext.jsx', async (importOriginal) => ({
+  ...(await importOriginal()), useAskPlaceSlot: () => told.slot,
+}));
+vi.mock('../components/map/AskCameraController.jsx', () => ({
+  default: (props) => { told.panelRoom = props.panelRoom; return null; },
+}));
+vi.mock('../components/map/camera/HeatBoundsController.jsx', () => ({
+  default: (props) => { Object.assign(told, { readerMark: props.readerMark, ownMoveUntil: props.ownMoveUntil }); return null; },
+}));
+
+const { renderMap } = installGlanceHooks();
+
+/** A plain window door, naming no place or subject of its own. */
+const DOOR = Object.freeze({ source: 'plan', nonce: 1, date: TODAY, eventType: 'SUNSET' });
+const selected = () => screen.queryByTestId('probe-callout-name')?.textContent ?? null;
+/** The door's window is not the one on screen yet, so its best bet waits. */
+const WAITING = { autoEventType: 'SUNRISE', date: TOMORROW };
+
+beforeEach(() => {
+  told.screen = {
+    open: true, publishRoute: vi.fn(), publishHeader: vi.fn(), publishEscape: vi.fn(), publishStep: vi.fn(),
+  };
+});
+afterEach(() => {
+  told.slot?.node.remove();
+  told.slot = null;
+});
+
+describe('what Ask\'s fit is told about the docked panel', () => {
+  const room = () => told.panelRoom();
+
+  it('leaves room for a panel that is up', async () => {
+    await renderMap({ planHandoff: DOOR });
+    expect(selected()).toBe('Wastwater');
+    expect(room()).toBe(true);
+  });
+
+  it('leaves room for a best bet still waiting for its window', async () => {
+    await renderMap({ planHandoff: DOOR, ...WAITING });
+    expect(selected()).toBeNull();
+    expect(room()).toBe(true);
+  });
+
+  it('leaves none for a best bet that would stack over Ask', async () => {
+    const ref = (current) => ({ current });
+    const node = document.body.appendChild(document.createElement('div'));
+    told.slot = { band: 'desktop', node, cover: createCoverStore(), pickRef: ref(null), backRef: ref(null), placeOpenRef: ref(false) };
+    await renderMap({ planHandoff: DOOR, ...WAITING });
+    expect(room()).toBe(false);
+  });
+
+  it('leaves none once the arrival is spent, even for a pick that lands afterwards', async () => {
+    const view = await renderMap({ planHandoff: DOOR, windowCardsByKey: cardsByKey({ ...CARD, pick: null }) });
+    await view.again({ windowCardsByKey: cardsByKey() });
+    expect(selected()).toBeNull();
+    expect(room()).toBe(false);
+  });
+
+  it('leaves none when no place will open', async () => {
+    await renderMap({ planHandoff: DOOR, windowCardsByKey: cardsByKey({ ...CARD, pick: null }) });
+    expect(room()).toBe(false);
+  });
+});
+
+describe('what the area fit is told', () => {
+  it('marks the reader\'s own changes and each door, with the clocks of the app\'s own moves', async () => {
+    const heat = { ...heatProp(), framingMark: 'home|0' };
+    const view = await renderMap({ planHandoff: DOOR, heat });
+    const first = told.readerMark;
+    expect(told.ownMoveUntil).toHaveLength(2);
+
+    await view.again({ heat: { ...heat, framingMark: 'home|1' } });
+    const moved = told.readerMark;
+    await view.again({ heat: { ...heat, framingMark: 'home|1' }, planHandoff: { ...DOOR, nonce: 2 } });
+
+    expect(new Set([first, moved, told.readerMark]).size).toBe(3);
+  });
+});
