@@ -13,6 +13,7 @@ import UserSettingsModal from '../components/UserSettingsModal.jsx';
 import { AuthProvider } from '../context/AuthContext.jsx';
 import * as AuthApi from '../api/authApi.js';
 import { getSettings } from '../api/settingsApi.js';
+import { SETTINGS_FOLDER, SETTINGS_SOURCES } from './settingsSources.js';
 
 vi.mock('../api/authApi.js');
 // Only the Settings test below reads the API; PostcodeCapture and the auth pages never call it here.
@@ -27,14 +28,6 @@ vi.mock('../api/settingsApi.js', () => ({
 const here = (rel) => fileURLToPath(new URL(rel, import.meta.url));
 const read = (rel) => readFileSync(here(rel), 'utf8');
 const css = read('../index.css').replace(/\/\*[\s\S]*?\*\//g, '');
-
-/** Everything the Settings dialog is drawn from besides its own file; a new file in the folder joins by itself. */
-const SETTINGS_FOLDER = readdirSync(here('../components/settings'))
-  .filter((f) => /\.jsx?$/.test(f))
-  .map((f) => `../components/settings/${f}`);
-const SETTINGS_SOURCES = [
-  '../components/UserSettingsModal.jsx', ...SETTINGS_FOLDER, '../utils/settingsLanding.js',
-];
 
 function installTurnstileMock() {
   window.turnstile = {
