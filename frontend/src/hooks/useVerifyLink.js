@@ -46,7 +46,8 @@ export default function useVerifyLink({
 
   useEffect(() => {
     if (verifyToken) {
-      (async () => {
+      // Not awaited on purpose: handleVerify catches its own failures.
+      void (async () => {
         await handleVerify(verifyToken);
       })();
     }
