@@ -1,10 +1,6 @@
 import React, {
   Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
 } from 'react';
-import BrandLockup from './shared/BrandLockup.jsx';
-import MastheadToday from './MastheadToday.jsx';
-import { MastheadFind, MastheadFindField } from './MastheadFind.jsx';
-import MastheadMenu from './MastheadMenu.jsx';
 import OperationsScreen from './OperationsScreen.jsx';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import FurtherAhead from './FurtherAhead.jsx';
@@ -23,6 +19,9 @@ import ShellAskSheet from './shell/ShellAskSheet.jsx';
 import ShellAreaSheet from './shell/ShellAreaSheet.jsx';
 import ShellFind from './shell/ShellFind.jsx';
 import ShellLocationSheet from './shell/ShellLocationSheet.jsx';
+import ShellMastLight from './shell/ShellMastLight.jsx';
+import ShellMastMenu from './shell/ShellMastMenu.jsx';
+import ShellMasthead from './shell/ShellMasthead.jsx';
 import ShellSpotList from './shell/ShellSpotList.jsx';
 import ShellLensBar from './shell/ShellLensBar.jsx';
 import ThisWeekBar from './shell/ThisWeekBar.jsx';
@@ -30,7 +29,6 @@ import {
   ASK_FIELD_WIDTH, ASK_VIEW,
 } from '../utils/shellTables.js';
 import { askHighlightOf } from '../utils/shellDerivations.js';
-import { warmSettingsModal } from '../utils/settingsModalChunk.js';
 import { useAsk } from '../context/AskContext.jsx';
 import { useGuide } from '../context/GuideContext.jsx';
 import { SCREEN_GUIDE } from '../utils/guide.js';
@@ -1117,80 +1115,12 @@ export default function WindowFirstShell({
     />
   );
 
-  /**
-   * The ☰ menu (one-screen-plan.md D9, D14), one mount at every width: Settings, Change home postcode, Guide,
-   * Operations (an admin's only: `App` hands over {@code onOpenOperations} for no one else, so Pro and Lite get no row
-   * at all) and Sign out. Every row takes the dialogs down first ({@link closeShellLayers}, the settings dialog is a
-   * sibling of this shell) and the menu hands focus to its button before the handler runs, so what the row opens
-   * records the button as its opener.
-   */
-  const mastMenu = (
-    <MastheadMenu
-      open={mastMenuOpen}
-      onOpenChange={(next) => {
-        // The lens popover sits under the masthead in the stacking order, so a press on the masthead cannot reach its catcher.
-        if (next) setLensPopover(null);
-        setMastMenuOpen(next);
-      }}
-      buttonRef={menuBtnRef}
-      // The phone has no inline pill: the admin's status reading lives in the menu there. Wider screens draw the pill.
-      statusLine={isMobile ? healthStatusLine : null}
-      onSettings={() => { closeShellLayers(); onOpenSettings?.(); }}
-      onChangePostcode={() => {
-        closeShellLayers();
-        (onSetPostcode ?? onOpenSettings)?.(() => menuBtnRef.current);
-      }}
-      onSignOut={onSignOut}
-      onWarmSettings={warmSettingsModal}
-      // The away origin is named by the masthead's "Today at Keswick" / "At Keswick" and undone from here, at every width
-      // (Fell F5c: the desktop's old ⌂ went with the tick line).
-      onGoHome={origin ? () => { closeShellLayers(); setOrigin?.(null); } : undefined}
-      awayFrom={origin ? (origin.baseName ?? null) : null}
-      onGuide={guideScreenPage ? toggleGuide : undefined}
-      guideOpen={guide.open}
-      guideControls={guideDockShown ? 'wf-guide-dock' : undefined}
-      onOperations={onOpenOperations && operationsPane != null
-        ? () => { closeShellLayers(); onOpenOperations(); }
-        : undefined}
-    />
-  );
-
   // The popover belongs to a phone light that exists: it never reopens unasked when the light goes away (an origin
   // move to a place with no light) or the window grows past the phone width.
   const lightShown = Boolean(origin ? awayLight : light);
   if (lightPopOpen && (!isMobile || !lightShown)) setLightPopOpen(false);
   // The lens popovers belong to a phone lens that is drawn: never reopened unasked by a resize or by scrolling back.
   if (lensPopover && (!isMobile || lensPast.hidden)) setLensPopover(null);
-
-  /**
-   * Today's light, drawn in the brand row (Fell F5c). The nudge's route into settings goes through
-   * {@link closeShellLayers}, exactly as the ☰ menu's rows do, and "Times for another place" opens Find.
-   */
-  const todayLight = (phone) => (
-    <MastheadToday
-      light={light}
-      awayLight={awayLight}
-      origin={origin ?? null}
-      homePlace={homePlace}
-      phone={phone}
-      popoverOpen={lightPopOpen && isMobile && lightShown}
-      onPopoverOpenChange={(next) => {
-        if (next) setLensPopover(null);
-        setLightPopOpen(next);
-      }}
-      onOpenSearch={findOffered ? openFind : undefined}
-      // The cog's rule: with a sheet open this row keeps its tab stops, so the nudge takes the dialogs down first or
-      // settings would open OVER the sheet. The arguments are FORWARDED, whatever they are.
-      onSetPostcode={(...args) => {
-        closeShellLayers();
-        (onSetPostcode ?? onOpenSettings)?.(...args);
-      }}
-      // Out of the tab order while the anchored search panel covers this row, or a sheet layer makes Find refuse.
-      searchOpen={searchSeed != null || stackedOverLayer}
-      // The nudge can leave the row on a saved postcode: focus lands on ☰, never <body>.
-      fallbackFocus={() => menuBtnRef.current}
-    />
-  );
 
   return (
     <AskPlaceSlotContext.Provider value={askPlaceSlot}>
@@ -1232,50 +1162,30 @@ export default function WindowFirstShell({
         className="mx-auto w-full"
         style={{ maxWidth: WRAP_MAX_WIDTH }}
       >
-      {/* The lit band. Three lines in a column, not one row: the lockup and its controls, then
-          today's light as a gradient, then the row that labels it. The band's own surface and its
-          zero bottom padding live on `.wf-mast` in index.css — the time row supplies the bottom
-          space, and a media query is a selector, so no inline style can reach it. */}
-      <div
-        data-testid="window-first-masthead"
-        className="wf-mast border-b border-line"
-      >
-        {/* Today's light (Fell F5c) is a part of the brand row at every width: the shell hands it HOME's light and the AWAY
-            origin's, and it draws one (the away light while away; an away origin with no light shows its label alone,
-            never home's times). The same component draws the phone's stacked button and the wide statement. */}
-        {isMobile ? (
-          // The phone's one line (screen-spec.md section 4): the compact wordmark, today's sunrise over sunset, then ⌕ Find,
-          // the admin's status dot and the ☰ menu. The away origin is named by the light's caption and by the lens caption,
-          // and undone from the ☰ menu. Every width above 639px takes the arm below.
-          <div className="wf-mast-row" data-testid="window-first-mast-row">
-            <BrandLockup variant="compact" />
-            {todayLight(true)}
-            <div className="wf-mast-right">
-              {findOffered && (
-                <MastheadFind onOpen={openFind} searchOpen={searchSeed != null || stackedOverLayer} />
-              )}
-              {healthDot}
-              {mastMenu}
-            </div>
-          </div>
-        ) : (
-        <div className="wf-mast-wide" data-testid="window-first-mast-row-wide">
-          <BrandLockup variant="masthead" />
-          {todayLight(false)}
-          {/* Then (right) the Find field and the Ask field, the admin's health pill and the ☰ menu (D14). Settings, the
-              guide, Plan from home again and Sign out are the menu's rows. The Ask field is drawn here while the screen
-              shows and in the map view's header while the view is open. */}
-          <div className="wf-mast-tools flex flex-1 min-w-0 items-center justify-end gap-2">
-            {findOffered && (
-              <MastheadFindField onOpen={openFind} searchOpen={searchSeed != null || stackedOverLayer} />
-            )}
-            {healthPill}
-            <div className="wf-mast-askwrap" data-testid="masthead-ask-room">{!mapOpen && askFields}</div>
-            {mastMenu}
-          </div>
-        </div>
+      <ShellMasthead
+        isMobile={isMobile} findOffered={findOffered} openFind={openFind} searchOpen={searchSeed != null || stackedOverLayer}
+        healthDot={healthDot} healthPill={healthPill} askRoom={!mapOpen && askFields}
+        light={(
+            <ShellMastLight
+              light={light} awayLight={awayLight} origin={origin} homePlace={homePlace} phone={isMobile}
+              isMobile={isMobile} lightPopOpen={lightPopOpen} lightShown={lightShown}
+              setLensPopover={setLensPopover} setLightPopOpen={setLightPopOpen} findOffered={findOffered}
+              openFind={openFind} closeShellLayers={closeShellLayers} onSetPostcode={onSetPostcode}
+              onOpenSettings={onOpenSettings} searchOpen={searchSeed != null || stackedOverLayer}
+              menuBtnRef={menuBtnRef}
+            />
         )}
-      </div>
+        menu={(
+            <ShellMastMenu
+              isMobile={isMobile} mastMenuOpen={mastMenuOpen} setMastMenuOpen={setMastMenuOpen}
+              setLensPopover={setLensPopover} menuBtnRef={menuBtnRef} healthStatusLine={healthStatusLine}
+              closeShellLayers={closeShellLayers} onOpenSettings={onOpenSettings} onSetPostcode={onSetPostcode}
+              onSignOut={onSignOut} origin={origin} setOrigin={setOrigin} guideScreenPage={guideScreenPage}
+              toggleGuide={toggleGuide} guide={guide} guideDockShown={guideDockShown}
+              onOpenOperations={onOpenOperations} operationsPane={operationsPane}
+            />
+        )}
+      />
 
       {/* ⚠️ THE RAIL FOOTER IS GONE: `PlanOriginChip` and the "Home not set" line are the tick line's origin button and its
           empty state, and "Edit reach" is the ⚙ it already opened. The forecast's AGE is the This week `?` panel's note
