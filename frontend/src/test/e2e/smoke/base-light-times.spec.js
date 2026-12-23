@@ -23,19 +23,7 @@ function lightBody() {
   };
 }
 
-/** A favourites body watching every served almanac date, fulfilled so that nothing is written to the shared fixture. */
-async function watchEverything(page) {
-  await page.route('**/api/user/settings/favourites', async (route) => {
-    const headers = await route.request().allHeaders();
-    const almanac = await page.request.get('/api/almanac', { headers: { authorization: headers.authorization } });
-    const body = await almanac.json();
-    const entries = body.events?.entries ?? [];
-    const dates = entries.map((e) => ({ key: `${e.type}:${e.startDate}`, createdAt: '2026-01-01T00:00:00Z' }));
-    return route.fulfill({ json: { places: [], areas: [], locationIds: [], dates } });
-  });
-}
-
-test('a card, its watched lane and the unselected map header print the base time', async ({ page }) => {
+test('a card and the unselected map header print the base time', async ({ page }) => {
   test.setTimeout(60_000);
   let release;
   const held = new Promise((resolve) => { release = resolve; });
@@ -43,7 +31,6 @@ test('a card, its watched lane and the unselected map header print the base time
     await held;
     await route.fulfill({ json: lightBody() });
   });
-  await watchEverything(page);
   await loginAndWaitForForecast(page);
 
   await expect.poll(() => page.getByTestId('wf-heat-card').count()).toBeGreaterThanOrEqual(6);
@@ -59,12 +46,6 @@ test('a card, its watched lane and the unselected map header print the base time
 
   await expect(card.getByTestId('wf-heat-time')).toHaveText(expected);
   await expect(card.getByTestId('wf-heat-card-button')).toHaveAccessibleName(new RegExp(expected));
-  const plans = page.getByTestId('wf-watched-plan').filter({ hasText: /\d\d:\d\d/ });
-  await expect(plans.first()).toBeVisible();
-  for (const text of await plans.allInnerTexts()) {
-    expect(text).toMatch(new RegExp(`sunrise\\s+${SUNRISE}|sunset\\s+${SUNSET}`, 'i'));
-  }
-
   await card.click();
   await expect(page.getByTestId('map-screen')).toBeVisible();
   // A card opens the map on its window with no place selected; a selected place would print its own time.

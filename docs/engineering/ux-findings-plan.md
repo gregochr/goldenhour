@@ -124,8 +124,9 @@ dates). The existing fields do not change.
 
 **Tests:** each row of section 4's table for Pro and Lite; an away origin while its light loads and after it fails;
 selecting and closing a place; a past window; a filler row; Find matching the printed time; expiry unchanged with a base
-15 minutes later than the earliest place. One E2E smoke check that the card, its watched lane and the unselected map
-header agree (the watched dates are fulfilled in the browser, so nothing is written), with the light held back first.
+15 minutes later than the earliest place. One E2E smoke check that the card and the unselected map header agree, with
+the light held back first. The watched lane is checked in a unit test (`baseLight.test.js`): the seeded fixture serves no
+watched date with a window plan in the pinned week.
 
 **Docs:** `screen-spec.md` section 5, `architecture-decisions.md` (rewrite sixth-class member (e) and its surface list),
 `map-tab.md`, `plan-tab.md`, and the guide wherever it explains a card's time.
