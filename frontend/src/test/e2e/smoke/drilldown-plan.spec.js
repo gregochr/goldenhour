@@ -1,8 +1,8 @@
 import { devices } from '@playwright/test';
 import {
-  test, expect, loginAndWaitForForecast, fetchForecast, installDialogDepthObserver, dialogDepth,
+  test, expect, loginAndWaitForForecast, fetchForecast, fetchBriefing, installDialogDepthObserver, dialogDepth,
 } from './fixture.js';
-import { waitForDetail, servedRow, sheetRows, expectExpandedRow } from './sheet-helpers.js';
+import { waitForDetail, servedRow, servedSlot, sheetRows, expectExpandedRow } from './sheet-helpers.js';
 
 /**
  * Drilling into one forecast from the Plan matrix (glance-to-map-plan.md G2a): a heat card opens the MAP with that
@@ -39,12 +39,14 @@ test.describe('Forecast drill-down from the Plan matrix', () => {
     await installDialogDepthObserver(page);
     await loginAndWaitForForecast(page);
     const forecast = await fetchForecast(page);
+    const briefing = await fetchBriefing(page);
     const sheet = await openPlaceSheet(page, 'Bamburgh Beach');
     await expect(page.getByTestId('location-sheet-title')).toHaveText('Bamburgh Beach');
 
     const opened = (await sheetRows(sheet)).filter((row) => row.expanded);
     expect(opened).toHaveLength(1);
-    await expectExpandedRow(sheet, opened[0].key, servedRow(forecast, 'Bamburgh Beach', opened[0].key), {
+    await expectExpandedRow(sheet, opened[0].key, servedRow(forecast, 'Bamburgh Beach', opened[0].key),
+      servedSlot(briefing, 'Bamburgh Beach', opened[0].key), {
       risingTide: true,
     });
 
@@ -61,10 +63,12 @@ test.describe('Forecast drill-down from the Plan matrix', () => {
     await installDialogDepthObserver(page);
     await loginAndWaitForForecast(page);
     const forecast = await fetchForecast(page);
+    const briefing = await fetchBriefing(page);
     const sheet = await openPlaceSheet(page, 'Ingleborough');
     const opened = (await sheetRows(sheet)).filter((row) => row.expanded);
     expect(opened).toHaveLength(1);
-    await expectExpandedRow(sheet, opened[0].key, servedRow(forecast, 'Ingleborough', opened[0].key), {
+    await expectExpandedRow(sheet, opened[0].key, servedRow(forecast, 'Ingleborough', opened[0].key),
+      servedSlot(briefing, 'Ingleborough', opened[0].key), {
       risingTide: false,
     });
 

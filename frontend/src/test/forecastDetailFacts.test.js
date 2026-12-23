@@ -8,7 +8,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import {
-  comfortRows, detailBadges, generatedFooter, isDustEnhanced, mistBadgeOf, risingTideOf,
+  comfortReading, comfortRows, detailBadges, generatedFooter, isDustEnhanced, mistBadgeOf, risingTideOf,
 } from '../utils/forecastDetailFacts.js';
 
 const PRO = { eventType: 'SUNSET', isPro: true };
@@ -185,34 +185,105 @@ describe('detailBadges', () => {
   });
 });
 
+/** The rows the sheet draws from a forecast row and, when given, a briefing slot, as printed lines. */
+const linesOf = (forecast, slot) => comfortRows(comfortReading(forecast, slot)).map((r) => `${r.strong}${r.rest}`);
+
+const ROW = {
+  temperatureCelsius: 7.2,
+  apparentTemperatureCelsius: 4,
+  windSpeed: 4.12,
+  windDirection: 90,
+  precipitationProbabilityPercent: 80,
+  precipitation: 2.5,
+};
+const SLOT = {
+  temperatureCelsius: 13.1,
+  apparentTemperatureCelsius: 11.6,
+  windSpeedMs: 8.18,
+  windDirectionDegrees: 270,
+  precipitationProbabilityPercent: 20,
+  precipitationMm: 0.4,
+};
+
 describe('comfortRows', () => {
   it('is empty without a temperature', () => {
     expect(comfortRows(null)).toEqual([]);
-    expect(comfortRows({})).toEqual([]);
+    expect(linesOf(null)).toEqual([]);
+    expect(linesOf({})).toEqual([]);
+    expect(linesOf(null, {})).toEqual([]);
   });
 
   it('reads temperature, wind and rain chance off the slim row', () => {
-    const rows = comfortRows({
+    expect(linesOf({
       temperatureCelsius: 12.4,
       apparentTemperatureCelsius: 9.6,
       windSpeed: 5,
       windDirection: 270,
       precipitationProbabilityPercent: 30,
+    })).toEqual(['12°C · feels like 10°C', '11.2 mph W', '30% rain chance']);
+  });
+
+  it('prints no feels-like, no rain chance and no direction for figures the row does not carry', () => {
+    expect(linesOf({ temperatureCelsius: 8, windSpeed: 2 })).toEqual(['8°C', '4.5 mph']);
+  });
+
+  it('adds precipitation when wet and none when dry', () => {
+    const wet = linesOf({ temperatureCelsius: 8, windSpeed: 2, precipitation: '1.25' });
+    expect(wet[2]).toBe('1.3 mm precip');
+    expect(linesOf({ temperatureCelsius: 8, windSpeed: 2, precipitation: 0 })).toHaveLength(2);
+  });
+
+  it('keeps a zero rain chance and a zero-degree direction as readings', () => {
+    expect(linesOf({
+      temperatureCelsius: 8, windSpeed: 2, windDirection: 0, precipitationProbabilityPercent: 0,
+    })).toEqual(['8°C', '4.5 mph N', '0% rain chance']);
+  });
+
+  it('prints no wind row for a row with no wind speed', () => {
+    expect(linesOf({ temperatureCelsius: 8, windDirection: 90 })).toEqual(['8°C']);
+  });
+});
+
+describe('comfortReading — one set or the other, never a mix (ux-findings F7)', () => {
+  it('takes every figure from the slot when it has a temperature and a wind speed', () => {
+    expect(comfortReading(ROW, SLOT)).toEqual({
+      source: 'slot',
+      temperatureCelsius: 13.1,
+      apparentTemperatureCelsius: 11.6,
+      windSpeedMs: 8.18,
+      windDirectionDegrees: 270,
+      rainProbabilityPercent: 20,
+      precipitationMm: 0.4,
     });
-    expect(rows.map((r) => `${r.strong}${r.rest}`)).toEqual([
-      '12°C · feels like 10°C', '11.2 mph W', '30% rain chance',
+    expect(linesOf(ROW, SLOT)).toEqual([
+      '13°C · feels like 12°C', '18.3 mph W', '20% rain chance', '0.4 mm precip',
     ]);
   });
 
-  it('falls feels-like back to the air temperature, rain chance to 0 and adds precipitation when wet', () => {
-    const rows = comfortRows({
-      temperatureCelsius: 8, windSpeed: 2, precipitation: '1.25',
-    });
-    expect(rows[0].rest).toBe(' · feels like 8°C');
-    expect(rows[1].rest).toBe('');
-    expect(rows[2].strong).toBe('0%');
-    expect(rows[3]).toMatchObject({ key: 'precip', strong: '1.3 mm' });
-    expect(comfortRows({ temperatureCelsius: 8, windSpeed: 2, precipitation: 0 })).toHaveLength(3);
+  it('takes the slot alone when there is no row', () => {
+    expect(comfortReading(null, SLOT).source).toBe('slot');
+    expect(linesOf(null, SLOT)[0]).toBe('13°C · feels like 12°C');
+  });
+
+  it('takes the row when there is no slot', () => {
+    expect(comfortReading(ROW, null).source).toBe('row');
+    expect(linesOf(ROW)).toEqual(['7°C · feels like 4°C', '9.2 mph E', '80% rain chance', '2.5 mm precip']);
+  });
+
+  it.each([
+    ['no wind speed', { ...SLOT, windSpeedMs: null }],
+    ['no temperature', { ...SLOT, temperatureCelsius: null }],
+  ])('takes the whole row when the slot has %s', (_name, slot) => {
+    expect(comfortReading(ROW, slot).source).toBe('row');
+    expect(linesOf(ROW, slot)).toEqual(linesOf(ROW));
+  });
+
+  it('borrows nothing from the row for a slot cached before direction and rain chance existed', () => {
+    const old = {
+      temperatureCelsius: 13.1, windSpeedMs: 8.18, apparentTemperatureCelsius: null,
+      windDirectionDegrees: null, precipitationProbabilityPercent: null, precipitationMm: null,
+    };
+    expect(linesOf(ROW, old)).toEqual(['13°C', '18.3 mph']);
   });
 });
 
@@ -267,6 +338,20 @@ describe('generatedFooter', () => {
       .toBe('Forecast generated: 14 Aug 2026 06:00 by Haiku 4.5');
     expect(generatedFooter(forecast, { evaluationModel: 'WILDLIFE' }))
       .toBe('Forecast generated: 14 Aug 2026 06:00');
+  });
+
+  it('dates nothing when the figures above it are the briefing slot\'s', () => {
+    expect(generatedFooter(forecast, { evaluationModel: 'HAIKU' }, false, true, true)).toBeNull();
+    expect(generatedFooter(forecast, null, true, true, true)).toBeNull();
+  });
+
+  it('keeps a stand-down\'s reason, with no time and no model, over the slot\'s figures', () => {
+    const triaged = { ...forecast, triageReason: 'PRECIPITATION' };
+    expect(generatedFooter(triaged, { evaluationModel: 'HAIKU' }, false, true, true))
+      .toBe('Not evaluated by Claude due to active precipitation forecast at event time');
+    expect(generatedFooter(triaged, null, true, true, true)).toBeNull();
+    expect(generatedFooter({ ...forecast, triageReason: 'TIDE_MISALIGNED' }, null, false, false, true))
+      .toBe('Not evaluated by Claude due to regional conditions predicted poor');
   });
 
   it('says a triaged row was not evaluated by Claude, unless a live rating outranks it', () => {

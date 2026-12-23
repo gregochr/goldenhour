@@ -312,7 +312,12 @@ export function buildSlotIndex(days) {
         highCloudPercent: slot.highCloudPercent ?? null,
         precipitationMm: slot.precipitationMm ?? null,
         temperatureCelsius: slot.temperatureCelsius ?? null,
+        apparentTemperatureCelsius: slot.apparentTemperatureCelsius ?? null,
         windSpeedMs: slot.windSpeedMs ?? null,
+        // With the temperature and wind, the one weather set the four-day sheet prints from the slot
+        // (ux-findings-plan.md F7). Absent on a slot cached before the two fields existed.
+        windDirectionDegrees: slot.windDirectionDegrees ?? null,
+        precipitationProbabilityPercent: slot.precipitationProbabilityPercent ?? null,
       },
     })));
 }
@@ -898,6 +903,9 @@ export function buildLocationSheet(spot, windows, {
       eventInstant: slot?.eventTime
         ?? (card.away ? null : (eventInstantOf(score, card.targetType) ?? null)),
       stateLabel: card.verdictLabel,
+      // This place's briefing slot, whose weather the row's comfort block prints (ux-findings-plan.md F7). Never on an
+      // away day.
+      weather: card.away ? null : slot,
       // This place's served sky for the row's symbol (sky-symbols-plan.md, SK2). Never on an away day, whose slot is
       // collected and never forecast, and null when the slot has no weather.
       sky: card.away ? null : (slot?.sky ?? null),

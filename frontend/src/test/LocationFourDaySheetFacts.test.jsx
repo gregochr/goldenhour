@@ -12,7 +12,8 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within, fireEvent, waitFor } from '@testing-library/react';
 import LocationFourDaySheet from '../components/LocationFourDaySheet.jsx';
-import { buildScoreIndex } from '../utils/locationSheet.js';
+import { buildScoreIndex, buildSlotIndex, lookupForWindow } from '../utils/locationSheet.js';
+import MapSkyBlock from '../components/map/MapSkyBlock.jsx';
 import { clearForecastDetailCache, getForecastDetail } from '../api/forecastApi.js';
 
 vi.mock('../api/forecastApi.js', async (importOriginal) => ({
@@ -124,7 +125,8 @@ describe('LocationFourDaySheet — the forecast detail block', () => {
     const body = within(rowEl('2026-08-15:SUNRISE'));
     expect(await body.findByTestId('location-sheet-facts-skeleton')).toBeInTheDocument();
     // The comfort rows and the footer come from the slim row — no waiting on the fetch.
-    expect(body.getByTestId('location-sheet-comfort')).toHaveTextContent('9°C · feels like 9°C');
+    expect(body.getByTestId('location-sheet-comfort')).toHaveTextContent('9°C');
+    expect(body.getByTestId('location-sheet-comfort')).not.toHaveTextContent('feels like');
     expect(body.queryByTestId('location-sheet-fact-surge')).not.toBeInTheDocument();
     release(DETAIL_502);
     expect(await body.findByTestId('location-sheet-fact-surge')).toBeInTheDocument();
@@ -145,7 +147,7 @@ describe('LocationFourDaySheet — the forecast detail block', () => {
       expect.stringContaining('Surge 0.7 m above normal'),
     ]);
     expect(within(facts).getByTestId('location-sheet-comfort'))
-      .toHaveTextContent('9°C · feels like 9°C. 6.7 mph. 0% rain chance.');
+      .toHaveTextContent('9°C. 6.7 mph. 0% rain chance.');
     expect(within(facts).getByTestId('location-sheet-generated'))
       .toHaveTextContent('Forecast generated: 14 Aug 2026 06:00 by Haiku 4.5');
   });
@@ -263,6 +265,104 @@ describe('LocationFourDaySheet — the forecast detail block', () => {
     setup();
     await screen.findByTestId('location-sheet-facts');
     fireEvent.click(within(rowEl('2026-08-15:SUNRISE')).getByTestId('location-sheet-row-toggle'));
+    expect(screen.queryByTestId('location-sheet-facts')).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * The F7 source rule on the sheet (ux-findings-plan.md): the briefing slot's weather, when it has a temperature and a
+ * wind speed, else the forecast row's. The row below is the nightly fetch's and differs from the slot in every figure.
+ */
+describe('LocationFourDaySheet — the weather comes from the briefing slot (F7)', () => {
+  const briefingSlot = {
+    locationId: 7,
+    locationName: 'Bamburgh',
+    solarEventTime: '2026-08-15T04:38:00',
+    sky: 'MOSTLY_CLEAR',
+    temperatureCelsius: 13.1,
+    apparentTemperatureCelsius: 11.6,
+    windSpeedMs: 8.18,
+    windDirectionDegrees: 270,
+    precipitationProbabilityPercent: 20,
+    precipitationMm: 0,
+  };
+  const slotIndexOf = (slot) => buildSlotIndex([{
+    date: '2026-08-15',
+    eventSummaries: [{ targetType: 'SUNRISE', regions: [{ regionName: 'Northumberland', slots: [slot] }] }],
+  }]);
+  const ROW_WITH_ALL = {
+    ...SUNRISE_ROW,
+    temperatureCelsius: 7.2,
+    apparentTemperatureCelsius: 4,
+    windSpeed: 4.12,
+    windDirection: 90,
+    precipitationProbabilityPercent: 80,
+    precipitation: 2.5,
+  };
+  const open = async (props) => {
+    setup({ location: locationWith(ROW_WITH_ALL), ...props });
+    return within(await screen.findByTestId('location-sheet-facts'));
+  };
+  const comfortText = (facts) => facts.getByTestId('location-sheet-comfort').textContent;
+
+  it('prints every figure from the slot, none from the row, and dates nothing', async () => {
+    const facts = await open({ slotIndex: slotIndexOf(briefingSlot) });
+    expect(comfortText(facts)).toBe('13°C · feels like 12°C. 18.3 mph W. 20% rain chance. ');
+    expect(facts.queryByTestId('location-sheet-generated')).not.toBeInTheDocument();
+  });
+
+  it('prints the row, footer as before, when there is no slot', async () => {
+    const facts = await open({ slotIndex: slotIndexOf({ ...briefingSlot, locationId: 99, locationName: 'Elsewhere' }) });
+    expect(comfortText(facts)).toBe('7°C · feels like 4°C. 9.2 mph E. 80% rain chance. 2.5 mm precip. ');
+    expect(facts.getByTestId('location-sheet-generated')).toHaveTextContent('Forecast generated: 14 Aug 2026 06:00');
+  });
+
+  it.each([['windSpeedMs'], ['temperatureCelsius']])('takes the whole row when the slot has no %s', async (field) => {
+    const facts = await open({ slotIndex: slotIndexOf({ ...briefingSlot, [field]: undefined }) });
+    expect(comfortText(facts)).toBe('7°C · feels like 4°C. 9.2 mph E. 80% rain chance. 2.5 mm precip. ');
+    expect(facts.getByTestId('location-sheet-generated')).toHaveTextContent('Forecast generated:');
+  });
+
+  it('borrows no direction, rain chance or feels-like from the row for a slot from an old cache', async () => {
+    const old = {
+      locationId: 7, locationName: 'Bamburgh', solarEventTime: '2026-08-15T04:38:00',
+      temperatureCelsius: 13.1, windSpeedMs: 8.18,
+    };
+    const facts = await open({ slotIndex: slotIndexOf(old) });
+    expect(comfortText(facts)).toBe('13°C. 18.3 mph. ');
+  });
+
+  it('keeps a stand-down reason without a time over the slot\'s figures', async () => {
+    setup({
+      location: locationWith({ ...ROW_WITH_ALL, triageReason: 'PRECIPITATION' }),
+      scoreIndex: buildScoreIndex([]),
+      windows: [WINDOWS[1]],
+      slotIndex: slotIndexOf(briefingSlot),
+    });
+    const body = within(rowEl('2026-08-15:SUNRISE'));
+    if (!body.queryByTestId('location-sheet-facts')) {
+      fireEvent.click(body.getByTestId('location-sheet-row-toggle'));
+    }
+    const facts = within(await body.findByTestId('location-sheet-facts'));
+    expect(facts.getByTestId('location-sheet-generated').textContent)
+      .toBe('Not evaluated by Claude due to active precipitation forecast at event time');
+  });
+
+  it('prints the same temperature and wind as the map panel for the same slot', async () => {
+    const index = slotIndexOf(briefingSlot);
+    const facts = await open({ slotIndex: index });
+    const slot = lookupForWindow(index, 7, 'Bamburgh', '2026-08-15', 'SUNRISE');
+    render(<MapSkyBlock slot={slot} eventType="SUNRISE" />);
+    const panel = screen.getByTestId('map-sky-facts').textContent;
+    const sheet = comfortText(facts);
+    expect(panel).toContain('13°C');
+    expect(panel).toContain('18.3 mph');
+    expect(sheet).toContain('13°C');
+    expect(sheet).toContain('18.3 mph');
+  });
+
+  it('draws no block for a window with a slot and no forecast row, as before', () => {
+    setup({ location: locationWith(), slotIndex: slotIndexOf(briefingSlot) });
     expect(screen.queryByTestId('location-sheet-facts')).not.toBeInTheDocument();
   });
 });

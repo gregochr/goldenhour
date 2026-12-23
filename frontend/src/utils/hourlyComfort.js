@@ -56,6 +56,18 @@ export function rowsFromNow(rows, now) {
 }
 
 /**
+ * A temperature as the map panel and the four-day sheet print it: a whole number of degrees, "13°C".
+ *
+ * <p>Both surfaces call this, so one slot cannot read as two temperatures.
+ *
+ * @param {?number} celsius the temperature in degrees Celsius
+ * @returns {?string} the reading, or null when there is no temperature
+ */
+export function formatTemperature(celsius) {
+  return isNum(celsius) ? `${Math.round(celsius)}°C` : null;
+}
+
+/**
  * One wind reading as the table prints it: "11.2 mph SW".
  *
  * <p>The compass word is dropped when the direction is missing rather than printed as the string

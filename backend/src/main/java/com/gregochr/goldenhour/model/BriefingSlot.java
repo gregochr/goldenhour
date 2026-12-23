@@ -668,6 +668,9 @@ public record BriefingSlot(
      * @param sunSideHighCloudPercent     high cloud on the event's own horizon point, or null
      * @param antiSunSideMidCloudPercent  mid cloud on the opposite horizon point, or null
      * @param antiSunSideHighCloudPercent high cloud on the opposite horizon point, or null
+     * @param windDirectionDegrees        direction the wind blows from, in degrees, or null when the forecast
+     *                                    had none (or the cached slot predates the field)
+     * @param precipitationProbabilityPercent chance of precipitation (%), or null on the same terms
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record WeatherConditions(
@@ -685,7 +688,39 @@ public record BriefingSlot(
             @JsonInclude(JsonInclude.Include.NON_NULL) Integer sunSideMidCloudPercent,
             @JsonInclude(JsonInclude.Include.NON_NULL) Integer sunSideHighCloudPercent,
             @JsonInclude(JsonInclude.Include.NON_NULL) Integer antiSunSideMidCloudPercent,
-            @JsonInclude(JsonInclude.Include.NON_NULL) Integer antiSunSideHighCloudPercent) {
+            @JsonInclude(JsonInclude.Include.NON_NULL) Integer antiSunSideHighCloudPercent,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Integer windDirectionDegrees,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Integer precipitationProbabilityPercent) {
+
+        /**
+         * Form without wind direction or rain chance: both are null.
+         *
+         * @param lowCloudPercent             low cloud cover (%)
+         * @param precipitationMm             precipitation in mm
+         * @param visibilityMetres            visibility in metres
+         * @param humidityPercent             relative humidity (%)
+         * @param temperatureCelsius          temperature in degrees Celsius
+         * @param apparentTemperatureCelsius  feels-like temperature in degrees Celsius
+         * @param weatherCode                 WMO weather code, or null
+         * @param windSpeedMs                 wind speed in m/s
+         * @param midCloudPercent             mid-level cloud cover (%)
+         * @param highCloudPercent            high-level cloud cover (%)
+         * @param sunSideLowCloudPercent      low cloud on the event's own horizon point, or null
+         * @param sunSideMidCloudPercent      mid cloud on the event's own horizon point, or null
+         * @param sunSideHighCloudPercent     high cloud on the event's own horizon point, or null
+         * @param antiSunSideMidCloudPercent  mid cloud on the opposite horizon point, or null
+         * @param antiSunSideHighCloudPercent high cloud on the opposite horizon point, or null
+         */
+        public WeatherConditions(int lowCloudPercent, BigDecimal precipitationMm, int visibilityMetres,
+                int humidityPercent, Double temperatureCelsius, Double apparentTemperatureCelsius,
+                Integer weatherCode, BigDecimal windSpeedMs, int midCloudPercent, int highCloudPercent,
+                Integer sunSideLowCloudPercent, Integer sunSideMidCloudPercent, Integer sunSideHighCloudPercent,
+                Integer antiSunSideMidCloudPercent, Integer antiSunSideHighCloudPercent) {
+            this(lowCloudPercent, precipitationMm, visibilityMetres, humidityPercent, temperatureCelsius,
+                    apparentTemperatureCelsius, weatherCode, windSpeedMs, midCloudPercent, highCloudPercent,
+                    sunSideLowCloudPercent, sunSideMidCloudPercent, sunSideHighCloudPercent,
+                    antiSunSideMidCloudPercent, antiSunSideHighCloudPercent, null, null);
+        }
 
         /**
          * Observer-point-only form: the five horizon layers are all null.

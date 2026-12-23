@@ -9358,7 +9358,7 @@ div.wf-hc.wf-hc-bestweek.wf-hc-bestweek:hover {
 .wf-btn.wf-place-secondary:hover { background: var(--color-line); }
 /* The Lite viewline offer keeps its natural width: it is a pill, not a bar. */
 .wf-place-actions .wf-viewline-upsell { align-self: flex-start; }
-/* "Why it's the best bet" (Fell F5g): the pick place's own write-up, the region gloss as the line above. */
+/* "Why it's the best bet" (Fell F5g): one text, the pick place's own write-up, else the region gloss. */
 .wf-callout-bestbet {
   display: flex;
   flex-direction: column;
