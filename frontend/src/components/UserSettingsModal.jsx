@@ -359,10 +359,10 @@ export default function UserSettingsModal({
    * the two settings belong to the same record and the same screen — and so the two writes take
    * turns (`useHomeWrites`).
    */
-  const handleRadiusCommit = async (next) => {
+  const handleRadiusCommit = async (next, save = homeWrites.saveRadius) => {
     if (!settings?.homePostcode || settings.homeLatitude == null) return;
     // Moving the slider IS choosing.
-    const write = homeWrites.saveRadius(next);
+    const write = save(next);
     if (!write) return;
     setRadiusSaving(true);
     setRadiusError(false);
@@ -838,6 +838,7 @@ export default function UserSettingsModal({
                     // a PUT per stop would hammer the endpoint for one decision.
                     onMouseUp={(e) => handleRadiusCommit(Number(e.target.value))}
                     onTouchEnd={(e) => handleRadiusCommit(Number(e.target.value))}
+                    onBlur={(e) => handleRadiusCommit(Number(e.target.value), homeWrites.saveRadiusOnLeave)}
                     onKeyUp={(e) => { if (SLIDER_KEYS.has(e.key)) handleRadiusCommit(Number(e.target.value)); }}
                     className="flex-1"
                     data-testid="settings-radius-slider"

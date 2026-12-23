@@ -2264,3 +2264,43 @@ describe('UserSettingsModal — a radius save that finds the drive times gone', 
     expect(screen.queryByTestId('settings-drive-calc-time')).toBeNull();
   });
 });
+
+describe('UserSettingsModal — a radius left without releasing the key', () => {
+  const movedSlider = async () => {
+    getSettings.mockReset().mockResolvedValue(HOMED);
+    saveHome.mockReset().mockResolvedValue({ ...HOMED, localRadiusMiles: 30 });
+    renderModal();
+    const slider = await screen.findByTestId('settings-radius-slider');
+    fireEvent.change(slider, { target: { value: '30' } });
+    return slider;
+  };
+
+  it('is saved when the slider loses focus', async () => {
+    const slider = await movedSlider();
+
+    await land(() => fireEvent.blur(slider));
+
+    expect(saveHome).toHaveBeenCalledExactlyOnceWith('EH1 1BB', 55.95, -3.19, 30);
+  });
+
+  it('is not sent again on leaving after its save failed', async () => {
+    const slider = await movedSlider();
+    saveHome.mockRejectedValueOnce(new Error('down'));
+    await land(() => fireEvent.mouseUp(slider));
+
+    await land(() => fireEvent.blur(slider));
+
+    expect(saveHome).toHaveBeenCalledTimes(1);
+  });
+
+  it('saves nothing when an untouched slider is left', async () => {
+    getSettings.mockReset().mockResolvedValue(HOMED);
+    saveHome.mockReset();
+    renderModal();
+
+    const slider = await screen.findByTestId('settings-radius-slider');
+    await land(() => fireEvent.blur(slider));
+
+    expect(saveHome).not.toHaveBeenCalled();
+  });
+});

@@ -16,7 +16,8 @@ const signedInReader = () => localStorage.getItem('goldenhour_username');
  * It is dropped, rejected, if the reader who pressed is no longer the one signed in.
  *
  * @param {number} defaultRadius what the slider shows when the server holds no radius
- * @returns {{load: Function, saveNewHome: Function, saveRadius: Function}} stable for the life of the caller
+ * @returns {{load: Function, saveNewHome: Function, saveRadius: Function,
+ *   saveRadiusOnLeave: Function}} stable for the life of the caller
  */
 export default function useHomeWrites(defaultRadius) {
   // The last write sent, and how many are still unanswered: with none, a write goes out at once.
@@ -86,5 +87,16 @@ export default function useHomeWrites(defaultRadius) {
     return { done, isLatest };
   }, [inOrder]);
 
-  return useMemo(() => ({ load, saveNewHome, saveRadius }), [load, saveNewHome, saveRadius]);
+  /**
+   * For a slider losing focus: saves a value no release has sent (an arrow held, then Tab). A value already
+   * chosen is left alone, so that leaving the slider never retries a save that has just failed.
+   */
+  const saveRadiusOnLeave = useCallback(
+    (next) => (next === (chosen.current ?? defaultRadius) ? null : saveRadius(next)),
+    [defaultRadius, saveRadius],
+  );
+
+  return useMemo(() => ({
+    load, saveNewHome, saveRadius, saveRadiusOnLeave,
+  }), [load, saveNewHome, saveRadius, saveRadiusOnLeave]);
 }
