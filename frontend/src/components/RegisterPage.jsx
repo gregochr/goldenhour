@@ -62,6 +62,9 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
   // The ROTATED setup token returned by verify, not the emailed link and not the user id, identifies the
   // account when the password is set. React state only: never storage, never the URL.
   const [setupToken, setSetupToken] = useState(null);
+  // The verified account's name, for a password manager to file the new password under. Null from a server that
+  // does not send it.
+  const [verifiedUsername, setVerifiedUsername] = useState(null);
   // True once a verify has succeeded. StrictMode fires the verify effect twice in dev (a double click can
   // in prod): the second call loses the server's compare-and-set and fails with "already used", which
   // must not overwrite the password step the first one opened.
@@ -110,6 +113,7 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
       const data = await verifyEmail(token);
       verifiedRef.current = true;
       setSetupToken(data?.setupToken ?? null);
+      setVerifiedUsername(data?.username ?? null);
       setError('');
       setStep(STEPS.SET_PASSWORD);
     } catch (err) {
@@ -505,6 +509,22 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
                 Your email has been verified. Choose a password to complete registration.
               </p>
             </div>
+
+            {/* The standard pattern for password managers: present in the form and filled, but not on screen, not
+                in the tab order and not announced. `display: none` or `hidden` would be skipped by some. */}
+            {verifiedUsername && (
+              <input
+                type="text"
+                name="username"
+                autoComplete="username"
+                value={verifiedUsername}
+                readOnly
+                tabIndex={-1}
+                aria-hidden="true"
+                className="sr-only"
+                data-testid="sp-username"
+              />
+            )}
 
             <div>
               <label className="block text-xs text-ink-2 mb-1" htmlFor="sp-password">Password</label>

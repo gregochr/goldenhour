@@ -18,10 +18,12 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -31,6 +33,7 @@ import java.time.LocalDateTime;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -64,7 +67,7 @@ class CredentialInvalidationFlowTest {
 
     @Autowired
     private MockMvc mockMvc;
-    @Autowired
+    @MockitoSpyBean
     private AppUserRepository users;
     @Autowired
     private RefreshTokenRepository refreshTokens;
@@ -429,9 +432,14 @@ class CredentialInvalidationFlowTest {
         JsonNode verified = postJson("/api/auth/verify-email", "{\"token\":\"mailed\"}", 200);
         String setupToken = verified.get("setupToken").asText();
         assertThat(setupToken).isNotBlank().isNotEqualTo("mailed");
+        assertThat(verified.get("username").asText()).isEqualTo("newbie");
 
         JsonNode second = postJson("/api/auth/verify-email", "{\"token\":\"mailed\"}", 400);
         assertThat(second.get("error").asText()).contains("already been used");
+        assertThat(second.has("username")).as("a reused link names nobody").isFalse();
+        // The rotated token is not a mailed link either: it cannot be turned into the name again.
+        assertThat(postJson("/api/auth/verify-email", "{\"token\":\"" + setupToken + "\"}", 400).has("username"))
+                .isFalse();
         postJson("/api/auth/set-password", "{\"token\":\"mailed\",\"password\":\"" + NEW_PASSWORD + "\"}", 400);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM email_verification_token WHERE user_id = ? "
                 + "AND expires_at <= ?", Integer.class, pendingId, LocalDateTime.now().plusMinutes(31)))
@@ -440,6 +448,24 @@ class CredentialInvalidationFlowTest {
         postJson("/api/auth/set-password",
                 "{\"token\":\"" + setupToken + "\",\"password\":\"" + NEW_PASSWORD + "\"}", 200);
         login("newbie", NEW_PASSWORD);
+    }
+
+    @Test
+    @DisplayName("verify-email spends nothing when the name lookup throws: the mailed link still works afterwards")
+    void verifyEmail_lookupFailure_leavesTheLinkUsable() throws Exception {
+        long pendingId = users.save(AppUserEntity.builder().username("newbie").email("newbie@example.com")
+                .password("").role(UserRole.LITE_USER).enabled(false).createdAt(LocalDateTime.now()).build()).getId();
+        verificationTokens.save(EmailVerificationTokenEntity.builder().userId(pendingId)
+                .tokenHash(jwtService.hashToken("mailed")).expiresAt(LocalDateTime.now().plusHours(1))
+                .verified(false).createdAt(LocalDateTime.now()).build());
+        doThrow(new DataAccessResourceFailureException("lookup failed")).when(users).findById(pendingId);
+
+        postJson("/api/auth/verify-email", "{\"token\":\"mailed\"}", 500);
+        verify(users).findById(pendingId);
+        reset(users);
+
+        assertThat(postJson("/api/auth/verify-email", "{\"token\":\"mailed\"}", 200).get("username").asText())
+                .isEqualTo("newbie");
     }
 
     @Test
