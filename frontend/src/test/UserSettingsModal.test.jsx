@@ -2060,6 +2060,13 @@ const EDINBURGH = {
   postcode: 'EH1 1BB', latitude: 55.95, longitude: -3.19, placeName: 'Edinburgh',
 };
 
+/** Looks Morpeth's postcode up and saves it as home. */
+async function saveMorpeth() {
+  fireEvent.change(screen.getByTestId('settings-postcode-input'), { target: { value: 'NE61 1AA' } });
+  await land(() => fireEvent.click(screen.getByTestId('settings-lookup-btn')));
+  await land(() => fireEvent.click(screen.getByTestId('settings-save-home-btn')));
+}
+
 describe('UserSettingsModal — the radius is saved only when the reader chooses one', () => {
   const slider = async () => {
     getSettings.mockReset().mockResolvedValue(HOMED);
@@ -2137,11 +2144,6 @@ describe('UserSettingsModal — home and radius are written one at a time', () =
     fireEvent.change(screen.getByTestId('settings-radius-slider'), { target: { value } });
     fireEvent.mouseUp(screen.getByTestId('settings-radius-slider'));
   });
-  const saveMorpeth = async () => {
-    fireEvent.change(screen.getByTestId('settings-postcode-input'), { target: { value: 'NE61 1AA' } });
-    await land(() => fireEvent.click(screen.getByTestId('settings-lookup-btn')));
-    await land(() => fireEvent.click(screen.getByTestId('settings-save-home-btn')));
-  };
 
   it('holds a radius chosen during a home save, then sends it with the new home', async () => {
     await open();
@@ -2336,24 +2338,31 @@ describe('UserSettingsModal — radius choices that overtake one another', () =>
     expect(saveHome.mock.calls.map((c) => c[3])).toEqual([30, 46]);
   });
 
-  it('says nothing of an older save that failed while a newer one is still to go', async () => {
-    const { first } = await thirtyOutFortyWaiting();
+  it('says nothing of an older save that failed while a newer one is still to go, and does not send that twice', async () => {
+    const { first, second } = await thirtyOutFortyWaiting();
 
     await land(() => first.reject(new Error('down')));
-
     expect(screen.queryByTestId('settings-radius-error')).toBeNull();
     await choose('40');
+    await land(() => second.resolve({ ...HOMED, localRadiusMiles: 40 }));
+
+    expect(saveHome).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not send the newer radius twice when the older save answers first', async () => {
+    const { first, second } = await thirtyOutFortyWaiting();
+
+    await land(() => first.resolve(thirty));
+    await choose('40');
+    await land(() => second.resolve({ ...HOMED, localRadiusMiles: 40 }));
+
     expect(saveHome).toHaveBeenCalledTimes(2);
   });
 
   it('keeps the newer choice for the next home save when an older save answers', async () => {
     const { first, second } = await thirtyOutFortyWaiting();
     await land(() => first.resolve(thirty));
-    await choose('40');
-    expect(saveHome).toHaveBeenCalledTimes(2);
-    fireEvent.change(screen.getByTestId('settings-postcode-input'), { target: { value: 'NE61 1AA' } });
-    await land(() => fireEvent.click(screen.getByTestId('settings-lookup-btn')));
-    await land(() => fireEvent.click(screen.getByTestId('settings-save-home-btn')));
+    await saveMorpeth();
 
     await land(() => second.reject(new Error('down')));
 
