@@ -136,15 +136,24 @@ describe('RegisterPage branches', () => {
   });
 
   describe('check your email: resending', () => {
-    async function toCheckEmail() {
+    async function toCheckEmail(props) {
       const widgets = installCapturingTurnstile();
       AuthApi.register.mockResolvedValue({});
-      renderPage();
+      renderPage(props);
       fillForm();
       answer(widgets, 0, 'reg-token');
       fireEvent.click(screen.getByTestId('reg-submit'));
       await screen.findByTestId('check-email');
     }
+
+    it('goes to sign in from the page itself', async () => {
+      const onBackToLogin = vi.fn();
+      await toCheckEmail({ onBackToLogin });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Back to sign in' }));
+
+      expect(onBackToLogin).toHaveBeenCalledTimes(1);
+    });
 
     it('starts a cooldown that counts down second by second', async () => {
       await toCheckEmail();
@@ -501,6 +510,84 @@ describe('RegisterPage branches', () => {
 
       expect(screen.getByTestId('reg-email')).toHaveAttribute('autocomplete', 'email');
       expect(screen.getByTestId('reg-username')).toHaveAttribute('autocomplete', 'username');
+    });
+  });
+
+  describe('the verify and password steps across re-renders', () => {
+    const ids = ['set-password-form', 'sp-username', 'sp-password', 'sp-confirm', 'sp-submit'];
+    const page = (onBackToLogin) => (
+      <AuthProvider>
+        <RegisterPage verifyToken="tok" onBackToLogin={onBackToLogin} />
+      </AuthProvider>
+    );
+
+    beforeEach(() => {
+      AuthApi.verifyEmail.mockResolvedValue({ setupToken: 'setup', username: 'newuser' });
+    });
+
+    it('says it is verifying while the link is checked', () => {
+      AuthApi.verifyEmail.mockReturnValue(new Promise(() => {}));
+
+      render(page(vi.fn()));
+
+      expect(screen.getByTestId('verify-step')).toHaveTextContent('Verifying your email…');
+    });
+
+    it('verifies the link once, however often the parent hands down a new way back', async () => {
+      const { rerender } = render(page(vi.fn()));
+      await screen.findByTestId('set-password-form');
+
+      rerender(page(vi.fn()));
+      rerender(page(vi.fn()));
+
+      expect(AuthApi.verifyEmail).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId('set-password-form')).toBeInTheDocument();
+    });
+
+    it('keeps the same form, fields and button through a refusal, and the field keeps focus', async () => {
+      AuthApi.setPasswordForNewUser.mockRejectedValue({ response: { data: { error: 'Too common' } } });
+      render(page(vi.fn()));
+      await screen.findByTestId('set-password-form');
+      fireEvent.change(screen.getByTestId('sp-password'), { target: { value: 'Abcdef1!' } });
+      fireEvent.change(screen.getByTestId('sp-confirm'), { target: { value: 'Abcdef1!' } });
+      const before = ids.map((id) => screen.getByTestId(id));
+      before[3].focus();
+
+      fireEvent.submit(before[0]);
+      expect(await screen.findByTestId('sp-error')).toHaveTextContent('Too common');
+
+      ids.forEach((id, i) => expect(screen.getByTestId(id)).toBe(before[i]));
+      expect(before[3]).toHaveFocus();
+    });
+
+    it('asks a password manager for a new password in both fields', async () => {
+      render(page(vi.fn()));
+      await screen.findByTestId('set-password-form');
+
+      expect(screen.getByTestId('sp-password')).toHaveAttribute('autocomplete', 'new-password');
+      expect(screen.getByTestId('sp-confirm')).toHaveAttribute('autocomplete', 'new-password');
+    });
+  });
+
+  describe('the Resend button stays mounted once the cooldown starts', () => {
+    it('is the same button, still focused', async () => {
+      const widgets = installCapturingTurnstile();
+      AuthApi.register.mockResolvedValue({});
+      AuthApi.resendVerification.mockResolvedValue({});
+      renderPage();
+      fillForm();
+      answer(widgets, 0, 'reg-token');
+      fireEvent.click(screen.getByTestId('reg-submit'));
+      await screen.findByTestId('check-email');
+      const button = screen.getByTestId('resend-button');
+      button.focus();
+
+      fireEvent.click(button);
+      await waitFor(() => expect(button).toHaveTextContent('Resend in 60s'));
+
+      expect(screen.getByTestId('resend-button')).toBe(button);
+      expect(button).toHaveFocus();
+      expect(button).toHaveAccessibleName('Resend in a moment');
     });
   });
 });
