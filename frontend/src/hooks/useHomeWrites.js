@@ -1,6 +1,9 @@
 import { useCallback, useMemo, useRef } from 'react';
 import { saveHome } from '../api/settingsApi';
 
+/** Who is signed in, as AuthContext stores it. Not the token, which an ordinary refresh replaces. */
+const signedInReader = () => localStorage.getItem('goldenhour_username');
+
 /**
  * The Settings dialog's two writes of the home record, the postcode and the radius, sent ONE AT A TIME.
  *
@@ -8,6 +11,9 @@ import { saveHome } from '../api/settingsApi';
  * during a postcode save carried the old home and could land last: the server stored the old home and cleared the
  * drive times. So each write waits for the one before it, and reads what to send when its turn comes: the radius
  * goes with the home the server last confirmed, and a home goes with the newest radius chosen.
+ *
+ * <p>A write that waits outlives the dialog, and would go out with whatever token is stored when its turn comes.
+ * It is dropped, rejected, if the reader who pressed is no longer the one signed in.
  *
  * @param {number} defaultRadius what the slider shows when the server holds no radius
  * @returns {{load: Function, saveNewHome: Function, saveRadius: Function}} stable for the life of the caller
@@ -24,7 +30,10 @@ export default function useHomeWrites(defaultRadius) {
   const latest = useRef(0);
 
   const inOrder = useCallback((write) => {
-    const run = waiting.current === 0 ? write() : tail.current.then(write);
+    const reader = signedInReader();
+    const send = () => (signedInReader() === reader
+      ? write() : Promise.reject(new Error('Not sent: no longer signed in as the reader who saved')));
+    const run = waiting.current === 0 ? send() : tail.current.then(send);
     waiting.current += 1;
     tail.current = run.catch(() => {}).then(() => { waiting.current -= 1; });
     return run;
