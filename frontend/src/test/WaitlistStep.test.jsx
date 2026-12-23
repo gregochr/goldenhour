@@ -42,6 +42,14 @@ describe('WaitlistStep', () => {
     expect(list.submit).toHaveBeenCalledTimes(1);
   });
 
+  it('asks the browser for an address before it submits', () => {
+    installTurnstile();
+    draw(waitlist());
+
+    expect(screen.getByLabelText('Email')).toBeRequired();
+    expect(screen.getByLabelText('Email')).toHaveAttribute('type', 'email');
+  });
+
   it('passes the widget’s answers to the slot', () => {
     const widgets = installTurnstile();
     const list = waitlist();
