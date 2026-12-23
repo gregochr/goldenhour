@@ -191,16 +191,15 @@ export default function MapPlaceBody({
     eventType: event?.kind === 'solar' ? event?.eventType : null,
   }).filter((fact) => fact.key !== 'drive' && fact.key !== 'leave');
 
-  // "Why it's the best bet" (Fell F5g): the served pick names THIS place, so the place's own write-up sits under that
-  // heading (the region gloss as the line above it) instead of in the generic reason button. A region-only pick, a
-  // Lite reader's null pick and any other place get none, and nothing here picks or re-picks.
+  // "Why it's the best bet" (Fell F5g): the served pick names THIS place, so its one "why" sits under that heading
+  // instead of in the generic reason button: the place's own write-up, else the region gloss with its region kicker (the
+  // same `reason` the button would print; `buildScoreIndex` already nulls a blank summary). The two are never printed
+  // together: a region's read can contradict the place's own. A region-only pick, a Lite reader's null pick and any
+  // other place get none, and nothing here picks or re-picks.
   const isPickPlace = pick != null && (pick.locationId != null
     ? String(pick.locationId) === String(location.id)
     : pick.locationName != null && pick.locationName === location.name);
-  const bestBetGloss = isPickPlace && event?.kind === 'solar'
-    ? regionGlossFor(regionGlossIndex, event.date, event.eventType, location.regionName)
-    : null;
-  const showBestBet = !isHide && isPickPlace && Boolean(bestBetGloss || ownReason);
+  const showBestBet = !isHide && isPickPlace && Boolean(reason);
 
   const coastalTidal = isCoastalTidalLocation(location);
   const topics = filterCalloutTopics(event?.badges, coastalTidal);
@@ -525,12 +524,12 @@ export default function MapPlaceBody({
             <h3 id="wf-callout-bestbet-head" className="wf-callout-bestbet-head" data-testid="map-callout-bestbet-head">
               {pick.kind === 'also' ? 'Why it’s also good' : 'Why it’s the best bet'}
             </h3>
-            {bestBetGloss && (
+            {regionReason && (
               <p className="wf-callout-bestbet-gloss" data-testid="map-callout-bestbet-gloss">
-                {location.regionName && (
-                  <span className="wf-callout-reason-region">{regionKicker(location.regionName)}</span>
+                {reasonRegion && (
+                  <span className="wf-callout-reason-region">{regionKicker(reasonRegion)}</span>
                 )}
-                {bestBetGloss}
+                {regionReason}
               </p>
             )}
             {ownReason && (

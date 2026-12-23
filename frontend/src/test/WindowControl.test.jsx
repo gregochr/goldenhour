@@ -885,6 +885,24 @@ describe('WindowControl — the verdict cell, medallion and ticks (map-landing-p
   });
 });
 
+describe('WindowControl — one box per topic icon, one column width (ux-findings F8)', () => {
+  const badges = [{ type: 'SPRING_TIDE' }, { type: 'SNOW' }];
+
+  it('gives each icon its own element, the wave first', () => {
+    render(<WindowControl events={[row({ badges, bigSeasAligned: true })]} activeIndex={0} onSelect={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('wf-win-pill'));
+    const icons = [...screen.getByTestId('wf-win-row').querySelectorAll('.wf-win-row-topics > .wf-win-topic')];
+    expect(icons.map((icon) => icon.textContent)).toEqual(['', '\u{1F30A}', '\u2744\uFE0F']);
+    expect(icons[0]).toHaveAttribute('data-testid', 'wf-win-row-bigseas');
+  });
+
+  it('tells the listbox how many icons its widest row draws', () => {
+    render(<WindowControl events={[row({ badges, bigSeasAligned: true })]} activeIndex={0} onSelect={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('wf-win-pill'));
+    expect(screen.getByTestId('wf-win-listbox')).toHaveAttribute('data-topic-slots', '3');
+  });
+});
+
 describe('WindowControl — the week menu\'s big-seas marker (big-seas plan F1)', () => {
   const marked = [
     EVENTS[0],

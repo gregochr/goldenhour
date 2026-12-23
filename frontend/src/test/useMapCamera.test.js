@@ -76,3 +76,14 @@ describe('useMapCamera', () => {
     expect(result.current.ownCameraMoveRef.current).toBe(Date.now() + 1500);
   });
 });
+
+describe('useMapCamera — taking the view', () => {
+  it('marks the place selected NOW, not the one (or none) selected at mount', () => {
+    const { result, rerender } = renderHook(({ name }) => useMapCamera(name), { initialProps: { name: null } });
+    rerender({ name: 'Bamburgh' });
+
+    act(() => result.current.stampViewTaken());
+
+    expect(result.current.viewTakenRef.current).toBe('Bamburgh');
+  });
+});

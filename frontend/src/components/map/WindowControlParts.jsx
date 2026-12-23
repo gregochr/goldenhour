@@ -287,8 +287,9 @@ export function WindowRow({
       <WindowRowMain row={row} />
       <WindowRowScore row={row} shaped={shaped} verdict={verdict} />
       <span className="wf-win-row-topics" aria-hidden="true">
-        {drawsBigSeas(row) && <span className="wf-win-row-bigseas" data-testid="wf-win-row-bigseas"><TopicIcon type="BIG_SEAS" className="wf-topic-ico-inline" /></span>}
-        {icons.join('')}
+        {drawsBigSeas(row) && <span className="wf-win-topic wf-win-row-bigseas" data-testid="wf-win-row-bigseas"><TopicIcon type="BIG_SEAS" className="wf-topic-ico-inline" /></span>}
+        {/* One box per icon, so no glyph can print over its neighbour whatever a platform's emoji font measures. */}
+        {icons.map((icon) => <span key={icon} className="wf-win-topic">{icon}</span>)}
       </span>
     </button>
   );

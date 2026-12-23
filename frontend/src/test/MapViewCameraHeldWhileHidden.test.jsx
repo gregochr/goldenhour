@@ -368,3 +368,27 @@ describe('MapView door camera - held while the Map pane is hidden', () => {
     });
   });
 });
+
+// The map's first frame is not animated: a CSS zoom left pending there would finish after the Ask camera's flight.
+describe('MapView — the door waiting when the map first mounted jumps, a later one animates', () => {
+  const NEXT = [[55.0, -2.0], [54.0, -2.5]];
+  const animateOf = (points) => fitArgs.find(([b]) => JSON.stringify(b.points) === JSON.stringify(points))[1].animate;
+  const door = (focusPoints, nonce) => ({ ...DOOR_BASE, focusPoints, nonce });
+
+  it('jumps for the mount door and animates the door after it', async () => {
+    const { rerender } = await renderTab({ planHandoff: door(PINS, 1) });
+    expect(animateOf(PINS)).toBe(false);
+
+    await update(rerender, { planHandoff: door(NEXT, 2) });
+
+    expect(animateOf(NEXT)).toBe(true);
+  });
+
+  it('animates the first door on a map that mounted without one', async () => {
+    const { rerender } = await renderTab({});
+
+    await update(rerender, { planHandoff: door(PINS, 1) });
+
+    expect(animateOf(PINS)).toBe(true);
+  });
+});
