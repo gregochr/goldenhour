@@ -1,15 +1,13 @@
 import {
-  useState, useEffect, useCallback, useRef, useId,
+  useState, useEffect, useCallback, useRef,
 } from 'react';
 import PropTypes from 'prop-types';
 import Modal from './shared/Modal';
 import useBackLayer from '../hooks/useBackLayer.js';
 import SubRegionSettingsSection from './subregions/SubRegionSettingsSection.jsx';
 import {
-  getSettings, lookupPostcode, refreshDriveTimes,
+  getSettings, lookupPostcode,
 } from '../api/settingsApi';
-import { formatRelativeAge } from '../utils/relativeTime.js';
-import { apiErrorMessage } from '../utils/apiError.js';
 import { BUSY_BUTTON } from '../utils/busyButton.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import useGeolocationPostcode from '../hooks/useGeolocationPostcode.js';
@@ -17,14 +15,17 @@ import useHomeWrites from '../hooks/useHomeWrites.js';
 import { useGuide } from '../context/GuideContext.jsx';
 import { GuideWhy } from './guide/GuideLink.jsx';
 import DangerZoneSection from './settings/DangerZoneSection.jsx';
+import DriveTimesSection from './settings/DriveTimesSection.jsx';
 import EmailsSection from './settings/EmailsSection.jsx';
 import LocalRadiusControl from './settings/LocalRadiusControl.jsx';
 import ProfileSection from './settings/ProfileSection.jsx';
 import SettingsHeader from './settings/SettingsHeader.jsx';
 import { RefreshResult, RefreshSpinner } from './settings/RefreshViews.jsx';
 import useAccountDeletion from '../hooks/useAccountDeletion.js';
+import useDriveTimeRefresh from '../hooks/useDriveTimeRefresh.js';
 import useFocusLanding from '../hooks/useFocusLanding.js';
 import useLocalRadius, { DEFAULT_RADIUS_MILES } from '../hooks/useLocalRadius.js';
+import useMinuteClock from '../hooks/useMinuteClock.js';
 import useMarketingConsent, { useMarketingRefocus } from '../hooks/useMarketingConsent.js';
 import { LANDING_TARGET } from '../utils/settingsLanding.js';
 import AppearanceSetting from './AppearanceSetting.jsx';
@@ -73,30 +74,20 @@ export default function UserSettingsModal({
   const [saving, setSaving] = useState(false);
   // The lookup result whose save failed: the message belongs under that postcode and no other.
   const [failedSave, setFailedSave] = useState(null);
-  const [refreshing, setRefreshing] = useState(false);
-  const [refreshResult, setRefreshResult] = useState(null);
-  const [refreshError, setRefreshError] = useState(null);
-  // Tracks the postcode that drive times were last calculated for.
-  // Initialised from settings if drive times have been calculated before.
-  const [driveTimesPostcode, setDriveTimesPostcode] = useState(null);
-  // Current timestamp for relative "X min ago" labels. Read via an effect (not
-  // during render) so the render stays pure (react-hooks/purity), and refreshed
-  // every minute so the label stays current.
-  const [now, setNow] = useState(null);
-
   // Where focus goes when a step of this dialog removes the control the reader pressed.
   const { viewRef, setFocusRequest } = useFocusLanding();
   // Deleting the account. Its state lives here, above the views that replace the body.
   const deletion = useAccountDeletion({ setFocusRequest, onSignOut });
   const { deleting } = deletion;
   const homeLineRef = useRef(null);
-  const refreshBtnRef = useRef(null);
-  const refreshStatusRef = useRef(null);
-  const refreshDismissRef = useRef(null);
-  const driveCalcRef = useRef(null);
-  const refreshErrorRef = useRef(null);
-  const refreshResultId = useId();
-  const refreshErrorId = useId();
+  // Drive times. Above the radius and home writes, which both forget which home they are for.
+  const drive = useDriveTimeRefresh({
+    setFocusRequest, settings, setSettings, onDriveTimesRefreshed, onDriveTimesRecalculated,
+  });
+  const {
+    refreshing, refreshResult, setDriveTimesPostcode, refreshStatusRef, refreshDismissRef,
+    refreshResultId, dismissRefreshResult,
+  } = drive;
   // The local radius. It reads and writes the served settings, and its save can find the drive times gone.
   const {
     radius, setRadius, radiusSaving, radiusError, setRadiusError, handleRadiusCommit,
@@ -129,7 +120,7 @@ export default function UserSettingsModal({
     } finally {
       setLoading(false);
     }
-  }, [homeWrites, marketingSavingRef, setMarketingOptIn, setRadius]);
+  }, [homeWrites, marketingSavingRef, setMarketingOptIn, setRadius, setDriveTimesPostcode]);
 
   // Land on the field the caller opened the dialog for. The map's "centre on home" control, with
   // no postcode saved, is a signpost — it exists to say where the missing setting is — so it must
@@ -140,14 +131,7 @@ export default function UserSettingsModal({
     postcodeRef.current?.select();
   }, [loading, focusField]);
 
-  useEffect(() => {
-    function tick() {
-      setNow(Date.now());
-    }
-    tick();
-    const id = setInterval(tick, 60_000);
-    return () => clearInterval(id);
-  }, []);
+  const now = useMinuteClock();
 
   useEffect(() => {
     (async () => {
@@ -236,56 +220,6 @@ export default function UserSettingsModal({
 
   useMarketingRefocus(marketingSaving, marketingRefocusRef, marketingBoxRef);
 
-  /**
-   * Recalculates the drive times, through three views of this one dialog: the settings body, a
-   * spinner while the calculation runs, then the result — or the body again, with the error.
-   *
-   * <p>Each view replaces the last whole, so each carries its own landing (see `useFocusLanding`): the
-   * spinner's status line, so the wait is announced rather than silent; the result's "Back to
-   * settings", described by the count it reports; on a failure the Refresh button again, described
-   * by the error, so a retry is one press away; and the error line itself should that button be
-   * unable to take focus.
-   */
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    setRefreshResult(null);
-    setRefreshError(null);
-    setFocusRequest([refreshStatusRef]);
-    try {
-      const result = await refreshDriveTimes();
-      setRefreshResult(result);
-      setSettings((prev) => prev ? { ...prev, driveTimesCalculatedAt: result.calculatedAt } : prev);
-      setDriveTimesPostcode(settings?.homePostcode ?? null);
-      onDriveTimesRefreshed?.();
-      // The stamp alone. The server measured from the home it has stored, and `settings` here is
-      // this render's copy, which a postcode save landing under the spinner has already overtaken.
-      onDriveTimesRecalculated?.(result.calculatedAt);
-      setFocusRequest([refreshDismissRef]);
-    } catch (err) {
-      const status = err?.response?.status;
-      if (status === 429) {
-        setRefreshError(apiErrorMessage(err, 'Drive times were refreshed recently. Please wait before trying again.'));
-      } else if (status === 400) {
-        setRefreshError('Set a home location first.');
-      } else {
-        setRefreshError('Something went wrong — please try again.');
-      }
-      setFocusRequest([refreshBtnRef, refreshErrorRef]);
-    } finally {
-      setRefreshing(false);
-    }
-  };
-
-  /**
-   * Back from the refresh's result to the settings body — the button and the backdrop both. The
-   * Refresh button is disabled by now (the drive times match the postcode), so the landing is the
-   * line the refresh just changed, "Last calculated: Just now".
-   */
-  const dismissRefreshResult = () => {
-    setRefreshResult(null);
-    setFocusRequest([driveCalcRef, refreshBtnRef]);
-  };
-
   const handleKeyDown = (e) => {
     if (e.key === 'Enter') handleLookup();
   };
@@ -314,13 +248,6 @@ export default function UserSettingsModal({
   const hasHome = settings?.homePostcode != null;
   const isPro = settings?.role === 'ADMIN' || settings?.role === 'PRO_USER';
 
-  const normalise = (pc) => (pc || '').replace(/\s+/g, '').toLowerCase();
-  const postcodeChanged = hasHome && normalise(settings.homePostcode) !== normalise(driveTimesPostcode);
-
-  // Verbose style ("Just now" / "5 min ago"); tiers live in the shared helper, which adds the
-  // days tier this stamp needs — it only moved on a button press, so "744h ago" was reachable.
-  const formatCalcTime = (iso) => (now == null ? null : formatRelativeAge(iso, { verbose: true, now }));
-
   // ⚠️ The three views below share ONE `Modal` (same type, same place in the tree — the dialog
   // root keeps its identity, which is right), so without a `key` on each view's first element React
   // reconciles one view's nodes INTO the next by position. Found by this component's own test: the
@@ -334,7 +261,7 @@ export default function UserSettingsModal({
   // too. The keys keep that true if one wrapper is ever shared between them.
 
   // Blocking spinner during drive time refresh. Its status line is the one thing in it that can
-  // hold focus, and it is where the reader lands — see `handleRefresh`.
+  // hold focus, and it is where the reader lands — see `useDriveTimeRefresh`.
   if (refreshing) {
     return (
       <Modal
@@ -534,48 +461,13 @@ export default function UserSettingsModal({
           />
 
           {/* Drive Times */}
-          <section>
-            <h3 className="text-xs font-semibold text-ink-3 mb-2">Drive times</h3>
-            <div className={!isPro ? 'opacity-45 pointer-events-none' : undefined}>
-              <button
-                ref={refreshBtnRef}
-                className="btn-primary text-sm w-full"
-                onClick={handleRefresh}
-                disabled={!isPro || !hasHome || !postcodeChanged}
-                // A failed refresh lands the reader back here; the error is what they need to hear.
-                aria-describedby={refreshError ? refreshErrorId : undefined}
-                data-testid="settings-refresh-drive-btn"
-              >
-                Refresh drive times
-              </button>
-              {!hasHome && (
-                <p className="text-xs text-ink-3 mt-1">Set a home location first.</p>
-              )}
-              {isPro && settings.driveTimesCalculatedAt && (
-                <p
-                  ref={driveCalcRef}
-                  tabIndex={-1}
-                  className={`text-xs text-ink-3 mt-1 ${LANDING_TARGET}`}
-                  data-testid="settings-drive-calc-time"
-                >
-                  Last calculated: {formatCalcTime(settings.driveTimesCalculatedAt)}
-                </p>
-              )}
-              {refreshError && (
-                <p
-                  id={refreshErrorId}
-                  ref={refreshErrorRef}
-                  tabIndex={-1}
-                  className={`text-sm text-danger mt-1 ${LANDING_TARGET}`}
-                  data-testid="settings-refresh-error"
-                >
-                  {refreshError}
-                </p>
-              )}
-            </div>
-            {/* Outside the greyed wrapper, which is pointer-events-none. */}
-            {!isPro && <GuideWhy section="settingsDrive" testId="guide-why-drive" />}
-          </section>
+          <DriveTimesSection
+            drive={drive}
+            isPro={isPro}
+            hasHome={hasHome}
+            calculatedAt={settings.driveTimesCalculatedAt}
+            now={now}
+          />
 
           {/* Emails — every role. */}
           <EmailsSection
