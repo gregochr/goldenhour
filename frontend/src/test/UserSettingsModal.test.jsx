@@ -2360,3 +2360,43 @@ describe('UserSettingsModal — radius choices that overtake one another', () =>
     expect(saveHome).toHaveBeenLastCalledWith('NE61 1AA', 55.17, -1.69, 40);
   });
 });
+
+describe('UserSettingsModal — the save error stays with the postcode it was about', () => {
+  const lookUp = async (postcode) => {
+    fireEvent.change(screen.getByTestId('settings-postcode-input'), { target: { value: postcode } });
+    await land(() => fireEvent.click(screen.getByTestId('settings-lookup-btn')));
+  };
+  const save = () => land(() => fireEvent.click(screen.getByTestId('settings-save-home-btn')));
+  const open = async () => {
+    getSettings.mockReset().mockResolvedValue(HOMED);
+    // A fresh object per lookup, as the API answers.
+    lookupPostcode.mockReset().mockImplementation(async (pc) => ({ ...MORPETH, postcode: pc }));
+    saveHome.mockReset();
+    renderModal();
+    await screen.findByTestId('settings-radius-slider');
+    await lookUp('NE61 1AA');
+  };
+
+  it('is not shown under a postcode looked up while the failing save was out', async () => {
+    await open();
+    const out = deferred();
+    saveHome.mockReturnValue(out.promise);
+    await save();
+    await lookUp('NE1 7RU');
+
+    await land(() => out.reject(new Error('down')));
+
+    expect(screen.queryByTestId('settings-save-home-error')).toBeNull();
+  });
+
+  it('goes when another postcode is looked up', async () => {
+    await open();
+    saveHome.mockRejectedValue(new Error('down'));
+    await save();
+    expect(screen.getByTestId('settings-save-home-error')).toBeInTheDocument();
+
+    await lookUp('NE1 7RU');
+
+    expect(screen.queryByTestId('settings-save-home-error')).toBeNull();
+  });
+});
