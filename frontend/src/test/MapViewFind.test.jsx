@@ -682,3 +682,24 @@ describe('the jump\'s reset row takes the view', () => {
     expect(taken()).toBe(afterPick + 1);
   });
 });
+
+describe('the picks segment and the door lens\'s Clear take the view', () => {
+  const taken = () => h.fire.mock.calls.filter(([name]) => name === 'wf:viewtaken').length;
+  const press = async (fn) => { await act(async () => { fn(); }); };
+
+  it('a press on the picks segment', async () => {
+    await show({ heat: { ...HEAT_WITH_HOME, shaped: true, allowedBounds: [[54.3, -3.4], [55.0, -1.3]] } });
+    await press(() => h.filters.at(-1).picksScope.onSelect('picks'));
+    expect(taken()).toBe(1);
+  });
+
+  it('a press on the Clear of what a door narrowed', async () => {
+    await show({
+      heat: HEAT_WITH_HOME,
+      planHandoff: { source: 'plan', nonce: 1, date: TODAY, eventType: 'SUNSET', focusNames: ['Near'] },
+    });
+    const before = taken();
+    await press(() => h.filters.at(-1).doorLens.onClear());
+    expect(taken()).toBe(before + 1);
+  });
+});

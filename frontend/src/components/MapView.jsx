@@ -3024,7 +3024,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       pool, isMobile, chrome?.offsetHeight, peek?.offsetHeight, HOME_AND_PLACE_MAX_ZOOM,
     );
     const instant = doorNonce != null && doorNonce === mountDoorNonce;
-    setFitBoundsTarget({ points, key: fitBoundsKey('warn', warnFitNonce.current), ...frame, instant });
+    // A door's entry carries its nonce; a press has none, and is the reader's own move.
+    const readerPick = doorNonce == null;
+    setFitBoundsTarget({ points, key: fitBoundsKey('warn', warnFitNonce.current), ...frame, instant, readerPick });
   }
   /** The entry is over: the window is where it will stay, so the camera frames the places and the lens is announced. */
   function finishWarnEntry(entry) {

@@ -144,6 +144,7 @@ export function CameraControllers({ camera, panelShown, placePanelOpen }) {
         active={panelShown}
         onProgrammaticMove={camera.stampOwnCameraMove}
         placePanelOpen={placePanelOpen}
+        onTakeView={camera.stampViewTaken}
       />
       {/* Ask PhotoCast's camera (F3): fits the picks once per answer and flies to a chosen one.
           `active` is the pane's own "is this on screen with nothing modal over it"

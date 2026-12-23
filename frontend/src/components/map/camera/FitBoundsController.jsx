@@ -4,7 +4,7 @@ import L from 'leaflet';
 import { useMap } from 'react-leaflet';
 import { panelFitPadding } from '../../../utils/mapCallout.js';
 import {
-  containerIsUnsized, fitAndAnnounce, holdUntilResize, panelPx,
+  containerIsUnsized, fitAndAnnounce, holdUntilResize, panelPx, VIEW_TAKEN_EVENT,
 } from './cameraGeometry.js';
 
 /**
@@ -13,7 +13,7 @@ import {
  * door that was waiting when the map first mounted: it jumps.
  */
 export default function FitBoundsController({
-  target, active = true, onProgrammaticMove = undefined, placePanelOpen = false,
+  target, active = true, onProgrammaticMove = undefined, placePanelOpen = false, onTakeView = undefined,
 }) {
   const map = useMap();
   const appliedKey = useRef(null);
@@ -46,7 +46,13 @@ export default function FitBoundsController({
         animate,
       }
       : { ...panelFitPadding([60, 60], rightInset), maxZoom: 12, animate };
-    fitAndAnnounce(map, () => map.fitBounds(L.latLngBounds(target.points), options));
+    const fit = () => map.fitBounds(L.latLngBounds(target.points), options);
+    // The reader's own press is never announced, so the open place is not panned back to (as in `HeatBoundsController`).
+    if (target.readerPick && onTakeView) {
+      onTakeView();
+      map.fire?.(VIEW_TAKEN_EVENT);
+      fit();
+    } else fitAndAnnounce(map, fit);
     return undefined;
     // Only re-fit when the handoff key changes (or the pane shows), not on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -63,7 +69,9 @@ FitBoundsController.propTypes = {
     paddingTopLeft: PropTypes.arrayOf(PropTypes.number),
     paddingBottomRight: PropTypes.arrayOf(PropTypes.number),
     instant: PropTypes.bool,
+    readerPick: PropTypes.bool,
   }),
   active: PropTypes.bool,
   onProgrammaticMove: PropTypes.func,
+  onTakeView: PropTypes.func,
 };

@@ -7,4 +7,5 @@ card opened it.
 
 The same pull-back happened without Ask: with a place open, picking a region or area from Find or the Regions menu zoomed
 in but stayed centred on the old place; so could "My area" when the open place lay outside it. The map now stays where
-the press put it.
+the press put it, including when you pick out a warning's places. Because the map stays put, the panel for the best
+place can open while that place is outside the view.

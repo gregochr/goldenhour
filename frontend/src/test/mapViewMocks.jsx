@@ -61,6 +61,7 @@ const kit = vi.hoisted(() => {
           addLayer: (layer) => { state.addedLayers.push(layer); },
           getContainer: () => ({ clientHeight: 500 }),
           getZoom: () => 9,
+          ...(state.fire ? { fire: state.fire } : {}),
           getBounds: () => viewport,
           once: noop,
           off: noop,
