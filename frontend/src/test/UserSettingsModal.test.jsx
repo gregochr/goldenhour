@@ -2184,3 +2184,24 @@ describe('UserSettingsModal — home and radius are written one at a time', () =
     expect(saveHome).toHaveBeenLastCalledWith('EH1 1BB', 55.95, -3.19, 40);
   });
 });
+
+describe('UserSettingsModal — Refresh after the home moves away and back', () => {
+  it('is offered again when a home returns to the postcode the old drive times were measured from', async () => {
+    const measured = { ...HOMED, driveTimesCalculatedAt: '2026-04-01T10:00:00Z' };
+    const moved = { ...measured, driveTimesCalculatedAt: null };
+    getSettings.mockReset().mockResolvedValue(measured);
+    lookupPostcode.mockReset().mockResolvedValueOnce(MORPETH).mockResolvedValue(EDINBURGH);
+    saveHome.mockReset().mockResolvedValueOnce({ ...moved, homePostcode: 'NE61 1AA' }).mockResolvedValue(moved);
+    renderModal();
+    const refresh = await screen.findByTestId('settings-refresh-drive-btn');
+    expect(refresh).toBeDisabled();
+
+    for (const postcode of ['NE61 1AA', 'EH1 1BB']) {
+      fireEvent.change(screen.getByTestId('settings-postcode-input'), { target: { value: postcode } });
+      await land(() => fireEvent.click(screen.getByTestId('settings-lookup-btn')));
+      await land(() => fireEvent.click(screen.getByTestId('settings-save-home-btn')));
+    }
+
+    expect(refresh).toBeEnabled();
+  });
+});

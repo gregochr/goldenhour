@@ -329,6 +329,9 @@ export default function UserSettingsModal({
       const saved = { ...updated, homePlaceName: updated?.homePlaceName ?? lookupResult.placeName ?? null };
       setSettings(saved);
       setLookupResult(null);
+      // No stamp means the server holds no drive times for this home (a move discards them), whatever was
+      // measured for this postcode before: forget it, so that Refresh is offered.
+      if (!updated?.driveTimesCalculatedAt) setDriveTimesPostcode(null);
       // Reported from here, not from the close: this continuation runs even if the dialog was
       // closed while the save was in flight, so a save that lands late still reaches the page.
       onHomeSaved?.(saved);
