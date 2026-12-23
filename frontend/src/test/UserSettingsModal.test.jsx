@@ -2205,3 +2205,20 @@ describe('UserSettingsModal — Refresh after the home moves away and back', () 
     expect(refresh).toBeEnabled();
   });
 });
+
+describe('UserSettingsModal — a home save that fails says so', () => {
+  it('announces the failure, and clears it when Save is pressed again', async () => {
+    getSettings.mockReset().mockResolvedValue(HOMED);
+    lookupPostcode.mockReset().mockResolvedValue(MORPETH);
+    saveHome.mockReset().mockRejectedValueOnce(new Error('down')).mockReturnValue(new Promise(() => {}));
+    renderModal();
+    fireEvent.change(await screen.findByTestId('settings-postcode-input'), { target: { value: 'NE61 1AA' } });
+    await land(() => fireEvent.click(screen.getByTestId('settings-lookup-btn')));
+
+    await land(() => fireEvent.click(screen.getByTestId('settings-save-home-btn')));
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't save. Try again.");
+
+    await land(() => fireEvent.click(screen.getByTestId('settings-save-home-btn')));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});

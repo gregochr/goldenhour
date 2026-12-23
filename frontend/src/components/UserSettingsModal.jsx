@@ -137,6 +137,7 @@ export default function UserSettingsModal({
   // A newer typed lookup supersedes a location request still out: that result is then dropped.
   const lookupSeq = useRef(0);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshResult, setRefreshResult] = useState(null);
   const [refreshError, setRefreshError] = useState(null);
@@ -279,6 +280,7 @@ export default function UserSettingsModal({
     setLookingUp(true);
     setLookupError(null);
     setLookupResult(null);
+    setSaveError(false);
     try {
       const result = await lookupPostcode(postcode.trim());
       setLookupResult(result);
@@ -308,6 +310,7 @@ export default function UserSettingsModal({
       return;
     }
     if (!found) return;
+    setSaveError(false);
     setPostcode(found.postcode);
     setLookupResult(found);
   };
@@ -320,6 +323,7 @@ export default function UserSettingsModal({
     // about to land on.
     lookupSeq.current += 1;
     setSaving(true);
+    setSaveError(false);
     try {
       const updated = await homeWrites.saveNewHome(lookupResult);
       // The newest chosen radius went with it, so an earlier failure to save one is settled.
@@ -340,7 +344,8 @@ export default function UserSettingsModal({
       // be drawn from what the server sent back.
       setFocusRequest([homeLineRef, postcodeRef]);
     } catch {
-      // Save failed — leave lookup result visible for retry
+      // The lookup result stays, so that Save can be pressed again.
+      setSaveError(true);
     } finally {
       setSaving(false);
     }
@@ -771,6 +776,11 @@ export default function UserSettingsModal({
                     {saving ? 'Saving…' : 'Save'}
                   </button>
                 </div>
+              )}
+              {lookupResult && saveError && (
+                <p className="text-sm text-danger mt-1" role="alert" data-testid="settings-save-home-error">
+                  Couldn&apos;t save. Try again.
+                </p>
               )}
 
               {/* Local radius — directly beneath the postcode it is measured from, and still Pro.
