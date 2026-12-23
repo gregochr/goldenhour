@@ -323,18 +323,27 @@ describe('MapView inside the map view: what it publishes', () => {
       expect(light.place).toBe('At Near');
     });
 
-    it('is the header card\'s best reachable place when none is selected, and names no place', async () => {
+    it('is the header card\'s best reachable place when none is selected, and names it (F1: the time is the base\'s)', async () => {
       await renderTab({ scoreIndex, windowCardsByKey: withBestReach({ locationId: 2, locationName: 'Other' }) });
       const light = readLight();
       expect(light.lines).toEqual(expectedLines(2, 'Other'));
-      expect(light.place).toBeNull();
+      expect(light.place).toBe('At Other');
     });
 
     it('finds the best reachable place by name when its id is missing', async () => {
       await renderTab({ scoreIndex, windowCardsByKey: withBestReach({ locationName: 'Other' }) });
       const light = readLight();
       expect(light.lines).toEqual(expectedLines(2, 'Other'));
-      expect(light.place).toBeNull();
+      expect(light.place).toBe('At Other');
+    });
+
+    it('leaves the place unnamed when the selected place is the card\'s best', async () => {
+      await renderTab({
+        scoreIndex,
+        windowCardsByKey: withBestReach({ locationId: 1, locationName: 'Near' }),
+        planHandoff: door({ locationName: 'Near' }),
+      });
+      expect(readLight().place).toBeNull();
     });
 
     it('is omitted when neither a selected place nor a best reachable place exists', async () => {

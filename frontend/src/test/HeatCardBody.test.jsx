@@ -47,6 +47,11 @@ describe('HeatCardBody', () => {
     expect(screen.getByTestId('wf-heat-verdict')).toHaveTextContent('Worth it');
   });
 
+  it('holds a blank time\'s line with a non-breaking space, so nothing shifts while the light loads', () => {
+    render(<HeatCardBody card={card({ time: '' })} view={view()} anySky={false} />);
+    expect(screen.getByTestId('wf-heat-time').textContent).toBe('\u00a0');
+  });
+
   it('puts the card top, then the well, then the value grid, in that order', () => {
     const { container } = render(
       <HeatCardBody card={card()} view={view()} anySky={false} well={<span data-testid="the-well" />} />,

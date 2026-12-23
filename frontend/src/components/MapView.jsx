@@ -87,7 +87,7 @@ import { buildThinCounts } from '../utils/mapThinSample.js';
 import {
   standDownFooterCount, weatherStoodOf,
 } from '../utils/mapStandDown.js';
-import { withScopedSolarTimes } from '../utils/mapScopedTime.js';
+import { withScopedSolarTimes, withSelectedPlaceTimes, tooltipEventLabel } from '../utils/mapScopedTime.js';
 import { confidenceScalar, daysOut, resolveConfidence } from '../utils/confidenceUtils.js';
 import { GLANCE_MINUTES } from '../utils/planningArea.js';
 import { latLngBounds } from '../utils/heatGeometry.js';
@@ -373,7 +373,7 @@ function keepsSelectionOverAsk({ selected, tappedSince, wantsCallout, askSection
  *       draws as the corner badge. Per-user joins, not derivations.</li>
  * </ul>
  */
-function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_DATES, pastSolarWindows = NO_PAST_WINDOWS, autoEventType, briefingScores = new Map(), seasonalFeatures = [], homeCoords, origin = null, onOpenSettings = null, resizeNonce = null, paneVisible = true, heat = null, mapTideMode = 'auto', saveTideMode = null, scoreIndex = null, slotIndex = null, scoresKnown = false, regionGlossIndex = null, regionBestIndex = null, regionVerdictIndex = null, shapedLeadIndex = null, tideAlignmentIndex = null, eclipseIndex = null, reachById = null, onOpenLocationSheet = null, planHandoff = null, askPicks = NO_ASK_PICKS, askSelectedRank = null, onSelectAskPick = null, askWindow = null, askAnswerId = null, onAskContext = null, askOffered = false, tideLocked = false, driveLocked = false, reachLens = null, reachMeasured = null, reachScope = null, askPhase = 'empty', panelShown = true, outcomeRatings = null, ratedCounts = null, canLoadOlder = false, olderDayDate = null, emptyOlderDayDate = null, olderDayLoading = null, onLoadOlderDay = null, bigSeas = NO_BIG_SEAS, hotTopics = NO_HOT_TOPICS, findPick = null, findOpen = false, windowCardsByKey = null, onOpenList = null }) {
+function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_DATES, pastSolarWindows = NO_PAST_WINDOWS, autoEventType, briefingScores = new Map(), seasonalFeatures = [], homeCoords, origin = null, onOpenSettings = null, resizeNonce = null, paneVisible = true, heat = null, mapTideMode = 'auto', saveTideMode = null, scoreIndex = null, slotIndex = null, scoresKnown = false, regionGlossIndex = null, regionBestIndex = null, regionVerdictIndex = null, shapedLeadIndex = null, tideAlignmentIndex = null, eclipseIndex = null, reachById = null, onOpenLocationSheet = null, planHandoff = null, askPicks = NO_ASK_PICKS, askSelectedRank = null, onSelectAskPick = null, askWindow = null, askAnswerId = null, onAskContext = null, askOffered = false, tideLocked = false, driveLocked = false, reachLens = null, reachMeasured = null, reachScope = null, askPhase = 'empty', panelShown = true, outcomeRatings = null, ratedCounts = null, canLoadOlder = false, olderDayDate = null, emptyOlderDayDate = null, olderDayLoading = null, onLoadOlderDay = null, bigSeas = NO_BIG_SEAS, hotTopics = NO_HOT_TOPICS, findPick = null, findOpen = false, windowCardsByKey = null, onOpenList = null, baseLight = null }) {
   // `mapTideMode` and `saveTideMode` (map-mobile-sheet-plan.md M4) are threaded
   // — App.jsx's `useReaderSettings` → `WindowFirstMapPane` → here — one hook instance shared by
   // both phases. M5 is the first consumer: `mapTideMode` feeds `tideCuesOn`'s Auto/Always/Off rule
@@ -2603,15 +2603,17 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     return { label: auroraUpsellLabel(nightLabel(soonest, mapTodayStr)) };
   })();
   /**
-   * The same rows, each solar row's clock time taken over the places in SCOPE rather than the
-   * whole catalogue (`utils/mapScopedTime.js`): the served window time is the earliest sunset
-   * anywhere, which named a north-coast minute over a "My area" map. Display only — the elapsed
-   * test stays on the served instant. The same pool as the verdict, so the pill's word and its time
-   * describe one set of places.
+   * The same rows, each solar row's clock time the reader's BASE time (home, or the away origin), else the card's, else
+   * the scope pool's earliest (`utils/mapScopedTime.js`, ux-findings-plan.md F1). Display only: the elapsed test stays
+   * on the served instant.
    */
-  const mapEvents = useMemo(() => withScopedSolarTimes({
-    events: servedMapEvents, spots: verdictScopePool, locations, formatTimeUk: formatEventTimeUk,
-  }), [servedMapEvents, verdictScopePool, locations]);
+  const unselectedMapEvents = useMemo(() => withScopedSolarTimes({
+    events: servedMapEvents, spots: verdictScopePool, locations, formatTimeUk: formatEventTimeUk, base: baseLight,
+  }), [servedMapEvents, verdictScopePool, locations, baseLight]);
+  /** With a place selected, that place's own times; with none, the list above itself (same identity). */
+  const mapEvents = useMemo(() => withSelectedPlaceTimes({
+    events: unselectedMapEvents, selected: selectedLoc, slotIndex, scoreIndex, formatTimeUk: formatEventTimeUk,
+  }), [unselectedMapEvents, selectedLoc, slotIndex, scoreIndex]);
   /**
    * The night rows whose served rows the window control's preview has NOT answered — still in
    * flight, or failed with nothing earlier to keep — by EV row id, for the callout's every-window
@@ -2737,7 +2739,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const mapEventLabel = (() => {
     const row = mapEvents[activeEvIndex];
     if (!row) return '';
-    return row.time ? `${row.label} ${row.time}` : row.label;
+    return tooltipEventLabel({
+      row, selected: selectedLoc, locations, slotIndex, scoreIndex, formatTimeUk: formatEventTimeUk,
+    });
   })();
 
   /** The row `MapCallout`'s verdict block and "every window" strip treat as "now showing" — the
@@ -2899,7 +2903,10 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   // The light is at the best place when it is the best place's own score row (id, else name when an id is missing);
   // otherwise the header names the light's place, so "best" and "blue/golden" never read as one place by accident.
   const bestReachPick = headerCard?.bestReach ?? null;
-  const headerLightAtBest = headerLightNow != null && bestReachPick != null && headerLightWho != null
+  // With no place selected the light always names its place: the header's time is the base's, not this place's, so
+  // an unnamed light would read as if it were the base's too (ux-findings-plan.md F1).
+  const headerLightAtBest = selectedLoc != null && headerLightNow != null && bestReachPick != null
+    && headerLightWho != null
     && (headerLightWho.id != null && bestReachPick.locationId != null
       ? headerLightWho.id === bestReachPick.locationId
       : headerLightWho.name === bestReachPick.locationName);
@@ -6761,6 +6768,8 @@ MapView.propTypes = {
   findOpen: PropTypes.bool,
   /** The Plan's window cards by {@code windowKey}: the source of the Best bet reason and the List (G1). */
   windowCardsByKey: PropTypes.instanceOf(Map),
+  /** The reader's base light (home, or the away origin's) and whether it is loading; null on the standalone map. */
+  baseLight: PropTypes.shape({ light: PropTypes.object, pending: PropTypes.bool }),
   /** The shell's List door; withheld, the Map draws no List control. */
   onOpenList: PropTypes.func,
   /**

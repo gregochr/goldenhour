@@ -5,6 +5,7 @@ import ProUpsellDoor, { AURORA_UPSELL_BODY, AURORA_UPSELL_HEADING } from '../sha
 import Chevron from '../shared/Chevron.jsx';
 import { rampFor } from '../../utils/scoreRamp.js';
 import { useTheme } from '../../hooks/useTheme.js';
+import RowClock from './RowClock.jsx';
 import {
   bestDotHex, isHighWaterRow, laterCellKind, laterRowView, listDoorLabel, pastDayHeading,
   peekButtonClass, rowDayLabel, tidePulseClass, verdictWord,
@@ -248,7 +249,7 @@ export function PeekPastRow({ row, activeId, onSelect, ratedCounts, auroraAlertN
       <KindChip row={row} auroraAlertNight={auroraAlertNight} auroraAlertLevel={auroraAlertLevel} />
       <span className="wf-map-peek-wr-day wf-map-peek-wr-pasttime">
         <span className="sr-only">{`${rowDayLabel(row)} `}</span>
-        {row.time}
+        <RowClock time={row.time} pending={row.timePending} />
       </span>
       {/* `{n} rated` / `Not rated` where a verdict would be (outcome-rating-plan.md §2 #6),
           the dropdown's own cell. Unknown to the reader's ratings yet: the pill's own `PAST`
@@ -378,7 +379,9 @@ export function PeekLaterRow({ row, verdicts, activeId, onSelect, shaped, aurora
             row's name carries the fact itself. */}
         {isHighWaterRow(row) && <span className="sr-only">, big seas</span>}
       </span>
-      <span className="wf-map-peek-wr-time">{row.time}</span>
+      <span className="wf-map-peek-wr-time">
+        <RowClock time={row.time} pending={row.timePending} />
+      </span>
       <PeekLaterCell row={row} night={night} verdict={verdict} shaped={shaped} />
     </button>
   );
