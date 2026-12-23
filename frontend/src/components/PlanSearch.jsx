@@ -166,9 +166,9 @@ Highlight.propTypes = {
  * @param {?Array}   [props.areas]     the area directory, fetched lazily when Find opens (absent until it lands)
  * @param {?Map}     [props.areaOutlook] the reader's outlook by area id, for each area row's figure
  * @param {Function} [props.onPickArea] an area was chosen: the shell opens its sheet, or the Map flies to it
- * @param {Function} [props.onPickLocation] opens that location's four-day sheet (P8); it was a
- *        jump straight to the map until §9.9 was resolved. The component itself is agnostic — it
- *        hands back the spot and lets the shell decide what a location result means.
+ * @param {Function} [props.onPickLocation] a location result was chosen; the shell opens the map on
+ *        that place's card. The component itself is agnostic — it hands back the spot. With no handler (there is no
+ *        map to open) location rows are not listed.
  * @param {?Map}     [props.reachById] the reach map the page plans from, for a location's drive
  * @param {?object}  [props.scoreIndex] id-first ratings, for a location's best window
  * @param {?Array}   [props.scopeRegionNames] the plan's regions, for the "outside" clause
@@ -198,13 +198,20 @@ export default function PlanSearch({
     [favouriteState.status, favouriteState.areaIds, favouriteState.placeIds],
   );
 
+  // With no `onPickLocation` there is no map to open a place on, so no place row is offered (never a dead one).
+  const placeless = typeof onPickLocation !== 'function';
   const groups = useMemo(
-    () => buildSearchGroups(query, {
-      windows, regions, locations, originId, reachById, scoreIndex, scopeRegionNames, origin, context,
-      areas, areaOutlook, favourites,
-    }),
+    () => {
+      const built = buildSearchGroups(query, {
+        windows, regions, locations, originId, reachById, scoreIndex, scopeRegionNames, origin, context,
+        areas, areaOutlook, favourites,
+      });
+      return placeless
+        ? built.map((g) => ({ ...g, rows: g.rows.filter((row) => row.kind !== 'location') })).filter((g) => g.rows.length > 0)
+        : built;
+    },
     [query, windows, regions, locations, originId, reachById, scoreIndex,
-      scopeRegionNames, origin, context, areas, areaOutlook, favourites],
+      scopeRegionNames, origin, context, areas, areaOutlook, favourites, placeless],
   );
   const rows = useMemo(() => flattenRows(groups), [groups]);
 

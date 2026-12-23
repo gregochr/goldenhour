@@ -37,6 +37,17 @@ remains: `guide/moved.js` sends an old `planning.html#shot-warn-coming-up` bookm
 `further-ahead.html#shot-warn-coming-up`, which lands at the top of the right page while the
 figure is hidden. When filling a placeholder, restore any "See …" link you want to it.
 
+## Guide screenshots that show the card as it was before the one place card (`one-place-card-plan.md`)
+
+A local capture has made-up ratings, so these wait for a production capture. Their alt text describes what is in the
+picture today and must be rewritten with the new image.
+
+- [ ] `guide/shots/map-place-panel.webp` (`map#shot-map-place-panel`) — the old panel, with its `Four days here` link and
+  every-event list
+- [ ] `guide/shots/warn-callout.webp` (`map#shot-warn-callout`) — the old card, with its Low, Mid, High and Rain bars
+
+The two `map-phone.webp` images show the map with no place open, so this change does not touch them.
+
 ## Guide screenshots likely from local builds (confirm, replace when convenient)
 
 Committed with the one-screen and screen-spec series (2026-11-24/25) and probably captured

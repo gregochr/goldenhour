@@ -4,7 +4,7 @@ Behaviour as built in phases W1a, W1b and W1c of `docs/engineering/weather-warni
 amendments remain the product and design record). W1a is **backend only**: ingest, storage, the active-at-T rule,
 location coverage and three endpoints. W1b adds the serve-time `warningIds` overlay (briefing windows and
 `/api/forecast` location rows) and the Operations panel. Nothing here touches a rating, verdict, Best pick, count,
-heat field or Claude prompt (no Claude calls at all). The first reader-facing UI is W2 (chips on the location sheet and the
+heat field or Claude prompt (no Claude calls at all). The first reader-facing UI is W2 (chips on the place card and the
 map callout, "The client, W2" below); the lanes and Coming up are later phases (the window popup was deleted in G2b).
 
 W1c (this revision) rewrote the feed handling to the **real NSWWS v1.1 shape** recorded in plan section 11 and applied
@@ -152,7 +152,7 @@ expired warnings never appear, for any role. "Now" is the injected `Clock`, so R
   `solarEventTime`; a window with neither carries nothing. Windows with a verdict blanked by the honesty filter, stood
   down, or UNRATED still carry the id (a warning is not a rating); only `BriefingWindow.withWarnings` writes the fields
   and every `withX` copies them.
-- **Location rows.** `GET /api/forecast` (and `?date=`) rows are `ForecastListDto`, the rows `LocationFourDaySheet` and
+- **Location rows.** `GET /api/forecast` (and `?date=`) rows are `ForecastListDto`, the rows the screen and
   `MapCallout` read. `ForecastController.serveRange` attaches `warningIds` as its very last step, after role and
   sub-region shaping, matching the row's place (by name) against the snapshot at the row's own `solarEventTime` (or the
   place's `SolarEventFreshness` time when the row has none). `forGated`, `unscored` and `withRating` copy the field, so a
@@ -215,7 +215,7 @@ its URL and header wiring are proven against a loopback server. The migrations a
 (`WeatherWarningVersionMigrationTest` for V224 and `WeatherWarningRealFeedShapeMigrationTest` for V225, Testcontainers;
 no Docker locally).
 
-## The client, W2 (chips on the location sheet and the map callout)
+## The client, W2 (chips on the map's place card)
 
 Phase W2 is the first reader-facing UI. It stays dark while warnings are not active (switch off, or no API key): the server then answers
 `enabled: false` with no warnings and the client prints nothing (not even the attribution).
@@ -240,9 +240,9 @@ is off it polls every 30 minutes instead of two. The stale line names the day (`
 **Rules held.** A chip is never inside a rating, a disclosure button or the star row; no marker or map geometry; the stale line replaces any
 "none" state (the surfaces never say "no warnings"); an unknown level is printed neutral with its own word; an unknown type is rendered from the
 served value. Chips open nothing of ours (no popup); the only action is the Met Office link. The two surfaces:
-`LocationFourDaySheet` (every shown row, stood-down, unscored and travel days included: one rule with the callout) and `MapCallout` (live solar windows only, travel days included; its repaint effect is keyed on the stale flag and the chip ids so the card is re-placed when a poll changes the strip).
+`MapCallout` (the location sheet that also drew them was deleted, `one-place-card-plan.md` §6) (live solar windows only, travel days included; its repaint effect is keyed on the stale flag and the chip ids so the card is re-placed when a poll changes the strip).
 Tests: `warnings.test.js`, `WarningChip.test.jsx`, `WarningsContext.test.jsx`, `warningsApi.test.js`,
-`LocationFourDaySheetWarnings.test.jsx`, `MapCalloutWarnings.test.jsx`.
+`MapCalloutWarnings.test.jsx`.
 
 ## The client, W3 (the At a Glance lane, the card marker; the window popup row was deleted in G2b/G2c)
 
@@ -500,11 +500,11 @@ Tests: `MapLabelsRegionWarnings.test.jsx`, `regionLabelWarningCss.test.jsx`, `Ma
 
 Phase W5 is documentation and help links only; no warning behaviour changed. The guide is a new static page `landing/guide/weather-warnings.html`
 (sections `what`, `levels`, `matrix`, `updated`, `where`, `ratings`, `fresh`, `act`, `credit`), a `#warnings` section on the Planning a shoot (was At a Glance and Coming up; one-screen-plan.md O4a), Map
-and Reading the forecast pages (the location sheet and callout are covered inside the Planning a shoot "Opening a sunrise or sunset" and Map "Locations and the callout"
+and Reading the forecast pages (the callout is covered inside the Planning a shoot "Opening a sunrise or sunset" and Map "Locations and the callout"
 sections), a hub card and Lite/Pro row, search registration (`guide-search.js`), and the landing index, FAQ, acknowledgements and terms. `utils/guide.js`
 gains the `weather-warnings` page and two `GUIDE_SECTIONS` (`warnings` to `#what`, `warningsFresh` to `#fresh`); `guideSections.test.js` pins the new ids, the
 exact attribution, the official colours and both Met Office links. In the app, `WarningFooter` ends with one `GuideLink` (`wf-warning-guide`), so the lane,
-location sheet, Map chip row and callout, and Coming up all get it from one place; stale, it opens `#fresh`. It opens the guide the way every
+Map chip row and callout, and Coming up all get it from one place; stale, it opens `#fresh`. It opens the guide the way every
 `GuideLink` does (two-deep rule, stacked protocol, `replaceState` for embedded navigation); nothing about dialog stacking or Back changed.
 
 The copy says only what is built: no map outlines, the matrix with no invented words, the "Raised from" line only on Coming up cards, no

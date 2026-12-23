@@ -66,7 +66,7 @@ test.describe('Every non-admin reader', () => {
 });
 
 test.describe('LITE reader', () => {
-  test('Pro doors open a worded upsell, on the Plan tab and in the location sheet, and never a link', async ({ page }) => {
+  test('Pro doors open a worded upsell, on the Plan tab and on the place card, and never a link', async ({ page }) => {
     test.setTimeout(60_000);
     await loginAndWaitForForecast(page, 'lite');
 
@@ -159,7 +159,7 @@ test.describe('LITE reader', () => {
     expect(writes, 'a LITE tap calls nothing').toEqual([]);
   });
 
-  test('chips outside the picks are gated, and the callout and the location sheet say so', async ({ page }) => {
+  test('chips outside the picks are gated, and the callout says so', async ({ page }) => {
     test.setTimeout(60_000);
     await loginAndWaitForForecast(page, 'lite');
     await openMapView(page, 0);
@@ -260,7 +260,7 @@ test.describe('LITE reader', () => {
 });
 
 test.describe('PRO reader', () => {
-  test('none of the LITE locks appear, on the Plan, the Map, the callout and the location sheet', async ({ page }) => {
+  test('none of the LITE locks appear, on the Plan, the Map and the callout', async ({ page }) => {
     test.setTimeout(60_000);
     await loginAndWaitForForecast(page, 'pro');
 

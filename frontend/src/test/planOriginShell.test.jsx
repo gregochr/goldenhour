@@ -360,8 +360,10 @@ describe('WindowFirstShell — the origin', () => {
   });
 
   describe('a search result under an away origin', () => {
-    it('opens the sheet for a LOCATION result', async () => {
-      renderShell();
+    it('opens the map view on a LOCATION result', async () => {
+      const onOpenMapTab = vi.fn();
+      vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockReturnValue(ctx({}));
+      render(<WindowFirstShell {...shellProps()} mapPane={<div />} onOpenMapTab={onOpenMapTab} />);
       await screen.findByTestId('wf-heat-card');
       fireEvent.click(screen.getByTestId('window-first-search'));
       fireEvent.change(await screen.findByTestId('plan-search-input'), { target: { value: 'derwent' } });
@@ -369,8 +371,7 @@ describe('WindowFirstShell — the origin', () => {
       expect(row, 'the fixture must offer a location row, or this test proves nothing').toBeTruthy();
       fireEvent.click(row);
 
-      // The sheet is lazy, so it arrives a tick later.
-      expect(await screen.findByTestId('location-sheet')).toBeInTheDocument();
+      expect(onOpenMapTab).toHaveBeenCalledWith(expect.objectContaining({ kind: 'location' }));
     });
   });
 

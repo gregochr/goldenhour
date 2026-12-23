@@ -2,7 +2,7 @@ import {
   test, expect, loginAndWaitForForecast, openOperations, tokenOf, stubGuideFrame, openMapView, visibleChips, CHIP_NAME,
   installDialogDepthObserver, dialogDepth,
 } from './fixture.js';
-import { openSheetFromMap } from './sheet-helpers.js';
+import { openPlaceFromFind, pickPlaceFromRegionPanel } from './sheet-helpers.js';
 
 /**
  * The browser Back button closes the top dialog (docs/engineering/back-closes-dialogs-plan.md, PR 2a: Settings,
@@ -334,12 +334,9 @@ test.describe('Back closes the top dialog: the Plan surfaces', () => {
     await expect.poll(() => page.getByTestId('wf-heat-card').count()).toBeGreaterThanOrEqual(6);
   }
 
-  /** Opens a place's four-day sheet through Find, so one layer stands. */
-  async function openLocationSheet(page, name) {
-    await page.getByTestId('window-first-search').click();
-    await page.getByTestId('plan-search-input').fill(name);
-    await page.getByTestId('plan-search-row').filter({ hasText: name }).first().click();
-    await expect(page.getByTestId('location-sheet')).toBeVisible();
+  /** Picks a place in Find: the map view on it, the one layer standing. */
+  async function openPlace(page, name) {
+    await openPlaceFromFind(page, name);
     await settled(page, 1);
   }
 
@@ -416,23 +413,23 @@ test.describe('Back closes the top dialog: the Plan surfaces', () => {
     });
   });
 
-  test('a place from Find, its location sheet: goBack closes it and focus returns to Find', async ({ page }) => {
+  test('a place from Find: the search entry is taken over by the map view; goBack closes it and focus returns to Find', async ({ page }) => {
     test.setTimeout(60_000);
     await installDialogDepthObserver(page);
     await loginAndWaitForForecast(page);
     await openPlan(page);
     const base = await entryIndex(page);
-    const url = page.url();
-    await openLocationSheet(page, 'Bamburgh Beach');
+    await openPlace(page, 'Bamburgh Beach');
+    // One entry: the search dialog's was taken over by the view in one commit, with no second push.
     expect(await entryIndex(page)).toBe(base + 1);
     expect((await marker(page))?.depth).toBe(1);
+    expect(page.url()).toMatch(/#map\//);
 
     await page.goBack();
 
-    await expect(page.getByTestId('location-sheet')).toHaveCount(0);
+    await expect(page.getByTestId('map-screen')).toBeHidden();
     await expect(page.getByTestId('window-first-search')).toBeFocused();
     await expectBaseline(page, base);
-    expect(page.url(), 'the URL never changes').toBe(url);
     await expect(page.getByTestId('this-week-heading')).toBeVisible();
 
     const depth = await dialogDepth(page);
@@ -440,72 +437,30 @@ test.describe('Back closes the top dialog: the Plan surfaces', () => {
     expect(depth.nowDialogs).toBe(0);
   });
 
-  test('Escape closes the sheet and takes its entry with it: no dead press', async ({ page }) => {
-    test.setTimeout(60_000);
-    await loginAndWaitForForecast(page);
-    await openPlan(page);
-    const base = await entryIndex(page);
-    await openLocationSheet(page, 'Bamburgh Beach');
-
-    await page.keyboard.press('Escape');
-
-    await expect(page.getByTestId('location-sheet')).toHaveCount(0);
-    await expectBaseline(page, base);
-  });
-
-  test('the sheet, then the map view: the sheet\'s entry is taken over by the view (one entry), and Back closes the view', async ({ page }) => {
-    test.setTimeout(60_000);
-    await loginAndWaitForForecast(page);
-    await openPlan(page);
-    const base = await entryIndex(page);
-    await openLocationSheet(page, 'Bamburgh Beach');
-
-    // The masthead sits under the modal scrim, so the real route is the sheet's own "show on map" door, which closes the
-    // sheet and opens the view in one commit: the engine's same-depth swap, no `go(0)` and no second push.
-    await page.getByTestId('location-sheet-map').click();
-    await expect(page.getByTestId('map-screen')).toBeVisible();
-
-    await expect(page.getByTestId('location-sheet')).toHaveCount(0);
-    await settled(page, 1);
-    expect(await entryIndex(page), 'one entry, taken over').toBe(base + 1);
-    expect(page.url()).toMatch(/#map\//);
-
-    await page.goBack();
-
-    await expect(page.getByTestId('map-screen')).toBeHidden();
-    await expectBaseline(page, base);
-  });
-
-  test('over the Map: callout, region panel, the sheet; goBack closes the sheet and keeps the callout', async ({ page }) => {
+  test('over the Map: a region panel row makes no entry, and one goBack leaves the map', async ({ page }) => {
     test.setTimeout(60_000);
     await loginAndWaitForForecast(page);
     await openMapView(page);
-    // The view is the base layer: one entry, and everything below stacks over it.
+    // The view is the base layer: one entry, and nothing below stacks over it.
     await settled(page, 1);
     const base = await entryIndex(page);
     const chip = visibleChips(page).first();
     const [, name] = CHIP_NAME.exec(await chip.getAttribute('aria-label'));
     await chip.click();
     const callout = page.getByTestId('map-callout');
-    await expect(callout).toBeVisible();
     await expect(callout).toContainText(name);
-    // The callout is not a layer: opening it makes no entry.
+    // The card is not a layer: opening it makes no entry.
     await settled(page, 1);
     expect(await entryIndex(page)).toBe(base);
 
-    await openSheetFromMap(page);
-    const sheet = page.getByTestId('location-sheet');
-    await expect(sheet).toBeVisible();
-    await settled(page, 2);
+    const picked = await pickPlaceFromRegionPanel(page);
+    await expect(callout).toContainText(picked);
+    await settled(page, 1);
+    expect(await entryIndex(page)).toBe(base);
 
     await page.goBack();
 
-    await expect(sheet).toHaveCount(0);
-    await expect(callout).toBeVisible();
-    await expect(callout).toContainText(name);
-    // The sheet's entry went; the view's stays.
-    await settled(page, 1);
-    expect(await entryIndex(page)).toBe(base);
+    await expect(page.getByTestId('map-screen')).toBeHidden();
   });
 
   test('Plan search: goBack closes it', async ({ page }) => {

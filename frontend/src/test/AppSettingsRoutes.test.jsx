@@ -24,11 +24,11 @@ import { __resetForTests } from '../utils/dialogHistory.js';
  *
  * <ul>
  *   <li>the masthead tick line's "set a postcode" nudge, which `App` wires straight to its own
- *       handler — reachable by Tab from an open four-day sheet, because the sheet is not a trap and
- *       the tick line keeps its tab stops while only the sheet is up;</li>
+ *       handler — reachable by Tab from an open search, because the dialog is not a trap and
+ *       the tick line keeps its tab stops while only the dialog is up;</li>
  *   <li>the Map tab's ⌂ in its no-postcode state, which reaches `App` through the map pane rather
- *       than through the shell at all — reachable by Tab from the four-day sheet the callout's
- *       `Four days here ›` opens OVER the map (map-tab-v2-plan.md O-18; the Tab-out itself is O-20
+ *       than through the shell at all — reachable by Tab from search the callout's
+ *       the Find button opens OVER the map (map-tab-v2-plan.md O-18; the Tab-out itself is O-20
  *       arm A).</li>
  * </ul>
  *
@@ -95,12 +95,6 @@ vi.mock('../api/authApi.js', () => ({
   setPasswordForNewUser: vi.fn(),
   submitWaitlist: vi.fn(),
 }));
-/** What the callout's `Four days here ›` hands `App` — the peek, which does not move the tab. */
-const PEEK = {
-  id: 1, name: 'Derwentwater', regionName: 'Lake District',
-  date: '2026-08-14', targetType: 'SUNSET', inPlan: false,
-};
-
 /**
  * The Map pane, cut down to the two controls this file drives. Each carries the accessible name
  * its real counterpart has, so the test reads as the reader's route; the test-ids say they are
@@ -110,13 +104,10 @@ vi.mock('../components/WindowFirstShell.jsx', async (importOriginal) => (
   (await import('./shellMapDoor.js')).withMapDoors(await importOriginal())
 ));
 vi.mock('../components/WindowFirstMapPane.jsx', () => ({
-  default: ({ onOpenSettings, onOpenLocationSheet, handoff }) => (
+  default: ({ onOpenSettings, handoff }) => (
     <div data-testid="map-pane-stub">
       {/* What `App` handed the pane as its door, so a test reads the payload straight off it. */}
       <output data-testid="stub-handoff">{handoff ? JSON.stringify(handoff) : ''}</output>
-      <button type="button" data-testid="stub-four-days" onClick={() => onOpenLocationSheet?.(PEEK)}>
-        Four days here
-      </button>
       <button type="button" data-testid="stub-home-control" onClick={() => onOpenSettings?.()}>
         Set your home postcode in Settings
       </button>
@@ -202,7 +193,7 @@ const LENS = {
 };
 
 /**
- * The shell's context: one window the matrix can open, one place the four-day sheet can describe,
+ * The shell's context: one window the matrix can open, one place search can describe,
  * and — the point — no home, so the tick line carries the nudge and not the origin button.
  */
 const ctx = () => ({
@@ -294,28 +285,13 @@ async function press(control) {
   await act(async () => { fireEvent.click(control); });
 }
 
-/**
- * Waits for a dialog to take focus on opening, which `useDialogFocus` does a frame after mount.
- *
- * <p>⚠️ Spent before the next press rather than left pending: an unspent mount frame can land in
- * the middle of a later step and supply a focus assertion's expected value itself.
- */
-async function tookFocus(dialog) {
-  await waitFor(() => expect(dialog).toHaveFocus());
-  return dialog;
-}
-
-/**
- * Opens a place's four-day sheet over the Plan tab through Find, the one way a reader reaches it there since the window
- * popup went (glance-to-map-plan.md G2b). Awaits the matrix's lazy boundary and then the sheet's, so the first test in
- * the file behaves like the rest (frontend-test-standards, "The first test in a file is not like the others").
- */
-async function openPlanSheet() {
+/** Opens search, the dialog the shell owns, from the Find button (the one way a reader reaches it from the page). */
+async function openSearch() {
   await screen.findByTestId('wf-heat-strip');
   await press(screen.getByTestId('window-first-search'));
-  fireEvent.change(await screen.findByTestId('plan-search-input'), { target: { value: 'Derwent' } });
-  await press(screen.getAllByTestId('plan-search-row')[0]);
-  return tookFocus(await screen.findByTestId('location-sheet'));
+  const input = await screen.findByTestId('plan-search-input');
+  await waitFor(() => expect(input).toHaveFocus());
+  return input;
 }
 
 /** Opens the map view — the pane mounts on first open — and waits for the stub pane. */
@@ -324,10 +300,12 @@ async function openMapTab() {
   return screen.findByTestId('map-pane-stub');
 }
 
-/** Opens the four-day sheet OVER the map, the way the callout's `Four days here ›` does. */
-async function openPeek() {
-  await press(screen.getByTestId('stub-four-days'));
-  return tookFocus(await screen.findByTestId('location-sheet'));
+/** Opens search OVER the map view. */
+async function openSearchOverMap() {
+  await press(screen.getByTestId('window-first-search'));
+  const input = await screen.findByTestId('plan-search-input');
+  await waitFor(() => expect(input).toHaveFocus());
+  return input;
 }
 
 /** Closes the settings dialog from its own ×, and lets a frame pass so nothing is still pending. */
@@ -389,40 +367,40 @@ afterEach(() => {
 
 describe('App — every route into settings takes down the dialog it would open over', () => {
   describe('the masthead cog and postcode nudge, on the Plan tab', () => {
-    it('the cog over a four-day sheet — the control case: the harness reads the real settings dialog as the one modal', async () => {
+    it('the cog over search — the control case: the harness reads the real settings dialog as the one modal', async () => {
       // Proves the harness first: the real settings dialog counts as a modal here, and the route M5
       // closed leaves it alone. Every negative below rests on this reading right.
       renderApp();
-      await openPlanSheet();
+      await openSearch();
 
       await press(menuRow('window-first-settings'));
       await settingsSettled();
 
       expect(modals()).toHaveLength(1);
       expect(modals()[0]).toHaveAccessibleName('Settings');
-      expect(screen.queryByTestId('location-sheet')).toBeNull();
+      expect(screen.queryByTestId('plan-search')).toBeNull();
     });
 
-    it('⚠️ the nudge over a four-day sheet: the sheet is gone in the render settings opens in', async () => {
-      // Before the fix: the popup AND settings, both `aria-modal="true"`, neither inert — and the
-      // popup's own Escape listener still armed underneath, so one press closed the dialog the
+    it('⚠️ the nudge over search: search is gone in the render settings opens in', async () => {
+      // Before the fix: the search dialog AND settings, both `aria-modal="true"`, neither inert — and the
+      // search dialog's own Escape listener still armed underneath, so one press closed the dialog the
       // reader could not see while the one they were in stayed up (M5's measurement of the cog).
       renderApp();
-      await openPlanSheet();
+      await openSearch();
 
       await press(screen.getByRole('button', { name: NUDGE }));
       await settingsSettled();
 
       expect(modals()).toHaveLength(1);
       expect(modals()[0]).toHaveAccessibleName('Settings');
-      expect(screen.queryByTestId('location-sheet')).toBeNull();
+      expect(screen.queryByTestId('plan-search')).toBeNull();
     });
 
-    it('the nudge over a four-day sheet still opens settings on the postcode field', async () => {
-      // The nudge's whole reason for being a different handler from the cog. Closing the popup
+    it('the nudge over search still opens settings on the postcode field', async () => {
+      // The nudge's whole reason for being a different handler from the cog. Closing the search dialog
       // first must not cost it: the dialog opens on the field the nudge names.
       renderApp();
-      await openPlanSheet();
+      await openSearch();
 
       await press(screen.getByRole('button', { name: NUDGE }));
       const dialog = await settingsSettled();
@@ -446,13 +424,13 @@ describe('App — every route into settings takes down the dialog it would open 
       expect(cog).toHaveFocus();
     });
 
-    // The window popup's two landings (G2b dropped them with the popup) have a live equivalent in the four-day sheet a
-    // Find pick opens: the sheet and settings change places in one commit, the sheet's `useDialogFocus` cleanup counts
-    // focus as stranded and restores it to the sheet's own opener (the Find button, through `restoreFocusFallback`),
+    // The window search dialog's two landings (G2b dropped them with the search dialog) have a live equivalent in search a
+    // Find pick opens: the dialog and settings change places in one commit, the dialog's `useDialogFocus` cleanup counts
+    // focus as stranded and restores it to the dialog's own opener (the Find button, through `restoreFocusFallback`),
     // and settings then records THAT as its own. jsdom pins of the ORDER, as the dropped tests were.
-    it('the nudge over a four-day sheet: closing settings lands on the Find button the sheet was opened from', async () => {
+    it('the nudge over search: closing settings lands on the Find button search was opened from', async () => {
       renderApp();
-      await openPlanSheet();
+      await openSearch();
       const find = screen.getByTestId('window-first-search');
 
       await press(screen.getByRole('button', { name: NUDGE }));
@@ -461,9 +439,9 @@ describe('App — every route into settings takes down the dialog it would open 
       expect(find).toHaveFocus();
     });
 
-    it('the nudge over a four-day sheet: with that opener unable to take focus, it lands on the nudge', async () => {
+    it('the nudge over search: with that opener unable to take focus, it lands on the nudge', async () => {
       renderApp();
-      await openPlanSheet();
+      await openSearch();
       const find = screen.getByTestId('window-first-search');
       const nudge = screen.getByRole('button', { name: NUDGE });
 
@@ -514,31 +492,31 @@ describe('App — every route into settings takes down the dialog it would open 
       await waitFor(() => expect(within(dialog).getByRole('textbox', { name: POSTCODE_FIELD })).toHaveFocus());
     });
 
-    it('⚠️ over the four-day sheet: the sheet is gone in the render settings opens in', async () => {
-      // The route O-18 made: the sheet opens OVER the map with the tab unmoved, and the map under
+    it('⚠️ over search: search is gone in the render settings opens in', async () => {
+      // The route O-18 made: the dialog opens OVER the map with the tab unmoved, and the map under
       // it is a whole interactive pane — so a keyboard reader Tabs out onto the ⌂ (O-20 arm A) and
-      // presses it. Before the fix the sheet stayed up under settings, both claiming the modal, and
+      // presses it. Before the fix the dialog stayed up under settings, both claiming the modal, and
       // its Escape listener — armed, since nothing is stacked over it in the shell's own count —
-      // took the sheet down behind the settings dialog on the next press.
+      // took the dialog down behind the settings dialog on the next press.
       renderApp();
       await openMapTab();
-      await openPeek();
+      await openSearchOverMap();
 
       await press(screen.getByRole('button', { name: HOME_CONTROL }));
       await settingsSettled();
 
       expect(modals()).toHaveLength(1);
       expect(modals()[0]).toHaveAccessibleName('Settings');
-      expect(screen.queryByTestId('location-sheet')).toBeNull();
+      expect(screen.queryByTestId('plan-search')).toBeNull();
     });
 
-    it('over the four-day sheet: the tab does not move — the peek\'s own rule, kept', async () => {
-      // O-18: the peek leaves the reader on the map so they can back-track to the selection they
-      // opened it from. Settings is not a destination either, so taking the sheet down must not
-      // take the map with it — the cog, reached from the same sheet, moves no tab.
+    it('over search: the tab does not move — the peek\'s own rule, kept', async () => {
+      // O-18: search leaves the reader on the map so they can back-track to the selection they
+      // opened it from. Settings is not a destination either, so taking the dialog down must not
+      // take the map with it — the cog, reached from the same dialog, moves no tab.
       renderApp();
       await openMapTab();
-      await openPeek();
+      await openSearchOverMap();
 
       await press(screen.getByRole('button', { name: HOME_CONTROL }));
       await settingsSettled();
@@ -547,36 +525,32 @@ describe('App — every route into settings takes down the dialog it would open 
       expect(screen.getByTestId('map-pane-stub')).toBeVisible();
     });
 
-    it('over the four-day sheet: closing settings lands on the control the peek was opened from', async () => {
-      // The sheet's own recorded opener, where its cleanup restores focus in the commit settings
-      // opens in — the same shape as the popup's route on the Plan tab, and the limits recorded
-      // there apply. Here the opener is the callout's `Four days here ›` stand-in; a peek opened
-      // from the region panel records the window pill instead (`MapView`'s `handleOpenLocationSheet`
-      // focuses it before the handoff), and would land there.
+    it('over search: closing settings lands on the control search was opened from', async () => {
+      // Search's own recorded opener, restored by its cleanup in the commit settings opens in.
       renderApp();
       await openMapTab();
-      await openPeek();
+      await openSearchOverMap();
 
       await press(screen.getByRole('button', { name: HOME_CONTROL }));
       await closeSettings(await settingsSettled());
 
-      expect(screen.getByTestId('stub-four-days')).toHaveFocus();
+      expect(screen.getByTestId('window-first-search')).toHaveFocus();
     });
 
-    it('the ⚙ cog over the four-day sheet takes it down too, and moves no tab either', async () => {
-      // The masthead is on every tab, and the cog is not taken out of the tab order under a sheet,
-      // so it is the Map tab's other route into settings over the peek. It closes through the same
-      // `closeShellLayers` naming the tab in force — the peek's own rule (O-18) is that nothing here moves
+    it('the ⚙ cog over search takes it down too, and moves no tab either', async () => {
+      // The masthead is on every tab, and the cog is not taken out of the tab order under a dialog,
+      // so it is the Map tab's other route into settings over search. It closes through the same
+      // `closeShellLayers` naming the tab in force — the map's own rule (O-18) is that nothing here moves
       // the reader off the map.
       renderApp();
       await openMapTab();
-      await openPeek();
+      await openSearchOverMap();
 
       await press(menuRow('window-first-settings'));
       await settingsSettled();
 
       expect(modals()).toHaveLength(1);
-      expect(screen.queryByTestId('location-sheet')).toBeNull();
+      expect(screen.queryByTestId('plan-search')).toBeNull();
       expect(screen.getByTestId('map-screen')).not.toHaveAttribute('hidden');
     });
 
@@ -593,24 +567,24 @@ describe('App — every route into settings takes down the dialog it would open 
       expect(screen.getByTestId('map-screen')).not.toHaveAttribute('hidden');
     });
 
-    it('⚠️ over the four-day sheet a SECOND time: the close re-arms when settings closes', async () => {
+    it('⚠️ over search a SECOND time: the close re-arms when settings closes', async () => {
       // The ⌂'s route has nothing but the edge, and every other test opens settings once — so an
       // edge that latched on the first opening and never reset passed them all. The route back to
       // this state is the one the test above lands the reader on: closing settings returns them to
-      // `Four days here ›`, one press from the peek, and the ⌂ is where they just were.
+      // the Find button, one press from search, and the ⌂ is where they just were.
       renderApp();
       await openMapTab();
-      await openPeek();
+      await openSearchOverMap();
       await press(screen.getByRole('button', { name: HOME_CONTROL }));
       await closeSettings(await settingsSettled());
 
-      await openPeek();
+      await openSearchOverMap();
       await press(screen.getByRole('button', { name: HOME_CONTROL }));
       await settingsSettled();
 
       expect(modals()).toHaveLength(1);
       expect(modals()[0]).toHaveAccessibleName('Settings');
-      expect(screen.queryByTestId('location-sheet')).toBeNull();
+      expect(screen.queryByTestId('plan-search')).toBeNull();
     });
   });
 
@@ -635,14 +609,14 @@ describe('App — every route into settings takes down the dialog it would open 
       expect(modals()[0]).toHaveAccessibleName('Settings');
     });
 
-    it('over an open four-day sheet: the sheet is gone, the Map tab is in force and the pane holds the night door', async () => {
+    it('over an open search: search is gone, the Map tab is in force and the pane holds the night door', async () => {
       renderApp();
-      await openPlanSheet();
+      await openSearch();
 
       await press(await screen.findByTestId('aurora-banner'));
 
       await waitFor(() => expect(screen.getByTestId('map-screen')).not.toHaveAttribute('hidden'));
-      expect(screen.queryByTestId('location-sheet')).toBeNull();
+      expect(screen.queryByTestId('plan-search')).toBeNull();
       expect(modals()).toHaveLength(0);
       await waitFor(() => expect(handoff()).toMatchObject({
         source: 'plan', eventType: 'AURORA', night: { kind: 'aurora', date: TOMORROW },
@@ -658,15 +632,15 @@ describe('App — every route into settings takes down the dialog it would open 
       await waitFor(() => expect(screen.getByTestId('map-screen-title')).toHaveFocus());
     });
 
-    it('⚠️ pressed ON the Map tab with the Map-hosted four-day sheet open: the sheet closes FIRST, then the window changes in place', async () => {
+    it('⚠️ pressed ON the Map tab with the Map-hosted search open: search closes FIRST, then the window changes in place', async () => {
       renderApp();
       await openMapTab();
-      await openPeek();
-      expect(screen.getByTestId('location-sheet')).toBeInTheDocument();
+      await openSearchOverMap();
+      expect(screen.getByTestId('plan-search')).toBeInTheDocument();
 
       await press(await screen.findByTestId('aurora-banner'));
 
-      await waitFor(() => expect(screen.queryByTestId('location-sheet')).toBeNull());
+      await waitFor(() => expect(screen.queryByTestId('plan-search')).toBeNull());
       expect(modals()).toHaveLength(0);
       expect(handoff()).toMatchObject({ source: 'map', night: { kind: 'aurora', date: TOMORROW } });
       // Nothing else moved: still the Map tab, no lens carried.

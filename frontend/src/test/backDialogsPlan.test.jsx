@@ -13,14 +13,14 @@ import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { resetViewport, installViewport } from './askViewport.js';
 import { MAP_PANE, matrixCtx, shellCtx } from './askShellHarness.jsx';
 import {
-  NOW, readyResponse, settings, WHITBY,
+  NOW, readyResponse, settings,
 } from './askFixtures.js';
 import { installBackBrowser, uninstallBackBrowser } from './backTestKit.js';
 import { __inspectForTests } from '../utils/dialogHistory.js';
 
 /**
- * Back on the Plan shell's own dialogs (back-closes-dialogs-plan.md, PR 2b): the four-day location sheet and Plan
- * search (the window popup, the all-spots sheet over it and the pick dialog went in G2b, glance-to-map-plan.md). Each registers from the shell's DERIVED open state,
+ * Back on the Plan shell's own dialogs (back-closes-dialogs-plan.md, PR 2b): Plan search (the area sheet's Back is in
+ * `WindowFirstShellFind.test.jsx`; the window popup, the all-spots sheet over it and the pick dialog went in G2b, glance-to-map-plan.md). Each registers from the shell's DERIVED open state,
  * outside `Suspense`, so what is asserted is the store and the dialogs, never a history count.
  *
  * <p>The Plan dates are pinned with a Date-only fake clock, so the store's deferred shrink (a real `setTimeout`) is
@@ -39,18 +39,6 @@ vi.mock('../api/askApi.js', async (importOriginal) => ({
   getAskSettings: vi.fn(),
 }));
 import { getAskSettings, getReady } from '../api/askApi.js';
-
-// While held, the location sheet suspends: the chunk is "pending" whether or not an earlier test loaded it.
-const held = vi.hoisted(() => ({ sheet: null }));
-vi.mock('../components/LocationFourDaySheet.jsx', async (importOriginal) => {
-  const { default: Sheet } = await importOriginal();
-  return {
-    default: function HeldSheet(props) {
-      if (held.sheet) throw held.sheet;
-      return <Sheet {...props} />;
-    },
-  };
-});
 
 // The first test to open a lazy chunk pays for fetching it.
 vi.setConfig({ testTimeout: 30000 });
@@ -71,14 +59,12 @@ const back = async () => {
   await settle();
 };
 
-const locationSheet = () => screen.queryByRole('dialog', { name: /the next \d+ windows?/ });
 const searchButton = () => screen.getByRole('button', { name: /Find a place, region or day/ });
 const guideDoor = () => pressMenuRow('masthead-menu-guide');
-const guideDialog = () => screen.queryByTestId('guide-dialog');
 const search = () => screen.queryByTestId('plan-search-panel');
 const layers = () => __inspectForTests().layers;
 
-/** Mounts the shell the way App does, with a guide provider so the guide dialog can sit over a sheet. */
+/** Mounts the shell the way App does, with a guide provider so the guide dialog can sit over a dialog. */
 function Rig({ shellProps }) {
   const [activeTab, setTab] = useState('plan');
   const closer = useRef(null);
@@ -115,20 +101,14 @@ function mount({ width = 1280, ctx = matrixCtx(), props = {} } = {}) {
   };
 }
 
-const handoff = (id, name, nonce) => ({
-  locationSheetHandoff: {
-    id, name, regionName: 'North York Moors & Coast', nonce,
-  },
-});
-
-/** Opens Whitby's four-day sheet by the Map callout's handoff; returns once it has drawn and the store has settled. */
-async function openSheet() {
-  const view = mount();
+/** Opens Find and returns once it has drawn and the store has settled. */
+async function openSearch(props = {}) {
+  const view = mount({ props });
   await screen.findByTestId('ask-field');
-  view.rerenderShell(handoff(WHITBY, 'Whitby', 1));
-  const dialog = await screen.findByRole('dialog', { name: /the next \d+ windows?/ });
+  fireEvent.click(searchButton());
+  await screen.findByTestId('plan-search-panel');
   await settle();
-  return { ...view, dialog };
+  return view;
 }
 
 beforeEach(() => {
@@ -149,71 +129,6 @@ afterEach(() => {
   resetViewport();
 });
 
-describe('registration from the derived open state', () => {
-  it('registers in the commit that opens the sheet, without waiting for its lazy chunk', async () => {
-    const view = mount();
-    await screen.findByTestId('ask-field');
-    let release;
-    held.sheet = new Promise((resolve) => { release = resolve; });
-    // A bare synchronous rerender: only the shell's own effects have run, so a layer here is the shell's registration.
-    act(() => view.rerenderShell(handoff(WHITBY, 'Whitby', 1)));
-    // The sheet is held: a layer with no sheet on screen is the shell's own.
-    expect(locationSheet()).toBeNull();
-    expect(layers()).toBe(1);
-    await act(async () => { held.sheet = null; release(); });
-    await screen.findByRole('dialog', { name: /the next \d+ windows?/ });
-    await settle();
-    // The chunk arriving added no layer and no entry.
-    expect(layers()).toBe(1);
-    expect(b.history.pushState).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('the location sheet', () => {
-  it('closing it with its own close control unregisters and traverses once', async () => {
-    await openSheet();
-
-    fireEvent.click(screen.getByTestId('location-sheet-close'));
-    await settle();
-
-    expect(locationSheet()).toBeNull();
-    expect(b.history.go).toHaveBeenCalledTimes(1);
-    expect(b.history.go).toHaveBeenCalledWith(-1);
-    expect(b.index).toBe(0);
-  });
-
-  it('opened alone (a handoff from the Map): Back closes it', async () => {
-    const { rerenderShell } = mount({ ctx: {} });
-    await screen.findByTestId('ask-field');
-    rerenderShell(handoff(WHITBY, 'Whitby', 1));
-    await screen.findByRole('dialog', { name: /the next \d+ windows?/ });
-    await settle();
-    expect(layers()).toBe(1);
-
-    await back();
-
-    await waitFor(() => expect(locationSheet()).toBeNull());
-    expect(layers()).toBe(0);
-  });
-
-  it('registration is keyed on state: re-keying the open place makes no go and no second push', async () => {
-    const { rerenderShell } = mount({ ctx: {} });
-    await screen.findByTestId('ask-field');
-    rerenderShell(handoff(WHITBY, 'Whitby', 1));
-    await screen.findByRole('dialog', { name: /the next \d+ windows?/ });
-    await settle();
-    expect(b.history.pushState).toHaveBeenCalledTimes(1);
-
-    rerenderShell(handoff(99, 'Saltburn', 2));
-    await settle();
-
-    expect(locationSheet()).toBeInTheDocument();
-    expect(layers()).toBe(1);
-    expect(b.history.pushState).toHaveBeenCalledTimes(1);
-    expect(b.history.go).not.toHaveBeenCalled();
-  });
-});
-
 describe('Plan search', () => {
   it('Back closes it', async () => {
     mount({ ctx: {} });
@@ -229,41 +144,34 @@ describe('Plan search', () => {
     expect(layers()).toBe(0);
   });
 
-  it('is refused while the modal guide is up (the !guideModal guard): no third layer', async () => {
-    await openSheet();
+  it('is refused while the modal guide is up (the !guideModal guard): no second layer under the guide', async () => {
+    mount({ width: 390 });
+    await screen.findByTestId('wf-heat-strip');
     guideDoor();
-    expect(screen.getByTestId('guide-dialog')).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'PhotoCast guide' })).toBeInTheDocument();
     await settle();
     const before = layers();
-    expect(before).toBe(2);
 
-    fireEvent.click(searchButton());
+    fireEvent.click(screen.getByTestId('window-first-search'));
     await settle();
 
     expect(search()).toBeNull();
     expect(layers()).toBe(before);
-
-    // 2a's guide over 2b's sheet: Back closes the guide only.
     await back();
-    expect(guideDialog()).toBeNull();
-    expect(locationSheet()).toBeInTheDocument();
-    expect(layers()).toBe(1);
+    expect(screen.queryByRole('dialog', { name: 'PhotoCast guide' })).toBeNull();
+    expect(layers()).toBe(0);
   });
 
-  it('a pick from search is a real swap: search gives way to the sheet at the same depth, no go and one push', async () => {
-    mount();
-    await screen.findByTestId('ask-field');
-    fireEvent.click(searchButton());
-    await screen.findByTestId('plan-search-panel');
-    await settle();
+  it('a pick from search is a real swap: search gives way to the map view at the same depth, no go and one push', async () => {
+    await openSearch({ mapPane: MAP_PANE, onOpenMapTab: vi.fn() });
     expect(__inspectForTests()).toMatchObject({ layers: 1, committedDepth: 1 });
 
     fireEvent.change(screen.getByTestId('plan-search-input'), { target: { value: 'Whitby' } });
     fireEvent.click(screen.getAllByRole('option', { name: /Whitby/ })[0]);
-    await screen.findByRole('dialog', { name: /the next \d+ windows?/ });
     await settle();
 
     expect(search()).toBeNull();
+    expect(screen.getByTestId('map-screen')).not.toHaveAttribute('hidden');
     expect(__inspectForTests()).toMatchObject({ layers: 1, committedDepth: 1 });
     expect(b.history.go).not.toHaveBeenCalled();
     expect(b.history.pushState).toHaveBeenCalledTimes(1);
@@ -271,21 +179,17 @@ describe('Plan search', () => {
 });
 
 describe('closeShellLayers with a layer open', () => {
-  const closeByTab = async () => {
-    const view = mount({ props: { mapPane: MAP_PANE } });
-    await screen.findByTestId('ask-field');
-    view.rerenderShell({ ...handoff(WHITBY, 'Whitby', 1), mapPane: MAP_PANE });
-    await screen.findByRole('dialog', { name: /the next \d+ windows?/ });
-    await settle();
+  const closeByRoute = async () => {
+    await openSearch({ mapPane: MAP_PANE });
     expect(layers()).toBe(1);
     fireEvent.click(screen.getByTestId('further-ahead-jump'));
     await settle();
   };
 
   it('makes one go(-1) and takes the layer', async () => {
-    await closeByTab();
+    await closeByRoute();
 
-    expect(locationSheet()).toBeNull();
+    expect(search()).toBeNull();
     expect(layers()).toBe(0);
     expect(b.history.go).toHaveBeenCalledTimes(1);
     expect(b.history.go).toHaveBeenCalledWith(-1);
@@ -293,10 +197,10 @@ describe('closeShellLayers with a layer open', () => {
   });
 
   it('Back afterwards reopens nothing', async () => {
-    await closeByTab();
+    await closeByRoute();
 
     await back();
 
-    expect(locationSheet()).toBeNull();
+    expect(search()).toBeNull();
   });
 });

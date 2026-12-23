@@ -210,7 +210,6 @@ describe('the pick surfaces, fed a Lite reader\'s cards', () => {
         onBack={vi.fn()}
         onClose={vi.fn()}
         onZoomToRegion={vi.fn()}
-        onOpenLocationSheet={vi.fn()}
       />,
     );
     expect(screen.queryByTestId('wf-reg-panel-pick')).toBeNull();

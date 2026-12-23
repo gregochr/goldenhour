@@ -112,22 +112,6 @@ describe('the status button and the line, one case per status', () => {
     await screen.findByTestId('wf-subregion-status-line');
     expect(screen.queryByTestId('wf-subregion-action')).toBeNull();
   });
-
-  it('an explicit opener wins over the provider\'s', async () => {
-    getSubRegions.mockResolvedValue(OPEN);
-    const providers = vi.fn();
-    const mine = vi.fn();
-    render(
-      <SubRegionStatusProvider enabled onOpen={providers}>
-        <SubRegionActionButton onOpen={mine} />
-      </SubRegionStatusProvider>,
-    );
-
-    fireEvent.click(await screen.findByTestId('wf-subregion-action'));
-
-    expect(mine).toHaveBeenCalledTimes(1);
-    expect(providers).not.toHaveBeenCalled();
-  });
 });
 
 describe('a stale status never outlives a save', () => {

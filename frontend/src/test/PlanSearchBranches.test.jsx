@@ -64,14 +64,11 @@ describe('PlanSearch branches', () => {
     expect(rows.map((r) => r.dataset.active)).toEqual(['false', 'false', 'true']);
   });
 
-  it('choosing a location still closes when no location handler was given', () => {
-    const p = props({ onPickLocation: undefined });
-    render(<PlanSearch {...p} />);
+  it('offers no location rows when there is nowhere to show one (no location handler), rather than dead rows', () => {
+    render(<PlanSearch {...props({ onPickLocation: undefined })} />);
     fireEvent.change(input(), { target: { value: 'derwent' } });
-    fireEvent.click(screen.getByTestId('plan-search-row'));
-    expect(p.onClose).toHaveBeenCalledTimes(1);
-    expect(p.onPickWindow).not.toHaveBeenCalled();
-    expect(p.onPickRegion).not.toHaveBeenCalled();
+
+    expect(screen.queryByTestId('plan-search-row')).toBeNull();
   });
 
   it('ignores keys that are not arrows or Enter', () => {

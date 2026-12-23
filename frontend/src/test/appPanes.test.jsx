@@ -41,7 +41,6 @@ const inputs = () => ({
     mapTabHandoff: sentinel('mapTabHandoff'),
     mapFindPick: sentinel('mapFindPick'),
     mapFindOpen: sentinel('mapFindOpen'),
-    openLocationSheet: vi.fn(),
   },
   forecasts: {
     loadOlderDay: vi.fn(),
@@ -92,7 +91,6 @@ describe('buildMapPane', () => {
     ['handoff', (g) => g.handoffs.mapTabHandoff],
     ['findPick', (g) => g.handoffs.mapFindPick],
     ['findOpen', (g) => g.handoffs.mapFindOpen],
-    ['onOpenLocationSheet', (g) => g.handoffs.openLocationSheet],
     ['onLoadOlderDay', (g) => g.forecasts.loadOlderDay],
     ['olderDayLoading', (g) => g.forecasts.olderDayLoading],
     ['loadedPastDays', (g) => g.forecasts.loadedPastDays],

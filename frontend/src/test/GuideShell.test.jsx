@@ -344,40 +344,6 @@ describe('the docked guide and the Ask dock share one slot', () => {
 });
 
 describe('stacked over the shell\'s own dialogs', () => {
-  /** Mounts the shell and opens a place's four-day sheet by the Map callout's handoff. */
-  const mountWithSheet = async () => {
-    const { rerenderShell } = mount({ ctx: matrixCtx() });
-    rerenderShell({
-      locationSheetHandoff: {
-        id: 123, name: 'Whitby', regionName: 'North York Moors & Coast', nonce: 1,
-      },
-    });
-    return screen.findByTestId('location-sheet', {}, SLOW);
-  };
-
-  it('over the four-day location sheet it is a dialog, and the sheet is told it is stacked: inert, no aria-modal', async () => {
-    const sheet = await mountWithSheet();
-    expect(sheet).toHaveAttribute('aria-modal', 'true');
-    openGuide();
-    expect(screen.getByTestId('guide-dialog')).toHaveAttribute('aria-modal', 'true');
-    expect(sheet).not.toHaveAttribute('aria-modal');
-    expect(sheet).toHaveAttribute('inert');
-    expect(modalCount()).toBe(1);
-    expect(guideDock()).toBeNull();
-  });
-
-  it('Escape closes only the guide; the sheet answers the next one', async () => {
-    await mountWithSheet();
-    openGuide();
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByTestId('guide-dialog')).toBeNull();
-    expect(screen.getByTestId('location-sheet')).toBeInTheDocument();
-    expect(screen.getByTestId('location-sheet')).toHaveAttribute('aria-modal', 'true');
-    expect(screen.getByTestId('location-sheet')).not.toHaveAttribute('inert');
-    fireEvent.keyDown(document, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByTestId('location-sheet')).toBeNull());
-  });
-
   it('over search it is a dialog, and search is stacked and withholds its Escape', async () => {
     mount({ ctx: matrixCtx() });
     await screen.findByTestId('wf-heat-strip');
@@ -390,6 +356,11 @@ describe('stacked over the shell\'s own dialogs', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByTestId('guide-dialog')).toBeNull();
     expect(screen.getByTestId('plan-search')).toBeInTheDocument();
+    // Search is the modal again, and answers the next Escape.
+    expect(search).toHaveAttribute('aria-modal', 'true');
+    expect(search).not.toHaveAttribute('inert');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByTestId('plan-search')).toBeNull());
   });
 
 });
