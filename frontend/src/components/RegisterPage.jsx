@@ -310,7 +310,7 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
                 className={`field ${email.length > 0 && !emailValid ? 'field-error' : ''}`}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                disabled={loading}
+                readOnly={loading}
                 required
               />
               <p
@@ -334,7 +334,7 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
                 className={`field ${username.length > 0 && !usernameValid ? 'field-error' : ''}`}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                disabled={loading}
+                readOnly={loading}
                 required
               />
               <p
@@ -350,9 +350,9 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
                 type="checkbox"
                 data-testid="reg-terms-accepted"
                 checked={termsAccepted}
-                onChange={(e) => setTermsAccepted(e.target.checked)}
-                disabled={loading}
-                className="mt-0.5 accent-on"
+                onChange={(e) => { if (!loading) setTermsAccepted(e.target.checked); }}
+                aria-disabled={loading || undefined}
+                className="mt-0.5 accent-on aria-disabled:opacity-40"
               />
               {/* All three `{' '}`s in this span are LOAD-BEARING in a browser: the text and both
                   links are plain inline content, so removing any one glues two words in the
@@ -376,9 +376,9 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
                 type="checkbox"
                 data-testid="reg-marketing-opt-in"
                 checked={marketingOptIn}
-                onChange={(e) => setMarketingOptIn(e.target.checked)}
-                disabled={loading}
-                className="mt-0.5 accent-on"
+                onChange={(e) => { if (!loading) setMarketingOptIn(e.target.checked); }}
+                aria-disabled={loading || undefined}
+                className="mt-0.5 accent-on aria-disabled:opacity-40"
               />
               <span>Send me occasional emails about new features and photography tips</span>
             </label>
@@ -510,7 +510,7 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                disabled={loading}
+                readOnly={loading}
               />
             </div>
 
@@ -522,7 +522,7 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                disabled={loading}
+                readOnly={loading}
               />
             </div>
 
@@ -600,7 +600,7 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
                     value={waitlistEmail}
                     onChange={(e) => setWaitlistEmail(e.target.value)}
                     placeholder="you@example.com"
-                    disabled={loading}
+                    readOnly={loading}
                     required
                   />
                 </div>
