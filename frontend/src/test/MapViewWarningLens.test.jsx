@@ -715,3 +715,41 @@ describe('a lens that is still pending', () => {
     expect(mapViewState.labelProps.warnCovered).toBeNull();
   });
 });
+
+// The reader's press frames the places and takes the view, so the open place is not panned back to; a door's entry
+// announces its fit as before. The first frame of a map mounted on a warning door jumps.
+describe('who the warning fit answers to', () => {
+  const taken = () => mapViewState.fire.mock.calls.filter(([name]) => name === 'wf:viewtaken').length;
+  const warnDoor = {
+    source: 'plan', eventType: 'SUNSET', date: TODAY, region: null, minRating: null, limitMinutes: null,
+    locationName: null, warnFilter: { warningId: 'rain', regionId: null }, nonce: 1,
+  };
+
+  beforeEach(() => {
+    mapViewState.fire = vi.fn();
+    mapViewState.inView = false;
+  });
+  afterEach(() => { delete mapViewState.fire; });
+
+  it('a press on "Pick out these places" takes the view', async () => {
+    await renderPane(response([RAIN]));
+    await pickOutFromRow();
+    expect(mapViewState.fits).toHaveLength(1);
+    expect(taken()).toBe(1);
+    expect(mapViewState.fits[0].options.animate).not.toBe(false);
+  });
+
+  it('a press on the Where row\'s toggle takes it too', async () => {
+    await renderPane(response([RAIN]));
+    await clickAct(screen.getAllByTestId('map-warning-where-toggle')[0]);
+    expect(mapViewState.fits).toHaveLength(1);
+    expect(taken()).toBe(1);
+  });
+
+  it('a warning door does not, and jumps when it was waiting as the map mounted', async () => {
+    await renderPane(response([RAIN]), { planHandoff: warnDoor });
+    expect(mapViewState.fits).toHaveLength(1);
+    expect(taken()).toBe(0);
+    expect(mapViewState.fits[0].options.animate).toBe(false);
+  });
+});

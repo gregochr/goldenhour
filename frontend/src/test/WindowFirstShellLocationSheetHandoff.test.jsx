@@ -362,6 +362,21 @@ describe('WindowFirstShell — what the handoff carries into the sheet (pinned b
     expect(document.activeElement).toBe(opener);
   });
 
+  // In a browser the dock goes inert under the sheet and parks focus on the map view's title, which is where the
+  // close found it: without that step this passes whether or not the control gets focus back.
+  it('returns focus to that control from the map title, where the inert dock parked it', async () => {
+    const opener = control(true);
+    const { setHandoff } = renderWithHandoff();
+    openMapView();
+    act(() => setHandoff(ask({ opener })));
+    const close = await screen.findByTestId('location-sheet-close');
+    act(() => screen.getByTestId('map-screen-title').focus());
+
+    fireEvent.click(close);
+
+    expect(document.activeElement).toBe(opener);
+  });
+
   it('does not take focus to a control outside that panel', async () => {
     const opener = control(false);
     const focus = vi.spyOn(opener, 'focus');

@@ -254,6 +254,46 @@ describe('on the dock (1024px and up)', () => {
     expect(document.activeElement).toBe(screen.getByTestId('ask-plan-open'));
   });
 
+  // The view opening as the sheet closes focuses its title afresh: that is not focus parked there by the dock, so the
+  // dock's button must not take it back.
+  it.each([
+    ['the sheet\'s own "Show on map"', () => fireEvent.click(screen.getByTestId('location-sheet-map'))],
+    ['another door (the aurora banner\'s registration)', () => openMapView()],
+  ])('the view opening as the sheet closes keeps its title focused: %s', async (_name, open) => {
+    await dockWithAnswer({ props: { mapPane: MAP_PANE, onOpenMapTab: () => openMapView() } });
+    await planThis(1);
+    fireEvent.click(screen.getByTestId('ask-plan-open'));
+    await screen.findByTestId('location-sheet');
+
+    await act(async () => { open(); });
+
+    await waitFor(() => expect(locationSheet()).toBeNull());
+    expect(document.activeElement).toBe(screen.getByTestId('map-screen-title'));
+  });
+
+  // "Show on map" moves the open view to another window, where the panel's control may not be drawn: the sheet it
+  // closes keeps no claim on focus, which stays where the dock parked it.
+  it('the sheet\'s "Show on map" over the open view leaves focus on the title, not the panel\'s control', async () => {
+    const view = await dockWithAnswer({ props: { mapPane: MAP_PANE, onOpenMapTab: vi.fn() } });
+    openMapView();
+    const slot = document.body.appendChild(document.createElement('div'));
+    slot.setAttribute('data-place-slot', '');
+    const opener = slot.appendChild(document.createElement('button'));
+    await act(async () => {
+      view.rerenderShell({
+        locationSheetHandoff: { id: SALTBURN, name: 'Saltburn', regionName: 'North East', nonce: 1, opener },
+      });
+    });
+    const door = await screen.findByTestId('location-sheet-map');
+    act(() => screen.getByTestId('map-screen-title').focus());
+
+    await act(async () => { fireEvent.click(door); });
+
+    await waitFor(() => expect(locationSheet()).toBeNull());
+    expect(document.activeElement).toBe(screen.getByTestId('map-screen-title'));
+    slot.remove();
+  });
+
   it('the way out never yanks a reader who has gone elsewhere', async () => {
     await dockWithAnswer();
     await planThis(1);

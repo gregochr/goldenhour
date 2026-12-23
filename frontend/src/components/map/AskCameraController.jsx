@@ -5,7 +5,7 @@ import { useMap } from 'react-leaflet';
 import {
   ASK_FIT_MAX_ZOOM, ASK_SELECT_ZOOM, chromeHeightOf, fitPadding, NO_INSET, prefersReducedMotion, selectOffset,
 } from '../../utils/askCamera.js';
-import { containerIsUnsized } from './camera/cameraGeometry.js';
+import { VIEW_TAKEN_EVENT, containerIsUnsized } from './camera/cameraGeometry.js';
 
 /** How long after the LAST frame resize the picks are fitted again, in ms (the dock animates 280ms). */
 export const SETTLE_REFIT_MS = 250;
@@ -110,13 +110,15 @@ const insetKeyOf = (inset) => `${inset.top ?? 0}|${inset.right ?? 0}|${inset.bot
  *        covers of the frame; none by default. The phone's peek sheet is the one caller that passes one
  *        (F4): 470 with the Ask section open, 112 for the minimised line — a change re-applies the move
  * @param {?number} [props.doorNonce] the last map door's handoff nonce, or null
+ * @param {function(): void} [props.onTakeView] called before a fit or a pick of the camera's own (not a
+ *        re-apply): the selected place's pan is then owed to nobody ({@code useMapCamera})
  * @param {?number} [props.overtakenAnswerId] the newest answer id a later press overtook, or null
  * @param {function(number): void} [props.onOwnMove] called, before each move of the camera's own, with
  *        the {@code Date.now()} value at which it will have ended — so whoever must tell the camera's
  *        zooms from a hand's (the peek sheet's map-touch listener) can
  */
 export default function AskCameraController({
-  active, answerId, points, selection, inset = NO_INSET, onOwnMove = null, doorNonce = null,
+  active, answerId, points, selection, inset = NO_INSET, onOwnMove = null, onTakeView = null, doorNonce = null,
   overtakenAnswerId = null,
 }) {
   const map = useMap();
@@ -139,6 +141,11 @@ export default function AskCameraController({
     const until = Date.now() + OWN_MOVE_MS;
     ownMoveUntil.current = until;
     onOwnMove?.(until);
+  };
+  /** A fit or a pick takes the view from the door before it: tell the pan and the announcement still owed to it. */
+  const takeView = () => {
+    onTakeView?.();
+    map.fire?.(VIEW_TAKEN_EVENT);
   };
   /** The pointers (fingers, a mouse button) currently down on the map — see the re-apply below. */
   const pointersDown = useRef(new Set());
@@ -205,6 +212,7 @@ export default function AskCameraController({
     passOverOld();
 
     if (fittedFor.current !== answerId) {
+      takeView();
       startOwnMove();
       fittedFor.current = answerId;
       selectedNonce.current = sel?.nonce ?? null;
@@ -224,6 +232,7 @@ export default function AskCameraController({
         lastMove.current = null;
         return;
       }
+      takeView();
       startOwnMove();
       const at = selectCentre(map, sel, pad);
       lastMove.current = { kind: 'pick', sel };
@@ -338,6 +347,7 @@ AskCameraController.propTypes = {
     top: PropTypes.number, right: PropTypes.number, bottom: PropTypes.number, left: PropTypes.number,
   }),
   onOwnMove: PropTypes.func,
+  onTakeView: PropTypes.func,
   doorNonce: PropTypes.number,
   overtakenAnswerId: PropTypes.number,
 };

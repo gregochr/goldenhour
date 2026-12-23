@@ -18,6 +18,11 @@ import {
 
 const screenValue = vi.hoisted(() => ({ current: null }));
 vi.mock('../context/MapScreenContext.jsx', () => ({ useMapScreen: () => screenValue.current }));
+/** The Ask camera's one callback this file plays: "the view has been taken". */
+const askCamera = vi.hoisted(() => ({ onTakeView: null }));
+vi.mock('../components/map/AskCameraController.jsx', () => ({
+  default: ({ onTakeView }) => { askCamera.onTakeView = onTakeView; return null; },
+}));
 
 const { renderMap } = installGlanceHooks();
 
@@ -168,5 +173,33 @@ describe('the best bet on arrival, phone', () => {
     mapViewState.isMobile = true;
     await renderMap({ planHandoff: WINDOW_DOOR });
     expect(selected()).toBeNull();
+  });
+});
+
+// The best bet is selected when the window's card lands, which can be after an answer has already framed its picks.
+describe('the arrival after the Ask camera has taken the view', () => {
+  const takenName = () => mapViewState.viewTakenRef?.current ?? null;
+
+  it('is selected, and marked as not to be panned to', async () => {
+    const view = await renderMap({ planHandoff: WINDOW_DOOR, windowCardsByKey: new Map() });
+    act(() => askCamera.onTakeView());
+    await view.again({ windowCardsByKey: cardsByKey() });
+    expect(selected()).toBe('Wastwater');
+    expect(takenName()).toBe('Wastwater');
+  });
+
+  it('is not marked when nothing took the view', async () => {
+    const view = await renderMap({ planHandoff: WINDOW_DOOR, windowCardsByKey: new Map() });
+    await view.again({ windowCardsByKey: cardsByKey() });
+    expect(selected()).toBe('Wastwater');
+    expect(takenName()).toBeNull();
+  });
+
+  it('is not marked for a later door than the one the view was taken from', async () => {
+    const view = await renderMap({ planHandoff: WINDOW_DOOR, windowCardsByKey: new Map() });
+    act(() => askCamera.onTakeView());
+    await view.again({ planHandoff: { ...WINDOW_DOOR, nonce: 2 }, windowCardsByKey: cardsByKey() });
+    expect(selected()).toBe('Wastwater');
+    expect(takenName()).toBeNull();
   });
 });

@@ -93,6 +93,8 @@ vi.mock('../components/map/FiltersPopover.jsx', () => ({
   DRIVE_TIME_TIERS: [[0, 'Any'], [45, '45 min'], [90, '1h 30'], [150, '2h 30']],
 }));
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER' }) }));
+// A door already waiting when the map mounts fits without animation (the map's first frame), so these expect
+// `animate: false` for it.
 /** The phone layout, switched per test. */
 let phone = false;
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => phone }));
@@ -211,7 +213,7 @@ describe('MapView door camera - held while the Map pane is hidden', () => {
     await update(rerender, { planHandoff: door, panelShown: true });
     expect(fits()).toBe(1);
     expect(fitArgs[0][0].points).toEqual(PINS);
-    expect(fitArgs[0][1]).toEqual({ padding: [60, 60], maxZoom: 12, animate: true });
+    expect(fitArgs[0][1]).toEqual({ padding: [60, 60], maxZoom: 12, animate: false });
     expect(cameraLog.indexOf('invalidateSize')).toBeGreaterThanOrEqual(0);
     expect(cameraLog.indexOf('invalidateSize')).toBeLessThan(cameraLog.indexOf('fitBounds'));
   });
@@ -288,7 +290,7 @@ describe('MapView door camera - held while the Map pane is hidden', () => {
     await act(async () => { fireResize(); });
     expect(fits()).toBe(1);
     expect(fitArgs[0][0].points).toEqual(PINS);
-    expect(fitArgs[0][1]).toEqual({ padding: [60, 60], maxZoom: 12, animate: true });
+    expect(fitArgs[0][1]).toEqual({ padding: [60, 60], maxZoom: 12, animate: false });
     expect(cameraLog.indexOf('invalidateSize')).toBeLessThan(cameraLog.indexOf('fitBounds'));
 
     await act(async () => { fireResize(); });
@@ -320,7 +322,7 @@ describe('MapView door camera - held while the Map pane is hidden', () => {
       expect(flies()).toBe(0);
       expect(doorFits()[0][0].points).toEqual([[55.0, -1.6], [FAR.lat, FAR.lon]]);
       expect(doorFits()[0][1]).toEqual({
-        paddingTopLeft: [80, 90], paddingBottomRight: [80, 90], maxZoom: 11, animate: true,
+        paddingTopLeft: [80, 90], paddingBottomRight: [80, 90], maxZoom: 11, animate: false,
       });
     });
 
@@ -329,7 +331,7 @@ describe('MapView door camera - held while the Map pane is hidden', () => {
       await renderTab({ planHandoff: { ...framed, nonce: 1 }, homeCoords: HOME });
       expect(doorFits()).toHaveLength(1);
       expect(doorFits()[0][1]).toEqual({
-        paddingTopLeft: [48, 90], paddingBottomRight: [48, 150], maxZoom: 11, animate: true,
+        paddingTopLeft: [48, 90], paddingBottomRight: [48, 150], maxZoom: 11, animate: false,
       });
     });
 
@@ -364,5 +366,29 @@ describe('MapView door camera - held while the Map pane is hidden', () => {
       expect(doorFits()).toHaveLength(0);
       expect(flies()).toBe(1);
     });
+  });
+});
+
+// The map's first frame is not animated: a CSS zoom left pending there would finish after the Ask camera's flight.
+describe('MapView — the door waiting when the map first mounted jumps, a later one animates', () => {
+  const NEXT = [[55.0, -2.0], [54.0, -2.5]];
+  const animateOf = (points) => fitArgs.find(([b]) => JSON.stringify(b.points) === JSON.stringify(points))[1].animate;
+  const door = (focusPoints, nonce) => ({ ...DOOR_BASE, focusPoints, nonce });
+
+  it('jumps for the mount door and animates the door after it', async () => {
+    const { rerender } = await renderTab({ planHandoff: door(PINS, 1) });
+    expect(animateOf(PINS)).toBe(false);
+
+    await update(rerender, { planHandoff: door(NEXT, 2) });
+
+    expect(animateOf(NEXT)).toBe(true);
+  });
+
+  it('animates the first door on a map that mounted without one', async () => {
+    const { rerender } = await renderTab({});
+
+    await update(rerender, { planHandoff: door(PINS, 1) });
+
+    expect(animateOf(PINS)).toBe(true);
   });
 });
