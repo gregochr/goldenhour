@@ -161,6 +161,24 @@ Added by the review:
   `reading-the-forecast.html` (51), `weather-warnings.html` (66). Keep the id `shot-star-toggle`. Reference docs,
   `screen-spec.md` and this plan. Screenshots a local capture cannot show go on `landing-screenshots-to-replace.md`.
 
+## 6a. Public site copy (owner, 2026-12-23: landing page, user guide and FAQ are all in scope)
+
+Follows `website-editorial-guide.md`: change the sentences that are now wrong or incomplete, never the section around
+them; benefits on the home page, mechanics in the guide. **With phase 3** (the features appear then):
+
+- **Home page:** in "Plan around the tides", the Pro sentence says what Tide match adds: how closely each coastal
+  location's preferred tide falls to sunrise or sunset, as a score beside Red Sky and Golden Hour. The Red Sky / Golden
+  Hour paragraph stays true. The Pro pricing bullet on tides changes only if it can stay true to the guide hub's table
+  (`landingPricing.test.js` pins the pair). No new bullet, no control names.
+- **FAQ:** "What do the star ratings mean?" gains the coast sentence (sky first; a big spring or king tide on the light can
+  add a star to a 4★ sky, a badly timed tide can take one away). "What's the difference between Red Sky and Golden Hour?"
+  mentions Tide match, on the coast. The Lite / Pro answers gain Tide match and the breakdown under Pro.
+- **Guide:** `map.html#places` rewritten for the new card; `reading-the-forecast.html` gains the breakdown and Tide match; the
+  hub's Lite / Pro table gains Tide match.
+
+**With phase 4:** every "next-days sheet" / "four-day sheet" sentence (list in section 6). Images: check
+`landing/map-phone.webp` and every `guide/shots/` image that shows the card; retake or list for replacement.
+
 ## 7. Gates for every phase
 
 The five frontend commands or `clean verify`, diff-cover ≥ 90%, the E2E smoke (390 and 1280), an adversarial review of the
