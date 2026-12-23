@@ -124,7 +124,7 @@ import {
   EMPTY_POINTS, addAskPickSpots, buildSpot, markedSpotsFor, markOnlySpotsFor, marksOf, ratingForLocation, standGroundFor, topicMarksFor,
 } from '../utils/mapViewModel.js';
 import {
-  bestBetArrival, doorFocusNames, doorLensPlan, doorLensScope, doorPlaceFraming, findPickLocation,
+  bestBetArrival, doorOpensPlace, doorFocusNames, doorLensPlan, doorLensScope, doorPlaceFraming, findPickLocation,
   findPickRelaxation, selectionAfterDoorLens, topicDoorStep, warnFitFrame, warnFitPool,
 } from '../utils/mapDoorPlans.js';
 
@@ -1222,8 +1222,14 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     if (fitsPoints) {
       setFitBoundsTarget({
         points: door.focusPoints, key: fitBoundsKey('door', door.nonce), instant: door.nonce === mountDoorNonce,
+        placeRoom: doorWillDockPanel(door),
       });
     }
+  }
+  /** Whether this door's place will open in the panel docked over the map: never on a phone, never stacked over Ask. */
+  function doorWillDockPanel(door) {
+    const stacks = placeSlot?.node != null && !placeBeside && (mapScreen == null || mapScreen.open) && panelShown;
+    return !isMobile && !stacks && doorOpensPlace(door, { windowCardsByKey, locations });
   }
   /**
    * The door's temporary lens: a spot set (`focusNames`), the subject filter (`filterAction`) and the dark-sky
@@ -1278,6 +1284,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
         points: [[homeCoords.lat, homeCoords.lon], [loc.lat, loc.lon]],
         key: fitBoundsKey('door', door.nonce),
         instant: door.nonce === mountDoorNonce,
+        placeRoom: doorWillDockPanel(door),
         maxZoom: HOME_AND_PLACE_MAX_ZOOM,
         ...homeAndPlacePadding(isMobile),
       });

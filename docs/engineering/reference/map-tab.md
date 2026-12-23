@@ -218,6 +218,10 @@ reason, verdict row, labelled bookmark and topic pills are unchanged. `MapView` 
   the panel does not pan back to a still-selected place, even one outside the new frame. A door (`resetToMyArea(false)`,
   `jumpToRegion(…, false)`, `forgetReaderFit`) and the jump made for a place picked outside My area (a new selection) are
   announced as before.
+- **A door's pin fit leaves room for a panel that is not up yet** (`doorOpensPlace`, `target.placeRoom`). The best-bet
+  selection can open the panel after the fit has run, which left places under it (`map-hidden-mount.spec.js`, "close, then
+  reopen", failing now and then). The door asks, as it applies, whether it will select a place and the panel will dock.
+  Only the pin fit (`FitBoundsController`) does this; the heat fit still reads the open panel.
 - **A best bet that opens late is not panned to** if the view was taken since its door (`markLateArrival`): the card's
   pick can be selected after the answer has framed its own places.
 - **Narrow frames.** Under 932px (`placePanelNarrow`: the map width less the panel is under `PLACE_CLEAR_MIN`, 548px, the room the

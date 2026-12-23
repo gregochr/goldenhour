@@ -105,3 +105,20 @@ describe('FitBoundsController', () => {
     expect(fakeMap.fitBounds).not.toHaveBeenCalled();
   });
 });
+
+// The losing order: the door's fit runs while the panel it is about to open is not up yet.
+describe('a door about to open the place panel', () => {
+  const options = (map) => map.fitBounds.mock.calls[0][1];
+
+  it('leaves the panel room though the panel is closed', () => {
+    mount({ target: { ...TARGET, placeRoom: true }, placePanelOpen: false });
+
+    expect(options(fakeMap).paddingBottomRight[0]).toBeGreaterThan(options(fakeMap).paddingTopLeft[0]);
+  });
+
+  it('pads evenly when the door opens no place', () => {
+    mount({ target: { ...TARGET, placeRoom: false }, placePanelOpen: false });
+
+    expect(options(fakeMap).padding).toEqual([60, 60]);
+  });
+});

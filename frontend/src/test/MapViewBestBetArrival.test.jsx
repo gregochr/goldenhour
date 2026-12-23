@@ -18,6 +18,11 @@ import {
 
 const screenValue = vi.hoisted(() => ({ current: null }));
 vi.mock('../context/MapScreenContext.jsx', () => ({ useMapScreen: () => screenValue.current }));
+/** The last target handed to the pin-door camera. */
+const fitTarget = vi.hoisted(() => ({ current: null }));
+vi.mock('../components/map/camera/FitBoundsController.jsx', () => ({
+  default: ({ target }) => { if (target) fitTarget.current = target; return null; },
+}));
 /** The Ask camera's one callback this file plays: "the view has been taken". */
 const askCamera = vi.hoisted(() => ({ onTakeView: null }));
 vi.mock('../components/map/AskCameraController.jsx', () => ({
@@ -201,5 +206,29 @@ describe('the arrival after the Ask camera has taken the view', () => {
     await view.again({ planHandoff: { ...WINDOW_DOOR, nonce: 2 }, windowCardsByKey: cardsByKey() });
     expect(selected()).toBe('Wastwater');
     expect(takenName()).toBeNull();
+  });
+});
+
+// The door's fit can run before the best bet's selection opens the panel, so the door says whether it will need room.
+describe('a pin door tells its fit whether a place will open', () => {
+  const PINS = { ...WINDOW_DOOR, focusPoints: [[55.61, -1.71], [54.44, -3.3]] };
+  const room = () => fitTarget.current.placeRoom;
+
+  beforeEach(() => { fitTarget.current = null; });
+
+  it('asks for room when the card picks a place', async () => {
+    await renderMap({ planHandoff: PINS });
+    expect(room()).toBe(true);
+  });
+
+  it('asks for none when no place will open (a Lite reader has no pick)', async () => {
+    await renderMap({ planHandoff: PINS, windowCardsByKey: cardsByKey({ ...CARD, pick: null }) });
+    expect(room()).toBe(false);
+  });
+
+  it('asks for none on a phone, which opens nothing', async () => {
+    mapViewState.isMobile = true;
+    await renderMap({ planHandoff: PINS });
+    expect(room()).toBe(false);
   });
 });

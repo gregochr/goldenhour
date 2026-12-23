@@ -128,10 +128,29 @@ export function bestBetArrival({
   }
   const card = windowCardsByKey?.get(windowKey(door.date, door.eventType));
   if (!card) return { wait: true, name: null, landed: true };
-  const pick = card.pick ?? null;
-  const placed = pick && locations.find((l) => l.enabled !== false
-    && (pick.locationId != null ? l.id === pick.locationId : pick.locationName != null && l.name === pick.locationName));
+  const placed = placedPick(card, locations);
   return { wait: false, name: placed ? placed.name : null, landed: true };
+}
+
+/** The enabled place a window card's served pick names (id first), or nothing. */
+function placedPick(card, locations) {
+  const pick = card?.pick ?? null;
+  return pick && locations.find((l) => l.enabled !== false
+    && (pick.locationId != null ? l.id === pick.locationId : pick.locationName != null && l.name === pick.locationName));
+}
+
+/**
+ * Whether a plan door will select a place, asked as the door applies: its own, or the window's best bet. The camera
+ * fit reads this rather than the open panel, because the selection can open the panel after the fit has run.
+ *
+ * @param {object} door the plan handoff
+ * @param {object} ctx {@code windowCardsByKey} and {@code locations}
+ * @returns {boolean} true when a place will be selected
+ */
+export function doorOpensPlace(door, { windowCardsByKey, locations }) {
+  if (door.locationName) return locations.some((l) => l.enabled !== false && l.name === door.locationName);
+  if (doorNamesSubject(door)) return false;
+  return Boolean(placedPick(windowCardsByKey?.get(windowKey(door.date, door.eventType)), locations));
 }
 
 // ── A plan door's place ───────────────────────────────────────────────────────────────────────────────────────
