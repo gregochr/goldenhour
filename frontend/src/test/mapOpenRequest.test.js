@@ -86,6 +86,15 @@ describe('doorFromRequest', () => {
     expect(door({})).toBeNull();
   });
 
+  it('⚠️ a location focus with no window is a place door on the map\'s own window', () => {
+    expect(door({ focus: { kind: 'location', id: 12, name: 'Saltburn' } })).toEqual(expect.objectContaining({
+      kind: 'location', locationName: 'Saltburn', keepWindow: true, date: undefined, eventType: undefined,
+    }));
+    expect(door({ win: { eventType: 'SUNSET' }, focus: { kind: 'location', id: 12 } })).toMatchObject({
+      locationName: 'Saltburn', keepWindow: true,
+    });
+  });
+
   it('a names focus is a plain door with its spots', () => {
     expect(door({ win: WIN, focus: { kind: 'names', focusNames: ['A', 'B'] } })).toEqual({
       date: DATE, targetType: 'SUNSET', region: null, locationName: null, focusNames: ['A', 'B'],

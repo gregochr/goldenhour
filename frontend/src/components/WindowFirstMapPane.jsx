@@ -212,11 +212,6 @@ function subscribeForeignModalDom(onChange) {
  *                                         serialised save action, forwarded straight through
  *                                         alongside `mapTideMode`. Also unread until M5.
  * @param {Function} [props.onOpenSettings]
- * @param {Function} [props.onOpenLocationSheet] the selection callout's two routes into one
- *                                         four-day sheet (map-tab-v2-plan.md §3 P9) —
- *                                         `(spot) => void`, forwarded from `App.jsx`'s
- *                                         `openLocationSheet`; `spot.inPlan` says whether the Plan
- *                                         tab is the destination or the map stays behind the sheet
  */
 export default function WindowFirstMapPane({
   locations, dates, selectedDate, onSelectDate, handoff = null, autoEventType = null,
@@ -224,7 +219,7 @@ export default function WindowFirstMapPane({
   briefingScores = new Map(),
   seasonalFeatures = [], homeCoords,
   mapTideMode = 'auto', saveTideMode = null,
-  onOpenSettings = null, onOpenLocationSheet = null,
+  onOpenSettings = null,
   onLoadOlderDay = null, olderDayLoading = null, loadedPastDays = NO_LOADED_DAYS,
   emptyPastDays = NO_LOADED_DAYS,
 }) {
@@ -248,8 +243,7 @@ export default function WindowFirstMapPane({
   const pageInFront = useSyncExternalStore(subscribePagePresence, isPageInFront);
   /**
    * Whether a dialog FOREIGN to this pane — outside {@code wrapRef.current} — is open anywhere in
-   * the document: the four-day sheet opened as a peek from the callout or the region panel
-   * (`sheetSpot`), or settings. The fourth layer {@code paneVisible}'s own doc named as a residual
+   * the document: a dialog opened over the map (Find, settings). The fourth layer {@code paneVisible}'s own doc named as a residual
    * when #850 closed the third (the document and the window's focus): neither dialog leaves this
    * tab, and neither is `inert` behind (O-20 stands on arms A and B), so a failure filling the
    * region while one is open sits behind a dialog the reader is actually looking at — and WebKit is
@@ -301,22 +295,11 @@ export default function WindowFirstMapPane({
    *       the tree while the dialog stands — once it closes.</li>
    * </ul>
    *
-   * <p>A dialog over the pane counts only while the map view is open. "Show in This week" closes the view in the same
-   * commit that mounts the location sheet, or its stand-in, on the screen, and {@code panelShown} is still true there
-   * (the observer reports later), so the pending window choice is applied then and the camera move is spent on the
-   * boxless frame ({@code AskCameraController}), not held for the next opening to override its own door.
+   * <p>A dialog over the pane counts only while the map view is open: {@code panelShown} is reported by an observer a
+   * frame later than the view's own state, so a dialog on the screen must not count against a view that has gone.
    */
   const viewOpen = useMapScreen()?.open ?? true;
   const paneVisible = panelShown && pageInFront && !(viewOpen && foreignModalOverPane);
-  /**
-   * Warms the four-day sheet's lazy chunk, the Map-tab twin of `WindowFirstShell`'s own
-   * {@code warmStackedChunks} (`shell/shellChunks.js`; which the PLAN routes get for free, since the sheet is opened from the shell).
-   *
-   * <p>The shell's stand-in ({@code DialogFallback}) is the dialog while the chunk loads, so `Esc` cancels the sheet
-   * rather than deselecting on the map. Warming at PANE MOUNT keeps that bare scrim usually too short to see: the
-   * fetch has the reader's whole time on the map.
-   */
-  useEffect(() => { import('./LocationFourDaySheet.jsx').catch(() => {}); }, []);
   const {
     heatSpots, heatPointSets, heatStripCards, upcomingEvents, reachById, homePlace, todayStr,
     origin, effectiveReachById, scoreRows, scoresLoaded, briefing, regions, tideLocked, driveLocked,
@@ -418,8 +401,8 @@ export default function WindowFirstMapPane({
    * simply not a handoff and is dropped.)
    *
    * <p>⚠️ <b>TWO sources ride it, and the prop's name only covers one of them.</b> `'plan'` is a
-   * door (the reader is arriving from the Plan tab, carrying its lens); `'map'` is the four-day
-   * sheet's own footer pressed while that sheet is already OVER the map, which moves the window and
+   * door (the reader is arriving from the Plan tab, carrying its lens); `'map'` is a door pressed
+   * while the map is already on screen (the aurora banner), which moves the window and
    * the selection and nothing else. `MapView` branches on `source` for the lens/scope/camera block
    * and for the landing strip. They share this channel because the effect behind it treats the handed-over event as an
    * EXPLICIT selection (`setUserHasOverriddenEvent(true)`), so `autoEventType` cannot replace the
@@ -430,9 +413,8 @@ export default function WindowFirstMapPane({
 
   /**
    * The selection callout's per-location per-window index (map-tab-v2-plan.md §3 P9) — the SAME
-   * `scoreRows` `WindowFirstShell.jsx` already builds its own `buildScoreIndex` from for
-   * `LocationFourDaySheet`, so the callout can never disagree with the sheet one step away in the
-   * Plan tab about what a location was rated. Built unconditionally rather than gated behind "is
+   * `scoreRows` `WindowFirstShell.jsx` builds its own `buildScoreIndex` from, so the callout
+   * can never disagree with the screen about what a location was rated. Built unconditionally rather than gated behind "is
    * anything selected" (the way `WindowFirstShell`'s own `detailScoreIndex` is) — this pane's own
    * `scoreRows` already changes only on the briefing's own beat, not per render, so there is no
    * per-keystroke cost to guard against here the way there is behind a dialog's open state.
@@ -441,9 +423,7 @@ export default function WindowFirstMapPane({
   /**
    * The briefing slot index — the callout's fallback source for a slot's own served
    * {@code displayVerdict} where the scores endpoint has no row (unrated-verdict-plan.md U2, Codex
-   * review of #1140, round 2). The SAME {@code buildSlotIndex} the location sheet is handed
-   * (`WindowFirstShell.jsx`), over the SAME {@code briefing.days}, so the callout and the sheet one
-   * step away name an unrated slot alike.
+   * review of #1140, round 2).
    */
   const slotIndex = useMemo(() => buildSlotIndex(briefing?.days), [briefing?.days]);
   /** The reason prose's region-gloss fallback (map-tab-v2-plan.md §3 P9). */
@@ -502,9 +482,8 @@ export default function WindowFirstMapPane({
   );
   /**
    * The map callout's per-location eclipse sight (L7, `docs/engineering/lunar-eclipse-plan.md`
-   * §3 L7) — the SAME `buildEclipseIndex` join the Plan tab's four-day sheet builds (`WindowFirstShell.jsx`'s
-   * `sheetEclipseIndex`), over the SAME {@code briefing.days}, so the map
-   * and the Plan tab can never disagree about one location's own moon geometry for one window.
+   * §3 L7) — the `buildEclipseIndex` join over
+   * {@code briefing.days}, so the card can never disagree with the screen about one location's own moon geometry for one window.
    */
   const eclipseIndex = useMemo(
     () => buildEclipseIndex(briefing?.days), [briefing?.days],
@@ -941,7 +920,6 @@ export default function WindowFirstMapPane({
         hotTopics={briefing?.hotTopics}
         eclipseIndex={eclipseIndex}
         reachById={reachById}
-        onOpenLocationSheet={onOpenLocationSheet}
         askPicks={askPicks}
         askSelectedRank={selectedPick}
         onSelectAskPick={selectAskPick}
@@ -1020,7 +998,6 @@ WindowFirstMapPane.propTypes = {
   /** The serialised save action for `mapTideMode` — forwarded straight through. Unread until M5. */
   saveTideMode: PropTypes.func,
   onOpenSettings: PropTypes.func,
-  onOpenLocationSheet: PropTypes.func,
   /** {@code (date) => void}: fetches one older stored day (`useForecasts.loadOlderDay`). Null offers none. */
   onLoadOlderDay: PropTypes.func,
   /** The older day being fetched now, YYYY-MM-DD, or null. */

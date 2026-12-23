@@ -241,7 +241,7 @@ export async function fetchForecast(page, date) {
 }
 
 /**
- * The briefing as this session is served it (the weather oracle for the location sheet's comfort rows).
+ * The briefing as this session is served it (the weather oracle for the place card's weather).
  *
  * @param {import('@playwright/test').Page} page a signed-in page
  * @returns {Promise<object>}

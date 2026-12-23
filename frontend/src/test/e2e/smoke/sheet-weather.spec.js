@@ -3,10 +3,10 @@ import {
 } from './fixture.js';
 
 /**
- * The map card and the location sheet print the same temperature and wind for one place and window
- * (ux-findings-plan.md F7). The panel reads the briefing slot; the sheet used to read the forecast row, which keeps its
- * nightly fetch's weather, so the two could print different figures. The responses are shaped here so that they DO
- * differ: every slot gets its own temperature and wind, and every forecast row gets another pair.
+ * The map card prints the weather of the briefing slot, never the forecast row's, which keeps its nightly fetch's weather
+ * (ux-findings-plan.md F7; the four-day sheet that once disagreed with it is gone, one-place-card-plan.md §6). The
+ * responses are shaped here so that they DO differ: every slot gets its own temperature and wind, and every forecast row
+ * gets another pair.
  */
 
 /** The served body of a GET with no conditional headers, changed by `edit`. */
@@ -23,7 +23,7 @@ async function shape(route, edit) {
 const ROW_TEMPERATURE = 7.2;
 const ROW_WIND = 4.12;
 
-test('the map card and the location sheet print the same temperature and wind', async ({ page }) => {
+test('the map card prints the briefing slot’s temperature and wind, not the forecast row’s', async ({ page }) => {
   test.setTimeout(60_000);
   await page.route(/\/api\/briefing(\?.*)?$/, (route) => shape(route, (json) => {
     let window = 0;
@@ -60,23 +60,7 @@ test('the map card and the location sheet print the same temperature and wind', 
   const [, temperature, wind] = /(-?\d+°C).*? (\d+(?:\.\d)? mph)/.exec(await facts.textContent());
   expect(temperature, 'the panel reads the slot').not.toBe(`${Math.round(ROW_TEMPERATURE)}°C`);
 
-  // The sheet for the same place and window, over the map by the region panel.
-  const name = await page.getByTestId('map-callout-head').locator('b').first().textContent();
-  await page.getByTestId('wf-win-pill').click();
-  await page.getByTestId('wf-win-more').click();
-  await page.getByTestId('wf-win-panel-row').first().click();
-  await page.getByTestId('wf-reg-panel-row').filter({ hasText: name }).first().click();
-  const sheet = page.getByTestId('location-sheet');
-  await expect(sheet).toBeVisible();
-  const open = sheet.locator('[data-testid="location-sheet-row"]', {
-    has: page.locator('[data-testid="location-sheet-row-toggle"][aria-expanded="true"]'),
-  });
-  await expect(open).toHaveCount(1);
-  const comfort = open.getByTestId('location-sheet-comfort');
-  await expect(comfort).toContainText(temperature);
-  await expect(comfort).toContainText(wind);
-  await expect(comfort).toContainText('20% rain chance');
-  await expect(comfort).not.toContainText('80% rain chance');
-  // The row's run time would date figures it did not produce, so no footer is printed over the slot's.
-  await expect(open.getByTestId('location-sheet-generated')).toHaveCount(0);
+  expect(Number.parseInt(temperature, 10), 'a slot temperature (13 + window)').toBeGreaterThanOrEqual(14);
+  expect(Number.parseFloat(wind), 'a slot wind (over 8 m/s)').toBeGreaterThan(17);
+  await expect(facts).not.toContainText(`${Math.round(ROW_TEMPERATURE)}°C`);
 });

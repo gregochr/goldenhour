@@ -66,37 +66,29 @@ test.describe('Ask PhotoCast’s sheet over the map view (tablet)', () => {
     return /Open (.+?) on the map/.exec(await card.getByTestId('wf-heat-card-button').textContent())[1];
   }
 
-  /** A typed answer on the map view, planned, then “Show in This week”. The first pick is returned. */
-  async function showInThisWeek(page) {
+  /** A typed answer on the map view, planned, then “Show on map”. The first pick is returned. */
+  async function showOnMap(page) {
     const picks = await serveAnswer(page);
     await page.getByTestId('wf-heat-card').filter({ visible: true }).first().click();
     await expect(page.locator('[data-testid="map-labels"][data-placed="true"]')).toBeAttached();
     await askBestSpot(page);
     await page.getByTestId('ask-plan-this-1').click();
     await page.getByTestId('ask-plan-open').click();
-    await expect(page.getByTestId('location-sheet')).toBeVisible();
     return picks[0];
   }
 
-  test('“Show in This week” opens the sheet on the screen', async ({ page }) => {
-    await showInThisWeek(page);
+  test('“Show on map” keeps the map open on the pick’s place, with its card', async ({ page }) => {
+    const pick = await showOnMap(page);
 
-    await expect(page.getByTestId('map-screen')).toBeHidden();
+    await expect(page.getByTestId('map-screen')).toBeVisible();
+    await expect(page.getByTestId('map-callout')).toContainText(pick.locationName);
     await expect(page.getByTestId('plan-error')).toHaveCount(0);
   });
 
-  test('the sheet’s map button then opens the map on the place', async ({ page }) => {
-    const pick = await showInThisWeek(page);
-
-    await page.getByTestId('location-sheet-map').first().click();
-
-    await expect(page.getByTestId('map-callout-head')).toContainText(pick.locationName);
-  });
-
-  test('after “Show in This week”, the next card opens the map on its own window, not the pick’s', async ({ page }) => {
-    await showInThisWeek(page);
-    await page.keyboard.press('Escape');
-    await expect(page.getByTestId('location-sheet')).toHaveCount(0);
+  test('after “Show on map”, the next card opens the map on its own window, not the pick’s', async ({ page }) => {
+    await showOnMap(page);
+    await page.getByTestId('map-screen-close').click();
+    await expect(page.getByTestId('map-screen')).toBeHidden();
 
     const card = page.getByTestId('wf-heat-card').filter({ visible: true }).first();
     const window = await cardWindow(card);

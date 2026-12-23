@@ -21,5 +21,7 @@ export const askDoorPropType = PropTypes.shape({
 export const askContentPropType = PropTypes.shape({
   askViewSpec: PropTypes.shape({ view: PropTypes.string.isRequired, label: PropTypes.string.isRequired }).isRequired,
   askPickActions: PropTypes.func.isRequired,
-  askPlanActions: PropTypes.shape({ openInPlan: PropTypes.func, setPostcode: PropTypes.func }).isRequired,
+  askPlanActions: PropTypes.shape({
+    showOnMap: PropTypes.func, canShow: PropTypes.func, setPostcode: PropTypes.func,
+  }).isRequired,
 });

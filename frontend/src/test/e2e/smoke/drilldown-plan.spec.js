@@ -2,28 +2,14 @@ import { devices } from '@playwright/test';
 import {
   test, expect, loginAndWaitForForecast, fetchForecast, fetchBriefing, installDialogDepthObserver, dialogDepth,
 } from './fixture.js';
-import { waitForDetail, servedRow, servedSlot, sheetRows, expectExpandedRow } from './sheet-helpers.js';
+import { openPlaceFromFind, servedRow, servedSlot, mapWindowKey } from './sheet-helpers.js';
 
 /**
  * Drilling into one forecast from the Plan matrix (glance-to-map-plan.md G2a): a heat card opens the MAP with that
- * window selected, and a place's location sheet is one dialog deep, reached through Find. The place is Bamburgh Beach,
- * the fixture's one rising-tide coast (its next high water is 45 minutes after the light), so the sheet's "Rising
- * tide" fact is asserted here and its absence on an inland place. Escape and the close button work.
+ * window selected, and a place reached through Find opens its card on the map view, not a dialog (one-place-card-plan.md §6).
+ * The card's figures are checked against the served rows.
  */
 test.describe('Forecast drill-down from the Plan matrix', () => {
-  /** Opens a place's location sheet through Find on the Plan tab, and returns it. */
-  async function openPlaceSheet(page, name) {
-    await expect.poll(() => page.getByTestId('wf-heat-card').count()).toBeGreaterThanOrEqual(6);
-    await page.getByTestId('window-first-search').click();
-    await page.getByTestId('plan-search-input').fill(name);
-    const detail = waitForDetail(page);
-    await page.getByTestId('plan-search-row').filter({ hasText: name }).first().click();
-    const sheet = page.getByTestId('location-sheet');
-    await expect(sheet).toBeVisible();
-    expect((await detail).status()).toBe(200);
-    return sheet;
-  }
-
   test('a heat card opens the Map on that window', async ({ page }) => {
     test.setTimeout(60_000);
     await loginAndWaitForForecast(page);
@@ -34,51 +20,33 @@ test.describe('Forecast drill-down from the Plan matrix', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
-  test('a place from Find: its location sheet shows the served rows and Escape closes it', async ({ page }) => {
-    test.setTimeout(60_000);
-    await installDialogDepthObserver(page);
-    await loginAndWaitForForecast(page);
-    const forecast = await fetchForecast(page);
-    const briefing = await fetchBriefing(page);
-    const sheet = await openPlaceSheet(page, 'Bamburgh Beach');
-    await expect(page.getByTestId('location-sheet-title')).toHaveText('Bamburgh Beach');
+  for (const name of ['Bamburgh Beach', 'Ingleborough']) {
+    test(`a place from Find opens its card on the map with the served figures, and closing returns: ${name}`, async ({ page }) => {
+      test.setTimeout(60_000);
+      await installDialogDepthObserver(page);
+      await loginAndWaitForForecast(page);
+      const forecast = await fetchForecast(page);
+      const briefing = await fetchBriefing(page);
+      await openPlaceFromFind(page, name);
 
-    const opened = (await sheetRows(sheet)).filter((row) => row.expanded);
-    expect(opened).toHaveLength(1);
-    await expectExpandedRow(sheet, opened[0].key, servedRow(forecast, 'Bamburgh Beach', opened[0].key),
-      servedSlot(briefing, 'Bamburgh Beach', opened[0].key), {
-      risingTide: true,
+      const key = await mapWindowKey(page);
+      const card = page.getByTestId('map-callout');
+      const served = servedRow(forecast, name, key);
+      await expect(card.getByTestId('map-callout-scores')).toContainText(`Red Sky${served.fierySkyPotential}`);
+      await expect(card.getByTestId('map-callout-scores')).toContainText(`Golden Hour${served.goldenHourPotential}`);
+      await expect(card.getByTestId('map-callout-weather'))
+        .toContainText(`${Math.round(servedSlot(briefing, name, key).temperatureCelsius)}°C`);
+
+      await page.getByTestId('map-screen-close').click();
+      await expect(page.getByTestId('map-screen')).toBeHidden();
+      await expect(page.getByTestId('window-first-search')).toBeFocused();
+
+      const depth = await dialogDepth(page);
+      expect(depth.maxDialogs, 'concurrent dialogs').toBeLessThanOrEqual(2);
+      expect(depth.maxModal, 'concurrent aria-modal elements').toBeLessThanOrEqual(1);
+      expect(depth.nowDialogs).toBe(0);
     });
-
-    await page.keyboard.press('Escape');
-    await expect(sheet).toHaveCount(0);
-
-    const depth = await dialogDepth(page);
-    expect(depth.maxDialogs, 'concurrent dialogs').toBeLessThanOrEqual(2);
-    expect(depth.maxModal, 'concurrent aria-modal elements').toBeLessThanOrEqual(1);
-    expect(depth.nowDialogs).toBe(0);
-  });
-
-  test('an inland place shows no rising tide; the close button works', async ({ page }) => {
-    await installDialogDepthObserver(page);
-    await loginAndWaitForForecast(page);
-    const forecast = await fetchForecast(page);
-    const briefing = await fetchBriefing(page);
-    const sheet = await openPlaceSheet(page, 'Ingleborough');
-    const opened = (await sheetRows(sheet)).filter((row) => row.expanded);
-    expect(opened).toHaveLength(1);
-    await expectExpandedRow(sheet, opened[0].key, servedRow(forecast, 'Ingleborough', opened[0].key),
-      servedSlot(briefing, 'Ingleborough', opened[0].key), {
-      risingTide: false,
-    });
-
-    await page.getByTestId('location-sheet-close').click();
-    await expect(sheet).toHaveCount(0);
-
-    const depth = await dialogDepth(page);
-    expect(depth.maxDialogs).toBeLessThanOrEqual(2);
-    expect(depth.maxModal).toBeLessThanOrEqual(1);
-  });
+  }
 
   /**
    * The heat card's control is a stretched button inside a `div` card (docs/engineering/a11y-heat-card-plan.md): the

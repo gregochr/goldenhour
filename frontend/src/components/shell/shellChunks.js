@@ -4,8 +4,8 @@ import { lazy } from 'react';
  * `WindowFirstShell`'s lazy chunks and the warmers that prefetch them. Imported by the shell and its `shell/` children only, never by a lazy
  * chunk such as `WindowFirstMapPane` (the entry chunk must not gain, or lose, a static edge by this file). Each
  * `lazy()` is declared once, here, at module scope. The `Suspense` boundaries and mount conditions are the shell's, or
- * its `shell/` children's: `ShellAsk*` for Ask's dock and sheet, `ShellFind`, `ShellAreaSheet` and
- * `ShellLocationSheet` for their dialogs' boundaries.
+ * its `shell/` children's: `ShellAsk*` for Ask's dock and sheet, `ShellFind` and
+ * `ShellAreaSheet` for their dialogs' boundaries.
  */
 
 /**
@@ -36,15 +36,6 @@ export const PlanSearch = lazy(() => import('../PlanSearch.jsx'));
 export const AreaSheet = lazy(() => import('../AreaSheet.jsx'));
 
 /**
- * The four-day location sheet, on the same terms — a dialog, mounted only while open (P8).
- *
- * <p>Lazy for the reason search is, and for one more: it pulls in {@code locationSheet.js} and the
- * slot-time index, neither of which any other surface reads. A reader who never searches for a
- * place never downloads them.
- */
-export const LocationFourDaySheet = lazy(() => import('../LocationFourDaySheet.jsx'));
-
-/**
  * Ask PhotoCast's dock and sheet, lazily (performance plan P2d). Both draw only once a reader opens
  * them, and they are what pull in the whole conversation (`AskConversation` and its cards), so a
  * reader who never asks never downloads it. The shell reads their identifiers from {@code askIds.js}
@@ -71,16 +62,14 @@ export const warmAskSheet = () => { loadAskSheet().catch(() => {}); };
  * layer during the load: it is the modal and answers Escape. It is a bare scrim, so warming still matters, to keep
  * that wait usually too short to see.
  *
- * <p>Warming narrows the window on the routes that stack one layer over another: a spot row on the area sheet, a
- * map callout's {@code Four days here ›} and the masthead's ⌕ are each reachable only after the reader has already
- * read the layer they come from, so a warm started earlier has that reading time to finish. Opening Find does not
- * itself call this (opening the map view, a Your places row and Ask's open-in-plan do). It is idempotent (the module
+ * <p>Warming narrows the window on the routes that stack one layer over another: the masthead's ⌕ is reachable only
+ * after the reader has already read the layer they come from, so a warm started earlier has that reading time to
+ * finish. Opening Find does not itself call this (opening the map view and a Your places area chip do). It is idempotent (the module
  * registry dedupes), it is fire-and-forget, and a failure is the same failure the real import would have had.
  */
 export function warmStackedChunks() {
   // Only the lazy ones. `WindowSpotSheet` is a static import and is already in the entry graph, which is why it
   // never shows the gap.
-  import('../LocationFourDaySheet.jsx').catch(() => {});
   import('../PlanSearch.jsx').catch(() => {});
   import('../AreaSheet.jsx').catch(() => {});
 }

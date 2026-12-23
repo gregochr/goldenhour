@@ -9,7 +9,6 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { baseTimeFor, windowTime, withBaseTimes } from '../utils/baseLight.js';
 import { buildWindowCards } from '../utils/windowFirstCards.js';
 import { buildHeatStripCards } from '../utils/windowFirstStrip.js';
-import { buildLocationSheet, buildSlotIndex } from '../utils/locationSheet.js';
 import { buildPlanConflict } from '../utils/planConflicts.js';
 import { buildSearchGroups } from '../utils/planSearch.js';
 import { buildWatchedLanes } from '../utils/watchedDates.js';
@@ -88,26 +87,6 @@ describe('the plan-conflict line', () => {
   it('names the window with no time, and no "undefined", while the light loads', () => {
     const { announce, text } = line({ light: undefined, pending: true });
     expect(`${announce} ${text}`).not.toMatch(/\d\d:\d\d|undefined/);
-  });
-});
-
-describe('the location sheet\'s own time', () => {
-  const windows = () => buildHeatStripCards(EVENTS, [cardFor(SETTLED)], new Set(), daysOf(), TODAY);
-
-  it('is the place\'s own slot time where the base\'s differs', () => {
-    const sheet = buildLocationSheet({ id: 2, name: 'Thrunton Wood' }, windows(), {
-      slotIndex: buildSlotIndex(daysOf()), todayStr: TODAY,
-    });
-    expect(windows()[0].time).toBe('08:28');
-    expect(sheet.rows[0].time).toBe('08:33');
-  });
-
-  it('is empty, never the base\'s, for a window with no instant at all', () => {
-    const [cell] = windows();
-    const sheet = buildLocationSheet({ id: 2, name: 'Thrunton Wood' }, [{ ...cell, eventIso: null }], {
-      todayStr: TODAY,
-    });
-    expect(sheet.rows[0].time).toBe('');
   });
 });
 
@@ -202,26 +181,16 @@ describe('everything that repeats the card', () => {
     expect(lanes[0].plan.event).toBe('sunrise 08:28');
   });
 
-  it('the location sheet keeps the place\'s own time, and the served one as its last resort', () => {
-    const windows = strip(SETTLED);
-    const own = buildLocationSheet({ id: 2, name: 'Thrunton Wood' }, windows, {
-      slotIndex: null, scoreIndex: null, todayStr: TODAY,
-    });
-    // No slot or score index: the last resort is the served instant, never the base's 08:28.
-    expect(own.rows[0].time).toBe('08:18');
-  });
 });
 
 describe('away cells of the strip', () => {
   const awayDays = daysOf();
   const cells = buildHeatStripCards(EVENTS, [], new Set([TODAY]), awayDays, TODAY);
 
-  it('takes the base\'s time, and keeps the served instant for the sheet', () => {
+  it('takes the base\'s time, and keeps the served instant beside it', () => {
     const [cell] = withBaseTimes(cells, SETTLED);
     expect(cell.time).toBe('08:28');
     expect(cell.awayEventIso).toBe(SERVED_ISO);
-    expect(buildLocationSheet({ id: 2, name: 'Thrunton Wood' }, [cell], { todayStr: TODAY }).rows[0].time)
-      .toBe('08:18');
   });
 
   it('is blank while loading and keeps its served time with no base', () => {

@@ -104,12 +104,6 @@ describe('the hourly table', () => {
   it('caps the sheet\'s table width so its columns read as one row', () => {
     expect(declared(ruleBody('.wf-hourly-days .wf-hourly'), 'max-width')).toBe('28rem');
   });
-
-  it('gives the sheet\'s one scroller a visible focus style when it is focusable', () => {
-    const body = ruleBody('.wf-loc-rows[tabindex]:focus-visible');
-    expect(declared(body, 'outline')).toContain('2px solid');
-    expect(declared(body, 'outline-offset')).toBe('-2px');
-  });
 });
 
 describe('the phone rules for the sheet\'s table', () => {

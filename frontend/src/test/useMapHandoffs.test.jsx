@@ -26,9 +26,6 @@ const PLAN_DOOR = {
   locationName: 'Bamburgh', limitMinutes: 90, minRating: 4, region: 'Northumberland', targetType: 'SUNSET',
   date: '2026-08-15',
 };
-const SPOT = {
-  name: 'Bamburgh', id: 7, regionName: 'Northumberland', date: '2026-08-14', inPlan: true, targetType: 'SUNSET',
-};
 const PICK = { kind: 'location', id: 7, name: 'Bamburgh' };
 const LOCATION_TRIGGER = { kind: 'location', locationName: 'Bamburgh', date: '2026-08-15', eventType: 'SUNSET' };
 const OUTLIERS = new Set(['Bamburgh|2026-08-15|SUNSET']);
@@ -56,10 +53,6 @@ describe('useMapHandoffs', () => {
   describe('the channels at rest', () => {
     it('starts the map handoff empty', () => {
       expect(render().result.current.mapTabHandoff).toBe(null);
-    });
-
-    it('starts the sheet request empty', () => {
-      expect(render().result.current.locationSheetHandoff).toBe(null);
     });
 
     it('starts Find\'s pick empty', () => {
@@ -173,27 +166,14 @@ describe('useMapHandoffs', () => {
       expect(mockDoor.doorFromTrigger).toHaveBeenCalledTimes(0);
     });
 
-    it('does not touch the sheet request', () => {
+
+    it('⚠️ a windowless place door moves no date and keeps the map on the window it holds', () => {
       const view = render();
-      call(view, 'openMapTabFromPlan', PLAN_DOOR);
+      // The door `doorFromRequest` builds for a location focus with no window.
+      call(view, 'openMapTabFromPlan', { source: 'plan', locationName: 'Bamburgh', keepWindow: true });
 
-      expect(view.result.current.locationSheetHandoff).toBe(null);
-    });
-  });
-
-  describe('openLocationSheet', () => {
-    it('hands the shell the spot with the first nonce', () => {
-      const view = render();
-      call(view, 'openLocationSheet', SPOT);
-
-      expect(view.result.current.locationSheetHandoff).toEqual({ ...SPOT, nonce: 0 });
-    });
-
-    it('does not touch the map handoff', () => {
-      const view = render();
-      call(view, 'openLocationSheet', SPOT);
-
-      expect(view.result.current.mapTabHandoff).toBe(null);
+      expect(SELECT_DATE).not.toHaveBeenCalled();
+      expect(view.result.current.mapTabHandoff).toMatchObject({ locationName: 'Bamburgh', keepWindow: true });
     });
   });
 
@@ -228,7 +208,7 @@ describe('useMapHandoffs', () => {
     });
   });
 
-  describe('the nonce the three channels share', () => {
+  describe('the nonce the two channels share', () => {
     it('numbers two doors in a row 0 and 1', () => {
       const view = render();
       call(view, 'openMapTabFromPlan', PLAN_DOOR);
@@ -241,13 +221,11 @@ describe('useMapHandoffs', () => {
     const DOOR = (view) => call(view, 'openMapTabFromPlan', PLAN_DOOR);
     const IN_PLACE = (view) => call(view, 'openMapTabFromPlan', { ...PLAN_DOOR, inPlace: true });
     const PICK_IT = (view) => call(view, 'openFindOnMap', PICK);
-    const SHEET = (view) => call(view, 'openLocationSheet', SPOT);
 
     it.each([
       ['a pick after a door', [DOOR], PICK_IT, (r) => r.mapFindPick.nonce, 1],
       ['a pick after an in-place door', [IN_PLACE], PICK_IT, (r) => r.mapFindPick.nonce, 1],
-      ['a sheet request after a pick', [DOOR, PICK_IT], SHEET, (r) => r.locationSheetHandoff.nonce, 2],
-      ['an in-place door after a sheet request', [SHEET], IN_PLACE, (r) => r.mapTabHandoff.nonce, 1],
+      ['a door after a pick', [DOOR, PICK_IT], DOOR, (r) => r.mapTabHandoff.nonce, 2],
     ])('numbers %s from the one counter', (_name, before, last, read, expected) => {
       const view = render();
       before.forEach((step) => step(view));
@@ -268,7 +246,7 @@ describe('useMapHandoffs', () => {
     it('leaves an earlier channel\'s nonce as it was', () => {
       const view = render();
       call(view, 'openFindOnMap', PICK);
-      call(view, 'openLocationSheet', SPOT);
+      call(view, 'openMapTabFromPlan', PLAN_DOOR);
 
       expect(view.result.current.mapFindPick.nonce).toBe(0);
     });
@@ -281,14 +259,6 @@ describe('useMapHandoffs', () => {
       view.rerender(defaults());
 
       expect(view.result.current.openMapTabFromPlan).not.toBe(before);
-    });
-
-    it('re-creates openLocationSheet on every render', () => {
-      const view = render();
-      const before = view.result.current.openLocationSheet;
-      view.rerender(defaults());
-
-      expect(view.result.current.openLocationSheet).not.toBe(before);
     });
 
     it('re-creates openFindOnMap on every render', () => {

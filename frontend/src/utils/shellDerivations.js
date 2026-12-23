@@ -5,7 +5,7 @@
  * each `useMemo` and its dependency array; only the body is a call into here, so memoisation and identity are exactly
  * what they were.
  */
-import { originAction } from './planOrigin.js';
+import { findPickLocation } from './mapDoorPlans.js';
 import { windowTopics } from './windowFirstTopics.js';
 
 /** The matrix's Ask highlight when there is none to show: one shared, empty map, so nothing re-renders for it. */
@@ -36,17 +36,17 @@ export function comingUpEntryIdsOf(status, events) {
 }
 
 /**
- * The roster location a sheet's spot names: by id first, then by name; null with no spot or no roster.
+ * The roster location the map can show for a place (id first, name second): enabled and with coordinates. Null when
+ * there is none, so the control that would open it is withheld rather than dead.
  *
- * @param {?{id: *, name: string}} sheetSpot
- * @param {*} locations the enabled roster
+ * @param {{id: *, name: string}} place
+ * @param {*} locations the roster
  * @returns {?object}
  */
-export function sheetLocationOf(sheetSpot, locations) {
-  if (!sheetSpot || !Array.isArray(locations)) return null;
-  return locations.find((l) => (sheetSpot.id != null && l?.id === sheetSpot.id))
-    || locations.find((l) => l?.name === sheetSpot.name)
-    || null;
+export function mappablePlaceOf(place, locations) {
+  if (!place || !Array.isArray(locations)) return null;
+  const loc = findPickLocation(place, locations);
+  return loc && loc.enabled !== false ? loc : null;
 }
 
 /**
@@ -70,30 +70,6 @@ export function askHighlightOf({
   if (!askAvailable || operationsShown || mapOpen || askSheetShown || askActiveRank == null) return NO_HIGHLIGHT;
   const card = pickCards.find((c) => c.rank === askActiveRank);
   return card && !card.night ? new Map([[card.windowKey, card.rank]]) : NO_HIGHLIGHT;
-}
-
-/**
- * What the location sheet's "Plan from here" offer says: the sheet's own words naming the region, never the search
- * dropdown's (that box's subject is a region; this dialog's is a place). Precedence, not subsumption: a region can be
- * off, baseless and current at once, and this order is the one `originAction` documents. Carries the RECORD, not an
- * origin descriptor.
- *
- * @param {?{regionName?: string}} sheetSpot
- * @param {?Array<object>} regions the region roster
- * @param {?{id?: *}} origin the plan's origin
- * @returns {?{name: string, reason: ?string, region: ?object}}
- */
-export function sheetPlanFromOf(sheetSpot, regions, origin) {
-  const name = sheetSpot?.regionName || null;
-  if (!name) return null;
-  const record = (regions || []).find((r) => r?.name === name) || null;
-  if (!record) return null;
-  const { can, off, based, current } = originAction(record, origin?.id ?? null);
-  let reason = null;
-  if (off) reason = `${name} is switched off`;
-  else if (!based) reason = `${name} has no base town to plan from`;
-  else if (current) reason = `Already planning from ${name}`;
-  return { name, reason, region: can ? record : null };
 }
 
 /**

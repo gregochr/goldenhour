@@ -26,6 +26,7 @@ export function inPlaceMapHandoff(door) {
     // The aurora banner pressed on the Map tab itself (overlay convergence C4) names a NIGHT:
     // `MapView` follows its row, and still writes no lens, scope or camera.
     ...(door.night ? { night: door.night } : {}),
+    ...(door.keepWindow ? { keepWindow: true } : {}),
   };
 }
 
@@ -42,6 +43,8 @@ export function optionalHandoffFields(door) {
   return {
     // A window door's camera: home and the best place together. ABSENT unless the door asked.
     ...(door.frame ? { frame: door.frame } : {}),
+    // A place door with no window of its own: the map keeps the window it is on. ABSENT unless the door asked.
+    ...(door.keepWindow ? { keepWindow: true } : {}),
     // The overlay-convergence fields (C1, C4). ABSENT, not null, when the door carries none, so a
     // plain door's payload is exactly what it was and `MapView` reads absence as "not asked".
     ...(door.night ? { night: door.night } : {}),
