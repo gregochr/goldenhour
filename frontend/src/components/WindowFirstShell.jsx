@@ -28,7 +28,7 @@ import ThisWeekBar from './shell/ThisWeekBar.jsx';
 import {
   ASK_FIELD_WIDTH, ASK_VIEW,
 } from '../utils/shellTables.js';
-import { askHighlightOf, mapFindWindowsOf } from '../utils/shellDerivations.js';
+import { askHighlightOf } from '../utils/shellDerivations.js';
 import { warmSettingsModal } from '../utils/settingsModalChunk.js';
 import { useAsk } from '../context/AskContext.jsx';
 import { useGuide } from '../context/GuideContext.jsx';
@@ -62,10 +62,12 @@ import useAppInertWhile from '../hooks/useAppInertWhile.js';
 import {
   askDockEntryFor, askEntryFor, askEntryKindFor, isAskDocked, isAskUpsellOpen,
 } from '../utils/askEntry.js';
-import { isFindKey, isTypingTarget } from '../utils/findKey.js';
 import useAskSurface from '../hooks/useAskSurface.js';
 import { AskPlaceSlotContext } from '../context/AskPlaceSlotContext.jsx';
 import useAreaFind from '../hooks/useAreaFind.js';
+import useFindKeys from '../hooks/useFindKeys.js';
+import useFindPicks from '../hooks/useFindPicks.js';
+import useFindState from '../hooks/useFindState.js';
 import { useFavourites } from '../context/FavouritesContext.jsx';
 import YourPlacesRow from './YourPlacesRow.jsx';
 import { weekBestOf } from '../utils/weekBest.js';
@@ -261,7 +263,7 @@ export default function WindowFirstShell({
    * on the first region beyond the planning area (the link P2 deferred to here). {@code null} is
    * closed; a string — possibly empty — is open.
    */
-  const [searchSeed, setSearchSeed] = useState(null);
+  const [searchSeed, setSearchSeed] = useFindState();
   /**
    * The area whose sheet is open (a directory entry), or null (find-and-favourites-plan.md F2). Reached only from an
    * Areas row in Find on Plan or Coming up; the place sheet may stack over it, so it is never more than two deep
@@ -1135,130 +1137,20 @@ export default function WindowFirstShell({
       ...(topicType ? { topicType: String(topicType).toUpperCase() } : {}),
     });
   };
-  /**
-   * Find — the masthead's labelled button, ⌘K / Ctrl K, and what a pick does on the screen and on the map view
-   * (find-and-favourites-plan.md F1).
-   *
-   * <h2>Where it is offered</h2>
-   * <p>The screen and the map view: each gives a pick its own meaning (the table in the plan), and a pick that
-   * needs the screen closes the layers first, the way {@code askOpenInPlan} does (decision D6). Operations has none,
-   * and Find is not offered there (the masthead is hidden under it).
-   *
-   * <h2>The guards</h2>
-   * <p>The button refuses while a sheet layer (the Map's spot list, the next-days sheet or the area sheet) or the
-   * guide's modal is up (the two-deep rule: Find is never a third layer). The key is NOT a copy of {@code /}: it takes the
-   * button's guard, any dialog this shell does not own ({@code foreignDialogOpen}, which covers settings and
-   * Ask's sheet), and a field the reader is typing in, and it does NOT read {@code askKeyRefused}, which
-   * would take ⌘K from a LITE reader, from a dead Ask backend, from a window narrower than 1024px and from
-   * a reader with a sheet open. A second press while Find is open closes it, ahead of every
-   * refusal (the focus is in Find's own field by then). {@code preventDefault} only when the key acts, so
-   * a refused ⌘K still reaches the browser. The listener is mounted at every width and for every role.
-   */
+  /** Find is not offered on Operations, where the masthead is hidden under it. */
   const findOffered = !operationsShown;
-  // The Find button the reader came through: the view's own while it is open (the masthead's is inert behind it).
-  const findNode = () => shellRef.current?.querySelector(
-    mapOpen ? '[data-testid="map-screen-find"]' : '[data-testid="window-first-search"]',
-  ) ?? null;
-  const openFind = () => {
-    if (!findOffered || stackedOverLayer || guideModal) return;
-    setLensPopover(null);
-    setSearchSeed('');
-  };
-  useEffect(() => {
-    const onKeyDown = (event) => {
-      if (!isFindKey(event)) return;
-      // Held keys repeat: a long press must not open Find and close it again, or reopen it on a held chord.
-      if (event.repeat) return;
-      if (searchSeed != null) {
-        // The guide's modal stacked over Find owns the key: closing the dialog under it would strand the guide.
-        if (guideModal) return;
-        event.preventDefault();
-        setSearchSeed(null);
-        return;
-      }
-      if (!findOffered || stackedOverLayer || guideModal) return;
-      if (foreignDialogOpen(shellRef.current)) return;
-      if (isTypingTarget(event.target)) return;
-      event.preventDefault();
-      setSearchSeed('');
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [searchSeed, findOffered, stackedOverLayer, guideModal]);
-  // The Map pane closes its own menus while Find is up: the Filters and Regions popovers and the phone's peek
-  // sections are not dialogs, so Find's modal does not take them down, and one left open would sit under the
-  // callout a pick is about to open.
-  useEffect(() => { onFindOpenChange?.(searchSeed != null); }, [searchSeed, onFindOpenChange]);
-  // Focus, when Find closes with nobody holding it: a ⌘K open has no focused trigger (and Safari and Firefox on
-  // macOS do not focus a button on a click), so `Modal`'s own restore has nowhere to go. It goes back to the Find
-  // button, unless a pick left a dialog standing, which holds focus itself.
-  const findWasOpen = useRef(false);
-  useEffect(() => {
-    const was = findWasOpen.current;
-    findWasOpen.current = searchSeed != null;
-    if (!was || searchSeed != null) return;
-    if (sheetSpot != null || sheetKey != null || areaSheet != null) return;
-    const focused = document.activeElement;
-    if (focused && focused !== document.body && focused !== document.documentElement) return;
-    findNode()?.focus({ preventScroll: true });
-    // Closed-over `findNode` reads the ref only; the open flag is the trigger.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchSeed]);
-  /** The windows Find offers on the Map: only those the map's own window control can reach. */
-  const mapFindWindows = useMemo(
-    () => mapFindWindowsOf(heatStripCards, forecastDates),
-    [heatStripCards, forecastDates],
-  );
-  /** A Find pick on the map view: a press on the map, so it overtakes a waiting Ask pick, then goes to the pane. */
-  const findOnMap = (pick) => {
-    overtake();
-    onFindOnMap?.(pick);
-  };
-  /**
-   * A place picked in Find, by context. The screen: the next-days sheet, as ever. The map view: fly there and open
-   * its callout, through the Map pane's own channel.
-   */
-  const pickFindLocation = (spot) => {
-    if (mapOpen) {
-      findOnMap({ kind: 'location', id: spot.id ?? null, name: spot.name });
-      return;
-    }
-    sheetFromFindRef.current = true;
-    openSheetLayer({ spot });
-  };
-  /**
-   * A window picked in Find (G2a): the Map with that window selected, from any tab. On the Map it is selected in place;
-   * from the screen it goes through the Map door and records the arrival, so Back returns to the tab it left.
-   */
-  const pickFindWindow = (key) => {
-    openWindowOnMap(key);
-  };
-  /**
-   * A region picked in Find. The screen plans from it (the origin moves, as ever); the Map only pans and
-   * frames it, and never calls {@code setOrigin}, because an origin move reaches the rings and every drive time.
-   */
-  const pickFindRegion = (region) => {
-    if (mapOpen) {
-      findOnMap({ kind: 'region', name: region.name });
-      return;
-    }
-    openSheetLayer(null);
-    setOrigin?.(region);
-  };
-  /**
-   * An area picked in Find. The screen: its sheet. The map view: fly
-   * to it and apply the named-spot lens, through the Map pane's own channel; the pick carries member ids, and the map
-   * resolves them to names against its own roster.
-   */
-  const pickFindArea = (area) => {
-    if (mapOpen) {
-      findOnMap({ kind: 'area', id: area.id, name: area.name, ids: area.locationIds });
-      return;
-    }
-    areaFromFindRef.current = true;
-    openSheetLayer(null);
-    setAreaSheet(area);
-  };
+  // The key, the report to the map and focus after closing: `useFindKeys` (its three effects stay in this slot).
+  const openFind = useFindKeys({
+    searchSeed, setSearchSeed, findOffered, stackedOverLayer, guideModal, setLensPopover, shellRef, mapOpen,
+    onFindOpenChange, sheetSpot, sheetKey, areaSheet,
+  });
+  // What a pick in Find does, on the screen and over the map view.
+  const {
+    mapFindWindows, pickFindLocation, pickFindWindow, pickFindRegion, pickFindArea,
+  } = useFindPicks({
+    heatStripCards, forecastDates, mapOpen, overtake, onFindOnMap, sheetFromFindRef, areaFromFindRef, openSheetLayer,
+    openWindowOnMap, setOrigin, setAreaSheet,
+  });
   /**
    * A Your places chip with a window to open (D15): the map view on that window, focused on the place, or on the
    * area's spots as the named-spot lens (the same lens the area sheet's foot uses).

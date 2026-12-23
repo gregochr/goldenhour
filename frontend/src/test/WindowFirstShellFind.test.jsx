@@ -1174,3 +1174,69 @@ describe('Find rates a place while it is the only thing open (location-sheet ind
     expect(row).toHaveTextContent('4★Tonight Sunset');
   });
 });
+
+describe('Find on the map view: its windows and its focus (pinned before W11a)', () => {
+  const onTheMap = async (props = {}) => {
+    const ctx = findCtx();
+    const view = mount({ ctx, props: { mapPane: MAP_PANE, onFindOnMap: vi.fn(), ...props } });
+    await ready();
+    openMapView();
+    await settle();
+    return { ...view, ctx };
+  };
+  const tonight = () => screen.queryAllByRole('option', { name: /Tonight/ });
+
+  it('offers a window as soon as the map\'s dates reach it', async () => {
+    const { rerenderShell } = await onTheMap({ forecastDates: ['2026-12-25'] });
+    fireEvent.click(findButton());
+    await screen.findByTestId('plan-search-panel');
+    expect(tonight()).toHaveLength(0);
+
+    rerenderShell({ forecastDates: [TODAY] });
+
+    expect(tonight().length).toBeGreaterThan(0);
+  });
+
+  it('drops a window as soon as a refresh takes its card away', async () => {
+    const { rerenderShell, ctx } = await onTheMap({ forecastDates: [TODAY] });
+    fireEvent.click(findButton());
+    await screen.findByTestId('plan-search-panel');
+    expect(tonight().length).toBeGreaterThan(0);
+
+    briefingContext.useWindowFirstBriefing.mockReturnValue(shellCtx({ ...ctx, heatStripCards: [] }));
+    rerenderShell({});
+
+    expect(tonight()).toHaveLength(0);
+  });
+
+  it('⚠️ a ⌘K open over the map returns focus to the view\'s own Find button, without scrolling', async () => {
+    await onTheMap();
+    act(() => { document.activeElement.blur(); });
+    await expectActs();
+    const button = screen.getByTestId('map-screen-find');
+    const focus = vi.spyOn(button, 'focus');
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+
+    await waitFor(() => expect(find()).toBeNull());
+    expect(document.activeElement).toBe(button);
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+  });
+});
+
+describe('a place picked while its sheet is still on the way (pinned before W11a)', () => {
+  it('leaves focus alone: the sheet on the way is not handed back to the Find button', async () => {
+    held.place = true;
+    mount();
+    await ready();
+    await expectActs();
+    await type('whitby');
+    const focus = vi.spyOn(findButton(), 'focus');
+
+    fireEvent.click(screen.getByRole('option', { name: /Whitby/ }));
+    await settle();
+
+    expect(screen.getByTestId('location-sheet-fallback')).toBeInTheDocument();
+    expect(focus).not.toHaveBeenCalled();
+  });
+});
