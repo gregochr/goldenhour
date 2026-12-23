@@ -1,5 +1,7 @@
 package com.gregochr.goldenhour.service;
 
+import com.gregochr.goldenhour.entity.TargetType;
+import com.gregochr.goldenhour.model.TideDerivation;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -458,6 +460,47 @@ class TideServiceTest {
                 tideService.deriveDualWindowTideData(1L, LocalDateTime.now(), 30L, 90L);
 
         assertThat(result).isEmpty();
+    }
+
+    @Test
+    @DisplayName("deriveDualWindowTideData() carries the bracketing midpoint offset from the same read")
+    void deriveDualWindowTideData_carriesMidpointOffset() {
+        LocalDateTime event = LocalDateTime.of(2026, 2, 24, 7, 0);
+        when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+                eq(1L), eq(event.minusDays(2)), eq(event.plusDays(2)))).thenReturn(List.of(
+                extreme(LocalDateTime.of(2026, 2, 24, 3, 0), TideExtremeType.HIGH, 1.9),
+                extreme(LocalDateTime.of(2026, 2, 24, 9, 0), TideExtremeType.LOW, -0.4)));
+
+        TideService.DualWindowTideData data =
+                tideService.deriveDualWindowTideData(1L, event, 30L, 90L).orElseThrow();
+
+        // The midpoint of 03:00 and 09:00 is 06:00, one hour before the event.
+        assertThat(data.midpointOffsetMinutes()).isEqualTo(-60L);
+    }
+
+    @Test
+    @DisplayName("a MID want that is not aligned gets a tide match from the one extremes read")
+    void midTideMatch_needsNoSecondRead() {
+        LocalDateTime event = LocalDateTime.of(2026, 2, 24, 8, 0);
+        when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+                eq(1L), eq(event.minusDays(2)), eq(event.plusDays(2)))).thenReturn(List.of(
+                extreme(LocalDateTime.of(2026, 2, 24, 3, 0), TideExtremeType.HIGH, 1.9),
+                extreme(LocalDateTime.of(2026, 2, 24, 9, 0), TideExtremeType.LOW, -0.4)));
+        SolarService solarService = mock(SolarService.class);
+        when(solarService.goldenBlueWindow(55.0, -1.6, event.toLocalDate(), true)).thenReturn(
+                new SolarService.SolarWindow(event.minusMinutes(30), event, event, event.plusMinutes(30)));
+        TideFactDeriver deriver = new TideFactDeriver(tideService,
+                mock(LunarPhaseService.class), solarService);
+
+        TideDerivation d = deriver.derive(1L, event, Set.of(TideType.MID), 55.0, -1.6,
+                TargetType.SUNRISE).orElseThrow();
+
+        // The midpoint 06:00 is 120 minutes away: outside the 30-minute window, so not aligned.
+        assertThat(d.tideAligned()).isFalse();
+        assertThat(d.tideMatch()).isEqualTo(52);
+        verify(tideExtremeRepository).findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+                eq(1L), eq(event.minusDays(2)), eq(event.plusDays(2)));
+        verifyNoMoreInteractions(tideExtremeRepository);
     }
 
     // -------------------------------------------------------------------------

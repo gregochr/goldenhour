@@ -47,7 +47,7 @@ class WindowTideFactsWireContractTest extends AbstractControllerTest {
     void getBriefing_pinsTideFactsWireShape() throws Exception {
         LocationTideFact full = new LocationTideFact(7L, "Bamburgh", "HIGH", true, 0.61, true,
                 "HW 06:12 · 25m after sunrise", 0.83, "RISING", "4.9 m", "wants higher",
-                "Tide suits this spot");
+                "Tide suits this spot", 87);
         LocationTideFact sparse = new LocationTideFact(null, "Whitby", "LOW", false, null, null,
                 null, null, null, null, null, null);
         BriefingEventSummary withFacts = new BriefingEventSummary(TargetType.SUNRISE, List.of(),
@@ -77,6 +77,7 @@ class WindowTideFactsWireContractTest extends AbstractControllerTest {
                 .andExpect(jsonPath(facts + "[0].tideHeight").value("4.9 m"))
                 .andExpect(jsonPath(facts + "[0].tideShortfall").value("wants higher"))
                 .andExpect(jsonPath(facts + "[0].tideFitPhrase").value("Tide suits this spot"))
+                .andExpect(jsonPath(facts + "[0].tideMatch").value(87))
                 .andExpect(jsonPath(facts + "[1].locationName").value("Whitby"))
                 .andExpect(jsonPath(facts + "[1].tideAligned").value(false))
                 .andExpect(jsonPath(facts + "[1].locationId").doesNotExist())
@@ -88,6 +89,7 @@ class WindowTideFactsWireContractTest extends AbstractControllerTest {
                 .andExpect(jsonPath(facts + "[1].tideHeight").doesNotExist())
                 .andExpect(jsonPath(facts + "[1].tideShortfall").doesNotExist())
                 .andExpect(jsonPath(facts + "[1].tideFitPhrase").doesNotExist())
+                .andExpect(jsonPath(facts + "[1].tideMatch").doesNotExist())
                 .andExpect(jsonPath("$.days[0].eventSummaries[1].window").exists())
                 .andExpect(jsonPath("$.days[0].eventSummaries[1].window.tideFacts")
                         .doesNotExist());
@@ -127,7 +129,7 @@ class WindowTideFactsWireContractTest extends AbstractControllerTest {
                     "tideFitPhrase", "tideDirection", "tideHeight", "tideShortfall",
                     "tideAlignmentQuality", "heightAboveP95", "heightAboveSpringThreshold",
                     "lunarTideType", "lunarPhase", "moonAtPerigee", "nearestHighTideTime",
-                    "nearestHighTideHeight", "nearestSolarOffsetMinutes",
+                    "nearestHighTideHeight", "nearestSolarOffsetMinutes", "tideMatch",
                     "nearestSolarOffsetPhrase", "nearestExtremeKind")) {
                 result.andExpect(jsonPath(slotPath + "." + key).doesNotExist());
             }
@@ -137,7 +139,7 @@ class WindowTideFactsWireContractTest extends AbstractControllerTest {
     private void stubFullFact() {
         LocationTideFact full = new LocationTideFact(7L, "Bamburgh", "HIGH", true, 0.61, true,
                 "HW 06:12 · 25m after sunrise", 0.83, "RISING", "4.9 m", "wants higher",
-                "Tide suits this spot");
+                "Tide suits this spot", 87);
         BriefingEventSummary summary = new BriefingEventSummary(TargetType.SUNRISE, List.of(), List.of(), null,
                 window(List.of(full)));
         when(briefingService.getCachedBriefingForApi()).thenReturn(new DailyBriefingResponse(
@@ -159,7 +161,8 @@ class WindowTideFactsWireContractTest extends AbstractControllerTest {
                 .andExpect(jsonPath(fact + ".tideDirection").value("RISING"))
                 .andExpect(jsonPath(fact + ".tideOnTheLight").doesNotExist())
                 .andExpect(jsonPath(fact + ".nearestSolarOffsetPhrase").doesNotExist())
-                .andExpect(jsonPath(fact + ".tideAligned").doesNotExist());
+                .andExpect(jsonPath(fact + ".tideAligned").doesNotExist())
+                .andExpect(jsonPath(fact + ".tideMatch").doesNotExist());
     }
 
     @Test
@@ -172,6 +175,7 @@ class WindowTideFactsWireContractTest extends AbstractControllerTest {
         mockMvc.perform(get("/api/briefing"))
                 .andExpect(jsonPath(fact + ".tideOnTheLight").value(true))
                 .andExpect(jsonPath(fact + ".nearestSolarOffsetPhrase").value("HW 06:12 · 25m after sunrise"))
-                .andExpect(jsonPath(fact + ".tideAligned").value(true));
+                .andExpect(jsonPath(fact + ".tideAligned").value(true))
+                .andExpect(jsonPath(fact + ".tideMatch").value(87));
     }
 }
