@@ -2547,3 +2547,84 @@ describe('UserSettingsModal — an open delete region outlives a drive-time refr
     expectRegionAsLeft();
   });
 });
+
+describe('UserSettingsModal — what a radius save does with the home it gets back', () => {
+  const MEASURED = { ...HOMED, driveTimesCalculatedAt: '2026-04-01T10:00:00Z' };
+
+  const commitRadius = async (settings, answer) => {
+    getSettings.mockReset().mockResolvedValue(settings);
+    saveHome.mockReset().mockResolvedValue(answer);
+    renderModal();
+    const slider = await screen.findByTestId('settings-radius-slider');
+    fireEvent.change(slider, { target: { value: '30' } });
+    await land(() => fireEvent.mouseUp(slider));
+    return slider;
+  };
+
+  it('sends nothing for a home with a postcode but no coordinates', async () => {
+    await commitRadius({ ...HOMED, homeLatitude: null }, HOMED);
+
+    expect(saveHome).not.toHaveBeenCalled();
+    expect(screen.getByTestId('settings-radius-status')).toHaveTextContent('');
+  });
+
+  it('keeps the place name when the answer carries none', async () => {
+    const { homePlaceName, ...unnamed } = { ...HOMED, homePlaceName: 'Edinburgh' };
+    await commitRadius({ ...unnamed, homePlaceName }, { ...unnamed, localRadiusMiles: 30 });
+
+    expect(saveHome).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('settings-home-current')).toHaveTextContent('Edinburgh');
+  });
+
+  it('keeps the drive times, and leaves Refresh off, when the answer still carries their stamp', async () => {
+    await commitRadius(MEASURED, { ...MEASURED, localRadiusMiles: 30 });
+
+    expect(saveHome).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('settings-drive-calc-time')).toBeInTheDocument();
+    expect(screen.getByTestId('settings-refresh-drive-btn')).toBeDisabled();
+  });
+});
+
+describe('UserSettingsModal — the radius of a Pro reader with no home', () => {
+  it('is disabled, and says to set a postcode first', async () => {
+    getSettings.mockReset().mockResolvedValue({ ...PRO_SETTINGS, homePostcode: null });
+    renderModal();
+
+    const slider = await screen.findByTestId('settings-radius-slider');
+
+    expect(slider).toBeDisabled();
+    expect(screen.getByText('Set a home postcode first — the radius is measured from it.')).toBeInTheDocument();
+  });
+});
+
+describe('UserSettingsModal — what a refused refresh says', () => {
+  it.each([
+    [400, undefined, 'Set a home location first.'],
+    [429, undefined, 'Drive times were refreshed recently. Please wait before trying again.'],
+  ])('on a %s shows its own sentence', async (status, data, sentence) => {
+    getSettings.mockReset().mockResolvedValue({ ...PRO_SETTINGS, driveTimesCalculatedAt: null });
+    refreshDriveTimes.mockReset().mockRejectedValue({ response: { status, data } });
+    renderModal();
+
+    fireEvent.click(await screen.findByTestId('settings-refresh-drive-btn'));
+
+    expect(await screen.findByTestId('settings-refresh-error')).toHaveTextContent(sentence);
+  });
+});
+
+describe('UserSettingsModal — the "last calculated" label moves on while the dialog is open', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('counts the minutes without being reopened', async () => {
+    vi.useFakeTimers({ now: Date.parse('2026-04-01T10:00:10Z') });
+    getSettings.mockReset().mockResolvedValue({ ...PRO_SETTINGS, driveTimesCalculatedAt: '2026-04-01T10:00:00Z' });
+    renderModal();
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    const line = screen.getByTestId('settings-drive-calc-time');
+    expect(line).toHaveTextContent('Last calculated: Just now');
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(5 * 60_000); });
+
+    expect(line).toHaveTextContent('Last calculated: 5 min ago');
+  });
+});
