@@ -1,11 +1,11 @@
 import { useCallback, useState } from 'react';
 
 /**
- * The state of `WindowFirstShell`'s sheet layers — the Map's spot list and the four-day location sheet — and
- * {@code openSheetLayer}, which opens one and drops the rest. The Map callout's handoff
- * (`useLocationSheetHandoff`) and the shell's {@code askOpenInPlan} open the location sheet with the setters instead,
- * because they keep a window key that {@code openSheetLayer} clears. State only, with no effects and no release: the shell's {@code closeShellLayers} clears it with
- * these setters, during render on the settings edge, so it must be called above that edge
+ * The state of `WindowFirstShell`'s sheet layers — the Map's spot list and the four-day location sheet — and {@code
+ * openSheetLayer}, which opens one and drops the rest. The Map callout's handoff (`useLocationSheetHandoff`) and the
+ * shell's {@code askOpenInPlan} open the location sheet with the setters instead, because they keep a window key that
+ * {@code openSheetLayer} clears. State only, with no effects and no release: the shell's {@code closeShellLayers}
+ * clears it with these setters, during render on the settings edge, so it must be called above that edge
  * (`shell-app-split-plan.md` §3.2). The card the list shows is derived in the shell; the area sheet is the shell's own.
  *
  * @returns {{sheetKey: ?string, setSheetKey: function, sheetScope: ?object, setSheetScope: function,
