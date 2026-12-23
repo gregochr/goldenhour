@@ -5,7 +5,7 @@
 import {
   describe, it, expect, beforeEach, vi,
 } from 'vitest';
-import { act } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 
 let fakeMap;
 vi.mock('react-leaflet', () => ({
@@ -13,6 +13,7 @@ vi.mock('react-leaflet', () => ({
 }));
 
 import HeatBoundsController from '../components/map/camera/HeatBoundsController.jsx';
+import useViewTaken from '../components/map/camera/useViewTaken.js';
 import { makeCameraMap, mountController } from './cameraMapHarness.js';
 
 const mount = mountController(HeatBoundsController);
@@ -207,15 +208,42 @@ describe('a box that changes after the view was taken', () => {
     expect(fits()).toBe(1);
   });
 
-  it('stays after an arrow-key pan, and not after another key', () => {
-    const press = (key) => act(() => { element.dispatchEvent(new KeyboardEvent('keydown', { key })); });
+  const press = (key) => act(() => { element.dispatchEvent(new KeyboardEvent('keydown', { key })); });
+
+  it.each(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'])('stays after an %s pan', (key) => {
+    const { update } = opened();
+    press(key);
+    update({ bounds: OTHER });
+    expect(fits()).toBe(0);
+  });
+
+  it('refits after another key', () => {
     const { update } = opened();
     press('Tab');
+    update({ bounds: THIRD });
+    expect(fits()).toBe(1);
+  });
+
+  it('stops listening for keys once it is gone', () => {
+    const { result, unmount } = renderHook(() => useViewTaken(fakeMap));
+    unmount();
+    press('ArrowLeft');
+    expect(result.current.current).toBe(false);
+  });
+
+  it('counts a zoom inside any one live stamp as the app\'s own', () => {
+    const { update } = mount({ bounds: BOUNDS, nonce: 0, ownMoveUntil: [{ current: 0 }, { current: Date.now() + 60_000 }] });
+    fire('zoomstart');
     update({ bounds: OTHER });
     expect(fits()).toBe(1);
+  });
 
-    press('ArrowLeft');
-    update({ bounds: THIRD });
+  // A door press is one press: the box that lands after it, once the view is taken, is data again.
+  it('stays when data lands after a press and a later take', () => {
+    const { update } = opened();
+    update({ nonce: 1 });
+    fire('wf:viewtaken');
+    update({ nonce: 1, bounds: OTHER });
     expect(fits()).toBe(1);
   });
 

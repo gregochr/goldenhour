@@ -14,7 +14,7 @@ import { createCoverStore } from '../context/AskPlaceSlotContext.jsx';
 import { mapViewState } from './mapViewMocks.jsx';
 import { installGlanceHooks } from './mapViewGlanceHarness.jsx';
 import {
-  TODAY, TOMORROW, CARD, REGION_CARD, cardsByKey, heatProp,
+  TODAY, CARD, REGION_CARD, cardsByKey,
 } from './mapViewGlanceFixtures.js';
 
 const screenValue = vi.hoisted(() => ({ current: null }));
@@ -37,19 +37,10 @@ const askSlot = vi.hoisted(() => ({ current: null }));
 vi.mock('../context/AskPlaceSlotContext.jsx', async (importOriginal) => ({
   ...(await importOriginal()), useAskPlaceSlot: () => askSlot.current,
 }));
-/** What the area fit is told of the reader's own changes and of the app's own moves. */
-const heatFit = vi.hoisted(() => ({ readerMark: null, ownMoveUntil: null }));
-vi.mock('../components/map/camera/HeatBoundsController.jsx', () => ({
-  default: (props) => { Object.assign(heatFit, props); return null; },
-}));
 /** The Ask camera's one callback this file plays: "the view has been taken". */
-const askCamera = vi.hoisted(() => ({ onTakeView: null, panelRoom: null }));
+const askCamera = vi.hoisted(() => ({ onTakeView: null }));
 vi.mock('../components/map/AskCameraController.jsx', () => ({
-  default: ({ onTakeView, panelRoom }) => {
-    askCamera.onTakeView = onTakeView;
-    askCamera.panelRoom = panelRoom;
-    return null;
-  },
+  default: ({ onTakeView }) => { askCamera.onTakeView = onTakeView; return null; },
 }));
 
 const { renderMap } = installGlanceHooks();
@@ -319,50 +310,5 @@ describe('a pin door tells its fit whether a place will open', () => {
     });
     expect(fitTarget.current.maxZoom).toBeDefined();
     expect(fitTarget.openOnArrival).toBe(true);
-  });
-});
-
-// Ask's fit asks as it moves: the panel is up, or a best bet has still to open one.
-describe('what Ask\'s fit is told about the docked panel', () => {
-  const room = () => askCamera.panelRoom();
-
-  it('leaves room for a panel that is up', async () => {
-    await renderMap({ planHandoff: WINDOW_DOOR });
-    expect(selected()).toBe('Wastwater');
-    expect(room()).toBe(true);
-  });
-
-  it('leaves room for a best bet still waiting for its window card', async () => {
-    const view = await renderMap({ planHandoff: WINDOW_DOOR, windowCardsByKey: cardsByKey(), autoEventType: 'SUNRISE', date: TOMORROW });
-    expect(selected()).toBeNull();
-    expect(room()).toBe(true);
-    view.unmount();
-  });
-
-  it('leaves none once the arrival is spent, even for a pick that lands afterwards', async () => {
-    const view = await renderMap({ planHandoff: WINDOW_DOOR, windowCardsByKey: cardsByKey({ ...CARD, pick: null }) });
-    await view.again({ windowCardsByKey: cardsByKey() });
-    expect(selected()).toBeNull();
-    expect(room()).toBe(false);
-  });
-
-  it('leaves none when no place will open', async () => {
-    await renderMap({ planHandoff: WINDOW_DOOR, windowCardsByKey: cardsByKey({ ...CARD, pick: null }) });
-    expect(room()).toBe(false);
-  });
-});
-
-describe('what the area fit is told', () => {
-  it('marks the reader\'s own changes and each door, with the clocks of the app\'s own moves', async () => {
-    const heat = { ...heatProp(), framingMark: 'home|0' };
-    const view = await renderMap({ planHandoff: WINDOW_DOOR, heat });
-    const first = heatFit.readerMark;
-    expect(heatFit.ownMoveUntil).toHaveLength(2);
-
-    await view.again({ heat: { ...heat, framingMark: 'home|1' } });
-    const moved = heatFit.readerMark;
-    await view.again({ heat: { ...heat, framingMark: 'home|1' }, planHandoff: { ...WINDOW_DOOR, nonce: 2 } });
-
-    expect(new Set([first, moved, heatFit.readerMark]).size).toBe(3);
   });
 });

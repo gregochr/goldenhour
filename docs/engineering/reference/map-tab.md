@@ -239,10 +239,12 @@ reason, verdict row, labelled bookmark and topic pills are unchanged. `MapView` 
   | Region jump | reader | its nonce and padding |
   | Origin, saved home, recalculated drive times, sub-region picks | reader | `heat.framingMark` |
   | A map door | reader | the door's nonce |
-  | Drive times landing, a briefing or roster poll, the first sized fit of a map built hidden | data | nothing: adopted if taken |
+  | Drive times landing, a briefing or roster poll | data | nothing: adopted if taken |
 
-  The drive-time tier in Filters does not change the box (`areaRegions` uses the fixed `GLANCE_MINUTES`). A door's own pin
-  or place frame is not "taken", so data landing after it still reframes, as before.
+  The drive-time tier in Filters does not change the box (`areaRegions` uses the fixed `GLANCE_MINUTES`). A door's own pin or place frame, a place found in
+  Find and a pin tap are not "taken", so data landing after one still reframes, as before. A zoom made within a door
+  move's own 1.5 s stamp is not counted as the reader's (the tide upsell's rule, unchanged). For a Lite reader any change
+  to the served allowed list counts as the reader's, even when it only landed.
 - **Ask's fit leaves the docked panel's room** (`panelRoom`), read as each move is made: the panel up, or a best bet still
   due that would dock (`doorOpensPlace`, `panelWouldDock`; not once the arrival is spent). A panel that opens later does not
   re-apply, or a pin tap would take the map back to the picks. A window card landing after the fit is the same limit as the

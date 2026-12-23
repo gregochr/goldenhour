@@ -1190,6 +1190,21 @@ describe('the docked place panel', () => {
     expect(Math.max(...xs())).toBeLessThanOrEqual(covered());
   });
 
+  it('is left clear when a settled resize re-applies a flight to one pick', () => {
+    vi.useFakeTimers();
+    let room = false;
+    const panelRoom = () => room;
+    const pick = { ...EAST_WEST[0], nonce: 1 };
+    const view = render(controller({ points: EAST_WEST, panelRoom }));
+    view.rerender(controller({ points: EAST_WEST, panelRoom, selection: pick }));
+    room = true;
+    act(() => {
+      testMap.fire('resize');
+      vi.advanceTimersByTime(SETTLE_REFIT_MS);
+    });
+    expect(testMap.latLngToContainerPoint([pick.lat, pick.lng]).x).toBeCloseTo(covered() / 2, -1);
+  });
+
   it('is left clear by a flight to one pick', () => {
     const pick = { ...EAST_WEST[0], nonce: 1 };
     const view = render(controller({ points: EAST_WEST, panelRoom: up }));
