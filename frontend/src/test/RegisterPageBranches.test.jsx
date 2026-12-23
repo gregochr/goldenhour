@@ -136,15 +136,24 @@ describe('RegisterPage branches', () => {
   });
 
   describe('check your email: resending', () => {
-    async function toCheckEmail() {
+    async function toCheckEmail(props) {
       const widgets = installCapturingTurnstile();
       AuthApi.register.mockResolvedValue({});
-      renderPage();
+      renderPage(props);
       fillForm();
       answer(widgets, 0, 'reg-token');
       fireEvent.click(screen.getByTestId('reg-submit'));
       await screen.findByTestId('check-email');
     }
+
+    it('goes to sign in from the page itself', async () => {
+      const onBackToLogin = vi.fn();
+      await toCheckEmail({ onBackToLogin });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Back to sign in' }));
+
+      expect(onBackToLogin).toHaveBeenCalledTimes(1);
+    });
 
     it('starts a cooldown that counts down second by second', async () => {
       await toCheckEmail();

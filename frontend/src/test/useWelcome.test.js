@@ -28,7 +28,10 @@ describe('useWelcome', () => {
   });
 
   it('clears the address and ends the registration after two seconds, not before', () => {
+    const entries = window.history.length;
     const { finishRegistration } = mount('SUCCESS');
+    // Replaced, not pushed: the spent token is not one Back away.
+    expect(window.history.length).toBe(entries);
     expect(window.location.pathname).toBe('/verify');
     expect(window.location.search).toBe('');
     expect(window.location.hash).toBe('');

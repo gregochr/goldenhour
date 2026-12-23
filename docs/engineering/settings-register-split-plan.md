@@ -1,6 +1,6 @@
 # Splitting `UserSettingsModal.jsx` and `RegisterPage.jsx`
 
-**Status: settings in progress, registration surveyed again and ready to start at R2 (2026-12-23). Landed steps are in §9.** These are the last two of the four over-length files that follow
+**Status: settings in progress; registration steps R2 to R5 are built (2026-12-23). Landed steps are in §9.** These are the last two of the four over-length files that follow
 `shell-app-split-plan.md`. Both splits are **behaviour-preserving**, and every step follows that plan's §4 rules (pins first, a hook
 keeps its slot, a drawn block keeps its mount condition in the parent, one PR per step).
 
