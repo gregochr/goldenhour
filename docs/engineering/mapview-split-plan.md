@@ -139,8 +139,9 @@ Eighteen reorderings were run in memory, eight over 1,745 tests and ten over 2,3
 | **`useMapCamera`'s effect (639)** | **best bet on arrival (2961)** | **it would wipe Ask's "don't pan" mark** | **no: M0** |
 | tide bounds hand-off (3830), a layout effect | the area refit | meant for a refit that fires `moveend` in the same commit | no: see below |
 
-- **The tide hand-off could not be pinned.** M0 found that `BoundsTracker` is unsubscribed when the refit fires, because
-  `useMapEvents` subscribes again on every render, so the layout effect may not do what its comment says. By a jsdom probe
+- **The tide hand-off is not pinned yet.** M0 found that `BoundsTracker` is unsubscribed when `HeatBoundsController` refits,
+  because `useMapEvents` subscribes again on every render, so the layout effect does not do what its comment says for that
+  case. `FitBoundsController` runs after the tracker subscribes again, so the effect may still matter there. By a jsdom probe
   the tide strip then stays stale until the next pan. It is being checked in a browser; the fix, if any, comes before M12.
 - Aurora gone (1039) stays before door landing: by reading, both write the event.
 - Door landing and lens lifetime (1299) cannot both act in one commit, so that pair needs no test. Draft 1 had this wrong.
