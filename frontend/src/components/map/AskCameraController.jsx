@@ -73,6 +73,12 @@ const insetKeyOf = (inset) => `${inset.top ?? 0}|${inset.right ?? 0}|${inset.bot
  *       peek sheet does — F4's seam).</li>
  * </ul>
  *
+ * <h2>A map door beats the answer before it</h2>
+ * <p>The reader's latest press decides ({@code hooks/useAskChoiceSuperseded.js}). An answer that had landed when the
+ * last press was made is never fitted, so the door's frame stands, and a door also ends the re-applying. An answer
+ * that lands afterwards is fitted as usual, however long the map takes to appear. An overtaken choice never reaches
+ * here: {@code selection} is null for it.
+ *
  * <h2>When it does nothing</h2>
  * <p>While {@code active} is false — the map is hidden behind another tab, or a modal (the tablet's
  * Ask sheet) stands over it — nothing moves, and the move that is owed happens when it turns true.
@@ -103,12 +109,15 @@ const insetKeyOf = (inset) => `${inset.top ?? 0}|${inset.right ?? 0}|${inset.bot
  * @param {{top: number, right: number, bottom: number, left: number}} [props.inset] what a surface
  *        covers of the frame; none by default. The phone's peek sheet is the one caller that passes one
  *        (F4): 470 with the Ask section open, 112 for the minimised line — a change re-applies the move
+ * @param {?number} [props.doorNonce] the last map door's handoff nonce, or null
+ * @param {?number} [props.overtakenAnswerId] the newest answer id a later press overtook, or null
  * @param {function(number): void} [props.onOwnMove] called, before each move of the camera's own, with
  *        the {@code Date.now()} value at which it will have ended — so whoever must tell the camera's
  *        zooms from a hand's (the peek sheet's map-touch listener) can
  */
 export default function AskCameraController({
-  active, answerId, points, selection, inset = NO_INSET, onOwnMove = null,
+  active, answerId, points, selection, inset = NO_INSET, onOwnMove = null, doorNonce = null,
+  overtakenAnswerId = null,
 }) {
   const map = useMap();
   /** The answer already fitted — never fitted twice. */
@@ -159,6 +168,20 @@ export default function AskCameraController({
     lastMove.current = null;
   };
 
+  /** An answer that a later press overtook is done with unfitted; a choice made since still flies. */
+  const passOverOld = () => {
+    if (answerId <= overtakenAnswerId) fittedFor.current = answerId;
+  };
+
+  // A door leaves nothing to re-apply. Declared before the fit below, so a move made in the same commit is kept. Only a
+  // change of door clears: StrictMode runs the mount effects twice, and the second pass would drop the fit just made.
+  const lastDoor = useRef(doorNonce);
+  useEffect(() => {
+    if (lastDoor.current === doorNonce) return;
+    lastDoor.current = doorNonce;
+    lastMove.current = null;
+  }, [doorNonce]);
+
   // Fit once per answer; fly to a chosen pick. Held while inactive, and run when it turns active.
   useEffect(() => {
     // A cleared answer leaves nothing to re-apply on a later resize (and the camera stays put).
@@ -178,6 +201,8 @@ export default function AskCameraController({
     remeasure();
     const reduced = prefersReducedMotion();
     appliedInset.current = insetKeyOf(pad);
+
+    passOverOld();
 
     if (fittedFor.current !== answerId) {
       startOwnMove();
@@ -205,7 +230,7 @@ export default function AskCameraController({
       if (reduced) map.setView(at, ASK_SELECT_ZOOM, { animate: false });
       else map.flyTo(at, ASK_SELECT_ZOOM, { duration: FLIGHT_SECONDS });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `remeasure` and `spendMove` close over refs, `map` and `answerId`
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `remeasure` and `spendMove` close over refs, `map` and `answerId` (`passOverOld` over `answerId` and `overtakenAnswerId`, read when it runs)
   }, [map, active, answerId, hasPoints, selection?.nonce]);
 
   // The last move, applied again without animation: after a settled resize, and when the inset changed.
@@ -313,4 +338,6 @@ AskCameraController.propTypes = {
     top: PropTypes.number, right: PropTypes.number, bottom: PropTypes.number, left: PropTypes.number,
   }),
   onOwnMove: PropTypes.func,
+  doorNonce: PropTypes.number,
+  overtakenAnswerId: PropTypes.number,
 };

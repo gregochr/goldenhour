@@ -328,11 +328,16 @@ class ModelsControllerTest extends AbstractControllerTest {
     }
 
     @Test
-    @DisplayName("PUT /api/models/active refuses the eval-only Haiku 5.5 (thinking) with 400, for every run type")
-    void setActiveModel_evalOnlyModel_badRequest() throws Exception {
+    @DisplayName("PUT /api/models/active refuses Haiku 5.5 (thinking) with 400 for every run type but the batch two")
+    void setActiveModel_haiku55Thinking_badRequestOutsideBatch() throws Exception {
         String adminToken = jwtService.generateAccessToken("admin", UserRole.ADMIN);
 
-        for (RunType runType : ModelSelectionService.configurableRunTypes()) {
+        List<RunType> refusing = ModelSelectionService.configurableRunTypes().stream()
+                .filter(type -> type != RunType.BATCH_NEAR_TERM && type != RunType.BATCH_FAR_TERM)
+                .toList();
+        assertThat(refusing).containsExactly(RunType.BRIEFING_GLOSS, RunType.AURORA_EVALUATION,
+                RunType.AURORA_GLOSS, RunType.BLUEBELL_GLOSS, RunType.ASK, RunType.ASK_READY);
+        for (RunType runType : refusing) {
             mockMvc.perform(put("/api/models/active")
                     .header("Authorization", "Bearer " + adminToken)
                     .contentType("application/json")
@@ -343,6 +348,22 @@ class ModelsControllerTest extends AbstractControllerTest {
         }
 
         verify(modelSelectionService, never()).setActiveModel(any(RunType.class), any(EvaluationModel.class));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"BATCH_NEAR_TERM", "BATCH_FAR_TERM"})
+    @DisplayName("PUT /api/models/active accepts Haiku 5.5 (thinking) for both batch run types")
+    void setActiveModel_haiku55Thinking_batch_ok(String runType) throws Exception {
+        String adminToken = jwtService.generateAccessToken("admin", UserRole.ADMIN);
+        when(modelSelectionService.setActiveModel(RunType.valueOf(runType), EvaluationModel.HAIKU_55_T))
+                .thenReturn(EvaluationModel.HAIKU_55_T);
+
+        mockMvc.perform(put("/api/models/active")
+                .header("Authorization", "Bearer " + adminToken)
+                .contentType("application/json")
+                .content("{\"runType\":\"" + runType + "\",\"model\":\"HAIKU_55_T\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value("HAIKU_55_T"));
     }
 
     @Test
@@ -411,7 +432,7 @@ class ModelsControllerTest extends AbstractControllerTest {
     }
 
     @Test
-    @DisplayName("GET /api/models lists what each configurable run type allows, never the eval-only model")
+    @DisplayName("GET /api/models lists what each narrowed run type allows; the batch types allow everything")
     void getAvailableModels_exposesTheAskSet() throws Exception {
         String token = jwtService.generateAccessToken("admin", UserRole.ADMIN);
         when(modelSelectionService.getAllConfigs()).thenReturn(buildDefaultConfigs());
@@ -423,11 +444,14 @@ class ModelsControllerTest extends AbstractControllerTest {
                 RunType.ASK, RunType.ASK_READY, RunType.BATCH_NEAR_TERM, RunType.BATCH_FAR_TERM);
 
         for (RunType runType : ModelSelectionService.configurableRunTypes()) {
-            boolean ask = runType == RunType.ASK || runType == RunType.ASK_READY;
-            response.andExpect(jsonPath("$.allowedByRunType." + runType.name()).value(
-                    ask ? org.hamcrest.Matchers.contains("HAIKU", "HAIKU_55", "SONNET")
-                            : org.hamcrest.Matchers.contains(
-                                    "HAIKU", "HAIKU_55", "SONNET", "SONNET_55", "SONNET_56", "OPUS")));
+            String path = "$.allowedByRunType." + runType.name();
+            switch (runType) {
+                case BATCH_NEAR_TERM, BATCH_FAR_TERM -> response.andExpect(jsonPath(path).doesNotExist());
+                case ASK, ASK_READY -> response.andExpect(jsonPath(path).value(
+                        org.hamcrest.Matchers.contains("HAIKU", "HAIKU_55", "SONNET")));
+                default -> response.andExpect(jsonPath(path).value(org.hamcrest.Matchers.contains(
+                        "HAIKU", "HAIKU_55", "SONNET", "SONNET_55", "SONNET_56", "OPUS")));
+            }
         }
     }
 

@@ -10,8 +10,9 @@ import java.util.Optional;
  * Identifies which evaluation path produced a {@code ForecastEvaluationEntity} row.
  *
  * <p>Constant order matters: {@code BatchResultProcessor.resolveEvaluationModel} returns the first
- * constant whose model id is contained in a response's model id, so a base model must precede any
- * variant sharing its id (the extended-thinking variants, and {@code HAIKU_55_T}).
+ * constant whose model id is contained in a response's model id, unless the batch recorded asking
+ * for exactly one constant with that id, so a base model must precede any variant sharing its id
+ * (the extended-thinking variants, and {@code HAIKU_55_T}).
  *
  * <p>{@code HAIKU} rows carry a 1–5 {@code rating}; {@code SONNET} rows carry
  * {@code fierySkyPotential} and {@code goldenHourPotential} (0–100 each);
@@ -35,13 +36,13 @@ public enum EvaluationModel {
             RequestStyle.LOW_EFFORT_NO_THINKING),
 
     /**
-     * Claude Haiku 5.5 with its adaptive thinking left on, at medium effort — <b>eval-only</b>
-     * ({@link #isEvalOnly()}): the Sky Eval can score it, no run type can use it. It shares
-     * {@link #HAIKU_55}'s model id and price tier, so anything resolving a model from a response
-     * or an id ({@code resolveEvaluationModel}, {@link #fromModelId}) returns {@code HAIKU_55},
-     * which is declared first. Production use would therefore log these calls as
-     * {@code HAIKU_55}; that must be solved before it is ever selected
-     * ({@code docs/engineering/model-registry-plan.md}, Phase 2). The enum name is exactly
+     * Claude Haiku 5.5 with its adaptive thinking left on, at medium effort. The Sky Eval can score
+     * it, and {@code BATCH_NEAR_TERM} and {@code BATCH_FAR_TERM} can select it; no other run type is
+     * offered it ({@code ModelSelectionService.allowedModels}). It shares {@link #HAIKU_55}'s model id
+     * and price tier, so resolving from an id alone ({@link #fromModelId}) returns {@code HAIKU_55},
+     * which is declared first. A forecast batch records the constants it asked for
+     * ({@code forecast_batch.request_models}), which is how its results are recorded as this one
+     * ({@code docs/engineering/far-term-haiku-55-thinking-plan.md}). The enum name is exactly
      * 10 characters, the column limit described on {@link #SONNET_55}.
      */
     HAIKU_55_T("Haiku 5.5 (thinking)", "5.5", Model.CLAUDE_HAIKU_5_5, true, PricingTier.HAIKU_55,
@@ -143,29 +144,15 @@ public enum EvaluationModel {
     }
 
     /**
-     * Whether only the sky-rating eval may use this model. An eval-only model is
-     * {@link #isSelectable() selectable} (the Sky Eval offers and schedules it like any other) but
-     * {@code ModelSelectionService.allowedModels} leaves it out of every run type, so Run Config
-     * does not offer it and the API refuses it. A model is eval-only while its calls cannot be told
-     * apart from another constant's, which is the case when two share a model id.
-     *
-     * @return true only for {@link #HAIKU_55_T}
-     */
-    public boolean isEvalOnly() {
-        return this == HAIKU_55_T;
-    }
-
-    /**
      * The one list of platform models, in declaration order (family then version).
      *
      * <p>A new constant with {@code selectable} set gets, from that one declaration (its other
-     * arguments are required), a place on the Models screen (unless {@link #isEvalOnly()
-     * eval-only}), the weekly sky-rating eval (unless opted out) and the eval screen, its served
-     * label, its request shape and token ceiling ({@link RequestStyle}), an evaluation strategy,
-     * its price (a {@link PricingTier} whose rates already exist; a new price needs a new tier and
-     * rates in the cost configuration) and, in an existing local H2 file, a widened column. Ask
-     * keeps its own, narrower model list, and a model id the SDK has no constant for needs an SDK
-     * upgrade first.
+     * arguments are required), a place on the Models screen, the weekly sky-rating eval (unless
+     * opted out) and the eval screen, its served label, its request shape and token ceiling
+     * ({@link RequestStyle}), an evaluation strategy, its price (a {@link PricingTier} whose rates
+     * already exist; a new price needs a new tier and rates in the cost configuration) and, in an
+     * existing local H2 file, a widened column. Ask keeps its own, narrower model list, and a model
+     * id the SDK has no constant for needs an SDK upgrade first.
      *
      * <p>The frontend is not automatic. A test fails, naming the constant, until it has the same
      * label in {@code utils/modelLabels.js}, a colour and swatch in {@code utils/skyEval.js}, the
