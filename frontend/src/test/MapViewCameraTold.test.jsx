@@ -6,7 +6,7 @@
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, act } from '@testing-library/react';
 import { createCoverStore } from '../context/AskPlaceSlotContext.jsx';
 import { installGlanceHooks } from './mapViewGlanceHarness.jsx';
 import { mapViewState } from './mapViewMocks.jsx';
@@ -15,7 +15,7 @@ import {
 } from './mapViewGlanceFixtures.js';
 
 const told = vi.hoisted(() => ({
-  screen: null, slot: null, panelRoom: null, readerMark: null, ownMoveUntil: null,
+  screen: null, slot: null, panelRoom: null, area: null,
 }));
 vi.mock('../context/MapScreenContext.jsx', () => ({ useMapScreen: () => told.screen }));
 vi.mock('../context/AskPlaceSlotContext.jsx', async (importOriginal) => ({
@@ -25,7 +25,7 @@ vi.mock('../components/map/AskCameraController.jsx', () => ({
   default: (props) => { told.panelRoom = props.panelRoom; return null; },
 }));
 vi.mock('../components/map/camera/HeatBoundsController.jsx', () => ({
-  default: (props) => { Object.assign(told, { readerMark: props.readerMark, ownMoveUntil: props.ownMoveUntil }); return null; },
+  default: (props) => { told.area = props; return null; },
 }));
 
 const { renderMap } = installGlanceHooks();
@@ -96,16 +96,38 @@ describe('what Ask\'s fit is told about the docked panel', () => {
 });
 
 describe('what the area fit is told', () => {
-  it('marks the reader\'s own changes and each door, with the clocks of the app\'s own moves', async () => {
+  it('marks the reader\'s own changes, with the clocks of the app\'s own moves', async () => {
     const heat = { ...heatProp(), framingMark: 'home|0' };
     const view = await renderMap({ planHandoff: DOOR, heat });
-    const first = told.readerMark;
-    expect(told.ownMoveUntil).toHaveLength(2);
+    expect(told.area.readerMark).toBe('home|0');
+    expect(told.area.ownMoveUntil).toHaveLength(2);
 
     await view.again({ heat: { ...heat, framingMark: 'home|1' } });
-    const moved = told.readerMark;
-    await view.again({ heat: { ...heat, framingMark: 'home|1' }, planHandoff: { ...DOOR, nonce: 2 } });
 
-    expect(new Set([first, moved, told.readerMark]).size).toBe(3);
+    expect(told.area.readerMark).toBe('home|1');
+  });
+
+  it('passes each door\'s nonce, and none for a withdrawn one', async () => {
+    const view = await renderMap({ planHandoff: DOOR });
+    expect(told.area.doorNonce).toBe(1);
+    await view.again({ planHandoff: { ...DOOR, nonce: 2 } });
+    expect(told.area.doorNonce).toBe(2);
+    await view.again({ planHandoff: null });
+    expect(told.area.doorNonce).toBeNull();
+    await view.again({ planHandoff: { ...DOOR, source: 'map', nonce: 3 } });
+    expect(told.area.doorNonce).toBeNull();
+  });
+
+  // The best bet on arrival is the door's, not a tap: a door with no frame of its own is still completed by late data.
+  it('moves the tap mark for each place the reader taps, and not for the best bet', async () => {
+    await renderMap({ planHandoff: DOOR });
+    expect(selected()).toBe('Wastwater');
+    expect(told.area.tappedMark).toBe(0);
+
+    const tap = () => act(async () => { mapViewState.labelProps.onSelect('Tynemouth'); });
+    await tap();
+    await tap();
+
+    expect(told.area.tappedMark).toBe(2);
   });
 });
