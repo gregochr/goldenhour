@@ -5,23 +5,23 @@ import PropTypes from 'prop-types';
 import Modal from './shared/Modal';
 import useBackLayer from '../hooks/useBackLayer.js';
 import SubRegionSettingsSection from './subregions/SubRegionSettingsSection.jsx';
-import PasswordInput from './auth/PasswordInput.jsx';
-import { deleteAccount } from '../api/accountApi.js';
 import {
   getSettings, lookupPostcode, refreshDriveTimes,
 } from '../api/settingsApi';
 import { formatRelativeAge } from '../utils/relativeTime.js';
 import { apiErrorMessage } from '../utils/apiError.js';
-import { BUSY_BUTTON, BUSY_BUTTON_DANGER } from '../utils/busyButton.js';
+import { BUSY_BUTTON } from '../utils/busyButton.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import useGeolocationPostcode from '../hooks/useGeolocationPostcode.js';
 import useHomeWrites from '../hooks/useHomeWrites.js';
 import { useGuide } from '../context/GuideContext.jsx';
 import { GuideWhy } from './guide/GuideLink.jsx';
+import DangerZoneSection from './settings/DangerZoneSection.jsx';
 import EmailsSection from './settings/EmailsSection.jsx';
 import ProfileSection from './settings/ProfileSection.jsx';
 import SettingsHeader from './settings/SettingsHeader.jsx';
 import { RefreshResult, RefreshSpinner } from './settings/RefreshViews.jsx';
+import useAccountDeletion from '../hooks/useAccountDeletion.js';
 import useFocusLanding from '../hooks/useFocusLanding.js';
 import useMarketingConsent, { useMarketingRefocus } from '../hooks/useMarketingConsent.js';
 import { LANDING_TARGET } from '../utils/settingsLanding.js';
@@ -38,16 +38,6 @@ const SLIDER_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 
  * unless the user actually moves the control, so the server keeps deciding what null means.
  */
 const DEFAULT_RADIUS_MILES = 22;
-
-/** The account-deletion refusals a reader is told in the server's own words (plan §2 #12). */
-const DELETE_REFUSAL_FALLBACKS = {
-  403: 'Password is incorrect',
-  409: 'Admin accounts are deleted by another admin',
-  429: 'Too many attempts. Please wait a few minutes and try again.',
-};
-
-/** Anything else the delete can fail with — a 400, a 5xx, a lost connection. */
-const DELETE_FAILED = 'Couldn’t delete your account. Try again.';
 
 export default function UserSettingsModal({
   onClose, onDriveTimesRefreshed, startSettingsRead, onHomeSaved, onDriveTimesRecalculated,
@@ -109,24 +99,11 @@ export default function UserSettingsModal({
   // every minute so the label stays current.
   const [now, setNow] = useState(null);
 
-  // ── Danger zone: deleting the reader's own account ─────────────────────────────────────────────
-  //
-  // An INLINE confirmation region in this dialog, never a second `aria-modal` over it (plan §1 #26,
-  // §4 #17). `deleteOpen` swaps the opener for the region; the region asks for the password.
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deletePassword, setDeletePassword] = useState('');
-  const [deleting, setDeleting] = useState(false);
-  // `{ text, passwordRefused }` — the sentence the reader is shown, and whether it is about the
-  // password field itself (a 403) rather than the request (a 409 or 429).
-  const [deleteError, setDeleteError] = useState(null);
-  const deleteOpenerRef = useRef(null);
-  const deletePasswordRef = useRef(null);
-  const deleteHeadingId = useId();
-  const deleteSentenceId = useId();
-  const deleteErrorId = useId();
-
   // Where focus goes when a step of this dialog removes the control the reader pressed.
   const { viewRef, setFocusRequest } = useFocusLanding();
+  // Deleting the account. Its state lives here, above the views that replace the body.
+  const deletion = useAccountDeletion({ setFocusRequest, onSignOut });
+  const { deleting } = deletion;
   const homeLineRef = useRef(null);
   const refreshBtnRef = useRef(null);
   const refreshStatusRef = useRef(null);
@@ -360,28 +337,6 @@ export default function UserSettingsModal({
   };
 
   /**
-   * Opens the confirmation region. The opener leaves with the press, so the reader lands on the
-   * password field — which is also what the dialog a confirm would have been was for.
-   */
-  const openDelete = () => {
-    setDeleteOpen(true);
-    setFocusRequest([deletePasswordRef]);
-  };
-
-  /**
-   * Collapses the region and returns the reader to the button that opened it. Refused while the
-   * request is out: a delete that then succeeds would sign the reader out of a region they had
-   * just walked away from. The password is dropped with the region.
-   */
-  const cancelDelete = () => {
-    if (deleting) return;
-    setDeleteOpen(false);
-    setDeletePassword('');
-    setDeleteError(null);
-    setFocusRequest([deleteOpenerRef]);
-  };
-
-  /**
    * The × and the backdrop, refused while a delete is out: closing then would drop a 403, 409 or
    * 429 on the floor with nobody to read it, and the reader would not know whether the account
    * had gone. (A 204 signs out whether or not the dialog is open.)
@@ -398,42 +353,6 @@ export default function UserSettingsModal({
    * `back` because each view hands `Modal` a different `onClose`.
    */
   useBackLayer({ open: true, onBack: onClose, mode: refreshing || deleting ? 'block' : 'close' });
-
-  /**
-   * Sends the delete. `aria-disabled`, not `disabled`, while it is out (BUSY_BUTTON's reason): the
-   * reader has just pressed this button, and a button that becomes `disabled` under focus drops it
-   * on `<body>` — where a refused password would leave them. So a second press, or Enter in the
-   * field, is refused here instead.
-   *
-   * <p>204 and 401 both end the session — the first because the account is gone, the second because
-   * the credentials changed under this one (plan §2 #7) — and both go through `onSignOut`. A 403,
-   * 409 or 429 shows the server's sentence inside the region, which stays open.
-   */
-  const handleDelete = async (e) => {
-    e.preventDefault();
-    if (!deletePassword || deleting) return;
-    setDeleting(true);
-    setDeleteError(null);
-    try {
-      await deleteAccount(deletePassword);
-    } catch (err) {
-      const status = err?.response?.status;
-      if (status === 401) {
-        await onSignOut?.();
-        return;
-      }
-      const fallback = DELETE_REFUSAL_FALLBACKS[status];
-      setDeleteError({
-        text: fallback ? apiErrorMessage(err, fallback) : DELETE_FAILED,
-        passwordRefused: status === 403,
-      });
-      setDeleting(false);
-      return;
-    }
-    // Left `deleting` on: the page is about to drop this dialog, and a button that re-enabled in
-    // the gap would let a second delete go out against an account that no longer exists.
-    await onSignOut?.();
-  };
 
   // A location request's own failure replaces the typed lookup's line; the two never show together.
   const shownError = locateError || lookupError;
@@ -794,90 +713,7 @@ export default function UserSettingsModal({
             </p>
           )}
 
-          {/* Danger zone — every role, the administrator included: an admin's attempt is a 409 the
-              region reports in the server's words, so the refusal is not duplicated here. */}
-          <section className="border-t border-line pt-4">
-            <h3
-              id={deleteHeadingId}
-              className="text-xs font-semibold text-ink-3 mb-2"
-            >
-              Danger zone
-            </h3>
-            {deleteOpen ? (
-              <div
-                role="group"
-                aria-labelledby={deleteHeadingId}
-                aria-describedby={deleteSentenceId}
-                className="flex flex-col gap-3"
-                data-testid="settings-delete-region"
-              >
-                <p id={deleteSentenceId} className="text-sm text-ink-2">
-                  This deletes your account, your home postcode and drive times, your Ask history and your
-                  ratings. It cannot be undone.
-                </p>
-                <form onSubmit={handleDelete} noValidate className="flex flex-col gap-3">
-                  <label htmlFor="settings-delete-password" className="sr-only">Password</label>
-                  <PasswordInput
-                    id="settings-delete-password"
-                    testId="settings-delete-password"
-                    autoComplete="current-password"
-                    required={false}
-                    value={deletePassword}
-                    onChange={(e) => {
-                      setDeletePassword(e.target.value);
-                      // A refusal is about the password that was sent; once it changes the line is stale.
-                      if (deleteError) setDeleteError(null);
-                    }}
-                    inputRef={deletePasswordRef}
-                    describedBy={deleteError ? deleteErrorId : undefined}
-                    invalid={Boolean(deleteError?.passwordRefused)}
-                  />
-                  {deleteError && (
-                    <p
-                      id={deleteErrorId}
-                      className="text-sm text-danger -mt-1"
-                      role="alert"
-                      data-testid="settings-delete-error"
-                    >
-                      {deleteError.text}
-                    </p>
-                  )}
-                  <div className="flex items-center gap-3">
-                    <button
-                      type="submit"
-                      className={`btn-danger ${BUSY_BUTTON_DANGER}`}
-                      // Truly disabled only while the field is empty — the reader cannot be on this
-                      // button then. In flight it is `aria-disabled` (see `handleDelete`).
-                      disabled={!deletePassword}
-                      aria-disabled={deleting || undefined}
-                      data-testid="settings-delete-confirm"
-                    >
-                      {deleting ? 'Deleting…' : 'Delete account'}
-                    </button>
-                    <button
-                      type="button"
-                      className="text-sm text-ink-2 hover:text-ink rounded-sm py-1.5 focus-visible:outline-2 focus-visible:outline-focus aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
-                      onClick={cancelDelete}
-                      aria-disabled={deleting || undefined}
-                      data-testid="settings-delete-cancel"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </form>
-              </div>
-            ) : (
-              <button
-                ref={deleteOpenerRef}
-                type="button"
-                className="btn-secondary"
-                onClick={openDelete}
-                data-testid="settings-delete-open"
-              >
-                Delete account
-              </button>
-            )}
-          </section>
+          <DangerZoneSection deletion={deletion} />
         </div>
       ) : (
         <p className="text-sm text-danger py-4">Failed to load settings.</p>
