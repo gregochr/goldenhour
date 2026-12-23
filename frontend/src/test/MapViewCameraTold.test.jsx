@@ -9,6 +9,7 @@ import {
 import { screen } from '@testing-library/react';
 import { createCoverStore } from '../context/AskPlaceSlotContext.jsx';
 import { installGlanceHooks } from './mapViewGlanceHarness.jsx';
+import { mapViewState } from './mapViewMocks.jsx';
 import {
   TODAY, TOMORROW, CARD, cardsByKey, heatProp,
 } from './mapViewGlanceFixtures.js';
@@ -52,6 +53,19 @@ describe('what Ask\'s fit is told about the docked panel', () => {
     await renderMap({ planHandoff: DOOR });
     expect(selected()).toBe('Wastwater');
     expect(room()).toBe(true);
+  });
+
+  it('leaves none on a phone with a place up, which has no docked panel', async () => {
+    mapViewState.isMobile = true;
+    await renderMap({ planHandoff: { ...DOOR, locationName: 'Wastwater' } });
+    expect(selected()).toBe('Wastwater');
+    expect(room()).toBe(false);
+  });
+
+  it('leaves none on a phone for a plain door, whose best bet never opens there', async () => {
+    mapViewState.isMobile = true;
+    await renderMap({ planHandoff: DOOR, ...WAITING });
+    expect(room()).toBe(false);
   });
 
   it('leaves room for a best bet still waiting for its window', async () => {

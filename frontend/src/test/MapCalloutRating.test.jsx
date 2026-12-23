@@ -43,6 +43,7 @@ vi.mock('../hooks/useSlotRatings.js', async (importActual) => {
 });
 
 import MapCallout from '../components/map/MapCallout.jsx';
+import { openFullView } from './sheetKit.js';
 import { useSlotRatings } from '../hooks/useSlotRatings.js';
 import { fetchAllRatingsForSlot } from '../api/outcomeRatingApi.js';
 import { setRewind } from '../utils/rewind.js';
@@ -174,6 +175,7 @@ const element = (props = {}) => (
 async function mount(props = {}) {
   let result;
   await act(async () => { result = render(element(props)); });
+  openFullView();
   return result;
 }
 
@@ -297,19 +299,18 @@ describe('MapCallout — placePassed is THIS place\'s own row, not the window\'s
 });
 
 describe('MapCallout — where the block sits', () => {
-  it('is inside the scrolling body, after the facts row and before the actions', async () => {
+  it('stands where Leave by would, in the first view, ahead of "Zoom to it" (one-place-card-plan.md section 4)', async () => {
     await mount({ driveMinutes: 65 });
     const card = screen.getByTestId('map-callout');
-    const body = card.querySelector('.wf-callout-body');
-    expect(body).toContainElement(block());
-    const facts = screen.getByTestId('map-callout-facts');
-    const actions = card.querySelector('.wf-callout-actions');
+    const foot = card.querySelector('.wf-psheet-foot');
+    expect(foot).toContainElement(block());
     const order = (a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING;
-    expect(order(facts, block())).toBeTruthy();
-    expect(order(block(), actions)).toBeTruthy();
-    // Not the last thing in the body: the strip toggle is after it (plan §4 #12).
-    expect(order(block(), screen.getByTestId('map-callout-strip-toggle'))).toBeTruthy();
-    expect(actions.parentElement).toBe(card);
+    expect(order(block(), screen.getByTestId('map-callout-zoom'))).toBeTruthy();
+    // The first view holds it: collapsing the sheet keeps the block, and the facts row goes with the rest.
+    fireEvent.click(screen.getByTestId('map-sheet-more'));
+    expect(card).toHaveAttribute('data-view', 'first');
+    expect(block()).toBeInTheDocument();
+    expect(screen.queryByTestId('map-callout-facts')).toBeNull();
   });
 
   it('keeps the forecast star in the verdict strip, before and after the block mounts', async () => {
@@ -487,78 +488,6 @@ describe('MapCallout — the state it owns for the block', () => {
     expect(block()).toHaveAttribute('data-state', 'unrated');
     await act(async () => { rerender(element({ ratings })); });
     expect(block()).toHaveAttribute('data-state', 'rated');
-  });
-});
-
-describe('MapCallout — the rating block repaints the card (plan §1 #3)', () => {
-  /** Counted on the one `map.*` read `paint()` always makes, as `MapCallout.test.jsx` does. */
-  async function repaintsAfter(change, props) {
-    const { rerender } = await mount(props);
-    const spy = vi.spyOn(currentMap, 'latLngToContainerPoint');
-    const before = spy.mock.calls.length;
-    await act(async () => { change({ rerender }); });
-    return spy.mock.calls.length - before;
-  }
-
-  it('re-measures when `changing` flips (the 44px grid and the 40px row are different heights)', async () => {
-    const ratings = ratingsFor({ mine: [[KEY, { rating: 3, updatedAt: 'x' }]] });
-    await mount({ ratings });
-    const spy = vi.spyOn(currentMap, 'latLngToContainerPoint');
-    const before = spy.mock.calls.length;
-    await act(async () => { fireEvent.click(screen.getByTestId('outcome-rating-change')); });
-    expect(spy.mock.calls.length).toBeGreaterThan(before);
-  });
-
-  it('re-measures when the ratings load and the block mounts', async () => {
-    const calls = await repaintsAfter(({ rerender }) => rerender(element({ ratings: ratingsFor() })), {
-      ratings: ratingsFor({ loaded: false }),
-    });
-    expect(calls).toBeGreaterThan(0);
-  });
-
-  it('re-measures when a failed save adds its line', async () => {
-    const calls = await repaintsAfter(
-      ({ rerender }) => rerender(element({ ratings: ratingsFor({ saveError: [KEY] }) })),
-      { ratings: ratingsFor() },
-    );
-    expect(calls).toBeGreaterThan(0);
-  });
-
-  it('re-measures when the record lands and the grid becomes the done row', async () => {
-    const calls = await repaintsAfter(
-      ({ rerender }) => rerender(element({ ratings: ratingsFor({ mine: [[KEY, { rating: 5, updatedAt: 'x' }]] }) })),
-      { ratings: ratingsFor() },
-    );
-    expect(calls).toBeGreaterThan(0);
-  });
-
-  it('re-measures when the chip row comes with the record (the done row grows by the chips)', async () => {
-    // Unrated -> rated also flips the view, so isolate the chips: the same view ('done'), a tag failure line.
-    const calls = await repaintsAfter(
-      ({ rerender }) => rerender(element({
-        ratings: ratingsFor({ mine: [[KEY, { rating: 5, updatedAt: 'x' }]], tagSaveError: [KEY] }),
-      })),
-      { ratings: ratingsFor({ mine: [[KEY, { rating: 5, updatedAt: 'x' }]] }) },
-    );
-    expect(calls).toBeGreaterThan(0);
-  });
-
-  it('re-measures when the chip row goes away with the star (the view stays "done")', async () => {
-    const calls = await repaintsAfter(
-      ({ rerender }) => rerender(element({
-        ratings: ratingsFor({ mine: [[KEY, { rating: null, updatedAt: 'x', seen: 'NOT_SEEN' }]] }),
-      })),
-      { ratings: ratingsFor({ mine: [[KEY, { rating: 4, updatedAt: 'x' }]] }) },
-    );
-    expect(calls).toBeGreaterThan(0);
-  });
-
-  it('control: an unrelated re-render with the same layout does not repaint', async () => {
-    const calls = await repaintsAfter(
-      ({ rerender }) => rerender(element({ ratings: ratingsFor(), rating: 4 })),
-      { ratings: ratingsFor() },
-    );
-    expect(calls).toBe(0);
   });
 });
 
@@ -791,45 +720,4 @@ describe('MapCallout — the Admin\'s "All ratings" list (O5a)', () => {
     expect(screen.getAllByTestId('outcome-admin-row')).toHaveLength(2);
   });
 
-  describe('repaints the card (plan §1 #3)', () => {
-    it('re-measures when the box opens', async () => {
-      await mount({ userRole: 'ADMIN' });
-      const spy = vi.spyOn(currentMap, 'latLngToContainerPoint');
-      const before = spy.mock.calls.length;
-      await act(async () => { fireEvent.click(toggle()); });
-      expect(spy.mock.calls.length).toBeGreaterThan(before);
-    });
-
-    it('re-measures when the rows land after the open (the list is taller than its loading line)', async () => {
-      let land;
-      fetchAllRatingsForSlot.mockReturnValue(new Promise((resolve) => { land = resolve; }));
-      await mount({ userRole: 'ADMIN' });
-      await expand();
-      const spy = vi.spyOn(currentMap, 'latLngToContainerPoint');
-      const before = spy.mock.calls.length;
-      await act(async () => { land(answer()); });
-      expect(spy.mock.calls.length).toBeGreaterThan(before);
-    });
-
-    it('re-measures when a re-fetch grows the list with nothing else changing (the row count is part of the layout)', async () => {
-      await mount({ userRole: 'ADMIN', ratings: ratingsFor() });
-      await expand();
-      expect(screen.getAllByTestId('outcome-admin-row')).toHaveLength(2);
-      const spy = vi.spyOn(currentMap, 'latLngToContainerPoint');
-      fetchAllRatingsForSlot.mockResolvedValue(answer(['jgregory', 'mhart', 'zoe']));
-      await act(async () => { fireEvent.click(within(block()).getAllByTestId('outcome-rating-star')[3]); });
-      // Settle the re-fetch, then count only what the list's growth caused.
-      expect(screen.getAllByTestId('outcome-admin-row')).toHaveLength(3);
-      spy.mockClear();
-      fetchAllRatingsForSlot.mockResolvedValue(answer(['jgregory', 'mhart', 'zoe', 'pat']));
-      await act(async () => { fireEvent.click(within(block()).getAllByTestId('outcome-rating-star')[2]); });
-      expect(screen.getAllByTestId('outcome-admin-row')).toHaveLength(4);
-      expect(spy.mock.calls.length).toBeGreaterThan(0);
-    });
-
-    it('control: a PRO reader\'s card has no list to repaint for', async () => {
-      await mount({ userRole: 'PRO_USER' });
-      expect(screen.queryByTestId('outcome-admin-list')).toBeNull();
-    });
-  });
 });

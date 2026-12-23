@@ -103,15 +103,19 @@ export function fitAndAnnounce(map, fit) {
 export const HOME_AND_PLACE_MAX_ZOOM = 11;
 
 /**
- * The insets of a window door's home-and-place frame, so neither point sits under the top header, the callout or the
- * phone's resting peek sheet (74px, `--psh`).
+ * The insets of a window door's home-and-place frame, so neither point sits under the top header, the phone's place
+ * sheet or its resting peek bar (74px, `--psh`).
  *
  * @param {boolean} isMobile the phone layout
+ * @param {number} [cover] what the phone's place sheet covers of the frame's bottom, peek bar included
+ * @param {number} [frameHeight] the map frame's height, px
  * @returns {{paddingTopLeft: number[], paddingBottomRight: number[]}}
  */
-export function homeAndPlacePadding(isMobile) {
+export function homeAndPlacePadding(isMobile, cover = 0, frameHeight = 0) {
+  // Never so much that the two points have no room left between it and the top inset.
+  const bottom = Math.max(150, Math.min(cover + 24, frameHeight - 150));
   return isMobile
-    ? { paddingTopLeft: [48, 90], paddingBottomRight: [48, 150] }
+    ? { paddingTopLeft: [48, 90], paddingBottomRight: [48, bottom] }
     : { paddingTopLeft: [80, 90], paddingBottomRight: [80, 90] };
 }
 

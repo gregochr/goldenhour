@@ -7,6 +7,7 @@ vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
 
 import MapCallout from '../components/map/MapCallout.jsx';
+import { openFullView } from './sheetKit.js';
 
 /**
  * The callout's verdict slot for a place outside a Lite reader's sub-regions (sub-regions-plan §11 S5a-3,
@@ -70,6 +71,7 @@ async function mount(props = {}) {
       />,
     );
   });
+  openFullView();
 }
 
 describe('MapCallout: a place outside the reader\'s sub-regions', () => {

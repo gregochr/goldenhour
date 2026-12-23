@@ -1,21 +1,19 @@
 import {
-  useCallback, useEffect, useLayoutEffect, useRef, useState,
+  useEffect, useLayoutEffect, useRef, useState,
 } from 'react';
 import PropTypes from 'prop-types';
 import { createPortal } from 'react-dom';
 import { useMap } from 'react-leaflet';
 import { placePanelPan, placePanelWidth } from '../../utils/mapCallout.js';
-import { CAMERA_FIT_EVENT } from './camera/cameraGeometry.js';
-import { prefersReducedMotion } from '../../utils/askCamera.js';
 import { markEscapeAnswered } from '../../utils/mapEscape.js';
 import { useAskPlaceSlot } from '../../context/AskPlaceSlotContext.jsx';
-import { subjectWordsOf } from '../../utils/locationTypes.js';
-import FavouriteToggle, { FavouriteUpsell, useFavouriteUpsell } from '../shared/FavouriteToggle.jsx';
+import { FavouriteUpsell, useFavouriteUpsell } from '../shared/FavouriteToggle.jsx';
 import { usePlaceBodyState } from '../../hooks/usePlaceBodyState.js';
 import { useMapPoint } from '../../hooks/useMapPoint.js';
+import { usePlacePan } from '../../hooks/usePlacePan.js';
+import MapPlaceHead from './MapPlaceHead.jsx';
 import MapPlaceBody, { placeCardPropTypes } from './MapPlaceBody.jsx';
 import MapPlaceActions from './MapPlaceActions.jsx';
-import CloseButton from '../shared/CloseButton.jsx';
 
 /** "Zoom to it" floors the zoom rather than merely flying to the point (README section 7 actions). */
 const ZOOM_TO_FLOOR = 12.6;
@@ -141,74 +139,18 @@ export default function MapPlacePanel(props) {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
   }, [locKey]);
 
-  // "On open": keep the view, pan only if the place would be hidden. ONCE per new selection, run as soon as the pane is
-  // real: a place selected while the pane was hidden (a zero-width container) or while a door's fly was still under
-  // way waits for the map's next `moveend` or `resize`, or the container showing, and pans then.
-  const latestRef = useRef(null);
-  useEffect(() => {
-    latestRef.current = {
-      location, locKey, onProgrammaticMove, flyInFlightRef, viewTakenRef, stacked,
-    };
-  });
-  const pannedForRef = useRef(null);
-  // No pan until this time: the dock's resize is settling after a stacked panel came back to the map's edge.
-  const settleUntilRef = useRef(0);
-  const attemptPan = useCallback(() => {
-    const latest = latestRef.current;
-    if (!latest?.location) return;
-    // Ask took the view while this place was selected: the selection is handled, and a later one pans as ever.
-    if (latest.viewTakenRef?.current === latest.location.name) {
-      latest.viewTakenRef.current = null;
-      pannedForRef.current = latest.locKey;
-    }
-    if (pannedForRef.current === latest.locKey) return;
-    const container = map?.getContainer?.();
-    if (!container || !container.offsetWidth) return;
-    if (Date.now() < settleUntilRef.current) return;
-    if (typeof map?.panBy !== 'function' || typeof map?.getSize !== 'function'
-      || typeof map?.latLngToContainerPoint !== 'function') return;
-    // A door's fly is still moving the camera: panning now would fight it. Its `moveend` brings us back.
-    if (latest.flyInFlightRef?.current) return;
-    pannedForRef.current = latest.locKey;
-    const size = map.getSize();
-    // Stacked over Ask, the panel is not over the map at all: the clear area is the whole map, and the controls rest where
-    // they always do.
-    const panelWidth = latest.stacked ? 0 : placePanelWidth(size.x);
-    const reduced = prefersReducedMotion();
-    const offset = placePanelPan({
-      point: map.latLngToContainerPoint([latest.location.lat, latest.location.lon]),
-      size,
-      panelWidth,
-      obstacles: controlObstacles(container, size, panelWidth),
+  // "On open": keep the view, pan only if the place would be hidden (`usePlacePan`, shared with the phone's sheet).
+  const offsetFor = ({ container, size, point: at }) => {
+    // Stacked over Ask, the panel is not over the map at all: the clear area is the whole map, and the controls rest
+    // where they always do.
+    const panelWidth = stacked ? 0 : placePanelWidth(size.x);
+    return placePanelPan({
+      point: at, size, panelWidth, obstacles: controlObstacles(container, size, panelWidth),
     });
-    if (!offset) return;
-    latest.onProgrammaticMove?.();
-    map.panBy(offset, { animate: !reduced });
-  }, [map]);
-  useEffect(() => {
-    if (!location) pannedForRef.current = null;
-    else attemptPan();
-  }, [locKey, location, attemptPan]);
-  useEffect(() => {
-    if (typeof map?.on !== 'function') return undefined;
-    // After every handler of this `moveend` has run (a fly's own clears its in-flight flag), not during it.
-    const later = () => queueMicrotask(attemptPan);
-    map.on('moveend resize', later);
-    // A door's fit that lands after the place was selected moves the camera under it: look again once it settles.
-    const afterFit = () => {
-      pannedForRef.current = null;
-      later();
-    };
-    map.on(CAMERA_FIT_EVENT, afterFit);
-    const container = map.getContainer?.();
-    const observer = typeof ResizeObserver === 'function' && container ? new ResizeObserver(later) : null;
-    observer?.observe(container);
-    return () => {
-      map.off('moveend resize', later);
-      map.off(CAMERA_FIT_EVENT, afterFit);
-      observer?.disconnect();
-    };
-  }, [map, attemptPan]);
+  };
+  const { attemptPan, pannedForRef, holdUntilRef } = usePlacePan(map, {
+    location, locKey, offsetFor, onProgrammaticMove, flyInFlightRef, viewTakenRef,
+  });
 
   // Stacked → the map's edge (Ask closed, or the docked guide took its column): the place is panned clear of the panel
   // once, after the dock's resize has settled. The other way (the map keeps its whole width) never pans.
@@ -218,10 +160,10 @@ export default function MapPlacePanel(props) {
     wasStackedRef.current = stacked;
     if (!was || stacked) return undefined;
     pannedForRef.current = null;
-    settleUntilRef.current = Date.now() + DOCK_SETTLE_MS;
+    holdUntilRef.current = Date.now() + DOCK_SETTLE_MS;
     const timer = setTimeout(attemptPan, DOCK_SETTLE_MS + 20);
     return () => clearTimeout(timer);
-  }, [stacked, attemptPan]);
+  }, [stacked, attemptPan, pannedForRef, holdUntilRef]);
 
   const chromeRoot = map?.getContainer?.()?.parentElement ?? null;
   const target = stackNode ?? chromeRoot;
@@ -253,8 +195,6 @@ export default function MapPlacePanel(props) {
   const bodyProps = {
     ...props, variant: 'panel', state, isDay, closeRef,
   };
-  const sub = [location.regionName, ...subjectWordsOf(location.locationType)].filter(Boolean).join(' · ');
-
   const onPanelKeyDown = (press) => {
     // Stacked over Ask, Escape is "Back to Ask". The panel answers its own press: Ask's native Escape listener ignores
     // anything from inside the slot, and the pane's handler never hears it (it is stopped here, so one press is one layer).
@@ -335,30 +275,13 @@ export default function MapPlacePanel(props) {
             )}
           </div>
         )}
-        <div className="wf-place-head" data-testid="map-callout-head">
-          <div className="wf-place-title">
-            <b>{location.name}</b>
-            {sub && <span className="wf-place-sub">{sub}</span>}
-          </div>
-          <div className="wf-place-controls">
-            <FavouriteToggle
-              kind="place"
-              id={location.id ?? null}
-              name={location.name}
-              upsell={favouriteUpsell}
-              testId="map-callout-favourite"
-              icon
-            />
-            {!stacked && (
-              <CloseButton
-                ref={closeRef}
-                label={`Close ${location.name}`}
-                testId="map-callout-close"
-                onClick={() => onClose?.()}
-              />
-            )}
-          </div>
-        </div>
+        <MapPlaceHead
+          location={location}
+          variant="panel"
+          upsell={favouriteUpsell}
+          closeRef={closeRef}
+          onClose={stacked ? null : () => onClose?.()}
+        />
         {/* Between the head and the scroller, never inside the scroller: its trigger is in the fixed head, so an upsell
             that scrolled away with the body would open out of sight with focus on an invisible heading. */}
         <FavouriteUpsell upsell={favouriteUpsell} />

@@ -10,7 +10,7 @@ import { DARK_SKY_THRESHOLD } from './darkSky.js';
  * <p>Everything here is DOM-free: the maths take already-measured pixel rects, exactly the split
  * {@code utils/mapLabels.js} draws for the same reason — a caller ({@code components/map/MapPlacePanel.jsx}, or
  * {@code MapCallout.jsx} for the phone card) does the Leaflet projection and the DOM measurement, and hands this
- * module the numbers. The PHONE card's own placement maths (band and anchor) live in `mapCalloutPhone.js`.
+ * module the numbers. The phone's place sheet has its own, in `placeSheet.js`.
  */
 
 /** The docked place panel's widest width, px (K1 of `docs/engineering/map-place-panel-plan.md`). */

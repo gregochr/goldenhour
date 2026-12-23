@@ -44,6 +44,20 @@ describe('homeAndPlacePadding', () => {
     expect(homeAndPlacePadding(true)).toEqual({ paddingTopLeft: [48, 90], paddingBottomRight: [48, 150] });
   });
 
+  it('keeps the phone\'s door clear of a place sheet, with a 24px margin', () => {
+    expect(homeAndPlacePadding(true, 420, 700).paddingBottomRight).toEqual([48, 444]);
+  });
+
+  it('never asks for more than the frame can give, and never less than the bare inset', () => {
+    expect(homeAndPlacePadding(true, 600, 700).paddingBottomRight).toEqual([48, 550]);
+    expect(homeAndPlacePadding(true, 420, 200).paddingBottomRight).toEqual([48, 150]);
+    expect(homeAndPlacePadding(true, 20, 700).paddingBottomRight).toEqual([48, 150]);
+  });
+
+  it('ignores a sheet off the phone: there is none', () => {
+    expect(homeAndPlacePadding(false, 420, 700).paddingBottomRight).toEqual([80, 90]);
+  });
+
   it('uses the wider insets elsewhere', () => {
     expect(homeAndPlacePadding(false)).toEqual({ paddingTopLeft: [80, 90], paddingBottomRight: [80, 90] });
     expect(HOME_AND_PLACE_MAX_ZOOM).toBe(11);

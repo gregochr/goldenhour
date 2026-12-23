@@ -20,6 +20,7 @@ vi.mock('../api/outcomeRatingApi.js', () => ({
 }));
 
 import MapCallout from '../components/map/MapCallout.jsx';
+import { openFullView } from './sheetKit.js';
 import OutcomeRatingBlock from '../components/map/OutcomeRatingBlock.jsx';
 
 function makeMap() {
@@ -121,6 +122,7 @@ async function mount(props = {}) {
       />,
     );
   });
+  openFullView();
   return result;
 }
 
