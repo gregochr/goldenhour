@@ -1,6 +1,4 @@
-import React, {
-  Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
-} from 'react';
+import React, { Suspense, useCallback, useEffect, useId, useMemo, useRef } from 'react';
 import OperationsScreen from './OperationsScreen.jsx';
 import withDefaults from '../utils/withDefaults.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
@@ -54,7 +52,6 @@ import useAskSheet from '../hooks/useAskSheet.js';
 import useAskDock from '../hooks/useAskDock.js';
 import useAskSlashKey from '../hooks/useAskSlashKey.js';
 import useShellDerivations from '../hooks/useShellDerivations.js';
-import { formatMapRoute } from '../utils/mapRoute.js';
 import { areaMapWindow } from '../utils/areaFind.js';
 import { foreignDialogOpen } from '../utils/shellForeignDialog.js';
 import useAppInertWhile from '../hooks/useAppInertWhile.js';
@@ -82,6 +79,9 @@ import {
   WindowFirstHeatStrip, warmStackedChunks,
 } from './shell/shellChunks.js';
 import useShellLayerState from '../hooks/useShellLayerState.js';
+import useShellBackLayers from '../hooks/useShellBackLayers.js';
+import useShellCloseEdges from '../hooks/useShellCloseEdges.js';
+import useShellCloseRegistration from '../hooks/useShellCloseRegistration.js';
 
 /**
  * The Coming up pane's `onShowOnMap` when the shell was handed no Map door (no forecast to map). The
@@ -355,48 +355,7 @@ export default function WindowFirstShell(props) {
       ) ?? true),
     }
     : null;
-
-  /**
-   * Takes every dialog this shell owns down when `App`'s settings dialog opens — by whichever route.
-   *
-   * <p>⚠️ {@code UserSettingsModal} is a SIBLING of this shell in `AppOverlays`: it is not a `Modal` rendered
-   * here, {@code stackedOverLayer} cannot see it, and it takes no {@code stacked} opt-in. So it cannot
-   * be ordered against a dialog of ours — it can only arrive with none of ours up, or two elements
-   * claim {@code aria-modal="true"} and the lower one's Escape listener, still armed, closes the
-   * dialog the reader cannot see. The cog and the tick line's nudge are this shell's own controls and
-   * close first themselves. The Map tab's ⌂ is not: with no postcode saved it opens settings through
-   * the map pane's own {@code onOpenSettings}, which `App` hands the pane directly — and it is
-   * reachable while a dialog of ours is up, because the four-day sheet opens OVER the map (O-18) and
-   * the map under it is a whole interactive pane a keyboard reader can Tab onto (O-20 arm A). So
-   * `App` says when its dialog is open, and the rising edge takes ours down — through
-   * {@link closeShellLayers}, which moves nothing: settings is not a destination, and
-   * from the peek the reader must be left on the map they were back-tracking to.
-   *
-   * <p>During render rather than in an effect, which is what keeps it in the SAME commit as the
-   * dialog it yields to — React re-renders this component before committing when it sets its own
-   * state during render, so no commit holds both. An effect's close would land in a second commit:
-   * the DOM would hold both claiming the modal in between, and the settings dialog would already
-   * have recorded its return address, so this route would send focus back somewhere different from
-   * the menu's and the nudge's, whose closes share a commit with the open. (Placed below every state
-   * {@link closeShellLayers} writes, which calling it during render requires.)
-   *
-   * <p>Keyed on the edge, not the level. A dialog of ours opened WHILE settings stands — by Tabbing
-   * out of it onto the page — is the reverse route, of the same family as the Tab-out residual
-   * plan-matrix §11c records, and is not answered here: closing on the level would make every
-   * control behind the settings backdrop a dead one instead.
-   */
-  const [settingsWasOpen, setSettingsWasOpen] = useState(settingsOpen);
-  if (settingsOpen !== settingsWasOpen) {
-    setSettingsWasOpen(settingsOpen);
-    if (settingsOpen) closeShellLayers();
-  }
-  // Operations opening by ANY route (the menu, the aurora banner, a typed or pasted `#manage` address, Forward) takes
-  // every dialog of the screen it covers down in the same commit (one-screen-plan.md D9). Same during-render edge.
-  const [operationsWasShown, setOperationsWasShown] = useState(operationsShown);
-  if (operationsShown !== operationsWasShown) {
-    setOperationsWasShown(operationsShown);
-    if (operationsShown) closeShellLayers();
-  }
+  useShellCloseEdges({ settingsOpen, closeShellLayers, operationsShown });
   // The map view's doors: `openMap` and its body, `closeMap`, the animated close, `showOnMap` and the registration with
   // `App` (shell-app-split-plan.md W7b). Called at `resolveFrom`'s old slot; its register runs ahead of the `mapFromRef` copy, the `closeOwnDialogs` refresh and
   // `registerCloseDialogs` (independent refs, read only from click handlers), and after its own refresh.
@@ -406,38 +365,9 @@ export default function WindowFirstShell(props) {
     hasMapPane, mapOpen, mapOpenRef, mapFromRef, mapFocusReturnRef, mapTitleRef, setMapView, setMapRoute, setMapNote,
     locations, outlierKeys, ratingLens, reachLens, onOpenMapTab, closeShellLayers, registerOpenMap,
   });
-  // The element the open was pressed on, kept by an effect (the close that needs it runs after the state is gone).
-  // `mapFromRef` is a ref from `useMapViewState`, stable for the shell's life, which the lint cannot see through the hook.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (mapView) mapFromRef.current = mapView.from; }, [mapView]);
-  /**
-   * Operations' focus (one-screen-plan.md D9). Closing returns focus to the ☰ menu button (the door it was opened
-   * through, in the commit that shows the screen again, whichever way it closed: "‹ PhotoCast", Back or Forward).
-   * Opening needs nothing here: {@code OperationsScreen} focuses its own heading on mount.
-   */
-  const operationsWasUp = useRef(false);
-  useLayoutEffect(() => {
-    if (operationsWasUp.current && !operationsShown) {
-      (menuBtnRef.current ?? screenHeadingNode())?.focus({ preventScroll: true });
-    }
-    operationsWasUp.current = operationsShown;
-  }, [operationsShown, screenHeadingNode, menuBtnRef]);
-
-  /**
-   * Registers a "close the dialogs this shell owns" callback with `App` (overlay convergence C4).
-   * The aurora banner sits OUTSIDE the shell and, pressed with the map view open, moves nothing - so nothing
-   * would take a Map-hosted four-day sheet down before the window changed under it. The closer is
-   * {@link closeShellLayers}, the shell's one list of what a dialog is. Kept in a
-   * ref refreshed every commit (it closes over this render's state), and registered once.
-   */
-  const closeOwnDialogs = useRef(null);
-  useEffect(() => {
-    closeOwnDialogs.current = () => closeShellLayers();
+  useShellCloseRegistration({
+    mapView, mapFromRef, operationsShown, menuBtnRef, screenHeadingNode, closeShellLayers, registerCloseDialogs,
   });
-  useEffect(() => {
-    registerCloseDialogs?.(() => closeOwnDialogs.current?.());
-    return () => registerCloseDialogs?.(null);
-  }, [registerCloseDialogs]);
 
   // Declared before the handoff effect that sets them (`react-hooks/immutability`).
   // True while the location sheet up was opened from Ask's SHEET (set by `askOpenInPlan`).
@@ -473,28 +403,10 @@ export default function WindowFirstShell(props) {
   } = useLocationSheetIndexes({
     locations, sheetSpot, briefing, searchSeed, areaSheet, favouritesState, scoreRows, regions, origin,
   });
-  // Back closes the Plan dialogs (back-closes-dialogs-plan.md, PR 2b). Each registers from the shell's DERIVED open
-  // state, outside every `Suspense`, never from the lazy dialog's mount: a cold chunk neither delays the entry nor
-  // turns a swap into a pop and a push, and a card that leaves `windowCards` on a data refresh unregisters (the engine
-  // traverses). `onBack` is the close Escape runs. Always registered while open, never mirrored from `escapeEnabled` or
-  // `stacked`: the store's order picks the top layer. An `openSheetLayer` swap A -> B keeps the same layer open, so it is
-  // the same depth: no `go`, no extra push.
-  useBackLayer({ open: sheetCard != null, onBack: () => openSheetLayer(null) });
-  useBackLayer({ open: sheetSpot != null, onBack: () => openSheetLayer(null) });
-  useBackLayer({ open: areaSheet != null, onBack: () => setAreaSheet(null) });
-  // The map view is the BASE layer (one-screen-plan.md D3): it owns one history entry whose address is the layer's
-  // url (`#map/<date>/<event>[/<id>]`, written by the engine, D4), and a sheet, Find or the List stacks over it. Back
-  // closes the top layer first and the view last. A view opened from the page's own address is
-  // activation-gated: the first gesture pushes its entry, until then Back is the browser's.
-  const mapUrl = mapOpen ? formatMapRoute(mapRoute) : undefined;
-  useBackLayer({
-    open: mapOpen,
-    mode: 'close',
-    url: mapUrl,
-    activationGated: mapView?.loadTime === true,
-    onBack: () => closeMap(),
+  useShellBackLayers({
+    sheetCard, openSheetLayer, sheetSpot, areaSheet, setAreaSheet, mapOpen, mapRoute, mapView, closeMap, searchSeed,
+    setSearchSeed,
   });
-  useBackLayer({ open: searchSeed != null, onBack: () => setSearchSeed(null) });
 
   useLiftToApp({
     evaluationScores, onEvaluationScoresChange, seasonalFeatures: briefing?.seasonalFeatures, onSeasonalFeaturesChange,
