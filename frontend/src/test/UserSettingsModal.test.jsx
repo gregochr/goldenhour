@@ -2596,3 +2596,18 @@ describe('UserSettingsModal — the radius of a Pro reader with no home', () => 
     expect(screen.getByText('Set a home postcode first — the radius is measured from it.')).toBeInTheDocument();
   });
 });
+
+describe('UserSettingsModal — what a refused refresh says', () => {
+  it.each([
+    [400, undefined, 'Set a home location first.'],
+    [429, undefined, 'Drive times were refreshed recently. Please wait before trying again.'],
+  ])('on a %s shows its own sentence', async (status, data, sentence) => {
+    getSettings.mockReset().mockResolvedValue({ ...PRO_SETTINGS, driveTimesCalculatedAt: null });
+    refreshDriveTimes.mockReset().mockRejectedValue({ response: { status, data } });
+    renderModal();
+
+    fireEvent.click(await screen.findByTestId('settings-refresh-drive-btn'));
+
+    expect(await screen.findByTestId('settings-refresh-error')).toHaveTextContent(sentence);
+  });
+});
