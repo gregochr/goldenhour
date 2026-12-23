@@ -12,6 +12,7 @@ import {
 import WindowFirstShell from '../components/WindowFirstShell.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { warmSettingsModal } from '../utils/settingsModalChunk.js';
+import { lensShellCtx } from './shellLensHarness.jsx';
 
 let mockIsMobile = false;
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
@@ -29,48 +30,8 @@ const LIGHT = {
 };
 const LAKES = { id: 3, name: 'The Lake District', baseName: 'Keswick' };
 
-const ctx = () => ({
-  briefing: { generatedAt: `${TODAY}T12:00:00`, hotTopics: [] },
-  loading: false,
-  // The heat strip's thumbnails replaced the day rail's tiles at P2 (plan D1). Empty here, with an
-  // empty catalogue beside it: the strip withdraws entirely without spots to draw, which keeps
-  // these files about the shell's wiring rather than about a canvas.
-  heatStripCards: [],
-  heatSpots: [],
-  heatPointSets: new Map(),
-  windowCards: [],
-  paneItems: [],
-  upcomingEvents: [],
-  travelDayDates: new Set(),
-  evaluationScores: new Map(),
-  scoreIndex: new Map(),
-  reachById: new Map(),
-  todayStr: TODAY,
-  tomorrowStr: '2026-08-09',
-  homePlace: 'Newcastle',
-  isPro: true,
-  isLiteUser: false,
-  reachLens: {
-    tier: { id: '45', label: '45 min', limitMinutes: 45 },
-    tierId: '45',
-    defaultTier: { id: '45', label: '45 min', limitMinutes: 45 },
-    defaultTierId: '45',
-    weekend: false,
-    overridden: false,
-    locked: false,
-    selectTier: vi.fn(),
-    resetToDefault: vi.fn(),
-  },
-  ratingLens: {
-    floor: { id: 'any', min: null, label: 'Any rating' },
-    floorId: 'any',
-    minRating: null,
-    selectFloor: vi.fn(),
-  },
-});
-
 function draw(overrides = {}, extra = {}) {
-  let context = { ...ctx(), ...overrides };
+  let context = { ...lensShellCtx(TODAY), ...overrides };
   vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockImplementation(() => context);
   const props = {
     onOpenSettings: vi.fn(), onSignOut: vi.fn(), onShowOnMap: vi.fn(), onSetPostcode: vi.fn(), locations: [],
