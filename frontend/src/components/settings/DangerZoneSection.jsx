@@ -2,8 +2,8 @@ import DeleteAccountRegion from './DeleteAccountRegion.jsx';
 import { deletionShape } from './deletionPropTypes.js';
 
 /**
- * The danger zone: every role, the administrator included: an admin's attempt is a 409 the region
- * reports in the server's words, so the refusal is not duplicated here.
+ * The danger zone, drawn for every role, the administrator included. The server answers an admin's
+ * attempt with a 409 and the region shows its words, so the refusal is not repeated here.
  */
 export default function DangerZoneSection({ deletion }) {
   const {
