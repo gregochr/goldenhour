@@ -150,7 +150,7 @@ describe('RegisterPage branches', () => {
       await act(async () => { await Promise.resolve(); });
       expect(AuthApi.resendVerification).toHaveBeenCalledWith('new@example.com');
       expect(screen.getByTestId('resend-button')).toHaveTextContent('Resend in 60s');
-      expect(screen.getByTestId('resend-button')).toBeDisabled();
+      expect(screen.getByTestId('resend-button')).toHaveAttribute('aria-disabled', 'true');
       await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
       expect(screen.getByTestId('resend-button')).toHaveTextContent('Resend in 59s');
     });
@@ -255,6 +255,34 @@ describe('RegisterPage branches', () => {
 
       expect(field).toBe(screen.getByTestId('waitlist-email'));
       expect(field).toHaveAttribute('autocomplete', 'email');
+    });
+  });
+
+  describe('resending, one request per press', () => {
+    async function toCheckEmail() {
+      const widgets = installCapturingTurnstile();
+      AuthApi.register.mockResolvedValue({});
+      renderPage();
+      fillForm();
+      answer(widgets, 0, 'reg-token');
+      fireEvent.click(screen.getByTestId('reg-submit'));
+      return screen.findByTestId('resend-button');
+    }
+
+    it('sends nothing for a second press while the first is out, or during the cooldown', async () => {
+      const button = await toCheckEmail();
+      let land;
+      AuthApi.resendVerification.mockReturnValue(new Promise((resolve) => { land = resolve; }));
+
+      fireEvent.click(button);
+      fireEvent.click(button);
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).not.toBeDisabled();
+      await act(async () => { land({}); });
+      fireEvent.click(button);
+
+      expect(AuthApi.resendVerification).toHaveBeenCalledTimes(1);
+      expect(button).not.toBeDisabled();
     });
   });
 });

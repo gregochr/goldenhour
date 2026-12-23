@@ -14,6 +14,7 @@ import SubRegionStepCard from './subregions/SubRegionStepCard.jsx';
 import { persistSubRegions } from '../utils/subRegionSave.js';
 import { pickerApplies, SAVE_FAILED } from '../utils/subRegionCopy.js';
 import { apiErrorMessage } from '../utils/apiError.js';
+import { BUSY_BUTTON_SECONDARY } from '../utils/busyButton.js';
 const STEPS = { REGISTER: 'REGISTER', CHECK_EMAIL: 'CHECK_EMAIL', VERIFY: 'VERIFY', SET_PASSWORD: 'SET_PASSWORD', HOME: 'HOME', SUB_REGIONS: 'SUB_REGIONS', SUCCESS: 'SUCCESS', WAITLIST: 'WAITLIST' };
 
 /**
@@ -68,6 +69,7 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [resendCooldown, setResendCooldown] = useState(0);
+  const [resending, setResending] = useState(false);
   // Marketing consent is an active opt-in (UK PECR/GDPR): unticked until the reader ticks it.
   const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -166,6 +168,9 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
   }
 
   async function handleResend() {
+    // One request per press: the cooldown only starts once the server has answered.
+    if (resending || resendCooldown > 0) return;
+    setResending(true);
     setError('');
     try {
       await resendVerification(email);
@@ -177,6 +182,8 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
       } else {
         setError(err?.response?.data?.error ?? 'Failed to resend. Please try again.');
       }
+    } finally {
+      setResending(false);
     }
   }
 
@@ -438,9 +445,9 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
 
             <button
               type="button"
-              className="btn-secondary text-xs"
+              className={`btn-secondary text-xs ${BUSY_BUTTON_SECONDARY}`}
               onClick={handleResend}
-              disabled={resendCooldown > 0}
+              aria-disabled={resending || resendCooldown > 0 || undefined}
               data-testid="resend-button"
             >
               {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend verification email'}
