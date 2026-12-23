@@ -73,6 +73,14 @@ function allowedBoundsOf(spots, allowedIds) {
 }
 
 /**
+ * Moves when the READER changes what the area is (their origin, saved home, recalculated drive times or sub-region
+ * picks), never when data merely lands: the map's camera refits for the first and not always the second.
+ */
+function framingMarkOf(origin, homeSettingsVersion, driveTimesVersion, allowedIds) {
+  return [origin?.id ?? 'home', homeSettingsVersion, driveTimesVersion, allowedIds?.join(',') ?? ''].join('|');
+}
+
+/**
  * Subscribes to everything that can change whether this page is the one in front of the reader:
  * the document's visibility (a background browser tab) and the window's focus (another app raised
  * over a still-visible window). Module-level, so `useSyncExternalStore` sees one stable subscribe
@@ -313,7 +321,7 @@ export default function WindowFirstMapPane({
     heatSpots, heatPointSets, heatStripCards, upcomingEvents, reachById, homePlace, todayStr,
     origin, effectiveReachById, scoreRows, scoresLoaded, briefing, regions, tideLocked, driveLocked,
     allowedLocationIds, reachLens = null, reachVerdicts = null, reachMeasured, windowCards = null,
-    baseLight = null,
+    baseLight = null, homeSettingsVersion = 0, driveTimesVersion = 0,
   } = useWindowFirstBriefing();
   /**
    * The Plan's window cards by {@code windowKey}, for the Map's "Best bet · why" and List (glance-to-map-plan.md G1):
@@ -688,6 +696,7 @@ export default function WindowFirstMapPane({
     return {
       enabled: heatSpots.length > 0,
       hasHome,
+      framingMark: framingMarkOf(origin, homeSettingsVersion, driveTimesVersion, allowedLocationIds),
       // The briefing body was shaped by the reader's sub-region picks (S5a): `Array.isArray` of the
       // served `allowedLocationIds`, an empty array included. Never the role.
       shaped: isShaped(allowedLocationIds),
@@ -835,7 +844,7 @@ export default function WindowFirstMapPane({
       beyondRegionNames: origin ? [] : beyondRegions(heatSpots, reachById),
     };
   }, [heatSpots, heatPointSets, servedWindowStates, heatStripCards, pastHeat, tideByWindow, reachById, homePlace,
-    todayStr, origin, effectiveReachById, allowedLocationIds]);
+    todayStr, origin, effectiveReachById, allowedLocationIds, homeSettingsVersion, driveTimesVersion]);
 
   useEffect(() => {
     const el = wrapRef.current;

@@ -5,7 +5,7 @@ import { useMap } from 'react-leaflet';
 import {
   ASK_FIT_MAX_ZOOM, ASK_SELECT_ZOOM, chromeHeightOf, fitPadding, NO_INSET, prefersReducedMotion, selectOffset,
 } from '../../utils/askCamera.js';
-import { VIEW_TAKEN_EVENT, containerIsUnsized } from './camera/cameraGeometry.js';
+import { VIEW_TAKEN_EVENT, containerIsUnsized, panelPx } from './camera/cameraGeometry.js';
 
 /** How long after the LAST frame resize the picks are fitted again, in ms (the dock animates 280ms). */
 export const SETTLE_REFIT_MS = 250;
@@ -115,13 +115,14 @@ const insetKeyOf = (inset) => `${inset.top ?? 0}|${inset.right ?? 0}|${inset.bot
  * @param {function(): void} [props.onTakeView] called before a fit or a pick of the camera's own (not a
  *        re-apply): the selected place's pan is then owed to nobody ({@code useMapCamera})
  * @param {?number} [props.overtakenAnswerId] the newest answer id a later press overtook, or null
+ * @param {?function(): boolean} [props.panelRoom] whether the docked place panel is up, or about to open over the map
  * @param {function(number): void} [props.onOwnMove] called, before each move of the camera's own, with
  *        the {@code Date.now()} value at which it will have ended — so whoever must tell the camera's
  *        zooms from a hand's (the peek sheet's map-touch listener) can
  */
 export default function AskCameraController({
   active, answerId, points, selection, inset = NO_INSET, onOwnMove = null, onTakeView = null, doorNonce = null,
-  overtakenAnswerId = null, placeCover = 0,
+  overtakenAnswerId = null, placeCover = 0, panelRoom = null,
 }) {
   const map = useMap();
   /** The answer already fitted — never fitted twice. */
@@ -163,9 +164,17 @@ export default function AskCameraController({
   const covered = placeCover > (inset.bottom ?? 0) ? { ...inset, bottom: placeCover } : inset;
   useEffect(() => {
     latest.current = {
-      points, selection, inset: covered, insetKey: insetKeyOf(inset),
+      points, selection, inset: covered, insetKey: insetKeyOf(inset), panelRoom,
     };
   });
+  /**
+   * The inset with the docked place panel's width on the right, asked as a move is made: a panel that opens later does
+   * not re-apply, or a pin tap would snap the map back to the picks.
+   */
+  const clearOfPanel = (pad) => {
+    const width = panelPx(map, latest.current.panelRoom?.() === true);
+    return width > 0 ? { ...pad, right: (pad.right ?? 0) + width } : pad;
+  };
 
   const hasPoints = points.length > 0;
   const insetKey = insetKeyOf(inset);
@@ -226,7 +235,7 @@ export default function AskCameraController({
       fittedFor.current = answerId;
       selectedNonce.current = sel?.nonce ?? null;
       const bounds = L.latLngBounds(pts.map((p) => [p.lat, p.lng]));
-      const options = fitOptions(map, pad);
+      const options = fitOptions(map, clearOfPanel(pad));
       lastMove.current = { kind: 'fit', bounds };
       if (reduced) map.fitBounds(bounds, { ...options, animate: false });
       else map.flyToBounds(bounds, { ...options, duration: FLIGHT_SECONDS });
@@ -243,7 +252,7 @@ export default function AskCameraController({
       }
       takeView();
       startOwnMove();
-      const at = selectCentre(map, sel, pad);
+      const at = selectCentre(map, sel, clearOfPanel(pad));
       lastMove.current = { kind: 'pick', sel };
       if (reduced) map.setView(at, ASK_SELECT_ZOOM, { animate: false });
       else map.flyTo(at, ASK_SELECT_ZOOM, { duration: FLIGHT_SECONDS });
@@ -264,9 +273,9 @@ export default function AskCameraController({
       appliedInset.current = latest.current.insetKey;
       startOwnMove();
       if (move.kind === 'fit') {
-        map.fitBounds(move.bounds, { ...fitOptions(map, pad), animate: false });
+        map.fitBounds(move.bounds, { ...fitOptions(map, clearOfPanel(pad)), animate: false });
       } else {
-        map.setView(selectCentre(map, move.sel, pad), ASK_SELECT_ZOOM, { animate: false });
+        map.setView(selectCentre(map, move.sel, clearOfPanel(pad)), ASK_SELECT_ZOOM, { animate: false });
       }
     };
     const onResize = () => {
@@ -360,4 +369,5 @@ AskCameraController.propTypes = {
   doorNonce: PropTypes.number,
   overtakenAnswerId: PropTypes.number,
   placeCover: PropTypes.number,
+  panelRoom: PropTypes.func,
 };
