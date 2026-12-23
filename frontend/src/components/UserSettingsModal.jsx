@@ -9,13 +9,14 @@ import PasswordInput from './auth/PasswordInput.jsx';
 import { deleteAccount } from '../api/accountApi.js';
 import { updateMarketingEmailOptIn } from '../api/authApi';
 import {
-  getSettings, lookupPostcode, saveHome, refreshDriveTimes,
+  getSettings, lookupPostcode, refreshDriveTimes,
 } from '../api/settingsApi';
 import { formatRelativeAge } from '../utils/relativeTime.js';
 import { apiErrorMessage } from '../utils/apiError.js';
 import { BUSY_BUTTON, BUSY_BUTTON_DANGER } from '../utils/busyButton.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import useGeolocationPostcode from '../hooks/useGeolocationPostcode.js';
+import useHomeWrites from '../hooks/useHomeWrites.js';
 import { useGuide } from '../context/GuideContext.jsx';
 import { GuideWhy } from './guide/GuideLink.jsx';
 import CloseButton from './shared/CloseButton.jsx';
@@ -110,10 +111,7 @@ export default function UserSettingsModal({
   const [radius, setRadius] = useState(null);
   const [radiusSaving, setRadiusSaving] = useState(false);
   const [radiusError, setRadiusError] = useState(false);
-  const [radiusChosen, setRadiusChosen] = useState(false);
-  // The value shown when nothing is in question: a release that leaves the slider here saves nothing. Null after a
-  // failed save, so that releasing on the same value tries again.
-  const radiusSentRef = useRef(null);
+  const homeWrites = useHomeWrites(DEFAULT_RADIUS_MILES);
   // Marketing-email consent (UK GDPR Art 7(3): withdrawing must be as easy as giving). Seeded ONLY
   // from the server's settings payload, never from `AuthContext`, whose copy defaults to true when
   // unknown. A missing field is "not consented".
@@ -229,12 +227,10 @@ export default function UserSettingsModal({
       if (!marketingSavingRef.current) setMarketingOptIn(data.marketingEmailOptIn === true);
       if (data.homePostcode) setPostcode(data.homePostcode);
       setRadius(data.localRadiusMiles ?? DEFAULT_RADIUS_MILES);
-      radiusSentRef.current = data.localRadiusMiles ?? DEFAULT_RADIUS_MILES;
-      // Whether the value came from the SERVER or is just the slider's display fallback. Without
-      // this the first postcode save wrote 22 into the column V136 deliberately leaves NULL,
-      // converting "never chosen" into "chose 22" and overriding the server-side default for a
-      // user who never touched the slider.
-      setRadiusChosen(data.localRadiusMiles != null);
+      // The hook keeps what the SERVER holds apart from the slider's display fallback. Without that the first
+      // postcode save wrote 22 into the column V136 deliberately leaves NULL, converting "never chosen" into
+      // "chose 22" and overriding the server-side default for a user who never touched the slider.
+      homeWrites.load(data);
       if (data.driveTimesCalculatedAt && data.homePostcode) {
         setDriveTimesPostcode(data.homePostcode);
       }
@@ -247,7 +243,7 @@ export default function UserSettingsModal({
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [homeWrites]);
 
   // Land on the field the caller opened the dialog for. The map's "centre on home" control, with
   // no postcode saved, is a signpost — it exists to say where the missing setting is — so it must
@@ -325,10 +321,9 @@ export default function UserSettingsModal({
     lookupSeq.current += 1;
     setSaving(true);
     try {
-      // null when the user has never chosen one, so the column stays NULL and the server keeps
-      // deciding what the default means.
-      const updated = await saveHome(lookupResult.postcode, lookupResult.latitude,
-        lookupResult.longitude, radiusChosen ? radius : null);
+      const updated = await homeWrites.saveNewHome(lookupResult);
+      // The newest chosen radius went with it, so an earlier failure to save one is settled.
+      setRadiusError(false);
       // The save does not geocode, so its response names no place; the lookup it saved does, from
       // the same postcodes.io answer the settings read would give.
       const saved = { ...updated, homePlaceName: updated?.homePlaceName ?? lookupResult.placeName ?? null };
@@ -353,34 +348,31 @@ export default function UserSettingsModal({
    *
    * Requires a saved home, because the radius is measured FROM it — the field is disabled without
    * one. Sends the stored postcode back unchanged rather than inventing a radius-only endpoint:
-   * the two settings belong to the same record and the same screen.
+   * the two settings belong to the same record and the same screen — and so the two writes take
+   * turns (`useHomeWrites`).
    */
   const handleRadiusCommit = async (next) => {
     if (!settings?.homePostcode || settings.homeLatitude == null) return;
-    // One gesture can end twice (touchend, then mouseup), and a press that moved nothing chose nothing.
-    if (next === radiusSentRef.current) return;
-    radiusSentRef.current = next;
     // Moving the slider IS choosing.
-    setRadiusChosen(true);
+    const write = homeWrites.saveRadius(next);
+    if (!write) return;
     setRadiusSaving(true);
     setRadiusError(false);
     try {
-      const updated = await saveHome(settings.homePostcode, settings.homeLatitude,
-        settings.homeLongitude, next);
+      const updated = await write.done;
       // Merge rather than replace: saveHome's response carries no resolved place name (it does
       // not geocode), so assigning it wholesale blanked the "Durham, County Durham" line the
       // user was looking at.
       setSettings((prev) => ({ ...prev, ...updated, homePlaceName: updated?.homePlaceName
         ?? prev?.homePlaceName }));
       // Trust the server's echo over the local value — it clamps to 10-50.
-      if (updated?.localRadiusMiles != null) setRadius(updated.localRadiusMiles);
+      if (write.isLatest() && updated?.localRadiusMiles != null) setRadius(updated.localRadiusMiles);
     } catch {
       // Surfaced, not swallowed. A silent failure left the slider showing a value that was never
       // persisted, so the setting looked applied and the panel disagreed with it.
-      radiusSentRef.current = null;
-      setRadiusError(true);
+      if (write.isLatest()) setRadiusError(true);
     } finally {
-      setRadiusSaving(false);
+      if (write.isLatest()) setRadiusSaving(false);
     }
   };
 

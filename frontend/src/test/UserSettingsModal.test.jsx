@@ -2108,3 +2108,79 @@ describe('UserSettingsModal — the radius is saved only when the reader chooses
     expect(saveHome).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('UserSettingsModal — home and radius are written one at a time', () => {
+  const open = async () => {
+    getSettings.mockReset().mockResolvedValue(HOMED);
+    lookupPostcode.mockReset().mockResolvedValue(MORPETH);
+    saveHome.mockReset();
+    renderModal();
+    await screen.findByTestId('settings-radius-slider');
+  };
+  const stored = (postcode, latitude, longitude, localRadiusMiles) => ({
+    ...HOMED, homePostcode: postcode, homeLatitude: latitude, homeLongitude: longitude, localRadiusMiles,
+  });
+  const choose = (value) => land(() => {
+    fireEvent.change(screen.getByTestId('settings-radius-slider'), { target: { value } });
+    fireEvent.mouseUp(screen.getByTestId('settings-radius-slider'));
+  });
+  const saveMorpeth = async () => {
+    fireEvent.change(screen.getByTestId('settings-postcode-input'), { target: { value: 'NE61 1AA' } });
+    await land(() => fireEvent.click(screen.getByTestId('settings-lookup-btn')));
+    await land(() => fireEvent.click(screen.getByTestId('settings-save-home-btn')));
+  };
+
+  it('holds a radius chosen during a home save, then sends it with the new home', async () => {
+    await open();
+    const home = deferred();
+    saveHome.mockReturnValueOnce(home.promise).mockResolvedValue(stored('NE61 1AA', 55.17, -1.69, 30));
+
+    await saveMorpeth();
+    await choose('30');
+    expect(saveHome).toHaveBeenCalledTimes(1);
+    await land(() => home.resolve(stored('NE61 1AA', 55.17, -1.69, null)));
+
+    expect(saveHome).toHaveBeenLastCalledWith('NE61 1AA', 55.17, -1.69, 30);
+    expect(saveHome).toHaveBeenCalledTimes(2);
+  });
+
+  it('holds a home saved during a radius save, then sends it with that radius', async () => {
+    await open();
+    const radius = deferred();
+    saveHome.mockReturnValueOnce(radius.promise).mockResolvedValue(stored('NE61 1AA', 55.17, -1.69, 30));
+
+    await choose('30');
+    await saveMorpeth();
+    expect(saveHome).toHaveBeenCalledTimes(1);
+    await land(() => radius.resolve(stored('EH1 1BB', 55.95, -3.19, 30)));
+
+    expect(saveHome).toHaveBeenLastCalledWith('NE61 1AA', 55.17, -1.69, 30);
+    expect(saveHome).toHaveBeenCalledTimes(2);
+  });
+
+  it('sends a waiting radius with the home the server still holds when the home save fails', async () => {
+    await open();
+    const home = deferred();
+    saveHome.mockReturnValueOnce(home.promise).mockResolvedValue(stored('EH1 1BB', 55.95, -3.19, 30));
+
+    await saveMorpeth();
+    await choose('30');
+    await land(() => home.reject(new Error('down')));
+
+    expect(saveHome).toHaveBeenLastCalledWith('EH1 1BB', 55.95, -3.19, 30);
+  });
+
+  it('keeps the slider on the newer value, still saving, while an older radius save answers', async () => {
+    await open();
+    const first = deferred();
+    saveHome.mockReturnValueOnce(first.promise).mockReturnValue(new Promise(() => {}));
+
+    await choose('30');
+    await choose('40');
+    await land(() => first.resolve(stored('EH1 1BB', 55.95, -3.19, 30)));
+
+    expect(screen.getByTestId('settings-radius-value')).toHaveTextContent('40 miles');
+    expect(screen.getByTestId('settings-radius-status')).toHaveTextContent('Saving…');
+    expect(saveHome).toHaveBeenLastCalledWith('EH1 1BB', 55.95, -3.19, 40);
+  });
+});
