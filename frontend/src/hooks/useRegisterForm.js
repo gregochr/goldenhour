@@ -4,7 +4,8 @@ import useTurnstileSlot from './useTurnstileSlot.js';
 import { STEPS } from '../utils/registerSteps.js';
 
 const USERNAME_PATTERN = /^[a-zA-Z0-9_-]{3,30}$/;
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// The domain up to its last dot cannot itself match a dot after its first character, so it cannot backtrack.
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@][^\s@.]*\.[^\s@]+$/;
 
 /**
  * The registration form: the username, the two ticks, its own Turnstile, and the one request.

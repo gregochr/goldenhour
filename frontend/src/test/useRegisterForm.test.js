@@ -142,4 +142,22 @@ describe('useRegisterForm', () => {
       expect(register).not.toHaveBeenCalled();
     }
   });
+
+  // The edges of the address check, kept as they were when the pattern was made to run in linear time.
+  it.each([
+    ['a@b.c', true],
+    ['a@b..c', true],
+    ['a@.b.c', true],
+    ['a@b.c.d', true],
+    ['a@b', false],
+    ['a@.b', false],
+    ['a@b.', false],
+    ['a@@b.c', false],
+    ['a b@c.d', false],
+    ['@b.c', false],
+  ])('keeps its answer for %s', (email, valid) => {
+    const { result } = renderHook(() => useRegisterForm(page({ email })));
+
+    expect(result.current.emailValid).toBe(valid);
+  });
 });
