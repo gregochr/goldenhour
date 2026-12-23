@@ -1111,7 +1111,8 @@ describe('the place panel shares Ask\'s column (K5)', () => {
       await act(async () => { view.rerender(inShell(rerenderProps)); });
     }
 
-    it('a place tapped after a step, while the step\'s night waits, is kept when the row lands', async () => {
+    /** Steps to a night pick whose row is still being fetched, then taps another place. Resolve the gate to land it. */
+    async function tapWhileTheStepsNightWaits() {
       const gate = deferred();
       getAstroAvailableDates.mockReturnValueOnce(gate.promise);
       const picks = [pick({ eventType: 'SUNSET' }), pick({
@@ -1129,6 +1130,11 @@ describe('the place panel shares Ask\'s column (K5)', () => {
         },
       });
       await act(async () => { lastLabels().onSelect('Weak'); });
+      return gate;
+    }
+
+    it('a place tapped after a step, while the step\'s night waits, is kept when the row lands', async () => {
+      const gate = await tapWhileTheStepsNightWaits();
 
       await act(async () => { gate.resolve([TODAY]); await gate.promise; });
 
@@ -1138,23 +1144,7 @@ describe('the place panel shares Ask\'s column (K5)', () => {
 
     describe('a place tapped and closed again while the step\'s night waits', () => {
       it('leaves the pick\'s place to open when the row lands', async () => {
-        const gate = deferred();
-        getAstroAvailableDates.mockReturnValueOnce(gate.promise);
-        const picks = [pick({ eventType: 'SUNSET' }), pick({
-          rank: 2, locationId: FAR.id, name: 'Far', eventType: 'ASTRO', label: 'Pick 2, Far, Tonight astro, 4 stars',
-        })];
-        const base = {
-          askPicks: picks, askAnswerId: 5, onSelectAskPick: vi.fn(), planHandoff: NEAR_DOOR,
-        };
-        await renderBesideDock({ ...base, askSelectedRank: 1 });
-        await step({
-          ...base,
-          askSelectedRank: 2,
-          askWindow: {
-            date: TODAY, eventType: 'ASTRO', nonce: 2, callout: true, locationId: FAR.id,
-          },
-        });
-        await act(async () => { lastLabels().onSelect('Weak'); });
+        const gate = await tapWhileTheStepsNightWaits();
         await act(async () => { lastCallout().onClose(); });
 
         await act(async () => { gate.resolve([TODAY]); await gate.promise; });
