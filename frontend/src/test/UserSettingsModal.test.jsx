@@ -2596,3 +2596,35 @@ describe('UserSettingsModal — the radius of a Pro reader with no home', () => 
     expect(screen.getByText('Set a home postcode first — the radius is measured from it.')).toBeInTheDocument();
   });
 });
+
+describe('UserSettingsModal — what a refused refresh says', () => {
+  it.each([
+    [400, undefined, 'Set a home location first.'],
+    [429, undefined, 'Drive times were refreshed recently. Please wait before trying again.'],
+  ])('on a %s shows its own sentence', async (status, data, sentence) => {
+    getSettings.mockReset().mockResolvedValue({ ...PRO_SETTINGS, driveTimesCalculatedAt: null });
+    refreshDriveTimes.mockReset().mockRejectedValue({ response: { status, data } });
+    renderModal();
+
+    fireEvent.click(await screen.findByTestId('settings-refresh-drive-btn'));
+
+    expect(await screen.findByTestId('settings-refresh-error')).toHaveTextContent(sentence);
+  });
+});
+
+describe('UserSettingsModal — the "last calculated" label moves on while the dialog is open', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('counts the minutes without being reopened', async () => {
+    vi.useFakeTimers({ now: Date.parse('2026-04-01T10:00:10Z') });
+    getSettings.mockReset().mockResolvedValue({ ...PRO_SETTINGS, driveTimesCalculatedAt: '2026-04-01T10:00:00Z' });
+    renderModal();
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    const line = screen.getByTestId('settings-drive-calc-time');
+    expect(line).toHaveTextContent('Last calculated: Just now');
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(5 * 60_000); });
+
+    expect(line).toHaveTextContent('Last calculated: 5 min ago');
+  });
+});

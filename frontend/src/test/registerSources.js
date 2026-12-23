@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
  * split out of the page, which are listed by hand: add a new one here.
  */
 const HOOKS_AND_UTILS = [
+  '../hooks/useRegisterForm.js',
   '../hooks/useTurnstileSlot.js',
   '../hooks/useWaitlistForm.js',
   '../utils/registerSteps.js',
