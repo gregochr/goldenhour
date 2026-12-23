@@ -586,6 +586,8 @@ export default function MapCanvasLayers({
         active={panelShown}
         fallbackBounds={heatBounds.fallbackBounds}
         placePanelOpen={placePanelOpen}
+        ownMoveUntil={heatBounds.ownMoveUntil}
+        readerMark={heatBounds.readerMark}
       />
       <BasemapLayers zoom={zoom} />
       <ChromeControllers chrome={chrome} isMobile={isMobile} />
@@ -638,6 +640,8 @@ MapCanvasLayers.propTypes = {
     padding: PropTypes.any,
     fallbackBounds: PropTypes.any,
     readerPick: PropTypes.bool,
+    ownMoveUntil: PropTypes.arrayOf(PropTypes.shape({ current: PropTypes.number })),
+    readerMark: PropTypes.string,
   }).isRequired,
   heatLayer: HeatFieldLayer.propTypes.heatLayer,
   labels: LabelsLayer.propTypes.labels,

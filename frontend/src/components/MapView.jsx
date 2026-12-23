@@ -4734,6 +4734,13 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const placeWouldStack = placePanelAny && placeGoesOverAsk;
   /** A panel not up yet would dock over the map: what a door's fit asks when it runs, the pane shown. */
   const panelWouldDock = !isMobile && !(placeGoesOverAsk && placeSlot?.node != null);
+  /**
+   * Whether Ask's fit must leave the docked panel's room: it is up, or this door's best bet has still to open and would
+   * dock. Asked as the camera moves, so an arrival already spent or barred leaves none.
+   */
+  const askPanelRoom = () => placePanelOpen || (panelWouldDock && planHandoff?.source === 'plan'
+    && arrivalSpentNonce.current !== planHandoff.nonce
+    && doorOpensPlace(planHandoff, { windowCardsByKey, locations, selectedName: selectedLocationName }));
   const hidesOnlyForecast = noSolarEvent && locations.some((loc) => (
     isWildlifeOnly(loc.locationType)
     && Array.from(loc.forecastsByDate.values()).some((entry) => entry?.hourly?.length > 0)
@@ -6019,6 +6026,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               bounds: heatBounds,
               nonce: heatBoundsNonce,
               padding: heatBoundsPadding,
+              ownMoveUntil: tideUpsellMoveClocks,
+              readerMark: `${heat?.framingMark ?? ''}|${planHandoff?.nonce ?? ''}`,
               readerPick: jumpFitOverride ? jumpFitOverride.readerPick === true : heatFitByReader,
               fallbackBounds: bounds,
             }}
@@ -6068,6 +6077,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               stampViewTaken,
               doorNonce: planHandoff?.nonce ?? null,
               panelWouldDock,
+              askPanelRoom,
               overtakenAnswerId: mapScreen?.askOvertakenAnswer,
             }}
             chrome={{

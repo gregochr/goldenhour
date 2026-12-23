@@ -228,6 +228,27 @@ reason, verdict row, labelled bookmark and topic pills are unchanged. `MapView` 
   applies). Only the pin fit (`FitBoundsController`) does this: the home-and-place fit selects its place in the same
   batch, and the heat fit reads the open panel. A window card that arrives after the fit has run gets no room: the fit
   applies once per door, and a second move would be under the reader.
+- **Data landing does not reframe a view that has been taken** (`useViewTaken`, `HeatBoundsController`). The area box can
+  change with nothing asked for it (drive times or a poll landing); once Ask's camera, a reframe of the reader's or the
+  reader's hand has taken the view (`VIEW_TAKEN_EVENT`, `dragstart`, a `zoomstart` outside the app's own stamped moves,
+  an arrow key), that box is adopted without moving. Every way the box changes, and which it is:
+
+  | Change | Kind | What makes it fit |
+  |---|---|---|
+  | Scope press, picks segment, "My area", leaving a region jump | reader | the fit nonce |
+  | Region jump | reader | its nonce and padding |
+  | Origin, saved home, recalculated drive times, sub-region picks | reader | `heat.framingMark` |
+  | A map door | reader | the door's nonce |
+  | Drive times landing, a briefing or roster poll | data | nothing: adopted if taken |
+
+  The drive-time tier in Filters does not change the box (`areaRegions` uses the fixed `GLANCE_MINUTES`). A door's own pin or place frame, a place found in
+  Find and a pin tap are not "taken", so data landing after one still reframes, as before. A zoom made within a door
+  move's own 1.5 s stamp is not counted as the reader's (the tide upsell's rule, unchanged). For a Lite reader any change
+  to the served allowed list counts as the reader's, even when it only landed.
+- **Ask's fit leaves the docked panel's room** (`panelRoom`), read as each move is made: the panel up, or a best bet still
+  due that would dock (`doorOpensPlace`, `panelWouldDock`; not once the arrival is spent). A panel that opens later does not
+  re-apply, or a pin tap would take the map back to the picks. A window card landing after the fit is the same limit as the
+  pin fit's.
 - **One case the door still wins:** a later door on an already mounted map can beat an answer landing at the same moment
   (its animated fit ends after the answer's flight starts). Seen only when the answer was released with the press itself:
   0 of 40 runs from 60ms after it.
