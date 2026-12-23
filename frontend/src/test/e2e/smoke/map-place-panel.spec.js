@@ -100,7 +100,8 @@ async function expectNoSidewaysScroll(page) {
   expect(sheet.x).toBeGreaterThanOrEqual(0);
   expect(sheet.x + sheet.width).toBeLessThanOrEqual(width);
   const overflow = await page.evaluate(() => {
-    const body = document.querySelector('[data-testid="map-sheet-body"]');
+    // The phone sheet's body; the desktop panel's one scroller.
+    const body = document.querySelector('[data-testid="map-sheet-body"], [data-testid="map-callout-scroll"]');
     return {
       page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       body: body.scrollWidth - body.clientWidth,
@@ -154,7 +155,8 @@ for (const [W, H] of [[390, 844], [320, 568]]) {
 
       // The first view: the go button on screen, the rest not mounted, the sheet capped and standing on the peek bar.
       const go = page.getByTestId('map-callout-go');
-      await expect(go).toBeInViewport({ ratio: 1 });
+      // Sub-pixel rounding at the sheet's edge: all but a fraction of a pixel.
+      await expect(go).toBeInViewport({ ratio: 0.99 });
       await expect(page.getByTestId('map-sheet-rest')).toHaveCount(0);
       const frame = await page.locator('.leaflet-container').first().boundingBox();
       const first = await sheet.boundingBox();
