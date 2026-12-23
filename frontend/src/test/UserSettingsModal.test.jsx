@@ -2400,3 +2400,40 @@ describe('UserSettingsModal — the save error stays with the postcode it was ab
     expect(screen.queryByTestId('settings-save-home-error')).toBeNull();
   });
 });
+
+describe('UserSettingsModal — what counts as already saved', () => {
+  const open = async (settings) => {
+    getSettings.mockReset().mockResolvedValue(settings);
+    lookupPostcode.mockReset().mockResolvedValue(MORPETH);
+    saveHome.mockReset().mockResolvedValue(settings);
+    renderModal();
+    return screen.findByTestId('settings-radius-slider');
+  };
+
+  it.each([['never chosen', null], ['stored', 30]])(
+    'saves nothing on a click that does not move a slider whose radius was %s', async (_, localRadiusMiles) => {
+      const slider = await open({ ...HOMED, localRadiusMiles });
+
+      await land(() => fireEvent.mouseUp(slider));
+
+      expect(saveHome).not.toHaveBeenCalled();
+    },
+  );
+
+  it('counts the radius a home save carried, and clears the error it had left', async () => {
+    const slider = await open(HOMED);
+    saveHome.mockRejectedValueOnce(new Error('down'));
+    fireEvent.change(slider, { target: { value: '30' } });
+    await land(() => fireEvent.mouseUp(slider));
+    expect(screen.getByTestId('settings-radius-error')).toBeInTheDocument();
+    fireEvent.change(screen.getByTestId('settings-postcode-input'), { target: { value: 'NE61 1AA' } });
+    await land(() => fireEvent.click(screen.getByTestId('settings-lookup-btn')));
+
+    await land(() => fireEvent.click(screen.getByTestId('settings-save-home-btn')));
+    await land(() => fireEvent.mouseUp(slider));
+
+    expect(screen.queryByTestId('settings-radius-error')).toBeNull();
+    expect(saveHome).toHaveBeenCalledTimes(2);
+    expect(saveHome).toHaveBeenLastCalledWith('NE61 1AA', 55.17, -1.69, 30);
+  });
+});
