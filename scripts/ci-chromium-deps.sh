@@ -50,16 +50,21 @@ cleanup() {
 }
 trap cleanup EXIT
 
-install_from_cache() {
-    local debs=("${CACHE_DIR}"/*.deb)
+install_debs() {
+    local debs=("$1"/*.deb)
     if [[ ! -e "${debs[0]}" ]]; then
         echo "Nothing to install: the runner image already has every package."
         return 0
     fi
     # dpkg, not apt-get: with a package index that lists the same versions, apt-get wants to fetch them again
-    # even from local files. All at once, so dpkg unpacks every one before configuring; a missing
-    # dependency is still a failure.
-    $SUDO env DEBIAN_FRONTEND=noninteractive dpkg --force-confdef --force-confold -i "${debs[@]}"
+    # even from local files. The two calls are the ones apt itself makes (apt-get -o Debug::pkgDPkgPM=1):
+    # an upgrade of packages that depend on each other needs --auto-deconfigure ("libasound2-data breaks
+    # libasound2t64"), and a missing dependency is still a failure, at the second call.
+    local dpkg=(env DEBIAN_FRONTEND=noninteractive dpkg --force-confdef --force-confold)
+    if [[ -n "$SUDO" ]]; then
+        dpkg=("$SUDO" "${dpkg[@]}")
+    fi
+    "${dpkg[@]}" --auto-deconfigure --unpack "${debs[@]}" && "${dpkg[@]}" --configure --pending
 }
 
 use_mirror() {
@@ -71,9 +76,9 @@ use_mirror() {
     fi
 }
 
-# Downloads only. Run as root, so `timeout` can end apt itself: an unprivileged one could not signal
-# the processes Playwright would start through its own sudo.
-download() {
+# Runs one apt command that downloads only, into the staging directory. Run as root, so `timeout` can end
+# apt itself: an unprivileged one could not signal the processes it starts through its own sudo.
+fetch() {
     printf '%s\n' \
         "Dir::Cache::Archives \"${STAGING}\";" \
         'APT::Get::Download-Only "true";' \
@@ -81,16 +86,25 @@ download() {
         'Acquire::http::Timeout "20";' \
         'Acquire::https::Timeout "20";' \
         | $SUDO tee "$CONF" > /dev/null
-    $SUDO timeout --kill-after=10 "$LIMIT" env "PATH=${PATH}" DEBIAN_FRONTEND=noninteractive \
-        npx playwright install-deps chromium
+    $SUDO timeout --kill-after=10 "$LIMIT" env "PATH=${PATH}" DEBIAN_FRONTEND=noninteractive "$@"
     local rc=$?
     $SUDO rm -f "$CONF"
     return "$rc"
 }
 
+# A cache that half installed leaves packages unconfigured, and apt then refuses every install that names
+# packages, Playwright's included. A bare `apt-get -f install` is what it accepts.
+repair() {
+    if $SUDO apt-get check > /dev/null 2>&1; then
+        return 0
+    fi
+    echo "::warning::Packages are half installed; repairing them first."
+    fetch sh -c 'apt-get update && apt-get -f install -y --no-install-recommends' && install_debs "$STAGING"
+}
+
 if [[ -f "$MARKER" ]]; then
     echo "Installing Chromium's packages from the cache; nothing is fetched."
-    if install_from_cache; then
+    if install_debs "$CACHE_DIR"; then
         exit 0
     fi
     echo "::warning::The cached packages did not install; downloading them afresh."
@@ -103,13 +117,13 @@ for mirror in "" $MIRRORS; do
     if [[ -n "$mirror" ]]; then
         use_mirror "$mirror"
     fi
-    if download; then
+    if repair && fetch npx playwright install-deps chromium; then
         for deb in "${STAGING}"/*.deb; do
             if [[ -e "$deb" ]]; then
                 cp "$deb" "$CACHE_DIR/" || exit 1
             fi
         done
-        install_from_cache || { echo "::error::Chromium's packages downloaded but did not install."; exit 1; }
+        install_debs "$CACHE_DIR" || { echo "::error::Chromium's packages downloaded but did not install."; exit 1; }
         touch "$MARKER"
         exit 0
     fi

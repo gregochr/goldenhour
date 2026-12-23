@@ -287,7 +287,10 @@ confirms, the aurora modals and the sub-region sheet), and `back.spec.js` tests 
 `scripts/ci-chromium-deps.sh`): the `.deb` files are cached, keyed on the runner image version, the Playwright version
 and the script, and a hit installs them with `dpkg` and fetches nothing. A miss runs `playwright install-deps` with apt
 set to download only, 150 s per mirror (the runner's own, then `archive.ubuntu.com`, then `mirrors.edge.kernel.org`), and
-installs from the files. All mirrors failing fails the job. The package list is Playwright's own on both routes. Its
+installs from the files with the two `dpkg` calls apt itself makes (`--auto-deconfigure --unpack`, then
+`--configure --pending`: the runner mostly upgrades, and `libasound2-data` breaks the older `libasound2t64` without it).
+A cache that half installs is repaired with a bare `apt-get -f install` before the fresh download. All mirrors failing
+fails the job. The package list is Playwright's own on both routes. Its
 tests are `scripts/test/ci-chromium-deps.test.sh`.
 
 **Run it locally** (JDK 25, as for any backend work; no `application.yml` needed; ports 8083 and 4173 free, or 8082 and 80 in nginx mode):

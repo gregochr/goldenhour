@@ -34,21 +34,41 @@ case "$word" in
     *) exit 1 ;;
 esac
 FAKE
-# The fake dpkg: records each install, and fails once if told to.
+# The fake apt-get: `check` fails while $WORK/broken is there; `-f install` leaves one .deb to apply.
+cat > "$WORK/bin/apt-get" <<'FAKE'
+#!/bin/bash
+if [[ "$1" == check ]]; then
+    [[ ! -f "$WORK/broken" ]]
+    exit
+fi
+echo "$*" >> "$WORK/apt.log"
+if [[ "$1" == -f ]]; then
+    touch "$(sed -n 's/^Dir::Cache::Archives "\(.*\)";$/\1/p' "$WORK"/conf/99zz-ci-chromium-deps)/fix_1.deb"
+fi
+FAKE
+chmod +x "$WORK/bin/apt-get"
+# The fake dpkg: records each call; fails the next unpack, or the next configure, once if told to. It cannot
+# show dpkg's own Breaks handling: that needs a real upgrade (libasound2t64 with libasound2-data).
 cat > "$WORK/bin/dpkg" <<'FAKE'
 #!/bin/bash
 echo "$*" >> "$WORK/dpkg.log"
-if [[ -f "$WORK/dpkg-fails-once" ]]; then
-    rm "$WORK/dpkg-fails-once"
-    exit 100
-fi
+[[ "$*" == *--configure* && ! -f "$WORK/configure-fails-once" ]] && rm -f "$WORK/broken"
+for step in unpack configure; do
+    if [[ "$*" == *"--$step"* && -f "$WORK/$step-fails-once" ]]; then
+        rm "$WORK/$step-fails-once"
+        [[ "$step" == unpack ]] || touch "$WORK/broken"
+        exit 1
+    fi
+done
 FAKE
 chmod +x "$WORK/bin/npx" "$WORK/bin/dpkg"
 
 reset_case() {
-    rm -rf "$WORK/cache" "$WORK"/count "$WORK"/seen-* "$WORK"/dpkg-fails-once "$WORK"/conf/*
+    rm -rf "$WORK/cache" "$WORK"/count "$WORK"/seen-* "$WORK"/*-fails-once "$WORK"/conf/*
     : > "$WORK/npx.log"
     : > "$WORK/dpkg.log"
+    : > "$WORK/apt.log"
+    rm -f "$WORK/broken"
     echo "http://runner.example/ubuntu/" > "$WORK/mirrors"
 }
 
@@ -69,9 +89,11 @@ assert_eq "miss: exits 0" "0" "$RC"
 assert_eq "miss: one download" "1" "$DOWNLOADS"
 assert_eq "miss: Playwright's own list" "playwright install-deps chromium" "$(cat "$WORK/npx.log")"
 assert_contains "miss: apt told to download only" "$(cat "$WORK/seen-conf")" 'APT::Get::Download-Only "true";'
-assert_contains "miss: installs from the cached files" "$(cat "$WORK/dpkg.log")" "--force-confold -i $WORK/cache/a_1.deb $WORK/cache/b_2.deb"
+assert_contains "miss: installs from the cached files" "$(cat "$WORK/dpkg.log")" "--force-confold --auto-deconfigure --unpack $WORK/cache/a_1.deb $WORK/cache/b_2.deb"
+assert_contains "miss: then configures what was unpacked" "$(tail -n1 "$WORK/dpkg.log")" "--force-confold --configure --pending"
 assert_eq "miss: marks the cache complete" "yes" "$([[ -f "$WORK/cache/.complete" ]] && echo yes)"
 assert_eq "miss: leaves no apt configuration behind" "" "$(ls "$WORK/conf")"
+assert_eq "miss: a healthy system is not repaired" "" "$(cat "$WORK/apt.log")"
 
 # Hit: the cache the last case left.
 : > "$WORK/npx.log"
@@ -79,14 +101,24 @@ assert_eq "miss: leaves no apt configuration behind" "" "$(ls "$WORK/conf")"
 run_case fail
 assert_eq "hit: exits 0" "0" "$RC"
 assert_eq "hit: fetches nothing" "0" "$DOWNLOADS"
-assert_contains "hit: installs from the cached files" "$(cat "$WORK/dpkg.log")" "-i $WORK/cache/a_1.deb"
+assert_contains "hit: installs from the cached files" "$(cat "$WORK/dpkg.log")" "--unpack $WORK/cache/a_1.deb"
 
 : > "$WORK/npx.log"
 rm -f "$WORK/count"
-touch "$WORK/dpkg-fails-once"
+touch "$WORK/unpack-fails-once"
 run_case ok
 assert_eq "hit that will not install: exits 0" "0" "$RC"
 assert_eq "hit that will not install: downloads afresh" "1" "$DOWNLOADS"
+
+# Unpacked, then the configure fails: the hit is half installed, and must still go to the mirrors.
+: > "$WORK/npx.log"
+rm -f "$WORK/count"
+touch "$WORK/configure-fails-once"
+run_case ok
+assert_eq "hit that half installs: exits 0" "0" "$RC"
+assert_eq "hit that half installs: downloads afresh" "1" "$DOWNLOADS"
+assert_contains "hit that half installs: repairs first" "$(cat "$WORK/apt.log")" "-f install -y"
+assert_contains "hit that half installs: keeps the repair's file" "$(ls "$WORK/cache")" "fix_1.deb"
 
 reset_case
 run_case none
@@ -110,7 +142,7 @@ assert_eq "total failure: no complete marker" "" "$([[ -f "$WORK/cache/.complete
 assert_eq "total failure: leaves no apt configuration behind" "" "$(ls "$WORK/conf")"
 
 reset_case
-touch "$WORK/dpkg-fails-once"
+touch "$WORK/unpack-fails-once"
 run_case ok
 assert_eq "downloaded but will not install: exits 1" "1" "$RC"
 assert_eq "downloaded but will not install: not marked complete" "" "$([[ -f "$WORK/cache/.complete" ]] && echo yes)"
