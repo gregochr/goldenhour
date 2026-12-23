@@ -74,6 +74,15 @@ export default function useMapViewState({ hasMapPane, operationsShown }) {
         const usable = from?.isConnected && !from.closest('[inert]') && !from.closest('[hidden]');
         // This week's heading, never the view's own (now hidden) title: this runs in the commit that hides it.
         (usable ? from : screenHeadingNode())?.focus({ preventScroll: true });
+        // Ask's dock stays under the place panel's cover for this commit, so its pressed control is inert here and not
+        // for long: give focus back a frame later, unless the reader has moved it on from the heading.
+        if (!usable && from?.isConnected && !from.closest('[hidden]')) {
+          requestAnimationFrame(() => {
+            if (document.activeElement === screenHeadingNode() && from.isConnected && !from.closest('[inert]')) {
+              from.focus({ preventScroll: true });
+            }
+          });
+        }
       }
       mapFromRef.current = null;
     }
