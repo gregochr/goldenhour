@@ -473,7 +473,9 @@ scores exist; B2 swaps the field in.
   different hue. The label opts out of forced-colors adjustment (like the dot and the lit bars).
 - **Phone**: the strip replaces the card entirely below 640px; `useIsMobile` is the one gate. The
   phone shell's banner slot is the same `max-w-4xl` block, so the 56px strip sits above the tabs.
-  Check at 390px in the browser recipe (§8).
+  Check at 390px in the browser recipe (§8). *(Amended 2026-12-23: the block is now capped at
+  `calc(1080px + 2rem)`, the shell's `WRAP_MAX_WIDTH` plus its `px-4`, and also holds the
+  backend-down notice above the aurora banner.)*
 - **The `#1F7F78` stop.** The spec's gradient literal has `#22867E`; the module's has `#1F7F78`.
   Any literal copied from the spec into CSS re-introduces the AA failure — B1's CSS test pins the
   strip gradient to `auroraRampGradientCss()`.

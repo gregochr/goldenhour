@@ -1141,7 +1141,7 @@ describe('App — the page keeps one layout whether or not the map view is open'
     expect(kids[1]).toBe(main);
     // The banner block really is the one holding the banners (the session notice, the rewind pill and the NLC slot),
     // not an empty sibling that happens to precede <main>.
-    expect(kids[0].querySelector('.max-w-4xl')).not.toBeNull();
+    expect(kids[0].querySelector('.wf-banners')).not.toBeNull();
     expect(classTokens(kids[0])).not.toContain('flex-shrink-0');
   });
 
