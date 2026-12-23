@@ -943,6 +943,59 @@ describe('areas in Find (F2)', () => {
     });
   });
 
+  describe('one Back per layer over the area sheet (pinned before W11b)', () => {
+    const openOver = async (props) => {
+      await openWall(props);
+      fireEvent.click(screen.getAllByTestId('area-sheet-spot')[1]);
+      await settle();
+      expect(__inspectForTests()).toMatchObject({ layers: 2, committedDepth: 2 });
+      expect(b.index).toBe(2);
+    };
+
+    it('the first Back closes the place sheet alone, the second the area sheet', async () => {
+      await openOver();
+      await screen.findByTestId('location-sheet');
+
+      await back();
+      expect(sheet()).toBeNull();
+      expect(areaSheet()).toHaveAttribute('aria-modal', 'true');
+      expect(b.index).toBe(1);
+
+      await back();
+      expect(areaSheet()).toBeNull();
+      expect(__inspectForTests().layers).toBe(0);
+      expect(b.index).toBe(0);
+      expect(b.history.go).not.toHaveBeenCalled();
+    });
+
+    it('does the same while the place sheet\'s chunk is still on the way', async () => {
+      held.place = true;
+      await openOver();
+      expect(screen.getByTestId('location-sheet-fallback')).toBeInTheDocument();
+
+      await back();
+      expect(screen.queryByTestId('location-sheet-fallback')).toBeNull();
+      expect(areaSheet()).toHaveAttribute('aria-modal', 'true');
+
+      await back();
+      expect(areaSheet()).toBeNull();
+      expect(b.index).toBe(0);
+    });
+
+    it('a route off the screen takes both with one go(-2)', async () => {
+      await openOver({ mapPane: MAP_PANE });
+      await screen.findByTestId('location-sheet');
+
+      fireEvent.click(screen.getByTestId('further-ahead-jump'));
+      await settle();
+
+      expect(areaSheet()).toBeNull();
+      expect(sheet()).toBeNull();
+      expect(b.history.go.mock.calls).toEqual([[-2]]);
+      expect(b.index).toBe(0);
+    });
+  });
+
   describe('on Coming up', () => {
     it('⚠️ takes the reader to the Plan tab and opens the sheet there, never over the feed', async () => {
       mount({ ctx: areaCtx() });
