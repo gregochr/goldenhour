@@ -5,6 +5,62 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.45.9] - 2026-12-23
+
+### Fixed — screen readers hear a warning's places when the map changes window
+
+Opening a warning's places now reads the count aloud even when the map first has to move to a window the warning covers.
+
+### Added — a 0 to 100 tide match on each coastal window
+
+Coastal places now carry `tideMatch`: how close the sunrise or sunset is to the water the place wants,
+100 on the tide and 0 from 186 minutes away (timing only; a place that wants every tide scores 100).
+It is shown to Pro and Admin accounts only.
+
+Lite accounts also stop receiving the sky component of a place's star rating, which beside the combined
+star is the Pro star breakdown. Nothing Lite readers see on screen changes.
+
+### Refactor — the shell's masthead moves into its own components (W13)
+
+The masthead band, the ☰ menu and today's light row are now rendered by `ShellMasthead`, `ShellMastMenu` and
+`ShellMastLight` in `components/shell/`. No behaviour change.
+
+### Changed — On a phone, a place opens as a sheet across the bottom of the map
+
+The small card that floated beside a marker is now a full-width sheet above the bottom bar. It opens on the essentials
+(the verdict, any weather warnings, topics and the button to go there) and "More about this place", the grabber or a drag
+opens the rest. The map moves so the chosen marker stays visible above it. Desktop and tablet are unchanged.
+
+### Fixed — outage notice as a red banner, and banners match the page width
+
+The "service unavailable" notice now looks like the aurora strip, in red, and sits above the aurora banner. The
+banners are also as wide as the page below them (they stopped at 864px against a 1080px page).
+
+### Changed — One place card on the map
+
+The map's place card now has a row of the place's sunrises and sunsets to step through, says how its stars were made (a
+4★ sky plus a tide on the light, say), shows this window's hot topics with icons, and for Pro adds Red Sky, Golden Hour
+and a new Tide match score for coastal places. It also gathers the golden and blue hour, the sky overhead and the
+weather into one place, on the desktop panel and on the phone alike. The every-event strip, the cloud bars and the
+"Show in This week" button are gone from the card.
+
+### Fixed — a map left open overnight shades the night's forecast correctly
+
+The astro and aurora colour on the map now updates its certainty after midnight, without needing a reload.
+
+### Fixed — the map no longer jumps off a card's places when drive times arrive
+
+A card's frame, a place found in search and a tapped pin now stay put when drive times arrive after them.
+
+### Fixed — closing a place no longer loses your keyboard place on the map
+
+Closing a place whose label then disappears now leaves focus on the map, so Escape and the keyboard keep working.
+
+### Fixed — Ask's picks stay on the map
+
+Drive times arriving after an answer could reframe the map and take both picks off screen, and a pick could land under
+the place panel. The map now holds the answer's frame, and leaves the panel's room when it makes it.
+
 ## [v2.45.8] - 2026-12-23
 
 ### Fixed — the four-day sheet takes its weather from the same figures as the map panel
