@@ -14,7 +14,7 @@ import SubRegionStepCard from './subregions/SubRegionStepCard.jsx';
 import { persistSubRegions } from '../utils/subRegionSave.js';
 import { pickerApplies, SAVE_FAILED } from '../utils/subRegionCopy.js';
 import { apiErrorMessage } from '../utils/apiError.js';
-import { BUSY_BUTTON_SECONDARY } from '../utils/busyButton.js';
+import { BUSY_BUTTON, BUSY_BUTTON_SECONDARY } from '../utils/busyButton.js';
 const STEPS = { REGISTER: 'REGISTER', CHECK_EMAIL: 'CHECK_EMAIL', VERIFY: 'VERIFY', SET_PASSWORD: 'SET_PASSWORD', HOME: 'HOME', SUB_REGIONS: 'SUB_REGIONS', SUCCESS: 'SUCCESS', WAITLIST: 'WAITLIST' };
 
 /**
@@ -135,6 +135,7 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
 
   async function handleRegister(event) {
     event.preventDefault();
+    if (loading) return;
     if (!emailValid) {
       setError('Please enter a valid email address.');
       return;
@@ -196,10 +197,14 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
     { label: 'Passwords match', ok: confirmPassword.length > 0 && password === confirmPassword },
   ];
   const allPassed = checks.every((c) => c.ok);
+  // A button the reader has just pressed is never made `disabled` under them (utils/busyButton.js): it is held with
+  // `aria-disabled` while its request is out, and after a refusal while the fresh challenge is still being solved.
+  const registerHeld = loading || (!!error && !turnstileToken);
+  const waitlistHeld = loading || (!!error && !waitlistTurnstileToken);
 
   async function handleSetPassword(event) {
     event.preventDefault();
-    if (!allPassed) return;
+    if (loading || !allPassed) return;
     setError('');
     setLoading(true);
     try {
@@ -215,6 +220,7 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
 
   async function handleWaitlistSubmit(event) {
     event.preventDefault();
+    if (loading || !waitlistTurnstileToken) return;
     setError('');
     setLoading(true);
     try {
@@ -398,8 +404,9 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
             <button
               type="submit"
               data-testid="reg-submit"
-              className="btn-primary"
-              disabled={loading || !turnstileToken || !termsAccepted}
+              className={`btn-primary ${BUSY_BUTTON}`}
+              disabled={!termsAccepted || (!registerHeld && !turnstileToken)}
+              aria-disabled={registerHeld || undefined}
               aria-describedby={termsAccepted ? undefined : 'reg-terms-hint'}
             >
               {loading ? 'Creating account…' : 'Create account'}
@@ -528,8 +535,9 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
             <button
               type="submit"
               data-testid="sp-submit"
-              className="btn-primary"
-              disabled={loading || !allPassed}
+              className={`btn-primary ${BUSY_BUTTON}`}
+              disabled={!loading && !allPassed}
+              aria-disabled={loading || undefined}
             >
               {loading ? 'Setting up…' : 'Complete registration'}
             </button>
@@ -614,9 +622,10 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
                 )}
                 <button
                   type="submit"
-                  className="btn-primary"
+                  className={`btn-primary ${BUSY_BUTTON}`}
                   data-testid="waitlist-submit"
-                  disabled={loading || !waitlistTurnstileToken}
+                  disabled={!waitlistHeld && !waitlistTurnstileToken}
+                  aria-disabled={waitlistHeld || undefined}
                 >
                   {loading ? 'Submitting…' : 'Notify me'}
                 </button>
