@@ -1,4 +1,6 @@
-import { test, expect, loginAndWaitForForecast, readWindowRows } from './fixture.js';
+import {
+  test, expect, loginAndWaitForForecast, readWindowRows, chipsAtRest,
+} from './fixture.js';
 
 test.describe('Ask PhotoCast (stub engine)', () => {
   test('the box opens and shows its allowance', async ({ page }) => {
@@ -183,8 +185,12 @@ test.describe('Ask PhotoCast’s sheet over the map view (tablet)', () => {
     const { rowId, land } = await showWaitingNightPick(page);
     await expect(page.locator('[data-testid="map-labels"][data-placed="true"]')).toBeAttached();
     // An ordinary place's chip, never the pick's own numbered one.
-    const chip = page.locator('[data-testid="map-label-chip"]:not([data-ask="pick"])').filter({ visible: true }).first();
-    const place = await chip.locator('.wf-maplab-chip-n').textContent();
+    // "Show on map" is still flying the camera to the pick, and chips leave the frame as it goes: one chosen now can
+    // be gone, or no longer the first, by the time of the tap. So choose only once no chip has moved for three frames.
+    await chipsAtRest(page);
+    const chips = page.locator('[data-testid="map-label-chip"]:not([data-ask="pick"])').filter({ visible: true });
+    const place = await chips.first().locator('.wf-maplab-chip-n').textContent();
+    const chip = chips.filter({ has: page.getByText(place, { exact: true }) });
     await chip.click();
     await expect(page.getByTestId('map-callout-head')).toContainText(place);
     const title = await page.getByTestId('map-screen-title').textContent();
