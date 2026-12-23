@@ -38,7 +38,7 @@ FAKE
 cat > "$WORK/bin/dpkg" <<'FAKE'
 #!/bin/bash
 echo "$*" >> "$WORK/dpkg.log"
-if [ -f "$WORK/dpkg-fails-once" ]; then
+if [[ -f "$WORK/dpkg-fails-once" ]]; then
     rm "$WORK/dpkg-fails-once"
     exit 100
 fi
@@ -70,7 +70,7 @@ assert_eq "miss: one download" "1" "$DOWNLOADS"
 assert_eq "miss: Playwright's own list" "playwright install-deps chromium" "$(cat "$WORK/npx.log")"
 assert_contains "miss: apt told to download only" "$(cat "$WORK/seen-conf")" 'APT::Get::Download-Only "true";'
 assert_contains "miss: installs from the cached files" "$(cat "$WORK/dpkg.log")" "--force-confold -i $WORK/cache/a_1.deb $WORK/cache/b_2.deb"
-assert_eq "miss: marks the cache complete" "yes" "$([ -f "$WORK/cache/.complete" ] && echo yes)"
+assert_eq "miss: marks the cache complete" "yes" "$([[ -f "$WORK/cache/.complete" ]] && echo yes)"
 assert_eq "miss: leaves no apt configuration behind" "" "$(ls "$WORK/conf")"
 
 # Hit: the cache the last case left.
@@ -106,13 +106,13 @@ assert_eq "total failure: exits 1" "1" "$RC"
 assert_eq "total failure: every mirror tried" "3" "$DOWNLOADS"
 assert_contains "total failure: says so as an error" "$OUT" "::error::Chromium's system packages could not be downloaded"
 assert_eq "total failure: installs nothing" "" "$(cat "$WORK/dpkg.log")"
-assert_eq "total failure: no complete marker" "" "$([ -f "$WORK/cache/.complete" ] && echo yes)"
+assert_eq "total failure: no complete marker" "" "$([[ -f "$WORK/cache/.complete" ]] && echo yes)"
 assert_eq "total failure: leaves no apt configuration behind" "" "$(ls "$WORK/conf")"
 
 reset_case
 touch "$WORK/dpkg-fails-once"
 run_case ok
 assert_eq "downloaded but will not install: exits 1" "1" "$RC"
-assert_eq "downloaded but will not install: not marked complete" "" "$([ -f "$WORK/cache/.complete" ] && echo yes)"
+assert_eq "downloaded but will not install: not marked complete" "" "$([[ -f "$WORK/cache/.complete" ]] && echo yes)"
 
 finish_tests

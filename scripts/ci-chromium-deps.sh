@@ -22,7 +22,7 @@
 
 set -uo pipefail
 
-if [ "$#" -ne 1 ]; then
+if [[ "$#" -ne 1 ]]; then
     echo "usage: ci-chromium-deps.sh CACHE_DIR" >&2
     exit 2
 fi
@@ -52,7 +52,7 @@ trap cleanup EXIT
 
 install_from_cache() {
     local debs=("${CACHE_DIR}"/*.deb)
-    if [ ! -e "${debs[0]}" ]; then
+    if [[ ! -e "${debs[0]}" ]]; then
         echo "Nothing to install: the runner image already has every package."
         return 0
     fi
@@ -64,7 +64,7 @@ install_from_cache() {
 
 use_mirror() {
     echo "::warning::Trying the next apt mirror: $1"
-    if [ -f "$MIRRORLIST" ]; then
+    if [[ -f "$MIRRORLIST" ]]; then
         printf '%s\n' "$1" | $SUDO tee "$MIRRORLIST" > /dev/null
     else
         $SUDO sed -i -E "s|^URIs: .*|URIs: $1|" "$SOURCES"
@@ -88,7 +88,7 @@ download() {
     return "$rc"
 }
 
-if [ -f "$MARKER" ]; then
+if [[ -f "$MARKER" ]]; then
     echo "Installing Chromium's packages from the cache; nothing is fetched."
     if install_from_cache; then
         exit 0
@@ -100,12 +100,12 @@ fi
 mkdir -p "$CACHE_DIR"
 # The first round uses the runner's own mirror, so its entry is empty.
 for mirror in "" $MIRRORS; do
-    if [ -n "$mirror" ]; then
+    if [[ -n "$mirror" ]]; then
         use_mirror "$mirror"
     fi
     if download; then
         for deb in "${STAGING}"/*.deb; do
-            if [ -e "$deb" ]; then
+            if [[ -e "$deb" ]]; then
                 cp "$deb" "$CACHE_DIR/" || exit 1
             fi
         done
