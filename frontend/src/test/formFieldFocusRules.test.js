@@ -7,6 +7,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compile } from 'tailwindcss';
 import { SETTINGS_FOLDER, SETTINGS_SOURCES } from './settingsSources.js';
+import { REGISTER_FOLDER, REGISTER_SOURCES } from './registerSources.js';
 
 /**
  * The focus outline of every text input, `<select>` and `<textarea>` that pairs a focus ring
@@ -434,7 +435,8 @@ describe('the shared .field class carries the forced-colours-safe outline', () =
 
   it('no auth page, shared auth component or the Settings dialog carries a per-file outline utility any more', () => {
     expect(SETTINGS_FOLDER.length).toBeGreaterThan(0);
-    ['../components/LoginPage.jsx', '../components/RegisterPage.jsx', '../components/ChangePasswordPage.jsx',
+    expect(REGISTER_FOLDER.length).toBeGreaterThan(0);
+    ['../components/LoginPage.jsx', ...REGISTER_SOURCES, '../components/ChangePasswordPage.jsx',
       '../components/auth/PasswordInput.jsx', ...SETTINGS_SOURCES].forEach((file) => {
       expect(read(file), file).not.toMatch(/outline-(none|hidden)/);
     });
