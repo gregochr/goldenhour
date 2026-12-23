@@ -137,8 +137,11 @@ Eighteen reorderings were run in memory, eight over 1,745 tests and ten over 2,3
 | speak the parked sentence (3945) | High-water row vanished (4025) | the row change would speak, then clear | yes |
 | **date invalidation (444)** | **night door (3469)** | **both write the kept night; the map would land on the wrong one** | **no: M0** |
 | **`useMapCamera`'s effect (639)** | **best bet on arrival (2961)** | **it would wipe Ask's "don't pan" mark** | **no: M0** |
-| **tide bounds hand-off (3830), a layout effect** | **the area refit** | **the refit fires `moveend` in the same commit** | **no: M0** |
+| tide bounds hand-off (3830), a layout effect | the area refit | meant for a refit that fires `moveend` in the same commit | no: see below |
 
+- **The tide hand-off could not be pinned.** M0 found that `BoundsTracker` is unsubscribed when the refit fires, because
+  `useMapEvents` subscribes again on every render, so the layout effect may not do what its comment says. By a jsdom probe
+  the tide strip then stays stale until the next pan. It is being checked in a browser; the fix, if any, comes before M12.
 - Aurora gone (1039) stays before door landing: by reading, both write the event.
 - Door landing and lens lifetime (1299) cannot both act in one commit, so that pair needs no test. Draft 1 had this wrong.
 - For the other reorderings no test failed and no dependency was found. That is not proof, so the order is kept.
@@ -187,7 +190,7 @@ question. `useMapFilters` and `useMapEvents` are taken (by our own hook and by r
 
 **M0** adds tests for:
 
-- the three unpinned orders in §4;
+- the two unpinned orders in §4 (date invalidation, and the camera before best bet on arrival);
 - **which render's function is called**: a region door that arrives with new `heat.spots`, and a door that follows a
   changed area. A copy that called the previous render's functions passed all 429 tests run on it;
 - the thinly covered branches: High-water expiry (76%), clock ticks (81%), list and counts (84%).
@@ -213,6 +216,7 @@ question. `useMapFilters` and `useMapEvents` are taken (by our own hook and by r
 | An Ask answer that opens a place crashes the map when it has no locations: the effect at 3225 reads `askMayOpenPlace`, declared below the early return | reproduced in jsdom; whether the app can reach it is being checked; before M20. Declare `askRowOn` and `askMayOpenPlace` just after 2847 |
 | Closing a place whose chip is drawn only because it is selected may lose focus | by reading |
 | Aurora and astro confidence may keep yesterday's strength over UK midnight (1734, 1748) | by reading |
+| After a scope change the tide strip may show the old view's places until the next pan (§4) | probe in jsdom; being checked in a browser; before M12 |
 | `placeShiftNonce` is the constant 0 and still passed down | harmless; `MapCanvasLayers` tests assert it, so its own PR, not M1 |
 
 ## 8. Gates
