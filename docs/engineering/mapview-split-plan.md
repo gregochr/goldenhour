@@ -221,7 +221,7 @@ question. `useMapFilters` and `useMapEvents` are taken (by our own hook and by r
 | An Ask answer that opens a place crashes the map when it has no locations: the effect at 3225 reads `askMayOpenPlace`, declared below the early return | fixed, #2432: the two flags are declared beside `dockPickOn` |
 | Closing a place whose chip is drawn only because it is selected may lose focus | fixed, #2411 |
 | Aurora and astro confidence may keep yesterday's strength over UK midnight (1734, 1748) | fixed, #2411 |
-| After a scope change the tide strip may show the old view's places until the next pan (§4) | reproduced; fix in #2430, which M1 is built on; before M12 |
+| After a scope change the tide strip may show the old view's places until the next pan (§4) | fixed, #2430 |
 | `placeShiftNonce` is the constant 0 and still passed down | harmless; `MapCanvasLayers` tests assert it, so its own PR, not M1 |
 
 ## 8. Gates
