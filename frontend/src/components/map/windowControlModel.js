@@ -328,6 +328,22 @@ export function rowTopicIcons(badges) {
   return out;
 }
 
+/**
+ * The widest topics cell any of these rows draws, counted in icons (the big-seas wave is one). The window menu gives
+ * every row this one column width, so the score column cannot move with a row's own icon count (ux-findings F8).
+ * A past row draws none.
+ */
+export function topicSlotCount(groups) {
+  let max = 0;
+  for (const group of groups) {
+    for (const row of group.rows) {
+      if (row.past) continue;
+      max = Math.max(max, rowTopicIcons(row.badges).length + (drawsBigSeas(row) ? 1 : 0));
+    }
+  }
+  return max;
+}
+
 /** Whether the row draws the big-seas bolt: served alignment, or the High-water row itself. */
 export function drawsBigSeas(row) {
   return Boolean(row.bigSeasAligned || row.kind === 'hw');
