@@ -220,10 +220,14 @@ reason, verdict row, labelled bookmark and topic pills are unchanged. `MapView` 
   the panel does not pan back to a still-selected place, even one outside the new frame. A door (`resetToMyArea(false)`,
   `jumpToRegion(…, false)`, `forgetReaderFit`) and the jump made for a place picked outside My area (a new selection) are
   announced as before.
-- **A door's pin fit leaves room for a panel that is not up yet** (`doorOpensPlace`, `target.placeRoom`). The best-bet
-  selection can open the panel after the fit has run, which left places under it (`map-hidden-mount.spec.js`, "close, then
-  reopen", failing now and then). The door asks, as it applies, whether it will select a place and the panel will dock.
-  Only the pin fit (`FitBoundsController`) does this; the heat fit still reads the open panel.
+- **A door's pin fit leaves room for a panel that is not up yet.** The best-bet selection can open the panel after the fit
+  has run, which left places under it (`map-hidden-mount.spec.js`, "close, then reopen", failing now and then). Two
+  questions, asked at two moments: the door says a place will open (`doorOpensPlace`, `target.opensPlace`; not while a
+  place is still selected, since no best bet opens over it), and `panelWouldDock` says when the fit RUNS whether that
+  panel docks or stacks over Ask (the same terms as `stackNode`; on a reopen the pane is still hidden while the door
+  applies). Only the pin fit (`FitBoundsController`) does this: the home-and-place fit selects its place in the same
+  batch, and the heat fit reads the open panel. A window card that arrives after the fit has run gets no room: the fit
+  applies once per door, and a second move would be under the reader.
 - **One case the door still wins:** a later door on an already mounted map can beat an answer landing at the same moment
   (its animated fit ends after the answer's flight starts). Seen only when the answer was released with the press itself:
   0 of 40 runs from 60ms after it.

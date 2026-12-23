@@ -10,11 +10,12 @@ import {
 /**
  * Fits the map to a region's locations when handed off from a Plan-tab bet card.
  * The {@code key} (a monotonic nonce) lets the same region re-fit on repeat taps. {@code target.instant} marks the
- * door that was waiting when the map first mounted: it jumps. {@code target.placeRoom} marks a door about to open the
- * place panel: the fit leaves room for it though it is not up yet.
+ * door that was waiting when the map first mounted: it jumps. {@code target.opensPlace} marks a door about to open a
+ * place: the fit leaves the panel's room though it is not up yet, if it would dock ({@code panelWouldDock}).
  */
 export default function FitBoundsController({
   target, active = true, onProgrammaticMove = undefined, placePanelOpen = false, onTakeView = undefined,
+  panelWouldDock = false,
 }) {
   const map = useMap();
   const appliedKey = useRef(null);
@@ -35,7 +36,7 @@ export default function FitBoundsController({
     map.invalidateSize?.({ animate: false });
     // A door that frames two points (home and its best place) brings its own insets and a lower zoom cap, so two
     // close points do not crop in and neither sits under the callout, the header or the phone's peek sheet.
-    const rightInset = panelPx(map, placePanelOpen || target.placeRoom);
+    const rightInset = panelPx(map, placePanelOpen || (target.opensPlace && panelWouldDock));
     // ⚠️ The map's first frame is not animated: Leaflet's animated fit is a CSS zoom whose end handler writes this
     // view back, and a `flyTo` (the Ask camera) starting in the same commit does not cancel it.
     const animate = !target.instant;
@@ -70,10 +71,11 @@ FitBoundsController.propTypes = {
     paddingTopLeft: PropTypes.arrayOf(PropTypes.number),
     paddingBottomRight: PropTypes.arrayOf(PropTypes.number),
     instant: PropTypes.bool,
-    placeRoom: PropTypes.bool,
+    opensPlace: PropTypes.bool,
     readerPick: PropTypes.bool,
   }),
   active: PropTypes.bool,
   onProgrammaticMove: PropTypes.func,
   onTakeView: PropTypes.func,
+  panelWouldDock: PropTypes.bool,
 };

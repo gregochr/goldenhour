@@ -1222,14 +1222,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     if (fitsPoints) {
       setFitBoundsTarget({
         points: door.focusPoints, key: fitBoundsKey('door', door.nonce), instant: door.nonce === mountDoorNonce,
-        placeRoom: doorWillDockPanel(door),
+        opensPlace: doorOpensPlace(door, { windowCardsByKey, locations, selectedName: selectedLocationName }),
       });
     }
-  }
-  /** Whether this door's place will open in the panel docked over the map: never on a phone, never stacked over Ask. */
-  function doorWillDockPanel(door) {
-    const stacks = placeSlot?.node != null && !placeBeside && (mapScreen == null || mapScreen.open) && panelShown;
-    return !isMobile && !stacks && doorOpensPlace(door, { windowCardsByKey, locations });
   }
   /**
    * The door's temporary lens: a spot set (`focusNames`), the subject filter (`filterAction`) and the dark-sky
@@ -1284,7 +1279,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
         points: [[homeCoords.lat, homeCoords.lon], [loc.lat, loc.lon]],
         key: fitBoundsKey('door', door.nonce),
         instant: door.nonce === mountDoorNonce,
-        placeRoom: doorWillDockPanel(door),
         maxZoom: HOME_AND_PLACE_MAX_ZOOM,
         ...homeAndPlacePadding(isMobile),
       });
@@ -4732,13 +4726,14 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * window leaves less than 900px of map for both columns side by side. Null otherwise, and then the panel docks at the
    * map's edge as ever.
    */
-  const stackNode = placePanelAny && placeSlot?.node != null && !placeBeside
-    && (mapScreen == null || mapScreen.open) && panelShown
-    ? placeSlot.node : null;
+  const placeGoesOverAsk = !placeBeside && (mapScreen == null || mapScreen.open) && panelShown;
+  const stackNode = placePanelAny && placeGoesOverAsk && placeSlot?.node != null ? placeSlot.node : null;
   /** The panel is docked at the MAP's edge (the controls clear it, the camera pads for it); stacked, it is over Ask. */
   const placePanelOpen = placePanelAny && stackNode == null;
   /** A place is up that would stack over Ask: the same terms as `stackNode`, less the slot (a dock still to mount). */
-  const placeWouldStack = placePanelAny && !placeBeside && (mapScreen == null || mapScreen.open) && panelShown;
+  const placeWouldStack = placePanelAny && placeGoesOverAsk;
+  /** A panel not up yet would dock over the map: what a door's fit asks when it runs, the pane shown. */
+  const panelWouldDock = !isMobile && !(placeGoesOverAsk && placeSlot?.node != null);
   const hidesOnlyForecast = noSolarEvent && locations.some((loc) => (
     isWildlifeOnly(loc.locationType)
     && Array.from(loc.forecastsByDate.values()).some((entry) => entry?.hourly?.length > 0)
@@ -6072,6 +6067,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               stampAskMove,
               stampViewTaken,
               doorNonce: planHandoff?.nonce ?? null,
+              panelWouldDock,
               overtakenAnswerId: mapScreen?.askOvertakenAnswer,
             }}
             chrome={{

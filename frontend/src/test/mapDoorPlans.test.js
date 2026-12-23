@@ -738,8 +738,8 @@ describe('doorOpensPlace', () => {
   const door = { date: '2026-10-22', eventType: 'SUNSET' };
   const locations = [{ id: 1, name: 'Bamburgh' }, { id: 2, name: 'Shut', enabled: false }];
   const cards = (pick) => new Map([[windowKey(door.date, door.eventType), { pick }]]);
-  const opens = (over, pick = { locationId: 1 }) => doorOpensPlace(
-    { ...door, ...over }, { windowCardsByKey: cards(pick), locations },
+  const opens = (over, pick = { locationId: 1 }, selectedName = null) => doorOpensPlace(
+    { ...door, ...over }, { windowCardsByKey: cards(pick), locations, selectedName },
   );
 
   it('is true for a plain door whose card picks an enabled place', () => {
@@ -751,12 +751,12 @@ describe('doorOpensPlace', () => {
     expect(opens({}, { locationId: 2 })).toBe(false);
   });
 
-  it('follows the door\'s own place when it names one', () => {
-    expect(opens({ locationName: 'Bamburgh' }, null)).toBe(true);
-    expect(opens({ locationName: 'Shut' })).toBe(false);
+  it('is false while a place is already selected: no best bet opens over it', () => {
+    expect(opens({}, { locationId: 1 }, 'Bamburgh')).toBe(false);
   });
 
-  it('is false for a door with a subject of its own, whatever the card picks', () => {
+  it('is false for a door with a subject of its own, its own place included', () => {
     expect(opens({ region: 'The Lakes' })).toBe(false);
+    expect(opens({ locationName: 'Bamburgh' })).toBe(false);
   });
 });

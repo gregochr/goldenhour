@@ -7,9 +7,10 @@
  * jumps into the panel; or the arrival writes history (so Back would close the selection instead of the view).
  */
 import {
-  describe, it, expect, vi, beforeEach,
+  describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import { screen, fireEvent, act } from '@testing-library/react';
+import { createCoverStore } from '../context/AskPlaceSlotContext.jsx';
 import { mapViewState } from './mapViewMocks.jsx';
 import { installGlanceHooks } from './mapViewGlanceHarness.jsx';
 import {
@@ -18,10 +19,23 @@ import {
 
 const screenValue = vi.hoisted(() => ({ current: null }));
 vi.mock('../context/MapScreenContext.jsx', () => ({ useMapScreen: () => screenValue.current }));
-/** The last target handed to the pin-door camera. */
-const fitTarget = vi.hoisted(() => ({ current: null }));
+/** What the pin-door camera was last handed, and whether the panel was up when its target first arrived. */
+const fitTarget = vi.hoisted(() => ({
+  current: null, wouldDock: null, openOnArrival: null, key: null,
+}));
 vi.mock('../components/map/camera/FitBoundsController.jsx', () => ({
-  default: ({ target }) => { if (target) fitTarget.current = target; return null; },
+  default: ({ target, panelWouldDock, placePanelOpen }) => {
+    if (!target) return null;
+    if (target.key !== fitTarget.key) { fitTarget.key = target.key; fitTarget.openOnArrival = placePanelOpen; }
+    fitTarget.current = target;
+    fitTarget.wouldDock = panelWouldDock;
+    return null;
+  },
+}));
+/** Ask's place slot: null with no dock, as everywhere but the last describe. */
+const askSlot = vi.hoisted(() => ({ current: null }));
+vi.mock('../context/AskPlaceSlotContext.jsx', async (importOriginal) => ({
+  ...(await importOriginal()), useAskPlaceSlot: () => askSlot.current,
 }));
 /** The Ask camera's one callback this file plays: "the view has been taken". */
 const askCamera = vi.hoisted(() => ({ onTakeView: null }));
@@ -209,26 +223,84 @@ describe('the arrival after the Ask camera has taken the view', () => {
   });
 });
 
-// The door's fit can run before the best bet's selection opens the panel, so the door says whether it will need room.
+// The door's fit can run before the best bet's selection opens the panel, so the door says a place will open and the
+// view says, when the fit runs, whether its panel would dock.
 describe('a pin door tells its fit whether a place will open', () => {
   const PINS = { ...WINDOW_DOOR, focusPoints: [[55.61, -1.71], [54.44, -3.3]] };
-  const room = () => fitTarget.current.placeRoom;
+  const opens = () => fitTarget.current.opensPlace;
+  /** A dock on screen with its slot, as `useAskPlaceSlotOffer` hands it out. */
+  const dockSlot = () => ({
+    node: document.body.appendChild(document.createElement('div')),
+    band: 'desktop',
+    cover: createCoverStore(),
+    pickRef: { current: null },
+    backRef: { current: null },
+    placeOpenRef: { current: false },
+  });
 
-  beforeEach(() => { fitTarget.current = null; });
+  beforeEach(() => {
+    Object.assign(fitTarget, {
+      current: null, wouldDock: null, openOnArrival: null, key: null,
+    });
+    askSlot.current = null;
+  });
+  afterEach(() => {
+    askSlot.current = null;
+    delete document.documentElement.clientWidth;
+  });
 
-  it('asks for room when the card picks a place', async () => {
+  it('says so when the card picks a place, and the panel would dock', async () => {
     await renderMap({ planHandoff: PINS });
-    expect(room()).toBe(true);
+    expect(opens()).toBe(true);
+    expect(fitTarget.wouldDock).toBe(true);
   });
 
-  it('asks for none when no place will open (a Lite reader has no pick)', async () => {
+  it('says not when no place will open (a Lite reader has no pick)', async () => {
     await renderMap({ planHandoff: PINS, windowCardsByKey: cardsByKey({ ...CARD, pick: null }) });
-    expect(room()).toBe(false);
+    expect(opens()).toBe(false);
   });
 
-  it('asks for none on a phone, which opens nothing', async () => {
+  it('never docks on a phone', async () => {
     mapViewState.isMobile = true;
     await renderMap({ planHandoff: PINS });
-    expect(room()).toBe(false);
+    expect(fitTarget.wouldDock).toBe(false);
+  });
+
+  it('says not for a place kept from before, which the door clears and no best bet replaces', async () => {
+    const view = await renderMap({ planHandoff: { ...WINDOW_DOOR, locationName: 'Tynemouth' } });
+    await view.again({ planHandoff: { ...PINS, nonce: 2, focusPoints: [[55.61, -1.71]] } });
+    expect(selected()).toBeNull();
+    expect(opens()).toBe(false);
+  });
+
+  // The pane is still hidden in the commit that applies a door on every reopen, and the fit waits for it.
+  it('decides stacked or docked when the pane shows, not when the door applies', async () => {
+    askSlot.current = dockSlot();
+    const view = await renderMap({ planHandoff: PINS, panelShown: false });
+    expect(opens()).toBe(true);
+    expect(fitTarget.wouldDock).toBe(true);
+
+    await view.again({ panelShown: true });
+
+    expect(fitTarget.wouldDock).toBe(false);
+    askSlot.current.node.remove();
+  });
+
+  it('docks beside Ask where both fit', async () => {
+    Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 1920 });
+    askSlot.current = dockSlot();
+    await renderMap({ planHandoff: PINS });
+    expect(fitTarget.wouldDock).toBe(true);
+    askSlot.current.node.remove();
+  });
+
+  // A window door's home-and-place fit needs no such word: its place is selected in the same batch as its target.
+  it('has its panel up as the home-and-place target arrives', async () => {
+    await renderMap({
+      planHandoff: { ...WINDOW_DOOR, locationName: 'Wastwater', frame: 'home-and-place' },
+      homeCoords: { lat: 54.9, lon: -1.6 },
+    });
+    expect(fitTarget.current.maxZoom).toBeDefined();
+    expect(fitTarget.openOnArrival).toBe(true);
   });
 });
