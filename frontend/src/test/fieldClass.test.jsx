@@ -14,6 +14,7 @@ import { AuthProvider } from '../context/AuthContext.jsx';
 import * as AuthApi from '../api/authApi.js';
 import { getSettings } from '../api/settingsApi.js';
 import { SETTINGS_FOLDER, SETTINGS_SOURCES } from './settingsSources.js';
+import { REGISTER_FOLDER, REGISTER_SOURCES } from './registerSources.js';
 
 vi.mock('../api/authApi.js');
 // Only the Settings test below reads the API; PostcodeCapture and the auth pages never call it here.
@@ -230,10 +231,14 @@ describe('the auth screens use status tokens, not raw colours', () => {
   const dir = here('../components/auth');
   const sources = [
     '../components/LoginPage.jsx',
-    '../components/RegisterPage.jsx',
+    ...REGISTER_SOURCES,
     '../components/ChangePasswordPage.jsx',
     ...readdirSync(dir).filter((f) => f.endsWith('.jsx')).map((f) => `../components/auth/${f}`),
   ];
+
+  it('reads the registration folder', () => {
+    expect(REGISTER_FOLDER.length).toBeGreaterThan(0);
+  });
 
   it.each(sources)('%s names no raw red, green or amber utility and no muted hint ink', (file) => {
     const text = read(file);
