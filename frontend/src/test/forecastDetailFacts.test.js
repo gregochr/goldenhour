@@ -345,13 +345,16 @@ describe('generatedFooter', () => {
     expect(generatedFooter(forecast, null, true, true, true)).toBeNull();
   });
 
-  it('keeps a stand-down\'s reason, with no time and no model, over the slot\'s figures', () => {
+  it('names the run that stood the row down, with no model, over the slot\'s figures', () => {
     const triaged = { ...forecast, triageReason: 'PRECIPITATION' };
-    expect(generatedFooter(triaged, { evaluationModel: 'HAIKU' }, false, true, true))
-      .toBe('Not evaluated by Claude due to active precipitation forecast at event time');
+    expect(generatedFooter(triaged, { evaluationModel: 'HAIKU' }, false, true, true)).toBe(
+      'Not evaluated by Claude in the 14 Aug 2026 06:00 forecast run, due to '
+      + 'active precipitation forecast at event time',
+    );
     expect(generatedFooter(triaged, null, true, true, true)).toBeNull();
-    expect(generatedFooter({ ...forecast, triageReason: 'TIDE_MISALIGNED' }, null, false, false, true))
-      .toBe('Not evaluated by Claude due to regional conditions predicted poor');
+    expect(generatedFooter({ ...forecast, triageReason: 'TIDE_MISALIGNED' }, null, false, false, true)).toBe(
+      'Not evaluated by Claude in the 14 Aug 2026 06:00 forecast run, due to regional conditions predicted poor',
+    );
   });
 
   it('says a triaged row was not evaluated by Claude, unless a live rating outranks it', () => {

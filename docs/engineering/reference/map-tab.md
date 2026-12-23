@@ -417,7 +417,9 @@ scrolls inside the callout under its max-height). Header line `[symbol] Clear at
 temperature and wind (`formatWind`), then four thin bars: LOW, MID and HIGH cloud (%) and RAIN (mm, full at 5 mm), all
 from the slot entry `buildSlotIndex` carries (`sky`, `lowCloudPercent`, `midCloudPercent`, `highCloudPercent`,
 `precipitationMm`, `temperatureCelsius`, `windSpeedMs`, each `?? null`, so a missing figure draws no bar rather than a 0
-bar). The panel's `--side-k` and `--side-val` scale; bars are `--r-badge` (4 px). Nothing shows for a night event or a slot
+bar). The entry also carries `apparentTemperatureCelsius`, `windDirectionDegrees` and `precipitationProbabilityPercent`
+(each `?? null`), which the panel does not print: the four-day sheet's comfort rows do (`plan-tab.md`, "The sheet's
+facts"). The panel's `--side-k` and `--side-val` scale; bars are `--r-badge` (4 px). Nothing shows for a night event or a slot
 with no sky. The three cloud bars are captioned `Cloud overhead` (drawn only with a cloud bar; Rain sits 4 px apart):
 they are the slot's cloud over the place, while borrowed region prose may describe the sky toward the sun, so that prose
 is kicked `<region> overall · ` (`utils/regionKicker.js`; `ux-findings-plan.md` F2). On a wildlife hide's comfort day (`comfortDay`), whose comfort block already prints temperature and wind, only

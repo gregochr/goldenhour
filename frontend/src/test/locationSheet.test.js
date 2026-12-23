@@ -101,8 +101,9 @@ const SLOTS = buildSlotIndex(DAYS);
 /** What a slot with no weather indexes as: every figure null, so the place panel never draws a 0 bar. */
 const NO_WEATHER = {
   sky: null, lowCloudPercent: null, midCloudPercent: null, highCloudPercent: null,
-  precipitationMm: null, temperatureCelsius: null, windSpeedMs: null, apparentTemperatureCelsius: null, windDirectionDegrees: null,
-      precipitationProbabilityPercent: null,
+  precipitationMm: null, precipitationProbabilityPercent: null,
+  temperatureCelsius: null, apparentTemperatureCelsius: null,
+  windSpeedMs: null, windDirectionDegrees: null,
 };
 
 const build = (overrides = {}) => buildLocationSheet(SPOT, WINDOWS, {

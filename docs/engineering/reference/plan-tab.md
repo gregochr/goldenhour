@@ -126,8 +126,10 @@ and the sheet share `formatTemperature` and `formatWind`. A window with no forec
 has a slot; an away row draws none. **The footer:** when the row supplied the weather it is unchanged ("Forecast
 generated: {time} by {model}"). When the slot did, no time or model is printed: `forecastRunAt` dates the row, not the
 figures, and not reliably the star either (the star can come from `cached_evaluation`, a different run, see
-`ratings-stores.md`), so no "Rated {time}" either. A stand-down row then keeps its reason alone ("Not evaluated by
-Claude due to …", Lite's generic wording included) and any other row has no footer. The conditions badges still come from
+`ratings-stores.md`), so no "Rated {time}" either. It does date the row's own stand-down (`ForecastService` builds the
+row with the run time and `standDown()` writes the reason onto it), so a stand-down row reads "Not evaluated by Claude
+in the {time} forecast run, due to …" (no model; Lite's generic reason), which keeps its reason from reading as a
+statement about the newer figures above it. Any other row has no footer. The conditions badges still come from
 the row and its detail, and carry no date.
 
 ⚠️ **Since 2026-09-05 the sheet has a SECOND host: the Map tab.** The callout's `Four days here ›`

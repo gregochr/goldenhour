@@ -332,20 +332,23 @@ describe('LocationFourDaySheet — the weather comes from the briefing slot (F7)
     expect(comfortText(facts)).toBe('13°C. 18.3 mph. ');
   });
 
-  it('keeps a stand-down reason without a time over the slot\'s figures', async () => {
+  it('names the run behind a precipitation stand-down shown over a dry slot', async () => {
     setup({
       location: locationWith({ ...ROW_WITH_ALL, triageReason: 'PRECIPITATION' }),
       scoreIndex: buildScoreIndex([]),
       windows: [WINDOWS[1]],
-      slotIndex: slotIndexOf(briefingSlot),
+      slotIndex: slotIndexOf({ ...briefingSlot, precipitationProbabilityPercent: 0 }),
     });
     const body = within(rowEl('2026-08-15:SUNRISE'));
     if (!body.queryByTestId('location-sheet-facts')) {
       fireEvent.click(body.getByTestId('location-sheet-row-toggle'));
     }
     const facts = within(await body.findByTestId('location-sheet-facts'));
-    expect(facts.getByTestId('location-sheet-generated').textContent)
-      .toBe('Not evaluated by Claude due to active precipitation forecast at event time');
+    expect(facts.getByTestId('location-sheet-comfort').textContent).toContain('0% rain chance');
+    expect(facts.getByTestId('location-sheet-generated').textContent).toBe(
+      'Not evaluated by Claude in the 14 Aug 2026 06:00 forecast run, due to '
+      + 'active precipitation forecast at event time',
+    );
   });
 
   it('prints the same temperature and wind as the map panel for the same slot', async () => {

@@ -2,9 +2,10 @@
  * The forecast-detail facts the Plan-tab map overlay's popup showed and the location sheet did not
  * (overlay convergence C2, `docs/engineering/overlay-convergence-plan.md` §3 C2, owner decision D3).
  *
- * <p><b>Nothing here derives a verdict, a rating or a score.</b> Every figure is a field the
- * forecast row (`GET /api/forecast`, slim) or its detail row (`GET /api/forecast/{id}`) already
- * serves, formatted for display; the badges are filter/map/select over those fields, the already
+ * <p><b>Nothing here derives a verdict, a rating or a score.</b> Every figure is a field already
+ * served by the forecast row (`GET /api/forecast`, slim), its detail row (`GET /api/forecast/{id}`)
+ * or, for the comfort rows' weather, the briefing slot (`GET /api/briefing`; {@code comfortReading}
+ * chooses slot or row), formatted for display; the badges are filter/map/select over those fields, the already
  * licensed class (CLAUDE.md, *Backend-heavy*). Two thresholds were carried over UNCHANGED from the
  * since-deleted `MarkerPopupContent.jsx` because the popup applied them client-side before this
  * module existed: the dust test (`isDustEnhanced`) and the rising-tide window (`risingTideOf`). They
@@ -272,8 +273,9 @@ export function comfortRows(reading) {
  *
  * <p><b>When the briefing slot supplied the weather</b> the row's time would date figures it did not produce, and
  * it does not reliably date the star either (that can come from {@code cached_evaluation}, a different run; see
- * {@code docs/engineering/reference/ratings-stores.md}). So no time and no model are printed: a stand-down keeps
- * its reason alone, and every other row has no footer.
+ * {@code docs/engineering/reference/ratings-stores.md}). It does date the row's own stand-down (the run that wrote
+ * the reason onto that row), so a stand-down names that run, with no model, so that its reason is not read as a
+ * statement about the slot's newer figures. Every other row has no footer.
  *
  * @param {?object} forecast the slim forecast row ({@code forecastRunAt}, {@code triageReason})
  * @param {?object} detail the detail row ({@code evaluationModel}), or null
@@ -296,7 +298,7 @@ export function generatedFooter(forecast, detail, triageSuperseded = false, isPr
     const reasonKey = !isPro && forecast.triageReason === 'TIDE_MISALIGNED'
       ? 'GENERIC' : forecast.triageReason;
     const reason = TRIAGE_REASON_LABELS[reasonKey] ?? TRIAGE_REASON_LABELS.GENERIC;
-    if (weatherFromSlot) return `Not evaluated by Claude due to ${reason}`;
+    if (weatherFromSlot) return `Not evaluated by Claude in the ${base} forecast run, due to ${reason}`;
     return model
       ? `Forecast generated: ${base} (${model} run, but not evaluated by Claude due to ${reason})`
       : `Forecast generated: ${base} (not evaluated by Claude due to ${reason})`;

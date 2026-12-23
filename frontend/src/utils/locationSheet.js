@@ -47,8 +47,9 @@ import { SLOT_VERDICT_LABEL } from './windowFirstCards.js';
  *       {@code EvaluationViewService.toEnrichmentResult} states from the other end. Since #405 the
  *       view path and the briefing-enrichment path share one freshness resolver, so this row agrees
  *       with the spot card's {@code claudeRating} by construction rather than by luck.</li>
- *   <li><b>The event time and the region's confidence</b> come from the briefing slot, through
- *       {@link buildSlotIndex} — the score rows carry neither.</li>
+ *   <li><b>The event time, the region's confidence, the sky and the slot's weather</b> (temperature, feels-like, wind
+ *       speed and direction, rain chance and precipitation, which the row's comfort block prints) come from the
+ *       briefing slot, through {@link buildSlotIndex} — the score rows carry none of them.</li>
  * </ul>
  *
  * <h2>⚠️ Both indexes join id-first, and the score one had to be rebuilt to do it</h2>

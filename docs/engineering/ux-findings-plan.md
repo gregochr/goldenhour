@@ -194,7 +194,9 @@ digest wording, and any prompt change.
     the cause, only that the two surfaces now print one set.
   - **Built:** the slot serves `windDirectionDegrees` and `precipitationProbabilityPercent` (nullable; the briefing request
     already asked for both). The sheet's comfort rows use the slot when it has temperature and wind, else the row, never a
-    mix. When the slot supplied them the "Forecast generated" footer is not printed (a stand-down keeps its reason),
-    because `forecastRunAt` dates neither those figures nor reliably the star shown (`plan-tab.md`, "The sheet's facts").
+    mix. When the slot supplied them the "Forecast generated" footer is not printed, because
+    `forecastRunAt` dates neither those figures nor reliably the star shown (`plan-tab.md`, "The sheet's facts"). It does
+    date the row's own stand-down, so a stand-down reads "Not evaluated by Claude in the {time} forecast run, due to …"
+    rather than standing undated under newer, possibly dry, figures.
 - **Not in PR 4:** why the region text said "unsuitable" of a region whose places mostly rate 4 stars. The gloss prompt
   already says to let the ratings stand, so that is a prompt question with its own review.
