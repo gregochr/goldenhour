@@ -240,4 +240,21 @@ describe('RegisterPage branches', () => {
       expect(screen.getByRole('checkbox', { name: /Berwick/ })).not.toBeChecked();
     });
   });
+
+  describe('the waitlist email field', () => {
+    it('is labelled Email and offers the reader\'s own address', async () => {
+      const widgets = installCapturingTurnstile();
+      AuthApi.register.mockRejectedValue({ response: { status: 403 } });
+      renderPage();
+      fillForm();
+      answer(widgets, 0, 'reg-token');
+      fireEvent.click(screen.getByTestId('reg-submit'));
+
+      await screen.findByTestId('waitlist-step');
+      const field = screen.getByRole('textbox', { name: 'Email' });
+
+      expect(field).toBe(screen.getByTestId('waitlist-email'));
+      expect(field).toHaveAttribute('autocomplete', 'email');
+    });
+  });
 });

@@ -574,16 +574,21 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
                   We&apos;re currently at capacity. Leave your email and we&apos;ll email you an invitation when a
                   place opens.
                 </p>
-                <input
-                  type="email"
-                  data-testid="waitlist-email"
-                  className="field"
-                  value={waitlistEmail}
-                  onChange={(e) => setWaitlistEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  disabled={loading}
-                  required
-                />
+                <div>
+                  <label className="block text-xs text-ink-2 mb-1" htmlFor="waitlist-email">Email</label>
+                  <input
+                    id="waitlist-email"
+                    type="email"
+                    data-testid="waitlist-email"
+                    autoComplete="email"
+                    className="field"
+                    value={waitlistEmail}
+                    onChange={(e) => setWaitlistEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    disabled={loading}
+                    required
+                  />
+                </div>
                 {!waitlistTurnstileLoadFailed && (
                   <TurnstileWidget
                     key={`wait-${waitlistTurnstileResetKey}`}
