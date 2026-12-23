@@ -14,6 +14,7 @@ import HeatBoundsController from '../components/map/camera/HeatBoundsController.
 import MapPlacePanel from '../components/map/MapPlacePanel.jsx';
 import { VIEW_TAKEN_EVENT } from '../components/map/camera/cameraGeometry.js';
 import { useMapCamera } from '../hooks/useMapCamera.js';
+import { placePanelWidth } from '../utils/mapCallout.js';
 import { LOCATION, SUNSET_EVENT } from './placePanelKit.jsx';
 
 /**
@@ -1146,5 +1147,53 @@ describe('telling the map the answer has taken the view', () => {
     onTakeView.mockClear();
     fitted.rerender(controller({ onTakeView, answerId: 3, inset: { right: 200 } }));
     expect(count(onTakeView)).toBe(0);
+  });
+});
+
+// The docked place panel covers the map's right edge: a fit that does not leave its width puts picks under it.
+describe('the docked place panel', () => {
+  const EAST_WEST = [{ lat: 54.6, lng: -3.0 }, { lat: 54.6, lng: -0.6 }];
+  const xs = () => EAST_WEST.map((p) => testMap.latLngToContainerPoint([p.lat, p.lng]).x);
+  const covered = () => LEAFLET_FRAME.width - placePanelWidth(LEAFLET_FRAME.width);
+  const up = () => true;
+  const down = () => false;
+
+  beforeEach(() => { mockReducedMotion(true); });
+
+  it('is left clear by the fit when it is up', () => {
+    render(controller({ points: EAST_WEST, panelRoom: up }));
+    expect(Math.max(...xs())).toBeLessThanOrEqual(covered());
+  });
+
+  it('costs nothing when it is not', () => {
+    render(controller({ points: EAST_WEST, panelRoom: down }));
+    expect(Math.max(...xs())).toBeGreaterThan(covered());
+  });
+
+  // A pin tap opens the panel: a re-apply there would take the map from the pin back to the picks.
+  it('does not move the map by opening after the fit', () => {
+    const view = render(controller({ points: EAST_WEST, panelRoom: down }));
+    const before = testMap.getCenter();
+    view.rerender(controller({ points: EAST_WEST, panelRoom: up }));
+    expect(testMap.getCenter()).toEqual(before);
+  });
+
+  it('is read again when a settled resize re-applies the fit', () => {
+    vi.useFakeTimers();
+    let room = false;
+    render(controller({ points: EAST_WEST, panelRoom: () => room }));
+    room = true;
+    act(() => {
+      testMap.fire('resize');
+      vi.advanceTimersByTime(SETTLE_REFIT_MS);
+    });
+    expect(Math.max(...xs())).toBeLessThanOrEqual(covered());
+  });
+
+  it('is left clear by a flight to one pick', () => {
+    const pick = { ...EAST_WEST[0], nonce: 1 };
+    const view = render(controller({ points: EAST_WEST, panelRoom: up }));
+    view.rerender(controller({ points: EAST_WEST, panelRoom: up, selection: pick }));
+    expect(testMap.latLngToContainerPoint([pick.lat, pick.lng]).x).toBeCloseTo(covered() / 2, -1);
   });
 });
