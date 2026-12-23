@@ -372,7 +372,10 @@ export default function UserSettingsModal({
       // not geocode), so assigning it wholesale blanked the "Durham, County Durham" line the
       // user was looking at.
       setSettings((prev) => ({ ...prev, ...updated, homePlaceName: updated?.homePlaceName
-        ?? prev?.homePlaceName }));
+        ?? prev?.homePlaceName, driveTimesCalculatedAt: updated?.driveTimesCalculatedAt ?? null }));
+      // As after a home save: a radius save finds the drive times cleared when the home moved elsewhere, or when
+      // an earlier save's answer was lost.
+      if (!updated?.driveTimesCalculatedAt) setDriveTimesPostcode(null);
       // Trust the server's echo over the local value — it clamps to 10-50.
       if (write.isLatest() && updated?.localRadiusMiles != null) setRadius(updated.localRadiusMiles);
     } catch {

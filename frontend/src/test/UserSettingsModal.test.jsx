@@ -2247,3 +2247,20 @@ describe('UserSettingsModal — the Drive times door sits with Drive times', () 
     expect(screen.getByTestId('settings-marketing-section')).not.toContainElement(door);
   });
 });
+
+describe('UserSettingsModal — a radius save that finds the drive times gone', () => {
+  it('offers Refresh again, and drops the time they were last calculated', async () => {
+    const measured = { ...HOMED, driveTimesCalculatedAt: '2026-04-01T10:00:00Z' };
+    getSettings.mockReset().mockResolvedValue(measured);
+    saveHome.mockReset().mockResolvedValue({ ...measured, driveTimesCalculatedAt: null, localRadiusMiles: 30 });
+    renderModal();
+    const refresh = await screen.findByTestId('settings-refresh-drive-btn');
+    const slider = screen.getByTestId('settings-radius-slider');
+    fireEvent.change(slider, { target: { value: '30' } });
+
+    await land(() => fireEvent.mouseUp(slider));
+
+    expect(refresh).toBeEnabled();
+    expect(screen.queryByTestId('settings-drive-calc-time')).toBeNull();
+  });
+});
