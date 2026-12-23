@@ -35,9 +35,9 @@ class BriefingRoleShaperTest {
     private static final LocalDateTime AT = LocalDateTime.of(2026, 10, 11, 6, 0);
 
     private static final Set<String> SLOT_STRIPPED = Set.of("fierySkyPotential", "goldenHourPotential",
-            "claudeSummary", "claudeHeadline");
+            "claudeSummary", "claudeHeadline", "skyRating");
     private static final Set<String> SLOT_KEPT = Set.of("locationId", "locationName", "solarEventTime",
-            "verdict", "weather", "tide", "flags", "claudeRating", "skyRating",
+            "verdict", "weather", "tide", "flags", "claudeRating",
             "displayVerdict", "canopy", "eclipse", "neighbourOutlier", "gated", "forced", "triaged", "disposition");
 
     private final BriefingRoleShaper shaper = new BriefingRoleShaper();
@@ -54,7 +54,7 @@ class BriefingRoleShaperTest {
     private static LocationTideFact fullFact() {
         return new LocationTideFact(7L, "Bamburgh", "HIGH", true, 0.61, true,
                 "HW 06:12 · 25m after sunrise", 0.83, "RISING", "4.9 m", "wants higher",
-                "Tide suits this spot");
+                "Tide suits this spot", 87);
     }
 
     @Test
@@ -335,7 +335,8 @@ class BriefingRoleShaperTest {
     @DisplayName("Every LocationTideFact component is classified kept or stripped")
     void everyLocationTideFactComponentIsClassified() {
         Set<String> stripped = Set.of("tideAligned", "tideAlignmentQuality", "tideShortfall",
-                "tideFitPhrase", "tideHeight", "tideLevel", "tideOnTheLight", "nearestSolarOffsetPhrase");
+                "tideFitPhrase", "tideHeight", "tideLevel", "tideOnTheLight", "nearestSolarOffsetPhrase",
+                "tideMatch");
         Set<String> kept = Set.of("locationId", "locationName", "tideState", "tideDirection");
 
         assertThat(componentNames(LocationTideFact.class))
@@ -358,7 +359,8 @@ class BriefingRoleShaperTest {
             }
         }
         Set<String> strippedFact = Set.of("tideAligned", "tideAlignmentQuality", "tideShortfall",
-                "tideFitPhrase", "tideHeight", "tideLevel", "tideOnTheLight", "nearestSolarOffsetPhrase");
+                "tideFitPhrase", "tideHeight", "tideLevel", "tideOnTheLight", "nearestSolarOffsetPhrase",
+                "tideMatch");
         for (RecordComponent c : LocationTideFact.class.getRecordComponents()) {
             Object value = c.getAccessor().invoke(fullFact().forLite());
             assertThat(value == null).as(c.getName()).isEqualTo(strippedFact.contains(c.getName()));
@@ -401,7 +403,7 @@ class BriefingRoleShaperTest {
             assertThat(s.claudeSummary()).isNull();
             assertThat(s.claudeHeadline()).isNull();
             assertThat(s.claudeRating()).isEqualTo(4);
-            assertThat(s.skyRating()).isEqualTo(3);
+            assertThat(s.skyRating()).isNull();
             assertThat(s.displayVerdict()).isEqualTo(DisplayVerdict.WORTH_IT);
         }
         assertThat(summaryOf(lite).regions().get(0).slots().get(0).flags())
@@ -475,7 +477,8 @@ class BriefingRoleShaperTest {
 
     private static final Set<String> TIDE_INFO_STRIPPED = Set.of("tideAligned", "tideAlignmentQuality",
             "tideShortfall", "tideFitPhrase", "tideHeight", "tideLevel", "nearestHighTideHeight",
-            "nearestSolarOffsetMinutes", "nearestExtremeKind", "tideOnTheLight", "nearestSolarOffsetPhrase");
+            "nearestSolarOffsetMinutes", "nearestExtremeKind", "tideOnTheLight", "nearestSolarOffsetPhrase",
+            "tideMatch");
     private static final Set<String> TIDE_INFO_KEPT = Set.of("tideState", "nearestHighTideTime",
             "heightAboveP95", "heightAboveSpringThreshold", "lunarTideType", "lunarPhase", "moonAtPerigee",
             "tideDirection");
@@ -484,7 +487,7 @@ class BriefingRoleShaperTest {
     private static BriefingSlot.TideInfo fullSlotTide() {
         return new BriefingSlot.TideInfo("HIGH", true, AT, new BigDecimal("4.9"), true, true,
                 LunarTideType.KING_TIDE, "Full moon", true, 30, "HW", true, "HW 06:30 · 30m after sunrise",
-                0.83, "RISING", "4.9 m", "HIGHER", "Tide suits this spot", 0.61);
+                0.83, "RISING", "4.9 m", "HIGHER", "Tide suits this spot", 0.61, 87);
     }
 
     private static BriefingSlot slotWithFullTide(List<String> flags) {
@@ -529,6 +532,7 @@ class BriefingRoleShaperTest {
             BriefingSlot.TideInfo t = s.tide();
             assertThat(t.tideAligned()).isNull();
             assertThat(t.tideAlignmentQuality()).isNull();
+            assertThat(t.tideMatch()).isNull();
             assertThat(t.tideShortfall()).isNull();
             assertThat(t.tideFitPhrase()).isNull();
             assertThat(t.tideHeight()).isNull();

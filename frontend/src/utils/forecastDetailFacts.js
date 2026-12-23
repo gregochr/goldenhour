@@ -2,9 +2,10 @@
  * The forecast-detail facts the Plan-tab map overlay's popup showed and the location sheet did not
  * (overlay convergence C2, `docs/engineering/overlay-convergence-plan.md` §3 C2, owner decision D3).
  *
- * <p><b>Nothing here derives a verdict, a rating or a score.</b> Every figure is a field the
- * forecast row (`GET /api/forecast`, slim) or its detail row (`GET /api/forecast/{id}`) already
- * serves, formatted for display; the badges are filter/map/select over those fields, the already
+ * <p><b>Nothing here derives a verdict, a rating or a score.</b> Every figure is a field already
+ * served by the forecast row (`GET /api/forecast`, slim), its detail row (`GET /api/forecast/{id}`)
+ * or, for the comfort rows' weather, the briefing slot (`GET /api/briefing`; {@code comfortReading}
+ * chooses slot or row), formatted for display; the badges are filter/map/select over those fields, the already
  * licensed class (CLAUDE.md, *Backend-heavy*). Two thresholds were carried over UNCHANGED from the
  * since-deleted `MarkerPopupContent.jsx` because the popup applied them client-side before this
  * module existed: the dust test (`isDustEnhanced`) and the rising-tide window (`risingTideOf`). They
@@ -15,8 +16,8 @@
  * aerosols" wording, no inversion badge, and a greyed, locked bluebell badge; surge, sea state and
  * rising tide carry no gate (the API serves them to every role).
  */
-import { formatEventTimeUk, formatGeneratedAtFull, mpsToMph } from './conversions.js';
-import { formatCompass } from './hourlyComfort.js';
+import { formatEventTimeUk, formatGeneratedAtFull } from './conversions.js';
+import { formatCompass, formatTemperature, formatWind } from './hourlyComfort.js';
 import { modelLabel } from './modelLabels.js';
 
 /** The rising-tide window, minutes either side of the solar event — the popup's own constant. */
@@ -194,36 +195,74 @@ export function detailBadges(detail, { eventType, isPro }) {
   return badges;
 }
 
+/** A served figure as a number, or null when it is absent (a missing figure is never read as 0). */
+function figure(value) {
+  if (value == null || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
 /**
- * The wind and comfort rows for one window, from the SLIM forecast row (so they need no detail
- * fetch): temperature and feels-like, wind, rain chance, and precipitation when there is any.
- * Empty without a temperature, exactly as the popup's block was.
+ * The weather one window's comfort rows print, taken from ONE of two served sets and never a mix (ux-findings-plan.md
+ * F7). The briefing slot, which is rebuilt with every briefing and is what the map panel prints, is used when it has
+ * both a temperature and a wind speed; otherwise the slim forecast row, which can keep its nightly fetch's weather.
+ * A figure the chosen set does not carry stays null: the other set is never asked for it.
  *
  * @param {?object} forecast the slim forecast row
+ * @param {?object} [slot] the {@code buildSlotIndex} entry for this place and window
+ * @returns {?{source: ('slot'|'row'), temperatureCelsius: number, apparentTemperatureCelsius: ?number,
+ *   windSpeedMs: ?number, windDirectionDegrees: ?number, rainProbabilityPercent: ?number,
+ *   precipitationMm: ?number}} null when the chosen set has no temperature
+ */
+export function comfortReading(forecast, slot = null) {
+  const fromSlot = figure(slot?.temperatureCelsius) != null && figure(slot?.windSpeedMs) != null;
+  const set = fromSlot ? {
+    temperatureCelsius: slot.temperatureCelsius,
+    apparentTemperatureCelsius: slot.apparentTemperatureCelsius,
+    windSpeedMs: slot.windSpeedMs,
+    windDirectionDegrees: slot.windDirectionDegrees,
+    rainProbabilityPercent: slot.precipitationProbabilityPercent,
+    precipitationMm: slot.precipitationMm,
+  } : {
+    temperatureCelsius: forecast?.temperatureCelsius,
+    apparentTemperatureCelsius: forecast?.apparentTemperatureCelsius,
+    windSpeedMs: forecast?.windSpeed,
+    windDirectionDegrees: forecast?.windDirection,
+    rainProbabilityPercent: forecast?.precipitationProbabilityPercent,
+    precipitationMm: forecast?.precipitation,
+  };
+  if (figure(set.temperatureCelsius) == null) return null;
+  return {
+    source: fromSlot ? 'slot' : 'row',
+    ...Object.fromEntries(Object.entries(set).map(([key, value]) => [key, figure(value)])),
+  };
+}
+
+/**
+ * The temperature, wind, rain chance and precipitation rows for one window, from the one reading
+ * {@link comfortReading} chose. They need no detail fetch. A row is drawn only for a figure the reading carries:
+ * no feels-like figure means no "feels like" text, no rain chance no rain row, no direction the speed alone.
+ *
+ * @param {?object} reading {@link comfortReading}'s result
  * @returns {Array<{key: string, icon: string, strong: string, rest: string}>}
  */
-export function comfortRows(forecast) {
-  if (!forecast || forecast.temperatureCelsius == null) return [];
-  const feels = forecast.apparentTemperatureCelsius ?? forecast.temperatureCelsius;
-  const compass = formatCompass(forecast.windDirection);
-  const rows = [
-    {
-      key: 'temperature', icon: 'temperature',
-      strong: `${Math.round(forecast.temperatureCelsius)}°C`,
-      rest: ` · feels like ${Math.round(feels)}°C`,
-    },
-    {
-      key: 'wind', icon: 'wind',
-      strong: `${mpsToMph(forecast.windSpeed)} mph`,
-      rest: compass ? ` ${compass}` : '',
-    },
-    {
-      key: 'rain', icon: 'rain',
-      strong: `${forecast.precipitationProbabilityPercent ?? 0}%`,
-      rest: ' rain chance',
-    },
-  ];
-  const mm = parseFloat(forecast.precipitation ?? 0);
+export function comfortRows(reading) {
+  if (!reading) return [];
+  const feels = formatTemperature(reading.apparentTemperatureCelsius);
+  const rows = [{
+    key: 'temperature', icon: 'temperature',
+    strong: formatTemperature(reading.temperatureCelsius),
+    rest: feels ? ` · feels like ${feels}` : '',
+  }];
+  const wind = formatWind(reading.windSpeedMs, null);
+  if (wind) {
+    const compass = formatCompass(reading.windDirectionDegrees);
+    rows.push({ key: 'wind', icon: 'wind', strong: wind, rest: compass ? ` ${compass}` : '' });
+  }
+  if (reading.rainProbabilityPercent != null) {
+    rows.push({ key: 'rain', icon: 'rain', strong: `${reading.rainProbabilityPercent}%`, rest: ' rain chance' });
+  }
+  const mm = reading.precipitationMm ?? 0;
   if (mm > 0) rows.push({ key: 'precip', icon: 'precip', strong: `${mm.toFixed(1)} mm`, rest: ' precip' });
   return rows;
 }
@@ -232,14 +271,22 @@ export function comfortRows(forecast) {
  * The "Forecast generated" footer: when, by which model, and — for a triaged row that no live
  * evaluation outranks — that Claude was not invoked. Null without a run time.
  *
+ * <p><b>When the briefing slot supplied the weather</b> the row's time would date figures it did not produce, and
+ * it does not reliably date the star either (that can come from {@code cached_evaluation}, a different run; see
+ * {@code docs/engineering/reference/ratings-stores.md}). It does date the row's own stand-down (the run that wrote
+ * the reason onto that row), so a stand-down names that run, with no model, so that its reason is not read as a
+ * statement about the slot's newer figures. Every other row has no footer.
+ *
  * @param {?object} forecast the slim forecast row ({@code forecastRunAt}, {@code triageReason})
  * @param {?object} detail the detail row ({@code evaluationModel}), or null
  * @param {boolean} triageSuperseded true when a live rating outranks this row's triage verdict, so
  *   the "not evaluated by Claude" clause would contradict the rating shown
  * @param {boolean} [isPro] false for a Lite reader, who gets the generic reason for a tide stand-down
+ * @param {boolean} [weatherFromSlot] true when the figures above the footer are the briefing slot's
  * @returns {?string}
  */
-export function generatedFooter(forecast, detail, triageSuperseded = false, isPro = true) {
+export function generatedFooter(forecast, detail, triageSuperseded = false, isPro = true,
+  weatherFromSlot = false) {
   if (!forecast?.forecastRunAt) return null;
   const base = formatGeneratedAtFull(forecast.forecastRunAt);
   if (!base) return null;
@@ -251,9 +298,11 @@ export function generatedFooter(forecast, detail, triageSuperseded = false, isPr
     const reasonKey = !isPro && forecast.triageReason === 'TIDE_MISALIGNED'
       ? 'GENERIC' : forecast.triageReason;
     const reason = TRIAGE_REASON_LABELS[reasonKey] ?? TRIAGE_REASON_LABELS.GENERIC;
+    if (weatherFromSlot) return `Not evaluated by Claude in the ${base} forecast run, due to ${reason}`;
     return model
       ? `Forecast generated: ${base} (${model} run, but not evaluated by Claude due to ${reason})`
       : `Forecast generated: ${base} (not evaluated by Claude due to ${reason})`;
   }
+  if (weatherFromSlot) return null;
   return model ? `Forecast generated: ${base} by ${model}` : `Forecast generated: ${base}`;
 }

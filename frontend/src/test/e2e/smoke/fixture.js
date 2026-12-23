@@ -241,6 +241,19 @@ export async function fetchForecast(page, date) {
 }
 
 /**
+ * The briefing as this session is served it (the weather oracle for the location sheet's comfort rows).
+ *
+ * @param {import('@playwright/test').Page} page a signed-in page
+ * @returns {Promise<object>}
+ */
+export async function fetchBriefing(page) {
+  const token = await tokenOf(page);
+  const response = await page.request.get('/api/briefing', { headers: { Authorization: `Bearer ${token}` } });
+  expect(response.status(), 'GET /api/briefing').toBe(200);
+  return response.json();
+}
+
+/**
  * The served rows of one window, from a forecast read.
  *
  * @param {Array<object>} rows `fetchForecast`'s rows

@@ -47,8 +47,9 @@ import { SLOT_VERDICT_LABEL } from './windowFirstCards.js';
  *       {@code EvaluationViewService.toEnrichmentResult} states from the other end. Since #405 the
  *       view path and the briefing-enrichment path share one freshness resolver, so this row agrees
  *       with the spot card's {@code claudeRating} by construction rather than by luck.</li>
- *   <li><b>The event time and the region's confidence</b> come from the briefing slot, through
- *       {@link buildSlotIndex} — the score rows carry neither.</li>
+ *   <li><b>The event time, the region's confidence, the sky and the slot's weather</b> (temperature, feels-like, wind
+ *       speed and direction, rain chance and precipitation, which the row's comfort block prints) come from the
+ *       briefing slot, through {@link buildSlotIndex} — the score rows carry none of them.</li>
  * </ul>
  *
  * <h2>⚠️ Both indexes join id-first, and the score one had to be rebuilt to do it</h2>
@@ -312,7 +313,12 @@ export function buildSlotIndex(days) {
         highCloudPercent: slot.highCloudPercent ?? null,
         precipitationMm: slot.precipitationMm ?? null,
         temperatureCelsius: slot.temperatureCelsius ?? null,
+        apparentTemperatureCelsius: slot.apparentTemperatureCelsius ?? null,
         windSpeedMs: slot.windSpeedMs ?? null,
+        // With the temperature and wind, the one weather set the four-day sheet prints from the slot
+        // (ux-findings-plan.md F7). Absent on a slot cached before the two fields existed.
+        windDirectionDegrees: slot.windDirectionDegrees ?? null,
+        precipitationProbabilityPercent: slot.precipitationProbabilityPercent ?? null,
       },
     })));
 }
@@ -898,6 +904,9 @@ export function buildLocationSheet(spot, windows, {
       eventInstant: slot?.eventTime
         ?? (card.away ? null : (eventInstantOf(score, card.targetType) ?? null)),
       stateLabel: card.verdictLabel,
+      // This place's briefing slot, whose weather the row's comfort block prints (ux-findings-plan.md F7). Never on an
+      // away day.
+      weather: card.away ? null : slot,
       // This place's served sky for the row's symbol (sky-symbols-plan.md, SK2). Never on an away day, whose slot is
       // collected and never forecast, and null when the slot has no weather.
       sky: card.away ? null : (slot?.sky ?? null),

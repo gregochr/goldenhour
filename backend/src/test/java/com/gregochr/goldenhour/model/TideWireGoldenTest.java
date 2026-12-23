@@ -91,6 +91,18 @@ class TideWireGoldenTest {
     }
 
     @Test
+    @DisplayName("tideMatch is written last, and only when known")
+    void tideMatchWire() {
+        LocationTideFact fact = new LocationTideFact(null, "Whitby", "LOW", false, null, null,
+                null, null, null, null, null, null, 0);
+
+        assertThat(mapper.writeValueAsString(fact)).isEqualTo(
+                "{\"locationName\":\"Whitby\",\"tideState\":\"LOW\",\"tideAligned\":false,"
+                        + "\"tideMatch\":0}");
+        assertThat(mapper.writeValueAsString(fact.forLite())).doesNotContain("tideMatch");
+    }
+
+    @Test
     @DisplayName("A false tideAligned still serialises as false (a miss is not a missing value)")
     void falseAlignedStillWritten() {
         LocationTideFact miss = new LocationTideFact(null, "Whitby", "LOW", false, null, null,

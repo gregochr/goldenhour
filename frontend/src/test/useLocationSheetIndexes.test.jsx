@@ -106,6 +106,9 @@ describe('useLocationSheetIndexes values', () => {
       precipitationMm: null,
       temperatureCelsius: null,
       windSpeedMs: null,
+      apparentTemperatureCelsius: null,
+      windDirectionDegrees: null,
+      precipitationProbabilityPercent: null,
     });
   });
 

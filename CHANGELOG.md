@@ -5,6 +5,305 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.45.8] - 2026-12-23
+
+### Fixed — the four-day sheet takes its weather from the same figures as the map panel
+
+For one place and one sunset the map panel could say 13°C and 18.3 mph while the four-day sheet said 7°C and 9.2 mph. The sheet now takes its temperature and wind from the same briefing figures as the panel, and its wind direction and rain chance come from that same set.
+
+The sheet no longer invents figures: no "feels like" or rain chance is shown when there isn't one. With the briefing's figures on show it no longer prints a "Forecast generated" time, which would have dated something else. A stand-down now says which forecast run it came from: "Not evaluated by Claude in the … forecast run, due to …".
+
+### Refactor — the sheet layers and the sheet handoff leave the shell (W11b)
+
+`WindowFirstShell`'s sheet state and `openSheetLayer` are now `useSheetLayers`, and the Map callout's handoff into the
+four-day sheet is `useLocationSheetHandoff`. No behaviour change.
+
+### Fixed — the Map's List, "Why it's the best bet" and the window menu
+
+On the Map's List, "Open on map" printed over the next card's name. Each card is now as tall as what it says.
+
+"Why it's the best bet" now gives one reason: the place's own write-up, or the region's when the place has none. Before, a region's wary words could sit above the place's own promising ones.
+
+In the list of sunrises and sunsets, the little weather and tide icons no longer crowd each other, and the star ratings line up down the list.
+
+### Fixed — focus returns to "Four days here" after its sheet closes
+
+With the place panel over Ask, closing the four-day sheet left keyboard focus on the map's title instead of the control
+that opened it.
+
+### Fixed — a card's map no longer leaves places under the place panel
+
+Opening the map from a card could frame its places before the panel for the best place had opened, so some sat
+underneath it. The frame now leaves the panel's room whichever comes first.
+
+### Refactor — the shell's four dialogs move into their own components (W12)
+
+The spot list, Find, the area sheet and the four-day location sheet are now rendered by `ShellSpotList`, `ShellFind`,
+`ShellAreaSheet` and `ShellLocationSheet` in `components/shell/`. No behaviour change.
+
+### Fixed — an answer that arrived while the map was loading could be scrolled off the screen
+
+On a slower computer or tablet, pressing a card to open the map while Ask was still answering could end on the wrong part
+of the map: the side panel moved it back to the card's place, or the card's own zoom finished late and undid the answer's
+framing. The map now stays on the answer's picks. The first view of the map after it loads is no longer animated when a
+card opened it.
+
+The same pull-back happened without Ask: with a place open, picking a region or area from Find or the Regions menu zoomed
+in but stayed centred on the old place; so could "My area" when the open place lay outside it. The map now stays where
+the press put it, including when you pick out a warning's places. Because the map stays put, the panel for the best
+place can open while that place is outside the view.
+
+### Fixed — clearer cloud wording, a centred help link and a Lite card that says why it is empty
+
+- The map's Low, Mid and High cloud bars are now captioned `Cloud overhead`, and borrowed regional prose reads
+  `<region> overall` instead of `<region> sky`, so the two no longer look like one contradictory figure.
+- A Lite reader with sub-regions whose places are all missing from a This week card now sees `stood down by the weather`,
+  `some places stood down` or `Nothing rated in your sub-regions` in its Best row, instead of no row at all.
+- "What does this do?" now sits level with the rest of the Drive row and the other centred rows.
+
+### Fixed — the Undo message on a phone is no longer squeezed into half the screen
+
+- On a phone the toast after a bookmark is now as wide as its sentence (at most the screen less 2rem), so a short
+  one stays on one line instead of wrapping to three or four. Desktop and tablet are unchanged.
+- On a phone it also sits higher, just above the Ask bar, so it no longer covers the bar. This should also help
+  with Safari's bottom toolbar hiding its last line, though that has not yet been confirmed on a phone.
+
+### Fixed — a place you tap stays open while Ask's night pick loads
+
+If a night pick was still loading and you tapped a place on the map, the place closed when the night arrived.
+The map now moves to the night and leaves your place open.
+
+### Fixed — the sunrise and sunset line stopped part way across the map
+
+The dashed line drawn from a selected place towards the sunrise or sunset took its length from the
+zoom level, so it ended in the middle of the map. It now runs off the edge at every zoom, and stays
+there when you pan along it. It follows the great circle, so it still leaves the place on the right
+bearing, and it no longer shows a clickable cursor.
+
+### Changed — the "Snow on the tops" pill names just the summit
+
+The pill's fact read "Helvellyn white". The topic only fires for white summits, so the word said
+nothing new; it now reads "Helvellyn".
+
+### Added — the skipped-slot drift measurement script
+
+A read-only export of the disposition table (`export_dispositions.sql`) and an offline script (`drift.py`) that
+measure, from the owner's own exports, how often a rating left alone by a skip sits beside a fresh cone that has
+risen 20 points or more, and whether the next run then downgrades it. The rules, gates and verdict order are the
+pre-registered ones in `docs/engineering/skipped-slot-drift-plan.md`; it refuses to give a verdict before the tenth
+day of captured data. Nothing in the app changes.
+
+### Tests — the settings return-focus test can now fail
+
+The App test for forgetting the masthead nudge's return address opened the second dialog from the ☰ menu, which
+never consults that address. It now opens it from the Map's ⌂ with focus nowhere.
+
+### Docs — Same-day downgrade study result: no late-rise flaw
+
+`same-day-downgrade-plan.md` §10 records the run: ERA5 DISAGREES BOTH WAYS (row 7). In D, a = 75.9%; S = −3.6
+points, B [−10.1, +4.3]. S_O is not positive, and every sensitivity reads row 7. `far-cloud-p1-plan.md` §22 adds
+16 Dec's ERA5 reading (cone 43, far 7) and the observed sunsets of 18, 21 and 22 Dec. Nothing changes.
+
+### Fixed — production did not report which commit it was running
+
+`/actuator/info` had no `git.commit`, and the status panel showed no commit or build date. The production image is
+built without `.git`, where the git-commit-id plugin still writes a `git.properties` holding only its comment line,
+so Spring made an empty `GitProperties` bean that both readers trusted. Both now ask whether that bean names a commit
+and otherwise use the `GIT_COMMIT_*` values the deploy bakes into the image. The status panel no longer says
+"on unknown" when there is no branch.
+
+### Fixed — the phone's health panel shows the running version
+
+On a phone the admin's health indicator is a dot with no words, and the panel it opens did not give the version. It now shows it above the backend start time. Desktop and tablet are unchanged.
+
+### Fixed — a release no longer fails on one throttled Maven download
+
+The backend image is built from an empty Maven cache, and a 429 from Maven Central for a single POM
+failed the v2.45.7 build: Maven's default retries give up after 30 seconds. Both Maven commands in the
+image build now retry for about six minutes per file (or as long as the server's `Retry-After` asks, up
+to ten minutes), and the image build job is capped at 45 minutes.
+
+### Fixed — the map's rated count no longer paints over the pill's caret on a phone
+
+On a phone, a thin-sample window printed `Worth it · 72 rated` on one line. The line was wider than its cell, so
+the count was painted over the window control's caret and the day label was crushed. The count now sits on the
+cell's free second line: under the word, or beside the drive scope (`≤45m · 72 rated`) when the verdict is scoped.
+Every phone pill with a verdict, counted or not, now has tighter spacing and no divider before the verdict. The pick
+medallion stays beside an unscoped count at 390px and up, and is hidden (screen readers still hear it) beside a
+scoped one. The day label can still ellipsise on narrow phones, and at 320px a scoped pill with a count shows no
+day label. Desktop and tablet are unchanged.
+
+### Fixed — the map opens on the window you pressed
+
+- After choosing an Ask PhotoCast pick ("Plan this", or a pick still loading on the map), pressing another window's
+  card could open the map on the pick's window instead. Whatever you pressed last now wins. "Show on map" still opens
+  on the pick.
+
+### Fix — a map label keeps keyboard focus when its callout closes
+
+Open a place from its label on the map, a stood-down label included, and close it with Escape: keyboard focus was
+dropped from the label, so a keyboard reader lost their place. It now stays on the label.
+
+### Added — sunrise and sunset for the forecast days at your base
+
+`GET /api/user/settings/light` now also returns `days`: the sunrise and sunset, in UK time, for each
+date the map can show, at your home or at the away base. Nothing on screen reads it yet.
+
+### Refactor — Find's hooks leave the shell (W11a)
+
+`WindowFirstShell`'s Find state, keys and picks are now `useFindState`, `useFindKeys` and `useFindPicks`. No
+behaviour change.
+
+### Fixed — order-dependent unit tests
+
+Test-only; no app behaviour changes.
+
+- Unit tests that failed under `--sequence.shuffle` no longer depend on an earlier or later test: lazy chunks and
+  module latches (Ask sheet, settings dialog, Find, aurora thumbnail, location sheet, land geometry), a mock return
+  value and a `hidden` attribute that outlived their tests, a calendar assertion that did not wait for its data, and
+  a jsdom animation frame counted as a screen timer.
+
+### Fixed — a place picked in Find stays on the map
+
+- With an Ask PhotoCast night pick still loading on the map, choosing a place, region or area in Find could be undone a
+  moment later, the map jumping to the pick's night. What you chose last now stays.
+
+### Fixed — a Find test that failed in some shuffled orders
+
+The "Plan from" test ended before the focus move it causes, which happens one animation frame later. Run just before
+"a pick opens the area sheet", that frame moved the next test's focus to a heat card, so Escape returned it there
+instead of to the Find button. The test now waits for the move. Tests only; no app change.
+
+### Added — instruments to judge the Haiku 5.5 model replays
+
+`scripts/measurements/far-term-replay/` holds a read-only export of stored Haiku T+2/T+3 sky prompts and
+a script that judges a replay of them on Haiku 5.5, Haiku 4.5 and Sonnet 5.5 against six pass bars
+fixed in advance. A second script judges the Near-Term replay (Haiku 5.5 twice against a fresh Sonnet 5.5)
+against that stage's bars. Neither changes anything the app does.
+
+### Added — Haiku 5.5 (thinking) can be chosen for the near-term and far-term batches
+
+Haiku 5.5 with and without thinking share one API model id, so a batch result alone cannot say which was asked for.
+Each forecast batch now records the models it requested (`forecast_batch.request_models`, migration V240), and its
+results, failures and cost are filed under the one actually used. With that in place Run Config offers Haiku 5.5
+(thinking) for Batch Near-Term and Batch Far-Term, and for no other run type. Nothing changes until it is selected.
+
+### Fixed — Escape works while Ask, an area or a place is still loading
+
+Pressing Escape just after opening Ask PhotoCast, an area or a place, before it had finished loading, did nothing and it
+opened anyway. Over the map, the same press could also close the map or the details you had open on it. Escape now
+cancels what is loading and leaves what was underneath as it was.
+
+### Fixed — Escape works while Find or Settings is still loading
+
+Pressing Escape just after opening Find over the map, before Find had finished loading, closed the map and then opened
+Find over This week. It now cancels Find and leaves the map where it was. Settings ignored Escape while it was loading
+and then opened anyway; Escape now cancels it.
+
+### Fixed — Escape could be ignored in the instant a dialog appeared
+
+Pressing Escape just as a dialog such as Find or the Ask sheet appeared could do nothing and leave it
+open. Escape now works as soon as the dialog is drawn.
+
+### Added — an "Early promise" label on a promising card with few ratings
+
+A sunrise or sunset could read "Worth it" from just a handful of rated places, with nothing on the card to
+say how thin that was. Such a card now says **Early promise** along its top edge, while there are still places
+to rate and the sample is not yet large enough. A place the weather has ruled out is not waiting to be rated.
+It is not a Best bet and changes no verdict, rating or order.
+
+### Fixed — the drift script reads only from the folder it runs in
+
+`drift.py` now confines its export paths the way it already confined `--out`: a `--forecasts` or `--dispositions`
+file that resolves outside the working directory is refused before anything is opened. Nothing in the app changes.
+
+### Added — only one heavy build runs at a time on a machine
+
+`scripts/with-build-lock.py` runs a command while holding a per-user lock, so parallel sessions and worktrees
+queue for `clean verify`, the frontend coverage run, the E2E smoke and the local-dev package instead of running
+them all at once. A build that cannot get the lock in time exits 75: not run, retry, neither a pass nor a fail.
+CI and `release.sh` are unchanged.
+
+### Fixed — a window prints one time: yours, or the base you are planning from
+
+A card printed the earliest sunrise of any place in the window while a place on the map printed its own, so one window
+showed two minutes with no explanation (card 08:18, a Northumberland wood 08:33). The card, everything that repeats it
+(watched lanes, Find, the plan-conflict line) and the map's header, menu, tide labels and peek sheet now print the
+sunrise or sunset at your postcode, or at the away base while planning from elsewhere. Selecting a place on the map shows
+that place's own time. With no postcode, or if the times cannot be read, the card falls back to its best place's own
+time. The time is blank while it loads, and the map's blue and golden hour always name their place when no place is
+selected.
+
+### Refactor — Ask's entry derivations and upsell behaviour move out of the shell
+
+The rules for which Ask entry is drawn moved to `utils/askEntry.js`, and the upsell's closing listeners and focus
+repair moved to `hooks/useAskUpsell.js`. Nothing looks or behaves differently. The shell is 28 counted lines shorter.
+
+### Fixed — focus is kept when a resize takes the Ask upsell from phone to desktop
+
+Resizing from below 640px to 1024px or wider with the Ask upsell open left keyboard focus on the page body. The
+width band behind Ask PhotoCast (`useAskSurface`) now reads its media queries together, so it no longer passes
+through a tablet band on the way, and focus lands on the new Ask field.
+
+### Refactor — the Ask sheet's behaviour moves out of the shell
+
+Opening, closing and releasing Ask's sheet moved to `hooks/useAskSheet.js`, and the effect that makes the page behind it
+inert moved to `hooks/useAppInertWhile.js`. Nothing looks or behaves differently. The shell is 17 counted lines shorter.
+
+### Refactor — Ask's JSX moves out of the shell
+
+The fields, the docked column, the phone bar and the sheet are now `shell/ShellAskFields`, `ShellAskDocks`,
+`ShellAskBar` and `ShellAskSheet`, mounted where their blocks were. Nothing looks or behaves differently.
+
+### Refactor — the Ask dock's state and the / key move out of the shell
+
+The dock's state moved to `hooks/useAskDock.js` and the `/` listener to `hooks/useAskSlashKey.js`. Nothing looks or
+behaves differently.
+
+### Fixed — Ask PhotoCast no longer zooms the map away from what you pressed
+
+If an Ask PhotoCast answer arrived while the map was closed and you then opened the map from something else (a card,
+a place's map button, a window in Find), the map could zoom to the answer's picks instead of the place or region you
+asked for. It now stays where you sent it, however long the map takes to load. Answers that arrive after your press,
+and "Show on map", move the map as before.
+
+### Fix — “Show in This week” no longer breaks the screen from the map
+
+On a tablet or a narrow window (640 to 1023 pixels wide), asking a question over the map, pressing “Plan this” and then
+“Show in This week” replaced the whole screen with “This week stopped working”. The place now opens as it should, and the
+next place or window you open decides what the map shows.
+
+### Refactor — `AppInner` under every size limit: `AppScreen`, `AppMain`, `AppOverlays`
+
+Step A10 of the shell and App split. What stands under the Plan's error boundary moved to
+`components/app/AppScreen.jsx` and `AppMain.jsx`, and the settings dialog and two sign-in prompts to
+`AppOverlays.jsx`. `AppInner` keeps every hook, in the same order, and `App.jsx` has no suppression rows left.
+One behaviour differs: the shell's prop expressions and the two pane builders are now evaluated below the
+boundary, so a throw in one shows its fallback where it blanked the page before.
+
+### Fixed — intermittent failures in the focus tests, and one test that could not fail
+
+All of these were faults in the tests, not the app.
+
+Two tests for the settings dialog's focus sometimes failed in CI. An earlier block in the same file faked
+`setTimeout`, and jsdom could lose the timer that runs animation frames when the real timers came back, so no later
+dialog in that file took focus. The block now fakes only `Date`.
+
+Two map view tests sometimes failed. One pressed Back before the location sheet had taken focus, and the frame it left
+pending then fired inside the next test. It now waits for the sheet to hold focus.
+
+The test that Ask stays shut over a dialog the Plan screen does not own passed even with that refusal deleted, because
+the lazy sheet could never have appeared by the time it looked. It and its neighbours now load the sheet first.
+
+The heat canvas tests had the same latent fault as the settings dialog's: a block that fakes `setTimeout` could leave
+`requestAnimationFrame` dead for the tests after it. It now runs any pending frame before restoring the real timers.
+
+### Docs — the last cut for App.jsx is measured and chosen
+
+The split plan's A10 row now names the cut, from a prototype of each candidate: three stateless children
+(`AppScreen`, `AppMain`, `AppOverlays`) that take `AppInner` from 157 counted lines to 73 and clear both of
+`App.jsx`'s remaining suppression rows. No code changes.
+
 ## [v2.45.7] - 2026-12-22
 
 ### Fixed — watching a tide that falls with a supermoon now marks it

@@ -405,6 +405,7 @@ function RowBody({
           eventType={row.targetType}
           isPro={reader.isPro}
           triageSuperseded={row.rating != null}
+          slot={row.weather}
         />
       )}
     </div>

@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 import SkySymbol from '../shared/SkySymbol.jsx';
 import { SKY_LABEL } from '../../utils/skyCondition.js';
-import { formatWind } from '../../utils/hourlyComfort.js';
+import { formatTemperature, formatWind } from '../../utils/hourlyComfort.js';
 import { formatEventTimeUk } from '../../utils/conversions.js';
 
 /** The rain bar is full at this many millimetres (sky-symbols-plan.md, SK2). */
@@ -37,7 +37,7 @@ export default function MapSkyBlock({ slot, eventType, headerOnly = false }) {
   if (!word) return null;
   const event = eventType === 'SUNRISE' ? 'sunrise' : 'sunset';
   const time = formatEventTimeUk(slot.eventTime);
-  const temperature = Number.isFinite(slot.temperatureCelsius) ? `${Math.round(slot.temperatureCelsius)}°C` : null;
+  const temperature = formatTemperature(slot.temperatureCelsius);
   const wind = formatWind(slot.windSpeedMs, null);
   const facts = [time, temperature, wind].filter(Boolean);
   // A figure may arrive as a string (a decimal served as text); `Number(null)` is 0, so a missing one stays missing.

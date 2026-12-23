@@ -1,8 +1,8 @@
 import {
   test, expect, loginAndWaitForForecast, openMapView, visibleChips, fetchForecast,
-  installDialogDepthObserver, dialogDepth, CHIP_NAME,
+  installDialogDepthObserver, dialogDepth, CHIP_NAME, fetchBriefing,
 } from './fixture.js';
-import { waitForDetail, servedRow, sheetRows, expectExpandedRow } from './sheet-helpers.js';
+import { waitForDetail, servedRow, servedSlot, sheetRows, expectExpandedRow } from './sheet-helpers.js';
 
 /**
  * Drilling into one forecast from the Map: chip, callout, "Four days here", the location sheet, and a second
@@ -16,6 +16,7 @@ test.describe('Forecast drill-down from the Map', () => {
     await loginAndWaitForForecast(page);
     await openMapView(page);
     const forecast = await fetchForecast(page);
+    const briefing = await fetchBriefing(page);
 
     // Chip -> callout. The callout names the place and agrees with its served star.
     const chip = visibleChips(page).first();
@@ -44,7 +45,8 @@ test.describe('Forecast drill-down from the Map', () => {
     expect(rows.length, 'the sheet lists the next several windows').toBeGreaterThanOrEqual(4);
     const opened = rows.filter((row) => row.expanded);
     expect(opened, 'exactly one row opens expanded').toHaveLength(1);
-    await expectExpandedRow(sheet, opened[0].key, servedRow(forecast, name, opened[0].key));
+    await expectExpandedRow(sheet, opened[0].key, servedRow(forecast, name, opened[0].key),
+      servedSlot(briefing, name, opened[0].key));
 
     // A second row: closed, its forecast id taken from the oracle, its detail fetched on the press.
     const second = rows.find((row) => !row.expanded);
@@ -54,7 +56,7 @@ test.describe('Forecast drill-down from the Map', () => {
     const secondDetail = waitForDetail(page, secondServed.id);
     await secondRow.getByTestId('location-sheet-row-toggle').click();
     expect((await secondDetail).status()).toBe(200);
-    await expectExpandedRow(sheet, second.key, secondServed);
+    await expectExpandedRow(sheet, second.key, secondServed, servedSlot(briefing, name, second.key));
 
     // Escape order: the sheet closes first, focus returns to the callout's reason line, and the next Escape
     // clears the selection.
