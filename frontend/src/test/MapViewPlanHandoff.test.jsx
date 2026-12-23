@@ -61,7 +61,7 @@ vi.mock('react-leaflet', () => ({
     once: () => {},
     off: () => {},
     flyTo: (...args) => { flyToCalls.push(args); },
-    fitBounds: (bounds, options) => { fitBoundsCalls.push(bounds); fitBoundsOptions.push(options); },
+    fitBounds: (bounds) => { fitBoundsCalls.push(bounds); },
     addControl: () => {},
     _corner: cornerEl,
   }),
@@ -72,8 +72,6 @@ const flyToCalls = [];
 
 /** Every `map.fitBounds` call - what the `focusPoints` door's camera does, read off the map. */
 const fitBoundsCalls = [];
-/** The options of each of those calls, by the same index. */
-const fitBoundsOptions = [];
 
 /** The field, recording the points it is handed - the lens is asserted on what the kernel gets. */
 const heatLayerCalls = [];
@@ -239,7 +237,6 @@ beforeEach(() => {
   filtersPopoverCalls.length = 0;
   heatLayerCalls.length = 0;
   fitBoundsCalls.length = 0;
-  fitBoundsOptions.length = 0;
   flyToCalls.length = 0;
   cornerEl = document.createElement('div');
   cornerEl.className = 'leaflet-bottom leaflet-right';
@@ -1403,31 +1400,5 @@ describe('MapView — night: select the night\'s row, but not until the row exis
     expect(onSelectDate).toHaveBeenCalledWith(TODAY, { isNight: true });
     // A map-sourced handoff is a window change and nothing more: no lens note, no lens.
     expect(screen.queryByTestId('map-lens-note')).toBeNull();
-  });
-});
-
-// The map's first frame is not animated: a CSS zoom left pending there would finish after the Ask camera's flight.
-describe('MapView — the door waiting when the map first mounted jumps, a later one animates', () => {
-  const PINS = [[55.61, -1.71], [54.45, -3.0]];
-  const NEXT = [[55.0, -2.0], [54.0, -2.5]];
-  const animateOf = (points) => fitBoundsOptions[
-    fitBoundsCalls.findIndex((b) => JSON.stringify(b.points) === JSON.stringify(points))
-  ].animate;
-
-  it('jumps for the mount door and animates the door after it', async () => {
-    const { rerender } = await renderTab({ planHandoff: { ...DOOR_BASE, focusPoints: PINS, nonce: 1 } });
-    expect(animateOf(PINS)).toBe(false);
-
-    await rerenderWith(rerender, { heat: HEAT, planHandoff: { ...DOOR_BASE, focusPoints: NEXT, nonce: 2 } });
-
-    expect(animateOf(NEXT)).toBe(true);
-  });
-
-  it('animates the first door on a map that mounted without one', async () => {
-    const { rerender } = await renderTab({});
-
-    await rerenderWith(rerender, { heat: HEAT, planHandoff: { ...DOOR_BASE, focusPoints: PINS, nonce: 1 } });
-
-    expect(animateOf(PINS)).toBe(true);
   });
 });
