@@ -15,6 +15,7 @@ import WindowFirstShell from '../components/WindowFirstShell.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { useMapList } from '../context/MapListContext.jsx';
 import { openMapView, registerMapDoor } from './shellMapDoor.js';
+import { lensShellCtx } from './shellLensHarness.jsx';
 
 const seen = vi.hoisted(() => ({
   list: null, strip: null, find: null, area: null, place: null, standIn: null,
@@ -67,10 +68,12 @@ vi.mock('../context/GuideContext.jsx', async (importOriginal) => {
 });
 
 const TODAY = '2026-08-08';
+const BAMBURGH = { locationId: 1, locationName: 'Bamburgh' };
+/** Outside the Map's in-scope set ({@code REQUEST.spotKeys}). */
+const SEAHOUSES = { locationId: 2, locationName: 'Seahouses' };
 const card = () => ({
-  key: `${TODAY}:SUNSET`, date: TODAY, targetType: 'SUNSET', lead: true, kicker: 'Tonight', when: 'Sunset',
-  time: '20:41', verdict: 'WORTH_IT', verdictLabel: 'Worth it', bestRating: 5, confidence: 'high',
-  badges: [], rows: [], pick: null, spots: [], allSpots: [{ locationId: 1, locationName: 'Bamburgh' }], reachTotal: 1,
+  key: `${TODAY}:SUNSET`, date: TODAY, targetType: 'SUNSET', when: 'Sunset', time: '20:41', verdict: 'WORTH_IT',
+  badges: [], rows: [], spots: [], allSpots: [BAMBURGH, SEAHOUSES], reachTotal: 2,
 });
 const HOME_REACH = new Map([[1, { driveMinutes: 30 }]]);
 const AWAY_REACH = new Map([[1, { driveMinutes: 90 }]]);
@@ -84,40 +87,22 @@ const REGIONS = [{ id: 3, name: 'North East' }];
 const SPOTS = [{ id: 1, name: 'Bamburgh' }];
 
 const ctx = (overrides = {}) => ({
+  ...lensShellCtx(TODAY),
   briefing: { generatedAt: `${TODAY}T12:00:00`, hotTopics: [], days: [] },
-  loading: false,
   heatStripCards: STRIP,
   heatSpots: SPOTS,
-  heatPointSets: new Map(),
   windowCards: [card()],
   paneItems: [{ kind: 'card', key: card().key, card: card() }],
-  upcomingEvents: [],
-  travelDayDates: new Set(),
-  evaluationScores: new Map(),
-  scoreIndex: new Map(),
   scoreRows: [],
   regions: REGIONS,
   origin: ORIGIN,
   setOrigin: vi.fn(),
   reachById: HOME_REACH,
   effectiveReachById: AWAY_REACH,
-  todayStr: TODAY,
-  tomorrowStr: '2026-08-09',
-  homePlace: 'Newcastle',
-  isPro: true,
   scoresLocked: false,
   scoresLoaded: true,
   allowedLocationIds: ALLOWED,
   tideLocked: false,
-  isLiteUser: false,
-  reachLens: {
-    tier: { id: '45', label: '45 min', limitMinutes: 45 }, tierId: '45',
-    defaultTier: { id: '45', label: '45 min', limitMinutes: 45 }, defaultTierId: '45',
-    weekend: false, overridden: false, locked: false, selectTier: vi.fn(), resetToDefault: vi.fn(),
-  },
-  ratingLens: {
-    floor: { id: 'any', min: null, label: 'Any rating' }, floorId: 'any', minRating: null, selectFloor: vi.fn(),
-  },
   ...overrides,
 });
 
@@ -129,7 +114,6 @@ function Probe({ request }) {
 const REQUEST = {
   key: card().key, spotKeys: new Set(['#1']), floorId: '3', tierId: '90', warnIds: new Set([5]), onPick: vi.fn(),
 };
-const openSettingsRow = vi.fn();
 let context;
 
 function draw(overrides = {}, extra = {}) {
@@ -158,10 +142,6 @@ const openPlace = () => pick((find) => find.onPickLocation({ id: 42, name: 'Bamb
 beforeEach(() => {
   localStorage.clear();
   window.history.replaceState(null, '', '/');
-  window.matchMedia = (query) => ({
-    matches: false, media: query, addEventListener: () => {}, removeEventListener: () => {},
-    addListener: () => {}, removeListener: () => {}, onchange: null, dispatchEvent: () => false,
-  });
 });
 
 afterEach(() => {
@@ -170,7 +150,6 @@ afterEach(() => {
   Object.assign(guide, { modal: false });
   Object.assign(held, { find: false, area: false, place: false });
   Object.assign(seen, { list: null, find: null, area: null, place: null, standIn: null });
-  openSettingsRow.mockClear();
 });
 
 describe('WindowFirstShell — what the spot list is handed', () => {
@@ -178,7 +157,8 @@ describe('WindowFirstShell — what the spot list is handed', () => {
     draw({ reachLens: { ...ctx().reachLens, locked: true } });
     await openList();
 
-    expect(seen.list.card).toMatchObject({ key: card().key, allSpots: card().allSpots });
+    // Narrowed to the Map's in-scope set: the card's other place is not handed on.
+    expect(seen.list.card).toMatchObject({ key: card().key, allSpots: [BAMBURGH] });
     expect(seen.list).toMatchObject({
       presentation: 'modal', barTierId: '90', barFloorId: '3', warnIds: REQUEST.warnIds, reachLocked: true, escapeEnabled: true,
       typesByName: made.indexes.typesByName,
@@ -280,6 +260,7 @@ describe('WindowFirstShell — what the area sheet is handed', () => {
     const { coverWithGuide } = draw();
     await openArea();
     await settle(() => seen.area.onOpenSpot({ id: 42, name: 'Bamburgh' }));
+    expect(seen.place.spot).toEqual({ id: 42, name: 'Bamburgh' });
     expect(seen.area.stacked).toBe(true);
 
     await settle(() => seen.place.onClose());

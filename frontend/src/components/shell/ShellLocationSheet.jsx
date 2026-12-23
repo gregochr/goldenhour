@@ -5,9 +5,9 @@ import { LocationFourDaySheet } from './shellChunks.js';
 import { isOutsidePicks } from '../../utils/pickScope.js';
 
 /**
- * The shell's four-day location sheet (`shell-app-split-plan.md` W12): the lazy dialog with its stand-in, and the
- * footer's three actions, which close this shell's layers before moving on. The shell owns its state and its mount
- * condition, `sheetSpot`.
+ * The shell's four-day location sheet (`shell-app-split-plan.md` W12): the lazy dialog with its stand-in, and the ways
+ * on from it (Edit sub-regions in the outside-picks block, then Plan from and Show on map in the footer), which close
+ * this shell's layers before moving on. The shell owns its state and its mount condition, `sheetSpot`.
  */
 export default function ShellLocationSheet({
   sheetSpot, searchSeed, guideModal, openSheetLayer, askSheetFallback, heatStripCards, detailScoreIndex, slotIndex,

@@ -1,8 +1,8 @@
 import { useCallback, useState } from 'react';
 
 /**
- * The state of `WindowFirstShell`'s sheet layers — the Map's spot list and the four-day location sheet — and {@code
- * openSheetLayer}, which opens one and drops the rest. The Map callout's handoff (`useLocationSheetHandoff`) and the
+ * The state of `WindowFirstShell`'s sheet layers — the Map's spot list and the four-day location sheet — and
+ * {@code openSheetLayer}, which opens one and drops the rest. The Map callout's handoff (`useLocationSheetHandoff`) and the
  * shell's {@code askOpenInPlan} open the location sheet with the setters instead, because they keep a window key that
  * {@code openSheetLayer} clears. State only, with no effects and no release: the shell's {@code closeShellLayers}
  * clears it with these setters, during render on the settings edge, so it must be called above that edge
