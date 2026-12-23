@@ -2806,7 +2806,7 @@ describe('UserSettingsModal — the home location', () => {
   });
 });
 
-describe('UserSettingsModal — what the one read on opening seeds, pinned before it moves', () => {
+describe('UserSettingsModal — what the one read on opening seeds', () => {
   const SERVED = {
     ...PRO_SETTINGS,
     homeLatitude: 55.95,

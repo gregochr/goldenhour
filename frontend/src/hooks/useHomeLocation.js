@@ -19,7 +19,7 @@ import useGeolocationPostcode from './useGeolocationPostcode.js';
 export default function useHomeLocation({
   homeWrites, setSettings, setRadiusError, setDriveTimesPostcode, setFocusRequest, onHomeSaved,
 }) {
-  // The field. `UserSettingsModal`'s focus effect lands on it once settings have loaded, not on mount:
+  // The field. `useHomeRecord`'s focus effect lands on it once settings have loaded, not on mount:
   // the field is not drawn until the payload is in hand.
   const postcodeRef = useRef(null);
   const [postcode, setPostcode] = useState('');
