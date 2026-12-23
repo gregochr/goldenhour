@@ -541,8 +541,8 @@ describe('the phone chrome re-arrangement is scoped to `.wf-map-tab` (map-tab-v2
    *     all under `isMobile`; there is no element to collide.
    *   - `.wf-maplab-tip` (the desktop hover tooltip) — mouse-only by construction
    *     (`onMouseEnter`/`onMouseMove`), which a touch tap never fires; it cannot appear on a phone.
-   *   - `.wf-selmk` / `.wf-callout` (the selection ring/card) — not a static `bottom:` rule at all;
-   *     `MapCallout`'s own phone band reads the sheet's fixed `--psh` obstacle directly rather than
+   *   - `.wf-selmk` / `.wf-psheet` (the selection ring and place sheet) — not a static `bottom:` rule at all;
+   *     the sheet stands on `--psh` (`.wf-psheet`) rather than
    *     measuring a DOM rect (map-mobile-sheet-plan.md §5 D-7) — a browser claim, not this file's.
    *   - `WindowControl`'s dropdown — never opens on the phone at all (the pill body opens the peek
    *     sheet's Windows section instead, §3 M2 task 4).

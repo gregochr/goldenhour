@@ -252,15 +252,8 @@ TideStripFooter.propTypes = {
  * <p>Reports `null` on unmount OR the moment the strip stops being visible, since a hidden strip
  * (`return null` in the component) unmounts this effect's own node.
  *
- * <p>⚠️ The number (T7 follow-up, Codex P1 on the T7 PR) — `MapCallout`'s own placement band treats this strip as a floor/ceiling bar
- * (`BAND_BAR_SELECTOR`, T7), but that component's `paint()` only ever RUNS on a fixed list of
- * triggers, none of which fired when the strip toggled open ⇄ collapsed. `MapView` is the one
- * place both components already meet, so it is the one place a single state value can retrigger
- * a callout repaint without either `MapTideStrip` or `MapCallout` importing the other. This does
- * NOT hand the number a second job: `MapCallout`'s own `paint()` still re-measures the strip's
- * real rect fresh off the DOM every time it runs, exactly like every other bar — `onHeightChange`
- * exists purely so ITS IDENTITY changing is what makes `paint()` run again in the first place.
- * `null` on cleanup (unmount OR the strip going invisible) for the same reason: a stale height is exactly as wrong as no height at all.
+ * <p>Nothing in the app passes {@code onHeightChange} today: its one reader was the placement band of the phone's old
+ * marker-anchored card, which the full-width place sheet replaced (one-place-card-plan.md section 4).
  */
 function useStripHeight(node, mapPaneRef, onHeightChange) {
   useEffect(() => {

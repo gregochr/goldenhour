@@ -381,7 +381,7 @@ function stackProps(isMobile, card) {
  */
 
 /**
- * The selection callout (map-tab-v2-plan.md §3 P9, README §7) — the phone's floating card or the docked
+ * The selection callout (map-tab-v2-plan.md §3 P9, README §7) — the phone's docked sheet or the docked
  * panel on every other width. Rendered regardless of `heatOffered`: a chip click sets `selectedLocationName`
  * whether or not the heat kernel is currently painting anything, and the callout is the
  * tab's ONLY selection surface now (no Leaflet popup left to fall back to).
@@ -419,12 +419,6 @@ function SelectionCard({ selection, card, isMobile }) {
       astroConditionsByDate={card.astroConditionsByDate}
       auroraResultsByDate={card.auroraNightRows}
       pendingNightRowIds={card.pendingNightRowIds}
-      tideStripHeight={card.tideStripHeight}
-      // The phone sheet's resting height (74 — `--psh`): a callout may stand over the
-      // minimised line, and a sheet that changes height under a card that is already placed
-      // must repaint its band (constant since C2, kept as the one route). Null off the phone.
-      bandKey={card.peekResting}
-      chromeKey={card.chromeTlNonce}
       // A wildlife hide's hourly comfort rows for the ACTIVE WINDOW's date — SOLAR windows
       // only: the rows are a daylight forecast, and on an astro or aurora night (whose
       // `date` can be a night kept local, or yesterday's until dawn) they would be another
@@ -450,7 +444,8 @@ function SelectionCard({ selection, card, isMobile }) {
       onClose={card.closeCallout}
       // Stacked over Ask (K5), laptop only: the slot, "Pick n of N", and the way back.
       {...stackProps(isMobile, card)}
-      // The docked panel moves the camera on open when it must; the phone card pans with `panInside`.
+      // The place surface moves the camera on open when it must; the phone sheet tells its first view's height.
+      onSheetHeight={card.onSheetHeight}
       onProgrammaticMove={card.stampOwnCameraMove}
       flyInFlightRef={card.flyInFlightRef}
       viewTakenRef={card.viewTakenRef}
@@ -489,9 +484,7 @@ SelectionCard.propTypes = {
     astroConditionsByDate: PropTypes.any,
     auroraNightRows: PropTypes.any,
     pendingNightRowIds: PropTypes.any,
-    tideStripHeight: PropTypes.any,
-    peekResting: PropTypes.any,
-    chromeTlNonce: PropTypes.any,
+    onSheetHeight: PropTypes.func,
     role: PropTypes.string,
     outcomeRatings: PropTypes.any,
     isAuroraMode: PropTypes.bool,

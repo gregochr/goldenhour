@@ -24,6 +24,7 @@ vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
 
 import MapPlacePanel from '../components/map/MapPlacePanel.jsx';
 import MapCallout from '../components/map/MapCallout.jsx';
+import { openFullView } from './sheetKit.js';
 
 const scoreIndex = buildScoreIndex([scoreRow()]);
 const regionGlossIndex = buildRegionGlossIndex([{
@@ -141,6 +142,7 @@ describe('"Why it\'s the best bet" on the phone card', () => {
     Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => 260 });
     try {
       await act(async () => { render(<MapCallout {...panelProps({ pick: PICK })} />); });
+      openFullView();
       expect(screen.getByTestId('map-callout')).toHaveAttribute('data-variant', 'card');
       expect(screen.getByTestId('map-callout-bestbet-head')).toHaveTextContent('Why it’s the best bet');
       expect(screen.getByTestId('map-callout-bestbet-why')).toBeInTheDocument();

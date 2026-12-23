@@ -157,6 +157,7 @@ export function CameraControllers({ camera, panelShown, placePanelOpen }) {
         points={camera.askPickSpots}
         selection={camera.askSelection}
         inset={camera.askInset}
+        placeCover={camera.placeCover}
         onOwnMove={camera.stampAskMove}
         onTakeView={camera.stampViewTaken}
         doorNonce={camera.doorNonce}
@@ -179,6 +180,7 @@ CameraControllers.propTypes = {
     askPickSpots: PropTypes.any,
     askSelection: PropTypes.any,
     askInset: PropTypes.any,
+    placeCover: PropTypes.number,
     stampAskMove: PropTypes.func,
     doorNonce: PropTypes.number,
     overtakenAnswerId: PropTypes.number,

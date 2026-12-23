@@ -600,6 +600,39 @@ describe('the inset changes under an answer (F4\'s peek sheet grows and shrinks,
   });
 });
 
+describe('the phone\'s place sheet as a second covering surface (one-place-card-plan.md section 4)', () => {
+  const PEEK = {
+    top: 0, right: 0, bottom: 74, left: 0,
+  };
+  const chosen = { lat: 54.49, lng: -0.61, nonce: 1 };
+
+  it('never re-applies or moves the camera for the sheet opening', () => {
+    const fitBounds = vi.spyOn(testMap, 'fitBounds');
+    const setView = vi.spyOn(testMap, 'setView');
+    const view = render(controller({ inset: PEEK }));
+    view.rerender(controller({ inset: PEEK, selection: chosen }));
+    fitBounds.mockClear();
+    setView.mockClear();
+
+    view.rerender(controller({ inset: PEEK, selection: chosen, placeCover: 300 }));
+
+    expect(fitBounds).not.toHaveBeenCalled();
+    expect(setView).not.toHaveBeenCalled();
+  });
+
+  it('puts a pick chosen with the sheet up higher in the frame than one chosen without it', () => {
+    mockReducedMotion(true);
+    const bare = render(controller({ inset: PEEK }));
+    bare.rerender(controller({ inset: PEEK, selection: chosen }));
+    const without = testMap.latLngToContainerPoint([chosen.lat, chosen.lng]).y;
+    bare.unmount();
+
+    const up = render(controller({ inset: PEEK, placeCover: 250 }));
+    up.rerender(controller({ inset: PEEK, placeCover: 250, selection: chosen }));
+    expect(testMap.latLngToContainerPoint([chosen.lat, chosen.lng]).y).toBeLessThan(without);
+  });
+});
+
 // ── F4: the phone's peek sheet is the caller of both seams ─────────────────────────────────────────
 describe('the peek sheet\'s figures on a 667px-tall phone frame (F4)', () => {
   const PHONE = { width: 375, height: 667 };

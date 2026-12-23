@@ -16,7 +16,7 @@ import {
  * <p>The design bundle's full ladder is heat 410 / selection ring 415 / labels 420 / chrome 1100 /
  * callout 1350 / tooltip 1400 / menus 1500. Four tiers are built as of P12 — CHROME (the window
  * control's `.wf-map-chrome-tl`, (the toolbar rides inside it since Fell F5f), and P10's own Legend chip wrapper `.wf-map-chrome-bl`), CALLOUT
- * (`.wf-selmk`/`.wf-callout`, map-tab-v2-plan.md §3 P9), TOOLTIP (`.wf-maplab-tip`, P8's desktop
+ * (`.wf-selmk`/`.wf-psheet`, map-tab-v2-plan.md §3 P9), TOOLTIP (`.wf-maplab-tip`, P8's desktop
  * hover card, joined at P12) and MENUS (`.wf-win-menu`, `.wf-filters-panel`, and P10's
  * `.wf-legend-panel`) — so this file asserts every relation the plan states in one sentence: "menus
  * must beat the callout" and "menus > tooltip > callout > chrome" (P12's own restatement), the
@@ -90,7 +90,7 @@ const CHROME_CLASSES = [
   'wf-map-chrome-tl', 'wf-map-chrome-bl', 'wf-map-tide-strip',
 ];
 // `wf-place-panel` joined with the docked place panel (map-place-panel-plan.md K1): the same 1350 rung as the card.
-const CALLOUT_CLASSES = ['wf-selmk', 'wf-callout', 'wf-place-panel'];
+const CALLOUT_CLASSES = ['wf-selmk', 'wf-psheet', 'wf-place-panel'];
 // `wf-legend-panel` joined at P10 (map-tab-v2-plan.md §3 P10) — the Legend popover must beat chrome
 // and the callout exactly like the window/filters menus do; it is the same popover-exclusivity
 // group (`openMapMenu`), just opening from the bottom-left chip rather than the top row.
@@ -187,11 +187,11 @@ describe('the Map tab\'s full-frame chrome z-ladder (map-tab-v2-plan.md §3 P7)'
   });
 
   it('the callout card sits above its own selection ring', () => {
-    expect(zIndexOf('wf-callout')).toBeGreaterThan(zIndexOf('wf-selmk'));
+    expect(zIndexOf('wf-psheet')).toBeGreaterThan(zIndexOf('wf-selmk'));
   });
 
   it('the docked place panel sits on the card\'s own rung, above its ring and the drilldown panels', () => {
-    expect(zIndexOf('wf-place-panel')).toBe(zIndexOf('wf-callout'));
+    expect(zIndexOf('wf-place-panel')).toBe(zIndexOf('wf-psheet'));
     expect(zIndexOf('wf-place-panel')).toBeGreaterThan(zIndexOf('wf-selmk'));
   });
 

@@ -1,0 +1,291 @@
+/**
+ * The phone's place sheet's SHELL (one-place-card-plan.md section 4), through `MapCallout`: the two views and the three
+ * ways between them, the reset per place, focus on collapse, and keeping the selected marker above the sheet. The card's
+ * content is `MapCallout*.test.jsx`'s.
+ */
+import React from 'react';
+import {
+  describe, it, expect, vi, beforeEach, afterEach,
+} from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+
+let currentMap = null;
+vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
+vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => true }));
+
+import MapCallout from '../components/map/MapCallout.jsx';
+import { CAMERA_FIT_EVENT } from '../components/map/camera/cameraGeometry.js';
+import { buildScoreIndex } from '../utils/locationSheet.js';
+
+const DATE = '2026-06-15';
+const EVENT = {
+  id: `solar:${DATE}:SUNSET`, kind: 'solar', eventType: 'SUNSET', date: DATE, label: 'Tonight sunset', time: '21:10',
+  badges: [],
+};
+const NEXT = { ...EVENT, id: `solar:${DATE}:SUNRISE`, eventType: 'SUNRISE', label: 'Sunrise', time: '04:30' };
+/** `latLngToContainerPoint` below puts this at (130, 40): clear of any sheet that leaves 66px above it. */
+const LOCATION = {
+  id: 7, name: 'Bamburgh', lat: 55.6, lon: -1.7, regionName: 'North East', locationType: ['SEASCAPE'],
+};
+/** At (130, 600) on a 700px frame: under the sheet. */
+const LOW = {
+  ...LOCATION, id: 8, name: 'Seaham', lat: 50,
+};
+
+const SIZE = { x: 390, y: 700 };
+let sheetHeight = 300;
+let restoreHeight;
+let resizeCallbacks;
+
+function makeMap({ width = SIZE.x } = {}) {
+  const handlers = new Map();
+  const pane = document.createElement('div');
+  pane.className = 'wf-map-tab';
+  const container = document.createElement('div');
+  pane.appendChild(container);
+  document.body.appendChild(pane);
+  Object.defineProperty(container, 'offsetWidth', { get: () => width, configurable: true });
+  return {
+    pane,
+    container,
+    pans: [],
+    getContainer: () => container,
+    getSize: () => SIZE,
+    latLngToContainerPoint: ([lat, lng]) => ({ x: (lng + 3) * 100, y: lat > 55 ? 40 : 600 }),
+    panBy(offset, options) { this.pans.push([offset, options]); },
+    flyTo: vi.fn(),
+    getZoom: () => 9,
+    on(events, fn) { for (const e of events.split(' ')) handlers.set(e, [...(handlers.get(e) || []), fn]); },
+    off(events, fn) {
+      for (const e of events.split(' ')) handlers.set(e, (handlers.get(e) || []).filter((h) => h !== fn));
+    },
+    fire(event) { (handlers.get(event) || []).forEach((fn) => fn()); },
+  };
+}
+
+beforeEach(() => {
+  currentMap = makeMap();
+  sheetHeight = 300;
+  const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
+  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+    configurable: true,
+    get() { return this.classList.contains('wf-psheet') ? sheetHeight : 0; },
+  });
+  restoreHeight = () => {
+    if (original) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', original);
+    else delete HTMLElement.prototype.offsetHeight;
+  };
+  resizeCallbacks = [];
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(callback) { this.callback = callback; }
+
+    observe(node) { resizeCallbacks.push({ node, run: this.callback }); }
+
+    disconnect() { resizeCallbacks = resizeCallbacks.filter((c) => c.run !== this.callback); }
+  });
+});
+
+afterEach(() => {
+  restoreHeight();
+  vi.unstubAllGlobals();
+  currentMap = null;
+  document.body.innerHTML = '';
+});
+
+const element = (props = {}) => (
+  <MapCallout
+    location={LOCATION}
+    event={EVENT}
+    rating={4}
+    ratingKnown
+    scoresKnown
+    evRows={[NEXT, EVENT]}
+    scoreIndex={buildScoreIndex([{
+      locationName: 'Bamburgh', date: DATE, targetType: 'SUNSET', summary: 'A layered western sky.',
+    }])}
+    {...props}
+  />
+);
+
+async function mount(props = {}) {
+  let view;
+  await act(async () => { view = render(element(props)); });
+  return view;
+}
+
+const sheet = () => screen.getByTestId('map-callout');
+const grabber = () => screen.getByTestId('map-sheet-grabber');
+const more = () => screen.getByTestId('map-sheet-more');
+const rest = () => screen.queryByTestId('map-sheet-rest');
+const drag = (node, from, to) => {
+  fireEvent.pointerDown(node, { clientY: from, pointerId: 1 });
+  fireEvent.pointerUp(node, { clientY: to, pointerId: 1 });
+};
+const settle = () => act(async () => { await Promise.resolve(); });
+
+describe('the two views', () => {
+  it('opens on the first view, the rest unmounted, both switches saying so', async () => {
+    await mount();
+    expect(sheet()).toHaveAttribute('data-view', 'first');
+    expect(rest()).toBeNull();
+    expect(grabber()).toHaveAttribute('aria-expanded', 'false');
+    expect(grabber()).toHaveAccessibleName('Full details for Bamburgh');
+    expect(more()).toHaveAttribute('aria-expanded', 'false');
+    expect(more()).toHaveTextContent('More about this place');
+    expect(sheet()).toHaveAttribute('role', 'group');
+    expect(sheet()).toHaveAccessibleName('Bamburgh, selected');
+    expect(sheet()).not.toHaveAttribute('aria-modal');
+  });
+
+  it.each([['the grabber', grabber], ['"More about this place"', more]])('%s shows the rest and hides it', async (_, get) => {
+    await mount();
+    fireEvent.click(get());
+    expect(sheet()).toHaveAttribute('data-view', 'full');
+    expect(rest()).toContainElement(screen.getByTestId('map-callout-reason'));
+    expect(more()).toHaveTextContent('Less about this place');
+    expect(more().getAttribute('aria-controls')).toBe(rest().id);
+    fireEvent.click(get());
+    expect(sheet()).toHaveAttribute('data-view', 'first');
+    expect(rest()).toBeNull();
+  });
+
+  it('a drag up on the grabber opens, a drag down on the head closes, and the drag\'s own click does nothing', async () => {
+    await mount();
+    drag(grabber(), 500, 400);
+    fireEvent.click(grabber());
+    expect(sheet()).toHaveAttribute('data-view', 'full');
+    drag(screen.getByTestId('map-callout-head'), 100, 220);
+    expect(sheet()).toHaveAttribute('data-view', 'first');
+  });
+
+  it('ignores a wobble, a cancelled drag, and a drag that started on one of the head\'s buttons', async () => {
+    await mount();
+    drag(grabber(), 500, 480);
+    expect(sheet()).toHaveAttribute('data-view', 'first');
+    fireEvent.pointerDown(grabber(), { clientY: 500, pointerId: 1 });
+    fireEvent.pointerCancel(grabber(), { pointerId: 1 });
+    fireEvent.pointerUp(grabber(), { clientY: 100, pointerId: 1 });
+    expect(sheet()).toHaveAttribute('data-view', 'first');
+    drag(screen.getByTestId('map-callout-close'), 500, 100);
+    expect(sheet()).toHaveAttribute('data-view', 'first');
+    // The wobble's click is still a press.
+    drag(grabber(), 500, 495);
+    fireEvent.click(grabber());
+    expect(sheet()).toHaveAttribute('data-view', 'full');
+  });
+
+  it('moves focus from inside the rest to the grabber when it collapses', async () => {
+    await mount();
+    fireEvent.click(more());
+    screen.getByTestId('map-callout-reason').focus();
+    fireEvent.click(grabber());
+    expect(grabber()).toHaveFocus();
+  });
+
+  it('leaves focus where it is when it was not in the rest', async () => {
+    await mount();
+    fireEvent.click(more());
+    more().focus();
+    fireEvent.click(more());
+    expect(more()).toHaveFocus();
+  });
+
+  it('keeps the choice across a window step and starts over for a new place', async () => {
+    const view = await mount();
+    fireEvent.click(more());
+    await act(async () => { view.rerender(element({ event: NEXT })); });
+    expect(sheet()).toHaveAttribute('data-view', 'full');
+    await act(async () => { view.rerender(element({ location: LOW })); });
+    expect(sheet()).toHaveAttribute('data-view', 'first');
+    expect(rest()).toBeNull();
+  });
+});
+
+describe('the marker stays above the sheet', () => {
+  it('leaves the map alone when the place is already clear', async () => {
+    await mount();
+    expect(currentMap.pans).toHaveLength(0);
+  });
+
+  it('pans once for a place the sheet would cover, by the measured height plus the peek bar', async () => {
+    const onProgrammaticMove = vi.fn();
+    const onSheetHeight = vi.fn();
+    const view = await mount({ location: LOW, onProgrammaticMove, onSheetHeight });
+    // Clear area: 26 .. 700 - (74 + 300) - 26 = 300, middle 163.
+    expect(currentMap.pans).toEqual([[[0, 600 - 163], { animate: true }]]);
+    expect(onProgrammaticMove).toHaveBeenCalledTimes(1);
+    expect(onSheetHeight).toHaveBeenLastCalledWith(300);
+    await act(async () => { view.rerender(element({ location: LOW, rating: 5 })); });
+    expect(currentMap.pans).toHaveLength(1);
+  });
+
+  it('reads the peek bar\'s height from --psh, and the top chrome\'s lower edge', async () => {
+    currentMap.pane.style.setProperty('--psh', '126px');
+    const chrome = document.createElement('div');
+    chrome.setAttribute('data-testid', 'wf-map-chrome-tl');
+    const control = document.createElement('button');
+    control.getBoundingClientRect = () => ({
+      top: 8, bottom: 52, width: 200, height: 44,
+    });
+    chrome.appendChild(control);
+    currentMap.pane.appendChild(chrome);
+    await mount({ location: LOW });
+    // bottom = 700 - (126 + 300) - 26 = 248; top = 52 + 26 = 78.
+    expect(currentMap.pans[0][0]).toEqual([0, 600 - 163]);
+  });
+
+  it('pans again when a fit moves the camera under the selection', async () => {
+    await mount({ location: LOW });
+    await act(async () => { currentMap.fire(CAMERA_FIT_EVENT); });
+    await settle();
+    expect(currentMap.pans).toHaveLength(2);
+  });
+
+  it('waits for a door\'s fly to finish, and for a hidden pane to show', async () => {
+    const flyInFlightRef = { current: true };
+    await mount({ location: LOW, flyInFlightRef });
+    expect(currentMap.pans).toHaveLength(0);
+    flyInFlightRef.current = false;
+    await act(async () => { currentMap.fire('moveend'); });
+    await settle();
+    expect(currentMap.pans).toHaveLength(1);
+  });
+
+  it('does not pan to a place Ask\'s camera has taken the view from', async () => {
+    const viewTakenRef = { current: 'Seaham' };
+    await mount({ location: LOW, viewTakenRef });
+    expect(currentMap.pans).toHaveLength(0);
+    expect(viewTakenRef.current).toBeNull();
+  });
+
+  it('looks again only when its own growth covers a place that was clear', async () => {
+    // y = 250 is clear of 74 + 300 (limit 300) and covered by 74 + 385.
+    currentMap.latLngToContainerPoint = () => ({ x: 130, y: 250 });
+    const onSheetHeight = vi.fn();
+    await mount({ onSheetHeight });
+    expect(currentMap.pans).toHaveLength(0);
+    sheetHeight = 250;
+    await act(async () => { resizeCallbacks.forEach((c) => c.run()); });
+    expect(currentMap.pans).toHaveLength(0);
+    sheetHeight = 385;
+    await act(async () => { resizeCallbacks.forEach((c) => c.run()); });
+    expect(currentMap.pans).toHaveLength(1);
+    expect(onSheetHeight).toHaveBeenLastCalledWith(385);
+  });
+
+  it('ignores the full view\'s height, so the door fits keep the first view\'s', async () => {
+    const onSheetHeight = vi.fn();
+    await mount({ onSheetHeight });
+    sheetHeight = 600;
+    fireEvent.click(more());
+    await act(async () => { resizeCallbacks.forEach((c) => c.run()); });
+    expect(onSheetHeight.mock.calls.map((c) => c[0])).toEqual([300]);
+  });
+
+  it('reports 0 when the sheet goes', async () => {
+    const onSheetHeight = vi.fn();
+    const view = await mount({ onSheetHeight });
+    view.unmount();
+    expect(onSheetHeight).toHaveBeenLastCalledWith(0);
+  });
+});

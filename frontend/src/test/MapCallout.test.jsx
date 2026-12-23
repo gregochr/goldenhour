@@ -29,6 +29,7 @@ let mockIsMobile = false;
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
 
 import MapCallout from '../components/map/MapCallout.jsx';
+import { openFullView } from './sheetKit.js';
 
 /** Measures every element the same fixed size — the component's own two-pass measure-then-place
  * needs a real `offsetWidth`/`offsetHeight` to place anything at all (jsdom lays nothing out). */
@@ -165,6 +166,7 @@ async function mount(props = {}, wrap = (node) => node) {
       />),
     );
   });
+  openFullView();
   return result;
 }
 
@@ -1144,287 +1146,6 @@ describe('MapCallout — actions', () => {
   });
 });
 
-describe('MapCallout — anchoring lifecycle', () => {
-  let restore;
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(286, 260); });
-  afterEach(() => restore());
-
-  it('pans the point into view exactly ONCE per new selection, not on every re-render', async () => {
-    const { rerender } = await mount();
-    expect(currentMap.panInsideCalls).toHaveLength(1);
-    expect(currentMap.panInsideCalls[0][0]).toEqual([LOCATION.lat, LOCATION.lon]);
-    expect(currentMap.panInsideCalls[0][1]).toEqual({ padding: [70, 150] });
-    // A re-render with a DIFFERENT prop (rating) but the SAME location must not re-pan.
-    await act(async () => {
-      rerender(<MapCallout location={LOCATION} event={SUNSET_EVENT} rating={5} />);
-    });
-    expect(currentMap.panInsideCalls).toHaveLength(1);
-  });
-
-  it('pans again when the selection moves to a DIFFERENT location', async () => {
-    const { rerender } = await mount();
-    expect(currentMap.panInsideCalls).toHaveLength(1);
-    await act(async () => {
-      rerender(
-        <MapCallout location={{ ...LOCATION, id: 99, name: 'Whitby' }} event={SUNSET_EVENT} rating={3} />,
-      );
-    });
-    expect(currentMap.panInsideCalls).toHaveLength(2);
-  });
-
-  it('renders nothing with no location selected', async () => {
-    const { container } = await mount({ location: null });
-    expect(container.textContent).toBe('');
-  });
-
-  it('draws NO pointer at its point — the card is a plain plate now', async () => {
-    // The 11px rotated-square tail was removed on 2026-09-05 at the owner's request
-    // (map-tab-v2-plan.md §4.30). Pinned HERE as well as in `mapCallout.test.js` (no `tailLeft`)
-    // and `mapCalloutClampCascade` (no stylesheet rule) because this is the only one of the three
-    // that sees the RENDERED card: a pointer re-added under any other class, or with inline styles
-    // and no class at all, would pass both of the others. The card is placed (`box` is non-null,
-    // via `withMeasuredCard`), which is the state the tail used to render in.
-    await mount();
-    const card = screen.getByTestId('map-callout');
-    expect(card.querySelector('[class*="tail"]')).toBeNull();
-    // The card's own children are its content — no decorative element ahead of the body.
-    expect(card.firstElementChild).toHaveClass('wf-callout-body');
-    // Nothing absolutely positioned outside the plate: the tail's whole mechanism was a child
-    // pulled to a negative offset, so no child may carry one.
-    for (const child of card.children) {
-      expect(child.style.top.startsWith('-')).toBe(false);
-      expect(child.style.bottom.startsWith('-')).toBe(false);
-    }
-  });
-
-  it('re-measures the anchor when the ACTIVE EVENT changes, even though location/map do not (regression: adversarial review on the tide-chip PR)', async () => {
-    // The bug this pins: switching between a window with no tide fact and one with a served fact
-    // toggles the tide-fit block's presence, changing the card's own rendered height — but
-    // `location` and `map` are unchanged, so neither `paint`'s identity nor `stripOpen` moved, and
-    // the anchor box stayed sized for the PREVIOUS window until an unrelated pan/zoom forced a
-    // re-measure. The fix keys the repaint effect on `event?.id` too, the same way it already keys
-    // on `stripOpen` — proven here by counting calls to the one `map.*` read `paint()` always
-    // makes, `latLngToContainerPoint`, since jsdom's faked `offsetHeight` (from
-    // `withMeasuredCard`) is a constant and cannot itself show the resulting box move.
-    const OTHER_EVENT = { ...SUNSET_EVENT, id: 'solar:2026-06-16:SUNSET', date: '2026-06-16' };
-    const { rerender } = await mount({ event: SUNSET_EVENT, tideOnLight: null });
-    const paintSpy = vi.spyOn(currentMap, 'latLngToContainerPoint');
-    const callsBeforeSwitch = paintSpy.mock.calls.length;
-
-    await act(async () => {
-      rerender(
-        <MapCallout
-          location={LOCATION}
-          event={OTHER_EVENT}
-          rating={4}
-          tideOnLight={{
-            aligned: true, onTheLight: true, phrase: 'HW 19:52 · 36m before sunset',
-            fitPhrase: 'high water, falling · HW 19:52 · 36m before sunset · 3.9 m',
-          }}
-        />,
-      );
-    });
-
-    expect(paintSpy.mock.calls.length).toBeGreaterThan(callsBeforeSwitch);
-  });
-
-  it.each([
-    ['a failure', { ratingRetrying: true }],
-    ['the night\'s answer, without this place', { ratingKnown: true }],
-    ['a preview\'s star arriving', { rating: 4 }],
-  ])('re-measures the anchor when the headline changes in place — %s (review B1/C5)', async (_, next) => {
-    // The same bug one level down: no new window, no new selection, but the verdict row rewritten,
-    // and the row wraps — "Couldn’t load — trying again" (≈207px) always adds a line to it. Each
-    // case moves exactly one of the three inputs, so each one's dependency is pinned on its own.
-    // Counted the same way as the test above: jsdom's faked height cannot show the box move.
-    const base = {
-      location: LOCATION, event: ASTRO_EVENT, rating: null, ratingKnown: false, ratingRetrying: false,
-    };
-    const { rerender } = await mount(base);
-    const paintSpy = vi.spyOn(currentMap, 'latLngToContainerPoint');
-    const callsBeforeChange = paintSpy.mock.calls.length;
-
-    await act(async () => { rerender(<MapCallout {...base} {...next} />); });
-
-    expect(paintSpy.mock.calls.length).toBeGreaterThan(callsBeforeChange);
-  });
-
-  it('re-measures the anchor when tideStripHeight changes — the strip toggling open/collapsed underneath the card (T7 follow-up, Codex P1)', async () => {
-    // The bug this pins: `MapCallout`'s own placement band treats the tide strip as one of its
-    // floor/ceiling bars (`BAND_BAR_SELECTOR`, T7), but nothing in this component's own repaint
-    // triggers ever fired when the STRIP's own rect changed — a reader who selected a location
-    // while the strip was collapsed, then opened it, kept the collapsed band boundary while the
-    // strip's real rect grew underneath the card, until an unrelated pan/zoom forced a re-measure.
-    // Counted the same way as the two tests above: jsdom's faked height cannot show the box move,
-    // but `paint()` always reads `latLngToContainerPoint` once per run, so a rising call count is
-    // proof the repaint fired.
-    const { rerender } = await mount({ tideStripHeight: 34 });
-    const paintSpy = vi.spyOn(currentMap, 'latLngToContainerPoint');
-    const callsBeforeResize = paintSpy.mock.calls.length;
-
-    await act(async () => {
-      rerender(<MapCallout location={LOCATION} event={SUNSET_EVENT} rating={4} tideStripHeight={166} />);
-    });
-
-    expect(paintSpy.mock.calls.length).toBeGreaterThan(callsBeforeResize);
-  });
-
-  it('re-measures the anchor when the strip appears/disappears underneath the card, not only when it resizes', async () => {
-    // The `null` half of the same contract — `MapTideStrip` reports `null` on unmount (the strip
-    // going from visible to invisible, or vice versa), which must retrigger a repaint exactly like
-    // a real resize does, since the strip stops or starts being one of `paint()`'s bars either way.
-    const { rerender } = await mount({ tideStripHeight: null });
-    const paintSpy = vi.spyOn(currentMap, 'latLngToContainerPoint');
-    const callsBeforeAppear = paintSpy.mock.calls.length;
-
-    await act(async () => {
-      rerender(<MapCallout location={LOCATION} event={SUNSET_EVENT} rating={4} tideStripHeight={166} />);
-    });
-
-    expect(paintSpy.mock.calls.length).toBeGreaterThan(callsBeforeAppear);
-  });
-});
-
-describe('MapCallout — the tide strip is a band floor too (tide-window-plan.md T7)', () => {
-  beforeEach(() => { currentMap = makeMap(); });
-
-  // The strip is no longer covered transitively via `.wf-map-chrome-bl` once it moves to its own
-  // phone-only mount (T7) — `BAND_BAR_SELECTOR` in `MapCallout.jsx` carries its own
-  // `[data-testid="wf-tide-strip"]` entry for exactly that reason. `card.style.maxHeight` is the
-  // one rendered value that exposes `frame.band` (`{band.bot - band.top}px`, set unconditionally
-  // from `frame`, never from the measured `box`/`placement` — see the component's own comment on
-  // that style), so a real chrome sibling with that testid moving the band is observable without
-  // needing `withMeasuredCard` at all.
-  it('clamps the placement band above a real strip element, not merely above the counts footer', async () => {
-    vi.spyOn(currentMap.container, 'getBoundingClientRect').mockReturnValue({
-      left: 0, top: 0, width: 800, height: 500,
-    });
-    const strip = document.createElement('div');
-    strip.setAttribute('data-testid', 'wf-tide-strip');
-    currentMap.container.parentElement.appendChild(strip);
-    // Lower half of the 500px-tall frame, comfortably over `calloutBand`'s own ≥50%-frame-width
-    // floor/ceiling test (780/800 ≈ 97.5%) — the phone strip's real `left:8px; right:8px` shape.
-    vi.spyOn(strip, 'getBoundingClientRect').mockReturnValue({
-      left: 10, right: 790, top: 400, bottom: 450, width: 780, height: 50,
-    });
-
-    await mount();
-
-    // No other chrome bar is present, so `band.top` stays the default 8px floor; `band.bot` is
-    // `min(frameHeight - 8, strip.top - 8)` = `min(492, 392)` = 392 → maxHeight 384px. Without the
-    // strip counted at all it would be `492 - 8` = 484px (the sibling "no strip" test below).
-    const card = screen.getByTestId('map-callout');
-    expect(card.style.maxHeight).toBe('384px');
-  });
-
-  it('is a no-op with no strip in the DOM — the band falls back to the frame\'s own floor', async () => {
-    vi.spyOn(currentMap.container, 'getBoundingClientRect').mockReturnValue({
-      left: 0, top: 0, width: 800, height: 500,
-    });
-    await mount();
-    const card = screen.getByTestId('map-callout');
-    // 500 - 8 (the frame's own margin) - the phone peek sheet's 74px resting height (`--psh`'s fallback) - 8.
-    expect(card.style.maxHeight).toBe('410px');
-  });
-});
-
-describe('MapCallout — phone width (map-tab-v2-plan.md §3 P12, README §7: "286px (266px mobile)")', () => {
-  let restore;
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(286, 260); });
-  afterEach(() => restore());
-
-  it('is the phone card at every width: the docked panel (MapPlacePanel) owns the laptop, so there is no 286px form', async () => {
-    mockIsMobile = false;
-    await mount();
-    expect(screen.getByTestId('map-callout').style.width).toBe('266px');
-    expect(screen.getByTestId('map-callout').getAttribute('data-variant')).toBe('card');
-  });
-
-  it('renders at 266px on the phone — the same card, narrower, not a second component', async () => {
-    mockIsMobile = true;
-    await mount();
-    expect(screen.getByTestId('map-callout').style.width).toBe('266px');
-  });
-
-  it('the every-window strip still defaults collapsed on the phone, exactly as it does everywhere else', async () => {
-    // README §7: collapsed by default because the expanded strip's ~427px height is why it
-    // collapses on a phone at all — but the default itself is universal (`stripOpen`'s own
-    // `useState(false)`), not a phone-specific gate this component adds.
-    mockIsMobile = true;
-    await mount();
-    expect(screen.queryByTestId('map-callout-strip')).not.toBeInTheDocument();
-    expect(screen.getByTestId('map-callout-strip-toggle')).toHaveAttribute('aria-expanded', 'false');
-  });
-
-  it('the strip still expands on tap on the phone — collapsed by default, not fixed shut', async () => {
-    mockIsMobile = true;
-    await mount();
-    fireEvent.click(screen.getByTestId('map-callout-strip-toggle'));
-    expect(screen.getByTestId('map-callout-strip')).toBeInTheDocument();
-  });
-});
-
-/**
- * The peek sheet's RESTING height is state-driven since Ask (F4): `MapView` writes `--psh` inline on the
- * pane — 74 (no Ask row), 126 (the Ask row), 112 (an answer minimised to its line) — and the callout's
- * band reads it when it paints. A callout may now stand over the 112px line, so the height under a card
- * that is already placed really changes, and `bandKey` is what repaints it. `card.style.maxHeight` is the
- * one rendered value that exposes the band (`bot - top`), so it is what is read. The frame is 500px tall:
- * `bot = 500 - psh - 8`, `top = 8`.
- */
-describe('MapCallout — the phone band follows the sheet\'s resting height (Ask, F4)', () => {
-  let restore;
-  beforeEach(() => {
-    mockIsMobile = true;
-    currentMap = makeMap();
-    restore = withMeasuredCard(266, 200);
-    currentMap.container.parentElement.className = 'wf-map-tab';
-  });
-  afterEach(() => restore());
-
-  const setPsh = (px) => currentMap.container.parentElement.style.setProperty('--psh', px === null ? '' : `${px}px`);
-
-  it.each([[74, '410px'], [126, '358px'], [112, '372px']])(
-    'reads --psh %ipx off the pane: the band is %s tall',
-    async (psh, maxHeight) => {
-      setPsh(psh);
-      await mount();
-      expect(screen.getByTestId('map-callout').style.maxHeight).toBe(maxHeight);
-    },
-  );
-
-  it('falls back to the no-Ask 74px when the property cannot be read (a stylesheet-less harness)', async () => {
-    setPsh(null);
-    await mount();
-    expect(screen.getByTestId('map-callout').style.maxHeight).toBe('410px');
-  });
-
-  it('repaints its band when `bandKey` changes under a card that is already placed — and not otherwise', async () => {
-    setPsh(126);
-    const { rerender } = await mount({ bandKey: 126 });
-    expect(screen.getByTestId('map-callout').style.maxHeight).toBe('358px');
-
-    // The sheet comes down to the minimised line: only `--psh` and `bandKey` move.
-    setPsh(112);
-    await act(async () => {
-      rerender(<MapCallout location={LOCATION} event={SUNSET_EVENT} rating={4} bandKey={112} />);
-    });
-    expect(screen.getByTestId('map-callout').style.maxHeight).toBe('372px');
-  });
-
-  it('is stale WITHOUT the key — a changed `--psh` alone repaints nothing (the defect `bandKey` exists for)', async () => {
-    setPsh(126);
-    const { rerender } = await mount({ bandKey: 126 });
-
-    setPsh(112);
-    await act(async () => {
-      rerender(<MapCallout location={LOCATION} event={SUNSET_EVENT} rating={4} bandKey={126} />);
-    });
-
-    expect(screen.getByTestId('map-callout').style.maxHeight).toBe('358px');
-  });
-});
-
 /**
  * Increment §1 — the clamped prose is the ROUTE, not a dead end.
  *
@@ -1629,10 +1350,10 @@ describe('MapCallout — a wildlife hide shows its comfort forecast, not "Not sc
 
   it('renders the same card on the phone — the callout IS the phone\'s selection surface', async () => {
     // The peek sheet holds no selected-place facts (its three sections are windows, tide and
-    // layers), so the comfort summary has to live on the 266px card and nowhere else.
+    // layers), so the comfort summary has to live on the place sheet and nowhere else.
     mockIsMobile = true;
     await mount({ now: DAY_BEFORE, location: HIDE, rating: null, ratingKnown: true, hourlyRows: HOURS });
-    expect(screen.getByTestId('map-callout').style.width).toBe('266px');
+    expect(screen.getByTestId('map-callout')).toHaveAttribute('data-variant', 'card');
     expect(screen.getByTestId('map-callout-score')).toHaveTextContent('Comfort only');
     expect(lines()[1]).toBe('Wind up to 13.4 mph W at 09:00.');
   });
@@ -1927,10 +1648,10 @@ describe('MapCallout — day mode: a wildlife hide with no map event at all', ()
     expect(screen.getByTestId('map-callout-strip-toggle')).toBeInTheDocument();
   });
 
-  it('renders the same day card on the phone, at 266px', async () => {
+  it('renders the same day card on the phone', async () => {
     mockIsMobile = true;
     await mountDay(hide([[TODAY, entry(dayOf(TODAY))]]));
-    expect(screen.getByTestId('map-callout').style.width).toBe('266px');
+    expect(screen.getByTestId('map-callout')).toHaveAttribute('data-variant', 'card');
     expect(screen.getByTestId('map-callout-comfort-caption')).toHaveTextContent('Comfort for the rest of today');
   });
 });
@@ -1964,17 +1685,6 @@ describe('MapCallout, the phone card keeps its own layout state (map-place-panel
   let restore;
   beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(266, 260); });
   afterEach(() => restore());
-
-  it('re-anchors when the every-event strip opens, through the state it shares with the docked panel', async () => {
-    await mount({ evRows: [SUNSET_EVENT] });
-    const paintSpy = vi.spyOn(currentMap, 'latLngToContainerPoint');
-    const callsBefore = paintSpy.mock.calls.length;
-    await act(async () => {
-      fireEvent.click(screen.getByTestId('map-callout-strip-toggle'));
-    });
-    expect(screen.getByTestId('map-callout-strip')).toBeInTheDocument();
-    expect(paintSpy.mock.calls.length).toBeGreaterThan(callsBefore);
-  });
 
   it('keeps the card form: a labelled bookmark space, the verdict row with its kind chip and time, a pill topic row', async () => {
     await mount({ evRows: [SUNSET_EVENT] });
@@ -2034,17 +1744,6 @@ describe('MapCallout, the phone card follows the map and survives a bare one', (
     expect(frames.filter(Boolean)).toHaveLength(1);
     view.unmount();
     expect(frames.filter(Boolean)).toHaveLength(0);
-  });
-
-  it('draws nothing placed on a map too small to hold it, and nothing on a hidden pane', async () => {
-    currentMap = makeMap({ size: { x: 10, y: 10 } });
-    await mount();
-    expect(screen.getByTestId('map-callout').style.visibility).toBe('hidden');
-    document.body.innerHTML = '';
-    currentMap = makeMap();
-    Object.defineProperty(currentMap.container, 'offsetWidth', { value: 0, configurable: true });
-    await mount();
-    expect(screen.getByTestId('map-callout').style.visibility).toBe('hidden');
   });
 
   it('survives a map with no event API, and Zoom to it with no flyTo or zoom reader', async () => {
