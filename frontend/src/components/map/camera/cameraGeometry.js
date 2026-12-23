@@ -52,6 +52,12 @@ export const CAMERA_FIT_EVENT = 'wf:camerafit';
  */
 export const VIEW_TAKEN_EVENT = 'wf:viewtaken';
 
+/**
+ * Fired on the map once a door or Find has put its own frame up: data landing later must not reframe over it. Heard by
+ * {@code useViewTaken} only; {@code VIEW_TAKEN_EVENT} would also cancel the place panel's pan, which that frame needs.
+ */
+export const VIEW_FRAMED_EVENT = 'wf:viewframed';
+
 /** How quiet the camera must be after a fit's last move before the fit is announced, ms. */
 const FIT_SETTLE_MS = 120;
 /** How long a fit may wait for a move before it is taken to have moved nothing, ms. */

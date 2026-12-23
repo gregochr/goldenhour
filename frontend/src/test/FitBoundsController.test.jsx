@@ -141,3 +141,24 @@ describe('a door about to open the place panel', () => {
     expect(options(fakeMap).padding).toEqual([60, 60]);
   });
 });
+
+// A door's own frame: data landing later must not reframe over it.
+describe('saying the view is framed', () => {
+  const framed = () => fakeMap.fire.mock.calls.filter(([name]) => name === 'wf:viewframed').length;
+
+  it('says so once it has fitted, and not while the fit is held', () => {
+    fakeMap.fire = vi.fn();
+    const { update } = mount({ target: TARGET, active: false });
+    expect(framed()).toBe(0);
+
+    update({ target: TARGET, active: true });
+
+    expect(framed()).toBe(1);
+  });
+
+  it('says so for the reader\'s own fit too', () => {
+    fakeMap.fire = vi.fn();
+    mount({ target: { ...TARGET, readerPick: true }, onTakeView: vi.fn() });
+    expect(framed()).toBe(1);
+  });
+});

@@ -238,6 +238,54 @@ describe('a box that changes after the view was taken', () => {
     expect(fits()).toBe(1);
   });
 
+  it('stays after a door or Find has framed the view', () => {
+    const { update } = opened();
+    fire('wf:viewframed');
+    update({ bounds: OTHER });
+    expect(fits()).toBe(0);
+  });
+
+  it('does not count its own fit as a framed view: late data still completes it', () => {
+    fakeMap.fire = vi.fn((name) => handlers(name).forEach((fn) => fn()));
+    const { update } = opened();
+    update({ nonce: 1 });
+    update({ nonce: 1, bounds: OTHER });
+    expect(fits()).toBe(2);
+  });
+
+  it('fits a press, and a reader\'s own change, after a framed view', () => {
+    const { update } = mount({ bounds: BOUNDS, nonce: 0, readerMark: 'home|0' });
+    fire('wf:viewframed');
+    update({ nonce: 1 });
+    expect(fits()).toBe(1);
+
+    fire('wf:viewframed');
+    update({ nonce: 1, readerMark: 'home|1', bounds: OTHER });
+    expect(fits()).toBe(2);
+  });
+
+  it('stays after each tapped place, a new door between them clearing the first', () => {
+    const { update } = mount({ bounds: BOUNDS, nonce: 0, doorNonce: 1, tappedMark: 0 });
+    update({ doorNonce: 1, tappedMark: 1 });
+    update({ doorNonce: 1, tappedMark: 1, bounds: OTHER });
+    expect(fits()).toBe(0);
+
+    update({ doorNonce: 2, tappedMark: 1, bounds: THIRD });
+    expect(fits()).toBe(1);
+
+    update({ doorNonce: 2, tappedMark: 2, bounds: THIRD });
+    update({ doorNonce: 2, tappedMark: 2, bounds: OTHER });
+    expect(fits()).toBe(1);
+  });
+
+  it('keeps what was taken when the door is withdrawn', () => {
+    const { update } = mount({ bounds: BOUNDS, nonce: 0, doorNonce: 1 });
+    fire('wf:viewframed');
+    update({ doorNonce: null });
+    update({ doorNonce: null, bounds: OTHER });
+    expect(fits()).toBe(0);
+  });
+
   // A door press is one press: the box that lands after it, once the view is taken, is data again.
   it('stays when data lands after a press and a later take', () => {
     const { update } = opened();

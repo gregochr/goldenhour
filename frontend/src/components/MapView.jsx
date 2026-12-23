@@ -669,6 +669,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * changed on their behalf.
    */
   const [jumpFitOverride, setJumpFitOverride] = useState(null);
+  /** Moves with each place the reader taps: the area fit counts the view as theirs. */
+  const [tappedMark, setTappedMark] = useState(0);
   /**
    * This pane's own root, read by {@link handleMapPaneKeyDown} alone — see that function's ⚠️ for
    * why "is the open modal one of MINE" has to be answered by containment rather than by a flag.
@@ -5353,6 +5355,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * place open (see the window-follow effect).
    */
   function selectMapLocation(name) {
+    setTappedMark((n) => n + 1);
     tappedOverAskNonce.current = lastAskNonce.current;
     setSelectedLocationName(name);
   }
@@ -6027,7 +6030,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               nonce: heatBoundsNonce,
               padding: heatBoundsPadding,
               ownMoveUntil: tideUpsellMoveClocks,
-              readerMark: `${heat?.framingMark ?? ''}|${planHandoff?.nonce ?? ''}`,
+              readerMark: heat?.framingMark,
+              doorNonce: planHandoff?.nonce ?? null,
+              tappedMark,
               readerPick: jumpFitOverride ? jumpFitOverride.readerPick === true : heatFitByReader,
               fallbackBounds: bounds,
             }}

@@ -114,3 +114,17 @@ describe('FlyToController', () => {
     expect(fakeMap.flyTo).not.toHaveBeenCalled();
   });
 });
+
+// A door's or Find's own frame: data landing later must not reframe over it.
+describe('saying the view is framed', () => {
+  it('says so once it has flown, and not while the fly is held', () => {
+    fakeMap.fire = vi.fn();
+    const { update } = mount({ target: TARGET, active: false });
+    expect(fakeMap.fire).not.toHaveBeenCalled();
+
+    update({ target: TARGET, active: true });
+
+    expect(fakeMap.fire).toHaveBeenCalledWith('wf:viewframed');
+    expect(fakeMap.fire.mock.invocationCallOrder[0]).toBeGreaterThan(fakeMap.flyTo.mock.invocationCallOrder[0]);
+  });
+});

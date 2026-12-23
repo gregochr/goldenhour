@@ -588,6 +588,8 @@ export default function MapCanvasLayers({
         placePanelOpen={placePanelOpen}
         ownMoveUntil={heatBounds.ownMoveUntil}
         readerMark={heatBounds.readerMark}
+        doorNonce={heatBounds.doorNonce}
+        tappedMark={heatBounds.tappedMark}
       />
       <BasemapLayers zoom={zoom} />
       <ChromeControllers chrome={chrome} isMobile={isMobile} />
@@ -642,6 +644,8 @@ MapCanvasLayers.propTypes = {
     readerPick: PropTypes.bool,
     ownMoveUntil: PropTypes.arrayOf(PropTypes.shape({ current: PropTypes.number })),
     readerMark: PropTypes.string,
+    doorNonce: PropTypes.number,
+    tappedMark: PropTypes.number,
   }).isRequired,
   heatLayer: HeatFieldLayer.propTypes.heatLayer,
   labels: LabelsLayer.propTypes.labels,
