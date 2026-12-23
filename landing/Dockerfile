@@ -28,8 +28,10 @@ COPY security-headers.conf /etc/nginx/security-headers.conf
 # changed file would never be re-fetched. Give every asset a content-fingerprinted URL: rewrite each
 # exact quoted reference "file" in the pages to "file?v=<10 hex of md5>". The source HTML keeps plain
 # URLs, so local previews are unaffected; the plain paths are still served, bytes unchanged.
+# A root page may also show a guide screenshot (the home page does), so guide/shots/ is in this list;
+# a reference this loop misses keeps its old cached bytes for 30 days.
 RUN cd /usr/share/nginx/html && \
-    for f in *.css *.js *.webp *.png *.svg; do \
+    for f in *.css *.js *.webp *.png *.svg guide/shots/*.webp; do \
         [ -f "$f" ] || continue; \
         h=$(md5sum "$f" | cut -c1-10); \
         e=$(printf '%s' "$f" | sed 's/[.]/\\./g'); \
