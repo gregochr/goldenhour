@@ -29,7 +29,7 @@ switch keyed on type. `BriefingSlot.eclipse` (nullable `EclipseSight`, no migrat
 `daily_briefing_cache` JSON like `TideInfo`) carries the per-location, per-window sight: altitude,
 bearing, moonset/moonrise, `setsInShadow`/`risesInShadow`, and (only on a window close enough to
 twilight) a `race` (`DAWN`/`DUSK`/null) with four served light `stops` for the track's gradient — a
-high, leisurely eclipse has a sight with no race, and the Map callout and four-day sheet then show facts only. The admin hot-
+high, leisurely eclipse has a sight with no race, and the place card then shows facts only. The admin hot-
 topic simulation template attaches this SAME fixed sight to every slot of its simulated window at
 **serve time only** — it is never persisted, which is the one thing that makes the feature
 browser-verifiable before the next live eclipse actually occurs. The dawn/dusk race track (`DawnRace` and `raceModel`/`raceSentence` in `utils/dawnRace.js`) lived in the window popup and
@@ -41,8 +41,7 @@ The Plan card's chip gets a clocked emphasised pill (`CLOCKED_TOPIC_TYPES`, shar
 the solar handoff's "clear to the west N of M" and its west-horizon ranking were dropped for want of
 terrain data, and the lunar work does not fake one: the honest per-spot substitute is the served
 altitude/bearing/set-or-rise-in-shadow line, mounted as `EclipseSpotLine`
-(`components/map/EclipseSpotLine.jsx`) — a sibling block right after `TideFitBlock` in both
-`LocationFourDaySheet` and `MapCallout` (L7), fed by `utils/locationSheet.buildEclipseIndex` via the
+(`components/map/EclipseSpotLine.jsx`) — a sibling block on the place card after the tide row (L7), fed by `utils/locationSheet.buildEclipseIndex` via the
 same `lookupForWindow` join `TideInfo` already uses. **No promoted strip and no T−1 promotion rule**
 (§6 Q1's default) — the promoted-strip machinery the solar handoff assumed was retired at plan-matrix
 M5 before this feature existed, so the evening-before need is carried by the clocked chip alone; a page-level strip is an open owner decision, not a gap in this feature. Coming up

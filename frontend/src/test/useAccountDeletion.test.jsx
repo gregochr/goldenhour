@@ -32,7 +32,9 @@ describe('useAccountDeletion', () => {
     const { result, setFocusRequest } = draw();
     act(() => { result.current.openDelete(); });
     expect(result.current.deleteOpen).toBe(true);
-    expect(setFocusRequest).toHaveBeenCalledExactlyOnceWith([result.current.deletePasswordRef]);
+    expect(setFocusRequest).toHaveBeenCalledTimes(1);
+    expect(setFocusRequest.mock.calls[0][0]).toHaveLength(1);
+    expect(setFocusRequest.mock.calls[0][0][0]).toBe(result.current.deletePasswordRef);
   });
 
   it('cancels: collapses, drops the password and the refusal, and returns the reader to the opener', async () => {
@@ -46,7 +48,8 @@ describe('useAccountDeletion', () => {
     act(() => { result.current.cancelDelete(); });
 
     expect(result.current).toMatchObject({ deleteOpen: false, deletePassword: '', deleteError: null });
-    expect(setFocusRequest).toHaveBeenLastCalledWith([result.current.deleteOpenerRef]);
+    expect(setFocusRequest.mock.lastCall[0]).toHaveLength(1);
+    expect(setFocusRequest.mock.lastCall[0][0]).toBe(result.current.deleteOpenerRef);
   });
 
   it('sends nothing without a password, and stops the form posting either way', async () => {
@@ -77,9 +80,19 @@ describe('useAccountDeletion', () => {
     deleteAccount.mockResolvedValue(undefined);
     const { result, onSignOut } = draw();
     type(result, 'pw');
-    await send(result);
+    const event = submit();
+    await send(result, event);
+    expect(event.preventDefault).toHaveBeenCalledTimes(1);
     expect(onSignOut).toHaveBeenCalledTimes(1);
     expect(result.current).toMatchObject({ deleting: true, deleteError: null });
+  });
+
+  it('sends the password exactly as typed, spaces and all', async () => {
+    deleteAccount.mockResolvedValue(undefined);
+    const { result } = draw();
+    type(result, '  pw  ');
+    await send(result);
+    expect(deleteAccount).toHaveBeenCalledExactlyOnceWith('  pw  ');
   });
 
   it('signs out on a 401 without a refusal line', async () => {
@@ -89,6 +102,7 @@ describe('useAccountDeletion', () => {
     await send(result);
     expect(onSignOut).toHaveBeenCalledTimes(1);
     expect(result.current.deleteError).toBeNull();
+    expect(result.current.deleting).toBe(true);
   });
 
   it.each([
@@ -100,7 +114,9 @@ describe('useAccountDeletion', () => {
     deleteAccount.mockRejectedValue(refusal(status));
     const { result, onSignOut } = draw();
     type(result, 'pw');
-    await send(result);
+    const event = submit();
+    await send(result, event);
+    expect(event.preventDefault).toHaveBeenCalledTimes(1);
     expect(result.current.deleteError).toEqual({ text, passwordRefused });
     expect(result.current.deleting).toBe(false);
     expect(onSignOut).not.toHaveBeenCalled();

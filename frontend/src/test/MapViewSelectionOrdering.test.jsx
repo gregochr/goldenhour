@@ -9,9 +9,6 @@
  *   deselects, and that is its whole job (`docs/design/map-landing/README.md` §5).
  * - The inbound location handoff: the tab selects the location (a map-sourced `planHandoff`); there
  *   is no Leaflet popup to open any more (the overlay's went in overlay convergence C5).
- * - The four-day-sheet handoff: BOTH of the callout's routes reach `onOpenLocationSheet` with the
- *   `{id, name, regionName}` shape `WindowFirstShell.jsx`'s `sheetSpotOf` already normalises onto,
- *   differing only in the `inPlan` flag that says whether the tab moves with them.
  * - PR #734 review: a DELIBERATE selection outranks the pool's own rating/subject/drive/dark-sky
  *   filters. `selectedLoc` used to be resolved from `visibleLocations` (the FILTERED pool), so the
  *   every-window strip switching to a window where the selection sits below the min-stars default
@@ -81,10 +78,8 @@ vi.mock('../components/map/MapLabels.jsx', () => ({
 
 /** The callout, mocked to a probe that exposes exactly what this file asserts on: whether it is
  * mounted at all (the selection state MapView feeds it), its own `rating` (PR #734 review — proves
- * a strip-switch shows that window's HONEST state rather than unmounting), a button that plays the
- * every-window strip's own `onSelectEv` action, and its TWO sheet routes (`onOpenSheet`, the prose's
- * `Four days here ›` peek, and `onOpenInPlan`, the actions row's tab move). Its own
- * content/anchoring is `MapCallout.test.jsx`'s job. */
+ * a strip-switch shows that window's HONEST state rather than unmounting), and a button that plays the
+ * every-window strip's own `onSelectEv` action. Its own content/anchoring is `MapCallout.test.jsx`'s job. */
 vi.mock('../components/map/MapCallout.jsx', () => ({
   default: (props) => (
     <div data-testid="probe-callout">
@@ -103,12 +98,6 @@ vi.mock('../components/map/MapCallout.jsx', () => ({
           {`select ${row.kind}`}
         </button>
       ))}
-      <button type="button" data-testid="probe-callout-open-in-plan" onClick={() => props.onOpenInPlan?.()}>
-        open in plan
-      </button>
-      <button type="button" data-testid="probe-callout-open-sheet" onClick={() => props.onOpenSheet?.()}>
-        four days here
-      </button>
     </div>
   ),
 }));

@@ -214,9 +214,10 @@ FocusLossGuard.propTypes = {
  *        the Ask button is disabled
  * @param {?string} [props.seenError] the owner's record of the refusal last seen open, which the button reads
  * @param {function(?string): void} [props.onSeenError] writes that record
- * @param {{openInPlan: ?function(object): void, setPostcode: ?function(): void}} [props.planActions]
+ * @param {{showOnMap: ?function(object): void, setPostcode: ?function(): void}} [props.planActions]
  *        the doors out of "Plan this" (F5): {@code MapView}'s, since the shell's own are out of the
- *        pane's reach. "Open in Plan ›" moves the tab, so the pane goes hidden and the section closes
+ *        pane's reach. "Show on map" selects the pick as a marker tap does: the map
+ *        follows its window and opens its card, and the section closes
  */
 export default function MapPeekAsk({
   mode, onOpen, onClose, onOpenLayers, buttonRef, doorRef, layersRef, windowsRef = undefined,

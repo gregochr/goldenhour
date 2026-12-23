@@ -257,9 +257,8 @@ export function wantPhrase(tideTypes) {
  *   (a Codex P1 on #878). Null or omitted keeps the any-want reading.
  * @param {boolean} [requireTide] when true, rows carrying no served window tide are skipped. The
  *   strip passes it: a jump to a row the strip would refuse to show unmounts the strip and drops
- *   focus to {@code <body>}. Off by default because the callout and the location sheet are about ONE
- *   location's fit and legitimately jump to a window with no rollup (the sheet's adapter rows carry
- *   no {@code tide} field at all)
+ *   focus to {@code <body>}. Off by default because the card is about ONE location's fit and legitimately
+ *   jumps to a window with no rollup
  * @returns {object|-1} the row object of the first match, or {@code -1} when none exists
  */
 export function nextAlignedRow(
@@ -437,7 +436,7 @@ export function stripModel({
   };
   const nextFitRow = earliestFit(true);
   // The same scan without `requireTide`, ALWAYS run independently: the EARLIEST fitting window,
-  // whether or not the strip can show it. The callout and the four-day sheet name that one, so the
+  // whether or not the strip can show it. The card names that one, so the
   // footer must too — it jumps only when the earliest fit is also tide-bearing (`nextFitAny ===
   // nextFitRow`), names it as plain text when it is not, and says "beyond" only when it is -1.
   const nextFitAny = earliestFit(false);

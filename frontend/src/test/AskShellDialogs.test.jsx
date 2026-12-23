@@ -10,7 +10,7 @@ import { useMapList } from '../context/MapListContext.jsx';
 import { resetViewport } from './askViewport.js';
 import { matrixCtx, renderAskShell, TODAY } from './askShellHarness.jsx';
 import {
-  NOW, readyResponse, settings, WHITBY,
+  NOW, readyResponse, settings,
 } from './askFixtures.js';
 
 /**
@@ -87,19 +87,15 @@ describe('Ask over an open dialog is refused, and nothing is closed', () => {
     expect(screen.getByTestId('plan-search-panel')).toBeInTheDocument();
   });
 
-  it('the four-day location sheet (a handoff from the Map): disabled, and the sheet stays', async () => {
-    const { rerenderShell } = renderAskShell({ width: 390 });
+  it('search: disabled, and it stays', async () => {
+    renderAskShell({ width: 390 });
     await openAndCloseAsk();
-    rerenderShell({
-      locationSheetHandoff: {
-        id: WHITBY, name: 'Whitby', regionName: 'North York Moors & Coast', nonce: 1,
-      },
-    });
-    expect(await screen.findByTestId('location-sheet')).toBeInTheDocument();
+    await act(async () => { fireEvent.click(screen.getByTestId('window-first-search')); });
+    expect(await screen.findByTestId('plan-search')).toBeInTheDocument();
     expect(bar()).toBeDisabled();
     fireEvent.click(bar());
     expect(askDialog()).toBeNull();
-    expect(screen.getByTestId('location-sheet')).toBeInTheDocument();
+    expect(screen.getByTestId('plan-search')).toBeInTheDocument();
   });
 
   it('settings: disabled while it is open, and re-enabled when it closes', async () => {

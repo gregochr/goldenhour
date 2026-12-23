@@ -8,8 +8,8 @@ import { AreaSheet } from './shellChunks.js';
  * and its mount condition, `areaSheet`.
  */
 export default function ShellAreaSheet({
-  areaSheet, setAreaSheet, sheetSpot, guideModal, areaSheetFallback, heatSpots, heatStripCards, detailScoreIndex,
-  effectiveReachById, allowedLocationIds, openSheetLayer, onShowOnMap,
+  areaSheet, setAreaSheet, guideModal, areaSheetFallback, heatSpots, heatStripCards, detailScoreIndex,
+  effectiveReachById, allowedLocationIds, onOpenSpot, onShowOnMap,
 }) {
   return (
     <Suspense
@@ -17,7 +17,7 @@ export default function ShellAreaSheet({
         <DialogFallback
           label={areaSheet.name}
           data-testid="area-sheet-fallback"
-          stacked={sheetSpot != null || guideModal}
+          stacked={guideModal}
           onClose={() => setAreaSheet(null)}
           restoreFocus={areaSheetFallback}
         />
@@ -31,10 +31,10 @@ export default function ShellAreaSheet({
         scoreIndex={detailScoreIndex}
         reachById={effectiveReachById}
         allowedLocationIds={allowedLocationIds}
-        stacked={sheetSpot != null || guideModal}
+        stacked={guideModal}
         restoreFocusFallback={areaSheetFallback}
         onClose={() => setAreaSheet(null)}
-        onOpenSpot={(spot) => openSheetLayer({ spot })}
+        onOpenSpot={onOpenSpot}
         onShowOnMap={onShowOnMap}
       />
     </Suspense>
@@ -44,7 +44,6 @@ export default function ShellAreaSheet({
 ShellAreaSheet.propTypes = {
   areaSheet: PropTypes.object.isRequired,
   setAreaSheet: PropTypes.func.isRequired,
-  sheetSpot: PropTypes.object,
   guideModal: PropTypes.bool,
   areaSheetFallback: PropTypes.func.isRequired,
   heatSpots: PropTypes.array.isRequired,
@@ -52,6 +51,6 @@ ShellAreaSheet.propTypes = {
   detailScoreIndex: PropTypes.object,
   effectiveReachById: PropTypes.instanceOf(Map),
   allowedLocationIds: PropTypes.array,
-  openSheetLayer: PropTypes.func.isRequired,
+  onOpenSpot: PropTypes.func,
   onShowOnMap: PropTypes.func,
 };

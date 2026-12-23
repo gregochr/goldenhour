@@ -368,7 +368,7 @@ describe('the thread carries the night version', () => {
 });
 
 describe('"Plan this" for a night pick', () => {
-  const planActions = () => ({ openInPlan: vi.fn(), setPostcode: vi.fn() });
+  const planActions = () => ({ showOnMap: vi.fn(), canShow: () => true, setPostcode: vi.fn() });
 
   async function planNight(props = {}) {
     ask.mockResolvedValue(nightAnswer());
@@ -406,15 +406,15 @@ describe('"Plan this" for a night pick', () => {
     expect(screen.getByTestId('ask-plan-clear-sky')).toHaveTextContent('Cloud cover 12% — clear for most of the night.');
   });
 
-  it('⚠️ offers no "Open in Plan ›": the location sheet\'s windows are solar and hold no night', async () => {
+  it('⚠️ offers no "Show on map" from the plan view: a night has no place card to open', async () => {
     const actions = planActions();
     await planNight({ planActions: actions });
 
     expect(screen.queryByTestId('ask-plan-open')).toBeNull();
-    expect(actions.openInPlan).not.toHaveBeenCalled();
+    expect(actions.showOnMap).not.toHaveBeenCalled();
   });
 
-  it('still offers "Open in Plan ›" for a SOLAR pick on the same surface — the omission is the night\'s alone', async () => {
+  it('still offers "Show on map" for a SOLAR pick on the same surface — the omission is the night\'s alone', async () => {
     ask.mockResolvedValue(ownResponse());
     await renderAsk({ planActions: planActions() });
     await askTyped('Where is good?');

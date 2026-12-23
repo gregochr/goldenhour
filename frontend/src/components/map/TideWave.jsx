@@ -25,8 +25,8 @@ const LETTER_PATH = {
  * §4 #11 record why the SAME wave now answers a different question).
  *
  * <p>The design bundle's own `TIDEGLYPH`/`missGlyph` paths verbatim (`map-tide-v5.js:152–161`),
- * extracted because three surfaces draw one or the other: the map label chip, the callout/sheet
- * block (`TideFitBlock.jsx`, T5) and the region panel's location rows. The tooltip's third line
+ * extracted because three surfaces draw one or the other: the map label chip, the card's tide
+ * row (T5) and the region panel's location rows. The tooltip's third line
  * states the same fact in words alone — no glyph, so it is not a fourth mount. Copied into the first two independently once already, and a further copy of a
  * bezier nobody can proof-read is how the map ends up with two subtly different waves.
  *

@@ -48,8 +48,8 @@ import { getAskSettings, getReady } from '../api/askApi.js';
 vi.mock('../api/areasApi.js', () => ({ fetchAreaDirectory: vi.fn(), fetchAreaOutlook: vi.fn() }));
 import { fetchAreaDirectory, fetchAreaOutlook } from '../api/areasApi.js';
 
-/** Holds a sheet's chunk "pending" on demand: the real component, unless its flag is up. */
-const held = vi.hoisted(() => ({ area: false, place: false }));
+/** Holds the area sheet's chunk "pending" on demand: the real component, unless its flag is up. */
+const held = vi.hoisted(() => ({ area: false }));
 vi.mock('../components/AreaSheet.jsx', async (original) => {
   const { default: Real } = await original();
   return {
@@ -59,18 +59,6 @@ vi.mock('../components/AreaSheet.jsx', async (original) => {
     },
   };
 });
-vi.mock('../components/LocationFourDaySheet.jsx', async (original) => {
-  const real = await original();
-  const Real = real.default;
-  return {
-    ...real,
-    default: (props) => {
-      if (held.place) throw new Promise(() => {});
-      return <Real {...props} />;
-    },
-  };
-});
-
 // The first test to open a lazy chunk pays for fetching it.
 vi.setConfig({ testTimeout: 30000 });
 
@@ -97,7 +85,9 @@ const REGION = {
 const findButton = () => screen.getByTestId('window-first-search');
 const find = () => screen.queryByTestId('plan-search-panel');
 const input = () => screen.getByTestId('plan-search-input');
-const sheet = () => screen.queryByTestId('location-sheet');
+/** The props that offer a map, so Find can offer places and a press can open one. */
+const mapProps = () => ({ mapPane: MAP_PANE, onOpenMapTab: vi.fn() });
+const viewOpen = () => screen.queryByTestId('map-screen')?.hasAttribute('hidden') === false;
 /** The screen is what is showing: the map view is closed or was never opened. */
 const expectScreen = () => expect(screen.queryByTestId('map-screen')?.hasAttribute('hidden') ?? true).toBe(true);
 
@@ -186,7 +176,6 @@ beforeEach(() => {
   b = installBackBrowser();
   favouritesCtx = null;
   held.area = false;
-  held.place = false;
 });
 
 afterEach(() => {
@@ -303,23 +292,6 @@ describe('⌘K / Ctrl K — the guard matrix', () => {
     await expectActs();
   });
 
-  it('⚠️ is refused while the next-days sheet is up (two layers already), and the control opens it again', async () => {
-    mount();
-    await ready();
-    await expectActs();
-    await type('whitby');
-    fireEvent.click(screen.getByRole('option', { name: /Whitby/ }));
-    await screen.findByTestId('location-sheet');
-    await settle();
-
-    expectRefused(chord());
-    expect(sheet()).toBeInTheDocument();
-
-    fireEvent.keyDown(document, { key: 'Escape' });
-    await waitFor(() => expect(sheet()).toBeNull());
-    await expectActs();
-  });
-
   it('is live on the screen and the Map, and refused on Operations (a pick there would mean nothing)', async () => {
     const { rerenderShell } = mount({ props: { mapPane: MAP_PANE, operationsPane: OPERATIONS_PANE } });
     await ready();
@@ -344,23 +316,6 @@ describe('⌘K / Ctrl K — the guard matrix', () => {
 });
 
 describe('the Find button', () => {
-  it('is refused under the same two-layer rule: a sheet up, no third layer', async () => {
-    mount();
-    await ready();
-    fireEvent.click(findButton());
-    await type('whitby');
-    fireEvent.click(screen.getByRole('option', { name: /Whitby/ }));
-    await screen.findByTestId('location-sheet');
-    await settle();
-    const layers = __inspectForTests().layers;
-
-    fireEvent.click(findButton());
-    await settle();
-
-    expect(find()).toBeNull();
-    expect(__inspectForTests().layers).toBe(layers);
-  });
-
   it('closes the Map\'s menus when it opens: the shell says so through onFindOpenChange', async () => {
     const onFindOpenChange = vi.fn();
     mount({ props: { mapPane: MAP_PANE, onFindOpenChange } });
@@ -378,19 +333,23 @@ describe('the Find button', () => {
 });
 
 describe('what a pick does on This week (unchanged)', () => {
-  it('a place opens its next-days sheet, a region plans from it', async () => {
+  it('a place opens the map view on it, a region plans from it', async () => {
     const ctx = findCtx();
-    mount({ ctx });
+    const props = mapProps();
+    mount({ ctx, props });
     await ready();
 
     fireEvent.click(findButton());
     await type('whitby');
     fireEvent.click(screen.getByRole('option', { name: /Whitby/ }));
-    expect(await screen.findByTestId('location-sheet')).toBeInTheDocument();
-    expectScreen();
-    fireEvent.keyDown(document, { key: 'Escape' });
-    await waitFor(() => expect(sheet()).toBeNull());
 
+    expect(props.onOpenMapTab).toHaveBeenCalledTimes(1);
+    expect(props.onOpenMapTab.mock.calls[0][0]).toMatchObject({ locationName: 'Whitby', keepWindow: true });
+    expect(viewOpen()).toBe(true);
+    expect(find()).toBeNull();
+
+    fireEvent.click(screen.getByTestId('map-screen-close'));
+    await waitFor(() => expect(viewOpen()).toBe(false));
     fireEvent.click(findButton());
     await type('north york');
     fireEvent.click(screen.getByRole('option', { name: /North York Moors/ }));
@@ -410,27 +369,27 @@ describe('what a pick does with Further ahead on the screen (one-screen-plan.md 
     return ctx;
   };
 
-  it('⚠️ a place opens its sheet on the screen, and Find closes behind it', async () => {
-    await toComingUp();
+  it('⚠️ a place opens the map view on it, and Find closes behind it', async () => {
+    const props = mapProps();
+    await toComingUp(findCtx(), props);
     await type('whitby');
 
     fireEvent.click(screen.getByRole('option', { name: /Whitby/ }));
 
-    expect(await screen.findByTestId('location-sheet')).toBeInTheDocument();
-    expectScreen();
+    expect(props.onOpenMapTab).toHaveBeenCalledTimes(1);
+    expect(viewOpen()).toBe(true);
     expect(find()).toBeNull();
   });
 
-  it('closing that sheet leaves focus on a real control, never on the body', async () => {
-    await toComingUp();
+  it('closing that view leaves focus on a real control, never on the body', async () => {
+    await toComingUp(findCtx(), mapProps());
     await type('whitby');
     fireEvent.click(screen.getByRole('option', { name: /Whitby/ }));
-    await screen.findByTestId('location-sheet');
     await settle();
 
-    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.click(screen.getByTestId('map-screen-close'));
 
-    await waitFor(() => expect(sheet()).toBeNull());
+    await waitFor(() => expect(viewOpen()).toBe(false));
     expect(document.activeElement).not.toBe(document.body);
   });
 
@@ -468,14 +427,13 @@ describe('what a pick does on the Map', () => {
     return { ctx, onFindOnMap, onOpenMapTab };
   };
 
-  it('⚠️ a place goes to the Map\'s own channel — no sheet, no tab move, no origin', async () => {
+  it('⚠️ a place goes to the Map\'s own channel — no dialog, no tab move, no origin', async () => {
     const { ctx, onFindOnMap } = await toMap();
     await type('whitby');
 
     fireEvent.click(screen.getByRole('option', { name: /Whitby/ }));
 
     expect(onFindOnMap).toHaveBeenCalledWith({ kind: 'location', id: WHITBY, name: 'Whitby' });
-    expect(sheet()).toBeNull();
     expect(screen.getByTestId('map-screen')).not.toHaveAttribute('hidden');
     expect(ctx.setOrigin).not.toHaveBeenCalled();
     expect(find()).toBeNull();
@@ -554,7 +512,7 @@ describe('a Find pick and a waiting Ask pick (whichever was pressed later wins)'
 
   /** The map view opened once (so the pane is mounted) and, for This week, closed again; then a pick is chosen. */
   async function choose({ onTheMap }) {
-    mount({ props: { mapPane: <Probe />, onFindOnMap: vi.fn() } });
+    mount({ props: { mapPane: <Probe />, onFindOnMap: vi.fn(), onOpenMapTab: vi.fn() } });
     await ready();
     openMapView();
     if (!onTheMap) {
@@ -648,18 +606,18 @@ describe('Back and focus', () => {
     expect(document.activeElement).toBe(findButton());
   });
 
-  it('⚠️ a sheet a pick opened returns focus to the Find button when it closes', async () => {
-    mount();
+  it('⚠️ a map view a place pick opened returns focus to the Find button when it closes', async () => {
+    mount({ props: mapProps() });
     await ready();
     await expectActs();
     await type('whitby');
     fireEvent.click(screen.getByRole('option', { name: /Whitby/ }));
-    await screen.findByTestId('location-sheet');
     await settle();
+    expect(viewOpen()).toBe(true);
 
-    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.click(screen.getByTestId('map-screen-close'));
 
-    await waitFor(() => expect(sheet()).toBeNull());
+    await waitFor(() => expect(viewOpen()).toBe(false));
     expect(document.activeElement).toBe(findButton());
   });
 });
@@ -678,6 +636,10 @@ describe('areas in Find (F2)', () => {
     locationIds: [WHITBY],
   };
   const areaSheet = () => screen.queryByTestId('area-sheet');
+  const ROSTER = [
+    { id: WHITBY, name: 'Whitby', lat: 54.49, lon: -0.61 },
+    { id: SALTBURN, name: 'Saltburn', lat: 54.58, lon: -0.97 },
+  ];
   const areaCtx = (extra = {}) => {
     const base = findCtx();
     return {
@@ -759,7 +721,7 @@ describe('areas in Find (F2)', () => {
 
   it('⚠️ a failed directory leaves Find working for places, windows and regions', async () => {
     fetchAreaDirectory.mockRejectedValue(new Error('network'));
-    mount({ ctx: areaCtx() });
+    mount({ ctx: areaCtx(), props: mapProps() });
     await ready();
     await findArea('whitby');
 
@@ -787,21 +749,6 @@ describe('areas in Find (F2)', () => {
       expect(document.activeElement).toBe(findButton());
     });
 
-    it('⚠️ Escape cancels a place sheet loading over an open area sheet, which comes back live', async () => {
-      await openWall();
-      held.place = true;
-
-      fireEvent.click(screen.getAllByTestId('area-sheet-spot')[0]);
-      await settle();
-      expect(screen.getByTestId('location-sheet-fallback')).toBeInTheDocument();
-      expect(areaSheet()).toHaveAttribute('inert');
-
-      fireEvent.keyDown(document, { key: 'Escape' });
-
-      expect(screen.queryByTestId('location-sheet-fallback')).toBeNull();
-      expect(areaSheet()).not.toHaveAttribute('inert');
-      expect(areaSheet()).toHaveAttribute('aria-modal', 'true');
-    });
   });
 
   describe('on This week', () => {
@@ -837,26 +784,28 @@ describe('areas in Find (F2)', () => {
       expect(__inspectForTests().layers).toBe(0);
     });
 
-    it('⚠️ a spot opens that place\'s sheet over it, two deep: one Escape takes the top layer only', async () => {
-      await openWall();
+    it('⚠️ a spot opens the map view on that place, and the area sheet goes with it', async () => {
+      const onOpenMapTab = vi.fn();
+      await openWall({ mapPane: MAP_PANE, onOpenMapTab, locations: ROSTER });
 
       fireEvent.click(screen.getAllByTestId('area-sheet-spot')[1]);
-      await screen.findByTestId('location-sheet');
       await settle();
 
-      expect(areaSheet()).toBeInTheDocument();
-      expect(__inspectForTests().layers).toBe(2);
-      // The lower layer is inert and no longer claims to be the modal.
-      expect(areaSheet()).not.toHaveAttribute('aria-modal');
-      expect(areaSheet()).toHaveAttribute('inert');
-
-      fireEvent.keyDown(document, { key: 'Escape' });
-      await waitFor(() => expect(sheet()).toBeNull());
-      expect(areaSheet()).toBeInTheDocument();
-      expect(areaSheet()).toHaveAttribute('aria-modal', 'true');
-
-      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(onOpenMapTab).toHaveBeenCalledWith(expect.objectContaining({ locationName: 'Saltburn' }));
       await waitFor(() => expect(areaSheet()).toBeNull());
+      expect(viewOpen()).toBe(true);
+      expect(__inspectForTests().layers).toBe(1);
+
+      await back();
+
+      await waitFor(() => expect(viewOpen()).toBe(false));
+      expect(__inspectForTests().layers).toBe(0);
+    });
+
+    it('with no map to open, the spots are not pressable rather than dead', async () => {
+      await openWall();
+
+      for (const row of screen.getAllByTestId('area-sheet-spot')) expect(row.tagName).not.toBe('BUTTON');
     });
 
     it('⚠️ every route out of the Plan tab closes it', async () => {
@@ -866,38 +815,6 @@ describe('areas in Find (F2)', () => {
 
       await waitFor(() => expect(areaSheet()).toBeNull());
       expect(__inspectForTests().layers).toBe(0);
-    });
-
-    it('⚠️ the place sheet\'s "Plan from <region>" takes the area sheet under it down too', async () => {
-      const ctx = areaCtx();
-      await openWall({}, ctx);
-      fireEvent.click(screen.getAllByTestId('area-sheet-spot')[0]);
-      await screen.findByTestId('location-sheet');
-      await settle();
-
-      fireEvent.click(screen.getByTestId('location-sheet-plan'));
-
-      await waitFor(() => expect(areaSheet()).toBeNull());
-      expect(sheet()).toBeNull();
-      expect(ctx.setOrigin).toHaveBeenCalledWith(REGION);
-      expect(document.querySelector('[aria-modal="true"]')).toBeNull();
-      // Both dialogs are gone, so focus goes to the first card a frame later. Waited for, or that frame fires in the
-      // next test and moves its focus to a card before it opens Find.
-      await waitFor(() => expect(document.activeElement).toBe(screen.getAllByTestId('wf-heat-card-button')[0]));
-    });
-
-    it('⚠️ the place sheet\'s "Show on map" door takes the area sheet under it down too', async () => {
-      const onOpenMapTab = vi.fn();
-      await openWall({ mapPane: MAP_PANE, onOpenMapTab });
-      fireEvent.click(screen.getAllByTestId('area-sheet-spot')[0]);
-      await screen.findByTestId('location-sheet');
-      await settle();
-
-      fireEvent.click(screen.getByTestId('location-sheet-map'));
-
-      expect(onOpenMapTab).toHaveBeenCalled();
-      await waitFor(() => expect(areaSheet()).toBeNull());
-      expect(sheet()).toBeNull();
     });
 
     it('refuses Find (and ⌘K) while it is up: no third layer', async () => {
@@ -940,59 +857,6 @@ describe('areas in Find (F2)', () => {
       expect(screen.getByTestId('area-sheet-note')).toHaveTextContent('1 is outside your picks');
       // Gated places sort after the places the reader may see.
       expect(rows[rows.length - 1]).toBe(saltburn);
-    });
-  });
-
-  describe('one Back per layer over the area sheet (pinned before W11b)', () => {
-    const openOver = async (props) => {
-      await openWall(props);
-      fireEvent.click(screen.getAllByTestId('area-sheet-spot')[1]);
-      await settle();
-      expect(__inspectForTests()).toMatchObject({ layers: 2, committedDepth: 2 });
-      expect(b.index).toBe(2);
-    };
-
-    it('the first Back closes the place sheet alone, the second the area sheet', async () => {
-      await openOver();
-      await screen.findByTestId('location-sheet');
-
-      await back();
-      expect(sheet()).toBeNull();
-      expect(areaSheet()).toHaveAttribute('aria-modal', 'true');
-      expect(b.index).toBe(1);
-
-      await back();
-      expect(areaSheet()).toBeNull();
-      expect(__inspectForTests().layers).toBe(0);
-      expect(b.index).toBe(0);
-      expect(b.history.go).not.toHaveBeenCalled();
-    });
-
-    it('does the same while the place sheet\'s chunk is still on the way', async () => {
-      held.place = true;
-      await openOver();
-      expect(screen.getByTestId('location-sheet-fallback')).toBeInTheDocument();
-
-      await back();
-      expect(screen.queryByTestId('location-sheet-fallback')).toBeNull();
-      expect(areaSheet()).toHaveAttribute('aria-modal', 'true');
-
-      await back();
-      expect(areaSheet()).toBeNull();
-      expect(b.index).toBe(0);
-    });
-
-    it('a route off the screen takes both with one go(-2)', async () => {
-      await openOver({ mapPane: MAP_PANE });
-      await screen.findByTestId('location-sheet');
-
-      fireEvent.click(screen.getByTestId('further-ahead-jump'));
-      await settle();
-
-      expect(areaSheet()).toBeNull();
-      expect(sheet()).toBeNull();
-      expect(b.history.go.mock.calls).toEqual([[-2]]);
-      expect(b.index).toBe(0);
     });
   });
 
@@ -1154,15 +1018,24 @@ describe('Your places through the shell (find-and-favourites-plan.md F4)', () =>
     expect(onOpenMapTab.mock.calls[0][0]).toMatchObject({ date: TODAY, focusNames: ['Whitby'] });
   });
 
-  it('a chip with no window worth a trip opens the place\'s sheet on the screen', async () => {
+  it('a chip with no window worth a trip opens the map view on the place, never nothing', async () => {
+    const onOpenMapTab = vi.fn();
     favouritesCtx = favouritesValue({ places: [SALTBURN], locationIds: [SALTBURN] });
-    mount({ ctx: favCtx() });
+    mount({ ctx: favCtx(), props: { mapPane: MAP_PANE, onOpenMapTab } });
     await ready();
 
     fireEvent.click(await screen.findByTestId('your-places-chip'));
 
-    expect(await screen.findByTestId('location-sheet')).toBeInTheDocument();
-    expectScreen();
+    expect(onOpenMapTab).toHaveBeenCalledWith(expect.objectContaining({ locationName: 'Saltburn' }));
+    expect(viewOpen()).toBe(true);
+  });
+
+  it('with no map, a place chip is not a button at all', async () => {
+    favouritesCtx = favouritesValue({ places: [SALTBURN], locationIds: [SALTBURN] });
+    mount({ ctx: favCtx() });
+    await ready();
+
+    expect((await screen.findByTestId('your-places-chip')).tagName).not.toBe('BUTTON');
   });
 
   it('an area chip with no window opens the area sheet', async () => {
@@ -1193,14 +1066,14 @@ describe('Your places through the shell (find-and-favourites-plan.md F4)', () =>
   });
 
   it('a Pro reader\'s Find rests on Your places, and a pick opens the place as any row does', async () => {
+    const onOpenMapTab = vi.fn();
     favouritesCtx = favouritesValue({ places: [WHITBY], locationIds: [WHITBY] });
-    mount({ ctx: favCtx() });
+    mount({ ctx: favCtx(), props: { mapPane: MAP_PANE, onOpenMapTab } });
     await ready();
     fireEvent.click(findButton());
     const group = await screen.findByRole('group', { name: 'Your places' });
     fireEvent.click(within(group).getByRole('option', { name: /Whitby/ }));
-    expect(await screen.findByTestId('location-sheet')).toBeInTheDocument();
-    expect(screen.getByTestId('location-sheet-favourite')).toHaveAttribute('data-starred', 'true');
+    expect(onOpenMapTab).toHaveBeenCalledWith(expect.objectContaining({ locationName: 'Whitby' }));
   });
 
   it('no provider: the screen has no Your places row and no hint', async () => {
@@ -1211,20 +1084,41 @@ describe('Your places through the shell (find-and-favourites-plan.md F4)', () =>
   });
 });
 
-describe('Find rates a place while it is the only thing open (location-sheet indexes, W5)', () => {
-  it('a location row prints the place\'s own rating with no sheet, area sheet or watchlist open', async () => {
+describe('Find rates a place while it is the only thing open (the screen’s score indexes, W5)', () => {
+  it('a location row prints the place\'s own rating with no area sheet open', async () => {
     const ctx = {
       ...findCtx(),
       scoreRows: [{
         locationId: WHITBY, locationName: 'Whitby', date: TODAY, targetType: 'SUNSET', rating: 4,
       }],
     };
-    mount({ ctx });
+    mount({ ctx, props: mapProps() });
     await ready();
     fireEvent.click(findButton());
     await type('whitby');
     const row = screen.getByRole('option', { name: /Whitby/ });
     expect(row).toHaveTextContent('4★Tonight Sunset');
+  });
+
+  it('⚠️ and a press opens the map on that best window, on the place', async () => {
+    const onOpenMapTab = vi.fn();
+    const ctx = {
+      ...findCtx(),
+      scoreRows: [{
+        locationId: WHITBY, locationName: 'Whitby', date: TODAY, targetType: 'SUNSET', rating: 4,
+      }],
+    };
+    mount({ ctx, props: { mapPane: MAP_PANE, onOpenMapTab, forecastDates: [TODAY] } });
+    await ready();
+    fireEvent.click(findButton());
+    await type('whitby');
+
+    fireEvent.click(screen.getByRole('option', { name: /Whitby/ }));
+
+    expect(onOpenMapTab).toHaveBeenCalledWith(expect.objectContaining({
+      date: TODAY, locationName: 'Whitby',
+    }));
+    expect(onOpenMapTab.mock.calls[0][0]).not.toHaveProperty('keepWindow', true);
   });
 });
 
@@ -1274,22 +1168,5 @@ describe('Find on the map view: its windows and its focus (pinned before W11a)',
     await waitFor(() => expect(find()).toBeNull());
     expect(document.activeElement).toBe(button);
     expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
-  });
-});
-
-describe('a place picked while its sheet is still on the way (pinned before W11a)', () => {
-  it('leaves focus alone: the sheet on the way is not handed back to the Find button', async () => {
-    held.place = true;
-    mount();
-    await ready();
-    await expectActs();
-    await type('whitby');
-    const focus = vi.spyOn(findButton(), 'focus');
-
-    fireEvent.click(screen.getByRole('option', { name: /Whitby/ }));
-    await settle();
-
-    expect(screen.getByTestId('location-sheet-fallback')).toBeInTheDocument();
-    expect(focus).not.toHaveBeenCalled();
   });
 });

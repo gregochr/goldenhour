@@ -56,9 +56,9 @@ export function rowsFromNow(rows, now) {
 }
 
 /**
- * A temperature as the map panel and the four-day sheet print it: a whole number of degrees, "13°C".
+ * A temperature as the map card prints it: a whole number of degrees, "13°C".
  *
- * <p>Both surfaces call this, so one slot cannot read as two temperatures.
+ * <p>One function, so one slot cannot read as two temperatures.
  *
  * @param {?number} celsius the temperature in degrees Celsius
  * @returns {?string} the reading, or null when there is no temperature

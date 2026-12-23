@@ -23,8 +23,7 @@ const OUTSIDE_VISIBLE_WHEN_COLLAPSED = 3;
  * `docs/design/map-landing/README.md` §5).
  *
  * <p>The drilldown's second and last level. The pill says which window; the window panel says which
- * region; this says which PLACE, and then hands the reader to the four-day sheet that already
- * exists for it. Nothing below this is new surface.
+ * region; this says which PLACE, and a press selects it on the map (its card is the place view).
  *
  * <p><b>Purely presentational.</b> The stats segments, the location rows and their order all come
  * from {@code utils/mapDrilldown.js}, which is pure and directly tested. The header's own figures
@@ -55,7 +54,7 @@ const OUTSIDE_VISIBLE_WHEN_COLLAPSED = 3;
  */
 export default function MapRegionPanel({
   row, region, locations, gloss = null, onBack, onClose,
-  onZoomToRegion, onOpenLocationSheet, picks = null, outsideSlot = null, actionsSlot = null,
+  onZoomToRegion, onSelectLocation, picks = null, outsideSlot = null, actionsSlot = null,
   footerSlot = null,
 }) {
   // The theme's ramp (F4a): a theme change re-renders this and re-colours the swatch.
@@ -82,7 +81,7 @@ export default function MapRegionPanel({
     // `preventDefault` so the layer above still receives the press. `MapView`'s pane-level handler
     // has carried this rule since L3 and this one did not, which is the whole of
     // `map-landing-plan.md` §4 #37: both handlers run on one press (neither calls
-    // `stopPropagation`), so with the four-day sheet open the pane's stood down correctly and
+    // `stopPropagation`), so with a dialog over the map the pane's stood down correctly and
     // THIS one operated the panel behind it.
     //
     // ⚠️ It consults the shared predicate in `utils/mapForeignModal.js` — not a local
@@ -114,11 +113,6 @@ export default function MapRegionPanel({
   const collapsed = collapsible && !showAllOutside;
   const outsideShown = collapsed ? outside.slice(0, OUTSIDE_VISIBLE_WHEN_COLLAPSED) : outside;
   const stats = picks == null ? regionStatSegments(region) : [];
-  // ⚠️ The FULL name, and the design says so twice: splitting on whitespace produced "Four days at
-  // Infinity" and "Four days at Scott's", which are not places. The top row is the panel's own
-  // recommendation, so the action names it rather than asking the reader to choose again.
-  const top = locations[0] ?? null;
-
   return (
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <div
@@ -240,11 +234,7 @@ export default function MapRegionPanel({
             data-testid="wf-reg-panel-row"
             data-location={spot.name}
             className="wf-win-panel-row wf-reg-row"
-            // This app's own convention for a control that opens a dialog, stated in as many words
-            // by `WindowFirstHeatStrip` and carried by `RegionsJump`, `FiltersPopover` and
-            // `MapLegendPanel`. Both routes here open `LocationFourDaySheet`, which IS one.
-            aria-haspopup="dialog"
-            onClick={() => onOpenLocationSheet(spot)}
+            onClick={() => onSelectLocation(spot)}
           >
             <span className="wf-win-panel-name">
               {spot.name}
@@ -326,8 +316,7 @@ export default function MapRegionPanel({
                 data-testid="wf-reg-panel-outside-row"
                 data-location={place.name}
                 className="wf-win-panel-row wf-reg-row wf-reg-outside-row"
-                aria-haspopup="dialog"
-                onClick={() => onOpenLocationSheet(place)}
+                onClick={() => onSelectLocation(place)}
               >
                 <span className="wf-win-panel-name">{place.name}</span>
                 {place.subRegionName && (
@@ -377,24 +366,6 @@ export default function MapRegionPanel({
         </button>
         {/* The S4 change button renders here, through `actionsSlot` (S5a-3). */}
         {actionsSlot}
-        {top && (
-          <button
-            type="button"
-            data-testid="wf-reg-panel-four-days"
-            className="wf-btn wf-btn--secondary wf-reg-action-wide"
-            aria-haspopup="dialog"
-            // ⚠️ **No `title`.** It was here as the ellipsis's backstop and was measured to be the
-            // wrong tool twice over: `title` on a control whose name already comes from its content
-            // falls through to the accessible DESCRIPTION, so the place name was announced twice on
-            // 100% of renders (Chromium AX tree), while the clipping it backed up needs a name past
-            // ~41 characters — and hover reaches neither keyboard nor touch users, who are exactly
-            // the ones who cannot recover an ellipsed label. The accessible name carries the whole
-            // name either way, because a CSS ellipsis does not truncate text content.
-            onClick={() => onOpenLocationSheet(top)}
-          >
-            <span className="wf-btn-label">{`Four days at ${top.name}`}</span>
-          </button>
-        )}
       </div>
 
       {/* Under the actions, through `footerSlot` (S5a-3): the "Every sub-region" door for a region with picks. */}
@@ -454,7 +425,7 @@ MapRegionPanel.propTypes = {
   onBack: PropTypes.func.isRequired,
   onClose: PropTypes.func.isRequired,
   onZoomToRegion: PropTypes.func.isRequired,
-  onOpenLocationSheet: PropTypes.func.isRequired,
+  onSelectLocation: PropTypes.func.isRequired,
   /**
    * For a body the server shaped by the reader's picks only (sub-regions S5a-2): this region's facts from
    * `pickGeography.regionPickSummaries`. Null (every Pro, Admin and flag-off reader) draws exactly what the

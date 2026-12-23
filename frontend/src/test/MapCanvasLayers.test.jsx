@@ -197,7 +197,6 @@ function props(over = {}) {
       date: '2026-12-05',
       bigSeasSelection: null,
       selectEvRow: vi.fn(),
-      handleOpenLocationSheet: vi.fn(),
       stackNode: null,
       panelPickNav: { n: 1 },
       backToAsk: vi.fn(),
