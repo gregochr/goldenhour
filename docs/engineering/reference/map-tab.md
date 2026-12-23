@@ -325,7 +325,8 @@ the place card (`map-callout`: the docked place panel on a laptop, the floating 
 drilldown panels (`wf-win-panel`, `wf-reg-panel`), and every Map menu and popover (Regions, Filters, the legend, the spot
 hover peek, `MapPeekAsk`). Escape and the on-screen controls keep closing them exactly as before. Since the place panel
 (`map-place-panel-plan.md` P1) **Escape closes the place card the way its ✕ does, and returns focus to the selected marker**
-(`MapView.returnFocusToSelection`) when focus was inside the map pane; an Escape pressed on the map view's own header
+(`MapView.clearSelectionKeepingFocus`, which hands focus on to the pane if that marker was drawn only because it was
+selected and leaves with the selection) when focus was inside the map pane; an Escape pressed on the map view's own header
 (`publishEscape`) keeps the focus it has.
 
 The one Map route that is a layer is the **location sheet opened over the map** (the callout's "Four days here ›", or a
