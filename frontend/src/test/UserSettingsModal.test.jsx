@@ -2051,3 +2051,60 @@ describe('UserSettingsModal — guide doors for the Pro locks (G3)', () => {
     expect(screen.queryByTestId('guide-why-drive')).toBeNull();
   });
 });
+
+const HOMED = { ...PRO_SETTINGS, homeLatitude: 55.95, homeLongitude: -3.19 };
+const MORPETH = {
+  postcode: 'NE61 1AA', latitude: 55.17, longitude: -1.69, placeName: 'Morpeth',
+};
+const EDINBURGH = {
+  postcode: 'EH1 1BB', latitude: 55.95, longitude: -3.19, placeName: 'Edinburgh',
+};
+
+describe('UserSettingsModal — the radius is saved only when the reader chooses one', () => {
+  const slider = async () => {
+    getSettings.mockReset().mockResolvedValue(HOMED);
+    saveHome.mockReset().mockResolvedValue(HOMED);
+    renderModal();
+    return screen.findByTestId('settings-radius-slider');
+  };
+
+  it.each(['Tab', 'Shift', 'Escape', 'Control', 'Alt', 'Meta'])('saves nothing when %s is released on it', async (key) => {
+    const el = await slider();
+
+    await land(() => fireEvent.keyUp(el, { key }));
+
+    expect(saveHome).not.toHaveBeenCalled();
+  });
+
+  it.each(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'])(
+    'saves the value %s chose', async (key) => {
+      const el = await slider();
+      fireEvent.change(el, { target: { value: '30' } });
+
+      await land(() => fireEvent.keyUp(el, { key }));
+
+      expect(saveHome).toHaveBeenCalledExactlyOnceWith('EH1 1BB', 55.95, -3.19, 30);
+    },
+  );
+
+  it('sends one save for a tap, which ends in touchend and then mouseup', async () => {
+    const el = await slider();
+    fireEvent.change(el, { target: { value: '30' } });
+
+    await land(() => fireEvent.touchEnd(el));
+    await land(() => fireEvent.mouseUp(el));
+
+    expect(saveHome).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends the same value again after a save of it failed', async () => {
+    const el = await slider();
+    saveHome.mockRejectedValueOnce(new Error('down'));
+    fireEvent.change(el, { target: { value: '30' } });
+
+    await land(() => fireEvent.mouseUp(el));
+    await land(() => fireEvent.mouseUp(el));
+
+    expect(saveHome).toHaveBeenCalledTimes(2);
+  });
+});

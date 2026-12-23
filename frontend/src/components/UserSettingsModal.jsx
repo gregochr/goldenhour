@@ -21,6 +21,9 @@ import { GuideWhy } from './guide/GuideLink.jsx';
 import CloseButton from './shared/CloseButton.jsx';
 import AppearanceSetting from './AppearanceSetting.jsx';
 
+/** The keys that move a range slider. Releasing any other (Tab, Escape, a modifier) is not a choice. */
+const SLIDER_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']);
+
 const ROLE_LABELS = {
   ADMIN: { text: 'Admin', cls: 'bg-danger/15 border-danger/50 text-danger-2' },
   PRO_USER: { text: 'Pro', cls: 'bg-caution/15 border-caution/50 text-caution' },
@@ -108,6 +111,9 @@ export default function UserSettingsModal({
   const [radiusSaving, setRadiusSaving] = useState(false);
   const [radiusError, setRadiusError] = useState(false);
   const [radiusChosen, setRadiusChosen] = useState(false);
+  // The value shown when nothing is in question: a release that leaves the slider here saves nothing. Null after a
+  // failed save, so that releasing on the same value tries again.
+  const radiusSentRef = useRef(null);
   // Marketing-email consent (UK GDPR Art 7(3): withdrawing must be as easy as giving). Seeded ONLY
   // from the server's settings payload, never from `AuthContext`, whose copy defaults to true when
   // unknown. A missing field is "not consented".
@@ -223,6 +229,7 @@ export default function UserSettingsModal({
       if (!marketingSavingRef.current) setMarketingOptIn(data.marketingEmailOptIn === true);
       if (data.homePostcode) setPostcode(data.homePostcode);
       setRadius(data.localRadiusMiles ?? DEFAULT_RADIUS_MILES);
+      radiusSentRef.current = data.localRadiusMiles ?? DEFAULT_RADIUS_MILES;
       // Whether the value came from the SERVER or is just the slider's display fallback. Without
       // this the first postcode save wrote 22 into the column V136 deliberately leaves NULL,
       // converting "never chosen" into "chose 22" and overriding the server-side default for a
@@ -350,6 +357,9 @@ export default function UserSettingsModal({
    */
   const handleRadiusCommit = async (next) => {
     if (!settings?.homePostcode || settings.homeLatitude == null) return;
+    // One gesture can end twice (touchend, then mouseup), and a press that moved nothing chose nothing.
+    if (next === radiusSentRef.current) return;
+    radiusSentRef.current = next;
     // Moving the slider IS choosing.
     setRadiusChosen(true);
     setRadiusSaving(true);
@@ -367,6 +377,7 @@ export default function UserSettingsModal({
     } catch {
       // Surfaced, not swallowed. A silent failure left the slider showing a value that was never
       // persisted, so the setting looked applied and the panel disagreed with it.
+      radiusSentRef.current = null;
       setRadiusError(true);
     } finally {
       setRadiusSaving(false);
@@ -819,7 +830,7 @@ export default function UserSettingsModal({
                     // a PUT per stop would hammer the endpoint for one decision.
                     onMouseUp={(e) => handleRadiusCommit(Number(e.target.value))}
                     onTouchEnd={(e) => handleRadiusCommit(Number(e.target.value))}
-                    onKeyUp={(e) => handleRadiusCommit(Number(e.target.value))}
+                    onKeyUp={(e) => { if (SLIDER_KEYS.has(e.key)) handleRadiusCommit(Number(e.target.value)); }}
                     className="flex-1"
                     data-testid="settings-radius-slider"
                   />
