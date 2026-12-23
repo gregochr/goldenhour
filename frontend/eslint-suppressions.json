@@ -465,20 +465,6 @@
       "count": 1
     }
   },
-  "src/components/map/MapPlaceBody.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "max-statements": {
-      "count": 1
-    }
-  },
   "src/components/map/MapPlacePanel.jsx": {
     "complexity": {
       "count": 2

@@ -11,6 +11,9 @@ import { test, expect, loginAndWaitForForecast, openMapView } from './fixture.js
  * Leaflet's container clips, and the sheets are position:fixed portals whose overflow-y:auto makes overflow-x auto,
  * so each hides overflow from a document-level check. The helper measures boxes, scrollers and clipped content instead.
  *
+ * <p>One sideways scroller is deliberate: the place card's row of windows (`.wf-pw-cells`), which holds more windows than
+ * a phone is wide. Its cells past the edge are the row's own to scroll to; the row's box itself is still measured.
+ *
  * <p>320 wide is already known to overflow (index.css, the `.wf-tabs` note), so it is only measured, never asserted,
  * and only when M1_REPORT is set. The seeded fixture has a Met Office warning only in a later spec; none is assumed here.
  * M1_SHOTS=<dir> also saves a screenshot per state (a probe aid).
@@ -39,14 +42,15 @@ function measureInPage(W) {
     // Zero-size and 1px boxes are visually hidden text (`.sr-only` and the like); the Leaflet container clips its
     // own panes by design (its scroll extent is the pane layer, not content).
     if (r.width <= 1 || r.height <= 1 || el.matches('.leaflet-container')) continue;
-    if (r.left < -0.5 || r.right > W + 0.5) out.boxes.push(`${name(el)} ${r.left.toFixed(1)}..${r.right.toFixed(1)}`);
+    const inWindowRow = el.parentElement?.closest('.wf-pw-cells') != null;
+    if (!inWindowRow && (r.left < -0.5 || r.right > W + 0.5)) out.boxes.push(`${name(el)} ${r.left.toFixed(1)}..${r.right.toFixed(1)}`);
     const cs = getComputedStyle(el);
     const isScroller = ['auto', 'scroll'].includes(cs.overflowX) || ['auto', 'scroll'].includes(cs.overflowY);
     const isClip = ['hidden', 'clip'].includes(cs.overflowX);
     if (el.scrollWidth > el.clientWidth + 1) {
       const line = `${name(el)} scroll ${el.scrollWidth} > client ${el.clientWidth}`;
-      // `.wf-tabs` is the documented 320px safeguard (index.css, the `.wf-tabs` note).
-      if (isScroller && !el.matches('.wf-tabs')) out.scrollers.push(line);
+      // `.wf-tabs` is the documented 320px safeguard (index.css, the `.wf-tabs` note); `.wf-pw-cells` is above.
+      if (isScroller && !el.matches('.wf-tabs, .wf-pw-cells')) out.scrollers.push(line);
       else if (isClip && !isScroller) (cs.textOverflow === 'ellipsis' ? out.ellipsised : out.clipped).push(line);
     }
   }

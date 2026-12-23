@@ -54,23 +54,25 @@ export function placeSheetPan({
   return [point.x - x, point.y - (upper + bottom) / 2];
 }
 
+/** Whether a place at {@code frame}'s position is on the frame and clear of what covers its bottom. */
+function isClear({
+  x, y, width, height, cover,
+}) {
+  return x >= 0 && x <= width && y <= height - cover - CLEAR_MARGIN;
+}
+
 /**
- * Whether a sheet that has grown from {@code before} to {@code after} has just covered a place that was clear of it: the
- * one case in which a place already on screen is panned again (a warning or a score landing late).
+ * Whether a place that was clear of the sheet is now under it: the one case in which a place already on screen is panned
+ * again (a warning or a score landing late, or the map shortening as the sheet grows). Each side is judged with its own
+ * frame, so a place the reader had already panned off, to the side or behind the sheet, is left alone.
  *
- * @param {object} args
- * @param {number} args.x the place's container pixel column; a place the reader has panned off to the side stays there
- * @param {number} args.y the place's container pixel row
- * @param {number} args.width the frame's width
- * @param {number} args.height the frame's height
- * @param {number} args.before what was covered before, px
- * @param {number} args.after what is covered now, px
+ * @param {object} was the place's container pixel ({@code x}, {@code y}), the frame's {@code width} and {@code height}
+ *        and the px {@code cover}ed at its bottom, as of the last measure
+ * @param {object} now the same, as of this one
  * @returns {boolean}
  */
-export function newlyCovered({
-  x, y, width, height, before, after,
-}) {
-  return after > before && x >= 0 && x <= width && y > height - after - CLEAR_MARGIN && y <= height - before - CLEAR_MARGIN;
+export function newlyCovered(was, now) {
+  return isClear(was) && now.x >= 0 && now.x <= now.width && now.y > now.height - now.cover - CLEAR_MARGIN;
 }
 
 /**

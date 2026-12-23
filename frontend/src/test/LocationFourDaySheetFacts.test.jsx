@@ -13,7 +13,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within, fireEvent, waitFor } from '@testing-library/react';
 import LocationFourDaySheet from '../components/LocationFourDaySheet.jsx';
 import { buildScoreIndex, buildSlotIndex, lookupForWindow } from '../utils/locationSheet.js';
-import MapSkyBlock from '../components/map/MapSkyBlock.jsx';
+import PlaceConditions from '../components/map/place/PlaceConditions.jsx';
 import { clearForecastDetailCache, getForecastDetail } from '../api/forecastApi.js';
 
 vi.mock('../api/forecastApi.js', async (importOriginal) => ({
@@ -355,8 +355,8 @@ describe('LocationFourDaySheet — the weather comes from the briefing slot (F7)
     const index = slotIndexOf(briefingSlot);
     const facts = await open({ slotIndex: index });
     const slot = lookupForWindow(index, 7, 'Bamburgh', '2026-08-15', 'SUNRISE');
-    render(<MapSkyBlock slot={slot} eventType="SUNRISE" />);
-    const panel = screen.getByTestId('map-sky-facts').textContent;
+    render(<PlaceConditions slot={slot} forecast={null} scoreEntry={null} eventType="SUNRISE" isPro={false} rated={false} />);
+    const panel = screen.getByTestId('map-callout-weather').textContent;
     const sheet = comfortText(facts);
     expect(panel).toContain('13°C');
     expect(panel).toContain('18.3 mph');

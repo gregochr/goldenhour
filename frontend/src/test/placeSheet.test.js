@@ -64,29 +64,39 @@ describe('placeSheetPan', () => {
 });
 
 describe('newlyCovered', () => {
-  const at = (y, before, after, x = 100) => newlyCovered({
-    x, y, width: 390, height: 700, before, after,
+  // A 700px frame under a 300px cover: a place is clear down to y = 374.
+  const was = (y, extra = {}) => ({
+    x: 100, y, width: 390, height: 700, cover: 300, ...extra,
   });
+  const now = (y, extra = {}) => was(y, { cover: 450, ...extra });
 
   it('is true only for a place the growth itself has just covered', () => {
-    expect(at(300, 300, 450)).toBe(true);
-    expect(at(600, 300, 450)).toBe(false); // already under before
-    expect(at(100, 300, 450)).toBe(false); // still clear
+    expect(newlyCovered(was(300), now(300))).toBe(true);
+    expect(newlyCovered(was(600), now(600))).toBe(false); // already under before
+    expect(newlyCovered(was(100), now(100))).toBe(false); // still clear
+  });
+
+  it('judges before with the frame as it was, when the map shortens in the same commit', () => {
+    // y = 360 was clear (374); against the new 650px frame the old cover would already have covered it (324).
+    expect(newlyCovered(was(360), now(360, { height: 650, cover: 316 }))).toBe(true);
+  });
+
+  it('is true for a map that shortened under an unchanged sheet', () => {
+    expect(newlyCovered(was(360), was(360, { height: 650 }))).toBe(true);
   });
 
   it('is false for a place off either side of the frame: the reader put it there', () => {
-    expect(at(300, 300, 450, -1)).toBe(false);
-    expect(at(300, 300, 450, 391)).toBe(false);
-    expect(at(300, 300, 450, 0)).toBe(true);
-    expect(at(300, 300, 450, 390)).toBe(true);
+    expect(newlyCovered(was(300, { x: -1 }), now(300, { x: -1 }))).toBe(false);
+    expect(newlyCovered(was(300, { x: 391 }), now(300, { x: 391 }))).toBe(false);
+    expect(newlyCovered(was(300, { x: 0 }), now(300, { x: 0 }))).toBe(true);
+    expect(newlyCovered(was(300), now(300, { x: 400 }))).toBe(false);
   });
 
   it('is false for a sheet that shrank or did not move', () => {
-    expect(at(300, 450, 300)).toBe(false);
-    expect(at(300, 450, 450)).toBe(false);
+    expect(newlyCovered(was(300, { cover: 450 }), was(300))).toBe(false);
+    expect(newlyCovered(now(300), now(300))).toBe(false);
   });
 });
-
 describe('dragIntent', () => {
   it('pulls open going up, closed going down, and ignores a press or a wobble', () => {
     expect(dragIntent(-SHEET_DRAG_PX)).toBe(true);

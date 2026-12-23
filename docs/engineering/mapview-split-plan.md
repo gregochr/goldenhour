@@ -1,0 +1,316 @@
+# `MapView.jsx`: decomposition plan
+
+**Status: draft 3, 2026-12-23.** Surveyed at `3bff98213`; every line number is that commit's. #2408 has merged since and
+moved MapView by +37/−17, so each step finds its ranges again before it starts. Draft 1 went through three adversarial
+reviews (hooks, effect order, scope) and draft 2 through a fourth: §10 lists what they changed.
+
+**In short:**
+
+- **What it buys:** the biggest file in the frontend goes from 3,113 counted lines to about 300, and its main function
+  from 2,770 to about 250. Nothing a reader can see or do changes.
+- **What it costs:** about 32 PRs: 29 steps, the measured prototype's docs PR, and two bug fixes that come first (§7). The
+  widest three steps (M20 Ask, M21 the plan door, M23 menus and Escape) carry most of the risk.
+- **Where it can stop:** after any step, with `main` releasable. The best early stop is after M10 (§5).
+- **What it will not do:** bring the main function under the 80-line limit. §1 says what is left, and when the owner decides.
+
+**Scope and order** (owner, 2026-12-23): after `App.jsx` and `WindowFirstShell.jsx`, split `MapView.jsx`,
+`MapPlaceBody.jsx`, `UserSettingsModal.jsx` and `RegisterPage.jsx`, in that order. MapView goes first because it is the
+biggest and took 150 of the four files' 192 commits in 90 days. This plan covers MapView only; §6 says what the others
+wait for. It continues Phase 2 of `code-quality-plan.md` (2a to 2f), which moved the drawing and the leaf controllers out
+and left the four suppression rows standing.
+
+---
+
+## 0. What the code is today
+
+| | counted lines | statements | complexity |
+|---|---|---|---|
+| file (6,879 physical) | 3,113 | | |
+| `MapView` (376–6480) | 2,770 | 548 | 589 |
+
+- Four suppression rows, all `MapView`'s own size. No other function in the file breaches 80 / 40 / 15.
+- 56 props, 52 with defaults. 223 hook calls: 32 state, 44 ref, 45 effect, 1 layout effect, 64 memo, 17 callback, 20
+  others. At least 18 more effects run inside the hooks it calls. 65 function declarations.
+- The body is 2,301 lines, the JSX 478, propTypes 165. Everything drawn is already in `components/map/`: the JSX that is
+  left hands 256 values to children.
+- **The early return at 4314 is the hinge.** No hook can follow it, so 1,600 lines of builders and handlers below it are
+  plain code, and effects above it call functions declared below it, by hoisting.
+
+## 1. Where this ends
+
+All rows are linted skeletons. None has been run.
+
+| shape | function lines / statements / complexity | file |
+|---|---|---|
+| today | 2,770 / 548 / 589 | 3,113 |
+| every value named at every call (draft 1's shape) | 513 / 96 / 28 | 544 |
+| **whole result objects between calls (D3), 28 leftovers kept** | **249 / 96 / 28** | **280** |
+| and the leftovers moved too | 191 / 68 / 18 | 209 |
+
+- **This plan lands between the last two rows.** The leftovers are single lines of state and calls; Appendix A moves most of
+  them (selection, filters, scope) with their steps and marks what stays.
+- **Aim: the file's `max-lines` row cleared, and the function near the third row.** The other three rows stay, at about a
+  tenth, a sixth and a twentieth of today's size.
+- **80 / 40 / 15 is not promised.** The only shape that could reach it folds the calls into a few composite hooks grouped
+  by *when* they run, not by what they are about. That may read worse than what it replaces.
+- **The shape is measured on a running prototype after M4** (step M-shape), because it fixes every later hook's
+  signature. The owner then decides whether 80 / 40 / 15 is worth its price, and `code-quality-plan.md` §6 is amended if not.
+- No step adds a row to `eslint-suppressions.json`, and every new file is clean on its own. Line-level disables are §3 rule 6.
+
+## 2. Design decisions, taken once
+
+**D1. Functions an early effect calls.** Every one of them can be provided above its first caller, so no wrapper is needed:
+
+| function | inputs ready at | first caller |
+|---|---|---|
+| `resetToMyArea`, `jumpToRegion`, `fitToSpots` | 689 | 1136 |
+| `clearDoorLens`, `restoredDoorFilters`, `forgetDoorFilters`, `endDoorFilterLens`, `liftDoorLens` | 707, with the row above | 1136 |
+| `toggleDarkSky` | after `forgetDoorFilters` | 3361 |
+| `followWindowRow`, `applyEvRow` | 1392 | 3044, 3499 |
+| `selectEvRow` | 2840 | handlers only |
+| `pickTopicFromDoor` | 3970 | 3992 |
+| `askPlaceName` | props only | 3225 |
+
+Four of these were built both ways in a copy: 1,672 tests passed and no dependency list changed. **While a function's own step is
+still ahead, it is still a hoisted declaration and is passed as it is**, so a caller's step need not wait for it. If one
+cannot be placed above, a one-line hoisted function may forward to the hook's result, only when that hook is called above
+the early return, and never for a function called during render. Never a latest-value ref. #2408 added two
+more that the door landing calls, `mapFrameHeight` and `phoneSheetCover`; they travel with M21.
+
+**D2. The early return stays, and so does what is below it.** Code below it becomes a plain builder, still called below
+it. It moves above only if it is pure and its PR tests it with no locations and no date. A gate component above MapView is
+ruled out: it would drop the map's state when the list emptied. A child component below the return is one of M-shape's
+candidates.
+
+**D3. A hook returns one named object and it is passed whole.** The receiver destructures it before any dependency list
+(`shell-app-split-plan.md` rule 4). This is what halves the function. The shell's prototype showed the price: receivers gain
+unpacking lines and complexity, and a drawn child can go over its own limit. So an object is passed whole between hooks
+and builders, but to a drawn child only where it is one coherent group; M-shape measures both sides, not only MapView.
+
+**D4. State and what writes it move to one file**, which may export several hooks when the cluster has several slots. A
+"slot" is the place in MapView where a call sits; it decides when its effects run.
+
+**D5. Four lines stay in MapView**: the render-time ref read at 3579 and the three writes at 4462, 5601 and 5908. The
+writes must not run on an empty render: moved up, the one at 5601 would close an open Tide section when the list empties.
+`react-hooks/refs` is quiet about them today only because the React Compiler gives up on this function's hoisting. That
+ends at about M23. From then each line needs its own disable with a reason, unless M-shape finds a better form: **M-shape
+must lint these four lines in the final shape.**
+
+## 3. Rules
+
+`shell-app-split-plan.md` §4 applies, **with one change the owner should see: review size**. Its rule 11 asks for about six
+lenses. §5's **review** column gives the size here: **2** (equivalence, tests) for code that draws nothing; **3** (and a
+browser lens) where a step touches the camera, focus or a document listener; **full** for M20, M21, M23 and M24, which are
+wide as well. In addition:
+
+1. **Effect order is tested, not argued.** Appendix B lists every effect with its slot. A step that moves one keeps its
+   place in that list.
+2. **`MapContainer` never remounts while the list is not empty.** A step that touches its ancestors or props checks in a
+   browser that the Leaflet container is the same node before and after. `tideUpsellMoveClocks` (728) stays one array.
+3. **State that outlives the phone width** (`askSeenError`, `tidePulse`) stays in MapView or in a hook it calls.
+4. **Mocks:** 12 suites mock `components/MapView.jsx`, so its path and default export stay. `selectionFocusTarget` stays
+   too: `MapLabelsBigSeas.test.jsx:531` looks for its selector in this file's text. Hooks that need it are handed it.
+5. **Camera steps** (M12, M14, M16, M20 to M22) run the browser matrix of #2402 and #2407: late drive times, a best bet
+   due, Ask open, at 390 / 800 / 1280.
+6. **Lint in the new files.** 14 `exhaustive-deps` disables exist and `set-state-in-effect` fires at six places; both are
+   re-placed with their reasons rewritten. New files also meet rules MapView escapes today. `immutability`: a ref handed
+   between hooks is named `…Ref`, and a function is declared above the effect that calls it. `preserve-manual-memoization`
+   (M4, M7 and M19 at least): a memo keeps today's dependencies, with a line disable if the rule refuses them. Each PR lists
+   its disables before and after, and M-shape reports the likely total.
+7. **MapView's own branch cover is 94% from its own suites and falls to about 88.5% at M25** (the floor is 90), because
+   the well-covered code leaves. M24 lists what is left uncovered, and tests it.
+8. **A dropped name must not become a browser global.** In the shell's prototype `origin`, lost from a destructure, became
+   `window.origin`, and lint and the build both passed. The shell series' F1 adds the lint rule; until it lands, each PR
+   checks `origin`, `name`, `status`, `screen`, `location` and `event` by hand.
+9. **Functions stay under 80 lines too.** Ten of the units below are at or over that today, so their files hold two or
+   more functions. The brief names the split.
+
+## 4. Order hazards
+
+Eighteen reorderings were run in memory, eight over 1,745 tests and ten over 2,375. The ones that matter:
+
+| must come first | must come after | why | noticed by a test |
+|---|---|---|---|
+| auto-select (1066) | door landing (1136) | both write the event; the last wins | yes |
+| clear sentence (3942) | speak the parked sentence (3945) | the clear must not wipe it | yes |
+| clear sentence (3942) | `useTopicSelection` (3970) | its sentence is added after the clear | yes |
+| speak the parked sentence (3945) | High-water row vanished (4025) | the row change would speak, then clear | yes |
+| **date invalidation (444)** | **night door (3469)** | **both write the kept night; the map would land on the wrong one** | **no: M0** |
+| **`useMapCamera`'s effect (639)** | **best bet on arrival (2961)** | **it would wipe Ask's "don't pan" mark** | **no: M0** |
+| tide bounds hand-off (3830), a layout effect | the area refit | meant for a refit that fires `moveend` in the same commit | no: see below |
+
+- **The tide hand-off is not pinned yet.** M0 found that `BoundsTracker` is unsubscribed when `HeatBoundsController` refits,
+  because `useMapEvents` subscribes again on every render, so the layout effect does not do what its comment says for that
+  case. `FitBoundsController` runs after the tracker subscribes again, so the effect may still matter there. By a jsdom probe
+  the tide strip then stays stale until the next pan. It is being checked in a browser; the fix, if any, comes before M12.
+- Aurora gone (1039) stays before door landing: by reading, both write the event.
+- Door landing and lens lifetime (1299) cannot both act in one commit, so that pair needs no test. Draft 1 had this wrong.
+- For the other reorderings no test failed and no dependency was found. That is not proof, so the order is kept.
+- Children's effects (cameras, the tide strip) run before MapView's own. Render phase, in order: the door (597), menu
+  exclusivity (713), warning yield (2814), Find opened (3303).
+
+## 5. The steps
+
+One PR each, from that day's `main`. **Leaves** is lines / statements / complexity, before the calls that replace it.
+**Slots** are the lines where the calls sit ("below" means below the early return). **Waits for** is a hard stop; the order
+of the rows is a preference, by risk. Every range is in Appendix A.
+
+| step | what moves | to | leaves | slots | risk | review | waits for |
+|---|---|---|---|---|---|---|---|
+| M0 | Tests only, see below | test files | — | — | low | 2 | — |
+| M1 | propTypes; the four module helpers and constants; MapView's misplaced JSDoc | `MapView.propTypes.js`, `utils/` | file ~190 | — | lowest | 2 | — |
+| M2 | Empty states, panel placement, region rows | util builders | 48/21/37 | below | low | 2 | — |
+| M3 | List and counts, then the prop bundles | util builders | 178/20/48 | below | low | 2 | M0 |
+| M4 | View publish: header and route; Escape and stepper | `useMapHeader`, `useMapViewDoors`, a header builder | 83/36/62 | 2849, 3111 | low | 2 | — |
+| **M-shape** | **Throwaway prototype of D3 over the whole function; a docs PR; the owner's decision (§1)** | — | — | — | — | — | M4 |
+| M5 | Heat field model | `useMapField` | 128/21/10 | 1530 | low | 2 | tests for the astro branch |
+| M6 | Dates, rating accessors, place pools | `useMapRatings` | 159/22/15 | 1415, 2006 | low | 2 | — |
+| M7 | Topic data; the older-day labels | `useMapTopicData`, a builder | 45/10/11 | 3882, below | low | 2 | — |
+| M8 | Aurora and night answers | `useMapNight` | 62/30/18 | 952, 1473, 2478, 2598 | medium | 2 | — |
+| M9 | Clock ticks: state, pastness timer, High-water deadline | `useMapClockTicks` | 58/6/4 | 949, 2520, 4072 | medium | 2 | M0 |
+| M10 | Scope pool, events, verdicts | `useMapWindowEvents` | 104/25/26 | 2611 | medium | 2 | — |
+| | *— the best early stop: about 2,010 lines and complexity about 360 left —* | | | | | | |
+| M11 | Tide upsell and strip toggle | `useTideUpsell` | 67/19/6 | 3613 | medium | 3 | M-shape |
+| M12 | Tide cues; label spots; the bounds hand-off; big seas; the pulse. The strip model is a builder below. MapView reads the bounds (3579) between the first two calls and passes them in | `useMapTide`, `useMapSpots` | 124/34/21 | 936, 3580, 3742, 3782, 3830, 3843 | high | 3 | M0 |
+| M13 | Reach; filter toggles after the door's filter functions; clear-all and the count as a builder below | `useMapReach`, `useMapFilterActions` | 71/26/24 | 506, after 707 | medium | 2 | — |
+| M14 | Scope and camera state; frame bounds and jumps | `useMapScope` | 55/17/32 | 633, 689, 1909 | medium | 3 | M0 |
+| M15 | Window state, date invalidation, resets, aurora auto-jump, the live-only night, the row writers | `useMapWindow` | 100/15/7 | 398, 444, 1039, 1392, 1958, 3138 | high | 3 | M0; place card phase 4 |
+| M16 | Best bet on arrival | `useBestBetArrival` | 37/6/0 | 2945, below the camera's | medium | 3 | M0 |
+| M17 | Older-day landing | `useOlderDayLanding` | 34/7/2 | 3498 | low | 2 | — |
+| M18 | Status sentence (its state stays at 454, where earlier hooks need it), then topics, then High-water expiry | `useMapSentence`, `useMapTopics`, `useHighWaterExpiry` | 146/32/11 | 454, 3931, 3970, 4021, 4097 | high | 3 | M0; the sentence fix (§7) |
+| M19 | Warnings and lens | `useWarningLens` | 145/28/25 | 707, 2757, 3001 | medium-high | 3 | the sentence fix (§7) |
+| M20 | Ask; then selection and focus return. `panelPickNav`, `askMode` and `askInset` are builders below | `useMapAsk`, `useMapSelection` | 156/37/33 | 451, 468, 727, 2847, 3156, 3836 | high, two PRs | full | the crash fix (§7); place card phase 4; tests for 5410–5420 |
+| M21 | Plan door landing and night; then the lens and its lifetime. `doorLens` is a builder below | `usePlanDoor`, `useDoorLens` | 206/51/41 | 586, 707, 1136, 3454 | **highest**, two PRs | full | M0; place card phase 4 |
+| M22 | Find | `useMapFind` | 65/11/9 | 3289 | medium | 3 | tests for 3319–3340 |
+| M23 | Menus, panels and releases as hooks; then the Escape ladder as a builder below | `useMapDialogs`, `buildEscapeLadder` | 172/45/28 | 689, 767, 1326, 4205 | high, two PRs | full | place card phase 4 |
+| M24 | The JSX's prop objects | builders in `components/map/` | JSX 469 → ~40 | below | medium | full | all above |
+| M25 | The 52 defaults | `withMapDefaults*`: `=== undefined`, never a spread | complexity ~52 | top | medium | 2 | W-final, whose pattern it copies |
+
+M5 to M10 may run while M-shape is being decided: they are built with D3 already, and only the last two rows of §1 are in
+question. `useMapFilters` and `useMapEvents` are taken (by our own hook and by react-leaflet), hence the names above.
+
+**M0** adds tests for:
+
+- the two unpinned orders in §4 (date invalidation, and the camera before best bet on arrival);
+- **which render's function is called**: a region door that arrives with new `heat.spots`, and a door that follows a
+  changed area. A copy that called the previous render's functions passed all 429 tests run on it;
+- the thinly covered branches: High-water expiry (76%), clock ticks (81%), list and counts (84%).
+
+## 6. Other work in the same files
+
+- **The place card series** (`one-place-card-plan.md`, another session). Phases 1 and 2 have merged. Phase 3 changes
+  `applyEvRow` and the card's props. Phase 4 deletes the four-day sheet, re-points the region panel's rows and Ask's phone
+  pick, drops the `onOpenLocationSheet` prop, and gives a door with no window somewhere to land. **So M15, M20, M21, M23 and M24 wait for phase 4**, and
+  `handleOpenLocationSheet`, which only opens that sheet, is left alone until then. The rest do not meet it.
+- **`MapPlaceBody.jsx`'s split waits for phase 4 too**, then is measured afresh. `UserSettingsModal` and `RegisterPage`
+  depend on neither, so they can go first if the series runs long.
+- `fix/door-frame-kept` merges before M12, M14, M16, M20, M21 and M24.
+- MapView changes on most days. Each step is small and starts from that day's `main`. Where another PR conflicts, the
+  refactor gives way and is redone.
+- W-final (`WindowFirstShell.jsx`) does not touch this file, so the two series can run side by side, except for M25.
+
+## 7. Faults found on the way, each fixed in its own PR
+
+| what | status |
+|---|---|
+| A warning's door that steps the map to another window is never announced: one effect sets the sentence, a later one clears it in the same commit (3044, 3942) | reproduced in jsdom; before M18 and M19 |
+| An Ask answer that opens a place crashes the map when it has no locations: the effect at 3225 reads `askMayOpenPlace`, declared below the early return | reproduced in jsdom; whether the app can reach it is being checked; before M20. Declare `askRowOn` and `askMayOpenPlace` just after 2847 |
+| Closing a place whose chip is drawn only because it is selected may lose focus | by reading |
+| Aurora and astro confidence may keep yesterday's strength over UK midnight (1734, 1748) | by reading |
+| After a scope change the tide strip may show the old view's places until the next pan (§4) | probe in jsdom; being checked in a browser; before M12 |
+| `placeShiftNonce` is the constant 0 and still passed down | harmless; `MapCanvasLayers` tests assert it, so its own PR, not M1 |
+
+## 8. Gates
+
+`shell-app-split-plan.md` rules 10 and 12. Each step records the counted lines, statements and complexity of the function
+and the file, before and after, in §9.
+
+## 9. Log
+
+| step | branch | PR | date | function | file | notes |
+|---|---|---|---|---|---|---|
+
+## 10. What the reviews of draft 1 changed
+
+- The end state was wrong: draft 1 left out the calls that build the prop objects, so it would have cleared no suppression
+  row. Passing whole objects does better, and the shape is now settled after M4 instead of at the end.
+- Wrappers for hoisted functions are a fallback, not the rule. Code below the early return stays below it.
+- One order pin was impossible and went; two real, unpinned orders were added.
+- Steps with several slots say so, and M17 and M18 have corrected sizes.
+- The waits now cover phases 3 and 4 of the place card series, not only #2408.
+- Draft 2 was wrong that MapView can keep its four ref lines without a lint exception. It also mixed hard waits with
+  preferences, missed two slots, and used two hook names that are taken.
+
+---
+
+## Appendix A. Where each concern sits (at `3bff98213`)
+
+| concern | ranges | step |
+|---|---|---|
+| role, theme | 382–397 | stays |
+| window choice | 398–450, 1039–1077, 1958–1985, 3135–3141, 3419–3447, 5244–5327 | M15 |
+| selection, focus return | 451, 468–470, 2317, 5355–5421 | M20 |
+| pane, zoom, chrome measures | 452, 457–466, 676–682 | stays |
+| status sentence | 454 (state stays), 3931, 3942–3952, 3960–3969, 4097–4101 | M18 |
+| reader filters | 473–477, 1500–1524, 4341–4364, 4881–4884 | M13 |
+| reach, drive, home geography | 506–576, 4243–4312 | M13 |
+| plan door | 586–624, 641, 1136–1304, 3454–3479, 4825–4879, 4891–4987 | M21 |
+| scope and camera | 633–639, 648–671, 1909–1919, 4812–4817, 5006–5111 | M14 |
+| menus, panels, Escape | 689–722, 767–810, 834–917, 1326–1376, 4205–4217, 4460–4462, 4489–4510, 5206–5223, 5431–5434, 5476–5479, 5601–5604, 5810–5908 | M23 |
+| tide view, cues, strip | 936–946, 3571–3604, 3740–3767, 3830–3834, 4411–4430, 5576–5585 | M12 |
+| tide upsell, strip toggle | 728–732, 3613–3721 | M11 |
+| aurora and night answers | 952–1032, 1473–1498, 2478–2500, 2598–2605 | M8 |
+| clock ticks | 949–951, 1392 (moves with M6), 2520–2555, 4072–4096 | M9 |
+| heat field model | 1530–1900 | M5 |
+| rating accessors, places | 1415–1461, 1528, 2006–2300, 2331–2396 | M6 |
+| scope pool, events, verdicts | 2437–2464, 2503–2506, 2556–2591, 2611–2751 | M10 |
+| warnings and lens | 707–710, 2757–2828, 3001–3108 | M19 |
+| view publish | 2840, 2849–2940, 3111–3122 | M4 |
+| best bet on arrival | 2945–2997 | M16 |
+| Ask | 727, 734–742, 2847–2848, 3156–3283, 3836–3837, 4220–4233, 5441–5463, 5485–5566 | M20 |
+| Find | 3289–3402 | M22 |
+| older day | 3498–3546, 5761–5766 | M17, M7 |
+| label spots, big seas | 3782–3823, 3843–3876 | M12 |
+| hot topics | 3882–3930, 3970–4007, 4104–4203 | M7 (data), M18 |
+| High-water row expiry | 3934, 3957, 4021–4064 | M18 |
+| window panel, list, counts | 4322–4326, 4372–4398, 4463–4483, 4516–4620 | M3 |
+| empty states, placement, region rows | 4314, 4648–4747, 4782–4804 | M2 |
+| prop bundles | 5612–5758, 5910–5916 | M3 |
+| the two peek values | 3553–3554 | stays |
+| `handleOpenLocationSheet` | 5146–5190 | place card phase 4 |
+| JSX | 5917–6479 | M24 |
+
+## Appendix B. Every effect, in order (at `3bff98213`)
+
+Hooks MapView calls are in brackets. "Every commit" means no dependency list.
+
+| line | what it does |
+|---|---|
+| (383) | `useIsMobile` |
+| 444 | drop the kept night when the date changes |
+| 576 | fetch travel ranges |
+| (639, 681, 682) | `useMapCamera`; `useMapMeasurements`; `usePlaceBesideAsk` |
+| 861, 901 | Tide section rescue; region panel focus rescue (every commit) |
+| (1013, 1024) | aurora viewline; night answers |
+| 1039, 1066 | aurora gone; auto-select the event |
+| 1136, 1299 | door landing; lens lifetime |
+| 1326, 1343, 1370 | close the peek; close phone sheets; close the Ask peek |
+| (1493) | `useNightPreviewRuns`, 2 effects |
+| 1959 | aurora auto-jump |
+| 2521 | pastness timer, with `visibilitychange` |
+| 2809 | clear a withdrawn warning |
+| 2922, 2937 | publish the header; publish the route |
+| 2961, 2982, 2989 | best bet on arrival; "seen" flag; document `pointerdown`, `keydown`, `focusin` (capture) |
+| 3001, 3044, 3104 | warning lens lifetime; warning door; strip focus (every commit) |
+| 3113, 3120 | publish the Escape closer; publish the stepper |
+| 3138 | live-only night |
+| 3163, 3183, 3225 | Ask: newest nonce; context; follow |
+| 3361, 3469, 3499 | Find; night door; older-day landing |
+| (3629) | `useOutsideDismiss`, 2 effects |
+| 3638, 3686, 3690, 3742 | phone tide menus; upsell on selection; upsell on window; pulse |
+| **3830** | **layout effect:** tide places handed to the bounds handler |
+| 3942, 3945, 3951, 3952 | clear the sentence; speak the parked one; clear on pane; clear on retry |
+| (3970) | `useTopicSelection`, 3 effects |
+| 3992 | topic door |
+| 4021, 4025, 4073 | remember the High-water row; row vanished; High-water deadline (`visibilitychange`) |
+| 4097, 4206 | sentence timeout; legend release |
