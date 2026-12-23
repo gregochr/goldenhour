@@ -172,7 +172,7 @@ of the rows is a preference, by risk. Every range is in Appendix A.
 | M6 | Dates, rating accessors, place pools | `useMapRatings` | 159/22/15 | 1415, 2006 | low | 2 | — |
 | M7 | Topic data; the older-day labels | `useMapTopicData`, a builder | 45/10/11 | 3882, below | low | 2 | — |
 | M8 | Aurora and night answers | `useMapNight` | 62/30/18 | 952, 1473, 2478, 2598 | medium | 2 | — |
-| M9 | Clock ticks: state, pastness timer, High-water deadline | `useMapClockTicks` | 58/6/4 | 949, 2520, 4072 | medium | 2 | M0 |
+| M9 | Clock ticks: state, pastness timer, High-water deadline (first pin, below) | `useMapClockTicks` | 58/6/4 | 949, 2520, 4072 | medium | 2 | M0 |
 | M10 | Scope pool, events, verdicts | `useMapWindowEvents` | 104/25/26 | 2611 | medium | 2 | — |
 | | *— the best early stop: about 2,010 lines and complexity about 360 left —* | | | | | | |
 | M11 | Tide upsell and strip toggle | `useTideUpsell` | 67/19/6 | 3613 | medium | 3 | M-shape |
@@ -190,6 +190,10 @@ of the rows is a preference, by risk. Every range is in Appendix A.
 | M23 | Menus, panels and releases as hooks; then the Escape ladder as a builder below | `useMapDialogs`, `buildEscapeLadder` | 172/45/28 | 689, 767, 1326, 4205 | high, two PRs | full | place card phase 4 |
 | M24 | The JSX's prop objects | builders in `components/map/` | JSX 469 → ~40 | below | medium | full | all above |
 | M25 | The 52 defaults | `withMapDefaults*`: `=== undefined`, never a spread | complexity ~52 | top | medium | 2 | W-final, whose pattern it copies |
+
+**M9 first pins the High-water deadline timer on its own.** M0 does not: "noticed within one slice" stays green when only
+that timer waits in one piece, or is never armed, because the pastness timer covers the same instant (it goes red only
+when both timers wait in one piece). M9 adds a test inside the gap between the two, or shows the timer is redundant.
 
 M5 to M10 may run while M-shape is being decided: they are built with D3 already, and only the last two rows of §1 are in
 question. `useMapFilters` and `useMapEvents` are taken (by our own hook and by react-leaflet), hence the names above.
