@@ -47,9 +47,11 @@ export async function reverseLookupPostcode(latitude, longitude) {
  * @returns {Promise<Object>} UserSettingsResponse
  */
 export async function saveHome(postcode, latitude, longitude, localRadiusMiles = null) {
+  // Bounded: the dialog sends these one at a time, so a request that never settled would hold back every
+  // later one, and axios has no default timeout.
   const response = await apiClient.put(`${BASE_URL}/home`, {
     postcode, latitude, longitude, localRadiusMiles,
-  });
+  }, { timeout: 10000 });
   return response.data;
 }
 
