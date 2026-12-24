@@ -84,3 +84,33 @@ export function isAskUpsellOpen({
 }) {
   return askUpsellFor !== null && askUpsellFor === askEntryKind && askLocked && !askBlocked;
 }
+
+/**
+ * The four answers about Ask's entry that the shell reads each render: whether the reader is locked, the modal sheet's
+ * entry ({@link askEntryFor}), whether this width docks, and whether there is a dock to open ({@link askDockEntryFor}).
+ *
+ * @param {object} input
+ * @param {string} input.availability the server's Ask availability
+ * @param {string} input.askSurface the width band
+ * @param {boolean} input.operationsShown
+ * @param {boolean} input.mapOpen
+ * @returns {{askLocked: boolean, askEntry: ('bar'|'field'|null), askDocked: boolean, askDockEntry: boolean}}
+ */
+export function askEntriesFor({
+  availability, askSurface, operationsShown, mapOpen,
+}) {
+  // A reader who is not PRO or ADMIN sees every entry LOCKED: a live trigger with a "Pro" pill inside it that
+  // opens the worded upsell (docs/engineering/ask-upsell-plan.md). `locked` draws wherever `on` and `down` do;
+  // the sheet and the dock openers and the `/` key still refuse it, so nothing of Ask itself is reachable.
+  const askLocked = availability === 'locked';
+  const askEntry = askEntryFor({
+    availability, askLocked, askSurface, operationsShown, mapOpen,
+  });
+  const askDocked = isAskDocked(askSurface);
+  const askDockEntry = askDockEntryFor({
+    availability, askLocked, askDocked, operationsShown,
+  });
+  return {
+    askLocked, askEntry, askDocked, askDockEntry,
+  };
+}

@@ -157,5 +157,6 @@ describe('the dock (desktop)', () => {
     await act(async () => { g.dock.resolve(); });
     expect(await screen.findByTestId('ask-dock')).toHaveAttribute('id', ASK_DOCK_ID);
     expect(screen.queryByTestId('ask-dock-fallback')).toBeNull();
+    expect(screen.getByTestId('ask-dock')).toHaveAttribute('data-held');
   });
 });

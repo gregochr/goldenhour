@@ -124,7 +124,7 @@ public class AskPromptBuilder {
             true. Then give the rating in one clause, for a rated window. In tideFitPhrase and \
             nearestTide, HW and LW are high and low water, 40m and 1h43 are minutes and hours, and \
             times are UK clock times: say "high \
-            water 06:42, 40 minutes after sunrise". In "2.6 m of 4.3 m", 4.3 m is that day's high water. \
+            water 06:42, 40 minutes after sunrise". \
             nearestTide is the nearest high or low of either kind: never say the tide would suit then. \
             Quote times and heights as given, never work out another, and call a tide big only from a \
             king or spring topic whose date is that day and whose regions include the place's region or \

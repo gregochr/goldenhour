@@ -144,12 +144,8 @@ final class BriefingSlotTideFacts {
      * @param level        the water level at the light, 0.0–1.0 on the sampled series' own span
      * @param direction    which way the water is moving at the light
      * @param heightMetres the interpolated height at the light, raw metres, unformatted
-     * @param dayHighMetres the day's own high water — the series max, floored at {@code
-     *                      heightMetres} so the light's own instant can never read above it (see
-     *                      {@link #curveFacts})
      */
-    record CurveFacts(double level, BriefingWindowTide.Direction direction,
-            double heightMetres, double dayHighMetres) {
+    record CurveFacts(double level, BriefingWindowTide.Direction direction, double heightMetres) {
     }
 
     /**
@@ -307,7 +303,7 @@ final class BriefingSlotTideFacts {
         String height = TideWording.metres(curve.heightMetres());
         String fitPhrase = TideWording.tideFitPhrase(
                 d.tideAligned(), loc.getTideType(), d.tideState().name(), direction,
-                nearestPhrase, solarTime, height, TideWording.metres(curve.dayHighMetres()));
+                nearestPhrase, solarTime);
         return new FitDisplay(curve.level(), direction, height, shortfall, fitPhrase);
     }
 
@@ -334,12 +330,6 @@ final class BriefingSlotTideFacts {
      * would throw {@code IndexOutOfBoundsException} out of the whole briefing build rather than
      * degrade this one slot's display facts to null.
      *
-     * <p>{@code dayHighMetres} is floored at the interpolated {@code heightMetres}: the sampled
-     * shape's own max is a max over 30-minute samples, so a light landing between two samples can
-     * read a genuinely higher instantaneous height than any single sample — the same reason {@link
-     * TideCurveCalculator.Shape#levelOf} clamps. Without the floor the miss phrase could print
-     * {@code "4.3 m of 4.2 m"}, a height above the day's own stated high.
-     *
      * @param locationId the location primary key
      * @param solarTime  UTC time of the solar event
      * @param snapshot   the build's tide snapshot, or {@code null} to query
@@ -365,9 +355,8 @@ final class BriefingSlotTideFacts {
         TideCurveCalculator.Shape shape = TideCurveCalculator.shape(series);
         int eventMinutes = TideCurveCalculator.clockMinutesFrom(solarTime, localDate);
         double heightMetres = TideCurveCalculator.heightAt(series, eventMinutes);
-        double dayHighMetres = Math.max(shape.min() + shape.span(), heightMetres);
         return new CurveFacts(shape.levelOf(heightMetres),
-                TideCurveCalculator.directionAt(series, eventMinutes), heightMetres, dayHighMetres);
+                TideCurveCalculator.directionAt(series, eventMinutes), heightMetres);
     }
 
     /**

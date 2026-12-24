@@ -164,7 +164,9 @@ below a summit); its drive minutes are then measured to that point, not the pin.
 `GET /api/user/settings/reach`, away from `originReachMap` reading `drivePointName` off the roster) reaches
 `calloutFacts({ driveTo })`, so the Drive fact reads `1h 20min to Glenridding` and prints **no miles** (they are
 measured to the pin). `MapView.driveToFor` reads the same map as `driveMinutesFor` (the override away), so the name never
-describes a different journey from the minutes beside it. The same name rides the Plan strip's peek chip
+describes a different journey from the minutes beside it. ⚠️ The roster is `useForecasts`' `buildLocations`, which
+copies a fixed list of fields: `drivePointName`, `drivePointLat`/`Lon` (the "go" link's destination) and
+`driveTargetChangedAt` (PENDING or UNROUTABLE away) must be on it, or all three read as absent. The same name rides the Plan strip's peek chip
 (the deleted `WindowSpotPeek`) and the since-deleted four-day location sheet's meta line (`1h 20min to Glenridding from Keswick`); it is not printed
 on list rows, leave-by times or verdicts. The Map's drive filter is unchanged.
 
@@ -199,7 +201,8 @@ below), not the 266px card anchored to the marker. `MapView` mounts one or the o
   in the direction the tide fact supports), topics with `TopicIcon` (a selected mark adds its detail to its topic's
   entry), the written why as a paragraph or the best-bet section, the Pro `ScoreBar`s (Red Sky, Golden Hour, `tide` in a
   flat `--color-tide` with the served `fitPhrase` under it; Lite gets one `ProUpsellDoor`), light times, the eclipse
-  line, one conditions box (sky word, one weather line from the slot, the served detail badges; the detail is fetched
+  line, one conditions box (the sky symbol and word only for rain, showers, drizzle, sleet, snow, thunder, fog or mist,
+  then one weather line from the slot and the served detail badges; the detail is fetched
   only while the box is mounted; no line is held for the badges, most windows having none) and the stamp `Forecast 22 Dec 05:04` from the score row's
   `evaluatedAt`. A wildlife hide shows its comfort summary, then every served day's `HourlyComfortTable` (the window's
   day first); on a night, "Comfort forecast covers daylight hours." with the tables under it. A travel day drops the
@@ -504,19 +507,21 @@ The Map is no longer a tab: it is `components/MapScreen.jsx`, a view over the sc
 - **Origin.** With an away origin the header carries ⌂ (`map-screen-origin-home`, "Plan from home again"), because the masthead's is inert behind the view; focus goes to the title before the origin moves.
 - **Removed as dead.** `doorHeadline` and the door's `title`/`caption`/`from` (nothing read them once the strip went), `tabRequest.opener`, `MastheadTickLine`'s `isMapTab`, `hideAtHome` and `fallbackFocus`. `showOnMap` is stable across renders (built once, reaching the latest `openMap` through the doors ref).
 
-## The place panel's sky block (sky-symbols-plan.md SK2, 2026-12-01)
+## The place panel's sky word and weather line (sky-symbols-plan.md SK2; owner, 2026-12-24)
 
-`MapPlaceBody` mounts `MapSkyBlock` for a SOLAR window (the panel and the phone `MapCallout` share it; on the phone it is in the sheet's
-full view). Header line `[symbol] Clear at sunrise`, then the slot's own time,
-temperature and wind (`formatWind`), then four thin bars: LOW, MID and HIGH cloud (%) and RAIN (mm, full at 5 mm), all
-from the slot entry `buildSlotIndex` carries (`sky`, `lowCloudPercent`, `midCloudPercent`, `highCloudPercent`,
-`precipitationMm`, `temperatureCelsius`, `windSpeedMs`, each `?? null`, so a missing figure draws no bar rather than a 0
-bar). The entry also carries `apparentTemperatureCelsius`, `windDirectionDegrees` and `precipitationProbabilityPercent`
-(each `?? null`), which the panel does not print. The panel's `--side-k` and `--side-val` scale; bars are `--r-badge` (4 px). Nothing shows for a night event or a slot
-with no sky. The three cloud bars are captioned `Cloud overhead` (drawn only with a cloud bar; Rain sits 4 px apart):
-they are the slot's cloud over the place, while borrowed region prose may describe the sky toward the sun, so that prose
-is kicked `<region> overall · ` (`utils/regionKicker.js`; `ux-findings-plan.md` F2). On a wildlife hide's comfort day (`comfortDay`), whose comfort block already prints temperature and wind, only
-the header line shows. Not on map markers, at any scale.
+The conditions box (`map/place/PlaceConditions.jsx`, both the panel and the phone `MapCallout`, solar windows) names
+the sky only for weather a reader dresses or decides by: thunder, snow, sleet, rain, showers, drizzle, fog, mist
+(`placeCard.skyHeadline`, an allow-list built on `skyCondition.js`'s `WET_SKIES`), with its `SkySymbol`. The cloud
+skies print neither: a bold "Overcast overhead" read against the rating above it (a high-cloud canvas scores well and
+is also overcast), and the word "overhead" is gone. The one weather line ("13°C feels 11°C · 9.2 mph SW · no rain")
+and the badges are unchanged, and the box is absent when it has none of the three. This week's cards still print the
+sky word for every sky. The earlier four-bar `MapSkyBlock` was removed with the one place card (2026-12-23). Not on map
+markers, at any scale.
+
+**The tide line carries no height** (owner, 2026-12-24): `TideWording.tideFitPhrase` serves
+`wants low water · mid tide, rising at 05:42`, or `high water, falling · HW 19:52 · 36m before sunset` when aligned.
+Heights are measured from mean sea level, so they went negative and read badly. `tideHeight` is still computed and
+stored on the slot but is not served. Briefings stored before the change keep the old sentence until the next build.
 
 **Map tab — the light theme** (Fell F4b, `docs/engineering/fell-restyle-plan.md`). The basemap follows the theme: Esri `World_Dark_Gray_*` in dark, `World_Light_Gray_Base` / `World_Light_Gray_Reference` in light, swapped with `setUrl` (no `key={theme}`, so no remount), explicit z-indexes (base 1, reference 2), the reference layer at 0.6 opacity in dark and 0.75 in light, and the tile filters read from `--basemap-filter` / `--basemap-ref-filter`. **The ink bloom (D6, revised after review):** dark has an additive ember bloom (`bloomComposite: 'lighter'`); additive light over a pale map clips to white and adds nothing, so light has no additive glow and gets a subtractive ink bloom instead: `paletteFor('light').bloom` is the 5-star ramp stop `[196, 62, 16]`, `bloomComposite: 'multiply'`, `bloomA: 255`, with the same 3-star gate, coverage, confidence and land-mask gating as the ember, so empty ground stays empty and a 3-star stays quiet. Light also carries `fieldAlpha: 255` (the live map only; the This week thumbnails paint at the geo host's fixed 206, 238 focused, in both themes: `GEO_FIELD_ALPHA`, `heatFieldDraw.js`) and `fieldOpacity: 1` (no 0.92 layer factor), which keep the 3-star core near 1.4:1 against Light Gray land (#EFEFEF) while the bloom carries the climb (full-confidence dense core, kernel output: about 8:1 at 5 stars, 3:1 at 4, 1.4:1 at 3; real renders at low confidence, blurred, on land: about 2.0:1 at 5 stars). `blitField` composites the bloom with `opts.bloomComposite || 'lighter'`; `heatFieldInkBloom.test.js` pins the numbers. Dark's options object is unchanged. **The night island:** while an aurora window is on screen (`isAuroraMode`) the map surface is dark even on a light page: `MapView` provides `MapSurfaceThemeContext` (`isAuroraMode ? 'dark' : theme`), read by the painters inside the map through `useMapSurfaceTheme()` (basemap, heat field, labels, viewlines, topic rings), and sets `data-map-surface="night"` on `.wf-map-tab`, which restores the dark tokens for `.leaflet-pane` descendants only; the toolbar, legend, panels and callout stay in the page theme. Ramp marks (filter dots, window rows, the label chip square) carry a rim in `--color-mark-rim` (dark: the old `edge` rim; light: tuned over Light Gray at zoom 7, 9 and 12).
 

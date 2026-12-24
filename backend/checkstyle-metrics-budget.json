@@ -261,9 +261,6 @@
     "ClassFanOutComplexity": 1,
     "FileLength": 1
   },
-  "com/gregochr/goldenhour/service/TideWording.java": {
-    "ParameterNumber": 1
-  },
   "com/gregochr/goldenhour/service/UserFavouritesService.java": {
     "FileLength": 1
   },
