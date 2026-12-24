@@ -1,17 +1,14 @@
 /**
- * The Map's dates and pastness: the UK civil date, which solar rows exist, whether the window on screen has gone, and
- * the nights the previews ask about. Called above the plan door's effects, which read them.
+ * The Map's dates and pastness: the UK civil date, the solar horizon, which solar rows exist, and whether the window on
+ * screen has gone. Called above the plan door's effects, which read them.
  */
 import { useMemo } from 'react';
 import { isEventTimePast } from '../utils/briefingDisplay.js';
-import { isNightOver, ukDateStr } from '../utils/mapDates.js';
-import { isPastSolarWindow, nightPreviewDates, solarHorizonDates, solarRowPredicate } from '../utils/mapEvents.js';
+import { ukDateStr } from '../utils/mapDates.js';
+import { isPastSolarWindow, solarHorizonDates, solarRowPredicate } from '../utils/mapEvents.js';
 
 /** The dates, as one object. */
-export function useMapDates({
-  heat, forecastDates, pastSolarWindows, eventType, date, nightDate, auroraNight, astroAvailableDates,
-  auroraAvailableDates,
-}) {
+export function useMapDates({ heat, forecastDates, pastSolarWindows, eventType, date }) {
   /**
    * This render's UK civil today — <b>one</b> clock reading, shared by the three things on this tab
    * that compare a date against "now": the horizon bound, the rating gate's predicate, and the EV
@@ -38,7 +35,8 @@ export function useMapDates({
    * `buildMapEvents` derives its D-13 filler rows from (briefing dates + forecast dates, UK-civil
    * today-forward), so intersecting against it caps the fan-out at the horizon's own size
    * (naturally ≤ about a week) with no new backend endpoint needed this phase. The two past-dated
-   * nights D-14 still offers are added on top (see the bounded memos below), which is at most one
+   * nights D-14 still offers are added on top (see the bounded memos in
+   * `useMapNightPreview`, `hooks/useMapNight.js`), which is at most one
    * more fetch per kind. A night beyond the horizon that is not over still gets a real EV row —
    * this bound has no effect on `buildMapEvents` itself, whose own clip is D-14's
    * (`utils/mapEvents.js`) — and, once actually SELECTED, still gets its own dedicated fetch
@@ -91,36 +89,8 @@ export function useMapDates({
       todayStr: mapTodayStr,
       isEventTimePast,
     });
-  /**
-   * The horizon above starts at today, so it cannot hold the two past-dated nights D-14 still
-   * offers as rows — the night in progress, and the night on screen once it has ended.
-   * `mapEvents.nightPreviewDates` adds them, by the list's own rule; its doc says why the rows need
-   * it.
-   *
-   * <p>⚠️ The on-screen night enters as a DERIVED key — its date only while it is over, else null —
-   * never as raw `nightDate`. The preview effects ({@code useNightPreviewRuns}) re-fetch their whole set whenever these memos
-   * return a new array, so a `nightDate` dependency would re-fan-out on every step between two nights
-   * that are not over. This one changes only when the ended night on screen does.
-   */
-  const endedNightOnScreen = isNightOver(nightDate, { todayStr: mapTodayStr, nightDate: auroraNight })
-    ? nightDate : null;
-  const endedAstroNight = eventType === 'ASTRO' ? endedNightOnScreen : null;
-  const endedAuroraNight = eventType === 'AURORA' ? endedNightOnScreen : null;
-  const boundedAstroAvailableDates = useMemo(() => nightPreviewDates('ASTRO', astroAvailableDates, {
-    horizonDates, todayStr: mapTodayStr, currentNightDate: auroraNight, endedNightOnScreen: endedAstroNight,
-  }), [astroAvailableDates, horizonDates, mapTodayStr, auroraNight, endedAstroNight]);
-  const boundedAuroraAvailableDates = useMemo(() => nightPreviewDates('AURORA', auroraAvailableDates, {
-    horizonDates, todayStr: mapTodayStr, currentNightDate: auroraNight, endedNightOnScreen: endedAuroraNight,
-  }), [auroraAvailableDates, horizonDates, mapTodayStr, auroraNight, endedAuroraNight]);
-  /**
-   * The nights the preview actually asks about - the bounded list. ONE value, read by the preview
-   * effects (`useNightPreviewRuns`) AND by `MapView`'s `pendingNightRowIds`, so "which nights is the preview responsible for" is
-   * answered once.
-   */
-  const astroPreviewDates = boundedAstroAvailableDates;
-  const auroraPreviewDates = boundedAuroraAvailableDates;
 
   return {
-    mapTodayStr, solarRowExists, activeWindowPast, astroPreviewDates, auroraPreviewDates,
+    mapTodayStr, horizonDates, solarRowExists, activeWindowPast,
   };
 }
