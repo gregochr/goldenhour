@@ -98,7 +98,8 @@ export default function useHomeLocation({
       // the same postcodes.io answer the settings read would give.
       const saved = { ...updated, homePlaceName: updated?.homePlaceName ?? lookupResult.placeName ?? null };
       setSettings(saved);
-      setLookupResult(null);
+      // Only the row that was saved goes: a lookup made while the save was out keeps its own.
+      setLookupResult((current) => (current === lookupResult ? null : current));
       // No stamp means the server holds no drive times for this home (a move discards them), whatever was
       // measured for this postcode before: forget it, so that Refresh is offered.
       if (!updated?.driveTimesCalculatedAt) setDriveTimesPostcode(null);

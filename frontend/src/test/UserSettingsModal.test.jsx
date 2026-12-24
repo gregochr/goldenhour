@@ -2805,3 +2805,42 @@ describe('UserSettingsModal — the home location', () => {
     expect(refreshButton()).toBeEnabled();
   });
 });
+
+describe('UserSettingsModal — a home save that lands leaves a newer lookup alone', () => {
+  const NEWER = {
+    postcode: 'EH1 1AA', placeName: 'Old Town', latitude: 55.95, longitude: -3.19,
+  };
+  const MOVED = {
+    ...PRO_SETTINGS, homePostcode: 'NE61 1AA', homeLatitude: 55.17, homeLongitude: -1.69, homePlaceName: null,
+  };
+
+  beforeEach(() => {
+    [getSettings, lookupPostcode, saveHome, refreshDriveTimes].forEach((fn) => fn.mockReset());
+    getSettings.mockResolvedValue(PRO_SETTINGS);
+    lookupPostcode.mockResolvedValueOnce(MORPETH).mockResolvedValueOnce(NEWER);
+  });
+
+  const type = (value) => fireEvent.change(screen.getByTestId('settings-postcode-input'), { target: { value } });
+  const lookUp = () => land(() => fireEvent.click(screen.getByTestId('settings-lookup-btn')));
+  const pressSave = () => land(() => fireEvent.click(screen.getByTestId('settings-save-home-btn')));
+
+  it('keeps the newer result and its Save, and leaves focus where the reader is', async () => {
+    const first = deferred();
+    saveHome.mockReturnValueOnce(first.promise).mockReturnValue(new Promise(() => {}));
+    renderModal();
+    await screen.findByTestId('settings-postcode-input');
+    type('NE61 1AA');
+    await lookUp();
+    await pressSave();
+    type('EH1 1AA');
+    await lookUp();
+    screen.getByTestId('settings-lookup-btn').focus();
+
+    await land(() => first.resolve(MOVED));
+
+    expect(screen.getByTestId('settings-lookup-result')).toHaveTextContent('Old Town');
+    expect(screen.getByTestId('settings-lookup-btn')).toHaveFocus();
+    await pressSave();
+    expect(saveHome.mock.lastCall.slice(0, 3)).toEqual(['EH1 1AA', NEWER.latitude, NEWER.longitude]);
+  });
+});
