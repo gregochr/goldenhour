@@ -836,24 +836,26 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
     expect(onSelect).toHaveBeenCalledWith('Bamburgh');
   });
 
-  it('adds a third, teal-inked line — "Tide lands on the light — <phrase>" — for a MATCH', async () => {
+  /** Mounts one Bamburgh spot with these tide fields, hovers its chip and returns the tip's tide line, or null. */
+  async function hoverTideLine(fields) {
     restoreMeasure = withMeasuredLabels(50, 14);
     currentMap = makeFullMap({ zoom: 13 });
     await mount({
       spots: [{
-        name: 'Bamburgh',
-        lat: 55.6,
-        lng: -1.7,
-        rid: 'North East',
-        rating: 5,
-        tideTier: 'match',
-        tideFitPhrase: 'high water, falling · HW 19:52 · 36m before sunset',
+        name: 'Bamburgh', lat: 55.6, lng: -1.7, rid: 'North East', ...fields,
       }],
     });
     await act(async () => { runFrames(); });
-    const chip = document.querySelector('[data-testid="map-label-chip"]');
-    fireEvent.pointerEnter(chip, MOUSE);
-    const tideLine = document.querySelector('[data-testid="map-label-tip-tide"]');
+    fireEvent.pointerEnter(document.querySelector('[data-testid="map-label-chip"]'), MOUSE);
+    return document.querySelector('[data-testid="map-label-tip-tide"]');
+  }
+
+  it('adds a third, teal-inked line — "Tide lands on the light — <phrase>" — for a MATCH', async () => {
+    const tideLine = await hoverTideLine({
+      rating: 5,
+      tideTier: 'match',
+      tideFitPhrase: 'high water, falling · HW 19:52 · 36m before sunset',
+    });
     expect(tideLine).not.toBeNull();
     expect(tideLine).toHaveTextContent(
       'Tide lands on the light — high water, falling · HW 19:52 · 36m before sunset',
@@ -865,23 +867,11 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
     // ⚠️ No `.wf-maplab-tip-t` here: the served `fitPhrase` already opens with its own "wants …"
     // clause, so this line takes the tooltip's base `.wf-maplab-tip-s` ink rather than the
     // match-only teal — see `index.css`'s own note on `.wf-maplab-tip-t`.
-    restoreMeasure = withMeasuredLabels(50, 14);
-    currentMap = makeFullMap({ zoom: 13 });
-    await mount({
-      spots: [{
-        name: 'Bamburgh',
-        lat: 55.6,
-        lng: -1.7,
-        rid: 'North East',
-        rating: 5,
-        tideTier: 'miss',
-        tideFitPhrase: 'wants low water · mid tide, rising at 05:42',
-      }],
+    const tideLine = await hoverTideLine({
+      rating: 5,
+      tideTier: 'miss',
+      tideFitPhrase: 'wants low water · mid tide, rising at 05:42',
     });
-    await act(async () => { runFrames(); });
-    const chip = document.querySelector('[data-testid="map-label-chip"]');
-    fireEvent.pointerEnter(chip, MOUSE);
-    const tideLine = document.querySelector('[data-testid="map-label-tip-tide"]');
     expect(tideLine).not.toBeNull();
     expect(tideLine).toHaveTextContent(
       'Wrong water, not wrong light — wants low water · mid tide, rising at 05:42',
@@ -890,23 +880,12 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
   });
 
   it('heads an UNASSESSED miss "Tide misses the light here" — no claim that the light was fine', async () => {
-    restoreMeasure = withMeasuredLabels(50, 14);
-    currentMap = makeFullMap({ zoom: 13 });
-    await mount({
-      spots: [{
-        name: 'Bamburgh',
-        lat: 55.6,
-        lng: -1.7,
-        rid: 'North East',
-        rating: null,
-        tideTier: 'miss',
-        tideAssessed: false,
-        tideFitPhrase: 'wants low water · mid tide, rising at 05:42',
-      }],
+    const tideLine = await hoverTideLine({
+      rating: null,
+      tideTier: 'miss',
+      tideAssessed: false,
+      tideFitPhrase: 'wants low water · mid tide, rising at 05:42',
     });
-    await act(async () => { runFrames(); });
-    fireEvent.pointerEnter(document.querySelector('[data-testid="map-label-chip"]'), MOUSE);
-    const tideLine = document.querySelector('[data-testid="map-label-tip-tide"]');
     expect(tideLine).toHaveTextContent(
       'Tide misses the light here — wants low water · mid tide, rising at 05:42',
     );
@@ -915,23 +894,12 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
 
   it('adds no tide line when there is no served tide fact at all, even with a phrase carried', async () => {
     // Defensive: the gate is `tideTier`, never mere phrase presence.
-    restoreMeasure = withMeasuredLabels(50, 14);
-    currentMap = makeFullMap({ zoom: 13 });
-    await mount({
-      spots: [{
-        name: 'Bamburgh',
-        lat: 55.6,
-        lng: -1.7,
-        rid: 'North East',
-        rating: 5,
-        tideTier: null,
-        tideFitPhrase: 'wants low water · mid tide, rising at 05:42',
-      }],
+    const tideLine = await hoverTideLine({
+      rating: 5,
+      tideTier: null,
+      tideFitPhrase: 'wants low water · mid tide, rising at 05:42',
     });
-    await act(async () => { runFrames(); });
-    const chip = document.querySelector('[data-testid="map-label-chip"]');
-    fireEvent.pointerEnter(chip, MOUSE);
-    expect(document.querySelector('[data-testid="map-label-tip-tide"]')).toBeNull();
+    expect(tideLine).toBeNull();
   });
 
   it('omits the drive segment from the tooltip when this location has no measured drive time', async () => {
