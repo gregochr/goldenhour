@@ -574,6 +574,20 @@ describe('WindowFirstShell — the compact phone masthead', () => {
       mapTab();
       expect(screen.getByTestId('masthead-set-postcode')).toHaveAttribute('data-unset', 'true');
     });
+
+    describe('the light popover at an away origin', () => {
+      it('keeps the light popover open for an origin that has a light where home has none', () => {
+        mockIsMobile = true;
+        renderShell({}, {
+          origin: { id: 3, ...LAKES }, setOrigin: vi.fn(),
+          awayLight: { ...LIGHT, label: 'Keswick', sunrise: '06:09', sunset: '19:50' },
+        });
+
+        fireEvent.click(screen.getByTestId('masthead-light-button'));
+
+        expect(screen.getByTestId('masthead-light-popover')).toBeInTheDocument();
+      });
+    });
   });
 
   describe('off the phone (desktop and tablet provably unchanged)', () => {
