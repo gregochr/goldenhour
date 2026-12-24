@@ -8,6 +8,7 @@ import config from '../../eslint.config.js';
 /**
  * `WindowFirstShell` keeps two named exceptions to the size limits, function length and complexity
  * (`shell-app-split-plan.md` §3.3). The suppressions file stores a count and enforces no size, so this holds the size.
+ * Each ceiling is held over the largest function in the file, so moving the body behind a wrapper does not escape it.
  *
  * <p>⚠️ These numbers may only go DOWN. When a change makes the function smaller, lower them to match.
  */
@@ -26,7 +27,7 @@ function measuring(rule) {
   return ['error', typeof option === 'object' ? { ...option, max: 0 } : 0];
 }
 
-/** What the three rules count for the function named `WindowFirstShell` in `source`. */
+/** The largest of what each rule counts among all functions in `source`, and whether the shell's is one of them. */
 function sizeOf(source) {
   const messages = new Linter().verify(source, {
     files: ['**/*.{js,jsx}'],
@@ -34,26 +35,41 @@ function sizeOf(source) {
     linterOptions: { noInlineConfig: true },
     rules: Object.fromEntries(Object.keys(CEILING).map((rule) => [rule, measuring(rule)])),
   }, { filename: 'WindowFirstShell.jsx' });
-  return Object.fromEntries(Object.entries(FOUND).map(([rule, pattern]) => {
-    const message = messages.find((m) => m.ruleId === rule && m.message.includes("Function 'WindowFirstShell'"));
-    return [rule, message ? Number(pattern.exec(message.message)[1]) : null];
+  const largest = Object.fromEntries(Object.entries(FOUND).map(([rule, pattern]) => {
+    const counts = messages.filter((m) => m.ruleId === rule).map((m) => Number(pattern.exec(m.message)[1]));
+    return [rule, counts.length ? Math.max(...counts) : null];
   }));
+  return { found: messages.some((m) => m.message.includes("Function 'WindowFirstShell'")), largest };
 }
 
 describe('the size of WindowFirstShell', () => {
-  const size = sizeOf(readFileSync(SHELL, 'utf8'));
+  const { found, largest } = sizeOf(readFileSync(SHELL, 'utf8'));
+
+  it('has a function named WindowFirstShell to hold', () => {
+    expect(found, 'no function named WindowFirstShell was found: point this test at it').toBe(true);
+  });
 
   it.each(Object.entries(CEILING))('has not grown: %s stays at %i or under', (rule, ceiling) => {
-    expect(size[rule], 'no function named WindowFirstShell was found: point this test at it').not.toBeNull();
     expect(
-      size[rule],
-      `WindowFirstShell grew (${rule}). Move the new code into the part or hook that owns it; do not raise the ceiling`,
+      largest[rule],
+      `A function in WindowFirstShell.jsx grew (${rule}). Move the new code into the part or hook that owns it; `
+        + 'do not raise the ceiling',
     ).toBeLessThanOrEqual(ceiling);
   });
 
-  it('finds nothing to measure in a file whose function has another name', () => {
-    expect(sizeOf('export default function Renamed() { return null; }')).toStrictEqual({
-      'max-lines-per-function': null, 'max-statements': null, complexity: null,
+  const BODY = '{ const a = 1; const b = 2; if (a) return b; return props; }';
+  const WRAPPER = 'export default function WindowFirstShell(props) { return <ShellBody {...props} />; }';
+
+  it.each([
+    ['a function declaration', `function ShellBody(props) ${BODY}`],
+    ['an arrow function', `const ShellBody = (props) => ${BODY};`],
+  ])('measures the body behind a wrapper, written as %s', (_name, body) => {
+    expect(sizeOf(`${body}\n${WRAPPER}`)).toStrictEqual({
+      found: true, largest: { 'max-lines-per-function': 1, 'max-statements': 4, complexity: 2 },
     });
+  });
+
+  it('does not find a function that has another name', () => {
+    expect(sizeOf('export default function Renamed() { return null; }').found).toBe(false);
   });
 });

@@ -40,12 +40,13 @@ export default function useShellLens() {
   const [lensSentinelRef, lensStuck] = useStuckSentinel();
   const [weekNode, setWeekNode] = useState(null);
   /**
-   * The arm's root, and the element that hosts `--wf-lens-reserve` and `--wf-lens-h`.
+   * The arm's root, and the element that hosts `--wf-lens-reserve` and `--wf-lens-h`. Ask, Find, the dock and the
+   * area sheet read this ref too.
    *
-   * <p>Both are written imperatively by {@code useLensReserve} rather than through the `style` prop
-   * below, and the two coexist because React updates a style object key by key: it never rewrites
-   * `cssText`, so a custom property it does not know about survives every re-render. The
-   * alternative — measuring into state and rendering it — puts a `setState` inside a
+   * <p>Both are written imperatively by {@code useLensReserve} rather than rendered in a `style` on the root
+   * (`WindowFirstShell.jsx`, `ref={shellRef}`). A `style` added there would not wipe them: React updates a style
+   * object key by key and never rewrites `cssText`, so a custom property it does not know about survives every
+   * re-render. The alternative — measuring into state and rendering it — puts a `setState` inside a
    * `ResizeObserver` callback for properties that affect no layout of their own.
    */
   const shellRef = useRef(null);

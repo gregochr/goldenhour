@@ -19,8 +19,8 @@ export default function shellLayersUp({
    * layer is not on top declines the key, so Escape takes exactly one layer per press (plan-matrix §6 M2.5).
    *
    * <p>⚠️ <b>The stack is TWO deep, never the bundle README's three.</b> Search over a sheet is refused: every route
-   * into search is refused while this flag stands (plan-matrix §4 A22), so a sheet and search are alternatives, and each
-   * {@code escapeEnabled} prop below is written for whichever one is up. (The window popup this order was written
+   * into search is refused while this flag stands (plan-matrix §4 A22), so a sheet and search are alternatives, and the
+   * {@code escapeEnabled} that `components/shell/ShellSpotList.jsx` passes the spot list is written for whichever one is up. (The window popup this order was written
    * around was deleted in glance-to-map-plan.md G2b, and the location sheet in one-place-card-plan.md §6.)
    */
   const stackedOverLayer = sheetCard != null || areaSheet != null;
