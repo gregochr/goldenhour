@@ -223,8 +223,8 @@ export default function HealthIndicator({
 
   const isDot = trigger === 'dot';
   const version = releaseVersion(appVersion);
-  // The pill already carries the version; the dot has no words, so its panel does.
-  const panelVersion = isDot ? version : null;
+  // The panel always states the version: the pill sheds its words to a bare dot in a narrow masthead row (index.css,
+  // `wf-masttools`), and the phone's dot never had any, so the panel (and the pill's title) is where it stays reachable.
 
   return (
     <>
@@ -254,11 +254,13 @@ export default function HealthIndicator({
         type="button"
         // Type and radius come from the scale (`text-meta`, `rounded-ctl`), the same names the rest of
         // the masthead's controls use; only the status tone is dynamic and stays inline.
-        className="flex items-center gap-2 tabular-nums text-meta rounded-ctl px-2.5 py-[5px] border cursor-pointer transition-colors"
+        className="wf-mast-pill flex items-center gap-2 tabular-nums text-meta rounded-ctl px-2.5 py-[5px] border cursor-pointer transition-colors"
         style={{
           backgroundColor: tone.fill, borderColor: tone.border, color: tone.ink,
         }}
         data-testid="health-indicator"
+        data-status={label}
+        title={version ? `${label} ${version}` : label}
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
         aria-controls="health-panel"
@@ -267,12 +269,12 @@ export default function HealthIndicator({
         <span
           // 6px, not 8px: the dot is a fraction of its own label, and an 8px disc beside 11px
           // type reads as a bullet the reader keeps trying to parse.
-          className="w-1.5 h-1.5 rounded-full flex-shrink-0"
+          className="wf-mast-pill-disc w-1.5 h-1.5 rounded-full flex-shrink-0"
           style={{ backgroundColor: tone.dot }}
         />
-        <span className="flex-shrink-0">{label}</span>
+        <span className="wf-mast-pill-word flex-shrink-0">{label}</span>
         {version && (
-          <span className="opacity-70 flex-shrink-0">
+          <span className="wf-mast-pill-word opacity-70 flex-shrink-0">
             {version}
           </span>
         )}
@@ -304,11 +306,11 @@ export default function HealthIndicator({
             )}
           </div>
 
-          {/* Version (dot panel only) and backend start time */}
-          {(panelVersion || startedAtStr) && (
+          {/* Version and backend start time */}
+          {(version || startedAtStr) && (
             <div className={`px-3 py-2 border-b ${panelEdge}`}>
-              {panelVersion && (
-                <div className={quietInk} data-testid="health-version">Version {panelVersion}</div>
+              {version && (
+                <div className={quietInk} data-testid="health-version">Version {version}</div>
               )}
               {startedAtStr && (
                 <div className={quietInk} data-testid="health-started-at">Backend started {startedAtStr}</div>
