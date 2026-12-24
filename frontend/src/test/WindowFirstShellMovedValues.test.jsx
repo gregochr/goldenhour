@@ -9,6 +9,7 @@ import { renderAskShell } from './askShellHarness.jsx';
 import { resetViewport } from './askViewport.js';
 import { openMapView, pressMenuRow } from './shellMapDoor.js';
 import { useMapScreen } from '../context/MapScreenContext.jsx';
+import useDockColumn from '../hooks/useDockColumn.js';
 import useDockEdge from '../hooks/useDockEdge.js';
 import useShellBackLayers from '../hooks/useShellBackLayers.js';
 import { getAskSettings, getReady } from '../api/askApi.js';
@@ -16,12 +17,14 @@ import { readyResponse, settings } from './askFixtures.js';
 
 /** Things the shell must keep doing that only its own call sites show. Pinned before F7c moves them. */
 const openGuide = vi.hoisted(() => vi.fn());
+const guideState = vi.hoisted(() => ({}));
 vi.mock('../context/GuideContext.jsx', async (original) => {
   const actual = await original();
   const Real = actual.useGuide;
-  return { ...actual, useGuide: () => ({ ...Real(), openGuide }) };
+  return { ...actual, useGuide: () => ({ ...Real(), openGuide, ...guideState }) };
 });
 vi.mock('../hooks/useDockEdge.js', () => ({ default: vi.fn(() => 0) }));
+vi.mock('../hooks/useDockColumn.js', async (original) => ({ default: vi.fn((await original()).default) }));
 vi.mock('../hooks/useShellBackLayers.js', () => ({ default: vi.fn() }));
 vi.mock('../api/almanacApi.js', () => ({
   ALMANAC_DAYS: 90,
@@ -48,6 +51,8 @@ const latestRoute = () => vi.mocked(useShellBackLayers).mock.lastCall[0].mapRout
 beforeEach(() => {
   vi.mocked(useDockEdge).mockClear();
   openGuide.mockClear();
+  delete guideState.open;
+  delete guideState.presentation;
   getReady.mockResolvedValue(readyResponse());
   getAskSettings.mockResolvedValue(settings());
 });
@@ -86,5 +91,19 @@ describe('what the shell does with the map view\'s values', () => {
 
     expect(openGuide).toHaveBeenCalledTimes(1);
     expect(openGuide.mock.calls[0][2].returnFocus()).toBe(screen.getByTestId('masthead-menu-button'));
+  });
+
+  it('gives a docked guide no column on the render Operations arrives, before the provider closes it', async () => {
+    Object.assign(guideState, { open: true, presentation: 'docked' });
+    const { rerenderShell } = renderAskShell({ width: 1280, props: { operationsPane: <div>ops</div> } });
+    await act(async () => {});
+    expect(vi.mocked(useDockColumn).mock.lastCall[0].guideDockShown).toBe(true);
+    vi.mocked(useDockColumn).mockClear();
+
+    await act(async () => { rerenderShell({ operationsOpen: true }); });
+
+    const shown = vi.mocked(useDockColumn).mock.calls.map(([input]) => input.guideDockShown);
+    expect(shown.length).toBeGreaterThan(0);
+    expect(shown).not.toContain(true);
   });
 });

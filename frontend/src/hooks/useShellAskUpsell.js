@@ -13,6 +13,12 @@ import { askEntryKindFor, isAskUpsellOpen } from '../utils/askEntry.js';
  * @param {boolean} input.modalOpenOverLayer a modal layer of the shell is up
  * @param {boolean} [input.settingsOpen]
  * @param {boolean} [input.contentDisabled]
+ * @param {?string} input.askUpsellFor the entry the upsell was asked from, or null
+ * @param {function(?string): void} input.setAskUpsellFor
+ * @param {{current: ?Element}} input.shellRef the shell root
+ * @param {{current: ?Element}} input.askUpsellRootRef the popover's root
+ * @param {{current: ?Element}} input.askTriggerRef the control it hangs from
+ * @param {function} input.screenFocusNode where focus goes when that control has left
  * @returns {{askDialogOpen: boolean, askBlocked: boolean, askKeyRefused: boolean, askEntryKind: ?string,
  *   askUpsellOpen: boolean}}
  */
