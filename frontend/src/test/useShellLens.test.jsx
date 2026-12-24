@@ -91,3 +91,13 @@ describe('useShellLens', () => {
     expect(result.current.lensStuck).toBe(false);
   });
 });
+
+describe('useShellLens: the shell root', () => {
+  it('hands out one empty ref, kept across renders', () => {
+    const { result, rerender } = renderHook(() => useShellLens());
+    const { shellRef } = result.current;
+    rerender();
+    expect(result.current.shellRef).toBe(shellRef);
+    expect(shellRef).toStrictEqual({ current: null });
+  });
+});

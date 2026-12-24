@@ -21,28 +21,34 @@ const mount = (given) => renderHook((props) => useShellAreaSheetReturn(props), {
 describe('useShellAreaSheetReturn', () => {
   it('returns to Find for a sheet a Find pick opened', () => {
     const shellRef = shell();
-    const { result } = mount({ areaSheet: {}, areaFromFindRef: { current: true }, shellRef });
+    const { result } = mount({ areaSheet: {}, shellRef });
+    result.current.areaFromFindRef.current = true;
 
-    expect(result.current()).toBe(shellRef.current.firstChild);
+    expect(result.current.areaSheetFallback()).toBe(shellRef.current.firstChild);
   });
 
   it.each([
     ['the sheet was not from Find', false, true],
     ['there is no Find button', true, false],
   ])('leaves the restore alone when %s', (_name, fromFind, find) => {
-    const { result } = mount({ areaSheet: {}, areaFromFindRef: { current: fromFind }, shellRef: shell({ find }) });
+    const { result } = mount({ areaSheet: {}, shellRef: shell({ find }) });
+    result.current.areaFromFindRef.current = fromFind;
 
-    expect(result.current()).toBeNull();
+    expect(result.current.areaSheetFallback()).toBeNull();
   });
 
-  it('spends the flag once the sheet has gone, not before', () => {
-    const areaFromFindRef = { current: true };
+  it('spends the flag once the sheet has gone, not before, and keeps the two refs across renders', () => {
     const shellRef = shell();
-    const { rerender } = mount({ areaSheet: {}, areaFromFindRef, shellRef });
+    const { result, rerender } = mount({ areaSheet: {}, shellRef });
+    const { areaFromFindRef, areaOpenerRef } = result.current;
+    areaFromFindRef.current = true;
+    rerender({ areaSheet: { id: 2 }, shellRef });
     expect(areaFromFindRef.current).toBe(true);
 
-    rerender({ areaSheet: null, areaFromFindRef, shellRef });
+    rerender({ areaSheet: null, shellRef });
 
     expect(areaFromFindRef.current).toBe(false);
+    expect(result.current.areaFromFindRef).toBe(areaFromFindRef);
+    expect(result.current.areaOpenerRef).toBe(areaOpenerRef);
   });
 });

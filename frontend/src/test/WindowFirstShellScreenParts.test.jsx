@@ -23,7 +23,7 @@ vi.mock('../components/WindowFirstHeatStrip.jsx', () => ({
 vi.mock('../components/YourPlacesRow.jsx', () => ({
   default: (props) => { seen.places = props; return <button type="button" data-testid="area-chip">North</button>; },
 }));
-vi.mock('../components/shell/ShellAreaSheet.jsx', () => ({
+vi.mock('../components/AreaSheet.jsx', () => ({
   default: (props) => { seen.area = props; return <div data-testid="area-stub" />; },
 }));
 vi.mock('../components/shell/shellChunks.js', async (original) => ({
@@ -83,7 +83,7 @@ describe('This week', () => {
     expect(seen.strip.forecastDates).toStrictEqual([TODAY]);
     cleanup();
 
-    await renderShell({ forecastDates: [TODAY], onShowOnMap: undefined });
+    await renderShell({ forecastDates: [TODAY] });
     expect(seen.strip.forecastDates).toStrictEqual([]);
   });
 
@@ -118,7 +118,6 @@ describe('Your places', () => {
   it.each([
     ['a map tab and a pane', DOORS, true],
     ['a pane and no map tab', { mapPane: PANE }, false],
-    ['a map tab and no pane', { onOpenMapTab: vi.fn() }, false],
   ])('makes its chips doors with %s: %#', async (_, props, door) => {
     await renderShell(props);
 
@@ -132,13 +131,16 @@ describe('Your places', () => {
     await act(async () => { seen.places.onOpenArea({ id: 1, name: 'North' }, screen.getByTestId('area-chip')); });
 
     expect(warm).toHaveBeenCalledTimes(1);
-    expect(seen.area.areaSheet).toStrictEqual({ id: 1, name: 'North' });
+    await screen.findByTestId('area-stub');
+    expect(seen.area.area).toStrictEqual({ id: 1, name: 'North' });
   });
 
   it('gets focus back on the chip after a place opened from its area', async () => {
     await renderShell();
     const chip = screen.getByTestId('area-chip');
     await act(async () => { seen.places.onOpenArea({ id: 1, name: 'North' }, chip); });
+
+    await screen.findByTestId('area-stub');
 
     await act(async () => { seen.area.onOpenSpot({ id: WHITBY, name: 'Whitby', lat: 54.49, lng: -0.61 }); });
     await act(async () => {
