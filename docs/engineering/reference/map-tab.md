@@ -192,7 +192,7 @@ below), not the 266px card anchored to the marker. `MapView` mounts one or the o
   and toggles kept (the header steppers still reset them on a sunrise/sunset change). Focus stays on the control pressed,
   `useRowFocusRescue` falls back to the close button, a polite line says "Fri sunrise, 3 stars". The amber dot is the
   highest-rated upcoming solar window (earliest on a tie, only when more than one is rated). The other cells read
-  `MapView.getRowRating` (the same `ratingForLocation` the headline uses).
+  `getRowRating` in `hooks/useMapRatings.js` (the same `ratingForLocation` the headline uses).
 - **The blocks.** The verdict line (`PlaceVerdict`: pill, word, `sunrise Thu 08:30 · medium confidence`; confidence only
   for a rated upcoming solar window with a served tier), warnings and notes, the breakdown (`placeCard.starBreakdown`,
   Pro only, prints only when the printed star equals the slot's own `claudeRating` and is one star from its `skyRating`

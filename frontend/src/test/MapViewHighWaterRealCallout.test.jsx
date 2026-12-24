@@ -63,7 +63,7 @@ vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
 vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
 
 import MapView from '../components/MapView.jsx';
-import { windowKey } from '../utils/windowKeys.js';
+import { windowKey, windowTail } from '../utils/windowKeys.js';
 import { buildPastSolarWindows } from '../utils/mapEvents.js';
 import { FRIDAY_HW } from './bigSeasFixtures.js';
 
@@ -202,6 +202,19 @@ describe('MapView with the real place panel on the High-water row', () => {
     );
     expect(screen.queryByTestId('outcome-rating-block')).toBeNull();
     expect(screen.queryByTestId('map-callout-reason')).toBeNull();
+  });
+});
+
+describe('MapView with the real place panel on the sunset window', () => {
+  it('prints the eclipse line the index holds for that place', async () => {
+    const sight = {
+      moonAltAtMax: 7, moonAzCardinal: 'WSW', moonset: `${FRI}T06:16:00`, moonrise: null,
+      setsInShadow: true, risesInShadow: false,
+    };
+    const eclipseIndex = { byId: new Map([[`${SPOT.id}|${windowTail(FRI, 'SUNSET')}`, sight]]), byName: new Map() };
+    await act(async () => { render(<Pane eclipseIndex={eclipseIndex} />); });
+    await act(async () => { fireEvent.click(screen.getByTestId('probe-chip')); });
+    expect(screen.getByTestId('eclipse-spot-line')).toHaveTextContent('moon 7° up WSW at max');
   });
 });
 

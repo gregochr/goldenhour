@@ -179,11 +179,9 @@ function useRatingAccessors({
    * night kind has to add its own arm here and in the accessor above, or it inherits that flag —
    * the defect this exists to stop.
    */
-  const ratingKnown = eventType === 'ASTRO'
-    ? astroAnswer?.night === nightDate
-    : eventType === 'AURORA'
-      ? storedAuroraAnswer?.night === nightDate
-      : scoresKnown;
+  let ratingKnown = scoresKnown;
+  if (eventType === 'ASTRO') ratingKnown = astroAnswer?.night === nightDate;
+  else if (eventType === 'AURORA') ratingKnown = storedAuroraAnswer?.night === nightDate;
 
   /**
    * Whether the night on screen's own request has FAILED on this visit and is being asked again,

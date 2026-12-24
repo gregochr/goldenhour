@@ -170,6 +170,19 @@ describe('a past window is a row of the window control', () => {
     expect(screen.queryByTestId('wf-win-past')).not.toBeInTheDocument();
   });
 
+  it('hides a wildlife place on a rowless window when only the forecast dates name the other rows', async () => {
+    const days = { [TODAY]: { sunset: sunset(TODAY) } };
+    await renderMap({
+      locations: makeLocations(days).map((l) => ({ ...l, locationType: ['WILDLIFE'] })),
+      heat: { ...heat, windows: [] },
+      pastSolarWindows: [],
+      date: YESTERDAY,
+      forecastDates: [TODAY],
+      autoEventType: 'SUNSET',
+    });
+    expect(labelSpotsSeen.last).toEqual([]);
+  });
+
   it('draws Past on today\'s elapsed, unserved sunrise — and not on tonight\'s served sunset', async () => {
     await renderMap({
       locations: makeLocations({
