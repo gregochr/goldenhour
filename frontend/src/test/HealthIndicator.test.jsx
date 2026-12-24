@@ -405,3 +405,25 @@ describe('HealthIndicator — status palette', () => {
     expect(screen.getByText('PENDING').style.color).toBe('var(--color-ink-2)');
   });
 });
+
+describe('HealthIndicator, the pill a narrow masthead row shrinks to its dot', () => {
+  it.each([
+    ['UP', 'UP'],
+    ['DOWN', 'DOWN'],
+    ['DEGRADED', 'DEGRADED'],
+  ])('carries the %s status as data, its words marked for hiding, its name unchanged', (status, label) => {
+    render(<HealthIndicator status={status} degraded={[]} checkedAt={new Date('2026-03-01T12:30:45')} appVersion="v2.45.10" />);
+    const pill = screen.getByTestId('health-indicator');
+    expect(pill).toHaveClass('wf-mast-pill');
+    expect(pill).toHaveAttribute('data-status', label);
+    expect(pill).toHaveAttribute('title', `${label} v2.45.10`);
+    expect(pill).toHaveAccessibleName(`System status: ${label}`);
+    expect(screen.getByText(label)).toHaveClass('wf-mast-pill-word');
+    expect(screen.getByText('v2.45.10')).toHaveClass('wf-mast-pill-word');
+  });
+
+  it('titles the pill with the status alone on a build with no release version', () => {
+    render(<HealthIndicator status="UP" degraded={[]} checkedAt={new Date('2026-03-01T12:30:45')} appVersion="dev" />);
+    expect(screen.getByTestId('health-indicator')).toHaveAttribute('title', 'UP');
+  });
+});

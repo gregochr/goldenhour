@@ -1383,8 +1383,9 @@
 .wf-findfield:hover { border-color: var(--color-ink-3); }
 .wf-findfield-q { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* Ask keeps its labelled field wherever a desktop row has room (1024px up): Find, which has a minimum of its own, gives
-   way first. Below 1024 Ask is always the folded button: a visible "Ask" word (and, for a Lite reader, no pill: the pill is
-   hidden there and the name stays the prompt), in the 92px wrapper below. */
+   way first, and where the tools cluster cannot hold both (a docked column) Ask folds (`wf-masttools`, far below).
+   Below 1024 Ask is always the folded button: a visible "Ask" word (and, for a Lite reader, no pill: the pill is hidden
+   there and the name stays the prompt), in the 92px wrapper below. */
 .wf-mast-wide .wf-mast-askwrap { flex: 0 1 260px; max-width: 340px; }
 @media (min-width: 1024px) {
   .wf-mast-wide .wf-mast-askwrap { min-width: 260px; }
@@ -13083,7 +13084,8 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
 /* The field's room is a CONTAINER, not the window (the replacement for the old tab row's collapse): the wrapper takes
    whatever the brand, the health pill and the ☰ button leave, and the Ask dock narrows the masthead without narrowing
    the viewport. 340px steps down to 260px, then to a folded "Ask" button (Fell F5i: at least 34px wide, the word "Ask" drawn, the Lite pill hidden); the label is CLIPPED, never `display: none`, so
-   the prompt stays in the accessible name. Empty (the map view draws its own field) it takes no room. */
+   the prompt stays in the accessible name. Empty (the map view draws its own field) it takes no room. From 1024px the
+   room is also capped by `wf-masttools` (below), which folds Ask when the cluster cannot hold the 260px field. */
 .wf-mast-askwrap {
   flex: 1 1 0;
   min-width: 0;
@@ -13113,6 +13115,136 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
     border: 0;
+  }
+}
+
+/* ── The wide masthead row fits its ROOM, not the window (1024px up) ──
+   A docked Ask or guide column narrows the row to 568-984px while the viewport stays 1024px or wider, and what did not
+   fit in `.wf-mast-tools` (flex-end) spilled LEFT over today's light and the wordmark. So the tools cluster is its own
+   size container: its width (T) is exactly what the brand and the strip leave, whatever the strip says. These rules come
+   after the `wf-mast` queries above, which they rely on, and are all inside this media query, so 640-1023px and the
+   phone are untouched.
+
+   Widths needed (Find min 96, Ask 260, gaps 8, menu 30; measured pill with a version: UP 103, DOWN 124, DEGRADED 147):
+   557 for a DEGRADED pill's words beside Ask. The thresholds sit 7px UNDER that on purpose: an undocked row at T = 554
+   (home strip) spills 3px into the 12px gap today, and must not change. So the admin pill sheds its words (leaving the
+   coloured dot, its name on the button) at T <= 549 (DOWN 526, UP 505: less by the pill width saved), and 268px less
+   (the Ask field and its gap) when no Ask is drawn (an empty wrapper). Ask then folds to its "Ask" button at T <= 437
+   for an admin (with the 28px dot pill, needs 438) and T <= 396 for everyone else (needs 402, same slack). Find's key cap
+   goes under 260 so its words keep the room. */
+@media (min-width: 1024px) {
+  .wf-mast-tools { container: wf-masttools / inline-size; }
+  /* A dot-form pill is still a 24px target (WCAG 2.5.8). `flex: none` because the explicit `min-width` would otherwise
+     let an over-full row squeeze the pill's words, which its own content width never allowed. */
+  .wf-mast-pill { flex: none; min-width: 24px; min-height: 24px; justify-content: center; }
+  @container wf-masttools (max-width: 281px) {
+    .wf-mast-pill:not([data-status='UP']):not([data-status='DOWN']) .wf-mast-pill-word {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+  }
+  @container wf-masttools (max-width: 549px) {
+    .wf-mast-tools:has(.wf-mast-askwrap:not(:empty)) .wf-mast-pill:not([data-status='UP']):not([data-status='DOWN']) .wf-mast-pill-word {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+  }
+  @container wf-masttools (max-width: 258px) {
+    .wf-mast-pill[data-status='DOWN'] .wf-mast-pill-word {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+  }
+  @container wf-masttools (max-width: 526px) {
+    .wf-mast-tools:has(.wf-mast-askwrap:not(:empty)) .wf-mast-pill[data-status='DOWN'] .wf-mast-pill-word {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+  }
+  @container wf-masttools (max-width: 237px) {
+    .wf-mast-pill[data-status='UP'] .wf-mast-pill-word {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+  }
+  @container wf-masttools (max-width: 505px) {
+    .wf-mast-tools:has(.wf-mast-askwrap:not(:empty)) .wf-mast-pill[data-status='UP'] .wf-mast-pill-word {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+  }
+  @container wf-masttools (max-width: 396px) {
+    .wf-mast-wide .wf-mast-askwrap { flex: 0 0 48px; min-width: 0; }
+  }
+  @container wf-masttools (max-width: 437px) {
+    .wf-mast-tools:has(.wf-mast-pill) .wf-mast-askwrap { flex: 0 0 48px; min-width: 0; }
+  }
+  @container wf-masttools (max-width: 259px) {
+    .wf-findfield kbd { display: none; }
+  }
+  /* An away place's name (up to 240px) beside Sunrise and Sunset words is wider than a docked row has: from 760px (under
+     that the 759px rule above already sheds them and caps the name at 64px) the words go and the name is capped at 160px. */
+  @container wf-mastrow (min-width: 760px) and (max-width: 919px) {
+    .wf-today:has(.wf-today-place) .wf-today-word {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    .wf-today .wf-today-place { max-width: 160px; }
+  }
+  /* The narrowest docked rows (the guide at 1024px leaves 568px). */
+  @container wf-mastrow (max-width: 619px) {
+    .wf-today { margin-left: 0; gap: 10px; }
+    .wf-today .wf-today-place { max-width: 52px; }
+    .wf-findfield { min-width: 64px; }
   }
 }
 .wf-askf {
