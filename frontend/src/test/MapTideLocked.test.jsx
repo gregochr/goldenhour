@@ -790,6 +790,14 @@ describe('Map tide upsell — the popover (§6.1)', () => {
     expect(screen.queryByTestId('wf-filters-panel')).toBeNull();
   });
 
+  it('PRO: the Tide strip closes from its own header toggle', async () => {
+    mockRole = 'ADMIN';
+    await renderUpsell({ tideLocked: false });
+    await click(row());
+    await click(screen.getByTestId('wf-tide-strip-toggle'));
+    expect(row()).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('PRO: an open Tide strip does not come back after the window crossed to the phone width', async () => {
     mockRole = 'ADMIN';
     const full = { hotTopics: TIDE_TOPICS, forecastDates: [TODAY], tideLocked: false };
