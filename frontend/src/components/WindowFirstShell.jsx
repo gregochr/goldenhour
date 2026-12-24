@@ -2,12 +2,6 @@ import React, { useRef } from 'react';
 import OperationsScreen from './OperationsScreen.jsx';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import ShellAskBar, { ShellAskBarUpsell } from './shell/ShellAskBar.jsx';
-import ShellAskDocks from './shell/ShellAskDocks.jsx';
-import ShellAskSheet from './shell/ShellAskSheet.jsx';
-import ShellAreaSheet from './shell/ShellAreaSheet.jsx';
-import ShellFind from './shell/ShellFind.jsx';
-import ShellSpotList from './shell/ShellSpotList.jsx';
-import ShellLensBar from './shell/ShellLensBar.jsx';
 import { SHELL_DEFAULTS } from '../utils/shellTables.js';
 import withDefaults from '../utils/withDefaults.js';
 import { useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
@@ -33,6 +27,10 @@ import useShellPopoverReleases from '../hooks/useProtoPopovers.js';
 import ProtoMasthead from './shell/ProtoMasthead.jsx';
 import ProtoScreenPane from './shell/ProtoScreenPane.jsx';
 import ProtoMapView from './shell/ProtoMapView.jsx';
+
+const shellClass = (dockedRow, entry) => `wf-shell w-full${dockedRow ? ' wf-shell--docked' : ''}${entry === 'bar' ? ' wf-ask-bar-on' : ''}`;
+
+import { ProtoSpotList, ProtoFind, ProtoAreaSheet, ProtoLensBar, ProtoDocks, ProtoAskSheet } from './shell/ProtoDialogs.jsx';
 
 const WRAP_MAX_WIDTH = '1080px';
 
@@ -182,7 +180,8 @@ export default function WindowFirstShell(props) {
   const screen = useShellScreen(p);
   const further = useShellFurtherAhead(brief, layers.closeShellLayers);
   const shellRef = useRef(null);
-  const { lensSentinelRef, lensStuck, weekNode, setWeekNode } = useShellLens();
+  const lens = useShellLens();
+  const { weekNode, setWeekNode } = lens;
   const doors = useShellDoors({ p, brief, derived, screen, layers, menuBtnRef });
   const sheets = useShellSheets({ p, brief, layers, screen, doors, favouritesState: further.favouritesState });
   const ask = useShellAsk({ p, brief, layers, screen, sheets, host, doors, shellRef, menuBtnRef });
@@ -204,7 +203,7 @@ export default function WindowFirstShell(props) {
   const age = formatRelativeAge(brief.briefing?.generatedAt);
   const all = {
     p, brief, derived, layers, screen, sheets, host, doors, find, ask, further, isMobile, lightShown, menuBtnRef,
-    age, dimmed, pendingSlow, setWeekNode,
+    age, dimmed, pendingSlow, setWeekNode, lens, lensPast, conflict, applyConflictAction, areaFind,
   };
   const { dockedRow } = ask;
   return (
@@ -220,7 +219,7 @@ export default function WindowFirstShell(props) {
       //
       // ⚠️ With the Ask dock open (F2) the root is a ROW — `[column][dock]`, centred as a pair — and
       // `wf-shell--docked` says so in the stylesheet. The map view is `position: fixed` and so takes no part in it.
-      className={`wf-shell w-full${dockedRow ? ' wf-shell--docked' : ''}${ask.askEntry === 'bar' ? ' wf-ask-bar-on' : ''}`}
+      className={shellClass(dockedRow, ask.askEntry)}
     >
       {/* THE SHELL COLUMN: the masthead and the screen's column, and nothing else. It exists so the Ask dock (this
           wrapper's next sibling in the shell root) can sit BESIDE both at once, so the masthead and the screen narrow
@@ -265,19 +264,7 @@ export default function WindowFirstShell(props) {
         style={{ maxWidth: WRAP_MAX_WIDTH }}
       >
 
-      <ShellLensBar
-        operationsShown={screen.operationsShown}
-        reachLens={brief.reachLens}
-        ratingLens={brief.ratingLens}
-        sentinelRef={lensSentinelRef}
-        stuck={lensStuck}
-        past={lensPast}
-        origin={brief.origin}
-        conflict={conflict}
-        onVerdictAction={applyConflictAction}
-        popover={layers.lensPopover}
-        onPopoverChange={layers.setLensPopover}
-      />
+      <ProtoLensBar {...all} />
 
       <ProtoScreenPane {...all} />
 
@@ -302,18 +289,7 @@ export default function WindowFirstShell(props) {
         <ProtoMapView {...all} />
       )}
 
-      <ShellAskDocks
-        askDockShown={ask.askDockShown}
-        guideDockShown={ask.guideDockShown}
-        askSurface={host.askSurface}
-        askDialogOpen={ask.askDialogOpen}
-        mapOpen={screen.mapOpen}
-        askDockInputRef={host.askDockInputRef}
-        closeAskDock={ask.closeAskDock}
-        screenFocusNode={screen.screenFocusNode}
-        dockQuiet={ask.dockQuiet}
-        askContent={ask.askContent}
-      />
+      <ProtoDocks {...all} />
 
       {/* Ask PhotoCast. The phone's bar is `position: fixed` and sits BELOW every `Modal` (z-50) and the sheet's
           scrim. Drawn only where `askEntry` says (plan §2.6). Both conditions stay HERE: the bar and its upsell leave the
@@ -323,51 +299,26 @@ export default function WindowFirstShell(props) {
       )}
       {ask.askUpsellOpen && ask.askEntryKind === 'bar' && <ShellAskBarUpsell askDoor={ask.askDoor} />}
 
-      <ShellAskSheet
-        askEntry={ask.askEntry}
-        askSheetShown={ask.askSheetShown}
-        askSheetLoaded={ask.askSheetLoaded}
-        closeAskSheet={ask.closeAskSheet}
-        askRestoreFallback={ask.askRestoreFallback}
-        askContent={ask.askContent}
-      />
+      <ProtoAskSheet {...all} />
 
       {/* The Map's spot list (glance-to-map-plan.md G1). Keyed on the window, so opening a different card's list mounts
           a fresh one rather than carrying the previous window's widening across. Both axes start from the Map's own
           tier and floor and are local from there on, so neither carries across: the sheet reads no storage at all. */}
       {sheets.sheetCard && (
-        <ShellSpotList
-          sheetCard={sheets.sheetCard} sheetCardShown={sheets.sheetCardShown} sheetScope={layers.sheetScope} isMobile={isMobile}
-          reachLens={brief.reachLens} typesByName={sheets.typesByName} searchSeed={layers.searchSeed} guideModal={host.guide.guideModal}
-          openSheetLayer={layers.openSheetLayer}
-        />
+        <ProtoSpotList {...all} />
       )}
 
       {/* Lazy, and mounted only while open — it is a dialog, so it is on no first-paint path.
           Keyed on the seed so opening it from the beyond line always mounts a fresh box with that
           region typed in, rather than reusing one that has already been edited. */}
       {layers.searchSeed != null && (
-        <ShellFind
-          searchSeed={layers.searchSeed} setSearchSeed={layers.setSearchSeed} guideModal={host.guide.guideModal} mapOpen={screen.mapOpen}
-          placesPickable={screen.mapOpen || (Boolean(p.onOpenMapTab) && p.mapPane != null)}
-          mapFindWindows={find.mapFindWindows} heatStripCards={brief.heatStripCards} regions={brief.regions} heatSpots={brief.heatSpots}
-          origin={brief.origin} effectiveReachById={brief.effectiveReachById} detailScoreIndex={sheets.detailScoreIndex}
-          planScopeNames={derived.planScopeNames} areaFind={areaFind} pickFindRegion={find.pickFindRegion}
-          pickFindWindow={find.pickFindWindow} pickFindLocation={find.pickFindLocation} pickFindArea={find.pickFindArea}
-        />
+        <ProtoFind {...all} />
       )}
 
       {/* The area sheet (F2). A spot row closes it and opens the map on that place. Focus goes back to the Find
           button or the chip it came through. */}
       {layers.areaSheet && (
-        <ShellAreaSheet
-          areaSheet={layers.areaSheet} setAreaSheet={layers.setAreaSheet} guideModal={host.guide.guideModal}
-          areaSheetFallback={ask.areaSheetFallback} heatSpots={brief.heatSpots} heatStripCards={brief.heatStripCards}
-          detailScoreIndex={sheets.detailScoreIndex} effectiveReachById={brief.effectiveReachById}
-          allowedLocationIds={brief.allowedLocationIds}
-          onOpenSpot={p.onOpenMapTab && p.mapPane != null ? find.openAreaSpot : null}
-          onShowOnMap={p.onOpenMapTab ? find.showAreaOnMap : null}
-        />
+        <ProtoAreaSheet {...all} />
       )}
     </div>
     </AskPlaceSlotContext.Provider>
