@@ -14,6 +14,7 @@ import {
 import {
   act, render, screen, fireEvent, within,
 } from '@testing-library/react';
+import { getAstroConditions } from '../api/astroApi.js';
 
 vi.mock('leaflet', () => {
   const icon = () => ({});
@@ -296,6 +297,61 @@ describe('MapView, shaped — what the field is handed', () => {
     await screen.findByTestId('map-heat-layer');
 
     expect(heatLayerProps.last.outside).toBeNull();
+  });
+});
+
+describe('MapView, shaped — an astro night', () => {
+  afterEach(() => { getAstroConditions.mockResolvedValue([]); });
+
+  /** The night's rows as the shaper leaves them: a place outside the picks is marked, and carries no star. */
+  async function renderAstroNight() {
+    getAstroConditions.mockResolvedValue(SPOTS.filter((spot) => spot.id !== 2).map((spot) => (
+      GATED_IDS.includes(spot.id) ? { locationName: spot.name, gated: true } : { locationName: spot.name, stars: 4 }
+    )));
+    await renderMap({ heat: shapedHeat(), autoEventType: 'ASTRO' });
+    await screen.findByTestId('map-heat-layer');
+  }
+
+  it('hands the layer the places the night marked outside the picks', async () => {
+    await renderAstroNight();
+    expect(heatLayerProps.last.outside.map((p) => p.id).sort()).toEqual(GATED_IDS);
+  });
+
+  it('makes no claim about a place the night has no row for', async () => {
+    await renderAstroNight();
+    expect(heatLayerProps.last.allowed.map((p) => p.id)).toEqual([1]);
+    expect(heatLayerProps.last.outside.map((p) => p.id)).not.toContain(2);
+  });
+});
+
+describe('MapView, shaped — the veil is narrowed as the colour is', () => {
+  const ids = (places) => places.map((p) => p.id).sort();
+  const plainNames = () => makeLocations().map((l) => ({ ...l, name: l.name.replace(/-\d+$/, '') }));
+
+  async function renderDarkSky() {
+    await renderMap({ heat: shapedHeat() });
+    await screen.findByTestId('map-heat-layer');
+    await act(async () => { fireEvent.click(screen.getByTestId('wf-filters-chip')); });
+    await act(async () => { fireEvent.click(screen.getByTestId('dark-sky-filter-toggle')); });
+  }
+
+  it('veils only the dark-sky places outside the picks under that filter', async () => {
+    await renderDarkSky();
+    expect([ids(heatLayerProps.last.outside), ids(heatLayerProps.last.allowed)]).toEqual([[3], [1]]);
+  });
+
+  it('veils only the place a door named', async () => {
+    await renderMap({
+      heat: shapedHeat(),
+      locations: plainNames(),
+      planHandoff: {
+        source: 'plan', nonce: 1, date: TODAY, eventType: 'SUNSET', region: null, minRating: null, limitMinutes: null,
+        locationName: null, focusNames: ['Wastwater'],
+      },
+    });
+    await screen.findByTestId('map-heat-layer');
+
+    expect([ids(heatLayerProps.last.outside), ids(heatLayerProps.last.allowed)]).toEqual([[3], []]);
   });
 });
 
