@@ -162,6 +162,13 @@ describe('a real live alert, no solar forecast and no stored run', () => {
     expect(rows[0]).toHaveTextContent('5★');
   });
 
+  it('marks the pill\'s Aurora chip with the alert\'s level', async () => {
+    await mount();
+    const pill = await screen.findByTestId('wf-win-pill');
+    expect(within(pill).getByText('Aurora').closest('[data-aurora-level]'))
+      .toHaveAttribute('data-aurora-level', 'strong');
+  });
+
   it('draws the live place on the map (the field and the chips work on the live row)', async () => {
     // A roster join, so the field is offered and the label layer (the drawn places) is mounted.
     const spots = [{ name: LOC, lat: 55.0, lng: -1.7, rid: 'North East' }];
