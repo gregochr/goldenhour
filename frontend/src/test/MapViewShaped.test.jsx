@@ -84,6 +84,7 @@ vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null 
 
 
 import MapView from '../components/MapView.jsx';
+import { getAstroConditions } from '../api/astroApi.js';
 import { buildRegionVerdictIndex, buildShapedLeadIndex } from '../utils/mapVerdict.js';
 
 const TODAY = '2026-01-15';
@@ -296,6 +297,31 @@ describe('MapView, shaped — what the field is handed', () => {
     await screen.findByTestId('map-heat-layer');
 
     expect(heatLayerProps.last.outside).toBeNull();
+  });
+});
+
+describe('MapView, shaped — an astro night', () => {
+  afterEach(() => { getAstroConditions.mockResolvedValue([]); });
+
+  /** The night's rows as the shaper leaves them: a place outside the picks is marked, and carries no star. */
+  async function renderAstroNight() {
+    const locations = makeLocations();
+    getAstroConditions.mockResolvedValue(locations.filter((l) => l.id !== 2).map((l) => (
+      GATED_IDS.includes(l.id) ? { locationName: l.name, gated: true } : { locationName: l.name, stars: 4 }
+    )));
+    await renderMap({ heat: shapedHeat(), locations, eventType: 'ASTRO' });
+    await screen.findByTestId('map-heat-layer');
+  }
+
+  it('hands the layer the places the night marked outside the picks', async () => {
+    await renderAstroNight();
+    expect(heatLayerProps.last.outside.map((p) => p.id).sort()).toEqual(GATED_IDS);
+  });
+
+  it('makes no claim about a place the night has no row for', async () => {
+    await renderAstroNight();
+    expect(heatLayerProps.last.allowed.map((p) => p.id)).toContain(2);
+    expect(heatLayerProps.last.points.map((p) => p.id)).toEqual([1]);
   });
 });
 
