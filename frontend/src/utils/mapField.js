@@ -131,7 +131,7 @@ const spotPoint = (spot, score) => ({
  * The astro field's own points — map-tab-v2-plan.md §3 P6. Astro carries no served window key
  * (it is not one of the briefing's rendered solar windows), so there is no pre-built entry in
  * `heat.pointsByKey` to read; this builds the equivalent shape directly off `astroScores`
- * (already fetched for `nightDate` above) joined against the catalogue's own lat/lng.
+ * (already fetched for the night on screen) joined against the catalogue's own lat/lng.
  *
  * <p>⚠️ <b>Filtered to scored locations BEFORE the field ever sees them.</b> P1's review
  * established that a kernel `score` callback returning `null`/`undefined` for an unrated spot
@@ -220,8 +220,8 @@ export function unlensedPointsFor({
 /**
  * The "not rated yet" places the field hatches around (thin-sample plan F4) — SOLAR windows only,
  * past ones included, never an astro or aurora night, and none while the window has no rating at
- * all (`windowUnscored`, declared below, is the existing predicate; its inputs are repeated here
- * because the hooks must precede it).
+ * all (`windowUnscoredFor` is the existing predicate; the same evidence is asked here, because this
+ * hatch is made before it).
  *
  * <p>⚠️ <b>Narrowed exactly as the colour is.</b> The field is deliberately not narrowed by the
  * rating floor, subject chips, drive or scope (see `heatSpotPool`), so neither is the hatch; the

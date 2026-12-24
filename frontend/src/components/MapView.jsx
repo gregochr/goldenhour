@@ -72,7 +72,7 @@ import { ANY_TIER_ID, reachIsMeasured, tierById } from '../utils/reachLens.js';
 import { heatSpotKey } from '../utils/heatSpots.js';
 import { listUnavailableReason } from '../utils/mapListReason.js';
 import {
-  isGatedIn, 
+  isGatedIn,
 } from '../utils/pickScope.js';
 import { buildThinCounts } from '../utils/mapThinSample.js';
 import { withScopedSolarTimes, withSelectedPlaceTimes, tooltipEventLabel } from '../utils/mapScopedTime.js';
@@ -1888,7 +1888,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   /**
    * `visibleLocations`, additionally narrowed to the scope pool — the ONE place scope is allowed
    * to narrow anything, and it is a REPORTING narrowing, not a marker one: the pins on the map stay
-   * deliberately scope-independent (see `heatSpotPool` above — "the segment moves the camera; it
+   * deliberately scope-independent (see `heatSpotPoolFor` in `utils/mapField.js` — "the segment moves the camera; it
    * does not decide which forecasts exist"). Joined by the same id-first/name-fallback key
    * `heatPoints` already uses, since heat spots and `locations` are two different shapes
    * describing the same catalogue. Feeds the Map tab's `FiltersPopover` footer and counts footer

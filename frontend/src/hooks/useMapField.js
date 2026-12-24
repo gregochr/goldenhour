@@ -15,20 +15,6 @@ function useFieldWindow({
   heat, heatOffered, date, eventType, activeWindowPast, darkSkyFilter, focusLensNames,
   isAstroMode, isAuroraMode, astroScores,
 }) {
-  /**
-   * The window the field paints — the map's OWN date and event, never a third time control.
-   *
-   * <p>The tab already has two ways to say when: the date strip above it and the event chips in
-   * the filter drawer. A selector with its own state would make three, and the two that disagreed
-   * would put the field on one evening and the markers on another with the same star beside them.
-   * So the toolbar's selector sets the map's date and event; it does not hold a window of its own.
-   *
-   * <p>Null when the map is on a date the briefing does not cover. `GET /api/forecast` reaches
-   * further than the briefing's rendered windows (today to T+3), so this is an ordinary state and not an error: the
-   * field is absent, the markers are not, and the selector shows nothing selected. The exception is
-   * a PAST window with forecast rows (outcome-rating-plan.md §2 #3): the pane lists it with
-   * {@code past: true} and a point set of its own, and it paints as a served one does.
-   */
   const heatWindow = useMemo(
     () => heatWindowFor({ heatOffered, heat, date, eventType, activeWindowPast }),
     [heatOffered, heat, date, eventType, activeWindowPast],
@@ -168,13 +154,6 @@ export function useMapField({
    * aurora is its twin with a different score source and its own ramp ({@code auroraHeatPoints}).
    */
   const heatOffered = Boolean(heat?.enabled);
-  /**
-   * The colour key's words and gradient, one definition for the three places it is drawn (desktop
-   * toolbar, the phone peek sheet's Layers legend, and the legacy toolbar branch). An aurora night
-   * is painted in the aurora ramp and is a RATING, not a verdict, so its ends are 1★ and 5★ (the
-   * solar "Poor"/"Worth it" are verdict words); the gradient is read at render, never memoised,
-   * because the ramp is the one `scoreRamp` draws from.
-   */
   const colourKey = colourKeyFor(isAuroraMode, ramp);
   /**
    * The Legend panel's own handover fraction (map-tab-v2-plan.md §3 P10) — `MapHeatLayer.fadeAt`

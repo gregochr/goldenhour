@@ -324,6 +324,37 @@ describe('MapView, shaped — an astro night', () => {
   });
 });
 
+describe('MapView, shaped — the veil is narrowed as the colour is', () => {
+  const ids = (places) => places.map((p) => p.id).sort();
+  const plainNames = () => makeLocations().map((l) => ({ ...l, name: l.name.replace(/-\d+$/, '') }));
+
+  async function renderDarkSky() {
+    await renderMap({ heat: shapedHeat() });
+    await screen.findByTestId('map-heat-layer');
+    await act(async () => { fireEvent.click(screen.getByTestId('wf-filters-chip')); });
+    await act(async () => { fireEvent.click(screen.getByTestId('dark-sky-filter-toggle')); });
+  }
+
+  it('veils only the dark-sky places outside the picks under that filter', async () => {
+    await renderDarkSky();
+    expect([ids(heatLayerProps.last.outside), ids(heatLayerProps.last.allowed)]).toEqual([[3], [1]]);
+  });
+
+  it('veils only the place a door named', async () => {
+    await renderMap({
+      heat: shapedHeat(),
+      locations: plainNames(),
+      planHandoff: {
+        source: 'plan', nonce: 1, date: TODAY, eventType: 'SUNSET', region: null, minRating: null, limitMinutes: null,
+        locationName: null, focusNames: ['Wastwater'],
+      },
+    });
+    await screen.findByTestId('map-heat-layer');
+
+    expect([ids(heatLayerProps.last.outside), ids(heatLayerProps.last.allowed)]).toEqual([[3], []]);
+  });
+});
+
 describe('MapView, shaped — the places stay on the map as grey dots', () => {
   it('keeps every gated place in the named pool even under the default star floor, marked gated', async () => {
     await renderMap({ heat: shapedHeat() });

@@ -108,11 +108,13 @@ describe('outsideGroundFor', () => {
   });
 
   it('splits only the dark-sky pool while there is one', () => {
-    expect(namesOf(ask({ heatSpotPool: [BRIGHT] }).outside)).toEqual([]);
+    const got = ask({ heatSpotPool: [BRIGHT] });
+    expect([namesOf(got.outside), namesOf(got.allowed)]).toEqual([[], ['Bright']]);
   });
 
   it('splits only the places a door named', () => {
-    expect(namesOf(ask({ focusLensNames: new Set(['Bright']) }).outside)).toEqual([]);
+    const got = ask({ focusLensNames: new Set(['Bright']) });
+    expect([namesOf(got.outside), namesOf(got.allowed)]).toEqual([[], ['Bright']]);
   });
 
   it('is null without states', () => {
