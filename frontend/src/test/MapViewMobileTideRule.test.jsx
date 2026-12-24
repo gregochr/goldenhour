@@ -357,6 +357,19 @@ describe('MapView (phone) — the pulse (map-mobile-sheet-plan.md §3 M5 task 3)
     expect(screen.getByTestId('wf-map-peek-btn-tide').className).toContain('wf-map-peek-btn-pulse');
   });
 
+  it('a pulse still playing is there again after the window crossed to desktop width and back', async () => {
+    const result = await renderMap({ mapTideMode: 'auto' });
+    await reportBounds(AWAY_BOUNDS);
+    await rerenderMap(result, { mapTideMode: 'auto' });
+    await reportBounds(IN_VIEW_BOUNDS);
+    await rerenderMap(result, { mapTideMode: 'auto' });
+    mockIsMobile = false;
+    await rerenderMap(result, { mapTideMode: 'auto' });
+    mockIsMobile = true;
+    await rerenderMap(result, { mapTideMode: 'auto' });
+    expect(screen.getByTestId('wf-map-peek-btn-tide').className).toContain('wf-map-peek-btn-pulse');
+  });
+
   // ⚠️ "Clears the pulse class on `animationend`" is NOT proven by a live DOM event anywhere in
   // this diff. importing the real `MapView.jsx` module pulls in code that leaves this jsdom
   // environment unable to deliver a real `animationend` event through React's synthetic system for

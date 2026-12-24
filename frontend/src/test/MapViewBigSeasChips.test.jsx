@@ -252,6 +252,11 @@ describe('MapView — the big-seas chips', () => {
     expect(labelProps.last.bigSeasChips).toHaveLength(0);
   });
 
+  it('hands none while the big-seas day is still ahead of the window on screen', async () => {
+    await renderMap({}, { stay: true });
+    expect(labelProps.last.bigSeasChips).toHaveLength(0);
+  });
+
   it('hands none from zoom 13 up', async () => {
     mockZoom = 13;
     await renderMap();

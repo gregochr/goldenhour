@@ -154,3 +154,57 @@ describe('the Tide button after a scope switch that refits the map', () => {
     expect(screen.getByTestId('map-tide-button')).toBeInTheDocument();
   });
 });
+
+/** The same pane, as an element a test can render again with a door. */
+const pane = (props = {}) => (
+  <MapView
+    locations={[location(NEAR), location(FAR)]}
+    date={TODAY}
+    forecastDates={[TODAY]}
+    autoEventType="SUNSET"
+    heat={heat()}
+    tideAlignmentIndex={alignment}
+    {...props}
+  />
+);
+const press = (node) => act(async () => { fireEvent.click(node); });
+
+describe('the Tide button after a Plan door frames pins', () => {
+  // The pin fit hands Leaflet a bounds object, which the mocked `leaflet` keeps as `{ points }`.
+  const fitBox = movingMap.fitBounds;
+  beforeEach(() => { movingMap.fitBounds = (bounds) => fitBox(bounds.points ?? bounds); });
+  afterEach(() => { movingMap.fitBounds = fitBox; });
+
+  it('appears as the door fit brings in a place the door before it had left out', async () => {
+    let view;
+    const door = (nonce, extra) => ({
+      source: 'plan', eventType: 'SUNSET', date: TODAY, region: null, nonce, ...extra,
+    });
+    await act(async () => { view = render(pane()); });
+    // A door naming the inland place alone, then the whole catalogue, then a pan back inland: no coast anywhere.
+    await act(async () => { view.rerender(pane({ planHandoff: door(1, { focusNames: [NEAR.name] }) })); });
+    await press(screen.getByTestId('wf-filters-chip'));
+    await press(screen.getByTestId('wf-filters-scope-all'));
+    await act(async () => { movingMap.fitBounds(AREA_BOX); });
+    expect(screen.queryByTestId('map-tide-button')).toBeNull();
+
+    // The next door lifts that lens and fits its pins in one commit.
+    const focusPoints = [[FAR.lat - 0.1, FAR.lng - 0.1], [FAR.lat + 0.1, FAR.lng + 0.1]];
+    await act(async () => { view.rerender(pane({ planHandoff: door(2, { focusPoints }) })); });
+
+    expect(screen.getByTestId('map-tide-button')).toBeInTheDocument();
+  });
+});
+
+describe('the viewport tracker across renders', () => {
+  it('keeps the one subscription it mounted with', async () => {
+    await act(async () => { render(pane()); });
+    const tracker = () => [...subscribers].filter((h) => h.moveend && h.zoomend);
+    const mounted = tracker();
+    expect(mounted).toHaveLength(1);
+
+    await press(screen.getByTestId('wf-filters-chip'));
+
+    expect(tracker()[0]).toBe(mounted[0]);
+  });
+});
