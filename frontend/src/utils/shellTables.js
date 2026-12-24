@@ -84,3 +84,6 @@ export const SHELL_DEFAULTS = Object.freeze({
   onDismissPlacesHint: null,
   onSettlePlacesHint: null,
 });
+
+/** The camera a window door asks of the map: frame the reader's home and the window's best place together. */
+export const HOME_AND_PLACE = 'home-and-place';
