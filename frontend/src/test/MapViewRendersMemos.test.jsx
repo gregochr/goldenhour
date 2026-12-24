@@ -18,6 +18,8 @@ import { act, render, screen } from '@testing-library/react';
 import { buildRegionVerdictIndex } from '../utils/mapVerdict.js';
 import { setRewind } from '../utils/rewind.js';
 import { tideIndexOf } from './tideFactsFixture.js';
+import { getAstroAvailableDates, getAstroConditions } from '../api/astroApi.js';
+import { getAuroraForecastAvailableDates } from '../api/auroraApi.js';
 
 vi.mock('leaflet', () => {
   const icon = () => ({});
@@ -121,8 +123,6 @@ vi.mock('../components/MapHeatLayer.jsx', () => ({ default: () => <div /> }));
 vi.mock('../components/BottomSheet.jsx', () => ({ default: () => null }));
 
 import MapView from '../components/MapView.jsx';
-import { getAstroAvailableDates, getAstroConditions } from '../api/astroApi.js';
-import { getAuroraForecastAvailableDates } from '../api/auroraApi.js';
 
 const TODAY = '2026-01-15';
 
