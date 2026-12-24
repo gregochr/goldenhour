@@ -50,7 +50,7 @@ describe('useShellBackLayers', () => {
     const mapRoute = { date: '2026-10-05', eventType: 'SUNSET' };
 
     const [, , loaded] = layersOf(inputs({ mapOpen: true, mapRoute, mapView: { loadTime: true } }));
-    const [, , pressed] = layersOf(inputs({ mapOpen: true, mapRoute, mapView: { loadTime: 1 } }));
+    const [, , pressed] = layersOf(inputs({ mapOpen: true, mapRoute, mapView: { loadTime: false } }));
 
     expect(loaded).toMatchObject({ open: true, url: '#map/2026-10-05/sunset', activationGated: true });
     expect(pressed.activationGated).toBe(false);

@@ -8,50 +8,27 @@ import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import {
-  act, cleanup, fireEvent, screen, waitFor,
+  act, cleanup, screen, waitFor,
 } from '@testing-library/react';
 import { resetViewport } from './askViewport.js';
 import { matrixCtx, OPERATIONS_PANE, renderAskShell } from './askShellHarness.jsx';
-import { openMapView } from './shellMapDoor.js';
 import { NOW, readyResponse } from './askFixtures.js';
 import { installBackBrowser, uninstallBackBrowser } from './backTestKit.js';
-import { useMapList } from '../context/MapListContext.jsx';
-import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
+import {
+  openArea, openFind, openList, Probe, seen,
+} from './shellLayerHarness.jsx';
 
-const seen = vi.hoisted(() => ({ find: null }));
-const AREA = vi.hoisted(() => ({ id: 8, name: 'North', locationIds: [42] }));
-
-vi.mock('../api/almanacApi.js', () => ({
-  getAlmanac: vi.fn(() => Promise.resolve({
-    builtFor: '2026-10-05', bands: null, counts: null, conditions: [], entries: [],
-  })),
-  ALMANAC_DAYS: 90,
-}));
-vi.mock('../api/askApi.js', async (importOriginal) => ({
-  ...(await importOriginal()), getReady: vi.fn(), ask: vi.fn(), getAskSettings: vi.fn(),
-}));
-vi.mock('../components/WindowSpotSheet.jsx', () => ({ default: () => <div role="dialog" data-testid="list-stub" /> }));
-vi.mock('../components/PlanSearch.jsx', () => ({
-  default: (props) => { seen.find = props; return <div role="dialog" data-testid="find-stub" />; },
-}));
-vi.mock('../components/AreaSheet.jsx', () => ({ default: () => <div role="dialog" data-testid="area-stub" /> }));
-vi.mock('../hooks/useAreaFind.js', async (importOriginal) => ({
-  ...await importOriginal(), default: () => ({ directory: [AREA], outlook: new Map() }),
-}));
+vi.mock('../api/almanacApi.js', async () => (await import('./shellLayerHarness.jsx')).almanacMock());
+vi.mock('../api/askApi.js', async (importOriginal) => (await import('./shellLayerHarness.jsx')).askApiMock(importOriginal));
+vi.mock('../components/WindowSpotSheet.jsx', async () => (await import('./shellLayerHarness.jsx')).spotSheetMock());
+vi.mock('../components/PlanSearch.jsx', async () => (await import('./shellLayerHarness.jsx')).planSearchMock());
+vi.mock('../components/AreaSheet.jsx', async () => (await import('./shellLayerHarness.jsx')).areaSheetMock());
+vi.mock('../hooks/useAreaFind.js', async (importOriginal) => (
+  (await import('./shellLayerHarness.jsx')).areaFindMock(importOriginal)));
 import { getReady } from '../api/askApi.js';
-
-function Probe() {
-  const door = useMapList();
-  const card = briefingContext.useWindowFirstBriefing().windowCards[0];
-  const request = {
-    key: card.key, spotKeys: new Set(['#1']), floorId: 'any', tierId: '45', warnIds: new Set(), onPick: vi.fn(),
-  };
-  return <button type="button" data-testid="probe-open" onClick={() => door.openList(request)}>open</button>;
-}
 
 let b;
 
-const press = (node) => act(async () => { fireEvent.click(node); });
 const settle = () => act(async () => {
   for (let i = 0; i < 2; i += 1) {
     await new Promise((resolve) => { setTimeout(resolve, 5); });
@@ -66,16 +43,6 @@ const back = async () => {
 const draw = (props = {}) => renderAskShell({
   width: 1280, ctx: matrixCtx(), props: { mapPane: <Probe />, operationsPane: OPERATIONS_PANE, ...props },
 });
-
-const openFind = () => press(screen.getByTestId('window-first-search'));
-const openArea = async () => {
-  await openFind();
-  await act(async () => { seen.find.onPickArea(AREA); seen.find.onClose(); });
-};
-const openList = async () => {
-  openMapView();
-  await press(screen.getByTestId('probe-open'));
-};
 
 const find = () => screen.queryByTestId('find-stub');
 const area = () => screen.queryByTestId('area-stub');

@@ -2,6 +2,7 @@ import {
   describe, it, expect, vi,
 } from 'vitest';
 import { renderHook } from '@testing-library/react';
+import { useLayoutEffect } from 'react';
 import useShellCloseRegistration from '../hooks/useShellCloseRegistration.js';
 
 const inputs = (over = {}) => ({
@@ -46,6 +47,20 @@ describe('useShellCloseRegistration — Operations closing', () => {
     expect(focus).toHaveBeenCalledWith({ preventScroll: true });
   });
 
+  it('has moved focus by the time a later layout effect runs: it lands in the commit that shows the screen', () => {
+    const { focus } = { focus: vi.fn() };
+    const given = inputs({ menuBtnRef: { current: { focus } } });
+    const seenAtLayout = [];
+    const { rerender } = renderHook((props) => {
+      useShellCloseRegistration(props);
+      useLayoutEffect(() => { seenAtLayout.push(focus.mock.calls.length); });
+    }, { initialProps: { ...given, operationsShown: true } });
+
+    rerender(given);
+
+    expect(seenAtLayout).toStrictEqual([0, 1]);
+  });
+
   it('falls back to the screen heading when the button is gone', () => {
     const heading = { focus: vi.fn() };
     const { rerender, initial } = mount(inputs({ menuBtnRef: { current: null }, screenHeadingNode: () => heading }));
@@ -70,6 +85,16 @@ describe('useShellCloseRegistration — the closer handed to App', () => {
     expect(initial.closeShellLayers).not.toHaveBeenCalled();
     unmount();
     expect(initial.registerCloseDialogs).toHaveBeenLastCalledWith(null);
+  });
+
+  it('moves to a new register, telling the old one there is no closer', () => {
+    const { rerender, initial } = mount();
+    const next = vi.fn();
+
+    rerender({ ...initial, registerCloseDialogs: next });
+
+    expect(initial.registerCloseDialogs).toHaveBeenLastCalledWith(null);
+    expect(next).toHaveBeenCalledWith(expect.any(Function));
   });
 
   it('does without a register', () => {
