@@ -1241,11 +1241,11 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * `buildMapEvents` derives its D-13 filler rows from (briefing dates + forecast dates, UK-civil
    * today-forward), so intersecting against it caps the fan-out at the horizon's own size
    * (naturally ≤ about a week) with no new backend endpoint needed this phase. The two past-dated
-   * nights D-14 still offers are added on top (see the bounded memos below), which is at most one
+   * nights D-14 still offers are added on top (see the bounded memos in `useMapNightPreview`, `hooks/useMapNight.js`), which is at most one
    * more fetch per kind. A night beyond the horizon that is not over still gets a real EV row —
    * this bound has no effect on `buildMapEvents` itself, whose own clip is D-14's
    * (`utils/mapEvents.js`) — and, once actually SELECTED, still gets its own dedicated fetch
-   * regardless of range through the `nightDate`-keyed single-night effects above; only the PREVIEW
+   * regardless of range through the `nightDate`-keyed single-night effects (`useNightAnswers`); only the PREVIEW
    * fetch is capped, so such a row reads "—" in the list.
    */
   const horizonDates = useMemo(() => solarHorizonDates({
@@ -2166,7 +2166,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * ASTRO and AURORA — so this figure cannot disagree with the star a reader is looking at.
    *
    * <p>⚠️ Declared HERE, beside {@code scopedVisibleLocations}, and not beside the
-   * {@code scopeBasePool} it is rendered with: that one is a plain {@code const} below the
+   * scope pool it is rendered with: {@code buildScopeCounts} builds that below the
    * {@code if (!date || locations.length === 0)} early return, and a {@code useMemo} there is a
    * conditional hook. Putting it there first cost a lint error and a "rendered fewer hooks"
    * failure — the trap the comment above this block already names.
@@ -2377,7 +2377,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     if (role !== 'LITE_USER') return null;
     const { nights, currentNightEndsAt } = auroraNightsServed;
     const ended = !isStillCurrent(currentNightEndsAt, appNow());
-    const soonest = nights.find((night) => !ended || night >= mapTodayStr);
+    const soonest = nights.find((served) => !ended || served >= mapTodayStr);
     if (!soonest) return null;
     return { label: auroraUpsellLabel(nightLabel(soonest, mapTodayStr)) };
   })();
@@ -3113,8 +3113,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     const forwardable = isForwardableRow(row, { todayStr: mapTodayStr, currentNightDate: auroraNight });
     // A NIGHT is astro or aurora. The daylight High-water row is dated like a solar window: it must be
     // forwardable, and it is not told to `App` as a night (`isNightKind`, never `!== SOLAR`).
-    const night = isNightKind(row.kind);
-    if (!night && !forwardable) return false;
+    const isNight = isNightKind(row.kind);
+    if (!isNight && !forwardable) return false;
     // A window followed on purpose, from ANY route (Ask, or the door's own night-follow), supersedes
     // a door night still waiting for its row: the row arriving later must not yank the map back.
     if (planHandoff) appliedPlanNightNonce.current = planHandoff.nonce;
@@ -3129,7 +3129,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       // which is every pick of the night in progress before nautical dawn, when `currentNightDate` is
       // YESTERDAY (`docs/engineering/ask-night-plan.md` §2.1). The third `onSelectDate` site to need it.
       // A past row is forwardable now (`isForwardableRow`) and `App` refuses its date without the flag.
-      onSelectDate?.(row.date, { isNight: night, ...(row.past === true ? { isPast: true } : {}) });
+      onSelectDate?.(row.date, { isNight, ...(row.past === true ? { isPast: true } : {}) });
     } else {
       // A night `App` would refuse (beyond the forecast's own dates, or the one on screen once it has
       // ended) is kept local, exactly as `selectEvRow` keeps it, so the fetches and the viewline gate land on it.

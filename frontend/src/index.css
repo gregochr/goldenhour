@@ -14458,24 +14458,43 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
   background: var(--color-surface);
 }
 .wf-map-screen-titleblock { display: flex; flex-direction: column; flex: 1 1 140px; min-width: 0; }
+/* From tablet up the title block asks for room for its longest title (203px) and for the verdict beside "medium
+   confidence", so the window control or the tools wrap under it rather than squeeze it. Wrapping then turns on the
+   width and the tools, never on the window on screen. 210 and not more: the common laptop widths keep one row beside
+   the origin chip, at the cost of a shorter Best just above the wrap. */
+@media (min-width: 640px) {
+  .wf-map-screen-titleblock { flex-basis: 210px; }
+}
 .wf-map-screen-title {
   margin: 0;
   font-size: var(--fs-title);
   font-weight: 600;
   line-height: 1.15;
   color: var(--color-ink);
-  overflow-wrap: anywhere;
+  /* One line in every window, so the header keeps one height as the reader steps; the ellipsis is the last resort. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .wf-map-screen-title:focus { outline: none; }
+/* Always exactly one line, drawn even with no facts, so nothing under the header moves between windows. The verdict
+   and the confidence never shrink; the Best fact gives way (its reach part first, then the name with an ellipsis). */
 .wf-map-screen-facts {
   margin: 2px 0 0;
   display: flex;
-  flex-wrap: wrap;
-  gap: 2px 10px;
+  gap: 0 10px;
+  min-height: 1.5em;
+  overflow: hidden;
   font-size: var(--fs-meta);
+  line-height: 1.5;
+  white-space: nowrap;
   color: var(--color-ink-2);
 }
-.wf-map-screen-facts:empty { display: none; }
+.wf-map-screen-facts > span { flex: none; }
+.wf-map-screen-facts > .wf-map-screen-best { flex: 0 1 auto; min-width: 0; }
+.wf-map-screen-best-line { display: flex; }
+.wf-map-screen-best-head { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wf-map-screen-best-within { flex: none; white-space: pre; }
 /* "no clear pick": the Best fact when the guard withheld a name, in the muted ink. */
 .wf-map-screen-best-withheld { color: var(--color-ink-3); }
 .wf-map-screen-window { flex: 0 1 504px; min-width: 0; }

@@ -60,9 +60,12 @@ describe('useMapNight', () => {
   });
 
   it('shows a Lite reader the upsell for a shown alert until it is dismissed', async () => {
-    aurora.liteAlert = ALERT;
+    // The alert answers for last night (no end served), so the chip's night is the alert's, not today.
+    aurora.liteAlert = { ...ALERT, currentNightDate: '2026-10-21' };
     const result = await draw(useMapNight, { ...args, role: 'LITE_USER' });
-    expect(result.current).toMatchObject({ showViewlineUpsell: true, auroraAvailable: false });
+    expect(result.current).toMatchObject({
+      showViewlineUpsell: true, auroraAvailable: false, auroraAlertLevel: 'MODERATE', auroraAlertNight: '2026-10-21',
+    });
     act(() => { result.current.setViewlineUpsellDismissed(true); });
     expect(result.current.showViewlineUpsell).toBe(false);
   });
@@ -125,6 +128,41 @@ describe('useMapLiveNight', () => {
     });
     expect(result.current.liveNightOffered).toBe(false);
     expect(result.current.auroraNightRows.get(TODAY)).toEqual([rows.Bamburgh]);
+  });
+
+  const tonightStored = {
+    auroraStatus: ALERT, auroraAvailableDates: [TODAY, '2026-10-23'],
+  };
+  const rowsOf = { Bamburgh: { locationName: 'Bamburgh', stars: 3 } };
+
+  it('leaves tonight’s row alone while the selected answer is another night’s', async () => {
+    const result = await draw(useMapLiveNight, {
+      night: night({ ...tonightStored, storedAuroraAnswer: { night: '2026-10-23', byName: rowsOf } }),
+      role: 'PRO_USER',
+      auroraResultsByDate: none,
+    });
+    expect(result.current.auroraNightRows).toBe(none);
+  });
+
+  it('keeps the preview’s rows for tonight over the selected answer', async () => {
+    const preview = new Map([[TODAY, [{ locationName: 'Craster', stars: 5 }]]]);
+    const result = await draw(useMapLiveNight, {
+      night: night({ ...tonightStored, storedAuroraAnswer: { night: TODAY, byName: rowsOf } }),
+      role: 'PRO_USER',
+      auroraResultsByDate: preview,
+    });
+    expect(result.current.auroraNightRows).toBe(preview);
+  });
+
+  it('adds no stored row for a night the stored list does not name', async () => {
+    const result = await draw(useMapLiveNight, {
+      night: night({
+        auroraStatus: ALERT, auroraDatesLoaded: false, storedAuroraAnswer: { night: TODAY, byName: rowsOf },
+      }),
+      role: 'PRO_USER',
+      auroraResultsByDate: none,
+    });
+    expect(result.current.auroraNightRows).toBe(none);
   });
 
   it('hands back the stored map itself with no alert', async () => {

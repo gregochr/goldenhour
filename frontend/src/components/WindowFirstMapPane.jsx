@@ -444,7 +444,7 @@ export default function WindowFirstMapPane({
    * <p>It is the whole record rather than a projection, and it is folded over
    * {@code eligibleRegions} — see {@code utils/mapVerdict.js} for both reasons. The SCOPE is not
    * applied here: {@code MapView} owns the "My area / Everywhere" segment, so it narrows this index
-   * against its own {@code scopeBasePool} at read time.
+   * against the pool of {@code utils/mapScopeCounts.js} at read time.
    */
   const regionVerdictIndex = useMemo(
     () => buildRegionVerdictIndex(briefing?.days), [briefing?.days],

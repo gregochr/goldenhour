@@ -11,6 +11,7 @@ const page = (over = {}) => ({
   loading: false,
   ...pageSetters(),
   completeRegistration: vi.fn(),
+  savingRef: { current: false },
   ...over,
 });
 
@@ -64,6 +65,23 @@ describe('useSetPassword', () => {
 
     expect(props.completeRegistration.mock.invocationCallOrder[0])
       .toBeLessThan(props.setStep.mock.invocationCallOrder[0]);
+  });
+
+  it.each([
+    ['lands', () => Promise.resolve({ accessToken: 'a' })],
+    ['is refused', () => Promise.reject(new Error('no'))],
+  ])('marks the save as in flight until it %s', async (_how, answer) => {
+    const during = [];
+    const { result, props } = typed('Abcdef1!');
+    setPasswordForNewUser.mockImplementation(() => {
+      during.push(props.savingRef.current);
+      return answer();
+    });
+
+    await submitHook(result);
+
+    expect(during).toEqual([true]);
+    expect(props.savingRef.current).toBe(false);
   });
 
   it('does not count two different entries as matching', () => {
