@@ -51,6 +51,12 @@ describe('useShellAskDockControls — the highlight', () => {
 
     expect(result.current.askHighlight.size).toBe(0);
   });
+
+  it('marks nothing while Operations is shown', () => {
+    const { result } = mount({ operationsShown: true });
+
+    expect(result.current.askHighlight.size).toBe(0);
+  });
 });
 
 describe('useShellAskDockControls — opening the dock', () => {
@@ -79,6 +85,7 @@ describe('useShellAskDockControls — opening the dock', () => {
     result.current.openAskDock();
 
     expect(given.guide.closeGuide).toHaveBeenCalledWith({ restoreFocus: false });
+    expect(startAskTypeahead).toHaveBeenCalled();
     expect(given.setAskDockOpen).toHaveBeenCalledWith(true);
   });
 

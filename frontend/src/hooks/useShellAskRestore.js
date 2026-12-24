@@ -24,6 +24,7 @@ export default function useShellAskRestore({
    * unmounted by the press, or it is disabled): the trigger if it is still there, else the tab in
    * force — read from the DOM, since a ref only catches up in a passive effect and this
    * runs in the close's own cleanup, before it.
+   * The docked column takes it too, for when it can no longer hold focus itself (never its question field).
    */
   const askRestoreFallback = useCallback(() => {
     const trigger = askTriggerRef.current;

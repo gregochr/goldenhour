@@ -41,12 +41,6 @@ export default function useShellAskDockControls({
     askAvailable, operationsShown, mapOpen, askSheetShown, askActiveRank, pickCards: ask.pickCards,
   }), [askAvailable, operationsShown, mapOpen, askSheetShown, askActiveRank, ask.pickCards]);
   /**
-   * Where the dock's focus goes if the dock stops being somewhere focus can be while it holds it
-   * (it turns {@code inert} under a dialog or a dead backend, or is released because the window
-   * narrowed past 1024px): the tab in force. Never the field, which is disabled in the first case
-   * and about to be replaced by another in the second. See {@code AskDock}'s {@code useKeepFocusAlive}.
-   */
-  /**
    * The field's press from 1024px, and the whole of what {@code /} does once it is past its
    * refusals: open the dock, or — when it is already open — put the cursor back in its question field
    * (the field is "on" and a second press must not close what the reader just asked for). Refused
