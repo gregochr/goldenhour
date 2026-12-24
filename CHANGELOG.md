@@ -5,6 +5,223 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.45.11] - 2026-12-24
+
+### Refactor — the shell applies its prop defaults from one table
+
+No change in behaviour.
+
+### Refactor — the shell's layer state lives in one hook
+
+`useShellLayerState` holds the state of the layers the shell closes, and `closeShellLayers`. No change in behaviour.
+
+### Refactor — the shell's close edges and Back layers live in hooks
+
+`useShellCloseEdges`, `useShellCloseRegistration` and `useShellBackLayers`. No change in behaviour.
+
+### Refactor — the shell's Ask wiring, List door and area-sheet focus live in hooks
+
+`useShellMapList`, `useShellAskRestore`, `useShellAreaSheetReturn`, `useShellAskActions` and `useShellAskDockControls`.
+No change in behaviour.
+
+### Fixed — Settings tests no longer fail on some shuffled orders
+
+The "last calculated" test faked `setTimeout`, which jsdom uses to drive animation frames; a frame asked for under
+the fake was discarded, and every later test in the file that waited for a dialog to take focus then failed. It now
+fakes only the clock and the interval. Test-only.
+
+### Fixed — Settings: saving a home no longer discards a newer postcode lookup
+
+If you looked up a second postcode while the first was still saving, the save finishing removed the new result and
+its Save button. Only the result that was saved is cleared now.
+
+### Chore — lint rejects browser globals that read like local names
+
+`no-restricted-globals` now fails on a bare `origin`, `name`, `status`, `event` and the like, so a binding dropped from a destructure cannot silently resolve to a `window` property.
+
+### Fixed — a new verification link pasted into the same tab now works
+
+Pasting a second link over a failed one did nothing and left its token in the address bar. It is now verified and the address is cleared, and after a failure the heading takes focus, so a screen reader can read it. A link pasted again after a dead one shows its password step again instead of waiting for ever.
+
+### Refactor — MapView split, step M9
+
+The map view's two clock timers and the render keys they bump moved into `useMapClockTicks`. Nothing a reader can see or
+do changes.
+
+Tests added in review pin what each timer leaves behind, the deadline timer's slices, the 50 ms wait past a boundary
+and re-arming on a new Big seas list.
+
+### Changed — Map: the aurora and night answers are their own hooks
+
+Step M8 of the MapView split (`docs/engineering/mapview-split-plan.md`), with no change to what a reader sees. The
+alert state, the viewline, the night answers, the preview nights and the live night's row are in
+`hooks/useMapNight.js`.
+
+### Changed — Map: the hot-topic data and the older-day names are their own modules
+
+Step M7 of the MapView split (`docs/engineering/mapview-split-plan.md`), with no change to what a reader sees. The
+chips' and four-day grid's data is `hooks/useMapTopicData.js`; the older stored day's names are
+`utils/mapOlderDayLabels.js`.
+
+### Refactor — MapView split, step M5
+
+The heat field's model (which window it paints, which places it counts and whether anything there is rated) moved into
+a hook and a pure module, with unit tests. Nothing a reader can see or do changes.
+
+### Refactor — MapView split, step M4
+
+The map view's header facts, route publishing and the two header doors (Escape and the arrow-key stepper) moved into
+two hooks and a pure builder, with unit tests. Nothing a reader can see or do changes.
+
+### Refactor — MapView split, step M10
+
+The map view's window list (the places in scope, the sunrise, sunset and night rows, and the verdicts read off them)
+moved into `useMapWindowEvents` and `mapWindowRows`. Nothing a reader can see or do changes.
+
+### Chore — the map split's two possible final shapes, measured
+
+`docs/engineering/mapview-shape-decision.md` compares them on a throwaway prototype and recommends keeping the plan as
+written. The plan also records that `MapPlaceBody.jsx` no longer needs a split.
+
+### Fixed — the map header keeps one height as you step through windows
+
+Stepping through sunrises and sunsets no longer makes the map header grow and shrink. The line under the title is always
+one line, shown even when a window has nothing to put in it: when it is short of room, "within …" drops first and then the
+place name is shortened with an ellipsis. The verdict and the confidence are never cut, and a screen reader still hears
+the full wording.
+
+On tablets and computers the title now keeps enough room that the confidence, the date and the best place are no longer
+squeezed out, for instance at 200% zoom or with the Ask panel open. At some widths the search and Ask controls move to a
+row of their own, so the header there is a row taller.
+
+### Fixed — the Tide button and strip after a scope change or region jump
+
+After switching between My area and Everywhere, or jumping to a region, the map kept the previous view's answer to
+"is any coast on screen": the Tide button (and the phone's tide row) could be missing with the coast in view, or stay
+with none, until the map was panned. The map's zoom level was missed the same way.
+
+### Changed — Settings: the read, the home record and the body are their own modules
+
+Step S8, the last of the Settings split (`docs/engineering/settings-register-split-plan.md`), with no change to what a
+reader sees. The read on opening is `hooks/useSettingsRead.js`; `hooks/useHomeRecord.js` holds everything that reads
+or writes the home record; `components/settings/SettingsBody.jsx` draws the body. The dialog's complexity lint
+suppression is pruned, with one left over from a deleted test; its function-length suppression stays.
+
+### Changed — Settings: the local radius is its own hook and control
+
+Step S5 of the Settings split (`docs/engineering/settings-register-split-plan.md`), with no change to what a reader
+sees. The slider's value and its save are `hooks/useLocalRadius.js`; the control is
+`components/settings/LocalRadiusControl.jsx`. The source scans read the new hook too, and the dialog's file-length
+lint suppression is pruned.
+
+### Changed — Settings: the home location is its own hook and section
+
+Step S7 of the Settings split (`docs/engineering/settings-register-split-plan.md`), with no change to what a reader
+sees. The postcode's lookup, "Use my location" and save are `hooks/useHomeLocation.js`; the section is
+`components/settings/HomeLocationSection.jsx` with `PostcodeField.jsx` and `HomeLookupResult.jsx`. The source scans
+read the new hook, and the dialog's statement-count lint suppression is pruned.
+
+### Changed — Settings: drive times are their own hook and section
+
+Step S6 of the Settings split (`docs/engineering/settings-register-split-plan.md`), with no change to what a reader
+sees. The recalculation and its state are `hooks/useDriveTimeRefresh.js`, the relative-time clock is
+`hooks/useMinuteClock.js`, and the section is `components/settings/DriveTimesSection.jsx`. The source scans read the
+new hooks too.
+
+### Changed — Settings: the danger zone is its own hook and components
+
+Step S4 of the Settings split (`docs/engineering/settings-register-split-plan.md`), with no change to what a reader
+sees. Account deletion's state and requests are `hooks/useAccountDeletion.js`; its section and confirmation region are
+`components/settings/DangerZoneSection.jsx` and `DeleteAccountRegion.jsx`. The source scans read the new hook too.
+
+### Changed — the registration page's waitlist step has its own files
+
+First registration step of the settings and registration split. The waitlist, the Turnstile state and the step names moved out of `RegisterPage.jsx`, with no change in behaviour.
+
+### Changed — the emailed-link and password steps have their own files
+
+Third registration step of the settings and registration split. Verifying the link and setting the password moved out of `RegisterPage.jsx`, with no change in behaviour.
+
+### Fixed — a failed verification link can now send a new one
+
+The button "Request a new verification email" only opened the sign-in page. The screen now asks for your email address and sends the link again, and says the same thing whatever the address.
+
+If sending the email fails, both resend screens now say "We couldn't send the email. Please try again."
+
+### Changed — the rest of the registration page's steps have their own files
+
+Last registration step of the settings and registration split. Check-email and Resend, the postcode and sub-region steps and the Welcome moved out of `RegisterPage.jsx`, with no change in behaviour. The page no longer needs any lint suppression.
+
+### Changed — the registration form has its own files
+
+Second registration step of the settings and registration split. The create-account form and its state moved out of `RegisterPage.jsx`, with no change in behaviour.
+
+### Refactor — MapView split, step M3
+
+The map view's List, window-panel, count and toolbar-prop code moved into pure builders with unit tests. Nothing a
+reader can see or do changes.
+
+### Refactor — MapView split, step M2
+
+The map view's empty-state flags, place-panel placement and Regions menu rows moved into pure builders with unit tests.
+Nothing a reader can see or do changes.
+
+### Refactor — MapView split, step M1
+
+`MapView`'s propTypes, its four module helpers and its constants moved out of the component file, with unit tests for the
+helpers. Nothing a reader can see or do changes.
+
+### Changed — tests that pin the map view's ordering before it is split
+
+New frontend tests only (step M0 of the MapView split): two effect orders, a door reading the current render, the
+places handed to the List, the clock timers and the High-water hand-off. No source changes.
+
+### Changed — real screenshots on the website and in the guide
+
+Eight captures taken from production on 23 December replace the made-up and local ones: the home page's two phones and
+Further ahead picture, and the guide's place panel. Four guide pictures that were hidden until a real capture existed
+(Find, the bookmark message, the tide panel and the aurora banner) now show. The guide-shot script no longer overwrites
+the production captures unless one is named.
+
+### Fixed — the home page kept showing an old phone screenshot
+
+The website's image build gave no content fingerprint to a guide screenshot shown on a root page, so the home
+page's This week phone stayed cached for 30 days at its old address. Guide screenshots are now fingerprinted
+for root pages too.
+
+### Test — encrypted tokens are refused before they are unpacked
+
+Tests pin that a compressed encrypted token, even under the app's own secret, is refused for want of a decryption key. The app was not exposed to the jjwt advisory (Dependabot alert 52), because it sets no decryption key.
+
+### Fixed — the browser test fixture's tide footnote no longer comes and goes
+
+The fixture seeder now drops each place's cached tide statistics after saving its tides, so the start-up almanac
+warm-up cannot leave "no statistics" in place for the day. Test fixture only.
+
+### Chore — no dependency install scripts in the other workflows or the frontend image
+
+The accessibility and mutation-testing workflows and the frontend Dockerfile install with `npm ci --ignore-scripts`.
+
+### Chore — CI runs the frontend tests in two shards
+
+The Vitest suite now runs as two parallel shards, with lint, audit and build beside them. The required check
+"Frontend — Lint, Test & Build" merges the two reports and applies the same coverage floors to the whole suite.
+
+### Added — Haiku 5.5 (thinking) for the briefing text
+
+Run Config has a new "Briefing text" tab for the model that writes each region's headline and detail,
+and "Haiku 5.5 (thinking)" can be chosen there. The default is unchanged. Switching between Haiku 5.5
+and Haiku 5.5 (thinking) now rewrites the texts instead of reusing the other setting's.
+
+### Fixed — banners line up with the page when a side panel is open
+
+With Ask or the guide docked beside the page, the page column moved over but the banners above it stayed centred on the
+window. They now keep to the column.
+
+### Fixed — a guard against the map failing when it has no places to show
+
+The map no longer errors if it opens on a chosen Ask pick before any places have loaded. We found no way to reach this in normal use.
+
 ## [v2.45.10] - 2026-12-23
 
 ### Docs — the last cut of `WindowFirstShell.jsx`, measured
