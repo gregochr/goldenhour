@@ -84,18 +84,15 @@ import {
 } from '../utils/pickScope.js';
 import { buildThinCounts } from '../utils/mapThinSample.js';
 import {
-  standDownFooterCount, weatherStoodOf,
+  standDownFooterCount,
 } from '../utils/mapStandDown.js';
 import { withScopedSolarTimes, withSelectedPlaceTimes, tooltipEventLabel } from '../utils/mapScopedTime.js';
 import { confidenceScalar, daysOut, resolveConfidence } from '../utils/confidenceUtils.js';
 import { GLANCE_MINUTES } from '../utils/planningArea.js';
 import { latLngBounds } from '../utils/heatGeometry.js';
-import {
-  buildJumpRows, regionBestRatingFor, buildNightRegionBest, sortBestFirst,
-} from '../utils/regionsJump.js';
 import { landingRows, betterNextWindow } from '../utils/mapLanding.js';
 import {
-  NIGHT_RETRY_LINE, isCoastalTidalLocation, placePanelNarrow,
+  isCoastalTidalLocation, placePanelNarrow,
 } from '../utils/mapCallout.js';
 import { isEventTimePast, AFTERGLOW_MS, formatDriveDuration } from '../utils/briefingDisplay.js';
 import { bestReachLine } from './WindowFirstHeatStrip.jsx';
@@ -131,13 +128,16 @@ import {
 import { DARK_SKY_THRESHOLD } from '../utils/darkSky.js';
 import { isDarkSkyLocation } from '../utils/locationPredicates.js';
 import {
-  NO_STOOD_PLACES, STOOD_DOWN_UNSCORED_LINE, STOOD_DOWN_SOME_UNRATED_LINE, EMPTY_ROWS, EMPTY_DATES, NO_BIG_SEAS,
+  NO_STOOD_PLACES, EMPTY_ROWS, EMPTY_DATES, NO_BIG_SEAS,
   NO_HOT_TOPICS, NO_TOPIC_TYPES, NO_TOPIC_CHIPS, TIDE_TOPIC_TYPES, NO_LOCKED_TOPIC_TYPES, NO_HW_TICKS,
   TOPIC_ANNOUNCE_MS, HW_DEADLINE_SLICE_MS, PAST_TICK_EPSILON_MS, NO_ASK_PICKS, NO_PAST_WINDOWS, MAP_FILTER_CHIPS,
 } from '../utils/mapViewConstants.js';
 import {
   returnTideButtonFocus, toolbarRoomStyle, getNextEventType, keepsSelectionOverAsk,
 } from '../utils/mapViewHelpers.js';
+import { buildUnscoredStates, buildHidesOnlyStates } from '../utils/mapEmptyStates.js';
+import { buildPlacePlacement } from '../utils/mapPlacePlacement.js';
+import { buildRegionJumpRows } from '../utils/mapJumpRows.js';
 import { mapViewPropTypes } from './MapView.propTypes.js';
 
 /**
@@ -4189,7 +4189,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * The map "in force" for reach-MEASUREMENT purposes (D1, plan-to-map-doors-plan.md §3) — the
    * SAME precedence {@code driveMinutesFor} applies (`driveOverride` away,
    * `reachById` at home), computed once here and reused by `mapReachMeasured` below and by the
-   * Regions jump list's own `buildJumpRows` call further down, so there is exactly one place that
+   * Regions menu's jump rows (`utils/mapJumpRows.js`), so there is exactly one place that
    * answers "which map is in force" (§1 #1 leak 1 — the jump list used to run its own second
    * precedence expression).
    */
@@ -4571,189 +4571,30 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const panelRegionRow = panelRegion
     ? (panelRows.find((r) => r.name === panelRegion) ?? null) : null;
 
-  /**
-   * Whether the "This event is not scored yet" line is drawn — {@code windowUnscored} plus the
-   * camera-vs-forecast distinction that flag deliberately no longer makes on its own.
-   *
-   * <p>The line answers "the forecast rated nothing here". It is withheld in exactly one state: a
-   * SOLAR window the EV list has no row for at all, where `WindowControl` already says "No forecast
-   * window" and this would be a second voice on the same point (pinned by its own test). A D-13
-   * filler row is NOT that state — a row does match, so this surface has to speak, which is the bug
-   * this whole derivation exists to fix.
-   *
-   * <p>⚠️ ASTRO is exempt from the gate, and finding that out cost a test failure worth recording:
-   * astro carries no EV row in a catalogue with no astro conditions, so {@code activeMapEvent} is
-   * null there — but its {@code windowUnscored} is derived from {@code astroHeatPoints} directly,
-   * which IS a statement about the forecast rather than the camera. Gating it would have silenced
-   * the one mode whose message is always earned — once the night has answered, that is; see
-   * {@code windowUnscored} for the loading case in which it is not.
-   *
-   * <p>⚠️ <b>Also withheld on a filler row that holds ratings</b> ({@code fillerHasRatings}, plan-card-
-   * verdict-honesty H3): the line says the forecast rated nothing, which is false beside chips
-   * drawing real stars. The colour key does NOT follow — it stays down on that row because it
-   * describes the painted field, and none is painted ({@code windowUnscored} is still true).
-   */
-  // The daylight High-water row paints no field and states no score, so "not scored yet" would be a false
-  // claim about a window that is not scored by design (`windowUnscored` stays true: no colour key either).
-  // A reader with NO picks (a shaped body, zero allowed places) has nothing the forecast "failed to
-  // score": every place is theirs to choose, and the legend says so — "not scored yet" would be false.
-  const noPicks = shaped && heat?.allowedCount === 0;
-  const unscoredLineShown = windowUnscored && !fillerHasRatings && eventType !== HIGH_WATER && !noPicks
-    && (isAstroMode || activeMapEvent != null);
+  const {
+    noPicks, unscoredLineShown, unscoredLineText, noForecastLineShown,
+  } = buildUnscoredStates({
+    shaped, heat, windowUnscored, fillerHasRatings, eventType, isAstroMode, activeMapEvent, ratingRetrying,
+    standGround,
+  });
+  const {
+    noSolarEvent, hideDayCard, hidesOnlyForecast,
+  } = buildHidesOnlyStates({
+    mapEvents, selectedLoc, locations,
+  });
 
-  /**
-   * What that line says: {@code NIGHT_RETRY_LINE} while the night on screen's own request has failed
-   * and is being asked again with no answer in hand ({@link ratingRetrying} — astro in practice,
-   * since an aurora night is not retried the way an astro night's rating is, though both now paint the field), otherwise that the event is not scored. "Not scored"
-   * is a claim about the forecast, which a failed request is no evidence for, and the callout beside
-   * this says the same failure in the same words. Both render sites below read it.
-   */
-  // A window every place of which stood down is not "unscored": the pipeline looked and ruled it out
-  // (big-seas plan F3), and the ground beside the line is hatched to say so.
-  // The wording is chosen from the UNNARROWED weather-stood list, so the dark-sky toggle or a door's
-  // lens cannot turn it back into "not scored yet"; a tide-only window keeps the old wording.
-  let unscoredLineText = 'This event is not scored yet';
-  if (ratingRetrying) {
-    unscoredLineText = NIGHT_RETRY_LINE;
-  } else if (weatherStoodOf(standGround.entry?.stood).length > 0) {
-    unscoredLineText = (standGround.entry.unrated?.length ?? 0) > 0
-      ? STOOD_DOWN_SOME_UNRATED_LINE : STOOD_DOWN_UNSCORED_LINE;
-  }
+  const {
+    placePanelAny, stackNode, placePanelOpen, placeWouldStack, panelWouldDock, askPanelRoom,
+  } = buildPlacePlacement({
+    isMobile, selectedLoc, activeMapEvent, hideDayCard, placeBeside, mapScreen, panelShown, placeSlot, planHandoff,
+    arrivalSpentNonce, windowCardsByKey, locations, selectedLocationName,
+  });
 
-  /**
-   * "No forecast to show." — the Map tab's own empty state, in the Plan screen's exact words
-   * (`WindowFirstShell`'s `window-first-pane-empty`). One vocabulary across both tabs.
-   *
-   * <p><b>Why the tab needs it at all.</b> With no EV row for the window on screen there is nothing
-   * to draw: no field, no chips, no pins, no colour key, and — since #803 — no ratings either.
-   * Until now the only thing accounting for that was the window pill reading "No forecast", and in
-   * the state where the EV list is EMPTY there is not even a pill, because {@code WindowControl}
-   * returns null outright rather than render a control with nothing behind it. So on the day
-   * nothing has been forecast, the tab said nothing whatsoever.
-   *
-   * <p>⚠️ <b>It supersedes the "second voice" reasoning rather than ignoring it.</b>
-   * {@code unscoredLineShown}'s own note argues this surface should stay quiet when the pill
-   * already speaks — and that was right when the same screen still had pins on it, so the pill only
-   * had to explain a missing FIELD. It now has to explain an empty map. The two lines stay mutually
-   * exclusive (below), so a reader never gets both.
-   *
-   * <p>⚠️ <b>Not gated on {@code heatOffered}</b>, unlike {@code windowUnscored}: the ramp key's
-   * reasoning does not transfer to a sentence that explains the absence rather than a gradient.
-   *
-   * <p>⚠️ <b>Mutually exclusive with {@code unscoredLineShown}</b>, which is not belt-and-braces:
-   * ASTRO is deliberately exempt from that line's row gate (a catalogue with no astro conditions
-   * has no astro EV row, yet its unscored state is a real claim about the forecast), so without
-   * this clause astro mode would print both sentences at once.
-   *
-   */
-  const noForecastLineShown = activeMapEvent == null && !unscoredLineShown;
-
-  /**
-   * A forecast of wildlife hides ALONE: the EV list is empty (no sunrise or sunset row exists, so
-   * `buildMapEvents` drew no window and there is no `activeMapEvent`), yet at least one hide carries
-   * hourly comfort rows. Two consequences, both only in that state and never for a roster with a
-   * single event:
-   * <ul>
-   *   <li>{@code hideDayCard} — a SELECTED pure-wildlife hide still gets its callout, in day mode
-   *       (`MapCallout`'s `dayMode`): the card that is mounted behind `activeMapEvent` everywhere
-   *       else, which left the tab open onto a dead end where a hide could be picked and nothing
-   *       came of it. A sky location with no event still gets no card.</li>
-   *   <li>{@code hidesOnlyForecast} — "No forecast to show." is false for those places, so the
-   *       empty-state sentence says what is true instead.</li>
-   * </ul>
-   * Not a synthetic event: nothing here invents a window, a verdict or a sunset.
-   */
-  // "No SOLAR event", not "no event": a night row (a real alert's) must never evict a hide's comfort card.
-  const noSolarEvent = !mapEvents.some((row) => row.kind === EVENT_KIND.SOLAR);
-  const hideDayCard = noSolarEvent && selectedLoc != null
-    && isWildlifeOnly(selectedLoc.locationType);
-  /**
-   * The docked place panel is up (map-place-panel-plan.md): every width but the phone, with a place selected and a
-   * card to show for it. It publishes itself on the pane (`data-place-panel`) so the right-hand controls, the label
-   * placer and the camera fits clear it.
-   */
-  const placePanelAny = !isMobile && selectedLoc != null && Boolean(activeMapEvent || hideDayCard);
-  /**
-   * Ask's place slot when the panel stacks over Ask (K5): the dock is on screen with a slot, the map is on screen, and the
-   * window leaves less than 900px of map for both columns side by side. Null otherwise, and then the panel docks at the
-   * map's edge as ever.
-   */
-  const placeGoesOverAsk = !placeBeside && (mapScreen == null || mapScreen.open) && panelShown;
-  const stackNode = placePanelAny && placeGoesOverAsk && placeSlot?.node != null ? placeSlot.node : null;
-  /** The panel is docked at the MAP's edge (the controls clear it, the camera pads for it); stacked, it is over Ask. */
-  const placePanelOpen = placePanelAny && stackNode == null;
-  /** A place is up that would stack over Ask: the same terms as `stackNode`, less the slot (a dock still to mount). */
-  const placeWouldStack = placePanelAny && placeGoesOverAsk;
-  /** A panel not up yet would dock over the map: what a door's fit asks when it runs, the pane shown. */
-  const panelWouldDock = !isMobile && !(placeGoesOverAsk && placeSlot?.node != null);
-  /**
-   * Whether Ask's fit must leave the docked panel's room: it is up, or this door's best bet has still to open and would
-   * dock. Asked as the camera moves, so an arrival already spent or barred leaves none.
-   */
-  const askPanelRoom = () => placePanelOpen || (panelWouldDock && planHandoff?.source === 'plan'
-    && arrivalSpentNonce.current !== planHandoff.nonce
-    && doorOpensPlace(planHandoff, { windowCardsByKey, locations, selectedName: selectedLocationName }));
-  const hidesOnlyForecast = noSolarEvent && locations.some((loc) => (
-    isWildlifeOnly(loc.locationType)
-    && Array.from(loc.forecastsByDate.values()).some((entry) => entry?.hourly?.length > 0)
-  ));
-
-  /**
-   * The Regions jump list (map-tab-v2-plan.md §3 P11, `docs/design/map-tab-v2/README.md` §2).
-   *
-   * <p><b>The drive map is EITHER the away region-base matrix OR the per-user home reach, never
-   * both</b> — `activeDriveMap` above, the SAME precedence `driveMinutesFor` applies for every other drive figure on this tab, reused rather than re-decided (D1 — this used
-   * to be a SECOND precedence expression here, §1 #1 leak 1): `driveOverride` is only ever set
-   * while away, so a home reader's rows are never touched by it.
-   *
-   * <p><b>Rows are built over the WHOLE catalogue</b> (`heat.spots`, never `heat.areaSpots`) — see
-   * `utils/regionsJump.js`'s own module doc for why a jump scoped to where you already are could
-   * never answer "where else could I go".
-   *
-   * <p><b>The best-score join is served for a SOLAR active event, and the SAME licence at a finer
-   * key for a night one</b> (adjudicated ruling, map-tab-v2-plan.md §3 P11). Solar reads the served
-   * `BriefingRegion.bestRating`, name-keyed. Astro/aurora carry no per-region rollup on the wire at
-   * all, but the window dropdown's own "N★ best" column ALREADY takes a licensed client max over
-   * that night's served per-location stars (`mapEvents.bestOfNight` — no server-owned figure exists
-   * for a night, which is precisely why that max is licensed there). `utils/regionsJump.
-   * buildNightRegionBest` groups those SAME served rows by region — via `heat.spots`' own
-   * location-name→region-name pairing — and calls `bestOfNight` once per group: a finer key on an
-   * already-licensed operation, not a second re-derivation, so the dropdown and this list can never
-   * disagree about a night's best per region. Only a region with no served night rows at all still
-   * renders with no score, the same em-dash `WindowControl`'s own unscored rows use.
-   *
-   * <p>Built fresh every render rather than `useMemo`'d/`useCallback`'d — the SAME choice
-   * `mapEvents` above makes, and for the identical reason: every input already recomputes on its own
-   * cadence, so a memo here would carry an equally long dependency list for a builder over a few
-   * rows at most. (It also could not be a hook at all in this exact spot: it sits below this
-   * component's own conditional early return — `if (!date || locations.length === 0)`, which comes
-   * before `mapEvents` too — so a `useCallback`/`useMemo` placed here would violate the Rules of
-   * Hooks on every render that takes that return — the same trap `selectMapLocation`'s own comment
-   * records a few screens down. This used to say the return sat between `mapEvents` and here.)
-   */
-  const activeNightRows = (() => {
-    // Night kinds only: the daylight High-water row is neither a solar window nor a night, and must not be
-    // read as one (it would look up that date's aurora rows and print their regions' stars).
-    if (!activeMapEvent || !isNightKind(activeMapEvent.kind)) return null;
-    return activeMapEvent.kind === EVENT_KIND.ASTRO
-      ? astroConditionsByDate.get(activeMapEvent.date)
-      : auroraNightRows.get(activeMapEvent.date);
-  })();
-  const nightRegionBest = activeNightRows
-    ? buildNightRegionBest(activeNightRows, heat?.spots || EMPTY_POINTS)
-    : null;
-  function jumpBestRatingFor(regionName) {
-    if (!activeMapEvent) return null;
-    if (activeMapEvent.kind === EVENT_KIND.SOLAR) {
-      return regionBestRatingFor(regionBestIndex, activeMapEvent.date, activeMapEvent.eventType, regionName);
-    }
-    return isNightKind(activeMapEvent.kind) ? (nightRegionBest?.get(regionName) ?? null) : null;
-  }
-  const jumpRows = sortBestFirst(buildJumpRows({
-    spots: heat?.spots || EMPTY_POINTS,
-    driveMap: activeDriveMap,
-    bestRatingFor: jumpBestRatingFor,
-  }), jumpMenuRows);
+  const {
+    jumpRows,
+  } = buildRegionJumpRows({
+    activeMapEvent, astroConditionsByDate, auroraNightRows, heat, regionBestIndex, activeDriveMap, jumpMenuRows,
+  });
   /**
    * Resets scope to My area and refits — `FiltersPopover`'s own "My area" segment button AND
    * `CentreOnHomeControl`'s `⌂` (map-tab-v2-plan.md §3 P11's reconciliation, see that component's
