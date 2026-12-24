@@ -20,7 +20,7 @@ describe('VerifyStep', () => {
 
     expect(screen.getByRole('heading', { name: 'Verification failed' })).toBeInTheDocument();
     expect(screen.getByTestId('verify-error')).toHaveTextContent('Expired.');
-    fireEvent.click(screen.getByRole('button', { name: 'Request a new verification email' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to sign in' }));
     expect(back).toHaveBeenCalledTimes(1);
   });
 
