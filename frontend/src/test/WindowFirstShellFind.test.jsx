@@ -910,6 +910,30 @@ describe('areas in Find (F2)', () => {
       expect(screen.getByTestId('map-screen')).not.toHaveAttribute('hidden');
     });
   });
+
+  describe('the area sheet\'s doors onto the map (pinned before F7c)', () => {
+    it('makes no row a door without a map pane, and still offers the foot where the tab opens', async () => {
+      await openWall({ onOpenMapTab: vi.fn() });
+
+      for (const row of screen.getAllByTestId('area-sheet-spot')) expect(row.tagName).not.toBe('BUTTON');
+      expect(screen.getByTestId('area-sheet-map')).toBeInTheDocument();
+    });
+
+    it('returns focus to Find after a place opened from the sheet Find opened', async () => {
+      await openWall(mapProps());
+      await act(async () => { fireEvent.click(screen.getAllByTestId('area-sheet-spot')[0]); });
+      await settle();
+      expect(viewOpen()).toBe(true);
+
+      await act(async () => {
+        fireEvent.pointerDown(screen.getByTestId('map-screen-scrim'));
+        fireEvent.click(screen.getByTestId('map-screen-scrim'));
+      });
+      await settle();
+
+      await waitFor(() => expect(findButton()).toHaveFocus());
+    });
+  });
 });
 
 describe('Your places through the shell (find-and-favourites-plan.md F4)', () => {
