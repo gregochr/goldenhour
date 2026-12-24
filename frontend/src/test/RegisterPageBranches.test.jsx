@@ -136,15 +136,24 @@ describe('RegisterPage branches', () => {
   });
 
   describe('check your email: resending', () => {
-    async function toCheckEmail() {
+    async function toCheckEmail(props) {
       const widgets = installCapturingTurnstile();
       AuthApi.register.mockResolvedValue({});
-      renderPage();
+      renderPage(props);
       fillForm();
       answer(widgets, 0, 'reg-token');
       fireEvent.click(screen.getByTestId('reg-submit'));
       await screen.findByTestId('check-email');
     }
+
+    it('goes to sign in from the page itself', async () => {
+      const onBackToLogin = vi.fn();
+      await toCheckEmail({ onBackToLogin });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Back to sign in' }));
+
+      expect(onBackToLogin).toHaveBeenCalledTimes(1);
+    });
 
     it('starts a cooldown that counts down second by second', async () => {
       await toCheckEmail();
@@ -557,6 +566,28 @@ describe('RegisterPage branches', () => {
 
       expect(screen.getByTestId('sp-password')).toHaveAttribute('autocomplete', 'new-password');
       expect(screen.getByTestId('sp-confirm')).toHaveAttribute('autocomplete', 'new-password');
+    });
+  });
+
+  describe('the Resend button stays mounted once the cooldown starts', () => {
+    it('is the same button, still focused', async () => {
+      const widgets = installCapturingTurnstile();
+      AuthApi.register.mockResolvedValue({});
+      AuthApi.resendVerification.mockResolvedValue({});
+      renderPage();
+      fillForm();
+      answer(widgets, 0, 'reg-token');
+      fireEvent.click(screen.getByTestId('reg-submit'));
+      await screen.findByTestId('check-email');
+      const button = screen.getByTestId('resend-button');
+      button.focus();
+
+      fireEvent.click(button);
+      await waitFor(() => expect(button).toHaveTextContent('Resend in 60s'));
+
+      expect(screen.getByTestId('resend-button')).toBe(button);
+      expect(button).toHaveFocus();
+      expect(button).toHaveAccessibleName('Resend in a moment');
     });
   });
 });

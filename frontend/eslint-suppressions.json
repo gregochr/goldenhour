@@ -132,14 +132,6 @@
       "count": 1
     }
   },
-  "src/components/RegisterPage.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/RewindView.jsx": {
     "max-lines-per-function": {
       "count": 1
@@ -209,9 +201,6 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 1
-    },
-    "max-statements": {
       "count": 1
     }
   },
