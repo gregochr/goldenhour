@@ -72,10 +72,9 @@ export function useMapDates({ heat, forecastDates, pastSolarWindows, eventType, 
   /**
    * Whether the window on screen is a PAST row (outcome-rating-plan.md §2 #2) — the one fact the
    * rating accessors ({@code useMapRatings}) need before {@code MapView} builds {@code mapEvents}, answered by the
-   * SAME function {@code buildMapEvents} calls per
-   * row so the two cannot differ. A plain per-render boolean, not a memo: the answer turns on the
-   * app clock (a window goes past when its earliest event time plus the afterglow elapses), and a
-   * memo keyed on data would hold the old answer until something else moved. Being a primitive it
+   * SAME function {@code buildMapEvents} calls per row so the two cannot differ. A plain per-render boolean, not a
+   * memo: the answer turns on the app clock (a window goes past when its earliest event time plus the afterglow
+   * elapses), and a memo keyed on data would hold the old answer until something else moved. Being a primitive it
    * keeps {@code getRatingForLocation}'s identity stable between renders.
    */
   const activeWindowPast = (eventType === 'SUNRISE' || eventType === 'SUNSET')

@@ -8,35 +8,22 @@ import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import {
-  act, cleanup, fireEvent, screen,
+  act, cleanup, screen,
 } from '@testing-library/react';
 import { resetViewport } from './askViewport.js';
 import { matrixCtx, renderAskShell } from './askShellHarness.jsx';
-import { openMapView } from './shellMapDoor.js';
 import { NOW, readyResponse } from './askFixtures.js';
-import { useMapList } from '../context/MapListContext.jsx';
-import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
+import {
+  openArea, openFind, openList, press, Probe, seen,
+} from './shellLayerHarness.jsx';
 
-const seen = vi.hoisted(() => ({ find: null }));
-const AREA = vi.hoisted(() => ({ id: 8, name: 'North', locationIds: [42] }));
-
-vi.mock('../api/almanacApi.js', () => ({
-  getAlmanac: vi.fn(() => Promise.resolve({
-    builtFor: '2026-10-05', bands: null, counts: null, conditions: [], entries: [],
-  })),
-  ALMANAC_DAYS: 90,
-}));
-vi.mock('../api/askApi.js', async (importOriginal) => ({
-  ...(await importOriginal()), getReady: vi.fn(), ask: vi.fn(), getAskSettings: vi.fn(),
-}));
-vi.mock('../components/WindowSpotSheet.jsx', () => ({ default: () => <div role="dialog" data-testid="list-stub" /> }));
-vi.mock('../components/PlanSearch.jsx', () => ({
-  default: (props) => { seen.find = props; return <div role="dialog" data-testid="find-stub" />; },
-}));
-vi.mock('../components/AreaSheet.jsx', () => ({ default: () => <div role="dialog" data-testid="area-stub" /> }));
-vi.mock('../hooks/useAreaFind.js', async (importOriginal) => ({
-  ...await importOriginal(), default: () => ({ directory: [AREA], outlook: new Map() }),
-}));
+vi.mock('../api/almanacApi.js', async () => (await import('./shellLayerHarness.jsx')).almanacMock());
+vi.mock('../api/askApi.js', async (importOriginal) => (await import('./shellLayerHarness.jsx')).askApiMock(importOriginal));
+vi.mock('../components/WindowSpotSheet.jsx', async () => (await import('./shellLayerHarness.jsx')).spotSheetMock());
+vi.mock('../components/PlanSearch.jsx', async () => (await import('./shellLayerHarness.jsx')).planSearchMock());
+vi.mock('../components/AreaSheet.jsx', async () => (await import('./shellLayerHarness.jsx')).areaSheetMock());
+vi.mock('../hooks/useAreaFind.js', async (importOriginal) => (
+  (await import('./shellLayerHarness.jsx')).areaFindMock(importOriginal)));
 import { getReady } from '../api/askApi.js';
 
 const LIGHT = {
@@ -48,17 +35,6 @@ const LIGHT = {
   civilDusk: '20:31',
 };
 
-function Probe() {
-  const door = useMapList();
-  const card = briefingContext.useWindowFirstBriefing().windowCards[0];
-  const request = {
-    key: card.key, spotKeys: new Set(['#1']), floorId: 'any', tierId: '45', warnIds: new Set(), onPick: vi.fn(),
-  };
-  return <button type="button" data-testid="probe-open" onClick={() => door.openList(request)}>open</button>;
-}
-
-const press = (node) => act(async () => { fireEvent.click(node); });
-
 /** Renders the shell at `width` with a registered closer. */
 function draw({ width = 1280, ctx = {}, props = {} } = {}) {
   const registerCloseDialogs = vi.fn();
@@ -69,8 +45,6 @@ function draw({ width = 1280, ctx = {}, props = {} } = {}) {
   });
   return () => act(async () => { registerCloseDialogs.mock.calls.at(-1)[0](); });
 }
-
-const openFind = () => press(screen.getByTestId('window-first-search'));
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -90,13 +64,9 @@ afterEach(() => {
 
 /** Each case: how to reach the layer, and the node that shows it is open. */
 const LAYERS = [
-  ['the Map\'s spot list', {}, async () => { openMapView(); await press(screen.getByTestId('probe-open')); },
-    () => screen.queryByTestId('list-stub')],
+  ['the Map\'s spot list', {}, openList, () => screen.queryByTestId('list-stub')],
   ['Find', {}, openFind, () => screen.queryByTestId('find-stub')],
-  ['the area sheet', {}, async () => {
-    await openFind();
-    await act(async () => { seen.find.onPickArea(AREA); seen.find.onClose(); });
-  }, () => screen.queryByTestId('area-stub')],
+  ['the area sheet', {}, openArea, () => screen.queryByTestId('area-stub')],
   ['the Ask sheet', { width: 390 }, async () => press(await screen.findByTestId('ask-bar')),
     () => screen.queryByRole('dialog', { name: 'Ask PhotoCast' })],
   ['the Ask upsell', { width: 390, ctx: { isPro: false, isLiteUser: true } },

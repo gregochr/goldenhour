@@ -9,7 +9,7 @@ const isUpsellDoor = (target, rootRef, triggerRef) => (
 /**
  * The Ask upsell's behaviour (shell-app-split-plan.md W9a): the render-phase release, the two document listeners
  * that close it and the focus repair. The state itself stays in the shell, because {@code closeShellLayers} clears
- * it, so the hook takes the value and the setter. The handlers that open and close it stay in the shell too.
+ * it, so the hook takes the value and the setter. The handlers that open and close it are `useShellAskRestore`'s.
  *
  * @param {object} options
  * @param {?string} options.askUpsellFor the entry kind that opened the upsell, or null

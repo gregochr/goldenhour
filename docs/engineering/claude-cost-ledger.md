@@ -405,6 +405,31 @@ at the foot of `cost-queries/measured-costs.sql`.
   `ForecastTaskCollector` and `ScheduledBatchEvaluationService` still force-evaluate far-out cells because their
   ratings feed `PlanWindowProjector`. That spend is a separate line and stays.
 
+## Briefing text on Haiku 5.5 (2026-12-23)
+
+The region headline and detail (`BRIEFING_GLOSS`) tried on Haiku 5.5, against the Haiku 4.5 texts production had stored
+for the same inputs: 16 stored production briefings (28 November to 23 December), 640 region texts; `HAIKU_55` run twice,
+`HAIKU_55_T` once; $0.64 spent.
+
+| Measure | Haiku 4.5 | `HAIKU_55` run 1 / run 2 | `HAIKU_55_T` |
+|---|---|---|---|
+| Headline over 7 words | 4.84% | 16.72% / 17.50% | 2.50% |
+| Headline ending on a dangling word after the cut | 0.31% | 7.97% / 7.34% | 0.31% |
+| Missing or half texts | 0.31% | 0 / 0 | 0 |
+| Unsupported percentages | 0 | 0 / 0 | 0 |
+| Leaked field or engine names | 0.31% | 0 / 0 | 0 |
+| Median time | 1,724 ms | 1,434 / 1,469 ms | 3,128 ms |
+| Cost per 40 texts | $0.0699 | $0.0103 | $0.0196 |
+
+- **`HAIKU_55` rejected.** It failed the fixed headline bars (readers would see "Heavy low and high cloud blocks the"),
+  so its wording was not judged.
+- **`HAIKU_55_T`.** 160 pairs judged blind twice with the order swapped, by Claude Sonnet judges: preferred in 152 and
+  155 of 160; texts with a serious error 13 and 10, against 59 and 56 for Haiku 4.5. On the 28 regions averaging 3.5 or
+  more stars it had 6 flagged against 17 and 18; the remainder likely comes from the prompt's STANDDOWN rule.
+- **Limits:** one run; `HAIKU_55_T` was information only in the plan; the judges are Claude models.
+- **Money:** production spends about $5.75 a month on these texts (3,322 calls), so roughly $4 a month saved.
+- **Status:** offered in Run Config; production stays on Haiku 4.5 until the owner switches it.
+
 ## Testing (CI tests: prompt regression and the daily smoke) (2026-11-27, `ci-spend-plan.md`)
 
 The two paid CI jobs (`Prompt regression — sky`, `Prompt regression — ask`) call real Claude on a **separate,

@@ -42,7 +42,7 @@ extra output tokens a rating, unmeasured).
    building. **Production use would log these calls as `HAIKU_55`, so that must be solved before it is ever selected.** Until
    then it was **eval-only**: `ModelSelectionService.allowedModels` left it out for every run type. Since
    `far-term-haiku-55-thinking-plan.md`, Phase 1, a forecast batch records the models it asked for, so these calls are
-   logged as `HAIKU_55_T`, and the two batch run types (only) offer it.
+   logged as `HAIKU_55_T`, and the two batch run types (only) offer it (since 2026-12-23 `BRIEFING_GLOSS` does too; see `claude-cost-ledger.md`).
 4. The owner runs 8 per fixture beside Sonnet 5.5. It passes only if Steel Rigg returns to the owner's 4, the in-range
    percentage is no lower than Sonnet 5.5's in the same check, and repeat agreement is no lower than Sonnet 5.5's.
 5. A pass does not switch Near-Term. The next step would be a comparison with Sonnet on real forecasts for one to two
