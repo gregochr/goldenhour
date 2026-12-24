@@ -1689,6 +1689,50 @@ class BriefingGlossServiceTest {
     }
 
     @Test
+    @DisplayName("request shape for HAIKU_55_T: literal model id, medium effort, thinking left on, 4352 max tokens")
+    void requestShape_haiku_55_thinking() {
+        when(modelSelectionService.getActiveModel(RunType.BRIEFING_GLOSS)).thenReturn(EvaluationModel.HAIKU_55_T);
+        when(anthropicApiClient.createMessage(any(MessageCreateParams.class)))
+                .thenReturn(ModelRequestAssertions.message(
+                        List.of(ModelRequestAssertions.text(OK_JSON)), StopReason.END_TURN));
+
+        glossService.generateGlosses(List.of(dayWith(region("Northumberland", Verdict.GO))), 1L);
+
+        ArgumentCaptor<MessageCreateParams> captor =
+                ArgumentCaptor.forClass(MessageCreateParams.class);
+        verify(anthropicApiClient).createMessage(captor.capture());
+        MessageCreateParams params = captor.getValue();
+        assertThat(params.model().asString()).isEqualTo("claude-haiku-5-5");
+        assertThat(params.outputConfig().orElseThrow().effort().orElseThrow().asString()).isEqualTo("medium");
+        assertThat(params.thinking()).isEmpty();
+        assertThat(params.maxTokens()).isEqualTo(4352L);
+    }
+
+    @Test
+    @DisplayName("HAIKU_55_T: the text after a thinking block gives the headline and detail, logged as HAIKU_55_T")
+    void haiku55Thinking_parsesTextBlockAndLogsTheSetting() {
+        when(modelSelectionService.getActiveModel(RunType.BRIEFING_GLOSS)).thenReturn(EvaluationModel.HAIKU_55_T);
+        when(anthropicApiClient.createMessage(any(MessageCreateParams.class)))
+                .thenReturn(ModelRequestAssertions.message(
+                        List.of(ModelRequestAssertions.thinking("{\"headline\": \"Draft\"}"),
+                                ModelRequestAssertions.text(
+                                        "{\"headline\": \"High cirrus canvas\", "
+                                                + "\"detail\": \"High cloud at 40%.\"}")),
+                        StopReason.END_TURN));
+
+        List<BriefingDay> enriched = glossService.generateGlosses(
+                List.of(dayWith(region("Northumberland", Verdict.GO))), 1L);
+
+        BriefingRegion r = enriched.getFirst().eventSummaries().getFirst().regions().getFirst();
+        assertThat(r.glossHeadline()).isEqualTo("High cirrus canvas");
+        assertThat(r.glossDetail()).isEqualTo("High cloud at 40%.");
+        ArgumentCaptor<ModelUsage> usage = ArgumentCaptor.forClass(ModelUsage.class);
+        verify(jobRunService).logApiCall(eq(1L), eq(ServiceName.ANTHROPIC), any(), eq(CallOutcome.ok()),
+                usage.capture());
+        assertThat(usage.getValue().model()).isEqualTo(EvaluationModel.HAIKU_55_T);
+    }
+
+    @Test
     @DisplayName("a thinking block ahead of the text block does not break the gloss")
     void thinkingBlockFirst_glossStillParsed() {
         when(modelSelectionService.getActiveModel(RunType.BRIEFING_GLOSS)).thenReturn(EvaluationModel.SONNET_55);

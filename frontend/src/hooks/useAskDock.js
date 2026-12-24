@@ -4,7 +4,7 @@ import { useAskPlaceSlotOffer } from '../context/AskPlaceSlotContext.jsx';
 /**
  * Ask PhotoCast's dock state (shell-app-split-plan.md W9c): whether the reader has it open, its release, which of it and
  * the docked guide holds the column, what it offers the Map's place panel, and whether it comes back quietly. The
- * handlers that open and close it stay in the shell, so the hook returns the setter.
+ * handlers that open and close it are `useShellAskDockControls`', so the hook returns the setter.
  *
  * @param {object} options
  * @param {?string} options.askDockEntry the entry the dock hangs from now, or null

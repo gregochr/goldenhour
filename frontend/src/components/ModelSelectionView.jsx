@@ -11,6 +11,7 @@ const CONFIG_TABS = [
   { key: 'AURORA_EVALUATION', label: 'Aurora', tip: 'Claude model for scoring aurora photography conditions per location.' },
   { key: 'BATCH_NEAR_TERM', label: 'Batch Near-Term', tip: 'Claude model for T+0 and T+1 in the nightly cycle, and for every intraday, evening and JFDI request.', adminOnly: true },
   { key: 'BATCH_FAR_TERM', label: 'Batch Far-Term', tip: 'Claude model for nightly T+2 (settled or transitional) and T+3 (settled), plus forced headline contenders.', adminOnly: true },
+  { key: 'BRIEFING_GLOSS', label: 'Briefing text', tip: 'Claude model for the region headline and detail written at each briefing build.', adminOnly: true },
   { key: 'ASK', label: 'Ask', tip: 'Claude model for typed Ask PhotoCast questions.', adminOnly: true },
   { key: 'ASK_READY', label: 'Ask ready answers', tip: 'Claude model for the ready answers precomputed after each forecast cycle.', adminOnly: true },
 ];
@@ -60,6 +61,7 @@ export function modelInfoFor(model) {
 /** Tab-specific model card descriptions. */
 const TAB_DESCRIPTIONS = {
   AURORA_EVALUATION: 'Evaluates aurora visibility conditions per location based on Kp forecast, cloud cover, and light pollution rating',
+  BRIEFING_GLOSS: 'Writes a short headline and detail for each region at each briefing build',
   ASK: 'Answers a typed question in plain English from the served forecasts, using a short loop of tool calls',
   ASK_READY: 'Writes the ready answers shown on the Map and the Plan matrix, precomputed after each forecast cycle',
 };
@@ -72,7 +74,7 @@ const BATCH_MODEL_DESCRIPTIONS = {
   HAIKU: 'Fast, cost-efficient model.',
   SONNET: 'Strong reasoning at low cost with batch pricing and prompt caching applied.',
   HAIKU_55: 'Selectable newer Haiku for scheduled batch runs, about a tenth of Haiku 4.5\'s price per token (its tokeniser counts about 30% more tokens).',
-  HAIKU_55_T: 'Haiku 5.5 with thinking on, at medium effort. Offered for near-term and far-term batch runs only.',
+  HAIKU_55_T: 'Haiku 5.5 with thinking on, at medium effort.',
   SONNET_55: 'Selectable newer Sonnet for scheduled batch runs. Costs about the same as Sonnet 4.6 because its tokeniser counts more input tokens.',
   SONNET_56: 'Selectable Sonnet 5.6 for scheduled batch runs, at the same price per token as Sonnet 5.5.',
   OPUS: 'The highest-priced model per token.',
@@ -365,9 +367,9 @@ export default function ModelSelectionView() {
 
   const activeModelForTab = configs[activeTab] || 'HAIKU';
   const activeProfile = costProfiles?.[activeTab];
-  // A run type the backend narrows shows only the models it accepts (every run type but the two
-  // batch ones leaves out Haiku 5.5 with thinking; Ask is narrower still). A run type it does not
-  // list shows every model.
+  // A run type the backend narrows shows only the models it accepts (every run type but briefing
+  // text and the two batch ones leaves out Haiku 5.5 with thinking; Ask is narrower still). A run
+  // type it does not list shows every model.
   const allowedForTab = allowedByRunType[activeTab];
   const modelsForTab = allowedForTab
     ? availableModels.filter((m) => allowedForTab.includes(m))

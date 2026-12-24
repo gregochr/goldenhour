@@ -70,7 +70,7 @@ public class BriefingGlossService {
      * {@code truncateToWords(7)}, the leaked-field drop ({@link #LEAKED_FIELD_NAME} and
      * {@code withoutLeakedFieldName}), the JSON-parse fallback — or anything else between the raw
      * response and the headline and detail that are kept. A change to {@code SYSTEM_PROMPT}, the
-     * model id or the user message needs no bump: those are hashed into the key directly.
+     * model setting or the user message needs no bump: those are hashed into the key directly.
      */
     static final String GLOSS_VERSION = "2";
 
@@ -369,8 +369,10 @@ public class BriefingGlossService {
     }
 
     /**
-     * SHA-256 over the system prompt, {@link #GLOSS_VERSION}, the model id and the user message,
-     * NUL-separated so no field can run into the next.
+     * SHA-256 over the system prompt, {@link #GLOSS_VERSION}, the model setting's enum name and the
+     * user message, NUL-separated so no field can run into the next. The name, not the API model id:
+     * {@code HAIKU_55} and {@code HAIKU_55_T} share an id but send different effort and thinking
+     * settings, so one must not reuse a gloss the other wrote.
      */
     static String reuseKey(String userMessage, EvaluationModel model) {
         return reuseKey(userMessage, model, SYSTEM_PROMPT, GLOSS_VERSION);
@@ -390,7 +392,7 @@ public class BriefingGlossService {
     static String reuseKey(String userMessage, EvaluationModel model, String systemPrompt, String version) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            for (String part : new String[] {systemPrompt, version, model.getModelId(), userMessage}) {
+            for (String part : new String[] {systemPrompt, version, model.name(), userMessage}) {
                 digest.update(part.getBytes(StandardCharsets.UTF_8));
                 digest.update((byte) 0);
             }
