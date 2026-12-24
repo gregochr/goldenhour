@@ -150,7 +150,7 @@ function useScopedLocations({
    * unscored re-ran `getRatingForLocation` for that window through the SAME filter, dropped the
    * location out of the pool, and unmounted the callout mid-interaction — exactly when the reader
    * asked "how is THIS place on THAT window"; and an inbound handoff's `locationName` already resolves
-   * against `locations` (the door effect above), so `setSelectedLocationName` succeeds, but the callout
+   * against `locations` (`MapView`'s door effect), so `setSelectedLocationName` succeeds, but the callout
    * this variable feeds never appeared when the destination sat outside the reader's current
    * filters. `locations` is the same "enabled" catalogue `typeFiltered`/`visibleLocations` both
    * start from, so this loses no coverage on an ordinary selection — it only stops actively
@@ -201,10 +201,9 @@ function useScopedCounts({
    * ASTRO and AURORA — so this figure cannot disagree with the star a reader is looking at.
    *
    * <p>⚠️ Declared HERE, beside {@code scopedVisibleLocations}, and not beside the
-   * scope pool it is rendered with: {@code buildScopeCounts} builds that below the
+   * scope pool it is rendered with: {@code MapView}'s {@code buildScopeCounts} builds that below its
    * {@code if (!date || locations.length === 0)} early return, and a {@code useMemo} there is a
-   * conditional hook. Putting it there first cost a lint error and a "rendered fewer hooks"
-   * failure — the trap the comment above this block already names.
+   * conditional hook. Putting it there first cost a lint error and a "rendered fewer hooks" failure.
    */
   const scopedRatedCount = useMemo(
     () => scopedVisibleLocations.filter((loc) => getRatingForLocation(loc) != null).length,

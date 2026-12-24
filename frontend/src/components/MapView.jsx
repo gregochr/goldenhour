@@ -1493,7 +1493,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * (§3 M5 task 1), and ahead of it since {@code withScopedSolarTimes} reads this pool, to sit
    * BEFORE the {@code if (!date || locations.length === 0)} early return a few hundred lines
    * down; a {@code useMemo} there would be a conditional hook — that is
-   * the trap {@code scopedRatedCount}'s own doc block records having already paid for once, in a
+   * the trap {@code scopedRatedCount}'s own doc block ({@code useMapPlacePools}) records having already paid for once, in a
    * lint error and a "rendered fewer hooks" failure — but a plain {@code const} pays no such cost
    * on either side of that line. The work is a `Set` over ~50 spots.
    */

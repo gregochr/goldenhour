@@ -203,7 +203,7 @@ function useRatingAccessors({
    * only the night on screen can hold one.
    *
    * <p><b>Masked by {@code ratingKnown}.</b> A night whose answer is still in hand goes on showing it
-   * through a failed refresh, because a failure takes nothing away (the scores rule above). The
+   * through a failed refresh, because a failure takes nothing away (the scores rule in `useNightAnswers`). The
    * callout orders its lines the same way, but the key slot reads this too and orders nothing, so
    * the answer's precedence is kept here, once, for both.
    *
