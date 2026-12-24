@@ -208,3 +208,37 @@ describe('the viewport tracker across renders', () => {
     expect(tracker()[0]).toBe(mounted[0]);
   });
 });
+
+/** A second coastal place, up the coast from {@code FAR}. */
+const FARTHER = { id: 3, name: 'Farther', lat: 52.5, lng: -4.0 };
+const bothMiss = tideIndexOf([{
+  date: TODAY,
+  eventSummaries: [{
+    targetType: 'SUNSET',
+    regions: [{
+      slots: [FAR, FARTHER].map((spot) => ({
+        locationId: spot.id, locationName: spot.name, tideState: 'LOW', tideAligned: false,
+      })),
+    }],
+  }],
+}]);
+
+describe('the Tide strip after a pan that leaves some of the coast in view', () => {
+  it('counts only the places still in view', async () => {
+    await act(async () => {
+      render(pane({
+        locations: [location(FAR), { ...location(FAR), ...FARTHER, lon: FARTHER.lng }],
+        heat: { ...heat(), spots: [FAR, { ...FAR, ...FARTHER }] },
+        tideAlignmentIndex: bothMiss,
+      }));
+    });
+    await press(screen.getByTestId('wf-filters-chip'));
+    await press(screen.getByTestId('wf-filters-scope-all'));
+    await press(screen.getByTestId('map-tide-button'));
+    expect(screen.getByTestId('wf-tide-strip-footer')).toHaveTextContent('2 coastal spots');
+
+    await act(async () => { movingMap.fitBounds([[49.5, -6.0], [50.5, -5.0]]); });
+
+    expect(screen.getByTestId('wf-tide-strip-footer')).toHaveTextContent('1 coastal spot');
+  });
+});
