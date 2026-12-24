@@ -31,6 +31,7 @@ function mapListScopeKeys({
 const mapListTierId = (effectiveDriveTimeFilter) => (
   effectiveDriveTimeFilter > 0 ? String(effectiveDriveTimeFilter) : ANY_TIER_ID
 );
+
 /**
  * How many places the list shows first: the card's spots in the Map's scope, at the Map's own rating floor and drive
  * tier (the very call the sheet opens with), so the phone row's "See all N" is the number the list then prints.

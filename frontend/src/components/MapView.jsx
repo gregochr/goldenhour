@@ -1923,7 +1923,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * ASTRO and AURORA — so this figure cannot disagree with the star a reader is looking at.
    *
    * <p>⚠️ Declared HERE, beside {@code scopedVisibleLocations}, and not beside the
-   * {@code scopeBasePool} it is rendered with: that one is a plain {@code const} below the
+   * scope pool it is rendered with: {@code buildScopeCounts} builds that below the
    * {@code if (!date || locations.length === 0)} early return, and a {@code useMemo} there is a
    * conditional hook. Putting it there first cost a lint error and a "rendered fewer hooks"
    * failure — the trap the comment above this block already names.

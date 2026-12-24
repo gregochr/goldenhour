@@ -25,8 +25,9 @@ import ShellSpotList from './shell/ShellSpotList.jsx';
 import ShellLensBar from './shell/ShellLensBar.jsx';
 import ThisWeekBar from './shell/ThisWeekBar.jsx';
 import {
-  ASK_FIELD_WIDTH, ASK_VIEW,
+  ASK_FIELD_WIDTH, ASK_VIEW, SHELL_DEFAULTS,
 } from '../utils/shellTables.js';
+import withDefaults from '../utils/withDefaults.js';
 import { askHighlightOf, mapFindWindowsOf, mappablePlaceOf } from '../utils/shellDerivations.js';
 import { topWindowFor } from '../utils/planSearch.js';
 import { useAsk } from '../context/AskContext.jsx';
@@ -64,8 +65,7 @@ import { AskPlaceSlotContext } from '../context/AskPlaceSlotContext.jsx';
 import useAreaFind from '../hooks/useAreaFind.js';
 import useFindKeys from '../hooks/useFindKeys.js';
 import useFindPicks from '../hooks/useFindPicks.js';
-import useFindState from '../hooks/useFindState.js';
-import useSheetLayers from '../hooks/useSheetLayers.js';
+import useShellLayerState from '../hooks/useShellLayerState.js';
 import { useFavourites } from '../context/FavouritesContext.jsx';
 import YourPlacesRow from './YourPlacesRow.jsx';
 import { weekBestOf } from '../utils/weekBest.js';
@@ -226,16 +226,17 @@ const WRAP_MAX_WIDTH = '1080px';
  *        is safe only because every Plan surface draws a home and none prompts for one — the map's
  *        ⌂ does, which is why `WindowFirstMapPane` and `MapView` take the prop bare.
  */
-export default function WindowFirstShell({
-  onOpenSettings, onSignOut, contentDisabled, onEvaluationScoresChange,
-  onSeasonalFeaturesChange, locations, mapPane, operationsPane, operationsOpen = false, onOpenOperations = null,
-  onCloseOperations = null, healthPill,
-  healthDot = null, healthStatusLine = null, light, onSetPostcode, homeCoords = null, onScreenChange = null,
-  mapHandoff = null, onOpenMapTab = null, settingsOpen = false,
-  forecastDates = null, registerCloseDialogs = null, onFindOnMap = null, onFindOpenChange = null,
-  registerOpenMap = null, loadMapRoute = null, onLoadMapRouteHandled = null,
-  placesHintDue = false, onDismissPlacesHint = null, onSettlePlacesHint = null,
-}) {
+export default function WindowFirstShell(props) {
+  const {
+    onOpenSettings, onSignOut, contentDisabled, onEvaluationScoresChange,
+    onSeasonalFeaturesChange, locations, mapPane, operationsPane, operationsOpen, onOpenOperations,
+    onCloseOperations, healthPill,
+    healthDot, healthStatusLine, light, onSetPostcode, homeCoords, onScreenChange,
+    mapHandoff, onOpenMapTab, settingsOpen,
+    forecastDates, registerCloseDialogs, onFindOnMap, onFindOpenChange,
+    registerOpenMap, loadMapRoute, onLoadMapRouteHandled,
+    placesHintDue, onDismissPlacesHint, onSettlePlacesHint,
+  } = withDefaults(props, SHELL_DEFAULTS);
   const {
     heatStripCards, heatPointSets, heatUnratedSets, heatStoodSets, heatGroundSets,
     heatSpots, reachById,
@@ -251,55 +252,22 @@ export default function WindowFirstShell({
     allowedLocationIds, heatSpots, briefing, reachById, origin, windowCards,
   });
   const pendingSlow = usePendingSlow(loading);
-  /**
-   * The search dialog's open state, and the region it should be pre-filled with.
-   *
-   * <p>Two values in one, because "open with a query" and "open empty" are the same gesture from
-   * two places: the ⌕ and the origin button open it empty (the {@code /} key did too until F2 gave it to
-   * Ask), and the strip's beyond line opens it
-   * on the first region beyond the planning area (the link P2 deferred to here). {@code null} is
-   * closed; a string — possibly empty — is open.
-   */
-  const [searchSeed, setSearchSeed] = useFindState();
-  /**
-   * The area whose sheet is open (a directory entry), or null (find-and-favourites-plan.md F2). Reached only from an
-   * Areas row in Find on Plan or Coming up; the place sheet may stack over it, so it is never more than two deep
-   * (Find having closed on the pick).
-   */
-  const [areaSheet, setAreaSheet] = useState(null);
+  // The state of every layer this shell closes, and `closeShellLayers`, its one list of what a dialog is
+  // (`useShellLayerState`, shell-app-split-plan.md F3). Above `useAreaFind`, the first reader, and so above the settings
+  // and Operations edges that call the closer during render.
+  const {
+    searchSeed, setSearchSeed, areaSheet, setAreaSheet, mastMenuOpen, setMastMenuOpen, lightPopOpen, setLightPopOpen,
+    lensPopover, setLensPopover, askSheetOpen, setAskSheetOpen, askUpsellFor, setAskUpsellFor, sheetKey, sheetScope,
+    openSheetLayer, closeShellLayers,
+  } = useShellLayerState();
   // The area directory and the reader's outlook, fetched lazily: nothing is requested until Find first opens.
   const areaFind = useAreaFind(searchSeed != null || areaSheet != null);
-  // The masthead's ☰ menu (one-screen-plan.md D9, D14), at every width: whether it is open, and its button, which is
-  // also the focus fallback for the masthead's light when its nudge leaves and where Operations returns focus.
   const isMobile = useIsMobile();
-  const [mastMenuOpen, setMastMenuOpen] = useState(false);
+  // The ☰ menu's button: also the focus fallback for the masthead's light when its nudge leaves, and where Operations
+  // returns focus.
   const menuBtnRef = useRef(null);
-  // The phone's light popover (Fell F5c): a non-modal disclosure like the ☰ menu, so SHELL state, cleared in
-  // `closeShellLayers`. No history entry, no `useBackLayer`.
-  const [lightPopOpen, setLightPopOpen] = useState(false);
-  // The phone lens's two popovers (Fell F5d): `'drive'`, `'rating'` or null, one open at a time. The same shape: shell
-  // state, cleared in `closeShellLayers`, no history entry, no `useBackLayer`.
-  const [lensPopover, setLensPopover] = useState(null);
-  /**
-   * Whether Ask PhotoCast's sheet is open (plan §2.6: whether Ask is OPEN is SHELL state).
-   *
-   * <p>The shell's own {@code useState}, and it must stay one: {@link closeShellLayers} clears it, and
-   * {@link closeShellLayers} runs during render on the settings edge, where it may call only this
-   * component's own setters. A context value could not be cleared from there. Never set from
-   * {@code AskContext}, which holds the conversation and nothing about a surface.
-   */
-  const [askSheetOpen, setAskSheetOpen] = useState(false);
   /** The Ask bar or field that is on screen, where closing the sheet or the dock returns focus. */
   const askTriggerRef = useRef(null);
-  /**
-   * The kind of Ask entry that opened the Ask UPSELL (a LITE reader's worded door, docs/engineering/
-   * ask-upsell-plan.md §3.2): {@code 'bar'} (the phone's), {@code 'field'} (the tablet's) or
-   * {@code 'dock-field'} (the field from 1024px), or null when it is closed. The KIND is recorded, not a
-   * bare boolean, because a breakpoint change swaps one entry for another and a state that only asked
-   * "is there an entry" would carry the popover across to the wrong one. Let go during render by
-   * {@code useAskUpsell}, and cleared by {@link closeShellLayers}.
-   */
-  const [askUpsellFor, setAskUpsellFor] = useState(null);
   const askUpsellId = useId();
   const askUpsellRootRef = useRef(null);
   /** The dock's question field, so `/` can focus it when the dock is already open. */
@@ -342,48 +310,6 @@ export default function WindowFirstShell({
     toggleQuietDay,
   } = useFurtherAheadShellState();
   /**
-   * Takes every dialog this shell owns down: the Map's spot list, the area sheet, search, Ask's
-   * sheet and upsell, and the ☰ menu. The shell's ONE list of what a dialog is
-   * (`docs/engineering/one-screen-plan.md` D17, which replaced the old tab selector): every caller — {@code openMap}, the menu's rows, the tick
-   * line's nudge, the settings edge, the aurora banner's closer — calls this and never inlines the list, so a dialog
-   * added later cannot reach one route and miss another. It does NOT close the map view: the view is the base layer
-   * the dialogs stack over, and a route that wants it gone says so ({@code closeMap}).
-   *
-   * <p>Every dialog this shell owns is rendered outside the pane and its state is independent of the tab, so without
-   * this a reader who opened a sheet and then moved on would be left with a modal about a place floating over the next
-   * thing — and {@code useDialogFocus} is explicitly not a focus trap, so closing it would hand focus back to a
-   * trigger that is no longer on screen. Arriving somewhere else ends the browsing.
-   *
-   * <p>⚠️ <b>Search is on the list since 2026-09-16, and was missing from it before.</b> A keyboard reader could Tab
-   * out of the search box (it is not a trap) and arrow to another tab with search still open.
-   *
-   * <p>⚠️ <b>This runs DURING RENDER as well as in handlers and effects</b>: the settings edge below calls it. So the
-   * body must stay this component's own setters and nothing else. A focus move, a ref write, a parent callback or a
-   * request added here would run inside the shell's render on every opening of settings — and only the ref write is
-   * something lint catches.
-   */
-  const closeShellLayers = () => {
-    setSheetKey(null);
-    setSheetScope(null);
-    setSearchSeed(null);
-    // The area sheet is a dialog like the rest.
-    setAreaSheet(null);
-    // Ask's sheet is a layer like the rest: arriving anywhere ends it, and every route that only
-    // wants the dialogs gone (the cog, the nudge, the settings edge) takes it down with them. The
-    // CONVERSATION is not touched — it is context state, and this body may call only our own setters.
-    setAskSheetOpen(false);
-    // ...and so is the LITE reader's Ask upsell: from 640px its field is drawn on every screen, so a route
-    // would otherwise leave the popover open over the next one.
-    setAskUpsellFor(null);
-    // The phone's ⋯ menu is a layer too (compact-chrome plan R4): every route out of the masthead
-    // closes it, so settings never opens over it. Our own setter, as this body requires.
-    setMastMenuOpen(false);
-    // ...and the phone's light popover, on the same terms.
-    setLightPopOpen(false);
-    // ...and the phone lens's Drive and Rating popovers.
-    setLensPopover(null);
-  };
-  /**
    * A Further ahead entry's "plan" action: closes the shell's layers, then scrolls back up to This week
    * ({@code scrollToThisWeek} says why). {@code onGoToPlan} accepts a date, which nothing reads yet (§11.9).
    */
@@ -413,10 +339,7 @@ export default function WindowFirstShell({
   const {
     lensSentinelRef, lensStuck, weekNode, setWeekNode,
   } = useShellLens();
-  // The sheet layers' state (`useSheetLayers`), and the card the spot list shows, derived live from its key.
-  const {
-    sheetKey, setSheetKey, sheetScope, setSheetScope, openSheetLayer,
-  } = useSheetLayers();
+  // The card the spot list shows, derived live from its key.
   const sheetCard = sheetKey == null ? null : windowCards.find((c) => c.key === sheetKey) || null;
   /** The card the list shows: the live card, its spots narrowed to the Map's in-scope set. */
   const sheetCardShown = sheetCard != null
