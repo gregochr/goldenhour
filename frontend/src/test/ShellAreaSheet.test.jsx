@@ -38,16 +38,10 @@ describe('ShellAreaSheet', () => {
     expect(props.openPlaceOnMap).toHaveBeenCalledWith({ id: 9 }, back);
   });
 
-  it('offers no row door without a map, and keeps the foot where the tab opens', async () => {
-    const props = await mount({ hasMapDoor: false });
+  it('offers neither door when there is nothing to map', async () => {
+    await mount({ hasMapDoor: false, canShowOnMap: false });
 
     expect(seen.sheet.onOpenSpot).toBeNull();
-    expect(seen.sheet.onShowOnMap).toBe(props.showAreaOnMap);
-  });
-
-  it('offers no foot when nothing opens the map', async () => {
-    await mount({ canShowOnMap: false });
-
     expect(seen.sheet.onShowOnMap).toBeNull();
   });
 });

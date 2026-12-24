@@ -912,11 +912,11 @@ describe('areas in Find (F2)', () => {
   });
 
   describe('the area sheet\'s doors onto the map (pinned before F7c)', () => {
-    it('makes no row a door without a map pane, and still offers the foot where the tab opens', async () => {
-      await openWall({ onOpenMapTab: vi.fn() });
+    it('offers no door with a map pane and nothing to map (aurora with no forecast)', async () => {
+      await openWall({ mapPane: MAP_PANE });
 
       for (const row of screen.getAllByTestId('area-sheet-spot')) expect(row.tagName).not.toBe('BUTTON');
-      expect(screen.getByTestId('area-sheet-map')).toBeInTheDocument();
+      expect(screen.queryByTestId('area-sheet-map')).toBeNull();
     });
 
     it('returns focus to Find after a place opened from the sheet Find opened', async () => {

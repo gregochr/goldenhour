@@ -64,10 +64,9 @@ export default function ShellThisWeek({
           spots={heatSpots}
           reachById={reachById}
           fieldReachById={effectiveReachById}
-          /* The served topics, for the matrix's scope filter (plan-matrix A8). Read straight off
-             the briefing rather than through a derivation, because the join key is the topic's
-             OWN `eventType` + `date` and any client re-shaping is a chance to lose the NIGHT
-             bucketing. */
+          /* The served topics, for the matrix's scope filter (plan-matrix A8). Passed on as served, because
+             the join key is the topic's OWN `eventType` + `date` and any client re-shaping is a chance to lose
+             the NIGHT bucketing. */
           hotTopics={hotTopics}
           // The day header's topic pills (glance-topic-strip-plan.md): the same Map door, forecast dates and
           // window keys the Coming up block they replaced was handed, so a pill's routes are unchanged.

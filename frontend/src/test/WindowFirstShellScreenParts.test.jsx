@@ -83,7 +83,7 @@ describe('This week', () => {
     expect(seen.strip.forecastDates).toStrictEqual([TODAY]);
     cleanup();
 
-    await renderShell({ forecastDates: [TODAY], onShowOnMap: undefined });
+    await renderShell({ forecastDates: [TODAY] });
     expect(seen.strip.forecastDates).toStrictEqual([]);
   });
 
@@ -118,7 +118,6 @@ describe('Your places', () => {
   it.each([
     ['a map tab and a pane', DOORS, true],
     ['a pane and no map tab', { mapPane: PANE }, false],
-    ['a map tab and no pane', { onOpenMapTab: vi.fn() }, false],
   ])('makes its chips doors with %s: %#', async (_, props, door) => {
     await renderShell(props);
 

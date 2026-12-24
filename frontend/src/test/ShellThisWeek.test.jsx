@@ -18,7 +18,7 @@ async function mount(over = {}) {
   const props = {
     setWeekNode: fn(), isMobile: false, generatedAt: '2026-10-05T12:00:00', weekBest: { date: '2026-10-05', eventType: 'SUNSET' },
     openWeekBest: fn(), furtherAheadJumpLabel: 'Further ahead', openFurtherAhead: fn(), watchingCount: 2,
-    comingUpBadge: { band: 'RARE' }, safety: { note: 'High water' }, heatStripCards: [{ key: 'k' }],
+    comingUpBadge: { band: 'announce', count: 2 }, safety: { note: 'High water' }, heatStripCards: [{ key: 'k' }],
     heatPointSets: new Map([['p', 1]]), heatUnratedSets: new Map([['u', 1]]), heatStoodSets: new Map([['s', 1]]),
     heatGroundSets: new Map([['g', 1]]), picksFacts: { allowed: 1, total: 2 }, heatSpots: [{ id: 1 }],
     reachById: new Map([[1, 1]]), effectiveReachById: new Map([[2, 2]]), hotTopics: [{ id: 'h' }],
@@ -66,7 +66,7 @@ describe('ShellThisWeek', () => {
   });
 
   it('gives the strip no best window, origin, dates or map door when there is none', async () => {
-    await mount({ weekBest: null, origin: undefined, showOnMap: null });
+    await mount({ weekBest: null, origin: undefined, showOnMap: undefined });
 
     expect(seen.strip.bestWindow).toBeNull();
     expect(seen.strip.origin).toBeNull();
