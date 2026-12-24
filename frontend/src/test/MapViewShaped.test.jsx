@@ -83,8 +83,8 @@ vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
 vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
 
 
-import MapView from '../components/MapView.jsx';
 import { getAstroConditions } from '../api/astroApi.js';
+import MapView from '../components/MapView.jsx';
 import { buildRegionVerdictIndex, buildShapedLeadIndex } from '../utils/mapVerdict.js';
 
 const TODAY = '2026-01-15';
