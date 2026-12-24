@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import useBodyScrollLock from '../hooks/useBodyScrollLock.js';
+import useDropWhenTight from '../hooks/useDropWhenTight.js';
 import { MapScreenContext } from '../context/MapScreenContext.jsx';
 import ScreenNote from './ScreenNote.jsx';
 import CloseButton from './shared/CloseButton.jsx';
@@ -180,13 +181,17 @@ export default function MapScreen({
     best && {
       key: 'best',
       testId: 'map-screen-best',
-      className: best.withheld ? 'wf-map-screen-best-withheld' : undefined,
+      className: best.withheld ? 'wf-map-screen-best wf-map-screen-best-withheld' : 'wf-map-screen-best',
       content: (
         <>
-          <span aria-hidden="true">
-            {best.withheld
-              ? `best: ${best.text}`
-              : ['best', `${best.rating}★`, best.text, best.within ? `within ${best.within}` : null].filter(Boolean).join(' ')}
+          {/* Two parts so the reach gives way first (`useDropWhenTight`) and then the name ellipsises; `spoken` keeps both. */}
+          <span className="wf-map-screen-best-line" aria-hidden="true">
+            <span className="wf-map-screen-best-head" data-tight-head="">
+              {best.withheld ? `best: ${best.text}` : ['best', `${best.rating}★`, best.text].filter(Boolean).join(' ')}
+            </span>
+            {!best.withheld && best.within && (
+              <span className="wf-map-screen-best-within" data-tight-extra="">{` within ${best.within}`}</span>
+            )}
           </span>
           <span className="sr-only">{best.spoken}</span>
         </>
@@ -194,6 +199,8 @@ export default function MapScreen({
     },
     confidence && { key: 'confidence', testId: 'map-screen-confidence', content: `${confidence.toLowerCase()} confidence` },
   ].filter(Boolean);
+  const factsRef = useRef(null);
+  useDropWhenTight(factsRef);
   const closeButton = <CloseButton label="Close the map" onClick={onClose} testId="map-screen-close" />;
   const windowSlotNode = (
     <div ref={setWindowSlot} className="wf-map-screen-window" data-testid="map-screen-window-slot" />
@@ -251,7 +258,7 @@ export default function MapScreen({
                   </>
                 )}
               </h2>
-              <p className="wf-map-screen-facts tabular-nums" data-testid="map-screen-facts">
+              <p ref={factsRef} className="wf-map-screen-facts tabular-nums" data-testid="map-screen-facts">
                 {facts.map((fact, index) => (
                   <span key={fact.key} data-testid={fact.testId} className={fact.className}>
                     {fact.content}
