@@ -242,6 +242,7 @@ and the file, before and after, in §9.
 | M3 | `refactor/mapview-m3` | #TBD | 2026-12-23 | 2,796 / 540 / 553 → 2,648 / 525 / 487 | 2,939 → 2,785 | `utils/mapScopeCounts.js`, `utils/mapWindowPanel.js`, `utils/mapList.js`, `utils/mapBarProps.js`; `olderDay` stays |
 | M4 | `refactor/mapview-m4` | #TBD | 2026-12-24 | 2,648 / 525 / 487 → 2,570 / 492 / 425 | 2,785 → 2,707 | `hooks/useMapHeader.js`, `hooks/useMapViewDoors.js`, `utils/mapHeader.js` (reuses M3's `planCardFor`); one new line disable, `preserve-manual-memoization` on `headerBest`, one `exhaustive-deps` moved |
 | M9 | `refactor/mapview-m9` | #TBD | 2026-12-24 | 2,570 / 492 / 425 → 2,516 / 490 / 422 | 2,707 → 2,654 | `hooks/useMapClockTicks.js` (state, pastness timer, High-water deadline). The deadline timer is not redundant: it also looks as soon as a row is picked, so one that ended during a sleep is left at once. Pinned first, with the lent-tide boundary |
+| M10 | `refactor/mapview-m10` (stacked on M9) | #TBD | 2026-12-24 | 2,516 / 490 / 422 → M10AFTER | 2,654 → M10FILE | `hooks/useMapWindowEvents.js` (scope pool, served rows, scoped times, verdicts, pick facts), `utils/mapWindowRows.js` (pending night ids, window position). Five hooks and two builders in place of one. Pinned first: the event list takes up each changed input on that change's own render (only `role` is unpinned) |
 
 ## 10. What the reviews of draft 1 changed
 

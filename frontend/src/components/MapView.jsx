@@ -12,7 +12,7 @@ import {
 import { auroraUpsellLabel } from './shared/ProUpsell.jsx';
 import { isLiteAlertShown } from '../utils/auroraLiteAlert.js';
 import { fetchTravelDayRanges } from '../api/travelDayApi.js';
-import { computeAutoSelection, formatEventTimeUk } from '../utils/conversions.js';
+import { computeAutoSelection } from '../utils/conversions.js';
 import { fitBoundsKey } from '../utils/fitBoundsKey.js';
 import { buildBriefingScoreIndex, lookupBriefingScore } from '../utils/briefingScoreIndex.js';
 import { lookupForWindow } from '../utils/locationSheet.js';
@@ -64,26 +64,19 @@ import MapBottomLeftChrome from './map/MapBottomLeftChrome.jsx';
 import MapToolbar from './map/MapToolbar.jsx';
 import MapTopicChips from './map/MapTopicChips.jsx';
 import MapEmptyPills from './map/MapEmptyPills.jsx';
-import { fadeAt, LAND_CLIP_MAX_ZOOM } from '../utils/heatHandover.js';
+import { fadeAt } from '../utils/heatHandover.js';
 import {
-  buildMapEvents, findEvIndex, isForwardableRow, isPastSolarWindow, nightPreviewDates, solarHorizonDates,
-  solarRowPredicate, anySolarRow, isNightKind, isHighWaterRow, nightLabel,
-  EVENT_KIND, HIGH_WATER,
+  findEvIndex, isForwardableRow, isPastSolarWindow, nightPreviewDates, solarHorizonDates, solarRowPredicate, anySolarRow, isNightKind, isHighWaterRow, nightLabel, EVENT_KIND, HIGH_WATER,
 } from '../utils/mapEvents.js';
 import { dayName } from '../utils/dayNames.js';
-import { buildEvVerdicts, regionNamesOf } from '../utils/mapVerdict.js';
-import { scopePoolWithinReach } from '../utils/mapReach.js';
 import { ANY_TIER_ID, reachIsMeasured, tierById } from '../utils/reachLens.js';
 import { heatSpotKey } from '../utils/heatSpots.js';
 import { listUnavailableReason } from '../utils/mapListReason.js';
 import {
   GATED_STATE, hasRatedState, isGatedIn, splitGround,
 } from '../utils/pickScope.js';
-import { buildThinCounts } from '../utils/mapThinSample.js';
-import { withScopedSolarTimes, withSelectedPlaceTimes, tooltipEventLabel } from '../utils/mapScopedTime.js';
 import { confidenceScalar, daysOut, resolveConfidence } from '../utils/confidenceUtils.js';
 import { latLngBounds } from '../utils/heatGeometry.js';
-import { landingRows, betterNextWindow } from '../utils/mapLanding.js';
 import {
   isCoastalTidalLocation, placePanelNarrow,
 } from '../utils/mapCallout.js';
@@ -132,6 +125,10 @@ import { buildMapList } from '../utils/mapList.js';
 import { useMapHeader } from '../hooks/useMapHeader.js';
 import { useMapViewDoors } from '../hooks/useMapViewDoors.js';
 import { useMapClockTicks, usePastnessTimer, useHighWaterDeadline } from '../hooks/useMapClockTicks.js';
+import {
+  useMapScopePool, useMapEventRows, useScopedMapEvents, useMapVerdicts, useShapedPickFacts,
+} from '../hooks/useMapWindowEvents.js';
+import { buildPendingNightRowIds, buildWindowPosition } from '../utils/mapWindowRows.js';
 import { buildRegionsJumpProps, buildFiltersPopoverProps, buildWindowControlProps } from '../utils/mapBarProps.js';
 import { mapViewPropTypes } from './MapView.propTypes.js';
 
@@ -808,10 +805,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     if (pools != null && drawn != null && drawn === tideViewSignature(b, pools.gatePool, pools.stripPool)) return;
     setTideBoundsVersion((v) => v + 1);
   }, []);
-  // The two render keys the clock bumps (`hooks/useMapClockTicks.js`); declared here because `servedMapEvents`
-  // reads them and sits above both timers.
+  // The two render keys the clock bumps (`hooks/useMapClockTicks.js`); declared here because the event list
+  // (`useMapEventRows`) reads them and both timers write them.
   const clockTicks = useMapClockTicks();
-  const { hwExpiryTick, pastTick } = clockTicks;
   const { status: auroraStatus, liteAlert } = useAuroraStatus();
   // The night aurora results are keyed to — from the backend, which owns the dusk/dawn rule.
   // Falls back to the local calendar date when status is absent (LITE, failed fetch, or a backend
@@ -2336,62 +2332,11 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * render — none of it is itself derived from `labelSpots` or from anything declared between the
    * two positions. The block opens with the scope pool, which the rows' solar times read.
    */
-  // ── The scope pool ──
-  /**
-   * The region names in scope — "My area" or "Everywhere", before every OTHER filter
-   * (map-landing-plan.md §3 L1, `docs/design/map-landing/README.md` §1).
-   *
-   * <p><b>Read off the scope pool, which is the point.</b> The design's first check is that
-   * minimum rating, reach, subject and dark-sky must never move the verdict while the scope segment
-   * must — so the tally's population is taken from the one pool that is already scope-only, the same
-   * pool the counts footer reports as "of K". A reader hiding 3★ locations cannot turn a Maybe into
-   * a Worth it, because no reader filter reaches this list at all.
-   *
-   * <p>⚠️ <b>Built from {@code heat?.enabled}, NOT from {@code heatOffered}</b>, and the difference
-   * is a real defect this phase's review caught. {@code heatOffered} used to fold in
-   * {@code !isAuroraMode} (until aurora heat A2 it gated whether the FIELD was drawable), and selecting any aurora night row sets
-   * {@code eventType} to `AURORA`, so routing the verdict through it emptied the scope and silently
-   * deleted the verdict from every SOLAR window in the list. Which regions are in the reader's scope
-   * is a fact about geography and has nothing to do with which layer is currently painted. L2's
-   * stepper ticks are exactly the case that would have exposed it: standing on an aurora row is when
-   * both neighbours are solar and both ticks must be coloured.
-   *
-   * <p>⚠️ A plain {@code const}, <b>not</b> a {@code useMemo}. Hoisted with {@code mapEvents}
-   * (§3 M5 task 1), and ahead of it since {@code withScopedSolarTimes} reads this pool, to sit
-   * BEFORE the {@code if (!date || locations.length === 0)} early return a few hundred lines
-   * down; a {@code useMemo} there would be a conditional hook — that is
-   * the trap {@code scopedRatedCount}'s own doc block records having already paid for once, in a
-   * lint error and a "rendered fewer hooks" failure — but a plain {@code const} pays no such cost
-   * on either side of that line. The work is a `Set` over ~50 spots.
-   */
-  const verdictScopePool = heat?.enabled
-    ? ((heatArea ? heat?.areaSpots : heat?.spots) || EMPTY_POINTS)
-    : EMPTY_POINTS;
-  const regionsInScope = useMemo(() => regionNamesOf(verdictScopePool), [verdictScopePool]);
-  /**
-   * The scope pool narrowed to the places inside the active drive tier (reach-scoped-card-plan R3), or the pool itself
-   * when the pill is not reach-scoped. The ONE population the scoped pill's tally, its rated count and its region
-   * names describe: the Plan's own gate over the scope segment's pool, so "WORTH IT · Lakes +1" and "· 3 rated"
-   * are about the same places the tier answer was computed for.
-   */
-  // Away, the server's answer is the ORIGIN region's alone (reach-scoped-card-plan D3: an away card never re-ranks other
-  // regions). It is therefore true of the Map only while the scope is that region (My area); at Everywhere it would say
-  // "Poor · The Peak · within 2h30" over a field that draws and counts the neighbouring regions too. So away at
-  // Everywhere the pill keeps the served verdict, with no scope words. Home is unaffected.
-  const reachActive = reachScope != null && (origin == null || (heatArea && Boolean(heat?.hasHome)));
-  const reachPool = useMemo(() => {
-    if (!reachActive) return verdictScopePool;
-    // Away, narrowed to the origin region itself: the base-to-everywhere drive map reaches into neighbours.
-    const own = origin ? verdictScopePool.filter((spot) => spot?.regionName === origin.name) : verdictScopePool;
-    return scopePoolWithinReach(own, reachEntryFor, reachScope.tierMinutes, driveTierMeasured);
-  }, [reachActive, reachScope, origin, verdictScopePool, reachEntryFor, driveTierMeasured]);
-  /** The regions in scope AND in reach, which the scoped pill's tally counts (its {@code scopedRegionCount}). */
-  const reachRegionsInScope = useMemo(() => regionNamesOf(reachPool), [reachPool]);
-  /** The reach answer {@code buildEvVerdicts} reads, or null when the pill is not reach-scoped. */
-  const reachVerdictSource = useMemo(
-    () => (reachActive ? { ...reachScope, regionsInScope: reachRegionsInScope } : null),
-    [reachActive, reachScope, reachRegionsInScope],
-  );
+  // The pool the verdicts are about (`hooks/useMapWindowEvents.js`, with the rows and verdicts below).
+  const scopePool = useMapScopePool({
+    heat, heatArea, origin, reachScope, reachEntryFor, driveTierMeasured,
+  });
+  const { verdictScopePool, regionsInScope, reachVerdictSource } = scopePool;
 
   // ⚠️ The LIVE night's row (overlay convergence C3). The window control's night rows come from STORED
   // results only (D-14), so a real alert whose scoring run has not stored anything yet had a live field
@@ -2428,62 +2373,14 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     const extra = liveNightRows ?? storedNightRows;
     return extra ? new Map([...auroraResultsByDate, [auroraNight, extra]]) : auroraResultsByDate;
   }, [liveNightRows, storedNightRows, auroraResultsByDate, auroraNight]);
-  // Whether NO location holds any forecast row at all — the aurora-only tab's state (`App` offers the
-  // pane then on a real alert alone). A hides-only forecast has hourly rows, so it is NOT this state.
-  const noForecastAtAll = useMemo(
-    () => locations.every((loc) => !(loc.forecastsByDate?.size > 0)),
-    [locations],
-  );
 
-  /**
-   * The Map tab's single chronological event list — map-tab-v2-plan.md §3 P6, replacing the
-   * date strip, the event pills and the in-map window select.
-   *
-   * <p>Memoised on its real inputs (performance-review-2026-10 P4e, F20), so every memo downstream
-   * of it can hit. ⚠️ <b>Time is an input.</b> {@code buildMapEvents} reads the app clock
-   * ({@code now = appNow()}, and {@code isEventTimePast} per row), so two ticks stand in for it:
-   * {@code hwExpiryTick}, which the High-water deadline timer bumps when that row's window ends, and
-   * {@code pastTick}, bumped by {@code usePastnessTimer} below at the next instant the builder's answer can change
-   * ({@code mapEvents.nextClockBoundary}: an afterglow expiry, a Big seas window end, UK midnight).
-   * Between boundaries the memos hold, however many renders happen.
-   */
   usePastnessTimer({ clockTicks, tideByWindow: heat?.tideByWindow, pastSolarWindows, bigSeas });
-  const nightOnScreen = useMemo(
-    () => ((isAstroMode || isAuroraMode) ? { eventType, date: nightDate } : null),
-    [isAstroMode, isAuroraMode, eventType, nightDate],
-  );
-  const eventAuroraDates = useMemo(
-    () => (liveNightOffered ? [...auroraAvailableDates, auroraNight] : auroraAvailableDates),
-    [liveNightOffered, auroraAvailableDates, auroraNight],
-  );
-  const servedMapEvents = useMemo(() => buildMapEvents({
-    solarWindows: heat?.windows || [],
-    tideByWindow: heat?.tideByWindow,
-    isEventTimePast,
-    forecastDates,
-    pastSolarWindows,
-    todayStr: mapTodayStr,
-    // D-14 (`utils/mapEvents.js`'s module doc): only nights not yet over become rows. The night in
-    // progress is `auroraNight`, the SAME value `App` hands `resolveMapDate`, so the two agree on
-    // which nights are over; and the night on screen keeps its row once it ends, so the pill never
-    // reads "No forecast" over stars this map is still painting for it. That exception is a row
-    // `App` would refuse, which is why `selectEvRow` forwards only `isForwardableRow` rows.
-    currentNightDate: auroraNight,
-    nightOnScreen,
-    astroAvailableDates,
-    astroConditionsByDate,
-    auroraAvailableDates: eventAuroraDates,
-    auroraResultsByDate: auroraNightRows,
-    isLite: role === 'LITE_USER',
-    formatTimeUk: formatEventTimeUk,
-    bigSeas,
-  // `hwExpiryTick` and `pastTick` are the clock (see above); neither is read inside the body, which is the
-  // one thing this directive excuses. It is line-level, on the deps array's opening bracket (where the rule
-  // reports the pair); the rule reports a missing dependency there too, so keep this list matched to the body.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [heat?.windows, heat?.tideByWindow, forecastDates, pastSolarWindows, mapTodayStr,
-    auroraNight, nightOnScreen, astroAvailableDates, astroConditionsByDate, eventAuroraDates,
-    auroraNightRows, role, bigSeas, hwExpiryTick, pastTick]);
+  const eventRows = useMapEventRows({
+    heat, forecastDates, pastSolarWindows, mapTodayStr, auroraNight, liveNightOffered, auroraAvailableDates,
+    isAstroMode, isAuroraMode, eventType, nightDate, astroAvailableDates, astroConditionsByDate, auroraNightRows,
+    role, bigSeas, clockTicks, locations,
+  });
+  const { noForecastAtAll } = eventRows;
   /**
    * The Lite aurora Pro door: the soonest served night, labelled the way the Pro row for it is. D-14's rule
    * (`isNightOffered`): while the served current night has not ended every served night stays (last night
@@ -2498,151 +2395,30 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     if (!soonest) return null;
     return { label: auroraUpsellLabel(nightLabel(soonest, mapTodayStr)) };
   })();
-  /**
-   * The same rows, each solar row's clock time the reader's BASE time (home, or the away origin), else the card's, else
-   * the scope pool's earliest (`utils/mapScopedTime.js`, ux-findings-plan.md F1). Display only: the elapsed test stays
-   * on the served instant.
-   */
-  const unselectedMapEvents = useMemo(() => withScopedSolarTimes({
-    events: servedMapEvents, spots: verdictScopePool, locations, formatTimeUk: formatEventTimeUk, base: baseLight,
-  }), [servedMapEvents, verdictScopePool, locations, baseLight]);
-  /** With a place selected, that place's own times; with none, the list above itself (same identity). */
-  const mapEvents = useMemo(() => withSelectedPlaceTimes({
-    events: unselectedMapEvents, selected: selectedLoc, slotIndex, scoreIndex, formatTimeUk: formatEventTimeUk,
-  }), [unselectedMapEvents, selectedLoc, slotIndex, scoreIndex]);
-  /**
-   * The night rows whose served rows the window control's preview has NOT answered — still in
-   * flight, or failed with nothing earlier to keep — by EV row id, for the callout's every-window
-   * strip: its cell for one of these reads "…", never the "—" that says this location is not rated
-   * that night.
-   *
-   * <p>⚠️ <b>Only nights the preview actually asks about</b> — {@code astroPreviewDates}/
-   * {@code auroraPreviewDates}, the same two lists its effects fetch, so the two cannot drift. A
-   * night outside them is never fetched by the preview, so it is never pending — marking it would
-   * leave "…" beside it for good. Its cell reads "—" unless it is the window on screen;
-   * `MapCallout`'s strip note says why.
-   *
-   * <p>A plain {@code const}, built fresh every render for the reason {@code mapEvents} above is:
-   * that list is itself new on every render. ⚠️ Hoisted alongside {@code mapEvents} above (§3 M5
-   * task 1) to sit BEFORE the {@code if (!date || locations.length === 0)} early return a few
-   * hundred lines down — harmless to compute unconditionally, since it is not a hook.
-   */
-  const pendingNightRowIds = new Set(mapEvents
-    .filter((row) => (row.kind === EVENT_KIND.ASTRO
-      ? astroPreviewDates.includes(row.date) && !astroConditionsByDate.has(row.date)
-      : row.kind === EVENT_KIND.AURORA
-        && auroraPreviewDates.includes(row.date) && !auroraResultsByDate.has(row.date)))
-    .map((row) => row.id));
-
-  /**
-   * Each solar EV row's verdict, the region it names, and how many other in-scope regions share its
-   * tier — keyed by row id (map-landing-plan.md §3 L1).
-   *
-   * <p>A thin wrapper over {@code utils/mapVerdict.buildEvVerdicts}, which holds the guards, the
-   * night-row rule and the keying so a test can reach them without a component — the correction the
-   * doors series' own no-caller-yet phase was given at review.
-   *
-   * <p>Memoised on {@code mapEvents}, itself memoised, so the identity holds between renders (P4e).
-   *
-   * <p>Read by the window control's verdict cell, its medallion and its two stepper ticks
-   * (map-landing-plan.md §3 L2).
-   */
-  const evVerdicts = useMemo(() => buildEvVerdicts({
-    events: mapEvents,
-    index: regionVerdictIndex,
-    regionsInScope,
-    // A shaped body carries no region mean to rank by (the server strips it), so the lead region comes
-    // served; `null` for everyone else keeps the pick exactly as it was.
-    shapedLeads: shaped ? shapedLeadIndex : null,
-    reach: shaped ? null : reachVerdictSource,
-  }), [mapEvents, regionVerdictIndex, regionsInScope, shaped, shapedLeadIndex, reachVerdictSource]);
-  /**
-   * The picks across each region (S5a-2), for a shaped body only: `pickGeography.regionPickSummaries`, from the
-   * served ids and each place's served sub-region. Null for every Pro, Admin and flag-off reader.
-   */
-  const regionPicks = shaped ? (heat?.regionPicks ?? null) : null;
-  /**
-   * The key's facts for a shaped body (S5a), drawn by the desktop legend panel and the phone's Layers section
-   * alike, and only while the veil and outline are actually drawn (the land clip is live below
-   * LAND_CLIP_MAX_ZOOM). Null for everyone else.
-   */
-  const legendPicks = heatOffered && shaped && zoom < LAND_CLIP_MAX_ZOOM
-    ? { allowed: heat.allowedCount ?? 0, total: (heat.spots || []).length } : null;
-  /**
-   * The doors' served counts (S5a-3), shaped bodies only: every place and sub-region the roster holds, the places the
-   * picks cover, and the sub-regions the server applies (the picked ones, never the limit).
-   */
-  const doorFacts = useMemo(() => {
-    if (!regionPicks) return null;
-    let subRegionCount = 0;
-    let picked = 0;
-    for (const summary of regionPicks.values()) {
-      subRegionCount += summary.subRegions.length;
-      picked += summary.pickedNames.length;
-    }
-    return {
-      total: (heat?.spots || []).length, subRegionCount, allowed: heat?.allowedCount ?? 0, picked,
-    };
-  }, [regionPicks, heat?.spots, heat?.allowedCount]);
-  /** Each region's count of picked sub-regions, for the labels' third line; null unshaped. */
-  const regionPickCounts = useMemo(() => (regionPicks
-    ? new Map([...regionPicks].map(([name, summary]) => [name, summary.pickedNames.length])) : null),
-  [regionPicks]);
-
-  /**
-   * The pill's `· N rated` per solar row — rated sky places in the SCOPE pool, shown only on a thin
-   * sample (thin-sample plan F4; `utils/mapThinSample.js` states the population and the gate).
-   */
-  const thinCounts = useMemo(() => buildThinCounts({
-    events: mapEvents,
-    verdicts: evVerdicts,
-    windowStates: heat?.windowStates,
-    scopePool: verdictScopePool,
-    // A reach-scoped verdict (R3) is about the places inside the tier, so its rated count is over those.
-    reachPool,
-  }), [mapEvents, evVerdicts, heat, verdictScopePool, reachPool]);
-
-  /**
-   * Your next two solar windows (map-landing-plan.md §3 L4's row selection, kept after the card was
-   * removed by map-landing-nocard-plan.md P1) — one call into the pure {@code utils/mapLanding.landingRows}.
-   * Read by the phone peek sheet's Windows heading ({@code landingHeader(nextTwo)}) and by the window
-   * pill's "is better" line ({@code betterNext} below).
-   *
-   * <p>Built fresh every render, like {@code mapEvents} and {@code evVerdicts} above and for the
-   * identical reason: {@code mapEvents} is a new array on every render, so a memo listing it could
-   * never hit.
-   */
-  const nextTwo = landingRows({ events: mapEvents, verdicts: evVerdicts });
-
-  /** Which EV row is "now showing" — derived from `eventType`/`nightDate`, never a second store. */
-  const activeEvIndex = findEvIndex(mapEvents, eventType, nightDate);
-
-  /**
-   * The window pill's "<day> <event> is better" line (map-landing-nocard-plan.md §2, P2). Withheld on a
-   * phone by not being computed (D3): the pill has no room there and the stepper ticks carry the tier.
-   */
-  const betterNext = isMobile ? null : betterNextWindow({
-    rows: nextTwo, activeIndex: activeEvIndex, thinCounts,
+  const scopedEvents = useScopedMapEvents({
+    eventRows, scopePool, locations, baseLight, selectedLoc, slotIndex, scoreIndex,
   });
-
-  /**
-   * The active EV row's label+time, for {@code MapLabels}' hover tooltip "event" line
-   * (`docs/design/map-tab-v2/README.md` "Interactions & behaviour": "Tooltip: name, event, N★
-   * verdict, region · drive · Bortle"). Read straight off the row the window control itself shows
-   * as current, so the tooltip can never name a different window than the pill does.
-   */
-  const mapEventLabel = (() => {
-    const row = mapEvents[activeEvIndex];
-    if (!row) return '';
-    return tooltipEventLabel({
-      row, selected: selectedLoc, locations, slotIndex, scoreIndex, formatTimeUk: formatEventTimeUk,
-    });
-  })();
-
-  /** The row `MapCallout`'s verdict block and "every window" strip treat as "now showing" — the
-   * SAME row the pill/tooltip above already read off `activeEvIndex`, never a second lookup. */
-  const activeMapEvent = mapEvents[activeEvIndex] ?? null;
-  const activeMapEventId = activeMapEvent?.id ?? null;
+  const { mapEvents } = scopedEvents;
+  // A plain const, built fresh every render and above the early return (map-mobile-sheet-plan.md M5 task 1).
+  const pendingNightRowIds = buildPendingNightRowIds({
+    mapEvents, astroPreviewDates, astroConditionsByDate, auroraPreviewDates, auroraResultsByDate,
+  });
+  const verdictsModel = useMapVerdicts({
+    scopedEvents, scopePool, regionVerdictIndex, shaped, shapedLeadIndex, heat,
+  });
+  const { evVerdicts, thinCounts } = verdictsModel;
+  const pickFacts = useShapedPickFacts({
+    shaped, heat, heatOffered, zoom,
+  });
+  const {
+    regionPicks, legendPicks, doorFacts, regionPickCounts,
+  } = pickFacts;
+  const windowPosition = buildWindowPosition({
+    mapEvents, evVerdicts, thinCounts, eventType, nightDate, isMobile, selectedLoc, locations, slotIndex, scoreIndex,
+  });
+  const {
+    nextTwo, activeEvIndex, betterNext, mapEventLabel, activeMapEvent, activeMapEventId,
+  } = windowPosition;
   /**
    * Whether the open warning's panel is actually on screen: the id still matches a warning in force for the window
    * shown. A poll that withdraws it, or a window move, makes this false while the id lingers, so the Escape rung
