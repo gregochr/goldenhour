@@ -657,6 +657,9 @@ public record BriefingSlot(
      * built with horizon data, the cloud layers about 110 km out on the sun side and the opposite
      * side (the briefing's horizon points).
      *
+     * <p>Stored in full; the HTTP response drops the figures only the server reads
+     * ({@code ServedBriefingJsonConfig}).
+     *
      * @param lowCloudPercent             low cloud cover (%)
      * @param precipitationMm             precipitation in mm
      * @param visibilityMetres            visibility in metres
@@ -802,7 +805,7 @@ public record BriefingSlot(
      *                                  stored
      * @param tideDirection             {@code "RISING"} or {@code "FALLING"} at the light, null
      *                                  alongside {@link #tideLevel}
-     * @param tideHeight                the interpolated height at the light, already formatted,
+     * @param tideHeight                (stored, not served) the interpolated height at the light, already formatted,
      *                                  e.g. {@code "2.6 m"}; null alongside {@link #tideLevel}
      * @param tideShortfall             {@code "HIGHER"} when the state sits below every water the
      *                                  location wants, {@code "LOWER"} when it sits above every

@@ -7,13 +7,16 @@ import { lookupForWindow, shortDow, slotVerdictOf, unratedSlotWord } from './loc
 import { formatTemperature, formatWind } from './hourlyComfort.js';
 import { formatInstantUk, isTravelDate } from './conversions.js';
 import { modelLabel } from './modelLabels.js';
-import { SKY_LABEL } from './skyCondition.js';
+import { SKY_LABEL, WET_SKIES } from './skyCondition.js';
 import { AWAY_STATE_LABEL } from './windowFirstStrip.js';
 import { NIGHT_RETRY_LINE } from './mapCallout.js';
 import { CONFIDENCE_TIERS } from './confidenceUtils.js';
 
-/** The clear-or-cloud sky words that may be followed by "overhead"; fog, rain and the rest never are. */
-const OVERHEAD_SKIES = new Set(['HIGH_CLOUD', 'CLEAR', 'MOSTLY_CLEAR', 'PARTLY_CLOUDY', 'CLOUDY', 'OVERCAST']);
+/**
+ * The skies the conditions box names: weather a reader dresses or decides by. The cloud ladder is left out, because
+ * it reads against the rating above it (a high-cloud canvas scores well and is also "overcast").
+ */
+const HEADLINE_SKIES = new Set([...WET_SKIES, 'FOG', 'MIST']);
 
 /** The event's display word: 'Sunrise'/'Sunset'/'High water'/'Astro'/'Aurora'. */
 export function kindWord(event) {
@@ -206,11 +209,9 @@ export function verdictWhen(event, { rated, slot }) {
   return { when, confidence };
 }
 
-/** The sky word of the conditions box; "overhead" follows a clear or cloud word only. */
+/** The sky word of the conditions box, only for rain, snow, thunder, fog or mist; null otherwise. */
 export function skyHeadline(sky) {
-  const word = sky ? SKY_LABEL[sky] : null;
-  if (!word) return null;
-  return OVERHEAD_SKIES.has(sky) ? `${word} overhead` : word;
+  return HEADLINE_SKIES.has(sky) ? SKY_LABEL[sky] : null;
 }
 
 /** The rain words: millimetres when some fell, else a chance, else "no rain" when the slot said so. */

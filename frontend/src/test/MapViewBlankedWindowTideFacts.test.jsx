@@ -135,7 +135,7 @@ const DAYS = [{
         locationName: 'Bamburgh',
         tideState: 'LOW',
         tideAligned: false,
-        tideFitPhrase: 'wants high water · low tide, rising at 05:30 · 0.9 m of 4.3 m',
+        tideFitPhrase: 'wants high water · low tide, rising at 05:30',
         tideShortfall: 'HIGHER',
       }],
     },
