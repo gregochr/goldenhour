@@ -125,3 +125,15 @@ describe('useAskDock', () => {
     expect(result.current.dockQuiet).toBe(false);
   });
 });
+
+describe('useAskDock: the column it hands the shell', () => {
+  it.each([
+    ['nothing is docked', {}, false],
+    ['the guide is docked', { guide: DOCKED }, true],
+  ])('makes a row or not when %s', (_name, over, row) => {
+    const { result } = renderDock(over);
+
+    expect(Boolean(result.current.dockedRow)).toBe(row);
+    expect(result.current.dockEdge).toBe(0);
+  });
+});
