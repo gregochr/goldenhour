@@ -858,6 +858,22 @@ describe('areas in Find (F2)', () => {
       // Gated places sort after the places the reader may see.
       expect(rows[rows.length - 1]).toBe(saltburn);
     });
+
+    describe('the area sheet’s foot, pinned before the doors moved', () => {
+      it('the foot’s lens holds the area’s own members only', async () => {
+        const onOpenMapTab = vi.fn();
+        mount({ ctx: areaCtx(), props: { mapPane: MAP_PANE, onOpenMapTab } });
+        await ready();
+        await findArea('tynedale');
+        fireEvent.click(screen.getByRole('option', { name: /Tynedale/ }));
+        await screen.findByTestId('area-sheet');
+        await settle();
+
+        fireEvent.click(screen.getByTestId('area-sheet-map'));
+
+        expect(onOpenMapTab.mock.calls[0][0].focusNames).toStrictEqual(['Whitby']);
+      });
+    });
   });
 
   describe('on Coming up', () => {
@@ -1081,6 +1097,19 @@ describe('Your places through the shell (find-and-favourites-plan.md F4)', () =>
     await ready();
     expect(screen.queryByTestId('your-places')).toBeNull();
     expect(screen.queryByTestId('your-places-hint')).toBeNull();
+  });
+
+  describe('a place chip’s frame, pinned before the doors moved', () => {
+    it('a place chip with a window frames home and the place', async () => {
+      const onOpenMapTab = vi.fn();
+      favouritesCtx = favouritesValue({ places: [WHITBY], locationIds: [WHITBY] });
+      mount({ ctx: favCtx(), props: { mapPane: MAP_PANE, onOpenMapTab } });
+      await ready();
+
+      fireEvent.click(await screen.findByTestId('your-places-chip'));
+
+      expect(onOpenMapTab.mock.calls[0][0]).toMatchObject({ locationName: 'Whitby', frame: 'home-and-place' });
+    });
   });
 });
 
