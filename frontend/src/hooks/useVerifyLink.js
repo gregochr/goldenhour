@@ -36,10 +36,12 @@ export default function useVerifyLink({
       setVerifiedUsername(data?.username ?? null);
       setError('');
       setStep(STEPS.SET_PASSWORD);
+      setLoading(false);
     } catch (err) {
-      if (verifiedRef.current) return; // a late failure of a duplicate verify, after SET_PASSWORD opened
+      // A late failure of a duplicate verify, after SET_PASSWORD opened: nothing of the page's is its to
+      // change, and {@code loading} may by now be holding the password button.
+      if (verifiedRef.current) return;
       setError(err?.response?.data?.error ?? 'Verification failed. The link may be invalid or expired.');
-    } finally {
       setLoading(false);
     }
   }, [setStep, setError, setLoading]);
