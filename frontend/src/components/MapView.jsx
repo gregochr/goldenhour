@@ -15,7 +15,7 @@ import { fetchTravelDayRanges } from '../api/travelDayApi.js';
 import { computeAutoSelection, formatEventTimeUk, parseUtcInstant } from '../utils/conversions.js';
 import { fitBoundsKey } from '../utils/fitBoundsKey.js';
 import { buildBriefingScoreIndex, lookupBriefingScore } from '../utils/briefingScoreIndex.js';
-import { lightWindows, lookupForWindow } from '../utils/locationSheet.js';
+import { lookupForWindow } from '../utils/locationSheet.js';
 import { resolveStandDown } from '../utils/standDown.js';
 import {
   isNightOver, isStillCurrent, resolveAuroraNight, ukDateStr,
@@ -70,12 +70,11 @@ import {
   solarRowPredicate, anySolarRow, isNightKind, isHighWaterRow, nightLabel,
   EVENT_KIND, HIGH_WATER, nextClockBoundary,
 } from '../utils/mapEvents.js';
-import { dayName, titleDateOf } from '../utils/dayNames.js';
+import { dayName } from '../utils/dayNames.js';
 import { buildEvVerdicts, regionNamesOf } from '../utils/mapVerdict.js';
 import { scopePoolWithinReach } from '../utils/mapReach.js';
 import { ANY_TIER_ID, reachIsMeasured, tierById } from '../utils/reachLens.js';
 import { heatSpotKey } from '../utils/heatSpots.js';
-import { windowKey } from '../utils/windowKeys.js';
 import { listUnavailableReason } from '../utils/mapListReason.js';
 import {
   GATED_STATE, hasRatedState, isGatedIn, splitGround,
@@ -88,8 +87,7 @@ import { landingRows, betterNextWindow } from '../utils/mapLanding.js';
 import {
   isCoastalTidalLocation, placePanelNarrow,
 } from '../utils/mapCallout.js';
-import { isEventTimePast, AFTERGLOW_MS, formatDriveDuration } from '../utils/briefingDisplay.js';
-import { bestReachLine } from './WindowFirstHeatStrip.jsx';
+import { isEventTimePast, AFTERGLOW_MS } from '../utils/briefingDisplay.js';
 import {
   stripModel, siblingEventTime, coastalInView, tideViewSignature,
 } from '../utils/mapTideFit.js';
@@ -131,6 +129,8 @@ import { buildRegionJumpRows } from '../utils/mapJumpRows.js';
 import { buildMarkerGeometry, buildScopeCounts, buildLegendCountsProps } from '../utils/mapScopeCounts.js';
 import { buildSelectedWindow, buildWindowRows } from '../utils/mapWindowPanel.js';
 import { buildMapList } from '../utils/mapList.js';
+import { useMapHeader } from '../hooks/useMapHeader.js';
+import { useMapViewDoors } from '../hooks/useMapViewDoors.js';
 import { buildRegionsJumpProps, buildFiltersPopoverProps, buildWindowControlProps } from '../utils/mapBarProps.js';
 import { mapViewPropTypes } from './MapView.propTypes.js';
 
@@ -2780,98 +2780,10 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const askRowOn = isMobile && askOffered;
   /** A pick may OPEN its place: the phone's chips (`askRowOn`) and, beside Ask's dock, the laptop's cards and markers. */
   const askMayOpenPlace = askRowOn || dockPickOn;
-  const headerCard = activeMapEvent?.kind === EVENT_KIND.SOLAR && !activeMapEvent.past && activeMapEvent.served !== false
-    ? (windowCardsByKey?.get(windowKey(activeMapEvent.date, activeMapEvent.eventType)) ?? null)
-    : null;
-  const headerTitle = activeMapEvent?.label ?? null;
-  const headerTitleDate = titleDateOf(activeMapEvent, mapTodayStr);
-  const headerVerdict = headerCard?.verdictLabel ?? null;
-  const headerConfidence = headerCard?.confidence ?? null;
-  /**
-   * The window's blue and golden hour for the header (screen-spec.md D4): {@code lightWindows} over THIS pane's own
-   * {@code scoreIndex} row, for the selected place, else for the header card's best reachable place. Served score rows
-   * only, never a calculation and never the masthead's endpoint (that one is today at home). Null for a night (no
-   * light clause) and when the place has no score row.
-   */
-  const headerLightWho = selectedLoc
-    ? { id: selectedLoc.id, name: selectedLoc.name }
-    : (headerCard?.bestReach ? { id: headerCard.bestReach.locationId ?? null, name: headerCard.bestReach.locationName } : null);
-  const headerLightEvent = activeMapEvent?.kind === EVENT_KIND.SOLAR ? activeMapEvent : null;
-  const headerLightNow = headerLightWho && headerLightEvent
-    ? lightWindows(
-      lookupForWindow(scoreIndex, headerLightWho.id, headerLightWho.name, headerLightEvent.date, headerLightEvent.eventType),
-      headerLightEvent.eventType,
-    )
-    : null;
-  // `lightWindows` builds a new array every render, so the published object is memoised on a stable primitive key of its
-  // content (two windows at most; labels and ranges are plain words and times).
-  const [firstWindow, secondWindow] = headerLightNow ?? [];
-  const headerLightKey = `${firstWindow?.label}|${firstWindow?.range}|${secondWindow?.label}|${secondWindow?.range}`;
-  const headerLightPlace = headerLightNow ? headerLightWho?.name ?? null : null;
-  /**
-   * The header's best fact: the Plan card's own Best line (`bestReachLine`, the licensed `bestReach` pick), named place
-   * and star, or "no clear pick" where the guard withheld one; nothing for every other outcome. The reach clause is
-   * spec D4's `within 45 min`, only with a measured drive and a finite tier. Never the window-wide `bestRating`.
-   */
-  const bestLine = headerCard && (headerCard.bestReach || headerCard.bestReachWithheld === true)
-    ? bestReachLine(headerCard)
-    : null;
-  const bestWithin = headerCard?.reachMeasured && headerCard.reachLimitMinutes != null
-    ? formatDriveDuration(headerCard.reachLimitMinutes)
-    : null;
-  const bestWithheld = bestLine != null && !headerCard.bestReach;
-  const bestRatingShown = bestLine?.rating ?? null;
-  const bestText = bestLine?.value ?? null;
-  const bestSpoken = bestLine?.spoken ?? null;
-  const headerBest = useMemo(
-    () => (bestText != null
-      ? {
-        rating: bestRatingShown,
-        text: bestText,
-        withheld: bestWithheld,
-        within: bestWithin,
-        spoken: bestWithin ? `${bestSpoken}, within ${bestWithin}` : bestSpoken,
-      }
-      : null),
-    [bestText, bestRatingShown, bestWithheld, bestWithin, bestSpoken],
-  );
-  // The light is at the best place when it is the best place's own score row (id, else name when an id is missing);
-  // otherwise the header names the light's place, so "best" and "blue/golden" never read as one place by accident.
-  const bestReachPick = headerCard?.bestReach ?? null;
-  // With no place selected the light always names its place: the header's time is the base's, not this place's, so
-  // an unnamed light would read as if it were the base's too (ux-findings-plan.md F1).
-  const headerLightAtBest = selectedLoc != null && headerLightNow != null && bestReachPick != null
-    && headerLightWho != null
-    && (headerLightWho.id != null && bestReachPick.locationId != null
-      ? headerLightWho.id === bestReachPick.locationId
-      : headerLightWho.name === bestReachPick.locationName);
-  const headerLight = useMemo(
-    () => (headerLightNow
-      ? { place: headerLightPlace, atBest: headerLightAtBest, windows: headerLightNow.map(({ label, range }) => ({ label, range })) }
-      : null),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the content (`headerLightKey`), not the fresh array
-    [headerLightKey, headerLightPlace, headerLightAtBest],
-  );
-  const publishHeader = mapScreen?.publishHeader;
-  useEffect(() => {
-    publishHeader?.({
-      title: headerTitle, titleDate: headerTitleDate, verdictLabel: headerVerdict, best: headerBest,
-      confidence: headerConfidence,
-    });
-  }, [publishHeader, headerTitle, headerTitleDate, headerVerdict, headerBest, headerConfidence]);
-  const routeDate = activeMapEvent?.date ?? null;
-  const routeEventType = activeMapEvent?.eventType ?? null;
-  const routeLocationId = selectedLocationName == null
-    ? null
-    : (locations.find((l) => l.name === selectedLocationName)?.id ?? null);
-  const publishRoute = mapScreen?.publishRoute;
-  // `viewOpen` is a dependency so a REOPEN republishes the route the pane is still on: the pane stays mounted behind
-  // `hidden`, its route does not change, and without this the layer would take the request's seed (or none) instead.
-  const viewOpen = mapScreen?.open ?? true;
-  useEffect(() => {
-    if (!viewOpen) return;
-    publishRoute?.({ date: routeDate, eventType: routeEventType, locationId: routeLocationId });
-  }, [publishRoute, routeDate, routeEventType, routeLocationId, viewOpen]);
+  // The view's header and address: what the map view's title row and `#map/...` url are told.
+  const { headerLight, viewOpen } = useMapHeader({
+    mapScreen, activeMapEvent, windowCardsByKey, mapTodayStr, selectedLoc, scoreIndex, selectedLocationName, locations,
+  });
   /**
    * The last door nonce whose arrival is SPENT (Fell F5g): the best bet opened, or the door named a place of its own, or
    * the reader chose something first. One chance per door.
@@ -3053,20 +2965,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     warnFocusRef.current = false;
     warnStripRef.current.focus({ preventScroll: true });
   });
-  // The Escape ladder is defined below (it reads values derived after the early return); the view reaches it
-  // through this ref, assigned there on every render.
-  const escapeCloseRef = useRef(() => false);
-  const publishEscape = mapScreen?.publishEscape;
-  useEffect(() => {
-    publishEscape?.(() => escapeCloseRef.current());
-  }, [publishEscape]);
-  // The window stepper for the arrow keys on the view's header: the window control's OWN step (it keeps this ref
-  // pointed at it), so every guard it has (loading, either end, the older-day fetch) applies and none is re-derived.
-  const stepControlRef = useRef(null);
-  const publishStep = mapScreen?.publishStep;
-  useEffect(() => {
-    publishStep?.((delta) => stepControlRef.current?.(delta));
-  }, [publishStep]);
+  const { escapeCloseRef, stepControlRef } = useMapViewDoors(mapScreen);
 
   /**
    * A map with NO solar row opens on the live aurora night (overlay convergence C3, plan §3 C3).

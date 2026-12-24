@@ -9,9 +9,9 @@ import { buildPanelRegionRows } from './mapDrilldown.js';
 /**
  * The Plan's own card for the window on screen (glance-to-map-plan.md G1), found by {@code windowKey} in the shell's
  * live {@code windowCards}. Null where no card exists: a past window, a travel day, a D-13 filler, a night and High
- * water. The "Best bet · why" pill and the List both read it; nothing here picks, scopes or scores anything.
+ * water. The "Best bet · why" pill, the List and the view's header read it; nothing here picks, scopes or scores anything.
  */
-function planCardFor(activeMapEvent, windowCardsByKey) {
+export function planCardFor(activeMapEvent, windowCardsByKey) {
   return activeMapEvent?.kind === EVENT_KIND.SOLAR && !activeMapEvent.past
     && activeMapEvent.served !== false
     ? (windowCardsByKey?.get(windowKey(activeMapEvent.date, activeMapEvent.eventType)) ?? null)
