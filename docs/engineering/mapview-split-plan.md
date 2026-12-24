@@ -242,7 +242,7 @@ and the file, before and after, in §9.
 | M2 | `refactor/mapview-m2` | #2448 | 2026-12-23 | 2,822 / 557 / 590 → 2,796 / 540 / 553 | 2,965 → 2,939 | `utils/mapEmptyStates.js`, `utils/mapPlacePlacement.js`, `utils/mapJumpRows.js`; the no-data early return stays |
 | M3 | `refactor/mapview-m3` | #2459 | 2026-12-23 | 2,796 / 540 / 553 → 2,648 / 525 / 487 | 2,939 → 2,785 | `utils/mapScopeCounts.js`, `utils/mapWindowPanel.js`, `utils/mapList.js`, `utils/mapBarProps.js`; `olderDay` stays |
 | M4 | `refactor/mapview-m4` | #2461 | 2026-12-24 | 2,648 / 525 / 487 → 2,570 / 492 / 425 | 2,785 → 2,707 | `hooks/useMapHeader.js`, `hooks/useMapViewDoors.js`, `utils/mapHeader.js` (reuses M3's `planCardFor`); `headerBest` has its own file-local hook, so no new disable; one `exhaustive-deps` moved |
-| M9 | `refactor/mapview-m9` | #TBD | 2026-12-24 | 2,570 / 492 / 425 → 2,516 / 490 / 422 | 2,707 → 2,654 | `hooks/useMapClockTicks.js` (state, pastness timer, High-water deadline). The deadline timer is not redundant: it also looks as soon as a row is picked, so one that ended during a sleep is left at once. Pinned first, with the lent-tide boundary |
+| M9 | `refactor/mapview-m9` | #TBD | 2026-12-24 | 2,570 / 492 / 425 → 2,516 / 490 / 422 | 2,707 → 2,654 | `hooks/useMapClockTicks.js` (state, pastness timer, High-water deadline). The deadline timer is not redundant: it also looks as soon as a row is picked, so one that ended during a sleep is left at once. Pinned first, with the lent-tide boundary. In its own file the hook missed the per-file branch floor, so four `timer != null` guards before `clearTimeout` and one `?? null` (both no-ops) went |
 
 ## 10. What the reviews of draft 1 changed
 
