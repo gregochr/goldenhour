@@ -34,6 +34,24 @@ describe('LocalRadiusControl', () => {
     expect(screen.getByTestId('settings-local-radius')).not.toHaveClass('opacity-45');
   });
 
+  it('runs from 10 to 50 miles in steps of 2', () => {
+    draw();
+    expect(slider()).toHaveAttribute('min', '10');
+    expect(slider()).toHaveAttribute('max', '50');
+    expect(slider()).toHaveAttribute('step', '2');
+  });
+
+  it('ties the visible label to the slider, so a press on the words reaches it', () => {
+    draw();
+    const found = screen.getByRole('slider', { name: 'Local radius' });
+    expect(screen.getByText('Local radius').closest('label').control).toBe(found);
+  });
+
+  it('announces the save state politely', () => {
+    draw();
+    expect(screen.getByTestId('settings-radius-status')).toHaveAttribute('aria-live', 'polite');
+  });
+
   it('shows the 22-mile default for a radius never chosen', () => {
     draw({ radius: null });
     expect(slider()).toHaveValue('22');

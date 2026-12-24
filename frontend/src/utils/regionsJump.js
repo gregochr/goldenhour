@@ -150,7 +150,7 @@ export function buildNightRegionBest(rows, spots) {
  * <p><b>The score comes from whatever {@code bestRatingFor} the caller built.</b> For a SOLAR window
  * that is the served {@code BriefingRegion.bestRating} ({@link regionBestRatingFor}); for a night
  * window it is {@link buildNightRegionBest}'s grouped {@code mapEvents.bestOfNight} — both are
- * resolved by the CALLER (`MapView.jsx`'s `jumpBestRatingFor`), which knows which kind of event is
+ * resolved by the CALLER (`utils/mapJumpRows.js`'s `jumpBestRatingFor`), which knows which kind of event is
  * active, and this function stays agnostic to that distinction. A region with nothing to show
  * (`bestRatingFor` returns null, or is omitted) renders with no swatch, exactly like an unscored
  * solar row beyond the briefing horizon does elsewhere on this tab ({@code WindowControl}'s own

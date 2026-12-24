@@ -228,4 +228,75 @@ describe('useAuthLinkTokens', () => {
       expect(result.current.inviteToken).toBeNull();
     });
   });
+
+  describe('a new link pasted into the same tab', () => {
+    /** What the browser does when only the fragment changes: no load, just the event. */
+    function paste(url) {
+      act(() => {
+        window.history.pushState({ kept: true }, '', url);
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+      });
+    }
+
+    it('on /verify, takes the new token and cleans the address as the first load does', () => {
+      openAt('/verify#token=old');
+      const { result } = mount();
+
+      paste('/verify#token=new');
+
+      expect(result.current.verifyToken).toBe('new');
+      expect(address()).toBe('/verify');
+      expect(window.history.state).toEqual({ kept: true });
+      expect(takeLinkToken()).toBe('new');
+    });
+
+    it('keeps the token it had when the fragment carries none', () => {
+      openAt('/verify#token=old');
+      const { result } = mount();
+
+      paste('/verify#section');
+
+      expect(result.current.verifyToken).toBe('old');
+      expect(address()).toBe('/verify#section');
+    });
+
+    it('for a signed-in reader, cleans the address and verifies nothing', () => {
+      openAt('/verify');
+      const { result } = mount('session');
+
+      paste('/verify#token=new');
+
+      expect(result.current.verifyToken).toBeNull();
+      expect(address()).toBe('/verify');
+    });
+
+    it('leaves other paths alone', () => {
+      const { result } = mount();
+
+      paste('/#token=elsewhere');
+
+      expect(result.current.verifyToken).toBeNull();
+      expect(address()).toBe('/#token=elsewhere');
+    });
+
+    it('verifies for a reader who has signed out since the page opened', () => {
+      openAt('/verify');
+      const { result, rerender } = mount('session');
+      rerender({ session: null });
+
+      paste('/verify#token=new');
+
+      expect(result.current.verifyToken).toBe('new');
+    });
+
+    it('stops listening when it unmounts', () => {
+      openAt('/verify');
+      const { unmount } = mount();
+      unmount();
+
+      paste('/verify#token=late');
+
+      expect(address()).toBe('/verify#token=late');
+    });
+  });
 });

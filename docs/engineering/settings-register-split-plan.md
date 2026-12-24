@@ -1,6 +1,6 @@
 # Splitting `UserSettingsModal.jsx` and `RegisterPage.jsx`
 
-**Status: settings in progress; registration steps R2 to R5 are built (2026-12-23). Landed steps are in §9.** These are the last two of the four over-length files that follow
+**Status: settings steps S1 to S8 are built, and registration steps R2 to R5 (2026-12-23). Landed steps are in §9.** These are the last two of the four over-length files that follow
 `shell-app-split-plan.md`. Both splits are **behaviour-preserving**, and every step follows that plan's §4 rules (pins first, a hook
 keeps its slot, a drawn block keeps its mount condition in the parent, one PR per step).
 
@@ -85,8 +85,8 @@ All three effects are passive. There is no `useId`, no layout effect, no `useMem
 1. **One `Modal`, three views (556-564).** Spinner, result and body must stay `<Modal>` returned by the same component at the same position. A view component may hold only the *children*. If it held the `Modal`, the dialog would remount, lose its recorded opener and re-run its focus effects. Keep the three keys (575, 601, 1066). The prototype kept the same dialog node across a refresh (tested).
 2. **State must stay above the body.** Refresh unmounts the whole body. Typed postcode, lookup result, radius, an open delete region and its typed password survive only because their state is in the parent. Moving that state into a section component would lose it. Hooks are called in the parent; sections are drawn from their results. Already lost today: the password eye, and `SubRegionSettingsSection`, which refetches.
 3. **The landing effect is a parent layout effect (202).** It runs after all sections have committed and their refs are set. In a section it would run too early. `UserSettingsModal.test.jsx:988` pins the timing.
-4. **Passive effect order today:** callback ref 96, focus field 248, minute tick 254, read 263, marketing refocus 405, `useBackLayer` 504 (its own two). `Modal`'s effects, as a child's, run before all of them.
-   The prototype moves marketing refocus and the read ahead of the focus field. By reading this is safe: on mount only the ref, tick, read and Back effects do anything, the read starts after the ref is set, and refocus and focus-field can never fire in one commit. The PR needs a slot table.
+4. **Passive effect order** (after S8): the callback ref and the read (`useSettingsRead`), focus field (`useHomeRecord`), minute tick, marketing refocus, `useBackLayer` (its own two). `Modal`'s effects, as a child's, run before all of them.
+   Before the split it was callback ref, focus field, tick, read, refocus, Back. The read and the focus field swapping cannot be seen: on mount only the ref, read, tick and Back effects do anything, the read starts after the ref is set, and refocus and focus-field can never fire in one commit.
 5. **`stacked`** withholds Escape and sets `inert` while the sub-region sheet or guide is over the dialog (91, 1054, 1062). Escape also stands down in the spinner, which has no `onClose`.
 6. **Back** is one registration for all three views, `block` during refresh or delete (504). It must not move into a view or section.
 7. **Phone rotation:** the body wrapper div is always there (1080), so crossing 639px does not remount the sub-region draft. Keep it.
@@ -266,12 +266,15 @@ Four PRs, in this order. Sizes are **measured on a prototype after each step**, 
 6. ~~The waitlist email field has no label and no `autoComplete`.~~ Fixed in #2419.
 7. ~~The set-password form has no username field.~~ Fixed in #2423. Still not tried with a real password manager.
 8. ~~A double press on Resend sends two requests.~~ Fixed in #2419, with the focus dropped by `disabled` buttons.
-9. **New. A late duplicate verify frees the held password button.** Reproduced under `StrictMode` in jsdom. The second verify's `finally` (`RP:123`) sets `loading` to false even when its failure is ignored (`RP:120`).
-   If the reader has already pressed Complete registration, the button comes back and a second press sends a second set-password request.
-   By reading, the effect runs once in production, so this looks like a development-only fault today. The fix is small: skip that `setLoading` for the ignored failure.
-10. **New, by reading. "Request a new verification email" does not do that** (`RP:491-497`). It calls `onBackToLogin`, which opens the sign-in page, and that page has no resend.
-   Registering again with the same address works only with a **different username**: `UserService.createPendingUser` refuses a taken username before it clears the unfinished account.
-   Otherwise the reader waits for a reminder email, days later. The fix: ask for the address on that screen and call `POST /api/auth/resend-verification`, which already exists and is rate limited.
+9. ~~A late duplicate verify frees the held password button.~~ Fixed after R5: `useVerifyLink` leaves `loading` alone for the failure it ignores. A separate busy state for the password step would have been the larger change. Only seen under `StrictMode`.
+10. ~~"Request a new verification email" only opens sign-in.~~ Fixed after R5: the expired-link step asks for the address (`register/RequestLinkForm`) and calls `POST /api/auth/resend-verification`, which needs no Turnstile token.
+11. ~~Settings: a home save that lands wipes the result and Save row of a newer lookup, while the field text stays.~~ Fixed (`fix/settings-newer-lookup`, #2450).
+12. ~~`UserSettingsModal.test.jsx`'s "where focus goes..." tests fail on some shuffle seeds, on `main` too.~~ Fixed: the "last calculated" test faked `setTimeout`, which left jsdom's animation frames stopped (`test/settings-focus-shuffle`, #2456).
+13. **Open, server side, by reading.** `resend-verification` answers 200 for an unknown or already verified address, but 429 only for an account that is pending, after three sends in fifteen minutes. So the API can be made to tell whether an address has an unfinished registration. The new form shows the same sentence for both, which does not close the API. Closing it is a backend change.
+14. ~~A new link pasted into the same tab on `/verify` does nothing.~~ Fixed (#2460): `useAuthLinkTokens` listens for the fragment changing there, and `useVerifyLink` shows only the newest link's answer, keeping every success so that a link pasted again is not spent twice. The identical link pasted again does nothing, even after a dropped connection (a reload, then pasting it, works). The same silence is still true of `/reset` and of an invitation link, by reading.
+15. ~~After a failed verify, focus is on `body` and nothing is announced.~~ Fixed (#2460): focus moves to the heading, which the refusal describes. Not tried with a screen reader.
+16. **Open, rare, by reading.** A password save refused while a second link is pending shows "Verification failed" with the password's error until the second answers.
+17. **Open.** After a successful verify, focus is on `body` and nothing is announced.
 
 By reading only: a tap on the slider can fire both `touchend` and an emulated `mouseup` (820-821), so two saves.
 
@@ -279,7 +282,7 @@ By reading only: a tap on the slider can fire both `touchend` and an emulated `m
 
 Also seen, and harmless by reading: the Welcome's `replaceState({}, …)` (`RP:294`) does not copy `history.state`, which `CLAUDE.md` asks of every `replaceState`. By reading, no dialog is open at that point.
 
-**Decided:** 9 and 10 are fixed together in one PR after R5, when `VerifyStep` and `useVerifyLink` exist. Until then R4 moves 9 as it is.
+**Decided:** 9 and 10 were fixed together in one PR after R5, once `VerifyStep` and `useVerifyLink` existed.
 
 ## 8. Not checked
 
@@ -302,3 +305,5 @@ Measured counts after each step (that plan's rule 13). Function counts are lines
 | S4 | `refactor/settings-danger-zone` | #2431 | 2026-12-23 | `USM` 673 → 546 | 626 / 74 / 66 → 505 / 64 / 59 | It took 121 / 10 / 7 off the function, against 128 / 12 / 7 in §5.1. `useAccountDeletion` is called right after `useFocusLanding` (it takes `setFocusRequest`). The two components take the hook's result whole. No suppression row changed; as §5.1 said, none clears here. |
 | S5 | `refactor/settings-radius` | #2435 | 2026-12-23 | `USM` 546 → 473 | 505 / 64 / 59 → 432 / 61 / 51 | It took 73 / 3 / 8 off the function, against about 85 / 5 / 9 in §5.1. `useLocalRadius` is called after the refresh ids and above the read (it takes `setSettings`, `homeWrites` and `setDriveTimesPostcode`). The file is under its limit, as forecast: the `max-lines` suppression for the dialog is pruned. `handleRadiusCommit` moved verbatim. |
 | S6 | `refactor/settings-drive` | #2437 | 2026-12-23 | `USM` 473 → 394 | 432 / 61 / 51 → 352 / 46 / 41 | It took 80 / 15 / 10 off the function, against about 94 / 19 / 10 in §5.1. ⚠️ Statements did **not** clear as §5.1 forecast (46, limit 40), so no suppression row changed. `useDriveTimeRefresh` is called after `useAccountDeletion` and above `useLocalRadius`, so ids keep their order; `useMinuteClock` is called where the tick effect stood, so effects keep theirs. |
+| S7 | `refactor/settings-home` | #2447 | 2026-12-23 | `USM` 394 → 233 | 352 / 46 / 41 → 193 / 33 / 20 | It took 159 / 13 / 21 off the function, against about 157 / 15 / 19 in §5.1. `useHomeLocation` (74 lines, so not split further) is called after `useLocalRadius` and above the read, and `useGeolocationPostcode` is now called inside it; neither has an effect or an id. Statements clear here, not at S6, and that suppression is pruned; the function's length and complexity rows remain for S8. |
+| S8 | `refactor/settings-shell` | #2454 | 2026-12-23 | `USM` 233 → 123 | 193 / 33 / 20 → 96 / 20 / 12 | `useSettingsRead` (35 lines), `useHomeRecord` (31) and `SettingsBody` (79). The function stays over 80 lines, against 72 in §5.1's outline, so its `max-lines-per-function` row is kept, as §5.1 says; the complexity row is pruned, and with it the dead row for the deleted `LocationFourDaySheet.test.jsx`. The hook order moved: the read, the queue and the home hooks are now called from `useHomeRecord`. The read's effect now runs before the focus-field and clock effects; that cannot be seen, because the focus effect returns early at mount (still loading) and the read always awaits before it writes state. |

@@ -205,6 +205,17 @@ describe('MapView with the real place panel on the High-water row', () => {
   });
 });
 
+describe('MapView legend on the High-water row', () => {
+  it('counts the big-seas structures instead of rated places', async () => {
+    await act(async () => { render(<Pane />); });
+    await act(async () => { fireEvent.click(screen.getByTestId('wf-win-pill')); });
+    const hwRow = screen.getAllByTestId('wf-win-row').find((r) => r.getAttribute('data-ev-id') === `hw:${FRI}:HIGH_WATER`);
+    await act(async () => { fireEvent.click(hwRow); });
+    await act(async () => { fireEvent.click(screen.getByTestId('wf-legend-chip')); });
+    expect(screen.getByTestId('wf-map-counts-hw')).toHaveTextContent('high water has no light score');
+  });
+});
+
 describe('MapView with the real place panel: stepping the card\'s own window row', () => {
   const cell = () => screen.getByTestId('map-callout-window-row').querySelector('[aria-current="true"]');
   const open = async () => {
