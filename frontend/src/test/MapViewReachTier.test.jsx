@@ -252,6 +252,20 @@ describe('the pill follows the shared drive tier', () => {
   });
 });
 
+describe('a place the drive run could not route to', () => {
+  it('⚠️ leaves the tier for a measured reader, so its region is neither named nor counted', async () => {
+    await renderTab({
+      reachLens: reachLensStub(45),
+      reachMeasured: true,
+      reachById: new Map([REACH.entries().next().value, [2, { driveMinutes: null, driveStatus: 'UNROUTABLE' }]]),
+      reachScope: scopeOf(45, [rv(LAKES, 'WORTH_IT', 4.6), rv(NE, 'MAYBE', 3.0)]),
+    });
+
+    expect(word()).toBe('Maybe');
+    expect(regionLine()).toBe('North East');
+  });
+});
+
 describe('an away origin', () => {
   // The server's away answer is the ORIGIN region's alone, so it is true of the Map only while the scope is that
   // region (My area); at Everywhere the field draws and counts the neighbouring regions too.

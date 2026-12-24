@@ -52,7 +52,7 @@ export function useMapDates({ heat, forecastDates, pastSolarWindows, eventType, 
    * {@code buildMapEvents} applies when it decides whether to emit the row at all, rather than a
    * second copy of it here).
    *
-   * <p>Memoised rather than rebuilt per render — unlike {@code MapView}'s {@code mapEvents}, whose cost is one
+   * <p>Memoised rather than rebuilt per render — unlike {@code useMapEventRows}' {@code mapEvents}, whose cost is one
    * pass over a few tens of rows, this is asked once per location on each of five separate passes
    * ({@code hasStandDown}, {@code hasUnrated}, {@code visibleLocations}, {@code scopedRatedCount},
    * {@code labelSpots}), and a new identity every render would additionally re-run all five of
@@ -71,7 +71,7 @@ export function useMapDates({ heat, forecastDates, pastSolarWindows, eventType, 
   }), [heat, forecastDates, pastSolarWindows, mapTodayStr]);
   /**
    * Whether the window on screen is a PAST row (outcome-rating-plan.md §2 #2) — the one fact the
-   * rating accessors ({@code useMapRatings}) need before {@code MapView} builds {@code mapEvents}, answered by the
+   * rating accessors ({@code useMapRatings}) need before {@code useMapEventRows} builds {@code mapEvents}, answered by the
    * SAME function {@code buildMapEvents} calls per row so the two cannot differ. A plain per-render boolean, not a
    * memo: the answer turns on the app clock (a window goes past when its earliest event time plus the afterglow
    * elapses), and a memo keyed on data would hold the old answer until something else moved. Being a primitive it

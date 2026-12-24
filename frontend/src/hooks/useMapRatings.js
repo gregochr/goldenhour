@@ -44,7 +44,7 @@ function useSolarWindow({
       || solarRowExists(date, eventType)),
     [solarRowExists, date, eventType],
   );
-  // Whether the EV list has ANY solar row. `visibleLocations` is computed before `MapView` builds `mapEvents`, so this
+  // Whether the EV list has ANY solar row. `visibleLocations` is computed before `useMapEventRows` builds `mapEvents`, so this
   // is how it tells a window with no row (pill "No forecast", rows elsewhere) from the hides-only state (none).
   const anySolarRowServed = useMemo(() => anySolarRow({
     solarRowExists, forecastDates, solarWindows: heat?.windows || [],
