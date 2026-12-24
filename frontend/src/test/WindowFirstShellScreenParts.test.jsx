@@ -47,8 +47,8 @@ vi.mock('../api/askApi.js', async (original) => ({
 const PANE = <div data-testid="map-pane-stub" />;
 const DOORS = { mapPane: PANE, onOpenMapTab: vi.fn() };
 
-async function renderShell(props = DOORS) {
-  renderAskShell({ width: 1280, ctx: matrixCtx(), props });
+async function renderShell(props = DOORS, ctx = {}) {
+  renderAskShell({ width: 1280, ctx: { ...matrixCtx(), ...ctx }, props });
   await screen.findByTestId('strip-stub');
 }
 
@@ -147,5 +147,59 @@ describe('Your places', () => {
     });
 
     await vi.waitFor(() => expect(chip).toHaveFocus());
+  });
+});
+
+describe('what the shell hands down', () => {
+  const AWAY = { id: 9, name: 'Lakes', baseName: 'Keswick' };
+  const HOME = new Map([[WHITBY, { locationId: WHITBY, driveMinutes: 20 }]]);
+  const FROM_BASE = new Map([[WHITBY, { locationId: WHITBY, driveMinutes: 80 }]]);
+  const grounds = () => ({
+    heatPointSets: new Map([['point', []]]),
+    heatUnratedSets: new Map([['unrated', []]]),
+    heatGroundSets: new Map([['ground', []]]),
+    reachById: HOME,
+    effectiveReachById: FROM_BASE,
+    allowedLocationIds: [WHITBY],
+    origin: AWAY,
+  });
+
+  it('gives the strip its grounds, its origin and the way to a watched place', async () => {
+    const ctx = grounds();
+    await renderShell(DOORS, ctx);
+
+    expect(seen.strip.pointSets).toBe(ctx.heatPointSets);
+    expect(seen.strip.unratedSets).toBe(ctx.heatUnratedSets);
+    expect(seen.strip.groundSets).toBe(ctx.heatGroundSets);
+    expect(seen.strip.origin).toBe(AWAY);
+    expect(seen.strip.onOpenWatched).toBe(seen.places.onOpenWindow);
+  });
+
+  it('tells the strip which window the week bar calls best', async () => {
+    const [first] = matrixCtx().heatStripCards;
+    await renderShell(DOORS, { heatStripCards: [{ ...first, pickKind: 'best', pickRegion: 'North York Moors' }] });
+
+    expect(seen.strip.bestWindow).toStrictEqual({ date: TODAY, eventType: 'SUNSET' });
+  });
+
+  it("opens the map view from the strip's own map door", async () => {
+    await renderShell();
+
+    await act(async () => { seen.strip.onShowOnMap({ date: TODAY, eventType: 'SUNSET' }); });
+
+    expect(screen.getByTestId('map-screen')).not.toHaveAttribute('hidden');
+  });
+
+  it('gives Your places the reach from where the reader stands, their sub-regions and the hint', async () => {
+    const onDismissPlacesHint = vi.fn();
+    const onSettlePlacesHint = vi.fn();
+    const ctx = grounds();
+    await renderShell({ ...DOORS, placesHintDue: true, onDismissPlacesHint, onSettlePlacesHint }, ctx);
+
+    expect(seen.places.reachById).toBe(FROM_BASE);
+    expect(seen.places.allowedLocationIds).toBe(ctx.allowedLocationIds);
+    expect(seen.places.hintDue).toBe(true);
+    expect(seen.places.onDismissHint).toBe(onDismissPlacesHint);
+    expect(seen.places.onSettleHint).toBe(onSettlePlacesHint);
   });
 });
