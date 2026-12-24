@@ -332,7 +332,7 @@ would then say that a named exception does not count towards a rule "reaching ze
 
 - **80 lines was not reached.** What is left is about 50 lines of hook calls and 60 of layout and mount conditions.
 - **Statements and the file limit clear in both.** Complexity clears only in B; in A it needs a second exception.
-- **B buys that with wrappers that only forward props**, and both variants hand children one bag of everything the shell
+- **B buys that with wrappers that forward props and take their conditions on values with them**, and both variants hand children one bag of everything the shell
   holds. Real steps would pass each child what it reads, which adds lines at the call sites: expect more than the figures
   above, by an amount not measured.
 - **Seen:** lint clean apart from `react/prop-types` (the prototype writes no propTypes); the unit suite passes on B
