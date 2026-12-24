@@ -847,7 +847,7 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
         rid: 'North East',
         rating: 5,
         tideTier: 'match',
-        tideFitPhrase: 'high water, falling · HW 19:52 · 36m before sunset · 3.9 m',
+        tideFitPhrase: 'high water, falling · HW 19:52 · 36m before sunset',
       }],
     });
     await act(async () => { runFrames(); });
@@ -856,7 +856,7 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
     const tideLine = document.querySelector('[data-testid="map-label-tip-tide"]');
     expect(tideLine).not.toBeNull();
     expect(tideLine).toHaveTextContent(
-      'Tide lands on the light — high water, falling · HW 19:52 · 36m before sunset · 3.9 m',
+      'Tide lands on the light — high water, falling · HW 19:52 · 36m before sunset',
     );
     expect(tideLine).toHaveClass('wf-maplab-tip-t');
   });
@@ -875,7 +875,7 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
         rid: 'North East',
         rating: 5,
         tideTier: 'miss',
-        tideFitPhrase: 'wants low water · mid tide, rising at 05:42 · 2.6 m of 4.3 m',
+        tideFitPhrase: 'wants low water · mid tide, rising at 05:42',
       }],
     });
     await act(async () => { runFrames(); });
@@ -884,7 +884,7 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
     const tideLine = document.querySelector('[data-testid="map-label-tip-tide"]');
     expect(tideLine).not.toBeNull();
     expect(tideLine).toHaveTextContent(
-      'Wrong water, not wrong light — wants low water · mid tide, rising at 05:42 · 2.6 m of 4.3 m',
+      'Wrong water, not wrong light — wants low water · mid tide, rising at 05:42',
     );
     expect(tideLine).not.toHaveClass('wf-maplab-tip-t');
   });
@@ -901,14 +901,14 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
         rating: null,
         tideTier: 'miss',
         tideAssessed: false,
-        tideFitPhrase: 'wants low water · mid tide, rising at 05:42 · 2.6 m of 4.3 m',
+        tideFitPhrase: 'wants low water · mid tide, rising at 05:42',
       }],
     });
     await act(async () => { runFrames(); });
     fireEvent.pointerEnter(document.querySelector('[data-testid="map-label-chip"]'), MOUSE);
     const tideLine = document.querySelector('[data-testid="map-label-tip-tide"]');
     expect(tideLine).toHaveTextContent(
-      'Tide misses the light here — wants low water · mid tide, rising at 05:42 · 2.6 m of 4.3 m',
+      'Tide misses the light here — wants low water · mid tide, rising at 05:42',
     );
     expect(tideLine).not.toHaveTextContent('Wrong water');
   });
@@ -925,7 +925,7 @@ describe('MapLabels — location chips: ink, click, tooltip', () => {
         rid: 'North East',
         rating: 5,
         tideTier: null,
-        tideFitPhrase: 'wants low water · mid tide, rising at 05:42 · 2.6 m of 4.3 m',
+        tideFitPhrase: 'wants low water · mid tide, rising at 05:42',
       }],
     });
     await act(async () => { runFrames(); });

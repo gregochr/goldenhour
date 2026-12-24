@@ -39,10 +39,12 @@ class AskWarningPromptTest {
      * look_up_place rules; B8 adds the stay-home first-sentence rule to {@code RULES}).
      * All four were re-pinned for the summary rule stating its 60-word limit.
      * All four were re-pinned when the stay-home sentence allowed for a forecast with no pick ("if it has one").
+     * The two typed entries were re-pinned when the tide line lost its heights (the "2.6 m of 4.3 m" sentence went).
+     * The two typed entries were re-pinned when the tide line lost its heights (the "2.6 m of 4.3 m" sentence went).
      */
     private static final Map<String, String> PRE_W6 = Map.of(
-            "true,true", "14321:16a383be2548101c424e21b8bb422eef2f9ae08cba1d5ba702d26d137bac992d",
-            "true,false", "13050:bec40b9f956ecbec8f8fa210e8e85ac0847559603068a233d931e5012591977b",
+            "true,true", "14268:ab7461e6a7ade5bdc0cd7dee9188a02348b9c471abf6b6c332c4b9927067c6f4",
+            "true,false", "12997:0aea0a0905c01b03336e707b08eb65cb92f7183c66b3109eeda4203bdf333495",
             "false,true", "7641:dc6d63b979dded8e87cc9ce4ea76d59565b3afbc7d1246480989c9f1c72ee1db",
             "false,false", "6370:34310b2d0b439158176ebc3307199c7f61660125f2b781e5ed8227c3d92fa3c7");
 
