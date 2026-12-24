@@ -2833,12 +2833,36 @@ describe('UserSettingsModal — what the one read on opening seeds', () => {
     lookupPostcode.mockResolvedValue(MORPETH);
     saveHome.mockReturnValue(new Promise(() => {}));
     renderModal();
-    fireEvent.change(await screen.findByTestId('settings-postcode-input'), { target: { value: 'NE61 1AA' } });
+    await screen.findByTestId('settings-postcode-input');
+
+    await saveMorpeth();
+
+    expect(saveHome).toHaveBeenCalledExactlyOnceWith('NE61 1AA', 55.17, -1.69, 36);
+  });
+
+  it('leaves the reader on the new home line after a save, though the dialog was opened for the field', async () => {
+    lookupPostcode.mockResolvedValue(MORPETH);
+    saveHome.mockResolvedValue({ ...SERVED, homePostcode: 'NE61 1AA', driveTimesCalculatedAt: null });
+    renderModal({ focusField: 'postcode' });
+    await waitFor(() => expect(screen.getByTestId('settings-postcode-input')).toHaveFocus());
+    fireEvent.change(screen.getByTestId('settings-postcode-input'), { target: { value: 'NE61 1AA' } });
     await land(() => fireEvent.click(screen.getByTestId('settings-lookup-btn')));
+    screen.getByTestId('settings-save-home-btn').focus();
 
     await land(() => fireEvent.click(screen.getByTestId('settings-save-home-btn')));
 
-    expect(saveHome).toHaveBeenCalledExactlyOnceWith('NE61 1AA', 55.17, -1.69, 36);
+    expect(screen.getByTestId('settings-home-current')).toHaveFocus();
+  });
+
+  it.each([
+    ['a Lite reader with a home', 'LITE_USER', 'EH1 1BB', true],
+    ['a Pro reader with no home', 'PRO_USER', null, false],
+  ])('tells %s what a postcode sets only if their plan lacks drive times', async (_who, role, homePostcode, told) => {
+    getSettings.mockResolvedValue({ ...SERVED, role, homePostcode });
+    renderModal();
+    await screen.findByTestId('settings-postcode-input');
+
+    expect(screen.queryByText(/Your postcode sets your light times/) !== null).toBe(told);
   });
 
   it('reads once per opening, through a refresh and back, and does not take the field again', async () => {

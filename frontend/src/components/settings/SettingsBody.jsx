@@ -28,15 +28,17 @@ export default function SettingsBody({
 
   const hasHome = settings?.homePostcode != null;
   const isPro = settings?.role === 'ADMIN' || settings?.role === 'PRO_USER';
+  // What stands where the sections go while there are none to draw.
+  const status = loading
+    ? <p className="text-sm text-ink-3 py-4">Loading…</p>
+    : <p className="text-sm text-danger py-4">Failed to load settings.</p>;
 
   return (
     <>
       {/* Appearance is the device's own choice: no request, so it sits OUTSIDE the settings fetch's loading and
           failed branches and works when the fetch fails (Fell F4b). */}
       <AppearanceSetting />
-      {loading ? (
-        <p className="text-sm text-ink-3 py-4">Loading…</p>
-      ) : settings ? (
+      {loading || !settings ? status : (
         <div className="flex flex-col gap-5">
           {/* Profile */}
           <ProfileSection settings={settings} />
@@ -103,8 +105,6 @@ export default function SettingsBody({
 
           <DangerZoneSection deletion={deletion} />
         </div>
-      ) : (
-        <p className="text-sm text-danger py-4">Failed to load settings.</p>
       )}
     </>
   );

@@ -76,6 +76,26 @@ describe('UserSettingsModal: Your sub-regions (S4 A4)', () => {
     ]);
   });
 
+  it('leaves the picker shut for a reader who came for the postcode field', async () => {
+    getSettings.mockResolvedValue(LITE);
+    getSubRegions.mockResolvedValue(OPEN);
+
+    renderModal({ focusField: 'postcode' });
+
+    await screen.findByTestId('sub-regions-section');
+    expect(screen.queryByTestId('sub-regions-inline')).toBeNull();
+  });
+
+  it('opens the picker, and leaves the postcode field alone, for a reader who came for sub-regions', async () => {
+    getSettings.mockResolvedValue(LITE);
+    getSubRegions.mockResolvedValue(OPEN);
+
+    renderModal({ focusField: 'subRegions' });
+
+    await screen.findByTestId('sub-regions-inline');
+    expect(screen.getByTestId('settings-postcode-input')).not.toHaveFocus();
+  });
+
   it('draws the Pro line for a Pro reader when enforced', async () => {
     getSettings.mockResolvedValue(PRO_SETTINGS);
     getSubRegions.mockResolvedValue(PRO);

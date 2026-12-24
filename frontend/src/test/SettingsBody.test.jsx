@@ -30,6 +30,19 @@ describe('SettingsBody', () => {
     expect(screen.getByText('Loading…')).toBeInTheDocument();
   });
 
+  it('keeps the loading line until the read is over, even with settings in hand', () => {
+    render(
+      <SettingsBody
+        record={{ ...record(true), settings: { role: 'PRO_USER' } }}
+        marketing={marketing}
+        deletion={{}}
+        onStackedChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Loading…')).toBeInTheDocument();
+    expect(screen.queryByText('Profile')).not.toBeInTheDocument();
+  });
+
   it('draws Appearance over the failure', () => {
     draw(false);
     expect(screen.getByTestId('appearance')).toBeInTheDocument();
