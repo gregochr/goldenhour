@@ -2,9 +2,9 @@ import { useCallback, useState } from 'react';
 
 /**
  * The state of `WindowFirstShell`'s sheet layer, the Map's spot list, and {@code openSheetLayer}, which opens or drops
- * it. State only, with no effects and no release: the shell's {@code closeShellLayers} clears it with these setters,
- * during render on the settings edge, so it must be called above that edge (`shell-app-split-plan.md` §3.2). The card
- * the list shows is derived in the shell; the area sheet is the shell's own.
+ * it. State only, with no effects and no release: {@code closeShellLayers} (`useShellLayerState`, which calls this) clears
+ * it with these setters, during render on the settings edge (`shell-app-split-plan.md` §3.2). The card the list shows
+ * is derived in the shell.
  *
  * @returns {{sheetKey: ?string, setSheetKey: function, sheetScope: ?object, setSheetScope: function,
  *   openSheetLayer: function}} {@code openSheetLayer} is stable
