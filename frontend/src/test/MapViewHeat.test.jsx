@@ -793,7 +793,7 @@ describe('MapView heat — the tide-alignment index join (bundle rev 2)', () => 
 
     const spot = bamburghSpot();
     expect(spot.onTheLight).toBe(false);
-    // `MapView.jsx`'s `spotOf` only carries the phrase alongside `onTheLight: true` — a phrase
+    // `useMapSpots`' `spotOf` only carries the phrase alongside `onTheLight: true` — a phrase
     // beside a false flag would be a fact about the wrong extreme dressed as the useful one.
     expect(spot.nearestSolarOffsetPhrase).toBeNull();
   });
