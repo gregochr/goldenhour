@@ -6,18 +6,24 @@ import PaneStatus from './PaneStatus.jsx';
 import { WindowFirstHeatStrip } from './shellChunks.js';
 import { THIS_WEEK_HEADING_ID, THIS_WEEK_ID } from '../../utils/screenSections.js';
 import { NO_FORECAST_DATES, NO_MAP_DOOR } from '../../utils/shellTables.js';
+import { formatRelativeAge } from '../../utils/relativeTime.js';
 
 /**
  * This week, the screen's first section (`shell-app-split-plan.md` F7): its bar, the safety note, the heat strip with
  * the doors its cards open, and the pane's status. The shell owns every value and door it is handed.
  */
 export default function ShellThisWeek({
-  setWeekNode, isMobile, age, weekBest, openWeekBest, furtherAheadJumpLabel, openFurtherAhead, watchingCount,
+  setWeekNode, isMobile, generatedAt, weekBest, openWeekBest, furtherAheadJumpLabel, openFurtherAhead, watchingCount,
   comingUpBadge, safety, heatStripCards, heatPointSets, heatUnratedSets, heatStoodSets, heatGroundSets, picksFacts,
   heatSpots, reachById, effectiveReachById, hotTopics, comingUpEntries, comingUpEntryIds, planWindowKeys, showOnMap,
   forecastDates, setGraduatedIds, openQuietDays, toggleQuietDay, openWindowOnMap, openYourPlace, askHighlight,
   todayStr, light, origin, homeCoords, picksLocked, searchHeld, setSearchSeed, loading, empty, pendingSlow,
 }) {
+  // The shared tiers, not a local copy: `generatedAt` is a zone-less UTC instant, and the one
+  // formatter that already knows that is the one that appends the Z. Hand-rolling it here read an
+  // hour young in BST — parsing bare takes the string as local, so a 34-minute-old forecast said
+  // "1h ago". Caught by looking at the running app, not by a test.
+  const age = formatRelativeAge(generatedAt);
   return (
     <section
       id={THIS_WEEK_ID}
@@ -58,10 +64,9 @@ export default function ShellThisWeek({
           spots={heatSpots}
           reachById={reachById}
           fieldReachById={effectiveReachById}
-          /* The served topics, for the matrix's scope filter (plan-matrix A8). Read straight off
-             the briefing rather than through a derivation, because the join key is the topic's
-             OWN `eventType` + `date` and any client re-shaping is a chance to lose the NIGHT
-             bucketing. */
+          /* The served topics, for the matrix's scope filter (plan-matrix A8). Passed on as served, because
+             the join key is the topic's OWN `eventType` + `date` and any client re-shaping is a chance to lose
+             the NIGHT bucketing. */
           hotTopics={hotTopics}
           // The day header's topic pills (glance-topic-strip-plan.md): the same Map door, forecast dates and
           // window keys the Coming up block they replaced was handed, so a pill's routes are unchanged.
@@ -97,7 +102,7 @@ export default function ShellThisWeek({
 ShellThisWeek.propTypes = {
   setWeekNode: PropTypes.func.isRequired,
   isMobile: PropTypes.bool.isRequired,
-  age: PropTypes.string,
+  generatedAt: PropTypes.string,
   weekBest: PropTypes.shape({
     date: PropTypes.string,
     eventType: PropTypes.string,
