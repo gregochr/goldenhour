@@ -13550,6 +13550,8 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   animation: wf-ask-dock-in .28s cubic-bezier(.3, .7, .2, 1);
 }
 .wf-ask-dock[data-band="desktop"] { --wf-dock-w: 360px; }
+/* The dock that replaces its own stand-in: the column is already open, so it does not open again. */
+.wf-ask-dock[data-held] { animation: none; }
 @keyframes wf-ask-dock-in {
   from { width: 0; }
   to { width: var(--wf-dock-w); }
