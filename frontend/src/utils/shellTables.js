@@ -87,3 +87,13 @@ export const SHELL_DEFAULTS = Object.freeze({
 
 /** The camera a window door asks of the map: frame the reader's home and the window's best place together. */
 export const HOME_AND_PLACE = 'home-and-place';
+
+/**
+ * The Coming up pane's `onShowOnMap` when the shell was handed no Map door (no forecast to map). The
+ * pane REQUIRES a function, so this fills the prop; it is never called, because the shell then hands
+ * the pane `forecastDates={[]}` ("known empty"), which withholds every map door the pane would draw
+ * (a card becomes a plain card, a chip is dimmed) - a control that opens nothing is banned.
+ */
+export const NO_MAP_DOOR = () => {};
+/** "Known empty": the Coming up pane's way of withholding every map door. */
+export const NO_FORECAST_DATES = Object.freeze([]);
