@@ -1,0 +1,151 @@
+import React from 'react';
+import {
+  describe, it, expect, vi, beforeEach, afterEach,
+} from 'vitest';
+import {
+  act, cleanup, fireEvent, screen,
+} from '@testing-library/react';
+import { matrixCtx, renderAskShell, TODAY } from './askShellHarness.jsx';
+import { resetViewport } from './askViewport.js';
+import { getAskSettings, getReady } from '../api/askApi.js';
+import { readyResponse, settings, WHITBY } from './askFixtures.js';
+
+/**
+ * What the screen's This week and Your places are handed that only the shell can get wrong. Pinned before their JSX
+ * moves (shell-app-split-plan.md F7).
+ */
+const seen = vi.hoisted(() => ({ strip: null, places: null, area: null }));
+const warm = vi.hoisted(() => vi.fn());
+const guide = vi.hoisted(() => ({ modal: false }));
+vi.mock('../components/WindowFirstHeatStrip.jsx', () => ({
+  default: (props) => { seen.strip = props; return <div data-testid="strip-stub" />; },
+}));
+vi.mock('../components/YourPlacesRow.jsx', () => ({
+  default: (props) => { seen.places = props; return <button type="button" data-testid="area-chip">North</button>; },
+}));
+vi.mock('../components/shell/ShellAreaSheet.jsx', () => ({
+  default: (props) => { seen.area = props; return <div data-testid="area-stub" />; },
+}));
+vi.mock('../components/shell/shellChunks.js', async (original) => ({
+  ...await original(), warmStackedChunks: warm,
+}));
+vi.mock('../context/GuideContext.jsx', async (original) => {
+  const actual = await original();
+  const Real = actual.useGuide;
+  return { ...actual, useGuide: () => ({ ...Real(), guideModal: guide.modal }) };
+});
+vi.mock('../api/almanacApi.js', () => ({
+  ALMANAC_DAYS: 90,
+  getAlmanac: vi.fn().mockResolvedValue({
+    builtFor: '2026-10-05', bands: null, counts: null, conditions: [], entries: [],
+  }),
+}));
+vi.mock('../api/askApi.js', async (original) => ({
+  ...await original(), getReady: vi.fn(), ask: vi.fn(), getAskSettings: vi.fn(),
+}));
+
+const PANE = <div data-testid="map-pane-stub" />;
+const DOORS = { mapPane: PANE, onOpenMapTab: vi.fn() };
+
+async function renderShell(props = DOORS) {
+  renderAskShell({ width: 1280, ctx: matrixCtx(), props });
+  await screen.findByTestId('strip-stub');
+}
+
+beforeEach(() => {
+  seen.strip = null;
+  seen.places = null;
+  seen.area = null;
+  guide.modal = false;
+  warm.mockClear();
+  getReady.mockResolvedValue(readyResponse());
+  getAskSettings.mockResolvedValue(settings());
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  resetViewport();
+});
+
+describe('This week', () => {
+  it('is a section the skip link and Further ahead can find, named by its heading', async () => {
+    await renderShell();
+
+    const section = screen.getByTestId('this-week');
+
+    expect(section).toHaveAttribute('id', 'wf-this-week');
+    expect(section).toHaveClass('wf-sec', 'wf-this-week');
+    expect(section).toHaveAccessibleName('This week');
+  });
+
+  it('hands the strip the forecast dates only where there is a map to open', async () => {
+    await renderShell({ ...DOORS, forecastDates: [TODAY] });
+    expect(seen.strip.forecastDates).toStrictEqual([TODAY]);
+    cleanup();
+
+    await renderShell({ forecastDates: [TODAY], onShowOnMap: undefined });
+    expect(seen.strip.forecastDates).toStrictEqual([]);
+  });
+
+  it("opens Find on a region's name", async () => {
+    await renderShell();
+
+    await act(async () => { seen.strip.onSearchRegion('Teesdale'); });
+
+    expect(await screen.findByTestId('plan-search-input')).toHaveValue('Teesdale');
+  });
+
+  it('refuses that while the guide is up as a dialog', async () => {
+    guide.modal = true;
+    await renderShell();
+
+    await act(async () => { seen.strip.onSearchRegion('Teesdale'); });
+
+    expect(screen.queryByTestId('plan-search-input')).toBeNull();
+  });
+
+  it('refuses that with a sheet stacked over the screen', async () => {
+    await renderShell();
+    await act(async () => { seen.places.onOpenArea({ id: 1, name: 'North' }, screen.getByTestId('area-chip')); });
+
+    await act(async () => { seen.strip.onSearchRegion('Teesdale'); });
+
+    expect(screen.queryByTestId('plan-search-input')).toBeNull();
+  });
+});
+
+describe('Your places', () => {
+  it.each([
+    ['a map tab and a pane', DOORS, true],
+    ['a pane and no map tab', { mapPane: PANE }, false],
+    ['a map tab and no pane', { onOpenMapTab: vi.fn() }, false],
+  ])('makes its chips doors with %s: %#', async (_, props, door) => {
+    await renderShell(props);
+
+    expect(typeof seen.places.onOpenWindow === 'function').toBe(door);
+    expect(typeof seen.places.onOpenPlace === 'function').toBe(door);
+  });
+
+  it('warms the sheet and opens it for an area chip', async () => {
+    await renderShell();
+
+    await act(async () => { seen.places.onOpenArea({ id: 1, name: 'North' }, screen.getByTestId('area-chip')); });
+
+    expect(warm).toHaveBeenCalledTimes(1);
+    expect(seen.area.areaSheet).toStrictEqual({ id: 1, name: 'North' });
+  });
+
+  it('gets focus back on the chip after a place opened from its area', async () => {
+    await renderShell();
+    const chip = screen.getByTestId('area-chip');
+    await act(async () => { seen.places.onOpenArea({ id: 1, name: 'North' }, chip); });
+
+    await act(async () => { seen.area.onOpenSpot({ id: WHITBY, name: 'Whitby', lat: 54.49, lng: -0.61 }); });
+    await act(async () => {
+      fireEvent.pointerDown(screen.getByTestId('map-screen-scrim'));
+      fireEvent.click(screen.getByTestId('map-screen-scrim'));
+    });
+
+    await vi.waitFor(() => expect(chip).toHaveFocus());
+  });
+});
