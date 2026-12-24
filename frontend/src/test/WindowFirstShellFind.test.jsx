@@ -1111,6 +1111,22 @@ describe('Your places through the shell (find-and-favourites-plan.md F4)', () =>
       expect(onOpenMapTab.mock.calls[0][0]).toMatchObject({ locationName: 'Whitby', frame: 'home-and-place' });
     });
   });
+
+  describe('the masthead under the area sheet (pinned before F7a)', () => {
+    it("takes the Find button out of the tab order while a chip's area sheet is open", async () => {
+      // An area with nothing rated: its chip opens the sheet rather than a window on the map.
+      fetchAreaOutlook.mockResolvedValue([]);
+      favouritesCtx = favouritesValue({ areas: [1], bookmarkedAreas: [WALL] });
+      mount({ ctx: favCtx() });
+      await ready();
+      expect(findButton()).not.toHaveAttribute('tabindex');
+
+      await act(async () => { fireEvent.click(await screen.findByTestId('your-places-chip')); });
+
+      expect(await screen.findByTestId('area-sheet')).toBeInTheDocument();
+      expect(findButton()).toHaveAttribute('tabindex', '-1');
+    });
+  });
 });
 
 describe('Find rates a place while it is the only thing open (the screen’s score indexes, W5)', () => {

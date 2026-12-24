@@ -15,13 +15,14 @@ import { readyResponse, settings } from './askFixtures.js';
  * later press overtook and the way the map says so, and which dialogs hold a press on the scrim.
  */
 const guide = vi.hoisted(() => ({ modal: false }));
+const dock = vi.hoisted(() => ({ edge: 340 }));
 const overtake = vi.hoisted(() => vi.fn());
 vi.mock('../context/GuideContext.jsx', async (original) => {
   const actual = await original();
   const Real = actual.useGuide;
   return { ...actual, useGuide: () => ({ ...Real(), guideModal: guide.modal }) };
 });
-vi.mock('../hooks/useDockEdge.js', () => ({ default: () => 340 }));
+vi.mock('../hooks/useDockEdge.js', () => ({ default: () => dock.edge }));
 vi.mock('../hooks/useAskChoiceSuperseded.js', () => ({
   default: () => ({ overtakenNonce: 7, overtakenAnswerId: 3, overtake }),
 }));
@@ -58,6 +59,7 @@ const viewIsOpen = () => !screen.getByTestId('map-screen').hasAttribute('hidden'
 
 beforeEach(() => {
   guide.modal = false;
+  dock.edge = 340;
   overtake.mockClear();
   getReady.mockResolvedValue(readyResponse());
   getAskSettings.mockResolvedValue(settings());
@@ -100,5 +102,33 @@ describe('the map view the shell builds', () => {
     await pressScrim();
 
     expect(viewIsOpen()).toBe(true);
+  });
+});
+
+describe('the map view across a resize and a dock change', () => {
+  const resize = (view, width) => act(async () => { view.viewport.resize(width); });
+
+  it('is the same view after the phone is turned wide and back, never a fresh one', async () => {
+    const view = renderAskShell({ width: 390, props: { mapPane: <AskPane />, onOpenMapTab: vi.fn() } });
+    await act(async () => { openMapView(); });
+    const before = screen.getByTestId('map-screen');
+
+    await resize(view, 1280);
+    expect(screen.getByTestId('map-screen')).toBe(before);
+    await resize(view, 390);
+
+    expect(screen.getByTestId('map-screen')).toBe(before);
+  });
+
+  it('is the same view after the dock edge moves', async () => {
+    const view = renderAskShell({ width: 1280, props: { mapPane: <AskPane />, onOpenMapTab: vi.fn() } });
+    await act(async () => { openMapView(); });
+    const before = screen.getByTestId('map-screen');
+
+    dock.edge = 280;
+    await act(async () => { view.rerenderShell(); });
+
+    expect(screen.getByTestId('map-screen').style.getPropertyValue('--wf-map-right')).toBe('280px');
+    expect(screen.getByTestId('map-screen')).toBe(before);
   });
 });
