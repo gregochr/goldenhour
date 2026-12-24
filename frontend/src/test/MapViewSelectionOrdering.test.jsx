@@ -20,7 +20,9 @@ import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
-import { act, render, fireEvent, screen } from '@testing-library/react';
+import {
+  act, render, fireEvent, screen, within,
+} from '@testing-library/react';
 
 vi.mock('leaflet', () => {
   const icon = () => ({});
@@ -250,6 +252,22 @@ describe('MapView — a forecast of wildlife hides alone (no map event at all)',
     expect(screen.getByTestId('probe-callout')).toBeInTheDocument();
     expect(screen.getByTestId('probe-callout-daymode')).toHaveTextContent('true');
     expect(screen.getByTestId('probe-callout-event')).toHaveTextContent('none');
+  });
+
+  it('docks the place panel on the map for a selected hide', async () => {
+    const { container } = await renderMap({ locations: [hide()], heat: noEvents(), forecastDates: [] });
+    await selectTheSpot();
+    expect(container.querySelector('[data-place-panel="open"]')).not.toBeNull();
+  });
+
+  it('keeps the comfort sentence while a type filter hides every hide', async () => {
+    const sky = { ...makeLocation(), id: 2, name: 'Sky', forecastsByDate: new Map() };
+    await renderMap({ locations: [hide(), sky], heat: noEvents(), forecastDates: [] });
+
+    fireEvent.click(screen.getByTestId('wf-filters-chip'));
+    fireEvent.click(within(screen.getByTestId('wf-filters-panel')).getByRole('button', { name: /landscape/i }));
+
+    expect(screen.getByTestId('wf-map-no-forecast')).toHaveTextContent('Wildlife hides still carry a comfort forecast.');
   });
 
   it('says what is true in place of "No forecast to show." when hides carry a forecast', async () => {

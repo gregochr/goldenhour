@@ -1,34 +1,19 @@
 import {
-  useState, useEffect, useCallback, useRef,
+  useState,
 } from 'react';
 import PropTypes from 'prop-types';
 import Modal from './shared/Modal';
 import useBackLayer from '../hooks/useBackLayer.js';
-import SubRegionSettingsSection from './subregions/SubRegionSettingsSection.jsx';
-import {
-  getSettings, lookupPostcode,
-} from '../api/settingsApi';
-import { BUSY_BUTTON } from '../utils/busyButton.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
-import useGeolocationPostcode from '../hooks/useGeolocationPostcode.js';
-import useHomeWrites from '../hooks/useHomeWrites.js';
 import { useGuide } from '../context/GuideContext.jsx';
-import { GuideWhy } from './guide/GuideLink.jsx';
-import DangerZoneSection from './settings/DangerZoneSection.jsx';
-import DriveTimesSection from './settings/DriveTimesSection.jsx';
-import EmailsSection from './settings/EmailsSection.jsx';
-import LocalRadiusControl from './settings/LocalRadiusControl.jsx';
-import ProfileSection from './settings/ProfileSection.jsx';
+import SettingsBody from './settings/SettingsBody.jsx';
 import SettingsHeader from './settings/SettingsHeader.jsx';
 import { RefreshResult, RefreshSpinner } from './settings/RefreshViews.jsx';
 import useAccountDeletion from '../hooks/useAccountDeletion.js';
-import useDriveTimeRefresh from '../hooks/useDriveTimeRefresh.js';
 import useFocusLanding from '../hooks/useFocusLanding.js';
-import useLocalRadius, { DEFAULT_RADIUS_MILES } from '../hooks/useLocalRadius.js';
+import useHomeRecord from '../hooks/useHomeRecord.js';
 import useMinuteClock from '../hooks/useMinuteClock.js';
 import useMarketingConsent, { useMarketingRefocus } from '../hooks/useMarketingConsent.js';
-import { LANDING_TARGET } from '../utils/settingsLanding.js';
-import AppearanceSetting from './AppearanceSetting.jsx';
 
 /**
  * Settings modal — user profile, home postcode, and drive time management.
@@ -38,7 +23,6 @@ export default function UserSettingsModal({
   focusField = null, restoreFocusFallback = null,
   onSignOut = undefined, onSubRegionsSaved = undefined,
 }) {
-  const [settings, setSettings] = useState(null);
   // True while a sub-region dialog (the phone picker sheet, or the save confirmation) is over this one:
   // `Modal`'s `stacked` then makes this layer inert so only one dialog is ever THE modal.
   const [subRegionsStacked, setSubRegionsStacked] = useState(false);
@@ -46,183 +30,27 @@ export default function UserSettingsModal({
   const { openGuide, guideModal } = useGuide();
   const stacked = subRegionsStacked || guideModal;
   const isMobile = useIsMobile();
-  // The read on opening starts through the newest callback without the read re-running when the
-  // callback's identity changes — it is made once, from a mount effect.
-  const startSettingsReadRef = useRef(startSettingsRead);
-  useEffect(() => { startSettingsReadRef.current = startSettingsRead; }, [startSettingsRead]);
-  // Focused once settings have loaded, not on mount: the input is disabled for a LITE user and
-  // the section only becomes meaningful with the payload in hand.
-  const postcodeRef = useRef(null);
-  const [loading, setLoading] = useState(true);
-  const [postcode, setPostcode] = useState('');
-  const homeWrites = useHomeWrites(DEFAULT_RADIUS_MILES);
-  // Marketing-email consent. Seeded ONLY from the settings read below, never from `AuthContext`.
+  // Marketing-email consent. Seeded ONLY from the settings read, never from `AuthContext`.
+  const marketing = useMarketingConsent();
   const {
-    marketingOptIn, setMarketingOptIn, marketingSaving, marketingSaved, marketingError, marketingErrorId,
-    marketingBoxRef, marketingRefocusRef, marketingSavingRef, handleMarketingChange,
-  } = useMarketingConsent();
-  const [lookupResult, setLookupResult] = useState(null);
-  const [lookupError, setLookupError] = useState(null);
-  const [lookingUp, setLookingUp] = useState(false);
-  // "Use my location" lands in the SAME `lookupResult` a typed lookup does, so the Save button, the
-  // radius and every focus landing below see one result whichever way it was produced.
-  const {
-    available: canLocate, locate, locating, error: locateError, clearError: clearLocateError,
-  } = useGeolocationPostcode();
-  // A newer typed lookup supersedes a location request still out: that result is then dropped.
-  const lookupSeq = useRef(0);
-  const [saving, setSaving] = useState(false);
-  // The lookup result whose save failed: the message belongs under that postcode and no other.
-  const [failedSave, setFailedSave] = useState(null);
+    setMarketingOptIn, marketingSaving, marketingBoxRef, marketingRefocusRef, marketingSavingRef,
+  } = marketing;
   // Where focus goes when a step of this dialog removes the control the reader pressed.
   const { viewRef, setFocusRequest } = useFocusLanding();
   // Deleting the account. Its state lives here, above the views that replace the body.
   const deletion = useAccountDeletion({ setFocusRequest, onSignOut });
   const { deleting } = deletion;
-  const homeLineRef = useRef(null);
-  // Drive times. Above the radius and the home save, which both forget which home the times are for.
-  const drive = useDriveTimeRefresh({
-    setFocusRequest, settings, setSettings, onDriveTimesRefreshed, onDriveTimesRecalculated,
+  // The one server record of the reader's home, and everything that reads or writes it.
+  const record = useHomeRecord({
+    setFocusRequest, marketingSavingRef, setMarketingOptIn, startSettingsRead, onDriveTimesRefreshed,
+    onDriveTimesRecalculated, onHomeSaved, focusField,
   });
   const {
-    refreshing, refreshResult, setDriveTimesPostcode, refreshStatusRef, refreshDismissRef,
-    refreshResultId, dismissRefreshResult,
-  } = drive;
-  // The local radius. It reads and writes the served settings, and its save can find the drive times gone.
-  const {
-    radius, setRadius, radiusSaving, radiusError, setRadiusError, handleRadiusCommit,
-  } = useLocalRadius({
-    settings, setSettings, homeWrites, setDriveTimesPostcode,
-  });
-  const fetchSettings = useCallback(async () => {
-    // Numbered by the page as it is ASKED, so an answer that lands after a newer one — this
-    // dialog closed before it answered, then reopened and saved in — is dropped there.
-    const report = startSettingsReadRef.current?.();
-    try {
-      const data = await getSettings();
-      setSettings(data);
-      if (!marketingSavingRef.current) setMarketingOptIn(data.marketingEmailOptIn === true);
-      if (data.homePostcode) setPostcode(data.homePostcode);
-      setRadius(data.localRadiusMiles ?? DEFAULT_RADIUS_MILES);
-      // The hook keeps what the SERVER holds apart from the slider's display fallback. Without that the first
-      // postcode save wrote 22 into the column V136 deliberately leaves NULL, converting "never chosen" into
-      // "chose 22" and overriding the server-side default for a user who never touched the slider.
-      homeWrites.load(data);
-      if (data.driveTimesCalculatedAt && data.homePostcode) {
-        setDriveTimesPostcode(data.homePostcode);
-      }
-      // A fresh read of the server, and how a home or its drive times changed elsewhere reach the
-      // page. Nothing in THIS opening of the dialog can be saved until it has landed — the form is
-      // not drawn before — but a save from an earlier opening can be, which is why it is numbered.
-      report?.(data);
-    } catch {
-      // Settings fetch failed — modal will show skeleton state
-    } finally {
-      setLoading(false);
-    }
-  }, [homeWrites, marketingSavingRef, setMarketingOptIn, setRadius, setDriveTimesPostcode]);
-
-  // Land on the field the caller opened the dialog for. The map's "centre on home" control, with
-  // no postcode saved, is a signpost — it exists to say where the missing setting is — so it must
-  // put the cursor there rather than leave the reader to find it among four sections.
-  useEffect(() => {
-    if (loading || focusField !== 'postcode') return;
-    postcodeRef.current?.focus();
-    postcodeRef.current?.select();
-  }, [loading, focusField]);
-
+    refreshing, refreshResult, refreshStatusRef, refreshDismissRef, refreshResultId, dismissRefreshResult,
+  } = record.drive;
   const now = useMinuteClock();
 
-  useEffect(() => {
-    (async () => {
-      await fetchSettings();
-    })();
-  }, [fetchSettings]);
-
-  const handleLookup = async () => {
-    // `lookingUp` as well: the button is `aria-disabled` rather than `disabled` while a lookup is
-    // out (see BUSY_BUTTON), and Enter in the field reaches here too — a second press must not
-    // start a second lookup racing the first for the result slot.
-    if (!postcode.trim() || lookingUp) return;
-    lookupSeq.current += 1;
-    clearLocateError();
-    setLookingUp(true);
-    setLookupError(null);
-    setLookupResult(null);
-    try {
-      const result = await lookupPostcode(postcode.trim());
-      setLookupResult(result);
-    } catch {
-      setLookupError('Invalid postcode');
-    } finally {
-      setLookingUp(false);
-    }
-  };
-
-  /**
-   * "Use my location": the device's position → the postcode there (the hook), landed in the field
-   * and the confirmation row exactly as a typed lookup would. Nothing is saved until Save. The link
-   * is `aria-disabled` while a request is out, so the reader who pressed it keeps focus on it —
-   * and keeps it on a failure, so no landing is needed.
-   */
-  const handleLocate = async () => {
-    if (locating || lookingUp || saving) return;
-    lookupSeq.current += 1;
-    const seq = lookupSeq.current;
-    setLookupError(null);
-    const found = await locate();
-    if (seq !== lookupSeq.current) {
-      // Superseded by a typed lookup or a save: its result is dropped, and so is a failure the
-      // hook raised late, which would otherwise surface above the newer, valid result.
-      clearLocateError();
-      return;
-    }
-    if (!found) return;
-    setPostcode(found.postcode);
-    setLookupResult(found);
-  };
-
-  const handleSave = async () => {
-    // `saving` as well: the button stays focusable while the save is out (see BUSY_BUTTON).
-    if (!lookupResult || saving) return;
-    // A location request still out must not land after this save: it would overwrite the field and
-    // raise a Save row for a postcode the reader did not choose, or unmount the home line focus is
-    // about to land on.
-    lookupSeq.current += 1;
-    setSaving(true);
-    setFailedSave(null);
-    try {
-      const updated = await homeWrites.saveNewHome(lookupResult);
-      // The newest chosen radius went with it, so an earlier failure to save one is settled.
-      setRadiusError(false);
-      // The save does not geocode, so its response names no place; the lookup it saved does, from
-      // the same postcodes.io answer the settings read would give.
-      const saved = { ...updated, homePlaceName: updated?.homePlaceName ?? lookupResult.placeName ?? null };
-      setSettings(saved);
-      setLookupResult(null);
-      // No stamp means the server holds no drive times for this home (a move discards them), whatever was
-      // measured for this postcode before: forget it, so that Refresh is offered.
-      if (!updated?.driveTimesCalculatedAt) setDriveTimesPostcode(null);
-      // Reported from here, not from the close: this continuation runs even if the dialog was
-      // closed while the save was in flight, so a save that lands late still reaches the page.
-      onHomeSaved?.(saved);
-      // The Save button leaves with the lookup result it sat in. The line naming the new home is
-      // what the press just did, so that is where the reader lands — or the field, if no line can
-      // be drawn from what the server sent back.
-      setFocusRequest([homeLineRef, postcodeRef]);
-    } catch {
-      // The lookup result stays, so that Save can be pressed again.
-      setFailedSave(lookupResult);
-    } finally {
-      setSaving(false);
-    }
-  };
-
   useMarketingRefocus(marketingSaving, marketingRefocusRef, marketingBoxRef);
-
-  const handleKeyDown = (e) => {
-    if (e.key === 'Enter') handleLookup();
-  };
 
   /**
    * The × and the backdrop, refused while a delete is out: closing then would drop a 403, 409 or
@@ -241,12 +69,6 @@ export default function UserSettingsModal({
    * `back` because each view hands `Modal` a different `onClose`.
    */
   useBackLayer({ open: true, onBack: onClose, mode: refreshing || deleting ? 'block' : 'close' });
-
-  // A location request's own failure replaces the typed lookup's line; the two never show together.
-  const shownError = locateError || lookupError;
-
-  const hasHome = settings?.homePostcode != null;
-  const isPro = settings?.role === 'ADMIN' || settings?.role === 'PRO_USER';
 
   // ⚠️ The three views below share ONE `Modal` (same type, same place in the tree — the dialog
   // root keeps its identity, which is right), so without a `key` on each view's first element React
@@ -296,203 +118,6 @@ export default function UserSettingsModal({
     );
   }
 
-  // The body is ALWAYS wrapped in the same div: a phone rotated to landscape crosses 639px, and
-  // swapping a Fragment for a div at that moment would remount everything inside (the sub-region
-  // section would refetch, lose its draft and reopen its picker). On a phone the div is the scroller;
-  // elsewhere `contents` removes its box, so the layout is the one it always was.
-  const body = (
-    <>
-      {/* Appearance is the device's own choice: no request, so it sits OUTSIDE the settings fetch's loading and
-          failed branches and works when the fetch fails (Fell F4b). */}
-      <AppearanceSetting />
-      {loading ? (
-        <p className="text-sm text-ink-3 py-4">Loading…</p>
-      ) : settings ? (
-        <div className="flex flex-col gap-5">
-          {/* Profile */}
-          <ProfileSection settings={settings} />
-
-          {/* Home location — deliberately ungated.
-
-              The postcode used to sit behind the same Pro gate as the drive times it feeds, on the
-              reasoning that it exists FOR those drive times. It no longer does: the masthead's
-              light rule is drawn from this postcode too, and its empty state nudges the reader
-              here to set one. A nudge that lands on a control the reader cannot operate is a dead
-              end, and it would leave the band permanently dim for exactly the accounts the nudge
-              is written for. So the split moved one level down — light times free, drive times and
-              the local radius Pro — and it is enforced on those two controls individually.
-
-              Nothing was unlocked on the backend by this: `UserSettingsController` has only ever
-              carried `@PreAuthorize("isAuthenticated()")`, so `PUT /home` was already open to any
-              account. The gate was frontend-only. */}
-          <section>
-            <h3 id="settings-home-heading" className="text-xs font-semibold text-ink-3 mb-2">Home location</h3>
-            <div>
-              {hasHome && !lookupResult && (
-                // Focusable only by the save that draws it (see `handleSave`), never by Tab.
-                <p
-                  ref={homeLineRef}
-                  tabIndex={-1}
-                  className={`text-sm text-ink mb-2 ${LANDING_TARGET}`}
-                  data-testid="settings-home-current"
-                >
-                  <span className="inline-block w-2 h-2 rounded-full bg-ok mr-1.5" />
-                  {settings.homePlaceName || settings.homePostcode}
-                </p>
-              )}
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  // Named by the section heading above it. Until this, its only name was the
-                  // placeholder — the name of last resort, an instruction rather than a name, and
-                  // out of sight whenever the field holds a value, which it does whenever a home
-                  // is saved. Pointing at the heading keeps the visible words and the name one
-                  // string by construction (WCAG 2.5.3). Chromium reads it "Home location", the
-                  // reading the heading itself gets (measured).
-                  //
-                  // ⚠️ The placeholder is NOT folded into the name as well. It reaches assistive
-                  // tech through its own hint property whatever the name is (HTML-AAM maps it as
-                  // `aria-placeholder`: AXPlaceholderValue, UIA HelpText, `placeholder-text`), so a
-                  // name carrying "Enter UK postcode" too would say it twice — on the empty field
-                  // the "set a postcode" nudge and the map's ⌂ both land on.
-                  aria-labelledby="settings-home-heading"
-                  value={postcode}
-                  onChange={(e) => setPostcode(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  placeholder="Enter UK postcode"
-                  ref={postcodeRef}
-                  // `.field` REPLACES the old utility string (index.css records why); only the layout
-                  // utilities that let it share a row with the button stay beside it.
-                  className={`field flex-1 min-w-0 ${lookupError ? 'field-error' : ''}`}
-                  autoComplete="postal-code"
-                  autoCapitalize="characters"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  inputMode="text"
-                  enterKeyHint="search"
-                  aria-invalid={lookupError ? 'true' : undefined}
-                  aria-describedby={shownError ? 'settings-lookup-error' : undefined}
-                  data-testid="settings-postcode-input"
-                />
-                {/* Truly disabled only while the field is empty — a state the reader cannot reach
-                    from ON this button. Busy is `aria-disabled` (see BUSY_BUTTON). */}
-                <button
-                  className={`btn-primary text-sm ${BUSY_BUTTON}`}
-                  onClick={handleLookup}
-                  disabled={!postcode.trim()}
-                  aria-disabled={lookingUp || undefined}
-                  data-testid="settings-lookup-btn"
-                >
-                  {lookingUp ? 'Looking up…' : 'Look up'}
-                </button>
-              </div>
-              {shownError && (
-                <p
-                  id="settings-lookup-error"
-                  className="text-sm text-danger mt-1"
-                  role="alert"
-                  data-testid="settings-lookup-error"
-                >
-                  {shownError}
-                </p>
-              )}
-              {canLocate && (
-                <div className="mt-1">
-                  <button
-                    type="button"
-                    className="text-xs text-on underline underline-offset-2 hover:decoration-2 rounded-sm py-1.5 -my-1.5 focus-visible:outline-2 focus-visible:outline-focus aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
-                    onClick={handleLocate}
-                    aria-disabled={locating || lookingUp || saving || undefined}
-                    data-testid="settings-use-location"
-                  >
-                    {locating ? 'Locating…' : 'Use my location'}
-                  </button>
-                </div>
-              )}
-              {lookupResult && (
-                <div className="mt-2 flex items-center gap-3" data-testid="settings-lookup-result">
-                  <div>
-                    <p className="text-sm text-ink">
-                      <span className="inline-block w-2 h-2 rounded-full bg-ok mr-1.5" />
-                      {lookupResult.placeName}
-                    </p>
-                    <p className="text-xs text-ink-3">
-                      {lookupResult.latitude.toFixed(4)}, {lookupResult.longitude.toFixed(4)}
-                    </p>
-                  </div>
-                  <button
-                    className={`btn-primary text-sm ml-auto ${BUSY_BUTTON}`}
-                    onClick={handleSave}
-                    aria-disabled={saving || undefined}
-                    data-testid="settings-save-home-btn"
-                  >
-                    {saving ? 'Saving…' : 'Save'}
-                  </button>
-                </div>
-              )}
-              {lookupResult && failedSave === lookupResult && (
-                <p className="text-sm text-danger mt-1" role="alert" data-testid="settings-save-home-error">
-                  Couldn&apos;t save. Try again.
-                </p>
-              )}
-
-              <LocalRadiusControl
-                isPro={isPro}
-                hasHome={Boolean(settings?.homePostcode)}
-                radius={radius}
-                saving={radiusSaving}
-                failed={radiusError}
-                setRadius={setRadius}
-                onCommit={handleRadiusCommit}
-                saveOnLeave={homeWrites.saveRadiusOnLeave}
-              />
-              {/* Outside the greyed wrapper: pointer-events-none would make the door unpressable. */}
-              {!isPro && <GuideWhy section="settingsRadius" testId="guide-why-radius" />}
-            </div>
-          </section>
-
-          {/* Your sub-regions — drawn only when the server says enforcement is on (it renders nothing
-              otherwise, for every role), so with the flag off Settings is exactly what it was. */}
-          <SubRegionSettingsSection
-            userRole={settings.role}
-            autoOpen={focusField === 'subRegions'}
-            onStackedChange={setSubRegionsStacked}
-            onSaved={onSubRegionsSaved}
-          />
-
-          {/* Drive Times */}
-          <DriveTimesSection
-            drive={drive}
-            isPro={isPro}
-            hasHome={hasHome}
-            calculatedAt={settings.driveTimesCalculatedAt}
-            now={now}
-          />
-
-          {/* Emails — every role. */}
-          <EmailsSection
-            boxRef={marketingBoxRef}
-            checked={marketingOptIn}
-            saving={marketingSaving}
-            saved={marketingSaved}
-            failed={marketingError}
-            errorId={marketingErrorId}
-            onChange={handleMarketingChange}
-          />
-          {!isPro && (
-            <p className="text-center text-ink-2 text-ctl">
-              Your postcode sets your light times. Pro accounts also get drive times from home.
-            </p>
-          )}
-
-          <DangerZoneSection deletion={deletion} />
-        </div>
-      ) : (
-        <p className="text-sm text-danger py-4">Failed to load settings.</p>
-      )}
-    </>
-  );
-
   return (
     <Modal
       label="Settings"
@@ -521,11 +146,23 @@ export default function UserSettingsModal({
         onClose={closeUnlessDeleting}
       />
 
+      {/* The body is ALWAYS wrapped in the same div: a phone rotated to landscape crosses 639px, and swapping a
+          Fragment for a div at that moment would remount everything inside (the sub-region section would
+          refetch, lose its draft and reopen its picker). On a phone the div is the scroller; elsewhere
+          `contents` removes its box, so the layout is the one it always was. */}
       <div
         className={isMobile ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain' : 'contents'}
         data-testid="settings-body"
       >
-        {body}
+        <SettingsBody
+          record={record}
+          marketing={marketing}
+          deletion={deletion}
+          now={now}
+          focusField={focusField}
+          onStackedChange={setSubRegionsStacked}
+          onSubRegionsSaved={onSubRegionsSaved}
+        />
       </div>
     </Modal>
   );

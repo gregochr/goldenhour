@@ -197,13 +197,7 @@
     }
   },
   "src/components/UserSettingsModal.jsx": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
-      "count": 1
-    },
-    "max-statements": {
       "count": 1
     }
   },
@@ -932,11 +926,6 @@
     }
   },
   "src/test/AskWarningsStates.test.jsx": {
-    "max-params": {
-      "count": 1
-    }
-  },
-  "src/test/LocationFourDaySheet.test.jsx": {
     "max-params": {
       "count": 1
     }

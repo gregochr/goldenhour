@@ -76,26 +76,17 @@ import { scopePoolWithinReach } from '../utils/mapReach.js';
 import { ANY_TIER_ID, reachIsMeasured, tierById } from '../utils/reachLens.js';
 import { heatSpotKey } from '../utils/heatSpots.js';
 import { windowKey } from '../utils/windowKeys.js';
-import { ANY_TYPE_ID, browseSpots } from '../utils/windowSpotBrowse.js';
-import { placesOf } from '../utils/windowFirstSpots.js';
 import { listUnavailableReason } from '../utils/mapListReason.js';
 import {
   GATED_STATE, hasRatedState, isGatedIn, splitGround,
 } from '../utils/pickScope.js';
 import { buildThinCounts } from '../utils/mapThinSample.js';
-import {
-  standDownFooterCount, weatherStoodOf,
-} from '../utils/mapStandDown.js';
 import { withScopedSolarTimes, withSelectedPlaceTimes, tooltipEventLabel } from '../utils/mapScopedTime.js';
 import { confidenceScalar, daysOut, resolveConfidence } from '../utils/confidenceUtils.js';
-import { GLANCE_MINUTES } from '../utils/planningArea.js';
 import { latLngBounds } from '../utils/heatGeometry.js';
-import {
-  buildJumpRows, regionBestRatingFor, buildNightRegionBest, sortBestFirst,
-} from '../utils/regionsJump.js';
 import { landingRows, betterNextWindow } from '../utils/mapLanding.js';
 import {
-  NIGHT_RETRY_LINE, isCoastalTidalLocation, placePanelNarrow,
+  isCoastalTidalLocation, placePanelNarrow,
 } from '../utils/mapCallout.js';
 import { isEventTimePast, AFTERGLOW_MS, formatDriveDuration } from '../utils/briefingDisplay.js';
 import { bestReachLine } from './WindowFirstHeatStrip.jsx';
@@ -105,9 +96,6 @@ import {
 import { useOutsideDismiss } from '../hooks/useOutsideDismiss.js';
 import { foreignModalOver } from '../utils/mapForeignModal.js';
 import MapDrilldown from './map/MapDrilldown.jsx';
-import {
-  buildPanelRegionRows,
-} from '../utils/mapDrilldown.js';
 import {
   HOME_AND_PLACE_MAX_ZOOM, homeAndPlacePadding,
 } from './map/camera/cameraGeometry.js';
@@ -128,16 +116,22 @@ import {
   findPickRelaxation, selectionAfterDoorLens, topicDoorStep, fitWithinFrame, warnFitFrame,
   warnFitPool,
 } from '../utils/mapDoorPlans.js';
-import { DARK_SKY_THRESHOLD } from '../utils/darkSky.js';
 import { isDarkSkyLocation } from '../utils/locationPredicates.js';
 import {
-  NO_STOOD_PLACES, STOOD_DOWN_UNSCORED_LINE, STOOD_DOWN_SOME_UNRATED_LINE, EMPTY_ROWS, EMPTY_DATES, NO_BIG_SEAS,
+  NO_STOOD_PLACES, EMPTY_DATES, NO_BIG_SEAS,
   NO_HOT_TOPICS, NO_TOPIC_TYPES, NO_TOPIC_CHIPS, TIDE_TOPIC_TYPES, NO_LOCKED_TOPIC_TYPES, NO_HW_TICKS,
-  TOPIC_ANNOUNCE_MS, HW_DEADLINE_SLICE_MS, PAST_TICK_EPSILON_MS, NO_ASK_PICKS, NO_PAST_WINDOWS, MAP_FILTER_CHIPS,
+  TOPIC_ANNOUNCE_MS, HW_DEADLINE_SLICE_MS, PAST_TICK_EPSILON_MS, NO_ASK_PICKS, NO_PAST_WINDOWS,
 } from '../utils/mapViewConstants.js';
 import {
   returnTideButtonFocus, toolbarRoomStyle, getNextEventType, keepsSelectionOverAsk,
 } from '../utils/mapViewHelpers.js';
+import { buildUnscoredStates, buildHidesOnlyStates } from '../utils/mapEmptyStates.js';
+import { buildPlacePlacement } from '../utils/mapPlacePlacement.js';
+import { buildRegionJumpRows } from '../utils/mapJumpRows.js';
+import { buildMarkerGeometry, buildScopeCounts, buildLegendCountsProps } from '../utils/mapScopeCounts.js';
+import { buildSelectedWindow, buildWindowRows } from '../utils/mapWindowPanel.js';
+import { buildMapList } from '../utils/mapList.js';
+import { buildRegionsJumpProps, buildFiltersPopoverProps, buildWindowControlProps } from '../utils/mapBarProps.js';
 import { mapViewPropTypes } from './MapView.propTypes.js';
 
 /**
@@ -2286,7 +2280,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * ASTRO and AURORA — so this figure cannot disagree with the star a reader is looking at.
    *
    * <p>⚠️ Declared HERE, beside {@code scopedVisibleLocations}, and not beside the
-   * {@code scopeBasePool} it is rendered with: that one is a plain {@code const} below the
+   * scope pool it is rendered with: {@code buildScopeCounts} builds that below the
    * {@code if (!date || locations.length === 0)} early return, and a {@code useMemo} there is a
    * conditional hook. Putting it there first cost a lint error and a "rendered fewer hooks"
    * failure — the trap the comment above this block already names.
@@ -4189,7 +4183,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * The map "in force" for reach-MEASUREMENT purposes (D1, plan-to-map-doors-plan.md §3) — the
    * SAME precedence {@code driveMinutesFor} applies (`driveOverride` away,
    * `reachById` at home), computed once here and reused by `mapReachMeasured` below and by the
-   * Regions jump list's own `buildJumpRows` call further down, so there is exactly one place that
+   * Regions menu's jump rows (`utils/mapJumpRows.js`), so there is exactly one place that
    * answers "which map is in force" (§1 #1 leak 1 — the jump list used to run its own second
    * precedence expression).
    */
@@ -4272,11 +4266,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     );
   }
 
-  const bounds = locations.map((loc) => [loc.lat, loc.lon]);
-
-  const selectedDayData = selectedLoc?.forecastsByDate.get(date);
-  const sunriseAzimuth = selectedDayData?.sunrise?.azimuthDeg ?? null;
-  const sunsetAzimuth  = selectedDayData?.sunset?.azimuthDeg  ?? null;
+  const { bounds, sunriseAzimuth, sunsetAzimuth } = buildMarkerGeometry({ locations, selectedLoc, date });
 
   // ── Map tab chrome: FiltersPopover + the legend popover's counts (map-tab-v2-plan.md §3 P7) ──
   // The popover's chip shows a COUNT, never a text summary, and the count deliberately EXCLUDES scope — switching "My area" ⇄
@@ -4316,38 +4306,11 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     if (doorLens) liftDoorLens();
   }
 
-  /**
-   * The scope-only pool — "My area" or "Whole catalogue", before every OTHER filter (rating,
-   * subject, drive, dark-sky). The counts footer's "of K" and the popover's own "N of M shown"
-   * both read this, matching the design's `basePool()` (README "State"). Empty when there is no
-   * catalogue at all, so the footer reads "0 of 0" on a fresh install rather than throwing.
-   */
-  const scopeBasePool = heatOffered
-    ? ((heatArea ? heat?.areaSpots : heat?.spots) || EMPTY_POINTS)
-    : EMPTY_POINTS;
-  /** The scope pool's places that are the reader's own (not gated): the "of K" and the Map's `scopeCount`. */
-  const scopeOwnCount = scopeBasePool.filter((spot) => !isGatedIn(activeStates, spot)).length;
-
-  /**
-   * The footer's ` · N stood down` (big-seas plan F3): the scope pool's places this window stood down
-   * for the weather. Its own population, like the footer's other two numbers.
-   * The cause word is not repeated here (it is named on the ground).
-   */
-  const standFooterCount = standDownFooterCount(scopeBasePool, standGround.entry?.stood);
-
-  /**
-   * The counts footer's second line — "Beyond {@code N}h: …" in My area, or the whole-catalogue
-   * sentence otherwise (README §9 "Count footer"). `heat.beyondRegionNames` is `WindowFirstMapPane`
-   * `beyondRegions(heatSpots, reachById)` — the SAME test `planningArea.areaRegions` uses to build
-   * the scope itself, so the two can never name a region on both sides. `GLANCE_MINUTES` is
-   * `planningArea`'s own constant — one source for the "3h" the plan requires.
-   */
-  const countsSecondLine = !heatOffered ? null
-    : heatArea
-      ? ((heat?.beyondRegionNames?.length)
-        ? `Beyond ${GLANCE_MINUTES / 60}h: ${heat.beyondRegionNames.join(' · ')}`
-        : null)
-      : 'Everywhere — including regions beyond your usual drive';
+  const {
+    scopeOwnCount, standFooterCount, countsSecondLine,
+  } = buildScopeCounts({
+    heatOffered, heatArea, heat, activeStates, standGround,
+  });
 
   /**
    * The tide strip's own per-render model (tide-window-plan.md T6) — one call into the pure
@@ -4412,27 +4375,11 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const windowPanelOpen = openMapMenu === 'window-panel' && activeMapEvent?.served !== false;
   // Read by the orphaned-focus effect above, which is declared before this file's early return.
   drilldownOpenRef.current = windowPanelOpen;
-  const panelPoints = (windowPanelOpen && activeMapEvent
-    && heat?.pointsByKey?.get(`${activeMapEvent.date}:${activeMapEvent.eventType}`)) || EMPTY_POINTS;
-  /**
-   * The Plan's own card for the window on screen (glance-to-map-plan.md G1), found by {@code windowKey} in the shell's
-   * live {@code windowCards}. Null where no card exists: a past window, a travel day, a D-13 filler, a night and High
-   * water. The "Best bet · why" pill and the List both read it; nothing here picks, scopes or scores anything.
-   */
-  const selectedCard = activeMapEvent?.kind === EVENT_KIND.SOLAR && !activeMapEvent.past
-    && activeMapEvent.served !== false
-    ? (windowCardsByKey?.get(windowKey(activeMapEvent.date, activeMapEvent.eventType)) ?? null)
-    : null;
-  /**
-   * The pick the "Best bet · why" pill carries: only a REGION-only pick (the neighbour guard served a region and no
-   * place). A pick that names a place has its reason in that place's own panel ("Why it's the best bet",
-   * {@code MapPlaceBody}), so the pill goes (Fell F5g).
-   */
-  const regionOnlyPick = selectedCard?.pick != null
-    && selectedCard.pick.locationName == null && selectedCard.pick.locationId == null
-    ? selectedCard.pick : null;
-  /** Whether the Best bet reason is open: for the window on screen only, and only while it has a pick to give. */
-  const bestBetShown = selectedCard != null && bestBetKey === selectedCard.key && Boolean(regionOnlyPick?.headline);
+  const {
+    panelPoints, selectedCard, regionOnlyPick, bestBetShown,
+  } = buildSelectedWindow({
+    windowPanelOpen, activeMapEvent, heat, windowCardsByKey, bestBetKey,
+  });
   /**
    * Hands focus back to the button that opened a panel when the panel closes with focus inside it or lost to the page
    * (the Close button unmounts with the panel, which would drop focus to {@code <body>}); leaves it where it is when
@@ -4460,300 +4407,41 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     bestBetOpenerRef.current = opener ?? null;
     setBestBetKey((cur) => (cur === selectedCard.key ? null : selectedCard.key));
   }
-  /**
-   * The places the Map holds in scope, as {@code heatSpotKey}s: the scope segment, the door's or Find's named-spot lens,
-   * the subject and dark-sky filters, and (under a finite drive tier) a measured drive. The rating floor and the tier
-   * are NOT in it: the list opens on them and its own controls may loosen them. A plain function read at press time.
-   */
-  function mapListScopeKeys() {
-    const areaKeys = heatOffered && heatArea ? new Set((heat?.areaSpots || []).map(heatSpotKey)) : null;
-    const keys = new Set();
-    for (const loc of typeFiltered) {
-      const key = heatSpotKey(loc);
-      if (areaKeys && !areaKeys.has(key)) continue;
-      if (focusLensNames && !focusLensNames.has(loc.name)) continue;
-      if (darkSkyFilter && !isDarkSkyLocation(loc)) continue;
-      if (effectiveDriveTimeFilter !== 0 && driveMinutesFor(loc.id) == null) continue;
-      keys.add(key);
-    }
-    return keys;
-  }
-  /** The Map's drive tier as the sheet's tier id: the effective tier, Any where it is not applied. */
-  const mapListTierId = () => (effectiveDriveTimeFilter > 0 ? String(effectiveDriveTimeFilter) : ANY_TIER_ID);
-  /**
-   * How many places the list shows first: the card's spots in the Map's scope, at the Map's own rating floor and drive
-   * tier (the very call the sheet opens with), so the phone row's "See all N" is the number the list then prints.
-   */
-  function mapListSpotCount() {
-    if (!selectedCard) return 0;
-    const keys = mapListScopeKeys();
-    const inScope = (selectedCard.allSpots || []).filter((spot) => keys.has(
-      heatSpotKey({ id: spot.locationId, name: spot.locationName }),
-    ));
-    return placesOf(browseSpots({
-      spots: inScope,
-      limitMinutes: tierById(mapListTierId())?.limitMinutes ?? null,
-      ratingFloorId: String(minStars),
-      typeId: ANY_TYPE_ID,
-      typesByName: null,
-      measured: Boolean(selectedCard.reachMeasured),
-    })).length;
-  }
-  /**
-   * Opens the shell's ranked list for the window on screen. Stands down while a dialog from outside this pane is over
-   * it (the one predicate every Map dismissal rule reads), and the shell refuses it over any other layer, which is the
-   * depth cap. Desktop and tablet close this pane's menus and warning panel; the phone leaves its Windows section open
-   * under the sheet so focus has a row to return to.
-   */
-  function pressMapList() {
-    if (!onOpenList || !selectedCard) return;
-    if (foreignModalOver(mapPaneRef.current)) return;
-    const opened = onOpenList({
-      key: selectedCard.key,
-      spotKeys: mapListScopeKeys(),
-      // The places inside the picked-out warning, so the list can put them first under their own heading.
-      warnIds: warnApplies ? (warnCoverage?.ids ?? null) : null,
-      // The Map's minimum is 1 to 5 stars, passed exactly: the sheet resolves '1' and '2' as well as its own steps.
-      floorId: String(minStars),
-      tierId: mapListTierId(),
-      onPick: (spot) => selectMapLocation(askPlaceName(spot.locationId, spot.locationName)),
-    });
-    if (opened && !isMobile) {
-      setOpenMapMenu(null);
-      setOpenWarningId(null);
-      setBestBetKey(null);
-    }
-  }
-
-  /** The panel's rows over the given scores — the SAME build for the drilldown and for the Regions menu's order. */
-  const regionRowsOver = (points) => buildPanelRegionRows({
-    index: regionVerdictIndex,
-    date: activeMapEvent?.date ?? null,
-    targetType: activeMapEvent?.eventType ?? null,
-    regionsInScope,
-    points,
-    driveMap: activeDriveMap,
-    regionPicks,
-    // The panel's "k of m at 4★+" counts the reader's OWN places: one outside their sub-regions (the
-    // server's `gated`) is in neither half. The regions in scope above still name every region.
-    spots: verdictScopePool.filter((spot) => !isGatedIn(activeStates, spot)),
+  const { mapListSpotCount, pressMapList } = buildMapList({
+    heatOffered, heatArea, heat, typeFiltered, focusLensNames, darkSkyFilter, effectiveDriveTimeFilter, driveMinutesFor,
+    selectedCard, minStars, onOpenList, mapPaneRef, warnApplies, warnCoverage, selectMapLocation, askPlaceName,
+    isMobile, setOpenMapMenu, setOpenWarningId, setBestBetKey,
   });
-  const panelRows = windowPanelOpen ? regionRowsOver(panelPoints) : EMPTY_ROWS;
-  /**
-   * The Regions menu's own rows over the same build (glance-to-map-plan.md G1), only while that menu is open and only
-   * for a solar window the briefing served: a night has no region verdict, so its order stays the drive order. A
-   * separate value from {@code panelRows}, never a second reader of it, so the drilldown's level state and its Escape
-   * rules cannot see a region row the menu built.
-   */
-  const jumpMenuRows = openMapMenu === 'jump' && activeMapEvent?.kind === EVENT_KIND.SOLAR
-    && activeMapEvent.served !== false
-    ? regionRowsOver(heat?.pointsByKey?.get(`${activeMapEvent.date}:${activeMapEvent.eventType}`) || EMPTY_POINTS)
-    : EMPTY_ROWS;
 
-  /**
-   * The drilldown's second level — one region's own top locations (map-landing-plan.md §3 L6).
-   *
-   * <p><b>The region row is re-found by name every render rather than stored.</b> The header's
-   * stats line is the SAME row the window panel printed one press ago — its `atFourPlus`,
-   * `placeCount`, nearest drive and mean — so a stored copy would be a second source for four
-   * figures the reader can step back to and compare. A `find` over at most a dozen rows costs
-   * nothing, and it self-heals: if the window's rows change under an open panel, this either finds
-   * the region's new row or finds nothing and drops the reader back to the list.
-   *
-   * <p>⚠️ It is also the level's ONE derived value, and there is deliberately no second one beside
-   * it. An intermediate `panelRegionName`, gated on `windowPanelOpen && activeMapEvent`, was
-   * written first and mutation testing showed the gate could not be killed — `panelRows` is already
-   * `EMPTY_ROWS` unless the panel is open, so the `find` below cannot answer while it is closed.
-   * A guard no test can assert implies a protection that is not there, and every reader of the
-   * level (the two mounts, the locations, the gloss, the pane's Escape branch) now asks the one
-   * question that matters: is the region panel actually on screen?
-   */
-  const panelRegionRow = panelRegion
-    ? (panelRows.find((r) => r.name === panelRegion) ?? null) : null;
+  const { panelRows, jumpMenuRows, panelRegionRow } = buildWindowRows({
+    regionVerdictIndex, activeMapEvent, regionsInScope, activeDriveMap, regionPicks, verdictScopePool, activeStates,
+    windowPanelOpen, panelPoints, openMapMenu, heat, panelRegion,
+  });
 
-  /**
-   * Whether the "This event is not scored yet" line is drawn — {@code windowUnscored} plus the
-   * camera-vs-forecast distinction that flag deliberately no longer makes on its own.
-   *
-   * <p>The line answers "the forecast rated nothing here". It is withheld in exactly one state: a
-   * SOLAR window the EV list has no row for at all, where `WindowControl` already says "No forecast
-   * window" and this would be a second voice on the same point (pinned by its own test). A D-13
-   * filler row is NOT that state — a row does match, so this surface has to speak, which is the bug
-   * this whole derivation exists to fix.
-   *
-   * <p>⚠️ ASTRO is exempt from the gate, and finding that out cost a test failure worth recording:
-   * astro carries no EV row in a catalogue with no astro conditions, so {@code activeMapEvent} is
-   * null there — but its {@code windowUnscored} is derived from {@code astroHeatPoints} directly,
-   * which IS a statement about the forecast rather than the camera. Gating it would have silenced
-   * the one mode whose message is always earned — once the night has answered, that is; see
-   * {@code windowUnscored} for the loading case in which it is not.
-   *
-   * <p>⚠️ <b>Also withheld on a filler row that holds ratings</b> ({@code fillerHasRatings}, plan-card-
-   * verdict-honesty H3): the line says the forecast rated nothing, which is false beside chips
-   * drawing real stars. The colour key does NOT follow — it stays down on that row because it
-   * describes the painted field, and none is painted ({@code windowUnscored} is still true).
-   */
-  // The daylight High-water row paints no field and states no score, so "not scored yet" would be a false
-  // claim about a window that is not scored by design (`windowUnscored` stays true: no colour key either).
-  // A reader with NO picks (a shaped body, zero allowed places) has nothing the forecast "failed to
-  // score": every place is theirs to choose, and the legend says so — "not scored yet" would be false.
-  const noPicks = shaped && heat?.allowedCount === 0;
-  const unscoredLineShown = windowUnscored && !fillerHasRatings && eventType !== HIGH_WATER && !noPicks
-    && (isAstroMode || activeMapEvent != null);
+  const {
+    noPicks, unscoredLineShown, unscoredLineText, noForecastLineShown,
+  } = buildUnscoredStates({
+    shaped, heat, windowUnscored, fillerHasRatings, eventType, isAstroMode, activeMapEvent, ratingRetrying,
+    standGround,
+  });
+  const {
+    noSolarEvent, hideDayCard, hidesOnlyForecast,
+  } = buildHidesOnlyStates({
+    mapEvents, selectedLoc, locations,
+  });
 
-  /**
-   * What that line says: {@code NIGHT_RETRY_LINE} while the night on screen's own request has failed
-   * and is being asked again with no answer in hand ({@link ratingRetrying} — astro in practice,
-   * since an aurora night is not retried the way an astro night's rating is, though both now paint the field), otherwise that the event is not scored. "Not scored"
-   * is a claim about the forecast, which a failed request is no evidence for, and the callout beside
-   * this says the same failure in the same words. Both render sites below read it.
-   */
-  // A window every place of which stood down is not "unscored": the pipeline looked and ruled it out
-  // (big-seas plan F3), and the ground beside the line is hatched to say so.
-  // The wording is chosen from the UNNARROWED weather-stood list, so the dark-sky toggle or a door's
-  // lens cannot turn it back into "not scored yet"; a tide-only window keeps the old wording.
-  let unscoredLineText = 'This event is not scored yet';
-  if (ratingRetrying) {
-    unscoredLineText = NIGHT_RETRY_LINE;
-  } else if (weatherStoodOf(standGround.entry?.stood).length > 0) {
-    unscoredLineText = (standGround.entry.unrated?.length ?? 0) > 0
-      ? STOOD_DOWN_SOME_UNRATED_LINE : STOOD_DOWN_UNSCORED_LINE;
-  }
+  const {
+    placePanelAny, stackNode, placePanelOpen, placeWouldStack, panelWouldDock, askPanelRoom,
+  } = buildPlacePlacement({
+    isMobile, selectedLoc, activeMapEvent, hideDayCard, placeBeside, mapScreen, panelShown, placeSlot, planHandoff,
+    arrivalSpentNonce, windowCardsByKey, locations, selectedLocationName,
+  });
 
-  /**
-   * "No forecast to show." — the Map tab's own empty state, in the Plan screen's exact words
-   * (`WindowFirstShell`'s `window-first-pane-empty`). One vocabulary across both tabs.
-   *
-   * <p><b>Why the tab needs it at all.</b> With no EV row for the window on screen there is nothing
-   * to draw: no field, no chips, no pins, no colour key, and — since #803 — no ratings either.
-   * Until now the only thing accounting for that was the window pill reading "No forecast", and in
-   * the state where the EV list is EMPTY there is not even a pill, because {@code WindowControl}
-   * returns null outright rather than render a control with nothing behind it. So on the day
-   * nothing has been forecast, the tab said nothing whatsoever.
-   *
-   * <p>⚠️ <b>It supersedes the "second voice" reasoning rather than ignoring it.</b>
-   * {@code unscoredLineShown}'s own note argues this surface should stay quiet when the pill
-   * already speaks — and that was right when the same screen still had pins on it, so the pill only
-   * had to explain a missing FIELD. It now has to explain an empty map. The two lines stay mutually
-   * exclusive (below), so a reader never gets both.
-   *
-   * <p>⚠️ <b>Not gated on {@code heatOffered}</b>, unlike {@code windowUnscored}: the ramp key's
-   * reasoning does not transfer to a sentence that explains the absence rather than a gradient.
-   *
-   * <p>⚠️ <b>Mutually exclusive with {@code unscoredLineShown}</b>, which is not belt-and-braces:
-   * ASTRO is deliberately exempt from that line's row gate (a catalogue with no astro conditions
-   * has no astro EV row, yet its unscored state is a real claim about the forecast), so without
-   * this clause astro mode would print both sentences at once.
-   *
-   */
-  const noForecastLineShown = activeMapEvent == null && !unscoredLineShown;
-
-  /**
-   * A forecast of wildlife hides ALONE: the EV list is empty (no sunrise or sunset row exists, so
-   * `buildMapEvents` drew no window and there is no `activeMapEvent`), yet at least one hide carries
-   * hourly comfort rows. Two consequences, both only in that state and never for a roster with a
-   * single event:
-   * <ul>
-   *   <li>{@code hideDayCard} — a SELECTED pure-wildlife hide still gets its callout, in day mode
-   *       (`MapCallout`'s `dayMode`): the card that is mounted behind `activeMapEvent` everywhere
-   *       else, which left the tab open onto a dead end where a hide could be picked and nothing
-   *       came of it. A sky location with no event still gets no card.</li>
-   *   <li>{@code hidesOnlyForecast} — "No forecast to show." is false for those places, so the
-   *       empty-state sentence says what is true instead.</li>
-   * </ul>
-   * Not a synthetic event: nothing here invents a window, a verdict or a sunset.
-   */
-  // "No SOLAR event", not "no event": a night row (a real alert's) must never evict a hide's comfort card.
-  const noSolarEvent = !mapEvents.some((row) => row.kind === EVENT_KIND.SOLAR);
-  const hideDayCard = noSolarEvent && selectedLoc != null
-    && isWildlifeOnly(selectedLoc.locationType);
-  /**
-   * The docked place panel is up (map-place-panel-plan.md): every width but the phone, with a place selected and a
-   * card to show for it. It publishes itself on the pane (`data-place-panel`) so the right-hand controls, the label
-   * placer and the camera fits clear it.
-   */
-  const placePanelAny = !isMobile && selectedLoc != null && Boolean(activeMapEvent || hideDayCard);
-  /**
-   * Ask's place slot when the panel stacks over Ask (K5): the dock is on screen with a slot, the map is on screen, and the
-   * window leaves less than 900px of map for both columns side by side. Null otherwise, and then the panel docks at the
-   * map's edge as ever.
-   */
-  const placeGoesOverAsk = !placeBeside && (mapScreen == null || mapScreen.open) && panelShown;
-  const stackNode = placePanelAny && placeGoesOverAsk && placeSlot?.node != null ? placeSlot.node : null;
-  /** The panel is docked at the MAP's edge (the controls clear it, the camera pads for it); stacked, it is over Ask. */
-  const placePanelOpen = placePanelAny && stackNode == null;
-  /** A place is up that would stack over Ask: the same terms as `stackNode`, less the slot (a dock still to mount). */
-  const placeWouldStack = placePanelAny && placeGoesOverAsk;
-  /** A panel not up yet would dock over the map: what a door's fit asks when it runs, the pane shown. */
-  const panelWouldDock = !isMobile && !(placeGoesOverAsk && placeSlot?.node != null);
-  /**
-   * Whether Ask's fit must leave the docked panel's room: it is up, or this door's best bet has still to open and would
-   * dock. Asked as the camera moves, so an arrival already spent or barred leaves none.
-   */
-  const askPanelRoom = () => placePanelOpen || (panelWouldDock && planHandoff?.source === 'plan'
-    && arrivalSpentNonce.current !== planHandoff.nonce
-    && doorOpensPlace(planHandoff, { windowCardsByKey, locations, selectedName: selectedLocationName }));
-  const hidesOnlyForecast = noSolarEvent && locations.some((loc) => (
-    isWildlifeOnly(loc.locationType)
-    && Array.from(loc.forecastsByDate.values()).some((entry) => entry?.hourly?.length > 0)
-  ));
-
-  /**
-   * The Regions jump list (map-tab-v2-plan.md §3 P11, `docs/design/map-tab-v2/README.md` §2).
-   *
-   * <p><b>The drive map is EITHER the away region-base matrix OR the per-user home reach, never
-   * both</b> — `activeDriveMap` above, the SAME precedence `driveMinutesFor` applies for every other drive figure on this tab, reused rather than re-decided (D1 — this used
-   * to be a SECOND precedence expression here, §1 #1 leak 1): `driveOverride` is only ever set
-   * while away, so a home reader's rows are never touched by it.
-   *
-   * <p><b>Rows are built over the WHOLE catalogue</b> (`heat.spots`, never `heat.areaSpots`) — see
-   * `utils/regionsJump.js`'s own module doc for why a jump scoped to where you already are could
-   * never answer "where else could I go".
-   *
-   * <p><b>The best-score join is served for a SOLAR active event, and the SAME licence at a finer
-   * key for a night one</b> (adjudicated ruling, map-tab-v2-plan.md §3 P11). Solar reads the served
-   * `BriefingRegion.bestRating`, name-keyed. Astro/aurora carry no per-region rollup on the wire at
-   * all, but the window dropdown's own "N★ best" column ALREADY takes a licensed client max over
-   * that night's served per-location stars (`mapEvents.bestOfNight` — no server-owned figure exists
-   * for a night, which is precisely why that max is licensed there). `utils/regionsJump.
-   * buildNightRegionBest` groups those SAME served rows by region — via `heat.spots`' own
-   * location-name→region-name pairing — and calls `bestOfNight` once per group: a finer key on an
-   * already-licensed operation, not a second re-derivation, so the dropdown and this list can never
-   * disagree about a night's best per region. Only a region with no served night rows at all still
-   * renders with no score, the same em-dash `WindowControl`'s own unscored rows use.
-   *
-   * <p>Built fresh every render rather than `useMemo`'d/`useCallback`'d — the SAME choice
-   * `mapEvents` above makes, and for the identical reason: every input already recomputes on its own
-   * cadence, so a memo here would carry an equally long dependency list for a builder over a few
-   * rows at most. (It also could not be a hook at all in this exact spot: it sits below this
-   * component's own conditional early return — `if (!date || locations.length === 0)`, which comes
-   * before `mapEvents` too — so a `useCallback`/`useMemo` placed here would violate the Rules of
-   * Hooks on every render that takes that return — the same trap `selectMapLocation`'s own comment
-   * records a few screens down. This used to say the return sat between `mapEvents` and here.)
-   */
-  const activeNightRows = (() => {
-    // Night kinds only: the daylight High-water row is neither a solar window nor a night, and must not be
-    // read as one (it would look up that date's aurora rows and print their regions' stars).
-    if (!activeMapEvent || !isNightKind(activeMapEvent.kind)) return null;
-    return activeMapEvent.kind === EVENT_KIND.ASTRO
-      ? astroConditionsByDate.get(activeMapEvent.date)
-      : auroraNightRows.get(activeMapEvent.date);
-  })();
-  const nightRegionBest = activeNightRows
-    ? buildNightRegionBest(activeNightRows, heat?.spots || EMPTY_POINTS)
-    : null;
-  function jumpBestRatingFor(regionName) {
-    if (!activeMapEvent) return null;
-    if (activeMapEvent.kind === EVENT_KIND.SOLAR) {
-      return regionBestRatingFor(regionBestIndex, activeMapEvent.date, activeMapEvent.eventType, regionName);
-    }
-    return isNightKind(activeMapEvent.kind) ? (nightRegionBest?.get(regionName) ?? null) : null;
-  }
-  const jumpRows = sortBestFirst(buildJumpRows({
-    spots: heat?.spots || EMPTY_POINTS,
-    driveMap: activeDriveMap,
-    bestRatingFor: jumpBestRatingFor,
-  }), jumpMenuRows);
+  const {
+    jumpRows,
+  } = buildRegionJumpRows({
+    activeMapEvent, astroConditionsByDate, auroraNightRows, heat, regionBestIndex, activeDriveMap, jumpMenuRows,
+  });
   /**
    * Resets scope to My area and refits — `FiltersPopover`'s own "My area" segment button AND
    * `CentreOnHomeControl`'s `⌂` (map-tab-v2-plan.md §3 P11's reconciliation, see that component's
@@ -5486,159 +5174,22 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     tideVisible: tidePeekShown,
   };
 
-  /**
-   * `RegionsJump`'s own props, in ONE object rather than typed out twice — the desktop mount
-   * (the toolbar, chip visible) and the phone mount (mounted once outside the peek body,
-   * chip withheld, its `BottomSheet` opened from a Layers row instead — map-mobile-sheet-plan.md
-   * §3 M2 task 6) are the SAME control at the SAME `openMapMenu` value; only the trigger differs.
-   */
-  const regionsJumpProps = {
-    open: openMapMenu === 'jump',
-    onOpenChange: (next) => setOpenMapMenu(next ? 'jump' : null),
-    rows: jumpRows,
-    onSelectRegion: jumpToRegion,
-    // Your places (F4): `My places` and each bookmarked area frame their served member ids as a named-spot lens.
-    onSelectFavourite: (entry) => {
-      applyAreaLens(entry.name, entry.ids, entry.key);
-      setOpenMapMenu(null);
-    },
-    activeFavourite: findAreaShown?.key ?? null,
-    activeRegion: jumpFitOverride?.regionName ?? null,
-    resetLabel: jumpResetLabel,
-    onReset: clearRegionJump,
-  };
-
-  /** `FiltersPopover`'s own props — the identical one-object-not-two-mounts shape as
-   * {@link regionsJumpProps}, above. */
-  const filtersPopoverProps = {
-    open: openMapMenu === 'filters',
-    onOpenChange: (next) => setOpenMapMenu(next ? 'filters' : null),
-    minStars,
-    onSelectMinStars: handleMinStarsClick,
-    activeTypeFilters,
-    onToggleType: toggleTypeFilter,
-    subjectChips: MAP_FILTER_CHIPS,
-    seasonalFeatures,
-    role,
-    // The shared tier as the bar shows it (Any when locked), not the gated value: for a reader whose drives are
-    // unmeasured the tier is still the one the Plan bar shows, though it filters nothing (see `driveTierMeasured`).
-    driveTimeFilter: driveLocked ? 0 : (driveTier?.limitMinutes ?? 0),
-    driveLocked,
-    driveUnmeasured: !driveLocked && !driveTierMeasured,
-    onSelectDriveTime: setDriveTimeFilter,
-    darkSkyFilter,
-    onToggleDarkSky: toggleDarkSky,
-    darkSkyThreshold: DARK_SKY_THRESHOLD,
-    hasHome: Boolean(heat?.hasHome),
-    heatArea,
-    // `next === true` ("My area") is `resetToMyArea` itself — the SAME function `⌂` calls
-    // (map-tab-v2-plan.md §3 P11's reconciliation) — so the two controls can never disagree about
-    // what resetting scope means. `next === false` ("Everywhere") clears any standing jump
-    // override for the identical reason: a stale region fit must not survive the reader's own
-    // later choice to widen scope.
-    onSelectScope: (next) => {
-      if (next) { resetToMyArea(); return; }
-      setJumpFitOverride(null);
-      setPicksView(null);
-      setHeatArea(false);
-      bumpHeatFit();
-    },
-    areaLabel: heat?.areaLabel,
-    // Sub-regions S5a-2: the shaped body's own scope segment, with at least one pick; camera only.
-    picksScope: picksSegment ? {
-      view: picksView,
-      onSelect: (next) => {
-        setJumpFitOverride(null);
-        setPicksView(next);
-        bumpHeatFit();
-      },
-    } : null,
-    isAuroraMode,
-    isAstroMode,
-    showAdminRow: role === 'ADMIN' && !isAuroraMode && !isAstroMode,
-    showStandDown,
-    onToggleStandDown: toggleShowStandDown,
-    hasStandDown,
-    showUnrated,
-    onToggleUnrated: toggleShowUnrated,
-    hasUnrated,
-    // The badge: the reader's active filters, plus one while a door's named spots or region still narrow the map.
-    activeCount: filterActiveCountWithDoor,
-    // The phone states the narrowing in its own line above the map (`MapLensLine`), so its sheet carries no row.
-    doorLens: isMobile ? null : doorLens,
-    filteredCount: scopedOwnCount,
-    scopeCount: scopeOwnCount,
-    onClearAll: clearAllMapFilters,
-  };
-
-  /**
-   * The window control, controlled for menu exclusivity (map-tab-v2-plan.md §3 P7). `openMapMenu`
-   * is this pane's own "which popover is open" — shared with `FiltersPopover` below so a press on
-   * either closes the other, and with the map-background click controller inside `MapContainer`.
-   */
-  const windowControlProps = {
-    shaped,
-    auroraAlertNight,
-    auroraAlertLevel,
-    events: mapEvents,
-    activeIndex: activeEvIndex,
-    onSelect: selectEvRow,
-    open: openMapMenu === 'window',
-    // ⚠️ **Closing the MENU must not close the drilldown**, and until L6 it did. `WindowControl`
-    // calls `setOpen(false)` from four places — Escape, an outside press, picking a row, and the
-    // ‹ › STEPPERS — and each landed here as an unconditional `setOpenMapMenu(null)`, so an 11px
-    // stepper beside the pill silently discarded both levels of a panel that is not its dropdown.
-    // The design's rule is explicit ("Panels ... close on their own chip, their close button, or
-    // Escape"), and a stepper is none of the three. A functional update so a close only clears
-    // the value the control actually owns; opening still replaces whatever was up, which is the
-    // exclusivity rule P7 asks for. Found by an adversarial review, which also caught the
-    // `panelRegion` doc claiming the opposite of what shipped.
-    onOpenChange: (next) => setOpenMapMenu((cur) => {
-      if (next) return 'window';
-      return cur === 'window' ? null : cur;
-    }),
-    verdicts: evVerdicts,
-    // Only the all-in-scope wording turns on this: "everywhere in your area" versus "everywhere".
-    // `heatArea` IS the scope segment, so the words and the tally can never describe two
-    // different pools.
-    //
-    // ⚠️ `heat.hasHome` is the second term, and without it the phrase lies to the reader it most
-    // affects. `heatArea` initialises to `true` and the scope SEGMENT is withheld entirely when
-    // there is no home to scope from (`FiltersPopover`'s own rule, and `WindowFirstMapPane` sets
-    // `hasHome` false precisely when the area IS the whole catalogue) — so a reader with no
-    // postcode saw "everywhere in your area" over every region there is, with no control on
-    // screen that could have said otherwise. With no area, the honest word is "everywhere".
-    scopeIsArea: heatArea && Boolean(heat?.hasHome),
-    // The drilldown's entry (map-landing-plan.md §3 L5). Withheld when the map is on a date the
-    // EV list has no row for at all — there would be no window for the panel to be about.
-    // ⚠️ `served`, not merely "there is a row". A D-13 filler is a window the briefing served
-    // nothing for, so the drilldown has nothing to open onto: `buildPanelRegionRows` reads the
-    // index directly and would still print each region's served verdict beside `0 of N at 4★+`,
-    // which is the same false claim the pill's own `served` gate removes one line up. Withholding
-    // the entry is the honest form — there is no answer to drill into.
-    onOpenWindowPanel: activeMapEvent && activeMapEvent.served !== false ? openDrilldown : null,
-    pillRef: winPillRef,
-    registerStep: (step) => { stepControlRef.current = step; },
-    // The older-day fetch (outcome-rating-plan.md §2 #2, O3b): `‹` on the oldest window and the
-    // Load row fetch the next older stored day; the pill says so while it is out.
-    onLoadOlderDay: startOlderLoad,
-    ratedCounts,
-    // The map's one clock, so the menu's day headings agree with the rows' labels.
-    todayStr: mapTodayStr,
-    thinCounts,
-    betterNext,
-    // Desktop only: the phone's menu never opens (`pillOverride`), its door is in the peek sheet.
-    auroraDoor: isMobile ? null : auroraDoor,
-    // Phone only (map-mobile-sheet-plan.md §3 M2 task 4) — the pill body toggles the peek
-    // sheet's Windows section instead of this control's own dropdown, which stays permanently
-    // closed there (`open` is `openMapMenu === 'window'`, a value the phone never sets). See
-    // `WindowControl`'s own doc on the prop for why the popup semantics travel with it.
-    pillOverride: isMobile ? {
-      onPress: () => handlePeekPress('win'),
-      expanded: sheetSection === 'win',
-      controlsId: 'wf-map-peek-body',
-    } : null,
-  };
+  const regionsJumpProps = buildRegionsJumpProps({
+    openMapMenu, setOpenMapMenu, jumpRows, jumpToRegion, applyAreaLens, findAreaShown, jumpFitOverride, jumpResetLabel,
+    clearRegionJump,
+  });
+  const filtersPopoverProps = buildFiltersPopoverProps({
+    openMapMenu, setOpenMapMenu, minStars, handleMinStarsClick, activeTypeFilters, toggleTypeFilter, seasonalFeatures,
+    role, driveLocked, driveTier, driveTierMeasured, setDriveTimeFilter, darkSkyFilter, toggleDarkSky, heat, heatArea,
+    resetToMyArea, setJumpFitOverride, setPicksView, setHeatArea, bumpHeatFit, picksSegment, picksView,
+    isAuroraMode, isAstroMode, showStandDown, toggleShowStandDown, hasStandDown, showUnrated, toggleShowUnrated,
+    hasUnrated, filterActiveCountWithDoor, isMobile, doorLens, scopedOwnCount, scopeOwnCount, clearAllMapFilters,
+  });
+  const windowControlProps = buildWindowControlProps({
+    shaped, auroraAlertNight, auroraAlertLevel, mapEvents, activeEvIndex, selectEvRow, openMapMenu, setOpenMapMenu,
+    evVerdicts, heatArea, heat, activeMapEvent, openDrilldown, winPillRef, stepControlRef, startOlderLoad,
+    ratedCounts, mapTodayStr, thinCounts, betterNext, isMobile, auroraDoor, handlePeekPress, sheetSection,
+  });
 
   // The four older-day values (one object, shared with the peek sheet's Windows section in a later phase).
   const olderDay = {
@@ -5789,14 +5340,10 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     return false;
   }
   escapeCloseRef.current = closeInnerLayer;
-  /** The counts the legend popover's footer (and the phone's hidden line) say: "N of M shown" and its clauses. */
-  const legendCountsProps = {
-    activeMapEvent,
-    bigSeasCount: bigSeasChips.length,
-    filterActiveCount: filterActiveCountWithDoor,
-    counts: { noPicks, scopedOwnCount, scopeOwnCount, scopedRatedCount, standFooterCount },
-    secondLine: countsSecondLine,
-  };
+  const legendCountsProps = buildLegendCountsProps({
+    activeMapEvent, bigSeasChips, filterActiveCountWithDoor, noPicks, scopedOwnCount, scopeOwnCount, scopedRatedCount,
+    standFooterCount, countsSecondLine,
+  });
   return (
     // The pane root is a programmatic-only focus target (`tabIndex -1`) that hears Escape from
     // anything inside it, so it is not an interactive control in its own right.

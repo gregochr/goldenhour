@@ -327,3 +327,155 @@ test.describe('Drive times landing under an open place sheet', () => {
     await expect.poll(() => ringAboveSheet(page), { timeout: 10_000 }).toBe('clear');
   });
 });
+
+/** The longest best-place suffix the header test gives a briefing slot: long enough to overflow any width's facts line. */
+const LONG_NAME = ' Riverside Footpath, the Old Railway Viaduct and the Lower Footbridge below the Weir';
+
+/**
+ * A reader with a 2h 30min reach and measured drives (so the header says "within 2h 30min"), and a briefing whose
+ * windows alternate: even ones "medium confidence" (the longest) with a long best name, odd ones no confidence and the served name.
+ */
+async function serveAlternatingWindows(page) {
+  await page.addInitScript(() => {
+    const reachDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
+    localStorage.setItem('photocast.planReach', JSON.stringify({ reach: '150', reachDay }));
+  });
+  await page.route('**/api/user/settings/reach', async (route) => {
+    const res = await route.fetch();
+    const entries = await res.json();
+    await route.fulfill({
+      response: res,
+      json: entries.map((e) => ({ ...e, driveStatus: 'MEASURED', driveMinutes: 45, distanceMiles: 23 })),
+    });
+  });
+  const order = new Map();
+  const isLow = (date, type) => order.get(`${date}:${type}`) % 2 === 0;
+  await page.route('**/api/briefing', async (route) => {
+    const res = await route.fetch({ headers: { ...route.request().headers(), 'if-none-match': '' } });
+    const body = await res.json();
+    for (const day of body.days) {
+      for (const es of day.eventSummaries) {
+        const key = `${day.date}:${es.targetType}`;
+        if (!order.has(key)) order.set(key, order.size);
+        if (!es.window) continue;
+        es.window.confidence = isLow(day.date, es.targetType) ? 'medium' : null;
+        for (const region of es.regions) {
+          region.confidence = es.window.confidence;
+          if (!isLow(day.date, es.targetType)) continue;
+          for (const slot of region.slots) slot.locationName += LONG_NAME;
+        }
+      }
+    }
+    await route.fulfill({ response: res, json: body });
+  });
+  await page.route('**/api/user/settings/reach-verdicts**', async (route) => {
+    const res = await route.fetch();
+    const body = await res.json();
+    for (const windows of Object.values(body.tiers ?? {})) {
+      for (const w of windows) w.confidence = isLow(w.date, w.targetType) ? 'medium' : null;
+    }
+    await route.fulfill({ response: res, json: body });
+  });
+}
+
+/** A saved home, long enough to draw the origin chip at its widest (200px) among the header's tools. */
+async function serveHome(page) {
+  await page.route('**/api/user/settings', async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const res = await route.fetch({ headers: { ...route.request().headers(), 'if-none-match': '' } });
+    return route.fulfill({
+      response: res, json: { ...(await res.json()), homePlaceName: 'Stockton-on-Tees, County Durham' },
+    });
+  });
+}
+
+/** What the header and the card's top measure for the window on screen. */
+function measureWindow(page) {
+  return page.evaluate(() => {
+    const el = (sel) => document.querySelector(sel);
+    const box = (id) => el(`[data-testid="${id}"]`).getBoundingClientRect();
+    const facts = box('map-screen-facts');
+    const confidence = el('[data-testid="map-screen-confidence"]')?.getBoundingClientRect();
+    const head = el('.wf-map-screen-best-head');
+    const title = el('[data-testid="map-screen-title"]');
+    const within = el('.wf-map-screen-best-within');
+    return {
+      header: box('map-screen-header').height,
+      facts: facts.height,
+      row: box('map-callout-window-row').top,
+      card: box('map-callout').top,
+      low: confidence != null,
+      // A fact that never shrinks must end inside the line.
+      confidenceCut: confidence != null && confidence.right > facts.right + 0.5,
+      nameCut: head != null && head.scrollWidth > head.clientWidth,
+      headWidth: head?.clientWidth ?? null,
+      titleCut: title.scrollWidth > title.clientWidth,
+      within: within == null ? null : !within.hidden,
+    };
+  });
+}
+
+// 720 and 1026 sit just past a point where the header's row wraps, and 1100 with the Ask dock is a narrow view in a
+// wide window: each is where the title block was once squeezed until the confidence was clipped.
+// 1366 with a home is a common laptop: the header must still be one row beside the widest origin chip.
+for (const [W, H, extra] of [
+  [1390, 800], [1366, 768, 'home'], [1100, 800, 'dock'], [1026, 768], [1024, 768], [720, 800], [390, 844], [320, 640],
+]) {
+  const titled = { dock: ' with the Ask dock open', home: ' with a home' }[extra] ?? '';
+  test.describe(`The map header while stepping windows at ${W}${titled}`, () => {
+    test.use({ viewport: { width: W, height: H } });
+
+    test('keeps one height, and the card below it does not move', async ({ page }) => {
+      test.setTimeout(90_000);
+      await serveAlternatingWindows(page);
+      if (extra === 'home') await serveHome(page);
+      await loginAndWaitForForecast(page, 'pro');
+      if (extra === 'dock') {
+        await page.getByTestId('ask-field').click();
+        await expect(page.getByTestId('ask-dock')).toBeVisible();
+      }
+      // Not `plain`: clearing the door's lens would drop the reach tier, and with it the header's "within" clause.
+      await openMapView(page, 0);
+      if (extra === 'home') await expect(page.getByTestId('map-screen-origin')).toBeVisible();
+      await page.getByTestId('map-screen-find').click();
+      await page.getByTestId('plan-search-input').fill('Craster Rocks');
+      await page.getByRole('option', { name: /Craster Rocks/ }).first().click();
+      const card = page.getByTestId('map-callout');
+      await expect(card).toBeVisible();
+      await card.getByTestId('map-callout-window').first().click();
+      const current = card.locator('[data-testid="map-callout-window"][aria-current="true"]');
+      const next = card.getByTestId('map-callout-window-next');
+      const seen = [];
+      for (let step = 0; step < 24; step += 1) {
+        await expect(current).toHaveCount(1);
+        const id = await current.getAttribute('data-ev-id');
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+        seen.push({ id, ...(await measureWindow(page)) });
+        if ((await next.getAttribute('aria-disabled')) === 'true') break;
+        await next.click();
+        await expect(current).not.toHaveAttribute('data-ev-id', id);
+      }
+      expect(seen.length).toBeGreaterThanOrEqual(6);
+      if (extra === 'home') expect(seen[0].header, 'one row').toBeLessThan(60);
+      for (const s of seen) {
+        expect(Math.abs(s.header - seen[0].header), `header height at ${s.id}`).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(s.facts - seen[0].facts), `facts line height at ${s.id}`).toBeLessThanOrEqual(0.5);
+        expect(s.confidenceCut, `confidence cut at ${s.id}`).toBe(false);
+        expect(s.titleCut, `title cut at ${s.id}`).toBe(false);
+        // A Best fact is readable, not a sliver; at 320 the confidence leaves it less.
+        if (W >= 390 && s.headWidth != null) expect(s.headWidth, `best width at ${s.id}`).toBeGreaterThanOrEqual(60);
+        // The docked panel hangs from the header; the phone's sheet stands on the peek bar, so its row is read
+        // against the sheet's own top.
+        const rowTop = W < 640 ? s.row - s.card : s.row;
+        const firstTop = W < 640 ? seen[0].row - seen[0].card : seen[0].row;
+        expect(Math.abs(rowTop - firstTop), `card row top at ${s.id}`).toBeLessThanOrEqual(0.5);
+      }
+      // The fixture really alternates: a long best name with confidence, and windows with none.
+      expect(seen.some((s) => s.low && s.nameCut), 'a long name beside a confidence').toBe(true);
+      // At 320, and beside the home chip at 1366, the reach has no room even beside a short name.
+      expect(seen.some((s) => !s.low && s.within === true), 'a short name keeps its reach')
+        .toBe(W >= 390 && extra !== 'home');
+      expect(seen.filter((s) => s.nameCut && s.within === true), 'the reach gives way before the name').toEqual([]);
+    });
+  });
+}
