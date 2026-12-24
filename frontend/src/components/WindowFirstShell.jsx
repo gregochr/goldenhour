@@ -1,4 +1,4 @@
-import React, { useCallback, useRef } from 'react';
+import React from 'react';
 import OperationsScreen from './OperationsScreen.jsx';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import FurtherAhead from './FurtherAhead.jsx';
@@ -10,24 +10,21 @@ import ShellAreaSheet from './shell/ShellAreaSheet.jsx';
 import ShellFind from './shell/ShellFind.jsx';
 import ShellSpotList from './shell/ShellSpotList.jsx';
 import ShellLensBar from './shell/ShellLensBar.jsx';
-import { ASK_FIELD_WIDTH, ASK_VIEW, SHELL_DEFAULTS, NO_FORECAST_DATES, NO_MAP_DOOR } from '../utils/shellTables.js';
+import { SHELL_DEFAULTS, NO_FORECAST_DATES, NO_MAP_DOOR } from '../utils/shellTables.js';
 import withDefaults from '../utils/withDefaults.js';
-import { SCREEN_GUIDE } from '../utils/guide.js';
 import { useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
-import { formatRelativeAge } from '../utils/relativeTime.js';
-import useDockEdge from '../hooks/useDockEdge.js';
 import usePendingSlow from '../hooks/usePendingSlow.js';
 import useLocationSheetIndexes from '../hooks/useLocationSheetIndexes.js';
 import useLiftToApp from '../hooks/useLiftToApp.js';
 import useMapDoors from '../hooks/useMapDoors.js';
 import useMapLoadRoute from '../hooks/useMapLoadRoute.js';
-import useAskUpsell from '../hooks/useAskUpsell.js';
+import useShellAskUpsell from '../hooks/useShellAskUpsell.js';
 import useAskSheet from '../hooks/useAskSheet.js';
 import useAskDock from '../hooks/useAskDock.js';
 import useAskSlashKey from '../hooks/useAskSlashKey.js';
 import useShellDerivations from '../hooks/useShellDerivations.js';
 import useAppInertWhile from '../hooks/useAppInertWhile.js';
-import { askDockEntryFor, askEntryFor, askEntryKindFor, isAskDocked, isAskUpsellOpen } from '../utils/askEntry.js';
+import { askEntriesFor } from '../utils/askEntry.js';
 import { AskPlaceSlotContext } from '../context/AskPlaceSlotContext.jsx';
 import useAreaFind from '../hooks/useAreaFind.js';
 import useShellLayerState from '../hooks/useShellLayerState.js';
@@ -43,6 +40,8 @@ import useShellAskHost from '../hooks/useShellAskHost.js';
 import useShellScreenState from '../hooks/useShellScreenState.js';
 import useShellFurtherAhead from '../hooks/useShellFurtherAhead.js';
 import shellSheetCard from '../utils/shellSheetCard.js';
+import shellLayersUp from '../utils/shellLayers.js';
+import shellGuideRow from '../utils/shellGuideRow.js';
 import useShellFindDoors from '../hooks/useShellFindDoors.js';
 import useShellWeekDoors from '../hooks/useShellWeekDoors.js';
 import ShellMastheadBand from './shell/ShellMastheadBand.jsx';
@@ -226,9 +225,6 @@ export default function WindowFirstShell(props) {
   // The area directory and the reader's outlook, fetched lazily: nothing is requested until Find first opens.
   const areaFind = useAreaFind(searchSeed != null || areaSheet != null);
   const isMobile = useIsMobile();
-  // The ☰ menu's button: also the focus fallback for the masthead's light when its nudge leaves, and where Operations
-  // returns focus.
-  const menuBtnRef = useRef(null);
   // Ask's refs and ids, its conversation, the width band and the guide (`useShellAskHost`, shell-app-split-plan.md F6).
   const {
     askTriggerRef, askUpsellId, askUpsellRootRef, askDockInputRef, ask, overtakenNonce, overtakenAnswerId, overtake,
@@ -238,7 +234,8 @@ export default function WindowFirstShell(props) {
   // Which screen is showing, the map view's state and the report to `App` (`useShellScreenState`, F6).
   const {
     hasMapPane, operationsShown, mapView, setMapView, mapMounted, mapRoute, setMapRoute, mapNote, setMapNote, mapOpen,
-    mapOpenRef, mapFromRef, mapFocusReturnRef, mapTitleRef, screenHeadingNode, screenFocusNode,
+    mapOpenRef, mapFromRef, mapFocusReturnRef, mapTitleRef, screenHeadingNode, screenFocusNode, handleMapRoute,
+    menuBtnRef,
   } = useShellScreenState({ mapPane, operationsOpen, operationsPane, onScreenChange });
   // The Further ahead feed, the screen's state around it and its two jumps (`useShellFurtherAhead`, F6).
   const {
@@ -246,18 +243,8 @@ export default function WindowFirstShell(props) {
     setGraduatedIds, markSeen, handleFurtherAheadSeen, comingUpFocus, handleComingUpFocusHandled, openQuietDays,
     toggleQuietDay, goToPlan, openFurtherAhead,
   } = useShellFurtherAhead({ todayStr, comingUpLastSeenDate, setComingUpLastSeenAt, closeShellLayers });
-  /**
-   * The arm's root, and the element that hosts `--wf-lens-reserve` and `--wf-lens-h`.
-   *
-   * <p>Both are written imperatively by {@code useLensReserve} rather than through the `style` prop
-   * below, and the two coexist because React updates a style object key by key: it never rewrites
-   * `cssText`, so a custom property it does not know about survives every re-render. The
-   * alternative — measuring into state and rendering it — puts a `setState` inside a
-   * `ResizeObserver` callback for properties that affect no layout of their own.
-   */
-  const shellRef = useRef(null);
   const {
-    lensSentinelRef, lensStuck, weekNode, setWeekNode,
+    lensSentinelRef, lensStuck, weekNode, setWeekNode, shellRef,
   } = useShellLens();
   // The card the spot list shows (`utils/shellSheetCard.js`).
   const { sheetCard, sheetCardShown } = shellSheetCard(sheetKey, windowCards, sheetScope);
@@ -278,11 +265,6 @@ export default function WindowFirstShell(props) {
   useShellCloseRegistration({
     mapView, mapFromRef, operationsShown, menuBtnRef, screenHeadingNode, closeShellLayers, registerCloseDialogs,
   });
-
-  // True while the area sheet up was opened by a Find pick: its close returns focus to the Find button.
-  const areaFromFindRef = useRef(false);
-  // The chip that opened the area sheet, where a place opened from one of its rows returns focus on close.
-  const areaOpenerRef = useRef(null);
 
   // ⚠️ A key whose card has gone stops rendering but is not released, and the effect that would
   // release it is a `setState` inside `useEffect` that `react-hooks/set-state-in-effect` rejects.
@@ -306,25 +288,10 @@ export default function WindowFirstShell(props) {
     evaluationScores, onEvaluationScoresChange, seasonalFeatures: briefing?.seasonalFeatures, onSeasonalFeaturesChange,
   });
 
-  /**
-   * Whether a sheet layer (the Map's spot list or the area sheet) is up — the whole of the Escape order.
-   *
-   * <p>{@code Modal} installs one document-level Escape listener per instance, so two open dialogs
-   * both close on a single press. The remedy is not a shared stack but a guard per layer: whichever
-   * layer is not on top declines the key, so Escape takes exactly one layer per press (plan-matrix §6 M2.5).
-   *
-   * <p>⚠️ <b>The stack is TWO deep, never the bundle README's three.</b> Search over a sheet is refused: every route
-   * into search is refused while this flag stands (plan-matrix §4 A22), so a sheet and search are alternatives, and each
-   * {@code escapeEnabled} prop below is written for whichever one is up. (The window popup this order was written
-   * around was deleted in glance-to-map-plan.md G2b, and the location sheet in one-place-card-plan.md §6.)
-   */
-  const stackedOverLayer = sheetCard != null || areaSheet != null;
-  /**
-   * The same question with search and the guide folded in: whether any modal layer of the shell is up, which is what
-   * disables Ask's entry points while one stands.
-   */
-  const modalOpenOverLayer = stackedOverLayer || searchSeed != null || guideModal;
-
+  // Which modal layers are up (`utils/shellLayers.js`, where the Escape order is documented).
+  const { stackedOverLayer, modalOpenOverLayer } = shellLayersUp({
+    sheetCard, areaSheet, searchSeed, guideModal,
+  });
   /**
    * Ask PhotoCast's entry and sheet (plan §2.6, F1b).
    *
@@ -350,16 +317,10 @@ export default function WindowFirstShell(props) {
    * reader who Tabs out of the sheet reaches neither a card behind the scrim nor a banner above the
    * shell; and {@link closeShellLayers} closes the sheet on any route off the screen.
    */
-  // A reader who is not PRO or ADMIN sees every entry LOCKED: a live trigger with a "Pro" pill inside it that
-  // opens the worded upsell (docs/engineering/ask-upsell-plan.md). `locked` draws wherever `on` and `down` do;
-  // the sheet and the dock openers and the `/` key still refuse it, so nothing of Ask itself is reachable.
-  const askLocked = ask.availability === 'locked';
-  const askEntry = askEntryFor({
-    availability: ask.availability, askLocked, askSurface, operationsShown, mapOpen,
-  });
-  const askDocked = isAskDocked(askSurface);
-  const askDockEntry = askDockEntryFor({
-    availability: ask.availability, askLocked, askDocked, operationsShown,
+  const {
+    askLocked, askEntry, askDocked, askDockEntry,
+  } = askEntriesFor({
+    availability: ask.availability, askSurface, operationsShown, mapOpen,
   });
   // The sheet's releases, latch and open/close handlers (shell-app-split-plan.md W9b). `askSheetOpen` stays above:
   // `closeShellLayers` clears it.
@@ -371,50 +332,21 @@ export default function WindowFirstShell(props) {
   // The dock's state, release, offer to the Map and quiet return (shell-app-split-plan.md W9c). `openAskDock` and
   // `closeAskDock` come from `useShellAskDockControls`, below `useShellAskRestore`, whose fallback `closeAskDock` reads.
   const {
-    guideDockShown, askDockShown, dockQuiet, askPlaceSlot, setAskDockOpen,
+    guideDockShown, askDockShown, dockedRow, dockEdge, dockQuiet, askPlaceSlot, setAskDockOpen,
   } = useAskDock({
-    askDockEntry, askDocked, operationsShown, guide, askSurface,
+    askDockEntry, askDocked, operationsShown, guide, askSurface, mapOpen, shellRef,
   });
-  /** One flag for the layout: either docked occupant makes the shell root a row. */
-  const dockedRow = askDockShown || guideDockShown;
-  /** Where the dock column begins, so the map view ends there and leaves the dock beside it, interactive (D12). */
-  const dockEdge = useDockEdge(shellRef, mapOpen && dockedRow);
-  /** The pane's live `{date, eventType, locationId}`, kept as the same object while nothing changed. */
-  const handleMapRoute = useCallback((route) => {
-    setMapRoute((prev) => (prev && route
-      && prev.date === route.date && prev.eventType === route.eventType && prev.locationId === route.locationId
-      ? prev : route));
-    // `setMapRoute` is a state setter from `useMapViewState`, stable for the shell's life, which the lint cannot see.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  /** The guide page the menu's Guide row opens for the screen in force; none on Operations. */
-  const guideScreenPage = operationsShown ? null : (SCREEN_GUIDE[mapOpen ? 'map' : 'plan'] ?? null);
-  /** The menu's Guide row: open the screen's page, or close the guide if it is already up. */
-  const toggleGuide = () => {
-    if (guide.open) guide.closeGuide();
-    // Safari does not focus a button on click, so there may be no focused door to return to: name the menu's.
-    else if (guideScreenPage) guide.openGuide(guideScreenPage, '', { returnFocus: () => menuBtnRef.current });
-  };
-  const askDialogOpen = modalOpenOverLayer || settingsOpen;
-  // Two questions the old `askDisabled` answered at once. `askBlocked` is whether the CONTROL is really
-  // `disabled`: the backend is down, the content is disabled, or a shell dialog or settings stands. A locked
-  // reader's trigger is a live door, so the lock is not in it (`down` and `locked` cannot both hold). The
-  // `/` key is refused for the lock as well, BEFORE its `preventDefault` (`askKeyRefused`), so the key is
-  // never live where the control beside it is not, and a LITE reader's `/` still reaches the browser.
-  const askBlocked = ask.availability === 'down' || Boolean(contentDisabled) || askDialogOpen;
-  const askKeyRefused = askBlocked || askLocked;
-  // The entry the upsell would hang from now, and whether it is open (`utils/askEntry.js` says when it is let go).
-  const askEntryKind = askEntryKindFor(askEntry, askDockEntry);
-  const askUpsellOpen = isAskUpsellOpen({
-    askUpsellFor, askEntryKind, askLocked, askBlocked,
+  // The menu's Guide row (`utils/shellGuideRow.js`).
+  const { guideScreenPage, toggleGuide } = shellGuideRow({
+    operationsShown, mapOpen, guide, menuBtnRef,
   });
-  // The upsell's release, the two listeners that close it and its focus repair (shell-app-split-plan.md W9a).
-  useAskUpsell({
-    askUpsellFor, setAskUpsellFor, askUpsellOpen, askEntryKind, askLocked, askBlocked, askDialogOpen, shellRef,
-    askUpsellRootRef, askTriggerRef, screenFocusNode,
+  // Whether Ask's controls are blocked and whether the upsell is up, with its releases (`useShellAskUpsell`).
+  const {
+    askDialogOpen, askBlocked, askKeyRefused, askEntryKind, askUpsellOpen,
+  } = useShellAskUpsell({
+    availability: ask.availability, askLocked, askEntry, askDockEntry, modalOpenOverLayer, settingsOpen,
+    contentDisabled, askUpsellFor, setAskUpsellFor, shellRef, askUpsellRootRef, askTriggerRef, screenFocusNode,
   });
-  const askViewSpec = mapOpen ? ASK_VIEW.map : ASK_VIEW.plan;
-  const askFieldWidth = ASK_FIELD_WIDTH[askSurface] ?? 260;
   // Back closes the sheet like the ✕ (the conversation is kept). Registered here, from the open INTENT and outside
   // the lazy `Suspense`, so a cold chunk neither delays the entry nor turns a swap into a pop and a push.
   useBackLayer({ open: askSheetShown, onBack: closeAskSheet });
@@ -429,7 +361,7 @@ export default function WindowFirstShell(props) {
     askTriggerRef, screenFocusNode, setAskUpsellFor, askUpsellOpen, askEntryKind, shellRef,
   });
   // The area sheet's focus return and its from-Find flag (`useShellAreaSheetReturn`, F5).
-  const areaSheetFallback = useShellAreaSheetReturn({ areaSheet, areaFromFindRef, shellRef });
+  const { areaSheetFallback, areaFromFindRef, areaOpenerRef } = useShellAreaSheetReturn({ areaSheet, shellRef });
   // What a pick offers: "Show on map" on its card and in "Plan this", and the postcode route (`useShellAskActions`, F5).
   const { askPickActions, askPlanActions } = useShellAskActions({
     ask, mapOpen, mapPane, askSheetShown, closeAskSheet, openMap, closeShellLayers, onOpenMapTab, onSetPostcode,
@@ -443,11 +375,6 @@ export default function WindowFirstShell(props) {
   // The page behind the sheet, dead while it is open. Here, between the layout effects either side of it.
   useAppInertWhile(askSheetShown, shellRef);
   const dimmed = contentDisabled ? ' opacity-50 pointer-events-none' : '';
-  // The shared tiers, not a local copy: `generatedAt` is a zone-less UTC instant, and the one
-  // formatter that already knows that is the one that appends the Z. Hand-rolling it here read an
-  // hour young in BST — parsing bare takes the string as local, so a 34-minute-old forecast said
-  // "1h ago". Caught by looking at the running app, not by a test.
-  const age = formatRelativeAge(briefing?.generatedAt);
   // The map view at load, from the page's own `#map/...` address (`useMapLoadRoute`; one-screen-plan.md D4, D10).
   useMapLoadRoute({
     loadMapRoute, hasMapPane, loading, forecastDates, todayStr, planWindowKeys, locations, openMap,
@@ -481,8 +408,8 @@ export default function WindowFirstShell(props) {
   // What Ask's surfaces are handed, and the two fields (`shell/shellAskDoor.jsx`, F6).
   const { askDoor, askContent, askFields } = buildShellAskDoor({
     askLocked, askBlocked, askUpsellOpen, askUpsellId, askUpsellRootRef, askTriggerRef, onAskTriggerKeyDown,
-    toggleAskUpsell, closeAskUpsell, isForeignDialogOpen, askViewSpec, askPickActions, askPlanActions, askEntry,
-    askDockEntry, askEntryKind, askSurface, askFieldWidth, askSheetShown, askDockShown, openAskSheet, openAskDock,
+    toggleAskUpsell, closeAskUpsell, isForeignDialogOpen, mapOpen, askPickActions, askPlanActions, askEntry,
+    askDockEntry, askEntryKind, askSurface, askSheetShown, askDockShown, openAskSheet, openAskDock,
   });
 
   // The phone's light and lens popovers are let go during render when their buttons are not drawn (F6).
@@ -594,7 +521,7 @@ export default function WindowFirstShell(props) {
           is then replaced by Further ahead's, which is a sibling section below. The jump's accessible name carries the
           badge's meaning (the badge span is `aria-hidden`), so the heading's own name stays "This week" (the week's best is a sibling button, never inside it). */}
       <ShellThisWeek
-        setWeekNode={setWeekNode} isMobile={isMobile} age={age} weekBest={weekBest} openWeekBest={openWeekBest}
+        setWeekNode={setWeekNode} isMobile={isMobile} generatedAt={briefing?.generatedAt} weekBest={weekBest} openWeekBest={openWeekBest}
         furtherAheadJumpLabel={furtherAheadJumpLabel} openFurtherAhead={openFurtherAhead} watchingCount={watchingCount}
         comingUpBadge={comingUpBadge} safety={safety} heatStripCards={heatStripCards} heatPointSets={heatPointSets}
         heatUnratedSets={heatUnratedSets} heatStoodSets={heatStoodSets} heatGroundSets={heatGroundSets}
@@ -721,10 +648,9 @@ export default function WindowFirstShell(props) {
           areaSheetFallback={areaSheetFallback} heatSpots={heatSpots} heatStripCards={heatStripCards}
           detailScoreIndex={detailScoreIndex} effectiveReachById={effectiveReachById}
           allowedLocationIds={allowedLocationIds}
-          onOpenSpot={onOpenMapTab && mapPane != null
-            ? (spot) => openPlaceOnMap(spot, areaFromFindRef.current ? findButton() : areaOpenerRef.current)
-            : null}
-          onShowOnMap={onOpenMapTab ? showAreaOnMap : null}
+          hasMapDoor={Boolean(onOpenMapTab && mapPane != null)} canShowOnMap={Boolean(onOpenMapTab)}
+          areaFromFindRef={areaFromFindRef} areaOpenerRef={areaOpenerRef} findButton={findButton}
+          openPlaceOnMap={openPlaceOnMap} showAreaOnMap={showAreaOnMap}
         />
       )}
     </div>
