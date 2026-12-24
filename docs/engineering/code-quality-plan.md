@@ -440,8 +440,10 @@ The pressure-level, inversion and snow loops (L437–580) are deferred: they rem
 - Re-run `scripts/quality/hotspots.py` at each release and append the top five to this plan's log.
 - **`MapView.jsx` keeps its four size exemptions** (function lines, statements, complexity, file length): the owner chose
   shape A on 2026-12-24 (`mapview-shape-decision.md`), because getting it under the limits needs bundles named for *when*
-  code runs. Its numbers still only fall. So those four rules cannot reach zero, and "when a rule reaches zero" above
-  means zero apart from the exemptions recorded here.
+  code runs. Its numbers still only fall.
+- **`WindowFirstShell` keeps two** (function lines, complexity), by the owner's choice the same day
+  (`shell-app-split-plan.md` §3.3, F5a). A test holds its size once F7 lands.
+- So "when a rule reaches zero" above means zero apart from the exemptions recorded here.
 - Programme done when: no frontend file over 1,500 physical lines, no backend class over 1,000, both mutation workflows
   green with their floors, and the top eight of §1.2 each below their own §1.3 thresholds.
 

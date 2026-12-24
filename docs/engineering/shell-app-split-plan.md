@@ -339,8 +339,10 @@ would then say that a named exception does not count towards a rule "reaching ze
   (27,508 tests; A was run before a one-line fix for `askDockCss`'s source pin). **Not run:** coverage, E2E, a browser.
 - **Hook order changed** (the Further ahead and Ask hooks are grouped), so a real step still owes the §3.2 table.
 
-**The question for the owner:** one named exception for `max-lines-per-function` on `WindowFirstShell`, with its size
-held by a test, aiming for about 120 to 180 lines and complexity within 15; or stop after F5.
+**Decided, 2026-12-24: the owner chose shape A**, the layout in named parts, without B's pass-through wrappers.
+`WindowFirstShell` therefore keeps two named exceptions, `max-lines-per-function` and `complexity`; statements and the file
+limit must clear. F7's last PR adds a test that holds the function at the size it reaches, so it cannot grow back. Each child is
+passed what it reads, never one bag of everything the shell holds.
 
 **The steps.** All wait for phase 4 of `one-place-card-plan.md`. "Function after" is from before it.
 
@@ -351,7 +353,7 @@ held by a test, aiming for about 120 to 180 lines and complexity within 15; or s
 | F3 | `useShellLayerState`, above `useAreaFind` | 725 / 128 / 79 | low–medium | `closeShellLayers` clears all nine states |
 | F4 | Three hooks at today's slots: close edges, before `useMapDoors`; close registration with Operations' focus return, straight after it; the first four Back layers. **Ask's own Back layer stays in the shell**: it needs a value computed later | 695 / 111 / 73 | medium | Back closes layers in order; each close edge; focus to the ☰ button when Operations closes |
 | F5 | What phase 4 leaves of the Ask hooks, the map's List door and the area sheet's focus flag | 539 / 74 / 59 | medium | focus after closing the dock, the upsell and the Ask sheet; both "Show on map" routes; focus to Find after the area sheet |
-| F5a | Prototype the sketch's shape with rule 15 kept; a docs PR; the owner's decision | — | — | — |
+| F5a | Prototype the sketch's shape with rule 15 kept; a docs PR; the owner's decision: **shape A** | — | — | — |
 | F6 | Map actions and the small hooks | 463 / 61 / 48 | medium | each Find door; the light and lens popovers' releases, at home and away |
 | F7 | Layout children in the shape F5a settles | F5a | medium–high | each arm's DOM; an away origin in the masthead, lens bar, map header and Find; W10's rotation case in a browser |
 
