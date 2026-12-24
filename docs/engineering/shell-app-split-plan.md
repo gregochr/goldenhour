@@ -322,6 +322,26 @@ then, with that number.** The expected question is one named exception, for func
 would then say that a named exception does not count towards a rule "reaching zero", and would record the size, because
 `eslint-suppressions.json` stores a count and enforces no size.
 
+**F5a, measured** (2026-12-24, after F5). Prototype `prototype/shell-f5a`, never merged; rule 15 kept; repo ESLint.
+
+| `WindowFirstShell` | function lines / statements / complexity | file lines |
+|---|---|---|
+| on `main` after F5 (limits 80 / 40 / 15) | 553 / 89 / 76 | 643 |
+| A. the sketch's shape (first commit) | 162 / 26 / 21 | 196 |
+| B. as A, plus the dialogs, lens bar and Ask docks behind pass-through wrappers (second commit) | 115 / 27 / 14 | 151 |
+
+- **80 lines was not reached.** What is left is about 50 lines of hook calls and 60 of layout and mount conditions.
+- **Statements and the file limit clear in both.** Complexity clears only in B; in A it needs a second exception.
+- **B buys that with wrappers that forward props and take their conditions on values with them**, and both variants hand children one bag of everything the shell
+  holds. Real steps would pass each child what it reads, which adds lines at the call sites: expect more than the figures
+  above, by an amount not measured.
+- **Seen:** lint clean apart from `react/prop-types` (the prototype writes no propTypes); the unit suite passes on B
+  (27,508 tests; A was run before a one-line fix for `askDockCss`'s source pin). **Not run:** coverage, E2E, a browser.
+- **Hook order changed** (the Further ahead and Ask hooks are grouped), so a real step still owes the §3.2 table.
+
+**The question for the owner:** one named exception for `max-lines-per-function` on `WindowFirstShell`, with its size
+held by a test, aiming for about 120 to 180 lines and complexity within 15; or stop after F5.
+
 **The steps.** All wait for phase 4 of `one-place-card-plan.md`. "Function after" is from before it.
 
 | step | what | function after | risk | pin first |
