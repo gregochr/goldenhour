@@ -430,6 +430,9 @@ for the same inputs: 16 stored production briefings (28 November to 23 December)
 - **Money:** production spends about $5.75 a month on these texts (3,322 calls), so roughly $4 a month saved.
 - **Status:** offered in Run Config; production stays on Haiku 4.5 until the owner switches it.
 
+- **2026-12-24, input fix (`gloss-verdict-plan.md`):** the gloss is now told the verdict readers see, not the weather
+  screen's. Not a cost change: the first build after release rewrites every region text once, about 2 cents.
+
 ## Testing (CI tests: prompt regression and the daily smoke) (2026-11-27, `ci-spend-plan.md`)
 
 The two paid CI jobs (`Prompt regression — sky`, `Prompt regression — ask`) call real Claude on a **separate,
