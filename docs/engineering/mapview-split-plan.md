@@ -60,6 +60,12 @@ All rows are linted skeletons. None has been run.
   by *when* they run, not by what they are about. That may read worse than what it replaces.
 - **The shape is measured on a running prototype after M4** (step M-shape), because it fixes every later hook's
   signature. The owner then decides whether 80 / 40 / 15 is worth its price, and `code-quality-plan.md` §6 is amended if not.
+- **Decided, 2026-12-24: the owner chose shape A** (`mapview-shape-decision.md`), the plan as written: each job in its own
+  named file, and MapView left as the list that calls them. MapView keeps its four size exemptions. The prototype measured
+  A at 432 lines / 155 statements / complexity 66 in a file of 531 lines, converted mechanically, so the third row above is
+  an estimate the prototype did not reach. The composite hooks of shape B are not built.
+- **What the prototype changes in later steps** (its "Changes the plan needs"): a few refs are declared above the hooks
+  that use them (M16, M18, M20), and M18's row selection needs its own early slot.
 - No step adds a row to `eslint-suppressions.json`, and every new file is clean on its own. Line-level disables are §3 rule 6.
 
 ## 2. Design decisions, taken once
@@ -169,7 +175,7 @@ of the rows is a preference, by risk. Every range is in Appendix A.
 | M4 | View publish: header and route; Escape and stepper | `useMapHeader`, `useMapViewDoors`, a header builder | 83/36/62 | 2849, 3111 | low | 2 | — |
 | **M-shape** | **Throwaway prototype of D3 over the whole function; a docs PR; the owner's decision (§1)** | — | — | — | — | — | M4 |
 | M5 | Heat field model | `useMapField` | 128/21/10 | 1530 | low | 2 | tests for the astro branch |
-| M6 | Dates, rating accessors, place pools | `useMapRatings` | 159/22/15 | 1415, 2006 | low | 2 | — |
+| M6 | Dates, rating accessors, place pools | `useMapDates`, `useMapRatings`, `useMapPlacePools` | 159/22/15 | 1415, 2006 | low | 2 | — |
 | M7 | Topic data; the older-day labels | `useMapTopicData`, a builder | 45/10/11 | 3882, below | low | 2 | — |
 | M8 | Aurora and night answers | `useMapNight` | 62/30/18 | 952, 1473, 2478, 2598 | medium | 2 | — |
 | M9 | Clock ticks: state, pastness timer, High-water deadline (first pin, below) | `useMapClockTicks` | 58/6/4 | 949, 2520, 4072 | medium | 2 | M0 |
@@ -180,11 +186,11 @@ of the rows is a preference, by risk. Every range is in Appendix A.
 | M13 | Reach; filter toggles after the door's filter functions; clear-all and the count as a builder below | `useMapReach`, `useMapFilterActions` | 71/26/24 | 506, after 707 | medium | 2 | — |
 | M14 | Scope and camera state; frame bounds and jumps | `useMapScope` | 55/17/32 | 633, 689, 1909 | medium | 3 | M0 |
 | M15 | Window state, date invalidation, resets, aurora auto-jump, the live-only night, the row writers | `useMapWindow` | 100/15/7 | 398, 444, 1039, 1392, 1958, 3138 | high | 3 | M0 |
-| M16 | Best bet on arrival | `useBestBetArrival` | 37/6/0 | 2945, below the camera's | medium | 3 | M0 |
+| M16 | Best bet on arrival | `useBestBetArrival` | 37/6/0 | 2945, below the camera's | medium | 3 | M0; `droppedSelection` must be declared above M21's slot |
 | M17 | Older-day landing | `useOlderDayLanding` | 34/7/2 | 3498 | low | 2 | — |
-| M18 | Status sentence (its state stays at 454, where earlier hooks need it), then topics, then High-water expiry | `useMapSentence`, `useMapTopics`, `useHighWaterExpiry` | 146/32/11 | 454, 3931, 3970, 4021, 4097 | high | 3 | M0 |
+| M18 | Status sentence (its state stays at 454, where earlier hooks need it), then topics, then High-water expiry | `useMapSentence`, `useMapTopics`, `useHighWaterExpiry` | 146/32/11 | 454, 3931, 3970, 4021, 4097 | high | 3 | M0; `pendingTopicAnnounce` must be declared above M19's lens; `selectEvRow` needs its own early slot for `pickTopicFromDoor` |
 | M19 | Warnings and lens | `useWarningLens` | 145/28/25 | 707, 2757, 3001 | medium-high | 3 | — |
-| M20 | Ask; then selection and focus return. `panelPickNav`, `askMode` and `askInset` are builders below | `useMapAsk`, `useMapSelection` | 156/37/33 | 451, 468, 727, 2847, 3156, 3836 | high, two PRs | full | tests for 5410–5420 |
+| M20 | Ask; then selection and focus return. `panelPickNav`, `askMode` and `askInset` are builders below | `useMapAsk`, `useMapSelection` | 156/37/33 | 451, 468, 727, 2847, 3156, 3836 | high, two PRs | full | tests for 5410–5420; the ask nonce refs must be declared above the selection functions; `MapLabelsBigSeas.test.jsx` reads `MapView`'s text for the focus selector, so rule 4 applies when `useMapSelection` moves |
 | M21 | Plan door landing and night; then the lens and its lifetime. `doorLens` is a builder below | `usePlanDoor`, `useDoorLens` | 206/51/41 | 586, 707, 1136, 3454 | **highest**, two PRs | full | M0 |
 | M22 | Find | `useMapFind` | 65/11/9 | 3289 | medium | 3 | tests for 3319–3340 |
 | M23 | Menus, panels and releases as hooks; then the Escape ladder as a builder below | `useMapDialogs`, `buildEscapeLadder` | 172/45/28 | 689, 767, 1326, 4205 | high, two PRs | full | — |
@@ -195,8 +201,7 @@ of the rows is a preference, by risk. Every range is in Appendix A.
 that timer waits in one piece, or is never armed, because the pastness timer covers the same instant (it goes red only
 when both timers wait in one piece). M9 adds a test inside the gap between the two, or shows the timer is redundant.
 
-M5 to M10 may run while M-shape is being decided: they are built with D3 already, and only the last two rows of §1 are in
-question. `useMapFilters` and `useMapEvents` are taken (by our own hook and by react-leaflet), hence the names above.
+M5 to M10 were built before M-shape was decided; the choice of A changes nothing in them. `useMapFilters` and `useMapEvents` are taken (by our own hook and by react-leaflet), hence the names above.
 
 **M0** adds tests for:
 
@@ -243,6 +248,7 @@ and the file, before and after, in §9.
 | M3 | `refactor/mapview-m3` | #2459 | 2026-12-23 | 2,796 / 540 / 553 → 2,648 / 525 / 487 | 2,939 → 2,785 | `utils/mapScopeCounts.js`, `utils/mapWindowPanel.js`, `utils/mapList.js`, `utils/mapBarProps.js`; `olderDay` stays |
 | M4 | `refactor/mapview-m4` | #2461 | 2026-12-24 | 2,648 / 525 / 487 → 2,570 / 492 / 425 | 2,785 → 2,707 | `hooks/useMapHeader.js`, `hooks/useMapViewDoors.js`, `utils/mapHeader.js` (reuses M3's `planCardFor`); `headerBest` has its own file-local hook, so no new disable; one `exhaustive-deps` moved |
 | M5 | `refactor/mapview-m5` | #2465 | 2026-12-24 | 2,570 / 492 / 425 → 2,452 / 475 / 416 | 2,707 → 2,588 | `hooks/useMapField.js`, `utils/mapField.js`; astro pinned through `MapView` first; no lint disables before or after. Measured on M4; merged after M7 and M8, where it goes 2,491 / 457 / 396 → 2,373 / 440 / 387 and the file 2,619 → 2,500 |
+| M6 | `refactor/mapview-m6` | #2469 | 2026-12-24 | 2,255 / 428 / 358 (M5 and M7–M10 in) → 2,108 / 408 / 342 | 2,380 → 2,224 | `hooks/useMapDates.js`, `hooks/useMapRatings.js`, `hooks/useMapPlacePools.js`. Order: `useMapDates` is called just after `useMapNight` and above the effect that drops an aurora night when aurora goes away, so above the door landing effect (M21) that reads `mapTodayStr` and `activeWindowPast`; it holds memos and no effect, it passed no memo or effect that feeds it, and every input is declared above the call. The preview nights stay with M8's `useMapNightPreview`, which takes `mapTodayStr` and `horizonDates` from it. `useMapRatings` then `useMapPlacePools` stay where their code was. `ratingKnown` lost a nested ternary; no lint disables before or after |
 | M7 | `refactor/mapview-m7` | #2462 | 2026-12-24 | 2,570 / 492 / 425 → 2,538 / 483 / 414 | 2,707 → 2,671 | `hooks/useMapTopicData.js` (`useMapTopicData`, and a file-local `useTopicScopeNames` because `preserve-manual-memoization` refused the scope memo), `utils/mapOlderDayLabels.js`; no disable, no effect, the memos keep their order in one slot |
 | M8 | `refactor/mapview-m8` | #2463 | 2026-12-24 | 2,538 / 483 / 414 → 2,491 / 457 / 396 | 2,671 → 2,619 | `hooks/useMapNight.js` in the four planned slots (`useMapNight`, `useMapNightPreview`, `useMapLiveNight`, `useMapNightOnScreen`), `useMapNight`'s result passed on whole as `night`; no disable; effects in the same order (viewline, night answers, then the two preview runs). The viewline-before-night-answers order has no pin: under the app's `AuroraViewlineProvider` the viewline effect only counts a consumer and the provider asks in a later commit, so a swap changes nothing observable |
 | M9 | `refactor/mapview-m9` | #2467 | 2026-12-24 | 2,373 / 440 / 387 → 2,319 / 438 / 384 | 2,500 → 2,447 | `hooks/useMapClockTicks.js` (state, pastness timer, High-water deadline). The deadline timer is not redundant: it also looks as soon as a row is picked, so one that ended during a sleep is left at once. Pinned first, with the lent-tide boundary. In its own file the hook missed the per-file branch floor, so four `timer != null` guards before `clearTimeout` and one `?? null` (both no-ops) went |
