@@ -13119,7 +13119,8 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
 }
 
 /* ── The wide masthead row fits its ROOM, not the window (1024px up) ──
-   A docked Ask or guide column narrows the row to 568-984px while the viewport stays 1024px or wider, and what did not
+   A docked Ask or guide column narrows the row, to 568-984px for windows from 1024 up to 1440px (wider windows give it
+   more, up to the column's own cap), while the viewport stays 1024px or wider, and what did not
    fit in `.wf-mast-tools` (flex-end) spilled LEFT over today's light and the wordmark. So the tools cluster is its own
    size container: its width (T) is exactly what the brand and the strip leave, whatever the strip says. These rules come
    after the `wf-mast` queries above, which they rely on, and are all inside this media query, so 640-1023px and the
@@ -13246,6 +13247,11 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
     .wf-today .wf-today-place { max-width: 52px; }
     .wf-findfield { min-width: 64px; }
   }
+}
+/* Forced colours drops background colours, which would leave the word-less pill (and its disc) looking empty; the disc's
+   status colour is the only thing left to draw it with. */
+@media (forced-colors: active) {
+  .wf-mast-pill-disc { forced-color-adjust: none; }
 }
 .wf-askf {
   flex: none;

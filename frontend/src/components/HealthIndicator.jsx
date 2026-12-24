@@ -269,7 +269,7 @@ export default function HealthIndicator({
         <span
           // 6px, not 8px: the dot is a fraction of its own label, and an 8px disc beside 11px
           // type reads as a bullet the reader keeps trying to parse.
-          className="w-1.5 h-1.5 rounded-full flex-shrink-0"
+          className="wf-mast-pill-disc w-1.5 h-1.5 rounded-full flex-shrink-0"
           style={{ backgroundColor: tone.dot }}
         />
         <span className="wf-mast-pill-word flex-shrink-0">{label}</span>

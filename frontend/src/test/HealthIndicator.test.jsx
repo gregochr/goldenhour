@@ -419,6 +419,7 @@ describe('HealthIndicator, the pill a narrow masthead row shrinks to its dot', (
     expect(pill).toHaveAttribute('title', `${label} v2.45.10`);
     expect(pill).toHaveAccessibleName(`System status: ${label}`);
     expect(screen.getByText(label)).toHaveClass('wf-mast-pill-word');
+    expect(pill.querySelector('.wf-mast-pill-disc')).not.toBeNull();
     expect(screen.getByText('v2.45.10')).toHaveClass('wf-mast-pill-word');
   });
 

@@ -56,6 +56,10 @@ describe('the masthead tools cluster is its own size container from 1024px', () 
     expect(fold).toBeGreaterThan(floor);
   });
 
+  it("keeps the pill's disc its status colour under forced colours, where backgrounds are dropped", () => {
+    expect(declared('.wf-mast-pill-disc', 'forced-color-adjust', 'forced-colors: active')).toBe('none');
+  });
+
   it("drops Find's key cap under 260px", () => {
     expect(inContainer('.wf-findfield kbd', 'display', 'wf-masttools (max-width: 259px)')).toBe('none');
   });
