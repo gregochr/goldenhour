@@ -343,13 +343,14 @@ class ModelSelectionServiceTest {
 
     @ParameterizedTest
     @EnumSource(RunType.class)
-    @DisplayName("every run type's allowed models: Ask's set, everything selectable for the two batch "
-            + "types, and everything but Haiku 5.5 (thinking) elsewhere")
+    @DisplayName("every run type's allowed models: Ask's set, everything selectable for briefing gloss "
+            + "and the two batch types, and everything but Haiku 5.5 (thinking) elsewhere")
     void allowedModelsPerRunType(RunType runType) {
         List<EvaluationModel> expected = switch (runType) {
             case ASK, ASK_READY -> List.of(EvaluationModel.HAIKU, EvaluationModel.HAIKU_55,
                     EvaluationModel.SONNET);
-            case BATCH_NEAR_TERM, BATCH_FAR_TERM -> List.of(EvaluationModel.HAIKU, EvaluationModel.HAIKU_55,
+            case BRIEFING_GLOSS, BATCH_NEAR_TERM, BATCH_FAR_TERM -> List.of(EvaluationModel.HAIKU,
+                    EvaluationModel.HAIKU_55,
                     EvaluationModel.HAIKU_55_T, EvaluationModel.SONNET, EvaluationModel.SONNET_55,
                     EvaluationModel.SONNET_56, EvaluationModel.OPUS);
             default -> List.of(EvaluationModel.HAIKU, EvaluationModel.HAIKU_55, EvaluationModel.SONNET,

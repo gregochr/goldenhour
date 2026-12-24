@@ -968,9 +968,42 @@ describe('ModelSelectionView', () => {
         fireEvent.click(await screen.findByTestId(`config-tab-${tab}`));
         expect(await screen.findByTestId(`switch-${tab}-HAIKU_55_T`)).toBeInTheDocument();
         expect(screen.getByText(
-          'Haiku 5.5 with thinking on, at medium effort. Offered for near-term and far-term batch runs only.',
+          'Haiku 5.5 with thinking on, at medium effort.',
         )).toBeInTheDocument();
       }
+    });
+
+    it('offers Haiku 5.5 with thinking on the briefing text tab, and switches to it', async () => {
+      getAvailableModels.mockResolvedValue({
+        ...MOCK_DATA,
+        available: ['HAIKU', 'HAIKU_55', 'HAIKU_55_T', 'SONNET'],
+        configs: { ...MOCK_DATA.configs, BRIEFING_GLOSS: 'HAIKU' },
+        allowedByRunType: { AURORA_EVALUATION: ['HAIKU', 'HAIKU_55', 'SONNET'] },
+      });
+      setActiveModel.mockResolvedValue({ runType: 'BRIEFING_GLOSS', active: 'HAIKU_55_T' });
+      render(<ModelSelectionView />);
+
+      const tab = await screen.findByTestId('config-tab-BRIEFING_GLOSS');
+      expect(tab).toHaveTextContent('Briefing text');
+      expect(tab).toHaveTextContent('Haiku 4.5');
+      fireEvent.click(tab);
+      expect(screen.getAllByText(
+        'Writes a short headline and detail for each region at each briefing build',
+      )).toHaveLength(4);
+      fireEvent.click(screen.getByTestId('switch-BRIEFING_GLOSS-HAIKU_55_T'));
+
+      await waitFor(() => {
+        expect(setActiveModel).toHaveBeenCalledWith('BRIEFING_GLOSS', 'HAIKU_55_T');
+      });
+      expect(await screen.findByText('Briefing text model switched to Haiku 5.5 (thinking)')).toBeInTheDocument();
+    });
+
+    it('hides the briefing text tab from a non-admin', async () => {
+      useAuth.mockReturnValue({ isAdmin: false });
+      render(<ModelSelectionView />);
+
+      await screen.findByTestId('config-tab-AURORA_EVALUATION');
+      expect(screen.queryByTestId('config-tab-BRIEFING_GLOSS')).not.toBeInTheDocument();
     });
 
     it('shows both tabs to an admin, labelled Ask and Ask ready answers, with their active model', async () => {
