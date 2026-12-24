@@ -97,24 +97,18 @@ export function useMapScopePool({
  * @returns {object} {@code servedMapEvents} and {@code noForecastAtAll}
  */
 export function useMapEventRows({
-  heat, forecastDates, pastSolarWindows, mapTodayStr, auroraNight, liveNightOffered, auroraAvailableDates,
-  isAstroMode, isAuroraMode, eventType, nightDate, astroAvailableDates, astroConditionsByDate, auroraNightRows,
-  role, bigSeas, clockTicks, locations,
+  night, liveNight, onScreen, astroConditionsByDate, heat, forecastDates, pastSolarWindows, mapTodayStr, role,
+  bigSeas, clockTicks, locations,
 }) {
+  const { auroraNight, astroAvailableDates } = night;
+  const { auroraNightRows } = liveNight;
+  const { nightOnScreen, eventAuroraDates } = onScreen;
   const { hwExpiryTick, pastTick } = clockTicks;
   // Whether NO location holds any forecast row at all — the aurora-only tab's state (`App` offers the
   // pane then on a real alert alone). A hides-only forecast has hourly rows, so it is NOT this state.
   const noForecastAtAll = useMemo(
     () => locations.every((loc) => !(loc.forecastsByDate?.size > 0)),
     [locations],
-  );
-  const nightOnScreen = useMemo(
-    () => ((isAstroMode || isAuroraMode) ? { eventType, date: nightDate } : null),
-    [isAstroMode, isAuroraMode, eventType, nightDate],
-  );
-  const eventAuroraDates = useMemo(
-    () => (liveNightOffered ? [...auroraAvailableDates, auroraNight] : auroraAvailableDates),
-    [liveNightOffered, auroraAvailableDates, auroraNight],
   );
   const servedMapEvents = useMemo(() => buildMapEvents({
     solarWindows: heat?.windows || [],
