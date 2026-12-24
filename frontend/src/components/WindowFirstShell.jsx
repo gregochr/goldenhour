@@ -1,10 +1,8 @@
-import React, { Suspense, useCallback, useRef } from 'react';
+import React, { useCallback, useRef } from 'react';
 import OperationsScreen from './OperationsScreen.jsx';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import FurtherAhead from './FurtherAhead.jsx';
-import { FURTHER_AHEAD_HEADING_ID, FURTHER_AHEAD_ID, THIS_WEEK_HEADING_ID, THIS_WEEK_ID } from '../utils/screenSections.js';
-import PaneStatus from './shell/PaneStatus.jsx';
-import PlanSafetyNote from './shell/PlanSafetyNote.jsx';
+import { FURTHER_AHEAD_HEADING_ID, FURTHER_AHEAD_ID } from '../utils/screenSections.js';
 import ShellAskBar, { ShellAskBarUpsell } from './shell/ShellAskBar.jsx';
 import ShellAskDocks from './shell/ShellAskDocks.jsx';
 import ShellAskSheet from './shell/ShellAskSheet.jsx';
@@ -12,8 +10,7 @@ import ShellAreaSheet from './shell/ShellAreaSheet.jsx';
 import ShellFind from './shell/ShellFind.jsx';
 import ShellSpotList from './shell/ShellSpotList.jsx';
 import ShellLensBar from './shell/ShellLensBar.jsx';
-import ThisWeekBar from './shell/ThisWeekBar.jsx';
-import { ASK_FIELD_WIDTH, ASK_VIEW, SHELL_DEFAULTS } from '../utils/shellTables.js';
+import { ASK_FIELD_WIDTH, ASK_VIEW, SHELL_DEFAULTS, NO_FORECAST_DATES, NO_MAP_DOOR } from '../utils/shellTables.js';
 import withDefaults from '../utils/withDefaults.js';
 import { SCREEN_GUIDE } from '../utils/guide.js';
 import { useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
@@ -50,24 +47,14 @@ import useShellFindDoors from '../hooks/useShellFindDoors.js';
 import useShellWeekDoors from '../hooks/useShellWeekDoors.js';
 import ShellMastheadBand from './shell/ShellMastheadBand.jsx';
 import ShellMapView from './shell/ShellMapView.jsx';
+import ShellThisWeek from './shell/ShellThisWeek.jsx';
+import ShellYourPlaces from './shell/ShellYourPlaces.jsx';
 import buildShellAskDoor from './shell/shellAskDoor.jsx';
 import useShellPopoverReleases from '../hooks/useShellPopoverReleases.js';
-import YourPlacesRow from './YourPlacesRow.jsx';
 import useBackLayer from '../hooks/useBackLayer.js';
 import useShellLens from '../hooks/useShellLens.js';
 import useShellLensPlan from '../hooks/useShellLensPlan.js';
 import { shellPropTypes } from './WindowFirstShell.propTypes.js';
-import { WindowFirstHeatStrip, warmStackedChunks } from './shell/shellChunks.js';
-
-/**
- * The Coming up pane's `onShowOnMap` when the shell was handed no Map door (no forecast to map). The
- * pane REQUIRES a function, so this fills the prop; it is never called, because the shell then hands
- * the pane `forecastDates={[]}` ("known empty"), which withholds every map door the pane would draw
- * (a card becomes a plain card, a chip is dimmed) - a control that opens nothing is banned.
- */
-const NO_MAP_DOOR = () => {};
-/** "Known empty": the Coming up pane's way of withholding every map door. */
-const NO_FORECAST_DATES = Object.freeze([]);
 
 /** The design's frame: 1080px. */
 const WRAP_MAX_WIDTH = '1080px';
@@ -595,99 +582,31 @@ export default function WindowFirstShell(props) {
             sibling of the section and not inside it (so it is not under the heading's aria-labelledby): it is independent
             of the plan, and under the heading it read as tied to the days (screen-spec.md D15, 2026-12-19). Or the
             one-time hint that teaches bookmarking (a Lite reader's carries the Pro pill). Renders nothing for anyone else. */}
-        <YourPlacesRow
-          hintDue={placesHintDue}
-          onDismissHint={onDismissPlacesHint}
-          onSettleHint={onSettlePlacesHint}
-          spots={heatSpots}
-          windows={heatStripCards}
-          scoreIndex={detailScoreIndex}
-          reachById={effectiveReachById}
-          allowedLocationIds={allowedLocationIds}
-          onOpenWindow={onOpenMapTab && mapPane != null ? openYourPlace : null}
-          onOpenPlace={onOpenMapTab && mapPane != null ? openPlaceOnMap : null}
-          onOpenArea={(area, opener) => {
-            warmStackedChunks();
-            areaOpenerRef.current = opener;
-            setAreaSheet(area);
-          }}
+        <ShellYourPlaces
+          hintDue={placesHintDue} onDismissHint={onDismissPlacesHint} onSettleHint={onSettlePlacesHint}
+          spots={heatSpots} windows={heatStripCards} scoreIndex={detailScoreIndex} reachById={effectiveReachById}
+          allowedLocationIds={allowedLocationIds} hasMapDoor={Boolean(onOpenMapTab && mapPane != null)}
+          openYourPlace={openYourPlace} openPlaceOnMap={openPlaceOnMap} areaOpenerRef={areaOpenerRef}
+          setAreaSheet={setAreaSheet}
         />
       {/* THIS WEEK (one-screen-plan.md O2): the forecast, under a sticky heading that carries the "Further ahead ↓" jump
           and its NEW badge. Its own `<section>` so the heading sticks for exactly as long as the section is on screen and
           is then replaced by Further ahead's, which is a sibling section below. The jump's accessible name carries the
           badge's meaning (the badge span is `aria-hidden`), so the heading's own name stays "This week" (the week's best is a sibling button, never inside it). */}
-      <section
-        id={THIS_WEEK_ID}
-        ref={setWeekNode}
-        aria-labelledby={THIS_WEEK_HEADING_ID}
-        className="wf-sec wf-this-week"
-        data-testid="this-week"
-      >
-        <ThisWeekBar
-          isMobile={isMobile}
-          age={age}
-          weekBest={weekBest}
-          openWeekBest={openWeekBest}
-          furtherAheadJumpLabel={furtherAheadJumpLabel}
-          openFurtherAhead={openFurtherAhead}
-          watchingCount={watchingCount}
-          comingUpBadge={comingUpBadge}
-        />
-
-        {/* The hazard notice, page-level for the reason the memo records: the card list that used
-            to guarantee it is on screen whenever a topic is has been deleted. */}
-        <PlanSafetyNote safety={safety} />
-
-        {/* THE PLAN. Six pictures in a day × event grid, each one the control that opens its own
-            window's popup — the strip stopped being an index into a list at M1 and the list itself
-            goes at M2. Inside the greyed region, because it is forecast content. */}
-        <Suspense fallback={null}>
-          <WindowFirstHeatStrip
-            bestWindow={weekBest ? { date: weekBest.date, eventType: weekBest.eventType } : null}
-            cards={heatStripCards}
-            pointSets={heatPointSets}
-            unratedSets={heatUnratedSets}
-            stoodSets={heatStoodSets}
-            // Outside the reader's sub-regions (S5b-1): a body shaped by their picks hands the strip each window's
-            // two grounds and the facts for its key and note. Both are null/empty for every other reader.
-            groundSets={heatGroundSets}
-            picks={picksFacts}
-            spots={heatSpots}
-            reachById={reachById}
-            fieldReachById={effectiveReachById}
-            /* The served topics, for the matrix's scope filter (plan-matrix A8). Read straight off
-               the briefing rather than through a derivation, because the join key is the topic's
-               OWN `eventType` + `date` and any client re-shaping is a chance to lose the NIGHT
-               bucketing. */
-            hotTopics={briefing?.hotTopics}
-            // The day header's topic pills (glance-topic-strip-plan.md): the same Map door, forecast dates and
-            // window keys the Coming up block they replaced was handed, so a pill's routes are unchanged.
-            comingUpEntries={comingUp.events?.entries}
-            renderedEntryIds={comingUpEntryIds}
-            openableKeys={planWindowKeys}
-            forecastDates={showOnMap ? forecastDates : NO_FORECAST_DATES}
-            onLaneEntryIds={setGraduatedIds}
-            quietOpen={openQuietDays}
-            onQuietToggle={toggleQuietDay}
-            onShowOnMap={showOnMap ?? NO_MAP_DOOR}
-            onOpenLaneOnMap={openWindowOnMap}
-            onOpenWatched={openYourPlace}
-            highlightKeys={askHighlight}
-            todayStr={todayStr}
-            runAge={age}
-            light={light}
-            onOpenWindow={openWindowOnMap}
-            origin={origin ?? null}
-            homeCoords={homeCoords}
-            picksLocked={picksLocked}
-            onSearchRegion={(regionName) => { if (stackedOverLayer || guideModal) return; setSearchSeed(regionName); }}
-          />
-        </Suspense>
-
-        {/* ⚠️ Always mounted: `PaneStatus` renders its `role="status"` wrapper from the first render (a live region that
-            mounts with its text does not announce). */}
-        <PaneStatus loading={loading} empty={paneItems.length === 0} pendingSlow={pendingSlow} />
-      </section>
+      <ShellThisWeek
+        setWeekNode={setWeekNode} isMobile={isMobile} age={age} weekBest={weekBest} openWeekBest={openWeekBest}
+        furtherAheadJumpLabel={furtherAheadJumpLabel} openFurtherAhead={openFurtherAhead} watchingCount={watchingCount}
+        comingUpBadge={comingUpBadge} safety={safety} heatStripCards={heatStripCards} heatPointSets={heatPointSets}
+        heatUnratedSets={heatUnratedSets} heatStoodSets={heatStoodSets} heatGroundSets={heatGroundSets}
+        picksFacts={picksFacts} heatSpots={heatSpots} reachById={reachById} effectiveReachById={effectiveReachById}
+        hotTopics={briefing?.hotTopics} comingUpEntries={comingUp.events?.entries}
+        comingUpEntryIds={comingUpEntryIds} planWindowKeys={planWindowKeys} showOnMap={showOnMap}
+        forecastDates={forecastDates} setGraduatedIds={setGraduatedIds} openQuietDays={openQuietDays}
+        toggleQuietDay={toggleQuietDay} openWindowOnMap={openWindowOnMap} openYourPlace={openYourPlace}
+        askHighlight={askHighlight} todayStr={todayStr} light={light} origin={origin} homeCoords={homeCoords}
+        picksLocked={picksLocked} searchHeld={stackedOverLayer || guideModal} setSearchSeed={setSearchSeed}
+        loading={loading} empty={paneItems.length === 0} pendingSlow={pendingSlow}
+      />
 
       {/* FURTHER AHEAD (D5): Coming up's almanac, as the bottom section of the screen. It lists what This week does not
           already draw as a lane (`graduatedIds`, reported by the heat strip; runs stay listed), and the one-off NEW-badge bootstrap fires
