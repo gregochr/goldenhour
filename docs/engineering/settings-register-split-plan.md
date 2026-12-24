@@ -111,6 +111,7 @@ All three effects are passive. There is no `useId`, no layout effect, no `useMem
 11. **Autofill.** Ids and `autoComplete` values must not change on `reg-email`, `reg-username`, `waitlist-email`, `sp-password` and `sp-confirm`. Each step stays one `<form>` with its submit inside.
     The hidden username (#2423) stays inside the password `<form>`, before the password fields, and is drawn only when there is a name.
 12. **HOME** autofocus is honoured only with a fine pointer, inside `PostcodeCapture`. Back from sub-regions remounts it today. `PostcodeCapture` holds its buttons until the promise from `onSaved` or `onSkip` settles, so both must go on returning it. `subEditedRef` keeps the reader's choices across Back.
+12. ~~`UserSettingsModal.test.jsx`'s "where focus goes..." tests fail on some shuffle seeds, on `main` too.~~ Fixed: the "last calculated" test faked `setTimeout`, which left jsdom's animation frames stopped (`test/settings-focus-shuffle`).
 13. **Welcome** clears the address and ends in `finishRegistration` after 2 s; its cleanup must survive.
 14. **Lazy chunk:** `AuthPages.jsx` is one chunk and is **precached for offline sign-in**. New files stay in its static closure, with no new `lazy()`.
 15. **Conditions.** `RegisterPage` keeps every `step ===` test, and `subRegions.state &&` beside the sub-region one. `error`, `loadFailed`, `!termsAccepted`, `submitted` and `verifiedUsername` stay inside the step beside the same host element as today. No new component returns `null` for itself.
@@ -266,12 +267,13 @@ Four PRs, in this order. Sizes are **measured on a prototype after each step**, 
 6. ~~The waitlist email field has no label and no `autoComplete`.~~ Fixed in #2419.
 7. ~~The set-password form has no username field.~~ Fixed in #2423. Still not tried with a real password manager.
 8. ~~A double press on Resend sends two requests.~~ Fixed in #2419, with the focus dropped by `disabled` buttons.
-9. **New. A late duplicate verify frees the held password button.** Reproduced under `StrictMode` in jsdom. The second verify's `finally` (`RP:123`) sets `loading` to false even when its failure is ignored (`RP:120`).
-   If the reader has already pressed Complete registration, the button comes back and a second press sends a second set-password request.
-   By reading, the effect runs once in production, so this looks like a development-only fault today. The fix is small: skip that `setLoading` for the ignored failure.
-10. **New, by reading. "Request a new verification email" does not do that** (`RP:491-497`). It calls `onBackToLogin`, which opens the sign-in page, and that page has no resend.
-   Registering again with the same address works only with a **different username**: `UserService.createPendingUser` refuses a taken username before it clears the unfinished account.
-   Otherwise the reader waits for a reminder email, days later. The fix: ask for the address on that screen and call `POST /api/auth/resend-verification`, which already exists and is rate limited.
+9. ~~A late duplicate verify frees the held password button.~~ Fixed after R5: `useVerifyLink` leaves `loading` alone for the failure it ignores. A separate busy state for the password step would have been the larger change. Only seen under `StrictMode`.
+10. ~~"Request a new verification email" only opens sign-in.~~ Fixed after R5: the expired-link step asks for the address (`register/RequestLinkForm`) and calls `POST /api/auth/resend-verification`, which needs no Turnstile token.
+11. ~~Settings: a home save that lands wipes the result and Save row of a newer lookup, while the field text stays.~~ Fixed (`fix/settings-newer-lookup`, #2450).
+12. **`UserSettingsModal.test.jsx`'s "where focus goes..." tests fail on some shuffle seeds**, on `main` too (18 tests; seeds 1, 3, 5, 8, 9 there). Cause unknown.
+13. **Open, server side, by reading.** `resend-verification` answers 200 for an unknown or already verified address, but 429 only for an account that is pending, after three sends in fifteen minutes. So the API can be made to tell whether an address has an unfinished registration. The new form shows the same sentence for both, which does not close the API. Closing it is a backend change.
+14. **Open, by reading. A new link pasted into the same tab on `/verify` does nothing.** Only the fragment changes, so nothing is sent: the old screen stays and the token stays in the address bar.
+15. **Open. After a failed verify, focus is on `body` and nothing is announced.**
 
 By reading only: a tap on the slider can fire both `touchend` and an emulated `mouseup` (820-821), so two saves.
 
@@ -279,10 +281,7 @@ By reading only: a tap on the slider can fire both `touchend` and an emulated `m
 
 Also seen, and harmless by reading: the Welcome's `replaceState({}, …)` (`RP:294`) does not copy `history.state`, which `CLAUDE.md` asks of every `replaceState`. By reading, no dialog is open at that point.
 
-11. **Settings: a home save that lands wipes the result and Save row of a newer lookup**, while the field text stays. It gets its own PR after S8.
-12. ~~`UserSettingsModal.test.jsx`'s "where focus goes..." tests fail on some shuffle seeds, on `main` too.~~ Fixed: the "last calculated" test faked `setTimeout`, which left jsdom's animation frames stopped (`test/settings-focus-shuffle`).
-
-**Decided:** 9 and 10 are fixed together in one PR after R5, when `VerifyStep` and `useVerifyLink` exist. Until then R4 moves 9 as it is.
+**Decided:** 9 and 10 were fixed together in one PR after R5, once `VerifyStep` and `useVerifyLink` existed.
 
 ## 8. Not checked
 

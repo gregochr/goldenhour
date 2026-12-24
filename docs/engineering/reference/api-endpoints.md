@@ -15,6 +15,10 @@
 
 > `/verify-email` takes `{token}` and answers `{userId, verified, setupToken, username}` on the one successful use of a mailed link; `username` is what the set-password form hands a password manager, and is omitted if the account row is gone, so a client must cope without it. An unknown, expired or already-used token is a 400 with `{error}` only, so the call cannot be used to look up names.
 
+> `/resend-verification` `{email}` (no CAPTCHA) answers the same 200 `{message}` for an unknown, already verified or pending
+> address and 400 for a blank one. **429** comes only for a pending account that has had three sends in 15 minutes, so it
+> tells a caller that the address has an unfinished registration (`settings-register-split-plan.md` §7 item 13).
+
 > `/login`'s `username` field takes a username OR an email address (the wire name is unchanged so existing clients work). `/login` also answers **429** when the account has had 10 failed sign-ins in 15 minutes (any path, checked before the password), besides the gate's and the fallback's own 429s.
 > `/forgot-password` `{email, turnstileToken?}` answers 200 `{"message": "If that email has an account, we've sent a reset
 > link."}` for every well-formed address (400 for a blank, malformed or failed-CAPTCHA one); `/reset-password` `{token,
