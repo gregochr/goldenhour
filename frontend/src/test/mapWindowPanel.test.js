@@ -124,4 +124,15 @@ describe('buildWindowRows', () => {
   it('gives no region row for a name the window lacks', () => {
     expect(built({ panelRegion: 'Gower' }).panelRegionRow).toBeNull();
   });
+
+  it('builds no menu rows while the Regions menu is closed', () => {
+    vi.mocked(buildPanelRegionRows).mockReturnValue(ROWS);
+    expect(built().jumpMenuRows).toEqual([]);
+  });
+
+  it('builds the menu rows over no scores for a window that holds none', () => {
+    vi.mocked(buildPanelRegionRows).mockReturnValue(ROWS);
+    built({ openMapMenu: 'jump', windowPanelOpen: false, heat: null });
+    expect(vi.mocked(buildPanelRegionRows).mock.calls.at(-1)[0].points).toEqual([]);
+  });
 });
