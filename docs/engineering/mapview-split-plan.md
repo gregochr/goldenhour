@@ -243,6 +243,7 @@ and the file, before and after, in §9.
 | M3 | `refactor/mapview-m3` | #2459 | 2026-12-23 | 2,796 / 540 / 553 → 2,648 / 525 / 487 | 2,939 → 2,785 | `utils/mapScopeCounts.js`, `utils/mapWindowPanel.js`, `utils/mapList.js`, `utils/mapBarProps.js`; `olderDay` stays |
 | M4 | `refactor/mapview-m4` | #2461 | 2026-12-24 | 2,648 / 525 / 487 → 2,570 / 492 / 425 | 2,785 → 2,707 | `hooks/useMapHeader.js`, `hooks/useMapViewDoors.js`, `utils/mapHeader.js` (reuses M3's `planCardFor`); `headerBest` has its own file-local hook, so no new disable; one `exhaustive-deps` moved |
 | M7 | `refactor/mapview-m7` | #2462 | 2026-12-24 | 2,570 / 492 / 425 → 2,538 / 483 / 414 | 2,707 → 2,671 | `hooks/useMapTopicData.js` (`useMapTopicData`, and a file-local `useTopicScopeNames` because `preserve-manual-memoization` refused the scope memo), `utils/mapOlderDayLabels.js`; no disable, no effect, the memos keep their order in one slot |
+| M8 | `refactor/mapview-m8` | #2463 | 2026-12-24 | 2,538 / 483 / 414 → 2,491 / 457 / 396 | 2,671 → 2,619 | `hooks/useMapNight.js` in the four planned slots (`useMapNight`, `useMapNightPreview`, `useMapLiveNight`, `useMapNightOnScreen`), `useMapNight`'s result passed on whole as `night`; no disable; effects in the same order (viewline, night answers, then the two preview runs). The viewline-before-night-answers order has no pin: under the app's `AuroraViewlineProvider` the viewline effect only counts a consumer and the provider asks in a later commit, so a swap changes nothing observable |
 
 ## 10. What the reviews of draft 1 changed
 
