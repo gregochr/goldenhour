@@ -259,7 +259,7 @@ MapLabels.propTypes = {
     })).isRequired,
   })),
   /**
-   * The places this window stood down for the weather (`MapView`'s `stoodPlaces`): each named by a muted
+   * The places this window stood down for the weather (`useMapRatings`'s `stoodPlaces`): each named by a muted
    * "stood down · cause" label from zoom 11.2, never scored, placed last. Pre-sorted by drive time then
    * name. Default none.
    */

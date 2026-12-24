@@ -119,7 +119,7 @@ SheetBody.propTypes = {
  *        cell does
  * @param {boolean} [props.ratingKnown] whether `rating`'s own source has actually answered for the
  *        active window — the SOLAR scores for a sunrise or sunset, that night's own request for an
- *        astro or aurora night (`MapView.jsx`'s `ratingKnown`). A null rating renders "Loading…"
+ *        astro or aurora night (`useMapRatings`'s `ratingKnown`). A null rating renders "Loading…"
  *        rather than the definitive-sounding "Not scored yet" while this is false, for the same
  *        reason as `scoresKnown`; the strip's cell for the window on screen restates the pair.
  *        Defaults false, the side that never claims more than it knows

@@ -170,6 +170,19 @@ describe('a past window is a row of the window control', () => {
     expect(screen.queryByTestId('wf-win-past')).not.toBeInTheDocument();
   });
 
+  it('hides a wildlife place on a rowless window when only the forecast dates name the other rows', async () => {
+    const days = { [TODAY]: { sunset: sunset(TODAY) } };
+    await renderMap({
+      locations: makeLocations(days).map((l) => ({ ...l, locationType: ['WILDLIFE'] })),
+      heat: { ...heat, windows: [] },
+      pastSolarWindows: [],
+      date: YESTERDAY,
+      forecastDates: [TODAY],
+      autoEventType: 'SUNSET',
+    });
+    expect(labelSpotsSeen.last).toEqual([]);
+  });
+
   it('draws Past on today\'s elapsed, unserved sunrise — and not on tonight\'s served sunset', async () => {
     await renderMap({
       locations: makeLocations({
@@ -358,6 +371,20 @@ describe('ratings on a past window read the forecast row ALONE', () => {
     // Stood down → hidden behind the stand-down toggle; with the briefing consulted they would be
     // two rated 4★ spots instead.
     expect(labelSpotsSeen.last).toEqual([]);
+  });
+
+  it('draws the forecast-triaged past places once the stand-down toggle is pressed', async () => {
+    await renderMap({
+      locations: makeLocations({
+        [YESTERDAY]: { sunset: sunset(YESTERDAY, { rating: null, triageReason: 'Overcast' }) },
+      }),
+      briefingScores: briefingFor(YESTERDAY, 4),
+      date: YESTERDAY,
+      forecastDates: [YESTERDAY, TODAY],
+    });
+    fireEvent.click(screen.getByTestId('wf-filters-chip'));
+    fireEvent.click(screen.getByTestId('star-filter-standdown'));
+    expect(labelSpotsSeen.last).toHaveLength(2);
   });
 
   it('control: the same pair on a served window is NOT a stand-down (the briefing\'s rating wins)', async () => {
