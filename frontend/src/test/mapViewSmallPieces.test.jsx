@@ -354,3 +354,105 @@ describe('MapScreen on its own', () => {
     expect(screen.getByTestId('child')).toHaveTextContent('standalone');
   });
 });
+
+/**
+ * The header's Best fact is two parts so the reach can give way before the name (`useDropWhenTight`). jsdom has no
+ * layout, so the widths are stubbed; the one-height claim itself is proved in the smoke suite (map-place-panel).
+ */
+describe('MapScreen\'s Best fact giving way', () => {
+  const props = () => ({
+    onClose: vi.fn(), onScrimPress: vi.fn(), onRoute: vi.fn(), titleRef: React.createRef(),
+  });
+
+  function Publisher({ best }) {
+    const screenCtx = useMapScreen();
+    React.useEffect(() => { screenCtx.publishHeader({ title: 'Fri sunrise', best }); }, [screenCtx, best]);
+    return null;
+  }
+
+  const BEST = {
+    rating: 4, text: 'Infinity Bridge', withheld: false, within: '2h 30min', spoken: 'best Infinity Bridge, within 2h 30min',
+  };
+  const within = () => document.querySelector('[data-tight-extra]');
+  const headWidths = (scroll, client) => {
+    vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(function scrollWidth() {
+      return this.hasAttribute('data-tight-head') ? scroll : 0;
+    });
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(function clientWidth() {
+      return this.hasAttribute('data-tight-head') ? client : 0;
+    });
+  };
+
+  it('keeps the reach while the name fits, with the whole wording for a screen reader', () => {
+    headWidths(100, 100);
+    render(<MapScreen open {...props()}><Publisher best={BEST} /></MapScreen>);
+    expect(document.querySelector('[data-tight-head]').textContent).toBe('best 4★ Infinity Bridge');
+    expect(within()).toBeVisible();
+    expect(within().textContent).toBe(' within 2h 30min');
+    expect(screen.getByTestId('map-screen-best')).toHaveTextContent('best Infinity Bridge, within 2h 30min');
+  });
+
+  it('drops the reach, never the spoken one, once the name would be cut', () => {
+    headWidths(101, 100);
+    render(<MapScreen open {...props()}><Publisher best={BEST} /></MapScreen>);
+    expect(within()).not.toBeVisible();
+    expect(screen.getByTestId('map-screen-best')).toHaveTextContent('best Infinity Bridge, within 2h 30min');
+  });
+
+  it('judges again when the line\'s width changes, and lets go of the observer', () => {
+    const observers = [];
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback) { this.callback = callback; this.disconnect = vi.fn(); observers.push(this); }
+
+      observe(element) { this.element = element; }
+    });
+    headWidths(101, 100);
+    const { unmount } = render(<MapScreen open {...props()}><Publisher best={BEST} /></MapScreen>);
+    const observer = observers.find((o) => o.element === screen.getByTestId('map-screen-facts') && !o.disconnect.mock.calls.length);
+    expect(within()).not.toBeVisible();
+    headWidths(100, 100);
+    act(() => { observer.callback(); });
+    expect(within()).toBeVisible();
+    unmount();
+    expect(observer.disconnect).toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it('judges again when the web font lands, but not after it has gone', async () => {
+    let land;
+    const ready = new Promise((resolve) => { land = resolve; });
+    Object.defineProperty(document, 'fonts', { configurable: true, value: { ready } });
+    try {
+      headWidths(100, 100);
+      render(<MapScreen open {...props()}><Publisher best={BEST} /></MapScreen>);
+      expect(within()).toBeVisible();
+      headWidths(101, 100);
+      await act(async () => { land(); await ready; });
+      expect(within()).not.toBeVisible();
+
+      cleanup();
+      let landLate;
+      const late = new Promise((resolve) => { landLate = resolve; });
+      Object.defineProperty(document, 'fonts', { configurable: true, value: { ready: late } });
+      headWidths(100, 100);
+      const { unmount } = render(<MapScreen open {...props()}><Publisher best={BEST} /></MapScreen>);
+      const gone = within();
+      unmount();
+      headWidths(101, 100);
+      await act(async () => { landLate(); await late; });
+      expect(gone.hidden).toBe(false);
+    } finally {
+      delete document.fonts;
+    }
+  });
+
+  it('has no reach part for a withheld pick', () => {
+    render(
+      <MapScreen open {...props()}>
+        <Publisher best={{ text: 'no clear pick', withheld: true, within: '45 min', spoken: 'Best, no clear pick' }} />
+      </MapScreen>,
+    );
+    expect(document.querySelector('[data-tight-head]').textContent).toBe('best: no clear pick');
+    expect(within()).toBeNull();
+  });
+});

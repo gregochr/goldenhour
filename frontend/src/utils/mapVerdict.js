@@ -350,7 +350,7 @@ export function windowVerdict({
  * The distinct region names in a pool of heat spots — the scope-limited region set
  * {@link windowVerdict} takes.
  *
- * <p>Fed from {@code MapView}'s own {@code scopeBasePool} ("My area" or "Everywhere", before every
+ * <p>Fed from {@code buildScopeCounts}' {@code scopeBasePool} ("My area" or "Everywhere", before every
  * OTHER filter), so the tally counts <b>exactly</b> the population the counts footer already reports
  * as "of K". That is what makes the design's first check meaningful: minimum rating, reach, subject
  * and dark-sky change what the map draws and never reach this list, while the scope segment does.

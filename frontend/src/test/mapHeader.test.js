@@ -60,7 +60,9 @@ describe('the header light', () => {
   });
 
   it('is absent for a night', () => {
-    const got = facts({ activeMapEvent: { ...SUNSET, kind: EVENT_KIND.ASTRO } });
+    // The night has a row of its own, so only its kind can withhold the light.
+    const scoreIndex = { byId: new Map([[`2|${DATE}|ASTRO`, SCORE]]), byName: new Map() };
+    const got = facts({ activeMapEvent: { ...SUNSET, kind: EVENT_KIND.ASTRO, eventType: 'ASTRO' }, scoreIndex });
     expect([got.headerLightNow, got.headerLightPlace]).toEqual([null, null]);
   });
 
