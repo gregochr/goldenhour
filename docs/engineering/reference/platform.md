@@ -202,6 +202,22 @@ Status rules: `SUCCEEDED` = did its job (including "nothing to do"); `SKIPPED` =
 | `topic_daily_log` | `SUCCEEDED` "7 of 7 topic groups logged for 2027-03-05"; `PARTIAL`/`FAILED` "· N failed" |
 | `cloud_verification_backfill` | `SUCCEEDED` "100 verified · 0 remaining"; `PARTIAL`/`FAILED` "100 verified · stopped: …"; `SKIPPED` already running; Open-Meteo archive allowance spent (daily or hourly): `SKIPPED` "0 verified · paused: Open-Meteo archive allowance used up; resumes when it resets", or `PARTIAL` "<n> verified · paused: …" when the tick had already verified some (a pause, not a failure; a blank batch with no quota message stays `FAILED`). A tick stops after 2,500 archive calls (one per unique coordinate) |
 
+## Operations → Sky Eval: the ratings chart (sky-eval-redesign-plan.md, 2026-12-24)
+
+- **Period**: 30, 60, 90 days or All time, client-side only, default 60 (owner's choice; about eight weekly points, the
+  four that "Last 4 weekly" pools and the four before them). Not remembered. All time starts two days before the earliest
+  rating and spans at least 30 days. `GET /api/admin/sky-rating-eval/overview` serves the sessions of the newest 500 runs,
+  so "All time" reaches no further back than that. The lane cards never follow the period.
+- **Models**: chips and All models rows show and hide lines. "All" is every model with a rating in any session; "In use" is
+  the served lanes' current models (the model each replaced is not known). Models in use are thicker and drawn on top.
+- **Scale**: fitted to the values drawn, top 100, floor at most 90 (`accuracyScale`); the card says so in words.
+- **Lead-in**: a line with an earlier rating outside the period enters from the left edge at the interpolated value (no
+  point there). A model with nothing inside the period draws nothing.
+- **Versions**: every dashed line in the period is drawn; a label only where it fits at its own x (lower row, then upper,
+  newest first). Detail is read by hover, tap or keyboard (one tab stop, arrows) under the chart.
+
+Geometry is in `frontend/src/utils/skyEvalChart.js`.
+
 ## Operations → Runs → Model Config (formerly Run Config): measured costs (run-config-accuracy-plan.md)
 
 `components/ModelSelectionView.jsx` holds no price. `GET /api/models` serves `costProfiles` (per tab: runs per day, calls per run, a `measured` figure for each model that ran and an `estimates` figure for each model the tab allows that did not), `tokenRates` (from `CostProperties`) and `gbpPerUsd` (the newest `job_run.exchange_rate_gbp_per_usd`; absent means the screen shows dollars). `service/RunCostProfileService` builds them from `api_call_log` over the last 30 UK civil days, with a 10-minute memo bypassed under Rewind, and never throws to the controller (a failure serves an empty `costProfiles`, shown as "Cost figures unavailable").

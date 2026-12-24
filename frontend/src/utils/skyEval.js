@@ -1,13 +1,13 @@
 /**
  * Pure helpers for the Sky Eval page (docs/engineering/sky-eval-redesign-plan.md, Phase 2): formatting, the model
- * colour tables, the Run a check estimate and the accuracy chart's scales and geometry.
+ * colour tables, the Run a check estimate and the Fixtures tab's geometry.
  *
  * <p>Every figure on the page is derived on the server (backend-heavy); what lives here is formatting, the
- * licensed estimate arithmetic (served per-rating cost x fixtures x runs) and the SVG coordinate maths, which is
- * kept out of the components so it can be unit tested without a layout engine.
+ * licensed estimate arithmetic (served per-rating cost x fixtures x runs) and the Fixtures tab's SVG coordinate
+ * maths, which is kept out of the components so it can be unit tested without a layout engine. The accuracy chart's
+ * scales and geometry are in {@code skyEvalChart.js}.
  */
 import { formatInstantUk, parseUtcInstant, ukDayClockParts } from './conversions.js';
-import { modelLabel } from './modelLabels.js';
 
 const MS_PER_MINUTE = 60 * 1000;
 const MS_PER_HOUR = 60 * MS_PER_MINUTE;
@@ -317,151 +317,6 @@ export function estimateCheck(selected, stats, fixtureCount, runsPerFixture) {
     costGbp: costKnown ? cost : null,
     seconds: timeKnown ? seconds : null,
   };
-}
-
-/** The accuracy chart's fixed viewBox and plot margins (the SVG scales with {@code w-full}). */
-export const CHART = {
-  width: 700, height: 250, left: 40, right: 12, top: 30, bottom: 22, yMin: 70, yMax: 100, days: 125,
-};
-
-/**
- * The x coordinate of a moment on the accuracy chart's time axis.
- *
- * @param {number} ms epoch milliseconds
- * @param {number} startMs the left edge of the axis
- * @param {number} endMs the right edge of the axis
- * @returns {number} an x in viewBox units (not clamped)
- */
-export function chartX(ms, startMs, endMs) {
-  const inner = CHART.width - CHART.left - CHART.right;
-  return CHART.left + ((ms - startMs) / (endMs - startMs)) * inner;
-}
-
-/**
- * The y coordinate of a pass rate; anything under the axis floor clamps to it.
- *
- * @param {number} pct 0 to 100
- * @returns {number} a y in viewBox units
- */
-export function chartY(pct) {
-  const inner = CHART.height - CHART.top - CHART.bottom;
-  const clamped = Math.min(CHART.yMax, Math.max(CHART.yMin, pct));
-  return CHART.top + inner - ((clamped - CHART.yMin) / (CHART.yMax - CHART.yMin)) * inner;
-}
-
-/** The y-axis gridlines: 70, 80, 90, 100. */
-export const Y_TICKS = [70, 80, 90, 100];
-
-/**
- * The time axis window: {@code CHART.days} ending at {@code now}.
- *
- * @param {Date} now the end of the window
- * @returns {{startMs: number, endMs: number}} the window
- */
-export function chartWindow(now) {
-  const endMs = now.getTime();
-  return { startMs: endMs - CHART.days * MS_PER_DAY, endMs };
-}
-
-/**
- * Six evenly spaced date ticks across the window.
- *
- * @param {number} startMs the left edge
- * @param {number} endMs the right edge
- * @returns {Array<{x: number, label: string, anchor: 'start'|'middle'|'end'}>} the ticks
- */
-export function timeTicks(startMs, endMs) {
-  const steps = 5;
-  return Array.from({ length: steps + 1 }, (_, i) => {
-    const ms = startMs + ((endMs - startMs) * i) / steps;
-    let anchor = 'middle';
-    if (i === 0) anchor = 'start';
-    else if (i === steps) anchor = 'end';
-    return { x: chartX(ms, startMs, endMs), label: formatShortDateUk(ms), anchor };
-  });
-}
-
-/**
- * The gold version lines inside the window, oldest first, each with a 4-character label whose height alternates
- * so neighbouring labels do not collide.
- *
- * @param {Array<{sha: string, shortSha: string, message: string|null, committedAt: string|null}>} versions the served versions
- * @param {number} startMs the left edge
- * @param {number} endMs the right edge
- * @returns {Array<{sha: string, label: string, x: number, labelY: number, title: string}>} the markers
- */
-export function versionMarkers(versions, startMs, endMs) {
-  const dated = versions
-    .map((v) => ({ v, d: parseUtcInstant(v.committedAt) }))
-    .filter(({ d }) => d && d.getTime() >= startMs && d.getTime() <= endMs)
-    .sort((a, b) => a.d.getTime() - b.d.getTime());
-  return dated.map(({ v, d }, i) => ({
-    sha: v.sha,
-    label: (v.shortSha ?? v.sha ?? '').slice(0, 4),
-    x: chartX(d.getTime(), startMs, endMs),
-    labelY: CHART.top - 18 - (i % 2) * 11,
-    title: `${v.shortSha ?? v.sha}${v.message ? ` · ${v.message}` : ''} · ${formatDayUk(v.committedAt)}`,
-  }));
-}
-
-/**
- * One line per model for the accuracy chart: one point per session in which the model has a pass rate.
- * A line is emphasised when it is one of the highlighted models, or, with none highlighted, when it serves a
- * production lane.
- * Emphasised lines come last so they draw on top.
- *
- * @param {Array<object>} sessions the served sessions
- * @param {Array<{model: string, lanes: string[]}>} models the served model rows
- * @param {string[]|null} highlighted the highlighted models (null or empty means the production default)
- * @param {number} startMs the left edge
- * @param {number} endMs the right edge
- * @returns {Array<{model: string, emphasised: boolean, points: Array<object>, polyline: string}>} the series
- */
-export function buildAccuracySeries(sessions, models, highlighted, startMs, endMs) {
-  const chosen = highlighted ?? [];
-  const timed = sessions
-    .map((s) => ({ s, ms: parseUtcInstant(s.startedAt)?.getTime() }))
-    .filter(({ ms }) => ms != null && ms >= startMs && ms <= endMs)
-    .sort((a, b) => a.ms - b.ms);
-  const series = models.map((m) => {
-    const points = [];
-    timed.forEach(({ s, ms }) => {
-      const entry = (s.byModel ?? []).find((b) => b.model === m.model);
-      if (!entry || entry.inBandPct == null) return;
-      points.push({
-        x: chartX(ms, startMs, endMs),
-        y: chartY(entry.inBandPct),
-        pct: entry.inBandPct,
-        manual: s.trigger === 'MANUAL',
-        trigger: s.trigger,
-        runCount: entry.runCount,
-        startedAt: s.startedAt,
-        version: s.version,
-      });
-    });
-    const emphasised = chosen.length > 0 ? chosen.includes(m.model) : (m.lanes ?? []).length > 0;
-    return {
-      model: m.model,
-      emphasised,
-      points,
-      polyline: points.map((p) => `${p.x},${p.y}`).join(' '),
-    };
-  }).filter((s) => s.points.length > 0);
-  return series.sort((a, b) => Number(a.emphasised) - Number(b.emphasised));
-}
-
-/**
- * The tooltip text of an accuracy point: model and rate, the date, trigger and run count, and the version.
- *
- * @param {string} model the model enum name
- * @param {{pct: number, trigger: string, runCount: number, startedAt: string, version: string|null}} p the point
- * @returns {string} the text
- */
-export function pointTitle(model, p) {
-  const runs = p.runCount > 1 ? ` · ${p.runCount} runs` : '';
-  const version = p.version ? p.version.slice(0, 7) : 'unknown version';
-  const when = `${formatDayUk(p.startedAt)} · ${triggerLabel(p.trigger).toLowerCase()}${runs}`;
-  return `${modelLabel(model)} · ${formatPct(p.pct)}\n${when}\nversion ${version}`;
 }
 
 /**
