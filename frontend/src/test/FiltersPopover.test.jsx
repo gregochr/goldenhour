@@ -649,3 +649,63 @@ describe('FiltersPopover — guide doors (G3)', () => {
     expect(screen.getByTestId('location-type-filter-BLUEBELL')).not.toHaveAttribute('title');
   });
 });
+
+/** Where the keyboard is left when a control goes: "Clear all" unmounts itself, and Escape unmounts the panel. */
+describe('FiltersPopover — focus is never dropped', () => {
+  const popover = (extra) => <FiltersPopover {...baseProps({ open: true, activeCount: 1, ...extra })} />;
+  const press = (testId) => {
+    screen.getByTestId(testId).focus();
+    fireEvent.click(screen.getByTestId(testId));
+  };
+
+  it.each([['desktop', false], ['phone', true]])(
+    'after "Clear all" goes, the panel\'s first control has focus (%s)', (_width, phone) => {
+      mockIsMobile = phone;
+      const { rerender } = render(popover());
+
+      press('clear-all-filters');
+      rerender(popover({ activeCount: 0 }));
+
+      expect(screen.getByTestId('star-filter-1')).toHaveFocus();
+    },
+  );
+
+  it('keeps a later focus when something stayed active after "Clear all" and a toggle then turns it off', () => {
+    const { rerender } = render(popover());
+    press('clear-all-filters');
+    rerender(popover());
+
+    screen.getByTestId('star-filter-2').focus();
+    rerender(popover({ activeCount: 0 }));
+
+    expect(screen.getByTestId('star-filter-2')).toHaveFocus();
+  });
+
+  it('moves no focus when "Clear all" goes without having been pressed', () => {
+    const { rerender } = render(popover());
+
+    rerender(popover({ activeCount: 0 }));
+
+    expect(document.body).toHaveFocus();
+  });
+
+  it('gives the Filters chip the focus on Escape from inside the panel', () => {
+    render(popover());
+    screen.getByTestId('star-filter-4').focus();
+
+    fireEvent.keyDown(screen.getByTestId('star-filter-4'), { key: 'Escape' });
+
+    expect(screen.getByTestId('wf-filters-chip')).toHaveFocus();
+  });
+
+  it('takes no focus back to the chip on a mouse press outside, which closes the panel', () => {
+    const onOpenChange = vi.fn();
+    render(<><p>Elsewhere</p>{popover({ onOpenChange })}</>);
+    screen.getByTestId('star-filter-4').focus();
+
+    fireEvent.mouseDown(screen.getByText('Elsewhere'));
+
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(screen.getByTestId('wf-filters-chip')).not.toHaveFocus();
+  });
+});

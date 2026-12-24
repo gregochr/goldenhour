@@ -123,7 +123,7 @@ export const mapViewPropTypes = {
     catalogueBounds: PropTypes.arrayOf(PropTypes.arrayOf(PropTypes.number)),
     /**
      * Drive minutes keyed by location id, measured from wherever the caller is planning from.
-     * Present, it REPLACES the per-user home times outright — see `driveMinutesFor`. Absent, this
+     * Present, it REPLACES the per-user home times outright — see `useMapReach`. Absent, this
      * component behaves exactly as it did before the field existed.
      */
     driveOverrideById: PropTypes.instanceOf(Map),

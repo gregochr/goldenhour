@@ -1,5 +1,5 @@
 /**
- * `MapView.jsx`'s `driveMinutesFor` under an away origin (`heat.driveOverrideById` set) — a
+ * `useMapReach`'s `driveMinutesFor` under an away origin (`heat.driveOverrideById` set) — a
  * pre-existing bug, fixed on owner request alongside the PR #734 selection-vs-filters round.
  *
  * The override branch returned `driveOverride.get(Number(locId))` — the WHOLE
