@@ -11,7 +11,9 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { resetViewport } from './askViewport.js';
-import { MAP_PANE, matrixCtx, renderAskShell } from './askShellHarness.jsx';
+import {
+  MAP_PANE, matrixCtx, OPERATIONS_PANE, renderAskShell,
+} from './askShellHarness.jsx';
 import {
   NOW, ownResponse, readyResponse, SALTBURN, settings, WHITBY,
 } from './askFixtures.js';
@@ -90,6 +92,18 @@ describe('the area sheet\'s focus flag', () => {
 });
 
 describe('a planned pick', () => {
+  it('lets go of its card while Operations is open, and marks it again on the way back', async () => {
+    const view = await planInDock({}, { scoreRows: [] });
+    const marked = () => document.querySelectorAll('[data-ask-highlight="true"]').length;
+    await vi.waitFor(() => expect(marked()).toBe(1));
+
+    await act(async () => { view.rerenderShell({ operationsOpen: true, operationsPane: OPERATIONS_PANE }); });
+    expect(marked()).toBe(0);
+    await act(async () => { view.rerenderShell({}); });
+
+    expect(marked()).toBe(1);
+  });
+
   it('"Show on map" puts the pick\'s own place in the view\'s address', async () => {
     await planInDock();
 
