@@ -139,4 +139,72 @@ describe('useVerifyLink', () => {
       expect(props.setStep).toHaveBeenLastCalledWith('VERIFY');
     });
   });
+
+  describe('a link seen before', () => {
+    const spent = { response: { data: { error: 'Spent.' } } };
+    const paste = async (rerender, props, verifyToken) => {
+      await act(async () => rerender({ ...props, verifyToken }));
+    };
+
+    it('shows its password step again after a dead link, without sending it twice', async () => {
+      const props = page();
+      const { result, rerender } = mount(props);
+      await waitFor(() => expect(result.current.setupToken).toBe('setup'));
+      verifyEmail.mockRejectedValueOnce(spent);
+      await paste(rerender, props, 'dead');
+
+      await paste(rerender, props, 'tok');
+
+      expect(verifyEmail).toHaveBeenCalledTimes(2);
+      expect(props.setStep).toHaveBeenLastCalledWith('SET_PASSWORD');
+      expect(props.setError).toHaveBeenLastCalledWith('');
+      expect(props.setLoading).toHaveBeenLastCalledWith(false);
+    });
+
+    it('keeps an answer that landed while another link was being asked about', async () => {
+      let land;
+      verifyEmail.mockReturnValueOnce(new Promise((resolve) => { land = resolve; })).mockRejectedValueOnce(spent);
+      const props = page();
+      const { result, rerender } = mount(props);
+      await paste(rerender, props, 'dead');
+      await act(async () => land({ setupToken: 'late', username: 'first' }));
+      expect(result.current.setupToken).toBeNull();
+
+      await paste(rerender, props, 'tok');
+
+      expect(result.current).toEqual({ setupToken: 'late', verifiedUsername: 'first' });
+      expect(props.setStep).toHaveBeenLastCalledWith('SET_PASSWORD');
+      expect(verifyEmail).toHaveBeenCalledTimes(2);
+    });
+
+    it('leaves the password button held while the save is still in flight', async () => {
+      const props = page({ savingRef: { current: false } });
+      const { result, rerender } = mount(props);
+      await waitFor(() => expect(result.current.setupToken).toBe('setup'));
+      props.savingRef.current = true;
+      props.setLoading.mockClear();
+      verifyEmail.mockRejectedValueOnce(spent);
+      await paste(rerender, props, 'dead');
+
+      await paste(rerender, props, 'tok');
+
+      expect(props.setStep).toHaveBeenLastCalledWith('SET_PASSWORD');
+      expect(props.setLoading).toHaveBeenLastCalledWith(true);
+    });
+  });
+
+  it.each([
+    ['the link is taken away', ({ rerender, props }) => rerender({ ...props, verifyToken: null })],
+    ['the page unmounts', ({ unmount }) => unmount()],
+  ])('ignores an answer that arrives after %s', async (_when, leave) => {
+    let land;
+    verifyEmail.mockReturnValueOnce(new Promise((resolve) => { land = resolve; }));
+    const props = page();
+    const hook = mount(props);
+    await act(async () => leave({ ...hook, props }));
+
+    await act(async () => land({ setupToken: 'late' }));
+
+    expect(props.setStep.mock.calls).toEqual([['VERIFY']]);
+  });
 });

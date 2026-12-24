@@ -7,7 +7,8 @@ import { takeInviteToken } from '../utils/inviteLinkToken.js';
  * waitlist-invitation links, and the effects that drop the two that a signed-in session makes moot.
  *
  * <p>Two emailed links arrive here with a one-time token (read, and stripped from the address,
- * once per page load by {@code takeLinkToken}), and they must not share state. A link
+ * by {@code takeLinkToken} on load, and a second verification link pasted into the tab by
+ * {@code takeNewLinkToken}), and they must not share state. A link
  * on {@code /reset} is a password reset ({@code resetToken}); a token on any other path
  * ({@code /verify}, or the legacy {@code /}) is an email verification ({@code verifyToken}). A third,
  * the waitlist invitation ({@code inviteToken}), is read by {@code takeInviteToken}. The two clearing

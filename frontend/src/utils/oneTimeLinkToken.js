@@ -1,6 +1,6 @@
 /**
  * Reads the one-time token of an emailed link (verification, password reset) from the page's URL
- * and removes it from the address bar, once per page load.
+ * and removes it from the address bar: once when the page loads, and again for a link pasted into the same tab.
  *
  * <p>The token is a credential. Left in the address it rides in every `Referer` the page sends and
  * in browser history, so it is lifted into memory before React renders and the address is rewritten
@@ -12,7 +12,7 @@
  * relies on that).
  */
 
-/** The result of the first call, kept for the life of the page; `undefined` until first read. */
+/** The newest token read, kept for the life of the page; `undefined` until first read. */
 let memo;
 
 const PAIR = 'token=';

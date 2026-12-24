@@ -279,6 +279,16 @@ describe('useAuthLinkTokens', () => {
       expect(address()).toBe('/#token=elsewhere');
     });
 
+    it('verifies for a reader who has signed out since the page opened', () => {
+      openAt('/verify');
+      const { result, rerender } = mount('session');
+      rerender({ session: null });
+
+      paste('/verify#token=new');
+
+      expect(result.current.verifyToken).toBe('new');
+    });
+
     it('stops listening when it unmounts', () => {
       openAt('/verify');
       const { unmount } = mount();

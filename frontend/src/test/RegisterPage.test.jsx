@@ -896,6 +896,29 @@ describe('RegisterPage registration form (R2b)', () => {
       expect(screen.queryByTestId('verify-error')).not.toBeInTheDocument();
     });
 
+    it('a dead link and then the first again, pasted while the password is saving, leaves the save held', async () => {
+      const user = userEvent.setup();
+      vi.spyOn(AuthApi, 'verifyEmail')
+        .mockResolvedValueOnce({ setupToken: 'setup-tok' })
+        .mockRejectedValue({ response: { data: { error: 'Spent.' } } });
+      vi.spyOn(AuthApi, 'setPasswordForNewUser').mockReturnValue(new Promise(() => {}));
+      const page = (verifyToken) => (
+        <AuthProvider>
+          <RegisterPage verifyToken={verifyToken} onBackToLogin={vi.fn()} />
+        </AuthProvider>
+      );
+      const { rerender } = render(page('tok'));
+      await screen.findByTestId('set-password-form');
+      await fillAndSubmit(user);
+      rerender(page('dead'));
+      await screen.findByTestId('verify-error');
+
+      rerender(page('tok'));
+
+      await screen.findByTestId('set-password-form');
+      expect(screen.getByTestId('sp-submit')).toHaveAttribute('aria-disabled', 'true');
+    });
+
     it('keeps the setup token in React state only: never in storage or the URL', async () => {
       vi.spyOn(AuthApi, 'verifyEmail').mockResolvedValue({ userId: 7, verified: true, setupToken: 'setup-tok' });
       renderPage({ verifyToken: 'tok' });

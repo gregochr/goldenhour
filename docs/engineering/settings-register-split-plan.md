@@ -271,8 +271,10 @@ Four PRs, in this order. Sizes are **measured on a prototype after each step**, 
 11. ~~Settings: a home save that lands wipes the result and Save row of a newer lookup, while the field text stays.~~ Fixed (`fix/settings-newer-lookup`, #2450).
 12. **`UserSettingsModal.test.jsx`'s "where focus goes..." tests fail on some shuffle seeds**, on `main` too (18 tests; seeds 1, 3, 5, 8, 9 there). Cause unknown.
 13. **Open, server side, by reading.** `resend-verification` answers 200 for an unknown or already verified address, but 429 only for an account that is pending, after three sends in fifteen minutes. So the API can be made to tell whether an address has an unfinished registration. The new form shows the same sentence for both, which does not close the API. Closing it is a backend change.
-14. ~~A new link pasted into the same tab on `/verify` does nothing.~~ Fixed: `useAuthLinkTokens` listens for the fragment changing there, and `useVerifyLink` lets only the newest link answer. The same is still true of `/reset` and of an invitation link, by reading.
+14. ~~A new link pasted into the same tab on `/verify` does nothing.~~ Fixed: `useAuthLinkTokens` listens for the fragment changing there, and `useVerifyLink` shows only the newest link's answer, keeping every success so that a link pasted again is not spent twice. The identical link pasted again does nothing, even after a dropped connection (a reload, then pasting it, works). The same silence is still true of `/reset` and of an invitation link, by reading.
 15. ~~After a failed verify, focus is on `body` and nothing is announced.~~ Fixed: focus moves to the heading, which the refusal describes. Not tried with a screen reader.
+16. **Open, rare, by reading.** A password save refused while a second link is pending shows "Verification failed" with the password's error until the second answers.
+17. **Open.** After a successful verify, focus is on `body` and nothing is announced.
 
 By reading only: a tap on the slider can fire both `touchend` and an emulated `mouseup` (820-821), so two saves.
 

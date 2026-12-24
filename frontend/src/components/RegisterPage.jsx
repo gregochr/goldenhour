@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { useAuth } from '../context/AuthContext.jsx';
 import AuthShell from './auth/AuthShell.jsx';
@@ -44,11 +44,13 @@ export default function RegisterPage({ verifyToken = null, inviteToken = null, o
     email, error, loading, inviteToken, setStep, setError, setLoading, openWaitlist: waitlist.open,
   });
   const resendState = useResendCooldown({ email, setError });
+  // True while the password save is in flight, so that a second link cannot release its button.
+  const savingRef = useRef(false);
   const { setupToken, verifiedUsername } = useVerifyLink({
-    verifyToken, setStep, setError, setLoading,
+    verifyToken, setStep, setError, setLoading, savingRef,
   });
   const passwordForm = useSetPassword({
-    setupToken, loading, setStep, setError, setLoading, completeRegistration,
+    setupToken, loading, setStep, setError, setLoading, completeRegistration, savingRef,
   });
 
   const subRegions = useRegisterSubRegions({ setStep, suppressPostcodePrompt });
