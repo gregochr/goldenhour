@@ -95,15 +95,6 @@ CLOUD CLEARING (the opportunity, mirror of [BUILDING]): a [CLEARING] label means
 
 Do not use double-quote characters within the summary text.
 
-HEADLINE FIELD (optional): you may also output a `headline` field — a single, short fragment (4-9 words) that captures the verdict at a glance. The headline becomes the card header in the UI, so it must read naturally on its own. Write in Claude's voice, not as a clinical assessment. Examples:
-  - 4-5★ "Pre-frontal fire — mid cloud catches colour"
-  - 3★ "Soft pastels overhead but the horizon's blocked"
-  - 1-2★ "Blanket overcast — no canvas, no colour"
-  - 1-2★ "Heavy rain — stay in and edit"
-  - 1-2★ "Sun blocked at the eastern horizon"
-Do not write "headline:" or include the rating in the headline text. Match the headline's tone to the rating: do not write "worth a look" for a 1-2★ result.
-Do not use double-quote characters within the headline text.
-
 CRITICAL OUTPUT FORMAT RULES:
 - Respond ONLY with a single valid JSON object.
 - Do NOT write reasoning, thinking, or commentary inside the JSON values.

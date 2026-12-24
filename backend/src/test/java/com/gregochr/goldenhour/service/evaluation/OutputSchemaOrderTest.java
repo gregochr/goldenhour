@@ -41,7 +41,7 @@ class OutputSchemaOrderTest {
         JsonNode schema = schemaOf(new PromptBuilder().buildOutputConfig());
 
         assertThat(keys(schema.path("properties"))).containsExactly(
-                "rating", "fiery_sky", "golden_hour", "summary", "headline",
+                "rating", "fiery_sky", "golden_hour", "summary",
                 "inversion_score", "inversion_potential", "mist_potential");
         assertThat(keys(schema.path("properties").path("rating")))
                 .containsExactly("type", "enum", "description");

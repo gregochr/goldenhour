@@ -149,7 +149,7 @@ public final class AskToolSchemas {
         props.put("windowIds", array(string(), "Only these window ids (from list_windows, including laterWindows). "
                 + "Default: every rated window."));
         return tool(LOOK_UP_PLACE,
-                "Looks up one place by name and returns its served rating, verdict, headline, tide fit "
+                "Looks up one place by name and returns its served rating, verdict, tide fit "
                         + "and whether PhotoCast recommends it (status), for each window, plus the forecast's own "
                         + "reason for the place asked about. Use it when the reader "
                         + "asks about a specific place, e.g. why it is rated as it is. It never makes the place "

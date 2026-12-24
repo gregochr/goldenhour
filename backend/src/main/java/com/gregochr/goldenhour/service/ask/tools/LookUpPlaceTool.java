@@ -13,7 +13,6 @@ import com.gregochr.goldenhour.service.ask.AskTools.PlaceInfo;
 import com.gregochr.goldenhour.service.ask.AskTools.PlaceStatus;
 import com.gregochr.goldenhour.service.ask.tools.PlaceSpellings.Reach;
 import com.gregochr.goldenhour.service.ask.tools.PlaceSpellings.Spelling;
-import com.gregochr.goldenhour.service.evaluation.ForecastResultHandler;
 import com.gregochr.goldenhour.util.PlaceNames;
 
 import java.util.ArrayList;
@@ -25,7 +24,6 @@ import java.util.Locale;
 import java.util.Map;
 
 import static com.gregochr.goldenhour.service.ask.AskTools.CLOSEST_TO_CAP;
-import static com.gregochr.goldenhour.service.ask.AskTools.HEADLINE_CAP;
 import static com.gregochr.goldenhour.service.ask.AskTools.MAX_DETAIL_ROWS;
 import static com.gregochr.goldenhour.service.ask.AskTools.MAX_LATER_TIDE_ROWS;
 import static com.gregochr.goldenhour.service.ask.AskTools.MAX_PLACE_MATCHES;
@@ -251,34 +249,41 @@ public final class LookUpPlaceTool {
         // The forecast's reason goes only on the rows of the one place the answer is about: the first when it is
         // exact, or when it is the only place matched (ask-place-explain plan X5).
         boolean aboutOnePlace = ordered.getFirst().getValue().exact || ordered.size() == 1;
-        // The exact match's rows first, then the others', each place's in window order; then the row cap.
-        Rows rows = collectRows(ordered, aboutOnePlace);
         // The first place's later tides, chronological, at most MAX_LATER_TIDE_ROWS; they are kept first, so the
         // rated rows are cut to leave room (ask-place-tide plan T2-9).
         List<LaterTideInfo> laterTides = aboutOnePlace ? laterTideInfos(ordered.getFirst().getValue()) : List.of();
-        int rowCap = rows.anyDetail || !laterTides.isEmpty() ? MAX_PLACE_ROWS_WITH_DETAIL : MAX_PLACE_ROWS;
-        rowCap -= laterTides.size();
-        Map<String, String> reasons = statusReasons(rows, rowCap);
-        List<PlaceInfo> places = rows.all.stream().limit(rowCap).toList();
-        String note = rowNote(ordered.size(), rows.all.size(), rowCap);
         // Deliberately nothing recorded as evidence: a looked-up place is explained, never offered as a pick.
         // A later window becomes rated when its sunrise passes and the horizon shifts, so an answer built from a
         // later tide is never stored (ask-place-tide plan T2-10).
-        return ctx.finish(LOOK_UP, new LookUpPlaceResult(places, reasons.isEmpty() ? null : reasons, note,
-                null, closestTo, null, laterTides.isEmpty() ? null : laterTides), () -> {
+        return ctx.finishFitting(LOOK_UP,
+                summaryCap -> rowsAt(ordered, closestTo, aboutOnePlace, laterTides, summaryCap), () -> {
                     if (!laterTides.isEmpty()) {
                         ctx.uncacheable = true;
                     }
                 });
     }
 
+    /** The result with summary headlines at most {@code summaryCap} long (0: none). */
+    private LookUpPlaceResult rowsAt(List<Map.Entry<Long, PlaceMatch>> ordered, String closestTo,
+            boolean aboutOnePlace, List<LaterTideInfo> laterTides, int summaryCap) {
+        // The exact match's rows first, then the others', each place's in window order; then the row cap.
+        Rows rows = collectRows(ordered, aboutOnePlace, summaryCap);
+        int rowCap = rows.anyDetail || !laterTides.isEmpty() ? MAX_PLACE_ROWS_WITH_DETAIL : MAX_PLACE_ROWS;
+        rowCap -= laterTides.size();
+        Map<String, String> reasons = statusReasons(rows, rowCap);
+        List<PlaceInfo> places = rows.all.stream().limit(rowCap).toList();
+        String note = rowNote(ordered.size(), rows.all.size(), rowCap);
+        return new LookUpPlaceResult(places, reasons.isEmpty() ? null : reasons, note, null, closestTo, null,
+                laterTides.isEmpty() ? null : laterTides);
+    }
+
     /** The rows of the first {@code MAX_PLACE_MATCHES} places; detail and the nearest tide only on the first. */
-    private Rows collectRows(List<Map.Entry<Long, PlaceMatch>> ordered, boolean aboutOnePlace) {
+    private Rows collectRows(List<Map.Entry<Long, PlaceMatch>> ordered, boolean aboutOnePlace, int summaryCap) {
         Rows rows = new Rows();
         boolean firstPlace = true;
         for (Map.Entry<Long, PlaceMatch> entry : ordered.stream().limit(MAX_PLACE_MATCHES).toList()) {
             for (PlaceRow row : entry.getValue().rows) {
-                addRow(rows, entry, row, firstPlace && aboutOnePlace);
+                addRow(rows, entry, row, firstPlace && aboutOnePlace, summaryCap);
             }
             firstPlace = false;
         }
@@ -286,7 +291,8 @@ public final class LookUpPlaceTool {
     }
 
     /** One row, with the reason and the nearest tide when it is a row of the one place the answer is about. */
-    private void addRow(Rows rows, Map.Entry<Long, PlaceMatch> entry, PlaceRow row, boolean aboutThisPlace) {
+    private void addRow(Rows rows, Map.Entry<Long, PlaceMatch> entry, PlaceRow row, boolean aboutThisPlace,
+            int summaryCap) {
         PlaceStatus status = classify(row.region(), row.slot());
         PlaceDetail detail = null;
         String nearestTide = null;
@@ -304,7 +310,8 @@ public final class LookUpPlaceTool {
             nearestTide = cap(row.slot().nearestTide(), NEAREST_TIDE_CAP);
             rows.anyDetail = true;
         }
-        rows.all.add(placeInfo(entry.getKey(), row, status, entry.getValue().matchedAlias, detail, nearestTide));
+        rows.all.add(placeInfo(entry.getKey(), row, status, entry.getValue().matchedAlias, detail, nearestTide,
+                summaryCap));
         rows.statuses.add(status);
         rows.regions.add(row.region());
     }
@@ -460,15 +467,12 @@ public final class LookUpPlaceTool {
      * keeps its summary only, because its potentials and sky score read the opposite way round.
      */
     private static PlaceDetail detail(AskSnapshot.Slot s, PlaceStatus status) {
-        if (status == PlaceStatus.UNRATED || status == PlaceStatus.NEIGHBOUR_OUTLIER
-                || ForecastResultHandler.SKY_NOT_FORECAST_SUMMARY.equals(s.summary())) {
+        if (status == PlaceStatus.UNRATED || status == PlaceStatus.NEIGHBOUR_OUTLIER) {
             return null;
         }
-        // Quotes become apostrophes and backslashes go, so JSON escaping cannot grow the text past its cap.
-        String summary = s.summary() == null ? null
-                : cap(s.summary().replace('"', '\'').replace("\\", ""), SUMMARY_CAP);
+        String summary = AskToolContext.quoteSafeSummary(s.summary(), SUMMARY_CAP);
         // The scores explain nothing without the reason they came with, and a row of them costs row budget.
-        if (summary == null || summary.isBlank()) {
+        if (summary == null) {
             return null;
         }
         if (status == PlaceStatus.CANOPY) {
@@ -478,12 +482,15 @@ public final class LookUpPlaceTool {
     }
 
     private PlaceInfo placeInfo(long locationId, PlaceRow row, PlaceStatus status, String matchedAlias,
-            PlaceDetail detail, String nearestTide) {
+            PlaceDetail detail, String nearestTide, int summaryCap) {
         AskSnapshot.Slot s = row.slot();
         Integer rating = status == PlaceStatus.UNRATED ? null : s.rating();
         return new PlaceInfo(locationId, s.name(), row.region().name(), row.window().id(),
                 ctx.dayWord(row.window().date()), row.window().targetType().name().toLowerCase(Locale.ROOT),
-                rating, s.verdict() == null ? null : s.verdict().name(), cap(s.headline(), HEADLINE_CAP),
+                rating, s.verdict() == null ? null : s.verdict().name(),
+                // A row carrying detail already has the summary; an unrated or outlier row never gets it.
+                AskToolContext.spotHeadline(s, detail == null && status != PlaceStatus.UNRATED
+                        && status != PlaceStatus.NEIGHBOUR_OUTLIER && !s.neighbourOutlier() ? summaryCap : 0),
                 s.tideState(), s.coastal() ? s.tideAligned() : null, s.tideFitPhrase(), status.name(),
                 matchedAlias, detail, nearestTide);
     }

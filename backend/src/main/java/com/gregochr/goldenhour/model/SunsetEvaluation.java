@@ -19,8 +19,8 @@ package com.gregochr.goldenhour.model;
  * @param summary             Claude's plain English explanation
  * @param inversionScore      cloud inversion score (0-10), or null if not applicable
  * @param inversionPotential  inversion classification (NONE, MODERATE, STRONG), or null
- * @param headline            4-9 word Claude-authored card header (Gate 2 redesign), or null
- *                            when Claude omitted the field (legacy responses)
+ * @param headline            short Claude-authored headline, or null. Sky ratings no longer ask for one, so only
+ *                            bluebell and woodland replies and historical sky results carry it
  * @param mistPotential       Claude's own reading of valley mist at a {@code mist_prone} site
  *                            (a {@link MistPotential} name), or null when absent or unrecognised
  *                            (valley-mist-plan M2)

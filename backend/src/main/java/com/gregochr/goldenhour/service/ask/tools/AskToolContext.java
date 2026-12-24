@@ -15,6 +15,7 @@ import com.gregochr.goldenhour.service.ask.AskTools.SpotInfo;
 import com.gregochr.goldenhour.service.ask.AskTools.ToolCall;
 import com.gregochr.goldenhour.service.ask.AskTools.WarningsInfo;
 import com.gregochr.goldenhour.service.ask.AskUserContext;
+import com.gregochr.goldenhour.service.evaluation.ForecastResultHandler;
 import com.gregochr.goldenhour.util.DayLabels;
 import com.gregochr.goldenhour.util.GeoUtils;
 
@@ -30,11 +31,14 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.IntFunction;
 import java.util.stream.Collectors;
 
 import static com.gregochr.goldenhour.service.ask.AskTools.HEADLINE_CAP;
 import static com.gregochr.goldenhour.service.ask.AskTools.KNOWN_AREAS_CAP;
 import static com.gregochr.goldenhour.service.ask.AskTools.RESULT_CHAR_CAP;
+import static com.gregochr.goldenhour.service.ask.AskTools.SHORT_SUMMARY_HEADLINE_CAP;
+import static com.gregochr.goldenhour.service.ask.AskTools.SUMMARY_HEADLINE_CAP;
 import static com.gregochr.goldenhour.service.ask.tools.AskPickOrder.pickKind;
 import static com.gregochr.goldenhour.service.ask.tools.PlaceMatching.matchArea;
 import static com.gregochr.goldenhour.service.ask.tools.PlaceMatching.placeWords;
@@ -48,6 +52,9 @@ import static com.gregochr.goldenhour.service.ask.tools.PlaceMatching.placeWords
  * <p>Not thread-safe; a conversation is single-threaded.
  */
 public final class AskToolContext {
+
+    /** The summary-headline caps a result is tried at, longest first; 0 leaves the summaries out. */
+    private static final int[] FALLBACK_CAPS = {SUMMARY_HEADLINE_CAP, SHORT_SUMMARY_HEADLINE_CAP, 0};
 
     private static final String LIMIT_REACHED =
             "Tool output limit reached for this conversation. Answer now with what you have.";
@@ -203,7 +210,7 @@ public final class AskToolContext {
      * @return the rendered spot
      */
     public SpotInfo spotInfo(AskSnapshot.Candidate c, Integer minutes) {
-        return spotInfo(c, minutes, false);
+        return spotInfo(c, minutes, false, SUMMARY_HEADLINE_CAP);
     }
 
     /**
@@ -214,18 +221,52 @@ public final class AskToolContext {
      * @param c       the slot
      * @param minutes the asker's drive minutes to it, or null
      * @param marks   true to carry {@code favourite} and {@code favouriteArea}
+     * @param summaryCap the longest summary standing in for a missing headline; 0 for none
      * @return the rendered spot
      */
-    SpotInfo spotInfo(AskSnapshot.Candidate c, Integer minutes, boolean marks) {
+    SpotInfo spotInfo(AskSnapshot.Candidate c, Integer minutes, boolean marks, int summaryCap) {
         AskSnapshot.Slot s = c.slot();
         Optional<BriefingWindow.PickKind> kind = pickKind(c);
         return new SpotInfo(s.locationId(), s.name(), c.region().name(), c.window().id(),
                 s.rating(), s.verdict() == null ? null : s.verdict().name(), s.tideState(),
                 s.coastal() ? s.tideAligned() : null, s.tideFitPhrase(),
-                cap(s.headline(), HEADLINE_CAP), kind.map(Enum::name).orElse(null), minutes,
+                spotHeadline(s, s.neighbourOutlier() ? 0 : summaryCap), kind.map(Enum::name).orElse(null), minutes,
                 user.hasUser() ? s.fierySky() : null, user.hasUser() ? s.goldenHour() : null,
                 marks && user.isFavourite(s.locationId()) ? Boolean.TRUE : null,
                 marks ? user.favouriteAreaOf(s.locationId()) : null);
+    }
+
+    /**
+     * The {@code headline} a spot is returned with: the served one, else the summary where the caller allows it to
+     * stand in (model-registry plan Phase 5: sky ratings no longer carry a headline).
+     *
+     * @param s          the slot
+     * @param summaryCap the longest summary that may stand in; 0 when none may (the row is unrated, a neighbour
+     *                   outlier, or already carries the summary, or the result would not fit with one)
+     * @return the headline, or null
+     */
+    static String spotHeadline(AskSnapshot.Slot s, int summaryCap) {
+        if (s.headline() != null && !s.headline().isBlank()) {
+            return cap(s.headline(), HEADLINE_CAP);
+        }
+        return summaryCap > 0 ? quoteSafeSummary(s.summary(), summaryCap) : null;
+    }
+
+    /**
+     * The served summary as a tool result carries it: quotes become apostrophes and backslashes go, so JSON
+     * escaping cannot grow the text past its cap.
+     *
+     * @param summary the served summary, or null
+     * @param max     the most characters to keep
+     * @return the cleaned text, or null when there is none, it is blank, or it is the "not forecast" placeholder
+     *         (which names Claude)
+     */
+    static String quoteSafeSummary(String summary, int max) {
+        if (summary == null || ForecastResultHandler.SKY_NOT_FORECAST_SUMMARY.equals(summary)) {
+            return null;
+        }
+        String cleaned = cap(summary.replace('"', '\'').replace("\\", ""), max);
+        return cleaned.isBlank() ? null : cleaned;
     }
 
     /** {@code Today}, {@code Tomorrow} or the weekday: the shared relative day, capitalised for a tool result. */
@@ -343,24 +384,41 @@ public final class AskToolContext {
      * call and runs {@code accepted}. A result the cap refuses records nothing as returned.
      */
     <T> AskToolResult<T> finish(String tool, T payload, Runnable accepted) {
-        String json;
-        try {
-            json = mapper.writeValueAsString(payload);
-        } catch (JsonProcessingException e) {
-            return fail(tool, "The result could not be produced.");
-        }
+        return finishFitting(tool, summaryCap -> payload, accepted);
+    }
+
+    /**
+     * As {@link #finish}, for a payload whose summary headlines can be shortened: it is built at each of
+     * {@link #FALLBACK_CAPS} in turn and the first that fits what is left of the conversation's cap is returned, so
+     * a summary standing in for a headline is never why a result is refused. Served headlines are never shortened.
+     * {@code accepted} runs once, for the payload returned.
+     *
+     * @param payloadAt the payload with summary headlines at most this long (0: none)
+     */
+    <T> AskToolResult<T> finishFitting(String tool, IntFunction<T> payloadAt, Runnable accepted) {
         // The warnings ride the FIRST result the model gets, whichever tool it is, so a question about one place
         // (which may never call list_windows) still sees them. A result the cap refuses delivers nothing.
         WarningsInfo warnings = warningsDelivered ? null : warningFacts();
-        String withWarnings = warnings == null ? null : withWarnings(json, warnings);
-        if (withWarnings == null) {
-            warnings = null;
-        } else {
-            json = withWarnings;
+        for (int summaryCap : FALLBACK_CAPS) {
+            T payload = payloadAt.apply(summaryCap);
+            String json;
+            try {
+                json = mapper.writeValueAsString(payload);
+            } catch (JsonProcessingException e) {
+                return fail(tool, "The result could not be produced.");
+            }
+            String withWarnings = warnings == null ? null : withWarnings(json, warnings);
+            String sent = withWarnings == null ? json : withWarnings;
+            if (charsUsed + sent.length() <= RESULT_CHAR_CAP) {
+                return deliver(tool, payload, sent, withWarnings == null ? null : warnings, accepted);
+            }
         }
-        if (charsUsed + json.length() > RESULT_CHAR_CAP) {
-            return fail(tool, LIMIT_REACHED);
-        }
+        return fail(tool, LIMIT_REACHED);
+    }
+
+    /** Records a result that fits, with the warnings it carries (null for none). */
+    private <T> AskToolResult<T> deliver(String tool, T payload, String json, WarningsInfo warnings,
+            Runnable accepted) {
         charsUsed += json.length();
         trace.add(new ToolCall(tool, false, json.length()));
         accepted.run();
