@@ -3,14 +3,17 @@ import {
   describe, it, expect, vi, afterEach,
 } from 'vitest';
 import {
-  cleanup, fireEvent, render, screen,
+  act, cleanup, fireEvent, render, screen,
 } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 /** `ShellAskDocks` (shell-app-split-plan.md W10): the docked column, Ask's or the guide's. */
 const dockChild = vi.hoisted(() => ({ props: null, guide: null, mode: 'draw' }));
 vi.mock('../components/shell/shellChunks.js', () => ({
   AskDock: (props) => {
     if (dockChild.mode === 'wait') throw new Promise(() => {});
+    if (dockChild.mode === 'late' && dockChild.gate) throw dockChild.gate;
     if (dockChild.mode === 'fail') throw new Error('chunk');
     dockChild.props = props;
     return <div data-testid="a-dock" />;
@@ -31,7 +34,7 @@ const screenFocusNode = vi.fn();
 
 function draw(over = {}, mode = 'draw') {
   Object.assign(dockChild, { props: null, guide: null, mode });
-  render(
+  const column = (next) => (
     <ShellAskDocks
       askDockShown
       guideDockShown={false}
@@ -44,8 +47,11 @@ function draw(over = {}, mode = 'draw') {
       dockQuiet={false}
       askContent={askContent}
       {...over}
-    />,
+      {...next}
+    />
   );
+  const view = render(column());
+  return (next) => view.rerender(column(next));
 }
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -82,6 +88,25 @@ describe('ShellAskDocks', () => {
     expect(hold).toHaveAttribute('data-sticky', '');
   });
 
+  it('tells the dock that replaces the fallback the column is already open, and only that opening', async () => {
+    let arrive;
+    dockChild.gate = new Promise((done) => { arrive = done; });
+    const redraw = draw({}, 'late');
+    expect(screen.getByTestId('ask-dock-fallback')).toBeInTheDocument();
+    await act(async () => { dockChild.gate = null; arrive(); });
+    expect(await screen.findByTestId('a-dock')).toBeInTheDocument();
+    expect(dockChild.props.held).toBe(true);
+
+    redraw({ askDockShown: false });
+    redraw({ askDockShown: true });
+    expect(dockChild.props.held).toBe(false);
+  });
+
+  it('does not tell a dock drawn with no fallback that the column is open', () => {
+    draw();
+    expect(dockChild.props.held).toBe(false);
+  });
+
   it('says so in the column when the chunk fails, and closes from there', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     draw({}, 'fail');
@@ -94,5 +119,13 @@ describe('ShellAskDocks', () => {
     draw({ askDockShown: false, guideDockShown: true, askDialogOpen });
     expect(screen.getByTestId('a-guide')).toBeInTheDocument();
     expect(dockChild.guide).toEqual({ band: 'wide', sticky: true, inert: askDialogOpen });
+  });
+});
+
+describe('the dock that replaces its fallback', () => {
+  const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+
+  it('has no width-in of its own', () => {
+    expect(css).toMatch(/\.wf-ask-dock\[data-held\]\s*\{\s*animation:\s*none;\s*\}/);
   });
 });

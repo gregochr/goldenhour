@@ -172,7 +172,8 @@ for (const role of ['admin', 'pro', 'lite']) {
       // Lite has no Ask dock: its Ask field opens the upsell.
       if (role !== 'lite') {
         await page.getByTestId('ask-field').click();
-        await expect(page.locator('.wf-ask-dock')).toBeVisible();
+        // The dock itself, not its stand-in (which also draws `.wf-ask-dock`): a swap mid-measurement would race.
+        await expect(page.getByTestId('ask-dock')).toBeVisible();
         await expectNoOverlap(page, 'Ask', role);
         if (strip === 'away') await expectAwayBoundary(page, 'Ask', role);
       }
@@ -214,6 +215,7 @@ for (const { status, threshold, dock } of [
     const word = pill.locator('.wf-mast-pill-word').first();
     if (dock === 'Ask') {
       await page.getByTestId('ask-field').click();
+      await expect(page.getByTestId('ask-dock')).toBeVisible();
     } else {
       await openMenu(page);
       await page.getByTestId('masthead-menu').getByRole('button', { name: /guide/i }).first().click();
