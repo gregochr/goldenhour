@@ -6,7 +6,7 @@
  * a hidden tab; or the Map moves to a later day while the app stays on the old one.
  */
 import {
-  describe, it, expect, vi,
+  describe, it, expect, vi, afterEach,
 } from 'vitest';
 import { act, fireEvent, screen } from '@testing-library/react';
 import './mapViewMocks.jsx';
@@ -97,6 +97,8 @@ describe('the rows that drop as their windows end', () => {
 });
 
 describe('the selected High-water row ending', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
   it('is noticed within one slice of the machine waking, not after the whole wait', async () => {
     fakeClock();
     await openOnTomorrow();
@@ -123,6 +125,19 @@ describe('the selected High-water row ending', () => {
     expect(screen.getByTestId('wf-win-pill')).not.toHaveTextContent('High water');
   });
 
+  it('waits for the tab to be shown: hiding it past the row\'s end changes nothing', async () => {
+    fakeClock();
+    await openOnTomorrow();
+    await choose(idOf(TOMORROW));
+    await advance(ONE_SLICE);
+    sleepUntil(`${TOMORROW}T13:00:30Z`);
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent('High water');
+  });
+
   it('tells the app the new day when the app wakes after that day\'s sunset', async () => {
     fakeClock();
     const locs = locations().map((loc) => ({
@@ -142,5 +157,85 @@ describe('the selected High-water row ending', () => {
     await advance(ONE_SLICE);
 
     expect(onSelectDate).toHaveBeenCalledWith(LATER, { isNight: false });
+  });
+});
+
+/**
+ * The High-water deadline timer on its own (step M9). The pastness timer covers the same instant 50 ms later, so the
+ * tests above stay green without this one: these two are inside what only it does.
+ */
+describe('the selected High-water row\'s own deadline timer', () => {
+  it('moves off the row at the instant it ends, ahead of the pastness tick', async () => {
+    fakeClock();
+    await openOnTomorrow();
+    await choose(idOf(TOMORROW));
+
+    await advance(new Date(`${TOMORROW}T13:00:00Z`).getTime() - Date.now());
+
+    expect(screen.getByTestId('wf-win-pill')).not.toHaveTextContent('High water');
+  });
+
+  it('moves off a row that had already ended when it was picked, without waiting out a slice', async () => {
+    fakeClock();
+    await openOnTomorrow();
+    sleepUntil(`${TOMORROW}T13:00:30Z`);
+
+    await choose(idOf(TOMORROW));
+    await advance(1);
+
+    expect(screen.getByTestId('wf-win-pill')).not.toHaveTextContent('High water');
+  });
+});
+
+/** What each timer leaves behind, and what each one re-arms on: all invisible on screen until it goes wrong. */
+describe('the clock timers\' housekeeping', () => {
+  const showTab = () => act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+  const pill = () => screen.getByTestId('wf-win-pill');
+
+  it('leaves the High-water deadline behind with its row: no timer then, and none when the tab is shown', async () => {
+    fakeClock();
+    await openOnTomorrow();
+    // Past the opening's one-off timers: what waits now is the pastness tick alone.
+    await advance(ONE_SLICE);
+    const before = vi.getTimerCount();
+    await choose(idOf(TOMORROW));
+    await advance(ONE_SLICE);
+    expect(vi.getTimerCount()).toBe(before + 1);
+    openWeek();
+
+    await choose(`solar:${TOMORROW}:SUNRISE`);
+    await advance(ONE_SLICE);
+    const left = vi.getTimerCount();
+    await showTab();
+
+    expect(left).toBe(before);
+    expect(vi.getTimerCount()).toBe(before);
+  });
+
+  it('leaves no timer and no listener behind when the map goes', async () => {
+    fakeClock();
+    const { view } = await openOnTomorrow();
+    await choose(idOf(TOMORROW));
+
+    view.unmount();
+    const left = vi.getTimerCount();
+    await showTab();
+
+    expect(left).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('keeps the deadline in slices: a machine that sleeps is noticed by it within one, ahead of the pastness tick', async () => {
+    fakeClock();
+    await openOnTomorrow();
+    // The row is picked late in one pastness slice, so its own slices fall due first from then on.
+    await advance(29 * 1000);
+    await choose(idOf(TOMORROW));
+    await advance(2 * 1000);
+    sleepUntil(`${TOMORROW}T13:00:00.000Z`);
+
+    await advance(28 * 1000);
+
+    expect(pill()).not.toHaveTextContent('High water');
   });
 });

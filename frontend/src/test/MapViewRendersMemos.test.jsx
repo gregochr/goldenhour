@@ -395,6 +395,17 @@ describe('P4e: the event memos hit, and time is an input', () => {
       expect(sunriseRow()?.past).toBe(true);
     });
 
+    it('a lent tide\'s own instant is a boundary: the list is rebuilt when it passes', async () => {
+      useClock(`${TODAY}T08:30:00Z`);
+      const heat = { ...heatProp(), tideByWindow: new Map([[`${TODAY}:SUNRISE`, { eventTime: PAST[0].earliestEventTime }]]) };
+      await renderMap({ heat, forecastDates: DATES });
+      const before = latest(counters.events);
+
+      await act(async () => { vi.advanceTimersByTime(Date.parse(BOUNDARY) - Date.now() + 100); });
+
+      expect(Object.is(latest(counters.events), before)).toBe(false);
+    });
+
     it('renders between boundaries keep Object.is however much time passes', async () => {
       useClock(`${TODAY}T08:30:00Z`);
       await renderMap(propsNoSunrise());

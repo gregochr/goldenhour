@@ -9,7 +9,7 @@ import {
 } from '../hooks/useMapNight.js';
 import { auroraUpsellLabel } from './shared/ProUpsell.jsx';
 import { fetchTravelDayRanges } from '../api/travelDayApi.js';
-import { computeAutoSelection, formatEventTimeUk, parseUtcInstant } from '../utils/conversions.js';
+import { computeAutoSelection, formatEventTimeUk } from '../utils/conversions.js';
 import { fitBoundsKey } from '../utils/fitBoundsKey.js';
 import { buildBriefingScoreIndex, lookupBriefingScore } from '../utils/briefingScoreIndex.js';
 import { lookupForWindow } from '../utils/locationSheet.js';
@@ -17,7 +17,7 @@ import { resolveStandDown } from '../utils/standDown.js';
 import {
   isStillCurrent, ukDateStr,
 } from '../utils/mapDates.js';
-import { appNow, getRewindTo } from '../utils/rewind.js';
+import { appNow } from '../utils/rewind.js';
 import {
   isWildlifeOnly,
 } from '../utils/locationTypes.js';
@@ -58,7 +58,7 @@ import { LAND_CLIP_MAX_ZOOM } from '../utils/heatHandover.js';
 import {
   buildMapEvents, findEvIndex, isForwardableRow, isPastSolarWindow, solarHorizonDates,
   solarRowPredicate, anySolarRow, isNightKind, isHighWaterRow, nightLabel,
-  EVENT_KIND, HIGH_WATER, nextClockBoundary,
+  EVENT_KIND, HIGH_WATER,
 } from '../utils/mapEvents.js';
 import { olderDayLabels } from '../utils/mapOlderDayLabels.js';
 import { buildEvVerdicts, regionNamesOf } from '../utils/mapVerdict.js';
@@ -76,7 +76,7 @@ import { landingRows, betterNextWindow } from '../utils/mapLanding.js';
 import {
   isCoastalTidalLocation, placePanelNarrow,
 } from '../utils/mapCallout.js';
-import { isEventTimePast, AFTERGLOW_MS } from '../utils/briefingDisplay.js';
+import { isEventTimePast } from '../utils/briefingDisplay.js';
 import {
   stripModel, siblingEventTime, coastalInView, tideViewSignature,
 } from '../utils/mapTideFit.js';
@@ -107,7 +107,7 @@ import { isDarkSkyLocation } from '../utils/locationPredicates.js';
 import {
   NO_STOOD_PLACES, EMPTY_DATES, NO_BIG_SEAS,
   NO_HOT_TOPICS, NO_TOPIC_TYPES, NO_TOPIC_CHIPS, TIDE_TOPIC_TYPES, NO_LOCKED_TOPIC_TYPES,
-  TOPIC_ANNOUNCE_MS, HW_DEADLINE_SLICE_MS, PAST_TICK_EPSILON_MS, NO_ASK_PICKS, NO_PAST_WINDOWS,
+  TOPIC_ANNOUNCE_MS, NO_ASK_PICKS, NO_PAST_WINDOWS,
 } from '../utils/mapViewConstants.js';
 import {
   returnTideButtonFocus, toolbarRoomStyle, getNextEventType, keepsSelectionOverAsk,
@@ -121,6 +121,7 @@ import { buildMapList } from '../utils/mapList.js';
 import { useMapField } from '../hooks/useMapField.js';
 import { useMapHeader } from '../hooks/useMapHeader.js';
 import { useMapViewDoors } from '../hooks/useMapViewDoors.js';
+import { useMapClockTicks, usePastnessTimer, useHighWaterDeadline } from '../hooks/useMapClockTicks.js';
 import { buildRegionsJumpProps, buildFiltersPopoverProps, buildWindowControlProps } from '../utils/mapBarProps.js';
 import { mapViewPropTypes } from './MapView.propTypes.js';
 
@@ -797,11 +798,10 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     if (pools != null && drawn != null && drawn === tideViewSignature(b, pools.gatePool, pools.stripPool)) return;
     setTideBoundsVersion((v) => v + 1);
   }, []);
-  // The High-water deadline timer's render key (further down) so `servedMapEvents` rebuilds when that
-  // row's window ends; declared here because the memo that reads it sits above the timer.
-  const [hwExpiryTick, setHwExpiryTick] = useState(0);
-  // The pastness tick (see `servedMapEvents`): bumped when the app clock crosses a boundary the event list reads.
-  const [pastTick, setPastTick] = useState(0);
+  // The two render keys the clock bumps (`hooks/useMapClockTicks.js`); declared here because `servedMapEvents`
+  // reads them and sits above both timers.
+  const clockTicks = useMapClockTicks();
+  const { hwExpiryTick, pastTick } = clockTicks;
   // The aurora alert, the viewline and the night answers: `hooks/useMapNight.js`.
   const night = useMapNight({ role, eventType, nightDate });
   const {
@@ -1939,46 +1939,11 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * of it can hit. ⚠️ <b>Time is an input.</b> {@code buildMapEvents} reads the app clock
    * ({@code now = appNow()}, and {@code isEventTimePast} per row), so two ticks stand in for it:
    * {@code hwExpiryTick}, which the High-water deadline timer bumps when that row's window ends, and
-   * {@code pastTick}, bumped by the effect below at the next instant the builder's answer can change
+   * {@code pastTick}, bumped by {@code usePastnessTimer} below at the next instant the builder's answer can change
    * ({@code mapEvents.nextClockBoundary}: an afterglow expiry, a Big seas window end, UK midnight).
    * Between boundaries the memos hold, however many renders happen.
    */
-  const heatTideByWindow = heat?.tideByWindow;
-  useEffect(() => {
-    // Rewind freezes the clock (and a change of it remounts the tree), so no boundary can pass.
-    if (getRewindTo() != null) return undefined;
-    const at = nextClockBoundary({
-      tideByWindow: heatTideByWindow, pastSolarWindows, bigSeas, nowMs: appNow().getTime(),
-      afterglowMs: AFTERGLOW_MS,
-    });
-    if (at == null) return undefined;
-    // ⚠️ A WALL-CLOCK deadline, so never one long `setTimeout` (a hidden tab throttles and a sleeping machine
-    // suspends timers): it wakes in short slices, re-reads the clock each time, and bumps `pastTick` only
-    // once the boundary has really passed, so the memos still hold between boundaries. It also re-checks at
-    // once when the tab becomes visible. Same shape as the High-water deadline timer below.
-    const due = at + PAST_TICK_EPSILON_MS;
-    let timer = null;
-    const check = () => {
-      timer = null;
-      const remaining = due - appNow().getTime();
-      if (remaining <= 0) {
-        setPastTick((n) => n + 1);
-        return;
-      }
-      timer = setTimeout(check, Math.min(remaining, HW_DEADLINE_SLICE_MS));
-    };
-    const onVisible = () => {
-      if (document.visibilityState !== 'visible') return;
-      if (timer != null) clearTimeout(timer);
-      check();
-    };
-    timer = setTimeout(check, Math.min(Math.max(due - appNow().getTime(), 0), HW_DEADLINE_SLICE_MS));
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      if (timer != null) clearTimeout(timer);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-  }, [heatTideByWindow, pastSolarWindows, bigSeas, pastTick]);
+  usePastnessTimer({ clockTicks, tideByWindow: heat?.tideByWindow, pastSolarWindows, bigSeas });
   const { nightOnScreen, eventAuroraDates } = useMapNightOnScreen({
     night, isAstroMode, isAuroraMode, eventType, nightDate, liveNightOffered,
   });
@@ -3354,37 +3319,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hwRowVanished, paneVisible]);
   /* eslint-enable react-hooks/set-state-in-effect */
-  // The deadline timer for a selected High-water row: armed at the row's `windowEnd`, measured against
-  // `appNow()` (so a Rewind is honoured), and bumping a render key so `buildMapEvents` runs again and the
-  // vanished-row effect above can fire. ⚠️ A WALL-CLOCK deadline, so never one long `setTimeout`: a hidden
-  // tab throttles and can suspend timers, so it wakes in short slices, re-checks the clock each time, and
-  // re-checks at once when the tab becomes visible. The timer is armed from the effect, never after an
-  // await, so cleanup always sees it.
-  const hwDeadlineMs = onHighWaterRow ? (parseUtcInstant(activeMapEvent.windowEnd)?.getTime() ?? null) : null;
-  useEffect(() => {
-    if (hwDeadlineMs == null) return undefined;
-    let timer = null;
-    const check = () => {
-      timer = null;
-      const remaining = hwDeadlineMs - appNow().getTime();
-      if (remaining <= 0) {
-        setHwExpiryTick((n) => n + 1);
-        return;
-      }
-      timer = setTimeout(check, Math.min(remaining, HW_DEADLINE_SLICE_MS));
-    };
-    const onVisible = () => {
-      if (document.visibilityState !== 'visible') return;
-      if (timer != null) clearTimeout(timer);
-      check();
-    };
-    timer = setTimeout(check, 0);
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      if (timer != null) clearTimeout(timer);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-  }, [hwDeadlineMs]);
+  useHighWaterDeadline({ clockTicks, onHighWaterRow, activeMapEvent });
   useEffect(() => {
     if (!topicAnnounce) return undefined;
     const timer = setTimeout(() => setTopicAnnounce(''), TOPIC_ANNOUNCE_MS);
