@@ -20,7 +20,8 @@ afterEach(cleanup);
 function renderDock(initial = {}) {
   commits = [];
   const start = {
-    askDockEntry: 'dock-field', askDocked: true, operationsShown: false, guide: NO_GUIDE, askSurface: 'wide', ...initial,
+    askDockEntry: 'dock-field', askDocked: true, operationsShown: false, guide: NO_GUIDE, askSurface: 'wide',
+    mapOpen: false, shellRef: { current: null }, ...initial,
   };
   const hook = renderHook((props) => {
     const dock = useAskDock(props);

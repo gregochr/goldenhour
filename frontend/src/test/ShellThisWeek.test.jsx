@@ -2,6 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import ShellThisWeek from '../components/shell/ShellThisWeek.jsx';
+import { formatRelativeAge } from '../utils/relativeTime.js';
 
 const seen = vi.hoisted(() => ({}));
 vi.mock('../components/shell/ThisWeekBar.jsx', () => ({ default: (props) => { seen.bar = props; return null; } }));
@@ -15,7 +16,7 @@ const fn = () => vi.fn();
 
 async function mount(over = {}) {
   const props = {
-    setWeekNode: fn(), isMobile: false, age: '2h', weekBest: { date: '2026-10-05', eventType: 'SUNSET' },
+    setWeekNode: fn(), isMobile: false, generatedAt: '2026-10-05T12:00:00', weekBest: { date: '2026-10-05', eventType: 'SUNSET' },
     openWeekBest: fn(), furtherAheadJumpLabel: 'Further ahead', openFurtherAhead: fn(), watchingCount: 2,
     comingUpBadge: { band: 'RARE' }, safety: { note: 'High water' }, heatStripCards: [{ key: 'k' }],
     heatPointSets: new Map([['p', 1]]), heatUnratedSets: new Map([['u', 1]]), heatStoodSets: new Map([['s', 1]]),
@@ -38,7 +39,7 @@ describe('ShellThisWeek', () => {
     const props = await mount();
 
     expect(seen.bar).toStrictEqual({
-      isMobile: false, age: '2h', weekBest: props.weekBest, openWeekBest: props.openWeekBest,
+      isMobile: false, age: formatRelativeAge('2026-10-05T12:00:00'), weekBest: props.weekBest, openWeekBest: props.openWeekBest,
       furtherAheadJumpLabel: 'Further ahead', openFurtherAhead: props.openFurtherAhead, watchingCount: 2,
       comingUpBadge: props.comingUpBadge,
     });
@@ -58,7 +59,7 @@ describe('ShellThisWeek', () => {
       renderedEntryIds: props.comingUpEntryIds, openableKeys: props.planWindowKeys,
       forecastDates: props.forecastDates, onLaneEntryIds: props.setGraduatedIds, quietOpen: props.openQuietDays,
       onQuietToggle: props.toggleQuietDay, onShowOnMap: props.showOnMap, onOpenLaneOnMap: props.openWindowOnMap,
-      onOpenWatched: props.openYourPlace, highlightKeys: props.askHighlight, todayStr: props.todayStr, runAge: '2h',
+      onOpenWatched: props.openYourPlace, highlightKeys: props.askHighlight, todayStr: props.todayStr, runAge: seen.bar.age,
       light: props.light, onOpenWindow: props.openWindowOnMap, origin: props.origin, homeCoords: props.homeCoords,
       picksLocked: true, onSearchRegion: expect.any(Function),
     });
