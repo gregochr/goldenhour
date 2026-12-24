@@ -80,8 +80,8 @@ export default function useShellLayerState() {
    * <p>⚠️ <b>Search is on the list since 2026-09-16, and was missing from it before.</b> A keyboard reader could Tab
    * out of the search box (it is not a trap) and arrow to another tab with search still open.
    *
-   * <p>⚠️ <b>This runs DURING RENDER as well as in handlers and effects</b>: the settings edge below calls it. So the
-   * body must stay this component's own setters and nothing else. A focus move, a ref write, a parent callback or a
+   * <p>⚠️ <b>This runs DURING RENDER as well as in handlers and effects</b>: `useShellCloseEdges` calls it on the settings
+   * and Operations edges. So the body must stay the shell's own state setters and nothing else. A focus move, a ref write, a parent callback or a
    * request added here would run inside the shell's render on every opening of settings — and only the ref write is
    * something lint catches.
    */

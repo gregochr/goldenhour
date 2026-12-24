@@ -172,7 +172,7 @@ The browser or phone Back button closes the top dialog, where Escape closes it t
 - **never registered:** menus and popovers, the docked Ask panel and guide, the Map callout / peek sheet / drilldown panels,
   and Operations `#manage/...` panels or their in-panel confirm steps: those already push hash entries, so Back would answer twice (the Operations view itself, `OperationsScreen`, is not a layer either).
 
-**PR 2b wires the Plan-shell dialogs, all `close`, all registered by `WindowFirstShell` with `useBackLayer` from its DERIVED
+**PR 2b wires the Plan-shell dialogs, all `close`, all registered by `hooks/useShellBackLayers.js` (which `WindowFirstShell` calls) with `useBackLayer` from the shell's DERIVED
 open state and outside every `Suspense`, never from the lazy dialog's mount** (so a cold chunk neither delays the entry nor
 turns a swap into a pop and a push):
 
@@ -188,8 +188,9 @@ turns a swap into a pop and a push):
 - **Where the state lives.** `sheetKey`, `sheetScope` and `openSheetLayer` are `hooks/useSheetLayers.js`
   (state only). The three dialogs' JSX
   (with each lazy one's `Suspense` and stand-in) is `components/shell/{ShellSpotList,ShellFind,ShellAreaSheet}.jsx`;
-  their mount conditions stay in the shell. The `useBackLayer` calls, the
-  area sheet and `closeShellLayers` stay in the shell.
+  their mount conditions stay in the shell. The four `useBackLayer` calls are
+  `hooks/useShellBackLayers.js`; the area sheet's state and `closeShellLayers` are `hooks/useShellLayerState.js`, and
+  `hooks/useShellCloseEdges.js` runs it on the settings and Operations edges.
 - **A swap is the same depth.** `openSheetLayer` replaces the sheet layer in one commit (a place to another place), so the registration stays and the engine makes no `go` and no push. A card that leaves `windowCards` on a data refresh simply unregisters (the engine traverses; `go` needs no
   activation), and a card that returns registers entry-less, which is today's behaviour.
 - **`closeShellLayers` with two layers makes one `go(-2)`**: every route off the screen closes its dialogs, and the engine coalesces.
