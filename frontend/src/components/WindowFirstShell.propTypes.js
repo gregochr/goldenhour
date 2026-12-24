@@ -19,7 +19,7 @@ export const shellPropTypes = {
   /**
    * Whether `App`'s settings dialog is open. The shell does not render that dialog, so this is the
    * only way it can hear one has opened by a route that bypasses its own controls — the Map tab's
-   * ⌂ — and take its own dialogs down in the same commit. See the `settingsWasOpen` edge.
+   * ⌂ — and take its own dialogs down in the same commit. See `useShellCloseEdges`.
    */
   settingsOpen: PropTypes.bool,
   onSignOut: PropTypes.func.isRequired,
