@@ -16,7 +16,7 @@ function draw(over = {}) {
   };
   const input = {
     searchSeed: null, findOffered: true, stackedOverLayer: false, guideModal: false, shellRef: { current: root },
-    mapOpen: false, sheetKey: null, areaSheet: null, ...spies, ...over,
+    mapOpen: false, sheetCard: null, areaSheet: null, ...spies, ...over,
   };
   const view = renderHook((props) => useFindKeys(props), { initialProps: input });
   const button = (testId) => root.querySelector(`[data-testid="${testId}"]`);
@@ -152,7 +152,7 @@ describe('useFindKeys — the map pane and focus', () => {
 
   it.each([
     
-    ['the spot list', { sheetKey: 'k' }],
+    ['the spot list', { sheetCard: { key: 'k' } }],
     ['an area sheet', { areaSheet: { id: 2 } }],
   ])('leaves focus alone when a pick left %s standing', (_what, standing) => {
     const hook = draw({ searchSeed: '' });

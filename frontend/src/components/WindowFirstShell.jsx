@@ -572,7 +572,7 @@ export default function WindowFirstShell(props) {
   // The key, the report to the map and focus after closing: `useFindKeys` (its three effects stay in this slot).
   const openFind = useFindKeys({
     searchSeed, setSearchSeed, findOffered, stackedOverLayer, guideModal, setLensPopover, shellRef, mapOpen,
-    onFindOpenChange, sheetKey, areaSheet,
+    onFindOpenChange, sheetCard, areaSheet,
   });
   // What a pick in Find does, on the screen and over the map view.
   /** The masthead's Find button, where a place or an area opened through Find returns focus. */
