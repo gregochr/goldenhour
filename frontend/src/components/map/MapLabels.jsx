@@ -296,7 +296,7 @@ MapLabels.propTypes = {
     bortleClass: PropTypes.number,
     driveMinutes: PropTypes.number,
     /** Bundle rev 2's tide-chip tweak — true when THIS window's water lands on the light here.
-     * Carried on every spot (`MapView.jsx#spotOf`) but no longer read by THIS component — the
+     * Carried on every spot (`useMapSpots`' {@code spotOf}) but no longer read by THIS component — the
      * chip's glyph/ring/tiebreak/tooltip all moved onto `tideTier` below (tide-window-plan.md §3
      * T4 item 2, §5 #3); the fact survives only inside the served `tideFitPhrase`'s offset clause. */
     onTheLight: PropTypes.bool,

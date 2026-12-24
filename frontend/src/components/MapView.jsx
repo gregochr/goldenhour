@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { MapContainer } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -29,17 +29,13 @@ import { useChromeTlHeight } from '../hooks/useChromeTlHeight.js';
 import { useChromeBlHeight } from '../hooks/useChromeBlHeight.js';
 import { useTopicSelection } from '../hooks/useTopicSelection.js';
 import { useMapTopicData } from '../hooks/useMapTopicData.js';
-import { bigSeasFor } from '../utils/bigSeas.js';
-import {
-  bigSeasChipItems, dropProtectedBigSeasChips, NO_BIG_SEAS_CHIPS,
-} from '../utils/bigSeasChips.js';
 import { DRIVE_TIME_TIERS } from './map/FiltersPopover.jsx';
 import MapStatusAndDoors from './map/MapStatusAndDoors.jsx';
 import { useMapScreen } from '../context/MapScreenContext.jsx';
 import { useAskPlaceSlot } from '../context/AskPlaceSlotContext.jsx';
 import usePlaceBesideAsk from '../hooks/usePlaceBesideAsk.js';
 import { markEscapeAnswered } from '../utils/mapEscape.js';
-import { otherWindow, tideVisible } from '../utils/mapPeek.js';
+import { otherWindow } from '../utils/mapPeek.js';
 import MapLensLine from './map/MapLensLine.jsx';
 import MapLegendCounts from './map/MapLegendCounts.jsx';
 import MapScoredToast from './map/MapScoredToast.jsx';
@@ -57,11 +53,8 @@ import { listUnavailableReason } from '../utils/mapListReason.js';
 import { isGatedIn } from '../utils/pickScope.js';
 import { latLngBounds } from '../utils/heatGeometry.js';
 import {
-  isCoastalTidalLocation, placePanelNarrow,
+  placePanelNarrow,
 } from '../utils/mapCallout.js';
-import {
-  stripModel, siblingEventTime, coastalInView, tideViewSignature,
-} from '../utils/mapTideFit.js';
 import { foreignModalOver } from '../utils/mapForeignModal.js';
 import MapDrilldown from './map/MapDrilldown.jsx';
 import {
@@ -77,7 +70,7 @@ import { askWindowOf } from '../utils/askMapContext.js';
 import { isNightType } from '../utils/askNights.js';
 import { NO_INSET } from '../utils/askCamera.js';
 import {
-  EMPTY_POINTS, addAskPickSpots, buildSpot, markedSpotsFor, markOnlySpotsFor, marksOf, topicMarksFor,
+  EMPTY_POINTS, markedSpotsFor, markOnlySpotsFor, marksOf, topicMarksFor,
 } from '../utils/mapViewModel.js';
 import {
   bestBetArrival, doorOpensPlace, doorFocusNames, withOutsideRegion, doorLensPlan, doorLensScope, doorPlaceFraming, findPickLocation,
@@ -98,6 +91,11 @@ import { buildRegionJumpRows } from '../utils/mapJumpRows.js';
 import { buildMarkerGeometry, buildScopeCounts, buildLegendCountsProps } from '../utils/mapScopeCounts.js';
 import { buildSelectedWindow, buildWindowRows } from '../utils/mapWindowPanel.js';
 import { buildMapList } from '../utils/mapList.js';
+import { useBigSeasChips, useMapSpots } from '../hooks/useMapSpots.js';
+import {
+  useMapTideBounds, useMapTideCues, useTideHandOff, useTidePulse,
+} from '../hooks/useMapTide.js';
+import { buildTideStripView } from '../utils/mapTideStripView.js';
 import { useTideUpsell, useTideUpsellAnchors } from '../hooks/useTideUpsell.js';
 import { useMapDates } from '../hooks/useMapDates.js';
 import { useMapField } from '../hooks/useMapField.js';
@@ -755,35 +753,10 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     if (document.activeElement && document.activeElement !== document.body) return;
     winPillRef.current?.focus();
   });
-  /**
-   * The TAB's own viewport, as the raw Leaflet `LatLngBounds` object, not a plain
-   * `[south, west, north, east]` array. `mapTideFit.stripModel` needs a real {@code pad}/{@code contains} pair (tide-window-plan.md
-   * §1 #8: "no `bounds.pad()` existed anywhere in this codebase before this increment"), which
-   * Leaflet's own object already supplies — converting to and back from a plain array would only
-   * lose that.
-   *
-   * <p>⚠️ <b>Held in a ref; only its DERIVED answers are state</b> (performance-review-2026-10 P4d, F19).
-   * {@code BoundsTracker} reports on every {@code moveend}/{@code zoomend}, and a plain state here
-   * re-rendered all of {@code MapView} on each one. Three readers need the viewport: the tide strip, the
-   * phone tide-cue gate ({@code hasCoastalInViewForCues}) and the peek pulse's seed. Each needs only what
-   * {@code tideViewSignature} captures (whether the gate pool has a coastal place in view, and which strip
-   * places are), so {@code handleTideBounds} stores the raw bounds in the ref and bumps
-   * {@code tideBoundsVersion} only when that signature differs from the one the last render drew. The
-   * first report always bumps (the signature ref starts null), which is the seed the pulse needs. A render
-   * for any other reason reads the latest ref, so nothing is ever stale: an unchanged signature means the
-   * same answers. The ref pair is refreshed by the effect beside {@code labelSpots}.
-   */
-  const tideBoundsRef = useRef(null);
-  const tideRenderedSigRef = useRef(null);
-  const tidePoolsRef = useRef(null);
-  const [tideBoundsVersion, setTideBoundsVersion] = useState(0);
-  const handleTideBounds = useCallback((b) => {
-    tideBoundsRef.current = b;
-    const pools = tidePoolsRef.current;
-    const drawn = tideRenderedSigRef.current;
-    if (pools != null && drawn != null && drawn === tideViewSignature(b, pools.gatePool, pools.stripPool)) return;
-    setTideBoundsVersion((v) => v + 1);
-  }, []);
+  // The viewport Leaflet reports, and the handler it reports to (`hooks/useMapTide.js`).
+  const {
+    tideBoundsRef, tideRenderedSigRef, tidePoolsRef, tideBoundsVersion, handleTideBounds,
+  } = useMapTideBounds();
   // The two render keys the clock bumps (`hooks/useMapClockTicks.js`); declared here because the event list
   // (`useMapEventRows`) reads them and both timers write them.
   const clockTicks = useMapClockTicks();
@@ -2148,55 +2121,14 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const peekOtherWindow = otherWindow(mapEvents, activeEvIndex, evVerdicts);
   const peekOtherWindowVerdict = peekOtherWindow ? (evVerdicts.get(peekOtherWindow.id) ?? null) : null;
 
-  /**
-   * The phone tide-visibility rule's own three inputs (map-mobile-sheet-plan.md §3 M5 task 1) —
-   * computed from the UNDECORATED spot list, never from `labelSpots` below: `labelSpots` is what
-   * `tideCuesOn` DECIDES (it carries `tideTier` only when this is true), so reading it here would
-   * be a cycle (a Codex finding on the plan's M0). `scopedVisibleLocations` already carries
-   * `lat`/`lon` and everything `isCoastalTidalLocation` needs, before any tide decoration exists.
-   *
-   * <p>`hasCoastalInView` is a BOOLEAN (`.length > 0`), never the filtered array itself —
-   * `mapTideFit.coastalInView` returns the array, and an empty array is truthy, so passing it
-   * straight into the gate would keep the tide on after a pan inland.
-   *
-   * <p>Desktop/tablet never read this at all: `tideCuesOn` short-circuits on `!isMobile` before
-   * `tideVisible` is even called, so a Poor window's `data-tide` is untouched there whatever the
-   * saved mode is (plan §5 D-6, README Verify 6's invariance).
-   */
-  const tideAvailableForCues = activeMapEvent?.kind === EVENT_KIND.SOLAR && activeMapEvent?.tide != null;
-  const tideGatePool = useMemo(
-    () => scopedVisibleLocations.map((loc) => ({ lat: loc.lat, lng: loc.lon, coastal: isCoastalTidalLocation(loc) })),
-    [scopedVisibleLocations],
-  );
   // The latest report, read at render. A ref read is safe here because a changed answer always arrives with
   // a `tideBoundsVersion` bump (see `handleTideBounds`); `tideBoundsSeen` is the null-then-first-report gate.
   const tideBoundsSeen = tideBoundsVersion > 0;
   const tideViewBounds = tideBoundsSeen ? tideBoundsRef.current : null;
-  const hasCoastalInViewForCues = coastalInView(tideGatePool, tideViewBounds).length > 0;
-  const activeWindowTier = evVerdicts.get(activeMapEvent?.id)?.tier ?? null;
-  /**
-   * The one gate every phone tide cue reads (map-mobile-sheet-plan.md §1 #6, §3 M5 task 2) — a
-   * single boolean, never a flag threaded to `MapLabels` or the tooltips. Desktop and
-   * tablet are unconditionally `true` here: the mode/rule are phone-only by construction, so
-   * `tierOf(tide)` below runs exactly as it always has on every other viewport.
-   */
-  const tideCuesOn = !isMobile || tideVisible({
-    mode: mapTideMode,
-    tideAvailable: tideAvailableForCues,
-    hasCoastalInView: hasCoastalInViewForCues,
-    tier: activeWindowTier,
+  // The tide gate (`hooks/useMapTide.js`), computed from the undecorated spot list, never from `labelSpots`.
+  const { tideGatePool, activeWindowTier, tideCuesOn, tidePeekShown } = useMapTideCues({
+    activeMapEvent, scopedVisibleLocations, tideViewBounds, evVerdicts, isMobile, mapTideMode, tideLocked,
   });
-
-  /**
-   * Whether the phone's Tide peek button (and so its section) is on offer — ONE derived value feeding
-   * BOTH the peek's `tideVisible` prop and `tideCloseGateRef`, so the force-close effect can never
-   * shut a section the button is still offering (tide-pro-gate-plan.md §5.3). For a locked (LITE)
-   * reader the Auto/Always/Off mode and the window tier are not consulted: the teaser section is
-   * offered whenever a served tide and a coastal spot are in view; PRO is `tideCuesOn` unchanged.
-   */
-  const tidePeekShown = tideLocked
-    ? (tideAvailableForCues && hasCoastalInViewForCues)
-    : tideCuesOn;
 
   // The tide upsell and the Tide strip's toggle: `hooks/useTideUpsell.js`.
   const {
@@ -2207,43 +2139,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     tidePeekBtnRef, tidePeekShown, selectedLocationName, setSelectedLocationName, activeMapEvent,
   });
 
-  /**
-   * The Tide peek button's one-shot pulse (map-mobile-sheet-plan.md §3 M5 task 3) — plays once on a
-   * false → true transition of `tidePeekShown` (`tideCuesOn` for PRO), ARMED ONLY after the first bounds-backed evaluation.
-   *
-   * <p>`tideViewBounds` is `null` until `BoundsTracker`'s own mount effect reports the real
-   * viewport (declared above, alongside `handleTideBounds`), so a coastal Worth-it window's FIRST
-   * resolved visibility is itself a post-mount `false → true` — pulsing on it would fire on every
-   * load of a tide-eligible window, not on a genuine change (a Codex finding on the plan's M0). The
-   * ref is therefore seeded, never compared, on the first render whose `tideViewBounds` is not
-   * null; only renders after that seed ever set the pulse.
-   *
-   * <p>Declared here (a hook, so it must run unconditionally, ahead of the
-   * {@code if (!date || locations.length === 0)} early return a few hundred lines down) rather than
-   * beside {@code tideCloseGateRef} above: unlike that ref's hand-off, this effect needs
-   * {@code tideCuesOn} and {@code tideViewBounds} as VALUES, not a ref written after the return, and
-   * both are already in scope here.
-   */
-  const tidePulseArmedRef = useRef({ armed: false, prevTideVisible: false });
-  const [tidePulse, setTidePulse] = useState(false);
-  useEffect(() => {
-    if (!tideBoundsSeen) return; // no bounds report yet — nothing to arm or compare against
-    const state = tidePulseArmedRef.current;
-    if (!state.armed) {
-      // The seed render: record where things stand, but this is the baseline, never a transition.
-      state.armed = true;
-      state.prevTideVisible = tidePeekShown;
-      return;
-    }
-    if (!state.prevTideVisible && tidePeekShown) setTidePulse(true);
-    state.prevTideVisible = tidePeekShown;
-  }, [tidePeekShown, tideBoundsSeen]);
-  /** Clears the pulse on the animation's own `animationend` (`MapPeekSheet`'s `onTidePulseEnd`) —
-   * never a timer, which could race a second transition landing mid-animation. Under
-   * `prefers-reduced-motion: reduce` the CSS drops the animation outright (this file's existing
-   * convention), so the class simply sits inert until the next genuine transition overwrites it;
-   * either way nothing ever double-pulses, since `setTidePulse(true)` above is idempotent. */
-  const clearTidePulse = useCallback(() => setTidePulse(false), []);
+  // The Tide peek button's one-shot pulse (`hooks/useMapTide.js`); its state outlives the phone width.
+  const { tidePulse, clearTidePulse } = useTidePulse({ tidePeekShown, tideBoundsSeen });
   /**
    * The Layers Tide segment's own save-failure announcement (map-mobile-sheet-plan.md §3 M5 task
    * 4) — folded into the tab's ONE status region (`components/map/MapStatusAndDoors.jsx`), never a second live region.
@@ -2253,115 +2150,22 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    */
   const [tideModeSaveFailed, setTideModeSaveFailed] = useState(false);
 
-  /**
-   * The Map tab's label catalogue (map-tab-v2-plan.md §3 P8) — `MapLabels`' own "named" pool,
-   * `scopedVisibleLocations`, the un-scoped `visibleLocations` narrowed by scope. Joined with the
-   * current window's rating via the SAME accessor the star-threshold filter uses
-   * (`getRatingForLocation`).
-   *
-   * <p>⚠️ Appends the SELECTED location's own row when the pool's filters have dropped it (PR #734
-   * review): {@code chipCandidates}' own "the selected location always gets its chip" guarantee
-   * (P8) can only force a chip for a spot that actually exists in the array it is handed — a
-   * selection resolved from the full roster (see {@code selectedLoc}'s own comment) but absent from
-   * this FILTERED one got a ring and a callout with no chip to anchor beside. Pushed rather than
-   * unshifted: {@code chipCandidates}' own selected-name handling already moves it to the front.
-   */
-  const spotOf = useCallback((loc) => buildSpot({
-    loc,
-    tide: getTideOnLightForLocation(loc),
-    rating: getRatingForLocation(loc),
-    driveMinutes: driveMinutesFor(loc.id),
-    tideCuesOn,
-    activeStates,
-    activeWindowPast,
-    outcomeRatings,
-    date,
-    eventType,
-  }), [
-    getRatingForLocation, getTideOnLightForLocation, driveMinutesFor, tideCuesOn,
-    activeWindowPast, outcomeRatings, date, eventType, activeStates,
-  ]);
-  const labelSpots = useMemo(() => {
-    const spots = scopedVisibleLocations.map(spotOf);
-    // A selected stood-down place stays its stood label (MapLabels keeps it, `data-selected`), so it is not
-    // pushed here as an ordinary chip - that would unmount the focused label (stood-down-place-labels-plan.md).
-    if (selectedLoc && !spots.some((s) => s.name === selectedLoc.name)
-      && !stoodPlaces.some((p) => p.name === selectedLoc.name)) {
-      spots.push(spotOf(selectedLoc));
-    }
-    // ⚠️ Ask PhotoCast's picks (F3, plan §2.7). Every pick is on the map: one the reader's rating
-    // floor, subject chips or scope removed is APPENDED, exactly as the selected location is above,
-    // because the answer named it and a numbered card with no number on the map is the failure. The
-    // pick rides on the spot as `askPick` — the card's own facts for the PICK'S window (rank, short
-    // window, that window's rating and verdict) — so the chip draws those and not the active window's
-    // `rating`, which the spot keeps for everything else that reads it. Identity is id first, name
-    // second (`heatSpots`' doctrine). A place may win MORE than one pick — a ranking follow-up over the
-    // thread's own picks can return one place at two windows — and the map has one position per place,
-    // so it is ONE chip carrying every rank it won (`askPick.ranks`, present only then, so a single-pick
-    // place's `askPick` is exactly what it was). The chip is `selected` when ANY of its picks is, and
-    // shows the facts of the chosen pick (else the lowest rank's); `selectedRank` says which, so a press
-    // can move on to the next. The camera keys on the selection's nonce and the place's position, never
-    // on a rank, so choosing either pick flies to the one chip. A pick whose location the catalogue does
-    // not hold, or holds without coordinates, has nowhere to be drawn and is skipped.
-    if (askPicks.length > 0) addAskPickSpots(spots, { askPicks, askSelectedRank, locations, spotOf });
-    return spots;
-  }, [
-    scopedVisibleLocations, selectedLoc, spotOf, locations, askPicks, askSelectedRank, stoodPlaces,
-  ]);
-  // P4d: what `handleTideBounds` compares a new report against. Refreshed after every render that changed a
-  // pool or took a bounds bump, so the stored signature is always the one the screen is showing (a pool
-  // change with the viewport still must update it, or a later pan could be judged against a stale answer).
-  // A LAYOUT effect, on purpose: `HeatBoundsController`'s synchronous refit fires `moveend` from a child's
-  // PASSIVE effect in the same commit as a pool change (a scope switch), and layout effects all run before
-  // any passive one, so the report is judged against this commit's pools, never the previous ones. The report
-  // is heard at all only because `BoundsTracker`'s handlers keep one identity, so it stays subscribed.
-  useLayoutEffect(() => {
-    tidePoolsRef.current = { gatePool: tideGatePool, stripPool: labelSpots };
-    tideRenderedSigRef.current = tideBoundsVersion > 0
-      ? tideViewSignature(tideBoundsRef.current, tideGatePool, labelSpots) : null;
-  }, [tideGatePool, labelSpots, tideBoundsVersion]);
-  /** The pick spots that actually reached the map — what dims the rest and what the camera frames. */
-  const askPickSpots = labelSpots.filter((spot) => spot.askPick);
-  const askActive = askPickSpots.length > 0;
-  // ── The big-seas chips (big-seas plan F2) ─────────────────────────────────────────────────────────
-  // ONE list, which both label layers draw and the legend key's condition reads, so the key can never
-  // name chips that are not there. Joined to the FULL roster by id, never to `labelSpots`, which drops
-  // stood-down places and anything under the star floor (the storm-day case). Imported from the leaf
-  // `bigSeasChips.js`, not `mapLabels.js`, so this file keeps clear of `d3-geo` (the lazy chunks').
-  const bigSeasSelection = bigSeasFor(bigSeas, activeMapEvent, mapEvents, appNow());
-  const bigSeasDay = bigSeasSelection.form === 'full' ? bigSeasSelection.day : null;
-  const bigSeasRoster = useMemo(() => {
-    if (!bigSeasDay) return null;
-    return new Map(locations.map((loc) => [loc.id, {
-      name: loc.name,
-      lat: loc.lat,
-      lon: loc.lon,
-      regionName: loc.regionName,
-      driveMinutes: driveMinutesFor(loc.id),
-    }]));
-  }, [bigSeasDay, locations, driveMinutesFor]);
-  const bigSeasEvKind = activeMapEvent?.kind ?? null;
-  const bigSeasEvType = activeMapEvent?.eventType ?? null;
-  const bigSeasEvPast = Boolean(activeMapEvent?.past);
-  // The Ask picks' places, so their ordinary chips are never suppressed for a big-seas chip.
-  const askPickNames = useMemo(
-    () => new Set(labelSpots.filter((spot) => spot.askPick).map((spot) => spot.name)),
-    [labelSpots],
-  );
-  const bigSeasChips = useMemo(() => {
-    if (!bigSeasDay || !bigSeasRoster) return NO_BIG_SEAS_CHIPS;
-    const items = bigSeasChipItems(
-      bigSeasDay,
-      bigSeasRoster,
-      zoom,
-      { kind: bigSeasEvKind, eventType: bigSeasEvType, past: bigSeasEvPast },
-    );
-    // The selected place KEEPS its big-seas chip (it is the button just pressed; unmounting it would
-    // drop focus to <body>); only an Ask pick displaces one.
-    return dropProtectedBigSeasChips(items, { askNames: askPickNames });
-  }, [bigSeasDay, bigSeasRoster, zoom, bigSeasEvKind, bigSeasEvType, bigSeasEvPast, askPickNames]);
-  /** Whether chips are drawn: the one condition the chip mounts and the legend key share. */
-  const bigSeasShown = heatOffered && bigSeasChips.length > 0;
+  // The label spots and Ask's pick spots among them (`hooks/useMapSpots.js`).
+  const { spotOf, labelSpots, askPickSpots, askActive } = useMapSpots({
+    getTideOnLightForLocation, getRatingForLocation, driveMinutesFor, tideCuesOn, activeStates, activeWindowPast,
+    outcomeRatings, date, eventType, scopedVisibleLocations, selectedLoc, locations, askPicks, askSelectedRank,
+    stoodPlaces,
+  });
+  // The pools on screen, handed to the bounds handler in a layout effect (`hooks/useMapTide.js`).
+  useTideHandOff({
+    tideGatePool, labelSpots, tideBoundsVersion, tideBoundsRef, tideRenderedSigRef, tidePoolsRef,
+  });
+  // The big-seas chips for the window on screen.
+  const {
+    bigSeasSelection, bigSeasDay, bigSeasChips, bigSeasShown,
+  } = useBigSeasChips({
+    bigSeas, activeMapEvent, mapEvents, locations, driveMinutesFor, labelSpots, zoom, heatOffered,
+  });
   // The hot-topic chips and the four-day grid (hot-topics-by-day-plan §3 M1/M2): `hooks/useMapTopicData.js`.
   const {
     topicRoster, locationsById, topicChips, topicGrid, pulldownHwTicks,
@@ -2778,37 +2582,10 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     heatOffered, heatArea, heat, activeStates, standGround,
   });
 
-  /**
-   * The tide strip's own per-render model (tide-window-plan.md T6) — one call into the pure
-   * {@code mapTideFit.stripModel}, built fresh every render like {@code mapEvents}/{@code
-   * evVerdicts}/{@code nextTwo} above and for the identical reason: {@code mapEvents} is a new
-   * array every render, so a {@code useMemo} listing it could never hit (T3's own documented tension
-   * over the "two independent memos" split — inert until a measured cost says otherwise).
-   *
-   * <p>{@code labelSpots} is the same pool `MapLabels` draws from, so the strip's counts
-   * can never disagree with a chip a reader is looking at. {@code tideViewBounds} is the TAB's own
-   * Leaflet viewport (declared above).
-   */
-  const tideStripModel = stripModel({
-    row: activeMapEvent,
-    spots: labelSpots,
-    bounds: tideViewBounds,
-    evRows: mapEvents,
-    evIndex: activeEvIndex,
-    idx: mapTideIndex,
+  // The Tide strip's model and its two clock times: `utils/mapTideStripView.js`.
+  const { tideStripModel, tideStripSunriseTime, tideStripSunsetTime } = buildTideStripView({
+    activeMapEvent, labelSpots, tideViewBounds, mapEvents, activeEvIndex, mapTideIndex,
   });
-
-  /**
-   * The sunrise/sunset clock times the strip's chart labels — a lookup over the SAME EV list
-   * (tide-window-plan.md T6, `mapTideFit.siblingEventTime`), never a client-side formula:
-   * {@code BriefingWindowTide} states WHERE the sun rises/sets on the tide axis but not the clock
-   * time itself, and the sibling SUNRISE/SUNSET row for this date already carries it, served.
-   * Skipped entirely while the strip is not visible — there is nothing for either label to draw.
-   */
-  const tideStripSunriseTime = tideStripModel.visible
-    ? siblingEventTime(mapEvents, activeMapEvent?.date, 'SUNRISE') : null;
-  const tideStripSunsetTime = tideStripModel.visible
-    ? siblingEventTime(mapEvents, activeMapEvent?.date, 'SUNSET') : null;
   /**
    * The window panel's rows and its note — the drilldown's first level (map-landing-plan.md §3 L5).
    *

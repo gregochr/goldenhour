@@ -317,7 +317,7 @@ function dominantWantOf(dimmedSpots) {
  * dominant unmet want, and the next window that fits it. Every field the strip (T6) and its footer
  * need, computed once so the component itself stays a pure render of this shape.
  *
- * <p>{@code spots} is the map's full label-spot pool (`MapView`'s {@code labelSpots}, inland spots
+ * <p>{@code spots} is the map's full label-spot pool (`useMapSpots`' {@code labelSpots}, inland spots
  * included) — this function does the coastal-and-in-view narrowing itself, via
  * {@code bounds.pad(0.12)} (the design's own figure — no {@code bounds.pad()} existed anywhere in
  * this codebase before this increment, tide-window-plan.md §1 #8). {@code bounds} is a Leaflet
