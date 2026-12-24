@@ -1,5 +1,5 @@
 import React, {
-  Suspense, useCallback, useEffect, useId, useMemo, useRef,
+  Suspense, useCallback, useId, useMemo, useRef,
 } from 'react';
 import OperationsScreen from './OperationsScreen.jsx';
 import { useIsMobile } from '../hooks/useIsMobile.js';
@@ -9,7 +9,6 @@ import {
 } from '../utils/screenSections.js';
 import { MapListContext } from '../context/MapListContext.jsx';
 import { heatSpotKey } from '../utils/heatSpots.js';
-import { ASK_SHEET_LABEL } from './ask/askIds.js';
 import PaneStatus from './shell/PaneStatus.jsx';
 import PlanSafetyNote from './shell/PlanSafetyNote.jsx';
 import ShellAskBar, { ShellAskBarUpsell } from './shell/ShellAskBar.jsx';
@@ -28,7 +27,7 @@ import {
   ASK_FIELD_WIDTH, ASK_VIEW, SHELL_DEFAULTS,
 } from '../utils/shellTables.js';
 import withDefaults from '../utils/withDefaults.js';
-import { askHighlightOf, mapFindWindowsOf, mappablePlaceOf } from '../utils/shellDerivations.js';
+import { mapFindWindowsOf } from '../utils/shellDerivations.js';
 import { topWindowFor } from '../utils/planSearch.js';
 import { useAsk } from '../context/AskContext.jsx';
 import { useGuide } from '../context/GuideContext.jsx';
@@ -44,7 +43,6 @@ import useFurtherAheadShellState from '../hooks/useFurtherAheadShellState.js';
 import useLocationSheetIndexes from '../hooks/useLocationSheetIndexes.js';
 import useLiftToApp from '../hooks/useLiftToApp.js';
 import useMapDoors from '../hooks/useMapDoors.js';
-import useMapListDoorRef from '../hooks/useMapListDoorRef.js';
 import useMapLoadRoute from '../hooks/useMapLoadRoute.js';
 import useMapViewState from '../hooks/useMapViewState.js';
 import useAskChoiceSuperseded from '../hooks/useAskChoiceSuperseded.js';
@@ -54,7 +52,6 @@ import useAskDock from '../hooks/useAskDock.js';
 import useAskSlashKey from '../hooks/useAskSlashKey.js';
 import useShellDerivations from '../hooks/useShellDerivations.js';
 import { areaMapWindow } from '../utils/areaFind.js';
-import { foreignDialogOpen } from '../utils/shellForeignDialog.js';
 import useAppInertWhile from '../hooks/useAppInertWhile.js';
 import {
   askDockEntryFor, askEntryFor, askEntryKindFor, isAskDocked, isAskUpsellOpen,
@@ -68,10 +65,14 @@ import useShellLayerState from '../hooks/useShellLayerState.js';
 import useShellCloseEdges from '../hooks/useShellCloseEdges.js';
 import useShellCloseRegistration from '../hooks/useShellCloseRegistration.js';
 import useShellBackLayers from '../hooks/useShellBackLayers.js';
+import useShellMapList from '../hooks/useShellMapList.js';
+import useShellAskRestore from '../hooks/useShellAskRestore.js';
+import useShellAreaSheetReturn from '../hooks/useShellAreaSheetReturn.js';
+import useShellAskActions from '../hooks/useShellAskActions.jsx';
+import useShellAskDockControls from '../hooks/useShellAskDockControls.js';
 import { useFavourites } from '../context/FavouritesContext.jsx';
 import YourPlacesRow from './YourPlacesRow.jsx';
 import { weekBestOf } from '../utils/weekBest.js';
-import { startAskTypeahead } from '../utils/askTypeahead.js';
 import MapScreenFind from './shell/MapScreenFind.jsx';
 import MapScreenOrigin from './shell/MapScreenOrigin.jsx';
 import MapScreenOriginFact from './shell/MapScreenOriginFact.jsx';
@@ -460,7 +461,7 @@ export default function WindowFirstShell(props) {
     askSheetOpen, setAskSheetOpen, askEntry, askLocked, shellRef,
   });
   // The dock's state, release, offer to the Map and quiet return (shell-app-split-plan.md W9c). `openAskDock` and
-  // `closeAskDock` stay below (`closeAskDock` reads `askRestoreFallback`, which is declared further down).
+  // `closeAskDock` come from `useShellAskDockControls`, below `useShellAskRestore`, whose fallback `closeAskDock` reads.
   const {
     guideDockShown, askDockShown, dockQuiet, askPlaceSlot, setAskDockOpen,
   } = useAskDock({
@@ -509,243 +510,28 @@ export default function WindowFirstShell(props) {
   // Back closes the sheet like the ✕ (the conversation is kept). Registered here, from the open INTENT and outside
   // the lazy `Suspense`, so a cold chunk neither delays the entry nor turns a swap into a pop and a push.
   useBackLayer({ open: askSheetShown, onBack: closeAskSheet });
-  /**
-   * The Map's List door (glance-to-map-plan.md G1): opens the ranked spot list over the Map for the window the Map has
-   * selected, as the shell's own dialog ({@code sheetKey}), so it is a layer OUTSIDE {@code .wf-map-tab} and every Map
-   * Escape and outside-press rule stands down for it through {@code foreignModalOver}.
-   *
-   * <p>Refused (returns false, nothing taken down) while any other layer stands: Ask's sheet, search, the guide, a
-   * sheet layer, settings, or any dialog this shell does not own. That is the depth cap
-   * ({@code MAX_LAYER_DEPTH}) held in the one place that can see every layer, and it is the same refusal the other
-   * way: with the list open, {@code askDialogOpen} counts it, so Ask's entry is disabled. A plain function behind a
-   * ref so the door handed to the Map is stable (the pane is {@code React.memo}'d) yet always reads this render.
-   */
-  const openMapListRef = useRef(null);
-  const tryOpenMapList = (request) => {
-    if (askSheetShown || stackedOverLayer || searchSeed != null || guideModal || settingsOpen
-      || foreignDialogOpen(shellRef.current)) return false;
-    if (!request?.key || !(request.spotKeys instanceof Set)) return false;
-    if (!windowCards.some((card) => card.key === request.key)) return false;
-    openSheetLayer({
-      sheetKey: request.key,
-      sheetScope: {
-        spotKeys: request.spotKeys,
-        floorId: request.floorId,
-        tierId: request.tierId,
-        onPick: request.onPick ?? null,
-        // The places inside the warning the Map has picked out, or null (weather-warnings-plan.md section 16.6).
-        warnIds: request.warnIds instanceof Set ? request.warnIds : null,
-      },
-    });
-    return true;
-  };
-  useMapListDoorRef(openMapListRef, tryOpenMapList);
-  const openMapList = useCallback((request) => openMapListRef.current(request), []);
-  const mapListDoor = useMemo(() => ({ openList: openMapList }), [openMapList]);
-  /**
-   * "Show on map ›" on a pick: select that pick, leave the sheet, land on the Map tab, keep the
-   * answer. {@link openMap} is the route (it closes the sheet with the rest of the layers); the
-   * numbered markers are F3's, so until then the Map shows nothing extra, and F3 reads the selected
-   * pick this leaves. The view's own title takes focus on open, because the bar that opened the sheet is unmounted by
-   * this very press and focus would otherwise fall to {@code <body>}.
-   *
-   * <p>From the DOCK the same route is right for the same reason and costs nothing extra: the dock is
-   * NOT on {@link closeShellLayers}'s list, so it stays open beside the map with the conversation in it, and
-   * the pressed control — which is not offered on the Map — goes with the tab, so focus is moved
-   * rather than left to fall.
-   */
-  const askShowOnMap = (card) => {
-    ask.selectPick(card.rank);
-    if (mapOpen) {
-      // The tablet's Ask sheet over the map view (F3): the view is already open, but a modal covers it.
-      // Closing the sheet is the whole of "show": the map's camera was holding for exactly this
-      // (`AskCameraController` waits while a modal stands over the pane) and fits the moment it goes.
-      // Focus returns through the sheet's own restore, so nothing is moved here.
-      closeAskSheet();
-      return;
-    }
-    // The pressed control is not on the view, and the view's own title takes initial focus on open; the dock (which is
-    // not a layer) stays open beside the view with the conversation in it.
-    openMap({ from: null });
-  };
-  // The controls on a pick card's own row, AFTER the "Plan this ›" every card carries (that one is a move
-  // of the conversation and `AskConversation` draws it on every surface, the phone's peek included). A
-  // function whether or not it has anything to draw. "Show on map ›" is offered only where it goes
-  // somewhere: a Map pane exists, and the reader is not already on it.
-  // ...and, since F3, on the tablet's Ask SHEET over the Map: the picks are numbered on a map the sheet
-  // covers, and this is the press that uncovers it (the dock, which covers nothing, is not offered it).
-  const askCanShowOnMap = mapPane != null && (!mapOpen || askSheetShown);
-  const askPickActions = (card) => (askCanShowOnMap ? (
-    <button
-      type="button"
-      className="wf-ask-act"
-      data-testid={`ask-show-on-map-${card.rank}`}
-      // The visible words lead the name (WCAG 2.5.3), and the place follows so a list of these
-      // buttons is not N identical "Show on map"s.
-      aria-label={`Show on map — ${card.name}`}
-      onClick={() => askShowOnMap(card)}
-    >
-      Show on map
-      <span aria-hidden="true"> ›</span>
-    </button>
-  ) : null);
-  /**
-   * Where focus goes on close when the trigger cannot take it back (a tap never focused it, it was
-   * unmounted by the press, or it is disabled): the trigger if it is still there, else the tab in
-   * force — read from the DOM, since a ref only catches up in a passive effect and this
-   * runs in the close's own cleanup, before it.
-   */
-  const askRestoreFallback = useCallback(() => {
-    const trigger = askTriggerRef.current;
-    if (trigger?.isConnected && !trigger.disabled) return trigger;
-    return screenFocusNode();
-  }, [screenFocusNode]);
-  /**
-   * Closes the Ask upsell. {@code restoreFocus} sends focus back to the trigger FIRST (the popover, or
-   * the trigger itself, may be what held it and a focused node that unmounts takes focus to
-   * {@code <body>}); the outside press and focus leaving pass false, because focus is already where the
-   * reader put it.
-   */
-  const closeAskUpsell = ({ restoreFocus }) => {
-    if (restoreFocus) askRestoreFallback()?.focus({ preventScroll: true });
-    setAskUpsellFor(null);
-  };
-  /**
-   * The locked entry's press. Closing always works; OPENING is refused over a dialog this shell does not
-   * own (the same refusal the sheet and the dock make), and only the open is guarded, or the trigger could
-   * not close a popover that a foreign dialog arrived over.
-   */
-  const toggleAskUpsell = () => {
-    if (askUpsellOpen) {
-      closeAskUpsell({ restoreFocus: true });
-      return;
-    }
-    if (foreignDialogOpen(shellRef.current)) return;
-    setAskUpsellFor(askEntryKind);
-  };
-  const isForeignDialogOpen = () => foreignDialogOpen(shellRef.current);
-  /**
-   * Escape while focus is on the TRIGGER with the upsell open (Shift+Tab from the heading lands there and
-   * the popover stays open, so its own handler never sees the key). Stopped for the same reason as the
-   * popover's: a `document`-level Escape listener elsewhere on the page (a `Modal`'s) must not take this Escape too.
-   * Focus is already on the trigger, so it does not move.
-   */
-  const onAskTriggerKeyDown = (event) => {
-    if (event.key !== 'Escape') return;
-    if (foreignDialogOpen(shellRef.current)) return;
-    event.stopPropagation();
-    event.preventDefault();
-    closeAskUpsell({ restoreFocus: false });
-  };
-  /**
-   * The area sheet's focus-return address when it was opened from Find, whose pressed row went with Find: the Find
-   * button. Otherwise null, so {@code useDialogFocus}'s own restore stands. Read at CLOSE time.
-   */
-  const areaSheetFallback = () => {
-    const find = shellRef.current?.querySelector('[data-testid="window-first-search"]');
-    return areaFromFindRef.current && find?.isConnected ? find : null;
-  };
-  /** The roster record the map can show for a place: a map exists, and it is enabled with coordinates. */
-  const mapPlaceFor = (place) => (onOpenMapTab && mapPane != null ? mappablePlaceOf(place, locations) : null);
-  /**
-   * "Show on map ›" on a pick's "Plan this" view (F5, plan §2.8; one-place-card-plan.md §6): the map on the pick's own
-   * place and window. The refusal is the Ask entry's own: a dialog this shell does not own cannot be taken down from
-   * here, and a second modal must not open over it.
-   *
-   * @param {object} card the pick card ({@code buildPickCards})
-   * @param {?Element} [pressed] the control the reader pressed, where focus returns when the view closes
-   */
-  const askShowPickOnMap = (card, pressed = null) => {
-    // Ask's own sheet is a dialog outside this root, and this very press closes it: it is not a second
-    // modal to refuse for. Every other dialog this shell does not own still is.
-    const closesWithThisPress = (node) => askSheetShown && node.getAttribute('aria-label') === ASK_SHEET_LABEL;
-    if (foreignDialogOpen(shellRef.current, closesWithThisPress)) return;
-    // The sheet goes with this press and takes its control with it, so focus returns to the Ask entry instead: looked up
-    // when the view closes, because the entry is re-rendered (and disabled while the sheet stands) in the meantime.
-    const from = askSheetShown ? () => askTriggerRef.current : pressed;
-    openMap({
-      window: { date: card.date, eventType: card.targetType },
-      focus: { kind: 'location', id: card.locationId ?? null, name: card.name },
-      from,
-    });
-  };
-  // The area sheet's focus-return flag is spent once it is gone (the dialog's own restore has read it by then: a
-  // child's cleanup runs before this effect).
-  useEffect(() => {
-    if (areaSheet == null) areaFromFindRef.current = false;
-  }, [areaSheet]);
-  const askSetPostcode = () => {
-    closeShellLayers();
-    (onSetPostcode ?? onOpenSettings)?.(askRestoreFallback);
-  };
-  const askPlanActions = {
-    showOnMap: onOpenMapTab && mapPane != null ? askShowPickOnMap : undefined,
-    canShow: (card) => mapPlaceFor({ id: card.locationId ?? null, name: card.name }) != null,
-    setPostcode: askSetPostcode,
-  };
-  /**
-   * The Plan card the selected pick lands on, for the matrix's highlight (F5, plan §2.8): a map of
-   * {@code date:targetType} to the pick's rank, empty unless it can be SEEN — the Plan tab is the one in
-   * force and Ask's SHEET is not covering it (on a phone or tablet the sheet is a modal over the pane, and
-   * the highlight, and the scroll it brings, are "applied when the sheet closes"). The pick the plan view is
-   * about IS the selected one ({@code openPlan} selects it, and choosing another leaves the plan).
-   * Filter/map/select over the conversation's own joined card.
-   */
-  const askActiveRank = ask.selectedPick;
-  const askAvailable = ask.availability === 'on' || ask.availability === 'down';
-  const askHighlight = useMemo(() => askHighlightOf({
-    askAvailable, operationsShown, mapOpen, askSheetShown, askActiveRank, pickCards: ask.pickCards,
-  }), [askAvailable, operationsShown, mapOpen, askSheetShown, askActiveRank, ask.pickCards]);
-  /**
-   * Where the dock's focus goes if the dock stops being somewhere focus can be while it holds it
-   * (it turns {@code inert} under a dialog or a dead backend, or is released because the window
-   * narrowed past 1024px): the tab in force. Never the field, which is disabled in the first case
-   * and about to be replaced by another in the second. See {@code AskDock}'s {@code useKeepFocusAlive}.
-   */
-  /**
-   * The field's press from 1024px, and the whole of what {@code /} does once it is past its
-   * refusals: open the dock, or — when it is already open — put the cursor back in its question field
-   * (the field is "on" and a second press must not close what the reader just asked for). Refused
-   * over a dialog this shell does not own, exactly as {@code openAskSheet} is; the field is
-   * {@code disabled} while one of its own stands. Opening focuses the field from the dock's own mount.
-   */
-  const openAskDock = useCallback(() => {
-    if (askLocked) return;
-    if (foreignDialogOpen(shellRef.current)) return;
-    // The docked guide holds the dock's slot: opening the dock ends it (focus is not sent back to the
-    // guide's door, since the reader is going to the dock's field).
-    if (guideDockShown) {
-      guide.closeGuide({ restoreFocus: false });
-      startAskTypeahead();
-      setAskDockOpen(true);
-      return;
-    }
-    if (askDockShown) {
-      // A place panel stacked over the dock (the Map's K5) goes back to Ask first, synchronously, so the field under
-      // it is no longer inert when it is focused. Registered only while one is stacked on the map: never over Plan.
-      askPlaceSlot.backRef.current?.();
-      askDockInputRef.current?.focus({ preventScroll: true });
-    } else {
-      // Keys typed before the lazy dock focuses its field are kept (utils/askTypeahead.js).
-      startAskTypeahead();
-      setAskDockOpen(true);
-    }
-    // `setAskDockOpen` is `useAskDock`'s state setter, stable for the shell's life, which the lint cannot see.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [askDockShown, askLocked, guideDockShown, guide, askPlaceSlot.backRef]);
-  /**
-   * The ✕ and Escape inside the dock: CLOSE, keep the conversation, and put focus on the field.
-   *
-   * <p>Focus moves BEFORE the state changes. The ✕ — or whatever inside the dock held focus — goes with
-   * the dock, and a focused node that unmounts takes focus to {@code <body>} with it, after which no
-   * Escape rule that runs "while focus is inside a surface" is ever reached again (the defect the Map
-   * tab's panels had five times). {@code askRestoreFallback} is the sheet's own answer to a field that
-   * cannot take it: the tab in force.
-   */
-  const closeAskDock = () => {
-    askRestoreFallback()?.focus({ preventScroll: true });
-    setAskDockOpen(false);
-  };
+  // The Map's List door (`useShellMapList`, F5): the ranked spot list over the Map, refused over any other layer.
+  const { mapListDoor } = useShellMapList({
+    askSheetShown, stackedOverLayer, searchSeed, guideModal, settingsOpen, shellRef, windowCards, openSheetLayer,
+  });
+  // Where an Ask surface's focus returns, and the upsell's controls (`useShellAskRestore`, F5).
+  const {
+    askRestoreFallback, closeAskUpsell, toggleAskUpsell, isForeignDialogOpen, onAskTriggerKeyDown,
+  } = useShellAskRestore({
+    askTriggerRef, screenFocusNode, setAskUpsellFor, askUpsellOpen, askEntryKind, shellRef,
+  });
+  // The area sheet's focus return and its from-Find flag (`useShellAreaSheetReturn`, F5).
+  const areaSheetFallback = useShellAreaSheetReturn({ areaSheet, areaFromFindRef, shellRef });
+  // What a pick offers: "Show on map" on its card and in "Plan this", and the postcode route (`useShellAskActions`, F5).
+  const { askPickActions, askPlanActions } = useShellAskActions({
+    ask, mapOpen, mapPane, askSheetShown, closeAskSheet, openMap, closeShellLayers, onOpenMapTab, onSetPostcode,
+    onOpenSettings, askRestoreFallback, askTriggerRef, shellRef, locations,
+  });
+  // The Plan card's highlight and the dock's open and close (`useShellAskDockControls`, F5).
+  const { askHighlight, openAskDock, closeAskDock } = useShellAskDockControls({
+    ask, operationsShown, mapOpen, askSheetShown, askLocked, shellRef, guideDockShown, guide, askDockShown,
+    askPlaceSlot, askDockInputRef, setAskDockOpen, askRestoreFallback,
+  });
   // The page behind the sheet, dead while it is open. Here, between the layout effects either side of it.
   useAppInertWhile(askSheetShown, shellRef);
   const dimmed = contentDisabled ? ' opacity-50 pointer-events-none' : '';

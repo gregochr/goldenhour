@@ -37,7 +37,8 @@ public enum EvaluationModel {
 
     /**
      * Claude Haiku 5.5 with its adaptive thinking left on, at medium effort. The Sky Eval can score
-     * it, and {@code BATCH_NEAR_TERM} and {@code BATCH_FAR_TERM} can select it; no other run type is
+     * it, and {@code BRIEFING_GLOSS}, {@code BATCH_NEAR_TERM} and {@code BATCH_FAR_TERM} can select it;
+     * no other run type is
      * offered it ({@code ModelSelectionService.allowedModels}). It shares {@link #HAIKU_55}'s model id
      * and price tier, so resolving from an id alone ({@link #fromModelId}) returns {@code HAIKU_55},
      * which is declared first. A forecast batch records the constants it asked for

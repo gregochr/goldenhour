@@ -210,7 +210,7 @@ The selected sub-tab is mirrored in the hash (`#manage/models/{RUN_TYPE}`, read 
 
 - **Which rows**: Aurora = `AURORA_EVALUATION` runs plus `au-` batch rows; the batch tabs = `fc-`/`bb-`/`wd-` batch rows whose `forecast_batch.pipeline_run_id` is set (the admin force-submit route is excluded), bucketed by `days_ahead` (0-1 near, 2+ far) in Java. Batch "runs" are pipeline cycles. Per-call figures use succeeded calls only; per-day spend includes every row.
 - **Estimates** price the tab's average token mix through `CostCalculator` (batch cache writes at the 1-hour rate); they ignore tokeniser and thinking differences.
-- **Not included**: the cache-priming call (`pw-`) logs nothing; a refused or truncated synchronous aurora call is logged at zero cost; admin aurora runs for a chosen night and the aurora gloss log nothing; `BRIEFING_GLOSS` has no tab, and the retired advisor's `briefing-best-bet` rows belong to no tab.
+- **Not included**: the cache-priming call (`pw-`) logs nothing; a refused or truncated synchronous aurora call is logged at zero cost; admin aurora runs for a chosen night and the aurora gloss log nothing; `BRIEFING_GLOSS` has a "Briefing text" tab but no cost profile (its cards read "unknown" and the table "Cost figures unavailable"), and the retired advisor's `briefing-best-bet` rows belong to no tab.
 
 **Drive status: unroutable vs pending (reach-scoped-card-plan R1).** A place OpenRouteService has no route to used
 to read as "unknown" and pass every reach tier. Each (origin, location) drive is now MEASURED / PENDING /

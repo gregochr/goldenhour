@@ -62,9 +62,10 @@ public class ModelSelectionService {
 
     /**
      * The models an admin may choose for a run type: the engine's own set for Ask; every
-     * {@link EvaluationModel#selectable() selectable} model for {@code BATCH_NEAR_TERM} and
-     * {@code BATCH_FAR_TERM}; the same without {@link EvaluationModel#HAIKU_55_T} for every other run
-     * type ({@code far-term-haiku-55-thinking-plan.md}).
+     * {@link EvaluationModel#selectable() selectable} model for {@code BRIEFING_GLOSS},
+     * {@code BATCH_NEAR_TERM} and {@code BATCH_FAR_TERM}; the same without
+     * {@link EvaluationModel#HAIKU_55_T} for every other run type
+     * ({@code far-term-haiku-55-thinking-plan.md}, {@code claude-cost-ledger.md}).
      *
      * @param runType the run type
      * @return the allowed models in declaration order; never null
@@ -73,7 +74,8 @@ public class ModelSelectionService {
         if (runType == RunType.ASK || runType == RunType.ASK_READY) {
             return ASK_MODELS;
         }
-        if (runType == RunType.BATCH_NEAR_TERM || runType == RunType.BATCH_FAR_TERM) {
+        if (runType == RunType.BRIEFING_GLOSS
+                || runType == RunType.BATCH_NEAR_TERM || runType == RunType.BATCH_FAR_TERM) {
             return EvaluationModel.selectable();
         }
         return EvaluationModel.selectable().stream()
