@@ -14,6 +14,7 @@ import {
 import {
   act, render, screen, fireEvent, within,
 } from '@testing-library/react';
+import { getAstroConditions } from '../api/astroApi.js';
 
 vi.mock('leaflet', () => {
   const icon = () => ({});
@@ -83,7 +84,6 @@ vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
 vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
 
 
-import { getAstroConditions } from '../api/astroApi.js';
 import MapView from '../components/MapView.jsx';
 import { buildRegionVerdictIndex, buildShapedLeadIndex } from '../utils/mapVerdict.js';
 
