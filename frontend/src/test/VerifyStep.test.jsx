@@ -29,4 +29,23 @@ describe('VerifyStep', () => {
 
     expect(screen.getByTestId('verify-step')).toHaveTextContent('');
   });
+
+  it('moves focus to the failure, which carries the reason, so it is read out', () => {
+    const { rerender } = draw({ loading: true });
+    rerender(<VerifyStep onBackToLogin={vi.fn()} loading={false} error="Expired." />);
+
+    const heading = screen.getByRole('heading', { name: 'Verification failed' });
+    expect(heading).toHaveFocus();
+    expect(heading).toHaveAccessibleDescription('Expired.');
+    expect(heading).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('leaves focus where the reader put it while the page redraws', () => {
+    const { rerender } = draw({ error: 'Expired.' });
+    screen.getByLabelText('Email').focus();
+
+    rerender(<VerifyStep onBackToLogin={vi.fn()} loading={false} error="Expired." />);
+
+    expect(screen.getByLabelText('Email')).toHaveFocus();
+  });
 });

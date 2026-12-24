@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { act } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import App from '../App.jsx';
@@ -78,5 +78,22 @@ describe('App — AuthGate paths that stay in App.jsx', () => {
     expect(screen.getByRole('button', { name: 'Set new password' })).toBeInTheDocument();
     expect(screen.queryByTestId('window-first-shell')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sign in' })).not.toBeInTheDocument();
+  });
+
+  it('a new link pasted over a dead one is verified, and its token leaves the address', async () => {
+    verifyEmail.mockRejectedValueOnce({ response: { data: { error: 'Link expired' } } });
+    verifyEmail.mockResolvedValueOnce({ setupToken: 'setup' });
+    window.history.pushState({}, '', '/verify#token=old');
+    render(<App />);
+    await screen.findByTestId('verify-error');
+
+    act(() => {
+      window.history.pushState({}, '', '/verify#token=new');
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+
+    expect(await screen.findByTestId('set-password-form')).toBeInTheDocument();
+    expect(verifyEmail).toHaveBeenLastCalledWith('new');
+    expect(window.location.hash).toBe('');
   });
 });
