@@ -164,7 +164,9 @@ below a summit); its drive minutes are then measured to that point, not the pin.
 `GET /api/user/settings/reach`, away from `originReachMap` reading `drivePointName` off the roster) reaches
 `calloutFacts({ driveTo })`, so the Drive fact reads `1h 20min to Glenridding` and prints **no miles** (they are
 measured to the pin). `MapView.driveToFor` reads the same map as `driveMinutesFor` (the override away), so the name never
-describes a different journey from the minutes beside it. The same name rides the Plan strip's peek chip
+describes a different journey from the minutes beside it. ⚠️ The roster is `useForecasts`' `buildLocations`, which
+copies a fixed list of fields: `drivePointName`, `drivePointLat`/`Lon` (the "go" link's destination) and
+`driveTargetChangedAt` (PENDING or UNROUTABLE away) must be on it, or all three read as absent. The same name rides the Plan strip's peek chip
 (the deleted `WindowSpotPeek`) and the since-deleted four-day location sheet's meta line (`1h 20min to Glenridding from Keswick`); it is not printed
 on list rows, leave-by times or verdicts. The Map's drive filter is unchanged.
 

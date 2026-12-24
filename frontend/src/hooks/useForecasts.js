@@ -44,6 +44,12 @@ function buildLocations(forecasts, locationMeta) {
       // The place's served sub-region (sub-regions-plan S5a): a role-free fact the Map's picks chrome counts.
       subRegionId: l.subRegionId ?? null,
       subRegionName: l.subRegionName ?? null,
+      // Where the drive is measured to when that is not the pin, and when that point last moved: the away reach map
+      // names it and tells an unroutable place from one not measured yet, and "go" navigates to it.
+      drivePointName: l.drivePointName ?? null,
+      drivePointLat: l.drivePointLat ?? null,
+      drivePointLon: l.drivePointLon ?? null,
+      driveTargetChangedAt: l.driveTargetChangedAt ?? null,
     }));
 }
 
