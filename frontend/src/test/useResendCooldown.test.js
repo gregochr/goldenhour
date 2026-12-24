@@ -78,9 +78,9 @@ describe('useResendCooldown', () => {
 
   it.each([
     [{ response: { status: 500, data: { error: 'Mail is down.' } } }, 'Mail is down.'],
-    [{ response: {} }, 'Failed to resend. Please try again.'],
-    [{}, 'Failed to resend. Please try again.'],
-    [undefined, 'Failed to resend. Please try again.'],
+    [{ response: {} }, 'We couldn\'t send the email. Please try again.'],
+    [{}, 'We couldn\'t send the email. Please try again.'],
+    [undefined, 'We couldn\'t send the email. Please try again.'],
   ])('any other failure says why and can be pressed again (%#)', async (failure, sentence) => {
     resendVerification.mockRejectedValue(failure);
     const { result, setError } = mount();
@@ -89,5 +89,30 @@ describe('useResendCooldown', () => {
 
     expect(setError).toHaveBeenLastCalledWith(sentence);
     expect(result.current).toMatchObject({ resending: false, cooldown: 0 });
+  });
+
+  it('with perAddress, counts the address it sent to as the same one whatever the spaces round it', async () => {
+    const { result, rerender } = renderHook(
+      ({ email }) => useResendCooldown({ email, setError: vi.fn(), perAddress: true }),
+      { initialProps: { email: 'a@b.co ' } },
+    );
+    await press(result);
+
+    rerender({ email: ' a@b.co' });
+    expect(result.current.cooldown).toBe(60);
+    rerender({ email: 'c@d.co' });
+    expect(result.current.cooldown).toBe(0);
+  });
+
+  it('without perAddress, holds the minute whatever the address becomes', async () => {
+    const { result, rerender } = renderHook(
+      ({ email }) => useResendCooldown({ email, setError: vi.fn() }),
+      { initialProps: { email: 'a@b.co' } },
+    );
+    await press(result);
+
+    rerender({ email: 'c@d.co' });
+
+    expect(result.current.cooldown).toBe(60);
   });
 });

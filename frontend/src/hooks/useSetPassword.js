@@ -8,11 +8,11 @@ import { STEPS } from '../utils/registerSteps.js';
  *
  * @param {object} page the {@code setupToken} from the verified link, the page's {@code loading}, its raw
  *   setters {@code setStep}, {@code setError} and {@code setLoading}, and {@code completeRegistration}
- *   from the auth context
+ *   from the auth context, and {@code savingRef}, set for as long as the request is in flight
  * @returns {object} what {@code SetPasswordStep} draws
  */
 export default function useSetPassword({
-  setupToken, loading, setStep, setError, setLoading, completeRegistration,
+  setupToken, loading, setStep, setError, setLoading, completeRegistration, savingRef,
 }) {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -32,6 +32,7 @@ export default function useSetPassword({
     if (loading || !allPassed) return;
     setError('');
     setLoading(true);
+    savingRef.current = true;
     try {
       const data = await setPasswordForNewUser(setupToken, password);
       completeRegistration(data);
@@ -39,6 +40,7 @@ export default function useSetPassword({
     } catch (err) {
       setError(err?.response?.data?.error ?? 'Failed to set password. Please try again.');
     } finally {
+      savingRef.current = false;
       setLoading(false);
     }
   }

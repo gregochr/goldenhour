@@ -123,6 +123,20 @@ describe('the selected High-water row ending', () => {
     expect(screen.getByTestId('wf-win-pill')).not.toHaveTextContent('High water');
   });
 
+  it('waits for the tab to be shown: hiding it past the row\'s end changes nothing', async () => {
+    fakeClock();
+    await openOnTomorrow();
+    await choose(idOf(TOMORROW));
+    await advance(ONE_SLICE);
+    sleepUntil(`${TOMORROW}T13:00:30Z`);
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent('High water');
+    vi.restoreAllMocks();
+  });
+
   it('tells the app the new day when the app wakes after that day\'s sunset', async () => {
     fakeClock();
     const locs = locations().map((loc) => ({

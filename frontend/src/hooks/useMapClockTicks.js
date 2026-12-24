@@ -57,13 +57,13 @@ export function usePastnessTimer({
     };
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return;
-      if (timer != null) clearTimeout(timer);
+      clearTimeout(timer);
       check();
     };
     timer = setTimeout(check, Math.min(Math.max(due - appNow().getTime(), 0), HW_DEADLINE_SLICE_MS));
     document.addEventListener('visibilitychange', onVisible);
     return () => {
-      if (timer != null) clearTimeout(timer);
+      clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [tideByWindow, pastSolarWindows, bigSeas, pastTick, setPastTick]);
@@ -84,7 +84,7 @@ export function useHighWaterDeadline({ clockTicks, onHighWaterRow, activeMapEven
   // tab throttles and can suspend timers, so it wakes in short slices, re-checks the clock each time, and
   // re-checks at once when the tab becomes visible. The timer is armed from the effect, never after an
   // await, so cleanup always sees it.
-  const hwDeadlineMs = onHighWaterRow ? (parseUtcInstant(activeMapEvent.windowEnd)?.getTime() ?? null) : null;
+  const hwDeadlineMs = onHighWaterRow ? parseUtcInstant(activeMapEvent.windowEnd)?.getTime() : null;
   useEffect(() => {
     if (hwDeadlineMs == null) return undefined;
     let timer = null;
@@ -99,13 +99,13 @@ export function useHighWaterDeadline({ clockTicks, onHighWaterRow, activeMapEven
     };
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return;
-      if (timer != null) clearTimeout(timer);
+      clearTimeout(timer);
       check();
     };
     timer = setTimeout(check, 0);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
-      if (timer != null) clearTimeout(timer);
+      clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [hwDeadlineMs, setHwExpiryTick]);

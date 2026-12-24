@@ -32,10 +32,11 @@ function installCapturingTurnstile() {
   return widgets;
 }
 
-const renderPage = (props = {}) => render(
+const renderPage = (props = {}, options = undefined) => render(
   <AuthProvider>
     <RegisterPage onBackToLogin={vi.fn()} {...props} />
   </AuthProvider>,
+  options,
 );
 
 /** Types a valid registration into the form. */
@@ -185,7 +186,7 @@ describe('RegisterPage branches', () => {
 
       AuthApi.resendVerification.mockRejectedValueOnce(new Error('network'));
       fireEvent.click(screen.getByTestId('resend-button'));
-      await waitFor(() => expect(screen.getByTestId('resend-error')).toHaveTextContent('Failed to resend. Please try again.'));
+      await waitFor(() => expect(screen.getByTestId('resend-error')).toHaveTextContent('We couldn\'t send the email. Please try again.'));
     });
   });
 
@@ -588,6 +589,29 @@ describe('RegisterPage branches', () => {
       expect(screen.getByTestId('resend-button')).toBe(button);
       expect(button).toHaveFocus();
       expect(button).toHaveAccessibleName('Resend in a moment');
+    });
+  });
+
+  describe('a duplicate verify that fails late', () => {
+    it('leaves the pressed password button held, so a second press sends nothing', async () => {
+      const user = userEvent.setup();
+      let refuse;
+      AuthApi.verifyEmail
+        .mockResolvedValueOnce({ setupToken: 'setup-tok' })
+        .mockReturnValueOnce(new Promise((_resolve, reject) => { refuse = reject; }));
+      AuthApi.setPasswordForNewUser.mockReturnValue(new Promise(() => {}));
+      renderPage({ verifyToken: 'tok' }, { reactStrictMode: true });
+      await screen.findByTestId('set-password-form');
+      for (const id of ['sp-password', 'sp-confirm']) {
+        fireEvent.change(screen.getByTestId(id), { target: { value: 'Abcdef1!' } });
+      }
+      await user.click(screen.getByTestId('sp-submit'));
+
+      await act(async () => refuse(new Error('already used')));
+
+      expect(screen.getByTestId('sp-submit')).toHaveAttribute('aria-disabled', 'true');
+      await user.click(screen.getByTestId('sp-submit'));
+      expect(AuthApi.setPasswordForNewUser).toHaveBeenCalledTimes(1);
     });
   });
 });
