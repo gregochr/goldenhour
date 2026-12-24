@@ -74,7 +74,7 @@ class WindowTideFactsWireContractTest extends AbstractControllerTest {
                         .value("HW 06:12 · 25m after sunrise"))
                 .andExpect(jsonPath(facts + "[0].tideLevel").value(0.83))
                 .andExpect(jsonPath(facts + "[0].tideDirection").value("RISING"))
-                .andExpect(jsonPath(facts + "[0].tideHeight").value("4.9 m"))
+                .andExpect(jsonPath(facts + "[0].tideHeight").doesNotExist())
                 .andExpect(jsonPath(facts + "[0].tideShortfall").value("wants higher"))
                 .andExpect(jsonPath(facts + "[0].tideFitPhrase").value("Tide suits this spot"))
                 .andExpect(jsonPath(facts + "[0].tideMatch").value(87))

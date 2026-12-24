@@ -267,9 +267,8 @@ describe('buildTideAlignmentIndex', () => {
     nearestSolarOffsetPhrase: 'HW 19:52 · 36m before sunset',
     tideLevel: 0.94,
     tideDirection: 'FALLING',
-    tideHeight: '3.9 m',
     tideShortfall: null,
-    tideFitPhrase: 'high water, falling · HW 19:52 · 36m before sunset · 3.9 m',
+    tideFitPhrase: 'high water, falling · HW 19:52 · 36m before sunset',
   };
 
   it('reads every tide-fit field off the window\'s fact, id-first — offsetMinutes/kind are not served and not indexed', () => {
@@ -281,9 +280,8 @@ describe('buildTideAlignmentIndex', () => {
       phrase: 'HW 19:52 · 36m before sunset',
       level: 0.94,
       direction: 'FALLING',
-      height: '3.9 m',
       shortfall: null,
-      fitPhrase: 'high water, falling · HW 19:52 · 36m before sunset · 3.9 m',
+      fitPhrase: 'high water, falling · HW 19:52 · 36m before sunset',
       tideMatch: null,
       slotRating: null,
       skyRating: null,
@@ -303,7 +301,7 @@ describe('buildTideAlignmentIndex', () => {
       tideOnTheLight: false,
       tideDirection: 'RISING',
       tideShortfall: 'HIGHER',
-      tideFitPhrase: 'wants high water · low tide, rising at 16:52 · 0.9 m of 4.3 m',
+      tideFitPhrase: 'wants high water · low tide, rising at 16:52',
     }));
     const entry = lookupForWindow(idx, 7, 'Bamburgh', '2026-08-14', 'SUNSET');
     expect(entry.aligned).toBe(false);
@@ -330,14 +328,14 @@ describe('buildTideAlignmentIndex', () => {
       nearestSolarOffsetPhrase: null,
       tideDirection: 'RISING',
       tideShortfall: 'HIGHER',
-      tideFitPhrase: 'wants high water · mid tide, rising at 05:42 · 2.6 m of 4.3 m',
+      tideFitPhrase: 'wants high water · mid tide, rising at 05:42',
     }));
     const entry = lookupForWindow(idx, 7, 'Bamburgh', '2026-08-14', 'SUNSET');
     expect(entry).not.toBeNull();
     expect(entry.aligned).toBe(false);
     expect(entry.onTheLight).toBeNull();
     expect(entry.phrase).toBeNull();
-    expect(entry.fitPhrase).toBe('wants high water · mid tide, rising at 05:42 · 2.6 m of 4.3 m');
+    expect(entry.fitPhrase).toBe('wants high water · mid tide, rising at 05:42');
   });
 
   it('SKIPS a slot with no tideState at all (an inland location\'s slot shape)', () => {
@@ -357,7 +355,6 @@ describe('buildTideAlignmentIndex', () => {
       phrase: null,
       level: null,
       direction: null,
-      height: null,
       shortfall: null,
       fitPhrase: null,
       tideMatch: null,
