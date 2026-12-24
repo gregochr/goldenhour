@@ -40,12 +40,12 @@ describe('App — AuthGate paths that stay in App.jsx', () => {
     localStorage.clear();
   });
 
-  it('a failed verification link: "Request a new verification email" returns to sign-in and the address to /', async () => {
+  it('a failed verification link: "Back to sign in" returns to sign-in and the address to /', async () => {
     verifyEmail.mockRejectedValue({ response: { data: { error: 'Link expired' } } });
     window.history.pushState({}, '', '/verify?token=vtok');
     render(<App />);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Request a new verification email' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Back to sign in' }));
 
     expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument();
     expect(screen.queryByTestId('verify-step')).not.toBeInTheDocument();
