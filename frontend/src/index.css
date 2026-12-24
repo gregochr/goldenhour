@@ -14458,6 +14458,13 @@ html.wf-vt-closing::view-transition-group(wf-map-morph) { animation-duration: 18
   background: var(--color-surface);
 }
 .wf-map-screen-titleblock { display: flex; flex-direction: column; flex: 1 1 140px; min-width: 0; }
+/* From tablet up the title block asks for room for its longest title, and for the verdict, a readable Best and
+   "medium confidence" (measured: 246px with "Too few rated"), so the window control or the tools wrap under it rather
+   than squeeze it. Wrapping then turns on the width alone, never on the window on screen. 250 and not more: a 1390px
+   view still holds one row beside the widest tools (the 200px origin chip, Find and Ask). */
+@media (min-width: 640px) {
+  .wf-map-screen-titleblock { flex-basis: 250px; }
+}
 .wf-map-screen-title {
   margin: 0;
   font-size: var(--fs-title);

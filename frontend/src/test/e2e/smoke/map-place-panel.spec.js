@@ -329,11 +329,11 @@ test.describe('Drive times landing under an open place sheet', () => {
 });
 
 /** The longest best-place suffix the header test gives a briefing slot: long enough to overflow any width's facts line. */
-const LONG_NAME = ' Riverside Footpath and Old Railway Viaduct';
+const LONG_NAME = ' Riverside Footpath, the Old Railway Viaduct and the Lower Footbridge below the Weir';
 
 /**
  * A reader with a 2h 30min reach and measured drives (so the header says "within 2h 30min"), and a briefing whose
- * windows alternate: even ones "low confidence" with a long best name, odd ones no confidence and the served name.
+ * windows alternate: even ones "medium confidence" (the longest) with a long best name, odd ones no confidence and the served name.
  */
 async function serveAlternatingWindows(page) {
   await page.addInitScript(() => {
@@ -358,7 +358,7 @@ async function serveAlternatingWindows(page) {
         const key = `${day.date}:${es.targetType}`;
         if (!order.has(key)) order.set(key, order.size);
         if (!es.window) continue;
-        es.window.confidence = isLow(day.date, es.targetType) ? 'low' : null;
+        es.window.confidence = isLow(day.date, es.targetType) ? 'medium' : null;
         for (const region of es.regions) {
           region.confidence = es.window.confidence;
           if (!isLow(day.date, es.targetType)) continue;
@@ -372,7 +372,7 @@ async function serveAlternatingWindows(page) {
     const res = await route.fetch();
     const body = await res.json();
     for (const windows of Object.values(body.tiers ?? {})) {
-      for (const w of windows) w.confidence = isLow(w.date, w.targetType) ? 'low' : null;
+      for (const w of windows) w.confidence = isLow(w.date, w.targetType) ? 'medium' : null;
     }
     await route.fulfill({ response: res, json: body });
   });
@@ -386,6 +386,7 @@ function measureWindow(page) {
     const facts = box('map-screen-facts');
     const confidence = el('[data-testid="map-screen-confidence"]')?.getBoundingClientRect();
     const head = el('.wf-map-screen-best-head');
+    const title = el('[data-testid="map-screen-title"]');
     const within = el('.wf-map-screen-best-within');
     return {
       header: box('map-screen-header').height,
@@ -396,19 +397,29 @@ function measureWindow(page) {
       // A fact that never shrinks must end inside the line.
       confidenceCut: confidence != null && confidence.right > facts.right + 0.5,
       nameCut: head != null && head.scrollWidth > head.clientWidth,
+      headWidth: head?.clientWidth ?? null,
+      titleCut: title.scrollWidth > title.clientWidth,
       within: within == null ? null : !within.hidden,
     };
   });
 }
 
-for (const [W, H] of [[1390, 800], [1024, 768], [390, 844], [320, 640]]) {
-  test.describe(`The map header while stepping windows at ${W}`, () => {
+// 720 and 1026 sit just past a point where the header's row wraps, and 1100 with the Ask dock is a narrow view in a
+// wide window: each is where the title block was once squeezed until the confidence was clipped.
+for (const [W, H, dock] of [
+  [1390, 800], [1100, 800, true], [1026, 768], [1024, 768], [720, 800], [390, 844], [320, 640],
+]) {
+  test.describe(`The map header while stepping windows at ${W}${dock ? ' with the Ask dock open' : ''}`, () => {
     test.use({ viewport: { width: W, height: H } });
 
     test('keeps one height, and the card below it does not move', async ({ page }) => {
       test.setTimeout(90_000);
       await serveAlternatingWindows(page);
       await loginAndWaitForForecast(page, 'pro');
+      if (dock) {
+        await page.getByTestId('ask-field').click();
+        await expect(page.getByTestId('ask-dock')).toBeVisible();
+      }
       // Not `plain`: clearing the door's lens would drop the reach tier, and with it the header's "within" clause.
       await openMapView(page, 0);
       await page.getByTestId('map-screen-find').click();
@@ -434,6 +445,9 @@ for (const [W, H] of [[1390, 800], [1024, 768], [390, 844], [320, 640]]) {
         expect(Math.abs(s.header - seen[0].header), `header height at ${s.id}`).toBeLessThanOrEqual(0.5);
         expect(Math.abs(s.facts - seen[0].facts), `facts line height at ${s.id}`).toBeLessThanOrEqual(0.5);
         expect(s.confidenceCut, `confidence cut at ${s.id}`).toBe(false);
+        expect(s.titleCut, `title cut at ${s.id}`).toBe(false);
+        // A Best fact is readable, not a sliver; at 320 the confidence leaves it less.
+        if (W >= 390 && s.headWidth != null) expect(s.headWidth, `best width at ${s.id}`).toBeGreaterThanOrEqual(60);
         // The docked panel hangs from the header; the phone's sheet stands on the peek bar, so its row is read
         // against the sheet's own top.
         const rowTop = W < 640 ? s.row - s.card : s.row;
