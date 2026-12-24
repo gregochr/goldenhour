@@ -18,6 +18,8 @@ import { act, render, screen } from '@testing-library/react';
 import { buildRegionVerdictIndex } from '../utils/mapVerdict.js';
 import { setRewind } from '../utils/rewind.js';
 import { tideIndexOf } from './tideFactsFixture.js';
+import { getAstroAvailableDates, getAstroConditions } from '../api/astroApi.js';
+import { getAuroraForecastAvailableDates } from '../api/auroraApi.js';
 
 vi.mock('leaflet', () => {
   const icon = () => ({});
@@ -73,7 +75,8 @@ vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'ADMIN' }
 let mockIsMobile = true;
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
 
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null }) }));
+let mockAuroraStatus = null;
+vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: mockAuroraStatus }) }));
 vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
 vi.mock('../api/auroraApi.js', () => ({
   getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
@@ -251,6 +254,7 @@ async function reportBounds(bounds) {
 beforeEach(() => {
   mockIsMobile = true;
   mockMapBounds = IN_VIEW_BOUNDS;
+  mockAuroraStatus = null;
   mapEventHandlers = [];
   counters.labels = 0;
   counters.events = [];
@@ -354,6 +358,159 @@ describe('P4e: the event memos hit, and time is an input', () => {
     expect(counters.events.length).toBeGreaterThan(rendersBefore);
     expect(Object.is(latest(counters.events), events1)).toBe(true);
     expect(Object.is(latest(counters.verdicts), verdicts1)).toBe(true);
+  });
+
+  /**
+   * The other half of the test above: each input of the event list, changed on its own, reaches the rows. An input the
+   * list forgot would leave the reader on the rows of the poll, the fetch or the day before.
+   */
+  describe('the event list takes up a changed input', () => {
+    afterEach(() => {
+      getAstroAvailableDates.mockReset().mockResolvedValue([]);
+      getAstroConditions.mockReset().mockResolvedValue([]);
+    });
+
+    const TOMORROW = '2026-01-16';
+    const rows = () => JSON.stringify(latest(counters.events));
+    // The FIRST render after a change, not the last: a later render may rebuild the list for its own reasons and hide
+    // that the change's own render showed the old rows.
+    const firstSince = (renders) => JSON.stringify(counters.events[renders]);
+    // The view is memoised: a prop the list does not read, new each time, is what makes it render again.
+    const anotherRender = () => ({ onOpenList: () => true });
+    const atSeven = () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(`${TODAY}T07:00:00Z`));
+    };
+    const laterWindow = {
+      key: `${TOMORROW}:SUNSET`, date: TOMORROW, targetType: 'SUNSET', label: 'Tomorrow', time: '16:14', bestRating: 5, conf: 1,
+    };
+
+    it.each([
+      ['a poll serves another window', (p) => ({ heat: { ...p.heat, windows: [...p.heat.windows, laterWindow] } })],
+      ['a forecast date is added', () => ({ forecastDates: [TODAY, TOMORROW, '2026-01-17'] })],
+      // Tomorrow's sunrise has no served window of its own, so it is a filler row, and a filler borrows its tide.
+      ['a tide is lent to a filler row', (p) => ({
+        heat: { ...p.heat, tideByWindow: new Map([[`${TOMORROW}:SUNRISE`, { tide: { state: 'HIGH' }, eventTime: `${TOMORROW}T08:23:00`, time: '08:23' }]]) },
+      })],
+      ['a big-seas day arrives', () => ({
+        bigSeas: [{ date: TODAY, alignedEvent: 'SUNSET', windowEnd: `${TODAY}T23:00:00` }],
+      })],
+    ])('when %s', async (_how, change) => {
+      atSeven();
+      const props = { heat: heatProp(), forecastDates: [TODAY, TOMORROW] };
+      const result = await renderMap(props);
+      const before = rows();
+      const renders = counters.events.length;
+
+      await rerenderMap(result, { ...props, ...change(props) });
+
+      expect(firstSince(renders)).not.toBe(before);
+    });
+
+    // A morning with no served window of its own has no row once it has passed, until its past window arrives.
+    it('when the past window of a passed morning arrives', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(`${TODAY}T10:00:00Z`));
+      const heat = heatProp();
+      heat.windows = heat.windows.filter((w) => w.targetType === 'SUNSET');
+      const props = { heat, forecastDates: [TODAY] };
+      const result = await renderMap(props);
+      const before = rows();
+      const renders = counters.events.length;
+
+      await rerenderMap(result, {
+        ...props, pastSolarWindows: [{ date: TODAY, targetType: 'SUNRISE', earliestEventTime: `${TODAY}T08:24:00` }],
+      });
+
+      expect(firstSince(renders)).not.toBe(before);
+    });
+
+    it('when a night that has ended stops being the one on screen', async () => {
+      atSeven();
+      getAstroAvailableDates.mockResolvedValue(['2026-01-14']);
+      getAstroConditions.mockResolvedValue([{ locationName: SPOT.name, stars: 4 }]);
+      mockAuroraStatus = { currentNightDate: '2026-01-14' };
+      const props = {
+        heat: heatProp(), forecastDates: ['2026-01-14', TODAY], date: '2026-01-14', autoEventType: 'ASTRO',
+      };
+      const result = await renderMap(props);
+      // The night ends while the reader is on it: its row stays, so the pill still has something to name.
+      mockAuroraStatus = { currentNightDate: TODAY };
+      await rerenderMap(result, { ...props, ...anotherRender() });
+      const onScreen = rows();
+      const renders = counters.events.length;
+
+      await rerenderMap(result, { ...props, date: TODAY, autoEventType: 'SUNSET' });
+
+      expect(onScreen).toContain('astro:2026-01-14');
+      expect(firstSince(renders)).not.toContain('astro:2026-01-14');
+    });
+
+    it('when the day has turned by the next render, with no timer run', async () => {
+      atSeven();
+      // The served night is held still, so the civil date is the only thing that moves.
+      mockAuroraStatus = { currentNightDate: TODAY };
+      const props = { heat: heatProp(), forecastDates: [TODAY, TOMORROW] };
+      const result = await renderMap(props);
+      const before = rows();
+      vi.setSystemTime(new Date(`${TOMORROW}T07:00:00Z`));
+
+      const renders = counters.events.length;
+
+      await rerenderMap(result, { ...props, ...anotherRender() });
+
+      expect(firstSince(renders)).not.toBe(before);
+    });
+
+    it('when the served current night moves on', async () => {
+      atSeven();
+      const props = { heat: heatProp(), forecastDates: [TODAY] };
+      getAstroAvailableDates.mockResolvedValue(['2026-01-14']);
+      getAstroConditions.mockResolvedValue([{ locationName: SPOT.name, stars: 4 }]);
+      mockAuroraStatus = { currentNightDate: '2026-01-14' };
+      const result = await renderMap(props);
+      const before = rows();
+      mockAuroraStatus = { currentNightDate: TODAY };
+
+      const renders = counters.events.length;
+
+      await rerenderMap(result, { ...props, ...anotherRender() });
+
+      expect(firstSince(renders)).not.toBe(before);
+    });
+
+    it('when a night\'s astro dates and then its conditions land', async () => {
+      atSeven();
+      let landDates;
+      let landConditions;
+      getAstroAvailableDates.mockReset().mockReturnValue(new Promise((resolve) => { landDates = resolve; }));
+      getAstroConditions.mockReset().mockReturnValue(new Promise((resolve) => { landConditions = resolve; }));
+      await renderMap({ heat: heatProp(), forecastDates: [TODAY] });
+      const before = rows();
+      const undated = counters.events.length;
+
+      await act(async () => { landDates([TODAY]); });
+      const dated = rows();
+      const firstDated = firstSince(undated);
+      const unrated = counters.events.length;
+      await act(async () => { landConditions([{ locationName: SPOT.name, stars: 4 }]); });
+
+      expect(firstDated).not.toBe(before);
+      expect(firstSince(unrated)).not.toBe(dated);
+    });
+
+    it('when the aurora dates land', async () => {
+      atSeven();
+      let land;
+      getAuroraForecastAvailableDates.mockReturnValueOnce(new Promise((resolve) => { land = resolve; }));
+      await renderMap({ heat: heatProp(), forecastDates: [TODAY] });
+      const before = rows();
+      const renders = counters.events.length;
+
+      await act(async () => { land([TODAY]); });
+
+      expect(firstSince(renders)).not.toBe(before);
+    });
   });
 
   describe('the pastness tick', () => {
