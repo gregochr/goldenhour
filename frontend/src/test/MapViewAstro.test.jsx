@@ -304,6 +304,17 @@ describe('MapView astro mode filtering', () => {
     await waitFor(() => expect(visibleCount()).toBe(2));
   });
 
+  it('keeps a named place with no bortleClass off an astro night', async () => {
+    renderMap({
+      heat: heatFor(makeLocations()),
+      planHandoff: {
+        source: 'plan', nonce: 1, date: TODAY, eventType: 'ASTRO', region: null, minRating: null, limitMinutes: null,
+        locationName: null, focusNames: ['DarkSite', 'LightPolluted'],
+      },
+    });
+    await waitFor(() => expect(visibleCount()).toBe(1));
+  });
+
   it('non-astro mode shows all locations including those without bortleClass', () => {
     renderMap({ heat: heatFor(makeLocations()) });
     expect(visibleCount()).toBe(3);

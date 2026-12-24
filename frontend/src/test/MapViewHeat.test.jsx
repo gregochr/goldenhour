@@ -1052,6 +1052,14 @@ describe('MapView heat — the modes it stands down for', () => {
     expect(screen.queryByTestId('wf-map-heat-legend')).toBeNull();
   });
 
+  it('still says the night is not scored when only a place outside the field has a star', async () => {
+    const locations = makeLocations();
+    auroraStatus = { active: true, level: 'MODERATE', currentNightDate: TODAY };
+    getAuroraLocations.mockResolvedValue([{ location: { name: locations[0].name }, stars: 4 }]);
+    await renderMap({ locations, heat: heatProp(), autoEventType: 'AURORA' });
+    expect(screen.getByTestId('wf-map-heat-unscored')).toHaveTextContent('This event is not scored yet');
+  });
+
   it('paints the live night from the LIVE aurora stars, and leaves an unrated location out', async () => {
     auroraStatus = { active: true, level: 'MODERATE', currentNightDate: TODAY };
     getAuroraLocations.mockResolvedValue([
