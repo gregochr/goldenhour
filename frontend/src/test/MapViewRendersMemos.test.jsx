@@ -365,6 +365,11 @@ describe('P4e: the event memos hit, and time is an input', () => {
    * list forgot would leave the reader on the rows of the poll, the fetch or the day before.
    */
   describe('the event list takes up a changed input', () => {
+    afterEach(() => {
+      getAstroAvailableDates.mockReset().mockResolvedValue([]);
+      getAstroConditions.mockReset().mockResolvedValue([]);
+    });
+
     const TOMORROW = '2026-01-16';
     const rows = () => JSON.stringify(latest(counters.events));
     // The FIRST render after a change, not the last: a later render may rebuild the list for its own reasons and hide
@@ -439,8 +444,6 @@ describe('P4e: the event memos hit, and time is an input', () => {
 
       expect(onScreen).toContain('astro:2026-01-14');
       expect(firstSince(renders)).not.toContain('astro:2026-01-14');
-      getAstroAvailableDates.mockResolvedValue([]);
-      getAstroConditions.mockResolvedValue([]);
     });
 
     it('when the day has turned by the next render, with no timer run', async () => {
@@ -474,8 +477,6 @@ describe('P4e: the event memos hit, and time is an input', () => {
       await rerenderMap(result, { ...props, ...anotherRender() });
 
       expect(firstSince(renders)).not.toBe(before);
-      getAstroAvailableDates.mockResolvedValue([]);
-      getAstroConditions.mockResolvedValue([]);
     });
 
     it('when a night\'s astro dates and then its conditions land', async () => {
@@ -496,8 +497,6 @@ describe('P4e: the event memos hit, and time is an input', () => {
 
       expect(firstDated).not.toBe(before);
       expect(firstSince(unrated)).not.toBe(dated);
-      getAstroAvailableDates.mockReset().mockResolvedValue([]);
-      getAstroConditions.mockReset().mockResolvedValue([]);
     });
 
     it('when the aurora dates land', async () => {

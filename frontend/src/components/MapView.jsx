@@ -55,7 +55,8 @@ import MapToolbar from './map/MapToolbar.jsx';
 import MapTopicChips from './map/MapTopicChips.jsx';
 import MapEmptyPills from './map/MapEmptyPills.jsx';
 import {
-  findEvIndex, isForwardableRow, isPastSolarWindow, solarHorizonDates, solarRowPredicate, anySolarRow, isNightKind, isHighWaterRow, nightLabel, EVENT_KIND, HIGH_WATER,
+  findEvIndex, isForwardableRow, isPastSolarWindow, solarHorizonDates, solarRowPredicate, anySolarRow, isNightKind,
+  isHighWaterRow, nightLabel, EVENT_KIND, HIGH_WATER,
 } from '../utils/mapEvents.js';
 import { olderDayLabels } from '../utils/mapOlderDayLabels.js';
 import { ANY_TIER_ID, reachIsMeasured, tierById } from '../utils/reachLens.js';

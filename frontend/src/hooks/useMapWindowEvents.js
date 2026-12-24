@@ -41,17 +41,11 @@ export function useMapScopePool({
    * stepper ticks are exactly the case that would have exposed it: standing on an aurora row is when
    * both neighbours are solar and both ticks must be coloured.
    *
-   * <p>⚠️ A plain {@code const}, <b>not</b> a {@code useMemo}. Hoisted with {@code mapEvents}
-   * (§3 M5 task 1), and ahead of it since {@code withScopedSolarTimes} reads this pool, to sit
-   * BEFORE the {@code if (!date || locations.length === 0)} early return a few hundred lines
-   * down; a {@code useMemo} there would be a conditional hook — that is
-   * the trap {@code scopedRatedCount}'s own doc block records having already paid for once, in a
-   * lint error and a "rendered fewer hooks" failure — but a plain {@code const} pays no such cost
-   * on either side of that line. The work is a `Set` over ~50 spots.
+   * <p>No {@code useMemo}: it is one of the provider's own arrays (or the shared empty one), so its identity is
+   * already stable and {@code regionsInScope} can depend on it.
    */
-  const verdictScopePool = heat?.enabled
-    ? ((heatArea ? heat?.areaSpots : heat?.spots) || EMPTY_POINTS)
-    : EMPTY_POINTS;
+  let verdictScopePool = EMPTY_POINTS;
+  if (heat?.enabled) verdictScopePool = (heatArea ? heat?.areaSpots : heat?.spots) || EMPTY_POINTS;
   const regionsInScope = useMemo(() => regionNamesOf(verdictScopePool), [verdictScopePool]);
   /**
    * The scope pool narrowed to the places inside the active drive tier (reach-scoped-card-plan R3), or the pool itself

@@ -16,10 +16,7 @@ import { formatEventTimeUk } from './conversions.js';
  * leave "…" beside it for good. Its cell reads "—" unless it is the window on screen;
  * `MapCallout`'s strip note says why.
  *
- * <p>A plain {@code const}, built fresh every render for the reason {@code mapEvents} above is:
- * that list is itself new on every render. ⚠️ Hoisted alongside {@code mapEvents} above (§3 M5
- * task 1) to sit BEFORE the {@code if (!date || locations.length === 0)} early return a few
- * hundred lines down — harmless to compute unconditionally, since it is not a hook.
+ * <p>A pure function, run on each render: a filter over a few tens of rows.
  *
  * @returns {Set<string>} their EV row ids
  */
@@ -47,9 +44,7 @@ export function buildWindowPosition({
    * Read by the phone peek sheet's Windows heading ({@code landingHeader(nextTwo)}) and by the window
    * pill's "is better" line ({@code betterNext} below).
    *
-   * <p>Built fresh every render, like {@code mapEvents} and {@code evVerdicts} above and for the
-   * identical reason: {@code mapEvents} is a new array on every render, so a memo listing it could
-   * never hit.
+   * <p>Run on each render: one pass over the rows.
    */
   const nextTwo = landingRows({ events: mapEvents, verdicts: evVerdicts });
 

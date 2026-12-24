@@ -120,17 +120,19 @@ describe('the Map\'s window time for a place with no forecast row', () => {
 describe('the Map\'s time on a window that has passed', () => {
   it('is the earliest among the places in scope, ahead of the time the past window was served with', async () => {
     const heat = { ...heatProp(), windows: [] };
-    const early = locations().map((loc) => ({
-      ...loc, forecastsByDate: new Map([[TODAY, { sunrise: { rating: 3, solarEventTime: `${TODAY}T08:17:00` } }]]),
-    }));
+    const risingAt = (loc, time) => ({
+      ...loc, forecastsByDate: new Map([[TODAY, { sunrise: { rating: 3, solarEventTime: `${TODAY}T${time}:00` } }]]),
+    });
+    // A place outside the scope rises first, so it is the one the past window was served with.
+    const far = { ...risingAt(locations()[0], '08:17'), id: 999, name: 'Far Away', regionName: 'Elsewhere' };
 
     await renderMap({
       heat,
-      locations: early,
+      locations: [...locations().map((loc) => risingAt(loc, '08:24')), far],
       autoEventType: 'SUNRISE',
-      pastSolarWindows: [{ date: TODAY, targetType: 'SUNRISE', earliestEventTime: `${TODAY}T08:24:00` }],
+      pastSolarWindows: [{ date: TODAY, targetType: 'SUNRISE', earliestEventTime: `${TODAY}T08:17:00` }],
     });
 
-    expect(pillTime()).toBe('08:17');
+    expect(pillTime()).toBe('08:24');
   });
 });
