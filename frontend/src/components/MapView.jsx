@@ -41,11 +41,7 @@ import MapCanvasLayers from './map/MapCanvasLayers.jsx';
 import { useChromeTlHeight } from '../hooks/useChromeTlHeight.js';
 import { useChromeBlHeight } from '../hooks/useChromeBlHeight.js';
 import { useTopicSelection } from '../hooks/useTopicSelection.js';
-import {
-  fourDayGrid, mapScopeNames, topicsOnRow,
-} from '../utils/mapTopics.js';
-import { buildTopicIndex } from '../utils/windowFirstTopics.js';
-import { scopeRegions } from '../utils/planOrigin.js';
+import { useMapTopicData } from '../hooks/useMapTopicData.js';
 import { bigSeasFor } from '../utils/bigSeas.js';
 import {
   bigSeasChipItems, dropProtectedBigSeasChips, NO_BIG_SEAS_CHIPS,
@@ -70,7 +66,7 @@ import {
   solarRowPredicate, anySolarRow, isNightKind, isHighWaterRow, nightLabel,
   EVENT_KIND, HIGH_WATER, nextClockBoundary,
 } from '../utils/mapEvents.js';
-import { dayName } from '../utils/dayNames.js';
+import { olderDayLabels } from '../utils/mapOlderDayLabels.js';
 import { buildEvVerdicts, regionNamesOf } from '../utils/mapVerdict.js';
 import { scopePoolWithinReach } from '../utils/mapReach.js';
 import { ANY_TIER_ID, reachIsMeasured, tierById } from '../utils/reachLens.js';
@@ -117,7 +113,7 @@ import {
 import { isDarkSkyLocation } from '../utils/locationPredicates.js';
 import {
   NO_STOOD_PLACES, EMPTY_DATES, NO_BIG_SEAS,
-  NO_HOT_TOPICS, NO_TOPIC_TYPES, NO_TOPIC_CHIPS, TIDE_TOPIC_TYPES, NO_LOCKED_TOPIC_TYPES, NO_HW_TICKS,
+  NO_HOT_TOPICS, NO_TOPIC_TYPES, NO_TOPIC_CHIPS, TIDE_TOPIC_TYPES, NO_LOCKED_TOPIC_TYPES,
   TOPIC_ANNOUNCE_MS, HW_DEADLINE_SLICE_MS, PAST_TICK_EPSILON_MS, NO_ASK_PICKS, NO_PAST_WINDOWS,
 } from '../utils/mapViewConstants.js';
 import {
@@ -3383,11 +3379,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     setOpenMapMenu(null);
     startOlderLoad();
   }
-  const olderDayLabel = olderDayDate ? dayName(olderDayDate, mapTodayStr).label : null;
-  // The most recently loaded older day, if it had no rows: the calendar form (`Fri 16`), since the line
-  // is a sentence about that one day (outcome-rating-plan.md §4 #15, amended 2026-10-17).
-  const emptyOlderDayLabel = emptyOlderDayDate ? dayName(emptyOlderDayDate, mapTodayStr).date : null;
-  const olderDayLoadingLabel = olderDayLoading ? dayName(olderDayLoading, mapTodayStr).label : null;
+  const { olderDayLabel, emptyOlderDayLabel, olderDayLoadingLabel } = olderDayLabels({
+    olderDayDate, emptyOlderDayDate, olderDayLoading, mapTodayStr,
+  });
 
   /**
    * The peek sheet's "Other windows" button value (map-mobile-sheet-plan.md §3 M2 task 3) — a scan
@@ -3719,59 +3713,13 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   }, [bigSeasDay, bigSeasRoster, zoom, bigSeasEvKind, bigSeasEvType, bigSeasEvPast, askPickNames]);
   /** Whether chips are drawn: the one condition the chip mounts and the legend key share. */
   const bigSeasShown = heatOffered && bigSeasChips.length > 0;
-  // ── The hot-topic chips (hot-topics-by-day-plan §3 M1) ────────────────────────────────────────────
-  // Topics come from the served `hotTopics` through the window index, never from `row.badges` (a filler
-  // or past row has none). The scope is the area's region names (§1.5), the roster the rings join to is
-  // the SCOPED catalogue - not `labelSpots`, which drops stood-down and star-floored places - and Big
-  // seas joins the FULL roster by id.
-  const topicIndex = useMemo(() => buildTopicIndex(hotTopics), [hotTopics]);
-  // The scope is the Plan tab's own list (`scopeRegions`, the heat strip's source), NOT the unique regions of
-  // `heat.areaSpots`: away from home an origin region with no heat spots empties `areaSpots`, which would read
-  // as "no filter" where Plan filters to that region. Empty (no filter) only while the area scope is off.
-  const topicScopeNames = useMemo(
-    () => mapScopeNames(
-      heat?.enabled ? scopeRegions(heat.spots, reachById, origin) : null,
-      heatArea,
-    ),
-    [heat?.enabled, heat?.spots, reachById, origin, heatArea],
-  );
-  const topicRoster = heat?.enabled ? ((heatArea ? heat.areaSpots : heat.spots) || EMPTY_POINTS) : locations;
-  const locationsById = useMemo(() => new Map(locations.map((loc) => [loc.id, loc])), [locations]);
-  const topicChips = useMemo(() => topicsOnRow({
-    row: activeMapEvent,
-    topicIndex,
-    hotTopics,
-    scopeNames: topicScopeNames,
-    palette,
-    bigSeasDay,
-    roster: topicRoster,
-    locationsById,
-    // The tide at the light is Pro and Admin (tide-light-pro-plan.md): LITE's chips read as before.
-    tideLight: !tideLocked,
-  }), [activeMapEvent, topicIndex, hotTopics, topicScopeNames, palette, bigSeasDay, topicRoster, locationsById,
-    tideLocked]);
-  // The four-day strip (M2): desktop and tablet; the phone shows the same grid in the peek sheet (M4). Built from the same index and
-  // scope as the chips, never from `row.badges`; no rows means no strip.
-  // The clock the Big seas test reads is the one `bigSeasFor` reads (`appNow()`), re-evaluated each minute
-  // (`gridClock`), so a Big seas bar cannot outlive the chip.
-  const gridClock = Math.floor(appNow().getTime() / 60000);
-  const topicGrid = useMemo(() => (fourDayGrid({
-    events: mapEvents,
-    topicIndex,
-    hotTopics,
-    scopeNames: topicScopeNames,
-    palette,
-    bigSeas,
-    todayStr: mapTodayStr,
-    activeRow: activeMapEvent,
-    nightDate: auroraNight,
-    now: new Date(gridClock * 60000),
-    tideMarks: !tideLocked,
-  })), [mapEvents, topicIndex, hotTopics, topicScopeNames, palette, bigSeas, mapTodayStr, activeMapEvent,
-    auroraNight, gridClock, tideLocked]);
-  // The daylight High-water times the big-seas chip's detail lists, each a button to its window: served by the grid
-  // (`fourDayGrid`), never derived here; only while the grid has a Big seas row to hang them on.
-  const pulldownHwTicks = topicGrid?.rows.some((topicRow) => topicRow.bigSeas) ? topicGrid.hwTicks : NO_HW_TICKS;
+  // The hot-topic chips and the four-day grid (hot-topics-by-day-plan §3 M1/M2): `hooks/useMapTopicData.js`.
+  const {
+    topicRoster, locationsById, topicChips, topicGrid, pulldownHwTicks,
+  } = useMapTopicData({
+    hotTopics, heat, heatArea, reachById, origin, locations, activeMapEvent, palette, bigSeasDay, tideLocked,
+    mapEvents, bigSeas, mapTodayStr, auroraNight,
+  });
   const topicRowId = activeMapEvent?.id ?? null;
   const pendingTopicAnnounce = useRef(null);
   // The High-water row last on screen (for the expiry transition); the selection's own High-water memory
