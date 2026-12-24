@@ -7,7 +7,7 @@ import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import {
-  act, cleanup, fireEvent, screen,
+  act, cleanup, screen,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { resetViewport } from './askViewport.js';
@@ -16,36 +16,27 @@ import {
   NOW, ownResponse, readyResponse, SALTBURN, settings, WHITBY,
 } from './askFixtures.js';
 import * as guideContext from '../context/GuideContext.jsx';
+import {
+  openArea, press, seen,
+} from './shellLayerHarness.jsx';
 
-const seen = vi.hoisted(() => ({ find: null, area: null }));
-const AREA = vi.hoisted(() => ({ id: 8, name: 'North', locationIds: [42] }));
+const sheet = vi.hoisted(() => ({ area: null }));
 
-vi.mock('../api/almanacApi.js', () => ({
-  getAlmanac: vi.fn(() => Promise.resolve({
-    builtFor: '2026-10-05', bands: null, counts: null, conditions: [], entries: [],
-  })),
-  ALMANAC_DAYS: 90,
-}));
-vi.mock('../api/askApi.js', async (importOriginal) => ({
-  ...(await importOriginal()), getReady: vi.fn(), ask: vi.fn(), getAskSettings: vi.fn(),
-}));
-vi.mock('../components/PlanSearch.jsx', () => ({
-  default: (props) => { seen.find = props; return <div role="dialog" data-testid="find-stub" />; },
-}));
+vi.mock('../api/almanacApi.js', async () => (await import('./shellLayerHarness.jsx')).almanacMock());
+vi.mock('../api/askApi.js', async (importOriginal) => (await import('./shellLayerHarness.jsx')).askApiMock(importOriginal));
+vi.mock('../components/PlanSearch.jsx', async () => (await import('./shellLayerHarness.jsx')).planSearchMock());
 vi.mock('../components/AreaSheet.jsx', () => ({
-  default: (props) => { seen.area = props; return <div role="dialog" data-testid="area-stub" />; },
+  default: (props) => { sheet.area = props; return <div role="dialog" data-testid="area-stub" />; },
 }));
 vi.mock('../components/YourPlacesRow.jsx', () => ({
   default: ({ onOpenArea }) => (
-    <button type="button" data-testid="area-chip" onClick={(e) => onOpenArea(AREA, e.currentTarget)}>chip</button>
+    <button type="button" data-testid="area-chip" onClick={(e) => onOpenArea({ id: 8, name: 'North', locationIds: [42] }, e.currentTarget)}>chip</button>
   ),
 }));
-vi.mock('../hooks/useAreaFind.js', async (importOriginal) => ({
-  ...await importOriginal(), default: () => ({ directory: [AREA], outlook: new Map() }),
-}));
+vi.mock('../hooks/useAreaFind.js', async (importOriginal) => (
+  (await import('./shellLayerHarness.jsx')).areaFindMock(importOriginal)));
 import { ask, getAskSettings, getReady } from '../api/askApi.js';
 
-const press = (node) => act(async () => { fireEvent.click(node); });
 const ROSTER = [
   { id: WHITBY, name: 'Whitby', lat: 54.49, lon: -0.61 },
   { id: SALTBURN, name: 'Saltburn', lat: 54.58, lon: -0.97 },
@@ -79,7 +70,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   resetViewport();
   seen.find = null;
-  seen.area = null;
+  sheet.area = null;
 });
 
 describe('the area sheet\'s focus flag', () => {
@@ -87,16 +78,14 @@ describe('the area sheet\'s focus flag', () => {
     renderAskShell({ width: 1280, ctx: matrixCtx() });
     const findButton = screen.getByTestId('window-first-search');
 
-    await press(findButton);
-    await vi.waitFor(() => expect(seen.find).not.toBeNull());
-    await act(async () => { seen.find.onPickArea(AREA); seen.find.onClose(); });
-    await vi.waitFor(() => expect(seen.area).not.toBeNull());
-    expect(seen.area.restoreFocusFallback()).toBe(findButton);
+    await openArea();
+    await vi.waitFor(() => expect(sheet.area).not.toBeNull());
+    expect(sheet.area.restoreFocusFallback()).toBe(findButton);
 
-    await act(async () => { seen.area.onClose(); });
+    await act(async () => { sheet.area.onClose(); });
     await press(screen.getByTestId('area-chip'));
 
-    expect(seen.area.restoreFocusFallback()).toBeNull();
+    expect(sheet.area.restoreFocusFallback()).toBeNull();
   });
 });
 
