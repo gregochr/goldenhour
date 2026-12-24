@@ -56,3 +56,22 @@ plus every WORTH_IT region and every GO or MARGINAL region shown as STAND_DOWN t
 
 Headlines over 7 words at most 4%, dangling at most 1%. Unsupported percentages, leaks and missing texts no worse than
 the old replay. Day words on later days under 1%.
+
+## 4. Result (2026-12-24)
+
+860 calls on `HAIKU_55_T`: the 680 stored inputs once, plus two more passes over the 90 WORTH_IT and GO or
+MARGINAL-to-STAND_DOWN regions. $0.458. The old column is the 640-text replay of the old prompt on the same model.
+
+| Measure | Old prompt | New prompt |
+|---|---|---|
+| Missing text, leaked key or code, unsupported percentage | 0 | 0 |
+| Headline over 7 words | 2.5% | 0.6% |
+| Dangling headline | 0.3% | 0.1% |
+| Day words | 4.1% | 0.1% |
+| "Stand down" in lower case | 3.0% | 0.2% |
+
+Read by hand: all 93 WORTH_IT texts, all 47 STANDDOWN-to-MAYBE texts, all 59 GO or MARGINAL-to-STAND_DOWN texts (and
+the headlines of their repeats), 40 UNRATED texts. No WORTH_IT text calls the event poor, and those with heavy low
+cloud name it as a risk. No STAND_DOWN text is optimistic and every MAYBE text is mixed. A few UNRATED texts for a
+cloudless sky say colour is unlikely; readers never see those. Known and accepted: a STAND_DOWN region with an open
+horizon and full high cloud is told as "high cloud mutes the colour", because the text follows the verdict.
