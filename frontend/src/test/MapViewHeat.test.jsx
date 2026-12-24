@@ -3845,3 +3845,51 @@ describe('MapView heat — the map night island follows the window kind, not the
     expect(heatLayerProps.surface).toBe('dark');
   });
 });
+
+describe('MapView heat — what a repeat pick, an away label and a door do to the frame', () => {
+  const northEast = () => latLngBounds(SPOTS.filter((s) => s.regionName === 'North East'), 0.06);
+  const pickRegion = (name) => {
+    fireEvent.click(screen.getByTestId('wf-jump-chip'));
+    fireEvent.click(screen.getAllByTestId('wf-jump-row').find((r) => r.textContent.includes(name)));
+  };
+
+  it('fits the same region again when it is picked a second time', async () => {
+    await renderMap({ heat: heatProp() });
+    pickRegion('North East');
+    fitBounds.mockClear();
+
+    pickRegion('North East');
+
+    expect(fitBounds).toHaveBeenCalledTimes(1);
+    expect(fitBounds).toHaveBeenCalledWith(northEast(), { padding: [40, 40], animate: false });
+  });
+
+  it('names the area a reader is planning around on the way back', async () => {
+    await renderMap({ heat: heatProp({ areaLabel: 'Around Keswick' }) });
+    pickRegion('The Borders');
+
+    fireEvent.click(screen.getByTestId('wf-jump-chip'));
+
+    expect(screen.getByTestId('wf-jump-reset')).toHaveTextContent('Back to Around Keswick');
+  });
+
+  it('leaves the sub-region frame when a door with no region resets the scope', async () => {
+    const heat = heatProp({ shaped: true, allowedBounds: [[54.4, -3.2], [55.2, -1.4]] });
+    const { rerender, locations } = await renderMap({ heat });
+    openFilters();
+    fireEvent.click(screen.getByTestId('wf-filters-scope-picks'));
+    fitBounds.mockClear();
+
+    await act(async () => {
+      rerender(
+        <MapView
+          locations={locations} date={TODAY} autoEventType={null} heat={heat}
+          planHandoff={{ source: 'plan', nonce: 1, date: TODAY, eventType: 'SUNSET' }}
+        />,
+      );
+    });
+
+    expect(fitBounds).toHaveBeenCalledTimes(1);
+    expect(fitBounds).toHaveBeenCalledWith(AREA_BOUNDS, { padding: [28, 28], animate: false });
+  });
+});
