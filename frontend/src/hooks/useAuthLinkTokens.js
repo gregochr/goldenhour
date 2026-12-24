@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { takeLinkToken } from '../utils/oneTimeLinkToken.js';
+import { takeLinkToken, takeNewLinkToken } from '../utils/oneTimeLinkToken.js';
 import { takeInviteToken } from '../utils/inviteLinkToken.js';
 
 /**
@@ -7,7 +7,8 @@ import { takeInviteToken } from '../utils/inviteLinkToken.js';
  * waitlist-invitation links, and the effects that drop the two that a signed-in session makes moot.
  *
  * <p>Two emailed links arrive here with a one-time token (read, and stripped from the address,
- * once per page load by {@code takeLinkToken}), and they must not share state. A link
+ * by {@code takeLinkToken} on load, and a second verification link pasted into the tab by
+ * {@code takeNewLinkToken}), and they must not share state. A link
  * on {@code /reset} is a password reset ({@code resetToken}); a token on any other path
  * ({@code /verify}, or the legacy {@code /}) is an email verification ({@code verifyToken}). A third,
  * the waitlist invitation ({@code inviteToken}), is read by {@code takeInviteToken}. The two clearing
@@ -39,6 +40,18 @@ export function useAuthLinkTokens(token) {
   // A waitlist invitation (`/register#invite=`, lifted from the address once per page load) opens the
   // registration form with the token. A signed-in browser ignores it (cleared below).
   const [inviteToken, setInviteToken] = useState(() => takeInviteToken());
+
+  // A second link pasted into the tab already on /verify changes only the fragment, so nothing reloads. Strip
+  // the address whoever is reading; only a signed-out reader has anything to verify.
+  useEffect(() => {
+    function onHashChange() {
+      if (window.location.pathname !== '/verify') return;
+      const next = takeNewLinkToken();
+      if (next && !token) setVerifyToken(next);
+    }
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, [token]);
 
   // Once authenticated, clear any leftover verify token from URL and state.
   // RegisterPage unmounts before its own cleanup can run, so we handle it here.

@@ -76,6 +76,11 @@ describe('the number the List shows first', () => {
     expect(list().count()).toBe(3);
   });
 
+  it('applies the Map drive limit to measured drives', () => {
+    const allSpots = [{ ...spot(1, 4), driveMinutes: 30 }, { ...spot(3, 5), driveMinutes: 90 }];
+    expect(list({ effectiveDriveTimeFilter: 45, selectedCard: { ...card, allSpots } }).count()).toBe(1);
+  });
+
   it('applies the Map rating floor', () => {
     expect(list({ minStars: 4 }).count()).toBe(2);
   });

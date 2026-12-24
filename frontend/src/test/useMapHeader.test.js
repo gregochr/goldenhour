@@ -91,4 +91,35 @@ describe('useMapHeader', () => {
     const { headerLight } = mount({ scoreIndex }).result.current;
     expect([headerLight.place, headerLight.windows.map((w) => w.label)]).toEqual(['Kelso', ['golden']]);
   });
+
+  describe('the light follows what it reads', () => {
+    const at = (start, end) => ({ goldenHourStart: `${DATE}T${start}:00`, goldenHourEnd: `${DATE}T${end}:00` });
+    const indexOf = (rows) => ({ byId: new Map(Object.entries(rows)), byName: new Map() });
+    const KELSO = { id: 1, name: 'Kelso' };
+
+    it("moves to the new window's times at the same place", () => {
+      const scoreIndex = indexOf({ [`1|${DATE}|SUNSET`]: at('15:00', '16:00'), [`1|${DATE}|SUNRISE`]: at('08:00', '09:00') });
+      const { result, rerenderWith } = mount({ selectedLoc: KELSO, scoreIndex, windowCardsByKey: new Map() });
+      const before = result.current.headerLight.windows[0].range;
+      rerenderWith({ activeMapEvent: { ...EVENT, eventType: 'SUNRISE' } });
+      expect([before, result.current.headerLight.windows[0].range]).toEqual(['15:00–16:00', '08:00–09:00']);
+    });
+
+    it('says when the place stops being the best one', () => {
+      const scoreIndex = indexOf({ [`1|${DATE}|SUNSET`]: at('15:00', '16:00') });
+      const { result, rerenderWith } = mount({ selectedLoc: KELSO, scoreIndex });
+      const before = result.current.headerLight.atBest;
+      const moved = { ...CARDS.values().next().value, bestReach: { locationId: 7, locationName: 'Alnwick', rating: 4 } };
+      rerenderWith({ windowCardsByKey: new Map([[windowKey(DATE, 'SUNSET'), moved]]) });
+      expect([before, result.current.headerLight.atBest]).toEqual([true, false]);
+    });
+
+    it('names the new place when its times are the same', () => {
+      const row = at('15:00', '16:00');
+      const scoreIndex = indexOf({ [`1|${DATE}|SUNSET`]: row, [`7|${DATE}|SUNSET`]: row });
+      const { result, rerenderWith } = mount({ selectedLoc: KELSO, scoreIndex, windowCardsByKey: new Map() });
+      rerenderWith({ selectedLoc: { id: 7, name: 'Alnwick' } });
+      expect(result.current.headerLight.place).toBe('Alnwick');
+    });
+  });
 });
