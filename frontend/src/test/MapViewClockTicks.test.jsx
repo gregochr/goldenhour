@@ -144,3 +144,30 @@ describe('the selected High-water row ending', () => {
     expect(onSelectDate).toHaveBeenCalledWith(LATER, { isNight: false });
   });
 });
+
+/**
+ * The High-water deadline timer on its own (step M9). The pastness timer covers the same instant 50 ms later, so the
+ * tests above stay green without this one: these two are inside what only it does.
+ */
+describe('the selected High-water row\'s own deadline timer', () => {
+  it('moves off the row at the instant it ends, ahead of the pastness tick', async () => {
+    fakeClock();
+    await openOnTomorrow();
+    await choose(idOf(TOMORROW));
+
+    await advance(new Date(`${TOMORROW}T13:00:00Z`).getTime() - Date.now());
+
+    expect(screen.getByTestId('wf-win-pill')).not.toHaveTextContent('High water');
+  });
+
+  it('moves off a row that had already ended when it was picked, without waiting out a slice', async () => {
+    fakeClock();
+    await openOnTomorrow();
+    sleepUntil(`${TOMORROW}T13:00:30Z`);
+
+    await choose(idOf(TOMORROW));
+    await advance(1);
+
+    expect(screen.getByTestId('wf-win-pill')).not.toHaveTextContent('High water');
+  });
+});
