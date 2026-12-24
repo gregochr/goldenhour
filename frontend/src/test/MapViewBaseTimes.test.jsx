@@ -10,7 +10,8 @@ import { act, screen, fireEvent } from '@testing-library/react';
 import './mapViewMocks.jsx';
 import { installGlanceHooks } from './mapViewGlanceHarness.jsx';
 import { mapViewState } from './mapViewMocks.jsx';
-import { TODAY, locations } from './mapViewGlanceFixtures.js';
+import { TODAY, locations, heatProp } from './mapViewGlanceFixtures.js';
+import { buildScoreIndex, buildSlotIndex } from '../utils/locationSheet.js';
 
 const { renderMap } = installGlanceHooks();
 
@@ -78,5 +79,58 @@ describe('the Map\'s window time', () => {
 
     expect(screen.getByTestId('wf-clock-held')).toHaveAttribute('aria-hidden', 'true');
     expect(screen.getByTestId('wf-win-pill')).not.toHaveAccessibleName(expect.stringContaining('00:00'));
+  });
+});
+
+/**
+ * A place with no forecast row of its own takes its minute from the briefing's slot, or failing that from its score.
+ */
+const NAMED = () => [locations().find((loc) => loc.name === 'Tynemouth'), locations().find((loc) => loc.name !== 'Tynemouth')];
+const MINUTE = ['16:03', '16:09'];
+const bare = () => locations().map((loc) => ({ ...loc, forecastsByDate: new Map() }));
+const fromSlots = () => ({
+  slotIndex: buildSlotIndex([{
+    date: TODAY,
+    eventSummaries: [{
+      targetType: 'SUNSET',
+      regions: [{
+        regionName: 'North East',
+        slots: NAMED().map((loc, i) => ({ locationName: loc.name, solarEventTime: `${TODAY}T${MINUTE[i]}:00` })),
+      }],
+    }],
+  }]),
+});
+const fromScores = () => ({
+  scoreIndex: buildScoreIndex(NAMED().map((loc, i) => ({
+    locationName: loc.name, date: TODAY, targetType: 'SUNSET', goldenHourEnd: `${TODAY}T${MINUTE[i]}:00Z`,
+  }))),
+});
+
+describe('the Map\'s window time for a place with no forecast row', () => {
+  it.each([['briefing slot', fromSlots], ['score', fromScores]])(
+    'prints the selected place\'s minute from its %s, and a hovered one\'s own', async (_from, index) => {
+      await renderMap({ baseLight: BASE, planHandoff: door, locations: bare(), ...index() });
+
+      expect(pillTime()).toBe(MINUTE[0]);
+      expect(tipLine(NAMED()[1].name)).toMatch(new RegExp(`${MINUTE[1]}$`));
+    },
+  );
+});
+
+describe('the Map\'s time on a window that has passed', () => {
+  it('is the earliest among the places in scope, ahead of the time the past window was served with', async () => {
+    const heat = { ...heatProp(), windows: [] };
+    const early = locations().map((loc) => ({
+      ...loc, forecastsByDate: new Map([[TODAY, { sunrise: { rating: 3, solarEventTime: `${TODAY}T08:17:00` } }]]),
+    }));
+
+    await renderMap({
+      heat,
+      locations: early,
+      autoEventType: 'SUNRISE',
+      pastSolarWindows: [{ date: TODAY, targetType: 'SUNRISE', earliestEventTime: `${TODAY}T08:24:00` }],
+    });
+
+    expect(pillTime()).toBe('08:17');
   });
 });
