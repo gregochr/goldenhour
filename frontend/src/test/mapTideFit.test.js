@@ -50,7 +50,7 @@ function tideIndex(entries) {
   return { byId, byName };
 }
 
-/** A map-tab label spot, in the shape `MapView.spotOf` builds since T3. */
+/** A map-tab label spot, in the shape `useMapSpots`' `spotOf` builds since T3. */
 function spot(name, {
   lat, lng, id = undefined, coastal = true, tideTier = null, tideTypes = [],
 } = {}) {

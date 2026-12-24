@@ -203,7 +203,12 @@ describe('the viewport tracker across renders', () => {
     const mounted = tracker();
     expect(mounted).toHaveLength(1);
 
+    // Coast into view, then out again: the handler's changed-answer counter moves both times.
     await press(screen.getByTestId('wf-filters-chip'));
+    await press(screen.getByTestId('wf-filters-scope-all'));
+    expect(screen.getByTestId('map-tide-button')).toBeInTheDocument();
+    await act(async () => { movingMap.fitBounds(AREA_BOX); });
+    expect(screen.queryByTestId('map-tide-button')).toBeNull();
 
     expect(tracker()[0]).toBe(mounted[0]);
   });

@@ -26,7 +26,7 @@ export function useMapSpots({
    * <p>⚠️ Appends the SELECTED location's own row when the pool's filters have dropped it (PR #734
    * review): {@code chipCandidates}' own "the selected location always gets its chip" guarantee
    * (P8) can only force a chip for a spot that actually exists in the array it is handed — a
-   * selection resolved from the full roster (see {@code selectedLoc}'s own comment in `MapView`) but absent from
+   * selection resolved from the full roster (see {@code selectedLoc}'s own comment in `hooks/useMapPlacePools.js`) but absent from
    * this FILTERED one got a ring and a callout with no chip to anchor beside. Pushed rather than
    * unshifted: {@code chipCandidates}' own selected-name handling already moves it to the front.
    */
@@ -80,7 +80,7 @@ export function useMapSpots({
   return { spotOf, labelSpots, askPickSpots, askActive };
 }
 
-/** The big-seas chips for the window on screen, and what the pull-down's line reads. */
+/** The big-seas chips for the window on screen, and the selection the callout's High-water lead reads. */
 export function useBigSeasChips({
   bigSeas, activeMapEvent, mapEvents, locations, driveMinutesFor, labelSpots, zoom, heatOffered,
 }) {

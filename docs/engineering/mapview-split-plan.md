@@ -153,7 +153,9 @@ Eighteen reorderings were run in memory, eight over 1,745 tests and ten over 2,3
 - **The tide hand-off is pinned** by `MapViewTideAfterRefit`, for the area refit after a scope switch. M0 could not pin it:
   `BoundsTracker` subscribed again on every render, so it missed a refit made in the same commit, and the Tide button went stale.
   The fix keeps the trackers' handlers to one identity. **So the callbacks passed to them (`handleTideBounds`, `setZoom`) must stay
-  stable wherever a later step moves them**, and the hand-off stays a layout effect. The `FitBoundsController` path has no pin.
+  stable wherever a later step moves them**, and the hand-off stays a layout effect. The `FitBoundsController` path had no pin;
+  M12 added one: `MapViewTideAfterRefit.test.jsx`, 'appears as the door fit brings in a place the door before it had
+  left out'.
 - Aurora gone (1039) stays before door landing: by reading, both write the event.
 - Door landing and lens lifetime (1299) cannot both act in one commit, so that pair needs no test. Draft 1 had this wrong.
 - For the other reorderings no test failed and no dependency was found. That is not proof, so the order is kept.
