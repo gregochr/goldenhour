@@ -271,6 +271,8 @@ Four PRs, in this order. Sizes are **measured on a prototype after each step**, 
 11. **Settings: a home save that lands wipes the result and Save row of a newer lookup**, while the field text stays. It gets its own PR after S8.
 12. **`UserSettingsModal.test.jsx`'s "where focus goes..." tests fail on some shuffle seeds**, on `main` too (18 tests; seeds 1, 3, 5, 8, 9 there). Cause unknown.
 13. **Open, server side, by reading.** `resend-verification` answers 200 for an unknown or already verified address, but 429 only for an account that is pending, after three sends in fifteen minutes. So the API can be made to tell whether an address has an unfinished registration. The new form shows the same sentence for both, which does not close the API. Closing it is a backend change.
+14. **Open, by reading. A new link pasted into the same tab on `/verify` does nothing.** Only the fragment changes, so nothing is sent: the old screen stays and the token stays in the address bar.
+15. **Open. After a failed verify, focus is on `body` and nothing is announced.**
 
 By reading only: a tap on the slider can fire both `touchend` and an emulated `mouseup` (820-821), so two saves.
 

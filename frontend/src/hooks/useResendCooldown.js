@@ -6,22 +6,32 @@ import { resendVerification } from '../api/authApi.js';
  * the page's {@code loading}.
  *
  * @param {object} page the page's {@code email} and its raw setter {@code setError}; {@code onSent} is told of a
- *   send, and with {@code limitIsSent} of a 429 too, which then sets no error
+ *   send, and with {@code limitIsSent} of a 429 too, which then sets no error; with {@code perAddress} the
+ *   minute holds only the address it last went to (trimmed, as the server reads it)
  * @returns {{resending: boolean, cooldown: number, resend: Function}} what {@code CheckEmailStep} and
  *   {@code RequestLinkForm} draw
  */
 export default function useResendCooldown({
-  email, setError, onSent = undefined, limitIsSent = false,
+  email, setError, onSent = undefined, limitIsSent = false, perAddress = false,
 }) {
-  const [cooldown, setCooldown] = useState(0);
+  const [seconds, setSeconds] = useState(0);
+  const [heldFor, setHeldFor] = useState('');
   const [resending, setResending] = useState(false);
 
   // Resend cooldown timer
   useEffect(() => {
-    if (cooldown <= 0) return;
-    const timer = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    if (seconds <= 0) return;
+    const timer = setTimeout(() => setSeconds((s) => s - 1), 1000);
     return () => clearTimeout(timer);
-  }, [cooldown]);
+  }, [seconds]);
+
+  // The server's limit is per account, so a corrected address need not wait out the typo's minute.
+  const cooldown = perAddress && email.trim() !== heldFor ? 0 : seconds;
+
+  function hold() {
+    setHeldFor(email.trim());
+    setSeconds(60);
+  }
 
   async function resend() {
     // One request per press: the cooldown only starts once the server has answered.
@@ -30,15 +40,15 @@ export default function useResendCooldown({
     setError('');
     try {
       await resendVerification(email);
-      setCooldown(60);
+      hold();
       onSent?.();
     } catch (err) {
       if (err?.response?.status === 429) {
-        setCooldown(60);
+        hold();
         if (limitIsSent) onSent?.();
         else setError('Too many requests. Please wait before trying again.');
       } else {
-        setError(err?.response?.data?.error ?? 'Failed to resend. Please try again.');
+        setError(err?.response?.data?.error ?? 'We couldn\'t send the email. Please try again.');
       }
     } finally {
       setResending(false);

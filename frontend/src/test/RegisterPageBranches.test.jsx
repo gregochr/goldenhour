@@ -186,7 +186,7 @@ describe('RegisterPage branches', () => {
 
       AuthApi.resendVerification.mockRejectedValueOnce(new Error('network'));
       fireEvent.click(screen.getByTestId('resend-button'));
-      await waitFor(() => expect(screen.getByTestId('resend-error')).toHaveTextContent('Failed to resend. Please try again.'));
+      await waitFor(() => expect(screen.getByTestId('resend-error')).toHaveTextContent('We couldn\'t send the email. Please try again.'));
     });
   });
 

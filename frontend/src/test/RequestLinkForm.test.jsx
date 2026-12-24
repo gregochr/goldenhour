@@ -9,13 +9,21 @@ vi.mock('../api/authApi.js', () => ({ resendVerification: vi.fn() }));
 
 /** The one sentence, whatever the address: it must not say whether an account exists. */
 const SENT = 'If that address has a registration waiting to be verified, we have emailed it a verification link. '
-  + 'Check your inbox and spam folder.';
+  + 'Use the newest one, and check your spam folder. If nothing arrives within 15 minutes, send it again.';
+const FAILED = 'We couldn\'t send the email. Please try again.';
 
 const back = vi.fn();
 const expired = () => render(<VerifyStep loading={false} error="Link expired" onBackToLogin={back} />);
 const field = () => screen.getByLabelText('Email');
 const send = () => screen.getByTestId('request-link-submit');
 const said = () => screen.getByRole('status');
+const type = (value) => fireEvent.change(field(), { target: { value } });
+const press = () => act(async () => { fireEvent.click(send()); });
+function waitTheMinute() {
+  for (let second = 0; second < 60; second += 1) {
+    act(() => { vi.advanceTimersByTime(1000); });
+  }
+}
 
 describe('asking for a new verification link', () => {
   beforeEach(() => {
@@ -45,6 +53,8 @@ describe('asking for a new verification link', () => {
 
     expect(resendVerification).toHaveBeenCalledWith('new@example.com');
     expect(said()).toHaveTextContent(SENT);
+    expect(said()).not.toHaveClass('sr-only');
+    expect(send()).toHaveClass('aria-disabled:opacity-40');
     expect(send()).toHaveTextContent('Send again in 60s');
     expect(send()).toHaveAccessibleName('Send again in a moment');
     expect(field()).toHaveFocus();
@@ -69,7 +79,7 @@ describe('asking for a new verification link', () => {
 
     await user.type(field(), 'new@example.com{Enter}');
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Failed to resend. Please try again.');
+    expect(screen.getByRole('alert')).toHaveTextContent(FAILED);
     expect(said()).toHaveTextContent('');
     await user.click(send());
     expect(screen.queryByRole('alert')).toBeNull();
@@ -94,22 +104,55 @@ describe('asking for a new verification link', () => {
     expect(field()).not.toHaveAttribute('readonly');
   });
 
-  it('drops the sentence when the address is edited, and sends again only after the minute', async () => {
+  it('takes the sentence away as soon as another send is accepted, and not for a refused press', async () => {
     vi.useFakeTimers();
     expired();
-    fireEvent.change(field(), { target: { value: 'one@example.com' } });
-    await act(async () => { fireEvent.click(send()); });
-    fireEvent.change(field(), { target: { value: 'two@example.com' } });
+    type('one@example.com');
+    await press();
+    await press();
+    expect(said()).toHaveTextContent(SENT);
+    waitTheMinute();
+    resendVerification.mockRejectedValueOnce(new Error('offline'));
+    await press();
     expect(said()).toHaveTextContent('');
+    resendVerification.mockReturnValue(new Promise(() => {}));
 
-    await act(async () => { fireEvent.click(send()); });
+    await press();
+
+    expect(send()).toHaveTextContent('Sending…');
+    expect(said()).toHaveTextContent('');
+  });
+
+  it('holds the minute only for the address it sent to, so a corrected one goes at once', async () => {
+    const user = userEvent.setup();
+    expired();
+    await user.type(field(), 'typo@example.com{Enter}');
+    type('right@example.com');
+    expect(said()).toHaveTextContent('');
+    expect(send()).not.toHaveAttribute('aria-disabled');
+    expect(send()).toHaveTextContent('Send a new verification email');
+
+    await user.type(field(), '{Enter}');
+
+    expect(resendVerification.mock.calls).toEqual([['typo@example.com'], ['right@example.com']]);
+    expect(send()).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('holds the sent address again when the reader goes back to it, until its minute is up', async () => {
+    vi.useFakeTimers();
+    expired();
+    type('one@example.com');
+    await press();
+    type('two@example.com');
+    type(' one@example.com ');
+
+    await press();
+
+    expect(send()).toHaveTextContent('Send again in 60s');
     expect(resendVerification).toHaveBeenCalledTimes(1);
-    for (let second = 0; second < 60; second += 1) {
-      act(() => { vi.advanceTimersByTime(1000); });
-    }
-    await act(async () => { fireEvent.click(send()); });
-
-    expect(resendVerification).toHaveBeenLastCalledWith('two@example.com');
+    waitTheMinute();
+    await press();
+    expect(resendVerification).toHaveBeenCalledTimes(2);
     expect(said()).toHaveTextContent(SENT);
   });
 
