@@ -297,13 +297,13 @@ class BriefingSlotTideFactsTest {
         }
 
         @Test
-        @DisplayName("a light on a high water reads level 1.0, FALLING, the high's height and day high")
+        @DisplayName("a light on a high water reads level 1.0, FALLING, the high's height")
         void lightOnAHighWater() {
             when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
                     10L, NINE_AM.minusDays(2), NINE_AM.plusDays(2))).thenReturn(fourExtremes);
 
             assertThat(facts.curveFacts(10L, NINE_AM, null)).isEqualTo(
-                    new CurveFacts(1.0, BriefingWindowTide.Direction.FALLING, 5.5, 5.5));
+                    new CurveFacts(1.0, BriefingWindowTide.Direction.FALLING, 5.5));
         }
 
         @Test
@@ -314,7 +314,7 @@ class BriefingSlotTideFactsTest {
                     10L, threePm.minusDays(2), threePm.plusDays(2))).thenReturn(fourExtremes);
 
             assertThat(facts.curveFacts(10L, threePm, null)).isEqualTo(
-                    new CurveFacts(0.0, BriefingWindowTide.Direction.RISING, 0.5, 5.5));
+                    new CurveFacts(0.0, BriefingWindowTide.Direction.RISING, 0.5));
         }
     }
 
@@ -385,7 +385,7 @@ class BriefingSlotTideFactsTest {
             assertThat(result).isEqualTo(new TideResult("HIGH", true, NINE_AM,
                     new BigDecimal("5.50"), true, false, LunarTideType.SPRING_TIDE, "FULL_MOON",
                     Boolean.TRUE, 0, "HW", Boolean.TRUE, "HW 09:00 · at sunrise", 1.0, "FALLING",
-                    "5.5 m", null, "high water, falling · HW 09:00 · at sunrise · 5.5 m", 0.75, null));
+                    "5.5 m", null, "high water, falling · HW 09:00 · at sunrise", 0.75, null));
             verify(tideFactDeriver).tightAlignmentWindowMinutes(55.6, -1.7, NINE_AM,
                     TargetType.SUNRISE);
         }
