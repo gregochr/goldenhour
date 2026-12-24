@@ -728,6 +728,15 @@ describe('the Filters count as the reach and type filters move it', () => {
     expect(activeCount()).toBe(1);
   });
 
+  it('counts each place type the reader switched on', async () => {
+    await show();
+    await act(async () => { h.filters.at(-1).onToggleType('SEASCAPE'); });
+
+    await act(async () => { h.filters.at(-1).onToggleType('LANDSCAPE'); });
+
+    expect(activeCount()).toBe(2);
+  });
+
   it('puts the shared drive tier back to Any on Clear all', async () => {
     const lens = reachLensStub(45);
     await show({ reachLens: lens, reachMeasured: true, reachById });

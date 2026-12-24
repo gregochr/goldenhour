@@ -1094,7 +1094,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     astroScores,
   } = useMapNightPreview({ night, eventType, nightDate, mapTodayStr, horizonDates });
 
-
   // Index briefing scores once per map so the per-location lookup is O(1), instead of scanning the
   // whole Map for every location.
   const briefingScoreIndex = useMemo(() => buildBriefingScoreIndex(briefingScores), [briefingScores]);
@@ -2349,7 +2348,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   }
 
   const { bounds, sunriseAzimuth, sunsetAzimuth } = buildMarkerGeometry({ locations, selectedLoc, date });
-
 
   const {
     scopeOwnCount, standFooterCount, countsSecondLine,

@@ -26,6 +26,7 @@ const LOCATIONS = [{
 }];
 const HOME = new Map([[1, { driveMinutes: 90, distanceMiles: 55 }]]);
 const BASE = new Map([[1, { driveMinutes: 40, distanceMiles: null }]]);
+const ORIGIN = { id: 7, name: 'North East', baseName: 'Alnwick' };
 const HEAT = {
   enabled: true,
   hasHome: true,
@@ -40,7 +41,7 @@ const HEAT = {
 };
 
 /** Mounts the map with the place already chosen, as a map door does. */
-async function showPlace(heat) {
+async function showPlace(heat, origin = null) {
   mapViewState.role = 'PRO_USER';
   panel.last = null;
   await act(async () => {
@@ -51,6 +52,7 @@ async function showPlace(heat) {
         autoEventType="SUNSET"
         forecastDates={[TODAY]}
         heat={heat}
+        origin={origin}
         reachById={HOME}
         planHandoff={{
           source: 'map', eventType: 'SUNSET', date: TODAY, locationName: 'Near', nonce: 1,
@@ -68,7 +70,7 @@ describe('MapView — the callout\'s miles', () => {
   });
 
   it('are none away from home, although the home map measured them', async () => {
-    await showPlace({ ...HEAT, driveOverrideById: BASE });
+    await showPlace({ ...HEAT, driveOverrideById: BASE }, ORIGIN);
 
     expect(panel.last.driveMinutes).toBe(40);
     expect(panel.last.distanceMiles).toBeNull();
