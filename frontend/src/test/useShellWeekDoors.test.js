@@ -73,6 +73,13 @@ describe('useShellWeekDoors', () => {
     });
   });
 
+  it('keeps a place id of 0 as the place to focus', () => {
+    vi.mocked(weekBestOf).mockReturnValue({ ...BEST, locationId: 0 });
+    const { input, doors } = run();
+    doors.openWeekBest({ currentTarget: from });
+    expect(input.openMap.mock.calls[0][0].focus).toStrictEqual({ kind: 'location', id: 0, name: 'Saltburn' });
+  });
+
   it('opens a best with no place id on the window alone', () => {
     vi.mocked(weekBestOf).mockReturnValue({ ...BEST, locationId: null });
     const { input, doors } = run();

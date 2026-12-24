@@ -1,6 +1,7 @@
 /**
  * Releases `WindowFirstShell`'s two phone popovers during render once their button is not drawn
- * (`shell-app-split-plan.md` F6).
+ * (`shell-app-split-plan.md` F6). A hook, though it calls none: it sets state during render, which React allows only
+ * from a component or a hook.
  *
  * @param {object} input
  * @param {?object} input.origin the away origin, or null at home

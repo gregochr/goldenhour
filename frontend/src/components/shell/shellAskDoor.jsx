@@ -1,14 +1,14 @@
 import React from 'react';
-import ShellAskFields from '../components/shell/ShellAskFields.jsx';
+import ShellAskFields from './ShellAskFields.jsx';
 
 /**
  * What `WindowFirstShell` hands Ask's surfaces, and the Ask field it places in the masthead or the map view's header
- * (`shell-app-split-plan.md` F6). No React hook inside: the objects and the element are new each render.
+ * (`shell-app-split-plan.md` F6). Not a hook: the objects and the element are new each render.
  *
  * @param {object} input the shell's own names; see `ShellAskFields` for what each is
  * @returns {{askDoor: object, askContent: object, askFields: React.ReactElement}}
  */
-export default function useShellAskDoor({
+export default function buildShellAskDoor({
   askLocked, askBlocked, askUpsellOpen, askUpsellId, askUpsellRootRef, askTriggerRef, onAskTriggerKeyDown,
   toggleAskUpsell, closeAskUpsell, isForeignDialogOpen, askViewSpec, askPickActions, askPlanActions, askEntry,
   askDockEntry, askEntryKind, askSurface, askFieldWidth, askSheetShown, askDockShown, openAskSheet, openAskDock,

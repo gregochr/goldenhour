@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import useShellAskDoor from '../hooks/useShellAskDoor.jsx';
+import buildShellAskDoor from '../components/shell/shellAskDoor.jsx';
 import ShellAskFields from '../components/shell/ShellAskFields.jsx';
 
 vi.mock('../components/shell/ShellAskFields.jsx', () => ({ default: () => null }));
@@ -17,15 +17,15 @@ const named = (names) => Object.fromEntries(names.map((name) => [name, { name }]
 const input = named([...DOOR, ...CONTENT, ...FIELDS]);
 const pick = (names) => Object.fromEntries(names.map((name) => [name, input[name]]));
 
-describe('useShellAskDoor', () => {
+describe('buildShellAskDoor', () => {
   it('gathers what the Ask surfaces share and what their content reads', () => {
-    const { askDoor, askContent } = useShellAskDoor(input);
+    const { askDoor, askContent } = buildShellAskDoor(input);
     expect(askDoor).toStrictEqual(pick(DOOR));
     expect(askContent).toStrictEqual(pick(CONTENT));
   });
 
   it('builds the Ask field with that door and everything that places it', () => {
-    const { askDoor, askFields } = useShellAskDoor(input);
+    const { askDoor, askFields } = buildShellAskDoor(input);
     expect(askFields.type).toBe(ShellAskFields);
     expect(askFields.props).toStrictEqual({ askDoor, ...pick(FIELDS) });
   });

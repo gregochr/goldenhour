@@ -11,13 +11,13 @@ import { heatSpotKey } from './heatSpots.js';
  */
 export default function shellSheetCard(sheetKey, windowCards, sheetScope) {
   const sheetCard = sheetKey == null ? null : windowCards.find((c) => c.key === sheetKey) || null;
-  const sheetCardShown = sheetCard != null
-    ? {
+  const sheetCardShown = sheetCard == null
+    ? null
+    : {
       ...sheetCard,
       allSpots: (sheetCard.allSpots || []).filter((spot) => sheetScope?.spotKeys?.has(
         heatSpotKey({ id: spot.locationId, name: spot.locationName }),
       ) ?? true),
-    }
-    : null;
+    };
   return { sheetCard, sheetCardShown };
 }

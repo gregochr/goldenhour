@@ -29,10 +29,9 @@ export default function useShellFurtherAhead({
   } = useFurtherAheadShellState();
   /**
    * A Further ahead entry's "plan" action: closes the shell's layers, then scrolls back up to This week
-   * ({@code scrollToThisWeek} says why). {@code onGoToPlan} accepts a date, which nothing reads yet (§11.9).
+   * ({@code scrollToThisWeek} says why). The caller ({@code onGoToPlan}) sends a date, which nothing reads yet (§11.9).
    */
-  const goToPlan = (date) => {
-    void date;
+  const goToPlan = () => {
     closeShellLayers();
     scrollToThisWeek();
   };

@@ -51,6 +51,12 @@ describe('useShellFindDoors', () => {
     expect(input.showOnMap.mock.calls[0][0].topicType).toBe('INVERSION');
   });
 
+  it.each(['2026-12-24', ':SUNSET', '2026-12-24:'])('opens nothing for the malformed window key "%s"', (key) => {
+    const { input, doors } = run();
+    doors.openWindowOnMap(key);
+    expect(input.showOnMap).not.toHaveBeenCalled();
+  });
+
   it('opens nothing with no map door', () => {
     expect(() => run({ showOnMap: null }).doors.openWindowOnMap('2026-12-24:SUNSET')).not.toThrow();
   });

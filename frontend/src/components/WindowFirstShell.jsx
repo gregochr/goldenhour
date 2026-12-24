@@ -53,7 +53,7 @@ import useShellFurtherAhead from '../hooks/useShellFurtherAhead.js';
 import shellSheetCard from '../utils/shellSheetCard.js';
 import useShellFindDoors from '../hooks/useShellFindDoors.js';
 import useShellWeekDoors from '../hooks/useShellWeekDoors.js';
-import useShellAskDoor from '../hooks/useShellAskDoor.jsx';
+import buildShellAskDoor from './shell/shellAskDoor.jsx';
 import useShellPopoverReleases from '../hooks/useShellPopoverReleases.js';
 import YourPlacesRow from './YourPlacesRow.jsx';
 import MapScreenFind from './shell/MapScreenFind.jsx';
@@ -497,8 +497,8 @@ export default function WindowFirstShell(props) {
   });
 
 
-  // What Ask's surfaces are handed, and the two fields (`useShellAskDoor`, F6).
-  const { askDoor, askContent, askFields } = useShellAskDoor({
+  // What Ask's surfaces are handed, and the two fields (`shell/shellAskDoor.jsx`, F6).
+  const { askDoor, askContent, askFields } = buildShellAskDoor({
     askLocked, askBlocked, askUpsellOpen, askUpsellId, askUpsellRootRef, askTriggerRef, onAskTriggerKeyDown,
     toggleAskUpsell, closeAskUpsell, isForeignDialogOpen, askViewSpec, askPickActions, askPlanActions, askEntry,
     askDockEntry, askEntryKind, askSurface, askFieldWidth, askSheetShown, askDockShown, openAskSheet, openAskDock,

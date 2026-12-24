@@ -3,6 +3,12 @@ import { weekBestOf } from '../utils/weekBest.js';
 import { areaMapWindow } from '../utils/areaFind.js';
 import { HOME_AND_PLACE } from '../utils/shellTables.js';
 
+/** The names of the spots that are the area's members, in the spots' order. */
+function spotNamesOf(heatSpots, area) {
+  const members = new Set(area.locationIds);
+  return heatSpots.filter((spot) => members.has(spot.id)).map((spot) => spot.name);
+}
+
 /**
  * `WindowFirstShell`'s doors onto the map from This week: a Your places chip, the week's best and the area sheet's
  * foot (`shell-app-split-plan.md` F6).
@@ -29,9 +35,7 @@ export default function useShellWeekDoors({
    */
   const openYourPlace = ({ window: win, focus, from }) => {
     if (focus?.kind === 'area') {
-      const members = new Set(focus.area.locationIds);
-      const names = heatSpots.filter((spot) => members.has(spot.id)).map((spot) => spot.name);
-      openMap({ window: win, focus: { kind: 'names', focusNames: names }, from });
+      openMap({ window: win, focus: { kind: 'names', focusNames: spotNamesOf(heatSpots, focus.area) }, from });
       return;
     }
     openMap({ window: win, focus, from, frame: HOME_AND_PLACE });
@@ -50,9 +54,9 @@ export default function useShellWeekDoors({
     if (!weekBest) return;
     openMap({
       window: { date: weekBest.date, eventType: weekBest.eventType },
-      focus: weekBest.locationId != null
-        ? { kind: 'location', id: weekBest.locationId, name: weekBest.place }
-        : null,
+      focus: weekBest.locationId == null
+        ? null
+        : { kind: 'location', id: weekBest.locationId, name: weekBest.place },
       from: event.currentTarget,
       frame: HOME_AND_PLACE,
     });
@@ -61,8 +65,7 @@ export default function useShellWeekDoors({
   const showAreaOnMap = (area) => {
     const target = areaMapWindow(heatStripCards, areaFind.outlook?.get(area.id));
     if (!target) return;
-    const members = new Set(area.locationIds);
-    const names = heatSpots.filter((spot) => members.has(spot.id)).map((spot) => spot.name);
+    const names = spotNamesOf(heatSpots, area);
     setAreaSheet(null);
     openMap({
       window: { date: target.date, eventType: target.targetType },
