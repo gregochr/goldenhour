@@ -104,6 +104,7 @@ vi.mock('../api/settingsApi.js', () => ({}));
 import MapView from '../components/MapView.jsx';
 import PlanSearch from '../components/PlanSearch.jsx';
 import { reachLensStub } from './reachLensStub.js';
+import { ANY_TIER_ID } from '../utils/reachLens.js';
 import { favouritesValue } from './favouritesKit.jsx';
 import { FavouritesContext } from '../context/FavouritesContext.jsx';
 
@@ -701,5 +702,47 @@ describe('the picks segment and the door lens\'s Clear take the view', () => {
     const before = taken();
     await press(() => h.filters.at(-1).doorLens.onClear());
     expect(taken()).toBe(before + 1);
+  });
+});
+
+describe('the Filters count as the reach and type filters move it', () => {
+  const reachById = new Map([[NEAR.id, { driveMinutes: 20 }], [FAR.id, { driveMinutes: 200 }]]);
+  const activeCount = () => h.filters.at(-1).activeCount;
+
+  it('drops the drive filter while a place picked beyond it is selected', async () => {
+    const props = { reachLens: reachLensStub(45), reachMeasured: true, reachById };
+    await show(props);
+    expect(activeCount()).toBe(1);
+
+    await show({ ...props, findPick: pickOf({ id: FAR.id, name: 'Far' }) });
+
+    expect(activeCount()).toBe(0);
+  });
+
+  it('counts a place type the reader switched on', async () => {
+    await show();
+    expect(activeCount()).toBe(0);
+
+    await act(async () => { h.filters.at(-1).onToggleType('SEASCAPE'); });
+
+    expect(activeCount()).toBe(1);
+  });
+
+  it('counts each place type the reader switched on', async () => {
+    await show();
+    await act(async () => { h.filters.at(-1).onToggleType('SEASCAPE'); });
+
+    await act(async () => { h.filters.at(-1).onToggleType('LANDSCAPE'); });
+
+    expect(activeCount()).toBe(2);
+  });
+
+  it('puts the shared drive tier back to Any on Clear all', async () => {
+    const lens = reachLensStub(45);
+    await show({ reachLens: lens, reachMeasured: true, reachById });
+
+    await act(async () => { h.filters.at(-1).onClearAll(); });
+
+    expect(lens.selectTier).toHaveBeenCalledExactlyOnceWith(ANY_TIER_ID);
   });
 });

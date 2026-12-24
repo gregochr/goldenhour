@@ -47,7 +47,6 @@ import {
   findEvIndex, isForwardableRow, isNightKind, isHighWaterRow, nightLabel, EVENT_KIND, HIGH_WATER,
 } from '../utils/mapEvents.js';
 import { olderDayLabels } from '../utils/mapOlderDayLabels.js';
-import { ANY_TIER_ID, reachIsMeasured, tierById } from '../utils/reachLens.js';
 import { heatSpotKey } from '../utils/heatSpots.js';
 import { listUnavailableReason } from '../utils/mapListReason.js';
 import { isGatedIn } from '../utils/pickScope.js';
@@ -62,7 +61,10 @@ import {
 } from './map/camera/cameraGeometry.js';
 import { useMapCamera } from '../hooks/useMapCamera.js';
 import { paneIsOffScreen } from '../utils/paneIsOffScreen.js';
-import { useMapFilters, DEFAULT_MIN_STARS } from '../hooks/useMapFilters.js';
+import { useMapFilters } from '../hooks/useMapFilters.js';
+import { useMapReach } from '../hooks/useMapReach.js';
+import { buildReachFacts } from '../utils/mapReachFacts.js';
+import { buildFilterSummary } from '../utils/mapFilterSummary.js';
 import { useMapMeasurements } from '../hooks/useMapMeasurements.js';
 import { sheetCover } from '../utils/placeSheet.js';
 import { askPeekMode, peekRestingHeight, peekTargetHeight } from '../utils/askPeek.js';
@@ -128,7 +130,7 @@ import { mapViewPropTypes } from './MapView.propTypes.js';
  * - `reachById` — the per-user HOME reach map (`{driveMinutes, distanceMiles}`). Originally read
  *   ONLY for the callout's straight-line miles fact; since D1 (plan-to-map-doors-plan.md) it is
  *   ALSO the tab's home-path source for `driveMinutesFor`, the Regions jump list and
- *   `mapReachMeasured` — see `driveMinutesFor`'s own doc block for the full unification. Deliberately
+ *   `mapReachMeasured` — see `driveMinutesFor`'s own doc block (`hooks/useMapReach.js`) for the unification. Deliberately
  *   separate from `heat.driveOverrideById` (the AWAY origin's drive minutes, already plumbed): an
  *   away origin's map has no `distanceMiles` at all (`utils/planOrigin.js`'s own rule — those miles
  *   are measured from home, and printing them under an away drive would put two journeys on one
@@ -314,102 +316,11 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     activeTypeFilters, minStars, showUnrated, showStandDown, darkSkyFilter,
     setActiveTypeFilters, setShowUnrated, setDarkSkyFilter,
   } = filters;
-  /**
-   * How far a location is, from wherever the caller is planning from.
-   *
-   * <p><b>An OVERWRITE, never a fallback.</b> When the reader's origin has moved to a region base
-   * it hands this component a base-measured map, and a location missing from that map must read as
-   * <em>unknown</em> — falling through to the reader's home figure would put two origins' journeys
-   * on one screen, which is the one thing the shared/per-user seam exists to prevent. Absent an
-   * override — the map at home — it reads `reachById`, the prop `WindowFirstMapPane` passes from the
-   * SAME provider that feeds the Plan cards, so the tab and the Plan cards cannot disagree about a
-   * drive after a refresh.
-   *
-   * <p>⚠️ Pre-existing bug, fixed on owner request: the override branch returned
-   * {@code driveOverride.get(...)} — the whole {@code {driveMinutes, distanceMiles}} entry
-   * (`originReachMap`'s own shape, `utils/planOrigin.js`) — rather than its {@code driveMinutes}
-   * NUMBER, under any away origin. Every arithmetic consumer misbehaved silently: the drive-time
-   * filter's {@code mins <= driveTimeFilter} compared a number against an object (always `false`,
-   * so the filter matched nothing once away) and every duration rendering (the callout's Drive
-   * fact, the label chips' hover tooltip) would have printed `[object Object]` the moment either
-   * read a number rather than re-formatting the whole entry. It predates P9 — P9's own
-   * {@code distanceMilesFor} below was built to read `reachById` directly rather than reuse this
-   * one, which is what kept the callout's own miles fact from ever hitting it. Still an OVERWRITE,
-   * never a fallback: a location absent from the override map reads `null`, never the home figure.
-   *
-   * <p>⚠️ {@code heat.beyondRegionNames} (`WindowFirstMapPane`'s own `heat` builder) is the ONE
-   * read on this tab that stays deliberately HOME-ONLY and does NOT route through this accessor —
-   * an away origin's scope is a single region, so "beyond your area" has nothing left to name.
-   * Recorded here, per D1, so the next audit does not refile it as a leak.
-   */
-  const driveOverride = heat?.driveOverrideById ?? null;
-  const driveMinutesFor = useCallback((locId) => {
-    if (driveOverride) return driveOverride.get(Number(locId))?.driveMinutes ?? null;
-    return reachById?.get(Number(locId))?.driveMinutes ?? null;
-  }, [driveOverride, reachById]);
-  /**
-   * The reach entry for a location from the map in force (home's, or the away origin's override), for the gate that
-   * narrows the scope pool by the drive tier. The SAME precedence {@code driveMinutesFor} applies.
-   */
-  const reachEntryFor = useCallback((locId) => (
-    (driveOverride ?? reachById)?.get(Number(locId)) ?? null
-  ), [driveOverride, reachById]);
-
-  /**
-   * The Map's drive tier IS the Plan bar's (reach-scoped-card-plan R3, D9): one shared {@code useReachLens} state, so
-   * a tier chosen on either tab is the tier on both, and the Map's "All" is the lens's Any. It replaced the Map's own
-   * {@code useState(0)}, which only caught up with the Plan on a door handoff.
-   *
-   * <p>⚠️ <b>Applied only where the reader's drives are measured.</b> The Plan's gate passes every spot for a reader
-   * with no measured drive (nothing to gate on), and a tier that is on by default (a weekday opens on 45 min) must
-   * not empty the Map of a reader whose home has no postcode. {@code reachMeasured} is the provider's once-computed
-   * answer for the active origin; a standalone mount derives it from the reach map in force.
-   *
-   * <p>A mount with no shared lens (a test, or any host without the provider) keeps a local state pinned to Any, so it
-   * draws exactly what the Map drew before. In the app the pane always hands the lens down.
-   */
-  const [localTierId, setLocalTierId] = useState(ANY_TIER_ID);
-  const driveTier = reachLens ? reachLens.tier : tierById(localTierId);
-  const selectDriveTier = reachLens ? reachLens.selectTier : setLocalTierId;
-  const driveTierMeasured = reachMeasured ?? reachIsMeasured(driveOverride ?? reachById);
-  // Filtering by drive time is Pro at every origin (docs/engineering/pro-features-gate-plan.md §9). The value is forced
-  // to Any where it is APPLIED, not at the setters (a click, the reset and the breadcrumb all set it), so a locked
-  // reader can never narrow the map by it; the count badge, the popover and the breadcrumb read this effective value.
-  // A Find pick relaxes the drive filter for the Map ALONE and in memory: the shared reach lens (which persists and
-  // moves the Plan bar too) is never written. The override names the place it was made for and lapses with that
-  // selection, so the reader's own tier is back the moment they look at anything else.
-  const [driveRelaxedFor, setDriveRelaxedFor] = useState(null);
-  const driveRelaxed = driveRelaxedFor != null && driveRelaxedFor === selectedLocationName;
-  const effectiveDriveTimeFilter = driveLocked || !driveTierMeasured || driveRelaxed
-    ? 0 : (driveTier?.limitMinutes ?? 0);
-  /** Sets the shared tier from the popover's minutes (0 is Any). */
-  const setDriveTimeFilter = useCallback((minutes) => {
-    selectDriveTier(minutes > 0 ? String(minutes) : ANY_TIER_ID);
-  }, [selectDriveTier]);
-  /**
-   * The drive point the callout's Drive minutes are measured to ("Glenridding"), when the place has one
-   * (reach-scoped-card-plan R1c) — read from the SAME map `driveMinutesFor` reads, so the name never describes a
-   * different journey from the minutes beside it (home map at home, the override away).
-   */
-  const driveToFor = useCallback((locId) => {
-    const entry = driveOverride ? driveOverride.get(Number(locId)) : reachById?.get(Number(locId));
-    return entry?.driveTo ?? null;
-  }, [driveOverride, reachById]);
-  /**
-   * Straight-line miles, for the selection callout's facts row ONLY (map-tab-v2-plan.md §3 P9) —
-   * `driveMinutesFor` above never carries a mile figure at all (it is minutes-only), so the callout's own {@code distanceMiles} fact reads
-   * this separate map instead.
-   *
-   * <p><b>Home origin only</b>, matching the reach-honesty rule the callout's own module comment
-   * states: `driveOverride` set means the reader has moved to a region base, and
-   * `originReachMap`'s own contract is that {@code distanceMiles} is ALWAYS null there — those miles
-   * are measured from home, and printing them beside an away drive would put two different journeys
-   * on one line (`utils/planOrigin.js`'s module comment). So this reads `null` outright once away,
-   * rather than looking the location up in a map that would answer with the wrong journey's number.
-   */
-  const distanceMilesFor = useCallback((locId) => (
-    driveOverride ? null : (reachById?.get(Number(locId))?.distanceMiles ?? null)
-  ), [driveOverride, reachById]);
+  // Drive and reach: the accessors, the shared tier and a Find pick's relaxation (`hooks/useMapReach.js`).
+  const {
+    driveOverride, driveMinutesFor, reachEntryFor, driveToFor, distanceMilesFor, driveTier, driveTierMeasured,
+    effectiveDriveTimeFilter, setDriveTimeFilter, setDriveRelaxedFor,
+  } = useMapReach({ heat, reachById, reachLens, reachMeasured, driveLocked, selectedLocationName });
   // Travel-day ranges — drive the "forecast not executed (away)" popup badge.
   const [travelRanges, setTravelRanges] = useState([]);
   useEffect(() => { fetchTravelDayRanges().then(setTravelRanges).catch(() => {}); }, []);
@@ -1182,32 +1093,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     astroPreviewDates, auroraPreviewDates, astroConditionsByDate, auroraResultsByDate, storedAuroraResults,
     astroScores,
   } = useMapNightPreview({ night, eventType, nightDate, mapTodayStr, horizonDates });
-
-  function toggleTypeFilter(type) {
-    if (activeTypeFilters.has(type)) forgetDoorFilters({ types: [type] });
-    setActiveTypeFilters((prev) => {
-      const next = new Set(prev);
-      if (next.has(type)) {
-        next.delete(type);
-      } else {
-        next.add(type);
-      }
-      return next;
-    });
-  }
-
-  function handleMinStarsClick(star) {
-    // Threshold control: selecting a level sets "this and above" and persists.
-    filters.setMinStarsPersisted(star);
-  }
-
-  function toggleShowUnrated() {
-    filters.toggleShowUnrated();
-  }
-
-  function toggleShowStandDown() {
-    filters.toggleShowStandDown();
-  }
 
   // Index briefing scores once per map so the per-location lookup is O(1), instead of scanning the
   // whole Map for every location.
@@ -2449,84 +2334,10 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     }
     : null;
 
-  /**
-   * The map "in force" for reach-MEASUREMENT purposes (D1, plan-to-map-doors-plan.md §3) — the
-   * SAME precedence {@code driveMinutesFor} applies (`driveOverride` away,
-   * `reachById` at home), computed once here and reused by `mapReachMeasured` below and by the
-   * Regions menu's jump rows (`utils/mapJumpRows.js`), so there is exactly one place that
-   * answers "which map is in force" (§1 #1 leak 1 — the jump list used to run its own second
-   * precedence expression).
-   */
-  const activeDriveMap = driveOverride ?? reachById ?? null;
-
-  /**
-   * The ring labels' own {@code reachMeasured} — "a real drive time gated this screen's reach
-   * lens" (§5.2), the same honesty rule the since-deleted {@code WindowRowFieldMap}'s ring labels apply.
-   *
-   * <p>⚠️ Read off the FULL {@code activeDriveMap} in force, never off {@code labelSpots} (map-tab-
-   * v2-plan.md §3 P8 review, a confirmed finding): {@code labelSpots} is built from
-   * {@code scopedVisibleLocations}, which the reader's own rating/subject/drive/dark-sky filters
-   * narrow — so filtering away every measured location would flip this flag from true to false
-   * while nothing about whether a drive time exists actually changed, and the ring label would
-   * then silently swap from a duration back to a bare distance for a reason that has nothing to do
-   * with reach honesty. "Was a drive time measured for this reader at all" is a fact about the
-   * FETCH, not about which pins the filters currently allow through.
-   *
-   * <p><b>D1:</b> "the map in force has at least one finite `driveMinutes`", additionally gated on
-   * `homeCoords` ONLY at home (the ring labels' own reason for the coordinate check — see
-   * `hasHomeCoords` below). Under an away origin with a measured region-base matrix this must read
-   * true even with no home postcode saved at all: the reader is planning from a base, not from
-   * home, so a missing HOME coordinate says nothing about whether THIS screen's drives are
-   * measured — the Filters popover's drive segment and the callout's duration wording must still
-   * be offered.
-   *
-   * <p>Three "is home known" reads live within a few lines of each other and answer three DIFFERENT
-   * questions on purpose — a future edit should reach for the right one rather than assume they are
-   * interchangeable: the bare {@code Boolean(homeCoords)} here asks "is a postcode saved at all"
-   * (short-circuited by `origin != null` first, so it only matters at home); `homeGeo` below is the
-   * origin-GATED coordinate fed to the drawn geography; `hasHomeCoords` further down is a
-   * shape-validity check on `homeGeo` specifically (`lat`/`lon` both present), for the Legend
-   * toggle's presence and `CentreOnHomeControl`'s `actionable` reasoning it doc-mirrors.
-   */
-  const mapReachMeasured = Boolean(activeDriveMap)
-    && Array.from(activeDriveMap.values()).some((entry) => Number.isFinite(entry?.driveMinutes))
-    && (origin != null || Boolean(homeCoords));
-
-  /**
-   * The home-geography gate (D1, plan-to-map-doors-plan.md §3) — the HOME marker, the reach rings,
-   * their labels and the legend's rings toggle draw ONLY at home. An away origin measures every
-   * drive from its own base town, so a HOME dot and rings drawn round the reader's actual house
-   * beside Keswick's drive times would be two origins' journeys on one screen — precisely what the
-   * increment's origin rule forbids
-   * (`docs/design/map-tab-v2/INCREMENT_plan_to_map_doors.md`: "origin changes every number").
-   * The app has no coordinate to draw for an away base at all — `toOrigin` carries only
-   * `{id, name, baseName}` (`utils/planOrigin.js`) — so "no marker" is the honest answer while
-   * away, not a gap; O-D4 tracks adding one, for both tabs together, if base coordinates are ever
-   * wired up.
-   *
-   * <p>{@code CentreOnHomeControl} deliberately keeps reading the RAW {@code homeCoords} prop, not
-   * this — see its own doc block (O-D5): it ALSO takes `origin` directly (not `homeGeo`) so its ⌂
-   * reads "Reset to My area" while away REGARDLESS of whether a postcode is saved, because its
-   * action (`resetToMyArea`) already refits to the origin's own region rather than to literal home
-   * and needs no home coordinate to do so.
-   */
-  const homeGeo = origin ? null : homeCoords;
-
-  /**
-   * Whether a real home COORDINATE exists FOR THIS SCREEN — the exact test `MapHeatLayer`'s
-   * reach-ring paint and `MapLabels`' ring-label candidates both gate on (`homeGeo?.lat != null &&
-   * homeGeo?.lon != null`), and what the Legend panel's rings toggle must gate its own PRESENCE on
-   * too (adversarial review C4). Reads {@code homeGeo}, never the raw {@code homeCoords} prop
-   * (D1) — so this is false under an away origin even when the reader HAS a saved postcode: the
-   * marker and the rings are a home-ONLY feature, not a "postcode exists" one.
-   * ⚠️ Deliberately NOT `heat?.hasHome` — that field answers a different question (the
-   * roster/reach-matrix's own "is there a home for planning-area purposes" signal, which is what
-   * `FiltersPopover`'s scope segment keys on) and can diverge from
-   * whether a home COORDINATE itself has resolved — a toggle gated on the wrong one is exactly the
-   * "control whose every press does nothing" the coherence rule elsewhere in this file already
-   * bans, just for a different control.
-   */
-  const hasHomeCoords = homeGeo?.lat != null && homeGeo?.lon != null;
+  // The reach map in force and what is known about home (`utils/mapReachFacts.js`).
+  const { activeDriveMap, mapReachMeasured, homeGeo, hasHomeCoords } = buildReachFacts({
+    driveOverride, reachById, origin, homeCoords,
+  });
 
   if (!date || locations.length === 0) {
     return (
@@ -2537,44 +2348,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   }
 
   const { bounds, sunriseAzimuth, sunsetAzimuth } = buildMarkerGeometry({ locations, selectedLoc, date });
-
-  // ── Map tab chrome: FiltersPopover + the legend popover's counts (map-tab-v2-plan.md §3 P7) ──
-  // The popover's chip shows a COUNT, never a text summary, and the count deliberately EXCLUDES scope — switching "My area" ⇄
-  // "Everywhere" reframes the camera rather than hiding anything the reader asked to see
-  // (README §4: "N = count of active filters, scope not counted").
-  //
-  // ⚠️ Admin stand-down/unknown toggles get the EXACT SAME treatment as scope — present, sticky,
-  // uncounted — adjudicated on review: they are debug LENSES that widen the pool back out to
-  // triaged/unrated locations a reader's own filters already excluded, not filters a reader chose
-  // to narrow anything by. Counting them would make "Filters (1)" mean "an admin is looking at
-  // triage data" as often as it means "this reader narrowed something", and Clear all resetting
-  // them would fight the exact debugging session they exist for. D-8 ("ride along" in an
-  // admin-only row) describes where they LIVE in the popover, not how the count or Clear all
-  // treat them.
-  const filterActiveCount = (minStars !== DEFAULT_MIN_STARS ? 1 : 0)
-    + activeTypeFilters.size
-    + (effectiveDriveTimeFilter > 0 ? 1 : 0)
-    + (darkSkyFilter ? 1 : 0);
-
-  /**
-   * The popover's "Clear all" — every READER filter, but never scope and never the admin
-   * stand-down/unknown lenses (both excluded for the reason `filterActiveCount` states above).
-   */
-  function clearAllMapFilters() {
-    setActiveTypeFilters(new Set());
-    filters.resetMinStars();
-    setDriveTimeFilter(0);
-    setDarkSkyFilter(false);
-    // "Clear all" leaves nothing of the reader's filters to hand back, and the door's own filter is
-    // gone with them, so the door's filter lens ends here: a stale snapshot would otherwise be
-    // unioned back in by the breadcrumb's `clear` or by the next door, resurrecting a filter the
-    // reader explicitly cleared. The spot-set lens (`focusLensNames`) is the breadcrumb's, not a
-    // reader filter, and stays.
-    endDoorFilterLens();
-    // A door's own narrowing (named spots, carried floor/reach/scope) is a filter the reader can see in the
-    // badge, so "Clear all" lifts it too: a standing lens with nothing else set must not survive the button.
-    if (doorLens) liftDoorLens();
-  }
 
   const {
     scopeOwnCount, standFooterCount, countsSecondLine,
@@ -2760,6 +2533,19 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       active: false, before: { types: new Set(), dark: false }, doorTypes: new Set(), doorDark: false,
     };
   }
+  /** A place type switched on or off, reporting a switch-OFF to {@link forgetDoorFilters}. */
+  function toggleTypeFilter(type) {
+    if (activeTypeFilters.has(type)) forgetDoorFilters({ types: [type] });
+    setActiveTypeFilters((prev) => {
+      const next = new Set(prev);
+      if (next.has(type)) {
+        next.delete(type);
+      } else {
+        next.add(type);
+      }
+      return next;
+    });
+  }
   /** The dark-sky toggle every surface shares, reporting a switch-OFF to {@link forgetDoorFilters}. */
   function toggleDarkSky() {
     if (darkSkyFilter) forgetDoorFilters({ dark: true });
@@ -2866,8 +2652,12 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       },
     }
     : null;
-  /** The Filters count as the reader sees it: their filters, plus one while a door's named spots or region still narrow. */
-  const filterActiveCountWithDoor = filterActiveCount + (doorLens && doorLensStanding ? 1 : 0);
+  // The Filters count and the popover's "Clear all" (`utils/mapFilterSummary.js`).
+  const { filterActiveCountWithDoor, clearAllMapFilters } = buildFilterSummary({
+    minStars, activeTypeFilters, effectiveDriveTimeFilter, darkSkyFilter, doorLens, doorLensStanding,
+    setActiveTypeFilters, resetMinStars: filters.resetMinStars, setDriveTimeFilter, setDarkSkyFilter,
+    endDoorFilterLens, liftDoorLens,
+  });
   /**
    * Selecting a jump row (README §2: "Selecting a row fits the map to that region's bounds.
    * If the region lies outside 'My area', it switches scope to Whole catalogue automatically" —
@@ -3422,10 +3212,12 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     clearRegionJump,
   });
   const filtersPopoverProps = buildFiltersPopoverProps({
-    openMapMenu, setOpenMapMenu, minStars, handleMinStarsClick, activeTypeFilters, toggleTypeFilter, seasonalFeatures,
+    openMapMenu, setOpenMapMenu, minStars, handleMinStarsClick: filters.setMinStarsPersisted, activeTypeFilters,
+    toggleTypeFilter, seasonalFeatures,
     role, driveLocked, driveTier, driveTierMeasured, setDriveTimeFilter, darkSkyFilter, toggleDarkSky, heat, heatArea,
     resetToMyArea, setJumpFitOverride, setPicksView, setHeatArea, bumpHeatFit, picksSegment, picksView,
-    isAuroraMode, isAstroMode, showStandDown, toggleShowStandDown, hasStandDown, showUnrated, toggleShowUnrated,
+    isAuroraMode, isAstroMode, showStandDown, toggleShowStandDown: filters.toggleShowStandDown, hasStandDown,
+    showUnrated, toggleShowUnrated: filters.toggleShowUnrated,
     hasUnrated, filterActiveCountWithDoor, isMobile, doorLens, scopedOwnCount, scopeOwnCount, clearAllMapFilters,
   });
   const windowControlProps = buildWindowControlProps({

@@ -68,7 +68,7 @@ The chips' and grid's data is built in `hooks/useMapTopicData.js`; the older-day
 
 ## The drive-time filter is Pro at every origin (pro-features-gate-plan.md D1, 2026-10-25)
 
-`driveLocked` travels `WindowFirstBriefingContext` → `WindowFirstMapPane` → `MapView` → `FiltersPopover` the way `tideLocked` does. For a Lite reader the Filters popover's "Drive time" segment is drawn like the reach lens: `.wf-lens-locked` grey, a real `disabled` on every button, a `wf-lens-pro` pill outside the grey. The value is forced to Any **where it is applied** (`effectiveDriveTimeFilter = driveLocked || !driveTierMeasured ? 0 : tier.limitMinutes` in `MapView`; the tier is the shared `useReachLens` one since R3), not at the setters, so the popover, the reset and the breadcrumb can write the shared state without ever hiding a spot; the filter-count badge, the popover's pressed state and the breadcrumb's reach clause read the effective value.
+`driveLocked` travels `WindowFirstBriefingContext` → `WindowFirstMapPane` → `MapView` → `FiltersPopover` the way `tideLocked` does. For a Lite reader the Filters popover's "Drive time" segment is drawn like the reach lens: `.wf-lens-locked` grey, a real `disabled` on every button, a `wf-lens-pro` pill outside the grey. The value is forced to Any **where it is applied** (`effectiveDriveTimeFilter = driveLocked || !driveTierMeasured || driveRelaxed ? 0 : tier.limitMinutes` in `hooks/useMapReach.js`; the tier is the shared `useReachLens` one since R3), not at the setters, so the popover, the reset and the breadcrumb can write the shared state without ever hiding a spot; the filter-count badge, the popover's pressed state and the breadcrumb's reach clause read the effective value.
 
 ## Scores and the written why are Pro (pro-features-gate-plan.md S1, 2026-10-25)
 
@@ -163,7 +163,7 @@ measured finite tier; it is unchanged until R3 gives the Map the shared drive st
 below a summit); its drive minutes are then measured to that point, not the pin. The reach entry (`driveTo`, home from
 `GET /api/user/settings/reach`, away from `originReachMap` reading `drivePointName` off the roster) reaches
 `calloutFacts({ driveTo })`, so the Drive fact reads `1h 20min to Glenridding` and prints **no miles** (they are
-measured to the pin). `MapView.driveToFor` reads the same map as `driveMinutesFor` (the override away), so the name never
+measured to the pin). `useMapReach`'s `driveToFor` reads the same map as `driveMinutesFor` (the override away), so the name never
 describes a different journey from the minutes beside it. ⚠️ The roster is `useForecasts`' `buildLocations`, which
 copies a fixed list of fields: `drivePointName`, `drivePointLat`/`Lon` (the "go" link's destination) and
 `driveTargetChangedAt` (PENDING or UNROUTABLE away) must be on it, or all three read as absent. The same name rides the Plan strip's peek chip
