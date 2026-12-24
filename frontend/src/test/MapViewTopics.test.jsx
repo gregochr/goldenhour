@@ -685,6 +685,32 @@ describe('MapView: the scope is the Plan tab\'s own list', () => {
   });
 });
 
+describe('MapView: the scope at home follows the reader’s drive times', () => {
+  const CUMBRIA_SPOT = {
+    id: 2, name: 'Buttermere-0', lat: 54.54, lng: -3.28, rid: 'Cumbria', regionName: 'Cumbria', bortleClass: 3,
+  };
+
+  it('leaves out the topics of a region measured to be beyond the planning area', async () => {
+    const spots = [SPOT, CUMBRIA_SPOT];
+    await act(async () => {
+      render(
+        <MapView
+          locations={[makeLocation()]}
+          date={TODAY}
+          forecastDates={[TODAY, SAT]}
+          autoEventType="SUNSET"
+          heat={{ ...heatProp(), spots, areaSpots: spots }}
+          hotTopics={HOT_TOPICS}
+          reachById={new Map([[SPOT.id, { driveMinutes: 500 }], [CUMBRIA_SPOT.id, { driveMinutes: 20 }]])}
+        />,
+      );
+    });
+
+    expect(screen.queryByTestId('wf-topic-chip-DUST')).toBeNull();
+    expect(screen.getByTestId('wf-topic-chip-AURORA')).toBeInTheDocument();
+  });
+});
+
 describe('MapView: the repaint key', () => {
   const OriginalRO = globalThis.ResizeObserver;
   const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
