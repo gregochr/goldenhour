@@ -165,3 +165,33 @@ describe('landing security headers', () => {
     expect(csp).not.toContain('app.photocast.online');
   });
 });
+
+describe('landing/Dockerfile fingerprints what the root pages reference', () => {
+  const landing = resolve(process.cwd(), '../landing');
+  const dockerfile = readFileSync(resolve(landing, 'Dockerfile'), 'utf8');
+  // The first fingerprint loop rewrites only the root pages; the second runs inside guide/ and only its pages.
+  const [, list] = dockerfile.match(/^RUN cd \/usr\/share\/nginx\/html && \\\n\s+for f in ([^;]+); do/m) ?? [];
+  const literal = (piece) => piece.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const globs = (list ?? '').trim().split(/\s+/).map(
+    (glob) => new RegExp(`^${glob.split('*').map(literal).join('[^/]*')}$`),
+  );
+  const references = [
+    ...new Set(
+      readdirSync(landing)
+        .filter((f) => f.endsWith('.html'))
+        .flatMap((f) => [...readFileSync(resolve(landing, f), 'utf8').matchAll(/\s(?:href|src)="([^"]+)"/g)])
+        .map(([, ref]) => ref)
+        .filter((ref) => !/^(?:[a-z]+:|\/\/)/i.test(ref) && /\.(?:css|js|webp|png|svg)(?:[?#]|$)/.test(ref)),
+    ),
+  ];
+
+  it('finds the loop and the references, including one in a subfolder', () => {
+    expect(list).toBeDefined();
+    expect(references).toContain('photocast.css');
+    expect(references).toContain('guide/shots/this-week-phone.webp');
+  });
+
+  it.each(references)('%s is matched by the first loop, so it gets a ?v= hash', (ref) => {
+    expect(globs.some((glob) => glob.test(ref))).toBe(true);
+  });
+});

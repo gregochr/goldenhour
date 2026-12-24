@@ -25,8 +25,9 @@ import ShellSpotList from './shell/ShellSpotList.jsx';
 import ShellLensBar from './shell/ShellLensBar.jsx';
 import ThisWeekBar from './shell/ThisWeekBar.jsx';
 import {
-  ASK_FIELD_WIDTH, ASK_VIEW,
+  ASK_FIELD_WIDTH, ASK_VIEW, SHELL_DEFAULTS,
 } from '../utils/shellTables.js';
+import withDefaults from '../utils/withDefaults.js';
 import { askHighlightOf, mapFindWindowsOf, mappablePlaceOf } from '../utils/shellDerivations.js';
 import { topWindowFor } from '../utils/planSearch.js';
 import { useAsk } from '../context/AskContext.jsx';
@@ -226,16 +227,17 @@ const WRAP_MAX_WIDTH = '1080px';
  *        is safe only because every Plan surface draws a home and none prompts for one — the map's
  *        ⌂ does, which is why `WindowFirstMapPane` and `MapView` take the prop bare.
  */
-export default function WindowFirstShell({
-  onOpenSettings, onSignOut, contentDisabled, onEvaluationScoresChange,
-  onSeasonalFeaturesChange, locations, mapPane, operationsPane, operationsOpen = false, onOpenOperations = null,
-  onCloseOperations = null, healthPill,
-  healthDot = null, healthStatusLine = null, light, onSetPostcode, homeCoords = null, onScreenChange = null,
-  mapHandoff = null, onOpenMapTab = null, settingsOpen = false,
-  forecastDates = null, registerCloseDialogs = null, onFindOnMap = null, onFindOpenChange = null,
-  registerOpenMap = null, loadMapRoute = null, onLoadMapRouteHandled = null,
-  placesHintDue = false, onDismissPlacesHint = null, onSettlePlacesHint = null,
-}) {
+export default function WindowFirstShell(props) {
+  const {
+    onOpenSettings, onSignOut, contentDisabled, onEvaluationScoresChange,
+    onSeasonalFeaturesChange, locations, mapPane, operationsPane, operationsOpen, onOpenOperations,
+    onCloseOperations, healthPill,
+    healthDot, healthStatusLine, light, onSetPostcode, homeCoords, onScreenChange,
+    mapHandoff, onOpenMapTab, settingsOpen,
+    forecastDates, registerCloseDialogs, onFindOnMap, onFindOpenChange,
+    registerOpenMap, loadMapRoute, onLoadMapRouteHandled,
+    placesHintDue, onDismissPlacesHint, onSettlePlacesHint,
+  } = withDefaults(props, SHELL_DEFAULTS);
   const {
     heatStripCards, heatPointSets, heatUnratedSets, heatStoodSets, heatGroundSets,
     heatSpots, reachById,

@@ -1,6 +1,6 @@
 # Splitting `UserSettingsModal.jsx` and `RegisterPage.jsx`
 
-**Status: settings in progress, registration surveyed again and ready to start at R2 (2026-12-23). Landed steps are in §9.** These are the last two of the four over-length files that follow
+**Status: settings in progress; registration steps R2 to R5 are built (2026-12-23). Landed steps are in §9.** These are the last two of the four over-length files that follow
 `shell-app-split-plan.md`. Both splits are **behaviour-preserving**, and every step follows that plan's §4 rules (pins first, a hook
 keeps its slot, a drawn block keeps its mount condition in the parent, one PR per step).
 
@@ -266,12 +266,13 @@ Four PRs, in this order. Sizes are **measured on a prototype after each step**, 
 6. ~~The waitlist email field has no label and no `autoComplete`.~~ Fixed in #2419.
 7. ~~The set-password form has no username field.~~ Fixed in #2423. Still not tried with a real password manager.
 8. ~~A double press on Resend sends two requests.~~ Fixed in #2419, with the focus dropped by `disabled` buttons.
-9. **New. A late duplicate verify frees the held password button.** Reproduced under `StrictMode` in jsdom. The second verify's `finally` (`RP:123`) sets `loading` to false even when its failure is ignored (`RP:120`).
-   If the reader has already pressed Complete registration, the button comes back and a second press sends a second set-password request.
-   By reading, the effect runs once in production, so this looks like a development-only fault today. The fix is small: skip that `setLoading` for the ignored failure.
-10. **New, by reading. "Request a new verification email" does not do that** (`RP:491-497`). It calls `onBackToLogin`, which opens the sign-in page, and that page has no resend.
-   Registering again with the same address works only with a **different username**: `UserService.createPendingUser` refuses a taken username before it clears the unfinished account.
-   Otherwise the reader waits for a reminder email, days later. The fix: ask for the address on that screen and call `POST /api/auth/resend-verification`, which already exists and is rate limited.
+9. ~~A late duplicate verify frees the held password button.~~ Fixed after R5: `useVerifyLink` leaves `loading` alone for the failure it ignores. A separate busy state for the password step would have been the larger change. Only seen under `StrictMode`.
+10. ~~"Request a new verification email" only opens sign-in.~~ Fixed after R5: the expired-link step asks for the address (`register/RequestLinkForm`) and calls `POST /api/auth/resend-verification`, which needs no Turnstile token.
+11. ~~Settings: a home save that lands wipes the result and Save row of a newer lookup, while the field text stays.~~ Fixed (`fix/settings-newer-lookup`, #2450).
+12. **`UserSettingsModal.test.jsx`'s "where focus goes..." tests fail on some shuffle seeds**, on `main` too (18 tests; seeds 1, 3, 5, 8, 9 there). Cause unknown.
+13. **Open, server side, by reading.** `resend-verification` answers 200 for an unknown or already verified address, but 429 only for an account that is pending, after three sends in fifteen minutes. So the API can be made to tell whether an address has an unfinished registration. The new form shows the same sentence for both, which does not close the API. Closing it is a backend change.
+14. **Open, by reading. A new link pasted into the same tab on `/verify` does nothing.** Only the fragment changes, so nothing is sent: the old screen stays and the token stays in the address bar.
+15. **Open. After a failed verify, focus is on `body` and nothing is announced.**
 
 By reading only: a tap on the slider can fire both `touchend` and an emulated `mouseup` (820-821), so two saves.
 
@@ -279,7 +280,7 @@ By reading only: a tap on the slider can fire both `touchend` and an emulated `m
 
 Also seen, and harmless by reading: the Welcome's `replaceState({}, …)` (`RP:294`) does not copy `history.state`, which `CLAUDE.md` asks of every `replaceState`. By reading, no dialog is open at that point.
 
-**Decided:** 9 and 10 are fixed together in one PR after R5, when `VerifyStep` and `useVerifyLink` exist. Until then R4 moves 9 as it is.
+**Decided:** 9 and 10 were fixed together in one PR after R5, once `VerifyStep` and `useVerifyLink` existed.
 
 ## 8. Not checked
 
@@ -297,6 +298,9 @@ Measured counts after each step (that plan's rule 13). Function counts are lines
 | S3 | `refactor/settings-emails` | #2425 | 2026-12-23 | `USM` 730 → 673 | 684 / 82 / 70 → 626 / 74 / 66 | It took 58 / 8 / 4 off the function, against 73 / 10 / 5 in §5.1. `hooks/useMarketingConsent.js` has two hooks, not one: `useMarketingConsent` above the settings read (the read lists its setter and ref) and `useMarketingRefocus` where the effect was, so the passive order of §3.1 (4) is unchanged. Its second-press guard is defence in depth: a real press is stopped by the disabled element in the browser, though a dispatched click still reaches `onChange`. No suppression row changed. |
 | R2 | `refactor/register-waitlist` | #2433 | 2026-12-23 | `RP` 584 → 497 | 549 / 48 / 59 → 461 / 40 / 50 | `max-lines` and `max-statements` cleared and were pruned. `useWaitlistForm` is called right after `loading`, ahead of the form's state, so R3's form hook can take its `open` (§3.2 item 3); `useTurnstileSlot` sits where the form's three Turnstile states were. The source scans read `src/test/registerSources.js`: add each new hook or util there; files in `components/register/` join by themselves. `utils/registerSteps.js` holds `STEPS` and `SUB_REGIONS_KICKER`. |
 | R3 | `refactor/register-form` | #2434 | 2026-12-23 | `RP` 497 → 343 | 461 / 40 / 50 → 307 / 31 / 27 | `useRegisterForm` takes the page's `email`, `error`, `loading`, `inviteToken`, three raw setters and `waitlist.open`, so it is called right after `useWaitlistForm`. It holds the form's own `useTurnstileSlot`. `email` stays in the page. No suppression row changed: `complexity` and `max-lines-per-function` wait for R5. A test that draws a step with a Turnstile slot uses `src/test/turnstileSlotFixture.js`. |
+| R4 | `refactor/register-verify` | #2442 | 2026-12-23 | `RP` 343 → 228 | 307 / 31 / 27 → 190 / 23 / 18 | `useVerifyLink` is called where `handleVerify` was, below the cooldown effect, so the effect order of §3.2 item 2 holds; its verify now lists `setStep`, `setError` and `setLoading`. `useSetPassword` follows it and takes `setupToken` and `completeRegistration`. §7 item 9 moved as it was. No suppression row changed. A registration hook test can take its setter spies and submit from `src/test/registerHookFixtures.js`. |
+| R5 | `refactor/register-steps` | #2444 | 2026-12-23 | `RP` 228 → 93 | 190 / 23 / 18 → 68 / 13 / 13 | `complexity` and `max-lines-per-function` cleared and were pruned: the page has no suppression left. `useResendCooldown` sits above `useVerifyLink`, so its effect runs first; `useRegisterSubRegions` and `useWelcome` come last, keeping the Welcome effect last. `useWelcome` and `WelcomeStep` are beyond the step's row in §5.2. The one `no-autofocus` disable moved to `HomeStep`. §7 items 9 and 10 are next. |
 | S4 | `refactor/settings-danger-zone` | #2431 | 2026-12-23 | `USM` 673 → 546 | 626 / 74 / 66 → 505 / 64 / 59 | It took 121 / 10 / 7 off the function, against 128 / 12 / 7 in §5.1. `useAccountDeletion` is called right after `useFocusLanding` (it takes `setFocusRequest`). The two components take the hook's result whole. No suppression row changed; as §5.1 said, none clears here. |
 | S5 | `refactor/settings-radius` | #2435 | 2026-12-23 | `USM` 546 → 473 | 505 / 64 / 59 → 432 / 61 / 51 | It took 73 / 3 / 8 off the function, against about 85 / 5 / 9 in §5.1. `useLocalRadius` is called after the refresh ids and above the read (it takes `setSettings`, `homeWrites` and `setDriveTimesPostcode`). The file is under its limit, as forecast: the `max-lines` suppression for the dialog is pruned. `handleRadiusCommit` moved verbatim. |
 | S6 | `refactor/settings-drive` | #2437 | 2026-12-23 | `USM` 473 → 394 | 432 / 61 / 51 → 352 / 46 / 41 | It took 80 / 15 / 10 off the function, against about 94 / 19 / 10 in §5.1. ⚠️ Statements did **not** clear as §5.1 forecast (46, limit 40), so no suppression row changed. `useDriveTimeRefresh` is called after `useAccountDeletion` and above `useLocalRadius`, so ids keep their order; `useMinuteClock` is called where the tick effect stood, so effects keep theirs. |
+| S7 | `refactor/settings-home` | #2447 | 2026-12-23 | `USM` 394 → 233 | 352 / 46 / 41 → 193 / 33 / 20 | It took 159 / 13 / 21 off the function, against about 157 / 15 / 19 in §5.1. `useHomeLocation` (74 lines, so not split further) is called after `useLocalRadius` and above the read, and `useGeolocationPostcode` is now called inside it; neither has an effect or an id. Statements clear here, not at S6, and that suppression is pruned; the function's length and complexity rows remain for S8. |
