@@ -1,4 +1,8 @@
-/** The Map's two wall-clock timers and the render keys they bump (mapview-split-plan.md, step M9). */
+/**
+ * The Map's two wall-clock timers and the render keys they bump (mapview-split-plan.md, step M9).
+ *
+ * <p>No effect here may set state synchronously: lint cannot see setters that arrive as arguments.
+ */
 import { useEffect, useState } from 'react';
 import { appNow, getRewindTo } from '../utils/rewind.js';
 import { nextClockBoundary } from '../utils/mapEvents.js';
