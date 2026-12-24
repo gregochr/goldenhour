@@ -42,7 +42,7 @@ export function useMapDates({
    * more fetch per kind. A night beyond the horizon that is not over still gets a real EV row —
    * this bound has no effect on `buildMapEvents` itself, whose own clip is D-14's
    * (`utils/mapEvents.js`) — and, once actually SELECTED, still gets its own dedicated fetch
-   * regardless of range through the `nightDate`-keyed single-night effects above; only the PREVIEW
+   * regardless of range through the `nightDate`-keyed single-night effects (`useNightAnswers`); only the PREVIEW
    * fetch is capped, so such a row reads "—" in the list.
    */
   const horizonDates = useMemo(() => solarHorizonDates({
