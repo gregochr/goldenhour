@@ -26,7 +26,7 @@ function ModelRow({ m, rated, pressed, laneLabel, onToggle, now }) {
       onClick={() => onToggle(m.model)}
       className={`${ROW_GRID} w-full cursor-pointer border-t disabled:cursor-default border-line px-1 py-[9px] text-left text-ctl enabled:hover:bg-[color-mix(in_srgb,var(--color-ink)_3%,transparent)] focus-visible:outline-2 focus-visible:outline-focus ${
         pressed ? 'bg-[color-mix(in_srgb,var(--color-ink)_5%,transparent)]' : ''
-      } ${m.fresh ? '' : 'text-ink-3 opacity-70'}`}
+      } ${m.fresh || !rated ? '' : 'text-ink-3 opacity-70'}`}
       data-testid={`sky-eval-model-row-${m.model}`}
       data-fresh={m.fresh}
     >

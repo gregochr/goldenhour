@@ -224,7 +224,7 @@ export function plotSeries(collected, production, window, scale) {
 }
 
 /**
- * The gold version lines inside the window, oldest first. Each has a 4-character label only where it fits at its own
+ * The dashed version lines inside the window, oldest first. Each has a 4-character label only where it fits at its own
  * x (kept inside the viewBox): newest first, the lower row, else the upper row, else no label.
  *
  * @param {Array<{sha: string, shortSha: string, message: string|null, committedAt: string|null}>} versions the served versions
@@ -247,8 +247,8 @@ export function versionMarkers(versions, startMs, endMs) {
       x: chartX(d.getTime(), startMs, endMs),
       labelX: null,
       labelY: CHART.top - 18,
-      detail: [shortSha, v.message, day].filter(Boolean).join(' · '),
-      ariaLabel: `Version ${[shortSha, v.message, day].filter(Boolean).join(', ')}`,
+      detail: [shortSha, day, v.message].filter(Boolean).join(' · '),
+      ariaLabel: `Version ${[shortSha, day, v.message].filter(Boolean).join(', ')}`,
     };
   });
   const rows = [{ y: CHART.top - 18, used: [] }, { y: CHART.top - 29, used: [] }];

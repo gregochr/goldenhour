@@ -374,6 +374,12 @@ describe('SkyEvalView: accuracy chart', () => {
     expect(lines.map((l) => l.querySelector('text').textContent)).toEqual(['c41e', 'a91b']);
   });
 
+  it('captions the version lines as dashed, and keys hollow points under the chart, not in it', async () => {
+    await mountView();
+    expect(screen.getByTestId('sky-eval-accuracy')).toHaveTextContent('dashed lines are new versions');
+    expect(screen.getByTestId('sky-eval-accuracy-svg')).not.toHaveTextContent('hollow');
+  });
+
   it('names the chart by what it measures, not as accuracy', async () => {
     await mountView();
     expect(screen.getByRole('heading', { name: 'Ratings within expected ranges' })).toBeInTheDocument();
@@ -436,7 +442,7 @@ describe('SkyEvalView: chart period', () => {
     expect([points('SONNET_55'), points('OPUS'), versionLines()]).toEqual([3, 1, 3]);
     click('sky-eval-chart-range-all');
     expect([points('SONNET_55'), points('OPUS'), versionLines()]).toEqual([4, 1, 3]);
-    expect(scaleText()).toBe('Scale runs from 40% to 100%, not from 0%.');
+    expect(scaleText()).toBe('Scale runs from 40% to 100%, not from 0%. Hollow points are manual runs.');
     expect(screen.getByTestId('sky-eval-accuracy-svg').getAttribute('aria-label')).toContain(', all time, ');
   });
 
@@ -462,18 +468,18 @@ describe('SkyEvalView: chart period', () => {
     }
   });
 
-  it('drops the scale sentence when the floor is zero', async () => {
+  it('keeps only the hollow-points sentence when the floor is zero', async () => {
     await mountView(overview({
       sessions: [session({ byModel: [{ model: 'SONNET_55', runCount: 1, inBandPct: 0 }] })],
     }));
-    expect(scaleText()).toBeNull();
+    expect(scaleText()).toBe('Hollow points are manual runs.');
     expect(screen.getByTestId('sky-eval-accuracy-svg').getAttribute('aria-label')).toContain('scale from 0% to 100%');
   });
 
   it('says when the period holds nothing', async () => {
     await mountView(overview({ sessions: [session({ startedAt: '2026-08-01T04:00:00Z' })] }));
     expect(emptyText()).toBe('No ratings in the last 60 days.');
-    expect(scaleText()).toBe('Scale runs from 90% to 100%, not from 0%.');
+    expect(scaleText()).toBe('Scale runs from 90% to 100%, not from 0%. Hollow points are manual runs.');
     click('sky-eval-chart-range-all');
     expect(emptyText()).toBeNull();
   });
@@ -541,9 +547,9 @@ describe('SkyEvalView: models shown in the chart', () => {
 
   it('fits the scale to the models shown', async () => {
     await mountView(history());
-    expect(scaleText()).toBe('Scale runs from 70% to 100%, not from 0%.');
+    expect(scaleText()).toBe('Scale runs from 70% to 100%, not from 0%. Hollow points are manual runs.');
     click('sky-eval-chart-chip-SONNET_55');
-    expect(scaleText()).toBe('Scale runs from 90% to 100%, not from 0%.');
+    expect(scaleText()).toBe('Scale runs from 90% to 100%, not from 0%. Hollow points are manual runs.');
   });
 
   it('names a chosen model with nothing in the period, but says nothing under All', async () => {
@@ -571,7 +577,7 @@ describe('SkyEvalView: version lines', () => {
   const hit = (sha) => screen.getByTestId(`sky-eval-version-hit-${sha}`);
   const readout = () => screen.getByTestId('sky-eval-chart-version').textContent;
   const HINT = 'Point at or tap a dashed line for its version';
-  const HEAD_DETAIL = 'a91b0e2 · Prompt: stricter cirrus penalty · Mon 2 Nov';
+  const HEAD_DETAIL = 'a91b0e2 · Mon 2 Nov · Prompt: stricter cirrus penalty';
 
   it('hints until a line is pointed at, then prints its commit, message and date', async () => {
     await mountView();
@@ -587,7 +593,7 @@ describe('SkyEvalView: version lines', () => {
     await mountView();
     click('sky-eval-version-hit-a91b0e2');
     fireEvent.mouseEnter(hit(PREV.shortSha));
-    expect(readout()).toBe('c41e2d8 · Scorer: per-fixture band tolerance · Sat 24 Oct');
+    expect(readout()).toBe('c41e2d8 · Sat 24 Oct · Scorer: per-fixture band tolerance');
     fireEvent.mouseLeave(hit(PREV.shortSha));
     expect(readout()).toBe(HEAD_DETAIL);
   });
@@ -597,7 +603,7 @@ describe('SkyEvalView: version lines', () => {
     const first = hit(PREV.shortSha);
     const last = hit('a91b0e2');
     expect([first.getAttribute('tabindex'), last.getAttribute('tabindex')]).toEqual(['0', '-1']);
-    expect(last).toHaveAccessibleName('Version a91b0e2, Prompt: stricter cirrus penalty, Mon 2 Nov');
+    expect(last).toHaveAccessibleName('Version a91b0e2, Mon 2 Nov, Prompt: stricter cirrus penalty');
     const onKey = vi.fn();
     window.addEventListener('keydown', onKey);
     act(() => { first.focus(); });
@@ -614,12 +620,35 @@ describe('SkyEvalView: version lines', () => {
     window.removeEventListener('keydown', onKey);
   });
 
+  it('lets the keyboard take over from a pointer resting on a line', async () => {
+    await mountView();
+    const first = hit(PREV.shortSha);
+    fireEvent.mouseEnter(first);
+    click(`sky-eval-version-hit-${PREV.shortSha}`);
+    act(() => { first.focus(); });
+    fireEvent.keyDown(first, { key: 'ArrowRight' });
+    expect(readout()).toBe(HEAD_DETAIL);
+  });
+
+  it('leaves the series lines out of the pointer\'s way and the points in it', async () => {
+    await mountView();
+    const series = screen.getByTestId('sky-eval-series-SONNET_55');
+    expect(series.querySelector('polyline')).toHaveAttribute('pointer-events', 'none');
+    expect(series.querySelector('circle')).not.toHaveAttribute('pointer-events');
+  });
+
+  it('encloses both label rows in a line\'s target', async () => {
+    await mountView();
+    expect(hit('a91b0e2')).toHaveAttribute('y', '-10');
+    expect(hit('a91b0e2')).toHaveAttribute('height', '238');
+  });
+
   it('chooses with Enter and Space', async () => {
     await mountView();
     fireEvent.keyDown(hit('a91b0e2'), { key: 'Enter' });
     expect(readout()).toBe(HEAD_DETAIL);
     fireEvent.keyDown(hit(PREV.shortSha), { key: ' ' });
-    expect(readout()).toBe('c41e2d8 · Scorer: per-fixture band tolerance · Sat 24 Oct');
+    expect(readout()).toBe('c41e2d8 · Sat 24 Oct · Scorer: per-fixture band tolerance');
   });
 
   it('forgets a chosen line that leaves the period', async () => {
@@ -752,7 +781,7 @@ describe('SkyEvalView: all models', () => {
   });
 
   it('dims a stale model and marks it older version', async () => {
-    await mountView();
+    await mountView(history());
     const opus = screen.getByTestId('sky-eval-model-row-OPUS');
     expect(opus).toHaveAttribute('data-fresh', 'false');
     expect(opus.className).toContain('opacity-70');

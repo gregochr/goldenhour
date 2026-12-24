@@ -23,7 +23,7 @@ AccuracyGrid.propTypes = { scale: PropTypes.shape({ bottom: PropTypes.number, ti
 export function AccuracyLines({ series }) {
   return series.map((s) => (
     <g key={s.model} data-testid={`sky-eval-series-${s.model}`} data-production={s.production}>
-      <polyline fill="none" style={{ stroke: modelColour(s.model) }} strokeWidth={s.production ? 2 : 1.25} points={s.polyline} />
+      <polyline fill="none" style={{ stroke: modelColour(s.model) }} strokeWidth={s.production ? 2 : 1.25} points={s.polyline} pointerEvents="none" />
       {s.points.map((p) => (
         <circle
           key={`${p.startedAt}`}
@@ -43,20 +43,13 @@ export function AccuracyLines({ series }) {
 
 AccuracyLines.propTypes = { series: PropTypes.array.isRequired };
 
-/** The date ticks under the plot and the key to hollow points. */
+/** The date ticks under the plot. */
 export function AccuracyAxis({ ticks }) {
-  return (
-    <>
-      {ticks.map((t) => (
-        <text key={t.x} x={t.x} y={CHART.height - 5} textAnchor={t.anchor} className="fill-ink-3 tabular-nums text-kicker">
-          {t.label}
-        </text>
-      ))}
-      <text x={CHART.width - CHART.right} y={CHART.height - CHART.bottom - 6} textAnchor="end" className="fill-ink-3 tabular-nums text-kicker">
-        hollow = manual
-      </text>
-    </>
-  );
+  return ticks.map((t) => (
+    <text key={t.x} x={t.x} y={CHART.height - 5} textAnchor={t.anchor} className="fill-ink-3 tabular-nums text-kicker">
+      {t.label}
+    </text>
+  ));
 }
 
 AccuracyAxis.propTypes = { ticks: PropTypes.array.isRequired };

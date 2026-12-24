@@ -3,9 +3,11 @@ import { CHART, versionHits } from '../../utils/skyEvalChart.js';
 
 const LINE_STROKE = 'color-mix(in srgb, var(--color-close-to-home-light) 35%, transparent)';
 const ACTIVE_STROKE = 'var(--color-skyeval-version)';
+/** The pointer target starts above the viewBox, so its focus outline encloses both label rows. */
+const HIT_TOP = -10;
 
 /**
- * The gold dashed version lines, their labels and their pointer targets. Drawn behind the series, so a point keeps
+ * The pale blue dashed version lines, their labels and their pointer targets. Drawn behind the series, so a point keeps
  * its own tooltip. One roving tab stop over the targets: Left, Right, Home and End move between them.
  */
 export default function AccuracyVersions({ markers, active, slotProps, onHover, onSelect }) {
@@ -27,9 +29,9 @@ export default function AccuracyVersions({ markers, active, slotProps, onHover, 
         )}
         <rect
           x={hits[i].x}
-          y={0}
+          y={HIT_TOP}
           width={hits[i].width}
-          height={plotBottom}
+          height={plotBottom - HIT_TOP}
           className="cursor-pointer fill-transparent focus-visible:stroke-focus"
           role="button"
           aria-label={mk.ariaLabel}

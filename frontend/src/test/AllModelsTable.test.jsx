@@ -183,10 +183,14 @@ describe('AllModelsTable', () => {
   });
 
   it('disables the row of a model with no rating, never pressed, and keeps its text readable', () => {
-    const { onToggle } = setup([model('HAIKU'), model('OPUS')], { available: ['HAIKU'], shown: ['HAIKU', 'OPUS'] });
+    const { onToggle } = setup(
+      [model('HAIKU'), model('OPUS', { fresh: false, lastTestedAt: null })],
+      { available: ['HAIKU'], shown: ['HAIKU', 'OPUS'] },
+    );
     expect(row('OPUS')).toBeDisabled();
     expect(row('OPUS')).toHaveAttribute('aria-pressed', 'false');
     expect(row('OPUS').className).not.toContain('opacity-70');
+    expect(row('OPUS').className).not.toContain('text-ink-3');
     fireEvent.click(row('OPUS'));
     expect(onToggle).not.toHaveBeenCalled();
   });

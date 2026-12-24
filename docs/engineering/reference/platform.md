@@ -213,8 +213,8 @@ Status rules: `SUCCEEDED` = did its job (including "nothing to do"); `SKIPPED` =
 - **Scale**: fitted to the values drawn, top 100, floor at most 90 (`accuracyScale`); the card says so in words.
 - **Lead-in**: a line with an earlier rating outside the period enters from the left edge at the interpolated value (no
   point there). A model with nothing inside the period draws nothing.
-- **Versions**: every dashed line in the period is drawn; a label only where it fits at its own x (lower row, then upper,
-  newest first). Detail is read by hover, tap or keyboard (one tab stop, arrows) under the chart.
+- **Versions**: every dashed line (pale blue) in the period is a new version and is drawn; a label only where it fits at its own x (lower row, then upper,
+  newest first). Detail (sha, date, message) is read by hover, tap or keyboard (one tab stop, arrows) under the chart.
 
 Geometry is in `frontend/src/utils/skyEvalChart.js`.
 

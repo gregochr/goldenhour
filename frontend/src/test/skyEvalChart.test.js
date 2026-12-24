@@ -183,8 +183,8 @@ describe('version markers', () => {
       { sha: 'beef5678', shortSha: null, message: null, committedAt: '2026-10-30T09:00:00Z' },
     ], startMs, endMs);
     expect([a.label, b.label]).toEqual(['zzzz', 'beef']);
-    expect(a.detail).toBe('zzzz999 · Why · Sat 24 Oct');
-    expect(a.ariaLabel).toBe('Version zzzz999, Why, Sat 24 Oct');
+    expect(a.detail).toBe('zzzz999 · Sat 24 Oct · Why');
+    expect(a.ariaLabel).toBe('Version zzzz999, Sat 24 Oct, Why');
     expect(b.ariaLabel).toBe('Version beef5678, Fri 30 Oct');
   });
 

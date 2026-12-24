@@ -39,7 +39,12 @@ function useActiveVersion(markers) {
   if (selected != null && !inRange(selected)) setSelected(null);
   if (hover != null && !inRange(hover)) setHover(null);
   const sha = hover ?? selected;
-  return { active: markers.find((m) => m.sha === sha) ?? null, setHover, setSelected };
+  // Choosing a line (focus or click) drops the hover, so a resting pointer cannot hide what the keyboard chose.
+  const select = (next) => {
+    setSelected(next);
+    setHover(null);
+  };
+  return { active: markers.find((m) => m.sha === sha) ?? null, setHover, select };
 }
 
 /** The chosen version's commit, message and date at normal text size, two lines held so the card does not jump. */
@@ -63,7 +68,7 @@ function ChartHeader({ range, onRangeChange }) {
     <div className="flex flex-wrap items-baseline gap-2.5">
       <h3 className="text-sm font-semibold">Ratings within expected ranges</h3>
       <span className="tabular-nums text-meta text-ink-3">
-        % of fixture ratings within their expected range {'·'} thicker lines are models in use {'·'} gold lines are new versions
+        % of fixture ratings within their expected range {'·'} thicker lines are models in use {'·'} dashed lines are new versions
       </span>
       <span className="ml-auto">
         <Segmented
@@ -83,8 +88,8 @@ const RANGE_TYPE = PropTypes.oneOf(SKY_EVAL_RANGES);
 ChartHeader.propTypes = { range: RANGE_TYPE.isRequired, onRangeChange: PropTypes.func.isRequired };
 
 /**
- * Ratings within expected ranges over time: one line per shown model, one point per session, gold dashed version
- * lines. Hand-rolled SVG on a fixed viewBox that scales with the card; the scales live in utils/skyEvalChart.js. The
+ * Ratings within expected ranges over time: one line per shown model, one point per session, pale blue dashed
+ * version lines. Hand-rolled SVG on a fixed viewBox that scales with the card; the scales live in utils/skyEvalChart.js. The
  * vertical scale is fitted to what is shown and says so in words. Hollow points are manual runs. Point tooltips are
  * SVG titles; a version line's detail is printed under the chart when it is pointed at, focused or tapped.
  *
@@ -109,7 +114,7 @@ export default function AccuracyChart({
     sessions, models, versions, inUse, shown, selection, range, now,
   });
   const { containerRef, slotProps } = useRovingSlots(markers.length);
-  const { active, setHover, setSelected } = useActiveVersion(markers);
+  const { active, setHover, select } = useActiveVersion(markers);
   const span = `from ${scale.bottom}% to 100%`;
   const period = range === 'all' ? 'all time' : `last ${range} days`;
 
@@ -132,16 +137,14 @@ export default function AccuracyChart({
           active={active?.sha}
           slotProps={slotProps}
           onHover={setHover}
-          onSelect={setSelected}
+          onSelect={select}
         />
         <AccuracyLines series={series} />
         <AccuracyAxis ticks={ticks} />
       </svg>
-      {scale.bottom > 0 && (
-        <p className="tabular-nums text-meta text-ink-3" data-testid="sky-eval-chart-scale">
-          Scale runs {span}, not from 0%.
-        </p>
-      )}
+      <p className="tabular-nums text-meta text-ink-3" data-testid="sky-eval-chart-scale">
+        {scale.bottom > 0 && `Scale runs ${span}, not from 0%. `}Hollow points are manual runs.
+      </p>
       <VersionReadout active={active} hasVersions={markers.length > 0} />
     </section>
   );
