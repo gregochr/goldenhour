@@ -141,11 +141,10 @@ final class TideWording {
      * A miss does <b>not</b> repeat that offset: the map tab's gate row this once shared a card
      * with (before the tide gate lift, 2026-09-18, retired the gate itself) stated it once already,
      * and printing the same offset twice on one card is the fact CLAUDE.md's tide-window rule bans.
-     * A miss states the light's own clock time instead, and
-     * "of X m" is the day's high water — the sampled series' own maximum, never the historical
-     * average, so it answers "how far short" rather than "how unusual":
+     * A miss states the light's own clock time instead. Neither form prints a height: heights are
+     * measured from mean sea level, so they can be negative and read badly on their own:
      * <pre>
-     *   wants low water · mid tide, rising at 05:42 · 2.6 m of 4.3 m
+     *   wants low water · mid tide, rising at 05:42
      * </pre>
      *
      * @param aligned                  whether the tide matches the location's preference — the
@@ -158,21 +157,16 @@ final class TideWording {
      * @param nearestSolarOffsetPhrase the already-formatted nearest-extreme phrase (the match
      *                                 form only), or null to omit that clause
      * @param solarEventTime           UTC time of the solar event — the miss form's own clock
-     * @param heightAtLight            the already-formatted height at the light, e.g. "2.6 m"
-     * @param dayHighWaterMetres       the already-formatted day's high water — the series max,
-     *                                 never the average (the miss form only)
      * @return the fit phrase, never null
      */
     static String tideFitPhrase(boolean aligned, Set<TideType> wanted, String tideState,
-            String tideDirection, String nearestSolarOffsetPhrase, LocalDateTime solarEventTime,
-            String heightAtLight, String dayHighWaterMetres) {
+            String tideDirection, String nearestSolarOffsetPhrase, LocalDateTime solarEventTime) {
         String stateClause = stateWord(tideState) + ", " + directionWord(tideDirection);
         if (aligned) {
             StringBuilder sb = new StringBuilder(stateClause);
             if (nearestSolarOffsetPhrase != null && !nearestSolarOffsetPhrase.isBlank()) {
                 sb.append(" · ").append(nearestSolarOffsetPhrase);
             }
-            sb.append(" · ").append(heightAtLight);
             return sb.toString();
         }
         StringBuilder sb = new StringBuilder();
@@ -181,8 +175,7 @@ final class TideWording {
             sb.append("wants ").append(joinOr(wants)).append(" · ");
         }
         sb.append(stateClause).append(" at ")
-                .append(clock(londonMinutesOfDay(solarEventTime)))
-                .append(" · ").append(heightAtLight).append(" of ").append(dayHighWaterMetres);
+                .append(clock(londonMinutesOfDay(solarEventTime)));
         return sb.toString();
     }
 

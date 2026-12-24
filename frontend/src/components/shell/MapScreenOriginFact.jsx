@@ -5,7 +5,7 @@ import Caret from '../shared/Caret.jsx';
 /**
  * The phone's origin on the map view, handed to {@code MapScreen} as its {@code originFact} node: a quiet text button
  * that opens Find (which lists the places to plan from). It is not the desktop's inert chip, so it carries the full
- * name for a screen reader. The shell draws it only on a phone, and only with an origin base name or a home place; it
+ * name for a screen reader. {@code ShellMapView} draws it only on a phone, and only with an origin base name or a home place; it
  * rides the window control's pull-down ({@code originSlot}), not the header (Fell F5e).
  *
  * @param {object} props

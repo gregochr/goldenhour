@@ -143,3 +143,11 @@ keeping the file name and figure id, and rewrite the alt text to match the new p
   under it is the old one, with bars
 - [ ] `field-decide.webp` (home page): a historical Steel Rigg capture with a place panel open. It is a genuine capture,
   so per the rule above never replace it; listed only so it is known that the panel in it is an older one
+
+## Shots that still show the cloud heading and tide height (2026-12-24)
+
+The place panel no longer names a cloud or clear sky ("High cloud overhead"), and its tide line no longer ends in a
+height. Retake from production, keeping the file name and figure id, and rewrite the alt text to match:
+
+- [ ] `guide/shots/map-place-panel.webp` (`map.html#shot-map-place-panel`): shows "High cloud overhead" and a tide
+  line ending "-1.9 m"

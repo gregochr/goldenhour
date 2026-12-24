@@ -99,13 +99,14 @@ function useKeepFocusAlive(ref, inert, fallbackFocus) {
  * @param {function(object): React.ReactNode} [props.pickActions] controls for each pick card's row
  * @param {boolean} [props.focusOnMount] false when the dock returns after the docked guide closed with focus
  *        already back on the guide's door; the question field is then left alone. Default true.
+ * @param {boolean} [props.held] the dock replaces a stand-in that already opened the column: no width-in
  * @param {{showOnMap: ?function(object): void, setPostcode: ?function(): void}} [props.planActions]
  *        the doors out of "Plan this" (F5). The dock is not modal, so {@code showOnMap} leaves it open
  *        behind the map view it opens (which holds focus while it is up)
  */
 export default function AskDock({
   band, sticky, inert, view, viewLabel, contextLabel, inputRef, onClose, fallbackFocus,
-  pickActions = undefined, planActions = undefined, focusOnMount = true,
+  pickActions = undefined, planActions = undefined, focusOnMount = true, held = false,
 }) {
   const dockRef = useRef(null);
   useStickyViewportFill(dockRef, sticky);
@@ -160,6 +161,7 @@ export default function AskDock({
       data-testid="ask-dock"
       data-band={band}
       data-sticky={sticky ? '' : undefined}
+      data-held={held ? '' : undefined}
       inert={inert || undefined}
       className="wf-ask-dock"
     >
@@ -217,4 +219,5 @@ AskDock.propTypes = {
   pickActions: PropTypes.func,
   planActions: planActionsShape,
   focusOnMount: PropTypes.bool,
+  held: PropTypes.bool,
 };

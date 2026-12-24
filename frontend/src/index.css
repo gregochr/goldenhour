@@ -13084,8 +13084,9 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
 /* The field's room is a CONTAINER, not the window (the replacement for the old tab row's collapse): the wrapper takes
    whatever the brand, the health pill and the ☰ button leave, and the Ask dock narrows the masthead without narrowing
    the viewport. 340px steps down to 260px, then to a folded "Ask" button (Fell F5i: at least 34px wide, the word "Ask" drawn, the Lite pill hidden); the label is CLIPPED, never `display: none`, so
-   the prompt stays in the accessible name. Empty (the map view draws its own field) it takes no room. From 1024px the
-   room is also capped by `wf-masttools` (below), which folds Ask when the cluster cannot hold the 260px field. */
+   the prompt stays in the accessible name. Empty (the map view draws its own field) it takes no room. From 640px the
+   wide row also sizes this room by `wf-masttools` (below): from 1024px it folds Ask when the cluster cannot hold the 260px
+   field, and under that it narrows the 92px wrapper when an admin's pill leaves no room for it. */
 .wf-mast-askwrap {
   flex: 1 1 0;
   min-width: 0;
@@ -13118,14 +13119,40 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   }
 }
 
-/* ── The wide masthead row fits its ROOM, not the window (1024px up) ──
-   A docked Ask or guide column narrows the row, to 568-984px for windows from 1024 up to 1440px (wider windows give it
-   more, up to the column's own cap), while the viewport stays 1024px or wider, and what did not
-   fit in `.wf-mast-tools` (flex-end) spilled LEFT over today's light and the wordmark. So the tools cluster is its own
-   size container: its width (T) is exactly what the brand and the strip leave, whatever the strip says. These rules come
-   after the `wf-mast` queries above, which they rely on, and are all inside this media query, so 640-1023px and the
-   phone are untouched.
+/* ── The wide masthead row fits its ROOM, not the window (640px up) ──
+   What did not fit in `.wf-mast-tools` (flex-end) spilled LEFT over today's light and the wordmark: from 1024px when a
+   docked Ask or guide column narrows the row (to 568-984px for windows from 1024 up to 1440px; wider windows give it
+   more, up to the column's own cap), and from 640px simply because the window is narrow. So the tools cluster is its own
+   size container: its width (T) is exactly what the brand and the strip leave, whatever the strip says. The rules below
+   come after the `wf-mast` queries above, which they rely on; the phone (639px and below) draws none of this.
 
+   This block is shared by every wide width. A dot-form pill is still a 24px target (WCAG 2.5.8), and `flex: none` because
+   the explicit `min-width` would otherwise let an over-full row squeeze the pill's words, which its own content width
+   never allowed.
+
+   An away place's name (up to 240px) beside Sunrise and Sunset words is wider than a 760-919px row has (under that the
+   759px rule above already sheds them and caps the name at 64px), so there the words go and the name is capped at 160px.
+   This applies to every away place, so a short name loses the drawn words in that band too, even where it would have
+   fitted. The lower bound is `> 759px` so that a fractional row width (browser zoom) cannot fall between 759 and 760. */
+@media (min-width: 640px) {
+  .wf-mast-tools { container: wf-masttools / inline-size; }
+  .wf-mast-pill { flex: none; min-width: 24px; min-height: 24px; justify-content: center; }
+  @container wf-mastrow (width > 759px) and (max-width: 919px) {
+    .wf-today:has(.wf-today-place) .wf-today-word {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    .wf-today .wf-today-place { max-width: 160px; }
+  }
+}
+/* ── From 1024px (desktop, docked columns included) ──
    Widths needed (Find min 96, Ask 260, gaps 8, menu 30; measured pill with a version: UP 103, DOWN 124, DEGRADED 147):
    557 for a DEGRADED pill's words beside Ask. The thresholds sit 7px UNDER that on purpose: an undocked row at T = 554
    (home strip) spills 3px into the 12px gap today, and must not change. So the admin pill sheds its words (leaving the
@@ -13134,10 +13161,6 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
    for an admin (with the 28px dot pill, needs 438) and T <= 396 for everyone else (needs 402, same slack). Find's key cap
    goes under 260 so its words keep the room. */
 @media (min-width: 1024px) {
-  .wf-mast-tools { container: wf-masttools / inline-size; }
-  /* A dot-form pill is still a 24px target (WCAG 2.5.8). `flex: none` because the explicit `min-width` would otherwise
-     let an over-full row squeeze the pill's words, which its own content width never allowed. */
-  .wf-mast-pill { flex: none; min-width: 24px; min-height: 24px; justify-content: center; }
   @container wf-masttools (max-width: 281px) {
     .wf-mast-pill:not([data-status='UP']):not([data-status='DOWN']) .wf-mast-pill-word {
       position: absolute;
@@ -13225,10 +13248,21 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   @container wf-masttools (max-width: 259px) {
     .wf-findfield kbd { display: none; }
   }
-  /* An away place's name (up to 240px) beside Sunrise and Sunset words is wider than a docked row has: from 760px (under
-     that the 759px rule above already sheds them and caps the name at 64px) the words go and the name is capped at 160px. */
-  @container wf-mastrow (min-width: 760px) and (max-width: 919px) {
-    .wf-today:has(.wf-today-place) .wf-today-word {
+  /* The narrowest docked rows (the guide at 1024px leaves 568px). */
+  @container wf-mastrow (max-width: 619px) {
+    .wf-today { margin-left: 0; gap: 10px; }
+    .wf-today .wf-today-place { max-width: 52px; }
+    .wf-findfield { min-width: 64px; }
+  }
+}
+/* ── 640-1023px (tablets and narrow windows, never docked) ──
+   Ask is the folded button here, so the widths needed are smaller (Find min 64, Ask wrapper 92, menu 30, gaps 8): 202
+   without a pill, 238 with the admin's 28px dot pill, and 313 (UP), 334 (DOWN) or 357 (DEGRADED) with its words. So the
+   pill sheds its words one pixel under what they need, 100px less when no Ask is drawn (an empty wrapper), and the Ask
+   wrapper narrows to 48px (the folded button is 44px) where even the dot pill leaves no room for 92px. */
+@media (min-width: 640px) and (max-width: 1023px) {
+  @container wf-masttools (max-width: 256px) {
+    .wf-mast-pill:not([data-status='UP']):not([data-status='DOWN']) .wf-mast-pill-word {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -13239,13 +13273,80 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
       white-space: nowrap;
       border: 0;
     }
-    .wf-today .wf-today-place { max-width: 160px; }
   }
-  /* The narrowest docked rows (the guide at 1024px leaves 568px). */
+  @container wf-masttools (max-width: 356px) {
+    .wf-mast-tools:has(.wf-mast-askwrap:not(:empty)) .wf-mast-pill:not([data-status='UP']):not([data-status='DOWN']) .wf-mast-pill-word {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+  }
+  @container wf-masttools (max-width: 233px) {
+    .wf-mast-pill[data-status='DOWN'] .wf-mast-pill-word {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+  }
+  @container wf-masttools (max-width: 333px) {
+    .wf-mast-tools:has(.wf-mast-askwrap:not(:empty)) .wf-mast-pill[data-status='DOWN'] .wf-mast-pill-word {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+  }
+  @container wf-masttools (max-width: 212px) {
+    .wf-mast-pill[data-status='UP'] .wf-mast-pill-word {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+  }
+  @container wf-masttools (max-width: 312px) {
+    .wf-mast-tools:has(.wf-mast-askwrap:not(:empty)) .wf-mast-pill[data-status='UP'] .wf-mast-pill-word {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+  }
+  @container wf-masttools (max-width: 237px) {
+    .wf-mast-tools:has(.wf-mast-pill) .wf-mast-askwrap { flex: 0 0 48px; }
+  }
+  /* A narrow row with an away place (its strip is the longest): as on the narrowest docked rows, the strip loses its
+     margin and the name is capped at 52px. The home and nudge strips fit and are not touched. */
   @container wf-mastrow (max-width: 619px) {
-    .wf-today { margin-left: 0; gap: 10px; }
-    .wf-today .wf-today-place { max-width: 52px; }
-    .wf-findfield { min-width: 64px; }
+    .wf-today:has(.wf-today-place) { margin-left: 0; gap: 10px; }
+    .wf-today:has(.wf-today-place) .wf-today-place { max-width: 52px; }
   }
 }
 /* Forced colours drops background colours, which would leave the word-less pill (and its disc) looking empty; the disc's
@@ -13550,6 +13651,8 @@ html:has(.wf-ask-bar-on) { scroll-padding-bottom: calc(var(--safe-b) + 58px + 8p
   animation: wf-ask-dock-in .28s cubic-bezier(.3, .7, .2, 1);
 }
 .wf-ask-dock[data-band="desktop"] { --wf-dock-w: 360px; }
+/* The dock that replaces its own stand-in: the column is already open, so it does not open again. */
+.wf-ask-dock[data-held] { animation: none; }
 @keyframes wf-ask-dock-in {
   from { width: 0; }
   to { width: var(--wf-dock-w); }

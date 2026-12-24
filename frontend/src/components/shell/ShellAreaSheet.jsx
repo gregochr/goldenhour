@@ -4,13 +4,17 @@ import DialogFallback from '../shared/DialogFallback.jsx';
 import { AreaSheet } from './shellChunks.js';
 
 /**
- * The shell's area sheet (`shell-app-split-plan.md` W12): the lazy dialog with its stand-in. The shell owns its state
- * and its mount condition, `areaSheet`.
+ * The shell's area sheet (`shell-app-split-plan.md` W12, F7): the lazy dialog with its stand-in, which of its doors onto
+ * the map it offers, and where a place opened from a row returns focus. The shell owns its state and its mount condition,
+ * `areaSheet`.
  */
 export default function ShellAreaSheet({
   areaSheet, setAreaSheet, guideModal, areaSheetFallback, heatSpots, heatStripCards, detailScoreIndex,
-  effectiveReachById, allowedLocationIds, onOpenSpot, onShowOnMap,
+  effectiveReachById, allowedLocationIds, hasMapDoor, canShowOnMap, areaFromFindRef, areaOpenerRef, findButton,
+  openPlaceOnMap, showAreaOnMap,
 }) {
+  /** A spot row: the map on that place, focus back to Find or the chip the sheet came through. */
+  const openSpot = (spot) => openPlaceOnMap(spot, areaFromFindRef.current ? findButton() : areaOpenerRef.current);
   return (
     <Suspense
       fallback={(
@@ -34,8 +38,8 @@ export default function ShellAreaSheet({
         stacked={guideModal}
         restoreFocusFallback={areaSheetFallback}
         onClose={() => setAreaSheet(null)}
-        onOpenSpot={onOpenSpot}
-        onShowOnMap={onShowOnMap}
+        onOpenSpot={hasMapDoor ? openSpot : null}
+        onShowOnMap={canShowOnMap ? showAreaOnMap : null}
       />
     </Suspense>
   );
@@ -51,6 +55,11 @@ ShellAreaSheet.propTypes = {
   detailScoreIndex: PropTypes.object,
   effectiveReachById: PropTypes.instanceOf(Map),
   allowedLocationIds: PropTypes.array,
-  onOpenSpot: PropTypes.func,
-  onShowOnMap: PropTypes.func,
+  hasMapDoor: PropTypes.bool.isRequired,
+  canShowOnMap: PropTypes.bool.isRequired,
+  areaFromFindRef: PropTypes.shape({ current: PropTypes.bool }).isRequired,
+  areaOpenerRef: PropTypes.shape({ current: PropTypes.any }).isRequired,
+  findButton: PropTypes.func.isRequired,
+  openPlaceOnMap: PropTypes.func.isRequired,
+  showAreaOnMap: PropTypes.func.isRequired,
 };

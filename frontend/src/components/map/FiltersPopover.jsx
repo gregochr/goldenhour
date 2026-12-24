@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { foreignModalOverPaneOf } from '../../utils/mapForeignModal.js';
 import { useOutsideDismiss } from '../../hooks/useOutsideDismiss.js';
@@ -10,6 +10,9 @@ import BottomSheet from '../BottomSheet.jsx';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { useFitToFrame } from '../../hooks/useFitToFrame.js';
 import Caret from '../shared/Caret.jsx';
+
+/** What can take focus in the panel; a disabled control cannot. */
+const FIRST_CONTROL = 'button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
 /**
  * The Map tab's filters popover — map-tab-v2-plan.md §3 P7,
@@ -68,16 +71,30 @@ export default function FiltersPopover({
   const chipRef = useRef(null);
   const isMobile = useIsMobile();
 
-  // The door row's Clear unmounts the row (and the press's focus) under it: hand focus to the panel's first control, or
-  // to the chip when the panel is gone, never to <body> and never away from the open panel.
+  // Both Clears unmount the control that was pressed: hand focus to the panel's first control, or to the chip when
+  // the panel is gone, never to <body> and never away from the open panel.
+  const focusFirstControl = useCallback(() => {
+    const first = panelRef.current?.querySelector(FIRST_CONTROL);
+    (first ?? chipRef.current)?.focus({ preventScroll: true });
+  }, []);
+
   const doorClearedRef = useRef(false);
   const hasDoorLens = Boolean(doorLens);
   useEffect(() => {
     if (hasDoorLens || !doorClearedRef.current) return;
     doorClearedRef.current = false;
-    const first = panelRef.current?.querySelector('button, input, [tabindex]:not([tabindex="-1"])');
-    (first ?? chipRef.current)?.focus({ preventScroll: true });
-  }, [hasDoorLens]);
+    focusFirstControl();
+  }, [hasDoorLens, focusFirstControl]);
+
+  // "Clear all" goes once nothing is active. Only a focus actually lost is moved: were the button to stay (something
+  // still active), a later toggle turning it off must keep the focus the reader has by then.
+  const allClearedRef = useRef(false);
+  const showClear = activeCount > 0;
+  useEffect(() => {
+    if (showClear || !allClearedRef.current) return;
+    allClearedRef.current = false;
+    if (document.activeElement === document.body) focusFirstControl();
+  }, [showClear, focusFirstControl]);
 
   // The desktop/tablet panel must fit the map frame it opens in (owner report, 2026-10-08) — see
   // `useFitToFrame`. The phone's `BottomSheet` scrolls its own body, so the hook stands down there.
@@ -112,11 +129,12 @@ export default function FiltersPopover({
     if (foreignModalOverPaneOf(rootRef.current)) return;
     if (e.key === 'Escape' && open) {
       e.preventDefault();
+      // The desktop/tablet panel unmounts as it closes, so focus inside it goes back to the chip first. The phone's
+      // sheet restores its own opener.
+      if (panelRef.current?.contains(document.activeElement)) chipRef.current?.focus({ preventScroll: true });
       onOpenChange(false);
     }
   }
-
-  const showClear = activeCount > 0;
 
   // The rows themselves — identical on every viewport (class doc's phone section). Only the
   // wrapper around this fragment differs: a positioned popover `<div>` on desktop/tablet, a
@@ -366,7 +384,12 @@ export default function FiltersPopover({
       <div className="wf-filters-foot">
         <span><b>{filteredCount}</b> of {scopeCount} shown</span>
         {showClear && (
-          <button type="button" data-testid="clear-all-filters" className="wf-filters-clear" onClick={onClearAll}>
+          <button
+            type="button"
+            data-testid="clear-all-filters"
+            className="wf-filters-clear"
+            onClick={() => { allClearedRef.current = true; onClearAll(); }}
+          >
             Clear all
           </button>
         )}
@@ -412,7 +435,7 @@ export default function FiltersPopover({
           reserveCloseStrip
           restoreFallback={restoreFallback}
         >
-          <div id="wf-filters-panel" data-testid="wf-filters-panel" className="wf-filters-sheet">
+          <div ref={panelRef} id="wf-filters-panel" data-testid="wf-filters-panel" className="wf-filters-sheet">
             {panelBody}
           </div>
         </BottomSheet>

@@ -142,8 +142,9 @@ class BriefingControllerTest extends AbstractControllerTest {
                         .value("Keswick"))
                 .andExpect(jsonPath("$.days[0].eventSummaries[0].regions[0].slots[0].verdict")
                         .value("GO"))
+                .andExpect(jsonPath("$.days[0].eventSummaries[0].regions[0].slots[0].sky").exists())
                 .andExpect(jsonPath("$.days[0].eventSummaries[0].regions[0].slots[0].lowCloudPercent")
-                        .value(15))
+                        .doesNotExist())
                 .andExpect(jsonPath("$.days[0].eventSummaries[0].regions[0].slots[0].flags[0]")
                         .value("Tide aligned"));
     }
