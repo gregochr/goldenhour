@@ -5,8 +5,9 @@ import { MastheadFind, MastheadFindField } from '../MastheadFind.jsx';
 
 /**
  * The shell's masthead (`shell-app-split-plan.md` W13): the lit band, with the phone's one line or the wide row. The
- * shell wraps it, owns every state it shows, and hands in the light row, the ☰ menu and the Ask field as nodes: both
- * arms put them in their own places, and the light keeps its place across the two so a resize does not remount it.
+ * shell wraps it and owns every state it shows. {@code ShellMastheadBand} hands in the light row and the ☰ menu as
+ * nodes, and the shell's Ask field comes with them: both arms put the three in their own places, and the light keeps its
+ * place across the two so a resize does not remount it.
  *
  * <p>The lit band. Three lines in a column, not one row: the lockup and its controls, then today's light as a
  * gradient, then the row that labels it. The band's own surface and its zero bottom padding live on `.wf-mast` in
@@ -21,7 +22,7 @@ export default function ShellMasthead({
       data-testid="window-first-masthead"
       className="wf-mast border-b border-line"
     >
-      {/* Today's light (Fell F5c) is a part of the brand row at every width: the shell hands it HOME's light and the AWAY
+      {/* Today's light (Fell F5c) is a part of the brand row at every width: {@code ShellMastheadBand} hands it HOME's light and the AWAY
           origin's, and it draws one (the away light while away; an away origin with no light shows its label alone,
           never home's times). The same component draws the phone's stacked button and the wide statement. */}
       {isMobile ? (

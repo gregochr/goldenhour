@@ -3,7 +3,6 @@ import OperationsScreen from './OperationsScreen.jsx';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import FurtherAhead from './FurtherAhead.jsx';
 import { FURTHER_AHEAD_HEADING_ID, FURTHER_AHEAD_ID, THIS_WEEK_HEADING_ID, THIS_WEEK_ID } from '../utils/screenSections.js';
-import { MapListContext } from '../context/MapListContext.jsx';
 import PaneStatus from './shell/PaneStatus.jsx';
 import PlanSafetyNote from './shell/PlanSafetyNote.jsx';
 import ShellAskBar, { ShellAskBarUpsell } from './shell/ShellAskBar.jsx';
@@ -11,9 +10,6 @@ import ShellAskDocks from './shell/ShellAskDocks.jsx';
 import ShellAskSheet from './shell/ShellAskSheet.jsx';
 import ShellAreaSheet from './shell/ShellAreaSheet.jsx';
 import ShellFind from './shell/ShellFind.jsx';
-import ShellMastLight from './shell/ShellMastLight.jsx';
-import ShellMastMenu from './shell/ShellMastMenu.jsx';
-import ShellMasthead from './shell/ShellMasthead.jsx';
 import ShellSpotList from './shell/ShellSpotList.jsx';
 import ShellLensBar from './shell/ShellLensBar.jsx';
 import ThisWeekBar from './shell/ThisWeekBar.jsx';
@@ -22,7 +18,6 @@ import withDefaults from '../utils/withDefaults.js';
 import { SCREEN_GUIDE } from '../utils/guide.js';
 import { useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
 import { formatRelativeAge } from '../utils/relativeTime.js';
-import MapScreen from './MapScreen.jsx';
 import useDockEdge from '../hooks/useDockEdge.js';
 import usePendingSlow from '../hooks/usePendingSlow.js';
 import useLocationSheetIndexes from '../hooks/useLocationSheetIndexes.js';
@@ -53,12 +48,11 @@ import useShellFurtherAhead from '../hooks/useShellFurtherAhead.js';
 import shellSheetCard from '../utils/shellSheetCard.js';
 import useShellFindDoors from '../hooks/useShellFindDoors.js';
 import useShellWeekDoors from '../hooks/useShellWeekDoors.js';
+import ShellMastheadBand from './shell/ShellMastheadBand.jsx';
+import ShellMapView from './shell/ShellMapView.jsx';
 import buildShellAskDoor from './shell/shellAskDoor.jsx';
 import useShellPopoverReleases from '../hooks/useShellPopoverReleases.js';
 import YourPlacesRow from './YourPlacesRow.jsx';
-import MapScreenFind from './shell/MapScreenFind.jsx';
-import MapScreenOrigin from './shell/MapScreenOrigin.jsx';
-import MapScreenOriginFact from './shell/MapScreenOriginFact.jsx';
 import useBackLayer from '../hooks/useBackLayer.js';
 import useShellLens from '../hooks/useShellLens.js';
 import useShellLensPlan from '../hooks/useShellLensPlan.js';
@@ -549,29 +543,16 @@ export default function WindowFirstShell(props) {
         className="mx-auto w-full"
         style={{ maxWidth: WRAP_MAX_WIDTH }}
       >
-      <ShellMasthead
-        isMobile={isMobile} findOffered={findOffered} openFind={openFind} searchOpen={searchSeed != null || stackedOverLayer}
-        healthDot={healthDot} healthPill={healthPill} askRoom={!mapOpen && askFields}
-        light={(
-            <ShellMastLight
-              light={light} awayLight={awayLight} origin={origin} homePlace={homePlace} phone={isMobile}
-              isMobile={isMobile} lightPopOpen={lightPopOpen} lightShown={lightShown}
-              setLensPopover={setLensPopover} setLightPopOpen={setLightPopOpen} findOffered={findOffered}
-              openFind={openFind} closeShellLayers={closeShellLayers} onSetPostcode={onSetPostcode}
-              onOpenSettings={onOpenSettings} searchOpen={searchSeed != null || stackedOverLayer}
-              menuBtnRef={menuBtnRef}
-            />
-        )}
-        menu={(
-            <ShellMastMenu
-              isMobile={isMobile} mastMenuOpen={mastMenuOpen} setMastMenuOpen={setMastMenuOpen}
-              setLensPopover={setLensPopover} menuBtnRef={menuBtnRef} healthStatusLine={healthStatusLine}
-              closeShellLayers={closeShellLayers} onOpenSettings={onOpenSettings} onSetPostcode={onSetPostcode}
-              onSignOut={onSignOut} origin={origin} setOrigin={setOrigin} guideScreenPage={guideScreenPage}
-              toggleGuide={toggleGuide} guide={guide} guideDockShown={guideDockShown}
-              onOpenOperations={onOpenOperations} operationsPane={operationsPane}
-            />
-        )}
+      <ShellMastheadBand
+        isMobile={isMobile} findOffered={findOffered} openFind={openFind}
+        searchOpen={searchSeed != null || stackedOverLayer} healthDot={healthDot} healthPill={healthPill}
+        askRoom={!mapOpen && askFields} light={light} awayLight={awayLight} origin={origin} setOrigin={setOrigin}
+        homePlace={homePlace} lightPopOpen={lightPopOpen} lightShown={lightShown} setLightPopOpen={setLightPopOpen}
+        setLensPopover={setLensPopover} closeShellLayers={closeShellLayers} onSetPostcode={onSetPostcode}
+        onOpenSettings={onOpenSettings} onSignOut={onSignOut} menuBtnRef={menuBtnRef} mastMenuOpen={mastMenuOpen}
+        setMastMenuOpen={setMastMenuOpen} healthStatusLine={healthStatusLine} guideScreenPage={guideScreenPage}
+        toggleGuide={toggleGuide} guide={guide} guideDockShown={guideDockShown} onOpenOperations={onOpenOperations}
+        operationsPane={operationsPane}
       />
 
       {/* ⚠️ THE RAIL FOOTER IS GONE: `PlanOriginChip` and the "Home not set" line are the tick line's origin button and its
@@ -749,41 +730,13 @@ export default function WindowFirstShell(props) {
           and stays mounted behind the `hidden` attribute when closed. It sits above the Ask bar and below `Modal`; with
           the Ask dock or the docked guide open it ends at the dock column's edge, and the dock stays beside it. */}
       {mapPane != null && mapMounted && (
-        <MapScreen
-          askOvertaken={overtakenNonce}
-          askOvertakenAnswer={overtakenAnswerId}
-          overtakeAsk={overtake}
-          open={mapOpen}
-          onClose={closeMapAnimated}
-          // The scrim closes the view only when nothing is stacked over it: a press that lands there while a sheet or
-          // Find stands belongs to that layer's own backdrop.
-          onScrimPress={() => {
-            if (stackedOverLayer || searchSeed != null || guideModal || askSheetShown) return;
-            closeMap();
-          }}
-          onRoute={handleMapRoute}
-          titleRef={mapTitleRef}
-          right={dockEdge}
-          note={mapNote}
-          onDismissNote={() => setMapNote(null)}
-          phone={isMobile}
-          find={<MapScreenFind isMobile={isMobile} openFind={openFind} />}
-          origin={(origin?.baseName || homePlace) ? (
-            <MapScreenOrigin
-              isMobile={isMobile}
-              origin={origin}
-              homePlace={homePlace}
-              setOrigin={setOrigin}
-              mapTitleRef={mapTitleRef}
-            />
-          ) : null}
-          originFact={isMobile && (origin?.baseName || homePlace) ? (
-            <MapScreenOriginFact origin={origin} homePlace={homePlace} openFind={openFind} />
-          ) : null}
-          ask={mapOpen && !isMobile ? askFields : null}
-        >
-          <MapListContext.Provider value={mapListDoor}>{mapPane}</MapListContext.Provider>
-        </MapScreen>
+        <ShellMapView
+          askOvertaken={overtakenNonce} askOvertakenAnswer={overtakenAnswerId} overtakeAsk={overtake} open={mapOpen}
+          onClose={closeMapAnimated} closeMap={closeMap} scrimHeld={modalOpenOverLayer || askSheetShown}
+          onRoute={handleMapRoute} titleRef={mapTitleRef} right={dockEdge} note={mapNote} setNote={setMapNote}
+          isMobile={isMobile} openFind={openFind} origin={origin} homePlace={homePlace} setOrigin={setOrigin}
+          ask={mapOpen && !isMobile ? askFields : null} mapListDoor={mapListDoor} mapPane={mapPane}
+        />
       )}
 
       <ShellAskDocks
