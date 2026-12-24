@@ -104,4 +104,39 @@ describe('useVerifyLink', () => {
     expect(props.setLoading.mock.calls).toEqual([[true], [true], [false]]);
     expect(props.setError).not.toHaveBeenCalledWith('already used');
   });
+
+  describe('a second link', () => {
+    const refused = { response: { data: { error: 'Spent.' } } };
+
+    it('says why it was refused, even after the first link verified', async () => {
+      const props = page();
+      const { result, rerender } = mount(props);
+      await waitFor(() => expect(result.current.setupToken).toBe('setup'));
+      verifyEmail.mockRejectedValueOnce(refused);
+
+      rerender({ ...props, verifyToken: 'other' });
+
+      await waitFor(() => expect(props.setError).toHaveBeenLastCalledWith('Spent.'));
+      expect(props.setLoading).toHaveBeenLastCalledWith(false);
+    });
+
+    it.each([
+      ['succeeds', (answer) => answer.resolve({ setupToken: 'stale' })],
+      ['fails', (answer) => answer.reject(refused)],
+    ])('is the one that counts when the first answers late and %s', async (_how, settle) => {
+      const answer = {};
+      verifyEmail.mockReturnValueOnce(new Promise((resolve, reject) => Object.assign(answer, { resolve, reject })));
+      verifyEmail.mockReturnValueOnce(new Promise(() => {}));
+      const props = page();
+      const { result, rerender } = mount(props);
+      rerender({ ...props, verifyToken: 'other' });
+
+      await act(async () => settle(answer));
+
+      expect(result.current.setupToken).toBeNull();
+      expect(props.setLoading).toHaveBeenLastCalledWith(true);
+      expect(props.setError).toHaveBeenLastCalledWith('');
+      expect(props.setStep).toHaveBeenLastCalledWith('VERIFY');
+    });
+  });
 });

@@ -19,19 +19,23 @@ export default function useVerifyLink({
   // The verified account's name, for a password manager to file the new password under. Null from a server that
   // does not send it.
   const [verifiedUsername, setVerifiedUsername] = useState(null);
-  // True once a verify has succeeded. StrictMode fires the verify effect twice in dev (a double click can
+  // The token that has verified. StrictMode fires the verify effect twice in dev (a double click can
   // in prod): the second call loses the server's compare-and-set and fails with "already used", which
   // must not overwrite the password step the first one opened.
-  const verifiedRef = useRef(false);
+  const verifiedRef = useRef(null);
+  // The link last asked about: a second one pasted into the tab overtakes the first, whatever answers when.
+  const latestRef = useRef(null);
 
   // Auto-verify when verifyToken is provided
   const handleVerify = useCallback(async (token) => {
+    latestRef.current = token;
     setStep(STEPS.VERIFY);
     setLoading(true);
     setError('');
     try {
       const data = await verifyEmail(token);
-      verifiedRef.current = true;
+      if (latestRef.current !== token) return;
+      verifiedRef.current = token;
       setSetupToken(data?.setupToken ?? null);
       setVerifiedUsername(data?.username ?? null);
       setError('');
@@ -40,7 +44,7 @@ export default function useVerifyLink({
     } catch (err) {
       // A late failure of a duplicate verify, after SET_PASSWORD opened: nothing of the page's is its to
       // change, and {@code loading} may by now be holding the password button.
-      if (verifiedRef.current) return;
+      if (latestRef.current !== token || verifiedRef.current === token) return;
       setError(err?.response?.data?.error ?? 'Verification failed. The link may be invalid or expired.');
       setLoading(false);
     }

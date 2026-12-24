@@ -49,13 +49,32 @@ function splitToken(raw) {
  * @returns {string|null} the token, or null when the URL carried none
  */
 export function takeLinkToken() {
-  if (memo !== undefined) {
-    return memo;
+  if (memo === undefined) {
+    memo = liftToken();
   }
+  return memo;
+}
+
+/**
+ * Reads and strips a token that arrived after the page loaded: a second emailed link pasted into the same tab
+ * changes only the fragment, so no load reads it. A URL with no token leaves the remembered one alone.
+ *
+ * @returns {string|null} the new token, or null when the URL carried none
+ */
+export function takeNewLinkToken() {
+  const token = liftToken();
+  if (token) {
+    memo = token;
+  }
+  return token;
+}
+
+/** The token in the address, which is rewritten without it. */
+function liftToken() {
   const { pathname, search, hash } = window.location;
   const fromHash = splitToken(hash.slice(1));
   const fromQuery = splitToken(search.slice(1));
-  memo = fromHash.value || fromQuery.value || null;
+  const token = fromHash.value || fromQuery.value || null;
 
   if (fromHash.found || fromQuery.found) {
     // Strip every token= pair present, whichever form won, so none is left in the address.
@@ -63,7 +82,7 @@ export function takeLinkToken() {
     const newHash = fromHash.found ? (fromHash.rest ? `#${fromHash.rest}` : '') : hash;
     window.history.replaceState(window.history.state, '', `${pathname}${newSearch}${newHash}`);
   }
-  return memo;
+  return token;
 }
 
 /** Test-only: forgets the memo so the next {@link takeLinkToken} reads the URL again. */
