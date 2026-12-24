@@ -97,9 +97,11 @@ describe('useVerifyLink', () => {
     const { result } = mount(props, { wrapper: React.StrictMode });
 
     await waitFor(() => expect(result.current.setupToken).toBe('setup'));
-    await waitFor(() => expect(props.setLoading).toHaveBeenCalledTimes(4));
+    await waitFor(() => expect(props.setLoading).toHaveBeenCalledTimes(3));
 
     expect(verifyEmail).toHaveBeenCalledTimes(2);
+    // The refused duplicate leaves the page's busy flag alone: the password step may be using it.
+    expect(props.setLoading.mock.calls).toEqual([[true], [true], [false]]);
     expect(props.setError).not.toHaveBeenCalledWith('already used');
   });
 });

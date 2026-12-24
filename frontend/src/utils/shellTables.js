@@ -60,3 +60,27 @@ export function loadRouteFocus(win, place) {
   if (win?.eventType === 'ASTRO') return { kind: 'astro' };
   return place ? { kind: 'location', id: place.id, name: place.name } : null;
 }
+
+/** The value each optional `WindowFirstShell` prop takes when it is `undefined`, applied by `withDefaults`. */
+export const SHELL_DEFAULTS = Object.freeze({
+  operationsOpen: false,
+  onOpenOperations: null,
+  onCloseOperations: null,
+  healthDot: null,
+  healthStatusLine: null,
+  homeCoords: null,
+  onScreenChange: null,
+  mapHandoff: null,
+  onOpenMapTab: null,
+  settingsOpen: false,
+  forecastDates: null,
+  registerCloseDialogs: null,
+  onFindOnMap: null,
+  onFindOpenChange: null,
+  registerOpenMap: null,
+  loadMapRoute: null,
+  onLoadMapRouteHandled: null,
+  placesHintDue: false,
+  onDismissPlacesHint: null,
+  onSettlePlacesHint: null,
+});
