@@ -472,7 +472,7 @@ export default function WindowFirstShell(props) {
     pickFindWindow, pickFindRegion, pickFindArea,
   } = useShellFindDoors({
     showOnMap, operationsShown, searchSeed, setSearchSeed, stackedOverLayer, guideModal, setLensPopover, shellRef,
-    mapOpen, onFindOpenChange, sheetKey, areaSheet, heatStripCards, forecastDates, detailScoreIndex, openMap,
+    mapOpen, onFindOpenChange, sheetCard, areaSheet, heatStripCards, forecastDates, detailScoreIndex, openMap,
     overtake, onFindOnMap, areaFromFindRef, openSheetLayer, setOrigin, setAreaSheet,
   });
   // A Your places chip, the week's best and the area sheet's foot (`useShellWeekDoors`, F6).

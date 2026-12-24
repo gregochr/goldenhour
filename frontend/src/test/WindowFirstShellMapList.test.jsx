@@ -329,6 +329,25 @@ describe('WindowFirstShell: the Map List door after the shell re-renders (split 
     expect(screen.queryByTestId('window-spot-sheet')).toBeNull();
   });
 
+  it('gives Find’s focus back to its button when the list’s window has left the forecast', async () => {
+    const request = baseRequest();
+    const { report, rerender } = renderShell(request);
+    await press();
+    expect(screen.getByTestId('window-spot-sheet')).toBeInTheDocument();
+    // The window goes: the list with it, while the shell still holds its key.
+    vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockReturnValue({ ...ctx(), windowCards: [], paneItems: [] });
+    await act(async () => { rerender(shellWith(<MapProbe request={request} report={report} />)); });
+    expect(screen.queryByTestId('window-spot-sheet')).toBeNull();
+    act(() => { document.activeElement.blur(); });
+
+    await act(async () => { fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true }); });
+    await screen.findByRole('dialog');
+    await act(async () => { fireEvent.keyDown(document.activeElement, { key: 'Escape' }); });
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByTestId('map-screen-find'));
+  });
+
   it('keeps handing the Map the same door across a re-render', async () => {
     const seen = [];
     function DoorSpy() {

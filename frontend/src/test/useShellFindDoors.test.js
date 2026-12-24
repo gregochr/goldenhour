@@ -23,7 +23,7 @@ shell.innerHTML = '<button data-testid="window-first-search">Find</button>';
 const base = () => ({
   showOnMap: fn(), operationsShown: false, searchSeed: '', setSearchSeed: fn(), stackedOverLayer: true,
   guideModal: true, setLensPopover: fn(), shellRef: { current: shell }, mapOpen: true, onFindOpenChange: fn(),
-  sheetKey: '2026-12-24:SUNSET', areaSheet: { id: 1 }, heatStripCards: [{ key: 'k' }], forecastDates: ['2026-12-24'],
+  sheetCard: { key: '2026-12-24:SUNSET' }, areaSheet: { id: 1 }, heatStripCards: [{ key: 'k' }], forecastDates: ['2026-12-24'],
   detailScoreIndex: new Map(), openMap: fn(), overtake: fn(), onFindOnMap: fn(), areaFromFindRef: { current: false },
   openSheetLayer: fn(), setOrigin: fn(), setAreaSheet: fn(),
 });
@@ -70,7 +70,7 @@ describe('useShellFindDoors', () => {
     expect(useFindKeys).toHaveBeenCalledWith({
       searchSeed: '', setSearchSeed: input.setSearchSeed, findOffered: true, stackedOverLayer: true,
       guideModal: true, setLensPopover: input.setLensPopover, shellRef: input.shellRef, mapOpen: true,
-      onFindOpenChange: input.onFindOpenChange, sheetKey: input.sheetKey, areaSheet: input.areaSheet,
+      onFindOpenChange: input.onFindOpenChange, sheetCard: input.sheetCard, areaSheet: input.areaSheet,
     });
     expect(doors.openFind).toBe('open-find');
   });

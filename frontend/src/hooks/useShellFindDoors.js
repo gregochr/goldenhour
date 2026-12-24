@@ -14,7 +14,7 @@ import { HOME_AND_PLACE } from '../utils/shellTables.js';
  */
 export default function useShellFindDoors({
   showOnMap, operationsShown, searchSeed, setSearchSeed, stackedOverLayer, guideModal, setLensPopover, shellRef,
-  mapOpen, onFindOpenChange, sheetKey, areaSheet, heatStripCards, forecastDates, detailScoreIndex, openMap, overtake,
+  mapOpen, onFindOpenChange, sheetCard, areaSheet, heatStripCards, forecastDates, detailScoreIndex, openMap, overtake,
   onFindOnMap, areaFromFindRef, openSheetLayer, setOrigin, setAreaSheet,
 }) {
   /**
@@ -44,7 +44,7 @@ export default function useShellFindDoors({
   // The key, the report to the map and focus after closing: `useFindKeys` (its three effects stay in this slot).
   const openFind = useFindKeys({
     searchSeed, setSearchSeed, findOffered, stackedOverLayer, guideModal, setLensPopover, shellRef, mapOpen,
-    onFindOpenChange, sheetKey, areaSheet,
+    onFindOpenChange, sheetCard, areaSheet,
   });
   // What a pick in Find does, on the screen and over the map view.
   /** The masthead's Find button, where a place or an area opened through Find returns focus. */
