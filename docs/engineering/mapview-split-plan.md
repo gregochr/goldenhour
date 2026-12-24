@@ -60,6 +60,12 @@ All rows are linted skeletons. None has been run.
   by *when* they run, not by what they are about. That may read worse than what it replaces.
 - **The shape is measured on a running prototype after M4** (step M-shape), because it fixes every later hook's
   signature. The owner then decides whether 80 / 40 / 15 is worth its price, and `code-quality-plan.md` §6 is amended if not.
+- **Decided, 2026-12-24: the owner chose shape A** (`mapview-shape-decision.md`), the plan as written: each job in its own
+  named file, and MapView left as the list that calls them. MapView keeps its four size exemptions. The prototype measured
+  A at 432 lines / 155 statements / complexity 66 in a file of 531 lines, converted mechanically, so the third row above is
+  an estimate the prototype did not reach. The composite hooks of shape B are not built.
+- **What the prototype changes in later steps** (its "Changes the plan needs"): a few refs are declared above the hooks
+  that use them (M16, M18, M20), and M18's row selection needs its own early slot.
 - No step adds a row to `eslint-suppressions.json`, and every new file is clean on its own. Line-level disables are §3 rule 6.
 
 ## 2. Design decisions, taken once
@@ -195,8 +201,7 @@ of the rows is a preference, by risk. Every range is in Appendix A.
 that timer waits in one piece, or is never armed, because the pastness timer covers the same instant (it goes red only
 when both timers wait in one piece). M9 adds a test inside the gap between the two, or shows the timer is redundant.
 
-M5 to M10 may run while M-shape is being decided: they are built with D3 already, and only the last two rows of §1 are in
-question. `useMapFilters` and `useMapEvents` are taken (by our own hook and by react-leaflet), hence the names above.
+M5 to M10 were built before M-shape was decided; the choice of A changes nothing in them. `useMapFilters` and `useMapEvents` are taken (by our own hook and by react-leaflet), hence the names above.
 
 **M0** adds tests for:
 

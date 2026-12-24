@@ -1,6 +1,6 @@
 # MapView's final shape: the choice
 
-**Status: waiting for the owner to choose.** Written after building both shapes as a throwaway prototype (branch `prototype/mapview-shape`, never to be merged).
+**Status: decided. The owner chose A on 2026-12-24.** Written after building both shapes as a throwaway prototype (branch `prototype/mapview-shape`, never to be merged).
 
 ## The choice
 
