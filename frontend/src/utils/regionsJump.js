@@ -15,7 +15,7 @@ import { byMeanThenName } from './windowFirstRegions.js';
  * <p>{@link buildJumpRows}'s {@code driveMap} is a single map, on purpose — the caller picks EITHER
  * the per-user home reach ({@code GET /api/user/settings/reach}) OR the shared region-base matrix
  * (`utils/planOrigin.js`'s {@code originReachMap}, over {@code GET /api/regions/drive-times}), never
- * both, mirroring {@code MapView.jsx}'s own {@code driveMinutesFor}: an away origin's map OVERWRITES
+ * both, mirroring {@code useMapReach}'s {@code driveMinutesFor}: an away origin's map OVERWRITES
  * the home figure rather than falling back to it, because a location absent from the away map has an
  * unmeasured drive from THAT origin, not a stale one from home. Both maps carry the identical
  * {@code {driveMinutes, distanceMiles}} shape, so {@link regionDriveMinutes} (which reads only

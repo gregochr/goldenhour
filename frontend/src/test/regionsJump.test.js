@@ -123,7 +123,7 @@ describe('buildJumpRows', () => {
   });
 
   it('never mixes two drive maps — the caller passes ONE, and this module reads only it', () => {
-    // Simulates the away-origin overwrite `MapView.driveMinutesFor` already applies: a home reach
+    // Simulates the away-origin overwrite `useMapReach`'s `driveMinutesFor` already applies: a home reach
     // map exists, but the caller hands `buildJumpRows` the away region-base matrix instead, and a
     // location absent from THAT map reads unmeasured rather than falling back to the home figure.
     const homeReach = new Map([[1, { driveMinutes: 10 }], [2, { driveMinutes: 10 }], [3, { driveMinutes: 10 }]]);
