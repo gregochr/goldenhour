@@ -1909,7 +1909,7 @@ describe('MapView heat — the Regions jump list (map-tab-v2-plan.md §3 P11)', 
    * browser finding (map-tab-v2-plan.md §3 P11). The design bundle is silent on this (its own
    * `jumpTo` closes every menu unconditionally on ANY interaction, including a filter change, so it
    * never had to decide this on its own terms); the reasoning is stated once, in code, on
-   * `MapView.jsx`'s `jumpToRegion`: a jump is a COMPLETED navigation — the camera has already moved
+   * `useMapScope`'s `jumpToRegion`: a jump is a COMPLETED navigation — the camera has already moved
    * — where `FiltersPopover`'s rows are a STANDING choice still being composed one control at a
    * time, and closing on the first press there would make every later one a fresh re-open.
    */
@@ -1961,7 +1961,7 @@ describe('MapView heat — the Regions jump list (map-tab-v2-plan.md §3 P11)', 
   });
 
   /**
-   * The way back (`RegionsJump`'s reset row, `MapView.clearRegionJump`). The component suite
+   * The way back (`RegionsJump`'s reset row, `useMapScope`'s `clearRegionJump`). The component suite
    * covers the row's own anatomy; these pin the two things only the CALLER can be wrong about —
    * which scope the press lands in, and whether the camera actually leaves the region's box.
    */

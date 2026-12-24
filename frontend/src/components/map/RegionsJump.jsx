@@ -63,10 +63,10 @@ import Caret from '../shared/Caret.jsx';
  *        props.rows from {@code utils/regionsJump.buildJumpRows}
  * @param {(regionName: string) => void} props.onSelectRegion
  * @param {?string} [props.activeRegion] the region the map's jump-fit override is currently framing
- *        ({@code MapView}'s {@code jumpFitOverride.regionName}), or null when no jump stands
+ *        ({@code useMapScope}'s {@code jumpFitOverride.regionName}), or null when no jump stands
  * @param {?string} [props.resetLabel] the scope the reset row returns to, already resolved by the
  *        caller — "My area", "Everywhere", or an away origin's own "Around …"
- * @param {?Function} [props.onReset] clears the standing jump ({@code MapView.clearRegionJump})
+ * @param {?Function} [props.onReset] clears the standing jump ({@code useMapScope}'s {@code clearRegionJump})
  * @param {?Function} [props.onSelectFavourite] Your places (F4): frames a bookmarked set ({@code My places}, or one
  *        bookmarked area) the way a region is framed, given the entry from {@code pickerEntries}. Absent, the section is
  *        not drawn. The entries are a separate labelled section, never a rank position among the regions
