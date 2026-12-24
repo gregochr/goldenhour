@@ -2616,7 +2616,12 @@ describe('UserSettingsModal — the "last calculated" label moves on while the d
   afterEach(() => { vi.useRealTimers(); });
 
   it('counts the minutes without being reopened', async () => {
-    vi.useFakeTimers({ now: Date.parse('2026-04-01T10:00:10Z') });
+    // Only the clock and the interval. jsdom drives animation frames off the global `setTimeout`: one it asks for
+    // while that is faked is thrown away by `useRealTimers`, and no frame fires again in this file, so every later
+    // test waiting for a dialog to take focus fails (seen on shuffled orders).
+    vi.useFakeTimers({
+      now: Date.parse('2026-04-01T10:00:10Z'), toFake: ['Date', 'setInterval', 'clearInterval'],
+    });
     getSettings.mockReset().mockResolvedValue({ ...PRO_SETTINGS, driveTimesCalculatedAt: '2026-04-01T10:00:00Z' });
     renderModal();
     await act(async () => { await vi.advanceTimersByTimeAsync(0); });
