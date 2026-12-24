@@ -93,6 +93,18 @@ test.describe('LITE reader', () => {
     await expect(page.getByTestId('map-callout')).toBeVisible();
   });
 
+  test('a real press on the tide upsell’s own words leaves it open', async ({ page }) => {
+    await loginAndWaitForForecast(page, 'lite');
+    await openMapView(page, 0);
+    await page.locator('[data-tide-door]').first().click();
+    const upsell = page.getByTestId('wf-tide-upsell');
+    await expect(upsell).toBeVisible();
+    // Only a browser moves focus on a press: the popover keeps it, rather than the Map pane taking it.
+    await page.getByTestId('wf-tide-upsell-body').click();
+    await expect(upsell).toBeFocused();
+    await expect(upsell).toBeVisible();
+  });
+
   test('Ask shows the Pro lens, opens the upsell, and no /api/ask request is ever made', async ({ page }) => {
     const askRequests = [];
     page.on('request', (req) => {

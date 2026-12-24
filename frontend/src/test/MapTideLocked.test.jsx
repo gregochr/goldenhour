@@ -701,6 +701,32 @@ describe('Map tide upsell — the popover (§6.1)', () => {
     expect(document.activeElement).toBe(row());
   });
 
+  /**
+   * A mouse press as a browser does it, which jsdom does not: focus moves to the nearest focusable element at or
+   * above the node pressed (here the popover itself, or without that the Map pane, a real `tabIndex -1` stop).
+   */
+  const pressAsBrowser = (node) => act(async () => {
+    fireEvent.mouseDown(node);
+    node.closest('button, a[href], [tabindex]').focus();
+    fireEvent.mouseUp(node);
+    fireEvent.click(node);
+  });
+
+  it.each([
+    ['its body text', () => within(dialog()).getByTestId('wf-tide-upsell-body')],
+    ['its picture', () => within(dialog()).getByTestId('wf-tide-upsell-preview')],
+    ['its padding', () => dialog()],
+  ])('a press on %s leaves it open with the focus inside, and Escape still closes it from there', async (_name, part) => {
+    await renderUpsell();
+    await click(row());
+    await pressAsBrowser(part());
+    expect(dialog()).toBeInTheDocument();
+    expect(document.activeElement).toBe(dialog());
+    await act(async () => { fireEvent.keyDown(document.activeElement, { key: 'Escape' }); });
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(row());
+  });
+
   it('the pane-level Escape rung also closes it and restores focus to the opener', async () => {
     await renderUpsell();
     await click(row());

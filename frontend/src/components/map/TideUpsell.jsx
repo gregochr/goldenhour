@@ -151,8 +151,10 @@ export default function TideUpsellPopover({
 
   // Focus left the popover for something that is not a tide door (Shift+Tab onto the four-day strip it
   // overlays, say: WCAG 2.4.11, those stops are hidden): close WITHOUT moving focus, which is already
-  // where the reader put it. A null `relatedTarget` (a click on bare ground, the window losing focus) is
-  // left to the outside-press and map-click routes.
+  // where the reader put it. A null `relatedTarget` (focus going to nothing focusable, the window losing
+  // focus) is left to the outside-press and map-click routes. A press on the popover's own text or picture
+  // is not "focus left": the root's `tabIndex` keeps it inside. Without it the press focused the Map pane,
+  // the nearest focusable ancestor, and closed the popover under the reader's pointer.
   function onBlur(e) {
     const next = e.relatedTarget;
     if (!next || rootRef.current?.contains(next)) return;
@@ -168,6 +170,7 @@ export default function TideUpsellPopover({
         id={id}
         ref={rootRef}
         role="dialog"
+        tabIndex={-1}
         aria-labelledby={headingId}
         aria-describedby={bodyId}
         className="wf-tide-upsell"
