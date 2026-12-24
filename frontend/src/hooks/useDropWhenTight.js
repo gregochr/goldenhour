@@ -23,7 +23,7 @@ export default function useDropWhenTight(lineRef) {
     fit();
     // The web font landing changes the text's width, not the line's.
     let live = true;
-    document.fonts?.ready?.then(() => { if (live) fit(); });
+    void document.fonts?.ready?.then(() => { if (live) fit(); }); // `void` marks the dropped promise (Sonar S9383).
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);
     observer?.observe(line);
     return () => { live = false; observer?.disconnect(); };
