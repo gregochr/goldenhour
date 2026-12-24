@@ -77,6 +77,9 @@ describe('Ask gives way to the pill', () => {
   it('from 1024px folds by the room: everyone at 396px, and an admin (beside the pill) at 437px', () => {
     expect(declaredAt('.wf-mast-wide .wf-mast-askwrap', 'flex', DESKTOP, tools(396))).toBe('0 0 48px');
     expect(declaredAt(FOLD, 'flex', DESKTOP, tools(437))).toBe('0 0 48px');
+    // Without these the 260px floor wins over the fold.
+    expect(declaredAt('.wf-mast-wide .wf-mast-askwrap', 'min-width', DESKTOP, tools(396))).toBe('0');
+    expect(declaredAt(FOLD, 'min-width', DESKTOP, tools(437))).toBe('0');
   });
 
   it('under 1024px narrows its 92px wrapper to 48px for an admin at 237px, and leaves the 92px rule in place', () => {
