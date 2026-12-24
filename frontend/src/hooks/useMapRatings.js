@@ -44,7 +44,8 @@ function useSolarWindow({
       || solarRowExists(date, eventType)),
     [solarRowExists, date, eventType],
   );
-  // Whether the EV list has ANY solar row. `visibleLocations` runs above `mapEvents`, so this is how it
+  // Whether the EV list has ANY solar row. `visibleLocations` is computed before `MapView` builds `mapEvents`, so this
+  // is how it
   // tells a window with no row (pill "No forecast", rows elsewhere) from the hides-only state (none).
   const anySolarRowServed = useMemo(() => anySolarRow({
     solarRowExists, forecastDates, solarWindows: heat?.windows || [],
@@ -88,8 +89,8 @@ function useStandDownPlaces({
    * in the forecast row is never labelled "stood down" over a callout that rates it), joined to its drive
    * time and pre-sorted by it (unknown last, then name) as the placer's priority. A filter, join and sort
    * over served state: nothing here rates or thresholds. Memoised so {@code MapLabels} sees a stable
-   * identity; empty is one frozen constant. (A separate memo from {@code standGround}, which is declared
-   * above {@link isStandDownLocation} and so cannot call it.)
+   * identity; empty is one frozen constant. (A separate memo from {@code standGround}, which {@code MapView}
+   * builds before {@link isStandDownLocation} exists and so cannot call it.)
    */
   const stoodPlaces = useMemo(() => {
     const stood = standGround.stood;
@@ -102,7 +103,7 @@ function useStandDownPlaces({
     }
     const places = [];
     for (const point of stood) {
-      const loc = (point.id != null ? byId.get(point.id) : undefined) ?? byName.get(point.name);
+      const loc = (point.id == null ? undefined : byId.get(point.id)) ?? byName.get(point.name);
       if (!loc || !isStandDownLocation(loc)) continue;
       const mins = driveMinutesFor(loc.id);
       places.push({

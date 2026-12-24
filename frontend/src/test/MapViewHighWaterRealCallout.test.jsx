@@ -205,14 +205,14 @@ describe('MapView with the real place panel on the High-water row', () => {
   });
 });
 
-describe('MapView with the real place panel on the sunset window', () => {
+describe('MapView with the real place panel on the sunrise window', () => {
   it('prints the eclipse line the index holds for that place', async () => {
     const sight = {
-      moonAltAtMax: 7, moonAzCardinal: 'WSW', moonset: `${FRI}T06:16:00`, moonrise: null,
+      moonAltAtMax: 7, moonAzCardinal: 'WSW', moonset: `${FRI}T06:36:00`, moonrise: null,
       setsInShadow: true, risesInShadow: false,
     };
-    const eclipseIndex = { byId: new Map([[`${SPOT.id}|${windowTail(FRI, 'SUNSET')}`, sight]]), byName: new Map() };
-    await act(async () => { render(<Pane eclipseIndex={eclipseIndex} />); });
+    const eclipseIndex = { byId: new Map([[`${SPOT.id}|${windowTail(FRI, 'SUNRISE')}`, sight]]), byName: new Map() };
+    await act(async () => { render(<Pane autoEventType="SUNRISE" eclipseIndex={eclipseIndex} />); });
     await act(async () => { fireEvent.click(screen.getByTestId('probe-chip')); });
     expect(screen.getByTestId('eclipse-spot-line')).toHaveTextContent('moon 7° up WSW at max');
   });

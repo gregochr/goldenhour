@@ -520,7 +520,7 @@ export default function WindowFirstMapPane({
    * <p>A window the briefing still SERVES (a strip card with the same key) is left to the briefing's
    * own entry and point set: a served and a past entry for one key would let the field read the
    * wrong ratings. Every entry carries {@code past: true}, which {@code buildMapEvents},
-   * {@code solarRowPredicate} and {@code MapView}'s {@code activeWindowPast} all read as "NOT served"
+   * {@code solarRowPredicate} and {@code useMapDates}' {@code activeWindowPast} all read as "NOT served"
    * — without it each past window would turn into an unlabelled served row. The entries are built for
    * every unserved window with rows, today's not-yet-elapsed one included (that is a D-13 filler
    * until it elapses): the elapsed test needs the app clock, which a data-keyed memo cannot follow,

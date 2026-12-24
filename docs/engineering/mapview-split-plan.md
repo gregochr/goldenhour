@@ -169,7 +169,7 @@ of the rows is a preference, by risk. Every range is in Appendix A.
 | M4 | View publish: header and route; Escape and stepper | `useMapHeader`, `useMapViewDoors`, a header builder | 83/36/62 | 2849, 3111 | low | 2 | — |
 | **M-shape** | **Throwaway prototype of D3 over the whole function; a docs PR; the owner's decision (§1)** | — | — | — | — | — | M4 |
 | M5 | Heat field model | `useMapField` | 128/21/10 | 1530 | low | 2 | tests for the astro branch |
-| M6 | Dates, rating accessors, place pools | `useMapRatings` | 159/22/15 | 1415, 2006 | low | 2 | — |
+| M6 | Dates, rating accessors, place pools | `useMapDates`, `useMapRatings`, `useMapPlacePools` | 159/22/15 | 1415, 2006 | low | 2 | — |
 | M7 | Topic data; the older-day labels | `useMapTopicData`, a builder | 45/10/11 | 3882, below | low | 2 | — |
 | M8 | Aurora and night answers | `useMapNight` | 62/30/18 | 952, 1473, 2478, 2598 | medium | 2 | — |
 | M9 | Clock ticks: state, pastness timer, High-water deadline (first pin, below) | `useMapClockTicks` | 58/6/4 | 949, 2520, 4072 | medium | 2 | M0 |

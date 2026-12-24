@@ -74,7 +74,7 @@ function useVisibleLocations({
       // rating stage, not merely ahead of the null-rating fallback — checking it only inside that
       // branch let a served coastal MISS that also carries a real 1–2★ rating be removed by the
       // default 3★+ floor a few lines down, which is exactly the "coast disappears for tide"
-      // defect this item exists to fix. (`isStandDownLocation` above is untouched: a location
+      // defect this item exists to fix. (`isStandDownLocation`, in `useMapRatings`, is untouched: a location
       // triaged for a genuinely unrelated, non-tide reason — a real `triageReason` with no
       // rating, `resolveStandDown`'s own test — stays behind the pre-existing `showStandDown`
       // toggle regardless of tide, which is that toggle's own job, not this item's.)

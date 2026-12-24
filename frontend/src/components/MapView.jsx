@@ -11,7 +11,7 @@ import { auroraUpsellLabel } from './shared/ProUpsell.jsx';
 import { fetchTravelDayRanges } from '../api/travelDayApi.js';
 import { computeAutoSelection, formatEventTimeUk, parseUtcInstant } from '../utils/conversions.js';
 import { fitBoundsKey } from '../utils/fitBoundsKey.js';
-import { buildBriefingScoreIndex, } from '../utils/briefingScoreIndex.js';
+import { buildBriefingScoreIndex } from '../utils/briefingScoreIndex.js';
 import { isStillCurrent } from '../utils/mapDates.js';
 import { appNow, getRewindTo } from '../utils/rewind.js';
 import { rampFor } from '../utils/scoreRamp.js';
@@ -49,8 +49,7 @@ import MapTopicChips from './map/MapTopicChips.jsx';
 import MapEmptyPills from './map/MapEmptyPills.jsx';
 import { LAND_CLIP_MAX_ZOOM } from '../utils/heatHandover.js';
 import {
-  buildMapEvents, findEvIndex, isForwardableRow, 
-  isNightKind, isHighWaterRow, nightLabel,
+  buildMapEvents, findEvIndex, isForwardableRow, isNightKind, isHighWaterRow, nightLabel,
   EVENT_KIND, HIGH_WATER, nextClockBoundary,
 } from '../utils/mapEvents.js';
 import { olderDayLabels } from '../utils/mapOlderDayLabels.js';
@@ -59,9 +58,7 @@ import { scopePoolWithinReach } from '../utils/mapReach.js';
 import { ANY_TIER_ID, reachIsMeasured, tierById } from '../utils/reachLens.js';
 import { heatSpotKey } from '../utils/heatSpots.js';
 import { listUnavailableReason } from '../utils/mapListReason.js';
-import {
-  isGatedIn,
-} from '../utils/pickScope.js';
+import { isGatedIn } from '../utils/pickScope.js';
 import { buildThinCounts } from '../utils/mapThinSample.js';
 import { withScopedSolarTimes, withSelectedPlaceTimes, tooltipEventLabel } from '../utils/mapScopedTime.js';
 import { latLngBounds } from '../utils/heatGeometry.js';
@@ -1214,7 +1211,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     return undefined;
   }, [panelShown, askOffered, isMobile]);
 
-
   // The preview nights and the rows drawn for the night on screen (the horizon above bounds them).
   const {
     astroPreviewDates, auroraPreviewDates, astroConditionsByDate, auroraResultsByDate, storedAuroraResults,
@@ -1364,8 +1360,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
 
   // The place pools: typed, drawn and scoped, with their counts.
   const {
-    typeFiltered, hasStandDown, hasUnrated, visibleLocations, selectedLoc, scopedVisibleLocations, scopedRatedCount, scopedOwnCount,
-    fillerHasRatings,
+    typeFiltered, hasStandDown, hasUnrated, visibleLocations, selectedLoc, scopedVisibleLocations, scopedRatedCount,
+    scopedOwnCount, fillerHasRatings,
   } = useMapPlacePools({
     activeTypeFilters, locations, eventType, isStandDownLocation, getRatingForLocation, getTideOnLightForLocation,
     focusLensNames, activeStates, showStandDown, anySolarRowServed, solarWindowOnScreen, showUnrated, minStars,

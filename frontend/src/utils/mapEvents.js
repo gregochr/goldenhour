@@ -753,7 +753,7 @@ export function solarRowPredicate({
  * non-{@code past} window's date), asked through the same {@link solarRowPredicate} rule. A past
  * window only ever makes a row on a date already in {@code forecastDates}, so it adds no date.
  *
- * <p>It exists so {@code MapView}'s {@code visibleLocations}, which runs before {@code mapEvents}
+ * <p>It exists so {@code useMapPlacePools}' {@code visibleLocations}, which runs before {@code mapEvents}
  * is built (above the early return), can tell "this window has no row" (the pill reads "No
  * forecast" while solar rows exist elsewhere) from "no solar forecast exists at all" (the
  * hides-only state, where wildlife hides must stay drawn).
