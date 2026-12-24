@@ -378,6 +378,17 @@ async function serveAlternatingWindows(page) {
   });
 }
 
+/** A saved home, long enough to draw the origin chip at its widest (200px) among the header's tools. */
+async function serveHome(page) {
+  await page.route('**/api/user/settings', async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const res = await route.fetch({ headers: { ...route.request().headers(), 'if-none-match': '' } });
+    return route.fulfill({
+      response: res, json: { ...(await res.json()), homePlaceName: 'Stockton-on-Tees, County Durham' },
+    });
+  });
+}
+
 /** What the header and the card's top measure for the window on screen. */
 function measureWindow(page) {
   return page.evaluate(() => {
@@ -406,22 +417,26 @@ function measureWindow(page) {
 
 // 720 and 1026 sit just past a point where the header's row wraps, and 1100 with the Ask dock is a narrow view in a
 // wide window: each is where the title block was once squeezed until the confidence was clipped.
-for (const [W, H, dock] of [
-  [1390, 800], [1100, 800, true], [1026, 768], [1024, 768], [720, 800], [390, 844], [320, 640],
+// 1366 with a home is a common laptop: the header must still be one row beside the widest origin chip.
+for (const [W, H, extra] of [
+  [1390, 800], [1366, 768, 'home'], [1100, 800, 'dock'], [1026, 768], [1024, 768], [720, 800], [390, 844], [320, 640],
 ]) {
-  test.describe(`The map header while stepping windows at ${W}${dock ? ' with the Ask dock open' : ''}`, () => {
+  const titled = { dock: ' with the Ask dock open', home: ' with a home' }[extra] ?? '';
+  test.describe(`The map header while stepping windows at ${W}${titled}`, () => {
     test.use({ viewport: { width: W, height: H } });
 
     test('keeps one height, and the card below it does not move', async ({ page }) => {
       test.setTimeout(90_000);
       await serveAlternatingWindows(page);
+      if (extra === 'home') await serveHome(page);
       await loginAndWaitForForecast(page, 'pro');
-      if (dock) {
+      if (extra === 'dock') {
         await page.getByTestId('ask-field').click();
         await expect(page.getByTestId('ask-dock')).toBeVisible();
       }
       // Not `plain`: clearing the door's lens would drop the reach tier, and with it the header's "within" clause.
       await openMapView(page, 0);
+      if (extra === 'home') await expect(page.getByTestId('map-screen-origin')).toBeVisible();
       await page.getByTestId('map-screen-find').click();
       await page.getByTestId('plan-search-input').fill('Craster Rocks');
       await page.getByRole('option', { name: /Craster Rocks/ }).first().click();
@@ -441,6 +456,7 @@ for (const [W, H, dock] of [
         await expect(current).not.toHaveAttribute('data-ev-id', id);
       }
       expect(seen.length).toBeGreaterThanOrEqual(6);
+      if (extra === 'home') expect(seen[0].header, 'one row').toBeLessThan(60);
       for (const s of seen) {
         expect(Math.abs(s.header - seen[0].header), `header height at ${s.id}`).toBeLessThanOrEqual(0.5);
         expect(Math.abs(s.facts - seen[0].facts), `facts line height at ${s.id}`).toBeLessThanOrEqual(0.5);
@@ -456,8 +472,9 @@ for (const [W, H, dock] of [
       }
       // The fixture really alternates: a long best name with confidence, and windows with none.
       expect(seen.some((s) => s.low && s.nameCut), 'a long name beside a confidence').toBe(true);
-      // At 320 the reach has no room even beside a short name.
-      expect(seen.some((s) => !s.low && s.within === true), 'a short name keeps its reach').toBe(W >= 390);
+      // At 320, and beside the home chip at 1366, the reach has no room even beside a short name.
+      expect(seen.some((s) => !s.low && s.within === true), 'a short name keeps its reach')
+        .toBe(W >= 390 && extra !== 'home');
       expect(seen.filter((s) => s.nameCut && s.within === true), 'the reach gives way before the name').toEqual([]);
     });
   });
