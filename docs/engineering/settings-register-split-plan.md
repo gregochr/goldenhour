@@ -280,7 +280,7 @@ By reading only: a tap on the slider can fire both `touchend` and an emulated `m
 Also seen, and harmless by reading: the Welcome's `replaceState({}, …)` (`RP:294`) does not copy `history.state`, which `CLAUDE.md` asks of every `replaceState`. By reading, no dialog is open at that point.
 
 11. **Settings: a home save that lands wipes the result and Save row of a newer lookup**, while the field text stays. It gets its own PR after S8.
-12. **`UserSettingsModal.test.jsx`'s "where focus goes..." tests fail on some shuffle seeds**, on `main` too (18 tests; seeds 1, 3, 5, 8, 9 there). Cause unknown.
+12. ~~`UserSettingsModal.test.jsx`'s "where focus goes..." tests fail on some shuffle seeds, on `main` too.~~ Fixed: the "last calculated" test faked `setTimeout`, which left jsdom's animation frames stopped (`test/settings-focus-shuffle`).
 
 **Decided:** 9 and 10 are fixed together in one PR after R5, when `VerifyStep` and `useVerifyLink` exist. Until then R4 moves 9 as it is.
 
