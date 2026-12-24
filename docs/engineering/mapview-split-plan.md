@@ -210,8 +210,9 @@ question. `useMapFilters` and `useMapEvents` are taken (by our own hook and by r
 - **The place card series** (`one-place-card-plan.md`, another session). Phases 1 to 4 have merged. Phase 4 (#2427)
   deleted the four-day sheet, the `onOpenLocationSheet` prop and `handleOpenLocationSheet`, so **the waits of M15, M20,
   M21, M23 and M24 on it are met**. It changed what those steps move, so each reads its ranges again.
-- **`MapPlaceBody.jsx`'s split** waited for phase 4 too; it is measured afresh before it starts. `UserSettingsModal` and `RegisterPage`
-  depend on neither, so they can go first if the series runs long.
+- **`MapPlaceBody.jsx` needs no split** (measured 2026-12-24): the place card series took it from about 900 lines to 267,
+  and it has no suppression row. `MapCallout.jsx` and `MapPlacePanel.jsx` beside it each still have one function over the
+  length and complexity limits; they belong to the general backlog. `UserSettingsModal` and `RegisterPage` are done.
 - The door-frame fix (#2412) has merged; M12, M14, M16, M20, M21 and M24 no longer wait for it.
 - MapView changes on most days. Each step is small and starts from that day's `main`. Where another PR conflicts, the
   refactor gives way and is redone.

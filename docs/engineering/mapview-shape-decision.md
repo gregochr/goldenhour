@@ -1,6 +1,6 @@
 # MapView's final shape: the choice
 
-For the owner. Written after building both shapes as a throwaway prototype (branch `prototype/mapview-shape`, never to be merged).
+**Status: waiting for the owner to choose.** Written after building both shapes as a throwaway prototype (branch `prototype/mapview-shape`, never to be merged).
 
 ## The choice
 
@@ -89,7 +89,7 @@ complexity 21). Only the child-pane variant gets MapView itself inside, and no v
 - A came out well above the plan's estimate of about 249 / 96 / 28. 72 of its lines (41 statements) are only unpacking the
   objects hooks return. This prototype was converted mechanically and the drawn tree was left as it is, so a hand-written
   A can be somewhat smaller. It was not measured how much.
-- Over the limits in A, B and C alike: `useMapField` 155/36/30, `useMapRatings` 179/30/18, `useMapWindowEvents` 114/29/17,
+- Over the limits in all three alike: `useMapField` 155/36/30, `useMapRatings` 179/30/18, `useMapWindowEvents` 114/29/17,
   `usePlanDoor` 130/18/4, `useMapJumps` 109/18/1, `useWarningLens` 106/19/2, `useTopicMarks` 84/33/7, `useWarningState`
   68/22/25, `buildDoorLensState` 74/36/29, `useMapAsk` 66/18/16, `useHighWaterExpiry` 81/16/6. Only `useTopicMarks` and
   `useHighWaterExpiry` are over purely because of unpacking. B adds `buildMapBelow` 118/40/21; the pane adds `MapPane`.
