@@ -2,18 +2,32 @@ package com.gregochr.goldenhour.service;
 
 import com.gregochr.goldenhour.config.JwtProperties;
 import com.gregochr.goldenhour.entity.UserRole;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.Jwe;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.UnsupportedJwtException;
+import io.jsonwebtoken.io.CompressionAlgorithm;
+import io.jsonwebtoken.security.Keys;
+import io.jsonwebtoken.security.SignatureException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
+import javax.crypto.Mac;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Unit tests for {@link JwtService}.
@@ -23,6 +37,10 @@ class JwtServiceTest {
     /** A deterministic 256-bit Base64-encoded secret for tests. */
     private static final String TEST_SECRET =
             Base64.getEncoder().encodeToString("test-secret-key-for-testing-only-32".getBytes());
+
+    /** Exactly 256 bits, so the same bytes can serve as a direct ({@code dir}) content encryption key. */
+    private static final byte[] ENCRYPTION_SIZED_SECRET =
+            "test-secret-key-of-exactly-32-by".getBytes(StandardCharsets.UTF_8);
 
     private JwtService jwtService;
 
@@ -209,5 +227,73 @@ class JwtServiceTest {
     @DisplayName("validateToken returns false for null input")
     void validateToken_nullInput_returnsFalse() {
         assertThat(jwtService.validateToken(null)).isFalse();
+    }
+
+    @ParameterizedTest(name = "a {0}-compressed JWE under the app's own secret is refused")
+    @ValueSource(strings = {"GZIP", "DEF"})
+    @DisplayName("an encrypted token is refused before it is decrypted or unpacked, even under the app's own key")
+    void compressedEncryptedToken_refusedForWantOfADecryptionKey(String zip) {
+        CompressionAlgorithm compression = "GZIP".equals(zip) ? Jwts.ZIP.GZIP : Jwts.ZIP.DEF;
+        SecretKey key = Keys.hmacShaKeyFor(ENCRYPTION_SIZED_SECRET);
+        String token = Jwts.builder()
+                .subject("alice")
+                .claim("padding", "a".repeat(8_192))
+                .compressWith(compression)
+                .encryptWith(key, Jwts.ENC.A128CBC_HS256)
+                .compact();
+        // Control: the token is well formed and really compressed, so the refusal below is not about its shape.
+        Jwe<Claims> opened = Jwts.parser().decryptWith(key).build().parseEncryptedClaims(token);
+        assertThat(opened.getHeader().getCompressionAlgorithm()).isEqualTo(zip);
+        assertThat(opened.getPayload().getSubject()).isEqualTo("alice");
+        JwtService service = serviceWithSecret(ENCRYPTION_SIZED_SECRET);
+
+        assertThat(service.validateToken(token)).isFalse();
+        // validateToken hides the cause; extractUsername parses the same way and lets it through.
+        // The message matters, not only the type: with a decryption key the parser unpacks the token first and
+        // then throws the same type ("Unexpected Claims JWE."), and validateToken is still false.
+        assertThatThrownBy(() -> service.extractUsername(token))
+                .isExactlyInstanceOf(UnsupportedJwtException.class)
+                .hasMessageContaining("unable to locate")
+                .hasNoCause();
+    }
+
+    @Test
+    @DisplayName("a compressed signed token with a wrong signature is refused before it is unpacked")
+    void compressedSignedToken_wrongSignature_refusedBeforeUnpacking() {
+        JwtService service = serviceWithSecret(ENCRYPTION_SIZED_SECRET);
+        byte[] otherSecret = "completely-different-secret-key!".getBytes(StandardCharsets.UTF_8);
+        String forged = compressedTokenWithUnreadablePayload(otherSecret);
+        // Control: correctly signed, the same payload gets as far as unpacking and fails there.
+        String correctlySigned = compressedTokenWithUnreadablePayload(ENCRYPTION_SIZED_SECRET);
+        assertThatThrownBy(() -> service.extractUsername(correctlySigned))
+                .isNotInstanceOf(SignatureException.class)
+                .hasStackTraceContaining("GZIPInputStream");
+
+        assertThat(service.validateToken(forged)).isFalse();
+        assertThatThrownBy(() -> service.extractUsername(forged)).isInstanceOf(SignatureException.class);
+    }
+
+    private static JwtService serviceWithSecret(byte[] secret) {
+        JwtProperties props = new JwtProperties();
+        props.setSecret(Base64.getEncoder().encodeToString(secret));
+        props.setAccessTokenExpiryHours(24);
+        props.setRefreshTokenExpiryDays(30);
+        return new JwtService(props);
+    }
+
+    /** A HS256 token whose header says GZIP over bytes that are not GZIP, signed by hand with {@code secret}. */
+    private static String compressedTokenWithUnreadablePayload(byte[] secret) {
+        Base64.Encoder url = Base64.getUrlEncoder().withoutPadding();
+        byte[] header = "{\"alg\":\"HS256\",\"zip\":\"GZIP\"}".getBytes(StandardCharsets.UTF_8);
+        String signingInput = url.encodeToString(header)
+                + "." + url.encodeToString("not gzip data".getBytes(StandardCharsets.UTF_8));
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(secret, "HmacSHA256"));
+            byte[] signature = mac.doFinal(signingInput.getBytes(StandardCharsets.US_ASCII));
+            return signingInput + "." + url.encodeToString(signature);
+        } catch (GeneralSecurityException ex) {
+            throw new IllegalStateException(ex);
+        }
     }
 }
