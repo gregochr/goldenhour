@@ -95,11 +95,10 @@ describe('the version in the panel', () => {
     expect(screen.queryByTestId('health-started-at')).toBeNull();
   });
 
-  it('is not repeated in the pill\'s panel, which the pill already labels', () => {
+  it('is also in the pill\'s panel, since a narrow masthead row draws the pill as a bare dot', () => {
     openPanel({ trigger: 'pill', appVersion: 'v2.45.7', startedAt: STARTED });
     expect(screen.getByTestId('health-indicator')).toHaveTextContent('v2.45.7');
-    expect(screen.getByTestId('health-panel')).not.toHaveTextContent('v2.45.7');
-    expect(screen.queryByTestId('health-version')).toBeNull();
+    expect(screen.getByTestId('health-version')).toHaveTextContent('Version v2.45.7');
   });
 });
 

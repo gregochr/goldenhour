@@ -36,8 +36,9 @@ MastheadFind.propTypes = {
 /**
  * Desktop and tablet Find: a field in the masthead row beside the Ask field (Fell F5c; the drawing's `.dfind`). It is
  * still a button that opens the search panel, drawn as a field, as Ask's is. NO `aria-label`: the name is the visible
- * words (WCAG 2.5.3), and only the ⌕ is decoration. The key cap is drawn from `lg` up, where a keyboard is likely; the
- * shortcut itself is live at every width.
+ * words (WCAG 2.5.3), and only the ⌕ is decoration. The key cap is drawn from `lg` up, where a keyboard is likely, and
+ * goes again when the masthead's tools cluster is 259px wide or less (`wf-masttools`, `index.css`: a docked column), so
+ * the words keep the room; the shortcut itself is live at every width.
  *
  * @param {object} props
  * @param {Function} props.onOpen opens Find

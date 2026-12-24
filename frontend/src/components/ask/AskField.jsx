@@ -12,9 +12,11 @@ import { ASK_PROMPT } from '../../utils/askModel.js';
  *
  * <p><b>Collapsing.</b> The room is a CONTAINER (`.wf-mast-askwrap`, the share of the masthead the brand, the health pill and
  * the menu leave), not the window: the dock narrows the masthead and not the viewport. The stylesheet steps the 340px
- * form down to 260 under 340px of room and takes the field to a 34px "Ask" button under 260px. It is CSS-only and keeps
- * the prompt in the accessible name: the label is clipped, never {@code display: none}. Whether it fits is a browser
- * check, not a jsdom test (`smoke/screen.spec.js` measures it at four widths).
+ * form down to 260 under 340px of room and draws the folded "Ask" button under 260px. From 1024px the wrapper is also
+ * folded by the whole tools cluster's room ({@code wf-masttools}: at 396px and under, or 437px beside the admin's health pill),
+ * which a docked column takes. Below 1024px it is always folded. It is CSS-only and keeps the prompt in the accessible
+ * name: the label is clipped, never {@code display: none}. Whether it fits is a browser check, not a jsdom test
+ * (`smoke/masthead-docked.spec.js` measures the docked rows).
  *
  * <p>{@code showKeyHint} draws the "/" key cap (aria-hidden) — only where there is room for it, from
  * 1180px. {@code keyShortcut} says the key works, to assistive technology, through
