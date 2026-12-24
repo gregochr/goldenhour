@@ -127,9 +127,9 @@ TideUpsellContent.propTypes = {
  * read as a foreign modal to `foreignModalOver` and stand every Map Escape rule down.
  *
  * <p>Focus moves to the heading on open. Escape is handled here, guarded by
- * {@code foreignModalOverPaneOf} (the `FiltersPopover` pattern); {@code MapView} restores focus to the
- * opener through {@code onClose}. Every other close path (outside press, map click, hand pan or zoom,
- * teaser unmount) is wired in `MapView`.
+ * {@code foreignModalOverPaneOf} (the `FiltersPopover` pattern); {@code onClose} returns focus to the opener.
+ * That focus return, the outside press and the teaser's going are in {@code hooks/useTideUpsell.js}; the map
+ * click and the hand pan or zoom are wired in `MapView`.
  */
 export default function TideUpsellPopover({
   id, onClose, onFocusAway, rootRef, doorSelector, returnFocus = undefined,
