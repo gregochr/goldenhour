@@ -195,14 +195,6 @@
       "count": 1
     }
   },
-  "src/components/auth/PostcodeCapture.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/data/DataGrid.jsx": {
     "max-lines-per-function": {
       "count": 1
