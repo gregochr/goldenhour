@@ -36,7 +36,6 @@ const httpError = (error, status = 500) => Object.assign(new Error(`status ${sta
 });
 
 const FIX = overview().fixtures;
-const withFixtures = (n, extra = {}) => overview({ fixtures: Array.from({ length: n }, (_, i) => ({ ...FIX[0], name: `f${i}` })), ...extra });
 const running = (extra = {}) => overview({
   sessions: [session({ id: 56, status: 'RUNNING', runs: [run({ id: 56, status: 'RUNNING', progress: 0.2 })] })],
   ...extra,
