@@ -717,7 +717,8 @@ class BigSeasBuilderTest {
     void noServedDayAsksNothing() {
         assertThat(builder.build(null)).isNull();
         assertThat(builder.build(List.of())).isNull();
-        assertThat(builder.build(days(LocalDate.of(2026, 12, 9), D15))).isNull();
+        assertThat(loggedBy(Level.WARN, days(LocalDate.of(2026, 12, 9), D15)))
+                .as("an empty horizon is not a failure").isEmpty();
 
         verifyNoInteractions(repository);
     }
@@ -799,7 +800,7 @@ class BigSeasBuilderTest {
                 nowUtc.minusSeconds(1), 6.0);
         rows(unserved, noDirection, past, cand(4, "Big", midday(0), 4.0));
 
-        List<String> lines = loggedBy(Level.DEBUG);
+        List<String> lines = loggedBy(Level.DEBUG, fiveDays());
 
         assertThat(lines).containsExactly(
                 "[BIG SEAS] NoDir hw=2026-12-11T11:00 window=2026-12-11T09:30..2026-12-11T12:30 wave=4.0m "
@@ -818,12 +819,12 @@ class BigSeasBuilderTest {
                 ForecastHorizon.ukDayStartUtc(D10), ForecastHorizon.ukDayStartUtc(D15)))
                 .thenThrow(new IllegalStateException("db down"));
 
-        assertThat(loggedBy(Level.WARN))
+        assertThat(loggedBy(Level.WARN, fiveDays()))
                 .containsExactly("Big seas build failed - this serve carries no bigSeas block");
     }
 
-    /** Builds the five days with the builder's logger captured, returning the lines at {@code level}. */
-    private List<String> loggedBy(Level level) {
+    /** Builds {@code served} with the builder's logger captured, returning the lines at {@code level}. */
+    private List<String> loggedBy(Level level, List<BriefingDay> served) {
         Logger logger = (Logger) LoggerFactory.getLogger(BigSeasBuilder.class);
         ListAppender<ILoggingEvent> appender = new ListAppender<>();
         appender.start();
@@ -831,7 +832,7 @@ class BigSeasBuilderTest {
         logger.setLevel(Level.DEBUG);
         logger.addAppender(appender);
         try {
-            builder.build(fiveDays());
+            builder.build(served);
         } finally {
             logger.detachAppender(appender);
             logger.setLevel(before);

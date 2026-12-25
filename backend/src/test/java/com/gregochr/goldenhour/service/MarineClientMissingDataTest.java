@@ -193,4 +193,12 @@ class MarineClientMissingDataTest {
         assertThat(peakOf(THREE_HOURS, Arrays.asList(3.0, null, 4.0), LocalDateTime.of(2026, 12, 10, 11, 5),
                 LocalDateTime.of(2026, 12, 10, 11, 20))).isEmpty();
     }
+
+    @Test
+    @DisplayName("the midpoint is halfway: 12:10 to 12:55 reads 13:00, where an earlier point would read 12:00")
+    void peakInWindow_midpointIsHalfway() {
+        assertThat(peakOf(List.of("2026-12-10T12:00", "2026-12-10T13:00"), List.of(1.0, 2.0),
+                LocalDateTime.of(2026, 12, 10, 12, 10), LocalDateTime.of(2026, 12, 10, 12, 55)))
+                .contains(new MarineWavePeak(LocalDateTime.of(2026, 12, 10, 13, 0), 2.0, null, null, null, null));
+    }
 }

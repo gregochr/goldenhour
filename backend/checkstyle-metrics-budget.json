@@ -22,10 +22,6 @@
     "CyclomaticComplexity": 1,
     "NPathComplexity": 1
   },
-  "com/gregochr/goldenhour/service/BigSeasBuilder.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/service/BluebellConditionService.java": {
     "NPathComplexity": 1
   },
@@ -68,13 +64,6 @@
   },
   "com/gregochr/goldenhour/service/LocationService.java": {
     "FileLength": 1
-  },
-  "com/gregochr/goldenhour/service/MarineClient.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/MarineWaveRefreshService.java": {
-    "ParameterNumber": 1
   },
   "com/gregochr/goldenhour/service/NameNamespaceGuard.java": {
     "NPathComplexity": 1
