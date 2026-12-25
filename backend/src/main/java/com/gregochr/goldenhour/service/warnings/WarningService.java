@@ -136,9 +136,7 @@ public class WarningService {
      */
     public WarningDto simulate(SimulateWarningRequest request) {
         String level = normaliseLevel(request.level());
-        if (Math.abs(request.latitude()) > MAX_LATITUDE || Math.abs(request.longitude()) > MAX_LONGITUDE) {
-            throw new IllegalArgumentException("latitude or longitude out of range");
-        }
+        requireOnTheGlobe(request.latitude(), request.longitude());
         int hours = request.durationHours() == null ? DEFAULT_SIMULATED_HOURS : request.durationHours();
         if (hours < 1 || hours > MAX_SIMULATED_HOURS) {
             throw new IllegalArgumentException("durationHours must be between 1 and " + MAX_SIMULATED_HOURS);
@@ -170,6 +168,14 @@ public class WarningService {
         List<LocationEntity> enabled = enabledLocations();
         return toDto(new WarningTimeline.ActiveWarning(saved, null, null),
                 coverage.locationsByWarning(List.of(saved), enabled).get(saved.getWarningId()), byId(enabled));
+    }
+
+    private static void requireOnTheGlobe(double lat, double lon) {
+        // NaN is asked for by name: it is not greater than any limit.
+        if (Double.isNaN(lat) || Double.isNaN(lon)
+                || Math.abs(lat) > MAX_LATITUDE || Math.abs(lon) > MAX_LONGITUDE) {
+            throw new IllegalArgumentException("latitude or longitude out of range");
+        }
     }
 
     private List<WarningDto> activeDtos(boolean includeSimulated) {
