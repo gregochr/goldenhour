@@ -2,29 +2,14 @@ import { vi } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 
 // The set-up the Runs view's suites share: the mocked network and auth, the captured poll timers, the fixtures' first
-// day and the reader's two moves (open a run, start a run). Import it BEFORE the view, so the mocks are in place.
+// day and the reader's two moves (open a run, start a run). The network mocks it shares are runsViewMocks.js; import this
+// BEFORE the view, so they are in place.
 
-vi.mock('../api/runsApi.js', () => ({
-  fetchRuns: vi.fn(), fetchJobRun: vi.fn(), fetchRunDay: vi.fn(), fetchRunCalendar: vi.fn(), fetchRunCalls: vi.fn(),
-  fetchRunCost: vi.fn(), fetchRunTiming: vi.fn(),
-}));
-vi.mock('../api/pipelineRunApi.js', () => ({ fetchPipelineRunDetail: vi.fn() }));
-vi.mock('../api/metricsApi', () => ({
-  getApiCalls: vi.fn(), getBatchSummary: vi.fn(), getDispositionBreakdown: vi.fn(),
-}));
-vi.mock('../api/batchApi', () => ({ getRegions: vi.fn(), submitScheduledBatch: vi.fn(), submitJfdiBatch: vi.fn() }));
-vi.mock('../api/forecastApi', () => ({ refreshTideData: vi.fn(), backfillTideData: vi.fn(), fetchLocations: vi.fn() }));
-vi.mock('../api/auroraApi', () => ({ enrichBortle: vi.fn() }));
-vi.mock('../api/briefingApi.js', () => ({ runBriefing: vi.fn() }));
-vi.mock('../api/runProgressApi', () => ({ subscribeToRunProgress: vi.fn(() => () => {}) }));
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ isAdmin: true, role: 'ADMIN' }) }));
 vi.mock('../components/AuroraForecastModal', () => ({
   default: ({ onClose }) => <div role="dialog" aria-label="Aurora forecast"><button type="button" onClick={onClose}>close</button></div>,
 }));
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null, loading: false }) }));
-// jsdom has no layout: the split breakpoint (1000px) is decided here, wide unless a test says otherwise.
-vi.mock('../hooks/useIsSplitLayout.js', () => ({ useIsSplitLayout: vi.fn() }));
 
+import './runsViewMocks.js';
 import RunsView from '../components/runs/RunsView.jsx';
 import { setRewind } from '../utils/rewind.js';
 import { cycleDetail, jobDetail, runsPage } from './runsFixtures.js';
