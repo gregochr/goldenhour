@@ -98,14 +98,6 @@
       "count": 1
     }
   },
-  "src/components/MastheadMenu.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/ModelSelectionView.jsx": {
     "max-lines-per-function": {
       "count": 2
