@@ -381,6 +381,14 @@ class NoaaSwpcFeedRepliesTest {
     }
 
     @Test
+    @DisplayName("a fractional longitude counts towards the nearest whole one")
+    void viewlineRoundsLongitude() {
+        AuroraViewlineResponse line = viewlineAfter("{\"coordinates\":[[356.4,55,9],[2.6,55,9]]}", false);
+
+        assertThat(line.points()).containsExactly(point(-4, 55), point(3, 55));
+    }
+
+    @Test
     @DisplayName("points are smoothed over two neighbours each side, in longitude order")
     void viewlineSmooths() {
         String body = """
@@ -466,6 +474,16 @@ class NoaaSwpcFeedRepliesTest {
                 new SolarWindReading(T0, 1, 0, 0),
                 new SolarWindReading(T0.plusMinutes(1), -1, 0, 7),
                 new SolarWindReading(T0.plusMinutes(2), 3, 500, 0));
+    }
+
+    @Test
+    @DisplayName("a row without the active flag is ignored beside one that has it")
+    void windIgnoresUnflaggedRows() {
+        String mag = """
+                [{"time_tag":"2025-08-01T00:01:00","bz_gsm":-9},
+                 {"time_tag":"2025-08-01T00:00:00","bz_gsm":1,"active":true}]""";
+
+        assertThat(windAfter(mag, "[]", false)).containsExactly(new SolarWindReading(T0, 1, 0, 0));
     }
 
     @Test
