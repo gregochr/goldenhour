@@ -188,7 +188,7 @@ public class WildlifeComfortRefreshJob {
                         + (succeeded + failed) + " days written");
     }
 
-    /** The batch's responses, or what stopped it: exactly one of the two is set. */
+    /** The batch's responses, or the failure that stopped it. No failure does not mean the responses are non-null. */
     private record ForecastFetch(List<OpenMeteoForecastResponse> responses, Exception failure) {
     }
 

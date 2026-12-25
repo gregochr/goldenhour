@@ -281,4 +281,31 @@ class ImoCalendarParserTest {
         assertThat(ImoCalendarParser.parse(head + " 10h 30m to 23h UT\n", 2026).get("LEO").maxUtc())
                 .isEqualTo(Instant.parse("2026-11-17T16:45:00Z"));
     }
+
+    private static final String LEONID_SECTION = """
+            Leonids (013 LEO) Nov 06–Nov 30 Nov 17 235 ◦. 27 152◦ +22◦ 71 2.5 15
+            Leonids (013 LEO)
+            Maximum: November 17, """;
+
+    private static Instant leonidMaximum(String time) {
+        return ImoCalendarParser.parse(LEONID_SECTION + " " + time + "\n", 2026).get("LEO").maxUtc();
+    }
+
+    @Test
+    @DisplayName("hour 24 is not a clock time")
+    void hourTwentyFourIsRefused() {
+        assertThat(leonidMaximum("24h UT")).isNull();
+    }
+
+    @Test
+    @DisplayName("minute 60 is not a clock time")
+    void minuteSixtyIsRefused() {
+        assertThat(leonidMaximum("10h 60m UT")).isNull();
+    }
+
+    @Test
+    @DisplayName("a range that starts and ends on the same hour is that hour, not a day-long wrap")
+    void rangeOfOneHourIsNotWrapped() {
+        assertThat(leonidMaximum("10h to 10h UT")).isEqualTo(Instant.parse("2026-11-17T10:00:00Z"));
+    }
 }

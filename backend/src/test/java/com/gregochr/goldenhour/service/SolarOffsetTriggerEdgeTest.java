@@ -103,6 +103,18 @@ class SolarOffsetTriggerEdgeTest {
                 "the fire time 00:05 UK is outside the sane range 10:00-20:00 for a sunset"));
     }
 
+    @Test
+    @DisplayName("a fire that lands exactly on 00:05 UK was not clamped")
+    void fireExactlyAtTheEarliestTime_isNotClamped() {
+        LocalDate day = LocalDate.of(2026, 1, 15);
+
+        SolarOffsetTrigger.Fire fire = trigger(SolarEvent.SUNRISE, 240,
+                (event, date) -> date.atTime(4, 5)).fireFor(day);
+
+        assertThat(fire.fire()).isEqualTo(Instant.parse("2026-01-15T00:05:00Z"));
+        assertThat(fire.clamped()).isFalse();
+    }
+
     private static SolarOffsetTrigger trigger(SolarEvent event, int offset, SolarOffsetTrigger.EventSource source) {
         return new SolarOffsetTrigger("job", event, offset, "0 0 1 * * *", source);
     }
