@@ -17,25 +17,8 @@ import {
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: vi.fn() }));
 vi.mock('../hooks/useIsSplitLayout.js', () => ({ useIsSplitLayout: vi.fn() }));
 
-vi.mock('../api/userApi.js', () => ({
-  getUsers: vi.fn(),
-  createUser: vi.fn(),
-  resetUserPassword: vi.fn(),
-  updateUserEmail: vi.fn(),
-  updateUserRole: vi.fn(),
-  updateUserEnabled: vi.fn(),
-  optOutUserMarketing: vi.fn(),
-  deleteUser: vi.fn(),
-  resendVerification: vi.fn(),
-  getUserSubRegions: vi.fn(),
-  saveUserSubRegions: vi.fn(),
-  clearUserSubRegionLock: vi.fn(),
-}));
-
-vi.mock('../api/subRegionPolicyApi.js', () => ({
-  getSubRegionPolicy: vi.fn(),
-  saveSubRegionPolicy: vi.fn(),
-}));
+vi.mock('../api/userApi.js', async () => (await import('./userApiMock.js')).userApiMock());
+vi.mock('../api/subRegionPolicyApi.js', async () => (await import('./userApiMock.js')).policyApiMock());
 
 describe('UserManagementView', () => {
   beforeEach(() => {
