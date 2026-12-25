@@ -131,9 +131,9 @@ const SMALL_HOURS = '2026-08-14T01:00:00Z';
 const THE_NIGHT = '2026-08-13';
 const THE_CALENDAR_DAY = '2026-08-14';
 
-const ACTIVE_STATUS = { level: 'MODERATE', kpIndex: 5.0, currentNightDate: THE_NIGHT };
+const ACTIVE_STATUS = { level: 'MODERATE', active: true, kpIndex: 5.0, currentNightDate: THE_NIGHT };
 /** What a backend deployed before this field returns — and what a LITE user's null degrades to. */
-const STATUS_WITHOUT_NIGHT = { level: 'MODERATE', kpIndex: 5.0 };
+const STATUS_WITHOUT_NIGHT = { level: 'MODERATE', active: true, kpIndex: 5.0 };
 
 function makeLocations(dates = [THE_NIGHT, THE_CALENDAR_DAY]) {
   const forecasts = new Map(
@@ -343,6 +343,22 @@ describe('MapView aurora night date selection', () => {
     await renderMap({ date: THE_CALENDAR_DAY, onSelectDate });
 
     expect(onSelectDate).not.toHaveBeenCalled();
+  });
+
+  it('leaves for the window the map would open on when the alert ends, taking the parent’s date with it', async () => {
+    const onSelectDate = vi.fn();
+    availableDatesRef.current = ['2026-08-01'];
+    const rendered = await renderMap({
+      date: THE_NIGHT, onSelectDate, forecastDates: [THE_NIGHT, THE_CALENDAR_DAY],
+    });
+    await enterAuroraMode(rendered);
+    expect(onSelectDate).not.toHaveBeenCalled();
+
+    auroraStatusRef.current = { ...ACTIVE_STATUS, level: 'QUIET', active: false };
+    // The stub status is no context, so a changed prop is what gets the memoised map to read it.
+    await rendered.withProps({ autoEventType: 'AURORA', resizeNonce: 1 });
+
+    expect(onSelectDate.mock.calls).toEqual([[THE_CALENDAR_DAY]]);
   });
 
   it('renders without a date handler, asking for nothing', async () => {

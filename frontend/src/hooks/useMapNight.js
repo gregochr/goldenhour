@@ -86,7 +86,8 @@ function useMapAurora({ role, eventType, nightDate }) {
   // it will draw (`viewlineDrawable`, shared with the overlay so the two cannot drift).
   const viewlineShown = viewlineEligible && viewlineDrawable(viewline);
   return {
-    auroraStatus, auroraNight, auroraAlertNight, auroraAlertLevel, liveAuroraOnScreen, viewlineEligible,
+    auroraStatus, auroraNight, auroraAlertNight, auroraAlertLevel, liveAuroraOnScreen,
+    viewlineEligible,
     setViewlineUpsellDismissed, showViewlineUpsell, viewline, viewlineShown,
   };
 }
@@ -104,15 +105,17 @@ export function useMapNight({ role, eventType, nightDate }) {
   // maps and the rows derived from them come from `useMapNightPreview`, which MapView calls where the
   // dates they ask about are computed.
   const answers = useNightAnswers({ role, eventType, nightDate, auroraStatus });
-  const { auroraAvailableDates } = answers;
-  // Aurora is available when the user is ADMIN/PRO and either the live alert is active or this map's
-  // list of stored aurora nights is non-empty. The list names every night that held a real
-  // (non-simulated) stored result when this map asked, and is asked for once, when this map mounts
-  // (again only if the role changes): it is empty until that request answers, stays empty if it fails,
-  // and never learns of a night stored after it answered — the Map tab's map stays mounted once visited.
-  const hasStoredAuroraResults = auroraAvailableDates.length > 0;
+  const { auroraAvailableDates, auroraDatesLoaded } = answers;
+  // Whether aurora mode can stand on the night on screen (ADMIN/PRO only). While the alert is active it can. Once
+  // it is not, it can only where that night has a stored result — the list names every night that held a real
+  // (non-simulated) stored result when this map asked, and is asked for once, when this map mounts (again only if
+  // the role changes), so it never learns of a night stored after it answered. ⚠️ A stored run on some OTHER night
+  // does not hold the mode: that night's row is not this one, and the map said "No forecast". While the status or
+  // the list has not answered, a row may be on its way, so the mode holds; a failed list request answers as none.
+  // A null status is no answer: it is what the first load holds, and what one 401 or 403 poll sets.
   const auroraAvailable = role !== 'LITE_USER'
-    && (auroraStatus?.active === true || hasStoredAuroraResults);
+    && (auroraStatus == null || auroraStatus.active === true || !auroraDatesLoaded
+      || auroraAvailableDates.includes(nightDate));
   return { ...aurora, ...answers, auroraAvailable };
 }
 

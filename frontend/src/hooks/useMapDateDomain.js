@@ -57,15 +57,15 @@ export function useMapDateDomain({ locations, rewind, role, streamsReady }) {
    * to the today-forward pick as a stale solar date always did.
    */
   const [selectedDateIsPast, setSelectedDateIsPast] = useState(false);
+  // How many times something has chosen a date. The date the map is handed also moves on its own (the clamp below, at
+  // midnight or a night's end), and only this tells the two apart: every door and pick comes through `selectDate`.
+  const [dateChoice, setDateChoice] = useState(0);
   /**
    * The one writer for the trio above. {@code isNight} and {@code isPast} default false, so every
    * route that is not explicitly a night or past selection — a Plan door, a grid cell, the Ask
    * handoff, the aurora jump — gets the safe answer without having to know these rules exist. Only
    * `selectEvRow` and `followWindowRow` (`hooks/useMapWindow.js`) can name a past window.
    */
-  // How many times something has chosen a date. The date the map is handed also moves on its own (the clamp below, at
-  // midnight or a night's end), and only this tells the two apart: every door and pick comes through `selectDate`.
-  const [dateChoice, setDateChoice] = useState(0);
   const selectDate = useCallback((date, { isNight = false, isPast = false } = {}) => {
     setDateChoice((n) => n + 1);
     setSelectedDate(date);
