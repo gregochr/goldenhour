@@ -142,7 +142,7 @@ export default function WindowControl(props) {
   // So does a day that loaded empty: its line is the group's content when nothing else is (the T-4 floor).
   const noStoredLine = noStoredLineOf(emptyOlderDayLabel);
   const actions = useWindowActions({
-    events, activeIndex, onSelect, setOpen, open, rootRef, pillRef, betterRef, betterNext,
+    events, activeIndex, onSelect, setOpen, open, rootRef, menuRef, pillRef, betterRef, betterNext,
     loadable, loading, prevLoads, atStart, atEnd, onLoadOlderDay, registerStep,
   });
 

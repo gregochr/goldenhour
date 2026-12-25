@@ -112,6 +112,91 @@ export function mistBadgeOf(detail) {
   }
 }
 
+/** The dust badge: the full wording for Pro, plain for Lite. */
+function dustBadge(detail, isPro) {
+  if (!isDustEnhanced(detail)) return null;
+  return isPro
+    ? {
+      key: 'dust', tone: 'amber', icon: 'DUST',
+      text: 'Elevated dust (e.g. Saharan dust) — expect unusually vivid warm tones',
+    }
+    : { key: 'dust', tone: 'amber', icon: 'DUST', text: 'High aerosols' };
+}
+
+/** The cloud inversion badge, Pro only. */
+function inversionBadge(detail, isPro) {
+  if (!isPro || !detail.inversionPotential || detail.inversionPotential === 'NONE') return null;
+  const strong = detail.inversionPotential === 'STRONG';
+  return {
+    key: 'inversion',
+    tone: strong ? 'violet' : 'blue',
+    icon: 'INVERSION',
+    text: strong
+      ? 'Strong cloud inversion — dramatic sea of clouds likely'
+      : 'Moderate cloud inversion — cloud blanket below viewpoint possible',
+  };
+}
+
+/** The valley mist badge, Pro only. */
+function mistBadge(detail, isPro) {
+  const mist = mistBadgeOf(detail);
+  return isPro && mist ? { key: 'mist', tone: mist.tone, icon: 'MIST', text: mist.text } : null;
+}
+
+/** The bluebell badge: the summary or score for Pro, a locked upsell for Lite. */
+function bluebellBadge(detail, isPro) {
+  const shown = detail.bluebellScore != null && detail.bluebellScore >= BLUEBELL_MIN_SCORE;
+  if (!shown) return null;
+  return isPro
+    ? {
+      key: 'bluebell',
+      tone: detail.bluebellScore >= BLUEBELL_STRONG_SCORE ? 'indigo-strong' : 'indigo',
+      icon: 'BLUEBELL',
+      text: `Bluebell: ${detail.bluebellSummary ?? `${detail.bluebellScore}/5`}`,
+    }
+    : {
+      key: 'bluebell', tone: 'indigo', icon: 'BLUEBELL', locked: true,
+      text: 'Bluebell conditions — Upgrade to Pro',
+    };
+}
+
+/** The rising-tide hazard. Pro and Admin only (tide-light-pro-plan.md A7): the offset to the light is Pro. */
+function risingTideBadge(detail, { eventType, isPro }) {
+  const tide = isPro ? risingTideOf(detail) : null;
+  if (!tide) return null;
+  const eventWord = eventType === 'SUNRISE' ? 'sunrise' : 'sunset';
+  return {
+    key: 'rising-tide',
+    tone: 'amber',
+    glyph: '⚠️',
+    text: `Rising tide — high at ${formatEventTimeUk(tide.highTideTime)}`
+      + `${risingTideOffset(tide.minutesAway, eventWord)}`,
+  };
+}
+
+/** The sea state badge, for every reader. */
+function seaBadge(detail) {
+  if (!detail.seaState) return null;
+  return {
+    key: 'sea-state',
+    tone: 'sea',
+    icon: 'BIG_SEAS',
+    text: `Seas ${Number(detail.significantWaveHeightMetres).toFixed(1)} m · ${detail.seaState}`,
+  };
+}
+
+/** The storm surge badge, for a HIGH or MODERATE risk with a figure, for every reader. */
+function surgeBadge(detail) {
+  if (detail.surgeTotalMetres == null) return null;
+  if (detail.surgeRiskLevel !== 'HIGH' && detail.surgeRiskLevel !== 'MODERATE') return null;
+  return {
+    key: 'surge',
+    tone: 'amber',
+    icon: 'STORM_SURGE',
+    text: `Surge ${Number(detail.surgeTotalMetres).toFixed(1)} m above normal`,
+  };
+}
+
 /**
  * The detail-derived badges for one window, in the popup's order: dust, inversion, valley mist,
  * bluebell, rising tide, sea state, surge. Each is {@code {key, tone, icon?, glyph?, text, locked?}}: a topic
@@ -124,73 +209,28 @@ export function mistBadgeOf(detail) {
  */
 export function detailBadges(detail, { eventType, isPro }) {
   if (!detail) return [];
-  const badges = [];
-  if (isDustEnhanced(detail)) {
-    badges.push(isPro
-      ? {
-        key: 'dust', tone: 'amber', icon: 'DUST',
-        text: 'Elevated dust (e.g. Saharan dust) — expect unusually vivid warm tones',
-      }
-      : { key: 'dust', tone: 'amber', icon: 'DUST', text: 'High aerosols' });
-  }
-  if (isPro && detail.inversionPotential && detail.inversionPotential !== 'NONE') {
-    const strong = detail.inversionPotential === 'STRONG';
-    badges.push({
-      key: 'inversion',
-      tone: strong ? 'violet' : 'blue',
-      icon: 'INVERSION',
-      text: strong
-        ? 'Strong cloud inversion — dramatic sea of clouds likely'
-        : 'Moderate cloud inversion — cloud blanket below viewpoint possible',
-    });
-  }
-  const mist = mistBadgeOf(detail);
-  if (isPro && mist) {
-    badges.push({ key: 'mist', tone: mist.tone, icon: 'MIST', text: mist.text });
-  }
-  if (detail.bluebellScore != null && detail.bluebellScore >= BLUEBELL_MIN_SCORE) {
-    badges.push(isPro
-      ? {
-        key: 'bluebell',
-        tone: detail.bluebellScore >= BLUEBELL_STRONG_SCORE ? 'indigo-strong' : 'indigo',
-        icon: 'BLUEBELL',
-        text: `Bluebell: ${detail.bluebellSummary ?? `${detail.bluebellScore}/5`}`,
-      }
-      : {
-        key: 'bluebell', tone: 'indigo', icon: 'BLUEBELL', locked: true,
-        text: 'Bluebell conditions — Upgrade to Pro',
-      });
-  }
-  // Pro and Admin only (tide-light-pro-plan.md A7): the offset to the light is Pro.
-  const tide = isPro ? risingTideOf(detail) : null;
-  if (tide) {
-    const eventWord = eventType === 'SUNRISE' ? 'sunrise' : 'sunset';
-    badges.push({
-      key: 'rising-tide',
-      tone: 'amber',
-      glyph: '⚠️',
-      text: `Rising tide — high at ${formatEventTimeUk(tide.highTideTime)}`
-        + `${risingTideOffset(tide.minutesAway, eventWord)}`,
-    });
-  }
-  if (detail.seaState) {
-    badges.push({
-      key: 'sea-state',
-      tone: 'sea',
-      icon: 'BIG_SEAS',
-      text: `Seas ${Number(detail.significantWaveHeightMetres).toFixed(1)} m · ${detail.seaState}`,
-    });
-  }
-  if (detail.surgeTotalMetres != null
-    && (detail.surgeRiskLevel === 'HIGH' || detail.surgeRiskLevel === 'MODERATE')) {
-    badges.push({
-      key: 'surge',
-      tone: 'amber',
-      icon: 'STORM_SURGE',
-      text: `Surge ${Number(detail.surgeTotalMetres).toFixed(1)} m above normal`,
-    });
-  }
-  return badges;
+  return [
+    dustBadge(detail, isPro),
+    inversionBadge(detail, isPro),
+    mistBadge(detail, isPro),
+    bluebellBadge(detail, isPro),
+    risingTideBadge(detail, { eventType, isPro }),
+    seaBadge(detail),
+    surgeBadge(detail),
+  ].filter(Boolean);
+}
+
+/** The footer of a stood-down row: the run that stood it down, and why Claude was not invoked. */
+function triagedFooter(forecast, base, model, isPro, weatherFromSlot) {
+  // A Lite reader is not told the tide missed the location's light (tide-light-pro-plan.md A9):
+  // the stand-down stays, the tide wording goes.
+  const reasonKey = !isPro && forecast.triageReason === 'TIDE_MISALIGNED'
+    ? 'GENERIC' : forecast.triageReason;
+  const reason = TRIAGE_REASON_LABELS[reasonKey] ?? TRIAGE_REASON_LABELS.GENERIC;
+  if (weatherFromSlot) return `Not evaluated by Claude in the ${base} forecast run, due to ${reason}`;
+  return model
+    ? `Forecast generated: ${base} (${model} run, but not evaluated by Claude due to ${reason})`
+    : `Forecast generated: ${base} (not evaluated by Claude due to ${reason})`;
 }
 
 /**
@@ -219,15 +259,7 @@ export function generatedFooter(forecast, detail, triageSuperseded = false, isPr
   const evaluationModel = detail?.evaluationModel;
   const model = evaluationModel && evaluationModel !== 'WILDLIFE' ? modelLabel(evaluationModel) : null;
   if (forecast.triageReason && !triageSuperseded) {
-    // A Lite reader is not told the tide missed the location's light (tide-light-pro-plan.md A9):
-    // the stand-down stays, the tide wording goes.
-    const reasonKey = !isPro && forecast.triageReason === 'TIDE_MISALIGNED'
-      ? 'GENERIC' : forecast.triageReason;
-    const reason = TRIAGE_REASON_LABELS[reasonKey] ?? TRIAGE_REASON_LABELS.GENERIC;
-    if (weatherFromSlot) return `Not evaluated by Claude in the ${base} forecast run, due to ${reason}`;
-    return model
-      ? `Forecast generated: ${base} (${model} run, but not evaluated by Claude due to ${reason})`
-      : `Forecast generated: ${base} (not evaluated by Claude due to ${reason})`;
+    return triagedFooter(forecast, base, model, isPro, weatherFromSlot);
   }
   if (weatherFromSlot) return null;
   return model ? `Forecast generated: ${base} by ${model}` : `Forecast generated: ${base}`;

@@ -93,6 +93,7 @@ test.describe('Map window control: stepping through the windows', () => {
       activeId = id;
     }
     await expect(next(page), 'the last window has no next, and nothing wraps').toBeDisabled();
+    await expect(pill(page), 'the pill takes focus from the disabled stepper').toBeFocused();
     expect((await readWindowRows(page)).find((row) => row.active).id).toBe(rows.at(-1).id);
 
     // ---- back, through today, into the past ------------------------------------------------------
@@ -106,7 +107,7 @@ test.describe('Map window control: stepping through the windows', () => {
     }
     expect(sawPast, 'a past window reads "Past" in the pill on some step back').toBe(true);
 
-    // ---- keyboard, with the pill focused (focus drops to <body> when a stepper disables) ------------
+    // ---- keyboard, with the pill focused (the arrows are heard from inside the control) ------------
     await pill(page).focus();
     const keyStart = (await readWindowRows(page)).find((row) => row.active).id;
     await pill(page).focus();
