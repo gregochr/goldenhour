@@ -101,10 +101,12 @@ function ForecastFooter({ selectedCount, running, onClose, onRun }) {
         >
           Cancel
         </button>
+        {/* aria-disabled while running: a disabled button would drop the focus to the page. */}
         <button
           onClick={onRun}
-          disabled={selectedCount === 0 || running}
-          className="px-4 py-1.5 text-sm font-medium bg-astro hover:bg-astro-bright text-on-ink rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          disabled={selectedCount === 0}
+          aria-disabled={running || undefined}
+          className="px-4 py-1.5 text-sm font-medium bg-astro hover:bg-astro-bright text-on-ink rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:cursor-not-allowed"
           data-testid="aurora-modal-run"
         >
           {running ? '⟳ Running…' : 'Run Forecast'}
@@ -140,8 +142,10 @@ function AuroraForecastModal({ onClose, onComplete }) {
     <Modal
       label="Aurora forecast night selector"
       onClose={onClose}
-      // Back cancels, as Cancel does; while a run is in flight Cancel is disabled, so Back is absorbed too.
+      // Back cancels, as Cancel does; while a run is in flight Cancel is disabled, so Back is absorbed too, and a
+      // press on the scrim closes nothing.
       back={running ? 'block' : 'cancel'}
+      closeOnBackdrop={!running}
       bare
       data-testid="aurora-forecast-modal"
     >
@@ -164,7 +168,7 @@ function AuroraForecastModal({ onClose, onComplete }) {
           {error && !loading && (
             <p className="text-sm text-danger" data-testid="aurora-modal-error">{error}</p>
           )}
-          {!loading && !error && preview && preview.nights.map((night) => (
+          {!loading && preview && preview.nights.map((night) => (
             <NightRow
               key={night.date}
               night={night}
@@ -173,7 +177,7 @@ function AuroraForecastModal({ onClose, onComplete }) {
               onToggle={toggleNight}
             />
           ))}
-          {!loading && !error && preview?.simulated && (
+          {!loading && preview?.simulated && (
             <p className="text-xs text-caution bg-caution/10 border border-caution/30 rounded px-3 py-2">
               ⚠️ Using simulated geomagnetic data. Weather and lunar data are real.
             </p>

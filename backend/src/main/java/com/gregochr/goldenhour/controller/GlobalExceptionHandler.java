@@ -9,6 +9,7 @@ import com.gregochr.goldenhour.exception.NameClashException;
 import com.gregochr.goldenhour.exception.NoRoadRouteException;
 import com.gregochr.goldenhour.exception.RegionStateConflictException;
 import com.gregochr.goldenhour.exception.RegistrationClosedException;
+import com.gregochr.goldenhour.exception.RunInProgressException;
 import com.gregochr.goldenhour.exception.StaleCredentialsException;
 import com.gregochr.goldenhour.exception.UpstreamLookupException;
 import com.gregochr.goldenhour.exception.SubRegionsLockedException;
@@ -104,6 +105,18 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(JobDisabledByConfigException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public ErrorResponse handleJobDisabledByConfig(JobDisabledByConfigException ex) {
+        return new ErrorResponse(ex.getMessage());
+    }
+
+    /**
+     * Maps {@link RunInProgressException} to HTTP 409: the same paid run is still going, so it is not started again.
+     *
+     * @param ex the exception, whose message names what is running
+     * @return an error response body
+     */
+    @ExceptionHandler(RunInProgressException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorResponse handleRunInProgress(RunInProgressException ex) {
         return new ErrorResponse(ex.getMessage());
     }
 

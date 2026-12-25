@@ -11,14 +11,18 @@ import StartRunFooter from './StartRunFooter.jsx';
 import StartRunOptions from './StartRunOptions.jsx';
 import StartRunSimulationRow from './StartRunSimulationRow.jsx';
 import StartRunStatus from './StartRunStatus.jsx';
-import { isBatchOption } from '../../utils/startRunOptions.js';
+import usePaidRunOut from '../../hooks/usePaidRunOut.js';
+import { AURORA_FORECAST_RUN } from '../../utils/paidRuns.js';
+import { BUSY_MESSAGE, isBatchOption } from '../../utils/startRunOptions.js';
 
 /**
  * The Start a run panel's in-flight flags and its status line. {@code RunsView} holds them (not the panel) so that
  * closing and reopening the panel mid-request keeps the "something is running" guard and the message; the panel
- * makes its own when it is rendered on its own.
+ * makes its own when it is rendered on its own. The aurora forecast's flag is not the caller's state: it is read from
+ * {@code utils/paidRuns.js}, so it outlives the whole view.
  *
- * @returns {object} the six running flags and their setters, and {@code runStatus} and {@code setRunStatus}
+ * @returns {object} the six running flags and their setters, {@code runningAuroraForecast}, and {@code runStatus} and
+ *     {@code setRunStatus}
  */
 export function useStartRunState() {
   const [runningTide, setRunningTide] = useState(false);
@@ -28,7 +32,9 @@ export function useStartRunState() {
   const [runningScheduledBatch, setRunningScheduledBatch] = useState(false);
   const [runningJfdiBatch, setRunningJfdiBatch] = useState(false);
   const [runStatus, setRunStatus] = useState(null);
+  const runningAuroraForecast = usePaidRunOut(AURORA_FORECAST_RUN);
   return {
+    runningAuroraForecast,
     runningTide, setRunningTide, runningBackfill, setRunningBackfill, runningLightPollution, setRunningLightPollution,
     runningBriefing, setRunningBriefing, runningScheduledBatch, setRunningScheduledBatch, runningJfdiBatch,
     setRunningJfdiBatch, runStatus, setRunStatus,
@@ -115,7 +121,10 @@ export default function StartRunPanel({
             simulated={Boolean(auroraStatus?.simulated)}
             onSimulate={() => setShowSimulateModal(true)}
           />
-          <StartRunStatus status={runStatus} />
+          <StartRunStatus
+            // Not while this panel's own dialog is up: that run is the one the reader has just started.
+            status={state.runningAuroraForecast && !showAuroraModal ? { type: 'error', message: BUSY_MESSAGE } : runStatus}
+          />
         </div>
       )}
 

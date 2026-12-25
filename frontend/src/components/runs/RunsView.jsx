@@ -275,6 +275,8 @@ export default function RunsView({
   // A start with no id (and the aurora forecast, once its modal finishes): reload the head, toast the line, and close
   // the Start panel if it is still the open one.
   const handleStartFinished = (message) => {
+    // A late answer (the aurora dialog's) after the reader left Runs: this view must not move the address or fetch.
+    if (!rootRef.current) return;
     refreshAll();
     // Not while the Operations pane is hidden (the reader is on the Map or Plan tab): the line would float over it.
     // The counter restarts the toast's timer when the same line comes round again.

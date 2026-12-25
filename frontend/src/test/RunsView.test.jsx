@@ -28,8 +28,13 @@ vi.mock('../api/auroraApi', () => ({ enrichBortle: vi.fn() }));
 vi.mock('../api/briefingApi.js', () => ({ runBriefing: vi.fn() }));
 vi.mock('../api/runProgressApi', () => ({ subscribeToRunProgress: vi.fn(() => () => {}) }));
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ isAdmin: true, role: 'ADMIN' }) }));
+// The dialog's answer can arrive long after it has gone, so its callback is kept for a test to call.
+const aurora = vi.hoisted(() => ({ onComplete: null }));
 vi.mock('../components/AuroraForecastModal', () => ({
-  default: ({ onClose }) => <div role="dialog" aria-label="Aurora forecast"><button type="button" onClick={onClose}>close</button></div>,
+  default: ({ onClose, onComplete }) => {
+    aurora.onComplete = onComplete;
+    return <div role="dialog" aria-label="Aurora forecast"><button type="button" onClick={onClose}>close</button></div>;
+  },
 }));
 vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null, loading: false }) }));
 // jsdom has no layout: the split breakpoint (1000px) is decided here, wide unless a test says otherwise.
@@ -933,5 +938,21 @@ describe('Runs: where the live progress sits for the run that is open', () => {
     });
 
     expect(onActiveRunClear).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Runs: a late aurora answer', () => {
+  it('leaves the address alone and reads nothing once the view has gone', async () => {
+    window.location.hash = '#manage/runs/start';
+    const view = renderView();
+    await chooseAndStart('aurora-forecast');
+    view.unmount();
+    window.location.hash = '#manage/users';
+    const reads = fetchRuns.mock.calls.length;
+
+    await act(async () => { aurora.onComplete({ nights: [] }); });
+
+    expect(window.location.hash).toBe('#manage/users');
+    expect(fetchRuns).toHaveBeenCalledTimes(reads);
   });
 });

@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { refreshTideData, backfillTideData } from '../api/forecastApi';
 import { enrichBortle } from '../api/auroraApi';
 import { submitScheduledBatch, submitJfdiBatch } from '../api/batchApi';
@@ -20,14 +21,17 @@ export default function useStartRun({ runState, onRunStarted, onFinished }) {
   const {
     runningTide, setRunningTide, runningBackfill, setRunningBackfill, runningLightPollution, setRunningLightPollution,
     runningBriefing, setRunningBriefing, runningScheduledBatch, setRunningScheduledBatch, runningJfdiBatch,
-    setRunningJfdiBatch, setRunStatus,
+    setRunningJfdiBatch, setRunStatus, runningAuroraForecast,
   } = runState;
+  // Two presses in one tick both see the flags still down; this is set before either can be sent twice.
+  const sending = useRef(false);
 
   const anyRunning = runningTide || runningBackfill || runningLightPollution || runningBriefing
-    || runningScheduledBatch || runningJfdiBatch;
+    || runningScheduledBatch || runningJfdiBatch || Boolean(runningAuroraForecast);
 
   const execute = async (setRunning, call, failure, noIdMessage = (result) => result?.status || 'Started.') => {
-    if (anyRunning) return;
+    if (anyRunning || sending.current) return;
+    sending.current = true;
     setRunning(true);
     setRunStatus(null);
     try {
@@ -41,6 +45,7 @@ export default function useStartRun({ runState, onRunStarted, onFinished }) {
       const message = err?.response?.status === 409 ? BUSY_MESSAGE : failure(err);
       setRunStatus({ type: 'error', message });
     } finally {
+      sending.current = false;
       setRunning(false);
     }
   };

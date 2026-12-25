@@ -107,17 +107,17 @@ describe('The forecast dialog', () => {
     expect(screen.getByTestId('aurora-modal-run').textContent).toBe('⟳ Running…');
     expect(screen.getByTestId('aurora-modal-cancel')).toBeDisabled();
     await act(async () => { run.resolve({ nights: [] }); });
-    expect(screen.getByTestId('aurora-modal-run')).toBeDisabled();
+    expect(screen.getByTestId('aurora-modal-run')).toHaveAttribute('aria-disabled', 'true');
     expect(onDone.mock.invocationCallOrder[0]).toBeLessThan(onClose.mock.invocationCallOrder[0]);
   });
 
-  it('after a failed run hides the nights, offers Run again and clears the error on the retry', async () => {
+  it('after a failed run keeps the nights, offers Run again and clears the error on the retry', async () => {
     runAuroraForecast.mockRejectedValueOnce(new Error('boom'));
     await mount();
     await click('aurora-modal-run');
     expect(screen.getByTestId('aurora-modal-error').textContent)
       .toBe('Aurora forecast run failed. Check the logs for details.');
-    expect(screen.queryByTestId('night-row-2026-03-22')).toBeNull();
+    expect(screen.getByTestId('night-row-2026-03-22')).toBeInTheDocument();
     expect(screen.getByTestId('aurora-modal-run')).toBeEnabled();
     expect(screen.getByTestId('aurora-modal-run').textContent).toBe('Run Forecast');
     expect(screen.getByTestId('aurora-modal-cancel')).toBeEnabled();

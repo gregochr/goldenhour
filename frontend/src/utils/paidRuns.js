@@ -1,0 +1,50 @@
+/**
+ * The paid runs this page has asked for and not yet had an answer to. It lives outside React so that a view the reader
+ * has left, and come back to, still knows: the request is still out, and a second one would be billed again. A key is
+ * claimed synchronously, so two presses in one tick make one request.
+ */
+
+/** The aurora forecast run. */
+export const AURORA_FORECAST_RUN = 'aurora-forecast';
+
+/** A Sky Eval check. */
+export const SKY_CHECK_RUN = 'sky-check';
+
+const running = new Set();
+const listeners = new Set();
+
+const notify = () => listeners.forEach((listener) => listener());
+
+/**
+ * @param {string} key the run
+ * @returns {boolean} false when that run is already out, in which case nothing may be sent
+ */
+export function claimPaidRun(key) {
+  if (running.has(key)) return false;
+  running.add(key);
+  notify();
+  return true;
+}
+
+/** @param {string} key the run whose answer has come */
+export function releasePaidRun(key) {
+  if (running.delete(key)) notify();
+}
+
+/** @returns {boolean} whether that run is out */
+export const isPaidRunOut = (key) => running.has(key);
+
+/**
+ * @param {() => void} listener called whenever a run is claimed or released
+ * @returns {() => void} stops the calls
+ */
+export function subscribePaidRuns(listener) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** Forgets every run: for tests, whose unanswered requests would otherwise outlive them. */
+export function resetPaidRunsForTests() {
+  running.clear();
+  notify();
+}

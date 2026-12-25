@@ -1,0 +1,6 @@
+### Fixed — a paid run can no longer be started twice
+
+- The server now runs one aurora forecast at a time and refuses (409) a Sky Eval check identical to one still running.
+- In Operations, the aurora forecast and simulation dialogs no longer close on a press outside them while working, and
+  the aurora run and Sky Eval check stay shown as running after you leave the screen and come back.
+- A double press sends one request. After a failed aurora run the night list stays on screen beside the error.

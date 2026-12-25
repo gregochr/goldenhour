@@ -239,6 +239,7 @@ function AuroraSimulateModal({ isActive, onClose, onSuccess }) {
       onClose={onClose}
       // Back cancels, as Cancel does; absorbed while its own Cancel is disabled.
       back={submitting || clearing ? 'block' : 'cancel'}
+      closeOnBackdrop={!(submitting || clearing)}
       bare
       data-testid="aurora-simulate-modal"
     >

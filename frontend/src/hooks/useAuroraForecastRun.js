@@ -1,10 +1,14 @@
 import { useState, useEffect } from 'react';
 import { getAuroraForecastPreview, runAuroraForecast } from '../api/auroraApi';
 import { compareText } from '../utils/compareText.js';
+import { AURORA_FORECAST_RUN, claimPaidRun, releasePaidRun } from '../utils/paidRuns.js';
+import { BUSY_MESSAGE } from '../utils/startRunOptions.js';
+import usePaidRunOut from './usePaidRunOut.js';
 
 /**
  * The aurora forecast dialog's state: reads the 3-night preview once, pre-selects the recommended nights, and runs
- * the chosen ones. The busy flag clears only when a run fails: a run that succeeds closes the dialog.
+ * the chosen ones. {@code running} stays true after a run that succeeds, which closes the dialog. The run itself is
+ * recorded in {@code utils/paidRuns.js} until it is answered, whether or not the dialog is still there.
  *
  * @param {object} args
  * @param {Function} args.onClose called after a successful run
@@ -16,7 +20,9 @@ export default function useAuroraForecastRun({ onClose, onComplete }) {
   const [preview, setPreview] = useState(null);
   const [selectedNights, setSelectedNights] = useState(new Set());
   const [loading, setLoading] = useState(true);
-  const [running, setRunning] = useState(false);
+  const [done, setDone] = useState(false);
+  const runOut = usePaidRunOut(AURORA_FORECAST_RUN);
+  const running = runOut || done;
   const [error, setError] = useState(null);
 
   // Fetch the 3-night preview on mount. loading/error already start at their
@@ -55,17 +61,18 @@ export default function useAuroraForecastRun({ onClose, onComplete }) {
   }
 
   async function handleRun() {
-    if (selectedNights.size === 0) return;
-    setRunning(true);
+    if (done || selectedNights.size === 0 || !claimPaidRun(AURORA_FORECAST_RUN)) return;
     setError(null);
     try {
       const nights = Array.from(selectedNights).sort(compareText);
       const result = await runAuroraForecast(nights);
+      setDone(true);
       onComplete(result);
       onClose();
-    } catch {
-      setError('Aurora forecast run failed. Check the logs for details.');
-      setRunning(false);
+    } catch (err) {
+      setError(err?.response?.status === 409 ? BUSY_MESSAGE : 'Aurora forecast run failed. Check the logs for details.');
+    } finally {
+      releasePaidRun(AURORA_FORECAST_RUN);
     }
   }
 
