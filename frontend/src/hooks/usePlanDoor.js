@@ -41,10 +41,11 @@ function doorWindowWriter({
    *
    * <p>⚠️ THE RULE: a door locks the window it NAMES; a door that names none hands the choice back to
    * auto-selection for its date. A solar door that names an event (the structured door the contract was built for)
-   * sets it and locks it as the reader's own choice, so the auto effect cannot replace it a tick later. One that
+   * sets it and locks it as the reader's own choice, so the auto-select effect (`useMapWindowResets`) cannot replace
+   * it a tick later. One that
    * names NONE (a Coming up card never named a window) must not lock whatever stale window the persistent map was
    * left on (a night row, or the other solar event): it clears any kept-local night, unlocks, and applies the
-   * auto-selected event directly (flipping the flag alone would do nothing when it was already false, since the auto
+   * auto-selected event directly (flipping the flag alone would do nothing when it was already false, since that
    * effect re-runs only when a dependency changes).
    *
    * @param {object} door the plan handoff
@@ -201,8 +202,8 @@ function doorPlaceWriter({
 
 /**
  * The plan door's landing: one nonce-keyed effect applying a whole payload. The call sits where the effect sat in
- * `MapView`, so the effects keep their order. The door's filter lens is applied by `applyDoorFilterLens`, which stays
- * with the rest of the lens.
+ * `MapView`, so the effects keep their order. The door's filter lens is applied by `applyDoorFilterLens`
+ * (`useDoorLens`).
  *
  * @param {object} args the handoff, what the three writers read and write (see them), and `applyDoorFilterLens`
  */
@@ -246,14 +247,14 @@ export function usePlanDoor(args) {
    *   <li><b>focusPoints</b> — fit the camera to those pins through {@code FitBoundsController}
    *       (key {@code door:<nonce>}).</li>
    *   <li><b>Night</b> — {@code night: {kind, date}} sets NO event here and does not mark the window
-   *       the reader's own: the night-follow effect applies it ({@code followWindowRow}) once the
+   *       the reader's own: {@code useNightDoor}'s effect applies it ({@code followWindowRow}) once the
    *       night's row exists, and only then is the choice explicit.</li>
    *   <li><b>Lens</b> — {@code focusNames} (a named spot set, an intersection with the reader's
    *       filters), {@code filterAction} and {@code darkSky}, all absent unless the door asked. The
    *       reader's own subject/dark-sky filters are snapshotted first and restored, with anything
    *       they added since, by the next door and by {@code clear}. A lens lives exactly as long as
    *       its plan door: any handoff that is not a {@code source: 'plan'} one ends it (the
-   *       lens-lifetime effect in {@code MapView}).</li>
+   *       lens-lifetime effect, {@code useDoorLensLifetime}).</li>
    *   <li><b>Location</b> — resolved off the FULL roster: a location the carried floor would filter
    *       out of the visible pool still gets its callout, because this is a direct state write, not
    *       a filtered lookup.</li>
