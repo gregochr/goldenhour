@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useMap } from 'react-leaflet';
 import { panelFitPadding } from '../../../utils/mapCallout.js';
-import { JUMP_PADDING } from '../../../utils/mapFrame.js';
 import {
   containerIsUnsized, fitAndAnnounce, holdUntilResize, panelPx, VIEW_TAKEN_EVENT,
 } from './cameraGeometry.js';
@@ -70,7 +69,7 @@ function jumpTo(map, target, padding, placePanelOpen, { onProgrammaticMove, onTa
 export default function HeatBoundsController({
   bounds, nonce, padding = [28, 28], onProgrammaticMove = undefined, active = true, fallbackBounds = null,
   placePanelOpen = false, onTakeView = null, ownMoveUntil = undefined, readerMark = '',
-  doorNonce = null, tappedMark = 0,
+  doorNonce = null, tappedMark = 0, jumpStanding = false,
 }) {
   const map = useMap();
   const takenRef = useViewTaken(map, ownMoveUntil);
@@ -123,7 +122,7 @@ export default function HeatBoundsController({
       // baseline, so the current key replays once the pane is shown.
       // Nor when a jump already stands: a door applies before this controller mounts, while `MapContainer` opened
       // on the area (or catalogue) box. Adopting the jump's key there would leave the region never framed.
-      if (openedSized(map) && String(padding) !== String(JUMP_PADDING)) {
+      if (openedSized(map) && !jumpStanding) {
         applied.current = key;
         return undefined;
       }
@@ -181,6 +180,7 @@ HeatBoundsController.propTypes = {
   readerMark: PropTypes.string,
   doorNonce: PropTypes.number,
   tappedMark: PropTypes.number,
+  jumpStanding: PropTypes.bool,
   placePanelOpen: PropTypes.bool,
   active: PropTypes.bool,
   fallbackBounds: PropTypes.arrayOf(PropTypes.arrayOf(PropTypes.number)),

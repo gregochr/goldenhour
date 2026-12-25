@@ -838,7 +838,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * share one tier, so there is nothing to carry. `focusPoints` is the multi-pin door's camera: it fits those pins
    * through the same `FitBoundsController` (the retired overlay's `focus.points` camera), so a scope reset (which
    * refits to the planning area) would race it for the camera. A standing region jump is dropped without a refit;
-   * the reader's scope segment is otherwise left as it was (the one a jump widened is put back). A warning door (Further ahead's "These N places on the
+   * the reader's scope segment is otherwise left as it was (the one a jump widened is put back).
+   * A warning door (Further ahead's "These N places on the
    * map") frames its own places once its window is on screen (the warning lens's entry), so it too leaves the scope
    * reset's refit out of the camera's way.
    *
@@ -3303,6 +3304,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               bounds: heatBounds,
               nonce: heatBoundsNonce,
               padding: heatBoundsPadding,
+              jumpStanding: jumpFitOverride != null,
               ownMoveUntil: tideUpsellMoveClocks,
               readerMark: heat?.framingMark,
               // An in-place door (`source: 'map'`, the aurora banner) moves no camera of its own.

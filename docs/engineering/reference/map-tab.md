@@ -376,8 +376,8 @@ reopened view sat at zoom 12 away from every chip, and `openMapTab` timed out wa
 
 **A jump standing at the first run is framed** (2026-12-25). react-leaflet draws the map's children a commit after the
 map, so a door can apply before `HeatBoundsController` mounts, while `MapContainer` opened on the area (or catalogue)
-box. The controller adopts its first key as the baseline only when no jump stands, which it reads from the padding
-(`utils/mapFrame.js` `JUMP_PADDING`; the map never opens on a jump's box). A points or warning door drops a jump and
+box. The controller adopts its first key as the baseline only when no jump stands (its `jumpStanding` prop, from
+`MapView`'s `jumpFitOverride`; the map never opens on a jump's box). A points or warning door drops a jump and
 puts back the scope that jump widened (`applyDoorScope`). While a shaped body's scope segment is pressed, the jump's
 reset row is named by that segment, because the reset leaves it in force.
 
