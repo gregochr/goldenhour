@@ -33,6 +33,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -40,6 +41,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
@@ -47,6 +49,7 @@ import org.springframework.web.client.ResourceAccessException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
@@ -1395,5 +1398,515 @@ class CiSpendPollServiceTest {
 
         assertThat(row.getCostMicroDollars()).isEqualTo(costCalculator.calculateCostMicroDollars(
                 EvaluationModel.SONNET_55, new TokenUsage(100_000, 5_000, 8_000, 50_000, 3_000), false));
+    }
+
+    // ---- pins for the split into CiRunReader and CiSpendStore -------------------------------------------------
+
+    private static final String SKY_ARTIFACT = "prompt-regression-usage-sky-1";
+
+    private List<String> loggedLines() {
+        return logs.list.stream()
+                .map(e -> e.getLevel() + " " + e.getLoggerName() + " | " + e.getFormattedMessage()).toList();
+    }
+
+    private static String logged(String level, String message) {
+        return level + " " + CiSpendPollService.class.getName() + " | " + message;
+    }
+
+    private static HttpClientErrorException refusal(int status) {
+        return HttpClientErrorException.create(HttpStatusCode.valueOf(status), "x", HttpHeaders.EMPTY, new byte[0],
+                null);
+    }
+
+    private void stubSkyArtifact() {
+        stubList(RUN, 1);
+        stubAttempt(RUN, 1, pullRequestAttempt());
+        stubJobs(RUN, 1, skyJob(1));
+        stubArtifacts(RUN, 1, "sky", artifactsJson(SKY_ARTIFACT, ARTIFACT, false, 100));
+    }
+
+    /** One completed sky attempt whose PR number needs the commits lookup: every kind of call, once. */
+    private void stubEveryCall() throws ArtifactDownloadException {
+        stubNoSmokeRuns();
+        when(client.listWorkflowRuns(OWNER, REPO, WORKFLOW, CREATED, 100, 1)).thenReturn(runsJson(RUN, 1));
+        stubAttempt(RUN, 1, attemptJson("completed", "pull_request", SHA, "feat: all", "[]"));
+        stubJobs(RUN, 1, skyJob(1));
+        stubArtifacts(RUN, 1, "sky", artifactsJson(SKY_ARTIFACT, ARTIFACT, false, 100));
+        stubZipRedirect(ARTIFACT, LOCATION);
+        stubDownload(LOCATION, skyZip(RUN, 1, SONNET_MODEL));
+        when(client.listCommitPulls(OWNER, REPO, SHA)).thenReturn(PR_ARRAY);
+        when(exchangeRateService.getRate(JOB_DAY)).thenReturn(0.8);
+    }
+
+    @Test
+    @DisplayName("a whole poll makes these calls and writes, in this order, and nothing else")
+    void wholePollOrder() throws Exception {
+        stubEveryCall();
+
+        SchedulerFireOutcome.Report report = poll();
+
+        InOrder order = inOrder(client, downloader, runRepository, attemptRepository, exchangeRateService,
+                transactionManager);
+        order.verify(runRepository).findByUsageStateOrderByStartedAtAsc("UNPRICED");
+        order.verify(client).listWorkflowRuns(OWNER, REPO, WORKFLOW, CREATED, 100, 1);
+        order.verify(client).listWorkflowRuns(OWNER, REPO, SMOKE_WORKFLOW, CREATED, 100, 1);
+        order.verify(attemptRepository).existsById(new CiSpendAttemptEntity.Key(RUN, 1));
+        order.verify(client).getRunAttempt(OWNER, REPO, RUN, 1);
+        order.verify(client).listAttemptJobs(OWNER, REPO, RUN, 1, 100);
+        order.verify(runRepository).findByGithubRunIdAndRunAttemptAndSuite(RUN, 1, "sky");
+        order.verify(client).listRunArtifacts(OWNER, REPO, RUN, SKY_ARTIFACT, 100);
+        order.verify(client).getArtifactZip(OWNER, REPO, ARTIFACT);
+        order.verify(downloader).download(LOCATION, MAX);
+        order.verify(client).listCommitPulls(OWNER, REPO, SHA);
+        order.verify(exchangeRateService).getRate(JOB_DAY);
+        ArgumentCaptor<TransactionDefinition> definition = ArgumentCaptor.forClass(TransactionDefinition.class);
+        order.verify(transactionManager).getTransaction(definition.capture());
+        order.verify(runRepository).lockByKey(RUN, 1, "sky");
+        order.verify(runRepository).save(savedRunArgument());
+        order.verify(transactionManager).commit(null);
+        order.verify(transactionManager).getTransaction(definition.capture());
+        order.verify(attemptRepository).save(savedAttemptArgument());
+        order.verify(transactionManager).commit(null);
+        order.verifyNoMoreInteractions();
+        assertThat(definition.getAllValues()).extracting(TransactionDefinition::getPropagationBehavior)
+                .containsExactly(TransactionDefinition.PROPAGATION_REQUIRES_NEW,
+                        TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        String summary = "1 stored, 0 upgraded, 0 repriced, 0 rejected, 8 calls";
+        assertThat(report.status()).isEqualTo(SchedulerFireStatus.SUCCEEDED);
+        assertThat(report.summary()).isEqualTo(summary);
+        assertThat(loggedLines()).containsExactly(logged("INFO", "CI spend poll: " + summary));
+    }
+
+    private static CiSpendRunEntity savedRunArgument() {
+        return argThat(r -> "sky".equals(r.getSuite()));
+    }
+
+    private static CiSpendAttemptEntity savedAttemptArgument() {
+        return argThat(a -> a.getGithubRunId() == RUN && "sky".equals(a.getSuitesRan())
+                && a.getSettledAt().equals(Instant.parse("2025-03-14T12:00:00Z")));
+    }
+
+    static Stream<Arguments> budgets() {
+        return Stream.of(Arguments.of(0, 0), Arguments.of(1, 0), Arguments.of(2, 0), Arguments.of(3, 0),
+                Arguments.of(4, 0), Arguments.of(5, 0), Arguments.of(6, 0), Arguments.of(7, 0),
+                Arguments.of(8, 1));
+    }
+
+    @ParameterizedTest(name = "budget {0}")
+    @MethodSource("budgets")
+    @DisplayName("every GitHub call and the download spends one of the budget, checked before it is made")
+    void everyCallSpendsTheBudget(int budget, int stored) throws Exception {
+        properties.setMaxCallsPerPoll(budget);
+        stubWithinBudget(budget);
+
+        SchedulerFireOutcome.Report report = poll();
+
+        String note = budget < 8 ? ", stopped at the call budget, the next poll resumes" : "";
+        assertThat(report.summary())
+                .isEqualTo(stored + " stored, 0 upgraded, 0 repriced, 0 rejected, " + budget + " calls" + note);
+        assertThat(report.status()).isEqualTo(SchedulerFireStatus.SUCCEEDED);
+        assertThat(Mockito.mockingDetails(client).getInvocations().size()
+                + Mockito.mockingDetails(downloader).getInvocations().size()).isEqualTo(budget);
+    }
+
+    private void stubWithinBudget(int budget) throws ArtifactDownloadException {
+        if (budget > 0) {
+            when(client.listWorkflowRuns(OWNER, REPO, WORKFLOW, CREATED, 100, 1)).thenReturn(runsJson(RUN, 1));
+        }
+        if (budget > 1) {
+            stubNoSmokeRuns();
+        }
+        if (budget > 2) {
+            stubAttempt(RUN, 1, attemptJson("completed", "pull_request", SHA, "feat: all", "[]"));
+        }
+        if (budget > 3) {
+            stubJobs(RUN, 1, skyJob(1));
+        }
+        if (budget > 4) {
+            stubArtifacts(RUN, 1, "sky", artifactsJson(SKY_ARTIFACT, ARTIFACT, false, 100));
+        }
+        if (budget > 5) {
+            stubZipRedirect(ARTIFACT, LOCATION);
+        }
+        if (budget > 6) {
+            stubDownload(LOCATION, skyZip(RUN, 1, SONNET_MODEL));
+        }
+        if (budget > 7) {
+            when(client.listCommitPulls(OWNER, REPO, SHA)).thenReturn(PR_ARRAY);
+            when(exchangeRateService.getRate(JOB_DAY)).thenReturn(0.8);
+        }
+    }
+
+    @Test
+    @DisplayName("a budget stop leaves the overlap guard open for the next poll")
+    void budgetStopReleasesTheGuard() {
+        properties.setMaxCallsPerPoll(0);
+
+        poll();
+
+        assertThat(poll().status()).isEqualTo(SchedulerFireStatus.SUCCEEDED);
+    }
+
+    static Stream<Arguments> refusals() {
+        return Stream.of(401, 403, 404, 429).flatMap(status -> Stream.of("list", "attempt", "jobs", "artifacts",
+                "zip", "download").map(site -> Arguments.of(site, status)));
+    }
+
+    @ParameterizedTest(name = "{1} from {0}")
+    @MethodSource("refusals")
+    @DisplayName("a refusal or rate limit from GitHub at any call ends the poll, writing nothing")
+    void refusalsEndThePoll(String site, int status) throws Exception {
+        stubUpTo(site, refusal(status));
+
+        SchedulerFireOutcome.Report report = poll();
+
+        assertThat(report.status()).isEqualTo(SchedulerFireStatus.FAILED);
+        assertThat(report.summary()).contains("ended early: HTTP " + status).contains("0 stored")
+                .contains("0 rejected");
+        assertThat(loggedLines()).filteredOn(line -> line.startsWith("WARN"))
+                .containsExactly(logged("WARN", "CI spend poll ended early: HTTP " + status));
+        verify(attemptRepository, times("list".equals(site) ? 0 : 1))
+                .existsById(new CiSpendAttemptEntity.Key(RUN, 1));
+        verifyNoMoreInteractions(attemptRepository);
+    }
+
+    private void stubUpTo(String site, RuntimeException failure) throws ArtifactDownloadException {
+        if ("list".equals(site)) {
+            when(client.listWorkflowRuns(OWNER, REPO, WORKFLOW, CREATED, 100, 1)).thenThrow(failure);
+            return;
+        }
+        stubList(RUN, 1);
+        if ("attempt".equals(site)) {
+            when(client.getRunAttempt(OWNER, REPO, RUN, 1)).thenThrow(failure);
+            return;
+        }
+        stubAttempt(RUN, 1, pullRequestAttempt());
+        if ("jobs".equals(site)) {
+            when(client.listAttemptJobs(OWNER, REPO, RUN, 1, 100)).thenThrow(failure);
+            return;
+        }
+        stubJobs(RUN, 1, skyJob(1));
+        if ("artifacts".equals(site)) {
+            when(client.listRunArtifacts(OWNER, REPO, RUN, SKY_ARTIFACT, 100)).thenThrow(failure);
+            return;
+        }
+        stubArtifacts(RUN, 1, "sky", artifactsJson(SKY_ARTIFACT, ARTIFACT, false, 100));
+        if ("zip".equals(site)) {
+            when(client.getArtifactZip(OWNER, REPO, ARTIFACT)).thenThrow(failure);
+            return;
+        }
+        stubZipRedirect(ARTIFACT, LOCATION);
+        when(downloader.download(LOCATION, MAX)).thenThrow(failure);
+    }
+
+    @Test
+    @DisplayName("a 403 on the commit's pulls is not 'no pull': it ends the poll")
+    void forbiddenCommitPullsEndThePoll() {
+        stubList(RUN, 1);
+        stubAttempt(RUN, 1, attemptJson("completed", "pull_request", SHA, "t", "[]"));
+        stubJobs(RUN, 1, skyJob(1));
+        stubArtifacts(RUN, 1, "sky", noArtifactsJson());
+        when(client.listCommitPulls(OWNER, REPO, SHA)).thenThrow(refusal(403));
+
+        assertThat(poll().summary())
+                .isEqualTo("0 stored, 0 upgraded, 0 repriced, 0 rejected, 6 calls, ended early: HTTP 403");
+    }
+
+    @Test
+    @DisplayName("a failure half-way keeps the stored and settled first run, and the counters say so")
+    void failureHalfWayKeepsTheFirstRun() throws Exception {
+        stubNoSmokeRuns();
+        when(client.listWorkflowRuns(OWNER, REPO, WORKFLOW, CREATED, 100, 1))
+                .thenReturn("{\"workflow_runs\":[{\"id\":5551,\"run_attempt\":1},{\"id\":2,\"run_attempt\":1}]}");
+        stubAttempt(RUN, 1, pullRequestAttempt());
+        stubJobs(RUN, 1, skyJob(1));
+        stubArtifacts(RUN, 1, "sky", artifactsJson(SKY_ARTIFACT, ARTIFACT, false, 100));
+        stubZipRedirect(ARTIFACT, LOCATION);
+        stubDownload(LOCATION, skyZip(RUN, 1, ""));
+        when(exchangeRateService.getRate(JOB_DAY)).thenReturn(0.8);
+        when(client.getRunAttempt(OWNER, REPO, 2L, 1)).thenThrow(refusal(429));
+
+        SchedulerFireOutcome.Report report = poll();
+
+        assertThat(savedRun().getGithubRunId()).isEqualTo(RUN);
+        assertThat(savedAttempt().getGithubRunId()).isEqualTo(RUN);
+        assertThat(report.summary())
+                .isEqualTo("1 stored, 0 upgraded, 0 repriced, 0 rejected, 8 calls, ended early: HTTP 429");
+        assertThat(poll().status()).isEqualTo(SchedulerFireStatus.FAILED);
+    }
+
+    @Test
+    @DisplayName("the skip reports and the overlap warning read exactly")
+    void skipTexts() {
+        properties.setEnabled(false);
+        SchedulerFireOutcome.Report off = poll();
+        assertThat(off.status()).isEqualTo(SchedulerFireStatus.SKIPPED);
+        assertThat(off.summary()).isEqualTo("CI spend polling is switched off or has no GitHub token");
+        assertThat(loggedLines()).isEmpty();
+        properties.setEnabled(true);
+        SchedulerFireOutcome.Report[] inner = new SchedulerFireOutcome.Report[1];
+        stubNoSmokeRuns();
+        when(client.listWorkflowRuns(OWNER, REPO, WORKFLOW, CREATED, 100, 1)).thenAnswer(invocation -> {
+            inner[0] = SchedulerFireOutcome.capture(service::poll);
+            return noRunsJson();
+        });
+
+        poll();
+
+        assertThat(inner[0].summary()).isEqualTo("Already running, skipped");
+        assertThat(loggedLines()).containsExactly(
+                logged("WARN", "CI spend poll skipped: a poll is already running"),
+                logged("INFO", "CI spend poll: 0 stored, 0 upgraded, 0 repriced, 0 rejected, 2 calls"));
+    }
+
+    @Test
+    @DisplayName("the look-back window counts back from the UTC date, whatever the clock's zone")
+    void windowUsesTheUtcDate() {
+        properties.setLookbackDays(1);
+        service = new CiSpendPollService(client, downloader, new CiUsageArtifactReader(), properties, runRepository,
+                attemptRepository, costCalculator, exchangeRateService, scheduler, new ObjectMapper(),
+                Clock.fixed(Instant.parse("2025-06-30T23:30:00Z"), ZoneId.of("Europe/London")), transactionManager);
+        when(client.listWorkflowRuns(OWNER, REPO, WORKFLOW, ">=2025-06-29", 100, 1)).thenReturn(noRunsJson());
+        when(client.listWorkflowRuns(OWNER, REPO, SMOKE_WORKFLOW, ">=2025-06-29", 100, 1)).thenReturn(noRunsJson());
+
+        assertThat(poll().status()).isEqualTo(SchedulerFireStatus.SUCCEEDED);
+    }
+
+    @Test
+    @DisplayName("a short second page ends one workflow's listing, and the next workflow pages from 1")
+    void partialSecondPage() {
+        when(client.listWorkflowRuns(OWNER, REPO, WORKFLOW, CREATED, 100, 1)).thenReturn(manyRunsJson(1, 100));
+        when(client.listWorkflowRuns(OWNER, REPO, WORKFLOW, CREATED, 100, 2)).thenReturn(manyRunsJson(101, 99));
+        stubNoSmokeRuns();
+        for (int i = 1; i <= 199; i++) {
+            when(attemptRepository.existsById(new CiSpendAttemptEntity.Key((long) i, 1))).thenReturn(true);
+        }
+
+        assertThat(poll().summary()).isEqualTo("0 stored, 0 upgraded, 0 repriced, 0 rejected, 3 calls");
+    }
+
+    @Test
+    @DisplayName("every attempt up to the latest is read in turn; a missing or zero run_attempt means one")
+    void attemptsAreReadInOrder() {
+        stubNoSmokeRuns();
+        when(client.listWorkflowRuns(OWNER, REPO, WORKFLOW, CREATED, 100, 1)).thenReturn(
+                "{\"workflow_runs\":[{\"id\":1,\"run_attempt\":3},{\"id\":2},{\"id\":3,\"run_attempt\":0}]}");
+        String running = attemptJson("queued", "pull_request", SHA, "t", PR_ARRAY);
+        stubAttempt(1L, 1, running);
+        stubAttempt(1L, 2, running);
+        stubAttempt(1L, 3, running);
+        stubAttempt(2L, 1, running);
+        stubAttempt(3L, 1, running);
+
+        SchedulerFireOutcome.Report report = poll();
+
+        InOrder order = inOrder(client);
+        order.verify(client).getRunAttempt(OWNER, REPO, 1L, 1);
+        order.verify(client).getRunAttempt(OWNER, REPO, 1L, 2);
+        order.verify(client).getRunAttempt(OWNER, REPO, 1L, 3);
+        order.verify(client).getRunAttempt(OWNER, REPO, 2L, 1);
+        order.verify(client).getRunAttempt(OWNER, REPO, 3L, 1);
+        assertThat(report.summary()).isEqualTo("0 stored, 0 upgraded, 0 repriced, 0 rejected, 7 calls");
+    }
+
+    @Test
+    @DisplayName("an artifact of exactly the limit is fetched; of two with one id the first listed is taken")
+    void sizeLimitIsInclusiveAndTheFirstOfADuplicateWins() throws Exception {
+        stubList(RUN, 1);
+        stubAttempt(RUN, 1, pullRequestAttempt());
+        stubJobs(RUN, 1, skyJob(1));
+        stubArtifacts(RUN, 1, "sky", "{\"artifacts\":[{\"id\":20,\"name\":\"" + SKY_ARTIFACT
+                + "\",\"size_in_bytes\":" + MAX + "},{\"id\":20,\"name\":\"" + SKY_ARTIFACT
+                + "\",\"expired\":false,\"size_in_bytes\":" + (MAX + 1) + "}]}");
+        stubZipRedirect(20L, LOCATION);
+        stubDownload(LOCATION, skyZip(RUN, 1, ""));
+        when(exchangeRateService.getRate(JOB_DAY)).thenReturn(0.8);
+
+        poll();
+
+        assertThat(savedRun().getUsageState()).isEqualTo("KNOWN");
+    }
+
+    static Stream<Arguments> badRedirects() {
+        return Stream.of(Arguments.of(ResponseEntity.status(200).header(HttpHeaders.LOCATION, LOCATION).build()),
+                Arguments.of(ResponseEntity.status(302).build()));
+    }
+
+    @ParameterizedTest
+    @MethodSource("badRedirects")
+    @DisplayName("a location without a 3xx, or a 3xx without a location, is rejected with the exact warning")
+    void badRedirectIsRejected(ResponseEntity<Void> answer) {
+        stubSkyArtifact();
+        when(client.getArtifactZip(OWNER, REPO, ARTIFACT)).thenReturn(answer);
+
+        SchedulerFireOutcome.Report report = poll();
+
+        assertThat(report.status()).isEqualTo(SchedulerFireStatus.PARTIAL);
+        assertThat(report.summary()).isEqualTo("0 stored, 0 upgraded, 0 repriced, 1 rejected, 6 calls");
+        assertThat(loggedLines()).containsExactly(
+                logged("WARN", "CI usage artifact rejected: run 5551 attempt 1 suite sky: "
+                        + "GitHub gave no redirect to the artifact"),
+                logged("INFO", "CI spend poll: " + report.summary()));
+    }
+
+    @Test
+    @DisplayName("rejects count per suite, age never settles one, and settling forgets the count")
+    void rejectCountsAreKeptPerSuiteAndForgotten() {
+        stubList(RUN, 1);
+        stubAttempt(RUN, 1, attemptJsonUpdatedAt("2025-03-13T10:00:00Z", PR_ARRAY));
+        stubJobs(RUN, 1, skyJob(1));
+        stubArtifacts(RUN, 1, "sky", artifactsJson(SKY_ARTIFACT, ARTIFACT, false, MAX + 1L));
+        String settling = logged("WARN",
+                "CI usage artifact for run 5551 attempt 1 suite sky rejected 3 times; settling without it");
+
+        poll();
+        poll();
+        verify(attemptRepository, never()).save(argThat(a -> true));
+        poll();
+        assertThat(savedAttempt().getSuitesRan()).isEqualTo("sky");
+        assertThat(loggedLines()).containsOnlyOnce(settling);
+        logs.list.clear();
+        poll();
+
+        assertThat(loggedLines()).doesNotContain(settling);
+    }
+
+    @Test
+    @DisplayName("repricing counts what it wrote before a failure, and asks no rate for what it cannot price")
+    void repricingFailureKeepsTheCount() {
+        CiSpendRunEntity unknownModel = existingRow(1L, "UNPRICED", "claude-future-9");
+        CiSpendRunEntity first = existingRow(2L, "UNPRICED", SONNET_55_ID);
+        CiSpendRunEntity second = existingRow(3L, "UNPRICED", SONNET_55_ID);
+        second.setStartedAt(Instant.parse("2025-03-08T23:59:59Z"));
+        when(runRepository.findByUsageStateOrderByStartedAtAsc("UNPRICED"))
+                .thenReturn(List.of(unknownModel, first, second));
+        when(runRepository.findById(1L)).thenReturn(Optional.of(unknownModel));
+        when(runRepository.findById(2L)).thenReturn(Optional.of(first));
+        when(runRepository.findById(3L)).thenReturn(Optional.of(second));
+        when(exchangeRateService.getRate(LocalDate.of(2025, 3, 7))).thenReturn(0.79);
+        when(exchangeRateService.getRate(LocalDate.of(2025, 3, 8))).thenThrow(new IllegalStateException("no rate"));
+
+        SchedulerFireOutcome.Report report = poll();
+
+        assertThat(report.summary())
+                .isEqualTo("0 stored, 0 upgraded, 1 repriced, 0 rejected, 0 calls, ended early: no rate");
+        verify(runRepository).save(first);
+        verify(transactionManager, times(4)).commit(null);
+    }
+
+    @Test
+    @DisplayName("a row no longer UNPRICED at the second read is not written or counted")
+    void repricingRechecksBeforeWriting() {
+        CiSpendRunEntity row = existingRow(9L, "UNPRICED", SONNET_55_ID);
+        when(runRepository.findByUsageStateOrderByStartedAtAsc("UNPRICED")).thenReturn(List.of(row, row));
+        when(runRepository.findById(9L)).thenReturn(Optional.of(row), Optional.of(existingRow(9L, "KNOWN", null)),
+                Optional.of(row), Optional.empty());
+        when(exchangeRateService.getRate(LocalDate.of(2025, 3, 7))).thenReturn(0.79);
+        stubNoSmokeRuns();
+        when(client.listWorkflowRuns(OWNER, REPO, WORKFLOW, CREATED, 100, 1)).thenReturn(noRunsJson());
+
+        assertThat(poll().summary()).isEqualTo("0 stored, 0 upgraded, 0 repriced, 0 rejected, 2 calls");
+        verify(runRepository, never()).save(row);
+    }
+
+    @Test
+    @DisplayName("an upgrade to UNKNOWN is never written, and no identity is looked up for it")
+    void absentArtifactOnAnUnknownRowAsksNothingMore() {
+        stubList(RUN, 1);
+        stubAttempt(RUN, 1, attemptJson("completed", "pull_request", SHA, "t", "[]"));
+        stubJobs(RUN, 1, skyJob(1));
+        when(runRepository.findByGithubRunIdAndRunAttemptAndSuite(RUN, 1, "sky"))
+                .thenReturn(Optional.of(existingRow(3L, "UNKNOWN", null)));
+        stubArtifacts(RUN, 1, "sky", noArtifactsJson());
+
+        assertThat(poll().summary()).isEqualTo("0 stored, 0 upgraded, 0 repriced, 0 rejected, 5 calls");
+        verify(client, never()).listCommitPulls(OWNER, REPO, SHA);
+    }
+
+    @Test
+    @DisplayName("an UNPRICED row already stored counts as settled")
+    void unpricedRowIsNotRefetched() {
+        stubList(RUN, 1);
+        stubAttempt(RUN, 1, pullRequestAttempt());
+        stubJobs(RUN, 1, skyJob(1));
+        when(runRepository.findByGithubRunIdAndRunAttemptAndSuite(RUN, 1, "sky"))
+                .thenReturn(Optional.of(existingRow(3L, "UNPRICED", SONNET_55_ID)));
+
+        assertThat(poll().summary()).isEqualTo("0 stored, 0 upgraded, 0 repriced, 0 rejected, 4 calls");
+        assertThat(savedAttempt().getSuitesRan()).isEqualTo("sky");
+    }
+
+    @Test
+    @DisplayName("an UNKNOWN row written over a locked UNKNOWN row is an upgrade with every figure cleared")
+    void unknownWrittenOverUnknownClearsFigures() {
+        CiSpendRunEntity locked = existingRow(3L, "UNKNOWN", SONNET_55_ID);
+        locked.setCases(4);
+        locked.setFailed(1);
+        locked.setErroredCalls(2);
+        locked.setCostMicroDollars(9L);
+        locked.setExchangeRateGbpPerUsd(0.5);
+        stubList(RUN, 1);
+        stubAttempt(RUN, 1, pullRequestAttempt());
+        stubJobs(RUN, 1, skyJob(1).replace("2025-03-14T10:05:00Z", "soon").replace("success", "c".repeat(40)));
+        stubArtifacts(RUN, 1, "sky", noArtifactsJson());
+        when(runRepository.lockByKey(RUN, 1, "sky")).thenReturn(Optional.of(locked));
+
+        assertThat(poll().summary()).isEqualTo("0 stored, 1 upgraded, 0 repriced, 0 rejected, 5 calls");
+        assertThat(savedRun()).isSameAs(locked);
+        assertThat(locked.getCases()).isNull();
+        assertThat(locked.getFailed()).isNull();
+        assertThat(locked.getErroredCalls()).isZero();
+        assertThat(locked.getCostMicroDollars()).isNull();
+        assertThat(locked.getExchangeRateGbpPerUsd()).isNull();
+        assertThat(locked.getModels()).isEmpty();
+        assertThat(locked.getFinishedAt()).isNull();
+        assertThat(locked.getConclusion()).isEqualTo("c".repeat(32));
+        assertThat(locked.getFetchedAt()).isEqualTo(Instant.parse("2025-03-14T12:00:00Z"));
+    }
+
+    @Test
+    @DisplayName("a pull_request run with a zero PR number and no SHA has no PR and no commits lookup")
+    void zeroNumberAndNoShaLeavesThePrNull() {
+        stubList(RUN, 1);
+        stubAttempt(RUN, 1, attemptJson("completed", "pull_request", SHA, "t", "[{\"number\":0}]")
+                .replace("\"head_sha\":\"" + SHA + "\"", "\"head_sha\":null"));
+        stubJobs(RUN, 1, skyJob(1));
+        stubArtifacts(RUN, 1, "sky", noArtifactsJson());
+
+        poll();
+
+        CiSpendRunEntity row = savedRun();
+        assertThat(row.getPrNumber()).isNull();
+        assertThat(row.getHeadSha()).isNull();
+    }
+
+    @Test
+    @DisplayName("an ended-early message is one line, cut to 200, and the summary is cut to 200 too")
+    void longFailureMessagesAreCut() {
+        when(client.listWorkflowRuns(OWNER, REPO, WORKFLOW, CREATED, 100, 1))
+                .thenThrow(new IllegalStateException("a\r\n\nb" + "c".repeat(300)));
+        String why = "a b" + "c".repeat(197);
+        String summary = ("0 stored, 0 upgraded, 0 repriced, 0 rejected, 1 calls, ended early: " + why)
+                .substring(0, 200);
+
+        assertThat(poll().summary()).isEqualTo(summary);
+        assertThat(loggedLines()).containsExactly(logged("WARN", "CI spend poll ended early: " + why));
+    }
+
+    @Test
+    @DisplayName("the concurrent-write lines read exactly, and a lost race writes nothing else")
+    void concurrentWriteLines() {
+        stubList(RUN, 1);
+        stubAttempt(RUN, 1, pullRequestAttempt());
+        stubJobs(RUN, 1);
+        doThrow(new DataIntegrityViolationException("duplicate key")).when(attemptRepository)
+                .save(argThat(a -> a.getGithubRunId() == RUN));
+
+        poll();
+
+        assertThat(loggedLines()).containsExactly(
+                logged("INFO", "CI spend attempt 5551/1 was settled concurrently"),
+                logged("INFO", "CI spend poll: 0 stored, 0 upgraded, 0 repriced, 0 rejected, 4 calls"));
+        verify(transactionManager).rollback(null);
     }
 }
