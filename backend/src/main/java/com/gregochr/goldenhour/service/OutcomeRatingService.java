@@ -165,20 +165,30 @@ public class OutcomeRatingService {
                 .filter(e -> e.getForecastRunAt() != null)
                 .map(OutcomeRatingService::provenanceOf)
                 .orElseGet(() -> resolve(location, date, type, eventTime));
-        // Which columns an existing row's update may write - chosen from the REQUEST alone, never from the
-        // row read above (that copy can be stale by the time the statement runs):
+        OutcomeRatingStore.Write mode = writeModeFor(seen, rating, earlier.isPresent());
+        RatingWrite write = new RatingWrite(user.getId(), locationId, date, type, rating, requested, mode,
+                eventTime, run, now);
+        boolean updated = store.upsert(write);
+        return reply(write, location, earlier.isEmpty() && !updated);
+    }
+
+    /**
+     * Which columns an existing row's update may write - chosen from the REQUEST, never from the values
+     * of the row read earlier (that copy can be stale by the time the statement runs).
+     */
+    private static OutcomeRatingStore.Write writeModeFor(SeenChoice seen, Integer rating, boolean hasEarlier) {
         //   no seen sent            -> RATING: the star; a compatible tag stays, a contradicted one goes (in SQL)
         //   seen sent, with a star  -> TAG: the tag alone, so a tag tap never carries a stale star back
         //   seen sent, no star      -> BOTH: "didn't see it" and its tag are one answer, one statement
         // One exception to "request alone": with NO earlier row, a row the store then finds is another first
         // rating that arrived alongside this one, so this star is not a stale echo -> BOTH.
-        OutcomeRatingStore.Write mode = seen == null ? OutcomeRatingStore.Write.RATING
-                : rating != null && earlier.isPresent() ? OutcomeRatingStore.Write.TAG
-                : OutcomeRatingStore.Write.BOTH;
-        RatingWrite write = new RatingWrite(user.getId(), locationId, date, type, rating, requested, mode,
-                eventTime, run, now);
-        boolean updated = store.upsert(write);
-        return reply(write, location, earlier.isEmpty() && !updated);
+        if (seen == null) {
+            return OutcomeRatingStore.Write.RATING;
+        }
+        if (rating != null && hasEarlier) {
+            return OutcomeRatingStore.Write.TAG;
+        }
+        return OutcomeRatingStore.Write.BOTH;
     }
 
     /**
