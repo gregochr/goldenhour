@@ -3,6 +3,18 @@ import { latLngBounds } from '../utils/heatGeometry.js';
 import { EMPTY_POINTS } from '../utils/mapViewModel.js';
 
 /**
+ * What the reset row calls its landing while a shaped body's own scope segment is pressed: that frame outranks the
+ * area (`utils/mapFrame.js`) and a jump's reset leaves it, so the segment's word is the true one.
+ *
+ * @returns {?string} the segment's word, or null when no segment frame is in force
+ */
+function picksLandingName(heat, picksView) {
+  if (!heat?.allowedBounds) return null;
+  if (picksView === 'picks') return 'Your sub-regions';
+  return picksView === 'all' && heat.catalogueBounds ? 'Everywhere' : null;
+}
+
+/**
  * The map's scope and its camera overrides: the planning area or Everywhere, a shaped body's sub-region frame, a
  * standing region or area jump, and the actions that move between them. The frame these add up to is built in
  * `utils/mapFrame.js`; `useMapCamera` holds the nonces.
@@ -30,7 +42,7 @@ export function useMapScope({ heat, bumpHeatFit, nextJumpFitNonce, setOpenMapMen
   /**
    * The scope segment of a SHAPED body (sub-regions S5a-2): which frame the camera was last asked for, 'picks'
    * (the allowed places' box) or 'all' (the roster's). Null until the reader presses it, so the camera opens on
-   * exactly the frame it always did. <b>Camera only</b>: only `heatBounds` and the segment's own pressed state
+   * exactly the frame it always did (a press also drops a standing jump, {@link dropRegionJump}). <b>Camera only</b>: only `heatBounds` and the segment's own pressed state
    * (`picksScope.view`, `utils/mapBarProps.js`) read it, so it moves no count, no pool and not `heatArea`.
    */
   const [picksView, setPicksView] = useState(null);
@@ -57,6 +69,20 @@ export function useMapScope({ heat, bumpHeatFit, nextJumpFitNonce, setOpenMapMen
    * changed on their behalf.
    */
   const [jumpFitOverride, setJumpFitOverride] = useState(null);
+  /** Counts the jumps dropped with the camera left where it is; `HeatBoundsController` adopts that frame unfitted. */
+  const [keepViewMark, setKeepViewMark] = useState(0);
+
+  /** Drops a standing jump and gives back the scope it widened, so the next one does not read that as a choice. */
+  function dropRegionJump() {
+    if (jumpFitOverride?.restoreArea) setHeatArea(true);
+    setJumpFitOverride(null);
+  }
+
+  /** {@link dropRegionJump} for a door that frames for itself (or needs no move): no refit of the scope's box. */
+  function dropRegionJumpInPlace() {
+    if (jumpFitOverride) setKeepViewMark((mark) => mark + 1);
+    dropRegionJump();
+  }
 
   /**
    * Resets scope to My area and refits — `FiltersPopover`'s own "My area" segment button AND
@@ -164,7 +190,8 @@ export function useMapScope({ heat, bumpHeatFit, nextJumpFitNonce, setOpenMapMen
    * the honest landing there, and the label already says so.
    */
   const jumpResetArea = Boolean(heat?.hasHome) && (jumpFitOverride?.restoreArea ?? heatArea);
-  const jumpResetLabel = jumpResetArea ? (heat?.areaLabel || 'My area') : 'Everywhere';
+  const jumpResetLabel = picksLandingName(heat, picksView)
+    ?? (jumpResetArea ? (heat?.areaLabel || 'My area') : 'Everywhere');
   const jumpResetScope = Boolean(heat?.areaBounds) && (jumpFitOverride?.restoreArea ?? heatArea);
 
   /**
@@ -200,5 +227,6 @@ export function useMapScope({ heat, bumpHeatFit, nextJumpFitNonce, setOpenMapMen
   return {
     heatArea, setHeatArea, picksView, setPicksView, jumpFitOverride, setJumpFitOverride,
     resetToMyArea, jumpToRegion, fitToSpots, clearRegionJump, jumpResetLabel,
+    dropRegionJump, dropRegionJumpInPlace, keepViewMark,
   };
 }

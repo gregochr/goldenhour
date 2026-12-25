@@ -390,6 +390,17 @@ describe('a box that changes after the view was taken', () => {
     expect(fits()).toBe(2);
   });
 
+  it('keeps a taken view after a jump dropped in place: the drop asked for its frame, so later data is no press', () => {
+    const jumped = { bounds: OTHER, nonce: 1, padding: [40, 40], jumpStanding: true, keepViewMark: 0 };
+    const dropped = { bounds: BOUNDS, nonce: 0, padding: [28, 28], jumpStanding: false, keepViewMark: 1 };
+    const { update } = mount(jumped);
+    update(dropped);
+    fire('dragstart');
+    fakeMap.fitBounds.mockClear();
+    update({ ...dropped, bounds: FALLBACK });
+    expect(fits()).toBe(0);
+  });
+
   it('refits a change the reader made: a new mark clears what took the view', () => {
     const { update } = mount({ bounds: BOUNDS, nonce: 0, readerMark: 'home|0' });
     fire('dragstart');
@@ -397,5 +408,88 @@ describe('a box that changes after the view was taken', () => {
     expect(fits()).toBe(0);
     update({ readerMark: 'home|1', bounds: OTHER });
     expect(fits()).toBe(1);
+  });
+});
+
+// A door applies before the controller mounts (react-leaflet draws the map's children a commit after the map), so a
+// jump can be standing at the first run while `MapContainer` opened on the area box.
+describe('HeatBoundsController: a jump already standing at the first run', () => {
+  const jump = () => ({ bounds: OTHER, nonce: 1, padding: [40, 40], jumpStanding: true });
+
+  it.each([['plain', false], ['StrictMode', true]])('is framed, once (%s)', (_name, strict) => {
+    const props = jump();
+    render(strict
+      ? <StrictMode><HeatBoundsController {...props} /></StrictMode>
+      : <HeatBoundsController {...props} />);
+    expect(fakeMap.fitBounds).toHaveBeenCalledTimes(1);
+    expect(fakeMap.fitBounds).toHaveBeenCalledWith(OTHER, { padding: [40, 40], animate: false });
+  });
+
+  it('is not read from the padding: [40, 40] with no jump standing is the baseline', () => {
+    mount({ ...jump(), jumpStanding: false });
+    expect(fakeMap.fitBounds).not.toHaveBeenCalled();
+  });
+
+  it('is held while the pane is hidden, then framed', () => {
+    const { update } = mount({ ...jump(), active: false });
+    expect(fakeMap.fitBounds).not.toHaveBeenCalled();
+    update({ active: true });
+    expect(fakeMap.fitBounds).toHaveBeenCalledTimes(1);
+  });
+});
+
+// A door drops a jump and frames for itself: the box that follows (the scope's own) is adopted, once.
+describe('HeatBoundsController: a jump dropped in place', () => {
+  const standing = { bounds: OTHER, nonce: 1, padding: [40, 40], jumpStanding: true, keepViewMark: 0 };
+  const dropped = { bounds: BOUNDS, nonce: 0, padding: [28, 28], jumpStanding: false, keepViewMark: 1 };
+  const fitted = () => fakeMap.fitBounds.mock.calls.map(([box]) => box);
+
+  it.each([['plain', false], ['StrictMode', true]])('does not fit; the next press does (%s)', (_name, strict) => {
+    const wrap = (props) => (strict
+      ? <StrictMode><HeatBoundsController {...props} /></StrictMode>
+      : <HeatBoundsController {...props} />);
+    const view = render(wrap(standing));
+    fakeMap.fitBounds.mockClear();
+
+    view.rerender(wrap(dropped));
+    expect(fitted()).toEqual([]);
+
+    view.rerender(wrap({ ...dropped, nonce: 2 }));
+    expect(fitted()).toEqual([BOUNDS]);
+  });
+
+  it('is used up by the drop: late area bounds afterwards are framed', () => {
+    const { update } = mount(standing);
+    fakeMap.fitBounds.mockClear();
+    update(dropped);
+    update({ ...dropped, bounds: FALLBACK });
+    expect(fitted()).toEqual([FALLBACK]);
+  });
+
+  it('is used up even when the drop leaves the box as it was', () => {
+    const { update } = mount(standing);
+    fakeMap.fitBounds.mockClear();
+    update({ keepViewMark: 1 });
+    update({ keepViewMark: 1, bounds: FALLBACK });
+    expect(fitted()).toEqual([FALLBACK]);
+  });
+
+  it('is adopted while the pane is hidden: nothing replays when it is shown', () => {
+    const { update } = mount(standing);
+    fakeMap.fitBounds.mockClear();
+    update({ active: false });
+    update({ ...dropped, active: false });
+    update({ ...dropped, active: true });
+    expect(fitted()).toEqual([]);
+  });
+
+  it('does not take away the opening fit of a map still waiting for a size', () => {
+    fakeMap = makeCameraMap({ width: 0, height: 0 });
+    const { update } = mount({ ...standing, active: false });
+    update({ ...dropped, active: false });
+    fakeMap = Object.assign(fakeMap, { getSize: () => ({ x: 800, y: 600 }) });
+    fakeMap.getContainer = () => ({ clientWidth: 800, clientHeight: 600 });
+    update({ ...dropped, active: true });
+    expect(fitted()).toEqual([BOUNDS]);
   });
 });

@@ -93,7 +93,7 @@ export function useMapWindowResets({
     if (eventType === 'AURORA' && !auroraAvailable) {
       // Wrapped in an inline async function to satisfy react-hooks/set-state-in-effect.
       // The body still runs synchronously in this tick, preserving prior behaviour.
-      (async () => {
+      void (async () => {
         setEventType('SUNSET');
         // ⚠️ No reader asked for this change, so it leaves what the reader set alone — an owner
         // decision. The rating floor and the stand-down lens keep their values and their saved
@@ -120,7 +120,7 @@ export function useMapWindowResets({
     if (!userHasOverriddenEvent && autoEventType) {
       // Inline async wrapper satisfies react-hooks/set-state-in-effect while the
       // setState still applies synchronously this tick (see note above).
-      (async () => {
+      void (async () => {
         setEventType(autoEventType);
         // A fresh auto-selection from a new forecast payload supersedes any night this pane was
         // previously keeping local on its own (adversarial review, BLOCKING).
@@ -219,7 +219,7 @@ export function useLiveOnlyNight({
     && mapEvents.some((row) => row.kind === EVENT_KIND.AURORA && row.date === auroraNight);
   useEffect(() => {
     if (!liveNightOnlyRow || userHasOverriddenEvent || eventType === 'AURORA') return;
-    (async () => setEventType('AURORA'))();
+    void (async () => setEventType('AURORA'))();
   }, [liveNightOnlyRow, userHasOverriddenEvent, eventType, setEventType]);
 }
 
