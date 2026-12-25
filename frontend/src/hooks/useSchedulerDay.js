@@ -87,7 +87,7 @@ export default function useSchedulerDay(rootRef) {
     if (chosen == null || date != null) return;
     writeSchedulerQuery({ date: null });
     // Forgotten too, so a date that read as today cannot come back as another day after midnight.
-    (async () => setDate(null))();
+    void (async () => setDate(null))();
   }, [chosen, date]);
 
   const load = useCallback(async (requested) => {
@@ -124,7 +124,7 @@ export default function useSchedulerDay(rootRef) {
   // Any other day is read once, when it is chosen (the past is fixed and the future is only the schedule).
   useEffect(() => {
     // An inline async wrapper: the load sets state after its await, which is not a cascading render.
-    (async () => {
+    void (async () => {
       if (!following) await load(date);
     })();
   }, [following, date, load]);

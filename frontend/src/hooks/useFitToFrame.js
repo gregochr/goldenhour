@@ -101,7 +101,7 @@ export function useFitToFrame(
     const fit = () => {
       const frameRect = frame.getBoundingClientRect();
       const panelRect = panel.getBoundingClientRect();
-      const tl = parseFloat(frame.style?.getPropertyValue?.('--wf-chrome-tl-h')) || TL_FALLBACK_PX;
+      const tl = Number.parseFloat(frame.style?.getPropertyValue?.('--wf-chrome-tl-h')) || TL_FALLBACK_PX;
       const ceiling = Math.max(frameRect.top, 0) + (clearTopChrome ? tl + TL_CLEARANCE_PX : 0);
       const room = direction === 'up'
         ? panelRect.bottom - ceiling - FRAME_GAP_PX

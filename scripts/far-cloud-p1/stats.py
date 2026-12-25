@@ -56,7 +56,7 @@ def two_prop_pvalue(k1: int, n1: int, k2: int, n2: int) -> Optional[float]:
         return None
     pooled = (k1 + k2) / (n1 + n2)
     se = math.sqrt(pooled * (1.0 - pooled) * (1.0 / n1 + 1.0 / n2))
-    if se == 0.0:
+    if se <= 0.0:
         return 1.0
     z = (k1 / n1 - k2 / n2) / se
     return math.erfc(abs(z) / math.sqrt(2.0))

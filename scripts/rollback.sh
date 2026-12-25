@@ -60,7 +60,7 @@ SCHEMA_VERSION_SQL="SELECT COALESCE((
     LIMIT 1), 'none')"
 
 # --- No argument: show what is available --------------------------------------
-if [ $# -eq 0 ]; then
+if [[ $# -eq 0 ]]; then
     echo "Releases with a rollback point:"
     echo ""
     if ! ls "${RELEASE_DIR}"/*.json >/dev/null 2>&1; then
@@ -80,7 +80,7 @@ fi
 
 VERSION="$1"
 MANIFEST="${RELEASE_DIR}/${VERSION}.json"
-[ -f "$MANIFEST" ] || { echo "ERROR: no manifest for ${VERSION} at ${MANIFEST}" >&2; echo "Run '$0' with no arguments to list what is available." >&2; exit 1; }
+[[ -f "$MANIFEST" ]] || { echo "ERROR: no manifest for ${VERSION} at ${MANIFEST}" >&2; echo "Run '$0' with no arguments to list what is available." >&2; exit 1; }
 
 # The `|| true` is load-bearing, not defensive noise. Without it a MISSING key
 # takes the whole script out silently: grep exits 1, pipefail promotes that to
@@ -101,17 +101,17 @@ DUMP_FILE="${RELEASE_DIR}/$(field dump)"
 # nothing branches on it. Named explicitly so a manifest written by the window
 # where pre-release-backup.sh could not read the schema (see its header) reads
 # as "not recorded" rather than as a version.
-[ -n "$SCHEMA_VERSION" ] || SCHEMA_VERSION="not recorded"
+[[ -n "$SCHEMA_VERSION" ]] || SCHEMA_VERSION="not recorded"
 
 # Spelled as an explicit `if` rather than `A && B || C`. The old form was correct here, but
 # ShellCheck flags it (SC2015) because in general C also runs when A succeeded and B failed —
 # and this is the guard that decides whether a rollback may proceed, so it should not need that
 # argument made in its defence. It is also the guard the `field()` fix above made reachable.
-if [ -z "$BACKEND_IMAGE" ] || [ -z "$FRONTEND_IMAGE" ]; then
+if [[ -z "$BACKEND_IMAGE" ]] || [[ -z "$FRONTEND_IMAGE" ]]; then
     echo "ERROR: manifest is missing image digests — cannot roll back safely." >&2
     exit 1
 fi
-[ -f "$DUMP_FILE" ] || { echo "ERROR: dump referenced by the manifest is missing: ${DUMP_FILE}" >&2; exit 1; }
+[[ -f "$DUMP_FILE" ]] || { echo "ERROR: dump referenced by the manifest is missing: ${DUMP_FILE}" >&2; exit 1; }
 gzip -t "$DUMP_FILE" || { echo "ERROR: dump fails its integrity check — do NOT roll back to it." >&2; exit 1; }
 
 CURRENT_SCHEMA="$(docker exec "$PG_CONTAINER" psql -U "$PG_USER" -d "$PG_DB" -tAc \
@@ -139,7 +139,7 @@ ROLLBACK PLAN — undoing release ${VERSION}
 PLAN
 
 read -r -p "Type the version (${VERSION}) to proceed, anything else to abort: " CONFIRM
-[ "$CONFIRM" = "$VERSION" ] || { echo "Aborted. Nothing changed."; exit 0; }
+[[ "$CONFIRM" = "$VERSION" ]] || { echo "Aborted. Nothing changed."; exit 0; }
 
 # --- 1. Safety dump of where we are now ---------------------------------------
 SAFETY="${RELEASE_DIR}/goldenhour_pre-rollback-${VERSION}-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
@@ -212,7 +212,7 @@ done
 cat <<DONE
 
 ────────────────────────────────────────────────────────────────────────
-$([ "$healthy" = true ] && echo "ROLLBACK COMPLETE — backend healthy" || echo "ROLLBACK APPLIED — BACKEND NOT HEALTHY, check: docker compose logs goldenhour-backend")
+$([[ "$healthy" = true ]] && echo "ROLLBACK COMPLETE — backend healthy" || echo "ROLLBACK APPLIED — BACKEND NOT HEALTHY, check: docker compose logs goldenhour-backend")
 ────────────────────────────────────────────────────────────────────────
   Running:     ${BACKEND_IMAGE}
   Schema:      ${RESTORED_SCHEMA}
@@ -224,4 +224,4 @@ $([ "$healthy" = true ] && echo "ROLLBACK COMPLETE — backend healthy" || echo 
 ────────────────────────────────────────────────────────────────────────
 
 DONE
-[ "$healthy" = true ]
+[[ "$healthy" = true ]]
