@@ -410,22 +410,6 @@
       "count": 1
     }
   },
-  "src/components/runs/cost/CostChangeTable.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/runs/cost/DailySpendChart.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "max-statements": {
-      "count": 1
-    }
-  },
   "src/components/runs/day/DayCalendar.jsx": {
     "complexity": {
       "count": 1
