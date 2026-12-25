@@ -15,6 +15,7 @@ import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.repository.OutcomeRatingRepository;
 import com.gregochr.goldenhour.service.AsOfEventResolver.AsOfEvent;
 import com.gregochr.goldenhour.service.OutcomeRatingStore.RatedRun;
+import com.gregochr.goldenhour.service.OutcomeRatingStore.RatingWrite;
 import com.gregochr.goldenhour.service.batch.ForecastDispositionService;
 import com.gregochr.goldenhour.util.ForecastHorizon;
 import org.springframework.stereotype.Service;
@@ -144,15 +145,9 @@ public class OutcomeRatingService {
     public OutcomeRatingDto rate(String username, Long locationId, LocalDate date, TargetType type,
             Integer rating, SeenChoice seen) {
         requireSlot(locationId, date, type);
-        if (rating != null && (rating < 1 || rating > 5)) {
-            throw new IllegalArgumentException("rating must be between 1 and 5");
-        }
+        requireStarInRange(rating);
         SeenTag requested = seen == null ? null : seen.tag();
-        if (requested != null && !agrees(requested, rating)) {
-            throw new IllegalArgumentException(requested == SeenTag.NOT_SEEN
-                    ? "seen NOT_SEEN goes with \"didn't see it\", not a star rating"
-                    : "a \"didn't see it\" rating can only carry seen NOT_SEEN");
-        }
+        requireTagAgrees(requested, rating);
         AppUserEntity user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new NoSuchElementException("User not found"));
         LocationEntity location = locationRepository.findById(locationId)
@@ -160,12 +155,8 @@ public class OutcomeRatingService {
 
         Instant now = clock.instant();
         LocalDateTime eventUtc = solarEventFreshness.eventTime(location, date, type);
-        if (!PlanWindowProjector.hasPassed(eventUtc, LocalDateTime.ofInstant(now, ZoneOffset.UTC))) {
-            throw new IllegalArgumentException("That " + word(type) + " has not happened yet");
-        }
-        if (date.isBefore(ForecastHorizon.today(clock).minusDays(MAX_RATING_AGE_DAYS))) {
-            throw new IllegalArgumentException("That " + word(type) + " is too old to rate");
-        }
+        requirePassed(eventUtc, now, type);
+        requireRecentEnough(date, type);
 
         Instant eventTime = eventUtc.toInstant(ZoneOffset.UTC);
         Optional<OutcomeRatingEntity> earlier = repository
@@ -181,17 +172,29 @@ public class OutcomeRatingService {
         //   seen sent, no star      -> BOTH: "didn't see it" and its tag are one answer, one statement
         OutcomeRatingStore.Write mode = seen == null ? OutcomeRatingStore.Write.RATING
                 : rating != null ? OutcomeRatingStore.Write.TAG : OutcomeRatingStore.Write.BOTH;
-        store.upsert(user.getId(), locationId, date, type, rating, requested, mode, eventTime, run, now);
-        if (earlier.isEmpty()) {
-            return new OutcomeRatingDto(locationId, location.getName(), date, type, rating, now,
-                    run.forecastRunAt(), run.pipelineRunId(), run.forecastRating(), requested);
+        RatingWrite write = new RatingWrite(user.getId(), locationId, date, type, rating, requested, mode,
+                eventTime, run, now);
+        store.upsert(write);
+        return reply(write, location, earlier.isEmpty());
+    }
+
+    /**
+     * The answer to a write. A first rating is answered from what was written; an update wrote only
+     * some columns, so its answer is the row as stored, not the request.
+     */
+    private OutcomeRatingDto reply(RatingWrite write, LocationEntity location, boolean first) {
+        if (first) {
+            RatedRun run = write.run();
+            return new OutcomeRatingDto(write.locationId(), location.getName(), write.date(), write.type(),
+                    write.rating(), write.now(), run.forecastRunAt(), run.pipelineRunId(), run.forecastRating(),
+                    write.seen());
         }
-        // An update wrote only some columns, so the answer is the row as stored, not the request.
         OutcomeRatingEntity stored = repository
-                .findByUserIdAndLocationIdAndEventDateAndEventType(user.getId(), locationId, date, type)
+                .findByUserIdAndLocationIdAndEventDateAndEventType(write.userId(), write.locationId(),
+                        write.date(), write.type())
                 .orElseThrow(() -> new IllegalStateException("Rating vanished after it was stored"));
-        return new OutcomeRatingDto(locationId, location.getName(), date, type, stored.getRating(),
-                stored.getUpdatedAt(), stored.getForecastRunAt(), stored.getPipelineRunId(),
+        return new OutcomeRatingDto(write.locationId(), location.getName(), write.date(), write.type(),
+                stored.getRating(), stored.getUpdatedAt(), stored.getForecastRunAt(), stored.getPipelineRunId(),
                 stored.getForecastRating(), stored.getSeen());
     }
 
@@ -284,6 +287,32 @@ public class OutcomeRatingService {
      */
     private static boolean agrees(SeenTag tag, Integer rating) {
         return (tag == SeenTag.NOT_SEEN) == (rating == null);
+    }
+
+    private static void requireStarInRange(Integer rating) {
+        if (rating != null && (rating < 1 || rating > 5)) {
+            throw new IllegalArgumentException("rating must be between 1 and 5");
+        }
+    }
+
+    private static void requireTagAgrees(SeenTag requested, Integer rating) {
+        if (requested != null && !agrees(requested, rating)) {
+            throw new IllegalArgumentException(requested == SeenTag.NOT_SEEN
+                    ? "seen NOT_SEEN goes with \"didn't see it\", not a star rating"
+                    : "a \"didn't see it\" rating can only carry seen NOT_SEEN");
+        }
+    }
+
+    private static void requirePassed(LocalDateTime eventUtc, Instant now, TargetType type) {
+        if (!PlanWindowProjector.hasPassed(eventUtc, LocalDateTime.ofInstant(now, ZoneOffset.UTC))) {
+            throw new IllegalArgumentException("That " + word(type) + " has not happened yet");
+        }
+    }
+
+    private void requireRecentEnough(LocalDate date, TargetType type) {
+        if (date.isBefore(ForecastHorizon.today(clock).minusDays(MAX_RATING_AGE_DAYS))) {
+            throw new IllegalArgumentException("That " + word(type) + " is too old to rate");
+        }
     }
 
     private static void requireSlot(Long locationId, LocalDate date, TargetType type) {
