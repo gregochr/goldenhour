@@ -25,7 +25,7 @@ import { SATURDAY } from './bigSeasFixtures.js';
 /**
  * The big-seas chips in the Heat label layer (big-seas plan F2): render, accessible name, tooltip,
  * selection, the Ask fade, suppression of the ordinary chip, the collision tier and the focus
- * target `closeCallout` (`hooks/useMapSelection.js`) looks for. Split from `MapLabels.test.jsx` as `MapLabelsAsk.test.jsx`
+ * target `MapView.closeCallout` looks for. Split from `MapLabels.test.jsx` as `MapLabelsAsk.test.jsx`
  * is, with the same jsdom scaffolding: jsdom lays nothing out, so the boxes are stubbed.
  *
  * <p>The chip list itself (the join, the zoom and solar gates, the ring) is `mapLabels.test.js`'s job;
