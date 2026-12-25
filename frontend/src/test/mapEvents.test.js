@@ -967,6 +967,37 @@ describe('buildMapEvents — dayLabel strips the trailing kind word (kind-chip d
   });
 });
 
+describe('buildMapEvents — what the dayLabel kind-word pattern accepts', () => {
+  const dayLabelOf = (label) => buildMapEvents({
+    ...baseArgs(), solarWindows: [solarWindow(TODAY, 'SUNSET', { label })],
+  }).find((row) => row.eventType === 'SUNSET').dayLabel;
+
+  it.each([
+    ['Tonight Sunset', 'Tonight'],
+    ['Today sunrise', 'Today'],
+    ['Thu 10 SUNSET', 'Thu 10'],
+    ['Tonight \t\n Sunset \u00a0 ', 'Tonight'],
+    ['  Tonight Sunset', 'Tonight'],
+    ['Tonight-Sunset', 'Tonight-'],
+    ['Sunrise sunset', 'Sunrise'],
+    ['  Tonight  ', 'Tonight'],
+  ])('reads %j as %j', (label, expected) => {
+    expect(dayLabelOf(label)).toBe(expected);
+  });
+
+  it.each([
+    'Sunset',
+    '  Sunset  ',
+    'Sunsets',
+    'PreSunset',
+    'Tonight_sunset',
+    'Sunset tonight',
+    'Tonight Sunset.',
+  ])('keeps %j as served', (label) => {
+    expect(dayLabelOf(label)).toBe(label);
+  });
+});
+
 /**
  * The successor to the deleted `DateStripToday.test.jsx` (adversarial review, browser-pass #15),
  * which pinned "Today"/"Tomorrow" chip labelling through the UK-civil small-hours window under
