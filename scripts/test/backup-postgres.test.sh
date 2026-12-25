@@ -1,0 +1,398 @@
+#!/bin/bash
+# Tests for scripts/backup-postgres.sh, the nightly database backup on the production host.
+#
+# `docker` and `rsync` are stubs, so nothing real is ever dumped or copied. `date` is a stub that says whatever day
+# the case wants (the weekday is worked out from that day by the real `date`). Every case has its own BACKUP_DIR.
+#
+# Cases marked KNOWN GAP record what the script does today, not what it should do. A fix will turn them red on
+# purpose: change them together with the fix.
+
+set -uo pipefail
+
+HERE="$(cd "$(dirname "$0")" && pwd)"
+SCRIPTS="$(cd "$HERE/.." && pwd)"
+# shellcheck source=scripts/test/helpers.sh
+source "${HERE}/helpers.sh"
+
+CASES=()
+cleanup_cases() {
+    local d
+    for d in "${CASES[@]}"; do rm -rf "$d"; done
+}
+trap cleanup_cases EXIT
+ORIGINAL_PATH="$PATH"
+REAL_DATE="$(command -v date)"
+REAL_GZIP="$(command -v gzip)"
+REAL_CP="$(command -v cp)"
+export REAL_DATE REAL_GZIP REAL_CP
+
+# 2026-11-02 is a Monday; 2026-11-01 a Sunday.
+new_case() {
+    CASE="$(mktemp -d)"
+    CASES+=("$CASE")
+    mkdir -p "$CASE/bin"
+    cat > "$CASE/bin/docker" <<'EOT'
+#!/bin/bash
+echo "docker $*" >> "$CALL_LOG"
+case "$1" in
+    inspect)
+        [ "${INSPECT_RC:-0}" -eq 0 ] || exit "$INSPECT_RC"
+        echo "${RUNNING-true}" ;;
+    exec)
+        case "${DUMP_MODE:-good}" in
+            good) printf -- '-- dump of %s\nCREATE TABLE t ();\n-- complete\n' "$FAKE_DATE" ;;
+            empty) ;;
+            partway) echo "-- half a du"; exit 1 ;;
+            killed) echo "-- half a du"; kill -KILL "$PPID" ;;
+        esac ;;
+esac
+exit 0
+EOT
+    cat > "$CASE/bin/date" <<'EOT'
+#!/bin/bash
+case "$*" in
+    "+%Y-%m-%d") echo "$FAKE_DATE" ;;
+    "+%u") if [ -n "${FAKE_DOW+x}" ]; then printf '%s\n' "$FAKE_DOW"; else "$REAL_DATE" -d "$FAKE_DATE" +%u; fi ;;
+    "+%Y-%m-%d %H:%M:%S") echo "$FAKE_DATE 02:00:00" ;;
+    "-u +%Y-%m-%dT%H:%M:%SZ") echo "${FAKE_DATE}T02:00:00Z" ;;
+    *) echo "date stub: unexpected: $*" >&2; exit 64 ;;
+esac
+EOT
+    cat > "$CASE/bin/rsync" <<'EOT'
+#!/bin/bash
+echo "rsync $*" >> "$CALL_LOG"
+exit "${RSYNC_RC:-0}"
+EOT
+    chmod +x "$CASE/bin"/*
+    : > "$CASE/calls.log"
+    export PATH="$CASE/bin:$ORIGINAL_PATH"
+    export CALL_LOG="$CASE/calls.log" BACKUP_DIR="$CASE/backups" FAKE_DATE=2026-11-02
+    unset FAKE_DOW RUNNING INSPECT_RC DUMP_MODE RSYNC_RC OFFBOX_DEST PG_CONTAINER PG_DB PG_USER
+    D="$BACKUP_DIR/daily"
+    W="$BACKUP_DIR/weekly"
+    MARK="$BACKUP_DIR/last-success"
+}
+
+# stub NAME BODY: an extra stub for this case (the body is written as given, so it is in single quotes)
+stub() {
+    printf '#!/bin/bash\n%s\n' "$2" > "$CASE/bin/$1"
+    chmod +x "$CASE/bin/$1"
+}
+
+run_backup() {
+    OUT="$(bash "$SCRIPTS/backup-postgres.sh" 2>"$CASE/err")"
+    RC=$?
+    ERR="$(cat "$CASE/err")"
+}
+
+listing() { (cd "$1" 2>/dev/null && find . -type f | sed 's|^\./||' | sort | tr '\n' ' '); }
+dumps_taken() { grep -c 'pg_dump' "$CALL_LOG"; }
+
+# seed DIR PREFIX DATE...: earlier backups
+seed() {
+    local dir="$1" prefix="$2" d
+    shift 2
+    mkdir -p "$dir"
+    for d in "$@"; do echo "old $d" > "$dir/${prefix}${d}.sql.gz"; done
+}
+
+# Ten older dailies and five older weeklies: more than is kept, so a prune that runs shows itself.
+seed_old() {
+    seed "$D" goldenhour_ 2026-10-{01,02,03,04,05,06,07,08,09,10}
+    seed "$W" goldenhour_week_ 2026-09-{06,13,20,27} 2026-10-04
+    echo "2026-10-10T02:00:00Z" > "$MARK"
+}
+
+# A failed run: non-zero, nothing new, nothing deleted, the last success still says what it said.
+assert_failed_and_nothing_lost() {
+    assert_eq "exit 1" 1 "$RC"
+    assert_eq "no daily file added or removed" "$BEFORE_D" "$(listing "$D")"
+    assert_eq "no weekly file added or removed" "$BEFORE_W" "$(listing "$W")"
+    assert_eq "success marker not moved" "2026-10-10T02:00:00Z" "$(cat "$MARK")"
+    assert_contains "the log has the reason" "$(cat "$BACKUP_DIR/backup.log")" "ERROR:"
+}
+snapshot() { BEFORE_D="$(listing "$D")"; BEFORE_W="$(listing "$W")"; }
+
+echo "-- an ordinary weekday: one daily dump, marker, no weekly"
+new_case
+run_backup
+assert_eq "exit 0" 0 "$RC"
+assert_eq "nothing on stdout" "" "$OUT"
+assert_eq "only today's daily" "goldenhour_2026-11-02.sql.gz " "$(listing "$D")"
+assert_eq "no weekly" "" "$(listing "$W")"
+assert_eq "the dump is what pg_dump wrote" "-- dump of 2026-11-02 CREATE TABLE t (); -- complete " \
+    "$(gunzip -c "$D/goldenhour_2026-11-02.sql.gz" | tr '\n' ' ')"
+assert_eq "marker" "2026-11-02T02:00:00Z" "$(cat "$MARK")"
+assert_file_has "asks whether the container runs" "$CALL_LOG" \
+    "docker inspect goldenhour-db --format={{.State.Running}}"
+assert_file_has "dumps with these options" "$CALL_LOG" \
+    "docker exec goldenhour-db pg_dump -U goldenhour -d goldenhour --clean --if-exists --no-owner --no-privileges"
+assert_contains "warns there is no second copy" "$ERR" "OFFBOX_DEST is not set"
+assert_contains "summary" "$ERR" "Backup job complete. Daily: 1 (keep 7), Weekly: 0 (keep 4)"
+assert_file_has "logged" "$BACKUP_DIR/backup.log" "2026-11-02 02:00:00 Daily backup complete:"
+assert_file_missing "rsync not used" "$BACKUP_DIR/offbox-status"
+assert_file_lacks "no rsync" "$CALL_LOG" "rsync"
+
+echo "-- a second run the same day keeps the first dump"
+cp "$D/goldenhour_2026-11-02.sql.gz" "$CASE/first"
+run_backup
+assert_eq "exit 0" 0 "$RC"
+assert_eq "no second dump" 1 "$(dumps_taken)"
+assert_eq "file untouched" 0 "$(cmp -s "$CASE/first" "$D/goldenhour_2026-11-02.sql.gz"; echo $?)"
+assert_contains "says so" "$ERR" "already exists"
+
+echo "-- the container, database and user can be named"
+new_case
+export PG_CONTAINER=other-db PG_DB=otherdb PG_USER=someone
+run_backup
+assert_file_has "used" "$CALL_LOG" "docker exec other-db pg_dump -U someone -d otherdb "
+
+echo "-- with no BACKUP_DIR it goes under HOME"
+new_case
+unset BACKUP_DIR
+HOME="$CASE/home" run_backup
+assert_eq "exit 0" 0 "$RC"
+assert_file_exists "there" "$CASE/home/goldenhour-backups/daily/goldenhour_2026-11-02.sql.gz"
+
+echo "-- a target folder that does not exist yet is made"
+new_case
+export BACKUP_DIR="$CASE/not/there/yet"
+run_backup
+assert_eq "exit 0" 0 "$RC"
+assert_file_exists "dump" "$BACKUP_DIR/daily/goldenhour_2026-11-02.sql.gz"
+
+echo "-- a target folder that cannot be made: fails before any dump"
+new_case
+echo "a file" > "$BACKUP_DIR"
+run_backup
+assert_eq "not zero" 1 "$((RC != 0))"
+assert_eq "no dump" 0 "$(dumps_taken)"
+
+# --- Days ------------------------------------------------------------------------------------------------------
+# day DATE WEEKLY?: the weekly copy is made on Sundays and on no other day
+day() {
+    new_case
+    export FAKE_DATE="$1"
+    run_backup
+    assert_eq "$1: exit 0" 0 "$RC"
+    assert_file_exists "$1: daily" "$D/goldenhour_$1.sql.gz"
+    if [[ "$2" = weekly ]]; then
+        assert_eq "$1: a Sunday, so a weekly equal to the daily" 0 \
+            "$(cmp -s "$D/goldenhour_$1.sql.gz" "$W/goldenhour_week_$1.sql.gz"; echo $?)"
+    else
+        assert_eq "$1: not a Sunday, no weekly" "" "$(listing "$W")"
+    fi
+}
+echo "-- odd dates and week ends"
+day 2026-11-01 weekly   # Sunday the 1st
+day 2026-11-08 weekly   # Sunday the 08th
+day 2026-08-09 weekly   # Sunday the 09th
+day 2026-09-08 daily    # Tuesday the 08th
+day 2026-12-09 daily    # Wednesday the 09th
+day 2026-12-26 daily    # Saturday
+day 2026-12-27 weekly   # Sunday
+day 2026-12-28 daily    # Monday
+day 2026-12-31 daily    # Thursday, year end
+day 2027-01-01 daily
+day 2027-01-03 weekly   # the first Sunday of the year
+
+echo "-- a weekly that already exists is left alone"
+new_case
+export FAKE_DATE=2026-11-01
+seed "$W" goldenhour_week_ 2026-11-01
+run_backup
+assert_eq "exit 0" 0 "$RC"
+assert_eq "untouched" "old 2026-11-01" "$(cat "$W/goldenhour_week_2026-11-01.sql.gz")"
+
+# A weekday answer that is not a number must never end the run, or run anything.
+for dow in '' soon 08 09 "a[\$(touch PWNED)]"; do
+    echo "-- the weekday reads '${dow}': no weekly, the backup still completes"
+    new_case
+    export FAKE_DOW="$dow"
+    cd "$CASE" || exit 1
+    run_backup
+    cd "$HERE" || exit 1
+    assert_eq "exit 0" 0 "$RC"
+    assert_eq "no weekly" "" "$(listing "$W")"
+    assert_file_exists "marker" "$MARK"
+    assert_file_missing "nothing in it was run" "$CASE/PWNED"
+    assert_not_contains "no arithmetic on it" "$ERR" "value too great"
+    assert_not_contains "no arithmetic on it (2)" "$ERR" "unbound variable"
+done
+
+# --- Failures --------------------------------------------------------------------------------------------------
+echo "-- docker is not installed"
+new_case
+seed_old
+snapshot
+mkdir "$CASE/nodocker"
+for tool in bash cat mkdir tee find wc tr sort head rm du cut gzip mv cp; do
+    ln -s "$(command -v "$tool")" "$CASE/nodocker/$tool"
+done
+ln -s "$CASE/bin/date" "$CASE/nodocker/date"
+PATH="$CASE/nodocker" run_backup
+assert_failed_and_nothing_lost
+assert_contains "says what is missing" "$ERR" "docker not found on PATH"
+
+for state in false untrue ""; do
+    echo "-- the container answers running='${state}'"
+    new_case
+    seed_old
+    snapshot
+    export RUNNING="$state"
+    run_backup
+    assert_failed_and_nothing_lost
+    assert_contains "says so" "$ERR" "Container goldenhour-db is not running here"
+    assert_eq "no dump" 0 "$(dumps_taken)"
+done
+
+echo "-- there is no such container"
+new_case
+seed_old
+snapshot
+export INSPECT_RC=1
+run_backup
+assert_failed_and_nothing_lost
+assert_contains "says so" "$ERR" "is not running here"
+
+# Sundays, so that a weekly copy after a failure would show.
+echo "-- pg_dump fails part way: no file, nothing pruned"
+new_case
+seed_old
+snapshot
+export FAKE_DATE=2026-11-01 DUMP_MODE=partway
+run_backup
+assert_failed_and_nothing_lost
+assert_contains "says so" "$ERR" "pg_dump failed"
+
+echo "-- gzip fails while compressing (a full disk)"
+new_case
+seed_old
+snapshot
+export FAKE_DATE=2026-11-01
+# shellcheck disable=SC2016
+stub gzip '[ "${1:-}" = -t ] && exec "$REAL_GZIP" "$@"; head -c 5; exit 1'
+run_backup
+assert_failed_and_nothing_lost
+
+echo "-- the finished file does not pass the gzip check"
+new_case
+seed_old
+snapshot
+export FAKE_DATE=2026-11-01
+# shellcheck disable=SC2016
+stub gzip '[ "${1:-}" = -t ] && exit 1; exec "$REAL_GZIP" "$@"'
+run_backup
+assert_failed_and_nothing_lost
+assert_contains "says so" "$ERR" "integrity check"
+
+echo "-- the run is killed during the dump: only a .partial is left, and it is not taken for a backup"
+new_case
+seed_old
+export DUMP_MODE=killed
+run_backup
+assert_eq "not zero" 1 "$((RC != 0))"
+assert_file_missing "no file under the real name" "$D/goldenhour_2026-11-02.sql.gz"
+assert_file_exists "a partial is left" "$D/goldenhour_2026-11-02.sql.gz.partial"
+export DUMP_MODE=good
+run_backup
+assert_eq "the next run succeeds" 0 "$RC"
+assert_eq "and dumps again" 2 "$(dumps_taken)"
+assert_file_missing "partial gone" "$D/goldenhour_2026-11-02.sql.gz.partial"
+assert_contains "whole file" "$(gunzip -c "$D/goldenhour_2026-11-02.sql.gz")" "-- complete"
+
+echo "-- KNOWN GAP: a pg_dump that writes nothing and reports success is accepted"
+new_case
+seed_old
+export DUMP_MODE=empty
+run_backup
+assert_eq "exit 0 today" 0 "$RC"
+assert_eq "an empty dump is kept as the day's backup" 0 "$(gunzip -c "$D/goldenhour_2026-11-02.sql.gz" | wc -c)"
+assert_eq "and the marker says success" "2026-11-02T02:00:00Z" "$(cat "$MARK")"
+
+echo "-- KNOWN GAP: a weekly copy that fails part way stays under the real name and is never redone"
+new_case
+seed_old
+export FAKE_DATE=2026-11-01
+# shellcheck disable=SC2016
+stub cp 'head -c 5 "$1" > "$2"; exit 1'
+run_backup
+assert_eq "the run fails" 1 "$((RC != 0))"
+assert_eq "marker not moved" "2026-10-10T02:00:00Z" "$(cat "$MARK")"
+assert_eq "a cut-off weekly is left" 5 "$(wc -c < "$W/goldenhour_week_2026-11-01.sql.gz")"
+rm "$CASE/bin/cp"
+run_backup
+assert_eq "the next run reports success" 0 "$RC"
+assert_eq "the cut-off weekly is still there" 5 "$(wc -c < "$W/goldenhour_week_2026-11-01.sql.gz")"
+
+# --- Pruning ---------------------------------------------------------------------------------------------------
+echo "-- six older dailies and today's make seven: nothing is deleted"
+new_case
+seed "$D" goldenhour_ 2026-10-{01,02,03,04,05,06}
+run_backup
+assert_eq "all seven" 7 "$(find "$D" -type f | wc -l)"
+assert_not_contains "nothing rotated" "$ERR" "Rotated"
+
+echo "-- seven older and today's: exactly the oldest goes"
+new_case
+seed "$D" goldenhour_ 2026-10-{01,02,03,04,05,06,07}
+run_backup
+assert_eq "exit 0" 0 "$RC"
+assert_eq "the newest seven" "$(printf 'goldenhour_%s.sql.gz ' 2026-10-{02,03,04,05,06,07} 2026-11-02)" "$(listing "$D")"
+assert_contains "logged" "$ERR" "Rotated old backup: $D/goldenhour_2026-10-01.sql.gz"
+assert_contains "summary" "$ERR" "Daily: 7 (keep 7)"
+
+echo "-- across a year end, eleven days in: the newest seven and four weeks, and other files are not touched"
+new_case
+export FAKE_DATE=2027-01-03
+seed "$D" goldenhour_ 2026-12-{24,25,26,27,28,29,30,31} 2027-01-{01,02}
+seed "$W" goldenhour_week_ 2026-12-{06,13,20,27} 2026-11-29
+mkdir -p "$BACKUP_DIR/pre-release"
+for f in "$D/notes.txt" "$D/other_2000-01-01.sql.gz" "$D/goldenhour_2000-01-01.sql.gz.partial" \
+    "$D/goldenhour_2000-01-01.sql" "$W/notes.txt" "$W/other_2000-01-01.sql.gz" \
+    "$BACKUP_DIR/goldenhour_2000-01-01.sql.gz" "$BACKUP_DIR/pre-release/goldenhour_pre-v1.sql.gz"; do
+    echo keep > "$f"
+done
+run_backup
+assert_eq "exit 0" 0 "$RC"
+assert_eq "daily" \
+    "goldenhour_2000-01-01.sql goldenhour_2000-01-01.sql.gz.partial $(printf 'goldenhour_%s.sql.gz ' \
+        2026-12-{28,29,30,31} 2027-01-{01,02,03})notes.txt other_2000-01-01.sql.gz " "$(listing "$D")"
+assert_eq "weekly" \
+    "$(printf 'goldenhour_week_%s.sql.gz ' 2026-12-{13,20,27} 2027-01-03)notes.txt other_2000-01-01.sql.gz " \
+    "$(listing "$W")"
+assert_file_exists "a file beside the folders" "$BACKUP_DIR/goldenhour_2000-01-01.sql.gz"
+assert_file_exists "a pre-release dump" "$BACKUP_DIR/pre-release/goldenhour_pre-v1.sql.gz"
+assert_contains "summary" "$ERR" "Daily: 7 (keep 7), Weekly: 4 (keep 4)"
+
+echo "-- KNOWN GAP: a hand-named goldenhour_*.sql.gz in daily/ takes one of the seven places"
+new_case
+seed "$D" goldenhour_ before-upgrade 2026-10-{01,02,03,04,05,06}
+run_backup
+assert_file_exists "the hand-made file stays" "$D/goldenhour_before-upgrade.sql.gz"
+assert_file_missing "a real daily is deleted instead" "$D/goldenhour_2026-10-01.sql.gz"
+
+# --- Off-box copy ----------------------------------------------------------------------------------------------
+echo "-- off-box copy works"
+new_case
+export OFFBOX_DEST="someone@mac:backups/"
+run_backup
+assert_eq "exit 0" 0 "$RC"
+assert_file_has "rsync command" "$CALL_LOG" \
+    "rsync -a -e ssh -o BatchMode=yes -o ConnectTimeout=15 $D/goldenhour_2026-11-02.sql.gz someone@mac:backups/"
+assert_eq "status" "ok 2026-11-02T02:00:00Z" "$(cat "$BACKUP_DIR/offbox-status")"
+
+echo "-- off-box copy fails: recorded, and the backup still counts"
+export RSYNC_RC=12
+run_backup
+assert_eq "exit 0" 0 "$RC"
+assert_eq "status" "failed 2026-11-02T02:00:00Z" "$(cat "$BACKUP_DIR/offbox-status")"
+assert_contains "warns" "$ERR" "off-box copy to someone@mac:backups/ failed"
+assert_file_exists "marker" "$MARK"
+
+echo "-- off-box copy turned off again: the old status goes"
+unset OFFBOX_DEST
+run_backup
+assert_file_missing "status removed" "$BACKUP_DIR/offbox-status"
+
+finish_tests
