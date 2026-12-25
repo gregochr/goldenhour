@@ -9,3 +9,6 @@ A page that was still waiting on an answer when someone else signed in on the sa
 longer repeat that request under the new name, and one person's slow sign-in renewal is no longer
 reused for another. If a renewal gets no answer at all for 40 seconds, you are asked to sign in
 again on that browser.
+
+Pressing "Refresh session" while the server cannot be reached now leaves you signed in, to try again.
+The warning about your session expiring also goes away once the sign-in has renewed by itself.

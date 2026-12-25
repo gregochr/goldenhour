@@ -4,7 +4,7 @@
  * account, so the interceptor (`axiosClient.js`) and the expiry banner (`AuthContext.refreshSession`)
  * both renew through {@link renewSession} and nothing else.
  */
-import { logout, refreshAccessToken } from './authApi.js';
+import { logout, reachServer, refreshAccessToken } from './authApi.js';
 
 const TOKEN_KEY = 'goldenhour_token';
 const REFRESH_KEY = 'goldenhour_refresh';
@@ -19,8 +19,11 @@ export const SENDING_KEY = 'goldenhour_refresh_sending';
 
 /** Prefix of the Web Lock the tabs signed in to one account queue on to renew. */
 const RENEWAL_LOCK = 'goldenhour-refresh';
-/** How long a tab queues for that lock: past the refresh timeout, so only a suspended holder outlasts it. */
-const LOCK_WAIT_MS = 45_000;
+/**
+ * How long a tab queues for that lock: past a holder's health check (8 s), refresh (40 s) and two
+ * catch-ups (2 s each) together, so only a suspended holder outlasts it.
+ */
+const LOCK_WAIT_MS = 60_000;
 /** Prefix of the marker locks that say a refresh token has been used; the rest is its SHA-256. */
 const SPENT_PREFIX = 'goldenhour-spent:';
 /** How long a marker is held: storage reaches another tab in milliseconds. */
@@ -244,14 +247,19 @@ function persist(data) {
 async function send(refreshToken, record, expireOnFailure) {
   const reachable = globalThis.navigator?.onLine !== false;
   try {
-    return await refreshAccessToken(refreshToken);
+    const data = await refreshAccessToken(refreshToken);
+    // A 200 with no token (a proxy's or a portal's page) renewed nothing and must not be stored.
+    if (!data?.accessToken) {
+      throw Object.assign(new Error('refresh answered without a token'), { response: { status: 200 } });
+    }
+    return data;
   } catch (error) {
     // Decided while still holding the lock, so no waiting tab can send the token again first.
     if ((expireOnFailure || error?.code === 'ECONNABORTED') && isStillStored(refreshToken)) {
       expireSession();
       await markSpent(refreshToken);
-    } else if (error?.response || !reachable || !isStillStored(refreshToken)) {
-      // No answer at all may mean the server rotated it: only then does the record stay.
+    } else if (error?.response?.status < 500 || !reachable || !isStillStored(refreshToken)) {
+      // No answer, or a 5xx (a proxy's 502 may follow a rotation), leaves the record.
       clearSending(record);
     }
     throw error;
@@ -272,17 +280,22 @@ async function renew(startedWith, startedAccess, { expireOnFailure, abandoned, l
   }
   if (!isStillStored(startedWith)) return adoptStored(read(REFRESH_KEY), startedAccess);
 
-  let record = null;
-  if (locked) {
-    record = await recordSending(startedWith);
-    // Writing it took a moment: a sign-out meanwhile has revoked the token, and sending it reads as theft.
-    if (abandoned() || !isStillStored(startedWith)) {
-      clearSending(record);
-      return null;
-    }
+  // The button's failure keeps the session, so prove the server answers before anything is recorded
+  // or sent: a dead network must leave nothing behind that would later end the session.
+  if (!expireOnFailure) await reachServer();
+  const record = locked ? await recordSending(startedWith) : null;
+  // Both took a moment: a sign-out meanwhile has revoked the token, and sending it reads as theft.
+  if (abandoned() || !isStillStored(startedWith)) {
+    clearSending(record);
+    return null;
   }
   const data = await send(startedWith, record, expireOnFailure);
-  if (abandoned() || !isStillStored(startedWith)) {
+  return take(data, startedWith, record, abandoned());
+}
+
+/** What is done with an answer, still under the lock. */
+async function take(data, startedWith, record, abandoned) {
+  if (abandoned || !isStillStored(startedWith)) {
     if (data.refreshToken) void logout(data.refreshToken, data.accessToken).catch(() => {});
     await markSpent(startedWith);
     clearSending(record);

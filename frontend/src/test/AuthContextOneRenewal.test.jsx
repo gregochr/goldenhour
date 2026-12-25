@@ -36,6 +36,7 @@ describe('AuthContext — refreshSession and the silent refresh', () => {
 
   function transport(config) {
     const answer = (data) => ({ status: 200, data, config, headers: {} });
+    if (config.url === '/actuator/health/container') return Promise.resolve(answer({ status: 'UP' }));
     if (config.url === '/api/auth/refresh') {
       refreshes += 1;
       return new Promise((resolve, reject) => held.push({
@@ -151,7 +152,7 @@ describe('AuthContext — refreshSession and the silent refresh', () => {
     await pressExtend();
 
     await act(async () => {
-      held[0].fail(Object.assign(new Error('500'), { response: { status: 500, data: {} } }));
+      held[0].fail(Object.assign(new Error('429'), { response: { status: 429, data: {} } }));
     });
     await settle();
 
@@ -184,6 +185,19 @@ describe('AuthContext — refreshSession and the silent refresh', () => {
     await act(async () => { held[0].grant(); });
 
     await waitFor(() => expect(state()).toContain('null null'));
+  });
+
+  it('after a silent renewal the open page shows the new expiry, so the warning goes', async () => {
+    localStorage.setItem('goldenhour_refresh_expires', new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString());
+    await mount();
+    expect(state()).toContain(' refresh-1 2');
+    const data = apiClient.get('/api/data');
+    await asked();
+
+    await act(async () => { held[0].grant(); });
+    await data;
+
+    await waitFor(() => expect(state()).toBe(`${jwt(2)} refresh-2 30`));
   });
 
 });

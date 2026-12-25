@@ -265,7 +265,9 @@ function useAuthActions(session, endedSessionsRef) {
  * @param {{current: number}} endedSessionsRef - counts the sessions ended here.
  */
 function useSessionEvents(session, endedSessionsRef) {
-  const { setToken, setRefreshToken, setMustChangePassword, setSessionExpired, dropSession } = session;
+  const {
+    setToken, setRefreshToken, setRefreshExpiresAt, setMustChangePassword, setSessionExpired, dropSession,
+  } = session;
 
   // Keep in-memory auth state in sync when the axios interceptor silently refreshes
   // the access token (it writes localStorage only). Without this, long-lived consumers
@@ -275,10 +277,11 @@ function useSessionEvents(session, endedSessionsRef) {
     const handleRefreshed = () => {
       setToken(readStorage(TOKEN_KEY));
       setRefreshToken(readStorage(REFRESH_KEY));
+      setRefreshExpiresAt(readStorage(REFRESH_EXPIRES_KEY)); // so the expiry warning goes away
     };
     window.addEventListener('goldenhour:token-refreshed', handleRefreshed);
     return () => window.removeEventListener('goldenhour:token-refreshed', handleRefreshed);
-  }, [setToken, setRefreshToken]);
+  }, [setToken, setRefreshToken, setRefreshExpiresAt]);
 
   // The server enforces the first-login password change (403 PASSWORD_CHANGE_REQUIRED on every other
   // call). If this client's flag is stale (the account was flagged after sign-in, say by an admin's

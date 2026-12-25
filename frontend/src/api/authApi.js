@@ -22,6 +22,22 @@ export async function login(username, password, turnstileToken) {
   return response.data;
 }
 
+/** How long the check that the server answers may take. */
+export const REACH_TIMEOUT_MS = 8_000;
+
+/**
+ * Asks whether the server answers at all, before something that must not be sent blind. The public
+ * health read goes the same way as a refresh (nginx, then the app and its database) and leaves out
+ * third-party services, so their outages do not fail it. Any answer under 500 counts.
+ *
+ * @returns {Promise<void>} rejects when there is no answer, or a 5xx.
+ */
+export async function reachServer() {
+  await apiClient.get('/actuator/health/container', {
+    [SKIP_AUTH_REFRESH]: true, timeout: REACH_TIMEOUT_MS, validateStatus: (status) => status < 500,
+  });
+}
+
 /**
  * Exchanges a valid refresh token for a new access token.
  *

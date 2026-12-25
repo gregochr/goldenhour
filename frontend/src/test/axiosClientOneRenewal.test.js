@@ -13,6 +13,8 @@ const ROLE_KEY = 'goldenhour_role';
 const EXPIRES_KEY = 'goldenhour_refresh_expires';
 const REFRESH_URL = '/api/auth/refresh';
 const LOGOUT_URL = '/api/auth/logout';
+const HEALTH_URL = '/actuator/health/container';
+const SENDING_KEY = 'goldenhour_refresh_sending';
 
 const settleQueue = () => new Promise((resolve) => setTimeout(resolve, 0));
 const answer = (config, data) => ({ status: 200, data, config, headers: {} });
@@ -48,6 +50,7 @@ describe('axiosClient — one renewal per session', () => {
   let held;
   let alsoExpired;
   let refreshFault;
+  let healthStatus;
   let dispatchSpy;
   let tab1;
   let tab2;
@@ -81,9 +84,19 @@ describe('axiosClient — one renewal per session', () => {
     });
   }
 
+  /** The health read, settled as axios's own adapters settle: by the request's `validateStatus`. */
+  async function health(config) {
+    const hold = held.get(HEALTH_URL);
+    if (hold) await hold.opened;
+    if (healthStatus === null) throw Object.assign(new Error('Network Error'), { config });
+    const response = { status: healthStatus, data: {}, config, headers: {} };
+    if (config.validateStatus(healthStatus)) return response;
+    throw Object.assign(new Error(`status ${healthStatus}`), { config, response });
+  }
+
   async function transport(config) {
     const bearer = config.headers.Authorization ?? null;
-    sent.push({ url: config.url, bearer, timeout: config.timeout });
+    sent.push({ url: config.url, bearer, timeout: config.timeout, body: config.data });
     if (config.url === REFRESH_URL) {
       const body = JSON.parse(config.data);
       const hold = held.get(body.refreshToken);
@@ -94,6 +107,7 @@ describe('axiosClient — one renewal per session', () => {
       return rotate(config);
     }
     if (config.url === LOGOUT_URL) return answer(config, {});
+    if (config.url === HEALTH_URL) return health(config);
     if (bearer === null || bearer.endsWith(`${EXPIRED_A}`) || bearer.endsWith(`${EXPIRED_B}`)
         || bearer === 'Bearer opaque-old' || alsoExpired.has(bearer)) {
       const hold = held.get(config.url);
@@ -122,6 +136,7 @@ describe('axiosClient — one renewal per session', () => {
     held = new Map();
     alsoExpired = new Set();
     refreshFault = null;
+    healthStatus = 200;
     useLocks(fakeLockManager());
     tab1 = await newTab();
     tab2 = await newTab();
@@ -367,7 +382,6 @@ describe('axiosClient — one renewal per session', () => {
   });
 
   describe('the lock, the marker and the record of a token being sent', () => {
-    const SENDING_KEY = 'goldenhour_refresh_sending';
     const sha256 = async (text) => Array.from(
       new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))),
       (b) => b.toString(16).padStart(2, '0'),
@@ -506,12 +520,14 @@ describe('axiosClient — one renewal per session', () => {
       expect(localStorage.getItem(SENDING_KEY)).toBeNull();
     });
 
-    it('a lock that never comes is given up after 45 s: nothing sent, session kept', async () => {
+    it('a lock that never comes is given up after a minute, longer than a holder’s health check and refresh together: nothing sent, session kept', async () => {
       void navigator.locks.request('goldenhour-refresh:1', {}, () => new Promise(() => {}));
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       const one = status(tab1.get('/one'));
 
-      await vi.advanceTimersByTimeAsync(44_000);
+      await vi.advanceTimersByTimeAsync(49_000);
+      expect(await Promise.race([one, Promise.resolve('waiting')])).toBe('waiting');
+      await vi.advanceTimersByTimeAsync(10_000);
       expect(events('goldenhour:session-expired')).toHaveLength(0);
       await vi.advanceTimersByTimeAsync(2_000);
 
@@ -535,6 +551,142 @@ describe('axiosClient — one renewal per session', () => {
 
       expect(await status(tab2.get('/two'))).toBe(401);
       expect(timers.mock.calls.filter(([, ms]) => ms === 10).length).toBeLessThan(3);
+    });
+  });
+
+  describe('the “Refresh session” button: the server is asked for first', () => {
+    const button = async () => (await import('../api/sessionRenewal.js')).renewSession('refresh-a');
+    const outcome = (request) => request.then((tokens) => (tokens ? 'renewed' : 'ended'), () => 'failed');
+    const record = () => localStorage.getItem(SENDING_KEY);
+    const clockRuns = () => {
+      let now = 0;
+      vi.spyOn(performance, 'now').mockImplementation(() => { now += 1_000; return now; });
+    };
+
+    beforeEach(() => signIn(jwt(ALICE, 'live'), 'refresh-a'));
+
+    it.each([
+      ['cannot be reached', null],
+      ['is down behind its proxy', 502],
+      ['is up but its database is not', 503],
+    ])('a server that %s: nothing sent, nothing recorded, and the next press works', async (_how, status) => {
+      healthStatus = status;
+
+      expect(await outcome(button())).toBe('failed');
+      expect(calls(REFRESH_URL)).toHaveLength(0);
+      expect(record()).toBeNull();
+      expect(stored()).toEqual([jwt(ALICE, 'live'), 'refresh-a']);
+      expect(events('goldenhour:session-expired')).toHaveLength(0);
+
+      healthStatus = 200;
+      expect(await outcome(button())).toBe('renewed');
+    });
+
+    it('any other answer shows the server is there', async () => {
+      healthStatus = 404;
+
+      expect(await outcome(button())).toBe('renewed');
+    });
+
+    it('the check is a short GET with nothing of the session in its body', async () => {
+      await button();
+
+      expect(calls(HEALTH_URL)).toEqual([expect.objectContaining({ timeout: 8_000, body: undefined })]);
+    });
+
+    it('a silent renewal makes no such check', async () => {
+      signIn(EXPIRED_A, 'refresh-a');
+
+      await tab1.get('/one');
+
+      expect(calls(HEALTH_URL)).toHaveLength(0);
+    });
+
+    it.each([['with', true], ['without', false]])('signed out during the check, %s locks: nothing is sent', async (_how, locks) => {
+      if (!locks) delete navigator.locks;
+      held.set(HEALTH_URL, gate());
+      const pressed = outcome(button());
+      await vi.waitFor(() => expect(calls(HEALTH_URL)).toHaveLength(1));
+      localStorage.clear();
+      held.get(HEALTH_URL).open();
+
+      expect(await pressed).toBe('ended');
+      expect(calls(REFRESH_URL)).toHaveLength(0);
+    });
+
+    it.each([502, 504, 500])('a %i answer may follow a rotation: the token is never sent again', async (status) => {
+      refreshFault = (config) => Promise.reject({ response: { status, data: {} }, config });
+      expect(await outcome(button())).toBe('failed');
+      expect(record()).not.toBeNull();
+      clockRuns();
+
+      expect(await outcome(button())).toBe('ended');
+      expect(calls(REFRESH_URL)).toHaveLength(1);
+      expect(events('goldenhour:session-expired')).toHaveLength(1);
+      const { held: locks } = await navigator.locks.query();
+      expect(locks.some((lock) => lock.name.startsWith('goldenhour-spent:'))).toBe(true);
+    });
+
+    it('a 429 rotated nothing: the button can be pressed again', async () => {
+      refreshFault = (config) => Promise.reject({ response: { status: 429, data: {} }, config });
+
+      expect(await outcome(button())).toBe('failed');
+      expect(record()).toBeNull();
+      expect(await outcome(button())).toBe('renewed');
+    });
+
+    it('a 200 that carries no token is a failure, and nothing is stored from it', async () => {
+      refreshFault = (config) => Promise.resolve(answer(config, '<!doctype html>'));
+
+      expect(await outcome(button())).toBe('failed');
+      expect(stored()).toEqual([jwt(ALICE, 'live'), 'refresh-a']);
+    });
+
+    it('the same on a silent renewal ends the session rather than storing it', async () => {
+      signIn(EXPIRED_A, 'refresh-a');
+      refreshFault = (config) => Promise.resolve(answer(config, '<!doctype html>'));
+
+      await expect(tab1.get('/one')).rejects.toMatchObject({ response: { status: 401 } });
+      expect(stored()).toEqual([null, null]);
+    });
+
+    it('offline is judged as the request leaves, not after it failed', async () => {
+      const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+      refreshFault = () => {
+        online.mockReturnValue(false);
+        return Promise.reject(new Error('Network Error'));
+      };
+
+      expect(await outcome(button())).toBe('failed');
+      expect(record()).not.toBeNull();
+    });
+
+    it('a record another tab has written meanwhile is left alone', async () => {
+      held.set('refresh-a', gate());
+      const pressed = outcome(button());
+      await vi.waitFor(() => expect(calls(REFRESH_URL)).toHaveLength(1));
+      localStorage.setItem(SENDING_KEY, 'another-tabs-record');
+      held.get('refresh-a').open();
+
+      expect(await pressed).toBe('renewed');
+      expect(record()).toBe('another-tabs-record');
+    });
+
+    it('a record another tab has just cleared, still showing here, does not end the session', async () => {
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('refresh-a'));
+      const hash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+      const real = Storage.prototype.getItem;
+      let stale = 3;
+      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function getItem(key) {
+        if (key === SENDING_KEY && stale > 0) {
+          stale -= 1;
+          return hash;
+        }
+        return real.call(this, key);
+      });
+
+      expect(await outcome(button())).toBe('renewed');
+      expect(events('goldenhour:session-expired')).toHaveLength(0);
     });
   });
 
