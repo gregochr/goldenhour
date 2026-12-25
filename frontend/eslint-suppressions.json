@@ -673,11 +673,6 @@
       "count": 1
     }
   },
-  "src/context/AuthContext.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/context/WindowFirstBriefingContext.jsx": {
     "complexity": {
       "count": 1
