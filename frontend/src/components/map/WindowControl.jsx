@@ -152,7 +152,7 @@ export default function WindowControl(props) {
   useClearOlderDayFailure(active?.id, loading);
   const failedLine = useOlderDayFailureLine({ loadable, loading, olderDayLabel, todayStr });
 
-  const unsaidLine = useUnsaidLine(noStoredLine, failedLine);
+  const unsaidLine = useUnsaidLine(noStoredLine, failedLine, atStart);
 
   // Genuinely nothing to show — no briefing, no forecast domain, nothing fetched yet. Distinct
   // from `!active` below: an EMPTY list has no dropdown to offer either, where a non-empty list

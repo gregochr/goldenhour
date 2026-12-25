@@ -144,7 +144,7 @@ function owned({ open = true } = {}) {
   const seen = { renders: 0, clears: 0, said: [] };
   let set;
   function Owner() {
-    const [props, setProps] = React.useState({ date: null, open, activeIndex: 0, loading: null, empty: null });
+    const [props, setProps] = React.useState({ date: null, open, activeIndex: 0, loading: null, empty: null, canLoad: true });
     set = (next) => act(() => { setProps((was) => ({ ...was, ...next })); });
     seen.renders += 1;
     const clear = React.useCallback(() => { seen.clears += 1; setProps((was) => ({ ...was, date: null })); }, []);
@@ -156,7 +156,7 @@ function owned({ open = true } = {}) {
             activeIndex={props.activeIndex}
             onSelect={() => {}}
             todayStr="2026-09-02"
-            canLoadOlder
+            canLoadOlder={props.canLoad}
             olderDayLabel="Fri 28"
             onLoadOlderDay={() => {}}
             olderDayLoadingLabel={props.loading}
@@ -235,6 +235,31 @@ describe('a failed older-day load that lands late', () => {
     expect(status().textContent).toBe('');
     set({ empty: 'Thu 27' });
     expect(status().textContent).toBe('No stored forecast for Thu 27');
+  });
+
+  it('says the empty-day line again where the stepper is disabled and points at it', () => {
+    mobile = false;
+    const { set } = owned();
+    set({ empty: 'Sat 29' });
+    set(start);
+    set(fails);
+    set({ canLoad: false });
+    const prev = screen.getByTestId('wf-win-prev');
+    expect(prev).toBeDisabled();
+    expect(prev).toHaveAttribute('aria-describedby', 'wf-win-status');
+    expect(status().textContent).toBe('No stored forecast for Sat 29');
+  });
+
+  it('shows a second failure, on the window reached after the first', () => {
+    mobile = false;
+    const { set } = owned();
+    set(start);
+    set(fails);
+    set({ activeIndex: 1 });
+    expect(beside()).toBeNull();
+    set(start);
+    set(fails);
+    expect(beside().textContent).toBe(LINE);
   });
 
   it('puts the failure ahead of the empty-day line, in a live status and a plain menu line', () => {

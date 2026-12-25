@@ -397,10 +397,12 @@ export function usePulldownFocus(open, toggleRef) {
 
 /**
  * The empty-day line for the status region. Once a failed load has been said over it, the same line is not said
- * again when the failure goes: a region repeats whatever it is handed back.
+ * again when the failure goes: a region repeats whatever it is handed back. Where `‹` is disabled it is that
+ * button's description, so it stays. Nothing to reset: the empty day is the oldest one fetched and fetched days
+ * are only added to, so a line that has gone does not come back for the same day.
  */
-export function useUnsaidLine(noStoredLine, failedLine) {
+export function useUnsaidLine(noStoredLine, failedLine, atStart) {
   const [superseded, setSuperseded] = useState(null);
   if (failedLine && noStoredLine && superseded !== noStoredLine) setSuperseded(noStoredLine);
-  return noStoredLine === superseded ? null : noStoredLine;
+  return noStoredLine === superseded && !atStart ? null : noStoredLine;
 }
