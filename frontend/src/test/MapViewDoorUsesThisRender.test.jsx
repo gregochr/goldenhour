@@ -61,3 +61,44 @@ describe('a region door reads the render it arrived in', () => {
     expect(everywherePressed()).toBe('true');
   });
 });
+
+describe('a points or warning door after a jump outside the area', () => {
+  const jumpTo = (name) => {
+    fireEvent.click(screen.getByTestId('wf-jump-chip'));
+    fireEvent.click(screen.getAllByTestId('wf-jump-row').find((r) => r.textContent.includes(name)));
+  };
+  const resetRow = () => {
+    fireEvent.click(screen.getByTestId('wf-jump-chip'));
+    return screen.getByTestId('wf-jump-reset').textContent;
+  };
+  /** A door with no region and no place, as a multi-region window or a warning lane sends. */
+  const door = (extra) => ({ source: 'plan', nonce: 3, date: TODAY, eventType: 'SUNSET', ...extra });
+  const points = () => [[heatProp().spots[0].lat, heatProp().spots[0].lng]];
+
+  it.each([
+    ['a points door', () => door({ focusPoints: points() })],
+    ['a warning door', () => door({ warnFilter: { warningId: 'w1' } })],
+  ])('%s puts the scope back, so the next jump returns to My area', async (_name, make) => {
+    const target = outside();
+    const view = await renderMap({ heat: heatProp(), planHandoff: null });
+    jumpTo(target.regionName);
+
+    await view.again({ heat: heatProp(), planHandoff: make() });
+
+    expect(everywherePressed()).toBe('false');
+    jumpTo(target.regionName);
+    expect(resetRow()).toContain('Back to My area');
+  });
+
+  it('leaves Everywhere to a reader who chose it', async () => {
+    const view = await renderMap({ heat: heatProp(), planHandoff: null });
+    everywherePressed();
+    fireEvent.click(screen.getByTestId('wf-filters-scope-all'));
+    jumpTo(outside().regionName);
+
+    await view.again({ heat: heatProp(), planHandoff: door({ focusPoints: points() }) });
+
+    fireEvent.click(screen.getByTestId('wf-filters-chip'));
+    expect(screen.getByTestId('wf-filters-scope-all').getAttribute('aria-pressed')).toBe('true');
+  });
+});
