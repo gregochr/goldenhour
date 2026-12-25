@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { useState } from 'react';
-import { act, renderHook } from '@testing-library/react';
+import { act, render, renderHook } from '@testing-library/react';
 import { useMapNight } from '../hooks/useMapNight.js';
 import { useAuroraAutoJump, useMapWindowResets, useMapWindowState } from '../hooks/useMapWindow.js';
 import { getAuroraForecastAvailableDates } from '../api/auroraApi.js';
@@ -9,8 +9,8 @@ import { getAuroraForecastAvailableDates } from '../api/auroraApi.js';
  * What the map does when it is in aurora mode and the alert ends: whether it leaves, and where it lands. The four
  * hooks run here in the order `MapView` runs them, with a parent that holds the date as `App` does.
  */
-const alert = vi.hoisted(() => ({ status: null, loading: false }));
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ ...alert }) }));
+const alert = vi.hoisted(() => ({ status: null, loading: false, astro: [] }));
+vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: alert.status, loading: alert.loading }) }));
 vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
 vi.mock('../api/auroraApi.js', () => ({
   getAuroraForecastAvailableDates: vi.fn(),
@@ -19,7 +19,7 @@ vi.mock('../api/auroraApi.js', () => ({
   getAuroraForecastResults: () => Promise.resolve([]),
 }));
 vi.mock('../api/astroApi.js', () => ({
-  getAstroAvailableDates: () => Promise.resolve([]),
+  getAstroAvailableDates: () => Promise.resolve(alert.astro),
   getAstroConditions: () => Promise.resolve([]),
 }));
 
@@ -41,7 +41,7 @@ const TIMES = [
   { at: '06:30', night: YESTERDAY, opensOn: [TODAY, 'SUNSET'] },
 ];
 
-afterEach(() => { vi.useRealTimers(); });
+afterEach(() => { vi.useRealTimers(); alert.astro = []; });
 
 /** Mounts the hooks at `at`, in aurora mode on `date`, with a live alert for `night`. */
 async function mount({
@@ -166,6 +166,13 @@ describe('an alert ending while the map is in aurora mode', () => {
     expect(map.selected).not.toHaveBeenCalled();
   });
 
+  it('takes sunset, not the astro night, on a map with solar rows where something else moved the date', async () => {
+    alert.astro = [TOMORROW];
+    const map = await mount({ stored: [OLDER] });
+    await map.endAlert((window) => window.moveTo(TOMORROW));
+    expect(map.shows()).toEqual([TOMORROW, 'SUNSET']);
+  });
+
   it('drops a night it had kept, and lands from the clock', async () => {
     const map = await mount({ stored: [OLDER] });
     await act(async () => { map.view.result.current.setLocalNightDate('2026-12-30'); });
@@ -205,5 +212,66 @@ describe('an alert ending while the map is in aurora mode', () => {
 
     expect([...map.shows(), map.view.result.current.nightDate]).toEqual(lands);
     expect(map.selected).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['tonight’s astro night stored', [TODAY], 'ASTRO'],
+    ['only another date’s astro night stored', [TOMORROW], 'SUNSET'],
+  ])('on a map of hides only, with %s, lands on %s', async (_what, astro, lands) => {
+    alert.astro = astro;
+    const hides = [{
+      name: 'Hide', locationType: ['WILDLIFE'],
+      forecastsByDate: new Map([TODAY, TOMORROW].map((d) => [d, { sunrise: null, sunset: null, hourly: [{}] }])),
+    }];
+    const map = await mount({ locations: hides, stored: [OLDER] });
+    await map.endAlert();
+    expect(map.shows()).toEqual([TODAY, lands]);
+  });
+});
+
+describe('the frame between an alert ending and the map leaving aurora mode', () => {
+  /** The pill says "No forecast" exactly while the mode is aurora and can no longer be. */
+  function Pill({ flip }) {
+    const [held, setHeld] = useState(TODAY);
+    const [, setPolls] = useState(0);
+    const window = useMapWindowState({ locations: LOCATIONS, date: held });
+    const host = useMapNight({ role: 'PRO_USER', eventType: window.eventType, nightDate: window.nightDate });
+    useMapWindowResets({
+      ...window, ...host, setShowUnrated: () => {}, autoEventType: null, locations: LOCATIONS, date: held,
+      forecastDates: [TODAY, TOMORROW], onSelectDate: setHeld,
+    });
+    flip.enter = () => window.setEventType('AURORA');
+    flip.poll = () => setPolls((n) => n + 1);
+    return <span>{window.eventType === 'AURORA' && !host.auroraAvailable ? 'No forecast' : window.eventType}</span>;
+  }
+
+  it('is never painted: the leaving happens before the page yields', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${TODAY}T15:00:00Z`));
+    const live = { level: 'MODERATE', active: true, currentNightDate: TODAY };
+    Object.assign(alert, { status: live, loading: false });
+    getAuroraForecastAvailableDates.mockReset().mockResolvedValue([]);
+    const flip = {};
+    const { container } = render(<Pill flip={flip} />);
+    await act(async () => {});
+    await act(async () => { flip.enter(); });
+    expect(container.textContent).toBe('AURORA');
+
+    // Outside `act`, which would flush every effect at once: an observer is told between tasks, as a paint would be.
+    const seen = [];
+    const observer = new MutationObserver(() => { seen.push(container.textContent); });
+    observer.observe(container, { subtree: true, childList: true, characterData: true });
+    globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+    try {
+      alert.status = { ...live, level: 'QUIET', active: false };
+      setTimeout(() => flip.poll(), 0);
+      await new Promise((resolve) => { setTimeout(resolve, 100); });
+    } finally {
+      observer.disconnect();
+      globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    }
+
+    expect(container.textContent).toBe('SUNSET');
+    expect(seen).not.toContain('No forecast');
   });
 });

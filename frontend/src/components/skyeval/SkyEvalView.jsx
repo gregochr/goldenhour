@@ -98,13 +98,13 @@ export default function SkyEvalView() {
   }, []);
 
   useEffect(() => {
-    (async () => { await load(); })();
+    void (async () => { await load(); })();
   }, [load]);
 
   // The selectable models come from the backend, so a new model appears without a frontend edit. A failure is
   // not shown: the panel falls back to the models the overview names.
   useEffect(() => {
-    (async () => {
+    void (async () => {
       try {
         const data = await getAvailableModels();
         setAvailableModels((data?.available ?? []).map((m) => m.name));
