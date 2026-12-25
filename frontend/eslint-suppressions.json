@@ -1098,11 +1098,6 @@
       "count": 1
     }
   },
-  "src/utils/skyCondition.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/utils/travelDays.js": {
     "complexity": {
       "count": 1
