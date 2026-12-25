@@ -24,10 +24,10 @@ import { useAuroraStatus } from './useAuroraStatus.js';
  * @param {?string} options.role the signed-in reader's role (the aurora offer is never Lite's)
  * @param {boolean} options.streamsReady whether the page has painted and gone idle, so the map chunk can be fetched
  * @returns {{
- *   selectDate: function, setServedDates: function, visibleLocations: Array<object>, allDates: string[],
+ *   selectDate: function, dateChoice: number, setServedDates: function, visibleLocations: Array<object>, allDates: string[],
  *   hasForecastData: boolean, autoSelection: ?{date: string, eventType: string}, todayStr: string,
  *   tomorrowStr: string, auroraNightStr: ?string, auroraTabOn: boolean, mapOffered: boolean, effectiveDate: ?string
- * }} the one writer of the selection, the setter the served-dates reporter calls, the enabled locations by name, the
+ * }} the one writer of the selection, how many times it has been called, the setter the served-dates reporter calls, the enabled locations by name, the
  *   dates that get a window, whether the forecast returned anything for a visible location, the next solar event, the
  *   UK today and tomorrow, the aurora night and whether a real alert offers the map, whether the map is offered at all,
  *   and the date the pane is handed

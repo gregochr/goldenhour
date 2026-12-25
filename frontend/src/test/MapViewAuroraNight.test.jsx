@@ -31,6 +31,8 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, act, waitFor, fireEvent, within } from '@testing-library/react';
 import { getAuroraForecastAvailableDates, getAuroraForecastResults } from '../api/auroraApi.js';
+import { useMapDateDomain } from '../hooks/useMapDateDomain.js';
+import { buildMapPane } from '../components/app/appPanes.jsx';
 
 // ── Leaflet / react-leaflet stubs ────────────────────────────────────────────
 
@@ -865,5 +867,65 @@ describe('MapView aurora auto-jump — the list of stored nights answering late'
     await renderMap({ autoEventType: 'AURORA', onSelectDate });
     await act(async () => { answer([THE_NIGHT]); });
     expect(onSelectDate).toHaveBeenCalledWith(THE_NIGHT, { isNight: true });
+  });
+});
+
+describe('the count of date choices, from App’s date domain through the map pane to the map', () => {
+  const day = (n) => `2026-08-${14 + n}`;
+  const FAR = day(6);
+  const ROSTER = [{
+    ...makeLocations([0, 1, 2, 3, 4, 5].map(day))[0], enabled: true,
+  }];
+  const domainRef = { current: null };
+  function App() {
+    const dateDomain = useMapDateDomain({ locations: ROSTER, rewind: null, role: 'ADMIN', streamsReady: false });
+    domainRef.current = dateDomain;
+    return buildMapPane({
+      dateDomain, handoffs: {}, forecasts: {}, reader: {}, briefingScores: new Map(), seasonalFeatures: [],
+      onOpenSettings: () => {},
+    });
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    mockUseAuth.mockReturnValue({ role: 'ADMIN' });
+    auroraStatusRef.current = null;
+    availableDatesRef.current = [FAR];
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${day(0)}T12:00:00Z`));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    localStorage.clear();
+  });
+
+  const pick = async (id) => {
+    await act(async () => { fireEvent.click(screen.getByTestId('wf-win-pill')); });
+    const row = screen.getAllByTestId('wf-win-row').find((r) => r.getAttribute('data-ev-id').includes(id));
+    await act(async () => { fireEvent.click(row); });
+  };
+  const keptShown = () => screen.queryByRole('button', { name: /Thu 20 night/ });
+
+  it('keeps a kept night through the clock moving the date, and drops it at each later choice', async () => {
+    let view;
+    await act(async () => { view = render(<App />); });
+    await screen.findByTestId('wf-win-pill');
+    // A pick the map forwards to App, so its echo comes back first.
+    await pick(`${day(1)}:SUNRISE`);
+    expect(domainRef.current.effectiveDate).toBe(day(1));
+    await pick(FAR);
+    expect(keptShown()).toBeInTheDocument();
+
+    vi.setSystemTime(new Date(`${day(2)}T00:05:00Z`));
+    await act(async () => { view.rerender(<App />); });
+    expect(domainRef.current.effectiveDate).not.toBe(day(1));
+    expect(keptShown()).toBeInTheDocument();
+
+    for (const chosen of [day(3), day(4)]) {
+      await act(async () => { domainRef.current.selectDate(chosen); });
+      expect(keptShown()).not.toBeInTheDocument();
+      await pick(FAR);
+      expect(keptShown()).toBeInTheDocument();
+    }
   });
 });
