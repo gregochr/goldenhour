@@ -1,54 +1,45 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { deleteTravelDay } from '../api/travelDayApi.js';
+import useTravelWrites from './useTravelWrites.js';
+import { isWriteOut, setRemovalRefused, trackWrite } from '../utils/travelWrites.js';
 
 /**
- * Removing one travel range: one request however often it is pressed, its failure kept until the next press. The state
- * lives above the Remove row, so an editor covering the row drops neither the error nor the guard, and the guard itself
- * is the view's ({@code removals}), so it outlives the panel.
+ * Removing one travel range: one request however often it is pressed. The request and its refusal live in
+ * {@code utils/travelWrites.js}, so they outlive the panel and the view.
  *
- * <p>A panel that goes while its removal is out lets go of the saving flag at once. The answer then touches neither
- * that flag (another panel may hold it) nor this panel: a failure goes to {@code onFailedUnseen}.
+ * <p>A panel that goes while its removal is out lets go of the saving flag at once, and the answer then leaves that
+ * flag alone (another panel may hold it).
  *
  * @param {number} id the range's id
  * @param {object} args
- * @param {object} args.removals the view's removals (see {@link useRemovals})
+ * @param {boolean} args.held whether an earlier view's removal of this range is still to be read back
  * @param {() => void} args.onRemoved called after the range was removed (not awaited)
- * @param {(message: string) => void} [args.onFailedUnseen] told of a failure after this panel has gone
  * @param {(saving: boolean) => void} args.onSavingChange told when the remove starts and ends
  * @returns {{removing: boolean, removeError: string, remove: () => Promise<void>}} the state and the action
  */
-export default function useRemoveRange(id, {
-  removals, onRemoved, onFailedUnseen, onSavingChange,
-}) {
-  const [removeError, setRemoveError] = useState('');
-  const mountedRef = useRef(false);
+export default function useRemoveRange(id, { held, onRemoved, onSavingChange }) {
+  const { out, failed } = useTravelWrites();
   const holdsSavingRef = useRef(false);
+  const removing = held || out.some((write) => write.kind === 'remove' && write.id === id);
 
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-      if (holdsSavingRef.current) {
-        holdsSavingRef.current = false;
-        onSavingChange(false);
-      }
-    };
+  useEffect(() => () => {
+    if (holdsSavingRef.current) {
+      holdsSavingRef.current = false;
+      onSavingChange(false);
+    }
   }, [onSavingChange]);
 
   async function remove() {
-    if (!removals.begin(id)) return;
+    if (held || isWriteOut('remove', id)) return;
+    setRemovalRefused(id, false);
     holdsSavingRef.current = true;
     onSavingChange(true);
-    setRemoveError('');
     try {
-      await deleteTravelDay(id);
+      await trackWrite('remove', id, deleteTravelDay(id));
       void onRemoved();
     } catch {
-      const message = 'Failed to remove travel range';
-      if (mountedRef.current) setRemoveError(message);
-      else onFailedUnseen?.(message);
+      setRemovalRefused(id, true);
     } finally {
-      removals.end(id);
       if (holdsSavingRef.current) {
         holdsSavingRef.current = false;
         onSavingChange(false);
@@ -56,5 +47,5 @@ export default function useRemoveRange(id, {
     }
   }
 
-  return { removing: removals.busy.has(id), removeError, remove };
+  return { removing, removeError: failed.includes(id) ? 'Failed to remove travel range' : '', remove };
 }

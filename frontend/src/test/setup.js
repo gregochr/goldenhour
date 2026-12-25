@@ -1,4 +1,6 @@
 import { configure } from '@testing-library/react';
+import { beforeEach } from 'vitest';
+import { resetTravelWrites } from '../utils/travelWrites.js';
 // The suite's timezone, pinned so it is a property of the repository rather than of whoever ran it.
 //
 // Nothing pinned it before, so the machine's zone decided: dev machines here are Europe/London and
@@ -120,3 +122,6 @@ globalThis.fetch = function unmockedFetch(input) {
   });
   throw error;
 };
+
+// The travel-day writes that are out are held by their module, so one test's unanswered write would reach the next.
+beforeEach(() => resetTravelWrites());

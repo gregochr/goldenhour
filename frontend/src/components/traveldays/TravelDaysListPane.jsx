@@ -2,6 +2,7 @@ import PropTypes from 'prop-types';
 import DataGrid from '../data/DataGrid.jsx';
 import ErrorBanner from '../shared/ErrorBanner.jsx';
 import TravelDaysCalendar from './TravelDaysCalendar.jsx';
+import TravelNotices from './TravelNotices.jsx';
 import {
   groupRanges, isPastRange, lengthText, rangeText, whenText,
 } from '../../utils/travelDays.js';
@@ -186,13 +187,7 @@ export default function TravelDaysListPane({
 
       <ErrorBanner message={error} data-testid="travel-error" />
 
-      {notices.length > 0 && (
-        <div role="alert" className="flex flex-col gap-2">
-          {notices.map((notice) => (
-            <ErrorBanner key={notice} message={notice} data-testid="travel-notice" />
-          ))}
-        </div>
-      )}
+      <TravelNotices notices={notices} />
 
       {showFacts && (
         <TravelDaysCalendar ranges={ranges} now={now} selectedId={selectedId} {...calendar} />
@@ -223,6 +218,7 @@ TravelDaysListPane.propTypes = {
     onSelectRange: PropTypes.func.isRequired,
     onAddDraft: PropTypes.func.isRequired,
     draftSaving: PropTypes.bool,
+    addHeld: PropTypes.bool,
     draftError: PropTypes.string,
     focusRequest: PropTypes.shape({ iso: PropTypes.string, seq: PropTypes.number }),
   }).isRequired,
