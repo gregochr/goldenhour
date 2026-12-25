@@ -656,11 +656,6 @@
       "count": 2
     }
   },
-  "src/components/shared/CloseButton.jsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/components/shared/FavouriteToggle.jsx": {
     "complexity": {
       "count": 1
