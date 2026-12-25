@@ -7,6 +7,20 @@ import { SubRegionActionButton, SubRegionStatusLine } from './SubRegionActions.j
 import { useSubRegionStatus } from '../../context/SubRegionStatusContext.jsx';
 import { subRegionAction } from '../../utils/subRegionAction.js';
 
+const COASTAL_WORDS = {
+  label: SUBREGIONS_COAST_LABEL,
+  heading: SUBREGIONS_COAST_HEADING,
+  body: subregionsCoastBody,
+  testIdPrefix: 'coming-up-subregions-coast-upsell',
+};
+
+const DARK_SKY_WORDS = {
+  label: SUBREGIONS_DARKSKY_LABEL,
+  heading: SUBREGIONS_DARKSKY_HEADING,
+  body: subregionsDarkskyBody,
+  testIdPrefix: 'coming-up-subregions-darksky-upsell',
+};
+
 /**
  * Coming up's one sub-regions door for a Lite reader whose body the server shaped by their picks
  * (sub-regions-plan §11 S5b-2, item 12). A sibling AFTER the entry's card (the card may be a {@code <button>}),
@@ -23,7 +37,7 @@ import { subRegionAction } from '../../utils/subRegionAction.js';
 export default function ComingUpOutsideDoor({
   subject, count, zeroPicks, note = null,
 }) {
-  const coastal = subject === 'coastal';
+  const words = subject === 'coastal' ? COASTAL_WORDS : DARK_SKY_WORDS;
   const { state, openSubRegions } = useSubRegionStatus();
   const action = subRegionAction(state);
   const hasButton = Boolean(action?.label) && typeof openSubRegions === 'function';
@@ -45,10 +59,10 @@ export default function ComingUpOutsideDoor({
           {count > 0 && (
             <ProUpsellDoor
               className="wf-pro-upsell-door--inline"
-              label={coastal ? SUBREGIONS_COAST_LABEL : SUBREGIONS_DARKSKY_LABEL}
-              heading={coastal ? SUBREGIONS_COAST_HEADING : SUBREGIONS_DARKSKY_HEADING}
-              body={coastal ? subregionsCoastBody(count) : subregionsDarkskyBody(count)}
-              testIdPrefix={coastal ? 'coming-up-subregions-coast-upsell' : 'coming-up-subregions-darksky-upsell'}
+              label={words.label}
+              heading={words.heading}
+              body={words.body(count)}
+              testIdPrefix={words.testIdPrefix}
               guide={{ section: 'subRegions' }}
             />
           )}
