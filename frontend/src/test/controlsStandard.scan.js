@@ -287,68 +287,102 @@ function attributeName(attr) {
   return name.type === 'JSXNamespacedName' ? `${name.namespace.name}:${name.name.name}` : name.name;
 }
 
-function walk(node, ancestors, counts) {
-  if (!node || typeof node.type !== 'string') return;
-  const parent = ancestors[ancestors.length - 1];
-  const inButton = ancestors.some((a) => a.type === 'JSXElement' && elementName(a.openingElement) === 'button');
+/** The rules every string is read for, a whole literal and a template's cooked text alike. */
+function checkStringRules(text, counts) {
+  bump(counts, 'css-font-under-9', tinyTailwindSizes(text));
+  bump(counts, 'jsx-font-off-scale', offScaleTailwindSizes(text));
+  bump(counts, 'jsx-radius-off-token', arbitraryPxRadii(text));
+  bump(counts, 'jsx-radius-named-off-scale', namedOffScaleRadii(text));
+  forbiddenClasses(text, counts);
+  bump(counts, 'colour-literal', colourLiterals(text) + arbitraryColours(text));
+  bump(counts, 'tw-palette-colour', paletteUtilities(text));
+  bump(counts, 'data-theme-selector', (text.match(/\[data-theme\b/g) || []).length);
+  bump(counts, 'prefers-color-scheme', themeMediaHits(text));
+}
 
-  if (node.type === 'JSXText') {
-    checkText(node.value, counts, { inButton, wholeNode: true, sole: isSoleChild(ancestors) });
-  } else if (node.type === 'Literal' && typeof node.value === 'string') {
-    const inContainer = parent && parent.type === 'JSXExpressionContainer';
-    checkText(node.value, counts, {
-      inButton: inButton && inContainer, wholeNode: true, sole: inContainer && isSoleChild(ancestors),
-    });
-    bump(counts, 'css-font-under-9', tinyTailwindSizes(node.value));
-    bump(counts, 'jsx-font-off-scale', offScaleTailwindSizes(node.value));
-    bump(counts, 'jsx-radius-off-token', arbitraryPxRadii(node.value));
-    bump(counts, 'jsx-radius-named-off-scale', namedOffScaleRadii(node.value));
-    forbiddenClasses(node.value, counts);
-    bump(counts, 'colour-literal', colourLiterals(node.value) + arbitraryColours(node.value));
-    bump(counts, 'tw-palette-colour', paletteUtilities(node.value));
-    bump(counts, 'data-theme-selector', (node.value.match(/\[data-theme\b/g) || []).length);
-    bump(counts, 'prefers-color-scheme', themeMediaHits(node.value));
-  } else if (node.type === 'TemplateElement') {
-    const cooked = node.value.cooked ?? '';
-    checkText(cooked, counts, { inButton: false, wholeNode: false, sole: false });
-    bump(counts, 'css-font-under-9', tinyTailwindSizes(cooked));
-    bump(counts, 'jsx-font-off-scale', offScaleTailwindSizes(cooked));
-    bump(counts, 'jsx-radius-off-token', arbitraryPxRadii(cooked));
-    bump(counts, 'jsx-radius-named-off-scale', namedOffScaleRadii(cooked));
-    forbiddenClasses(cooked, counts);
-    bump(counts, 'colour-literal', colourLiterals(cooked) + arbitraryColours(cooked));
-    bump(counts, 'tw-palette-colour', paletteUtilities(cooked));
-    bump(counts, 'data-theme-selector', (cooked.match(/\[data-theme\b/g) || []).length);
-    bump(counts, 'prefers-color-scheme', themeMediaHits(cooked));
-  } else if (node.type === 'Property' && !node.computed) {
-    const key = node.key.type === 'Identifier' ? node.key.name : node.key.value;
-    if (INLINE_TYPE_KEYS[key]) {
-      for (const lit of literalsOf(node.value)) {
-        if (INLINE_TYPE_KEYS[key].test(String(lit.value))) bump(counts, INLINE_TYPE_RULES[key]);
-      }
+/** A colour-position value: every literal it can take is read for the colours `HEX_COLOUR` misses. */
+function checkColourValue(node, counts) {
+  for (const lit of literalsOf(node)) bump(counts, 'colour-literal', colourPositionLiterals(lit.value));
+}
+
+function visitJsxText(node, counts, { ancestors, inButton }) {
+  checkText(node.value, counts, { inButton, wholeNode: true, sole: isSoleChild(ancestors) });
+}
+
+function visitLiteral(node, counts, { ancestors, inButton }) {
+  if (typeof node.value !== 'string') return;
+  const parent = ancestors[ancestors.length - 1];
+  const inContainer = parent?.type === 'JSXExpressionContainer';
+  checkText(node.value, counts, {
+    inButton: inButton && inContainer, wholeNode: true, sole: inContainer && isSoleChild(ancestors),
+  });
+  checkStringRules(node.value, counts);
+}
+
+function visitTemplateElement(node, counts) {
+  const cooked = node.value.cooked ?? '';
+  checkText(cooked, counts, { inButton: false, wholeNode: false, sole: false });
+  checkStringRules(cooked, counts);
+}
+
+/** A style-object entry: the type rules, the colour position and the inline size scale, by key. */
+function visitProperty(node, counts) {
+  if (node.computed) return;
+  const key = node.key.type === 'Identifier' ? node.key.name : node.key.value;
+  if (INLINE_TYPE_KEYS[key]) {
+    for (const lit of literalsOf(node.value)) {
+      if (INLINE_TYPE_KEYS[key].test(String(lit.value))) bump(counts, INLINE_TYPE_RULES[key]);
     }
-    if (COLOUR_PROP_KEY.test(String(key))) {
-      for (const lit of literalsOf(node.value)) bump(counts, 'colour-literal', colourPositionLiterals(lit.value));
-    }
-    if (key === 'fontSize' || key === 'borderRadius') {
-      for (const lit of literalsOf(node.value)) {
-        if (inlineSizeIsOffScale(key, lit.value)) bump(counts, 'jsx-inline-size');
-      }
-    }
-  } else if (node.type === 'JSXAttribute' && COLOUR_ATTRIBUTE.test(attributeName(node))) {
-    const value = node.value && node.value.type === 'JSXExpressionContainer' ? node.value.expression : node.value;
-    for (const lit of literalsOf(value)) bump(counts, 'colour-literal', colourPositionLiterals(lit.value));
-  } else if (node.type === 'AssignmentExpression' && node.left.type === 'MemberExpression' && !node.left.computed
-    && COLOUR_MEMBER.test(node.left.property.name || '')) {
-    for (const lit of literalsOf(node.right)) bump(counts, 'colour-literal', colourPositionLiterals(lit.value));
-  } else if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && !node.callee.computed
-    && node.callee.property.name === 'addColorStop' && node.arguments[1]) {
-    for (const lit of literalsOf(node.arguments[1])) bump(counts, 'colour-literal', colourPositionLiterals(lit.value));
-  } else if (node.type === 'JSXOpeningElement' && elementName(node) === 'CloseButton') {
-    const label = node.attributes.find((a) => a.type === 'JSXAttribute' && a.name.name === 'label');
-    const text = label ? literalPrefix(label.value) : null;
-    if (text !== null && !LABEL_PREFIXES.some((p) => text.startsWith(p))) bump(counts, 'close-label');
   }
+  if (COLOUR_PROP_KEY.test(String(key))) checkColourValue(node.value, counts);
+  if (key === 'fontSize' || key === 'borderRadius') {
+    for (const lit of literalsOf(node.value)) {
+      if (inlineSizeIsOffScale(key, lit.value)) bump(counts, 'jsx-inline-size');
+    }
+  }
+}
+
+function visitJsxAttribute(node, counts) {
+  if (!COLOUR_ATTRIBUTE.test(attributeName(node))) return;
+  const value = node.value?.type === 'JSXExpressionContainer' ? node.value.expression : node.value;
+  checkColourValue(value, counts);
+}
+
+function visitAssignment(node, counts) {
+  const { left } = node;
+  if (left.type !== 'MemberExpression' || left.computed) return;
+  if (COLOUR_MEMBER.test(left.property.name || '')) checkColourValue(node.right, counts);
+}
+
+function visitCall(node, counts) {
+  const { callee } = node;
+  if (callee.type !== 'MemberExpression' || callee.computed) return;
+  if (callee.property.name === 'addColorStop' && node.arguments[1]) checkColourValue(node.arguments[1], counts);
+}
+
+function visitJsxOpening(node, counts) {
+  if (elementName(node) !== 'CloseButton') return;
+  const label = node.attributes.find((a) => a.type === 'JSXAttribute' && a.name.name === 'label');
+  const text = label ? literalPrefix(label.value) : null;
+  if (text !== null && !LABEL_PREFIXES.some((p) => text.startsWith(p))) bump(counts, 'close-label');
+}
+
+/** What is inspected, by node type; a node of any other type is only walked through. */
+const VISITORS = new Map([
+  ['JSXText', visitJsxText],
+  ['Literal', visitLiteral],
+  ['TemplateElement', visitTemplateElement],
+  ['Property', visitProperty],
+  ['JSXAttribute', visitJsxAttribute],
+  ['AssignmentExpression', visitAssignment],
+  ['CallExpression', visitCall],
+  ['JSXOpeningElement', visitJsxOpening],
+]);
+
+function walk(node, ancestors, counts) {
+  if (typeof node?.type !== 'string') return;
+  const inButton = ancestors.some((a) => a.type === 'JSXElement' && elementName(a.openingElement) === 'button');
+  VISITORS.get(node.type)?.(node, counts, { ancestors, inButton });
 
   const next = [...ancestors, node];
   for (const key of Object.keys(node)) {
@@ -591,6 +625,19 @@ function scanCssColours(text, counts, special = true) {
   for (const m of outside.matchAll(/@apply\s+([^;}]+)/g)) bump(counts, 'tw-palette-colour', paletteUtilities(m[1]));
 }
 
+/** The size rules, over every value `declaration` captures (`font-size`, or the `font` shorthand). */
+function checkFontSizes(text, declaration, counts) {
+  for (const m of text.matchAll(declaration)) {
+    const size = pxOf(m[1]);
+    if (size !== null && size < MIN_FONT_PX) bump(counts, 'css-font-under-9');
+    const bare = fontPxOutsideVar(m[1]);
+    if (bare !== null && isOffScalePx(bare)) bump(counts, 'css-font-off-scale');
+    bump(counts, 'css-font-off-scale', fontVarFallbackPx(m[1]).filter(isOffScalePx).length);
+    // 9px is on the scale only for the named fixed-fit sites; every site is listed and reasoned in the allowlist.
+    if (/(?<![\d.])9px/.test(m[1])) bump(counts, 'css-font-9');
+  }
+}
+
 /**
  * Counts CSS violations in one stylesheet: `font-size` (or `font:` shorthand) under 9px or off the type scale,
  * `border-radius` values off the token set, `@media (pointer: coarse)` blocks, and the Fell type rules
@@ -603,23 +650,8 @@ export function scanCss(css, file = 'index.css') {
   const text = stripCssComments(css);
   const special = /(?:^|[\\/])index\.css$/.test(file);
   const counts = {};
-  for (const m of text.matchAll(/(?<![-\w])font-size\s*:\s*([^;}]+)/g)) {
-    const size = pxOf(m[1]);
-    if (size !== null && size < MIN_FONT_PX) bump(counts, 'css-font-under-9');
-    const bare = fontPxOutsideVar(m[1]);
-    if (bare !== null && isOffScalePx(bare)) bump(counts, 'css-font-off-scale');
-    bump(counts, 'css-font-off-scale', fontVarFallbackPx(m[1]).filter(isOffScalePx).length);
-    // 9px is on the scale only for the named fixed-fit sites; every site is listed and reasoned in the allowlist.
-    if (/(?<![\d.])9px/.test(m[1])) bump(counts, 'css-font-9');
-  }
-  for (const m of text.matchAll(/(?<![-\w])font\s*:\s*([^;}]+)/g)) {
-    const size = pxOf(m[1]);
-    if (size !== null && size < MIN_FONT_PX) bump(counts, 'css-font-under-9');
-    const bare = fontPxOutsideVar(m[1]);
-    if (bare !== null && isOffScalePx(bare)) bump(counts, 'css-font-off-scale');
-    bump(counts, 'css-font-off-scale', fontVarFallbackPx(m[1]).filter(isOffScalePx).length);
-    if (/(?<![\d.])9px/.test(m[1])) bump(counts, 'css-font-9');
-  }
+  checkFontSizes(text, /(?<![-\w])font-size\s*:\s*([^;}]+)/g, counts);
+  checkFontSizes(text, /(?<![-\w])font\s*:\s*([^;}]+)/g, counts);
   for (const m of text.matchAll(/(?<![-\w])border-radius\s*:\s*([^;}]+)/g)) {
     const parts = m[1].replace(/!important/g, '').match(/var\([^)]*\)|calc\([^)]*\)|[^\s/]+/g) || [];
     if (parts.some((p) => !RADIUS_OK.test(p))) bump(counts, 'css-radius-off-token');
@@ -660,6 +692,25 @@ export function phaseRank(phase) {
 }
 
 /**
+ * What is wrong with one allowlist entry in itself: listed before (`seen` gathers the keys), without a reason, or
+ * belonging to a phase that should have fixed it.
+ */
+function entryProblems(entry, seen, now) {
+  const problems = [];
+  const key = `${entry.file}::${entry.rule}`;
+  if (seen.has(key)) problems.push(`${key}: listed twice in the allowlist.`);
+  seen.add(key);
+  if (typeof entry.reason !== 'string' || entry.reason.trim() === '') {
+    problems.push(`${key}: the allowlist entry has no reason.`);
+  }
+  const phase = /^([UF]\d+[a-z]?):/.exec(entry.reason || '');
+  if (phase && phaseRank(phase[1]) <= now) {
+    problems.push(`${key}: reason "${entry.reason}" belongs to phase ${phase[1]}, which should have fixed it by now.`);
+  }
+  return problems;
+}
+
+/**
  * Compares found counts with the allowlist and returns the problems (empty when the tree matches it exactly).
  *
  * @param {Object<string, Object<string, number>>} found file -> rule -> count
@@ -672,18 +723,7 @@ export function compareToAllowlist(found, allowlist, currentPhase) {
   const seen = new Set();
   const now = phaseRank(currentPhase);
   if (now === null) throw new Error(`CURRENT_PHASE "${currentPhase}" is not a phase label (U6, F2, F3a ...).`);
-  for (const entry of allowlist) {
-    const key = `${entry.file}::${entry.rule}`;
-    if (seen.has(key)) problems.push(`${key}: listed twice in the allowlist.`);
-    seen.add(key);
-    if (typeof entry.reason !== 'string' || entry.reason.trim() === '') {
-      problems.push(`${key}: the allowlist entry has no reason.`);
-    }
-    const phase = /^([UF]\d+[a-z]?):/.exec(entry.reason || '');
-    if (phase && phaseRank(phase[1]) <= now) {
-      problems.push(`${key}: reason "${entry.reason}" belongs to phase ${phase[1]}, which should have fixed it by now.`);
-    }
-  }
+  for (const entry of allowlist) problems.push(...entryProblems(entry, seen, now));
   const allowed = new Map(allowlist.map((e) => [`${e.file}::${e.rule}`, e.count]));
   const keys = new Set(allowed.keys());
   for (const [file, rules] of Object.entries(found)) {
