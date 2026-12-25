@@ -668,11 +668,6 @@
       "count": 1
     }
   },
-  "src/components/shared/ProUpsell.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/skyeval/FixturesTab.jsx": {
     "max-lines-per-function": {
       "count": 1
