@@ -267,6 +267,7 @@ describe('the auth screens use status tokens, not raw colours', () => {
       '../components/auth/PostcodePromptOverlay.jsx',
       '../components/auth/ProTag.jsx',
       '../components/auth/ResetPasswordPage.jsx',
+      '../components/auth/TurnstileCheck.jsx',
     ]);
   });
 });
