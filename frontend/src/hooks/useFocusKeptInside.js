@@ -16,11 +16,13 @@ function sameControl(root, was) {
 
 /**
  * Keeps keyboard focus in a place card when the card's own change drops it: React takes the control out (Close becoming
- * "Back to Ask", another place's write-up), or the card moves to another column. A focus dropped by anything else, or a
- * window that has no focus, is left as it is, and a card that closes leaves focus to whoever closed it.
- * Focus goes to the same control where there still is one, else to the fallback, and only ever from `<body>`: it is
- * never taken from anything that has it. The record ends when focus moves outside the card and at any press, so a
- * reader who has moved on is left alone.
+ * "Back to Ask", another place's write-up), or the card moves to another column. Focus goes to the same control where
+ * there still is one that can take it, else to the fallback, and only ever from `<body>`: it is never taken from
+ * anything that has it. A focus dropped by anything else, or a window that has no focus, is left as it is, and a card
+ * that closes leaves focus to whoever closed it.
+ *
+ * <p>The record ends when focus moves outside the card, and at any press but one on the control that has focus (such a
+ * press fires no new focus event).
  *
  * <p>It looks after the fact (a `MutationObserver`), so a component that hands focus on itself, in a layout effect,
  * has already done so.
@@ -34,7 +36,9 @@ export function useFocusKeptInside(fallbackRef) {
   const ref = useCallback((root) => {
     rootRef.current = root;
     let kept = null;
-    const forget = () => { kept = null; };
+    const press = ({ target }) => {
+      if (!kept?.node.contains(target)) kept = null;
+    };
     const note = ({ target }) => {
       kept = root.contains(target)
         ? { node: target, testId: target.getAttribute('data-testid'), column: columnOf(root) }
@@ -44,17 +48,20 @@ export function useFocusKeptInside(fallbackRef) {
       const now = document.activeElement;
       if (!kept || (now && now !== document.body) || !document.hasFocus()) return;
       if (!tookOut(changes, kept.node) && kept.column === columnOf(root)) return;
-      (sameControl(root, kept) ?? fallbackRef.current)?.focus({ preventScroll: true });
+      const again = sameControl(root, kept);
+      again?.focus({ preventScroll: true });
+      // A disabled control takes nothing: the fallback then.
+      if (!again || document.activeElement !== again) fallbackRef.current?.focus({ preventScroll: true });
     };
     const observer = new MutationObserver(rescue);
     observer.observe(root, { childList: true, subtree: true });
     document.addEventListener('focusin', note, true);
-    document.addEventListener('pointerdown', forget, true);
+    document.addEventListener('pointerdown', press, true);
     return () => {
       rootRef.current = null;
       observer.disconnect();
       document.removeEventListener('focusin', note, true);
-      document.removeEventListener('pointerdown', forget, true);
+      document.removeEventListener('pointerdown', press, true);
     };
   }, [fallbackRef]);
   return { ref, rootRef };

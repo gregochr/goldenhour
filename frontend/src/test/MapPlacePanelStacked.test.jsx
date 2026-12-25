@@ -748,6 +748,44 @@ describe('focus inside the panel when the control holding it goes', () => {
     hasFocus.mockRestore();
   });
 
+  it('is still kept after a second press on the control that already had it', async () => {
+    const { rerender } = await mount({});
+    const close = screen.getByTestId('map-callout-close');
+    close.focus();
+    // No new focus event follows a press on the focused control.
+    fireEvent.pointerDown(close.querySelector('svg'));
+
+    await stackUnder(rerender);
+
+    expect(screen.getByTestId('map-place-back')).toHaveFocus();
+  });
+
+  it('is left alone after a press on something in the panel that takes no focus', async () => {
+    const { rerender } = await mount({});
+    const close = screen.getByTestId('map-callout-close');
+    close.focus();
+    fireEvent.pointerDown(screen.getByTestId('map-callout-head'));
+    close.blur();
+
+    await stackUnder(rerender);
+
+    expect(document.body).toHaveFocus();
+  });
+
+  it('goes on to the close button when the same control can no longer take it', async () => {
+    const { rerender } = await mount({ ...starred, location: rated(LOCATION), stackNode: stageParts.slot });
+    const second = screen.getAllByTestId('outcome-rating-star')[1];
+    second.focus();
+    // A browser drops focus from a control as it is disabled.
+    second.blur();
+    second.disabled = true;
+
+    stageParts.stage.remove();
+    await act(async () => { rerender(panel({ ...starred, location: rated(LOCATION) })); });
+
+    expect(screen.getByTestId('map-callout-close')).toHaveFocus();
+  });
+
   it('is never taken from outside the panel', async () => {
     const { rerender } = await mount({});
     screen.getByTestId('map-callout-close').focus();
