@@ -303,7 +303,19 @@ describe('MapView (tab) — the Windows section (map-mobile-sheet-plan.md §3 M2
 });
 
 describe('MapView (tab, phone) — where focus goes after a window is chosen', () => {
-  it('stays on the peek sheet\'s row, not the window pill', async () => {
+  it('moves to the window pill when › steps onto the last window and disables', async () => {
+    mockIsMobile = true;
+    await renderMap();
+    const next = () => screen.getByTestId('wf-win-next');
+    // The map opens on the last window here: step back one, then forward onto it again.
+    await act(async () => { fireEvent.click(screen.getByTestId('wf-win-prev')); });
+    act(() => next().focus());
+    await act(async () => { fireEvent.click(next()); });
+    expect(next()).toBeDisabled();
+    expect(document.activeElement).toBe(screen.getByTestId('wf-win-pill'));
+  });
+
+  it('guard on selectEvRow: choosing a peek row leaves focus on the row', async () => {
     mockIsMobile = true;
     await renderMap();
     fireEvent.click(screen.getByTestId('wf-win-pill'));

@@ -233,13 +233,22 @@ export function useBetterFit({
  * re-derived.
  */
 export function useWindowActions({
-  events, activeIndex, onSelect, setOpen, open, rootRef, pillRef, betterRef, betterNext,
+  events, activeIndex, onSelect, setOpen, open, rootRef, menuRef, pillRef, betterRef, betterNext,
   loadable, loading, prevLoads, atStart, atEnd, onLoadOlderDay, registerStep,
 }) {
+  function toPill() {
+    pillRef.current?.focus({ preventScroll: true });
+  }
+
+  /** Closing the menu unmounts whatever in it holds focus, which drops focus to <body>: the pill takes it first. */
+  function closeMenu() {
+    if (menuRef.current?.contains(document.activeElement)) toPill();
+    setOpen(false);
+  }
+
   function selectRow(row) {
-    // The menu unmounts with a mouse-pressed row still focused, which drops focus to <body>: the pill takes it first.
-    // Only from inside this control, never from something else.
-    if (rootRef.current?.contains(document.activeElement)) pillRef.current?.focus({ preventScroll: true });
+    // Any press in the control, not only one that left focus in the menu. Never from outside it.
+    if (rootRef.current?.contains(document.activeElement)) toPill();
     setOpen(false);
     onSelect(row);
   }
@@ -285,13 +294,10 @@ export function useWindowActions({
     const next = stepTarget(activeIndex, delta, events.length);
     if (next == null) return;
     // Landing on an end disables that stepper; a focused button that turns disabled drops focus to <body>, where the
-    // arrow keys are never heard. The pill takes it first, and says the window landed on.
+    // arrow keys are never heard. The pill takes it first; its name catches up as the window changes.
     const ends = next === events.length - 1 ? 'wf-win-next' : next === 0 && !loadable && 'wf-win-prev';
-    const focused = document.activeElement;
-    if (ends && rootRef.current?.contains(focused) && focused.dataset.testid === ends) {
-      pillRef.current?.focus({ preventScroll: true });
-    }
-    setOpen(false);
+    if (ends && document.activeElement?.dataset.testid === ends) toPill();
+    closeMenu();
     onSelect(events[next]);
   }
 
@@ -303,6 +309,11 @@ export function useWindowActions({
   });
 
   function onKeyDown(e) {
+    // Enter held on a stepper, a menu row or the Load row moves focus to the pill; its repeats must not press the pill.
+    if (e.key === 'Enter' && e.repeat && e.target === pillRef.current) {
+      e.preventDefault();
+      return;
+    }
     // ⚠️ Stand down entirely while a dialog from OUTSIDE the map pane is over it — the same
     // predicate `MapView`'s pane handler and the drilldown's two panels read. Without it this
     // operates the map BEHIND an open sheet: `map-landing-plan.md`
@@ -328,7 +339,7 @@ export function useWindowActions({
       step(1);
     } else if (action === 'close') {
       e.preventDefault();
-      setOpen(false);
+      closeMenu();
     }
   }
 
