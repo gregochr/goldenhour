@@ -234,6 +234,8 @@ export function AskProvider({ children }) {
   const { thread } = conv;
 
   // ⚠️ Call order is effect order: the Ready timer's clean-up, the role clear, then the night fetch.
+  // `useAskAllowance` (above) stays first of all: one commit can trigger both an allowance re-read and a
+  // night fetch, and the two GETs go out in that order.
   const {
     send, openReady, clear, serverOff, blocked,
   } = useAskSend({

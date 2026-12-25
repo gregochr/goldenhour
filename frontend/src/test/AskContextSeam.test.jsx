@@ -20,14 +20,16 @@ import { AskProvider, READY_OPEN_MS } from '../context/AskContext.jsx';
 import AskConversation from '../components/ask/AskConversation.jsx';
 import AskInputRow from '../components/ask/AskInputRow.jsx';
 import {
-  cantResponse, deferred, ownResponse, readyResponse, SALTBURN, settings,
+  astroRow, cantResponse, deferred, nightPick, ownResponse, readyResponse, SALTBURN, settings,
 } from './askFixtures.js';
+import { getAstroConditions } from '../api/astroApi.js';
 
 vi.mock('../api/briefingApi.js', () => ({ getDailyBriefing: vi.fn() }));
 vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn() }));
 vi.mock('../api/briefingEvaluationApi.js', () => ({ getAllEvaluationScores: vi.fn() }));
 vi.mock('../api/settingsApi.js', () => ({ getReach: vi.fn(), getSettings: vi.fn() }));
 vi.mock('../api/regionApi.js', () => ({ fetchRegions: vi.fn(), fetchRegionDriveTimes: vi.fn() }));
+vi.mock('../api/astroApi.js', () => ({ getAstroConditions: vi.fn() }));
 vi.mock('../api/askApi.js', async (importOriginal) => ({
   ...(await importOriginal()),
   getReady: vi.fn(),
@@ -71,6 +73,12 @@ async function mountApp({ wrapper } = {}) {
   const view = render(app(), wrapper ? { wrapper } : undefined);
   await waitFor(() => expect(ctx.current?.availability).toBe('on'));
   return view;
+}
+
+/** Signs the reader in as another role, as an in-session role refresh would. */
+async function becomes(view, role) {
+  auth.role = role;
+  await act(async () => { view.rerender(app()); });
 }
 
 const field = () => screen.getByTestId('ask-input');
@@ -183,8 +191,7 @@ describe('what a stale reply still does', () => {
     const pending = holdRequests();
     const view = await mountApp();
     await start('first?');
-    auth.role = 'LITE_USER';
-    await act(async () => { view.rerender(app()); });
+    await becomes(view, 'LITE_USER');
     getAskSettings.mockReturnValue(new Promise(() => {}));
 
     await act(async () => { pending[0].resolve(ownResponse({ allowanceLeft: 0, allowanceLimit: 3 })); });
@@ -194,12 +201,27 @@ describe('what a stale reply still does', () => {
     expect(ctx.current.allowance.left).toBe(3);
   });
 
+  it('clears on losing PRO even for a reader who only became PRO after the provider mounted', async () => {
+    ask.mockResolvedValue(ownResponse());
+    auth.role = 'LITE_USER';
+    const view = render(app());
+    await waitFor(() => expect(ctx.current?.availability).toBe('locked'));
+    await becomes(view, 'PRO_USER');
+    await waitFor(() => expect(ctx.current.availability).toBe('on'));
+    await start('first?');
+    await flush();
+    expect(ctx.current.phase).toBe('answer');
+
+    await becomes(view, 'LITE_USER');
+
+    expect(ctx.current.phase).toBe('empty');
+  });
+
   it('after a sign-out (no role) a late answer does not land', async () => {
     const pending = holdRequests();
     const view = await mountApp();
     await start('first?');
-    auth.role = undefined;
-    await act(async () => { view.rerender(app()); });
+    await becomes(view, undefined);
     await act(async () => { pending[0].resolve(ownResponse()); });
 
     expect(ctx.current.phase).toBe('empty');
@@ -314,6 +336,25 @@ describe('clear() leaves no timer behind', () => {
   });
 });
 
+describe('the order of the reads one answer sets off', () => {
+  it('reads the allowance before the night the answer names', async () => {
+    const pending = holdRequests();
+    getAstroConditions.mockResolvedValue([astroRow()]);
+    await mountApp();
+    await start('Dark sky tonight?');
+    const reads = [];
+    getAskSettings.mockImplementation(async () => { reads.push('allowance'); return settings(); });
+    getAstroConditions.mockImplementation(async () => { reads.push('night'); return [astroRow()]; });
+
+    await act(async () => {
+      pending[0].resolve(ownResponse({ picks: [nightPick()], events: [], allowanceLeft: undefined }));
+    });
+    await flush();
+
+    expect(reads).toEqual(['allowance', 'night']);
+  });
+});
+
 describe('a Ready tap that must do nothing', () => {
   it('a LITE reader’s openReady changes nothing', async () => {
     auth.role = 'LITE_USER';
@@ -406,8 +447,7 @@ describe('retry only from the error state', () => {
     const view = await mountApp();
     await start('one?');
     const stale = ctx.current.retry;
-    auth.role = 'LITE_USER';
-    await act(async () => { view.rerender(app()); });
+    await becomes(view, 'LITE_USER');
 
     await act(async () => { await ctx.current.retry(); });
 
