@@ -51,19 +51,24 @@ jobs:
         working-directory: frontend
         run: |
           set -euo pipefail
-          # Balanced by line count (about 5k lines, ~1.9k mutants each). Globs are comma-separated, as
-          # Stryker's --mutate takes them; the Map files are split by the capital after "map".
+          # Balanced by line count. Patterns are comma-separated, as Stryker's --mutate takes them; a
+          # pattern starting "!" removes files that the earlier patterns of the SAME shard added (the
+          # order matters, to Stryker and to the check below). The Map files are split by the capital
+          # after "map". Every first letter has a home, so a new file needs no edit here: shard 4 takes
+          # the other m names, shard 7 the other s names, shard 10 the other w names and anything that
+          # does not start with a lower-case letter. frontend/src/test/strykerShards.test.js runs this
+          # script on every PR.
           matrix='{"include":[
             {"shard":"1","break":"96","mutate":"src/utils/[ab]*.js"},
-            {"shard":"2","break":"95","mutate":"src/utils/c*.js,src/utils/[dg]*.js"},
+            {"shard":"2","break":"95","mutate":"src/utils/c*.js,src/utils/[dgk]*.js"},
             {"shard":"3","break":"94","mutate":"src/utils/[fh]*.js"},
-            {"shard":"4","break":"97","mutate":"src/utils/l*.js,src/utils/[ij]*.js,src/utils/o*.js,src/utils/m[^a]*.js"},
+            {"shard":"4","break":"97","mutate":"src/utils/[eijlo]*.js,src/utils/m*.js,!src/utils/map[A-Z]*.js"},
             {"shard":"5","break":"95","mutate":"src/utils/map[A-O]*.js"},
             {"shard":"6","break":"96","mutate":"src/utils/map[P-Z]*.js,src/utils/[tuv]*.js"},
-            {"shard":"7","break":"96","mutate":"src/utils/[pq]*.js,src/utils/s[e-z]*.js"},
+            {"shard":"7","break":"96","mutate":"src/utils/[pq]*.js,src/utils/s*.js,!src/utils/sc*.js"},
             {"shard":"8","break":"97","mutate":"src/utils/r*.js,src/utils/wa*.js,src/utils/windowK*.js,src/utils/windowS*.js"},
             {"shard":"9","break":"96","mutate":"src/utils/sc*.js,src/utils/windowFirst[A-C]*.js"},
-            {"shard":"10","break":"96","mutate":"src/utils/windowFirst[M-Z]*.js,src/utils/we*.js"}
+            {"shard":"10","break":"96","mutate":"src/utils/[nxyz]*.js,src/utils/[^a-z]*.js,src/utils/w*.js,!src/utils/wa*.js,!src/utils/windowK*.js,!src/utils/windowS*.js,!src/utils/windowFirst[A-C]*.js"}
           ]}'
           if ! echo "$matrix" | jq -e '[.include[].break | test("^[0-9]+$")] | all' > /dev/null; then
             echo "::error::Every shard needs a numeric \"break\" (its mutation-score floor)."
@@ -74,9 +79,18 @@ jobs:
           covered=$(mktemp)
           while read -r line; do
             IFS=, read -ra patterns <<< "$line"
+            shard=$(mktemp)
             for pattern in "${patterns[@]}"; do
-              for f in $pattern; do echo "$f"; done   # unquoted on purpose: expand the glob
+              if [[ "$pattern" == '!'* ]]; then
+                excluded=$(mktemp)
+                for f in ${pattern#!}; do echo "$f"; done > "$excluded"   # unquoted on purpose: expand the glob
+                grep -vxF -f "$excluded" "$shard" > "$shard.kept" || true
+                mv "$shard.kept" "$shard"
+              else
+                for f in $pattern; do echo "$f"; done >> "$shard"         # unquoted on purpose: expand the glob
+              fi
             done
+            cat "$shard"
           done < <(echo "$matrix" | jq -r '.include[].mutate') | sort > "$covered"
           expected=$(mktemp)
           printf '%s\n' src/utils/*.js | sort > "$expected"
