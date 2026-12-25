@@ -207,3 +207,42 @@ describe('MapView window: the date moving under a night kept here', () => {
     expect(getAuroraForecastResults).toHaveBeenCalledWith(firstDate);
   });
 });
+
+// The parent answers `onSelectDate` in its own time, so these tests move `date` by hand.
+describe('MapView window: the parent\'s date arriving after a night was kept here', () => {
+  const forecastDates = [TODAY, TOMORROW, LATER];
+  const mountWithNightBeyond = async () => {
+    vi.mocked(getAuroraForecastAvailableDates).mockResolvedValue([BEYOND]);
+    await mount({ locations: [place(forecastDates)], forecastDates });
+  };
+
+  it.each([
+    ['a pick', () => pickRow(`solar:${TOMORROW}:SUNRISE`)],
+    ['an Ask choice', () => update({ askWindow: { date: TOMORROW, eventType: 'SUNRISE', nonce: 1 } })],
+  ])('keeps a night picked since when the date of %s arrives late', async (_name, first) => {
+    await mountWithNightBeyond();
+    await first();
+    await pickRow(`aur:${BEYOND}:AURORA`);
+    const night = pill().textContent;
+    await update({ date: TOMORROW });
+    expect(pill().textContent).toBe(night);
+  });
+
+  it('drops the night for a date from elsewhere, though an earlier pick was never answered', async () => {
+    await mountWithNightBeyond();
+    await pickRow(`solar:${TOMORROW}:SUNRISE`);
+    await pickRow(`aur:${BEYOND}:AURORA`);
+    vi.mocked(getAuroraForecastResults).mockClear();
+    await update({ date: LATER });
+    expect(getAuroraForecastResults).toHaveBeenCalledWith(LATER);
+  });
+});
+
+describe('MapView window: a solar window the parent would not accept', () => {
+  it('leaves the map on the date it was given', async () => {
+    await mount({ heat: heatWith([heatWindow(YESTERDAY, 'SUNRISE'), heatWindow(TODAY, 'SUNSET')]) });
+    await pickRow(`solar:${YESTERDAY}:SUNRISE`);
+    expect(pill()).toHaveTextContent('Sunrise');
+    expect(pill()).toHaveTextContent('Today');
+  });
+});

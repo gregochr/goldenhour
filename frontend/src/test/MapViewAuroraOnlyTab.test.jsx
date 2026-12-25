@@ -389,3 +389,35 @@ describe('the live night opens the map by itself only when nothing else should',
     expect(await pillText()).not.toContain('Aurora');
   });
 });
+
+describe('an alert ending in the render the forecast names an event', () => {
+  it('lands on the forecast\'s event', async () => {
+    const view = await mount();
+    await waitFor(() => expect(screen.getByTestId('wf-win-pill')).toHaveTextContent('Aurora'));
+    const spots = [{ name: LOC, lat: 55.0, lng: -1.7, rid: 'North East' }];
+    const solar = (targetType) => ({
+      key: `${THE_NIGHT}:${targetType}`, date: THE_NIGHT, targetType, label: targetType, time: '20:30',
+      bestRating: 4, conf: 1,
+    });
+    auroraStatusRef.current = { ...REAL, level: 'QUIET', active: false };
+    await act(async () => {
+      view.rerender(<MapView
+        locations={noSolar()}
+        date={THE_NIGHT}
+        autoEventType="SUNRISE"
+        heat={{
+          enabled: true,
+          hasHome: false,
+          spots,
+          areaSpots: spots,
+          pointsByKey: new Map(),
+          windows: [solar('SUNRISE'), solar('SUNSET')],
+          areaBounds: [[54.3, -3.4], [55.7, -1.3]],
+          catalogueBounds: [[54.3, -3.4], [56.4, -1.3]],
+        }}
+      />);
+    });
+    await settled();
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent('Sunrise');
+  });
+});
