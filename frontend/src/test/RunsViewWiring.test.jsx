@@ -9,6 +9,7 @@ import {
 import RunsView from '../components/runs/RunsView.jsx';
 import { cycleDetail, jobDetail, runsPage } from './runsFixtures.js';
 import { dayResponse, pastDayResponse } from './runsDayFixtures.js';
+import { costResponse } from './runsCostTimingFixtures.js';
 import {
   fetchRuns, fetchJobRun, fetchRunDay, fetchRunCost, fetchRunTiming,
 } from '../api/runsApi.js';
@@ -450,6 +451,61 @@ describe('Runs: the address and the view', () => {
     expect(screen.queryByTestId('runs-error')).toBeNull();
     fireEvent.click(screen.getByTestId('runs-view-tab-cost'));
     expect(screen.getByTestId('runs-error')).toHaveTextContent('head down');
+  });
+});
+
+describe('Runs: what the address and the header follow', () => {
+  const jobRow = () => screen.queryByTestId('runs-day-row-job-9001');
+
+  it('follows a link that differs only in the filter', async () => {
+    renderView();
+    await screen.findByTestId('runs-day-row-job-9001');
+    await go('#manage/runs?filter=cycles');
+    expect(jobRow()).toBeNull();
+  });
+
+  it('shows every run of a day opened from Cost, whatever chip was on', async () => {
+    window.location.hash = '#manage/runs?view=cost&filter=cycles';
+    fetchRunCost.mockResolvedValue(costResponse());
+    renderView();
+    fireEvent.click(await screen.findByTestId('runs-cost-day-2026-10-29'));
+    expect(await screen.findByTestId('runs-day-row-job-9001')).toBeInTheDocument();
+  });
+
+  it('asks Timing for the Afternoon refresh when the address names a list of types', async () => {
+    window.location.hash = '#manage/runs?view=timing&type=OVERNIGHT,EVENING';
+    renderView();
+    await waitFor(() => expect(fetchRunTiming).toHaveBeenCalledTimes(1));
+    expect(fetchRunTiming.mock.calls[0][0].type).toBe('AFTERNOON');
+  });
+
+  it.each([['job/9001/x'], ['job/9001x']])('opens nothing for %s', async (path) => {
+    window.location.hash = `#manage/runs/${path}`;
+    renderView();
+    await screen.findByTestId('runs-day-row-job-9001');
+    expect(screen.queryByTestId('runs-split-panel')).toBeNull();
+  });
+
+  it('says when Timing itself loaded, not Cost', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-02T10:00:00Z') });
+    window.location.hash = '#manage/runs?view=cost';
+    fetchRunCost.mockResolvedValue(null);
+    fetchRunTiming.mockResolvedValue(null);
+    renderView();
+    expect(await screen.findByTestId('runs-updated')).toHaveTextContent('10:00');
+    vi.setSystemTime(new Date('2026-11-02T11:00:00Z'));
+    fireEvent.click(screen.getByTestId('runs-view-tab-timing'));
+    await waitFor(() => expect(screen.getByTestId('runs-updated')).toHaveTextContent('11:00'));
+    vi.useRealTimers();
+  });
+
+  it('adds no history entry in leaving an unknown run', async () => {
+    window.location.hash = '#manage/runs/job/999999';
+    const entries = window.history.length;
+    fetchJobRun.mockRejectedValue({ response: { status: 404 } });
+    renderView();
+    await waitFor(() => expect(window.location.hash).toBe('#manage/runs'));
+    expect(window.history.length).toBe(entries);
   });
 });
 

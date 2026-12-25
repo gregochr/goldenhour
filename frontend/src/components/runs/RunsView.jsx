@@ -131,7 +131,7 @@ export default function RunsView({
       onDismiss={handleDismissRun}
     />
   ) : null;
-  // Not while the panel is still loading or failed (it shows no progress then, and a move would re-open the stream).
+  // Not while the panel is failed (it shows no progress then, and a move would re-open the stream).
   const progressInPanel = progressSitsInPanel({ isSplit, jobId, activeRunId, job });
 
   const panel = runsPanel({
