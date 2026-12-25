@@ -325,11 +325,6 @@
       "count": 1
     }
   },
-  "src/components/auth/ResetPasswordPage.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/data/DataGrid.jsx": {
     "max-lines-per-function": {
       "count": 1
