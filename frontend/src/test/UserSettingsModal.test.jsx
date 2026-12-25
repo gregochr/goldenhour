@@ -1079,6 +1079,92 @@ describe('UserSettingsModal — where focus goes when a step removes what the re
     });
   });
 
+  describe('a result that replaces the home line', () => {
+    const HOME = { ...PRO_SETTINGS };
+    const installFix = () => {
+      const getCurrentPosition = vi.fn((ok) => ok({ coords: { latitude: 54.97, longitude: -1.61 } }));
+      Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition } });
+    };
+    afterEach(() => { delete navigator.geolocation; });
+
+    /** The two ways a result arrives: each presses its control and leaves the request held. */
+    const ways = [
+      ['a typed lookup', () => {
+        const request = hold();
+        lookupPostcode.mockReturnValue(request.promise);
+        press(screen.getByRole('button', { name: 'Look up' }));
+        return request;
+      }],
+      ['"Use my location"', () => {
+        const request = hold();
+        reverseLookupPostcode.mockReset().mockReturnValue(request.promise);
+        press(screen.getByTestId('settings-use-location'));
+        return request;
+      }],
+    ];
+
+    const toRequestOut = async (ask) => {
+      installFix();
+      await openDialog(HOME);
+      await screen.findByTestId('settings-home-current');
+      return ask();
+    };
+
+    it.each(ways)('⚠️ %s lands a reader on that line on the new Save button', async (_way, ask) => {
+      const request = await toRequestOut(ask);
+      const home = screen.getByTestId('settings-home-current');
+      home.focus();
+      expect(home).toHaveFocus();
+
+      await land(() => request.resolve(LOOKUP));
+
+      expect(home.isConnected, 'precondition: the line went').toBe(false);
+      expect(screen.getByTestId('settings-save-home-btn')).toHaveFocus();
+    });
+
+    it.each(ways)('%s leaves a reader in the field where they are', async (_way, ask) => {
+      const request = await toRequestOut(ask);
+      const field = screen.getByTestId('settings-postcode-input');
+      field.focus();
+
+      await land(() => request.resolve(LOOKUP));
+
+      expect(screen.getByTestId('settings-save-home-btn')).toBeInTheDocument();
+      expect(field).toHaveFocus();
+    });
+
+    it.each(ways)('%s leaves a reader on another control where they are', async (_way, ask) => {
+      const request = await toRequestOut(ask);
+      const slider = screen.getByTestId('settings-radius-slider');
+      slider.focus();
+
+      await land(() => request.resolve(LOOKUP));
+
+      expect(slider).toHaveFocus();
+    });
+
+    it.each(ways)('%s does not take a reader from <body> to Save', async (_way, ask) => {
+      const request = await toRequestOut(ask);
+      document.activeElement.blur();
+
+      await land(() => request.resolve(LOOKUP));
+
+      expect(screen.getByTestId('settings-save-home-btn')).not.toHaveFocus();
+      expect(document.body).toHaveFocus();
+    });
+
+    it.each(ways)('%s that fails leaves the reader on the line', async (_way, ask) => {
+      const request = await toRequestOut(ask);
+      const home = screen.getByTestId('settings-home-current');
+      home.focus();
+
+      await land(() => request.reject(new Error('down')));
+
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+      expect(home).toHaveFocus();
+    });
+  });
+
   describe('looking a postcode up', () => {
     it('⚠️ keeps the Look up button live while the lookup is out, and a second press starts nothing', async () => {
       await openDialog({ ...PRO_SETTINGS, homePostcode: null, homePlaceName: null });

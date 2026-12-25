@@ -16,6 +16,7 @@ const draw = (homeOver = {}, props = {}) => {
     setPostcode: vi.fn(),
     postcodeRef: createRef(),
     homeLineRef: createRef(),
+    saveButtonRef: createRef(),
     lookupResult: null,
     lookupError: null,
     shownError: null,
@@ -95,6 +96,7 @@ describe('HomeLocationSection', () => {
 
   it('shows a lookup’s result with its Save, and the failure under that result only', () => {
     const home = draw({ lookupResult: FOUND, failedSave: FOUND });
+    expect(home.saveButtonRef.current).toBe(screen.getByRole('button', { name: 'Save' }));
     expect(screen.queryByTestId('settings-home-current')).not.toBeInTheDocument();
     expect(screen.getByTestId('settings-lookup-result')).toHaveTextContent('Morpeth55.1667, -1.6900');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));

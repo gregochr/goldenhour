@@ -13,7 +13,7 @@ export default function HomeLocationSection({
   settings, hasHome, isPro, home, children,
 }) {
   const {
-    postcode, setPostcode, postcodeRef, homeLineRef, lookupResult, lookupError, shownError, lookingUp,
+    postcode, setPostcode, postcodeRef, homeLineRef, saveButtonRef, lookupResult, lookupError, shownError, lookingUp,
     canLocate, locating, saving, failedSave, handleLookup, handleLocate, handleSave, handleKeyDown,
   } = home;
 
@@ -66,7 +66,9 @@ export default function HomeLocationSection({
             </button>
           </div>
         )}
-        {lookupResult && <HomeLookupResult result={lookupResult} saving={saving} onSave={handleSave} />}
+        {lookupResult && (
+          <HomeLookupResult result={lookupResult} saving={saving} onSave={handleSave} saveButtonRef={saveButtonRef} />
+        )}
         {lookupResult && failedSave === lookupResult && (
           <p className="text-sm text-danger mt-1" role="alert" data-testid="settings-save-home-error">
             Couldn&apos;t save. Try again.
@@ -93,6 +95,7 @@ HomeLocationSection.propTypes = {
     setPostcode: PropTypes.func.isRequired,
     postcodeRef: PropTypes.object.isRequired,
     homeLineRef: PropTypes.object.isRequired,
+    saveButtonRef: PropTypes.object.isRequired,
     lookupResult: lookupShape,
     lookupError: PropTypes.string,
     shownError: PropTypes.string,

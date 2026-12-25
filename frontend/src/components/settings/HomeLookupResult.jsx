@@ -3,7 +3,9 @@ import { BUSY_BUTTON } from '../../utils/busyButton.js';
 import { lookupShape } from './lookupPropTypes.js';
 
 /** What a lookup found, with the button that saves it as home. */
-export default function HomeLookupResult({ result, saving, onSave }) {
+export default function HomeLookupResult({
+  result, saving, onSave, saveButtonRef,
+}) {
   return (
     <div className="mt-2 flex items-center gap-3" data-testid="settings-lookup-result">
       <div>
@@ -16,6 +18,7 @@ export default function HomeLookupResult({ result, saving, onSave }) {
         </p>
       </div>
       <button
+        ref={saveButtonRef}
         className={`btn-primary text-sm ml-auto ${BUSY_BUTTON}`}
         onClick={onSave}
         aria-disabled={saving || undefined}
@@ -31,4 +34,5 @@ HomeLookupResult.propTypes = {
   result: lookupShape.isRequired,
   saving: PropTypes.bool.isRequired,
   onSave: PropTypes.func.isRequired,
+  saveButtonRef: PropTypes.object.isRequired,
 };
