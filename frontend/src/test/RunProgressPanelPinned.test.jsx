@@ -222,6 +222,17 @@ describe('RunProgressPanel completion, expiry, error and unmount', () => {
     expect(freshClear).toHaveBeenCalledTimes(1);
   });
 
+  it('has the callbacks in place before it opens the stream, so an answer at once still reaches them', () => {
+    const onComplete = vi.fn();
+    subscribeToRunProgress.mockImplementation((...args) => {
+      const close = feed.subscribe(...args);
+      feed.feeds[7].onComplete(completeEvent(7, TWO_FAILURES));
+      return close;
+    });
+    render(<RunProgressPanel jobRunId={7} onComplete={onComplete} />);
+    expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+
   it('completes with no callbacks at all', () => {
     render(<RunProgressPanel jobRunId={7} />);
     send('onComplete', completeEvent(7, NO_FAILURES));
