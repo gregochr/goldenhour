@@ -34,10 +34,10 @@ function doorWindowWriter({
   mapTodayStr, locations, onSelectDate,
 }) {
   /**
-   * A door's window (see the effect above): a NIGHT door (`door.night`) does not set its event here: its row may
+   * A door's window: a NIGHT door (`door.night`) does not set its event here: its row may
    * not exist yet (the astro/aurora rows come from fetches still in flight on a freshly mounted Map), and setting
-   * `AURORA` first would point the map at a night with no row. The night-follow effect below applies it once the row
-   * exists, exactly as the `askWindow` effect does. Every solar door - and any door that names an event - is applied.
+   * `AURORA` first would point the map at a night with no row. `useNightDoor` applies it once the row
+   * exists, exactly as `followAskChoice` does for a night. Every solar door - and any door that names an event - is applied.
    *
    * <p>⚠️ THE RULE: a door locks the window it NAMES; a door that names none hands the choice back to
    * auto-selection for its date. A solar door that names an event (the structured door the contract was built for)
@@ -153,7 +153,7 @@ function doorPlaceWriter({
   /**
    * The door's own place: resolved off the FULL roster (a location the carried floor would filter out of the
    * visible pool still gets its callout, because this is a direct state write, not a filtered lookup). A REGION door
-   * frames the region (`jumpToRegion` above, which also switches an away region's scope) AND selects its spot, so the
+   * frames the region (`applyDoorScope`'s `jumpToRegion`, which also switches an away region's scope) AND selects its spot, so the
    * camera is the region's fit, not a fly to the one place: the two would race, and the callout needs the spot in the
    * frame either way. A WINDOW door (`frame: 'home-and-place'`, set only by the Glance card, lane and Your places
    * chip) frames the reader's home and its best place together, so the map is not left zoomed in on one spot away
@@ -214,14 +214,13 @@ export function usePlanDoor(args) {
 
   /**
    * A door landing (D2, `plan-to-map-doors-plan.md` §3 D2 task 2) — ONE nonce-keyed effect applying
-   * the WHOLE payload, not four more fields folded onto the handoff effects above. Those effects'
-   * own doc comments record the staleness defects of applying fields independently (plan §2), so a
-   * door's payload is applied as one atomic write instead.
+   * the WHOLE payload, not field by field: applying fields independently went stale (plan §2), so a
+   * door's payload is applied as one atomic write.
    *
    * <ul>
    *   <li><b>Event</b> — {@code setEventType} and {@code setLocalNightDate(null)}, with
-   *       {@code setUserHasOverriddenEvent(TRUE)} — deliberately. The auto-event effect a few
-   *       screens up re-applies {@code autoEventType} whenever the flag is false and EITHER of its
+   *       {@code setUserHasOverriddenEvent(TRUE)} — deliberately. The auto-event effect
+   *       ({@code useMapWindowResets}) re-applies {@code autoEventType} whenever the flag is false and EITHER of its
    *       two deps changes. (The retired overlay hatch's per-field effect set it false because
    *       that handoff only inherited the card's own event, which auto-follow was still free to
    *       override later.) A door is the opposite: the reader NAMED this window, so it must read
@@ -253,22 +252,22 @@ export function usePlanDoor(args) {
    *       filters), {@code filterAction} and {@code darkSky}, all absent unless the door asked. The
    *       reader's own subject/dark-sky filters are snapshotted first and restored, with anything
    *       they added since, by the next door and by {@code clear}. A lens lives exactly as long as
-   *       its plan door: any handoff that is not a {@code source: 'plan'} one ends it (the effect
-   *       after this one).</li>
+   *       its plan door: any handoff that is not a {@code source: 'plan'} one ends it (the
+   *       lens-lifetime effect in {@code MapView}).</li>
    *   <li><b>Location</b> — resolved off the FULL roster: a location the carried floor would filter
    *       out of the visible pool still gets its callout, because this is a direct state write, not
    *       a filtered lookup.</li>
    * </ul>
    *
    * <p>The date needs no write here — {@code selectedDate} arrived through {@code App} before this
-   * component ever saw the door, and {@code findEvIndex} derives the active row from it below.
+   * component ever saw the door, and {@code findEvIndex} derives the active row from it in {@code MapView}.
    *
-   * <p>{@code jumpToRegion}/{@code resetToMyArea} come from {@code useMapScope}, called above. They are
+   * <p>{@code jumpToRegion}/{@code resetToMyArea} come from {@code useMapScope}. They are
    * plain functions, not {@code useCallback}s, so the effect reads the ones its own render made.
    */
   useEffect(() => {
     if (!planHandoff) return;
-    (async () => {
+    void (async () => {
       applyDoorWindow(planHandoff);
       // A night door marks the window as the reader's own only once its row is actually followed
       // (`followWindowRow`): marking it here, before the row exists, would suppress the
@@ -280,8 +279,8 @@ export function usePlanDoor(args) {
       // their reach tier, snap scope back to My area and refit the camera, all from a press that
       // asked only to change the window.
       //
-      // ⚠️ It rides THIS effect rather than the hatch's per-field ones, and the three lines above
-      // are why: only here is the handed-over event marked as an EXPLICIT selection. The hatch's
+      // ⚠️ It rides THIS effect rather than the retired overlay hatch's per-field ones: only here is the
+      // handed-over event marked as an EXPLICIT selection (`applyDoorWindow`). The hatch's
       // event arm sets `userHasOverriddenEvent` FALSE, which re-runs the auto-selection effect and
       // replaces the named window with `autoEventType` a tick later — the first cut of this route
       // did exactly that, and `Show on map → Monday sunrise` landed on tonight's sunset (Codex
@@ -294,7 +293,6 @@ export function usePlanDoor(args) {
       applyDoorPlace(door);
     })();
     // locations/jumpToRegion/resetToMyArea intentionally omitted — the nonce IS the trigger
-    // (see the location/region handoffs above for the identical reasoning).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planHandoff?.nonce]);
 }
@@ -316,7 +314,7 @@ export function useNightDoor({ planHandoff, mapEvents, followWindowRow, appliedP
 
   /**
    * A door that names a NIGHT (`planHandoff.night`, overlay convergence C1): select its row, the way
-   * the `askWindow` effect does. ⚠️ Not spent until the row exists - the astro and aurora rows come
+   * `followAskChoice` does. ⚠️ Not spent until the row exists - the astro and aurora rows come
    * from fetches of their own, so on a Map that has only just mounted (a door is exactly that) the
    * row is not there when the handoff fires; marking the nonce applied first consumed the door with
    * nothing to apply it to. Re-runs on `planNightRowFound`, the moment the row appears. A night the
@@ -330,7 +328,7 @@ export function useNightDoor({ planHandoff, mapEvents, followWindowRow, appliedP
     if (!planHandoff?.night) return;
     if (appliedPlanNightNonceRef.current === planHandoff.nonce || !planNightRowFound) return;
     appliedPlanNightNonceRef.current = planHandoff.nonce;
-    (async () => {
+    void (async () => {
       followWindowRow(mapEvents[findEvIndex(mapEvents, planNightType, planHandoff.night.date)]);
     })();
     // The nonce IS the trigger and the row's arrival the other; the rest are read when it fires.

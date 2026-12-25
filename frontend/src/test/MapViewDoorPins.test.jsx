@@ -3,8 +3,8 @@
  * own filters, what the door's note goes on saying, and the window a place door with none of its own leaves the map on.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { peekRestingHeight } from '../utils/askPeek.js';
 import { act, fireEvent, screen } from '@testing-library/react';
+import { peekRestingHeight } from '../utils/askPeek.js';
 import { mapViewState } from './mapViewMocks.jsx';
 import { installGlanceHooks } from './mapViewGlanceHarness.jsx';
 import { heatProp, locations, TODAY } from './mapViewGlanceFixtures.js';
@@ -261,5 +261,42 @@ describe('a door arriving on top of something else', () => {
     await openFilters();
 
     expect(note()).toBe('Showing 1 spot');
+  });
+});
+
+describe('what a door lands, held after it has landed', () => {
+  const card = () => screen.getByTestId('probe-callout-name').textContent;
+
+  it('leaves the place picked in Find standing when the roster is refreshed', async () => {
+    const view = await renderMap({ planHandoff: door({ locationName: 'Kelso' }) });
+    const tynemouth = locations().find((l) => l.name === 'Tynemouth');
+    const findPick = { kind: 'location', id: tynemouth.id, name: 'Tynemouth', nonce: 1 };
+    await view.again({ planHandoff: door({ locationName: 'Kelso' }), findPick });
+    expect(card()).toBe('Tynemouth');
+
+    await view.again({ planHandoff: door({ locationName: 'Kelso' }), findPick, locations: locations() });
+
+    expect(card()).toBe('Tynemouth');
+  });
+
+  it('opens the place a night door names', async () => {
+    const view = await renderMap({ planHandoff: null });
+
+    await view.again({
+      planHandoff: door({ eventType: null, night: { kind: 'astro', date: TODAY }, locationName: 'Kelso' }),
+    });
+
+    expect(card()).toBe('Kelso');
+  });
+
+  it('leaves the window free to follow the forecast after a door that names no window', async () => {
+    const view = await renderMap({ planHandoff: door({ eventType: 'SUNRISE' }) });
+    // Coming up's coastal and dark-sky doors carry a date and no window.
+    await view.again({ planHandoff: door({ nonce: 2, eventType: null }) });
+    expect(windowName()).toMatch(/sunset/i);
+
+    await view.again({ planHandoff: door({ nonce: 2, eventType: null }), autoEventType: 'SUNRISE' });
+
+    expect(windowName()).toMatch(/sunrise/i);
   });
 });
