@@ -243,7 +243,8 @@ public class BriefingSlotBuilder {
 
         verdict = applyHorizonDemotions(verdict, s, horizon);
 
-        // Coastal tide demotion: if coastal, tide data is present, but tide is not aligned
+        // Coastal tide demotion: if coastal, tide data is present, but the water is not good
+        // (not aligned, and not a top-quarter level at the light)
         // → override to STANDDOWN regardless of weather. If tide data is absent (tideState == null),
         // leave the weather-only verdict intact so missing data does not penalise the location.
         //
@@ -256,7 +257,7 @@ public class BriefingSlotBuilder {
         // .rollUpVerdict) still counts it as non-viable, which is honest: a 3★ combined rating on
         // a wrong-water beach should not carry a region to GO the way a 4★ sky-only slot would.
         boolean tidesNotAligned = locationService.isCoastal(loc) && tideResult.tideState() != null
-                && !tideResult.tideAligned() && verdict != Verdict.STANDDOWN;
+                && !tideResult.tideGood() && verdict != Verdict.STANDDOWN;
         return new SkyJudgement(tidesNotAligned ? Verdict.STANDDOWN : verdict,
                 buildingDetected, tidesNotAligned);
     }

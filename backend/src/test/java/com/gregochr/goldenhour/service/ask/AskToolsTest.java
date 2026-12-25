@@ -184,6 +184,20 @@ class AskToolsTest {
     }
 
     @Test
+    @DisplayName("good water sorts before poor, and timed good water before good-by-level, at equal rating")
+    void rankSpots_goodThenTimedBreaksATie() {
+        BriefingRegion region = AskFixtures.region("Coast", true,
+                AskFixtures.coastal(1L, "Aaa Poor", 4, "HIGH", false),
+                AskFixtures.coastalGoodByLevel(2L, "Bbb Level", 4),
+                AskFixtures.coastal(3L, "Zzz Timed", 4, "HIGH", true));
+
+        List<SpotInfo> found = spots(tools(snapshotOfRegions(region)).rankSpots(rank(5)));
+
+        assertThat(found).extracting(SpotInfo::name).containsExactly("Zzz Timed", "Bbb Level", "Aaa Poor");
+        assertThat(found).extracting(SpotInfo::tideAligned).containsExactly(true, true, false);
+    }
+
+    @Test
     @DisplayName("an inland spot has neither a tide state nor a tide preference field")
     void rankSpots_inlandSpotHasNoTideFields() {
         BriefingRegion region = AskFixtures.region("Coast", true, AskFixtures.slot(1L, "Inland", 4));

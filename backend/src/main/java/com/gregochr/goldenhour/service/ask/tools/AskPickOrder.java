@@ -21,9 +21,9 @@ public final class AskPickOrder {
 
     /**
      * The order {@code rank_spots} returns spots in, shared with the stub's ranking of a thread's picks: rating,
-     * the forecast's own pick, tide preference met, then (find-and-favourites-plan D4) the asker's favourites,
-     * then name. A favourite only ever breaks a tie: the three keys above it decide first, so a favourite never
-     * beats a higher rating, a pick or a better tide fit.
+     * the forecast's own pick, good water, a tide timed to the event, then (find-and-favourites-plan D4) the
+     * asker's favourites, then name. A favourite only ever breaks a tie: the keys above it decide first, so a
+     * favourite never beats a higher rating, a pick or a better tide fit.
      *
      * @param user the asker; one with no favourites gets the favourite-blind order
      * @return the comparator
@@ -31,6 +31,7 @@ public final class AskPickOrder {
     public static Comparator<AskSnapshot.Candidate> rank(AskUserContext user) {
         return Comparator.<AskSnapshot.Candidate>comparingInt(c -> -c.slot().rating())
                 .thenComparingInt(AskPickOrder::pickOrder)
+                .thenComparingInt(c -> c.slot().tideGood() ? 0 : 1)
                 .thenComparingInt(c -> c.slot().tideAligned() ? 0 : 1)
                 .thenComparingInt(c -> user.isFavourite(c.slot().locationId()) ? 0 : 1)
                 .thenComparing(c -> c.slot().name(),

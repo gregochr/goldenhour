@@ -827,7 +827,13 @@ public record BriefingSlot(
      * @param tideMatch                 how close the light is to the water the location wants, 0 to
      *                                  100, on a cosine over minutes (timing only, never height,
      *                                  level, size or lunar); present whether or not {@link
-     *                                  #tideAligned}; null when unknown, inland or for a LITE reader
+     *                                  #tideAligned}; with a water-level rank it follows the level
+     *                                  (75 or more means good water); null when unknown, inland or for
+     *                                  a LITE reader
+     * @param tideGood                  true when the water is good for this location: {@link
+     *                                  #tideAligned}, or a level at the light in the top quarter of the
+     *                                  past year's. Null when unknown (a briefing cached before the field),
+     *                                  inland or for a LITE reader; readers then use {@link #tideAligned}
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record TideInfo(
@@ -850,7 +856,58 @@ public record BriefingSlot(
             @JsonInclude(JsonInclude.Include.NON_NULL) String tideShortfall,
             @JsonInclude(JsonInclude.Include.NON_NULL) String tideFitPhrase,
             @JsonInclude(JsonInclude.Include.NON_NULL) Double tideAlignmentQuality,
-            @JsonInclude(JsonInclude.Include.NON_NULL) Integer tideMatch) {
+            @JsonInclude(JsonInclude.Include.NON_NULL) Integer tideMatch,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Boolean tideGood) {
+
+        /**
+         * Whether the water is good here, falling back to {@link #tideAligned} on a block with no
+         * {@link #tideGood}.
+         *
+         * @return the answer, or null when neither is known
+         */
+        public Boolean goodOrAligned() {
+            return tideGood != null ? tideGood : tideAligned;
+        }
+
+        /**
+         * Legacy 20-field constructor, retained so the call sites that predate {@code tideGood} keep
+         * compiling unchanged. Defaults it to null, "unknown".
+         *
+         * @param tideState                 HIGH, MID, LOW, or null for inland
+         * @param tideAligned               true if tide matches location preference, or null
+         * @param nearestHighTideTime       UTC time of nearest high tide, or null
+         * @param nearestHighTideHeight     height of nearest high tide in metres, or null
+         * @param heightAboveP95            true if the nearest high tide exceeds P95
+         * @param heightAboveSpringThreshold true if the nearest high tide exceeds 125% avg
+         * @param lunarTideType             astronomical tide classification, or null
+         * @param lunarPhase                human-readable moon phase name, or null
+         * @param moonAtPerigee             true if the moon is near perigee, or null
+         * @param nearestSolarOffsetMinutes signed minutes from the light to the nearest extreme
+         * @param nearestExtremeKind        {@code "HW"} or {@code "LW"}, or null
+         * @param tideOnTheLight            true when that extreme lands inside the tight window
+         * @param nearestSolarOffsetPhrase  the same fact already formatted, or null
+         * @param tideLevel                 the water level at the light, or null
+         * @param tideDirection             {@code "RISING"} or {@code "FALLING"}, or null
+         * @param tideHeight                the formatted height at the light, or null
+         * @param tideShortfall             the shortfall direction, or null
+         * @param tideFitPhrase             the fit sentence, or null
+         * @param tideAlignmentQuality      the alignment quality, or null
+         * @param tideMatch                 the tide match, or null
+         */
+        public TideInfo(String tideState, Boolean tideAligned, LocalDateTime nearestHighTideTime,
+                BigDecimal nearestHighTideHeight, boolean heightAboveP95,
+                boolean heightAboveSpringThreshold, LunarTideType lunarTideType,
+                String lunarPhase, Boolean moonAtPerigee, Integer nearestSolarOffsetMinutes,
+                String nearestExtremeKind, Boolean tideOnTheLight,
+                String nearestSolarOffsetPhrase, Double tideLevel, String tideDirection,
+                String tideHeight, String tideShortfall, String tideFitPhrase,
+                Double tideAlignmentQuality, Integer tideMatch) {
+            this(tideState, tideAligned, nearestHighTideTime, nearestHighTideHeight,
+                    heightAboveP95, heightAboveSpringThreshold, lunarTideType, lunarPhase,
+                    moonAtPerigee, nearestSolarOffsetMinutes, nearestExtremeKind, tideOnTheLight,
+                    nearestSolarOffsetPhrase, tideLevel, tideDirection, tideHeight, tideShortfall,
+                    tideFitPhrase, tideAlignmentQuality, tideMatch, null);
+        }
 
         /** Tide info for inland locations with no tide data. */
         public static final TideInfo NONE =
@@ -956,7 +1013,7 @@ public record BriefingSlot(
          * Returns a copy of this tide block as a LITE reader may see it, mirroring
          * {@link LocationTideFact#forLite()}: the per-location match ({@code tideAligned},
          * {@code tideAlignmentQuality}, {@code tideShortfall}, {@code tideFitPhrase},
-         * {@code tideMatch}) and every
+         * {@code tideMatch}, {@code tideGood}) and every
          * height ({@code tideHeight}, {@code tideLevel}, {@code nearestHighTideHeight}) are null.
          * The tide against the light is Pro too (tide-light-pro-plan.md): {@code
          * nearestSolarOffsetMinutes}, {@code nearestExtremeKind}, {@code tideOnTheLight} and {@code
@@ -969,7 +1026,7 @@ public record BriefingSlot(
         public TideInfo forLite() {
             return new TideInfo(tideState, null, nearestHighTideTime, null, heightAboveP95,
                     heightAboveSpringThreshold, lunarTideType, lunarPhase, moonAtPerigee,
-                    null, null, null, null, null, tideDirection, null, null, null, null, null);
+                    null, null, null, null, null, tideDirection, null, null, null, null, null, null);
         }
 
         /**

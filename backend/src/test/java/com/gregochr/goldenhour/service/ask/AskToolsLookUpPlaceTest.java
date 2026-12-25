@@ -1216,6 +1216,18 @@ class AskToolsLookUpPlaceTest {
     }
 
     @Test
+    @DisplayName("a row good by level only reads as suiting the tide and carries no separate nearestTide")
+    void goodByLevelRowCarriesNoNearestTide() {
+        BriefingRegion coast = AskFixtures.region("Coast", true,
+                AskFixtures.coastalGoodByLevel(1L, "Bamburgh", 4));
+
+        AskToolResult<LookUpPlaceResult> result = tools(snapshotOf(coast)).lookUpPlace(name("bamburgh"));
+
+        assertThat(only(ok(result)).tideAligned()).isTrue();
+        assertThat(only(ok(result)).nearestTide()).isNull();
+    }
+
+    @Test
     @DisplayName("a row with no tide state has no nearestTide")
     void inlandRowHasNoNearestTide() {
         BriefingRegion coast = AskFixtures.region("Coast", true, AskFixtures.slot(1L, "Bamburgh", 4));

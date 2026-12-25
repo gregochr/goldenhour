@@ -94,6 +94,14 @@ final class AskFixtures {
         return slotWith(id, name, rating, false, tide, null);
     }
 
+    /** A coastal slot whose water is good by its level only: not aligned. */
+    static BriefingSlot coastalGoodByLevel(Long id, String name, Integer rating) {
+        BriefingSlot.TideInfo tide = new BriefingSlot.TideInfo("MID", false, null, null,
+                false, false, null, null, null, null, null, null, "HW 05:56", null, null, null, null,
+                "mid tide, falling · HW 05:56", null, 80, true);
+        return slotWith(id, name, rating, false, tide, null);
+    }
+
     /** A coastal slot whose tide also serves the nearest high or low water phrase. */
     static BriefingSlot coastalNearest(Long id, String name, Integer rating, String tideState,
             boolean tideAligned, String fitPhrase, String nearestTide) {

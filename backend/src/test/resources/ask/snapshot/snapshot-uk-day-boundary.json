@@ -31,7 +31,8 @@
         "skyRating" : 4,
         "fierySky" : 62,
         "goldenHour" : 71,
-        "nearestTide" : "HW 06:42"
+        "nearestTide" : "HW 06:42",
+        "tideGood" : true
       }, {
         "locationId" : 2,
         "name" : "Alnmouth",
@@ -47,7 +48,8 @@
         "skyRating" : 5,
         "fierySky" : null,
         "goldenHour" : null,
-        "nearestTide" : null
+        "nearestTide" : null,
+        "tideGood" : false
       }, {
         "locationId" : 3,
         "name" : "Wood",
@@ -63,7 +65,8 @@
         "skyRating" : 4,
         "fierySky" : null,
         "goldenHour" : null,
-        "nearestTide" : null
+        "nearestTide" : null,
+        "tideGood" : false
       }, {
         "locationId" : 4,
         "name" : "Cragside",
@@ -79,7 +82,8 @@
         "skyRating" : null,
         "fierySky" : null,
         "goldenHour" : null,
-        "nearestTide" : null
+        "nearestTide" : null,
+        "tideGood" : false
       } ],
       "coverageReason" : null
     } ]
@@ -277,7 +281,8 @@
       "coastal" : true,
       "tideAligned" : true,
       "tideFitPhrase" : "high water",
-      "nearestTide" : null
+      "nearestTide" : null,
+      "tideGood" : true
     } ]
   }, {
     "id" : "2026-10-08_sunset",
@@ -292,7 +297,8 @@
       "coastal" : true,
       "tideAligned" : false,
       "tideFitPhrase" : "wants low",
-      "nearestTide" : "LW 17:00"
+      "nearestTide" : "LW 17:00",
+      "tideGood" : false
     } ]
   } ],
   "warnings" : {

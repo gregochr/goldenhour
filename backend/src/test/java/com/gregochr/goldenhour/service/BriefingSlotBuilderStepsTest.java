@@ -379,6 +379,42 @@ class BriefingSlotBuilderStepsTest {
             assertThat(slot.flags()).doesNotContain("Tide not aligned");
         }
 
+        private TideDerivation derived(boolean aligned, boolean widened, boolean good) {
+            return new TideDerivation(TideState.MID, null, null, null, null, aligned, widened, null, null,
+                    LunarTideType.REGULAR_TIDE, "NEW_MOON", null, false, false, null, null, null, null,
+                    good, good ? 10.0 : 60.0);
+        }
+
+        @Test
+        @DisplayName("GO weather with the tide good by level only stays GO, unflagged, and serves tideGood")
+        void goodByLevelStaysGo() {
+            BriefingSlot slot = build(Optional.of(derived(false, false, true)), dayOfHours());
+
+            assertThat(slot.verdict()).isEqualTo(Verdict.GO);
+            assertThat(slot.flags()).doesNotContain("Tide not aligned", "Tide aligned");
+            assertThat(slot.tide().tideGood()).isTrue();
+            assertThat(slot.tide().tideAligned()).isFalse();
+        }
+
+        @Test
+        @DisplayName("a near miss that is not good still stands down")
+        void nearMissStandsDown() {
+            BriefingSlot slot = build(Optional.of(derived(false, true, false)), dayOfHours());
+
+            assertThat(slot.verdict()).isEqualTo(Verdict.STANDDOWN);
+            assertThat(slot.flags()).contains("Tide not aligned");
+            assertThat(slot.tide().tideGood()).isFalse();
+        }
+
+        @Test
+        @DisplayName("a poor tide stands down")
+        void poorStandsDown() {
+            BriefingSlot slot = build(Optional.of(derived(false, false, false)), dayOfHours());
+
+            assertThat(slot.verdict()).isEqualTo(Verdict.STANDDOWN);
+            assertThat(slot.flags()).contains("Tide not aligned");
+        }
+
         @Test
         @DisplayName("no derivable tide leaves the weather verdict intact")
         void noTideKeepsWeatherVerdict() {

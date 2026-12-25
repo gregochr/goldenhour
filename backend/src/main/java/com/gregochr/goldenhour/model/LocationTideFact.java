@@ -35,7 +35,9 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * @param tideFitPhrase            the served fit sentence, or null
  * @param tideMatch                how close the light is to the water the location wants, 0 to 100
  *                                 (timing only), aligned or not; null when unknown and on the Lite
- *                                 wire
+ *                                 wire; with a water-level rank it follows the level
+ * @param tideGood                 whether the water is good here (aligned, or a top-quarter level); null
+ *                                 when unknown (an older payload) and on the Lite wire
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record LocationTideFact(
@@ -51,7 +53,45 @@ public record LocationTideFact(
         @JsonInclude(JsonInclude.Include.NON_NULL) String tideHeight,
         @JsonInclude(JsonInclude.Include.NON_NULL) String tideShortfall,
         @JsonInclude(JsonInclude.Include.NON_NULL) String tideFitPhrase,
-        @JsonInclude(JsonInclude.Include.NON_NULL) Integer tideMatch) {
+        @JsonInclude(JsonInclude.Include.NON_NULL) Integer tideMatch,
+        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean tideGood) {
+
+    /**
+     * Whether the water is good here, falling back to {@link #tideAligned} on a fact with no
+     * {@link #tideGood}.
+     *
+     * @return the answer, or null when neither is known
+     */
+    public Boolean goodOrAligned() {
+        return tideGood != null ? tideGood : tideAligned;
+    }
+
+    /**
+     * Legacy 13-field constructor, retained so the call sites that predate {@code tideGood} keep
+     * compiling unchanged. Defaults it to null, "unknown".
+     *
+     * @param locationId               the location's id, or null
+     * @param locationName             the location's name
+     * @param tideState                the served tide state
+     * @param tideAligned              whether the state is one the location wants, or null
+     * @param tideAlignmentQuality     the alignment quality, or null
+     * @param tideOnTheLight           whether an extreme lands on the light, or null
+     * @param nearestSolarOffsetPhrase the offset phrase, or null
+     * @param tideLevel                the tide level at the light, or null
+     * @param tideDirection            the tide direction at the light, or null
+     * @param tideHeight               the tide height at the light, or null
+     * @param tideShortfall            the shortfall direction, or null
+     * @param tideFitPhrase            the served fit sentence, or null
+     * @param tideMatch                the tide match, or null
+     */
+    public LocationTideFact(Long locationId, String locationName, String tideState,
+            Boolean tideAligned, Double tideAlignmentQuality, Boolean tideOnTheLight,
+            String nearestSolarOffsetPhrase, Double tideLevel, String tideDirection,
+            String tideHeight, String tideShortfall, String tideFitPhrase, Integer tideMatch) {
+        this(locationId, locationName, tideState, tideAligned, tideAlignmentQuality,
+                tideOnTheLight, nearestSolarOffsetPhrase, tideLevel, tideDirection, tideHeight,
+                tideShortfall, tideFitPhrase, tideMatch, null);
+    }
 
     /**
      * Legacy 12-field constructor, retained so the call sites that predate {@code tideMatch} keep
@@ -76,7 +116,7 @@ public record LocationTideFact(
             String tideHeight, String tideShortfall, String tideFitPhrase) {
         this(locationId, locationName, tideState, tideAligned, tideAlignmentQuality,
                 tideOnTheLight, nearestSolarOffsetPhrase, tideLevel, tideDirection, tideHeight,
-                tideShortfall, tideFitPhrase, null);
+                tideShortfall, tideFitPhrase, null, null);
     }
 
     /**
@@ -94,7 +134,8 @@ public record LocationTideFact(
         return new LocationTideFact(slot.locationId(), slot.locationName(), t.tideState(),
                 t.tideAligned(), t.tideAlignmentQuality(), t.tideOnTheLight(),
                 t.nearestSolarOffsetPhrase(), t.tideLevel(), t.tideDirection(), t.tideHeight(),
-                t.tideShortfall(), t.tideFitPhrase(), t.tideMatch());
+                t.tideShortfall(), t.tideFitPhrase(), t.tideMatch(),
+                t.tideGood());
     }
 
     /**
@@ -107,10 +148,10 @@ public record LocationTideFact(
      *
      * @return a copy with {@code tideAligned}, {@code tideAlignmentQuality}, {@code tideShortfall},
      *         {@code tideFitPhrase}, {@code tideHeight}, {@code tideLevel}, {@code tideOnTheLight},
-     *         {@code nearestSolarOffsetPhrase} and {@code tideMatch} null
+     *         {@code nearestSolarOffsetPhrase}, {@code tideMatch} and {@code tideGood} null
      */
     public LocationTideFact forLite() {
         return new LocationTideFact(locationId, locationName, tideState, null, null,
-                null, null, null, tideDirection, null, null, null, null);
+                null, null, null, tideDirection, null, null, null, null, null);
     }
 }
