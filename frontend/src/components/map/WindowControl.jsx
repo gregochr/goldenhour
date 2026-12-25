@@ -16,7 +16,8 @@ import {
   HighWaterVerdict, KindChip, Medallion, StepTick, VerdictCell,
 } from './WindowControlParts.jsx';
 import {
-  useBetterFit, useClearOlderDayFailure, useFlashPhase, useMenuScroll, useOpenState, usePulldownFocus, useWindowActions,
+  useBetterFit, useClearOlderDayFailure, useFlashPhase, useMenuScroll, useOpenState, usePulldownFocus, useUnsaidLine,
+  useWindowActions,
 } from './useWindowControl.js';
 import {
   noStoredLineOf, nightPillName, pillPopupProps, prevDescribedBy, prevLabel, showEarlierGroup, splitDayGroups,
@@ -148,8 +149,10 @@ export default function WindowControl(props) {
   });
 
   // A failed older-day load, said here until a retry, another window or the view closing.
-  useClearOlderDayFailure(active?.id);
+  useClearOlderDayFailure(active?.id, loading);
   const failedLine = useOlderDayFailureLine({ loadable, loading, olderDayLabel, todayStr });
+
+  const unsaidLine = useUnsaidLine(noStoredLine, failedLine);
 
   // Genuinely nothing to show — no briefing, no forecast domain, nothing fetched yet. Distinct
   // from `!active` below: an EMPTY list has no dropdown to offer either, where a non-empty list
@@ -164,7 +167,7 @@ export default function WindowControl(props) {
         ...position, activeVerdict, noStoredLine, listScope, listScopeText, earlierGroups, laterGroups,
         pulldown, pulldownOpen, pulldownToggleRef,
         isMobile, open, setOpen, rootRef, menuRef, pillRef, betterRef, betterHadFocus, flashPhase, showBetter, rowFocus, actions,
-        failedLine,
+        failedLine, unsaidLine,
       }}
     />
   );
@@ -335,11 +338,11 @@ function PulldownDoor({ view }) {
 PulldownDoor.propTypes = { view: PropTypes.object.isRequired };
 
 function StatusLines({ view }) {
-  const { loading, olderDayLoadingLabel, noStoredLine, onlyOneWindow, failedLine } = view;
+  const { loading, olderDayLoadingLabel, unsaidLine, onlyOneWindow, failedLine } = view;
   return (
     <>
       <span role="status" id="wf-win-status" className="sr-only" data-testid="wf-win-status">
-        {statusText(loading, olderDayLoadingLabel, noStoredLine, failedLine)}
+        {statusText(loading, olderDayLoadingLabel, unsaidLine, failedLine)}
       </span>
       {onlyOneWindow && (
         <span id="wf-win-only" className="sr-only" data-testid="wf-win-only">Only one window</span>

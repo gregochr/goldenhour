@@ -3,10 +3,14 @@
  * and in the menu, the phone sheet's line, and when each goes away.
  */
 import React from 'react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import {
   describe, it, expect, vi,
 } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import {
+  act, fireEvent, render, screen,
+} from '@testing-library/react';
 import WindowControl from '../components/map/WindowControl.jsx';
 import { MapPeekWindowsSection } from '../components/map/MapPeekSheet.jsx';
 import { OlderDayFailureProvider } from '../context/OlderDayFailureContext.jsx';
@@ -19,7 +23,8 @@ vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mobile }));
 vi.mock('../components/WindowFirstShell.jsx', async () => {
   const { useOlderDayFailure } = await import('../context/OlderDayFailureContext.jsx');
   function ShellStandIn() {
-    return <p data-testid="offered">{useOlderDayFailure()?.date}</p>;
+    const offer = useOlderDayFailure();
+    return <button type="button" data-testid="offered" onClick={offer?.clear}>{offer?.date}</button>;
   }
   return { default: ShellStandIn };
 });
@@ -134,6 +139,116 @@ describe('a failed older-day load on the window control', () => {
   });
 });
 
+/** The control under an owner that holds the failure in state, as `useForecasts` does. */
+function owned({ open = true } = {}) {
+  const seen = { renders: 0, clears: 0, said: [] };
+  let set;
+  function Owner() {
+    const [props, setProps] = React.useState({ date: null, open, activeIndex: 0, loading: null, empty: null });
+    set = (next) => act(() => { setProps((was) => ({ ...was, ...next })); });
+    seen.renders += 1;
+    const clear = React.useCallback(() => { seen.clears += 1; setProps((was) => ({ ...was, date: null })); }, []);
+    return (
+      <MapScreenContext.Provider value={{ open: props.open }}>
+        <OlderDayFailureProvider date={props.date} onClear={clear}>
+          <WindowControl
+            events={EVENTS}
+            activeIndex={props.activeIndex}
+            onSelect={() => {}}
+            todayStr="2026-09-02"
+            canLoadOlder
+            olderDayLabel="Fri 28"
+            onLoadOlderDay={() => {}}
+            olderDayLoadingLabel={props.loading}
+            emptyOlderDayLabel={props.empty}
+          />
+        </OlderDayFailureProvider>
+      </MapScreenContext.Provider>
+    );
+  }
+  render(<Owner />);
+  return { seen, set: (next) => set(next) };
+}
+const start = { loading: 'Fri 28', date: null };
+const fails = { loading: null, date: OLDER };
+
+describe('a failed older-day load that lands late', () => {
+  it('says nothing on a window the reader has moved to', () => {
+    mobile = false;
+    const { set } = owned();
+    set(start);
+    set({ activeIndex: 1 });
+    set(fails);
+    expect(status().textContent).toBe('');
+    expect(beside()).toBeNull();
+  });
+
+  it('says nothing when the view closed and opened again while it loaded', () => {
+    mobile = false;
+    const { set } = owned();
+    set(start);
+    set({ open: false });
+    set({ open: true });
+    set(fails);
+    expect(beside()).toBeNull();
+    expect(status().textContent).toBe('');
+  });
+
+  it('still shows where the reader has stayed, or come back', () => {
+    mobile = false;
+    const { set } = owned();
+    set(start);
+    set({ activeIndex: 1 });
+    set({ activeIndex: 0 });
+    set(fails);
+    expect(beside().textContent).toBe(LINE);
+  });
+
+  it('shows a later failure after an earlier change of window', () => {
+    mobile = false;
+    const { seen, set } = owned();
+    set({ activeIndex: 1 });
+    set(start);
+    set(fails);
+    expect(beside().textContent).toBe(LINE);
+    expect(seen.clears).toBe(0);
+  });
+
+  it('asks for no clear, and renders its owner once, when the window changes with nothing failed', () => {
+    mobile = false;
+    const { seen, set } = owned();
+    const before = seen.renders;
+    set({ activeIndex: 1 });
+    expect(seen.clears).toBe(0);
+    expect(seen.renders).toBe(before + 1);
+  });
+
+  it('does not say the empty-day line again once the failure that followed it goes', () => {
+    mobile = false;
+    const { set } = owned();
+    set({ empty: 'Sat 29' });
+    expect(status().textContent).toBe('No stored forecast for Sat 29');
+    set(start);
+    set(fails);
+    expect(status().textContent).toBe(LINE);
+    set({ activeIndex: 1 });
+    expect(status().textContent).toBe('');
+    set({ empty: 'Thu 27' });
+    expect(status().textContent).toBe('No stored forecast for Thu 27');
+  });
+
+  it('puts the failure ahead of the empty-day line, in a live status and a plain menu line', () => {
+    mobile = false;
+    const { set } = owned();
+    set({ empty: 'Sat 29', date: OLDER });
+    expect(status().textContent).toBe(LINE);
+    expect(screen.getByTestId('wf-win-control')).toHaveAttribute('data-better');
+    fireEvent.click(screen.getByTestId('wf-win-pill'));
+    expect(screen.getByTestId('wf-win-failed-row')).not.toHaveAttribute('role');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
 describe('a failed older-day load on the phone sheet', () => {
   const sheet = (date) => render(
     <OlderDayFailureProvider date={date} onClear={() => {}}>
@@ -157,7 +272,7 @@ describe('a failed older-day load on the phone sheet', () => {
 });
 
 describe('a failed older-day load on the phone’s map', () => {
-  const chrome = ({ phone = true, expanded = false, date = OLDER } = {}) => {
+  const chrome = ({ phone = true, expanded = false, date = OLDER, find = {} } = {}) => {
     const view = render(
       <OlderDayFailureProvider date={date} onClear={() => {}}>
         <MapTopLeftChrome
@@ -167,7 +282,7 @@ describe('a failed older-day load on the phone’s map', () => {
           bestBet={{}}
           pulldown={{ phone, onOpenChange: () => {}, bigSeas: {} }}
           warnings={{ eventKey: 'a', warnings: [] }}
-          find={{}}
+          find={find}
         />
       </OlderDayFailureProvider>,
     );
@@ -182,6 +297,17 @@ describe('a failed older-day load on the phone’s map', () => {
     expect(row().closest('[aria-live],[role="status"],[role="alert"]')).toBeNull();
   });
 
+  it('stays under the Find rows', () => {
+    chrome({ find: { note: { text: 'Filters relaxed' }, onDismissNote: () => {} } });
+    expect(screen.getByTestId('map-find-note')).toBeInTheDocument();
+    expect(screen.getByTestId('wf-map-chrome-tl').lastElementChild).toBe(row());
+  });
+
+  it('lets a press through to the map', () => {
+    const css = readFileSync(resolve(__dirname, '../index.css'), 'utf8');
+    expect(css.match(/\n\.wf-map-older-failed \{[^}]*\}/)[0]).toContain('pointer-events: none;');
+  });
+
   it.each([
     ['on a wider screen', { phone: false }],
     ['while the sheet’s windows are open', { expanded: true }],
@@ -193,13 +319,14 @@ describe('a failed older-day load on the phone’s map', () => {
 });
 
 describe('the page’s offer of a failed older day', () => {
-  it('reaches what the shell draws', () => {
+  it('reaches what the shell draws, with the way to drop it', () => {
+    const clearOlderDayFailure = vi.fn();
     render(
       <AppMain
         bridge={{}}
         settings={{}}
         reader={{}}
-        forecasts={{ olderDayFailure: OLDER }}
+        forecasts={{ olderDayFailure: OLDER, clearOlderDayFailure }}
         dateDomain={{ visibleLocations: [], allDates: [] }}
         handoffs={{}}
         bannerDoors={{ operations: {} }}
@@ -208,5 +335,7 @@ describe('the page’s offer of a failed older day', () => {
       />,
     );
     expect(screen.getByTestId('offered').textContent).toBe(OLDER);
+    fireEvent.click(screen.getByTestId('offered'));
+    expect(clearOlderDayFailure).toHaveBeenCalledTimes(1);
   });
 });

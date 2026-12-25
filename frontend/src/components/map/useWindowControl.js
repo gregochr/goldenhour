@@ -31,20 +31,30 @@ export function useFlashPhase(flashKey) {
 
 /**
  * Drops a failed older-day load when the reader moves to another window or the map view closes (it stays mounted).
- * Opening and closing the menu does not.
+ * Opening and closing the menu does not. A load that fails after the reader has moved off the window it started
+ * from, or after the view closed while it ran, is dropped too. A layout effect, so a dropped one is never painted
+ * or read out.
  */
-export function useClearOlderDayFailure(activeId) {
+export function useClearOlderDayFailure(activeId, loading) {
   const offer = useOlderDayFailure();
   const clear = offer?.clear;
   const failed = offer?.date;
   const viewOpen = useMapScreen()?.open ?? true;
   const seen = useRef(activeId);
-  useEffect(() => {
-    if (seen.current === activeId && viewOpen) return;
+  const running = useRef(null);
+  useLayoutEffect(() => {
+    const moved = seen.current !== activeId;
     seen.current = activeId;
-    clear?.();
-    // `failed` is a dependency so that a load failing after the view has closed is dropped too.
-  }, [activeId, viewOpen, failed, clear]);
+    if (loading) {
+      running.current ??= { from: activeId, closed: false };
+      running.current.closed ||= !viewOpen;
+      return;
+    }
+    const load = running.current;
+    running.current = null;
+    const late = load != null && (load.closed || load.from !== activeId);
+    if (failed && (moved || !viewOpen || late)) clear?.();
+  }, [activeId, loading, viewOpen, failed, clear]);
 }
 
 /**
@@ -383,4 +393,14 @@ export function usePulldownFocus(open, toggleRef) {
     }
     wasOpen.current = open;
   }, [open, toggleRef]);
+}
+
+/**
+ * The empty-day line for the status region. Once a failed load has been said over it, the same line is not said
+ * again when the failure goes: a region repeats whatever it is handed back.
+ */
+export function useUnsaidLine(noStoredLine, failedLine) {
+  const [superseded, setSuperseded] = useState(null);
+  if (failedLine && noStoredLine && superseded !== noStoredLine) setSuperseded(noStoredLine);
+  return noStoredLine === superseded ? null : noStoredLine;
 }
