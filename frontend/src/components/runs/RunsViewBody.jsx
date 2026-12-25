@@ -1,0 +1,81 @@
+import PropTypes from 'prop-types';
+import RunsCostView from './cost/RunsCostView.jsx';
+import RunsDayView from './day/RunsDayView.jsx';
+import RunsTimingView from './timing/RunsTimingView.jsx';
+import { DEFAULT_MEASURE } from '../../utils/runsQuery.js';
+
+/**
+ * The view under the tabs: Day, Cost trends or Timing, whichever the address names.
+ *
+ * @param {object} props
+ * @param {object} props.address the address's query and its handlers ({@code useRunsAddress})
+ * @param {object} props.views the served views and their parameters ({@code useRunsViews})
+ * @param {string|null} [props.selectedKey] the Day row whose panel is open
+ * @param {boolean} props.panelOpen whether a panel is open
+ * @param {(row: object) => void} props.onOpenDetail a Day row's "Open run detail"
+ */
+export default function RunsViewBody({ address, views, selectedKey = null, panelOpen, onOpenDetail }) {
+  const {
+    query, handleDateChange, handleFilterChange, handleParams, handleOpenDay,
+  } = address;
+  if (query.view === 'day') {
+    return (
+      <RunsDayView
+        day={views.day}
+        date={query.date}
+        onDateChange={handleDateChange}
+        filter={query.filter}
+        onFilterChange={handleFilterChange}
+        selectedKey={selectedKey}
+        panelOpen={panelOpen}
+        onOpenDetail={onOpenDetail}
+      />
+    );
+  }
+  if (query.view === 'cost') {
+    return (
+      <RunsCostView
+        cost={views.cost}
+        range={views.costRange}
+        onRangeChange={(range) => handleParams({ range })}
+        selected={query.type}
+        onSelect={(type) => handleParams({ type })}
+        onOpenDay={handleOpenDay}
+      />
+    );
+  }
+  return (
+    <RunsTimingView
+      timing={views.timing}
+      type={views.timingType}
+      onTypeChange={(type) => handleParams({ type, measure: DEFAULT_MEASURE })}
+      range={views.timingRange}
+      onRangeChange={(range) => handleParams({ range })}
+      measure={views.timingMeasure}
+      onMeasureChange={(measure) => handleParams({ measure })}
+      onOpenDay={handleOpenDay}
+    />
+  );
+}
+
+RunsViewBody.propTypes = {
+  address: PropTypes.shape({
+    query: PropTypes.object.isRequired,
+    handleDateChange: PropTypes.func.isRequired,
+    handleFilterChange: PropTypes.func.isRequired,
+    handleParams: PropTypes.func.isRequired,
+    handleOpenDay: PropTypes.func.isRequired,
+  }).isRequired,
+  views: PropTypes.shape({
+    day: PropTypes.object.isRequired,
+    cost: PropTypes.object.isRequired,
+    costRange: PropTypes.oneOfType([PropTypes.number, PropTypes.string]).isRequired,
+    timing: PropTypes.object.isRequired,
+    timingType: PropTypes.string.isRequired,
+    timingRange: PropTypes.number.isRequired,
+    timingMeasure: PropTypes.string.isRequired,
+  }).isRequired,
+  selectedKey: PropTypes.string,
+  panelOpen: PropTypes.bool.isRequired,
+  onOpenDetail: PropTypes.func.isRequired,
+};

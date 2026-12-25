@@ -156,8 +156,9 @@ class ForecastDataAugmentorEdgeCasesTest {
         CloudPointCache empty = new CloudPointCache(Map.of());
         LocalDateTime now = LocalDateTime.of(2026, 6, 21, 12, 0);
         CloudApproachData approach = org.mockito.Mockito.mock(CloudApproachData.class);
-        when(openMeteoService.fetchCloudApproachData(54.77, -1.58, 270, EVENT_TIME, now, base.targetType(),
-                base.weather().windDirectionDegrees(), base.weather().windSpeedMs().doubleValue(), null))
+        when(openMeteoService.fetchCloudApproachData(new DirectionalCloudFetcher.ApproachQuery(54.77, -1.58,
+                270, EVENT_TIME, now, base.targetType(), base.weather().windDirectionDegrees(),
+                base.weather().windSpeedMs().doubleValue()), null))
                 .thenReturn(approach);
 
         AtmosphericData result = augmentor.augmentWithCloudApproach(
