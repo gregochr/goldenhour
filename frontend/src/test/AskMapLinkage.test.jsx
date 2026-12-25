@@ -13,6 +13,12 @@ import {
 import {
   act, fireEvent, render, screen, waitFor,
 } from '@testing-library/react';
+import {
+  NOW, ownResponse, pick, readyResponse, SALTBURN, settings,
+} from './askFixtures.js';
+import {
+  context, LOCATIONS, REGION, TODAY, TOMORROW,
+} from './askMapFixtures.js';
 
 vi.mock('leaflet', () => {
   const icon = () => ({});
@@ -147,12 +153,6 @@ vi.mock('../context/WindowFirstBriefingContext.jsx', () => ({
 
 import WindowFirstMapPane from '../components/WindowFirstMapPane.jsx';
 import { AskProvider, useAsk } from '../context/AskContext.jsx';
-import {
-  NOW, ownResponse, pick, readyResponse, SALTBURN, settings,
-} from './askFixtures.js';
-import {
-  context, LOCATIONS, REGION, TODAY, TOMORROW,
-} from './askMapFixtures.js';
 
 /** What the conversation holds, so a test can drive it and read what it published. */
 let ask$;

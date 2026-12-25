@@ -15,6 +15,12 @@ import {
 import {
   act, fireEvent, render, screen, waitFor,
 } from '@testing-library/react';
+import {
+  astroRow, nightPick, NOW, ownResponse, pick, readyResponse, SALTBURN, settings, WHITBY,
+} from './askFixtures.js';
+import {
+  context, LOCATIONS, TODAY, TOMORROW,
+} from './askMapFixtures.js';
 
 vi.mock('leaflet', () => {
   const icon = () => ({});
@@ -158,12 +164,6 @@ vi.mock('../context/WindowFirstBriefingContext.jsx', () => ({
 
 import WindowFirstMapPane from '../components/WindowFirstMapPane.jsx';
 import { AskProvider, useAsk } from '../context/AskContext.jsx';
-import {
-  astroRow, nightPick, NOW, ownResponse, pick, readyResponse, SALTBURN, settings, WHITBY,
-} from './askFixtures.js';
-import {
-  context, LOCATIONS, TODAY, TOMORROW,
-} from './askMapFixtures.js';
 import { getAstroAvailableDates, getAstroConditions } from '../api/astroApi.js';
 
 /** What the conversation holds, so a test can drive it and read what it published. */
