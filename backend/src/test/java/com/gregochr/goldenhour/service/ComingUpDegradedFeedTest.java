@@ -43,6 +43,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
 
@@ -89,6 +94,9 @@ class ComingUpDegradedFeedTest {
     private final Set<Read> broken = EnumSet.noneOf(Read.class);
     private boolean sourceDown;
     private int sourceCalls;
+    private LocalDate runStart = DAY;
+    /** Runs once inside the next source call, standing in for whatever happens during a slow build. */
+    private Runnable duringBuild;
     private final List<AlmanacEvent> extraEvents = new ArrayList<>();
     private Instant now = CLOCK.instant();
     private final Clock clock = new Clock() {
@@ -131,12 +139,18 @@ class ComingUpDegradedFeedTest {
                 event("equinox", DAY.plusDays(13), DAY.plusDays(13), Map.of()));
         AlmanacSource tides = (f, t) -> {
             sourceCalls++;
+            Runnable hook = duringBuild;
+            duringBuild = null;
+            if (hook != null) {
+                hook.run();
+            }
             if (sourceDown) {
                 throw new IllegalStateException("source down");
             }
             List<AlmanacEvent> events = new ArrayList<>(extraEvents);
             events.removeIf(extra -> extra.startDate().isAfter(t));
-            events.add(event("spring-tide", DAY, END, Map.of("range", "4.9 m", "rangeAnomaly", "+1.6")));
+            events.add(event("spring-tide", runStart, runStart.plusDays(1),
+                    Map.of("range", "4.9 m", "rangeAnomaly", "+1.6")));
             return events;
         };
         service = new AlmanacService(List.of(meteors, tides), clock, new ComingUpAssembler(locationRepository,
@@ -410,6 +424,156 @@ class ComingUpDegradedFeedTest {
 
         assertThat(service.getFeed()).isSameAs(thin);
         assertThat(sourceCalls).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("a failing request for another length leaves the complete default feed standing")
+    void aFailingLongRequestLeavesTheDefaultFeed() {
+        ComingUpResponse complete = service.getFeed();
+        broken.add(Read.STATS);
+
+        assertThat(service.getFeed(365).degraded()).isTrue();
+
+        assertThat(service.getFeed()).isSameAs(complete);
+        assertThat(sourceCalls).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("a complete feed of another length does not keep a thin default one out of its own slot")
+    void aCompleteLongFeedLeavesTheDefaultSlot() {
+        ComingUpResponse complete = service.getFeed(365);
+        broken.add(Read.STATS);
+
+        ComingUpResponse thin = service.getFeed();
+
+        assertThat(service.getFeed()).isSameAs(thin);
+        assertThat(service.getFeed(365)).isSameAs(complete);
+        assertThat(sourceCalls).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("within the second slot a different length simply replaces")
+    void anotherLengthReplacesInTheSecondSlot() {
+        service.getFeed(30);
+        broken.add(Read.STATS);
+
+        ComingUpResponse thin = service.getFeed(45);
+
+        assertThat(service.getFeed(45)).isSameAs(thin);
+        assertThat(sourceCalls).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("a run moved by a day is a different feed, though the event count is the same")
+    void aMovedRunIsServed() {
+        service.getFeed();
+        runStart = DAY.plusDays(1);
+        broken.add(Read.ROSTER);
+
+        assertThat(service.refresh()).isTrue();
+
+        assertThat(tide(service.getFeed()).startDate()).isEqualTo(DAY.plusDays(1));
+    }
+
+    @Test
+    @DisplayName("a refresh that lands during a reader's rebuild is not overwritten by it")
+    void refreshDuringARebuildWins() {
+        broken.add(Read.STATS);
+        service.getFeed();
+        after(Duration.ofMinutes(6));
+        duringBuild = () -> {
+            broken.clear();
+            service.refresh();
+            broken.add(Read.STATS);
+        };
+
+        service.getFeed();
+
+        assertThat(service.getFeed().degraded()).isFalse();
+    }
+
+    @Test
+    @DisplayName("twenty readers at expiry make one build; the rest are answered from the standing feed")
+    void oneBuildAtExpiry() throws Exception {
+        broken.add(Read.STATS);
+        ComingUpResponse thin = service.getFeed();
+        after(Duration.ofMinutes(6));
+        CountDownLatch release = new CountDownLatch(1);
+        CountDownLatch start = new CountDownLatch(1);
+        CountDownLatch answered = new CountDownLatch(19);
+        duringBuild = () -> await(release);
+        ExecutorService pool = Executors.newFixedThreadPool(20);
+        try {
+            List<Future<ComingUpResponse>> readers = IntStream.range(0, 20).mapToObj(i -> pool.submit(() -> {
+                await(start);
+                ComingUpResponse response = service.getFeed();
+                answered.countDown();
+                return response;
+            })).toList();
+            start.countDown();
+
+            assertThat(answered.await(10, TimeUnit.SECONDS)).isTrue();
+            release.countDown();
+            for (Future<ComingUpResponse> reader : readers) {
+                reader.get(10, TimeUnit.SECONDS);
+            }
+        } finally {
+            release.countDown();
+            pool.shutdownNow();
+        }
+        assertThat(sourceCalls).isEqualTo(2);
+        assertThat(thin.degraded()).isTrue();
+    }
+
+    @Test
+    @DisplayName("a rebuild that throws holds readers on the standing feed for one interval only")
+    void aThrowingRebuildIsRetriedAfterOneInterval() {
+        broken.add(Read.STATS);
+        ComingUpResponse thin = service.getFeed();
+        after(Duration.ofMinutes(6));
+        duringBuild = () -> {
+            throw new AssertionError("fatal");
+        };
+        assertThatThrownBy(service::getFeed).isInstanceOf(AssertionError.class);
+        broken.clear();
+
+        assertThat(service.getFeed()).isSameAs(thin);
+        after(Duration.ofMinutes(6));
+        assertThat(service.getFeed().degraded()).isFalse();
+    }
+
+    @Test
+    @DisplayName("a build slower than the retry interval is not stored already expired")
+    void aSlowBuildIsStampedWhenItEnds() {
+        broken.add(Read.STATS);
+        duringBuild = () -> after(Duration.ofMinutes(6));
+        ComingUpResponse thin = service.getFeed();
+
+        assertThat(service.getFeed()).isSameAs(thin);
+        assertThat(sourceCalls).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("a clock stepping back does not hold a thin feed for longer")
+    void aClockSteppingBackStillExpires() {
+        broken.add(Read.STATS);
+        service.getFeed();
+        broken.clear();
+
+        after(Duration.ofHours(-1));
+
+        assertThat(service.getFeed().degraded()).isFalse();
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            if (!latch.await(20, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("latch never released");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
     }
 
     private void after(Duration time) {
