@@ -39,6 +39,14 @@
 # Usage:
 #   ./scripts/rollback.sh              # list what can be rolled back to
 #   ./scripts/rollback.sh v2.11.11     # roll back the release v2.11.11 introduced
+#   bash <pre-release>/undo-rollback-v2.11.11.sh
+#                                      # undo that: it calls a copy of this script with
+#                                      #   --undo <version> <saved dump> <saved override|->
+#                                      # so the undo has the same checks, safety dump and reports.
+#
+# Best run inside tmux or screen. A dropped session does not stop it once the containers are stopped (HUP is
+# ignored from there on), only one run can work at a time, and it says where it is in the report file. Command
+# output goes to pre-release/rollback-<version>-<time>.log (mode 600: a psql error can quote row data).
 #
 #   ACCEPT_SCHEMA=<version>  only after checking: start the old images although the restored schema is <version>
 #                            and the manifest recorded another (manifests from before 2026-07-28 recorded "99").
@@ -82,10 +90,18 @@ SCHEMA_VERSION_SQL="SELECT COALESCE((
 # Reproduced against a manifest with no `schema_version` key: it died at the
 # assignment and never reached the digest guard four lines down.
 field() { grep -o "\"$1\": *\"[^\"]*\"" "$MANIFEST" | head -1 | cut -d'"' -f4 || true; }
+
+# A dump is usable only if the whole file decompresses AND pg_dump got to its end: a dump cut short inside a
+# valid gzip (or an empty one) restores "successfully" into a database with tables missing. The line is not the
+# last one (\unrestrict follows it). Same function in pre-release-backup.sh (a test keeps them identical).
+dump_complete() { gunzip -c "$1" 2>/dev/null | tail -n 20 | grep '^-- PostgreSQL database dump complete' >/dev/null; }
+
 # The restore, as SQL around the dump. The first part replaces the schema (inside the same transaction); the
 # second is sent only if gunzip read the whole dump. The marker row is how the script knows COMMIT happened.
+# The lock timeout covers the DROP, the one statement that can wait on another session (the dump resets it).
 COMMIT_MARK="goldenhour-restore-committed"
-SQL_BEFORE="BEGIN;
+SQL_BEFORE="SET lock_timeout='60s';
+BEGIN;
 DROP SCHEMA public CASCADE;
 CREATE SCHEMA public AUTHORIZATION pg_database_owner;
 GRANT USAGE ON SCHEMA public TO PUBLIC;
@@ -93,12 +109,11 @@ COMMENT ON SCHEMA public IS 'standard public schema';"
 SQL_AFTER="COMMIT;
 SELECT '${COMMIT_MARK}';"
 
-# Output that must survive a dropped SSH session is written to a file first. Nothing secret goes in it.
-report() {
-    { date -u +%Y-%m-%dT%H:%M:%SZ; printf '%s\n' "$@"; } >> "$REPORT" 2>/dev/null || true
-    printf '%s\n' "$@" >&2 2>/dev/null || true
-}
+# Output that must survive a dropped SSH session is written to a file first. Nothing secret goes in the report.
+note() { { date -u +%Y-%m-%dT%H:%M:%SZ; printf '%s\n' "$@"; } >> "$REPORT" 2>/dev/null || true; }
+report() { note "$@"; printf '%s\n' "$@" >&2 2>/dev/null || true; }
 say() { echo "$@" 2>/dev/null || true; }
+show_log() { tail -n 15 "$LOG" >&2 2>/dev/null || true; }
 
 # --- No argument: show what is available --------------------------------------
 if [[ $# -eq 0 ]]; then
@@ -119,39 +134,60 @@ if [[ $# -eq 0 ]]; then
     exit 0
 fi
 
-VERSION="$1"
-MANIFEST="${RELEASE_DIR}/${VERSION}.json"
-[[ -f "$MANIFEST" ]] || { echo "ERROR: no manifest for ${VERSION} at ${MANIFEST}" >&2; echo "Run '$0' with no arguments to list what is available." >&2; exit 1; }
-
-BACKEND_IMAGE="$(field backend)"
-FRONTEND_IMAGE="$(field frontend)"
-SCHEMA_VERSION="$(field schema_version)"
-TAKEN_AT="$(field taken_at)"
-TAKEN_AT="${TAKEN_AT:-unknown}"
-DUMP_FILE="${RELEASE_DIR}/$(field dump)"
-
-# Advisory, unlike the digests below — it is read by a human off the banner and
-# nothing branches on it. Named explicitly so a manifest written by the window
-# where pre-release-backup.sh could not read the schema (see its header) reads
-# as "not recorded" rather than as a version.
-[[ -n "$SCHEMA_VERSION" ]] || SCHEMA_VERSION="not recorded"
-
-# Spelled as an explicit `if` rather than `A && B || C`. The old form was correct here, but
-# ShellCheck flags it (SC2015) because in general C also runs when A succeeded and B failed —
-# and this is the guard that decides whether a rollback may proceed, so it should not need that
-# argument made in its defence. It is also the guard the `field()` fix above made reachable.
-if [[ -z "$BACKEND_IMAGE" ]] || [[ -z "$FRONTEND_IMAGE" ]]; then
-    echo "ERROR: manifest is missing image digests — cannot roll back safely." >&2
-    exit 1
+# --- What this run is -----------------------------------------------------------
+MODE=rollback
+if [[ "$1" = "--undo" ]]; then
+    [[ $# -eq 4 ]] || { echo "Usage: $0 --undo <version> <saved dump> <saved override|->" >&2; exit 2; }
+    MODE=undo
+    VERSION="$2"
+    DUMP_FILE="$3"
+    SAVED_PIN="$4"
+    WHAT="UNDO OF THE ROLLBACK OF ${VERSION}"
+    RERUN="bash ${RELEASE_DIR}/undo-rollback-${VERSION}.sh"
+    [[ -f "$DUMP_FILE" ]] || { echo "ERROR: the saved dump is missing: ${DUMP_FILE}. Nothing was stopped or changed." >&2; exit 1; }
+    [[ "$SAVED_PIN" = "-" ]] || [[ -f "$SAVED_PIN" ]] \
+        || { echo "ERROR: the saved override file is missing: ${SAVED_PIN}. Nothing was stopped or changed." >&2; exit 1; }
+else
+    VERSION="$1"
+    WHAT="ROLLBACK OF ${VERSION}"
+    RERUN="$0 ${VERSION}"
+    MANIFEST="${RELEASE_DIR}/${VERSION}.json"
+    [[ -f "$MANIFEST" ]] || { echo "ERROR: no manifest for ${VERSION} at ${MANIFEST}" >&2; echo "Run '$0' with no arguments to list what is available." >&2; exit 1; }
+    BACKEND_IMAGE="$(field backend)"
+    FRONTEND_IMAGE="$(field frontend)"
+    SCHEMA_VERSION="$(field schema_version)"
+    TAKEN_AT="$(field taken_at)"
+    TAKEN_AT="${TAKEN_AT:-unknown}"
+    DUMP_FILE="${RELEASE_DIR}/$(field dump)"
+    # Advisory, unlike the digests below — it is read by a human off the banner and
+    # only compared when recorded. Named explicitly so a manifest written by the window
+    # where pre-release-backup.sh could not read the schema (see its header) reads
+    # as "not recorded" rather than as a version.
+    [[ -n "$SCHEMA_VERSION" ]] || SCHEMA_VERSION="not recorded"
+    # Spelled as an explicit `if` rather than `A && B || C`. The old form was correct here, but
+    # ShellCheck flags it (SC2015) because in general C also runs when A succeeded and B failed —
+    # and this is the guard that decides whether a rollback may proceed, so it should not need that
+    # argument made in its defence. It is also the guard the `field()` fix above made reachable.
+    if [[ -z "$BACKEND_IMAGE" ]] || [[ -z "$FRONTEND_IMAGE" ]]; then
+        echo "ERROR: manifest is missing image digests — cannot roll back safely." >&2
+        exit 1
+    fi
+    [[ -f "$DUMP_FILE" ]] || { echo "ERROR: dump referenced by the manifest is missing: ${DUMP_FILE}" >&2; exit 1; }
 fi
-[[ -f "$DUMP_FILE" ]] || { echo "ERROR: dump referenced by the manifest is missing: ${DUMP_FILE}" >&2; exit 1; }
-gzip -t "$DUMP_FILE" || { echo "ERROR: dump fails its integrity check — do NOT roll back to it." >&2; exit 1; }
+dump_complete "$DUMP_FILE" \
+    || { echo "ERROR: ${DUMP_FILE} is damaged or incomplete — do NOT restore it. Nothing was stopped or changed." >&2; exit 1; }
 
-CURRENT_SCHEMA="$(docker exec "$PG_CONTAINER" psql -U "$PG_USER" -d "$PG_DB" -tAc \
-    "$SCHEMA_VERSION_SQL" 2>/dev/null | tr -d '[:space:]' || echo unknown)"
+MARKER="${RELEASE_DIR}/.rollback-in-progress"
+REPORT="${RELEASE_DIR}/rollback-report-${VERSION}.txt"
+LOG="${RELEASE_DIR}/rollback-${VERSION}-$(date -u +%Y%m%dT%H%M%SZ)-$$.log"
+COPY="${RELEASE_DIR}/rollback-${VERSION}.sh"
+UNDO="${RELEASE_DIR}/undo-rollback-${VERSION}.sh"
 
 # --- Show the plan before doing any of it -------------------------------------
-cat <<PLAN
+if [[ "$MODE" = rollback ]]; then
+    CURRENT_SCHEMA="$(docker exec "$PG_CONTAINER" psql -U "$PG_USER" -d "$PG_DB" -tAc \
+        "$SCHEMA_VERSION_SQL" 2>/dev/null | tr -d '[:space:]' || echo unknown)"
+    cat <<PLAN
 
 ────────────────────────────────────────────────────────────────────────
 ROLLBACK PLAN — undoing release ${VERSION}
@@ -166,121 +202,181 @@ ROLLBACK PLAN — undoing release ${VERSION}
   DATA LOSS: everything written since ${TAKEN_AT} will be discarded —
   forecasts, recorded outcomes, user registrations, aurora history.
 
-  A dump of the CURRENT state is taken first, so this is reversible.
+  A dump of the CURRENT state is taken first, so this is reversible. Anything
+  saved between that dump and the containers stopping is in neither copy.
+  Best run inside tmux or screen.
 ────────────────────────────────────────────────────────────────────────
 
 PLAN
+else
+    cat <<PLAN
+
+────────────────────────────────────────────────────────────────────────
+UNDO PLAN — putting back the state from before the rollback of ${VERSION}
+────────────────────────────────────────────────────────────────────────
+  Restore dump:      ${DUMP_FILE}
+                     (saved $(date -u -r "$DUMP_FILE" +%Y-%m-%dT%H:%M:%SZ))
+  Image pin after:   $([[ "$SAVED_PIN" = "-" ]] && echo "removed (the images Compose resolves as :latest)" || echo "as it was: ${SAVED_PIN}")
+
+  DATA LOSS: everything now in the database, including everything written since
+  that dump was saved, is replaced.
+
+  A dump of the CURRENT state is taken first, so this too is reversible. Anything
+  saved between that dump and the containers stopping is in neither copy.
+────────────────────────────────────────────────────────────────────────
+
+PLAN
+fi
 
 read -r -p "Type the version (${VERSION}) to proceed, anything else to abort: " CONFIRM
 [[ "$CONFIRM" = "$VERSION" ]] || { echo "Aborted. Nothing changed."; exit 0; }
 
-# A MARKER or a pin means an earlier rollback got as far as the restore: the database may already be the old one,
-# and `docker compose start` would restart the BAD release's containers against it. Never advise it then.
-MARKER="${RELEASE_DIR}/.rollback-in-progress"
-REPORT="${RELEASE_DIR}/rollback-report-${VERSION}.txt"
-UNDO="${RELEASE_DIR}/undo-rollback-${VERSION}.sh"
-PRIOR=false
-if [[ -e "$MARKER" ]] || [[ -e "$OVERRIDE_FILE" ]]; then PRIOR=true; fi
-# The dump of the state before the FIRST run of this rollback: the one an undo must restore.
-ORIGINAL=""
-if [[ -f "$MARKER" ]] && [[ "$(sed -n 1p "$MARKER")" = "$VERSION" ]]; then
-    ORIGINAL="$(sed -n 2p "$MARKER")"
-elif [[ -f "$OVERRIDE_FILE" ]]; then
-    ORIGINAL="$(sed -n "s|^# State before the rollback of ${VERSION}: ||p" "$OVERRIDE_FILE")"
+# --- One run at a time --------------------------------------------------------
+# A dropped session no longer stops a run, so someone reconnecting and finding the site down must not start a
+# second one beside it. The lock goes when the process (and anything it started) is gone.
+if command -v flock >/dev/null 2>&1; then
+    exec 9>"${RELEASE_DIR}/.rollback.lock"
+    flock -n 9 || { echo "ERROR: a rollback or undo is already running. See where it is in ${RELEASE_DIR}/rollback-report-*.txt" >&2; exit 1; }
 fi
-[[ -f "$ORIGINAL" ]] || ORIGINAL=""
+( umask 077; : > "$LOG" )
+
+# --- What was here before -----------------------------------------------------
+# A marker for this version (a run got as far as the restore and has not finished), or a pin this script wrote,
+# means the database may already be restored: `docker compose start` would then restart the BAD release's
+# containers against it, so it is never advised. An auto-rollback's pin changed no data.
+PRIOR=false
+if [[ -f "$MARKER" ]] && [[ "$(sed -n 1p "$MARKER")" = "$VERSION" ]]; then PRIOR=true; fi
+if head -n 1 "$OVERRIDE_FILE" 2>/dev/null | grep -q 'scripts/rollback\.sh'; then PRIOR=true; fi
+UP="cd ${COMPOSE_DIR} && docker compose up -d --no-deps goldenhour-backend goldenhour-frontend"
+NOT_START="  Do not start the application containers by hand: an earlier run may have restored the database."
 
 # --- 1. Safety dump of where we are now ---------------------------------------
-SAFETY="${RELEASE_DIR}/goldenhour_pre-rollback-${VERSION}-$(date -u +%Y%m%dT%H%M%SZ)-$$.sql.gz"
-echo "==> Dumping current state first: ${SAFETY}"
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)-$$"
+KIND=""
+[[ "$MODE" = rollback ]] || KIND="undo-"
+SAFETY="${RELEASE_DIR}/goldenhour_pre-rollback-${VERSION}-${KIND}${STAMP}.sql.gz"
+say "==> Dumping current state first: ${SAFETY}"
+note "${WHAT}: still running, stage: safety dump"
 if ! docker exec "$PG_CONTAINER" pg_dump -U "$PG_USER" -d "$PG_DB" \
-        --clean --if-exists --no-owner --no-privileges | gzip > "${SAFETY}.partial" \
-    || ! gzip -t "${SAFETY}.partial"; then
+        --clean --if-exists --no-owner --no-privileges 2>>"$LOG" | gzip > "${SAFETY}.partial" \
+    || ! dump_complete "${SAFETY}.partial"; then
     rm -f "${SAFETY}.partial"
-    report "ERROR: the safety dump of the current state failed — refusing to continue." \
+    show_log
+    report "ERROR: the safety dump of the current state failed or is incomplete — refusing to continue." \
         "  Nothing was stopped or changed."
     exit 1
 fi
 mv "${SAFETY}.partial" "$SAFETY"
-echo "    ok ($(du -h "$SAFETY" | cut -f1))"
-ORIGINAL="${ORIGINAL:-$SAFETY}"
+say "    ok ($(du -h "$SAFETY" | cut -f1))"
 
-# The undo, as a file: restores the state from before this rollback, with the same all-or-nothing restore.
-{
-    echo '#!/bin/bash'
-    echo "# Undo of the rollback of ${VERSION}: back to the state saved in the dump below."
-    echo 'set -euo pipefail'
-    printf 'cd %q\n' "$COMPOSE_DIR"
-    echo 'docker compose stop goldenhour-backend goldenhour-frontend'
-    printf '{ printf "%%s\\n" %q; gunzip -c %q && printf "%%s\\n" %q; } \\\n' "$SQL_BEFORE" "$ORIGINAL" "$SQL_AFTER"
-    printf '    | docker exec -i %q psql -U %q -d %q -v ON_ERROR_STOP=1 \\\n' "$PG_CONTAINER" "$PG_USER" "$PG_DB"
-    printf '    | grep -F %q >/dev/null \\\n' "$COMMIT_MARK"
-    echo '    || { echo "UNDO FAILED: the application is stopped and the database is as it was, or unknown." >&2'
-    echo '         echo "Check it, then run this file again." >&2; exit 1; }'
-    printf 'rm -f %q %q\n' "$OVERRIDE_FILE" "$MARKER"
-    echo 'docker compose up -d --no-deps goldenhour-backend goldenhour-frontend'
-    echo 'echo "Undone. Check: docker compose ps"'
-} > "$UNDO"
+# --- 2. What an undo of THIS rollback puts back ---------------------------------
+# The dump and the pin as they were, kept as a pair. While a marker for this version exists the pair is the first
+# run's (this run's dump may be of a half-done state); after a run has finished, it is this run's.
+ORIGINAL=""
+ORIGINAL_PIN="-"
+EARLIER=""
+if [[ "$MODE" = rollback ]]; then
+    if [[ -f "$MARKER" ]] && [[ "$(sed -n 1p "$MARKER")" = "$VERSION" ]] && [[ -f "$(sed -n 2p "$MARKER")" ]]; then
+        ORIGINAL="$(sed -n 2p "$MARKER")"
+        ORIGINAL_PIN="$(sed -n 3p "$MARKER")"
+    else
+        ORIGINAL="$SAFETY"
+        if [[ -f "$OVERRIDE_FILE" ]]; then
+            ORIGINAL_PIN="${RELEASE_DIR}/goldenhour_pre-rollback-${VERSION}-${STAMP}.override.yml"
+            cp "$OVERRIDE_FILE" "$ORIGINAL_PIN"
+            EARLIER="$(sed -n "s|^# State before the rollback of ${VERSION}: ||p" "$OVERRIDE_FILE")"
+        fi
+    fi
+    # The undo runs a copy of this script, so it has the same checks and cannot drift from it.
+    [[ "$0" -ef "$COPY" ]] || cp "$0" "$COPY"
+    {
+        echo '#!/bin/bash'
+        echo "# Undo of the rollback of ${VERSION}: back to the state saved just before it."
+        printf 'export BACKUP_DIR=%q COMPOSE_DIR=%q PG_CONTAINER=%q PG_DB=%q PG_USER=%q\n' \
+            "$BACKUP_DIR" "$COMPOSE_DIR" "$PG_CONTAINER" "$PG_DB" "$PG_USER"
+        printf 'exec bash %q --undo %q %q %q\n' "$COPY" "$VERSION" "$ORIGINAL" "$ORIGINAL_PIN"
+    } > "$UNDO"
+fi
 
 # From here the application is stopped, so no way out of this script may be silent. Whatever ends it early (a
 # failed command under `set -e`, a signal), the EXIT trap says what state the database and the site are in and
 # what to run next. STAGE is empty while there is nothing to report.
 STAGE=""
-RERUN="$0 ${VERSION}"
-UP_OLD="cd ${COMPOSE_DIR} && docker compose up -d --no-deps goldenhour-backend goldenhour-frontend"
-START_BAD="cd ${COMPOSE_DIR} && docker compose start goldenhour-backend goldenhour-frontend"
-NOT_START="  Do not start the application containers by hand: an earlier run may have restored the database."
+stage() { STAGE="$1"; note "${WHAT}: still running, stage: $1"; }
+restored_text() {
+    if [[ "$MODE" = undo ]]; then echo "the state saved before the rollback"; else echo "the state before ${VERSION}"; fi
+}
+saved_lines() {
+    if [[ "$MODE" = undo ]]; then
+        echo "  The state this undo replaced is saved in ${SAFETY}"
+    else
+        echo "  The state before this rollback is saved in ${ORIGINAL}"
+        [[ -z "$EARLIER" ]] || echo "  An earlier run's saved state: ${EARLIER}"
+        echo "  To undo: bash ${UNDO}"
+    fi
+}
 # shellcheck disable=SC2329  # called from the EXIT trap
 report_unfinished() {
     [[ -n "$STAGE" ]] || return 0
     set +e
-    local lines=("" "ROLLBACK OF ${VERSION} DID NOT FINISH.")
+    local lines=("" "${WHAT} DID NOT FINISH.")
     case "$STAGE" in
         stopping)
             lines+=("  Database: unchanged by this run."
                 "  Site:     may be DOWN (stopping the application containers failed part way).")
-            if [[ "$PRIOR" = true ]]; then
+            if [[ "$PRIOR" = true ]] || [[ "$MODE" = undo ]]; then
                 lines+=("$NOT_START" "  Next:     ${RERUN}")
+            elif [[ -f "$OVERRIDE_FILE" ]]; then
+                lines+=("  Next:     ${UP}" "            restarts the pinned build; then run ${RERUN} again.")
             else
-                lines+=("  Next:     ${START_BAD}" "            brings the current release back; then run ${RERUN} again.")
-            fi ;;
+                lines+=("  Next:     cd ${COMPOSE_DIR} && docker compose start goldenhour-backend goldenhour-frontend"
+                    "            brings the current release back; then run ${RERUN} again.")
+            fi
+            report "${lines[@]}"
+            return 0 ;;
         restoring)
             lines+=("  Database: UNKNOWN. The restore was interrupted; it is one transaction, so it is either"
                 "            unchanged or fully restored."
                 "  Site:     DOWN (application containers stopped). Do not start them by hand."
                 "  Next:     ${RERUN}") ;;
         restored)
-            lines+=("  Database: RESTORED to the state before ${VERSION}."
+            lines+=("  Database: RESTORED to $(restored_text)."
                 "  Site:     DOWN (application containers stopped)."
-                "  Images:   NOT pinned. Do not run 'docker compose up' now: it would start the bad release."
+                "  Images:   NOT pinned to match it. Do not run 'docker compose up' now."
                 "  Next:     fix the error above (is ${COMPOSE_DIR} writable, is the disk full?), then ${RERUN}") ;;
         checking)
             lines+=("  Database: RESTORED; its schema version has NOT been checked."
                 "  Site:     DOWN (application containers stopped). Production is pinned to the previous images."
                 "  Next:     ${RERUN}") ;;
         pinned)
-            lines+=("  Database: RESTORED; schema ${RESTORED_SCHEMA}."
-                "  Site:     DOWN or partly started. Production is pinned to the previous images."
-                "  Next:     ${UP_OLD}") ;;
+            lines+=("  Database: RESTORED to $(restored_text)."
+                "  Site:     DOWN or partly started. The image pin matches the database."
+                "  Next:     ${UP}") ;;
     esac
-    lines+=("  The state before this rollback is saved in ${ORIGINAL}" "  To undo: bash ${UNDO}")
+    lines+=("$(saved_lines)")
     report "${lines[@]}"
 }
 trap report_unfinished EXIT
-# A closed terminal must end in the report above, not kill the script silently on its next write.
-trap '' PIPE
+# A lost terminal must not kill the script on its next write, and from here on a dropped session (HUP) must not
+# stop it half way: Ctrl-C and TERM still do. Child output goes to the log, so no child depends on the terminal.
+trap '' PIPE HUP
 
-# --- 2. Stop the app, leaving the database up ---------------------------------
-# The restore drops the schema, which would wait for ever on the backend's connections.
+# --- 3. Stop the app, leaving the database up ---------------------------------
+# The restore drops the schema, which would wait on the backend's connections.
 say "==> Stopping application containers (database stays up)"
 cd "$COMPOSE_DIR"
-STAGE="stopping"
-docker compose stop goldenhour-backend goldenhour-frontend
+stage stopping
+if ! docker compose stop goldenhour-backend goldenhour-frontend >>"$LOG" 2>&1; then
+    show_log
+    exit 1
+fi
 
-# --- 3. Restore -----------------------------------------------------------------
+# --- 4. Restore -----------------------------------------------------------------
 say "==> Restoring ${DUMP_FILE}"
-printf '%s\n%s\n' "$VERSION" "$ORIGINAL" > "$MARKER"
-STAGE="restoring"
+if [[ "$MODE" = rollback ]]; then
+    printf '%s\n%s\n%s\n' "$VERSION" "$ORIGINAL" "$ORIGINAL_PIN" > "$MARKER"
+fi
+stage restoring
 # ON_ERROR_STOP, and COMMIT sent only after the whole dump:
 #   Without ON_ERROR_STOP, psql reports success having skipped every statement it
 #   could not apply, and would go on to commit half a database.
@@ -288,26 +384,38 @@ STAGE="restoring"
 #   simply ends, so a cut stream (gunzip killed, Ctrl-C, a dropped session) left
 #   a part-restored database. Here a cut stream never reaches COMMIT.
 set +e
-{ printf '%s\n' "$SQL_BEFORE"; gunzip -c "$DUMP_FILE" && printf '%s\n' "$SQL_AFTER"; } \
-    | docker exec -i "$PG_CONTAINER" psql -U "$PG_USER" -d "$PG_DB" -v ON_ERROR_STOP=1 \
+{ printf '%s\n' "$SQL_BEFORE"; gunzip -c "$DUMP_FILE" 2>>"$LOG" && printf '%s\n' "$SQL_AFTER"; } \
+    | docker exec -i "$PG_CONTAINER" psql -U "$PG_USER" -d "$PG_DB" -v ON_ERROR_STOP=1 2>>"$LOG" \
     | grep -F "$COMMIT_MARK" >/dev/null
 RC=("${PIPESTATUS[@]}")
 set -e
 if [[ "${RC[2]}" -ne 0 ]]; then
+    show_log
     # COMMIT was not confirmed. "Unchanged" is proven only if COMMIT was never sent (the stream feeding psql
     # failed) or the server refused a statement (psql exit 3). Anything else may have dropped around COMMIT.
     if [[ "${RC[0]}" -ne 0 ]] || [[ "${RC[1]}" -eq 3 ]]; then
-        lines=("" "ERROR: the restore failed and was not committed — the database is unchanged by this run."
+        lines=("" "ERROR: ${WHAT}: the restore failed and was not committed (details in ${LOG})."
             "  Site:     DOWN (application containers stopped).")
-        if [[ "$PRIOR" = true ]]; then
+        if grep -q 'lock timeout' "$LOG"; then
+            lines+=("  Cause:    another session held a lock for 60 s (a manual psql, or the nightly backup). Close it.")
+        fi
+        if [[ "$MODE" = undo ]]; then
+            lines+=("  Database: unchanged by this run." "  Next:     ${RERUN}")
+            [[ ! -f "$OVERRIDE_FILE" ]] || lines+=("            or restart what was running before: ${UP}")
+        elif [[ "$PRIOR" = true ]]; then
             lines+=("  Database: unchanged by this run; an earlier run may already have restored it."
                 "$NOT_START" "  Next:     ${RERUN}")
         else
             rm -f "$MARKER"
-            lines+=("  Database: unchanged. Production is still on the bad release." "  Next:     ${START_BAD}")
+            if [[ -f "$OVERRIDE_FILE" ]]; then
+                lines+=("  Database: unchanged. Production is still pinned as it was." "  Next:     ${UP}")
+            else
+                lines+=("  Database: unchanged. Production is still on the bad release."
+                    "  Next:     cd ${COMPOSE_DIR} && docker compose start goldenhour-backend goldenhour-frontend")
+            fi
         fi
     else
-        lines=("" "ERROR: the restore ended without confirming its COMMIT."
+        lines=("" "ERROR: ${WHAT}: the restore ended without confirming its COMMIT (details in ${LOG})."
             "  Database: UNKNOWN. It is one transaction, so it is either unchanged or fully restored."
             "  Site:     DOWN (application containers stopped). Do not start them by hand."
             "  Next:     ${RERUN}")
@@ -316,16 +424,27 @@ if [[ "${RC[2]}" -ne 0 ]]; then
     STAGE=""
     exit 1
 fi
-STAGE="restored"
+stage restored
 
-# --- 4. Pin the old digests ----------------------------------------------------
-# Pinned as soon as the database is restored, before anything else can fail: from here a bare
-# `docker compose up` starts the previous build, not the bad release.
+# --- 5. The image pin that matches the restored database ------------------------
+# Written as soon as the database is restored, before anything else can fail: from here a bare
+# `docker compose up` starts the build that belongs to this database.
 # Written as a compose override so the real docker-compose.yml is untouched.
-# It stays on disk deliberately: while it exists, production is pinned to the
+# A rollback's pin stays on disk deliberately: while it exists, production is pinned to the
 # rolled-back build and a stray `docker compose up` cannot silently restore the
 # broken release. Delete it when you fix forward.
-cat > "${OVERRIDE_FILE}.partial" <<OVERRIDE
+if [[ "$MODE" = undo ]]; then
+    # The state is what it was before the rollback: no longer part way through one.
+    rm -f "$MARKER"
+    if [[ "$SAVED_PIN" = "-" ]]; then
+        rm -f "$OVERRIDE_FILE"
+    else
+        cp "$SAVED_PIN" "${OVERRIDE_FILE}.partial"
+        mv "${OVERRIDE_FILE}.partial" "$OVERRIDE_FILE"
+    fi
+    stage pinned
+else
+    cat > "${OVERRIDE_FILE}.partial" <<OVERRIDE
 # Written by scripts/rollback.sh (the MANUAL rollback, database restored) for release ${VERSION}
 # at $(date -u +%Y-%m-%dT%H:%M:%SZ). Production is pinned to the build that preceded ${VERSION}.
 # DELETE THIS FILE when rolling forward again; a bare 'docker compose up' without it
@@ -337,54 +456,60 @@ services:
   goldenhour-frontend:
     image: ${FRONTEND_IMAGE}
 OVERRIDE
-mv "${OVERRIDE_FILE}.partial" "$OVERRIDE_FILE"
-STAGE="checking"
+    mv "${OVERRIDE_FILE}.partial" "$OVERRIDE_FILE"
+    stage checking
 
-# --- 5. Start, only against a schema that is known to match ---------------------
-RESTORED_SCHEMA=""
-for attempt in 1 2 3 4 5; do
-    RESTORED_SCHEMA="$(docker exec "$PG_CONTAINER" psql -U "$PG_USER" -d "$PG_DB" -tAc \
-        "$SCHEMA_VERSION_SQL" | tr -d '[:space:]')" || RESTORED_SCHEMA=""
-    [[ -z "$RESTORED_SCHEMA" ]] || break
-    [[ "$attempt" -eq 5 ]] || sleep 3
-done
-say "    schema now at ${RESTORED_SCHEMA:-(could not be read)} (expected ${SCHEMA_VERSION})"
-REFUSAL=""
-if [[ -z "$RESTORED_SCHEMA" ]]; then
-    REFUSAL="the restored schema version could not be read"
-else
-    case "$SCHEMA_VERSION" in
-        "not recorded"|unknown|none) ;; # nothing to compare with: the restore and the digests are one pair
-        "$RESTORED_SCHEMA") ;;
-        *)
-            if [[ "${ACCEPT_SCHEMA:-}" = "$RESTORED_SCHEMA" ]]; then
-                say "    accepted by ACCEPT_SCHEMA=${ACCEPT_SCHEMA}"
-            else
-                REFUSAL="the restored schema is ${RESTORED_SCHEMA}, but the manifest recorded ${SCHEMA_VERSION}"
-            fi ;;
-    esac
-fi
-if [[ -n "$REFUSAL" ]]; then
-    lines=("" "ROLLBACK OF ${VERSION} STOPPED BEFORE STARTING THE APPLICATION: ${REFUSAL}."
-        "  Database: RESTORED from ${DUMP_FILE}"
-        "  Site:     DOWN (application containers stopped). Production is pinned to the previous images."
-        "  Check:    docker exec ${PG_CONTAINER} psql -U ${PG_USER} -d ${PG_DB} -c \"SELECT version, success FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 5\""
-        "  Next:     ${RERUN}   (restores again and re-checks)")
-    if [[ -n "$RESTORED_SCHEMA" ]]; then
-        lines+=("            If the check shows ${RESTORED_SCHEMA} is right and the manifest is wrong:"
-            "            ACCEPT_SCHEMA=${RESTORED_SCHEMA} ${RERUN}")
+    # --- 6. Start, only against a schema that is known to match -----------------
+    RESTORED_SCHEMA=""
+    for attempt in 1 2 3 4 5; do
+        RESTORED_SCHEMA="$(docker exec "$PG_CONTAINER" psql -U "$PG_USER" -d "$PG_DB" -tAc \
+            "$SCHEMA_VERSION_SQL" 2>>"$LOG" | tr -d '[:space:]')" || RESTORED_SCHEMA=""
+        [[ -z "$RESTORED_SCHEMA" ]] || break
+        [[ "$attempt" -eq 5 ]] || sleep 3
+    done
+    say "    schema now at ${RESTORED_SCHEMA:-(could not be read)} (expected ${SCHEMA_VERSION})"
+    REFUSAL=""
+    if [[ -z "$RESTORED_SCHEMA" ]]; then
+        REFUSAL="the restored schema version could not be read"
+    else
+        case "$SCHEMA_VERSION" in
+            "not recorded"|unknown|none) ;; # nothing to compare with: the restore and the digests are one pair
+            "$RESTORED_SCHEMA") ;;
+            *)
+                if [[ "${ACCEPT_SCHEMA:-}" = "$RESTORED_SCHEMA" ]]; then
+                    say "    accepted by ACCEPT_SCHEMA=${ACCEPT_SCHEMA}"
+                else
+                    REFUSAL="the restored schema is ${RESTORED_SCHEMA}, but the manifest recorded ${SCHEMA_VERSION}"
+                fi ;;
+        esac
     fi
-    lines+=("  The state before this rollback is saved in ${ORIGINAL}" "  To undo: bash ${UNDO}")
-    report "${lines[@]}"
-    STAGE=""
+    if [[ -n "$REFUSAL" ]]; then
+        lines=("" "ROLLBACK OF ${VERSION} STOPPED BEFORE STARTING THE APPLICATION: ${REFUSAL}."
+            "  Database: RESTORED from ${DUMP_FILE}"
+            "  Site:     DOWN (application containers stopped). Production is pinned to the previous images."
+            "  Check:    docker exec ${PG_CONTAINER} psql -U ${PG_USER} -d ${PG_DB} -c \"SELECT version, success FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 5\""
+            "  Next:     ${RERUN}   (restores again and re-checks)")
+        if [[ -n "$RESTORED_SCHEMA" ]]; then
+            lines+=("            If the check shows ${RESTORED_SCHEMA} is right and the manifest is wrong:"
+                "            ACCEPT_SCHEMA=${RESTORED_SCHEMA} ${RERUN}")
+        fi
+        lines+=("$(saved_lines)")
+        report "${lines[@]}"
+        STAGE=""
+        exit 1
+    fi
+    stage pinned
+fi
+
+say "==> Starting the application"
+FILES=(-f docker-compose.yml)
+[[ ! -f "$OVERRIDE_FILE" ]] || FILES+=(-f "$OVERRIDE_FILE")
+if ! docker compose "${FILES[@]}" up -d --no-deps goldenhour-backend goldenhour-frontend >>"$LOG" 2>&1; then
+    show_log
     exit 1
 fi
-STAGE="pinned"
 
-say "==> Starting the previous images"
-docker compose -f docker-compose.yml -f "$OVERRIDE_FILE" up -d --no-deps goldenhour-backend goldenhour-frontend
-
-# --- 6. Confirm it came back ----------------------------------------------------
+# --- 7. Confirm it came back ----------------------------------------------------
 say "==> Waiting for backend health"
 healthy=false
 for _ in $(seq 1 30); do
@@ -398,26 +523,43 @@ for _ in $(seq 1 30); do
 done
 
 STAGE=""
+NAME=ROLLBACK
+[[ "$MODE" = rollback ]] || NAME=UNDO
 if [[ "$healthy" = true ]]; then
-    rm -f "$MARKER"
-    TITLE="ROLLBACK COMPLETE — backend healthy"
+    [[ "$MODE" = undo ]] || rm -f "$MARKER"
+    TITLE="${NAME} COMPLETE — backend healthy"
 else
-    TITLE="ROLLBACK APPLIED — BACKEND NOT HEALTHY, check: docker compose logs goldenhour-backend"
+    TITLE="${NAME} APPLIED — BACKEND NOT HEALTHY, check: docker compose logs goldenhour-backend"
 fi
-DONE_TEXT="
+EARLIER_LINE=""
+[[ -z "$EARLIER" ]] || EARLIER_LINE="  An earlier run's saved state: ${EARLIER}"
+if [[ "$MODE" = rollback ]]; then
+    DONE_TEXT="
 ────────────────────────────────────────────────────────────────────────
 ${TITLE}
 ────────────────────────────────────────────────────────────────────────
   Running:     ${BACKEND_IMAGE}
   Schema:      ${RESTORED_SCHEMA}
   Undo this:   bash ${UNDO}
-               (back to the database saved in ${ORIGINAL}, pin removed, :latest started)
-
+               (back to the database saved in ${ORIGINAL} and the image pin as it was then)
+${EARLIER_LINE}
   Production is PINNED by ${OVERRIDE_FILE}.
   When you fix forward, delete it or the pin will outlive the problem:
       rm ${OVERRIDE_FILE}
 ────────────────────────────────────────────────────────────────────────
 "
-{ date -u +%Y-%m-%dT%H:%M:%SZ; printf '%s\n' "$DONE_TEXT"; } >> "$REPORT" 2>/dev/null || true
+else
+    DONE_TEXT="
+────────────────────────────────────────────────────────────────────────
+${TITLE}
+────────────────────────────────────────────────────────────────────────
+  Database:    restored from ${DUMP_FILE}
+  Image pin:   $([[ -f "$OVERRIDE_FILE" ]] && head -n 1 "$OVERRIDE_FILE" || echo "none (:latest)")
+  The state this undo replaced is saved in ${SAFETY}
+  To put it back: bash ${COPY} --undo ${VERSION} ${SAFETY} -
+────────────────────────────────────────────────────────────────────────
+"
+fi
+note "$DONE_TEXT"
 say "$DONE_TEXT"
 [[ "$healthy" = true ]]

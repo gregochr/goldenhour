@@ -39,9 +39,9 @@
 # usable rollback points (default 5, a whole number >= 1; anything else logs a WARNING and deletes nothing).
 #   - A point is a version V and its WHOLE set: V.json, goldenhour_pre-V.sql.gz, V.nginx.conf,
 #     V.docker-compose.yml, and any of those with an .unusable-<stamp> suffix. Sets go whole or not at all.
-#   - USABLE = V.json passes manifest_complete, the dump exists and it passes gzip -t (this release's own dump
+#   - USABLE = V.json passes manifest_complete, the dump exists and it is complete (dump_complete; this release's own dump
 #     was tested when it was written, so it is not tested twice). Costs one decompression per older dump.
-#   - A point whose manifest and dump are there but whose dump FAILS gzip -t cannot be verified: it is neither
+#   - A point whose manifest and dump are there but whose dump FAILS that check cannot be verified: it is neither
 #     counted nor pruned (a WARNING names it; a person decides). A failed check never deletes anything.
 #   - Sets are ranked by the newest mtime among their files. Every set strictly older than the Nth-newest
 #     usable point is deleted. With fewer than N usable points nothing is deleted.
@@ -98,6 +98,76 @@ log() { echo "[pre-release-backup] $*"; }
 # Checked before the docker preconditions on purpose: keeping a good point needs
 # neither docker nor a running database, and a re-run must not die on them.
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+# --- Reading what is running ---------------------------------------------------
+# Must happen before `docker compose pull`, which overwrites the :latest tag and
+# destroys the only other handle on the outgoing build.
+# Two hops, deliberately. `docker inspect <container>` returns a container object,
+# which has NO RepoDigests field — that lives on the image. Asking a container for
+# it makes the Go template error, and with 2>/dev/null the error is invisible and
+# the output empty, so the guard below fired on every release and aborted the
+# deploy before `docker compose pull`. The container's .Image is the image ID,
+# which does carry RepoDigests.
+digest_of() {
+    local container="$1" image_id digest
+    image_id="$(docker inspect --format='{{.Image}}' "$container" 2>/dev/null)" || return 0
+    [[ -n "$image_id" ]] || return 0
+    digest="$(docker inspect --format='{{if .RepoDigests}}{{index .RepoDigests 0}}{{end}}' \
+        "$image_id" 2>/dev/null || true)"
+    if [[ -n "$digest" ]]; then
+        printf '%s' "$digest"
+        return 0
+    fi
+    # The image is running but reports no RepoDigest. Observed once, on
+    # 2026-07-29, after a `docker compose pull` between releases moved :latest —
+    # it aborted that deploy with `backend=''`. The precise condition is NOT
+    # asserted here: it is image-store-dependent (this host uses the containerd
+    # snapshotter) and could not be reproduced cleanly afterwards.
+    #
+    # Either way the container is fine and only the registry reference is
+    # missing, so fall back to the ledger written by the deploy that started it.
+    ledger_digest "$container" "$image_id"
+}
+
+# Returns the recorded RepoDigest for a container, but ONLY when the ledger's
+# image ID still matches the one actually running. An image ID is a content
+# hash, so that match is what makes the recorded digest a checkable claim about
+# THIS image rather than a guess about a previous one. On any mismatch it
+# returns nothing and the caller aborts, exactly as it would have without a
+# ledger — a manifest pointing at the wrong build is worse than no manifest.
+ledger_digest() {
+    local container="$1" running_id="$2"
+    [[ -f "$LEDGER" ]] || return 0
+    command -v python3 >/dev/null 2>&1 || return 0
+    # stdout is the digest (empty when unusable); any explanation goes to stderr.
+    CONTAINER="$container" RUNNING_ID="$running_id" LEDGER="$LEDGER" python3 - <<'PYEOF'
+import json, os, sys
+
+container = os.environ["CONTAINER"]
+try:
+    with open(os.environ["LEDGER"]) as fh:
+        entry = json.load(fh).get("containers", {}).get(container)
+except Exception as exc:
+    print(f"[pre-release-backup] ledger unreadable ({exc})", file=sys.stderr)
+    sys.exit(0)
+
+if not entry:
+    print(f"[pre-release-backup] ledger has no record for {container}", file=sys.stderr)
+    sys.exit(0)
+
+if entry.get("imageId") != os.environ["RUNNING_ID"]:
+    print(
+        f"[pre-release-backup] ledger for {container} records a DIFFERENT image "
+        "than the one running — ignoring it rather than pinning the wrong build.",
+        file=sys.stderr,
+    )
+    sys.exit(0)
+
+print(f"[pre-release-backup] {container}: image carries no RepoDigest (displaced by a "
+      "newer :latest); recovered from the deploy ledger.", file=sys.stderr)
+sys.stdout.write(entry.get("repoDigest", ""))
+PYEOF
+}
+
 # A manifest is only worth keeping (or writing) if it PARSES and names everything a rollback needs: the dump,
 # both digests and the schema version. A grep for the digests would accept a truncated file whose tail is gone.
 manifest_complete() {
@@ -125,20 +195,41 @@ print(json.load(open(sys.argv[1])).get(sys.argv[2]) or "")
     fi
 }
 
+# A dump is usable only if the whole file decompresses AND pg_dump got to its end: a dump cut short inside a
+# valid gzip (or an empty one) restores "successfully" into a database with tables missing. The line is not the
+# last one (\unrestrict follows it). Same function in rollback.sh (a test keeps them identical).
+dump_complete() { gunzip -c "$1" 2>/dev/null | tail -n 20 | grep '^-- PostgreSQL database dump complete' >/dev/null; }
+# True when the images running now are the ones this manifest would roll back to.
+running_is_rollback_target() {
+    local backend frontend
+    backend="$(digest_of "$BACKEND_CONTAINER")"
+    frontend="$(digest_of "$FRONTEND_CONTAINER")"
+    [[ -n "$backend" ]] && [[ -n "$frontend" ]] \
+        && grep -qF "\"backend\": \"${backend}\"" "$MANIFEST_FILE" \
+        && grep -qF "\"frontend\": \"${frontend}\"" "$MANIFEST_FILE"
+}
 usable_existing_manifest() {
     [[ -f "$MANIFEST_FILE" ]] || return 1
     manifest_complete "$MANIFEST_FILE" || return 1
     [[ -f "$DUMP_FILE" ]] || return 1
-    gzip -t "$DUMP_FILE" 2>/dev/null || return 1
+    dump_complete "$DUMP_FILE" || return 1
     # STALE: record-deployed-images.sh writes the ledger after every SUCCESSFUL deploy, with the release it
     # deployed. A ledger newer than this manifest that names ANOTHER release means one went live after the manifest
     # was taken, so its "outgoing" digests are no longer what the next release replaces. Keeping it would roll back
     # to a build two releases old. The SAME release is this one deployed successfully and now re-run: keep it. A
     # ledger naming no release (written before this) counts as another.
-    if [[ -f "$LEDGER" ]] && [[ "$LEDGER" -nt "$MANIFEST_FILE" ]] \
-        && [[ "$(manifest_field "$LEDGER" release)" != "$RELEASE_VERSION" ]]; then
-        log "the manifest for ${RELEASE_VERSION} is older than the deploy ledger: a newer release went live since — it is stale."
-        return 1
+    if [[ -f "$LEDGER" ]] && [[ "$LEDGER" -nt "$MANIFEST_FILE" ]]; then
+        if [[ "$(manifest_field "$LEDGER" release)" != "$RELEASE_VERSION" ]]; then
+            log "the manifest for ${RELEASE_VERSION} is older than the deploy ledger: a newer release went live since — it is stale."
+            return 1
+        fi
+        # This release did go live, yet the build it replaced is running again: it was rolled back, and what has
+        # been written since is not in that dump. (An automatic rollback of a FAILED deploy writes no ledger, so
+        # its pre-release dump, taken before the release's migrations, is still kept.)
+        if running_is_rollback_target; then
+            log "${RELEASE_VERSION} was deployed and then rolled back: the manifest's dump is old — it is stale."
+            return 1
+        fi
     fi
     return 0
 }
@@ -229,12 +320,12 @@ prune_old_rollback_points() {
             && [[ -f "${RELEASE_DIR}/goldenhour_pre-${v}.sql.gz" ]]; then
             usable_of[i]=1
             if [[ "$v" != "$RELEASE_VERSION" ]] \
-                && ! gzip -t "${RELEASE_DIR}/goldenhour_pre-${v}.sql.gz" 2>/dev/null; then
+                && ! dump_complete "${RELEASE_DIR}/goldenhour_pre-${v}.sql.gz"; then
                 usable_of[i]=2
-                log "WARNING: the dump of ${v} fails its integrity check: not counted, not deleted. Look at it."
+                log "WARNING: the dump of ${v} is damaged or incomplete: not counted, not deleted. Look at it."
                 # Shown on the deploy run's summary: the log of a green deploy is not read.
                 [[ -z "${GITHUB_ACTIONS:-}" ]] \
-                    || echo "::warning::The pre-release dump of ${v} on the host fails gzip -t and was kept. Look at it."
+                    || echo "::warning::The pre-release dump of ${v} on the host is damaged or incomplete and was kept. Look at it."
             fi
         fi
     done
@@ -319,75 +410,6 @@ command -v docker >/dev/null 2>&1 \
     || { echo "ERROR: ${PG_CONTAINER} is not running here — cannot back up before release." >&2; exit 1; }
 
 # --- Record what is running RIGHT NOW, before anything is pulled --------------
-# Must happen before `docker compose pull`, which overwrites the :latest tag and
-# destroys the only other handle on the outgoing build.
-# Two hops, deliberately. `docker inspect <container>` returns a container object,
-# which has NO RepoDigests field — that lives on the image. Asking a container for
-# it makes the Go template error, and with 2>/dev/null the error is invisible and
-# the output empty, so the guard below fired on every release and aborted the
-# deploy before `docker compose pull`. The container's .Image is the image ID,
-# which does carry RepoDigests.
-digest_of() {
-    local container="$1" image_id digest
-    image_id="$(docker inspect --format='{{.Image}}' "$container" 2>/dev/null)" || return 0
-    [[ -n "$image_id" ]] || return 0
-    digest="$(docker inspect --format='{{if .RepoDigests}}{{index .RepoDigests 0}}{{end}}' \
-        "$image_id" 2>/dev/null || true)"
-    if [[ -n "$digest" ]]; then
-        printf '%s' "$digest"
-        return 0
-    fi
-    # The image is running but reports no RepoDigest. Observed once, on
-    # 2026-07-29, after a `docker compose pull` between releases moved :latest —
-    # it aborted that deploy with `backend=''`. The precise condition is NOT
-    # asserted here: it is image-store-dependent (this host uses the containerd
-    # snapshotter) and could not be reproduced cleanly afterwards.
-    #
-    # Either way the container is fine and only the registry reference is
-    # missing, so fall back to the ledger written by the deploy that started it.
-    ledger_digest "$container" "$image_id"
-}
-
-# Returns the recorded RepoDigest for a container, but ONLY when the ledger's
-# image ID still matches the one actually running. An image ID is a content
-# hash, so that match is what makes the recorded digest a checkable claim about
-# THIS image rather than a guess about a previous one. On any mismatch it
-# returns nothing and the caller aborts, exactly as it would have without a
-# ledger — a manifest pointing at the wrong build is worse than no manifest.
-ledger_digest() {
-    local container="$1" running_id="$2"
-    [[ -f "$LEDGER" ]] || return 0
-    command -v python3 >/dev/null 2>&1 || return 0
-    # stdout is the digest (empty when unusable); any explanation goes to stderr.
-    CONTAINER="$container" RUNNING_ID="$running_id" LEDGER="$LEDGER" python3 - <<'PYEOF'
-import json, os, sys
-
-container = os.environ["CONTAINER"]
-try:
-    with open(os.environ["LEDGER"]) as fh:
-        entry = json.load(fh).get("containers", {}).get(container)
-except Exception as exc:
-    print(f"[pre-release-backup] ledger unreadable ({exc})", file=sys.stderr)
-    sys.exit(0)
-
-if not entry:
-    print(f"[pre-release-backup] ledger has no record for {container}", file=sys.stderr)
-    sys.exit(0)
-
-if entry.get("imageId") != os.environ["RUNNING_ID"]:
-    print(
-        f"[pre-release-backup] ledger for {container} records a DIFFERENT image "
-        "than the one running — ignoring it rather than pinning the wrong build.",
-        file=sys.stderr,
-    )
-    sys.exit(0)
-
-print(f"[pre-release-backup] {container}: image carries no RepoDigest (displaced by a "
-      "newer :latest); recovered from the deploy ledger.", file=sys.stderr)
-sys.stdout.write(entry.get("repoDigest", ""))
-PYEOF
-}
-
 PREV_BACKEND="$(digest_of "$BACKEND_CONTAINER")"
 PREV_FRONTEND="$(digest_of "$FRONTEND_CONTAINER")"
 
@@ -457,9 +479,9 @@ if ! docker exec "$PG_CONTAINER" pg_dump -U "$PG_USER" -d "$PG_DB" \
     exit 1
 fi
 
-if ! gzip -t "${DUMP_FILE}.partial"; then
+if ! dump_complete "${DUMP_FILE}.partial"; then
     rm -f "${DUMP_FILE}.partial"
-    echo "ERROR: dump failed its integrity check — aborting the release." >&2
+    echo "ERROR: the dump is damaged or incomplete — aborting the release." >&2
     exit 1
 fi
 

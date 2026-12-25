@@ -34,7 +34,7 @@ case "$*" in
     *"{{.Image}}"*) echo "sha256:image-id" ;;
     *RepoDigests*) echo "ghcr.io/gregochr/goldenhour-${IMAGE_FLAVOUR:-old}@sha256:$(printf '%s' "${IMAGE_FLAVOUR:-old}" | sha256sum | cut -c1-64)" ;;
     *psql*) echo "195" ;;
-    *pg_dump*) echo "-- a fake dump taken at ${DUMP_STAMP:-first}" ;;
+    *pg_dump*) printf '%s\n' "-- a fake dump taken at ${DUMP_STAMP:-first}" "${DUMP_END--- PostgreSQL database dump complete}" ;;
 esac
 exit 0
 EOF
@@ -45,6 +45,7 @@ EOF
     export CALL_LOG="$CASE/calls.log" BACKUP_DIR="$CASE/backups" COMPOSE_DIR="$CASE/compose"
     export DEPLOYED_IMAGES_LEDGER="$CASE/no-ledger.json"
     export PATH="$CASE/bin:$ORIGINAL_PATH"
+    unset DUMP_END
     export IMAGE_FLAVOUR=old DUMP_STAMP=first
     R="$BACKUP_DIR/pre-release"
 }
@@ -209,7 +210,7 @@ seed_point() {
     mkdir -p "$R"
     printf '{"releasing":"%s","taken_at":"x","rollback_to":{"backend":"x","frontend":"y","schema_version":"1"},"dump":"goldenhour_pre-%s.sql.gz","nginx_conf":"%s.nginx.conf","compose_file":"%s.docker-compose.yml"}\n' \
         "$v" "$v" "$v" "$v" > "$R/$v.json"
-    echo "dump $v" | gzip > "$R/goldenhour_pre-$v.sql.gz"
+    printf '%s\n' "dump $v" "-- PostgreSQL database dump complete" | gzip > "$R/goldenhour_pre-$v.sql.gz"
     echo "nginx $v" > "$R/$v.nginx.conf"
     echo "compose $v" > "$R/$v.docker-compose.yml"
     touch -t "$t" "$R/$v.json" "$R/goldenhour_pre-$v.sql.gz" "$R/$v.nginx.conf" "$R/$v.docker-compose.yml"
@@ -508,7 +509,7 @@ PRE_RELEASE_KEEP=3 run_backup v8
 assert_eq "exit 0" 0 "$RC"
 assert_eq "the oldest good point is not pushed out" 4 "$(set_count v1)"
 assert_eq "the corrupt set is left" 4 "$(set_count v3)"
-assert_contains "warns" "$OUT" "WARNING: the dump of v3 fails its integrity check"
+assert_contains "warns" "$OUT" "WARNING: the dump of v3 is damaged or incomplete"
 
 echo "-- retention: a corrupt set OLDER than every kept point is not deleted either"
 new_case
@@ -558,5 +559,41 @@ seed_point v1 202601010000
 echo "not gzip" > "$R/goldenhour_pre-v1.sql.gz"
 GITHUB_ACTIONS="" run_backup v8
 assert_not_contains "no annotation outside Actions" "$OUT" "::warning::"
+
+echo "-- deployed, rolled back by hand, deployed again: the old dump is stale, a fresh one is taken"
+new_case
+run_backup v9
+touch -t 202601010000 "$R/v9.json" "$R/goldenhour_pre-v9.sql.gz"
+echo '{"release": "v9", "containers": {}}' > "$DEPLOYED_IMAGES_LEDGER"
+export DUMP_STAMP=second
+run_backup v9
+assert_contains "stale" "$OUT" "rolled back"
+assert_contains "a fresh dump" "$(gunzip -c "$R/goldenhour_pre-v9.sql.gz")" "taken at second"
+
+echo "-- an automatic rollback (no ledger written) keeps the dump from before the migrations"
+new_case
+run_backup v9
+export DUMP_STAMP=second
+run_backup v9
+assert_contains "kept" "$OUT" "keeping the first"
+
+echo "-- a dump cut short inside a valid gzip is not a dump: at writing, at keep-first, and in retention"
+new_case
+export DUMP_END="-- cut short"
+run_backup v9
+assert_eq "written incomplete: exit 1" 1 "$RC"
+assert_file_missing "no manifest" "$R/v9.json"
+unset DUMP_END
+run_backup v9
+echo "-- cut short" | gzip > "$R/goldenhour_pre-v9.sql.gz"
+run_backup v9
+assert_contains "not kept" "$OUT" "moved an unusable earlier file aside"
+new_case
+seed_point v1 202601010000; seed_point v2 202601020000
+echo "" | gzip > "$R/goldenhour_pre-v2.sql.gz"
+touch -t 202601020000 "$R/goldenhour_pre-v2.sql.gz"
+PRE_RELEASE_KEEP=2 run_backup v8
+assert_eq "the good point stays" 4 "$(set_count v1)"
+assert_contains "warns" "$OUT" "WARNING: the dump of v2 is damaged or incomplete"
 
 finish_tests
