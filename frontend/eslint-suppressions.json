@@ -86,11 +86,6 @@
       "count": 2
     }
   },
-  "src/components/NlcSightingBanner.jsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/components/PlanSearch.jsx": {
     "complexity": {
       "count": 1
@@ -120,11 +115,6 @@
       "count": 1
     },
     "max-statements": {
-      "count": 1
-    }
-  },
-  "src/components/ScoreBar.jsx": {
-    "complexity": {
       "count": 1
     }
   },
@@ -189,11 +179,6 @@
       "count": 1
     }
   },
-  "src/components/WindowComingUpWarning.jsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/components/WindowFirstHeatStrip.jsx": {
     "max-lines-per-function": {
       "count": 1
@@ -234,11 +219,6 @@
       "count": 1
     }
   },
-  "src/components/WindowWarningsBody.jsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/components/YourPlacesRow.jsx": {
     "complexity": {
       "count": 1
@@ -260,11 +240,6 @@
       "count": 1
     }
   },
-  "src/components/ask/AskField.jsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/components/ask/AskInputRow.jsx": {
     "complexity": {
       "count": 1
@@ -278,11 +253,6 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/auth/PasswordInput.jsx": {
-    "complexity": {
       "count": 1
     }
   },
@@ -620,11 +590,6 @@
       "count": 2
     }
   },
-  "src/components/shared/CloseButton.jsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/components/skyeval/FixturesTab.jsx": {
     "max-lines-per-function": {
       "count": 1
@@ -653,11 +618,6 @@
   },
   "src/components/skyeval/VersionCompare.jsx": {
     "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/subregions/ComingUpOutsideDoor.jsx": {
-    "complexity": {
       "count": 1
     }
   },
