@@ -75,6 +75,18 @@ describe('DispositionBreakdown rows and bar', () => {
     expect(after[3].className).toBe('min-w-0 break-words focus:outline-hidden');
   });
 
+  it('does not take focus back when the parent re-renders after "+{n} more"', async () => {
+    getDispositionBreakdown.mockResolvedValue(two);
+    const { rerender } = render(<DispositionBreakdown jobRunId={1} onLoaded={() => {}} />);
+    await settle();
+    open('SKIPPED_TRIAGED');
+    fireEvent.click(screen.getByTestId('disposition-more-SKIPPED_TRIAGED'));
+    const button = screen.getByTestId('disposition-row-SKIPPED_TRIAGED').querySelector('button');
+    button.focus();
+    rerender(<DispositionBreakdown jobRunId={1} onLoaded={() => {}} />);
+    expect(button).toHaveFocus();
+  });
+
   it('focuses without scrolling', async () => {
     getDispositionBreakdown.mockResolvedValue(two);
     const focus = vi.spyOn(HTMLElement.prototype, 'focus');

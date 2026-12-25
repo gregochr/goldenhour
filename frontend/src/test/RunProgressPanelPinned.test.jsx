@@ -62,6 +62,22 @@ describe('RunProgressPanel header and figures', () => {
     ]);
   });
 
+  it('sizes each share unrounded, from its own count', () => {
+    render(<RunProgressPanel jobRunId={7} />);
+    send('onSummary', summary({ total: 7, completed: 1, inProgress: 0, failed: 2, skipped: 3, triaged: 1 }));
+    const widths = [...bar().children].map((s) => [s.className, parseFloat(s.style.width)]);
+    expect(widths).toEqual([
+      ['bg-ok h-full', expect.closeTo(100 / 7, 4)], ['bg-danger h-full', expect.closeTo(200 / 7, 4)],
+      ['bg-edge h-full', expect.closeTo(300 / 7, 4)], ['bg-ink-4 h-full', expect.closeTo(100 / 7, 4)],
+    ]);
+  });
+
+  it('replaces every underscore of a phase', () => {
+    render(<RunProgressPanel jobRunId={7} />);
+    send('onSummary', summary({ phase: 'A_B_C' }));
+    expect(header().firstElementChild.textContent).toBe('Run Progress (A B C)');
+  });
+
   it('draws no segment or count that is zero', () => {
     render(<RunProgressPanel jobRunId={7} />);
     send('onSummary', summary({ completed: 10, inProgress: 0, failed: 0, skipped: 0, triaged: 0 }));
@@ -109,6 +125,13 @@ describe('RunProgressPanel task rows', () => {
     expect(rows()[0]).toContain('Complete');
     send('onTask', task('a', 'A', 'FAILED'));
     expect(rows()[0]).toContain('Failed');
+  });
+
+  it('holds a triaged row against a late update', () => {
+    render(<RunProgressPanel jobRunId={7} />);
+    send('onTask', task('a', 'A', 'TRIAGED'));
+    send('onTask', task('a', 'A', 'PENDING'));
+    expect(rows()[0]).toContain('Triaged');
   });
 
   it('keeps the same row node as its task moves on', () => {
