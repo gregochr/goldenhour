@@ -12,6 +12,7 @@ import { MapPeekWindowsSection } from '../components/map/MapPeekSheet.jsx';
 import { OlderDayFailureProvider } from '../context/OlderDayFailureContext.jsx';
 import { MapScreenContext } from '../context/MapScreenContext.jsx';
 import AppMain from '../components/app/AppMain.jsx';
+import MapTopLeftChrome from '../components/map/MapTopLeftChrome.jsx';
 
 let mobile = false;
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mobile }));
@@ -152,6 +153,42 @@ describe('a failed older-day load on the phone sheet', () => {
   it('draws nothing with no failure', () => {
     sheet(null);
     expect(screen.queryByTestId('wf-map-peek-failed')).toBeNull();
+  });
+});
+
+describe('a failed older-day load on the phone’s map', () => {
+  const chrome = ({ phone = true, expanded = false, date = OLDER } = {}) => {
+    const view = render(
+      <OlderDayFailureProvider date={date} onClear={() => {}}>
+        <MapTopLeftChrome
+          windowSlot={document.createElement('div')}
+          windowControl={{ events: [], activeIndex: 0, onSelect: () => {}, pillOverride: phone ? { expanded } : null }}
+          olderDay={{ canLoad: true, label: 'Fri 28' }}
+          bestBet={{}}
+          pulldown={{ phone, onOpenChange: () => {}, bigSeas: {} }}
+          warnings={{ eventKey: 'a', warnings: [] }}
+          find={{}}
+        />
+      </OlderDayFailureProvider>,
+    );
+    return view;
+  };
+  const row = () => screen.queryByTestId('wf-map-older-failed');
+
+  it('draws the sentence as the last row, outside any live region', () => {
+    chrome();
+    expect(row().textContent).toBe(LINE);
+    expect(screen.getByTestId('wf-map-chrome-tl').lastElementChild).toBe(row());
+    expect(row().closest('[aria-live],[role="status"],[role="alert"]')).toBeNull();
+  });
+
+  it.each([
+    ['on a wider screen', { phone: false }],
+    ['while the sheet’s windows are open', { expanded: true }],
+    ['with no failure', { date: null }],
+  ])('draws no row %s', (_when, given) => {
+    chrome(given);
+    expect(row()).toBeNull();
   });
 });
 
