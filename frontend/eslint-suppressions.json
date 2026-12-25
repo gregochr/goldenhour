@@ -1,9 +1,4 @@
 {
-  "src/components/HotTopicSimulation.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/ManageView.jsx": {
     "complexity": {
       "count": 1
@@ -39,11 +34,6 @@
       "count": 1
     },
     "max-statements": {
-      "count": 1
-    }
-  },
-  "src/components/RewindView.jsx": {
-    "max-lines-per-function": {
       "count": 1
     }
   },
@@ -103,14 +93,6 @@
       "count": 2
     }
   },
-  "src/components/WarningsAdminPanel.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/WindowFirstHeatStrip.jsx": {
     "max-lines-per-function": {
       "count": 1
@@ -150,14 +132,6 @@
   },
   "src/components/data/TideRangeBar.jsx": {
     "complexity": {
-      "count": 1
-    }
-  },
-  "src/components/locations/DrivePointField.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
       "count": 1
     }
   },
@@ -380,17 +354,6 @@
       "count": 1
     }
   },
-  "src/context/AskContext.jsx": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "max-statements": {
-      "count": 1
-    }
-  },
   "src/context/WindowFirstBriefingContext.jsx": {
     "complexity": {
       "count": 1
@@ -400,22 +363,6 @@
     }
   },
   "src/hooks/useHeatCanvas.js": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/hooks/useLocationAdd.js": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/hooks/useLocationEditor.js": {
     "complexity": {
       "count": 1
     },

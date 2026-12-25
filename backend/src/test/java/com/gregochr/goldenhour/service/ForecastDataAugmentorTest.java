@@ -31,6 +31,7 @@ import java.time.MonthDay;
 import java.util.Optional;
 import java.util.Set;
 
+import static org.mockito.Mockito.mock;
 import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 
@@ -72,7 +73,7 @@ class ForecastDataAugmentorTest {
         // tide-service / lunar stubs and assertions continue to drive behaviour unchanged
         // through the extracted single derivation seam.
         augmentor = new ForecastDataAugmentor(openMeteoService, solarService, tideService,
-                new TideFactDeriver(tideService, lunarPhaseService, solarService),
+                new TideFactDeriver(tideService, lunarPhaseService, solarService, mock(TideLevelIndex.class)),
                 null, null, null,
                 new SeasonalWindow(MonthDay.of(4, 18), MonthDay.of(5, 18), "BLUEBELL"));
     }
