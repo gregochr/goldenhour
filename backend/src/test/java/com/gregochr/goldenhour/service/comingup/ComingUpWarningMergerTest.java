@@ -70,7 +70,20 @@ class ComingUpWarningMergerTest {
     }
 
     private static ComingUpResponse feed(ComingUpEntry... entries) {
-        return new ComingUpResponse(TODAY, null, new ComingUpCounts(2, 1, Map.of("coastal", 1)), List.of(entries));
+        return new ComingUpResponse(TODAY, null, new ComingUpCounts(2, 1, Map.of("coastal", 1)), List.of(entries),
+                false);
+    }
+
+    @Test
+    @DisplayName("merging warnings keeps the mark that a read failed")
+    void mergeKeepsTheDegradedMark() {
+        ComingUpResponse thin = new ComingUpResponse(TODAY, null, null, List.of(), true);
+        when(warningService.served()).thenReturn(enabled(beyond("W1")));
+
+        ComingUpResponse merged = merger.merge(thin, 90);
+
+        assertThat(merged.entries()).hasSize(1);
+        assertThat(merged.degraded()).isTrue();
     }
 
     @Test
@@ -218,7 +231,7 @@ class ComingUpWarningMergerTest {
     void midnightEndBst() {
         ComingUpWarningMerger summer = new ComingUpWarningMerger(warningService,
                 Clock.fixed(Instant.parse("2026-07-14T12:00:00Z"), ZoneOffset.UTC));
-        ComingUpResponse feed = new ComingUpResponse(LocalDate.of(2026, 7, 14), null, null, List.of());
+        ComingUpResponse feed = new ComingUpResponse(LocalDate.of(2026, 7, 14), null, null, List.of(), false);
         // Today 14 July, last scored day 17 July; 23:00Z on the 17th is 00:00 BST on the 18th.
         when(warningService.served()).thenReturn(enabled(
                 warning("W1", "AMBER", List.of("WIND"), "2026-07-15T08:00:00Z", "2026-07-17T23:00:00Z", null)));
@@ -249,7 +262,7 @@ class ComingUpWarningMergerTest {
         when(warningService.served()).thenReturn(enabled(beyond("W1"), beyond("W2")));
 
         ComingUpResponse merged = merger.merge(feed(), 90);
-        ComingUpResponse nullCounts = merger.merge(new ComingUpResponse(TODAY, null, null, List.of()), 90);
+        ComingUpResponse nullCounts = merger.merge(new ComingUpResponse(TODAY, null, null, List.of(), false), 90);
 
         assertThat(merged.counts().fixed()).isEqualTo(2);
         assertThat(merged.counts().forecast()).isEqualTo(3);

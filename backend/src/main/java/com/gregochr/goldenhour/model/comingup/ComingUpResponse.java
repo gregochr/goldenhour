@@ -40,19 +40,6 @@ public record ComingUpResponse(
     }
 
     /**
-     * A response built with every read succeeding.
-     *
-     * @param builtFor the served UK civil date
-     * @param bands    the surprise-score band edges
-     * @param counts   fixed/forecast/family counts
-     * @param entries  the chronology entries
-     */
-    public ComingUpResponse(LocalDate builtFor, ComingUpBands bands, ComingUpCounts counts,
-            List<ComingUpEntry> entries) {
-        this(builtFor, bands, counts, entries, false);
-    }
-
-    /**
      * Returns a copy with {@code entries} replaced.
      *
      * @param newEntries the replacement entries

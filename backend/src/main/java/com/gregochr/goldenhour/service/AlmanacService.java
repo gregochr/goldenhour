@@ -14,6 +14,8 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -86,30 +88,53 @@ public class AlmanacService {
     /** Serialises {@link #refresh()} — see the note inside it. */
     private final Object refreshLock = new Object();
 
+    /** How long a feed with a source or a read missing is served before a reader rebuilds it. */
+    static final Duration RETRY_THIN_AFTER = Duration.ofMinutes(5);
+
     /**
      * One day's built feed, keyed by the day it was built for and the length asked for.
      *
      * @param builtFor      the date the feed starts at
      * @param days          the number of days requested
+     * @param builtAt       when it was built, or last kept over a thinner rebuild
      * @param response      the assembled response
      * @param failedSources how many sources contributed nothing to it
+     * @param events        which events it was built from
      */
-    private record CachedFeed(LocalDate builtFor, int days, ComingUpResponse response, int failedSources) {
+    private record CachedFeed(LocalDate builtFor, int days, Instant builtAt, ComingUpResponse response,
+            int failedSources, List<EventKey> events) {
+
+        /** Whether a reader asking for {@code wanted} days today can be answered from this feed. */
+        boolean answers(LocalDate today, int wanted, Instant now) {
+            boolean thin = failedSources > 0 || response.degraded();
+            return builtFor.isEqual(today) && days == wanted
+                    && !(thin && Duration.between(builtAt, now).compareTo(RETRY_THIN_AFTER) > 0);
+        }
 
         /**
-         * Whether this feed should stay in place of {@code fresh}: same day, and {@code fresh} lost more,
-         * a whole source counting for more than a failed read inside an entry.
+         * Whether this feed should stay in place of {@code fresh}: same day, covering at least as much, and
+         * {@code fresh} lost more, a whole source counting for more than a failed read inside an entry. A
+         * failed read alone does not hold back new dates.
          */
         boolean isFullerThan(CachedFeed fresh) {
-            if (!builtFor.isEqual(fresh.builtFor)) {
+            if (!builtFor.isEqual(fresh.builtFor) || days < fresh.days) {
                 return false;
             }
             if (failedSources != fresh.failedSources) {
                 return failedSources < fresh.failedSources;
             }
-            return !response.degraded() && fresh.response.degraded();
+            // Feeds of different lengths hold different events by construction, so only equal ones compare.
+            return !response.degraded() && fresh.response.degraded()
+                    && (days != fresh.days || events.equals(fresh.events));
+        }
+
+        CachedFeed keptAt(Instant now) {
+            return new CachedFeed(builtFor, days, now, response, failedSources, events);
         }
     }
+
+    /** The identity of an event a feed was built from. */
+    private record EventKey(String type, LocalDate start, LocalDate end) { }
 
     /**
      * Constructs an {@code AlmanacService}.
@@ -174,23 +199,30 @@ public class AlmanacService {
         }
 
         CachedFeed cached = cache.get();
-        if (cached != null && cached.builtFor().isEqual(today) && cached.days() == clamped) {
+        Instant now = clock.instant();
+        if (cached != null && cached.answers(today, clamped, now)) {
             return cached.response();
         }
 
-        Assembled assembled = assemble(today, today.plusDays(clamped - 1L));
-        ComingUpResponse built = assembled.response();
-        CachedFeed fresh = new CachedFeed(today, clamped, built, assembled.failedSources());
-        // A thinner answer for another length is served but must not push a fuller one out of the slot.
+        CachedFeed fresh = buildFeed(today, clamped, now);
+        // A thinner rebuild never pushes a fuller feed out of the slot; keeping it restarts its wait.
         if (cached != null && cached.isFullerThan(fresh)) {
-            return built;
+            cache.compareAndSet(cached, cached.keptAt(now));
+            return cached.days() == clamped ? cached.response() : fresh.response();
         }
         // Fill the slot only if it is still the one this reader found wanting. A refresh() that
         // landed while this build ran was built from newer data (the pipeline tail runs it after a
         // cycle has written), so it must win; a plain set would put this older answer over it until
         // the next cycle. A lost race still returns what was built — correct when it started.
         cache.compareAndSet(cached, fresh);
-        return built;
+        return fresh.response();
+    }
+
+    /** Assembles today's feed of the given length, ready to cache. */
+    private CachedFeed buildFeed(LocalDate today, int days, Instant now) {
+        Assembled assembled = assemble(today, today.plusDays(days - 1L));
+        return new CachedFeed(today, days, now, assembled.response(), assembled.failedSources(),
+                assembled.events());
     }
 
     /**
@@ -223,9 +255,9 @@ public class AlmanacService {
         synchronized (refreshLock) {
             LocalDate today = ForecastHorizon.today(clock);
             long started = System.nanoTime();
-            Assembled assembled = assemble(today, today.plusDays(DEFAULT_DAYS - 1L));
-            ComingUpResponse built = assembled.response();
-            CachedFeed fresh = new CachedFeed(today, DEFAULT_DAYS, built, assembled.failedSources());
+            Instant now = clock.instant();
+            CachedFeed fresh = buildFeed(today, DEFAULT_DAYS, now);
+            ComingUpResponse built = fresh.response();
             // A source or a read that failed leaves a hole the build papers over (a thinner card beats an
             // empty tab). On a cold cache that is still the best answer available — it is what a reader's
             // own miss-build would have cached — but it must never REPLACE a fuller feed already standing
@@ -233,14 +265,14 @@ public class AlmanacService {
             // feed stays; the next cycle's refresh tries again. Atomic, so a miss-build cannot slip
             // between the comparison and the swap.
             CachedFeed kept = cache.updateAndGet(current ->
-                    current != null && current.isFullerThan(fresh) ? current : fresh);
+                    current != null && current.isFullerThan(fresh) ? current.keptAt(now) : fresh);
             if (kept != fresh) {
                 LOG.warn("Almanac refresh for {} kept the previous feed, which is fuller: {} source(s) failed, "
-                        + "reads degraded: {}", today, assembled.failedSources(), built.degraded());
+                        + "reads degraded: {}", today, fresh.failedSources(), built.degraded());
                 return false;
             }
             LOG.info("Almanac feed refreshed for {} ({} days, {} entries, {} source(s) failed, reads degraded: {}) "
-                    + "in {} ms", today, DEFAULT_DAYS, built.entries().size(), assembled.failedSources(),
+                    + "in {} ms", today, DEFAULT_DAYS, built.entries().size(), fresh.failedSources(),
                     built.degraded(), (System.nanoTime() - started) / 1_000_000L);
         }
         return true;
@@ -284,8 +316,8 @@ public class AlmanacService {
     /** The raw events plus how many sources failed to contribute to them. */
     private record Built(List<AlmanacEvent> events, int failedSources) { }
 
-    /** What {@link #assemble} produced, with the same failure count carried alongside. */
-    private record Assembled(ComingUpResponse response, int failedSources) { }
+    /** What {@link #assemble} produced, with the failure count and the events it was built from. */
+    private record Assembled(ComingUpResponse response, int failedSources, List<EventKey> events) { }
 
     private Built buildCounting(LocalDate from, LocalDate to) {
         List<AlmanacEvent> all = new ArrayList<>();
@@ -321,7 +353,9 @@ public class AlmanacService {
                 .filter(event -> !event.endDate().isBefore(builtFor))
                 .toList();
         ComingUpResponse core = assembler.assemble(builtFor, eligible);
-        return new Assembled(core, built.failedSources());
+        return new Assembled(core, built.failedSources(), eligible.stream()
+                .map(event -> new EventKey(event.type(), event.startDate(), event.endDate()))
+                .toList());
     }
 
     /**

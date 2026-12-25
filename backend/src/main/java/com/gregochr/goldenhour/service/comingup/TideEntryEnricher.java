@@ -265,8 +265,11 @@ final class TideEntryEnricher {
             return query.get();
         } catch (RuntimeException e) {
             s.degraded = true;
-            log.warn("Coming up: {} unavailable for {} {}: {}", what, s.event.type(), s.event.startDate(),
-                    e.toString());
+            // One line per kind of read per build, so a database that is down does not log every run.
+            if (s.warnedReads.add(what)) {
+                log.warn("Coming up: {} unavailable for {} {}: {}", what, s.event.type(), s.event.startDate(),
+                        e.toString());
+            }
             return fallback;
         }
     }
@@ -384,6 +387,11 @@ final class TideEntryEnricher {
      * at all, and would print a false claim a reader can falsify by scrolling up.
      */
     static void markTideSuperlativesAndThresholds(List<StagedEntry> staged) {
+        // A run whose peak could not be read may have been the biggest: compare nothing rather than guess.
+        if (staged.stream().anyMatch(s -> isTideRun(s.event.type()) && s.degraded
+                && Double.isNaN(s.tideRangeMetres))) {
+            return;
+        }
         List<StagedEntry> tideRuns = staged.stream()
                 .filter(s -> isTideRun(s.event.type()) && !Double.isNaN(s.tideRangeMetres))
                 .sorted(Comparator.comparing(s -> s.event.startDate()))

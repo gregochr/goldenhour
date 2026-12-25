@@ -131,9 +131,10 @@ public class ComingUpAssembler {
         List<LocationEntity> coastalRoster = roster.orElse(List.of());
         boolean degraded = roster.isEmpty();
 
+        Set<String> warnedReads = new HashSet<>();
         List<StagedEntry> staged = new ArrayList<>();
         for (AlmanacEvent event : eligibleEvents) {
-            staged.add(stage(builtFor, event, coastalRoster));
+            staged.add(stage(builtFor, event, coastalRoster, warnedReads));
         }
         List<StagedEntry> eligibleStaged = List.copyOf(staged);
         for (AlmanacEvent event : partnersOnly) {
@@ -149,7 +150,7 @@ public class ComingUpAssembler {
                 continue;
             }
             try {
-                StagedEntry partner = stage(builtFor, event, coastalRoster);
+                StagedEntry partner = stage(builtFor, event, coastalRoster, warnedReads);
                 partner.partnerOnly = true;
                 staged.add(partner);
             } catch (RuntimeException e) {
@@ -200,8 +201,10 @@ public class ComingUpAssembler {
 
     // ── Staging: one entry, before merge/superlative/threshold passes ─────────
 
-    private StagedEntry stage(LocalDate builtFor, AlmanacEvent event, List<LocationEntity> coastalRoster) {
+    private StagedEntry stage(LocalDate builtFor, AlmanacEvent event, List<LocationEntity> coastalRoster,
+            Set<String> warnedReads) {
         StagedEntry s = new StagedEntry();
+        s.warnedReads = warnedReads;
         s.event = event;
         s.meta = event.meta();
         s.startDate = event.startDate();

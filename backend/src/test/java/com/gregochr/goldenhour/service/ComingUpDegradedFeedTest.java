@@ -30,11 +30,13 @@ import org.slf4j.LoggerFactory;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -86,6 +88,8 @@ class ComingUpDegradedFeedTest {
 
     private final Set<Read> broken = EnumSet.noneOf(Read.class);
     private boolean sourceDown;
+    private int sourceCalls;
+    private final List<AlmanacEvent> extraEvents = new ArrayList<>();
     private Instant now = CLOCK.instant();
     private final Clock clock = new Clock() {
         @Override
@@ -126,10 +130,14 @@ class ComingUpDegradedFeedTest {
         AlmanacSource meteors = (f, t) -> List.of(event("meteor", DAY.plusDays(5), DAY.plusDays(5), Map.of()),
                 event("equinox", DAY.plusDays(13), DAY.plusDays(13), Map.of()));
         AlmanacSource tides = (f, t) -> {
+            sourceCalls++;
             if (sourceDown) {
                 throw new IllegalStateException("source down");
             }
-            return List.of(event("spring-tide", DAY, END, Map.of("range", "4.9 m", "rangeAnomaly", "+1.6")));
+            List<AlmanacEvent> events = new ArrayList<>(extraEvents);
+            events.removeIf(extra -> extra.startDate().isAfter(t));
+            events.add(event("spring-tide", DAY, END, Map.of("range", "4.9 m", "rangeAnomaly", "+1.6")));
+            return events;
         };
         service = new AlmanacService(List.of(meteors, tides), clock, new ComingUpAssembler(locationRepository,
                 tideRunBuilder, tideRunPeakHistory, dailyRangeHistory, tideService, new ComingUpScoringProperties(),
@@ -258,6 +266,7 @@ class ComingUpDegradedFeedTest {
     @Test
     @DisplayName("a reader asking for another length is answered thin without losing the complete feed")
     void otherLengthDoesNotEvictTheCompleteFeed() {
+        extraEvents.add(event("supermoon", DAY.plusDays(40), DAY.plusDays(40), Map.of()));
         ComingUpResponse complete = service.getFeed();
         broken.add(Read.STATS);
 
@@ -302,6 +311,109 @@ class ComingUpDegradedFeedTest {
         out.put(DAY, 4.0);
         out.put(END, 4.9);
         return out;
+    }
+
+    @Test
+    @DisplayName("a thin feed is served for five minutes, then the next reader rebuilds it")
+    void thinFeedExpires() {
+        broken.add(Read.STATS);
+        ComingUpResponse thin = service.getFeed();
+        broken.clear();
+
+        after(Duration.ofMinutes(5));
+        assertThat(service.getFeed()).isSameAs(thin);
+        assertThat(sourceCalls).isEqualTo(1);
+
+        after(Duration.ofSeconds(1));
+        assertThat(service.getFeed().degraded()).isFalse();
+    }
+
+    @Test
+    @DisplayName("a feed short of a source expires too")
+    void sourceShortFeedExpires() {
+        sourceDown = true;
+        assertThat(service.getFeed().entries()).hasSize(2);
+        sourceDown = false;
+
+        after(Duration.ofMinutes(6));
+
+        assertThat(service.getFeed().entries()).hasSize(3);
+    }
+
+    @Test
+    @DisplayName("a complete feed does not expire")
+    void completeFeedDoesNotExpire() {
+        ComingUpResponse complete = service.getFeed();
+
+        after(Duration.ofHours(6));
+
+        assertThat(service.getFeed()).isSameAs(complete);
+        assertThat(sourceCalls).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("a thinner rebuild does not replace the standing thin feed, and restarts its five minutes")
+    void thinnerRebuildKeepsTheStandingFeed() {
+        broken.add(Read.STATS);
+        ComingUpResponse thin = service.getFeed();
+        sourceDown = true;
+        after(Duration.ofMinutes(6));
+
+        assertThat(service.getFeed()).isSameAs(thin);
+        assertThat(service.getFeed()).isSameAs(thin);
+        assertThat(sourceCalls).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("a thinner refresh that keeps the standing thin feed restarts its five minutes")
+    void thinnerRefreshRestartsTheClock() {
+        broken.add(Read.STATS);
+        ComingUpResponse thin = service.getFeed();
+        sourceDown = true;
+        after(Duration.ofMinutes(6));
+        assertThat(service.refresh()).isFalse();
+
+        assertThat(service.getFeed()).isSameAs(thin);
+        assertThat(sourceCalls).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("an equally thin newer feed replaces a thin one")
+    void equallyThinNewerFeedReplaces() {
+        broken.add(Read.STATS);
+        ComingUpResponse older = service.getFeed();
+
+        assertThat(service.refresh()).isTrue();
+
+        assertThat(service.getFeed()).isNotSameAs(older);
+    }
+
+    @Test
+    @DisplayName("when only reads failed, new dates from the sources are served rather than held back")
+    void newDatesAreServedDespiteAFailedRead() {
+        service.getFeed();
+        extraEvents.add(event("supermoon", DAY.plusDays(20), DAY.plusDays(20), Map.of()));
+        broken.add(Read.STATS);
+
+        assertThat(service.refresh()).isTrue();
+
+        assertThat(service.getFeed().entries()).hasSize(4);
+    }
+
+    @Test
+    @DisplayName("a complete feed for fewer days does not keep a thin longer one out of the cache")
+    void shorterFeedDoesNotBlockALongerOne() {
+        service.getFeed(1);
+        broken.add(Read.STATS);
+
+        ComingUpResponse thin = service.getFeed();
+
+        assertThat(service.getFeed()).isSameAs(thin);
+        assertThat(sourceCalls).isEqualTo(2);
+    }
+
+    private void after(Duration time) {
+        now = now.plus(time);
     }
 
     private Object answer(Read read, Supplier<Object> healthy) {

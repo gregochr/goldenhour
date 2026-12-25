@@ -123,7 +123,7 @@ public class ComingUpWarningMerger {
             return feed;
         }
         return new ComingUpResponse(feed.builtFor(), feed.bands(), countsWith(feed.counts(), warningEntries.size()),
-                ordered(feed.entries(), warningEntries));
+                ordered(feed.entries(), warningEntries), feed.degraded());
     }
 
     private static ComingUpEntry entryFor(WarningDto warning, LocalDate today, LocalDate lastPlan,
