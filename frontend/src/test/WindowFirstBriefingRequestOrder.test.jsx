@@ -1,11 +1,11 @@
 /**
- * `WindowFirstBriefingProvider` — the ORDER its requests leave the page in.
+ * `WindowFirstBriefingProvider` — the ORDER its requests leave the page in, and what its fetching hooks keep.
  *
  * <p>The order of the provider's hooks is the order of its effects, and so of its requests
- * (docs/engineering/frontend-debt-plan.md §4 trap 2). Nothing on screen shows it, so it is pinned here,
- * before the hooks are moved into hooks of their own: on mount, on an upgrade of role, on a poll, on a
- * focus, on a settings change and on a change of origin. Every API module pushes its name into one log.
- * What the same move depends on in the origin's inputs and reach map is pinned at the end.
+ * (docs/engineering/frontend-debt-plan.md §4 trap 2). Nothing on screen shows it, so it is pinned here: on
+ * mount, on an upgrade of role, on a poll, on a focus, on a settings change and on a change of origin. Every
+ * API module pushes its name into one log. The later blocks pin the origin's reach map and the two caches
+ * the hooks read and write.
  */
 import React from 'react';
 import {
@@ -228,5 +228,76 @@ describe('the cached region pair', () => {
     await mount();
     expect(readSwrCache('regionOrigin:shared', POLL_INTERVAL_MS)).toEqual(CACHED);
     expect(seen.at(-1).regions.length).toBe(empty === 'regions' ? 0 : 1);
+  });
+});
+
+/** A request the test settles by hand. */
+function deferred() {
+  let resolve;
+  const promise = new Promise((res) => { resolve = res; });
+  return { promise, resolve };
+}
+
+describe('the away drive times', () => {
+  it('follow the fresh matrix when it lands after the origin was chosen from the cached pair', async () => {
+    writeSwrCache('regionOrigin:shared', { regions: [REGION], matrix: { 3: { 7: 25 } } });
+    const regions = deferred();
+    const matrix = deferred();
+    answers.regions = regions.promise;
+    answers.matrix = matrix.promise;
+    await mount();
+    await settle(() => seen.at(-1).setOrigin(REGION));
+    expect(seen.at(-1).effectiveReachById.get(7).driveMinutes).toBe(25);
+    await settle(() => { regions.resolve([REGION]); matrix.resolve({ 3: { 7: 80 } }); });
+    expect(seen.at(-1).effectiveReachById.get(7).driveMinutes).toBe(80);
+  });
+});
+
+describe('what the two caches accept', () => {
+  const PAIR = { regions: [REGION], matrix: { 3: { 7: 25 } } };
+  const HOUR = 60 * 60 * 1000;
+
+  /** Nothing answers, so what is on the first render came from the cache. */
+  async function mountFromCache(key, value, age) {
+    writeSwrCache(key, value);
+    vi.setSystemTime(new Date(NOW.getTime() + age));
+    answers.briefing = new Promise(() => {});
+    answers.regions = new Promise(() => {});
+    await mount();
+    return seen[0];
+  }
+
+  it.each([
+    ['paints a briefing exactly 12 hours old', 12 * HOUR, BRIEFING],
+    ['refuses a briefing just over 12 hours old', 12 * HOUR + 1, null],
+  ])('%s', async (_name, age, painted) => {
+    const first = await mountFromCache('briefing:PRO_USER', BRIEFING, age);
+    expect(first.briefing).toEqual(painted);
+  });
+
+  it.each([
+    ['paints a region pair exactly 7 days old', 7 * 24 * HOUR, [REGION]],
+    ['refuses a region pair just over 7 days old', 7 * 24 * HOUR + 1, []],
+  ])('%s', async (_name, age, painted) => {
+    const first = await mountFromCache('regionOrigin:shared', PAIR, age);
+    expect(first.regions).toEqual(painted);
+  });
+
+  it.each([
+    ['regions without a matrix', { regions: [REGION] }],
+    ['a matrix without regions', { matrix: PAIR.matrix }],
+  ])('refuses half a pair: %s', async (_name, half) => {
+    const first = await mountFromCache('regionOrigin:shared', half, 0);
+    expect(first.regions).toEqual([]);
+  });
+
+  it('writes no region pair for a session that ended while the reads were out', async () => {
+    const regions = deferred();
+    answers.regions = regions.promise;
+    await mount();
+    clearSwrCache();
+    await settle(() => regions.resolve([REGION]));
+    expect(seen.at(-1).regions).toEqual([REGION]);
+    expect(readSwrCache('regionOrigin:shared', HOUR)).toBeNull();
   });
 });

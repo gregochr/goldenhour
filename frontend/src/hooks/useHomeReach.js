@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getReach } from '../api/settingsApi.js';
 
-/** Same, for reach — an identity-stable empty means the card memo does not re-run on mount. */
+/** Identity-stable empty reach, so the provider's card memo does not re-run on mount. */
 export const EMPTY_REACH = new Map();
 
 /**
