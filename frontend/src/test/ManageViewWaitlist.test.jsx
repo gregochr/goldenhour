@@ -221,11 +221,7 @@ describe('ManageView — Waitlist tab', () => {
     openWaitlist();
     await user.click(await screen.findByTestId('waitlist-row-5'));
     await user.click(screen.getByTestId('waitlist-remove'));
-    // A reader takes a moment over the second step; a press the instant it appears is ignored.
-    const later = performance.now() + 1000;
-    const clock = vi.spyOn(performance, 'now').mockReturnValue(later);
     await user.click(screen.getByTestId('waitlist-remove-confirm'));
-    clock.mockRestore();
 
     await waitFor(() => expect(removeWaitlistEntry).toHaveBeenCalledWith(5));
     await waitFor(() => expect(screen.queryByTestId('waitlist-count-badge')).not.toBeInTheDocument());

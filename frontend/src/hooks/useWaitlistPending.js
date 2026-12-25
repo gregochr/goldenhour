@@ -1,11 +1,11 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * The waitlist ids with an invitation or a deletion out. It lives outside the components, so a panel that is closed and
- * reopened, and a tab that is left and opened again, still know the first request has not been answered: a second
- * invitation replaces the link the first email carries.
+ * The waitlist ids with an invitation or a deletion out, each with its request. It lives outside the components, so a
+ * panel that is closed and reopened, and a tab that is left and opened again, still know the first request has not
+ * been answered: a second invitation replaces the link the first email carries.
  */
-const out = new Set();
+const out = new Map();
 const listeners = new Set();
 
 function changed() {
@@ -21,18 +21,28 @@ function subscribe(listener) {
  * Runs a request for an entry and keeps the entry marked until it settles, whatever the outcome.
  *
  * @param {number} id the entry's id
- * @param {() => Promise<void>} request
- * @returns {Promise<void>} what the request settles with
+ * @param {() => Promise<*>} request
+ * @returns {Promise<*>} what the request settles with
  */
-export async function trackWaitlistRequest(id, request) {
-  out.add(id);
+export function trackWaitlistRequest(id, request) {
+  const run = request();
+  out.set(id, run);
   changed();
-  try {
-    await request();
-  } finally {
+  return run.finally(() => {
     out.delete(id);
     changed();
-  }
+  });
+}
+
+/**
+ * The requests out at this moment.
+ *
+ * @returns {{ids: Set<number>, settled: Promise<*>}|null} their ids and a promise for when all have settled, however
+ *   they ended; null when nothing is out
+ */
+export function waitlistRequestsSettled() {
+  if (out.size === 0) return null;
+  return { ids: new Set(out.keys()), settled: Promise.allSettled([...out.values()]) };
 }
 
 /** Forgets every mark, for a test whose request is never answered. */

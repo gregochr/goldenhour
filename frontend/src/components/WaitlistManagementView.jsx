@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { getWaitlist, inviteWaitlistEntry, removeWaitlistEntry } from '../api/waitlistApi.js';
 import DataGrid from './data/DataGrid.jsx';
@@ -10,7 +10,7 @@ import PanelShell from './data/PanelShell.jsx';
 import SubRegionToast from './subregions/SubRegionToast.jsx';
 import useHashSelection from '../hooks/useHashSelection.js';
 import usePanelEscape from '../hooks/usePanelEscape.js';
-import useWaitlistPending, { trackWaitlistRequest } from '../hooks/useWaitlistPending.js';
+import useWaitlistPending, { trackWaitlistRequest, waitlistRequestsSettled } from '../hooks/useWaitlistPending.js';
 import { formatDataDateTime, formatPlainDate, formatWaiting } from '../utils/dataDates.js';
 import { downloadTextFile, waitlistCsv, waitlistEmailLines } from '../utils/waitlistExport.js';
 import { textButtonClass } from './users/userFormClasses.js';
@@ -18,12 +18,11 @@ import { textButtonClass } from './users/userFormClasses.js';
 /** The Manage tab key; the hash is {@code #manage/waitlist/{id}}. */
 const TAB = 'waitlist';
 
-/**
- * A press on "Remove for good" that starts sooner than this after it appears was aimed at Remove, which was drawn in
- * the same place: the second half of a double click or a double tap. Two taps do not always arrive with a click count
- * of 2 (a slower pair, or one that moved a little, counts 1 and 1), so the count alone does not catch them.
- */
-const CONFIRM_ARMS_AFTER_MS = 500;
+/** How long a re-read may take before its row is given back. The invitation and the removal are never timed out. */
+const REREAD_TIMEOUT_MS = 10000;
+
+/** What the screen says when the list could not be read again. */
+const NOT_REFRESHED = "Couldn't refresh the list.";
 
 /** The invitation status line: "Invited 9 Apr 2026 · expires 16 Apr 2026", or "Not invited". */
 function invitationText(entry) {
@@ -63,8 +62,8 @@ function useWaitlistActions(entry, onInvite, onRemove, onLateError) {
     setNotice('');
     setBusy(true);
     try {
-      await onInvite(entry);
-      setNotice('Invitation sent.');
+      const refreshed = await onInvite(entry);
+      setNotice(refreshed ? 'Invitation sent.' : `Invitation sent. ${NOT_REFRESHED}`);
     } catch (err) {
       refused(err, "Couldn't send the invitation. Please try again.");
     } finally {
@@ -88,59 +87,30 @@ function useWaitlistActions(entry, onInvite, onRemove, onLateError) {
 }
 
 /**
- * The handlers that keep the press which opened the confirm step from also answering it: a second click of a double
- * click, a press that starts as the button appears, and the repeats of a held Enter. A click with no press before it
- * (a screen reader's activation) goes through.
+ * The second step of Remove: keep the entry, or remove it. Keep comes first, where Remove was, and takes focus; "Remove
+ * for good" sits clear of that spot. So a double click or a held Enter on Remove lands on Keep, never on the deletion.
  */
-function useDeliberatePress(onPress) {
-  const shownAt = useRef(0);
-  const tooSoon = useRef(false);
-
-  useLayoutEffect(() => {
-    shownAt.current = performance.now();
-  }, []);
-
-  function startPress() {
-    tooSoon.current = performance.now() - shownAt.current < CONFIRM_ARMS_AFTER_MS;
-  }
-
-  return {
-    onPointerDown: startPress,
-    onKeyDown: (event) => {
-      if (event.repeat) event.preventDefault();
-      else if (event.key === 'Enter' || event.key === ' ') startPress();
-    },
-    onClick: (event) => {
-      const early = tooSoon.current;
-      tooSoon.current = false;
-      if (!early && event.detail < 2) onPress();
-    },
-  };
-}
-
-/** The second step of Remove: do it, or keep the entry. */
-function RemoveConfirm({ busy, confirmButtonRef, onRemove, onKeep }) {
-  const pressHandlers = useDeliberatePress(onRemove);
+function RemoveConfirm({ busy, keepButtonRef, onRemove, onKeep }) {
   return (
     <>
       <button
         type="button"
-        className="min-h-9 text-xs text-danger hover:underline max-[639px]:min-h-11"
-        ref={confirmButtonRef}
-        disabled={busy}
-        {...pressHandlers}
-        data-testid="waitlist-remove-confirm"
-      >
-        Remove for good
-      </button>
-      <button
-        type="button"
         className={`${textButtonClass} text-xs max-[639px]:min-h-11`}
+        ref={keepButtonRef}
         disabled={busy}
         onClick={onKeep}
         data-testid="waitlist-remove-cancel"
       >
         Keep
+      </button>
+      <button
+        type="button"
+        className="ml-4 min-h-9 text-xs text-danger hover:underline max-[639px]:min-h-11"
+        disabled={busy}
+        onClick={onRemove}
+        data-testid="waitlist-remove-confirm"
+      >
+        Remove for good
       </button>
     </>
   );
@@ -148,7 +118,7 @@ function RemoveConfirm({ busy, confirmButtonRef, onRemove, onKeep }) {
 
 RemoveConfirm.propTypes = {
   busy: PropTypes.bool.isRequired,
-  confirmButtonRef: PropTypes.shape({ current: PropTypes.any }).isRequired,
+  keepButtonRef: PropTypes.shape({ current: PropTypes.any }).isRequired,
   onRemove: PropTypes.func.isRequired,
   onKeep: PropTypes.func.isRequired,
 };
@@ -164,12 +134,12 @@ function WaitlistPanel({ entry, total, pending, onClose, onInvite, onRemove, onL
   const busy = sending || pending;
   const [confirming, setConfirming] = useState(false);
   const removeButtonRef = useRef(null);
-  const confirmButtonRef = useRef(null);
+  const keepButtonRef = useRef(null);
   // Which button takes focus once the confirm step has changed what is on screen; null on first render.
   const focusAfterToggle = useRef(null);
 
   useEffect(() => {
-    if (focusAfterToggle.current === 'confirm') confirmButtonRef.current?.focus();
+    if (focusAfterToggle.current === 'confirm') keepButtonRef.current?.focus();
     if (focusAfterToggle.current === 'remove') removeButtonRef.current?.focus();
     focusAfterToggle.current = null;
   }, [confirming]);
@@ -215,7 +185,7 @@ function WaitlistPanel({ entry, total, pending, onClose, onInvite, onRemove, onL
             {entry.invitedAt ? 'Invite again' : 'Invite'}
           </button>
           {confirming ? (
-            <RemoveConfirm busy={busy} confirmButtonRef={confirmButtonRef} onRemove={remove} onKeep={keepEntry} />
+            <RemoveConfirm busy={busy} keepButtonRef={keepButtonRef} onRemove={remove} onKeep={keepEntry} />
           ) : (
             <button
               type="button"
@@ -252,10 +222,32 @@ WaitlistPanel.propTypes = {
 };
 
 /**
+ * A tab opened while an earlier invitation or removal is still out reads a list from before the answer. This reads it
+ * once more when those requests have settled, and until then says which rows must stay held. With nothing out it does
+ * nothing.
+ */
+function useCatchUp(readList, onNotRefreshed) {
+  const [earlier] = useState(waitlistRequestsSettled);
+  const [done, setDone] = useState(false);
+
+  useEffect(() => {
+    if (!earlier) return undefined;
+    let live = true;
+    earlier.settled
+      .then(() => readList({ timeout: REREAD_TIMEOUT_MS }, () => live))
+      .catch(() => { if (live) onNotRefreshed(NOT_REFRESHED); })
+      .finally(() => { if (live) setDone(true); });
+    return () => { live = false; };
+  }, [earlier, readList, onNotRefreshed]);
+
+  return (id) => Boolean(earlier) && !done && earlier.ids.has(id);
+}
+
+/**
  * The waitlist itself: the first read, the re-read after an invitation, and removal. The ids removed this session are
  * remembered, so a read that was already in flight cannot bring a removed entry back.
  */
-function useWaitlistEntries(onCountChange) {
+function useWaitlistEntries(onCountChange, onNotRefreshed) {
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -268,30 +260,41 @@ function useWaitlistEntries(onCountChange) {
     setEntries(list);
   }, []);
 
+  // Reads are numbered as they are sent, and one that answers after a later one has been shown is dropped.
+  const sentRef = useRef(0);
+  const shownRef = useRef(0);
+  const readList = useCallback(async (config, stillWanted = () => true) => {
+    sentRef.current += 1;
+    const sent = sentRef.current;
+    const answer = await getWaitlist(config);
+    if (!stillWanted() || sent < shownRef.current) return;
+    shownRef.current = sent;
+    const list = answer.filter((e) => !removedIdsRef.current.has(e.id));
+    commit(list);
+    onCountChange(list.length);
+  }, [commit, onCountChange]);
+
   useEffect(() => {
     let live = true;
-    getWaitlist()
-      .then((list) => {
-        if (!live) return;
-        commit(list);
-        onCountChange(list.length);
-      })
-      .catch(() => { if (live) setLoadError(true); })
+    readList(undefined, () => live)
+      .catch(() => { if (live && shownRef.current === 0) setLoadError(true); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [onCountChange, commit]);
+  }, [readList]);
+
+  const isHeld = useCatchUp(readList, onNotRefreshed);
 
   const handleInvite = useCallback((entry) => trackWaitlistRequest(entry.id, async () => {
     await inviteWaitlistEntry(entry.id);
     try {
       // The server holds the dates; read them back rather than guessing the expiry on the client.
-      const list = (await getWaitlist()).filter((e) => !removedIdsRef.current.has(e.id));
-      commit(list);
-      onCountChange(list.length);
+      await readList({ timeout: REREAD_TIMEOUT_MS });
+      return true;
     } catch {
-      // The invitation went out; a failed re-read leaves the old dates until the next load.
+      // The invitation went out; the old dates stay on screen until the next load, and the panel says so.
+      return false;
     }
-  }), [commit, onCountChange]);
+  }), [readList]);
 
   // The panel of a removed entry closes, and the address goes back to the tab, through the view's effect for a
   // selection that is not on the list: a removal answered after the reader has moved on touches neither.
@@ -303,7 +306,7 @@ function useWaitlistEntries(onCountChange) {
     onCountChange(next.length);
   }), [commit, onCountChange]);
 
-  return { entries, loading, loadError, handleInvite, handleRemove };
+  return { entries, loading, loadError, isHeld, handleInvite, handleRemove };
 }
 
 /** The queue's columns; the last two are the card's. */
@@ -502,12 +505,13 @@ export default function WaitlistManagementView({ onCountChange }) {
   const clearToast = useCallback(() => setToast(null), []);
   const { selectedId, select, clear } = useHashSelection(TAB);
   const panelRef = useRef(null);
-  const { entries, loading, loadError, handleInvite, handleRemove } = useWaitlistEntries(onCountChange);
+  const { entries, loading, loadError, isHeld, handleInvite, handleRemove } = useWaitlistEntries(onCountChange, setToast);
 
   // The queue position is the entry's place in the server's oldest-first list, so a search never renumbers it.
   const queue = useMemo(() => entries.map((entry, index) => ({ ...entry, position: index + 1 })), [entries]);
   const selected = queue.find((e) => e.id === selectedId) ?? null;
-  const pending = useWaitlistPending(selectedId);
+  const out = useWaitlistPending(selectedId);
+  const pending = out || isHeld(selectedId);
 
   // A selection that is not on the list (a pasted unknown id, or the entry just removed) leaves the address as the
   // bare tab, replacing the entry so Back does not land on a dead one.

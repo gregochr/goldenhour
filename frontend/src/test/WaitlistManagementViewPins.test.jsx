@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { getWaitlist, inviteWaitlistEntry, removeWaitlistEntry } from '../api/waitlistApi.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import WaitlistManagementView from '../components/WaitlistManagementView.jsx';
@@ -38,18 +39,8 @@ const settle = (run) => act(async () => { run(); });
 const REFUSED = { response: { data: { error: 'That address has already registered.' } } };
 const rowOf = (entry) => `waitlist-row-${entry.id}`;
 
-/** A clock the test moves, for the rule about presses that start as the confirm button appears. */
-function stubClock() {
-  const clock = { now: 1000 };
-  vi.spyOn(performance, 'now').mockImplementation(() => clock.now);
-  return clock;
-}
-
-/** A pointer press on the confirm button, as a mouse or a finger makes one. */
-function pressConfirm(detail) {
-  fireEvent.pointerDown(byId('waitlist-remove-confirm'));
-  fireEvent.click(byId('waitlist-remove-confirm'), { detail });
-}
+/** What stands where Remove was drawn: the next thing after Invite, whichever step is showing. */
+const atRemovesSpot = () => byId('waitlist-invite').nextElementSibling;
 
 const askToRemove = () => {
   click('waitlist-remove');
@@ -68,7 +59,6 @@ describe('WaitlistManagementView pins', () => {
 
   afterEach(() => {
     vi.useRealTimers();
-    vi.restoreAllMocks();
     delete navigator.clipboard;
   });
 
@@ -259,43 +249,38 @@ describe('WaitlistManagementView pins', () => {
     expect(onCountChange).not.toHaveBeenCalled();
   });
 
-  it('does not delete on the second click of a double-click', async () => {
-    removeWaitlistEntry.mockResolvedValue(undefined);
+  it('draws Keep first in the confirm step, and Remove for good clear of it', async () => {
     await openFirst();
     click('waitlist-remove');
-    fireEvent.click(byId('waitlist-remove-confirm'), { detail: 2 });
-    expect(removeWaitlistEntry).not.toHaveBeenCalled();
-    await settle(() => fireEvent.click(byId('waitlist-remove-confirm'), { detail: 1 }));
-    expect(removeWaitlistEntry.mock.calls).toEqual([[42]]);
+    expect(atRemovesSpot()).toBe(byId('waitlist-remove-cancel'));
+    expect(byId('waitlist-remove-cancel').nextElementSibling).toBe(byId('waitlist-remove-confirm'));
+    expect(byId('waitlist-remove-confirm')).toHaveClass('ml-4');
+    expect(byId('waitlist-remove-cancel')).toHaveFocus();
   });
 
-  it('does not delete for a tap that starts as the confirm button appears, whatever its click count', async () => {
-    const clock = stubClock();
-    removeWaitlistEntry.mockResolvedValue(undefined);
+  it('sends no deletion for a double-click where Remove is', async () => {
     await openFirst();
-    click('waitlist-remove');
-    clock.now += 499;
-    pressConfirm(1);
+    fireEvent.click(atRemovesSpot(), { detail: 1 });
+    fireEvent.click(atRemovesSpot(), { detail: 2 });
     expect(removeWaitlistEntry).not.toHaveBeenCalled();
-    clock.now += 1;
-    await settle(() => pressConfirm(1));
-    expect(removeWaitlistEntry.mock.calls).toEqual([[42]]);
+    expect(byId('waitlist-remove')).toBeInTheDocument();
   });
 
-  it('does not delete for a held or hurried Enter, and does for a later one', async () => {
-    const clock = stubClock();
-    removeWaitlistEntry.mockResolvedValue(undefined);
+  it('sends no deletion for a held Enter on Remove', async () => {
+    const user = userEvent.setup();
     await openFirst();
-    click('waitlist-remove');
-    const confirm = byId('waitlist-remove-confirm');
-    expect(fireEvent.keyDown(confirm, { key: 'Enter', repeat: true })).toBe(false);
-    fireEvent.keyDown(confirm, { key: 'Enter' });
-    fireEvent.click(confirm);
+    byId('waitlist-remove').focus();
+    await user.keyboard('{Enter>7/}');
     expect(removeWaitlistEntry).not.toHaveBeenCalled();
-    clock.now += 500;
-    expect(fireEvent.keyDown(confirm, { key: 'Enter' })).toBe(true);
-    await settle(() => fireEvent.click(confirm));
-    expect(removeWaitlistEntry.mock.calls).toEqual([[42]]);
+    expect(byId('waitlist-remove-cancel')).toHaveFocus();
+  });
+
+  it('sends no deletion for two separate presses at one spot, however far apart', async () => {
+    await openFirst();
+    fireEvent.click(atRemovesSpot());
+    fireEvent.click(atRemovesSpot());
+    expect(removeWaitlistEntry).not.toHaveBeenCalled();
+    expect(byId('waitlist-remove')).toBeInTheDocument();
   });
 
   it.each([
@@ -373,5 +358,99 @@ describe('WaitlistManagementView pins', () => {
     await settle(() => click('waitlist-invite'));
     expect(byId('waitlist-action-error')).toHaveTextContent('That address has already registered.');
     gone('sub-region-toast');
+  });
+
+  it('keeps one person marked when another person\'s request settles', async () => {
+    const ann = hold(inviteWaitlistEntry);
+    hold(inviteWaitlistEntry);
+    await openFirst();
+    click('waitlist-invite');
+    click(rowOf(SECOND));
+    click('waitlist-invite');
+    click(rowOf(FIRST));
+
+    await settle(() => ann.resolve({}));
+    click(rowOf(SECOND));
+
+    expect(byId('waitlist-invite')).toBeDisabled();
+  });
+
+  it('reads the list once more when an invitation from before the tab was left lands, holding the row until then', async () => {
+    const invite = hold(inviteWaitlistEntry);
+    const { unmount } = await openFirst();
+    click('waitlist-invite');
+    unmount();
+
+    await openFirst();
+    const catchUp = deferred();
+    getWaitlist.mockResolvedValueOnce([INVITED, SECOND]).mockReturnValueOnce(catchUp.promise);
+    await settle(() => invite.resolve({}));
+    expect(byId('waitlist-invite')).toBeDisabled();
+
+    await settle(() => catchUp.resolve([INVITED, SECOND]));
+    expect(byId('waitlist-invite')).toHaveAccessibleName('Invite again');
+    expect(byId('waitlist-invite')).toBeEnabled();
+  });
+
+  it('drops a person removed by a request from before the tab was left', async () => {
+    const removal = hold(removeWaitlistEntry);
+    const { unmount } = await openFirst();
+    askToRemove();
+    unmount();
+
+    const { onCountChange } = await openFirst();
+    getWaitlist.mockResolvedValue([SECOND]);
+    await settle(() => removal.resolve());
+
+    gone(rowOf(FIRST));
+    expect(onCountChange).toHaveBeenLastCalledWith(1);
+  });
+
+  it('does not let the first read, answering last, undo the read that followed the request', async () => {
+    const removal = hold(removeWaitlistEntry);
+    const { unmount } = await openFirst();
+    askToRemove();
+    unmount();
+
+    const first = hold(getWaitlist);
+    getWaitlist.mockResolvedValueOnce([SECOND]);
+    render(<WaitlistManagementView onCountChange={vi.fn()} />);
+    await settle(() => removal.resolve());
+    await settle(() => first.resolve([FIRST, SECOND]));
+
+    gone(rowOf(FIRST));
+    expect(byId(rowOf(SECOND))).toBeInTheDocument();
+  });
+
+  it('reads the list only once when nothing is out', async () => {
+    await openFirst();
+    await settle(() => {});
+    expect(getWaitlist.mock.calls).toEqual([[undefined]]);
+  });
+
+  it('says the list could not be refreshed, and frees the row, when the read after an earlier request fails', async () => {
+    const invite = hold(inviteWaitlistEntry);
+    const { unmount } = await openFirst();
+    click('waitlist-invite');
+    unmount();
+
+    await openFirst();
+    getWaitlist.mockRejectedValue(new Error('timeout'));
+    await settle(() => invite.reject(REFUSED));
+
+    expect(byId('sub-region-toast')).toHaveTextContent("Couldn't refresh the list.");
+    expect(byId('waitlist-invite')).toBeEnabled();
+  });
+
+  it('bounds the re-read after an invitation, and frees the row saying the list is not refreshed', async () => {
+    inviteWaitlistEntry.mockResolvedValue({});
+    await openFirst();
+    getWaitlist.mockRejectedValueOnce(new Error('timeout of 10000ms exceeded'));
+
+    await settle(() => click('waitlist-invite'));
+
+    expect(getWaitlist).toHaveBeenLastCalledWith({ timeout: 10000 });
+    expect(byId('waitlist-notice')).toHaveTextContent("Invitation sent. Couldn't refresh the list.");
+    expect(byId('waitlist-invite')).toBeEnabled();
   });
 });

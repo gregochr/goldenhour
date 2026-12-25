@@ -3,11 +3,14 @@ import apiClient from './axiosClient.js';
 /**
  * Fetches all waitlist email submissions ordered oldest-first. Requires ADMIN role.
  *
+ * @param {{timeout: number}} [config] bounds a re-read, so a row held for it is not held for ever
  * @returns {Promise<Array<{id: number, email: string, submittedAt: string, invitedAt: string|null,
  *   inviteExpiresAt: string|null}>>} The waitlist entries. The invitation's token hash is never served.
  */
-export async function getWaitlist() {
-  const response = await apiClient.get('/api/admin/waitlist');
+export async function getWaitlist(config = undefined) {
+  const response = config
+    ? await apiClient.get('/api/admin/waitlist', config)
+    : await apiClient.get('/api/admin/waitlist');
   return response.data;
 }
 

@@ -643,7 +643,7 @@ describe('WaitlistManagementView', () => {
       fireEvent.click(screen.getByTestId('waitlist-row-42'));
 
       fireEvent.click(screen.getByTestId('waitlist-remove'));
-      expect(screen.getByTestId('waitlist-remove-confirm')).toHaveFocus();
+      expect(screen.getByTestId('waitlist-remove-cancel')).toHaveFocus();
 
       fireEvent.click(screen.getByTestId('waitlist-remove-cancel'));
       expect(screen.getByTestId('waitlist-remove')).toHaveFocus();
