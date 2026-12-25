@@ -223,6 +223,15 @@ describe('ModelSelectionView tabs', () => {
     expect(screen.getByTestId('config-tab-AURORA_EVALUATION')).toBe(tab);
   });
 
+  it('still draws every card, on the default model, when the server sends only the model list', async () => {
+    getAvailableModels.mockResolvedValue({ available: DATA.available });
+    await mount();
+    expect(cardModels()).toEqual(ALL_MODELS);
+    expect(screen.getByTestId('switch-AURORA_EVALUATION-HAIKU')).toHaveTextContent('Active');
+    expect(screen.getByTestId('card-rates-HAIKU')).toHaveTextContent('Token rates: unknown');
+    expect(screen.getByTestId('cost-table-unavailable')).toBeInTheDocument();
+  });
+
   it('asks for the models once, however often the tab changes', async () => {
     await mount();
     for (const tab of TABS) fireEvent.click(screen.getByTestId(`config-tab-${tab}`));
