@@ -274,11 +274,6 @@
       1200
     ]
   },
-  "com/gregochr/goldenhour/service/ask/ClaudeAskEngine.java": {
-    "FileLength": [
-      519
-    ]
-  },
   "com/gregochr/goldenhour/service/ask/KeywordAskIntentMatcher.java": {
     "CyclomaticComplexity": [
       15

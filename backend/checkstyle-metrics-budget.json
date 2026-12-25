@@ -147,9 +147,6 @@
     "CyclomaticComplexity": 1,
     "NPathComplexity": 1
   },
-  "com/gregochr/goldenhour/service/ask/ClaudeAskEngine.java": {
-    "FileLength": 1
-  },
   "com/gregochr/goldenhour/service/ask/KeywordAskIntentMatcher.java": {
     "CyclomaticComplexity": 1,
     "NPathComplexity": 1

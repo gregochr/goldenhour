@@ -59,9 +59,8 @@
   {
     "file": "com/gregochr/goldenhour/service/ask/ClaudeAskEngine.java",
     "limit": "ClassFanOutComplexity",
-    "ceiling": 53,
-    "reason": "It adapts the Anthropic SDK.",
-    "lowerIn": "B8"
+    "ceiling": 49,
+    "reason": "It adapts the Anthropic SDK."
   },
   {
     "file": "com/gregochr/goldenhour/service/aurora/AuroraForecastRunService.java",

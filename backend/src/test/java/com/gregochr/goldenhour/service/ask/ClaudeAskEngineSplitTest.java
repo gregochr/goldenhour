@@ -251,6 +251,48 @@ class ClaudeAskEngineSplitTest {
         assertThat(systemTail(bodies().getFirst())).doesNotContain(COMPARISON_LINE);
     }
 
+    @Test
+    @DisplayName("a stay-home question with no pick to give in its own regions adds no line, whatever another "
+            + "region holds")
+    void noPickCheckUsesTheScope() throws IOException {
+        ready(ReadyQuestion.BEST_WEEKEND, weekendOffer(), TEESDALE, twoDays(null,
+                List.of(northumberland(), banded("Teesdale", 300, 0)),
+                List.of(northumberland(), banded("Teesdale", 400, 0))));
+
+        assertThat(systemTail(bodies().getFirst())).doesNotContain(STAY_HOME_LINE);
+    }
+
+    @Test
+    @DisplayName("one game-on place in 22, 4.5 percent, is still a stay-home window")
+    void fourAndAHalfPercentIsStayHome() throws IOException {
+        ready(ReadyQuestion.BEST_WEEKEND, weekendOffer(), AskScope.ALL, twoDays(best(),
+                List.of(AskFixtures.bandedRegion("Teesdale", 300, 0, 21, 0, 1)),
+                List.of(AskFixtures.bandedRegion("Northumberland", 100, 0, 21, 0, 1))));
+
+        assertThat(systemTail(bodies().getFirst())).contains("name the forecast's pick");
+    }
+
+    @Test
+    @DisplayName("an ALSO pick on a covered window is not the BEST BET: the no-pick line, not the pick's")
+    void alsoPickIsNotTheBestBet() throws IOException {
+        BriefingWindow.Pick also = AskFixtures.pick(BriefingWindow.PickKind.ALSO, "Teesdale", "A", 300L);
+
+        ready(ReadyQuestion.BEST_WEEKEND, weekendOffer(), AskScope.ALL, twoDays(also,
+                List.of(banded("Teesdale", 300, 1)), List.of(banded("Northumberland", 100, 1))));
+
+        assertThat(systemTail(bodies().getFirst())).contains("the forecast has no pick among them")
+                .doesNotContain("name the forecast's pick");
+    }
+
+    @Test
+    @DisplayName("an unreadable submit_answer fails the run with the parser's own words")
+    void malformedSubmitReason() {
+        AskRun run = runTyped(turn(call("a", "submit_answer", "{\"summary\":\"Fine.\"}")));
+
+        assertThat(run.reason())
+                .isEqualTo("submit_answer was malformed: 'answerable' is missing or not true/false");
+    }
+
     // -- a tool call that cannot be run -------------------------------------------------------
 
     /** The text of the i-th tool result the second request replays. */

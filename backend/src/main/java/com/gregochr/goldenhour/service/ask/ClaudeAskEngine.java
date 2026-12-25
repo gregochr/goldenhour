@@ -36,7 +36,6 @@ import org.springframework.stereotype.Service;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
@@ -206,12 +205,6 @@ public class ClaudeAskEngine implements AskEngine {
 
     // -- the loop ---------------------------------------------------------------------------
 
-    /** See {@link QuestionWindows#emptyCoveredDates(List, AskSnapshot, AskScope)}. */
-    static List<LocalDate> emptyCoveredDates(List<String> coveredWindowIds, AskSnapshot snapshot,
-            AskScope scope) {
-        return QuestionWindows.emptyCoveredDates(coveredWindowIds, snapshot, scope);
-    }
-
     /** The model for one conversation: the Ready run's pinned model, else the run type's row. */
     private EvaluationModel resolveModel(AskConversation conversation, boolean ready) {
         if (ready) {
@@ -287,7 +280,7 @@ public class ClaudeAskEngine implements AskEngine {
         AskSnapshot.Window contextWindow = question.windowId() == null
                 ? null : snapshot.window(question.windowId()).orElse(null);
         AskThreadContext thread = conversation.thread();
-        AskSnapshot.Night contextNight = contextNight(question, snapshot, user);
+        AskSnapshot.Night contextNight = QuestionWindows.contextNight(question, snapshot, user);
         return promptBuilder.systemPromptBlocks(
                 AskPromptBuilder.SystemPromptRequest.of(snapshot.today(), conversation.scope(), user.hasUser())
                         .withContextWindow(contextWindow)
@@ -298,11 +291,6 @@ public class ClaudeAskEngine implements AskEngine {
                         .withEmptyDates(QuestionWindows.emptyCoveredDates(conversation, snapshot))
                         .withStayHome(QuestionWindows.stayHome(conversation, snapshot))
                         .withComparisonPicks(QuestionWindows.comparisonPicks(conversation, snapshot)));
-    }
-
-    /** See {@link QuestionWindows#contextNight}. */
-    static AskSnapshot.Night contextNight(AskQuestion question, AskSnapshot snapshot, AskUserContext user) {
-        return QuestionWindows.contextNight(question, snapshot, user);
     }
 
     /** One model turn: the guards, the call, then the reply. Null when the loop goes on to another turn. */
