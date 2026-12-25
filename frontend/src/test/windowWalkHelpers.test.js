@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { indexByWindow, windowsOf as fromLocationSheet } from '../utils/locationSheet.js';
+import { buildScoreIndex, indexByWindow, windowsOf as fromLocationSheet } from '../utils/locationSheet.js';
 import { windowsOf as fromWindowKeys } from '../utils/windowKeys.js';
 import { buildWindowTideIndex, nextAlignedRow } from '../utils/mapTideFit.js';
 import { buildRegionGlossIndex } from '../utils/regionGloss.js';
@@ -203,5 +203,21 @@ describe('routeWindowStatus: the missing card', () => {
 describe('windowsOf', () => {
   it('is one function, held by windowKeys and still exported from locationSheet', () => {
     expect(fromLocationSheet).toBe(fromWindowKeys);
+  });
+});
+
+describe('buildScoreIndex: the whole entry, under both pipe-form keys', () => {
+  it('carries the model and the stamp it was served with', () => {
+    const { byId, byName } = buildScoreIndex([{
+      date: DATE, targetType: 'SUNSET', locationId: 7, locationName: 'Bamburgh', rating: 4,
+      evaluatedAt: `${DATE}T03:00:00`, evaluationModel: 'SONNET',
+    }]);
+    const entry = {
+      rating: 4, displayVerdict: null, summary: null, fierySky: null, goldenHour: null,
+      evaluatedAt: `${DATE}T03:00:00`, evaluationModel: 'SONNET',
+      goldenHourStart: null, goldenHourEnd: null, blueHourStart: null, blueHourEnd: null,
+    };
+    expect([...byId]).toEqual([['7|2026-11-02|SUNSET', entry]]);
+    expect([...byName]).toEqual([['Bamburgh|2026-11-02|SUNSET', entry]]);
   });
 });
