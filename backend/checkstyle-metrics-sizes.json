@@ -295,11 +295,6 @@
       8
     ]
   },
-  "com/gregochr/goldenhour/service/ask/AskSnapshotBuilder.java": {
-    "FileLength": [
-      503
-    ]
-  },
   "com/gregochr/goldenhour/service/ask/CaffeineAskAnswerCache.java": {
     "CyclomaticComplexity": [
       16
