@@ -155,18 +155,7 @@ public class CiUsageArtifactReader {
 
     private Usage validate(Doc doc, String suite, long apiRunId, int apiRunAttempt)
             throws InvalidArtifactException {
-        if (doc.schema() == null || doc.schema() != SCHEMA) {
-            throw new InvalidArtifactException("unsupported schema");
-        }
-        if (!suite.equals(doc.suite())) {
-            throw new InvalidArtifactException("the suite does not match");
-        }
-        if (doc.runId() == null || doc.runId() != apiRunId) {
-            throw new InvalidArtifactException("the run id does not match the API's");
-        }
-        if (doc.runAttempt() == null || doc.runAttempt() != apiRunAttempt) {
-            throw new InvalidArtifactException("the run attempt does not match the API's");
-        }
+        requireHeader(doc, suite, apiRunId, apiRunAttempt);
         requireRange(doc.cases(), MAX_CASES, "cases");
         requireRange(doc.failed(), MAX_CASES, "failed");
         if (doc.models() == null) {
@@ -181,6 +170,23 @@ public class CiUsageArtifactReader {
             models.add(validateModel(m, seen));
         }
         return new Usage(doc.cases(), doc.failed(), List.copyOf(models));
+    }
+
+    /** Refuses a file that is not this schema, or not about this suite, run and attempt. */
+    private static void requireHeader(Doc doc, String suite, long apiRunId, int apiRunAttempt)
+            throws InvalidArtifactException {
+        if (doc.schema() == null || doc.schema() != SCHEMA) {
+            throw new InvalidArtifactException("unsupported schema");
+        }
+        if (!suite.equals(doc.suite())) {
+            throw new InvalidArtifactException("the suite does not match");
+        }
+        if (doc.runId() == null || doc.runId() != apiRunId) {
+            throw new InvalidArtifactException("the run id does not match the API's");
+        }
+        if (doc.runAttempt() == null || doc.runAttempt() != apiRunAttempt) {
+            throw new InvalidArtifactException("the run attempt does not match the API's");
+        }
     }
 
     private ModelUsage validateModel(ModelDoc m, Set<String> seen) throws InvalidArtifactException {

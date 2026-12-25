@@ -157,17 +157,30 @@ public class OpenRouteServiceClient {
         }
         OrsMatrixResponse response = answer.get();
         List<Double> row = response.durations().get(0);
-        if (row == null || row.size() < destinations.size() + 1) {
-            LOG.warn("ORS probe row size {} < expected {}", row == null ? 0 : row.size(), destinations.size() + 1);
+        if (!coversEveryDestination(row, destinations.size())) {
             return Optional.empty();
         }
+        return Optional.of(new RouteProbe(new ArrayList<>(row.subList(1, row.size())),
+                snapFlags(response.destinations(), destinations.size())));
+    }
+
+    /** Whether the probe's row holds the source and every destination; a row that does not is warned about. */
+    private static boolean coversEveryDestination(List<Double> row, int destinationCount) {
+        if (row == null || row.size() < destinationCount + 1) {
+            LOG.warn("ORS probe row size {} < expected {}", row == null ? 0 : row.size(), destinationCount + 1);
+            return false;
+        }
+        return true;
+    }
+
+    /** One flag per destination: false only where ORS returned a null entry for it. */
+    private static List<Boolean> snapFlags(List<OrsPlace> places, int destinationCount) {
         List<Boolean> snapped = new ArrayList<>();
-        List<OrsPlace> places = response.destinations();
-        for (int i = 0; i < destinations.size(); i++) {
+        for (int i = 0; i < destinationCount; i++) {
             // destinations[0] is the source; absent metadata altogether means ORS did not say, so rely on durations.
             snapped.add(places == null || places.size() <= i + 1 || places.get(i + 1) != null);
         }
-        return Optional.of(new RouteProbe(new ArrayList<>(row.subList(1, row.size())), snapped));
+        return snapped;
     }
 
     /**
