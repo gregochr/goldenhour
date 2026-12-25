@@ -22,7 +22,7 @@ import MapTopLeftChrome from './map/MapTopLeftChrome.jsx';
 import MapPhonePeek from './map/MapPhonePeek.jsx';
 import { useMapWarnings } from './map/MapWarningChips.jsx';
 import {
-  entryWindow, hiddenByFilters, lensCoverage, lensStripModel, regionWarningLines,
+  regionWarningLines,
 } from '../utils/warningLens.js';
 import MapCanvasLayers from './map/MapCanvasLayers.jsx';
 import { useChromeTlHeight } from '../hooks/useChromeTlHeight.js';
@@ -47,9 +47,9 @@ import {
   findEvIndex, isForwardableRow, isNightKind, isHighWaterRow, nightLabel, EVENT_KIND, HIGH_WATER,
 } from '../utils/mapEvents.js';
 import { olderDayLabels } from '../utils/mapOlderDayLabels.js';
+import { useOlderDayLanding } from '../hooks/useOlderDayLanding.js';
 import { heatSpotKey } from '../utils/heatSpots.js';
 import { listUnavailableReason } from '../utils/mapListReason.js';
-import { isGatedIn } from '../utils/pickScope.js';
 import {
   placePanelNarrow,
 } from '../utils/mapCallout.js';
@@ -60,6 +60,11 @@ import {
 } from './map/camera/cameraGeometry.js';
 import { useMapCamera } from '../hooks/useMapCamera.js';
 import { useMapScope } from '../hooks/useMapScope.js';
+import { useBestBetArrival } from '../hooks/useBestBetArrival.js';
+import { useWarningLensState, useWarningLensFacts, useWarningLens } from '../hooks/useWarningLens.js';
+import {
+  useAuroraAutoJump, useLiveOnlyNight, useMapRowWriters, useMapWindowResets, useMapWindowState,
+} from '../hooks/useMapWindow.js';
 import { buildMapFrame } from '../utils/mapFrame.js';
 import { paneIsOffScreen } from '../utils/paneIsOffScreen.js';
 import { useMapFilters } from '../hooks/useMapFilters.js';
@@ -76,9 +81,8 @@ import {
   EMPTY_POINTS, markedSpotsFor, markOnlySpotsFor, marksOf, topicMarksFor,
 } from '../utils/mapViewModel.js';
 import {
-  bestBetArrival, doorOpensPlace, doorFocusNames, withOutsideRegion, doorLensPlan, doorLensScope, doorPlaceFraming, findPickLocation,
-  findPickRelaxation, selectionAfterDoorLens, topicDoorStep, fitWithinFrame, warnFitFrame,
-  warnFitPool,
+  doorOpensPlace, doorFocusNames, withOutsideRegion, doorLensPlan, doorLensScope, doorPlaceFraming, findPickLocation,
+  findPickRelaxation, selectionAfterDoorLens, topicDoorStep,
 } from '../utils/mapDoorPlans.js';
 import {
   EMPTY_DATES, NO_BIG_SEAS,
@@ -86,7 +90,7 @@ import {
   TOPIC_ANNOUNCE_MS, NO_ASK_PICKS, NO_PAST_WINDOWS,
 } from '../utils/mapViewConstants.js';
 import {
-  returnTideButtonFocus, toolbarRoomStyle, getNextEventType, keepsSelectionOverAsk,
+  returnTideButtonFocus, toolbarRoomStyle, keepsSelectionOverAsk,
 } from '../utils/mapViewHelpers.js';
 import { buildUnscoredStates, buildHidesOnlyStates } from '../utils/mapEmptyStates.js';
 import { buildPlacePlacement } from '../utils/mapPlacePlacement.js';
@@ -213,7 +217,7 @@ import { mapViewPropTypes } from './MapView.propTypes.js';
  * @param {Array<{name: string, lat: number, lon: number, forecastsByDate: Map}>} props.locations
  * @param {string|null} props.date - The target date (YYYY-MM-DD) to display ratings for.
  */
-function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_DATES, pastSolarWindows = NO_PAST_WINDOWS, autoEventType, briefingScores = new Map(), seasonalFeatures = [], homeCoords, origin = null, onOpenSettings = null, resizeNonce = null, paneVisible = true, heat = null, mapTideMode = 'auto', saveTideMode = null, scoreIndex = null, slotIndex = null, scoresKnown = false, regionGlossIndex = null, regionBestIndex = null, regionVerdictIndex = null, shapedLeadIndex = null, tideAlignmentIndex = null, eclipseIndex = null, reachById = null, planHandoff = null, askPicks = NO_ASK_PICKS, askSelectedRank = null, onSelectAskPick = null, askWindow = null, askAnswerId = null, onAskContext = null, askOffered = false, tideLocked = false, driveLocked = false, reachLens = null, reachMeasured = null, reachScope = null, askPhase = 'empty', panelShown = true, outcomeRatings = null, ratedCounts = null, canLoadOlder = false, olderDayDate = null, emptyOlderDayDate = null, olderDayLoading = null, onLoadOlderDay = null, bigSeas = NO_BIG_SEAS, hotTopics = NO_HOT_TOPICS, findPick = null, findOpen = false, windowCardsByKey = null, onOpenList = null, baseLight = null }) {
+function MapView({ locations, date, dateChoice = null, onSelectDate = null, forecastDates = EMPTY_DATES, pastSolarWindows = NO_PAST_WINDOWS, autoEventType, briefingScores = new Map(), seasonalFeatures = [], homeCoords, origin = null, onOpenSettings = null, resizeNonce = null, paneVisible = true, heat = null, mapTideMode = 'auto', saveTideMode = null, scoreIndex = null, slotIndex = null, scoresKnown = false, regionGlossIndex = null, regionBestIndex = null, regionVerdictIndex = null, shapedLeadIndex = null, tideAlignmentIndex = null, eclipseIndex = null, reachById = null, planHandoff = null, askPicks = NO_ASK_PICKS, askSelectedRank = null, onSelectAskPick = null, askWindow = null, askAnswerId = null, onAskContext = null, askOffered = false, tideLocked = false, driveLocked = false, reachLens = null, reachMeasured = null, reachScope = null, askPhase = 'empty', panelShown = true, outcomeRatings = null, ratedCounts = null, canLoadOlder = false, olderDayDate = null, emptyOlderDayDate = null, olderDayLoading = null, onLoadOlderDay = null, bigSeas = NO_BIG_SEAS, hotTopics = NO_HOT_TOPICS, findPick = null, findOpen = false, windowCardsByKey = null, onOpenList = null, baseLight = null }) {
   // `mapTideMode` and `saveTideMode` (map-mobile-sheet-plan.md M4) are threaded
   // — App.jsx's `useReaderSettings` → `WindowFirstMapPane` → here — one hook instance shared by
   // both phases. M5 is the first consumer: `mapTideMode` feeds `tideCuesOn`'s Auto/Always/Off rule
@@ -235,59 +239,11 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * folded into `tideCuesOn`, which also decides the phone peek's visibility (§5.3).
    */
   const mapTideIndex = tideLocked ? null : tideAlignmentIndex;
-  const [userHasOverriddenEvent, setUserHasOverriddenEvent] = useState(false);
-  const [eventType, setEventType] = useState(() => getNextEventType(locations, date));
-  /**
-   * The EV-ownership forwarding rule's local half (map-tab-v2-plan.md §3 P6). A night (astro or
-   * aurora) EV row `App` would reject cannot be forwarded through `onSelectDate` — one whose date is
-   * not in `forecastDates` (`App`'s `allDates.includes` check), or whose night is over (the ended
-   * night D-14 keeps on screen) — so this pane keeps it locally instead
-   * (`utils/mapEvents.isForwardableRow`). Cleared the moment a forwardable row is picked, so a stale
-   * override cannot survive past the selection that would have superseded it.
-   */
-  const [localNightDate, setLocalNightDate] = useState(null);
-  /**
-   * The date value THIS component itself just asked the parent to adopt via `onSelectDate` —
-   * distinguishes "the `date` prop changed because we forwarded a row" from "the `date` prop
-   * changed for some other reason" in the invalidation effect below. A plain value, not state:
-   * writing it must never itself trigger a render.
-   */
-  const forwardedDateRef = useRef(null);
-  /**
-   * What the astro/aurora fetch effects and the aurora viewline gate actually mean by "the current
-   * night" — `date` everywhere except while `localNightDate` is standing in for a night the parent
-   * would not accept. Identical to `date` in every ordinary (solar, or in-domain night) case, so
-   * every OTHER reader of `date` in this file is unaffected by this override.
-   */
-  const nightDate = (eventType === 'ASTRO' || eventType === 'AURORA')
-    ? (localNightDate ?? date)
-    : date;
-  /**
-   * ⚠️ Invalidates a kept-local night the moment `date` moves for any reason OTHER than this
-   * component's own forwarding (adversarial review finding, BLOCKING). `localNightDate` is
-   * otherwise touched in exactly one place — `selectEvRow` — but `eventType`/`date` change through
-   * other paths that never cleared it: the aurora auto-jump latch (calls `onSelectDate`
-   * directly), `autoEventType`, and any external `onSelectDate` the reader
-   * triggers from outside this component entirely (a Coming-up card, a Best Bet, another tab).
-   * Left alone, `localNightDate ?? date` always prefers the stale override over a genuinely new
-   * `date` prop, forever — a kept-local aurora night from ten minutes ago would silently keep
-   * steering the astro/aurora fetch effects and the viewline gate after the reader browsed
-   * somewhere else entirely.
-   *
-   * <p>`forwardedDateRef` is what tells the two cases apart: `selectEvRow` records the value it
-   * is about to forward immediately before calling `onSelectDate`, and this effect — which fires
-   * on every `date` change, including the one `selectEvRow` itself caused — only clears the
-   * override when the NEW `date` does not match what was just forwarded. When it matches, the
-   * marker is consumed (set back to `null`) rather than left armed, so a later EXTERNAL change to
-   * that same value is not mistaken for an echo of this one.
-   */
-  useEffect(() => {
-    if (forwardedDateRef.current !== null && forwardedDateRef.current === date) {
-      forwardedDateRef.current = null;
-      return;
-    }
-    setLocalNightDate(null);
-  }, [date]);
+  // The window on screen, as state: `hooks/useMapWindow.js`.
+  const {
+    userHasOverriddenEvent, setUserHasOverriddenEvent, eventType, setEventType, localNightDate, setLocalNightDate,
+    forwardedDateRef, auroraJumpSpentRef, nightDate,
+  } = useMapWindowState({ locations, date, dateChoice, isLite: role === 'LITE_USER' });
   const [selectedLocationName, setSelectedLocationName] = useState(null);
   const [zoom, setZoom] = useState(9);
   // What the tab's status region says about the last toggle — see `components/map/MapStatusAndDoors.jsx`.
@@ -368,6 +324,11 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * effect. {@link spendTopicDoor} is the one writer besides that effect.
    */
   const appliedTopicNonce = useRef(null);
+  /**
+   * The selection the last placeless door cleared, with that door's nonce. Declared here, above the door landing that
+   * writes it, and handed to `useBestBetArrival`, which is called below the camera's slot and reads it.
+   */
+  const droppedSelectionRef = useRef(null);
   /** Spends the standing topic door, if any: the reader has acted, so the door must not fire later. */
   function spendTopicDoor() {
     if (planHandoff) appliedTopicNonce.current = planHandoff.nonce;
@@ -415,17 +376,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    */
   const [openWarningId, setOpenWarningId] = useState(null);
   const [bestBetKey, setBestBetKey] = useState(null);
-  /**
-   * The warning lens (weather-warnings-plan.md section 16.6, WW3): the one Met Office warning whose places are picked out
-   * on the map, as {@code {warningId, regionId, pending, targetId?, doorNonce?}}, or null. Its OWN state: never
-   * {@code focusLensNames} (that lens narrows the heat field, unhides stand-down and unrated places, and is Find's),
-   * and not a dialog (no Back layer, no url form, so one Back closes the map and the lens together). {@code pending}
-   * holds the entry (the window step and the camera fit) until the window the warning applies to is on screen.
-   */
-  const [warnFilter, setWarnFilter] = useState(null);
-  // Focus moves to the strip once, on the press that turned the lens on from the warning row.
-  const warnFocusRef = useRef(false);
-  const warnStripRef = useRef(null);
+  // The warning lens's own state (`hooks/useWarningLens.js`); what reads and drives it is called further down.
+  const { warnFilter, setWarnFilter, warnFocusRef, warnStripRef } = useWarningLensState();
   const warningOpenerRef = useRef(null);
   const bestBetOpenerRef = useRef(null);
   if (openMapMenu != null && (openWarningId != null || bestBetKey != null)) {
@@ -652,50 +604,11 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     mapTodayStr, horizonDates, solarRowExists, activeWindowPast,
   } = useMapDates({ heat, forecastDates, pastSolarWindows, eventType, date });
 
-  // Auto-reset to SUNSET when aurora mode becomes unavailable. A reader meets this when an alert
-  // ends (the status turns `active: false`) while they are in aurora mode and this map's list of
-  // stored aurora nights is empty. That includes a
-  // list that has not answered yet, so a map mounted into aurora mode after an alert has ended leaves
-  // it at once, even when a stored night exists.
-  useEffect(() => {
-    if (eventType === 'AURORA' && !auroraAvailable) {
-      // Wrapped in an inline async function to satisfy react-hooks/set-state-in-effect.
-      // The body still runs synchronously in this tick, preserving prior behaviour.
-      (async () => {
-        setEventType('SUNSET');
-        // ⚠️ No reader asked for this change, so it leaves what the reader set alone — an owner
-        // decision. The rating floor and the stand-down lens keep their values and their saved
-        // copies, and the subject, drive-time and dark-sky filters stand; only the admin "unknown"
-        // lens and the kept-local night reset. It used to set the floor to `null` and clear the saved
-        // one. `null` meant "no floor" when that was written (a5a23f2e), but since 7618a02c the floor
-        // always holds a value, so every reader of it went wrong: every star button pressed,
-        // a filter count for a floor nobody chose, every rating let through — and a reload lost the
-        // floor the reader had saved. `selectEvRow` still resets and clears the floor on an
-        // explicit kind change; map-landing-plan.md §4 #21(a) records the former as inherited, not
-        // chosen.
-        setShowUnrated(false);
-        // A kept-local night (adversarial review, BLOCKING) has no meaning once the mode that
-        // produced it is gone — this leaves SUNSET, which never reads `nightDate`'s override at
-        // all, but a later re-entry into ASTRO/AURORA must not resume a night from a session ago.
-        setLocalNightDate(null);
-      })();
-    }
-  }, [auroraAvailable, eventType, setShowUnrated]);
-
-  // Apply the auto-selected event type when forecast data arrives, unless the user
-  // has already manually chosen an event type this session.
-  useEffect(() => {
-    if (!userHasOverriddenEvent && autoEventType) {
-      // Inline async wrapper satisfies react-hooks/set-state-in-effect while the
-      // setState still applies synchronously this tick (see note above).
-      (async () => {
-        setEventType(autoEventType);
-        // A fresh auto-selection from a new forecast payload supersedes any night this pane was
-        // previously keeping local on its own (adversarial review, BLOCKING).
-        setLocalNightDate(null);
-      })();
-    }
-  }, [autoEventType, userHasOverriddenEvent]);
+  useMapWindowResets({
+    eventType, setEventType, setLocalNightDate, auroraAvailable, setShowUnrated, autoEventType, userHasOverriddenEvent,
+    locations, date, forecastDates, onSelectDate, forwardedDateRef, auroraJumpSpentRef, localNightDate, auroraNight,
+    auroraAvailableDates,
+  });
 
   /**
    * A door landing (D2, `plan-to-map-doors-plan.md` §3 D2 task 2) — ONE nonce-keyed effect applying
@@ -918,8 +831,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   function applyDoorPlace(door) {
     if (!door.locationName) {
       if (doorDropsSelection(door)) {
-        // The arrival effect runs in this same commit and still reads the old name: this tells it to disregard it.
-        droppedSelection.current = { nonce: door.nonce, name: selectedLocationName };
+        // `useBestBetArrival`'s effect runs in this same commit and still reads the old name: this tells it to disregard it.
+        droppedSelectionRef.current = { nonce: door.nonce, name: selectedLocationName };
         setSelectedLocationName(null);
       }
       return;
@@ -1084,71 +997,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     shaped, heat, picksView, jumpFitOverride, heatArea, heatFitNonce,
   });
 
-  /**
-   * Entering aurora mode lands on the night the results are stored under.
-   *
-   * <p>A night is not a day. Run a forecast at 02:00 and the backend scores the window in progress
-   * and stores it under <em>yesterday</em>; the map's date is a calendar date, so it opened on
-   * today with nothing on it. The results were reachable — the strip carries T−2 — but not where
-   * anyone would look, which made a paid run appear to have produced nothing.
-   *
-   * <p>Three guards, and each one is the difference between a default and a component that fights
-   * its reader:
-   * <ul>
-   *   <li><b>Once per entry into aurora mode.</b> The latch resets only on leaving, so after the
-   *       jump the strip is the reader's again — including to a night with no results.</li>
-   *   <li><b>Only when the night actually has results.</b> Otherwise this would move the date to
-   *       land on an equally empty day.</li>
-   *   <li><b>Only when the current date has none.</b> Someone who opened the map on a scored night
-   *       is already looking at what they came for.</li>
-   * </ul>
-   *
-   * <p>Fails soft in both directions: with no {@code onSelectDate} it does nothing, and the parent
-   * ignores a date that is not on the strip, so a night with aurora results but no colour forecast
-   * row simply does not move the map.
-   *
-   * <p>⚠️ <b>Suppressed outright while a night is kept local (PR #731 review).</b> Sequence that
-   * used to reach the parent regardless: pick an out-of-domain aurora row (through the window
-   * control) → `localNightDate` is set and `isAuroraMode` becomes true in the SAME render → this
-   * effect reacts to `isAuroraMode` changing, reads the RAW `date` prop (untouched by the pick,
-   * since it was kept local rather than forwarded) and calls `onSelectDate(auroraNight)` — jumping
-   * the parent to the backend's "current night" regardless of what the reader just chose. If the
-   * parent accepted it, the `[date]`-keyed invalidation effect above then read the resulting prop
-   * change as EXTERNAL (which, from its own narrow view, it correctly was) and cleared the very
-   * selection the reader had just made. The fix is at the SOURCE rather than in the invalidation
-   * effect: a `localNightDate` already means "the reader explicitly chose a night", which is the
-   * latch's whole purpose already satisfied, so the auto-jump has nothing left to do. A fresh entry
-   * into aurora mode with NO local selection is unaffected and still auto-jumps exactly as before —
-   * this guard is additional, not a replacement for the three bullets above.
-   */
-  const auroraNightRequested = useRef(false);
-  useEffect(() => {
-    if (!isAuroraMode) {
-      auroraNightRequested.current = false;
-      return;
-    }
-    if (localNightDate != null) return;
-    if (auroraNightRequested.current || !onSelectDate) return;
-    // Nothing to land on yet — either no run for this night, or the fetch has not returned. Do NOT
-    // latch here: `auroraAvailableDates` starts empty and arrives async, so latching on an empty
-    // list would spend the one look before there was anything to look at.
-    if (!auroraAvailableDates.includes(auroraNight)) return;
-    // Latched HERE, before the last guard, because the decision is made at this point whether or
-    // not it moves anything. Latching only on the firing path meant that entering aurora mode
-    // already ON the night — the ordinary daytime case, since both default to today — left the
-    // effect armed, and it then ate the reader's very next date-strip click and snapped back.
-    // Reproduced in a browser, not theorised.
-    auroraNightRequested.current = true;
-    if (date === auroraNight || auroraAvailableDates.includes(date)) return;
-    // ⚠️ `{ isNight: true }` unconditionally — `auroraNight` IS a night by construction, and after
-    // UK midnight it is yesterday's date. Without the flag `resolveMapDate` reads it as a stale
-    // solar date and refuses it, so the jump lands nowhere; and because the latch above is set
-    // BEFORE this line, it never retries. That left the aurora tab opening on a date with no
-    // results — the paid run looking empty on entry — for the whole small-hours window this jump
-    // exists to serve. Found by Codex on #803, the second of the TWO `onSelectDate` call sites in
-    // this file to need provenance; if a third is ever added it needs it too.
-    onSelectDate(auroraNight, { isNight: true });
-  }, [isAuroraMode, auroraAvailableDates, auroraNight, date, onSelectDate, localNightDate]);
+  useAuroraAutoJump({
+    isAuroraMode, localNightDate, auroraAvailableDates, auroraNight, date, onSelectDate, auroraJumpSpentRef,
+  });
 
   // What the map reads about each place in the window on screen.
   const {
@@ -1248,47 +1099,13 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const { served: mapServed, warnings: mapWarnings, applies: mapWarningsApply } = useMapWarnings({
     event: activeMapEvent, locations, slotIndex, scoreIndex,
   });
-  // ── The warning lens, read from the LIVE polled warning on every render (never captured at entry) ──
-  const lensWarning = warnFilter
-    ? (mapServed.warnings.find((w) => w.warningId === warnFilter.warningId) ?? null) : null;
-  const warnCoverage = useMemo(
-    () => (lensWarning ? lensCoverage({ warning: lensWarning, regionId: warnFilter.regionId, locations }) : null),
-    [lensWarning, warnFilter?.regionId, locations],
-  );
-  const warnApplies = lensWarning != null && mapWarningsApply
-    && mapWarnings.some((w) => w.warningId === lensWarning.warningId);
-  // The fade, the chips' `warnIn` and the List's split are only while the warning applies to the window on screen: a
-  // warning "not in force at this sunrise or sunset" fades nothing and splits nothing, and the strip alone says so.
-  const warnCovered = warnApplies ? (warnCoverage?.names ?? null) : null;
-  // Covered places the reader's own filters hide (star floor, drive, dark sky, Find area, subject): the strip's
-  // "M hidden by filters". Never a place held back for the role or not rated, and never named a filter.
-  const warnHidden = useMemo(() => (warnCoverage
-    ? hiddenByFilters({
-      locations,
-      coveredIds: warnCoverage.ids,
-      drawnNames: new Set(visibleLocations.map((l) => l.name)),
-      ratingOf: getRatingForLocation,
-      isStoodDown: isStandDownLocation,
-      isGated: (loc) => isGatedIn(activeStates, loc),
-    }) : 0), [warnCoverage, locations, visibleLocations, getRatingForLocation, isStandDownLocation, activeStates]);
-  // Every warning's own "hidden by filters" count, for the Where row's "23 places · 5 hidden" (WG2): the same function
-  // the strip's number comes from, over the whole warning (a region-narrowed lens narrows the strip, never the row).
-  const warnHiddenById = useMemo(() => {
-    const byId = new Map();
-    if (!mapWarningsApply) return byId;
-    const drawnNames = new Set(visibleLocations.map((l) => l.name));
-    for (const w of mapWarnings) {
-      byId.set(w.warningId, hiddenByFilters({
-        locations,
-        coveredIds: lensCoverage({ warning: w, locations }).ids,
-        drawnNames,
-        ratingOf: getRatingForLocation,
-        isStoodDown: isStandDownLocation,
-        isGated: (loc) => isGatedIn(activeStates, loc),
-      }));
-    }
-    return byId;
-  }, [mapWarningsApply, mapWarnings, locations, visibleLocations, getRatingForLocation, isStandDownLocation, activeStates]);
+  // The warning lens's facts, read from the live polled warning (`hooks/useWarningLens.js`).
+  const {
+    lensWarning, warnCoverage, warnApplies, warnCovered, warnHidden, warnHiddenById,
+  } = useWarningLensFacts({
+    warnFilter, mapServed, mapWarnings, mapWarningsApply, locations, visibleLocations, getRatingForLocation,
+    isStandDownLocation, activeStates,
+  });
   // The region labels' warning lines (WG1): only while a warning applies to the window on screen, so they come and go
   // with the warning row.
   const warnRegionLines = useMemo(
@@ -1329,6 +1146,12 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * about it.
    */
   const mapScreen = useMapScreen();
+  // The ways a row becomes the window, above the first effect that calls one.
+  const { followWindowRow, selectEvRow, applyEvRow } = useMapRowWriters({
+    mapTodayStr, auroraNight, date, eventType, setEventType, setUserHasOverriddenEvent, setLocalNightDate,
+    forwardedDateRef, appliedPlanNightNonceRef: appliedPlanNightNonce, planHandoff, spendTopicDoor, onSelectDate,
+    mapScreen, filters, setShowUnrated,
+  });
   /**
    * Ask's dock is beside this map and the map is on screen: a pick (its card in the dock, its numbered marker, the
    * panel's own ‹ ›) now OPENS its place's panel instead of only choosing the card (K5). Not on the phone, whose chips
@@ -1346,207 +1169,27 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const { headerLight, viewOpen } = useMapHeader({
     mapScreen, activeMapEvent, windowCardsByKey, mapTodayStr, selectedLoc, scoreIndex, selectedLocationName, locations,
   });
-  /**
-   * The last door nonce whose arrival is SPENT (Fell F5g): the best bet opened, or the door named a place of its own, or
-   * the reader chose something first. One chance per door.
-   */
-  /** The selection the last placeless door cleared, with that door's nonce. */
-  const droppedSelection = useRef(null);
-  const arrivalSpentNonce = useRef(null);
-  /** The door nonce whose own window has been on screen, and the place the arrival opened until the reader touches the map. */
-  const arrivalLandedNonce = useRef(null);
-  const arrivalOpenName = useRef(null);
-  /**
-   * <b>Best bet on arrival</b> (Fell F5g, tablet and desktop only): a plain WINDOW door (a Glance card or a lane with no
-   * place of its own) opens the window's served best place ({@code card.pick}) selected in the place panel. The same
-   * state write as a chip press, so the view's Back layer and {@code #map/...} address follow it exactly as for any
-   * selection (the route effect above publishes it; nothing is pushed). It moves no focus, ever: the door put focus
-   * where it wants it.
-   *
-   * <p>Never over a door that names a place, a region, a spot set, a night, a warning, a topic or a lens (those arrive
-   * with their own subject). A door naming none drops the last selection first (`doorDropsSelection`), so it never
-   * lands under the previous place's card. Nothing is derived: no pick (Lite, an
-   * away origin that scoped it out, a region-only pick under the neighbour guard) opens nothing. On a phone nothing opens
-   * on arrival; the best place's sheet carries the same "Why it's the best bet" when the reader opens it.
-   */
-  useEffect(() => {
-    if (planHandoff?.source !== 'plan' || arrivalSpentNonce.current === planHandoff.nonce) return;
-    // A phone never opens the best bet on arrival, and a door that arrived there stays spent if the screen widens later.
-    if (isMobile) {
-      arrivalSpentNonce.current = planHandoff.nonce;
-      return;
-    }
-    const dropped = droppedSelection.current;
-    const stale = dropped?.nonce === planHandoff.nonce && dropped.name === selectedLocationName;
-    const arrival = bestBetArrival({
-      door: planHandoff, selectedName: stale ? null : selectedLocationName, activeMapEvent, windowCardsByKey, locations,
-      wasLanded: arrivalLandedNonce.current === planHandoff.nonce,
-    });
-    if (arrival.landed) arrivalLandedNonce.current = planHandoff.nonce;
-    if (arrival.wait) return;
-    arrivalSpentNonce.current = planHandoff.nonce;
-    if (arrival.name != null) {
-      arrivalOpenName.current = { name: arrival.name, seen: false };
-      markLateArrival(arrival.name);
-      void (async () => { setSelectedLocationName(arrival.name); })();
-    }
-  }, [isMobile, planHandoff, selectedLocationName, activeMapEvent, windowCardsByKey, locations, markLateArrival]);
-  // Until the reader touches the map, the arrival selection is not a layer of theirs: Escape closes the view, not it.
-  useEffect(() => {
-    const open = arrivalOpenName.current;
-    if (open == null) return;
-    // The write lands a render after the arrival: null before it is no verdict. After it, any other value is.
-    if (selectedLocationName === open.name) open.seen = true;
-    else if (selectedLocationName != null || open.seen) arrivalOpenName.current = null;
-  }, [selectedLocationName]);
-  useEffect(() => {
-    const touched = (e) => {
-      if (arrivalOpenName.current != null && mapPaneRef.current?.contains(e.target)
-        && !(e.type === 'keydown' && e.key === 'Escape')) arrivalOpenName.current = null;
-    };
-    const events = ['pointerdown', 'keydown', 'focusin'];
-    events.forEach((n) => document.addEventListener(n, touched, true));
-    return () => events.forEach((n) => document.removeEventListener(n, touched, true));
-  }, []);
-  // ── The warning lens's lifetime (weather-warnings-plan.md section 16.6) ─────────────────────────────────────
-  // It ends when the view closes (one Back closes the map and the lens together: the lens has no history entry of
-  // its own), and when its warning leaves the polled list (an id that no longer resolves clears silently).
-  useEffect(() => {
-    if (warnFilter == null) return;
-    // An id the answered list does not hold clears, an `enabled: false` answer included; before the first reply at all the
-    // list is simply not here yet, and a door that arrived with the pane waits for it.
-    if ((lensWarning == null && mapServed.answered === true) || !viewOpen) void (async () => { setWarnFilter(null); })();
-  }, [warnFilter, lensWarning, viewOpen, mapServed.answered]);
-  const warnFitNonce = useRef(0);
-  /**
-   * The camera, once, on entry and ONLY when no covered place is in view: the covered places the reader's filters
-   * leave drawn (else every covered place), framed with the door variant's insets (the chrome group's height, and on a
-   * phone the peek sheet's) and its zoom cap. Skipped when the open place is itself covered or a region panel or jump
-   * holds the camera.
-   */
-  function fitToWarningPlaces(doorNonce) {
-    const pool = warnFitPool({
-      warnCoverage, warnApplies, selectedLoc, panelRegion, jumpFitOverride, visibleLocations, locations,
-      bounds: tideBoundsRef.current,
-    });
-    if (!pool) return;
-    const pane = mapPaneRef.current;
-    const chrome = pane?.querySelector('[data-testid="wf-map-chrome-tl"]');
-    const peek = isMobile ? pane?.querySelector('[data-testid="wf-map-peek"]') : null;
-    warnFitNonce.current += 1;
-    const mapBox = pane?.querySelector('.leaflet-container');
-    const fit = warnFitFrame(
-      // With a place open the phone's sheet covers more than the peek bar.
-      pool, isMobile, chrome?.offsetHeight,
-      (peek?.offsetHeight ?? 0) + (isMobile && selectedLoc ? placeSheetHeight : 0), HOME_AND_PLACE_MAX_ZOOM,
-    );
-    const { points, ...frame } = isMobile
-      ? fitWithinFrame(fit, { x: mapBox?.clientWidth, y: mapBox?.clientHeight }) : fit;
-    const instant = doorNonce != null && doorNonce === mountDoorNonce;
-    // A door's entry carries its nonce; a press has none, and is the reader's own move.
-    const readerPick = doorNonce == null;
-    setFitBoundsTarget({ points, key: fitBoundsKey('warn', warnFitNonce.current), ...frame, instant, readerPick });
-  }
-  /** The entry is over: the window is where it will stay, so the camera frames the places and the lens is announced. */
-  function finishWarnEntry(entry) {
-    setWarnFilter((cur) => (cur && cur.warningId === entry.warningId ? { ...cur, pending: false } : cur));
-    fitToWarningPlaces(entry.doorNonce);
-    if (lensWarning) {
-      const sentence = lensStripModel({ warning: lensWarning, regionId: entry.regionId, applies: true }).announcement;
-      // An entry that stepped the window finishes in the commit whose row-change clear would wipe the sentence.
-      if (clearedForRow.current !== (activeMapEvent?.id ?? null)) pendingTopicAnnounce.current = sentence;
-      else setTopicAnnounce(sentence);
-    }
-  }
-  // The entry: keep the window when the warning applies to it, else step to the first window it applies to (the very
-  // test the warning row uses), WITHOUT `selectEvRow`'s light-type reset of the reader's star floor and toggles. A door
-  // from Further ahead first waits for its own window to land. No window at all (a night-only warning) keeps the
-  // window, and the strip says so.
-  useEffect(() => {
-    const entry = warnFilter;
-    if (!entry?.pending || lensWarning == null || !viewOpen || mapEvents.length === 0) return;
-    void (async () => {
-      if (entry.targetId != null) {
-        if (activeMapEvent?.id === entry.targetId) finishWarnEntry(entry);
-        return;
-      }
-      if (entry.doorNonce != null && planHandoff?.nonce === entry.doorNonce && planHandoff.date) {
-        const landed = findEvIndex(mapEvents, planHandoff.eventType, planHandoff.date);
-        if (landed >= 0 && activeEvIndex !== landed) return;
-      }
-      const result = entryWindow({
-        served: mapServed,
-        warningId: entry.warningId,
-        rows: mapEvents,
-        activeIndex: activeEvIndex,
-        locations,
-        slotIndex,
-        scoreIndex,
-      });
-      if (result.action === 'step' && followWindowRow(result.row)) {
-        setWarnFilter({ ...entry, targetId: result.row.id });
-        return;
-      }
-      finishWarnEntry(entry);
-    })();
-    // The lens, the window and the rows are the triggers; everything else is read at the moment it fires.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [warnFilter, lensWarning, viewOpen, mapEvents, activeEvIndex, activeMapEvent?.id]);
-  /** Turns the lens on from the Map's own warning row: closes the open row and moves focus to the strip. */
-  function pickOutWarning(warningId, regionId = null) {
-    if (!mapServed.warnings.some((w) => w.warningId === warningId)) return;
-    setOpenWarningId(null);
-    warnFocusRef.current = true;
-    setWarnFilter({ warningId, regionId: regionId ?? null, pending: true });
-  }
-  /**
-   * The Where row's toggle (WG2): one press turns the lens on for the whole warning, the same press turns it off, and a
-   * press on another warning's toggle replaces it. Unlike {@link pickOutWarning} it neither collapses the open row nor
-   * moves focus: the reader's finger stays on the toggle.
-   */
-  function toggleWarnLens(warningId) {
-    if (warnFilter?.warningId === warningId) {
-      warnFocusRef.current = false;
-      setWarnFilter(null);
-      setTopicAnnounce("Stopped picking out the warning's places.");
-      return;
-    }
-    if (!mapServed.warnings.some((w) => w.warningId === warningId)) return;
-    warnFocusRef.current = false;
-    setWarnFilter({ warningId, regionId: null, pending: true });
-  }
-  /** Stops showing the warning's places (the strip's ✕, and Escape): focus stays in the pane when it was there. */
-  function clearWarnLens() {
-    if (mapPaneRef.current?.contains(document.activeElement)) mapPaneRef.current.focus({ preventScroll: true });
-    warnFocusRef.current = false;
-    setWarnFilter(null);
-    setTopicAnnounce("Stopped picking out the warning's places.");
-  }
-  useEffect(() => {
-    if (!warnFocusRef.current || !warnStripRef.current) return;
-    warnFocusRef.current = false;
-    warnStripRef.current.focus({ preventScroll: true });
+  // Best bet on arrival (Fell F5g): `hooks/useBestBetArrival.js`.
+  const { arrivalSpentNonceRef, arrivalOpenNameRef } = useBestBetArrival({
+    isMobile, planHandoff, droppedSelectionRef, selectedLocationName, setSelectedLocationName, activeMapEvent,
+    windowCardsByKey, locations, markLateArrival, mapPaneRef,
+  });
+  // A sentence waiting for the render after a window step: written by the warning entry below, the High-water jump and
+  // its expiry, and spoken by the effect further down. Declared here so the warning lens can be handed it.
+  const pendingTopicAnnounce = useRef(null);
+  // The warning lens's lifetime, entry, camera and actions (`hooks/useWarningLens.js`).
+  const { pickOutWarning, toggleWarnLens, clearWarnLens } = useWarningLens({
+    warnFilter, setWarnFilter, warnFocusRef, warnStripRef, lensWarning, warnCoverage, warnApplies, viewOpen, mapServed,
+    mapEvents, activeEvIndex, activeMapEvent, planHandoff, locations, visibleLocations, slotIndex, scoreIndex,
+    followWindowRow, setOpenWarningId, setTopicAnnounce, clearedForRowRef: clearedForRow,
+    pendingTopicAnnounceRef: pendingTopicAnnounce, selectedLoc, panelRegion, jumpFitOverride, tideBoundsRef, mapPaneRef,
+    isMobile, placeSheetHeight, mountDoorNonce, setFitBoundsTarget,
   });
   const { escapeCloseRef, stepControlRef } = useMapViewDoors(mapScreen);
 
-  /**
-   * A map with NO solar row opens on the live aurora night (overlay convergence C3, plan §3 C3).
-   * `hideDayCard` is the precedent for a tab that stands with no event; this is the same tab with
-   * one night to offer — the night's row LIVE or STORED (a stored run is selected for the same reason:
-   * the selected-night fetch that gives its row a best is made only in aurora mode). ⚠️ Only on the
-   * aurora-only tab: a real alert, NO forecast row anywhere (`noForecastAtAll` — derived from the
-   * locations, so a hides-only forecast, whose comfort card must stay, never enters aurora), no solar
-   * row and no event named by the forecast (`autoEventType`). A map that has any solar window opens
-   * exactly as it always did, and only until the reader makes a choice (`userHasOverriddenEvent`). The
-   * effect runs on the row's arrival, not on mount: the night's row appears once the alert is known.
-   */
-  const liveNightOnlyRow = realAlert && noForecastAtAll && !autoEventType
-    && !mapEvents.some((row) => row.kind === EVENT_KIND.SOLAR)
-    && mapEvents.some((row) => row.kind === EVENT_KIND.AURORA && row.date === auroraNight);
-  useEffect(() => {
-    if (!liveNightOnlyRow || userHasOverriddenEvent || eventType === 'AURORA') return;
-    (async () => setEventType('AURORA'))();
-  }, [liveNightOnlyRow, userHasOverriddenEvent, eventType]);
+  useLiveOnlyNight({
+    realAlert, noForecastAtAll, autoEventType, mapEvents, auroraNight, userHasOverriddenEvent, eventType, setEventType,
+  });
 
   /**
    * What a question asked from this tab is sent with (F3, plan §2.6 "Scope follows the Map's scope,
@@ -1808,51 +1451,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const findAreaShown = findAreaLens != null && focusLensNames === findAreaLens.names ? findAreaLens : null;
 
   /**
-   * Follows one EV row as an explicit choice that touches NOTHING but the window: the event, the
-   * "reader chose" flag and the date forwarded to the parent. Shared by the `askWindow` effect above
-   * and the night-follow effect below, which is where the rules it carries were first written down.
-   * Returns false, having changed nothing, for a missing row or a solar row {@code App} would refuse.
-   *
-   * <p>The row goes through the same forwarding rule {@code selectEvRow} applies ({@code
-   * isForwardableRow}), so the map and its parent can never name two different days. The rating-floor
-   * reset {@code selectEvRow} makes on a change of event kind is deliberately NOT made: whoever calls
-   * this has not asked for the reader's floor back at the default. A plain function (not a hook), like
-   * {@code selectEvRow}: it reads this render's {@code mapEvents} at run time.
-   *
-   * @param {?object} row an EV row from {@code mapEvents}
-   * @returns {boolean} whether the row was followed
-   */
-  function followWindowRow(row) {
-    if (!row) return false;
-    const forwardable = isForwardableRow(row, { todayStr: mapTodayStr, currentNightDate: auroraNight });
-    // A NIGHT is astro or aurora. The daylight High-water row is dated like a solar window: it must be
-    // forwardable, and it is not told to `App` as a night (`isNightKind`, never `!== SOLAR`).
-    const isNight = isNightKind(row.kind);
-    if (!isNight && !forwardable) return false;
-    // A window followed on purpose, from ANY route (Ask, or the door's own night-follow), supersedes
-    // a door night still waiting for its row: the row arriving later must not yank the map back.
-    if (planHandoff) appliedPlanNightNonce.current = planHandoff.nonce;
-    spendTopicDoor();
-    setEventType(row.eventType);
-    setUserHasOverriddenEvent(true);
-    if (forwardable) {
-      setLocalNightDate(null);
-      if (row.date !== date) forwardedDateRef.current = row.date;
-      // ⚠️ `isNight` is the ROW's kind, not a constant: `selectEvRow` and the aurora auto-jump both say a
-      // night's provenance, and `App.resolveMapDate` refuses a night passed as a solar date once it is past —
-      // which is every pick of the night in progress before nautical dawn, when `currentNightDate` is
-      // YESTERDAY (`docs/engineering/ask-night-plan.md` §2.1). The third `onSelectDate` site to need it.
-      // A past row is forwardable now (`isForwardableRow`) and `App` refuses its date without the flag.
-      onSelectDate?.(row.date, { isNight, ...(row.past === true ? { isPast: true } : {}) });
-    } else {
-      // A night `App` would refuse (beyond the forecast's own dates, or the one on screen once it has
-      // ended) is kept local, exactly as `selectEvRow` keeps it, so the fetches and the viewline gate land on it.
-      setLocalNightDate(row.date);
-    }
-    return true;
-  }
-
-  /**
    * Whether the EV list holds the night row a door named - by (date, kind), the `askRowFound` rule.
    * A plain value read at render so the night-follow effect below can WAIT for the row and run the
    * moment it arrives.
@@ -1884,67 +1482,11 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planHandoff?.nonce, planNightRowFound]);
 
-  /**
-   * The older-day fetch's selection landing (outcome-rating-plan.md §2 #2, §4 #11): when a day the
-   * reader asked for lands, selection moves to that day's SUNSET window if it has one, else its
-   * SUNRISE — from `‹`, `←` AND the Load row alike, so the next `‹` steps to that day's sunrise. A day
-   * that comes back with no rows (a loaded-empty day, or a failed fetch) has no row to land on: it
-   * moves nothing. A loaded-empty day is named by the menus and the status region instead (§4 #15 as
-   * amended 2026-10-17); a failed fetch reports through `error`. And a reader who picked another window
-   * while the fetch was out (a chip, the Ask handoff) keeps theirs — the landing is only for the window the press started from.
-   *
-   * <p>Choosing a row of the day that just landed is a lookup over the EV list the pill already holds —
-   * the already-licensed filter/map/select class (CLAUDE.md Backend-heavy); it reads no rating.
-   *
-   * <p>`pending` is set by {@link startOlderLoad} and matched to `loadingDate`, the date this effect last
-   * saw loading, so a press the hook refused (nothing loading ever follows) can never land on a later
-   * day's arrival. Keyed on `olderDayLoading` alone: the render in which it goes null is the one that
-   * already carries the merged rows, because the hook batches the two updates.
-   */
-  const olderLanding = useRef({ pending: null, loadingDate: null });
-  useEffect(() => {
-    const state = olderLanding.current;
-    if (olderDayLoading) {
-      state.loadingDate = olderDayLoading;
-      return;
-    }
-    const loaded = state.loadingDate;
-    state.loadingDate = null;
-    const { pending } = state;
-    if (!loaded || !pending || pending.date !== loaded) return;
-    state.pending = null;
-    // The async wrapper is this file's own idiom for `react-hooks/set-state-in-effect`.
-    void (async () => {
-      if ((activeMapEvent?.id ?? null) !== pending.fromId) return;
-      const dayRows = mapEvents.filter((row) => row.kind === EVENT_KIND.SOLAR && row.date === loaded);
-      const landing = dayRows.find((row) => row.eventType === 'SUNSET')
-        ?? dayRows.find((row) => row.eventType === 'SUNRISE');
-      // Not a press: the ‹ that asked for this day is, and it overtook the Ask choice then.
-      if (landing) applyEvRow(landing);
-    })();
-    // The loading edge IS the trigger; the rows and the active window are read at the moment it fires.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [olderDayLoading]);
-
-  /**
-   * The Load row's, `‹`'s and `←`'s common start (outcome-rating-plan.md §2 #2). Records the window
-   * the press started from, so a landing can tell the reader moved on, and hands the day to fetch to
-   * the parent. The CALLERS close the menu and move focus to the pill first (the control's own handler,
-   * and {@link loadOlderFromPeek}): this runs after that, on the same press.
-   */
-  function startOlderLoad() {
-    if (!canLoadOlder || !olderDayDate || olderDayLoading || !onLoadOlderDay) return;
-    olderLanding.current.pending = { date: olderDayDate, fromId: activeMapEvent?.id ?? null };
-    mapScreen?.overtakeAsk?.();
-    onLoadOlderDay(olderDayDate);
-  }
-
-  /** The phone sheet's Load row: close the sheet and move focus to the pill HERE, before the state change. */
-  function loadOlderFromPeek() {
-    winPillRef.current?.focus();
-    setOpenMapMenu(null);
-    startOlderLoad();
-  }
+  // The older-day fetch: its start (‹, ← and the Load rows) and the landing when the day arrives.
+  const { startOlderLoad, loadOlderFromPeek } = useOlderDayLanding({
+    canLoadOlder, olderDayDate, olderDayLoading, onLoadOlderDay, activeMapEvent, mapEvents, applyEvRow, mapScreen,
+    winPillRef, setOpenMapMenu,
+  });
   const { olderDayLabel, emptyOlderDayLabel, olderDayLoadingLabel } = olderDayLabels({
     olderDayDate, emptyOlderDayDate, olderDayLoading, mapTodayStr,
   });
@@ -2010,7 +1552,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     mapEvents, bigSeas, mapTodayStr, auroraNight,
   });
   const topicRowId = activeMapEvent?.id ?? null;
-  const pendingTopicAnnounce = useRef(null);
   // The High-water row last on screen (for the expiry transition); the selection's own High-water memory
   // (the held types, the auto Big seas) lives in `useTopicSelection`.
   const lastHwRowRef = useRef(null);
@@ -2401,7 +1942,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     placePanelAny, stackNode, placePanelOpen, placeWouldStack, panelWouldDock, askPanelRoom,
   } = buildPlacePlacement({
     isMobile, selectedLoc, activeMapEvent, hideDayCard, placeBeside, mapScreen, panelShown, placeSlot, planHandoff,
-    arrivalSpentNonce, windowCardsByKey, locations, selectedLocationName,
+    arrivalSpentNonce: arrivalSpentNonceRef, windowCardsByKey, locations, selectedLocationName,
   });
 
   const {
@@ -2630,112 +2171,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   }
 
   /**
-   * Picking a row from the window control — map-tab-v2-plan.md §3 P6's EV-ownership paragraph.
-   *
-   * <p><b>`onSelectDate` is forwarded only for a row `App` will accept</b>
-   * (`utils/mapEvents.isForwardableRow`): its date must be one the forecast endpoint actually
-   * returned (`forecastDates`, D-13's own domain) and must not be over — by the calendar for a solar
-   * row, by the night test for a night row. `App`'s `effectiveDate` guard rejects anything else, so
-   * forwarding it would silently do nothing there while this component moved on regardless — the two
-   * would then show different nights with nothing telling either of them so. A row that fails the
-   * test keeps `localNightDate` instead, which every reader above that needs "the current night"
-   * (the astro/aurora fetch effects, the aurora viewline gate, `getContentProps`) already consults
-   * through {@code nightDate} rather than the raw prop.
-   *
-   * <p>Filters reset only when the KIND actually changes — the same condition
-   * {@code ForecastTypeSelector}'s own {@code onChange} above resets unconditionally on, since
-   * every one of its presses IS a kind change. Stepping between two dates of the same kind (the
-   * old {@code DateStrip}'s entire job) must not silently clear a star floor or the stand-down/
-   * unknown toggles the reader only just set.
-   */
-  function selectEvRow(row, options) {
-    // The reader's own press: it overtakes any Ask choice made before it.
-    mapScreen?.overtakeAsk?.();
-    applyEvRow(row, options);
-  }
-  /** {@link selectEvRow} without the press: the older day's landing. */
-  function applyEvRow(row, { keepFilters = false } = {}) {
-    // ⚠️ No reset when EITHER side is the daylight High-water row (hot-topics-by-day-plan §3 M3), in either
-    // direction. Stepping sunrise -> HW -> sunset must not wipe the reader's saved star floor, and comparing
-    // against "the last solar type" does not work: after sunrise -> HW the HW -> sunset step would compare
-    // SUNSET with SUNRISE and reset anyway. A stop on the HW row reads as a choice to look at the same day,
-    // not to change light. The accepted consequence: sunrise -> HW -> sunset keeps the filters, while
-    // stepping directly from sunrise to sunset resets them, as it always did.
-    // The exemption is for the High-water row's own neighbours in its day, the two solar windows; a step
-    // between it and a night (astro, aurora) resets like any solar to night step.
-    const isLight = (t) => t === 'SUNRISE' || t === 'SUNSET';
-    const hwStep = (row.eventType === HIGH_WATER && isLight(eventType))
-      || (eventType === HIGH_WATER && isLight(row.eventType));
-    const typeChanged = row.eventType !== eventType && !hwStep;
-    // A window the reader chose themselves spends any door night still waiting for its row.
-    if (planHandoff) appliedPlanNightNonce.current = planHandoff.nonce;
-    spendTopicDoor();
-    setUserHasOverriddenEvent(true);
-    setEventType(row.eventType);
-    // The place card's own window row keeps the reader's saved star floor and toggles (one-place-card-plan.md §5):
-    // stepping one place's windows is not a change of what the map is looking for.
-    if (typeChanged && !keepFilters) {
-      filters.resetMinStars();
-      setShowUnrated(false);
-      filters.resetShowStandDown();
-    }
-    // ⚠️ <b>`App`'s own acceptance rule, stated on the row — never a looser one.</b>
-    // `localNightDate` exists for "a row whose date `App` would reject", and `App` rejects a date
-    // outside the domain and one that is over (`utils/mapDates.resolveMapDate`). Forwarding a row
-    // `App` refuses is the defect Codex found on #803: the pane's test lacked the parent's then-new
-    // today-forward clause, so last night's astro row (offered, since the list then clipped no night,
-    // and `inForecastDomain`, since `GET /api/forecast` serves `today-2` onward) cleared
-    // `localNightDate`, had its forward refused, and went nowhere — a control that opens onto nothing.
-    //
-    // Two rows are still offered that `App` would refuse, and this keeps both local: a night beyond
-    // the forecast's own dates, and the night on screen once it has ended (D-14's exception). The
-    // night in progress, yesterday's date until dawn, is forwarded — `App` takes it as a night — so
-    // it ends at dawn through `App`'s clamp like any other forwarded night. D-14 made that so: under
-    // the calendar test this line used to be, a pick of it at 00:01 stayed on screen, ended, where the
-    // same night picked at 23:59 moved on.
-    //
-    // For solar the arm WIDENS since the outcome-rating series (outcome-rating-plan.md §2 #2): a
-    // served window and a D-13 filler are `date >= todayStr`, and a PAST row (an elapsed, unserved
-    // window with forecast rows) is forwarded too — with the `isPast` flag below, because
-    // `App.resolveMapDate` refuses a date before today without it.
-    if (isForwardableRow(row, { todayStr: mapTodayStr, currentNightDate: auroraNight })) {
-      setLocalNightDate(null);
-      if (row.date !== date) {
-        // Recorded so the `[date]` invalidation effect above can tell this forward apart from an
-        // externally-driven `date` change (adversarial review, BLOCKING) — set immediately before
-        // the call, never after, since the parent may (in a real app) re-render synchronously.
-        // ⚠️ Still guarded on the date actually MOVING, unlike the call below: a ref left pointing
-        // at a value `date` never took would make a later external change TO that value look like
-        // an echo of this forward, which is the hazard that comment describes.
-        forwardedDateRef.current = row.date;
-      }
-      // ⚠️ Called even when the date is UNCHANGED, and that is the whole point (Codex, #803).
-      // This call now carries the row's PROVENANCE as well as its date, so "the parent already has
-      // this date" stopped being a reason to stay silent. Picking tonight's aurora row is the
-      // common case where they match — the map already sits on today — so the skip meant `App`
-      // never learned the selection named a NIGHT. Come UK midnight, `resolveMapDate` saw an
-      // unflagged, now-past date, refused it, and advanced the map to tomorrow while the night the
-      // reader was watching ran on until dawn. It also leaves the flag correct in the other
-      // direction: a SOLAR row picked on the date a night row already occupied clears it, so the
-      // night licence stays per-pick rather than sticking to whatever came after it.
-      //
-      // A PAST solar row (outcome-rating-plan.md §2 #2) carries the second provenance flag,
-      // `isPast`, on the same terms: `App.resolveMapDate` refuses a date before today unless the
-      // pick names one, and the flag is set per pick (a later pick of a live window clears it).
-      // Named only when true: every other pick's call is byte for byte what it was, and `App`'s
-      // `isPast` default is the safe answer for a live window.
-      onSelectDate?.(row.date, {
-        // `isNightKind`, not `!== SOLAR`: the daylight High-water row is neither, and `App` would
-        // otherwise license a night for a date that is a plain day (hot-topics-by-day M3).
-        isNight: isNightKind(row.kind),
-        ...(row.past === true ? { isPast: true } : {}),
-      });
-    } else {
-      setLocalNightDate(row.date);
-    }
-  }
-
-  /**
    * A chip click (map-tab-v2-plan.md §3 P8) — wired to the EXACT SAME path a marker click already
    * takes on this tab, never a new one: {@code setSelectedLocationName} plus, on desktop, revealing
    * that marker if it is currently folded into a cluster bubble.
@@ -2754,7 +2189,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * stays where the reader put it. Both callers (`MapLabels`' chips) only offer
    * in-view locations anyway, so there is nothing off-screen left to chase.
    *
-   * <p>A plain function, like {@code selectEvRow} above — NOT {@code useCallback}, which would be
+   * <p>A plain function, like {@code selectEvRow} (`hooks/useMapWindow.js`) — NOT {@code useCallback}, which would be
    * a hook called after this component's own conditional early return a few screens up and so
    * break the Rules of Hooks.
    *
@@ -3165,7 +2600,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       setOpenMapMenu(null);
       return true;
     }
-    if (selectedLocationName != null && arrivalOpenName.current?.name !== selectedLocationName) {
+    if (selectedLocationName != null && arrivalOpenNameRef.current?.name !== selectedLocationName) {
       // Escape closes the card the way its ✕ does: focus to the marker. But only when focus was inside the map pane:
       // an Escape pressed on the map view's own header (`publishEscape`) must keep the focus it has.
       placeOpenerRef.current = null;
