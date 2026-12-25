@@ -117,7 +117,7 @@ vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({
 
 import MapView from '../components/MapView.jsx';
 import { buildRegionVerdictIndex } from '../utils/mapVerdict.js';
-import { getAuroraForecastResults } from '../api/auroraApi.js';
+import { getAuroraForecastAvailableDates, getAuroraForecastResults } from '../api/auroraApi.js';
 import { resolveMapDate, ukDateStrOffset } from '../utils/mapDates.js';
 
 // ── Fixtures ─────────────────────────────────────────────────────────────────
@@ -810,5 +810,28 @@ describe('MapView aurora night — a night row must not blank the solar windows\
     expect(screen.getAllByTestId('wf-win-tick')).toHaveLength(2);
     expect(prevTick).toHaveAttribute('data-tier', 'WORTH_IT');
     expect(nextTick).toHaveAttribute('data-tier', 'WORTH_IT');
+  });
+});
+
+describe('MapView aurora auto-jump — the list of stored nights answering late', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    mockUseAuth.mockReturnValue({ role: 'ADMIN' });
+    auroraStatusRef.current = { ...ACTIVE_STATUS, active: true };
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(SMALL_HOURS));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    localStorage.clear();
+  });
+
+  it('still jumps to the night in progress when the list answers after aurora mode was entered', async () => {
+    let answer;
+    vi.mocked(getAuroraForecastAvailableDates).mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    const onSelectDate = vi.fn();
+    await renderMap({ autoEventType: 'AURORA', onSelectDate });
+    await act(async () => { answer([THE_NIGHT]); });
+    expect(onSelectDate).toHaveBeenCalledWith(THE_NIGHT, { isNight: true });
   });
 });
