@@ -976,14 +976,6 @@
       "count": 2
     }
   },
-  "src/utils/fourDayTiles.js": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/utils/heatField.js": {
     "max-params": {
       "count": 4
