@@ -48,7 +48,11 @@ describe('authApi request bodies', () => {
   });
 
   it('register sends inviteToken when one is given, and no inviteToken key at all when not', async () => {
-    await register('newuser', 'new@example.com', 'tok', false, true, 'invite-raw');
+    const details = {
+      username: 'newuser', email: 'new@example.com', turnstileToken: 'tok', marketingEmailOptIn: false,
+      termsAccepted: true,
+    };
+    await register({ ...details, inviteToken: 'invite-raw' });
     expect(apiClient.post).toHaveBeenLastCalledWith('/api/auth/register', {
       username: 'newuser',
       email: 'new@example.com',
@@ -58,7 +62,7 @@ describe('authApi request bodies', () => {
       inviteToken: 'invite-raw',
     }, SKIP);
 
-    await register('newuser', 'new@example.com', 'tok', false, true, null);
+    await register({ ...details, inviteToken: null });
     expect(Object.keys(apiClient.post.mock.calls[1][1])).not.toContain('inviteToken');
   });
 
@@ -70,7 +74,10 @@ describe('authApi request bodies', () => {
   });
 
   it('register sends marketingEmailOptIn as the string "false" when the box is unticked', async () => {
-    await register('newuser', 'new@example.com', 'tok', false, true);
+    await register({
+      username: 'newuser', email: 'new@example.com', turnstileToken: 'tok', marketingEmailOptIn: false,
+      termsAccepted: true,
+    });
 
     expect(apiClient.post).toHaveBeenCalledWith('/api/auth/register', {
       username: 'newuser',

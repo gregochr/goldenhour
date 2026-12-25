@@ -1,7 +1,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import AuthHeading from '../auth/AuthHeading.jsx';
-import PasswordInput from '../auth/PasswordInput.jsx';
+import PasswordField from '../auth/PasswordField.jsx';
 import PasswordChecklist from '../auth/PasswordChecklist.jsx';
 import { BUSY_BUTTON } from '../../utils/busyButton.js';
 import { passwordForm } from './registerPropTypes.js';
@@ -42,29 +42,25 @@ export default function SetPasswordStep({
         />
       )}
 
-      <div>
-        <label className="block text-xs text-ink-2 mb-1" htmlFor="sp-password">Password</label>
-        <PasswordInput
-          id="sp-password"
-          testId="sp-password"
-          autoComplete="new-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          readOnly={loading}
-        />
-      </div>
+      <PasswordField
+        id="sp-password"
+        label="Password"
+        testId="sp-password"
+        autoComplete="new-password"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+        readOnly={loading}
+      />
 
-      <div>
-        <label className="block text-xs text-ink-2 mb-1" htmlFor="sp-confirm">Confirm password</label>
-        <PasswordInput
-          id="sp-confirm"
-          testId="sp-confirm"
-          autoComplete="new-password"
-          value={confirmPassword}
-          onChange={(e) => setConfirmPassword(e.target.value)}
-          readOnly={loading}
-        />
-      </div>
+      <PasswordField
+        id="sp-confirm"
+        label="Confirm password"
+        testId="sp-confirm"
+        autoComplete="new-password"
+        value={confirmPassword}
+        onChange={(e) => setConfirmPassword(e.target.value)}
+        readOnly={loading}
+      />
 
       <PasswordChecklist checks={checks} testId="sp-checklist" />
 
