@@ -139,14 +139,6 @@
       "count": 2
     }
   },
-  "src/components/WarningWhere.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/WarningsAdminPanel.jsx": {
     "complexity": {
       "count": 1
@@ -172,30 +164,6 @@
     }
   },
   "src/components/WindowFirstShell.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/WindowSpotCard.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/WindowSpotSheet.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/YourPlacesRow.jsx": {
     "complexity": {
       "count": 1
     },
@@ -465,34 +433,6 @@
       "count": 1
     }
   },
-  "src/components/runs/timing/DurationHistogram.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/runs/timing/ReadyByCard.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/runs/timing/RunsTimingView.jsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/components/runs/timing/SlowerScatter.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/runs/timing/SunsetPlanner.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/scheduler/AllJobsTab.jsx": {
     "complexity": {
       "count": 1
@@ -558,33 +498,10 @@
       "count": 2
     }
   },
-  "src/components/skyeval/FixturesTab.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/skyeval/LaneCards.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/skyeval/RunCheckPanel.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/skyeval/SkyEvalView.jsx": {
     "complexity": {
       "count": 1
     },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/skyeval/VersionCompare.jsx": {
     "max-lines-per-function": {
       "count": 1
     }
