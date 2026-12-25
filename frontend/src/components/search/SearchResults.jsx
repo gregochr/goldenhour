@@ -164,7 +164,6 @@ export default function SearchResults({ groups, rows, selected, onHover, onChoos
           })}
         </div>
       ))}
-
     </div>
   );
 }
