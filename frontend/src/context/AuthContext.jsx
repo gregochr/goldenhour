@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import { login as apiLogin, logout as apiLogout, changePassword as apiChangePassword, refreshAccessToken as apiRefresh } from '../api/authApi.js';
+import { login as apiLogin, logout as apiLogout, changePassword as apiChangePassword } from '../api/authApi.js';
+import { renewSession } from '../api/sessionRenewal.js';
 import { clearSwrCache } from '../utils/swrCache.js';
 import { clearForecastDetailCache } from '../api/forecastApi.js';
 
@@ -198,17 +199,9 @@ export function AuthProvider({ children }) {
     const stored = readStorage(REFRESH_KEY);
     if (!stored) return;
     const endedBefore = endedSessions.current;
-    const data = await apiRefresh(stored);
-    if (endedSessions.current !== endedBefore) {
-      void revokeUnwantedSession(data.refreshToken, data.accessToken);
-      return;
-    }
-    localStorage.setItem(TOKEN_KEY, data.accessToken);
-    if (data.refreshToken) localStorage.setItem(REFRESH_KEY, data.refreshToken);
-    if (data.refreshExpiresAt) {
-      localStorage.setItem(REFRESH_EXPIRES_KEY, data.refreshExpiresAt);
-      setRefreshExpiresAt(data.refreshExpiresAt);
-    }
+    const data = await renewSession(stored, { abandoned: () => endedSessions.current !== endedBefore });
+    if (!data) return;
+    if (data.refreshExpiresAt) setRefreshExpiresAt(data.refreshExpiresAt);
     setToken(data.accessToken);
     if (data.refreshToken) setRefreshToken(data.refreshToken);
   }, []);

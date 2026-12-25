@@ -1,6 +1,12 @@
 import apiClient, { ACCESS_TOKEN_FIELD, SKIP_AUTH_REFRESH } from './axiosClient.js';
 
 const BASE_URL = '/api/auth';
+/**
+ * How long a refresh may go unanswered (axios has no default, and every tab queues behind it). Ask's
+ * bound, the app's longest for a reader's request bar adding a location: the server only rotates a
+ * row, so a shorter wait would mostly cut off renewals it went on to make.
+ */
+export const REFRESH_TIMEOUT_MS = 40_000;
 
 /**
  * Authenticates a user and returns JWT tokens.
@@ -23,7 +29,8 @@ export async function login(username, password, turnstileToken) {
  * @returns {Promise<{accessToken: string, expiresAt: string}>}
  */
 export async function refreshAccessToken(refreshToken) {
-  const response = await apiClient.post(`${BASE_URL}/refresh`, { refreshToken }, { [SKIP_AUTH_REFRESH]: true });
+  const response = await apiClient.post(`${BASE_URL}/refresh`, { refreshToken },
+    { [SKIP_AUTH_REFRESH]: true, timeout: REFRESH_TIMEOUT_MS });
   return response.data;
 }
 

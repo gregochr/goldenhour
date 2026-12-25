@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { logout, refreshAccessToken } from './authApi.js';
+import { expireSession, mayBeSameAccount, renewSession } from './sessionRenewal.js';
 import { getRewindTo } from '../utils/rewind.js';
 
 /**
@@ -38,30 +38,6 @@ const PASSWORD_CHANGE_REQUIRED_CODE = 'PASSWORD_CHANGE_REQUIRED';
  * storage, and on the logout that revokes an unwanted session.
  */
 export const ACCESS_TOKEN_FIELD = '_accessToken';
-
-/**
- * Ends the session: clears the stored credentials and tells AuthContext, which does the rest. The
- * stored username is deliberately kept (it pre-fills the sign-in form).
- */
-function expireSession() {
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(REFRESH_KEY);
-  localStorage.removeItem('goldenhour_role');
-  window.dispatchEvent(new Event('goldenhour:session-expired'));
-}
-
-/**
- * Whether storage still holds the refresh token a refresh was started with. It is single use, so any
- * other value (or none) means this tab or another has since signed out or in. Storage that cannot be
- * read cannot show that the session changed, so it counts as unchanged.
- */
-function isStillStored(refreshToken) {
-  try {
-    return localStorage.getItem(REFRESH_KEY) === refreshToken;
-  } catch {
-    return true;
-  }
-}
 
 /** Reads the bearer token a request was sent with, or null. Handles plain objects and AxiosHeaders. */
 function sentBearerToken(config) {
@@ -112,55 +88,32 @@ function isPasswordChangeRequired(error) {
   return error.response?.status === 403 && error.response?.data?.code === PASSWORD_CHANGE_REQUIRED_CODE;
 }
 
-// On 401, attempt a single token refresh and queue concurrent requests.
-let refreshPromise = null;
+// On 401, attempt one renewal per session and queue concurrent requests on it.
+let shared = null; // { refreshToken, promise }
 
 /**
- * Starts the one refresh every concurrent 401 waits on. The returned promise resolves to the new access
- * token, or to null when there is none to replay with: the refresh failed, or the session it was
- * started for is over. It clears `refreshPromise` as it settles, so the caller must store it there in
- * the same tick.
- *
- * An answer that arrives after the session changed is never stored and never ends the newer session.
- * Tokens it did issue are revoked through logout (best effort; logout never refreshes or retries).
+ * The renewal every concurrent 401 of one session waits on; a 401 of another session starts its own.
+ * Resolves to the new access token, or to null when there is none to replay with: the renewal failed,
+ * or its session is over.
  */
-function startRefresh(storedRefresh) {
-  return refreshAccessToken(storedRefresh)
-    .then((data) => {
-      if (!isStillStored(storedRefresh)) {
-        if (data.refreshToken) void logout(data.refreshToken, data.accessToken).catch(() => {});
-        return null;
-      }
-      // Persisting the new tokens is guarded separately from the refresh call itself. A
-      // storage failure here (quota, private mode) would otherwise be caught by the .catch()
-      // below, which cannot tell it from a rejected refresh — so it would clear the tokens and
-      // fire session-expired, logging the user out at the exact moment the server had just
-      // issued them a valid token. The refresh succeeded; a failure to cache it is not an auth
-      // failure. The requests waiting on this refresh are retried with the new token held in
-      // memory (`_accessToken`). Later requests read storage, so if persistence failed they will
-      // end in session-expired (rotation revoked the old refresh token): an honest sign-in
-      // prompt. A shared in-memory token store was deliberately not built: sign-in itself writes
-      // storage unguarded (AuthContext), so a browser whose storage is unusable cannot sign in at
-      // all, and this only bites if storage fills between sign-in and a refresh.
-      try {
-        localStorage.setItem(TOKEN_KEY, data.accessToken);
-        if (data.refreshToken) localStorage.setItem(REFRESH_KEY, data.refreshToken);
-      } catch (err) {
-        console.warn(`[auth] token refreshed but could not be persisted: ${err?.name ?? err}`);
-      }
+function sharedRenewal(storedRefresh) {
+  if (shared?.refreshToken === storedRefresh) return shared.promise;
+  const mine = { refreshToken: storedRefresh };
+  mine.promise = renewSession(storedRefresh, { expireOnFailure: true })
+    .then((tokens) => {
+      if (!tokens) return null;
       // Notify AuthContext so its in-memory token stays in sync with localStorage.
       // Long-lived consumers keyed on the AuthContext token (e.g. the health SSE
       // stream) otherwise stay bound to the now-expired token until a page reload.
       window.dispatchEvent(new Event('goldenhour:token-refreshed'));
-      return data.accessToken;
+      return tokens.accessToken;
     })
-    .catch(() => {
-      if (isStillStored(storedRefresh)) expireSession();
-      return null;
-    })
+    .catch(() => null)
     .finally(() => {
-      refreshPromise = null;
+      if (shared === mine) shared = null;
     });
+  shared = mine;
+  return mine.promise;
 }
 
 apiClient.interceptors.response.use(
@@ -197,12 +150,16 @@ apiClient.interceptors.response.use(
       return Promise.reject(error);
     }
 
+    // Sent by another account than the one now signed in: renewing and replaying would run it, a
+    // write included, as them. Raw tokens are not compared, a normal renewal changes them.
+    if (!mayBeSameAccount(sentBearerToken(original), localStorage.getItem(TOKEN_KEY))) {
+      return Promise.reject(error);
+    }
+
     original._retried = true;
 
-    // The first 401 starts the refresh; any other, until it settles, awaits the same promise. Nothing
-    // may be awaited between reading and storing `refreshPromise`, or two 401s would each start one.
-    refreshPromise ??= startRefresh(storedRefresh);
-    const token = await refreshPromise;
+    // Nothing may be awaited between reading `storedRefresh` and asking for its renewal.
+    const token = await sharedRenewal(storedRefresh);
     // No token: the refresh failed, or its session is over. Surface the original 401; replaying
     // could run this request as whoever is signed in now.
     if (!token) return Promise.reject(error);
