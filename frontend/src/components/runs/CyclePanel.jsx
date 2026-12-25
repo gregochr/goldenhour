@@ -3,6 +3,7 @@ import PanelShell from '../data/PanelShell.jsx';
 import KvList from '../data/KvList.jsx';
 import CycleBatches from './CycleBatches.jsx';
 import CyclePhases from './CyclePhases.jsx';
+import PanelStateText from './PanelStateText.jsx';
 import { formatRelativeTimeUk, formatTimestampUk } from '../../utils/conversions.js';
 import { cycleMetaLine, cycleName, waitingBatches } from '../../utils/cycleView.js';
 import { cycleStatusView } from '../../utils/runStatus.js';
@@ -80,6 +81,26 @@ function RefreshAction({ onRefresh }) {
 
 RefreshAction.propTypes = { onRefresh: PropTypes.func.isRequired };
 
+/** The footer's rows: the batch cost (so far, while running) and when the cycle completed. */
+function cycleFooterItems(detail) {
+  const { run } = detail;
+  const usd = formatSpendUsd(detail.costMicroDollars);
+  const cost = runCostText({ costMicroDollars: detail.costMicroDollars, costGbpRate: detail.costGbpRate });
+  return [
+    {
+      label: run.status === 'RUNNING' ? 'Batch cost so far' : 'Batch cost',
+      testId: 'cycle-cost',
+      value: (
+        <span className="tabular-nums">
+          {cost}
+          {cost !== '—' && usd && <span className="ml-2 text-ink-3">{usd}</span>}
+        </span>
+      ),
+    },
+    { label: 'Completed', testId: 'cycle-completed', value: run.completedAt ? formatTimestampUk(run.completedAt) : null },
+  ];
+}
+
 /**
  * The cycle panel (plan §5.2, R2b): everything the old Pipeline Runs detail showed, in sections that appear only when
  * they have data. Title is the cycle's name, then the meta, a waiting box (running) or a failure box (degraded or
@@ -106,9 +127,6 @@ export default function CyclePanel({
   onOpenBatch,
 }) {
   if (!detail) {
-    let message = 'Loading...';
-    if (notFound) message = 'This cycle no longer exists.';
-    else if (error) message = error;
     return (
       <PanelShell
         title={`Cycle #${id}`}
@@ -116,34 +134,19 @@ export default function CyclePanel({
         testIdPrefix="cycle-panel"
         headerAction={error && !loading ? <RefreshAction onRefresh={onRefresh} /> : null}
       >
-        <p
-          className={`px-[18px] py-4 text-sm ${error && !loading ? 'text-danger' : 'text-ink-3'}`}
-          data-testid="cycle-panel-state"
-        >
-          {message}
-        </p>
+        <PanelStateText
+          testId="cycle-panel-state"
+          loading={loading}
+          error={error}
+          notFound={notFound}
+          goneText="This cycle no longer exists."
+        />
       </PanelShell>
     );
   }
 
   const { run } = detail;
   const status = cycleStatusView(run.status);
-  const running = run.status === 'RUNNING';
-  const usd = formatSpendUsd(detail.costMicroDollars);
-  const cost = runCostText({ costMicroDollars: detail.costMicroDollars, costGbpRate: detail.costGbpRate });
-  const footerItems = [
-    {
-      label: running ? 'Batch cost so far' : 'Batch cost',
-      testId: 'cycle-cost',
-      value: (
-        <span className="tabular-nums">
-          {cost}
-          {cost !== '—' && usd && <span className="ml-2 text-ink-3">{usd}</span>}
-        </span>
-      ),
-    },
-    { label: 'Completed', testId: 'cycle-completed', value: run.completedAt ? formatTimestampUk(run.completedAt) : null },
-  ];
 
   return (
     <PanelShell
@@ -154,7 +157,7 @@ export default function CyclePanel({
       headerAction={<RefreshAction onRefresh={onRefresh} />}
       footer={(
         <div className="px-[18px] py-3 max-[639px]:px-4" data-testid="cycle-footer">
-          <KvList items={footerItems} />
+          <KvList items={cycleFooterItems(detail)} />
         </div>
       )}
     >

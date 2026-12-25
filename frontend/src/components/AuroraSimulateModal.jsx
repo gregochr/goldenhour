@@ -11,18 +11,8 @@ const PRESETS = [
 
 const G_SCALE_OPTIONS = ['', 'G1', 'G2', 'G3', 'G4', 'G5'];
 
-/**
- * Admin-only modal for injecting a simulated aurora event into the state machine.
- *
- * Activating a simulation puts the aurora banner and forecast-run UI into the
- * "active" state using fake NOAA values. No Claude API calls are made until the
- * admin explicitly runs a Forecast Run via the Forecast Runs panel.
- *
- * @param {boolean}  isActive  - whether a simulation is currently active
- * @param {function} onClose   - called when the user dismisses the modal
- * @param {function} onSuccess - called after a successful simulate or clear action
- */
-function AuroraSimulateModal({ isActive, onClose, onSuccess }) {
+/** The dialog's form and its two requests. A busy flag clears only on failure: success closes the dialog. */
+function useAuroraSimulation({ onClose, onSuccess }) {
   const [form, setForm] = useState({ kp: 7.0, ovationProbability: 45, bzNanoTesla: -12.0, gScale: 'G3' });
   const [submitting, setSubmitting] = useState(false);
   const [clearing, setClearing] = useState(false);
@@ -67,6 +57,182 @@ function AuroraSimulateModal({ isActive, onClose, onSuccess }) {
     }
   }
 
+  return { form, submitting, clearing, error, applyPreset, handleChange, handleSimulate, handleClear };
+}
+
+/** One labelled number input. An unset {@code min} or {@code max} leaves the attribute off. */
+function NumberField({ label, value, min, max, step, testId, onChange }) {
+  return (
+    <div>
+      <label className="block text-xs text-ink-3 mb-1">
+        {label}
+        <input
+          type="number"
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="w-full bg-bg border border-edge rounded px-2 py-1.5 text-sm text-ink focus:outline-hidden focus:border-focus max-[639px]:min-h-11"
+          data-testid={testId}
+        />
+      </label>
+    </div>
+  );
+}
+
+NumberField.propTypes = {
+  label: PropTypes.string.isRequired,
+  value: PropTypes.oneOfType([PropTypes.number, PropTypes.string]).isRequired,
+  min: PropTypes.string,
+  max: PropTypes.string,
+  step: PropTypes.string.isRequired,
+  testId: PropTypes.string.isRequired,
+  onChange: PropTypes.func.isRequired,
+};
+
+/** The quick presets and the four values they set. */
+function SimulateFields({ form, onPreset, onChange }) {
+  return (
+    <>
+      {/* Presets */}
+      <div>
+        <p className="text-xs text-ink-3 mb-2">Quick presets:</p>
+        <div className="flex gap-2 flex-wrap">
+          {PRESETS.map((p) => (
+            <button
+              key={p.label}
+              onClick={() => onPreset(p)}
+              className="px-2.5 py-1 text-xs border border-astro/50 bg-astro/10 text-astro-bright rounded hover:bg-astro/20 transition-colors max-[639px]:min-h-11"
+              data-testid={`simulate-preset-${p.gScale}`}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Form fields */}
+      <div className="grid grid-cols-2 gap-3">
+        <NumberField
+          label="Kp index"
+          value={form.kp}
+          min="0"
+          max="9"
+          step="0.5"
+          testId="simulate-kp"
+          onChange={(value) => onChange('kp', value)}
+        />
+        <NumberField
+          label="OVATION 55°N (%)"
+          value={form.ovationProbability}
+          min="0"
+          max="100"
+          step="1"
+          testId="simulate-ovation"
+          onChange={(value) => onChange('ovationProbability', value)}
+        />
+        <NumberField
+          label="Solar wind Bz (nT)"
+          value={form.bzNanoTesla}
+          step="0.5"
+          testId="simulate-bz"
+          onChange={(value) => onChange('bzNanoTesla', value)}
+        />
+        <div>
+          <label className="block text-xs text-ink-3 mb-1">
+            G-Scale
+            <select
+              value={form.gScale}
+              onChange={(e) => onChange('gScale', e.target.value)}
+              className="w-full bg-bg border border-edge rounded px-2 py-1.5 text-sm text-ink focus:outline-hidden focus:border-focus max-[639px]:min-h-11"
+              data-testid="simulate-gscale"
+            >
+              {G_SCALE_OPTIONS.map((g) => (
+                <option key={g} value={g}>{g || '—'}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </div>
+    </>
+  );
+}
+
+SimulateFields.propTypes = {
+  form: PropTypes.shape({
+    kp: PropTypes.oneOfType([PropTypes.number, PropTypes.string]).isRequired,
+    ovationProbability: PropTypes.oneOfType([PropTypes.number, PropTypes.string]).isRequired,
+    bzNanoTesla: PropTypes.oneOfType([PropTypes.number, PropTypes.string]).isRequired,
+    gScale: PropTypes.string.isRequired,
+  }).isRequired,
+  onPreset: PropTypes.func.isRequired,
+  onChange: PropTypes.func.isRequired,
+};
+
+/** The dialog's footer: Clear Simulation while one is active, then Cancel and Simulate. */
+function SimulateFooter({ isActive, submitting, clearing, onClear, onClose, onSimulate }) {
+  return (
+    <div className="px-5 py-4 border-t border-line flex items-center justify-between gap-3">
+      <div>
+        {isActive && (
+          <button
+            onClick={onClear}
+            disabled={clearing || submitting}
+            className="px-3 py-1.5 text-xs border border-caution/50 bg-caution/10 text-caution rounded-lg hover:bg-caution/20 transition-colors disabled:opacity-50 max-[639px]:min-h-11"
+            data-testid="simulate-clear-btn"
+          >
+            {clearing ? 'Clearing…' : 'Clear Simulation'}
+          </button>
+        )}
+      </div>
+      <div className="flex gap-2">
+        <button
+          onClick={onClose}
+          disabled={submitting || clearing}
+          className="px-4 py-1.5 text-sm border border-edge text-ink-2 rounded-lg hover:bg-line/30 transition-colors disabled:opacity-50 max-[639px]:min-h-11"
+          data-testid="simulate-cancel-btn"
+        >
+          Cancel
+        </button>
+        <button
+          onClick={onSimulate}
+          disabled={submitting || clearing}
+          className="px-4 py-1.5 text-sm font-medium bg-astro hover:bg-astro-bright text-on-ink rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed max-[639px]:min-h-11"
+          data-testid="simulate-submit-btn"
+        >
+          {submitting ? 'Activating…' : 'Simulate'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+SimulateFooter.propTypes = {
+  isActive: PropTypes.bool.isRequired,
+  submitting: PropTypes.bool.isRequired,
+  clearing: PropTypes.bool.isRequired,
+  onClear: PropTypes.func.isRequired,
+  onClose: PropTypes.func.isRequired,
+  onSimulate: PropTypes.func.isRequired,
+};
+
+/**
+ * Admin-only modal for injecting a simulated aurora event into the state machine.
+ *
+ * Activating a simulation puts the aurora banner and forecast-run UI into the
+ * "active" state using fake NOAA values. No Claude API calls are made until the
+ * admin explicitly runs a Forecast Run via the Forecast Runs panel.
+ *
+ * @param {boolean}  isActive  - whether a simulation is currently active
+ * @param {function} onClose   - called when the user dismisses the modal
+ * @param {function} onSuccess - called after a successful simulate or clear action
+ */
+function AuroraSimulateModal({ isActive, onClose, onSuccess }) {
+  const {
+    form, submitting, clearing, error, applyPreset, handleChange, handleSimulate, handleClear,
+  } = useAuroraSimulation({ onClose, onSuccess });
+
   return (
     <Modal
       label="Aurora simulation controls"
@@ -88,84 +254,7 @@ function AuroraSimulateModal({ isActive, onClose, onSuccess }) {
 
         {/* Body */}
         <div className="px-5 py-4 space-y-4">
-          {/* Presets */}
-          <div>
-            <p className="text-xs text-ink-3 mb-2">Quick presets:</p>
-            <div className="flex gap-2 flex-wrap">
-              {PRESETS.map((p) => (
-                <button
-                  key={p.label}
-                  onClick={() => applyPreset(p)}
-                  className="px-2.5 py-1 text-xs border border-astro/50 bg-astro/10 text-astro-bright rounded hover:bg-astro/20 transition-colors max-[639px]:min-h-11"
-                  data-testid={`simulate-preset-${p.gScale}`}
-                >
-                  {p.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Form fields */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs text-ink-3 mb-1">
-                Kp index
-                <input
-                  type="number"
-                  min="0"
-                  max="9"
-                  step="0.5"
-                  value={form.kp}
-                  onChange={(e) => handleChange('kp', e.target.value)}
-                  className="w-full bg-bg border border-edge rounded px-2 py-1.5 text-sm text-ink focus:outline-hidden focus:border-focus max-[639px]:min-h-11"
-                  data-testid="simulate-kp"
-                />
-              </label>
-            </div>
-            <div>
-              <label className="block text-xs text-ink-3 mb-1">
-                OVATION 55°N (%)
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="1"
-                  value={form.ovationProbability}
-                  onChange={(e) => handleChange('ovationProbability', e.target.value)}
-                  className="w-full bg-bg border border-edge rounded px-2 py-1.5 text-sm text-ink focus:outline-hidden focus:border-focus max-[639px]:min-h-11"
-                  data-testid="simulate-ovation"
-                />
-              </label>
-            </div>
-            <div>
-              <label className="block text-xs text-ink-3 mb-1">
-                Solar wind Bz (nT)
-                <input
-                  type="number"
-                  step="0.5"
-                  value={form.bzNanoTesla}
-                  onChange={(e) => handleChange('bzNanoTesla', e.target.value)}
-                  className="w-full bg-bg border border-edge rounded px-2 py-1.5 text-sm text-ink focus:outline-hidden focus:border-focus max-[639px]:min-h-11"
-                  data-testid="simulate-bz"
-                />
-              </label>
-            </div>
-            <div>
-              <label className="block text-xs text-ink-3 mb-1">
-                G-Scale
-                <select
-                  value={form.gScale}
-                  onChange={(e) => handleChange('gScale', e.target.value)}
-                  className="w-full bg-bg border border-edge rounded px-2 py-1.5 text-sm text-ink focus:outline-hidden focus:border-focus max-[639px]:min-h-11"
-                  data-testid="simulate-gscale"
-                >
-                  {G_SCALE_OPTIONS.map((g) => (
-                    <option key={g} value={g}>{g || '—'}</option>
-                  ))}
-                </select>
-              </label>
-            </div>
-          </div>
+          <SimulateFields form={form} onPreset={applyPreset} onChange={handleChange} />
 
           {/* Disclaimer */}
           <p className="text-xs text-ink-3 bg-bg border border-line rounded px-3 py-2">
@@ -179,38 +268,14 @@ function AuroraSimulateModal({ isActive, onClose, onSuccess }) {
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-4 border-t border-line flex items-center justify-between gap-3">
-          <div>
-            {isActive && (
-              <button
-                onClick={handleClear}
-                disabled={clearing || submitting}
-                className="px-3 py-1.5 text-xs border border-caution/50 bg-caution/10 text-caution rounded-lg hover:bg-caution/20 transition-colors disabled:opacity-50 max-[639px]:min-h-11"
-                data-testid="simulate-clear-btn"
-              >
-                {clearing ? 'Clearing…' : 'Clear Simulation'}
-              </button>
-            )}
-          </div>
-          <div className="flex gap-2">
-            <button
-              onClick={onClose}
-              disabled={submitting || clearing}
-              className="px-4 py-1.5 text-sm border border-edge text-ink-2 rounded-lg hover:bg-line/30 transition-colors disabled:opacity-50 max-[639px]:min-h-11"
-              data-testid="simulate-cancel-btn"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={handleSimulate}
-              disabled={submitting || clearing}
-              className="px-4 py-1.5 text-sm font-medium bg-astro hover:bg-astro-bright text-on-ink rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed max-[639px]:min-h-11"
-              data-testid="simulate-submit-btn"
-            >
-              {submitting ? 'Activating…' : 'Simulate'}
-            </button>
-          </div>
-        </div>
+        <SimulateFooter
+          isActive={isActive}
+          submitting={submitting}
+          clearing={clearing}
+          onClear={handleClear}
+          onClose={onClose}
+          onSimulate={handleSimulate}
+        />
       </div>
     </Modal>
   );
