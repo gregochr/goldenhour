@@ -29,6 +29,7 @@ import org.slf4j.LoggerFactory;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -506,7 +507,7 @@ class ComingUpAssemblerSkyTest {
     @DisplayName("a supermoon partner that cannot be staged is warned about, dropped, and marks the feed")
     void supermoonPartnerFailureWarns() {
         properties.getRarity().setSupermoonMeanGapDays(0);
-        when(tideRunBuilder.peakRange(List.of(DAY), List.of())).thenReturn(java.util.Optional.empty());
+        when(tideRunBuilder.peakRange(List.of(DAY), List.of())).thenReturn(Optional.empty());
         AlmanacEvent run = event("spring-tide", Map.of());
         AlmanacEvent partner = event("supermoon", Map.of());
 
@@ -520,5 +521,47 @@ class ComingUpAssemblerSkyTest {
                     + "could not be staged and was dropped: java.lang.IllegalArgumentException: meanGapDays must "
                     + "be positive, got 0.0");
         });
+    }
+
+    // ── which partners are staged ──────────────────────────────────────────
+
+    private ComingUpResponse assembleWithSpringPartner(LocalDate start, LocalDate end,
+            AlmanacEvent... eligible) {
+        return assembler.assemble(DAY, List.of(eligible), List.of(event(start, end, "spring-tide", Map.of())));
+    }
+
+    @Test
+    @DisplayName("a partner that overlaps no eligible event is not staged, so no tide is read")
+    void partnerOverlappingNothingIsNotStaged() {
+        assembleWithSpringPartner(DAY.plusDays(9), DAY.plusDays(10), event("supermoon", Map.of()));
+
+        verifyNoInteractions(tideRunBuilder);
+    }
+
+    @Test
+    @DisplayName("a partner of the same kind as the event it overlaps is not staged")
+    void partnerOfTheSameKindIsNotStaged() {
+        when(tideRunBuilder.peakRange(List.of(DAY), List.of())).thenReturn(Optional.empty());
+
+        assembleWithSpringPartner(DAY, DAY.plusDays(1), event("king-tide", Map.of()));
+
+        verify(tideRunBuilder).peakRange(List.of(DAY), List.of());
+        verifyNoMoreInteractions(tideRunBuilder);
+    }
+
+    @Test
+    @DisplayName("a read that fails for an eligible run and again for a partner is warned about once")
+    void partnerSharesTheWarnedReads() {
+        IllegalStateException down = new IllegalStateException("PEAK down");
+        when(tideRunBuilder.peakRange(List.of(DAY), List.of())).thenThrow(down);
+        when(tideRunBuilder.peakRange(List.of(DAY, DAY.plusDays(1)), List.of())).thenThrow(down);
+
+        ComingUpResponse response = assembleWithSpringPartner(DAY, DAY.plusDays(1),
+                event("king-tide", Map.of()), event("supermoon", Map.of()));
+
+        assertThat(response.degraded()).isTrue();
+        assertThat(logs.list).extracting(ILoggingEvent::getFormattedMessage).containsExactly(
+                "Coming up: peak tide range unavailable for king-tide 2027-09-10: "
+                        + "java.lang.IllegalStateException: PEAK down");
     }
 }
