@@ -657,7 +657,6 @@
                                         <exclude>com.gregochr.goldenhour.util.DayScopedMemo</exclude>
                                         <exclude>com.gregochr.goldenhour.config.OpenMeteoHealthIndicator</exclude>
                                         <exclude>com.gregochr.goldenhour.controller.AuroraForecastController</exclude>
-                                        <exclude>com.gregochr.goldenhour.service.SpringTideHotTopicStrategy</exclude>
                                         <exclude>com.gregochr.goldenhour.service.JwtService</exclude>
                                         <exclude>com.gregochr.goldenhour.service.SnowTopsHotTopicStrategy</exclude>
                                         <exclude>com.gregochr.goldenhour.service.InversionHotTopicStrategy</exclude>
@@ -729,25 +728,6 @@
                                             <counter>BRANCH</counter>
                                             <value>COVEREDRATIO</value>
                                             <minimum>0.50</minimum>
-                                        </limit>
-                                    </limits>
-                                </rule>
-                                <!-- everything missed is in isSpringNotKing, a private method nothing calls -->
-                                <rule>
-                                    <element>CLASS</element>
-                                    <includes>
-                                        <include>com.gregochr.goldenhour.service.SpringTideHotTopicStrategy</include>
-                                    </includes>
-                                    <limits>
-                                        <limit>
-                                            <counter>LINE</counter>
-                                            <value>COVEREDRATIO</value>
-                                            <minimum>0.94</minimum>
-                                        </limit>
-                                        <limit>
-                                            <counter>BRANCH</counter>
-                                            <value>COVEREDRATIO</value>
-                                            <minimum>0.76</minimum>
                                         </limit>
                                     </limits>
                                 </rule>
