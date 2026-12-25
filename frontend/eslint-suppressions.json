@@ -1057,11 +1057,6 @@
       "count": 1
     }
   },
-  "src/utils/mapStandDown.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/utils/mapThinSample.js": {
     "complexity": {
       "count": 1
