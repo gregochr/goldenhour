@@ -54,6 +54,18 @@ describe('ProUpsellDoor — on opening', () => {
     expect(scrolled.mock.contexts).toEqual([dialog()]);
   });
 
+  it('keeps the open popover, and focus in it, when its words change', () => {
+    const { rerender } = render(<Door />);
+    open();
+    const shown = dialog();
+    const heading = screen.getByTestId('d-heading');
+    rerender(<Door heading="Other heading" body="Other body" note="A note" />);
+    expect(dialog()).toBe(shown);
+    expect(screen.getByTestId('d-heading')).toBe(heading);
+    expect(heading).toHaveFocus();
+    expect(shown).toHaveAccessibleDescription('Other body A note');
+  });
+
   it('tells the guide to come back to the trigger, which outlives the popover', () => {
     render(<Door guide={{ section: 'lens' }} />);
     open();
@@ -84,20 +96,14 @@ describe('ProUpsellDoor — on opening', () => {
 });
 
 describe('ProUpsellDoor — when the door goes away', () => {
-  it('leaves focus alone when focus is not inside it', () => {
-    render(<Host />);
-    act(() => { screen.getByTestId('hide').focus(); });
-    hide();
-    expect(screen.getByTestId('hide')).toHaveFocus();
-  });
-
-  it('does not even send focus to the host and back when focus was elsewhere', () => {
+  it('leaves focus alone when focus is not inside it, without even a visit to the host', () => {
     render(<Host />);
     act(() => { screen.getByTestId('hide').focus(); });
     const visited = vi.fn();
     screen.getByTestId('host').addEventListener('focus', visited);
     hide();
     expect(visited).not.toHaveBeenCalled();
+    expect(screen.getByTestId('hide')).toHaveFocus();
   });
 
   it('obeys the hand-off props as they are when it goes, not as they were when it arrived', () => {
