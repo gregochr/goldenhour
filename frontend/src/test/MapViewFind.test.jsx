@@ -624,6 +624,59 @@ describe('what an area lens keeps, drops and says', () => {
   });
 });
 
+describe('what a pick leaves behind', () => {
+  const select = async (name) => { await act(async () => { h.labels.at(-1).onSelect(name); }); };
+
+  it('is not replayed when the pane is hidden and shown again', async () => {
+    await renderTab();
+    await rerenderTab({ findPick: { kind: 'area', id: 9, name: 'Lake District', ids: [FAR.id], nonce: 1 } });
+    await act(async () => { fireEvent.click(screen.getByTestId('map-find-area-clear')); });
+
+    const again = { kind: 'area', id: 9, name: 'Lake District', ids: [FAR.id], nonce: 1 };
+    await rerenderTab({ findPick: again, paneVisible: false });
+    await rerenderTab({ findPick: again, paneVisible: true });
+
+    expect(screen.queryByTestId('map-find-area')).toBeNull();
+  });
+
+  it('drops an old note when a later pick of the same place relaxes nothing', async () => {
+    localStorage.setItem('mapFilterMinStars', '3');
+    await renderTab();
+    await rerenderTab({ findPick: pickOf() });
+    expect(note()).not.toBeNull();
+
+    await rerenderTab({ findPick: pickOf({ nonce: 2 }) });
+
+    expect(note()).toBeNull();
+  });
+
+  it('shows the note only while its place is the selection', async () => {
+    localStorage.setItem('mapFilterMinStars', '3');
+    await renderTab();
+    await rerenderTab({ findPick: pickOf() });
+    expect(note()).not.toBeNull();
+
+    await select('Near');
+    expect(note()).toBeNull();
+    await select('Weak');
+    expect(note()).not.toBeNull();
+  });
+
+  it('takes the area chip down when a door puts another lens on the map', async () => {
+    await renderTab();
+    const areaPick = { kind: 'area', id: 9, name: 'Lake District', ids: [FAR.id], nonce: 1 };
+    await rerenderTab({ findPick: areaPick });
+    const door = {
+      source: 'plan', eventType: 'SUNSET', date: TODAY, region: null, minRating: null, limitMinutes: null,
+      locationName: null, focusNames: ['Near'], title: 'Coast door', nonce: 1,
+    };
+
+    await rerenderTab({ findPick: areaPick, planHandoff: door });
+
+    expect(screen.queryByTestId('map-find-area')).toBeNull();
+  });
+});
+
 describe('a pick arriving with other changes reads that moment', () => {
   it('takes the roster, the floor and dark sky as they are in the commit the pick arrives in', async () => {
     const extra = { ...WEAK, id: 7, name: 'Extra' };
