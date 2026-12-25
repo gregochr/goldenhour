@@ -33,6 +33,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -408,8 +409,22 @@ public class TideService {
      * @param midpointOffsetMinutes signed minutes from the event to the nearest bracketing
      *                              midpoint of the same fetched extremes, or {@code null} when fewer
      *                              than two extremes were read
+     * @param levelMetres water height at the event from the same fetched extremes, or {@code null}
+     *                    when they give none
      */
-    public record DualWindowTideData(TideData tight, TideData widened, Long midpointOffsetMinutes) {
+    public record DualWindowTideData(TideData tight, TideData widened, Long midpointOffsetMinutes,
+            Double levelMetres) {
+
+        /**
+         * The two classifications and the midpoint offset, with no water level.
+         *
+         * @param tight                 tide data classified at the tight alignment window
+         * @param widened               tide data classified at the widened alignment window
+         * @param midpointOffsetMinutes signed minutes to the nearest bracketing midpoint, or null
+         */
+        public DualWindowTideData(TideData tight, TideData widened, Long midpointOffsetMinutes) {
+            this(tight, widened, midpointOffsetMinutes, null);
+        }
 
         /**
          * The two classifications with no midpoint offset.
@@ -468,10 +483,12 @@ public class TideService {
             LOG.warn("No tide extremes in DB for locationId={} around {}", locationId, eventTime);
             return Optional.empty();
         }
+        OptionalDouble level = TideWaterLevel.heightAt(extremes, eventTime);
         return Optional.of(new DualWindowTideData(
                 buildTideData(extremes, eventTime, tightWindowMinutes),
                 buildTideData(extremes, eventTime, widenedWindowMinutes),
-                TideClassifier.computeMidpointOffsetMinutes(extremes, eventTime)));
+                TideClassifier.computeMidpointOffsetMinutes(extremes, eventTime),
+                level.isPresent() ? level.getAsDouble() : null));
     }
 
     /**

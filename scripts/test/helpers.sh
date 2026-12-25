@@ -33,7 +33,8 @@ assert_eq() {
 
 # assert_contains DESCRIPTION HAYSTACK NEEDLE (fixed string)
 assert_contains() {
-    if printf '%s' "$2" | grep -qF -- "$3"; then
+    # A here-string, not a pipe: grep -q leaves early, and under pipefail the writer's SIGPIPE would flip the answer.
+    if grep -qF -- "$3" <<<"$2"; then
         ok "$1"
     else
         bad "$1 (no '$3' in the output)"
@@ -42,7 +43,8 @@ assert_contains() {
 
 # assert_not_contains DESCRIPTION HAYSTACK NEEDLE (fixed string)
 assert_not_contains() {
-    if printf '%s' "$2" | grep -qF -- "$3"; then
+    # A here-string, not a pipe: grep -q leaves early, and under pipefail the writer's SIGPIPE would flip the answer.
+    if grep -qF -- "$3" <<<"$2"; then
         bad "$1 ('$3' is present)"
     else
         ok "$1"
