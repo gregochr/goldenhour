@@ -305,6 +305,15 @@ describe('MapView publishes what a question asked from here carries', () => {
   });
 });
 
+describe('the context published from a map with no places in scope', () => {
+  it('names no areas, not one blank one', async () => {
+    const onAskContext = vi.fn();
+    await renderTab({ locations: [], heat: { ...HEAT, spots: [], areaSpots: [] }, onAskContext });
+
+    expect(onAskContext.mock.lastCall[0].areaNames).toEqual([]);
+  });
+});
+
 describe('askWindow follows a chosen pick\'s window — on its own channel', () => {
   it('moves the window and reports the date up, once per nonce', async () => {
     const onSelectDate = vi.fn();
@@ -1328,6 +1337,37 @@ describe('the place panel shares Ask\'s column (K5)', () => {
 
       expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/sunrise/i);
       expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Near');
+    });
+  });
+
+  describe('what a pick\'s press leaves alone', () => {
+    it('keeps a map menu open that is not a section of the phone\'s sheet', async () => {
+      await renderBesideDock({ askPicks: TWO, askAnswerId: 5, onSelectAskPick: vi.fn() });
+      await act(async () => { filtersPopoverCalls.at(-1).onOpenChange(true); });
+
+      await act(async () => { lastLabels().onSelectAskPick(2); });
+
+      expect(filtersPopoverCalls.at(-1).open).toBe(true);
+    });
+
+    it('a step is spent by its own choice: a later choice for that place keeps the one tapped since', async () => {
+      const base = { askPicks: TWO, askAnswerId: 5, onSelectAskPick: vi.fn() };
+      const toFar = (nonce) => ({
+        ...base,
+        planHandoff: NEAR_DOOR,
+        askSelectedRank: 2,
+        askWindow: {
+          date: TODAY, eventType: 'SUNRISE', nonce, callout: true, locationId: FAR.id,
+        },
+      });
+      await renderBesideDock({ ...base, planHandoff: NEAR_DOOR, askSelectedRank: 1 });
+      await act(async () => { lastCallout().pickNav.onStep(1); });
+      await act(async () => { view.rerender(inShell(toFar(2))); });
+      await act(async () => { lastLabels().onSelect('Weak'); });
+
+      await act(async () => { view.rerender(inShell(toFar(3))); });
+
+      expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Weak');
     });
   });
 
