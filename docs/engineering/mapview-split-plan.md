@@ -104,7 +104,8 @@ and builders, but to a drawn child only where it is one coherent group; M-shape 
 **D5. Four lines stay in MapView**: the render-time ref read at 3579 and the three writes at 4462, 5601 and 5908. The
 writes must not run on an empty render: moved up, the one at 5601 would close an open Tide section when the list empties.
 `react-hooks/refs` is quiet about them today only because the React Compiler gives up on this function's hoisting. That
-ends at about M23. From then each line needs its own disable with a reason, unless M-shape finds a better form: **M-shape
+does **not** wait until about M23, as first written here: since M20a the skip hangs on one reference, the follow effect's
+`askPlaceName` in `MapView`, and any step that moves it ends it. Appendix C lists everything that shows then. **M-shape
 must lint these four lines in the final shape.**
 
 ## 3. Rules
@@ -350,3 +351,29 @@ Hooks MapView calls are in brackets. "Every commit" means no dependency list.
 | 3992 | topic door |
 | 4021, 4025, 4073 | remember the High-water row; row vanished; High-water deadline (`visibilitychange`) |
 | 4097, 4206 | sentence timeout; legend release |
+
+## Appendix C. What the React Compiler skip hides (measured at M20a)
+
+The build does not run the compiler; only `eslint-plugin-react-hooks` does. It gives up on all of `MapView`, silently,
+because the follow effect reaches `askPlaceName`, a function declared far below it. Passing the name or a callback to a
+hook does not keep the skip, and the lint rule ignores `'use no memo'`. Measured by replacing that one reference with
+`null` in a scratch copy and linting: **21 errors on 18 lines**. Fixing these may uncover more. Lines are M20a's and will
+move; find them by the code. "Goes" is a prediction, to be checked by the owning step.
+
+| rule | line | code | step | verdict |
+|---|---|---|---|---|
+| `preserve-manual-memoization` | 387 | `toggleWarning = useCallback(…)` | M23 | real fix: list the setter in the dependencies |
+| `immutability` (use before declaration) | 670 | `applyDoorWindow(planHandoff)` | M21 | goes when moved |
+| `immutability` | 689, 690, 692 | `applyDoorScope`, `applyDoorFilterLens`, `applyDoorPlace` | M21 | goes when moved |
+| `immutability` | 890 | `clearDoorLens()` | M21 | goes when moved |
+| `immutability` | 1311 | `toggleDarkSky()` in the Find effect | M22 (declaration: M21) | goes if the declaration is above the Find call |
+| `immutability` | 1564 | `pickTopicFromDoor(…)` | M18 | goes when moved |
+| `refs` (×4) | 1441 | `tideBoundsSeen ? tideBoundsRef.current : null` | M23 (D5) | disable with a reason: the ref is written before the version bump that re-renders |
+| `refs` | 1810 | `drilldownOpenRef.current = windowPanelOpen` | M23 (D5) | disable with a reason: latest-value ref; must not run on an empty render |
+| `refs` | 2302 | `tideCloseGateRef.current = {…}` | M23 (D5) | the same |
+| `refs` | 2474 | `escapeCloseRef.current = closeInnerLayer` | M23 (D5) | the same |
+| `refs` | 1843, 2060, 2311, 2320 | `buildMapList`, `buildFilterSummary`, `buildFiltersPopoverProps`, `buildWindowControlProps` handed refs | M24 | disable with a reason: the refs are read only in handlers |
+| `refs` | 2250 | `mapAskHandlers({…refs})` (new in M20a, the same pattern) | M24 | the same |
+| `refs` | 2529 | `doorLens.onClear` rendered | M21 | goes when `doorLens` is built in its hook (unproven) |
+
+None of the `refs` lines was found to show an old value on screen.
