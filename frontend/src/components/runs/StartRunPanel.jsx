@@ -215,7 +215,7 @@ export default function StartRunPanel({
     const regionIds = selectedIds === null || selectedIds.size === regions.length ? null : [...selectedIds];
     const scheduled = mode === 'scheduled';
     const label = scheduled ? 'Scheduled batch' : 'JFDI batch';
-    execute(
+    void execute(
       scheduled ? setRunningScheduledBatch : setRunningJfdiBatch,
       () => (scheduled ? submitScheduledBatch(regionIds) : submitJfdiBatch(regionIds)),
       () => `${label} submission failed. Check the logs.`,
@@ -235,19 +235,19 @@ export default function StartRunPanel({
         submitBatch('jfdi');
         break;
       case 'briefing':
-        execute(setRunningBriefing, runBriefing, () => 'Briefing refresh failed. Check the logs.');
+        void execute(setRunningBriefing, runBriefing, () => 'Briefing refresh failed. Check the logs.');
         break;
       case 'aurora-forecast':
         setShowAuroraModal(true);
         break;
       case 'tide-data':
-        execute(setRunningTide, refreshTideData, () => 'Tide data refresh failed. Check the logs.');
+        void execute(setRunningTide, refreshTideData, () => 'Tide data refresh failed. Check the logs.');
         break;
       case 'tide-history':
-        execute(setRunningBackfill, backfillTideData, () => 'Tide backfill failed. Check the logs.');
+        void execute(setRunningBackfill, backfillTideData, () => 'Tide backfill failed. Check the logs.');
         break;
       default:
-        execute(
+        void execute(
           setRunningLightPollution,
           enrichBortle,
           (err) => (err?.response?.status === 400

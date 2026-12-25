@@ -29,7 +29,7 @@ export default function HotTopicSimulation() {
   }, []);
 
   useEffect(() => {
-    (async () => {
+    void (async () => {
       await loadState();
     })();
   }, [loadState]);
