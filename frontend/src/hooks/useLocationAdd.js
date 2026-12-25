@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { addLocation, geocodePlace, enrichLocation } from '../api/forecastApi.js';
 import {
-  ALL_TIDE_TYPES, EMPTY_ENRICHMENT, emptyAddForm, planAdd,
+  ALL_TIDE_TYPES, EMPTY_ENRICHMENT, emptyAddForm, locationSaveFailure, planAdd,
 } from '../utils/locationEdit.js';
 
 /** Shown when the add timed out: the server may have saved the place all the same. */
@@ -11,27 +11,18 @@ export const ADD_TIMED_OUT_MESSAGE = 'Saving took too long, so this location may
 /** True for an axios request that hit its timeout (no answer, which is not a refusal). */
 const isTimeout = (err) => err?.code === 'ECONNABORTED';
 
+/** The fields a drive point belongs to: it was picked for one pin, so a different pin drops it. */
+const NO_DRIVE_POINT = { drivePoint: null, drivePointRequired: false };
+
 /**
- * The state and logic of adding a location: the place lookup (geocode, then enrichment in the background), manual
- * coordinates, the type, light, tide and region choices, validation, and the save.
- *
- * @param {object} options
- * @param {() => Promise<void>} options.refreshLocations re-reads the locations
- * @param {() => Promise<void>} options.refreshAreas re-reads the areas
+ * The add form, its message and the changes the admin can make to it: fields, types, region, drive point, and the
+ * switch between the place lookup and manual coordinates.
  */
-export default function useLocationAdd({ refreshLocations, refreshAreas }) {
+function useAddFormState() {
   const [form, setForm] = useState(emptyAddForm);
-  const [geocoding, setGeocoding] = useState(false);
-  const [enriching, setEnriching] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   // The form field a validation message belongs to ('name', 'lat', 'lon', 'tides'), or null for a server refusal.
   const [errorField, setErrorField] = useState(null);
-  // Identifies the latest lookup: a geocode or enrichment reply for an older one (or for a form since reset) is dropped.
-  const lookupToken = useRef(0);
-
-  /** The fields a drive point belongs to: it was picked for one pin, so a different pin drops it. */
-  const NO_DRIVE_POINT = { drivePoint: null, drivePointRequired: false };
 
   /** Drops a drive-point refusal's message with the point it was about. */
   function clearDrivePointError() {
@@ -54,13 +45,10 @@ export default function useLocationAdd({ refreshLocations, refreshAreas }) {
     if (point) clearDrivePointError();
   }
 
-  /** Resets the whole form (opening Add). */
-  function reset() {
-    lookupToken.current += 1;
+  /** Empties the form and its message. */
+  function resetForm() {
     setErrorField(null);
     setForm(emptyAddForm());
-    setGeocoding(false);
-    setEnriching(false);
     setError('');
   }
 
@@ -81,8 +69,51 @@ export default function useLocationAdd({ refreshLocations, refreshAreas }) {
     setForm((prev) => ({ ...prev, regionId, subRegionId: '' }));
   }
 
+  /** Switches to manual coordinates, carrying the typed place name over as the name. */
+  function enterManually() {
+    setForm((prev) => ({
+      ...prev, manualEntry: true, manualName: prev.placeName.trim(), geocodeError: '', ...NO_DRIVE_POINT,
+    }));
+    clearDrivePointError();
+  }
+
+  function backToLookup() {
+    setForm((prev) => ({ ...prev, manualEntry: false, ...NO_DRIVE_POINT }));
+    setError('');
+    setErrorField(null);
+  }
+
+  return {
+    form, setForm, error, setError, errorField, setErrorField, clearDrivePointError, set, setDrivePoint, resetForm,
+    changeTypes, changeRegion, enterManually, backToLookup,
+  };
+}
+
+/**
+ * The place lookup: geocode, then enrichment in the background, each guarded so that only the latest lookup (and none
+ * after a cancel) writes to the form.
+ *
+ * @param {object} options
+ * @param {string} options.placeName the typed name
+ * @param {Function} options.setForm sets the add form
+ * @param {Function} options.set sets one field of it
+ * @param {Function} options.clearDrivePointError drops a drive-point refusal's message
+ */
+function usePlaceLookup({ placeName, setForm, set, clearDrivePointError }) {
+  const [geocoding, setGeocoding] = useState(false);
+  const [enriching, setEnriching] = useState(false);
+  // Identifies the latest lookup: a geocode or enrichment reply for an older one (or for a form since reset) is dropped.
+  const lookupToken = useRef(0);
+
+  /** Forgets any lookup in flight. */
+  function cancelLookup() {
+    lookupToken.current += 1;
+    setGeocoding(false);
+    setEnriching(false);
+  }
+
   async function geocode() {
-    const trimmed = form.placeName.trim();
+    const trimmed = placeName.trim();
     if (!trimmed) {
       set('geocodeError', 'Please enter a place name.');
       return;
@@ -100,7 +131,7 @@ export default function useLocationAdd({ refreshLocations, refreshAreas }) {
       set('geocodeResult', result);
       // Fire enrichment in background — don't block geocode result
       setEnriching(true);
-      enrichLocation(result.lat, result.lon)
+      void enrichLocation(result.lat, result.lon)
         .then((data) => { if (token === lookupToken.current) set('enrichmentData', data); })
         .catch((err) => {
           console.error('Enrichment failed:', err);
@@ -114,18 +145,31 @@ export default function useLocationAdd({ refreshLocations, refreshAreas }) {
     }
   }
 
-  /** Switches to manual coordinates, carrying the typed place name over as the name. */
-  function enterManually() {
-    setForm((prev) => ({
-      ...prev, manualEntry: true, manualName: prev.placeName.trim(), geocodeError: '', ...NO_DRIVE_POINT,
-    }));
-    clearDrivePointError();
-  }
+  return { geocoding, enriching, geocode, cancelLookup };
+}
 
-  function backToLookup() {
-    setForm((prev) => ({ ...prev, manualEntry: false, ...NO_DRIVE_POINT }));
-    setError('');
-    setErrorField(null);
+/**
+ * The state and logic of adding a location: the place lookup (geocode, then enrichment in the background), manual
+ * coordinates, the type, light, tide and region choices, validation, and the save.
+ *
+ * @param {object} options
+ * @param {() => Promise<void>} options.refreshLocations re-reads the locations
+ * @param {() => Promise<void>} options.refreshAreas re-reads the areas
+ */
+export default function useLocationAdd({ refreshLocations, refreshAreas }) {
+  const {
+    form, setForm, error, setError, errorField, setErrorField, clearDrivePointError, set, setDrivePoint, resetForm,
+    changeTypes, changeRegion, enterManually, backToLookup,
+  } = useAddFormState();
+  const { geocoding, enriching, geocode, cancelLookup } = usePlaceLookup({
+    placeName: form.placeName, setForm, set, clearDrivePointError,
+  });
+  const [saving, setSaving] = useState(false);
+
+  /** Resets the whole form (opening Add). */
+  function reset() {
+    cancelLookup();
+    resetForm();
   }
 
   /** Whether there is enough to add: a lookup result, or a name with both manual coordinates. */
@@ -168,10 +212,8 @@ export default function useLocationAdd({ refreshLocations, refreshAreas }) {
       return created ?? {};
     } catch (err) {
       if (isTimeout(err)) return await recoverFromTimeout();
-      setError(err?.response?.data?.error ?? err.message ?? 'Failed to save location.');
-      // 422 NO_ROAD_ROUTE: no road reaches the new place. The sentence belongs to the drive-point field, which
-      // becomes required (reach-scoped-card-plan R1c).
-      const noRoute = err?.response?.status === 422 && err.response.data?.code === 'NO_ROAD_ROUTE';
+      const { message, noRoute } = locationSaveFailure(err);
+      setError(message);
       setErrorField(noRoute ? 'drivePoint' : null);
       if (noRoute) set('drivePointRequired', true);
       return null;
