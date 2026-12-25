@@ -8,7 +8,7 @@
  * forms (the verdict line, the compact leave-by, the topics line, the icon bookmark). The stylesheet is asserted by
  * `mapPlacePanelCascade.test.jsx`.
  */
-import { CAMERA_FIT_EVENT } from '../components/map/camera/cameraGeometry.js';
+import { CAMERA_FIT_EVENT, fitAndAnnounce } from '../components/map/camera/cameraGeometry.js';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
@@ -534,6 +534,42 @@ describe('MapPlacePanel, panning only when it must (section 2.3, section 6 #7)',
     await act(async () => { currentMap.fire('moveend'); });
     await settle();
     expect(currentMap.panByCalls).toHaveLength(1);
+  });
+
+  it('waits for a fit that began first, a tap on another place included, and pans once it is announced', async () => {
+    vi.useFakeTimers();
+    try {
+      currentMap.point = { x: 800, y: 300 };
+      // The fit is on its way: the place still has its pixel on the view being left.
+      fitAndAnnounce(currentMap, () => {});
+      const { rerender } = await mount();
+      await act(async () => { rerender(panel({ location: OTHER })); });
+      expect(currentMap.panByCalls).toEqual([]);
+
+      await act(async () => { currentMap.fire('moveend'); });
+      await settle();
+      expect(currentMap.panByCalls).toEqual([]);
+      await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+      expect(currentMap.panByCalls).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not count a place as panned while it waits: a fit that moved nothing leaves the pan still to make', async () => {
+    vi.useFakeTimers();
+    try {
+      currentMap.point = { x: 800, y: 300 };
+      fitAndAnnounce(currentMap, () => {});
+      await mount();
+      // Given up on, never announced: nothing clears what was marked, so the next move must still find it unmade.
+      await act(async () => { await vi.advanceTimersByTimeAsync(3500); });
+      await act(async () => { currentMap.fire('moveend'); });
+      await settle();
+      expect(currentMap.panByCalls).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   describe('the right-hand controls, taken at their RESTING place (resting right offset plus the panel)', () => {

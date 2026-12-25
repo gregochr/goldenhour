@@ -1285,7 +1285,10 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       warnCoverage, warnApplies, selectedLoc, panelRegion, jumpFitOverride, visibleLocations, locations,
       bounds: tideBoundsRef.current,
     });
-    if (!pool) return;
+    if (!pool) {
+      keepWarningPlaces(doorNonce);
+      return;
+    }
     const pane = mapPaneRef.current;
     const chrome = pane?.querySelector('[data-testid="wf-map-chrome-tl"]');
     const peek = isMobile ? pane?.querySelector('[data-testid="wf-map-peek"]') : null;
@@ -1302,6 +1305,15 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     // A door's entry carries its nonce; a press has none, and is the reader's own move.
     const readerPick = doorNonce == null;
     setFitBoundsTarget({ points, key: fitBoundsKey('warn', warnFitNonce.current), ...frame, instant, readerPick });
+  }
+  /**
+   * A warning door that keeps its places on screen has framed them as much as one that moves: drive times landing later
+   * must not take the map off them.
+   */
+  function keepWarningPlaces(doorNonce) {
+    if (doorNonce == null || !warnApplies) return;
+    warnFitNonce.current += 1;
+    setFitBoundsTarget({ keep: true, key: fitBoundsKey('warn', warnFitNonce.current) });
   }
   /** The entry is over: the window is where it will stay, so the camera frames the places and the lens is announced. */
   function finishWarnEntry(entry) {
