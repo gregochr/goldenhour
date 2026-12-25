@@ -1,13 +1,18 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import DailySpendChart from '../components/runs/cost/DailySpendChart.jsx';
 import CostChangeTable from '../components/runs/cost/CostChangeTable.jsx';
-import { costResponse, testingBlock } from './runsCostTimingFixtures.js';
+import {
+  costAllTime, costDays, costResponse, testingBlock, testingType,
+} from './runsCostTimingFixtures.js';
 
 // The Cost view's chart and table pinned where a split could move them: the SVG's paint order, a hover index that
 // outlives a shorter range, the running stack across app and testing bars, and the testing suite row's cells.
 
-vi.mock('../hooks/useMeasuredWidth.js', () => ({ default: () => [null, 0] }));
+const measured = vi.hoisted(() => ({ width: 0 }));
+vi.mock('../hooks/useMeasuredWidth.js', () => ({ default: () => [null, measured.width] }));
+
+beforeEach(() => { measured.width = 0; });
 
 function testedData(rangeDays = 14) {
   const data = costResponse();
@@ -146,5 +151,146 @@ describe('DailySpendChart hit targets and tooltip side', () => {
     expect(tooltipX(1)).toBeGreaterThan(slotX(1));
     // The whole 196px box clears the slot; a clamp to the right edge alone would overlap it.
     expect(tooltipX(9) + 196).toBeLessThan(slotX(9));
+  });
+});
+
+/** A response of {@code rangeDays} days (twice as many served), every shown day spending the same per type. */
+const spending = (rangeDays, perDay) => costResponse({ rangeDays, days: costDays(rangeDays, '2026-11-01', perDay) });
+
+const box = (node) => ({
+  x: Number(node.getAttribute('x')), y: Number(node.getAttribute('y')),
+  width: Number(node.getAttribute('width')), height: Number(node.getAttribute('height')),
+});
+const barRects = (date) => [...screen.getByTestId(`runs-cost-bar-${date}`).querySelectorAll('rect')];
+const tooltipX = () => Number(screen.getByTestId('runs-cost-tooltip').getAttribute('transform').match(/\((\S+) /)[1]);
+const hoverDay = (index) => fireEvent.mouseEnter(dayTargets()[index]);
+const axisText = () => [...screen.getByTestId('runs-cost-svg').querySelectorAll(':scope > text')];
+
+describe('DailySpendChart geometry', () => {
+  it('keeps sub-penny amounts exact as they stack', () => {
+    render(chart(spending(14, { ASK_READY: 0.004, SKY_EVAL: 0.004, OVERNIGHT: 0.004, AFTERNOON: 0.004 })));
+    const rects = barRects('2026-11-01').map(box);
+    rects.slice(1).forEach((rect, i) => expect(rect.y + rect.height).toBeCloseTo(rects[i].y, 8));
+  });
+
+  it('scales the axis to five per cent above the tallest day', () => {
+    render(chart(spending(14, { OTHER: 8 })));
+    expect(screen.getByTestId('runs-cost-svg')).toHaveTextContent('£10');
+  });
+
+  it('leaves a gap between the bars of a long history', () => {
+    render(chart(spending(90, { OTHER: 1 })));
+    const slot = box(dayTargets()[0]).width;
+    expect(box(barRects('2026-11-01')[0]).width).toBeCloseTo(slot * 0.8, 8);
+  });
+
+  it('counts the date labels back from the last day', () => {
+    render(chart(spending(30, { OTHER: 1 })));
+    const labels = axisText();
+    const last = box(dayTargets().at(-1));
+    expect(labels).toHaveLength(8);
+    expect(Number(labels.at(-1).getAttribute('x'))).toBeCloseTo(last.x + last.width / 2, 8);
+  });
+});
+
+describe('DailySpendChart tooltip edges', () => {
+  it('stays to the right of its day up to six tenths of the way along, then turns left', () => {
+    render(chart(spending(30, { OTHER: 1 })));
+    hoverDay(18);
+    expect(tooltipX()).toBeGreaterThan(box(dayTargets()[18]).x);
+    hoverDay(19);
+    expect(tooltipX()).toBeLessThan(box(dayTargets()[19]).x);
+  });
+
+  it('is held at the plot edge on either side of a phone-width card', () => {
+    measured.width = 320;
+    render(chart(spending(14, { OTHER: 1 })));
+    hoverDay(8);
+    expect(tooltipX()).toBe(320 - 196 - 2);
+    hoverDay(9);
+    expect(tooltipX()).toBe(46);
+  });
+});
+
+describe('DailySpendChart tooltip words', () => {
+  it('names a suite as served and sets only the Total in bold', () => {
+    const data = testedData();
+    data.testing.types = data.testing.types.map((t) => (t.suite === 'SKY' ? { ...t, label: 'Served sky name' } : t));
+    render(chart(data));
+    hoverDay(13);
+    expect(screen.getByTestId('runs-cost-tooltip-sky')).toHaveTextContent('Served sky name');
+    expect(screen.getByTestId('runs-cost-tooltip-total')).toHaveClass('font-semibold');
+    expect(screen.getByTestId('runs-cost-tooltip-app')).not.toHaveClass('font-semibold');
+  });
+
+  it('reads £0.00 in a day label for a suite that day does not carry', () => {
+    render(chart(testedData()));
+    expect(dayTargets()[13].getAttribute('aria-label')).toContain('CI tests · smoke £0.00');
+  });
+});
+
+describe('DailySpendChart focus', () => {
+  it('moves the tab stop with focus and drops the tooltip on blur', () => {
+    render(chart(testedData()));
+    fireEvent.focus(dayTargets()[4]);
+    expect(dayTargets()[4]).toHaveAttribute('tabindex', '0');
+    expect(screen.getByTestId('runs-cost-tooltip')).toBeInTheDocument();
+    fireEvent.blur(dayTargets()[4]);
+    expect(screen.queryByTestId('runs-cost-tooltip')).toBeNull();
+  });
+
+  it('takes End to the last day drawn', () => {
+    render(chart(testedData()));
+    dayTargets()[0].focus();
+    fireEvent.keyDown(dayTargets()[0], { key: 'End' });
+    expect(dayTargets().at(-1)).toHaveFocus();
+  });
+
+  it('keeps a day its own node when an earlier day is drawn in front of it', () => {
+    const { rerender } = render(chart(testedData(14)));
+    const node = screen.getByTestId('runs-cost-day-2026-11-01');
+    rerender(chart(testedData(15)));
+    expect(dayTargets()).toHaveLength(15);
+    expect(screen.getByTestId('runs-cost-day-2026-11-01')).toBe(node);
+  });
+});
+
+const table = (data) => <CostChangeTable data={data} selected={null} onSelect={vi.fn()} />;
+
+describe('CostChangeTable testing rows', () => {
+  const unknownData = (over) => {
+    const data = costResponse(over);
+    data.testing = testingBlock(data);
+    data.testing.types = [testingType('SKY', { unknownRuns: 2 })];
+    return data;
+  };
+
+  it('counts unknown usage in the row only in all time', () => {
+    const { unmount } = render(table(unknownData()));
+    expect(screen.queryByTestId('runs-cost-testing-row-sky-unknown')).toBeNull();
+    unmount();
+    render(table({ ...costAllTime(30), testing: unknownData(costAllTime(30)).testing }));
+    expect(screen.getByTestId('runs-cost-testing-row-sky-unknown')).toHaveTextContent('2 usage unknown');
+  });
+
+  it('draws each suite its own sparkline', () => {
+    const data = costResponse();
+    const dates = data.days.map((d) => d.date);
+    data.testing = testingBlock(data, {
+      [dates[1]]: { SKY: 0.5 }, [dates[2]]: { SKY: 0.5 }, [dates[3]]: { SKY: 0.5 }, [dates[4]]: { ASK: 0.5 },
+    });
+    render(table(data));
+    const bars = (suite) => screen.getByTestId(`runs-cost-testing-spark-${suite}`).querySelectorAll(':scope > rect');
+    expect(bars('sky')).toHaveLength(3);
+    expect(bars('ask')).toHaveLength(1);
+  });
+
+  it('lays an all-time suite row on the all-time columns', () => {
+    const data = costAllTime(30);
+    data.testing = testingBlock(data);
+    render(table(data));
+    const columns = (node) => [...node.classList].filter((c) => c.includes('grid-cols'));
+    const header = screen.getByTestId('runs-cost-table').firstElementChild;
+    expect(columns(screen.getByTestId('runs-cost-testing-row-sky'))).toEqual(columns(header));
   });
 });
