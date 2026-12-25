@@ -25,17 +25,17 @@ import PropTypes from 'prop-types';
  */
 export default function PasswordInput({
   id,
-  name = undefined,
-  value = undefined,
-  onChange = undefined,
+  name,
+  value,
+  onChange,
   autoComplete,
   disabled = false,
   readOnly = false,
   required = true,
-  testId = undefined,
+  testId,
   eyeLabel = 'password',
-  inputRef = undefined,
-  describedBy = undefined,
+  inputRef,
+  describedBy,
   invalid = false,
 }) {
   const [show, setShow] = useState(false);

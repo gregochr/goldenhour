@@ -789,6 +789,15 @@ describe('MapView stand-down — the stood place labels MapLabels names', () => 
     expect(document.activeElement).toBe(screen.getByText('stood label'));
   });
 
+  /**
+   * Presses, and books the test's two frames in the same synchronous turn. The app books its look for a dropped chip
+   * two frames from the press, so anything done in a later turn can fall behind one or both on a busy machine.
+   */
+  const pressThenWaitTwoFrames = (press) => act(() => new Promise((done) => {
+    press();
+    requestAnimationFrame(() => requestAnimationFrame(done));
+  }));
+
   // A chip drawn only for being selected leaves a label paint after the selection does, focus and all.
   it.each([
     ['✕', (close) => fireEvent.click(close)],
@@ -801,11 +810,11 @@ describe('MapView stand-down — the stood place labels MapLabels names', () => 
     Object.assign(chip.dataset, { testid: 'map-label-chip', selected: 'true' });
     close.focus();
 
-    await act(async () => { press(close); });
-    expect(document.activeElement).toBe(chip);
-    chip.remove();
-
-    await act(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+    await pressThenWaitTwoFrames(() => {
+      press(close);
+      expect(document.activeElement).toBe(chip);
+      chip.remove();
+    });
     expect(document.activeElement).toBe(screen.getByTestId('wf-map-pane'));
   });
 
@@ -816,9 +825,10 @@ describe('MapView stand-down — the stood place labels MapLabels names', () => 
     const close = await screen.findByTestId('map-callout-close');
     const elsewhere = document.body.appendChild(document.createElement('button'));
 
-    await act(async () => { fireEvent.click(close); });
-    elsewhere.focus();
-    await act(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+    await pressThenWaitTwoFrames(() => {
+      fireEvent.click(close);
+      elsewhere.focus();
+    });
 
     expect(document.activeElement).toBe(elsewhere);
     elsewhere.remove();
@@ -841,9 +851,10 @@ describe('MapView stand-down — the stood place labels MapLabels names', () => 
   it('looks for the dropped chip a second label paint later, not only the next', async () => {
     const close = await openCallout();
     const chip = selectedMarker('map-label-chip');
-    await act(async () => { fireEvent.click(close); });
-    // The chip leaves in the frame after the press, as the label layer's repaint drops it.
+    // The chip leaves in the frame after the press, as the label layer's repaint drops it. That frame is booked in the
+    // press's own turn: booked any later, a busy machine can run one of the app's two frames first.
     await act(() => new Promise((done) => {
+      fireEvent.click(close);
       requestAnimationFrame(() => { chip.remove(); requestAnimationFrame(() => requestAnimationFrame(done)); });
     }));
 
@@ -878,11 +889,12 @@ describe('MapView stand-down — the stood place labels MapLabels names', () => 
   it('takes the dropped chip\'s focus back to the pane without scrolling it', async () => {
     const close = await openCallout();
     const chip = selectedMarker('map-label-chip');
-    await act(async () => { fireEvent.click(close); });
-    const focus = vi.spyOn(screen.getByTestId('wf-map-pane'), 'focus');
-    chip.remove();
-
-    await act(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+    let focus;
+    await pressThenWaitTwoFrames(() => {
+      fireEvent.click(close);
+      focus = vi.spyOn(screen.getByTestId('wf-map-pane'), 'focus');
+      chip.remove();
+    });
 
     expect(focus).toHaveBeenCalledWith({ preventScroll: true });
   });

@@ -75,7 +75,7 @@ final class StagedEntry {
      * passed by production, see coming-up-near-term-plan.md); dropped unless a merge consumes it. */
     boolean partnerOnly;
     /** The later, bigger run a "biggest until" superlative names — resolved to a date only after
-     * the merge, from that run's final card (see {@code ComingUpAssembler.resolveSuperlativeDates}). */
+     * the merge, from that run's final card (see {@code TideEntryEnricher.resolveSuperlativeDates}). */
     StagedEntry superlativeUntil;
     /** The StagedEntry that now carries this one's card after a merge; null when it was not merged. */
     StagedEntry mergedInto;

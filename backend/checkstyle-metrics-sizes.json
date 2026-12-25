@@ -237,63 +237,6 @@
       513
     ]
   },
-  "com/gregochr/goldenhour/service/ask/AskCompanionLine.java": {
-    "CyclomaticComplexity": [
-      14
-    ],
-    "NPathComplexity": [
-      288
-    ]
-  },
-  "com/gregochr/goldenhour/service/ask/AskReadyFreshness.java": {
-    "CyclomaticComplexity": [
-      17
-    ],
-    "NPathComplexity": [
-      2592
-    ]
-  },
-  "com/gregochr/goldenhour/service/ask/AskSnapshotBuilder.java": {
-    "FileLength": [
-      503
-    ]
-  },
-  "com/gregochr/goldenhour/service/ask/CaffeineAskAnswerCache.java": {
-    "CyclomaticComplexity": [
-      16
-    ],
-    "NPathComplexity": [
-      1200
-    ]
-  },
-  "com/gregochr/goldenhour/service/ask/ClaudeAskEngine.java": {
-    "FileLength": [
-      519
-    ]
-  },
-  "com/gregochr/goldenhour/service/ask/KeywordAskIntentMatcher.java": {
-    "CyclomaticComplexity": [
-      15
-    ],
-    "NPathComplexity": [
-      308
-    ]
-  },
-  "com/gregochr/goldenhour/service/ask/ReadyIntentRules.java": {
-    "NPathComplexity": [
-      576
-    ]
-  },
-  "com/gregochr/goldenhour/service/ask/tools/PlaceMatching.java": {
-    "NPathComplexity": [
-      300
-    ]
-  },
-  "com/gregochr/goldenhour/service/batch/BatchResultProcessor.java": {
-    "FileLength": [
-      586
-    ]
-  },
   "com/gregochr/goldenhour/service/batch/ScheduledBatchEvaluationService.java": {
     "FileLength": [
       623
@@ -312,16 +255,6 @@
       432
     ]
   },
-  "com/gregochr/goldenhour/service/comingup/ComingUpAssembler.java": {
-    "FileLength": [
-      708
-    ]
-  },
-  "com/gregochr/goldenhour/service/comingup/ComingUpWarningMerger.java": {
-    "NPathComplexity": [
-      216
-    ]
-  },
   "com/gregochr/goldenhour/service/evaluation/MetricsLoggingDecorator.java": {
     "ParameterNumber": [
       9
@@ -338,32 +271,6 @@
   "com/gregochr/goldenhour/service/pipeline/PipelineOrchestrator.java": {
     "FileLength": [
       735
-    ]
-  },
-  "com/gregochr/goldenhour/service/warnings/WarningFeedParser.java": {
-    "NPathComplexity": [
-      384
-    ]
-  },
-  "com/gregochr/goldenhour/service/warnings/WarningOverlay.java": {
-    "NPathComplexity": [
-      248
-    ]
-  },
-  "com/gregochr/goldenhour/service/warnings/WarningPollingJob.java": {
-    "CyclomaticComplexity": [
-      13
-    ],
-    "NPathComplexity": [
-      1440
-    ]
-  },
-  "com/gregochr/goldenhour/service/warnings/WarningRegions.java": {
-    "CyclomaticComplexity": [
-      14
-    ],
-    "NPathComplexity": [
-      234
     ]
   },
   "com/gregochr/goldenhour/util/EclipseCalculator.java": {

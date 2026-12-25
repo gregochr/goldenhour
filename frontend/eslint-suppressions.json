@@ -17,33 +17,12 @@
       "count": 1
     }
   },
-  "src/components/BottomSheet.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/DispositionBreakdown.jsx": {
     "max-lines-per-function": {
       "count": 1
     }
   },
-  "src/components/HealthIndicator.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/HotTopicSimulation.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/InfoTip.jsx": {
     "max-lines-per-function": {
       "count": 1
     }
@@ -86,30 +65,9 @@
       "count": 1
     }
   },
-  "src/components/MastheadMenu.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/ModelSelectionView.jsx": {
     "max-lines-per-function": {
       "count": 2
-    }
-  },
-  "src/components/NlcSightingBanner.jsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/components/PlanSearch.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
     }
   },
   "src/components/RewindView.jsx": {
@@ -133,11 +91,6 @@
       "count": 1
     },
     "max-statements": {
-      "count": 1
-    }
-  },
-  "src/components/ScoreBar.jsx": {
-    "complexity": {
       "count": 1
     }
   },
@@ -186,24 +139,11 @@
       "count": 2
     }
   },
-  "src/components/WarningWhere.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/WarningsAdminPanel.jsx": {
     "complexity": {
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/WindowComingUpWarning.jsx": {
-    "complexity": {
       "count": 1
     }
   },
@@ -231,35 +171,6 @@
       "count": 1
     }
   },
-  "src/components/WindowSpotCard.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/WindowSpotSheet.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/WindowWarningsBody.jsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/components/YourPlacesRow.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/ask/AskConversation.jsx": {
     "complexity": {
       "count": 2
@@ -273,11 +184,6 @@
       "count": 1
     }
   },
-  "src/components/ask/AskField.jsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/components/ask/AskInputRow.jsx": {
     "complexity": {
       "count": 1
@@ -287,19 +193,6 @@
     }
   },
   "src/components/ask/AskPlanThis.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/auth/PasswordInput.jsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/components/auth/PostcodeCapture.jsx": {
     "complexity": {
       "count": 1
     },
@@ -493,77 +386,7 @@
       "count": 1
     }
   },
-  "src/components/runs/day/DayCalendar.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/runs/day/DayDateBar.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/runs/day/DayRunList.jsx": {
-    "max-lines-per-function": {
-      "count": 2
-    }
-  },
-  "src/components/runs/day/DayStrip.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/runs/day/DaySummary.jsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/components/runs/day/ExternalCallsTable.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/runs/day/RunsDayView.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/runs/timing/DurationHistogram.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/runs/timing/ReadyByCard.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/runs/timing/RunsTimingView.jsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/components/runs/timing/SlowerScatter.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/runs/timing/SunsetPlanner.jsx": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
@@ -633,49 +456,11 @@
       "count": 2
     }
   },
-  "src/components/shared/CloseButton.jsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/components/shared/ProUpsell.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/skyeval/FixturesTab.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/skyeval/LaneCards.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/skyeval/RunCheckPanel.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/skyeval/SkyEvalView.jsx": {
     "complexity": {
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/skyeval/VersionCompare.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/subregions/ComingUpOutsideDoor.jsx": {
-    "complexity": {
       "count": 1
     }
   },
@@ -755,11 +540,6 @@
       "count": 1
     }
   },
-  "src/context/AuthContext.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/context/WindowFirstBriefingContext.jsx": {
     "complexity": {
       "count": 1
@@ -803,26 +583,11 @@
       "count": 1
     }
   },
-  "src/hooks/useRunDay.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/hooks/useSchedulerDay.js": {
     "complexity": {
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/test/AskMapLinkage.test.jsx": {
-    "max-params": {
-      "count": 1
-    }
-  },
-  "src/test/AskPeekChain.test.jsx": {
-    "max-params": {
       "count": 1
     }
   },
@@ -844,11 +609,6 @@
   "src/test/WindowFirstBriefingContext.test.jsx": {
     "complexity": {
       "count": 1
-    }
-  },
-  "src/test/controlsStandard.scan.js": {
-    "complexity": {
-      "count": 3
     }
   },
   "src/test/e2e/smoke/deploy-smoke-stub.js": {
@@ -896,48 +656,13 @@
       "count": 1
     }
   },
-  "src/utils/forecastDetailFacts.js": {
-    "complexity": {
-      "count": 2
-    }
-  },
   "src/utils/heatField.js": {
     "max-params": {
       "count": 4
     }
   },
-  "src/utils/hourlyComfort.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/utils/jobRunPanel.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/utils/labelPlacement.js": {
     "max-params": {
-      "count": 1
-    }
-  },
-  "src/utils/mapCallout.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/utils/mapDrilldown.js": {
-    "complexity": {
-      "count": 3
-    }
-  },
-  "src/utils/mapLabels.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/utils/mapMotion.js": {
-    "max-lines-per-function": {
       "count": 1
     }
   },
@@ -946,42 +671,9 @@
       "count": 1
     }
   },
-  "src/utils/mapTopics.js": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/utils/mapVerdict.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/utils/runsQuery.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/utils/schedulerDayOverlays.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/utils/skyCondition.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/utils/travelDays.js": {
     "complexity": {
       "count": 1
-    }
-  },
-  "src/utils/warnings.js": {
-    "complexity": {
-      "count": 2
     }
   },
   "src/utils/windowFirstCards.js": {
