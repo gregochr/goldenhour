@@ -71,7 +71,7 @@ describe('favourites across sign-out and another reader', () => {
     expect(fetchFavourites).not.toHaveBeenCalled();
   });
 
-  it('a save refused after the new sign-in reverts, re-reads and says nothing', async () => {
+  it('a save refused after the new sign-in neither re-reads nor announces, and the new list stands', async () => {
     const first = deferred();
     setFavourite.mockReturnValueOnce(first.promise);
     const before = render(reader());
@@ -115,22 +115,16 @@ describe('favourites across sign-out and another reader', () => {
     expect(ids()).toBe('1');
   });
 
-  it('a retry that was waiting is dropped when the reader goes', async () => {
+  it('a retry waiting when the reader class flips is dropped, so the old timer asks for nothing', async () => {
     vi.useFakeTimers();
     try {
-      fetchFavourites.mockResolvedValue({ places: [], areas: [{ areaId: 4 }], locationIds: [] });
-      fetchAreaDirectory.mockRejectedValue(new Error('down'));
+      fetchFavourites.mockRejectedValueOnce(new Error('down')).mockReturnValue(new Promise(() => {}));
       const view = render(reader());
       await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-      expect(fetchAreaDirectory).toHaveBeenCalledTimes(1);
-      view.unmount();
-      fetchFavourites.mockRejectedValue(new Error('down'));
-      const second = render(reader());
-      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-      second.unmount();
+      view.rerender(reader(false));
+      view.rerender(reader());
       await act(async () => { await vi.advanceTimersByTimeAsync(RETRY_MS * 4); });
       expect(fetchFavourites).toHaveBeenCalledTimes(2);
-      expect(fetchAreaDirectory).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();
     }

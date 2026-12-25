@@ -43,8 +43,8 @@ export const FavouritesContext = createContext(OFF_FAVOURITES);
 
 /**
  * One number per reader session: bumped when the provider unmounts or {@code pro} changes, so a queued write, a retry or
- * a re-read that outlives the session finds it stale and does nothing (no request, no state, no toast). Call it first:
- * its effect runs before every other effect of the provider.
+ * a re-read that outlives the session finds it stale and does nothing (no request, no state, no toast). The provider
+ * calls it first, which keeps the effect order it had before the hooks were split out.
  */
 function useReaderSession(pro) {
   const sessionRef = useRef(0);

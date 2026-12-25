@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import FavouriteToggle from '../components/shared/FavouriteToggle.jsx';
+import { fireEvent, render, screen } from '@testing-library/react';
+import FavouriteToggle, { useFavouriteUpsell } from '../components/shared/FavouriteToggle.jsx';
 import { withFavourites } from './favouritesKit.jsx';
 import { installViewport, resetViewport } from './askViewport.js';
 
@@ -10,9 +10,22 @@ const UPSELL = {
 };
 const KEY = 'king-tide:2026-12-03';
 
+function LockedDoor() {
+  const upsell = useFavouriteUpsell();
+  return <FavouriteToggle kind="place" id={4} name="Bamburgh" upsell={upsell} />;
+}
+
 /** The words, their class and the starred mark for every form the toggle takes. */
 describe('FavouriteToggle words', () => {
   afterEach(resetViewport);
+
+  it('the Lite door names the panel it controls only while that panel is open', () => {
+    render(withFavourites(<LockedDoor />, { status: 'locked' }));
+    const door = screen.getByRole('button');
+    expect(door).not.toHaveAttribute('aria-controls');
+    fireEvent.click(door);
+    expect(door.getAttribute('aria-controls')).toBeTruthy();
+  });
 
   it.each([
     // the toggle, its words, their class
