@@ -177,7 +177,8 @@ describe('the watch in the provider', () => {
   const spy = { current: null };
   function Spy() {
     const f = useFavourites();
-    React.useEffect(() => { spy.current = f; });
+    // A layout effect: it runs in the commit itself, so once the DOM shows a value this copy holds it too.
+    React.useLayoutEffect(() => { spy.current = f; });
     return <span data-testid="spy-status">{f.status}</span>;
   }
 
