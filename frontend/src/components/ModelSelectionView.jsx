@@ -324,7 +324,7 @@ export default function ModelSelectionView() {
         setLoading(false);
       }
     }
-    fetchModels();
+    void fetchModels();
   }, []);
 
   const handleModelSwitch = async (runType, model) => {

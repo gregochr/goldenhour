@@ -88,7 +88,7 @@ run_backup v9
 assert_eq "exit 0 (a legitimate re-run is not an abort)" 0 "$RC"
 assert_contains "says it kept the first" "$OUT" "keeping the first"
 assert_eq "manifest byte-for-byte unchanged" "$(cat "$CASE/manifest.first")" "$(cat "$R/v9.json")"
-assert_eq "dump byte-for-byte unchanged" "$(md5sum < "$CASE/dump.first")" "$(md5sum < "$R/goldenhour_pre-v9.sql.gz")"
+assert_eq "dump byte-for-byte unchanged" 0 "$(cmp -s "$CASE/dump.first" "$R/goldenhour_pre-v9.sql.gz"; echo $?)"
 assert_eq "saved nginx.conf still the OUTGOING one" "OUTGOING nginx" "$(cat "$R/v9.nginx.conf")"
 assert_eq "saved compose file still the OUTGOING one" "OUTGOING compose" "$(cat "$R/v9.docker-compose.yml")"
 assert_eq "docker was not even asked" "" "$(cat "$CALL_LOG")"
@@ -408,5 +408,65 @@ assert_file_exists "the new manifest is in place" "$R/v8.json"
 assert_file_exists "the file that could not be removed is still there" "$R/goldenhour_pre-v1.sql.gz"
 assert_file_missing "other files of the set were still pruned" "$R/v1.json"
 
-finish_tests
+echo "-- retention: exactly which points survive for each shape of PRE_RELEASE_KEEP"
+# 12 older points v1..v12 (v12 newest) plus the new v13. PRE_RELEASE_KEEP comes from outside the script, so it must be
+# read as DECIMAL: inside [[ ]] a number is arithmetic, where 08 is an error and 010 is 8.
+seed_twelve() {
+    local i
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+        seed_point "v$i" "$(printf '202601%02d0000' "$i")"
+    done
+}
+# survivors: the versions whose whole set is still there, oldest first (a partly deleted set is flagged).
+survivors() {
+    local i c out=""
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13; do
+        c="$(set_count "v$i")"
+        case "$c" in
+            4) out="$out v$i" ;;
+            0) ;;
+            *) out="$out v$i(partial:$c)" ;;
+        esac
+    done
+    printf '%s' "${out# }"
+}
+ALL="v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13"
+EIGHT="v6 v7 v8 v9 v10 v11 v12 v13"
+FIVE="v9 v10 v11 v12 v13"
+# keep_case LABEL VALUE|unset EXPECTED_SURVIVORS
+keep_case() {
+    new_case
+    seed_twelve
+    if [[ "$2" = unset ]]; then
+        unset PRE_RELEASE_KEEP
+        run_backup v13
+    else
+        PRE_RELEASE_KEEP="$2" run_backup v13
+    fi
+    assert_eq "keep $1: exit 0" 0 "$RC"
+    assert_eq "keep $1: survivors" "$3" "$(survivors)"
+    assert_not_contains "keep $1: no arithmetic error" "$OUT" "value too great"
+}
+keep_case "8" 8 "$EIGHT"
+keep_case "08" 08 "$EIGHT"
+keep_case "010" 010 "v4 v5 $EIGHT"
+keep_case "000008" 000008 "$EIGHT"
+keep_case "unset (default 5)" unset "$FIVE"
+keep_case "empty (default 5)" "" "$FIVE"
+keep_case "a word" keep "$ALL"
+assert_contains "keep a word: warns" "$OUT" "WARNING: PRE_RELEASE_KEEP='keep'"
+keep_case "a variable name" RELEASE_VERSION "$ALL"
+keep_case "a very long number" 99999999999999999999999999 "$ALL"
+keep_case "seven digits with a leading zero" 0000008 "$ALL"
+keep_case "00" 00 "$ALL"
+assert_contains "keep 00: warns" "$OUT" "pruning nothing"
 
+# Crafted text must never be evaluated.
+new_case
+seed_twelve
+PRE_RELEASE_KEEP="a[\$(touch $CASE/pwned)]" run_backup v13
+assert_eq "crafted keep: exit 0" 0 "$RC"
+assert_eq "crafted keep: survivors" "$ALL" "$(survivors)"
+assert_file_missing "crafted keep: nothing ran" "$CASE/pwned"
+
+finish_tests

@@ -233,7 +233,7 @@ export default function SubRegionSettingsSection({
     if (needsConfirm) {
       setConfirming(true);
     } else {
-      doSave();
+      void doSave();
     }
   }
 

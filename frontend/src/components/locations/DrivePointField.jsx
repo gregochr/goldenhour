@@ -45,7 +45,7 @@ export default function DrivePointField({
     setStatus('');
     setResults(null);
     try {
-      const places = await fetchDrivePointPlaces(query.trim(), parseFloat(lat), parseFloat(lon));
+      const places = await fetchDrivePointPlaces(query.trim(), Number.parseFloat(lat), Number.parseFloat(lon));
       if (mine !== token.current) return;
       setResults(places);
       setStatus(places.length === 0 ? 'No matching place within 25 km' : '');
@@ -104,7 +104,7 @@ export default function DrivePointField({
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
               e.preventDefault();
-              if (canLookUp) lookUp();
+              if (canLookUp) void lookUp();
             }
           }}
           aria-invalid={required || undefined}

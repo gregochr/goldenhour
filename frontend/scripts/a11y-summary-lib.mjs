@@ -1,4 +1,5 @@
 // Pure folding logic for scripts/a11y-summary.mjs (kept apart so Vitest can test it without the filesystem).
+import { compareText } from '../src/utils/compareText.js';
 
 /** Impacts in severity order, worst first. */
 export const IMPACT_ORDER = ['critical', 'serious', 'moderate', 'minor'];
@@ -29,7 +30,7 @@ export function fold(records) {
     return i === -1 ? IMPACT_ORDER.length : i;
   };
   return [...rows.values()]
-    .map((row) => ({ ...row, scans: [...row.scans].sort() }))
+    .map((row) => ({ ...row, scans: [...row.scans].sort(compareText) }))
     .sort((a, b) => rank(a.impact) - rank(b.impact) || b.nodes - a.nodes || a.rule.localeCompare(b.rule));
 }
 
