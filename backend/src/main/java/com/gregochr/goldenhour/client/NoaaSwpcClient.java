@@ -40,7 +40,10 @@ import java.util.function.Supplier;
  * </ul>
  *
  * <p>All fetch methods fail-open: on network error or parse failure the previous
- * cached value is returned, or an empty collection if no cache exists yet.
+ * cached value is returned, or an empty collection if no cache exists yet. A Kp or
+ * OVATION reply that parses but holds nothing is a failure too: an empty value would
+ * read as a quiet sky and end an alert. Alerts may be empty (none are active), and
+ * solar wind may be (a spacecraft gap).
  */
 @Component
 public class NoaaSwpcClient {
@@ -78,12 +81,6 @@ public class NoaaSwpcClient {
      * is inactive.
      */
     static final int VIEWLINE_THRESHOLD = 5;
-
-    /** Western bound for UK viewline longitude range (°W expressed as negative). */
-    static final double VIEWLINE_LON_WEST = AuroraViewlineRule.LON_WEST_DEG;
-
-    /** Eastern bound for UK viewline longitude range (°E). */
-    static final double VIEWLINE_LON_EAST = AuroraViewlineRule.LON_EAST_DEG;
 
     private final RestClient restClient;
     private final AuroraProperties properties;
@@ -148,7 +145,7 @@ public class NoaaSwpcClient {
                     .uri(properties.getNoaa().getKpUrl())
                     .retrieve()
                     .body(String.class);
-            List<KpReading> readings = parseKpReadings(json);
+            List<KpReading> readings = requireRows(parseKpReadings(json), "no usable Kp reading");
             cachedKp = new CachedResult<>(readings, ZonedDateTime.now(clock));
             return readings;
         } catch (Exception e) {
@@ -172,7 +169,7 @@ public class NoaaSwpcClient {
                     .uri(properties.getNoaa().getKpForecastUrl())
                     .retrieve()
                     .body(String.class);
-            List<KpForecast> forecasts = parseKpForecasts(json);
+            List<KpForecast> forecasts = requireRows(parseKpForecasts(json), "no usable Kp forecast");
             cachedKpForecast = new CachedResult<>(forecasts, ZonedDateTime.now(clock));
             return forecasts;
         } catch (Exception e) {
@@ -314,6 +311,7 @@ public class NoaaSwpcClient {
                     .retrieve()
                     .body(String.class);
             OvationReading reading = parseOvation(json, OVATION_TARGET_LAT);
+            requireCoordinates(json);
             cachedOvation = new CachedResult<>(reading, ZonedDateTime.now(clock));
             return reading;
         } catch (Exception e) {
@@ -411,6 +409,7 @@ public class NoaaSwpcClient {
                     .retrieve()
                     .body(String.class);
             AuroraViewlineResponse parsed = parseViewline(json, VIEWLINE_THRESHOLD);
+            requireCoordinates(json);
             cachedViewline = new CachedResult<>(parsed, ZonedDateTime.now(clock));
             return parsed;
         } catch (Exception e) {
@@ -502,6 +501,19 @@ public class NoaaSwpcClient {
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
+
+    private static <T> List<T> requireRows(List<T> rows, String missing) {
+        if (rows.isEmpty()) {
+            throw new IllegalStateException(missing + " in the reply");
+        }
+        return rows;
+    }
+
+    private void requireCoordinates(String json) throws Exception {
+        if (!parser.hasCoordinates(json)) {
+            throw new IllegalStateException("no OVATION coordinates in the reply");
+        }
+    }
 
     private boolean isFresh(CachedResult<?> cache, int ttlMinutes) {
         return cache != null

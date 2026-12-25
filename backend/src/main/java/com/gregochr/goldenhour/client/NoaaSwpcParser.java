@@ -149,6 +149,18 @@ final class NoaaSwpcParser {
         return new OvationReading(forecastTime, probability, targetLat);
     }
 
+    /**
+     * Whether an OVATION reply carries any grid point. Without one, {@link #parseOvation} reads a
+     * probability of zero and {@link #parseViewline} an inactive line.
+     *
+     * @param json raw OVATION JSON from NOAA
+     * @return {@code true} if {@code coordinates} holds at least one entry
+     * @throws Exception if JSON parsing fails
+     */
+    boolean hasCoordinates(String json) throws Exception {
+        return !mapper.readTree(json).path("coordinates").isEmpty();
+    }
+
     /** The grid's {@code Forecast Time}, or now when it is absent or unreadable. */
     private ZonedDateTime forecastTime(JsonNode root) {
         return parseUtcDateTime(root.path("Forecast Time").asString(""))

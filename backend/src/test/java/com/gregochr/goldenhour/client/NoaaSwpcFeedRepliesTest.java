@@ -194,6 +194,66 @@ class NoaaSwpcFeedRepliesTest {
         return second;
     }
 
+    // ── a reply that holds nothing ───────────────────────────────────────────
+
+    @ParameterizedTest
+    @ValueSource(strings = {"<html>", "[]"})
+    @DisplayName("the cached forecast is still the first list after a stale reply that cannot be used")
+    void cachedForecastSurvivesAnUnusableReply(String next) {
+        reply(FORECAST_URL, GOOD_FORECAST);
+        reply(FORECAST_URL, next);
+        NoaaSwpcClient client = client();
+        List<KpForecast> first = client.fetchKpForecast();
+        clock.advanceMinutes(16);
+
+        client.fetchKpForecast();
+
+        server.verify();
+        assertThat(client.getCachedKpForecast()).isSameAs(first);
+    }
+
+    @Test
+    @DisplayName("on a cold start an empty Kp or forecast reply reads as an unreadable one, with one warning")
+    void coldStartKpFeeds() {
+        reply(KP_URL, "[]");
+        reply(FORECAST_URL, "{}");
+        NoaaSwpcClient client = client();
+
+        assertThat(client.fetchKp()).isEmpty();
+        assertThat(client.fetchKpForecast()).isEmpty();
+        assertThat(client.getCachedKpForecast()).isNull();
+
+        server.verify();
+        assertThat(lines(Level.WARN)).containsExactly(
+                "NOAA Kp fetch failed (retaining cached): no usable Kp reading in the reply",
+                "NOAA Kp forecast fetch failed (retaining cached): no usable Kp forecast in the reply");
+    }
+
+    @Test
+    @DisplayName("on a cold start an OVATION reply without coordinates gives no reading and no viewline")
+    void coldStartOvationFeeds() {
+        reply(OVATION_URL, "{}");
+        reply(OVATION_URL, "{\"coordinates\":[]}");
+        NoaaSwpcClient client = client();
+
+        assertThat(client.fetchOvation()).isNull();
+        AuroraViewlineResponse line = client.fetchViewline();
+
+        server.verify();
+        assertThat(line.summary()).isEqualTo("Aurora viewline unavailable");
+        assertInactive(line);
+        assertThat(lines(Level.WARN)).containsExactly(
+                "NOAA OVATION fetch failed (retaining cached): no OVATION coordinates in the reply",
+                "NOAA viewline fetch failed (retaining cached): no OVATION coordinates in the reply");
+    }
+
+    @Test
+    @DisplayName("a Kp reply with one usable row among unusable ones is accepted")
+    void partlyUsableKpReplyIsAccepted() {
+        assertThat(kpAfter("[{\"time_tag\":\"soon\",\"Kp\":9},{\"time_tag\":\"2025-08-01T03:00:00\",\"Kp\":6}]",
+                false)).containsExactly(new KpReading(T3, 6.0));
+    }
+
     // ── Kp and Kp forecast ───────────────────────────────────────────────────
 
     @ParameterizedTest
@@ -212,9 +272,9 @@ class NoaaSwpcFeedRepliesTest {
             "[{\"time_tag\":\"2025-08-01T00:00:00\",\"Kp\":\"high\"}]",
             "[{\"time_tag\":\"soon\",\"Kp\":2}]", "[[\"h\",\"h\"],[\"2025-08-01 00:00:00\"]]",
             "[{\"time_tag\":{},\"Kp\":2}]"})
-    @DisplayName("an empty list, header row, renamed column or bad number replaces Kp with nothing")
+    @DisplayName("an empty list, header row, renamed column or bad number keeps the value and its age")
     void kpReadableButEmpty(String body) {
-        assertThat(kpAfter(body, false)).isEmpty();
+        assertThat(kpAfter(body, true)).containsExactly(new KpReading(T0, 2.0));
     }
 
     @Test
@@ -246,9 +306,9 @@ class NoaaSwpcFeedRepliesTest {
             "[{\"time_tag\":\"2025-08-01T00:00:00\",\"Kp\":2}]",
             "[{\"time_tag\":\"2025-08-01T00:00:00\",\"kp\":\"-9999.9\"}]",
             "[{\"time_tag\":\"soon\",\"kp\":2}]", "[{\"time_tag\":{},\"kp\":2}]"})
-    @DisplayName("an empty list, header row, renamed column or bad number replaces the forecast with nothing")
+    @DisplayName("an empty list, header row, renamed column or bad number keeps the forecast and its age")
     void forecastReadableButEmpty(String body) {
-        assertThat(forecastAfter(body, false)).isEmpty();
+        assertThat(forecastAfter(body, true)).containsExactly(new KpForecast(T0, T3, 2.0));
     }
 
     @Test
@@ -266,7 +326,7 @@ class NoaaSwpcFeedRepliesTest {
     @Test
     @DisplayName("an unparseable time is logged at DEBUG on the client's logger and the row is dropped")
     void unparseableTimeIsLoggedAtDebug() {
-        kpAfter("[{\"time_tag\":\"soon\",\"Kp\":2}]", false);
+        kpAfter("[{\"time_tag\":\"soon\",\"Kp\":2}]", true);
 
         assertThat(lines(Level.DEBUG)).containsExactly(
                 "Could not parse NOAA datetime 'soon': Text 'soonZ' could not be parsed at index 0");
@@ -275,7 +335,7 @@ class NoaaSwpcFeedRepliesTest {
     @Test
     @DisplayName("a row without a number is dropped before its time is read")
     void badNumberSkipsTheTime() {
-        kpAfter("[{\"time_tag\":\"soon\",\"Kp\":null},[\"h\"],[\"soon\",\"x\"]]", false);
+        kpAfter("[{\"time_tag\":\"soon\",\"Kp\":null},[\"h\"],[\"soon\",\"x\"]]", true);
 
         assertThat(lines(Level.DEBUG)).isEmpty();
     }
@@ -292,10 +352,6 @@ class NoaaSwpcFeedRepliesTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-        "[]                                                          | 0",
-        "{}                                                          | 0",
-        "{\"coordinates\":[]}                                        | 0",
-        "{\"points\":[[0,55,90]]}                                    | 0",
         "{\"coordinates\":[[0,55],[0,54,90],[0,56,90]]}              | 0",
         "{\"coordinates\":[[0,55,null]]}                             | 0",
         "{\"coordinates\":[[180,55,9],[0,55,3],[0,55,3]],\"x\":1}    | 5",
@@ -310,6 +366,13 @@ class NoaaSwpcFeedRepliesTest {
         assertThat(reading.probabilityAtLatitude()).isEqualTo(probability);
         assertThat(reading.latitude()).isEqualTo(55.0);
         assertThat(reading.forecastTime()).isBetween(before, ZonedDateTime.now(ZoneOffset.UTC));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"[]", "{}", "{\"coordinates\":[]}", "{\"points\":[[0,55,90]]}"})
+    @DisplayName("an OVATION reply with no coordinates keeps the reading and its age")
+    void ovationNoCoordinates(String body) {
+        assertThat(ovationAfter(body, true)).isEqualTo(new OvationReading(T0, 10.0, 55.0));
     }
 
     // ── viewline ─────────────────────────────────────────────────────────────
@@ -329,12 +392,9 @@ class NoaaSwpcFeedRepliesTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"[]", "{}", "{\"coordinates\":[]}", "{\"points\":[[0,55,90]]}"})
-    @DisplayName("a reply with no coordinates is an inactive 'no data' line")
+    @DisplayName("a viewline reply with no coordinates keeps the line and its age")
     void viewlineNoData(String body) {
-        AuroraViewlineResponse line = viewlineAfter(body, false);
-
-        assertThat(line.summary()).isEqualTo("No OVATION data available");
-        assertInactive(line);
+        assertThat(viewlineAfter(body, true).points()).containsExactly(point(0, 55));
     }
 
     @ParameterizedTest
