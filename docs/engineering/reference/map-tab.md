@@ -374,6 +374,13 @@ lazy chunk landed, which the nginx smoke does on a slow runner) is "active" at 0
 alone while `containerIsUnsized(map)` and wake on Leaflet's `resize`; before this, the door's `maxZoom: 12` fit ran at 0x0, the
 reopened view sat at zoom 12 away from every chip, and `openMapTab` timed out waiting for a visible chip.
 
+**A jump standing at the first run is framed** (2026-12-25). react-leaflet draws the map's children a commit after the
+map, so a door can apply before `HeatBoundsController` mounts, while `MapContainer` opened on the area (or catalogue)
+box. The controller adopts its first key as the baseline only when no jump stands, which it reads from the padding
+(`utils/mapFrame.js` `JUMP_PADDING`; the map never opens on a jump's box). A points or warning door drops a jump and
+puts back the scope that jump widened (`applyDoorScope`). While a shaped body's scope segment is pressed, the jump's
+reset row is named by that segment, because the reset leaves it in force.
+
 **Window doors frame home and the best place (2026-11-24).** A door that opens a WINDOW (a This week card, a lane, a place in Your places
 entry) used to `flyTo` its best place at `max(zoom, 11)`, so the owner always landed zoomed in on one spot, not on home. Those
 doors now carry `frame: 'home-and-place'` (set by the producer in `WindowFirstShell`, never inferred; `mapDoor.doorFromTrigger`
