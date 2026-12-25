@@ -88,7 +88,7 @@ jobs:
 
       - name: Install Chromium
         if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: cd frontend && npx playwright install chromium
+        run: cd frontend && ./node_modules/.bin/playwright install chromium
 
       - name: Install Chromium system dependencies
         uses: ./.github/actions/chromium-deps

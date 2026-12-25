@@ -23,7 +23,7 @@ export default function SkyEvalWeeklyModels() {
   const [toggling, setToggling] = useState([]);
 
   useEffect(() => {
-    (async () => {
+    void (async () => {
       try {
         const res = await getSkyRatingEvalSchedule();
         const next = {};

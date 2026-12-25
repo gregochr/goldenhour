@@ -96,8 +96,8 @@ export default function useLocationEditor({
 
   async function suggestFloor() {
     const token = ++floorToken.current;
-    const lat = parseFloat(values.lat);
-    const lon = parseFloat(values.lon);
+    const lat = Number.parseFloat(values.lat);
+    const lon = Number.parseFloat(values.lon);
     setValues((prev) => ({ ...prev, floorBusy: true, floorStatus: '' }));
     try {
       const result = await fetchValleyFloorCandidates(lat, lon);
