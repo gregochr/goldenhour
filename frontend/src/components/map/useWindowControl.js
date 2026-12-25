@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useMapScreen } from '../../context/MapScreenContext.jsx';
+import { useOlderDayFailure } from '../../context/OlderDayFailureContext.jsx';
 import { foreignModalOverPaneOf } from '../../utils/mapForeignModal.js';
 import {
   fitKeyOf, fitSignature, flashPhaseOf, keyAction, menuFitMode, menuScrollTarget, overflows, stepTarget,
@@ -25,6 +27,34 @@ export function useFlashPhase(flashKey) {
     return () => { clearTimeout(flashTimer); clearTimeout(fadeTimer); };
   }, [flashKey]);
   return flashPhaseOf(flashKey, flashDoneKey, fadeDoneKey);
+}
+
+/**
+ * Drops a failed older-day load when the reader moves to another window or the map view closes (it stays mounted).
+ * Opening and closing the menu does not. A load that fails after the reader has moved off the window it started
+ * from, or after the view closed while it ran, is dropped too. A layout effect, so a dropped one is never painted
+ * or read out.
+ */
+export function useClearOlderDayFailure(activeId, loading) {
+  const offer = useOlderDayFailure();
+  const clear = offer?.clear;
+  const failed = offer?.date;
+  const viewOpen = useMapScreen()?.open ?? true;
+  const seen = useRef(activeId);
+  const running = useRef(null);
+  useLayoutEffect(() => {
+    const moved = seen.current !== activeId;
+    seen.current = activeId;
+    if (loading) {
+      running.current ??= { from: activeId, closed: false };
+      running.current.closed ||= !viewOpen;
+      return;
+    }
+    const load = running.current;
+    running.current = null;
+    const late = load != null && (load.closed || load.from !== activeId);
+    if (failed && (moved || !viewOpen || late)) clear?.();
+  }, [activeId, loading, viewOpen, failed, clear]);
 }
 
 /**
@@ -363,4 +393,16 @@ export function usePulldownFocus(open, toggleRef) {
     }
     wasOpen.current = open;
   }, [open, toggleRef]);
+}
+
+/**
+ * The empty-day line for the status region. Once a failed load has been said over it, the same line is not said
+ * again when the failure goes: a region repeats whatever it is handed back. Where `‹` is disabled it is that
+ * button's description, so it stays. Nothing to reset: the empty day is the oldest one fetched and fetched days
+ * are only added to, so a line that has gone does not come back for the same day.
+ */
+export function useUnsaidLine(noStoredLine, failedLine, atStart) {
+  const [superseded, setSuperseded] = useState(null);
+  if (failedLine && noStoredLine && superseded !== noStoredLine) setSuperseded(noStoredLine);
+  return noStoredLine === superseded && !atStart ? null : noStoredLine;
 }

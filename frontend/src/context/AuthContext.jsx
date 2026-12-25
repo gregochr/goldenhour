@@ -34,11 +34,13 @@ function readStorage(key) {
  * device.
  *
  * @param {string|undefined} refreshToken - the unwanted session's refresh token, if it has one.
+ * @param {string|undefined} accessToken - that session's access token. Sent as the bearer, so a dead
+ *   refresh token cannot make the server end the session of whoever is signed in now.
  */
-async function revokeUnwantedSession(refreshToken) {
+async function revokeUnwantedSession(refreshToken, accessToken) {
   if (!refreshToken) return;
   try {
-    await apiLogout(refreshToken);
+    await apiLogout(refreshToken, accessToken);
   } catch {
     // Nothing to tell anyone: nothing was stored, and the reader has left the page.
   }
@@ -213,7 +215,7 @@ function useAuthActions(session, endedSessionsRef) {
     const endedBefore = endedSessionsRef.current;
     const data = await apiChangePassword(currentPassword, newPassword, turnstileToken);
     if (endedSessionsRef.current !== endedBefore) {
-      void revokeUnwantedSession(data?.refreshToken);
+      void revokeUnwantedSession(data?.refreshToken, data?.accessToken);
       return;
     }
     localStorage.removeItem(MUST_CHANGE_KEY);
@@ -242,7 +244,7 @@ function useAuthActions(session, endedSessionsRef) {
     const endedBefore = endedSessionsRef.current;
     const data = await apiRefresh(stored);
     if (endedSessionsRef.current !== endedBefore) {
-      void revokeUnwantedSession(data.refreshToken);
+      void revokeUnwantedSession(data.refreshToken, data.accessToken);
       return;
     }
     localStorage.setItem(TOKEN_KEY, data.accessToken);
