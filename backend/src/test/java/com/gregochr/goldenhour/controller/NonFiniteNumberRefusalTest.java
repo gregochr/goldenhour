@@ -3,6 +3,7 @@ package com.gregochr.goldenhour.controller;
 import com.gregochr.goldenhour.client.OpenMeteoForecastApi;
 import com.gregochr.goldenhour.client.PostcodesIoClient;
 import com.gregochr.goldenhour.client.LightPollutionClient;
+import com.gregochr.goldenhour.client.OpenRouteServiceClient;
 import com.gregochr.goldenhour.config.AuroraProperties;
 import com.gregochr.goldenhour.config.WarningsProperties;
 import com.gregochr.goldenhour.entity.AlertLevel;
@@ -78,7 +79,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Answers.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -116,14 +117,23 @@ class NonFiniteNumberRefusalTest extends AbstractControllerTest {
     private final OpenMeteoUsage usage = mock(OpenMeteoUsage.class);
     private final AuroraStateCache auroraState = mock(AuroraStateCache.class);
     private final ServedBriefingEpoch epoch = mock(ServedBriefingEpoch.class);
+    private final OpenRouteServiceClient ors = mock(OpenRouteServiceClient.class);
 
     private MockMvc mvc;
 
     @BeforeEach
     void buildControllers() {
         Clock clock = Clock.fixed(Instant.parse("2026-11-01T12:00:00Z"), ZoneOffset.UTC);
+        AuroraProperties aurora = new AuroraProperties();
+        aurora.setLightPollutionApiKey("test-key");
+        // A region with a base, so the routability guard has somewhere to route from.
+        RegionEntity base = new RegionEntity();
+        base.setBaseName("Penrith");
+        base.setBaseLat(54.66);
+        base.setBaseLon(-2.75);
+        when(regions.findAll()).thenReturn(List.of(base));
         LocationEnrichmentService enrichment = new LocationEnrichmentService(lightPollution,
-                mock(AuroraProperties.class), restClient, openMeteo, usage, Runnable::run);
+                aurora, restClient, openMeteo, usage, Runnable::run);
         LocationService locationWrites = new LocationService(locations, regions, mock(TideService.class),
                 enrichment, mock(NameNamespaceGuard.class), mock(SubRegionMembershipService.class), epoch,
                 mock(UserDriveTimeWriter.class), mock(RegionDriveTimeWriter.class));
@@ -137,7 +147,8 @@ class NonFiniteNumberRefusalTest extends AbstractControllerTest {
         mvc = MockMvcBuilders.standaloneSetup(
                         new RegionController(regionWrites, mock(RegionDriveDurationService.class)),
                         new LocationController(locationWrites, enrichment, mock(LocationDtoMapper.class),
-                                mock(SubRegionMembershipService.class), mock(DriveRoutabilityGuard.class)),
+                                mock(SubRegionMembershipService.class),
+                                new DriveRoutabilityGuard(ors, regions, locationWrites)),
                         new AdminDriveTimesController(mock(UnroutableLocationService.class),
                                 new DrivePointLookupService(postcodes)),
                         new UserSettingsController(userWrites, mock(ReachService.class),
@@ -145,7 +156,7 @@ class NonFiniteNumberRefusalTest extends AbstractControllerTest {
                                 mock(AskService.class)),
                         new WarningsAdminController(warningWrites),
                         new AuroraAdminController(mock(BortleEnrichmentService.class),
-                                new AuroraProperties(), auroraState, mock(AuroraPollingJob.class),
+                                aurora, auroraState, mock(AuroraPollingJob.class),
                                 mock(JobRunService.class), Runnable::run, locations,
                                 mock(AuroraAlertSnapshotStore.class)))
                 .setControllerAdvice(new GlobalExceptionHandler())
@@ -303,7 +314,7 @@ class NonFiniteNumberRefusalTest extends AbstractControllerTest {
             q=Keswick&lat=54.6&lon=-Infinity
             q=CA12 5JR&lat=NaN&lon=-3.1
             q=Keswick&lat=-90.1&lon=-3.1
-            q=Keswick&lat=54.6&lon=180.1
+            q=Keswick&lat=54.6&lon=180.05
             """)
     @DisplayName("a drive-point search origin that is not on the globe is a 400 and postcodes.io is not asked")
     void nonFinitePlacesOriginIsRefused(String query) throws Exception {
@@ -315,6 +326,49 @@ class NonFiniteNumberRefusalTest extends AbstractControllerTest {
                 .andExpect(jsonPath("$.error").value(BOTH));
 
         verifyNoInteractions(postcodes);
+    }
+
+    @ParameterizedTest(name = "{0} {1} {2}")
+    @CsvSource(delimiter = '|', textBlock = """
+            POST|/api/locations|{"name":"Latrigg","lat":"NaN","lon":-3.1}|Latitude must be between -90 and 90
+            POST|/api/locations|{"name":"Latrigg","lat":1e400,"lon":-3.1}|Latitude must be between -90 and 90
+            POST|/api/locations|{"name":"Latrigg","lat":91,"lon":-3.1}|Latitude must be between -90 and 90
+            POST|/api/locations|{"name":"Latrigg","lat":-91,"lon":-3.1}|Latitude must be between -90 and 90
+            POST|/api/locations|{"name":"Latrigg","lat":54.6,"lon":181}|Longitude must be between -180 and 180
+            POST|/api/locations|{"name":"Latrigg","lat":54.6,"lon":-181}|Longitude must be between -180 and 180
+            PUT|/api/locations/7|{"lat":"NaN"}|Latitude must be between -90 and 90
+            PUT|/api/locations/7|{"lat":91}|Latitude must be between -90 and 90
+            PUT|/api/locations/7|{"lat":-91}|Latitude must be between -90 and 90
+            PUT|/api/locations/7|{"lon":181}|Longitude must be between -180 and 180
+            PUT|/api/locations/7|{"lon":-181}|Longitude must be between -180 and 180
+            """)
+    @DisplayName("a pin off the globe is the service's own 400, and OpenRouteService is never asked about it")
+    void offGlobePinNeverReachesTheRouter(String method, String url, String body, String message) throws Exception {
+        when(locations.findById(7L)).thenReturn(Optional.of(stored()));
+        MockHttpServletRequestBuilder request = "PUT".equals(method) ? put(url) : post(url);
+
+        mvc.perform(request.contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value(message));
+
+        verifyNothingWritten();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', textBlock = """
+            "gridLat":999|Latitude must be between -90 and 90
+            "gridLat":-90.1|Latitude must be between -90 and 90
+            "gridLng":180.1|Longitude must be between -180 and 180
+            "gridLng":-999|Longitude must be between -180 and 180
+            """)
+    @DisplayName("a new location's grid cell off the globe is refused in the words it states")
+    void offGlobeGridCellIsRefused(String field, String message) throws Exception {
+        mvc.perform(post("/api/locations").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Latrigg\",\"lat\":54.6,\"lon\":-3.1," + field + "}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value(message));
+
+        verifyNothingWritten();
     }
 
     @ParameterizedTest(name = "{0} {1}")
@@ -468,10 +522,12 @@ class NonFiniteNumberRefusalTest extends AbstractControllerTest {
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     private void verifyNothingWritten() {
-        verify(regions, never()).save(argThat((RegionEntity region) -> true));
-        verify(locations, never()).save(argThat((LocationEntity location) -> true));
-        verify(warnings, never()).save(argThat((WeatherWarningVersionEntity row) -> true));
-        verifyNoInteractions(users, postcodes, auroraState);
+        for (Object repository : List.of(regions, locations, warnings)) {
+            assertThat(mockingDetails(repository).getInvocations())
+                    .extracting(invocation -> invocation.getMethod().getName())
+                    .doesNotContain("save", "updateDrivePoint");
+        }
+        verifyNoInteractions(users, postcodes, auroraState, ors);
     }
 
     private void simulatedWarningEchoes() {
