@@ -5,6 +5,9 @@ import TravelDaysView from '../components/TravelDaysView.jsx';
 import {
   LONDON, NOW, deferred, tap,
 } from './travelCalendarHarness.jsx';
+import {
+  fetchTravelDays, addTravelDay, updateTravelDay, deleteTravelDay,
+} from '../api/travelDayApi';
 
 vi.mock('../api/travelDayApi', () => ({
   fetchTravelDays: vi.fn(),
@@ -14,10 +17,6 @@ vi.mock('../api/travelDayApi', () => ({
 }));
 vi.mock('../hooks/useIsSplitLayout.js', () => ({ useIsSplitLayout: () => true }));
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
-
-import {
-  fetchTravelDays, addTravelDay, updateTravelDay, deleteTravelDay,
-} from '../api/travelDayApi';
 
 // Answers that arrive after the reader has moved on, and what the screen does while one is out.
 
