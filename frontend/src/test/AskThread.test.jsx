@@ -55,7 +55,7 @@ describe('what a question sends', () => {
 
     expect(ask).toHaveBeenCalledWith({ question: FIRST, regionIds: [], view: 'plan' });
     expect(body(0)).not.toHaveProperty('thread');
-    expect(ctx.asked).not.toHaveProperty('followUp');
+    expect(ctx.current.asked).not.toHaveProperty('followUp');
   });
 
   it('a follow-up carries the exchanges before it — the wire fields only — and says how many', async () => {
@@ -75,7 +75,7 @@ describe('what a question sends', () => {
       ready: false,
     }]);
     expect(body(1).thread[0]).not.toHaveProperty('answerId');
-    expect(ctx.asked.followUp).toBe(1);
+    expect(ctx.current.asked.followUp).toBe(1);
   });
 
   it('echoes generatedAt byte-for-byte from the served answer: the server resets on strict equality', async () => {
@@ -99,7 +99,7 @@ describe('what a question sends', () => {
     await askTyped('And closer?', { view: 'plan' });
 
     expect(body(1).thread[0].summary).toBe('Whitby is the one tonight.');
-    expect(ctx.thread[0].summary).toBe('Whitby is the one 😀 tonight.');
+    expect(ctx.current.thread[0].summary).toBe('Whitby is the one 😀 tonight.');
   });
 
   it('names its context beside the thread: the same question, region and view as ever', async () => {
@@ -116,7 +116,7 @@ describe('what a question sends', () => {
     await askAll('One?', 'Two?', 'Three?');
 
     expect(body(2).thread.map((x) => x.question)).toEqual(['One?', 'Two?']);
-    expect(ctx.asked.followUp).toBe(2);
+    expect(ctx.current.asked.followUp).toBe(2);
   });
 
   it('sends at most eight, the NEWEST eight, and the thread in the client stays at eight', async () => {
@@ -128,8 +128,8 @@ describe('what a question sends', () => {
     expect(body(9).thread).toHaveLength(8);
     expect(body(9).thread[0].question).toBe('Question 2?');
     expect(body(9).thread[7].question).toBe('Question 9?');
-    expect(ctx.thread).toHaveLength(8);
-    expect(ctx.thread[7].question).toBe('Question 10?');
+    expect(ctx.current.thread).toHaveLength(8);
+    expect(ctx.current.thread[7].question).toBe('Question 10?');
   });
 });
 
@@ -154,17 +154,17 @@ describe('what a step that is not an answer does to the session', () => {
     ask.mockRejectedValueOnce(refusal(502, 'ENGINE_FAILED', 'Couldn’t answer just now. No question used.'));
     await askTyped('And closer?', { view: 'plan' });
 
-    expect(ctx.phase).toBe('error');
-    expect(ctx.thread).toHaveLength(1);
+    expect(ctx.current.phase).toBe('error');
+    expect(ctx.current.thread).toHaveLength(1);
     // The earlier exchange is still on screen above the failure.
     expect(within(screen.getByTestId('ask-thread')).getByText('Answer 1.')).toBeInTheDocument();
 
     ask.mockResolvedValueOnce(ownResponse({ summary: 'Answer 2.' }));
-    await act(async () => { await ctx.retry(); });
+    await act(async () => { await ctx.current.retry(); });
 
     expect(body(2).question).toBe('And closer?');
     expect(body(2).thread).toEqual(body(1).thread);
-    expect(ctx.thread.map((x) => x.summary)).toEqual(['Answer 1.', 'Answer 2.']);
+    expect(ctx.current.thread.map((x) => x.summary)).toEqual(['Answer 1.', 'Answer 2.']);
   });
 
   it('a refused follow-up puts the answer back with the session; the next question still carries it', async () => {
@@ -173,14 +173,14 @@ describe('what a step that is not an answer does to the session', () => {
     ask.mockRejectedValueOnce(refusal(429, 'RATE_LIMITED', 'Slow down a moment.'));
     await askTyped('And closer?', { view: 'plan' });
 
-    expect(ctx.phase).toBe('answer');
-    expect(ctx.thread).toHaveLength(1);
+    expect(ctx.current.phase).toBe('answer');
+    expect(ctx.current.thread).toHaveLength(1);
 
     ask.mockResolvedValueOnce(ownResponse());
     await askTyped('And closer, please?', { view: 'plan' });
 
     expect(body(2).thread.map((x) => x.question)).toEqual([FIRST]);
-    expect(ctx.asked.followUp).toBe(1);
+    expect(ctx.current.asked.followUp).toBe(1);
   });
 
   it('a Ready answer is an exchange, marked ready and dated by the Ready question; a typed follow-up carries it', async () => {
@@ -203,8 +203,8 @@ describe('what a step that is not an answer does to the session', () => {
     openReadyById('BEST_NEXT');
     await finishOpening();
 
-    expect(ctx.thread.map((x) => x.question)).toEqual([FIRST, 'Best spot tonight?']);
-    expect(ctx.asked).not.toHaveProperty('followUp');
+    expect(ctx.current.thread.map((x) => x.question)).toEqual([FIRST, 'Best spot tonight?']);
+    expect(ctx.current.asked).not.toHaveProperty('followUp');
     expect(screen.getAllByTestId('ask-thread-exchange')).toHaveLength(1);
     expect(screen.queryByTestId('ask-chip-followup')).toBeNull();
   });
@@ -213,12 +213,12 @@ describe('what a step that is not an answer does to the session', () => {
     await renderAsk();
     await askAll(FIRST, 'And closer?');
 
-    act(() => ctx.clear());
+    act(() => ctx.current.clear());
     ask.mockResolvedValueOnce(ownResponse());
     await askTyped('Fresh start?', { view: 'plan' });
 
     expect(body(2)).not.toHaveProperty('thread');
-    expect(ctx.thread).toHaveLength(1);
+    expect(ctx.current.thread).toHaveLength(1);
   });
 });
 
@@ -237,8 +237,8 @@ describe('the server ends the thread (threadReset)', () => {
     await askTyped('And closer still?', { view: 'plan' });
 
     expect(body(2).thread).toHaveLength(2);
-    expect(ctx.thread.map((x) => x.question)).toEqual(['And closer still?']);
-    expect(ctx.answer.summary).toBe('A fresh answer.');
+    expect(ctx.current.thread.map((x) => x.question)).toEqual(['And closer still?']);
+    expect(ctx.current.answer.summary).toBe('A fresh answer.');
   });
 
   it('says so in one line above the answer, inside its live region, with no history and no follow-up chip', async () => {
@@ -364,9 +364,9 @@ describe('the stack', () => {
     ask.mockReturnValueOnce(new Promise((resolve) => { release = resolve; }));
 
     let pending;
-    act(() => { pending = ctx.askTyped('Two?', { view: 'plan' }); });
+    act(() => { pending = ctx.current.askTyped('Two?', { view: 'plan' }); });
 
-    expect(ctx.phase).toBe('busy');
+    expect(ctx.current.phase).toBe('busy');
     expect(within(screen.getByTestId('ask-thread')).getByText('Answer 1.')).toBeInTheDocument();
     expect(screen.getByTestId('ask-busy')).toBeInTheDocument();
 
@@ -381,7 +381,7 @@ describe('the stack', () => {
       let release;
       ask.mockReturnValueOnce(new Promise((resolve) => { release = resolve; }));
       let pending;
-      act(() => { pending = ctx.askTyped(question, { view: 'plan' }); });
+      act(() => { pending = ctx.current.askTyped(question, { view: 'plan' }); });
       return async () => { await act(async () => { release(ownResponse()); await pending; }); };
     };
 
