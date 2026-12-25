@@ -130,6 +130,13 @@ class LocalH2EnumWidenerTest {
     }
 
     @Test
+    @DisplayName("model_selection.previous_model is a widening target, so a later switch can record a new model")
+    void modelSelectionPreviousModelIsATarget() {
+        assertThat(LocalH2EnumWidener.TARGETS).contains(new Target("model_selection", "previous_model",
+                com.gregochr.goldenhour.entity.EvaluationModel.class));
+    }
+
+    @Test
     @DisplayName("outcome_rating.seen is a widening target, so a local file accepts the CLEAR tag")
     void outcomeRatingSeenIsATarget() {
         assertThat(LocalH2EnumWidener.TARGETS).contains(

@@ -2,11 +2,89 @@ import { useState } from 'react';
 import PropTypes from 'prop-types';
 import PanelShell from '../data/PanelShell.jsx';
 import { createUser } from '../../api/userApi.js';
-import { ROLE_OPTIONS } from '../../utils/userAdmin.js';
+import { ROLE_OPTIONS, emailProblem } from '../../utils/userAdmin.js';
 import { EMAIL_PATTERN } from '../../utils/emailPattern.js';
 import { inputClass, labelClass, selectClass } from './userFormClasses.js';
 
 const USERNAME_PATTERN = /^[a-zA-Z0-9_-]{3,30}$/;
+
+/** The new account's username and email, each marked once something wrong is typed. */
+function AccountFields({ username, onUsernameChange, usernameValid, email, onEmailChange, emailValid }) {
+  return (
+    <>
+      <div>
+        <label htmlFor="add-user-username" className={labelClass}>Username</label>
+        <input
+          id="add-user-username"
+          type="text"
+          autoComplete="off"
+          className={`${inputClass} ${username.length > 0 && !usernameValid ? '!border-danger' : ''}`}
+          placeholder="e.g. janesmith"
+          value={username}
+          onChange={(e) => onUsernameChange(e.target.value)}
+        />
+        <p className={`mt-1 text-xs ${username.length > 0 && !usernameValid ? 'text-danger' : 'text-ink-3'}`}>
+          3-30 characters, letters, numbers, hyphens, or underscores
+        </p>
+      </div>
+      <div>
+        <label htmlFor="add-user-email" className={labelClass}>Email</label>
+        <input
+          id="add-user-email"
+          type="email"
+          autoComplete="off"
+          className={`${inputClass} ${email.length > 0 && !emailValid ? '!border-danger' : ''}`}
+          placeholder="jane@example.com"
+          value={email}
+          onChange={(e) => onEmailChange(e.target.value)}
+        />
+        {email.length > 0 && !emailValid && (
+          <p className="mt-1 text-xs text-danger">Please enter a valid email address</p>
+        )}
+      </div>
+    </>
+  );
+}
+
+AccountFields.propTypes = {
+  username: PropTypes.string.isRequired,
+  onUsernameChange: PropTypes.func.isRequired,
+  usernameValid: PropTypes.bool.isRequired,
+  email: PropTypes.string.isRequired,
+  onEmailChange: PropTypes.func.isRequired,
+  emailValid: PropTypes.bool.isRequired,
+};
+
+/** The new account's temporary password, masked until the admin asks to see it. */
+function NewPasswordField({ value, onChange }) {
+  const [showPassword, setShowPassword] = useState(false);
+  return (
+    <div>
+      <label htmlFor="add-user-password" className={labelClass}>Password</label>
+      <div className="relative">
+        <input
+          id="add-user-password"
+          type={showPassword ? 'text' : 'password'}
+          autoComplete="new-password"
+          className={`${inputClass} pr-16`}
+          placeholder="Temporary password"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        <button
+          type="button"
+          aria-label={showPassword ? 'Hide password' : 'Show password'}
+          onClick={() => setShowPassword((v) => !v)}
+          className="absolute inset-y-0 right-0 flex items-center px-3 text-xs text-ink-2 hover:text-ink"
+        >
+          {showPassword ? 'Hide' : 'Show'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+NewPasswordField.propTypes = { value: PropTypes.string.isRequired, onChange: PropTypes.func.isRequired };
 
 /**
  * Add user, opened in the panel so the list stays where it is (handoff B7). The same fields and checks as the
@@ -21,7 +99,6 @@ export default function UserAddPanel({ onClose, onCreated }) {
   const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState('LITE_USER');
-  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -39,12 +116,9 @@ export default function UserAddPanel({ onClose, onCreated }) {
       setError('Username must be 3-30 characters: letters, numbers, hyphens, or underscores.');
       return;
     }
-    if (!trimmedEmail) {
-      setError('Email address is required.');
-      return;
-    }
-    if (!emailValid) {
-      setError('Please enter a valid email address.');
+    const problem = emailProblem(trimmedEmail);
+    if (problem) {
+      setError(problem);
       return;
     }
     setError('');
@@ -62,58 +136,15 @@ export default function UserAddPanel({ onClose, onCreated }) {
   return (
     <PanelShell title="Add user" onClose={onClose} testIdPrefix="user-panel" testId="user-add-panel">
       <div className="flex flex-col gap-4 px-[18px] py-4 max-[639px]:px-4">
-        <div>
-          <label htmlFor="add-user-username" className={labelClass}>Username</label>
-          <input
-            id="add-user-username"
-            type="text"
-            autoComplete="off"
-            className={`${inputClass} ${username.length > 0 && !usernameValid ? '!border-danger' : ''}`}
-            placeholder="e.g. janesmith"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-          />
-          <p className={`mt-1 text-xs ${username.length > 0 && !usernameValid ? 'text-danger' : 'text-ink-3'}`}>
-            3-30 characters, letters, numbers, hyphens, or underscores
-          </p>
-        </div>
-        <div>
-          <label htmlFor="add-user-email" className={labelClass}>Email</label>
-          <input
-            id="add-user-email"
-            type="email"
-            autoComplete="off"
-            className={`${inputClass} ${email.length > 0 && !emailValid ? '!border-danger' : ''}`}
-            placeholder="jane@example.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-          {email.length > 0 && !emailValid && (
-            <p className="mt-1 text-xs text-danger">Please enter a valid email address</p>
-          )}
-        </div>
-        <div>
-          <label htmlFor="add-user-password" className={labelClass}>Password</label>
-          <div className="relative">
-            <input
-              id="add-user-password"
-              type={showPassword ? 'text' : 'password'}
-              autoComplete="new-password"
-              className={`${inputClass} pr-16`}
-              placeholder="Temporary password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-            <button
-              type="button"
-              aria-label={showPassword ? 'Hide password' : 'Show password'}
-              onClick={() => setShowPassword((v) => !v)}
-              className="absolute inset-y-0 right-0 flex items-center px-3 text-xs text-ink-2 hover:text-ink"
-            >
-              {showPassword ? 'Hide' : 'Show'}
-            </button>
-          </div>
-        </div>
+        <AccountFields
+          username={username}
+          onUsernameChange={setUsername}
+          usernameValid={usernameValid}
+          email={email}
+          onEmailChange={setEmail}
+          emailValid={emailValid}
+        />
+        <NewPasswordField value={password} onChange={setPassword} />
         <div>
           <label htmlFor="add-user-role" className={labelClass}>Role</label>
           <select id="add-user-role" className={selectClass} value={role} onChange={(e) => setRole(e.target.value)}>
