@@ -78,11 +78,15 @@ const retype = async (user, text) => {
   await user.type(field(), text);
 };
 
+const lookUp = async (user, text) => {
+  await retype(user, text);
+  await user.click(el('lookup-btn'));
+};
+
 /** A typed lookup answered with Morpeth, so its result and Save are on screen. */
 const found = async (user) => {
   lookupPostcode.mockResolvedValue(MORPETH);
-  await retype(user, 'NE61 1AA');
-  await user.click(el('lookup-btn'));
+  await lookUp(user, 'NE61 1AA');
 };
 
 describe('UserSettingsModal home location: what a late press or a late answer can do', () => {
@@ -173,8 +177,7 @@ describe('UserSettingsModal home location: what a late press or a late answer ca
     ])('ignores the answer: %s', async (_name, settle) => {
       const asked = heldLookups();
       const { user } = await open();
-      await retype(user, 'NE61 1AA');
-      await user.click(el('lookup-btn'));
+      await lookUp(user, 'NE61 1AA');
 
       await retype(user, 'ZZ1 1ZZ');
       await land(() => settle(asked[0]));
@@ -188,8 +191,7 @@ describe('UserSettingsModal home location: what a late press or a late answer ca
     it('holds Look up only for the text being asked about, and sends that text once', async () => {
       heldLookups();
       const { user } = await open();
-      await retype(user, 'NE61 1AA');
-      await user.click(el('lookup-btn'));
+      await lookUp(user, 'NE61 1AA');
 
       await retype(user, 'ZZ1 1ZZ');
       expect(el('lookup-btn')).not.toHaveAttribute('aria-disabled');
@@ -204,10 +206,8 @@ describe('UserSettingsModal home location: what a late press or a late answer ca
     it('looks different text up at once, and only the newest ends the busy state', async () => {
       const asked = heldLookups();
       const { user } = await open();
-      await retype(user, 'ZZ1 1ZZ');
-      await user.click(el('lookup-btn'));
-      await retype(user, 'NE61 1AA');
-      await user.click(el('lookup-btn'));
+      await lookUp(user, 'ZZ1 1ZZ');
+      await lookUp(user, 'NE61 1AA');
       expect(asked).toHaveLength(2);
 
       await land(() => asked[0].reject(new Error('400')));
@@ -222,12 +222,9 @@ describe('UserSettingsModal home location: what a late press or a late answer ca
     it('ignores a replaced answer even when the same text has been asked again', async () => {
       const asked = heldLookups();
       const { user } = await open();
-      await retype(user, 'NE61 1AA');
-      await user.click(el('lookup-btn'));
-      await retype(user, 'ZZ1 1ZZ');
-      await user.click(el('lookup-btn'));
-      await retype(user, 'NE61 1AA');
-      await user.click(el('lookup-btn'));
+      await lookUp(user, 'NE61 1AA');
+      await lookUp(user, 'ZZ1 1ZZ');
+      await lookUp(user, 'NE61 1AA');
       expect(asked).toHaveLength(3);
 
       await land(() => asked[0].resolve(DURHAM));
@@ -238,13 +235,40 @@ describe('UserSettingsModal home location: what a late press or a late answer ca
       expect(el('lookup-result')).toHaveTextContent('Morpeth');
     });
 
+    it('ends the busy state of a lookup whose answer lands while the field says something else', async () => {
+      const asked = heldLookups();
+      const { user } = await open();
+      await lookUp(user, 'NE61 1AA');
+      await retype(user, 'ZZ1 1ZZ');
+      await land(() => asked[0].resolve(MORPETH));
+
+      await retype(user, 'NE61 1AA');
+
+      expect(el('lookup-btn')).toHaveTextContent('Look up');
+      expect(el('lookup-btn')).not.toHaveAttribute('aria-disabled');
+      await user.click(el('lookup-btn'));
+      expect(asked).toHaveLength(2);
+    });
+
+    it('keeps a located place when an older lookup of the same text answers after it', async () => {
+      const asked = heldLookups();
+      reverseLookupPostcode.mockResolvedValue({ ...DURHAM, postcode: MORPETH.postcode });
+      const { user } = await open();
+      await lookUp(user, MORPETH.postcode);
+      await retype(user, 'ZZ1 1ZZ');
+      await user.click(link());
+      await land(() => positions[0].ok(FIX));
+
+      await land(() => asked[0].resolve(MORPETH));
+
+      expect(el('lookup-result')).toHaveTextContent('Durham');
+    });
+
     it('ignores an older answer that arrives after the newer one', async () => {
       const asked = heldLookups();
       const { user } = await open();
-      await retype(user, 'ZZ1 1ZZ');
-      await user.click(el('lookup-btn'));
-      await retype(user, 'NE61 1AA');
-      await user.click(el('lookup-btn'));
+      await lookUp(user, 'ZZ1 1ZZ');
+      await lookUp(user, 'NE61 1AA');
 
       await land(() => asked[1].resolve(MORPETH));
       await land(() => asked[0].resolve(DURHAM));
