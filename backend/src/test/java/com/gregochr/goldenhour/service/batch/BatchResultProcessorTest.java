@@ -1611,6 +1611,46 @@ class BatchResultProcessorTest {
     }
 
     @Test
+    @DisplayName("FORECAST: two bluebell responses for one region are both merged, in arrival order, "
+            + "each with its own exposure")
+    void forecast_twoBluebellResponsesOneKey_bothMerged() {
+        ForecastBatchEntity batch = buildBatch(BatchType.FORECAST);
+        LocationEntity first = buildLocationWithRegion(42L, "Castlerigg", "Lake District");
+        first.setBluebellExposure(com.gregochr.goldenhour.entity.BluebellExposure.OPEN_FELL);
+        LocationEntity second = buildLocationWithRegion(43L, "Rannerdale", "Lake District");
+        second.setBluebellExposure(com.gregochr.goldenhour.entity.BluebellExposure.WOODLAND);
+        when(locationRepository.findAll()).thenReturn(List.of(first, second));
+        String firstId = com.gregochr.goldenhour.service.evaluation.CustomIdFactory.forBluebell(
+                42L, RESULT_DATE, TargetType.SUNRISE, false);
+        String secondId = com.gregochr.goldenhour.service.evaluation.CustomIdFactory.forBluebell(
+                43L, RESULT_DATE, TargetType.SUNRISE, false);
+        stubStream(succeededResponse(firstId, "{\"rating\":4}"),
+                succeededResponse(secondId, "{\"rating\":2}"));
+        BatchSuccess firstHit = successFor("Lake District|2026-04-07|SUNRISE", "Castlerigg", 4);
+        BatchSuccess secondHit = successFor("Lake District|2026-04-07|SUNRISE", "Rannerdale", 2);
+        ResultContext context = ResultContext.forBatch(
+                null, "msgbatch_fail", null, batch.getSubmittedAt(), null);
+        when(forecastResultHandler.parseBluebellBatchResponse(
+                eq(first), eq(new ForecastIdentity(42L, RESULT_DATE, TargetType.SUNRISE, null, false)),
+                outcomeOf(firstId), eq(context)))
+                .thenReturn(Optional.of(firstHit));
+        when(forecastResultHandler.parseBluebellBatchResponse(
+                eq(second), eq(new ForecastIdentity(43L, RESULT_DATE, TargetType.SUNRISE, null, false)),
+                outcomeOf(secondId), eq(context)))
+                .thenReturn(Optional.of(secondHit));
+
+        processor.processResults(batch);
+
+        verify(forecastResultHandler).mergeBluebellCacheKey(
+                "Lake District|2026-04-07|SUNRISE",
+                List.of(firstHit.result(), secondHit.result()),
+                java.util.Map.of(
+                        "Castlerigg", com.gregochr.goldenhour.entity.BluebellExposure.OPEN_FELL,
+                        "Rannerdale", com.gregochr.goldenhour.entity.BluebellExposure.WOODLAND));
+        assertThat(batch.getSucceededCount()).isEqualTo(2);
+    }
+
+    @Test
     @DisplayName("FORECAST: a woodland response goes to the woodland parser and is merged under "
             + "its own cache key")
     void forecast_woodlandResponse_mergedIntoWoodlandSink() {
