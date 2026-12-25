@@ -580,3 +580,14 @@ describe('a place with no window', () => {
     expect(screen.getByTestId('map-callout-verdict')).toBeInTheDocument();
   });
 });
+
+describe('Zoom to it on the docked panel', () => {
+  it('floors a map that cannot say its zoom', async () => {
+    currentMap = { ...makeMap(), getZoom: undefined, flyTo: vi.fn() };
+    await mount({ event: { ...SUNSET_EVENT, past: true } });
+
+    fireEvent.click(screen.getByTestId('map-callout-zoom'));
+
+    expect(currentMap.flyTo).toHaveBeenCalledWith([LOCATION.lat, LOCATION.lon], 12.6);
+  });
+});
