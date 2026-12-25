@@ -122,7 +122,7 @@ describe('AskConversation — a Ready answer', () => {
     await tapReady('BEST_NEXT');
     await finishOpening();
 
-    expect(ctx.allowance).toMatchObject({ left: 3, used: 0 });
+    expect(ctx.current.allowance).toMatchObject({ left: 3, used: 0 });
   });
 
   it('offers "Plan this" on every pick (F5) and never "Add to Coming up" (removed, plan §1 #9)', async () => {
@@ -248,7 +248,7 @@ describe('AskConversation — the picks', () => {
 
     fireEvent.click(screen.getByTestId('ask-pick-select-2'));
 
-    expect(ctx.selectedPick).toBe(2);
+    expect(ctx.current.selectedPick).toBe(2);
     expect(screen.getByTestId('ask-pick-2')).toHaveAttribute('data-selected', 'true');
     expect(screen.getByTestId('ask-pick-1')).not.toHaveAttribute('data-selected');
   });
@@ -257,35 +257,35 @@ describe('AskConversation — the picks', () => {
     await renderAsk();
     await tapReady('BEST_NEXT');
     await finishOpening();
-    act(() => ctx.selectPick(1));
+    act(() => ctx.current.selectPick(1));
 
-    act(() => ctx.selectPick(9));
-    expect(ctx.selectedPick).toBe(1);
+    act(() => ctx.current.selectPick(9));
+    expect(ctx.current.selectedPick).toBe(1);
 
-    act(() => ctx.selectPick(null));
-    expect(ctx.selectedPick).toBeNull();
+    act(() => ctx.current.selectPick(null));
+    expect(ctx.current.selectedPick).toBeNull();
   });
 
   it('forgets the selection when another answer arrives — even one that carries the same rank', async () => {
     await renderAsk();
     await tapReady('BEST_NEXT');
     await finishOpening();
-    act(() => ctx.selectPick(1));
-    expect(ctx.selectedPick).toBe(1);
+    act(() => ctx.current.selectPick(1));
+    expect(ctx.current.selectedPick).toBe(1);
 
     // AM_OR_PM's one pick is ALSO rank 1 (Whitby): only a reset, not the "no such card" guard, clears it.
     await openReadyById('AM_OR_PM');
     await finishOpening();
 
-    expect(ctx.selectedPick).toBeNull();
+    expect(ctx.current.selectedPick).toBeNull();
   });
 
   it('lets go of the selection when a rebuilt briefing no longer has the selected card', async () => {
     await renderAsk();
     await tapReady('BEST_NEXT');
     await finishOpening();
-    act(() => ctx.selectPick(2));
-    expect(ctx.selectedPick).toBe(2);
+    act(() => ctx.current.selectPick(2));
+    expect(ctx.current.selectedPick).toBe(2);
     const withoutSaltburn = briefing();
     withoutSaltburn.days[0].eventSummaries[0].regions[0].slots.splice(1, 1);
     getDailyBriefing.mockResolvedValue(withoutSaltburn);
@@ -293,7 +293,7 @@ describe('AskConversation — the picks', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(10 * 60 * 1000); });
 
     await waitFor(() => expect(screen.queryByTestId('ask-pick-2')).toBeNull());
-    expect(ctx.selectedPick).toBeNull();
+    expect(ctx.current.selectedPick).toBeNull();
     expect(screen.getByTestId('ask-pick-1')).toBeInTheDocument();
   });
 
@@ -305,7 +305,7 @@ describe('AskConversation — the picks', () => {
     fireEvent.click(screen.getByTestId('ask-pick-select-1'));
     fireEvent.click(screen.getByTestId('ask-pick-select-1'));
 
-    expect(ctx.selectedPick).toBe(1);
+    expect(ctx.current.selectedPick).toBe(1);
     expect(screen.getByTestId('ask-pick-select-1')).toHaveAttribute('aria-current', 'true');
   });
 
@@ -326,7 +326,7 @@ describe('AskConversation — a typed question', () => {
     ask.mockReturnValue(new Promise(() => {}));
     await renderAsk();
 
-    act(() => { ctx.askTyped('Where is good this evening?', { view: 'plan' }); });
+    act(() => { ctx.current.askTyped('Where is good this evening?', { view: 'plan' }); });
 
     expect(screen.getByTestId('ask-question')).toHaveTextContent('Where is good this evening?');
     expect(screen.getByRole('status')).toHaveTextContent('Reading forecasts and hot topics');
@@ -362,7 +362,7 @@ describe('AskConversation — a typed question', () => {
     await askTyped('   ', { view: 'plan' });
 
     expect(ask).not.toHaveBeenCalled();
-    expect(ctx.phase).toBe('empty');
+    expect(ctx.current.phase).toBe('empty');
   });
 
   it('answers with the summary, the events, the picks and the footer, in that order', async () => {
@@ -400,7 +400,7 @@ describe('AskConversation — a typed question', () => {
 
     await askTyped('Where is good?', { view: 'plan' });
 
-    expect(ctx.allowance).toMatchObject({ left: 1, limit: 3, used: 2 });
+    expect(ctx.current.allowance).toMatchObject({ left: 1, limit: 3, used: 2 });
     expect(screen.getByTestId('ask-footer')).toHaveTextContent('1 of 3 left today');
   });
 
@@ -412,7 +412,7 @@ describe('AskConversation — a typed question', () => {
 
     await askTyped('Where is good?', { view: 'plan' });
 
-    expect(ctx.allowance.left).toBe(3);
+    expect(ctx.current.allowance.left).toBe(3);
   });
 
   it('does not re-read the allowance after an answer that states its figures: the response is the server’s word', async () => {
@@ -425,7 +425,7 @@ describe('AskConversation — a typed question', () => {
 
     await askTyped('Where is good?', { view: 'plan' });
 
-    expect(ctx.allowance).toMatchObject({ left: 2, limit: 3, used: 1 });
+    expect(ctx.current.allowance).toMatchObject({ left: 2, limit: 3, used: 1 });
     expect(getAskSettings).toHaveBeenCalledTimes(reads);
   });
 
@@ -438,7 +438,7 @@ describe('AskConversation — a typed question', () => {
 
     await askTyped('Where is good?', { view: 'plan' });
 
-    await waitFor(() => expect(ctx.allowance.left).toBe(2));
+    await waitFor(() => expect(ctx.current.allowance.left).toBe(2));
     expect(getAskSettings).toHaveBeenCalledTimes(reads + 1);
   });
 
@@ -453,8 +453,8 @@ describe('AskConversation — a typed question', () => {
     await askTyped('Where is good?', { view: 'plan' });
 
     expect(getAskSettings).toHaveBeenCalledTimes(reads + 1);
-    expect(ctx.allowance).toMatchObject({ left: 3, limit: 3, used: 0 });
-    expect(ctx.typedDisabled).toBe(false);
+    expect(ctx.current.allowance).toMatchObject({ left: 3, limit: 3, used: 0 });
+    expect(ctx.current.typedDisabled).toBe(false);
   });
 
   it('re-reads the allowance after an answer that states only one of its figures', async () => {
@@ -485,7 +485,7 @@ describe('AskConversation — a typed question', () => {
 
     expect(screen.getByTestId('ask-footer'))
       .toHaveTextContent(/^Answered from the 06:02 run, no question used$/);
-    expect(ctx.allowance.left).toBe(3);
+    expect(ctx.current.allowance.left).toBe(3);
   });
 
   it('renders a typed reply of kind ready as a Ready answer: no question used', async () => {
@@ -494,7 +494,7 @@ describe('AskConversation — a typed question', () => {
 
     await askTyped('best spot tonight', { view: 'plan' });
 
-    expect(ctx.kind).toBe('ready');
+    expect(ctx.current.kind).toBe('ready');
     expect(screen.getByTestId('ask-footer'))
       .toHaveTextContent(/^Ready answer from the 06:02 run, no question used$/);
   });
@@ -531,7 +531,7 @@ describe('AskConversation — a typed question', () => {
 
   it('resolves what became of the question, so a field knows whether to keep the text it typed', async () => {
     await renderAsk();
-    const outcome = (q) => act(async () => { outcome.last = await ctx.askTyped(q, { view: 'plan' }); });
+    const outcome = (q) => act(async () => { outcome.last = await ctx.current.askTyped(q, { view: 'plan' }); });
 
     await outcome('   ');
     expect(outcome.last).toBe('ignored');
@@ -562,7 +562,7 @@ describe('AskConversation — a typed question', () => {
     let release;
     ask.mockImplementationOnce(() => new Promise((resolve) => { release = resolve; }));
     let first;
-    act(() => { first = ctx.askTyped('first?', { view: 'plan' }); });
+    act(() => { first = ctx.current.askTyped('first?', { view: 'plan' }); });
     ask.mockResolvedValueOnce(ownResponse());
     await askTyped('second?', { view: 'plan' });
 
@@ -575,20 +575,20 @@ describe('AskConversation — a typed question', () => {
     await renderAsk();
     await tapReady('BEST_NEXT');
     await finishOpening();
-    const first = ctx.answer.id;
+    const first = ctx.current.answer.id;
     ask.mockRejectedValueOnce(refusal(429, 'RATE_LIMITED', 'Slow down a moment.'));
 
     await askTyped('and again?', { view: 'plan' });
-    expect(ctx.answer.id).toBe(first);
+    expect(ctx.current.answer.id).toBe(first);
 
     ask.mockResolvedValueOnce(ownResponse());
     await askTyped('Where is good?', { view: 'plan' });
-    const second = ctx.answer.id;
+    const second = ctx.current.answer.id;
     expect(second).toBeGreaterThan(first);
 
     // Two answers in a row, however they arrived, never share a number.
     ask.mockResolvedValueOnce(ownResponse({ summary: 'A third answer.' }));
     await askTyped('And this?', { view: 'plan' });
-    expect(ctx.answer.id).toBeGreaterThan(second);
+    expect(ctx.current.answer.id).toBeGreaterThan(second);
   });
 });
