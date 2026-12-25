@@ -289,43 +289,7 @@
       "count": 1
     }
   },
-  "src/components/scheduler/AllJobsTab.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/scheduler/JobPanelSections.jsx": {
-    "complexity": {
-      "count": 2
-    }
-  },
-  "src/components/scheduler/SchedulerJobPanel.jsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/components/scheduler/SunOffsetField.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/scheduler/day/DayArrows.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/scheduler/day/DayJobsTab.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/scheduler/day/DayMarks.jsx": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
