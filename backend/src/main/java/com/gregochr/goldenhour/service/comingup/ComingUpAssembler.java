@@ -7,7 +7,6 @@ import com.gregochr.goldenhour.model.comingup.ComingUpAction;
 import com.gregochr.goldenhour.model.comingup.ComingUpBands;
 import com.gregochr.goldenhour.model.comingup.ComingUpCounts;
 import com.gregochr.goldenhour.model.comingup.ComingUpEntry;
-import com.gregochr.goldenhour.model.comingup.ComingUpFact;
 import com.gregochr.goldenhour.model.comingup.ComingUpResponse;
 import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.service.AlmanacService;
@@ -33,19 +32,12 @@ import java.util.Set;
 import static com.gregochr.goldenhour.service.comingup.CoincidenceMerger.complementary;
 import static com.gregochr.goldenhour.service.comingup.CoincidenceMerger.overlaps;
 import static com.gregochr.goldenhour.service.comingup.EventFacts.DATE_LABEL;
-import static com.gregochr.goldenhour.service.comingup.EventFacts.TYPE_ECLIPSE;
-import static com.gregochr.goldenhour.service.comingup.EventFacts.TYPE_EQUINOX;
 import static com.gregochr.goldenhour.service.comingup.EventFacts.TYPE_KING_TIDE;
-import static com.gregochr.goldenhour.service.comingup.EventFacts.TYPE_LUNAR_ECLIPSE;
 import static com.gregochr.goldenhour.service.comingup.EventFacts.TYPE_METEOR;
-import static com.gregochr.goldenhour.service.comingup.EventFacts.TYPE_NLC_SEASON;
-import static com.gregochr.goldenhour.service.comingup.EventFacts.TYPE_SOLSTICE;
 import static com.gregochr.goldenhour.service.comingup.EventFacts.TYPE_SPRING_TIDE;
 import static com.gregochr.goldenhour.service.comingup.EventFacts.TYPE_SUPERMOON;
+import static com.gregochr.goldenhour.service.comingup.EventFacts.isMinorMeteor;
 import static com.gregochr.goldenhour.service.comingup.EventFacts.isTideRun;
-import static com.gregochr.goldenhour.service.comingup.EventFacts.peakDateOf;
-import static com.gregochr.goldenhour.service.comingup.EventFacts.regionScopeFact;
-import static com.gregochr.goldenhour.service.comingup.EventFacts.withoutKeys;
 
 /**
  * Grows every eligible {@link AlmanacEvent} to the full "Coming up" chronology entry shape (plan
@@ -58,7 +50,8 @@ import static com.gregochr.goldenhour.service.comingup.EventFacts.withoutKeys;
  *
  * <p><b>Seven known types, one documented fallback.</b> The type strings are {@code EventFacts}'; an
  * unrecognised type degrades to a generic score rather than throwing, which only a hand-built test
- * fixture can ever exercise. The tide runs' entries are built by {@code TideEntryEnricher}.
+ * fixture can ever exercise. The tide runs' entries are built by {@code TideEntryEnricher} and every other
+ * type's by {@code SkyEntryEnricher}.
  */
 @Component
 public class ComingUpAssembler {
@@ -68,6 +61,7 @@ public class ComingUpAssembler {
     private final LocationRepository locationRepository;
     private final ComingUpScoringProperties scoringProperties;
     private final TideEntryEnricher tideEntryEnricher;
+    private final SkyEntryEnricher skyEntryEnricher;
     private final CoincidenceMerger coincidenceMerger;
 
     /**
@@ -91,6 +85,7 @@ public class ComingUpAssembler {
         this.scoringProperties = scoringProperties;
         this.tideEntryEnricher = new TideEntryEnricher(tideRunBuilder, tideRunPeakHistory, dailyRangeHistory,
                 tideService, scoringProperties, LOG);
+        this.skyEntryEnricher = new SkyEntryEnricher(scoringProperties);
         this.coincidenceMerger = new CoincidenceMerger(moonriseMoonsetCalculator);
     }
 
@@ -137,30 +132,7 @@ public class ComingUpAssembler {
             staged.add(stage(builtFor, event, coastalRoster, warnedReads));
         }
         List<StagedEntry> eligibleStaged = List.copyOf(staged);
-        for (AlmanacEvent event : partnersOnly) {
-            // Only a type that can pair is ever staged: enriching anything else would be wasted
-            // work, and a failure enriching some unrelated Plan-window event must not fail the feed.
-            if (!isTideRun(event.type()) && !TYPE_SUPERMOON.equals(event.type())) {
-                continue;
-            }
-            // ...and only one that OVERLAPS an eligible event of the complementary type, the same
-            // test the pairing uses: an unpaired partner is discarded anyway, so its enrichment
-            // (repository reads for a tide run) is never paid for.
-            if (eligibleEvents.stream().noneMatch(e -> complementary(event, e) && overlaps(event, e))) {
-                continue;
-            }
-            try {
-                StagedEntry partner = stage(builtFor, event, coastalRoster, warnedReads);
-                partner.partnerOnly = true;
-                staged.add(partner);
-            } catch (RuntimeException e) {
-                // A partner can never fail the feed: drop it, and the eligible event stays unmerged.
-                degraded = true;
-                LOG.warn("Coming up partner {} {}..{} could not be staged and was dropped: {}",
-                        LogSanitizer.sanitize(event.type()), event.startDate(), event.endDate(),
-                        LogSanitizer.sanitize(e.toString()));
-            }
-        }
+        degraded |= stagePartners(builtFor, eligibleEvents, partnersOnly, coastalRoster, warnedReads, staged);
 
         // Before the merge, which drops StagedEntry objects from the list.
         degraded |= staged.stream().anyMatch(s -> s.degraded);
@@ -185,18 +157,49 @@ public class ComingUpAssembler {
         markFirstOfType(staged);
         markScoreNotes(staged);
 
-        List<ComingUpEntry> entries = staged.stream()
-                .map(StagedEntry::toEntry)
-                .sorted(Comparator.comparing(ComingUpEntry::startDate)
-                        .thenComparing(ComingUpEntry::endDate)
-                        .thenComparing(ComingUpEntry::type))
-                .toList();
+        List<ComingUpEntry> entries = entriesOf(staged);
 
         ComingUpBands bands = new ComingUpBands(
                 scoringProperties.getBands().getList(),
                 scoringProperties.getBands().getAnnounce(),
                 scoringProperties.getBands().getInterrupt());
         return new ComingUpResponse(builtFor, bands, countsOf(entries), entries, degraded);
+    }
+
+    /**
+     * Stages the partners that could pair with an eligible event, adding each to {@code staged}.
+     *
+     * @return whether a partner failed to stage and was dropped
+     */
+    private boolean stagePartners(LocalDate builtFor, List<AlmanacEvent> eligibleEvents,
+            List<AlmanacEvent> partnersOnly, List<LocationEntity> coastalRoster, Set<String> warnedReads,
+            List<StagedEntry> staged) {
+        boolean dropped = false;
+        for (AlmanacEvent event : partnersOnly) {
+            // Only a type that can pair is ever staged: enriching anything else would be wasted
+            // work, and a failure enriching some unrelated Plan-window event must not fail the feed.
+            if (!isTideRun(event.type()) && !TYPE_SUPERMOON.equals(event.type())) {
+                continue;
+            }
+            // ...and only one that OVERLAPS an eligible event of the complementary type, the same
+            // test the pairing uses: an unpaired partner is discarded anyway, so its enrichment
+            // (repository reads for a tide run) is never paid for.
+            if (eligibleEvents.stream().noneMatch(e -> complementary(event, e) && overlaps(event, e))) {
+                continue;
+            }
+            try {
+                StagedEntry partner = stage(builtFor, event, coastalRoster, warnedReads);
+                partner.partnerOnly = true;
+                staged.add(partner);
+            } catch (RuntimeException e) {
+                // A partner can never fail the feed: drop it, and the eligible event stays unmerged.
+                dropped = true;
+                LOG.warn("Coming up partner {} {}..{} could not be staged and was dropped: {}",
+                        LogSanitizer.sanitize(event.type()), event.startDate(), event.endDate(),
+                        LogSanitizer.sanitize(e.toString()));
+            }
+        }
+        return dropped;
     }
 
     // ── Staging: one entry, before merge/superlative/threshold passes ─────────
@@ -216,13 +219,7 @@ public class ComingUpAssembler {
 
         switch (event.type()) {
             case TYPE_SPRING_TIDE, TYPE_KING_TIDE -> tideEntryEnricher.enrichTide(builtFor, event, coastalRoster, s);
-            case TYPE_METEOR -> enrichMeteor(event, s);
-            case TYPE_SUPERMOON -> enrichSupermoon(event, s);
-            case TYPE_EQUINOX, TYPE_SOLSTICE -> enrichSolar(event, s);
-            case TYPE_NLC_SEASON -> enrichNlcSeason(event, s);
-            case TYPE_ECLIPSE -> enrichEclipse(event, s);
-            case TYPE_LUNAR_ECLIPSE -> enrichLunarEclipse(event, s);
-            default -> enrichUnknown(event, s);
+            default -> skyEntryEnricher.enrich(event, s);
         }
         return s;
     }
@@ -260,250 +257,13 @@ public class ComingUpAssembler {
         return new ComingUpAction("See the plan for " + DATE_LABEL.format(date) + " →", "plan", date);
     }
 
-    // ── Per-type enrichment ─────────────────────────────────────────────────
-
-    private void enrichMeteor(AlmanacEvent event, StagedEntry s) {
-        s.family = "night-sky";
-        boolean minor = isMinorMeteor(event);
-        ComingUpScoringProperties.Rarity rarity = scoringProperties.getRarity();
-        s.rarityBits = SurpriseScore.rarity(minor
-                ? rarity.getMinorMeteorShowerMeanGapDays()
-                : rarity.getMeteorShowerMeanGapDays());
-        if (minor) {
-            s.rarityIsStatable = false;
-        }
-        s.magnitudeBits = SurpriseScore.DEFAULT_MAGNITUDE_BITS;
-        s.bits = s.rarityBits + s.magnitudeBits;
-
-        String rate = event.meta().get("ukRate") != null
-                ? event.meta().get("ukRate") : event.meta().get("zhr");
-        s.metric = rate == null ? null : "~" + rate + "/hr";
-        s.facts = meteorFacts(event);
-        s.action = new ComingUpAction(
-                "Show dark-sky spots for " + DATE_LABEL.format(event.startDate()) + " →",
-                "dark-sky-spots", event.startDate());
-        // zhr → metric; radiant/bestHours/moonIllumination/washedOut → facts (verbatim).
-        // ukRate → metric; lowRadiant → fact; minor → rarity and first-of-type.
-        s.meta = withoutKeys(event.meta(), "zhr", "radiant", "bestHours", "moonIllumination",
-                "washedOut", "ukRate", "lowRadiant", "minor");
-    }
-
-    private static boolean isMinorMeteor(AlmanacEvent event) {
-        return "true".equals(event.meta().get("minor"));
-    }
-
-    private void enrichSupermoon(AlmanacEvent event, StagedEntry s) {
-        s.rarityIsStatable = false;
-        s.family = "sun-moon";
-        s.rarityBits = SurpriseScore.rarity(scoringProperties.getRarity().getSupermoonMeanGapDays());
-        s.magnitudeBits = SurpriseScore.DEFAULT_MAGNITUDE_BITS;
-        s.bits = s.rarityBits + s.magnitudeBits;
-
-        LocalDate peak = peakDateOf(event);
-        s.facts = new ArrayList<>(List.of(new ComingUpFact(List.of(
-                new ComingUpFact.Segment("peaks ", "base"),
-                new ComingUpFact.Segment(DATE_LABEL.format(peak), "strong")))));
-        regionScopeFact(event).ifPresent(s.facts::add);
-        s.action = new ComingUpAction(
-                "Show dark-sky spots for " + DATE_LABEL.format(peak) + " →", "dark-sky-spots", peak);
-        // peakDate → facts + action.date.
-        s.meta = withoutKeys(event.meta(), "peakDate");
-    }
-
-    private void enrichSolar(AlmanacEvent event, StagedEntry s) {
-        s.family = "sun-moon";
-        s.rarityBits =
-                SurpriseScore.rarity(scoringProperties.getRarity().getSolarTurningPointMeanGapDays());
-        s.magnitudeBits = SurpriseScore.DEFAULT_MAGNITUDE_BITS;
-        s.bits = s.rarityBits + s.magnitudeBits;
-
-        LocalDate peak = peakDateOf(event);
-        s.facts = new ArrayList<>(List.of(new ComingUpFact(List.of(
-                new ComingUpFact.Segment("falls ", "base"),
-                new ComingUpFact.Segment(DATE_LABEL.format(peak), "strong")))));
-        regionScopeFact(event).ifPresent(s.facts::add);
-        s.action = new ComingUpAction(
-                "See the plan for " + DATE_LABEL.format(peak) + " →", "plan", peak);
-        // peakDate → facts + action.date.
-        s.meta = withoutKeys(event.meta(), "peakDate");
-    }
-
-    private void enrichNlcSeason(AlmanacEvent event, StagedEntry s) {
-        s.family = "night-sky";
-        s.rarityBits = SurpriseScore.rarity(scoringProperties.getRarity().getNlcSeasonMeanGapDays());
-        s.magnitudeBits = SurpriseScore.DEFAULT_MAGNITUDE_BITS;
-        s.bits = s.rarityBits + s.magnitudeBits;
-
-        s.facts = new ArrayList<>();
-        if ("true".equals(event.meta().get("startsBeforeWindow"))) {
-            s.facts.add(new ComingUpFact(List.of(
-                    new ComingUpFact.Segment("already running", "base"))));
-        }
-        if ("true".equals(event.meta().get("endsAfterWindow"))) {
-            s.facts.add(new ComingUpFact(List.of(
-                    new ComingUpFact.Segment("continues past this window", "base"))));
-        }
-        regionScopeFact(event).ifPresent(s.facts::add);
-        s.action = new ComingUpAction(
-                "Show dark-sky spots for " + DATE_LABEL.format(event.startDate()) + " →",
-                "dark-sky-spots", event.startDate());
-        // startsBeforeWindow/endsAfterWindow → facts.
-        s.meta = withoutKeys(event.meta(), "startsBeforeWindow", "endsAfterWindow");
-    }
-
-    private void enrichEclipse(AlmanacEvent event, StagedEntry s) {
-        s.rarityIsStatable = false;
-        s.family = "eclipse";
-        s.rarityBits = SurpriseScore.rarity(scoringProperties.getRarity().getEclipseMeanGapDays());
-        s.magnitudeBits = SurpriseScore.DEFAULT_MAGNITUDE_BITS;
-        s.bits = s.rarityBits + s.magnitudeBits;
-
-        Map<String, String> meta = event.meta();
-        String coverage = meta.get("coverage");
-        s.metric = coverage == null ? null : coverage.replace(" covered", "");
-        s.facts = eclipseFacts(meta);
-        s.action = new ComingUpAction(
-                "See the plan for " + DATE_LABEL.format(event.startDate()) + " →",
-                "plan", event.startDate());
-        // coverage → metric + facts; maximum/rarity/location → facts (verbatim).
-        s.meta = withoutKeys(meta, "coverage", "maximum", "rarity", "location");
-    }
-
-    private void enrichLunarEclipse(AlmanacEvent event, StagedEntry s) {
-        s.rarityIsStatable = false;
-        s.family = "eclipse";
-        s.rarityBits = SurpriseScore.rarity(scoringProperties.getRarity().getLunarEclipseMeanGapDays());
-        s.magnitudeBits = SurpriseScore.DEFAULT_MAGNITUDE_BITS;
-        s.bits = s.rarityBits + s.magnitudeBits;
-
-        Map<String, String> meta = event.meta();
-        String magnitude = meta.get("magnitude");
-        s.metric = magnitude == null ? null : magnitude.replace(" in shadow", "");
-        // "shadow" reads "… → sets HH:mm" only when the representative sets while still eclipsed
-        // (LunarEclipseAlmanacSource#shadowLine) — a lookup on the already-composed string rather
-        // than a second reduction of the eclipse's geometry, which this class has no access to.
-        String shadow = meta.get("shadow");
-        s.superlative = shadow != null && shadow.contains("sets ") ? "sets in shadow" : null;
-        s.facts = lunarEclipseFacts(meta);
-        // Server-authored ahead of markScoreNotes' generic pass, and takes precedence over it (see
-        // that method's own guard) — "since" is a catalogue fact with no bits-derived phrasing to
-        // improve on, and null only for the catalogue's very first entry, which has nothing earlier
-        // to point to (LunarEclipseAlmanacSource#sinceLine).
-        String since = meta.get("since");
-        s.scoreNote = since == null ? null : "The first visible from here since " + since + ".";
-        s.action = new ComingUpAction(
-                "See the plan for " + DATE_LABEL.format(event.startDate()) + " →",
-                "plan", event.startDate());
-        // magnitude → metric + facts; maximum/shadow/next/location → facts (verbatim); since →
-        // scoreNote. seen is deliberately NOT dropped: no fact row consumes it (plan §2.4 names
-        // only three fact rows), so it stays as a passthrough figure on the served meta map.
-        s.meta = withoutKeys(meta, "magnitude", "maximum", "shadow", "next", "since", "location");
-    }
-
-    /**
-     * Unreachable in production — the seven real {@code AlmanacSource} types are matched explicitly
-     * above. Exists only so a type this class does not recognise degrades to a plausible score
-     * rather than throwing.
-     */
-    private void enrichUnknown(AlmanacEvent event, StagedEntry s) {
-        s.family = "night-sky";
-        s.rarityBits =
-                SurpriseScore.rarity(scoringProperties.getRarity().getSolarTurningPointMeanGapDays());
-        s.magnitudeBits = SurpriseScore.DEFAULT_MAGNITUDE_BITS;
-        s.bits = s.rarityBits + s.magnitudeBits;
-        s.facts = new ArrayList<>();
-        regionScopeFact(event).ifPresent(s.facts::add);
-    }
-
-    // ── Fact-row builders ───────────────────────────────────────────────────
-
-    private static List<ComingUpFact> meteorFacts(AlmanacEvent event) {
-        Map<String, String> meta = event.meta();
-        List<ComingUpFact> facts = new ArrayList<>();
-
-        List<ComingUpFact.Segment> segs = new ArrayList<>();
-        if (meta.get("radiant") != null) {
-            segs.add(new ComingUpFact.Segment("radiates from the ", "base"));
-            segs.add(new ComingUpFact.Segment(meta.get("radiant"), "strong"));
-        }
-        if (meta.get("bestHours") != null) {
-            if (!segs.isEmpty()) {
-                segs.add(new ComingUpFact.Segment(" · ", "base"));
-            }
-            segs.add(new ComingUpFact.Segment("best " + meta.get("bestHours"), "base"));
-        }
-        if (!segs.isEmpty()) {
-            facts.add(new ComingUpFact(segs));
-        }
-        if ("true".equals(meta.get("washedOut"))) {
-            String illumination = meta.get("moonIllumination");
-            String moon = illumination == null || illumination.isBlank()
-                    ? "bright moon"
-                    : "moon " + illumination + " lit";
-            facts.add(new ComingUpFact(List.of(new ComingUpFact.Segment(
-                    moon + " — washes out all but the brightest", "accent"))));
-        }
-        if ("true".equals(meta.get("lowRadiant")) && meta.get("zhr") != null) {
-            facts.add(new ComingUpFact(List.of(new ComingUpFact.Segment(
-                    "radiant low from the UK — catalogue rate ~" + meta.get("zhr") + "/hr", "accent"))));
-        }
-        regionScopeFact(event).ifPresent(facts::add);
-        return facts;
-    }
-
-    private static List<ComingUpFact> eclipseFacts(Map<String, String> meta) {
-        List<ComingUpFact> facts = new ArrayList<>();
-        List<ComingUpFact.Segment> segs = new ArrayList<>();
-        if (meta.get("coverage") != null) {
-            segs.add(new ComingUpFact.Segment(meta.get("coverage"), "strong"));
-        }
-        if (meta.get("maximum") != null) {
-            if (!segs.isEmpty()) {
-                segs.add(new ComingUpFact.Segment(" · ", "base"));
-            }
-            segs.add(new ComingUpFact.Segment("maximum " + meta.get("maximum"), "base"));
-        }
-        if (!segs.isEmpty()) {
-            facts.add(new ComingUpFact(segs));
-        }
-        if (meta.get("rarity") != null) {
-            facts.add(new ComingUpFact(List.of(new ComingUpFact.Segment(meta.get("rarity"), "accent"))));
-        }
-        if (meta.get("location") != null) {
-            facts.add(new ComingUpFact(List.of(
-                    new ComingUpFact.Segment("figures for ", "base"),
-                    new ComingUpFact.Segment(meta.get("location"), "strong"))));
-        }
-        return facts;
-    }
-
-    private static List<ComingUpFact> lunarEclipseFacts(Map<String, String> meta) {
-        List<ComingUpFact> facts = new ArrayList<>();
-        List<ComingUpFact.Segment> segs = new ArrayList<>();
-        if (meta.get("magnitude") != null) {
-            segs.add(new ComingUpFact.Segment(meta.get("magnitude"), "strong"));
-        }
-        if (meta.get("maximum") != null) {
-            if (!segs.isEmpty()) {
-                segs.add(new ComingUpFact.Segment(" · ", "base"));
-            }
-            segs.add(new ComingUpFact.Segment("maximum " + meta.get("maximum"), "base"));
-        }
-        if (!segs.isEmpty()) {
-            facts.add(new ComingUpFact(segs));
-        }
-        if (meta.get("shadow") != null) {
-            facts.add(new ComingUpFact(List.of(new ComingUpFact.Segment(meta.get("shadow"), "base"))));
-        }
-        if (meta.get("next") != null) {
-            facts.add(new ComingUpFact(List.of(new ComingUpFact.Segment(meta.get("next"), "accent"))));
-        }
-        if (meta.get("location") != null) {
-            facts.add(new ComingUpFact(List.of(
-                    new ComingUpFact.Segment("figures for ", "base"),
-                    new ComingUpFact.Segment(meta.get("location"), "strong"))));
-        }
-        return facts;
+    private static List<ComingUpEntry> entriesOf(List<StagedEntry> staged) {
+        return staged.stream()
+                .map(StagedEntry::toEntry)
+                .sorted(Comparator.comparing(ComingUpEntry::startDate)
+                        .thenComparing(ComingUpEntry::endDate)
+                        .thenComparing(ComingUpEntry::type))
+                .toList();
     }
 
     // ── First-of-type prose and score notes ────────────────────────────────
