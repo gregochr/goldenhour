@@ -465,4 +465,59 @@ class SupersedingDispositionServiceTest {
         assertThat(superseded).isEmpty();
         verify(pipelineRunRepository, times(1)).findTriggerTimesAfter(NIGHTLY);
     }
+
+    @Test
+    @DisplayName("bulk: a location listed twice is judged by the later entry's next trigger")
+    void bulk_repeatedLocation_lastEntryDecides() {
+        when(pipelineRunRepository.findTriggerTimesAfter(NIGHTLY))
+                .thenReturn(List.of(INTRADAY, NEXT_NIGHTLY));
+        List<Object[]> rows = List.<Object[]>of(new Object[] {"X", INTRADAY});
+        when(forecastRunDispositionRepository.findSupersedingDispositions(
+                eq(DATE), eq("SUNSET"), eq(List.of("X")), eq(INTRADAY))).thenReturn(rows);
+
+        Set<String> superseded = service().supersededLocations(
+                List.of(
+                        new SupersedingDispositionService.LocatedSubmission("X", NIGHTLY),
+                        new SupersedingDispositionService.LocatedSubmission("X", INTRADAY)),
+                DATE, SUNSET);
+
+        assertThat(superseded).isEmpty();
+    }
+
+    @Test
+    @DisplayName("bulk: a later entry with no next trigger leaves the earlier entry's boundary standing")
+    void bulk_repeatedLocation_laterEntryWithoutTriggerIgnored() {
+        when(pipelineRunRepository.findTriggerTimesAfter(NIGHTLY)).thenReturn(List.of(INTRADAY));
+        List<Object[]> rows = List.<Object[]>of(new Object[] {"X", INTRADAY});
+        when(forecastRunDispositionRepository.findSupersedingDispositions(
+                eq(DATE), eq("SUNSET"), eq(List.of("X")), eq(INTRADAY))).thenReturn(rows);
+
+        Set<String> superseded = service().supersededLocations(
+                List.of(
+                        new SupersedingDispositionService.LocatedSubmission("X", NIGHTLY),
+                        new SupersedingDispositionService.LocatedSubmission("X", INTRADAY)),
+                DATE, SUNSET);
+
+        assertThat(superseded).containsExactly("X");
+    }
+
+    @Test
+    @DisplayName("bulk: the newest row per location decides, whichever row comes last")
+    void bulk_newestRowDecides_inEitherOrder() {
+        when(pipelineRunRepository.findTriggerTimesAfter(NIGHTLY))
+                .thenReturn(List.of(INTRADAY, NEXT_NIGHTLY));
+        Object[] older = {"X", INTRADAY};
+        Object[] newer = {"X", NEXT_NIGHTLY};
+        List<Object[]> olderFirst = List.of(older, newer);
+        List<Object[]> newerFirst = List.of(newer, older);
+        when(forecastRunDispositionRepository.findSupersedingDispositions(
+                eq(DATE), eq("SUNSET"), eq(List.of("X", "Y")), eq(INTRADAY)))
+                .thenReturn(olderFirst, newerFirst);
+        List<SupersedingDispositionService.LocatedSubmission> submissions = List.of(
+                new SupersedingDispositionService.LocatedSubmission("Y", NIGHTLY),
+                new SupersedingDispositionService.LocatedSubmission("X", INTRADAY));
+
+        assertThat(service().supersededLocations(submissions, DATE, SUNSET)).containsExactly("X");
+        assertThat(service().supersededLocations(submissions, DATE, SUNSET)).containsExactly("X");
+    }
 }

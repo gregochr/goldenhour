@@ -29,6 +29,35 @@ const renderPage = (props = {}) =>
     </AuthProvider>,
   );
 
+const EARLY_ACCESS_FULL = { response: { status: 403, data: { error: 'Early access is currently full' } } };
+
+const refuseAsFull = () => vi.spyOn(AuthApi, 'register').mockRejectedValue(EARLY_ACCESS_FULL);
+
+/** Fills the two fields, ticks the terms (and any box named in `alsoTick`) and presses Create account. */
+async function fillAndSubmit(user, { username = 'newuser', email = 'new@example.com', alsoTick = [] } = {}) {
+  await user.type(screen.getByTestId('reg-username'), username);
+  await user.type(screen.getByTestId('reg-email'), email);
+  for (const box of ['reg-terms-accepted', ...alsoTick]) await user.click(screen.getByTestId(box));
+  await user.click(screen.getByTestId('reg-submit'));
+}
+
+/** Waits for the one registration call, with `changed` over what the filled form sends by default. */
+const expectRegistered = (changed = {}) => waitFor(() => {
+  expect(AuthApi.register).toHaveBeenCalledWith({
+    username: 'newuser', email: 'new@example.com', turnstileToken: 'test-turnstile-token',
+    marketingEmailOptIn: false, termsAccepted: true, inviteToken: null, ...changed,
+  });
+});
+
+/** Registers with `email`, waits for the waitlist step the refusal opens, and joins the waitlist. */
+async function joinWaitlistAs(user, email) {
+  await fillAndSubmit(user, { email });
+  await waitFor(() => {
+    expect(screen.getByTestId('waitlist-step')).toBeInTheDocument();
+  });
+  await user.click(screen.getByTestId('waitlist-submit'));
+}
+
 describe('RegisterPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -48,16 +77,11 @@ describe('RegisterPage', () => {
 
   it('shows waitlist form when registration returns 403', async () => {
     const user = userEvent.setup();
-    vi.spyOn(AuthApi, 'register').mockRejectedValue({
-      response: { status: 403, data: { error: 'Early access is currently full' } },
-    });
+    refuseAsFull();
 
     renderPage();
 
-    await user.type(screen.getByTestId('reg-username'), 'newuser');
-    await user.type(screen.getByTestId('reg-email'), 'new@example.com');
-    await user.click(screen.getByTestId('reg-terms-accepted'));
-    await user.click(screen.getByTestId('reg-submit'));
+    await fillAndSubmit(user);
 
     await waitFor(() => {
       expect(screen.getByTestId('waitlist-step')).toBeInTheDocument();
@@ -70,16 +94,11 @@ describe('RegisterPage', () => {
 
   it('pre-fills waitlist email from registration email', async () => {
     const user = userEvent.setup();
-    vi.spyOn(AuthApi, 'register').mockRejectedValue({
-      response: { status: 403, data: { error: 'Early access is currently full' } },
-    });
+    refuseAsFull();
 
     renderPage();
 
-    await user.type(screen.getByTestId('reg-username'), 'newuser');
-    await user.type(screen.getByTestId('reg-email'), 'prefilled@example.com');
-    await user.click(screen.getByTestId('reg-terms-accepted'));
-    await user.click(screen.getByTestId('reg-submit'));
+    await fillAndSubmit(user, { email: 'prefilled@example.com' });
 
     await waitFor(() => {
       expect(screen.getByTestId('waitlist-email')).toHaveValue('prefilled@example.com');
@@ -88,25 +107,12 @@ describe('RegisterPage', () => {
 
   it('submits waitlist email and shows success message', async () => {
     const user = userEvent.setup();
-    vi.spyOn(AuthApi, 'register').mockRejectedValue({
-      response: { status: 403, data: { error: 'Early access is currently full' } },
-    });
+    refuseAsFull();
     vi.spyOn(AuthApi, 'submitWaitlist').mockResolvedValue({ message: "You're on the list" });
 
     renderPage();
 
-    // Trigger 403 to get to waitlist step
-    await user.type(screen.getByTestId('reg-username'), 'newuser');
-    await user.type(screen.getByTestId('reg-email'), 'wait@example.com');
-    await user.click(screen.getByTestId('reg-terms-accepted'));
-    await user.click(screen.getByTestId('reg-submit'));
-
-    await waitFor(() => {
-      expect(screen.getByTestId('waitlist-step')).toBeInTheDocument();
-    });
-
-    // Submit waitlist
-    await user.click(screen.getByTestId('waitlist-submit'));
+    await joinWaitlistAs(user, 'wait@example.com');
 
     await waitFor(() => {
       expect(screen.getByTestId('waitlist-success')).toBeInTheDocument();
@@ -117,25 +123,14 @@ describe('RegisterPage', () => {
 
   it('shows error on waitlist submit failure', async () => {
     const user = userEvent.setup();
-    vi.spyOn(AuthApi, 'register').mockRejectedValue({
-      response: { status: 403, data: { error: 'Early access is currently full' } },
-    });
+    refuseAsFull();
     vi.spyOn(AuthApi, 'submitWaitlist').mockRejectedValue({
       response: { status: 500, data: { error: 'Server error' } },
     });
 
     renderPage();
 
-    await user.type(screen.getByTestId('reg-username'), 'newuser');
-    await user.type(screen.getByTestId('reg-email'), 'fail@example.com');
-    await user.click(screen.getByTestId('reg-terms-accepted'));
-    await user.click(screen.getByTestId('reg-submit'));
-
-    await waitFor(() => {
-      expect(screen.getByTestId('waitlist-step')).toBeInTheDocument();
-    });
-
-    await user.click(screen.getByTestId('waitlist-submit'));
+    await joinWaitlistAs(user, 'fail@example.com');
 
     await waitFor(() => {
       expect(screen.getByTestId('waitlist-error')).toBeInTheDocument();
@@ -151,10 +146,7 @@ describe('RegisterPage', () => {
 
     renderPage();
 
-    await user.type(screen.getByTestId('reg-username'), 'taken');
-    await user.type(screen.getByTestId('reg-email'), 'new@example.com');
-    await user.click(screen.getByTestId('reg-terms-accepted'));
-    await user.click(screen.getByTestId('reg-submit'));
+    await fillAndSubmit(user, { username: 'taken' });
 
     await waitFor(() => {
       expect(screen.getByTestId('reg-error')).toBeInTheDocument();
@@ -178,10 +170,7 @@ describe('RegisterPage', () => {
       </AuthProvider>,
     );
 
-    await user.type(screen.getByTestId('reg-username'), 'newuser');
-    await user.type(screen.getByTestId('reg-email'), 'back@example.com');
-    await user.click(screen.getByTestId('reg-terms-accepted'));
-    await user.click(screen.getByTestId('reg-submit'));
+    await fillAndSubmit(user, { email: 'back@example.com' });
 
     await waitFor(() => {
       expect(screen.getByTestId('waitlist-step')).toBeInTheDocument();
@@ -194,8 +183,6 @@ describe('RegisterPage', () => {
 
 /** Waitlist invitations and the waitlist step's own CAPTCHA (audit-followups-plan.md, W). */
 describe('RegisterPage waitlist invitations', () => {
-  const full = { response: { status: 403, data: { error: 'Early access is currently full' } } };
-
   beforeEach(() => {
     vi.clearAllMocks();
     installTurnstileMock();
@@ -205,13 +192,6 @@ describe('RegisterPage waitlist invitations', () => {
     delete window.turnstile;
   });
 
-  async function fillAndSubmit(user) {
-    await user.type(screen.getByTestId('reg-username'), 'newuser');
-    await user.type(screen.getByTestId('reg-email'), 'new@example.com');
-    await user.click(screen.getByTestId('reg-terms-accepted'));
-    await user.click(screen.getByTestId('reg-submit'));
-  }
-
   it('sends the invite token from the link with the registration', async () => {
     const user = userEvent.setup();
     vi.spyOn(AuthApi, 'register').mockResolvedValue(undefined);
@@ -219,11 +199,7 @@ describe('RegisterPage waitlist invitations', () => {
 
     await fillAndSubmit(user);
 
-    await waitFor(() => {
-      expect(AuthApi.register).toHaveBeenCalledWith(
-        'newuser', 'new@example.com', 'test-turnstile-token', false, true, 'invite-raw',
-      );
-    });
+    await expectRegistered({ inviteToken: 'invite-raw' });
   });
 
   it('sends null (no invitation) when the page was not opened from an invitation', async () => {
@@ -233,16 +209,12 @@ describe('RegisterPage waitlist invitations', () => {
 
     await fillAndSubmit(user);
 
-    await waitFor(() => {
-      expect(AuthApi.register).toHaveBeenCalledWith(
-        'newuser', 'new@example.com', 'test-turnstile-token', false, true, null,
-      );
-    });
+    await expectRegistered();
   });
 
   it('an invitation that is refused still lands on the waitlist step', async () => {
     const user = userEvent.setup();
-    vi.spyOn(AuthApi, 'register').mockRejectedValue(full);
+    refuseAsFull();
     renderPage({ inviteToken: 'stale' });
 
     await fillAndSubmit(user);
@@ -252,7 +224,7 @@ describe('RegisterPage waitlist invitations', () => {
 
   it('the waitlist step promises an emailed invitation, and shows it again once submitted', async () => {
     const user = userEvent.setup();
-    vi.spyOn(AuthApi, 'register').mockRejectedValue(full);
+    refuseAsFull();
     vi.spyOn(AuthApi, 'submitWaitlist').mockResolvedValue({ message: "You're on the list" });
     renderPage();
 
@@ -267,7 +239,7 @@ describe('RegisterPage waitlist invitations', () => {
 
   it('mounts exactly one Turnstile on the waitlist step (the register one is gone) and sends its token', async () => {
     const user = userEvent.setup();
-    vi.spyOn(AuthApi, 'register').mockRejectedValue(full);
+    refuseAsFull();
     vi.spyOn(AuthApi, 'submitWaitlist').mockResolvedValue({ message: 'ok' });
     renderPage();
 
@@ -283,7 +255,7 @@ describe('RegisterPage waitlist invitations', () => {
 
   it('keeps the waitlist submit disabled until the challenge produces a token', async () => {
     const user = userEvent.setup();
-    vi.spyOn(AuthApi, 'register').mockRejectedValue(full);
+    refuseAsFull();
     let waitlistCallback;
     window.turnstile = {
       render: vi.fn((_container, opts) => {
@@ -307,7 +279,7 @@ describe('RegisterPage waitlist invitations', () => {
 
   it('says so, and keeps submit disabled, when the waitlist Turnstile cannot load (no fallback)', async () => {
     const user = userEvent.setup();
-    vi.spyOn(AuthApi, 'register').mockRejectedValue(full);
+    refuseAsFull();
     vi.spyOn(AuthApi, 'submitWaitlist').mockResolvedValue({ message: 'ok' });
     let renders = 0;
     window.turnstile = {
@@ -333,7 +305,7 @@ describe('RegisterPage waitlist invitations', () => {
 
   it('a 429 from the waitlist shows the server sentence and asks for a fresh challenge', async () => {
     const user = userEvent.setup();
-    vi.spyOn(AuthApi, 'register').mockRejectedValue(full);
+    refuseAsFull();
     vi.spyOn(AuthApi, 'submitWaitlist').mockRejectedValue({
       response: { status: 429, data: { error: 'Too many attempts. Please wait a few minutes and try again.' } },
     });
@@ -364,13 +336,6 @@ describe('RegisterPage visual foundation', () => {
     delete window.turnstile;
     localStorage.clear();
   });
-
-  const fillAndSubmit = async (user) => {
-    await user.type(screen.getByTestId('reg-username'), 'newuser');
-    await user.type(screen.getByTestId('reg-email'), 'new@example.com');
-    await user.click(screen.getByTestId('reg-terms-accepted'));
-    await user.click(screen.getByTestId('reg-submit'));
-  };
 
   const h2 = (name) => screen.getByRole('heading', { level: 2, name });
 
@@ -675,16 +640,9 @@ describe('RegisterPage registration form (R2b)', () => {
       vi.spyOn(AuthApi, 'register').mockResolvedValue(undefined);
       renderPage();
 
-      await user.type(screen.getByTestId('reg-email'), 'new@example.com');
-      await user.type(screen.getByTestId('reg-username'), 'newuser');
-      await user.click(screen.getByTestId('reg-terms-accepted'));
-      await user.click(screen.getByTestId('reg-submit'));
+      await fillAndSubmit(user);
 
-      await waitFor(() => {
-        expect(AuthApi.register).toHaveBeenCalledWith(
-          'newuser', 'new@example.com', 'test-turnstile-token', false, true, null,
-        );
-      });
+      await expectRegistered();
     });
 
     it('registers with marketingEmailOptIn true once the reader ticks it', async () => {
@@ -692,17 +650,9 @@ describe('RegisterPage registration form (R2b)', () => {
       vi.spyOn(AuthApi, 'register').mockResolvedValue(undefined);
       renderPage();
 
-      await user.type(screen.getByTestId('reg-email'), 'new@example.com');
-      await user.type(screen.getByTestId('reg-username'), 'newuser');
-      await user.click(screen.getByTestId('reg-terms-accepted'));
-      await user.click(screen.getByTestId('reg-marketing-opt-in'));
-      await user.click(screen.getByTestId('reg-submit'));
+      await fillAndSubmit(user, { alsoTick: ['reg-marketing-opt-in'] });
 
-      await waitFor(() => {
-        expect(AuthApi.register).toHaveBeenCalledWith(
-          'newuser', 'new@example.com', 'test-turnstile-token', true, true, null,
-        );
-      });
+      await expectRegistered({ marketingEmailOptIn: true });
     });
   });
 

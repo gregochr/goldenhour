@@ -18,11 +18,11 @@ set -euo pipefail
 CHANGED_FILE="${1:-}"
 POM_DIFF_FILE="${2:-}"
 
-if [ -z "$CHANGED_FILE" ] || [ ! -r "$CHANGED_FILE" ]; then
+if [[ -z "$CHANGED_FILE" ]] || [[ ! -r "$CHANGED_FILE" ]]; then
     echo "usage: $0 CHANGED_FILES [POM_DIFF]" >&2
     exit 2
 fi
-if [ -n "$POM_DIFF_FILE" ] && [ ! -r "$POM_DIFF_FILE" ]; then
+if [[ -n "$POM_DIFF_FILE" ]] && [[ ! -r "$POM_DIFF_FILE" ]]; then
     echo "$0: cannot read pom diff '$POM_DIFF_FILE'" >&2
     exit 2
 fi
@@ -89,7 +89,7 @@ classify() {
             esac
             ;;
         backend/pom.xml)
-            if [ -z "$POM_DIFF_FILE" ] || grep -Eq 'anthropic|prompt-regression|surefire' "$POM_DIFF_FILE"; then
+            if [[ -z "$POM_DIFF_FILE" ]] || grep -Eq 'anthropic|prompt-regression|surefire' "$POM_DIFF_FILE"; then
                 sky=true
                 ask=true
             fi
@@ -98,8 +98,8 @@ classify() {
     esac
 }
 
-while IFS= read -r path || [ -n "$path" ]; do
-    [ -n "$path" ] || continue
+while IFS= read -r path || [[ -n "$path" ]]; do
+    [[ -n "$path" ]] || continue
     classify "$path"
 done < "$CHANGED_FILE"
 
