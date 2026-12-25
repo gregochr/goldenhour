@@ -263,6 +263,16 @@ describe('the heat join', () => {
   });
 });
 
+/** A Lite reader's page with a shaped briefing on it and the ratings still out. */
+async function mountShapedAwaitingRatings() {
+  const scores = held();
+  net.answers.scores = scores.make;
+  net.auth = { role: 'LITE_USER', username: 'reader' };
+  net.answers.briefing = markedBriefing({ allowedLocationIds: [7] });
+  await mount();
+  return scores;
+}
+
 describe('the order the briefing and the ratings arrive in', () => {
   it('holds back the unrated and stood sets until the ratings land, after the briefing', async () => {
     const scores = held();
@@ -283,11 +293,7 @@ describe('the order the briefing and the ratings arrive in', () => {
   });
 
   it('marks a shaped body\'s ground as not yet rated until the ratings land', async () => {
-    const scores = held();
-    net.answers.scores = scores.make;
-    net.auth = { role: 'LITE_USER', username: 'reader' };
-    net.answers.briefing = markedBriefing({ allowedLocationIds: [7] });
-    await mount();
+    const scores = await mountShapedAwaitingRatings();
     expect(last().heatGroundSets.get(KEY).rated).toBeNull();
     await settle(() => scores.gates[0].resolve(rows()));
     expect(last().heatGroundSets.get(KEY).rated).toBe(true);
@@ -305,11 +311,7 @@ describe('the order the briefing and the ratings arrive in', () => {
   });
 
   it('builds the hatch and ground sets when an empty answer lands after the briefing', async () => {
-    const scores = held();
-    net.answers.scores = scores.make;
-    net.auth = { role: 'LITE_USER', username: 'reader' };
-    net.answers.briefing = markedBriefing({ allowedLocationIds: [7] });
-    await mount();
+    const scores = await mountShapedAwaitingRatings();
     expect(last().heatUnratedSets.has(KEY)).toBe(false);
     await settle(() => scores.gates[0].resolve([]));
     expect(last().heatUnratedSets.has(KEY)).toBe(true);
