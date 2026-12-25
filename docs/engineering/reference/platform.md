@@ -223,7 +223,11 @@ Status rules: `SUCCEEDED` = did its job (including "nothing to do"); `SKIPPED` =
   rating and spans at least 30 days. `GET /api/admin/sky-rating-eval/overview` serves the sessions of the newest 500 runs,
   so "All time" reaches no further back than that. The lane cards never follow the period.
 - **Models**: chips and All models rows show and hide lines. "All" is every model with a rating in any session; "In use" is
-  the served lanes' current models (the model each replaced is not known). Models in use are thicker and drawn on top.
+  the served lanes' current models plus the model each lane's latest switch replaced (`lanes[].previousModel`, from
+  `model_selection.previous_model`, V241; null = not known). A replaced model with no rating in any served session is left
+  out; one rated only before the chosen period is named as having no ratings. Only the models production runs now are
+  thicker and drawn on top. `previousModel` is display only: nothing is scored, compared or costed from it, and only one
+  step back is kept.
 - **Scale**: fitted to the values drawn, top 100, floor at most 90 (`accuracyScale`); the card says so in words.
 - **Lead-in**: a line with an earlier rating outside the period enters from the left edge at the interpolated value (no
   point there). A model with nothing inside the period draws nothing.
