@@ -15,6 +15,16 @@ name: Dependabot auto-merge
 # human push was merely skipped and Dependabot's earlier auto-merge stayed on.)
 # The job keys on the PR author, not the actor, so a human push still runs it.
 #
+# A PR is auto-merged only if every file it changes is one of the four dependency
+# manifests named in the file check below. Anything else, a GitHub Actions bump under
+# .github/ or a Dockerfile among them, is never auto-merged. A hostile action release
+# merged by itself would reach the self-hosted production runner at the next deploy.
+# The test is on the PR's changed files, not on its title, branch or update type, so
+# grouping several updates into one PR cannot get past it, and an ecosystem added to
+# dependabot.yml later is held back until someone adds its manifest here. For such a PR
+# the third-party fetch-metadata step is not run at all: Dependabot's own bump of that
+# action would otherwise execute the new, unreviewed version with this job's write token.
+#
 # Dependabot never rebases a branch that carries foreign commits. Commenting
 # `@dependabot recreate` rebuilds the branch from scratch as all-Dependabot
 # commits, which re-enables auto-merge on the next run.
@@ -61,16 +71,45 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Turn auto-merge off for a PR someone else has pushed to
-        if: steps.authors.outputs.only_dependabot != 'true'
+      - name: Check that only application dependencies changed
+        id: files
+        run: |
+          set -euo pipefail
+          # Both names of a renamed file count. A failed API call fails the job: nothing is enabled, and the
+          # turn-off step below still runs because this step then has no output.
+          files=$(gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/files" \
+            --jq '.[] | .filename, (.previous_filename // empty)')
+          # Whole names only (-x), taken literally (-F).
+          others=$(printf '%s\n' "$files" | grep -vxF \
+            -e backend/pom.xml \
+            -e backend/.mvn/wrapper/maven-wrapper.properties \
+            -e frontend/package.json \
+            -e frontend/package-lock.json || true)
+          if [ -n "$files" ] && [ -z "$others" ]; then
+            echo "dependencies_only=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "dependencies_only=false" >> "$GITHUB_OUTPUT"
+            echo "Changed besides the dependency manifests: $(printf '%s' "$others" | tr '\n' ' ')"
+          fi
+        env:
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # !cancelled(): runs after a failed check too, whose empty output reads as "not true".
+      - name: Turn auto-merge off for a PR that needs a human merge
+        if: >-
+          !cancelled()
+          && (steps.authors.outputs.only_dependabot != 'true'
+          || steps.files.outputs.dependencies_only != 'true')
         run: |
           set -euo pipefail
           enabled=$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest != null')
           if [ "$enabled" = "true" ]; then
             gh pr merge --disable-auto "$PR_URL"
-            echo "::notice::Auto-merge disabled: the PR has non-Dependabot commits and needs Codex review and a human merge."
+            echo "::notice::Auto-merge disabled: the PR has non-Dependabot commits or changes more than the dependency manifests; it needs review and a human merge."
           else
-            echo "::notice::Auto-merge is off and stays off: the PR has non-Dependabot commits."
+            echo "::notice::Auto-merge is off and stays off: the PR has non-Dependabot commits or changes more than the dependency manifests."
           fi
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
@@ -78,18 +117,23 @@ jobs:
 
       - name: Fetch Dependabot metadata
         id: metadata
-        if: steps.authors.outputs.only_dependabot == 'true'
-        uses: dependabot/fetch-metadata@v2
+        if: >-
+          steps.authors.outputs.only_dependabot == 'true'
+          && steps.files.outputs.dependencies_only == 'true'
+        uses: dependabot/fetch-metadata@21025c705c08248db411dc16f3619e6b5f9ea21a # v2.5.0
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Enable auto-merge for minor and patch updates
         if: >-
           steps.authors.outputs.only_dependabot == 'true'
+          && steps.files.outputs.dependencies_only == 'true'
           && steps.metadata.outputs.update-type != 'version-update:semver-major'
         run: |
           set -euo pipefail
-          gh pr merge --auto --squash "$PR_URL"
+          # Refused if the branch has moved since the push this run checked; that push has its own run.
+          gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
