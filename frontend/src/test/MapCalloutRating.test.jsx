@@ -739,9 +739,9 @@ describe('MapCallout — focus when the control holding it goes', () => {
     expect(screen.getByTestId('map-callout-close')).toHaveFocus();
   });
 
-  it('stays on the same control when the next place has it', async () => {
+  it('goes to the close button, not to another star, when the next place has its own stars', async () => {
     await swapFromFirstStar({ ...LOCATION, id: 8, name: 'Saltburn' });
 
-    expect(screen.getAllByTestId('outcome-rating-star')[0]).toHaveFocus();
+    expect(screen.getByTestId('map-callout-close')).toHaveFocus();
   });
 });

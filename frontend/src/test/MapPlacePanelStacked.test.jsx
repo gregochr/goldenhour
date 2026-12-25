@@ -637,6 +637,15 @@ describe('what Ask closing under the panel must not lose', () => {
     expect(scroller.scrollTop).toBe(120);
   });
 
+  it('is not told where the write-up is by another scroller in the panel', async () => {
+    const { rerender, scroller } = await scrolledStacked();
+    fireEvent.scroll(screen.getByTestId('map-callout-window-row'));
+
+    await closeAsk(rerender);
+
+    expect(scroller.scrollTop).toBe(120);
+  });
+
   it('still starts another place at its top, after a move too', async () => {
     const { rerender, scroller } = await scrolledStacked();
 
@@ -694,13 +703,13 @@ describe('focus inside the panel when the control holding it goes', () => {
     expect(screen.getByTestId('map-callout-close')).toHaveFocus();
   });
 
-  it('stays on the same control when the next place has it', async () => {
+  it('goes to the close button, not to another star, from the fourth star when the place changes', async () => {
     const { rerender } = await mount({ ...starred, location: rated(LOCATION) });
-    focusFirstStar();
+    screen.getAllByTestId('outcome-rating-star')[3].focus();
 
     await act(async () => { rerender(panel({ ...starred, location: rated(OTHER) })); });
 
-    expect(screen.getAllByTestId('outcome-rating-star')[0]).toHaveFocus();
+    expect(screen.getByTestId('map-callout-close')).toHaveFocus();
   });
 
   it('stays on the very control among several of a kind when the slot leaves the document', async () => {

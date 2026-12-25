@@ -30,10 +30,11 @@ function moveHost(host, target, scroller, kept) {
  * (map-place-panel-plan.md K5). It also makes Ask's body inert while the panel is over it (the dock's cover, read from
  * its place slot), and takes the host away with the panel.
  *
- * <p>Focus that the panel held is never dropped to the page ({@code useFocusKeptInside}).
+ * <p>Focus that the panel's own change drops is kept in the panel ({@code useFocusKeptInside}, which leaves an
+ * unfocused window, and a focus dropped with no change of the card, as they are).
  *
- * <p>Its three layout effects run in this order: the body back to its top for a new place, the hosting, then (on
- * unmount only) the host's removal.
+ * <p>Its four layout effects run in this order: the scroll listener, the body back to its top for a new place, the
+ * hosting, then (on unmount only) the host's removal.
  *
  * @param {object} input
  * @param {?object} input.map the Leaflet map

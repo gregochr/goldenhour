@@ -8,16 +8,18 @@ function tookOut(changes, node) {
 /** The element `root`'s host sits in: the map's chrome or Ask's slot for the docked panel. */
 const columnOf = (root) => root.parentNode?.parentNode;
 
-/** The control in `root` that stands where `was` did: the same node, else the one with its test id. */
+/** The control in `root` that stands where `was` did: the same node, else the one with its test id, if only one has. */
 function sameControl(root, was) {
   if (root.contains(was.node)) return was.node;
-  return was.testId ? root.querySelector(`[data-testid="${was.testId}"]`) : null;
+  const alike = was.testId ? root.querySelectorAll(`[data-testid="${was.testId}"]`) : [];
+  return alike.length === 1 ? alike[0] : null;
 }
 
 /**
  * Keeps keyboard focus in a place card when the card's own change drops it: React takes the control out (Close becoming
  * "Back to Ask", another place's write-up), or the card moves to another column. Focus goes to the same control where
- * there still is one that can take it, else to the fallback, and only ever from `<body>`: it is never taken from
+ * there still is one that can take it (the same node, or the only one with its id), else to the fallback, and only ever
+ * from `<body>`: it is never taken from
  * anything that has it. A focus dropped by anything else, or a window that has no focus, is left as it is, and a card
  * that closes leaves focus to whoever closed it.
  *
