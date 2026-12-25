@@ -66,7 +66,7 @@
 set -euo pipefail
 
 RELEASE_VERSION="${1:-}"
-[ -n "$RELEASE_VERSION" ] || { echo "ERROR: release version required, e.g. $0 v2.11.11" >&2; exit 1; }
+[[ -n "$RELEASE_VERSION" ]] || { echo "ERROR: release version required, e.g. $0 v2.11.11" >&2; exit 1; }
 
 PG_CONTAINER="${PG_CONTAINER:-goldenhour-db}"
 PG_DB="${PG_DB:-goldenhour}"
@@ -111,14 +111,14 @@ assert d["dump"] and r["backend"] and r["frontend"] and r["schema_version"]
     fi
 }
 usable_existing_manifest() {
-    [ -f "$MANIFEST_FILE" ] || return 1
+    [[ -f "$MANIFEST_FILE" ]] || return 1
     manifest_complete "$MANIFEST_FILE" || return 1
-    [ -f "$DUMP_FILE" ] || return 1
+    [[ -f "$DUMP_FILE" ]] || return 1
     gzip -t "$DUMP_FILE" 2>/dev/null || return 1
     # STALE: record-deployed-images.sh writes the ledger after every SUCCESSFUL deploy. A ledger newer than this
     # manifest means a release went live after the manifest was taken, so its "outgoing" digests are no longer
     # what the next release replaces. Keeping it would roll back to a build two releases old.
-    if [ -f "$LEDGER" ] && [ "$LEDGER" -nt "$MANIFEST_FILE" ]; then
+    if [[ -f "$LEDGER" ]] && [[ "$LEDGER" -nt "$MANIFEST_FILE" ]]; then
         log "the manifest for ${RELEASE_VERSION} is older than the deploy ledger: a newer release went live since — it is stale."
         return 1
     fi
@@ -132,7 +132,7 @@ if usable_existing_manifest; then
 fi
 # Anything else already there is preserved under a new name, never overwritten.
 for stale in "$MANIFEST_FILE" "$DUMP_FILE" "$NGINX_SAVED" "$COMPOSE_SAVED"; do
-    if [ -e "$stale" ]; then
+    if [[ -e "$stale" ]]; then
         mv "$stale" "${stale}.unusable-${stamp}"
         log "WARNING: moved an unusable earlier file aside: ${stale}.unusable-${stamp}"
     fi
@@ -158,7 +158,7 @@ set_files_of() {
     for name in "${v}.json" "goldenhour_pre-${v}.sql.gz" "${v}.nginx.conf" "${v}.docker-compose.yml"; do
         for f in "${RELEASE_DIR}/${name}" "${RELEASE_DIR}/${name}".unusable-*; do
             case "$f" in *.partial) continue ;; esac
-            if [ -f "$f" ] && [ ! -L "$f" ]; then SET_FILES+=("$f"); fi
+            if [[ -f "$f" ]] && [[ ! -L "$f" ]]; then SET_FILES+=("$f"); fi
         done
     done
 }
@@ -170,8 +170,11 @@ prune_old_rollback_points() {
     case "$keep" in
         ''|*[!0-9]*) log "WARNING: PRE_RELEASE_KEEP='${keep}' is not a whole number >= 1 — pruning nothing."; return 0 ;;
     esac
-    [ "${#keep}" -le 6 ] || keep=999999
-    if [ "$keep" -lt 1 ]; then
+    [[ "${#keep}" -le 6 ]] || keep=999999
+    # Read as DECIMAL: [[ ]] treats a number as arithmetic, where 08 is an error and 010 is 8 (and an error there
+    # once meant every older rollback point was deleted). Digits only is proved by the case above.
+    keep=$((10#$keep))
+    if [[ "$keep" -lt 1 ]]; then
         log "WARNING: PRE_RELEASE_KEEP='${keep}' is not a whole number >= 1 — pruning nothing."
         return 0
     fi
@@ -179,7 +182,7 @@ prune_old_rollback_points() {
     # Discover versions from every filename shape in the set.
     local versions=()
     for f in "${RELEASE_DIR}"/*; do
-        if [ -f "$f" ] && [ ! -L "$f" ]; then :; else continue; fi
+        if [[ -f "$f" ]] && [[ ! -L "$f" ]]; then :; else continue; fi
         name="${f##*/}"
         case "$name" in *.partial) continue ;; esac
         base="${name%.unusable-*}"
@@ -193,15 +196,15 @@ prune_old_rollback_points() {
         esac
         case "$v" in v[0-9]*) ;; *) continue ;; esac
         seen=0
-        if [ "${#versions[@]}" -gt 0 ]; then
+        if [[ "${#versions[@]}" -gt 0 ]]; then
             for i in "${versions[@]}"; do
-                if [ "$i" = "$v" ]; then seen=1; fi
+                if [[ "$i" = "$v" ]]; then seen=1; fi
             done
         fi
-        if [ "$seen" -eq 0 ]; then versions+=("$v"); fi
+        if [[ "$seen" -eq 0 ]]; then versions+=("$v"); fi
     done
     n="${#versions[@]}"
-    [ "$n" -gt 0 ] || return 0
+    [[ "$n" -gt 0 ]] || return 0
 
     # Per version: newest file (by mtime) and whether the point is usable.
     local newest_of=() usable_of=()
@@ -209,15 +212,15 @@ prune_old_rollback_points() {
         v="${versions[$i]}"
         set_files_of "$v"
         newest=""
-        if [ "${#SET_FILES[@]}" -gt 0 ]; then
+        if [[ "${#SET_FILES[@]}" -gt 0 ]]; then
             for f in "${SET_FILES[@]}"; do
-                if [ -z "$newest" ] || [ "$f" -nt "$newest" ]; then newest="$f"; fi
+                if [[ -z "$newest" ]] || [[ "$f" -nt "$newest" ]]; then newest="$f"; fi
             done
         fi
         newest_of[i]="$newest"
         usable_of[i]=0
-        if [ -f "${RELEASE_DIR}/${v}.json" ] && manifest_complete "${RELEASE_DIR}/${v}.json" \
-            && [ -f "${RELEASE_DIR}/goldenhour_pre-${v}.sql.gz" ]; then
+        if [[ -f "${RELEASE_DIR}/${v}.json" ]] && manifest_complete "${RELEASE_DIR}/${v}.json" \
+            && [[ -f "${RELEASE_DIR}/goldenhour_pre-${v}.sql.gz" ]]; then
             usable_of[i]=1
         fi
     done
@@ -225,25 +228,25 @@ prune_old_rollback_points() {
     # A usable point is KEPT when fewer than $keep usable points are strictly newer than it.
     local kept=() usable_count=0 newer
     for ((i = 0; i < n; i++)); do
-        [ "${usable_of[$i]}" -eq 1 ] || continue
+        [[ "${usable_of[$i]}" -eq 1 ]] || continue
         usable_count=$((usable_count + 1))
         newer=0
         for ((j = 0; j < n; j++)); do
-            [ "${usable_of[$j]}" -eq 1 ] || continue
-            if [ "${newest_of[$j]}" -nt "${newest_of[$i]}" ]; then newer=$((newer + 1)); fi
+            [[ "${usable_of[$j]}" -eq 1 ]] || continue
+            if [[ "${newest_of[$j]}" -nt "${newest_of[$i]}" ]]; then newer=$((newer + 1)); fi
         done
-        if [ "$newer" -lt "$keep" ]; then
+        if [[ "$newer" -lt "$keep" ]]; then
             kept+=("$i")
             # Files a kept manifest names must survive even if they sit in an otherwise old set.
             mf="${RELEASE_DIR}/${versions[$i]}.json"
             for pf in dump nginx_conf compose_file; do
                 name="$(manifest_field "$mf" "$pf")"
-                if [ -n "$name" ]; then protect="${protect}
+                if [[ -n "$name" ]]; then protect="${protect}
 ${name##*/}"; fi
             done
         fi
     done
-    if [ "$usable_count" -le "$keep" ]; then
+    if [[ "$usable_count" -le "$keep" ]]; then
         log "retention: ${usable_count} usable rollback point(s), keeping up to ${keep} — nothing to prune."
         return 0
     fi
@@ -251,15 +254,15 @@ ${name##*/}"; fi
     remaining="$usable_count"
     for ((i = 0; i < n; i++)); do
         v="${versions[$i]}"
-        [ "$v" != "$RELEASE_VERSION" ] || continue
+        [[ "$v" != "$RELEASE_VERSION" ]] || continue
         # Strictly older than EVERY kept point, i.e. older than the Nth-newest usable one.
         del=1
         for j in "${kept[@]}"; do
-            if ! [ "${newest_of[$j]}" -nt "${newest_of[$i]}" ]; then del=0; break; fi
+            if ! [[ "${newest_of[$j]}" -nt "${newest_of[$i]}" ]]; then del=0; break; fi
         done
-        [ "$del" -eq 1 ] || continue
+        [[ "$del" -eq 1 ]] || continue
         set_files_of "$v"
-        [ "${#SET_FILES[@]}" -gt 0 ] || continue
+        [[ "${#SET_FILES[@]}" -gt 0 ]] || continue
         for f in "${SET_FILES[@]}"; do
             case "
 ${protect}
@@ -275,7 +278,7 @@ ${f##*/}
                 failed=1
             fi
         done
-        if [ "${usable_of[$i]}" -eq 1 ]; then remaining=$((remaining - 1)); fi
+        if [[ "${usable_of[$i]}" -eq 1 ]]; then remaining=$((remaining - 1)); fi
     done
     log "retention: ${remaining} usable rollback point(s) remain (keep ${keep})."
     return "$failed"
@@ -297,7 +300,7 @@ command -v docker >/dev/null 2>&1 \
 # the whole value fails closed instead. (No pipe also makes the pipefail/SIGPIPE
 # shape structurally impossible here, though measurement says it never fired:
 # 6000 runs of the piped form, zero spurious failures — the output is 5 bytes.)
-[ "$(docker inspect "$PG_CONTAINER" --format='{{.State.Running}}' 2>/dev/null)" = "true" ] \
+[[ "$(docker inspect "$PG_CONTAINER" --format='{{.State.Running}}' 2>/dev/null)" = "true" ]] \
     || { echo "ERROR: ${PG_CONTAINER} is not running here — cannot back up before release." >&2; exit 1; }
 
 # --- Record what is running RIGHT NOW, before anything is pulled --------------
@@ -312,10 +315,10 @@ command -v docker >/dev/null 2>&1 \
 digest_of() {
     local container="$1" image_id digest
     image_id="$(docker inspect --format='{{.Image}}' "$container" 2>/dev/null)" || return 0
-    [ -n "$image_id" ] || return 0
+    [[ -n "$image_id" ]] || return 0
     digest="$(docker inspect --format='{{if .RepoDigests}}{{index .RepoDigests 0}}{{end}}' \
         "$image_id" 2>/dev/null || true)"
-    if [ -n "$digest" ]; then
+    if [[ -n "$digest" ]]; then
         printf '%s' "$digest"
         return 0
     fi
@@ -338,7 +341,7 @@ digest_of() {
 # ledger — a manifest pointing at the wrong build is worse than no manifest.
 ledger_digest() {
     local container="$1" running_id="$2"
-    [ -f "$LEDGER" ] || return 0
+    [[ -f "$LEDGER" ]] || return 0
     command -v python3 >/dev/null 2>&1 || return 0
     # stdout is the digest (empty when unusable); any explanation goes to stderr.
     CONTAINER="$container" RUNNING_ID="$running_id" LEDGER="$LEDGER" python3 - <<'PYEOF'
@@ -373,7 +376,7 @@ PYEOF
 PREV_BACKEND="$(digest_of "$BACKEND_CONTAINER")"
 PREV_FRONTEND="$(digest_of "$FRONTEND_CONTAINER")"
 
-if [ -z "$PREV_BACKEND" ] || [ -z "$PREV_FRONTEND" ]; then
+if [[ -z "$PREV_BACKEND" ]] || [[ -z "$PREV_FRONTEND" ]]; then
     # A locally-built image has no RepoDigest. Better to stop than to write a
     # manifest that looks complete and cannot actually be rolled back to.
     echo "ERROR: could not read image digests (backend='${PREV_BACKEND}' frontend='${PREV_FRONTEND}')." >&2
@@ -454,7 +457,7 @@ log "dump written: ${DUMP_FILE} ($(du -h "$DUMP_FILE" | cut -f1))"
 # which is the commit marker, so a manifest never names a file that is not there.
 save_config() {
     local src="$1" dest="$2"
-    if [ -f "$src" ] && cp "$src" "${dest}.partial" && mv "${dest}.partial" "$dest"; then
+    if [[ -f "$src" ]] && cp "$src" "${dest}.partial" && mv "${dest}.partial" "$dest"; then
         log "saved outgoing $(basename "$src"): ${dest}"
         return 0
     fi
