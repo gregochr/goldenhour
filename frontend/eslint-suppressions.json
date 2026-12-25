@@ -888,16 +888,6 @@
       "count": 1
     }
   },
-  "src/test/AskMapLinkage.test.jsx": {
-    "max-params": {
-      "count": 1
-    }
-  },
-  "src/test/AskPeekChain.test.jsx": {
-    "max-params": {
-      "count": 1
-    }
-  },
   "src/test/AskWarningsStates.test.jsx": {
     "max-params": {
       "count": 1
@@ -916,11 +906,6 @@
   "src/test/WindowFirstBriefingContext.test.jsx": {
     "complexity": {
       "count": 1
-    }
-  },
-  "src/test/controlsStandard.scan.js": {
-    "complexity": {
-      "count": 3
     }
   },
   "src/test/e2e/smoke/deploy-smoke-stub.js": {
