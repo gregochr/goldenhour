@@ -26,20 +26,26 @@ new_case() {
 #!/bin/bash
 echo "docker $*" >> "$CALL_LOG"
 case "$*" in
-    *ON_ERROR_STOP*)
+    "exec -i goldenhour-db psql -U goldenhour -d goldenhour -v ON_ERROR_STOP=1")
         cat > "$RESTORED_SQL"
         [[ -z "${KILL_DURING_RESTORE:-}" ]] || kill -TERM "$PPID"
+        # psql prints the marker only if the COMMIT and the SELECT after it reached it (and LOSE_MARK drops it).
+        if [[ "${RESTORE_RC:-0}" = 0 ]] && [[ -z "${LOSE_MARK:-}" ]] && grep -q "goldenhour-restore-committed" "$RESTORED_SQL"; then
+            echo " goldenhour-restore-committed"
+        fi
         exit "${RESTORE_RC:-0}" ;;
     *pg_dump*) echo "-- the current state"; exit "${PG_DUMP_RC:-0}" ;;
     *psql*)
         # After the restore, SCHEMA_AFTER is what the read returns; SCHEMA_RC makes it fail.
         if [[ -f "$RESTORED_SQL" ]]; then
+            [[ -z "${KILL_IN_SCHEMA:-}" ]] || kill -TERM "$(cat "$KILL_IN_SCHEMA")"
             [[ "${SCHEMA_RC:-0}" = 0 ]] || exit "$SCHEMA_RC"
+            [[ -z "${SCHEMA_ONCE:-}" ]] || [[ -e "$CALL_LOG.once" ]] || { touch "$CALL_LOG.once"; exit 2; }
             echo "${SCHEMA_AFTER-190}"
         else
             echo "195"
         fi ;;
-    "compose stop"*) exit "${STOP_RC:-0}" ;;
+    "compose stop"*) /bin/sleep "${STOP_DELAY:-0}"; exit "${STOP_RC:-0}" ;;
     *" up -d "*) exit "${UP_RC:-0}" ;;
     *actuator/health*) exit "${HEALTH_RC:-0}" ;;
 esac
@@ -50,7 +56,7 @@ EOT
     : > "$CASE/calls.log"
     export PATH="$CASE/bin:$ORIGINAL_PATH" CALL_LOG="$CASE/calls.log" RESTORED_SQL="$CASE/restored.sql"
     export BACKUP_DIR="$CASE/backups" COMPOSE_DIR="$CASE/compose"
-    export PG_DUMP_RC=0 RESTORE_RC=0 HEALTH_RC=0 SCHEMA_RC=0 STOP_RC=0 UP_RC=0 KILL_DURING_RESTORE=""
+    export PG_DUMP_RC=0 RESTORE_RC=0 HEALTH_RC=0 SCHEMA_RC=0 STOP_RC=0 UP_RC=0 KILL_DURING_RESTORE="" LOSE_MARK="" ACCEPT_SCHEMA="" SCHEMA_ONCE=""
     unset SCHEMA_AFTER
     R="$BACKUP_DIR/pre-release"
     PIN="$COMPOSE_DIR/docker-compose.override.yml"
@@ -123,7 +129,17 @@ run_rollback v9 v9
 assert_eq "exit 0" 0 "$RC"
 assert_contains "complete" "$OUT" "ROLLBACK COMPLETE"
 assert_eq "one safety dump" 1 "$(safety_dumps)"
-assert_eq "restored the pre-release dump" "-- the pre-release state" "$(cat "$RESTORED_SQL")"
+# The restore itself, byte for byte: one transaction that replaces the schema, the dump, then COMMIT and the marker.
+assert_eq "the restore stream" "BEGIN;
+DROP SCHEMA public CASCADE;
+CREATE SCHEMA public AUTHORIZATION pg_database_owner;
+GRANT USAGE ON SCHEMA public TO PUBLIC;
+COMMENT ON SCHEMA public IS 'standard public schema';
+-- the pre-release state
+COMMIT;
+SELECT 'goldenhour-restore-committed';" "$(cat "$RESTORED_SQL")"
+assert_not_contains "never --single-transaction" "$(cat "$CALL_LOG")" "single-transaction"
+assert_file_missing "no marker after success" "$R/.rollback-in-progress"
 assert_contains "stopped the app" "$(cat "$CALL_LOG")" "docker compose stop goldenhour-backend goldenhour-frontend"
 assert_contains "started pinned" "$(cat "$CALL_LOG")" \
     "docker compose -f docker-compose.yml -f $PIN up -d --no-deps goldenhour-backend goldenhour-frontend"
@@ -289,5 +305,178 @@ run_rollback v9x 'v9*'
 assert_eq "exit 0" 0 "$RC"
 assert_contains "aborted" "$OUT" "Aborted. Nothing changed."
 assert_not_contains "nothing stopped" "$(cat "$CALL_LOG")" "compose"
+
+marker() { printf '%s' "$R/.rollback-in-progress"; }
+report_file() { cat "$R/rollback-report-v9.txt" 2>/dev/null; }
+
+echo "-- a gunzip that dies part way: COMMIT is never sent, the database is unchanged"
+new_case
+seed_manifest
+cat > "$CASE/bin/gunzip" <<'EOT'
+#!/bin/bash
+echo "-- half of the dump"
+exit 137
+EOT
+chmod +x "$CASE/bin/gunzip"
+run_rollback v9 v9
+assert_eq "exit 1" 1 "$RC"
+assert_not_contains "no COMMIT sent" "$(cat "$RESTORED_SQL")" "COMMIT;"
+assert_contains "proven unchanged" "$OUT" "Database: unchanged."
+assert_contains "a first run may advise start" "$OUT" "docker compose start"
+assert_file_missing "marker removed" "$(marker)"
+assert_file_missing "no pin" "$PIN"
+
+for how in 1 2 137; do
+    echo "-- psql ends $how: unknown, never 'unchanged'"
+    new_case
+    seed_manifest
+    export RESTORE_RC=$how
+    run_rollback v9 v9
+    assert_eq "exit 1" 1 "$RC"
+    assert_contains "unknown" "$OUT" "Database: UNKNOWN"
+    assert_not_contains "not claimed unchanged" "$OUT" "unchanged."
+    never_start_advice "psql $how"
+    assert_file_exists "marker stays" "$(marker)"
+done
+
+echo "-- psql ends 0 but never confirms the COMMIT: unknown, nothing pinned or started"
+new_case
+seed_manifest
+export LOSE_MARK=1
+run_rollback v9 v9
+assert_eq "exit 1" 1 "$RC"
+assert_contains "unknown" "$OUT" "Database: UNKNOWN"
+assert_file_missing "no pin" "$PIN"
+assert_not_contains "nothing started" "$(cat "$CALL_LOG")" " up -d"
+
+echo "-- a second run after a restore never advises 'start', whatever fails"
+for second in STOP_RC=1 RESTORE_RC=3; do
+    for trace in marker pin; do
+        new_case
+        seed_manifest
+        export SCHEMA_RC=2
+        run_rollback v9 v9
+        export SCHEMA_RC=0
+        if [[ "$trace" = marker ]]; then rm -f "$PIN"; else rm -f "$(marker)"; fi
+        rm -f "$RESTORED_SQL"
+        export "${second?}"
+        run_rollback v9 v9
+        assert_eq "$second, $trace: exit 1" 1 "$RC"
+        never_start_advice "$second, $trace"
+        assert_contains "$second, $trace: run again" "$OUT" "$SCRIPTS/rollback.sh v9"
+    done
+done
+
+echo "-- the undo keeps naming the state before the FIRST run"
+new_case
+seed_manifest
+export SCHEMA_RC=2
+run_rollback v9 v9
+first="$(sed -n 2p "$(marker)")"
+export SCHEMA_RC=0
+rm -f "$RESTORED_SQL"
+run_rollback v9 v9
+assert_eq "exit 0" 0 "$RC"
+assert_eq "two safety dumps" 2 "$(safety_dumps)"
+assert_contains "banner names the first" "$OUT" "back to the database saved in $first"
+assert_file_has "undo file restores the first" "$R/undo-rollback-v9.sh" "$first"
+assert_file_missing "marker removed" "$(marker)"
+# And after a success, with only the pin left to remember it.
+rm -f "$RESTORED_SQL"
+run_rollback v9 v9
+assert_contains "third run still names the first" "$OUT" "back to the database saved in $first"
+
+echo "-- the undo file: stop, the same restore, unpin, start"
+: > "$CALL_LOG"
+rm -f "$RESTORED_SQL"
+UNDO_OUT="$(bash "$R/undo-rollback-v9.sh" 2>&1)"
+assert_eq "exit 0" 0 "$?"
+assert_contains "stops the app" "$(cat "$CALL_LOG")" "docker compose stop goldenhour-backend goldenhour-frontend"
+assert_contains "replaces the schema" "$(cat "$RESTORED_SQL")" "DROP SCHEMA public CASCADE;"
+assert_contains "restores the saved state" "$(cat "$RESTORED_SQL")" "-- the current state"
+assert_contains "commits" "$(cat "$RESTORED_SQL")" "COMMIT;"
+assert_contains "starts" "$(cat "$CALL_LOG")" "docker compose up -d --no-deps"
+assert_file_missing "pin removed" "$PIN"
+echo "-- a failed undo keeps the pin and starts nothing"
+new_case
+seed_manifest
+run_rollback v9 v9
+: > "$CALL_LOG"
+export RESTORE_RC=3
+UNDO_OUT="$(bash "$R/undo-rollback-v9.sh" 2>&1)"
+assert_eq "exit 1" 1 "$?"
+assert_contains "says so" "$UNDO_OUT" "UNDO FAILED"
+assert_file_exists "pin kept" "$PIN"
+assert_not_contains "nothing started" "$(cat "$CALL_LOG")" " up -d"
+
+echo "-- killed during the schema read: the pin is on disk and is said to be"
+new_case
+seed_manifest
+export KILL_IN_SCHEMA="$CASE/pid"
+OUT="$(printf 'v9\n' | bash -c 'echo $$ > "$1"; exec bash "$2" v9' _ "$CASE/pid" "$SCRIPTS/rollback.sh" 2>&1)"
+unset KILL_IN_SCHEMA
+assert_file_exists "pinned" "$PIN"
+assert_contains "says pinned" "$OUT" "Production is pinned"
+assert_not_contains "not 'NOT pinned'" "$OUT" "NOT pinned"
+
+echo "-- one failed schema read is retried"
+new_case
+seed_manifest
+export SCHEMA_ONCE=1
+run_rollback v9 v9
+assert_eq "exit 0" 0 "$RC"
+assert_contains "started" "$(cat "$CALL_LOG")" " up -d"
+
+echo "-- a mismatch can be accepted, only by naming the version found"
+new_case
+seed_manifest
+export SCHEMA_AFTER=195
+run_rollback v9 v9
+assert_contains "offers the way" "$OUT" "ACCEPT_SCHEMA=195 $SCRIPTS/rollback.sh v9"
+for accept in 1 yes 190; do
+    rm -f "$RESTORED_SQL"
+    export ACCEPT_SCHEMA=$accept
+    run_rollback v9 v9
+    assert_eq "ACCEPT_SCHEMA=$accept: refused" 1 "$RC"
+done
+rm -f "$RESTORED_SQL"
+export ACCEPT_SCHEMA=195
+run_rollback v9 v9
+assert_eq "accepted: exit 0" 0 "$RC"
+assert_contains "started" "$(cat "$CALL_LOG")" " up -d"
+new_case
+seed_manifest
+export SCHEMA_RC=2 ACCEPT_SCHEMA=190
+run_rollback v9 v9
+assert_eq "an unreadable schema cannot be accepted" 1 "$RC"
+
+echo "-- a failed safety dump says so and leaves no file that looks like a dump"
+new_case
+seed_manifest
+export PG_DUMP_RC=1
+run_rollback v9 v9
+assert_contains "says so" "$OUT" "safety dump of the current state failed"
+assert_eq "no file left" 0 "$(safety_dumps)"
+
+echo "-- the reports are also written beside the dumps"
+new_case
+seed_manifest
+export SCHEMA_RC=2
+run_rollback v9 v9
+assert_contains "refusal in the file" "$(report_file)" "STOPPED BEFORE STARTING"
+export SCHEMA_RC=0
+rm -f "$RESTORED_SQL"
+run_rollback v9 v9
+assert_contains "success in the file too" "$(report_file)" "ROLLBACK COMPLETE"
+# The terminal is gone (stdout and stderr closed pipes): the report file still gets the story.
+new_case
+seed_manifest
+export UP_RC=1
+export STOP_DELAY=1
+printf 'v9\n' | bash "$SCRIPTS/rollback.sh" v9 2>&1 | sed '/Stopping application/q' >/dev/null
+unset STOP_DELAY
+sleep_for=0
+while [[ "$sleep_for" -lt 100 ]] && ! report_file | grep -q "Next:"; do /bin/sleep 0.1; sleep_for=$((sleep_for + 1)); done
+assert_contains "report written with no terminal" "$(report_file)" "Production is pinned"
 
 finish_tests

@@ -113,15 +113,30 @@ assert d["dump"] and r["backend"] and r["frontend"] and r["schema_version"]
                and (.rollback_to.schema_version | length > 0)' "$1" >/dev/null 2>&1
     fi
 }
+# Reads one top-level string field of a manifest (empty when absent or unreadable).
+manifest_field() {
+    if command -v python3 >/dev/null 2>&1; then
+        python3 -c '
+import json, sys
+print(json.load(open(sys.argv[1])).get(sys.argv[2]) or "")
+' "$1" "$2" 2>/dev/null || true
+    else
+        jq -r --arg k "$2" '.[$k] // empty' "$1" 2>/dev/null || true
+    fi
+}
+
 usable_existing_manifest() {
     [[ -f "$MANIFEST_FILE" ]] || return 1
     manifest_complete "$MANIFEST_FILE" || return 1
     [[ -f "$DUMP_FILE" ]] || return 1
     gzip -t "$DUMP_FILE" 2>/dev/null || return 1
-    # STALE: record-deployed-images.sh writes the ledger after every SUCCESSFUL deploy. A ledger newer than this
-    # manifest means a release went live after the manifest was taken, so its "outgoing" digests are no longer
-    # what the next release replaces. Keeping it would roll back to a build two releases old.
-    if [[ -f "$LEDGER" ]] && [[ "$LEDGER" -nt "$MANIFEST_FILE" ]]; then
+    # STALE: record-deployed-images.sh writes the ledger after every SUCCESSFUL deploy, with the release it
+    # deployed. A ledger newer than this manifest that names ANOTHER release means one went live after the manifest
+    # was taken, so its "outgoing" digests are no longer what the next release replaces. Keeping it would roll back
+    # to a build two releases old. The SAME release is this one deployed successfully and now re-run: keep it. A
+    # ledger naming no release (written before this) counts as another.
+    if [[ -f "$LEDGER" ]] && [[ "$LEDGER" -nt "$MANIFEST_FILE" ]] \
+        && [[ "$(manifest_field "$LEDGER" release)" != "$RELEASE_VERSION" ]]; then
         log "the manifest for ${RELEASE_VERSION} is older than the deploy ledger: a newer release went live since — it is stale."
         return 1
     fi
@@ -142,18 +157,6 @@ for stale in "$MANIFEST_FILE" "$DUMP_FILE" "$NGINX_SAVED" "$COMPOSE_SAVED"; do
 done
 
 # --- Retention ----------------------------------------------------------------
-# Reads one top-level string field of a manifest (empty when absent or unreadable).
-manifest_field() {
-    if command -v python3 >/dev/null 2>&1; then
-        python3 -c '
-import json, sys
-print(json.load(open(sys.argv[1])).get(sys.argv[2]) or "")
-' "$1" "$2" 2>/dev/null || true
-    else
-        jq -r --arg k "$2" '.[$k] // empty' "$1" 2>/dev/null || true
-    fi
-}
-
 # Fills SET_FILES with every existing file of version $1's set (see RETENTION in the header).
 set_files_of() {
     local v="$1" name f
@@ -229,6 +232,9 @@ prune_old_rollback_points() {
                 && ! gzip -t "${RELEASE_DIR}/goldenhour_pre-${v}.sql.gz" 2>/dev/null; then
                 usable_of[i]=2
                 log "WARNING: the dump of ${v} fails its integrity check: not counted, not deleted. Look at it."
+                # Shown on the deploy run's summary: the log of a green deploy is not read.
+                [[ -z "${GITHUB_ACTIONS:-}" ]] \
+                    || echo "::warning::The pre-release dump of ${v} on the host fails gzip -t and was kept. Look at it."
             fi
         fi
     done

@@ -529,4 +529,34 @@ touch -t 202512010000 "$R/v0.json"
 PRE_RELEASE_KEEP=2 run_backup v8
 assert_eq "incomplete old set gone" 0 "$(set_count v0)"
 
+echo "-- a re-run of a release that DEPLOYED SUCCESSFULLY keeps its point; a later release makes it stale"
+# rerun LEDGER_JSON: a point for v9, then the ledger written after it, then the v9 tag deployed again.
+rerun() {
+    new_case
+    run_backup v9
+    touch -t 202601010000 "$R/v9.json" "$R/goldenhour_pre-v9.sql.gz"
+    echo "$1" > "$DEPLOYED_IMAGES_LEDGER"
+    export IMAGE_FLAVOUR=newer
+    run_backup v9
+}
+rerun '{"release": "v9", "containers": {}}'
+assert_contains "same release: kept" "$OUT" "keeping the first"
+assert_contains "the outgoing build is still the old one" "$(cat "$R/v9.json")" "goldenhour-old@sha256"
+rerun '{"release": "v10", "containers": {}}'
+assert_contains "another release: stale" "$OUT" "stale"
+rerun '{"containers": {}}'
+assert_contains "a ledger naming no release: stale, as before" "$OUT" "stale"
+
+echo "-- a corrupt dump is also a GitHub warning on the deploy run"
+new_case
+seed_point v1 202601010000
+echo "not gzip" > "$R/goldenhour_pre-v1.sql.gz"
+GITHUB_ACTIONS=true run_backup v8
+assert_contains "annotation" "$OUT" "::warning::The pre-release dump of v1"
+new_case
+seed_point v1 202601010000
+echo "not gzip" > "$R/goldenhour_pre-v1.sql.gz"
+GITHUB_ACTIONS="" run_backup v8
+assert_not_contains "no annotation outside Actions" "$OUT" "::warning::"
+
 finish_tests

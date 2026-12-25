@@ -142,4 +142,13 @@ assert_eq "exit 0" 0 "$RC"
 assert_contains "warns" "$OUT" "ledger write failed"
 assert_eq "ledger unchanged" '{"old":true}' "$(cat "$L")"
 
+echo "-- both readable with an earlier ledger: the fresh entries win"
+new_case
+seed_ledger
+RELEASE_VERSION=v9 run_record
+assert_eq "fresh backend" '"sha256:id-goldenhour-backend"' "$(jq -c '.containers["goldenhour-backend"].imageId' "$L")"
+assert_eq "records the release" v9 "$(jq -r .release "$L")"
+RELEASE_VERSION="" run_record
+assert_eq "no release, no key" null "$(jq -r .release "$L")"
+
 finish_tests

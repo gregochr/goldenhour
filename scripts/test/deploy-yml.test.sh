@@ -91,4 +91,8 @@ assert_eq "every command in the check function captures its rc with || rc=\$?" "
 assert_contains "the caller captures the rc" "$SCRIPT" 'post_up_checks || check_rc=$?'
 assert_contains "the rollback's 1 or 2 is passed through" "$SCRIPT" 'exit "$rollback_rc"'
 
+echo "-- the ledger is told which release was deployed (pre-release-backup.sh keeps a re-run's point by it)"
+assert_file_has "release version passed to the ledger" "$(cd "$(dirname "$0")/../.." && pwd)/.github/workflows/deploy.yml" \
+    'RELEASE_VERSION="${RELEASE_VERSION}" bash "${RELEASE_SCRIPTS}/record-deployed-images.sh"'
+
 finish_tests

@@ -40,6 +40,8 @@
 # build is worse than no manifest.
 #
 # Usage: ./record-deployed-images.sh
+#   RELEASE_VERSION  the release just deployed (the deploy job exports it); recorded so that pre-release-backup.sh
+#                    can tell a re-run of that release from a later one going live.
 # ============================================================================
 
 set -euo pipefail
@@ -90,7 +92,8 @@ fi
 # A container that could not be recorded keeps its earlier entry, if there is one. pre-release-backup.sh uses an
 # entry only while the running image ID still equals the recorded one, so an old entry cannot pin the wrong build,
 # and it is the fallback for exactly the image that has stopped reporting a digest.
-printf '%s\n' "$RECORDS" | LEDGER="$LEDGER" NAMES="${BACKEND_CONTAINER} ${FRONTEND_CONTAINER}" python3 -c '
+printf '%s\n' "$RECORDS" | LEDGER="$LEDGER" NAMES="${BACKEND_CONTAINER} ${FRONTEND_CONTAINER}" \
+    RELEASE="${RELEASE_VERSION:-}" python3 -c '
 import json, sys, os, datetime
 ledger = os.environ["LEDGER"]
 entries = {}
@@ -113,6 +116,8 @@ payload = {
         .strftime("%Y-%m-%dT%H:%M:%SZ"),
     "containers": entries,
 }
+if os.environ["RELEASE"]:
+    payload["release"] = os.environ["RELEASE"]
 tmp = ledger + ".partial"
 with open(tmp, "w") as fh:
     json.dump(payload, fh, indent=2)
