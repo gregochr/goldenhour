@@ -44,7 +44,7 @@ class TideFactDeriverStatsTest {
         when(tideService.deriveDualWindowTideData(7L, EVENT, 15L, 75L))
                 .thenReturn(Optional.of(new TideService.DualWindowTideData(tide, tide)));
         when(tideService.getTideStats(7L)).thenReturn(stats);
-        return new TideFactDeriver(tideService, lunar, solar)
+        return new TideFactDeriver(tideService, lunar, solar, mock(TideLevelIndex.class))
                 .derive(7L, EVENT, Set.of(TideType.HIGH), 55.0, -1.6, TargetType.SUNSET).orElseThrow();
     }
 
