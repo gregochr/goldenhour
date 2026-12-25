@@ -409,7 +409,9 @@ class EvaluationDeltaLogTest {
         void firstFailureStopsThePass() throws Exception {
             injectCacheEntry(KEY, Instant.now(), result("Bamburgh", 3), result("Craster", 2));
             unsettled();
-            when(deltaLogRepository.save(org.mockito.ArgumentMatchers.isA(EvaluationDeltaLogEntity.class)))
+            when(deltaLogRepository.save(org.mockito.ArgumentMatchers.argThat((EvaluationDeltaLogEntity d) ->
+                    d != null && KEY.equals(d.getCacheKey())
+                            && List.of("Bamburgh", "Craster").contains(d.getLocationName()))))
                     .thenThrow(new IllegalStateException("down"));
 
             service.writeFromBatch(KEY, List.of(result("Bamburgh", 4), result("Craster", 4)));

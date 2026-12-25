@@ -671,7 +671,8 @@ class RegionServiceTest {
         assertThatThrownBy(() -> regionService.setBase(1L, new SetRegionBaseRequest(name, lat, lon)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("A region base needs a town name, a latitude and a longitude — or none of them");
-        verify(regionRepository, never()).save(org.mockito.ArgumentMatchers.isA(RegionEntity.class));
+        verify(regionRepository).findById(1L);
+        org.mockito.Mockito.verifyNoMoreInteractions(regionRepository);
         verifyNoInteractions(regionDriveTimeWriter);
     }
 
