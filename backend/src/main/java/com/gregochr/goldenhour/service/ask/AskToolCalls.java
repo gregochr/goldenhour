@@ -1,6 +1,5 @@
 package com.gregochr.goldenhour.service.ask;
 
-import com.anthropic.core.JsonValue;
 import com.anthropic.models.messages.ToolUseBlock;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.gregochr.goldenhour.service.ask.AskAnswerParser.Parsed;
@@ -23,12 +22,12 @@ final class AskToolCalls {
     }
 
     /** Runs one non-terminal tool call; an unknown tool or unreadable arguments is an error result. */
-    static AskToolResult<?> dispatch(ToolUseBlock block, AskTools tools, List<AskTools.ToolCall> trace) {
+    static AskToolResult<?> dispatch(ToolUseBlock block, JsonNode input, AskTools tools,
+            List<AskTools.ToolCall> trace) {
         String name = block.name();
         int before = tools.trace().size();
         AskToolResult<?> result;
         try {
-            JsonNode input = toNode(block._input());
             result = switch (name) {
                 case AskToolSchemas.LIST_WINDOWS -> tools.listWindows();
                 case AskToolSchemas.RANK_SPOTS -> tools.rankSpots(AskToolArguments.rankSpots(input));
@@ -59,25 +58,13 @@ final class AskToolCalls {
     }
 
     /** Reads, parses and validates the model's {@code submit_answer}; ends the conversation. */
-    static AskRun submit(ToolUseBlock block, AskConversation conversation, int turns,
+    static AskRun submit(JsonNode input, AskConversation conversation, int turns,
             List<AskTools.ToolCall> trace) {
-        Parsed parsed = AskAnswerParser.parse(toNode(block._input()));
+        Parsed parsed = AskAnswerParser.parse(input);
         if (!parsed.ok()) {
             return conversation.rejectSubmission(parsed.error(), turns, trace);
         }
         return conversation.submit(parsed.raw(), turns, trace);
-    }
-
-    /** A tool input as a JSON tree; null when it cannot be read as JSON, which no tool accepts. */
-    private static JsonNode toNode(JsonValue input) {
-        if (input == null) {
-            return null;
-        }
-        try {
-            return input.convert(JsonNode.class);
-        } catch (RuntimeException e) {
-            return null;
-        }
     }
 
     /** A model-supplied name, bounded so it cannot flood a log line or an error result. */

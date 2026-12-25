@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.service.ask;
 
+import com.anthropic.core.JsonValue;
 import com.anthropic.core.RequestOptions;
 import com.anthropic.models.messages.CacheControlEphemeral;
 import com.anthropic.models.messages.ContentBlock;
@@ -13,6 +14,7 @@ import com.anthropic.models.messages.ToolChoiceAny;
 import com.anthropic.models.messages.ToolChoiceTool;
 import com.anthropic.models.messages.ToolResultBlockParam;
 import com.anthropic.models.messages.ToolUseBlock;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.RunType;
@@ -388,9 +390,10 @@ public class ClaudeAskEngine implements AskEngine {
         List<ContentBlockParam> results = new ArrayList<>();
         for (ToolUseBlock block : toolUses) {
             if (AskToolSchemas.SUBMIT_ANSWER.equals(block.name())) {
-                return AskToolCalls.submit(block, loop.conversation, loop.turns, loop.trace);
+                return AskToolCalls.submit(toNode(block._input()), loop.conversation, loop.turns, loop.trace);
             }
-            AskToolResult<?> result = AskToolCalls.dispatch(block, loop.conversation.tools(), loop.trace);
+            AskToolResult<?> result = AskToolCalls.dispatch(block, toNode(block._input()),
+                    loop.conversation.tools(), loop.trace);
             results.add(ContentBlockParam.ofToolResult(ToolResultBlockParam.builder()
                     .toolUseId(block.id()).content(result.content()).isError(result.error())
                     .build()));
@@ -532,6 +535,20 @@ public class ClaudeAskEngine implements AskEngine {
                     + ")";
         }
         return null;
+    }
+
+    // -- tools ------------------------------------------------------------------------------
+
+    /** A tool input as a JSON tree; null when it cannot be read as JSON, which no tool accepts. */
+    private static JsonNode toNode(JsonValue input) {
+        if (input == null) {
+            return null;
+        }
+        try {
+            return input.convert(JsonNode.class);
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     // -- scope and cost ---------------------------------------------------------------------
