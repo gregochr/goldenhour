@@ -31,6 +31,8 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, act, waitFor, fireEvent, within } from '@testing-library/react';
 import { getAuroraForecastAvailableDates, getAuroraForecastResults } from '../api/auroraApi.js';
+import { useMapDateDomain } from '../hooks/useMapDateDomain.js';
+import { buildMapPane } from '../components/app/appPanes.jsx';
 
 // ── Leaflet / react-leaflet stubs ────────────────────────────────────────────
 
@@ -131,9 +133,9 @@ const SMALL_HOURS = '2026-08-14T01:00:00Z';
 const THE_NIGHT = '2026-08-13';
 const THE_CALENDAR_DAY = '2026-08-14';
 
-const ACTIVE_STATUS = { level: 'MODERATE', kpIndex: 5.0, currentNightDate: THE_NIGHT };
+const ACTIVE_STATUS = { level: 'MODERATE', active: true, kpIndex: 5.0, currentNightDate: THE_NIGHT };
 /** What a backend deployed before this field returns — and what a LITE user's null degrades to. */
-const STATUS_WITHOUT_NIGHT = { level: 'MODERATE', kpIndex: 5.0 };
+const STATUS_WITHOUT_NIGHT = { level: 'MODERATE', active: true, kpIndex: 5.0 };
 
 function makeLocations(dates = [THE_NIGHT, THE_CALENDAR_DAY]) {
   const forecasts = new Map(
@@ -345,6 +347,22 @@ describe('MapView aurora night date selection', () => {
     expect(onSelectDate).not.toHaveBeenCalled();
   });
 
+  it('leaves for the window the map would open on when the alert ends, taking the parent’s date with it', async () => {
+    const onSelectDate = vi.fn();
+    availableDatesRef.current = ['2026-08-01'];
+    const rendered = await renderMap({
+      date: THE_NIGHT, onSelectDate, forecastDates: [THE_NIGHT, THE_CALENDAR_DAY],
+    });
+    await enterAuroraMode(rendered);
+    expect(onSelectDate).not.toHaveBeenCalled();
+
+    auroraStatusRef.current = { ...ACTIVE_STATUS, level: 'QUIET', active: false };
+    // The stub status is no context, so a changed prop is what gets the memoised map to read it.
+    await rendered.withProps({ autoEventType: 'AURORA', resizeNonce: 1 });
+
+    expect(onSelectDate.mock.calls).toEqual([[THE_CALENDAR_DAY]]);
+  });
+
   it('renders without a date handler, asking for nothing', async () => {
     // The map overlay deliberately passes none: it reads its own date, so a request could not
     // reach it and would only move the Plan tab behind it.
@@ -496,6 +514,22 @@ describe('MapView aurora night — the KEPT-LOCAL branch via the real window con
       locations: makeLocations([EXTERNAL_DATE]),
     });
     await waitFor(() => expect(getAuroraForecastResults).toHaveBeenCalledWith(EXTERNAL_DATE));
+  });
+
+  it('keeps a kept-local night when the date moves with no new choice, and drops it at the next choice', async () => {
+    const rendered = await renderMap({
+      date: START_DATE, forecastDates: [START_DATE], onSelectDate: vi.fn(), dateChoice: 1,
+    });
+    await act(async () => { fireEvent.click(screen.getByTestId('wf-win-pill')); });
+    const row = screen.getAllByTestId('wf-win-row')
+      .find((r) => r.getAttribute('data-ev-id') === `aur:${KEPT_LOCAL_NIGHT}:AURORA`);
+    await act(async () => { fireEvent.click(row); });
+
+    await rendered.withProps({ date: '2026-08-15', dateChoice: 1 });
+    expect(screen.getByRole('button', { name: /Mon 17 night/ })).toBeInTheDocument();
+
+    await rendered.withProps({ date: '2026-08-16', dateChoice: 2 });
+    expect(screen.queryByRole('button', { name: /Mon 17 night/ })).not.toBeInTheDocument();
   });
 
   it('does not let the auto-jump stomp a kept-local selection, even when the auto-jump\'s own conditions all hold (PR #731 review)', async () => {
@@ -833,5 +867,65 @@ describe('MapView aurora auto-jump — the list of stored nights answering late'
     await renderMap({ autoEventType: 'AURORA', onSelectDate });
     await act(async () => { answer([THE_NIGHT]); });
     expect(onSelectDate).toHaveBeenCalledWith(THE_NIGHT, { isNight: true });
+  });
+});
+
+describe('the count of date choices, from App’s date domain through the map pane to the map', () => {
+  const day = (n) => `2026-08-${14 + n}`;
+  const FAR = day(6);
+  const ROSTER = [{
+    ...makeLocations([0, 1, 2, 3, 4, 5].map(day))[0], enabled: true,
+  }];
+  const domainRef = { current: null };
+  function App() {
+    const dateDomain = useMapDateDomain({ locations: ROSTER, rewind: null, role: 'ADMIN', streamsReady: false });
+    domainRef.current = dateDomain;
+    return buildMapPane({
+      dateDomain, handoffs: {}, forecasts: {}, reader: {}, briefingScores: new Map(), seasonalFeatures: [],
+      onOpenSettings: () => {},
+    });
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    mockUseAuth.mockReturnValue({ role: 'ADMIN' });
+    auroraStatusRef.current = null;
+    availableDatesRef.current = [FAR];
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${day(0)}T12:00:00Z`));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    localStorage.clear();
+  });
+
+  const pick = async (id) => {
+    await act(async () => { fireEvent.click(screen.getByTestId('wf-win-pill')); });
+    const row = screen.getAllByTestId('wf-win-row').find((r) => r.getAttribute('data-ev-id').includes(id));
+    await act(async () => { fireEvent.click(row); });
+  };
+  const keptShown = () => screen.queryByRole('button', { name: /Thu 20 night/ });
+
+  it('keeps a kept night through the clock moving the date, and drops it at each later choice', async () => {
+    let view;
+    await act(async () => { view = render(<App />); });
+    await screen.findByTestId('wf-win-pill');
+    // A pick the map forwards to App, so its echo comes back first.
+    await pick(`${day(1)}:SUNRISE`);
+    expect(domainRef.current.effectiveDate).toBe(day(1));
+    await pick(FAR);
+    expect(keptShown()).toBeInTheDocument();
+
+    vi.setSystemTime(new Date(`${day(2)}T00:05:00Z`));
+    await act(async () => { view.rerender(<App />); });
+    expect(domainRef.current.effectiveDate).not.toBe(day(1));
+    expect(keptShown()).toBeInTheDocument();
+
+    for (const chosen of [day(3), day(4)]) {
+      await act(async () => { domainRef.current.selectDate(chosen); });
+      expect(keptShown()).not.toBeInTheDocument();
+      await pick(FAR);
+      expect(keptShown()).toBeInTheDocument();
+    }
   });
 });
