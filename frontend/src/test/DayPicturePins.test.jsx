@@ -8,7 +8,7 @@ import usePanelReturnFocus from '../hooks/usePanelReturnFocus.js';
 import { buildRows } from '../utils/schedulerDay.js';
 import { buildLinks, buildRepeatingRows } from '../utils/schedulerDayOverlays.js';
 import { NIGHTLY, catalogue, pollingJob, solarJob, tideJob } from './schedulerFixtures.js';
-import { dayData, dayFire, dayJob, dayRepeatingJob } from './schedulerDayFixtures.js';
+import { briefFire as fire, dayData, dayFire, dayJob, dayRepeatingJob } from './schedulerDayFixtures.js';
 
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: vi.fn() }));
 
@@ -29,9 +29,6 @@ const SLEEPING = tideJob({
 const POLLING = pollingJob({ catalogue: catalogue({ alias: 'The weather watcher' }) });
 const JOBS = [SOLAR, TIDE, SLEEPING, POLLING];
 
-const fire = (at, overrides = {}) => dayFire({
-  at, startedAt: at, completedAt: new Date(Date.parse(at) + 55_000).toISOString().replace('.000Z', 'Z'), ...overrides,
-});
 const toRun = (at) => fire(at, { status: 'SCHEDULED', startedAt: null, completedAt: null });
 
 const WINDOW = {
