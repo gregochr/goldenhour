@@ -500,4 +500,24 @@ class SupersedingDispositionServiceTest {
 
         assertThat(superseded).containsExactly("X");
     }
+
+    @Test
+    @DisplayName("bulk: the newest row per location decides, whichever row comes last")
+    void bulk_newestRowDecides_inEitherOrder() {
+        when(pipelineRunRepository.findTriggerTimesAfter(NIGHTLY))
+                .thenReturn(List.of(INTRADAY, NEXT_NIGHTLY));
+        Object[] older = {"X", INTRADAY};
+        Object[] newer = {"X", NEXT_NIGHTLY};
+        List<Object[]> olderFirst = List.of(older, newer);
+        List<Object[]> newerFirst = List.of(newer, older);
+        when(forecastRunDispositionRepository.findSupersedingDispositions(
+                eq(DATE), eq("SUNSET"), eq(List.of("X", "Y")), eq(INTRADAY)))
+                .thenReturn(olderFirst, newerFirst);
+        List<SupersedingDispositionService.LocatedSubmission> submissions = List.of(
+                new SupersedingDispositionService.LocatedSubmission("Y", NIGHTLY),
+                new SupersedingDispositionService.LocatedSubmission("X", INTRADAY));
+
+        assertThat(service().supersededLocations(submissions, DATE, SUNSET)).containsExactly("X");
+        assertThat(service().supersededLocations(submissions, DATE, SUNSET)).containsExactly("X");
+    }
 }

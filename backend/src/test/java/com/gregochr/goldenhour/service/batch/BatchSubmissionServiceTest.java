@@ -1,6 +1,5 @@
 package com.gregochr.goldenhour.service.batch;
 
-import static org.mockito.Mockito.doThrow;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -36,9 +35,11 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -475,14 +476,18 @@ class BatchSubmissionServiceTest {
     @DisplayName("submit: when the tracking row fails to save, no job run is started for the batch")
     void submit_trackingRowFails_startsNoJobRun() {
         stubBatchCreate("msgbatch_orphan_norun");
-        when(batchRepository.save(any())).thenThrow(new RuntimeException("connection reset"));
+        when(batchRepository.save(argThat(rowFor("msgbatch_orphan_norun"))))
+                .thenThrow(new RuntimeException("connection reset"));
 
         assertThatThrownBy(() -> service.submit(List.of(aRequest()), BatchType.FORECAST,
                 BatchTriggerSource.SCHEDULED, "Test orphan"))
                 .isInstanceOf(OrphanedBatchException.class);
 
-        verify(jobRunService, never()).startBatchRun(anyInt(), anyString());
-        verify(anthropicBatchClient).createBatch(any(BatchCreateParams.class));
+        verifyNoInteractions(jobRunService);
+    }
+
+    private static ArgumentMatcher<ForecastBatchEntity> rowFor(String batchId) {
+        return row -> row != null && batchId.equals(row.getAnthropicBatchId());
     }
 
     @Test
@@ -507,7 +512,7 @@ class BatchSubmissionServiceTest {
         stubBatchCreate("msgbatch_saved_row");
         ForecastBatchEntity stored = org.mockito.Mockito.mock(ForecastBatchEntity.class);
         when(stored.getId()).thenReturn(55L);
-        when(batchRepository.save(any(ForecastBatchEntity.class))).thenReturn(stored);
+        when(batchRepository.save(argThat(rowFor("msgbatch_saved_row")))).thenReturn(stored);
         JobRunEntity jobRun = new JobRunEntity();
         jobRun.setId(9L);
         when(jobRunService.startBatchRun(1, "msgbatch_saved_row")).thenReturn(jobRun);
@@ -518,5 +523,47 @@ class BatchSubmissionServiceTest {
         verify(batchRepository).linkJobRun(55L, 9L);
         verify(stored).setJobRunId(9L);
         assertThat(result.jobRunId()).isEqualTo(9L);
+    }
+
+    private void stubTwoRequestBatch(String batchId) {
+        when(anthropicBatchClient.createBatch(argThat((BatchCreateParams params) ->
+                params != null && params.requests().size() == 2))).thenReturn(messageBatch);
+        when(messageBatch.id()).thenReturn(batchId);
+        when(messageBatch.expiresAt()).thenReturn(OffsetDateTime.parse("2026-04-17T10:00:00Z"));
+    }
+
+    @Test
+    @DisplayName("submit: the ORPHANED BATCH line gives the request count, trigger and expiry")
+    void submit_persistFails_orphanLineGivesCountTriggerAndExpiry() {
+        stubTwoRequestBatch("msgbatch_two_orphan");
+        when(batchRepository.save(argThat(rowFor("msgbatch_two_orphan"))))
+                .thenThrow(new RuntimeException("connection reset"));
+
+        assertThatThrownBy(() -> service.submit(List.of(aRequest(), aRequest()), BatchType.FORECAST,
+                BatchTriggerSource.SCHEDULED, "Test two"))
+                .isInstanceOf(OrphanedBatchException.class);
+
+        assertThat(logAppender.list).extracting(ILoggingEvent::getFormattedMessage)
+                .containsExactly("ORPHANED BATCH msgbatch_two_orphan: submitted to Anthropic but the "
+                        + "tracking row could not be persisted, so polling will never discover it. "
+                        + "2 request(s), trigger=SCHEDULED, expires=2026-04-17T10:00:00Z, "
+                        + "request_models=null. Recover by inserting a forecast_batch row for this id.");
+    }
+
+    @Test
+    @DisplayName("submit: the job run is started with the number of requests in the batch")
+    void submit_twoRequests_startsJobRunForTwo() {
+        stubTwoRequestBatch("msgbatch_two_run");
+        when(batchRepository.save(argThat(rowFor("msgbatch_two_run"))))
+                .thenAnswer(inv -> inv.getArgument(0));
+        JobRunEntity jobRun = new JobRunEntity();
+        jobRun.setId(11L);
+        when(jobRunService.startBatchRun(2, "msgbatch_two_run")).thenReturn(jobRun);
+
+        BatchSubmitResult result = service.submit(List.of(aRequest(), aRequest()), BatchType.FORECAST,
+                BatchTriggerSource.SCHEDULED, "Test two");
+
+        verify(jobRunService).startBatchRun(2, "msgbatch_two_run");
+        assertThat(result).isEqualTo(new BatchSubmitResult(11L, "msgbatch_two_run", 2));
     }
 }

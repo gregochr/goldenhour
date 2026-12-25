@@ -176,7 +176,7 @@ public class SupersedingDispositionService {
         }
         List<String> locationNames = new ArrayList<>(nextTriggerByLocation.keySet());
         List<Object[]> rows = forecastRunDispositionRepository.findSupersedingDispositions(
-                date, eventType.name(), locationNames, next.earliest());
+                date, eventType.name(), locationNames, next.earliestTrigger());
         Map<String, Instant> latestDispositionByLocation = latestByLocation(rows);
         Set<String> superseded = new HashSet<>();
         for (Map.Entry<String, Instant> entry : nextTriggerByLocation.entrySet()) {
@@ -193,25 +193,26 @@ public class SupersedingDispositionService {
      *
      * @param byLocation location name to the first trigger after its submission; the last listed
      *                   submission with a later trigger wins
-     * @param earliest   the earliest next trigger of any submission, or {@code null} if none has one
+     * @param earliestTrigger the earliest next trigger of any submission, or {@code null} if none
+     *                        has one
      */
-    private record NextTriggers(Map<String, Instant> byLocation, Instant earliest) {
+    private record NextTriggers(Map<String, Instant> byLocation, Instant earliestTrigger) {
     }
 
     private static NextTriggers nextTriggers(List<LocatedSubmission> known,
             List<Instant> laterTriggers) {
         Map<String, Instant> byLocation = new HashMap<>();
-        Instant earliest = null;
+        Instant earliestTrigger = null;
         for (LocatedSubmission s : known) {
             Instant next = firstAfter(laterTriggers, s.submittedAt());
             if (next != null) {
                 byLocation.put(s.locationName(), next);
-                if (earliest == null || next.isBefore(earliest)) {
-                    earliest = next;
+                if (earliestTrigger == null || next.isBefore(earliestTrigger)) {
+                    earliestTrigger = next;
                 }
             }
         }
-        return new NextTriggers(byLocation, earliest);
+        return new NextTriggers(byLocation, earliestTrigger);
     }
 
     /** The newest superseding disposition per location, from (location name, created_at) rows. */

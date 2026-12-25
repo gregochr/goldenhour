@@ -1,8 +1,6 @@
 package com.gregochr.goldenhour.service.evaluation;
 
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.inOrder;
-import org.mockito.InOrder;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -32,6 +30,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -45,6 +44,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -635,13 +635,15 @@ class AuroraResultHandlerTest {
     void processBatchResponse_logsBeforeCandidateLookup() {
         when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4)).thenReturn(List.of());
 
-        handler.processBatchResponse(AlertLevel.MODERATE,
-                ClaudeBatchOutcome.success("au-MODERATE-2026-04-16", "[]", TokenUsage.EMPTY,
-                        EvaluationModel.HAIKU),
+        ClaudeBatchOutcome outcome = ClaudeBatchOutcome.success(
+                "au-MODERATE-2026-04-16", "[]", TokenUsage.EMPTY, EvaluationModel.HAIKU);
+        handler.processBatchResponse(AlertLevel.MODERATE, outcome,
                 ResultContext.forBatch(99L, "msgbatch_x", BatchTriggerSource.SCHEDULED));
 
         InOrder order = inOrder(jobRunService, locationRepository);
-        order.verify(jobRunService).logBatchResult(eq(99L), eq("msgbatch_x"), any(), any(), any(),
+        order.verify(jobRunService).logBatchResult(eq(99L), eq("msgbatch_x"), eq("au-MODERATE-2026-04-16"),
+                eq(new CallOutcome(true, null, null)),
+                eq(ModelUsage.batch(EvaluationModel.HAIKU, TokenUsage.EMPTY, outcome.cacheDiagnostics())),
                 eq(TargetEvent.NONE), eq(null));
         order.verify(locationRepository).findByBortleClassLessThanEqualAndEnabledTrue(4);
     }
@@ -683,7 +685,8 @@ class AuroraResultHandlerTest {
                 .thenReturn(List.of(viable));
         when(weatherTriageService.triage(List.of(viable))).thenReturn(
                 new WeatherTriageService.TriageResult(List.of(viable), List.of(), Map.of(viable, 30)));
-        when(claudeAuroraInterpreter.parseBatchResponse(any(), any(), any(), any()))
+        when(claudeAuroraInterpreter.parseBatchResponse("[]", AlertLevel.MODERATE, List.of(viable),
+                Map.of(viable, 30)))
                 .thenReturn(List.of());
         doThrow(new RuntimeException("cache down")).when(auroraStateCache).updateScores(List.of());
 

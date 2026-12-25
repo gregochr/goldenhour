@@ -229,4 +229,18 @@ class ForceEvalHeadlineSelectorTest {
         assertThat(sel.selectForceEvalKeys(b)).containsExactly(
                 key("Zed", 2, TargetType.SUNSET), key("Ann", 2, TargetType.SUNSET));
     }
+
+    @Test
+    @DisplayName("GO count outranks tide alignment: three plain GO places beat two tide-aligned ones")
+    void goCountOutranksTideAlignment() {
+        ForceEvalHeadlineSelector sel = new ForceEvalHeadlineSelector(10, CLOCK);
+        DailyBriefingResponse b = briefing(day(2, TargetType.SUNSET,
+                region(goTide("T1", true), goTide("T2", true)),
+                region(go("A"), go("B"), go("C"))));
+
+        assertThat(sel.selectForceEvalKeys(b)).containsExactly(
+                key("A", 2, TargetType.SUNSET), key("B", 2, TargetType.SUNSET),
+                key("C", 2, TargetType.SUNSET), key("T1", 2, TargetType.SUNSET),
+                key("T2", 2, TargetType.SUNSET));
+    }
 }
