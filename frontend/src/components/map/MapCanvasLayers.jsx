@@ -514,7 +514,7 @@ SelectionCard.propTypes = {
  * @param {object} props
  * @param {object} props.heatLayer the heat field's inputs (see {@code HeatFieldLayer})
  * @param {object} props.labels the label layer's inputs (see {@code LabelsLayer})
- * @param {object} props.heatBounds {@code {bounds, nonce, padding, jumpStanding, fallbackBounds}}: the heat bounds
+ * @param {object} props.heatBounds {@code {bounds, nonce, padding, jumpStanding, keepViewMark, fallbackBounds}}: the heat bounds
  *        controller
  * @param {object} props.camera the fly-to, fit and Ask camera inputs
  * @param {object} props.chrome the zoom, home, settings and tide-bounds callbacks
@@ -582,6 +582,7 @@ export default function MapCanvasLayers({
         doorNonce={heatBounds.doorNonce}
         tappedMark={heatBounds.tappedMark}
         jumpStanding={heatBounds.jumpStanding}
+        keepViewMark={heatBounds.keepViewMark}
       />
       <BasemapLayers zoom={zoom} />
       <ChromeControllers chrome={chrome} isMobile={isMobile} />
@@ -633,6 +634,7 @@ MapCanvasLayers.propTypes = {
     nonce: PropTypes.any,
     padding: PropTypes.any,
     jumpStanding: PropTypes.bool,
+    keepViewMark: PropTypes.number,
     fallbackBounds: PropTypes.any,
     readerPick: PropTypes.bool,
     ownMoveUntil: PropTypes.arrayOf(PropTypes.shape({ current: PropTypes.number })),

@@ -56,8 +56,8 @@ function filterChoiceProps({
 
 /** The popover's scope segment, and the picks segment beside it. Camera only. */
 function filterScopeProps({
-  heat, heatArea, resetToMyArea, setJumpFitOverride, setPicksView, setHeatArea, bumpHeatFit, picksSegment,
-  picksView,
+  heat, heatArea, resetToMyArea, setJumpFitOverride, dropRegionJump, setPicksView, setHeatArea, bumpHeatFit,
+  picksSegment, picksView,
 }) {
   return {
     hasHome: Boolean(heat?.hasHome),
@@ -79,7 +79,8 @@ function filterScopeProps({
     picksScope: picksSegment ? {
       view: picksView,
       onSelect: (next) => {
-        setJumpFitOverride(null);
+        // The segment frames the picks, but the row beside it still says which scope is in force.
+        dropRegionJump();
         setPicksView(next);
         bumpHeatFit();
       },

@@ -61,6 +61,7 @@ function filters(over = {}) {
     setOpenMapMenu: vi.fn(),
     resetToMyArea: vi.fn(),
     setJumpFitOverride: vi.fn(),
+    dropRegionJump: vi.fn(),
     setPicksView: vi.fn(),
     setHeatArea: vi.fn(),
     bumpHeatFit: vi.fn(),
@@ -115,7 +116,7 @@ describe('buildFiltersPopoverProps', () => {
     const { args, props } = filters({ picksSegment: true });
     props.picksScope.onSelect('picks');
     expect(args.setPicksView).toHaveBeenCalledWith('picks');
-    expect(args.setJumpFitOverride).toHaveBeenCalledWith(null);
+    expect(args.dropRegionJump).toHaveBeenCalledTimes(1);
     expect(args.bumpHeatFit).toHaveBeenCalledTimes(1);
   });
 

@@ -10,7 +10,7 @@ import { describe, it, expect } from 'vitest';
 import { fireEvent, screen } from '@testing-library/react';
 import { mapViewState } from './mapViewMocks.jsx';
 import { installGlanceHooks } from './mapViewGlanceHarness.jsx';
-import { heatProp, TODAY } from './mapViewGlanceFixtures.js';
+import { AMBER, heatProp, TODAY } from './mapViewGlanceFixtures.js';
 
 const { renderMap } = installGlanceHooks();
 
@@ -100,5 +100,64 @@ describe('a points or warning door after a jump outside the area', () => {
 
     fireEvent.click(screen.getByTestId('wf-filters-chip'));
     expect(screen.getByTestId('wf-filters-scope-all').getAttribute('aria-pressed')).toBe('true');
+  });
+});
+
+describe('the camera when such a door drops the jump', () => {
+  const jumpOutside = () => {
+    fireEvent.click(screen.getByTestId('wf-jump-chip'));
+    fireEvent.click(screen.getAllByTestId('wf-jump-row')
+      .find((r) => r.textContent.includes(outside().regionName)));
+  };
+  const jumpInside = () => {
+    fireEvent.click(screen.getByTestId('wf-jump-chip'));
+    fireEvent.click(screen.getAllByTestId('wf-jump-row')
+      .find((r) => r.textContent.includes(heatProp().areaSpots[0].regionName)));
+  };
+  const door = (extra) => ({ source: 'plan', nonce: 3, date: TODAY, eventType: 'SUNSET', ...extra });
+  const warningDoor = () => door({ warnFilter: { warningId: AMBER.warningId, regionId: null } });
+
+  /** Jumps, delivers the door, and returns the fits it caused. */
+  async function fitsFor(jump, handoff, inView = true) {
+    const view = await renderMap({ heat: heatProp(), planHandoff: null });
+    jump();
+    mapViewState.inView = inView;
+    mapViewState.fits.length = 0;
+    await view.again({ heat: heatProp(), planHandoff: handoff });
+    return mapViewState.fits.map((f) => f.bounds);
+  }
+
+  it.each([['outside', jumpOutside], ['inside', jumpInside]])(
+    'a points door after a jump %s the area: its pins are the only fit',
+    async (_name, jump) => {
+      const pins = [[heatProp().spots[0].lat, heatProp().spots[0].lng]];
+      const fits = await fitsFor(jump, door({ focusPoints: pins }));
+      expect(fits).toEqual([expect.objectContaining({ points: pins })]);
+    },
+  );
+
+  it('a warning door whose places are in view moves nothing', async () => {
+    expect(await fitsFor(jumpOutside, warningDoor())).toEqual([]);
+  });
+
+  it('a warning door whose places are elsewhere makes one fit, on them', async () => {
+    const fits = await fitsFor(jumpOutside, warningDoor(), false);
+    expect(fits).toEqual([expect.objectContaining({ points: expect.any(Array) })]);
+    expect(fits[0].points).toHaveLength(AMBER.locationIds.length);
+  });
+});
+
+describe('the sub-regions segment with a jump standing', () => {
+  it('gives the scope row back what the jump widened', async () => {
+    const heat = { ...heatProp(), shaped: true, allowedBounds: [[54.4, -3.2], [55.2, -1.4]] };
+    await renderMap({ heat, planHandoff: null });
+    fireEvent.click(screen.getByTestId('wf-jump-chip'));
+    fireEvent.click(screen.getAllByTestId('wf-jump-row')
+      .find((r) => r.textContent.includes(outside().regionName)));
+
+    fireEvent.click(screen.getByTestId('wf-filters-chip'));
+    fireEvent.click(screen.getByTestId('wf-filters-scope-picks'));
+
+    expect(screen.getByTestId('wf-filters-scope-home').getAttribute('aria-pressed')).toBe('true');
   });
 });

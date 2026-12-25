@@ -42,7 +42,7 @@ export function useMapScope({ heat, bumpHeatFit, nextJumpFitNonce, setOpenMapMen
   /**
    * The scope segment of a SHAPED body (sub-regions S5a-2): which frame the camera was last asked for, 'picks'
    * (the allowed places' box) or 'all' (the roster's). Null until the reader presses it, so the camera opens on
-   * exactly the frame it always did. <b>Camera only</b>: only `heatBounds` and the segment's own pressed state
+   * exactly the frame it always did (a press also drops a standing jump, {@link dropRegionJump}). <b>Camera only</b>: only `heatBounds` and the segment's own pressed state
    * (`picksScope.view`, `utils/mapBarProps.js`) read it, so it moves no count, no pool and not `heatArea`.
    */
   const [picksView, setPicksView] = useState(null);
@@ -69,6 +69,20 @@ export function useMapScope({ heat, bumpHeatFit, nextJumpFitNonce, setOpenMapMen
    * changed on their behalf.
    */
   const [jumpFitOverride, setJumpFitOverride] = useState(null);
+  /** Counts the jumps dropped with the camera left where it is; `HeatBoundsController` adopts that frame unfitted. */
+  const [keepViewMark, setKeepViewMark] = useState(0);
+
+  /** Drops a standing jump and gives back the scope it widened, so the next one does not read that as a choice. */
+  function dropRegionJump() {
+    if (jumpFitOverride?.restoreArea) setHeatArea(true);
+    setJumpFitOverride(null);
+  }
+
+  /** {@link dropRegionJump} for a door that frames for itself (or needs no move): no refit of the scope's box. */
+  function dropRegionJumpInPlace() {
+    if (jumpFitOverride) setKeepViewMark((mark) => mark + 1);
+    dropRegionJump();
+  }
 
   /**
    * Resets scope to My area and refits — `FiltersPopover`'s own "My area" segment button AND
@@ -213,5 +227,6 @@ export function useMapScope({ heat, bumpHeatFit, nextJumpFitNonce, setOpenMapMen
   return {
     heatArea, setHeatArea, picksView, setPicksView, jumpFitOverride, setJumpFitOverride,
     resetToMyArea, jumpToRegion, fitToSpots, clearRegionJump, jumpResetLabel,
+    dropRegionJump, dropRegionJumpInPlace, keepViewMark,
   };
 }
