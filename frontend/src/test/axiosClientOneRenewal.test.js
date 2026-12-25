@@ -46,6 +46,7 @@ describe('axiosClient — one renewal per session', () => {
   let serial;
   let theft;
   let held;
+  let alsoExpired;
   let refreshFault;
   let dispatchSpy;
   let tab1;
@@ -94,7 +95,7 @@ describe('axiosClient — one renewal per session', () => {
     }
     if (config.url === LOGOUT_URL) return answer(config, {});
     if (bearer === null || bearer.endsWith(`${EXPIRED_A}`) || bearer.endsWith(`${EXPIRED_B}`)
-        || bearer === 'Bearer opaque-old') {
+        || bearer === 'Bearer opaque-old' || alsoExpired.has(bearer)) {
       const hold = held.get(config.url);
       if (hold) await hold.opened;
       throw refusal(config);
@@ -119,6 +120,7 @@ describe('axiosClient — one renewal per session', () => {
     serial = 0;
     theft = 0;
     held = new Map();
+    alsoExpired = new Set();
     refreshFault = null;
     useLocks(fakeLockManager());
     tab1 = await newTab();
@@ -213,7 +215,7 @@ describe('axiosClient — one renewal per session', () => {
       await tab1.get('/one');
 
       const names = requested.mock.calls.map(([name]) => name);
-      expect(names).toEqual(['goldenhour-refresh', expect.stringMatching(/^goldenhour-spent:[0-9a-f]{64}$/)]);
+      expect(names).toEqual(['goldenhour-refresh:1', expect.stringMatching(/^goldenhour-spent:[0-9a-f]{64}$/)]);
     });
 
     it('stores when the new refresh token expires', async () => {
@@ -232,15 +234,16 @@ describe('axiosClient — one renewal per session', () => {
     async function bothWaiting() {
       held.set('refresh-a', gate());
       const results = Promise.allSettled([tab1.get('/one'), tab2.get('/two')]);
-      await settleQueue();
-      return results;
+      // Sent, not merely queued: recording the token takes a hash, which a timer tick does not wait for.
+      await vi.waitFor(() => expect(calls(REFRESH_URL)).toHaveLength(1));
+      // Boxed: an async function that returned the promise itself would be awaited to its end.
+      return { results };
     }
 
     const statuses = (results) => results.map((r) => r.reason?.response?.status);
 
     it('another account signed in while a tab waited: it sends nothing and leaves their session alone', async () => {
-      const results = bothWaiting();
-      await settleQueue();
+      const { results } = await bothWaiting();
       signIn(jwt(BOB, 'mine'), 'refresh-b');
       held.get('refresh-a').open();
 
@@ -252,8 +255,7 @@ describe('axiosClient — one renewal per session', () => {
     });
 
     it('signed out while a tab waited: it sends nothing and stores nothing', async () => {
-      const results = bothWaiting();
-      await settleQueue();
+      const { results } = await bothWaiting();
       localStorage.clear();
       held.get('refresh-a').open();
 
@@ -268,14 +270,27 @@ describe('axiosClient — one renewal per session', () => {
       ['is refused', (config) => Promise.reject(refusal(config))],
     ])('a refresh that %s ends the session once, and the waiting tab never sends the token again', async (_how, fault) => {
       refreshFault = fault;
-      const results = bothWaiting();
-      await settleQueue();
+      const { results } = await bothWaiting();
       held.get('refresh-a').open();
 
       expect(statuses(await results)).toEqual([401, 401]);
       expect(calls(REFRESH_URL)).toHaveLength(1);
       expect(stored()).toEqual([null, null]);
       expect(events('goldenhour:session-expired')).toHaveLength(1);
+    });
+
+    it('a caller whose session ended while it waited takes none of the other tab’s tokens', async () => {
+      held.set('refresh-a', gate());
+      const first = tab1.get('/one');
+      await vi.waitFor(() => expect(calls(REFRESH_URL)).toHaveLength(1));
+      const { renewSession } = await import('../api/sessionRenewal.js');
+      let ended = false;
+      const second = renewSession('refresh-a', { abandoned: () => ended });
+      ended = true;
+      held.get('refresh-a').open();
+
+      expect(await second).toBeNull();
+      await first;
     });
 
     it('a lock manager that refuses the request does not end the session: the refresh runs anyway', async () => {
@@ -332,28 +347,207 @@ describe('axiosClient — one renewal per session', () => {
       expect(calls(REFRESH_URL)).toHaveLength(0);
     });
 
-    it('the same account with a newer token is refreshed and replayed as before', async () => {
-      await lateRefusal(EXPIRED_A, jwt(ALICE, 'newer'));
+    it('the same account with a newer token already stored is replayed with it, with no renewal', async () => {
+      const newer = jwt(ALICE, 'newer');
 
-      expect(calls(REFRESH_URL)).toHaveLength(1);
-      expect(calls('/write')).toHaveLength(2);
+      expect(await lateRefusal(EXPIRED_A, newer)).toBe('sent');
+      expect(calls(REFRESH_URL)).toHaveLength(0);
+      expect(calls('/write').map((c) => c.bearer)).toEqual([`Bearer ${EXPIRED_A}`, `Bearer ${newer}`]);
+    });
+
+    it('accounts are read from base64url tokens too', async () => {
+      // A subject whose encoding uses the two characters base64 and base64url disagree on.
+      const awkward = (uid) => jwt(uid, '>>>???~~~');
+      expect(awkward(ALICE).split('.')[1]).toMatch(/[-_]/);
+      alsoExpired.add(`Bearer ${awkward(ALICE)}`);
+
+      expect(await lateRefusal(awkward(ALICE), awkward(BOB))).toBe(401);
+      expect(calls('/write')).toHaveLength(1);
+    });
+  });
+
+  describe('the lock, the marker and the record of a token being sent', () => {
+    const SENDING_KEY = 'goldenhour_refresh_sending';
+    const sha256 = async (text) => Array.from(
+      new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))),
+      (b) => b.toString(16).padStart(2, '0'),
+    ).join('');
+    const markerHeld = async () => {
+      const { held: locks } = await navigator.locks.query();
+      return locks.some((lock) => lock.name.startsWith('goldenhour-spent:'));
+    };
+    const status = (request) => request.then(() => 'sent', (error) => error.response?.status ?? 'failed');
+    /** Yields until the condition holds: hashing does not finish within a timer tick. */
+    const until = (check) => vi.waitFor(async () => expect(await check()).toBe(true));
+    const sendingNow = () => calls(REFRESH_URL).length === 1;
+
+    it('tokens nobody can read share one lock of their own', async () => {
+      signIn('opaque-old', 'refresh-a');
+      const requested = vi.spyOn(navigator.locks, 'request');
+
+      await status(tab1.get('/one'));
+
+      expect(requested.mock.calls[0][0]).toBe('goldenhour-refresh:unknown');
+    });
+
+    it('the marker is a shared lock, held for half a minute', async () => {
+      const requested = vi.spyOn(navigator.locks, 'request');
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+      await tab1.get('/one');
+      expect(requested.mock.calls[1][1]).toEqual({ mode: 'shared' });
+      await vi.advanceTimersByTimeAsync(29_000);
+      expect(await markerHeld()).toBe(true);
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(await markerHeld()).toBe(false);
+      vi.useRealTimers();
+    });
+
+    it('a token answered after its session changed is still marked as used', async () => {
+      held.set('refresh-a', gate());
+      const first = status(tab1.get('/one'));
+      await until(sendingNow);
+      signIn(jwt(BOB, 'mine'), 'refresh-b');
+      held.get('refresh-a').open();
+      await first;
+
+      expect(await markerHeld()).toBe(true);
+    });
+
+    it('unreadable tokens are not taken over from another tab', async () => {
+      signIn('opaque-old', 'refresh-a');
+      held.set('refresh-a', gate());
+      const one = status(tab1.get('/one'));
+      const two = status(tab2.get('/two'));
+      await until(sendingNow);
+      signIn('opaque-other', 'refresh-b');
+      held.get('refresh-a').open();
+
+      expect(await two).toBe(401);
+      expect(calls('/two')).toHaveLength(1);
+      await one;
+    });
+
+    it('a sign-out while the marker is being taken is not undone, and nothing is replayed', async () => {
+      const real = navigator.locks.request;
+      vi.spyOn(navigator.locks, 'request').mockImplementation((name, options, callback) => {
+        if (name.startsWith('goldenhour-spent:')) localStorage.clear();
+        return real(name, options, callback);
+      });
+
+      expect(await status(tab1.post('/write', {}))).toBe(401);
+      expect(calls('/write')).toHaveLength(1);
+      expect(events('goldenhour:token-refreshed')).toHaveLength(0);
+    });
+
+    it('tokens that cannot be stored are dropped with the used ones, so nothing sends them later', async () => {
+      const realSet = Storage.prototype.setItem;
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function setItem(key, value) {
+        if (key === TOKEN_KEY) throw new DOMException('full', 'QuotaExceededError');
+        realSet.call(this, key, value);
+      });
+
+      expect(await status(tab1.get('/one'))).toBe('sent');
+
+      expect(stored()).toEqual([null, null]);
+      expect(localStorage.getItem(SENDING_KEY)).toBeNull();
+    });
+
+    it('records the token’s hash while it is being sent, and clears it after the answer', async () => {
+      held.set('refresh-a', gate());
+      const one = status(tab1.get('/one'));
+      await until(sendingNow);
+
+      expect(localStorage.getItem(SENDING_KEY)).toBe(await sha256('refresh-a'));
+      held.get('refresh-a').open();
+      await one;
+      expect(localStorage.getItem(SENDING_KEY)).toBeNull();
+    });
+
+    it('a token left as being sent by a page that went away is not sent again: the session ends here', async () => {
+      localStorage.setItem(SENDING_KEY, await sha256('refresh-a'));
+      let now = 0;
+      vi.spyOn(performance, 'now').mockImplementation(() => { now += 1_000; return now; });
+
+      expect(await status(tab1.get('/one'))).toBe(401);
+
+      expect(calls(REFRESH_URL)).toHaveLength(0);
+      expect(stored()).toEqual([null, null]);
+      expect(localStorage.getItem(SENDING_KEY)).toBeNull();
+      expect(events('goldenhour:session-expired')).toHaveLength(1);
+    });
+
+    it('a record of some other token stops nothing', async () => {
+      localStorage.setItem(SENDING_KEY, await sha256('refresh-b'));
+
+      expect(await status(tab1.get('/one'))).toBe('sent');
+    });
+
+    it('a record that cannot be written does not stop the renewal', async () => {
+      const realSet = Storage.prototype.setItem;
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function setItem(key, value) {
+        if (key === SENDING_KEY) throw new DOMException('full', 'QuotaExceededError');
+        realSet.call(this, key, value);
+      });
+
+      expect(await status(tab1.get('/one'))).toBe('sent');
+    });
+
+    it('a sign-out while the record is written sends nothing: the token is revoked by then', async () => {
+      const realSet = Storage.prototype.setItem;
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function setItem(key, value) {
+        realSet.call(this, key, value);
+        if (key === SENDING_KEY) localStorage.removeItem(REFRESH_KEY);
+      });
+
+      expect(await status(tab1.get('/one'))).toBe(401);
+      expect(calls(REFRESH_URL)).toHaveLength(0);
+      expect(localStorage.getItem(SENDING_KEY)).toBeNull();
+    });
+
+    it('a lock that never comes is given up after 45 s: nothing sent, session kept', async () => {
+      void navigator.locks.request('goldenhour-refresh:1', {}, () => new Promise(() => {}));
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const one = status(tab1.get('/one'));
+
+      await vi.advanceTimersByTimeAsync(44_000);
+      expect(events('goldenhour:session-expired')).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(2_000);
+
+      expect(await one).toBe(401);
+      expect(calls(REFRESH_URL)).toHaveLength(0);
+      expect(stored()).toEqual([EXPIRED_A, 'refresh-a']);
+      vi.useRealTimers();
+    });
+
+    it('waiting for storage is bounded by the clock, not by counting timers a hidden tab slows', async () => {
+      await tab1.get('/one');
+      const real = Storage.prototype.getItem;
+      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function getItem(key) {
+        if (key === REFRESH_KEY) return 'refresh-a';
+        if (key === TOKEN_KEY) return EXPIRED_A;
+        return real.call(this, key);
+      });
+      let now = 0;
+      vi.spyOn(performance, 'now').mockImplementation(() => { now += 1_500; return now; });
+      const timers = vi.spyOn(globalThis, 'setTimeout');
+
+      expect(await status(tab2.get('/two'))).toBe(401);
+      expect(timers.mock.calls.filter(([, ms]) => ms === 10).length).toBeLessThan(3);
     });
   });
 
   describe('a second account while the first one’s refresh is pending', () => {
-    // Without a LockManager: the shared promise is all that joins them.
-    beforeEach(() => {
-      delete navigator.locks;
-    });
-
     async function firstPendingThenSecond() {
       held.set('refresh-a', gate());
       held.set('refresh-b', gate());
       const first = tab1.get('/one').then(() => 'sent', (error) => error.response.status);
-      await settleQueue();
+      // Recording the token takes a hash, which a timer tick does not wait for.
+      await vi.waitFor(() => expect(calls(REFRESH_URL)).toHaveLength(1));
       signIn(EXPIRED_B, 'refresh-b');
       const second = tab1.get('/two').then(() => 'sent', () => 'failed');
-      await settleQueue();
+      await vi.waitFor(() => expect(calls(REFRESH_URL)).toHaveLength(2));
       return { first, second };
     }
 

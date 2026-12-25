@@ -11,8 +11,16 @@ const REFRESH_KEY = 'goldenhour_refresh';
 const ROLE_KEY = 'goldenhour_role';
 const REFRESH_EXPIRES_KEY = 'goldenhour_refresh_expires';
 
-/** The Web Lock every tab of this origin queues on to renew. */
+/**
+ * The hash of a refresh token on its way to the server, so a page that goes away before the answer
+ * cannot leave the next one to send it again. Cleared with the session on sign-out and expiry.
+ */
+export const SENDING_KEY = 'goldenhour_refresh_sending';
+
+/** Prefix of the Web Lock the tabs signed in to one account queue on to renew. */
 const RENEWAL_LOCK = 'goldenhour-refresh';
+/** How long a tab queues for that lock: past the refresh timeout, so only a suspended holder outlasts it. */
+const LOCK_WAIT_MS = 45_000;
 /** Prefix of the marker locks that say a refresh token has been used; the rest is its SHA-256. */
 const SPENT_PREFIX = 'goldenhour-spent:';
 /** How long a marker is held: storage reaches another tab in milliseconds. */
@@ -31,6 +39,7 @@ export function expireSession() {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(REFRESH_KEY);
   localStorage.removeItem(ROLE_KEY);
+  localStorage.removeItem(SENDING_KEY);
   window.dispatchEvent(new Event('goldenhour:session-expired'));
 }
 
@@ -67,6 +76,12 @@ export function mayBeSameAccount(one, other) {
   return one === other || accountOf(one) === accountOf(other);
 }
 
+/** Whether two different access tokens are readably one account's. */
+export function isOtherTokenOfSameAccount(one, other) {
+  const account = accountOf(one);
+  return one !== other && account !== null && account === accountOf(other);
+}
+
 /**
  * Whether storage still holds the refresh token a renewal was started with. It is single use, so any
  * other value (or none) means this tab or another has since signed out or in. Storage that cannot be
@@ -83,9 +98,13 @@ function isStillStored(refreshToken) {
  * (measured in Chromium: about one time in eight). The lock manager is ordered across tabs, so it
  * also carries the news: before releasing, the holder takes a marker lock named for the used token.
  */
+async function sha256(text) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 async function markerName(refreshToken) {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(refreshToken));
-  return SPENT_PREFIX + Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+  return SPENT_PREFIX + await sha256(refreshToken);
 }
 
 /** Holds the marker for a used token; resolves once it is held. Best effort. */
@@ -118,27 +137,68 @@ async function isMarkedSpent(refreshToken) {
   }
 }
 
-/** Waits, within a bound, until storage no longer shows a token known to be used. */
-async function catchUp(refreshToken) {
-  for (let waited = 0; waited < CATCH_UP_MS && isStillStored(refreshToken); waited += CATCH_UP_STEP_MS) {
-    await pause(CATCH_UP_STEP_MS);
+/** Waits until the condition holds, or for a bounded time by the clock (hidden tabs slow timers). */
+async function waitUntil(condition) {
+  const deadline = performance.now() + CATCH_UP_MS;
+  while (!condition() && performance.now() < deadline) await pause(CATCH_UP_STEP_MS);
+}
+
+/** Records that the token is about to be sent. Returns what was recorded, or null if it could not be. */
+async function recordSending(refreshToken) {
+  try {
+    const record = await sha256(refreshToken);
+    localStorage.setItem(SENDING_KEY, record);
+    return record;
+  } catch {
+    return null;
   }
 }
 
+/** Removes a record this tab wrote, unless another has been written over it. */
+function clearSending(record) {
+  if (record && read(SENDING_KEY) === record) localStorage.removeItem(SENDING_KEY);
+}
+
 /**
- * Runs a task while holding the renewal lock. Without a LockManager (an insecure context, an old
- * browser), or when it refuses the request, the task runs unguarded, as it did before there was one.
+ * Whether the stored token was being sent by a page that never handled the answer. Asked while
+ * holding the lock, so no live tab is sending it; a record another tab has just cleared may take a
+ * moment to show, so it is given that.
  */
-function withRenewalLock(task) {
+async function wasLeftSending(refreshToken) {
+  const record = read(SENDING_KEY);
+  if (!record) return false;
+  try {
+    if (record !== await sha256(refreshToken)) return false;
+  } catch {
+    return false;
+  }
+  const settled = () => !isStillStored(refreshToken) || read(SENDING_KEY) !== record;
+  await waitUntil(settled);
+  return !settled();
+}
+
+/**
+ * Runs a task while holding the renewal lock of the account an access token names (tokens nobody can
+ * read share one), so one account's stuck renewal never delays another's. The task is told whether it
+ * holds the lock. Without a LockManager (an insecure context, an old browser), or when it refuses the
+ * request, the task runs unguarded, as it did before there was one. A lock not granted in time (a
+ * suspended tab holds it) resolves to null: the holder may be sending the token.
+ */
+function withRenewalLock(accessToken, task) {
   const locks = globalThis.navigator?.locks;
-  if (!locks) return task();
+  if (!locks) return task(false);
+  const name = `${RENEWAL_LOCK}:${accountOf(accessToken) ?? 'unknown'}`;
+  const giveUp = new AbortController();
+  const timer = setTimeout(() => giveUp.abort(), LOCK_WAIT_MS);
   let started = false;
-  return locks.request(RENEWAL_LOCK, () => {
+  return locks.request(name, { signal: giveUp.signal }, () => {
     started = true;
-    return task();
+    clearTimeout(timer);
+    return task(true);
   }).catch((error) => {
+    clearTimeout(timer);
     if (started) throw error;
-    return task();
+    return giveUp.signal.aborted ? null : task(false);
   });
 }
 
@@ -151,27 +211,100 @@ function adoptStored(refreshToken, startedAccess) {
   // Stricter than a replay: tokens nobody can read do not show the two sessions are one account's.
   const account = accountOf(startedAccess);
   if (!refreshToken || !accessToken || account === null || account !== accountOf(accessToken)) return null;
-  return { accessToken, refreshToken, refreshExpiresAt: read(REFRESH_EXPIRES_KEY) };
+  return {
+    tokens: { accessToken, refreshToken, refreshExpiresAt: read(REFRESH_EXPIRES_KEY) },
+    expects: refreshToken,
+  };
 }
 
 /**
- * Stores renewed tokens. Guarded: the server has already issued them, so a storage failure (quota,
- * private mode) is not a refusal, and the callers go on with the tokens held in memory.
+ * Stores renewed tokens, and says whether it could. The server has already issued them, so a storage
+ * failure (quota, private mode) is not a refusal and the callers go on with the tokens in memory. The
+ * used ones are dropped, so nothing sends them later: this browser signs in again, no other does.
  */
 function persist(data) {
   try {
     localStorage.setItem(TOKEN_KEY, data.accessToken);
     if (data.refreshToken) localStorage.setItem(REFRESH_KEY, data.refreshToken);
     if (data.refreshExpiresAt) localStorage.setItem(REFRESH_EXPIRES_KEY, data.refreshExpiresAt);
+    return true;
   } catch (err) {
     console.warn(`[auth] token refreshed but could not be persisted: ${err?.name ?? err}`);
+    try {
+      localStorage.removeItem(REFRESH_KEY);
+      localStorage.removeItem(TOKEN_KEY);
+    } catch {
+      // Storage that refuses removal too leaves nothing to do here.
+    }
+    return false;
   }
+}
+
+/** Sends the refresh token; on failure decides, still under the lock, what may be done with it. */
+async function send(refreshToken, record, expireOnFailure) {
+  const reachable = globalThis.navigator?.onLine !== false;
+  try {
+    return await refreshAccessToken(refreshToken);
+  } catch (error) {
+    // Decided while still holding the lock, so no waiting tab can send the token again first.
+    if ((expireOnFailure || error?.code === 'ECONNABORTED') && isStillStored(refreshToken)) {
+      expireSession();
+      await markSpent(refreshToken);
+    } else if (error?.response || !reachable || !isStillStored(refreshToken)) {
+      // No answer at all may mean the server rotated it: only then does the record stay.
+      clearSending(record);
+    }
+    throw error;
+  }
+}
+
+/** The renewal itself, run under the lock. Resolves to the tokens and what storage should hold. */
+async function renew(startedWith, startedAccess, { expireOnFailure, abandoned, locked }) {
+  if (locked && await isMarkedSpent(startedWith)) {
+    await waitUntil(() => !isStillStored(startedWith));
+    // Never caught up (the other tab could not store its tokens): end quietly, send nothing.
+    if (isStillStored(startedWith)) return null;
+  }
+  if (locked && await wasLeftSending(startedWith)) {
+    expireSession();
+    await markSpent(startedWith);
+    return null;
+  }
+  if (!isStillStored(startedWith)) return adoptStored(read(REFRESH_KEY), startedAccess);
+
+  let record = null;
+  if (locked) {
+    record = await recordSending(startedWith);
+    // Writing it took a moment: a sign-out meanwhile has revoked the token, and sending it reads as theft.
+    if (abandoned() || !isStillStored(startedWith)) {
+      clearSending(record);
+      return null;
+    }
+  }
+  const data = await send(startedWith, record, expireOnFailure);
+  if (abandoned() || !isStillStored(startedWith)) {
+    if (data.refreshToken) void logout(data.refreshToken, data.accessToken).catch(() => {});
+    await markSpent(startedWith);
+    clearSending(record);
+    return null;
+  }
+  const stored = persist(data);
+  await markSpent(startedWith);
+  clearSending(record);
+  return {
+    tokens: {
+      accessToken: data.accessToken,
+      refreshToken: data.refreshToken,
+      refreshExpiresAt: data.refreshExpiresAt,
+    },
+    expects: stored ? data.refreshToken ?? startedWith : null,
+  };
 }
 
 /**
  * Renews the session a refresh token belongs to. Holding the lock, it re-reads storage first: if
  * another tab has renewed this account meanwhile, its tokens are returned and the server is not
- * called. A token marked as used is never sent, even if storage still shows it.
+ * called. A token marked as used, or left as being sent by a page that went away, is never sent.
  *
  * An answer that arrives after the session changed is never stored and never ends the newer session.
  * Tokens it did issue are revoked through logout (best effort; logout never refreshes or retries).
@@ -186,39 +319,11 @@ function persist(data) {
  * @returns {Promise<?{accessToken: string, refreshToken: ?string, refreshExpiresAt: ?string}>} null
  *   when the session it was started for is over; rejects when the server did not renew it.
  */
-export function renewSession(startedWith, { expireOnFailure = false, abandoned = () => false } = {}) {
+export async function renewSession(startedWith, { expireOnFailure = false, abandoned = () => false } = {}) {
   const startedAccess = read(TOKEN_KEY);
-  return withRenewalLock(async () => {
-    if (await isMarkedSpent(startedWith)) {
-      await catchUp(startedWith);
-      // Never caught up (the other tab could not store its tokens): end quietly, send nothing.
-      if (isStillStored(startedWith)) return null;
-    }
-    if (!isStillStored(startedWith)) {
-      return abandoned() ? null : adoptStored(read(REFRESH_KEY), startedAccess);
-    }
-    let data;
-    try {
-      data = await refreshAccessToken(startedWith);
-    } catch (error) {
-      // Decided while still holding the lock, so no waiting tab can send the token again first.
-      if ((expireOnFailure || error?.code === 'ECONNABORTED') && isStillStored(startedWith)) {
-        expireSession();
-        await markSpent(startedWith);
-      }
-      throw error;
-    }
-    if (abandoned() || !isStillStored(startedWith)) {
-      if (data.refreshToken) void logout(data.refreshToken, data.accessToken).catch(() => {});
-      await markSpent(startedWith);
-      return null;
-    }
-    persist(data);
-    await markSpent(startedWith);
-    return {
-      accessToken: data.accessToken,
-      refreshToken: data.refreshToken,
-      refreshExpiresAt: data.refreshExpiresAt,
-    };
-  });
+  const outcome = await withRenewalLock(startedAccess,
+    (locked) => renew(startedWith, startedAccess, { expireOnFailure, abandoned, locked }));
+  // Marking and releasing the lock take time: a sign-out or sign-in may have landed since.
+  if (!outcome || abandoned() || (outcome.expects && !isStillStored(outcome.expects))) return null;
+  return outcome.tokens;
 }

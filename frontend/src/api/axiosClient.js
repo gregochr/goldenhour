@@ -1,5 +1,7 @@
 import axios from 'axios';
-import { expireSession, mayBeSameAccount, renewSession } from './sessionRenewal.js';
+import {
+  expireSession, isOtherTokenOfSameAccount, mayBeSameAccount, renewSession,
+} from './sessionRenewal.js';
 import { getRewindTo } from '../utils/rewind.js';
 
 /**
@@ -152,11 +154,16 @@ apiClient.interceptors.response.use(
 
     // Sent by another account than the one now signed in: renewing and replaying would run it, a
     // write included, as them. Raw tokens are not compared, a normal renewal changes them.
-    if (!mayBeSameAccount(sentBearerToken(original), localStorage.getItem(TOKEN_KEY))) {
-      return Promise.reject(error);
-    }
+    const sent = sentBearerToken(original);
+    const current = localStorage.getItem(TOKEN_KEY);
+    if (!mayBeSameAccount(sent, current)) return Promise.reject(error);
 
     original._retried = true;
+    // Renewed since this request left: replay with what is stored rather than renewing again.
+    if (isOtherTokenOfSameAccount(sent, current)) {
+      original[ACCESS_TOKEN_FIELD] = current;
+      return apiClient(original);
+    }
 
     // Nothing may be awaited between reading `storedRefresh` and asking for its renewal.
     const token = await sharedRenewal(storedRefresh);

@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { login as apiLogin, logout as apiLogout, changePassword as apiChangePassword } from '../api/authApi.js';
-import { renewSession } from '../api/sessionRenewal.js';
+import { renewSession, SENDING_KEY } from '../api/sessionRenewal.js';
 import { clearSwrCache } from '../utils/swrCache.js';
 import { clearForecastDetailCache } from '../api/forecastApi.js';
 
@@ -50,6 +50,7 @@ async function revokeUnwantedSession(refreshToken, accessToken) {
 /** The storage keys of a session, in the order a sign-out removes them. */
 const SESSION_KEYS = [
   TOKEN_KEY, REFRESH_KEY, ROLE_KEY, MUST_CHANGE_KEY, USERNAME_KEY, REFRESH_EXPIRES_KEY, MARKETING_OPT_IN_KEY,
+  SENDING_KEY,
 ];
 
 /**
@@ -246,8 +247,9 @@ function useAuthActions(session, endedSessionsRef) {
     const data = await renewSession(stored, { abandoned: () => endedSessionsRef.current !== endedBefore });
     if (!data) return;
     if (data.refreshExpiresAt) setRefreshExpiresAt(data.refreshExpiresAt);
-    setToken(data.accessToken);
-    if (data.refreshToken) setRefreshToken(data.refreshToken);
+    // From storage: empty if the new tokens could not be written, which signs this browser out.
+    setToken(readStorage(TOKEN_KEY));
+    setRefreshToken(readStorage(REFRESH_KEY));
   }, [setToken, setRefreshToken, setRefreshExpiresAt, endedSessionsRef]);
 
   return {

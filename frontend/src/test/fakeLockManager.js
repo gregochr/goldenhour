@@ -15,9 +15,22 @@ export default function fakeLockManager() {
     query: () => Promise.resolve({ held: [...held] }),
     request: (name, options, callback) => {
       if (options.mode === 'shared') return hold(name, callback);
-      const run = (tails.get(name) ?? Promise.resolve()).then(() => hold(name, callback ?? options));
+      const task = callback ?? options;
+      const before = tails.get(name) ?? Promise.resolve();
+      let granted = false;
+      const run = before.then(() => {
+        if (options.signal?.aborted) return undefined;
+        granted = true;
+        return hold(name, task);
+      });
       tails.set(name, run.catch(() => {}));
-      return run;
+      if (!options.signal) return run;
+      const gaveUp = new Promise((_resolve, reject) => {
+        options.signal.addEventListener('abort', () => {
+          if (!granted) reject(new DOMException('aborted', 'AbortError'));
+        });
+      });
+      return Promise.race([run, gaveUp]);
     },
   };
 }

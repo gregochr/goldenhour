@@ -18,6 +18,7 @@ function Probe() {
     <div>
       <span data-testid="state">{[auth.token, auth.refreshToken, auth.sessionDaysRemaining].map(String).join(' ')}</span>
       <button onClick={() => auth.refreshSession().catch(() => {})}>extend</button>
+      <button onClick={auth.logout}>sign out</button>
     </div>
   );
 }
@@ -65,6 +66,7 @@ describe('AuthContext — refreshSession and the silent refresh', () => {
     window.removeEventListener('goldenhour:session-expired', onExpired);
     apiClient.defaults.adapter = realAdapter;
     delete navigator.locks;
+    vi.restoreAllMocks();
     localStorage.clear();
   });
 
@@ -75,10 +77,17 @@ describe('AuthContext — refreshSession and the silent refresh', () => {
 
   const state = () => screen.getByTestId('state').textContent;
 
+  /** Waits for the server to be asked: recording the token takes a hash, more than one timer tick. */
+  const asked = () => waitFor(() => expect(held).toHaveLength(1));
+  async function pressExtend() {
+    fireEvent.click(screen.getByText('extend'));
+    await asked();
+  }
+
   it('the button pressed during a silent refresh takes its tokens and expiry, sending no second one', async () => {
     await mount();
     const data = apiClient.get('/api/data');
-    await settle();
+    await asked();
     fireEvent.click(screen.getByText('extend'));
     await settle();
 
@@ -93,8 +102,7 @@ describe('AuthContext — refreshSession and the silent refresh', () => {
 
   it('a silent refresh started during the button’s takes its token', async () => {
     await mount();
-    fireEvent.click(screen.getByText('extend'));
-    await settle();
+    await pressExtend();
     const data = apiClient.get('/api/data');
     await settle();
 
@@ -108,21 +116,17 @@ describe('AuthContext — refreshSession and the silent refresh', () => {
 
   it('a button press that gets no answer in time signs out, so the token is not sent again', async () => {
     await mount();
-    fireEvent.click(screen.getByText('extend'));
-    await settle();
+    await pressExtend();
 
     await act(async () => { held[0].fail(Object.assign(new Error('timeout'), { code: 'ECONNABORTED' })); });
-    await settle();
-
-    expect(expired).toBe(1);
+    await waitFor(() => expect(expired).toBe(1));
     expect(localStorage.getItem('goldenhour_refresh')).toBeNull();
     expect(state()).toBe('null null null');
   });
 
   it('a button press that the server cannot be reached for keeps the session', async () => {
     await mount();
-    fireEvent.click(screen.getByText('extend'));
-    await settle();
+    await pressExtend();
 
     await act(async () => { held[0].fail(new Error('Network Error')); });
     await settle();
@@ -131,4 +135,55 @@ describe('AuthContext — refreshSession and the silent refresh', () => {
     expect(expired).toBe(0);
     expect(localStorage.getItem('goldenhour_refresh')).toBe('refresh-1');
   });
+  it('a button press that never reached the server leaves no record behind', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await mount();
+    await pressExtend();
+
+    await act(async () => { held[0].fail(new Error('Network Error')); });
+    await settle();
+
+    expect(localStorage.getItem('goldenhour_refresh_sending')).toBeNull();
+  });
+
+  it('a button press the server answered with a refusal leaves no record behind', async () => {
+    await mount();
+    await pressExtend();
+
+    await act(async () => {
+      held[0].fail(Object.assign(new Error('500'), { response: { status: 500, data: {} } }));
+    });
+    await settle();
+
+    expect(localStorage.getItem('goldenhour_refresh_sending')).toBeNull();
+  });
+
+  it('a button press that may have reached the server keeps the record, and sign-out clears it', async () => {
+    await mount();
+    await pressExtend();
+    await act(async () => { held[0].fail(new Error('Network Error')); });
+    await settle();
+    expect(localStorage.getItem('goldenhour_refresh_sending')).toMatch(/^[0-9a-f]{64}$/);
+
+    fireEvent.click(screen.getByText('sign out'));
+    await settle();
+
+    expect(localStorage.getItem('goldenhour_refresh_sending')).toBeNull();
+  });
+
+  it('a button press that cannot store its new tokens signs this browser out', async () => {
+    const realSet = Storage.prototype.setItem;
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await mount();
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function setItem(key, value) {
+      if (key === 'goldenhour_token') throw new DOMException('full', 'QuotaExceededError');
+      realSet.call(this, key, value);
+    });
+    await pressExtend();
+
+    await act(async () => { held[0].grant(); });
+
+    await waitFor(() => expect(state()).toContain('null null'));
+  });
+
 });
