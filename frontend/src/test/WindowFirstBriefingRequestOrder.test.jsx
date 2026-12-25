@@ -5,7 +5,7 @@
  * (docs/engineering/frontend-debt-plan.md §4 trap 2). Nothing on screen shows it, so it is pinned here,
  * before the hooks are moved into hooks of their own: on mount, on an upgrade of role, on a poll, on a
  * focus, on a settings change and on a change of origin. Every API module pushes its name into one log.
- * Two identities of the reach map the same move depends on are pinned at the end.
+ * What the same move depends on in the origin's inputs and reach map is pinned at the end.
  */
 import React from 'react';
 import {
@@ -14,7 +14,7 @@ import {
 import { act, render } from '@testing-library/react';
 import { PAST_POLL_GAP_MS, focusPastGap } from './pollGap.js';
 import { WindowFirstBriefingProvider, useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
-import { clearSwrCache, writeSwrCache } from '../utils/swrCache.js';
+import { clearSwrCache, readSwrCache, writeSwrCache } from '../utils/swrCache.js';
 
 const { log, answers } = vi.hoisted(() => ({ log: [], answers: {} }));
 
@@ -216,5 +216,17 @@ describe('the reach map planned from', () => {
     expect([...seen.at(-1).effectiveReachById.keys()]).toEqual([7]);
     await settle(() => view.rerender(tree({ locations: [{ id: 9, name: 'Wasdale' }] })));
     expect([...seen.at(-1).effectiveReachById.keys()]).toEqual([7, 9]);
+  });
+});
+
+describe('the cached region pair', () => {
+  const CACHED = { regions: [REGION], matrix: { 3: { 7: 25 } } };
+
+  it.each([['regions'], ['matrix']])('is kept when the %s read answers with an empty body', async (empty) => {
+    writeSwrCache('regionOrigin:shared', CACHED);
+    answers[empty] = '';
+    await mount();
+    expect(readSwrCache('regionOrigin:shared', POLL_INTERVAL_MS)).toEqual(CACHED);
+    expect(seen.at(-1).regions.length).toBe(empty === 'regions' ? 0 : 1);
   });
 });
