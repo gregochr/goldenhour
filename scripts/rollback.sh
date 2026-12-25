@@ -14,7 +14,11 @@
 #   3. starts the exact image digests that were running before
 #
 # Step 3 uses digests rather than :latest, because after a bad release :latest
-# is the bad release.
+# is the bad release. The pin is written as soon as the restore succeeds, and the
+# old images are started only if the restored schema version can be read and
+# matches the manifest's (when the manifest recorded one). Once the containers
+# are stopped, every early exit says what state the database and the site are in
+# and what to run next.
 #
 # THERE IS ALSO AN AUTOMATIC, IMAGE-ONLY PATH: scripts/auto-rollback.sh, run by
 # the deploy job when the post-deploy smoke check fails and SMOKE_ENFORCE is
@@ -59,6 +63,15 @@ SCHEMA_VERSION_SQL="SELECT COALESCE((
     ORDER BY CAST(SUBSTRING(version, '^[0-9]+') AS INTEGER) DESC, installed_rank DESC
     LIMIT 1), 'none')"
 
+# The `|| true` is load-bearing, not defensive noise. Without it a MISSING key
+# takes the whole script out silently: grep exits 1, pipefail promotes that to
+# the pipeline's status, the bare command substitution makes it the assignment's
+# status, and `set -e` kills the run — before printing anything. Every explicit
+# error below is then unreachable for the one input it was written for, so the
+# operator sees a rollback tool that exits 1 with no output, mid-incident.
+# Reproduced against a manifest with no `schema_version` key: it died at the
+# assignment and never reached the digest guard four lines down.
+field() { grep -o "\"$1\": *\"[^\"]*\"" "$MANIFEST" | head -1 | cut -d'"' -f4 || true; }
 # --- No argument: show what is available --------------------------------------
 if [[ $# -eq 0 ]]; then
     echo "Releases with a rollback point:"
@@ -67,11 +80,11 @@ if [[ $# -eq 0 ]]; then
         echo "  (none — pre-release backups start from the next deploy)"
         exit 0
     fi
-    for m in "${RELEASE_DIR}"/*.json; do
-        v="$(basename "$m" .json)"
-        taken="$(grep -o '"taken_at": *"[^"]*"' "$m" | cut -d'"' -f4)"
-        schema="$(grep -o '"schema_version": *"[^"]*"' "$m" | cut -d'"' -f4)"
-        echo "  ${v}  (captured ${taken}, schema ${schema})"
+    for MANIFEST in "${RELEASE_DIR}"/*.json; do
+        v="$(basename "$MANIFEST" .json)"
+        taken="$(field taken_at)"
+        schema="$(field schema_version)"
+        echo "  ${v}  (captured ${taken:-unknown}, schema ${schema:-unknown})"
     done
     echo ""
     echo "Usage: $0 <version>    — rolls back the state that <version> replaced"
@@ -82,19 +95,11 @@ VERSION="$1"
 MANIFEST="${RELEASE_DIR}/${VERSION}.json"
 [[ -f "$MANIFEST" ]] || { echo "ERROR: no manifest for ${VERSION} at ${MANIFEST}" >&2; echo "Run '$0' with no arguments to list what is available." >&2; exit 1; }
 
-# The `|| true` is load-bearing, not defensive noise. Without it a MISSING key
-# takes the whole script out silently: grep exits 1, pipefail promotes that to
-# the pipeline's status, the bare command substitution makes it the assignment's
-# status, and `set -e` kills the run — before printing anything. Every explicit
-# error below is then unreachable for the one input it was written for, so the
-# operator sees a rollback tool that exits 1 with no output, mid-incident.
-# Reproduced against a manifest with no `schema_version` key: it died at the
-# assignment and never reached the digest guard four lines down.
-field() { grep -o "\"$1\": *\"[^\"]*\"" "$MANIFEST" | head -1 | cut -d'"' -f4 || true; }
 BACKEND_IMAGE="$(field backend)"
 FRONTEND_IMAGE="$(field frontend)"
 SCHEMA_VERSION="$(field schema_version)"
 TAKEN_AT="$(field taken_at)"
+TAKEN_AT="${TAKEN_AT:-unknown}"
 DUMP_FILE="${RELEASE_DIR}/$(field dump)"
 
 # Advisory, unlike the digests below — it is read by a human off the banner and
@@ -149,14 +154,54 @@ docker exec "$PG_CONTAINER" pg_dump -U "$PG_USER" -d "$PG_DB" \
 gzip -t "$SAFETY" || { echo "ERROR: safety dump failed its check — refusing to continue." >&2; exit 1; }
 echo "    ok ($(du -h "$SAFETY" | cut -f1))"
 
+# From here the application is stopped, so no way out of this script may be silent. Whatever ends it early (a
+# failed command under `set -e`, a signal), the EXIT trap says what state the database and the site are in and
+# what to run next. STAGE is empty while there is nothing to report.
+# It never advises `docker compose start` after a restore: that restarts the stopped containers of the BAD
+# release, which would apply its migrations to the restored database.
+STAGE=""
+RERUN="$0 ${VERSION}"
+UP_OLD="cd ${COMPOSE_DIR} && docker compose up -d --no-deps goldenhour-backend goldenhour-frontend"
+# shellcheck disable=SC2329  # called from the EXIT trap
+report_unfinished() {
+    [[ -n "$STAGE" ]] || return 0
+    echo ""
+    echo "ROLLBACK OF ${VERSION} DID NOT FINISH."
+    case "$STAGE" in
+        stopping)
+            echo "  Database: unchanged."
+            echo "  Site:     may be DOWN (stopping the application containers failed part way)."
+            echo "  Next:     cd ${COMPOSE_DIR} && docker compose start goldenhour-backend goldenhour-frontend"
+            echo "            brings the current release back; then run ${RERUN} again." ;;
+        restoring)
+            echo "  Database: UNKNOWN. The restore was interrupted; it is one transaction, so it is either"
+            echo "            unchanged or fully restored."
+            echo "  Site:     DOWN (application containers stopped). Do not start them by hand."
+            echo "  Next:     ${RERUN}" ;;
+        restored)
+            echo "  Database: RESTORED to the state before ${VERSION}."
+            echo "  Site:     DOWN (application containers stopped)."
+            echo "  Images:   NOT pinned. Do not run 'docker compose up' now: it would start the bad release."
+            echo "  Next:     fix the error above (is ${COMPOSE_DIR} writable, is the disk full?), then ${RERUN}" ;;
+        pinned)
+            echo "  Database: RESTORED; schema ${RESTORED_SCHEMA}."
+            echo "  Site:     DOWN or partly started. Production is pinned to the previous images."
+            echo "  Next:     ${UP_OLD}" ;;
+    esac
+    echo "  The state before this run is saved in ${SAFETY}"
+}
+trap 'report_unfinished >&2' EXIT
+
 # --- 2. Stop the app, leaving the database up ---------------------------------
 # The restore uses --clean, whose DROPs fail while the backend holds connections.
 echo "==> Stopping application containers (database stays up)"
 cd "$COMPOSE_DIR"
+STAGE="stopping"
 docker compose stop goldenhour-backend goldenhour-frontend
 
 # --- 3. Restore -----------------------------------------------------------------
 echo "==> Restoring ${DUMP_FILE}"
+STAGE="restoring"
 # ON_ERROR_STOP + --single-transaction, both required:
 #   Without ON_ERROR_STOP, psql reports success having skipped every statement it
 #   could not apply, so a dump that restores half its tables still printed
@@ -168,20 +213,22 @@ echo "==> Restoring ${DUMP_FILE}"
 if ! gunzip -c "$DUMP_FILE" | docker exec -i "$PG_CONTAINER" psql -U "$PG_USER" -d "$PG_DB" \
         -v ON_ERROR_STOP=1 --single-transaction >/dev/null; then
     echo "ERROR: restore failed and was rolled back — the database is unchanged." >&2
-    echo "       Production is still on the bad release. Restart the containers with:" >&2
-    echo "         docker compose start goldenhour-backend goldenhour-frontend" >&2
+    echo "  Database: unchanged." >&2
+    echo "  Site:     DOWN (application containers stopped). Production is still on the bad release." >&2
+    echo "  Next:     cd ${COMPOSE_DIR} && docker compose start goldenhour-backend goldenhour-frontend" >&2
+    STAGE=""
     exit 1
 fi
-RESTORED_SCHEMA="$(docker exec "$PG_CONTAINER" psql -U "$PG_USER" -d "$PG_DB" -tAc \
-    "$SCHEMA_VERSION_SQL" | tr -d '[:space:]')"
-echo "    schema now at ${RESTORED_SCHEMA} (expected ${SCHEMA_VERSION})"
+STAGE="restored"
 
-# --- 4. Pin the old digests and start ------------------------------------------
+# --- 4. Pin the old digests ----------------------------------------------------
+# Pinned as soon as the database is restored, before anything else can fail: from here a bare
+# `docker compose up` starts the previous build, not the bad release.
 # Written as a compose override so the real docker-compose.yml is untouched.
 # It stays on disk deliberately: while it exists, production is pinned to the
 # rolled-back build and a stray `docker compose up` cannot silently restore the
 # broken release. Delete it when you fix forward.
-cat > "$OVERRIDE_FILE" <<OVERRIDE
+cat > "${OVERRIDE_FILE}.partial" <<OVERRIDE
 # Written by scripts/rollback.sh (the MANUAL rollback, database restored) for release ${VERSION}
 # at $(date -u +%Y-%m-%dT%H:%M:%SZ). Production is pinned to the build that preceded ${VERSION}.
 # DELETE THIS FILE when rolling forward again; a bare 'docker compose up' without it
@@ -192,11 +239,42 @@ services:
   goldenhour-frontend:
     image: ${FRONTEND_IMAGE}
 OVERRIDE
+mv "${OVERRIDE_FILE}.partial" "$OVERRIDE_FILE"
+
+# --- 5. Start, only against a schema that is known to match ---------------------
+RESTORED_SCHEMA="$(docker exec "$PG_CONTAINER" psql -U "$PG_USER" -d "$PG_DB" -tAc \
+    "$SCHEMA_VERSION_SQL" | tr -d '[:space:]')" || RESTORED_SCHEMA=""
+echo "    schema now at ${RESTORED_SCHEMA:-(could not be read)} (expected ${SCHEMA_VERSION})"
+REFUSAL=""
+if [[ -z "$RESTORED_SCHEMA" ]]; then
+    REFUSAL="the restored schema version could not be read"
+else
+    case "$SCHEMA_VERSION" in
+        "not recorded"|unknown|none) ;; # nothing to compare with: the restore and the digests are one pair
+        "$RESTORED_SCHEMA") ;;
+        *) REFUSAL="the restored schema is ${RESTORED_SCHEMA}, but the manifest recorded ${SCHEMA_VERSION}" ;;
+    esac
+fi
+if [[ -n "$REFUSAL" ]]; then
+    {
+        echo ""
+        echo "ROLLBACK OF ${VERSION} STOPPED BEFORE STARTING THE APPLICATION: ${REFUSAL}."
+        echo "  Database: RESTORED from ${DUMP_FILE}"
+        echo "  Site:     DOWN (application containers stopped). Production is pinned to the previous images."
+        echo "  Check:    docker exec ${PG_CONTAINER} psql -U ${PG_USER} -d ${PG_DB} -c \"SELECT version, success FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 5\""
+        echo "  Next:     ${RERUN}   (restores again and re-checks)"
+        echo "            Only if the check shows schema ${SCHEMA_VERSION}: ${UP_OLD}"
+        echo "  The state before this run is saved in ${SAFETY}"
+    } >&2
+    STAGE=""
+    exit 1
+fi
+STAGE="pinned"
 
 echo "==> Starting the previous images"
 docker compose -f docker-compose.yml -f "$OVERRIDE_FILE" up -d --no-deps goldenhour-backend goldenhour-frontend
 
-# --- 5. Confirm it came back ----------------------------------------------------
+# --- 6. Confirm it came back ----------------------------------------------------
 echo "==> Waiting for backend health"
 healthy=false
 for _ in $(seq 1 30); do
@@ -209,6 +287,7 @@ for _ in $(seq 1 30); do
     sleep 5
 done
 
+STAGE=""
 cat <<DONE
 
 ────────────────────────────────────────────────────────────────────────

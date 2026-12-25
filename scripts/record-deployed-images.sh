@@ -49,6 +49,8 @@ FRONTEND_CONTAINER="${FRONTEND_CONTAINER:-goldenhour-frontend}"
 LEDGER="${DEPLOYED_IMAGES_LEDGER:-${HOME}/goldenhour-data/deployed-images.json}"
 
 log() { echo "[record-deployed-images] $*"; }
+# Warnings go to stderr: entry_for's stdout IS the record, so anything else printed there corrupts it.
+warn() { log "WARN: $*" >&2; }
 
 mkdir -p "$(dirname "$LEDGER")"
 
@@ -60,14 +62,13 @@ entry_for() {
     local container="$1" image_id digest
     image_id="$(docker inspect --format='{{.Image}}' "$container" 2>/dev/null || true)"
     if [[ -z "$image_id" ]]; then
-        log "WARN: ${container} is not running — no digest recorded"
+        warn "${container} is not running — no digest recorded"
         return 0
     fi
     digest="$(docker inspect --format='{{if .RepoDigests}}{{index .RepoDigests 0}}{{end}}' \
         "$image_id" 2>/dev/null || true)"
     if [[ -z "$digest" ]]; then
-        log "WARN: ${container} image ${image_id} carries no RepoDigest — nothing to record."
-        log "      The next release falls back to reading the container directly."
+        warn "${container} image ${image_id} carries no RepoDigest — nothing new to record for it."
         return 0
     fi
     printf '%s\t%s\t%s\n' "$container" "$image_id" "$digest"
@@ -76,17 +77,20 @@ entry_for() {
 RECORDS="$( { entry_for "$BACKEND_CONTAINER"; entry_for "$FRONTEND_CONTAINER"; } || true )"
 
 if [[ -z "$RECORDS" ]]; then
-    log "WARN: nothing to record — the next release falls back to reading the "
-    log "      running containers directly, as it does today."
+    warn "nothing to record — the ledger is left as it is; the next release reads the running"
+    warn "containers directly first."
     exit 0
 fi
 
 if ! command -v python3 >/dev/null 2>&1; then
-    log "WARN: python3 unavailable — skipping ledger write"
+    warn "python3 unavailable — skipping ledger write"
     exit 0
 fi
 
-printf '%s\n' "$RECORDS" | LEDGER="$LEDGER" python3 -c '
+# A container that could not be recorded keeps its earlier entry, if there is one. pre-release-backup.sh uses an
+# entry only while the running image ID still equals the recorded one, so an old entry cannot pin the wrong build,
+# and it is the fallback for exactly the image that has stopped reporting a digest.
+printf '%s\n' "$RECORDS" | LEDGER="$LEDGER" NAMES="${BACKEND_CONTAINER} ${FRONTEND_CONTAINER}" python3 -c '
 import json, sys, os, datetime
 ledger = os.environ["LEDGER"]
 entries = {}
@@ -96,6 +100,14 @@ for line in sys.stdin:
         continue
     container, image_id, digest = line.split("\t")
     entries[container] = {"imageId": image_id, "repoDigest": digest}
+try:
+    with open(ledger) as fh:
+        earlier = json.load(fh).get("containers", {})
+    for name in os.environ["NAMES"].split():
+        if name not in entries and name in earlier:
+            entries[name] = earlier[name]
+except Exception:
+    pass  # no earlier ledger, or an unreadable one: record what we have
 payload = {
     "recordedAt": datetime.datetime.now(datetime.timezone.utc)
         .strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -108,7 +120,7 @@ with open(tmp, "w") as fh:
 os.replace(tmp, ledger)
 print(f"  recorded {len(entries)} container(s)")
 ' || {
-    log "WARN: ledger write failed — the next release falls back to the direct read"
+    warn "ledger write failed — the next release falls back to the direct read"
     exit 0
 }
 

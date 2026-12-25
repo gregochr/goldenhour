@@ -26,9 +26,21 @@ new_case() {
 #!/bin/bash
 echo "docker $*" >> "$CALL_LOG"
 case "$*" in
-    *ON_ERROR_STOP*) cat > "$RESTORED_SQL"; exit "${RESTORE_RC:-0}" ;;
+    *ON_ERROR_STOP*)
+        cat > "$RESTORED_SQL"
+        [[ -z "${KILL_DURING_RESTORE:-}" ]] || kill -TERM "$PPID"
+        exit "${RESTORE_RC:-0}" ;;
     *pg_dump*) echo "-- the current state"; exit "${PG_DUMP_RC:-0}" ;;
-    *psql*) echo "195" ;;
+    *psql*)
+        # After the restore, SCHEMA_AFTER is what the read returns; SCHEMA_RC makes it fail.
+        if [[ -f "$RESTORED_SQL" ]]; then
+            [[ "${SCHEMA_RC:-0}" = 0 ]] || exit "$SCHEMA_RC"
+            echo "${SCHEMA_AFTER-190}"
+        else
+            echo "195"
+        fi ;;
+    "compose stop"*) exit "${STOP_RC:-0}" ;;
+    *" up -d "*) exit "${UP_RC:-0}" ;;
     *actuator/health*) exit "${HEALTH_RC:-0}" ;;
 esac
 exit 0
@@ -38,7 +50,8 @@ EOT
     : > "$CASE/calls.log"
     export PATH="$CASE/bin:$ORIGINAL_PATH" CALL_LOG="$CASE/calls.log" RESTORED_SQL="$CASE/restored.sql"
     export BACKUP_DIR="$CASE/backups" COMPOSE_DIR="$CASE/compose"
-    export PG_DUMP_RC=0 RESTORE_RC=0 HEALTH_RC=0
+    export PG_DUMP_RC=0 RESTORE_RC=0 HEALTH_RC=0 SCHEMA_RC=0 STOP_RC=0 UP_RC=0 KILL_DURING_RESTORE=""
+    unset SCHEMA_AFTER
     R="$BACKUP_DIR/pre-release"
     PIN="$COMPOSE_DIR/docker-compose.override.yml"
 }
@@ -145,5 +158,127 @@ run_rollback v9 v9
 assert_eq "exit 1" 1 "$RC"
 assert_not_contains "nothing stopped" "$(cat "$CALL_LOG")" "compose"
 assert_not_contains "nothing restored" "$(cat "$CALL_LOG")" "ON_ERROR_STOP"
+
+echo "-- the list goes on past a manifest with keys missing"
+new_case
+seed_manifest
+echo '{"taken_at": "2026-01-01T00:00:00Z"}' > "$R/v1.json"
+echo '{"rollback_to": {"schema_version": "7"}}' > "$R/v2.json"
+echo 'not json' > "$R/v3.json"
+run_rollback ""
+assert_eq "exit 0" 0 "$RC"
+assert_contains "no schema" "$OUT" "v1  (captured 2026-01-01T00:00:00Z, schema unknown)"
+assert_contains "no time" "$OUT" "v2  (captured unknown, schema 7)"
+assert_contains "neither" "$OUT" "v3  (captured unknown, schema unknown)"
+assert_contains "the later one is listed too" "$OUT" "v9  (captured 2026-01-02T03:04:05Z, schema 190)"
+assert_contains "usage" "$OUT" "Usage:"
+
+echo "-- a manifest with no taken_at says unknown in the plan"
+new_case
+seed_manifest
+grep -v '"taken_at"' "$R/v9.json" > "$CASE/m" && cp "$CASE/m" "$R/v9.json"
+run_rollback nope v9
+assert_contains "captured unknown" "$OUT" "Captured:          unknown"
+
+# What every end after the containers stop must say.
+never_start_advice() { assert_not_contains "$1: never advises a bare start" "$OUT" "docker compose start"; }
+
+echo "-- the schema read fails after a successful restore: pinned, not started, and told"
+new_case
+seed_manifest
+export SCHEMA_RC=2
+run_rollback v9 v9
+assert_eq "exit 1" 1 "$RC"
+assert_file_has "pinned to the old backend" "$PIN" "image: ghcr.io/x/backend@sha256:aaa"
+assert_not_contains "nothing started" "$(cat "$CALL_LOG")" " up -d"
+assert_contains "database state" "$OUT" "Database: RESTORED"
+assert_contains "site state" "$OUT" "Site:     DOWN"
+assert_contains "says why" "$OUT" "could not be read"
+assert_contains "next command" "$OUT" "$SCRIPTS/rollback.sh v9"
+never_start_advice "read fails"
+
+for found in 195 none ""; do
+    echo "-- the restored schema is '$found', not 190: not started"
+    new_case
+    seed_manifest
+    export SCHEMA_AFTER="$found"
+    run_rollback v9 v9
+    assert_eq "exit 1" 1 "$RC"
+    assert_not_contains "nothing started" "$(cat "$CALL_LOG")" " up -d"
+    assert_file_exists "pinned" "$PIN"
+    assert_contains "site state" "$OUT" "Site:     DOWN"
+    never_start_advice "schema '$found'"
+done
+
+for expected in unknown ""; do
+    echo "-- the manifest's schema is '$expected' (not recorded): a successful read is enough, as before"
+    new_case
+    seed_manifest
+    sed "s/\"schema_version\": \"190\"/\"schema_version\": \"$expected\"/" "$R/v9.json" > "$CASE/m"
+    cp "$CASE/m" "$R/v9.json"
+    export SCHEMA_AFTER=188
+    run_rollback v9 v9
+    assert_eq "exit 0" 0 "$RC"
+    assert_contains "started" "$(cat "$CALL_LOG")" " up -d"
+done
+
+echo "-- stopping the containers fails"
+new_case
+seed_manifest
+export STOP_RC=1
+run_rollback v9 v9
+assert_eq "exit 1" 1 "$RC"
+assert_contains "database state" "$OUT" "Database: unchanged"
+assert_contains "next command" "$OUT" "docker compose start goldenhour-backend goldenhour-frontend"
+assert_not_contains "no restore" "$(cat "$CALL_LOG")" "ON_ERROR_STOP"
+
+echo "-- a failed restore also says the site is down"
+new_case
+seed_manifest
+export RESTORE_RC=3
+run_rollback v9 v9
+assert_contains "site state" "$OUT" "Site:     DOWN"
+assert_eq "explained once" 1 "$(printf '%s\n' "$OUT" | grep -c 'Database:')"
+
+echo "-- killed during the restore"
+new_case
+seed_manifest
+export KILL_DURING_RESTORE=1
+run_rollback v9 v9
+assert_eq "not a success" 1 "$((RC != 0))"
+assert_contains "database state" "$OUT" "Database: UNKNOWN"
+assert_contains "next command" "$OUT" "$SCRIPTS/rollback.sh v9"
+never_start_advice "killed"
+
+echo "-- the pin cannot be written after the restore"
+new_case
+seed_manifest
+mkdir "$PIN.partial"
+run_rollback v9 v9
+assert_eq "exit 1" 1 "$RC"
+assert_file_missing "no pin" "$PIN"
+assert_contains "database state" "$OUT" "Database: RESTORED"
+assert_contains "warns against up" "$OUT" "NOT pinned"
+assert_contains "next command" "$OUT" "$SCRIPTS/rollback.sh v9"
+assert_not_contains "nothing started" "$(cat "$CALL_LOG")" " up -d"
+never_start_advice "no pin"
+
+echo "-- starting the old images fails"
+new_case
+seed_manifest
+export UP_RC=1
+run_rollback v9 v9
+assert_eq "exit 1" 1 "$RC"
+assert_contains "database state" "$OUT" "Database: RESTORED"
+assert_contains "next command" "$OUT" \
+    "cd $COMPOSE_DIR && docker compose up -d --no-deps goldenhour-backend goldenhour-frontend"
+never_start_advice "up fails"
+
+echo "-- a successful run prints no failure report"
+new_case
+seed_manifest
+run_rollback v9 v9
+assert_eq "exit 0" 0 "$RC"
+assert_not_contains "no report" "$OUT" "DID NOT FINISH"
 
 finish_tests
