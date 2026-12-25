@@ -128,7 +128,7 @@ function startRefresh(storedRefresh) {
   return refreshAccessToken(storedRefresh)
     .then((data) => {
       if (!isStillStored(storedRefresh)) {
-        if (data.refreshToken) logout(data.refreshToken, data.accessToken).catch(() => {});
+        if (data.refreshToken) void logout(data.refreshToken, data.accessToken).catch(() => {});
         return null;
       }
       // Persisting the new tokens is guarded separately from the refresh call itself. A
