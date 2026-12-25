@@ -1,5 +1,7 @@
 package com.gregochr.goldenhour.model.comingup;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import java.time.LocalDate;
 import java.util.List;
 
@@ -20,12 +22,15 @@ import java.util.List;
  * @param bands      the surprise-score band edges; null until P2
  * @param counts     fixed/forecast/family counts; null until P2
  * @param entries    the chronology entries, ascending by start date then span length
+ * @param degraded   true when a read failed while building, so the feed is thinner than the data
+ *                   supports; never on the wire, read only by {@code AlmanacService}'s cache
  */
 public record ComingUpResponse(
         LocalDate builtFor,
         ComingUpBands bands,
         ComingUpCounts counts,
-        List<ComingUpEntry> entries) {
+        List<ComingUpEntry> entries,
+        @JsonIgnore boolean degraded) {
 
     /**
      * Normalises the collections so a consumer never has to null-check them.
@@ -35,12 +40,25 @@ public record ComingUpResponse(
     }
 
     /**
+     * A response built with every read succeeding.
+     *
+     * @param builtFor the served UK civil date
+     * @param bands    the surprise-score band edges
+     * @param counts   fixed/forecast/family counts
+     * @param entries  the chronology entries
+     */
+    public ComingUpResponse(LocalDate builtFor, ComingUpBands bands, ComingUpCounts counts,
+            List<ComingUpEntry> entries) {
+        this(builtFor, bands, counts, entries, false);
+    }
+
+    /**
      * Returns a copy with {@code entries} replaced.
      *
      * @param newEntries the replacement entries
      * @return the copy
      */
     public ComingUpResponse withEntries(List<ComingUpEntry> newEntries) {
-        return new ComingUpResponse(builtFor, bands, counts, newEntries);
+        return new ComingUpResponse(builtFor, bands, counts, newEntries, degraded);
     }
 }

@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 import static com.gregochr.goldenhour.service.comingup.EventFacts.DATE_LABEL;
 import static com.gregochr.goldenhour.service.comingup.EventFacts.DAY_LABEL;
@@ -92,22 +93,25 @@ final class TideEntryEnricher {
         // below clears it.
         s.interim = true;
 
-        Optional<TideRunBuilder.RunPeak> peakOpt =
-                tideRunBuilder.peakRange(datesOf(event), coastalRoster);
+        Optional<TideRunBuilder.RunPeak> peakOpt = read(s, "peak tide range", Optional.empty(),
+                () -> tideRunBuilder.peakRange(datesOf(event), coastalRoster));
         if (peakOpt.isPresent()) {
             TideRunBuilder.RunPeak peak = peakOpt.get();
             s.tideRangeMetres = peak.rangeMetres();
             // Before the TideStats branch below: a merged supermoon's moonrise is read at this
             // location and must not depend on whether range statistics resolved.
             s.representative = peak.representative();
-            s.dayRanges = dayRangesOf(peak.representative(), event);
+            s.dayRanges = dayRangesOf(peak.representative(), s);
             DailyRangeHistory.YearSample year = rankDays(builtFor, peak.representative(), s);
             s.metric = event.meta().get("range");
 
-            Optional<TideStats> stats = tideService.getTideStats(peak.representative().getId());
-            if (stats.isPresent()) {
-                List<Double> history = tideRunPeakHistory.peakRanges(
-                        peak.representative(), coastalRoster, builtFor, event.startDate());
+            Optional<TideStats> stats = read(s, "tide statistics", Optional.empty(),
+                    () -> tideService.getTideStats(peak.representative().getId()));
+            // Null when there are no statistics or the history could not be read; an empty history is an answer.
+            List<Double> history = stats.isEmpty() ? null : read(s, "run-peak history", null,
+                    () -> tideRunPeakHistory.peakRanges(
+                            peak.representative(), coastalRoster, builtFor, event.startDate()));
+            if (history != null) {
                 SurpriseScore.MagnitudeResult result = SurpriseScore.magnitudeFromHistory(
                         history, peak.rangeMetres(), scoringProperties.getMagnitude());
                 s.magnitudeBits = result.bits();
@@ -180,21 +184,15 @@ final class TideEntryEnricher {
      * would crown a partial-coverage run's first measured day). Empty unless at least two days are
      * derivable.
      */
-    private List<ComingUpDayRange> dayRangesOf(LocationEntity representative, AlmanacEvent event) {
+    private List<ComingUpDayRange> dayRangesOf(LocationEntity representative, StagedEntry s) {
+        AlmanacEvent event = s.event;
         List<LocalDate> runDates = datesOf(event);
         List<LocalDate> shoulders = shoulderDatesOf(event);
         List<LocalDate> wanted = new ArrayList<>(runDates);
         wanted.addAll(shoulders);
         wanted.sort(null);
-        Map<LocalDate, Double> ranges;
-        try {
-            ranges = tideRunBuilder.dailyRangesAt(representative, wanted);
-        } catch (RuntimeException e) {
-            // Bars are decoration on a card that is complete without them: degrade, never fail the feed.
-            log.warn("Coming up: per-day tide ranges unavailable for {} {}: {}", event.type(),
-                    event.startDate(), e.toString());
-            return List.of();
-        }
+        Map<LocalDate, Double> ranges = read(s, "per-day tide ranges", Map.of(),
+                () -> tideRunBuilder.dailyRangesAt(representative, wanted));
         // The "fewer than two" rule is about the run, so a shoulder can never make up the numbers.
         if (runDates.stream().filter(ranges::containsKey).count() < 2) {
             return List.of();
@@ -245,14 +243,8 @@ final class TideEntryEnricher {
         if (s.dayRanges.isEmpty()) {
             return null;
         }
-        DailyRangeHistory.YearSample year;
-        try {
-            year = dailyRangeHistory.sampleFor(representative, builtFor);
-        } catch (RuntimeException e) {
-            log.warn("Coming up: year of daily tide ranges unavailable for {} {}: {}", s.event.type(),
-                    s.event.startDate(), e.toString());
-            return null;
-        }
+        DailyRangeHistory.YearSample year = read(s, "year of daily tide ranges", null,
+                () -> dailyRangeHistory.sampleFor(representative, builtFor));
         if (year == null || !year.sufficient()) {
             return null;
         }
@@ -262,6 +254,21 @@ final class TideEntryEnricher {
                 .toList();
         s.rangeAverageMetres = year.average();
         return year;
+    }
+
+    /**
+     * One repository-backed read behind a card. A card is complete enough without any one of them, so a
+     * failure warns, marks the entry degraded and yields {@code fallback}; it never fails the feed.
+     */
+    private <T> T read(StagedEntry s, String what, T fallback, Supplier<T> query) {
+        try {
+            return query.get();
+        } catch (RuntimeException e) {
+            s.degraded = true;
+            log.warn("Coming up: {} unavailable for {} {}: {}", what, s.event.type(), s.event.startDate(),
+                    e.toString());
+            return fallback;
+        }
     }
 
     // ── Fact-row builders ───────────────────────────────────────────────────

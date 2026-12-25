@@ -27,6 +27,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import static com.gregochr.goldenhour.service.comingup.CoincidenceMerger.complementary;
@@ -126,7 +127,9 @@ public class ComingUpAssembler {
      */
     public ComingUpResponse assemble(LocalDate builtFor, List<AlmanacEvent> eligibleEvents,
             List<AlmanacEvent> partnersOnly) {
-        List<LocationEntity> coastalRoster = coastalRoster();
+        Optional<List<LocationEntity>> roster = coastalRoster();
+        List<LocationEntity> coastalRoster = roster.orElse(List.of());
+        boolean degraded = roster.isEmpty();
 
         List<StagedEntry> staged = new ArrayList<>();
         for (AlmanacEvent event : eligibleEvents) {
@@ -151,11 +154,15 @@ public class ComingUpAssembler {
                 staged.add(partner);
             } catch (RuntimeException e) {
                 // A partner can never fail the feed: drop it, and the eligible event stays unmerged.
+                degraded = true;
                 LOG.warn("Coming up partner {} {}..{} could not be staged and was dropped: {}",
                         LogSanitizer.sanitize(event.type()), event.startDate(), event.endDate(),
                         LogSanitizer.sanitize(e.toString()));
             }
         }
+
+        // Before the merge, which drops StagedEntry objects from the list.
+        degraded |= staged.stream().anyMatch(s -> s.degraded);
 
         // Superlatives/thresholds MUST run before the merge: they compare a tide run's own range
         // against every other tide run in the window, and mergeCoincidences can fold a whole tide
@@ -188,7 +195,7 @@ public class ComingUpAssembler {
                 scoringProperties.getBands().getList(),
                 scoringProperties.getBands().getAnnounce(),
                 scoringProperties.getBands().getInterrupt());
-        return new ComingUpResponse(builtFor, bands, countsOf(entries), entries);
+        return new ComingUpResponse(builtFor, bands, countsOf(entries), entries, degraded);
     }
 
     // ── Staging: one entry, before merge/superlative/threshold passes ─────────
@@ -221,6 +228,8 @@ public class ComingUpAssembler {
      * The coastal roster tide-run scoring is measured against, degrading to an empty list on a DB
      * failure rather than propagating it.
      *
+     * <p>A failed read answers empty-handed, so the build is marked degraded; an empty roster is an answer.
+     *
      * <p>{@code AlmanacService.build()} isolates each {@code AlmanacSource} the same way — one
      * source failing must not blank the feed. This read sits outside that per-source protection
      * (it happens once, before any source-specific enrichment), so without its own guard a
@@ -231,15 +240,15 @@ public class ComingUpAssembler {
      * scoring, no {@code tide} field, no metric — exactly {@link TideEntryEnricher#enrichTide}'s existing degrade
      * path for a representative it could not resolve.
      *
-     * @return the coastal roster, or an empty list if it could not be fetched
+     * @return the coastal roster, or empty if it could not be fetched
      */
-    private List<LocationEntity> coastalRoster() {
+    private Optional<List<LocationEntity>> coastalRoster() {
         try {
-            return locationRepository.findCoastalLocations();
+            return Optional.of(locationRepository.findCoastalLocations());
         } catch (RuntimeException e) {
             LOG.warn("Coastal roster fetch failed — tide-run entries in this build will score "
                     + "without a distribution rather than the whole feed failing: {}", e.toString());
-            return List.of();
+            return Optional.empty();
         }
     }
 

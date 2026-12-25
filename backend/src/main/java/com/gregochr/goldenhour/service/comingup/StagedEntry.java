@@ -61,6 +61,8 @@ final class StagedEntry {
     LocalDate endDate;
     /** The entry's title — the event's own until a merge composes the host's with the other's. */
     String title;
+    /** True when a read failed while this entry was staged, so it says less than the data supports. */
+    boolean degraded;
     /** Days a merged entry marks per topic; empty until a merge, and served only then. */
     List<ComingUpDayMark> dayMarks = List.of();
     /** A tide run's per-day ranges; the run's own on a merged entry, whichever topic hosts. */
