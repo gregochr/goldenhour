@@ -72,7 +72,7 @@ section{padding:104px 0 0}
 .price li::before{content:'';width:5px;height:5px;border-radius:50%;background:var(--ink-3);transform:translateY(-3px)}
 .price .foot-cta{margin-top:auto;padding-top:26px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
 .price .fine{font-size:13.5px;color:var(--ink-2)}
-.price .pnote{margin-top:auto;padding-top:26px;font-size:14px;color:var(--ink-2);border-top:1px solid var(--line);margin-top:26px}
+.price .pnote{padding-top:26px;font-size:14px;color:var(--ink-2);border-top:1px solid var(--line);margin-top:26px}
 .qs{margin-top:40px}
 .qs .all{margin-top:24px;font-size:15px}
 /* closing */

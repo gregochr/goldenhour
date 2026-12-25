@@ -190,6 +190,35 @@ function nightWindowOf(start, end) {
   return from && to ? `${from}–${to}` : null;
 }
 
+/** The fields a solar card and a night card open with, in the order both have them. */
+function pickBase(pick, name) {
+  return {
+    rank: pick.rank,
+    locationId: pick.locationId,
+    name,
+    regionName: pick.regionName ?? null,
+    date: pick.date,
+    targetType: pick.targetType,
+    windowId: pick.windowId ?? null,
+    windowKey: windowKey(pick.date, pick.targetType),
+    why: typeof pick.why === 'string' ? pick.why : '',
+  };
+}
+
+/**
+ * A night's served start and end, read together off one row: the pick's own when it has a start, else
+ * whichever kind's row is held.
+ */
+function nightSpan(own, astroRow, auroraRow) {
+  const row = own.nightStart ? own : (astroRow ?? auroraRow);
+  return { nightStart: row?.nightStart ?? null, nightEnd: row?.nightEnd ?? null };
+}
+
+/** The first whole-number Bortle class among the rows, or null. */
+function bortleOf(rows) {
+  return rows.map((row) => row?.bortleClass).find((value) => Number.isInteger(value)) ?? null;
+}
+
 /**
  * One NIGHT pick's card (`docs/engineering/ask-night-plan.md` §2.6): joined by (date, kind) to the night
  * payloads, never to the briefing — the briefing is the solar contract, and no slot of it holds a night.
@@ -214,38 +243,25 @@ function nightCard(pick, nights, homeReachById) {
   if (!name) return null;
   const astroStars = boundedRating(astroRow?.stars);
   const auroraStars = boundedRating(auroraRow?.stars);
-  const rating = isAstro ? astroStars : auroraStars;
-  const otherRating = isAstro ? auroraStars : astroStars;
-  const windowRow = own.nightStart ? own : (astroRow ?? auroraRow);
-  const nightStart = windowRow?.nightStart ?? null;
-  const nightEnd = windowRow?.nightEnd ?? null;
-  const bortle = [own, astroRow, auroraRow]
-    .map((row) => row?.bortleClass)
-    .find((value) => Number.isInteger(value)) ?? null;
+  const [rating, otherRating] = isAstro ? [astroStars, auroraStars] : [auroraStars, astroStars];
+  const [kindWord, otherKindWord] = isAstro ? ['astro', 'aurora'] : ['aurora', 'astro'];
+  const { nightStart, nightEnd } = nightSpan(own, astroRow, auroraRow);
   const nightWord = nightLabel(pick.date, todayStr);
   const driveMinutes = homeDriveMinutes(homeReachById, pick.locationId);
   return {
-    rank: pick.rank,
-    locationId: pick.locationId,
-    name,
-    regionName: pick.regionName ?? null,
-    date: pick.date,
-    targetType: pick.targetType,
-    windowId: pick.windowId ?? null,
-    windowKey: windowKey(pick.date, pick.targetType),
-    why: typeof pick.why === 'string' ? pick.why : '',
+    ...pickBase(pick, name),
     rating,
     verdict: null,
     verdictLabel: null,
     night: true,
-    kind: isAstro ? 'astro' : 'aurora',
+    kind: kindWord,
     nightWord,
     astroStars,
     auroraStars,
     nightStart,
     nightEnd,
     nightWindow: nightWindowOf(nightStart, nightEnd),
-    bortle,
+    bortle: bortleOf([own, astroRow, auroraRow]),
     moon: moonOf(astroRow),
     clearSky: textOrNull(astroRow?.cloudExplanation),
     // The night's start is the time "Leave home" counts back from, and the one clock the minimised line shows.
@@ -262,11 +278,63 @@ function nightCard(pick, nights, homeReachById) {
       name,
       windowWord: shortWindow(pick),
       nightWord,
-      kindWord: isAstro ? 'astro' : 'aurora',
+      kindWord,
       rating,
-      otherKindWord: isAstro ? 'aurora' : 'astro',
+      otherKindWord,
       otherRating,
     }),
+  };
+}
+
+/** A solar pick's tide fact as the card draws it, or null when the place has none. */
+function tideOf(fact) {
+  const tier = tierOf(fact);
+  return tier
+    ? {
+      tier,
+      state: fact.state ?? null,
+      shortfall: fact.shortfall ?? null,
+      clause: tideAccessibleClause(tier, fact.shortfall, fact.state),
+    }
+    : null;
+}
+
+/**
+ * One SOLAR pick's card, joined to the briefing's slot, its event time and its tide fact; null when the
+ * pick is not a sunrise or sunset, or the briefing has no slot or name for it.
+ */
+function solarCard(pick, {
+  briefingDays, slotIdx, tideIdx, homeReachById,
+}) {
+  if (!meridiemOf(pick.targetType)) return null;
+  const slot = slotFor(briefingDays, pick);
+  if (!slot) return null;
+  const name = slot.locationName || pick.locationName;
+  if (!name) return null;
+  const rating = boundedRating(slot.claudeRating);
+  // A SLOT's verdict, so the slot-level words (SLOT_VERDICT_LABEL: UNRATED reads "Not rated", never
+  // the region's "Too few rated"). UNRATED passes through as itself — it is a known value, and the
+  // chip's tier colour (`.wf-ask-sc[data-tier]`) has no rule for it, which is the neutral AWAITING
+  // ink by design (unrated-verdict-plan.md U2): a place nothing has rated gets no verdict hue. A
+  // value this map does not know still collapses to AWAITING, never to a recommending word.
+  const verdict = SLOT_VERDICT_LABEL[slot.displayVerdict] ? slot.displayVerdict : 'AWAITING';
+  const timed = lookupForWindow(slotIdx, pick.locationId, name, pick.date, pick.targetType);
+  const fact = lookupForWindow(tideIdx, pick.locationId, name, pick.date, pick.targetType);
+  const driveMinutes = homeDriveMinutes(homeReachById, pick.locationId);
+  return {
+    ...pickBase(pick, name),
+    rating,
+    verdict,
+    verdictLabel: SLOT_VERDICT_LABEL[verdict],
+    eventTime: formatEventTimeUk(timed?.eventTime) ?? null,
+    eventInstant: timed?.eventTime ?? null,
+    summary: textOrNull(slot.claudeSummary),
+    dayWord: shortDow(pick.date),
+    shortWindow: shortWindow(pick),
+    driveMinutes,
+    driveLabel: formatDriveDuration(driveMinutes),
+    tide: tideOf(fact),
+    label: pickLabel({ rank: pick.rank, name, date: pick.date, targetType: pick.targetType, rating }),
   };
 }
 
@@ -314,8 +382,12 @@ function nightCard(pick, nights, homeReachById) {
  */
 export function buildPickCards(picks, briefingDays, homeReachById, nights = null) {
   if (!Array.isArray(picks) || picks.length === 0) return [];
-  const slotIdx = buildSlotIndex(briefingDays);
-  const tideIdx = buildTideAlignmentIndex(briefingDays);
+  const sources = {
+    briefingDays,
+    slotIdx: buildSlotIndex(briefingDays),
+    tideIdx: buildTideAlignmentIndex(briefingDays),
+    homeReachById,
+  };
   const cards = [];
   for (const pick of picks) {
     if (!pick || !Number.isInteger(pick.rank) || pick.locationId == null
@@ -325,54 +397,8 @@ export function buildPickCards(picks, briefingDays, homeReachById, nights = null
       if (night) cards.push(night);
       continue;
     }
-    if (!meridiemOf(pick.targetType)) continue;
-    const slot = slotFor(briefingDays, pick);
-    if (!slot) continue;
-    const name = slot.locationName || pick.locationName;
-    if (!name) continue;
-    const rating = boundedRating(slot.claudeRating);
-    // A SLOT's verdict, so the slot-level words (SLOT_VERDICT_LABEL: UNRATED reads "Not rated", never
-    // the region's "Too few rated"). UNRATED passes through as itself — it is a known value, and the
-    // chip's tier colour (`.wf-ask-sc[data-tier]`) has no rule for it, which is the neutral AWAITING
-    // ink by design (unrated-verdict-plan.md U2): a place nothing has rated gets no verdict hue. A
-    // value this map does not know still collapses to AWAITING, never to a recommending word.
-    const verdict = SLOT_VERDICT_LABEL[slot.displayVerdict] ? slot.displayVerdict : 'AWAITING';
-    const timed = lookupForWindow(slotIdx, pick.locationId, name, pick.date, pick.targetType);
-    const fact = lookupForWindow(tideIdx, pick.locationId, name, pick.date, pick.targetType);
-    const tier = tierOf(fact);
-    const driveMinutes = homeDriveMinutes(homeReachById, pick.locationId);
-    cards.push({
-      rank: pick.rank,
-      locationId: pick.locationId,
-      name,
-      regionName: pick.regionName ?? null,
-      date: pick.date,
-      targetType: pick.targetType,
-      windowId: pick.windowId ?? null,
-      windowKey: windowKey(pick.date, pick.targetType),
-      why: typeof pick.why === 'string' ? pick.why : '',
-      rating,
-      verdict,
-      verdictLabel: SLOT_VERDICT_LABEL[verdict],
-      eventTime: formatEventTimeUk(timed?.eventTime) ?? null,
-      eventInstant: timed?.eventTime ?? null,
-      summary: typeof slot.claudeSummary === 'string' && slot.claudeSummary.trim() !== ''
-        ? slot.claudeSummary.trim()
-        : null,
-      dayWord: shortDow(pick.date),
-      shortWindow: shortWindow(pick),
-      driveMinutes,
-      driveLabel: formatDriveDuration(driveMinutes),
-      tide: tier
-        ? {
-          tier,
-          state: fact.state ?? null,
-          shortfall: fact.shortfall ?? null,
-          clause: tideAccessibleClause(tier, fact.shortfall, fact.state),
-        }
-        : null,
-      label: pickLabel({ rank: pick.rank, name, date: pick.date, targetType: pick.targetType, rating }),
-    });
+    const card = solarCard(pick, sources);
+    if (card) cards.push(card);
   }
   return cards;
 }

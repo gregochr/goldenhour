@@ -29,7 +29,7 @@ export function comingUpOutsideFacts(locations, allowedLocationIds) {
   const roster = Array.isArray(locations) ? locations : [];
   const allowed = new Set(allowedLocationIds);
   const count = (predicate) => {
-    const matching = roster.filter(predicate);
+    const matching = roster.filter((location) => predicate(location));
     return { roster: matching.length, allowed: matching.filter((l) => allowed.has(l.id)).length };
   };
   return {
