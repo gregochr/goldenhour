@@ -383,6 +383,40 @@ describe('MapView: the selection', () => {
     expect(status()).toContain('Dust on.');
   });
 
+  const dustDoor = {
+    source: 'plan', eventType: 'SUNSET', date: TODAY, region: null, nonce: 9, topicType: 'DUST',
+  };
+
+  it('a door that finds no chip is spent: a later poll that adds the chip selects nothing', async () => {
+    const without = HOT_TOPICS.filter((t) => t.type !== 'DUST');
+    const result = await renderMap({ hotTopics: without });
+    result.rerender(ui({ hotTopics: without, planHandoff: dustDoor }));
+    await act(async () => {});
+    result.rerender(ui({ planHandoff: dustDoor }));
+    await act(async () => {});
+    expect(chip('DUST')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('a door waits for topics not yet served, then picks its chip', async () => {
+    const result = await renderMap({ hotTopics: undefined });
+    result.rerender(ui({ hotTopics: undefined, planHandoff: dustDoor }));
+    await act(async () => {});
+    result.rerender(ui({ planHandoff: dustDoor }));
+    await act(async () => {});
+    expect(chip('DUST')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('a poll with no topic list does not drop the selection', async () => {
+    const result = await renderMap();
+    await press('KING_TIDE');
+    result.rerender(ui({ hotTopics: undefined }));
+    await act(async () => {});
+    expect(status()).not.toContain('not on this window');
+    result.rerender(ui());
+    await act(async () => {});
+    expect(chip('KING_TIDE')).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('does not touch the star floor, stand-down or any persisted filter', async () => {
     await renderMap();
     const before = JSON.stringify(Object.entries(localStorage));
@@ -506,6 +540,20 @@ describe('MapView: the announcement', () => {
     expect(status()).not.toBe('');
     await act(async () => { vi.advanceTimersByTime(1500); });
     expect(status()).toBe('');
+  });
+});
+
+describe('MapView: a second sentence', () => {
+  it('has its own full time on screen: the first sentence\'s timer does not cut it short', async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    vi.setSystemTime(new Date(`${TODAY}T09:40:00Z`));
+    await renderMap();
+    await press('KING_TIDE');
+    await act(async () => { vi.advanceTimersByTime(4000); });
+    await press('DUST');
+    await act(async () => { vi.advanceTimersByTime(3000); });
+    expect(status()).toContain('Dust on.');
   });
 });
 
