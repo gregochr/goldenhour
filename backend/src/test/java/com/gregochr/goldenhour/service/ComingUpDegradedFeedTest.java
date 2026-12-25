@@ -97,6 +97,9 @@ class ComingUpDegradedFeedTest {
     private LocalDate runStart = DAY;
     /** Runs once inside the next source call, standing in for whatever happens during a slow build. */
     private Runnable duringBuild;
+    /** Runs on the given clock read from now: a reader's second is after it looked at the slot. */
+    private Runnable betweenLookAndClaim;
+    private int clockReads;
     private final List<AlmanacEvent> extraEvents = new ArrayList<>();
     private Instant now = CLOCK.instant();
     private final Clock clock = new Clock() {
@@ -112,6 +115,9 @@ class ComingUpDegradedFeedTest {
 
         @Override
         public Instant instant() {
+            if (clockReads > 0 && --clockReads == 0) {
+                betweenLookAndClaim.run();
+            }
             return now;
         }
     };
@@ -523,6 +529,22 @@ class ComingUpDegradedFeedTest {
         }
         assertThat(sourceCalls).isEqualTo(2);
         assertThat(thin.degraded()).isTrue();
+    }
+
+    @Test
+    @DisplayName("a reader who loses the claim is answered from the standing feed and builds nothing")
+    void theLoserOfTheClaimGetsTheStandingFeed() {
+        broken.add(Read.STATS);
+        ComingUpResponse thin = service.getFeed();
+        broken.clear();
+        after(Duration.ofMinutes(6));
+        betweenLookAndClaim = () -> service.getFeed();
+        clockReads = 2;
+
+        assertThat(service.getFeed()).isSameAs(thin);
+
+        assertThat(sourceCalls).isEqualTo(2);
+        assertThat(service.getFeed().degraded()).isFalse();
     }
 
     @Test
