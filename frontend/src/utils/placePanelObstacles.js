@@ -1,6 +1,7 @@
 /**
  * What the docked place panel's pan must not leave a place under (`MapPlacePanel`, map-place-panel-plan.md K1).
  */
+
 /**
  * The right-hand controls a selected place must not be left under, by the selector that finds each (queried from the
  * map's chrome root) and the {@code right} offset the stylesheet gives it BEFORE the panel opens. Leaflet's own corner
