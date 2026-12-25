@@ -346,6 +346,14 @@ describe('the arrival while the window card is still on its way', () => {
     expect(selected()).toBe('Bamburgh');
   });
 
+  it('stays given up when the reader picked a place and closed it again before the card landed', async () => {
+    const view = await renderMap(WAITING);
+    await act(async () => { mapViewState.labelProps.onSelect('Bamburgh'); });
+    await pressEscape();
+    await view.again({ windowCardsByKey: cardsByKey() });
+    expect(selected()).toBeNull();
+  });
+
   it('is given up once the reader has stepped off the window, even if they step back', async () => {
     const view = await renderMap(WAITING);
     await press('wf-win-prev');
