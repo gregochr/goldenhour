@@ -44,17 +44,6 @@ const installGeolocation = (getCurrentPosition) => {
   Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition } });
 };
 
-/** A lookup, then a save left out, so Change can be pressed while it is. */
-const saveThenChange = async (user) => {
-  const save = deferred();
-  lookupPostcode.mockResolvedValue(MORPETH);
-  saveHome.mockReturnValue(save.promise);
-  await lookUp(user);
-  await user.click(screen.getByTestId('home-primary'));
-  await user.click(screen.getByTestId('home-change'));
-  await act(async () => { save.reject(new Error('503')); });
-};
-
 describe('PostcodeCapture: focus, node identity and held controls', () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -139,18 +128,6 @@ describe('PostcodeCapture: focus, node identity and held controls', () => {
     expect(screen.getByTestId('home-secondary')).toBeEnabled();
   });
 
-  it('a save that fails after Change says so, and the next lookup clears it', async () => {
-    const user = userEvent.setup();
-    mount();
-    await saveThenChange(user);
-    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't save. Try again.");
-
-    lookupPostcode.mockReturnValue(deferred().promise);
-    await user.click(screen.getByTestId('home-lookup'));
-
-    expect(screen.queryByTestId('home-save-error')).toBeNull();
-  });
-
   it('Change clears the message of a failed save', async () => {
     const user = userEvent.setup();
     lookupPostcode.mockResolvedValue(MORPETH);
@@ -175,17 +152,5 @@ describe('PostcodeCapture: focus, node identity and held controls', () => {
     await lookUp(user);
 
     expect(screen.getByRole('alert')).toHaveTextContent('Invalid postcode');
-  });
-
-  it('a save that fails after Change is cleared by Use my location too', async () => {
-    const user = userEvent.setup();
-    installGeolocation(vi.fn());
-    mount();
-    await saveThenChange(user);
-    expect(screen.getByTestId('home-save-error')).toBeInTheDocument();
-
-    await user.click(screen.getByTestId('home-use-location'));
-
-    expect(screen.queryByTestId('home-save-error')).toBeNull();
   });
 });

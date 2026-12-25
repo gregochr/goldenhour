@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { getAvailableModels } from '../../api/modelsApi.js';
-import { getSkyEvalOverview, startSkyEvalCheck } from '../../api/skyRatingEvalApi.js';
-import { useVisiblePoll } from '../../hooks/useVisiblePoll.js';
-import { apiErrorMessage } from '../../utils/apiError.js';
+import { useState } from 'react';
+import PropTypes from 'prop-types';
+import { useRunCheck } from '../../hooks/useRunCheck.js';
+import { useSkyEvalOverview } from '../../hooks/useSkyEvalOverview.js';
 import { modelLabel } from '../../utils/modelLabels.js';
 import { appNow } from '../../utils/rewind.js';
 import {
@@ -13,9 +12,6 @@ import ModelsTab from './ModelsTab.jsx';
 import FixturesTab from './FixturesTab.jsx';
 import RunCheckPanel from './RunCheckPanel.jsx';
 import RunsTab from './RunsTab.jsx';
-
-/** How often the overview refetches while any session is running. */
-const POLL_INTERVAL_MS = 4000;
 
 const TAB_LABELS = { models: 'Models', fixtures: 'Fixtures', runs: 'Runs' };
 
@@ -38,95 +34,112 @@ function writeTab(tab) {
   }
 }
 
+/** The page title and the button that opens and closes the Run a check panel. */
+function ViewHeader({ disabled, onToggleCheck }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <h2 className="text-[26px] font-extrabold leading-none tracking-[-0.01em]">Sky Eval</h2>
+      <span className="ml-auto flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onToggleCheck}
+          disabled={disabled}
+          className="min-h-8 cursor-pointer whitespace-nowrap rounded-lg bg-ink px-3 py-1.5 text-ctl font-medium text-on-ink focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40"
+          data-testid="sky-eval-open-check"
+        >
+          Run a check
+        </button>
+      </span>
+    </div>
+  );
+}
+
+ViewHeader.propTypes = { disabled: PropTypes.bool.isRequired, onToggleCheck: PropTypes.func.isRequired };
+
+/** Under the title: the fixture count, the weekly schedule and the way to edit it. */
+function SubLine({ fixtureCount, schedule }) {
+  const scheduleLine = scheduleSentence(schedule);
+  return (
+    <p className="-mt-2 flex flex-wrap items-baseline gap-1.5 text-row text-ink-3" data-testid="sky-eval-subline">
+      <span>Sky-rating calibration</span>
+      <span aria-hidden="true">{'·'}</span>
+      <span data-testid="sky-eval-fixture-count">{fixtureCount} fixtures</span>
+      <span aria-hidden="true">{'·'}</span>
+      <span>
+        {scheduleLine.prefix}
+        {scheduleLine.models && <b className="font-medium text-ink-2">{scheduleLine.models}</b>}
+      </span>
+      <a
+        href="#manage/scheduler/sky_rating_eval"
+        className="text-row text-tide hover:text-tide-light focus-visible:outline-2 focus-visible:outline-focus"
+        data-testid="sky-eval-edit-scheduler"
+      >
+        Edit in Scheduler
+      </a>
+    </p>
+  );
+}
+
+SubLine.propTypes = {
+  fixtureCount: PropTypes.number.isRequired,
+  schedule: PropTypes.shape({
+    label: PropTypes.string,
+    jobStatus: PropTypes.string,
+    models: PropTypes.arrayOf(PropTypes.string).isRequired,
+  }).isRequired,
+};
+
+/** The Models, Fixtures and Runs buttons, with the two counts. */
+function TabBar({ tab, fixtureCount, sessionCount, onSelect }) {
+  return (
+    <div className="flex gap-6 border-b border-line" role="group" aria-label="Sky Eval views">
+      {SKY_EVAL_TABS.map((key) => (
+        <button
+          key={key}
+          type="button"
+          aria-pressed={tab === key}
+          onClick={() => onSelect(key)}
+          className={`-mb-px flex cursor-pointer items-baseline gap-2 border-b-2 pb-[9px] text-sm font-semibold focus-visible:outline-2 focus-visible:outline-focus ${
+            tab === key ? 'border-ink text-ink' : 'border-transparent text-ink-3 hover:text-ink'
+          }`}
+          data-testid={`sky-eval-tab-${key}`}
+        >
+          {TAB_LABELS[key]}
+          {key === 'fixtures' && <small className="tabular-nums text-meta font-normal text-ink-3">{fixtureCount}</small>}
+          {key === 'runs' && <small className="tabular-nums text-meta font-normal text-ink-3">{sessionCount} sessions</small>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+TabBar.propTypes = {
+  tab: PropTypes.oneOf(SKY_EVAL_TABS).isRequired,
+  fixtureCount: PropTypes.number.isRequired,
+  sessionCount: PropTypes.number.isRequired,
+  onSelect: PropTypes.func.isRequired,
+};
+
 /**
  * Sky Eval (Operations, Testing): the test harness for sky-rating accuracy, built around which model to run in
  * production, whether a change made ratings worse, and a quick check. One read of {@code GET /overview} feeds
  * every tab; it refetches after a check is submitted and every few seconds while any session is running.
  */
 export default function SkyEvalView() {
-  const [overview, setOverview] = useState(null);
-  const [loadError, setLoadError] = useState(null);
+  const {
+    overview, loadError, load, expectRun, openSessionId, toggleSession, selectableModels,
+  } = useSkyEvalOverview();
   const [tab, setTabState] = useState(readTab);
-  const [panelOpen, setPanelOpen] = useState(false);
-  const [panelKey, setPanelKey] = useState(0);
-  const [prefill, setPrefill] = useState(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState(null);
-  const [openSessionId, setOpenSessionId] = useState(null);
-  const [availableModels, setAvailableModels] = useState(null);
   const [fixturesModel, setFixturesModel] = useState(null);
-
-  const seqRef = useRef(0);
-  const inFlightRef = useRef(false);
-  const pendingExpandRef = useRef(null);
-  const panelRef = useRef(null);
-  const lastLoadStartRef = useRef(0);
-  // True from a successful POST until a load has answered for it, so polling survives a failed follow-up load.
-  const [expandPending, setExpandPending] = useState(false);
-
-  // One request at a time from the poll (a tick is skipped while one is in flight); a forced load (after a
-  // submit) always goes, and only the newest response is applied, so an older one arriving late is dropped.
-  const load = useCallback(async (force = false) => {
-    if (inFlightRef.current && !force) return;
-    seqRef.current += 1;
-    const seq = seqRef.current;
-    inFlightRef.current = true;
-    lastLoadStartRef.current = Date.now();
-    try {
-      const res = await getSkyEvalOverview();
-      if (seq !== seqRef.current) return;
-      const data = res.data;
-      setOverview(data);
-      setLoadError(null);
-      if (pendingExpandRef.current != null) {
-        const session = data.sessions.find((s) => s.runs.some((r) => r.id === pendingExpandRef.current));
-        if (session) {
-          setOpenSessionId(session.id);
-          pendingExpandRef.current = null;
-          setExpandPending(false);
-        } else if (!data.sessions.some((s) => s.status === 'RUNNING')) {
-          // Nothing is running and the run is not listed: there is nothing left to wait for.
-          pendingExpandRef.current = null;
-          setExpandPending(false);
-        }
-      }
-    } catch (err) {
-      if (seq === seqRef.current) setLoadError(apiErrorMessage(err, err?.message || 'Failed to load Sky Eval'));
-    } finally {
-      if (seq === seqRef.current) inFlightRef.current = false;
-    }
-  }, []);
-
-  useEffect(() => {
-    void (async () => { await load(); })();
-  }, [load]);
-
-  // The selectable models come from the backend, so a new model appears without a frontend edit. A failure is
-  // not shown: the panel falls back to the models the overview names.
-  useEffect(() => {
-    void (async () => {
-      try {
-        const data = await getAvailableModels();
-        setAvailableModels((data?.available ?? []).map((m) => m.name));
-      } catch {
-        setAvailableModels(null);
-      }
-    })();
-  }, []);
-
-  const anyRunning = overview?.sessions.some((s) => s.status === 'RUNNING') ?? false;
-  // The hook fetches the moment it is enabled, straight after the load that enabled it; a tick is skipped when
-  // the last load started less than one interval ago.
-  const poll = useCallback(() => {
-    if (Date.now() - lastLoadStartRef.current < POLL_INTERVAL_MS) return;
-    load();
-  }, [load]);
-  useVisiblePoll(poll, POLL_INTERVAL_MS, { enabled: anyRunning || expandPending });
 
   const setTab = (next) => {
     setTabState(next);
     writeTab(next);
   };
+
+  const {
+    panelOpen, panelKey, prefill, submitting, submitError, panelRef, openPanel, closePanel, submit,
+  } = useRunCheck({ expectRun, load, onStarted: () => setTab('runs') });
 
   // The "See which fixtures" and "Fixtures →" links: the Fixtures tab with that model preselected.
   const seeFixtures = (model) => {
@@ -134,83 +147,22 @@ export default function SkyEvalView() {
     setTab('fixtures');
   };
 
-  const openPanel = (models) => {
-    setPrefill(models);
-    setSubmitError(null);
-    setPanelKey((k) => k + 1);
-    setPanelOpen(true);
+  // The Fixtures button itself forgets a link's preselection.
+  const selectTab = (key) => {
+    if (key === 'fixtures' && tab !== 'fixtures') setFixturesModel(null);
+    setTab(key);
   };
-
-  const submit = async (body) => {
-    if (submitting) return;
-    setSubmitting(true);
-    setSubmitError(null);
-    try {
-      const res = await startSkyEvalCheck(body);
-      pendingExpandRef.current = res.data?.runIds?.[0] ?? null;
-      setExpandPending(pendingExpandRef.current != null);
-      setPanelOpen(false);
-      setTab('runs');
-      await load(true);
-    } catch (err) {
-      setSubmitError(apiErrorMessage(err, err?.message || 'Failed to start the check'));
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const toggleSession = (id) => setOpenSessionId((current) => (current === id ? null : id));
 
   const now = appNow();
 
-  // A lane's "Run a check" link can sit far down the page; the panel it opens is at the top.
-  useEffect(() => {
-    if (panelOpen) panelRef.current?.scrollIntoView?.({ block: 'start' });
-  }, [panelOpen, panelKey]);
-
-  const selectableModels = useMemo(() => {
-    if (availableModels && availableModels.length > 0) return availableModels;
-    return overview ? overview.models.map((m) => m.model) : [];
-  }, [availableModels, overview]);
-
-  const scheduleLine = overview ? scheduleSentence(overview.schedule) : '';
-
   return (
     <div className="flex min-w-0 flex-col gap-4" data-testid="sky-eval-view">
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-[26px] font-extrabold leading-none tracking-[-0.01em]">Sky Eval</h2>
-        <span className="ml-auto flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => (panelOpen ? setPanelOpen(false) : openPanel(null))}
-            disabled={!overview || submitting}
-            className="min-h-8 cursor-pointer whitespace-nowrap rounded-lg bg-ink px-3 py-1.5 text-ctl font-medium text-on-ink focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40"
-            data-testid="sky-eval-open-check"
-          >
-            Run a check
-          </button>
-        </span>
-      </div>
+      <ViewHeader
+        disabled={!overview || submitting}
+        onToggleCheck={() => (panelOpen ? closePanel() : openPanel(null))}
+      />
 
-      {overview && (
-        <p className="-mt-2 flex flex-wrap items-baseline gap-1.5 text-row text-ink-3" data-testid="sky-eval-subline">
-          <span>Sky-rating calibration</span>
-          <span aria-hidden="true">{'·'}</span>
-          <span data-testid="sky-eval-fixture-count">{overview.fixtures.length} fixtures</span>
-          <span aria-hidden="true">{'·'}</span>
-          <span>
-            {scheduleLine.prefix}
-            {scheduleLine.models && <b className="font-medium text-ink-2">{scheduleLine.models}</b>}
-          </span>
-          <a
-            href="#manage/scheduler/sky_rating_eval"
-            className="text-row text-tide hover:text-tide-light focus-visible:outline-2 focus-visible:outline-focus"
-            data-testid="sky-eval-edit-scheduler"
-          >
-            Edit in Scheduler
-          </a>
-        </p>
-      )}
+      {overview && <SubLine fixtureCount={overview.fixtures.length} schedule={overview.schedule} />}
 
       <ErrorBanner message={loadError} data-testid="sky-eval-load-error" />
 
@@ -224,7 +176,7 @@ export default function SkyEvalView() {
             submitting={submitting}
             error={submitError}
             onSubmit={submit}
-            onClose={() => setPanelOpen(false)}
+            onClose={closePanel}
           />
         </div>
       )}
@@ -235,27 +187,12 @@ export default function SkyEvalView() {
 
       {overview && (
         <>
-          <div className="flex gap-6 border-b border-line" role="group" aria-label="Sky Eval views">
-            {SKY_EVAL_TABS.map((key) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={tab === key}
-                onClick={() => {
-                  if (key === 'fixtures' && tab !== 'fixtures') setFixturesModel(null);
-                  setTab(key);
-                }}
-                className={`-mb-px flex cursor-pointer items-baseline gap-2 border-b-2 pb-[9px] text-sm font-semibold focus-visible:outline-2 focus-visible:outline-focus ${
-                  tab === key ? 'border-ink text-ink' : 'border-transparent text-ink-3 hover:text-ink'
-                }`}
-                data-testid={`sky-eval-tab-${key}`}
-              >
-                {TAB_LABELS[key]}
-                {key === 'fixtures' && <small className="tabular-nums text-meta font-normal text-ink-3">{overview.fixtures.length}</small>}
-                {key === 'runs' && <small className="tabular-nums text-meta font-normal text-ink-3">{overview.sessions.length} sessions</small>}
-              </button>
-            ))}
-          </div>
+          <TabBar
+            tab={tab}
+            fixtureCount={overview.fixtures.length}
+            sessionCount={overview.sessions.length}
+            onSelect={selectTab}
+          />
 
           {tab === 'models' && <ModelsTab overview={overview} now={now} onRunCheck={openPanel} onSeeFixtures={seeFixtures} />}
           {tab === 'fixtures' && <FixturesTab overview={overview} preselected={fixturesModel} />}
