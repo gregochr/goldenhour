@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { pauseJob, resumeJob, triggerJob } from '../api/schedulerApi.js';
+import { compareText } from '../utils/compareText.js';
 
 /** How long Run now says "Started" before it is ready again. */
 export const TRIGGER_CONFIRM_MS = 2000;
@@ -40,7 +41,7 @@ export default function useSchedulerActions(reload) {
     setState((prev) => ({ ...prev, [jobKey]: { ...(prev[jobKey] ?? IDLE_ACTIONS), ...changes } }));
   }, []);
 
-  const triggeredKeys = Object.keys(state).filter((key) => state[key].triggered).sort().join('|');
+  const triggeredKeys = Object.keys(state).filter((key) => state[key].triggered).sort(compareText).join('|');
   useEffect(() => {
     if (!triggeredKeys) return undefined;
     const timers = triggeredKeys.split('|').map((jobKey) => {

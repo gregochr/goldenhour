@@ -437,6 +437,13 @@ The pressure-level, inversion and snow loops (L437–580) are deferred: they rem
   any second step: regressions caught in CI against escapes to production, how often parallel PRs conflict, and how
   long changes in the cleaned areas take to land. Past a point, smaller functions make logic harder to follow, not
   easier; a second step needs that evidence, written into this section.
+- **Three backend limits were corrected on 2026-12-25 (owner), because they counted what nobody can remove.** File
+  length counts code lines only (Javadoc is compulsory here), still 500; fan-out leaves out annotations and `java.*`
+  types (a few nested JDK names still count), still 25; a `switch` counts as one decision, still 12. Under the old rules the tree had 208 findings, under
+  these 146. The findings kept for good are in `backend/checkstyle-metrics-exemptions.json`, each with a reason and a
+  ceiling (a new one, or a higher ceiling, needs the owner). `checkstyle-metrics-sizes.json` holds every other
+  over-limit finding to its recorded size; file length, method length and fan-out may reach 10% above it, the rest
+  may not grow (`dev-and-testing.md`, "Code-metrics budget").
 - Re-run `scripts/quality/hotspots.py` at each release and append the top five to this plan's log.
 - **`MapView.jsx` keeps its four size exemptions** (function lines, statements, complexity, file length): the owner chose
   shape A on 2026-12-24 (`mapview-shape-decision.md`), because getting it under the limits needs bundles named for *when*

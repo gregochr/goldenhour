@@ -211,6 +211,70 @@ function settledOf(conv) {
   return conv.phase === 'busy' ? conv.settled : { ...conv, settled: null };
 }
 
+/** {@code ANSWERED}: the busy conversation with its answer. */
+function answered(conv, answer) {
+  if (conv.phase !== 'busy') return conv;
+  return {
+    ...INITIAL_CONVERSATION,
+    phase: answer.kind === KIND.CANT ? 'cant' : 'answer',
+    kind: answer.kind,
+    question: conv.question,
+    answer,
+    asked: conv.asked,
+    // An answerable answer is an exchange; a can't-answer is not (the thread is what the reader was
+    // told, not what they typed — plan §4 #5).
+    thread: answer.answerable
+      ? [...conv.thread, exchangeOf(conv.question, answer)].slice(-THREAD_MAX_EXCHANGES)
+      : conv.thread,
+    resetReason: conv.resetReason,
+  };
+}
+
+/** {@code THREAD_RESET}: the busy conversation's thread emptied, with why. */
+function threadReset(conv, reason) {
+  if (conv.phase !== 'busy') return conv;
+  // The question went out as "follow-up · N so far"; its answer is the first of a new thread.
+  const asked = conv.asked ? { ...conv.asked } : conv.asked;
+  if (asked) delete asked.followUp;
+  return {
+    ...conv,
+    thread: INITIAL_CONVERSATION.thread,
+    resetReason: reason ?? 'forecast updated',
+    asked,
+  };
+}
+
+/** {@code REFUSED}: the earlier conversation put back. */
+function refused(conv, inputError) {
+  if (conv.phase !== 'busy') return conv;
+  const back = conv.settled ?? INITIAL_CONVERSATION;
+  return {
+    ...back,
+    thread: conv.thread,
+    settled: null,
+    restored: true,
+    inputError: inputError ?? back.inputError,
+  };
+}
+
+/** {@code PICK_SELECTED}: a pick chosen, or (rank null) none. */
+function pickSelected(conv, action) {
+  if (action.rank === null) return { ...conv, selectedPick: null };
+  // Choosing a pick leaves the plan view for the answer: the pick list is where a choice is made
+  // (a chip on the map is one too), and the reader who tapped another spot wants to see it in the
+  // list, not a plan for the one they were on. The answer is put BACK, not delivered.
+  // `callout` rides the choice, atomic with its nonce (docs/engineering/phone-pick-callout-plan.md §3
+  // P1): a chip on the phone asks for the pick's callout, a card never does, so a later card choice
+  // can never inherit an earlier chip's intent and a deferred choice keeps its own.
+  return {
+    ...conv,
+    selectedPick: action.rank,
+    selectionNonce: action.nonce,
+    selectionCallout: action.callout === true,
+    ...(conv.planPick !== null ? { planPick: null, restored: true } : null),
+  };
+}
+
 /**
  * The next conversation.
  *
@@ -242,33 +306,9 @@ export function reduce(conv, action) {
         thread: conv.thread,
       };
     case ACTION.ANSWERED:
-      if (conv.phase !== 'busy') return conv;
-      return {
-        ...INITIAL_CONVERSATION,
-        phase: action.answer.kind === KIND.CANT ? 'cant' : 'answer',
-        kind: action.answer.kind,
-        question: conv.question,
-        answer: action.answer,
-        asked: conv.asked,
-        // An answerable answer is an exchange; a can't-answer is not (the thread is what the reader was
-        // told, not what they typed — plan §4 #5).
-        thread: action.answer.answerable
-          ? [...conv.thread, exchangeOf(conv.question, action.answer)].slice(-THREAD_MAX_EXCHANGES)
-          : conv.thread,
-        resetReason: conv.resetReason,
-      };
-    case ACTION.THREAD_RESET: {
-      if (conv.phase !== 'busy') return conv;
-      // The question went out as "follow-up · N so far"; its answer is the first of a new thread.
-      const asked = conv.asked ? { ...conv.asked } : conv.asked;
-      if (asked) delete asked.followUp;
-      return {
-        ...conv,
-        thread: INITIAL_CONVERSATION.thread,
-        resetReason: action.reason ?? 'forecast updated',
-        asked,
-      };
-    }
+      return answered(conv, action.answer);
+    case ACTION.THREAD_RESET:
+      return threadReset(conv, action.reason);
     case ACTION.FAILED:
       if (conv.phase !== 'busy') return conv;
       return {
@@ -280,34 +320,12 @@ export function reduce(conv, action) {
         error: action.error,
         thread: conv.thread,
       };
-    case ACTION.REFUSED: {
-      if (conv.phase !== 'busy') return conv;
-      const back = conv.settled ?? INITIAL_CONVERSATION;
-      return {
-        ...back,
-        thread: conv.thread,
-        settled: null,
-        restored: true,
-        inputError: action.inputError ?? back.inputError,
-      };
-    }
+    case ACTION.REFUSED:
+      return refused(conv, action.inputError);
     case ACTION.CLEARED:
       return INITIAL_CONVERSATION;
     case ACTION.PICK_SELECTED:
-      if (action.rank === null) return { ...conv, selectedPick: null };
-      // Choosing a pick leaves the plan view for the answer: the pick list is where a choice is made
-      // (a chip on the map is one too), and the reader who tapped another spot wants to see it in the
-      // list, not a plan for the one they were on. The answer is put BACK, not delivered.
-      // `callout` rides the choice, atomic with its nonce (docs/engineering/phone-pick-callout-plan.md §3
-      // P1): a chip on the phone asks for the pick's callout, a card never does, so a later card choice
-      // can never inherit an earlier chip's intent and a deferred choice keeps its own.
-      return {
-        ...conv,
-        selectedPick: action.rank,
-        selectionNonce: action.nonce,
-        selectionCallout: action.callout === true,
-        ...(conv.planPick !== null ? { planPick: null, restored: true } : null),
-      };
+      return pickSelected(conv, action);
     case ACTION.PLAN_OPENED:
       // The pick is chosen as well as planned: the map follows it and the Plan card is highlighted.
       if (!conv.answer || conv.phase !== 'answer') return conv;
@@ -347,9 +365,31 @@ export function selectView(conv, pickCards) {
   };
 }
 
-/** The night version as the conversation holds it: a non-blank string, else null. */
-function nightVersionOf(value) {
+/** A served string that is not empty, else null: the run label and the night version. */
+function nonEmptyOrNull(value) {
   return typeof value === 'string' && value !== '' ? value : null;
+}
+
+/** A served list, or an empty one for anything that is not a list. */
+function listOf(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+/** A served whole number, or null. */
+function countOf(value) {
+  return Number.isInteger(value) ? value : null;
+}
+
+/** A served phrase exactly as sent, or null when it is not a string or is blank. */
+function phraseOrNull(value) {
+  return typeof value === 'string' && value.trim() !== '' ? value : null;
+}
+
+/** The answer's kind: a Ready source is Ready, a typed body is Can't, Ready or the reader's own. */
+function answerKind(body, ready) {
+  if (ready) return KIND.READY;
+  if (body.kind === KIND.CANT || body.answerable === false) return KIND.CANT;
+  return body.kind === KIND.READY ? KIND.READY : KIND.OWN;
 }
 
 /**
@@ -409,30 +449,25 @@ export function normaliseWarnings(body) {
 export function normaliseAnswer(body, meta) {
   if (body === null || typeof body !== 'object' || typeof body.summary !== 'string') return null;
   const { id, ready = false } = meta;
-  const cant = !ready && (body.kind === KIND.CANT || body.answerable === false);
-  let kind = KIND.READY;
-  if (!ready) kind = body.kind === KIND.READY ? KIND.READY : KIND.OWN;
-  const runLabel = ready ? meta.runLabel : body.runLabel;
+  const kind = answerKind(body, ready);
   return {
     id,
-    answerable: !cant,
-    kind: cant ? KIND.CANT : kind,
+    answerable: kind !== KIND.CANT,
+    kind,
     summary: body.summary,
-    picks: Array.isArray(body.picks) ? body.picks : [],
-    events: Array.isArray(body.events) ? body.events : [],
+    picks: listOf(body.picks),
+    events: listOf(body.events),
     // Typed answers only: a Ready answer is shared with every reader and never mentions a warning.
     warnings: ready ? null : normaliseWarnings(body.warnings),
-    missing: !ready && typeof body.missing === 'string' && body.missing.trim() !== ''
-      ? body.missing
-      : null,
-    try: Array.isArray(body.try) ? body.try : [],
-    runLabel: typeof runLabel === 'string' && runLabel !== '' ? runLabel : null,
+    missing: ready ? null : phraseOrNull(body.missing),
+    try: listOf(body.try),
+    runLabel: nonEmptyOrNull(ready ? meta.runLabel : body.runLabel),
     generatedAt: (ready ? meta.generatedAt : body.generatedAt) ?? null,
     // Set only on an answer that named a night; opaque, echoed on its exchange (`exchangeOf`).
-    nightVersion: nightVersionOf(ready ? meta.nightVersion : body.nightVersion),
+    nightVersion: nonEmptyOrNull(ready ? meta.nightVersion : body.nightVersion),
     charged: !ready && body.charged === true,
-    allowanceLeft: !ready && Number.isInteger(body.allowanceLeft) ? body.allowanceLeft : null,
-    allowanceLimit: !ready && Number.isInteger(body.allowanceLimit) ? body.allowanceLimit : null,
+    allowanceLeft: ready ? null : countOf(body.allowanceLeft),
+    allowanceLimit: ready ? null : countOf(body.allowanceLimit),
   };
 }
 

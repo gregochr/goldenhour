@@ -38,18 +38,18 @@ export const LAKES = {
 export const HOME_REACH = [{ locationId: WHITBY, driveMinutes: 95, distanceMiles: 60 }];
 
 /**
- * The context's latest value, as a live binding (importers read the current one). Ask has no control
+ * The context's latest value, held on {@code ctx.current} (importers read the current one). Ask has no control
  * for every action, so a test drives them through this capture — a hook with no single natural
  * consumer, which the test standards allow a small harness for.
  */
-export let ctx;
+export const ctx = { current: undefined };
 
-/** Renders nothing; keeps {@link ctx} current. */
+/** Renders nothing; keeps {@link ctx} up to date. */
 export function Capture() {
   const value = useAsk();
-  // In an effect, not the render: a render must not write a variable outside the component. Every
+  // In an effect, not the render: a render must not write outside the component. Every
   // read of `ctx` follows an awaited `act`, which has flushed it.
-  useEffect(() => { ctx = value; });
+  useEffect(() => { ctx.current = value; });
   return null;
 }
 
@@ -115,9 +115,9 @@ export async function renderAsk(props = {}) {
 /** A refusal as the API module throws it. */
 export const refusal = (status, code, error) => new AskApiError({ status, code, error: error ?? null });
 
-export const askTyped = (...args) => act(async () => { await ctx.askTyped(...args); });
+export const askTyped = (...args) => act(async () => { await ctx.current.askTyped(...args); });
 /** Opens a Ready question straight from the list, for a state whose suggestions are not on screen. */
-export const openReadyById = (id) => act(() => ctx.openReady(readyResponse().questions.find((q) => q.id === id)));
+export const openReadyById = (id) => act(() => ctx.current.openReady(readyResponse().questions.find((q) => q.id === id)));
 export const tapReady = async (id) => {
   fireEvent.click(await screen.findByTestId(`ask-ready-${id}`));
 };
@@ -140,7 +140,7 @@ export function installAskConversationMocks() {
   fetchRegionDriveTimes.mockResolvedValue({ 3: { [WHITBY]: 30 } });
   getReady.mockResolvedValue(readyResponse());
   getAskSettings.mockResolvedValue(settings());
-  ctx = undefined;
+  ctx.current = undefined;
 }
 
 /** The `afterEach` of every file that uses this harness. */
