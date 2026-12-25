@@ -72,14 +72,14 @@ UP_LINE="$(line_of 'docker compose up -d --no-deps goldenhour-backend goldenhour
 RECORD_LINE="$(line_of 'record-deployed-images.sh')"
 PIN_LINE="$(line_of 'if [ -f docker-compose.override.yml ]')"
 for n in BACKUP_LINE NGINX_LINE COMPOSE_LINE GUARD_LINE PULL_LINE UP_LINE RECORD_LINE PIN_LINE; do
-    [ -n "${!n}" ] || bad "could not find the line for ${n}"
+    [[ -n "${!n}" ]] || bad "could not find the line for ${n}"
 done
-assert_eq "the pin guard comes first" 1 "$([ "$PIN_LINE" -lt "$BACKUP_LINE" ] && echo 1 || echo 0)"
-assert_eq "backup before nginx.conf is overwritten" 1 "$([ "$BACKUP_LINE" -lt "$NGINX_LINE" ] && echo 1 || echo 0)"
-assert_eq "backup before docker-compose.yml is overwritten" 1 "$([ "$BACKUP_LINE" -lt "$COMPOSE_LINE" ] && echo 1 || echo 0)"
-assert_eq "the PGDATA guard reads the NEW compose file" 1 "$([ "$COMPOSE_LINE" -lt "$GUARD_LINE" ] && echo 1 || echo 0)"
-assert_eq "the PGDATA guard runs before the pull" 1 "$([ "$GUARD_LINE" -lt "$PULL_LINE" ] && echo 1 || echo 0)"
-assert_eq "images are recorded only after up" 1 "$([ "$UP_LINE" -lt "$RECORD_LINE" ] && echo 1 || echo 0)"
+assert_eq "the pin guard comes first" 1 "$([[ "$PIN_LINE" -lt "$BACKUP_LINE" ]] && echo 1 || echo 0)"
+assert_eq "backup before nginx.conf is overwritten" 1 "$([[ "$BACKUP_LINE" -lt "$NGINX_LINE" ]] && echo 1 || echo 0)"
+assert_eq "backup before docker-compose.yml is overwritten" 1 "$([[ "$BACKUP_LINE" -lt "$COMPOSE_LINE" ]] && echo 1 || echo 0)"
+assert_eq "the PGDATA guard reads the NEW compose file" 1 "$([[ "$COMPOSE_LINE" -lt "$GUARD_LINE" ]] && echo 1 || echo 0)"
+assert_eq "the PGDATA guard runs before the pull" 1 "$([[ "$GUARD_LINE" -lt "$PULL_LINE" ]] && echo 1 || echo 0)"
+assert_eq "images are recorded only after up" 1 "$([[ "$UP_LINE" -lt "$RECORD_LINE" ]] && echo 1 || echo 0)"
 assert_contains "the guard's own comment survived" "$SCRIPT" "Refuse to start Postgres against a directory that holds no database"
 assert_contains "the pin guard names who wrote the pin (R11)" "$SCRIPT" "head -n 2 docker-compose.override.yml"
 

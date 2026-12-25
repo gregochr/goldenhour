@@ -76,10 +76,10 @@ for arg in "$@"; do
     case "$arg" in
         --dry-run) DRY_RUN=true ;;
         -*) echo "Usage: $0 <version> [--dry-run]" >&2; exit 2 ;;
-        *) if [ -z "$VERSION" ]; then VERSION="$arg"; else echo "Usage: $0 <version> [--dry-run]" >&2; exit 2; fi ;;
+        *) if [[ -z "$VERSION" ]]; then VERSION="$arg"; else echo "Usage: $0 <version> [--dry-run]" >&2; exit 2; fi ;;
     esac
 done
-[ -n "$VERSION" ] || { echo "Usage: $0 <version> [--dry-run]" >&2; exit 2; }
+[[ -n "$VERSION" ]] || { echo "Usage: $0 <version> [--dry-run]" >&2; exit 2; }
 case "$VERSION" in
     *[!A-Za-z0-9._-]*) echo "ERROR: '${VERSION}' is not a plain release tag." >&2; exit 2 ;;
 esac
@@ -109,24 +109,24 @@ banner() {
     done
     echo "────────────────────────────────────────────────────────────────────────"
     echo ""
-    if [ -n "${GITHUB_ACTIONS:-}" ]; then
+    if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
         printf '::error::auto-rollback %s: %s\n' "$VERSION" "$title"
     fi
 }
 
 cleanup() {
     local rc=$?
-    [ -z "${CHILD_PID:-}" ] || kill "$CHILD_PID" 2>/dev/null || true
-    if [ "$FINISHED" != true ]; then
+    [[ -z "${CHILD_PID:-}" ]] || kill "$CHILD_PID" 2>/dev/null || true
+    if [[ "$FINISHED" != true ]]; then
         banner "MANUAL ACTION NEEDED — the automatic rollback of ${VERSION} did not finish (stopped during: ${STAGE})" \
             "Production may be in a half-rolled-back state. Look at it before anything else:" \
             "    cd ${COMPOSE_DIR} && docker compose ps" \
             "If ${OVERRIDE_FILE} exists, production is PINNED to the previous build." \
             "The database was NOT touched. For a full restore, including data: ./scripts/rollback.sh ${VERSION}"
-        [ -z "$WORK" ] || rm -rf "$WORK"
+        [[ -z "$WORK" ]] || rm -rf "$WORK"
         exit 2
     fi
-    [ -z "$WORK" ] || rm -rf "$WORK"
+    [[ -z "$WORK" ]] || rm -rf "$WORK"
     exit "$rc"
 }
 trap cleanup EXIT
@@ -143,8 +143,8 @@ CHILD_PID=""
 BOUND_MIN=0
 bounded() {
     local left=$((DEADLINE_AT - $(date +%s)))
-    [ "$left" -ge "$BOUND_MIN" ] || left="$BOUND_MIN"
-    if [ "$left" -le 0 ]; then
+    [[ "$left" -ge "$BOUND_MIN" ]] || left="$BOUND_MIN"
+    if [[ "$left" -le 0 ]]; then
         DEADLINE_HIT=true
         return 124
     fi
@@ -157,7 +157,7 @@ bounded() {
     CHILD_PID=$!
     wait "$CHILD_PID" || rc=$?
     CHILD_PID=""
-    if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+    if [[ "$rc" -eq 124 ]] || [[ "$rc" -eq 137 ]]; then
         DEADLINE_HIT=true
     fi
     return "$rc"
@@ -165,7 +165,7 @@ bounded() {
 
 # --- 1. The manifest (R12: missing manifest or digests is exit 2) ---------------
 STAGE="reading the manifest"
-if [ ! -f "$MANIFEST" ]; then
+if [[ ! -f "$MANIFEST" ]]; then
     FINISHED=true
     banner "MANUAL ACTION NEEDED — no rollback point for ${VERSION}: automatic rollback NOT attempted" \
         "No manifest at ${MANIFEST}." \
@@ -184,7 +184,7 @@ COMPOSE_SAVED_NAME="$(field compose_file)"
 # These go into a YAML file that Compose will obey, so they must look like what they are.
 DIGEST_PATTERN='^[A-Za-z0-9./_:-]+@sha256:[0-9a-f]{64}$'
 for image in "$BACKEND_IMAGE" "$FRONTEND_IMAGE"; do
-    if [ -z "$image" ] || ! printf '%s' "$image" | grep -Eq "$DIGEST_PATTERN"; then
+    if [[ -z "$image" ]] || ! printf '%s' "$image" | grep -Eq "$DIGEST_PATTERN"; then
         FINISHED=true
         banner "MANUAL ACTION NEEDED — the manifest for ${VERSION} has no usable image digests: automatic rollback NOT attempted" \
             "backend='${BACKEND_IMAGE}' frontend='${FRONTEND_IMAGE}' in ${MANIFEST}" \
@@ -193,25 +193,25 @@ for image in "$BACKEND_IMAGE" "$FRONTEND_IMAGE"; do
         exit 2
     fi
 done
-[ -n "$SCHEMA_BEFORE" ] || SCHEMA_BEFORE="not recorded"
+[[ -n "$SCHEMA_BEFORE" ]] || SCHEMA_BEFORE="not recorded"
 
 NGINX_SAVED=""
 COMPOSE_SAVED=""
-[ -z "$NGINX_SAVED_NAME" ] || [ ! -f "${RELEASE_DIR}/${NGINX_SAVED_NAME}" ] || NGINX_SAVED="${RELEASE_DIR}/${NGINX_SAVED_NAME}"
-[ -z "$COMPOSE_SAVED_NAME" ] || [ ! -f "${RELEASE_DIR}/${COMPOSE_SAVED_NAME}" ] || COMPOSE_SAVED="${RELEASE_DIR}/${COMPOSE_SAVED_NAME}"
+[[ -z "$NGINX_SAVED_NAME" ]] || [[ ! -f "${RELEASE_DIR}/${NGINX_SAVED_NAME}" ]] || NGINX_SAVED="${RELEASE_DIR}/${NGINX_SAVED_NAME}"
+[[ -z "$COMPOSE_SAVED_NAME" ]] || [[ ! -f "${RELEASE_DIR}/${COMPOSE_SAVED_NAME}" ]] || COMPOSE_SAVED="${RELEASE_DIR}/${COMPOSE_SAVED_NAME}"
 
 # Which files WILL be (planned) and then WERE restored, each on its own: the banner names exactly those.
 NGINX_RESTORED=0
 COMPOSE_RESTORED=0
-[ -z "$NGINX_SAVED" ] || NGINX_RESTORED=1
-[ -z "$COMPOSE_SAVED" ] || COMPOSE_RESTORED=1
+[[ -z "$NGINX_SAVED" ]] || NGINX_RESTORED=1
+[[ -z "$COMPOSE_SAVED" ]] || COMPOSE_RESTORED=1
 CONFIG_NOTE=""
 describe_config() {
-    if [ "$NGINX_RESTORED" -eq 1 ] && [ "$COMPOSE_RESTORED" -eq 1 ]; then
+    if [[ "$NGINX_RESTORED" -eq 1 ]] && [[ "$COMPOSE_RESTORED" -eq 1 ]]; then
         CONFIG_NOTE="nginx.conf and docker-compose.yml restored to the outgoing release's copies"
-    elif [ "$NGINX_RESTORED" -eq 1 ]; then
+    elif [[ "$NGINX_RESTORED" -eq 1 ]]; then
         CONFIG_NOTE="PARTIAL — restored: nginx.conf. NOT restored: docker-compose.yml (not saved, or not copyable), so the NEW release's copy is still in place"
-    elif [ "$COMPOSE_RESTORED" -eq 1 ]; then
+    elif [[ "$COMPOSE_RESTORED" -eq 1 ]]; then
         CONFIG_NOTE="PARTIAL — restored: docker-compose.yml. NOT restored: nginx.conf (not saved, or not copyable), so the NEW release's copy is still in place"
     else
         CONFIG_NOTE="IMAGES ONLY — the outgoing nginx.conf/docker-compose.yml were not saved (a manifest from before this was added, or a file was missing), so the NEW release's configuration is still in place"
@@ -226,10 +226,11 @@ schema_report() {
     leading="$(printf '%s' "$SCHEMA_BEFORE" | sed -n 's/^\([0-9][0-9]*\).*/\1/p')"
     files="$(git -C "$GIT_REPO_DIR" ls-tree --name-only "${VERSION}" "${MIGRATION_DIR}/" 2>/dev/null || true)"
     tag_max="$(printf '%s\n' "$files" | sed -n 's|.*/V\([0-9][0-9]*\)\(\.[0-9]*\)*__.*|\1|p' | sort -n | tail -1)"
-    if [ -z "$leading" ] || [ -z "$tag_max" ]; then
+    if [[ -z "$leading" ]] || [[ -z "$tag_max" ]]; then
         SCHEMA_CHANGED=unknown
         SCHEMA_LINE="Schema: could not compare (before the release: ${SCHEMA_BEFORE}; migrations in ${VERSION}: ${tag_max:-unreadable}). Assume the release applied migrations."
-    elif [ "$tag_max" -gt "$leading" ]; then
+    # 10#: both are digits only (the sed patterns), and [[ ]] would otherwise read a leading zero as octal.
+    elif [[ $((10#$tag_max)) -gt $((10#$leading)) ]]; then
         SCHEMA_CHANGED=yes
         SCHEMA_LINE="SCHEMA CHANGED: the database was at ${SCHEMA_BEFORE} before ${VERSION}; the release carries migrations up to V${tag_max}. They HAVE been applied and the database was NOT restored: the old code may read fine yet fail on writes."
     else
@@ -255,14 +256,14 @@ plan() {
     echo "  The database is never touched."
 }
 
-if [ "$DRY_RUN" = true ]; then
+if [[ "$DRY_RUN" = true ]]; then
     FINISHED=true
     plan
     echo "(--dry-run: nothing was run)"
     exit 0
 fi
 
-if [ -e "$OVERRIDE_FILE" ]; then
+if [[ -e "$OVERRIDE_FILE" ]]; then
     FINISHED=true
     banner "MANUAL ACTION NEEDED — ${OVERRIDE_FILE} already exists: automatic rollback NOT attempted" \
         "Production is already pinned by something else. Its first lines:" \
@@ -278,13 +279,13 @@ WORK="$(mktemp -d)"
 STAGE="restoring configuration"
 # What is in place now is the failed release's. Keep it, to put back if the old build is no better.
 for f in nginx.conf docker-compose.yml; do
-    [ ! -f "${COMPOSE_DIR}/${f}" ] || cp "${COMPOSE_DIR}/${f}" "${WORK}/new.${f}"
+    [[ ! -f "${COMPOSE_DIR}/${f}" ]] || cp "${COMPOSE_DIR}/${f}" "${WORK}/new.${f}"
 done
-if [ "$NGINX_RESTORED" -eq 1 ] && ! cp "$NGINX_SAVED" "${COMPOSE_DIR}/nginx.conf"; then
+if [[ "$NGINX_RESTORED" -eq 1 ]] && ! cp "$NGINX_SAVED" "${COMPOSE_DIR}/nginx.conf"; then
     NGINX_RESTORED=0
     log "WARNING: could not restore nginx.conf."
 fi
-if [ "$COMPOSE_RESTORED" -eq 1 ] && ! cp "$COMPOSE_SAVED" "${COMPOSE_DIR}/docker-compose.yml"; then
+if [[ "$COMPOSE_RESTORED" -eq 1 ]] && ! cp "$COMPOSE_SAVED" "${COMPOSE_DIR}/docker-compose.yml"; then
     COMPOSE_RESTORED=0
     log "WARNING: could not restore docker-compose.yml."
 fi
@@ -313,12 +314,12 @@ bounded docker compose up -d --no-deps --force-recreate "$BACKEND_SERVICE" "$FRO
 # --- 3. Verify the rolled-back build -------------------------------------------------
 HEALTH_RC=99
 SMOKE_RC=99
-if [ "$UP_RC" -eq 0 ]; then
+if [[ "$UP_RC" -eq 0 ]]; then
     STAGE="verifying the rolled-back build (prod-health)"
     export COMPOSE_DIR
     HEALTH_RC=0
     bounded bash "${SCRIPT_DIR}/prod-health.sh" --deploy --classify || HEALTH_RC=$?
-    if [ "$HEALTH_RC" -eq 0 ]; then
+    if [[ "$HEALTH_RC" -eq 0 ]]; then
         STAGE="verifying the rolled-back build (smoke)"
         SMOKE_RC=0
         bounded bash "${SCRIPT_DIR}/post-deploy-smoke.sh" --rollback-mode || SMOKE_RC=$?
@@ -326,11 +327,11 @@ if [ "$UP_RC" -eq 0 ]; then
 fi
 
 # --- 4. Outcomes ------------------------------------------------------------------------
-if [ "$UP_RC" -eq 0 ] && [ "$HEALTH_RC" -eq 0 ] && { [ "$SMOKE_RC" -eq 0 ] || [ "$SMOKE_RC" -eq 3 ] || [ "$SMOKE_RC" -eq 4 ]; }; then
+if [[ "$UP_RC" -eq 0 ]] && [[ "$HEALTH_RC" -eq 0 ]] && { [[ "$SMOKE_RC" -eq 0 ]] || [[ "$SMOKE_RC" -eq 3 ]] || [[ "$SMOKE_RC" -eq 4 ]]; }; then
     STAGE="done"
     FINISHED=true
     SMOKE_LINE="smoke check against the previous build: passed"
-    if [ "$SMOKE_RC" -ne 0 ]; then
+    if [[ "$SMOKE_RC" -ne 0 ]]; then
         SMOKE_LINE="smoke check against the previous build: INCONCLUSIVE (exit ${SMOKE_RC}) — containers are healthy but the probes could not confirm the behaviour; look at it"
     fi
     banner "ROLLED BACK — ${VERSION} was broken; production is on the previous build" \
@@ -348,7 +349,7 @@ if [ "$UP_RC" -eq 0 ] && [ "$HEALTH_RC" -eq 0 ] && { [ "$SMOKE_RC" -eq 0 ] || [ 
     exit 1
 fi
 
-if [ "$UP_RC" -eq 0 ] && [ "$HEALTH_RC" -eq 0 ] && [ "$SMOKE_RC" -eq 1 ]; then
+if [[ "$UP_RC" -eq 0 ]] && [[ "$HEALTH_RC" -eq 0 ]] && [[ "$SMOKE_RC" -eq 1 ]]; then
     # The previous build is up and healthy but fails the smoke check too: the rollback bought nothing, and
     # the pin only mixes the old images with a newer schema. Put the release back exactly as it was.
     STAGE="restoring the release (the previous build failed the smoke check too)"
@@ -356,7 +357,7 @@ if [ "$UP_RC" -eq 0 ] && [ "$HEALTH_RC" -eq 0 ] && [ "$SMOKE_RC" -eq 1 ]; then
     # ignore it meanwhile (naming a file disables the auto-loaded override). Deleting it first would leave the
     # host with no pin, the old containers running and nothing started if the `up` then failed.
     for f in nginx.conf docker-compose.yml; do
-        [ ! -f "${WORK}/new.${f}" ] || cp "${WORK}/new.${f}" "${COMPOSE_DIR}/${f}"
+        [[ ! -f "${WORK}/new.${f}" ]] || cp "${WORK}/new.${f}" "${COMPOSE_DIR}/${f}"
     done
     FORWARD_RC=0
     # At least 120 s even if the overall deadline is spent: half a roll-forward is the worst state available.
@@ -364,7 +365,7 @@ if [ "$UP_RC" -eq 0 ] && [ "$HEALTH_RC" -eq 0 ] && [ "$SMOKE_RC" -eq 1 ]; then
     bounded docker compose -f docker-compose.yml up -d --no-deps --force-recreate "$BACKEND_SERVICE" "$FRONTEND_SERVICE" || FORWARD_RC=$?
     BOUND_MIN=0
     FINISHED=true
-    if [ "$FORWARD_RC" -eq 0 ]; then
+    if [[ "$FORWARD_RC" -eq 0 ]]; then
         rm -f "$OVERRIDE_FILE"
         banner "ROLLBACK FAILED — the release is back up as it was (the previous build fails the smoke check too)" \
             "The pin was removed and ${VERSION}'s configuration and images restored." \
@@ -373,8 +374,8 @@ if [ "$UP_RC" -eq 0 ] && [ "$HEALTH_RC" -eq 0 ] && [ "$SMOKE_RC" -eq 1 ]; then
             "${SCHEMA_LINE}"
     else
         # Put the host back as the rollback left it: the old configuration beside the pin, so the three agree.
-        [ "$NGINX_RESTORED" -ne 1 ] || cp "$NGINX_SAVED" "${COMPOSE_DIR}/nginx.conf"
-        [ "$COMPOSE_RESTORED" -ne 1 ] || cp "$COMPOSE_SAVED" "${COMPOSE_DIR}/docker-compose.yml"
+        [[ "$NGINX_RESTORED" -ne 1 ]] || cp "$NGINX_SAVED" "${COMPOSE_DIR}/nginx.conf"
+        [[ "$COMPOSE_RESTORED" -ne 1 ]] || cp "$COMPOSE_SAVED" "${COMPOSE_DIR}/docker-compose.yml"
         banner "MANUAL ACTION NEEDED — the rollback failed AND bringing ${VERSION} back up failed (exit ${FORWARD_RC})" \
             "The PIN IS STILL IN PLACE (${OVERRIDE_FILE}) and the previous configuration was put back, so the host agrees with itself." \
             "Containers may be half-recreated. Look now:  cd ${COMPOSE_DIR} && docker compose ps" \
@@ -387,10 +388,10 @@ fi
 # The previous build would not come up (or could not be verified): leave the pin so the next deploy cannot go out silently.
 FINISHED=true
 DETAIL="docker compose up exited ${UP_RC}"
-[ "$UP_RC" -ne 0 ] || DETAIL="prod-health.sh --deploy --classify exited ${HEALTH_RC} on the previous build"
-[ "$HEALTH_RC" -ne 0 ] || DETAIL="post-deploy-smoke.sh --rollback-mode exited ${SMOKE_RC} on the previous build"
-[ "$DEADLINE_HIT" != true ] || DETAIL="${DETAIL}; the ${DEADLINE_SECONDS}s deadline was reached"
-if [ "$HEALTH_RC" -eq 1 ] && [ "$SCHEMA_CHANGED" != no ]; then
+[[ "$UP_RC" -ne 0 ]] || DETAIL="prod-health.sh --deploy --classify exited ${HEALTH_RC} on the previous build"
+[[ "$HEALTH_RC" -ne 0 ]] || DETAIL="post-deploy-smoke.sh --rollback-mode exited ${SMOKE_RC} on the previous build"
+[[ "$DEADLINE_HIT" != true ]] || DETAIL="${DETAIL}; the ${DEADLINE_SECONDS}s deadline was reached"
+if [[ "$HEALTH_RC" -eq 1 ]] && [[ "$SCHEMA_CHANGED" != no ]]; then
     ADVICE="The old image failed its own in-container health check after a schema change: it probably cannot read the newer schema. Only now is the full restore worth considering (it DISCARDS data written since the release):  ./scripts/rollback.sh ${VERSION}"
 else
     ADVICE="Read the container logs first:  cd ${COMPOSE_DIR} && docker compose ps && docker compose logs --tail 100 ${BACKEND_SERVICE}. A database restore (./scripts/rollback.sh ${VERSION}) is NOT indicated by this failure alone."

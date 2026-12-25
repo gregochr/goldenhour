@@ -89,4 +89,67 @@ INFO_BODY='{"git":{"commit":{"id":"fedcba9876543210fedcba9876543210fedcba98"}}}'
 SMOKE_RETRY_SECONDS=0 RELEASE_VERSION=v0.0.0 run_smoke
 assert_contains "another commit fails the probe" "$OUT" "FAIL running build"
 
+# The script compares numbers with [[ ]], which reads them as arithmetic: 08 is an error and 010 is 8. The two that
+# come from outside (the retry interval and the max-age header) must still be read as decimal.
+rm -f "$BIN/git"
+cat > "$BIN/curl" <<'EOF2'
+#!/bin/bash
+printf '000'
+exit 7
+EOF2
+# A sleep that records what it was asked for, then moves the fake clock past every retry window.
+cat > "$BIN/sleep" <<'EOF2'
+#!/bin/bash
+echo "$1" >> "$SLEEP_LOG"
+echo 1000 > "$SLEEP_LOG.offset"
+EOF2
+cat > "$BIN/date" <<'EOF2'
+#!/bin/bash
+echo $(( $(/bin/date +%s) + $(cat "$SLEEP_LOG.offset" 2>/dev/null || echo 0) ))
+EOF2
+chmod +x "$BIN/curl" "$BIN/sleep" "$BIN/date"
+export SLEEP_LOG="${BIN}/sleep.log"
+for interval in 08 010; do
+    echo "-- SMOKE_RETRY_INTERVAL=${interval} is decimal: the first retry waits that long, not the whole window"
+    rm -f "$SLEEP_LOG" "$SLEEP_LOG.offset"
+    SMOKE_RETRY_SECONDS=30 SMOKE_RETRY_INTERVAL="$interval" SMOKE_DEADLINE_SECONDS=600 run_smoke
+    assert_eq "exit 3" 3 "$RC"
+    assert_eq "slept ${interval}" "$interval" "$(head -1 "$SLEEP_LOG")"
+    assert_not_contains "no arithmetic error" "$OUT" "value too great"
+done
+rm -f "$BIN/sleep" "$BIN/date"
+
+# A shell page and its bundle, with the bundle's Cache-Control taken from $CACHE.
+cat > "$BIN/curl" <<'EOF2'
+#!/bin/bash
+out=/dev/null
+head=/dev/null
+while [ $# -gt 1 ]; do
+    [ "$1" = -o ] && out="$2"
+    [ "$1" = -D ] && head="$2"
+    shift
+done
+case "$1" in
+    *'/?smoke='*) printf 'content-type: text/html\r\ncontent-security-policy: x\r\n' > "$head"
+        echo '<script src="/assets/index-a.js"></script>' > "$out"; printf '200' ;;
+    */assets/*) printf 'cache-control: %s\r\n' "$CACHE" > "$head"; printf '200' ;;
+    *) printf '404' ;;
+esac
+EOF2
+chmod +x "$BIN/curl"
+shell_with_cache() {
+    CACHE="$1" SMOKE_RETRY_SECONDS=0 run_smoke
+}
+export CACHE
+for good in 'max-age=086400' 'max-age=0100000' 'max-age=000000000000000000000086400'; do
+    echo "-- Cache-Control ${good} is a day or more, read as decimal"
+    shell_with_cache "public, ${good}"
+    assert_contains "the shell passes" "$OUT" "ok  shell:"
+done
+for short in 'max-age=08' 'max-age=086399' 'max-age=000' 'max-age=99999999999999999999' 'max-age=' 'max-age=-1'; do
+    echo "-- Cache-Control ${short} still fails the shell probe"
+    shell_with_cache "public, ${short}"
+    assert_contains "the shell fails" "$OUT" "FAIL shell:"
+done
+
 finish_tests
