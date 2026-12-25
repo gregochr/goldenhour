@@ -20,6 +20,7 @@ import { MapScreenContext } from '../context/MapScreenContext.jsx';
 import { getWarnings } from '../api/warningsApi.js';
 import { WarningsProvider, useWarnings } from '../context/WarningsContext.jsx';
 import { windowKey } from '../utils/windowKeys.js';
+import { buildRegionVerdictIndex } from '../utils/mapVerdict.js';
 import { levelClasses } from '../utils/warnings.js';
 import { response, warning } from './warningsFixture.js';
 
@@ -83,7 +84,7 @@ const NIGHT = warning({
 
 function heatProp() {
   const spots = PLACES.map((p) => ({
-    id: p.id, name: p.name, lat: p.lat, lng: p.lon, rid: p.region, bortleClass: 4,
+    id: p.id, name: p.name, lat: p.lat, lng: p.lon, rid: p.region, regionName: p.region, bortleClass: 4,
   }));
   const windowOf = (date) => ({
     key: windowKey(date, 'SUNSET'), date, targetType: 'SUNSET', label: 'Sunset', time: '18:12', bestRating: 5, conf: 1,
@@ -133,6 +134,7 @@ const refreshWarnings = () => refreshRef.current();
 const NO_OP = () => {};
 function Pane({
   date: initial = TODAY, locations, planHandoff = null, screenOpen = undefined, heldDate = null,
+  slotIndex = null, scoreIndex = null, regionVerdictIndex = null,
 }) {
   const [date, setDate] = useState(initial);
   const map = (
@@ -145,6 +147,9 @@ function Pane({
       autoEventType="SUNSET"
       heat={heatProp()}
       planHandoff={planHandoff}
+      slotIndex={slotIndex}
+      scoreIndex={scoreIndex}
+      regionVerdictIndex={regionVerdictIndex}
     />
   );
   // Inside the map VIEW (`MapScreen`) the pane learns it was closed through the context's `open`, never by a handoff
@@ -855,6 +860,53 @@ describe('the lens stays gone, or waits, as the poll says', () => {
   });
 });
 
+describe('the entry times a place by the briefing when it has no forecast row', () => {
+  /** In force tomorrow evening alone, so the door's own window (tonight's) is not one it applies to. */
+  const EVENING = warning({ ...RAIN, validFrom: `${NEXT}T17:00:00Z`, validTo: `${NEXT}T18:00:00Z` });
+  const unrowed = () => roster().map((p) => ({ ...p, forecastsByDate: new Map() }));
+  const indexOf = (value) => ({
+    byId: new Map(PLACES.map((p) => [`${p.id}|${NEXT}|SUNSET`, value])),
+    byName: new Map(),
+  });
+
+  it.each([
+    ['its briefing slot', { slotIndex: indexOf({ eventTime: `${NEXT}T17:12:00` }) }],
+    ['its score', { scoreIndex: indexOf({ goldenHourEnd: `${NEXT}T17:12:00` }) }],
+  ])('steps to the window the warning covers, timed by %s', async (_name, index) => {
+    await renderPane(response([EVENING]), { locations: unrowed(), planHandoff: lensDoor('rain'), ...index });
+    expect(covered()).toEqual(['Bamburgh', 'Dunstanburgh', 'Tarn Hows']);
+  });
+});
+
+describe('a camera the reader is holding', () => {
+  beforeEach(() => { mapViewState.inView = false; });
+
+  it('is left on the region the reader jumped to', async () => {
+    await renderPane(response([RAIN]));
+    await clickAct(screen.getByTestId('wf-jump-chip'));
+    await clickAct(screen.getAllByTestId('wf-jump-row').find((r) => r.textContent.includes('Yorkshire')));
+    const before = mapViewState.fits.length;
+    await pickOutFromRow();
+    expect(strip()).toBeInTheDocument();
+    expect(mapViewState.fits).toHaveLength(before);
+  });
+
+  it('is left alone after the reader opened a region in the window panel', async () => {
+    const regions = ['Northumberland', 'The Lakes', 'Yorkshire'].map((regionName) => ({
+      regionName, meanRating: 3, displayVerdict: 'MAYBE', slots: [{ canopy: false }],
+    }));
+    const days = [{ date: TODAY, eventSummaries: [{ targetType: 'SUNSET', regions }] }];
+    await renderPane(response([RAIN]), { regionVerdictIndex: buildRegionVerdictIndex(days) });
+    await clickAct(screen.getByTestId('wf-win-pill'));
+    await clickAct(screen.getByTestId('wf-win-more'));
+    await clickAct(screen.getAllByTestId('wf-win-panel-row')[0]);
+    const before = mapViewState.fits.length;
+    await pickOutFromRow();
+    expect(strip()).toBeInTheDocument();
+    expect(mapViewState.fits).toHaveLength(before);
+  });
+});
+
 describe('the camera, on each entry and clear of the chrome', () => {
   beforeEach(() => { mapViewState.inView = false; });
   afterEach(() => { vi.restoreAllMocks(); });
@@ -884,6 +936,18 @@ describe('the camera, on each entry and clear of the chrome', () => {
     await renderPane(response([RAIN]));
     await pickOutFromRow();
     expect(paddings()[0][1]).toBe(136);
+  });
+
+  it('keeps a finite clearance on a phone with an unrelated place open', async () => {
+    mapViewState.isMobile = true;
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function height() {
+      return this.dataset.testid === 'wf-map-peek' ? 120 : 0;
+    });
+    await renderPane(response([RAIN]));
+    await act(async () => { mapViewState.labelProps.onSelect('Whitby'); });
+    await pickOutFromRow();
+    // The sheet measures nothing here, so the clearance is the peek bar's alone.
+    expect(paddings()).toEqual([[16, 136]]);
   });
 
   it('never pads a small map past what leaves room for the places', async () => {
