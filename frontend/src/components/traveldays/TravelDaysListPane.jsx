@@ -63,27 +63,14 @@ function rowLabel(range, now) {
 }
 
 /**
- * The Travel days list pane (runs-redesign-plan.md §5.6): the header ("Travel days", "{n} upcoming", Add range), the
- * intro, the month calendar and the ranges as a grid with a group row "Upcoming · {n}" (open) and "Past · {n}"
- * (collapsed until pressed). Rows hold no controls; a row opens its range panel.
+ * The grid's rows: each non-empty group's head, then its ranges when the group is open.
  *
- * @param {object} props
- * @param {Array<object>} props.ranges every served range, past included
- * @param {boolean} props.loading true until the first answer
- * @param {string|null} props.error the load error, if any
- * @param {Date} props.now the real clock
- * @param {number|null} props.selectedId the open range's id
- * @param {{upcoming: boolean, past: boolean}} props.groupOpen which groups are expanded (Past starts collapsed)
- * @param {(id: 'upcoming'|'past') => void} props.onToggleGroup expands or collapses a group
- * @param {(range: object) => void} props.onSelect called when a row (or an away day) is activated
- * @param {() => void} props.onAdd opens the Add panel
- * @param {object} props.calendar the calendar's own props (see {@link TravelDaysCalendar}), less the ranges, the
- *   clock and the selection this pane already holds
+ * @param {{upcoming: Array<object>, past: Array<object>}} groups the ranges, split and ordered
+ * @param {{upcoming: boolean, past: boolean}} groupOpen which groups are expanded
+ * @param {(id: 'upcoming'|'past') => void} onToggleGroup expands or collapses a group
+ * @returns {Array<object>} the rows
  */
-export default function TravelDaysListPane({
-  ranges, loading, error = null, now, selectedId = null, groupOpen, onToggleGroup, onSelect, onAdd, calendar,
-}) {
-  const { upcoming, past } = groupRanges(ranges, now);
+function groupedRows({ upcoming, past }, groupOpen, onToggleGroup) {
   const rows = [];
   if (upcoming.length > 0) {
     rows.push({
@@ -105,6 +92,32 @@ export default function TravelDaysListPane({
     });
     if (groupOpen.past) rows.push(...past);
   }
+  return rows;
+}
+
+/**
+ * The Travel days list pane (runs-redesign-plan.md §5.6): the header ("Travel days", "{n} upcoming", Add range), the
+ * intro, the month calendar and the ranges as a grid with a group row "Upcoming · {n}" (open) and "Past · {n}"
+ * (collapsed until pressed). Rows hold no controls; a row opens its range panel.
+ *
+ * @param {object} props
+ * @param {Array<object>} props.ranges every served range, past included
+ * @param {boolean} props.loading true until the first answer
+ * @param {string|null} props.error the load error, if any
+ * @param {Date} props.now the real clock
+ * @param {number|null} props.selectedId the open range's id
+ * @param {{upcoming: boolean, past: boolean}} props.groupOpen which groups are expanded (Past starts collapsed)
+ * @param {(id: 'upcoming'|'past') => void} props.onToggleGroup expands or collapses a group
+ * @param {(range: object) => void} props.onSelect called when a row (or an away day) is activated
+ * @param {() => void} props.onAdd opens the Add panel
+ * @param {object} props.calendar the calendar's own props (see {@link TravelDaysCalendar}), less the ranges, the
+ *   clock and the selection this pane already holds
+ */
+export default function TravelDaysListPane({
+  ranges, loading, error = null, now, selectedId = null, groupOpen, onToggleGroup, onSelect, onAdd, calendar,
+}) {
+  const { upcoming, past } = groupRanges(ranges, now);
+  const rows = groupedRows({ upcoming, past }, groupOpen, onToggleGroup);
 
   // A failed first load says so in the banner and claims nothing else: no count, no calendar of "free" days.
   const showFacts = !loading && !(ranges.length === 0 && error);
