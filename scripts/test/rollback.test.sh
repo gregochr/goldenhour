@@ -36,9 +36,12 @@ case "$*" in
             echo " goldenhour-restore-committed"
         fi
         exit "${RESTORE_RC:-0}" ;;
+    *State.StartedAt*) [[ -s "$STAMP_FILE" ]] || exit 1; cat "$STAMP_FILE" ;;
+    *State.Running*goldenhour-frontend) echo "${FRONTEND_RUNNING-${RUNNING-true}}" ;;
     *State.Running*) echo "${RUNNING-true}" ;;
     *pg_dump*)
         [[ -z "${KILL_IN_DUMP:-}" ]] || kill -TERM "$PPID"
+        [[ -z "${INT_IN_DUMP:-}" ]] || kill -INT 0
         [[ -z "${DUMP_ERR:-}" ]] || echo "$DUMP_ERR" >&2
         printf '%s\n' "-- the current state" "${DUMP_END--- PostgreSQL database dump complete}" '\unrestrict k'
         exit "${PG_DUMP_RC:-0}" ;;
@@ -52,22 +55,46 @@ case "$*" in
         else
             echo "195"
         fi ;;
-    "compose start"*) exit "${START_RC:-0}" ;;
-    "compose stop"*) /bin/sleep "${STOP_DELAY:-0}"; exit "${STOP_RC:-0}" ;;
-    *" up -d "*) exit "${UP_RC:-0}" ;;
-    *actuator/health*) exit "${HEALTH_RC:-0}" ;;
+    "compose start"*)
+        [[ "${START_RC:-0}" = 0 ]] || exit "$START_RC"
+        [[ "$(cat "$APP_FILE")" != stopped ]] || echo "id1 started-$RANDOM$RANDOM" > "$STAMP_FILE"
+        echo running > "$APP_FILE" ;;
+    "compose stop"*)
+        if [[ -n "${STOP_LATE:-}" ]]; then
+            if [[ ! -e "$CALL_LOG.late" ]]; then
+                # The client dies; the daemon finishes the stop a moment later.
+                touch "$CALL_LOG.late"
+                ( /bin/sleep 1; echo stopped > "$APP_FILE" ) >/dev/null 2>&1 &
+                kill -TERM "$PPID"
+                exit 1
+            fi
+            /bin/sleep 2
+        fi
+        /bin/sleep "${STOP_DELAY:-0}"
+        [[ "${STOP_RC:-0}" = 0 ]] || exit "$STOP_RC"
+        echo stopped > "$APP_FILE" ;;
+    *" up -d "*)
+        [[ "${UP_RC:-0}" = 0 ]] || exit "$UP_RC"
+        echo "id-$RANDOM$RANDOM started-$RANDOM$RANDOM" > "$STAMP_FILE"
+        echo running > "$APP_FILE" ;;
+    *actuator/health*)
+        [[ -z "${INT_IN_HEALTH:-}" ]] || kill -INT 0
+        exit "${HEALTH_RC:-0}" ;;
 esac
 exit 0
 EOT
     printf '#!/bin/bash\nexit 0\n' > "$CASE/bin/sleep"
     export DEPLOYED_IMAGES_LEDGER="$CASE/ledger.json"
+    export APP_FILE="$CASE/app" STAMP_FILE="$CASE/stamp"
+    echo running > "$APP_FILE"
+    echo "id1 started-first" > "$STAMP_FILE"
     chmod +x "$CASE/bin/docker" "$CASE/bin/sleep"
     : > "$CASE/calls.log"
     export PATH="$CASE/bin:$ORIGINAL_PATH" CALL_LOG="$CASE/calls.log" RESTORED_SQL="$CASE/restored.sql"
     export BACKUP_DIR="$CASE/backups" COMPOSE_DIR="$CASE/compose"
     unset DUMP_END
     export PG_DUMP_RC=0 RESTORE_RC=0 HEALTH_RC=0 SCHEMA_RC=0 STOP_RC=0 UP_RC=0 KILL_DURING_RESTORE="" LOSE_MARK="" ACCEPT_SCHEMA="" SCHEMA_ONCE=""
-    unset SCHEMA_AFTER RUNNING START_RC KILL_IN_DUMP DUMP_ERR
+    unset SCHEMA_AFTER RUNNING FRONTEND_RUNNING START_RC KILL_IN_DUMP DUMP_ERR INT_IN_DUMP INT_IN_HEALTH STOP_LATE
     R="$BACKUP_DIR/pre-release"
     PIN="$COMPOSE_DIR/docker-compose.override.yml"
 }
@@ -412,7 +439,7 @@ assert_eq "exit 0" 0 "$RC"
 third="$(sed -n "s|^# State before the rollback of v9: ||p" "$PIN")"
 assert_eq "the undo now belongs to the newest safety dump" 1 "$([[ "$third" != "$first" ]] && echo 1 || echo 0)"
 assert_contains "banner names it" "$OUT" "back to the database saved in $third"
-assert_contains "and names the earlier one" "$OUT" "An earlier run's saved state: $first"
+assert_contains "and names the earlier one" "$OUT" "Further back: bash $R/rollback-v9.sh --undo v9 $first -"
 assert_file_has "undo file" "$R/undo-rollback-v9.sh" "$third"
 
 # undo ANSWER: run the undo file, typing ANSWER.
@@ -693,7 +720,7 @@ undo v9
 assert_not_contains "no --undo command" "$OUT" "--undo"
 assert_not_contains "no promise" "$OUT" "reversible"
 assert_contains "says where the replaced state is" "$OUT" "The state this undo replaced is saved in"
-assert_contains "and the way back" "$OUT" "running the rollback again goes back to the older release"
+assert_contains "and the way back" "$OUT" "Running the rollback again goes back to the older release."
 
 echo "-- 2: an old undo is refused once the pin is gone or is not this version's"
 for now in gone other auto; do
@@ -791,7 +818,9 @@ assert_contains "says so" "$OUT" "was not running before this run"
 echo "-- 12: a run that ends between the confirmation and the stop says nothing changed"
 new_case
 seed_manifest
-mkdir "$R/undo-rollback-v9.sh"
+# shellcheck disable=SC2016 # the stub expands its own variables
+printf '#!/bin/bash\n[[ "${@: -1}" != *rollback-v9.sh ]] || exit 1\nexec /bin/cp "$@"\n' > "$CASE/bin/cp"
+chmod +x "$CASE/bin/cp"
 run_rollback v9 v9
 assert_eq "exit 1" 1 "$((RC != 0))"
 assert_contains "says so after a failed write" "$OUT" "nothing was changed"
@@ -939,5 +968,196 @@ for saved in none auto; do
     assert_not_contains "undo, $saved: not 'NOT pinned'" "$OUT" "NOT pinned"
     assert_contains "undo, $saved: pin state told" "$OUT" "$([[ $saved = none ]] && echo 'Images:   not pinned' || echo 'the image pin matches')"
 done
+
+# start_by_hand: what a pasted 'up', a deploy, a 'start' or a host reboot does to the container.
+start_by_hand() {
+    echo "$1 started-by-hand-$RANDOM$RANDOM" > "$STAMP_FILE"
+    echo running > "$APP_FILE"
+}
+pin_of_v9() { head -n 1 "$PIN" 2>/dev/null; }
+echo "-- 1: an undo whose 'up' failed, the app then started by hand: the old undo is refused and the dump named"
+for how in pasted-up deploy-with-ledger deploy-without-ledger future-marker by-hand reboot removed; do
+    rolled_back
+    export UP_RC=1
+    undo v9
+    export UP_RC=0
+    saved="$(sed -n 2p "$(marker)")"
+    case $how in
+        pasted-up) start_by_hand id-new ;;
+        deploy-with-ledger) start_by_hand id-v2; echo '{"release": "v10"}' > "$DEPLOYED_IMAGES_LEDGER" ;;
+        deploy-without-ledger) start_by_hand id-v2; rm -f "$DEPLOYED_IMAGES_LEDGER" ;;
+        future-marker) start_by_hand id-v2; touch -t 209901010000 "$(marker)" ;;
+        by-hand | reboot) start_by_hand id1 ;;
+        removed) rm "$STAMP_FILE" ;;
+    esac
+    undo v9
+    assert_eq "$how: exit 1" 1 "$RC"
+    assert_contains "$how: refused" "$OUT" "UNDO REFUSED"
+    assert_contains "$how: says the record is stale" "$OUT" "has been started or replaced since"
+    assert_contains "$how: names the dump" "$OUT" "$saved"
+    assert_eq "$how: nothing stopped or dumped" 0 "$(grep -c -E 'pg_dump|compose' "$CALL_LOG")"
+    assert_file_exists "$how: dump kept" "$saved"
+done
+echo "-- 1: the same, not started since: the undo can be run again"
+rolled_back
+export UP_RC=1
+undo v9
+export UP_RC=0
+undo v9
+assert_eq "not stale: exit 0" 0 "$RC"
+
+echo "-- 1: a container that cannot be read never counts, not even against an empty record"
+rolled_back
+rm "$STAMP_FILE"
+export UP_RC=1
+undo v9
+export UP_RC=0
+undo v9
+assert_contains "refused" "$OUT" "UNDO REFUSED"
+
+echo "-- 1: a rollback whose 'up' failed, redeploy, roll back again, undo: returns to the RECENT data"
+new_case
+seed_manifest
+export UP_RC=1
+run_rollback v9 v9
+export UP_RC=0
+first="$(sed -n 2p "$(marker)")"
+rm "$PIN"
+start_by_hand id-v2
+rm -f "$RESTORED_SQL"
+run_rollback v9 v9
+assert_eq "exit 0" 0 "$RC"
+assert_contains "says the record is ignored" "$OUT" "its record is ignored"
+assert_file_lacks "undo does not restore the old dump" "$R/undo-rollback-v9.sh" "$first"
+assert_contains "the old one is still named" "$OUT" "$first"
+
+echo "-- 1: a stale marker with this rollback's pin: the undo runs, and names THIS run's dump as replaced"
+new_case
+seed_manifest
+export UP_RC=1
+run_rollback v9 v9
+export UP_RC=0
+start_by_hand id-new
+undo v9
+assert_eq "exit 0" 0 "$RC"
+now="$(find "$R" -name 'goldenhour_pre-rollback-v9-undo-*.sql.gz')"
+assert_contains "replaced is this run's" "$OUT" "The state this undo replaced is saved in $now"
+
+echo "-- 2: interrupted while stopping, and the stop finishes late: stopped again before the start"
+new_case
+seed_manifest
+export STOP_LATE=1
+run_rollback v9 v9
+/bin/sleep 2
+assert_eq "not a success" 1 "$((RC != 0))"
+assert_eq "the application is up" running "$(cat "$APP_FILE")"
+assert_contains "says so" "$OUT" "started again and healthy"
+
+echo "-- 3: Ctrl-C in the dump says at once what happens, and a second Ctrl-C does not cut it short"
+new_case
+seed_manifest
+export INT_IN_DUMP=1 INT_IN_HEALTH=1
+OUT="$(printf 'v9\n' | setsid -w bash "$SCRIPTS/rollback.sh" v9 2>&1)"
+assert_contains "at once" "$OUT" "Starting the application again; this can take 3 minutes."
+assert_contains "finished the report" "$OUT" "started again and healthy"
+assert_contains "in the file" "$(report_file)" "started again and healthy"
+echo "-- 6: a restart that is not healthy is not called healthy"
+new_case
+seed_manifest
+export PG_DUMP_RC=1 HEALTH_RC=1
+run_rollback v9 v9
+assert_contains "says not healthy" "$OUT" "NOT healthy yet"
+assert_not_contains "no claim" "$OUT" "again and healthy"
+
+echo "-- 6: a restore that fails leaves an earlier run's marker as it was"
+new_case
+seed_manifest
+export SCHEMA_RC=2
+run_rollback v9 v9
+export SCHEMA_RC=0 RESTORE_RC=3 RUNNING=false
+cp "$(marker)" "$CASE/marker.before"
+rm -f "$RESTORED_SQL"
+run_rollback v9 v9
+assert_eq "marker unchanged" 0 "$(cmp -s "$CASE/marker.before" "$(marker)"; echo $?)"
+
+echo "-- 4: the undo file is rewritten only once the restore is confirmed"
+rolled_back
+cp "$R/undo-rollback-v9.sh" "$CASE/undo.first"
+export RESTORE_RC=3
+rm -f "$RESTORED_SQL"
+run_rollback v9 v9
+assert_eq "failed second run keeps the first undo" 0 "$(cmp -s "$CASE/undo.first" "$R/undo-rollback-v9.sh"; echo $?)"
+new_case
+seed_manifest
+export KILL_DURING_RESTORE=1
+run_rollback v9 v9
+assert_file_missing "no undo file while the restore is unconfirmed" "$R/undo-rollback-v9.sh"
+assert_not_contains "and none offered" "$OUT" "To undo"
+
+echo "-- 4: a second rollback says where its undo goes, and how to go further back"
+new_case
+seed_manifest
+run_rollback v9 v9
+assert_contains "first run: nothing further back" "$OUT" "Further back: nothing saved by an earlier rollback of v9."
+first="$(sed -n "s|^# State before the rollback of v9: ||p" "$PIN")"
+rm -f "$RESTORED_SQL"
+run_rollback v9 v9
+second="$(sed -n "s|^# State before the rollback of v9: ||p" "$PIN")"
+assert_contains "undo goes to the second" "$OUT" "back to the database saved in $second"
+further="bash $R/rollback-v9.sh --undo v9 $first -"
+assert_contains "the exact command" "$OUT" "Further back: $further"
+rm -f "$RESTORED_SQL"
+OUT="$(printf 'v9\n' | bash -c "$further" 2>&1)"
+assert_eq "it works as printed" 0 "$?"
+
+echo "-- 5a: only the frontend was up: it is put back, the backend is left"
+new_case
+seed_manifest
+export PG_DUMP_RC=1 RUNNING=false FRONTEND_RUNNING=true
+run_rollback v9 v9
+assert_contains "frontend started" "$(cat "$CALL_LOG")" "compose start goldenhour-frontend"
+assert_not_contains "backend not started" "$(cat "$CALL_LOG")" "compose start goldenhour-backend"
+assert_contains "says so" "$OUT" "goldenhour-frontend"
+
+echo "-- 5b: a signal right after the marker is written says nothing was changed and leaves no marker"
+new_case
+seed_manifest
+# A copy that signals itself between the marker write and 'stage restoring': no stub can reach that point.
+# shellcheck disable=SC2016 # for sed, not this shell
+sed 's/^stage restoring$/kill -TERM $$\nstage restoring/' "$SCRIPTS/rollback.sh" > "$CASE/cut.sh"
+assert_eq "the copy was cut" 1 "$(grep -c '^kill -TERM' "$CASE/cut.sh")"
+OUT="$(printf 'v9\n' | bash "$CASE/cut.sh" v9 2>&1)"
+assert_contains "says so" "$OUT" "nothing was changed"
+assert_file_missing "no marker" "$(marker)"
+
+echo "-- 5c: a failed undo after an unfinished run does not offer to restart the pin's images"
+rolled_back
+mkdir "$PIN.partial"
+echo '# Written by scripts/auto-rollback.sh (AUTOMATIC)' > "$CASE/x"
+export UP_RC=1
+undo v9
+export UP_RC=0 RESTORE_RC=3 RUNNING=false
+rmdir "$PIN.partial"
+printf '%s\n' "# Written by scripts/rollback.sh (the MANUAL rollback, database restored) for release v9" > "$PIN"
+undo v9
+assert_contains "failed" "$OUT" "was not committed"
+assert_not_contains "no restart offered" "$OUT" "restart what was running before"
+
+echo "-- 5e: a signal between the health wait and the final text"
+new_case
+seed_manifest
+cat > "$CASE/bin/date" <<'EOT'
+#!/bin/bash
+# The first note after the health check has answered is the final text: TERM there, once.
+if [[ "$*" == *%H:%M:%SZ ]] && grep -q actuator "$CALL_LOG" && [[ ! -e "$CALL_LOG.killed" ]]; then
+    touch "$CALL_LOG.killed"
+    kill -TERM "$PPID"
+fi
+exec /bin/date "$@"
+EOT
+chmod +x "$CASE/bin/date"
+run_rollback v9 v9
+assert_contains "not silent" "$OUT" "Database: RESTORED"
+assert_contains "site" "$OUT" "Site:     started"
 
 finish_tests
