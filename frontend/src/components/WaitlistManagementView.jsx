@@ -29,38 +29,13 @@ function errorSentence(err, fallback) {
 }
 
 /**
- * The panel a waitlist row opens (decision D1): the entry's dates and invitation, then Invite (or Invite again)
- * and Remove behind its two-step confirm. Keyed by entry id by the caller, so its busy, notice and error state
- * never carries from one entry to the next.
+ * The panel's two requests and what they leave behind: busy while one is out, then a notice or the server's sentence.
+ * A removal that succeeds leaves busy on, because the panel is about to close.
  */
-function WaitlistPanel({ entry, total, onClose, onInvite, onRemove, panelRef }) {
+function useWaitlistActions(entry, onInvite, onRemove) {
   const [busy, setBusy] = useState(false);
-  const [confirming, setConfirming] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
-  const removeButton = useRef(null);
-  const confirmButton = useRef(null);
-  // Which button takes focus once the confirm step has changed what is on screen; null on first render.
-  const focusAfterToggle = useRef(null);
-
-  useEffect(() => {
-    if (focusAfterToggle.current === 'confirm') confirmButton.current?.focus();
-    if (focusAfterToggle.current === 'remove') removeButton.current?.focus();
-    focusAfterToggle.current = null;
-  }, [confirming]);
-
-  function askToRemove() {
-    focusAfterToggle.current = 'confirm';
-    setConfirming(true);
-  }
-
-  function keepEntry() {
-    focusAfterToggle.current = 'remove';
-    setConfirming(false);
-  }
-
-  // Esc backs out of the confirm step first, and only then closes the panel.
-  usePanelEscape({ active: true, panelRef, onEscape: confirming ? keepEntry : onClose });
 
   async function invite() {
     setError('');
@@ -87,6 +62,75 @@ function WaitlistPanel({ entry, total, onClose, onInvite, onRemove, panelRef }) 
       setBusy(false);
     }
   }
+
+  return { busy, notice, error, invite, remove };
+}
+
+/** The second step of Remove: do it, or keep the entry. */
+function RemoveConfirm({ busy, confirmButtonRef, onRemove, onKeep }) {
+  return (
+    <>
+      <button
+        type="button"
+        className="min-h-9 text-xs text-danger hover:underline max-[639px]:min-h-11"
+        ref={confirmButtonRef}
+        disabled={busy}
+        onClick={onRemove}
+        data-testid="waitlist-remove-confirm"
+      >
+        Remove for good
+      </button>
+      <button
+        type="button"
+        className={`${textButtonClass} text-xs max-[639px]:min-h-11`}
+        disabled={busy}
+        onClick={onKeep}
+        data-testid="waitlist-remove-cancel"
+      >
+        Keep
+      </button>
+    </>
+  );
+}
+
+RemoveConfirm.propTypes = {
+  busy: PropTypes.bool.isRequired,
+  confirmButtonRef: PropTypes.shape({ current: PropTypes.any }).isRequired,
+  onRemove: PropTypes.func.isRequired,
+  onKeep: PropTypes.func.isRequired,
+};
+
+/**
+ * The panel a waitlist row opens (decision D1): the entry's dates and invitation, then Invite (or Invite again)
+ * and Remove behind its two-step confirm. Keyed by entry id by the caller, so its busy, notice and error state
+ * never carries from one entry to the next.
+ */
+function WaitlistPanel({ entry, total, onClose, onInvite, onRemove, panelRef }) {
+  const { busy, notice, error, invite, remove } = useWaitlistActions(entry, onInvite, onRemove);
+  const [confirming, setConfirming] = useState(false);
+  const removeButtonRef = useRef(null);
+  const confirmButtonRef = useRef(null);
+  // Which button takes focus once the confirm step has changed what is on screen; null on first render.
+  const focusAfterToggle = useRef(null);
+
+  useEffect(() => {
+    if (focusAfterToggle.current === 'confirm') confirmButtonRef.current?.focus();
+    if (focusAfterToggle.current === 'remove') removeButtonRef.current?.focus();
+    focusAfterToggle.current = null;
+  }, [confirming]);
+
+  function askToRemove() {
+    focusAfterToggle.current = 'confirm';
+    setConfirming(true);
+  }
+
+  function keepEntry() {
+    focusAfterToggle.current = 'remove';
+    setConfirming(false);
+  }
+
+  // Esc backs out of the confirm step first, and only then closes the panel.
+  usePanelEscape({ active: true, panelRef, onEscape: confirming ? keepEntry : onClose });
 
   return (
     <PanelShell
@@ -116,32 +160,12 @@ function WaitlistPanel({ entry, total, onClose, onInvite, onRemove, panelRef }) 
             {entry.invitedAt ? 'Invite again' : 'Invite'}
           </button>
           {confirming ? (
-            <>
-              <button
-                type="button"
-                className="min-h-9 text-xs text-danger hover:underline max-[639px]:min-h-11"
-                ref={confirmButton}
-                disabled={busy}
-                onClick={remove}
-                data-testid="waitlist-remove-confirm"
-              >
-                Remove for good
-              </button>
-              <button
-                type="button"
-                className={`${textButtonClass} text-xs max-[639px]:min-h-11`}
-                disabled={busy}
-                onClick={keepEntry}
-                data-testid="waitlist-remove-cancel"
-              >
-                Keep
-              </button>
-            </>
+            <RemoveConfirm busy={busy} confirmButtonRef={confirmButtonRef} onRemove={remove} onKeep={keepEntry} />
           ) : (
             <button
               type="button"
               className={`${textButtonClass} text-xs hover:text-danger max-[639px]:min-h-11`}
-              ref={removeButton}
+              ref={removeButtonRef}
               disabled={busy}
               onClick={askToRemove}
               data-testid="waitlist-remove"
@@ -171,31 +195,17 @@ WaitlistPanel.propTypes = {
 };
 
 /**
- * Operations → People → Waitlist, on the shared Data list-and-panel shell (data-tabs-redesign-plan.md §8).
- *
- * <p>The list is the queue, oldest first (the server's order, never re-sorted): a stable position #, the email, when
- * the address joined and how long it has waited. A row opens a panel ({@code #manage/waitlist/{id}}) with the
- * entry's dates and invitation, <b>Invite</b> / <b>Invite again</b> (which mails a seven-day registration link that
- * skips the early-access cap, once) and <b>Remove</b> behind its two-step confirm. Copy emails and Download CSV act
- * on the whole list, not the search result. A failed load says so, and is not the empty state.
- *
- * @param {object}   props
- * @param {function} props.onCountChange - Called with the total entry count after fetch and after a removal.
+ * The waitlist itself: the first read, the re-read after an invitation, and removal. The ids removed this session are
+ * remembered, so a read that was already in flight cannot bring a removed entry back.
  */
-export default function WaitlistManagementView({ onCountChange }) {
+function useWaitlistEntries(onCountChange, clear) {
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
-  const [query, setQuery] = useState('');
-  const [toast, setToast] = useState(null);
-  const [copyError, setCopyError] = useState('');
-  const clearToast = useCallback(() => setToast(null), []);
-  const { selectedId, select, clear } = useHashSelection(TAB);
-  const panelRef = useRef(null);
   // The latest list, and the ids removed this session: a re-read that was already in flight when an entry was
   // removed still carries that entry, and must not bring it back (nor its count).
   const entriesRef = useRef([]);
-  const removedIds = useRef(new Set());
+  const removedIdsRef = useRef(new Set());
   const commit = useCallback((list) => {
     entriesRef.current = list;
     setEntries(list);
@@ -214,26 +224,11 @@ export default function WaitlistManagementView({ onCountChange }) {
     return () => { live = false; };
   }, [onCountChange, commit]);
 
-  // The queue position is the entry's place in the server's oldest-first list, so a search never renumbers it.
-  const queue = useMemo(() => entries.map((entry, index) => ({ ...entry, position: index + 1 })), [entries]);
-  const needle = query.trim().toLowerCase();
-  const shown = useMemo(
-    () => (needle === '' ? queue : queue.filter((e) => e.email.toLowerCase().includes(needle))),
-    [queue, needle],
-  );
-  const selected = queue.find((e) => e.id === selectedId) ?? null;
-
-  // A selection that is not on the list (a pasted unknown id, or the entry just removed) leaves the address as the
-  // bare tab, replacing the entry so Back does not land on a dead one.
-  useEffect(() => {
-    if (!loading && !loadError && selectedId != null && selected == null) clear({ replace: true });
-  }, [loading, loadError, selectedId, selected, clear]);
-
   const handleInvite = useCallback(async (entry) => {
     await inviteWaitlistEntry(entry.id);
     try {
       // The server holds the dates; read them back rather than guessing the expiry on the client.
-      const list = (await getWaitlist()).filter((e) => !removedIds.current.has(e.id));
+      const list = (await getWaitlist()).filter((e) => !removedIdsRef.current.has(e.id));
       commit(list);
       onCountChange(list.length);
     } catch {
@@ -243,101 +238,81 @@ export default function WaitlistManagementView({ onCountChange }) {
 
   const handleRemove = useCallback(async (entry) => {
     await removeWaitlistEntry(entry.id);
-    removedIds.current.add(entry.id);
+    removedIdsRef.current.add(entry.id);
     const next = entriesRef.current.filter((e) => e.id !== entry.id);
     commit(next);
     onCountChange(next.length);
     clear({ replace: true });
   }, [commit, onCountChange, clear]);
 
-  async function copyEmails() {
-    setCopyError('');
-    try {
-      await navigator.clipboard.writeText(waitlistEmailLines(entries));
-      setToast(entries.length === 1 ? 'Copied 1 email.' : `Copied ${entries.length} emails.`);
-    } catch {
-      setCopyError("Couldn't copy. Use Download CSV instead.");
-    }
-  }
+  return { entries, loading, loadError, handleInvite, handleRemove };
+}
 
-  function downloadCsv() {
-    downloadTextFile('waitlist.csv', waitlistCsv(entries));
-  }
+/** The queue's columns; the last two are the card's. */
+const COLUMNS = [
+  {
+    key: 'position',
+    header: '#',
+    width: '.3fr',
+    secondary: true,
+    cell: (e) => <span className="tabular-nums text-xs text-ink-2">{e.position}</span>,
+  },
+  {
+    key: 'email',
+    header: 'Email',
+    width: '2fr',
+    card: 'title',
+    cell: (e) => <span className="block truncate font-medium" title={e.email}>{e.email}</span>,
+  },
+  {
+    key: 'joined',
+    header: 'Joined',
+    width: '1fr',
+    cell: (e) => (
+      <span className="tabular-nums text-row text-ink-2">{formatDataDateTime(e.submittedAt)}</span>
+    ),
+  },
+  {
+    key: 'waiting',
+    header: 'Waiting',
+    width: '.8fr',
+    secondary: true,
+    cell: (e) => <span className="tabular-nums text-row text-ink-2">{formatWaiting(e.submittedAt)}</span>,
+  },
+  {
+    key: 'card-status',
+    card: 'status',
+    cardOnly: true,
+    cell: (e) => <span className="tabular-nums text-row text-ink-2">{formatWaiting(e.submittedAt)}</span>,
+  },
+  {
+    key: 'card-summary',
+    card: 'summary',
+    cardOnly: true,
+    cell: (e) => (
+      <span className="tabular-nums text-row text-ink-2">
+        {e.position} &middot; joined {formatDataDateTime(e.submittedAt)}
+      </span>
+    ),
+  },
+];
 
-  if (loading) {
-    return <p className="text-sm text-ink-3 animate-pulse">Loading waitlist...</p>;
-  }
-
-  if (loadError) {
-    return (
-      <p className="text-sm text-danger" role="alert" data-testid="waitlist-load-error">
-        Couldn&apos;t load the waitlist.
-      </p>
-    );
-  }
-
-  const columns = [
-    {
-      key: 'position',
-      header: '#',
-      width: '.3fr',
-      secondary: true,
-      cell: (e) => <span className="tabular-nums text-xs text-ink-2">{e.position}</span>,
-    },
-    {
-      key: 'email',
-      header: 'Email',
-      width: '2fr',
-      card: 'title',
-      cell: (e) => <span className="block truncate font-medium" title={e.email}>{e.email}</span>,
-    },
-    {
-      key: 'joined',
-      header: 'Joined',
-      width: '1fr',
-      cell: (e) => (
-        <span className="tabular-nums text-row text-ink-2">{formatDataDateTime(e.submittedAt)}</span>
-      ),
-    },
-    {
-      key: 'waiting',
-      header: 'Waiting',
-      width: '.8fr',
-      secondary: true,
-      cell: (e) => <span className="tabular-nums text-row text-ink-2">{formatWaiting(e.submittedAt)}</span>,
-    },
-    {
-      key: 'card-status',
-      card: 'status',
-      cardOnly: true,
-      cell: (e) => <span className="tabular-nums text-row text-ink-2">{formatWaiting(e.submittedAt)}</span>,
-    },
-    {
-      key: 'card-summary',
-      card: 'summary',
-      cardOnly: true,
-      cell: (e) => (
-        <span className="tabular-nums text-row text-ink-2">
-          {e.position} &middot; joined {formatDataDateTime(e.submittedAt)}
-        </span>
-      ),
-    },
-  ];
-
-  const header = (
+/** The pane's heading with the queue's size, and the two exports once there is something to export. */
+function WaitlistHeader({ total, onCopy, onDownload }) {
+  return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h2 className="flex items-baseline gap-2 text-sm font-semibold text-ink">
         Waitlist
         <span className="tabular-nums text-meta font-normal text-ink-3" data-testid="waitlist-total">
-          {entries.length === 0 ? '0' : `${entries.length} · oldest first`}
+          {total === 0 ? '0' : `${total} · oldest first`}
         </span>
       </h2>
-      {entries.length > 0 && (
+      {total > 0 && (
         <div className="flex items-center gap-2 max-[639px]:flex-wrap">
           <button
             type="button"
             className="btn-secondary text-xs max-[639px]:min-h-11"
-            onClick={copyEmails}
+            onClick={onCopy}
             data-testid="waitlist-copy"
           >
             Copy emails
@@ -345,7 +320,7 @@ export default function WaitlistManagementView({ onCountChange }) {
           <button
             type="button"
             className="btn-secondary text-xs max-[639px]:min-h-11"
-            onClick={downloadCsv}
+            onClick={onDownload}
             data-testid="waitlist-csv"
           >
             Download CSV
@@ -354,6 +329,40 @@ export default function WaitlistManagementView({ onCountChange }) {
       )}
     </div>
   );
+}
+
+WaitlistHeader.propTypes = {
+  total: PropTypes.number.isRequired,
+  onCopy: PropTypes.func.isRequired,
+  onDownload: PropTypes.func.isRequired,
+};
+
+/**
+ * The list side of the tab: the header, search and the queue grid, or what stands in for it. Copy emails and Download
+ * CSV act on every entry, not the search result.
+ */
+function WaitlistListPane({ entries, queue, selectedId, onSelect, onCopied }) {
+  const [query, setQuery] = useState('');
+  const [copyError, setCopyError] = useState('');
+  const needle = query.trim().toLowerCase();
+  const shown = useMemo(
+    () => (needle === '' ? queue : queue.filter((e) => e.email.toLowerCase().includes(needle))),
+    [queue, needle],
+  );
+
+  async function copyEmails() {
+    setCopyError('');
+    try {
+      await navigator.clipboard.writeText(waitlistEmailLines(entries));
+      onCopied(entries.length === 1 ? 'Copied 1 email.' : `Copied ${entries.length} emails.`);
+    } catch {
+      setCopyError("Couldn't copy. Use Download CSV instead.");
+    }
+  }
+
+  function downloadCsv() {
+    downloadTextFile('waitlist.csv', waitlistCsv(entries));
+  }
 
   let body;
   if (entries.length === 0) {
@@ -382,21 +391,21 @@ export default function WaitlistManagementView({ onCountChange }) {
   } else {
     body = (
       <DataGrid
-        columns={columns}
+        columns={COLUMNS}
         rows={shown}
         getRowId={(e) => e.id}
         getRowLabel={(e) => `${e.email}, number ${e.position} in the queue, joined ${formatDataDateTime(e.submittedAt)}, `
           + `waiting ${formatWaiting(e.submittedAt)}, ${invitationText(e).toLowerCase()}`}
-        selectedId={selected ? selected.id : null}
-        onSelect={(e) => select(e.id)}
+        selectedId={selectedId}
+        onSelect={(e) => onSelect(e.id)}
         testIdPrefix="waitlist"
       />
     );
   }
 
-  const list = (
+  return (
     <div className="flex flex-col gap-4 p-4 max-[639px]:px-[14px] max-[639px]:py-3" data-testid="waitlist-list-pane">
-      {header}
+      <WaitlistHeader total={entries.length} onCopy={copyEmails} onDownload={downloadCsv} />
       {copyError && (
         <p className="text-xs text-danger" role="alert" data-testid="waitlist-copy-error">{copyError}</p>
       )}
@@ -408,11 +417,69 @@ export default function WaitlistManagementView({ onCountChange }) {
       {body}
     </div>
   );
+}
+
+WaitlistListPane.propTypes = {
+  entries: PropTypes.arrayOf(PropTypes.object).isRequired,
+  queue: PropTypes.arrayOf(PropTypes.object).isRequired,
+  selectedId: PropTypes.number,
+  onSelect: PropTypes.func.isRequired,
+  onCopied: PropTypes.func.isRequired,
+};
+
+/**
+ * Operations → People → Waitlist, on the shared Data list-and-panel shell (data-tabs-redesign-plan.md §8).
+ *
+ * <p>The list is the queue, oldest first (the server's order, never re-sorted): a stable position #, the email, when
+ * the address joined and how long it has waited. A row opens a panel ({@code #manage/waitlist/{id}}) with the
+ * entry's dates and invitation, <b>Invite</b> / <b>Invite again</b> (which mails a seven-day registration link that
+ * skips the early-access cap, once) and <b>Remove</b> behind its two-step confirm. Copy emails and Download CSV act
+ * on the whole list, not the search result. A failed load says so, and is not the empty state.
+ *
+ * @param {object}   props
+ * @param {function} props.onCountChange - Called with the total entry count after fetch and after a removal.
+ */
+export default function WaitlistManagementView({ onCountChange }) {
+  const [toast, setToast] = useState(null);
+  const clearToast = useCallback(() => setToast(null), []);
+  const { selectedId, select, clear } = useHashSelection(TAB);
+  const panelRef = useRef(null);
+  const { entries, loading, loadError, handleInvite, handleRemove } = useWaitlistEntries(onCountChange, clear);
+
+  // The queue position is the entry's place in the server's oldest-first list, so a search never renumbers it.
+  const queue = useMemo(() => entries.map((entry, index) => ({ ...entry, position: index + 1 })), [entries]);
+  const selected = queue.find((e) => e.id === selectedId) ?? null;
+
+  // A selection that is not on the list (a pasted unknown id, or the entry just removed) leaves the address as the
+  // bare tab, replacing the entry so Back does not land on a dead one.
+  useEffect(() => {
+    if (!loading && !loadError && selectedId != null && selected == null) clear({ replace: true });
+  }, [loading, loadError, selectedId, selected, clear]);
+
+  if (loading) {
+    return <p className="text-sm text-ink-3 animate-pulse">Loading waitlist...</p>;
+  }
+
+  if (loadError) {
+    return (
+      <p className="text-sm text-danger" role="alert" data-testid="waitlist-load-error">
+        Couldn&apos;t load the waitlist.
+      </p>
+    );
+  }
 
   return (
     <div className="-m-4 overflow-clip rounded-xl max-[639px]:m-0 max-[639px]:overflow-visible" data-testid="waitlist-management">
       <DataSplitLayout
-        list={list}
+        list={(
+          <WaitlistListPane
+            entries={entries}
+            queue={queue}
+            selectedId={selected ? selected.id : null}
+            onSelect={select}
+            onCopied={setToast}
+          />
+        )}
         panel={selected && (
           <WaitlistPanel
             key={selected.id}

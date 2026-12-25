@@ -4,33 +4,15 @@ import { render, screen, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import PostcodeCapture from '../components/auth/PostcodeCapture.jsx';
 import { lookupPostcode, saveHome, reverseLookupPostcode } from '../api/settingsApi.js';
+import {
+  MORPETH, DURHAM, FIX, deferred, heldGeolocation,
+} from './homeLookupFixtures.js';
 
 vi.mock('../api/settingsApi.js', () => ({
   lookupPostcode: vi.fn(),
   saveHome: vi.fn(),
   reverseLookupPostcode: vi.fn(),
 }));
-
-const MORPETH = { postcode: 'NE61 1AA', placeName: 'Morpeth, Northumberland', latitude: 55.17, longitude: -1.69 };
-const DURHAM = { postcode: 'DH1 3SS', placeName: 'Durham, County Durham', latitude: 54.776, longitude: -1.575 };
-const FIX = { coords: { latitude: 54.776, longitude: -1.575 } };
-
-function deferred() {
-  let resolve;
-  let reject;
-  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
-  return { promise, resolve, reject };
-}
-
-/** A browser whose every position request is kept, to be answered by hand. */
-function heldGeolocation() {
-  const requests = [];
-  Object.defineProperty(navigator, 'geolocation', {
-    configurable: true,
-    value: { getCurrentPosition: vi.fn((ok, fail) => requests.push({ ok, fail })) },
-  });
-  return requests;
-}
 
 const mount = (props = {}) => {
   const onSaved = vi.fn();

@@ -200,11 +200,11 @@ export function drawnPcts(collected) {
 }
 
 /**
- * Pass two: the series in viewBox coordinates, production models last so they draw on top. The lead-in is part of
+ * Pass two: the series in viewBox coordinates, the models production runs now last so they draw on top. The lead-in is part of
  * the polyline but not of the points.
  *
  * @param {Array<object>} collected from {@link collectSeries}
- * @param {string[]} production the models in use
+ * @param {string[]} production the models production runs now, from {@link inUseModels}
  * @param {{startMs: number, endMs: number}} window the time window
  * @param {{bottom: number}} scale the vertical scale
  * @returns {Array<{model: string, production: boolean, points: Array<object>, polyline: string}>} the series
@@ -301,11 +301,25 @@ export function inUseModels(lanes) {
 }
 
 /**
+ * What the "In use" quick choice shows: the models production runs now, then the model each lane's latest switch
+ * replaced. Only a replaced model with no rating in any served session is left out. One rated only before the chosen
+ * period stays, and is named as having no ratings; a production model with none is kept too.
+ *
+ * @param {Array<{model: string, previousModel: string|null}>} lanes the served lanes
+ * @param {string[]} available from {@link chartModels}
+ * @returns {string[]} model enum names, without repeats
+ */
+export function quickInUseModels(lanes, available) {
+  const replaced = lanes.map((l) => l.previousModel).filter((m) => m && available.includes(m));
+  return [...new Set([...inUseModels(lanes), ...replaced])];
+}
+
+/**
  * The models the chart shows for a selection.
  *
  * @param {{kind: 'all'|'inUse'|'custom', models?: string[]}} selection the reader's choice
  * @param {string[]} available from {@link chartModels}
- * @param {string[]} inUse from {@link inUseModels}
+ * @param {string[]} inUse from {@link quickInUseModels}
  * @returns {string[]} model enum names
  */
 export function shownModels(selection, available, inUse) {
@@ -324,7 +338,7 @@ const sameSet = (a, b) => a.length === b.length && a.every((m) => b.includes(m))
  * @param {{kind: string, models?: string[]}} selection the current choice
  * @param {string} model the model pressed
  * @param {string[]} available from {@link chartModels}
- * @param {string[]} inUse from {@link inUseModels}
+ * @param {string[]} inUse from {@link quickInUseModels}
  * @returns {{kind: 'all'|'inUse'|'custom', models?: string[]}} the next choice
  */
 export function toggleModel(selection, model, available, inUse) {

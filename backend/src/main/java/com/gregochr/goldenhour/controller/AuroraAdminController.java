@@ -193,10 +193,15 @@ public class AuroraAdminController {
      *
      * @param request simulated Kp, OVATION, Bz, and G-scale values
      * @return derived alert level and instructions for next steps
+     * @throws IllegalArgumentException if a value is {@code NaN} or infinite (HTTP 400)
      */
     @PostMapping("/simulate")
     public ResponseEntity<AuroraSimulationResponse> simulateAurora(
             @RequestBody AuroraSimulationRequest request) {
+        if (!Double.isFinite(request.kp()) || !Double.isFinite(request.ovationProbability())
+                || !Double.isFinite(request.bzNanoTesla())) {
+            throw new IllegalArgumentException("kp, ovationProbability and bzNanoTesla must be numbers");
+        }
         AlertLevel level = AlertLevel.fromKp(request.kp());
         AuroraStateCache.SimulatedNoaaData simData = new AuroraStateCache.SimulatedNoaaData(
                 request.kp(), request.ovationProbability(), request.bzNanoTesla(), request.gScale());
