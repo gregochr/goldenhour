@@ -132,30 +132,8 @@
   "com/gregochr/goldenhour/service/WorldTidesIngestionService.java": {
     "FileLength": 1
   },
-  "com/gregochr/goldenhour/service/ask/AskCompanionLine.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/ask/AskReadyFreshness.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/service/ask/AskSnapshotBuilder.java": {
     "FileLength": 1
-  },
-  "com/gregochr/goldenhour/service/ask/CaffeineAskAnswerCache.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/ask/KeywordAskIntentMatcher.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/ask/ReadyIntentRules.java": {
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/ask/tools/PlaceMatching.java": {
-    "NPathComplexity": 1
   },
   "com/gregochr/goldenhour/service/batch/BatchResultProcessor.java": {
     "FileLength": 1

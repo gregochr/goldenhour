@@ -245,51 +245,9 @@
       513
     ]
   },
-  "com/gregochr/goldenhour/service/ask/AskCompanionLine.java": {
-    "CyclomaticComplexity": [
-      14
-    ],
-    "NPathComplexity": [
-      288
-    ]
-  },
-  "com/gregochr/goldenhour/service/ask/AskReadyFreshness.java": {
-    "CyclomaticComplexity": [
-      17
-    ],
-    "NPathComplexity": [
-      2592
-    ]
-  },
   "com/gregochr/goldenhour/service/ask/AskSnapshotBuilder.java": {
     "FileLength": [
       503
-    ]
-  },
-  "com/gregochr/goldenhour/service/ask/CaffeineAskAnswerCache.java": {
-    "CyclomaticComplexity": [
-      16
-    ],
-    "NPathComplexity": [
-      1200
-    ]
-  },
-  "com/gregochr/goldenhour/service/ask/KeywordAskIntentMatcher.java": {
-    "CyclomaticComplexity": [
-      15
-    ],
-    "NPathComplexity": [
-      308
-    ]
-  },
-  "com/gregochr/goldenhour/service/ask/ReadyIntentRules.java": {
-    "NPathComplexity": [
-      576
-    ]
-  },
-  "com/gregochr/goldenhour/service/ask/tools/PlaceMatching.java": {
-    "NPathComplexity": [
-      300
     ]
   },
   "com/gregochr/goldenhour/service/batch/BatchResultProcessor.java": {
