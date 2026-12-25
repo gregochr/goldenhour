@@ -29,6 +29,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -37,7 +38,6 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -192,7 +192,6 @@ class MarineWaveRefreshServiceTest {
         when(marineClient.fetchMarineBatch(List.of(new MarineClient.Point(LAT, LON),
                 new MarineClient.Point(55.5, -1.6)))).thenReturn(List.of(first, second));
         stubSuns(LAT, LON, DATE);
-        stubSuns(LAT, LON, NEXT);
         stubSuns(55.5, -1.6, DATE);
         stubSuns(55.5, -1.6, NEXT);
         MarineWaveSample sample = new MarineWaveSample(2.0, 1.0, 90);
@@ -232,7 +231,7 @@ class MarineWaveRefreshServiceTest {
         when(marineClient.sampleAt(response, SUNSET)).thenReturn(Optional.empty());
         when(marineWaveRepository.findByLocation_IdInAndEvaluationDateIn(List.of(1L), List.of(DATE)))
                 .thenReturn(List.of());
-        when(marineWaveRepository.saveAll(argThat(rows -> rows.iterator().hasNext())))
+        when(marineWaveRepository.saveAll(argThat(this::isFailedSaveRow)))
                 .thenThrow(new IllegalStateException("db down"));
 
         List<String> lines = logged(() -> service.refresh(List.of(coastal()), List.of(DATE), JOB_RUN_ID));
@@ -272,6 +271,14 @@ class MarineWaveRefreshServiceTest {
         assertThat(captor.getValue()).allSatisfy(r -> assertThat(r.getEvaluatedAt()).isEqualTo(NOW));
     }
 
+    /** True only for the one Bamburgh sunrise row the failed-save pass collects. */
+    private boolean isFailedSaveRow(Iterable<MarineWaveEntity> rows) {
+        List<String> found = new ArrayList<>();
+        rows.forEach(r -> found.add(r.getLocation().getId() + " " + r.getEvaluationDate() + " " + r.getEventType()
+                + " " + r.getSignificantWaveHeightMetres()));
+        return found.equals(List.of("1 2026-06-17 SUNRISE 2.0"));
+    }
+
     private static MarineWaveEntity stored(long id, LocationEntity location, LocalDate date, TargetType event) {
         MarineWaveEntity row = new MarineWaveEntity();
         row.setId(id);
@@ -284,8 +291,8 @@ class MarineWaveRefreshServiceTest {
 
     private void stubSuns(double lat, double lon, LocalDate date) {
         long days = date.toEpochDay() - DATE.toEpochDay();
-        lenient().when(solarService.sunriseUtc(lat, lon, date)).thenReturn(SUNRISE.plusDays(days));
-        lenient().when(solarService.sunsetUtc(lat, lon, date)).thenReturn(SUNSET.plusDays(days));
+        when(solarService.sunriseUtc(lat, lon, date)).thenReturn(SUNRISE.plusDays(days));
+        when(solarService.sunsetUtc(lat, lon, date)).thenReturn(SUNSET.plusDays(days));
     }
 
     private static List<String> logged(Runnable action) {
