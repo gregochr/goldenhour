@@ -84,6 +84,12 @@ describe('DurationHistogram', () => {
     expect(kinds.indexOf('polyline:runs-hist-kde')).toBeLessThan(kinds.indexOf('g:runs-hist-marker-median'));
   });
 
+  it('keeps a curve that is taller than the bars inside the plot', () => {
+    render(<DurationHistogram timing={timingResponse({ runs: timingRuns([119, 121]) })} />);
+    const heights = screen.getByTestId('runs-hist-kde').getAttribute('points').split(' ').map((p) => Number(p.split(',')[1]));
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+  });
+
   it('keeps the measured width across a range with no runs', () => {
     stubOneMeasure(640);
     const { rerender } = render(<DurationHistogram timing={timingResponse()} />);
@@ -121,6 +127,53 @@ describe('SlowerScatter', () => {
     expect(kinds.indexOf('circle:runs-scatter-dot')).toBeGreaterThan(kinds.lastIndexOf('g'));
     expect(kinds.lastIndexOf('circle:runs-scatter-dot')).toBeLessThan(rolling);
     expect(kinds.slice(rolling + 1)).toEqual(['text', 'text', 'text', 'text', 'text', 'g:runs-scatter-tooltip']);
+  });
+
+  it('moves the one tab stop to a dot focused directly', () => {
+    render(scatter());
+    const fourth = screen.getByTestId('runs-scatter-dot-cycle-103');
+    act(() => fourth.focus());
+    expect(fourth).toHaveAttribute('tabindex', '0');
+    expect(screen.getByTestId('runs-scatter-dot-cycle-100')).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('takes Enter and Space for itself, so the page does not also act on them', () => {
+    render(scatter());
+    const dot = screen.getByTestId('runs-scatter-dot-cycle-100');
+    expect(fireEvent.keyDown(dot, { key: 'Enter' })).toBe(false);
+    expect(fireEvent.keyDown(dot, { key: ' ' })).toBe(false);
+  });
+
+  it('says a change of nothing as a figure', () => {
+    render(scatter({ stats: timingStats({ changePercent: 0 }) }));
+    expect(textOf('runs-scatter-trend')).toMatch(/\(\+?0%\)\.$/);
+  });
+
+  /** Where the tooltip of a run starting this share of the way across a 30-day axis is drawn. */
+  const tooltipX = (share) => {
+    const startedAt = new Date(NOW.getTime() - (1 - share) * 30 * 86_400_000).toISOString();
+    const runs = [{ ...timingRuns([900])[0], startedAt, date: startedAt.slice(0, 10) }];
+    render(scatter({ ...ONE_RUN, runs, rangeDays: 30 }));
+    fireEvent.mouseEnter(screen.getByTestId('runs-scatter-dot-cycle-100'));
+    return Number(/translate\(([\d.]+) /.exec(screen.getByTestId('runs-scatter-tooltip').getAttribute('transform'))[1]);
+  };
+
+  // At the 420 fallback the plot runs from 52 to 412, and the tooltip changes side past 55% of it.
+  it('sets the tooltip right of a dot half way across', () => {
+    expect(tooltipX(0.5)).toBeCloseTo(240, 0);
+  });
+
+  it('holds a right-hand tooltip inside the chart', () => {
+    expect(tooltipX(0.54)).toBe(242);
+  });
+
+  it('sets the tooltip left of a dot past the change of side', () => {
+    expect(tooltipX(0.6)).toBeCloseTo(84, 0);
+  });
+
+  it('holds a left-hand tooltip clear of the axis labels on a narrow chart', () => {
+    stubOneMeasure(300);
+    expect(tooltipX(0.6)).toBe(52);
   });
 
   it('moves the one tab stop and the tooltip with the arrow keys', () => {
@@ -178,6 +231,46 @@ describe('SunsetPlanner', () => {
     expect(screen.getByText('Needed by', { selector: 'text' })).toHaveAttribute('text-anchor', 'end');
   });
 
+  const labelAndLine = (name) => {
+    const label = screen.getByText(name, { selector: 'text' });
+    return { label, gap: Number(label.getAttribute('x')) - Number(label.previousElementSibling.getAttribute('x1')) };
+  };
+
+  it('sets the labels apart as if the start were first when both lines coincide', () => {
+    render(<SunsetPlanner timing={timingResponse()} />);
+    slide('30');
+    expect(screen.getByText('Start', { selector: 'text' })).toHaveAttribute('text-anchor', 'end');
+    expect(screen.getByText('Needed by', { selector: 'text' })).toHaveAttribute('text-anchor', 'start');
+  });
+
+  it('nudges the Needed by label off its line only when the lines are close', () => {
+    render(<SunsetPlanner timing={timingResponse()} />);
+    expect(labelAndLine('Needed by').gap).toBe(0);
+    slide('35');
+    expect(labelAndLine('Needed by').gap).toBeCloseTo(4);
+  });
+
+  it('marks an hour after sunset with a plus and one before with a minus', () => {
+    render(<SunsetPlanner timing={timingResponse({ runs: timingRuns([440, 5400]) })} />);
+    slide('20');
+    const strip = screen.getByTestId('runs-planner-svg');
+    expect(strip).toHaveTextContent('+1h');
+    slide('250');
+    expect(strip).toHaveTextContent('\u22124h');
+  });
+
+  it('says a run finished, not that answers were ready, on the cycle measure', () => {
+    render(<SunsetPlanner timing={timingResponse({ measure: 'cycle' })} />);
+    expect(screen.getAllByTestId('runs-planner-dot')[0].textContent).toBe('Fri 23 Oct: took 7m 20s, finished 4h 3m before sunset');
+  });
+
+  it('ends today\'s sentence at the sunset when there is one run and so no 9-in-10 time', () => {
+    render(<SunsetPlanner timing={timingResponse(ONE_RUN)} />);
+    expect(textOf('runs-planner-result')).toBe(
+      '1 of 1 runs (100%) would have had answers ready 30 min before sunset. Today that means starting at 12:39 (sunset 16:49).',
+    );
+  });
+
   it('words a run that finishes after sunset as after it', () => {
     render(<SunsetPlanner timing={timingResponse()} />);
     slide('20');
@@ -198,9 +291,15 @@ describe('ReadyByCard', () => {
 
   it('gives today\'s sunrise alone when there is no 9-in-10 line', () => {
     render(<ReadyByCard timing={overnightTiming({
-      typicalReadyAt: '2026-11-02T03:18:00Z', worstReadyAt: '2026-11-02T03:18:00Z', p90ReadyAt: null, slackAtP90Minutes: null,
+      ...ONE_RUN, typicalReadyAt: '2026-11-02T03:10:00Z', worstReadyAt: '2026-11-02T03:10:00Z', p90ReadyAt: null,
+      slackAtP90Minutes: null,
     })} />);
     expect(textOf('runs-ready-sunrise')).toBe('06:50 today');
+  });
+
+  it('puts the briefing in the chain after a cycle', () => {
+    render(<ReadyByCard timing={timingResponse({ type: 'BRIEFING', typeLabel: 'Daily briefing', trigger: null, todaySunset: null })} />);
+    expect(textOf('runs-ready-explainer')).toContain('Daily briefing runs after each cycle finishes');
   });
 });
 
