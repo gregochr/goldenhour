@@ -118,6 +118,19 @@ describe('an answer that arrives after its session ended', () => {
     expect(AuthApi.logout.mock.calls).toEqual([['refresh-1']]);
   });
 
+  it('counts each sign-out as it starts, not once the server has answered', async () => {
+    await press('logout');
+    await press('start');
+    const answer = held(AuthApi.refreshAccessToken);
+    await press('refresh');
+    AuthApi.logout.mockReturnValue(new Promise(() => {}));
+    await press('logout');
+    await answer(session(2));
+
+    expect(state()).toBe('null|null|null|false');
+    expect(stored()).toEqual([null, null, null, null]);
+  });
+
   it('swallows a failed revocation', async () => {
     const answer = held(AuthApi.changePassword);
     await press('change');

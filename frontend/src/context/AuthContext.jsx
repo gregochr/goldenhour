@@ -80,6 +80,8 @@ export function AuthProvider({ children }) {
   // count moved belongs to an ended session, so it is never stored.
   const endedSessions = useRef(0);
 
+  // login, signInWithTokens and completeRegistration need no such check: each follows a fresh credential
+  // or a one-time link, and none of those pages offers sign-out while its request is pending.
   const login = useCallback(async (username, password, turnstileToken) => {
     const data = await apiLogin(username, password, turnstileToken);
     localStorage.setItem(TOKEN_KEY, data.accessToken);
