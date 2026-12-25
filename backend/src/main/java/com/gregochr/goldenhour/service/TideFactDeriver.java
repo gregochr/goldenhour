@@ -16,6 +16,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.Set;
 
 /**
@@ -54,9 +55,13 @@ public class TideFactDeriver {
     /** Added before flooring, so a cosine that should be a whole number never floors one short. */
     private static final double TIDE_MATCH_FLOOR_TOLERANCE = 1e-9;
 
+    /** A water-level rank at or under this makes the tide good even off the timing window. */
+    static final double GOOD_WATER_RANK_PERCENT = 25.0;
+
     private final TideService tideService;
     private final LunarPhaseService lunarPhaseService;
     private final SolarService solarService;
+    private final TideLevelIndex tideLevelIndex;
 
     /**
      * Constructs a {@code TideFactDeriver}.
@@ -65,9 +70,11 @@ public class TideFactDeriver {
      * @param lunarPhaseService provides lunar tide classification, moon phase, and perigee
      * @param solarService      provides the golden/blue-hour window used to size the tight
      *                          alignment window
+     * @param tideLevelIndex    ranks the water level at the event against the past year
      */
     public TideFactDeriver(TideService tideService, LunarPhaseService lunarPhaseService,
-            SolarService solarService) {
+            SolarService solarService, TideLevelIndex tideLevelIndex) {
+        this.tideLevelIndex = tideLevelIndex;
         this.tideService = tideService;
         this.lunarPhaseService = lunarPhaseService;
         this.solarService = solarService;
@@ -164,6 +171,11 @@ public class TideFactDeriver {
 
         HeightSignals heights = heightSignals(locationId, tideData.nextHighTideHeightMetres());
 
+        Double waterLevelRank = waterLevelRank(locationId, dualMaybe.get().levelMetres(), tideTypes,
+                lat, lon);
+        boolean tideGood = tideAligned
+                || (waterLevelRank != null && waterLevelRank <= GOOD_WATER_RANK_PERCENT);
+
         return Optional.of(new TideDerivation(
                 tideData.tideState(),
                 tideData.nextHighTideTime(),
@@ -182,7 +194,28 @@ public class TideFactDeriver {
                 heights.springTideThresholdMetres(),
                 heights.avgRangeMetres(),
                 tideAlignmentQuality,
-                tideMatch));
+                tideMatch,
+                tideGood,
+                waterLevelRank));
+    }
+
+    /**
+     * The water level's rank for a place that wants exactly one of high and low water (mid may also
+     * be wanted), else null. Any failure to rank is null, leaving the timing rule alone.
+     */
+    private Double waterLevelRank(Long locationId, Double level, Set<TideType> tideTypes,
+            double lat, double lon) {
+        boolean wantsHigh = tideTypes.contains(TideType.HIGH);
+        if (level == null || wantsHigh == tideTypes.contains(TideType.LOW)) {
+            return null;
+        }
+        try {
+            OptionalDouble rank = tideLevelIndex.rank(locationId, lat, lon, level, wantsHigh);
+            return rank.isPresent() ? rank.getAsDouble() : null;
+        } catch (RuntimeException e) {
+            LOG.warn("Could not rank the water level for locationId={}", locationId, e);
+            return null;
+        }
     }
 
     /**

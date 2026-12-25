@@ -446,7 +446,7 @@ class TideSurfaceAgreementTest {
             // Real TideFactDeriver, shared by both builders — the same formula sizes the tight
             // alignment window for the row and for the slot beneath it, matching production.
             TideFactDeriver tideFactDeriver =
-                    new TideFactDeriver(tideService, lunarPhaseService, solarService);
+                    new TideFactDeriver(tideService, lunarPhaseService, solarService, mock(TideLevelIndex.class));
             when(solarService.goldenBlueWindow(anyDouble(), anyDouble(), any(), anyBoolean()))
                     .thenReturn(new SolarService.SolarWindow(
                             SUNSET.minusMinutes(30), SUNSET.minusMinutes(15),
@@ -510,7 +510,7 @@ class TideSurfaceAgreementTest {
             LocationEntity location = coastalLocation();
             List<TideExtremeEntity> extremes = symmetricDay();
             TideFactDeriver tideFactDeriver =
-                    new TideFactDeriver(tideService, lunarPhaseService, solarService);
+                    new TideFactDeriver(tideService, lunarPhaseService, solarService, mock(TideLevelIndex.class));
             when(solarService.goldenBlueWindow(anyDouble(), anyDouble(), any(), anyBoolean()))
                     .thenReturn(new SolarService.SolarWindow(
                             SUNSET.minusMinutes(30), SUNSET.minusMinutes(15),
