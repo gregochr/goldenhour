@@ -4,6 +4,7 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import { act, fireEvent, screen } from '@testing-library/react';
+import { peekRestingHeight } from '../utils/askPeek.js';
 import { mapViewState } from './mapViewMocks.jsx';
 import { installGlanceHooks } from './mapViewGlanceHarness.jsx';
 import { heatProp, locations, TODAY } from './mapViewGlanceFixtures.js';
@@ -196,6 +197,24 @@ describe('a window door on the phone', () => {
     expect(mapViewState.fits.at(-1).options.paddingBottomRight[1]).toBeGreaterThan(150);
     height.mockRestore();
   });
+
+  it('keeps it clear of the sheet already up, at the height that sheet measured', async () => {
+    mapViewState.isMobile = true;
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(700);
+    const homeCoords = { lat: 55, lon: -1.6 };
+    const view = await renderMap({ homeCoords, planHandoff: door({ locationName: 'Kelso' }) });
+    await act(async () => { mapViewState.onSheetHeight(100); });
+    mapViewState.fits.length = 0;
+
+    await view.again({
+      homeCoords,
+      planHandoff: door({ nonce: 2, locationName: 'Kelso', frame: 'home-and-place' }),
+    });
+
+    // The peek bar, the sheet's own 100 px and the 24 px margin: not the 385 px cap an unmeasured sheet is given.
+    expect(mapViewState.fits.at(-1).options.paddingBottomRight[1]).toBe(peekRestingHeight() + 100 + 24);
+    height.mockRestore();
+  });
 });
 
 describe('a door naming a place the map may not show', () => {
@@ -242,5 +261,42 @@ describe('a door arriving on top of something else', () => {
     await openFilters();
 
     expect(note()).toBe('Showing 1 spot');
+  });
+});
+
+describe('what a door lands, held after it has landed', () => {
+  const card = () => screen.getByTestId('probe-callout-name').textContent;
+
+  it('leaves the place picked in Find standing when the roster is refreshed', async () => {
+    const view = await renderMap({ planHandoff: door({ locationName: 'Kelso' }) });
+    const tynemouth = locations().find((l) => l.name === 'Tynemouth');
+    const findPick = { kind: 'location', id: tynemouth.id, name: 'Tynemouth', nonce: 1 };
+    await view.again({ planHandoff: door({ locationName: 'Kelso' }), findPick });
+    expect(card()).toBe('Tynemouth');
+
+    await view.again({ planHandoff: door({ locationName: 'Kelso' }), findPick, locations: locations() });
+
+    expect(card()).toBe('Tynemouth');
+  });
+
+  it('opens the place a night door names', async () => {
+    const view = await renderMap({ planHandoff: null });
+
+    await view.again({
+      planHandoff: door({ eventType: null, night: { kind: 'astro', date: TODAY }, locationName: 'Kelso' }),
+    });
+
+    expect(card()).toBe('Kelso');
+  });
+
+  it('leaves the window free to follow the forecast after a door that names no window', async () => {
+    const view = await renderMap({ planHandoff: door({ eventType: 'SUNRISE' }) });
+    // Coming up's coastal and dark-sky doors carry a date and no window.
+    await view.again({ planHandoff: door({ nonce: 2, eventType: null }) });
+    expect(windowName()).toMatch(/sunset/i);
+
+    await view.again({ planHandoff: door({ nonce: 2, eventType: null }), autoEventType: 'SUNRISE' });
+
+    expect(windowName()).toMatch(/sunrise/i);
   });
 });
