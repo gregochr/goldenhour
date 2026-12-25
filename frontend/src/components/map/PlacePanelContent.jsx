@@ -3,9 +3,7 @@ import { FavouriteUpsell } from '../shared/FavouriteToggle.jsx';
 import MapPlaceHead from './MapPlaceHead.jsx';
 import MapPlaceBody from './MapPlaceBody.jsx';
 import MapPlaceActions from './MapPlaceActions.jsx';
-
-/** "Zoom to it" floors the zoom rather than merely flying to the point (README section 7 actions). */
-const ZOOM_TO_FLOOR = 12.6;
+import { placeActionProps } from '../../utils/placeActionProps.js';
 
 /**
  * What the docked place panel shows under its bar: the fixed head, the Lite bookmark upsell, the scrolling write-up
@@ -23,7 +21,7 @@ export default function PlacePanelContent({
   bodyProps, upsell, scrollRef, stacked, map,
 }) {
   const {
-    location, event, scoreIndex, driveMinutes, distanceMiles, driveTo, viewlineUpsell, onClose, closeRef,
+    location, event, driveMinutes, viewlineUpsell, onClose, closeRef,
   } = bodyProps;
   return (
     <>
@@ -45,14 +43,8 @@ export default function PlacePanelContent({
       <MapPlaceActions
         className="wf-place-actions"
         testId="map-callout-actions"
-        location={location}
-        event={event}
-        scoreIndex={scoreIndex}
-        driveMinutes={driveMinutes}
-        distanceMiles={distanceMiles}
-        driveTo={driveTo}
         viewlineUpsell={viewlineUpsell}
-        onZoom={() => map?.flyTo?.([location.lat, location.lon], Math.max(map.getZoom?.() ?? 0, ZOOM_TO_FLOOR))}
+        {...placeActionProps(map, bodyProps)}
       />
     </>
   );

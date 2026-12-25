@@ -1209,4 +1209,17 @@ describe('MapCallout, what the phone sheet split is about to move', () => {
 
     expect(screen.queryByTestId('map-callout')).toBeNull();
   });
+
+  it('draws nothing with no place selected', async () => {
+    await mount({ location: null });
+
+    expect(screen.queryByTestId('map-callout')).toBeNull();
+    expect(screen.queryByTestId('map-selection-ring')).toBeNull();
+  });
+
+  it('lays the go button out as the card\'s action row', async () => {
+    await mount();
+
+    expect(screen.getByTestId('map-callout-go').parentElement).toHaveClass('wf-callout-actions', { exact: true });
+  });
 });

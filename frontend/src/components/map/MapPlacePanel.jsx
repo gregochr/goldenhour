@@ -11,6 +11,7 @@ import { usePlacePanelHost } from '../../hooks/usePlacePanelHost.js';
 import { hasPlaceCard, isDayCard } from '../../utils/placeCardRules.js';
 import PlacePanelBar from './PlacePanelBar.jsx';
 import PlacePanelContent from './PlacePanelContent.jsx';
+import SelectionRing from './SelectionRing.jsx';
 import { placeCardPropTypes } from './place/placeCardPropTypes.js';
 
 /**
@@ -90,13 +91,7 @@ export default function MapPlacePanel(props) {
       {/* The ring stays on the map whichever column the panel is in, and is keyed on the place so a new selection
           restarts its two pulses. */}
       {createPortal(
-        <span
-          key={locKey}
-          className="wf-selmk wf-selmk--panel"
-          aria-hidden="true"
-          data-testid="map-selection-ring"
-          style={point ? { left: `${point.x}px`, top: `${point.y}px` } : { display: 'none' }}
-        />,
+        <SelectionRing key={locKey} point={point} className="wf-selmk wf-selmk--panel" />,
         chromeRoot,
       )}
       {createPortal(
