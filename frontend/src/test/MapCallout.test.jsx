@@ -1161,7 +1161,7 @@ describe('MapCallout, the phone card follows the map and survives a bare one', (
   });
 });
 
-describe('MapCallout, what the phone sheet split is about to move', () => {
+describe('MapCallout, the ring, the drive, the go row and when there is no card', () => {
   let restore;
   beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(266, 260); });
   afterEach(() => restore());
@@ -1223,3 +1223,18 @@ describe('MapCallout, what the phone sheet split is about to move', () => {
     expect(screen.getByTestId('map-callout-go').parentElement).toHaveClass('wf-callout-actions', { exact: true });
   });
 });
+
+describe('MapCallout, what "More about this place" says it controls', () => {
+  beforeEach(() => { currentMap = makeMap(); });
+
+  it('names nothing while collapsed, and an element that exists once expanded', async () => {
+    await act(async () => { render(<MapCallout location={LOCATION} event={SUNSET_EVENT} rating={4} />); });
+    const more = screen.getByTestId('map-sheet-more');
+    expect(more).not.toHaveAttribute('aria-controls');
+
+    act(() => { fireEvent.click(more); });
+
+    expect(document.getElementById(more.getAttribute('aria-controls'))).toBe(screen.getByTestId('map-sheet-rest'));
+  });
+});
+
