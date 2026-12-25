@@ -93,4 +93,16 @@ describe('YourPlacesRow across re-renders', () => {
 
     expect(onSettleHint).toHaveBeenCalledTimes(1);
   });
+
+  it('keeps the hint away after a watched date is un-watched again, having settled it once', () => {
+    const onSettleHint = vi.fn();
+    const view = render(row({}, { hintDue: true, onSettleHint }));
+    expect(screen.getByTestId('your-places-hint')).toBeInTheDocument();
+
+    view.rerender(row({ dates: ['king-tide:2026-12-03'] }, { hintDue: true, onSettleHint }));
+    view.rerender(row({}, { hintDue: true, onSettleHint }));
+
+    expect(screen.queryByTestId('your-places-hint')).toBeNull();
+    expect(onSettleHint).toHaveBeenCalledTimes(1);
+  });
 });

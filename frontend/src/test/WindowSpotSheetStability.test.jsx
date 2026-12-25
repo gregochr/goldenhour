@@ -43,6 +43,12 @@ describe('WindowSpotSheet across presses and polls', () => {
     expect(screen.getByTestId('window-spot-sheet-empty')).toBeInTheDocument();
     expect(screen.getByTestId('window-spot-sheet-list')).toBe(list);
     expect(screen.getByRole('status')).toBe(count);
+
+    press('window-spot-sheet-rating', /any/i);
+
+    expect(card('Bamburgh')).toBeInTheDocument();
+    expect(screen.getByTestId('window-spot-sheet-list')).toBe(list);
+    expect(screen.getByRole('status')).toBe(count);
   });
 
   it('keeps a card node, and focus on it, when a filter drops the cards above it', () => {
