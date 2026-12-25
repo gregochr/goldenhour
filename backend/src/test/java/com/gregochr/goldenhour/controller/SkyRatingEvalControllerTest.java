@@ -1,6 +1,7 @@
 package com.gregochr.goldenhour.controller;
 
 import com.gregochr.goldenhour.entity.EvaluationModel;
+import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.entity.SkyRatingEvalRunEntity;
 import com.gregochr.goldenhour.entity.SkyRatingEvalStatus;
 import com.gregochr.goldenhour.entity.SkyRatingEvalTrigger;
@@ -336,7 +337,10 @@ class SkyRatingEvalControllerTest extends AbstractControllerTest {
         SkyEvalOverview.Version head = new SkyEvalOverview.Version("a91b0e2c", "a91b0e2", "Stricter cirrus", null);
         SkyEvalOverview overview = new SkyEvalOverview(head,
                 new SkyEvalOverview.Schedule("weekly, Mon 04:00", null, List.of(EvaluationModel.HAIKU)),
-                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                List.of(new SkyEvalOverview.Lane(RunType.BATCH_NEAR_TERM, "T and T+1 forecasts",
+                        "Prioritise rating quality", EvaluationModel.HAIKU_55_T, EvaluationModel.SONNET_55,
+                        List.of())),
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
                 new SkyEvalOverview.Verdict(SkyEvalOverview.VerdictKind.UNCHECKED,
                         "a91b0e2 hasn't been checked on Haiku 4.5 yet.", EvaluationModel.HAIKU, List.of(), false),
                 List.of(), new SkyEvalOverview.CheckDefaults(List.of(EvaluationModel.HAIKU), 3, List.of()),
@@ -346,6 +350,8 @@ class SkyRatingEvalControllerTest extends AbstractControllerTest {
         mockMvc.perform(get("/api/admin/sky-rating-eval/overview"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.head.shortSha").value("a91b0e2"))
+                .andExpect(jsonPath("$.lanes[0].model").value("HAIKU_55_T"))
+                .andExpect(jsonPath("$.lanes[0].previousModel").value("SONNET_55"))
                 .andExpect(jsonPath("$.schedule.label").value("weekly, Mon 04:00"))
                 .andExpect(jsonPath("$.verdict.kind").value("UNCHECKED"))
                 .andExpect(jsonPath("$.checkDefaults.runsPerFixture").value(3))
