@@ -1,11 +1,15 @@
-import { useState, useRef } from 'react';
-import { lookupPostcode } from '../api/settingsApi';
+import { useState, useRef, useCallback } from 'react';
 import useGeolocationPostcode from './useGeolocationPostcode.js';
+import useLatestLookup from './useLatestLookup.js';
 
 /**
  * The Settings dialog's home location: the postcode typed, its lookup by hand or by "Use my
  * location", and the save of what was found. The radius is `useLocalRadius`; both write through
  * the dialog's one `useHomeWrites` queue.
+ *
+ * <p>The reader's latest move wins. Typing, a typed lookup or a save cancels a location request still out, and
+ * a lookup's answer about text the field no longer holds is ignored. A result already on screen stays while the
+ * reader types, and Save saves what was found.
  *
  * @param {object} options
  * @param {object} options.homeWrites the dialog's one write queue
@@ -22,40 +26,43 @@ export default function useHomeLocation({
   // The field. `useHomeRecord`'s focus effect lands on it once settings have loaded, not on mount:
   // the field is not drawn until the payload is in hand.
   const postcodeRef = useRef(null);
-  const [postcode, setPostcode] = useState('');
+  const {
+    postcode, fill, lookingUp, isOut, forget, run,
+  } = useLatestLookup();
   const [lookupResult, setLookupResult] = useState(null);
   const [lookupError, setLookupError] = useState(null);
-  const [lookingUp, setLookingUp] = useState(false);
   // "Use my location" lands in the SAME `lookupResult` a typed lookup does, so the Save button, the
   // radius and every focus landing below see one result whichever way it was produced.
   const {
-    available: canLocate, locate, locating, error: locateError, clearError: clearLocateError,
+    available: canLocate, locate, locating, error: locateError, clearError: clearLocateError, cancel,
   } = useGeolocationPostcode();
-  // A newer typed lookup supersedes a location request still out: that result is then dropped.
-  const lookupSeq = useRef(0);
   const [saving, setSaving] = useState(false);
   // The lookup result whose save failed: the message belongs under that postcode and no other.
   const [failedSave, setFailedSave] = useState(null);
   const homeLineRef = useRef(null);
 
+  // Typing, a typed lookup and a save each `cancel()` a location request still out: it then answers
+  // nothing, and sends no coordinates.
+  // One identity for the dialog's life: the read on opening is re-run if this changes.
+  const setPostcode = useCallback((text) => {
+    cancel();
+    fill(text);
+  }, [cancel, fill]);
+
   const handleLookup = async () => {
-    // `lookingUp` as well: the button is `aria-disabled` rather than `disabled` while a lookup is
+    // `isOut` as well: the button is `aria-disabled` rather than `disabled` while a lookup is
     // out (see BUSY_BUTTON), and Enter in the field reaches here too — a second press must not
-    // start a second lookup racing the first for the result slot.
-    if (!postcode.trim() || lookingUp) return;
-    lookupSeq.current += 1;
+    // send the same text twice.
+    const asked = postcode.trim();
+    if (!asked || isOut(asked)) return;
+    cancel();
     clearLocateError();
-    setLookingUp(true);
     setLookupError(null);
     setLookupResult(null);
-    try {
-      const result = await lookupPostcode(postcode.trim());
-      setLookupResult(result);
-    } catch {
-      setLookupError('Invalid postcode');
-    } finally {
-      setLookingUp(false);
-    }
+    await run(asked, {
+      found: setLookupResult,
+      failed: () => setLookupError('Invalid postcode'),
+    });
   };
 
   /**
@@ -66,18 +73,11 @@ export default function useHomeLocation({
    */
   const handleLocate = async () => {
     if (locating || lookingUp || saving) return;
-    lookupSeq.current += 1;
-    const seq = lookupSeq.current;
+    forget();
     setLookupError(null);
     const found = await locate();
-    if (seq !== lookupSeq.current) {
-      // Superseded by a typed lookup or a save: its result is dropped, and so is a failure the
-      // hook raised late, which would otherwise surface above the newer, valid result.
-      clearLocateError();
-      return;
-    }
     if (!found) return;
-    setPostcode(found.postcode);
+    fill(found.postcode);
     setLookupResult(found);
   };
 
@@ -87,7 +87,7 @@ export default function useHomeLocation({
     // A location request still out must not land after this save: it would overwrite the field and
     // raise a Save row for a postcode the reader did not choose, or unmount the home line focus is
     // about to land on.
-    lookupSeq.current += 1;
+    cancel();
     setSaving(true);
     setFailedSave(null);
     try {

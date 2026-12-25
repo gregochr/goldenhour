@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { getWaitlist, inviteWaitlistEntry, removeWaitlistEntry } from '../api/waitlistApi.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import WaitlistManagementView from '../components/WaitlistManagementView.jsx';
+import { FIRST, INVITED, SECOND, THIRD } from './waitlistPolicyFixtures.js';
 
 vi.mock('../api/waitlistApi.js', () => ({
   getWaitlist: vi.fn(),
@@ -16,11 +17,7 @@ vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: vi.fn() }));
 // by the fixtures and not by the day the suite runs. Only Date is faked: the waits below still use real timers.
 const NOW = '2026-10-31T12:00:00Z';
 
-const FIRST = { id: 42, email: 'hello@kirstyfoto.co.uk', submittedAt: '2026-10-02T07:14:00', invitedAt: null, inviteExpiresAt: null };
-const SECOND = { id: 99, email: 'd.armstrong@example.com', submittedAt: '2026-10-09T20:40:00', invitedAt: null, inviteExpiresAt: null };
-const THIRD = { id: 7, email: 'peterlee.light@example.com', submittedAt: '2026-10-31T07:48:00', invitedAt: null, inviteExpiresAt: null };
 const QUEUE = [FIRST, SECOND, THIRD];
-const INVITED = { ...FIRST, invitedAt: '2026-10-09T08:00:00', inviteExpiresAt: '2026-10-16T08:00:00' };
 
 function renderView(onCountChange = vi.fn()) {
   render(<WaitlistManagementView onCountChange={onCountChange} />);
