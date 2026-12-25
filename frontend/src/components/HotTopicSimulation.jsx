@@ -1,9 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
-import {
-  getSimulationState,
-  toggleSimulation,
-  toggleTopicType,
-} from '../api/hotTopicSimulationApi.js';
+import useHotTopicSimulation from '../hooks/useHotTopicSimulation.js';
 
 /**
  * Admin tool for toggling simulated Hot Topics in the Plan tab.
@@ -12,45 +7,7 @@ import {
  * topic types appear as pills — without waiting for real conditions to trigger.
  */
 export default function HotTopicSimulation() {
-  const [state, setState] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  const loadState = useCallback(async () => {
-    try {
-      const data = await getSimulationState();
-      setState(data);
-      setError(null);
-    } catch {
-      setError('Failed to load simulation state');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void (async () => {
-      await loadState();
-    })();
-  }, [loadState]);
-
-  const handleToggleEnabled = async () => {
-    try {
-      const updated = await toggleSimulation();
-      setState(updated);
-    } catch {
-      setError('Failed to toggle simulation');
-    }
-  };
-
-  const handleToggleType = async (type) => {
-    try {
-      const updated = await toggleTopicType(type);
-      setState(updated);
-    } catch {
-      setError(`Failed to toggle ${type}`);
-    }
-  };
+  const { state, loading, error, toggleEnabled, toggleType } = useHotTopicSimulation();
 
   if (loading) {
     return (
@@ -75,7 +32,7 @@ export default function HotTopicSimulation() {
         <span className="text-sm text-ink-2">Simulation mode</span>
         <button
           data-testid="simulation-master-toggle"
-          onClick={handleToggleEnabled}
+          onClick={toggleEnabled}
           className={`px-4 py-1.5 rounded text-xs font-semibold transition-colors max-[639px]:min-h-11 ${
             state.enabled
               ? 'bg-on text-bg hover:bg-on/80'
@@ -101,7 +58,7 @@ export default function HotTopicSimulation() {
             <input
               type="checkbox"
               checked={t.active}
-              onChange={() => handleToggleType(t.type)}
+              onChange={() => toggleType(t.type)}
               className="accent-on max-[639px]:size-5"
               data-testid={`simulation-checkbox-${t.type}`}
             />
