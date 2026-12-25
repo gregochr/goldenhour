@@ -86,7 +86,7 @@ const DispositionBreakdown = ({ jobRunId, onLoaded = undefined }) => {
         }
       }
     };
-    fetchData();
+    void fetchData();
     return () => {
       cancelled = true;
     };

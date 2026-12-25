@@ -60,7 +60,7 @@ function normaliseDay(dow) {
   if (dow === '*') return '*';
   const upper = dow.toUpperCase();
   if (DAY_NAMES[upper]) return upper;
-  if (/^[0-7]$/.test(dow)) return Object.keys(DAY_NAMES)[(parseInt(dow, 10) + 6) % 7];
+  if (/^[0-7]$/.test(dow)) return Object.keys(DAY_NAMES)[(Number.parseInt(dow, 10) + 6) % 7];
   return null;
 }
 
@@ -81,7 +81,7 @@ export function describeCron(cron, timeZone = undefined) {
   const [sec, min, hour, dom, mon, dow] = parts;
 
   if (sec === '0' && dom === '*' && mon === '*' && /^\d{1,2}$/.test(min)) {
-    const minVal = parseInt(min, 10);
+    const minVal = Number.parseInt(min, 10);
     const isUK = timeZone === 'Europe/London';
     const tzLabel = isUK ? 'UK time' : getUKTimezoneLabel();
     const dayKey = normaliseDay(dow);
@@ -91,8 +91,8 @@ export function describeCron(cron, timeZone = undefined) {
     if (dayKey === null || !/^\d{1,2}(,\d{1,2})*$/.test(hour)) return cron;
     const timeStr = hour.split(',')
       .map((h) => (isUK
-        ? `${String(parseInt(h, 10)).padStart(2, '0')}:${String(minVal).padStart(2, '0')}`
-        : formatUTCAsUK(parseInt(h, 10), minVal)))
+        ? `${String(Number.parseInt(h, 10)).padStart(2, '0')}:${String(minVal).padStart(2, '0')}`
+        : formatUTCAsUK(Number.parseInt(h, 10), minVal)))
       .join(', ');
     if (dayKey === '*') return `Daily at ${timeStr} ${tzLabel}`;
     return `Every ${DAY_NAMES[dayKey]} at ${timeStr} ${tzLabel}`;
@@ -269,7 +269,7 @@ export function jobMatchesSearch(job, text) {
  */
 export function countByType(jobs, type) {
   const predicate = TYPE_PREDICATES[type] ?? TYPE_PREDICATES.all;
-  return jobs.filter(predicate).length;
+  return jobs.filter((job) => predicate(job)).length;
 }
 
 /** A served instant as epoch milliseconds, or null when it is empty or unparseable. */
