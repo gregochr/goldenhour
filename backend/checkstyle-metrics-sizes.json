@@ -28,30 +28,12 @@
       448
     ]
   },
-  "com/gregochr/goldenhour/service/AsOfEventResolver.java": {
-    "CyclomaticComplexity": [
-      14
-    ],
-    "NPathComplexity": [
-      284
-    ]
-  },
   "com/gregochr/goldenhour/service/AuthenticationService.java": {
     "CyclomaticComplexity": [
       16
     ],
     "NPathComplexity": [
       1800
-    ]
-  },
-  "com/gregochr/goldenhour/service/BluebellConditionService.java": {
-    "NPathComplexity": [
-      240
-    ]
-  },
-  "com/gregochr/goldenhour/service/BriefingEvaluationService.java": {
-    "NPathComplexity": [
-      308
     ]
   },
   "com/gregochr/goldenhour/service/BriefingService.java": {
@@ -70,19 +52,6 @@
     ],
     "ParameterNumber": [
       9
-    ]
-  },
-  "com/gregochr/goldenhour/service/CoverageReasons.java": {
-    "CyclomaticComplexity": [
-      16
-    ],
-    "NPathComplexity": [
-      4560
-    ]
-  },
-  "com/gregochr/goldenhour/service/CycleLocationOutcomeResolver.java": {
-    "NPathComplexity": [
-      216
     ]
   },
   "com/gregochr/goldenhour/service/DynamicSchedulerService.java": {
@@ -108,11 +77,6 @@
       561
     ]
   },
-  "com/gregochr/goldenhour/service/NameNamespaceGuard.java": {
-    "NPathComplexity": [
-      234
-    ]
-  },
   "com/gregochr/goldenhour/service/OpenMeteoArchiveClient.java": {
     "NPathComplexity": [
       435
@@ -127,14 +91,6 @@
     "ParameterNumber": [
       9,
       9
-    ]
-  },
-  "com/gregochr/goldenhour/service/RegionService.java": {
-    "CyclomaticComplexity": [
-      18
-    ],
-    "NPathComplexity": [
-      432
     ]
   },
   "com/gregochr/goldenhour/service/SkyRatingEvalBatchService.java": {

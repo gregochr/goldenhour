@@ -605,4 +605,51 @@ class CycleLocationOutcomeResolverTest {
         verifyNoInteractions(apiCallLogRepository);
         verifyNoInteractions(forecastScoreRepository);
     }
+
+    @Test
+    @DisplayName("an incomplete cycle keeps a place that got through in one lane with its failed lane, "
+            + "and a place that only failed is emptied")
+    void incompleteCycle_onlyFailedPlacesAreEmptied() {
+        cycleWithOneUnloggedBatch(List.of(),
+                List.of(sky(1L, true), bluebell(1L, false), woodland(2L, false)));
+
+        Map<Long, CyclePlaceEvidence> evidence = resolver().resolve(RUN_ID);
+
+        assertThat(evidence.get(1L).succeededLanes()).isEqualTo(Set.of(Lane.SKY));
+        assertThat(evidence.get(1L).failedLanes()).isEqualTo(Set.of(Lane.BLUEBELL));
+        assertThat(evidence.get(2L)).isEqualTo(CyclePlaceEvidence.nothing());
+    }
+
+    @Test
+    @DisplayName("the reads run batches, recorded job run, dispositions, results, scored rows; the WARN "
+            + "names every unlogged batch in order")
+    void readOrderAndTwoUnloggedBatches() {
+        cycleWithBatches(batch("msgbatch_b", BatchType.FORECAST, null),
+                batch(BATCH_ID, BatchType.FORECAST, JOB_RUN_ID),
+                batch("msgbatch_a", BatchType.FORECAST, null));
+        when(pipelineRunRepository.findDispositionJobRunId(RUN_ID)).thenReturn(Optional.of(99L));
+        ch.qos.logback.classic.Logger logger = (ch.qos.logback.classic.Logger)
+                org.slf4j.LoggerFactory.getLogger(CycleLocationOutcomeResolver.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            resolver().resolve(RUN_ID);
+        } finally {
+            logger.detachAppender(appender);
+        }
+
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(forecastBatchRepository, pipelineRunRepository,
+                dispositionRepository, apiCallLogRepository, forecastScoreRepository);
+        order.verify(forecastBatchRepository).findByPipelineRunId(RUN_ID);
+        order.verify(pipelineRunRepository).findDispositionJobRunId(RUN_ID);
+        order.verify(dispositionRepository).findCycleDispositions(List.of(JOB_RUN_ID, 99L));
+        order.verify(apiCallLogRepository)
+                .findBatchCallOutcomes(List.of("msgbatch_b", BATCH_ID, "msgbatch_a"));
+        order.verify(forecastScoreRepository).findScoredComponentsByPipelineRun(RUN_ID, LANE_TYPE_IDS);
+        order.verifyNoMoreInteractions();
+        assertThat(appender.list).extracting(ch.qos.logback.classic.spi.ILoggingEvent::getFormattedMessage)
+                .anyMatch(m -> m.contains("forecast batch(es) [msgbatch_b, msgbatch_a] have"));
+    }
 }
