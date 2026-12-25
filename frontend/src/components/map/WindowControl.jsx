@@ -1,5 +1,6 @@
 import { useMemo, useRef } from 'react';
 import PropTypes from 'prop-types';
+import { useOlderDayFailureLine } from '../../context/OlderDayFailureContext.jsx';
 import { useOutsideDismiss } from '../../hooks/useOutsideDismiss.js';
 import { useRowFocusRescue } from '../../hooks/useRowFocusRescue.js';
 import { useFitToFrame } from '../../hooks/useFitToFrame.js';
@@ -7,7 +8,6 @@ import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { verdictsScope } from '../../utils/mapVerdict.js';
 import { verdictScopeText } from '../../utils/reachLens.js';
 import { VERDICT_LABEL } from '../../utils/windowFirstCards.js';
-import { useOlderDayFailureLine } from '../../context/OlderDayFailureContext.jsx';
 import Caret from '../shared/Caret.jsx';
 import Chevron from '../shared/Chevron.jsx';
 import WindowMenu from './WindowControlMenu.jsx';

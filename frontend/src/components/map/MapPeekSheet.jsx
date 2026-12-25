@@ -1,6 +1,6 @@
-import { useOlderDayFailureLine } from '../../context/OlderDayFailureContext.jsx';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
+import { useOlderDayFailureLine } from '../../context/OlderDayFailureContext.jsx';
 import VerdictWord from '../shared/VerdictWord.jsx';
 import { isNightRow } from '../../utils/mapPeek.js';
 import { verdictScopeSpoken } from '../../utils/reachLens.js';
