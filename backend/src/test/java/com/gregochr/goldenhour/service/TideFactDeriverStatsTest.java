@@ -17,13 +17,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
-import static org.mockito.ArgumentMatchers.anyDouble;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -40,14 +34,14 @@ class TideFactDeriverStatsTest {
 
     @BeforeEach
     void setUp() {
-        when(solar.goldenBlueWindow(anyDouble(), anyDouble(), any(), anyBoolean())).thenReturn(
+        when(solar.goldenBlueWindow(55.0, -1.6, EVENT.toLocalDate(), false)).thenReturn(
                 new SolarService.SolarWindow(EVENT.minusMinutes(30), EVENT, EVENT.minusMinutes(30), EVENT));
     }
 
     private TideDerivation derive(BigDecimal height, Optional<TideStats> stats) {
         TideData tide = new TideData(TideState.HIGH, false, EVENT.plusMinutes(20), height,
                 EVENT.plusHours(6), BigDecimal.ONE, EVENT.plusMinutes(20), EVENT.minusHours(6));
-        when(tideService.deriveDualWindowTideData(anyLong(), any(), anyLong(), anyLong()))
+        when(tideService.deriveDualWindowTideData(7L, EVENT, 15L, 75L))
                 .thenReturn(Optional.of(new TideService.DualWindowTideData(tide, tide)));
         when(tideService.getTideStats(7L)).thenReturn(stats);
         return new TideFactDeriver(tideService, lunar, solar)
@@ -107,6 +101,5 @@ class TideFactDeriverStatsTest {
         assertThat(noHeight.springTideThresholdMetres()).isNull();
         assertThat(noHeight.avgRangeMetres()).isNull();
         assertThat(noHeight.heightAboveP95()).isFalse();
-        verify(tideService, never()).calculateTideAligned(null, null);
     }
 }

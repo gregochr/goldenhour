@@ -23,10 +23,8 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
-import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -43,6 +41,11 @@ class TideAlmanacEventGoldenJsonTest extends AbstractControllerTest {
     @Autowired
     private JsonMapper jsonMapper;
 
+    /** The run walk's ten days plus one shoulder day, measured each side of the feed. */
+    private static final int SLACK_DAYS = 11;
+
+    private final List<LocationEntity> coastal = List.of(
+            LocationEntity.builder().id(1L).name("Bamburgh Beach").build());
     private final LunarPhaseService lunar = mock(LunarPhaseService.class);
     private final TideRunBuilder runBuilder = mock(TideRunBuilder.class);
     private final LocationRepository locations = mock(LocationRepository.class);
@@ -52,10 +55,10 @@ class TideAlmanacEventGoldenJsonTest extends AbstractControllerTest {
     @BeforeEach
     void setUp() {
         source = new TideAlmanacSource(lunar, runBuilder, locations, sizeIndex, new ComingUpScoringProperties());
-        when(locations.findCoastalLocations()).thenReturn(List.of(
-                LocationEntity.builder().id(1L).name("Bamburgh Beach").build()));
+        when(locations.findCoastalLocations()).thenReturn(coastal);
         // Three spring days with a near-miss day on each side.
-        when(sizeIndex.measure(anyList(), any(), any())).thenReturn(new TideSizeIndex.Sizes(
+        when(sizeIndex.measure(coastal, MONDAY.minusDays(SLACK_DAYS), WEDNESDAY.plusDays(SLACK_DAYS)))
+                .thenReturn(new TideSizeIndex.Sizes(
                 Set.of(MONDAY, TUESDAY, WEDNESDAY), Set.of(), true,
                 Map.of(MONDAY.minusDays(1), 1.25, WEDNESDAY.plusDays(1), 1.25)));
     }
@@ -72,15 +75,16 @@ class TideAlmanacEventGoldenJsonTest extends AbstractControllerTest {
 
     private void builds(boolean king, Map<LocalDate, TideRunDay> days,
             Map<LocalDate, TideRunBuilder.EventWaters> waters) {
-        when(runBuilder.buildWithEventWaters(anyList(), anyList(), anyBoolean()))
+        when(runBuilder.buildWithEventWaters(List.of(MONDAY, TUESDAY, WEDNESDAY), coastal, king))
                 .thenReturn(new TideRunBuilder.RunBuild(days, waters));
         if (king) {
             when(lunar.classifyTide(TUESDAY)).thenReturn(LunarTideType.KING_TIDE);
         }
     }
 
-    private void assertGolden(String expected) {
+    private void assertGolden(boolean king, String expected) {
         AlmanacEvent event = source.events(MONDAY, WEDNESDAY).getFirst();
+        verify(runBuilder).buildWithEventWaters(List.of(MONDAY, TUESDAY, WEDNESDAY), coastal, king);
         String json = jsonMapper.writeValueAsString(event);
         JsonNode actual = jsonMapper.readTree(json);
         JsonNode golden = jsonMapper.readTree(expected);
@@ -95,7 +99,7 @@ class TideAlmanacEventGoldenJsonTest extends AbstractControllerTest {
                 Map.of(MONDAY, day("3.9 m", false), TUESDAY, day("4.6 m", true)),
                 Map.of(TUESDAY, new TideRunBuilder.EventWaters(water(400, -20, true), water(1200, 90, false))));
 
-        assertGolden("""
+        assertGolden(false, """
                 {"startDate":"2026-09-07","endDate":"2026-09-09","kind":"ALMANAC",
                 "type":"spring-tide","title":"Spring tide run",
                 "detail":"The moon's alignment pulls the tide further out and further in than \
@@ -115,7 +119,7 @@ class TideAlmanacEventGoldenJsonTest extends AbstractControllerTest {
                 Map.of(TUESDAY, day("5.1 m", false), WEDNESDAY, day("4.6 m", false)),
                 Map.of(WEDNESDAY, new TideRunBuilder.EventWaters(null, water(1197, 23, true))));
 
-        assertGolden("""
+        assertGolden(true, """
                 {"startDate":"2026-09-07","endDate":"2026-09-09","kind":"ALMANAC",
                 "type":"king-tide","title":"King tide run",
                 "detail":"A spring tide falling near the moon's closest approach — the largest \
@@ -132,7 +136,7 @@ class TideAlmanacEventGoldenJsonTest extends AbstractControllerTest {
     void datesOnlyRun() {
         builds(false, Map.of(), Map.of(MONDAY, new TideRunBuilder.EventWaters(water(400, -20, true), null)));
 
-        assertGolden("""
+        assertGolden(false, """
                 {"startDate":"2026-09-07","endDate":"2026-09-09","kind":"ALMANAC",
                 "type":"spring-tide","title":"Spring tide run",
                 "detail":"The moon's alignment pulls the tide further out and further in than \
