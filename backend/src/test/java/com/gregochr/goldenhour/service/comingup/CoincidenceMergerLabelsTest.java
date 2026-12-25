@@ -9,7 +9,7 @@ import java.util.stream.IntStream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Pure wording helpers of {@link CoincidenceMerger} (supermoon-tide-run-plan.md §2.2). */
-class ComingUpAssemblerLabelsTest {
+class CoincidenceMergerLabelsTest {
 
     private static final String NB = " ";
 

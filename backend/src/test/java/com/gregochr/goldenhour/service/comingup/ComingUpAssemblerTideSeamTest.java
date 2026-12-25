@@ -285,6 +285,19 @@ class ComingUpAssemblerTideSeamTest {
         assertThat(entry.tide().delta()).isEqualTo(1.7);
     }
 
+    @Test
+    @DisplayName("the metric is the tide source's build-time range, even where the peak read here differs")
+    void metricIsTheSourceRange() {
+        stubPeak(DAY, DAY, 4.9);
+        when(tideService.getTideStats(1L)).thenReturn(Optional.of(stats("3.3")));
+        when(tideRunPeakHistory.peakRanges(SEAHAM, ROSTER, DAY, DAY)).thenReturn(List.of());
+
+        ComingUpEntry entry = only(run("spring-tide", DAY, DAY, Map.of("range", "5.2 m")));
+
+        assertThat(entry.metric()).isEqualTo("5.2 m");
+        assertThat(entry.tide().range()).isEqualTo(4.9);
+    }
+
     // ── dates the meta cannot be read as ────────────────────────────────────
 
     @ParameterizedTest
