@@ -45,10 +45,12 @@ export default function useStartRun({ runState, onRunStarted, onFinished }) {
     }
   };
 
-  const submitBatch = (setRunning, label, call) => {
+  // An emptied selection is never sent: the API reads an empty list as it reads null, which is every region.
+  const submitBatch = (setRunning, label, submit, regionIds) => {
+    if (regionIds?.length === 0) return;
     void execute(
       setRunning,
-      call,
+      () => submit(regionIds),
       () => `${label} submission failed. Check the logs.`,
       (result) => (result?.batchId
         ? `${label} submitted: ${result.requestCount} request(s), batch ${result.batchId}.`
@@ -59,10 +61,10 @@ export default function useStartRun({ runState, onRunStarted, onFinished }) {
   const start = (key, regionIds) => {
     switch (key) {
       case 'scheduled-batch':
-        submitBatch(setRunningScheduledBatch, 'Scheduled batch', () => submitScheduledBatch(regionIds));
+        submitBatch(setRunningScheduledBatch, 'Scheduled batch', submitScheduledBatch, regionIds);
         break;
       case 'jfdi-batch':
-        submitBatch(setRunningJfdiBatch, 'JFDI batch', () => submitJfdiBatch(regionIds));
+        submitBatch(setRunningJfdiBatch, 'JFDI batch', submitJfdiBatch, regionIds);
         break;
       case 'briefing':
         void execute(setRunningBriefing, runBriefing, () => 'Briefing refresh failed. Check the logs.');

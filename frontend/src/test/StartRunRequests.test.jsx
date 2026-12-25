@@ -293,6 +293,27 @@ describe('What the panel shows around the options', () => {
     expect(apiClient.get).toHaveBeenCalledTimes(2);
   });
 
+  it('reads neither list again when a region is ticked or unticked', async () => {
+    await mount(liftedState());
+    apiClient.get.mockClear();
+
+    fireEvent.click(screen.getByTestId('batch-region-toggle-9').querySelector('input'));
+    fireEvent.click(screen.getByTestId('batch-region-toggle-all').querySelector('input'));
+    await act(async () => {});
+
+    expect(apiClient.get).not.toHaveBeenCalled();
+  });
+
+  it('offers to clear a simulation only when the status says exactly true', async () => {
+    mockAurora = { simulated: 'yes' };
+    await mount(liftedState());
+
+    fireEvent.click(screen.getByTestId('aurora-simulate-btn'));
+
+    expect(screen.getByTestId('aurora-simulate-modal')).toBeInTheDocument();
+    expect(screen.queryByTestId('simulate-clear-btn')).toBeNull();
+  });
+
   it('words the status line by its type', async () => {
     const view = await mount(liftedState({ runStatus: { type: 'error', message: 'Bad.' } }));
     expect(screen.getByTestId('start-run-status-error').textContent).toBe('Bad.');

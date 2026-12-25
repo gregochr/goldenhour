@@ -56,6 +56,13 @@ StartRunFooter.propTypes = {
   selected: PropTypes.string.isRequired,
   coverage: PropTypes.shape({
     batchRegions: PropTypes.array,
+    regions: PropTypes.arrayOf(PropTypes.shape({
+      id: PropTypes.number.isRequired,
+      locationCount: PropTypes.number.isRequired,
+    })).isRequired,
+    batchSelection: PropTypes.instanceOf(Set).isRequired,
+    tideSummary: PropTypes.shape({ total: PropTypes.number.isRequired }),
+    historySummary: PropTypes.shape({ total: PropTypes.number.isRequired }),
   }).isRequired,
   disabled: PropTypes.bool.isRequired,
   onCancel: PropTypes.func.isRequired,

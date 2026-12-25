@@ -192,6 +192,13 @@ StartRunOptions.propTypes = {
   onSelect: PropTypes.func.isRequired,
   disabled: PropTypes.bool.isRequired,
   coverage: PropTypes.shape({
-    tideSummary: PropTypes.shape({ total: PropTypes.number.isRequired }),
+    batchRegions: PropTypes.array,
+    regions: PropTypes.array.isRequired,
+    batchSelection: PropTypes.instanceOf(Set).isRequired,
+    toggleRegion: PropTypes.func.isRequired,
+    tideSummary: PropTypes.shape({ groups: PropTypes.array.isRequired, total: PropTypes.number.isRequired }),
+    historySummary: PropTypes.shape({ groups: PropTypes.array.isRequired, total: PropTypes.number.isRequired }),
+    locationsFailed: PropTypes.bool.isRequired,
+    regionsFailed: PropTypes.bool.isRequired,
   }).isRequired,
 };

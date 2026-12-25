@@ -200,6 +200,14 @@ describe('The simulation dialog', () => {
       .toEqual(['Moderate G2', 'Strong G3', 'Extreme G5']);
   });
 
+  it('sends a fractional OVATION probability as typed', async () => {
+    simulateAurora.mockReturnValue(new Promise(() => {}));
+    mount();
+    fireEvent.change(screen.getByTestId('simulate-ovation'), { target: { value: '33.5' } });
+    await click('simulate-submit-btn');
+    expect(simulateAurora.mock.calls[0][0].ovationProbability).toBe(33.5);
+  });
+
   it('sends an emptied number as it parses', async () => {
     simulateAurora.mockReturnValue(new Promise(() => {}));
     mount();
