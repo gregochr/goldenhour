@@ -329,6 +329,17 @@ class WorldTidesIngestionPinTest {
         assertThat(calls()).contains("accept(" + SEED_URL + ")");
     }
 
+    @Test
+    @DisplayName("a tail overlap that would cross midnight by hours is clamped to midnight")
+    void partialData_clampsJustBeforeMidnight() {
+        frontierAt(START_OF_DAY.plusDays(7).minusSeconds(1));
+        answerOnce(body());
+
+        service().fetchAndStoreTideExtremes(location());
+
+        assertThat(calls()).contains("accept(" + SEED_URL + ")");
+    }
+
     // -------------------------------------------------------------------------
     // Which day is "today": UTC, at midnight, clock changes, month and year ends
     // -------------------------------------------------------------------------
@@ -577,8 +588,15 @@ class WorldTidesIngestionPinTest {
         previousForward(previous);
         frontierAt(START_OF_DAY.plusDays(20));
         answerOnce(answer);
-        TideSourceChange change = service().fetchAndStoreTideExtremes(location());
+        TideSourceChange change = storedChange();
         return change == null ? null : change.sourceChange();
+    }
+
+    /** Fetches, requires that the fetch was stored, and returns the change it reported. */
+    private TideSourceChange storedChange() {
+        TideFetchResult result = service().fetchAndStoreTideExtremesWithOutcome(location(), null);
+        assertThat(result.status()).isEqualTo(TideFetchResult.Status.STORED);
+        return result.change();
     }
 
     @Test
@@ -607,6 +625,13 @@ class WorldTidesIngestionPinTest {
         assertThat(change).isEqualTo(expected);
     }
 
+    @Test
+    @DisplayName("a station that the answer no longer names is a change")
+    void sourceChange_stationGone() {
+        assertThat(sourceChangeOf(previousAt(LAT, LON).station("S").build(),
+                sourced("null", "null", "null", "null"))).isEqualTo("station S -> null");
+    }
+
     @ParameterizedTest(name = "previous ({0}, {1}) answered ({2}, {3}): moved {4}")
     @CsvSource(value = {
         "0.0, 0.0, 1.0E-6, 0.0, false",
@@ -633,7 +658,7 @@ class WorldTidesIngestionPinTest {
         previousForward(previousAt(lat, lng).atlas("A").build());
         answerOnce(sourced("\"B\"", "null", "null", "null"));
 
-        assertThat(service().fetchAndStoreTideExtremes(location())).isNull();
+        assertThat(storedChange()).isNull();
     }
 
     @ParameterizedTest(name = "stored {0} to {1}: {2}")
