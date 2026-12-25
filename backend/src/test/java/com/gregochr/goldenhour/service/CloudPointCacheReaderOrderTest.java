@@ -124,6 +124,47 @@ class CloudPointCacheReaderOrderTest {
     }
 
     @Test
+    @DisplayName("the upwind distance is cut to whole kilometres, not rounded")
+    void approachCutsTheUpwindDistanceToWholeKilometres() {
+        assertThat(approachWithUpwindCellFor(5.09).upwindSample())
+                .isEqualTo(new UpwindCloudSample(47, WIND_FROM, 61, 63));
+    }
+
+    @Test
+    @DisplayName("the upwind distance stops at 200 km")
+    void approachCapsTheUpwindDistance() {
+        assertThat(approachWithUpwindCellFor(25.0).upwindSample())
+                .isEqualTo(new UpwindCloudSample(200, WIND_FROM, 61, 63));
+    }
+
+    @Test
+    @DisplayName("a far cell with no low series nulls the whole directional result with one warning")
+    void directionalFarCellWithoutLowSeriesIsNull() {
+        assertFarLowSeriesBreaksTheResult(null, "getCloudCoverLow()");
+    }
+
+    @Test
+    @DisplayName("a far cell with a short low series nulls the whole directional result with one warning")
+    void directionalFarCellWithShortLowSeriesIsNull() {
+        assertFarLowSeriesBreaksTheResult(List.of(1, 2), "Index: 3 Size: 2");
+    }
+
+    private void assertFarLowSeriesBreaksTheResult(List<Integer> farLow, String cause) {
+        Map<String, OpenMeteoForecastResponse> cells = directionalCells();
+        cells.put(key(points.get(4)), response(farLow, rising(1), rising(2)));
+
+        assertThat(directional(cells)).isNull();
+        assertWarned("Directional cloud extraction from cache failed: ", cause);
+    }
+
+    private CloudApproachData approachWithUpwindCellFor(double windSpeed) {
+        Map<String, OpenMeteoForecastResponse> cells = approachCells();
+        cells.remove(key(upwindPoint()));
+        cells.put(key(upwindPoint(windSpeed)), hourly(60, 1, 2));
+        return approach(cells, EVENT, NOW, windSpeed);
+    }
+
+    @Test
     @DisplayName("directional reads each point's own values")
     void directionalReadsEveryPointInItsPlace() {
         DirectionalCloudData result = directional(directionalCells());
@@ -217,7 +258,11 @@ class CloudPointCacheReaderOrderTest {
     }
 
     private static double[] upwindPoint() {
-        return DirectionalSamplingGeometry.computeUpwindPoint(LAT, LON, WIND_FROM, WIND_SPEED, NOW, EVENT);
+        return upwindPoint(WIND_SPEED);
+    }
+
+    private static double[] upwindPoint(double windSpeed) {
+        return DirectionalSamplingGeometry.computeUpwindPoint(LAT, LON, WIND_FROM, windSpeed, NOW, EVENT);
     }
 
     private static String key(double[] point) {
