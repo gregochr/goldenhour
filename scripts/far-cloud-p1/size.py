@@ -578,12 +578,12 @@ def reliable_leads(pilot_json) -> set:
 # ---------------------------------------------------------------------------------- report
 def pct(x: float) -> str:
     """Percent text, NaN-safe."""
-    return "n/a" if x != x else f"{100 * x:.0f}%"
+    return "n/a" if math.isnan(x) else f"{100 * x:.0f}%"
 
 
 def f2(x: float) -> str:
     """2-dp text, NaN-safe."""
-    return "n/a" if x != x else f"{x:.2f}"
+    return "n/a" if math.isnan(x) else f"{x:.2f}"
 
 
 def render(info: dict) -> str:
@@ -617,7 +617,7 @@ def render(info: dict) -> str:
     for h in HNAMES:
         for sl in ("pooled", "SUNRISE", "SUNSET"):
             s = info["stats"][(h, sl)]
-            fp = f"{s['failure_pop']:.1%}" if s["failure_pop"] == s["failure_pop"] else f"not evaluable (<{MIN_EVALUABLE})"
+            fp = f"{s['failure_pop']:.1%}" if not math.isnan(s["failure_pop"]) else f"not evaluable (<{MIN_EVALUABLE})"
             L.append(f"| {h} | {sl} | {s['n_events']} | {s['n_dates']} | "
                      f"{s['n_flagged_events']}/{s['n_flagged_dates']} | {s['observed']:.0f} | "
                      f"{pct(s['precision'])} ({pct(s['prec_ci'][0])}-{pct(s['prec_ci'][1])}) | "
@@ -675,7 +675,7 @@ def run(rows: Sequence[dict], client: om.Client, *, seed: int = DEFAULT_SEED, ca
                           leads=None if pilot else allowed)
     values = fetch_needs(needs, client)
     info = {"n_training_excluded": len(training), "n_prompted": len(events), "n_gated": len(gated), "n_sampled": len(sampled),
-            "n_locs": len(all_ctx), "weighted": any(e["weight"] != 1.0 for e in sampled),
+            "n_locs": len(all_ctx), "weighted": any(e["weight"] > 1.0 for e in sampled),
             "seed": seed, "pilot": pilot, "commit": commit, "fc_fetched": bool(allowed),
             "fc_leads": sorted(allowed),
             "summary": client.summary(), "needs": sum(len(v) for v in needs.values())}

@@ -65,7 +65,7 @@ export default function RewindView() {
   }, []);
 
   useEffect(() => {
-    (async () => { await load(); })();
+    void (async () => { await load(); })();
   }, [load]);
 
   const rewindToEvent = (event) => {

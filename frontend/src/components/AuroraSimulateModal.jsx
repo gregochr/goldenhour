@@ -41,9 +41,9 @@ function AuroraSimulateModal({ isActive, onClose, onSuccess }) {
     setError(null);
     try {
       await simulateAurora({
-        kp: parseFloat(form.kp),
-        ovationProbability: parseFloat(form.ovationProbability),
-        bzNanoTesla: parseFloat(form.bzNanoTesla),
+        kp: Number.parseFloat(form.kp),
+        ovationProbability: Number.parseFloat(form.ovationProbability),
+        bzNanoTesla: Number.parseFloat(form.bzNanoTesla),
         gScale: form.gScale || null,
       });
       onSuccess('Simulation activated. The aurora banner will appear shortly.');

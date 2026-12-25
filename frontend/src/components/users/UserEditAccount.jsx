@@ -5,9 +5,8 @@ import { updateUserEmail, updateUserRole } from '../../api/userApi.js';
 import {
   ROLE_OPTIONS, STATUS_LABELS, roleChangeNote, roleLabel, statusOf,
 } from '../../utils/userAdmin.js';
+import { EMAIL_PATTERN } from '../../utils/emailPattern.js';
 import { inputClass, labelClass, selectClass } from './userFormClasses.js';
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
  * Edit account, in the panel rather than on a screen of its own (handoff B5). Email and Role, the role
