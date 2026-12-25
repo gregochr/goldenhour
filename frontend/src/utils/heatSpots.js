@@ -142,6 +142,75 @@ function putFirst(index, key, value) {
 }
 
 /**
+ * The score rows of the rendered windows, indexed by place and window: once by location id, once by name.
+ *
+ * @param {Array<object>} scoreRows raw score rows
+ * @param {Set<string>} wanted the rendered windows' keys; a row for any other window is not indexed
+ * @returns {{byId: Map<string, object>, byName: Map<string, object>}} the two indexes
+ */
+function indexScoreRows(scoreRows, wanted) {
+  const byId = new Map();
+  const byName = new Map();
+  for (const row of Array.isArray(scoreRows) ? scoreRows : []) {
+    // A row with no date or event cannot name a window. Without this it would key on the string
+    // "undefined:undefined" and collide with an equally malformed rendered event.
+    if (!row || !row.date || !row.targetType) continue;
+    const tail = windowKey(row.date, row.targetType);
+    if (!wanted.has(tail)) continue;
+    // The rating plus whether the row is a weather stand-down (a triage reason) — one entry, so
+    // the score and its state are read off the SAME row and cannot come from different indexes.
+    const entry = {
+      rating: validRating(row.rating),
+      stood: hasTriageReason(row),
+      reason: triageReasonOf(row),
+      // The server's own marker (`gated: true` on a shaped Lite response); absent everywhere else.
+      gated: row.gated === true,
+    };
+    if (row.locationId != null) putFirst(byId, `${row.locationId}|${tail}`, entry);
+    if (row.locationName) putFirst(byName, `${row.locationName}|${tail}`, entry);
+  }
+  return { byId, byName };
+}
+
+/**
+ * What each rendered window knows about one place, as three parallel lists in window order.
+ *
+ * @param {object} location the roster's location
+ * @param {boolean} skySubject whether a sky verdict applies to the place at all
+ * @param {Array<{date: string, targetType: string}>} events the windows, in render order
+ * @param {{byId: Map<string, object>, byName: Map<string, object>}} index from {@link indexScoreRows}
+ * @param {?Set<*>} allowedIds the served allowed ids as a Set, on a shaped body only
+ * @returns {{scores: Array<?number>, states: string[], reasons: Array<?string>}}
+ */
+function windowFacts(location, skySubject, events, { byId, byName }, allowedIds) {
+  const lookup = ({ date, targetType }) => {
+    const tail = windowKey(date, targetType);
+    // `has`, not a truthiness check on the value: a row that exists and carries no usable
+    // rating is an ANSWER — "we looked, it is not scored" — and falling through to the
+    // name-keyed index there would let a stale or same-named row override the authoritative
+    // id-keyed one. Id-first only means anything if an id hit ends the lookup.
+    const idKey = location.id == null ? null : `${location.id}|${tail}`;
+    if (idKey !== null && byId.has(idKey)) return byId.get(idKey);
+    const nameKey = location.name ? `${location.name}|${tail}` : null;
+    if (nameKey !== null && byName.has(nameKey)) return byName.get(nameKey);
+    return null;
+  };
+  // A non-sky place is looked up too, but only for its gated marker: its scores stay withheld.
+  const rows = events.map(lookup);
+  const found = rows.map((entry) => (skySubject ? entry : (entry && entry.gated ? entry : null)));
+  // On a SHAPED body the server's served `allowedLocationIds` decides who is outside the picks, not the
+  // rows: the shaper marks only rows that exist, and a wood, a hide or a place with no row in this window
+  // would otherwise read allowed. A selection by a list the server decided, never a client rule.
+  const outsidePicks = allowedIds instanceof Set && (location.id == null || !allowedIds.has(location.id));
+  const scores = found.map((entry) => (!outsidePicks && entry && !entry.gated ? entry.rating : null));
+  const states = found.map((entry) => (outsidePicks ? 'gated' : windowState(skySubject, entry)));
+  // The stand-down reason beside each window's state (big-seas plan F3): null unless the window
+  // state is `stood`, so a rated place can never carry one however its rows collided.
+  const reasons = found.map((entry, i) => (states[i] === 'stood' ? entry.reason : null));
+  return { scores, states, reasons };
+}
+
+/**
  * Builds the per-location heat spots for one set of rendered windows.
  *
  * <p>A location is dropped when it has no region name (the region is the field's focus key and
@@ -184,26 +253,7 @@ export function buildHeatSpots(locations, scoreRows, renderedEvents, allowedIds 
   // screen, and the whole response is walked again whenever the window list changes. Measured on
   // a 204-location model: indexing every row costs 2.6ms per rebuild against 1.3ms filtered.
   const wanted = new Set(events.map((e) => windowKey(e.date, e.targetType)));
-  const byId = new Map();
-  const byName = new Map();
-  for (const row of Array.isArray(scoreRows) ? scoreRows : []) {
-    // A row with no date or event cannot name a window. Without this it would key on the string
-    // "undefined:undefined" and collide with an equally malformed rendered event.
-    if (!row || !row.date || !row.targetType) continue;
-    const tail = windowKey(row.date, row.targetType);
-    if (!wanted.has(tail)) continue;
-    // The rating plus whether the row is a weather stand-down (a triage reason) — one entry, so
-    // the score and its state are read off the SAME row and cannot come from different indexes.
-    const entry = {
-      rating: validRating(row.rating),
-      stood: hasTriageReason(row),
-      reason: triageReasonOf(row),
-      // The server's own marker (`gated: true` on a shaped Lite response); absent everywhere else.
-      gated: row.gated === true,
-    };
-    if (row.locationId != null) putFirst(byId, `${row.locationId}|${tail}`, entry);
-    if (row.locationName) putFirst(byName, `${row.locationName}|${tail}`, entry);
-  }
+  const index = indexScoreRows(scoreRows, wanted);
 
   const spots = [];
   for (const location of Array.isArray(locations) ? locations : []) {
@@ -214,30 +264,7 @@ export function buildHeatSpots(locations, scoreRows, renderedEvents, allowedIds 
     const lng = coord(location.lon);
     if (lat === null || lng === null) continue;
     const skySubject = isSkyPromptCandidate(location.locationType);
-    const lookup = ({ date, targetType }) => {
-      const tail = windowKey(date, targetType);
-      // `has`, not a truthiness check on the value: a row that exists and carries no usable
-      // rating is an ANSWER — "we looked, it is not scored" — and falling through to the
-      // name-keyed index there would let a stale or same-named row override the authoritative
-      // id-keyed one. Id-first only means anything if an id hit ends the lookup.
-      const idKey = location.id == null ? null : `${location.id}|${tail}`;
-      if (idKey !== null && byId.has(idKey)) return byId.get(idKey);
-      const nameKey = location.name ? `${location.name}|${tail}` : null;
-      if (nameKey !== null && byName.has(nameKey)) return byName.get(nameKey);
-      return null;
-    };
-    // A non-sky place is looked up too, but only for its gated marker: its scores stay withheld.
-    const rows = events.map(lookup);
-    const found = rows.map((entry) => (skySubject ? entry : (entry && entry.gated ? entry : null)));
-    // On a SHAPED body the server's served `allowedLocationIds` decides who is outside the picks, not the
-    // rows: the shaper marks only rows that exist, and a wood, a hide or a place with no row in this window
-    // would otherwise read allowed. A selection by a list the server decided, never a client rule.
-    const outsidePicks = allowedIds instanceof Set && (location.id == null || !allowedIds.has(location.id));
-    const scores = found.map((entry) => (!outsidePicks && entry && !entry.gated ? entry.rating : null));
-    const states = found.map((entry) => (outsidePicks ? 'gated' : windowState(skySubject, entry)));
-    // The stand-down reason beside each window's state (big-seas plan F3): null unless the window
-    // state is `stood`, so a rated place can never carry one however its rows collided.
-    const reasons = found.map((entry, i) => (states[i] === 'stood' ? entry.reason : null));
+    const { scores, states, reasons } = windowFacts(location, skySubject, events, index, allowedIds);
     spots.push({
       id: location.id ?? null,
       name: location.name ?? '',

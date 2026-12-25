@@ -1012,11 +1012,6 @@
       "count": 4
     }
   },
-  "src/utils/heatSpots.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/utils/hourlyComfort.js": {
     "complexity": {
       "count": 1
