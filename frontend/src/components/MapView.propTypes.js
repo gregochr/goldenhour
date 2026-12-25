@@ -24,8 +24,8 @@ export const mapViewPropTypes = {
    * <p>⚠️ <b>The second argument is the selection's PROVENANCE and is not optional in practice.</b>
    * `App` clamps a past date away unless the selection NAMED A NIGHT, and it cannot infer that from
    * the value — in the small hours the night in progress and a stale solar pick are the same
-   * string. MapView.jsx has exactly TWO call sites (the aurora auto-jump and {@code selectEvRow});
-   * both pass it, both are pinned by test, and a third must do the same. Omitting it is silent:
+   * string. Every call site passes it (the row writers and the aurora auto-jump in `hooks/useMapWindow.js`, and
+   * `MapView`'s High-water expiry), and a new one must do the same. Omitting it is silent:
    * the date is simply refused and the map stays where it was.
    */
   onSelectDate: PropTypes.func,
