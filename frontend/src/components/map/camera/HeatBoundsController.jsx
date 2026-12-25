@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useMap } from 'react-leaflet';
 import { panelFitPadding } from '../../../utils/mapCallout.js';
+import { JUMP_PADDING } from '../../../utils/mapFrame.js';
 import {
   containerIsUnsized, fitAndAnnounce, holdUntilResize, panelPx, VIEW_TAKEN_EVENT,
 } from './cameraGeometry.js';
@@ -9,6 +10,8 @@ import useViewTaken from './useViewTaken.js';
 
 /** Baseline marker: the map was constructed inside a hidden (0x0) pane, so its opening fit is not trusted. */
 const OPENED_UNSIZED = Symbol('opened-unsized');
+/** Baseline marker: a jump was already standing at the first run (a door carried it), so the map did not open on it. */
+const OPENED_ELSEWHERE = Symbol('opened-elsewhere');
 
 /**
  * Whether the map's opening fit can be trusted as the baseline: it was measured at a real size, or the map cannot
@@ -118,11 +121,13 @@ export default function HeatBoundsController({
       // MapContainer fitted its opening bounds at construction against whatever box Leaflet measured then.
       // Built inside a hidden panel that box was 0x0 and the fit clamped to maxZoom: never adopt it as the
       // baseline, so the current key replays once the pane is shown.
-      if (openedSized(map)) {
+      // Nor when a jump already stands: a door applies before this controller mounts, while `MapContainer` opened
+      // on the area (or catalogue) box. Adopting the jump's key there would leave the region never framed.
+      if (openedSized(map) && String(padding) !== String(JUMP_PADDING)) {
         applied.current = key;
         return undefined;
       }
-      applied.current = OPENED_UNSIZED;
+      applied.current = openedSized(map) ? OPENED_ELSEWHERE : OPENED_UNSIZED;
     }
     if (applied.current === key) return undefined;
     // Hidden pane: Leaflet holds a cached 0x0 size, so a fit now would clamp to the map's maxZoom. Leave

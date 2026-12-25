@@ -1,3 +1,6 @@
+/** A region or area jump's fit padding. The map never opens on a jump's box, which is how the camera knows one. */
+export const JUMP_PADDING = [40, 40];
+
 /** The shaped body's own segment: whether it is offered, and the box its pressed half asks for. */
 function picksFrame({ shaped, heat, picksView }) {
   const picksSegment = shaped && heat?.allowedBounds != null;
@@ -33,7 +36,7 @@ export function buildMapFrame({ shaped, heat, picksView, jumpFitOverride, heatAr
     : picksBounds || (heatArea ? heat?.areaBounds : heat?.catalogueBounds) || null;
   const heatBoundsNonce = jumpFitOverride ? jumpFitOverride.nonce : heatFitNonce;
   /** `[40, 40]` for a region jump (the design bundle's own `jumpTo`), `[28, 28]` otherwise. */
-  const heatBoundsPadding = jumpFitOverride ? [40, 40] : [28, 28];
+  const heatBoundsPadding = jumpFitOverride ? JUMP_PADDING : [28, 28];
   /** The box the map OPENS on, which is the area one whenever a field exists at all. */
   const openingBounds = (heat?.enabled ? heat.areaBounds : null) || null;
   return { picksSegment, heatBounds, heatBoundsNonce, heatBoundsPadding, openingBounds };

@@ -16,6 +16,7 @@ vi.mock('react-leaflet', () => ({
 
 import HeatBoundsController from '../components/map/camera/HeatBoundsController.jsx';
 import useViewTaken from '../components/map/camera/useViewTaken.js';
+import { buildMapFrame } from '../utils/mapFrame.js';
 import { makeCameraMap, mountController } from './cameraMapHarness.js';
 
 const mount = mountController(HeatBoundsController);
@@ -57,6 +58,8 @@ describe('HeatBoundsController', () => {
     const onProgrammaticMove = vi.fn(() => order.push('stamp'));
     fakeMap.fitBounds.mockImplementation(() => order.push('fit'));
     const { update } = mount({ bounds: BOUNDS, nonce: 0, onProgrammaticMove, padding: [40, 40] });
+    // A jump's padding at the first run is framed there and then (see the last describe): only the press is asserted.
+    order.length = 0;
 
     update({ nonce: 1 });
 
@@ -397,5 +400,33 @@ describe('a box that changes after the view was taken', () => {
     expect(fits()).toBe(0);
     update({ readerMark: 'home|1', bounds: OTHER });
     expect(fits()).toBe(1);
+  });
+});
+
+// A door applies before the controller mounts (react-leaflet draws the map's children a commit after the map), so a
+// jump can be standing at the first run while `MapContainer` opened on the area box.
+describe('HeatBoundsController: a jump already standing at the first run', () => {
+  const jump = () => {
+    const frame = buildMapFrame({
+      shaped: false, heat: { areaBounds: BOUNDS }, picksView: null, heatArea: false, heatFitNonce: 0,
+      jumpFitOverride: { bounds: OTHER, nonce: 1, readerPick: false },
+    });
+    return { bounds: frame.heatBounds, nonce: frame.heatBoundsNonce, padding: frame.heatBoundsPadding };
+  };
+
+  it.each([['plain', false], ['StrictMode', true]])('is framed, once (%s)', (_name, strict) => {
+    const props = jump();
+    render(strict
+      ? <StrictMode><HeatBoundsController {...props} /></StrictMode>
+      : <HeatBoundsController {...props} />);
+    expect(fakeMap.fitBounds).toHaveBeenCalledTimes(1);
+    expect(fakeMap.fitBounds).toHaveBeenCalledWith(OTHER, { padding: [40, 40], animate: false });
+  });
+
+  it('is held while the pane is hidden, then framed', () => {
+    const { update } = mount({ ...jump(), active: false });
+    expect(fakeMap.fitBounds).not.toHaveBeenCalled();
+    update({ active: true });
+    expect(fakeMap.fitBounds).toHaveBeenCalledTimes(1);
   });
 });
