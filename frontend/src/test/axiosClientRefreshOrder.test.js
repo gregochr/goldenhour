@@ -227,7 +227,7 @@ describe('axiosClient — one refresh, in order', () => {
   ])('reads a text error body %s before deciding anything, even on an opted-out call', async (text, read) => {
     apiClient.defaults.adapter = (config) => Promise.reject({ response: { status: 401, data: text }, config });
 
-    await expect(apiClient.get('/a', { skipAuthRefresh: true })).rejects.toMatchObject({ response: { data: read } });
+    await expect(apiClient.get('/a', { skipAuthRefresh: true, responseType: 'text' })).rejects.toMatchObject({ response: { data: read } });
     expect(events('goldenhour:session-expired')).toHaveLength(0);
   });
 });
