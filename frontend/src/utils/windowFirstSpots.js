@@ -202,6 +202,72 @@ function tideFactOf(slot, factsById, factsByName) {
 }
 
 /**
+ * This window's served per-location tide facts, by id and by name (a legacy slot has no id).
+ * First entry wins, as the server's one-per-location rule and `buildTideAlignmentIndex` both say.
+ */
+function indexTideFacts(eventSummary) {
+  const factsById = new Map();
+  const factsByName = new Map();
+  const facts = eventSummary?.window?.tideFacts;
+  for (const fact of Array.isArray(facts) ? facts : []) {
+    if (fact?.locationId != null && !factsById.has(fact.locationId)) factsById.set(fact.locationId, fact);
+    if (fact?.locationName && !factsByName.has(fact.locationName)) factsByName.set(fact.locationName, fact);
+  }
+  return { factsById, factsByName };
+}
+
+/**
+ * Outside the picks: the server's own marker, or a shaped list that does not name the place. A slot with no
+ * id cannot be matched, so only the marker claims it (`isOutsidePicks` makes the same call).
+ */
+function isGatedSlot(slot, allowedIds) {
+  return slot.gated === true
+    || (allowedIds instanceof Set && slot.locationId != null && !allowedIds.has(slot.locationId));
+}
+
+/**
+ * Adds the reader's own drive to the place, and whether it is beyond the default reach.
+ *
+ * <p>This and {@link addTide} write onto the spot, in key order, rather than returning objects to be spread into
+ * it: they run for every place in every window on each poll, and a spread there costs a copy per slot.
+ */
+function addReach(spot, reach, farOverMinutes) {
+  spot.driveMinutes = reach?.driveMinutes ?? null;
+  spot.distanceMiles = reach?.distanceMiles ?? null;
+  // MEASURED / PENDING / UNROUTABLE, served for home and derived for an away base
+  // (reach-scoped-card-plan D1); null when the origin has no entry for this place. A spot with no drive
+  // time and no status is unknown and passes every tier, exactly as before; only the gate reads UNROUTABLE.
+  spot.driveStatus = reach?.driveStatus ?? null;
+  // The drive point the minutes are measured to ("Glenridding"), when the place has one (R1c). Only when
+  // present, so a spot with none is shaped exactly as it was.
+  if (reach?.driveTo) spot.driveTo = reach.driveTo;
+  spot.far = isFarSpot(spot.driveMinutes, farOverMinutes);
+}
+
+/**
+ * Adds the tide facts the best-reach glyph reads (the card's `N on tide` chip and its `tideFit` were deleted in
+ * strip-back-plan.md SB1) — copied flat from THIS WINDOW'S served tide facts
+ * (`window.tideFacts`, joined by location id then name), never off the slot
+ * (docs/engineering/window-tide-facts-plan.md): tide is computed from stored tide tables and
+ * has nothing to do with Claude coverage, so it is served beside the slots rather than on
+ * them. The spot POPULATION still comes from slots, so the pool itself remains the one
+ * population every reader of tide on this card counts (plan §2/§5 #2) — a coastal location
+ * with a fact and no slot is not a spot, and a slot with no fact is a spot with no tide.
+ *
+ * <p>Coastal is `tideState != null` — the server's own "coastal with a derivable answer"
+ * predicate (tide-plan-card-plan.md §1 #1, §4 #8, §5 #5), and the only locations that have a
+ * fact at all. `tideAligned` is keyed off `tideState` so an inland spot reads `null` ("no fit
+ * answer"), never `false` ("a mismatch nobody has a want for"). `tideQuality` is null except
+ * on an aligned fact (`@JsonInclude(NON_NULL)`), and `meanQuality` below already treats a
+ * matched spot's quality as optional.
+ */
+function addTide(spot, fact) {
+  spot.tideState = fact?.tideState ?? null;
+  spot.tideAligned = fact?.tideState == null ? null : fact.tideAligned ?? null;
+  spot.tideQuality = fact?.tideAlignmentQuality ?? null;
+}
+
+/**
  * Builds the ordered spot descriptors for one window.
  *
  * @param {?object} eventSummary the window's event summary, carrying `regions[].slots[]` (the spot
@@ -230,27 +296,15 @@ export function buildWindowSpots(eventSummary, reachById, farOverMinutes = null,
   // same fog that scores the wood well, so a rated-keyed test would hand that window to the wood.
   const canopyCounts = regioned.every(({ slot }) => slot.canopy);
 
-  // This window's served per-location tide facts, by id and by name (a legacy slot has no id).
-  // First entry wins, as the server's one-per-location rule and `buildTideAlignmentIndex` both say.
-  const factsById = new Map();
-  const factsByName = new Map();
-  const facts = eventSummary?.window?.tideFacts;
-  for (const fact of Array.isArray(facts) ? facts : []) {
-    if (fact?.locationId != null && !factsById.has(fact.locationId)) factsById.set(fact.locationId, fact);
-    if (fact?.locationName && !factsByName.has(fact.locationName)) factsByName.set(fact.locationName, fact);
-  }
+  const { factsById, factsByName } = indexTideFacts(eventSummary);
 
   return regioned
     .filter(({ slot }) => canopyCounts || !slot.canopy)
     .map(({ slot, regionName }) => {
       const reach = slot.locationId == null ? null : reachById?.get(slot.locationId);
-      const driveMinutes = reach?.driveMinutes ?? null;
       const fact = tideFactOf(slot, factsById, factsByName);
-      // Outside the picks: the server's own marker, or a shaped list that does not name the place. A slot with no
-      // id cannot be matched, so only the marker claims it (`isOutsidePicks` makes the same call).
-      const gated = slot.gated === true
-        || (allowedIds instanceof Set && slot.locationId != null && !allowedIds.has(slot.locationId));
-      return {
+      const gated = isGatedSlot(slot, allowedIds);
+      const spot = {
         key: String(slot.locationId ?? slot.locationName),
         locationId: slot.locationId ?? null,
         locationName: slot.locationName,
@@ -280,35 +334,10 @@ export function buildWindowSpots(eventSummary, reachById, farOverMinutes = null,
         // The slot's served sky (docs/engineering/sky-symbols-plan.md, SK2): weather, not a rating, so it is never
         // stripped and never derived here. Null when the slot has no weather.
         sky: slot.sky ?? null,
-        driveMinutes,
-        distanceMiles: reach?.distanceMiles ?? null,
-        // MEASURED / PENDING / UNROUTABLE, served for home and derived for an away base
-        // (reach-scoped-card-plan D1); null when the origin has no entry for this place. A spot with no drive
-        // time and no status is unknown and passes every tier, exactly as before; only the gate reads UNROUTABLE.
-        driveStatus: reach?.driveStatus ?? null,
-        // The drive point the minutes are measured to ("Glenridding"), when the place has one (R1c). Only when
-        // present, so a spot with none is shaped exactly as it was.
-        ...(reach?.driveTo ? { driveTo: reach.driveTo } : {}),
-        far: isFarSpot(driveMinutes, farOverMinutes),
-        // The tide facts the best-reach glyph reads (the card's `N on tide` chip and its `tideFit` were deleted in
-        // strip-back-plan.md SB1) — copied flat from THIS WINDOW'S served tide facts
-        // (`window.tideFacts`, joined by location id then name), never off the slot
-        // (docs/engineering/window-tide-facts-plan.md): tide is computed from stored tide tables and
-        // has nothing to do with Claude coverage, so it is served beside the slots rather than on
-        // them. The spot POPULATION still comes from slots, so the pool itself remains the one
-        // population every reader of tide on this card counts (plan §2/§5 #2) — a coastal location
-        // with a fact and no slot is not a spot, and a slot with no fact is a spot with no tide.
-        //
-        // Coastal is `tideState != null` — the server's own "coastal with a derivable answer"
-        // predicate (tide-plan-card-plan.md §1 #1, §4 #8, §5 #5), and the only locations that have a
-        // fact at all. `tideAligned` is keyed off `tideState` so an inland spot reads `null` ("no fit
-        // answer"), never `false` ("a mismatch nobody has a want for"). `tideQuality` is null except
-        // on an aligned fact (`@JsonInclude(NON_NULL)`), and `meanQuality` below already treats a
-        // matched spot's quality as optional.
-        tideState: fact?.tideState ?? null,
-        tideAligned: fact?.tideState != null ? (fact.tideAligned ?? null) : null,
-        tideQuality: fact?.tideAlignmentQuality ?? null,
       };
+      addReach(spot, reach, farOverMinutes);
+      addTide(spot, fact);
+      return spot;
     })
     .sort(compareSpots);
 }

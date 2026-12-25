@@ -235,35 +235,6 @@
       63
     ]
   },
-  "com/gregochr/goldenhour/service/StormSurgeFactsBuilder.java": {
-    "NPathComplexity": [
-      576
-    ]
-  },
-  "com/gregochr/goldenhour/service/SurgeCurveService.java": {
-    "CyclomaticComplexity": [
-      15
-    ],
-    "NPathComplexity": [
-      970
-    ]
-  },
-  "com/gregochr/goldenhour/service/TideAlmanacSource.java": {
-    "CyclomaticComplexity": [
-      21
-    ],
-    "NPathComplexity": [
-      336
-    ]
-  },
-  "com/gregochr/goldenhour/service/TideFactDeriver.java": {
-    "CyclomaticComplexity": [
-      14
-    ],
-    "MethodLength": [
-      70
-    ]
-  },
   "com/gregochr/goldenhour/service/WildlifeComfortRefreshJob.java": {
     "MethodLength": [
       68
@@ -288,11 +259,6 @@
     ],
     "NPathComplexity": [
       2592
-    ]
-  },
-  "com/gregochr/goldenhour/service/ask/AskReadyStore.java": {
-    "ParameterNumber": [
-      8
     ]
   },
   "com/gregochr/goldenhour/service/ask/AskSnapshotBuilder.java": {
@@ -336,27 +302,6 @@
       586
     ]
   },
-  "com/gregochr/goldenhour/service/batch/BatchSubmissionService.java": {
-    "MethodLength": [
-      64
-    ]
-  },
-  "com/gregochr/goldenhour/service/batch/ForceEvalHeadlineSelector.java": {
-    "CyclomaticComplexity": [
-      17
-    ],
-    "NPathComplexity": [
-      804
-    ]
-  },
-  "com/gregochr/goldenhour/service/batch/ForceSubmitBatchService.java": {
-    "CyclomaticComplexity": [
-      14
-    ],
-    "NPathComplexity": [
-      252
-    ]
-  },
   "com/gregochr/goldenhour/service/batch/ScheduledBatchEvaluationService.java": {
     "FileLength": [
       623
@@ -376,21 +321,13 @@
     ]
   },
   "com/gregochr/goldenhour/service/comingup/ComingUpAssembler.java": {
-    "ClassFanOutComplexity": [
-      27
-    ],
     "FileLength": [
-      990
+      708
     ]
   },
   "com/gregochr/goldenhour/service/comingup/ComingUpWarningMerger.java": {
     "NPathComplexity": [
       216
-    ]
-  },
-  "com/gregochr/goldenhour/service/evaluation/AuroraResultHandler.java": {
-    "NPathComplexity": [
-      755
     ]
   },
   "com/gregochr/goldenhour/service/evaluation/MetricsLoggingDecorator.java": {
@@ -404,14 +341,6 @@
     ],
     "NPathComplexity": [
       8192
-    ]
-  },
-  "com/gregochr/goldenhour/service/evaluation/SupersedingDispositionService.java": {
-    "CyclomaticComplexity": [
-      13
-    ],
-    "NPathComplexity": [
-      480
     ]
   },
   "com/gregochr/goldenhour/service/pipeline/PipelineOrchestrator.java": {
