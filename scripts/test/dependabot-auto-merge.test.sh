@@ -84,7 +84,7 @@ assert_eq "a grouped update that includes an action may not" false "$VERDICT"
 check_files ""
 assert_eq "an empty file list may not" false "$VERDICT"
 STUB_RC=1 check_files backend/pom.xml
-assert_eq "a failed API call fails the step" 1 "$([ "$RC" -ne 0 ] && echo 1 || echo 0)"
+assert_eq "a failed API call fails the step" 1 "$([[ "$RC" -ne 0 ]] && echo 1 || echo 0)"
 assert_eq "and gives no verdict" "" "$VERDICT"
 
 # The conditions, whole: any clause removed or added must be looked at. A failed check leaves its output empty, so
@@ -126,8 +126,13 @@ assert_eq "one of them enables" 1 "$(printf '%s\n' "$CODE" | grep 'gh pr merge' 
 assert_eq "no merge through the API" 0 "$(printf '%s\n' "$CODE" | grep -ciE 'auto_merge|enablePullRequestAutoMerge|mergePullRequest|/merge')"
 
 line_of() { grep -n -m1 -F -- "$1" "$WF" | cut -d: -f1; }
+CHECK_LINE="$(line_of 'id: files')"
+ACTION_LINE="$(line_of 'uses: dependabot/fetch-metadata@')"
+# Both must be found first: [[ reads an empty number as 0, which would pass the order check.
+assert_eq "the file check step was found" 1 "$([[ -n "$CHECK_LINE" ]] && echo 1 || echo 0)"
+assert_eq "the fetch-metadata step was found" 1 "$([[ -n "$ACTION_LINE" ]] && echo 1 || echo 0)"
 assert_eq "the file check runs before the third-party action" 1 \
-    "$([ "$(line_of 'id: files')" -lt "$(line_of 'uses: dependabot/fetch-metadata@')" ] && echo 1 || echo 0)"
+    "$([[ -n "$CHECK_LINE" && -n "$ACTION_LINE" && "$CHECK_LINE" -lt "$ACTION_LINE" ]] && echo 1 || echo 0)"
 
 assert_file_has "Dependabot keeps the action pins fresh" "${REPO}/.github/dependabot.yml" 'package-ecosystem: "github-actions"'
 assert_file_has "composite actions are covered too" "${REPO}/.github/dependabot.yml" '- "/.github/actions/*"'

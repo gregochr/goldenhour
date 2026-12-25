@@ -113,7 +113,7 @@ trap 'rm -f "$SCRIPT_FILE"; rm -rf "$MUTANT_DIR"' EXIT
 mutant_is_caught() { # DESCRIPTION SED_EXPRESSION
     cp "$DEPLOY" "${MUTANT_DIR}/deploy.yml"
     sed -i.bak -E "$2" "${MUTANT_DIR}/deploy.yml"
-    if [ -n "$(unpinned_uses "$MUTANT_DIR")" ]; then ok "mutant caught: $1"; else bad "mutant survived: $1"; fi
+    if [[ -n "$(unpinned_uses "$MUTANT_DIR")" ]]; then ok "mutant caught: $1"; else bad "mutant survived: $1"; fi
 }
 mutant_is_caught "a tag in place of the SHA" 's/(ssh-action)@[0-9a-f]{40} # v[0-9.]+/\1@v1/'
 mutant_is_caught "a short SHA" 's/(login-action@[0-9a-f]{7})[0-9a-f]{33}/\1/'
