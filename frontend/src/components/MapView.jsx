@@ -47,6 +47,9 @@ import {
   findEvIndex, isForwardableRow, isNightKind, isHighWaterRow, nightLabel, EVENT_KIND, HIGH_WATER,
 } from '../utils/mapEvents.js';
 import { olderDayLabels } from '../utils/mapOlderDayLabels.js';
+import {
+  useMapSentenceState, useMapSentenceClears, useMapSentenceTimeout,
+} from '../hooks/useMapSentence.js';
 import { useOlderDayLanding } from '../hooks/useOlderDayLanding.js';
 import { heatSpotKey } from '../utils/heatSpots.js';
 import { listUnavailableReason } from '../utils/mapListReason.js';
@@ -87,7 +90,7 @@ import {
 import {
   EMPTY_DATES, NO_BIG_SEAS,
   NO_HOT_TOPICS, NO_TOPIC_TYPES, NO_TOPIC_CHIPS,
-  TOPIC_ANNOUNCE_MS, NO_ASK_PICKS, NO_PAST_WINDOWS,
+  NO_ASK_PICKS, NO_PAST_WINDOWS,
 } from '../utils/mapViewConstants.js';
 import {
   returnTideButtonFocus, toolbarRoomStyle, keepsSelectionOverAsk,
@@ -246,10 +249,10 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   } = useMapWindowState({ locations, date });
   const [selectedLocationName, setSelectedLocationName] = useState(null);
   const [zoom, setZoom] = useState(9);
-  // What the tab's status region says about the last toggle — see `components/map/MapStatusAndDoors.jsx`.
-  const [topicAnnounce, setTopicAnnounce] = useState('');
-  /** The window row the status region was last cleared for: differs from the active row only in the changing commit. */
-  const clearedForRow = useRef(null);
+  // The map's one status sentence: its state here, early, because earlier hooks read it (`hooks/useMapSentence.js`).
+  const {
+    topicAnnounce, setTopicAnnounce, clearedForRow, pendingTopicAnnounce,
+  } = useMapSentenceState();
   // Publishes the chrome-tl group's height on EVERY day (not only big-seas days) - §1.12.
   // The nonce is the label layers' repaint key: it moves when that published height does.
   const [chromeTlRef, chromeTlNonce] = useChromeTlHeight();
@@ -1751,48 +1754,20 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     mapEvents, bigSeas, mapTodayStr, auroraNight,
   });
   const topicRowId = activeMapEvent?.id ?? null;
-  const pendingTopicAnnounce = useRef(null);
   // The High-water row last on screen (for the expiry transition); the selection's own High-water memory
   // (the held types, the auto Big seas) lives in `useTopicSelection`.
   const lastHwRowRef = useRef(null);
-  // ⚠️ The announcement is ONE-SHOT. A live region speaks what is in it whenever it is re-shown, so text
-  // left in it was re-spoken on every pane re-show, foreign-modal close and retry-line drop. It is
-  // cleared when the window row changes, when the pane is hidden, when the retry line takes the region,
-  // and after a few seconds. The row-change clear is declared BEFORE the auto-clear below, so on a row
-  // change that ends the selection the auto-clear's sentence (set after) is the one that is spoken -
-  // once, and then timed out like any other.
-  /* eslint-disable react-hooks/set-state-in-effect -- one-shot reconciliations, each ending the condition that fired it */
-  useEffect(() => {
-    clearedForRow.current = topicRowId;
-    setTopicAnnounce('');
-  }, [topicRowId]);
-  // A move of the window (the High-water jump, its expiry, or a warning's entry step): the sentence is parked in `pendingTopicAnnounce` and
-  // spoken here, once, AFTER the row-change clear above has run (declaration order).
-  useEffect(() => {
-    const pending = pendingTopicAnnounce.current;
-    if (!pending) return;
-    pendingTopicAnnounce.current = null;
-    setTopicAnnounce(pending);
-  }, [topicRowId]);
-  useEffect(() => { if (!paneVisible) setTopicAnnounce(''); }, [paneVisible]);
-  useEffect(() => { if (ratingRetrying) setTopicAnnounce(''); }, [ratingRetrying]);
+  // When the sentence is dropped, and the parked one spoken. ⚠️ Called here, after the row id and before the topic
+  // selection: on a row change the clear runs first, so what is said afterwards is the one heard.
+  const { announceTopic } = useMapSentenceClears({
+    topicRowId, paneVisible, ratingRetrying, setTopicAnnounce,
+    clearedForRowRef: clearedForRow, pendingTopicAnnounceRef: pendingTopicAnnounce,
+  });
   // ── The selected hot topics (map-topics-back-plan.md T3): a SET, written only through `useTopicSelection`'s
   // actions (the reader's press, the This week door, the daylight High-water row's arrival and leave, and the
   // reconciliation that drops what is not on the window). The row-change clear above is declared BEFORE this, so a
   // sentence the hook appends on a row change is the one that is spoken, once. ──
   const onHighWaterRow = isHighWaterRow(activeMapEvent);
-  // A topic sentence REPLACES the last topic sentence and keeps any parked non-topic prefix ("Window moved ...", "High
-  // water has passed ..."), so a live region never re-reads an ever-growing string.
-  const lastTopicSentence = useRef('');
-  const announceTopic = useCallback((sentence) => {
-    if (!sentence) return;
-    const previous = lastTopicSentence.current;
-    lastTopicSentence.current = sentence;
-    setTopicAnnounce((cur) => {
-      const base = previous && cur.endsWith(previous) ? cur.slice(0, -previous.length).trimEnd() : cur;
-      return base ? `${base} ${sentence}` : sentence;
-    });
-  }, []);
   const topicSel = useTopicSelection({
     chips: topicChips,
     rowId: topicRowId,
@@ -1888,13 +1863,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     // The vanished row IS the trigger (and the pane showing); the list is read at the moment it fires.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hwRowVanished, paneVisible]);
-  /* eslint-enable react-hooks/set-state-in-effect */
   useHighWaterDeadline({ clockTicks, onHighWaterRow, activeMapEvent });
-  useEffect(() => {
-    if (!topicAnnounce) return undefined;
-    const timer = setTimeout(() => setTopicAnnounce(''), TOPIC_ANNOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [topicAnnounce]);
+  useMapSentenceTimeout({ topicAnnounce, setTopicAnnounce });
   // Symbols can only be drawn on a Heat map; a whole-sky or place-less topic marks no place. The marks are the UNION
   // over the selected types, in selection order (a shared place shows its badges in that order).
   const selectedTopicTypes = topicSel.types;
