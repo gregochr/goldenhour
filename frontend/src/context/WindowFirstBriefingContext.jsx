@@ -1,37 +1,21 @@
 import React, { createContext, useContext, useMemo } from 'react';
 import PropTypes from 'prop-types';
-import { useAuth } from '../context/AuthContext.jsx';
 import useBriefingFeeds, { EMPTY_ARRAY } from '../hooks/useBriefingFeeds.js';
 import useHomeReach, { EMPTY_REACH } from '../hooks/useHomeReach.js';
 import useRegionOrigin, { EMPTY_REGIONS } from '../hooks/useRegionOrigin.js';
 import useRatingLens from '../hooks/useRatingLens.js';
 import useReachLens from '../hooks/useReachLens.js';
 import useReachVerdicts from '../hooks/useReachVerdicts.js';
+import useHeatJoin, { EMPTY_GROUND_SETS, EMPTY_POINT_SETS } from '../hooks/useHeatJoin.js';
+import useBaseLight from '../hooks/useBaseLight.js';
+import useReaderAccess from '../hooks/useReaderAccess.js';
 import useServedBriefing from '../hooks/useServedBriefing.js';
+import useServedScores, { EMPTY_SCORES } from '../hooks/useServedScores.js';
 import useUpcomingEvents from '../hooks/useUpcomingEvents.js';
 import useWindowCards from '../hooks/useWindowCards.js';
-import { useTodaysLightState } from '../hooks/useTodaysLight.js';
-import {
-  buildHeatPointSets, buildHeatSpots, buildHeatWindowStates, buildUnratedPointSets,
-} from '../utils/heatSpots.js';
-import { stoodPointSetsOf } from '../utils/mapStandDown.js';
 import { AWAY_TIER_ID } from '../utils/planOrigin.js';
 import { ukDateStr, ukDateStrOffset } from '../utils/mapDates.js';
-import { buildGroundSets } from '../utils/pickScope.js';
-import { stripScoreRows } from '../utils/liteBriefing.js';
 import { SubRegionStatusProvider } from './SubRegionStatusContext.jsx';
-
-/** Shared empty map, so the context default and the pre-fetch state are identity-stable. */
-const EMPTY_SCORES = new Map();
-
-/**
- * The heat point sets' empty value, which is a MAP — the shape `buildHeatPointSets` returns and the
- * shape `WindowFirstHeatStrip`'s PropTypes require. It was `EMPTY_ARRAY`, which every consumer
- * survived only because they reach for it as `pointSets?.get?.(key)`; a consumer that iterated it,
- * or a PropTypes check on a provider-less render, would have found an array under a Map's name.
- */
-const EMPTY_POINT_SETS = new Map();
-const EMPTY_GROUND_SETS = new Map();
 
 /** A stable do-nothing setter, for a provider rendered without the reader's settings (tests). */
 const NOOP = () => {};
@@ -149,12 +133,10 @@ export function WindowFirstBriefingProvider({
   homeLight, homeLightPending = false,
   setComingUpLastSeenAt = NOOP, locations = EMPTY_ARRAY, onOpenSubRegions = null,
 }) {
-  const { role, username } = useAuth();
-  const briefingCacheKey = `briefing:${role || 'anon'}`;
-  // Drive times from home are Pro (docs/engineering/pro-features-gate-plan.md §9). Declared up here
-  // because the reach fetch below needs it. `isPro` is declared here once, for every lock below.
-  const isPro = role === 'PRO_USER' || role === 'ADMIN';
-  const driveLocked = !isPro;
+  // Which reader this is, as booleans; the role goes no further.
+  const {
+    username, briefingCacheKey, isPro, driveLocked, tideLocked, scoresLocked, picksLocked,
+  } = useReaderAccess();
 
   // In this order: the order of these hooks is the order of the page's requests
   // (`WindowFirstBriefingRequestOrder.test.jsx`).
@@ -177,30 +159,6 @@ export function WindowFirstBriefingProvider({
   // on record — `undefined` must render as no badge and no bootstrap write rather than a false
   // "never seen": a dropped settings request must not fire the once-only bootstrap PUT a second
   // time.
-  /**
-   * Batch-scored ratings, keyed `regionName|date|targetType|locationName`.
-   *
-   * <p><b>Not for this arm's own rendering — for the map it hands off to.</b> P4c wires
-   * `onShowOnMap` into the v2 arm for the first time, and everything downstream of that handoff
-   * reads these scores: `MapView` decides which pins are even *visible* from the rating (`resolveStandDown`
-   * treats a location with no rating and a triage row as stood down, and `forecast_evaluation` is
-   * in practice a triage table — three quarters of its rows carry a null rating). Without them a
-   * user clicking a tile that says "Worth it" gets an overlay with no prose over a map with almost
-   * no pins.
-   *
-   * <p>So this is the one thing the "we only fetch the briefing and the travel days" rule gives up,
-   * and it gives it up because this same change created the need. The key format is load-bearing:
-   * `buildBriefingScoreIndex` splits on the last three `|` fields.
-   *
-   * <p><b>The raw rows are kept as well, and the two shapes are not redundant.</b> The map above is
-   * keyed by location NAME and drops every row whose region or name is missing — fine for the map
-   * handoff, which looks a marker up by the name it is drawing. The heat join cannot use it: a name
-   * is a display string an admin can edit, so the join is `locationId`-first with the name only as
-   * a fallback (`heatSpots.js`), and the id is exactly what this key format discards. Keeping the
-   * response rather than adding a second id-keyed index means one contract, one fetch, and no
-   * chance of the two indexes disagreeing about which rows the response contained.
-   */
-
 
   // UK calendar, not the browser's — every date on the wire is keyed to the backend's
   // `ForecastHorizon.today`. `ukDateStrOffset` steps the UK date STRING; the local copy this
@@ -211,9 +169,8 @@ export function WindowFirstBriefingProvider({
 
   // The lens lives here rather than in the shell because the cards are built here: the gate has to
   // run inside the same memo that derives them, or the shell would filter a list the provider had
-  // already counted. `role` is already in this component for the SWR cache key, so gating costs no
-  // new dependency — and P7's rule that no `role` reaches the card subtree is untouched, because
-  // what the cards receive is a threshold, not a role.
+  // already counted. The role is not handed to it, so P7's rule that no `role` reaches the card
+  // subtree is untouched: what the cards receive is a threshold.
   // The origin supplies the DEFAULT tier rather than selecting one — see `useReachLens` for the two
   // review findings that rules out (a localStorage write that outlives the in-memory origin, and a
   // far mark measuring against a number the bar's own reset button contradicts).
@@ -225,21 +182,6 @@ export function WindowFirstBriefingProvider({
   // list the provider had already counted. It takes no role — the floor is not a PRO control (see
   // the hook), so nothing new crosses plan §5c's line.
   const ratingLens = useRatingLens();
-
-  // A boolean, never the role. Plan §5c: `role` enters this arm at the provider and stops there, and
-  // what anything below receives is a decision already made — a threshold for the lens, a boolean
-  // for a gate. `isLiteUser` lived here too until the
-  // Coming up redesign's P6 deleted its only reader (the Plan doors' `HotTopicStrip` panel,
-  // `docs/engineering/coming-up-plan.md` D7) — removed rather than left as a readerless field,
-  // the same orphan-hunting discipline that phase applied to `auroraTonight`/`HotTopic.tideRun`.
-  // The Map's tide curve and per-location tide match are Pro (docs/engineering/tide-pro-gate-plan.md §3).
-  // Same derivation as the drive filter: the role stops here, a boolean goes down.
-  const tideLocked = !isPro;
-  // Red Sky / Golden Hour scores and the per-location written why are Pro (docs/engineering/
-  // pro-features-gate-plan.md §3, §5). Same shape as the tide lock: a boolean goes down, the role stops here.
-  const scoresLocked = !isPro;
-  // Best bets (`window.pick`) are Pro (plan §3, §7). Same shape: a boolean goes down, the role stops here.
-  const picksLocked = !isPro;
 
   const { briefing, allowedIdSet, allowedLocationIds } = useServedBriefing(rawBriefing, scoresLocked);
   const { upcomingEvents, travelDayDates } = useUpcomingEvents(briefing, travelRanges);
@@ -261,133 +203,27 @@ export function WindowFirstBriefingProvider({
     userId: username ?? null,
   });
 
-  /**
-   * The base's light: the away origin's (asked for here, only while away), else home's (asked for once by {@code App}
-   * and handed in). Chosen HERE, once, so cards, map and masthead share one answer and home's time never prints under
-   * an away origin whose light is loading or has failed (ux-findings-plan.md F1).
-   */
-  const away = useTodaysLightState(0, origin?.id ?? null, { enabled: Boolean(origin) });
-  const baseValue = origin ? away.light : homeLight;
-  const basePending = origin ? away.pending : homeLightPending;
-  const baseLight = useMemo(() => ({ light: baseValue, pending: basePending }), [baseValue, basePending]);
-  const awayLight = away.light;
+  const { baseLight, awayLight } = useBaseLight(origin, homeLight, homeLightPending);
 
   const { windowCards, heatStripCards, paneItems } = useWindowCards({
-    briefing,
-    upcomingEvents,
-    travelDayDates,
-    todayStr,
-    tomorrowStr,
-    reach: {
-      map: effectiveReachById,
-      measured: reachMeasured,
-      tier: reachLens.tier,
-      defaultTier: reachLens.defaultTier,
-    },
+    briefing, upcomingEvents, travelDayDates, todayStr, tomorrowStr,
+    reach: { map: effectiveReachById, measured: reachMeasured, tier: reachLens.tier, defaultTier: reachLens.defaultTier },
     frame: { origin, allowedIds: allowedIdSet, locations, baseLight },
     minRating: ratingLens.minRating,
     reachVerdicts,
     picksLocked,
   });
 
-  // The score rows every published form derives from: rating, displayVerdict, triage and the light
-  // times are kept, the three Pro fields are not. Identity kept when unlocked.
-  const scoreRows = useMemo(
-    () => (scoresLocked ? stripScoreRows(rawScoreRows) : rawScoreRows),
-    [rawScoreRows, scoresLocked],
-  );
-
-  // The name-keyed map (App's `briefingScores`, the heat-strip peek),
-  // built from the SERVED rows so the lift to App/MapView/MapCallout can never carry a stripped field.
-  const evaluationScores = useMemo(() => {
-    if (scoreRows.length === 0) return EMPTY_SCORES;
-    const next = new Map();
-    for (const v of scoreRows) {
-      if (!v.regionName || !v.locationName) continue;
-      next.set(`${v.regionName}|${v.date}|${v.targetType}|${v.locationName}`, {
-        locationName: v.locationName,
-        rating: v.rating,
-        fierySkyPotential: v.fierySkyPotential,
-        goldenHourPotential: v.goldenHourPotential,
-        summary: v.summary,
-        triageReason: v.triageReason,
-        triageMessage: v.triageMessage,
-      });
-    }
-    return next;
-  }, [scoreRows]);
-
-  /**
-   * The heat field's catalogue: one spot per joinable location, carrying one score per rendered
-   * window. Derived HERE for the same reason the cards are — the strip, the row maps and the Map
-   * tab are three views of one join, and three copies of it are three chances to disagree about
-   * which locations exist.
-   *
-   * <p>Memoised on its real inputs (plan §5.4). The provider re-renders on every health SSE tick,
-   * every poll and every focus event, and this walks the whole roster against the whole score
-   * response; the prototype's unmemoised equivalent cost seconds per repaint.
-   */
-  const heatSpotList = useMemo(
-    () => buildHeatSpots(locations, scoreRows, upcomingEvents, allowedIdSet),
-    [locations, scoreRows, upcomingEvents, allowedIdSet],
-  );
-
-  /**
-   * The kernel-ready points, keyed {@code date:targetType} — the same windows, each with its
-   * unscored locations withdrawn. Separate from the catalogue because they are different shapes
-   * for different consumers (P3's labels and P4's dark-sky filter want every spot; only the
-   * kernel wants points), not because they change on different beats — they recompute together.
-   */
-  const heatPointSets = useMemo(
-    () => buildHeatPointSets(heatSpotList, upcomingEvents),
-    [heatSpotList, upcomingEvents],
-  );
-
-  /**
-   * The unrated places per window, keyed like {@link heatPointSets} — what the Plan thumbnails and
-   * the open row's field hatch as "not rated yet" (thin-sample plan F2).
-   *
-   * <p>⚠️ Empty until {@code scoresLoaded}: while {@code /evaluate/scores} is in flight (and for good
-   * if it fails) {@code scoreRows} is empty, so every sky place would read as unrated and the hatch
-   * would cover the whole map under a briefing that already rates the window. The same success-only
-   * flag the strip's unscored mark uses.
-   */
-  const heatUnratedSets = useMemo(
-    () => (scoresLoaded ? buildUnratedPointSets(heatSpotList, upcomingEvents) : EMPTY_POINT_SETS),
-    [scoresLoaded, heatSpotList, upcomingEvents],
-  );
-
-  /**
-   * The weather-stood places per window, keyed like {@link heatPointSets} — what the Plan
-   * thumbnails and the open row's field hatch as "stood down" (big-seas plan F4), so the Plan and
-   * the Map agree on stood ground. Solar windows with evidence only, {@code TIDE_MISALIGNED}
-   * excluded ({@code stoodPointSetsOf}); a window with nothing stood has no entry.
-   *
-   * <p>⚠️ Empty until {@code scoresLoaded}, for the same reason as {@link heatUnratedSets}.
-   */
-  const heatStoodSets = useMemo(
-    () => (scoresLoaded
-      ? stoodPointSetsOf(buildHeatWindowStates(heatSpotList, upcomingEvents))
-      : EMPTY_POINT_SETS),
-    [scoresLoaded, heatSpotList, upcomingEvents],
-  );
-
-  /**
-   * The Plan thumbnails' two grounds per window — the places outside the reader's sub-regions and every other
-   * place — for a body the server SHAPED by their picks (S5b-1); an empty Map for everyone else, so a Pro, Admin
-   * or flag-off thumbnail is handed nothing new. Built from the same place states the Map reads.
-   */
-  const heatGroundSets = useMemo(
-    () => (allowedIdSet ? buildGroundSets(heatSpotList, upcomingEvents, scoresLoaded) : EMPTY_GROUND_SETS),
-    [allowedIdSet, heatSpotList, upcomingEvents, scoresLoaded],
-  );
+  const { scoreRows, evaluationScores } = useServedScores(rawScoreRows, scoresLocked);
+  const {
+    heatSpots, heatPointSets, heatUnratedSets, heatStoodSets, heatGroundSets,
+  } = useHeatJoin(locations, scoreRows, upcomingEvents, allowedIdSet, scoresLoaded);
 
   const value = useMemo(
     () => ({
       briefing, loading, heatStripCards, windowCards, paneItems, upcomingEvents,
       travelDayDates, evaluationScores, scoresLoaded, scoreRows,
-      heatSpots: heatSpotList,
-      heatPointSets, heatUnratedSets, heatStoodSets, heatGroundSets,
+      heatSpots, heatPointSets, heatUnratedSets, heatStoodSets, heatGroundSets,
       reachById, todayStr, tomorrowStr, reachLens, reachVerdicts,
       ratingLens, homePlace, isPro, tideLocked, scoresLocked, picksLocked, driveLocked,
       // The origin and its two inputs. `effectiveReachById` is published beside `reachById` rather
@@ -399,7 +235,7 @@ export function WindowFirstBriefingProvider({
     }),
     [briefing, loading, heatStripCards, windowCards, paneItems, upcomingEvents,
       travelDayDates, evaluationScores, scoresLoaded, scoreRows,
-      heatSpotList, heatPointSets, heatUnratedSets, heatStoodSets, heatGroundSets,
+      heatSpots, heatPointSets, heatUnratedSets, heatStoodSets, heatGroundSets,
       reachById, todayStr, tomorrowStr, reachLens, reachVerdicts,
       ratingLens, homePlace, isPro, tideLocked, scoresLocked, picksLocked, driveLocked,
       origin, setOrigin, regions, effectiveReachById, reachMeasured,
