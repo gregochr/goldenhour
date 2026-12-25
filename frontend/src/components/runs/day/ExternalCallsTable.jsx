@@ -30,6 +30,63 @@ function Note({ children, testId, tone = 'text-ink-2' }) {
 
 Note.propTypes = { children: PropTypes.node.isRequired, testId: PropTypes.string.isRequired, tone: PropTypes.string };
 
+/** The six-column table, one row per service and call kind, which stacks each row as a card when narrow. */
+function CallsTable({ services }) {
+  return (
+    <table className="w-full table-fixed border-collapse text-left text-row @max-[440px]:block" data-testid="runs-calls-table">
+      <thead className="sr-only">
+        <tr>
+          <th scope="col">Service</th>
+          <th scope="col">What it&apos;s for</th>
+          <th scope="col">Calls</th>
+          <th scope="col">Time</th>
+          <th scope="col">Cost</th>
+          <th scope="col">Status</th>
+        </tr>
+      </thead>
+      <tbody className="@max-[440px]:block">
+        {services.map((service) => {
+          const status = CALL_STATUS[service.status] ?? CALL_STATUS.OK;
+          const errorTone = service.status === 'FAILED' ? 'text-danger' : 'text-caution';
+          return (
+            <tr
+              key={`${service.service}-${service.purpose}-${service.batches != null}`}
+              className="border-t border-line align-top first:border-t-0 @max-[440px]:flex @max-[440px]:flex-wrap @max-[440px]:items-baseline @max-[440px]:gap-x-3 @max-[440px]:px-3 @max-[440px]:py-2"
+              data-testid={`runs-calls-row-${service.service}`}
+            >
+              <td className="w-[22%] px-3 py-2 font-medium text-ink @max-[440px]:w-auto @max-[440px]:flex-1 @max-[440px]:p-0">{service.label}</td>
+              <td className="px-3 py-2 text-ink-2 @max-[440px]:order-3 @max-[440px]:mt-0.5 @max-[440px]:w-full @max-[440px]:p-0">
+                {service.purpose}
+                {service.errorSummary && (
+                  <span className={`mt-0.5 block break-words ${errorTone}`} data-testid="runs-calls-error-summary">
+                    {service.errorSummary}
+                  </span>
+                )}
+              </td>
+              <td className="w-[18%] px-3 py-2 tabular-nums text-ink-2 @max-[440px]:order-4 @max-[440px]:mt-1 @max-[440px]:w-auto @max-[440px]:p-0">{callsText(service)}</td>
+              <td className="hidden w-[11%] px-3 py-2 tabular-nums text-ink-2 @min-[640px]:table-cell @max-[440px]:order-4 @max-[440px]:mt-1 @max-[440px]:block @max-[440px]:w-auto @max-[440px]:p-0">
+                {formatMs(service.durationMs)}
+              </td>
+              <td className="w-[11%] px-3 py-2 tabular-nums text-ink-2 @max-[440px]:order-4 @max-[440px]:mt-1 @max-[440px]:w-auto @max-[440px]:p-0">{costText(service)}</td>
+              <td className="w-[11%] px-3 py-2 @max-[440px]:order-2 @max-[440px]:w-auto @max-[440px]:p-0">
+                <StatusDot tone={status.tone} tintText>{status.label}</StatusDot>
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
+CallsTable.propTypes = { services: PropTypes.arrayOf(PropTypes.object).isRequired };
+
+/** The box's heading: the service count once there is one to show, never for a run that logs no calls. */
+function callsHeading(logged, count) {
+  if (!logged || count === 0) return 'External calls';
+  return `External calls · ${count} ${count === 1 ? 'service' : 'services'}`;
+}
+
 /**
  * An expanded Day row's external-calls table (runs-deep-dive-plan.md DD-6): "EXTERNAL CALLS · 3 SERVICES" over
  * Service, What it's for, Calls, Time, Cost and Status, one row per service and call kind, an error line under the
@@ -68,55 +125,10 @@ export default function ExternalCallsTable({ runId, logged }) {
   } else if ((calls.data?.services ?? []).length === 0) {
     body = <Note testId="runs-calls-empty">No external calls were logged for this run.</Note>;
   } else {
-    body = (
-      <table className="w-full table-fixed border-collapse text-left text-row @max-[440px]:block" data-testid="runs-calls-table">
-        <thead className="sr-only">
-          <tr>
-            <th scope="col">Service</th>
-            <th scope="col">What it&apos;s for</th>
-            <th scope="col">Calls</th>
-            <th scope="col">Time</th>
-            <th scope="col">Cost</th>
-            <th scope="col">Status</th>
-          </tr>
-        </thead>
-        <tbody className="@max-[440px]:block">
-          {calls.data.services.map((service) => {
-            const status = CALL_STATUS[service.status] ?? CALL_STATUS.OK;
-            const errorTone = service.status === 'FAILED' ? 'text-danger' : 'text-caution';
-            return (
-              <tr
-                key={`${service.service}-${service.purpose}-${service.batches != null}`}
-                className="border-t border-line align-top first:border-t-0 @max-[440px]:flex @max-[440px]:flex-wrap @max-[440px]:items-baseline @max-[440px]:gap-x-3 @max-[440px]:px-3 @max-[440px]:py-2"
-                data-testid={`runs-calls-row-${service.service}`}
-              >
-                <td className="w-[22%] px-3 py-2 font-medium text-ink @max-[440px]:w-auto @max-[440px]:flex-1 @max-[440px]:p-0">{service.label}</td>
-                <td className="px-3 py-2 text-ink-2 @max-[440px]:order-3 @max-[440px]:mt-0.5 @max-[440px]:w-full @max-[440px]:p-0">
-                  {service.purpose}
-                  {service.errorSummary && (
-                    <span className={`mt-0.5 block break-words ${errorTone}`} data-testid="runs-calls-error-summary">
-                      {service.errorSummary}
-                    </span>
-                  )}
-                </td>
-                <td className="w-[18%] px-3 py-2 tabular-nums text-ink-2 @max-[440px]:order-4 @max-[440px]:mt-1 @max-[440px]:w-auto @max-[440px]:p-0">{callsText(service)}</td>
-                <td className="hidden w-[11%] px-3 py-2 tabular-nums text-ink-2 @min-[640px]:table-cell @max-[440px]:order-4 @max-[440px]:mt-1 @max-[440px]:block @max-[440px]:w-auto @max-[440px]:p-0">
-                  {formatMs(service.durationMs)}
-                </td>
-                <td className="w-[11%] px-3 py-2 tabular-nums text-ink-2 @max-[440px]:order-4 @max-[440px]:mt-1 @max-[440px]:w-auto @max-[440px]:p-0">{costText(service)}</td>
-                <td className="w-[11%] px-3 py-2 @max-[440px]:order-2 @max-[440px]:w-auto @max-[440px]:p-0">
-                  <StatusDot tone={status.tone} tintText>{status.label}</StatusDot>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    );
+    body = <CallsTable services={calls.data.services} />;
   }
 
-  const count = calls.data?.services?.length ?? 0;
-  const heading = logged && count > 0 ? `External calls · ${count} ${count === 1 ? 'service' : 'services'}` : 'External calls';
+  const heading = callsHeading(logged, calls.data?.services?.length ?? 0);
   return (
     <div className="@container mt-2 overflow-hidden rounded-lg border border-line bg-bg/40" data-testid="runs-calls">
       <p className="border-b border-line px-3 py-1.5 text-kicker text-ink-2 font-semibold">

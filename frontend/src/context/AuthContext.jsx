@@ -47,13 +47,39 @@ async function revokeUnwantedSession(refreshToken, accessToken) {
   }
 }
 
+/** The storage keys of a session, in the order a sign-out removes them. */
+const SESSION_KEYS = [
+  TOKEN_KEY, REFRESH_KEY, ROLE_KEY, MUST_CHANGE_KEY, USERNAME_KEY, REFRESH_EXPIRES_KEY, MARKETING_OPT_IN_KEY,
+];
+
 /**
- * Provides authentication state and actions to the component tree.
+ * Writes a freshly issued session to storage.
  *
- * @param {object} props
- * @param {React.ReactNode} props.children
+ * @param {object} data - an auth response.
+ * @param {boolean} mustChange - the first-login flag to store with it.
  */
-export function AuthProvider({ children }) {
+function storeSession(data, mustChange) {
+  localStorage.setItem(TOKEN_KEY, data.accessToken);
+  localStorage.setItem(REFRESH_KEY, data.refreshToken);
+  localStorage.setItem(ROLE_KEY, data.role);
+  localStorage.setItem(MUST_CHANGE_KEY, mustChange ? 'true' : 'false');
+  if (data.username) localStorage.setItem(USERNAME_KEY, data.username);
+  if (data.refreshExpiresAt) localStorage.setItem(REFRESH_EXPIRES_KEY, data.refreshExpiresAt);
+  if (data.marketingEmailOptIn != null) localStorage.setItem(MARKETING_OPT_IN_KEY, String(data.marketingEmailOptIn));
+}
+
+/** Drops everything cached for the current account, the role-gated popup detail included. */
+function clearAccountCaches() {
+  clearSwrCache();
+  clearForecastDetailCache();
+}
+
+/**
+ * Holds the session in React state, seeded from storage.
+ *
+ * @returns {object} the state, its setters, {@code applySession} and {@code dropSession}.
+ */
+function useSessionState() {
   const [token, setToken] = useState(() => readStorage(TOKEN_KEY));
   const [refreshToken, setRefreshToken] = useState(() => readStorage(REFRESH_KEY));
   const [role, setRole] = useState(() => readStorage(ROLE_KEY));
@@ -79,47 +105,20 @@ export function AuthProvider({ children }) {
   // on this browser must never inherit it (login-registration plan §2 #2, §5 #3).
   const [postcodePromptSuppressed, setPostcodePromptSuppressed] = useState(false);
 
-  // Counts the sessions ended here, by sign-out or expiry. An answer to a request made before the
-  // count moved belongs to an ended session, so it is never stored.
-  const endedSessions = useRef(0);
-
-  // login, signInWithTokens and completeRegistration need no such check: each follows a fresh credential
-  // or a one-time link, and none of those pages offers sign-out while its request is pending.
-  const login = useCallback(async (username, password, turnstileToken) => {
-    const data = await apiLogin(username, password, turnstileToken);
-    localStorage.setItem(TOKEN_KEY, data.accessToken);
-    localStorage.setItem(REFRESH_KEY, data.refreshToken);
-    localStorage.setItem(ROLE_KEY, data.role);
-    localStorage.setItem(MUST_CHANGE_KEY, String(data.passwordChangeRequired ?? false));
-    if (data.username) localStorage.setItem(USERNAME_KEY, data.username);
-    if (data.refreshExpiresAt) localStorage.setItem(REFRESH_EXPIRES_KEY, data.refreshExpiresAt);
-    if (data.marketingEmailOptIn != null) localStorage.setItem(MARKETING_OPT_IN_KEY, String(data.marketingEmailOptIn));
+  /** Takes on a freshly issued session, which also ends any expired-session state. */
+  const applySession = useCallback((data, mustChange) => {
     setToken(data.accessToken);
     setRefreshToken(data.refreshToken);
     setRole(data.role);
     if (data.username) setUsername(data.username);
-    setMustChangePassword(data.passwordChangeRequired ?? false);
+    setMustChangePassword(mustChange);
     if (data.refreshExpiresAt) setRefreshExpiresAt(data.refreshExpiresAt);
     if (data.marketingEmailOptIn != null) setMarketingEmailOptIn(data.marketingEmailOptIn);
     setSessionExpired(false);
   }, []);
 
-  const logout = useCallback(async () => {
-    endedSessions.current += 1;
-    // Capture the refresh token, then clear storage and in-memory tokens BEFORE the API call. The server
-    // bumps the credential version on logout, so a 401 in the window would otherwise make the axios
-    // interceptor post /refresh with the just-revoked token, which reads as theft and revokes every
-    // device's family.
-    const storedRefresh = readStorage(REFRESH_KEY);
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(REFRESH_KEY);
-    localStorage.removeItem(ROLE_KEY);
-    localStorage.removeItem(MUST_CHANGE_KEY);
-    localStorage.removeItem(USERNAME_KEY);
-    localStorage.removeItem(REFRESH_EXPIRES_KEY);
-    localStorage.removeItem(MARKETING_OPT_IN_KEY);
-    clearSwrCache(); // drop any instant-paint cache so the next account never sees this one's data
-    clearForecastDetailCache(); // and the lazily-fetched popup detail, which is role-gated
+  /** Forgets the session held in memory, on sign-out and on expiry. */
+  const dropSession = useCallback(() => {
     setToken(null);
     setRefreshToken(null);
     setRole(null);
@@ -129,6 +128,67 @@ export function AuthProvider({ children }) {
     setMarketingEmailOptIn(true);
     setRegistrationPending(false);
     setPostcodePromptSuppressed(false);
+  }, []);
+
+  const sessionDaysRemaining = useMemo(() => {
+    if (!refreshExpiresAt) return null;
+    // Coarse days-until-expiry snapshot, recomputed whenever the expiry changes
+    // (login/refresh). Reading the current time here is intentional.
+    // eslint-disable-next-line react-hooks/purity
+    const diff = new Date(refreshExpiresAt) - Date.now();
+    if (diff <= 0) return 0;
+    return Math.round(diff / (1000 * 60 * 60 * 24));
+  }, [refreshExpiresAt]);
+
+  return {
+    token, setToken,
+    refreshToken, setRefreshToken,
+    role,
+    username,
+    mustChangePassword, setMustChangePassword,
+    setRefreshExpiresAt,
+    sessionDaysRemaining,
+    marketingEmailOptIn,
+    sessionExpired, setSessionExpired,
+    registrationPending, setRegistrationPending,
+    postcodePromptSuppressed, setPostcodePromptSuppressed,
+    applySession,
+    dropSession,
+  };
+}
+
+/**
+ * The actions that sign in, sign out and renew, each with a stable identity.
+ *
+ * @param {object} session - what {@link useSessionState} returns.
+ * @param {{current: number}} endedSessionsRef - counts the sessions ended here.
+ * @returns {object} the context's callbacks.
+ */
+function useAuthActions(session, endedSessionsRef) {
+  const {
+    applySession, dropSession, setToken, setRefreshToken, setRefreshExpiresAt, setMustChangePassword,
+    setRegistrationPending, setPostcodePromptSuppressed,
+  } = session;
+
+  // login, signInWithTokens and completeRegistration need no such check: each follows a fresh credential
+  // or a one-time link, and none of those pages offers sign-out while its request is pending.
+  const login = useCallback(async (username, password, turnstileToken) => {
+    const data = await apiLogin(username, password, turnstileToken);
+    const mustChange = data.passwordChangeRequired ?? false;
+    storeSession(data, mustChange);
+    applySession(data, mustChange);
+  }, [applySession]);
+
+  const logout = useCallback(async () => {
+    endedSessionsRef.current += 1;
+    // Capture the refresh token, then clear storage and in-memory tokens BEFORE the API call. The server
+    // bumps the credential version on logout, so a 401 in the window would otherwise make the axios
+    // interceptor post /refresh with the just-revoked token, which reads as theft and revokes every
+    // device's family.
+    const storedRefresh = readStorage(REFRESH_KEY);
+    SESSION_KEYS.forEach((key) => localStorage.removeItem(key));
+    clearAccountCaches(); // so the next account never sees this one's data
+    dropSession();
     try {
       if (storedRefresh) {
         await apiLogout(storedRefresh);
@@ -136,7 +196,7 @@ export function AuthProvider({ children }) {
     } catch {
       // Ignore errors on logout: the session is already cleared locally
     }
-  }, []);
+  }, [dropSession, endedSessionsRef]);
 
   /**
    * Stores a freshly issued session (the auth response of set-password and reset-password) and
@@ -147,31 +207,15 @@ export function AuthProvider({ children }) {
     // A reset link can be opened on a browser signed in as someone else; the next account must not
     // see the previous one's instant-paint data. The same account (a password change) keeps its cache.
     const previousUsername = readStorage(USERNAME_KEY);
-    if (previousUsername && previousUsername !== data.username) {
-      clearSwrCache();
-      clearForecastDetailCache();
-    }
-    localStorage.setItem(TOKEN_KEY, data.accessToken);
-    localStorage.setItem(REFRESH_KEY, data.refreshToken);
-    localStorage.setItem(ROLE_KEY, data.role);
-    localStorage.setItem(MUST_CHANGE_KEY, 'false');
-    if (data.username) localStorage.setItem(USERNAME_KEY, data.username);
-    if (data.refreshExpiresAt) localStorage.setItem(REFRESH_EXPIRES_KEY, data.refreshExpiresAt);
-    if (data.marketingEmailOptIn != null) localStorage.setItem(MARKETING_OPT_IN_KEY, String(data.marketingEmailOptIn));
-    setToken(data.accessToken);
-    setRefreshToken(data.refreshToken);
-    setRole(data.role);
-    if (data.username) setUsername(data.username);
-    setMustChangePassword(false);
-    if (data.refreshExpiresAt) setRefreshExpiresAt(data.refreshExpiresAt);
-    if (data.marketingEmailOptIn != null) setMarketingEmailOptIn(data.marketingEmailOptIn);
-    setSessionExpired(false);
-  }, []);
+    if (previousUsername && previousUsername !== data.username) clearAccountCaches();
+    storeSession(data, false);
+    applySession(data, false);
+  }, [applySession]);
 
   const changePassword = useCallback(async (currentPassword, newPassword, turnstileToken) => {
-    const endedBefore = endedSessions.current;
+    const endedBefore = endedSessionsRef.current;
     const data = await apiChangePassword(currentPassword, newPassword, turnstileToken);
-    if (endedSessions.current !== endedBefore) {
+    if (endedSessionsRef.current !== endedBefore) {
       void revokeUnwantedSession(data?.refreshToken, data?.accessToken);
       return;
     }
@@ -180,31 +224,46 @@ export function AuthProvider({ children }) {
     // From R3c the server revokes every refresh token on a change and answers with a fresh session
     // for this device; until then the answer is `{message}` and nothing is stored.
     if (data?.accessToken) signInWithTokens(data);
-  }, [signInWithTokens]);
+  }, [signInWithTokens, setMustChangePassword, endedSessionsRef]);
 
   const completeRegistration = useCallback((data) => {
     signInWithTokens(data);
     setRegistrationPending(true);
-  }, [signInWithTokens]);
+  }, [signInWithTokens, setRegistrationPending]);
 
   const finishRegistration = useCallback(() => {
     setRegistrationPending(false);
-  }, []);
+  }, [setRegistrationPending]);
 
   const suppressPostcodePrompt = useCallback(() => {
     setPostcodePromptSuppressed(true);
-  }, []);
+  }, [setPostcodePromptSuppressed]);
 
   const refreshSession = useCallback(async () => {
     const stored = readStorage(REFRESH_KEY);
     if (!stored) return;
-    const endedBefore = endedSessions.current;
-    const data = await renewSession(stored, { abandoned: () => endedSessions.current !== endedBefore });
+    const endedBefore = endedSessionsRef.current;
+    const data = await renewSession(stored, { abandoned: () => endedSessionsRef.current !== endedBefore });
     if (!data) return;
     if (data.refreshExpiresAt) setRefreshExpiresAt(data.refreshExpiresAt);
     setToken(data.accessToken);
     if (data.refreshToken) setRefreshToken(data.refreshToken);
-  }, []);
+  }, [setToken, setRefreshToken, setRefreshExpiresAt, endedSessionsRef]);
+
+  return {
+    login, logout, changePassword, signInWithTokens, completeRegistration, finishRegistration,
+    suppressPostcodePrompt, refreshSession,
+  };
+}
+
+/**
+ * Listens for what the axios interceptor raises on {@code window}.
+ *
+ * @param {object} session - what {@link useSessionState} returns.
+ * @param {{current: number}} endedSessionsRef - counts the sessions ended here.
+ */
+function useSessionEvents(session, endedSessionsRef) {
+  const { setToken, setRefreshToken, setMustChangePassword, setSessionExpired, dropSession } = session;
 
   // Keep in-memory auth state in sync when the axios interceptor silently refreshes
   // the access token (it writes localStorage only). Without this, long-lived consumers
@@ -217,7 +276,7 @@ export function AuthProvider({ children }) {
     };
     window.addEventListener('goldenhour:token-refreshed', handleRefreshed);
     return () => window.removeEventListener('goldenhour:token-refreshed', handleRefreshed);
-  }, []);
+  }, [setToken, setRefreshToken]);
 
   // The server enforces the first-login password change (403 PASSWORD_CHANGE_REQUIRED on every other
   // call). If this client's flag is stale (the account was flagged after sign-in, say by an admin's
@@ -234,39 +293,42 @@ export function AuthProvider({ children }) {
     };
     window.addEventListener('goldenhour:password-change-required', handlePasswordChangeRequired);
     return () => window.removeEventListener('goldenhour:password-change-required', handlePasswordChangeRequired);
-  }, []);
+  }, [setMustChangePassword]);
 
   // Listen for session-expired events from the axios interceptor
   useEffect(() => {
     const handleExpired = () => {
-      endedSessions.current += 1;
-      clearSwrCache(); // session-expiry is the most common session-end path — clear cache here too, not just on logout
-      clearForecastDetailCache(); // same for the role-gated popup detail cache
-      setToken(null);
-      setRefreshToken(null);
-      setRole(null);
-      setUsername(null);
-      setMustChangePassword(false);
-      setRefreshExpiresAt(null);
-      setMarketingEmailOptIn(true);
-      setRegistrationPending(false);
-      setPostcodePromptSuppressed(false);
+      endedSessionsRef.current += 1;
+      clearAccountCaches(); // session-expiry is the most common session-end path, so not just on logout
+      dropSession();
       setSessionExpired(true);
     };
     window.addEventListener('goldenhour:session-expired', handleExpired);
     return () => window.removeEventListener('goldenhour:session-expired', handleExpired);
-  }, []);
+  }, [dropSession, setSessionExpired, endedSessionsRef]);
+}
 
-  const sessionDaysRemaining = useMemo(() => {
-    if (!refreshExpiresAt) return null;
-    // Coarse days-until-expiry snapshot, recomputed whenever the expiry changes
-    // (login/refresh). Reading the current time here is intentional.
-    // eslint-disable-next-line react-hooks/purity
-    const diff = new Date(refreshExpiresAt) - Date.now();
-    if (diff <= 0) return 0;
-    return Math.round(diff / (1000 * 60 * 60 * 24));
-  }, [refreshExpiresAt]);
+/**
+ * Provides authentication state and actions to the component tree.
+ *
+ * @param {object} props
+ * @param {React.ReactNode} props.children
+ */
+export function AuthProvider({ children }) {
+  const session = useSessionState();
+  // Counts the sessions ended here, by sign-out or expiry. An answer to a request made before the
+  // count moved belongs to an ended session, so it is never stored.
+  const endedSessionsRef = useRef(0);
+  const {
+    login, logout, changePassword, signInWithTokens, completeRegistration, finishRegistration,
+    suppressPostcodePrompt, refreshSession,
+  } = useAuthActions(session, endedSessionsRef);
+  useSessionEvents(session, endedSessionsRef);
 
+  const {
+    token, refreshToken, role, username, mustChangePassword, sessionDaysRemaining, marketingEmailOptIn,
+    sessionExpired, registrationPending, postcodePromptSuppressed,
+  } = session;
   const value = useMemo(() => ({
     token,
     refreshToken,

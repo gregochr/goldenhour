@@ -245,11 +245,6 @@
       513
     ]
   },
-  "com/gregochr/goldenhour/service/batch/BatchResultProcessor.java": {
-    "FileLength": [
-      586
-    ]
-  },
   "com/gregochr/goldenhour/service/batch/ScheduledBatchEvaluationService.java": {
     "FileLength": [
       623
@@ -266,16 +261,6 @@
   "com/gregochr/goldenhour/service/ci/CiUsageArtifactReader.java": {
     "NPathComplexity": [
       432
-    ]
-  },
-  "com/gregochr/goldenhour/service/comingup/ComingUpAssembler.java": {
-    "FileLength": [
-      708
-    ]
-  },
-  "com/gregochr/goldenhour/service/comingup/ComingUpWarningMerger.java": {
-    "NPathComplexity": [
-      216
     ]
   },
   "com/gregochr/goldenhour/service/evaluation/MetricsLoggingDecorator.java": {
@@ -317,32 +302,6 @@
     ],
     "NPathComplexity": [
       241
-    ]
-  },
-  "com/gregochr/goldenhour/service/warnings/WarningFeedParser.java": {
-    "NPathComplexity": [
-      384
-    ]
-  },
-  "com/gregochr/goldenhour/service/warnings/WarningOverlay.java": {
-    "NPathComplexity": [
-      248
-    ]
-  },
-  "com/gregochr/goldenhour/service/warnings/WarningPollingJob.java": {
-    "CyclomaticComplexity": [
-      13
-    ],
-    "NPathComplexity": [
-      1440
-    ]
-  },
-  "com/gregochr/goldenhour/service/warnings/WarningRegions.java": {
-    "CyclomaticComplexity": [
-      14
-    ],
-    "NPathComplexity": [
-      234
     ]
   },
   "com/gregochr/goldenhour/util/EclipseCalculator.java": {
