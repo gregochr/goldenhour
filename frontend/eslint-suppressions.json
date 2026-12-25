@@ -862,14 +862,6 @@
       "count": 1
     }
   },
-  "src/hooks/useReaderSettings.js": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/hooks/useRunDay.js": {
     "complexity": {
       "count": 1
@@ -879,11 +871,6 @@
     "complexity": {
       "count": 1
     },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/hooks/useSlotRatings.js": {
     "max-lines-per-function": {
       "count": 1
     }

@@ -47,6 +47,21 @@ function sameStamp(a, b) {
 }
 
 /**
+ * The record after a recalculation. The server measures from the home it has stored, which is the one
+ * on record once any save has landed — never the settings dialog's own copy, which a save landing under
+ * the spinner has overtaken. So only the stamp is taken, and only the drive-time counter moves.
+ */
+function recalculatedRecord(record, calculatedAt) {
+  const prev = record.settings;
+  if (prev !== undefined && sameStamp(prev.driveTimesCalculatedAt, calculatedAt)) return record;
+  return {
+    ...record,
+    settings: prev === undefined ? prev : { ...prev, driveTimesCalculatedAt: calculatedAt },
+    driveTimesVersion: record.driveTimesVersion + 1,
+  };
+}
+
+/**
  * Applies an answer to the record, moving a counter only where it differs from what is on record:
  * the page's own mount read (`read`), a settings answer from the dialog (`answer`), or a
  * recalculation's new stamp (`recalculated`). Exported for its own tests: the rules are the whole
@@ -54,19 +69,7 @@ function sameStamp(a, b) {
  */
 export function recordReducer(record, action) {
   const prev = record.settings;
-  if (action.type === 'recalculated') {
-    // The server measures from the home it has stored, which is the one on record once any save
-    // has landed — never the settings dialog's own copy, which a save landing under the spinner
-    // has overtaken. So only the stamp is taken, and only the drive-time counter moves.
-    if (prev !== undefined && sameStamp(prev.driveTimesCalculatedAt, action.calculatedAt)) {
-      return record;
-    }
-    return {
-      ...record,
-      settings: prev === undefined ? prev : { ...prev, driveTimesCalculatedAt: action.calculatedAt },
-      driveTimesVersion: record.driveTimesVersion + 1,
-    };
-  }
+  if (action.type === 'recalculated') return recalculatedRecord(record, action.calculatedAt);
   const next = homeFieldsOf(action.settings);
   if (action.type === 'read') return { ...record, settings: next };
   // An answer while nothing is on record — the mount read unanswered or failed — counts as a
@@ -89,6 +92,92 @@ export function recordReducer(record, action) {
     homeSettingsVersion: record.homeSettingsVersion + (moved ? 1 : 0),
     driveTimesVersion: record.driveTimesVersion + (drivesChanged ? 1 : 0),
   };
+}
+
+/**
+ * The Map tab's tide mode: what is shown, the reader's line of saves, and how the mount read's answer is
+ * taken. See {@link useReaderSettings}'s paragraph on it.
+ *
+ * @returns {{mapTideMode: ('auto'|'always'|'off'), saveTideMode: function, applyReadTideMode: function}}
+ *          all three functions keep their identity
+ */
+function useMapTideMode() {
+  // The Map tab's persisted tide mode (map-mobile-sheet-plan.md M4). 'auto' is both the default
+  // before the mount read answers and what a null (never-chosen) server value means.
+  const [mapTideMode, setMapTideMode] = useState('auto');
+  // The last mode the SERVER is known to hold — the rollback baseline `saveTideMode` reverts to on
+  // a failed save. Never the pre-session value and never a choice that was itself queued but never
+  // sent: only a landed save (the mount read, or a save's own success) moves it.
+  const tideModeBaseline = useRef('auto');
+  // The page's one line of tide-mode saves — see the paragraph on this in `useReaderSettings`' doc. Reuses
+  // `settingSaveQueue.js`.
+  const [tideSaveQueue] = useState(createSettingSaveQueue);
+  useEffect(() => keepSettingSaveLineOpen(tideSaveQueue), [tideSaveQueue]);
+  // The tide mode's OWN order, apart from the answers' order in `useReaderSettings` (a Codex finding on #925, the
+  // second on this point): a tide save that took part in the shared order — at press time or at
+  // landing — could outrank the mount read whichever of the two landed first, and the read's
+  // OTHER answers (home, last-seen date) were dropped with it. So a tide choice never
+  // touches `order`; it is ranked only against other tide choices. `chosen` counts presses (the
+  // newest press is the only one allowed to move what is shown), `landed` counts saves that
+  // reached the server (the mount read may set the baseline only while none has).
+  const tideOrder = useRef({ chosen: 0, landed: 0 });
+
+  /**
+   * The mount read's tide mode, applied only while no choice has been made — a press during that read
+   * is newer than anything the read can say about the tide, and the save that follows it owns the
+   * baseline once it lands. The read's other answers are applied regardless: the tide never gates them
+   * (see `tideOrder`). Kept one object, since the mount read depends on it.
+   */
+  const applyReadTideMode = useCallback((settings) => {
+    const tideMode = settings?.mapTideMode ?? 'auto';
+    if (tideOrder.current.landed === 0) tideModeBaseline.current = tideMode;
+    if (tideOrder.current.chosen === 0) setMapTideMode(tideMode);
+  }, []);
+
+  /**
+   * Saves a chosen Map tab tide mode (map-mobile-sheet-plan.md M4 task 4), through this hook's own
+   * line of tide-mode saves — one save in flight at a time, a newer choice queued behind an
+   * older, not-yet-started one superseding it (`settingSaveQueue.js`'s rules, reused unchanged).
+   *
+   * <p>Sets the mode at once — the newest choice is always what the reader sees while its save is
+   * out — and takes <b>no part in the answers' order</b> {@code order}: the tide has an order of its
+   * own ({@code tideOrder}), so neither a press nor a landing can outrank the mount read, and the
+   * read applies everything it carries except a tide mode a press has already overtaken. ⚠️ Two
+   * earlier cuts had it in the shared order — claimed at press time (M4's review: a press during
+   * a slow read dropped the whole read), then at landing (Codex on #925: a save landing before
+   * the read did the same) — and both dropped home and last-seen date with the tide mode.
+   * Only the <b>newest</b> press moves what is shown (Codex on #925 again): an older choice landing
+   * or failing after a newer press leaves the newer choice on screen. Reverts to
+   * {@code tideModeBaseline.current} (the last mode the SERVER is known to hold) if this choice's
+   * own turn ends in {@code 'failed'}; does nothing on {@code 'superseded'} or {@code 'ended'},
+   * since a newer choice's own call already owns what is shown.
+   *
+   * @param {'auto'|'always'|'off'} mode the reader's choice
+   * @returns {Promise<'saved'|'failed'|'superseded'|'ended'>} settles when this choice's turn ends
+   */
+  const saveTideMode = useCallback(async (mode) => {
+    tideOrder.current.chosen += 1;
+    const mine = tideOrder.current.chosen;
+    const newest = () => tideOrder.current.chosen === mine;
+    setMapTideMode(mode);
+    const outcome = await saveSettingInTurn(tideSaveQueue, mode, {
+      save: saveMapTideMode,
+      onSaved: (updated, savedMode) => {
+        const landed = updated?.mapTideMode ?? savedMode;
+        tideOrder.current.landed += 1;
+        tideModeBaseline.current = landed;
+        // Shown only while this is still the newest press: an older choice landing after a newer
+        // one was pressed must not put the older mode back for the newer save's whole flight.
+        if (newest()) setMapTideMode(landed);
+      },
+    });
+    if (outcome === 'failed' && newest()) {
+      setMapTideMode(tideModeBaseline.current);
+    }
+    return outcome;
+  }, [tideSaveQueue]);
+
+  return { mapTideMode, saveTideMode, applyReadTideMode };
 }
 
 /**
@@ -174,25 +263,7 @@ export function recordReducer(record, action) {
 export default function useReaderSettings() {
   const [record, dispatch] = useReducer(recordReducer, INITIAL_RECORD);
   const [comingUpLastSeenDate, setComingUpLastSeenDate] = useState(undefined);
-  // The Map tab's persisted tide mode (map-mobile-sheet-plan.md M4). 'auto' is both the default
-  // before the mount read answers and what a null (never-chosen) server value means.
-  const [mapTideMode, setMapTideMode] = useState('auto');
-  // The last mode the SERVER is known to hold — the rollback baseline `saveTideMode` reverts to on
-  // a failed save. Never the pre-session value and never a choice that was itself queued but never
-  // sent: only a landed save (the mount read, or a save's own success) moves it.
-  const tideModeBaseline = useRef('auto');
-  // The page's one line of tide-mode saves — see the class doc's paragraph on this. Reuses
-  // `settingSaveQueue.js`.
-  const [tideSaveQueue] = useState(createSettingSaveQueue);
-  useEffect(() => keepSettingSaveLineOpen(tideSaveQueue), [tideSaveQueue]);
-  // The tide mode's OWN order, apart from the answers' order below (a Codex finding on #925, the
-  // second on this point): a tide save that took part in the shared order — at press time or at
-  // landing — could outrank the mount read whichever of the two landed first, and the read's
-  // OTHER answers (home, last-seen date) were dropped with it. So a tide choice never
-  // touches `order`; it is ranked only against other tide choices. `chosen` counts presses (the
-  // newest press is the only one allowed to move what is shown), `landed` counts saves that
-  // reached the server (the mount read may set the baseline only while none has).
-  const tideOrder = useRef({ chosen: 0, landed: 0 });
+  const { mapTideMode, saveTideMode, applyReadTideMode } = useMapTideMode();
   // The answers' order (see above): how many have been numbered, and the newest number applied.
   const order = useRef({ numbered: 0, applied: 0 });
 
@@ -216,17 +287,11 @@ export default function useReaderSettings() {
         if (!claim(n)) return;
         dispatch({ type: 'read', settings });
         setComingUpLastSeenDate(settings?.comingUpLastSeenDate ?? null);
-        // The tide mode is applied only while no choice has been made — a press during this read
-        // is newer than anything the read can say about the tide, and the save that follows it
-        // owns the baseline once it lands. The read's other answers are applied regardless (above):
-        // the tide never gates them (see `tideOrder`).
-        const tideMode = settings?.mapTideMode ?? 'auto';
-        if (tideOrder.current.landed === 0) tideModeBaseline.current = tideMode;
-        if (tideOrder.current.chosen === 0) setMapTideMode(tideMode);
+        applyReadTideMode(settings);
       })
       // Nothing is written: the home and the date stay unknown until the dialog answers.
       .catch(() => {});
-  }, [number, claim]);
+  }, [number, claim, applyReadTideMode]);
 
   /**
    * The settings dialog starts its read on opening: numbered now, and applied — the home, the date
@@ -258,49 +323,6 @@ export default function useReaderSettings() {
     claim(number());
     dispatch({ type: 'recalculated', calculatedAt });
   }, [number, claim]);
-
-  /**
-   * Saves a chosen Map tab tide mode (map-mobile-sheet-plan.md M4 task 4), through this hook's own
-   * line of tide-mode saves — one save in flight at a time, a newer choice queued behind an
-   * older, not-yet-started one superseding it (`settingSaveQueue.js`'s rules, reused unchanged).
-   *
-   * <p>Sets the mode at once — the newest choice is always what the reader sees while its save is
-   * out — and takes <b>no part in the answers' order</b> {@code order}: the tide has an order of its
-   * own ({@code tideOrder}), so neither a press nor a landing can outrank the mount read, and the
-   * read applies everything it carries except a tide mode a press has already overtaken. ⚠️ Two
-   * earlier cuts had it in the shared order — claimed at press time (M4's review: a press during
-   * a slow read dropped the whole read), then at landing (Codex on #925: a save landing before
-   * the read did the same) — and both dropped home and last-seen date with the tide mode.
-   * Only the <b>newest</b> press moves what is shown (Codex on #925 again): an older choice landing
-   * or failing after a newer press leaves the newer choice on screen. Reverts to
-   * {@code tideModeBaseline.current} (the last mode the SERVER is known to hold) if this choice's
-   * own turn ends in {@code 'failed'}; does nothing on {@code 'superseded'} or {@code 'ended'},
-   * since a newer choice's own call already owns what is shown.
-   *
-   * @param {'auto'|'always'|'off'} mode the reader's choice
-   * @returns {Promise<'saved'|'failed'|'superseded'|'ended'>} settles when this choice's turn ends
-   */
-  const saveTideMode = useCallback(async (mode) => {
-    tideOrder.current.chosen += 1;
-    const mine = tideOrder.current.chosen;
-    const newest = () => tideOrder.current.chosen === mine;
-    setMapTideMode(mode);
-    const outcome = await saveSettingInTurn(tideSaveQueue, mode, {
-      save: saveMapTideMode,
-      onSaved: (updated, savedMode) => {
-        const landed = updated?.mapTideMode ?? savedMode;
-        tideOrder.current.landed += 1;
-        tideModeBaseline.current = landed;
-        // Shown only while this is still the newest press: an older choice landing after a newer
-        // one was pressed must not put the older mode back for the newer save's whole flight.
-        if (newest()) setMapTideMode(landed);
-      },
-    });
-    if (outcome === 'failed' && newest()) {
-      setMapTideMode(tideModeBaseline.current);
-    }
-    return outcome;
-  }, [tideSaveQueue]);
 
   const { settings } = record;
   const known = settings !== undefined;
