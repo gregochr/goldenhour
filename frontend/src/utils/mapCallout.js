@@ -171,6 +171,33 @@ export function calloutLeaveBy(eventTimeIso, driveMinutes) {
 const EVENT_WORDS = { SUNRISE: 'sunrise', SUNSET: 'sunset' };
 
 /**
+ * The Drive fact's words. With a drive point, "1h 20min to Glenridding": the minutes are to the drive point, not the
+ * pin, so say where, and drop the miles, which are measured to the pin (a summit) and would sit beside minutes to a
+ * village (reach-scoped-card-plan R1c).
+ */
+function driveText(driveMinutes, distanceMiles, driveTo) {
+  if (driveTo) return `${formatDriveDuration(driveMinutes)} to ${driveTo}`;
+  if (Number.isFinite(distanceMiles)) return `${formatDriveDuration(driveMinutes)} · ${distanceMiles} mi`;
+  return formatDriveDuration(driveMinutes);
+}
+
+/** The Leave by fact, with its arrival detail when the event has a word; null when it cannot be timed. */
+function leaveFact(eventTimeIso, driveMinutes, eventType) {
+  const leave = calloutLeaveBy(eventTimeIso, driveMinutes);
+  if (!leave) return null;
+  const eventWord = EVENT_WORDS[eventType];
+  const fact = {
+    key: 'leave',
+    label: 'Leave by',
+    value: leave.dayWord ? `${leave.time} (${leave.dayWord})` : leave.time,
+  };
+  if (eventWord && leave.arrive) {
+    fact.detail = `arrive ${leave.arrive}, ${SETUP_MINUTES} min before ${eventWord}`;
+  }
+  return fact;
+}
+
+/**
  * The facts row — Drive, Leave by, Dark sky — each one honouring the {@code reachMeasured}
  * discipline (plan §1.12/§5.2): a fact derived from an unmeasured drive is OMITTED, never rendered
  * as "unknown" or a dash. Miles are the caller's to gate (home-origin only — see the module's own
@@ -199,32 +226,9 @@ export function calloutFacts({
 }) {
   const facts = [];
   if (!past && Number.isFinite(driveMinutes)) {
-    let driveValue;
-    if (driveTo) {
-      // "1h 20min to Glenridding": the minutes are to the drive point, not the pin, so say where. Miles are
-      // dropped here because they are measured to the pin (a summit), which would sit beside minutes to a village
-      // (reach-scoped-card-plan R1c).
-      driveValue = `${formatDriveDuration(driveMinutes)} to ${driveTo}`;
-    } else if (Number.isFinite(distanceMiles)) {
-      driveValue = `${formatDriveDuration(driveMinutes)} · ${distanceMiles} mi`;
-    } else {
-      driveValue = formatDriveDuration(driveMinutes);
-    }
-    facts.push({ key: 'drive', label: 'Drive', value: driveValue });
-    const leave = calloutLeaveBy(eventTimeIso, driveMinutes);
-    if (leave) {
-      const eventWord = EVENT_WORDS[eventType];
-      const fact = {
-        key: 'leave',
-        label: 'Leave by',
-        value: leave.dayWord ? `${leave.time} (${leave.dayWord})` : leave.time,
-      };
-      if (eventWord && leave.arrive) {
-        const full = `arrive ${leave.arrive}, ${SETUP_MINUTES} min before ${eventWord}`;
-        fact.detail = full;
-      }
-      facts.push(fact);
-    }
+    facts.push({ key: 'drive', label: 'Drive', value: driveText(driveMinutes, distanceMiles, driveTo) });
+    const leave = leaveFact(eventTimeIso, driveMinutes, eventType);
+    if (leave) facts.push(leave);
   }
   if (bortleClass != null) {
     facts.push({
