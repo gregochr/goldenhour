@@ -555,6 +555,91 @@ describe('an area picked in Find (F2)', () => {
   });
 });
 
+describe('what an area lens keeps, drops and says', () => {
+  const area = (ids, nonce = 1) => ({
+    kind: 'area', id: 9, name: 'Coast', ids, nonce,
+  });
+  const chipGone = () => screen.queryByTestId('map-find-area') === null;
+  const status = () => screen.getByTestId('map-status');
+
+  it('keeps a selected place inside the set and clears one outside it', async () => {
+    await renderTab({ findPick: null });
+    await rerenderTab({ findPick: nearPick() });
+
+    await rerenderTab({ findPick: area([NEAR.id, FAR.id], 2) });
+    expect(calloutName()).toBe('Near');
+
+    await rerenderTab({ findPick: area([FAR.id], 3) });
+    expect(calloutName()).toBeNull();
+  });
+
+  it('leaves a switched-off member out, and does nothing when every member is switched off', async () => {
+    const off = [NEAR, WEAK, { ...FAR, enabled: false }];
+    await renderTab({ locations: off });
+
+    await rerenderTab({ locations: off, findPick: area([FAR.id]) });
+    expect(chipGone()).toBe(true);
+
+    await rerenderTab({ locations: off, findPick: area([NEAR.id, FAR.id], 2) });
+    expect(status()).toHaveTextContent('Showing Coast: 1 spot.');
+  });
+
+  it('counts the spots in the sentence', async () => {
+    await renderTab();
+    await rerenderTab({ findPick: area([NEAR.id, FAR.id]) });
+    expect(status()).toHaveTextContent('Showing Coast: 2 spots.');
+  });
+
+  it('takes down the note of an earlier pick, though the place stays selected', async () => {
+    localStorage.setItem('mapFilterMinStars', '3');
+    await renderTab();
+    await rerenderTab({ findPick: pickOf() });
+    expect(note()).not.toBeNull();
+
+    await rerenderTab({ findPick: area([WEAK.id], 2) });
+
+    expect(calloutName()).toBe('Weak');
+    expect(note()).toBeNull();
+  });
+
+  it('widens the scope when only some members lie outside the area in force', async () => {
+    await renderTab({ heat: HEAT_WITH_HOME });
+    await rerenderTab({ heat: HEAT_WITH_HOME, findPick: area([NEAR.id, FAR.id]) });
+    expect(h.filters.at(-1).heatArea).toBe(false);
+  });
+
+  it('gives the reader their own subjects and dark sky back when it ends a door\'s filter lens', async () => {
+    const door = {
+      source: 'plan', eventType: 'SUNSET', date: TODAY, region: null, minRating: null, limitMinutes: null,
+      locationName: null, filterAction: 'SEASCAPE', darkSky: true, title: 'Coast door', nonce: 1,
+    };
+    await renderTab({ planHandoff: door });
+    expect([...h.filters.at(-1).activeTypeFilters]).toEqual(['SEASCAPE']);
+    expect(h.filters.at(-1).darkSkyFilter).toBe(true);
+
+    await rerenderTab({ planHandoff: door, findPick: area([NEAR.id]) });
+
+    expect([...h.filters.at(-1).activeTypeFilters]).toEqual([]);
+    expect(h.filters.at(-1).darkSkyFilter).toBe(false);
+  });
+});
+
+describe('a pick arriving with other changes reads that moment', () => {
+  it('takes the roster, the floor and dark sky as they are in the commit the pick arrives in', async () => {
+    const extra = { ...WEAK, id: 7, name: 'Extra' };
+    await renderTab();
+
+    await act(async () => {
+      h.filters.at(-1).onSelectMinStars(4);
+      h.filters.at(-1).onToggleDarkSky();
+      await rerenderTab({ locations: [...LOCATIONS, extra], findPick: pickOf({ id: 7, name: 'Extra' }) });
+    });
+
+    expect(calloutName()).toBe('Extra');
+    expect(note()).toHaveTextContent('Showing Extra: the 4★ floor, dark sky relaxed for it.');
+  });
+});
+
 describe('Your places in the Regions list (find-and-favourites-plan.md F4)', () => {
   const openRegions = async () => { await act(async () => { fireEvent.click(screen.getByTestId('wf-jump-chip')); }); };
 
