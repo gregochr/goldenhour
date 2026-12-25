@@ -140,6 +140,22 @@ describe('once a request has been answered', () => {
   });
 });
 
+describe('an answer to a request forgotten at sign-out', () => {
+  it('leaves the newer request shared', async () => {
+    const old = deferred();
+    apiClient.put.mockReturnValueOnce(old.promise).mockReturnValue(deferred().promise);
+    const first = resetUserPassword(1);
+    forgetSharedWrites();
+    void resetUserPassword(1);
+
+    old.resolve({ data: {} });
+    await first;
+    void resetUserPassword(1);
+
+    expect(apiClient.put).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('a screen come back to while a write is out', () => {
   it('reads the list again when the delete lands, and drops the deleted reader', async () => {
     const del = deferred();
