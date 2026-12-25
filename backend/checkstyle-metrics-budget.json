@@ -132,9 +132,6 @@
   "com/gregochr/goldenhour/service/WorldTidesIngestionService.java": {
     "FileLength": 1
   },
-  "com/gregochr/goldenhour/service/ask/AskSnapshotBuilder.java": {
-    "FileLength": 1
-  },
   "com/gregochr/goldenhour/service/ask/ClaudeAskEngine.java": {
     "FileLength": 1
   },
