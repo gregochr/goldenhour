@@ -16,6 +16,8 @@ import {
   act, render, screen, fireEvent, within,
 } from '@testing-library/react';
 import { mockOpenGuide } from './guideContextMock.js';
+import { latLngBounds } from '../utils/heatGeometry.js';
+import { planMapHandoff } from '../utils/mapHandoff.js';
 
 vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
 vi.mock('leaflet', () => {
@@ -573,5 +575,74 @@ describe('MapView, shaped chrome — the key on the phone, where the desktop leg
 
     expect(screen.getByTestId('wf-legend-picks')).toBeInTheDocument();
     expect(screen.queryByTestId('wf-map-peek-picks')).toBeNull();
+  });
+});
+
+describe('MapView, shaped chrome — a door with no region leaves the sub-region frame', () => {
+  it('frames the area again, not the picks', async () => {
+    const heat = shapedHeat();
+    const { rerender, locations } = await renderMap({ heat });
+    openFilters();
+    fireEvent.click(screen.getByTestId('wf-filters-scope-picks'));
+    fitBounds.mockClear();
+
+    await act(async () => {
+      rerender(
+        <MapView
+          locations={locations} date={TODAY} autoEventType={null} heat={heat}
+          planHandoff={{ ...planMapHandoff({ targetType: 'SUNSET', date: TODAY }), nonce: 1 }}
+        />,
+      );
+    });
+
+    expect(fitBounds).toHaveBeenCalledTimes(1);
+    expect(fitBounds).toHaveBeenCalledWith(CATALOGUE_BOUNDS, expect.any(Object));
+  });
+});
+
+describe('MapView, shaped chrome — the sub-region frame against the other frames', () => {
+  const AREA_BOUNDS = [[54.95, -1.85], [55.65, -1.35]];
+  const lastFit = () => fitBounds.mock.calls.at(-1)[0];
+  const pressScope = (which) => {
+    openFilters();
+    fireEvent.click(screen.getByTestId(`wf-filters-scope-${which}`));
+  };
+
+  it('gives way to a region jump, and comes back when the jump is undone', async () => {
+    await renderMap({ heat: shapedHeat() });
+    pressScope('picks');
+    expect(lastFit()).toEqual(ALLOWED_BOUNDS);
+
+    fireEvent.click(screen.getByTestId('wf-jump-chip'));
+    fireEvent.click(screen.getAllByTestId('wf-jump-row').find((r) => r.textContent.includes('The Lakes')));
+    expect(lastFit()).toEqual(latLngBounds(SPOTS.filter((s) => s.regionName === 'The Lakes'), 0.06));
+
+    fireEvent.click(screen.getByTestId('wf-jump-chip'));
+    fireEvent.click(screen.getByTestId('wf-jump-reset'));
+    expect(lastFit()).toEqual(ALLOWED_BOUNDS);
+  });
+
+  it('frames the whole roster on "Everywhere", not the planning area', async () => {
+    await renderMap({ heat: { ...shapedHeat(), areaBounds: AREA_BOUNDS } });
+
+    pressScope('everywhere');
+
+    expect(lastFit()).toEqual(CATALOGUE_BOUNDS);
+  });
+
+  it('lets go of a pressed "Everywhere" once the body is no longer shaped', async () => {
+    const { rerender, locations } = await renderMap({ heat: { ...shapedHeat(), areaBounds: AREA_BOUNDS } });
+    pressScope('everywhere');
+
+    await act(async () => {
+      rerender(
+        <MapView
+          locations={locations} date={TODAY} autoEventType={null}
+          heat={{ ...unshapedHeat(), areaBounds: AREA_BOUNDS }}
+        />,
+      );
+    });
+
+    expect(lastFit()).toEqual(AREA_BOUNDS);
   });
 });

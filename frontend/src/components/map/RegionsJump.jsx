@@ -54,7 +54,7 @@ import Caret from '../shared/Caret.jsx';
  * is nothing to undo and the row would be the no-op control `FiltersPopover`'s own scope comment
  * bans outright. Its label names the scope the reader LANDS in rather than saying "all regions",
  * because a reader whose scope is My area lands back in My area — a subset — and the
- * caller is the only place that knows which (see `MapView.jumpResetLabel`).
+ * caller is the only place that knows which (see `useMapScope`'s `jumpResetLabel`).
  *
  * @param {object} props
  * @param {boolean} props.open
@@ -63,10 +63,10 @@ import Caret from '../shared/Caret.jsx';
  *        props.rows from {@code utils/regionsJump.buildJumpRows}
  * @param {(regionName: string) => void} props.onSelectRegion
  * @param {?string} [props.activeRegion] the region the map's jump-fit override is currently framing
- *        ({@code MapView}'s {@code jumpFitOverride.regionName}), or null when no jump stands
+ *        ({@code useMapScope}'s {@code jumpFitOverride.regionName}), or null when no jump stands
  * @param {?string} [props.resetLabel] the scope the reset row returns to, already resolved by the
  *        caller — "My area", "Everywhere", or an away origin's own "Around …"
- * @param {?Function} [props.onReset] clears the standing jump ({@code MapView.clearRegionJump})
+ * @param {?Function} [props.onReset] clears the standing jump ({@code useMapScope}'s {@code clearRegionJump})
  * @param {?Function} [props.onSelectFavourite] Your places (F4): frames a bookmarked set ({@code My places}, or one
  *        bookmarked area) the way a region is framed, given the entry from {@code pickerEntries}. Absent, the section is
  *        not drawn. The entries are a separate labelled section, never a rank position among the regions

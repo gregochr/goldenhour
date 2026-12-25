@@ -1909,7 +1909,7 @@ describe('MapView heat — the Regions jump list (map-tab-v2-plan.md §3 P11)', 
    * browser finding (map-tab-v2-plan.md §3 P11). The design bundle is silent on this (its own
    * `jumpTo` closes every menu unconditionally on ANY interaction, including a filter change, so it
    * never had to decide this on its own terms); the reasoning is stated once, in code, on
-   * `MapView.jsx`'s `jumpToRegion`: a jump is a COMPLETED navigation — the camera has already moved
+   * `useMapScope`'s `jumpToRegion`: a jump is a COMPLETED navigation — the camera has already moved
    * — where `FiltersPopover`'s rows are a STANDING choice still being composed one control at a
    * time, and closing on the first press there would make every later one a fresh re-open.
    */
@@ -1961,10 +1961,20 @@ describe('MapView heat — the Regions jump list (map-tab-v2-plan.md §3 P11)', 
   });
 
   /**
-   * The way back (`RegionsJump`'s reset row, `MapView.clearRegionJump`). The component suite
+   * The way back (`RegionsJump`'s reset row, `useMapScope`'s `clearRegionJump`). The component suite
    * covers the row's own anatomy; these pin the two things only the CALLER can be wrong about —
    * which scope the press lands in, and whether the camera actually leaves the region's box.
    */
+  it('names "My area" on the way back from a jump to a region already inside it', async () => {
+    await renderMap({ heat: heatProp() });
+    openJump();
+    fireEvent.click(screen.getAllByTestId('wf-jump-row').find((r) => r.textContent.includes('North East')));
+
+    openJump();
+
+    expect(screen.getByTestId('wf-jump-reset')).toHaveTextContent('My area');
+  });
+
   it('offers no way back until there is a jump to undo', async () => {
     await renderMap({ heat: heatProp(), reachById: REACH_BY_ID, regionBestIndex: REGION_BEST_INDEX });
     openJump();
@@ -2184,6 +2194,30 @@ describe('MapView heat — the Regions jump list (map-tab-v2-plan.md §3 P11)', 
       .map((el) => el.getAttribute('data-testid'));
     expect(order[0]).toBe('wf-jump-chip');
     expect(order.at(-1)).toBe('wf-filters-chip');
+  });
+
+  it('fits the same region again when it is picked a second time', async () => {
+    const northEast = latLngBounds(SPOTS.filter((sp) => sp.regionName === 'North East'), 0.06);
+    await renderMap({ heat: heatProp() });
+    openJump();
+    fireEvent.click(screen.getAllByTestId('wf-jump-row').find((r) => r.textContent.includes('North East')));
+    fitBounds.mockClear();
+
+    openJump();
+    fireEvent.click(screen.getAllByTestId('wf-jump-row').find((r) => r.textContent.includes('North East')));
+
+    expect(fitBounds).toHaveBeenCalledTimes(1);
+    expect(fitBounds).toHaveBeenCalledWith(northEast, { padding: [40, 40], animate: false });
+  });
+
+  it('names the area a reader is planning around on the way back', async () => {
+    await renderMap({ heat: heatProp({ areaLabel: 'Around Keswick' }) });
+    openJump();
+    fireEvent.click(screen.getAllByTestId('wf-jump-row').find((r) => r.textContent.includes('The Borders')));
+
+    openJump();
+
+    expect(screen.getByTestId('wf-jump-reset')).toHaveTextContent('Back to Around Keswick');
   });
 });
 

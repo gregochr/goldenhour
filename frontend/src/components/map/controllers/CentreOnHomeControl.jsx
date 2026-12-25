@@ -36,7 +36,7 @@ import L from 'leaflet';
  * was, because THAT still does something.
  *
  * <p>The refit goes through the SAME `onResetScope` path `FiltersPopover`'s own "My area" segment
- * button uses (`MapView`'s `resetToMyArea`), so the two controls can never disagree about what
+ * button uses (`useMapScope`'s `resetToMyArea`), so the two controls can never disagree about what
  * resetting scope means, and both inherit {@code animate: false} from the identical reasoning: a
  * heavy field repaint in the same frame as an animated `fitBounds` strands Leaflet at the old view
  * (`HeatBoundsController`'s own class doc; map-tab-v2-plan.md §3 P7's recorded Leaflet-strand trap).
