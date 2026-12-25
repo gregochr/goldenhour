@@ -99,31 +99,43 @@ public class ComingUpWarningMerger {
         if (feed == null) {
             return null;
         }
-        WarningsResponse served;
-        try {
-            served = warningService.served();
-        } catch (RuntimeException e) {
-            LOG.warn("Coming up warning entries skipped for this serve: {}", e.getMessage());
+        List<WarningDto> warnings = servedWarnings();
+        if (warnings.isEmpty()) {
             return feed;
         }
-        if (!served.enabled() || served.warnings() == null || served.warnings().isEmpty()) {
-            return feed;
-        }
-        LocalDate today = ForecastHorizon.today(clock);
-        LocalDate lastPlan = PlanHorizon.lastPlanDate(today);
-        LocalDate horizonEnd = today.plusDays(Math.clamp(days, AlmanacService.MIN_DAYS, AlmanacService.MAX_DAYS) - 1L);
-        List<ComingUpEntry> warningEntries = new ArrayList<>();
-        for (WarningDto warning : served.warnings()) {
-            ComingUpEntry entry = entryFor(warning, today, lastPlan, horizonEnd);
-            if (entry != null) {
-                warningEntries.add(entry);
-            }
-        }
+        List<ComingUpEntry> warningEntries = entriesFor(warnings, days);
         if (warningEntries.isEmpty()) {
             return feed;
         }
         return new ComingUpResponse(feed.builtFor(), feed.bands(), countsWith(feed.counts(), warningEntries.size()),
                 ordered(feed.entries(), warningEntries), feed.degraded());
+    }
+
+    /** The warnings in force; empty when the feature is off or the lookup failed (fail-soft, logged). */
+    private List<WarningDto> servedWarnings() {
+        WarningsResponse served;
+        try {
+            served = warningService.served();
+        } catch (RuntimeException e) {
+            LOG.warn("Coming up warning entries skipped for this serve: {}", e.getMessage());
+            return List.of();
+        }
+        return !served.enabled() || served.warnings() == null ? List.of() : served.warnings();
+    }
+
+    /** The entries for the warnings that reach past the scored days and start within the horizon. */
+    private List<ComingUpEntry> entriesFor(List<WarningDto> warnings, int days) {
+        LocalDate today = ForecastHorizon.today(clock);
+        LocalDate lastPlan = PlanHorizon.lastPlanDate(today);
+        LocalDate horizonEnd = today.plusDays(Math.clamp(days, AlmanacService.MIN_DAYS, AlmanacService.MAX_DAYS) - 1L);
+        List<ComingUpEntry> entries = new ArrayList<>();
+        for (WarningDto warning : warnings) {
+            ComingUpEntry entry = entryFor(warning, today, lastPlan, horizonEnd);
+            if (entry != null) {
+                entries.add(entry);
+            }
+        }
+        return entries;
     }
 
     private static ComingUpEntry entryFor(WarningDto warning, LocalDate today, LocalDate lastPlan,

@@ -65,11 +65,6 @@
       "count": 1
     }
   },
-  "src/components/ModelSelectionView.jsx": {
-    "max-lines-per-function": {
-      "count": 2
-    }
-  },
   "src/components/RewindView.jsx": {
     "max-lines-per-function": {
       "count": 1
@@ -164,43 +159,6 @@
     }
   },
   "src/components/WindowFirstShell.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/ask/AskConversation.jsx": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/ask/AskDock.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/ask/AskInputRow.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/ask/AskPlanThis.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/auth/PostcodeCapture.jsx": {
     "complexity": {
       "count": 1
     },
@@ -378,65 +336,7 @@
       "count": 1
     }
   },
-  "src/components/runs/cost/CostChangeTable.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/runs/cost/DailySpendChart.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "max-statements": {
-      "count": 1
-    }
-  },
-  "src/components/runs/day/DayCalendar.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/runs/day/DayDateBar.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/runs/day/DayRunList.jsx": {
-    "max-lines-per-function": {
-      "count": 2
-    }
-  },
-  "src/components/runs/day/DayStrip.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/runs/day/DaySummary.jsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/components/runs/day/ExternalCallsTable.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/runs/day/RunsDayView.jsx": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
@@ -520,9 +420,6 @@
     },
     "max-lines-per-function": {
       "count": 1
-    },
-    "max-statements": {
-      "count": 1
     }
   },
   "src/components/tides/TideStatsPanel.jsx": {
@@ -590,19 +487,11 @@
       "count": 1
     }
   },
-  "src/context/AuthContext.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/context/WindowFirstBriefingContext.jsx": {
     "complexity": {
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 1
-    },
-    "max-statements": {
       "count": 1
     }
   },
@@ -635,11 +524,6 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/hooks/useRunDay.js": {
-    "complexity": {
       "count": 1
     }
   },
