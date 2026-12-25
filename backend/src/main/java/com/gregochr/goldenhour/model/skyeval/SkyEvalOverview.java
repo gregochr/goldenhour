@@ -71,10 +71,11 @@ public record SkyEvalOverview(
      * @param label    for example "T and T+1 forecasts"
      * @param purpose  what the lane needs from its model
      * @param model    the model the lane runs on today (from {@code model_selection})
+     * @param previousModel the model the latest switch replaced, or null when not known (display only)
      * @param compared one row per other fresh model with weekly history
      */
     public record Lane(RunType runType, String label, String purpose, EvaluationModel model,
-            List<Compared> compared) {
+            EvaluationModel previousModel, List<Compared> compared) {
     }
 
     /**

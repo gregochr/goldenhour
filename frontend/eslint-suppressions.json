@@ -67,14 +67,6 @@
       "count": 1
     }
   },
-  "src/components/UserManagementView.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/UserSettingsModal.jsx": {
     "max-lines-per-function": {
       "count": 1
@@ -101,24 +93,6 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/data/DataGrid.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/data/DataSplitLayout.jsx": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/data/TideRangeBar.jsx": {
-    "complexity": {
       "count": 1
     }
   },
@@ -250,22 +224,6 @@
       "count": 1
     }
   },
-  "src/components/scheduler/CronTimesEditor.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/scheduler/JobSchedule.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/scheduler/SunOffsetField.jsx": {
     "max-lines-per-function": {
       "count": 1
@@ -277,14 +235,6 @@
     },
     "max-lines-per-function": {
       "count": 2
-    }
-  },
-  "src/components/subregions/SubRegionSettingsSection.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
     }
   },
   "src/components/tides/TideStatsPanel.jsx": {
@@ -310,20 +260,7 @@
       "count": 1
     }
   },
-  "src/components/users/UserAddPanel.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/users/UserChangePicks.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/users/UserEditAccount.jsx": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
