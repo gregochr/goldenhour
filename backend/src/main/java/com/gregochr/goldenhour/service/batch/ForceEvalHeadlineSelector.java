@@ -142,22 +142,9 @@ public final class ForceEvalHeadlineSelector {
             }
             for (BriefingEventSummary es : day.eventSummaries()) {
                 for (BriefingRegion region : es.regions()) {
-                    if (region.slots() == null) {
-                        continue;
-                    }
-                    List<String> goNames = new ArrayList<>();
-                    long tideAligned = 0;
-                    for (BriefingSlot slot : region.slots()) {
-                        if (slot.verdict() == Verdict.GO) {
-                            goNames.add(slot.locationName());
-                            if (slot.tide() != null && Boolean.TRUE.equals(slot.tide().tideAligned())) {
-                                tideAligned++;
-                            }
-                        }
-                    }
-                    if (!goNames.isEmpty()) {
-                        cells.add(new ForceEvalCell(day.date(), es.targetType(),
-                                goNames.size(), tideAligned, daysAhead, goNames));
+                    ForceEvalCell cell = cellOf(day.date(), es.targetType(), region, daysAhead);
+                    if (cell != null) {
+                        cells.add(cell);
                     }
                 }
             }
@@ -167,8 +154,39 @@ public final class ForceEvalHeadlineSelector {
                 .thenComparing(Comparator.comparingLong(ForceEvalCell::tideAligned).reversed())
                 .thenComparingInt(ForceEvalCell::daysAhead)
                 .thenComparing(ForceEvalCell::date));
+        return cappedKeys(cells);
+    }
+
+    /**
+     * Builds one region's cell for one event, or {@code null} when it has no slots or no GO slot.
+     */
+    private static ForceEvalCell cellOf(LocalDate date, TargetType targetType,
+            BriefingRegion region, int daysAhead) {
+        if (region.slots() == null) {
+            return null;
+        }
+        List<String> goNames = new ArrayList<>();
+        long tideAligned = 0;
+        for (BriefingSlot slot : region.slots()) {
+            if (slot.verdict() == Verdict.GO) {
+                goNames.add(slot.locationName());
+                if (slot.tide() != null && Boolean.TRUE.equals(slot.tide().tideAligned())) {
+                    tideAligned++;
+                }
+            }
+        }
+        if (goNames.isEmpty()) {
+            return null;
+        }
+        return new ForceEvalCell(date, targetType, goNames.size(), tideAligned, daysAhead, goNames);
+    }
+
+    /**
+     * Takes keys from the ranked cells, in order, until {@link #forceEvalCap} are gathered.
+     */
+    private Set<String> cappedKeys(List<ForceEvalCell> rankedCells) {
         Set<String> keys = new LinkedHashSet<>();
-        for (ForceEvalCell cell : cells) {
+        for (ForceEvalCell cell : rankedCells) {
             for (String name : cell.goLocationNames()) {
                 if (keys.size() >= forceEvalCap) {
                     return keys;
