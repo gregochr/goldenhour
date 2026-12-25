@@ -3,6 +3,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import { getWaitlist, inviteWaitlistEntry, removeWaitlistEntry } from '../api/waitlistApi.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import WaitlistManagementView from '../components/WaitlistManagementView.jsx';
+import { forgetWaitlistRequests } from '../hooks/useWaitlistPending.js';
 import { deferred } from './askFixtures.js';
 import { FIRST, INVITED, SECOND } from './waitlistPolicyFixtures.js';
 
@@ -34,6 +35,26 @@ function hold(mock) {
 }
 
 const settle = (run) => act(async () => { run(); });
+const REFUSED = { response: { data: { error: 'That address has already registered.' } } };
+const rowOf = (entry) => `waitlist-row-${entry.id}`;
+
+/** A clock the test moves, for the rule about presses that start as the confirm button appears. */
+function stubClock() {
+  const clock = { now: 1000 };
+  vi.spyOn(performance, 'now').mockImplementation(() => clock.now);
+  return clock;
+}
+
+/** A pointer press on the confirm button, as a mouse or a finger makes one. */
+function pressConfirm(detail) {
+  fireEvent.pointerDown(byId('waitlist-remove-confirm'));
+  fireEvent.click(byId('waitlist-remove-confirm'), { detail });
+}
+
+const askToRemove = () => {
+  click('waitlist-remove');
+  click('waitlist-remove-confirm');
+};
 
 describe('WaitlistManagementView pins', () => {
   beforeEach(() => {
@@ -41,11 +62,13 @@ describe('WaitlistManagementView pins', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-10-31T12:00:00Z'));
     useIsMobile.mockReturnValue(false);
+    forgetWaitlistRequests();
     window.location.hash = '';
   });
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
     delete navigator.clipboard;
   });
 
@@ -234,5 +257,121 @@ describe('WaitlistManagementView pins', () => {
     await settle(() => answer(read));
 
     expect(onCountChange).not.toHaveBeenCalled();
+  });
+
+  it('does not delete on the second click of a double-click', async () => {
+    removeWaitlistEntry.mockResolvedValue(undefined);
+    await openFirst();
+    click('waitlist-remove');
+    fireEvent.click(byId('waitlist-remove-confirm'), { detail: 2 });
+    expect(removeWaitlistEntry).not.toHaveBeenCalled();
+    await settle(() => fireEvent.click(byId('waitlist-remove-confirm'), { detail: 1 }));
+    expect(removeWaitlistEntry.mock.calls).toEqual([[42]]);
+  });
+
+  it('does not delete for a tap that starts as the confirm button appears, whatever its click count', async () => {
+    const clock = stubClock();
+    removeWaitlistEntry.mockResolvedValue(undefined);
+    await openFirst();
+    click('waitlist-remove');
+    clock.now += 499;
+    pressConfirm(1);
+    expect(removeWaitlistEntry).not.toHaveBeenCalled();
+    clock.now += 1;
+    await settle(() => pressConfirm(1));
+    expect(removeWaitlistEntry.mock.calls).toEqual([[42]]);
+  });
+
+  it('does not delete for a held or hurried Enter, and does for a later one', async () => {
+    const clock = stubClock();
+    removeWaitlistEntry.mockResolvedValue(undefined);
+    await openFirst();
+    click('waitlist-remove');
+    const confirm = byId('waitlist-remove-confirm');
+    expect(fireEvent.keyDown(confirm, { key: 'Enter', repeat: true })).toBe(false);
+    fireEvent.keyDown(confirm, { key: 'Enter' });
+    fireEvent.click(confirm);
+    expect(removeWaitlistEntry).not.toHaveBeenCalled();
+    clock.now += 500;
+    expect(fireEvent.keyDown(confirm, { key: 'Enter' })).toBe(true);
+    await settle(() => fireEvent.click(confirm));
+    expect(removeWaitlistEntry.mock.calls).toEqual([[42]]);
+  });
+
+  it.each([
+    ['closed and reopened', 'waitlist-panel-shell-close'],
+    ['left for another row', rowOf(SECOND)],
+  ])('sends nothing more from a panel %s while its request is out', async (_name, away) => {
+    const invite = hold(inviteWaitlistEntry);
+    await openFirst();
+    click('waitlist-invite');
+    click(away);
+    click(rowOf(FIRST));
+    expect(byId('waitlist-invite')).toBeDisabled();
+    expect(byId('waitlist-remove')).toBeDisabled();
+
+    await settle(() => invite.reject(REFUSED));
+    expect(byId('waitlist-invite')).toBeEnabled();
+  });
+
+  it('sends no second deletion after the tab has been left and opened again', async () => {
+    const removal = hold(removeWaitlistEntry);
+    const { unmount } = await openFirst();
+    askToRemove();
+    unmount();
+
+    await openFirst();
+    expect(byId('waitlist-remove')).toBeDisabled();
+
+    await settle(() => removal.reject(REFUSED));
+    expect(byId('waitlist-remove')).toBeEnabled();
+  });
+
+  it('leaves the row now open, and its address, alone when an earlier removal succeeds', async () => {
+    const removal = hold(removeWaitlistEntry);
+    await openFirst();
+    askToRemove();
+    click(rowOf(SECOND));
+
+    await settle(() => removal.resolve());
+
+    gone(rowOf(FIRST));
+    expect(byId('waitlist-panel-shell-title')).toHaveTextContent(SECOND.email);
+    expect(window.location.hash).toBe(`#manage/waitlist/${SECOND.id}`);
+  });
+
+  it('leaves the address alone when a removal succeeds after the tab has gone', async () => {
+    const removal = hold(removeWaitlistEntry);
+    const { unmount } = await openFirst();
+    askToRemove();
+    unmount();
+    window.location.hash = '#manage/users';
+
+    await settle(() => removal.resolve());
+
+    expect(window.location.hash).toBe('#manage/users');
+  });
+
+  it.each([
+    ['invitation', inviteWaitlistEntry, () => click('waitlist-invite'), [rowOf(SECOND)]],
+    ['removal', removeWaitlistEntry, askToRemove, [rowOf(SECOND)]],
+    ['removal, the same row reopened,', removeWaitlistEntry, askToRemove, ['waitlist-panel-shell-close', rowOf(FIRST)]],
+  ])('reports a refused %s by address once its panel has gone', async (_name, mock, send, away) => {
+    const request = hold(mock);
+    await openFirst();
+    send();
+    away.forEach(click);
+
+    await settle(() => request.reject(REFUSED));
+
+    expect(byId('sub-region-toast')).toHaveTextContent(`${FIRST.email}: That address has already registered.`);
+  });
+
+  it('keeps a refusal in the panel that sent it, with no toast', async () => {
+    inviteWaitlistEntry.mockRejectedValue(REFUSED);
+    await openFirst();
+    await settle(() => click('waitlist-invite'));
+    expect(byId('waitlist-action-error')).toHaveTextContent('That address has already registered.');
+    gone('sub-region-toast');
   });
 });
