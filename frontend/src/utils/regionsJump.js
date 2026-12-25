@@ -1,6 +1,7 @@
 import { GLANCE_MINUTES, regionDriveMinutes } from './planningArea.js';
 import { bestOfNight } from './mapEvents.js';
 import { byMeanThenName } from './windowFirstRegions.js';
+import { windowsOf } from './windowKeys.js';
 
 /**
  * The Regions jump list — pure logic only (map-tab-v2-plan.md §3 P11,
@@ -61,17 +62,13 @@ import { byMeanThenName } from './windowFirstRegions.js';
  */
 export function buildRegionBestIndex(days) {
   const index = new Map();
-  for (const day of Array.isArray(days) ? days : []) {
-    if (!day?.date) continue;
-    for (const summary of day.eventSummaries ?? []) {
-      if (!summary?.targetType) continue;
-      for (const region of summary.regions ?? []) {
-        if (!region?.regionName) continue;
-        const rating = region.bestRating;
-        if (typeof rating !== 'number' || !Number.isFinite(rating)) continue;
-        const key = `${day.date}|${summary.targetType}|${region.regionName}`;
-        if (!index.has(key)) index.set(key, rating);
-      }
+  for (const { summary, tail } of windowsOf(days)) {
+    for (const region of summary.regions ?? []) {
+      if (!region?.regionName) continue;
+      const rating = region.bestRating;
+      if (typeof rating !== 'number' || !Number.isFinite(rating)) continue;
+      const key = `${tail}|${region.regionName}`;
+      if (!index.has(key)) index.set(key, rating);
     }
   }
   return index;

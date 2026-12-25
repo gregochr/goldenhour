@@ -587,6 +587,9 @@ describe('App — the Map date domain', () => {
         await press(() => seen.shell.onOpenMapTab({
           date: '2026-08-13', targetType: 'AURORA', night: { kind: 'aurora', date: '2026-08-13' },
         }));
+        expect(seen.pane.selectedDate).not.toBe('2026-08-13');
+        // What the map does once the night's row is there.
+        await press(() => seen.pane.onSelectDate(seen.pane.handoff.night.date, { isNight: true }));
 
         expect(seen.pane.selectedDate).toBe('2026-08-13');
       });

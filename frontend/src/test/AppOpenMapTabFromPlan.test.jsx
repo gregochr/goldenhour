@@ -420,7 +420,7 @@ describe('App — openMapTabFromPlan with a normalised trigger (overlay converge
     expect(handoff).not.toHaveProperty('filterAction');
   });
 
-  it('a kind:\'aurora\' trigger names its night, its AURORA event and its headline, and moves the date', async () => {
+  it('a kind:\'aurora\' trigger names its night, its AURORA event and its headline, and leaves the date to the row', async () => {
     const handoff = await press({ kind: 'aurora', date: TOMORROW });
     expect(handoff).toMatchObject({
       source: 'plan',
@@ -428,6 +428,7 @@ describe('App — openMapTabFromPlan with a normalised trigger (overlay converge
       date: TOMORROW,
       night: { kind: 'aurora', date: TOMORROW },
     });
+    await act(async () => { MapPaneStub.lastProps.onSelectDate(handoff.night.date, { isNight: true }); });
     expect(MapPaneStub.lastProps.selectedDate).toBe(TOMORROW);
   });
 
@@ -447,6 +448,11 @@ describe('App — openMapTabFromPlan with a normalised trigger (overlay converge
     await act(async () => {});
 
     await act(async () => { ShellStub.lastProps.onOpenMapTab({ kind: 'aurora', date: YESTERDAY }); });
+
+    // The door names the night and moves nothing; the map moves the date when the night's row is there.
+    expect(MapPaneStub.lastProps.selectedDate).not.toBe(YESTERDAY);
+    const { night } = MapPaneStub.lastProps.handoff;
+    await act(async () => { MapPaneStub.lastProps.onSelectDate(night.date, { isNight: true }); });
 
     expect(MapPaneStub.lastProps.selectedDate).toBe(YESTERDAY);
     // And the same date as a SOLAR door is refused, which is what makes the assertion above mean something.

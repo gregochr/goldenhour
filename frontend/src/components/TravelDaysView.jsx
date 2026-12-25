@@ -74,7 +74,7 @@ export default function TravelDaysView() {
   }, []);
 
   useEffect(() => {
-    (async () => {
+    void (async () => {
       await load();
     })();
   }, [load]);

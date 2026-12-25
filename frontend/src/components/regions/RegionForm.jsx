@@ -104,7 +104,7 @@ export default function RegionForm({ mode, region = undefined, onClose, onCancel
     }
   }
 
-  const onEnter = (e) => { if (e.key === 'Enter') handleSave(); };
+  const onEnter = (e) => { if (e.key === 'Enter') void handleSave(); };
 
   const footer = (
     <div className="flex items-center justify-end gap-3 px-[18px] py-3 max-[639px]:px-4">
