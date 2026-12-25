@@ -1,7 +1,7 @@
 # Plan: rate the water at the light, not the time of high water
 
-**Status: PLAN, 2026-12-25. P0 (the dry run) comes first and changes no rating. Nothing after P0 is
-approved until the owner has seen its results (§6).**
+**Status: P0 (the dry run) DONE 2026-12-25, results in §7; no rating has changed. P1 to P3 wait for the owner's
+answers to D1 to D5.**
 
 The owner, on St. Mary's Lighthouse, Sunday 27 December sunrise (4★ sky served as 3★, "tide badly timed
 −1", during a king tide run): a big spring tide, even on the wane, can be higher than a typical high tide,
@@ -179,6 +179,68 @@ P3 is a UI change, so it gets the UI review cadence and screenshots. Update `rat
 | "Good" is judged on water alone, but access differs (St. Mary's causeway) | Out of scope; the wants stay the owner's setting |
 | Ranking against sunrises and sunsets favours whichever light gets the high water | Intended: the question is whether this is good water for a shoot here |
 
-## 7. Results
+## 7. Results (P0 run 2026-12-25)
 
-*P0's findings go here.*
+61 coastal places; 4,711 batch-scored slots, 4 October to 27 December 2026. "Now" is today's rule recomputed for
+every slot, so rows scored before the November clamp are compared fairly.
+
+**Trust checks**
+
+1. **Passed.** Today's rule reproduces the stored star on 1,512 of 1,512 rows scored since the clamp.
+2. **Flagged, then measured as harmless.** Eleven places drift over 0.10 m against the roster (the ten that changed tide source, up to
+   0.175 m, and Seaton Sluice, 0.115 m). Ranking above a 29-day mean instead changes the band on 1.1% of their events
+   (1.9% at the other places) and 2 of their 823 stars. §4 says any moved band forces the fallback; at this
+   size it is not worth it, and the mean would also erase real seasonal water. **Recommendation: keep the plain height.**
+3. **Passed.** 706 to 727 usable sample events at every place.
+
+**Who it affects.** 16 places want any tide and one wants MID only: unchanged. Good / neutral / poor, past year:
+
+| Wants | Places | Now | New |
+|---|---|---|---|
+| HIGH | 22 | 15 / 17 / 68% | 27 / 32 / 41% |
+| LOW | 5 | 11 / 13 / 76% | 25 / 33 / 41% |
+| LOW + MID | 13 | 38 / 38 / 24% | 52 / 24 / 24% |
+| HIGH + MID | 4 | 41 / 41 / 18% | 52 / 29 / 18% |
+
+**Stars.** 395 of 4,711 move (8.4%), all up, none down: 2★ to 3★ 282, 3★ to 4★ 94, 4★ to 5★ 16, 3★ to 5★ 3. The
+mean goes from 2.44 to 2.52. By want: HIGH 305, LOW 77, LOW + MID 13, HIGH + MID 0.
+
+**The lines (D1).** 20, 25 and 30% give the same stars, because the slots that gain a fifth star all ranked in the top 15%.
+The neutral line does the work:
+
+| Neutral line | Stars that move | Poor, past year |
+|---|---|---|
+| 50% | 247 | 40% |
+| 55% | 326 | 37% |
+| 60% | 395 | 34% |
+| 65% | 445 | 31% |
+
+"Poor" here covers the 44 places whose wants the rank can change.
+
+**D2.** No slot in the period had a 5★ sky, so it has no measured effect.
+
+**D3.** Of 2,585 slots with a missed tide, 1,478 (57%) would no longer be stood down for it: 794 are near misses today, 684 newly
+better than poor. An upper bound: the weather may stand some down anyway.
+
+**D4.** 5★ goes from 56 to 75. All 19 are **low-water** places at sunrise in a spring or king tide: 10 on 26 October,
+2 on 8 November, 7 on 24 December. Three jump two stars (3★ to 5★): Boggle Hole, Seaham Chemical Beach and Shippersea Bay.
+
+**St. Mary's.** 17 of 99 scored slots move, each by one star. This run, on real tides:
+
+| Event | High water off by | Level rank | Now | New |
+|---|---|---|---|---|
+| Thu 24 sunrise | 5h32 | top 98% | poor | poor |
+| Thu 24 sunset | 22 min | top 1% | good | good |
+| Fri 25 sunrise | 4h41 | top 92% | poor | poor |
+| Fri 25 sunset | 23 min | top 1% | good | good |
+| Sat 26 sunrise | 3h51 | top 72% | poor | poor |
+| Sat 26 sunset | 1h09 | top 4% | neutral | good |
+| **Sun 27 sunrise** | 3h02 | **top 50%** | poor, 3★ | **neutral, 4★** |
+| Sun 27 sunset | 1h56 | top 17% | neutral | good |
+| Mon 28 sunrise | 2h12 | top 33% | poor | neutral |
+| Mon 28 sunset | 2h43 | top 42% | poor | neutral |
+| Tue 29 sunrise | 1h20 | top 19% | neutral | good |
+| Tue 29 sunset | 3h33 | top 58% | poor | neutral |
+
+**What this does not show.** It shows which stars move, not whether the new star is the better one. Only photographs
+from those mornings, or outcome ratings, can say that.
