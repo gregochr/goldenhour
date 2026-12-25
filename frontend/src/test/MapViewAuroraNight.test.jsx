@@ -30,6 +30,7 @@ process.env.TZ = 'Europe/London';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, act, waitFor, fireEvent, within } from '@testing-library/react';
+import { getAuroraForecastAvailableDates, getAuroraForecastResults } from '../api/auroraApi.js';
 
 // ── Leaflet / react-leaflet stubs ────────────────────────────────────────────
 
@@ -117,7 +118,6 @@ vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({
 
 import MapView from '../components/MapView.jsx';
 import { buildRegionVerdictIndex } from '../utils/mapVerdict.js';
-import { getAuroraForecastResults } from '../api/auroraApi.js';
 import { resolveMapDate, ukDateStrOffset } from '../utils/mapDates.js';
 
 // ── Fixtures ─────────────────────────────────────────────────────────────────
@@ -131,9 +131,9 @@ const SMALL_HOURS = '2026-08-14T01:00:00Z';
 const THE_NIGHT = '2026-08-13';
 const THE_CALENDAR_DAY = '2026-08-14';
 
-const ACTIVE_STATUS = { level: 'MODERATE', kpIndex: 5.0, currentNightDate: THE_NIGHT };
+const ACTIVE_STATUS = { level: 'MODERATE', active: true, kpIndex: 5.0, currentNightDate: THE_NIGHT };
 /** What a backend deployed before this field returns — and what a LITE user's null degrades to. */
-const STATUS_WITHOUT_NIGHT = { level: 'MODERATE', kpIndex: 5.0 };
+const STATUS_WITHOUT_NIGHT = { level: 'MODERATE', active: true, kpIndex: 5.0 };
 
 function makeLocations(dates = [THE_NIGHT, THE_CALENDAR_DAY]) {
   const forecasts = new Map(
@@ -343,6 +343,22 @@ describe('MapView aurora night date selection', () => {
     await renderMap({ date: THE_CALENDAR_DAY, onSelectDate });
 
     expect(onSelectDate).not.toHaveBeenCalled();
+  });
+
+  it('leaves for the window the map would open on when the alert ends, taking the parent’s date with it', async () => {
+    const onSelectDate = vi.fn();
+    availableDatesRef.current = ['2026-08-01'];
+    const rendered = await renderMap({
+      date: THE_NIGHT, onSelectDate, forecastDates: [THE_NIGHT, THE_CALENDAR_DAY],
+    });
+    await enterAuroraMode(rendered);
+    expect(onSelectDate).not.toHaveBeenCalled();
+
+    auroraStatusRef.current = { ...ACTIVE_STATUS, level: 'QUIET', active: false };
+    // The stub status is no context, so a changed prop is what gets the memoised map to read it.
+    await rendered.withProps({ autoEventType: 'AURORA', resizeNonce: 1 });
+
+    expect(onSelectDate.mock.calls).toEqual([[THE_CALENDAR_DAY]]);
   });
 
   it('renders without a date handler, asking for nothing', async () => {
@@ -810,5 +826,28 @@ describe('MapView aurora night — a night row must not blank the solar windows\
     expect(screen.getAllByTestId('wf-win-tick')).toHaveLength(2);
     expect(prevTick).toHaveAttribute('data-tier', 'WORTH_IT');
     expect(nextTick).toHaveAttribute('data-tier', 'WORTH_IT');
+  });
+});
+
+describe('MapView aurora auto-jump — the list of stored nights answering late', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    mockUseAuth.mockReturnValue({ role: 'ADMIN' });
+    auroraStatusRef.current = { ...ACTIVE_STATUS, active: true };
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(SMALL_HOURS));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    localStorage.clear();
+  });
+
+  it('still jumps to the night in progress when the list answers after aurora mode was entered', async () => {
+    let answer;
+    vi.mocked(getAuroraForecastAvailableDates).mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    const onSelectDate = vi.fn();
+    await renderMap({ autoEventType: 'AURORA', onSelectDate });
+    await act(async () => { answer([THE_NIGHT]); });
+    expect(onSelectDate).toHaveBeenCalledWith(THE_NIGHT, { isNight: true });
   });
 });

@@ -6,11 +6,14 @@
  * <p>What breaks if these fail: a door to a region that has only just been served frames nothing; a door to a region
  * that has just left the reader's area leaves the map scoped to the area, with the door's own places filtered out.
  */
-import { describe, it, expect } from 'vitest';
-import { fireEvent, screen } from '@testing-library/react';
-import { mapViewState } from './mapViewMocks.jsx';
+import {
+  describe, it, expect, beforeEach, afterEach,
+} from 'vitest';
+import { act, fireEvent, screen } from '@testing-library/react';
+import { listeningMap, mapViewState } from './mapViewMocks.jsx';
 import { installGlanceHooks } from './mapViewGlanceHarness.jsx';
 import { AMBER, heatProp, TODAY } from './mapViewGlanceFixtures.js';
+import { VIEW_FRAMED_EVENT, VIEW_TAKEN_EVENT } from '../components/map/camera/cameraGeometry.js';
 
 const { renderMap } = installGlanceHooks();
 
@@ -159,5 +162,79 @@ describe('the sub-regions segment with a jump standing', () => {
     fireEvent.click(screen.getByTestId('wf-filters-scope-picks'));
 
     expect(screen.getByTestId('wf-filters-scope-home').getAttribute('aria-pressed')).toBe('true');
+  });
+});
+
+describe('drive times landing after a door has framed or kept its places', () => {
+  beforeEach(() => {
+    mapViewState.liveMap = listeningMap();
+    mapViewState.inView = true;
+  });
+  afterEach(() => { mapViewState.liveMap = null; });
+
+  const door = (extra) => ({ source: 'plan', nonce: 3, date: TODAY, eventType: 'SUNSET', ...extra });
+  const warningDoor = () => door({ warnFilter: { warningId: AMBER.warningId, regionId: null } });
+  /** The area box the drive times bring, narrower than the one the map was framed on. */
+  const LATE = [[54.9, -1.9], [55.6, -1.4]];
+
+  /** Delivers the door, then the drive times; `between` runs after the door. Returns the fits after `between`. */
+  async function fitsAfterDriveTimes(handoff, { inView = true, between, ...props } = {}) {
+    const view = await renderMap({ heat: heatProp(), planHandoff: null, ...props });
+    mapViewState.inView = inView;
+    await view.again({ heat: heatProp(), planHandoff: handoff });
+    between?.();
+    mapViewState.fits.length = 0;
+    await view.again({ heat: { ...heatProp(), areaBounds: LATE }, planHandoff: handoff });
+    return mapViewState.fits.map((f) => f.bounds);
+  }
+
+  it('leaves the camera on a warning door\'s places that were already in view', async () => {
+    expect(await fitsAfterDriveTimes(warningDoor())).toEqual([]);
+  });
+
+  it('leaves the camera on a points door\'s pins', async () => {
+    const points = [[heatProp().spots[0].lat, heatProp().spots[0].lng]];
+    expect(await fitsAfterDriveTimes(door({ focusPoints: points }))).toEqual([]);
+  });
+
+  it('holds for a second warning door on the same map', async () => {
+    const view = await renderMap({ heat: heatProp(), planHandoff: null });
+    await view.again({ heat: heatProp(), planHandoff: warningDoor() });
+    await view.again({ heat: heatProp(), planHandoff: { ...warningDoor(), nonce: 4 } });
+    mapViewState.fits.length = 0;
+    await view.again({ heat: { ...heatProp(), areaBounds: LATE }, planHandoff: { ...warningDoor(), nonce: 4 } });
+    expect(mapViewState.fits).toEqual([]);
+  });
+
+  it('says it framed the view, never that Ask took it', async () => {
+    const fire = vi.spyOn(mapViewState.liveMap.map, 'fire');
+    await fitsAfterDriveTimes(warningDoor());
+    const said = fire.mock.calls.map(([name]) => name);
+    expect(said).toContain(VIEW_FRAMED_EVENT);
+    expect(said).not.toContain(VIEW_TAKEN_EVENT);
+  });
+
+  it('lets go at the next scope press', async () => {
+    const press = () => {
+      fireEvent.click(screen.getByTestId('wf-filters-chip'));
+      fireEvent.click(screen.getByTestId('wf-filters-scope-home'));
+    };
+    expect(await fitsAfterDriveTimes(warningDoor(), { between: press })).toEqual([LATE]);
+  });
+
+  it('holds nothing for a warning in force on no window here', async () => {
+    const later = { ...AMBER, validFrom: '2031-01-01T00:00:00Z', validTo: '2031-01-01T23:00:00Z' };
+    expect(await fitsAfterDriveTimes(warningDoor(), { warnings: [later] })).toEqual([LATE]);
+  });
+
+  it('holds nothing for the reader\'s own "Show on map" on places already in view', async () => {
+    const view = await renderMap({ heat: heatProp(), planHandoff: null });
+    fireEvent.click(screen.getByTestId('map-warning-row'));
+    await act(async () => { fireEvent.click(screen.getByTestId('map-warning-where-toggle')); });
+    mapViewState.fits.length = 0;
+
+    await view.again({ heat: { ...heatProp(), areaBounds: LATE }, planHandoff: null });
+
+    expect(mapViewState.fits.map((f) => f.bounds)).toEqual([LATE]);
   });
 });
