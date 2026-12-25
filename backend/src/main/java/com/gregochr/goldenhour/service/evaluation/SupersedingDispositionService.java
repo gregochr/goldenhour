@@ -169,30 +169,15 @@ public class SupersedingDispositionService {
             // none of them can possibly be superseded. The common case — one cheap query.
             return Set.of();
         }
-        Map<String, Instant> nextTriggerByLocation = new HashMap<>();
-        Instant minNextTriggerNeeded = null;
-        for (LocatedSubmission s : known) {
-            Instant next = firstAfter(laterTriggers, s.submittedAt());
-            if (next != null) {
-                nextTriggerByLocation.put(s.locationName(), next);
-                if (minNextTriggerNeeded == null || next.isBefore(minNextTriggerNeeded)) {
-                    minNextTriggerNeeded = next;
-                }
-            }
-        }
+        NextTriggers next = nextTriggers(known, laterTriggers);
+        Map<String, Instant> nextTriggerByLocation = next.byLocation();
         if (nextTriggerByLocation.isEmpty()) {
             return Set.of();
         }
         List<String> locationNames = new ArrayList<>(nextTriggerByLocation.keySet());
         List<Object[]> rows = forecastRunDispositionRepository.findSupersedingDispositions(
-                date, eventType.name(), locationNames, minNextTriggerNeeded);
-        Map<String, Instant> latestDispositionByLocation = new HashMap<>();
-        for (Object[] row : rows) {
-            String locationName = (String) row[0];
-            Instant createdAt = (Instant) row[1];
-            latestDispositionByLocation.merge(locationName, createdAt,
-                    (a, b) -> a.isAfter(b) ? a : b);
-        }
+                date, eventType.name(), locationNames, next.earliest());
+        Map<String, Instant> latestDispositionByLocation = latestByLocation(rows);
         Set<String> superseded = new HashSet<>();
         for (Map.Entry<String, Instant> entry : nextTriggerByLocation.entrySet()) {
             Instant dispositionAt = latestDispositionByLocation.get(entry.getKey());
@@ -201,6 +186,43 @@ public class SupersedingDispositionService {
             }
         }
         return superseded;
+    }
+
+    /**
+     * Each location's "next trigger" after its own submission, with the earliest one looked up.
+     *
+     * @param byLocation location name to the first trigger after its submission; the last listed
+     *                   submission with a later trigger wins
+     * @param earliest   the earliest next trigger of any submission, or {@code null} if none has one
+     */
+    private record NextTriggers(Map<String, Instant> byLocation, Instant earliest) {
+    }
+
+    private static NextTriggers nextTriggers(List<LocatedSubmission> known,
+            List<Instant> laterTriggers) {
+        Map<String, Instant> byLocation = new HashMap<>();
+        Instant earliest = null;
+        for (LocatedSubmission s : known) {
+            Instant next = firstAfter(laterTriggers, s.submittedAt());
+            if (next != null) {
+                byLocation.put(s.locationName(), next);
+                if (earliest == null || next.isBefore(earliest)) {
+                    earliest = next;
+                }
+            }
+        }
+        return new NextTriggers(byLocation, earliest);
+    }
+
+    /** The newest superseding disposition per location, from (location name, created_at) rows. */
+    private static Map<String, Instant> latestByLocation(List<Object[]> rows) {
+        Map<String, Instant> latest = new HashMap<>();
+        for (Object[] row : rows) {
+            String locationName = (String) row[0];
+            Instant createdAt = (Instant) row[1];
+            latest.merge(locationName, createdAt, (a, b) -> a.isAfter(b) ? a : b);
+        }
+        return latest;
     }
 
     /**
