@@ -50,11 +50,6 @@
       "count": 1
     }
   },
-  "src/components/InfoTip.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/LoginPage.jsx": {
     "max-lines-per-function": {
       "count": 1
