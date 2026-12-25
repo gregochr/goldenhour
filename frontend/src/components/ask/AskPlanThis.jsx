@@ -11,6 +11,114 @@ import { planFigures } from '../../utils/askPlan.js';
 import { SET_POSTCODE_LONG, SET_POSTCODE_SHORT } from '../../utils/postcodeNudge.js';
 
 /**
+ * The ways out of the view, as the surface offers them for this card: "Show on map" (withheld for a place the
+ * map cannot show), the postcode door, and whether to draw the nudge beside figures that have no drive.
+ */
+function planDoors(actions, card, figures, homePlace) {
+  const showOnMap = actions?.showOnMap && (actions.canShow?.(card) ?? true) ? actions.showOnMap : null;
+  const setPostcode = actions?.setPostcode;
+  const showNudge = homePlace === null && typeof setPostcode === 'function'
+    && (figures.leave === null || figures.drive === null);
+  return { showOnMap, setPostcode, showNudge };
+}
+
+/** The plan view's head: the rank, the spot, and its event, time and score. */
+function PlanHead({ card, headingId }) {
+  return (
+    <div className="wf-ask-plh">
+      <span className="wf-ask-plh-rk" aria-hidden="true">{card.rank}</span>
+      <div className="wf-ask-plh-main">
+        <h3 className="wf-ask-plh-nm" id={headingId} data-testid="ask-plan-name">
+          <span className="sr-only">{`Plan this, pick ${card.rank}: `}</span>
+          {card.name}
+        </h3>
+        <div className="wf-ask-l2" data-testid="ask-plan-sub">
+          <span className="wf-ask-evb" data-target={card.targetType}>
+            {card.night ? nightKindWord(card) : dayKindWord(card)}
+          </span>
+          <span data-testid="ask-plan-when"><Facts items={pickWhen(card)} /></span>
+          {card.night
+            ? <NightScore card={card} testId="ask-plan-score" />
+            : <PickScore card={card} testId="ask-plan-score" className="wf-ask-plh-sc" />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+PlanHead.propTypes = {
+  card: pickCardShape.isRequired,
+  headingId: PropTypes.string.isRequired,
+};
+
+/** The 2x2 of what a person plans with: a night card swaps the solar cells for its dark window and sky. */
+function PlanFigures({ card, figures }) {
+  return (
+    <dl className="wf-ask-figs" data-testid="ask-plan-figs">
+      <Figure label="Leave home" testId="ask-plan-leave">
+        {figures.leave && (
+          <>
+            {figures.leave.dayWord && (
+              <b data-testid="ask-plan-leave-day">{`${figures.leave.dayWord} `}</b>
+            )}
+            <b>{figures.leave.time}</b>
+          </>
+        )}
+      </Figure>
+      <Figure label="Drive" testId="ask-plan-drive">
+        {figures.drive && (
+          <>
+            <span aria-hidden="true">⌂ </span>
+            <span className="sr-only">From home </span>
+            {figures.drive}
+          </>
+        )}
+      </Figure>
+      {card.night ? (
+        <>
+          {/* A night has no golden or blue hour and no tide: its own two cells are the served dark window
+              and the served sky (Bortle class, moon). */}
+          <Figure label="Dark window" testId="ask-plan-window">
+            {figures.window && <span className="whitespace-nowrap">{figures.window}</span>}
+          </Figure>
+          <Figure label="Sky" testId="ask-plan-sky" multi>
+            {figures.sky && <Facts items={figures.sky} />}
+          </Figure>
+        </>
+      ) : (
+        <>
+          <Figure label="Best light" testId="ask-plan-light" multi>
+            {figures.light && figures.light.map((w) => (
+              // `label range`; the range never breaks across lines.
+              <span key={w.label} className="wf-ask-fig-w">
+                {w.label}
+                {' '}
+                <span className="whitespace-nowrap">{w.range}</span>
+              </span>
+            ))}
+          </Figure>
+          <Figure label="Tide" testId="ask-plan-tide" tier={figures.tide?.tier} emptyWords="No tide data">
+            {figures.tide && <PickTide tide={figures.tide} labelled={false} />}
+          </Figure>
+        </>
+      )}
+    </dl>
+  );
+}
+
+PlanFigures.propTypes = {
+  card: pickCardShape.isRequired,
+  figures: PropTypes.shape({
+    leave: PropTypes.shape({ dayWord: PropTypes.string, time: PropTypes.string }),
+    drive: PropTypes.string,
+    light: PropTypes.arrayOf(PropTypes.shape({ label: PropTypes.string, range: PropTypes.string })),
+    tide: PropTypes.shape({ tier: PropTypes.string }),
+    window: PropTypes.string,
+    sky: PropTypes.arrayOf(PropTypes.node),
+  }).isRequired,
+};
+
+/**
  * Ask PhotoCast's "Plan this" (design README, State 4; plan §2.8): one pick's own view, drawn in place
  * of the answer — "‹ Back to the answer", the spot, a 2×2 of the four things a person plans with, the
  * slot's own one-line reading, and one way on.
@@ -61,10 +169,7 @@ const AskPlanThis = forwardRef(function AskPlanThis({ card, onBack, actions = nu
   const headingId = useId();
   const scoreIndex = useMemo(() => buildScoreIndex(scoreRows), [scoreRows]);
   const figures = planFigures(card, scoreIndex);
-  const showOnMap = actions?.showOnMap && (actions.canShow?.(card) ?? true) ? actions.showOnMap : null;
-  const setPostcode = actions?.setPostcode;
-  const showNudge = homePlace === null && typeof setPostcode === 'function'
-    && (figures.leave === null || figures.drive === null);
+  const { showOnMap, setPostcode, showNudge } = planDoors(actions, card, figures, homePlace);
 
   return (
     <div
@@ -80,73 +185,8 @@ const AskPlanThis = forwardRef(function AskPlanThis({ card, onBack, actions = nu
         <span aria-hidden="true">‹ </span>
         Back to the answer
       </button>
-      <div className="wf-ask-plh">
-        <span className="wf-ask-plh-rk" aria-hidden="true">{card.rank}</span>
-        <div className="wf-ask-plh-main">
-          <h3 className="wf-ask-plh-nm" id={headingId} data-testid="ask-plan-name">
-            <span className="sr-only">{`Plan this, pick ${card.rank}: `}</span>
-            {card.name}
-          </h3>
-          <div className="wf-ask-l2" data-testid="ask-plan-sub">
-            <span className="wf-ask-evb" data-target={card.targetType}>
-              {card.night ? nightKindWord(card) : dayKindWord(card)}
-            </span>
-            <span data-testid="ask-plan-when"><Facts items={pickWhen(card)} /></span>
-            {card.night
-              ? <NightScore card={card} testId="ask-plan-score" />
-              : <PickScore card={card} testId="ask-plan-score" className="wf-ask-plh-sc" />}
-          </div>
-        </div>
-      </div>
-      <dl className="wf-ask-figs" data-testid="ask-plan-figs">
-        <Figure label="Leave home" testId="ask-plan-leave">
-          {figures.leave && (
-            <>
-              {figures.leave.dayWord && (
-                <b data-testid="ask-plan-leave-day">{`${figures.leave.dayWord} `}</b>
-              )}
-              <b>{figures.leave.time}</b>
-            </>
-          )}
-        </Figure>
-        <Figure label="Drive" testId="ask-plan-drive">
-          {figures.drive && (
-            <>
-              <span aria-hidden="true">⌂ </span>
-              <span className="sr-only">From home </span>
-              {figures.drive}
-            </>
-          )}
-        </Figure>
-        {card.night ? (
-          <>
-            {/* A night has no golden or blue hour and no tide: its own two cells are the served dark window
-                and the served sky (Bortle class, moon). */}
-            <Figure label="Dark window" testId="ask-plan-window">
-              {figures.window && <span className="whitespace-nowrap">{figures.window}</span>}
-            </Figure>
-            <Figure label="Sky" testId="ask-plan-sky" multi>
-              {figures.sky && <Facts items={figures.sky} />}
-            </Figure>
-          </>
-        ) : (
-          <>
-            <Figure label="Best light" testId="ask-plan-light" multi>
-              {figures.light && figures.light.map((w) => (
-                // `label range`; the range never breaks across lines.
-                <span key={w.label} className="wf-ask-fig-w">
-                  {w.label}
-                  {' '}
-                  <span className="whitespace-nowrap">{w.range}</span>
-                </span>
-              ))}
-            </Figure>
-            <Figure label="Tide" testId="ask-plan-tide" tier={figures.tide?.tier} emptyWords="No tide data">
-              {figures.tide && <PickTide tide={figures.tide} labelled={false} />}
-            </Figure>
-          </>
-        )}
-      </dl>
+      <PlanHead card={card} headingId={headingId} />
+      <PlanFigures card={card} figures={figures} />
       {showNudge && (
         // The tick line's own button, word for word: the name is the LONG form whatever width draws
         // (label in name, WCAG 2.5.3), so the visible words are hidden from AT rather than named twice.

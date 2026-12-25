@@ -123,4 +123,8 @@ mutant_is_caught "a SHA with no version comment" 's/(build-push-action@[0-9a-f]{
 ssh_step_version() { awk '/uses: appleboy\/ssh-action@/ { on = 1 } on && /^          version:/ { print $2; exit }' "$1"; }
 assert_eq "the SSH action's downloaded program is pinned" "'1.8.2'" "$(ssh_step_version "$DEPLOY")"
 
+echo "-- the ledger is told which release was deployed (pre-release-backup.sh keeps a re-run's point by it)"
+assert_file_has "release version passed to the ledger" "$DEPLOY" \
+    'RELEASE_VERSION="${RELEASE_VERSION}" bash "${RELEASE_SCRIPTS}/record-deployed-images.sh"'
+
 finish_tests
