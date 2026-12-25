@@ -17,12 +17,14 @@
 #   3  inconclusive or infrastructure: ANY Cloudflare edge response (a cf-mitigated
 #      or cf-error-details header, "error code: 1xxx", "Attention Required"), a
 #      52x/530, no response at all or a curl error (a truncated body included), a
-#      missing tool, or the deadline ran out before a probe could start.
+#      missing tool, the deadline ran out before a probe could start, the clock could
+#      not be read, a probe did not report, or no probe ran or no request was sent.
 #      NEVER a reason to roll back.
 #   4  the smoke check itself is misconfigured: the smoke login answered 400, 401,
 #      403 or 429, the account still owes a first-login password change, the
 #      password is unset while SMOKE_LOGIN_REQUIRED=true, the password holds
-#      characters the SSH forwarding can mangle, or bad arguments.
+#      characters the SSH forwarding can mangle, a SMOKE_*_SECONDS or
+#      SMOKE_RETRY_INTERVAL value that is not a whole number, or bad arguments.
 #      NEVER a reason to roll back.
 # When probes disagree the order is 1, then 4, then 3: a real break is never hidden
 # behind a misconfiguration or an edge answer elsewhere. (A login that 5xx'd and
@@ -102,7 +104,7 @@ DEADLINE_SECONDS="${SMOKE_DEADLINE_SECONDS:-120}"
 # jq reads both from the environment, so neither reaches an argv.
 export SMOKE_DEPLOY_USERNAME="${SMOKE_DEPLOY_USERNAME:-smoke-deploy}"
 PASSWORD_SET=0
-[ -n "${SMOKE_DEPLOY_PASSWORD:-}" ] && PASSWORD_SET=1
+[[ -n "${SMOKE_DEPLOY_PASSWORD:-}" ]] && PASSWORD_SET=1
 export SMOKE_DEPLOY_PASSWORD="${SMOKE_DEPLOY_PASSWORD:-}"
 LOGIN_REQUIRED="${SMOKE_LOGIN_REQUIRED:-}"
 RELEASE_VERSION="${RELEASE_VERSION:-}"
@@ -116,16 +118,33 @@ for numeric in "$RETRY_SECONDS" "$RETRY_INTERVAL" "$DEADLINE_SECONDS"; do
     esac
 done
 
+# For a number from outside, already known to be digits only: $(( )) and [[ ]] read it as arithmetic (08 is an
+# error, 010 is 8, and a huge value wraps round). Prints it as the decimal number it is, or fails when it has
+# too many digits to hold.
+decimal() {
+    local n="${1#"${1%%[!0]*}"}"
+    [[ ${#n} -le 18 ]] || return 1
+    echo "$((10#0$n))"
+}
+
+too_long() {
+    echo "post-deploy-smoke: $1 has too many digits to be a number of seconds." >&2
+    exit 4
+}
+RETRY_SECONDS="$(decimal "$RETRY_SECONDS")" || too_long SMOKE_RETRY_SECONDS
+RETRY_INTERVAL="$(decimal "$RETRY_INTERVAL")" || too_long SMOKE_RETRY_INTERVAL
+DEADLINE_SECONDS="$(decimal "$DEADLINE_SECONDS")" || too_long SMOKE_DEADLINE_SECONDS
+
 # appleboy/ssh-action forwards `envs:` as shell exports, so a quote, backslash, dollar sign or backtick in the
 # secret can arrive altered. Refuse the value before it is used; it is never printed.
 #
 # SMOKE_PASSWORD_CHARSET_CHECK=off exists for ONE caller: the Playwright project, which runs this script directly
 # (no SSH forwarding) against the seeded `pro` account whose fixed password contains a '#'. Never set it in deploy.
-if [ "$PASSWORD_SET" -eq 1 ] && [ "${SMOKE_PASSWORD_CHARSET_CHECK:-on}" != off ]; then
+if [[ "$PASSWORD_SET" -eq 1 ]] && [[ "${SMOKE_PASSWORD_CHARSET_CHECK:-on}" != off ]]; then
     case "$SMOKE_DEPLOY_PASSWORD" in
         *[!A-Za-z0-9._-]*)
             echo "FAIL smoke password: SMOKE_DEPLOY_PASSWORD contains characters the SSH forwarding can mangle (use only A-Z a-z 0-9 . _ -) [smoke misconfigured]"
-            [ -z "${GITHUB_ACTIONS:-}" ] || echo "::error::post-deploy-smoke: SMOKE_DEPLOY_PASSWORD contains characters the SSH forwarding can mangle (use only A-Z a-z 0-9 . _ -)"
+            [[ -z "${GITHUB_ACTIONS:-}" ]] || echo "::error::post-deploy-smoke: SMOKE_DEPLOY_PASSWORD contains characters the SSH forwarding can mangle (use only A-Z a-z 0-9 . _ -)"
             exit 4 ;;
     esac
 fi
@@ -138,8 +157,29 @@ for tool in curl jq; do
 done
 
 MIN_PROBE_SECONDS=10
-now() { date +%s; }
-START_AT="$(now)"
+
+# Reads the clock into NOW. Anything but digits would end a later $(( )) with 1, "release broken", so it ends the run
+# as inconclusive here instead, unless a break has already been reported. Never call it in $(...): the exit must be ours.
+read_clock() {
+    local raw
+    raw="$(date +%s)" || raw=""
+    case "$raw" in
+        ''|*[!0-9]*) clock_unreadable ;;
+    esac
+    NOW="$(decimal "$raw")" || clock_unreadable
+}
+
+clock_unreadable() {
+    local msg="could not read the clock (date +%s did not answer with a number of seconds)"
+    echo "FAIL ${msg} [inconclusive]"
+    [[ -z "${GITHUB_ACTIONS:-}" ]] || echo "::error::post-deploy-smoke: ${msg}"
+    [[ "${HAS1:-0}" -ne 1 ]] || exit 1
+    [[ "${HAS4:-0}" -ne 1 ]] || exit 4
+    exit 3
+}
+
+read_clock
+START_AT="$NOW"
 DEADLINE_AT=$((START_AT + DEADLINE_SECONDS))
 
 WORK="$(mktemp -d)" || exit 3
@@ -152,6 +192,9 @@ REQBODY="${WORK}/request-body"
 : >"$HDR"; : >"$BODY"; : >"$ERRF"
 
 PROBES=0
+# Probes begun, and requests actually sent: see finish().
+STARTED=0
+REQUESTS=0
 FAILED=0
 HAS1=0
 HAS3=0
@@ -178,7 +221,7 @@ trap cleanup EXIT
 
 # --- Output ---------------------------------------------------------------------
 annotate() {
-    if [ -n "${GITHUB_ACTIONS:-}" ]; then
+    if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
         printf '::%s::%s\n' "$1" "$2"
     fi
 }
@@ -186,7 +229,7 @@ annotate() {
 report_probe() {
     local name="$1" rc="$2" msg="$3"
     PROBES=$((PROBES + 1))
-    if [ "$rc" -eq 0 ]; then
+    if [[ "$rc" -eq 0 ]]; then
         printf 'ok  %s: %s\n' "$name" "$msg"
         return
     fi
@@ -216,11 +259,12 @@ http() {
     # Never clamped below 10 s by the overall deadline: a request cut short would look like a broken release.
     # run_probe stops STARTING probes when less than MIN_PROBE_SECONDS remain instead.
     local mt=20
-    [ -n "$FORCE_MAXT" ] && mt="$FORCE_MAXT"
+    [[ -n "$FORCE_MAXT" ]] && mt="$FORCE_MAXT"
     : >"$HDR"; : >"$BODY"; : >"$ERRF"
     local args=(-sS --compressed -o "$BODY" -D "$HDR" -w '%{http_code}' --max-time "$mt" -A "$UA")
-    [ "$method" = GET ] || args+=(-X "$method")
+    [[ "$method" = GET ]] || args+=(-X "$method")
     CURL_RC=0
+    REQUESTS=$((REQUESTS + 1))
     HTTP_CODE="$(curl "${args[@]}" "$@" "${BASE}${path}" 2>"$ERRF")" || CURL_RC=$?
     case "$HTTP_CODE" in
         [0-9][0-9][0-9]) ;;
@@ -228,7 +272,7 @@ http() {
     esac
     # Any curl failure (a timeout, a reset, a truncated or undecodable body) is transport, whatever status line
     # arrived first: a half-read page says nothing about the release.
-    if [ "$CURL_RC" -ne 0 ]; then
+    if [[ "$CURL_RC" -ne 0 ]]; then
         HTTP_CODE=000
     fi
 }
@@ -273,34 +317,38 @@ transport_problem() {
 # (do not retry) and R_WARN; the LAST attempt decides.
 run_probe() {
     local name="$1" fn="$2" limit left
+    STARTED=$((STARTED + 1))
     # A probe needs a full request's worth of time (10 s), so none is started closer to the deadline than that.
-    if [ "$(now)" -ge $((DEADLINE_AT - MIN_PROBE_SECONDS)) ]; then
+    read_clock
+    if [[ "$NOW" -ge $((DEADLINE_AT - MIN_PROBE_SECONDS)) ]]; then
         SKIPPED_DEADLINE=1
         report_probe "$name" 3 "not run: less than ${MIN_PROBE_SECONDS}s left of the ${DEADLINE_SECONDS}s overall deadline"
         return
     fi
-    limit=$(($(now) + RETRY_SECONDS))
-    [ "$limit" -gt "$DEADLINE_AT" ] && limit="$DEADLINE_AT"
+    limit=$((NOW + RETRY_SECONDS))
+    [[ "$limit" -gt "$DEADLINE_AT" ]] && limit="$DEADLINE_AT"
     while :; do
         R_RC=0; R_MSG=""; R_FINAL=0; R_WARN=""
         "$fn"
-        [ "$R_RC" -eq 0 ] && break
-        [ "$R_FINAL" -eq 1 ] && break
-        left=$((limit - $(now)))
-        [ "$left" -le 0 ] && break
-        [ "$left" -gt "$RETRY_INTERVAL" ] && left="$RETRY_INTERVAL"
+        [[ "$R_RC" -eq 0 ]] && break
+        [[ "$R_FINAL" -eq 1 ]] && break
+        read_clock
+        left=$((limit - NOW))
+        [[ "$left" -le 0 ]] && break
+        [[ "$left" -gt "$RETRY_INTERVAL" ]] && left="$RETRY_INTERVAL"
         sleep "$left"
     done
     report_probe "$name" "$R_RC" "$R_MSG"
-    [ -z "$R_WARN" ] || warn "$name" "$R_WARN"
+    [[ -z "$R_WARN" ]] || warn "$name" "$R_WARN"
 }
 
 # --- 1. The shell -----------------------------------------------------------------
 CACHE_DETAIL=""
 check_shell() {
-    http GET "/?smoke=$(now)-$$" -H 'Accept: text/html'
+    # The request count makes each attempt's URL its own: NOW was read before the sleep that led here.
+    http GET "/?smoke=${NOW}-$$-${REQUESTS}" -H 'Accept: text/html'
     transport_problem && return 0
-    if [ "$HTTP_CODE" != 200 ]; then
+    if [[ "$HTTP_CODE" != 200 ]]; then
         R_RC=1; R_MSG="GET / -> ${HTTP_CODE}, not 200"; return 0
     fi
     local ctype
@@ -309,31 +357,31 @@ check_shell() {
         *text/html*) ;;
         *) R_RC=1; R_MSG="GET / content-type is '${ctype}', not text/html"; return 0 ;;
     esac
-    if [ -z "$(hdr content-security-policy)" ]; then
+    if [[ -z "$(hdr content-security-policy)" ]]; then
         R_RC=1; R_MSG="GET / carries no Content-Security-Policy header (nginx.conf not applied?)"; return 0
     fi
     local assets index asset
     assets="$(grep -oE '/assets/[A-Za-z0-9._~-]+\.(js|css)' "$BODY" | sort -u)"
     index="$(printf '%s\n' "$assets" | grep -E '^/assets/index-[^/]+\.js$' | head -1)"
-    if [ -z "$index" ]; then
+    if [[ -z "$index" ]]; then
         R_RC=1; R_MSG="the shell references no /assets/index-*.js"; return 0
     fi
     local count=0
     while IFS= read -r asset; do
-        [ -n "$asset" ] || continue
+        [[ -n "$asset" ]] || continue
         http GET "$asset"
         transport_problem && return 0
-        if [ "$HTTP_CODE" != 200 ]; then
+        if [[ "$HTTP_CODE" != 200 ]]; then
             R_RC=1; R_MSG="${asset} -> ${HTTP_CODE}, not 200 (broken frontend image?)"; return 0
         fi
         count=$((count + 1))
-        if [ "$asset" = "$index" ]; then
-            local cache maxage
+        if [[ "$asset" = "$index" ]]; then
+            local cache maxage age
             cache="$(grep -i '^cache-control:' "$HDR" | tr -d '\r' | tr '[:upper:]' '[:lower:]')"
             maxage="$(printf '%s\n' "$cache" | grep -oE 'max-age=[0-9]+' | head -1 | cut -d= -f2)"
             if printf '%s\n' "$cache" | grep -q 'immutable'; then
                 CACHE_DETAIL="immutable"
-            elif [ -n "$maxage" ] && [ "$maxage" -ge 86400 ]; then
+            elif [[ -n "$maxage" ]] && age="$(decimal "$maxage")" && [[ "$age" -ge 86400 ]]; then
                 CACHE_DETAIL="max-age=${maxage}"
             else
                 R_RC=1; R_MSG="${asset} Cache-Control is '${cache:-absent}': neither immutable nor max-age of a day or more"
@@ -349,18 +397,18 @@ check_health() {
     local path=/actuator/health/container
     http GET "$path"
     transport_problem && return 0
-    if [ "$HTTP_CODE" = 404 ] && [ "$ROLLBACK_MODE" = 1 ]; then
+    if [[ "$HTTP_CODE" = 404 ]] && [[ "$ROLLBACK_MODE" = 1 ]]; then
         path=/actuator/health
         http GET "$path"
         transport_problem && return 0
         # The aggregate includes the third-party probes (Open-Meteo, tides, Anthropic), so DOWN here says
         # nothing about the old build: inconclusive, never a failure.
-        if [ "$HTTP_CODE" != 200 ] || ! jq -e '.status == "UP"' "$BODY" >/dev/null 2>&1; then
+        if [[ "$HTTP_CODE" != 200 ]] || ! jq -e '.status == "UP"' "$BODY" >/dev/null 2>&1; then
             R_RC=3; R_MSG="GET ${path} -> ${HTTP_CODE} (the aggregate, used because the previous image has no container group; it includes third-party probes) — inconclusive"
             return 0
         fi
     fi
-    if [ "$HTTP_CODE" != 200 ]; then
+    if [[ "$HTTP_CODE" != 200 ]]; then
         R_RC=1; R_MSG="GET ${path} -> ${HTTP_CODE}, not 200"; return 0
     fi
     if ! jq -e '.status == "UP"' "$BODY" >/dev/null 2>&1; then
@@ -373,7 +421,7 @@ check_health() {
 check_auth_boundary() {
     http GET /api/briefing
     transport_problem && return 0
-    if [ "$HTTP_CODE" != 401 ]; then
+    if [[ "$HTTP_CODE" != 401 ]]; then
         R_RC=1; R_MSG="GET /api/briefing with no token -> ${HTTP_CODE}, not 401"; return 0
     fi
     R_MSG="GET /api/briefing with no token -> 401"
@@ -383,17 +431,17 @@ check_auth_boundary() {
 check_running_build() {
     local expected id
     expected="$(git -C "$GIT_DIR_HINT" rev-list -n1 "$RELEASE_VERSION" 2>/dev/null || true)"
-    if [ -z "$expected" ]; then
+    if [[ -z "$expected" ]]; then
         R_WARN="cannot resolve ${RELEASE_VERSION} in ${GIT_DIR_HINT}; running-build check skipped"
         R_MSG="skipped (tag not resolvable)"; return 0
     fi
     http GET /actuator/info
     transport_problem && return 0
     id=""
-    if [ "$HTTP_CODE" = 200 ]; then
+    if [[ "$HTTP_CODE" = 200 ]]; then
         id="$(jq -r '(.git.commit.id // empty) | if type == "object" then (.full // .abbrev // empty) else . end' "$BODY" 2>/dev/null || true)"
     fi
-    if [ -z "$id" ] || [ "${#id}" -lt 7 ]; then
+    if [[ -z "$id" ]] || [[ "${#id}" -lt 7 ]]; then
         R_WARN="/actuator/info (${HTTP_CODE}) carries no git.commit.id; cannot confirm the new build is the one running"
         R_MSG="skipped (no git.commit.id served)"; return 0
     fi
@@ -422,19 +470,19 @@ check_login() {
     rm -f "$REQBODY"
     # At most 3 attempts however long the retry window is: each one counts against the account's failed-sign-in
     # budget, and the limiter is what a hammering retry loop would trip.
-    [ "$LOGIN_ATTEMPTS" -lt 3 ] || R_FINAL=1
+    [[ "$LOGIN_ATTEMPTS" -lt 3 ]] || R_FINAL=1
     transport_problem && return 0
     case "$HTTP_CODE" in
         200)
             local token
             token="$(jq -r '.accessToken // empty' "$BODY" 2>/dev/null || true)"
-            if [ -z "$token" ]; then
+            if [[ -z "$token" ]]; then
                 R_RC=1; R_MSG="POST /api/auth/login -> 200 but with no accessToken"; return 0
             fi
             cp "$BODY" "$LOGIN_BODY"
             printf 'Authorization: Bearer %s\n' "$token" >"$AUTHFILE"
             token=""
-            if [ "$(jq -r '.passwordChangeRequired // false' "$LOGIN_BODY" 2>/dev/null)" = true ]; then
+            if [[ "$(jq -r '.passwordChangeRequired // false' "$LOGIN_BODY" 2>/dev/null)" = true ]]; then
                 R_RC=4; R_FINAL=1
                 R_MSG="login succeeded but ${SMOKE_DEPLOY_USERNAME} still has passwordChangeRequired=true: sign in once in a browser, change the temporary password, then update SMOKE_DEPLOY_PASSWORD"
                 return 0
@@ -443,7 +491,7 @@ check_login() {
             R_MSG="POST /api/auth/login -> 200" ;;
         400|401|403|429)
             R_FINAL=1
-            if [ "$LOGIN_SAW_5XX" -eq 1 ]; then
+            if [[ "$LOGIN_SAW_5XX" -eq 1 ]]; then
                 # Login already failed with a 5xx on this run, so what looks like a refusal now is the release
                 # breaking login (a half-started backend rejecting everyone), not a misconfigured account.
                 R_RC=1; R_MSG="POST /api/auth/login -> ${HTTP_CODE} after an earlier 5xx on this run: the release broke login"
@@ -466,16 +514,16 @@ authed_get_failed() {
     local path="$1"
     http GET "$path" -H "@${AUTHFILE}"
     transport_problem && return 0
-    if [ "$HTTP_CODE" = 403 ] && password_change_required_body; then
+    if [[ "$HTTP_CODE" = 403 ]] && password_change_required_body; then
         R_RC=4; R_FINAL=1
         R_MSG="GET ${path} -> 403 PASSWORD_CHANGE_REQUIRED: ${SMOKE_DEPLOY_USERNAME} must change its temporary password"
         return 0
     fi
-    if [ "$HTTP_CODE" = 204 ] && [ "$path" = /api/briefing ]; then
+    if [[ "$HTTP_CODE" = 204 ]] && [[ "$path" = /api/briefing ]]; then
         R_RC=1; R_MSG="GET /api/briefing -> 204: the cached briefing is missing or failed to deserialise"
         return 0
     fi
-    if [ "$HTTP_CODE" != 200 ]; then
+    if [[ "$HTTP_CODE" != 200 ]]; then
         R_RC=1; R_MSG="GET ${path} with a fresh token -> ${HTTP_CODE}, not 200"
         return 0
     fi
@@ -497,16 +545,16 @@ check_briefing() {
     slots="$(jq '[.days[]?.eventSummaries[]? | ((.regions[]?.slots[]?), (.unregioned[]?)) | select(.locationName != null)] | length' "$BODY" 2>/dev/null || echo 0)"
     gated="$(jq '[.. | objects | select(.gated == true)] | length' "$BODY" 2>/dev/null || echo 0)"
     ratings="$(jq '[.days[]?.eventSummaries[]? | ((.regions[]?.slots[]?), (.unregioned[]?)) | .claudeRating | select(. != null)] | length' "$BODY" 2>/dev/null || echo 0)"
-    if [ "${days:-0}" -lt 1 ]; then
+    if [[ "${days:-0}" -lt 1 ]]; then
         R_RC=1; R_MSG="GET /api/briefing -> 200 but with no days"; return 0
     fi
-    if [ "${slots:-0}" -lt 1 ]; then
+    if [[ "${slots:-0}" -lt 1 ]]; then
         R_RC=1; R_MSG="GET /api/briefing -> 200 but no slot carries a locationName (regioned or unregioned)"; return 0
     fi
-    if [ "$ROLLBACK_MODE" -eq 0 ] && [ "${gated:-0}" -gt 0 ]; then
+    if [[ "$ROLLBACK_MODE" -eq 0 ]] && [[ "${gated:-0}" -gt 0 ]]; then
         R_RC=1; R_MSG="GET /api/briefing -> 200 but ${gated} gated marker(s) are present: a PRO reader is being served the Lite shape"; return 0
     fi
-    if [ "${ratings:-0}" -lt 1 ]; then
+    if [[ "${ratings:-0}" -lt 1 ]]; then
         R_WARN="the briefing carries no served rating (a quiet day can; not a failure)"
     fi
     R_MSG="GET /api/briefing -> 200, ${days} day(s), ${slots} slot(s), ${ratings:-0} served rating(s)"
@@ -520,71 +568,79 @@ check_settings() {
 # Ends the smoke session: revokes the refresh token and bumps the account's credentials version.
 # Also run from the EXIT trap (quiet), so a probe that dies half way still logs out.
 do_logout() {
-    [ "$LOGGED_OUT" -eq 0 ] || return 0
-    [ -s "$LOGIN_BODY" ] && [ -s "$AUTHFILE" ] || return 0
+    [[ "$LOGGED_OUT" -eq 0 ]] || return 0
+    [[ -s "$LOGIN_BODY" ]] && [[ -s "$AUTHFILE" ]] || return 0
     LOGGED_OUT=1
     FORCE_MAXT=10
     jq -c '{refreshToken: .refreshToken}' "$LOGIN_BODY" >"$REQBODY"
     http POST /api/auth/logout -H "@${AUTHFILE}" -H 'Content-Type: application/json' --data "@${REQBODY}"
     rm -f "$REQBODY"
     FORCE_MAXT=""
-    if [ "$HTTP_CODE" = 200 ]; then
-        [ "${1:-}" = quiet ] || printf 'ok  logout: POST /api/auth/logout -> 200\n'
+    if [[ "$HTTP_CODE" = 200 ]]; then
+        [[ "${1:-}" = quiet ]] || printf 'ok  logout: POST /api/auth/logout -> 200\n'
     else
-        [ "${1:-}" = quiet ] && return 0
+        [[ "${1:-}" = quiet ]] && return 0
         warn "logout" "POST /api/auth/logout -> ${HTTP_CODE}; the smoke session may still be open"
     fi
 }
 
 skip_login() {
     local msg="logged-in probes SKIPPED: SMOKE_DEPLOY_PASSWORD is not set, so login, the briefing shape and the served ratings are NOT being checked"
-    if [ "$LOGIN_REQUIRED" = true ]; then
+    if [[ "$LOGIN_REQUIRED" = true ]]; then
+        STARTED=$((STARTED + 1))
         report_probe "logged in" 4 "SMOKE_DEPLOY_PASSWORD is not set and SMOKE_LOGIN_REQUIRED=true"
         return
     fi
     warn "logged in" "$msg"
-    if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
         printf '%s\n' "- :warning: post-deploy smoke: ${msg}." >>"$GITHUB_STEP_SUMMARY" 2>/dev/null || true
     fi
 }
 
 finish() {
     local rc=0 why="all probes passed"
-    if [ "$HAS1" -eq 1 ]; then
+    # Whatever stopped the probes from running, a check that looked at nothing has not passed.
+    if [[ "$PROBES" -eq 0 ]]; then
+        rc=3; why="no probe ran, so nothing was checked"
+    elif [[ "$HAS1" -eq 1 ]]; then
         rc=1; why="the release is broken"
-    elif [ "$HAS4" -eq 1 ]; then
+    elif [[ "$STARTED" -ne "$PROBES" ]]; then
+        rc=3; why="$((STARTED - PROBES)) probe(s) did not report"
+    elif [[ "$HAS4" -eq 1 ]]; then
         rc=4; why="the smoke check is misconfigured"
-    elif [ "$HAS3" -eq 1 ] || [ "$SKIPPED_DEADLINE" -eq 1 ]; then
+    elif [[ "$HAS3" -eq 1 ]] || [[ "$SKIPPED_DEADLINE" -eq 1 ]]; then
         rc=3; why="inconclusive or infrastructure"
+    elif [[ "$REQUESTS" -eq 0 ]]; then
+        rc=3; why="no request was sent, so nothing was checked"
     fi
     echo "post-deploy-smoke: ${PROBES} probes, ${FAILED} failed -> exit ${rc} (${why})"
     exit "$rc"
 }
 
 # --- Run --------------------------------------------------------------------------
-echo "post-deploy-smoke: ${BASE}$([ "$ROLLBACK_MODE" = 1 ] && echo ' (rollback mode)')"
+echo "post-deploy-smoke: ${BASE}$([[ "$ROLLBACK_MODE" = 1 ]] && echo ' (rollback mode)')"
 
 run_probe "shell" check_shell
-[ "$ABORT" -eq 1 ] && finish
+[[ "$ABORT" -eq 1 ]] && finish
 run_probe "backend health" check_health
-[ "$ABORT" -eq 1 ] && finish
+[[ "$ABORT" -eq 1 ]] && finish
 run_probe "auth boundary" check_auth_boundary
-[ "$ABORT" -eq 1 ] && finish
-if [ "$ROLLBACK_MODE" -eq 0 ] && [ -n "$RELEASE_VERSION" ]; then
+[[ "$ABORT" -eq 1 ]] && finish
+if [[ "$ROLLBACK_MODE" -eq 0 ]] && [[ -n "$RELEASE_VERSION" ]]; then
     run_probe "running build" check_running_build
-    [ "$ABORT" -eq 1 ] && finish
+    [[ "$ABORT" -eq 1 ]] && finish
 fi
 
-if [ "$PASSWORD_SET" -eq 0 ]; then
+if [[ "$PASSWORD_SET" -eq 0 ]]; then
     skip_login
 else
     run_probe "login" check_login
-    [ "$ABORT" -eq 1 ] && finish
-    if [ "$LOGIN_OK" -eq 1 ]; then
+    [[ "$ABORT" -eq 1 ]] && finish
+    if [[ "$LOGIN_OK" -eq 1 ]]; then
         run_probe "briefing" check_briefing
-        [ "$ABORT" -eq 1 ] && finish
+        [[ "$ABORT" -eq 1 ]] && finish
         run_probe "user settings" check_settings
-        [ "$ABORT" -eq 1 ] && finish
+        [[ "$ABORT" -eq 1 ]] && finish
     fi
     do_logout
 fi

@@ -83,6 +83,9 @@
 #   A release failure outranks an infra one. Without --classify the exit code is
 #   1 for any failure, exactly as before, and --daily never classifies.
 #
+#   In every mode, a clock that cannot be read (`date +%s` not answering in digits)
+#   ends the run at once with 3: it says nothing about the release.
+#
 # Usage: ./prod-health.sh [--deploy [--classify]|--daily]
 #   COMPOSE_DIR     Directory holding docker-compose.yml (default: $HOME/goldenhour)
 #   HEALTH_TIMEOUT  Seconds to poll compose service health (default: 180)
@@ -143,6 +146,35 @@ report_fail() {
     fi
 }
 
+# Reads the clock into NOW, or ends the run with 3. Left to $(( )), a word or an 08 ends it with 1, "release broken",
+# and an empty answer never ends the polling loop. Never call it in $(...): the exit must be ours.
+read_clock() {
+    local raw
+    raw="$(date +%s)" || raw=""
+    case "$raw" in
+        ''|*[!0-9]*) clock_unreadable ;;
+    esac
+    raw="${raw#"${raw%%[!0]*}"}"
+    [[ ${#raw} -le 18 ]] || clock_unreadable
+    NOW=$((10#0$raw))
+}
+
+clock_unreadable() {
+    local msg="could not read the clock (date +%s did not answer with a number of seconds)"
+    echo "FAIL ${msg}"
+    if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
+        echo "::error::prod-health: ${msg}"
+    fi
+    exit 3
+}
+
+# True once HEALTH_TIMEOUT is up, by the clock or by the shell's own count, so that a clock which stands still or
+# runs backwards cannot keep the polling going for ever. Reads DEADLINE and STARTED_SECONDS.
+past_deadline() {
+    read_clock
+    [[ "$NOW" -ge "$DEADLINE" ]] || [[ $((SECONDS - STARTED_SECONDS)) -gt "$HEALTH_TIMEOUT" ]]
+}
+
 # --- 1. Compose services --------------------------------------------------
 #
 # goldenhour-db and goldenhour-backend both carry a healthcheck in
@@ -160,13 +192,14 @@ check_compose_services() {
         return
     fi
 
-    local deadline
-    deadline=$(( $(date +%s) + HEALTH_TIMEOUT ))
+    read_clock
+    DEADLINE=$((NOW + HEALTH_TIMEOUT))
+    STARTED_SECONDS=$SECONDS
 
     while true; do
         local raw
         if ! raw="$(cd "$COMPOSE_DIR" && docker compose ps --format json 2>&1)"; then
-            if [ "$(date +%s)" -ge "$deadline" ]; then
+            if past_deadline; then
                 report_fail "$name" "'docker compose ps' failed in ${COMPOSE_DIR}: ${raw}"
                 return
             fi
@@ -192,7 +225,7 @@ check_compose_services() {
             return
         fi
 
-        if [ "$(date +%s)" -ge "$deadline" ]; then
+        if past_deadline; then
             # The database being unhealthy is the host's problem; a healthy database under an unhealthy
             # backend or a stopped frontend is the release's.
             local failure_class="release"

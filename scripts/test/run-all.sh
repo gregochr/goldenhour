@@ -13,7 +13,7 @@ for t in "$HERE"/*.test.sh; do
     fi
 done
 
-if [ "$failed" -gt 0 ]; then
+if [[ "$failed" -gt 0 ]]; then
     echo ""
     echo "${failed} shell test file(s) failed."
     exit 1

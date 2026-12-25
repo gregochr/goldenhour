@@ -162,25 +162,7 @@ public class TideFactDeriver {
         String lunarPhase = lunarPhaseService.getMoonPhase(eventDate);
         Boolean moonAtPerigee = lunarPhaseService.isMoonAtPerigee(eventDate);
 
-        // Statistical size signals (empirical, from historical tide data). Carried as two
-        // independent raw booleans so neither consumer's reconstruction is lossy.
-        boolean heightAboveP95 = false;
-        boolean heightAboveSpringThreshold = false;
-        BigDecimal springTideThresholdMetres = null;
-        BigDecimal avgRangeMetres = null;
-        BigDecimal highTideHeight = tideData.nextHighTideHeightMetres();
-        if (highTideHeight != null) {
-            Optional<TideStats> statsMaybe = tideService.getTideStats(locationId);
-            if (statsMaybe.isPresent()) {
-                TideStats stats = statsMaybe.get();
-                springTideThresholdMetres = stats.springTideThreshold();
-                avgRangeMetres = stats.avgRangeMetres();
-                heightAboveP95 = stats.p95HighMetres() != null
-                        && highTideHeight.compareTo(stats.p95HighMetres()) > 0;
-                heightAboveSpringThreshold = stats.springTideThreshold() != null
-                        && highTideHeight.compareTo(stats.springTideThreshold()) > 0;
-            }
-        }
+        HeightSignals heights = heightSignals(locationId, tideData.nextHighTideHeightMetres());
 
         return Optional.of(new TideDerivation(
                 tideData.tideState(),
@@ -195,12 +177,42 @@ public class TideFactDeriver {
                 lunarTideType,
                 lunarPhase,
                 moonAtPerigee,
-                heightAboveP95,
-                heightAboveSpringThreshold,
-                springTideThresholdMetres,
-                avgRangeMetres,
+                heights.aboveP95(),
+                heights.aboveSpringThreshold(),
+                heights.springTideThresholdMetres(),
+                heights.avgRangeMetres(),
                 tideAlignmentQuality,
                 tideMatch));
+    }
+
+    /**
+     * The statistical size signals (empirical, from historical tide data) for a high water. Carried as two
+     * independent raw booleans so neither consumer's reconstruction is lossy. With no height the statistics
+     * are not read.
+     */
+    private HeightSignals heightSignals(Long locationId, BigDecimal highTideHeight) {
+        if (highTideHeight == null) {
+            return HeightSignals.NONE;
+        }
+        Optional<TideStats> statsMaybe = tideService.getTideStats(locationId);
+        if (statsMaybe.isEmpty()) {
+            return HeightSignals.NONE;
+        }
+        TideStats stats = statsMaybe.get();
+        boolean aboveP95 = stats.p95HighMetres() != null
+                && highTideHeight.compareTo(stats.p95HighMetres()) > 0;
+        boolean aboveSpringThreshold = stats.springTideThreshold() != null
+                && highTideHeight.compareTo(stats.springTideThreshold()) > 0;
+        return new HeightSignals(aboveP95, aboveSpringThreshold, stats.springTideThreshold(),
+                stats.avgRangeMetres());
+    }
+
+    /** What a location's stored tide statistics say about one high water. */
+    private record HeightSignals(boolean aboveP95, boolean aboveSpringThreshold,
+            BigDecimal springTideThresholdMetres, BigDecimal avgRangeMetres) {
+
+        /** No height or no statistics. */
+        private static final HeightSignals NONE = new HeightSignals(false, false, null, null);
     }
 
     /**

@@ -18,6 +18,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Builds the enriched "science showing" fact line for the STORM_SURGE pill.
@@ -87,15 +88,9 @@ public class StormSurgeFactsBuilder {
                 ? candidate : null;
 
         List<HotTopicFact> facts = new ArrayList<>();
-        Double hs = marineWaveRepository
-                .findByLocation_IdAndEvaluationDateAndEventType(
-                        rep.location().getId(), rep.date(), rep.eventType())
-                .map(MarineWaveEntity::getSignificantWaveHeightMetres)
-                .orElse(null);
-        boolean haveWaves = hs != null;
-        if (haveWaves) {
-            facts.add(HotTopicFact.metric("waves", metres(hs) + " · " + SeaState.fromHs(hs).label()));
-        }
+        Optional<HotTopicFact> waves = waveFact(rep);
+        waves.ifPresent(facts::add);
+        boolean haveWaves = waves.isPresent();
 
         // The surge chip stands down when a curve is attached. Both are the same quantity, and the
         // pill was printing two of them: the curve's day peak ("+0.72 m at 14:00") beside the
@@ -105,29 +100,15 @@ public class StormSurgeFactsBuilder {
         // suppressed-chart path the chip is the only magnitude the pill has, so it stays.
         boolean haveCurve = surgeRun != null;
         if (surge != null && !haveCurve) {
-            // Plain-language framing: the surge IS the water raised above the predicted tide.
-            // States its INSTANT, not just its magnitude. This scalar is sampled at the next high
-            // tide after the slot's solar event — a different moment from the curve's day peak,
-            // and a reader shown a bare "0.6 m above normal" has no way to know which of the two
-            // they are looking at, or that the difference is timing rather than disagreement.
-            //
-            // Qualitative on purpose: "at high water" is true BY CONSTRUCTION (ForecastDataAugmentor
-            // samples at nextHighTideTime), whereas the exact clock time is not recoverable —
-            // SlotSignals.Readings stores no timestamp, and a day has two high waters, so
-            // naming one would be a guess dressed as a measurement. Do not "improve" this into a
-            // specific time without persisting the instant it was actually taken at.
-            facts.add(new HotTopicFact("surge",
-                    metres(surge) + " above normal at high water", null, !haveWaves, false));
+            facts.add(surgeFact(surge, !haveWaves));
         }
 
         Double windMs = rep.readings().surgeWindSpeedMs();
         if (windMs != null) {
-            HotTopicFact windFact = HotTopicFact.metric(
-                    "wind", wind(windMs, rep.readings().surgeWindDirectionDegrees()));
             // Emphasis followed the surge chip's absence before; with the chip gone on the curve
             // path, wind carries it when there are no waves, so the line still has a lead fact
             // rather than nothing but an optional one.
-            facts.add(haveCurve && !haveWaves ? windFact : windFact.asOptional());
+            facts.add(windFact(windMs, rep.readings().surgeWindDirectionDegrees(), haveCurve && !haveWaves));
         }
 
         HotTopic enriched = facts.isEmpty() ? topic : topic.withScience(facts, NOTE);
@@ -135,6 +116,37 @@ public class StormSurgeFactsBuilder {
         // The curve is attached AFTER withScience, never before: every wither rebuilds the record
         // positionally, so attaching first and enriching second would silently drop it.
         return surgeRun == null ? enriched : enriched.withSurgeRun(surgeRun);
+    }
+
+    /** The wave-height chip from the slot's marine sample, or empty when there is none. */
+    private Optional<HotTopicFact> waveFact(SlotSignals rep) {
+        return marineWaveRepository
+                .findByLocation_IdAndEvaluationDateAndEventType(
+                        rep.location().getId(), rep.date(), rep.eventType())
+                .map(MarineWaveEntity::getSignificantWaveHeightMetres)
+                .map(hs -> HotTopicFact.metric("waves", metres(hs) + " · " + SeaState.fromHs(hs).label()));
+    }
+
+    /** The surge chip, stating the instant it was sampled at. */
+    private static HotTopicFact surgeFact(double surge, boolean emphasis) {
+        // Plain-language framing: the surge IS the water raised above the predicted tide.
+        // States its INSTANT, not just its magnitude. This scalar is sampled at the next high
+        // tide after the slot's solar event — a different moment from the curve's day peak,
+        // and a reader shown a bare "0.6 m above normal" has no way to know which of the two
+        // they are looking at, or that the difference is timing rather than disagreement.
+        //
+        // Qualitative on purpose: "at high water" is true BY CONSTRUCTION (ForecastDataAugmentor
+        // samples at nextHighTideTime), whereas the exact clock time is not recoverable —
+        // SlotSignals.Readings stores no timestamp, and a day has two high waters, so
+        // naming one would be a guess dressed as a measurement. Do not "improve" this into a
+        // specific time without persisting the instant it was actually taken at.
+        return new HotTopicFact("surge", metres(surge) + " above normal at high water", null, emphasis, false);
+    }
+
+    /** The wind chip: a lead fact when {@code leads}, otherwise optional. */
+    private static HotTopicFact windFact(double windMs, Double windDirectionDegrees, boolean leads) {
+        HotTopicFact fact = HotTopicFact.metric("wind", wind(windMs, windDirectionDegrees));
+        return leads ? fact : fact.asOptional();
     }
 
     /**
