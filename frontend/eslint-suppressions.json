@@ -206,14 +206,6 @@
       "count": 2
     }
   },
-  "src/components/WarningWhere.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/WarningsAdminPanel.jsx": {
     "complexity": {
       "count": 1
@@ -259,32 +251,8 @@
       "count": 1
     }
   },
-  "src/components/WindowSpotCard.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/WindowSpotSheet.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/WindowWarningsBody.jsx": {
     "complexity": {
-      "count": 1
-    }
-  },
-  "src/components/YourPlacesRow.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
       "count": 1
     }
   },

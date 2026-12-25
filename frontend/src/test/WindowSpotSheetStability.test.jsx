@@ -46,12 +46,14 @@ describe('WindowSpotSheet across presses and polls', () => {
   });
 
   it('keeps a card node, and focus on it, when a filter drops the cards above it', () => {
-    render(sheet({ barFloorId: 'any' }));
+    const far = [spot(1, 'Bamburgh', 5, { driveMinutes: 90 }), spot(2, 'Craster', 3)];
+    render(sheet({ barTierId: 'any', card: { when: 'Sunset', allSpots: far, reachMeasured: true } }));
     const craster = card('Craster');
     craster.focus();
 
-    press('window-spot-sheet-rating', /3/);
+    press('window-spot-sheet-reach', /45/);
 
+    expect(screen.queryByRole('button', { name: /Bamburgh/ })).toBeNull();
     expect(card('Craster')).toBe(craster);
     expect(craster).toHaveFocus();
   });
