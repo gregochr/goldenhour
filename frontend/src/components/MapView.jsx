@@ -1196,9 +1196,8 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
     askWindow, mapScreen, mapEvents, activeMapEvent, onAskContext, jumpFitOverride, heat, heatArea, regionsInScope,
   });
 
-  // A chosen pick is followed: `followAskChoice` says how. ⚠️ The effect stays here, not in the hook: its reference to
-  // `askPlaceName`, declared further down, is what keeps React Compiler skipping `MapView` whole. Without it lint
-  // reports every one of the component's older compiler findings.
+  // A chosen pick is followed (`followAskChoice` says how). Called from here, not from the hook, while React Compiler
+  // still skips `MapView`: docs/engineering/mapview-split-plan.md, D5 and Appendix C.
   useEffect(() => {
     followAskChoice({
       askWindow, paneVisible, askSuperseded, askRowFound, askMayOpenPlace, askPicks, askSelectedRank, askPlaceName,
