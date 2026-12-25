@@ -6,4 +6,5 @@ leave "Locating…" on screen or replace a newer message with an old one. And if
 is running, the answer about the old text is ignored.
 Skipping or leaving the screen also stops that request, so your location isn't sent after you've gone. You can look
 up a corrected postcode straight away, without waiting for the first answer, and a lookup that gets no answer now
-gives up after 10 seconds.
+gives up after 45 seconds. If a search fails after you have moved on to something else, it no longer
+pulls you back to the box.

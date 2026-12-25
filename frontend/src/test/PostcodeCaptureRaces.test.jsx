@@ -459,4 +459,57 @@ describe('PostcodeCapture: what a late press or a late answer can do', () => {
 
     expect(el('found-postcode')).toHaveTextContent('DH1 3SS');
   });
+
+  describe('where a failure leaves focus', () => {
+    const failures = [
+      ['a typed lookup', async (user) => {
+        const lookup = deferred();
+        lookupPostcode.mockReturnValue(lookup.promise);
+        await user.type(el('input'), 'zz{Enter}');
+        return () => lookup.reject(new Error('400'));
+      }],
+      ['a location request', async (user, requests) => {
+        await user.click(el('use-location'));
+        return () => requests[0].fail({ code: 1 });
+      }],
+    ];
+
+    it.each(failures)('%s that fails leaves focus where the reader moved it', async (_name, start) => {
+      const user = userEvent.setup();
+      const requests = heldGeolocation();
+      mount();
+      const fail = await start(user, requests);
+      el('secondary').focus();
+
+      await act(async () => { fail(); });
+
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+      expect(el('secondary')).toHaveFocus();
+    });
+
+    it.each(failures)('%s that fails puts focus in the field when nothing else holds it', async (_name, start) => {
+      const user = userEvent.setup();
+      const requests = heldGeolocation();
+      mount();
+      const fail = await start(user, requests);
+      // What a browser does when the pressed button is disabled; jsdom leaves focus on it.
+      act(() => { document.activeElement.blur(); });
+
+      await act(async () => { fail(); });
+
+      expect(el('input')).toHaveFocus();
+    });
+
+    it('a failed Look up press puts focus in the field although the button still holds it', async () => {
+      const user = userEvent.setup();
+      lookupPostcode.mockRejectedValue(new Error('400'));
+      mount();
+      await user.type(el('input'), 'zz');
+
+      await user.click(el('lookup'));
+
+      expect(el('input')).toHaveFocus();
+    });
+  });
 });
+

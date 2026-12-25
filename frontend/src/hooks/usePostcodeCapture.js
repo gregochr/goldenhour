@@ -116,6 +116,15 @@ export function useCaptureFocus({ autoFocus, result, saveError }) {
   return { inputRef, primaryRef, refocusFieldRef };
 }
 
+/**
+ * After a failed search, focus goes to the field, unless the reader has moved it somewhere else. A disabled
+ * control (held for the request) counts as nowhere, and so does the control pressed to start the search.
+ */
+function returnToField(inputRef, pressed) {
+  const at = document.activeElement;
+  if (!at || at === document.body || at.disabled || at === pressed) inputRef.current?.focus();
+}
+
 /** The one lookup failure sentence — the same string Settings uses. */
 const INVALID_POSTCODE = 'Invalid postcode';
 
@@ -129,12 +138,12 @@ const INVALID_POSTCODE = 'Invalid postcode';
  *
  * @param {object} options
  * @param {function} options.setResult sets (or clears) the looked-up place in the confirmation row
- * @param {object} options.inputRef the field, focused when a request that disabled the pressed control fails
+ * @param {object} options.inputRef the field, focused when a request fails and nothing else holds focus
  * @param {boolean} options.writing whether a save or skip is out; nothing is looked up meanwhile
  * @returns {{postcode: string, setPostcode: function, lookingUp: boolean, lookupError: ?string,
  *            error: ?string, available: boolean, locating: boolean, lookUp: function(): Promise<void>,
- *            locate: function(): Promise<void>, dropLocation: function(): void}} {@code error} is the location sentence if there is one,
- *   else the lookup's; only {@code lookupError} marks the field
+ *            locate: function(): Promise<void>, dropLocation: function(): void}} {@code error} is the
+ *   location sentence if there is one, else the lookup's; only {@code lookupError} marks the field
  */
 export function usePostcodeLookup({ setResult, inputRef, writing }) {
   const [postcode, setText] = useState('');
@@ -189,7 +198,7 @@ export function usePostcodeLookup({ setResult, inputRef, writing }) {
       if (stale()) return;
       setLookupError(INVALID_POSTCODE);
       // The Look up button the reader pressed was disabled for the request.
-      inputRef.current?.focus();
+      returnToField(inputRef);
     } finally {
       if (!replaced()) ask(null);
     }
@@ -200,6 +209,7 @@ export function usePostcodeLookup({ setResult, inputRef, writing }) {
     ask(null);
     setLookupError(null);
     const seq = lookupSeq.current;
+    const pressed = document.activeElement;
     const found = await requestLocation();
     if (seq !== lookupSeq.current) return;
     if (found) {
@@ -207,7 +217,7 @@ export function usePostcodeLookup({ setResult, inputRef, writing }) {
       setResult(found);
     } else {
       // The link the reader pressed was disabled while locating.
-      inputRef.current?.focus();
+      returnToField(inputRef, pressed);
     }
   }
 

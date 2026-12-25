@@ -38,9 +38,9 @@ describe('settingsApi', () => {
   });
 
   describe('lookupPostcode', () => {
-    it('sends the wrapped postcode, gives up after 10 s and returns the data', async () => {
+    it('sends the wrapped postcode, gives up only after 45 s and returns the data', async () => {
       expect(await lookupPostcode('NE1 1AA')).toBe('body');
-      expect(apiClient.post).toHaveBeenCalledWith(`${BASE}/home/lookup`, { postcode: 'NE1 1AA' }, { timeout: 10000 });
+      expect(apiClient.post).toHaveBeenCalledWith(`${BASE}/home/lookup`, { postcode: 'NE1 1AA' }, { timeout: 45000 });
     });
   });
 
