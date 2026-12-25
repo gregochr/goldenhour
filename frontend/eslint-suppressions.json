@@ -958,19 +958,6 @@
       "count": 2
     }
   },
-  "src/utils/askConversation.js": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/utils/askModel.js": {
-    "complexity": {
-      "count": 2
-    }
-  },
   "src/utils/bigSeas.js": {
     "complexity": {
       "count": 2
