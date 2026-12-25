@@ -783,7 +783,7 @@ class SpringTideHotTopicStrategyTest {
     // ── The two axes, varied independently ───────────────────────────────────
 
     /**
-     * The full truth table of {@code isSpringNotKing}, one row per (lunar × height) combination.
+     * The full truth table of the spring-day rule, one row per (lunar × height) combination.
      *
      * <p><b>This test exists because its absence shipped a regression.</b> Every other fixture in
      * this file comes from {@link #buildDay}, which until now derived the height flags <em>from</em>
@@ -812,7 +812,7 @@ class SpringTideHotTopicStrategyTest {
         // Neither — an ordinary neap day, and the row that fails if the predicate becomes a pass.
         "REGULAR_TIDE, false, false",
     })
-    void isSpringNotKing_bothAxesAreObservableIndependently(
+    void springDay_bothAxesAreObservableIndependently(
             LunarTideType lunar, boolean aboveSpringThreshold, boolean expectPill) {
         when(briefingService.getCachedDays()).thenReturn(List.of(
                 buildDayWithAxes(TODAY, lunar, "New Moon", aboveSpringThreshold, false)));
@@ -836,7 +836,7 @@ class SpringTideHotTopicStrategyTest {
      * <p><b>The height flags are deliberately false here, and that is the whole point of this
      * helper.</b> It used to set them <em>from</em> the lunar type — KING got both, SPRING got
      * {@code heightAboveSpringThreshold}, REGULAR got {@code TideInfo.NONE} — which made the two
-     * axes perfectly correlated across every fixture in this file. {@code isSpringNotKing} reads
+     * axes perfectly correlated across every fixture in this file. {@code TideTopicSupport.isTidal} reads
      * {@code (lunar == SPRING || heightAboveSpringThreshold)}, so under that correlation the two
      * arms were indistinguishable: deleting the height arm was a no-op to 35 of 38 tests, and when
      * someone did delete it the suite stayed green while the Plan tab's tide pill vanished for a
@@ -844,7 +844,8 @@ class SpringTideHotTopicStrategyTest {
      *
      * <p>With the flags pinned false, a day built here exercises the <b>lunar arm alone</b>, which
      * is what every caller of this helper is actually testing. To vary the other axis use
-     * {@link #buildDayWithAxes}; the full truth table is pinned by {@code axesAreIndependent}.
+     * {@link #buildDayWithAxes}; the full truth table is pinned by
+     * {@code springDay_bothAxesAreObservableIndependently}.
      *
      * @param date     the briefing date
      * @param tideType the lunar classification

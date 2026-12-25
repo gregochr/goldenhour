@@ -99,20 +99,9 @@ public final class CloudPointCacheReader {
                 lat, lon, solarAzimuthDeg);
 
         try {
-            int solarLowSum = 0;
-            int solarMidSum = 0;
-            int solarHighSum = 0;
-            for (int i = 0; i < DirectionalSamplingGeometry.SOLAR_CONE_POINT_COUNT; i++) {
-                OpenMeteoForecastResponse f = cloudCache.get(points.get(i)[0], points.get(i)[1]);
-                if (f == null) {
-                    return null;
-                }
-                int idx = TimeSlotUtils.findBestIndex(f.getHourly().getTime(),
-                        solarEventTime, targetType);
-                OpenMeteoForecastResponse.Hourly h = f.getHourly();
-                solarLowSum += h.getCloudCoverLow().get(idx);
-                solarMidSum += h.getCloudCoverMid().get(idx);
-                solarHighSum += h.getCloudCoverHigh().get(idx);
+            ConeCloud solar = coneCloud(points, solarEventTime, targetType, cloudCache);
+            if (solar == null) {
+                return null;
             }
 
             // Antisolar (index 3)
@@ -127,41 +116,19 @@ public final class CloudPointCacheReader {
             OpenMeteoForecastResponse.Hourly ah = antisolarF.getHourly();
 
             // Far solar (index 4)
-            Integer farSolarLow = null;
-            Integer farSolarMid = null;
-            Integer farSolarHigh = null;
-            Integer farLowDark = null;
-            Integer farMidDark = null;
-            Integer farHighDark = null;
-            OpenMeteoForecastResponse farF = cloudCache.get(
-                    points.get(DirectionalSamplingGeometry.FAR_SOLAR_POINT_INDEX)[0],
-                    points.get(DirectionalSamplingGeometry.FAR_SOLAR_POINT_INDEX)[1]);
-            if (farF != null) {
-                OpenMeteoForecastResponse.Hourly fh = farF.getHourly();
-                int farIdx = TimeSlotUtils.findBestIndex(fh.getTime(), solarEventTime, targetType);
-                farSolarLow = fh.getCloudCoverLow().get(farIdx);
-                // Recorded, never prompted: null-safe reads that cannot throw.
-                int darkIdx = TimeSlotUtils.darkSideIndex(farIdx, targetType);
-                farSolarMid = OpenMeteoResponseParser.integerAt(fh.getCloudCoverMid(), farIdx);
-                farSolarHigh = OpenMeteoResponseParser.integerAt(fh.getCloudCoverHigh(), farIdx);
-                farLowDark = OpenMeteoResponseParser.integerAt(fh.getCloudCoverLow(), darkIdx);
-                farMidDark = OpenMeteoResponseParser.integerAt(fh.getCloudCoverMid(), darkIdx);
-                farHighDark = OpenMeteoResponseParser.integerAt(fh.getCloudCoverHigh(), darkIdx);
-            }
+            double[] farPoint = points.get(DirectionalSamplingGeometry.FAR_SOLAR_POINT_INDEX);
+            FarSolarCloud far = farSolarCloud(farPoint, solarEventTime, targetType, cloudCache);
 
             // Pressure levels: own failure isolation, can never affect any other field.
-            double[] farPoint = points.get(DirectionalSamplingGeometry.FAR_SOLAR_POINT_INDEX);
             Integer[] levels = readPressureLevels(
                     cloudCache.getPressureLevels(farPoint[0], farPoint[1]), solarEventTime, targetType);
 
             return new DirectionalCloudData(
-                    solarLowSum / DirectionalSamplingGeometry.SOLAR_CONE_POINT_COUNT,
-                    solarMidSum / DirectionalSamplingGeometry.SOLAR_CONE_POINT_COUNT,
-                    solarHighSum / DirectionalSamplingGeometry.SOLAR_CONE_POINT_COUNT,
+                    solar.low(), solar.mid(), solar.high(),
                     ah.getCloudCoverLow().get(antisolarIdx),
                     ah.getCloudCoverMid().get(antisolarIdx),
                     ah.getCloudCoverHigh().get(antisolarIdx),
-                    farSolarLow, farSolarMid, farSolarHigh, farLowDark, farMidDark, farHighDark,
+                    far.low(), far.mid(), far.high(), far.lowDark(), far.midDark(), far.highDark(),
                     levels[0], levels[1], levels[2], levels[3], levels[4], levels[5],
                     levels[6], levels[7]);
         } catch (Exception e) {
@@ -171,63 +138,122 @@ public final class CloudPointCacheReader {
     }
 
     /**
+     * The integer mean of the solar cone cells at the event's best slot, or null at the first cell that is not
+     * cached. Cells are read and summed one at a time, so a broken cell before a missing one still throws.
+     */
+    private static ConeCloud coneCloud(List<double[]> points, LocalDateTime solarEventTime,
+            TargetType targetType, CloudPointCache cloudCache) {
+        int solarLowSum = 0;
+        int solarMidSum = 0;
+        int solarHighSum = 0;
+        for (int i = 0; i < DirectionalSamplingGeometry.SOLAR_CONE_POINT_COUNT; i++) {
+            OpenMeteoForecastResponse f = cloudCache.get(points.get(i)[0], points.get(i)[1]);
+            if (f == null) {
+                return null;
+            }
+            int idx = TimeSlotUtils.findBestIndex(f.getHourly().getTime(),
+                    solarEventTime, targetType);
+            OpenMeteoForecastResponse.Hourly h = f.getHourly();
+            solarLowSum += h.getCloudCoverLow().get(idx);
+            solarMidSum += h.getCloudCoverMid().get(idx);
+            solarHighSum += h.getCloudCoverHigh().get(idx);
+        }
+        return new ConeCloud(solarLowSum / DirectionalSamplingGeometry.SOLAR_CONE_POINT_COUNT,
+                solarMidSum / DirectionalSamplingGeometry.SOLAR_CONE_POINT_COUNT,
+                solarHighSum / DirectionalSamplingGeometry.SOLAR_CONE_POINT_COUNT);
+    }
+
+    /**
+     * The far solar cell at the event slot and the dark-side hour; every value null when the cell is not cached.
+     * A malformed low-cloud series throws.
+     */
+    private static FarSolarCloud farSolarCloud(double[] farPoint, LocalDateTime solarEventTime,
+            TargetType targetType, CloudPointCache cloudCache) {
+        OpenMeteoForecastResponse farF = cloudCache.get(farPoint[0], farPoint[1]);
+        if (farF == null) {
+            return FarSolarCloud.NONE;
+        }
+        OpenMeteoForecastResponse.Hourly fh = farF.getHourly();
+        int farIdx = TimeSlotUtils.findBestIndex(fh.getTime(), solarEventTime, targetType);
+        Integer farSolarLow = fh.getCloudCoverLow().get(farIdx);
+        // Recorded, never prompted: null-safe reads that cannot throw.
+        int darkIdx = TimeSlotUtils.darkSideIndex(farIdx, targetType);
+        return new FarSolarCloud(farSolarLow,
+                OpenMeteoResponseParser.integerAt(fh.getCloudCoverMid(), farIdx),
+                OpenMeteoResponseParser.integerAt(fh.getCloudCoverHigh(), farIdx),
+                OpenMeteoResponseParser.integerAt(fh.getCloudCoverLow(), darkIdx),
+                OpenMeteoResponseParser.integerAt(fh.getCloudCoverMid(), darkIdx),
+                OpenMeteoResponseParser.integerAt(fh.getCloudCoverHigh(), darkIdx));
+    }
+
+    /**
      * Extracts cloud approach data from a pre-fetched {@link CloudPointCache}.
      *
-     * @param lat              observer latitude
-     * @param lon              observer longitude
-     * @param solarAzimuthDeg  compass bearing of the sun
-     * @param solarEventTime   UTC time of the solar event
-     * @param currentTime      current UTC time
-     * @param targetType       SUNRISE or SUNSET
-     * @param windFromDeg      wind-from bearing
-     * @param windSpeedMs      wind speed in m/s
-     * @param cloudCache       pre-fetched cloud data cache
+     * @param query      the observer, sun and wind the approach is read against
+     * @param cloudCache pre-fetched cloud data cache
      * @return cloud approach data, or {@code null} if cache is incomplete
      */
-    public static CloudApproachData fetchCloudApproachDataFromCache(double lat, double lon,
-            int solarAzimuthDeg, LocalDateTime solarEventTime, LocalDateTime currentTime,
-            TargetType targetType, int windFromDeg, double windSpeedMs,
-            CloudPointCache cloudCache) {
+    public static CloudApproachData fetchCloudApproachDataFromCache(
+            DirectionalCloudFetcher.ApproachQuery query, CloudPointCache cloudCache) {
         try {
-            // Average the trend across the solar cone, not the centre bearing alone. These three
-            // points are already in the cache — computeDirectionalCloudPoints fetched them for the
-            // same observer, distance and bearings — so the smoothing costs no extra request.
-            List<double[]> conePoints = DirectionalSamplingGeometry.computeSolarConePoints(
-                    lat, lon, solarAzimuthDeg);
-            List<SolarCloudTrend> coneTrends = new ArrayList<>(conePoints.size());
-            for (double[] point : conePoints) {
-                OpenMeteoForecastResponse coneF = cloudCache.get(point[0], point[1]);
-                if (coneF != null) {
-                    coneTrends.add(OpenMeteoResponseParser.extractSolarTrend(
-                            coneF, solarEventTime, targetType));
-                }
-            }
-
-            SolarCloudTrend trend = SolarCloudTrend.average(coneTrends);
+            SolarCloudTrend trend = coneTrend(query, cloudCache);
             if (trend == null) {
                 return null;
             }
-
-            UpwindCloudSample upwind = null;
-            double[] upwindPoint = DirectionalSamplingGeometry.computeUpwindPoint(
-                    lat, lon, windFromDeg, windSpeedMs, currentTime, solarEventTime);
-            if (upwindPoint != null) {
-                OpenMeteoForecastResponse upwindF = cloudCache.get(
-                        upwindPoint[0], upwindPoint[1]);
-                if (upwindF != null) {
-                    long secondsToEvent = Duration.between(currentTime, solarEventTime)
-                            .getSeconds();
-                    double dist = Math.min(windSpeedMs * secondsToEvent,
-                            DirectionalSamplingGeometry.MAX_UPWIND_DISTANCE_M);
-                    upwind = OpenMeteoResponseParser.extractUpwindSample(upwindF, solarEventTime,
-                            currentTime, targetType, (int) (dist / 1000), windFromDeg);
-                }
-            }
-
-            return new CloudApproachData(trend, upwind);
+            return new CloudApproachData(trend, upwindSample(query, cloudCache));
         } catch (Exception e) {
             LOG.warn("Cloud approach extraction from cache failed: {}", e.getMessage());
             return null;
         }
+    }
+
+    /**
+     * The trend averaged over the solar cone cells that are cached, not the centre bearing alone, or null when
+     * none gave a slot. These cells were fetched for the same observer, distance and bearings, so the
+     * smoothing costs no extra request.
+     */
+    private static SolarCloudTrend coneTrend(DirectionalCloudFetcher.ApproachQuery query,
+            CloudPointCache cloudCache) {
+        List<double[]> conePoints = DirectionalSamplingGeometry.computeSolarConePoints(
+                query.lat(), query.lon(), query.solarAzimuthDeg());
+        List<SolarCloudTrend> coneTrends = new ArrayList<>(conePoints.size());
+        for (double[] point : conePoints) {
+            OpenMeteoForecastResponse coneF = cloudCache.get(point[0], point[1]);
+            if (coneF != null) {
+                coneTrends.add(OpenMeteoResponseParser.extractSolarTrend(
+                        coneF, query.solarEventTime(), query.targetType()));
+            }
+        }
+        return SolarCloudTrend.average(coneTrends);
+    }
+
+    /** The upwind sample, or null when no upwind point is warranted or its cell is not cached. */
+    private static UpwindCloudSample upwindSample(DirectionalCloudFetcher.ApproachQuery query,
+            CloudPointCache cloudCache) {
+        double[] upwindPoint = DirectionalSamplingGeometry.computeUpwindPoint(query.lat(), query.lon(),
+                query.windFromDeg(), query.windSpeedMs(), query.currentTime(), query.solarEventTime());
+        if (upwindPoint == null) {
+            return null;
+        }
+        OpenMeteoForecastResponse upwindF = cloudCache.get(upwindPoint[0], upwindPoint[1]);
+        if (upwindF == null) {
+            return null;
+        }
+        long secondsToEvent = Duration.between(query.currentTime(), query.solarEventTime()).getSeconds();
+        double dist = Math.min(query.windSpeedMs() * secondsToEvent,
+                DirectionalSamplingGeometry.MAX_UPWIND_DISTANCE_M);
+        return OpenMeteoResponseParser.extractUpwindSample(upwindF, query.solarEventTime(),
+                query.currentTime(), query.targetType(), (int) (dist / 1000), query.windFromDeg());
+    }
+
+    /** The mean low, mid and high cloud over the solar cone. */
+    private record ConeCloud(int low, int mid, int high) {
+    }
+
+    /** The far-solar layers at the event slot and at the dark-side hour; each null when unreadable. */
+    private record FarSolarCloud(Integer low, Integer mid, Integer high, Integer lowDark, Integer midDark,
+            Integer highDark) {
+
+        static final FarSolarCloud NONE = new FarSolarCloud(null, null, null, null, null, null);
     }
 }
