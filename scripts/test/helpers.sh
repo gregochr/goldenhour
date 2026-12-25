@@ -24,7 +24,7 @@ bad() {
 
 # assert_eq DESCRIPTION EXPECTED ACTUAL
 assert_eq() {
-    if [ "$2" = "$3" ]; then
+    if [[ "$2" = "$3" ]]; then
         ok "$1"
     else
         bad "$1 (expected '$2', got '$3')"
@@ -51,7 +51,7 @@ assert_not_contains() {
 
 # assert_file_has DESCRIPTION FILE NEEDLE (fixed string)
 assert_file_has() {
-    if [ -f "$2" ] && grep -qF -- "$3" "$2"; then
+    if [[ -f "$2" ]] && grep -qF -- "$3" "$2"; then
         ok "$1"
     else
         bad "$1 (no '$3' in $2)"
@@ -60,7 +60,7 @@ assert_file_has() {
 
 # assert_file_lacks DESCRIPTION FILE NEEDLE: passes when the file is absent too
 assert_file_lacks() {
-    if [ -f "$2" ] && grep -qF -- "$3" "$2"; then
+    if [[ -f "$2" ]] && grep -qF -- "$3" "$2"; then
         bad "$1 ('$3' is in $2)"
     else
         ok "$1"
@@ -68,15 +68,15 @@ assert_file_lacks() {
 }
 
 assert_file_exists() {
-    if [ -e "$2" ]; then ok "$1"; else bad "$1 (missing $2)"; fi
+    if [[ -e "$2" ]]; then ok "$1"; else bad "$1 (missing $2)"; fi
 }
 
 assert_file_missing() {
-    if [ -e "$2" ]; then bad "$1 ($2 exists)"; else ok "$1"; fi
+    if [[ -e "$2" ]]; then bad "$1 ($2 exists)"; else ok "$1"; fi
 }
 
 finish_tests() {
     echo ""
     echo "$(basename "$0"): ${T_PASS} passed, ${T_FAIL} failed"
-    [ "$T_FAIL" -eq 0 ]
+    [[ "$T_FAIL" -eq 0 ]]
 }
