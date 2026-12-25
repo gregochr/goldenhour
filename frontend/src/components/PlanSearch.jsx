@@ -1,13 +1,12 @@
 import React, {
-  useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore,
+  useCallback, useEffect, useRef, useState, useSyncExternalStore,
 } from 'react';
 import PropTypes from 'prop-types';
 import Modal from './shared/Modal.jsx';
-import BookmarkMark from './shared/BookmarkMark.jsx';
-import {
-  buildSearchGroups, firstSelectable, flattenRows, nextSelectable,
-} from '../utils/planSearch.js';
-import { useFavourites } from '../context/FavouritesContext.jsx';
+import SearchFoot from './search/SearchFoot.jsx';
+import SearchResults from './search/SearchResults.jsx';
+import { useSearchCursor } from '../hooks/useSearchCursor.js';
+import { useSearchGroups } from '../hooks/useSearchGroups.js';
 
 /** The tick line counts as scrolled out of view once its bottom edge is above this line (CSS px from the viewport top). */
 const OFF_SCREEN_BELOW = 8;
@@ -98,31 +97,31 @@ function useTickLineBox() {
 }
 
 /**
- * A label with the matched span in a {@code <mark>}, or the plain label when there is no range.
+ * The panel's placement over the masthead row, or none, which leaves it centred.
  *
- * <p>The range is an index pair into the ORIGINAL string, computed by {@code planSearch.matchRange}
- * against a fold that changes no character counts — so the slice below can be taken directly and
- * the mark can never land off by the width of an apostrophe. A row matched only by the wide fold
- * (an ampersand, a "saint", a query with the spaces left out) carries no range and renders plain,
- * which is the honest outcome: the row is still the answer, and a mark in the wrong place is worse
- * than none.
+ * @param {?{top: number, left: number, width: number}} anchor the measured row
+ * @returns {(object|undefined)} the inline style
  */
-function Highlight({ text, range }) {
-  if (!range) return text;
-  const [start, end] = range;
-  return (
-    <>
-      {text.slice(0, start)}
-      <mark data-testid="plan-search-mark" className="wf-search-mark">{text.slice(start, end)}</mark>
-      {text.slice(end)}
-    </>
-  );
+function panelStyle(anchor) {
+  if (!anchor) return undefined;
+  return {
+    top: `${anchor.top}px`,
+    left: `${anchor.left}px`,
+    width: `${anchor.width}px`,
+    // From the panel's own top rather than a viewport fraction: the anchor moves with page
+    // scroll (the masthead does not pin — see this file's header), and a `calc` in the
+    // stylesheet could not see where it landed.
+    // ⚠️ ONE arithmetic term, summed here rather than left as `- ${top}px - 16px`: jsdom's
+    // CSS serializer re-orders a two-subtraction calc into `- 16px + 96px`, which is a
+    // different number — so a multi-term form is untestable in this suite and only looks
+    // fine. 16 is `Modal`'s own overlay padding (`p-4`), kept off the bottom edge.
+    // `--safe-b` rather than a second numeric term: a `var()` cannot be folded, so the
+    // serializer re-ordering this comment warns about does not reach it. Without it
+    // the panel may run to 16px above the PHYSICAL bottom edge, which
+    // `viewport-fit=cover` has just moved into the home-indicator zone.
+    maxHeight: `calc(100dvh - ${anchor.top + 16}px - var(--safe-b))`,
+  };
 }
-
-Highlight.propTypes = {
-  text: PropTypes.string.isRequired,
-  range: PropTypes.arrayOf(PropTypes.number),
-};
 
 /**
  * One box over four kinds of thing — windows, regions to plan from, areas, and locations (plan §4.8, F2).
@@ -189,64 +188,13 @@ export default function PlanSearch({
   // rather than overwriting what the reader has since typed into an open one.
   const [query, setQuery] = useState(initialQuery);
   const inputRef = useRef(null);
-  // Your places (F4): a Pro reader's bookmarked sets, for the resting group, the marks and the within-tier tie-break.
-  // Null for Lite and for no provider, so the box is exactly what it was.
-  const favouriteState = useFavourites();
-  const favourites = useMemo(
-    () => (favouriteState.status === 'ready'
-      ? { areaIds: favouriteState.areaIds, placeIds: favouriteState.placeIds } : null),
-    [favouriteState.status, favouriteState.areaIds, favouriteState.placeIds],
-  );
 
-  // With no `onPickLocation` there is no map to open a place on, so no place row is offered (never a dead one).
-  const placeless = typeof onPickLocation !== 'function';
-  const groups = useMemo(
-    () => {
-      const built = buildSearchGroups(query, {
-        windows, regions, locations, originId, reachById, scoreIndex, scopeRegionNames, origin, context,
-        areas, areaOutlook, favourites,
-      });
-      return placeless
-        ? built.map((g) => ({ ...g, rows: g.rows.filter((row) => row.kind !== 'location') })).filter((g) => g.rows.length > 0)
-        : built;
-    },
-    [query, windows, regions, locations, originId, reachById, scoreIndex,
-      scopeRegionNames, origin, context, areas, areaOutlook, favourites, placeless],
-  );
-  const rows = useMemo(() => flattenRows(groups), [groups]);
-
-  const [selected, setSelected] = useState(() => firstSelectable(rows));
-  /**
-   * Re-anchored whenever the QUERY changes, never carried across it: an index into a list that has
-   * just been re-filtered points at a different row, so Enter would open something the reader never
-   * looked at.
-   *
-   * <p>⚠️ Keyed on the query, <b>not</b> on {@code rows} identity. {@code rows} derives from the
-   * {@code windows}/{@code regions}/{@code locations} props, which are provider memos that rebuild
-   * when the ratings fetch resolves, when travel days land, and on every ten-minute poll — so an
-   * identity check snapped the cursor back to the top mid-keystroke, and Enter then opened a
-   * different row from the one highlighted a frame earlier.
-   *
-   * <p>The clamp is the other half: an upstream rebuild CAN shorten the list without the query
-   * changing, and an index past the end would leave {@code aria-activedescendant} pointing at
-   * nothing. It only ever moves the cursor when the row it named has gone.
-   *
-   * <p>Adjusted DURING the render rather than in an effect — React's own "adjusting state when a
-   * prop changes" pattern. In an effect it would be a cascading render, and worse, there would be
-   * one commit in which the cursor pointed at a row belonging to the previous query.
-   */
-  const [querySeen, setQuerySeen] = useState(query);
-  if (querySeen !== query) {
-    setQuerySeen(query);
-    setSelected(firstSelectable(rows));
-  } else if (selected >= rows.length || rows[selected]?.disabled) {
-    const next = firstSelectable(rows);
-    if (next !== selected) setSelected(next);
-  }
-
-  // `Modal` puts focus on the dialog root; the field is where a reader has to be to type. Deferred
-  // to an effect rather than `autoFocus` so it runs after the root's own focus call.
-  useEffect(() => { inputRef.current?.focus?.(); }, []);
+  const { groups, rows } = useSearchGroups(query, {
+    windows, regions, locations, originId, reachById, scoreIndex, scopeRegionNames, origin, context, areas,
+    areaOutlook,
+    // With no `onPickLocation` there is no map to open a place on.
+    placeless: typeof onPickLocation !== 'function',
+  });
 
   const choose = (row) => {
     if (!row || row.disabled) return;
@@ -257,20 +205,12 @@ export default function PlanSearch({
     onClose();
   };
 
-  const onKeyDown = (event) => {
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      setSelected((current) => nextSelectable(rows, current, 1));
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      setSelected((current) => nextSelectable(rows, current, -1));
-    } else if (event.key === 'Enter') {
-      event.preventDefault();
-      choose(rows[selected]);
-    }
-  };
+  const { selected, setSelected, onKeyDown, activeId } = useSearchCursor(query, rows, choose);
 
-  const activeId = rows[selected] ? `plan-search-row-${rows[selected].key}` : undefined;
+  // `Modal` puts focus on the dialog root; the field is where a reader has to be to type. Deferred
+  // to an effect rather than `autoFocus` so it runs after the root's own focus call.
+  useEffect(() => { inputRef.current?.focus?.(); }, []);
+
   const anchor = useTickLineBox();
 
   return (
@@ -288,23 +228,7 @@ export default function PlanSearch({
         // The three controls the panel covers are taken out of the tab order by the shell while
         // this is open — see `MastheadToday`'s `searchOpen`. Reported here because the covering
         // is this component's doing.
-        style={anchor ? {
-          top: `${anchor.top}px`,
-          left: `${anchor.left}px`,
-          width: `${anchor.width}px`,
-          // From the panel's own top rather than a viewport fraction: the anchor moves with page
-          // scroll (the masthead does not pin — see this file's header), and a `calc` in the
-          // stylesheet could not see where it landed.
-          // ⚠️ ONE arithmetic term, summed here rather than left as `- ${top}px - 16px`: jsdom's
-          // CSS serializer re-orders a two-subtraction calc into `- 16px + 96px`, which is a
-          // different number — so a multi-term form is untestable in this suite and only looks
-          // fine. 16 is `Modal`'s own overlay padding (`p-4`), kept off the bottom edge.
-          // `--safe-b` rather than a second numeric term: a `var()` cannot be folded, so the
-          // serializer re-ordering this comment warns about does not reach it. Without it
-          // the panel may run to 16px above the PHYSICAL bottom edge, which
-          // `viewport-fit=cover` has just moved into the home-indicator zone.
-          maxHeight: `calc(100dvh - ${anchor.top + 16}px - var(--safe-b))`,
-        } : undefined}
+        style={panelStyle(anchor)}
       >
         <div className="wf-search-field">
           <span aria-hidden="true" className="wf-search-glyph">⌕</span>
@@ -326,124 +250,9 @@ export default function PlanSearch({
           />
         </div>
 
-        <div id="plan-search-list" role="listbox" aria-label="Search results"
-          className="wf-search-list" data-testid="plan-search-list">
-          {groups.map((group) => (
-            <div key={group.id} role="group" aria-label={group.title}>
-              <p className="wf-search-head" data-testid="plan-search-group">
-                {group.mark && <BookmarkMark className="wf-yp-mark" />}
-                {group.title}
-              </p>
-              {group.rows.map((row) => {
-                const index = rows.indexOf(row);
-                return (
-                  <button
-                    key={row.key}
-                    id={`plan-search-row-${row.key}`}
-                    type="button"
-                    role="option"
-                    // Out of the tab order, because the combobox above drives this list through
-                    // `aria-activedescendant` and focus never leaves the field. Natively tabbable
-                    // options let Tab walk 24 rows while the field still claimed a different one
-                    // was active — and past the last one, out through a non-trapping backdrop into
-                    // a page an `aria-modal` dialog has told assistive tech is inert.
-                    tabIndex={-1}
-                    aria-selected={index === selected}
-                    aria-disabled={row.disabled ? 'true' : undefined}
-                    data-testid="plan-search-row"
-                    data-kind={row.kind}
-                    data-active={index === selected ? 'true' : 'false'}
-                    // `aria-disabled` rather than `disabled`: the row still has to be readable and
-                    // its reason still has to be announced, and a `disabled` button is skipped by
-                    // some screen readers entirely. `choose` refuses it, so the click is inert.
-                    className={`wf-search-row${index === selected ? ' on' : ''}${row.disabled ? ' off' : ''}`}
-                    onMouseEnter={() => { if (!row.disabled) setSelected(index); }}
-                    onClick={() => choose(row)}
-                  >
-                    {/* Decorative: the group heading above already names the kind, and a screen
-                        reader hearing "white diamond" learns nothing. */}
-                    <span aria-hidden="true" className="wf-search-glyph-col">
-                      {row.bookmarked ? <BookmarkMark /> : row.glyph}
-                    </span>
-                    <span className="wf-search-text">
-                      <span className="wf-search-label">
-                        <Highlight text={row.label} range={row.marks} />
-                        {row.bookmarked && <span className="sr-only">, bookmarked</span>}
-                      </span>
-                      {/* Clauses rather than one joined string, and the reason is truncation: the
-                          sub-line's LAST clause is the one that changes what the row means
-                          ("outside your 3h area"), and a single `nowrap` + ellipsis line is exactly
-                          where it dies. Wrapped, each clause survives; toned, the one that matters
-                          is findable. A `reason` (a row that cannot be chosen) replaces the whole
-                          line — it is about the row rather than about the place. */}
-                      <span data-testid="plan-search-sub" className="wf-search-sub">
-                        {row.reason
-                          ? row.reason
-                          : (row.subParts || []).map((part) => (
-                            <span
-                              key={part.text}
-                              className={part.tone ? `wf-search-cl on-${part.tone}` : 'wf-search-cl'}
-                            >
-                              {part.text}
-                            </span>
-                          ))}
-                      </span>
-                    </span>
-                    {/* Both columns are omitted rather than blanked when there is nothing to put in
-                        them (Rule 6). The figure's caption names the window a location's star came
-                        from, so the star is never a bare number with no occasion attached. */}
-                    {row.figure && (
-                      <span className="wf-search-fig">
-                        <b className="wf-search-fig-v">{row.figure.value}</b>
-                        {row.figure.reason && <span className="sr-only">{row.figure.reason}</span>}
-                        <span className="wf-search-fig-c">{row.figure.caption}</span>
-                      </span>
-                    )}
-                    {/* `aria-hidden`: it names what Enter does, which the footer already says once
-                        for the whole list — repeated on every row it would be 24 announcements of
-                        one keyboard rule. It is also hidden on a phone, where it does not fit. */}
-                    {row.action && (
-                      <span aria-hidden="true" className="wf-search-act">{row.action}</span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
+        <SearchResults groups={groups} rows={rows} selected={selected} onHover={setSelected} onChoose={choose} />
 
-        </div>
-
-        {/* OUTSIDE the listbox: a paragraph is not a permitted child of `role="listbox"`, whose
-            owned elements must be options or groups. */}
-        {rows.length === 0 && (
-          <p className="wf-search-empty" data-testid="plan-search-empty">
-            {`Nothing matches “${query.trim()}”.`}
-          </p>
-        )}
-
-        {/* ALWAYS mounted, so the count changes inside a live region rather than the region itself
-            appearing — the idiom `WindowSpotSheet` already records ("role=\"status\" on the ALWAYS
-            mounted count, not on the conditional empty paragraph"). Without it a screen-reader
-            reader filtering 24 rows down to none hears nothing at all: the visible message is a
-            bare paragraph, and `aria-expanded` flipping to false says the popup collapsed rather
-            than that it holds an explanation. */}
-        <p role="status" className="sr-only" data-testid="plan-search-status">
-          {rows.length === 0
-            ? `No results for ${query.trim()}`
-            : `${rows.length} result${rows.length === 1 ? '' : 's'}`}
-        </p>
-
-        <p className="wf-search-foot" data-testid="plan-search-foot">
-          {/* The glyphs are decorative and the words beside them carry the meaning — but `esc` is a
-              WORD, not a glyph, so hiding it would remove information with no visual-only
-              equivalent. The spoken form spells all three out; the drawn form keeps the glyphs. */}
-          <span aria-hidden="true">
-            ↑↓ move · ↵ open · esc close
-          </span>
-          <span className="sr-only">
-            Up and down arrows move, Enter opens, Escape closes
-          </span>
-        </p>
+        <SearchFoot query={query} count={rows.length} />
       </div>
     </Modal>
   );

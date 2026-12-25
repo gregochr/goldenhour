@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { refreshAccessToken } from './authApi.js';
+import { logout, refreshAccessToken } from './authApi.js';
 import { getRewindTo } from '../utils/rewind.js';
 
 /**
@@ -33,10 +33,11 @@ export const SKIP_AUTH_REFRESH = 'skipAuthRefresh';
 /** The `code` of the server's 403 for an account that must still change its password. */
 const PASSWORD_CHANGE_REQUIRED_CODE = 'PASSWORD_CHANGE_REQUIRED';
 /**
- * Internal config field: the access token a retried request must carry. Set from the refresh
- * result so the retry does not depend on the token having been persisted to storage.
+ * Config field: the access token a request must carry in place of the stored one. Set on a retried
+ * request from the refresh result, so it does not depend on the token having been persisted to
+ * storage, and on the logout that revokes an unwanted session.
  */
-const ACCESS_TOKEN_FIELD = '_accessToken';
+export const ACCESS_TOKEN_FIELD = '_accessToken';
 
 /**
  * Ends the session: clears the stored credentials and tells AuthContext, which does the rest. The
@@ -47,6 +48,19 @@ function expireSession() {
   localStorage.removeItem(REFRESH_KEY);
   localStorage.removeItem('goldenhour_role');
   window.dispatchEvent(new Event('goldenhour:session-expired'));
+}
+
+/**
+ * Whether storage still holds the refresh token a refresh was started with. It is single use, so any
+ * other value (or none) means this tab or another has since signed out or in. Storage that cannot be
+ * read cannot show that the session changed, so it counts as unchanged.
+ */
+function isStillStored(refreshToken) {
+  try {
+    return localStorage.getItem(REFRESH_KEY) === refreshToken;
+  } catch {
+    return true;
+  }
 }
 
 /** Reads the bearer token a request was sent with, or null. Handles plain objects and AxiosHeaders. */
@@ -103,12 +117,20 @@ let refreshPromise = null;
 
 /**
  * Starts the one refresh every concurrent 401 waits on. The returned promise resolves to the new access
- * token, or to null once a failed refresh has ended the session. It clears `refreshPromise` as it
- * settles, so the caller must store it there in the same tick.
+ * token, or to null when there is none to replay with: the refresh failed, or the session it was
+ * started for is over. It clears `refreshPromise` as it settles, so the caller must store it there in
+ * the same tick.
+ *
+ * An answer that arrives after the session changed is never stored and never ends the newer session.
+ * Tokens it did issue are revoked through logout (best effort; logout never refreshes or retries).
  */
 function startRefresh(storedRefresh) {
   return refreshAccessToken(storedRefresh)
     .then((data) => {
+      if (!isStillStored(storedRefresh)) {
+        if (data.refreshToken) void logout(data.refreshToken, data.accessToken).catch(() => {});
+        return null;
+      }
       // Persisting the new tokens is guarded separately from the refresh call itself. A
       // storage failure here (quota, private mode) would otherwise be caught by the .catch()
       // below, which cannot tell it from a rejected refresh — so it would clear the tokens and
@@ -133,7 +155,7 @@ function startRefresh(storedRefresh) {
       return data.accessToken;
     })
     .catch(() => {
-      expireSession();
+      if (isStillStored(storedRefresh)) expireSession();
       return null;
     })
     .finally(() => {
@@ -181,8 +203,8 @@ apiClient.interceptors.response.use(
     // may be awaited between reading and storing `refreshPromise`, or two 401s would each start one.
     refreshPromise ??= startRefresh(storedRefresh);
     const token = await refreshPromise;
-    // A failed refresh already cleared the tokens and raised session-expired; retrying would
-    // only send `Bearer null`, so surface the original 401.
+    // No token: the refresh failed, or its session is over. Surface the original 401; replaying
+    // could run this request as whoever is signed in now.
     if (!token) return Promise.reject(error);
     original[ACCESS_TOKEN_FIELD] = token;
     return apiClient(original);
