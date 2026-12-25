@@ -958,11 +958,6 @@
       "count": 2
     }
   },
-  "src/utils/bigSeasChips.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/utils/comingUpFeed.js": {
     "complexity": {
       "count": 2
