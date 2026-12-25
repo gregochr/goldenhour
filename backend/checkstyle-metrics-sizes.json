@@ -1,12 +1,4 @@
 {
-  "com/gregochr/goldenhour/client/NoaaSwpcClient.java": {
-    "FileLength": [
-      525
-    ],
-    "NPathComplexity": [
-      450
-    ]
-  },
   "com/gregochr/goldenhour/service/AuthenticationService.java": {
     "CyclomaticComplexity": [
       16
@@ -25,14 +17,6 @@
       26
     ]
   },
-  "com/gregochr/goldenhour/service/CloudPointCacheReader.java": {
-    "MethodLength": [
-      66
-    ],
-    "ParameterNumber": [
-      9
-    ]
-  },
   "com/gregochr/goldenhour/service/DynamicSchedulerService.java": {
     "FileLength": [
       644
@@ -46,20 +30,9 @@
       787
     ]
   },
-  "com/gregochr/goldenhour/service/KingTideHotTopicStrategy.java": {
-    "ClassFanOutComplexity": [
-      28
-    ]
-  },
   "com/gregochr/goldenhour/service/LocationService.java": {
     "FileLength": [
       561
-    ]
-  },
-  "com/gregochr/goldenhour/service/OpenMeteoService.java": {
-    "ParameterNumber": [
-      9,
-      9
     ]
   },
   "com/gregochr/goldenhour/service/SkyRatingEvalBatchService.java": {
@@ -81,11 +54,6 @@
   "com/gregochr/goldenhour/service/SkyRatingEvalService.java": {
     "ParameterNumber": [
       8
-    ]
-  },
-  "com/gregochr/goldenhour/service/SpringTideHotTopicStrategy.java": {
-    "MethodLength": [
-      63
     ]
   },
   "com/gregochr/goldenhour/service/WorldTidesIngestionService.java": {
