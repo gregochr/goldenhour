@@ -5,6 +5,108 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.45.13] - 2026-12-25
+
+### Docs — Upwind-alone ceiling measured after the Copt Hill Christmas sunrise: no change
+
+`cloud-approach-veto-fix.md` §11: limiting the ceiling by wind direction is rejected, and the banded test is mixed (a good
+sky is 9.5 points less likely under the ceiling). The signal tracks low cloud overhead, not at the sun's horizon.
+`far-cloud-p1-plan.md` §22 adds the 25 Dec sunrise. No prompt or code change.
+
+### Refactor — the docked place panel is split into its parts
+
+Its bar, its content, its pan and its host have files of their own, and it no longer needs a size or complexity
+suppression. No change in behaviour.
+
+### Refactor — the phone place card is split into its parts
+
+Its grabber and body have files of their own, and it shares the ring and the action facts with the docked panel.
+Neither card needs a size or complexity suppression. No change in behaviour.
+
+### Internal — MapView split M19: the warning lens
+
+The Met Office warning lens's state, facts, lifetime, entry, camera fit and actions moved from `MapView.jsx` into
+`hooks/useWarningLens.js`. No behaviour change.
+
+### Refactor — MapView split, step M18
+
+The map's status sentence, hot-topic selection and marks, and High-water expiry now live in their own hooks. No change in behaviour.
+
+### Refactor — MapView split, step M17
+
+The older-day fetch's start and the landing when the day arrives moved into `hooks/useOlderDayLanding.js`. Nothing a
+reader can see or do changes.
+
+### Refactor — MapView split, step M16
+
+Opening the window's best place on arrival moved into `hooks/useBestBetArrival.js`. Nothing a reader can see or do
+changes.
+
+### Refactor — MapView split, step M15
+
+The Map's window state, the resets no reader asks for, the aurora auto-jump, the live-only night and the ways a row
+becomes the window moved into `hooks/useMapWindow.js`. Nothing a reader can see or do changes.
+
+### Fixed — a night picked days ahead no longer changes to tonight's at dawn
+
+With the map left open, a night picked beyond the forecast's own dates was replaced by tonight's when the date rolled
+over at midnight or dawn. It now stays on screen until you choose something else or the night itself has ended. A tab
+where nothing was picked still follows the clock.
+
+### Fixed — Map: framing and the region reset row
+
+- The first window opened after loading the page now frames the region it names, rather than your own area.
+- After jumping to a distant region, opening another window puts your area back, so "Back to My area" stays true.
+- With "Your sub-regions" chosen, the reset after a jump is now labelled with that name.
+- Opening a window or warning after a region jump no longer flashes your area first, or loses the warning's places.
+- Choosing "Your sub-regions" after a jump no longer leaves the row beside it on "Everywhere".
+
+### Fixed — the map no longer slides away, or refits, after a door has framed it
+
+Opening a card just after jumping to a region could, now and then, slide the map far off the country for a moment: the
+place panel's pan is now held until the camera has finished its own move. And a weather warning's "places on the map"
+door keeps the camera where it put it when drive times arrive a moment later.
+
+### Fixed — the map after an aurora alert ends
+
+- The map no longer says "No forecast" when an alert ends while it is in aurora mode and some older night has a stored result.
+- When the map leaves aurora mode by itself, it now moves to the next sunrise or sunset it would open on, not to one that has passed.
+
+### Changed — Sky Eval's ratings chart has a period control, show and hide chips and a fitted scale
+
+- "Ratings within expected ranges" (Operations → Sky Eval) has a period control like Cost trends', with 30, 60, 90 days
+  or All time, opening on 60. It used to show a fixed 125 days, so anything older was hidden.
+- The model chips now show and hide models, with "In use" and "All" quick choices. Clear is gone. The All models rows
+  do the same. Every model is drawn in its own colour; the models production runs are thicker.
+- The vertical scale is fitted to what is shown, and a sentence says it does not start at 0%.
+- A line that began before the period enters from the left edge.
+- Version labels no longer overlap: where one does not fit, the dashed line stays without it. Point at, tap or arrow to a
+  line to read its commit, message and date under the chart.
+
+### Refactor — MapView split, step M14
+
+The Map's scope (planning area or Everywhere, the sub-region frame, a region jump) and its frame bounds moved out of
+`MapView` into `hooks/useMapScope.js` and `utils/mapFrame.js`. No change to what a reader sees or does.
+
+### Refactor — MapView split, step M13
+
+The Map's drive and reach accessors moved into `useMapReach`, the facts about home and the reach map into a helper, and
+the Filters count with "Clear all" into another. Three filter toggles that only passed a call on are gone. Nothing a
+reader can see or do changes.
+
+### Fixed — the map's Filters panel keeps keyboard focus
+
+"Clear all" dropped keyboard focus to the page at every width, and on desktop and tablet so did pressing Escape after
+using a filter. Focus now stays in the panel after Clear all, and returns to the Filters button after Escape.
+
+### Fixed — region text now describes the verdict shown beside it
+
+The briefing's region headline and detail were written from the weather screen's verdict, while the card shows the
+verdict the ratings set. A region rated "worth it" could carry a text saying conditions were poor. The text is now
+written from the shown verdict, is not told the screen's GO and MARGINAL counts when the ratings set the verdict, is
+not told the ratings when they did not, and avoids "tonight", "today" and "tomorrow". The first build after release
+rewrites every region text once.
+
 ## [v2.45.12] - 2026-12-24
 
 ### Fixed — Ask: the docked column no longer opens twice
