@@ -6,6 +6,9 @@
  * strip's per-window map. {@link windowTail} ({@code date|targetType}) is the tail of a per-location
  * index key ({@code `${locationId}|${tail}`}); the {@code |} form is baked into those keys and is
  * built by hand in a few tests, so it must not drift to the colon form.
+ *
+ * <p>{@link windowsOf}, the walk over a briefing's windows that yields that tail, sits here too, so that it is below
+ * every module that indexes by window.
  */
 
 /**
