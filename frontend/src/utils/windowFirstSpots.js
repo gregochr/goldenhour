@@ -57,7 +57,7 @@ const MAX_RATING = 5;
 /** sRGB relative luminance, per WCAG 2.2. Expects `#RRGGBB`. */
 function luminance(hex) {
   const channels = [1, 3, 5].map((i) => {
-    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
     return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   });
   return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
