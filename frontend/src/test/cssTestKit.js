@@ -48,8 +48,9 @@ export function themeTokens() {
   const tokens = {};
   themeBodies(readCssNoComments()).forEach((body) => {
     body.split(';').forEach((decl) => {
-      const m = decl.match(/^\s*(--[\w-]+)\s*:\s*([\s\S]+?)\s*$/);
-      if (m) tokens[m[1]] = m[2];
+      const m = decl.match(/^\s*(--[\w-]+)\s*:([\s\S]*)$/);
+      // An all-blank value keeps its last blank, so the token still counts as declared.
+      if (m?.[2]) tokens[m[1]] = m[2].trim() || m[2].slice(-1);
     });
   });
   return tokens;
