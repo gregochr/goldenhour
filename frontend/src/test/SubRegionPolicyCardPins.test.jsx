@@ -150,6 +150,19 @@ describe('SubRegionPolicyCard pins', () => {
     expect(box()).toHaveValue(7);
   });
 
+  it('writes the saved number back into a box typed with a leading zero', async () => {
+    await renderLoaded();
+    getSubRegionPolicy.mockResolvedValueOnce(answer(2, 0));
+    type('02');
+    await settle();
+    saveSubRegionPolicy.mockResolvedValue({ ...SAVED, liteLimit: 2 });
+
+    await settle(() => fireEvent.click(save()));
+
+    expect(saveSubRegionPolicy.mock.calls).toEqual([[2]]);
+    expect(box().value).toBe('2');
+  });
+
   it('keeps the box, the Save button and focus through checking, saving and saved', async () => {
     const view = await renderLoaded();
     const input = box();
