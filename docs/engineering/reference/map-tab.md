@@ -324,7 +324,8 @@ The phone's `MapCallout.jsx` draws `SheetGrabber.jsx`, `SheetBody.jsx` and the h
   the controls' shift and the camera paddings) is the *edge* mode only, and the pan's clear area is the whole map
   (`panelWidth` 0). Stacked to edge pans once after a 300ms settle; edge to stacked never pans.
   - **One host, moved.** `MapPlacePanel` (`usePlacePanelHost`) renders its DOM into a single `.wf-place-host` element (`display: contents`) that it
-    *moves* between the chrome root and the slot, restoring scroll and focus; it never remounts on a mode change, so opening
+    *moves* between the chrome root and the slot, restoring scroll and focus (the scroll as last reported by the
+    scroller's own events, since a slot that has left the document or is hidden reads 0); it never remounts on a mode change, so opening
     or closing Ask never closes it or loses what was typed. The ring and the pan live outside the host.
   - **Ask stays mounted, covered.** The slot is a layer over the dock's body, below Ask's header (so Ask's ✕ stays live).
     `AskPlaceSlotContext` carries the slot node, a synchronous `cover` store (`createCoverStore`) that makes the dock body
@@ -443,6 +444,11 @@ warning on the forecast map so the ones inside stand out; **the area itself is n
 - **The pill is for region-only picks.** `MapBestBetWhy` / `MapBestBetPanel` get `regionOnlyPick` (a pick with neither `locationName` nor `locationId`); a pick that names a place has no pill, and the panel no longer prints a place line.
 - **The go action** (`MapPlaceActions`, shared by `MapPlacePanel` and `MapCallout`; model in `utils/mapPlaceGo.js`). A live window's one primary (`.wf-btn--go`, the amber `--color-go` fill C4 reserves) is a link, drawn as the design's `.mv .primary` (64px, icon left, label `--fs-title`/700 over the sub-line `--fs-read`/600): "Leave by 06:13" over "1h 48min drive · 54 mi, arrive 08:01, 20 min before sunrise" (the served miles, home origin only, none when the minutes are to a drive point). The label, day word, arrival detail and past suppression are `calloutFacts`' (never rebuilt from `leaveByParts`); the drive and leave facts leave the facts row (only Dark sky is left there). It reads "Directions" with no measured drive, on a night window (aurora, astro) and for a Lite reader; an away origin uses the origin's served drive as the facts always did. The `href` carries coordinates only (`directionsUrl`): `drivePointLat/Lon` when the minutes are measured to a drive point (`driveTo`), else the place's own `lat/lon`; never the home postcode or an origin. `target="_blank"`, `rel="noopener noreferrer"`. A past window shows "Zoom to it" alone, a live one never does.
 - **The Lite viewline offer** (`ViewlineUpsellChip`, moved out of `MapBottomLeftChrome`) sits above the panel's actions, at its natural width, while a place panel is open (`card.viewlineUpsell`); with no place open on tablet and desktop, and always on a phone, it stays in the bottom-left corner (`MapBottomLeftChrome`), so it is never drawn twice and never lost.
+
+**Focus stays in the place card** (`hooks/useFocusKeptInside.js`, both cards). When the control holding focus leaves the
+page with nobody pressing elsewhere (Close becoming "Back to Ask", another place's write-up), focus goes to the same
+control where there still is one (same node, else same `data-testid`), else to the close button ("Back to Ask" while
+stacked). Only ever from `<body>`; a press anywhere, or focus moving outside the card, ends the record.
 
 ## The phone's place sheet (one-place-card-plan.md phase 2, 2026-12-23)
 

@@ -721,3 +721,27 @@ describe('MapCallout — the Admin\'s "All ratings" list (O5a)', () => {
   });
 
 });
+
+describe('MapCallout — focus when the control holding it goes', () => {
+  const OTHER_PLACE = {
+    ...LOCATION, id: 8, name: 'Saltburn', forecastsByDate: new Map(),
+  };
+  const swapFromFirstStar = async (place) => {
+    const view = await mount();
+    screen.getAllByTestId('outcome-rating-star')[0].focus();
+    await act(async () => { view.rerender(element({ location: place })); });
+  };
+
+  it('goes to the close button when the next place has no such control', async () => {
+    await swapFromFirstStar(OTHER_PLACE);
+
+    expect(screen.queryAllByTestId('outcome-rating-star')).toEqual([]);
+    expect(screen.getByTestId('map-callout-close')).toHaveFocus();
+  });
+
+  it('stays on the same control when the next place has it', async () => {
+    await swapFromFirstStar({ ...LOCATION, id: 8, name: 'Saltburn' });
+
+    expect(screen.getAllByTestId('outcome-rating-star')[0]).toHaveFocus();
+  });
+});

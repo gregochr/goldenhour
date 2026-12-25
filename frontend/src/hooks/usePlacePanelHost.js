@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useAskPlaceSlot } from '../context/AskPlaceSlotContext.jsx';
+import { useFocusKeptInside } from './useFocusKeptInside.js';
 
 /** Whether focus is in Ask's body around the slot (not in the slot), which is about to be made inert. */
 function isInAskBody(focused, stackNode) {
@@ -8,14 +9,15 @@ function isInAskBody(focused, stackNode) {
 
 /**
  * Moves the host into `target` and puts back what the move cost: the write-up's scroll, and focus if the host held it
- * (an element loses focus when it is re-inserted).
+ * (an element loses focus when it is re-inserted). The scroll is `kept` when the scroller cannot say: the slot the host
+ * was in may have left the document, or be hidden, before this runs, and such a scroller reads 0.
  *
  * @returns {boolean} whether the host held focus
  */
-function moveHost(host, target, scroller) {
+function moveHost(host, target, scroller, kept) {
   const focused = document.activeElement;
   const hadFocus = focused instanceof HTMLElement && host.contains(focused);
-  const scrolled = scroller?.scrollTop ?? 0;
+  const scrolled = scroller?.scrollTop || kept;
   if (host.parentNode !== target) target.appendChild(host);
   if (scroller) scroller.scrollTop = scrolled;
   if (hadFocus) focused.focus({ preventScroll: true });
@@ -28,6 +30,8 @@ function moveHost(host, target, scroller) {
  * (map-place-panel-plan.md K5). It also makes Ask's body inert while the panel is over it (the dock's cover, read from
  * its place slot), and takes the host away with the panel.
  *
+ * <p>Focus that the panel held is never dropped to the page ({@code useFocusKeptInside}).
+ *
  * <p>Its three layout effects run in this order: the body back to its top for a new place, the hosting, then (on
  * unmount only) the host's removal.
  *
@@ -35,12 +39,13 @@ function moveHost(host, target, scroller) {
  * @param {?object} input.map the Leaflet map
  * @param {?HTMLElement} input.stackNode Ask's place slot, or null to dock at the map's edge
  * @param {?*} input.locKey the selected place's key
+ * @param {{current: ?HTMLElement}} input.closeRef the panel's focus survivor
  * @returns {{host: HTMLElement, chromeRoot: ?HTMLElement, scrollRef: {current: ?HTMLElement},
- *   backRef: {current: ?HTMLElement}}} the host to portal into, the map's chrome root, and the refs for the panel's
- *   scroller and "Back to Ask"
+ *   backRef: {current: ?HTMLElement}, panelRef: Function}} the host to portal into, the map's chrome root, and the refs
+ *   for the panel's scroller, "Back to Ask" and the panel itself
  */
 export function usePlacePanelHost({
-  map, stackNode, locKey,
+  map, stackNode, locKey, closeRef,
 }) {
   const cover = useAskPlaceSlot()?.cover ?? null;
   const stacked = stackNode != null;
@@ -52,8 +57,21 @@ export function usePlacePanelHost({
     return el;
   });
 
+  const { ref: panelRef } = useFocusKeptInside(closeRef);
+
+  // Where the write-up was last scrolled to, for a move that happens after the scroller can no longer say.
+  const scrolledRef = useRef(0);
+  useLayoutEffect(() => {
+    const note = ({ target }) => {
+      if (target === scrollRef.current) scrolledRef.current = target.scrollTop;
+    };
+    host.addEventListener('scroll', note, true);
+    return () => host.removeEventListener('scroll', note, true);
+  }, [host]);
+
   // The body shows the new place from its top, not wherever the last one was scrolled to.
   useLayoutEffect(() => {
+    scrolledRef.current = 0;
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
   }, [locKey]);
 
@@ -64,7 +82,7 @@ export function usePlacePanelHost({
   useLayoutEffect(() => {
     if (!target) return undefined;
     const askHadFocus = stacked && isInAskBody(document.activeElement, stackNode);
-    const keptFocus = moveHost(host, target, scrollRef.current);
+    const keptFocus = moveHost(host, target, scrollRef.current, scrolledRef.current);
     if (!keptFocus && askHadFocus) (backRef.current ?? scrollRef.current)?.focus({ preventScroll: true });
     if (stacked) cover?.set(true);
     return () => {
@@ -74,6 +92,6 @@ export function usePlacePanelHost({
   useLayoutEffect(() => () => host.remove(), [host]);
 
   return {
-    host, chromeRoot, scrollRef, backRef,
+    host, chromeRoot, scrollRef, backRef, panelRef,
   };
 }

@@ -7,6 +7,7 @@ import { usePlaceBodyState } from '../../hooks/usePlaceBodyState.js';
 import { useMapPoint } from '../../hooks/useMapPoint.js';
 import { useSheetExpansion } from '../../hooks/useSheetExpansion.js';
 import { useSheetPan } from '../../hooks/useSheetPan.js';
+import { useFocusKeptInside } from '../../hooks/useFocusKeptInside.js';
 import MapPlaceBody from './MapPlaceBody.jsx';
 import { placeCardPropTypes } from './place/placeCardPropTypes.js';
 import SheetBody from './SheetBody.jsx';
@@ -162,7 +163,7 @@ export default function MapCallout(props) {
    * survivor focus falls to `<body>`. Rendered on every tier, every gate state, every window.
    */
   const closeRef = useRef(null);
-  const sheetRef = useRef(null);
+  const { ref: cardRef, rootRef: sheetRef } = useFocusKeptInside(closeRef);
   const restId = useId();
   const sheet = useSheetExpansion(locKey);
   const {
@@ -194,7 +195,7 @@ export default function MapCallout(props) {
     <>
       <SelectionRing point={point} />
       <div
-        ref={sheetRef}
+        ref={cardRef}
         className="wf-psheet"
         role="group"
         aria-label={`${location.name}, selected`}
