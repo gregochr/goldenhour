@@ -2,7 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import SubRegionSettingsSection from '../components/subregions/SubRegionSettingsSection.jsx';
 import { getSubRegions, saveSubRegions } from '../api/subRegionApi.js';
-import { FIRST_CHOICE, FREE_WEEK, LOCKED_FULL, OPEN, PRO } from './subRegionFixtures.js';
+import {
+  FIRST_CHOICE, FREE_WEEK, LOCKED_FULL, LOCKED_ROOM, OPEN, OVER_LIMIT, PRO, makeState,
+} from './subRegionFixtures.js';
+import { sectionIsDrawn } from '../utils/subRegionFacts.js';
 
 let mockIsMobile = false;
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
@@ -23,6 +26,17 @@ async function draw(state) {
   await act(async () => {});
   return view;
 }
+
+/** Draws the state and presses the button that opens its picker. */
+async function drawOpen(state, { phone = false } = {}) {
+  mockIsMobile = phone;
+  const view = await draw(state);
+  await press('sub-regions-open');
+  return view;
+}
+
+/** The section's polite live region. */
+const liveRegion = () => byId('sub-regions-section').querySelector(':scope > [aria-live="polite"]');
 
 /** Re-draws after the screen crosses the phone width. */
 async function crossTo(view, isMobile) {
@@ -201,5 +215,80 @@ describe('the section error', () => {
     const alert = byId('sub-regions-error').closest('[role="alert"]');
     expect(alert).toHaveClass('mt-2');
     expect(alert.previousElementSibling).toHaveAttribute('aria-live', 'polite');
+  });
+});
+
+describe('the phone sheet parts', () => {
+  it('says Saving on a footer button marked busy while the PUT is out', async () => {
+    await drawOpen(FREE_WEEK, { phone: true });
+    await tick('Berwick');
+    saveSubRegions.mockReturnValue(out());
+
+    await press('sub-regions-save');
+
+    expect(byId('sub-regions-save')).toHaveTextContent('Saving…');
+    expect(byId('sub-regions-save')).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('counts the draft, not the held picks, in its header', async () => {
+    await drawOpen(FREE_WEEK, { phone: true });
+
+    await tick('Alnwick');
+
+    expect(byId('sub-regions-sheet-count')).toHaveTextContent(/^1 of 3 chosen$/);
+  });
+
+  it('counts without the limit and offers one Done while read-only', async () => {
+    await drawOpen(LOCKED_FULL, { phone: true });
+
+    expect(byId('sub-regions-sheet-count')).toHaveTextContent(/^3 chosen$/);
+    expect(screen.getAllByTestId('sub-regions-close')).toHaveLength(1);
+  });
+});
+
+describe('Done on desktop', () => {
+  it('is not offered while the picker can be edited', async () => {
+    await drawOpen(FREE_WEEK);
+
+    gone('sub-regions-close');
+  });
+});
+
+describe('over a lowered limit', () => {
+  it('still refuses an add once enough has been removed', async () => {
+    await drawOpen(OVER_LIMIT);
+    await tick('Alnwick');
+    await tick('Newcastle');
+
+    await tick('Berwick');
+
+    expect(box('Berwick')).not.toBeChecked();
+  });
+});
+
+describe('the live region', () => {
+  it('is the same node when the line changes on opening', async () => {
+    await draw(LOCKED_ROOM);
+    const region = liveRegion();
+
+    await press('sub-regions-open');
+
+    expect(liveRegion()).toBe(region);
+  });
+
+  it('stays, empty and the same, when there is no line', async () => {
+    await draw(makeState({ picks: [12, 13, 20], status: 'LOCKED' }));
+    const region = liveRegion();
+    expect(region).toBeEmptyDOMElement();
+
+    await press('sub-regions-open');
+
+    expect(liveRegion()).toBe(region);
+  });
+});
+
+describe('whether there is a section', () => {
+  it('is no for an Admin, whatever state is held', () => {
+    expect(sectionIsDrawn('ADMIN', FREE_WEEK)).toBe(false);
   });
 });
