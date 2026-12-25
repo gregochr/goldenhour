@@ -17,6 +17,22 @@ import { appNow } from './rewind.js';
 /** Stable result for "no line": a fresh object per call would defeat memo comparisons downstream. */
 const NO_LINE = Object.freeze({ form: null, day: null, aligned: false, jumpRow: null });
 
+/** The EV row the line's action jumps to, or null when there is nowhere to go or the reader is already there. */
+function jumpRowFor(day, evRow, list, aligned) {
+  if (day.alignedEvent) {
+    if (aligned) return null;
+    const idx = findEvIndex(list, day.alignedEvent, day.date);
+    // A PAST row is not a place to jump to (a sunset-aligned day read from its night row, after the
+    // sunset has gone, has the aligned row in the list but already elapsed).
+    return idx >= 0 && !list[idx].past ? list[idx] : null;
+  }
+  if (day.daylightHighWater !== true) return null;
+  // A daylight High-water day (hot-topics-by-day-plan §3 M3): the action jumps to the day's HW row,
+  // and there is none ON the HW row itself (the reader is already there).
+  const idx = findEvIndex(list, HIGH_WATER, day.date);
+  return idx >= 0 && list[idx].id !== evRow.id && !list[idx].past ? list[idx] : null;
+}
+
 /**
  * Chooses the big-seas line for the window the reader is looking at.
  *
@@ -55,18 +71,7 @@ export function bigSeasFor(bigSeas, evRow, events, now = appNow()) {
   if (!day) return NO_LINE;
   const form = today ? 'full' : 'compact';
   const aligned = form === 'full' && evRow.kind === 'solar' && day.alignedEvent === evRow.eventType;
-  let jumpRow = null;
-  if (day.alignedEvent && !aligned) {
-    const idx = findEvIndex(list, day.alignedEvent, day.date);
-    // A PAST row is not a place to jump to (a sunset-aligned day read from its night row, after the
-    // sunset has gone, has the aligned row in the list but already elapsed).
-    jumpRow = idx >= 0 && !list[idx].past ? list[idx] : null;
-  } else if (!day.alignedEvent && day.daylightHighWater === true) {
-    // A daylight High-water day (hot-topics-by-day-plan §3 M3): the action jumps to the day's HW row,
-    // and there is none ON the HW row itself (the reader is already there).
-    const idx = findEvIndex(list, HIGH_WATER, day.date);
-    jumpRow = idx >= 0 && list[idx].id !== evRow.id && !list[idx].past ? list[idx] : null;
-  }
+  const jumpRow = jumpRowFor(day, evRow, list, aligned);
   return { form, day, aligned, jumpRow };
 }
 
@@ -101,6 +106,57 @@ function wavesText(day) {
     + ontoText(day);
 }
 
+/** The High-water row's lead copy (the callout's body there), or null on any other day. */
+function highWaterLead(day, event) {
+  if (event || day.daylightHighWater !== true) return null;
+  // "In flat midday light" is dropped: B1's flag covers any high water strictly between the lights, so a
+  // 09:10 one would be told it was midday (plan Q4b).
+  // The "with … waves from …" clause needs both served facts; without either it is left out whole (never
+  // "NaN m" or "from undefined").
+  const haveWaves = day.waveHeightM != null && Number.isFinite(Number(day.waveHeightM))
+    && day.waveDirectionDeg != null && Number.isFinite(Number(day.waveDirectionDeg));
+  const waves = haveWaves
+    ? ` with ${Number(day.waveHeightM).toFixed(1)} m waves from ${degreesToCompass16(day.waveDirectionDeg)}`
+    : '';
+  return `High water at ${formatEventTimeUk(day.hwTime)}${waves}. Not a light window: this is for `
+    + 'spray over the piers, not for colour.';
+}
+
+/** The full form's words: the reader is on the big-seas day itself. */
+function fullCopy({ day, aligned, jumpRow }, event) {
+  let line1 = `${windowText(day)} · high water ${formatEventTimeUk(day.hwTime)}`;
+  if (aligned && event && day.gapMinutes != null && day.gapSide) {
+    line1 += `, ${day.gapMinutes} min ${day.gapSide === 'BEFORE' ? 'before' : 'after'} ${event}`;
+  } else if (!event && day.daylightHighWater === true) {
+    // "Between the lights" is served (B1's flag), never compared here; "midday" would need a clock
+    // threshold, so it is not claimed (plan Q4b).
+    line1 += ', between the lights';
+  }
+  let action = null;
+  if (jumpRow) {
+    action = event ? `On the ${event} ›` : `At high water ${formatEventTimeUk(day.hwTime)} ›`;
+  }
+  const lead = highWaterLead(day, event);
+  return {
+    line1,
+    line2: `${wavesText(day)} · watch from high ground, not the pier`,
+    action,
+    // Named only on a High-water day, so every other day's copy is byte for byte what it was.
+    ...(lead ? { lead } : {}),
+  };
+}
+
+/** The compact form's words: a later day, named. */
+function compactCopy({ day, jumpRow }, event) {
+  const dayName = bigSeasDayName(day.date);
+  const hw = event ? `high water near ${event}` : `high water ${formatEventTimeUk(day.hwTime)}`;
+  return {
+    line1: `${dayName} ${windowText(day)} · ${hw}`,
+    line2: wavesText(day),
+    action: jumpRow ? `See ${dayName} ›` : null,
+  };
+}
+
 /**
  * The line's words, verbatim from the handoff's {@code paintWarn}.
  *
@@ -110,49 +166,8 @@ function wavesText(day) {
  *   is no line; {@code lead} is the High-water row's callout copy, present only on a daylight High-water day
  */
 export function bigSeasCopy(selection) {
-  const { form, day, aligned, jumpRow } = selection ?? {};
+  const { form, day } = selection ?? {};
   if (!form || !day) return null;
   const event = eventWord(day.alignedEvent);
-  if (form === 'full') {
-    let line1 = `${windowText(day)} · high water ${formatEventTimeUk(day.hwTime)}`;
-    if (aligned && event && day.gapMinutes != null && day.gapSide) {
-      line1 += `, ${day.gapMinutes} min ${day.gapSide === 'BEFORE' ? 'before' : 'after'} ${event}`;
-    } else if (!event && day.daylightHighWater === true) {
-      // "Between the lights" is served (B1's flag), never compared here; "midday" would need a clock
-      // threshold, so it is not claimed (plan Q4b).
-      line1 += ', between the lights';
-    }
-    let action = null;
-    if (jumpRow) {
-      action = event ? `On the ${event} ›` : `At high water ${formatEventTimeUk(day.hwTime)} ›`;
-    }
-    // The High-water row's own lead copy (the callout's body there). "In flat midday light" is dropped:
-    // B1's flag covers any high water strictly between the lights, so a 09:10 one would be told it was
-    // midday (plan Q4b).
-    // The "with … waves from …" clause needs both served facts; without either it is left out whole (never
-    // "NaN m" or "from undefined").
-    const haveWaves = day.waveHeightM != null && Number.isFinite(Number(day.waveHeightM))
-      && day.waveDirectionDeg != null && Number.isFinite(Number(day.waveDirectionDeg));
-    const waves = haveWaves
-      ? ` with ${Number(day.waveHeightM).toFixed(1)} m waves from ${degreesToCompass16(day.waveDirectionDeg)}`
-      : '';
-    const lead = !event && day.daylightHighWater === true
-      ? `High water at ${formatEventTimeUk(day.hwTime)}${waves}. Not a light window: this is for `
-        + 'spray over the piers, not for colour.'
-      : null;
-    return {
-      line1,
-      line2: `${wavesText(day)} · watch from high ground, not the pier`,
-      action,
-      // Named only on a High-water day, so every other day's copy is byte for byte what it was.
-      ...(lead ? { lead } : {}),
-    };
-  }
-  const dayName = bigSeasDayName(day.date);
-  const hw = event ? `high water near ${event}` : `high water ${formatEventTimeUk(day.hwTime)}`;
-  return {
-    line1: `${dayName} ${windowText(day)} · ${hw}`,
-    line2: wavesText(day),
-    action: jumpRow ? `See ${dayName} ›` : null,
-  };
+  return form === 'full' ? fullCopy(selection, event) : compactCopy(selection, event);
 }
