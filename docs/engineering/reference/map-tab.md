@@ -251,6 +251,11 @@ below), not the 266px card anchored to the marker. `MapView` mounts one or the o
   applies). Only the pin fit (`FitBoundsController`) does this: the home-and-place fit selects its place in the same
   batch, and the heat fit reads the open panel. A window card that arrives after the fit has run gets no room: the fit
   applies once per door, and a second move would be under the reader.
+- **The place panel's pan waits for a fit, as it waits for a fly** (`fitUnderWay`, `cameraGeometry.js`; `usePlacePan`,
+  so the phone sheet too). A pan measured while an animated door fit was starting landed on the view the fit arrived at
+  and slid the map off the country. The wait runs from `fitAndAnnounce`'s call until the camera has been quiet after it,
+  and `CAMERA_FIT_EVENT` then looks again; a fit that the reader or Ask takes over stops counting at once. A reader's own
+  reframe is not announced and not waited for (it marks the selection handled).
 - **Data landing does not reframe a view that has been taken** (`useViewTaken`, `HeatBoundsController`). The area box can
   change with nothing asked for it (drive times or a poll landing); once Ask's camera, a reframe of the reader's or the
   reader's hand has taken the view (`VIEW_TAKEN_EVENT`, `dragstart`, a `zoomstart` outside the app's own stamped moves,
@@ -272,6 +277,11 @@ below), not the 266px card anchored to the marker. `MapView` mounts one or the o
   in-place one (`source: 'map'`, the aurora banner), which moves no camera of its own. A zoom made within a door
   move's own 1.5 s stamp is not counted as the reader's (the tide upsell's rule, unchanged). For a Lite reader any change
   to the served allowed list counts as the reader's, even when it only landed.
+  A warning door whose places are already in view moves nothing, so `MapView` says it framed them
+  (`setFitBoundsTarget({ keep: true })`, heard as `VIEW_FRAMED_EVENT`): the area box that drive times bring later does
+  not take the camera off them. Only while the warning applies to the window, and only for a door, not the reader's own
+  "Show on map". It holds the camera, not the pins: the "My area" scope and the drive tier still hide places once drive
+  times are known.
 - **Ask's fit leaves the docked panel's room** (`panelRoom`), read as each move is made: the panel up, or a best bet still
   due that would dock (`doorOpensPlace`, `panelWouldDock`; not once the arrival is spent). A panel that opens later does not
   re-apply, or a pin tap would take the map back to the picks. A window card landing after the fit is the same limit as the

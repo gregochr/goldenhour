@@ -5,7 +5,7 @@ import { describe, it, expect, vi } from 'vitest';
 import {
   panelPx, containerIsUnsized, sunLinePoints, HOME_AND_PLACE_MAX_ZOOM,
   homeAndPlacePadding, destinationPoint, holdUntilResize, fitAndAnnounce, CAMERA_FIT_EVENT,
-  VIEW_TAKEN_EVENT,
+  VIEW_TAKEN_EVENT, fitUnderWay,
 } from '../components/map/camera/cameraGeometry.js';
 
 describe('panelPx', () => {
@@ -160,6 +160,31 @@ describe('fitAndAnnounce', () => {
     map.fire('moveend');
     vi.advanceTimersByTime(500);
     expect(map.fire).toHaveBeenCalledWith(CAMERA_FIT_EVENT);
+    vi.useRealTimers();
+  });
+
+  it('counts a fit as under way until it has settled, was taken over, or moved nothing', () => {
+    vi.useFakeTimers();
+    const map = fakeMap();
+    const seen = () => fitUnderWay(map);
+    let during;
+    expect(seen()).toBe(false);
+
+    fitAndAnnounce(map, () => { during = seen(); });
+    fitAndAnnounce(map, () => {});
+    map.fire('moveend');
+    vi.advanceTimersByTime(60);
+    expect([during, seen()]).toEqual([true, true]);
+    vi.advanceTimersByTime(500);
+    expect(seen()).toBe(false);
+
+    fitAndAnnounce(map, () => {});
+    map.fire(VIEW_TAKEN_EVENT);
+    expect(seen()).toBe(false);
+
+    fitAndAnnounce(map, () => {});
+    vi.advanceTimersByTime(5000);
+    expect(seen()).toBe(false);
     vi.useRealTimers();
   });
 

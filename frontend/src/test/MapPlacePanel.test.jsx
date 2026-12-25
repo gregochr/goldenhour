@@ -22,7 +22,7 @@ import {
 } from './placePanelKit.jsx';
 import { withFavourites } from './favouritesKit.jsx';
 
-let currentMap = null;
+let currentMap = null;import { fitAndAnnounce } from '../components/map/camera/cameraGeometry.js';
 vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
 
 let mockIsMobile = false;
@@ -534,6 +534,26 @@ describe('MapPlacePanel, panning only when it must (section 2.3, section 6 #7)',
     await act(async () => { currentMap.fire('moveend'); });
     await settle();
     expect(currentMap.panByCalls).toHaveLength(1);
+  });
+
+  it('waits for a fit that began first, a tap on another place included, and pans once it is announced', async () => {
+    vi.useFakeTimers();
+    try {
+      currentMap.point = { x: 800, y: 300 };
+      // The fit is on its way: the place still has its pixel on the view being left.
+      fitAndAnnounce(currentMap, () => {});
+      const { rerender } = await mount();
+      await act(async () => { rerender(panel({ location: OTHER })); });
+      expect(currentMap.panByCalls).toEqual([]);
+
+      await act(async () => { currentMap.fire('moveend'); });
+      await settle();
+      expect(currentMap.panByCalls).toEqual([]);
+      await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+      expect(currentMap.panByCalls).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   describe('the right-hand controls, taken at their RESTING place (resting right offset plus the panel)', () => {
