@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { useAuroraStatus } from './useAuroraStatus.js';
 import { getNextEventType } from '../utils/mapViewHelpers.js';
+import { isNightOver, resolveAuroraNight, ukDateStr } from '../utils/mapDates.js';
 import { computeAutoSelection } from '../utils/conversions.js';
 import { appNow } from '../utils/rewind.js';
 import { EVENT_KIND, HIGH_WATER, isForwardableRow, isNightKind } from '../utils/mapEvents.js';
@@ -16,9 +18,11 @@ import { EVENT_KIND, HIGH_WATER, isForwardableRow, isNightKind } from '../utils/
  * @param {object} args
  * @param {Array} args.locations the places, for the first event
  * @param {?string} [args.date] the date `App` holds
+ * @param {?number} [args.dateChoice] how many times something has chosen `App`'s date; with none, every move is a choice
+ * @param {boolean} [args.isLite] a Lite reader, who is never told the night in progress: the calendar answers
  * @returns {object} the event, the kept night, their setters, the forwarding ref and the night on screen
  */
-export function useMapWindowState({ locations, date }) {
+export function useMapWindowState({ locations, date, dateChoice = null, isLite = false }) {
   const [userHasOverriddenEvent, setUserHasOverriddenEvent] = useState(false);
   const [eventType, setEventType] = useState(() => getNextEventType(locations, date));
   /**
@@ -48,8 +52,15 @@ export function useMapWindowState({ locations, date }) {
   const nightDate = (eventType === 'ASTRO' || eventType === 'AURORA')
     ? (localNightDate ?? date)
     : date;
+  const { status: auroraStatus } = useAuroraStatus();
+  const auroraNight = resolveAuroraNight(auroraStatus);
+  const seenRef = useRef({ date, dateChoice });
+  /** The kept night last seen still to end, so that its end is acted on once. */
+  const ranRef = useRef(null);
+  // A null status is no answer: `resolveAuroraNight` then names the calendar day, which calls a running night over.
+  const nightAnswered = auroraStatus != null || isLite;
   /**
-   * ⚠️ Invalidates a kept-local night the moment `date` moves for any reason OTHER than this
+   * ⚠️ Invalidates a kept-local night the moment something CHOOSES another `date`, other than this
    * component's own forwarding (adversarial review finding, BLOCKING). `localNightDate` is
    * written by the row writers and cleared by the resets below, but `eventType`/`date` also change through
    * other paths that never clear it: the aurora auto-jump latch (calls `onSelectDate`
@@ -66,14 +77,37 @@ export function useMapWindowState({ locations, date }) {
    * override when the NEW `date` does not match what was just forwarded. When it matches, the
    * marker is consumed (set back to `null`) rather than left armed, so a later EXTERNAL change to
    * that same value is not mistaken for an echo of this one.
+   *
+   * <p><b>The clock moving `date` is not a choice.</b> `App`'s clamp moves it at midnight and at a
+   * night's end, and that used to swap a night the reader chose days ahead for tonight's. A move
+   * with no new {@code dateChoice} therefore keeps a night that is not over; one that is over goes
+   * with the move, as before. A night that ends while kept, with no move, goes in the effect below.
    */
   useEffect(() => {
+    const seen = seenRef.current;
+    seenRef.current = { date, dateChoice };
+    if (seen.date === date) return;
     if (forwardedDateRef.current !== null && forwardedDateRef.current === date) {
       forwardedDateRef.current = null;
       return;
     }
-    setLocalNightDate(null);
-  }, [date]);
+    const chosen = dateChoice == null || seen.dateChoice !== dateChoice;
+    const over = (kept) => nightAnswered && isNightOver(kept, { todayStr: ukDateStr(), nightDate: auroraNight });
+    setLocalNightDate((kept) => (!chosen && kept != null && !over(kept) ? kept : null));
+  }, [date, dateChoice, auroraNight, nightAnswered]);
+  // A kept night that ENDS goes, though `date` moved at midnight while it was still running and will not move again at
+  // dawn. Only the change from running to over: an ended night the reader picks was never seen running, so it stays.
+  useEffect(() => {
+    if (localNightDate == null) {
+      ranRef.current = null;
+    } else if (auroraStatus != null) {
+      if (!isNightOver(localNightDate, { todayStr: ukDateStr(), nightDate: auroraNight })) {
+        ranRef.current = localNightDate;
+      } else if (ranRef.current === localNightDate) {
+        void (async () => setLocalNightDate(null))();
+      }
+    }
+  }, [localNightDate, auroraStatus, auroraNight]);
   return {
     userHasOverriddenEvent, setUserHasOverriddenEvent, eventType, setEventType, localNightDate, setLocalNightDate,
     forwardedDateRef, auroraJumpSpentRef, nightDate,

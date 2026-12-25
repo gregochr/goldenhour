@@ -85,8 +85,9 @@ async function mount({
     });
   };
   const endAlert = (change) => poll({ ...alert.status, level: 'QUIET', active: false }, change);
+  const moveClock = (iso) => vi.setSystemTime(new Date(iso));
   const shows = () => [view.result.current.date, view.result.current.eventType];
-  return { view, selected, shows, poll, endAlert, showUnrated, answer: async () => { await act(async () => answer()); } };
+  return { view, selected, shows, poll, endAlert, showUnrated, moveClock, answer: async () => { await act(async () => answer()); } };
 }
 
 describe('an alert ending while the map is in aurora mode', () => {
@@ -181,6 +182,28 @@ describe('an alert ending while the map is in aurora mode', () => {
     const map = await mount({ at: '20:00', ...over });
     await map.endAlert();
     expect(map.shows()).toEqual([TODAY, 'SUNSET']);
+    expect(map.selected).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['AURORA', 'a stored run', [OLDER, YESTERDAY, TODAY], [TODAY, 'AURORA', TODAY]],
+    ['AURORA', 'no stored run', [OLDER, YESTERDAY], [TODAY, 'SUNSET', TODAY]],
+    ['ASTRO', 'a stored run', [OLDER, YESTERDAY, TODAY], [TODAY, 'ASTRO', TODAY]],
+    ['ASTRO', 'no stored run', [OLDER, YESTERDAY], [TODAY, 'ASTRO', TODAY]],
+  ])('after a kept %s night ends at dawn, with %s for tonight, lands without choosing a date', async (
+    kind, _run, stored, lands,
+  ) => {
+    const map = await mount({ at: '00:30', night: YESTERDAY, date: TODAY, stored, live: false });
+    await act(async () => {
+      map.view.result.current.moveTo(TODAY);
+      map.view.result.current.setEventType(kind);
+      map.view.result.current.setLocalNightDate(YESTERDAY);
+    });
+    map.selected.mockClear();
+    map.moveClock(`${TODAY}T08:00:00Z`);
+    await map.poll({ level: 'QUIET', active: false, currentNightDate: TODAY });
+
+    expect([...map.shows(), map.view.result.current.nightDate]).toEqual(lands);
     expect(map.selected).not.toHaveBeenCalled();
   });
 });
