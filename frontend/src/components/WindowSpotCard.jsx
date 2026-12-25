@@ -8,6 +8,52 @@ import { useTheme } from '../hooks/useTheme.js';
 import { FavouriteMark, useIsStarredPlace } from './shared/FavouriteToggle.jsx';
 import Facts from './shared/Facts.jsx';
 
+/** The card's first line: the name, the bookmark mark, and the rating badge or where an outside place lies. */
+function SpotHead({
+  spot, bookmarked, outside, badge,
+}) {
+  return (
+    <span className="flex items-start justify-between gap-2">
+      <span className="text-row font-semibold leading-tight text-ink">
+        <FavouriteMark id={spot.locationId} />
+        {spot.locationName}
+        {bookmarked && <span className="sr-only">, bookmarked</span>}
+      </span>
+      {/* Omitted, never shown as a dash: an unrated spot is one nothing has looked at,
+          which is a different statement from a poor one. The window header omits its
+          own star for the same reason. */}
+      {outside && (
+        <span
+          data-testid="window-spot-outside"
+          className="min-w-0 text-right tabular-nums text-kicker text-ink-2"
+        >
+          outside your sub-regions
+        </span>
+      )}
+      {badge && (
+        <span
+          data-testid="window-spot-rating"
+          className="flex-none whitespace-nowrap rounded-badge px-[5px] py-0.5 tabular-nums text-kicker font-semibold"
+          style={badge}
+        >
+          {`${spot.rating}★`}
+        </span>
+      )}
+    </span>
+  );
+}
+
+SpotHead.propTypes = {
+  spot: PropTypes.shape({
+    locationId: PropTypes.number,
+    locationName: PropTypes.string.isRequired,
+    rating: PropTypes.number,
+  }).isRequired,
+  bookmarked: PropTypes.bool.isRequired,
+  outside: PropTypes.bool.isRequired,
+  badge: PropTypes.object,
+};
+
 /**
  * One spot, as a card — the film strip's unit and the drill-down grid's.
  *
@@ -94,33 +140,7 @@ export default function WindowSpotCard({
       onBlur={onBlur}
       className={`wf-spot${spot.far ? ' far' : ''}`}
     >
-      <span className="flex items-start justify-between gap-2">
-        <span className="text-row font-semibold leading-tight text-ink">
-          <FavouriteMark id={spot.locationId} />
-          {spot.locationName}
-          {bookmarked && <span className="sr-only">, bookmarked</span>}
-        </span>
-        {/* Omitted, never shown as a dash: an unrated spot is one nothing has looked at,
-            which is a different statement from a poor one. The window header omits its
-            own star for the same reason. */}
-        {outside && (
-          <span
-            data-testid="window-spot-outside"
-            className="min-w-0 text-right tabular-nums text-kicker text-ink-2"
-          >
-            outside your sub-regions
-          </span>
-        )}
-        {badge && (
-          <span
-            data-testid="window-spot-rating"
-            className="flex-none whitespace-nowrap rounded-badge px-[5px] py-0.5 tabular-nums text-kicker font-semibold"
-            style={badge}
-          >
-            {`${spot.rating}★`}
-          </span>
-        )}
-      </span>
+      <SpotHead spot={spot} bookmarked={bookmarked} outside={outside} badge={badge} />
 
       {/* `window-spot-region` is the meta LINE, not the region alone — it carries the type words
           in the sheet, and can carry neither when a slot has no region and no join. The test-id

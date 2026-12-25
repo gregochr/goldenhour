@@ -1,0 +1,58 @@
+{
+  "generatedAt" : null,
+  "runLabel" : null,
+  "today" : "2026-10-05",
+  "windows" : [ {
+    "id" : "2026-10-05_sunset",
+    "date" : "2026-10-05",
+    "targetType" : "SUNSET",
+    "eventTime" : null,
+    "verdict" : "AWAITING",
+    "bestRating" : null,
+    "pick" : null,
+    "regions" : [ {
+      "name" : "Coast",
+      "displayVerdict" : "WORTH_IT",
+      "meanRating" : 4.0,
+      "verdictEligible" : false,
+      "pickEligible" : false,
+      "slots" : [ {
+        "locationId" : null,
+        "name" : "Legacy",
+        "rating" : null,
+        "verdict" : "UNRATED",
+        "headline" : null,
+        "canopy" : false,
+        "tideState" : null,
+        "tideAligned" : false,
+        "tideFitPhrase" : null,
+        "neighbourOutlier" : false,
+        "summary" : null,
+        "skyRating" : null,
+        "fierySky" : null,
+        "goldenHour" : null,
+        "nearestTide" : null
+      } ],
+      "coverageReason" : null
+    } ]
+  } ],
+  "hotTopics" : [ ],
+  "comingUp" : [ ],
+  "briefingStale" : false,
+  "nights" : {
+    "tonight" : null,
+    "nights" : [ ],
+    "aurora" : null
+  },
+  "areas" : [ ],
+  "locationAliases" : { },
+  "laterWindows" : [ ],
+  "warnings" : {
+    "enabled" : true,
+    "stale" : true,
+    "items" : [ ],
+    "url" : null,
+    "attribution" : null,
+    "checkedAt" : null
+  }
+}

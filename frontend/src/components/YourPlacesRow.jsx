@@ -1,20 +1,15 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { useFavourites } from '../context/FavouritesContext.jsx';
 import { useAreaOutlook } from '../hooks/useAreaFind.js';
 import useInViewOnce from '../hooks/useInViewOnce.js';
-import { areaFigure, topWindowFor } from '../utils/planSearch.js';
-import { areaMapWindow } from '../utils/areaFind.js';
-import { isOutsidePicks } from '../utils/pickScope.js';
+import useHintLatch from '../hooks/useHintLatch.js';
+import { QUIET_BELOW, placesRows, windowOfRow } from '../utils/placesRows.js';
 import { YOUR_PLACES } from '../utils/favourites.js';
-import { THIS_WEEK_HEADING_ID } from '../utils/screenSections.js';
 import BookmarkMark from './shared/BookmarkMark.jsx';
 import StarFigure from './shared/StarFigure.jsx';
 import { FavouriteUpsell, upsellEscape, useFavouriteUpsell } from './shared/FavouriteToggle.jsx';
 import CloseButton from './shared/CloseButton.jsx';
-
-/** Below this the line reads quietly: the reader's own place has nothing worth a trip in the days we have scored. */
-const QUIET_BELOW = 3;
 
 /** The one-time hint (screen-spec.md D8): it teaches the next action for a reader with nothing saved. */
 const PLACES_HINT_LEAD = 'Your places';
@@ -22,24 +17,6 @@ const PLACES_HINT_REST = ' appear here. Bookmark one from the map.';
 /** The Lite reader's upsell, one body covering places and dates (it replaces the two per-toggle teasers' separate words). */
 const PLACES_HINT_UPSELL_HEADING = 'Build your plan';
 const PLACES_HINT_UPSELL_BODY = 'Pro keeps your own list of bookmarked places and areas, and can watch dates known in advance. Places get a line of their own above This week; a watched date is marked in Further ahead and, once it is forecast, becomes a lane on its day.';
-
-/**
- * The row's order once its figures are in (screen-spec.md D2): best served rating first, then drive minutes (an area
- * has none, so it ties like a place with an unknown drive), then name. A row that reads quiet (under 3★, not rated yet, or outside
- * the reader's picks) goes after every worthwhile one, in the same order among themselves, rated before unrated.
- *
- * @param {Array<{rating: ?number, drive: ?number, name: string}>} rows the rows in insertion order
- * @returns {Array} a new, sorted array
- */
-function orderRows(rows) {
-  const quiet = (row) => row.rating == null || row.rating < QUIET_BELOW;
-  return [...rows].sort((a, b) => (
-    Number(quiet(a)) - Number(quiet(b))
-    || (b.rating ?? -1) - (a.rating ?? -1)
-    || (a.drive ?? Infinity) - (b.drive ?? Infinity)
-    || a.name.localeCompare(b.name)
-  ));
-}
 
 /**
  * What follows a chip's name: the served figure with its window, or the honest reason there is none.
@@ -62,6 +39,119 @@ function lineOf(row) {
   if (row.top.rating < QUIET_BELOW) return quietLine;
   return { node: <>{`${row.top.label} `}<StarFigure n={row.top.rating} /></>, quiet: false };
 }
+
+/**
+ * The one-time hint in the row's place: the line, its ✕, and for a Lite reader the Pro pill that opens the upsell.
+ * The upsell's state is the row's, handed down.
+ */
+function PlacesHint({ locked, upsell, onDismiss }) {
+  const { setTrigger } = upsell;
+  return (
+    <div className="wf-fav-section wf-yp wf-yp-hint-wrap" data-testid="your-places-hint">
+      <div className="wf-yp-hint">
+        {locked ? (
+          <button
+            type="button"
+            ref={setTrigger}
+            className="wf-yp-hint-t wf-yp-hint-lite"
+            data-testid="your-places-hint-button"
+            aria-expanded={upsell.open}
+            aria-controls={upsell.open ? upsell.id : undefined}
+            onClick={upsell.toggle}
+            onKeyDown={upsellEscape(upsell)}
+          >
+            <BookmarkMark outline className="wf-yp-mark" />
+            <span><b className="wf-yp-hint-lead">{PLACES_HINT_LEAD}</b>{PLACES_HINT_REST}</span>
+            {' '}
+            <span className="wf-lens-pro">Pro</span>
+          </button>
+        ) : (
+          <p className="wf-yp-hint-t m-0" data-testid="your-places-hint-text">
+            <BookmarkMark className="wf-yp-mark" />
+            <span><b className="wf-yp-hint-lead">{PLACES_HINT_LEAD}</b>{PLACES_HINT_REST}</span>
+          </p>
+        )}
+        <CloseButton size="s" label="Dismiss places hint" testId="your-places-hint-dismiss" onClick={onDismiss} />
+      </div>
+      {locked && (
+        <FavouriteUpsell
+          upsell={upsell}
+          testIdPrefix="your-places-upsell"
+          heading={PLACES_HINT_UPSELL_HEADING}
+          body={PLACES_HINT_UPSELL_BODY}
+        />
+      )}
+    </div>
+  );
+}
+
+PlacesHint.propTypes = {
+  locked: PropTypes.bool.isRequired,
+  upsell: PropTypes.shape({
+    open: PropTypes.bool.isRequired,
+    id: PropTypes.string.isRequired,
+    toggle: PropTypes.func.isRequired,
+    setTrigger: PropTypes.func.isRequired,
+  }).isRequired,
+  onDismiss: PropTypes.func.isRequired,
+};
+
+/** One entry: the name then the served line, as a text button, or plain text when there is nothing to open. */
+function PlaceItem({ row, pressable, onPress }) {
+  const line = lineOf(row);
+  const Chip = pressable ? 'button' : 'span';
+  return (
+    <li className="wf-yp-item">
+      <Chip
+        {...(pressable ? { type: 'button', onClick: (event) => onPress(row, event) } : {})}
+        data-testid="your-places-chip"
+        data-kind={row.kind}
+        data-quiet={line.quiet ? 'true' : undefined}
+        className={`wf-yp-chip text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus${line.quiet ? ' wf-yp-quiet' : ''}`}
+      >
+        <span className="wf-yp-name">{row.name}</span>
+        <span className="sr-only">,</span>
+        {' '}
+        <span className="wf-yp-detail" data-testid="your-places-detail">{line.node}</span>
+      </Chip>
+    </li>
+  );
+}
+
+PlaceItem.propTypes = {
+  row: PropTypes.shape({
+    kind: PropTypes.oneOf(['area', 'place']).isRequired,
+    name: PropTypes.string.isRequired,
+  }).isRequired,
+  pressable: PropTypes.bool.isRequired,
+  onPress: PropTypes.func.isRequired,
+};
+
+/**
+ * The quiet lines under the list: bookmarked areas not named yet, or nothing of the reader's on the plan.
+ */
+function PlaceNotes({ unresolved, empty }) {
+  return (
+    <>
+      {/* A bookmarked area the directory has not named yet is said, never silently left out. */}
+      {unresolved > 0 && (
+        <p className="wf-cu-note" data-testid="your-places-areas-pending">
+          {`${unresolved} bookmarked ${unresolved === 1 ? 'area is' : 'areas are'} not shown yet.`}
+        </p>
+      )}
+      {empty && unresolved === 0 && (
+        <p className="wf-cu-note" data-testid="your-places-offplan">
+          Your bookmarked places are not on the plan right now.
+        </p>
+      )}
+    </>
+  );
+}
+
+PlaceNotes.propTypes = {
+  unresolved: PropTypes.number.isRequired,
+  empty: PropTypes.bool.isRequired,
+};
 
 /**
  * Your places (find-and-favourites-plan.md F4, D3, D4; one-screen-plan.md D15; screen-spec.md D2; your-places-line-plan.md): the
@@ -121,119 +211,42 @@ export default function YourPlacesRow({
 }) {
   const favourites = useFavourites();
   const upsell = useFavouriteUpsell();
-  const { setTrigger } = upsell;
   const [viewRef, inView] = useInViewOnce();
   const ready = favourites.status === 'ready';
-  // Empty only when the SERVED list holds nothing: places and areas both zero, whatever has or has not resolved yet.
-  const nothingStarred = favourites.placeIds.size === 0 && favourites.areaIds.size === 0;
   const outlook = useAreaOutlook(inView && ready && favourites.areaIds.size > 0);
-  // The hint's own session state: hidden at once by its ✕, and latched off by the first save made while it was due, so
-  // removing every bookmark afterwards does not bring it back (the server stamps the same flag on that first save).
-  const [hintGone, setHintGone] = useState(false);
-  const [everSaved, setEverSaved] = useState(false);
-  const savedNow = ready && (!nothingStarred || (favourites.dates?.length ?? 0) > 0);
-  // Latched while rendering (React's own "adjust state when a prop changes" pattern), so the very commit that shows the
-  // first save already has the hint gone.
-  if (savedNow && !everSaved) setEverSaved(true);
-  // The first save while the hint was due: tell the page, so its own flag drops (the server stamped it too).
-  useEffect(() => {
-    if (everSaved && hintDue) onSettleHint?.();
-  }, [everSaved, hintDue, onSettleHint]);
-  /** ✕: hides the hint at once, writes the flag, and puts focus on the This week heading (the button unmounts). */
-  const dismissHint = () => {
-    setHintGone(true);
-    onDismissHint?.();
-    document.getElementById(THIS_WEEK_HEADING_ID)?.focus({ preventScroll: true });
-  };
+  const {
+    locked, nothingStarred, hintShown, dismissHint,
+  } = useHintLatch({
+    favourites, hintDue, onDismissHint, onSettleHint,
+  });
 
-  const rows = useMemo(() => {
-    if (!ready) return [];
-    const byId = new Map((spots || []).map((spot) => [spot.id, spot]));
-    const areaRows = favourites.bookmarkedAreas.map((area) => {
-      const figure = areaFigure(outlook?.get(area.id), windows);
-      return {
-        kind: 'area', key: `area:${area.id}`, area, name: area.name, figure, rating: figure?.topRating ?? null,
-        drive: null,
-      };
-    });
-    const placeRows = [...favourites.placeIds].map((id) => byId.get(id)).filter(Boolean).map((spot) => {
-      const gated = isOutsidePicks(allowedLocationIds, spot.id);
-      const top = gated ? null : topWindowFor(spot, windows, scoreIndex);
-      return {
-        kind: 'place', key: `place:${spot.id}`, spot, name: spot.name, gated, top,
-        rating: top?.rating ?? null, drive: reachById?.get(spot.id)?.driveMinutes ?? null,
-      };
-    });
-    const insertion = [...areaRows, ...placeRows];
-    // Sorted only once the figures are in: an area's arrive with the outlook, a place's with the score index.
-    const figuresIn = (areaRows.length === 0 || outlook != null) && (placeRows.length === 0 || scoreIndex != null);
-    return figuresIn ? orderRows(insertion) : insertion;
-  }, [
+  const rows = useMemo(() => (ready ? placesRows({
+    bookmarkedAreas: favourites.bookmarkedAreas,
+    placeIds: favourites.placeIds,
+    spots,
+    windows,
+    scoreIndex,
+    reachById,
+    allowedLocationIds,
+    outlook,
+  }) : []), [
     ready, favourites.bookmarkedAreas, favourites.placeIds, spots, windows, scoreIndex, reachById, allowedLocationIds,
     outlook,
   ]);
 
-  // The one-time hint (screen-spec.md D8) takes this row's place for a reader with nothing saved, and only while the
-  // server says it is still due. A Lite reader (the list is `locked`) sees the same line with the Pro pill; a Pro
-  // reader sees it only once the list has landed empty, never while it loads or after it failed. Dismissed, or the
-  // first save made in this session, it never comes back, even if the reader later removes everything.
-  const locked = favourites.status === 'locked';
-  const nothingSaved = nothingStarred && (favourites.dates?.length ?? 0) === 0;
-  const hintShown = hintDue && !hintGone && !everSaved && (locked || (ready && nothingSaved));
+  // The one-time hint (screen-spec.md D8) takes this row's place while it is shown (`useHintLatch`).
   if (hintShown) {
-    return (
-      <div className="wf-fav-section wf-yp wf-yp-hint-wrap" data-testid="your-places-hint">
-        <div className="wf-yp-hint">
-          {locked ? (
-            <button
-              type="button"
-              ref={setTrigger}
-              className="wf-yp-hint-t wf-yp-hint-lite"
-              data-testid="your-places-hint-button"
-              aria-expanded={upsell.open}
-              aria-controls={upsell.open ? upsell.id : undefined}
-              onClick={upsell.toggle}
-              onKeyDown={upsellEscape(upsell)}
-            >
-              <BookmarkMark outline className="wf-yp-mark" />
-              <span><b className="wf-yp-hint-lead">{PLACES_HINT_LEAD}</b>{PLACES_HINT_REST}</span>
-              {' '}
-              <span className="wf-lens-pro">Pro</span>
-            </button>
-          ) : (
-            <p className="wf-yp-hint-t m-0" data-testid="your-places-hint-text">
-              <BookmarkMark className="wf-yp-mark" />
-              <span><b className="wf-yp-hint-lead">{PLACES_HINT_LEAD}</b>{PLACES_HINT_REST}</span>
-            </p>
-          )}
-          <CloseButton size="s" label="Dismiss places hint" testId="your-places-hint-dismiss" onClick={dismissHint} />
-        </div>
-        {locked && (
-          <FavouriteUpsell
-            upsell={upsell}
-            testIdPrefix="your-places-upsell"
-            heading={PLACES_HINT_UPSELL_HEADING}
-            body={PLACES_HINT_UPSELL_BODY}
-          />
-        )}
-      </div>
-    );
+    return <PlacesHint locked={locked} upsell={upsell} onDismiss={dismissHint} />;
   }
   // Nothing bookmarked: the row is absent (no empty heading, no teaser). A Lite reader meets the upsell on the locked
   // toggles only, once the hint is gone.
   if (locked || !ready || nothingStarred) return null;
 
-  /** The window a chip opens the map on, or null when it has none of its own (quiet, gated or unrated). */
-  const windowOf = (row) => {
-    const figure = row.kind === 'area' ? row.figure : row.top;
-    const rating = row.kind === 'area' ? figure?.topRating : figure?.rating;
-    if (row.gated || rating == null || rating < QUIET_BELOW) return null;
-    if (row.kind === 'area') {
-      // The window the area sheet's "Show on map" foot opens (`areaMapWindow`), so the chip and the sheet agree.
-      const target = areaMapWindow(windows, outlook?.get(row.area.id));
-      return target ? { date: target.date, eventType: target.targetType } : null;
-    }
-    return figure?.date && figure?.targetType ? { date: figure.date, eventType: figure.targetType } : null;
+  const windowOf = (row) => windowOfRow(row, windows, outlook);
+  // With no map there is nothing to press for a place (an area still has its sheet): the line is text.
+  const isPressable = (row) => {
+    if (windowOf(row)) return Boolean(onOpenWindow);
+    return Boolean(row.kind === 'area' ? onOpenArea : onOpenPlace);
   };
 
   const press = (row, event) => {
@@ -266,42 +279,12 @@ export default function YourPlacesRow({
           className="wf-yp-row m-0 list-none p-0"
           data-testid="your-places-row"
         >
-          {rows.map((row) => {
-            const line = lineOf(row);
-            const win = windowOf(row);
-            // With no map there is nothing to press for a place (an area still has its sheet): the line is text.
-            const pressable = win ? Boolean(onOpenWindow) : Boolean(row.kind === 'area' ? onOpenArea : onOpenPlace);
-            const Chip = pressable ? 'button' : 'span';
-            return (
-              <li key={row.key} className="wf-yp-item">
-                <Chip
-                  {...(pressable ? { type: 'button', onClick: (event) => press(row, event) } : {})}
-                  data-testid="your-places-chip"
-                  data-kind={row.kind}
-                  data-quiet={line.quiet ? 'true' : undefined}
-                  className={`wf-yp-chip text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus${line.quiet ? ' wf-yp-quiet' : ''}`}
-                >
-                  <span className="wf-yp-name">{row.name}</span>
-                  <span className="sr-only">,</span>
-                  {' '}
-                  <span className="wf-yp-detail" data-testid="your-places-detail">{line.node}</span>
-                </Chip>
-              </li>
-            );
-          })}
+          {rows.map((row) => (
+            <PlaceItem key={row.key} row={row} pressable={isPressable(row)} onPress={press} />
+          ))}
         </ul>
       )}
-      {/* A bookmarked area the directory has not named yet is said, never silently left out. */}
-      {favourites.areasUnresolved > 0 && (
-        <p className="wf-cu-note" data-testid="your-places-areas-pending">
-          {`${favourites.areasUnresolved} bookmarked ${favourites.areasUnresolved === 1 ? 'area is' : 'areas are'} not shown yet.`}
-        </p>
-      )}
-      {rows.length === 0 && favourites.areasUnresolved === 0 && (
-        <p className="wf-cu-note" data-testid="your-places-offplan">
-          Your bookmarked places are not on the plan right now.
-        </p>
-      )}
+      <PlaceNotes unresolved={favourites.areasUnresolved} empty={rows.length === 0} />
     </section>
   );
 }

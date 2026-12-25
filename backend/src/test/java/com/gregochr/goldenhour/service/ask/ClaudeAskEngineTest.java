@@ -125,7 +125,7 @@ class ClaudeAskEngineTest {
 
     // -- fixtures ---------------------------------------------------------------------------
 
-    private static BriefingRegion northumberland() {
+    static BriefingRegion northumberland() {
         return AskFixtures.region("Northumberland", true,
                 AskFixtures.coastal(1L, "Bamburgh", 5, "HIGH", true),
                 AskFixtures.slot(2L, "Cheviot Edge", 4),
@@ -133,7 +133,7 @@ class ClaudeAskEngineTest {
                 AskFixtures.slot(4L, "Grey Moor", 2));
     }
 
-    private static BriefingRegion teesdale() {
+    static BriefingRegion teesdale() {
         return AskFixtures.region("Teesdale", true, AskFixtures.slot(10L, "Hamsterley", 4));
     }
 
@@ -1736,20 +1736,20 @@ class ClaudeAskEngineTest {
                 any(RequestOptions.class), any(AnthropicApiClient.CallGate.class));
     }
 
-    private static AskSnapshot twoDaySnapshot(BriefingWindow.Pick todayPick) {
+    static AskSnapshot twoDaySnapshot(BriefingWindow.Pick todayPick) {
         return AskFixtures.snapshotOf(AskFixtures.briefing(List.of(
                 AskFixtures.sunsetDay(TODAY, todayPick, northumberland(), teesdale()),
                 AskFixtures.sunsetDay(TODAY.plusDays(1), null, northumberland(), teesdale())), List.of()));
     }
 
     /** Today has game-on places; tomorrow holds the given regions. */
-    private static AskSnapshot todayThenDay2(BriefingWindow.Pick todayPick, BriefingRegion... tomorrow) {
+    static AskSnapshot todayThenDay2(BriefingWindow.Pick todayPick, BriefingRegion... tomorrow) {
         return AskFixtures.snapshotOf(AskFixtures.briefing(List.of(
                 AskFixtures.sunsetDay(TODAY, todayPick, northumberland(), teesdale()),
                 AskFixtures.sunsetDay(TODAY.plusDays(1), null, tomorrow)), List.of()));
     }
 
-    private static BriefingRegion weatherRuledOut(String name) {
+    static BriefingRegion weatherRuledOut(String name) {
         return AskFixtures.blankedRegion(name, CoverageReason.STOOD_DOWN);
     }
 
@@ -1780,34 +1780,6 @@ class ClaudeAskEngineTest {
     }
 
     @Test
-    @DisplayName("the empty covered dates: a day with no 4-star place in scope and mostly scored, never the BEST "
-            + "BET's, earliest first, and an id the snapshot lacks adds nothing")
-    void emptyCoveredDates() {
-        BriefingWindow.Pick best = AskFixtures.pick(BriefingWindow.PickKind.BEST, "Northumberland", "A", 1L);
-        BriefingRegion ruledOutA = weatherRuledOut("Northumberland");
-        BriefingRegion ruledOutB = weatherRuledOut("Teesdale");
-        List<String> covered = List.of("2026-10-06_sunset", WINDOW, "2099-01-01_sunset");
-
-        // Tomorrow is ruled out by the weather: scored and poor, so it is named.
-        assertThat(ClaudeAskEngine.emptyCoveredDates(covered, todayThenDay2(null, ruledOutA, ruledOutB),
-                AskScope.ALL)).containsExactly(TODAY.plusDays(1));
-        // A day with a 4-star place in scope is never named.
-        assertThat(ClaudeAskEngine.emptyCoveredDates(covered, twoDaySnapshot(null), AskScope.ALL)).isEmpty();
-        // Today is ruled out too, but its window carries the BEST BET: left out.
-        AskSnapshot bothOut = AskFixtures.snapshotOf(AskFixtures.briefing(List.of(
-                AskFixtures.sunsetDay(TODAY, best, ruledOutA, ruledOutB),
-                AskFixtures.sunsetDay(TODAY.plusDays(1), null, ruledOutA, ruledOutB)), List.of()));
-        assertThat(ClaudeAskEngine.emptyCoveredDates(covered, bothOut, AskScope.ALL))
-                .containsExactly(TODAY.plusDays(1));
-        AskSnapshot bothOutNoBest = AskFixtures.snapshotOf(AskFixtures.briefing(List.of(
-                AskFixtures.sunsetDay(TODAY, null, ruledOutA, ruledOutB),
-                AskFixtures.sunsetDay(TODAY.plusDays(1), null, ruledOutA, ruledOutB)), List.of()));
-        assertThat(ClaudeAskEngine.emptyCoveredDates(covered, bothOutNoBest, AskScope.ALL))
-                .containsExactly(TODAY, TODAY.plusDays(1));
-        assertThat(ClaudeAskEngine.emptyCoveredDates(List.of(), bothOutNoBest, AskScope.ALL)).isEmpty();
-    }
-
-    @Test
     @DisplayName("a covered day is not empty when a game-on place sits in a window the offer's candidates omit "
             + "(the coastal-high case): the spread, not the candidate ids, decides")
     void gameOnPlaceNotInOfferCandidatesIsNotEmpty() {
@@ -1822,28 +1794,6 @@ class ClaudeAskEngineTest {
 
         verifyAskedFor("Best spot tonight?", EvaluationModel.HAIKU);
         assertThat(systemText(sentParams().getFirst())).doesNotContain("has no place worth going to");
-    }
-
-    @Test
-    @DisplayName("a mostly thin or not-scored day with no game-on place is unlooked-at, not empty; so is a "
-            + "window with no spread")
-    void mostlyUnlookedDayOrNoSpreadIsNotEmpty() {
-        List<String> covered = List.of("2026-10-06_sunset");
-        BriefingRegion thin = AskFixtures.region("Teesdale", false, AskFixtures.slot(10L, "Hamsterley", 2));
-        // Two of three in-scope regions are thin or not scored; one is ruled out by the weather.
-        AskSnapshot mostlyUnlooked = todayThenDay2(null, thin,
-                AskFixtures.blankedRegion("Cumbria", CoverageReason.UNKNOWN), weatherRuledOut("Northumberland"));
-        assertThat(ClaudeAskEngine.emptyCoveredDates(covered, mostlyUnlooked, AskScope.ALL)).isEmpty();
-        // Half unlooked is not "mostly scored" either.
-        AskSnapshot halfUnlooked = todayThenDay2(null, thin, weatherRuledOut("Northumberland"));
-        assertThat(ClaudeAskEngine.emptyCoveredDates(covered, halfUnlooked, AskScope.ALL)).isEmpty();
-        // Fewer than half (one thin, two ruled out) is.
-        AskSnapshot mostlyScored = todayThenDay2(null, thin, weatherRuledOut("Northumberland"),
-                weatherRuledOut("Cumbria"));
-        assertThat(ClaudeAskEngine.emptyCoveredDates(covered, mostlyScored, AskScope.ALL))
-                .containsExactly(TODAY.plusDays(1));
-        // A window with no spread (an id the snapshot lacks, or no region in scope) is not empty.
-        assertThat(ClaudeAskEngine.emptyCoveredDates(covered, todayThenDay2(null), AskScope.ALL)).isEmpty();
     }
 
     // -- B9: the stay-home line -----------------------------------------------------------------
