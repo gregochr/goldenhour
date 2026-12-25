@@ -24,7 +24,7 @@ import { placeCardPropTypes } from './place/placeCardPropTypes.js';
  * another marker swaps the content: the panel stays mounted, keeps its shell, and the body scrolls back to the top.
  *
  * <p><b>The view is kept; the map pans only if it must.</b> Once per newly selected place (keyed on its id, as the
- * card's own pan always was), {@link placePanelPan} asks whether the point sits in the clear area (not under the
+ * card's own pan always was), `placePanelPan` asks whether the point sits in the clear area (not under the
  * panel, the right-hand controls, or within 60px of an edge) and, if not, the map pans it to the middle of that area.
  * Never on a re-render, a resize or a close. Each pan stamps the caller's {@code onProgrammaticMove}, so the tide
  * upsell does not read it as a hand.

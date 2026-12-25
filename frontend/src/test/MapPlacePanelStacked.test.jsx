@@ -355,6 +355,19 @@ describe('the pan with Ask\'s column shared', () => {
     expect(currentMap.panByCalls).toEqual([]);
   });
 
+  it('pans once when a panel that opened at the edge was stacked over Ask and comes back', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    currentMap.point = { x: 300, y: 300 };
+    const { rerender } = await mount({});
+    await act(async () => { rerender(panel({ stackNode: stageParts.slot })); });
+    currentMap.point = { x: 700, y: 300 };
+
+    await act(async () => { rerender(panel({})); });
+    await act(async () => { vi.advanceTimersByTime(320); });
+
+    expect(currentMap.panByCalls).toHaveLength(1);
+  });
+
   it('stacked to the map\'s edge pans once, after the dock\'s resize has settled', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     const { rerender } = await mount({ stackNode: stageParts.slot });
