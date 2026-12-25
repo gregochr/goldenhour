@@ -128,7 +128,7 @@ jobs:
           # The action is a shell wrapper that downloads the drone-ssh program from its GitHub releases when it
           # runs, so pinning the action alone would not pin what logs in to production. 1.8.2 is what the pinned
           # commit fetches by default. Dependabot does not update this line: when it bumps the action above, read
-          # the new commit's entrypoint.sh and move this with it.
+          # the new commit's entrypoint.sh and move this with it, and the '1.8.2' in scripts/test/deploy-yml.test.sh.
           version: '1.8.2'
           host: 100.76.73.16
           username: gregochr

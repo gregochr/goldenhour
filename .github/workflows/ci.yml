@@ -581,7 +581,8 @@ jobs:
   # the broken file and would have caught nothing. Verified both ways against the
   # pre-fix version before adding this.
   #
-  # The other script folders (scripts/quality, scripts/far-cloud-p1, frontend/scripts, backend/scripts) and
+  # The other script folders (scripts/quality, scripts/far-cloud-p1, scripts/measurements,
+  # frontend/scripts, backend/scripts) and
   # release-landing.sh, which deploys the public site, are linted too.
   #
   # release.sh is linted here too, alongside scripts/*.sh: it is the release path —
@@ -609,7 +610,8 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:v0.11.0 \
             -x -o check-unassigned-uppercase scripts/*.sh scripts/lib/*.sh scripts/test/*.sh scripts/quality/*.sh scripts/far-cloud-p1/*.sh \
-            frontend/scripts/*.sh backend/scripts/*.sh release.sh release-landing.sh
+            frontend/scripts/*.sh backend/scripts/*.sh release.sh release-landing.sh \
+            scripts/measurements/*/verify.sh
 
       # The deploy job's SSH script lives inside deploy.yml, where nothing linted it. It is extracted (with a
       # shebang and the one variable the action injects) and held to the same standard as scripts/*.sh.

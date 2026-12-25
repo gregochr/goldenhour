@@ -1,15 +1,25 @@
 version: 2
 updates:
   # Third-party actions are pinned to commit SHAs (the version is in the comment beside each), and these PRs
-  # keep the pins fresh. They are never auto-merged: dependabot-auto-merge.yml merges only PRs whose changes
-  # are all under backend/ or frontend/. Read the new commit before merging; for appleboy/ssh-action also move
+  # keep the pins fresh. They are never auto-merged: dependabot-auto-merge.yml merges only PRs that change
+  # nothing but the Maven and npm manifests. Read the new commit before merging; for appleboy/ssh-action also move
   # the `version:` input in deploy.yml to the drone-ssh it downloads.
   - package-ecosystem: "github-actions"
-    directory: "/"
+    # "/" is .github/workflows only (and a root action.yml); the composite actions are listed separately.
+    directories:
+      - "/"
+      - "/.github/actions/*"
     schedule:
       interval: "weekly"
       day: "monday"
     open-pull-requests-limit: 10
+    groups:
+      actions:
+        patterns:
+          - "actions/*"
+      docker:
+        patterns:
+          - "docker/*"
 
   - package-ecosystem: "maven"
     directory: "/backend"
