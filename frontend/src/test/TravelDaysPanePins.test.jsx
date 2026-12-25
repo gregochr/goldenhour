@@ -76,7 +76,8 @@ describe('TravelRangePanel: removing', () => {
     view.rerender(<TravelRangePanel {...props} editing />);
     expect(screen.queryByTestId('travel-remove-error')).not.toBeInTheDocument();
     view.rerender(<TravelRangePanel {...props} />);
-    expect(screen.getByTestId('travel-remove-error')).toHaveTextContent('Failed to remove travel range');
+    expect(screen.getByRole('alert')).toBe(screen.getByTestId('travel-remove-error'));
+    expect(screen.getByRole('alert')).toHaveTextContent('Failed to remove travel range');
     deleteTravelDay.mockReturnValueOnce(new Promise(() => {}));
     fireEvent.click(removeButton());
     expect(screen.queryByTestId('travel-remove-error')).not.toBeInTheDocument();

@@ -123,9 +123,9 @@ describe('TravelDaysCalendar: dragging with a mouse or pen', () => {
     ]);
   });
 
-  it('does nothing for the right button: no focus, no drag', () => {
+  it.each([['middle', 1], ['right', 2]])('does nothing for the %s button: no focus, no drag', (_name, button) => {
     const { spies } = mountCalendar();
-    down('2026-11-18', 'mouse', 2);
+    down('2026-11-18', 'mouse', button);
     up('2026-11-18');
     expect(grid()).not.toHaveFocus();
     expect(spies.onDraftChange).not.toHaveBeenCalled();
@@ -303,7 +303,8 @@ describe('TravelDaysCalendar: the draft bar', () => {
     mountCalendar({ draft, draftSaving: true, draftError: 'No.' });
     expect(screen.getByTestId('travel-draft-add')).toHaveTextContent('Adding…');
     expect(screen.getByTestId('travel-draft-add')).toBeDisabled();
-    expect(screen.getByTestId('travel-draft-error')).toHaveTextContent('No.');
+    expect(screen.getByRole('alert')).toBe(screen.getByTestId('travel-draft-error'));
+    expect(screen.getByRole('alert')).toHaveTextContent('No.');
   });
 
   it('draws the draft days but no bar with the Add panel open', () => {

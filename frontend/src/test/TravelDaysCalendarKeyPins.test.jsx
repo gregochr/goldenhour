@@ -104,6 +104,7 @@ describe('TravelDaysCalendar: moving keys', () => {
     expect(cursorIso()).toBeNull();
     press('End');
     expect(spies.onViewMonthChange).not.toHaveBeenCalled();
+    expect(cursorIso()).toBe('2027-01-03');
   });
 });
 
