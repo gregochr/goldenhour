@@ -53,7 +53,7 @@ import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.when;
 
 /**
  * A "Coming up" tide read that throws costs only what that read supplied: the feed is still served,
@@ -126,21 +126,6 @@ class ComingUpDegradedFeedTest {
 
     @BeforeEach
     void setUp() {
-        lenient().when(locationRepository.findCoastalLocations())
-                .thenAnswer(i -> answer(Read.ROSTER, () -> ROSTER));
-        lenient().when(tideRunBuilder.peakRange(RUN_DATES, ROSTER)).thenAnswer(i -> answer(Read.PEAK,
-                () -> Optional.of(new TideRunBuilder.RunPeak(SEAHAM, 4.9))));
-        lenient().when(tideRunBuilder.peakRange(RUN_DATES, List.of())).thenReturn(Optional.empty());
-        lenient().when(tideRunBuilder.dailyRangesAt(SEAHAM, RUN_DATES)).thenAnswer(i -> answer(Read.BARS,
-                ComingUpDegradedFeedTest::ranges));
-        lenient().when(dailyRangeHistory.sampleFor(SEAHAM, DAY)).thenAnswer(i -> answer(Read.YEAR,
-                () -> new DailyRangeHistory.YearSample(365, 3.5, List.of(3.0, 4.0, 4.9), true)));
-        lenient().when(tideService.getTideStats(1L)).thenAnswer(i -> answer(Read.STATS,
-                () -> Optional.of(new TideStats(null, null, null, null, 800L, new BigDecimal("3.3"), null, null,
-                        null, 0L, null, null, null, 0L))));
-        lenient().when(tideRunPeakHistory.peakRanges(SEAHAM, ROSTER, DAY, DAY)).thenAnswer(i -> answer(Read.HISTORY,
-                () -> IntStream.range(0, 80).mapToObj(n -> 3.0).toList()));
-
         AlmanacSource meteors = (f, t) -> List.of(event("meteor", DAY.plusDays(5), DAY.plusDays(5), Map.of()),
                 event("equinox", DAY.plusDays(13), DAY.plusDays(13), Map.of()));
         AlmanacSource tides = (f, t) -> {
@@ -176,6 +161,7 @@ class ComingUpDegradedFeedTest {
     @EnumSource(Read.class)
     @DisplayName("cold: the feed is served thinner, the other entries are exactly as usual, one warning")
     void coldDegraded(Read read) {
+        stubHealthyRunThenBroken(read);
         ComingUpResponse healthy = service.getFeed();
         service.evict();
         logs.list.clear();
@@ -193,6 +179,7 @@ class ComingUpDegradedFeedTest {
     @EnumSource(Read.class)
     @DisplayName("warm: a refresh with a failed read keeps the complete feed; the next good one replaces it")
     void warmKeepsThenRecovers(Read read) {
+        stubHealthyRunThenBroken(read);
         ComingUpResponse complete = service.getFeed();
         broken.add(read);
 
@@ -208,6 +195,7 @@ class ComingUpDegradedFeedTest {
     @EnumSource(Read.class)
     @DisplayName("cold: a degraded feed is rebuilt whole by the next refresh")
     void coldRecovers(Read read) {
+        stubHealthyRunThenBroken(read);
         broken.add(read);
         assertThat(service.refresh()).isTrue();
         assertThat(service.getFeed().degraded()).isTrue();
@@ -222,6 +210,7 @@ class ComingUpDegradedFeedTest {
     @Test
     @DisplayName("a failed peak read leaves the run on the no-derivable-peak path")
     void peakShape() {
+        stubUpToPeak();
         broken.add(Read.PEAK);
 
         ComingUpEntry run = tide(service.getFeed());
@@ -237,6 +226,11 @@ class ComingUpDegradedFeedTest {
     @EnumSource(value = Read.class, names = {"STATS", "HISTORY"})
     @DisplayName("a failed statistics or history read leaves an interim run with its metric and bars")
     void statsAndHistoryShape(Read read) {
+        if (read == Read.STATS) {
+            stubUpToStats();
+        } else {
+            stubHealthyRun();
+        }
         broken.add(read);
 
         ComingUpEntry run = tide(service.getFeed());
@@ -251,6 +245,7 @@ class ComingUpDegradedFeedTest {
     @Test
     @DisplayName("two reads failing at once: two warnings, the feed served, a complete one still kept")
     void twoAtOnce() {
+        stubHealthyRun();
         ComingUpResponse complete = service.getFeed();
         broken.addAll(EnumSet.of(Read.BARS, Read.STATS));
         logs.list.clear();
@@ -265,6 +260,7 @@ class ComingUpDegradedFeedTest {
     @Test
     @DisplayName("a missing source is worse than a thin read: it cannot replace one, and is replaced by one")
     void sourceFailureRanksBelowThinRead() {
+        stubUpToStats();
         broken.add(Read.STATS);
         service.refresh();
         ComingUpResponse thin = service.getFeed();
@@ -286,6 +282,7 @@ class ComingUpDegradedFeedTest {
     @Test
     @DisplayName("a reader asking for another length is answered thin without losing the complete feed")
     void otherLengthDoesNotEvictTheCompleteFeed() {
+        stubHealthyRun();
         extraEvents.add(event("supermoon", DAY.plusDays(40), DAY.plusDays(40), Map.of()));
         ComingUpResponse complete = service.getFeed();
         broken.add(Read.STATS);
@@ -298,6 +295,8 @@ class ComingUpDegradedFeedTest {
     @Test
     @DisplayName("a complete feed kept for today is not kept past midnight")
     void aCompleteFeedStillAges() {
+        stubHealthyRun();
+        stubYear(END);
         service.getFeed();
         now = now.plusSeconds(86_400);
         broken.add(Read.STATS);
@@ -310,6 +309,7 @@ class ComingUpDegradedFeedTest {
     @Test
     @DisplayName("the degraded mark is not part of the wire shape")
     void degradedIsNotSerialised() {
+        stubUpToStats();
         broken.add(Read.STATS);
 
         String json = JsonMapper.builder().build().writeValueAsString(service.getFeed());
@@ -321,6 +321,7 @@ class ComingUpDegradedFeedTest {
     @Test
     @DisplayName("an Error from a read is not swallowed")
     void errorPropagates() {
+        stubUpToYear();
         org.mockito.Mockito.doThrow(new AssertionError("fatal")).when(tideService).getTideStats(1L);
 
         assertThatThrownBy(service::getFeed).isInstanceOf(AssertionError.class).hasMessage("fatal");
@@ -336,6 +337,7 @@ class ComingUpDegradedFeedTest {
     @Test
     @DisplayName("a thin feed is served for five minutes, then the next reader rebuilds it")
     void thinFeedExpires() {
+        stubHealthyRun();
         broken.add(Read.STATS);
         ComingUpResponse thin = service.getFeed();
         broken.clear();
@@ -351,6 +353,7 @@ class ComingUpDegradedFeedTest {
     @Test
     @DisplayName("a feed short of a source expires too")
     void sourceShortFeedExpires() {
+        stubHealthyRun();
         sourceDown = true;
         assertThat(service.getFeed().entries()).hasSize(2);
         sourceDown = false;
@@ -363,6 +366,7 @@ class ComingUpDegradedFeedTest {
     @Test
     @DisplayName("a complete feed does not expire")
     void completeFeedDoesNotExpire() {
+        stubHealthyRun();
         ComingUpResponse complete = service.getFeed();
 
         after(Duration.ofHours(6));
@@ -374,6 +378,7 @@ class ComingUpDegradedFeedTest {
     @Test
     @DisplayName("a thinner rebuild does not replace the standing thin feed, and restarts its five minutes")
     void thinnerRebuildKeepsTheStandingFeed() {
+        stubUpToStats();
         broken.add(Read.STATS);
         ComingUpResponse thin = service.getFeed();
         sourceDown = true;
@@ -387,6 +392,7 @@ class ComingUpDegradedFeedTest {
     @Test
     @DisplayName("a thinner refresh that keeps the standing thin feed restarts its five minutes")
     void thinnerRefreshRestartsTheClock() {
+        stubUpToStats();
         broken.add(Read.STATS);
         ComingUpResponse thin = service.getFeed();
         sourceDown = true;
@@ -400,6 +406,7 @@ class ComingUpDegradedFeedTest {
     @Test
     @DisplayName("an equally thin newer feed replaces a thin one")
     void equallyThinNewerFeedReplaces() {
+        stubUpToStats();
         broken.add(Read.STATS);
         ComingUpResponse older = service.getFeed();
 
@@ -411,6 +418,7 @@ class ComingUpDegradedFeedTest {
     @Test
     @DisplayName("when only reads failed, new dates from the sources are served rather than held back")
     void newDatesAreServedDespiteAFailedRead() {
+        stubHealthyRun();
         service.getFeed();
         extraEvents.add(event("supermoon", DAY.plusDays(20), DAY.plusDays(20), Map.of()));
         broken.add(Read.STATS);
@@ -423,6 +431,7 @@ class ComingUpDegradedFeedTest {
     @Test
     @DisplayName("a complete feed for fewer days does not keep a thin longer one out of the cache")
     void shorterFeedDoesNotBlockALongerOne() {
+        stubHealthyRun();
         service.getFeed(1);
         broken.add(Read.STATS);
 
@@ -435,6 +444,7 @@ class ComingUpDegradedFeedTest {
     @Test
     @DisplayName("a failing request for another length leaves the complete default feed standing")
     void aFailingLongRequestLeavesTheDefaultFeed() {
+        stubHealthyRun();
         ComingUpResponse complete = service.getFeed();
         broken.add(Read.STATS);
 
@@ -447,6 +457,7 @@ class ComingUpDegradedFeedTest {
     @Test
     @DisplayName("a complete feed of another length does not keep a thin default one out of its own slot")
     void aCompleteLongFeedLeavesTheDefaultSlot() {
+        stubHealthyRun();
         ComingUpResponse complete = service.getFeed(365);
         broken.add(Read.STATS);
 
@@ -460,6 +471,7 @@ class ComingUpDegradedFeedTest {
     @Test
     @DisplayName("within the second slot a different length simply replaces")
     void anotherLengthReplacesInTheSecondSlot() {
+        stubHealthyRun();
         service.getFeed(30);
         broken.add(Read.STATS);
 
@@ -472,6 +484,8 @@ class ComingUpDegradedFeedTest {
     @Test
     @DisplayName("a run moved by a day is a different feed, though the event count is the same")
     void aMovedRunIsServed() {
+        stubHealthyRun();
+        stubPeakWithoutRoster(List.of(DAY.plusDays(1), DAY.plusDays(2)));
         service.getFeed();
         runStart = DAY.plusDays(1);
         broken.add(Read.ROSTER);
@@ -484,6 +498,7 @@ class ComingUpDegradedFeedTest {
     @Test
     @DisplayName("a refresh that lands during a reader's rebuild is not overwritten by it")
     void refreshDuringARebuildWins() {
+        stubHealthyRun();
         broken.add(Read.STATS);
         service.getFeed();
         after(Duration.ofMinutes(6));
@@ -501,6 +516,7 @@ class ComingUpDegradedFeedTest {
     @Test
     @DisplayName("twenty readers at expiry make one build; the rest are answered from the standing feed")
     void oneBuildAtExpiry() throws Exception {
+        stubUpToStats();
         broken.add(Read.STATS);
         ComingUpResponse thin = service.getFeed();
         after(Duration.ofMinutes(6));
@@ -534,6 +550,7 @@ class ComingUpDegradedFeedTest {
     @Test
     @DisplayName("a reader who loses the claim is answered from the standing feed and builds nothing")
     void theLoserOfTheClaimGetsTheStandingFeed() {
+        stubHealthyRun();
         broken.add(Read.STATS);
         ComingUpResponse thin = service.getFeed();
         broken.clear();
@@ -550,6 +567,7 @@ class ComingUpDegradedFeedTest {
     @Test
     @DisplayName("a rebuild that throws holds readers on the standing feed for one interval only")
     void aThrowingRebuildIsRetriedAfterOneInterval() {
+        stubHealthyRun();
         broken.add(Read.STATS);
         ComingUpResponse thin = service.getFeed();
         after(Duration.ofMinutes(6));
@@ -567,6 +585,7 @@ class ComingUpDegradedFeedTest {
     @Test
     @DisplayName("a build slower than the retry interval is not stored already expired")
     void aSlowBuildIsStampedWhenItEnds() {
+        stubUpToStats();
         broken.add(Read.STATS);
         duringBuild = () -> after(Duration.ofMinutes(6));
         ComingUpResponse thin = service.getFeed();
@@ -578,6 +597,7 @@ class ComingUpDegradedFeedTest {
     @Test
     @DisplayName("a clock stepping back does not hold a thin feed for longer")
     void aClockSteppingBackStillExpires() {
+        stubHealthyRun();
         broken.add(Read.STATS);
         service.getFeed();
         broken.clear();
@@ -585,6 +605,56 @@ class ComingUpDegradedFeedTest {
         after(Duration.ofHours(-1));
 
         assertThat(service.getFeed().degraded()).isFalse();
+    }
+
+    // ── strict stubs, by how far a build gets; a test names the furthest one any of its builds reaches ──
+
+    private void stubRosterRead() {
+        when(locationRepository.findCoastalLocations()).thenAnswer(i -> answer(Read.ROSTER, () -> ROSTER));
+    }
+
+    private void stubUpToPeak() {
+        stubRosterRead();
+        when(tideRunBuilder.peakRange(RUN_DATES, ROSTER)).thenAnswer(i -> answer(Read.PEAK,
+                () -> Optional.of(new TideRunBuilder.RunPeak(SEAHAM, 4.9))));
+    }
+
+    private void stubUpToYear() {
+        stubUpToPeak();
+        when(tideRunBuilder.dailyRangesAt(SEAHAM, RUN_DATES))
+                .thenAnswer(i -> answer(Read.BARS, ComingUpDegradedFeedTest::ranges));
+        stubYear(DAY);
+    }
+
+    private void stubYear(LocalDate builtFor) {
+        when(dailyRangeHistory.sampleFor(SEAHAM, builtFor)).thenAnswer(i -> answer(Read.YEAR,
+                () -> new DailyRangeHistory.YearSample(365, 3.5, List.of(3.0, 4.0, 4.9), true)));
+    }
+
+    private void stubUpToStats() {
+        stubUpToYear();
+        when(tideService.getTideStats(1L)).thenAnswer(i -> answer(Read.STATS,
+                () -> Optional.of(new TideStats(null, null, null, null, 800L, new BigDecimal("3.3"), null, null,
+                        null, 0L, null, null, null, 0L))));
+    }
+
+    private void stubHealthyRun() {
+        stubUpToStats();
+        when(tideRunPeakHistory.peakRanges(SEAHAM, ROSTER, DAY, DAY)).thenAnswer(i -> answer(Read.HISTORY,
+                () -> IntStream.range(0, 80).mapToObj(n -> 3.0).toList()));
+    }
+
+    /** What an unreadable roster leads to: the run's peak asked of no locations, which finds none. */
+    private void stubPeakWithoutRoster(List<LocalDate> runDates) {
+        when(tideRunBuilder.peakRange(runDates, List.of())).thenReturn(Optional.empty());
+    }
+
+    /** A healthy run that the given read then breaks. */
+    private void stubHealthyRunThenBroken(Read read) {
+        stubHealthyRun();
+        if (read == Read.ROSTER) {
+            stubPeakWithoutRoster(RUN_DATES);
+        }
     }
 
     private static void await(CountDownLatch latch) {
