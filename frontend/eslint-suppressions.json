@@ -394,11 +394,6 @@
       "count": 1
     }
   },
-  "src/components/runs/day/DayCalendar.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/runs/day/DayDateBar.jsx": {
     "max-lines-per-function": {
       "count": 1

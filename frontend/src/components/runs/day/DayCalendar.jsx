@@ -277,58 +277,14 @@ function CalendarFoot({ onJumpToday }) {
 CalendarFoot.propTypes = { onJumpToday: PropTypes.func.isRequired };
 
 /**
- * The Day view's calendar (runs-deep-dive-plan.md F2): a <b>disclosure</b>, never a dialog (no {@code role="dialog"}
- * or {@code aria-modal}: the Data layout and the Map's foreign-modal rules would count one). The date button opens it
- * as a labelled region under the date bar (a 330px popover on desktop, inline and full width on a phone).
- *
- * <p>One month, Monday first, six weeks. Each day shows its number, a 3px spend bar (the day's spend against the
- * month's largest) and an amber dot when something on it needs attention; today has a ring, the selected day is
- * filled, and days after today or before the earliest day are disabled. The grid is one focusable
- * {@code role="grid"} with an active-descendant cursor (the Travel days pattern): arrows move a day or a week,
- * PageUp and PageDown a month, Home and End to the ends of the week, Enter and Space pick. Every handled key calls
- * {@code preventDefault}, so the Day view's own Left, Right and T never also fire.
- *
- * <p>Esc closes it first (a capture listener that stops the event, so the open panel's Esc never sees it), as does an
- * outside press, a pick, and the Operations pane going hidden.
- *
- * @param {object} props
- * @param {string} props.id the region's id (the date button's {@code aria-controls})
- * @param {string} props.date the selected day
- * @param {string} props.today the UK today
- * @param {string|null} [props.earliestDay] the earliest selectable day
- * @param {(iso: string) => void} props.onPick called with the picked day
- * @param {(restoreFocus: boolean) => void} props.onClose closes the calendar; true when focus should go back to the button
- * @param {{current: HTMLElement|null}} props.anchorRef the date button, so pressing it is not an outside press
+ * The weekday heads and the month's grid: the one focusable widget, with the cursor's keys, the click on a day and the
+ * six weeks of cells. The calendar holds {@code gridRef} so it can focus the grid when it opens.
  */
-export default function DayCalendar({ id, date, today, earliestDay = null, onPick, onClose, anchorRef }) {
+function MonthGrid({
+  gridRef, label, cells, cursor, date, selectable, byDate, maxSpend, now, onPick, onCursorChange, onCursorMove,
+}) {
   const idPrefix = useId();
-  const rootRef = useRef(null);
-  const gridRef = useRef(null);
-  const { viewMonth, cursor, setCursor, moveTo } = useCalendarCursor({ date, today, earliestDay });
-  const now = new Date();
-  const month = monthKey(viewMonth);
-  const calendar = useRunCalendar(month, true);
-  const byDate = useMemo(
-    () => new Map((calendar.data?.days ?? []).map((day) => [day.date, day])),
-    [calendar.data],
-  );
-  const maxSpend = Number(calendar.data?.maxSpendGbp ?? 0);
-  const cells = monthCells(viewMonth, now);
-  const label = monthLabel(viewMonth);
   const weeks = Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7));
-  const minMonth = monthOf(earliestDay ?? date);
-  const maxMonth = monthOf(today);
-  const canGoBack = monthIndex(viewMonth) > monthIndex(minMonth);
-  const canGoForward = monthIndex(viewMonth) < monthIndex(maxMonth);
-
-  const selectable = (iso) => iso <= today && (earliestDay == null || iso >= earliestDay);
-
-  // Focus the grid when the calendar opens, so the keys work at once.
-  useEffect(() => {
-    gridRef.current?.focus({ preventScroll: true });
-  }, []);
-
-  useCalendarDismiss({ rootRef, anchorRef, onClose });
 
   function handleKeyDown(event) {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -340,32 +296,19 @@ export default function DayCalendar({ id, date, today, earliestDay = null, onPic
     const next = calendarKeyTarget(event.key, cursor, cells);
     if (next == null) return;
     event.preventDefault();
-    moveTo(next);
+    onCursorMove(next);
   }
 
   function handleClick(event) {
     const cell = event.target instanceof Element ? event.target.closest('[data-date]') : null;
     if (!cell || !gridRef.current.contains(cell)) return;
     const iso = cell.dataset.date;
-    setCursor(iso);
+    onCursorChange(iso);
     if (selectable(iso)) onPick(iso);
   }
 
   return (
-    <div
-      ref={rootRef}
-      id={id}
-      role="region"
-      aria-label="Choose a day"
-      className="rounded-xl border border-line bg-surface p-3 shadow-[0_12px_32px_color-mix(in_srgb,var(--color-shade)_50%,transparent)] max-[639px]:shadow-none max-[639px]:w-full max-[639px]:basis-full min-[640px]:absolute min-[640px]:left-0 min-[640px]:top-full min-[640px]:z-20 min-[640px]:mt-2 min-[640px]:w-[330px]"
-      data-testid="runs-calendar"
-    >
-      <MonthNav
-        label={label}
-        canGoBack={canGoBack}
-        canGoForward={canGoForward}
-        onStep={(delta) => moveTo(addMonthsClamped(cursor, delta))}
-      />
+    <>
       <div className="mb-1 grid grid-cols-7 gap-1" aria-hidden="true">
         {HEADS.map((head) => (
           <span key={head.key} className="text-center tabular-nums text-kicker text-ink-2">{head.text}</span>
@@ -401,6 +344,106 @@ export default function DayCalendar({ id, date, today, earliestDay = null, onPic
           </div>
         ))}
       </div>
+    </>
+  );
+}
+
+MonthGrid.propTypes = {
+  gridRef: PropTypes.shape({ current: PropTypes.any }).isRequired,
+  label: PropTypes.shape({ month: PropTypes.string, year: PropTypes.oneOfType([PropTypes.number, PropTypes.string]) }).isRequired,
+  cells: PropTypes.arrayOf(PropTypes.shape({ iso: PropTypes.string.isRequired, col: PropTypes.number })).isRequired,
+  cursor: PropTypes.string.isRequired,
+  date: PropTypes.string.isRequired,
+  selectable: PropTypes.func.isRequired,
+  byDate: PropTypes.instanceOf(Map).isRequired,
+  maxSpend: PropTypes.number.isRequired,
+  now: PropTypes.instanceOf(Date).isRequired,
+  onPick: PropTypes.func.isRequired,
+  onCursorChange: PropTypes.func.isRequired,
+  onCursorMove: PropTypes.func.isRequired,
+};
+
+/**
+ * The Day view's calendar (runs-deep-dive-plan.md F2): a <b>disclosure</b>, never a dialog (no {@code role="dialog"}
+ * or {@code aria-modal}: the Data layout and the Map's foreign-modal rules would count one). The date button opens it
+ * as a labelled region under the date bar (a 330px popover on desktop, inline and full width on a phone).
+ *
+ * <p>One month, Monday first, six weeks. Each day shows its number, a 3px spend bar (the day's spend against the
+ * month's largest) and an amber dot when something on it needs attention; today has a ring, the selected day is
+ * filled, and days after today or before the earliest day are disabled. The grid is one focusable
+ * {@code role="grid"} with an active-descendant cursor (the Travel days pattern): arrows move a day or a week,
+ * PageUp and PageDown a month, Home and End to the ends of the week, Enter and Space pick. Every handled key calls
+ * {@code preventDefault}, so the Day view's own Left, Right and T never also fire.
+ *
+ * <p>Esc closes it first (a capture listener that stops the event, so the open panel's Esc never sees it), as does an
+ * outside press, a pick, and the Operations pane going hidden.
+ *
+ * @param {object} props
+ * @param {string} props.id the region's id (the date button's {@code aria-controls})
+ * @param {string} props.date the selected day
+ * @param {string} props.today the UK today
+ * @param {string|null} [props.earliestDay] the earliest selectable day
+ * @param {(iso: string) => void} props.onPick called with the picked day
+ * @param {(restoreFocus: boolean) => void} props.onClose closes the calendar; true when focus should go back to the button
+ * @param {{current: HTMLElement|null}} props.anchorRef the date button, so pressing it is not an outside press
+ */
+export default function DayCalendar({ id, date, today, earliestDay = null, onPick, onClose, anchorRef }) {
+  const rootRef = useRef(null);
+  const gridRef = useRef(null);
+  const { viewMonth, cursor, setCursor, moveTo } = useCalendarCursor({ date, today, earliestDay });
+  const now = new Date();
+  const month = monthKey(viewMonth);
+  const calendar = useRunCalendar(month, true);
+  const byDate = useMemo(
+    () => new Map((calendar.data?.days ?? []).map((day) => [day.date, day])),
+    [calendar.data],
+  );
+  const maxSpend = Number(calendar.data?.maxSpendGbp ?? 0);
+  const cells = monthCells(viewMonth, now);
+  const label = monthLabel(viewMonth);
+  const minMonth = monthOf(earliestDay ?? date);
+  const maxMonth = monthOf(today);
+  const canGoBack = monthIndex(viewMonth) > monthIndex(minMonth);
+  const canGoForward = monthIndex(viewMonth) < monthIndex(maxMonth);
+
+  const selectable = (iso) => iso <= today && (earliestDay == null || iso >= earliestDay);
+
+  // Focus the grid when the calendar opens, so the keys work at once.
+  useEffect(() => {
+    gridRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  useCalendarDismiss({ rootRef, anchorRef, onClose });
+
+  return (
+    <div
+      ref={rootRef}
+      id={id}
+      role="region"
+      aria-label="Choose a day"
+      className="rounded-xl border border-line bg-surface p-3 shadow-[0_12px_32px_color-mix(in_srgb,var(--color-shade)_50%,transparent)] max-[639px]:shadow-none max-[639px]:w-full max-[639px]:basis-full min-[640px]:absolute min-[640px]:left-0 min-[640px]:top-full min-[640px]:z-20 min-[640px]:mt-2 min-[640px]:w-[330px]"
+      data-testid="runs-calendar"
+    >
+      <MonthNav
+        label={label}
+        canGoBack={canGoBack}
+        canGoForward={canGoForward}
+        onStep={(delta) => moveTo(addMonthsClamped(cursor, delta))}
+      />
+      <MonthGrid
+        gridRef={gridRef}
+        label={label}
+        cells={cells}
+        cursor={cursor}
+        date={date}
+        selectable={selectable}
+        byDate={byDate}
+        maxSpend={maxSpend}
+        now={now}
+        onPick={onPick}
+        onCursorChange={setCursor}
+        onCursorMove={moveTo}
+      />
       <MonthStatus calendar={calendar} />
       <CalendarFoot onJumpToday={() => onPick(today)} />
     </div>
