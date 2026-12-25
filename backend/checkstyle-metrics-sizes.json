@@ -44,14 +44,6 @@
       1800
     ]
   },
-  "com/gregochr/goldenhour/service/BigSeasBuilder.java": {
-    "CyclomaticComplexity": [
-      14
-    ],
-    "NPathComplexity": [
-      880
-    ]
-  },
   "com/gregochr/goldenhour/service/BluebellConditionService.java": {
     "NPathComplexity": [
       240
@@ -114,19 +106,6 @@
   "com/gregochr/goldenhour/service/LocationService.java": {
     "FileLength": [
       561
-    ]
-  },
-  "com/gregochr/goldenhour/service/MarineClient.java": {
-    "CyclomaticComplexity": [
-      19
-    ],
-    "NPathComplexity": [
-      2754
-    ]
-  },
-  "com/gregochr/goldenhour/service/MarineWaveRefreshService.java": {
-    "ParameterNumber": [
-      8
     ]
   },
   "com/gregochr/goldenhour/service/NameNamespaceGuard.java": {

@@ -19,34 +19,10 @@ const STAGGER_MS = 30 * 60_000;
 const STAGGER_TOLERANCE_MS = 15 * 60_000;
 
 /**
- * The dependency arrows (scheduler-redesign-plan.md D12): only the links the catalogue declares, between rows that are
- * on the picture, with the design's geometry.
- *
- * <ul>
- *   <li>{@code collect} ("results collected by"), solid: from the foot of each of the submitting job's fires on the
- *       axis down to the collecting poller's row, landing at its next tick (or at the end of the fire plus a few px on
- *       a band). None when the poller is paused, has no later tick, or its next tick is more than one interval plus
- *       the fire's duration away. Never from a SKIPPED or FAILED fire.
- *   <li>{@code stagger} ("followed 30 min later by"), dashed: from the end of each fire of the first job to the next
- *       fire of the second, only when that is within the declared 30 minutes plus a 15 minute tolerance.
- * </ul>
- *
- * <p>A link touching the selected job is gold and thicker; the others fade while something is selected. Decorative
- * ({@code aria-hidden}, no pointer events); every arrow has a test id.
- *
- * @param {object} props
- * @param {Array<{kind: string, from: string, to: string}>} props.links the declared links between rows on the picture
- * @param {Array<object>} props.rows the scheduled rows drawn
- * @param {Array<object>} props.repeatingRows the repeating rows drawn
- * @param {Object<string, number>} props.rowCenters each row's centre y
- * @param {(ms: number) => number} props.xOf time to x
- * @param {{startMs: number, endMs: number}} props.axis the axis shown
- * @param {number} props.width the plot width, px
- * @param {{nowMs: number, isToday: boolean}} props.clock for a running fire's width
- * @param {string|null} props.selectedKey the job whose panel is open
- * @param {string} props.markerId a prefix for the arrowhead marker ids (unique per picture)
+ * The arrows to draw, in link order and then in fire order. Each key names its link and the fire's place among the
+ * source's drawn fires.
  */
-export default function DayArrows({ links, rows, repeatingRows, rowCenters, xOf, axis, width, clock, selectedKey = null, markerId }) {
+function buildArrows({ links, rows, repeatingRows, rowCenters, xOf, axis, width, clock, selectedKey }) {
   const scheduled = new Map(rows.map((row) => [row.jobKey, row]));
   const repeating = new Map(repeatingRows.map((row) => [row.jobKey, row]));
 
@@ -96,6 +72,40 @@ export default function DayArrows({ links, rows, repeatingRows, rowCenters, xOf,
       }
     });
   });
+
+  return arrows;
+}
+
+/**
+ * The dependency arrows (scheduler-redesign-plan.md D12): only the links the catalogue declares, between rows that are
+ * on the picture, with the design's geometry.
+ *
+ * <ul>
+ *   <li>{@code collect} ("results collected by"), solid: from the foot of each of the submitting job's fires on the
+ *       axis down to the collecting poller's row, landing at its next tick (or at the end of the fire plus a few px on
+ *       a band). None when the poller is paused, has no later tick, or its next tick is more than one interval plus
+ *       the fire's duration away. Never from a SKIPPED or FAILED fire.
+ *   <li>{@code stagger} ("followed 30 min later by"), dashed: from the end of each fire of the first job to the next
+ *       fire of the second, only when that is within the declared 30 minutes plus a 15 minute tolerance.
+ * </ul>
+ *
+ * <p>A link touching the selected job is gold and thicker; the others fade while something is selected. Decorative
+ * ({@code aria-hidden}, no pointer events); every arrow has a test id.
+ *
+ * @param {object} props
+ * @param {Array<{kind: string, from: string, to: string}>} props.links the declared links between rows on the picture
+ * @param {Array<object>} props.rows the scheduled rows drawn
+ * @param {Array<object>} props.repeatingRows the repeating rows drawn
+ * @param {Object<string, number>} props.rowCenters each row's centre y
+ * @param {(ms: number) => number} props.xOf time to x
+ * @param {{startMs: number, endMs: number}} props.axis the axis shown
+ * @param {number} props.width the plot width, px
+ * @param {{nowMs: number, isToday: boolean}} props.clock for a running fire's width
+ * @param {string|null} props.selectedKey the job whose panel is open
+ * @param {string} props.markerId a prefix for the arrowhead marker ids (unique per picture)
+ */
+export default function DayArrows({ links, rows, repeatingRows, rowCenters, xOf, axis, width, clock, selectedKey = null, markerId }) {
+  const arrows = buildArrows({ links, rows, repeatingRows, rowCenters, xOf, axis, width, clock, selectedKey });
 
   return (
     <g aria-hidden="true" pointerEvents="none" data-testid="scheduler-day-arrows">
