@@ -51,4 +51,15 @@ class AskCompanionLineCapsTest {
         assertThat(apply(fits)).isEqualTo(fits + " " + SENTENCE);
         assertThat(apply(over)).isEqualTo(over);
     }
+
+    @Test
+    @DisplayName("the cap counts code points, not chars: 500 code points of emoji is served though its length is "
+            + "far past 500")
+    void emojiCountAsOneCodePoint() {
+        int room = AskAnswerValidator.THREAD_SUMMARY_MAX_CODE_POINTS
+                - SENTENCE.codePointCount(0, SENTENCE.length()) - 2;
+        String fits = "\uD83C\uDF05".repeat(room) + ".";
+
+        assertThat(apply(fits)).isEqualTo(fits + " " + SENTENCE);
+    }
 }

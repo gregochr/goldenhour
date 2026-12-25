@@ -147,4 +147,35 @@ class AskReadyFreshnessOrderTest {
         assertThat(reason(otherNight, live)).isEqualTo("the question is now about another night");
         assertThat(reason(otherText, live)).startsWith("the question is now asked differently");
     }
+
+    @Test
+    @DisplayName("the BEST BET must be on the answer's first pick: a later pick on that window does not count")
+    void bestBetMustLeadTheAnswer() {
+        AskAnswer answer = new AskAnswer(true, "Two good ones.", List.of(
+                ReadyFixtures.pick(1, 1L, "Bamburgh", "Northumberland", SAT_SUNSET, 5, V5),
+                ReadyFixtures.pick(2, 1L, "Bamburgh", "Northumberland", "2026-10-11_sunset", 5, V5)),
+                List.of(), null);
+
+        assertThat(reason(row("BEST_WEEKEND", "Best spot this weekend?", answer, null), betMoved()))
+                .isEqualTo("the BEST BET is now on 2026-10-11_sunset");
+    }
+
+    @Test
+    @DisplayName("a Ready answer is re-checked as a reader who may not see aurora: an aurora pick fails there, as "
+            + "not pick-eligible, before any relevance rule")
+    void auroraPickFailsTheRecheck() {
+        Night astro = AskNightFixtures.astroNight(AskNightFixtures.TONIGHT,
+                AskNightFixtures.astro(1L, "Whitby", "Coast", 5, 3));
+        Night aurora = AskNightFixtures.auroraNight(AskNightFixtures.TONIGHT,
+                AskNightFixtures.aurora(1L, "Whitby", "Coast", 5, 5, 3));
+        AskSnapshot live = AskNightFixtures.nightsOnly(new AuroraState("MODERATE", 6.0), astro, aurora);
+        ReadyQuestion.Offer offer = ReadyQuestion.NIGHT_SKY.offer(live, AskScope.ALL).orElseThrow();
+        AskAnswer answer = new AskAnswer(true, "Whitby.", List.of(new AskPick(1, 1L, "Whitby", "Coast",
+                AskNightFixtures.TONIGHT, AskWindowKind.AURORA, "2026-10-05_aurora", "Clear and dark.", 5, null)),
+                List.of(), null);
+        AskReadyStore.Stored stored = new AskReadyStore.Stored("ALL", "NIGHT_SKY", offer.text(), offer.windowIds(),
+                BUILT, answer, ReadyQuestion.NIGHT_SKY.nightVersion(live, offer).orElseThrow());
+
+        assertThat(reason(stored, live)).isEqualTo("pick 1 is no longer pick-eligible");
+    }
 }

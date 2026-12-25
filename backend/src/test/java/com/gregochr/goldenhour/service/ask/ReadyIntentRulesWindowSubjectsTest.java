@@ -30,6 +30,7 @@ class ReadyIntentRulesWindowSubjectsTest {
     @DisplayName("a longer or unknown form is not read")
     void unreadable() {
         assertThat(of("Best spot tomorrow afternoon?")).isEmpty();
+        assertThat(of("Best spot tomorrow morning please?")).isEmpty();
         assertThat(of("Best spot on Saturday evening please?")).isEmpty();
         assertThat(of("Great spot this morning?")).isEmpty();
         assertThat(of("Best place this morning?")).isEmpty();
