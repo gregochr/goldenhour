@@ -16,7 +16,7 @@ import {
   markedBriefing, markedScores, NOON, PLACES, REGION_NAME, TODAY,
 } from './briefingSentinels.js';
 import { WindowFirstBriefingProvider, useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
-import { clearSwrCache } from '../utils/swrCache.js';
+import { clearSwrCache, writeSwrCache } from '../utils/swrCache.js';
 
 const net = vi.hoisted(() => ({ log: [], answers: {}, auth: { role: 'PRO_USER', username: 'reader' } }));
 /** Logs the request and answers with what the test queued: a value, or a function making its own promise. */
@@ -289,6 +289,19 @@ describe('the order the briefing and the ratings arrive in', () => {
     expect(spot('Bamburgh').states).toEqual(['rated']);
   });
 
+  it('builds the hatch and ground sets when an empty answer lands after the briefing', async () => {
+    const scores = held();
+    net.answers.scores = scores.make;
+    net.auth = { role: 'LITE_USER', username: 'reader' };
+    net.answers.briefing = markedBriefing({ allowedLocationIds: [7] });
+    await mount();
+    expect(last().heatUnratedSets.has(KEY)).toBe(false);
+    await settle(() => scores.gates[0].resolve([]));
+    expect(last().heatUnratedSets.has(KEY)).toBe(true);
+    expect(last().heatStoodSets.size).toBe(0);
+    expect(last().heatGroundSets.get(KEY).rated).toBe(false);
+  });
+
   it.each([
     ['an empty answer', []],
     ['a null answer', null],
@@ -350,6 +363,34 @@ describe('a change of session with a request out', () => {
     await settle(() => view.rerender(tree()));
     expect(net.log).toEqual(['briefing', 'scores']);
     expect(PRO_ROW_FIELDS.filter((f) => f in last().scoreRows[0])).toEqual([]);
+  });
+});
+
+describe('what else the value says about the reader', () => {
+  const LOCKS = ['driveLocked', 'tideLocked', 'scoresLocked', 'picksLocked'];
+
+  it.each([['ADMIN', false], ['PRO_USER', false], ['LITE_USER', true], [null, true]])(
+    'locks every Pro surface for %s only when not positively Pro or Admin', async (role, locked) => {
+      net.auth = { role, username: 'reader' };
+      await mount();
+      expect([last().isPro, ...LOCKS.map((k) => last()[k])]).toEqual([!locked, locked, locked, locked, locked]);
+    },
+  );
+
+  it('paints a signed-out page from the anonymous cache entry', async () => {
+    writeSwrCache('briefing:anon', markedBriefing({ briefingVersion: 'cached' }));
+    net.auth = { role: null, username: null };
+    net.answers.briefing = () => new Promise(() => {});
+    await mount();
+    expect(last().briefing.briefingVersion).toBe('cached');
+  });
+
+  it('reads home\'s light as the base at home, with no away light', async () => {
+    const homeLight = { days: [{ date: TODAY, sunset: '21:07' }] };
+    await mount(tree({ homeLight }));
+    expect(last().baseLight.light).toBe(homeLight);
+    expect(last().awayLight).toBeUndefined();
+    expect(net.log).not.toContain('light');
   });
 });
 
