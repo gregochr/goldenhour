@@ -14,6 +14,8 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -35,12 +37,12 @@ import java.util.concurrent.atomic.AtomicReference;
  * CLAUDE.md's warning about build-time enrichment does not apply here — that trap is specific to
  * {@code HotTopic} fields written into {@code daily_briefing_cache} and then discarded when the
  * serve path recomputes topics live. This feed has no separate build path and nothing persisted:
- * one {@link AtomicReference} holds a fully-formed day's answer, and a request either finds today's
- * or rebuilds the whole thing. There is no read-modify-write and therefore no way for half a
- * payload to survive into the next day.
+ * each of two {@link AtomicReference} slots holds a fully-formed day's answer, and a request either
+ * finds today's or rebuilds the whole thing. A slot's value is only ever replaced whole, so there is
+ * no way for half a payload to survive into the next day.
  *
  * <p>Everything here is ephemeris arithmetic and DB reads, so a miss is not worth defending against
- * with a stampede lock — two concurrent requests on a new day both build, both write, and the
+ * with a stampede lock on a new day — two concurrent requests both build, both write, and the
  * answers are identical because they are pure functions of the date and the stored data. A build is
  * not free, though (the tide-magnitude history is a three-year scan), so the cache is also
  * <b>warmed</b> rather than left to the first reader of the day: {@link #refresh()} rebuilds and
@@ -80,20 +82,68 @@ public class AlmanacService {
     private final ComingUpAssembler assembler;
     private final Executor warmExecutor;
 
-    /** Today's fully-built feed, or null before the first build of the day. */
-    private final AtomicReference<CachedFeed> cache = new AtomicReference<>();
+    /** Today's fully-built default-length feed, or null before the first build of the day. */
+    private final AtomicReference<CachedFeed> defaultSlot = new AtomicReference<>();
+
+    /**
+     * The one slot every other length shares, so that asking for one can never displace the default feed,
+     * nor the default feed it. The two are never compared.
+     */
+    private final AtomicReference<CachedFeed> otherSlot = new AtomicReference<>();
 
     /** Serialises {@link #refresh()} — see the note inside it. */
     private final Object refreshLock = new Object();
 
+    /** How long a feed with a source or a read missing is served before a reader rebuilds it. */
+    static final Duration RETRY_THIN_AFTER = Duration.ofMinutes(5);
+
     /**
      * One day's built feed, keyed by the day it was built for and the length asked for.
      *
-     * @param builtFor the date the feed starts at
-     * @param days     the number of days requested
-     * @param response the assembled response
+     * @param builtFor      the date the feed starts at
+     * @param days          the number of days requested
+     * @param builtAt       when it was built, or last kept over a thinner rebuild
+     * @param response      the assembled response
+     * @param failedSources how many sources contributed nothing to it
+     * @param events        which events it was built from
      */
-    private record CachedFeed(LocalDate builtFor, int days, ComingUpResponse response) { }
+    private record CachedFeed(LocalDate builtFor, int days, Instant builtAt, ComingUpResponse response,
+            int failedSources, List<EventKey> events) {
+
+        /** Whether a reader asking for {@code wanted} days today can be answered from this feed. */
+        boolean answers(LocalDate today, int wanted, Instant now) {
+            boolean thin = failedSources > 0 || response.degraded();
+            // The age either way round, so a clock stepping back does not hold a thin feed longer.
+            return isFor(today, wanted)
+                    && !(thin && Duration.between(builtAt, now).abs().compareTo(RETRY_THIN_AFTER) > 0);
+        }
+
+        boolean isFor(LocalDate today, int wanted) {
+            return builtFor.isEqual(today) && days == wanted;
+        }
+
+        /**
+         * Whether this feed should stay in place of {@code fresh}: same day and length, and
+         * {@code fresh} lost more, a whole source counting for more than a failed read inside an entry. A
+         * failed read alone does not hold back new dates.
+         */
+        boolean isFullerThan(CachedFeed fresh) {
+            if (!fresh.isFor(builtFor, days)) {
+                return false;
+            }
+            if (failedSources != fresh.failedSources) {
+                return failedSources < fresh.failedSources;
+            }
+            return !response.degraded() && fresh.response.degraded() && events.equals(fresh.events);
+        }
+
+        CachedFeed keptAt(Instant now) {
+            return new CachedFeed(builtFor, days, now, response, failedSources, events);
+        }
+    }
+
+    /** The identity of an event a feed was built from. */
+    private record EventKey(String type, LocalDate start, LocalDate end) { }
 
     /**
      * Constructs an {@code AlmanacService}.
@@ -157,25 +207,50 @@ public class AlmanacService {
             return assemble(today, today.plusDays(clamped - 1L)).response();
         }
 
-        CachedFeed cached = cache.get();
-        if (cached != null && cached.builtFor().isEqual(today) && cached.days() == clamped) {
+        AtomicReference<CachedFeed> slot = clamped == DEFAULT_DAYS ? defaultSlot : otherSlot;
+        CachedFeed cached = slot.get();
+        Instant now = clock.instant();
+        if (cached != null && cached.answers(today, clamped, now)) {
             return cached.response();
         }
 
-        ComingUpResponse built = assemble(today, today.plusDays(clamped - 1L)).response();
+        // A thin feed that has expired is still standing: one reader claims the retry by restarting its
+        // wait, and the rest are answered from it meanwhile. If that build throws, the wait has already
+        // restarted, so the next try comes one interval later.
+        if (cached != null && cached.isFor(today, clamped)) {
+            CachedFeed claimed = cached.keptAt(now);
+            if (!slot.compareAndSet(cached, claimed)) {
+                return cached.response();
+            }
+            cached = claimed;
+        }
+
+        CachedFeed fresh = buildFeed(today, clamped);
+        // A thinner rebuild never pushes a fuller feed out of the slot; keeping it restarts its wait.
+        if (cached != null && cached.isFullerThan(fresh)) {
+            slot.compareAndSet(cached, cached.keptAt(fresh.builtAt()));
+            return cached.response();
+        }
         // Fill the slot only if it is still the one this reader found wanting. A refresh() that
         // landed while this build ran was built from newer data (the pipeline tail runs it after a
         // cycle has written), so it must win; a plain set would put this older answer over it until
         // the next cycle. A lost race still returns what was built — correct when it started.
-        cache.compareAndSet(cached, new CachedFeed(today, clamped, built));
-        return built;
+        slot.compareAndSet(cached, fresh);
+        return fresh.response();
+    }
+
+    /** Assembles today's feed of the given length, ready to cache, stamped when the build ends. */
+    private CachedFeed buildFeed(LocalDate today, int days) {
+        Assembled assembled = assemble(today, today.plusDays(days - 1L));
+        return new CachedFeed(today, days, clock.instant(), assembled.response(), assembled.failedSources(),
+                assembled.events());
     }
 
     /**
      * Rebuilds today's default-horizon feed and swaps it into the cache.
      *
      * <p><b>Build first, then replace.</b> The new response is fully assembled before the one
-     * {@code cache.set}, so a reader arriving during the build is served the previous answer rather
+     * swap of the default slot, so a reader arriving during the build is served the previous answer rather
      * than finding an empty slot and paying for a build of its own; contrast {@link #evict()}, which
      * empties it. A failed build throws and leaves the previous cache exactly as it was.
      *
@@ -186,7 +261,7 @@ public class AlmanacService {
      * feed and put it where everyone reads — although neither caller can have one.
      *
      * @return true when the cache was replaced; false when the warm was refused for a rewind, or when a
-     *         source failed and a complete feed for today was kept instead
+     *         source or a read failed and a fuller feed for today was kept instead
      */
     public boolean refresh() {
         if (Rewind.isActive()) {
@@ -201,23 +276,24 @@ public class AlmanacService {
         synchronized (refreshLock) {
             LocalDate today = ForecastHorizon.today(clock);
             long started = System.nanoTime();
-            Assembled assembled = assemble(today, today.plusDays(DEFAULT_DAYS - 1L));
-            CachedFeed current = cache.get();
-            // A source that failed leaves a hole build() papers over (a missing tide run beats an
-            // empty tab). On a cold cache that partial feed is still the best answer available —
-            // it is what a reader's own miss-build would have cached — but it must never REPLACE a
-            // complete feed already standing for today: the hole would then be served until the
-            // next refresh or midnight. The previous feed stays; the next cycle's refresh tries again.
-            if (assembled.failedSources() > 0 && current != null && current.builtFor().isEqual(today)) {
-                LOG.warn("Almanac refresh for {} kept the previous feed: {} source(s) failed and a complete "
-                        + "feed for today already stands", today, assembled.failedSources());
+            CachedFeed fresh = buildFeed(today, DEFAULT_DAYS);
+            ComingUpResponse built = fresh.response();
+            // A source or a read that failed leaves a hole the build papers over (a thinner card beats an
+            // empty tab). On a cold cache that is still the best answer available — it is what a reader's
+            // own miss-build would have cached — but it must never REPLACE a fuller feed already standing
+            // for today: the hole would then be served until the next refresh or midnight. The previous
+            // feed stays; the next cycle's refresh tries again. Atomic, so a miss-build cannot slip
+            // between the comparison and the swap.
+            CachedFeed kept = defaultSlot.updateAndGet(current ->
+                    current != null && current.isFullerThan(fresh) ? current.keptAt(fresh.builtAt()) : fresh);
+            if (kept != fresh) {
+                LOG.warn("Almanac refresh for {} kept the previous feed, which is fuller: {} source(s) failed, "
+                        + "reads degraded: {}", today, fresh.failedSources(), built.degraded());
                 return false;
             }
-            ComingUpResponse built = assembled.response();
-            cache.set(new CachedFeed(today, DEFAULT_DAYS, built));
-            LOG.info("Almanac feed refreshed for {} ({} days, {} entries, {} source(s) failed) in {} ms", today,
-                    DEFAULT_DAYS, built.entries().size(), assembled.failedSources(),
-                    (System.nanoTime() - started) / 1_000_000L);
+            LOG.info("Almanac feed refreshed for {} ({} days, {} entries, {} source(s) failed, reads degraded: {}) "
+                    + "in {} ms", today, DEFAULT_DAYS, built.entries().size(), fresh.failedSources(),
+                    built.degraded(), (System.nanoTime() - started) / 1_000_000L);
         }
         return true;
     }
@@ -260,8 +336,8 @@ public class AlmanacService {
     /** The raw events plus how many sources failed to contribute to them. */
     private record Built(List<AlmanacEvent> events, int failedSources) { }
 
-    /** What {@link #assemble} produced, with the same failure count carried alongside. */
-    private record Assembled(ComingUpResponse response, int failedSources) { }
+    /** What {@link #assemble} produced, with the failure count and the events it was built from. */
+    private record Assembled(ComingUpResponse response, int failedSources, List<EventKey> events) { }
 
     private Built buildCounting(LocalDate from, LocalDate to) {
         List<AlmanacEvent> all = new ArrayList<>();
@@ -297,7 +373,9 @@ public class AlmanacService {
                 .filter(event -> !event.endDate().isBefore(builtFor))
                 .toList();
         ComingUpResponse core = assembler.assemble(builtFor, eligible);
-        return new Assembled(core, built.failedSources());
+        return new Assembled(core, built.failedSources(), eligible.stream()
+                .map(event -> new EventKey(event.type(), event.startDate(), event.endDate()))
+                .toList());
     }
 
     /**
@@ -316,6 +394,7 @@ public class AlmanacService {
      * at the date roll.
      */
     public void evict() {
-        cache.set(null);
+        defaultSlot.set(null);
+        otherSlot.set(null);
     }
 }
