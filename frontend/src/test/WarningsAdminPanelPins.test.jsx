@@ -6,6 +6,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen, fireEvent, within } from '@testing-library/react';
 import { getWarningsStatus, simulateWarning } from '../api/warningsAdminApi.js';
 import WarningsAdminPanel from '../components/WarningsAdminPanel.jsx';
+import { deferred } from './askFixtures.js';
 
 vi.mock('../api/warningsAdminApi.js', () => ({
   getWarningsStatus: vi.fn(),
@@ -36,7 +37,7 @@ const STATUS = {
 
 const WARNING = {
   warningId: 'W-1',
-  warningVersion: 2,
+  warningVersion: '2.0',
   level: 'Red',
   weatherTypes: ['SNOW'],
   headline: null,
@@ -44,16 +45,6 @@ const WARNING = {
   upgradedFrom: null,
   locationIds: undefined,
   simulated: false,
-};
-
-const deferred = () => {
-  let resolve;
-  let reject;
-  const promise = new Promise((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
 };
 
 const value = (label) => screen.getByLabelText(label).value;
@@ -272,14 +263,14 @@ describe('WarningsAdminPanel pins', () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     getWarningsStatus.mockResolvedValue({
       ...STATUS,
-      activeWarnings: [WARNING, { ...WARNING, warningVersion: 3, weatherTypes: undefined }],
+      activeWarnings: [WARNING, { ...WARNING, warningVersion: '3.0', weatherTypes: undefined }],
     });
     await open();
     expect(screen.getByRole('heading', { name: 'Warnings in force (2)' })).toBeInTheDocument();
     const rows = screen.getAllByTestId('warnings-admin-warning-W-1');
     expect(rows).toHaveLength(2);
-    expect(rows[0]).toHaveTextContent('W-1 v2 · Red');
-    expect(rows[1]).toHaveTextContent('W-1 v3 · Red');
+    expect(rows[0]).toHaveTextContent('W-1 v2.0 · Red');
+    expect(rows[1]).toHaveTextContent('W-1 v3.0 · Red');
     expect(rows[0].textContent).toContain('Until — · covers 0 enabled places');
     expect(rows[0].querySelectorAll('p')).toHaveLength(3);
     expect(rows[0].children[1]).toHaveTextContent('SNOW');
@@ -301,6 +292,30 @@ describe('WarningsAdminPanel pins', () => {
     expect(headline).toHaveValue('still here');
     expect(headline).toHaveFocus();
     expect(screen.getByTestId('warnings-admin-refresh')).toBe(refresh);
+  });
+
+  it('shows the Created note before the reload ends, and holds the button until it does', async () => {
+    const reload = deferred();
+    simulateWarning.mockResolvedValue({ warningId: 'SIM-4' });
+    await open();
+    fillPlace();
+    getWarningsStatus.mockReturnValueOnce(reload.promise);
+    await act(async () => press('warnings-simulate-submit'));
+    expect(screen.getByRole('status')).toHaveTextContent('Created SIM-4');
+    expect(screen.getByTestId('warnings-simulate-submit')).toBeDisabled();
+    await act(async () => reload.resolve(STATUS));
+    expect(screen.getByTestId('warnings-simulate-submit')).toBeEnabled();
+  });
+
+  it('announces a failed load as an alert', async () => {
+    getWarningsStatus.mockRejectedValue(new Error('down'));
+    render(<WarningsAdminPanel />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load the warnings status');
+  });
+
+  it('asks a phone for a decimal keypad for the latitude', async () => {
+    await open();
+    expect(screen.getByLabelText('Latitude')).toHaveAttribute('inputmode', 'decimal');
   });
 
   it('reads the status once on opening', async () => {

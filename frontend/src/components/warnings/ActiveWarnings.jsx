@@ -46,7 +46,7 @@ export default function ActiveWarnings({ warnings }) {
 ActiveWarnings.propTypes = {
   warnings: PropTypes.arrayOf(PropTypes.shape({
     warningId: PropTypes.string,
-    warningVersion: PropTypes.number,
+    warningVersion: PropTypes.string,
     level: PropTypes.string,
     simulated: PropTypes.bool,
     upgradedFrom: PropTypes.string,

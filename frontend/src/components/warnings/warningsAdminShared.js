@@ -6,8 +6,8 @@ export const BUTTON_CLASS = 'rounded border border-edge px-3 py-1.5 text-sm text
   + 'focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50 max-[639px]:min-h-11';
 
 /**
- * An ISO instant as a UK date and time for the operator, or an em dash when absent. Display only: it reads nothing
- * from the clock.
+ * An ISO instant as a UK date and time for the operator, or null when absent (the caller draws the dash). Display
+ * only: it reads nothing from the clock.
  */
 export function formatInstant(iso) {
   if (!iso) return null;

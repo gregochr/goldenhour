@@ -8,6 +8,7 @@ import { act, render, screen, fireEvent } from '@testing-library/react';
 import RewindView from '../components/RewindView.jsx';
 import { getRewind, setRewind, subscribeRewind } from '../utils/rewind.js';
 import { getRewindEvents } from '../api/rewindApi.js';
+import { deferred } from './askFixtures.js';
 
 vi.mock('../api/rewindApi.js', () => ({ getRewindEvents: vi.fn() }));
 
@@ -29,16 +30,6 @@ const EVENT = {
 const served = (events, extra = {}) => ({
   now: '2026-10-04T09:30:00Z', briefingGeneratedAt: null, maxAgeDays: 3, events, ...extra,
 });
-
-const deferred = () => {
-  let resolve;
-  let reject;
-  const promise = new Promise((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-};
 
 const at = (iso) => vi.setSystemTime(new Date(iso));
 const input = () => screen.getByTestId('rewind-custom');
@@ -208,6 +199,14 @@ describe('RewindView pins', () => {
     expect(screen.getByTestId('rewind-event-2026-10-04-MOONRISE')).toHaveTextContent('MOONRISE · Sun 4 Oct');
     expect(screen.getByRole('button', { name: 'Rewind to 05:58, before the moonrise of Sun 4 Oct' }))
       .toBeInTheDocument();
+  });
+
+  it('keys a sunrise and a sunset of one date apart', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await open(served([EVENT, { ...EVENT, eventType: 'SUNSET' }]));
+    expect(screen.getAllByTestId(/^rewind-event-/)).toHaveLength(2);
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
   });
 
   it('keeps the rows in the order served', async () => {

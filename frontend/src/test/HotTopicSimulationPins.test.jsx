@@ -6,6 +6,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen, fireEvent } from '@testing-library/react';
 import { getSimulationState, toggleSimulation, toggleTopicType } from '../api/hotTopicSimulationApi.js';
 import HotTopicSimulation from '../components/HotTopicSimulation.jsx';
+import { deferred } from './askFixtures.js';
 
 vi.mock('../api/hotTopicSimulationApi.js', () => ({
   getSimulationState: vi.fn(),
@@ -20,16 +21,6 @@ const state = (enabled, first, second) => ({
     { type: 'METEOR', label: 'Meteor', active: second },
   ],
 });
-
-const deferred = () => {
-  let resolve;
-  let reject;
-  const promise = new Promise((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-};
 
 async function open(initial) {
   getSimulationState.mockResolvedValue(initial);
@@ -58,6 +49,31 @@ describe('HotTopicSimulation pins', () => {
     fireEvent.click(screen.getByTestId('simulation-master-toggle'));
     fireEvent.click(screen.getByTestId('simulation-master-toggle'));
     expect(toggleSimulation).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not flip the switch or a checkbox before the server answers', async () => {
+    toggleSimulation.mockReturnValue(deferred().promise);
+    toggleTopicType.mockReturnValue(deferred().promise);
+    await open(state(true, false, false));
+    fireEvent.click(screen.getByTestId('simulation-master-toggle'));
+    fireEvent.click(screen.getByTestId('simulation-checkbox-NLC'));
+    expect(screen.getByTestId('simulation-master-toggle')).toHaveTextContent('On');
+    expect(screen.getByTestId('simulation-checkbox-NLC')).not.toBeChecked();
+  });
+
+  it('shows the whole answer to a type press, the switch included', async () => {
+    toggleTopicType.mockResolvedValue(state(false, true, false));
+    await open(state(true, false, false));
+    await act(async () => fireEvent.click(screen.getByTestId('simulation-checkbox-NLC')));
+    expect(screen.getByTestId('simulation-master-toggle')).toHaveTextContent('Off');
+  });
+
+  it('shows the whole answer to a switch press, the types included', async () => {
+    toggleSimulation.mockResolvedValue(state(true, true, true));
+    await open(state(false, false, false));
+    await act(async () => fireEvent.click(screen.getByTestId('simulation-master-toggle')));
+    expect(screen.getByTestId('simulation-checkbox-NLC')).toBeChecked();
+    expect(screen.getByTestId('simulation-checkbox-METEOR')).toBeChecked();
   });
 
   it('keeps the error when an earlier press still answers well after it', async () => {
