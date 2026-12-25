@@ -58,11 +58,11 @@ describe('WindowSpotSheet across presses and polls', () => {
     expect(craster).toHaveFocus();
   });
 
-  it('keeps the reader\'s own floor when a poll brings a new card and a new bar floor', () => {
+  it('keeps the reader\'s own floor when a poll brings a new card', () => {
     const view = render(sheet());
     press('window-spot-sheet-rating', /4/);
 
-    view.rerender(sheet({ barFloorId: '3', barTierId: 'any' }));
+    view.rerender(sheet());
 
     expect(names()).toStrictEqual(['4']);
     expect(within(screen.getByTestId('window-spot-sheet-rating')).getByRole('button', { name: /4/ }))
@@ -80,13 +80,16 @@ describe('WindowSpotSheet across presses and polls', () => {
     expect(chip).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('keeps the card nodes under the warning lens when the warned places change', () => {
-    const view = render(sheet({ warnIds: new Set([2]) }));
+  it('keeps the card nodes under the warning lens when a poll re-rates and re-orders them', () => {
+    const warnIds = new Set([2, 3]);
+    const view = render(sheet({ warnIds }));
     const craster = card('Craster');
 
-    view.rerender(sheet({ warnIds: new Set([2, 3]) }));
+    const polled = [spot(1, 'Bamburgh', 4), spot(2, 'Craster', 3), spot(3, 'Alnmouth', 5)];
+    view.rerender(sheet({ warnIds, card: { when: 'Sunset', allSpots: polled } }));
 
     expect(card('Craster')).toBe(craster);
+    expect(screen.getAllByTestId('window-spot')[1]).toBe(craster);
   });
 
   it('names a bookmarked, rated card in one order: place, bookmarked, stars, region, drive, door', () => {

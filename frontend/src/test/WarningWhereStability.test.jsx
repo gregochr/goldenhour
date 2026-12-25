@@ -1,6 +1,7 @@
 /**
- * The "+N more regions" reveal belongs to the warning's Where section, not to the list inside it: a poll that empties
- * the section and fills it again must not fold the list back, and a later poll must not take focus again.
+ * The "+N more regions" reveal belongs to the warning's Where section, not to the list inside it. The section returns
+ * nothing for a payload with no regions, areas or places; today's server always sends a regions list, so that case is
+ * the older payload the section still handles, and it is where state held by the list would be lost.
  */
 import React from 'react';
 import { describe, it, expect } from 'vitest';
@@ -16,7 +17,7 @@ const emptied = () => warning({ locationIds: [], affectedAreas: [] });
 const reveal = () => fireEvent.click(screen.getByTestId('window-warning-regions-more'));
 
 describe('WarningWhere across polls', () => {
-  it('keeps "show all" after a poll that empties the block and one that fills it again', () => {
+  it('keeps "show all" across an older, empty payload that takes the block away and a full one again', () => {
     const view = render(<WarningWhere warning={full()} />);
     reveal();
 
