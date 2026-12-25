@@ -123,15 +123,7 @@ public class RegionDriveDurationService {
             return 0;
         }
 
-        List<RegionDriveTimeEntity> rows = new ArrayList<>();
-        for (int i = 0; i < Math.min(locations.size(), durations.size()); i++) {
-            Double seconds = durations.get(i);
-            if (seconds != null && seconds >= 0) {
-                rows.add(new RegionDriveTimeEntity(
-                        region.getId(), locations.get(i).getId(), (int) Math.round(seconds)));
-            }
-        }
-
+        List<RegionDriveTimeEntity> rows = usableRows(region, locations, durations);
         if (rows.isEmpty()) {
             // ⚠️ NOT `storeIfBaseUnchanged(…, List.of(), …)`. ORS answers an unroutable SOURCE — a base
             // mistyped onto water, which is exactly what the nullable base columns exist to guard
@@ -155,6 +147,20 @@ public class RegionDriveDurationService {
         LOG.info("Region drive time refresh complete for '{}' — {} locations updated{}",
                 region.getName(), rows.size(), complete ? "" : " (short answer: not stamped)");
         return rows.size();
+    }
+
+    /** A row for each location ORS gave a usable duration; no route, a negative or a missing slot gives none. */
+    private static List<RegionDriveTimeEntity> usableRows(RegionEntity region, List<LocationEntity> locations,
+            List<Double> durations) {
+        List<RegionDriveTimeEntity> rows = new ArrayList<>();
+        for (int i = 0; i < Math.min(locations.size(), durations.size()); i++) {
+            Double seconds = durations.get(i);
+            if (seconds != null && seconds >= 0) {
+                rows.add(new RegionDriveTimeEntity(
+                        region.getId(), locations.get(i).getId(), (int) Math.round(seconds)));
+            }
+        }
+        return rows;
     }
 
     /**

@@ -31,4 +31,9 @@ source "$SCRIPTS/lib/release-manifest.sh"
 assert_eq "reads a present key" "ghcr.io/x@sha256:aa" "$(field backend)"
 assert_eq "a missing key is empty, and does not kill a set -e caller" "" "$(set -e; set -o pipefail; field frontend; echo)"
 
+A="$(grep -E '^dump_complete\(\) ' "$SCRIPTS/rollback.sh")"
+B="$(grep -E '^dump_complete\(\) ' "$SCRIPTS/pre-release-backup.sh")"
+assert_eq "rollback.sh has a dump_complete" 1 "$(printf '%s\n' "$A" | grep -c .)"
+assert_eq "the two dump_complete functions are byte-identical" "$A" "$B"
+
 finish_tests
