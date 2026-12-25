@@ -17,6 +17,7 @@ import {
 } from '@testing-library/react';
 import { mockOpenGuide } from './guideContextMock.js';
 import { latLngBounds } from '../utils/heatGeometry.js';
+import { planMapHandoff } from '../utils/mapHandoff.js';
 
 vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
 vi.mock('leaflet', () => {
@@ -86,7 +87,6 @@ vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <di
 vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
 vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
 
-import { planMapHandoff } from '../utils/mapHandoff.js';
 import MapView from '../components/MapView.jsx';
 import { buildRegionVerdictIndex, buildShapedLeadIndex } from '../utils/mapVerdict.js';
 import { regionPickSummaries } from '../utils/pickGeography.js';
