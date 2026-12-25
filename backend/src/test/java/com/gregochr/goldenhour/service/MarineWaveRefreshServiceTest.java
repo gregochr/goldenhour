@@ -11,6 +11,10 @@ import com.gregochr.goldenhour.model.MarineWaveSample;
 import com.gregochr.goldenhour.model.OpenMeteoMarineResponse;
 import com.gregochr.goldenhour.repository.MarineWaveRepository;
 import com.gregochr.goldenhour.repository.TideExtremeRepository;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import org.slf4j.LoggerFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -32,6 +36,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -168,6 +173,92 @@ class MarineWaveRefreshServiceTest {
         verifyNoInteractions(tideExtremeRepository, highWaterWriter);
     }
 
+
+    private static final LocalDate NEXT = DATE.plusDays(1);
+
+    private static LocationEntity dunstanburgh() {
+        return LocationEntity.builder().id(3L).name("Dunstanburgh").lat(55.5).lon(-1.6)
+                .tideType(Set.of(TideType.HIGH)).build();
+    }
+
+    @Test
+    @DisplayName("rows run date by date, sunrise then sunset; a failing point keeps what it had collected "
+            + "and the next point goes on")
+    void partialRowsKeptWhenAPointFails() {
+        OpenMeteoMarineResponse first = new OpenMeteoMarineResponse();
+        OpenMeteoMarineResponse second = new OpenMeteoMarineResponse();
+        LocationEntity bamburgh = coastal();
+        LocationEntity next = dunstanburgh();
+        when(marineClient.fetchMarineBatch(List.of(new MarineClient.Point(LAT, LON),
+                new MarineClient.Point(55.5, -1.6)))).thenReturn(List.of(first, second));
+        stubSuns(LAT, LON, DATE);
+        stubSuns(LAT, LON, NEXT);
+        stubSuns(55.5, -1.6, DATE);
+        stubSuns(55.5, -1.6, NEXT);
+        MarineWaveSample sample = new MarineWaveSample(2.0, 1.0, 90);
+        when(marineClient.sampleAt(first, SUNRISE)).thenReturn(Optional.of(sample));
+        when(marineClient.sampleAt(first, SUNSET)).thenThrow(new IllegalStateException("bad series"));
+        when(marineClient.sampleAt(second, SUNRISE)).thenReturn(Optional.of(sample));
+        when(marineClient.sampleAt(second, SUNSET)).thenReturn(Optional.of(sample));
+        when(marineClient.sampleAt(second, SUNRISE.plusDays(1))).thenReturn(Optional.of(sample));
+        when(marineClient.sampleAt(second, SUNSET.plusDays(1))).thenReturn(Optional.of(sample));
+        when(marineWaveRepository.findByLocation_IdInAndEvaluationDateIn(List.of(1L, 3L), List.of(DATE, NEXT)))
+                .thenReturn(List.of());
+
+        List<String> lines = logged(() -> service.refresh(List.of(bamburgh, next), List.of(DATE, NEXT), JOB_RUN_ID));
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<MarineWaveEntity>> captor = ArgumentCaptor.forClass(List.class);
+        verify(marineWaveRepository).saveAll(captor.capture());
+        assertThat(captor.getValue())
+                .extracting(r -> r.getLocation().getName() + " " + r.getEvaluationDate() + " " + r.getEventType())
+                .containsExactly("Bamburgh 2026-06-17 SUNRISE", "Dunstanburgh 2026-06-17 SUNRISE",
+                        "Dunstanburgh 2026-06-17 SUNSET", "Dunstanburgh 2026-06-18 SUNRISE",
+                        "Dunstanburgh 2026-06-18 SUNSET");
+        assertThat(captor.getValue()).allSatisfy(r -> assertThat(r.getEvaluatedAt()).isEqualTo(NOW));
+        assertThat(lines).containsExactly("Marine event-grain refresh failed for Bamburgh: bad series",
+                "Marine wave refresh: 2 coastal locations, 5 samples persisted");
+    }
+
+    @Test
+    @DisplayName("a failed save is warned about and counted as nothing persisted")
+    void failedSaveCountsNothing() {
+        OpenMeteoMarineResponse response = new OpenMeteoMarineResponse();
+        when(marineClient.fetchMarineBatch(List.of(new MarineClient.Point(LAT, LON))))
+                .thenReturn(List.of(response));
+        stubSuns(LAT, LON, DATE);
+        when(marineClient.sampleAt(response, SUNRISE))
+                .thenReturn(Optional.of(new MarineWaveSample(2.0, 1.0, 90)));
+        when(marineClient.sampleAt(response, SUNSET)).thenReturn(Optional.empty());
+        when(marineWaveRepository.findByLocation_IdInAndEvaluationDateIn(List.of(1L), List.of(DATE)))
+                .thenReturn(List.of());
+        when(marineWaveRepository.saveAll(argThat(rows -> rows.iterator().hasNext())))
+                .thenThrow(new IllegalStateException("db down"));
+
+        List<String> lines = logged(() -> service.refresh(List.of(coastal()), List.of(DATE), JOB_RUN_ID));
+
+        assertThat(lines).containsExactly("Marine event-grain persistence failed, high waters still refresh: db down",
+                "Marine wave refresh: 1 coastal locations, 0 samples persisted");
+    }
+
+    private void stubSuns(double lat, double lon, LocalDate date) {
+        long days = date.toEpochDay() - DATE.toEpochDay();
+        lenient().when(solarService.sunriseUtc(lat, lon, date)).thenReturn(SUNRISE.plusDays(days));
+        lenient().when(solarService.sunsetUtc(lat, lon, date)).thenReturn(SUNSET.plusDays(days));
+    }
+
+    private static List<String> logged(Runnable action) {
+        Logger logger = (Logger) LoggerFactory.getLogger(MarineWaveRefreshService.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            action.run();
+        } finally {
+            logger.detachAppender(appender);
+        }
+        return appender.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
+    }
     /** Matches a body-less {@code GET} exchange for the given URL and status, whatever its duration. */
     private static HttpExchange anyGet(String url, Integer status) {
         return argThat(e -> e != null && "GET".equals(e.requestMethod()) && url.equals(e.requestUrl())

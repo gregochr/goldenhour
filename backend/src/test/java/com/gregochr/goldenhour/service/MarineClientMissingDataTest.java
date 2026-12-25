@@ -142,4 +142,55 @@ class MarineClientMissingDataTest {
         assertThat(peak).contains(new MarineWavePeak(
                 LocalDateTime.of(2026, 12, 10, 11, 0), 3.0, null, null, null, null));
     }
+
+    private Optional<MarineWavePeak> peakOf(List<String> times, List<Double> waves, LocalDateTime from,
+            LocalDateTime to) {
+        return client.peakInWindow(withHourly(hourly(times, waves, null)), from, to);
+    }
+
+    private static final List<String> THREE_HOURS =
+            List.of("2026-12-10T10:00", "2026-12-10T11:00", "2026-12-10T12:00");
+
+    @Test
+    @DisplayName("zero is a wave height: a flat sea gives the earliest hour, inside the window or by midpoint")
+    void peakInWindow_zeroHeights() {
+        assertThat(peakOf(THREE_HOURS, List.of(0.0, 0.0, 0.0), FROM, TO))
+                .contains(new MarineWavePeak(FROM, 0.0, null, null, null, null));
+        assertThat(peakOf(THREE_HOURS, List.of(0.0, 0.0, 0.0), LocalDateTime.of(2026, 12, 10, 11, 5),
+                LocalDateTime.of(2026, 12, 10, 11, 20)))
+                .contains(new MarineWavePeak(LocalDateTime.of(2026, 12, 10, 11, 0), 0.0, null, null, null, null));
+    }
+
+    @Test
+    @DisplayName("a null height inside the window is passed over, whichever side of the peak it sits")
+    void peakInWindow_nullBesidePeak() {
+        assertThat(peakOf(THREE_HOURS, Arrays.asList(null, 1.0, null), FROM, TO))
+                .contains(new MarineWavePeak(LocalDateTime.of(2026, 12, 10, 11, 0), 1.0, null, null, null, null));
+    }
+
+    @Test
+    @DisplayName("NaN, which the API does not send, is kept if first and never displaces an earlier height")
+    void peakInWindow_nan() {
+        assertThat(peakOf(THREE_HOURS, List.of(Double.NaN, 4.0, 5.0), FROM, TO))
+                .hasValueSatisfying(p -> {
+                    assertThat(p.peakTime()).isEqualTo(FROM);
+                    assertThat(p.waveHeight()).isNaN();
+                });
+        assertThat(peakOf(THREE_HOURS, List.of(2.0, Double.NaN, 1.0), FROM, TO))
+                .contains(new MarineWavePeak(FROM, 2.0, null, null, null, null));
+    }
+
+    @Test
+    @DisplayName("a window of one instant holds the stamp on it, and the end stamp is inside")
+    void peakInWindow_inclusiveEnds() {
+        assertThat(peakOf(THREE_HOURS, List.of(1.0, 2.0, 3.0), TO, TO))
+                .contains(new MarineWavePeak(TO, 3.0, null, null, null, null));
+    }
+
+    @Test
+    @DisplayName("with no hour inside, a midpoint hour without a height gives nothing, not a neighbour")
+    void peakInWindow_midpointHourWithoutHeight() {
+        assertThat(peakOf(THREE_HOURS, Arrays.asList(3.0, null, 4.0), LocalDateTime.of(2026, 12, 10, 11, 5),
+                LocalDateTime.of(2026, 12, 10, 11, 20))).isEmpty();
+    }
 }
