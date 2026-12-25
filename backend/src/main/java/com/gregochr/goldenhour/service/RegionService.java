@@ -249,7 +249,8 @@ public class RegionService {
     }
 
     private static void requireOnTheGlobe(double lat, double lon) {
-        if (lat < MIN_LATITUDE || lat > MAX_LATITUDE || lon < MIN_LONGITUDE || lon > MAX_LONGITUDE) {
+        if (!Double.isFinite(lat) || !Double.isFinite(lon)
+                || lat < MIN_LATITUDE || lat > MAX_LATITUDE || lon < MIN_LONGITUDE || lon > MAX_LONGITUDE) {
             throw new IllegalArgumentException("Base coordinates are out of range");
         }
     }

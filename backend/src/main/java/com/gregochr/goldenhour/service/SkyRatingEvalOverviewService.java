@@ -533,7 +533,8 @@ public class SkyRatingEvalOverviewService {
                     near ? "T and T+1 forecasts" : "T+2 and T+3 look-ahead",
                     near ? "Prioritise rating quality"
                             : "Balance rating quality and cost",
-                    entry.getValue(), compared));
+                    entry.getValue(), modelSelectionService.getPreviousModel(entry.getKey()).orElse(null),
+                    compared));
         }
         return lanes;
     }

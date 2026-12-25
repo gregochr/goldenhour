@@ -160,7 +160,7 @@ class CoastalTideFactsBuilderTest {
     @Test
     @DisplayName("spring tide: spring-sized water with a regular moon still gets its fact chips")
     void buildsSpringFactsFromHeightAloneWhenTheMoonHasMovedOn() {
-        // This selector must match SpringTideHotTopicStrategy#isSpringNotKing exactly. It does not
+        // This selector must match the spring strategy's rule, TideTopicSupport#isTidal. It does not
         // decide whether the card appears — it decides whether the card that IS appearing has any
         // figures under it — so a narrower rule here strands the pill rather than suppressing it.
         // It was narrowed to lunar-only alongside the strategy with no test edit at all, because
