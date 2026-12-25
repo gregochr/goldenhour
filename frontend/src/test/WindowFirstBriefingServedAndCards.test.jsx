@@ -32,6 +32,13 @@ vi.mock('../api/regionApi.js', () => ({ fetchRegions: reply('regions'), fetchReg
 vi.mock('../api/lightApi.js', () => ({ getTodaysLight: reply('light') }));
 vi.mock('../api/subRegionApi.js', () => ({ getSubRegions: reply('subRegions') }));
 
+/** Days added to a "days from today" read: one clock read landing the other side of midnight from the other. */
+let mockDaySkew = 0;
+vi.mock('../utils/mapDates.js', async (original) => {
+  const real = await original();
+  return { ...real, ukDateStrOffset: (days) => real.ukDateStrOffset(days + mockDaySkew) };
+});
+
 let mockRole = 'PRO_USER';
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: mockRole, username: 'reader' }) }));
 
@@ -78,6 +85,7 @@ beforeEach(() => {
   clearSwrCache();
   localStorage.clear();
   mockRole = 'PRO_USER';
+  mockDaySkew = 0;
   seen.length = 0;
   Object.assign(answers, {
     briefing: markedBriefing(),
@@ -179,6 +187,17 @@ function twoPlaces() {
   return next;
 }
 
+/** The marked briefing with a second sunset tomorrow, so the lead has somewhere to move from. */
+function todayAndTomorrow() {
+  const next = markedBriefing();
+  const sunset = { ...next.days[0].eventSummaries[0], regions: [], unregioned: [] };
+  next.days[1] = { date: '2026-08-05', eventSummaries: [sunset] };
+  next.renderedEvents = [{ date: TODAY, targetType: 'SUNSET' }, { date: '2026-08-05', targetType: 'SUNSET' }];
+  return next;
+}
+
+const HOME_LIGHT = { days: [{ date: TODAY, sunset: '21:07' }] };
+
 describe('when the published fields are rebuilt', () => {
   it.each([
     ['a Pro reader', 'PRO_USER', undefined],
@@ -271,25 +290,46 @@ describe('when the published fields are rebuilt', () => {
     await settle(() => view.rerender(tree({ locations: [...PLACES] })));
     expect(last().windowCards).not.toBe(before.windowCards);
 
-    const light = { days: [{ date: TODAY, sunset: '21:07' }] };
-    await settle(() => view.rerender(tree({ homeLight: light })));
+    await settle(() => view.rerender(tree({ homeLight: HOME_LIGHT })));
     expect(last().windowCards[0].time).toBe('21:07');
     expect(last().heatStripCards[0].time).toBe('21:07');
   });
 
   it('moves the lead card on when the day rolls over, with no new briefing', async () => {
-    const next = markedBriefing();
-    next.days[1] = { date: '2026-08-05', eventSummaries: [{ ...next.days[0].eventSummaries[0] }] };
-    next.days[1].eventSummaries[0].regions = [];
-    next.days[1].eventSummaries[0].unregioned = [];
-    next.renderedEvents = [{ date: TODAY, targetType: 'SUNSET' }, { date: '2026-08-05', targetType: 'SUNSET' }];
-    answers.briefing = next;
+    answers.briefing = todayAndTomorrow();
     const view = await mount();
     expect(last().windowCards.map((c) => c.lead)).toEqual([true, false]);
     vi.setSystemTime(new Date('2026-08-05T09:00:00Z'));
     await settle(() => view.rerender(tree()));
     expect(last().todayStr).toBe('2026-08-05');
     expect(last().windowCards.map((c) => c.lead)).toEqual([false, false]);
+  });
+
+  it('moves the lead on a new today, though tomorrow was already read as the day after', async () => {
+    answers.briefing = todayAndTomorrow();
+    const view = await mount();
+    mockDaySkew = 1;
+    await settle(() => view.rerender(tree()));
+    mockDaySkew = 0;
+    expect(last().windowCards.map((c) => c.lead)).toEqual([true, false]);
+    vi.setSystemTime(new Date('2026-08-05T09:00:00Z'));
+    await settle(() => view.rerender(tree()));
+    expect(last().windowCards.map((c) => c.lead)).toEqual([false, false]);
+  });
+
+  it('prints the base light on a travel day, which has no card to carry it', async () => {
+    answers.travel = [{ startDate: TODAY, endDate: TODAY }];
+    await mount({ homeLight: HOME_LIGHT });
+    expect(last().heatStripCards[0]).toMatchObject({ away: true, time: '21:07' });
+  });
+
+  it('drops a listed event the days carry no summary for', async () => {
+    vi.setSystemTime(new Date(`${TODAY}T00:30:00Z`));
+    answers.briefing = markedBriefing({
+      renderedEvents: [{ date: TODAY, targetType: 'SUNRISE' }, { date: TODAY, targetType: 'SUNSET' }],
+    });
+    await mount();
+    expect(last().upcomingEvents).toEqual([{ date: TODAY, targetType: 'SUNSET' }]);
   });
 
   it('publishes a new shaped list, and the places outside it, when the server changes the picks', async () => {
