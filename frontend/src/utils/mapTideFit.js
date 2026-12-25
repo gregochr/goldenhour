@@ -1,6 +1,6 @@
 import { lookupForWindow } from './locationSheet.js';
 import { EVENT_KIND } from './mapEvents.js';
-import { windowKey } from './windowKeys.js';
+import { windowKey, windowsOf } from './windowKeys.js';
 import { STATE_WORD } from './windowFirstRows.js';
 
 /**
@@ -82,20 +82,17 @@ export function tideViewSignature(bounds, gatePool, stripPool) {
  */
 export function buildWindowTideIndex(days, formatTime = () => '') {
   const index = new Map();
-  for (const day of Array.isArray(days) ? days : []) {
-    if (!day?.date) continue;
-    for (const summary of day.eventSummaries ?? []) {
-      const tide = summary?.window?.tide;
-      if (!summary?.targetType || !tide) continue;
-      const eventTime = summary.window.eventTime ?? null;
-      index.set(windowKey(day.date, summary.targetType), {
-        tide,
-        // The window's own served instant (UTC-naive) — what the elapsed test reads — and its
-        // clock time formatted by the caller with the formatter served rows use. Null stays null.
-        eventTime,
-        time: eventTime ? (formatTime(eventTime) || null) : null,
-      });
-    }
+  for (const { date, summary } of windowsOf(days)) {
+    const tide = summary.window?.tide;
+    if (!tide) continue;
+    const eventTime = summary.window.eventTime ?? null;
+    index.set(windowKey(date, summary.targetType), {
+      tide,
+      // The window's own served instant (UTC-naive) — what the elapsed test reads — and its
+      // clock time formatted by the caller with the formatter served rows use. Null stays null.
+      eventTime,
+      time: eventTime ? formatTime(eventTime) || null : null,
+    });
   }
   return index;
 }
@@ -234,6 +231,17 @@ export function wantPhrase(tideTypes) {
 }
 
 /**
+ * Whether one served window fact is a fit: aligned, and in the wanted water when one is named.
+ *
+ * @param {?{aligned: ?boolean, state: ?string}} fact the fact {@link lookupForWindow} found, or null
+ * @param {?string} want HIGH, MID, LOW, or null for any water
+ * @returns {boolean}
+ */
+function isFit(fact, want) {
+  return Boolean(fact?.aligned) && (want == null || fact.state === want);
+}
+
+/**
  * The first later SOLAR row in the EV list where the given location is served {@code tideAligned},
  * scanning forward from {@code fromIndex + 1} — a lookup over the served per-window facts index,
  * never a formula over a single anchor's curve (tide-window-plan.md §4 #7: the spec's own
@@ -265,15 +273,12 @@ export function nextAlignedRow(
   evRows, idx, locationKey, fromIndex, want = null, requireTide = false,
 ) {
   if (!Array.isArray(evRows)) return -1;
+  const { id = null, name = null } = locationKey ?? {};
   for (let i = fromIndex + 1; i < evRows.length; i += 1) {
     const row = evRows[i];
     if (row?.kind !== EVENT_KIND.SOLAR) continue;
     if (requireTide && row.tide == null) continue;
-    const fact = lookupForWindow(
-      idx, locationKey?.id ?? null, locationKey?.name ?? null, row.date, row.eventType,
-    );
-    if (!fact?.aligned) continue;
-    if (want != null && fact.state !== want) continue;
+    if (!isFit(lookupForWindow(idx, id, name, row.date, row.eventType), want)) continue;
     return row;
   }
   return -1;
