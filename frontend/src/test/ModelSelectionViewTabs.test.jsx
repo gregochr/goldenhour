@@ -60,6 +60,20 @@ const openTab = async (tab) => {
   fireEvent.click(screen.getByTestId(`config-tab-${tab}`));
 };
 
+/** Clicks a switch and lets the save settle. */
+const press = async (testId) => {
+  await act(async () => {
+    fireEvent.click(screen.getByTestId(testId));
+  });
+};
+
+/** The served payload with no exchange rate and one aurora cost profile. */
+const dollarsWith = (profile) => ({
+  ...DATA,
+  gbpPerUsd: undefined,
+  costProfiles: { AURORA_EVALUATION: { windowDays: 30, estimates: {}, ...profile } },
+});
+
 /** The model names of the switch buttons on screen, in order. */
 const cardModels = () => screen.queryAllByTestId(/^switch-/).map((b) => b.dataset.testid.split('-').at(-1));
 
@@ -182,6 +196,76 @@ describe('ModelSelectionView tabs', () => {
     });
     expect(screen.getByTestId('config-tab-BATCH_NEAR_TERM')).toHaveTextContent('(Sonnet 5.5)');
     expect(screen.getByTestId('config-tab-ASK_READY')).toHaveTextContent('(Haiku 5.5)');
+  });
+
+  it('names the model the server answers with, on the tab and in the success line', async () => {
+    setActiveModel.mockResolvedValue({ runType: 'AURORA_EVALUATION', active: 'SONNET_55' });
+    await mount();
+    await press('switch-AURORA_EVALUATION-OPUS');
+    expect(screen.getByText('Aurora model switched to Sonnet 5.5')).toBeInTheDocument();
+    expect(screen.getByTestId('config-tab-AURORA_EVALUATION')).toHaveTextContent('(Sonnet 5.5)');
+    expect(screen.getByTestId('switch-AURORA_EVALUATION-SONNET_55')).toHaveTextContent('Active');
+  });
+
+  it('takes the last success line down as soon as the next save starts', async () => {
+    setActiveModel
+      .mockResolvedValueOnce({ runType: 'AURORA_EVALUATION', active: 'OPUS' })
+      .mockReturnValue(new Promise(() => {}));
+    await mount();
+    await press('switch-AURORA_EVALUATION-OPUS');
+    expect(screen.getByText('Aurora model switched to Opus')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('switch-AURORA_EVALUATION-HAIKU'));
+    expect(screen.queryByText('Aurora model switched to Opus')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [1, '~$1.00', '$1.00'],
+    [0.01, '~$0.010', '$0.010'],
+  ])('writes a figure of exactly %s dollars at the coarser precision', async (usd, card, cell) => {
+    getAvailableModels.mockResolvedValue(
+      dollarsWith({ runsPerDay: 1, callsPerRun: 1, measured: { HAIKU: { usdPerCall: usd, usdPerDay: usd } } }),
+    );
+    await mount();
+    expect(screen.getByTestId('card-cost-HAIKU')).toHaveTextContent(card);
+    expect(within(screen.getByTestId('cost-table')).getAllByText(cell)).toHaveLength(2);
+  });
+
+  it('writes a converted token rate to three places', async () => {
+    getAvailableModels.mockResolvedValue({ ...DATA, gbpPerUsd: 0.7912 });
+    await mount();
+    expect(screen.getByTestId('card-rates-HAIKU')).toHaveTextContent('£0.791/MTok in, £3.956/MTok out');
+  });
+
+  it.each([
+    [10.4, 1.04, '10 runs a day, 1 call per run'],
+    [0.5, 55, '0.5 runs a day, 55 calls per run'],
+  ])('summarises %s runs a day of %s calls each', async (runsPerDay, callsPerRun, summary) => {
+    getAvailableModels.mockResolvedValue(dollarsWith({ runsPerDay, callsPerRun, measured: {} }));
+    await mount();
+    expect(screen.getByTestId('cost-table-summary')).toHaveTextContent(summary);
+  });
+
+  it('says there were no calls for a run type whose profile is empty', async () => {
+    getAvailableModels.mockResolvedValue(dollarsWith({ runsPerDay: 0, callsPerRun: 0, measured: {} }));
+    await mount();
+    expect(screen.getByTestId('cost-table-empty')).toHaveTextContent('No calls in the last 30 days');
+  });
+
+  it('lists only the allowed models in the cost table of a narrowed run type', async () => {
+    getAvailableModels.mockResolvedValue({
+      ...DATA,
+      costProfiles: { ASK: { windowDays: 30, runsPerDay: 1, callsPerRun: 1, measured: {}, estimates: {} } },
+    });
+    await openTab('ASK');
+    const rows = within(screen.getByTestId('cost-table')).getAllByRole('row').slice(1);
+    expect(rows.map((r) => r.textContent)).toEqual(['Haiku 4.5(active)———', 'Haiku 5.5———']);
+  });
+
+  it('keeps a model\'s card in place from one tab to the next', async () => {
+    await mount();
+    const heading = screen.getByRole('heading', { level: 3, name: 'Haiku 4.5' });
+    fireEvent.click(screen.getByTestId('config-tab-BATCH_NEAR_TERM'));
+    expect(screen.getByRole('heading', { level: 3, name: 'Haiku 4.5' })).toBe(heading);
   });
 
   it('disables every switch and says so while a save is in flight', async () => {
