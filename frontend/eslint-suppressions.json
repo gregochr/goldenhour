@@ -328,22 +328,6 @@
       "count": 1
     }
   },
-  "src/components/runs/cost/CostChangeTable.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/runs/cost/DailySpendChart.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "max-statements": {
-      "count": 1
-    }
-  },
   "src/components/runs/day/DayDateBar.jsx": {
     "max-lines-per-function": {
       "count": 1
@@ -428,9 +412,6 @@
     },
     "max-lines-per-function": {
       "count": 1
-    },
-    "max-statements": {
-      "count": 1
     }
   },
   "src/components/tides/TideStatsPanel.jsx": {
@@ -503,9 +484,6 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 1
-    },
-    "max-statements": {
       "count": 1
     }
   },
