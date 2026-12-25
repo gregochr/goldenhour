@@ -312,11 +312,6 @@
       "count": 1
     }
   },
-  "src/components/auth/ForgotPasswordPage.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/auth/PasswordInput.jsx": {
     "complexity": {
       "count": 1
