@@ -50,7 +50,7 @@ jobs:
     outputs:
       docs_only: ${{ steps.detect.outputs.docs_only }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -106,7 +106,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: needs.changes.outputs.docs_only != 'true'
         with:
           # diff-cover needs the base branch's history to compute the PR diff.
@@ -114,7 +114,7 @@ jobs:
 
       - name: Set up JDK 25
         if: needs.changes.outputs.docs_only != 'true'
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           java-version: '25'
           distribution: 'temurin'
@@ -135,7 +135,7 @@ jobs:
       # older cache as a warm start, and the restore-only jobs' prefix match is unaffected.
       - name: Cache Maven dependencies
         if: needs.changes.outputs.docs_only != 'true'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.m2/repository
           key: setup-java-${{ runner.os }}-${{ runner.arch }}-maven-localdev-${{ hashFiles('**/pom.xml') }}
@@ -179,7 +179,7 @@ jobs:
       # Line coverage only. Pull requests only: a push to main has no PR diff.
       - name: Set up Python (diff-cover)
         if: needs.changes.outputs.docs_only != 'true' && github.event_name == 'pull_request'
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
@@ -260,14 +260,14 @@ jobs:
       # Produced by the forked spotbugs:spotbugs run inside the verify-phase check goal.
       - name: Upload SpotBugs report
         if: always() && needs.changes.outputs.docs_only != 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: spotbugs-report
           path: backend/target/spotbugsXml.xml
 
       - name: Upload JaCoCo coverage report
         if: always() && needs.changes.outputs.docs_only != 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: jacoco-report
           path: backend/target/site/jacoco/
@@ -298,10 +298,10 @@ jobs:
         shard: [1, 2]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Node 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: npm
@@ -321,7 +321,7 @@ jobs:
 
       # `overwrite` lets a re-run of this shard replace its own report; the other shard's stays.
       - name: Upload the shard report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: frontend-shard-${{ matrix.shard }}
           path: frontend/vitest-reports/
@@ -339,13 +339,13 @@ jobs:
       contents: read
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # The suppressions ratchet reads the base commit.
           fetch-depth: 0
 
       - name: Set up Node 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: npm
@@ -488,7 +488,7 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: needs.changes.outputs.docs_only != 'true'
         with:
           # diff-cover needs the base branch's history to compute the PR diff.
@@ -496,7 +496,7 @@ jobs:
 
       - name: Set up Node 22
         if: needs.changes.outputs.docs_only != 'true'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: npm
@@ -508,7 +508,7 @@ jobs:
 
       - name: Download the shard reports
         if: needs.changes.outputs.docs_only != 'true'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: frontend-shard-*
           path: frontend/vitest-reports
@@ -536,7 +536,7 @@ jobs:
       # Pull requests only: a push to main has no PR diff.
       - name: Set up Python (diff-cover)
         if: needs.changes.outputs.docs_only != 'true' && github.event_name == 'pull_request'
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
@@ -599,7 +599,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: needs.changes.outputs.docs_only != 'true'
 
       # PINNED, and not to the runner's preinstalled shellcheck. The first run of this job failed
@@ -645,7 +645,7 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: needs.changes.outputs.docs_only != 'true'
 
       - name: Run scripts/test/*.test.sh
@@ -679,12 +679,12 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: needs.changes.outputs.docs_only != 'true'
 
       - name: Set up JDK 25
         if: needs.changes.outputs.docs_only != 'true'
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           java-version: '25'
           distribution: 'temurin'
@@ -694,7 +694,7 @@ jobs:
       # SpotBugs, Testcontainers and the rest of the verify build; never save from here.
       - name: Restore Maven cache (restore-only)
         if: needs.changes.outputs.docs_only != 'true'
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ~/.m2/repository
           key: setup-java-${{ runner.os }}-${{ runner.arch }}-maven-restore-only
@@ -706,7 +706,7 @@ jobs:
 
       - name: Set up Node 22
         if: needs.changes.outputs.docs_only != 'true'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: npm
@@ -755,7 +755,7 @@ jobs:
       - name: Cache Playwright browsers
         if: needs.changes.outputs.docs_only != 'true'
         id: playwright-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw-version.outputs.version }}
@@ -802,7 +802,7 @@ jobs:
       # The report, the traces and both servers' logs, so a red run can be diagnosed without a re-run.
       - name: Upload Playwright report, traces and server logs
         if: failure() && needs.changes.outputs.docs_only != 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-smoke
           path: |

@@ -45,7 +45,7 @@ jobs:
     outputs:
       matrix: ${{ steps.shards.outputs.matrix }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Define shards and check they cover src/utils exactly once
         id: shards
         working-directory: frontend
@@ -102,8 +102,8 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: npm
@@ -190,7 +190,7 @@ jobs:
 
       - name: Upload the incremental state
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: stryker-incremental-${{ matrix.shard }}
           path: frontend/reports/stryker-incremental.json
@@ -199,7 +199,7 @@ jobs:
 
       - name: Upload the mutation report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: stryker-report-${{ matrix.shard }}
           path: frontend/reports/mutation/
