@@ -30,19 +30,19 @@ WEB_PORT="${E2E_WEB_PORT:-80}"
 NAME="goldenhour-e2e-nginx"
 IMAGE="nginx:alpine"
 
-if [ "$API_PORT" != "8082" ]; then
+if [[ "$API_PORT" != "8082" ]]; then
   echo "E2E_WEB=nginx needs E2E_API_PORT=8082 (nginx.conf's upstream is goldenhour-backend:8082 and the config is mounted unedited); got $API_PORT." >&2
   exit 1
 fi
-if [ "$WEB_PORT" != "80" ]; then
+if [[ "$WEB_PORT" != "80" ]]; then
   echo "E2E_WEB=nginx needs E2E_WEB_PORT=80 (the container uses the host network and nginx.conf says listen 80, mounted unedited); got $WEB_PORT." >&2
   exit 1
 fi
-if [ ! -f "$DIST/index.html" ]; then
+if [[ ! -f "$DIST/index.html" ]]; then
   echo "No built frontend at $DIST/index.html. Build it: cd frontend && npm run build" >&2
   exit 1
 fi
-if [ ! -f "$CONF" ]; then
+if [[ ! -f "$CONF" ]]; then
   echo "No nginx config at $CONF." >&2
   exit 1
 fi

@@ -140,6 +140,50 @@ FavouriteUpsell.propTypes = {
 };
 
 /**
+ * The words on the toggle: its state for a date or a place, and for the place panel's icon form the place's name too.
+ *
+ * @param {{isDate: boolean, icon: boolean, bookmarked: boolean, name: string}} form
+ * @returns {string}
+ */
+function toggleWords({ isDate, icon, bookmarked, name }) {
+  if (isDate) return bookmarked ? WATCHING_LABEL : WATCH_LABEL;
+  if (!icon) return bookmarked ? BOOKMARKED_LABEL : BOOKMARK_LABEL;
+  return bookmarked ? `Remove bookmark ${name}` : `${BOOKMARK_LABEL} ${name}`;
+}
+
+/** Whether the reader has this: a date by any of its matched watches, an area or place by its own star. */
+function isKept(favourites, kind, id, matchedKeys) {
+  if (kind === 'date') return matchedKeys.some((key) => favourites.isDateWatched(key));
+  return kind === 'area' ? favourites.isAreaStarred(id) : favourites.isPlaceStarred(id);
+}
+
+/**
+ * The Lite reader's door. A function called in place, not a component, so the DOM nodes stay the ones the ready toggle
+ * uses.
+ */
+function lockedToggle({ upsell, setTrigger, className, testId, wordsClass, words }) {
+  return (
+    <span className="wf-fav-wrap">
+      <button
+        type="button"
+        ref={setTrigger}
+        className={`${className} wf-fav-locked`}
+        data-testid={`${testId}-locked`}
+        aria-expanded={upsell.open}
+        aria-controls={upsell.open ? upsell.id : undefined}
+        onClick={upsell.toggle}
+        onKeyDown={upsellEscape(upsell)}
+      >
+        <span className="wf-fav-g"><BookmarkMark outline /></span>
+        <span className={wordsClass}>{words}</span>
+        {' '}
+        <span className="wf-lens-pro">Pro</span>
+      </button>
+    </span>
+  );
+}
+
+/**
  * The bookmark toggle (find-and-favourites-plan.md F4, screen-spec.md D1): in the place sheet, the area sheet and the
  * map callout header, and nowhere else. Never inside a Find option row (an option is the one control there).
  *
@@ -186,41 +230,21 @@ export default function FavouriteToggle({
   const favClass = `wf-fav${icon ? ' wf-fav--icon' : ''}`;
 
   if (favourites.status === 'locked') {
-    return (
-      <span className="wf-fav-wrap">
-        <button
-          type="button"
-          ref={setTrigger}
-          className={`${favClass} wf-fav-locked`}
-          data-testid={`${testId}-locked`}
-          aria-expanded={upsell.open}
-          aria-controls={upsell.open ? upsell.id : undefined}
-          onClick={upsell.toggle}
-          onKeyDown={upsellEscape(upsell)}
-        >
-          <span className="wf-fav-g"><BookmarkMark outline /></span>
-          <span className={wordsClass}>{isDate ? WATCH_LABEL : (icon ? `${BOOKMARK_LABEL} ${name}` : BOOKMARK_LABEL)}</span>
-          {' '}
-          <span className="wf-lens-pro">Pro</span>
-        </button>
-      </span>
-    );
+    return lockedToggle({
+      upsell, setTrigger, className: favClass, testId, wordsClass,
+      words: toggleWords({ isDate, icon, bookmarked: false, name }),
+    });
   }
   if (favourites.status !== 'ready') return null;
 
-  const bookmarked = isDate
-    ? matchedKeys.some((key) => favourites.isDateWatched(key))
-    : (kind === 'area' ? favourites.isAreaStarred(id) : favourites.isPlaceStarred(id));
-  let label = isDate
-    ? (bookmarked ? WATCHING_LABEL : WATCH_LABEL)
-    : (bookmarked ? BOOKMARKED_LABEL : BOOKMARK_LABEL);
-  if (icon && !isDate) label = bookmarked ? `Remove bookmark ${name}` : `${BOOKMARK_LABEL} ${name}`;
+  const bookmarked = isKept(favourites, kind, id, matchedKeys);
+  const label = toggleWords({ isDate, icon, bookmarked, name });
   const press = () => {
     // Void presses: nothing waits on the request, the toast and the revert report it.
     if (isDate && bookmarked) {
       // One press, one Undo: each request carries the whole group, so the toast that survives restores all of them.
       const group = matchedKeys.filter((key) => favourites.isDateWatched(key));
-      group.forEach((key) => { void favourites.setStar('date', key, name, false, false, group); });
+      group.forEach((key) => { void favourites.setStar('date', key, name, false, { group }); });
       onChange?.();
       return;
     }

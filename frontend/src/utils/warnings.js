@@ -464,7 +464,6 @@ export function validityShort(warning) {
   const from = formatDayClockUk(warning.validFrom);
   const to = formatDayClockUk(warning.validTo);
   const toClock = formatClockPartsUk(warning.validTo);
-  if (from == null || to == null || toClock == null) return null;
   if (ukDateStr(new Date(fromMs)) === ukDateStr(new Date(toMs))) {
     return `${from}\u2013${toClock}`;
   }
@@ -490,7 +489,6 @@ export function validityCompact(warning) {
   const from = formatWeekdayClockUk(warning.validFrom);
   const to = formatWeekdayClockUk(warning.validTo);
   const toClock = formatClockPartsUk(warning.validTo);
-  if (from == null || to == null || toClock == null) return null;
   if (ukDateStr(new Date(fromMs)) === ukDateStr(new Date(toMs))) {
     return `${from}\u2013${toClock}`;
   }
