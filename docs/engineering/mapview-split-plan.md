@@ -218,8 +218,8 @@ M5 to M10 were built before M-shape was decided; the choice of A changes nothing
   deleted the four-day sheet, the `onOpenLocationSheet` prop and `handleOpenLocationSheet`, so **the waits of M15, M20,
   M21, M23 and M24 on it are met**. It changed what those steps move, so each reads its ranges again.
 - **`MapPlaceBody.jsx` needs no split** (measured 2026-12-24): the place card series took it from about 900 lines to 267,
-  and it has no suppression row. `MapCallout.jsx` beside it still has one function over the length and complexity
-  limits; it belongs to the general backlog. `MapPlacePanel.jsx` is within them. `UserSettingsModal` and `RegisterPage` are done.
+  and it has no suppression row. `MapCallout.jsx` and `MapPlacePanel.jsx` beside it are
+  within the length and complexity limits. `UserSettingsModal` and `RegisterPage` are done.
 - The door-frame fix (#2412) has merged; M12, M14, M16, M20, M21 and M24 no longer wait for it.
 - MapView changes on most days. Each step is small and starts from that day's `main`. Where another PR conflicts, the
   refactor gives way and is redone.
