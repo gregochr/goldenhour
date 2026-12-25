@@ -13,7 +13,7 @@ import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, fireEvent, } from '@testing-library/react';
 
 let cornerEl;
 vi.mock('leaflet', () => {
@@ -74,8 +74,20 @@ vi.mock('../components/MapHeatLayer.jsx', () => ({
 }));
 
 const mapLabelsCalls = [];
+/** Opt-in: the label mock then draws one chip, marked while a place is selected, as the real layer marks it. */
+const selectedChip = { drawn: false };
 vi.mock('../components/map/MapLabels.jsx', () => ({
-  default: (props) => { mapLabelsCalls.push(props); return null; },
+  default: (props) => {
+    mapLabelsCalls.push(props);
+    return selectedChip.drawn
+      ? <button type="button" data-testid="map-label-chip" data-selected={props.selectedName ? 'true' : undefined}>chip</button>
+      : null;
+  },
+}));
+/** The drilldown's props, so a region panel row can be pressed. */
+const drilldownCalls = [];
+vi.mock('../components/map/MapDrilldown.jsx', () => ({
+  default: (props) => { drilldownCalls.push(props); return null; },
 }));
 /** The camera, as a probe: what `MapView` hands it is the whole of its contract with the map. */
 const cameraCalls = [];
@@ -224,6 +236,8 @@ beforeEach(() => {
   cameraCalls.length = 0;
   calloutCalls.length = 0;
   filtersPopoverCalls.length = 0;
+  drilldownCalls.length = 0;
+  selectedChip.drawn = false;
   cornerEl = document.createElement('div');
   cornerEl.className = 'leaflet-bottom leaflet-right';
   document.body.appendChild(cornerEl);
@@ -817,6 +831,29 @@ describe('a NIGHT pick\'s window (docs/engineering/ask-night-plan.md §2.1, N3)'
 
     expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
     expect(screen.queryByTestId('probe-callout')).toBeNull();
+  });
+
+  it('counts a region panel row as the reader\'s own tap: the place stays when the night lands', async () => {
+    const astro = await waitingCardChoice();
+    await act(async () => { drilldownCalls.at(-1).region.onSelectLocation({ id: WEAK.id, name: 'Weak' }); });
+
+    await astro.land();
+
+    expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Weak');
+  });
+
+  it('counts a List row as the reader\'s own tap: the place stays when the night lands', async () => {
+    const onOpenList = vi.fn(() => true);
+    const card = {
+      key: `${TODAY}:SUNSET`, date: TODAY, targetType: 'SUNSET', pick: null, allSpots: AREA_SPOTS,
+    };
+    const astro = await waitingCardChoice({ onOpenList, windowCardsByKey: new Map([[card.key, card]]) });
+    await act(async () => { fireEvent.click(screen.getByTestId('map-list-button')); });
+    await act(async () => { onOpenList.mock.lastCall[0].onPick({ locationId: WEAK.id, locationName: 'Weak' }); });
+
+    await astro.land();
+
+    expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Weak');
   });
 
   it('follows a night row that is already there at once, with the row\'s own provenance', async () => {
@@ -1519,6 +1556,43 @@ describe('the place panel shares Ask\'s column (K5)', () => {
       await act(async () => { lastCallout().onBackToAsk(); });
 
       expect(panelUpAtFocus).toBe(false);
+    });
+
+    it('returns to the marker that is marked now, read before the clear takes the mark off', async () => {
+      selectedChip.drawn = true;
+      await renderBesideDock({ planHandoff: NEAR_DOOR });
+      beside('ask-dock-scroller');
+
+      await act(async () => { lastCallout().onBackToAsk(); });
+
+      expect(document.activeElement).toBe(screen.getByTestId('map-label-chip'));
+    });
+
+    it('forgets the pick card once Escape has closed the place it opened', async () => {
+      await renderBesideDock({ ...PICKS, planHandoff: NEAR_DOOR });
+      const scroller = beside('ask-dock-scroller');
+      const card = beside();
+      offer.pickRef.current(1, { opener: card });
+      await act(async () => { fireEvent.keyDown(screen.getByTestId('wf-map-pane'), { key: 'Escape' }); });
+      await act(async () => { lastLabels().onSelect('Near'); });
+
+      await act(async () => { lastCallout().onBackToAsk(); });
+
+      expect(document.activeElement).toBe(scroller);
+    });
+
+    it('is what the dock\'s own way back does too: the panel down at once, and focus on the pick card', async () => {
+      await renderBesideDock({ ...PICKS, planHandoff: NEAR_DOOR });
+      const card = beside();
+      offer.pickRef.current(1, { opener: card });
+
+      // `/` focuses Ask's field straight after this call, so the clear cannot wait for the next render.
+      act(() => {
+        offer.backRef.current();
+        expect(screen.queryByTestId('probe-callout')).toBeNull();
+      });
+
+      expect(document.activeElement).toBe(card);
     });
 
     it('forgets the pick card once it has returned there: the same place reopened from its marker does not', async () => {

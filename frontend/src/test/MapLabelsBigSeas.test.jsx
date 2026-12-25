@@ -25,7 +25,7 @@ import { SATURDAY } from './bigSeasFixtures.js';
 /**
  * The big-seas chips in the Heat label layer (big-seas plan F2): render, accessible name, tooltip,
  * selection, the Ask fade, suppression of the ordinary chip, the collision tier and the focus
- * target `MapView.closeCallout` looks for. Split from `MapLabels.test.jsx` as `MapLabelsAsk.test.jsx`
+ * target `closeCallout` (`hooks/useMapSelection.js`) looks for. Split from `MapLabels.test.jsx` as `MapLabelsAsk.test.jsx`
  * is, with the same jsdom scaffolding: jsdom lays nothing out, so the boxes are stubbed.
  *
  * <p>The chip list itself (the join, the zoom and solar gates, the ring) is `mapLabels.test.js`'s job;
@@ -514,7 +514,7 @@ describe('MapLabels — big-seas chips', () => {
   });
 
   describe('closeCallout\'s focus return', () => {
-    // MapView's `closeCallout` focuses the first node matching this selector. Pinned against the
+    // `closeCallout` (`hooks/useMapSelection.js`) focuses the first node matching this selector. Pinned against the
     // source below, so a change to either side fails here rather than dropping focus to <body>.
     const SELECTOR = '[data-testid="map-label-chip"][data-selected="true"]';
 
@@ -527,7 +527,7 @@ describe('MapLabels — big-seas chips', () => {
       expect(document.activeElement).toBe(found);
     });
 
-    it('is the selector MapView.closeCallout queries', () => {
+    it('is the selector MapView looks for on closeCallout\'s behalf', () => {
       const source = readFileSync(resolve(process.cwd(), 'src/components/MapView.jsx'), 'utf8');
       expect(source).toContain(`'${SELECTOR}`);
     });
