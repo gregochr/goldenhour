@@ -269,7 +269,8 @@ describe('an edit save that times out', () => {
     await act(async () => { save.reject(Object.assign(new Error('timeout of 90000ms exceeded'), { code: 'ECONNABORTED' })); });
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Saving took too long, so your changes may have been saved. Close this form and check the location.',
+      'Saving took too long, so your changes may have been saved. '
+        + 'Reload the page, then check the location before saving again.',
     );
     expect(byId('location-edit-name')).not.toHaveAttribute('readonly');
   });

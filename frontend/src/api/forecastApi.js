@@ -3,9 +3,10 @@ import apiClient from './axiosClient.js';
 const BASE_URL = '/api';
 
 /**
- * How long an add, or an edit's save, may be out. The server does its checks in one request: a road-route check (up to a 5 s wait for a
- * permit plus a round trip), the save, and for a coastal place a tide-data fetch (30 s read limit). Past this the
- * request has been lost on the way, and without a ceiling (axios has none) the form would stay on "Adding…" for ever.
+ * How long an add, or an edit's save, may be out. The server does its checks in one request: a road-route check (up
+ * to a 5 s wait for a permit plus a round trip), the save, and for a coastal place a tide-data fetch (30 s read
+ * limit). Past this the request has been lost on the way, and without a ceiling (axios has none) the form would stay
+ * on "Adding…" for ever.
  */
 export const ADD_LOCATION_TIMEOUT_MS = 90_000;
 

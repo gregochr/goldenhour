@@ -515,7 +515,7 @@ export function withSavedBaselines(prev, sent = prev) {
 
 /** Shown when an edit save timed out: no answer is not a refusal, and the server may still save it. */
 export const EDIT_TIMED_OUT_MESSAGE = 'Saving took too long, so your changes may have been saved. '
-  + 'Close this form and check the location.';
+  + 'Reload the page, then check the location before saving again.';
 
 /**
  * The sentence and the kind of a refused add or edit save. A 422 {@code NO_ROAD_ROUTE} means no road reaches the
