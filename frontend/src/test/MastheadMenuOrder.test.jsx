@@ -7,14 +7,17 @@ import MastheadMenu from '../components/MastheadMenu.jsx';
  * The order a ☰ row does its work in, which a dialog depends on to record ☰ as its opener, and the
  * edges of closing that the menu's own suite does not reach.
  */
+/** Each handler and the name of the row that runs it. */
 const HANDLERS = {
-  onSettings: 'window-first-settings',
-  onChangePostcode: 'masthead-menu-postcode',
-  onGoHome: 'masthead-menu-home',
-  onGuide: 'masthead-menu-guide',
-  onOperations: 'masthead-menu-operations',
-  onSignOut: 'window-first-signout',
+  onSettings: 'Settings',
+  onChangePostcode: 'Change home postcode',
+  onGoHome: 'Plan from home again',
+  onGuide: 'Guide',
+  onOperations: 'Operations',
+  onSignOut: 'Sign out',
 };
+
+const button = (name) => screen.getByRole('button', { name });
 
 function draw({ open = true, log = [], statusLine = null, onWarmSettings } = {}) {
   const buttonRef = { current: null };
@@ -38,9 +41,9 @@ function draw({ open = true, log = [], statusLine = null, onWarmSettings } = {})
 
 /** Records every focus() of the ☰ button, with its options, without stopping it moving focus. */
 function watchButtonFocus(log) {
-  const button = screen.getByTestId('masthead-menu-button');
-  const real = button.focus.bind(button);
-  return vi.spyOn(button, 'focus').mockImplementation((options) => {
+  const menu = button('Menu');
+  const real = menu.focus.bind(menu);
+  return vi.spyOn(menu, 'focus').mockImplementation((options) => {
     log.push(`focus:${options?.preventScroll}`);
     real(options);
   });
@@ -49,26 +52,26 @@ function watchButtonFocus(log) {
 afterEach(() => vi.restoreAllMocks());
 
 describe('MastheadMenu — the order a row works in', () => {
-  it.each(Object.entries(HANDLERS))('%s: focus ☰ without scrolling, close, then act', (name, testId) => {
+  it.each(Object.entries(HANDLERS))('%s: focus ☰ without scrolling, close, then act', (name, label) => {
     const log = [];
     draw({ log });
     screen.getByTestId('elsewhere').focus();
     log.length = 0;
     watchButtonFocus(log);
 
-    fireEvent.click(screen.getByTestId(testId));
+    fireEvent.click(button(label));
 
     expect(log).toEqual(['focus:true', 'open:false', name]);
   });
 
   it('lets the status line act before the menu focuses ☰ and closes', () => {
     const log = [];
-    const line = <button type="button" data-testid="health-status-line" onClick={() => log.push('line')}>UP</button>;
+    const line = <button type="button" onClick={() => log.push('line')}>UP</button>;
     draw({ log, statusLine: line });
     log.length = 0;
     watchButtonFocus(log);
 
-    fireEvent.click(screen.getByTestId('health-status-line'));
+    fireEvent.click(button('UP'));
 
     expect(log).toEqual(['line', 'focus:true', 'open:false']);
   });
@@ -76,7 +79,7 @@ describe('MastheadMenu — the order a row works in', () => {
   it('warms the settings chunk on focus too', () => {
     const onWarmSettings = vi.fn();
     draw({ onWarmSettings });
-    fireEvent.focus(screen.getByTestId('window-first-settings'));
+    fireEvent.focus(button('Settings'));
     expect(onWarmSettings).toHaveBeenCalledTimes(1);
   });
 
@@ -95,7 +98,7 @@ describe('MastheadMenu — the order a row works in', () => {
     watchButtonFocus(log);
     log.length = 0;
 
-    fireEvent.blur(screen.getByTestId('window-first-signout'), { relatedTarget: elsewhere });
+    fireEvent.blur(button('Sign out'), { relatedTarget: elsewhere });
 
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(log).toEqual(['open:false']);
@@ -103,22 +106,21 @@ describe('MastheadMenu — the order a row works in', () => {
 
   it('says nothing about a blur or an Escape while closed', () => {
     const { onOpenChange } = draw({ open: false });
-    const button = screen.getByTestId('masthead-menu-button');
-    fireEvent.blur(button, { relatedTarget: screen.getByTestId('elsewhere') });
-    const notPrevented = fireEvent.keyDown(button, { key: 'Escape' });
+    fireEvent.blur(button('Menu'), { relatedTarget: screen.getByTestId('elsewhere') });
+    const notPrevented = fireEvent.keyDown(button('Menu'), { key: 'Escape' });
     expect(notPrevented).toBe(true);
     expect(onOpenChange).not.toHaveBeenCalled();
   });
 
   it('ignores any other key while open', () => {
     const { onOpenChange } = draw();
-    fireEvent.keyDown(screen.getByTestId('window-first-settings'), { key: 'Enter' });
+    fireEvent.keyDown(button('Settings'), { key: 'Enter' });
     expect(onOpenChange).not.toHaveBeenCalled();
   });
 
   it('a press on ☰ asks for the other state and nothing else', () => {
     const { onOpenChange } = draw();
-    fireEvent.click(screen.getByTestId('masthead-menu-button'));
+    fireEvent.click(button('Menu'));
     expect(onOpenChange.mock.calls).toEqual([[false]]);
   });
 });

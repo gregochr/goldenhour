@@ -33,10 +33,10 @@ function draw(extra = {}) {
   return { ...utils, props, log };
 }
 
-const input = () => screen.getByTestId('plan-search-input');
+const input = () => screen.getByRole('combobox');
 const type = (value) => fireEvent.change(input(), { target: { value } });
 const press = (key) => fireEvent.keyDown(input(), { key });
-const rows = () => screen.queryAllByTestId('plan-search-row');
+const rows = () => screen.queryAllByRole('option');
 const activeIndex = () => rows().findIndex((row) => row.dataset.active === 'true');
 
 describe('PlanSearch — the cursor across groups', () => {
@@ -98,6 +98,22 @@ describe('PlanSearch — the cursor across groups', () => {
     const { log } = draw();
     press('Enter');
     expect(log).toEqual([['window', WINDOWS[0].key], ['close', undefined]]);
+  });
+
+  it('⚠️ says why a row cannot be chosen, on the row itself', () => {
+    draw({ windows: [{ ...WINDOWS[0], away: true }] });
+    expect(screen.getByTestId('plan-search-sub').textContent).toBe('Not forecast — away this day');
+  });
+
+  it('⚠️ keeps one live region, so a count that drops to none and back is announced', () => {
+    draw();
+    const live = screen.getByRole('status');
+    type('zzzz');
+    expect(screen.getByRole('status')).toBe(live);
+    expect(live).toHaveTextContent('No results for zzzz');
+    type('');
+    expect(screen.getByRole('status')).toBe(live);
+    expect(live).toHaveTextContent('3 results');
   });
 
   it('keeps the field, and its focus, through a result set that empties and refills', () => {
