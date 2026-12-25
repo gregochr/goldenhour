@@ -9,6 +9,7 @@ import com.gregochr.goldenhour.entity.TideExtremeType;
 import com.gregochr.goldenhour.entity.TideFetchEntity;
 import com.gregochr.goldenhour.model.CallOutcome;
 import com.gregochr.goldenhour.model.HttpExchange;
+import com.gregochr.goldenhour.model.TideBackfillResult;
 import com.gregochr.goldenhour.model.TideDiff;
 import com.gregochr.goldenhour.model.TideFetchResult;
 import com.gregochr.goldenhour.model.TideSourceChange;
@@ -120,6 +121,12 @@ public class WorldTidesIngestionService {
     /** Number of days per backfill chunk. WorldTides charges per request, so 7 days is efficient. */
     private static final int BACKFILL_CHUNK_DAYS = 7;
 
+    /** How many backfill requests in a row may fail before the location's backfill stops. */
+    private static final int BACKFILL_MAX_CONSECUTIVE_FAILURES = 3;
+
+    /** What became of one backfill chunk. */
+    private enum ChunkOutcome { STORED, SKIPPED, FAILED, PLACE_REFUSED, ACCOUNT_REFUSED }
+
     /** Decimal precision for stored tide heights. Mirrors {@code TideService.HEIGHT_SCALE}. */
     private static final int HEIGHT_SCALE = 3;
 
@@ -211,8 +218,9 @@ public class WorldTidesIngestionService {
      * them into the {@code tide_extreme} table, replacing only the overlapping window
      * while preserving historical data.
      *
-     * <p>If the WorldTides API key is not configured, or if the API call fails or returns
-     * a non-200 status, no rows are deleted or written — the existing data is preserved.
+     * <p>If the WorldTides API key is not configured, or if the API call fails, returns
+     * a non-200 status or returns no extremes, no rows are deleted or written — the existing data
+     * is preserved.
      *
      * @param location the coastal location to fetch tide data for
      * @return the source change the fetch detected, or {@code null} when none (see
@@ -229,8 +237,9 @@ public class WorldTidesIngestionService {
      * them into the {@code tide_extreme} table, replacing only the overlapping window
      * while preserving historical data. Optionally tracks the API call in a job run.
      *
-     * <p>If the WorldTides API key is not configured, or if the API call fails or returns
-     * a non-200 status, no rows are deleted or written — the existing data is preserved.
+     * <p>If the WorldTides API key is not configured, or if the API call fails, returns
+     * a non-200 status or returns no extremes, no rows are deleted or written — the existing data
+     * is preserved.
      *
      * @param location the coastal location to fetch tide data for
      * @param jobRun   the parent job run for metrics tracking, or {@code null}
@@ -356,14 +365,12 @@ public class WorldTidesIngestionService {
         // After the merge has returned, so a merge that throws leaves no success row behind.
         recordFetch(location, window, point, response, true, entities.size(), diff);
 
-        if (jobRun != null) {
-            // Priced from the credits WorldTides itself reports, not a flat per-call figure:
-            // this endpoint bills one credit per seven days of data, so the cost moves with
-            // FETCH_LENGTH_SECONDS and a fixed price cannot follow it.
-            jobRunService.logMeteredApiCall(jobRun.getId(), ServiceName.WORLD_TIDES,
-                    HttpExchange.get(tideUrl, durationMs, 200), CallOutcome.ok(),
-                    response.getCallCount());
-        }
+        // Priced from the credits WorldTides itself reports, not a flat per-call figure: this
+        // endpoint bills one credit per seven days of data, so the cost moves with
+        // FETCH_LENGTH_SECONDS and a fixed price cannot follow it.
+        recordMetrics(jobRun, location, runId -> jobRunService.logMeteredApiCall(runId,
+                ServiceName.WORLD_TIDES, HttpExchange.get(tideUrl, durationMs, 200), CallOutcome.ok(),
+                response.getCallCount()));
 
         LOG.info("Stored {} tide extremes for {} ({} to {}, {} credit(s)) — atlas={} station={} "
                         + "answered for ({}, {})",
@@ -380,42 +387,59 @@ public class WorldTidesIngestionService {
     /**
      * Handles a forward response that arrived but carried no usable data (no body, non-200 status
      * or no extremes): logs the metered call with the status, warns, records a failure row and
-     * returns {@link TideFetchResult#failed()}. Nothing is deleted or written, so existing data is
-     * preserved.
+     * returns a failed result. Nothing is deleted or written, so existing data is preserved.
      */
     private TideFetchResult forwardUnusable(LocationEntity location, FetchWindow window,
             LocationEntity.TidePoint point, WorldTidesResponse response, JobRunEntity jobRun,
             String tideUrl, long durationMs) {
         String errorMsg = "WorldTides returned status=" + statusOf(response);
-        if (jobRun != null) {
-            jobRunService.logMeteredApiCall(jobRun.getId(), ServiceName.WORLD_TIDES,
-                    HttpExchange.get(tideUrl, durationMs, statusOf(response)),
-                    CallOutcome.failed(errorMsg),
-                    response != null ? response.getCallCount() : null);
-        }
+        recordMetrics(jobRun, location, runId -> jobRunService.logMeteredApiCall(runId,
+                ServiceName.WORLD_TIDES, HttpExchange.get(tideUrl, durationMs, statusOf(response)),
+                CallOutcome.failed(errorMsg), response != null ? response.getCallCount() : null));
         LOG.warn("WorldTides returned no usable data for {} (status={})",
                 location.getName(), statusOf(response));
         recordFetch(location, window, point, response, false, 0, null);
-        return TideFetchResult.failed();
+        return failedResult(statusOf(response));
     }
 
     /**
      * Handles an exception thrown by the forward call or its merge: logs the failed call with a
-     * key-redacted message, warns, records a failure row and returns {@link TideFetchResult#failed()}.
+     * key-redacted message, warns, records a failure row and returns a failed result.
      */
     private TideFetchResult forwardFailed(LocationEntity location, FetchWindow window,
             LocationEntity.TidePoint point, JobRunEntity jobRun, long durationMs, Exception e) {
         String errorMsg = SecretRedactor.redactKeys(
                 e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
-        if (jobRun != null) {
-            Integer statusCode = getStatusCode(e);
-            jobRunService.logApiCall(jobRun.getId(), ServiceName.WORLD_TIDES,
-                    HttpExchange.get("https://" + WORLDTIDES_HOST + "/api/v3", durationMs, statusCode),
-                    CallOutcome.failed(errorMsg));
-        }
+        recordMetrics(jobRun, location, runId -> jobRunService.logApiCall(runId, ServiceName.WORLD_TIDES,
+                HttpExchange.get("https://" + WORLDTIDES_HOST + "/api/v3", durationMs, getStatusCode(e)),
+                CallOutcome.failed(errorMsg)));
         LOG.warn("Failed to fetch tide extremes for {}: {}", location.getName(), errorMsg);
         recordFetch(location, window, point, null, false, 0, null);
-        return TideFetchResult.failed();
+        return failedResult(getStatusCode(e));
+    }
+
+    /** The result of a fetch that stored nothing, telling an account refusal from any other failure. */
+    private static TideFetchResult failedResult(Integer status) {
+        return WorldTidesRefusals.refusesAccount(status)
+                ? TideFetchResult.accountRefused() : TideFetchResult.failed();
+    }
+
+    /**
+     * Records one call in the job run's metrics, if there is a job run. Never throws: the metrics
+     * describe the fetch and can neither fail it nor lose what it stored.
+     * {@link JobRunService#logMeteredApiCall} writes in a transaction of its own, so a database error
+     * there cannot mark the fetch's transaction for rollback either.
+     */
+    private void recordMetrics(JobRunEntity jobRun, LocationEntity location, Consumer<Long> write) {
+        if (jobRun == null) {
+            return;
+        }
+        try {
+            write.accept(jobRun.getId());
+        } catch (RuntimeException e) {
+            LOG.warn("Could not record the WorldTides call metrics for {} — the fetch itself is unaffected",
+                    location.getName(), e);
+        }
     }
 
     /**
@@ -426,9 +450,7 @@ public class WorldTidesIngestionService {
     private List<TideExtremeEntity> toExtremeEntities(Long locationId, WorldTidesResponse response) {
         LocalDateTime fetchedAt = LocalDateTime.now(clock);
         return response.getExtremes().stream()
-                .filter(e -> e.getType() != null
-                        && ("High".equalsIgnoreCase(e.getType())
-                                || "Low".equalsIgnoreCase(e.getType())))
+                .filter(WorldTidesIngestionService::isHighOrLow)
                 .map(e -> TideExtremeEntity.builder()
                         .locationId(locationId)
                         .eventTime(Instant.ofEpochSecond(e.getDt())
@@ -443,9 +465,20 @@ public class WorldTidesIngestionService {
                 .toList();
     }
 
-    /** Whether a response carries nothing to store: no body, a non-200 status or no extremes list. */
+    /**
+     * Whether a response carries nothing to store: no body, a non-200 status, or no high or low water.
+     * An empty answer is a failure, not news that there are no tides: storing it would delete the
+     * window and leave the place without tides. No span ever requested is shorter than
+     * {@value #BACKFILL_CHUNK_DAYS} days, which always holds several.
+     */
     private static boolean unusable(WorldTidesResponse response) {
-        return response == null || response.getStatus() != 200 || response.getExtremes() == null;
+        return response == null || response.getStatus() != 200 || response.getExtremes() == null
+                || response.getExtremes().stream().noneMatch(WorldTidesIngestionService::isHighOrLow);
+    }
+
+    /** Whether an entry is a high or a low water; anything else is not stored. */
+    private static boolean isHighOrLow(WorldTidesResponse.Extreme extreme) {
+        return "High".equalsIgnoreCase(extreme.getType()) || "Low".equalsIgnoreCase(extreme.getType());
     }
 
     /** The response's status, or {@code null} when there was no response; logs print it as "null". */
@@ -536,9 +569,7 @@ public class WorldTidesIngestionService {
      *
      * <p>What this fixes is the <em>misreport</em>, not durability. This method runs inside the
      * caller's transaction, so a read-back failure that also poisons that transaction still rolls
-     * the merge and its success row back together — restoring the log row in that case needs a
-     * {@code REQUIRES_NEW} boundary on the metrics write, which is a credit-handling change and a
-     * separate piece of work.
+     * the merge and its success row back together.
      *
      * <p>The scan itself — same-type adjacency detection over a chronologically ordered list —
      * is a pure function that lives on {@link TideService} as {@code sameKindAdjacencies}, not
@@ -579,39 +610,91 @@ public class WorldTidesIngestionService {
      * @return the number of 7-day chunks actually fetched (skipped chunks not counted)
      */
     public int backfillTideExtremes(LocationEntity location, JobRunEntity jobRun) {
+        return backfillTideExtremesWithOutcome(location, jobRun).chunks();
+    }
+
+    /**
+     * As {@link #backfillTideExtremes}, but says how the backfill ended. It stops early, asking for
+     * no further chunk, when WorldTides refuses the account or the place
+     * ({@link WorldTidesRefusals}), or when {@value #BACKFILL_MAX_CONSECUTIVE_FAILURES} requests in a
+     * row fail. What it did not fetch is left for the next backfill.
+     *
+     * @param location the coastal location to backfill
+     * @param jobRun   the parent job run for metrics tracking, or {@code null}
+     * @return the chunks fetched and how the backfill ended
+     */
+    public TideBackfillResult backfillTideExtremesWithOutcome(LocationEntity location, JobRunEntity jobRun) {
         String apiKey = worldTidesProperties.getApiKey();
         if (apiKey == null || apiKey.isBlank()) {
             LOG.warn("WorldTides API key not configured — skipping backfill for {}",
                     location.getName());
-            return 0;
+            return new TideBackfillResult(0, TideBackfillResult.End.COMPLETED);
         }
 
         LocationEntity.TidePoint point = location.getEffectiveTidePoint();
         LocalDate today = LocalDate.now(clock);
-        LocalDate startDate = today.minusMonths(12);
+        LocalDate startDate = firstChunkStart(location.getId(), today.minusMonths(12));
         int chunksFetched = 0;
+        int failuresInARow = 0;
+        TideBackfillResult.End end = TideBackfillResult.End.COMPLETED;
 
         for (LocalDate chunkStart = startDate; chunkStart.isBefore(today);
                 chunkStart = chunkStart.plusDays(BACKFILL_CHUNK_DAYS)) {
-            if (backfillChunk(location, point, chunkStart, apiKey, jobRun)) {
+            ChunkOutcome outcome = backfillChunk(location, point, chunkStart, apiKey, jobRun);
+            if (outcome == ChunkOutcome.STORED) {
                 chunksFetched++;
+                failuresInARow = 0;
+            } else if (outcome == ChunkOutcome.FAILED) {
+                failuresInARow++;
+            }
+            end = endAfter(outcome, failuresInARow);
+            if (end != TideBackfillResult.End.COMPLETED) {
+                LOG.warn("Backfill stopped for {} at {} — {}; the next backfill asks for the rest",
+                        location.getName(), chunkStart, end);
+                break;
             }
         }
 
         LOG.info("Backfill complete for {} — {} chunks fetched",
                 location.getName(), chunksFetched);
-        return chunksFetched;
+        return new TideBackfillResult(chunksFetched, end);
+    }
+
+    /** Whether the backfill goes on after a chunk, and if not, why. */
+    private static TideBackfillResult.End endAfter(ChunkOutcome outcome, int failuresInARow) {
+        if (outcome == ChunkOutcome.ACCOUNT_REFUSED) {
+            return TideBackfillResult.End.ACCOUNT_REFUSED;
+        }
+        if (outcome == ChunkOutcome.PLACE_REFUSED) {
+            return TideBackfillResult.End.PLACE_REFUSED;
+        }
+        return failuresInARow >= BACKFILL_MAX_CONSECUTIVE_FAILURES
+                ? TideBackfillResult.End.REPEATED_FAILURES : TideBackfillResult.End.COMPLETED;
     }
 
     /**
-     * Backfills one 7-day chunk starting at {@code chunkStart}. Returns {@code false} when the chunk
-     * was skipped because data already exists, or when the call failed or returned nothing usable
-     * (recorded as a failure row and logged); returns {@code true} once the chunk is stored. A
-     * backfill only inserts, so nothing is deleted and no integrity check runs. A chunk counts as
-     * fetched once its rows are saved, even if recording or logging it then throws (the old loop
-     * incremented at that point).
+     * The first chunk's start: {@code yearAgo}, moved back by up to six days onto the 7-day grid of
+     * the location's latest stored backfill chunk. Without this a backfill run on a later day cuts
+     * its chunks differently, one straddles the end of what an earlier run stored, is skipped as
+     * "data exists", and its remaining days are never fetched.
      */
-    private boolean backfillChunk(LocationEntity location, LocationEntity.TidePoint point,
+    private LocalDate firstChunkStart(Long locationId, LocalDate yearAgo) {
+        return tideFetchRepository
+                .findFirstByLocationIdAndSuccessTrueAndReasonInOrderByFetchedAtDescIdDesc(
+                        locationId, List.of(TideFetchEntity.BACKFILL))
+                .map(row -> yearAgo.minusDays(Math.floorMod(
+                        ChronoUnit.DAYS.between(row.getWindowFrom().toLocalDate(), yearAgo),
+                        BACKFILL_CHUNK_DAYS)))
+                .orElse(yearAgo);
+    }
+
+    /**
+     * Backfills one 7-day chunk starting at {@code chunkStart}. A call that failed or returned
+     * nothing usable is recorded as a failure row and logged. A backfill only inserts, so nothing is
+     * deleted and no integrity check runs. A chunk counts as stored once its rows are saved, even if
+     * recording or logging it then throws.
+     */
+    private ChunkOutcome backfillChunk(LocationEntity location, LocationEntity.TidePoint point,
             LocalDate chunkStart, String apiKey, JobRunEntity jobRun) {
         LocalDateTime windowFrom = chunkStart.atStartOfDay();
         LocalDateTime windowTo = chunkStart.plusDays(BACKFILL_CHUNK_DAYS).atStartOfDay();
@@ -619,7 +702,7 @@ public class WorldTidesIngestionService {
         if (tideExtremeRepository.existsByLocationIdAndEventTimeBetween(
                 location.getId(), windowFrom, windowTo)) {
             LOG.debug("Backfill skip {} {} — data exists", location.getName(), chunkStart);
-            return false;
+            return ChunkOutcome.SKIPPED;
         }
 
         FetchWindow window = new FetchWindow(windowFrom, windowTo, TideFetchEntity.BACKFILL, "backfill");
@@ -632,15 +715,13 @@ public class WorldTidesIngestionService {
             long durationMs = System.currentTimeMillis() - callStartMs;
 
             if (unusable(response)) {
-                if (jobRun != null) {
-                    jobRunService.logApiCall(jobRun.getId(), ServiceName.WORLD_TIDES,
-                            HttpExchange.get(tideUrl, durationMs, statusOf(response)),
-                            CallOutcome.failed("Non-200 status on backfill"));
-                }
+                recordMetrics(jobRun, location, runId -> jobRunService.logApiCall(runId,
+                        ServiceName.WORLD_TIDES, HttpExchange.get(tideUrl, durationMs, statusOf(response)),
+                        CallOutcome.failed("Non-200 status on backfill")));
                 LOG.warn("Backfill failed for {} at {} — status={}",
                         location.getName(), chunkStart, statusOf(response));
                 recordFetch(location, window, point, response, false, 0, null);
-                return false;
+                return failedChunk(statusOf(response));
             }
 
             List<TideExtremeEntity> entities = toExtremeEntities(location.getId(), response);
@@ -649,21 +730,26 @@ public class WorldTidesIngestionService {
             stored = true;
             recordFetch(location, window, point, response, true, entities.size(), null);
 
-            if (jobRun != null) {
-                jobRunService.logApiCall(jobRun.getId(), ServiceName.WORLD_TIDES,
-                        HttpExchange.get(tideUrl, durationMs, 200),
-                        CallOutcome.ok());
-            }
+            recordMetrics(jobRun, location, runId -> jobRunService.logApiCall(runId,
+                    ServiceName.WORLD_TIDES, HttpExchange.get(tideUrl, durationMs, 200), CallOutcome.ok()));
 
             LOG.info("Backfill {} {} — {} extremes stored",
                     location.getName(), chunkStart, entities.size());
-            return true;
+            return ChunkOutcome.STORED;
 
         } catch (Exception e) {
             long durationMs = System.currentTimeMillis() - callStartMs;
             backfillFailed(location, window, point, jobRun, tideUrl, durationMs, e);
-            return stored;
+            return stored ? ChunkOutcome.STORED : failedChunk(getStatusCode(e));
         }
+    }
+
+    /** What a chunk that stored nothing amounts to, by the status WorldTides gave, if any. */
+    private static ChunkOutcome failedChunk(Integer status) {
+        if (WorldTidesRefusals.refusesAccount(status)) {
+            return ChunkOutcome.ACCOUNT_REFUSED;
+        }
+        return WorldTidesRefusals.refusesPlace(status) ? ChunkOutcome.PLACE_REFUSED : ChunkOutcome.FAILED;
     }
 
     /** The backfill request URL as logged to {@code job_run} metrics, with the API key masked. */
@@ -697,12 +783,9 @@ public class WorldTidesIngestionService {
      */
     private void backfillFailed(LocationEntity location, FetchWindow window, LocationEntity.TidePoint point,
             JobRunEntity jobRun, String tideUrl, long durationMs, Exception e) {
-        if (jobRun != null) {
-            Integer statusCode = getStatusCode(e);
-            jobRunService.logApiCall(jobRun.getId(), ServiceName.WORLD_TIDES,
-                    HttpExchange.get(tideUrl, durationMs, statusCode),
-                    CallOutcome.failed(SecretRedactor.redactKeys(e.getMessage())));
-        }
+        recordMetrics(jobRun, location, runId -> jobRunService.logApiCall(runId, ServiceName.WORLD_TIDES,
+                HttpExchange.get(tideUrl, durationMs, getStatusCode(e)),
+                CallOutcome.failed(SecretRedactor.redactKeys(e.getMessage()))));
         LOG.warn("Backfill failed for {} at {}: {}",
                 location.getName(), window.from().toLocalDate(), SecretRedactor.redactKeys(e.getMessage()));
         recordFetch(location, window, point, null, false, 0, null);

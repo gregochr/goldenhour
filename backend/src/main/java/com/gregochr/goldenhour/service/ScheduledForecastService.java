@@ -5,6 +5,7 @@ import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.entity.SchedulerFireStatus;
+import com.gregochr.goldenhour.model.TideBackfillResult;
 import com.gregochr.goldenhour.model.TideFetchResult;
 import com.gregochr.goldenhour.model.TideSourceChange;
 import com.gregochr.goldenhour.service.notification.AdminAlertService;
@@ -169,9 +170,11 @@ public class ScheduledForecastService {
         int unchanged = 0;
         int notConfigured = 0;
         int fetchFailed = 0;
+        int notFetched = 0;
         List<TideSourceChange> changes = new ArrayList<>();
 
-        for (LocationEntity location : coastal) {
+        for (int i = 0; i < coastal.size(); i++) {
+            LocationEntity location = coastal.get(i);
             try {
                 TideFetchResult result = tideService.fetchAndStoreTideExtremesWithOutcome(location, jobRun);
                 if (result.change() != null) {
@@ -182,39 +185,58 @@ public class ScheduledForecastService {
                     case UNCHANGED -> unchanged++;
                     case FAILED -> fetchFailed++;
                     case NOT_CONFIGURED -> notConfigured++;
+                    case ACCOUNT_REFUSED -> notFetched = coastal.size() - i;
                     default -> throw new IllegalStateException("Unhandled tide fetch status " + result.status());
                 }
-                succeeded++;
+                if (notFetched == 0) {
+                    succeeded++;
+                }
             } catch (Exception e) {
                 LOG.error("Tide refresh failed for {}: {}", location.getName(), e.getMessage(), e);
                 failed++;
             }
+            if (notFetched > 0) {
+                break;
+            }
         }
 
-        jobRunService.completeRun(jobRun, succeeded, failed);
+        if (notFetched > 0) {
+            LOG.error("Tide refresh stopped: WorldTides refused the account (key, credits or rate limit) — "
+                    + "{} of {} location(s) not fetched; stored tides are kept and the next run retries",
+                    notFetched, coastal.size());
+        }
+        jobRunService.completeRun(jobRun, succeeded, failed + notFetched);
         alertTideSourceChanges(changes);
         LOG.info("Weekly tide refresh complete — {} succeeded, {} failed",
-                succeeded, failed);
-        reportTideRefresh(refreshed, unchanged, fetchFailed + failed, notConfigured);
+                succeeded, failed + notFetched);
+        reportTideRefresh(refreshed, unchanged, fetchFailed + failed, notFetched, notConfigured);
         runGaugeCheck();
     }
 
     /**
      * Reports the refresh: a missing WorldTides key is SKIPPED once for the whole job; otherwise failed
-     * fetches (an API failure, no usable data, or a throw) make it PARTIAL, or FAILED when none succeeded.
+     * fetches (an API failure, no usable data, or a throw) or places left unfetched because WorldTides
+     * refused the account make it PARTIAL, or FAILED when none succeeded.
      */
-    private static void reportTideRefresh(int refreshed, int unchanged, int failed, int notConfigured) {
+    private static void reportTideRefresh(int refreshed, int unchanged, int failed, int notFetched,
+            int notConfigured) {
         if (notConfigured > 0) {
             SchedulerFireOutcome.report(SchedulerFireStatus.SKIPPED, "WorldTides key not configured");
             return;
         }
         String counts = refreshed + " refreshed · " + unchanged + " unchanged";
-        if (failed == 0) {
+        if (failed > 0) {
+            counts += " · " + failed + " failed";
+        }
+        if (notFetched > 0) {
+            counts += " · " + notFetched + " not fetched: WorldTides refused the account";
+        }
+        if (failed + notFetched == 0) {
             SchedulerFireOutcome.report(SchedulerFireStatus.SUCCEEDED, counts);
         } else {
             SchedulerFireOutcome.report(
                     refreshed + unchanged == 0 ? SchedulerFireStatus.FAILED : SchedulerFireStatus.PARTIAL,
-                    counts + " · " + failed + " failed");
+                    counts);
         }
     }
 
@@ -250,6 +272,10 @@ public class ScheduledForecastService {
      *
      * <p>Fetches in 7-day chunks, skipping any chunk where data already exists to avoid
      * duplicate WorldTides API charges. Runs asynchronously from the admin UI.
+     *
+     * <p>A location whose backfill stops early counts as failed. A refusal of the account stops the
+     * whole run, and every location not finished counts as failed. The next backfill asks for what is
+     * still missing.
      */
     public void backfillTideExtremes() {
         JobRunEntity jobRun = jobRunService.startRun(RunType.TIDE, true, null);
@@ -261,19 +287,36 @@ public class ScheduledForecastService {
         int succeeded = 0;
         int failed = 0;
 
-        for (LocationEntity location : seascapeCoastal) {
+        int notFetched = 0;
+
+        for (int i = 0; i < seascapeCoastal.size(); i++) {
+            LocationEntity location = seascapeCoastal.get(i);
             try {
-                int chunks = tideService.backfillTideExtremes(location, jobRun);
-                LOG.info("Backfilled {} chunks for {}", chunks, location.getName());
-                succeeded++;
+                TideBackfillResult result = tideService.backfillTideExtremesWithOutcome(location, jobRun);
+                LOG.info("Backfilled {} chunks for {}", result.chunks(), location.getName());
+                if (result.end() == TideBackfillResult.End.COMPLETED) {
+                    succeeded++;
+                } else if (result.end() == TideBackfillResult.End.ACCOUNT_REFUSED) {
+                    notFetched = seascapeCoastal.size() - i;
+                } else {
+                    failed++;
+                }
             } catch (Exception e) {
                 LOG.error("Tide backfill failed for {}: {}",
                         location.getName(), e.getMessage(), e);
                 failed++;
             }
+            if (notFetched > 0) {
+                break;
+            }
         }
 
-        jobRunService.completeRun(jobRun, succeeded, failed);
-        LOG.info("Tide backfill complete — {} succeeded, {} failed", succeeded, failed);
+        if (notFetched > 0) {
+            LOG.error("Tide backfill stopped: WorldTides refused the account (key, credits or rate limit) — "
+                    + "{} of {} location(s) not finished; the next backfill asks for what is missing",
+                    notFetched, seascapeCoastal.size());
+        }
+        jobRunService.completeRun(jobRun, succeeded, failed + notFetched);
+        LOG.info("Tide backfill complete — {} succeeded, {} failed", succeeded, failed + notFetched);
     }
 }

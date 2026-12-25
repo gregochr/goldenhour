@@ -7,6 +7,7 @@ import com.gregochr.goldenhour.entity.TideExtremeEntity;
 import com.gregochr.goldenhour.entity.TideExtremeType;
 import com.gregochr.goldenhour.entity.TideState;
 import com.gregochr.goldenhour.entity.TideType;
+import com.gregochr.goldenhour.model.TideBackfillResult;
 import com.gregochr.goldenhour.model.TideData;
 import com.gregochr.goldenhour.model.TideFetchResult;
 import com.gregochr.goldenhour.model.TideSourceChange;
@@ -335,6 +336,18 @@ public class TideService {
      */
     public int backfillTideExtremes(LocationEntity location, JobRunEntity jobRun) {
         return ingestionService.backfillTideExtremes(location, jobRun);
+    }
+
+    /**
+     * As {@link #backfillTideExtremes}, but says how the backfill ended.
+     * Delegates to {@link WorldTidesIngestionService#backfillTideExtremesWithOutcome}.
+     *
+     * @param location the coastal location to backfill
+     * @param jobRun   the parent job run for metrics tracking, or {@code null}
+     * @return the chunks fetched and how the backfill ended
+     */
+    public TideBackfillResult backfillTideExtremesWithOutcome(LocationEntity location, JobRunEntity jobRun) {
+        return ingestionService.backfillTideExtremesWithOutcome(location, jobRun);
     }
 
     /**

@@ -297,7 +297,10 @@ class WorldTidesIngestionServiceTest {
         when(tideExtremeRepository.findLatestEventTimeFrom(1L, startOfDay)).thenReturn(null);
         WorldTidesResponse response = new WorldTidesResponse();
         response.setStatus(200);
-        response.setExtremes(List.of());
+        WorldTidesResponse.Extreme high = new WorldTidesResponse.Extreme();
+        high.setDt(1_804_226_400L);
+        high.setType("High");
+        response.setExtremes(List.of(high));
         RestClient mockClient = mock(RestClient.class);
         RestClientMocks.stubGet(mockClient, WorldTidesResponse.class, response);
 

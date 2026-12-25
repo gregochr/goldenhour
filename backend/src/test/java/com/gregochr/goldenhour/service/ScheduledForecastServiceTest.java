@@ -3,6 +3,7 @@ package com.gregochr.goldenhour.service;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.entity.RunType;
+import com.gregochr.goldenhour.model.TideBackfillResult;
 import com.gregochr.goldenhour.model.TideFetchResult;
 import com.gregochr.goldenhour.model.TideSourceChange;
 import com.gregochr.goldenhour.service.notification.AdminAlertService;
@@ -390,19 +391,19 @@ class ScheduledForecastServiceTest {
     // -------------------------------------------------------------------------
 
     @Test
-    @DisplayName("backfillTideExtremes() calls tideService.backfillTideExtremes for SEASCAPE locations")
+    @DisplayName("backfillTideExtremes() asks tideService for SEASCAPE locations")
     void backfillTideExtremes_callsBackfill_forSeascapeLocations() {
         LocationEntity bamburgh = LocationEntity.builder().name("Bamburgh")
                 .locationType(Set.of(LocationType.SEASCAPE)).build();
         when(locationService.findAllEnabled()).thenReturn(List.of(bamburgh));
         when(locationService.isCoastal(bamburgh)).thenReturn(true);
-        when(tideService.backfillTideExtremes(org.mockito.ArgumentMatchers.eq(bamburgh),
-                org.mockito.ArgumentMatchers.isNull())).thenReturn(52);
+        when(tideService.backfillTideExtremesWithOutcome(org.mockito.ArgumentMatchers.eq(bamburgh),
+                org.mockito.ArgumentMatchers.isNull())).thenReturn(completed(52));
 
         scheduledForecastService.backfillTideExtremes();
 
         ArgumentCaptor<LocationEntity> locCaptor = ArgumentCaptor.forClass(LocationEntity.class);
-        verify(tideService, times(1)).backfillTideExtremes(locCaptor.capture(),
+        verify(tideService, times(1)).backfillTideExtremesWithOutcome(locCaptor.capture(),
                 org.mockito.ArgumentMatchers.isNull());
         assertThat(locCaptor.getValue().getName()).isEqualTo("Bamburgh");
     }
@@ -416,7 +417,7 @@ class ScheduledForecastServiceTest {
 
         scheduledForecastService.backfillTideExtremes();
 
-        verify(tideService, never()).backfillTideExtremes(any(), any());
+        verify(tideService, never()).backfillTideExtremesWithOutcome(any(), any());
     }
 
     @Test
@@ -429,20 +430,24 @@ class ScheduledForecastServiceTest {
         when(locationService.findAllEnabled()).thenReturn(List.of(loc1, loc2));
         when(locationService.isCoastal(loc1)).thenReturn(true);
         when(locationService.isCoastal(loc2)).thenReturn(true);
-        when(tideService.backfillTideExtremes(org.mockito.ArgumentMatchers.eq(loc1),
+        when(tideService.backfillTideExtremesWithOutcome(org.mockito.ArgumentMatchers.eq(loc1),
                 org.mockito.ArgumentMatchers.isNull()))
                 .thenThrow(new RuntimeException("API error"));
-        when(tideService.backfillTideExtremes(org.mockito.ArgumentMatchers.eq(loc2),
+        when(tideService.backfillTideExtremesWithOutcome(org.mockito.ArgumentMatchers.eq(loc2),
                 org.mockito.ArgumentMatchers.isNull()))
-                .thenReturn(52);
+                .thenReturn(completed(52));
 
         scheduledForecastService.backfillTideExtremes();
 
         ArgumentCaptor<LocationEntity> locCaptor = ArgumentCaptor.forClass(LocationEntity.class);
-        verify(tideService, times(2)).backfillTideExtremes(locCaptor.capture(),
+        verify(tideService, times(2)).backfillTideExtremesWithOutcome(locCaptor.capture(),
                 org.mockito.ArgumentMatchers.isNull());
         assertThat(locCaptor.getAllValues()).extracting(LocationEntity::getName)
                 .containsExactly("Loc1", "Loc2");
+    }
+
+    private static TideBackfillResult completed(int chunks) {
+        return new TideBackfillResult(chunks, TideBackfillResult.End.COMPLETED);
     }
 
     private SchedulerFireOutcome.Report refreshReport() {

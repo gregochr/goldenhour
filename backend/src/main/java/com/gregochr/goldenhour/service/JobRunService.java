@@ -23,6 +23,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -288,6 +290,10 @@ public class JobRunService {
      * was out by roughly 6x before the fetch horizon changed. The error message is stored as given,
      * untruncated.
      *
+     * <p>Written in a transaction of its own: its only caller, the tide fetch, holds a transaction
+     * with the newly bought tides in it, and a failed metrics insert must not mark that one for
+     * rollback.
+     *
      * @param jobRunId the job run ID
      * @param service  the service name
      * @param exchange the request and what came back (its bodies are not stored)
@@ -295,6 +301,7 @@ public class JobRunService {
      * @param credits  credits the provider reported, or null to fall back to the flat estimate
      * @return the newly created API call log entity
      */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public ApiCallLogEntity logMeteredApiCall(Long jobRunId, ServiceName service,
             HttpExchange exchange, CallOutcome outcome, Integer credits) {
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
