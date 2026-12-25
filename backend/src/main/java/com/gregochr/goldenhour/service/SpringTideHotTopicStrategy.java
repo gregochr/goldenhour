@@ -2,7 +2,6 @@ package com.gregochr.goldenhour.service;
 
 import com.gregochr.goldenhour.entity.LunarTideType;
 import com.gregochr.goldenhour.entity.LocationEntity;
-import com.gregochr.goldenhour.entity.RegionEntity;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.model.BriefingDay;
 import com.gregochr.goldenhour.model.BriefingSlot;
@@ -18,7 +17,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -59,7 +58,7 @@ public class SpringTideHotTopicStrategy implements HotTopicStrategy {
     /**
      * What a spring tide day says when a water <em>did</em> land in the light, but that light
      * has already passed. Kept distinct from {@link #SPRING_UNALIGNED} for the reason given on
-     * {@link KingTideHotTopicStrategy#alignmentInfo}: the chart below still draws the alignment, so
+     * {@link TideTopicSupport#alignmentInfo}: the chart below still draws the alignment, so
      * denying it outright would have the two lines arguing.
      */
     static final String SPRING_ALIGNMENT_PASSED =
@@ -143,7 +142,7 @@ public class SpringTideHotTopicStrategy implements HotTopicStrategy {
         // KING_TIDE — true within a day of syzygy and false for the rest of a five-day run — so a
         // king run's lagging peak arrived here and was published as a spring tide.
         List<BriefingDay> springCandidates = sorted.stream()
-                .filter(d -> KingTideHotTopicStrategy.findTidalSlot(d) != null)
+                .filter(d -> TideTopicSupport.findTidalSlot(d) != null)
                 .filter(d -> !lunarPhaseService.nearestSyzygyIsPerigean(d.date()))
                 .toList();
         if (springCandidates.isEmpty()) {
@@ -153,64 +152,63 @@ public class SpringTideHotTopicStrategy implements HotTopicStrategy {
         List<LocationEntity> coastalLocations = inputs.coastalLocations();
         LocationEntity representative =
                 coastalLocations.isEmpty() ? null : coastalLocations.get(0);
-        List<String> coastalRegions = extractRegionNames(coastalLocations);
+        List<String> coastalRegions = TideTopicSupport.extractRegionNames(coastalLocations);
 
-        // Built before the loop because the headline is derived from it — see
-        // KingTideHotTopicStrategy#alignmentInfo for why it is no longer a count. Built from EVERY
-        // spring-tide day, not the freshness-filtered survivors: a run describes the tide, which
-        // does not renumber itself because a sunset has passed.
+        // Built before the loop because the headline is derived from it — see TideTopicSupport#alignmentInfo
+        // for why it is no longer a count. Built from EVERY spring-tide day: see TideTopicSupport#runRows.
         List<LocalDate> candidateDates = springCandidates.stream().map(BriefingDay::date).toList();
-        Map<LocalDate, TideRunDay> built = tideRunBuilder.build(candidateDates, coastalLocations, false);
-        // The run's real extent, stated once from ALL candidates (before the freshness drop) and
-        // stamped on every day so the lanes can draw "began earlier" / "continues after".
-        TideRunExtent.Extent extent = tideRunExtent.extentOf(
-                candidateDates, false, fromDate, toDate, coastalLocations);
-        Map<LocalDate, TideRunDay> run = extent == null ? built : stamp(built, extent);
+        Map<LocalDate, TideRunDay> run = TideTopicSupport.runRows(tideRunBuilder, tideRunExtent,
+                candidateDates, coastalLocations, false, fromDate, toDate);
 
         List<HotTopic> topics = new ArrayList<>();
         for (BriefingDay day : springCandidates) {
-            LocalDate date = day.date();
-            // Drop spring-tide days whose sunrise and sunset have both already passed.
-            Set<TargetType> nonExpired =
-                    KingTideHotTopicStrategy.nonExpiredEvents(date, representative, freshness);
-            if (nonExpired.isEmpty()) {
-                continue;
-            }
-            KingTideHotTopicStrategy.Alignment alignmentInfo =
-                    KingTideHotTopicStrategy.alignmentInfo(run.get(date), nonExpired,
-                            SPRING_UNALIGNED, SPRING_ALIGNMENT_PASSED, coastalLocations.size());
-            // The same accessor the candidate filter used, so this cannot be null for a day that
-            // reached here. Reading it back through a NARROWER predicate would reintroduce the
-            // possibility of a null on a cache/live disagreement — the cached lunarTideType is
-            // written at briefing-build time while the perigee question is answered live, and this
-            // project has been bitten before by exactly that split.
-            BriefingSlot.TideInfo springTide = KingTideHotTopicStrategy.findTidalSlot(day);
-            ExpandedHotTopicDetail expandedDetail =
-                    KingTideHotTopicStrategy.buildExpandedDetail(
-                            coastalLocations, "Spring tide", springTide.lunarPhase(),
-                            KingTideHotTopicStrategy.rosterCounts(run.get(date), nonExpired));
-
-            HotTopic topic = new HotTopic(
-                    "SPRING_TIDE",
-                    "Spring tide",
-                    buildSpringTideDetail(alignmentInfo, coastalLocations.size()),
-                    date,
-                    2,
-                    null,
-                    coastalRegions,
-                    SPRING_TIDE_DESCRIPTION,
-                    expandedDetail)
-                    .withLiteDetail(buildSpringTideDetail(
-                            new KingTideHotTopicStrategy.Alignment(null, false),
-                            coastalLocations.size()));
-            CoastalTideFactsBuilder.CoastalScience science =
-                    coastalTideFactsBuilder.buildSpring(day, coastalLocations);
-            if (science != null) {
-                topic = topic.withScience(science.facts(), science.note());
-            }
-            topics.add(topic);
+            dayTopic(day, coastalLocations, representative, coastalRegions, run).ifPresent(topics::add);
         }
         return topics.stream().map(t -> t.withTideRun(run.get(t.date()))).toList();
+    }
+
+    /**
+     * One spring-tide day's card, without its run row; empty when the day's sunrise and sunset have both
+     * passed.
+     */
+    private Optional<HotTopic> dayTopic(BriefingDay day, List<LocationEntity> coastalLocations,
+            LocationEntity representative, List<String> coastalRegions, Map<LocalDate, TideRunDay> run) {
+        LocalDate date = day.date();
+        // Drop spring-tide days whose sunrise and sunset have both already passed.
+        Set<TargetType> nonExpired = TideTopicSupport.nonExpiredEvents(date, representative, freshness);
+        if (nonExpired.isEmpty()) {
+            return Optional.empty();
+        }
+        KingTideHotTopicStrategy.Alignment alignmentInfo = TideTopicSupport.alignmentInfo(run.get(date),
+                nonExpired, SPRING_UNALIGNED, SPRING_ALIGNMENT_PASSED, coastalLocations.size());
+        // The same accessor the candidate filter used, so this cannot be null for a day that
+        // reached here. Reading it back through a NARROWER predicate would reintroduce the
+        // possibility of a null on a cache/live disagreement — the cached lunarTideType is
+        // written at briefing-build time while the perigee question is answered live, and this
+        // project has been bitten before by exactly that split.
+        BriefingSlot.TideInfo springTide = TideTopicSupport.findTidalSlot(day);
+        ExpandedHotTopicDetail expandedDetail = TideTopicSupport.buildExpandedDetail(
+                coastalLocations, "Spring tide", springTide.lunarPhase(),
+                TideTopicSupport.rosterCounts(run.get(date), nonExpired));
+
+        HotTopic topic = new HotTopic(
+                "SPRING_TIDE",
+                "Spring tide",
+                TideTopicSupport.detailLine(alignmentInfo, coastalLocations.size()),
+                date,
+                2,
+                null,
+                coastalRegions,
+                SPRING_TIDE_DESCRIPTION,
+                expandedDetail)
+                .withLiteDetail(TideTopicSupport.detailLine(
+                        new KingTideHotTopicStrategy.Alignment(null, false), coastalLocations.size()));
+        CoastalTideFactsBuilder.CoastalScience science =
+                coastalTideFactsBuilder.buildSpring(day, coastalLocations);
+        if (science != null) {
+            topic = topic.withScience(science.facts(), science.note());
+        }
+        return Optional.of(topic);
     }
 
     /**
@@ -260,50 +258,6 @@ public class SpringTideHotTopicStrategy implements HotTopicStrategy {
         }
         return tide.lunarTideType() == LunarTideType.SPRING_TIDE
                 || tide.heightAboveSpringThreshold();
-    }
-
-    private List<String> extractRegionNames(List<LocationEntity> locations) {
-        return locations.stream()
-                .map(LocationEntity::getRegion)
-                .filter(Objects::nonNull)
-                .map(RegionEntity::getName)
-                .distinct()
-                .toList();
-    }
-
-    /**
-     * Builds the single-day detail line for a spring tide pill, mirroring the king-tide format:
-     * {@code [alignmentInfo] · N coastal locations}. The day is carried by the pill's timing lead.
-     *
-     * @param alignmentInfo the alignment segment, whose text may be null to omit it entirely
-     * @param coastalCount  total number of coastal locations
-     * @return human-readable detail line
-     */
-    static String buildSpringTideDetail(KingTideHotTopicStrategy.Alignment alignmentInfo,
-            int coastalCount) {
-        StringBuilder sb = new StringBuilder();
-        // Null text is silence, not a denial. The unaligned wording is supplied by the caller (see
-        // KingTideHotTopicStrategy#alignmentInfo), so null reaches here only when no tide curve
-        // could be derived at all — and "no sunrise or sunset alignment" would then be a claim
-        // about the tide built from the absence of data about it. An aligned segment already names
-        // the roster size, so appending it again would say "of 61 ... 61 coastal locations".
-        if (alignmentInfo.text() != null) {
-            if (alignmentInfo.carriesRosterSize()) {
-                return alignmentInfo.text();
-            }
-            sb.append(alignmentInfo.text()).append(" · ");
-        }
-        sb.append(coastalCount)
-                .append(coastalCount == 1 ? " coastal location" : " coastal locations");
-        return sb.toString();
-    }
-
-    private static Map<LocalDate, TideRunDay> stamp(Map<LocalDate, TideRunDay> built,
-            TideRunExtent.Extent extent) {
-        Map<LocalDate, TideRunDay> stamped = new java.util.LinkedHashMap<>();
-        built.forEach((date, day) -> stamped.put(date,
-                day == null ? null : day.withRunExtent(extent.start(), extent.end())));
-        return stamped;
     }
 
 }
