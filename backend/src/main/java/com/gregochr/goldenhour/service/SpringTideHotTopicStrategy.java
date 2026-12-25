@@ -68,7 +68,7 @@ import java.util.Set;
  * "spring" claims only that the water is big, which the height test measures directly.
  *
  * <p><b>The height arm is narrower here than on the feed, deliberately and upstream of this
- * strategy.</b> {@code BriefingSlotBuilder.calculateTideData} zeroes both height flags unless the
+ * strategy.</b> {@code BriefingSlotTideFacts.gatedHeightFlags} zeroes both height flags unless the
  * slot's tide state is HIGH <em>and</em> its nearest high water falls within ±90 minutes of the
  * solar event, whereas {@code TideSizeIndex} takes the day's maximum high water with no solar
  * gate at all. That is the right asymmetry: the feed answers "which dates carry big water" for

@@ -232,17 +232,21 @@ class TideHotTopicGoldenTest {
         BriefingDay both = new BriefingDay(D0, List.of(event(TargetType.SUNRISE,
                 List.of(briefingRegion(slot(tide(LunarTideType.SPRING_TIDE, true, "First")),
                         slot(tide(LunarTideType.KING_TIDE, true, "Second")))), List.of())));
-        cached(both);
-        perigean(false, D0);
-        coastal(roster);
-        built(false, List.of(D0), Map.of());
-        extent(false, List.of(D0), D0, D0, null);
-        ahead(D0, true, true);
-        noScience(false, both);
+        oneSpringDay(both);
 
         assertThat(king.detect(D0, D0)).isEmpty();
         assertThat(spring.detect(D0, D0))
                 .containsExactly(topic("SPRING_TIDE", D0, "4 coastal locations", "First", null, null));
+    }
+
+    @Test
+    @DisplayName("a slot marked king on a run that is not perigean is a spring day")
+    void kingMarkedSlotOnNonPerigeanRun_isSpring() {
+        BriefingDay marked = day(D0, tide(LunarTideType.KING_TIDE, false, "New Moon"));
+        oneSpringDay(marked);
+
+        assertThat(spring.detect(D0, D0))
+                .containsExactly(topic("SPRING_TIDE", D0, "4 coastal locations", "New Moon", null, null));
     }
 
     @Test
@@ -577,6 +581,17 @@ class TideHotTopicGoldenTest {
     }
 
     // ── Fixtures ─────────────────────────────────────────────────────────────
+
+    /** One cached day on a run that is not perigean, with no run row, no extent and no science. */
+    private void oneSpringDay(BriefingDay day) {
+        cached(day);
+        perigean(false, D0);
+        coastal(roster);
+        built(false, List.of(D0), Map.of());
+        extent(false, List.of(D0), D0, D0, null);
+        ahead(D0, true, true);
+        noScience(false, day);
+    }
 
     private void cached(BriefingDay... days) {
         when(briefingService.getCachedDays()).thenReturn(List.of(days));
