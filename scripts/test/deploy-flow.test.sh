@@ -127,7 +127,7 @@ assert_not_contains "no rollback" "$EV" "rollback"
 assert_not_contains "the password is never printed" "$OUT" "$SECRET"
 SCRIPTS_DIR="$(grep '^/tmp/goldenhour-release-scripts\.' "$CASE/mktemp.log")"
 assert_contains "the script made its scripts directory" "$SCRIPTS_DIR" "/tmp/goldenhour-release-scripts."
-assert_eq "the scripts directory was cleaned up" gone "$([ -e "$SCRIPTS_DIR" ] && echo left || echo gone)"
+assert_eq "the scripts directory was cleaned up" gone "$([[ -e "$SCRIPTS_DIR" ]] && echo left || echo gone)"
 
 echo "-- no smoke password configured: the smoke is still run, and sees none"
 new_case
