@@ -1908,15 +1908,6 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
     setOpenMapMenu, stepPlaceRef, placeOpenerRef, askMoveClockRef,
   });
 
-  /**
-   * The two doors out of the Ask section's "Plan this" view (F5, plan §2.8) — the phone's version of what
-   * the shell hands the dock and the sheet.
-   *
-   * <p>"Show on map ›" is {@code handleSelectAskPick}: it follows the pick's window, opens its place's card and
-   * collapses the peek, the very thing a tap on that pick's marker does.
-   *
-   * <p>Each door exists only when the host handed one over: a control that does nothing is not drawn.
-   */
   const panelPickNav = panelPickNavFor({
     placePanelAny, dockPickOn, askPicks, locations, selectedLocationName, askSelectedRank,
     onStep: (rank) => handleSelectAskPick(rank, { step: true }),
@@ -2579,6 +2570,10 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
               rowOn: askRowOn,
               seenError: askSeenError,
               onSeenError: setAskSeenError,
+              // The two doors out of the Ask section's "Plan this" view (F5, plan §2.8), the phone's version of what
+              // the shell hands the dock and the sheet. "Show on map ›" is `handleSelectAskPick`: it follows the
+              // pick's window, opens its place's card and collapses the peek, the very thing a tap on that pick's
+              // marker does. Each door exists only when the host handed one over.
               onShowPick: (card) => handleSelectAskPick(card.rank),
               canShowPick: (card) => locations.some((l) => l.name === askPlaceName(card.locationId ?? null, card.name)
                 && l.enabled !== false && Number.isFinite(l.lat) && Number.isFinite(l.lon)),
