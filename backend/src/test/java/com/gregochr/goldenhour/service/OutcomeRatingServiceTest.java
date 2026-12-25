@@ -14,6 +14,7 @@ import com.gregochr.goldenhour.repository.LocationRepository;
 import com.gregochr.goldenhour.repository.OutcomeRatingRepository;
 import com.gregochr.goldenhour.service.AsOfEventResolver.AsOfEvent;
 import com.gregochr.goldenhour.service.OutcomeRatingStore.RatedRun;
+import com.gregochr.goldenhour.service.OutcomeRatingStore.RatingWrite;
 import com.gregochr.goldenhour.service.OutcomeRatingStore.Write;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -35,7 +36,6 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -114,8 +114,8 @@ class OutcomeRatingServiceTest {
 
         OutcomeRatingDto dto = service.rate("pro", LOCATION_ID, DAY, TargetType.SUNRISE, 4);
 
-        verify(store).upsert(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, 4, null, Write.RATING, SUNRISE_INSTANT,
-                new RatedRun(7L, RUN_AT, 99L, 4), NOW);
+        verify(store).upsert(new RatingWrite(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, 4, null, Write.RATING,
+                SUNRISE_INSTANT, new RatedRun(7L, RUN_AT, 99L, 4), NOW));
         assertThat(dto).isEqualTo(new OutcomeRatingDto(LOCATION_ID, "Hartside", DAY, TargetType.SUNRISE,
                 4, NOW, RUN_AT, 7L, 4));
     }
@@ -127,8 +127,8 @@ class OutcomeRatingServiceTest {
 
         OutcomeRatingDto dto = service.rate("pro", LOCATION_ID, DAY, TargetType.SUNRISE, null);
 
-        verify(store).upsert(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, null, null, Write.RATING, SUNRISE_INSTANT,
-                RatedRun.NONE, NOW);
+        verify(store).upsert(new RatingWrite(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, null, null, Write.RATING,
+                SUNRISE_INSTANT, RatedRun.NONE, NOW));
         assertThat(dto.rating()).isNull();
         assertThat(dto.forecastRunAt()).isNull();
         assertThat(dto.pipelineRunId()).isNull();
@@ -151,8 +151,8 @@ class OutcomeRatingServiceTest {
 
         OutcomeRatingDto dto = service.rate("pro", LOCATION_ID, DAY, TargetType.SUNRISE, 2);
 
-        verify(store).upsert(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, 2, null, Write.RATING, SUNRISE_INSTANT,
-                new RatedRun(7L, RUN_AT, 99L, 4), NOW);
+        verify(store).upsert(new RatingWrite(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, 2, null, Write.RATING,
+                SUNRISE_INSTANT, new RatedRun(7L, RUN_AT, 99L, 4), NOW));
         verifyNoInteractions(resolver);
         assertThat(dto.forecastRating()).isEqualTo(4);
         assertThat(dto.pipelineRunId()).isEqualTo(7L);
@@ -170,8 +170,8 @@ class OutcomeRatingServiceTest {
 
         service.rate("pro", LOCATION_ID, DAY, TargetType.SUNRISE, 2);
 
-        verify(store).upsert(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, 2, null, Write.RATING, SUNRISE_INSTANT,
-                new RatedRun(7L, RUN_AT, 99L, 4), NOW);
+        verify(store).upsert(new RatingWrite(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, 2, null, Write.RATING,
+                SUNRISE_INSTANT, new RatedRun(7L, RUN_AT, 99L, 4), NOW));
     }
 
     @Test
@@ -182,8 +182,7 @@ class OutcomeRatingServiceTest {
         service.rate("pro", LOCATION_ID, DAY, TargetType.SUNRISE, 1);
         service.rate("pro", LOCATION_ID, DAY, TargetType.SUNRISE, 5);
 
-        verify(store, times(2)).upsert(anyLong(), anyLong(), any(), any(), any(), any(), any(), any(), any(),
-                any());
+        verify(store, times(2)).upsert(any(RatingWrite.class));
     }
 
     // ── refusals, in order ──────────────────────────────────────────────────────
@@ -252,8 +251,8 @@ class OutcomeRatingServiceTest {
         verifyNoInteractions(store);
 
         serviceAt(boundary.plusNanos(1)).rate("pro", LOCATION_ID, DAY, TargetType.SUNRISE, 3);
-        verify(store).upsert(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, 3, null, Write.RATING, SUNRISE_INSTANT,
-                new RatedRun(7L, RUN_AT, 99L, 4), boundary.plusNanos(1));
+        verify(store).upsert(new RatingWrite(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, 3, null, Write.RATING,
+                SUNRISE_INSTANT, new RatedRun(7L, RUN_AT, 99L, 4), boundary.plusNanos(1)));
     }
 
     @Test
@@ -289,14 +288,13 @@ class OutcomeRatingServiceTest {
         when(resolver.resolve(any(), any(), any(), any())).thenReturn(AsOfEvent.NONE);
 
         service.rate("pro", LOCATION_ID, oldest, TargetType.SUNRISE, 3);
-        verify(store).upsert(USER_ID, LOCATION_ID, oldest, TargetType.SUNRISE, 3, null, Write.RATING,
-                oldest.atTime(5, 41).toInstant(ZoneOffset.UTC), RatedRun.NONE, NOW);
+        verify(store).upsert(new RatingWrite(USER_ID, LOCATION_ID, oldest, TargetType.SUNRISE, 3, null, Write.RATING,
+                oldest.atTime(5, 41).toInstant(ZoneOffset.UTC), RatedRun.NONE, NOW));
 
         assertThatThrownBy(() -> service.rate("pro", LOCATION_ID, tooOld, TargetType.SUNRISE, 3))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("That sunrise is too old to rate");
-        verify(store, times(1)).upsert(anyLong(), anyLong(), any(), any(), any(), any(), any(), any(), any(),
-                any());
+        verify(store, times(1)).upsert(any(RatingWrite.class));
     }
 
     @Test
@@ -478,8 +476,8 @@ class OutcomeRatingServiceTest {
         OutcomeRatingDto dto = service.rate("pro", LOCATION_ID, DAY, TargetType.SUNRISE, 4,
                 new SeenChoice(SeenTag.MIST));
 
-        verify(store).upsert(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, 4, SeenTag.MIST,
-                Write.TAG, SUNRISE_INSTANT, KEPT_RUN, NOW);
+        verify(store).upsert(new RatingWrite(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, 4, SeenTag.MIST,
+                Write.TAG, SUNRISE_INSTANT, KEPT_RUN, NOW));
         assertThat(dto.seen()).isEqualTo(SeenTag.MIST);
         assertThat(dto.rating()).isEqualTo(4);
     }
@@ -492,8 +490,8 @@ class OutcomeRatingServiceTest {
 
         OutcomeRatingDto dto = service.rate("pro", LOCATION_ID, DAY, TargetType.SUNRISE, 5);
 
-        verify(store).upsert(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, 5, null,
-                Write.RATING, SUNRISE_INSTANT, KEPT_RUN, NOW);
+        verify(store).upsert(new RatingWrite(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, 5, null, Write.RATING,
+                SUNRISE_INSTANT, KEPT_RUN, NOW));
         assertThat(dto.seen()).isEqualTo(SeenTag.MIST);
         assertThat(dto.rating()).isEqualTo(5);
     }
@@ -508,8 +506,8 @@ class OutcomeRatingServiceTest {
         OutcomeRatingDto dto = service.rate("pro", LOCATION_ID, DAY, TargetType.SUNRISE, 3,
                 new SeenChoice(SeenTag.MIST));
 
-        verify(store).upsert(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, 3, SeenTag.MIST,
-                Write.TAG, SUNRISE_INSTANT, KEPT_RUN, NOW);
+        verify(store).upsert(new RatingWrite(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, 3, SeenTag.MIST,
+                Write.TAG, SUNRISE_INSTANT, KEPT_RUN, NOW));
         assertThat(dto.rating()).as("the stored star, untouched by the request's").isEqualTo(5);
         assertThat(dto.seen()).isEqualTo(SeenTag.MIST);
     }
@@ -522,8 +520,8 @@ class OutcomeRatingServiceTest {
         OutcomeRatingDto dto = service.rate("pro", LOCATION_ID, DAY, TargetType.SUNRISE, 3,
                 SeenChoice.CLEAR);
 
-        verify(store).upsert(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, 3, null,
-                Write.TAG, SUNRISE_INSTANT, KEPT_RUN, NOW);
+        verify(store).upsert(new RatingWrite(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, 3, null, Write.TAG,
+                SUNRISE_INSTANT, KEPT_RUN, NOW));
         assertThat(dto.seen()).isNull();
     }
 
@@ -535,8 +533,8 @@ class OutcomeRatingServiceTest {
         OutcomeRatingDto dto = service.rate("pro", LOCATION_ID, DAY, TargetType.SUNRISE, 3,
                 new SeenChoice(SeenTag.FLAT));
 
-        verify(store).upsert(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, 3, SeenTag.FLAT,
-                Write.TAG, SUNRISE_INSTANT, KEPT_RUN, NOW);
+        verify(store).upsert(new RatingWrite(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, 3, SeenTag.FLAT,
+                Write.TAG, SUNRISE_INSTANT, KEPT_RUN, NOW));
         assertThat(dto.seen()).isEqualTo(SeenTag.FLAT);
     }
 
@@ -578,12 +576,12 @@ class OutcomeRatingServiceTest {
         service.rate("pro", LOCATION_ID, DAY, TargetType.SUNRISE, null);
 
         assertThat(tagged.seen()).isEqualTo(SeenTag.NOT_SEEN);
-        verify(store).upsert(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, null, SeenTag.NOT_SEEN,
-                Write.BOTH, SUNRISE_INSTANT, RatedRun.NONE, NOW);
-        verify(store).upsert(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, null, null,
-                Write.BOTH, SUNRISE_INSTANT, RatedRun.NONE, NOW);
-        verify(store).upsert(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, null, null,
-                Write.RATING, SUNRISE_INSTANT, RatedRun.NONE, NOW);
+        verify(store).upsert(new RatingWrite(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, null, SeenTag.NOT_SEEN,
+                Write.BOTH, SUNRISE_INSTANT, RatedRun.NONE, NOW));
+        verify(store).upsert(new RatingWrite(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, null, null, Write.BOTH,
+                SUNRISE_INSTANT, RatedRun.NONE, NOW));
+        verify(store).upsert(new RatingWrite(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, null, null, Write.RATING,
+                SUNRISE_INSTANT, RatedRun.NONE, NOW));
     }
 
     @Test
@@ -592,8 +590,8 @@ class OutcomeRatingServiceTest {
         worldWithEarlier(stored(5, null), stored(5, null));
         org.mockito.Mockito.doThrow(new org.springframework.web.server.ResponseStatusException(
                 org.springframework.http.HttpStatus.CONFLICT, OutcomeRatingStore.STALE_RATING_MESSAGE))
-                .when(store).upsert(anyLong(), anyLong(), any(), any(), any(), any(), any(), any(), any(),
-                        any());
+                .when(store).upsert(new RatingWrite(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, 3, SeenTag.MIST,
+                        Write.TAG, SUNRISE_INSTANT, KEPT_RUN, NOW));
 
         assertThatThrownBy(() -> service.rate("pro", LOCATION_ID, DAY, TargetType.SUNRISE, 3,
                 new SeenChoice(SeenTag.MIST)))
