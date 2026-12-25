@@ -1288,6 +1288,49 @@ describe('the place panel shares Ask\'s column (K5)', () => {
     });
   });
 
+  describe('a choice arriving in the same commit as what it reads', () => {
+    const choice = (over = {}) => ({
+      askPicks: [pick({ name: 'Near, the old name' })],
+      askAnswerId: 5,
+      askSelectedRank: 1,
+      askWindow: {
+        date: TODAY, eventType: 'SUNRISE', nonce: 9, callout: true, locationId: NEAR.id,
+      },
+      ...over,
+    });
+
+    it('names the pick\'s place from the location list of that commit', async () => {
+      await renderBesideDock({ locations: [WEAK, FAR] });
+
+      await act(async () => { view.rerender(inShell(choice())); });
+
+      expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Near');
+    });
+
+    it('follows the pick\'s window from the window list of that commit', async () => {
+      await renderBesideDock({});
+
+      // Tomorrow arrives with the choice that names it.
+      await act(async () => {
+        view.rerender(inShell(choice({
+          forecastDates: [TODAY, TOMORROW],
+          heat: {
+            ...HEAT,
+            windows: [...HEAT.windows, {
+              key: `${TOMORROW}:SUNRISE`, date: TOMORROW, targetType: 'SUNRISE', label: 'Friday sunrise', time: '08:11', bestRating: 5, conf: 1,
+            }],
+          },
+          askWindow: {
+            date: TOMORROW, eventType: 'SUNRISE', nonce: 9, callout: true, locationId: NEAR.id,
+          },
+        })));
+      });
+
+      expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/sunrise/i);
+      expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Near');
+    });
+  });
+
   describe('Back to Ask', () => {
     it('registers only while a panel is stacked, so `/` never reaches into a screen with none', async () => {
       await renderBesideDock({});
