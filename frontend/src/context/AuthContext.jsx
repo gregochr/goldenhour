@@ -169,7 +169,7 @@ export function AuthProvider({ children }) {
     const endedBefore = endedSessions.current;
     const data = await apiChangePassword(currentPassword, newPassword, turnstileToken);
     if (endedSessions.current !== endedBefore) {
-      revokeUnwantedSession(data?.refreshToken);
+      void revokeUnwantedSession(data?.refreshToken);
       return;
     }
     localStorage.removeItem(MUST_CHANGE_KEY);
@@ -198,7 +198,7 @@ export function AuthProvider({ children }) {
     const endedBefore = endedSessions.current;
     const data = await apiRefresh(stored);
     if (endedSessions.current !== endedBefore) {
-      revokeUnwantedSession(data.refreshToken);
+      void revokeUnwantedSession(data.refreshToken);
       return;
     }
     localStorage.setItem(TOKEN_KEY, data.accessToken);
