@@ -605,13 +605,12 @@ describe('MapView — the lens note carries the retired breadcrumb\'s clauses (o
     expect(screen.queryByTestId('map-lens-note')).toBeNull();
   });
 
-  it('a Clear that leaves a clause standing (the carried floor IS the default 3★) keeps the note and its button', async () => {
-    // The premise is asserted, not assumed: if the map's default floor moves, the note no longer survives this press.
+  it('a Clear takes the line off when the carried floor IS the default 3★', async () => {
+    // The premise is asserted, not assumed: the floor a Clear puts back is the one this door carried.
     await renderTab({ planHandoff: { ...DOOR_BASE, minRating: 3, nonce: 1 } });
-    const clear = screen.getByTestId('map-lens-note-clear');
-    await act(async () => { fireEvent.click(clear); });
-    expect(screen.getByTestId('map-lens-note')).toHaveTextContent('Carrying 3★+');
-    expect(screen.getByTestId('map-lens-note-clear')).toBe(clear);
+    await act(async () => { fireEvent.click(screen.getByTestId('map-lens-note-clear')); });
+    expect(filtersPopoverCalls.at(-1).minStars).toBe(3);
+    expect(screen.queryByTestId('map-lens-note')).toBeNull();
   });
 });
 

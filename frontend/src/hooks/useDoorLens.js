@@ -92,8 +92,9 @@ function recordWithout(applied, { types = [], dark = false }) {
  * @param {function} args.setFocusLensNames the named-spot lens's setter
  * @param {function} args.setWarnFilter the warning lens's setter
  * @param {object} args.filters `useMapFilters`' object
- * @returns {{planDoor: ?object, appliedDoorLensRef: {current: object}, applyDoorFilterLens: function,
- *   clearDoorLens: function, endDoorFilterLens: function, toggleTypeFilter: function, toggleDarkSky: function}}
+ * @returns {{planDoor: ?object, dropPlanDoor: function, appliedDoorLensRef: {current: object},
+ *   applyDoorFilterLens: function, clearDoorLens: function, endDoorFilterLens: function, toggleTypeFilter: function,
+ *   toggleDarkSky: function}} `planDoor` is null once a Clear has dropped it
  */
 export function useDoorLens({
   planHandoff, locations, setSelectedLocationName, setFocusLensNames, setWarnFilter, filters,
@@ -163,9 +164,25 @@ export function useDoorLens({
     }
   }
 
-  /** Ends the door's filter lens outright: nothing of the snapshot is ever restored afterwards. */
-  function endDoorFilterLens() {
+  /** Forgets the record: nothing of the snapshot is ever restored afterwards. */
+  function forgetLens() {
     appliedDoorLensRef.current = noDoorLens();
+  }
+
+  /**
+   * A Clear drops the door itself, so none of its words can stand (a floor that is the default) or come back (a
+   * subject the reader switches on by hand). Only the words and the badge's one follow it: the window, the place and
+   * everything else the door did stay, and they read `planHandoff`. The nonce is kept, so the same handoff is not
+   * taken up again; the next door has its own.
+   */
+  function dropPlanDoor() {
+    setPlanDoor((door) => door && { nonce: door.nonce, dropped: true });
+  }
+
+  /** "Clear all": the door's filter lens ends and the door is dropped, whether or not its words are showing. */
+  function endDoorFilterLens() {
+    forgetLens();
+    dropPlanDoor();
   }
 
   /**
@@ -183,7 +200,7 @@ export function useDoorLens({
       setActiveTypeFilters(restored.types);
       setDarkSkyFilter(restored.dark);
     }
-    endDoorFilterLens();
+    forgetLens();
   }
 
   /** Reports what the reader just took off to the record ({@link recordWithout}). */
@@ -204,8 +221,8 @@ export function useDoorLens({
   }
 
   return {
-    planDoor, appliedDoorLensRef, applyDoorFilterLens, clearDoorLens, endDoorFilterLens, toggleTypeFilter,
-    toggleDarkSky,
+    planDoor: planDoor?.dropped ? null : planDoor, dropPlanDoor, appliedDoorLensRef, applyDoorFilterLens,
+    clearDoorLens, endDoorFilterLens, toggleTypeFilter, toggleDarkSky,
   };
 }
 
@@ -312,7 +329,8 @@ function lensText(carried, lensed) {
  * doors plan's rule).
  *
  * @param {object} args
- * @param {?object} args.planDoor the last plan door
+ * @param {?object} args.planDoor the last plan door, null once dropped
+ * @param {function} args.dropPlanDoor drops it
  * @param {object} args.filters `useMapFilters`' object
  * @param {{effectiveDriveTimeFilter: number, setDriveTimeFilter: function}} args.drive the reach tier
  * @param {{jumpFitOverride: ?object, resetToMyArea: function}} args.scope what the map is framed to
@@ -322,13 +340,14 @@ function lensText(carried, lensed) {
  * @param {{mapScreen: ?object, mapPaneRef: {current: ?HTMLElement}}} args.focus where focus goes after Clear
  * @returns {{doorLens: ?{text: string, onClear: function}, doorLensStanding: boolean, liftDoorLens: function}}
  */
-export function buildDoorLens({ planDoor, filters, drive, scope, spots, clearDoorLens, focus }) {
-  /** What the door's one Clear lifts: five resets in the retired breadcrumb's order (see {@code doorLens}). */
+export function buildDoorLens({ planDoor, dropPlanDoor, filters, drive, scope, spots, clearDoorLens, focus }) {
+  /** What the door's one Clear lifts: five resets in the retired breadcrumb's order (see {@code doorLens}), then the door. */
   function liftDoorLens() {
     filters.resetMinStars();
     drive.setDriveTimeFilter(0);
     scope.resetToMyArea();
     clearDoorLens();
+    dropPlanDoor();
   }
   if (!planDoor) return { doorLens: null, doorLensStanding: false, liftDoorLens };
   const carried = carryClauses({

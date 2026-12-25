@@ -489,21 +489,27 @@ describe('Clear all ends the lens', () => {
   });
 });
 
+/** A night door pressed before its row has arrived; `serve` brings the row. */
+async function openPendingNight(extra = {}) {
+  let serve;
+  getAstroAvailableDates.mockImplementationOnce(() => new Promise((resolve) => { serve = resolve; }));
+  const view = await open(null, extra);
+  await view.again(door({ eventType: null, night: { kind: 'astro', date: TODAY }, minRating: DEFAULT_MIN_STARS }));
+  return { serve: () => act(async () => { serve([TODAY]); }) };
+}
+const onANight = () => expect(screen.getByTestId('wf-win-pill').textContent).toMatch(/night|astro/i);
+
 describe('a night door still waiting while the reader picks a topic', () => {
   it('still follows its night once the row arrives', async () => {
-    let serve;
-    getAstroAvailableDates.mockImplementationOnce(() => new Promise((resolve) => { serve = resolve; }));
     const hotTopics = [{
       type: 'DUST', label: 'Dust', date: TODAY, eventType: 'SUNSET', regions: ['North East'], locationNames: ['Bamburgh'],
     }];
-    const night = door({ eventType: null, night: { kind: 'astro', date: TODAY } });
-    const view = await open(null, { hotTopics });
-    await view.again(night);
+    const night = await openPendingNight({ hotTopics });
 
     await press('wf-topic-chip-DUST');
-    await act(async () => { serve([TODAY]); });
+    await night.serve();
 
-    expect(screen.getByTestId('wf-win-pill').textContent).toMatch(/night|astro/i);
+    onANight();
   });
 });
 
@@ -625,5 +631,96 @@ describe('a Find pick that takes off the dark sky the reader set before a door',
     await lift();
 
     expect(darkOn()).toBe(false);
+  });
+});
+
+describe('Clear drops the door itself, so none of its words stand or come back', () => {
+  const subjects = [
+    ['dark sky', { darkSky: true }, 'dark-sky-filter-toggle', darkOn],
+    ['coastal', { filterAction: 'SEASCAPE' }, 'location-type-filter-SEASCAPE', () => subjectOn('SEASCAPE')],
+  ];
+
+  it.each(subjects)('takes the %s words off after the reader switched it off and on by hand', async (_, extra, toggle, on) => {
+    await open(door(extra));
+    await openFilters();
+    await press(toggle);
+    await press(toggle);
+
+    await lift();
+
+    expect(note()).toBeNull();
+    // What the reader switched on by hand is theirs, and stays.
+    expect(on()).toBe(true);
+  });
+
+  it('takes off the words for a floor that is the map\'s default', async () => {
+    await open(door({ minRating: DEFAULT_MIN_STARS }));
+    await openFilters();
+    expect(note()).toBe(`Carrying ${DEFAULT_MIN_STARS}★+`);
+
+    await lift();
+
+    expect(note()).toBeNull();
+  });
+
+  it.each(subjects)('does not bring the %s words back when the reader switches it on again', async (_, extra, toggle) => {
+    await open(door(extra));
+    await lift();
+
+    await press(toggle);
+
+    expect(note()).toBeNull();
+  });
+
+  it('drops the door on "Clear all" too, when its words had already gone', async () => {
+    await open(door({ darkSky: true }));
+    await openFilters();
+    await press('dark-sky-filter-toggle');
+    expect(note()).toBeNull();
+
+    await clearAll();
+    await press('dark-sky-filter-toggle');
+
+    expect(note()).toBeNull();
+  });
+
+  it('stays dropped when the same door is handed over again, and through a press on the map', async () => {
+    const view = await open(door({ minRating: DEFAULT_MIN_STARS }));
+    await lift();
+
+    await view.again(door({ minRating: DEFAULT_MIN_STARS }));
+    await view.again({ source: 'map', nonce: 2, date: TODAY, eventType: 'SUNRISE', locationName: null });
+    await openFilters();
+
+    expect(note()).toBeNull();
+  });
+
+  it('gives the next door its own words', async () => {
+    const view = await open(door({ darkSky: true }));
+    await lift();
+
+    await view.again(door({ nonce: 2, minRating: DEFAULT_MIN_STARS, filterAction: 'SEASCAPE' }));
+    await openFilters();
+
+    expect(note()).toBe(`Carrying ${DEFAULT_MIN_STARS}★+ · coastal spots`);
+  });
+
+  it('leaves the window and the place the door opened', async () => {
+    await open(door({ eventType: 'SUNRISE', locationName: 'Tynemouth', minRating: DEFAULT_MIN_STARS }));
+    const window = screen.getByTestId('wf-win-pill').textContent;
+
+    await lift();
+
+    expect(screen.getByTestId('wf-win-pill').textContent).toBe(window);
+    expect(card()).toBe('Tynemouth');
+  });
+
+  it('leaves a night door still waiting for its row to follow it', async () => {
+    const night = await openPendingNight();
+
+    await lift();
+    await night.serve();
+
+    onANight();
   });
 });
