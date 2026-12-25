@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import PropTypes from 'prop-types';
-import Pagination from '../Pagination.jsx';
-import DataGrid from '../data/DataGrid.jsx';
+import PagedDataGrid from '../data/PagedDataGrid.jsx';
 import { SortChip } from '../data/Chips.jsx';
 import StatusDot from '../data/StatusDot.jsx';
 import usePagination from '../../hooks/usePagination.js';
@@ -98,6 +97,16 @@ const COLUMNS = [
 const regionId = (row) => row.id;
 
 /**
+ * Where the "Off · n" group header goes among the page's rows: before the first off row on this page or, while the
+ * group is collapsed, after the last row of the last page. -1 when this page takes no header.
+ */
+function offHeaderIndex(pageItems, offOpen, onLastPage) {
+  const firstOff = pageItems.findIndex((r) => !r.enabled);
+  if (firstOff >= 0) return firstOff;
+  return !offOpen && onLastPage ? pageItems.length : -1;
+}
+
+/**
  * The Regions list on the shared Data grid (plan §5.4): the header with the on/off split and Add region, then the
  * regions that are on, then a collapsible "Off · n" group holding the ones that are off (collapsed unless the reader
  * opens it or the hash selects an off region). Paging counts the rows that show: the off rows join the pages only
@@ -138,10 +147,8 @@ export default function RegionListPane({ regions, selectedId, offOpen, onToggleO
     const header = {
       groupHeader: true, id: OFF_GROUP, label: `Off · ${off.length}`, expanded: offOpen, onToggle: toggleOff,
     };
-    const firstOff = pageItems.findIndex((r) => !r.enabled);
-    if (firstOff >= 0) return [...pageItems.slice(0, firstOff), header, ...pageItems.slice(firstOff)];
-    // Collapsed, the header closes the list: on the last page, after the last "on" row.
-    return !offOpen && pagination.page >= pagination.totalPages ? [...pageItems, header] : pageItems;
+    const at = offHeaderIndex(pageItems, offOpen, pagination.page >= pagination.totalPages);
+    return at < 0 ? pageItems : [...pageItems.slice(0, at), header, ...pageItems.slice(at)];
   }, [pageItems, off.length, offOpen, toggleOff, pagination.page, pagination.totalPages]);
 
   const onCount = regions.filter((r) => r.enabled).length;
@@ -185,7 +192,7 @@ export default function RegionListPane({ regions, selectedId, offOpen, onToggleO
             />
           </div>
           <div>
-            <DataGrid
+            <PagedDataGrid
               columns={COLUMNS}
               rows={rows}
               getRowId={regionId}
@@ -193,20 +200,10 @@ export default function RegionListPane({ regions, selectedId, offOpen, onToggleO
               selectedId={selectedId}
               onSelect={onSelect}
               isOff={(row) => !row.enabled}
-              sort={{ key: sort.sortKey, dir: sort.sortDir }}
-              onSort={sort.handleSort}
               testIdPrefix="regions"
-            />
-            <Pagination
-              page={pagination.page}
-              totalPages={pagination.totalPages}
-              pageSize={pagination.pageSize}
+              sort={sort}
+              pagination={pagination}
               totalItems={paged.length}
-              onNextPage={pagination.nextPage}
-              onPrevPage={pagination.prevPage}
-              onFirstPage={pagination.firstPage}
-              onLastPage={pagination.lastPage}
-              onSetPageSize={pagination.setPageSize}
             />
           </div>
         </>

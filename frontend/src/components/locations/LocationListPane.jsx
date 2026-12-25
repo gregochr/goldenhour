@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import PropTypes from 'prop-types';
-import Pagination from '../Pagination.jsx';
-import DataGrid from '../data/DataGrid.jsx';
+import NoMatch from '../data/NoMatch.jsx';
+import PagedDataGrid from '../data/PagedDataGrid.jsx';
 import StatusDot from '../data/StatusDot.jsx';
 import {
   Chip, ChipDivider, ChipGroup, ChipRow, ChipSelect, SortChip,
@@ -206,6 +206,83 @@ AttentionAlert.propTypes = {
   onShow: PropTypes.func.isRequired,
 };
 
+/** The search, the type and status chips, the region select and the sort chip a card list shows. */
+function LocationTools({ filters, regions, sort }) {
+  const regionOptions = useMemo(() => [
+    { value: ALL_REGIONS, label: 'All regions' },
+    ...[...regions].sort((a, b) => a.name.localeCompare(b.name)).map((r) => ({ value: String(r.id), label: r.name })),
+  ], [regions]);
+
+  return (
+    <DataTools>
+      <DataSearch
+        value={filters.query}
+        onChange={filters.setQuery}
+        placeholder="Search name or sub-region"
+        testId="locations-search"
+      />
+      <ChipRow>
+        <ChipGroup label="Type">
+          <Chip label="All" count={filters.typeCounts['']} on={filters.type === ''} onClick={() => filters.setType('')} testId="locations-chip-all" />
+          {DISPLAY_TYPES.map((t) => (
+            <Chip
+              key={t}
+              label={locationTypeLabel(t)}
+              count={filters.typeCounts[t]}
+              on={filters.type === t}
+              onClick={() => filters.setType(filters.type === t ? '' : t)}
+              testId={`locations-chip-${t}`}
+            />
+          ))}
+        </ChipGroup>
+        <ChipDivider />
+        <ChipGroup label="Status">
+          <Chip
+            label="Needs attention"
+            count={filters.statusCounts[STATUS_FILTERS.ATTENTION]}
+            on={filters.status === STATUS_FILTERS.ATTENTION}
+            onClick={() => filters.toggleStatus(STATUS_FILTERS.ATTENTION)}
+            testId="locations-chip-attention"
+          />
+          <Chip
+            label="Disabled"
+            count={filters.statusCounts[STATUS_FILTERS.DISABLED]}
+            on={filters.status === STATUS_FILTERS.DISABLED}
+            onClick={() => filters.toggleStatus(STATUS_FILTERS.DISABLED)}
+            testId="locations-chip-disabled"
+          />
+        </ChipGroup>
+        {regions.length > 0 && (
+          <>
+            <ChipDivider />
+            <ChipSelect
+              label="Filter by region"
+              value={filters.region}
+              options={regionOptions}
+              onChange={filters.setRegion}
+              on={filters.region !== ALL_REGIONS}
+              testId="locations-region"
+            />
+          </>
+        )}
+      </ChipRow>
+      <SortChip
+        options={SORT_OPTIONS}
+        sortKey={sort.sortKey}
+        sortDir={sort.sortDir}
+        onChange={sort.setSort}
+        testId="locations-sort-chip"
+      />
+    </DataTools>
+  );
+}
+
+LocationTools.propTypes = {
+  filters: PropTypes.object.isRequired,
+  regions: PropTypes.arrayOf(PropTypes.object).isRequired,
+  sort: PropTypes.object.isRequired,
+};
+
 /**
  * The Locations list on the shared Data grid (data-tabs-redesign-plan.md §6.1): the header with Add location, the
  * attention alert, the search and chips (type, status, region), the grid and its pagination. It reads the filters and
@@ -233,10 +310,6 @@ export default function LocationListPane({
     [pageItems, unroutable],
   );
   const summary = useMemo(() => attentionSummary(locations), [locations]);
-  const regionOptions = useMemo(() => [
-    { value: ALL_REGIONS, label: 'All regions' },
-    ...[...regions].sort((a, b) => a.name.localeCompare(b.name)).map((r) => ({ value: String(r.id), label: r.name })),
-  ], [regions]);
 
   let body;
   if (locations.length === 0) {
@@ -244,18 +317,13 @@ export default function LocationListPane({
   } else if (sorted.length === 0) {
     body = (
       <div className="flex flex-col items-center gap-2 py-8 text-center" data-testid="locations-no-match">
-        <p className="text-sm text-ink-2">No locations match.</p>
-        {filters.anyFilter && (
-          <button type="button" className={`${textButtonClass} underline`} onClick={filters.clear} data-testid="locations-clear-filters">
-            Clear filters
-          </button>
-        )}
+        <NoMatch message="No locations match." onClear={filters.anyFilter ? filters.clear : null} clearTestId="locations-clear-filters" />
       </div>
     );
   } else {
     body = (
       <div>
-        <DataGrid
+        <PagedDataGrid
           columns={COLUMNS}
           rows={rows}
           getRowId={locationId}
@@ -263,20 +331,10 @@ export default function LocationListPane({
           selectedId={selectedId}
           onSelect={onSelect}
           isOff={(loc) => !loc.enabled}
-          sort={{ key: sort.sortKey, dir: sort.sortDir }}
-          onSort={sort.handleSort}
           testIdPrefix="locations"
-        />
-        <Pagination
-          page={pagination.page}
-          totalPages={pagination.totalPages}
-          pageSize={pagination.pageSize}
+          sort={sort}
+          pagination={pagination}
           totalItems={sorted.length}
-          onNextPage={pagination.nextPage}
-          onPrevPage={pagination.prevPage}
-          onFirstPage={pagination.firstPage}
-          onLastPage={pagination.lastPage}
-          onSetPageSize={pagination.setPageSize}
         />
       </div>
     );
@@ -303,68 +361,7 @@ export default function LocationListPane({
 
       {summary && <AttentionAlert summary={summary} onShow={filters.showAttention} />}
 
-      {locations.length > 0 && (
-        <DataTools>
-          <DataSearch
-            value={filters.query}
-            onChange={filters.setQuery}
-            placeholder="Search name or sub-region"
-            testId="locations-search"
-          />
-          <ChipRow>
-            <ChipGroup label="Type">
-              <Chip label="All" count={filters.typeCounts['']} on={filters.type === ''} onClick={() => filters.setType('')} testId="locations-chip-all" />
-              {DISPLAY_TYPES.map((t) => (
-                <Chip
-                  key={t}
-                  label={locationTypeLabel(t)}
-                  count={filters.typeCounts[t]}
-                  on={filters.type === t}
-                  onClick={() => filters.setType(filters.type === t ? '' : t)}
-                  testId={`locations-chip-${t}`}
-                />
-              ))}
-            </ChipGroup>
-            <ChipDivider />
-            <ChipGroup label="Status">
-              <Chip
-                label="Needs attention"
-                count={filters.statusCounts[STATUS_FILTERS.ATTENTION]}
-                on={filters.status === STATUS_FILTERS.ATTENTION}
-                onClick={() => filters.toggleStatus(STATUS_FILTERS.ATTENTION)}
-                testId="locations-chip-attention"
-              />
-              <Chip
-                label="Disabled"
-                count={filters.statusCounts[STATUS_FILTERS.DISABLED]}
-                on={filters.status === STATUS_FILTERS.DISABLED}
-                onClick={() => filters.toggleStatus(STATUS_FILTERS.DISABLED)}
-                testId="locations-chip-disabled"
-              />
-            </ChipGroup>
-            {regions.length > 0 && (
-              <>
-                <ChipDivider />
-                <ChipSelect
-                  label="Filter by region"
-                  value={filters.region}
-                  options={regionOptions}
-                  onChange={filters.setRegion}
-                  on={filters.region !== ALL_REGIONS}
-                  testId="locations-region"
-                />
-              </>
-            )}
-          </ChipRow>
-          <SortChip
-            options={SORT_OPTIONS}
-            sortKey={sort.sortKey}
-            sortDir={sort.sortDir}
-            onChange={sort.setSort}
-            testId="locations-sort-chip"
-          />
-        </DataTools>
-      )}
+      {locations.length > 0 && <LocationTools filters={filters} regions={regions} sort={sort} />}
 
       {body}
     </div>

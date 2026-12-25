@@ -56,14 +56,6 @@
       "count": 1
     }
   },
-  "src/components/TideManagementView.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/TravelDaysView.jsx": {
     "complexity": {
       "count": 1
@@ -126,11 +118,6 @@
     }
   },
   "src/components/locations/LocationEditForm.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/locations/LocationListPane.jsx": {
     "max-lines-per-function": {
       "count": 1
     }
@@ -274,11 +261,6 @@
       "count": 2
     }
   },
-  "src/components/tides/TideStatsPanel.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/traveldays/TravelDaysCalendar.jsx": {
     "complexity": {
       "count": 2
@@ -311,11 +293,6 @@
     "complexity": {
       "count": 1
     },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/users/UserListPane.jsx": {
     "max-lines-per-function": {
       "count": 1
     }
