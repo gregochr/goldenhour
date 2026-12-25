@@ -81,3 +81,7 @@ vitest-reports/
 .stryker-tmp/
 reports/
 stryker-setup-*.js
+
+# The Maven wrapper is only-script and uses no jar. A leftover one breaks mvnw 3.4.0, which runs it
+# as its installer (scripts/test/maven-wrapper.test.sh).
+maven-wrapper.jar
