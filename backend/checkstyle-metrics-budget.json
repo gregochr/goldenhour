@@ -35,9 +35,6 @@
     "ClassFanOutComplexity": 1,
     "FileLength": 1
   },
-  "com/gregochr/goldenhour/service/KingTideHotTopicStrategy.java": {
-    "ClassFanOutComplexity": 1
-  },
   "com/gregochr/goldenhour/service/LocationService.java": {
     "FileLength": 1
   },
@@ -60,9 +57,6 @@
   },
   "com/gregochr/goldenhour/service/SkyRatingEvalService.java": {
     "ParameterNumber": 1
-  },
-  "com/gregochr/goldenhour/service/SpringTideHotTopicStrategy.java": {
-    "MethodLength": 1
   },
   "com/gregochr/goldenhour/service/WorldTidesIngestionService.java": {
     "FileLength": 1
