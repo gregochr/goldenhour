@@ -91,7 +91,7 @@ export function buildWindowTideIndex(days, formatTime = () => '') {
       // The window's own served instant (UTC-naive) — what the elapsed test reads — and its
       // clock time formatted by the caller with the formatter served rows use. Null stays null.
       eventTime,
-      time: eventTime ? (formatTime(eventTime) || null) : null,
+      time: eventTime ? formatTime(eventTime) || null : null,
     });
   }
   return index;

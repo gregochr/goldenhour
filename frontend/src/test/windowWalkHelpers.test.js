@@ -136,7 +136,7 @@ describe('standDownRegions: which regions are labelled, in the order first seen'
     { rid: 'East', reason: 'RAIN' },
   ];
   const index = new Map([
-    ['2026-11-02|SUNSET|South', { meanRating: NaN }],
+    ['2026-11-02|SUNSET|South', { meanRating: Number.NaN }],
     ['2026-11-02|SUNSET|North', { meanRating: 0 }],
   ]);
   const run = (served, regionVerdictIndex) => standDownRegions({
