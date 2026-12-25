@@ -122,3 +122,29 @@ describe('CostChangeTable testing suite row', () => {
     ]);
   });
 });
+
+describe('DailySpendChart hit targets and tooltip side', () => {
+  it('opens the day on Enter and on Space, and on neither for another key', () => {
+    const onOpenDay = vi.fn();
+    const data = testedData();
+    render(chart(data, { onOpenDay }));
+    const target = dayTargets()[1];
+    fireEvent.keyDown(target, { key: 'Enter' });
+    fireEvent.keyDown(target, { key: ' ' });
+    fireEvent.keyDown(target, { key: 'a' });
+    const date = target.getAttribute('data-testid').replace('runs-cost-day-', '');
+    expect(onOpenDay.mock.calls).toEqual([[date], [date]]);
+  });
+
+  it('sits right of an early day and left of a late one', () => {
+    render(chart(testedData()));
+    const tooltipX = (index) => {
+      fireEvent.mouseEnter(dayTargets()[index]);
+      return Number(screen.getByTestId('runs-cost-tooltip').getAttribute('transform').match(/\((\S+) /)[1]);
+    };
+    const slotX = (index) => Number(dayTargets()[index].getAttribute('x'));
+    expect(tooltipX(1)).toBeGreaterThan(slotX(1));
+    // The whole 196px box clears the slot; a clamp to the right edge alone would overlap it.
+    expect(tooltipX(9) + 196).toBeLessThan(slotX(9));
+  });
+});
