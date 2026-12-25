@@ -1,0 +1,14 @@
+RESULT
+java.lang.IllegalStateException: no rate for 2031-10-22
+CALLS
+SkyRatingEvalRunRepository.findTop500ByOrderByRunTimestampDesc[]
+SkyRatingEvalResultRepository.aggregateByRunAndFixture[[1, 2]]
+SkyRatingEvalResultRepository.firstSeenByFixture[]
+GitInfoService.getCommitHash[]
+GitInfoService.getCommitDate[]
+GitInfoService.getCommitMessage[]
+ModelSelectionService.getActiveModel[BATCH_NEAR_TERM]
+ModelSelectionService.getActiveModel[BATCH_FAR_TERM]
+ExchangeRateService.getRate[2031-10-22]
+LOGS
+

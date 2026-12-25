@@ -1,0 +1,26 @@
+RESULT
+{"head":{"sha":"a91b0e2c4d5e6f708192a3b4c5d6e7f801234567","shortSha":"a91b0e2","message":null,"committedAt":null},"schedule":{"label":"no weekly schedule","jobStatus":null,"models":["HAIKU","SONNET_55"]},"lanes":[{"runType":"BATCH_NEAR_TERM","label":"T and T+1 forecasts","purpose":"Prioritise rating quality","model":"SONNET_55","previousModel":null,"compared":[]},{"runType":"BATCH_FAR_TERM","label":"T+2 and T+3 look-ahead","purpose":"Balance rating quality and cost","model":"HAIKU","previousModel":null,"compared":[]}],"fixtures":[{"name":"copt-hill-5mar-washout","bandLo":1,"bandHi":2,"firstSeenAt":null},{"name":"st-marys-10mar-moderate","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-11mar-false-positive","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"copt-hill-15mar-overcast","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"copt-hill-16mar-horizon-strip","bandLo":3,"bandHi":4,"firstSeenAt":null},{"name":"st-marys-7apr-clear-sky-cap","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"middling-hazy-mixed","bandLo":2,"bandHi":3,"firstSeenAt":null},{"name":"far-corridor-blanket-canvas","bandLo":1,"bandHi":2,"firstSeenAt":null},{"name":"low-hauxley-4oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"steel-rigg-24oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-2dec-cloudless","bandLo":2,"bandHi":2,"firstSeenAt":null}],"versions":[{"sha":"a91b0e2c4d5e6f708192a3b4c5d6e7f801234567","shortSha":"a91b0e2","message":null,"committedAt":"2031-07-01T23:30:00Z"}],"sessions":[{"id":1,"trigger":"MANUAL","version":"a91b0e2c4d5e6f708192a3b4c5d6e7f801234567","startedAt":"2031-07-01T23:30:00Z","status":"DONE","costGbp":0.8654351818455366,"runs":[{"id":1,"model":"HAIKU","startedAt":"2031-07-01T23:30:00Z","fixtureCount":11,"runsPerFixture":8,"ratings":3,"inBand":2,"below":1,"above":0,"inBandPct":66.66666666666667,"costGbp":0.8654351818455366,"durationMs":1000,"status":"COMPLETED","errorMessage":null,"progress":null}],"byModel":[{"model":"HAIKU","runCount":1,"inBandPct":66.66666666666667}]}],"runFixtures":[{"runId":1,"fixture":"copt-hill-5mar-washout","n":3,"inBand":2,"below":1,"above":0,"mean":3.3333333333333335,"min":2,"max":5}],"models":[{"model":"HAIKU","label":"Haiku 4.5","lanes":["BATCH_FAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":66.66666666666667,"onHeadRuns":1,"previousVersionPct":null,"deltaPts":null,"status":"NO_BASELINE","costPerRunGbp":null,"costPerRatingGbp":0.2884783939485122,"secondsPerRating":0.3333333333333333,"lastTestedAt":"2031-07-01T23:30:00Z","fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":null,"farTermMonthlyGbp":null},{"model":"SONNET_55","label":"Sonnet 5.5","lanes":["BATCH_NEAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":null,"onHeadRuns":0,"previousVersionPct":null,"deltaPts":null,"status":"UNCHECKED","costPerRunGbp":null,"costPerRatingGbp":null,"secondsPerRating":null,"lastTestedAt":null,"fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":null,"farTermMonthlyGbp":null}],"modelFixtures":[{"model":"HAIKU","fixture":"copt-hill-5mar-washout","last4Misses":1,"last4Pct":66.66666666666667}],"verdict":{"kind":"UNCHECKED","headline":"a91b0e2 hasn't been checked on Sonnet 5.5 yet.","model":"SONNET_55","lines":[{"model":"SONNET_55","label":"Sonnet 5.5","beforePct":null,"afterPct":null},{"model":"HAIKU","label":"Haiku 4.5","beforePct":null,"afterPct":66.66666666666667}],"droppedNonProduction":false},"comparisons":[],"checkDefaults":{"models":["SONNET_55","HAIKU"],"runsPerFixture":3,"missedLastTime":["copt-hill-5mar-washout"]},"monthlyNotes":["No Near-term figures: Sonnet 5.5 has no Near-term sky forecast calls in the last 30 days.","No Far-term figures: Haiku 4.5 has no Far-term sky forecast calls in the last 30 days."]}
+CALLS
+SkyRatingEvalRunRepository.findTop500ByOrderByRunTimestampDesc[]
+SkyRatingEvalResultRepository.aggregateByRunAndFixture[[1]]
+SkyRatingEvalResultRepository.firstSeenByFixture[]
+GitInfoService.getCommitHash[]
+GitInfoService.getCommitDate[]
+GitInfoService.getCommitMessage[]
+ModelSelectionService.getActiveModel[BATCH_NEAR_TERM]
+ModelSelectionService.getActiveModel[BATCH_FAR_TERM]
+ExchangeRateService.getRate[2031-07-01]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+SchedulerJobConfigRepository.findByJobKey[sky_rating_eval]
+SkyRatingEvalService.scheduledModels[]
+ModelSelectionService.getPreviousModel[BATCH_NEAR_TERM]
+ModelSelectionService.getPreviousModel[BATCH_FAR_TERM]
+RunCostProfileService.readFailed[]
+RunCostProfileService.gbpPerUsd[]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+LOGS
+

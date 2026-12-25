@@ -1,0 +1,23 @@
+RESULT
+{"head":{"sha":"aaaaaaaaaaaa","shortSha":"aaaaaaa","message":"head message","committedAt":null},"schedule":{"label":"0 0 99 * * MON","jobStatus":"ACTIVE","models":["HAIKU","SONNET_55"]},"lanes":[{"runType":"BATCH_NEAR_TERM","label":"T and T+1 forecasts","purpose":"Prioritise rating quality","model":"SONNET","previousModel":null,"compared":[]},{"runType":"BATCH_FAR_TERM","label":"T+2 and T+3 look-ahead","purpose":"Balance rating quality and cost","model":"SONNET_55","previousModel":"HAIKU_55","compared":[]}],"fixtures":[{"name":"copt-hill-5mar-washout","bandLo":1,"bandHi":2,"firstSeenAt":"2031-06-20T02:00:00Z"},{"name":"st-marys-10mar-moderate","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-11mar-false-positive","bandLo":1,"bandHi":3,"firstSeenAt":"2031-06-19T02:00:00Z"},{"name":"copt-hill-15mar-overcast","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"copt-hill-16mar-horizon-strip","bandLo":3,"bandHi":4,"firstSeenAt":null},{"name":"st-marys-7apr-clear-sky-cap","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"middling-hazy-mixed","bandLo":2,"bandHi":3,"firstSeenAt":null},{"name":"far-corridor-blanket-canvas","bandLo":1,"bandHi":2,"firstSeenAt":null},{"name":"low-hauxley-4oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"steel-rigg-24oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-2dec-cloudless","bandLo":2,"bandHi":2,"firstSeenAt":null}],"versions":[{"sha":"aaaaaaaaaaaa","shortSha":"aaaaaaa","message":"head message","committedAt":"2031-07-06T02:00:00Z"}],"sessions":[],"runFixtures":[],"models":[{"model":"SONNET","label":"Sonnet 4.6","lanes":["BATCH_NEAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":null,"onHeadRuns":0,"previousVersionPct":null,"deltaPts":null,"status":"UNCHECKED","costPerRunGbp":null,"costPerRatingGbp":null,"secondsPerRating":null,"lastTestedAt":null,"fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":3100.3333333333335,"farTermMonthlyGbp":null},{"model":"SONNET_55","label":"Sonnet 5.5","lanes":["BATCH_FAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":null,"onHeadRuns":0,"previousVersionPct":null,"deltaPts":null,"status":"UNCHECKED","costPerRunGbp":null,"costPerRatingGbp":null,"secondsPerRating":null,"lastTestedAt":null,"fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":null,"farTermMonthlyGbp":null}],"modelFixtures":[],"verdict":{"kind":"UNCHECKED","headline":"aaaaaaa hasn't been checked on Sonnet 4.6 yet.","model":"SONNET","lines":[{"model":"SONNET","label":"Sonnet 4.6","beforePct":null,"afterPct":null},{"model":"SONNET_55","label":"Sonnet 5.5","beforePct":null,"afterPct":null}],"droppedNonProduction":false},"comparisons":[],"checkDefaults":{"models":["SONNET","SONNET_55"],"runsPerFixture":3,"missedLastTime":[]},"monthlyNotes":["No monthly figures: no exchange rate has been recorded yet."]}
+CALLS
+SkyRatingEvalRunRepository.findTop500ByOrderByRunTimestampDesc[]
+SkyRatingEvalResultRepository.firstSeenByFixture[]
+GitInfoService.getCommitHash[]
+GitInfoService.getCommitDate[]
+GitInfoService.getCommitMessage[]
+ModelSelectionService.getActiveModel[BATCH_NEAR_TERM]
+ModelSelectionService.getActiveModel[BATCH_FAR_TERM]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET]
+RunCostProfileService.monthlyGbp[LaneBasis[inputTokens=1000.0, outputTokens=200.0, cacheWriteTokens=0.0, cacheReadTokens=3000.0, callsPerDay=100.0], SONNET, 1.0, 1.0]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, SONNET_55]
+SchedulerJobConfigRepository.findByJobKey[sky_rating_eval]
+SkyRatingEvalService.scheduledModels[]
+ModelSelectionService.getPreviousModel[BATCH_NEAR_TERM]
+ModelSelectionService.getPreviousModel[BATCH_FAR_TERM]
+RunCostProfileService.readFailed[]
+RunCostProfileService.gbpPerUsd[]
+LOGS
+WARN com.gregochr.goldenhour.service.SkyRatingEvalOverviewService Sky-rating eval cron '0 0 99 * * MON' could not be rendered: Invalid value for HourOfDay (valid values 0 - 23): 99 '99' in cron expression "0 0 99 * * MON"

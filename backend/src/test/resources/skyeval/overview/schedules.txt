@@ -1,0 +1,315 @@
+RESULT
+{"head":{"sha":null,"shortSha":null,"message":null,"committedAt":null},"schedule":{"label":"weekly, Sun 02:30","jobStatus":"ACTIVE","models":["HAIKU","SONNET_55"]},"lanes":[{"runType":"BATCH_NEAR_TERM","label":"T and T+1 forecasts","purpose":"Prioritise rating quality","model":"SONNET_55","previousModel":null,"compared":[]},{"runType":"BATCH_FAR_TERM","label":"T+2 and T+3 look-ahead","purpose":"Balance rating quality and cost","model":"HAIKU","previousModel":null,"compared":[]}],"fixtures":[{"name":"copt-hill-5mar-washout","bandLo":1,"bandHi":2,"firstSeenAt":null},{"name":"st-marys-10mar-moderate","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-11mar-false-positive","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"copt-hill-15mar-overcast","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"copt-hill-16mar-horizon-strip","bandLo":3,"bandHi":4,"firstSeenAt":null},{"name":"st-marys-7apr-clear-sky-cap","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"middling-hazy-mixed","bandLo":2,"bandHi":3,"firstSeenAt":null},{"name":"far-corridor-blanket-canvas","bandLo":1,"bandHi":2,"firstSeenAt":null},{"name":"low-hauxley-4oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"steel-rigg-24oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-2dec-cloudless","bandLo":2,"bandHi":2,"firstSeenAt":null}],"versions":[],"sessions":[],"runFixtures":[],"models":[{"model":"HAIKU","label":"Haiku 4.5","lanes":["BATCH_FAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":null,"onHeadRuns":0,"previousVersionPct":null,"deltaPts":null,"status":"UNCHECKED","costPerRunGbp":null,"costPerRatingGbp":null,"secondsPerRating":null,"lastTestedAt":null,"fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":null,"farTermMonthlyGbp":null},{"model":"SONNET_55","label":"Sonnet 5.5","lanes":["BATCH_NEAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":null,"onHeadRuns":0,"previousVersionPct":null,"deltaPts":null,"status":"UNCHECKED","costPerRunGbp":null,"costPerRatingGbp":null,"secondsPerRating":null,"lastTestedAt":null,"fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":null,"farTermMonthlyGbp":null}],"modelFixtures":[],"verdict":{"kind":"NO_HEAD","headline":"This build has no version recorded.","model":null,"lines":[{"model":"SONNET_55","label":"Sonnet 5.5","beforePct":null,"afterPct":null},{"model":"HAIKU","label":"Haiku 4.5","beforePct":null,"afterPct":null}],"droppedNonProduction":false},"comparisons":[],"checkDefaults":{"models":["SONNET_55","HAIKU"],"runsPerFixture":3,"missedLastTime":[]},"monthlyNotes":["No monthly figures: no exchange rate has been recorded yet."]}
+CALLS
+SkyRatingEvalRunRepository.findTop500ByOrderByRunTimestampDesc[]
+SkyRatingEvalResultRepository.firstSeenByFixture[]
+GitInfoService.getCommitHash[]
+GitInfoService.getCommitDate[]
+ModelSelectionService.getActiveModel[BATCH_NEAR_TERM]
+ModelSelectionService.getActiveModel[BATCH_FAR_TERM]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+SchedulerJobConfigRepository.findByJobKey[sky_rating_eval]
+SkyRatingEvalService.scheduledModels[]
+ModelSelectionService.getPreviousModel[BATCH_NEAR_TERM]
+ModelSelectionService.getPreviousModel[BATCH_FAR_TERM]
+RunCostProfileService.readFailed[]
+RunCostProfileService.gbpPerUsd[]
+LOGS
+
+RESULT
+{"head":{"sha":null,"shortSha":null,"message":null,"committedAt":null},"schedule":{"label":"weekly, Sun 01:30","jobStatus":"ACTIVE","models":["HAIKU","SONNET_55"]},"lanes":[{"runType":"BATCH_NEAR_TERM","label":"T and T+1 forecasts","purpose":"Prioritise rating quality","model":"SONNET_55","previousModel":null,"compared":[]},{"runType":"BATCH_FAR_TERM","label":"T+2 and T+3 look-ahead","purpose":"Balance rating quality and cost","model":"HAIKU","previousModel":null,"compared":[]}],"fixtures":[{"name":"copt-hill-5mar-washout","bandLo":1,"bandHi":2,"firstSeenAt":null},{"name":"st-marys-10mar-moderate","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-11mar-false-positive","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"copt-hill-15mar-overcast","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"copt-hill-16mar-horizon-strip","bandLo":3,"bandHi":4,"firstSeenAt":null},{"name":"st-marys-7apr-clear-sky-cap","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"middling-hazy-mixed","bandLo":2,"bandHi":3,"firstSeenAt":null},{"name":"far-corridor-blanket-canvas","bandLo":1,"bandHi":2,"firstSeenAt":null},{"name":"low-hauxley-4oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"steel-rigg-24oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-2dec-cloudless","bandLo":2,"bandHi":2,"firstSeenAt":null}],"versions":[],"sessions":[],"runFixtures":[],"models":[{"model":"HAIKU","label":"Haiku 4.5","lanes":["BATCH_FAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":null,"onHeadRuns":0,"previousVersionPct":null,"deltaPts":null,"status":"UNCHECKED","costPerRunGbp":null,"costPerRatingGbp":null,"secondsPerRating":null,"lastTestedAt":null,"fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":null,"farTermMonthlyGbp":null},{"model":"SONNET_55","label":"Sonnet 5.5","lanes":["BATCH_NEAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":null,"onHeadRuns":0,"previousVersionPct":null,"deltaPts":null,"status":"UNCHECKED","costPerRunGbp":null,"costPerRatingGbp":null,"secondsPerRating":null,"lastTestedAt":null,"fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":null,"farTermMonthlyGbp":null}],"modelFixtures":[],"verdict":{"kind":"NO_HEAD","headline":"This build has no version recorded.","model":null,"lines":[{"model":"SONNET_55","label":"Sonnet 5.5","beforePct":null,"afterPct":null},{"model":"HAIKU","label":"Haiku 4.5","beforePct":null,"afterPct":null}],"droppedNonProduction":false},"comparisons":[],"checkDefaults":{"models":["SONNET_55","HAIKU"],"runsPerFixture":3,"missedLastTime":[]},"monthlyNotes":["No monthly figures: no exchange rate has been recorded yet."]}
+CALLS
+SkyRatingEvalRunRepository.findTop500ByOrderByRunTimestampDesc[]
+SkyRatingEvalResultRepository.firstSeenByFixture[]
+GitInfoService.getCommitHash[]
+GitInfoService.getCommitDate[]
+ModelSelectionService.getActiveModel[BATCH_NEAR_TERM]
+ModelSelectionService.getActiveModel[BATCH_FAR_TERM]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+SchedulerJobConfigRepository.findByJobKey[sky_rating_eval]
+SkyRatingEvalService.scheduledModels[]
+ModelSelectionService.getPreviousModel[BATCH_NEAR_TERM]
+ModelSelectionService.getPreviousModel[BATCH_FAR_TERM]
+RunCostProfileService.readFailed[]
+RunCostProfileService.gbpPerUsd[]
+LOGS
+
+RESULT
+{"head":{"sha":null,"shortSha":null,"message":null,"committedAt":null},"schedule":{"label":"weekly, Sun 04:15","jobStatus":"ACTIVE","models":["HAIKU","SONNET_55"]},"lanes":[{"runType":"BATCH_NEAR_TERM","label":"T and T+1 forecasts","purpose":"Prioritise rating quality","model":"SONNET_55","previousModel":null,"compared":[]},{"runType":"BATCH_FAR_TERM","label":"T+2 and T+3 look-ahead","purpose":"Balance rating quality and cost","model":"HAIKU","previousModel":null,"compared":[]}],"fixtures":[{"name":"copt-hill-5mar-washout","bandLo":1,"bandHi":2,"firstSeenAt":null},{"name":"st-marys-10mar-moderate","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-11mar-false-positive","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"copt-hill-15mar-overcast","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"copt-hill-16mar-horizon-strip","bandLo":3,"bandHi":4,"firstSeenAt":null},{"name":"st-marys-7apr-clear-sky-cap","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"middling-hazy-mixed","bandLo":2,"bandHi":3,"firstSeenAt":null},{"name":"far-corridor-blanket-canvas","bandLo":1,"bandHi":2,"firstSeenAt":null},{"name":"low-hauxley-4oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"steel-rigg-24oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-2dec-cloudless","bandLo":2,"bandHi":2,"firstSeenAt":null}],"versions":[],"sessions":[],"runFixtures":[],"models":[{"model":"HAIKU","label":"Haiku 4.5","lanes":["BATCH_FAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":null,"onHeadRuns":0,"previousVersionPct":null,"deltaPts":null,"status":"UNCHECKED","costPerRunGbp":null,"costPerRatingGbp":null,"secondsPerRating":null,"lastTestedAt":null,"fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":null,"farTermMonthlyGbp":null},{"model":"SONNET_55","label":"Sonnet 5.5","lanes":["BATCH_NEAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":null,"onHeadRuns":0,"previousVersionPct":null,"deltaPts":null,"status":"UNCHECKED","costPerRunGbp":null,"costPerRatingGbp":null,"secondsPerRating":null,"lastTestedAt":null,"fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":null,"farTermMonthlyGbp":null}],"modelFixtures":[],"verdict":{"kind":"NO_HEAD","headline":"This build has no version recorded.","model":null,"lines":[{"model":"SONNET_55","label":"Sonnet 5.5","beforePct":null,"afterPct":null},{"model":"HAIKU","label":"Haiku 4.5","beforePct":null,"afterPct":null}],"droppedNonProduction":false},"comparisons":[],"checkDefaults":{"models":["SONNET_55","HAIKU"],"runsPerFixture":3,"missedLastTime":[]},"monthlyNotes":["No monthly figures: no exchange rate has been recorded yet."]}
+CALLS
+SkyRatingEvalRunRepository.findTop500ByOrderByRunTimestampDesc[]
+SkyRatingEvalResultRepository.firstSeenByFixture[]
+GitInfoService.getCommitHash[]
+GitInfoService.getCommitDate[]
+ModelSelectionService.getActiveModel[BATCH_NEAR_TERM]
+ModelSelectionService.getActiveModel[BATCH_FAR_TERM]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+SchedulerJobConfigRepository.findByJobKey[sky_rating_eval]
+SkyRatingEvalService.scheduledModels[]
+ModelSelectionService.getPreviousModel[BATCH_NEAR_TERM]
+ModelSelectionService.getPreviousModel[BATCH_FAR_TERM]
+RunCostProfileService.readFailed[]
+RunCostProfileService.gbpPerUsd[]
+LOGS
+
+RESULT
+{"head":{"sha":null,"shortSha":null,"message":null,"committedAt":null},"schedule":{"label":"0 0 99 * * MON","jobStatus":"ACTIVE","models":["HAIKU","SONNET_55"]},"lanes":[{"runType":"BATCH_NEAR_TERM","label":"T and T+1 forecasts","purpose":"Prioritise rating quality","model":"SONNET_55","previousModel":null,"compared":[]},{"runType":"BATCH_FAR_TERM","label":"T+2 and T+3 look-ahead","purpose":"Balance rating quality and cost","model":"HAIKU","previousModel":null,"compared":[]}],"fixtures":[{"name":"copt-hill-5mar-washout","bandLo":1,"bandHi":2,"firstSeenAt":null},{"name":"st-marys-10mar-moderate","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-11mar-false-positive","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"copt-hill-15mar-overcast","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"copt-hill-16mar-horizon-strip","bandLo":3,"bandHi":4,"firstSeenAt":null},{"name":"st-marys-7apr-clear-sky-cap","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"middling-hazy-mixed","bandLo":2,"bandHi":3,"firstSeenAt":null},{"name":"far-corridor-blanket-canvas","bandLo":1,"bandHi":2,"firstSeenAt":null},{"name":"low-hauxley-4oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"steel-rigg-24oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-2dec-cloudless","bandLo":2,"bandHi":2,"firstSeenAt":null}],"versions":[],"sessions":[],"runFixtures":[],"models":[{"model":"HAIKU","label":"Haiku 4.5","lanes":["BATCH_FAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":null,"onHeadRuns":0,"previousVersionPct":null,"deltaPts":null,"status":"UNCHECKED","costPerRunGbp":null,"costPerRatingGbp":null,"secondsPerRating":null,"lastTestedAt":null,"fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":null,"farTermMonthlyGbp":null},{"model":"SONNET_55","label":"Sonnet 5.5","lanes":["BATCH_NEAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":null,"onHeadRuns":0,"previousVersionPct":null,"deltaPts":null,"status":"UNCHECKED","costPerRunGbp":null,"costPerRatingGbp":null,"secondsPerRating":null,"lastTestedAt":null,"fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":null,"farTermMonthlyGbp":null}],"modelFixtures":[],"verdict":{"kind":"NO_HEAD","headline":"This build has no version recorded.","model":null,"lines":[{"model":"SONNET_55","label":"Sonnet 5.5","beforePct":null,"afterPct":null},{"model":"HAIKU","label":"Haiku 4.5","beforePct":null,"afterPct":null}],"droppedNonProduction":false},"comparisons":[],"checkDefaults":{"models":["SONNET_55","HAIKU"],"runsPerFixture":3,"missedLastTime":[]},"monthlyNotes":["No monthly figures: no exchange rate has been recorded yet."]}
+CALLS
+SkyRatingEvalRunRepository.findTop500ByOrderByRunTimestampDesc[]
+SkyRatingEvalResultRepository.firstSeenByFixture[]
+GitInfoService.getCommitHash[]
+GitInfoService.getCommitDate[]
+ModelSelectionService.getActiveModel[BATCH_NEAR_TERM]
+ModelSelectionService.getActiveModel[BATCH_FAR_TERM]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+SchedulerJobConfigRepository.findByJobKey[sky_rating_eval]
+SkyRatingEvalService.scheduledModels[]
+ModelSelectionService.getPreviousModel[BATCH_NEAR_TERM]
+ModelSelectionService.getPreviousModel[BATCH_FAR_TERM]
+RunCostProfileService.readFailed[]
+RunCostProfileService.gbpPerUsd[]
+LOGS
+WARN com.gregochr.goldenhour.service.SkyRatingEvalOverviewService Sky-rating eval cron '0 0 99 * * MON' could not be rendered: Invalid value for HourOfDay (valid values 0 - 23): 99 '99' in cron expression "0 0 99 * * MON"
+RESULT
+{"head":{"sha":null,"shortSha":null,"message":null,"committedAt":null},"schedule":{"label":"0 0 3 * * MON","jobStatus":"ACTIVE","models":["HAIKU","SONNET_55"]},"lanes":[{"runType":"BATCH_NEAR_TERM","label":"T and T+1 forecasts","purpose":"Prioritise rating quality","model":"SONNET_55","previousModel":null,"compared":[]},{"runType":"BATCH_FAR_TERM","label":"T+2 and T+3 look-ahead","purpose":"Balance rating quality and cost","model":"HAIKU","previousModel":null,"compared":[]}],"fixtures":[{"name":"copt-hill-5mar-washout","bandLo":1,"bandHi":2,"firstSeenAt":null},{"name":"st-marys-10mar-moderate","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-11mar-false-positive","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"copt-hill-15mar-overcast","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"copt-hill-16mar-horizon-strip","bandLo":3,"bandHi":4,"firstSeenAt":null},{"name":"st-marys-7apr-clear-sky-cap","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"middling-hazy-mixed","bandLo":2,"bandHi":3,"firstSeenAt":null},{"name":"far-corridor-blanket-canvas","bandLo":1,"bandHi":2,"firstSeenAt":null},{"name":"low-hauxley-4oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"steel-rigg-24oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-2dec-cloudless","bandLo":2,"bandHi":2,"firstSeenAt":null}],"versions":[],"sessions":[],"runFixtures":[],"models":[{"model":"HAIKU","label":"Haiku 4.5","lanes":["BATCH_FAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":null,"onHeadRuns":0,"previousVersionPct":null,"deltaPts":null,"status":"UNCHECKED","costPerRunGbp":null,"costPerRatingGbp":null,"secondsPerRating":null,"lastTestedAt":null,"fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":null,"farTermMonthlyGbp":null},{"model":"SONNET_55","label":"Sonnet 5.5","lanes":["BATCH_NEAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":null,"onHeadRuns":0,"previousVersionPct":null,"deltaPts":null,"status":"UNCHECKED","costPerRunGbp":null,"costPerRatingGbp":null,"secondsPerRating":null,"lastTestedAt":null,"fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":null,"farTermMonthlyGbp":null}],"modelFixtures":[],"verdict":{"kind":"NO_HEAD","headline":"This build has no version recorded.","model":null,"lines":[{"model":"SONNET_55","label":"Sonnet 5.5","beforePct":null,"afterPct":null},{"model":"HAIKU","label":"Haiku 4.5","beforePct":null,"afterPct":null}],"droppedNonProduction":false},"comparisons":[],"checkDefaults":{"models":["SONNET_55","HAIKU"],"runsPerFixture":3,"missedLastTime":[]},"monthlyNotes":["No monthly figures: no exchange rate has been recorded yet."]}
+CALLS
+SkyRatingEvalRunRepository.findTop500ByOrderByRunTimestampDesc[]
+SkyRatingEvalResultRepository.firstSeenByFixture[]
+GitInfoService.getCommitHash[]
+GitInfoService.getCommitDate[]
+ModelSelectionService.getActiveModel[BATCH_NEAR_TERM]
+ModelSelectionService.getActiveModel[BATCH_FAR_TERM]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+SchedulerJobConfigRepository.findByJobKey[sky_rating_eval]
+SkyRatingEvalService.scheduledModels[]
+ModelSelectionService.getPreviousModel[BATCH_NEAR_TERM]
+ModelSelectionService.getPreviousModel[BATCH_FAR_TERM]
+RunCostProfileService.readFailed[]
+RunCostProfileService.gbpPerUsd[]
+LOGS
+WARN com.gregochr.goldenhour.service.SkyRatingEvalOverviewService Sky-rating eval cron '0 0 3 * * MON' could not be rendered: unknown time zone 'Not/AZone'
+RESULT
+{"head":{"sha":null,"shortSha":null,"message":null,"committedAt":null},"schedule":{"label":"0 0 3 * * MON-FRI","jobStatus":"ACTIVE","models":["HAIKU","SONNET_55"]},"lanes":[{"runType":"BATCH_NEAR_TERM","label":"T and T+1 forecasts","purpose":"Prioritise rating quality","model":"SONNET_55","previousModel":null,"compared":[]},{"runType":"BATCH_FAR_TERM","label":"T+2 and T+3 look-ahead","purpose":"Balance rating quality and cost","model":"HAIKU","previousModel":null,"compared":[]}],"fixtures":[{"name":"copt-hill-5mar-washout","bandLo":1,"bandHi":2,"firstSeenAt":null},{"name":"st-marys-10mar-moderate","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-11mar-false-positive","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"copt-hill-15mar-overcast","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"copt-hill-16mar-horizon-strip","bandLo":3,"bandHi":4,"firstSeenAt":null},{"name":"st-marys-7apr-clear-sky-cap","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"middling-hazy-mixed","bandLo":2,"bandHi":3,"firstSeenAt":null},{"name":"far-corridor-blanket-canvas","bandLo":1,"bandHi":2,"firstSeenAt":null},{"name":"low-hauxley-4oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"steel-rigg-24oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-2dec-cloudless","bandLo":2,"bandHi":2,"firstSeenAt":null}],"versions":[],"sessions":[],"runFixtures":[],"models":[{"model":"HAIKU","label":"Haiku 4.5","lanes":["BATCH_FAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":null,"onHeadRuns":0,"previousVersionPct":null,"deltaPts":null,"status":"UNCHECKED","costPerRunGbp":null,"costPerRatingGbp":null,"secondsPerRating":null,"lastTestedAt":null,"fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":null,"farTermMonthlyGbp":null},{"model":"SONNET_55","label":"Sonnet 5.5","lanes":["BATCH_NEAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":null,"onHeadRuns":0,"previousVersionPct":null,"deltaPts":null,"status":"UNCHECKED","costPerRunGbp":null,"costPerRatingGbp":null,"secondsPerRating":null,"lastTestedAt":null,"fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":null,"farTermMonthlyGbp":null}],"modelFixtures":[],"verdict":{"kind":"NO_HEAD","headline":"This build has no version recorded.","model":null,"lines":[{"model":"SONNET_55","label":"Sonnet 5.5","beforePct":null,"afterPct":null},{"model":"HAIKU","label":"Haiku 4.5","beforePct":null,"afterPct":null}],"droppedNonProduction":false},"comparisons":[],"checkDefaults":{"models":["SONNET_55","HAIKU"],"runsPerFixture":3,"missedLastTime":[]},"monthlyNotes":["No monthly figures: no exchange rate has been recorded yet."]}
+CALLS
+SkyRatingEvalRunRepository.findTop500ByOrderByRunTimestampDesc[]
+SkyRatingEvalResultRepository.firstSeenByFixture[]
+GitInfoService.getCommitHash[]
+GitInfoService.getCommitDate[]
+ModelSelectionService.getActiveModel[BATCH_NEAR_TERM]
+ModelSelectionService.getActiveModel[BATCH_FAR_TERM]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+SchedulerJobConfigRepository.findByJobKey[sky_rating_eval]
+SkyRatingEvalService.scheduledModels[]
+ModelSelectionService.getPreviousModel[BATCH_NEAR_TERM]
+ModelSelectionService.getPreviousModel[BATCH_FAR_TERM]
+RunCostProfileService.readFailed[]
+RunCostProfileService.gbpPerUsd[]
+LOGS
+
+RESULT
+{"head":{"sha":null,"shortSha":null,"message":null,"committedAt":null},"schedule":{"label":"no weekly schedule","jobStatus":"ACTIVE","models":["HAIKU","SONNET_55"]},"lanes":[{"runType":"BATCH_NEAR_TERM","label":"T and T+1 forecasts","purpose":"Prioritise rating quality","model":"SONNET_55","previousModel":null,"compared":[]},{"runType":"BATCH_FAR_TERM","label":"T+2 and T+3 look-ahead","purpose":"Balance rating quality and cost","model":"HAIKU","previousModel":null,"compared":[]}],"fixtures":[{"name":"copt-hill-5mar-washout","bandLo":1,"bandHi":2,"firstSeenAt":null},{"name":"st-marys-10mar-moderate","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-11mar-false-positive","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"copt-hill-15mar-overcast","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"copt-hill-16mar-horizon-strip","bandLo":3,"bandHi":4,"firstSeenAt":null},{"name":"st-marys-7apr-clear-sky-cap","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"middling-hazy-mixed","bandLo":2,"bandHi":3,"firstSeenAt":null},{"name":"far-corridor-blanket-canvas","bandLo":1,"bandHi":2,"firstSeenAt":null},{"name":"low-hauxley-4oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"steel-rigg-24oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-2dec-cloudless","bandLo":2,"bandHi":2,"firstSeenAt":null}],"versions":[],"sessions":[],"runFixtures":[],"models":[{"model":"HAIKU","label":"Haiku 4.5","lanes":["BATCH_FAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":null,"onHeadRuns":0,"previousVersionPct":null,"deltaPts":null,"status":"UNCHECKED","costPerRunGbp":null,"costPerRatingGbp":null,"secondsPerRating":null,"lastTestedAt":null,"fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":null,"farTermMonthlyGbp":null},{"model":"SONNET_55","label":"Sonnet 5.5","lanes":["BATCH_NEAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":null,"onHeadRuns":0,"previousVersionPct":null,"deltaPts":null,"status":"UNCHECKED","costPerRunGbp":null,"costPerRatingGbp":null,"secondsPerRating":null,"lastTestedAt":null,"fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":null,"farTermMonthlyGbp":null}],"modelFixtures":[],"verdict":{"kind":"NO_HEAD","headline":"This build has no version recorded.","model":null,"lines":[{"model":"SONNET_55","label":"Sonnet 5.5","beforePct":null,"afterPct":null},{"model":"HAIKU","label":"Haiku 4.5","beforePct":null,"afterPct":null}],"droppedNonProduction":false},"comparisons":[],"checkDefaults":{"models":["SONNET_55","HAIKU"],"runsPerFixture":3,"missedLastTime":[]},"monthlyNotes":["No monthly figures: no exchange rate has been recorded yet."]}
+CALLS
+SkyRatingEvalRunRepository.findTop500ByOrderByRunTimestampDesc[]
+SkyRatingEvalResultRepository.firstSeenByFixture[]
+GitInfoService.getCommitHash[]
+GitInfoService.getCommitDate[]
+ModelSelectionService.getActiveModel[BATCH_NEAR_TERM]
+ModelSelectionService.getActiveModel[BATCH_FAR_TERM]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+SchedulerJobConfigRepository.findByJobKey[sky_rating_eval]
+SkyRatingEvalService.scheduledModels[]
+ModelSelectionService.getPreviousModel[BATCH_NEAR_TERM]
+ModelSelectionService.getPreviousModel[BATCH_FAR_TERM]
+RunCostProfileService.readFailed[]
+RunCostProfileService.gbpPerUsd[]
+LOGS
+
+RESULT
+{"head":{"sha":null,"shortSha":null,"message":null,"committedAt":null},"schedule":{"label":"weekly, Sun 01:30","jobStatus":"ACTIVE","models":["HAIKU","SONNET_55"]},"lanes":[{"runType":"BATCH_NEAR_TERM","label":"T and T+1 forecasts","purpose":"Prioritise rating quality","model":"SONNET_55","previousModel":null,"compared":[]},{"runType":"BATCH_FAR_TERM","label":"T+2 and T+3 look-ahead","purpose":"Balance rating quality and cost","model":"HAIKU","previousModel":null,"compared":[]}],"fixtures":[{"name":"copt-hill-5mar-washout","bandLo":1,"bandHi":2,"firstSeenAt":null},{"name":"st-marys-10mar-moderate","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-11mar-false-positive","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"copt-hill-15mar-overcast","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"copt-hill-16mar-horizon-strip","bandLo":3,"bandHi":4,"firstSeenAt":null},{"name":"st-marys-7apr-clear-sky-cap","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"middling-hazy-mixed","bandLo":2,"bandHi":3,"firstSeenAt":null},{"name":"far-corridor-blanket-canvas","bandLo":1,"bandHi":2,"firstSeenAt":null},{"name":"low-hauxley-4oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"steel-rigg-24oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-2dec-cloudless","bandLo":2,"bandHi":2,"firstSeenAt":null}],"versions":[],"sessions":[],"runFixtures":[],"models":[{"model":"HAIKU","label":"Haiku 4.5","lanes":["BATCH_FAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":null,"onHeadRuns":0,"previousVersionPct":null,"deltaPts":null,"status":"UNCHECKED","costPerRunGbp":null,"costPerRatingGbp":null,"secondsPerRating":null,"lastTestedAt":null,"fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":null,"farTermMonthlyGbp":null},{"model":"SONNET_55","label":"Sonnet 5.5","lanes":["BATCH_NEAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":null,"onHeadRuns":0,"previousVersionPct":null,"deltaPts":null,"status":"UNCHECKED","costPerRunGbp":null,"costPerRatingGbp":null,"secondsPerRating":null,"lastTestedAt":null,"fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":null,"farTermMonthlyGbp":null}],"modelFixtures":[],"verdict":{"kind":"NO_HEAD","headline":"This build has no version recorded.","model":null,"lines":[{"model":"SONNET_55","label":"Sonnet 5.5","beforePct":null,"afterPct":null},{"model":"HAIKU","label":"Haiku 4.5","beforePct":null,"afterPct":null}],"droppedNonProduction":false},"comparisons":[],"checkDefaults":{"models":["SONNET_55","HAIKU"],"runsPerFixture":3,"missedLastTime":[]},"monthlyNotes":["No monthly figures: no exchange rate has been recorded yet."]}
+CALLS
+SkyRatingEvalRunRepository.findTop500ByOrderByRunTimestampDesc[]
+SkyRatingEvalResultRepository.firstSeenByFixture[]
+GitInfoService.getCommitHash[]
+GitInfoService.getCommitDate[]
+ModelSelectionService.getActiveModel[BATCH_NEAR_TERM]
+ModelSelectionService.getActiveModel[BATCH_FAR_TERM]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+SchedulerJobConfigRepository.findByJobKey[sky_rating_eval]
+SkyRatingEvalService.scheduledModels[]
+ModelSelectionService.getPreviousModel[BATCH_NEAR_TERM]
+ModelSelectionService.getPreviousModel[BATCH_FAR_TERM]
+RunCostProfileService.readFailed[]
+RunCostProfileService.gbpPerUsd[]
+LOGS
+
+RESULT
+{"head":{"sha":null,"shortSha":null,"message":null,"committedAt":null},"schedule":{"label":"weekly, Sun 01:30","jobStatus":"ACTIVE","models":["HAIKU","SONNET_55"]},"lanes":[{"runType":"BATCH_NEAR_TERM","label":"T and T+1 forecasts","purpose":"Prioritise rating quality","model":"SONNET_55","previousModel":null,"compared":[]},{"runType":"BATCH_FAR_TERM","label":"T+2 and T+3 look-ahead","purpose":"Balance rating quality and cost","model":"HAIKU","previousModel":null,"compared":[]}],"fixtures":[{"name":"copt-hill-5mar-washout","bandLo":1,"bandHi":2,"firstSeenAt":null},{"name":"st-marys-10mar-moderate","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-11mar-false-positive","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"copt-hill-15mar-overcast","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"copt-hill-16mar-horizon-strip","bandLo":3,"bandHi":4,"firstSeenAt":null},{"name":"st-marys-7apr-clear-sky-cap","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"middling-hazy-mixed","bandLo":2,"bandHi":3,"firstSeenAt":null},{"name":"far-corridor-blanket-canvas","bandLo":1,"bandHi":2,"firstSeenAt":null},{"name":"low-hauxley-4oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"steel-rigg-24oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-2dec-cloudless","bandLo":2,"bandHi":2,"firstSeenAt":null}],"versions":[],"sessions":[],"runFixtures":[],"models":[{"model":"HAIKU","label":"Haiku 4.5","lanes":["BATCH_FAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":null,"onHeadRuns":0,"previousVersionPct":null,"deltaPts":null,"status":"UNCHECKED","costPerRunGbp":null,"costPerRatingGbp":null,"secondsPerRating":null,"lastTestedAt":null,"fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":null,"farTermMonthlyGbp":null},{"model":"SONNET_55","label":"Sonnet 5.5","lanes":["BATCH_NEAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":null,"onHeadRuns":0,"previousVersionPct":null,"deltaPts":null,"status":"UNCHECKED","costPerRunGbp":null,"costPerRatingGbp":null,"secondsPerRating":null,"lastTestedAt":null,"fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":null,"farTermMonthlyGbp":null}],"modelFixtures":[],"verdict":{"kind":"NO_HEAD","headline":"This build has no version recorded.","model":null,"lines":[{"model":"SONNET_55","label":"Sonnet 5.5","beforePct":null,"afterPct":null},{"model":"HAIKU","label":"Haiku 4.5","beforePct":null,"afterPct":null}],"droppedNonProduction":false},"comparisons":[],"checkDefaults":{"models":["SONNET_55","HAIKU"],"runsPerFixture":3,"missedLastTime":[]},"monthlyNotes":["No monthly figures: no exchange rate has been recorded yet."]}
+CALLS
+SkyRatingEvalRunRepository.findTop500ByOrderByRunTimestampDesc[]
+SkyRatingEvalResultRepository.firstSeenByFixture[]
+GitInfoService.getCommitHash[]
+GitInfoService.getCommitDate[]
+ModelSelectionService.getActiveModel[BATCH_NEAR_TERM]
+ModelSelectionService.getActiveModel[BATCH_FAR_TERM]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+SchedulerJobConfigRepository.findByJobKey[sky_rating_eval]
+SkyRatingEvalService.scheduledModels[]
+ModelSelectionService.getPreviousModel[BATCH_NEAR_TERM]
+ModelSelectionService.getPreviousModel[BATCH_FAR_TERM]
+RunCostProfileService.readFailed[]
+RunCostProfileService.gbpPerUsd[]
+LOGS
+
+RESULT
+{"head":{"sha":null,"shortSha":null,"message":null,"committedAt":null},"schedule":{"label":"weekly, Sun 03:15","jobStatus":"ACTIVE","models":["HAIKU","SONNET_55"]},"lanes":[{"runType":"BATCH_NEAR_TERM","label":"T and T+1 forecasts","purpose":"Prioritise rating quality","model":"SONNET_55","previousModel":null,"compared":[]},{"runType":"BATCH_FAR_TERM","label":"T+2 and T+3 look-ahead","purpose":"Balance rating quality and cost","model":"HAIKU","previousModel":null,"compared":[]}],"fixtures":[{"name":"copt-hill-5mar-washout","bandLo":1,"bandHi":2,"firstSeenAt":null},{"name":"st-marys-10mar-moderate","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-11mar-false-positive","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"copt-hill-15mar-overcast","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"copt-hill-16mar-horizon-strip","bandLo":3,"bandHi":4,"firstSeenAt":null},{"name":"st-marys-7apr-clear-sky-cap","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"middling-hazy-mixed","bandLo":2,"bandHi":3,"firstSeenAt":null},{"name":"far-corridor-blanket-canvas","bandLo":1,"bandHi":2,"firstSeenAt":null},{"name":"low-hauxley-4oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"steel-rigg-24oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-2dec-cloudless","bandLo":2,"bandHi":2,"firstSeenAt":null}],"versions":[],"sessions":[],"runFixtures":[],"models":[{"model":"HAIKU","label":"Haiku 4.5","lanes":["BATCH_FAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":null,"onHeadRuns":0,"previousVersionPct":null,"deltaPts":null,"status":"UNCHECKED","costPerRunGbp":null,"costPerRatingGbp":null,"secondsPerRating":null,"lastTestedAt":null,"fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":null,"farTermMonthlyGbp":null},{"model":"SONNET_55","label":"Sonnet 5.5","lanes":["BATCH_NEAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":null,"onHeadRuns":0,"previousVersionPct":null,"deltaPts":null,"status":"UNCHECKED","costPerRunGbp":null,"costPerRatingGbp":null,"secondsPerRating":null,"lastTestedAt":null,"fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":null,"farTermMonthlyGbp":null}],"modelFixtures":[],"verdict":{"kind":"NO_HEAD","headline":"This build has no version recorded.","model":null,"lines":[{"model":"SONNET_55","label":"Sonnet 5.5","beforePct":null,"afterPct":null},{"model":"HAIKU","label":"Haiku 4.5","beforePct":null,"afterPct":null}],"droppedNonProduction":false},"comparisons":[],"checkDefaults":{"models":["SONNET_55","HAIKU"],"runsPerFixture":3,"missedLastTime":[]},"monthlyNotes":["No monthly figures: no exchange rate has been recorded yet."]}
+CALLS
+SkyRatingEvalRunRepository.findTop500ByOrderByRunTimestampDesc[]
+SkyRatingEvalResultRepository.firstSeenByFixture[]
+GitInfoService.getCommitHash[]
+GitInfoService.getCommitDate[]
+ModelSelectionService.getActiveModel[BATCH_NEAR_TERM]
+ModelSelectionService.getActiveModel[BATCH_FAR_TERM]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+SchedulerJobConfigRepository.findByJobKey[sky_rating_eval]
+SkyRatingEvalService.scheduledModels[]
+ModelSelectionService.getPreviousModel[BATCH_NEAR_TERM]
+ModelSelectionService.getPreviousModel[BATCH_FAR_TERM]
+RunCostProfileService.readFailed[]
+RunCostProfileService.gbpPerUsd[]
+LOGS
+
+RESULT
+{"head":{"sha":null,"shortSha":null,"message":null,"committedAt":null},"schedule":{"label":"0 0 99 * * MON","jobStatus":"ACTIVE","models":["HAIKU","SONNET_55"]},"lanes":[{"runType":"BATCH_NEAR_TERM","label":"T and T+1 forecasts","purpose":"Prioritise rating quality","model":"SONNET_55","previousModel":null,"compared":[]},{"runType":"BATCH_FAR_TERM","label":"T+2 and T+3 look-ahead","purpose":"Balance rating quality and cost","model":"HAIKU","previousModel":null,"compared":[]}],"fixtures":[{"name":"copt-hill-5mar-washout","bandLo":1,"bandHi":2,"firstSeenAt":null},{"name":"st-marys-10mar-moderate","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-11mar-false-positive","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"copt-hill-15mar-overcast","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"copt-hill-16mar-horizon-strip","bandLo":3,"bandHi":4,"firstSeenAt":null},{"name":"st-marys-7apr-clear-sky-cap","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"middling-hazy-mixed","bandLo":2,"bandHi":3,"firstSeenAt":null},{"name":"far-corridor-blanket-canvas","bandLo":1,"bandHi":2,"firstSeenAt":null},{"name":"low-hauxley-4oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"steel-rigg-24oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-2dec-cloudless","bandLo":2,"bandHi":2,"firstSeenAt":null}],"versions":[],"sessions":[],"runFixtures":[],"models":[{"model":"HAIKU","label":"Haiku 4.5","lanes":["BATCH_FAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":null,"onHeadRuns":0,"previousVersionPct":null,"deltaPts":null,"status":"UNCHECKED","costPerRunGbp":null,"costPerRatingGbp":null,"secondsPerRating":null,"lastTestedAt":null,"fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":null,"farTermMonthlyGbp":null},{"model":"SONNET_55","label":"Sonnet 5.5","lanes":["BATCH_NEAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":null,"onHeadRuns":0,"previousVersionPct":null,"deltaPts":null,"status":"UNCHECKED","costPerRunGbp":null,"costPerRatingGbp":null,"secondsPerRating":null,"lastTestedAt":null,"fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":null,"farTermMonthlyGbp":null}],"modelFixtures":[],"verdict":{"kind":"NO_HEAD","headline":"This build has no version recorded.","model":null,"lines":[{"model":"SONNET_55","label":"Sonnet 5.5","beforePct":null,"afterPct":null},{"model":"HAIKU","label":"Haiku 4.5","beforePct":null,"afterPct":null}],"droppedNonProduction":false},"comparisons":[],"checkDefaults":{"models":["SONNET_55","HAIKU"],"runsPerFixture":3,"missedLastTime":[]},"monthlyNotes":["No monthly figures: no exchange rate has been recorded yet."]}
+CALLS
+SkyRatingEvalRunRepository.findTop500ByOrderByRunTimestampDesc[]
+SkyRatingEvalResultRepository.firstSeenByFixture[]
+GitInfoService.getCommitHash[]
+GitInfoService.getCommitDate[]
+ModelSelectionService.getActiveModel[BATCH_NEAR_TERM]
+ModelSelectionService.getActiveModel[BATCH_FAR_TERM]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+SchedulerJobConfigRepository.findByJobKey[sky_rating_eval]
+SkyRatingEvalService.scheduledModels[]
+ModelSelectionService.getPreviousModel[BATCH_NEAR_TERM]
+ModelSelectionService.getPreviousModel[BATCH_FAR_TERM]
+RunCostProfileService.readFailed[]
+RunCostProfileService.gbpPerUsd[]
+LOGS
+WARN com.gregochr.goldenhour.service.SkyRatingEvalOverviewService Sky-rating eval cron '0 0 99 * * MON' could not be rendered: Invalid value for HourOfDay (valid values 0 - 23): 99 '99' in cron expression "0 0 99 * * MON"
+RESULT
+{"head":{"sha":null,"shortSha":null,"message":null,"committedAt":null},"schedule":{"label":"0 0 3 * * MON","jobStatus":"ACTIVE","models":["HAIKU","SONNET_55"]},"lanes":[{"runType":"BATCH_NEAR_TERM","label":"T and T+1 forecasts","purpose":"Prioritise rating quality","model":"SONNET_55","previousModel":null,"compared":[]},{"runType":"BATCH_FAR_TERM","label":"T+2 and T+3 look-ahead","purpose":"Balance rating quality and cost","model":"HAIKU","previousModel":null,"compared":[]}],"fixtures":[{"name":"copt-hill-5mar-washout","bandLo":1,"bandHi":2,"firstSeenAt":null},{"name":"st-marys-10mar-moderate","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-11mar-false-positive","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"copt-hill-15mar-overcast","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"copt-hill-16mar-horizon-strip","bandLo":3,"bandHi":4,"firstSeenAt":null},{"name":"st-marys-7apr-clear-sky-cap","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"middling-hazy-mixed","bandLo":2,"bandHi":3,"firstSeenAt":null},{"name":"far-corridor-blanket-canvas","bandLo":1,"bandHi":2,"firstSeenAt":null},{"name":"low-hauxley-4oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"steel-rigg-24oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-2dec-cloudless","bandLo":2,"bandHi":2,"firstSeenAt":null}],"versions":[],"sessions":[],"runFixtures":[],"models":[{"model":"HAIKU","label":"Haiku 4.5","lanes":["BATCH_FAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":null,"onHeadRuns":0,"previousVersionPct":null,"deltaPts":null,"status":"UNCHECKED","costPerRunGbp":null,"costPerRatingGbp":null,"secondsPerRating":null,"lastTestedAt":null,"fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":null,"farTermMonthlyGbp":null},{"model":"SONNET_55","label":"Sonnet 5.5","lanes":["BATCH_NEAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":null,"onHeadRuns":0,"previousVersionPct":null,"deltaPts":null,"status":"UNCHECKED","costPerRunGbp":null,"costPerRatingGbp":null,"secondsPerRating":null,"lastTestedAt":null,"fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":null,"farTermMonthlyGbp":null}],"modelFixtures":[],"verdict":{"kind":"NO_HEAD","headline":"This build has no version recorded.","model":null,"lines":[{"model":"SONNET_55","label":"Sonnet 5.5","beforePct":null,"afterPct":null},{"model":"HAIKU","label":"Haiku 4.5","beforePct":null,"afterPct":null}],"droppedNonProduction":false},"comparisons":[],"checkDefaults":{"models":["SONNET_55","HAIKU"],"runsPerFixture":3,"missedLastTime":[]},"monthlyNotes":["No monthly figures: no exchange rate has been recorded yet."]}
+CALLS
+SkyRatingEvalRunRepository.findTop500ByOrderByRunTimestampDesc[]
+SkyRatingEvalResultRepository.firstSeenByFixture[]
+GitInfoService.getCommitHash[]
+GitInfoService.getCommitDate[]
+ModelSelectionService.getActiveModel[BATCH_NEAR_TERM]
+ModelSelectionService.getActiveModel[BATCH_FAR_TERM]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+SchedulerJobConfigRepository.findByJobKey[sky_rating_eval]
+SkyRatingEvalService.scheduledModels[]
+ModelSelectionService.getPreviousModel[BATCH_NEAR_TERM]
+ModelSelectionService.getPreviousModel[BATCH_FAR_TERM]
+RunCostProfileService.readFailed[]
+RunCostProfileService.gbpPerUsd[]
+LOGS
+WARN com.gregochr.goldenhour.service.SkyRatingEvalOverviewService Sky-rating eval cron '0 0 3 * * MON' could not be rendered: unknown time zone 'Not/AZone'
+RESULT
+{"head":{"sha":null,"shortSha":null,"message":null,"committedAt":null},"schedule":{"label":"0 0 3 * * MON-FRI","jobStatus":"ACTIVE","models":["HAIKU","SONNET_55"]},"lanes":[{"runType":"BATCH_NEAR_TERM","label":"T and T+1 forecasts","purpose":"Prioritise rating quality","model":"SONNET_55","previousModel":null,"compared":[]},{"runType":"BATCH_FAR_TERM","label":"T+2 and T+3 look-ahead","purpose":"Balance rating quality and cost","model":"HAIKU","previousModel":null,"compared":[]}],"fixtures":[{"name":"copt-hill-5mar-washout","bandLo":1,"bandHi":2,"firstSeenAt":null},{"name":"st-marys-10mar-moderate","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-11mar-false-positive","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"copt-hill-15mar-overcast","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"copt-hill-16mar-horizon-strip","bandLo":3,"bandHi":4,"firstSeenAt":null},{"name":"st-marys-7apr-clear-sky-cap","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"middling-hazy-mixed","bandLo":2,"bandHi":3,"firstSeenAt":null},{"name":"far-corridor-blanket-canvas","bandLo":1,"bandHi":2,"firstSeenAt":null},{"name":"low-hauxley-4oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"steel-rigg-24oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-2dec-cloudless","bandLo":2,"bandHi":2,"firstSeenAt":null}],"versions":[],"sessions":[],"runFixtures":[],"models":[{"model":"HAIKU","label":"Haiku 4.5","lanes":["BATCH_FAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":null,"onHeadRuns":0,"previousVersionPct":null,"deltaPts":null,"status":"UNCHECKED","costPerRunGbp":null,"costPerRatingGbp":null,"secondsPerRating":null,"lastTestedAt":null,"fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":null,"farTermMonthlyGbp":null},{"model":"SONNET_55","label":"Sonnet 5.5","lanes":["BATCH_NEAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":null,"onHeadRuns":0,"previousVersionPct":null,"deltaPts":null,"status":"UNCHECKED","costPerRunGbp":null,"costPerRatingGbp":null,"secondsPerRating":null,"lastTestedAt":null,"fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":null,"farTermMonthlyGbp":null}],"modelFixtures":[],"verdict":{"kind":"NO_HEAD","headline":"This build has no version recorded.","model":null,"lines":[{"model":"SONNET_55","label":"Sonnet 5.5","beforePct":null,"afterPct":null},{"model":"HAIKU","label":"Haiku 4.5","beforePct":null,"afterPct":null}],"droppedNonProduction":false},"comparisons":[],"checkDefaults":{"models":["SONNET_55","HAIKU"],"runsPerFixture":3,"missedLastTime":[]},"monthlyNotes":["No monthly figures: no exchange rate has been recorded yet."]}
+CALLS
+SkyRatingEvalRunRepository.findTop500ByOrderByRunTimestampDesc[]
+SkyRatingEvalResultRepository.firstSeenByFixture[]
+GitInfoService.getCommitHash[]
+GitInfoService.getCommitDate[]
+ModelSelectionService.getActiveModel[BATCH_NEAR_TERM]
+ModelSelectionService.getActiveModel[BATCH_FAR_TERM]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+SchedulerJobConfigRepository.findByJobKey[sky_rating_eval]
+SkyRatingEvalService.scheduledModels[]
+ModelSelectionService.getPreviousModel[BATCH_NEAR_TERM]
+ModelSelectionService.getPreviousModel[BATCH_FAR_TERM]
+RunCostProfileService.readFailed[]
+RunCostProfileService.gbpPerUsd[]
+LOGS
+
+RESULT
+{"head":{"sha":null,"shortSha":null,"message":null,"committedAt":null},"schedule":{"label":"no weekly schedule","jobStatus":"ACTIVE","models":["HAIKU","SONNET_55"]},"lanes":[{"runType":"BATCH_NEAR_TERM","label":"T and T+1 forecasts","purpose":"Prioritise rating quality","model":"SONNET_55","previousModel":null,"compared":[]},{"runType":"BATCH_FAR_TERM","label":"T+2 and T+3 look-ahead","purpose":"Balance rating quality and cost","model":"HAIKU","previousModel":null,"compared":[]}],"fixtures":[{"name":"copt-hill-5mar-washout","bandLo":1,"bandHi":2,"firstSeenAt":null},{"name":"st-marys-10mar-moderate","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-11mar-false-positive","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"copt-hill-15mar-overcast","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"copt-hill-16mar-horizon-strip","bandLo":3,"bandHi":4,"firstSeenAt":null},{"name":"st-marys-7apr-clear-sky-cap","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"middling-hazy-mixed","bandLo":2,"bandHi":3,"firstSeenAt":null},{"name":"far-corridor-blanket-canvas","bandLo":1,"bandHi":2,"firstSeenAt":null},{"name":"low-hauxley-4oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"steel-rigg-24oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-2dec-cloudless","bandLo":2,"bandHi":2,"firstSeenAt":null}],"versions":[],"sessions":[],"runFixtures":[],"models":[{"model":"HAIKU","label":"Haiku 4.5","lanes":["BATCH_FAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":null,"onHeadRuns":0,"previousVersionPct":null,"deltaPts":null,"status":"UNCHECKED","costPerRunGbp":null,"costPerRatingGbp":null,"secondsPerRating":null,"lastTestedAt":null,"fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":null,"farTermMonthlyGbp":null},{"model":"SONNET_55","label":"Sonnet 5.5","lanes":["BATCH_NEAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":null,"onHeadRuns":0,"previousVersionPct":null,"deltaPts":null,"status":"UNCHECKED","costPerRunGbp":null,"costPerRatingGbp":null,"secondsPerRating":null,"lastTestedAt":null,"fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":null,"farTermMonthlyGbp":null}],"modelFixtures":[],"verdict":{"kind":"NO_HEAD","headline":"This build has no version recorded.","model":null,"lines":[{"model":"SONNET_55","label":"Sonnet 5.5","beforePct":null,"afterPct":null},{"model":"HAIKU","label":"Haiku 4.5","beforePct":null,"afterPct":null}],"droppedNonProduction":false},"comparisons":[],"checkDefaults":{"models":["SONNET_55","HAIKU"],"runsPerFixture":3,"missedLastTime":[]},"monthlyNotes":["No monthly figures: no exchange rate has been recorded yet."]}
+CALLS
+SkyRatingEvalRunRepository.findTop500ByOrderByRunTimestampDesc[]
+SkyRatingEvalResultRepository.firstSeenByFixture[]
+GitInfoService.getCommitHash[]
+GitInfoService.getCommitDate[]
+ModelSelectionService.getActiveModel[BATCH_NEAR_TERM]
+ModelSelectionService.getActiveModel[BATCH_FAR_TERM]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+SchedulerJobConfigRepository.findByJobKey[sky_rating_eval]
+SkyRatingEvalService.scheduledModels[]
+ModelSelectionService.getPreviousModel[BATCH_NEAR_TERM]
+ModelSelectionService.getPreviousModel[BATCH_FAR_TERM]
+RunCostProfileService.readFailed[]
+RunCostProfileService.gbpPerUsd[]
+LOGS
+
+RESULT
+{"head":{"sha":null,"shortSha":null,"message":null,"committedAt":null},"schedule":{"label":"weekly run paused","jobStatus":"PAUSED","models":["HAIKU","SONNET_55"]},"lanes":[{"runType":"BATCH_NEAR_TERM","label":"T and T+1 forecasts","purpose":"Prioritise rating quality","model":"SONNET_55","previousModel":null,"compared":[]},{"runType":"BATCH_FAR_TERM","label":"T+2 and T+3 look-ahead","purpose":"Balance rating quality and cost","model":"HAIKU","previousModel":null,"compared":[]}],"fixtures":[{"name":"copt-hill-5mar-washout","bandLo":1,"bandHi":2,"firstSeenAt":null},{"name":"st-marys-10mar-moderate","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-11mar-false-positive","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"copt-hill-15mar-overcast","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"copt-hill-16mar-horizon-strip","bandLo":3,"bandHi":4,"firstSeenAt":null},{"name":"st-marys-7apr-clear-sky-cap","bandLo":1,"bandHi":3,"firstSeenAt":null},{"name":"middling-hazy-mixed","bandLo":2,"bandHi":3,"firstSeenAt":null},{"name":"far-corridor-blanket-canvas","bandLo":1,"bandHi":2,"firstSeenAt":null},{"name":"low-hauxley-4oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"steel-rigg-24oct-worth-going","bandLo":4,"bandHi":4,"firstSeenAt":null},{"name":"copt-hill-2dec-cloudless","bandLo":2,"bandHi":2,"firstSeenAt":null}],"versions":[],"sessions":[],"runFixtures":[],"models":[{"model":"HAIKU","label":"Haiku 4.5","lanes":["BATCH_FAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":null,"onHeadRuns":0,"previousVersionPct":null,"deltaPts":null,"status":"UNCHECKED","costPerRunGbp":null,"costPerRatingGbp":null,"secondsPerRating":null,"lastTestedAt":null,"fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":null,"farTermMonthlyGbp":null},{"model":"SONNET_55","label":"Sonnet 5.5","lanes":["BATCH_NEAR_TERM"],"last4WeeklyPct":null,"last4Below":0,"last4Above":0,"last4Ratings":0,"onHeadPct":null,"onHeadRuns":0,"previousVersionPct":null,"deltaPts":null,"status":"UNCHECKED","costPerRunGbp":null,"costPerRatingGbp":null,"secondsPerRating":null,"lastTestedAt":null,"fresh":false,"outputTokensPerRating":null,"nearTermMonthlyGbp":null,"farTermMonthlyGbp":null}],"modelFixtures":[],"verdict":{"kind":"NO_HEAD","headline":"This build has no version recorded.","model":null,"lines":[{"model":"SONNET_55","label":"Sonnet 5.5","beforePct":null,"afterPct":null},{"model":"HAIKU","label":"Haiku 4.5","beforePct":null,"afterPct":null}],"droppedNonProduction":false},"comparisons":[],"checkDefaults":{"models":["SONNET_55","HAIKU"],"runsPerFixture":3,"missedLastTime":[]},"monthlyNotes":["No monthly figures: no exchange rate has been recorded yet."]}
+CALLS
+SkyRatingEvalRunRepository.findTop500ByOrderByRunTimestampDesc[]
+SkyRatingEvalResultRepository.firstSeenByFixture[]
+GitInfoService.getCommitHash[]
+GitInfoService.getCommitDate[]
+ModelSelectionService.getActiveModel[BATCH_NEAR_TERM]
+ModelSelectionService.getActiveModel[BATCH_FAR_TERM]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+RunCostProfileService.laneBasis[BATCH_NEAR_TERM, SONNET_55]
+RunCostProfileService.laneBasis[BATCH_FAR_TERM, HAIKU]
+SchedulerJobConfigRepository.findByJobKey[sky_rating_eval]
+SkyRatingEvalService.scheduledModels[]
+ModelSelectionService.getPreviousModel[BATCH_NEAR_TERM]
+ModelSelectionService.getPreviousModel[BATCH_FAR_TERM]
+RunCostProfileService.readFailed[]
+RunCostProfileService.gbpPerUsd[]
+LOGS
+
