@@ -414,14 +414,6 @@
       "count": 1
     }
   },
-  "src/components/subregions/SubRegionSettingsSection.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/tides/TideStatsPanel.jsx": {
     "max-lines-per-function": {
       "count": 1
