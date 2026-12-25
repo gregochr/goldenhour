@@ -54,6 +54,9 @@ class PlaceMatchingTest {
         assertThat(match("X", List.of("Heu", "Big Heugh", "Heugh Bay"), "heugh bay"))
                 .isEqualTo(new NameMatch(true, "Heugh Bay"));
         assertThat(match("X", ALIASES, "heugh")).isEqualTo(new NameMatch(false, "Heugh Bay"));
+        assertThat(match("X", List.of("Heugh  --  --  Bay", "A Heugh Bay"), "heugh bay"))
+                .as("the equal alias is the longer text")
+                .isEqualTo(new NameMatch(true, "Heugh  --  --  Bay"));
     }
 
     @Test

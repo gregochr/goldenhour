@@ -284,16 +284,8 @@
   "com/gregochr/goldenhour/service/ask/AskAnswerValidator.java": {
     "FileLength": 1
   },
-  "com/gregochr/goldenhour/service/ask/AskCompanionLine.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/service/ask/AskPromptBuilder.java": {
     "FileLength": 1
-  },
-  "com/gregochr/goldenhour/service/ask/AskReadyFreshness.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
   },
   "com/gregochr/goldenhour/service/ask/AskReadyPrecompute.java": {
     "ClassFanOutComplexity": 1
@@ -319,23 +311,9 @@
   "com/gregochr/goldenhour/service/ask/AskWindowId.java": {
     "NPathComplexity": 1
   },
-  "com/gregochr/goldenhour/service/ask/CaffeineAskAnswerCache.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/service/ask/ClaudeAskEngine.java": {
     "ClassFanOutComplexity": 1,
     "FileLength": 1
-  },
-  "com/gregochr/goldenhour/service/ask/KeywordAskIntentMatcher.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/ask/ReadyIntentRules.java": {
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/ask/tools/PlaceMatching.java": {
-    "NPathComplexity": 1
   },
   "com/gregochr/goldenhour/service/aurora/AuroraForecastRunService.java": {
     "ClassFanOutComplexity": 1,
