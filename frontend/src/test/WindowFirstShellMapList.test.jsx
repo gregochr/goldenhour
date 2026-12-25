@@ -361,3 +361,22 @@ describe('WindowFirstShell: the Map List door after the shell re-renders (split 
     expect(new Set(seen).size).toBe(1);
   });
 });
+
+describe('WindowFirstShell: a press on the scrim with the list over the map (pinned before the map view moved)', () => {
+  it('leaves the map view open while the list stands, and closes it once the list has gone', async () => {
+    renderShell(baseRequest());
+    await press();
+    const scrim = screen.getByTestId('map-screen-scrim');
+    const pressScrim = () => act(async () => {
+      fireEvent.pointerDown(scrim);
+      fireEvent.click(scrim);
+    });
+
+    await pressScrim();
+    expect(screen.getByTestId('map-screen')).not.toHaveAttribute('hidden');
+
+    fireEvent.click(screen.getByTestId('window-spot-sheet-close'));
+    await pressScrim();
+    await vi.waitFor(() => expect(screen.getByTestId('map-screen')).toHaveAttribute('hidden'));
+  });
+});

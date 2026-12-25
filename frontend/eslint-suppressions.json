@@ -255,13 +255,7 @@
     "complexity": {
       "count": 1
     },
-    "max-lines": {
-      "count": 1
-    },
     "max-lines-per-function": {
-      "count": 1
-    },
-    "max-statements": {
       "count": 1
     }
   },
@@ -704,11 +698,6 @@
     }
   },
   "src/components/shared/ProUpsell.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/skyeval/AccuracyChart.jsx": {
     "max-lines-per-function": {
       "count": 1
     }

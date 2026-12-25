@@ -910,6 +910,30 @@ describe('areas in Find (F2)', () => {
       expect(screen.getByTestId('map-screen')).not.toHaveAttribute('hidden');
     });
   });
+
+  describe('the area sheet\'s doors onto the map (pinned before F7c)', () => {
+    it('offers no door with a map pane and nothing to map (aurora with no forecast)', async () => {
+      await openWall({ mapPane: MAP_PANE });
+
+      for (const row of screen.getAllByTestId('area-sheet-spot')) expect(row.tagName).not.toBe('BUTTON');
+      expect(screen.queryByTestId('area-sheet-map')).toBeNull();
+    });
+
+    it('returns focus to Find after a place opened from the sheet Find opened', async () => {
+      await openWall(mapProps());
+      await act(async () => { fireEvent.click(screen.getAllByTestId('area-sheet-spot')[0]); });
+      await settle();
+      expect(viewOpen()).toBe(true);
+
+      await act(async () => {
+        fireEvent.pointerDown(screen.getByTestId('map-screen-scrim'));
+        fireEvent.click(screen.getByTestId('map-screen-scrim'));
+      });
+      await settle();
+
+      await waitFor(() => expect(findButton()).toHaveFocus());
+    });
+  });
 });
 
 describe('Your places through the shell (find-and-favourites-plan.md F4)', () => {
@@ -1109,6 +1133,22 @@ describe('Your places through the shell (find-and-favourites-plan.md F4)', () =>
       fireEvent.click(await screen.findByTestId('your-places-chip'));
 
       expect(onOpenMapTab.mock.calls[0][0]).toMatchObject({ locationName: 'Whitby', frame: 'home-and-place' });
+    });
+  });
+
+  describe('the masthead under the area sheet (pinned before F7a)', () => {
+    it("takes the Find button out of the tab order while a chip's area sheet is open", async () => {
+      // An area with nothing rated: its chip opens the sheet rather than a window on the map.
+      fetchAreaOutlook.mockResolvedValue([]);
+      favouritesCtx = favouritesValue({ areas: [1], bookmarkedAreas: [WALL] });
+      mount({ ctx: favCtx() });
+      await ready();
+      expect(findButton()).not.toHaveAttribute('tabindex');
+
+      await act(async () => { fireEvent.click(await screen.findByTestId('your-places-chip')); });
+
+      expect(await screen.findByTestId('area-sheet')).toBeInTheDocument();
+      expect(findButton()).toHaveAttribute('tabindex', '-1');
     });
   });
 });

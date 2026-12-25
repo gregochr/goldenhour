@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useAskPlaceSlotOffer } from '../context/AskPlaceSlotContext.jsx';
+import useDockColumn from './useDockColumn.js';
 
 /**
  * Ask PhotoCast's dock state (shell-app-split-plan.md W9c): whether the reader has it open, its release, which of it and
- * the docked guide holds the column, what it offers the Map's place panel, and whether it comes back quietly. The
+ * the docked guide holds the column and where that column begins, what it offers the Map's place panel, and whether it comes back quietly. The
  * handlers that open and close it are `useShellAskDockControls`', so the hook returns the setter.
  *
  * @param {object} options
@@ -13,11 +14,13 @@ import { useAskPlaceSlotOffer } from '../context/AskPlaceSlotContext.jsx';
  * @param {{open: boolean, presentation: ?string, lastClose: {restoreFocus: boolean, doorInDock: boolean}}} options.guide
  *        the in-app guide
  * @param {string} options.askSurface the band by width
- * @returns {{guideDockShown: boolean, askDockShown: boolean, dockQuiet: boolean, askPlaceSlot: object,
- *   setAskDockOpen: function(boolean)}}
+ * @param {boolean} options.mapOpen the map view is open, so it needs to know where the column begins
+ * @param {{current: ?Element}} options.shellRef the shell root the column lives in
+ * @returns {{guideDockShown: boolean, askDockShown: boolean, dockedRow: boolean, dockEdge: number, dockQuiet: boolean,
+ *   askPlaceSlot: object, setAskDockOpen: function(boolean)}}
  */
 export default function useAskDock({
-  askDockEntry, askDocked, operationsShown, guide, askSurface,
+  askDockEntry, askDocked, operationsShown, guide, askSurface, mapOpen, shellRef,
 }) {
   /**
    * Whether Ask PhotoCast's DOCK is open (F2) — its own state, deliberately not a value of
@@ -62,7 +65,10 @@ export default function useAskDock({
   } else if (dockQuiet && !askDockShown) {
     setDockQuiet(false);
   }
+  const { dockedRow, dockEdge } = useDockColumn({
+    askDockShown, guideDockShown, mapOpen, shellRef,
+  });
   return {
-    guideDockShown, askDockShown, dockQuiet, askPlaceSlot, setAskDockOpen,
+    guideDockShown, askDockShown, dockedRow, dockEdge, dockQuiet, askPlaceSlot, setAskDockOpen,
   };
 }

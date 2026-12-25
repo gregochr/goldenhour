@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import useShellScreenState from '../hooks/useShellScreenState.js';
 import useMapViewState from '../hooks/useMapViewState.js';
 import useScreenReport from '../hooks/useScreenReport.js';
@@ -40,5 +40,45 @@ describe('useShellScreenState', () => {
   ])('reports %s to App', (screenName, input, mapOpen) => {
     run(input, mapOpen);
     expect(useScreenReport).toHaveBeenCalledWith(screenName, report);
+  });
+});
+
+describe('useShellScreenState: the pane\'s route and the menu button', () => {
+  const route = { date: '2026-12-24', eventType: 'SUNSET', locationId: 4 };
+  const applied = (next, prev) => {
+    const setMapRoute = vi.fn();
+    vi.mocked(useMapViewState).mockReturnValue({ mapOpen: false, setMapRoute });
+    const { result } = renderHook(() => useShellScreenState({ mapPane: PANE, operationsOpen: false }));
+    act(() => { result.current.handleMapRoute(next); });
+    return setMapRoute.mock.calls[0][0](prev);
+  };
+
+  it('keeps the same object while date, event and place are unchanged', () => {
+    expect(applied({ ...route }, route)).toBe(route);
+  });
+
+  it.each([
+    ['date', { date: '2026-12-25' }],
+    ['event', { eventType: 'SUNRISE' }],
+    ['place', { locationId: 5 }],
+  ])('takes the new route when the %s changes', (_name, change) => {
+    const next = { ...route, ...change };
+    expect(applied(next, route)).toBe(next);
+  });
+
+  it('takes whatever comes first or clears', () => {
+    expect(applied(route, null)).toBe(route);
+    expect(applied(null, route)).toBeNull();
+  });
+
+  it('keeps one handler and one menu button ref across renders', () => {
+    const setMapRoute = vi.fn();
+    vi.mocked(useMapViewState).mockReturnValue({ mapOpen: false, setMapRoute });
+    const { result, rerender } = renderHook(() => useShellScreenState({ mapPane: PANE, operationsOpen: false }));
+    const { handleMapRoute, menuBtnRef } = result.current;
+    rerender();
+    expect(result.current.handleMapRoute).toBe(handleMapRoute);
+    expect(result.current.menuBtnRef).toBe(menuBtnRef);
+    expect(menuBtnRef).toStrictEqual({ current: null });
   });
 });

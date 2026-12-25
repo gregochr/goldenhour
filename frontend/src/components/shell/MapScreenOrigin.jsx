@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 
 /**
  * The map view's origin chip and its away-from-home button, handed to {@code MapScreen} as its {@code origin} node.
- * The shell draws it only when there is an origin base name or a home place. Off the phone it is the inert chip naming
+ * {@code ShellMapView} draws it only when there is an origin base name or a home place. Off the phone it is the inert chip naming
  * where every drive time is measured from; on the phone only the ⌂ button remains (the phone's origin is
  * {@link MapScreenOriginFact}), and it rides the window control's pull-down ({@code originSlot}), not the header.
  *

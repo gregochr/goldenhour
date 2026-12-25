@@ -1,4 +1,4 @@
-import React, { Suspense } from 'react';
+import React, { Suspense, useCallback, useState } from 'react';
 import PropTypes from 'prop-types';
 import { ASK_DOCK_CONTEXT } from '../../utils/shellTables.js';
 import ChunkErrorBoundary from '../shared/ChunkErrorBoundary.jsx';
@@ -28,6 +28,11 @@ export default function ShellAskDocks({
   screenFocusNode, dockQuiet, askContent,
 }) {
   const { askViewSpec, askPickActions, askPlanActions } = askContent;
+  // Whether the stand-in was drawn for this opening: it has already run the column's width-in, so the dock must not
+  // (from 0 again, the page beside it jumped wide and narrowed). Forgotten once the dock is no longer shown.
+  const [held, setHeld] = useState(false);
+  const holdColumn = useCallback(() => setHeld(true), []);
+  if (held && !askDockShown) setHeld(false);
   return (
     <>
       {/* Ask PhotoCast's DOCK — the second child of the root row, a sibling of the whole shell column
@@ -40,7 +45,7 @@ export default function ShellAskDocks({
           on Plan and Coming up it sticks to the viewport with the input row at its foot. */}
       {askDockShown && (
         <ChunkErrorBoundary variant="inline" label="Ask PhotoCast" id={ASK_DOCK_ID} onClose={closeAskDock}>
-        <Suspense fallback={<AskDockFallback band={askSurface} sticky />}>
+        <Suspense fallback={<AskDockFallback band={askSurface} sticky onShown={holdColumn} />}>
         <AskDock
           band={askSurface}
           sticky
@@ -54,6 +59,7 @@ export default function ShellAskDocks({
           pickActions={askPickActions}
           planActions={askPlanActions}
           focusOnMount={!dockQuiet}
+          held={held}
         />
         </Suspense>
         </ChunkErrorBoundary>

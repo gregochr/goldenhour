@@ -18,6 +18,7 @@ import com.gregochr.goldenhour.model.BriefingRegion;
 import com.gregochr.goldenhour.model.BriefingSlot;
 import com.gregochr.goldenhour.model.CacheDiagnostics;
 import com.gregochr.goldenhour.model.CallOutcome;
+import com.gregochr.goldenhour.model.DisplayVerdict;
 import com.gregochr.goldenhour.model.HttpExchange;
 import com.gregochr.goldenhour.model.ModelUsage;
 import com.gregochr.goldenhour.model.TokenUsage;
@@ -48,10 +49,12 @@ import java.util.regex.Pattern;
  * one slot.
  *
  * <p>After the briefing triage builds the day → event → region hierarchy, this service
- * enriches each region with a short (~10 word) explanation. Under the Gate 2 redesign,
- * weather-condition STANDDOWN regions now receive a gloss too — the gloss reflects
- * Claude's actual evaluation rather than assuming a positive GO/MARGINAL framing.
- * Regions with no slots are skipped (gloss left null).
+ * enriches each region with a short (~10 word) explanation. The model is told the verdict
+ * readers see beside the text ({@link BriefingRegion#displayVerdict()}), never the weather
+ * screen's, so the two agree. When the ratings set that verdict the input carries the rating
+ * statistics; when they did not, it carries the screen's GO and MARGINAL counts instead.
+ * Every region with a slot is glossed, stood down or not; a region with none is skipped
+ * (gloss left null).
  *
  * <p>Calls are made in parallel using virtual threads with a concurrency cap. Each call
  * is individually error-handled — a failed gloss never blocks the briefing.
@@ -67,12 +70,12 @@ public class BriefingGlossService {
     /**
      * Version of everything that turns the model's output into the stored gloss. It is part of the
      * reuse key, so <b>bump it whenever the post-processing changes</b>: {@code sanitizeBrand},
-     * {@code truncateToWords(7)}, the leaked-field drop ({@link #LEAKED_FIELD_NAME} and
-     * {@code withoutLeakedFieldName}), the JSON-parse fallback — or anything else between the raw
+     * {@code truncateToWords(7)}, the leaked-input drop ({@link #LEAKED_INPUT_TOKEN} and
+     * {@code withoutLeakedInputToken}), the JSON-parse fallback — or anything else between the raw
      * response and the headline and detail that are kept. A change to {@code SYSTEM_PROMPT}, the
      * model setting or the user message needs no bump: those are hashed into the key directly.
      */
-    static final String GLOSS_VERSION = "2";
+    static final String GLOSS_VERSION = "3";
 
     /** Maximum concurrent Haiku calls. */
     private static final int MAX_CONCURRENCY = 10;
@@ -81,18 +84,18 @@ public class BriefingGlossService {
      * The multi-word camelCase keys {@code buildUserMessage} writes into the model input. If the
      * model echoes one into the prose it is a leak, and the affected half is dropped. A new
      * {@code node.put} key of that shape must be added here. Single-word keys (region, event, date,
-     * verdict) are ordinary English and deliberately absent.
+     * verdict) are ordinary English and deliberately absent. The verdict codes are listed too,
+     * matched case-sensitively as whole words, so "maybe", "Awaiting" and "stand down" survive.
      */
-    private static final Pattern LEAKED_FIELD_NAME = Pattern.compile(
+    private static final Pattern LEAKED_INPUT_TOKEN = Pattern.compile(
             "\\b(cloudLow|cloudMid|cloudHigh|clearAllLayers|buildingTrend|tideAlignedCount|hasKingTide"
                     + "|hasSpringTide|coastalLocationCount|goCount|marginalCount|totalLocations"
                     + "|claudeRatedCount|claudeHighRatedCount|claudeMediumRatedCount|claudeAverageRating"
-                    + "|claudeCoverageRatio|lowCoverage|cloudSampledOnHorizons)\\b");
+                    + "|claudeCoverageRatio|lowCoverage|cloudSampledOnHorizons"
+                    + "|WORTH_IT|STAND_DOWN|UNRATED|AWAITING|MAYBE)\\b");
 
     /**
-     * The average rating above which the prompt invites optimistic language, and at or above which
-     * a well-covered region cannot be described as clear sky: the evaluation caps a cloudless sky at
-     * three stars, so an average this high means the full analysis saw a cloud canvas.
+     * The average rating above which the prompt invites optimistic language.
      */
     static final double OPTIMISTIC_AVERAGE_RATING = 3.5;
 
@@ -129,15 +132,15 @@ public class BriefingGlossService {
             FIELD NAMES: The input's camelCase keys (clearAllLayers, buildingTrend, goCount, \
             cloudLow and the rest) are data labels for you only. Never write a key in the \
             headline or detail — say it in plain English ("clear skies at every level", \
-            "cloud building", "three spots rated Go").
+            "cloud building", "three coastal spots").
             PHOTOCAST SCORES: The input may include claudeRatedCount, claudeHighRatedCount, \
             claudeMediumRatedCount, and claudeAverageRating fields. When present, these \
             are per-location PhotoCast evaluation scores from the full atmospheric analysis. \
             Use them to calibrate your language: a claudeAverageRating above @OPTIMISTIC_AVERAGE@ justifies \
-            optimistic language; below 2.5 warrants caution even if the triage verdict is GO. \
+            optimistic language; below 2.5 warrants caution. \
             Never say the ratings are mistaken or explain them away; if the cloud figures and the \
             ratings seem to disagree, describe the cloud plainly and let the ratings stand. \
-            When absent, base your assessment on the cloud and tide data alone.
+            When absent, describe the cloud and tide data and follow the VERDICT rule.
             COVERAGE: The input may include claudeCoverageRatio and lowCoverage, indicating what \
             fraction of the region's totalLocations were PhotoCast-evaluated (claudeRatedCount of \
             totalLocations). When lowCoverage is true, only a few spots were evaluated — so the \
@@ -150,11 +153,24 @@ public class BriefingGlossService {
             BRANDING: Never name the evaluation engine "Claude" or "Anthropic" in the headline \
             or detail. The product is "PhotoCast" — write "PhotoCast-rated" or simply \
             "rated"/"evaluated" if you need to credit the assessment.
-            STANDDOWN regions: when the input verdict is STANDDOWN, conditions are poor \
-            across the region — write a cautionary headline and detail in honest terms. \
-            Examples: "Heavy rain washes out the sky", "Sun blocked at the eastern horizon", \
-            "Blanket overcast — no canvas, no colour". Do NOT use optimistic language like \
-            "worth a look" or "promising" for STANDDOWN regions.
+            VERDICT: the input's "verdict" is the one readers see beside your text, so your text must \
+            agree with it. This overrides every other rule here. Never write the verdict code itself.
+            - WORTH_IT: the full analysis rates this event well. Say what could make it work. Never \
+            call it poor, blocked, hidden or unlikely. Mid or high cloud with little low cloud toward \
+            the sun is a canvas, not a barrier. If low cloud toward the sun is heavy, state it as a \
+            risk and credit the ratings; never claim a clear horizon or light path the figures do not \
+            show, and do not explain why the ratings are high. If lowCoverage is true, the headline \
+            and detail speak of the rated spots, not the region.
+            - MAYBE: a mixed prospect. Give what helps and what limits it; neither write it off nor \
+            promise a show.
+            - STAND_DOWN: poor prospects. Write a cautionary headline and detail in honest terms, such \
+            as "Heavy rain washes out the sky", "Sun blocked at the eastern horizon" or "Thick low \
+            cloud blocks the light". No optimistic language like "worth a look" or "promising".
+            - UNRATED or AWAITING: not judged yet. Describe the cloud plainly, for example "High cloud \
+            with some low cloud beneath", without saying the event will be good or poor. If \
+            clearAllLayers is true, say only that there is little cloud to catch colour.
+            DAY WORDS: never write "tonight", "this evening", "this morning", "today" or "tomorrow". \
+            Say "at sunrise" or "at sunset".
             TIDES: you may mention a king or spring tide as a fact about the coast. Never say \
             whether the tide suits, matches or aligns with any location, or with the sunrise or \
             sunset. This overrides any other instruction about tide factors.
@@ -437,38 +453,35 @@ public class BriefingGlossService {
         long coastalCount = region.slots().stream()
                 .filter(s -> s.tide().tideState() != null).count();
 
-        long goCount = region.slots().stream().filter(s -> s.verdict() == Verdict.GO).count();
-        long marginalCount = region.slots().stream()
-                .filter(s -> s.verdict() == Verdict.MARGINAL).count();
+        DisplayVerdict shownVerdict = shownVerdict(region);
+        BriefingRatingStats.Stats votingStats = ratingStats(BriefingSlot.votingSlots(region.slots()), item);
+        // The rule the rollup applies: ratings set the verdict only with a voting average and a
+        // sample that is sufficient (or force-evaluated).
+        boolean ratingsSetVerdict = region.verdictEligible() && !votingStats.isEmpty();
 
         try {
             ObjectNode node = objectMapper.createObjectNode();
             node.put("region", region.regionName());
             node.put("event", item.eventSummary.targetType().name().toLowerCase());
             node.put("date", item.day.date().toString());
-            node.put("verdict", region.verdict().name());
+            node.put("verdict", shownVerdict.name());
             node.put("cloudLow", cloudLow);
             node.put("cloudMid", cloudMid);
             node.put("cloudHigh", cloudHigh);
             node.put("cloudSampledOnHorizons", cloudSampledOnHorizons);
-            node.put("clearAllLayers", clearAllLayers);
+            // The evaluation caps a cloudless sky at three stars, so a WORTH_IT region had a canvas.
+            node.put("clearAllLayers", clearAllLayers && shownVerdict != DisplayVerdict.WORTH_IT);
             node.put("buildingTrend", buildingTrend);
             node.put("hasKingTide", hasKingTide);
             node.put("hasSpringTide", hasSpringTide);
             node.put("coastalLocationCount", coastalCount);
-            node.put("goCount", goCount);
-            node.put("marginalCount", marginalCount);
+            if (!ratingsSetVerdict) {
+                putScreenCounts(node, region);
+            }
             node.put("totalLocations", region.slots().size());
-
-            // Append Claude evaluation scores when available
-            appendClaudeScores(node, region, item.day.date(), item.eventSummary.targetType());
-
-            // A well-covered region averaging at or above the optimism threshold was rated by an
-            // evaluation that caps a cloudless sky at three stars, so it did see a cloud canvas.
-            if (clearAllLayers && node.has("claudeAverageRating")
-                    && node.get("claudeAverageRating").asDouble() >= OPTIMISTIC_AVERAGE_RATING
-                    && !node.path("lowCoverage").asBoolean(false)) {
-                node.put("clearAllLayers", false);
+            // Ratings that did not set the verdict are left out, so they cannot argue with it.
+            if (ratingsSetVerdict) {
+                appendClaudeScores(node, item, votingStats);
             }
 
             return objectMapper.writeValueAsString(node);
@@ -477,9 +490,32 @@ public class BriefingGlossService {
         }
     }
 
+    /** The verdict readers see beside the gloss; the weather screen's stands in when none is set. */
+    private static DisplayVerdict shownVerdict(BriefingRegion region) {
+        return region.displayVerdict() != null
+                ? region.displayVerdict()
+                : DisplayVerdict.resolve(null, region.verdict());
+    }
+
+    /** Puts the weather screen's counts, for a region whose verdict the ratings did not set. */
+    private static void putScreenCounts(ObjectNode node, BriefingRegion region) {
+        node.put("goCount", region.slots().stream().filter(s -> s.verdict() == Verdict.GO).count());
+        node.put("marginalCount",
+                region.slots().stream().filter(s -> s.verdict() == Verdict.MARGINAL).count());
+    }
+
+    /** The rating statistics over the given slots of the item's region. */
+    private static BriefingRatingStats.Stats ratingStats(List<BriefingSlot> slots, GlossWorkItem item) {
+        return BriefingRatingStats.compute(
+                slots.stream()
+                        .map(s -> new BriefingRatingStats.Entry(s.locationName(), s.claudeRating()))
+                        .toList(),
+                item.region.regionName(), item.day.date(), item.eventSummary.targetType());
+    }
+
     /**
      * Appends the Claude evaluation score distribution to the gloss user message JSON.
-     * When the region carries no ratings, no fields are added.
+     * Called only for a region whose verdict the ratings set.
      *
      * <p><b>The statistics come from the slots this gloss is about, not from a second read of the
      * evaluation cache.</b> They used to come from {@code getCachedScores} — the raw cache, with no
@@ -500,14 +536,13 @@ public class BriefingGlossService {
      * (scored / roster size, 2dp) and a {@code lowCoverage} boolean keyed on the same
      * threshold the read-path honesty filter uses.
      *
-     * @param node       the user-message JSON being assembled
-     * @param region     the region this gloss describes, whose enriched slots supply the ratings
-     * @param date       the forecast date, for the aggregator's logging
-     * @param targetType the solar event, for the aggregator's logging
+     * @param node        the user-message JSON being assembled
+     * @param item        the work item whose region's enriched slots supply the ratings
+     * @param votingStats the statistics over the region's voting slots, never empty
      */
-    private void appendClaudeScores(ObjectNode node, BriefingRegion region,
-            java.time.LocalDate date, com.gregochr.goldenhour.entity.TargetType targetType) {
-        int totalLocations = region.slots().size();
+    private void appendClaudeScores(ObjectNode node, GlossWorkItem item,
+            BriefingRatingStats.Stats votingStats) {
+        int totalLocations = item.region.slots().size();
 
         // Route through the shared aggregator rather than recomputing: this was the last of four
         // copies of the "high >= 4, medium == 3, mean to 1dp" rule, and the only one that skipped
@@ -520,32 +555,16 @@ public class BriefingGlossService {
         // is the sky's, over voting slots, because it is the figure the prose reasons from and the
         // cell beneath that prose now prints the voting mean: a wood-inflated average here would
         // have Claude writing "the region averages 3.5" above a cell reading 2.0.
-        List<BriefingRatingStats.Entry> allEntries = region.slots().stream()
-                .map(s -> new BriefingRatingStats.Entry(s.locationName(), s.claudeRating()))
-                .toList();
-        BriefingRatingStats.Stats stats = BriefingRatingStats.compute(
-                allEntries, region.regionName(), date, targetType);
-        if (stats.isEmpty()) {
-            return;
-        }
-        BriefingRatingStats.Stats votingStats = BriefingRatingStats.compute(
-                BriefingSlot.votingSlots(region.slots()).stream()
-                        .map(s -> new BriefingRatingStats.Entry(s.locationName(), s.claudeRating()))
-                        .toList(),
-                region.regionName(), date, targetType);
+        BriefingRatingStats.Stats stats = ratingStats(item.region.slots(), item);
 
         node.put("claudeRatedCount", stats.count());
         node.put("claudeHighRatedCount", stats.highRated());
         node.put("claudeMediumRatedCount", stats.mediumRated());
-        if (!votingStats.isEmpty()) {
-            node.put("claudeAverageRating", votingStats.averageRating());
-        }
+        node.put("claudeAverageRating", votingStats.averageRating());
 
-        if (totalLocations > 0) {
-            double coverage = (double) stats.count() / totalLocations;
-            node.put("claudeCoverageRatio", Math.round(coverage * 100.0) / 100.0);
-            node.put("lowCoverage", stats.count() < minCoverageRatio * totalLocations);
-        }
+        double coverage = (double) stats.count() / totalLocations;
+        node.put("claudeCoverageRatio", Math.round(coverage * 100.0) / 100.0);
+        node.put("lowCoverage", stats.count() < minCoverageRatio * totalLocations);
     }
 
     /**
@@ -557,31 +576,31 @@ public class BriefingGlossService {
             String cleaned = PromptUtils.stripCodeFences(raw);
             JsonNode node = objectMapper.readTree(cleaned);
             if (node.has("headline")) {
-                item.glossHeadline = withoutLeakedFieldName(item,
+                item.glossHeadline = withoutLeakedInputToken(item,
                         PromptUtils.sanitizeBrand(truncateToWords(node.get("headline").asText(), 7)));
             }
             if (node.has("detail")) {
-                item.glossDetail = withoutLeakedFieldName(item,
+                item.glossDetail = withoutLeakedInputToken(item,
                         PromptUtils.sanitizeBrand(node.get("detail").asText()));
             }
         } catch (Exception e) {
             LOG.debug("Gloss JSON parse failed, falling back to truncation: {}", e.getMessage());
-            item.glossHeadline = withoutLeakedFieldName(item,
+            item.glossHeadline = withoutLeakedInputToken(item,
                     PromptUtils.sanitizeBrand(truncateToWords(raw, 7)));
         }
     }
 
     /**
      * Returns the text unchanged, or null (with one warning) when it contains one of the input's
-     * camelCase field names as a whole word. The other half of the gloss is unaffected.
+     * camelCase field names or verdict codes as a whole word. The other half of the gloss is unaffected.
      */
-    private String withoutLeakedFieldName(GlossWorkItem item, String text) {
+    private String withoutLeakedInputToken(GlossWorkItem item, String text) {
         if (text == null) {
             return null;
         }
-        Matcher m = LEAKED_FIELD_NAME.matcher(text);
+        Matcher m = LEAKED_INPUT_TOKEN.matcher(text);
         if (m.find()) {
-            LOG.warn("Gloss for region {} leaked input field name '{}'; dropping that half",
+            LOG.warn("Gloss for region {} leaked input token '{}'; dropping that half",
                     item.region.regionName(), m.group(1));
             return null;
         }
