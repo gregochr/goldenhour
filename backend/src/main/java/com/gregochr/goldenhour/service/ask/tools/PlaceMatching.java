@@ -83,7 +83,27 @@ public final class PlaceMatching {
     public static NameMatch matchPlace(String name, List<String> aliases, List<String> wanted) {
         List<String> nameWords = placeWords(name);
         boolean nameMatches = containsRun(nameWords, wanted);
-        boolean exact = nameWords.equals(wanted);
+        AliasHits hits = aliasHits(aliases, wanted);
+        if (!nameMatches && hits.shortest() == null) {
+            return null;
+        }
+        boolean exact = nameWords.equals(wanted) || hits.equal() != null;
+        String matched = nameMatches ? null : hits.best();
+        return new NameMatch(exact, matched);
+    }
+
+    /**
+     * The best aliases for a query, by {@link AskAreas#ALIAS_ORDER}: {@code equal} among those whose words are
+     * the query's, {@code shortest} among all those holding it; each null when there is none.
+     */
+    private record AliasHits(String equal, String shortest) {
+
+        String best() {
+            return equal != null ? equal : shortest;
+        }
+    }
+
+    private static AliasHits aliasHits(List<String> aliases, List<String> wanted) {
         String equalAlias = null;
         String shortest = null;
         for (String alias : aliases) {
@@ -91,21 +111,14 @@ public final class PlaceMatching {
             if (!containsRun(words, wanted)) {
                 continue;
             }
-            if (words.equals(wanted)) {
-                exact = true;
-                if (equalAlias == null || AskAreas.ALIAS_ORDER.compare(alias, equalAlias) < 0) {
-                    equalAlias = alias;
-                }
+            if (words.equals(wanted) && (equalAlias == null || AskAreas.ALIAS_ORDER.compare(alias, equalAlias) < 0)) {
+                equalAlias = alias;
             }
             if (shortest == null || AskAreas.ALIAS_ORDER.compare(alias, shortest) < 0) {
                 shortest = alias;
             }
         }
-        if (!nameMatches && shortest == null) {
-            return null;
-        }
-        String matched = nameMatches ? null : (equalAlias != null ? equalAlias : shortest);
-        return new NameMatch(exact, matched);
+        return new AliasHits(equalAlias, shortest);
     }
 
     /**

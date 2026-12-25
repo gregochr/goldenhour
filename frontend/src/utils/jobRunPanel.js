@@ -136,6 +136,27 @@ function modelText(run) {
   return modelLabel(run.evaluationModel);
 }
 
+/** The Locations row's text: the batch's locations and regions, else the number processed, else empty. */
+function locationsText(run) {
+  const summary = run.batchSummary;
+  if (summary?.locationCount != null && summary.regionCount != null) {
+    return `${summary.locationCount} in ${summary.regionCount} regions`;
+  }
+  return (run.locationsProcessed ?? 0) > 0 ? String(run.locationsProcessed) : '';
+}
+
+/** The Dates row's text: the target span and its day count, else the horizon range, else empty. */
+function datesText(run) {
+  const summary = run.batchSummary;
+  const days = inclusiveDays(run.minTargetDate, run.maxTargetDate);
+  const events = summary?.eventTypes?.length > 0 ? ` · ${summary.eventTypes.map((e) => e.toLowerCase()).join(', ')}` : '';
+  if (days > 0) {
+    return `${formatIsoDay(run.minTargetDate)} – ${formatIsoDay(run.maxTargetDate)} · `
+      + `${days} ${days === 1 ? 'day' : 'days'}${events}`;
+  }
+  return summary?.horizonRange ? `${summary.horizonRange}${events}` : '';
+}
+
 /**
  * The Scope section's rows, each only when it has data (plan §5.2): Locations, Dates, Model, Strategies (rendered by
  * the caller from {@code strategies}), Completed, App version and the full Notes; plus an in-progress batch's
@@ -152,21 +173,8 @@ export function scopeItems(detail) {
     if (value != null && value !== '') items.push({ label, value, ...extra });
   };
 
-  const summary = run.batchSummary;
-  if (summary?.locationCount != null && summary.regionCount != null) {
-    push('Locations', `${summary.locationCount} in ${summary.regionCount} regions`, { testId: 'job-run-locations' });
-  } else if ((run.locationsProcessed ?? 0) > 0) {
-    push('Locations', String(run.locationsProcessed), { testId: 'job-run-locations' });
-  }
-
-  const days = inclusiveDays(run.minTargetDate, run.maxTargetDate);
-  const events = summary?.eventTypes && summary.eventTypes.length > 0 ? ` · ${summary.eventTypes.map((e) => e.toLowerCase()).join(', ')}` : '';
-  if (days > 0) {
-    push('Dates', `${formatIsoDay(run.minTargetDate)} – ${formatIsoDay(run.maxTargetDate)} · `
-      + `${days} ${days === 1 ? 'day' : 'days'}${events}`, { testId: 'job-run-dates' });
-  } else if (summary?.horizonRange) {
-    push('Dates', `${summary.horizonRange}${events}`, { testId: 'job-run-dates' });
-  }
+  push('Locations', locationsText(run), { testId: 'job-run-locations' });
+  push('Dates', datesText(run), { testId: 'job-run-dates' });
 
   push('Model', modelText(run), { testId: 'job-run-model' });
 

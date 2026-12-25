@@ -41,17 +41,17 @@ export function labelValidator(props, propName, componentName) {
  */
 export default function CloseButton({
   label,
-  onClick = undefined,
+  onClick,
   size = 'm',
   target = 'default',
-  escape = undefined,
+  escape,
   disabled = false,
-  onFocus = undefined,
-  onBlur = undefined,
-  title = undefined,
-  testId = undefined,
+  onFocus,
+  onBlur,
+  title,
+  testId,
   className = '',
-  ref = undefined,
+  ref,
 }) {
   const small = size === 's';
   const bindsEscape = escape ?? !small;

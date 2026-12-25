@@ -32,6 +32,109 @@ function lockBodyScroll() {
 }
 
 /**
+ * Escape, only as the topmost dialog. DOM order is paint order here (see `closeOnEscape`), so a sheet that is
+ * not last in the document is under another one and must not answer the press. A layout effect so the listener
+ * is live before paint: see the same effect in shared/Modal.jsx.
+ *
+ * @param {boolean} open - whether the sheet is on screen
+ * @param {boolean} closeOnEscape - whether the caller opted in
+ * @param {Function} onClose - what Escape calls
+ * @param {{current: ?Element}} dialogRef - the sheet's own dialog node
+ */
+function useTopmostEscape(open, closeOnEscape, onClose, dialogRef) {
+  useLayoutEffect(() => {
+    if (!open || !closeOnEscape) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key !== 'Escape' || event.isComposing) return;
+      const dialogs = document.querySelectorAll('[role="dialog"]');
+      if (dialogs[dialogs.length - 1] !== dialogRef.current) return;
+      onClose();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [open, closeOnEscape, onClose, dialogRef]);
+}
+
+/**
+ * The sheet's size: the dialog's own style, and the height the scroller takes its chrome from.
+ *
+ * <p>The tall sheet lifts by `bottomInset` and gives that much of its own home-indicator padding back: the
+ * keyboard covers the indicator zone once the lift reaches `--safe-b`, and padding kept on top of a lifted
+ * sheet would float the input row that far above the keyboard. Continuous (a clamp, not a switch at 0),
+ * because iOS's toolbar animation can report an inset of a pixel or two with no keyboard up, and a switch
+ * would strip the whole padding then.
+ *
+ * @param {boolean} tall - whether this is the tall sheet
+ * @param {{height: number, bottomInset: number}} viewport - the visual viewport (read by the tall sheet only)
+ * @returns {{sheetStyle: object, scrollerMax: string}}
+ */
+function sheetGeometry(tall, viewport) {
+  if (!tall) return { sheetStyle: { zIndex: 10000, maxHeight: '60vh' }, scrollerMax: '60vh' };
+  const tallHeight = Math.max(0, viewport.height - TALL_TOP_MARGIN);
+  return {
+    sheetStyle: {
+      zIndex: 10000,
+      height: tallHeight,
+      maxHeight: tallHeight,
+      bottom: viewport.bottomInset,
+      paddingBottom: `max(0px, calc(var(--safe-b) - ${viewport.bottomInset}px))`,
+    },
+    scrollerMax: `${tallHeight}px`,
+  };
+}
+
+/**
+ * Everything between the ✕ and the footer: the close button's strip, the fixed header and the scroller. A
+ * fragment, so each stays a direct child of the dialog.
+ *
+ * @param {object} props
+ * @param {boolean} props.reserveCloseStrip - see the sheet's own prop
+ * @param {React.ReactNode} props.header - see the sheet's own prop
+ * @param {boolean} props.flush - see the sheet's own prop
+ * @param {string} props.scrollerMax - the sheet's height, as a CSS length
+ * @param {React.ReactNode} props.children - the scrolling content
+ */
+function SheetScroller({
+  reserveCloseStrip, header, flush, scrollerMax, children,
+}) {
+  const chrome = reserveCloseStrip ? 64 : 40;
+  return (
+    <>
+      {/* The close button's own band, held OUTSIDE the scroll container — see `reserveCloseStrip`.
+          `aria-hidden` because it is geometry: the button it clears is a real sibling above. */}
+      {/* `shrink-0`: in the tall sheet (a flex column) an empty item has no minimum size, and a long
+          answer would squeeze this strip and slide the scroller up under the button. */}
+      {reserveCloseStrip && <div aria-hidden="true" data-testid="bottom-sheet-strip" className="h-6 shrink-0" />}
+
+      {header && (
+        <div data-testid="bottom-sheet-header" className="shrink-0 px-4 pb-2 pr-12">{header}</div>
+      )}
+
+      {/* Scrollable content */}
+      {/* `- var(--safe-b)`: the outer sheet is `60vh` INCLUDING its new safe padding, so this
+          budget has to give the same ground back or the scroll viewport overruns the padding box
+          and ends inside the home-indicator zone. Resting text cleared it either way via `pb-6`,
+          which is luck rather than design — this makes it the padding's job. The strip above is
+          subtracted for the same reason — it is 24px the scroller no longer has. */}
+      <div data-testid="bottom-sheet-scroller"
+           className="overflow-y-auto px-4 pb-6"
+           data-flush={flush ? '' : undefined}
+           style={{ maxHeight: `calc(${scrollerMax} - ${chrome}px - var(--safe-b))` }}>
+        {children}
+      </div>
+    </>
+  );
+}
+
+SheetScroller.propTypes = {
+  reserveCloseStrip: PropTypes.bool.isRequired,
+  header: PropTypes.node,
+  flush: PropTypes.bool.isRequired,
+  scrollerMax: PropTypes.string.isRequired,
+  children: PropTypes.node,
+};
+
+/**
  * Mobile bottom sheet overlay. Slides up from the bottom of the viewport
  * with a semi-transparent backdrop. Tap the backdrop or close button to dismiss.
  *
@@ -108,7 +211,7 @@ function lockBodyScroll() {
  */
 export default function BottomSheet({
   open, onClose, label = 'Details', modal = true, reserveCloseStrip = false, restoreFallback = null,
-  size = 'default', closeOnEscape = false, back, footer = null, header = null, flush = false, describedBy = undefined,
+  size = 'default', closeOnEscape = false, back, footer = null, header = null, flush = false, describedBy,
   children,
 }) {
   const tall = size === 'tall';
@@ -127,40 +230,11 @@ export default function BottomSheet({
   // Followed only by a tall sheet that is on screen: every other sheet subscribes to nothing.
   const viewport = useVisualViewportHeight(tall && open);
 
-  // Escape, only as the topmost dialog. DOM order is paint order here (see `closeOnEscape`), so a
-  // sheet that is not last in the document is under another one and must not answer the press.
-  // A layout effect so the listener is live before paint: see the same effect in shared/Modal.jsx.
-  useLayoutEffect(() => {
-    if (!open || !closeOnEscape) return undefined;
-    const onKeyDown = (event) => {
-      if (event.key !== 'Escape' || event.isComposing) return;
-      const dialogs = document.querySelectorAll('[role="dialog"]');
-      if (dialogs[dialogs.length - 1] !== dialogRef.current) return;
-      onClose();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [open, closeOnEscape, onClose, dialogRef]);
+  useTopmostEscape(open, closeOnEscape, onClose, dialogRef);
 
   if (!open) return null;
 
-  const tallHeight = Math.max(0, viewport.height - TALL_TOP_MARGIN);
-  // The tall sheet lifts by `bottomInset` and gives that much of its own home-indicator padding back:
-  // the keyboard covers the indicator zone once the lift reaches `--safe-b`, and padding kept on top
-  // of a lifted sheet would float the input row that far above the keyboard. Continuous (a clamp, not
-  // a switch at 0), because iOS's toolbar animation can report an inset of a pixel or two with no
-  // keyboard up, and a switch would strip the whole padding then.
-  const sheetStyle = tall
-    ? {
-      zIndex: 10000,
-      height: tallHeight,
-      maxHeight: tallHeight,
-      bottom: viewport.bottomInset,
-      paddingBottom: `max(0px, calc(var(--safe-b) - ${viewport.bottomInset}px))`,
-    }
-    : { zIndex: 10000, maxHeight: '60vh' };
-  const chrome = reserveCloseStrip ? 64 : 40;
-  const scrollerMax = tall ? `${tallHeight}px` : '60vh';
+  const { sheetStyle, scrollerMax } = sheetGeometry(tall, viewport);
 
   return createPortal(
     <div data-testid="bottom-sheet-root">
@@ -217,28 +291,14 @@ export default function BottomSheet({
           onClick={onClose}
         />
 
-        {/* The close button's own band, held OUTSIDE the scroll container — see `reserveCloseStrip`.
-            `aria-hidden` because it is geometry: the button it clears is a real sibling above. */}
-        {/* `shrink-0`: in the tall sheet (a flex column) an empty item has no minimum size, and a long
-            answer would squeeze this strip and slide the scroller up under the button. */}
-        {reserveCloseStrip && <div aria-hidden="true" data-testid="bottom-sheet-strip" className="h-6 shrink-0" />}
-
-        {header && (
-          <div data-testid="bottom-sheet-header" className="shrink-0 px-4 pb-2 pr-12">{header}</div>
-        )}
-
-        {/* Scrollable content */}
-        {/* `- var(--safe-b)`: the outer sheet is `60vh` INCLUDING its new safe padding, so this
-            budget has to give the same ground back or the scroll viewport overruns the padding box
-            and ends inside the home-indicator zone. Resting text cleared it either way via `pb-6`,
-            which is luck rather than design — this makes it the padding's job. The strip above is
-            subtracted for the same reason — it is 24px the scroller no longer has. */}
-        <div data-testid="bottom-sheet-scroller"
-             className="overflow-y-auto px-4 pb-6"
-             data-flush={flush ? '' : undefined}
-             style={{ maxHeight: `calc(${scrollerMax} - ${chrome}px - var(--safe-b))` }}>
+        <SheetScroller
+          reserveCloseStrip={reserveCloseStrip}
+          header={header}
+          flush={flush}
+          scrollerMax={scrollerMax}
+        >
           {children}
-        </div>
+        </SheetScroller>
         {footer}
       </div>
     </div>,
