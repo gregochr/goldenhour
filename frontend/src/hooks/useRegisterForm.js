@@ -54,7 +54,14 @@ export default function useRegisterForm({
     setError('');
     setLoading(true);
     try {
-      await register(username, email, turnstile.token, marketingOptIn, termsAccepted, inviteToken);
+      await register({
+        username,
+        email,
+        turnstileToken: turnstile.token,
+        marketingEmailOptIn: marketingOptIn,
+        termsAccepted,
+        inviteToken,
+      });
       setStep(STEPS.CHECK_EMAIL);
     } catch (err) {
       if (err?.response?.status === 403) {
