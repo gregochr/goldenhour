@@ -38,6 +38,7 @@ case "$*" in
             echo " goldenhour-restore-committed"
         fi
         exit "${RESTORE_RC:-0}" ;;
+    *".Mounts"*) echo "${DB_DIR-/srv/pg}" ;;
     *State.StartedAt*)
         [[ ! -e "$CALL_LOG.int" ]] || { trap '' INT; kill -INT 0; }
         [[ -s "$STAMP_FILE" ]] || exit 1; cat "$STAMP_FILE" ;;
@@ -104,7 +105,7 @@ EOT
     export BACKUP_DIR="$CASE/backups" COMPOSE_DIR="$CASE/compose"
     unset DUMP_END
     export PG_DUMP_RC=0 RESTORE_RC=0 HEALTH_RC=0 SCHEMA_RC=0 STOP_RC=0 UP_RC=0 KILL_DURING_RESTORE="" LOSE_MARK="" ACCEPT_SCHEMA="" SCHEMA_ONCE=""
-    unset SCHEMA_AFTER RUNNING FRONTEND_RUNNING START_RC KILL_IN_DUMP DUMP_ERR INT_IN_DUMP INT_IN_HEALTH STOP_LATE UP_RECREATES UP_STARTS COMPOSE_READS INT_IN_UP
+    unset DB_DIR SCHEMA_AFTER RUNNING FRONTEND_RUNNING START_RC KILL_IN_DUMP DUMP_ERR INT_IN_DUMP INT_IN_HEALTH STOP_LATE UP_RECREATES UP_STARTS COMPOSE_READS INT_IN_UP
     R="$BACKUP_DIR/pre-release"
     PIN="$COMPOSE_DIR/docker-compose.override.yml"
 }
@@ -672,7 +673,8 @@ new_case
 seed_manifest
 export SCHEMA_AFTER=195
 run_rollback v9 v9
-assert_contains "offers the way" "$OUT" "ACCEPT_SCHEMA=195 bash $SCRIPTS/rollback.sh v9"
+assert_contains "offers the way" "$(grep 'ACCEPT_SCHEMA=' <<<"$OUT")" "bash $SCRIPTS/rollback.sh v9"
+assert_contains "with the version" "$OUT" "ACCEPT_SCHEMA=195 BACKUP_DIR=$BACKUP_DIR "
 for accept in 1 yes 190; do
     rm -f "$RESTORED_SQL"
     export ACCEPT_SCHEMA=$accept
@@ -802,7 +804,7 @@ run_rollback v9 v9
 assert_eq "stop then dump" yes "$(order 'compose stop' pg_dump)"
 assert_contains "downtime in the plan" "$OUT" "The application is stopped first"
 assert_not_contains "no lost window" "$OUT" "neither copy"
-assert_contains "config not put back" "$OUT" "nginx.conf and docker-compose.yml are not put back"
+assert_contains "the plan names the configuration" "$OUT" "nginx.conf:"
 assert_contains "data loss in the plan" "$OUT" "DATA LOSS"
 for how in PG_DUMP_RC=1 KILL_IN_DUMP=1; do
     for mode in rollback undo; do
@@ -875,7 +877,7 @@ seed_manifest
 export SCHEMA_RC=2
 rel="$(realpath --relative-to="$CASE" "$SCRIPTS/rollback.sh")"
 OUT="$(cd "$CASE" && printf 'v9\n' | BACKUP_DIR=backups COMPOSE_DIR=compose bash "$rel" v9 2>&1)"
-assert_contains "absolute script" "$OUT" "Next:     bash $SCRIPTS/rollback.sh v9"
+assert_contains "absolute script" "$OUT" "Next:     BACKUP_DIR=$CASE/backups COMPOSE_DIR=$CASE/compose DEPLOYED_IMAGES_LEDGER=$DEPLOYED_IMAGES_LEDGER bash $SCRIPTS/rollback.sh v9"
 assert_contains "absolute undo" "$OUT" "To undo: bash $R/undo-rollback-v9.sh"
 new_case
 seed_manifest
@@ -979,6 +981,7 @@ for saved in none auto; do
     run_rollback v9 v9
     if [[ $saved = none ]]; then kill_after rm "$PIN"; else kill_after mv "$PIN"; fi
     undo v9
+    assert_not_contains "undo, $saved: no 'up' before the configuration is back" "$OUT" "up -d"
     assert_eq "undo, $saved: not a success" 1 "$((RC != 0))"
     assert_not_contains "undo, $saved: not 'NOT pinned'" "$OUT" "NOT pinned"
     assert_contains "undo, $saved: pin state told" "$OUT" "$([[ $saved = none ]] && echo 'Images:   not pinned' || echo 'the image pin matches')"
@@ -1397,10 +1400,10 @@ for ending in RESTORE_RC=3 LOSE_MARK=1; do
     export "${ending?}"
     rm -f "$RESTORED_SQL"
     run_rollback v9 v9
-    command="$(printed "            bash ")"
+    command="$(sed -n 's|^            ||p' <<<"$OUT" | grep -- '--undo')"
     assert_contains "$ending: names the first state" "$command" "--undo v9 $first -"
     export RESTORE_RC=0 LOSE_MARK=""
-    follow "bash $command"
+    follow "$command"
     assert_contains "$ending: complete" "$OUT" "UNDO COMPLETE"
     assert_contains "$ending: from the first state" "$OUT" "Restoring $first"
     assert_eq "$ending: the site is up" running "$(cat "$APP_FILE")"
@@ -1421,5 +1424,446 @@ export SCHEMA_RC=0 RESTORE_RC=3
 rm -f "$(sed -n 2p "$(marker)")" "$RESTORED_SQL"
 run_rollback v9 v9
 assert_not_contains "not printed" "$OUT" "--undo"
+
+# ---- configuration: nginx.conf and docker-compose.yml go back with the images ------------------------
+# compose_text LABEL [DATA_DIR]
+compose_text() {
+    printf '%s\n' "# $1" 'services:' '  goldenhour-db:' '    image: postgres:17-alpine' '    volumes:' \
+        "      - ${2:-/srv/pg}:/var/lib/postgresql/data" '  goldenhour-frontend:' '    image: x'
+}
+# seed_config: what pre-release-backup.sh saved (OLD), and what the release then put on the host (NEW).
+seed_config() {
+    seed_manifest
+    sed 's|^  "dump"|  "nginx_conf": "v9.nginx.conf",\n  "compose_file": "v9.docker-compose.yml",\n  "dump"|' "$R/v9.json" > "$CASE/m"
+    cp "$CASE/m" "$R/v9.json"
+    echo "OLD nginx" > "$R/v9.nginx.conf"
+    compose_text OLD > "$R/v9.docker-compose.yml"
+    echo "NEW nginx" > "$COMPOSE_DIR/nginx.conf"
+    compose_text NEW > "$COMPOSE_DIR/docker-compose.yml"
+}
+nginx_now() { cat "$COMPOSE_DIR/nginx.conf"; }
+compose_now() { head -n 1 "$COMPOSE_DIR/docker-compose.yml"; }
+config_now() { echo "$(nginx_now) / $(compose_now)"; }
+OLD_CONFIG="OLD nginx / # OLD"
+NEW_CONFIG="NEW nginx / # NEW"
+held() { find "$R" -maxdepth 1 -type d -name "config-before-$1-v9-*" | sort | head -n 1; }
+never_the_database() {
+    assert_not_contains "$1: the database container is never started or recreated" \
+        "$(grep 'docker compose' "$CALL_LOG")" "goldenhour-db"
+    assert_eq "$1: every up is --no-deps" "" "$(grep ' up -d' "$CALL_LOG" | grep -v -- '--no-deps')"
+}
+
+echo "-- config: the rollback puts both files back before the old images start, and the undo returns them"
+new_case
+seed_config
+# shellcheck disable=SC2016 # the stub expands its own variables
+sed 's|^    \*" up -d "\*)$|    *" up -d "*)\n        cat "$COMPOSE_DIR/nginx.conf" > "$CALL_LOG.at-up"; head -n 1 "$COMPOSE_DIR/docker-compose.yml" >> "$CALL_LOG.at-up"|' "$CASE/bin/docker" > "$CASE/d" && cp "$CASE/d" "$CASE/bin/docker"
+run_rollback v9 v9
+assert_eq "exit 0" 0 "$RC"
+assert_eq "in place when up runs" "OLD nginx
+# OLD" "$(cat "$CALL_LOG.at-up")"
+assert_eq "and afterwards" "$OLD_CONFIG" "$(config_now)"
+assert_contains "the plan says so" "$OUT" "nginx.conf:          put back as saved before v9"
+assert_contains "the end says so" "$OUT" "nginx.conf: as saved before v9"
+assert_contains "compose too" "$OUT" "docker-compose.yml: as saved before v9"
+assert_eq "the outgoing pair is saved" "$NEW_CONFIG" "$(cat "$(held rollback)/nginx.conf") / $(head -n 1 "$(held rollback)/docker-compose.yml")"
+assert_eq "privately" 700 "$(stat -c %a "$(held rollback)")"
+assert_eq "nginx.conf readable by nginx" 644 "$(stat -c %a "$COMPOSE_DIR/nginx.conf")"
+assert_eq "compose file too" 644 "$(stat -c %a "$COMPOSE_DIR/docker-compose.yml")"
+never_the_database rollback
+undo v9
+assert_eq "undo: exit 0" 0 "$RC"
+assert_eq "undo: the configuration from before the rollback" "$NEW_CONFIG" "$(config_now)"
+assert_eq "undo: in place when up runs" "NEW nginx
+# NEW" "$(cat "$CALL_LOG.at-up")"
+assert_contains "undo: says so" "$OUT" "nginx.conf: as before the rollback"
+never_the_database undo
+
+echo "-- config: a hand edit made after the rollback is kept when the undo replaces it"
+new_case
+seed_config
+run_rollback v9 v9
+echo "HAND nginx" > "$COMPOSE_DIR/nginx.conf"
+undo v9
+assert_eq "undo: exit 0" 0 "$RC"
+assert_eq "kept" "HAND nginx" "$(cat "$(held undo)/nginx.conf")"
+assert_contains "and named" "$OUT" "$(held undo)"
+
+echo "-- config: a manifest from before the configuration fields: images only, and said"
+new_case
+seed_manifest
+echo "NEW nginx" > "$COMPOSE_DIR/nginx.conf"
+compose_text NEW > "$COMPOSE_DIR/docker-compose.yml"
+run_rollback v9 v9
+assert_eq "exit 0" 0 "$RC"
+assert_eq "untouched" "$NEW_CONFIG" "$(config_now)"
+assert_contains "plan" "$OUT" "nginx.conf:          NOT saved for v9: the current one stays"
+assert_contains "end" "$OUT" "nginx.conf: the one that was there before this run"
+
+echo "-- config: a saved file that is missing, unreadable or cannot be copied: go on, and say which is in place"
+for how in missing unreadable uncopyable destination-is-directory; do
+    new_case
+    seed_config
+    case $how in
+        missing) rm "$R/v9.nginx.conf" ;;
+        unreadable)
+            rm "$R/v9.nginx.conf"
+            mkdir "$R/v9.nginx.conf" ;;
+        uncopyable) mkdir "$COMPOSE_DIR/nginx.conf.partial" ;;
+        destination-is-directory)
+            rm "$COMPOSE_DIR/nginx.conf"
+            mkdir "$COMPOSE_DIR/nginx.conf" ;;
+    esac
+    run_rollback v9 v9
+    assert_eq "$how: exit 0" 0 "$RC"
+    [[ $how = destination-is-directory ]] || assert_eq "$how: the current nginx.conf stays" "NEW nginx" "$(nginx_now)"
+    assert_eq "$how: the compose file still goes back" "# OLD" "$(compose_now)"
+    assert_contains "$how: warned" "$OUT" "WARNING: nginx.conf NOT put back"
+    assert_contains "$how: and at the end" "$OUT" "nginx.conf NOT put back"
+done
+
+echo "-- config: a current file that cannot be saved is not overwritten"
+new_case
+seed_config
+# shellcheck disable=SC2016 # the stub expands its own variables
+printf '#!/bin/bash\n[[ "${@: -1}" != *config-before-*nginx.conf.partial ]] || exit 1\nexec /bin/cp "$@"\n' > "$CASE/bin/cp"
+chmod +x "$CASE/bin/cp"
+run_rollback v9 v9
+assert_eq "exit 0" 0 "$RC"
+assert_eq "left" "NEW nginx" "$(nginx_now)"
+assert_eq "the other goes back" "# OLD" "$(compose_now)"
+assert_contains "said" "$OUT" "is not saved anywhere, so it is not overwritten"
+
+echo "-- config: an older docker-compose.yml that names another Postgres data directory is never restored"
+for how in other-path named-volume env-pgdata long-syntax second-mount other-service unknown-live; do
+    new_case
+    seed_config
+    case $how in
+        other-path) compose_text OLD /Users/gregochr/goldenhour-data/postgres > "$R/v9.docker-compose.yml" ;;
+        named-volume) compose_text OLD pgdata > "$R/v9.docker-compose.yml" ;;
+        env-pgdata) printf '%s\n' '    environment:' '      PGDATA: /elsewhere' >> "$R/v9.docker-compose.yml" ;;
+        long-syntax) printf '%s\n' '# OLD' 'services:' '  goldenhour-db:' '    volumes:' '      - type: bind' \
+            '        source: /other' '        target: /var/lib/postgresql/data' > "$R/v9.docker-compose.yml" ;;
+        second-mount) echo '      - /other:/var/lib/postgresql/data' >> "$R/v9.docker-compose.yml" ;;
+        other-service) printf '%s\n' '# OLD' 'services:' '  goldenhour-db:' '    image: postgres:17-alpine' '  other:' \
+            '    volumes:' '      - /srv/pg:/var/lib/postgresql/data' > "$R/v9.docker-compose.yml" ;;
+        unknown-live) export DB_DIR="" ;;
+    esac
+    run_rollback v9 v9
+    assert_eq "$how: exit 0" 0 "$RC"
+    assert_eq "$how: the current compose file stays" "# NEW" "$(compose_now)"
+    assert_eq "$how: nginx.conf still goes back" "OLD nginx" "$(nginx_now)"
+    assert_contains "$how: said" "$OUT" "docker-compose.yml NOT put back: it does not name the data directory the database is on"
+    never_the_database "$how"
+done
+for spelled in '"/srv/pg:/var/lib/postgresql/data"' "'/srv/pg:/var/lib/postgresql/data:rw'" '/srv/pg/:/var/lib/postgresql/data'; do
+    new_case
+    seed_config
+    { compose_text OLD | grep -v /var/lib/postgresql | sed '/    volumes:/a\      - '"${spelled//\//\\/}"; } > "$R/v9.docker-compose.yml"
+    run_rollback v9 v9
+    assert_eq "$spelled: restored" "# OLD" "$(compose_now)"
+done
+new_case
+seed_config
+cp "$SCRIPTS/../docker-compose.yml" "$R/v9.docker-compose.yml"
+export DB_DIR=/home/gregochr/goldenhour-data/postgres
+run_rollback v9 v9
+assert_eq "the repository's own compose file passes the check" 0 "$(cmp -s "$R/v9.docker-compose.yml" "$COMPOSE_DIR/docker-compose.yml"; echo $?)"
+
+echo "-- config: every early exit says which configuration is in place"
+for how in STOP_RC=1 PG_DUMP_RC=1 RESTORE_RC=3 RESTORE_RC=1 SCHEMA_RC=2 UP_RC=1 KILL_DURING_RESTORE=1; do
+    new_case
+    seed_config
+    export "${how?}"
+    run_rollback v9 v9
+    assert_eq "$how: failed" 1 "$((RC != 0))"
+    case $how in
+        SCHEMA_RC=2 | UP_RC=1) want="nginx.conf: as saved before v9" ;;
+        *) want="nginx.conf: the one that was there before this run" ;;
+    esac
+    assert_contains "$how: says" "$OUT" "$want"
+    assert_contains "$how: in the report" "$(report_file)" "$want"
+done
+
+echo "-- config: while a run is unfinished, the pair kept is the first run's"
+new_case
+seed_config
+export SCHEMA_RC=2
+run_rollback v9 v9
+pair="$(sed -n 6p "$(marker)")"
+export SCHEMA_RC=0
+rm -f "$RESTORED_SQL"
+run_rollback v9 v9
+assert_eq "exit 0" 0 "$RC"
+assert_file_has "the undo names the first pair" "$R/undo-rollback-v9.sh" "$pair"
+assert_eq "which holds the new release's files" "NEW nginx" "$(cat "$pair/nginx.conf")"
+undo v9
+assert_eq "and returns them" "$NEW_CONFIG" "$(config_now)"
+echo "-- config: a record written by the script before this change has no pair: one is saved now"
+new_case
+seed_config
+printf 'v9\n%s\n-\n%s\n' "$R/goldenhour_pre-v9.sql.gz" "id1 started-first" > "$(marker)"
+run_rollback v9 v9
+assert_eq "exit 0" 0 "$RC"
+assert_eq "restored" "$OLD_CONFIG" "$(config_now)"
+undo v9
+assert_eq "and undone" "$NEW_CONFIG" "$(config_now)"
+
+echo "-- config: an undo command written before this change (no pair argument) leaves the files, and says so"
+new_case
+seed_config
+run_rollback v9 v9
+saved="$(sed -n "s|^# State before the rollback of v9: ||p" "$PIN")"
+rm -f "$RESTORED_SQL"
+run_rollback v9 --undo v9 "$saved" -
+assert_eq "exit 0" 0 "$RC"
+assert_eq "left" "$OLD_CONFIG" "$(config_now)"
+assert_contains "said" "$OUT" "nginx.conf:          no saved copy"
+
+# Kill the script just after the Nth step of the configuration work, then follow what it printed to the end.
+# STEPS counts each copy, rename and mode change on a configuration file.
+step_stubs() {
+    local tool
+    for tool in cp mv chmod; do
+        # shellcheck disable=SC2016 # the stub expands its own variables
+        printf '#!/bin/bash\n/bin/%s "$@"\nrc=$?\ncase "${@: -1}" in\n    *nginx.conf* | *docker-compose.yml*)\n        n=$(($(cat "$CALL_LOG.steps" 2>/dev/null || echo 0) + 1))\n        echo "$n" > "$CALL_LOG.steps"\n        [[ "$n" != "${KILL_STEP:-}" ]] || kill -%s "$PPID" ;;\nesac\nexit "$rc"\n' "$tool" "${1:-TERM}" > "$CASE/bin/$tool"
+        chmod +x "$CASE/bin/$tool"
+    done
+}
+# to_the_end: follow the printed "Next:" command until a run succeeds or none is printed.
+to_the_end() {
+    local command tries=0
+    while [[ "$RC" -ne 0 ]] && [[ "$tries" -lt 4 ]]; do
+        command="$(printed "  Next:     ")"
+        [[ -n "$command" ]] || command="$(printed "  To start it: ")"
+        [[ -n "$command" ]] || break
+        rm -f "$CALL_LOG.steps"
+        OUT="$(printf 'v9\n' | KILL_STEP="" bash -c "$command" 2>&1)"
+        RC=$?
+        tries=$((tries + 1))
+    done
+}
+for signal in TERM KILL; do
+    for mode in rollback undo; do
+        step=1
+        while [[ "$step" -le 30 ]]; do
+            new_case
+            seed_config
+            [[ $mode = rollback ]] || run_rollback v9 v9
+            step_stubs "$signal"
+            export KILL_STEP="$step"
+            if [[ $mode = rollback ]]; then run_rollback v9 v9; else undo v9; fi
+            unset KILL_STEP
+            if [[ "$RC" -eq 0 ]] && [[ "$(cat "$CALL_LOG.steps" 2>/dev/null || echo 0)" -lt "$step" ]]; then
+                break
+            fi
+            want=$([[ $mode = rollback ]] && echo "$OLD_CONFIG" || echo "$NEW_CONFIG")
+            if [[ $signal = TERM ]]; then
+                assert_contains "$mode, TERM after step $step: says which configuration" "$OUT" "nginx.conf:"
+                to_the_end
+            else
+                # Nothing can be printed after KILL: the same command is run again.
+                if [[ $mode = rollback ]]; then run_rollback v9 v9; else undo v9; fi
+            fi
+            assert_eq "$mode, $signal after step $step: ends complete" 0 "$RC"
+            assert_eq "$mode, $signal after step $step: right configuration" "$want" "$(config_now)"
+            assert_eq "$mode, $signal after step $step: site up" running "$(cat "$APP_FILE")"
+            assert_eq "$mode, $signal after step $step: nothing half written" "" "$(find "$COMPOSE_DIR" -type f -name '*.partial')"
+            step=$((step + 1))
+        done
+        assert_eq "$mode $signal: the loop killed at every step and then ran out" 1 "$((step > 6 && step <= 30))"
+    done
+done
+
+echo "-- 4a: undoing v9 while the rollback of v10 is unfinished names v10 and its commands"
+for cut in SCHEMA_RC=2 KILL_DURING_RESTORE=1; do
+    rolled_back
+    deploy_v10
+    rm "$PIN"
+    printf '%s\n' "# Written by scripts/rollback.sh (the MANUAL rollback, database restored) for release v9" > "$PIN"
+    rm -f "$RESTORED_SQL"
+    export "${cut?}"
+    run_rollback v10 v10
+    export SCHEMA_RC=0 KILL_DURING_RESTORE=""
+    [[ $cut = SCHEMA_RC=2 ]] || assert_contains "$cut: the pin is still v9's" "$(head -n 1 "$PIN")" "release v9"
+    v10_saved="$(sed -n 2p "$R/.rollback-in-progress-v10")"
+    cp "$R/.rollback-in-progress-v10" "$CASE/v10.marker"
+    undo v9
+    assert_eq "$cut: exit 1" 1 "$RC"
+    assert_contains "$cut: refused" "$OUT" "UNDO REFUSED"
+    assert_contains "$cut: names it" "$OUT" "the rollback of v10 did not finish"
+    assert_contains "$cut: how to finish it" "$OUT" "bash $R/rollback-v10.sh v10"
+    assert_contains "$cut: how to put it back" "$OUT" "--undo v10 $v10_saved"
+    assert_not_contains "$cut: no command for v9 is offered" "$OUT" ".sh v9"
+    assert_not_contains "$cut: nor its undo" "$OUT" "--undo v9"
+    assert_not_contains "$cut: nor v9 again" "$OUT" "go back to the older release"
+    assert_not_contains "$cut: no up" "$OUT" "up -d"
+    assert_eq "$cut: nothing stopped or dumped" 0 "$(grep -c -E 'pg_dump|compose' "$CALL_LOG")"
+    assert_eq "$cut: v10's record untouched" 0 "$(cmp -s "$CASE/v10.marker" "$R/.rollback-in-progress-v10"; echo $?)"
+    command="$(printed "  Put back what it saved: ")"
+    follow "$command"
+    assert_eq "$cut: that command works" 0 "$RC"
+done
+echo "-- 4a: the newer of two unfinished runs can still be re-run"
+new_case
+seed_manifest
+cp "$R/v9.json" "$R/v10.json"
+export SCHEMA_RC=2
+run_rollback v9 v9
+/bin/sleep 1
+rm -f "$RESTORED_SQL"
+run_rollback v10 v10
+export SCHEMA_RC=0
+rm -f "$RESTORED_SQL"
+OUT="$(printf 'v10\n' | bash "$SCRIPTS/rollback.sh" --undo v10 "$(sed -n 2p "$R/.rollback-in-progress-v10")" - 2>&1)"
+assert_contains "v10's undo runs" "$OUT" "UNDO COMPLETE"
+
+echo "-- 4b: an undo whose up started the backend and failed on the frontend prints the up command on a re-run"
+for saved_pin in none auto; do
+    new_case
+    seed_config
+    [[ $saved_pin = none ]] || echo '# Written by scripts/auto-rollback.sh (AUTOMATIC)' > "$PIN"
+    run_rollback v9 v9
+    export UP_RC=1 UP_STARTS=1
+    undo v9
+    export UP_RC=0
+    unset UP_STARTS
+    undo v9
+    assert_eq "$saved_pin: exit 1" 1 "$RC"
+    assert_contains "$saved_pin: refused" "$OUT" "UNDO REFUSED"
+    assert_contains "$saved_pin: the up command" "$OUT" "cd $COMPOSE_DIR && docker compose up -d --no-deps goldenhour-backend goldenhour-frontend"
+    assert_eq "$saved_pin: nothing stopped" 0 "$(grep -c -E 'pg_dump|compose' "$CALL_LOG")"
+done
+
+echo "-- 4c: printed commands carry the settings that are not the defaults, and work from a bare shell"
+new_case
+seed_manifest
+export PG_USER=someone PG_DB=goldenhour
+export SCHEMA_RC=2
+run_rollback v9 v9
+export SCHEMA_RC=0
+command="$(printed "  Next:     ")"
+for setting in "BACKUP_DIR=$BACKUP_DIR " "COMPOSE_DIR=$COMPOSE_DIR " "PG_USER=someone " "DEPLOYED_IMAGES_LEDGER=$DEPLOYED_IMAGES_LEDGER "; do
+    assert_contains "carries $setting" "$command" "$setting"
+done
+assert_not_contains "but not a default" "$command" "PG_DB="
+assert_not_contains "nor another" "$command" "PG_CONTAINER="
+export RESTORE_RC=3
+rm -f "$RESTORED_SQL"
+run_rollback v9 v9
+export RESTORE_RC=0
+command="$(sed -n 's|^            ||p' <<<"$OUT" | grep -- '--undo')"
+: > "$CALL_LOG"
+rm -f "$RESTORED_SQL"
+OUT="$(printf 'v9\n' | env -u BACKUP_DIR -u COMPOSE_DIR -u DEPLOYED_IMAGES_LEDGER -u PG_USER bash -c "$command" 2>&1)"
+assert_contains "from a bare shell" "$OUT" "UNDO COMPLETE"
+assert_contains "with the same database user" "$(cat "$CALL_LOG")" "psql -U someone"
+unset PG_USER PG_DB
+new_case
+export HOME="$CASE/home"
+unset BACKUP_DIR COMPOSE_DIR DEPLOYED_IMAGES_LEDGER
+BACKUP_DIR="$HOME/goldenhour-backups" COMPOSE_DIR="$HOME/goldenhour"
+R="$BACKUP_DIR/pre-release"
+mkdir -p "$R" "$COMPOSE_DIR"
+seed_manifest
+unset BACKUP_DIR COMPOSE_DIR
+export SCHEMA_RC=2
+run_rollback v9 v9
+export SCHEMA_RC=0
+assert_contains "all defaults: a plain command" "$OUT" "Next:     bash $SCRIPTS/rollback.sh v9"
+
+echo "-- 4d: a saved pin that has been deleted: the undo stops safely and prints a way forward"
+new_case
+seed_config
+echo '# Written by scripts/auto-rollback.sh (AUTOMATIC)' > "$PIN"
+run_rollback v9 v9
+rm "$R"/goldenhour_pre-rollback-v9-*.override.yml
+undo v9
+assert_eq "exit 1" 1 "$RC"
+assert_contains "says so" "$OUT" "saved override file is missing"
+assert_contains "says what the way does" "$OUT" ":latest"
+command="$(printed "  Without the pin: ")"
+assert_contains "a command" "$command" "--undo v9"
+follow "$command"
+assert_eq "it works" 0 "$RC"
+assert_file_missing "unpinned" "$PIN"
+assert_eq "configuration from before the rollback" "$NEW_CONFIG" "$(config_now)"
+echo "-- 4d: an empty pin file is described, not printed as a blank line"
+for content in "" $'\n'; do
+    new_case
+    seed_manifest
+    printf '%s' "$content" > "$PIN"
+    run_rollback v9 v9
+    undo v9
+    assert_eq "exit 0" 0 "$RC"
+    assert_contains "described" "$OUT" "Image pin:   an empty override file (no image is pinned)"
+done
+
+echo "-- 4a: the order of two unfinished runs decides, and a run that restored nothing does not count as the later one"
+two_unfinished() {
+    new_case
+    seed_manifest
+    cp "$R/v9.json" "$R/v10.json"
+    export SCHEMA_RC=2
+    run_rollback v9 v9
+    /bin/sleep 1
+    rm -f "$RESTORED_SQL"
+    run_rollback v10 v10
+    export SCHEMA_RC=0
+    v9_saved="$(sed -n 2p "$(marker)")"
+    /bin/sleep 1
+}
+undo_of_v9() {
+    rm -f "$RESTORED_SQL"
+    : > "$CALL_LOG"
+    OUT="$(printf 'v9\n' | bash "$SCRIPTS/rollback.sh" --undo v9 "$v9_saved" - 2>&1)"
+    RC=$?
+}
+two_unfinished
+undo_of_v9
+assert_contains "the older run's undo is refused" "$OUT" "the rollback of v10 did not finish"
+assert_eq "nothing stopped" 0 "$(grep -c -E 'pg_dump|compose' "$CALL_LOG")"
+two_unfinished
+export RESTORE_RC=3
+rm -f "$RESTORED_SQL"
+run_rollback v9 v9
+export RESTORE_RC=0
+undo_of_v9
+assert_contains "still refused after a restore of v9 that committed nothing" "$OUT" "the rollback of v10 did not finish"
+echo "-- 4a: another version's stale record does not block"
+rolled_back
+printf 'v10\n%s\n-\n%s\n' "$R/goldenhour_pre-v9.sql.gz" "id-gone 2020-01-01T00:00:00Z" > "$R/.rollback-in-progress-v10"
+undo v9
+assert_eq "exit 0" 0 "$RC"
+
+echo "-- 4b: 'the undo had restored' is said only of an undo that got that far, with its pin still as it left it"
+rolled_back
+export KILL_DURING_RESTORE=1
+undo v9
+export KILL_DURING_RESTORE=""
+rm "$PIN"
+start_by_hand id-new
+undo v9
+assert_contains "cut in the restore: refused" "$OUT" "UNDO REFUSED"
+assert_not_contains "cut in the restore: not said" "$OUT" "had restored the database"
+rolled_back
+export UP_RC=1 UP_STARTS=1
+undo v9
+export UP_RC=0
+unset UP_STARTS
+echo '# Written by scripts/auto-rollback.sh (AUTOMATIC)' > "$PIN"
+undo v9
+assert_contains "another pin since: refused" "$OUT" "UNDO REFUSED"
+assert_not_contains "another pin since: no up" "$OUT" "up -d"
+new_case
+seed_manifest
+export UP_RC=1 UP_STARTS=1
+run_rollback v9 v9
+export UP_RC=0
+unset UP_STARTS
+rm "$PIN" "$RESTORED_SQL"
+OUT="$(printf 'v9\n' | bash "$SCRIPTS/rollback.sh" --undo v9 "$(sed -n 2p "$(marker)")" - 2>&1)"
+assert_contains "a rollback's record: refused" "$OUT" "UNDO REFUSED"
+assert_not_contains "a rollback's record is not called an undo" "$OUT" "had restored the database"
 
 finish_tests
