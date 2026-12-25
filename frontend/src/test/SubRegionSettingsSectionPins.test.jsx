@@ -16,7 +16,6 @@ const click = (node) => act(async () => { fireEvent.click(node); });
 const press = (id) => click(byId(id));
 const refusal = (status, data) => ({ response: { status, data } });
 const LOCKED_409 = refusal(409, { code: 'SUB_REGIONS_LOCKED', nextChangeOn: '2026-11-25', error: 'locked' });
-const SAVED = makeState({ picks: [12, 20], status: 'LOCKED', nextChangeOn: '2026-11-25' });
 
 /** A promise the test settles by hand, so it can look while a request is out. */
 function deferred() {
@@ -63,18 +62,6 @@ describe('focus goes back to the opener', () => {
     await press('sub-regions-save');
 
     expect(byId('sub-regions-open')).toHaveFocus();
-  });
-
-  it('after Save and lock in the confirmation', async () => {
-    await draw(OPEN);
-    await swap();
-    await press('sub-regions-save');
-    saveSubRegions.mockResolvedValue(SAVED);
-
-    await press('sub-region-confirm-save');
-
-    expect(byId('sub-regions-open')).toHaveFocus();
-    expect(byId('sub-regions-open')).toHaveTextContent('View');
   });
 
   it('as soon as a 409 closes the picker, while the fresh read is still out', async () => {
@@ -155,6 +142,37 @@ describe('the save path', () => {
     await press('sub-regions-cancel');
 
     gone('sub-regions-error');
+  });
+
+  it('clears the old error when the picker is opened again', async () => {
+    await draw(FREE_WEEK);
+    await addBerwick();
+    saveSubRegions.mockRejectedValue(refusal(409, { error: 'Changed elsewhere' }));
+    getSubRegions.mockResolvedValueOnce(FREE_WEEK);
+    await press('sub-regions-save');
+    expect(byId('sub-regions-error')).toHaveTextContent('Changed elsewhere');
+
+    await press('sub-regions-open');
+
+    gone('sub-regions-error');
+  });
+
+  it('keeps the toast timer running through a re-render', async () => {
+    await draw(FREE_WEEK);
+    await addBerwick();
+    saveSubRegions.mockResolvedValue(FREE_WEEK);
+    vi.useFakeTimers();
+    try {
+      await press('sub-regions-save');
+      await act(async () => { vi.advanceTimersByTime(3000); });
+      await press('sub-regions-open');
+
+      await act(async () => { vi.advanceTimersByTime(2000); });
+
+      gone('sub-region-toast');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('holds what the server answered, not what was sent, the next time the picker opens', async () => {

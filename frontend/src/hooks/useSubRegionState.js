@@ -59,7 +59,7 @@ export function useSubRegionState({ userRole, autoOpen }) {
     if (autoOpened) sectionRef.current?.scrollIntoView?.({ block: 'start' });
   }, [autoOpened]);
 
-  /** Closes the inline picker, and asks for focus to go back to the button that opened it. */
+  /** Closes the picker (inline, or the phone sheet) and asks for focus to go back to the button that opened it. */
   function collapse() {
     returnFocusRef.current = true;
     setExpanded(false);
