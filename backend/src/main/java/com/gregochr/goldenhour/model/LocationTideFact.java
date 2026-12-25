@@ -30,7 +30,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * @param nearestSolarOffsetPhrase the offset of the nearest extreme from the light, in words, or null
  * @param tideLevel                the tide level at the light as a fraction, or null
  * @param tideDirection            the tide direction at the light, or null
- * @param tideHeight               the tide height band at the light, or null
+ * @param tideHeight               the tide height at the light, or null; stored, not served
  * @param tideShortfall            the shortfall direction when the wanted water is missed, or null
  * @param tideFitPhrase            the served fit sentence, or null
  * @param tideMatch                how close the light is to the water the location wants, 0 to 100

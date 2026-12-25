@@ -51,7 +51,7 @@ function Badges({ badges }) {
 
 Badges.propTypes = { badges: PropTypes.arrayOf(PropTypes.object).isRequired };
 
-/** The sky word, the weather line and the badges, in one box. */
+/** The sky word (wet, fog or mist only), the weather line and the badges, in one box. */
 function ConditionsBox({
   sky, headline, line, badges,
 }) {
@@ -88,9 +88,9 @@ function stampOf({
 }
 
 /**
- * The conditions box and the forecast stamp of one solar window. The slot gives the sky word and the one weather line;
- * the per-window detail (badges) is fetched only while this block is mounted and draws nothing if it fails. No line is
- * held for it: most windows carry no badge, so a held line would be the jump.
+ * The conditions box and the forecast stamp of one solar window. The slot gives the weather line and, when it is wet,
+ * foggy or misty, the sky word above it; the per-window detail (badges) is fetched only while this block is mounted
+ * and draws nothing if it fails. No line is held for it: most windows carry no badge, so a held line would be the jump.
  *
  * @param {object} props
  * @param {?object} props.slot the briefing slot

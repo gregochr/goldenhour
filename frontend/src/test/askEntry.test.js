@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  askDockEntryFor, askEntryFor, askEntryKindFor, isAskDocked, isAskUpsellOpen,
+  askDockEntryFor, askEntriesFor, askEntryFor, askEntryKindFor, isAskDocked, isAskUpsellOpen,
 } from '../utils/askEntry.js';
 
 /**
@@ -92,5 +92,24 @@ describe('whether the upsell is open', () => {
     ['closed when the control is blocked', { askBlocked: true }, false],
   ])('%s', (_name, over, expected) => {
     expect(isAskUpsellOpen(openInput(over))).toBe(expected);
+  });
+});
+
+describe('askEntriesFor', () => {
+  const answer = (over) => askEntriesFor({
+    availability: 'on', askSurface: 'wide', operationsShown: false, mapOpen: false, ...over,
+  });
+
+  it.each([
+    ['a phone on the screen', { askSurface: 'phone' }, [false, 'bar', false, false]],
+    ['a phone on the map', { askSurface: 'phone', mapOpen: true }, [false, null, false, false]],
+    ['a tablet on the map', { askSurface: 'tablet', mapOpen: true }, [false, 'field', false, false]],
+    ['a wide screen', {}, [false, null, true, true]],
+    ['a locked reader', { availability: 'locked' }, [true, null, true, true]],
+    ['Operations', { operationsShown: true }, [false, null, true, false]],
+  ])('answers for %s', (_name, over, [askLocked, askEntry, askDocked, askDockEntry]) => {
+    expect(answer(over)).toStrictEqual({
+      askLocked, askEntry, askDocked, askDockEntry,
+    });
   });
 });

@@ -194,12 +194,18 @@ describe('the words around a window', () => {
     expect(verdictWhen(event, { rated: true, slot: null }).confidence).toBeNull();
   });
 
-  it('puts "overhead" after a cloud word only', () => {
-    expect(skyHeadline('PARTLY_CLOUDY')).toBe('Partly cloudy overhead');
-    expect(skyHeadline('FOG')).toBe('Fog');
-    expect(skyHeadline('RAIN')).toBe('Rain');
-    expect(skyHeadline(null)).toBeNull();
+  it.each([
+    ['THUNDER', 'Thunder'], ['SNOW', 'Snow'], ['SLEET', 'Sleet'], ['RAIN', 'Rain'],
+    ['SHOWERS', 'Showers'], ['DRIZZLE', 'Drizzle'], ['FOG', 'Fog'], ['MIST', 'Mist'],
+  ])('names a %s sky in the conditions box', (sky, word) => {
+    expect(skyHeadline(sky)).toBe(word);
   });
+
+  it.each(['HIGH_CLOUD', 'CLEAR', 'MOSTLY_CLEAR', 'PARTLY_CLOUDY', 'CLOUDY', 'OVERCAST', 'HAIL', undefined, null])(
+    'names no sky for %s', (sky) => {
+      expect(skyHeadline(sky)).toBeNull();
+    },
+  );
 
   it('joins the slot weather into one line, wording the rain by what is known', () => {
     const slot = {
