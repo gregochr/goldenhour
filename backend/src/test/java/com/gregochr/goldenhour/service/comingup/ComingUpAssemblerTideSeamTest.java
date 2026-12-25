@@ -37,8 +37,8 @@ import java.util.Optional;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -133,58 +133,65 @@ class ComingUpAssemblerTideSeamTest {
     }
 
     @Test
-    @DisplayName("a partner that cannot be staged warns with its type and span, and is dropped")
+    @DisplayName("a partner that cannot be staged warns with its type and span, is dropped, and marks the feed")
     void partnerFailureWarns() {
         AlmanacEvent moon = event("supermoon", DAY, DAY, "Supermoon", Map.of());
         AlmanacEvent partner = run("spring-tide", DAY, DAY.plusDays(1), Map.of());
-        when(tideRunBuilder.peakRange(dates(DAY, DAY.plusDays(1)), List.of()))
-                .thenThrow(new IllegalStateException("boom"));
+        // A null answer is no read failure: it throws past every read guard, into the partner's own.
+        when(tideRunBuilder.peakRange(dates(DAY, DAY.plusDays(1)), List.of())).thenReturn(null);
 
         ComingUpResponse response = assembler.assemble(DAY, List.of(moon), List.of(partner));
 
         assertThat(response.entries()).extracting(ComingUpEntry::type).containsExactly("supermoon");
-        assertWarns("Coming up partner spring-tide 2027-09-10..2027-09-11 could not be staged and was "
-                + "dropped: java.lang.IllegalStateException: boom");
+        assertThat(response.degraded()).isTrue();
+        assertThat(logs.list).singleElement().satisfies(line -> assertThat(line.getFormattedMessage())
+                .startsWith("Coming up partner spring-tide 2027-09-10..2027-09-11 could not be staged and was "
+                        + "dropped: java.lang.NullPointerException"));
     }
 
-    // ── failures that are not caught ────────────────────────────────────────
+    // ── failed reads degrade ────────────────────────────────────────────────
 
     @Test
-    @DisplayName("an eligible run's peak read that throws fails the feed: only the two bar reads degrade")
-    void peakReadFailurePropagates() {
+    @DisplayName("an eligible run's peak read that throws warns and leaves the run without figures")
+    void peakReadFailureDegrades() {
         when(locationRepository.findCoastalLocations()).thenReturn(ROSTER);
         when(tideRunBuilder.peakRange(dates(DAY, DAY), ROSTER)).thenThrow(new IllegalStateException("peak"));
 
-        AlmanacEvent spring = run("spring-tide", DAY, DAY, Map.of());
+        ComingUpEntry entry = only(run("spring-tide", DAY, DAY, Map.of()));
 
-        assertThatThrownBy(() -> only(spring))
-                .isInstanceOf(IllegalStateException.class).hasMessage("peak");
-        assertThat(logs.list).isEmpty();
+        assertThat(entry.tide()).isNull();
+        assertThat(entry.interim()).isTrue();
+        assertWarns("Coming up: peak tide range unavailable for spring-tide 2027-09-10: "
+                + "java.lang.IllegalStateException: peak");
     }
 
     @Test
-    @DisplayName("an eligible run's statistics read that throws fails the feed")
-    void statsReadFailurePropagates() {
+    @DisplayName("an eligible run's statistics read that throws warns and serves no tide field")
+    void statsReadFailureDegrades() {
         stubPeak(DAY, DAY, 4.9);
         when(tideService.getTideStats(1L)).thenThrow(new IllegalStateException("stats"));
 
-        AlmanacEvent spring = run("spring-tide", DAY, DAY, Map.of());
+        ComingUpEntry entry = only(run("spring-tide", DAY, DAY, Map.of("range", "4.9 m")));
 
-        assertThatThrownBy(() -> only(spring))
-                .isInstanceOf(IllegalStateException.class).hasMessage("stats");
+        assertThat(entry.tide()).isNull();
+        assertThat(entry.metric()).isEqualTo("4.9 m");
+        assertWarns("Coming up: tide statistics unavailable for spring-tide 2027-09-10: "
+                + "java.lang.IllegalStateException: stats");
     }
 
     @Test
-    @DisplayName("an eligible run's run-peak history that throws fails the feed")
-    void historyReadFailurePropagates() {
+    @DisplayName("an eligible run's run-peak history that throws warns and serves no tide field")
+    void historyReadFailureDegrades() {
         stubPeak(DAY, DAY, 4.9);
         when(tideService.getTideStats(1L)).thenReturn(Optional.of(stats("3.3")));
         when(tideRunPeakHistory.peakRanges(SEAHAM, ROSTER, DAY, DAY)).thenThrow(new IllegalStateException("hist"));
 
-        AlmanacEvent spring = run("spring-tide", DAY, DAY, Map.of());
+        ComingUpEntry entry = only(run("spring-tide", DAY, DAY, Map.of("range", "4.9 m")));
 
-        assertThatThrownBy(() -> only(spring))
-                .isInstanceOf(IllegalStateException.class).hasMessage("hist");
+        assertThat(entry.tide()).isNull();
+        assertThat(entry.interim()).isTrue();
+        assertWarns("Coming up: run-peak history unavailable for spring-tide 2027-09-10: "
+                + "java.lang.IllegalStateException: hist");
     }
 
     // ── what a run keeps when a read finds nothing ──────────────────────────
@@ -428,6 +435,83 @@ class ComingUpAssemblerTideSeamTest {
         assertThat(response.entries()).extracting(ComingUpEntry::threshold).containsExactly(
                 "The other 1 run in this window ranged 5.0–5.0 m.", null,
                 "The other 1 run in this window ranged 4.0–4.0 m.");
+    }
+
+    @Test
+    @DisplayName("a run whose peak read failed leaves every comparison unsaid: it may have been the biggest")
+    void failedPeakDrawsNoComparisons() {
+        LocalDate second = DAY.plusDays(14);
+        LocalDate third = DAY.plusDays(29);
+        stubPeak(second, second, 4.5);
+        stubPeak(third, third, 4.8);
+        when(tideRunBuilder.peakRange(List.of(DAY), ROSTER)).thenThrow(new IllegalStateException("db down"));
+        when(tideService.getTideStats(1L)).thenReturn(Optional.empty());
+
+        ComingUpResponse response = assembler.assemble(DAY, List.of(run("spring-tide", DAY, DAY, Map.of()),
+                run("spring-tide", second, second, Map.of()), run("spring-tide", third, third, Map.of())));
+
+        assertThat(response.entries()).extracting(ComingUpEntry::superlative).containsExactly(null, null, null);
+        assertThat(response.entries()).extracting(ComingUpEntry::threshold).containsExactly(null, null, null);
+    }
+
+    @Test
+    @DisplayName("a failed read on a later run marks the feed, not only one on the first")
+    void laterRunMarksTheFeed() {
+        LocalDate second = DAY.plusDays(14);
+        stubPeak(DAY, DAY, 4.0);
+        stubPeak(second, second, 4.5);
+        when(tideService.getTideStats(1L)).thenReturn(Optional.empty())
+                .thenThrow(new IllegalStateException("db down"));
+
+        ComingUpResponse response = assembler.assemble(DAY, List.of(run("spring-tide", DAY, DAY, Map.of()),
+                run("spring-tide", second, second, Map.of())));
+
+        assertThat(response.degraded()).isTrue();
+    }
+
+    @Test
+    @DisplayName("a failed read on a run that a supermoon absorbs still marks the feed")
+    void mergedAwayRunStillMarksTheFeed() {
+        stubPeak(DAY, DAY, 4.9);
+        when(tideService.getTideStats(1L)).thenThrow(new IllegalStateException("db down"));
+
+        ComingUpResponse response = assembler.assemble(DAY, List.of(run("spring-tide", DAY, DAY, Map.of()),
+                event("supermoon", DAY, DAY.plusDays(1), "Supermoon", Map.of())));
+
+        assertThat(response.entries()).extracting(ComingUpEntry::type).containsExactly("supermoon");
+        assertThat(response.degraded()).isTrue();
+    }
+
+    @Test
+    @DisplayName("an empty coastal roster is an answer, not a failed read")
+    void emptyRosterIsNotAFailure() {
+        when(locationRepository.findCoastalLocations()).thenReturn(List.of());
+        when(tideRunBuilder.peakRange(List.of(DAY), List.of())).thenReturn(Optional.empty());
+
+        ComingUpResponse response = assembler.assemble(DAY, List.of(run("spring-tide", DAY, DAY, Map.of())));
+
+        assertThat(response.degraded()).isFalse();
+    }
+
+    @Test
+    @DisplayName("a read that fails for every run warns once per kind per build, and is still tried for each")
+    void warningsAreBoundedPerBuild() {
+        LocalDate second = DAY.plusDays(14);
+        stubPeak(DAY, DAY, 4.0);
+        stubPeak(second, second, 4.5);
+        when(tideService.getTideStats(1L)).thenThrow(new IllegalStateException("db down"));
+        List<AlmanacEvent> runs = List.of(run("spring-tide", DAY, DAY, Map.of()),
+                run("spring-tide", second, second, Map.of()));
+
+        assembler.assemble(DAY, runs);
+        assembler.assemble(DAY, runs);
+
+        assertThat(logs.list).extracting(ILoggingEvent::getFormattedMessage).containsExactly(
+                "Coming up: tide statistics unavailable for spring-tide 2027-09-10: "
+                        + "java.lang.IllegalStateException: db down",
+                "Coming up: tide statistics unavailable for spring-tide 2027-09-10: "
+                        + "java.lang.IllegalStateException: db down");
+        verify(tideService, times(4)).getTideStats(1L);
     }
 
     // ── fixtures ────────────────────────────────────────────────────────────

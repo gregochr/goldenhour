@@ -206,6 +206,88 @@ function columns(preview) {
   ];
 }
 
+/** The search box and the chips: schedule type, then status, Uses Claude and Last run failed. */
+function JobFilters({ counts, search, onSearch, filters, onType, onStatus, onFlag, onAll }) {
+  // All is lit only when no chip at all is on; pressing it clears every chip.
+  const noChipOn = filters.type === 'all' && filters.status == null && !filters.claude && !filters.failed;
+  return (
+    <DataTools testId="scheduler-tools">
+      <DataSearch
+        value={search}
+        onChange={onSearch}
+        placeholder="Search jobs, e.g. tides, email, Claude"
+        testId="scheduler-search"
+      />
+      <ChipRow testId="scheduler-chips">
+        <ChipGroup label="Schedule type" wrap>
+          <Chip
+            label="All"
+            count={counts.all}
+            on={noChipOn}
+            onClick={onAll}
+            testId="scheduler-chip-all"
+          />
+          {TYPE_CHIPS.map((chip) => (
+            <Chip
+              key={chip.value}
+              label={chip.label}
+              count={counts[chip.value]}
+              on={filters.type === chip.value}
+              onClick={() => onType(chip.value)}
+              testId={`scheduler-chip-${chip.value.toLowerCase().replace(/_/g, '-')}`}
+            />
+          ))}
+        </ChipGroup>
+        <ChipDivider />
+        <ChipGroup label="Status" wrap>
+          {STATUS_CHIPS.map((chip) => (
+            <Chip
+              key={chip.value}
+              label={chip.label}
+              count={counts[chip.value]}
+              on={filters.status === chip.value}
+              onClick={() => onStatus(chip.value)}
+              testId={`scheduler-chip-${chip.value.toLowerCase().replace(/_/g, '-')}`}
+            />
+          ))}
+          <Chip
+            label="Uses Claude"
+            count={counts.claude}
+            on={filters.claude}
+            onClick={() => onFlag('claude')}
+            testId="scheduler-chip-claude"
+          />
+          <Chip
+            label="Last run failed"
+            count={counts.failed}
+            on={filters.failed}
+            onClick={() => onFlag('failed')}
+            testId="scheduler-chip-failed"
+          />
+        </ChipGroup>
+      </ChipRow>
+    </DataTools>
+  );
+}
+
+const FILTERS_SHAPE = PropTypes.shape({
+  type: PropTypes.string.isRequired,
+  status: PropTypes.string,
+  claude: PropTypes.bool.isRequired,
+  failed: PropTypes.bool.isRequired,
+});
+
+JobFilters.propTypes = {
+  counts: PropTypes.object.isRequired,
+  search: PropTypes.string.isRequired,
+  onSearch: PropTypes.func.isRequired,
+  filters: FILTERS_SHAPE.isRequired,
+  onType: PropTypes.func.isRequired,
+  onStatus: PropTypes.func.isRequired,
+  onFlag: PropTypes.func.isRequired,
+  onAll: PropTypes.func.isRequired,
+};
+
 /**
  * The All jobs tab (scheduler-redesign-plan.md D11): the search box, the chips (schedule type; paused or off in
  * config; uses Claude; last run failed, with the served counts) and the grid, grouped by schedule type with each
@@ -234,8 +316,6 @@ export default function AllJobsTab({
   onFlag, onAll, selectedKey = null, onSelect,
 }) {
   const counts = chipCounts(allJobs, summary);
-  // All is lit only when no chip at all is on; pressing it clears every chip.
-  const noChipOn = filters.type === 'all' && filters.status == null && !filters.claude && !filters.failed;
   let body;
   if (loading) {
     body = (
@@ -276,62 +356,16 @@ export default function AllJobsTab({
       <ErrorBanner message={error} data-testid="scheduler-error" />
 
       {!loading && allJobs.length > 0 && (
-        <DataTools testId="scheduler-tools">
-          <DataSearch
-            value={search}
-            onChange={onSearch}
-            placeholder="Search jobs, e.g. tides, email, Claude"
-            testId="scheduler-search"
-          />
-          <ChipRow testId="scheduler-chips">
-            <ChipGroup label="Schedule type" wrap>
-              <Chip
-                label="All"
-                count={counts.all}
-                on={noChipOn}
-                onClick={onAll}
-                testId="scheduler-chip-all"
-              />
-              {TYPE_CHIPS.map((chip) => (
-                <Chip
-                  key={chip.value}
-                  label={chip.label}
-                  count={counts[chip.value]}
-                  on={filters.type === chip.value}
-                  onClick={() => onType(chip.value)}
-                  testId={`scheduler-chip-${chip.value.toLowerCase().replace(/_/g, '-')}`}
-                />
-              ))}
-            </ChipGroup>
-            <ChipDivider />
-            <ChipGroup label="Status" wrap>
-              {STATUS_CHIPS.map((chip) => (
-                <Chip
-                  key={chip.value}
-                  label={chip.label}
-                  count={counts[chip.value]}
-                  on={filters.status === chip.value}
-                  onClick={() => onStatus(chip.value)}
-                  testId={`scheduler-chip-${chip.value.toLowerCase().replace(/_/g, '-')}`}
-                />
-              ))}
-              <Chip
-                label="Uses Claude"
-                count={counts.claude}
-                on={filters.claude}
-                onClick={() => onFlag('claude')}
-                testId="scheduler-chip-claude"
-              />
-              <Chip
-                label="Last run failed"
-                count={counts.failed}
-                on={filters.failed}
-                onClick={() => onFlag('failed')}
-                testId="scheduler-chip-failed"
-              />
-            </ChipGroup>
-          </ChipRow>
-        </DataTools>
+        <JobFilters
+          counts={counts}
+          search={search}
+          onSearch={onSearch}
+          filters={filters}
+          onType={onType}
+          onStatus={onStatus}
+          onFlag={onFlag}
+          onAll={onAll}
+        />
       )}
 
       {body}
@@ -348,12 +382,7 @@ AllJobsTab.propTypes = {
   error: PropTypes.string,
   search: PropTypes.string.isRequired,
   onSearch: PropTypes.func.isRequired,
-  filters: PropTypes.shape({
-    type: PropTypes.string.isRequired,
-    status: PropTypes.string,
-    claude: PropTypes.bool.isRequired,
-    failed: PropTypes.bool.isRequired,
-  }).isRequired,
+  filters: FILTERS_SHAPE.isRequired,
   onType: PropTypes.func.isRequired,
   onStatus: PropTypes.func.isRequired,
   onFlag: PropTypes.func.isRequired,

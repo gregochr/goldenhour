@@ -220,7 +220,7 @@ class AskSnapshotBuilderGoldenTest {
         ComingUpEntry merged = entry("lunar-eclipse", "Lunar eclipse", LATER, "partial")
                 .withCoincidence(List.of(new ComingUpCoincidenceLine("sky", "Supermoon", "facts", "SUPERMOON")));
         when(almanacService.getFeed(AlmanacService.DEFAULT_DAYS)).thenReturn(new ComingUpResponse(TODAY, null, null,
-                List.of(entry("eclipse", "Solar eclipse", TOMORROW, null), merged)));
+                List.of(entry("eclipse", "Solar eclipse", TOMORROW, null), merged), false));
         when(areas.load()).thenReturn(new AskAreas.Names(
                 List.of(new AskSnapshot.Area("Hadrian's Wall", List.of("Roman Wall"), Set.of(1L))),
                 Map.of(5L, List.of("The Heugh", "Heugh"))));
