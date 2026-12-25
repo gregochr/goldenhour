@@ -11,14 +11,15 @@ import { fetchLocations } from '../api/forecastApi.js';
 import { chipText, optionLabels, rowIds, search } from './dataPaneHelpers.js';
 import { deferred } from './locationHookKit.js';
 
-vi.mock('../api/tideApi.js', () => ({ fetchAllTideStats: vi.fn(), fetchTideStats: vi.fn() }));
-vi.mock('../api/forecastApi.js', () => ({ fetchLocations: vi.fn() }));
+const kit = vi.hoisted(() => () => import('./locationManagementMocks.js'));
+vi.mock('../api/forecastApi.js', async () => (await kit()).forecastApiMock());
+vi.mock('../api/tideApi.js', async () => (await kit()).tideApiMock());
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: vi.fn(() => false) }));
 
 const stats = (extra = {}) => ({
-  avgHighMetres: 1.4, maxHighMetres: 1.8, avgLowMetres: -1.2, minLowMetres: -1.5, dataPoints: 5000, avgRangeMetres: 2.6,
-  p75HighMetres: 1.6, p90HighMetres: 1.72, p95HighMetres: 1.78, springTideCount: 5, springTideFrequency: 0.05,
-  springTideThreshold: 1.75, kingTideThreshold: 1.78, kingTideCount: 2, ...extra,
+  dataPoints: 5000, avgRangeMetres: 2.6, minLowMetres: -1.5, avgLowMetres: -1.2, avgHighMetres: 1.4, maxHighMetres: 1.8,
+  p75HighMetres: 1.6, p90HighMetres: 1.72, p95HighMetres: 1.78, springTideThreshold: 1.75, springTideCount: 5,
+  springTideFrequency: 0.05, kingTideThreshold: 1.78, kingTideCount: 2, ...extra,
 });
 const STATS = {
   Alnmouth: stats(),

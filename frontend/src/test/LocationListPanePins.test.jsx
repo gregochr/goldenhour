@@ -13,15 +13,16 @@ import { fetchTideStats } from '../api/tideApi';
 import { fetchUnroutableLocations } from '../api/driveTimesAdminApi';
 import { chipText, headerText, optionLabels, rowIds, search } from './dataPaneHelpers.js';
 
-vi.mock('../api/forecastApi', async () => (await import('./locationManagementMocks.js')).forecastApiMock());
-vi.mock('../api/regionApi', async () => (await import('./locationManagementMocks.js')).regionApiMock());
-vi.mock('../api/areaApi', async () => (await import('./locationManagementMocks.js')).areaApiMock());
-vi.mock('../api/tideApi', async () => (await import('./locationManagementMocks.js')).tideApiMock());
-vi.mock('../api/driveTimesAdminApi', async () => (await import('./locationManagementMocks.js')).driveTimesAdminApiMock());
+const kit = vi.hoisted(() => () => import('./locationManagementMocks.js'));
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: vi.fn(() => false) }));
+vi.mock('../api/forecastApi', async () => (await kit()).forecastApiMock());
+vi.mock('../api/regionApi', async () => (await kit()).regionApiMock());
+vi.mock('../api/areaApi', async () => (await kit()).areaApiMock());
+vi.mock('../api/tideApi', async () => (await kit()).tideApiMock());
+vi.mock('../api/driveTimesAdminApi', async () => (await kit()).driveTimesAdminApiMock());
 
-const NORTH = { id: 1, name: 'Northumberland', enabled: true };
-const LAKES = { id: 2, name: 'Lake District', enabled: true };
+const regionOf = (id, name) => ({ id, name, enabled: true });
+const [NORTH, LAKES] = [regionOf(1, 'Northumberland'), regionOf(2, 'Lake District')];
 const BASE = { enabled: true, solarEventType: ['SUNRISE', 'SUNSET'], tideType: [], consecutiveFailures: 0 };
 const loc = (id, name, extra) => ({ ...BASE, id, name, lat: 55, lon: -1.5, locationType: ['LANDSCAPE'], region: NORTH, ...extra });
 const ALL = [
@@ -43,13 +44,11 @@ async function renderLoaded() {
 beforeEach(() => {
   vi.clearAllMocks();
   window.history.replaceState(null, '', '/');
-  fetchLocations.mockResolvedValue(ALL);
-  fetchRegions.mockResolvedValue([NORTH, LAKES]);
-  fetchAreas.mockResolvedValue([]);
-  fetchUncoveredLocations.mockResolvedValue([]);
-  fetchLocationAliases.mockResolvedValue({});
-  fetchTideStats.mockResolvedValue(null);
-  fetchUnroutableLocations.mockResolvedValue([]);
+  const reads = [
+    [fetchLocations, ALL], [fetchRegions, [NORTH, LAKES]], [fetchAreas, []], [fetchUncoveredLocations, []],
+    [fetchLocationAliases, {}], [fetchTideStats, null], [fetchUnroutableLocations, []],
+  ];
+  reads.forEach(([read, value]) => read.mockResolvedValue(value));
 });
 
 describe('the Locations list pane', () => {
