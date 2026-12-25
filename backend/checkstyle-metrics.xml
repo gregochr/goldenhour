@@ -32,8 +32,10 @@
             <property name="switchBlockAsSingleDecisionPoint" value="true"/>
         </module>
         <!--
-            How many other classes a class names. Two kinds are left out, because nobody can remove them
-            (docs/engineering/code-quality-plan.md, section 6): every `java.*` type, and annotations.
+            How many other classes a class names. Left out, because nobody can remove them
+            (docs/engineering/code-quality-plan.md, section 6): `java.*` types and annotations. Not all of them can
+            be: a nested JDK type written through its outer class (`HttpClient.Builder`, `Thread.State`) still counts,
+            as does an annotation that shares its name with a project or library type.
             Checkstyle 9.3 has no "skip annotations" switch and two different matching rules, so read both before
             adding to either list:
             - excludedPackages: an EXACT package (never a prefix), matched through the file's import. Safe against a
@@ -43,7 +45,7 @@
               library's. Used for `java.lang` (never imported) and for annotations from packages that also hold
               real types (jakarta.persistence, lombok, Spring). Setting it replaces Checkstyle's own default list,
               so the defaults come first. Never add a name that a project type or an imported library type has
-              (that is why Lazy, Query, Validated, Version, JsonValue and Repository are not here):
+              (that is why Lazy, Query and JsonValue are not here, and those annotations are counted):
               scripts/test/checkstyle-budget.test.sh fails on a project type that shares one.
         -->
         <module name="ClassFanOutComplexity">
@@ -95,18 +97,17 @@
                 StringIndexOutOfBoundsException, System, Thread, ThreadDeath, ThreadGroup, ThreadLocal,
                 TypeNotPresentException, UnknownError, UnsatisfiedLinkError, UnsupportedClassVersionError,
                 VerifyError, VirtualMachineError, WrongThreadException, AllArgsConstructor, Async, Autowired, Bean,
-                Builder, Builder.Default, CollectionTable, Column, ColumnDefault, Conditional,
-                ConditionalOnMissingBean, ConditionalOnProperty, Configuration, ConfigurationProperties,
-                DeleteMapping, DynamicUpdate, ElementCollection, Embeddable, Embedded, EnableAsync, EnableCaching,
-                EnableMethodSecurity, EnableScheduling, EnableWebSecurity, Entity, Enumerated, EqualsAndHashCode,
-                EventListener, ExceptionHandler, GeneratedValue, GetMapping, Getter, Id, IdClass, Immutable,
-                JoinColumn, JsonCreator, JsonIgnore, JsonIgnoreProperties, JsonInclude, JsonProperty, JsonUnwrapped,
-                Lock, ManyToOne, Modifying, NoArgsConstructor, OneToMany, Order, Param, PathVariable, PostLoad,
+                Builder, CollectionTable, Column, ColumnDefault, Conditional, ConditionalOnMissingBean,
+                ConditionalOnProperty, Configuration, ConfigurationProperties, DeleteMapping, DynamicUpdate,
+                ElementCollection, Embeddable, Embedded, EnableAsync, EnableCaching, EnableMethodSecurity,
+                EnableScheduling, EnableWebSecurity, Entity, Enumerated, EqualsAndHashCode, EventListener,
+                ExceptionHandler, GeneratedValue, GetMapping, Getter, Id, IdClass, Immutable, JoinColumn,
+                JsonCreator, JsonIgnore, JsonIgnoreProperties, JsonInclude, JsonProperty, JsonUnwrapped, Lock,
+                ManyToOne, Modifying, NoArgsConstructor, OneToMany, Order, Param, PathVariable, PostLoad,
                 PostMapping, PostPersist, PrePersist, PreUpdate, Profile, PutMapping, Qualifier, RequestBody,
                 RequestMapping, RequestParam, RequiredArgsConstructor, ResponseStatus, RestController,
                 RestControllerAdvice, Scheduled, Scope, Setter, SpringBootApplication, Table, ToString,
-                Transactional, Transient, UniqueConstraint, Valid, Value,
-                com.fasterxml.jackson.annotation.JsonIgnore, org.springframework.data.jpa.repository.Query"/>
+                Transactional, Transient, UniqueConstraint, Valid, Value, Map.Entry"/>
         </module>
         <!-- Methods only: counted on constructors too it is about 200, almost all DTOs and records. -->
         <module name="ParameterNumber">

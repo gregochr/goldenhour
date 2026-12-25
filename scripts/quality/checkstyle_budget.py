@@ -3,6 +3,7 @@
 
     python3 -I scripts/quality/checkstyle_budget.py check [--result PATH] [--budget PATH]
     python3 -I scripts/quality/checkstyle_budget.py write [--result PATH] [--budget PATH]
+    python3 -I scripts/quality/checkstyle_budget.py compare
 
 The `metrics` Checkstyle execution (backend/checkstyle-metrics.xml) writes every finding as a warning to
 backend/target/checkstyle-metrics.xml. This script adds one FileLength finding for each main source file with more than
@@ -14,16 +15,24 @@ findings named in backend/checkstyle-metrics-exemptions.json, and compares what 
   method already over a limit cannot grow while its count stays the same.
 
 `check` (CI) exits 1, naming each case, when a count exceeds its budget (a pair missing from the budget has budget 0),
-a budget row is no longer reached, a value is above (or has no) recorded size, an exempt value is above its ceiling,
-or an exemption no longer matches a finding. A value BELOW its recorded size passes with a note.
+a budget row is no longer reached, a value is past what its recorded size allows (or has none), an exempt value is
+above its ceiling, or an exemption no longer matches a finding. File length, method length and fan-out may reach 10%
+above their recorded size, so ordinary work fits; path count, branch count and parameters may not grow at all. A
+value below its recorded size passes with a note.
 
-`write` rewrites the budget and the sizes from the result. It refuses, exit 1, when the new sum would exceed the
-current budget's (creating a budget that does not exist yet is the one exception) or when a value would grow. A
-cleanup PR lowers rows, a pure move re-homes them, and nothing raises the total. It never touches the exemptions:
-a new exemption, or a higher ceiling, is the owner's decision. CI repeats the sum comparison against the base branch
-(scripts/quality/ratchet_sum.py), so editing the budget by hand does not help.
+`write` rewrites the budget and the sizes from the result. A recorded size never rises: growth inside the allowance
+keeps the old record, and a finding that moved inherits the record it came from. It refuses, exit 1, when the new sum
+would exceed the current budget's (creating a budget that does not exist yet is the one exception), when a value is
+past what its record allows, or when the sizes file is missing while the budget is not empty. It never touches the
+exemptions: a new exemption, or a higher ceiling, is the owner's decision.
 
-The source root, the exemptions and the sizes are fixed paths beside this script (no command-line override).
+`compare` (CI, pull requests) reads the base branch's copies of the exemptions and the sizes, which the workflow puts
+in backend/target/metrics-base/, and prints one `::warning::` for each new exemption and each raised `findings`,
+ceiling or size. It never fails for a rise: a person decides. A file the base does not have is not compared. CI also
+compares the budget's sum with the base's (scripts/quality/ratchet_sum.py).
+
+The source root, the exemptions, the sizes and the base copies are fixed paths beside this script (no command-line
+override).
 """
 
 import argparse
@@ -42,7 +51,11 @@ DEFAULT_BUDGET = os.path.join(REPO, "backend", "checkstyle-metrics-budget.json")
 SOURCES = os.path.join(REPO, "backend", "src", "main", "java")
 EXEMPTIONS = os.path.join(REPO, "backend", "checkstyle-metrics-exemptions.json")
 SIZES = os.path.join(REPO, "backend", "checkstyle-metrics-sizes.json")
+BASE_EXEMPTIONS = os.path.join(REPO, "backend", "target", "metrics-base", "exemptions.json")
+BASE_SIZES = os.path.join(REPO, "backend", "target", "metrics-base", "sizes.json")
 MAX_CODE_LINES = 500
+# The limits where a finding may grow to 10% above its recorded size: one line more must not fail a build.
+ROOM_TO_GROW = ("ClassFanOutComplexity", "FileLength", "MethodLength")
 LIMITS = ("ClassFanOutComplexity", "CyclomaticComplexity", "FileLength", "MethodLength", "NPathComplexity",
           "ParameterNumber")
 EXEMPTION_KEYS = {"file", "limit", "findings", "ceiling", "reason", "lowerIn"}
@@ -148,25 +161,25 @@ def read_json(path, what):
         raise BudgetError(f"cannot read the {what} {path}: {exc}") from exc
 
 
-def read_sizes():
+def read_sizes(path=SIZES):
     """The recorded sizes, or None when there is no file yet."""
-    data = read_json(SIZES, "sizes")
+    data = read_json(path, "sizes")
     valid = data is None or isinstance(data, dict) and all(
         isinstance(checks, dict)
         and all(isinstance(v, list) and v and all(type(n) is int and n > 0 for n in v) for v in checks.values())
         for checks in data.values())
     if not valid:
-        raise BudgetError(f"the sizes {SIZES} must be {{file: {{check: [positive integer, ...]}}}}")
+        raise BudgetError(f"the sizes {path} must be {{file: {{check: [positive integer, ...]}}}}")
     return data
 
 
-def read_exemptions():
+def read_exemptions(path=EXEMPTIONS):
     """The exemptions as {(file, limit): entry}; every entry needs a reason and a ceiling."""
-    data = read_json(EXEMPTIONS, "exemptions")
+    data = read_json(path, "exemptions")
     if data is None:
         return {}
     if not isinstance(data, list):
-        raise BudgetError(f"the exemptions {EXEMPTIONS} must be a list")
+        raise BudgetError(f"the exemptions {path} must be a list")
     entries = {}
     for entry in data:
         if not isinstance(entry, dict) or not set(entry) <= EXEMPTION_KEYS:
@@ -207,45 +220,92 @@ def counts_of(findings):
     return {f: {rule: len(v) for rule, v in checks.items()} for f, checks in findings.items()}
 
 
+def fits(rule, value, record, room):
+    """Whether a value is within what its recorded size allows."""
+    if room and rule in ROOM_TO_GROW:
+        return value * 10 <= record * 11
+    return value <= record
+
+
 def grown_sizes(findings, sizes):
-    """(values above or without a recorded size, values now below one)."""
+    """(values past what their record allows or without one, pairs now below their record)."""
     grown, shrunk = [], []
     for name in sorted(set(findings) | set(sizes)):
         for rule in sorted(set(findings.get(name, {})) | set(sizes.get(name, {}))):
-            got, recorded = findings.get(name, {}).get(rule, []), sizes.get(name, {}).get(rule, [])
-            for value, allowed in zip(got, recorded):
-                if value > allowed:
-                    grown.append(f"  {name} {rule}: {value} (recorded {allowed})")
+            got = findings.get(name, {}).get(rule, [])
+            recorded = sorted(sizes.get(name, {}).get(rule, []), reverse=True)
+            for value, record in zip(got, recorded):
+                if not fits(rule, value, record, room=True):
+                    most = f", may reach {record * 11 // 10}" if rule in ROOM_TO_GROW else ""
+                    grown.append(f"  {name} {rule}: {value} (recorded {record}{most})")
             for value in got[len(recorded):]:
                 grown.append(f"  {name} {rule}: {value} (no recorded size)")
-            if len(got) < len(recorded) or any(value < allowed for value, allowed in zip(got, recorded)):
+            if len(got) < len(recorded) or any(value < record for value, record in zip(got, recorded)):
                 shrunk.append(f"  {name} {rule}")
     return grown, shrunk
 
 
-def raised_sizes(findings, sizes):
-    """What `write` must not record. A value may come from another file (a move), never grow where it is."""
-    refused, spare, arrived = [], collections.defaultdict(list), []
+def match_sizes(findings, sizes, room):
+    """(the new records, what is refused) when `findings` succeed `sizes`.
+
+    Each value takes a record from its own file and limit first. A value beyond the old count there is a move, and
+    takes a record of the same limit that was left unused elsewhere. The new record is the smaller of the old record
+    and the value, so a record never rises. A value past what every record it may take allows is refused.
+    """
+    records, refused = collections.defaultdict(lambda: collections.defaultdict(list)), []
+    spare, arrived = collections.defaultdict(list), []
     for name in sorted(set(findings) | set(sizes)):
         for rule in sorted(set(findings.get(name, {})) | set(sizes.get(name, {}))):
-            unmatched = list(findings.get(name, {}).get(rule, []))
-            recorded = sizes.get(name, {}).get(rule, [])
+            unmatched = sorted(findings.get(name, {}).get(rule, []), reverse=True)
+            recorded = sorted(sizes.get(name, {}).get(rule, []), reverse=True)
             extra = max(0, len(unmatched) - len(recorded))
-            for allowed in recorded:
-                fits = next((v for v in unmatched if v <= allowed), None)
-                if fits is None:
-                    spare[rule].append(allowed)
+            for record in recorded:
+                value = next((v for v in unmatched if fits(rule, v, record, room)), None)
+                if value is None:
+                    spare[rule].append(record)
                 else:
-                    unmatched.remove(fits)
-            refused += [f"  {name} {rule}: {v} grew" for v in unmatched[extra:]]
+                    unmatched.remove(value)
+                    records[name][rule].append(min(record, value))
+            refused += [(name, rule, v, "grew") for v in unmatched[extra:]]
             arrived += [(v, name, rule) for v in unmatched[:extra]]
     for value, name, rule in sorted(arrived, reverse=True):
-        room = sorted(v for v in spare[rule] if v >= value)
-        if room:
-            spare[rule].remove(room[0])
+        usable = sorted(record for record in spare[rule] if fits(rule, value, record, room))
+        if usable:
+            spare[rule].remove(usable[0])
+            records[name][rule].append(min(usable[0], value))
         else:
-            refused.append(f"  {name} {rule}: {value} is larger than anything that left")
-    return refused
+            refused.append((name, rule, value, "is larger than anything that left"))
+    ordered = {f: {rule: sorted(v, reverse=True) for rule, v in c.items()} for f, c in records.items()}
+    return ordered, refused
+
+
+def annotation(text):
+    """One GitHub Actions warning line, with the characters that would break out of it escaped."""
+    return "::warning::" + text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
+def compare():
+    """Warn, never fail, for every exemption, ceiling or size that is higher than the base branch's."""
+    warnings = []
+    if os.path.exists(BASE_EXEMPTIONS):
+        base, head = read_exemptions(BASE_EXEMPTIONS), read_exemptions()
+        for (name, limit), entry in sorted(head.items()):
+            before = base.get((name, limit))
+            if before is None:
+                warnings.append(f"new exemption: {name} {limit} (ceiling {entry['ceiling']})")
+                continue
+            for key in ("findings", "ceiling"):
+                was, now = before.get(key, 1), entry.get(key, 1)
+                if now > was:
+                    warnings.append(f"exemption {name} {limit}: {key} raised from {was} to {now}")
+    base_sizes = read_sizes(BASE_SIZES)
+    if base_sizes is not None:
+        _, refused = match_sizes(read_sizes() or {}, base_sizes, room=False)
+        warnings += [f"recorded size raised: {name} {rule} {value}" for name, rule, value, _ in refused]
+    for text in warnings:
+        print(annotation(text))
+    print(f"compared with the base branch: {len(warnings)} rise(s)")
+    return 0
 
 
 def read_budget(path):
@@ -293,7 +353,7 @@ def check(result, budget):
     grown, shrunk = grown_sizes(findings, read_sizes() or {})
     report("Over budget (new debt; fix the code, never raise the budget):", over)
     report("Stale budget rows (debt paid down or moved; run `checkstyle_budget.py write` and commit):", stale)
-    report("Grown (already over a limit and now bigger; make it no bigger than recorded):", grown)
+    report("Grown (already over a limit and now too much bigger; bring it back within what is allowed):", grown)
     report("Over an exemption's ceiling (shrink it; only the owner raises a ceiling):", over_ceiling)
     report("Stale exemptions (lower `findings`, or delete the entry):", unused)
     report("Note: smaller than recorded (`write` tightens this; not a failure):", shrunk)
@@ -309,11 +369,16 @@ def write(result, budget, path):
         print(f"Refusing: the new sum {total(counts)} exceeds the current budget's {total(budget)}.")
         return 1
     sizes = read_sizes()
-    refused = [] if sizes is None else raised_sizes(findings, sizes)
-    if refused:
-        report("Refusing: these would record growth.", refused)
+    if sizes is None and total(budget) > 0:
+        print(f"Refusing: {SIZES} is missing but the budget is not empty. Restore it from main; without it any"
+              " growth would be recorded.")
         return 1
-    for target, data in ((path, counts), (SIZES, findings)):
+    records, refused = (findings, []) if sizes is None else match_sizes(findings, sizes, room=True)
+    if refused:
+        report("Refusing: these would record growth.",
+               [f"  {name} {rule}: {value} {why}" for name, rule, value, why in refused])
+        return 1
+    for target, data in ((path, counts), (SIZES, records)):
         ordered = {f: dict(sorted(data[f].items())) for f in sorted(data)}
         with open(target, "w", encoding="utf-8") as handle:
             json.dump(ordered, handle, indent=2)
@@ -325,11 +390,13 @@ def write(result, budget, path):
 def main(argv):
     """Entry point."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("mode", choices=("check", "write"))
+    parser.add_argument("mode", choices=("check", "write", "compare"))
     parser.add_argument("--result", default=DEFAULT_RESULT)
     parser.add_argument("--budget", default=DEFAULT_BUDGET)
     args = parser.parse_args(argv)
     try:
+        if args.mode == "compare":
+            return compare()
         result, budget = read_result(args.result), read_budget(args.budget)
         return check(result, budget) if args.mode == "check" else write(result, budget, args.budget)
     except BudgetError as exc:

@@ -100,7 +100,7 @@
   },
   "com/gregochr/goldenhour/service/EvaluationViewService.java": {
     "ClassFanOutComplexity": [
-      27
+      26
     ],
     "FileLength": [
       787
@@ -121,7 +121,7 @@
   },
   "com/gregochr/goldenhour/service/KingTideHotTopicStrategy.java": {
     "ClassFanOutComplexity": [
-      29
+      28
     ]
   },
   "com/gregochr/goldenhour/service/LocationService.java": {
@@ -377,7 +377,7 @@
   },
   "com/gregochr/goldenhour/service/comingup/ComingUpAssembler.java": {
     "ClassFanOutComplexity": [
-      28
+      27
     ],
     "FileLength": [
       990

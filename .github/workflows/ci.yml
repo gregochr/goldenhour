@@ -241,6 +241,16 @@ jobs:
             rc=$?
             [ "$rc" -eq 3 ] || exit "$rc"
           fi
+          # Exemptions and recorded sizes against the base: a `::warning::` per rise, never a failure (a person
+          # decides). A file the base lacks (exit 3) is not compared.
+          mkdir -p backend/target/metrics-base
+          for name in exemptions sizes; do
+            rc=0
+            scripts/quality/ratchet_base.sh "backend/checkstyle-metrics-$name.json" \
+              "backend/target/metrics-base/$name.json" || rc=$?
+            [ "$rc" -eq 0 ] || [ "$rc" -eq 3 ] || exit "$rc"
+          done
+          python3 -I scripts/quality/checkstyle_budget.py compare
           python3 -I scripts/quality/ratchet_sum.py --base "$BASE_FILE" --head backend/checkstyle-metrics-budget.json
 
       # NOTE: there is deliberately NO separate FindSecBugs step here.

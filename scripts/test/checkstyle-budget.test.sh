@@ -226,30 +226,70 @@ run_script write "$WORK/empty.xml" "$WORK/len.json"
 assert_file_has "the recorded size is the exact code-line count" "$SIZES" '501'
 
 # ── a file or method already over a limit must not grow, although the count is unchanged ─────────────────────
-echo "-- a long file grows"
-java_file Long 502
+echo "-- a long file has room to grow by a tenth, and no more (501 allows 551)"
+java_file Long 551
 run_script check "$WORK/empty.xml" "$WORK/len.json"
-assert_eq "exits 1" "1" "$RC"
-assert_contains "names both sizes" "$OUT" "com/x/Long.java FileLength: 502 (recorded 501)"
+assert_eq "551 passes" "0" "$RC"
+java_file Long 552
+run_script check "$WORK/empty.xml" "$WORK/len.json"
+assert_eq "552 fails" "1" "$RC"
+assert_contains "names both sizes and the most allowed" "$OUT" "com/x/Long.java FileLength: 552 (recorded 501, may reach 551)"
 run_script write "$WORK/empty.xml" "$WORK/len.json"
-assert_eq "write refuses the growth" "1" "$RC"
-assert_file_has "and leaves the recorded size" "$SIZES" '501'
+assert_eq "write refuses it" "1" "$RC"
+assert_file_has "and leaves the record" "$SIZES" '501'
 
-echo "-- a method grows"
+echo "-- write accepts growth inside the allowance and keeps the old record, however often it runs"
+java_file Long 551
+run_script write "$WORK/empty.xml" "$WORK/len.json"
+assert_eq "exits 0" "0" "$RC"
+assert_file_has "the record stays" "$SIZES" '501'
+assert_file_lacks "the new value is not recorded" "$SIZES" '551'
+java_file Long 606
+run_script write "$WORK/empty.xml" "$WORK/len.json"
+assert_eq "a second tenth on top of the first is refused" "1" "$RC"
+
+echo "-- a rename after growth inherits the record, not the current value"
+java_file Long 540
+mv "$SRC/Long.java" "$SRC/Renamed.java"
+run_script write "$WORK/empty.xml" "$WORK/len.json"
+assert_eq "exits 0" "0" "$RC"
+assert_file_has "recorded under the new name" "$SIZES" 'com/x/Renamed.java'
+assert_file_has "with the old record" "$SIZES" '501'
+assert_file_lacks "not the value it has now" "$SIZES" '540'
+
+echo "-- the other limits at their edges"
+# edge CHECK RECORD ELEMENT_FUNCTION VALUE WANTED_EXIT
+edge() {
+    clear_tree
+    printf '{"com/x/Foo.java": {"%s": [%s]}}\n' "$1" "$2" > "$SIZES"
+    write_budget edge.json "{\"com/x/Foo.java\": {\"$1\": 1}}"
+    xml_report "$WORK/edge.xml" "$(xml_file "$FOO" "$($3 "$4")")"
+    run_script check "$WORK/edge.xml" "$WORK/edge.json"
+    assert_eq "$1 $4 against $2" "$5" "$RC"
+}
+fanout() { finding 9 metrics.ClassFanOutComplexity "Class Fan-Out Complexity is $1 (max allowed is 25)."; }
+edge MethodLength 70 method_length 77 0
+edge MethodLength 70 method_length 78 1
+edge ClassFanOutComplexity 30 fanout 33 0
+edge ClassFanOutComplexity 30 fanout 34 1
+edge NPathComplexity 400 npath 400 0
+edge NPathComplexity 400 npath 401 1
+edge CyclomaticComplexity 20 cyclomatic 21 1
+edge ParameterNumber 9 params 10 1
+
+echo "-- a missing sizes file is not a fresh start"
 clear_tree
-record_sizes
-write_budget grow.json '{"com/x/Foo.java": {"MethodLength": 2, "CyclomaticComplexity": 1}, "com/x/Bar.java": {"ParameterNumber": 1}}'
-xml_report "$WORK/grown.xml" \
-    "$(xml_file "$FOO" "$(method_length 70)" "$(method_length 66)" "$(cyclomatic 13)")" \
-    "$(xml_file "$BAR" "$(params 8)")"
-run_script check "$WORK/grown.xml" "$WORK/grow.json"
-assert_eq "exits 1" "1" "$RC"
-assert_contains "the second-largest is compared with the second-largest" "$OUT" "Foo.java MethodLength: 66 (recorded 65)"
-run_script write "$WORK/grown.xml" "$WORK/grow.json"
+java_file Long 3000
+write_budget lost.json '{"com/x/Long.java": {"FileLength": 1}}'
+run_script write "$WORK/empty.xml" "$WORK/lost.json"
 assert_eq "write refuses" "1" "$RC"
+assert_contains "says why" "$OUT" "is missing but the budget is not empty"
+assert_eq "no sizes file is made" "no" "$([ -e "$SIZES" ] && echo yes || echo no)"
+clear_tree
 
+clear_tree
+write_budget grow.json '{"com/x/Foo.java": {"MethodLength": 2, "CyclomaticComplexity": 1}, "com/x/Bar.java": {"ParameterNumber": 1}}'
 echo "-- a value with no recorded size"
-rm "$SIZES"
 run_script check "$WORK/result.xml" "$WORK/grow.json"
 assert_eq "exits 1" "1" "$RC"
 assert_contains "says so" "$OUT" "(no recorded size)"
@@ -283,9 +323,10 @@ assert_eq "a move cannot get bigger on the way" "1" "$RC"
 echo "-- a thousands separator is read"
 clear_tree
 xml_report "$WORK/big.xml" "$(xml_file "$FOO" "$(npath '442,368')")"
-write_budget big.json '{"com/x/Foo.java": {"NPathComplexity": 1}}'
+rm -f "$WORK/big.json"
 run_script write "$WORK/big.xml" "$WORK/big.json"
 assert_file_has "the whole number" "$SIZES" '442368'
+write_budget big.json '{"com/x/Foo.java": {"NPathComplexity": 1}}'
 xml_report "$WORK/unread.xml" "$(xml_file "$FOO" "$(finding 1 metrics.NPathComplexity 'zu komplex')")"
 run_script check "$WORK/unread.xml" "$WORK/big.json"
 assert_eq "an unreadable message exits 2, never a silent zero" "2" "$RC"
@@ -357,30 +398,159 @@ run_script check "$WORK/ex.xml" "$WORK/none.json"
 assert_contains "says what is missing" "$OUT" "has no reason"
 clear_tree
 
+# ── exemptions, sizes and moves: the edges ───────────────────────────────────────────────────────────────────
+echo "-- the largest finding is the exempt one, whatever order they arrive in"
+clear_tree
+write_budget one.json '{"com/x/Foo.java": {"NPathComplexity": 1}}'
+printf '{"com/x/Foo.java": {"NPathComplexity": [210]}}\n' > "$SIZES"
+xml_report "$WORK/unsorted.xml" "$(xml_file "$FOO" "$(npath 210)" "$(npath 300)")"
+exempt "$(entry Foo NPathComplexity 250)"
+run_script check "$WORK/unsorted.xml" "$WORK/one.json"
+assert_eq "exits 1" "1" "$RC"
+assert_contains "300 is held to the ceiling" "$OUT" "NPathComplexity: 300 (ceiling 250)"
+exempt "$(entry Foo NPathComplexity 300)"
+run_script check "$WORK/unsorted.xml" "$WORK/one.json"
+assert_eq "a value exactly at its ceiling passes, 210 counted and recorded" "0" "$RC"
+
+echo "-- findings: 0 and a badly shaped sizes file are refused"
+exempt "$(entry Foo NPathComplexity 330 ', "findings": 0')"
+run_script check "$WORK/ex.xml" "$WORK/none.json"
+assert_eq "findings 0 exits 2" "2" "$RC"
+rm "$EXEMPT"
+for shape in '{"com/x/Foo.java": {"NPathComplexity": 300}}' '{"com/x/Foo.java": {"NPathComplexity": []}}' \
+    '{"com/x/Foo.java": {"NPathComplexity": [true]}}' '{"com/x/Foo.java": {"NPathComplexity": [0]}}' \
+    '{"com/x/Foo.java": [300]}' '[1]'; do
+    printf '%s\n' "$shape" > "$SIZES"
+    run_script check "$WORK/ex.xml" "$WORK/none.json"
+    assert_eq "sizes exits 2: $shape" "2" "$RC"
+done
+
+echo "-- Checkstyle's own FileLength finding is ignored: this script counts it"
+clear_tree
+xml_report "$WORK/theirs.xml" "$(xml_file "$FOO" "$(finding 1 sizes.FileLength 'File length is 900 lines (max allowed is 500).')")"
+write_budget none.json '{}'
+run_script check "$WORK/theirs.xml" "$WORK/none.json"
+assert_eq "exits 0" "0" "$RC"
+
+echo "-- room left behind is used once, and only by the same limit"
+clear_tree
+write_budget room.json '{"com/x/Old.java": {"NPathComplexity": 2}}'
+printf '{"com/x/Old.java": {"NPathComplexity": [450]}}\n' > "$SIZES"
+xml_report "$WORK/twice.xml" "$(xml_file "$FOO" "$(npath 450)")" "$(xml_file "$BAR" "$(npath 440)")"
+run_script write "$WORK/twice.xml" "$WORK/room.json"
+assert_eq "one record cannot serve two arrivals" "1" "$RC"
+xml_report "$WORK/other.xml" "$(xml_file "$FOO" "$(cyclomatic 13)")"
+write_budget room.json '{"com/x/Old.java": {"NPathComplexity": 1}}'
+run_script write "$WORK/other.xml" "$WORK/room.json"
+assert_eq "one limit's room does not serve another" "1" "$RC"
+assert_contains "refused by name, not by a crash" "$OUT" "Foo.java CyclomaticComplexity: 13 is larger than anything that left"
+
+# ── compare: warnings for rises against the base branch, never a failure ─────────────────────────────────────
+BASE="$FAKE/backend/target/metrics-base"
+# compare_run: runs `compare` in the fixture tree
+compare_run() {
+    OUT="$(python3 -I "$BUDGET_PY" compare 2>&1)"
+    RC=$?
+}
+clear_tree
+rm -rf "$BASE"
+echo "-- a base without the files is quiet"
+exempt "$(entry Foo NPathComplexity 330)"
+printf '{"com/x/Bar.java": {"NPathComplexity": [300]}}\n' > "$SIZES"
+compare_run
+assert_eq "exits 0" "0" "$RC"
+assert_not_contains "no warning" "$OUT" "::warning::"
+
+mkdir -p "$BASE"
+cp "$EXEMPT" "$BASE/exemptions.json"
+cp "$SIZES" "$BASE/sizes.json"
+echo "-- nothing changed, or only lowered or moved: quiet"
+exempt "$(entry Foo NPathComplexity 320)"
+printf '{"com/x/Moved.java": {"NPathComplexity": [290]}}\n' > "$SIZES"
+compare_run
+assert_eq "exits 0" "0" "$RC"
+assert_not_contains "no warning" "$OUT" "::warning::"
+
+echo "-- every rise is named"
+exempt "$(entry Foo NPathComplexity 331 ', "findings": 2')" "$(entry New CyclomaticComplexity 20)"
+printf '{"com/x/Bar.java": {"NPathComplexity": [301]}, "com/x/Other.java": {"FileLength": [600]}}\n' > "$SIZES"
+compare_run
+assert_eq "still exits 0" "0" "$RC"
+assert_contains "a new exemption" "$OUT" "::warning::new exemption: com/x/New.java CyclomaticComplexity (ceiling 20)"
+assert_contains "a higher ceiling" "$OUT" "com/x/Foo.java NPathComplexity: ceiling raised from 330 to 331"
+assert_contains "more findings" "$OUT" "com/x/Foo.java NPathComplexity: findings raised from 1 to 2"
+assert_contains "a higher size" "$OUT" "::warning::recorded size raised: com/x/Bar.java NPathComplexity 301"
+assert_contains "a size nothing left behind" "$OUT" "recorded size raised: com/x/Other.java FileLength 600"
+assert_eq "one line each" "5" "$(printf '%s\n' "$OUT" | grep -c '::warning::')"
+
+echo "-- a size raised within the allowance is still a rise: records never rise"
+printf '{"com/x/Other.java": {"FileLength": [600]}}\n' > "$BASE/sizes.json"
+printf '{"com/x/Other.java": {"FileLength": [601]}}\n' > "$SIZES"
+rm "$EXEMPT" "$BASE/exemptions.json"
+compare_run
+assert_contains "warned" "$OUT" "recorded size raised: com/x/Other.java FileLength 601"
+rm -rf "$BASE"
+clear_tree
+
 # ── the committed budget is well-formed ──────────────────────────────────────────────────────────────────────
 echo "-- the committed budget"
 python3 -I -c "import json,sys; d=json.load(open(sys.argv[1])); assert all(isinstance(n,int) and n>0 for c in d.values() for n in c.values())" \
     "$SCRIPTS/../backend/checkstyle-metrics-budget.json"
 assert_eq "holds positive integers only" "0" "$?"
 
-# excludedClasses in checkstyle-metrics.xml is matched by simple name, so a project type of the same name would
-# silently stop counting towards fan-out.
-python3 -I - "$SCRIPTS/.." <<'PY'
+# excludedClasses in checkstyle-metrics.xml is matched by simple name, so a type of the same name would silently stop
+# counting towards fan-out: a project declaration anywhere in a file, or an import of a library type that is not the
+# annotation the entry is there for.
+cat > "$WORK/clash.py" <<'PY'
 import os, re, sys
-repo = sys.argv[1]
-xml = open(os.path.join(repo, "backend", "checkstyle-metrics.xml"), encoding="utf-8").read()
+xml_path, root = sys.argv[1], sys.argv[2]
+ANNOTATION_PACKAGES = ("com.fasterxml.jackson.annotation", "jakarta.persistence", "jakarta.validation", "lombok",
+                       "org.hibernate.annotations")
+xml = open(xml_path, encoding="utf-8").read()
 excluded = set(re.split(r"[,\s]+", re.search(r'name="excludedClasses" value="([^"]+)"', xml).group(1).strip()))
-declared = set()
-for folder, _, names in os.walk(os.path.join(repo, "backend", "src", "main", "java")):
-    for name in names:
-        if name.endswith(".java"):
-            text = open(os.path.join(folder, name), encoding="utf-8").read()
-            declared.update(re.findall(r"^\s*(?:(?:public|protected|private|static|final|sealed|abstract)\s+)*"
-                                       r"(?:class|record|enum|interface|@interface)\s+(\w+)", text, re.M))
-clash = sorted(declared & excluded)
-print("project types hidden from fan-out: " + ", ".join(clash) if clash else "no clash")
-sys.exit(1 if clash or len(declared) < 100 else 0)
+noise = re.compile(r'//[^\n]*|/\*.*?\*/|"""(?:\\.|[^\\])*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'', re.S)
+clash = []
+for folder, _, names in os.walk(root):
+    for name in sorted(names):
+        if not name.endswith(".java"):
+            continue
+        code = noise.sub(" ", open(os.path.join(folder, name), encoding="utf-8").read())
+        for found in re.findall(r"\b(?:class|record|enum|interface)\s+([A-Za-z_]\w*)", code):
+            if found in excluded:
+                clash.append(f"{name} declares {found}")
+        for package, simple in re.findall(r"^\s*import\s+([\w.]+)\.(\w+)\s*;", code, re.M):
+            if simple not in excluded or package == "java" or package.startswith("java."):
+                continue
+            spring = package.startswith("org.springframework.") and (
+                ".annotation" in package or package in ("org.springframework.boot.autoconfigure",
+                                                        "org.springframework.boot.context.properties",
+                                                        "org.springframework.context.event",
+                                                        "org.springframework.data.repository.query",
+                                                        "org.springframework.data.jpa.repository"))
+            if not (spring or package in ANNOTATION_PACKAGES or package.startswith("jakarta.validation.")):
+                clash.append(f"{name} imports {package}.{simple}")
+print("\n".join(clash) if clash else "no clash")
+sys.exit(1 if clash else 0)
 PY
-assert_eq "no project type shares a name fan-out excludes" "0" "$?"
+XML="$SCRIPTS/../backend/checkstyle-metrics.xml"
+OUT="$(python3 -I "$WORK/clash.py" "$XML" "$SCRIPTS/../backend/src/main/java")"
+assert_eq "no type in the tree takes a name fan-out excludes ($OUT)" "0" "$?"
+# hidden CODE: the check must catch it
+hidden() {
+    rm -rf "$WORK/clash" && mkdir -p "$WORK/clash"
+    printf '%s\n' "$1" > "$WORK/clash/T.java"
+    python3 -I "$WORK/clash.py" "$XML" "$WORK/clash" > /dev/null
+    assert_eq "caught: $1" "1" "$?"
+}
+hidden '@Getter public class Table {}'
+hidden '@Builder record Order(int a) {}'
+hidden 'non-sealed interface Module {}'
+hidden 'class Outer { private record Value(int a) {} }'
+hidden 'import org.springframework.data.domain.Sort.Order;'
+hidden 'import com.anthropic.models.Builder;'
+rm -rf "$WORK/clash" && mkdir -p "$WORK/clash"
+printf '%s\n' '// class Table' '/* record Order */' 'class Fine { String s = "enum Value"; }' > "$WORK/clash/T.java"
+python3 -I "$WORK/clash.py" "$XML" "$WORK/clash" > /dev/null
+assert_eq "a name in a comment or a string is not a type" "0" "$?"
 
 finish_tests
