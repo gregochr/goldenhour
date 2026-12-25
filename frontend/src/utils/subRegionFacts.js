@@ -8,7 +8,7 @@ import {
 } from './subRegionCopy.js';
 
 /** Whether two id lists hold the same ids, in any order. */
-function sameSet(a, b) {
+export function sameSet(a, b) {
   return a.length === b.length && a.every((id) => b.includes(id));
 }
 

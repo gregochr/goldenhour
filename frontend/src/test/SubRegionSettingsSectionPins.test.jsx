@@ -1,7 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act, cleanup, fireEvent, render, screen, within,
+} from '@testing-library/react';
 import SubRegionSettingsSection from '../components/subregions/SubRegionSettingsSection.jsx';
 import { getSubRegions, saveSubRegions } from '../api/subRegionApi.js';
+import { forgetPendingSave } from '../utils/subRegionSave.js';
+import { storageKey } from '../utils/swrCache.js';
 import { FIRST_CHOICE, FREE_WEEK, LOCKED_ROOM, OPEN, PRO, makeState } from './subRegionFixtures.js';
 
 let mockIsMobile = false;
@@ -49,6 +53,8 @@ async function addBerwick() {
 beforeEach(() => {
   vi.clearAllMocks();
   getSubRegions.mockReset();
+  // Several tests leave a save unanswered on purpose; the next one must not wait for it.
+  forgetPendingSave();
   mockIsMobile = false;
   localStorage.clear();
 });
@@ -122,6 +128,8 @@ describe('the save path', () => {
     await draw(FREE_WEEK);
     await addBerwick();
     saveSubRegions.mockRejectedValueOnce(refusal(500));
+    // A 500 is no clear answer, so the picks are read back: nothing was saved.
+    getSubRegions.mockResolvedValueOnce(FREE_WEEK);
     await press('sub-regions-save');
     expect(byId('sub-regions-error')).toHaveTextContent(SAVE_WORDS);
     expect(byId('sub-regions-save')).not.toHaveAttribute('aria-disabled');
@@ -187,7 +195,7 @@ describe('the save path', () => {
     expect(byId('sub-regions-save')).toBeDisabled();
   });
 
-  it('a first choice saves, toasts and tells the app, with no Cancel before or focus move after', async () => {
+  it('a first choice saves, toasts and tells the app, with no Cancel before and focus on Change after', async () => {
     const onSaved = vi.fn();
     await draw(FIRST_CHOICE, { onSaved });
     saveSubRegions.mockResolvedValue(FREE_WEEK);
@@ -197,7 +205,7 @@ describe('the save path', () => {
     expect(saveSubRegions).toHaveBeenCalledWith([12, 13, 20]);
     expect(onSaved).toHaveBeenCalledTimes(1);
     expect(byId('sub-region-toast')).toBeInTheDocument();
-    expect(byId('sub-regions-open')).not.toHaveFocus();
+    expect(byId('sub-regions-open')).toHaveFocus();
   });
 
   it.each([
@@ -307,6 +315,8 @@ describe('the limit and the confirmation', () => {
     await swap();
     await press('sub-regions-save');
     saveSubRegions.mockRejectedValue(refusal(500));
+    // A 500 is no clear answer, so the picks are read back: nothing was saved.
+    getSubRegions.mockResolvedValueOnce(OPEN);
 
     await press('sub-region-confirm-save');
 
@@ -393,5 +403,235 @@ describe('telling Settings it is stacked', () => {
 
     expect(second.mock.calls).toEqual([[true]]);
     expect(first.mock.calls).toEqual([[false]]);
+  });
+});
+
+/** Draws an OPEN reader's swap with the confirmation up. */
+async function confirmation({ phone = false, props = {} } = {}) {
+  mockIsMobile = phone;
+  const view = await draw(OPEN, props);
+  await swap();
+  await press('sub-regions-save');
+  return view;
+}
+
+/** The phone sheet's Escape, pressed wherever focus is. */
+const escape = () => act(async () => { fireEvent.keyDown(document.activeElement, { key: 'Escape' }); });
+
+const heading = () => screen.getByRole('heading', { name: 'Your sub-regions' });
+
+describe('focus after a control goes', () => {
+  it.each([['Change', FREE_WEEK], ['View', LOCKED_ROOM]])(
+    'opening the inline picker with %s lands on the heading', async (_label, state) => {
+      await draw(state);
+
+      await press('sub-regions-open');
+
+      expect(heading()).toHaveFocus();
+    },
+  );
+
+  it('the phone confirmation takes focus on its title', async () => {
+    await confirmation({ phone: true });
+
+    expect(byId('sub-region-confirm-title')).toHaveFocus();
+  });
+
+  it('Keep editing on a phone goes back to Save', async () => {
+    await confirmation({ phone: true });
+
+    await press('sub-region-confirm-keep');
+
+    expect(byId('sub-regions-save')).toHaveFocus();
+  });
+
+  it('a failed save on a phone goes back to Save', async () => {
+    await confirmation({ phone: true });
+    saveSubRegions.mockRejectedValue(refusal(400));
+
+    await press('sub-region-confirm-save');
+
+    expect(byId('sub-regions-save')).toHaveFocus();
+  });
+});
+
+describe('Escape on the phone confirmation', () => {
+  it('steps back to the picker with the edit kept', async () => {
+    await confirmation({ phone: true });
+
+    await escape();
+
+    gone('sub-region-confirm');
+    expect(box('Keswick')).toBeChecked();
+    expect(box('Newcastle')).not.toBeChecked();
+  });
+});
+
+describe('while the save is out', () => {
+  /** Sends the confirmed swap and leaves it unanswered. */
+  async function sendSwap(options) {
+    const put = deferred();
+    saveSubRegions.mockReturnValue(put.promise);
+    await confirmation(options);
+    await press('sub-region-confirm-save');
+    return put;
+  }
+
+  it.each([
+    ['Keep editing', () => press('sub-region-confirm-keep')],
+    ['Escape', escape],
+    ['the backdrop', () => press('sub-regions-confirm-modal-backdrop')],
+  ])('%s does not dismiss the desktop confirmation', async (_name, dismiss) => {
+    await sendSwap();
+
+    await dismiss();
+
+    expect(byId('sub-region-confirm-save')).toHaveTextContent('Saving…');
+    expect(byId('sub-region-confirm-keep')).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it.each([['desktop', false], ['phone', true]])('Cancel is held on %s, and a tick is ignored', async (_w, phone) => {
+    mockIsMobile = phone;
+    await draw(FREE_WEEK);
+    await addBerwick();
+    saveSubRegions.mockReturnValue(deferred().promise);
+    await press('sub-regions-save');
+
+    await press('sub-regions-cancel');
+    await click(box('Alnwick'));
+
+    expect(byId('sub-regions-cancel')).toHaveAttribute('aria-disabled', 'true');
+    expect(box('Alnwick')).toBeChecked();
+  });
+
+  it('closing the phone sheet holds the button that would start a new edit, until the save lands', async () => {
+    const put = await sendSwap({ phone: true });
+
+    await press('bottom-sheet-close');
+    await press('sub-regions-open');
+
+    gone('bottom-sheet');
+    expect(byId('sub-regions-open')).toHaveAttribute('aria-disabled', 'true');
+    await act(async () => put.resolve(FREE_WEEK));
+    expect(byId('sub-regions-open')).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('a window opened again waits for it, then shows what the server holds', async () => {
+    const put = await sendSwap();
+    cleanup();
+    getSubRegions.mockResolvedValueOnce(LOCKED_ROOM);
+    render(<SubRegionSettingsSection userRole="LITE_USER" />);
+    await act(async () => {});
+    expect(getSubRegions).toHaveBeenCalledTimes(1);
+
+    await act(async () => put.resolve(LOCKED_ROOM));
+
+    expect(getSubRegions).toHaveBeenCalledTimes(2);
+    expect(byId('sub-regions-status-line')).toHaveTextContent('25 November');
+  });
+});
+
+describe('a save whose answer is lost', () => {
+  const SAVED = makeState({ picks: [12, 20], status: 'LOCKED', nextChangeOn: '2026-11-25' });
+  const ELSEWHERE = makeState({ picks: [10], status: 'LOCKED', nextChangeOn: '2026-11-25' });
+
+  /** Confirms the swap (to 12 and 20), loses the answer, and answers the read that follows. */
+  async function lose(read, props = {}) {
+    await confirmation({ props });
+    saveSubRegions.mockRejectedValue(new Error('Network Error'));
+    if (read) getSubRegions.mockResolvedValueOnce(read);
+    else getSubRegions.mockRejectedValueOnce(new Error('offline'));
+    await press('sub-region-confirm-save');
+  }
+
+  it('that did save says so, shows the lock, drops the caches and tells the app', async () => {
+    const onSaved = vi.fn();
+    localStorage.setItem(storageKey('briefing'), '{}');
+
+    await lose(SAVED, { onSaved });
+
+    expect(byId('sub-region-toast')).toHaveTextContent('Sub-regions saved.');
+    expect(byId('sub-regions-status-line')).toHaveTextContent('25 November');
+    gone('sub-regions-error');
+    expect(onSaved).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(storageKey('briefing'))).toBeNull();
+  });
+
+  it('that did not save says so and keeps the edit', async () => {
+    await lose(OPEN);
+
+    expect(byId('sub-regions-error')).toHaveTextContent(SAVE_WORDS);
+    expect(box('Keswick')).toBeChecked();
+    expect(box('Newcastle')).not.toBeChecked();
+  });
+
+  it('over picks changed elsewhere shows what the server holds', async () => {
+    await lose(ELSEWHERE);
+
+    expect(box('Berwick')).toBeChecked();
+    expect(box('Keswick')).not.toBeChecked();
+  });
+
+  it('that cannot be read back does not claim it failed', async () => {
+    await lose(null);
+
+    expect(byId('sub-regions-error')).toHaveTextContent("We couldn't check whether your sub-regions saved.");
+  });
+
+  it('is not read back after a clear refusal', async () => {
+    await confirmation();
+    saveSubRegions.mockRejectedValue(refusal(400));
+
+    await press('sub-region-confirm-save');
+
+    expect(getSubRegions).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('past UK midnight', () => {
+  const TOMORROW = { ...OPEN, nextChangeOnIfSavedToday: '2026-11-26' };
+  const title = () => byId('sub-region-confirm-title');
+  // 26 October is GMT by then, so UK midnight is 00:00 UTC.
+  const toMidnight = () => vi.setSystemTime(new Date('2026-10-27T00:00:10Z'));
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-10-26T23:59:00Z'));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('a confirmation left open takes the new day’s date', async () => {
+    await confirmation();
+    getSubRegions.mockResolvedValueOnce(TOMORROW);
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(90000); });
+
+    expect(title()).toHaveTextContent('26 November');
+  });
+
+  it('Save and lock on yesterday’s date shows today’s and saves nothing until pressed again', async () => {
+    await confirmation();
+    toMidnight();
+    getSubRegions.mockResolvedValueOnce(TOMORROW);
+
+    await press('sub-region-confirm-save');
+
+    expect(saveSubRegions).not.toHaveBeenCalled();
+    expect(title()).toHaveTextContent('26 November');
+    saveSubRegions.mockResolvedValue(FREE_WEEK);
+    await press('sub-region-confirm-save');
+    expect(saveSubRegions).toHaveBeenCalledTimes(1);
+  });
+
+  it('Save reads today’s state before asking, and keeps the edit', async () => {
+    await draw(OPEN);
+    await swap();
+    toMidnight();
+    getSubRegions.mockResolvedValueOnce(TOMORROW);
+
+    await press('sub-regions-save');
+
+    expect(title()).toHaveTextContent('26 November');
+    expect(byId('sub-region-confirm-changes')).toHaveTextContent('Keswick');
   });
 });

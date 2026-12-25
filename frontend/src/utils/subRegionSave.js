@@ -1,6 +1,9 @@
 import { saveSubRegions } from '../api/subRegionApi.js';
 import { clearSwrCache } from './swrCache.js';
 
+/** Settles when the save that is out does, or null when none is. */
+let pending = null;
+
 /**
  * Saves the reader's sub-region picks and, once the server has accepted them, drops every cached
  * briefing and forecast body (sub-regions-plan §5.4 S4): a body painted from the SWR cache was shaped
@@ -12,8 +15,30 @@ import { clearSwrCache } from './swrCache.js';
  * @param {number[]} areaIds the sub-region ids to hold
  * @returns {Promise<import('../api/subRegionApi.js').SubRegionState>} the new state, from the PUT
  */
-export async function persistSubRegions(areaIds) {
-  const state = await saveSubRegions(areaIds);
-  clearSwrCache();
-  return state;
+export function persistSubRegions(areaIds) {
+  const request = saveSubRegions(areaIds).then((state) => {
+    clearSwrCache();
+    return state;
+  });
+  const done = () => {
+    if (pending === settled) pending = null;
+  };
+  const settled = request.then(done, done);
+  pending = settled;
+  return request;
+}
+
+/**
+ * The save that is still out, if any: a Settings window closed and opened again waits for it, so it shows what
+ * the server holds and not the picks from before the save.
+ *
+ * @returns {Promise<void>|null} resolves when that save has answered, either way
+ */
+export function pendingSave() {
+  return pending;
+}
+
+/** Test seam: a save a test never answers must not hold up the next test. */
+export function forgetPendingSave() {
+  pending = null;
 }

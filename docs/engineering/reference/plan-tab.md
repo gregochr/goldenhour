@@ -161,7 +161,10 @@ The browser or phone Back button closes the top dialog, where Escape closes it t
 
 - **close:** Settings (ONE registration in `UserSettingsModal`, so Back closes Settings from the body and from the
   "drive times updated" view), `SettingsFallback` and the `ChunkErrorBoundary` overlay (with a Close control), the sub-region
-  sheet and its "Save and lock" confirm, the guide (dialog via `useBackLayer`, sheet via `BottomSheet`), the Ask sheet
+  sheet and its "Save and lock" confirm (on a phone the confirmation replaces the sheet's content and takes a
+  layer of its own, so Back steps to the picker and leaves the sheet's entry; opened from the map view that is a fourth
+  layer, which the engine handles and only warns about in development; while a save is out neither confirmation has a
+  layer, so Back goes to what is beneath), the guide (dialog via `useBackLayer`, sheet via `BottomSheet`), the Ask sheet
   (registered from the shell's `askSheetShown`, outside the lazy `Suspense`), `lite-limit-dialog`.
 - **cancel:** `ConfirmDialog` (runs its Cancel path), `AuroraForecastModal`, `AuroraSimulateModal`. While their request is
   out (`running`, `submitting || clearing`, `ScheduleSwitchDialog`'s `sending`, mirrored to `ConfirmDialog`'s `busy`;

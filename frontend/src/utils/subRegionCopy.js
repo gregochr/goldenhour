@@ -140,6 +140,9 @@ export const SAVED_TOAST = 'Sub-regions saved.';
 /** The toast when a save fails for any reason the server did not word. */
 export const SAVE_FAILED = "Couldn't save your sub-regions. Try again.";
 
+/** The line when a save's answer was lost and the picks could not be read back either. */
+export const SAVE_UNKNOWN = "We couldn't check whether your sub-regions saved. Close Settings and open it again to see.";
+
 /**
  * The toast after a save, from the state the PUT returned.
  *

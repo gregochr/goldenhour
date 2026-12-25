@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import SubRegionSettingsSection from '../components/subregions/SubRegionSettingsSection.jsx';
 import { getSubRegions, saveSubRegions } from '../api/subRegionApi.js';
+import { forgetPendingSave } from '../utils/subRegionSave.js';
 import {
   FIRST_CHOICE, FREE_WEEK, LOCKED_FULL, LOCKED_ROOM, OPEN, OVER_LIMIT, PRO, makeState,
 } from './subRegionFixtures.js';
@@ -47,6 +48,8 @@ async function crossTo(view, isMobile) {
 beforeEach(() => {
   vi.clearAllMocks();
   getSubRegions.mockReset();
+  // Several tests leave a save unanswered on purpose; the next one must not wait for it.
+  forgetPendingSave();
   mockIsMobile = false;
   localStorage.clear();
 });

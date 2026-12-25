@@ -7,6 +7,7 @@ import UserSettingsModal from '../components/UserSettingsModal.jsx';
 import { OPEN } from './subRegionFixtures.js';
 import { installBackBrowser, uninstallBackBrowser } from './backTestKit.js';
 import { __inspectForTests } from '../utils/dialogHistory.js';
+import { forgetPendingSave } from '../utils/subRegionSave.js';
 
 vi.mock('../api/settingsApi', () => ({
   getSettings: vi.fn(),
@@ -20,7 +21,7 @@ vi.mock('../api/subRegionApi.js', () => ({ getSubRegions: vi.fn(), saveSubRegion
 
 import { deleteAccount } from '../api/accountApi';
 import { getSettings, refreshDriveTimes } from '../api/settingsApi';
-import { getSubRegions } from '../api/subRegionApi.js';
+import { getSubRegions, saveSubRegions } from '../api/subRegionApi.js';
 
 /**
  * Back on Settings (back-closes-dialogs-plan.md, PR 2a): ONE registration for the body, the drive-times
@@ -55,6 +56,7 @@ let b;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  forgetPendingSave();
   Element.prototype.scrollIntoView = vi.fn();
   getSettings.mockResolvedValue(PRO);
   getSubRegions.mockResolvedValue(OPEN);
@@ -161,18 +163,53 @@ describe('Back with a sub-region dialog over Settings: the top layer first', () 
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('desktop: the save confirmation closes on the first Back, Settings on the second', async () => {
+  /** A Lite reader's Settings with a swap made and Save pressed, so the confirmation is up. */
+  async function askToSwap(onClose) {
     getSettings.mockResolvedValue(LITE);
     const user = userEvent.setup();
-    const onClose = vi.fn();
     render(<UserSettingsModal onClose={onClose} />);
     await user.click(await screen.findByTestId('sub-regions-open'));
     await user.click(screen.getByRole('checkbox', { name: /Newcastle/ }));
     await user.click(screen.getByRole('button', { name: /The Lake District/ }));
     await user.click(screen.getByRole('checkbox', { name: /Keswick/ }));
     await user.click(screen.getByTestId('sub-regions-save'));
-    await screen.findByTestId('sub-regions-confirm-modal');
+    await screen.findByTestId('sub-region-confirm');
     await b.settle();
+    return user;
+  }
+
+  it('phone: the confirmation steps back to the picker, then the sheet closes, then Settings', async () => {
+    setPhone(true);
+    const onClose = vi.fn();
+    await askToSwap(onClose);
+
+    await b.back();
+    await waitFor(() => expect(screen.queryByTestId('sub-region-confirm')).toBeNull());
+    expect(screen.getByRole('checkbox', { name: /Keswick/ })).toBeChecked();
+
+    await b.back();
+    await waitFor(() => expect(screen.queryByTestId('sub-regions-sheet')).toBeNull());
+    expect(onClose).not.toHaveBeenCalled();
+
+    await b.back();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('desktop: with the save out, Back closes Settings rather than the confirmation', async () => {
+    saveSubRegions.mockReturnValue(new Promise(() => {}));
+    const onClose = vi.fn();
+    const user = await askToSwap(onClose);
+    await user.click(screen.getByTestId('sub-region-confirm-save'));
+    await b.settle();
+
+    await b.back();
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('desktop: the save confirmation closes on the first Back, Settings on the second', async () => {
+    const onClose = vi.fn();
+    await askToSwap(onClose);
 
     await b.back();
     await waitFor(() => expect(screen.queryByTestId('sub-regions-confirm-modal')).toBeNull());

@@ -1,23 +1,18 @@
 import PropTypes from 'prop-types';
 import SubRegionPicker from './SubRegionPicker.jsx';
-import SubRegionSaveConfirm from './SubRegionSaveConfirm.jsx';
+import SubRegionDialogs from './SubRegionDialogs.jsx';
 import SubRegionToast from './SubRegionToast.jsx';
 import SubRegionProLine from './SubRegionProLine.jsx';
 import SubRegionHeader from './SubRegionHeader.jsx';
 import SubRegionPicks from './SubRegionPicks.jsx';
 import SubRegionInline from './SubRegionInline.jsx';
-import SubRegionSaveActions from './SubRegionSaveActions.jsx';
 import SubRegionError from './SubRegionError.jsx';
 import SubRegionLiveStatus from './SubRegionLiveStatus.jsx';
-import SubRegionPickerSheet from './SubRegionPickerSheet.jsx';
-import SubRegionSheetHeader from './SubRegionSheetHeader.jsx';
-import SubRegionSheetFooter from './SubRegionSheetFooter.jsx';
-import SubRegionConfirmModal from './SubRegionConfirmModal.jsx';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { useSubRegionState } from '../../hooks/useSubRegionState.js';
 import { useSubRegionSave } from '../../hooks/useSubRegionSave.js';
 import { useSettingsStacked } from '../../hooks/useSettingsStacked.js';
-import { useReturnFocusToOpener } from '../../hooks/useReturnFocusToOpener.js';
+import { useSubRegionFocus } from '../../hooks/useSubRegionFocus.js';
 import {
   confirmWords, pickerSettings, sectionFacts, sectionIsDrawn, sectionLayout,
 } from '../../utils/subRegionFacts.js';
@@ -43,6 +38,9 @@ const NOOP = () => {};
  * {@code Modal} over Settings; on a phone it replaces the picker's own sheet content, so the page never
  * holds more than two dialogs.
  *
+ * <p><b>While a save is out</b> nothing starts a new edit: the confirmation, Cancel and the opening button are
+ * held and a tick is ignored. Leaving (✕, Back, closing Settings) is still allowed.
+ *
  * <p>After a successful PUT the SWR cache is cleared ({@code persistSubRegions}) and {@code onSaved} asks
  * the app to refetch the briefing and forecasts. A 409 {@code SUB_REGIONS_LOCKED} closes the dialog,
  * refetches, and the status line then states when the reader can next change.
@@ -61,14 +59,17 @@ export default function SubRegionSettingsSection({
   const isMobile = useIsMobile();
   const {
     state, draft, setDraft, expanded, error, setError, sectionRef, returnFocusRef,
-    openPicker, discardPicker, collapse, accept, reread,
+    openPicker, discardPicker, collapse, accept, read,
   } = useSubRegionState({ userRole, autoOpen });
   const {
-    confirming, setConfirming, busy, toast, clearToast, doSave, save,
-  } = useSubRegionSave({ draft, accept, collapse, reread, setError, onSaved });
+    confirming, setConfirming, keepEditing, busy, toast, clearToast, confirm, save,
+  } = useSubRegionSave({ state, draft, accept, read, collapse, setError, onSaved });
   const layout = sectionLayout(state, { expanded, isMobile, confirming });
   useSettingsStacked(onStackedChange, layout.overlayOpen);
-  const openerRef = useReturnFocusToOpener(expanded, returnFocusRef);
+  const focus = useSubRegionFocus({
+    pickerOpen: Boolean(layout.firstChoice || expanded), sheetOpen: Boolean(layout.sheetOpen), confirming, isMobile,
+    returnFocusRef, openPicker,
+  });
 
   if (!sectionIsDrawn(userRole, state)) return null;
 
@@ -82,8 +83,8 @@ export default function SubRegionSettingsSection({
 
   const facts = sectionFacts(state, draft, expanded);
   const { readOnly, canSave, statusLine } = facts;
-  const onSave = () => save(facts);
-  const keepEditing = () => setConfirming(false);
+  const onSave = () => void save(facts);
+  const cancel = () => { if (!busy) closePicker(); };
 
   function closePicker() {
     setConfirming(false);
@@ -95,24 +96,24 @@ export default function SubRegionSettingsSection({
       {...pickerSettings(state, facts)}
       showCount={!layout.sheetOpen}
       value={draft}
-      onChange={setDraft}
+      onChange={busy ? NOOP : setDraft}
       testIdPrefix="sub-regions-picker"
     />
   );
-  const confirmProps = { ...confirmWords(state, facts), onConfirm: doSave, onKeepEditing: keepEditing, busy };
-  const actions = (
-    <SubRegionSaveActions
-      showCancel={!layout.firstChoice} canSave={canSave} busy={busy} onCancel={closePicker} onSave={onSave}
-    />
-  );
+  const confirmProps = {
+    ...confirmWords(state, facts), onConfirm: () => void confirm(), onKeepEditing: keepEditing, busy,
+  };
+  const actions = { showCancel: !layout.firstChoice, canSave, busy, onCancel: cancel, onSave };
 
   return (
     <section ref={sectionRef} data-testid="sub-regions-section">
       <SubRegionHeader
-        openerRef={openerRef}
+        openerRef={focus.openerRef}
+        headingRef={focus.headingRef}
+        held={busy}
         showOpen={layout.showOpen}
         buttonLabel={facts.buttonLabel}
-        onOpen={openPicker}
+        onOpen={focus.open}
         showDone={layout.showDone && readOnly}
         onClose={closePicker}
       />
@@ -126,23 +127,16 @@ export default function SubRegionSettingsSection({
       {layout.desktopInline && <SubRegionInline picker={picker} actions={actions} showActions={!readOnly} />}
       {layout.phoneInline && <SubRegionInline picker={picker} actions={actions} showActions />}
 
-      {layout.sheetOpen && (
-        <SubRegionPickerSheet
-          confirming={confirming}
-          onClose={closePicker}
-          header={<SubRegionSheetHeader statusLine={statusLine} count={draft.length} limit={state.limit} read={readOnly} />}
-          footer={<SubRegionSheetFooter readOnly={readOnly} canSave={canSave} busy={busy} onClose={closePicker} onSave={onSave} />}
-          error={<SubRegionError message={error} testId="sub-regions-sheet-error" />}
-          picker={picker}
-          confirm={<SubRegionSaveConfirm {...confirmProps} stacked />}
-        />
-      )}
-
-      {layout.confirmModal && (
-        <SubRegionConfirmModal onClose={keepEditing}>
-          <SubRegionSaveConfirm {...confirmProps} stacked={false} />
-        </SubRegionConfirmModal>
-      )}
+      <SubRegionDialogs
+        layout={layout}
+        confirming={confirming}
+        confirmProps={confirmProps}
+        onClose={closePicker}
+        header={{ statusLine, count: draft.length, limit: state.limit, read: readOnly }}
+        footer={{ readOnly, canSave, busy, onClose: closePicker, onCancel: cancel, onSave, saveRef: focus.saveRef }}
+        error={error}
+        picker={picker}
+      />
 
       <SubRegionToast message={toast} onDone={clearToast} />
     </section>
