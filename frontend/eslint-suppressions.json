@@ -1103,16 +1103,6 @@
       "count": 1
     }
   },
-  "src/utils/regionGloss.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/utils/regionsJump.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/utils/runsQuery.js": {
     "complexity": {
       "count": 1
