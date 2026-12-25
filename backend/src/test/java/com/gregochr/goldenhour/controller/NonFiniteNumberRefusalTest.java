@@ -220,7 +220,7 @@ class NonFiniteNumberRefusalTest extends AbstractControllerTest {
     }
 
     static Stream<Refusal> nonFiniteBodies() {
-        return bodyRefusals().flatMap(refusal -> Stream.of("\"NaN\"", "\"Infinity\"", "\"-Infinity\"")
+        return bodyRefusals().flatMap(refusal -> Stream.of("\"NaN\"", "\"Infinity\"", "\"-Infinity\"", "1e400")
                 .map(refusal::with));
     }
 
@@ -266,6 +266,8 @@ class NonFiniteNumberRefusalTest extends AbstractControllerTest {
             /api/locations/enrich?lat=54.6&lon=NaN
             /api/locations/enrich?lat=Infinity&lon=-3.1
             /api/locations/enrich?lat=54.6&lon=-Infinity
+            /api/locations/enrich?lat=90.1&lon=-3.1
+            /api/locations/enrich?lat=54.6&lon=-180.1
             /api/locations/valley-floor-candidates?lat=NaN&lon=-3.1
             /api/locations/valley-floor-candidates?lat=54.6&lon=NaN
             /api/locations/valley-floor-candidates?lat=-Infinity&lon=-3.1
@@ -273,7 +275,7 @@ class NonFiniteNumberRefusalTest extends AbstractControllerTest {
             /api/locations/valley-floor-cell?lat=NaN&lon=-3.1&elevation=80
             /api/locations/valley-floor-cell?lat=54.6&lon=Infinity&elevation=80
             """)
-    @DisplayName("a non-finite lookup coordinate is a 400 and no upstream is called")
+    @DisplayName("a lookup coordinate that is not on the globe is a 400 and no upstream is called")
     void nonFiniteLookupIsRefused(String url) throws Exception {
         mvc.perform(get(url))
                 .andExpect(status().isBadRequest())
@@ -300,8 +302,10 @@ class NonFiniteNumberRefusalTest extends AbstractControllerTest {
             q=Keswick&lat=Infinity&lon=-3.1
             q=Keswick&lat=54.6&lon=-Infinity
             q=CA12 5JR&lat=NaN&lon=-3.1
+            q=Keswick&lat=-90.1&lon=-3.1
+            q=Keswick&lat=54.6&lon=180.1
             """)
-    @DisplayName("a non-finite drive-point search origin is a 400 and postcodes.io is not asked")
+    @DisplayName("a drive-point search origin that is not on the globe is a 400 and postcodes.io is not asked")
     void nonFinitePlacesOriginIsRefused(String query) throws Exception {
         when(postcodes.searchPlaces("Keswick")).thenReturn(List.of(keswick(54.6, -3.1)));
         when(postcodes.lookup("CA12 5JR"))
@@ -311,6 +315,25 @@ class NonFiniteNumberRefusalTest extends AbstractControllerTest {
                 .andExpect(jsonPath("$.error").value(BOTH));
 
         verifyNoInteractions(postcodes);
+    }
+
+    @ParameterizedTest(name = "{0} {1}")
+    @CsvSource(delimiter = '|', textBlock = """
+            POST|/api/locations|{"name":"Latrigg","lat":54.6,"lon":-3.1,"elevationMetres":"NaN"}
+            POST|/api/locations|{"name":"Latrigg","lat":54.6,"lon":-3.1,"bortleClass":"Infinity"}
+            PUT|/api/locations/7|{"elevationMetres":"-Infinity"}
+            PUT|/api/locations/7|{"valleyFloorMetres":"NaN","valleyFloorLat":54.6,"valleyFloorLng":-3.1}
+            PUT|/api/user/settings/home|{"latitude":54.6,"longitude":-3.1,"localRadiusMiles":"NaN"}
+            POST|/api/admin/warnings/simulate|{"latitude":54.6,"longitude":-3.1,"durationHours":"Infinity"}
+            """)
+    @DisplayName("a whole-number field never takes a non-finite value: the body is a 400 and nothing is written")
+    void nonFiniteWholeNumberIsRefused(String method, String url, String body) throws Exception {
+        MockHttpServletRequestBuilder request = "PUT".equals(method) ? put(url) : post(url);
+
+        mvc.perform(request.contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest());
+
+        verifyNothingWritten();
     }
 
     // ── What still works ──────────────────────────────────────────────────────

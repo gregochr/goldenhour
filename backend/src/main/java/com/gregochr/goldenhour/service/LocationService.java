@@ -57,6 +57,8 @@ public class LocationService {
     private static final double MAX_LAT = 90.0;
     private static final double MIN_LON = -180.0;
     private static final double MAX_LON = 180.0;
+    private static final String LATITUDE_OUT_OF_RANGE = "Latitude must be between -90 and 90";
+    private static final String LONGITUDE_OUT_OF_RANGE = "Longitude must be between -180 and 180";
 
     private final LocationRepository locationRepository;
     private final RegionRepository regionRepository;
@@ -198,18 +200,34 @@ public class LocationService {
         if (request.name() == null || request.name().isBlank()) {
             throw new IllegalArgumentException("Location name must not be blank");
         }
-        if (request.lat() < MIN_LAT || request.lat() > MAX_LAT) {
-            throw new IllegalArgumentException("Latitude must be between -90 and 90");
+        if (!Double.isFinite(request.lat()) || request.lat() < MIN_LAT || request.lat() > MAX_LAT) {
+            throw new IllegalArgumentException(LATITUDE_OUT_OF_RANGE);
         }
-        if (request.lon() < MIN_LON || request.lon() > MAX_LON) {
-            throw new IllegalArgumentException("Longitude must be between -180 and 180");
+        if (!Double.isFinite(request.lon()) || request.lon() < MIN_LON || request.lon() > MAX_LON) {
+            throw new IllegalArgumentException(LONGITUDE_OUT_OF_RANGE);
         }
+        requireFiniteIfPresent(request.gridLat(), LATITUDE_OUT_OF_RANGE);
+        requireFiniteIfPresent(request.gridLng(), LONGITUDE_OUT_OF_RANGE);
+        requireFiniteIfPresent(request.skyBrightnessSqm(), "Sky brightness must be a number");
         if (locationRepository.existsByName(request.name())) {
             throw new IllegalArgumentException("A location named '" + request.name() + "' already exists");
         }
         nameGuard.locationNameClash(request.name().trim(), null).ifPresent(clash -> {
             throw new IllegalArgumentException(clash);
         });
+    }
+
+    /**
+     * Rejects an optional number that is present but {@code NaN} or infinite; null is left alone.
+     *
+     * @param value   the number, or null
+     * @param message the refusal
+     * @throws IllegalArgumentException if the value is not finite (HTTP 400)
+     */
+    private static void requireFiniteIfPresent(Double value, String message) {
+        if (value != null && !Double.isFinite(value)) {
+            throw new IllegalArgumentException(message);
+        }
     }
 
     /**
@@ -393,14 +411,14 @@ public class LocationService {
      */
     private static void applyCoordinates(LocationEntity location, UpdateLocationRequest request) {
         if (request.lat() != null) {
-            if (request.lat() < MIN_LAT || request.lat() > MAX_LAT) {
-                throw new IllegalArgumentException("Latitude must be between -90 and 90");
+            if (!Double.isFinite(request.lat()) || request.lat() < MIN_LAT || request.lat() > MAX_LAT) {
+                throw new IllegalArgumentException(LATITUDE_OUT_OF_RANGE);
             }
             location.setLat(request.lat());
         }
         if (request.lon() != null) {
-            if (request.lon() < MIN_LON || request.lon() > MAX_LON) {
-                throw new IllegalArgumentException("Longitude must be between -180 and 180");
+            if (!Double.isFinite(request.lon()) || request.lon() < MIN_LON || request.lon() > MAX_LON) {
+                throw new IllegalArgumentException(LONGITUDE_OUT_OF_RANGE);
             }
             location.setLon(request.lon());
         }
