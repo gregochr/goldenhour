@@ -19,17 +19,16 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-import static com.gregochr.goldenhour.service.comingup.ComingUpAssembler.DAY_LABEL;
-import static com.gregochr.goldenhour.service.comingup.ComingUpAssembler.TYPE_KING_TIDE;
-import static com.gregochr.goldenhour.service.comingup.ComingUpAssembler.TYPE_SPRING_TIDE;
-import static com.gregochr.goldenhour.service.comingup.ComingUpAssembler.TYPE_SUPERMOON;
-import static com.gregochr.goldenhour.service.comingup.ComingUpAssembler.datesOf;
-import static com.gregochr.goldenhour.service.comingup.ComingUpAssembler.eventWaterFacts;
-import static com.gregochr.goldenhour.service.comingup.ComingUpAssembler.nb;
-import static com.gregochr.goldenhour.service.comingup.ComingUpAssembler.parseDate;
-import static com.gregochr.goldenhour.service.comingup.ComingUpAssembler.peakDateOf;
-import static com.gregochr.goldenhour.service.comingup.ComingUpAssembler.regionScopeFact;
-import static com.gregochr.goldenhour.service.comingup.ComingUpAssembler.tideFacts;
+import static com.gregochr.goldenhour.service.comingup.EventFacts.DAY_LABEL;
+import static com.gregochr.goldenhour.service.comingup.EventFacts.TYPE_SUPERMOON;
+import static com.gregochr.goldenhour.service.comingup.EventFacts.datesOf;
+import static com.gregochr.goldenhour.service.comingup.EventFacts.isTideRun;
+import static com.gregochr.goldenhour.service.comingup.EventFacts.nb;
+import static com.gregochr.goldenhour.service.comingup.EventFacts.parseDate;
+import static com.gregochr.goldenhour.service.comingup.EventFacts.peakDateOf;
+import static com.gregochr.goldenhour.service.comingup.EventFacts.regionScopeFact;
+import static com.gregochr.goldenhour.service.comingup.TideEntryEnricher.eventWaterFacts;
+import static com.gregochr.goldenhour.service.comingup.TideEntryEnricher.tideFacts;
 
 /**
  * Merges the entries of the "Coming up" feed that are one event seen twice: a tide run and a
@@ -61,10 +60,6 @@ final class CoincidenceMerger {
     }
 
     // ── Coincidence merge (plan D10) ────────────────────────────────────────
-
-    static boolean isTideRun(String type) {
-        return TYPE_SPRING_TIDE.equals(type) || TYPE_KING_TIDE.equals(type);
-    }
 
     /** Whether {@code b} is the other half of a pairable coincidence with {@code a} (run ↔ supermoon). */
     static boolean complementary(AlmanacEvent a, AlmanacEvent b) {
