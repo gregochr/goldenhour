@@ -20,7 +20,7 @@
 
 set -uo pipefail
 
-if [ "$#" -eq 0 ]; then
+if [[ "$#" -eq 0 ]]; then
     echo "usage: mvn-retry.sh COMMAND [ARGS...]" >&2
     exit 2
 fi
@@ -55,11 +55,11 @@ while true; do
     : > "$LOG"
     "$@" 2>&1 | tee "$LOG"
     rc="${PIPESTATUS[0]}"
-    if [ "$rc" -eq 0 ]; then
+    if [[ "$rc" -eq 0 ]]; then
         exit 0
     fi
     if [ "$attempt" -ge "$ATTEMPTS" ] || ! is_transient; then
-        if [ "$attempt" -gt 1 ]; then
+        if [[ "$attempt" -gt 1 ]]; then
             echo "::error::Maven failed (exit ${rc}) after ${attempt} attempts; not retrying further."
         fi
         exit "$rc"
