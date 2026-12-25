@@ -328,4 +328,55 @@ class WarningOverlayTest {
         assertThat(WarningOverlay.disabled().overlay(in)).isSameAs(in);
         assertThat(WarningOverlay.disabled().snapshot().isEmpty()).isTrue();
     }
+
+    private static ForecastListDto row(long id, String name, LocalDate date, TargetType type,
+            LocalDateTime eventTime) {
+        return new ForecastListDto(id, name, null, null, date, type, null, eventTime, null, 4, null, null, null,
+                null, null, null, null, null, null, null, null, null, null);
+    }
+
+    @Test
+    @DisplayName("overlayRows tags a row by its place and event time, asks for the solar event only when the row "
+            + "has none, and hands every other row back as it was")
+    void overlayRowsPerRow() {
+        stubWorld(warning("W1", "2026-10-11T00:00:00Z", "2026-10-12T00:00:00Z", false));
+        when(solarEventFreshness.eventTime(hawes, DAY, TargetType.SUNRISE)).thenReturn(EVENT);
+        when(solarEventFreshness.eventTime(hawes, DAY.plusDays(1), TargetType.SUNRISE)).thenReturn(null);
+        ForecastListDto own = row(1, "Hawes", DAY, TargetType.SUNRISE, EVENT);
+        ForecastListDto derived = row(2, "Hawes", DAY, TargetType.SUNRISE, null);
+        List<ForecastListDto> untouched = List.of(
+                row(3, "Askrigg", DAY, TargetType.SUNRISE, EVENT),
+                row(4, "Nowhere", DAY, TargetType.SUNRISE, null),
+                row(5, "Hawes", null, TargetType.SUNRISE, null),
+                row(6, "Hawes", DAY, null, null),
+                row(7, "Hawes", DAY.plusDays(1), TargetType.SUNRISE, null),
+                row(8, "Hawes", DAY, TargetType.SUNRISE, EVENT.plusDays(2)));
+        List<ForecastListDto> rows = new java.util.ArrayList<>(List.of(own, derived));
+        rows.addAll(untouched);
+
+        List<ForecastListDto> out = overlay.overlayRows(rows, List.of(hawes, askrigg));
+
+        assertThat(out).hasSize(8);
+        assertThat(out.get(0)).isEqualTo(own.withWarningIds(List.of("W1")));
+        assertThat(out.get(1)).isEqualTo(derived.withWarningIds(List.of("W1")));
+        for (int i = 2; i < 8; i++) {
+            assertThat(out.get(i)).isSameAs(rows.get(i));
+        }
+        verify(solarEventFreshness).eventTime(hawes, DAY, TargetType.SUNRISE);
+        verify(solarEventFreshness).eventTime(hawes, DAY.plusDays(1), TargetType.SUNRISE);
+        org.mockito.Mockito.verifyNoMoreInteractions(solarEventFreshness);
+    }
+
+    @Test
+    @DisplayName("a row's event time is UTC, even in British Summer Time")
+    void rowEventTimeIsUtc() {
+        // 06:00 on 11 October is BST: read as UK time it would be 05:00Z, outside FROM and inside UNTIL.
+        stubWorld(warning("FROM", "2026-10-11T05:30:00Z", "2026-10-12T00:00:00Z", false),
+                warning("UNTIL", "2026-10-11T00:00:00Z", "2026-10-11T05:30:00Z", false));
+
+        List<ForecastListDto> out = overlay.overlayRows(
+                List.of(row(1, "Hawes", DAY, TargetType.SUNRISE, EVENT)), List.of(hawes));
+
+        assertThat(out.get(0).warningIds()).containsExactly("FROM");
+    }
 }

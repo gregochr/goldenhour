@@ -191,23 +191,35 @@ class ScheduledFiresLister {
     List<Upcoming> rows(List<Fire> fires, RunStats stats, Long gap, Instant now, Instant before) {
         List<Upcoming> out = new ArrayList<>();
         for (Fire fire : fires) {
-            RunStats.Window own = fire.key() == null ? RunStats.Window.EMPTY : stats.window(fire.key(), now);
-            boolean estimate = own.size() >= MIN_ESTIMATE;
-            Long duration = estimate ? own.medianSeconds() : null;
-            Long cost = estimate ? own.medianCost() : null;
-            String id = "sched-" + fire.jobKey() + "-" + fire.at().getEpochSecond();
-            out.add(new Upcoming(id, typeOf(fire), fire.name(), fire.subline(), fire.at(), false, duration, cost,
-                    duration == null ? null : fire.at().plusSeconds(duration)));
-            if (fire.role() == Role.CYCLE && duration != null) {
-                briefingChild(fire, id, duration, stats, now).ifPresent(out::add);
-            }
-            if (fire.role() != Role.PLAIN && (fire.role() == Role.ASTRO || duration != null)) {
-                askChild(fire, id, duration == null ? 0 : duration, gap, stats, now).ifPresent(out::add);
-            }
+            addFire(out, fire, stats, gap, now);
         }
         out.removeIf(u -> u.estimated() && !u.start().isBefore(before));
         out.sort(java.util.Comparator.comparing(Upcoming::start).thenComparing(Upcoming::id));
         return out;
+    }
+
+    /** Adds one fire's row and then the rows of the children it chains. */
+    private void addFire(List<Upcoming> out, Fire fire, RunStats stats, Long gap, Instant now) {
+        Upcoming own = ownRow(fire, stats, now);
+        out.add(own);
+        Long duration = own.durationSeconds();
+        if (fire.role() == Role.CYCLE && duration != null) {
+            briefingChild(fire, own.id(), duration, stats, now).ifPresent(out::add);
+        }
+        if (fire.role() != Role.PLAIN && (fire.role() == Role.ASTRO || duration != null)) {
+            askChild(fire, own.id(), duration == null ? 0 : duration, gap, stats, now).ifPresent(out::add);
+        }
+    }
+
+    /** The row for the fire itself, estimated when its population has enough earlier runs. */
+    private static Upcoming ownRow(Fire fire, RunStats stats, Instant now) {
+        RunStats.Window own = fire.key() == null ? RunStats.Window.EMPTY : stats.window(fire.key(), now);
+        boolean estimate = own.size() >= MIN_ESTIMATE;
+        Long duration = estimate ? own.medianSeconds() : null;
+        Long cost = estimate ? own.medianCost() : null;
+        String id = "sched-" + fire.jobKey() + "-" + fire.at().getEpochSecond();
+        return new Upcoming(id, typeOf(fire), fire.name(), fire.subline(), fire.at(), false, duration, cost,
+                duration == null ? null : fire.at().plusSeconds(duration));
     }
 
     private static RunDeepType typeOf(Fire fire) {

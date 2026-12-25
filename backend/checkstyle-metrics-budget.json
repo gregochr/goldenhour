@@ -56,13 +56,6 @@
     "ClassFanOutComplexity": 1,
     "FileLength": 1
   },
-  "com/gregochr/goldenhour/service/GridCellBackfillJob.java": {
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/ImoCalendarParser.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/service/KingTideHotTopicStrategy.java": {
     "ClassFanOutComplexity": 1
   },
@@ -95,14 +88,7 @@
   "com/gregochr/goldenhour/service/OutcomeRatingStore.java": {
     "ParameterNumber": 3
   },
-  "com/gregochr/goldenhour/service/RegionDriveDurationService.java": {
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/service/RegionService.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/RunCostProfileService.java": {
     "CyclomaticComplexity": 1,
     "NPathComplexity": 1
   },
@@ -117,16 +103,7 @@
   "com/gregochr/goldenhour/service/SkyRatingEvalService.java": {
     "ParameterNumber": 1
   },
-  "com/gregochr/goldenhour/service/SnowStateRefreshJob.java": {
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/SolarOffsetTrigger.java": {
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/service/SpringTideHotTopicStrategy.java": {
-    "MethodLength": 1
-  },
-  "com/gregochr/goldenhour/service/WildlifeComfortRefreshJob.java": {
     "MethodLength": 1
   },
   "com/gregochr/goldenhour/service/WorldTidesIngestionService.java": {
@@ -142,9 +119,6 @@
   "com/gregochr/goldenhour/service/ci/CiUsageArtifactReader.java": {
     "NPathComplexity": 1
   },
-  "com/gregochr/goldenhour/service/comingup/ComingUpWarningMerger.java": {
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/service/evaluation/MetricsLoggingDecorator.java": {
     "ParameterNumber": 1
   },
@@ -154,33 +128,6 @@
   },
   "com/gregochr/goldenhour/service/pipeline/PipelineOrchestrator.java": {
     "FileLength": 1
-  },
-  "com/gregochr/goldenhour/service/runs/AdminRunsService.java": {
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/runs/CycleFactsLoader.java": {
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/runs/RunsLoader.java": {
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/runs/ScheduledFiresLister.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/warnings/WarningFeedParser.java": {
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/warnings/WarningOverlay.java": {
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/warnings/WarningPollingJob.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/warnings/WarningRegions.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
   },
   "com/gregochr/goldenhour/util/EclipseCalculator.java": {
     "NPathComplexity": 1
