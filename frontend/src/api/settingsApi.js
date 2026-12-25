@@ -17,7 +17,8 @@ export async function getSettings() {
  * @returns {Promise<Object>} PostcodeLookupResult
  */
 export async function lookupPostcode(postcode) {
-  const response = await apiClient.post(`${BASE_URL}/home/lookup`, { postcode });
+  // Bounded: axios has no default timeout, and a lookup that never settled would stay "Looking up…".
+  const response = await apiClient.post(`${BASE_URL}/home/lookup`, { postcode }, { timeout: 10000 });
   return response.data;
 }
 

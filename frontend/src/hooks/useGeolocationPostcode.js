@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { reverseLookupPostcode } from '../api/settingsApi.js';
 
 /** The reader refused the browser's location prompt (GeolocationPositionError.PERMISSION_DENIED). */
@@ -35,7 +35,7 @@ export function isGeolocationAvailable() {
  *            error: ?string, clearError: function(): void, cancel: function(): void}} {@code locate}
  *            resolves to the lookup result, or to null after setting {@code error}. {@code cancel} ends a
  *            request still out: it resolves to null with no error, and nothing it later hears counts.
- *            With nothing out it does nothing
+ *            With nothing out it does nothing. Unmounting cancels too
  */
 export default function useGeolocationPostcode() {
   const [locating, setLocating] = useState(false);
@@ -45,6 +45,8 @@ export default function useGeolocationPostcode() {
   // Ends the request that is out; a no-op once it has finished.
   const endRef = useRef(null);
   const cancel = useCallback(() => endRef.current?.(), []);
+  // Leaving the screen: a position that arrives afterwards must not be sent to the server.
+  useEffect(() => cancel, [cancel]);
 
   const locate = useCallback(() => new Promise((resolve) => {
     setError(null);

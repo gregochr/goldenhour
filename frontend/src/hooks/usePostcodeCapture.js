@@ -122,8 +122,10 @@ const INVALID_POSTCODE = 'Invalid postcode';
 /**
  * The two ways the postcode capture finds a place: the typed lookup and "Use my location".
  *
- * <p>The reader's latest move wins. Typing or a typed lookup cancels a location request still out, and a
- * typed lookup's answer (found or not) is ignored if the field's text has changed since it was asked.
+ * <p>The reader's latest move wins. Typing or a typed lookup cancels a location request still out. A typed
+ * lookup's answer (found or not) is ignored if the field's text has changed since it was asked, or if a later
+ * lookup or location request has replaced it. {@code lookingUp} is true only while the field holds the text
+ * being asked about, so different text can be looked up at once; the same text is sent once.
  *
  * @param {object} options
  * @param {function} options.setResult sets (or clears) the looked-up place in the confirmation row
@@ -131,14 +133,18 @@ const INVALID_POSTCODE = 'Invalid postcode';
  * @param {boolean} options.writing whether a save or skip is out; nothing is looked up meanwhile
  * @returns {{postcode: string, setPostcode: function, lookingUp: boolean, lookupError: ?string,
  *            error: ?string, available: boolean, locating: boolean, lookUp: function(): Promise<void>,
- *            locate: function(): Promise<void>}} {@code error} is the location sentence if there is one,
+ *            locate: function(): Promise<void>, dropLocation: function(): void}} {@code error} is the location sentence if there is one,
  *   else the lookup's; only {@code lookupError} marks the field
  */
 export function usePostcodeLookup({ setResult, inputRef, writing }) {
   const [postcode, setText] = useState('');
   // The field's text as it is now, for an answer that arrives after it was asked.
   const textRef = useRef('');
-  const [lookingUp, setLookingUp] = useState(false);
+  // The text the lookup that still counts is asking about, or null with none out.
+  const [asking, setAsking] = useState(null);
+  const lookingUp = asking !== null && postcode.trim() === asking;
+  // The same, readable within one event, and the number that tells a replaced lookup's answer apart.
+  const latestRef = useRef({ number: 0, asked: null });
   const [lookupError, setLookupError] = useState(null);
   const {
     available, locate: requestLocation, locating, error: locateError, clearError, cancel,
@@ -149,6 +155,12 @@ export function usePostcodeLookup({ setResult, inputRef, writing }) {
   function fill(text) {
     textRef.current = text;
     setText(text);
+  }
+
+  function ask(asked) {
+    latestRef.current = { number: latestRef.current.number + 1, asked };
+    setAsking(asked);
+    return latestRef.current.number;
   }
 
   function dropLocation() {
@@ -163,12 +175,13 @@ export function usePostcodeLookup({ setResult, inputRef, writing }) {
 
   async function lookUp() {
     const asked = postcode.trim();
-    if (!asked || lookingUp || writing) return;
+    if (!asked || writing || asked === latestRef.current.asked) return;
     dropLocation();
     clearError();
     setLookupError(null);
-    setLookingUp(true);
-    const stale = () => textRef.current.trim() !== asked;
+    const number = ask(asked);
+    const replaced = () => number !== latestRef.current.number;
+    const stale = () => replaced() || textRef.current.trim() !== asked;
     try {
       const answer = await lookupPostcode(asked);
       if (!stale()) setResult(answer);
@@ -178,12 +191,13 @@ export function usePostcodeLookup({ setResult, inputRef, writing }) {
       // The Look up button the reader pressed was disabled for the request.
       inputRef.current?.focus();
     } finally {
-      setLookingUp(false);
+      if (!replaced()) ask(null);
     }
   }
 
   async function locate() {
     if (locating || lookingUp || writing) return;
+    ask(null);
     setLookupError(null);
     const seq = lookupSeq.current;
     const found = await requestLocation();
@@ -199,6 +213,6 @@ export function usePostcodeLookup({ setResult, inputRef, writing }) {
 
   return {
     postcode, setPostcode, lookingUp, lookupError, error: locateError || lookupError,
-    available, locating, lookUp, locate,
+    available, locating, lookUp, locate, dropLocation,
   };
 }

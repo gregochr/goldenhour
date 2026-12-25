@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import useGeolocationPostcode, {
@@ -236,6 +237,38 @@ describe('useGeolocationPostcode', () => {
     act(() => { result.current.cancel(); });
 
     expect(result.current.error).toBe(LOCATION_DENIED);
+  });
+
+  it('leaving the screen cancels the request: no timer, and the fix is never sent', async () => {
+    vi.useFakeTimers();
+    try {
+      let deliver;
+      installGeolocation(vi.fn((ok) => { deliver = ok; }));
+      const { result, unmount } = renderHook(() => useGeolocationPostcode());
+      let pending;
+      act(() => { pending = result.current.locate(); });
+
+      unmount();
+      await act(async () => { deliver({ coords: { latitude: 1, longitude: 2 } }); });
+
+      expect(await pending).toBeNull();
+      expect(vi.getTimerCount()).toBe(0);
+      expect(reverseLookupPostcode).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('still answers under StrictMode, which runs the leaving clean-up once on arrival', async () => {
+    installGeolocation(fix(54.776, -1.575));
+    reverseLookupPostcode.mockResolvedValue(DURHAM);
+    const { result } = renderHook(() => useGeolocationPostcode(), { wrapper: StrictMode });
+
+    let found;
+    await act(async () => { found = await result.current.locate(); });
+
+    expect(found).toEqual(DURHAM);
+    expect(result.current.locating).toBe(false);
   });
 
   it('reports itself available only where the browser has geolocation', () => {

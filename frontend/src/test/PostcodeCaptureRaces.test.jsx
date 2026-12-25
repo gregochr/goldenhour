@@ -79,6 +79,7 @@ describe('PostcodeCapture: what a late press or a late answer can do', () => {
       await user.click(el('change'));
 
       expect(el('change')).toHaveAttribute('aria-disabled', 'true');
+      expect(el('change')).toHaveClass('aria-disabled:opacity-40', 'aria-disabled:cursor-default');
       expect(el('change')).toBeEnabled();
       expect(el('change')).toHaveFocus();
       expect(el('found')).toBeInTheDocument();
@@ -312,5 +313,150 @@ describe('PostcodeCapture: what a late press or a late answer can do', () => {
       gone('error');
       expect(el('input')).not.toHaveAttribute('aria-invalid');
     });
+  });
+
+  describe('leaving the form while a location request is out', () => {
+    it.each([['Skip for now'], ['Not now']])('%s cancels it, so the fix is never sent', async (label) => {
+      const user = userEvent.setup();
+      const requests = heldGeolocation();
+      const skip = deferred();
+      mount({ onSkip: () => skip.promise, secondaryLabel: label });
+      await user.click(el('use-location'));
+
+      await user.click(screen.getByRole('button', { name: label }));
+
+      expect(el('use-location')).toHaveTextContent('Use my location');
+      await act(async () => { requests[0].ok(FIX); });
+      expect(reverseLookupPostcode).not.toHaveBeenCalled();
+      gone('found');
+      await act(async () => { skip.resolve(); });
+    });
+  });
+
+  describe('a new lookup while an old one is out', () => {
+    /** Looks up "zz", then changes the field to NE61 1AA while that lookup is out. */
+    const secondText = async (user) => {
+      const first = deferred();
+      const second = deferred();
+      lookupPostcode.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+      mount();
+      await user.type(el('input'), 'zz{Enter}');
+      await user.clear(el('input'));
+      await user.type(el('input'), 'NE61 1AA');
+      return { first, second };
+    };
+
+    it('gives Look up back as soon as the text differs, and holds it again if the text returns', async () => {
+      const user = userEvent.setup();
+      await secondText(user);
+
+      expect(el('lookup')).toHaveTextContent('Look up');
+      expect(el('lookup')).toBeEnabled();
+      await user.clear(el('input'));
+      await user.type(el('input'), 'zz');
+      expect(el('lookup')).toHaveTextContent('Looking up…');
+      expect(el('lookup')).toBeDisabled();
+    });
+
+    it('is sent, and the old answer arriving first neither marks it nor ends its busy state', async () => {
+      const user = userEvent.setup();
+      const { first, second } = await secondText(user);
+      await user.type(el('input'), '{Enter}');
+      expect(lookupPostcode).toHaveBeenLastCalledWith('NE61 1AA');
+
+      await act(async () => { first.reject(new Error('400')); });
+
+      gone('error');
+      expect(el('lookup')).toHaveTextContent('Looking up…');
+      await act(async () => { second.resolve(MORPETH); });
+      expect(el('found-postcode')).toHaveTextContent('NE61 1AA');
+    });
+
+    it('stays the answer when the old one arrives after it', async () => {
+      const user = userEvent.setup();
+      const { first, second } = await secondText(user);
+      await user.type(el('input'), '{Enter}');
+
+      await act(async () => { second.reject(new Error('400')); });
+      await act(async () => { first.resolve(DURHAM); });
+
+      expect(el('error')).toHaveTextContent('Invalid postcode');
+      gone('found');
+      expect(el('lookup')).toHaveTextContent('Look up');
+    });
+
+    it('takes nothing from a replaced lookup of the same text, asked again since', async () => {
+      const user = userEvent.setup();
+      const { first } = await secondText(user);
+      await user.type(el('input'), '{Enter}');
+      lookupPostcode.mockReturnValueOnce(deferred().promise);
+      await user.clear(el('input'));
+      await user.type(el('input'), 'zz{Enter}');
+
+      await act(async () => { first.reject(new Error('400')); });
+
+      gone('error');
+      expect(el('lookup')).toHaveTextContent('Looking up…');
+    });
+
+    it('marks nothing when a lookup that Use my location replaced fails for the same postcode', async () => {
+      const user = userEvent.setup();
+      const requests = heldGeolocation();
+      reverseLookupPostcode.mockResolvedValue(DURHAM);
+      const slow = deferred();
+      lookupPostcode.mockReturnValue(slow.promise);
+      mount();
+      await user.type(el('input'), 'DH1 3SS{Enter}');
+      await user.type(el('input'), '{Backspace}');
+      await user.click(el('use-location'));
+      await act(async () => { requests[0].ok(FIX); });
+
+      await act(async () => { slow.reject(new Error('timeout')); });
+
+      expect(el('found-postcode')).toHaveTextContent('DH1 3SS');
+      await user.click(el('change'));
+      gone('error');
+      expect(el('input')).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('sends the same text only once', async () => {
+      const user = userEvent.setup();
+      lookupPostcode.mockReturnValue(deferred().promise);
+      mount();
+
+      await user.type(el('input'), 'NE61 1AA{Enter}');
+      await user.type(el('input'), ' {Enter}');
+
+      expect(lookupPostcode).toHaveBeenCalledTimes(1);
+    });
+
+    it('is superseded by Use my location', async () => {
+      const user = userEvent.setup();
+      const requests = heldGeolocation();
+      reverseLookupPostcode.mockResolvedValue(DURHAM);
+      const { first } = await secondText(user);
+      await user.click(el('use-location'));
+
+      await act(async () => { first.reject(new Error('400')); });
+      await act(async () => { requests[0].ok(FIX); });
+
+      gone('error');
+      expect(el('found-postcode')).toHaveTextContent('DH1 3SS');
+    });
+  });
+
+  it('after a found location and Change, Look up finds the filled postcode again', async () => {
+    const user = userEvent.setup();
+    const requests = heldGeolocation();
+    reverseLookupPostcode.mockResolvedValue(DURHAM);
+    lookupPostcode.mockResolvedValue(DURHAM);
+    mount();
+    await user.click(el('use-location'));
+    await act(async () => { requests[0].ok(FIX); });
+
+    await user.click(el('change'));
+    await user.click(el('lookup'));
+
+    expect(el('found-postcode')).toHaveTextContent('DH1 3SS');
   });
 });

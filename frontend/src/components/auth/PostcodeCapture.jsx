@@ -231,6 +231,15 @@ export default function PostcodeCapture({
 
   const tid = (name) => `${testIdPrefix}-${name}`;
 
+  // Skipping leaves the form, though it stays drawn until the skip settles: the location request ends now.
+  const actions = {
+    ...writes,
+    skip: () => {
+      lookup.dropLocation();
+      return writes.skip();
+    },
+  };
+
   // Held, not `disabled`, while a write is out: the reader keeps focus on it.
   function handleChange() {
     if (writing) return;
@@ -279,7 +288,7 @@ export default function PostcodeCapture({
         primaryRef={primaryRef}
         primaryLabel={primaryLabel}
         secondaryLabel={secondaryLabel}
-        writes={writes}
+        writes={actions}
       />
     </div>
   );
