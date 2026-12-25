@@ -303,6 +303,34 @@ describe('MapView publishes what a question asked from here carries', () => {
 
     expect(onAskContext).toHaveBeenCalledTimes(calls);
   });
+
+  it('is no longer scoped once the reader widens the map to Everywhere', async () => {
+    const onAskContext = vi.fn();
+    await renderTab({ onAskContext, heat: HEAT_WITH_HOME });
+    expect(onAskContext.mock.lastCall[0].scoped).toBe(true);
+
+    await act(async () => { filtersPopoverCalls.at(-1).onSelectScope(false); });
+
+    expect(onAskContext.mock.lastCall[0].scoped).toBe(false);
+  });
+
+  it('publishes again when only the regions in scope change', async () => {
+    const onAskContext = vi.fn();
+    await renderTab({ onAskContext, heat: HEAT_WITH_HOME });
+
+    await rerenderTab({ onAskContext, heat: { ...HEAT_WITH_HOME, areaSpots: ALL_SPOTS } });
+
+    expect(onAskContext.mock.lastCall[0].areaNames).toContain('Lake District');
+  });
+
+  it('publishes again when only the area\'s label changes', async () => {
+    const onAskContext = vi.fn();
+    await renderTab({ onAskContext, heat: HEAT_WITH_HOME });
+
+    await rerenderTab({ onAskContext, heat: { ...HEAT_WITH_HOME, areaLabel: 'Around Keswick' } });
+
+    expect(onAskContext.mock.lastCall[0].areaLabel).toBe('Around Keswick');
+  });
 });
 
 describe('the context published from a map with no places in scope', () => {

@@ -17,19 +17,7 @@ import { askPlaceName } from '../utils/mapAsk.js';
 export function useMapAsk({
   askWindow, mapScreen, mapEvents, activeMapEvent, onAskContext, jumpFitOverride, heat, heatArea, regionsInScope,
 }) {
-  /**
-   * What a question asked from this tab is sent with (F3, plan §2.6 "Scope follows the Map's scope,
-   * never the camera") — published up whenever it changes, never read back. A focused region (a
-   * Regions jump that still stands) is that region; otherwise "My area" is the regions the scope pool
-   * holds — and only when the segment narrows anything (a home or an origin exists; with neither it is
-   * the whole catalogue whatever the segment says, the rule {@code jumpResetArea} applies) — and
-   * "Everywhere" is all of them. The window is the pill's, for a SOLAR row the briefing served only.
-   * The CAMERA is never an input: a reader who pans away has not changed what they are asking about.
-   *
-   * <p>Keyed on primitives, not on a fresh facts object, so a render that changed none of them
-   * publishes nothing. The pane turns names into region ids and words (`utils/askMapContext.js`).
-   */
-  /** The last `askWindow` nonce this map applied — see the window-follow effect below. */
+  /** The last `askWindow` nonce this map applied — see {@link followAskChoice}. */
   const appliedAskNonceRef = useRef(null);
   /**
    * The newest Ask choice seen, kept while {@code askWindow} is null (a typed follow-up out: a refusal brings the
@@ -46,12 +34,24 @@ export function useMapAsk({
   /**
    * Whether the EV list holds the row a chosen pick names — by (date, kind), never by the row's id (the Map's
    * night ids, `astro:DATE:ASTRO`, are not Ask's, and no door ever converts one to the other). A plain value
-   * read at render so the window-follow effect below can WAIT for a night row and run again the moment it
+   * read at render so the effect that runs {@link followAskChoice} can WAIT for a night row and run again the moment it
    * arrives: a freshly mounted Map's astro/aurora rows come from two fetches still in flight when a "Show on
    * map ›" from the Plan tab fires its handoff (`docs/engineering/ask-night-plan.md` §2.1).
    */
   const askRowFound = askWindow != null
     && findEvIndex(mapEvents, askWindow.eventType, askWindow.date) >= 0;
+  /**
+   * What a question asked from this tab is sent with (F3, plan §2.6 "Scope follows the Map's scope,
+   * never the camera") — published up whenever it changes, never read back. A focused region (a
+   * Regions jump that still stands) is that region; otherwise "My area" is the regions the scope pool
+   * holds — and only when the segment narrows anything (a home or an origin exists; with neither it is
+   * the whole catalogue whatever the segment says, the rule {@code jumpResetArea} applies) — and
+   * "Everywhere" is all of them. The window is the pill's, for a SOLAR row the briefing served only.
+   * The CAMERA is never an input: a reader who pans away has not changed what they are asking about.
+   *
+   * <p>Keyed on primitives, not on a fresh facts object, so a render that changed none of them
+   * publishes nothing. The pane turns names into region ids and words (`utils/askMapContext.js`).
+   */
   const askWindowFacts = askWindowOf(activeMapEvent);
   const askFocusRegion = jumpFitOverride?.regionName ?? null;
   const askScoped = Boolean(heat?.hasHome) && heatArea;
@@ -75,7 +75,7 @@ export function useMapAsk({
 
 /**
  * A pick was chosen (a card, or its chip): clear the selection, and follow the pick's window.
- * Its own channel and its own effect — see the {@code askWindow} note at the top of this component
+ * Its own channel and its own effect — see the note on the {@code askWindow} prop in {@code MapView.jsx}
  * for why it is not {@code planHandoff} — and it does the smallest thing that is true: the window,
  * and nothing else. No lens (the rating floor, the reach tier and the scope are the reader's and
  * stay), no breadcrumb, no camera (`AskCameraController` owns that), and no callout of its own
@@ -100,6 +100,9 @@ export function useMapAsk({
  * can never name two different days. The rating-floor reset {@code selectEvRow} makes on a change of
  * event kind is deliberately NOT made — a reader moving between two picks has not asked for their
  * floor back at the default.
+ *
+ * @param {object} args the choice and what gates it, the picks, the selection and menu as they stand, the window rows
+ *     with their follower, and the refs a choice, a step and a tap are tracked by
  */
 export function followAskChoice({
   askWindow, paneVisible, askSuperseded, askRowFound, askMayOpenPlace, askPicks, askSelectedRank, askPlaceName,
@@ -127,8 +130,8 @@ export function followAskChoice({
   // spent at once, as it always was: a window the map never carries stays unfollowed, not pending forever.
   if (isNightType(askWindow.eventType) && !askRowFound) return;
   appliedAskNonceRef.current = askWindow.nonce;
-  // The async wrapper is `MapView`'s own idiom for `react-hooks/set-state-in-effect` (see the
-  // handoff effects above): the body still runs synchronously in this tick.
+  // The async wrapper is `MapView`'s own idiom for `react-hooks/set-state-in-effect` (see its
+  // handoff effects): the body still runs synchronously in this tick.
   // The pick's callout, if this choice asked for one (see the JSDoc).
   const wantsCallout = askWindow.callout && askMayOpenPlace;
   const place = wantsCallout
@@ -186,8 +189,8 @@ export function mapAskHandlers({
    * {@code onSelectAskPick(rank)}, no callout.
    *
    * <p>On the phone the press asks for the callout by {@code onSelectAskPick(rank, {callout: true})}: the
-   * intent rides the choice (`AskContext.selectPick`, atomic with its nonce), and the window-follow effect
-   * below opens the callout once the pick's row has been followed, so the card describes the pick's OWN
+   * intent rides the choice (`AskContext.selectPick`, atomic with its nonce), and {@link followAskChoice},
+   * run by `MapView`'s effect, opens the callout once the pick's row has been followed, so the card describes the pick's OWN
    * window. This handler does the other half, synchronously: it turns any open peek value (Windows, Tide,
    * Layers, or an EXPANDED answer) to null, so the sheet is already at its resting height when the camera
    * flies (`peekTarget` is then 74, not 470) and no commit holds a callout beside an open sheet. An
@@ -198,7 +201,7 @@ export function mapAskHandlers({
    * under a press on it (map-landing L3), exactly as they do under an ordinary chip, which opens its
    * callout over them. ⚠️ **The standing selection is cleared only when the tapped place is a different
    * one**: a re-tap of a `1·2` place (one chip, two windows) steps to the other window and must not tear
-   * its callout down and rebuild it. The window-follow effect clears it too, then installs the place, in
+   * its callout down and rebuild it. {@code followAskChoice} clears it too, then installs the place, in
    * one batch.
    */
   function handleSelectAskPick(rank, { opener = null, step = false } = {}) {
@@ -209,7 +212,7 @@ export function mapAskHandlers({
     onSelectAskPick?.(rank, { callout: true });
     const pick = askPicks.find((p) => p.rank === rank);
     const place = askPlaceName(locations, pick?.locationId, pick?.name);
-    // The panel's own ‹ › keep the panel (and the focus on the arrow) and let the window-follow effect swap the place in
+    // The panel's own ‹ › keep the panel (and the focus on the arrow) and let {@code followAskChoice} swap the place in
     // the same batch; a card or a marker clears a different place first, as the phone's chips do.
     if (step) {
       stepPlaceRef.current = place;

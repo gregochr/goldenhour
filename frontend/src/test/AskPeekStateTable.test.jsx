@@ -905,6 +905,17 @@ describe('§2.7 table — row: pick chip press (phone, P1)', () => {
       expect(mode()).toBe('expanded');
     });
 
+    it('still opens with the Windows section up: only Ask\'s own section holds it back', async () => {
+      await mountPicks('answer', { cards: NIGHT_CARDS });
+      await chipChosen(1, { cards: NIGHT_CARDS });
+      pressPill();
+      expect(mode()).toBe('section');
+
+      await rowArrives();
+
+      expect(screen.getByTestId('mock-callout')).toHaveTextContent('Near');
+    });
+
     it('does NOT displace a place the reader has selected meanwhile', async () => {
       await mountPicks('answer', { cards: NIGHT_CARDS, locations: [NEAR, OTHER] });
       await chipChosen(1, { cards: NIGHT_CARDS });
