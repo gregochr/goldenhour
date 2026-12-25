@@ -1042,11 +1042,6 @@
       "count": 1
     }
   },
-  "src/utils/mapDrilldown.js": {
-    "complexity": {
-      "count": 3
-    }
-  },
   "src/utils/mapLabels.js": {
     "complexity": {
       "count": 1
