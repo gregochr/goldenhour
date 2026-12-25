@@ -97,11 +97,11 @@ import static org.mockito.Mockito.when;
  *       {@code TideFactDeriver}'s own comparison is pinned in its own suite; {@link #aboveThreshold}
  *       mirrors it deliberately and a divergence there would not show up here.</li>
  *   <li><b>It does not model the ±90-minute solar gate.</b>
- *       {@code BriefingSlotBuilder.calculateTideData} zeroes both height flags unless a high water
+ *       {@code BriefingSlotTideFacts.gatedHeightFlags} zeroes both height flags unless a high water
  *       lands within 90 minutes of the solar event, while {@code TideSizeIndex} applies no solar
  *       gate. So the real surfaces can disagree on a run's <b>edge</b> days, where the big water has
  *       drifted out of the light. That asymmetry is intended — see
- *       {@code SpringTideHotTopicStrategy#isSpringNotKing} — and is covered by
+ *       {@code SpringTideHotTopicStrategy}'s class documentation — and is covered by
  *       {@code BriefingSlotBuilderTest}. What is pinned here is the failure that actually shipped:
  *       one surface going silent for a whole run while the other reports it.</li>
  *   <li><b>The third assertion (plan §7 P4) pins the almanac producer.</b> It pins that
