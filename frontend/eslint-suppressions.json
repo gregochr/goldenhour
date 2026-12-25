@@ -940,11 +940,6 @@
       "count": 4
     }
   },
-  "src/utils/heatSpots.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/utils/hourlyComfort.js": {
     "complexity": {
       "count": 1
@@ -994,24 +989,6 @@
     }
   },
   "src/utils/mapVerdict.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/utils/pickGeography.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/utils/planConflicts.js": {
-    "complexity": {
-      "count": 1
-    },
-    "max-statements": {
-      "count": 1
-    }
-  },
-  "src/utils/planOrigin.js": {
     "complexity": {
       "count": 1
     }
