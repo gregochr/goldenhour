@@ -9,6 +9,11 @@ import com.gregochr.goldenhour.model.BigSeasStructure;
 import com.gregochr.goldenhour.model.BriefingDay;
 import com.gregochr.goldenhour.repository.MarineHighWaterRepository;
 import com.gregochr.goldenhour.util.ForecastHorizon;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import org.slf4j.LoggerFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,6 +31,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -703,5 +710,134 @@ class BigSeasBuilderTest {
         assertThat(result.get(1).daylightEnd()).isEqualTo(solar.sunsetUtc(LAT, LON, sun));
         assertThat(result.get(1).daylightStart()).as("GMT day: sunrise about 06:5x UTC, not BST-shifted")
                 .isAfter(LocalDateTime.of(2026, 10, 25, 6, 0)).isBefore(LocalDateTime.of(2026, 10, 25, 8, 0));
+    }
+
+    @Test
+    @DisplayName("nothing in the served horizon means no repository read at all")
+    void noServedDayAsksNothing() {
+        assertThat(builder.build(null)).isNull();
+        assertThat(builder.build(List.of())).isNull();
+        assertThat(loggedBy(Level.WARN, days(LocalDate.of(2026, 12, 9), D15)))
+                .as("an empty horizon is not a failure").isEmpty();
+
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    @DisplayName("the horizon edges are today and today+4: yesterday and today+5 do not widen the query")
+    void horizonEdges() {
+        rows(cand(1, "A", midday(0), 4.0));
+
+        List<BigSeasDay> result = builder.build(days(LocalDate.of(2026, 12, 9), D10, D11,
+                LocalDate.of(2026, 12, 14), D15));
+
+        assertThat(result).extracting(BigSeasDay::date).containsExactly(D11);
+    }
+
+    @Test
+    @DisplayName("an unserved, failing or past row costs no sunrise or sunset lookup")
+    void rejectedRowsCostNoSolarLookup() {
+        SolarService unused = mock(SolarService.class);
+        LocalDateTime nowUtc = LocalDateTime.of(2026, 12, 10, 12, 0);
+        rows(cand(1, "Unserved", LocalDateTime.of(2026, 12, 20, 11, 0), 4.0),
+                cand(2, "Small", midday(0), 2.9),
+                cand(3, "Past", nowUtc.minusHours(2), nowUtc.minusHours(3), nowUtc.minusSeconds(1), 6.0));
+
+        assertThat(new BigSeasBuilder(repository, unused, properties, clock).build(fiveDays())).isNull();
+
+        verifyNoInteractions(unused);
+    }
+
+    @Test
+    @DisplayName("zero and NaN heights and periods do not qualify, and do not spoil the rows beside them")
+    void zeroAndNanSeasDoNotQualify() {
+        BigSeasCandidate zero = cand(1, "Zero", midday(0), 0.0);
+        BigSeasCandidate nan = cand(2, "NaN", midday(0), Double.NaN);
+        BigSeasCandidate nanPeriod = new BigSeasCandidate(3L, "NaNPeriod", CoastalStructure.PIER, "P", 90, LAT, LON,
+                midday(0), midday(-90), midday(90), 5.0, Double.NaN, 90);
+        rows(zero, nan, nanPeriod, cand(4, "Big", midday(0), 4.0));
+
+        assertThat(builder.build(fiveDays()).getFirst().structures())
+                .extracting(BigSeasStructure::locationId).containsExactly(4L);
+    }
+
+    @Test
+    @DisplayName("UK dates across the spring clock change: 23:30Z on 28 Mar is the 28th, on 29 Mar the 30th")
+    void ukDateAcrossTheSpringChange() {
+        Clock march = Clock.fixed(Instant.parse("2026-03-28T12:00:00Z"), ZoneOffset.UTC);
+        LocalDate d28 = LocalDate.of(2026, 3, 28);
+        when(repository.findBigSeasCandidates(march.instant().minus(30, ChronoUnit.HOURS),
+                LocalDateTime.of(2026, 3, 28, 0, 0), LocalDateTime.of(2026, 3, 30, 23, 0)))
+                .thenReturn(List.of(cand(1, "Sat", LocalDateTime.of(2026, 3, 28, 23, 30), 4.0),
+                        cand(2, "Sun", LocalDateTime.of(2026, 3, 29, 23, 30), 4.0)));
+
+        List<BigSeasDay> result = new BigSeasBuilder(repository, solar, properties, march)
+                .build(days(d28, d28.plusDays(1), d28.plusDays(2)));
+
+        assertThat(result).extracting(BigSeasDay::date).containsExactly(d28, d28.plusDays(2));
+    }
+
+    @Test
+    @DisplayName("a high water exactly on a light, with its window clipped inside, is not between the lights")
+    void highWaterExactlyOnALightIsNotDaylight() {
+        LocalDateTime sr = sunrise(D11);
+        rows(candAt(1, "Dawn", LON, sr, sr.plusSeconds(1), sr.plusMinutes(120), 4.0));
+        assertThat(builder.build(fiveDays()).getFirst().daylightHighWater()).isFalse();
+
+        LocalDateTime ss = sunset(D11);
+        rows(candAt(1, "Dusk", LON, ss, ss.minusMinutes(120), ss.minusSeconds(1), 4.0));
+        assertThat(builder.build(fiveDays()).getFirst().daylightHighWater()).isFalse();
+    }
+
+    @Test
+    @DisplayName("the debug lines: one per served candidate with its angle and verdict, then one per built day")
+    void debugLines() {
+        LocalDateTime nowUtc = LocalDateTime.of(2026, 12, 10, 12, 0);
+        BigSeasCandidate unserved = cand(1, "Unserved", LocalDateTime.of(2026, 12, 20, 11, 0), 4.0);
+        BigSeasCandidate noDirection = new BigSeasCandidate(2L, "NoDir", CoastalStructure.PIER, "N", 90, LAT, LON,
+                midday(0), midday(-90), midday(90), 4.0, 10.0, null);
+        BigSeasCandidate past = cand(3, "Past", nowUtc.minusHours(2), nowUtc.minusHours(3),
+                nowUtc.minusSeconds(1), 6.0);
+        rows(unserved, noDirection, past, cand(4, "Big", midday(0), 4.0));
+
+        List<String> lines = loggedBy(Level.DEBUG, fiveDays());
+
+        assertThat(lines).containsExactly(
+                "[BIG SEAS] NoDir hw=2026-12-11T11:00 window=2026-12-11T09:30..2026-12-11T12:30 wave=4.0m "
+                        + "dir=null period=10.0s faces=90 off=null past=false -> no",
+                "[BIG SEAS] Past hw=2026-12-10T10:00 window=2026-12-10T09:00..2026-12-10T11:59:59 wave=6.0m "
+                        + "dir=90 period=10.0s faces=90 off=0 past=true -> no",
+                "[BIG SEAS] Big hw=2026-12-11T11:00 window=2026-12-11T09:30..2026-12-11T12:30 wave=4.0m "
+                        + "dir=90 period=10.0s faces=90 off=0 past=false -> QUALIFIES",
+                "[BIG SEAS] 2026-12-11 qualifies: 4.0m from 90deg, 1 structure(s), aligned=null, 0 other window(s)");
+    }
+
+    @Test
+    @DisplayName("a failed build warns once")
+    void failedBuildWarns() {
+        when(repository.findBigSeasCandidates(NOW.minus(30, ChronoUnit.HOURS),
+                ForecastHorizon.ukDayStartUtc(D10), ForecastHorizon.ukDayStartUtc(D15)))
+                .thenThrow(new IllegalStateException("db down"));
+
+        assertThat(loggedBy(Level.WARN, fiveDays()))
+                .containsExactly("Big seas build failed - this serve carries no bigSeas block");
+    }
+
+    /** Builds {@code served} with the builder's logger captured, returning the lines at {@code level}. */
+    private List<String> loggedBy(Level level, List<BriefingDay> served) {
+        Logger logger = (Logger) LoggerFactory.getLogger(BigSeasBuilder.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        Level before = logger.getLevel();
+        logger.setLevel(Level.DEBUG);
+        logger.addAppender(appender);
+        try {
+            builder.build(served);
+        } finally {
+            logger.detachAppender(appender);
+            logger.setLevel(before);
+        }
+        return appender.list.stream().filter(e -> e.getLevel() == level)
+                .map(ILoggingEvent::getFormattedMessage).toList();
     }
 }

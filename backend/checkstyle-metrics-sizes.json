@@ -44,14 +44,6 @@
       1800
     ]
   },
-  "com/gregochr/goldenhour/service/BigSeasBuilder.java": {
-    "CyclomaticComplexity": [
-      14
-    ],
-    "NPathComplexity": [
-      880
-    ]
-  },
   "com/gregochr/goldenhour/service/BluebellConditionService.java": {
     "NPathComplexity": [
       240
@@ -116,19 +108,6 @@
       561
     ]
   },
-  "com/gregochr/goldenhour/service/MarineClient.java": {
-    "CyclomaticComplexity": [
-      19
-    ],
-    "NPathComplexity": [
-      2754
-    ]
-  },
-  "com/gregochr/goldenhour/service/MarineWaveRefreshService.java": {
-    "ParameterNumber": [
-      8
-    ]
-  },
   "com/gregochr/goldenhour/service/NameNamespaceGuard.java": {
     "NPathComplexity": [
       234
@@ -148,21 +127,6 @@
     "ParameterNumber": [
       9,
       9
-    ]
-  },
-  "com/gregochr/goldenhour/service/OutcomeRatingService.java": {
-    "CyclomaticComplexity": [
-      13
-    ],
-    "NPathComplexity": [
-      1024
-    ]
-  },
-  "com/gregochr/goldenhour/service/OutcomeRatingStore.java": {
-    "ParameterNumber": [
-      10,
-      9,
-      8
     ]
   },
   "com/gregochr/goldenhour/service/RegionService.java": {
