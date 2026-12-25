@@ -15,21 +15,24 @@ describe('FavouriteToggle words', () => {
   afterEach(resetViewport);
 
   it.each([
-    // kind, icon, phone, status, kept, words, class
-    ['place', false, false, 'ready', false, 'Bookmark', 'wf-fav-t'],
-    ['place', false, false, 'ready', true, 'Bookmarked', 'wf-fav-t'],
-    ['place', false, true, 'ready', true, 'Bookmarked', 'sr-only'],
-    ['area', false, false, 'ready', true, 'Bookmarked', 'wf-fav-t'],
-    ['place', true, false, 'ready', false, 'Bookmark Bamburgh', 'sr-only'],
-    ['place', true, false, 'ready', true, 'Remove bookmark Bamburgh', 'sr-only'],
-    ['date', false, true, 'ready', false, 'Watch this date', 'wf-fav-t wf-fav-t-date'],
-    ['date', false, false, 'ready', true, 'Watching', 'wf-fav-t wf-fav-t-date'],
-    ['date', true, false, 'ready', true, 'Watching', 'wf-fav-t wf-fav-t-date'],
-    ['place', false, false, 'locked', false, 'Bookmark', 'wf-fav-t'],
-    ['place', true, false, 'locked', false, 'Bookmark Bamburgh', 'sr-only'],
-    ['date', false, false, 'locked', false, 'Watch this date', 'wf-fav-t wf-fav-t-date'],
-    ['date', true, true, 'locked', false, 'Watch this date', 'wf-fav-t wf-fav-t-date'],
-  ])('%s icon=%s phone=%s %s kept=%s reads %s', (kind, icon, phone, status, kept, words, wordsClass) => {
+    // the toggle, its words, their class
+    [{ kind: 'place', icon: false, phone: false, status: 'ready', kept: false }, 'Bookmark', 'wf-fav-t'],
+    [{ kind: 'place', icon: false, phone: false, status: 'ready', kept: true }, 'Bookmarked', 'wf-fav-t'],
+    [{ kind: 'place', icon: false, phone: true, status: 'ready', kept: true }, 'Bookmarked', 'sr-only'],
+    [{ kind: 'area', icon: false, phone: false, status: 'ready', kept: true }, 'Bookmarked', 'wf-fav-t'],
+    [{ kind: 'place', icon: true, phone: false, status: 'ready', kept: false }, 'Bookmark Bamburgh', 'sr-only'],
+    [{ kind: 'place', icon: true, phone: false, status: 'ready', kept: true }, 'Remove bookmark Bamburgh', 'sr-only'],
+    [{ kind: 'date', icon: false, phone: true, status: 'ready', kept: false }, 'Watch this date', 'wf-fav-t wf-fav-t-date'],
+    [{ kind: 'date', icon: false, phone: false, status: 'ready', kept: true }, 'Watching', 'wf-fav-t wf-fav-t-date'],
+    [{ kind: 'date', icon: true, phone: false, status: 'ready', kept: true }, 'Watching', 'wf-fav-t wf-fav-t-date'],
+    [{ kind: 'place', icon: false, phone: false, status: 'locked', kept: false }, 'Bookmark', 'wf-fav-t'],
+    [{ kind: 'place', icon: true, phone: false, status: 'locked', kept: false }, 'Bookmark Bamburgh', 'sr-only'],
+    [{ kind: 'date', icon: false, phone: false, status: 'locked', kept: false }, 'Watch this date', 'wf-fav-t wf-fav-t-date'],
+    [{ kind: 'date', icon: true, phone: true, status: 'locked', kept: false }, 'Watch this date', 'wf-fav-t wf-fav-t-date'],
+  ])('%o reads %s', (form, words, wordsClass) => {
+    const {
+      kind, icon, phone, status, kept,
+    } = form;
     installViewport(phone ? 390 : 1280);
     const isDate = kind === 'date';
     render(withFavourites(
