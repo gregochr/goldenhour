@@ -372,17 +372,6 @@
       "count": 1
     }
   },
-  "src/context/AskContext.jsx": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "max-statements": {
-      "count": 1
-    }
-  },
   "src/context/WindowFirstBriefingContext.jsx": {
     "complexity": {
       "count": 1
