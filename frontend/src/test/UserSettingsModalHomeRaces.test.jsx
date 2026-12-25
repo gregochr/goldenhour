@@ -6,47 +6,20 @@ import UserSettingsModal from '../components/UserSettingsModal.jsx';
 import {
   getSettings, lookupPostcode, saveHome, reverseLookupPostcode,
 } from '../api/settingsApi';
+import {
+  MORPETH, DURHAM, FIX, deferred, heldGeolocation,
+} from './homeLookupFixtures.js';
 
 vi.mock('../context/GuideContext.jsx', async () => (await import('./guideContextMock.js')).guideContextMock);
 vi.mock('../api/settingsApi', () => ({
-  getSettings: vi.fn(),
-  lookupPostcode: vi.fn(),
-  saveHome: vi.fn(),
-  refreshDriveTimes: vi.fn(),
-  reverseLookupPostcode: vi.fn(),
+  getSettings: vi.fn(), lookupPostcode: vi.fn(), saveHome: vi.fn(), reverseLookupPostcode: vi.fn(),
 }));
-vi.mock('../api/accountApi', () => ({ deleteAccount: vi.fn() }));
-vi.mock('../api/subRegionApi.js', () => ({
-  getSubRegions: vi.fn().mockResolvedValue({
-    enforced: false, limit: 3, picks: [], options: [], suggested: [], status: 'FIRST_CHOICE',
-  }),
-  saveSubRegions: vi.fn(),
-}));
+vi.mock('../api/subRegionApi.js', () => ({ getSubRegions: vi.fn(() => Promise.resolve(null)) }));
 
-const MORPETH = { postcode: 'NE61 1AA', placeName: 'Morpeth, Northumberland', latitude: 55.17, longitude: -1.69 };
-const DURHAM = { postcode: 'DH1 3SS', placeName: 'Durham, County Durham', latitude: 54.776, longitude: -1.575 };
-const FIX = { coords: { latitude: 54.776, longitude: -1.575 } };
 const HOME = {
   username: 'alice', role: 'PRO_USER', homePostcode: 'EH1 1BB', homePlaceName: 'Edinburgh',
   driveTimesCalculatedAt: null,
 };
-
-function deferred() {
-  let resolve;
-  let reject;
-  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
-  return { promise, resolve, reject };
-}
-
-/** A browser whose every position request is kept, to be answered by hand. */
-function heldGeolocation() {
-  const requests = [];
-  Object.defineProperty(navigator, 'geolocation', {
-    configurable: true,
-    value: { getCurrentPosition: vi.fn((ok, fail) => requests.push({ ok, fail })) },
-  });
-  return requests;
-}
 
 /** A lookup held open for each call, in the order asked. */
 function heldLookups() {
