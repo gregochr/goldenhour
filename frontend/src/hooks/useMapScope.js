@@ -3,6 +3,18 @@ import { latLngBounds } from '../utils/heatGeometry.js';
 import { EMPTY_POINTS } from '../utils/mapViewModel.js';
 
 /**
+ * What the reset row calls its landing while a shaped body's own scope segment is pressed: that frame outranks the
+ * area (`utils/mapFrame.js`) and a jump's reset leaves it, so the segment's word is the true one.
+ *
+ * @returns {?string} the segment's word, or null when no segment frame is in force
+ */
+function picksLandingName(heat, picksView) {
+  if (!heat?.allowedBounds) return null;
+  if (picksView === 'picks') return 'Your sub-regions';
+  return picksView === 'all' && heat.catalogueBounds ? 'Everywhere' : null;
+}
+
+/**
  * The map's scope and its camera overrides: the planning area or Everywhere, a shaped body's sub-region frame, a
  * standing region or area jump, and the actions that move between them. The frame these add up to is built in
  * `utils/mapFrame.js`; `useMapCamera` holds the nonces.
@@ -164,7 +176,8 @@ export function useMapScope({ heat, bumpHeatFit, nextJumpFitNonce, setOpenMapMen
    * the honest landing there, and the label already says so.
    */
   const jumpResetArea = Boolean(heat?.hasHome) && (jumpFitOverride?.restoreArea ?? heatArea);
-  const jumpResetLabel = jumpResetArea ? (heat?.areaLabel || 'My area') : 'Everywhere';
+  const jumpResetLabel = picksLandingName(heat, picksView)
+    ?? (jumpResetArea ? (heat?.areaLabel || 'My area') : 'Everywhere');
   const jumpResetScope = Boolean(heat?.areaBounds) && (jumpFitOverride?.restoreArea ?? heatArea);
 
   /**

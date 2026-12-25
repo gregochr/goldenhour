@@ -3893,3 +3893,25 @@ describe('MapView heat — what a repeat pick, an away label and a door do to th
     expect(fitBounds).toHaveBeenCalledWith(AREA_BOUNDS, { padding: [28, 28], animate: false });
   });
 });
+
+describe('MapView heat — the reset row names a shaped body\'s segment frame', () => {
+  const press = (testId) => fireEvent.click(screen.getByTestId(testId));
+  const shaped = { shaped: true, allowedBounds: [[54.4, -3.2], [55.2, -1.4]] };
+
+  it.each([
+    ['wf-filters-scope-picks', 'Back to Your sub-regions', shaped.allowedBounds],
+    ['wf-filters-scope-everywhere', 'Back to Everywhere', CATALOGUE_BOUNDS],
+  ])('%s: %s, which is where the press lands', async (segment, label, bounds) => {
+    await renderMap({ heat: heatProp(shaped) });
+    press('wf-filters-chip');
+    press(segment);
+    press('wf-jump-chip');
+    fireEvent.click(screen.getAllByTestId('wf-jump-row').find((r) => r.textContent.includes('The Borders')));
+    press('wf-jump-chip');
+
+    expect(screen.getByTestId('wf-jump-reset')).toHaveTextContent(label);
+    fitBounds.mockClear();
+    press('wf-jump-reset');
+    expect(fitBounds).toHaveBeenCalledWith(bounds, { padding: [28, 28], animate: false });
+  });
+});
