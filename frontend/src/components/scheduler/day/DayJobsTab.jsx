@@ -22,6 +22,14 @@ const ZOOM_OPTIONS = [
   { value: ZOOM_CLOSE_UP, label: '02:00–05:00 close-up' },
 ];
 
+/** Which UK zone the day is in; both names on the day the clocks change. */
+function zoneText(data) {
+  if (!data) return 'UK time';
+  const { zoneLabelAtStart: start, zoneLabelAtEnd: end } = data;
+  const zones = start === end ? start : `${start} to ${end}`;
+  return `UK time (${zones})`;
+}
+
 /** The day's controls: the date navigation, the zoom choice and which UK zone the day is in. */
 function DayToolbar({ day, zoom, onZoom }) {
   const { date, today, data } = day;
@@ -38,7 +46,7 @@ function DayToolbar({ day, zoom, onZoom }) {
       />
       <Segmented label="Zoom" options={ZOOM_OPTIONS} value={zoom} onChange={onZoom} testId="scheduler-day-zoom" />
       <p className="tabular-nums text-meta text-ink-3" data-testid="scheduler-day-zone">
-        {data ? `UK time (${data.zoneLabelAtStart === data.zoneLabelAtEnd ? data.zoneLabelAtStart : `${data.zoneLabelAtStart} to ${data.zoneLabelAtEnd}`})` : 'UK time'}
+        {zoneText(data)}
       </p>
     </div>
   );

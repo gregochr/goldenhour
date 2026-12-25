@@ -154,14 +154,14 @@ const pounds = (value) => `£${Number(value).toFixed(2)}`;
 
 /** The 30-day figure: no runs, no figure (with the server's reason), or the pounds with their notes. */
 function costFigure(cost) {
-  if (cost != null && cost.gbp != null && cost.runs === 0) {
+  if (cost?.gbp != null && cost.runs === 0) {
     return (
       <p className="text-ctl text-ink-2" data-testid="scheduler-panel-cost-no-runs">
         No runs in the last 30 days.
       </p>
     );
   }
-  if (cost == null || cost.gbp == null) {
+  if (cost?.gbp == null) {
     return (
       <p className="text-ctl text-ink-2" data-testid="scheduler-panel-cost-unavailable">
         {cost?.reason ?? 'No cost figure is available for this job.'}
