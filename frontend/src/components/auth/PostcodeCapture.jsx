@@ -7,6 +7,12 @@ import ProTag from './ProTag.jsx';
 /** Shown under the actions when the save itself fails; the confirmation row stays for a retry. */
 const SAVE_FAILED = "Couldn't save. Try again.";
 
+const CHANGE_CLASS = 'text-xs text-ink-2 hover:text-ink shrink-0 py-1.5 '
+  + 'aria-disabled:opacity-40 aria-disabled:cursor-default';
+
+const LOCATE_CLASS = 'text-xs text-on underline underline-offset-2 hover:decoration-2 '
+  + 'disabled:opacity-40 py-1.5 -my-1.5';
+
 /**
  * The postcode field with its Look up button, or the confirmation row with Change. ONE component holding both:
  * the two shapes are {@code div > [x, button]}, so React keeps the button node from Look up to Change and back.
@@ -35,8 +41,9 @@ function PostcodeRow({ tid, result, lookup, writing, inputRef, onChange }) {
       </div>
       <button
         type="button"
-        className="text-xs text-ink-2 hover:text-ink shrink-0 py-1.5"
+        className={CHANGE_CLASS}
         onClick={onChange}
+        aria-disabled={writing || undefined}
         data-testid={tid('change')}
       >
         Change
@@ -110,7 +117,7 @@ function LocateArea({ tid, lookup, writing }) {
         <div className="mt-1">
           <button
             type="button"
-            className="text-xs text-on underline underline-offset-2 hover:decoration-2 disabled:opacity-40 py-1.5 -my-1.5"
+            className={LOCATE_CLASS}
             onClick={locate}
             disabled={locating || lookingUp || writing}
             data-testid={tid('use-location')}
@@ -189,14 +196,14 @@ CaptureActions.propTypes = {
  * produces, the Pro line, and the two actions.
  *
  * <p><b>The consumer never saves.</b> Save calls {@code saveHome(postcode, lat, lon, null)} in
- * {@code useCaptureSave} — the null radius keeps the column NULL, as {@code UserSettingsModal} does — and then tells the
- * consumer through {@code onSaved(response)}, a notification. The response is the server's settings
+ * {@code useCaptureSave} (the null radius keeps the column NULL, as {@code UserSettingsModal} does) and then
+ * tells the consumer through {@code onSaved(response)}, a notification. The response is the server's settings
  * answer with the looked-up place name put back on it ({@code PUT /home} does not geocode, so its
  * own {@code homePlaceName} is null), which is what lets the masthead name the place at once. A
  * failed save keeps the confirmation row and says so.
  *
  * <p>{@code onSkip} is the secondary button ("Skip for now" / "Not now"); it may return a promise,
- * and both buttons are held while it runs so a second press cannot send a second dismissal.
+ * and the actions and Change are held while it runs so a second press cannot send a second dismissal.
  *
  * <p>Autofocus is on the postcode field only when {@code autoFocus} is set AND the primary pointer
  * is fine: on a phone it would pop the keyboard up over the card before the reader has read it.
@@ -220,11 +227,22 @@ export default function PostcodeCapture({
   const writes = useCaptureSave({ result, onSaved, onSkip });
   const { writing, saveError, clearSaveError } = writes;
   const { inputRef, primaryRef, refocusFieldRef } = useCaptureFocus({ autoFocus, result, saveError });
-  const lookup = usePostcodeLookup({ setResult, inputRef, writing, clearSaveError });
+  const lookup = usePostcodeLookup({ setResult, inputRef, writing });
 
   const tid = (name) => `${testIdPrefix}-${name}`;
 
+  // Skipping leaves the form, though it stays drawn until the skip settles: the location request ends now.
+  const actions = {
+    ...writes,
+    skip: () => {
+      lookup.dropLocation();
+      return writes.skip();
+    },
+  };
+
+  // Held, not `disabled`, while a write is out: the reader keeps focus on it.
   function handleChange() {
+    if (writing) return;
     refocusFieldRef.current = true;
     setResult(null);
     clearSaveError();
@@ -270,7 +288,7 @@ export default function PostcodeCapture({
         primaryRef={primaryRef}
         primaryLabel={primaryLabel}
         secondaryLabel={secondaryLabel}
-        writes={writes}
+        writes={actions}
       />
     </div>
   );
