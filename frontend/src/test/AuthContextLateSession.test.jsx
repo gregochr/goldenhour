@@ -66,7 +66,7 @@ describe('an answer that arrives after its session ended', () => {
 
       expect(state()).toBe('null|null|null|false');
       expect(stored()).toEqual([null, null, null, null]);
-      expect(AuthApi.logout.mock.calls).toEqual([['refresh-1'], ['refresh-2']]);
+      expect(AuthApi.logout.mock.calls).toEqual([['refresh-1'], ['refresh-2', 'access-2']]);
     });
 
     it('stores nothing after the session expires', async () => {
@@ -78,7 +78,7 @@ describe('an answer that arrives after its session ended', () => {
       expect(state()).toBe('null|null|null|false');
       expect(localStorage.getItem('goldenhour_token')).not.toBe('access-2');
       expect(localStorage.getItem('goldenhour_refresh')).not.toBe('refresh-2');
-      expect(AuthApi.logout.mock.calls).toEqual([['refresh-2']]);
+      expect(AuthApi.logout.mock.calls).toEqual([['refresh-2', 'access-2']]);
     });
 
     it('leaves a later sign-in by another account alone', async () => {
@@ -91,7 +91,7 @@ describe('an answer that arrives after its session ended', () => {
 
       expect(state()).toBe('access-3|refresh-3|reader-3|true');
       expect(stored()).toEqual(['access-3', 'refresh-3', 'reader-3', 'true']);
-      expect(AuthApi.logout.mock.calls).toEqual([['refresh-1'], ['refresh-2']]);
+      expect(AuthApi.logout.mock.calls).toEqual([['refresh-1'], ['refresh-2', 'access-2']]);
     });
 
     it('signs in on the new tokens when nobody signed out', async () => {
@@ -139,6 +139,6 @@ describe('an answer that arrives after its session ended', () => {
     await answer(session(2));
 
     expect(state()).toBe('null|null|null|false');
-    expect(AuthApi.logout).toHaveBeenLastCalledWith('refresh-2');
+    expect(AuthApi.logout).toHaveBeenLastCalledWith('refresh-2', 'access-2');
   });
 });
