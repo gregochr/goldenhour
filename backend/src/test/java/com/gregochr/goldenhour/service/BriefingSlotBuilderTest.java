@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import static org.mockito.Mockito.mock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -77,7 +78,7 @@ class BriefingSlotBuilderTest {
     @BeforeEach
     void setUp() {
         slotBuilder = new BriefingSlotBuilder(solarService, locationService,
-                new TideFactDeriver(tideService, lunarPhaseService, solarService),
+                new TideFactDeriver(tideService, lunarPhaseService, solarService, mock(TideLevelIndex.class)),
                 new BriefingVerdictEvaluator(),
                 new WoodlandVerdictEvaluator(), tideExtremeRepository, eclipseSightAssembler);
     }
