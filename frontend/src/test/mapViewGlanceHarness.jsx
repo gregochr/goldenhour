@@ -23,8 +23,9 @@ import {
 // whole module graph, as `mapViewMocks.jsx` relies on): the warnings feed, and a callout that only names its place.
 vi.mock('../api/warningsApi.js', () => ({ getWarnings: vi.fn() }));
 vi.mock('../components/map/MapCallout.jsx', () => ({
-  default: ({ location, viewTakenRef }) => {
+  default: ({ location, viewTakenRef, onSheetHeight }) => {
     mapViewState.viewTakenRef = viewTakenRef;
+    mapViewState.onSheetHeight = onSheetHeight;
     return <b data-testid="probe-callout-name">{location?.name}</b>;
   },
 }));

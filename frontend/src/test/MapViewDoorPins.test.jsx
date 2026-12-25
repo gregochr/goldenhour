@@ -3,6 +3,7 @@
  * own filters, what the door's note goes on saying, and the window a place door with none of its own leaves the map on.
  */
 import { describe, it, expect, vi } from 'vitest';
+import { peekRestingHeight } from '../utils/askPeek.js';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { mapViewState } from './mapViewMocks.jsx';
 import { installGlanceHooks } from './mapViewGlanceHarness.jsx';
@@ -194,6 +195,24 @@ describe('a window door on the phone', () => {
 
     // More than the 150 px floor: the sheet standing over the frame is counted.
     expect(mapViewState.fits.at(-1).options.paddingBottomRight[1]).toBeGreaterThan(150);
+    height.mockRestore();
+  });
+
+  it('keeps it clear of the sheet already up, at the height that sheet measured', async () => {
+    mapViewState.isMobile = true;
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(700);
+    const homeCoords = { lat: 55, lon: -1.6 };
+    const view = await renderMap({ homeCoords, planHandoff: door({ locationName: 'Kelso' }) });
+    await act(async () => { mapViewState.onSheetHeight(100); });
+    mapViewState.fits.length = 0;
+
+    await view.again({
+      homeCoords,
+      planHandoff: door({ nonce: 2, locationName: 'Kelso', frame: 'home-and-place' }),
+    });
+
+    // The peek bar, the sheet's own 100 px and the 24 px margin: not the 385 px cap an unmeasured sheet is given.
+    expect(mapViewState.fits.at(-1).options.paddingBottomRight[1]).toBe(peekRestingHeight() + 100 + 24);
     height.mockRestore();
   });
 });
