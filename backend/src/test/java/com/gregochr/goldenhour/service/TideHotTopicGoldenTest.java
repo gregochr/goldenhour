@@ -267,6 +267,18 @@ class TideHotTopicGoldenTest {
                 .containsExactly("Unregioned");
     }
 
+    @Test
+    @DisplayName("an aligned event that is not the sunrise is timed against the sunset")
+    void unknownAlignedEventIsTimedAsSunset() {
+        TideRunDay odd = row("dawn", 1, 1);
+
+        assertThat(KingTideHotTopicStrategy.alignmentInfo(odd, Set.of(TargetType.SUNRISE), "no", "passed", 2))
+                .isEqualTo(new KingTideHotTopicStrategy.Alignment("passed", false));
+        assertThat(KingTideHotTopicStrategy.alignmentInfo(odd, Set.of(TargetType.SUNSET), "no", "passed", 2))
+                .isEqualTo(new KingTideHotTopicStrategy.Alignment(
+                        "tide aligned with dawn at 1 of 2 coastal locations", true));
+    }
+
     // ── Rosters ──────────────────────────────────────────────────────────────
 
     @Test
@@ -276,16 +288,16 @@ class TideHotTopicGoldenTest {
         cached(day);
         perigean(true, D0);
         coastal(List.of());
-        TideRunDay sunset = row("sunset", 0, 5);
-        built(true, List.of(D0), List.of(), Map.of(D0, sunset));
+        TideRunDay sunrise = row("sunrise", 3, 5);
+        built(true, List.of(D0), List.of(), Map.of(D0, sunrise));
         when(runExtent.extentOf(List.of(D0), true, D0, D0, List.of())).thenReturn(null);
         noScience(true, List.of(), day);
 
         assertThat(king.detect(D0, D0)).containsExactly(new HotTopic("KING_TIDE", "King tide",
-                "tide aligned with sunset \u00b7 0 coastal locations", D0, 1, null, List.of(),
+                "tide aligned with sunrise \u00b7 0 coastal locations", D0, 1, null, List.of(),
                 KING_DESCRIPTION, new ExpandedHotTopicDetail(List.of(), null,
-                        new TideMetrics("King tide", "New Moon", 0, 5)))
-                .withLiteDetail("0 coastal locations").withTideRun(sunset));
+                        new TideMetrics("King tide", "New Moon", 3, 5)))
+                .withLiteDetail("0 coastal locations").withTideRun(sunrise));
         verifyNoInteractions(freshness);
     }
 
@@ -304,8 +316,11 @@ class TideHotTopicGoldenTest {
         when(freshness.isAhead(disabled, D0, TargetType.SUNSET)).thenReturn(true);
         noScience(false, List.of(disabled), day);
 
-        assertThat(spring.detect(D0, D0)).extracting(HotTopic::detail)
-                .containsExactly("1 coastal location");
+        List<HotTopic> topics = spring.detect(D0, D0);
+
+        assertThat(topics).extracting(HotTopic::detail).containsExactly("1 coastal location");
+        assertThat(topics.get(0).expandedDetail().regionGroups()).containsExactly(
+                new RegionGroup("Yorkshire", null, null, null, List.of(entry("Alnmouth", null))));
     }
 
     @Test
