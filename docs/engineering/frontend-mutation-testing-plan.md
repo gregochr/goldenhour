@@ -184,6 +184,13 @@ rule are in `reference/dev-and-testing.md` ("Frontend mutation testing").
 (run 51299425094). Every first letter now has a shard, a test runs the workflow's check on every PR, and
 `disableTypeChecks` is off. See `reference/dev-and-testing.md` ("Frontend mutation testing").
 
+Estimates from local runs on the affected files (not whole shards): shard 2 about 95.4 (floor 95), shard 6
+about 96.4 (96), shard 9 about 96.5 (96), shard 8 about 96.8 (97). Shard 8 is about six mutants short. Its
+survivors behave the same as the code they replace: fallbacks to an empty list, optional chaining on values
+that exist, and guards that cannot fire, chiefly the second null guards in `validityShort` and
+`validityCompact` (`warnings.js`; the instants were already checked, so the formatters cannot return null).
+Removing those two guards is the likely way back over 97; the floor stays as it is meanwhile.
+
 ## Not in scope
 - Mutating components or hooks. That is a later widening, once `utils` is stable and its run time is known.
 - Making mutation testing a PR gate.
