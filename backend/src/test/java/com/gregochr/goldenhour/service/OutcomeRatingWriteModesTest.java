@@ -28,13 +28,16 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.lang.reflect.AnnotatedElement;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -321,6 +324,37 @@ class OutcomeRatingWriteModesTest {
                 RUN_AT, 99L, 2, BUILD, NOW)).thenReturn(1);
 
         assertThat(rate(4, null)).isEqualTo(storedDto(4, null));
+    }
+
+    @Test
+    @DisplayName("an earlier forecast with no pipeline run (a first rating made after a restart) is kept, "
+            + "not resolved again")
+    void provenanceWithoutAPipelineRunIsKept() {
+        sunrise();
+        found(OutcomeRatingEntity.builder().userId(USER_ID).locationId(LOCATION_ID).eventDate(DAY)
+                .eventType(TargetType.SUNRISE).rating(3).eventTime(SUNRISE_INSTANT).forecastRunAt(STORED_RUN_AT)
+                .forecastEvaluationId(88L).forecastRating(1).createdAt(NOW).updatedAt(NOW).build(), row(4, null));
+        rowExists(true);
+        when(repository.updateRating(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, 4, true, SUNRISE_INSTANT, null,
+                STORED_RUN_AT, 88L, 1, BUILD, NOW)).thenReturn(1);
+
+        assertThat(rate(4, null)).isEqualTo(storedDto(4, null));
+        verifyNoInteractions(resolver);
+    }
+
+    // ── no surrounding transaction ──────────────────────────────────────────────
+
+    @Test
+    @DisplayName("neither the service nor the store is transactional: the store's INSERT must be its own "
+            + "transaction for a lost race to be caught")
+    void noTransactionAroundAWrite() {
+        for (Class<?> type : List.of(OutcomeRatingService.class, OutcomeRatingStore.class)) {
+            Stream.concat(Stream.of((AnnotatedElement) type), Stream.of(type.getDeclaredMethods()))
+                    .forEach(element -> assertThat(element.getAnnotations())
+                            .extracting(a -> a.annotationType().getSimpleName())
+                            .as("annotations on %s", element)
+                            .doesNotContain("Transactional"));
+        }
     }
 
     // ── two writes for one key ──────────────────────────────────────────────────

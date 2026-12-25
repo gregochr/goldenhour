@@ -590,7 +590,8 @@ class OutcomeRatingServiceTest {
         worldWithEarlier(stored(5, null), stored(5, null));
         org.mockito.Mockito.doThrow(new org.springframework.web.server.ResponseStatusException(
                 org.springframework.http.HttpStatus.CONFLICT, OutcomeRatingStore.STALE_RATING_MESSAGE))
-                .when(store).upsert(any(RatingWrite.class));
+                .when(store).upsert(new RatingWrite(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, 3, SeenTag.MIST,
+                        Write.TAG, SUNRISE_INSTANT, KEPT_RUN, NOW));
 
         assertThatThrownBy(() -> service.rate("pro", LOCATION_ID, DAY, TargetType.SUNRISE, 3,
                 new SeenChoice(SeenTag.MIST)))
