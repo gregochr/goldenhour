@@ -375,11 +375,6 @@
       432
     ]
   },
-  "com/gregochr/goldenhour/service/comingup/ComingUpAssembler.java": {
-    "FileLength": [
-      708
-    ]
-  },
   "com/gregochr/goldenhour/service/comingup/ComingUpWarningMerger.java": {
     "NPathComplexity": [
       216
