@@ -82,7 +82,10 @@ public class OutcomeRatingStore {
         RATING,
         /** A tag with a star: the tag alone, never the star. */
         TAG,
-        /** "Didn't see it" that names its tag: rating and tag in one statement. */
+        /**
+         * Rating and tag in one statement: "didn't see it" with its tag, or a first rating naming a tag
+         * that found another first rating's row already there.
+         */
         BOTH
     }
 
@@ -113,13 +116,15 @@ public class OutcomeRatingStore {
      * contradicted one itself); in {@link Write#TAG} {@code rating} and {@code run} are ignored.
      *
      * @param write the rating to store
+     * @return false when this call inserted the row (it holds exactly what was given); true when it
+     *         updated an existing one, which holds only what the mode wrote over what was there
      * @throws DataIntegrityViolationException when an insert fails and the row still does not exist
      *         (the user or location is gone: a foreign-key violation, not a lost race)
      * @throws ResponseStatusException 409 when a tag-only update violates the pairing CHECK because the
      *         star changed underneath the request
      * @throws IllegalStateException when the row vanished between the check and the update
      */
-    public void upsert(RatingWrite write) {
+    public boolean upsert(RatingWrite write) {
         long userId = write.userId();
         long locationId = write.locationId();
         LocalDate date = write.date();
@@ -135,7 +140,7 @@ public class OutcomeRatingStore {
                         run.pipelineRunId(), run.forecastRunAt(), run.forecastEvaluationId(),
                         run.forecastRating(), appBuild.value(), now,
                         seen == null ? null : seen.name());
-                return;
+                return false;
             } catch (DataIntegrityViolationException e) {
                 if (!repository.existsByUserIdAndLocationIdAndEventDateAndEventType(
                         userId, locationId, date, type)) {
@@ -158,6 +163,7 @@ public class OutcomeRatingStore {
             throw new IllegalStateException("Could not store user " + userId + "'s rating of location "
                     + locationId + " " + date + " " + type);
         }
+        return true;
     }
 
     /**

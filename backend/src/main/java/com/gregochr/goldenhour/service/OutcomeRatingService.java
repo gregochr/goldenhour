@@ -170,20 +170,24 @@ public class OutcomeRatingService {
         //   no seen sent            -> RATING: the star; a compatible tag stays, a contradicted one goes (in SQL)
         //   seen sent, with a star  -> TAG: the tag alone, so a tag tap never carries a stale star back
         //   seen sent, no star      -> BOTH: "didn't see it" and its tag are one answer, one statement
+        // One exception to "request alone": with NO earlier row, a row the store then finds is another first
+        // rating that arrived alongside this one, so this star is not a stale echo -> BOTH.
         OutcomeRatingStore.Write mode = seen == null ? OutcomeRatingStore.Write.RATING
-                : rating != null ? OutcomeRatingStore.Write.TAG : OutcomeRatingStore.Write.BOTH;
+                : rating != null && earlier.isPresent() ? OutcomeRatingStore.Write.TAG
+                : OutcomeRatingStore.Write.BOTH;
         RatingWrite write = new RatingWrite(user.getId(), locationId, date, type, rating, requested, mode,
                 eventTime, run, now);
-        store.upsert(write);
-        return reply(write, location, earlier.isEmpty());
+        boolean updated = store.upsert(write);
+        return reply(write, location, earlier.isEmpty() && !updated);
     }
 
     /**
-     * The answer to a write. A first rating is answered from what was written; an update wrote only
-     * some columns, so its answer is the row as stored, not the request.
+     * The answer to a write. An insert is answered from what was written; an update wrote only
+     * some columns, so its answer is the row as stored, not the request - including a first rating
+     * that lost the race to another and updated its row.
      */
-    private OutcomeRatingDto reply(RatingWrite write, LocationEntity location, boolean first) {
-        if (first) {
+    private OutcomeRatingDto reply(RatingWrite write, LocationEntity location, boolean inserted) {
+        if (inserted) {
             RatedRun run = write.run();
             return new OutcomeRatingDto(write.locationId(), location.getName(), write.date(), write.type(),
                     write.rating(), write.now(), run.forecastRunAt(), run.pipelineRunId(), run.forecastRating(),

@@ -359,16 +359,21 @@ class OutcomeRatingWriteModesTest {
 
     // ── two writes for one key ──────────────────────────────────────────────────
 
+    /** The insert is refused as the slot's unique key would refuse it: the other first rating won. */
+    private void insertLoses(Integer rating, String tag) {
+        when(repository.insertRow(USER_ID, LOCATION_ID, DAY, "SUNRISE", rating, SUNRISE_INSTANT, 7L, RUN_AT, 99L, 2,
+                BUILD, NOW, tag)).thenThrow(new DataIntegrityViolationException("uq_outcome_rating_slot"));
+    }
+
     @Test
     @DisplayName("lost insert race: the same request updates the winner's row, logs one DEBUG line, and "
-            + "answers from the request because it saw no earlier row")
+            + "answers from the row, so the winner's tag it kept is in the answer")
     void lostRace() {
         sunrise();
         resolves();
-        found(null, null);
+        found(null, row(4, SeenTag.MIST));
         rowExists(false, true);
-        when(repository.insertRow(USER_ID, LOCATION_ID, DAY, "SUNRISE", 4, SUNRISE_INSTANT, 7L, RUN_AT, 99L, 2,
-                BUILD, NOW, null)).thenThrow(new DataIntegrityViolationException("uq_outcome_rating_slot"));
+        insertLoses(4, null);
         when(repository.updateRating(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, 4, true, SUNRISE_INSTANT, 7L,
                 RUN_AT, 99L, 2, BUILD, NOW)).thenReturn(1);
 
@@ -382,13 +387,51 @@ class OutcomeRatingWriteModesTest {
         verifyExists(order);
         order.verify(repository).updateRating(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, 4, true,
                 SUNRISE_INSTANT, 7L, RUN_AT, 99L, 2, BUILD, NOW);
+        verifyFind(order);
         nothingElse();
-        assertThat(dto).isEqualTo(new OutcomeRatingDto(LOCATION_ID, "Hartside", DAY, TargetType.SUNRISE, 4, NOW,
-                RUN_AT, 7L, 2, null));
+        assertThat(dto).isEqualTo(storedDto(4, SeenTag.MIST));
         assertThat(appender.list).extracting(ILoggingEvent::getLevel, ILoggingEvent::getFormattedMessage)
                 .containsExactly(org.assertj.core.api.Assertions.tuple(Level.DEBUG,
                         "Lost the race to create user 5's rating of location 10 2026-10-15 SUNRISE; "
                                 + "updating theirs"));
+    }
+
+    private void lostRaceWritesStarAndTag(SeenChoice seen, SeenTag tag, String insertedTag) {
+        sunrise();
+        resolves();
+        found(null, row(3, tag));
+        rowExists(false, true);
+        insertLoses(3, insertedTag);
+        when(repository.updateRow(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, 3, SUNRISE_INSTANT, 7L, RUN_AT,
+                99L, 2, BUILD, NOW, tag)).thenReturn(1);
+
+        assertThat(rate(3, seen)).isEqualTo(storedDto(3, tag));
+    }
+
+    @Test
+    @DisplayName("lost insert race with a star and a tag: both are written, as the reader sent them")
+    void lostRaceStarAndTag() {
+        lostRaceWritesStarAndTag(new SeenChoice(SeenTag.MIST), SeenTag.MIST, "MIST");
+    }
+
+    @Test
+    @DisplayName("lost insert race with a star and a cleared tag: the star is written and the tag cleared")
+    void lostRaceStarAndClear() {
+        lostRaceWritesStarAndTag(SeenChoice.CLEAR, null, null);
+    }
+
+    @Test
+    @DisplayName("the other first rating lands between this one's read and the store's check: the star and "
+            + "the tag are both written and the answer is the row")
+    void rowAppearedBeforeTheInsert() {
+        sunrise();
+        resolves();
+        found(null, row(3, SeenTag.MIST));
+        rowExists(true);
+        when(repository.updateRow(USER_ID, LOCATION_ID, DAY, TargetType.SUNRISE, 3, SUNRISE_INSTANT, 7L, RUN_AT,
+                99L, 2, BUILD, NOW, SeenTag.MIST)).thenReturn(1);
+
+        assertThat(rate(3, new SeenChoice(SeenTag.MIST))).isEqualTo(storedDto(3, SeenTag.MIST));
     }
 
     @Test

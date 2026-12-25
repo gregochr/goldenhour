@@ -3,6 +3,7 @@ package com.gregochr.goldenhour.service;
 import com.gregochr.goldenhour.config.AppBuild;
 import com.gregochr.goldenhour.entity.AppUserEntity;
 import com.gregochr.goldenhour.entity.LocationEntity;
+import com.gregochr.goldenhour.entity.OutcomeRatingEntity;
 import com.gregochr.goldenhour.entity.SeenTag;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.entity.UserRole;
@@ -54,19 +55,21 @@ class OutcomeRatingServiceReRateTest {
     private TestEntityManager entityManager;
 
     private OutcomeRatingService service;
+    private LocationEntity location;
+    private AsOfEventResolver resolver;
 
     @BeforeEach
     void setUp() {
         users.save(AppUserEntity.builder().username("pro").email("pro@example.com")
                 .password("{bcrypt}hash").role(UserRole.PRO_USER).enabled(true)
                 .createdAt(LocalDateTime.of(2026, 1, 1, 12, 0)).build());
-        LocationEntity location = LocationEntity.builder().id(LOCATION_ID).name("Hartside")
+        location = LocationEntity.builder().id(LOCATION_ID).name("Hartside")
                 .lat(54.7).lon(-2.2).build();
         LocationRepository locations = mock(LocationRepository.class);
         when(locations.findById(LOCATION_ID)).thenReturn(Optional.of(location));
         SolarEventFreshness solar = mock(SolarEventFreshness.class);
         when(solar.eventTime(location, DAY, TargetType.SUNRISE)).thenReturn(SUNRISE);
-        AsOfEventResolver resolver = mock(AsOfEventResolver.class);
+        resolver = mock(AsOfEventResolver.class);
         when(resolver.resolve(location, DAY, TargetType.SUNRISE, SUNRISE.toInstant(ZoneOffset.UTC)))
                 .thenReturn(AsOfEvent.NONE);
         service = new OutcomeRatingService(new OutcomeRatingStore(repository, new AppBuild("v2.29.0")),
@@ -101,5 +104,26 @@ class OutcomeRatingServiceReRateTest {
         assertThat(retagged.rating()).isEqualTo(3);
         assertThat(notSeen.rating()).isNull();
         assertThat(notSeen.seen()).isEqualTo(SeenTag.NOT_SEEN);
+    }
+
+    @Test
+    @DisplayName("another first rating committed while this one was in flight: the row and the answer both "
+            + "hold this later request's star and tag")
+    void concurrentFirstRating_storesAndAnswersTheLaterValues() {
+        Long userId = users.findByUsername("pro").orElseThrow().getId();
+        Instant eventTime = SUNRISE.toInstant(ZoneOffset.UTC);
+        when(resolver.resolve(location, DAY, TargetType.SUNRISE, eventTime)).thenAnswer(call -> {
+            repository.insertRow(userId, LOCATION_ID, DAY, "SUNRISE", 5, eventTime, null, null, null, null, null,
+                    NOW, null);
+            return AsOfEvent.NONE;
+        });
+
+        OutcomeRatingDto answer = service.rate("pro", LOCATION_ID, DAY, TargetType.SUNRISE, 3,
+                new SeenChoice(SeenTag.MIST));
+
+        assertThat(repository.findAll()).extracting(OutcomeRatingEntity::getRating, OutcomeRatingEntity::getSeen)
+                .containsExactly(org.assertj.core.api.Assertions.tuple(3, SeenTag.MIST));
+        assertThat(answer.rating()).isEqualTo(3);
+        assertThat(answer.seen()).isEqualTo(SeenTag.MIST);
     }
 }
