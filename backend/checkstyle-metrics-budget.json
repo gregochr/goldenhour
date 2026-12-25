@@ -102,10 +102,6 @@
     "CyclomaticComplexity": 1,
     "NPathComplexity": 1
   },
-  "com/gregochr/goldenhour/service/RunCostProfileService.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/service/SkyRatingEvalBatchService.java": {
     "CyclomaticComplexity": 1,
     "NPathComplexity": 1
@@ -188,19 +184,6 @@
   },
   "com/gregochr/goldenhour/service/pipeline/PipelineOrchestrator.java": {
     "FileLength": 1
-  },
-  "com/gregochr/goldenhour/service/runs/AdminRunsService.java": {
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/runs/CycleFactsLoader.java": {
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/runs/RunsLoader.java": {
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/runs/ScheduledFiresLister.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
   },
   "com/gregochr/goldenhour/service/warnings/WarningFeedParser.java": {
     "NPathComplexity": 1

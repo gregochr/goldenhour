@@ -521,6 +521,66 @@ class RunCostProfileServiceTest {
         assertThat(rates.get("OPUS").outputUsdPerMtok()).isEqualTo(costProperties.getOpusOutputUsdPerMtok());
     }
 
+    @Test
+    @DisplayName("one row by each route lands on its own tab and nowhere else")
+    void oneRowPerTab() {
+        LocalDateTime started = LocalDateTime.of(2026, 10, 30, 2, 0);
+        LocalDate near = LocalDate.of(2026, 10, 30);
+        LocalDate far = LocalDate.of(2026, 11, 1);
+        rows(syncCall(1, true, 1_000),
+                new ApiCallCostRow(RunType.ASK, started, null, false, true, EvaluationModel.HAIKU, null, 1L, 1L,
+                        0L, 0L, 1_000L, 2L, null),
+                new ApiCallCostRow(RunType.ASK_READY, started, null, false, true, EvaluationModel.HAIKU_55, null,
+                        1L, 1L, 0L, 0L, 1_000L, 3L, null),
+                batch("fc-1-x", started, near, EvaluationModel.OPUS, 10L, true, 1_000),
+                batch("fc-2-x", started, far, EvaluationModel.SONNET_55, 10L, true, 1_000));
+
+        Map<String, RunCostProfile> profiles = service.costProfiles();
+
+        assertThat(profiles.get("AURORA_EVALUATION").measured()).containsOnlyKeys("SONNET");
+        assertThat(profiles.get("ASK").measured()).containsOnlyKeys("HAIKU");
+        assertThat(profiles.get("ASK_READY").measured()).containsOnlyKeys("HAIKU_55");
+        assertThat(profiles.get("BATCH_NEAR_TERM").measured()).containsOnlyKeys("OPUS");
+        assertThat(profiles.get("BATCH_FAR_TERM").measured()).containsOnlyKeys("SONNET_55");
+    }
+
+    @Test
+    @DisplayName("rows that are not a batch call, or lack a cycle, a date or a start, belong to no tab")
+    void rowsThatBelongNowhere() {
+        LocalDateTime started = LocalDateTime.of(2026, 10, 30, 2, 0);
+        LocalDate target = LocalDate.of(2026, 10, 30);
+        rows(
+                // an aurora-prefixed custom id that did not go through the Batch API
+                new ApiCallCostRow(RunType.SCHEDULED_BATCH, started, "au-1", false, true, EvaluationModel.SONNET,
+                        target, 1L, 1L, 0L, 0L, 1_000L, 1L, 10L),
+                new ApiCallCostRow(RunType.SCHEDULED_BATCH, started, "fc-1-x", null, true, EvaluationModel.SONNET,
+                        target, 1L, 1L, 0L, 0L, 1_000L, 2L, 10L),
+                new ApiCallCostRow(RunType.SCHEDULED_BATCH, started, null, true, true, EvaluationModel.SONNET,
+                        target, 1L, 1L, 0L, 0L, 1_000L, 3L, 10L),
+                // neither a cycle trigger time nor a job start to date it from
+                new ApiCallCostRow(RunType.SCHEDULED_BATCH, null, "fc-2-x", true, true, EvaluationModel.SONNET,
+                        target, 1L, 1L, 0L, 0L, 1_000L, 4L, 10L),
+                batch("fc-3-x", started, null, EvaluationModel.SONNET, 10L, true, 1_000),
+                batch("fc-4-x", started, target, EvaluationModel.SONNET, null, true, 1_000));
+
+        service.costProfiles().values().forEach(p -> assertThat(p.measured()).isEmpty());
+    }
+
+    @Test
+    @DisplayName("an au- batch row is aurora whatever its cycle, date and start; only SCHEDULED_BATCH rows are")
+    void auroraPrefixComesBeforeTheForecastTests() {
+        LocalDate target = LocalDate.of(2026, 10, 30);
+        rows(new ApiCallCostRow(RunType.SCHEDULED_BATCH, null, "au-1", true, true, EvaluationModel.SONNET, null,
+                        1L, 1L, 0L, 0L, 1_000L, 1L, null),
+                new ApiCallCostRow(RunType.WEATHER, LocalDateTime.of(2026, 10, 30, 2, 0), "au-2", true, true,
+                        EvaluationModel.OPUS, target, 1L, 1L, 0L, 0L, 1_000L, 2L, 10L));
+
+        Map<String, RunCostProfile> profiles = service.costProfiles();
+
+        assertThat(profiles.get("AURORA_EVALUATION").measured()).containsOnlyKeys("SONNET");
+        assertThat(profiles.get("BATCH_NEAR_TERM").measured()).isEmpty();
+    }
+
     // ---- the lane basis and the monthly projection -------------------------------------------------------
 
     private static ApiCallCostRow skyCall(String customId, EvaluationModel model, boolean ok, long input,

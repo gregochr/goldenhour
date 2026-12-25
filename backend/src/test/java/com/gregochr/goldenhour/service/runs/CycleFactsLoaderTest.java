@@ -10,6 +10,7 @@ import com.gregochr.goldenhour.repository.JobRunRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -20,9 +21,11 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -132,5 +135,35 @@ class CycleFactsLoaderTest {
 
         assertThat(facts.batches(5)).isEmpty();
         assertThat(facts.membersByCycle()).isEqualTo(Map.of(5L, List.of()));
+    }
+
+    @Test
+    @DisplayName("several cycles keep their own members in batch order with the disposition run last, by three queries")
+    void severalCyclesInOrder() {
+        PipelineRunEntity first = cycle(1, 30L);
+        PipelineRunEntity second = cycle(2, 20L);
+        ForecastBatchEntity unlinked = batch("msgbatch_u", 1, null);
+        ForecastBatchEntity linked = batch("msgbatch_l", 1, 20L);
+        ForecastBatchEntity noNote = batch("msgbatch_n", 2, null);
+        when(batches.findByPipelineRunIdIn(List.of(1L, 2L))).thenReturn(List.of(unlinked, linked, noNote));
+        JobRunEntity byNote = run(50);
+        byNote.setNotes("Anthropic batch: msgbatch_u");
+        List<String> notes = List.of("Anthropic batch: msgbatch_u", "Anthropic batch: msgbatch_n");
+        when(jobRuns.findByRunTypeAndNotesIn(RunType.SCHEDULED_BATCH, notes)).thenReturn(List.of(byNote));
+        JobRunEntity batchRun = run(20);
+        JobRunEntity dispositionRun = run(30);
+        when(jobRuns.findAllById(Set.of(20L, 30L))).thenReturn(List.of(dispositionRun, batchRun));
+
+        CycleFacts facts = loader().load(List.of(first, second));
+
+        assertThat(facts.members(1)).containsExactly(byNote, batchRun, dispositionRun);
+        assertThat(facts.members(2)).containsExactly(batchRun);
+        assertThat(facts.batches(1)).containsExactly(unlinked, linked);
+        assertThat(facts.membersByCycle().keySet()).containsExactly(1L, 2L);
+        InOrder order = inOrder(batches, jobRuns);
+        order.verify(batches).findByPipelineRunIdIn(List.of(1L, 2L));
+        order.verify(jobRuns).findByRunTypeAndNotesIn(RunType.SCHEDULED_BATCH, notes);
+        order.verify(jobRuns).findAllById(Set.of(20L, 30L));
+        verifyNoMoreInteractions(batches, jobRuns);
     }
 }
