@@ -145,7 +145,7 @@ function stars(rating) {
 function reachConflict({ list, scope, origin, tierId, limitMinutes, reachMeasured }) {
   // Reachable only while the tier has a threshold: under "Any" nothing is gated, so an empty pool
   // would mean an empty scope, which the caller has already returned on.
-  const tierLabel = (REACH_TIERS.find((tier) => tier.id === tierId)?.label ?? null);
+  const tierLabel = REACH_TIERS.find((tier) => tier.id === tierId)?.label ?? null;
   if (limitMinutes == null || !tierLabel) return null;
   const nearest = nearestSpot(scope);
   const wider = helpfulTier(list, tierId, reachMeasured);

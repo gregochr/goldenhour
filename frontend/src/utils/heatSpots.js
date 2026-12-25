@@ -154,7 +154,7 @@ function indexScoreRows(scoreRows, wanted) {
   for (const row of Array.isArray(scoreRows) ? scoreRows : []) {
     // A row with no date or event cannot name a window. Without this it would key on the string
     // "undefined:undefined" and collide with an equally malformed rendered event.
-    if (!row || !row.date || !row.targetType) continue;
+    if (!row?.date || !row.targetType) continue;
     const tail = windowKey(row.date, row.targetType);
     if (!wanted.has(tail)) continue;
     // The rating plus whether the row is a weather stand-down (a triage reason) — one entry, so
@@ -197,7 +197,7 @@ function windowFacts(location, skySubject, events, { byId, byName }, allowedIds)
   };
   // A non-sky place is looked up too, but only for its gated marker: its scores stay withheld.
   const rows = events.map(lookup);
-  const found = rows.map((entry) => (skySubject ? entry : (entry && entry.gated ? entry : null)));
+  const found = rows.map((entry) => (skySubject || entry?.gated ? entry : null));
   // On a SHAPED body the server's served `allowedLocationIds` decides who is outside the picks, not the
   // rows: the shaper marks only rows that exist, and a wood, a hide or a place with no row in this window
   // would otherwise read allowed. A selection by a list the server decided, never a client rule.
