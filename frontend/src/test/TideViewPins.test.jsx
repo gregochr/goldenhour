@@ -177,6 +177,14 @@ describe('the Tides view', () => {
     expect(screen.getByTestId('tide-panel-readings').className).toContain('text-caution');
   });
 
+  it('keeps the All count over every searched row while Thin is on, and marks the open row', async () => {
+    await renderLoaded();
+    await click('tides-chip-thin');
+    expect([chipText('tides-chip-all'), chipText('tides-chip-thin')]).toEqual(['All4', 'Thin data1']);
+    await click('tides-row-2');
+    expect(screen.getByTestId('tides-row-2')).toHaveAttribute('aria-current', 'true');
+  });
+
   it('keeps the same nodes through a filter that matches nothing, and Clear filters resets all three', async () => {
     await renderLoaded();
     const box = screen.getByTestId('tides').parentElement;
