@@ -26,6 +26,8 @@ new_case() {
 #!/bin/bash
 echo "docker $*" >> "$CALL_LOG"
 [[ "$1" != compose ]] || echo "$PWD" >> "$CALL_LOG.cwd"
+# The real client reads its input when it has one.
+[[ -z "${COMPOSE_READS:-}" ]] || [[ "$1" != compose ]] || timeout 5 cat >/dev/null || exit 1
 case "$*" in
     "exec -i goldenhour-db psql -U "*" -d goldenhour -v ON_ERROR_STOP=1")
         cat > "$RESTORED_SQL"
@@ -36,7 +38,9 @@ case "$*" in
             echo " goldenhour-restore-committed"
         fi
         exit "${RESTORE_RC:-0}" ;;
-    *State.StartedAt*) [[ -s "$STAMP_FILE" ]] || exit 1; cat "$STAMP_FILE" ;;
+    *State.StartedAt*)
+        [[ ! -e "$CALL_LOG.int" ]] || { trap '' INT; kill -INT 0; }
+        [[ -s "$STAMP_FILE" ]] || exit 1; cat "$STAMP_FILE" ;;
     *State.Running*goldenhour-frontend) echo "${FRONTEND_RUNNING-${RUNNING-true}}" ;;
     *State.Running*) echo "${RUNNING-true}" ;;
     *pg_dump*)
@@ -74,6 +78,10 @@ case "$*" in
         [[ "${STOP_RC:-0}" = 0 ]] || exit "$STOP_RC"
         echo stopped > "$APP_FILE" ;;
     *" up -d "*)
+        if [[ -n "${INT_IN_UP:-}" ]]; then
+            touch "$CALL_LOG.int"
+            kill -INT 0
+        fi
         [[ -z "${UP_RECREATES:-}" ]] || echo "id-new-$RANDOM$RANDOM 0001-01-01T00:00:00Z" > "$STAMP_FILE"
         [[ -z "${UP_STARTS:-}" ]] || echo "id-new-$RANDOM$RANDOM 2026-05-05T05:05:05Z" > "$STAMP_FILE"
         [[ "${UP_RC:-0}" = 0 ]] || exit "$UP_RC"
@@ -96,7 +104,7 @@ EOT
     export BACKUP_DIR="$CASE/backups" COMPOSE_DIR="$CASE/compose"
     unset DUMP_END
     export PG_DUMP_RC=0 RESTORE_RC=0 HEALTH_RC=0 SCHEMA_RC=0 STOP_RC=0 UP_RC=0 KILL_DURING_RESTORE="" LOSE_MARK="" ACCEPT_SCHEMA="" SCHEMA_ONCE=""
-    unset SCHEMA_AFTER RUNNING FRONTEND_RUNNING START_RC KILL_IN_DUMP DUMP_ERR INT_IN_DUMP INT_IN_HEALTH STOP_LATE UP_RECREATES UP_STARTS
+    unset SCHEMA_AFTER RUNNING FRONTEND_RUNNING START_RC KILL_IN_DUMP DUMP_ERR INT_IN_DUMP INT_IN_HEALTH STOP_LATE UP_RECREATES UP_STARTS COMPOSE_READS INT_IN_UP
     R="$BACKUP_DIR/pre-release"
     PIN="$COMPOSE_DIR/docker-compose.override.yml"
 }
@@ -414,7 +422,12 @@ for second in STOP_RC=1 RESTORE_RC=3; do
         assert_not_contains "$second, $trace: nothing started" "$(cat "$CALL_LOG")" "compose start"
         assert_eq "$second, $trace: exit 1" 1 "$RC"
         never_start_advice "$second, $trace"
-        assert_contains "$second, $trace: run again" "$OUT" "$SCRIPTS/rollback.sh v9"
+        # A pin and no unfinished run: a rollback completed, so 'up' starts the matching images.
+        if [[ "$second $trace" = "RESTORE_RC=3 pin" ]]; then
+            assert_contains "$second, $trace: up" "$OUT" "docker compose up -d --no-deps"
+        else
+            assert_contains "$second, $trace: run again" "$OUT" "$SCRIPTS/rollback.sh v9"
+        fi
     done
 done
 
@@ -1161,9 +1174,15 @@ assert_contains "not silent" "$OUT" "Database: RESTORED"
 assert_contains "site" "$OUT" "Site:     started"
 
 # A terminal does not end the input after the version is typed: nothing may read on from it.
+# open_stdin SCRIPT ARGS...: the version is typed and the input then stays open, as a terminal's does.
 open_stdin() {
-    OUT="$( { printf 'v9\n'; /bin/sleep 20; } | timeout 10 bash "$@" 2>&1 )"
+    rm -f "$CASE/tty"
+    mkfifo "$CASE/tty"
+    exec 7<>"$CASE/tty"
+    printf 'v9\n' >&7
+    OUT="$(timeout 10 bash "$@" 2>&1 <&7)"
     RC=$?
+    exec 7>&-
 }
 echo "-- the terminal stays open: neither the rollback nor the undo waits for more input"
 new_case
@@ -1270,5 +1289,101 @@ undo v9
 assert_eq "exit 0" 0 "$RC"
 assert_not_contains "not the old one" "$OUT" "replaced is saved in $old"
 assert_contains "this run's" "$OUT" "replaced is saved in $R/goldenhour_pre-rollback-v9-undo-"
+
+echo "-- 6: a client that reads its input gets none from the terminal"
+new_case
+seed_manifest
+export COMPOSE_READS=1
+open_stdin "$SCRIPTS/rollback.sh" v9
+assert_contains "rollback finishes" "$OUT" "ROLLBACK COMPLETE"
+open_stdin "$R/undo-rollback-v9.sh"
+assert_contains "undo finishes" "$OUT" "UNDO COMPLETE"
+
+# deploy_v10: a fix is deployed over the rollback of v9 and has its own point to roll back to.
+deploy_v10() {
+    rm "$PIN"
+    start_by_hand id-v10
+    cp "$R/v9.json" "$R/v10.json"
+}
+echo "-- 1: no 'up' is offered while any version has an unfinished run"
+rolled_back
+deploy_v10
+rm -f "$RESTORED_SQL"
+export SCHEMA_RC=2
+run_rollback v10 v10
+export SCHEMA_RC=0
+rm -f "$PIN"
+undo v9
+assert_contains "another version: refused" "$OUT" "UNDO REFUSED"
+assert_not_contains "another version: no up" "$OUT" "up -d"
+rolled_back
+deploy_v10
+export SCHEMA_RC=2
+rm -f "$RESTORED_SQL"
+run_rollback v9 v9
+export SCHEMA_RC=0
+rm -f "$PIN" "$STAMP_FILE"
+undo v9
+assert_contains "container removed: refused" "$OUT" "UNDO REFUSED"
+assert_not_contains "container removed: no up" "$OUT" "up -d"
+
+# printed PREFIX: the rest of the first output line that starts with PREFIX.
+printed() { sed -n "s|^$1||p" <<<"$OUT" | head -n 1; }
+# follow COMMAND: run a printed command as the reader would.
+follow() {
+    rm -f "$RESTORED_SQL"
+    : > "$CALL_LOG"
+    OUT="$(printf 'v9\n' | bash -c "$1" 2>&1)"
+    RC=$?
+}
+echo "-- 2: every later restore of the first state fails: the refusal gives the undo of the run that stopped"
+rolled_back
+cp "$R/undo-rollback-v9.sh" "$CASE/undo.first"
+export KILL_DURING_RESTORE=1
+rm -f "$RESTORED_SQL"
+run_rollback v9 v9
+export KILL_DURING_RESTORE=""
+second="$(sed -n 2p "$(marker)")"
+undo v9
+command="$(printed "To put back what that run saved: ")"
+assert_contains "names the state that run saved" "$command" "--undo v9 $second"
+export RESTORE_RC=3
+follow "$command"
+assert_eq "a failed restore: exit 1" 1 "$RC"
+again="$(printed "  Next:     ")"
+assert_eq "the re-run keeps the arguments" "$command" "$again"
+export RESTORE_RC=0
+follow "$again"
+assert_eq "exit 0" 0 "$RC"
+assert_contains "complete" "$OUT" "UNDO COMPLETE"
+assert_eq "the site is up" running "$(cat "$APP_FILE")"
+
+echo "-- 3: a completed rollback is running and a second restore is refused: 'up' is right"
+rolled_back
+export RESTORE_RC=3
+rm -f "$RESTORED_SQL"
+run_rollback v9 v9
+assert_contains "up" "$OUT" "Next:     cd $COMPOSE_DIR && docker compose up -d --no-deps"
+assert_not_contains "no warning" "$OUT" "Do not start"
+rolled_back
+export PG_DUMP_RC=1 RUNNING=false
+run_rollback v9 v9
+assert_contains "nothing was running, a pin: up" "$OUT" "To start it: cd $COMPOSE_DIR && docker compose up -d --no-deps"
+
+echo "-- 4: a quick second Ctrl-C during the last 'up' still ends with a report"
+new_case
+seed_manifest
+export INT_IN_UP=1
+OUT="$(printf 'v9\n' | setsid -w bash "$SCRIPTS/rollback.sh" v9 2>&1)"
+assert_contains "reported" "$OUT" "ROLLBACK OF v9 DID NOT FINISH."
+assert_contains "with the next command" "$(report_file)" "docker compose up -d"
+
+echo "-- 5: killed while the undo file is written: the earlier one is left whole"
+rolled_back
+cp "$R/undo-rollback-v9.sh" "$CASE/undo.first"
+sed '/echo .#!\/bin\/bash./a kill -KILL $$' "$SCRIPTS/rollback.sh" > "$CASE/cut.sh"
+rm -f "$RESTORED_SQL"
+printf 'v9\n' | bash "$CASE/cut.sh" v9 >/dev/null 2>&1
+assert_eq "unchanged" same "$(cmp -s "$CASE/undo.first" "$R/undo-rollback-v9.sh" && echo same || echo changed)"
 
 finish_tests

@@ -178,6 +178,9 @@ PIN_HEAD="# Written by scripts/rollback.sh (the MANUAL rollback, database restor
 if [[ "$MODE" = undo ]]; then
     WHAT="UNDO OF THE ROLLBACK OF ${VERSION}"
     RERUN="bash $(printf %q "$UNDO")"
+    # An undo started by hand from a refusal is re-run by hand: the undo file holds another dump.
+    grep -qF -- " $(printf %q "$DUMP_FILE") " "$UNDO" 2>/dev/null \
+        || RERUN="bash $(printf %q "$SELF") --undo ${VERSION} $(printf %q "$DUMP_FILE") $(printf %q "$SAVED_PIN")"
     # An undo is only good while its rollback is what production is running: after a newer release it would take
     # the database back past that release.
     # While a run is unfinished its record decides: it must be of the state this undo restores. Otherwise the pin does.
@@ -189,12 +192,13 @@ if [[ "$MODE" = undo ]]; then
         echo "throw away newer data." >&2
         if [[ -n "$unfinished" ]]; then
             echo "A later run of the rollback did not finish. The state it saved is in ${unfinished}" >&2
+            echo "To put back what that run saved: bash $(printf %q "$SELF") --undo ${VERSION} $(printf %q "$unfinished") $(printf %q "$(sed -n 3p "$MARKER")")" >&2
         elif [[ -f "$MARKER" ]]; then
             echo "A run did not finish, but the application has been started or replaced since." >&2
         fi
         echo "Nothing was stopped or changed. Nothing is deleted: the state it would have restored is in ${DUMP_FILE}" >&2
         echo "To go back to the older release: bash $(printf %q "$SELF") ${VERSION}" >&2
-        [[ -n "$unfinished" ]] \
+        compgen -G "${RELEASE_DIR}/.rollback-in-progress-*" >/dev/null \
             || echo "If the site is down: cd $(printf %q "$COMPOSE_DIR") && docker compose up -d --no-deps goldenhour-backend goldenhour-frontend" >&2
         exit 1
     fi
@@ -296,6 +300,7 @@ fi
 
 read -r -p "Type the version (${VERSION}) to proceed, anything else to abort: " CONFIRM
 [[ "$CONFIRM" = "$VERSION" ]] || { echo "Aborted. Nothing changed."; exit 0; }
+exec </dev/null # nothing below may wait on the terminal
 
 # --- One run at a time --------------------------------------------------------
 # A dropped session no longer stops a run, so someone reconnecting and finding the site down must not start a
@@ -370,7 +375,6 @@ restore_marker() {
 # Ending before the restore: nothing has been changed, so the containers that were running are started again.
 # shellcheck disable=SC2329  # called from the EXIT trap
 put_back() {
-    trap '' INT # a second Ctrl-C must not cut the restart, or its report, short
     local lines=("" "${WHAT} STOPPED: nothing was changed." "  Database: unchanged by this run.")
     rm -f "${SAFETY}.partial" 2>/dev/null
     [[ "$MARKER_WRITTEN" != true ]] || restore_marker 2>/dev/null
@@ -381,6 +385,7 @@ put_back() {
         if [[ "$PRIOR" = true ]] || [[ "$MODE" = undo ]]; then
             lines+=("$NOT_START")
         else
+            [[ ! -f "$OVERRIDE_FILE" ]] || START="$UP"
             lines+=("  To start it: ${START}")
         fi
     else
@@ -404,6 +409,7 @@ put_back() {
 }
 # shellcheck disable=SC2329  # called from the EXIT trap
 report_unfinished() {
+    trap '' INT # a second Ctrl-C must not cut a restart, or the report, short
     [[ -n "$STAGE" ]] || return 0
     set +e
     local lines=("" "${WHAT} DID NOT FINISH.") now
@@ -464,11 +470,9 @@ STAGE=preparing
 : > "$LOG"
 
 # --- What was here before -----------------------------------------------------
-# An unfinished run of any version, or a pin this script wrote, means the database may already be restored:
-# `docker compose start` would then start the BAD release's containers against it, so it is never advised. An
-# auto-rollback's pin changed no data.
+# An unfinished run of any version means the database may already be restored: `docker compose start` would then
+# start the BAD release's containers against it, so it is never advised. A pinned site is started with `up`.
 if compgen -G "${RELEASE_DIR}/.rollback-in-progress-*" >/dev/null; then PRIOR=true; fi
-if head -n 1 "$OVERRIDE_FILE" 2>/dev/null | grep -q 'scripts/rollback\.sh'; then PRIOR=true; fi
 MARKER_BEFORE="$(cat "$MARKER" 2>/dev/null || true)"
 for service in goldenhour-backend goldenhour-frontend; do
     [[ "$(docker inspect --format='{{.State.Running}}' "$service" 2>/dev/null || true)" != true ]] \
@@ -604,7 +608,8 @@ if [[ "$MODE" = rollback ]]; then
         printf 'export BACKUP_DIR=%q COMPOSE_DIR=%q PG_CONTAINER=%q PG_DB=%q PG_USER=%q DEPLOYED_IMAGES_LEDGER=%q\n' \
             "$BACKUP_DIR" "$COMPOSE_DIR" "$PG_CONTAINER" "$PG_DB" "$PG_USER" "$LEDGER"
         printf 'exec bash %q --undo %q %q %q\n' "$COPY" "$VERSION" "$ORIGINAL" "$ORIGINAL_PIN"
-    } > "$UNDO"
+    } > "${UNDO}.partial"
+    mv "${UNDO}.partial" "$UNDO"
     UNDO_WRITTEN=true
 fi
 
