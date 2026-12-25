@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import AuroraForecastModal from '../components/AuroraForecastModal.jsx';
@@ -136,6 +137,18 @@ describe('The forecast dialog', () => {
       .toBe('Failed to load aurora forecast preview. Please try again.');
     expect(screen.queryByText('Loading forecast preview…')).toBeNull();
     expect(screen.getByTestId('aurora-modal-run')).toBeDisabled();
+  });
+
+  it('drops the answer of a preview read that was cancelled and arrives late', async () => {
+    const stale = hanging();
+    getAuroraForecastPreview.mockReturnValueOnce(stale.promise).mockResolvedValue({ nights: [NIGHTS[0]] });
+    render(<StrictMode><AuroraForecastModal onClose={onClose} onComplete={onDone} /></StrictMode>);
+    await settle();
+
+    await act(async () => { stale.resolve({ nights: [NIGHTS[1]] }); });
+
+    expect(screen.getByTestId('night-checkbox-2026-03-22')).toBeChecked();
+    expect(screen.queryByTestId('night-row-2026-03-23')).toBeNull();
   });
 
   it('reads the preview once, even when its callbacks change', async () => {
