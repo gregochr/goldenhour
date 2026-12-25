@@ -51,6 +51,15 @@ describe('GuideProvider across renders', () => {
     expect(seen.current.lastClose).toEqual({ seq: 1, restoreFocus: false, doorInDock: false });
   });
 
+  it('a second open of a sheet takes its own note, or none', () => {
+    mount(390);
+    open('map', '', { note: 'first' });
+    open('planning', '', { note: 'second' });
+    expect(seen.current).toMatchObject({ page: 'planning', note: 'second', presentation: 'sheet' });
+    open('map');
+    expect(seen.current.note).toBeNull();
+  });
+
   it('a docked guide that follows the screen forgets the reported page and keeps focus key and note', () => {
     const view = mount();
     open('planning', '#tides', { note: 'n' });

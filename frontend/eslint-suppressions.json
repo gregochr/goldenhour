@@ -676,11 +676,6 @@
       "count": 1
     }
   },
-  "src/components/shared/FavouriteToggle.jsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/components/shared/ProUpsell.jsx": {
     "max-lines-per-function": {
       "count": 1
@@ -799,22 +794,6 @@
     }
   },
   "src/context/AuthContext.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/context/FavouritesContext.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
-  "src/context/GuideContext.jsx": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }

@@ -207,7 +207,9 @@ describe('favourites: quick presses and late answers', () => {
     const toggle = screen.getByTestId('favourite-toggle');
     toggle.focus();
     await press();
-    await act(async () => { fireEvent.click(screen.getByTestId('undo-toast-undo')); });
+    const undo = screen.getByTestId('undo-toast-undo');
+    undo.focus();
+    await act(async () => { fireEvent.click(undo); });
     const other = document.body.appendChild(document.createElement('button'));
     other.focus();
     await answer(back, served(1));
@@ -216,6 +218,29 @@ describe('favourites: quick presses and late answers', () => {
     await act(async () => { fireEvent.click(screen.getByTestId('undo-toast-dismiss')); });
     expect(toggle).toHaveFocus();
     other.remove();
+  });
+});
+
+describe('favourites: the directory retry', () => {
+  it('a retry waiting when the last area goes is dropped, so the next one starts from the shortest wait', async () => {
+    vi.useFakeTimers();
+    try {
+      const withArea = { places: [], areas: [{ areaId: 4 }], locationIds: [] };
+      fetchFavourites.mockResolvedValue(withArea);
+      fetchAreaDirectory.mockRejectedValue(new Error('down'));
+      setFavourite.mockResolvedValueOnce(served()).mockResolvedValueOnce(withArea);
+      render(reader());
+      const later = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+      await later(0);
+      await act(async () => { await spy.current.setStar('area', 4, 'Wall', false); });
+      await later(RETRY_MS + 10);
+      await act(async () => { await spy.current.setStar('area', 4, 'Wall', true); });
+      expect(fetchAreaDirectory).toHaveBeenCalledTimes(2);
+      await later(RETRY_MS + 10);
+      expect(fetchAreaDirectory).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
