@@ -5,12 +5,15 @@ the post-deploy smoke check sent nothing and reported success. With `SMOKE_DEADL
 release as broken, which can roll a good release back. With `ROLLBACK_DEADLINE_SECONDS=08` the automatic rollback
 put back the old `nginx.conf` and `docker-compose.yml` and wrote the image pin, then stopped before
 `docker compose up` and asked for manual action. `08` now means 8. A value with too many digits to hold is
-refused, by the rollback with its usual banner and error annotation.
+refused. The rollback refuses a deadline it cannot use with its usual banner and error annotation.
 
-If `date +%s` does not answer with a number, the smoke check now ends as inconclusive (unless it has already found
+If `date +%s` does not answer with a number, the smoke check now ends as inconclusive (unless it has already reported
 the release broken) and the rollback refuses to start. A rollback already under way carries on, timed by the
 shell's own count. The smoke check also no longer passes when a probe started but never reported, or when no
 request was sent.
+
+`scripts/prod-health.sh` had the same fault: a clock it could not read made it report the release as broken, or
+poll for ever. It now ends at once as inconclusive, and its polling stops even if the clock stands still.
 
 `post-deploy-smoke.sh`, `auto-rollback.sh`, `test/auto-rollback.test.sh`, `test/deploy-yml.test.sh`,
 `test/extract-deploy-script.sh` and `test/post-deploy-smoke.test.sh` (all under `scripts/`) now test with `[[` where

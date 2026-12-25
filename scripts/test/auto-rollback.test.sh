@@ -277,14 +277,17 @@ for value in 99999999999999999999 text -1; do
     assert_file_missing "no pin written" "$COMPOSE_DIR/docker-compose.override.yml"
 done
 
-echo "-- an over-long deadline is refused with the loud banner the header promises for exit 2"
-new_case
-write_manifest 5
-export ROLLBACK_DEADLINE_SECONDS=99999999999999999999 GITHUB_ACTIONS=true
-run_rollback v9
-assert_contains "banner" "$OUT" "MANUAL ACTION NEEDED"
-assert_contains "annotation" "$OUT" "::error::auto-rollback v9:"
-assert_contains "says nothing was changed" "$OUT" "Nothing was changed"
+for value in 99999999999999999999 text -1; do
+    echo "-- a refused deadline (${value}) gets the loud banner the header promises for exit 2"
+    new_case
+    write_manifest 5
+    export ROLLBACK_DEADLINE_SECONDS="$value" GITHUB_ACTIONS=true
+    run_rollback v9
+    assert_eq "exit 2" 2 "$RC"
+    assert_contains "banner" "$OUT" "MANUAL ACTION NEEDED"
+    assert_contains "annotation" "$OUT" "::error::auto-rollback v9:"
+    assert_contains "says nothing was changed" "$OUT" "Nothing was changed"
+done
 
 echo "-- a clock that does not answer in digits at the start: exit 2, nothing changed (never 1, 'rolled back')"
 new_case

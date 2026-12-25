@@ -293,4 +293,22 @@ assert_eq "exit 3" 3 "$RC"
 assert_contains "says nothing was checked" "$OUT" "0 probes"
 assert_contains "and why that is not a pass" "$OUT" "no probe ran"
 
+# The cache-buster must differ on every attempt, or a retry can be answered from a cache of the failed one. This clock
+# only moves when something sleeps, so a time read before the sleep is the previous attempt's time.
+cat > "$BIN/curl" <<'EOF2'
+#!/bin/bash
+echo "curl $*" >> "$CURL_LOG"
+printf '500'
+EOF2
+printf '#!/bin/bash\necho $(( 1000 + $(cat "%s/slept.total" 2>/dev/null || echo 0) ))\n' "$BIN" > "$BIN/date"
+printf '#!/bin/bash\necho $(( $1 + $(cat "%s/slept.total" 2>/dev/null || echo 0) )) > "%s/slept.total"\n' \
+    "$BIN" "$BIN" > "$BIN/sleep"
+chmod +x "$BIN/curl" "$BIN/date" "$BIN/sleep"
+echo "-- no two attempts at the shell share a URL"
+: > "$LOG"
+SMOKE_RETRY_SECONDS=3 SMOKE_RETRY_INTERVAL=1 SMOKE_DEADLINE_SECONDS=600 run_smoke
+urls="$(grep -oE '[^ ]+/\?smoke=[^ ]+' "$LOG")"
+assert_eq "four attempts" 4 "$(printf '%s\n' "$urls" | wc -l | tr -d ' ')"
+assert_eq "no URL used twice" "" "$(printf '%s\n' "$urls" | sort | uniq -d)"
+
 finish_tests

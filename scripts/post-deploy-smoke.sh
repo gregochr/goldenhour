@@ -159,7 +159,7 @@ done
 MIN_PROBE_SECONDS=10
 
 # Reads the clock into NOW. Anything but digits would end a later $(( )) with 1, "release broken", so it ends the run
-# as inconclusive here instead, unless a break has already been seen. Never call it in $(...): the exit must be ours.
+# as inconclusive here instead, unless a break has already been reported. Never call it in $(...): the exit must be ours.
 read_clock() {
     local raw
     raw="$(date +%s)" || raw=""
@@ -345,7 +345,8 @@ run_probe() {
 # --- 1. The shell -----------------------------------------------------------------
 CACHE_DETAIL=""
 check_shell() {
-    http GET "/?smoke=${NOW}-$$" -H 'Accept: text/html'
+    # The request count makes each attempt's URL its own: NOW was read before the sleep that led here.
+    http GET "/?smoke=${NOW}-$$-${REQUESTS}" -H 'Accept: text/html'
     transport_problem && return 0
     if [[ "$HTTP_CODE" != 200 ]]; then
         R_RC=1; R_MSG="GET / -> ${HTTP_CODE}, not 200"; return 0

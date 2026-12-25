@@ -83,9 +83,6 @@ done
 case "$VERSION" in
     *[!A-Za-z0-9._-]*) echo "ERROR: '${VERSION}' is not a plain release tag." >&2; exit 2 ;;
 esac
-case "$DEADLINE_SECONDS" in
-    ''|*[!0-9]*) echo "ERROR: ROLLBACK_DEADLINE_SECONDS must be a whole number." >&2; exit 2 ;;
-esac
 # Decimal, not arithmetic as written: $(( )) reads 08 as an error and 010 as 8, and a huge value wraps round.
 # Prints the decimal number a string of digits is, or fails when it is not one or is too long to hold.
 decimal() {
@@ -128,6 +125,9 @@ not_attempted() {
         "Nothing was changed. The failed release is still running."
     exit 2
 }
+case "$DEADLINE_SECONDS" in
+    ''|*[!0-9]*) not_attempted "ROLLBACK_DEADLINE_SECONDS must be a whole number" ;;
+esac
 DEADLINE_SECONDS="$(decimal "$DEADLINE_SECONDS")" ||
     not_attempted "ROLLBACK_DEADLINE_SECONDS has too many digits to be a number of seconds"
 START_AT="$(decimal "$(date +%s)")" || not_attempted "could not read the clock (date +%s)"
