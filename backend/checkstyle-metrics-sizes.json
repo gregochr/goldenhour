@@ -75,19 +75,6 @@
       787
     ]
   },
-  "com/gregochr/goldenhour/service/GridCellBackfillJob.java": {
-    "NPathComplexity": [
-      288
-    ]
-  },
-  "com/gregochr/goldenhour/service/ImoCalendarParser.java": {
-    "CyclomaticComplexity": [
-      13
-    ],
-    "NPathComplexity": [
-      211
-    ]
-  },
   "com/gregochr/goldenhour/service/KingTideHotTopicStrategy.java": {
     "ClassFanOutComplexity": [
       28
@@ -142,11 +129,6 @@
       8
     ]
   },
-  "com/gregochr/goldenhour/service/RegionDriveDurationService.java": {
-    "NPathComplexity": [
-      512
-    ]
-  },
   "com/gregochr/goldenhour/service/SkyRatingEvalBatchService.java": {
     "CyclomaticComplexity": [
       13
@@ -168,24 +150,9 @@
       8
     ]
   },
-  "com/gregochr/goldenhour/service/SnowStateRefreshJob.java": {
-    "NPathComplexity": [
-      366
-    ]
-  },
-  "com/gregochr/goldenhour/service/SolarOffsetTrigger.java": {
-    "NPathComplexity": [
-      288
-    ]
-  },
   "com/gregochr/goldenhour/service/SpringTideHotTopicStrategy.java": {
     "MethodLength": [
       63
-    ]
-  },
-  "com/gregochr/goldenhour/service/WildlifeComfortRefreshJob.java": {
-    "MethodLength": [
-      68
     ]
   },
   "com/gregochr/goldenhour/service/WorldTidesIngestionService.java": {

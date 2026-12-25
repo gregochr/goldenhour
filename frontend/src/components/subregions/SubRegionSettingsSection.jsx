@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import PropTypes from 'prop-types';
 import Modal from '../shared/Modal.jsx';
@@ -9,23 +9,14 @@ import GuideLink from '../guide/GuideLink.jsx';
 import SubRegionPicker, { SubRegionCount } from './SubRegionPicker.jsx';
 import SubRegionSaveConfirm from './SubRegionSaveConfirm.jsx';
 import SubRegionToast from './SubRegionToast.jsx';
-import { getSubRegions } from '../../api/subRegionApi.js';
-import { persistSubRegions } from '../../utils/subRegionSave.js';
-import { apiErrorMessage } from '../../utils/apiError.js';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
+import { useSubRegionState } from '../../hooks/useSubRegionState.js';
+import { useSubRegionSave } from '../../hooks/useSubRegionSave.js';
 import { BUSY_BUTTON } from '../../utils/busyButton.js';
-import {
-  formatCivilDay, groupPicksByRegion, isLockedAdd, lockedAddLine, pickerApplies, SAVE_FAILED, savedToast,
-  settingsStatusLine,
-} from '../../utils/subRegionCopy.js';
+import { formatCivilDay, groupPicksByRegion } from '../../utils/subRegionCopy.js';
+import { sectionFacts } from '../../utils/subRegionFacts.js';
 
-const LOCKED_CODE = 'SUB_REGIONS_LOCKED';
 const NOOP = () => {};
-
-/** Whether two id lists hold the same ids, in any order. */
-function sameSet(a, b) {
-  return a.length === b.length && a.every((id) => b.includes(id));
-}
 
 /**
  * The Settings dialog's "Your sub-regions" section (sub-regions-plan §5.4 S4; design handoff A4, A5, A6).
@@ -62,49 +53,14 @@ export default function SubRegionSettingsSection({
   userRole, onStackedChange = NOOP, onSaved = NOOP, autoOpen = false,
 }) {
   const isMobile = useIsMobile();
-  const [state, setState] = useState(null);
-  const [expanded, setExpanded] = useState(false);
-  const [draft, setDraft] = useState([]);
-  const [confirming, setConfirming] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [toast, setToast] = useState(null);
+  const {
+    state, applies, draft, setDraft, expanded, error, setError, sectionRef, returnFocusRef,
+    openPicker, discardPicker, collapse, accept, reread,
+  } = useSubRegionState({ userRole, autoOpen });
+  const {
+    confirming, setConfirming, busy, toast, clearToast, doSave, save,
+  } = useSubRegionSave({ draft, accept, collapse, reread, setError, onSaved });
   const openerRef = useRef(null);
-  const sectionRef = useRef(null);
-  const returnFocus = useRef(false);
-  const clearToast = useCallback(() => setToast(null), []);
-
-  // One read on mount. An Admin has no section, so no request either.
-  useEffect(() => {
-    if (userRole === 'ADMIN') return undefined;
-    let cancelled = false;
-    getSubRegions()
-      .then((answer) => {
-        if (cancelled) return;
-        setState(answer);
-        setDraft(answer.status === 'FIRST_CHOICE' ? answer.suggested : answer.picks.map((p) => p.areaId));
-      })
-      .catch(() => {});
-    return () => { cancelled = true; };
-  }, [userRole]);
-
-  const applies = pickerApplies(state);
-
-  // Opened for this section: once the state has loaded, bring the section into view and open the picker (adjusted
-  // during render, once, so closing the picker is never undone). A first choice has its picker open already, and a
-  // reader who does not pick has none to open.
-  const [autoOpened, setAutoOpened] = useState(false);
-  if (autoOpen && !autoOpened && state) {
-    setAutoOpened(true);
-    if (applies && state.status !== 'FIRST_CHOICE') {
-      setDraft(state.picks.map((p) => p.areaId));
-      setError('');
-      setExpanded(true);
-    }
-  }
-  useEffect(() => {
-    if (autoOpened) sectionRef.current?.scrollIntoView?.({ block: 'start' });
-  }, [autoOpened]);
 
   const firstChoice = applies && state.status === 'FIRST_CHOICE';
   const sheetOpen = applies && isMobile && expanded && !firstChoice;
@@ -120,11 +76,11 @@ export default function SubRegionSettingsSection({
 
   // Hand focus back to the opener once an inline picker closes.
   useEffect(() => {
-    if (!expanded && returnFocus.current) {
-      returnFocus.current = false;
+    if (!expanded && returnFocusRef.current) {
+      returnFocusRef.current = false;
       openerRef.current?.focus();
     }
-  }, [expanded]);
+  }, [expanded, returnFocusRef]);
 
   if (userRole === 'ADMIN' || !state || state.enforced !== true) return null;
 
@@ -144,97 +100,15 @@ export default function SubRegionSettingsSection({
   }
 
   const { picks, limit, options } = state;
-  const pickIds = picks.map((p) => p.areaId);
-  const overLimit = state.overLimit === true;
-  const locked = state.status === 'LOCKED';
-  const lockedAdd = isLockedAdd(state);
-  const readOnly = locked && !lockedAdd && !overLimit;
-  const nextDay = formatCivilDay(state.nextChangeOn);
-  const names = new Map(options.flatMap((r) => r.subRegions.map((s) => [s.areaId, s.name])));
-
-  const removed = pickIds.filter((id) => !draft.includes(id));
-  const added = draft.filter((id) => !pickIds.includes(id));
-  // Over a lowered limit a save is a removal down to the limit or below; the server refuses more than the
-  // limit, so Save waits until the draft is within it.
-  const withinLimit = !overLimit || draft.length <= limit;
-  const canSave = draft.length > 0 && withinLimit && !sameSet(draft, pickIds);
-  // A save stamps a lock only from OPEN, and only when it swaps something out (plan §4.3).
-  const needsConfirm = state.status === 'OPEN' && !overLimit && removed.length > 0;
-
-  let statusLine = settingsStatusLine(state);
-  if (expanded && lockedAdd && nextDay) statusLine = lockedAddLine(state);
-
+  const facts = sectionFacts(state, draft, expanded);
+  const {
+    pickIds, overLimit, lockedAdd, readOnly, nextDay, names, removed, added, canSave, statusLine, buttonLabel,
+  } = facts;
   const pickerOpen = firstChoice || expanded;
-  // A locked reader's button is View even when adding is still allowed inside (the handoff's table).
-  const buttonLabel = locked && !overLimit ? 'View' : 'Change';
-
-  function openPicker() {
-    setDraft(pickIds);
-    setError('');
-    setExpanded(true);
-  }
 
   function closePicker() {
     setConfirming(false);
-    setDraft(pickIds);
-    setError('');
-    returnFocus.current = true;
-    setExpanded(false);
-  }
-
-  async function reread() {
-    try {
-      const answer = await getSubRegions();
-      setState(answer);
-      setDraft(answer.picks.map((p) => p.areaId));
-      return true;
-    } catch {
-      // The status line stays as it was; the next open of Settings reads again.
-      return false;
-    }
-  }
-
-  async function doSave() {
-    setBusy(true);
-    setError('');
-    try {
-      const next = await persistSubRegions(draft);
-      setState(next);
-      setDraft(next.picks.map((p) => p.areaId));
-      setConfirming(false);
-      returnFocus.current = true;
-      setExpanded(false);
-      setToast(savedToast(next));
-      onSaved();
-    } catch (err) {
-      setConfirming(false);
-      const status = err?.response?.status;
-      if (status === 409) {
-        returnFocus.current = true;
-        setExpanded(false);
-        // Locked since the page loaded, or a concurrent change: read the state again. For the lock the
-        // status line then says when the reader can next change; its own words stand in only if the
-        // read fails too.
-        const day = formatCivilDay(err.response.data?.nextChangeOn);
-        const lockedNow = err.response.data?.code === LOCKED_CODE && day;
-        const rereadOk = await reread();
-        if (!lockedNow) setError(apiErrorMessage(err, SAVE_FAILED));
-        else if (!rereadOk) setError(`You can next change these on ${day}.`);
-      } else {
-        setError(apiErrorMessage(err, SAVE_FAILED));
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function save() {
-    if (!canSave || busy) return;
-    if (needsConfirm) {
-      setConfirming(true);
-    } else {
-      void doSave();
-    }
+    discardPicker();
   }
 
   const picker = (
@@ -281,7 +155,7 @@ export default function SubRegionSettingsSection({
         className={`btn-primary text-sm ${BUSY_BUTTON}`}
         disabled={!canSave}
         aria-disabled={busy || undefined}
-        onClick={save}
+        onClick={() => save(facts)}
         data-testid="sub-regions-save"
       >
         {busy ? 'Saving…' : 'Save'}
@@ -385,7 +259,7 @@ export default function SubRegionSettingsSection({
                     className={`btn-primary flex-1 ${BUSY_BUTTON}`}
                     disabled={!canSave}
                     aria-disabled={busy || undefined}
-                    onClick={save}
+                    onClick={() => save(facts)}
                     data-testid="sub-regions-save"
                   >
                     {busy ? 'Saving…' : 'Save'}
