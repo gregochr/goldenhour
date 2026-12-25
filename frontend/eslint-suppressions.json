@@ -496,9 +496,6 @@
     },
     "max-lines-per-function": {
       "count": 1
-    },
-    "max-statements": {
-      "count": 1
     }
   },
   "src/hooks/useHeatCanvas.js": {
