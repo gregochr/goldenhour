@@ -245,22 +245,6 @@
       "count": 1
     }
   },
-  "src/components/scheduler/CronTimesEditor.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/scheduler/JobSchedule.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/scheduler/SunOffsetField.jsx": {
     "max-lines-per-function": {
       "count": 1
