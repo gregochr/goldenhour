@@ -1,14 +1,4 @@
 {
-  "src/api/runProgressApi.js": {
-    "max-params": {
-      "count": 1
-    }
-  },
-  "src/components/DispositionBreakdown.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/HotTopicSimulation.jsx": {
     "max-lines-per-function": {
       "count": 1
@@ -53,14 +43,6 @@
     }
   },
   "src/components/RewindView.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/RunProgressPanel.jsx": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
@@ -287,19 +269,6 @@
     }
   },
   "src/components/regions/RegionPanel.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/runs/CyclePanel.jsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/components/runs/JobRunPanel.jsx": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
@@ -548,11 +517,6 @@
   },
   "src/test/mapPeek.test.js": {
     "max-depth": {
-      "count": 1
-    }
-  },
-  "src/test/runProgressFixtures.js": {
-    "max-params": {
       "count": 1
     }
   },
