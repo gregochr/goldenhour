@@ -145,6 +145,8 @@ describe('axiosClient — one renewal per session', () => {
   });
 
   afterEach(() => {
+    // A test that fails under fake timers must not leave the next one waiting on them.
+    vi.useRealTimers();
     vi.restoreAllMocks();
     delete navigator.locks;
     localStorage.clear();
@@ -525,9 +527,10 @@ describe('axiosClient — one renewal per session', () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       const one = status(tab1.get('/one'));
 
-      await vi.advanceTimersByTimeAsync(49_000);
+      // A holder can take 52 s: 8 s health check, 40 s refresh and two 2 s catch-ups.
+      await vi.advanceTimersByTimeAsync(53_000);
       expect(await Promise.race([one, Promise.resolve('waiting')])).toBe('waiting');
-      await vi.advanceTimersByTimeAsync(10_000);
+      await vi.advanceTimersByTimeAsync(6_000);
       expect(events('goldenhour:session-expired')).toHaveLength(0);
       await vi.advanceTimersByTimeAsync(2_000);
 
@@ -640,6 +643,7 @@ describe('axiosClient — one renewal per session', () => {
 
       expect(await outcome(button())).toBe('failed');
       expect(stored()).toEqual([jwt(ALICE, 'live'), 'refresh-a']);
+      expect(record()).toBeNull();
     });
 
     it('the same on a silent renewal ends the session rather than storing it', async () => {

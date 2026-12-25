@@ -3,6 +3,11 @@
  * tabs. The server reads a second use of a refresh token as theft and ends every session of the
  * account, so the interceptor (`axiosClient.js`) and the expiry banner (`AuthContext.refreshSession`)
  * both renew through {@link renewSession} and nothing else.
+ *
+ * What this cannot stop: if the connection drops after the server has rotated and before the answer
+ * arrives, the browser may itself send the POST again on a reused connection (seen in Chromium). That
+ * second send carries the used token, and every device is signed out. Only a server change (a grace
+ * period for a just-used token) cures it.
  */
 import { logout, reachServer, refreshAccessToken } from './authApi.js';
 
@@ -223,7 +228,7 @@ function adoptStored(refreshToken, startedAccess) {
 /**
  * Stores renewed tokens, and says whether it could. The server has already issued them, so a storage
  * failure (quota, private mode) is not a refusal and the callers go on with the tokens in memory. The
- * used ones are dropped, so nothing sends them later: this browser signs in again, no other does.
+ * used ones are dropped, so this module never sends them later, and this browser signs in again.
  */
 function persist(data) {
   try {
@@ -323,7 +328,8 @@ async function take(data, startedWith, record, abandoned) {
  * Tokens it did issue are revoked through logout (best effort; logout never refreshes or retries).
  *
  * A request with no answer within its timeout ends the session here: the server may have rotated the
- * token, and sending it again would then sign out every device.
+ * token, and sending it again would then sign out every device. A resend the browser makes by itself
+ * on a dropped connection is out of reach here (see the note at the top of this file).
  *
  * @param {string} startedWith - the stored refresh token the caller read.
  * @param {object} [options]
