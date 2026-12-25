@@ -28,6 +28,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -173,7 +174,6 @@ class MarineWaveRefreshServiceTest {
         verifyNoInteractions(tideExtremeRepository, highWaterWriter);
     }
 
-
     private static final LocalDate NEXT = DATE.plusDays(1);
 
     private static LocationEntity dunstanburgh() {
@@ -241,6 +241,47 @@ class MarineWaveRefreshServiceTest {
                 "Marine wave refresh: 1 coastal locations, 0 samples persisted");
     }
 
+    @Test
+    @DisplayName("a second pass rewrites each stored row for its own date and event, with a new evaluatedAt")
+    void storedRowsAreUpdatedPerDateAndEvent() {
+        OpenMeteoMarineResponse response = new OpenMeteoMarineResponse();
+        LocationEntity bamburgh = coastal();
+        when(marineClient.fetchMarineBatch(List.of(new MarineClient.Point(LAT, LON))))
+                .thenReturn(List.of(response));
+        stubSuns(LAT, LON, DATE);
+        stubSuns(LAT, LON, NEXT);
+        MarineWaveSample sample = new MarineWaveSample(2.0, 1.0, 90);
+        for (LocalDateTime time : List.of(SUNRISE, SUNSET, SUNRISE.plusDays(1), SUNSET.plusDays(1))) {
+            when(marineClient.sampleAt(response, time)).thenReturn(Optional.of(sample));
+        }
+        when(marineWaveRepository.findByLocation_IdInAndEvaluationDateIn(List.of(1L), List.of(DATE, NEXT)))
+                .thenReturn(List.of(stored(10L, bamburgh, DATE, TargetType.SUNRISE),
+                        stored(11L, bamburgh, DATE, TargetType.SUNSET),
+                        stored(12L, bamburgh, NEXT, TargetType.SUNRISE),
+                        stored(13L, bamburgh, NEXT, TargetType.SUNSET)));
+
+        service.refresh(List.of(bamburgh), List.of(DATE, NEXT), JOB_RUN_ID);
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<MarineWaveEntity>> captor = ArgumentCaptor.forClass(List.class);
+        verify(marineWaveRepository).saveAll(captor.capture());
+        assertThat(captor.getValue())
+                .extracting(r -> r.getId() + " " + r.getEvaluationDate() + " " + r.getEventType())
+                .containsExactly("10 2026-06-17 SUNRISE", "11 2026-06-17 SUNSET",
+                        "12 2026-06-18 SUNRISE", "13 2026-06-18 SUNSET");
+        assertThat(captor.getValue()).allSatisfy(r -> assertThat(r.getEvaluatedAt()).isEqualTo(NOW));
+    }
+
+    private static MarineWaveEntity stored(long id, LocationEntity location, LocalDate date, TargetType event) {
+        MarineWaveEntity row = new MarineWaveEntity();
+        row.setId(id);
+        row.setLocation(location);
+        row.setEvaluationDate(date);
+        row.setEventType(event);
+        row.setEvaluatedAt(NOW.minus(1, ChronoUnit.DAYS));
+        return row;
+    }
+
     private void stubSuns(double lat, double lon, LocalDate date) {
         long days = date.toEpochDay() - DATE.toEpochDay();
         lenient().when(solarService.sunriseUtc(lat, lon, date)).thenReturn(SUNRISE.plusDays(days));
@@ -259,6 +300,7 @@ class MarineWaveRefreshServiceTest {
         }
         return appender.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
     }
+
     /** Matches a body-less {@code GET} exchange for the given URL and status, whatever its duration. */
     private static HttpExchange anyGet(String url, Integer status) {
         return argThat(e -> e != null && "GET".equals(e.requestMethod()) && url.equals(e.requestUrl())
