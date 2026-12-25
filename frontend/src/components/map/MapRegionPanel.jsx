@@ -6,7 +6,7 @@ import { regionStatSegments, PANEL_STAR_FLOOR } from '../../utils/mapDrilldown.j
 import { glossLead } from '../../utils/regionGloss.js';
 import { rampFor } from '../../utils/scoreRamp.js';
 import { useTheme } from '../../hooks/useTheme.js';
-import { tideAccessibleClause } from '../../utils/mapTideFit.js';
+import { matchState, tideAccessibleClause } from '../../utils/mapTideFit.js';
 import { PICK_TEXT } from './WindowControl.jsx';
 import TideWave from './TideWave.jsx';
 import { countWord } from '../../utils/pickGeography.js';
@@ -245,10 +245,10 @@ export default function MapRegionPanel({
                     className="wf-reg-tide"
                     testId="wf-reg-panel-tide"
                     shortfall={spot.tideTier === 'miss' ? spot.tideShortfall : null}
-                    state={spot.tideTier === 'match' ? spot.tideState : null}
+                    state={matchState(spot.tideTier, spot.tideState, spot.tideTimed)}
                   />
                   <span className="sr-only">
-                    {` — ${tideAccessibleClause(spot.tideTier, spot.tideShortfall, spot.tideState)}`}
+                    {` — ${tideAccessibleClause(spot.tideTier, spot.tideShortfall, spot.tideState, spot.tideTimed)}`}
                   </span>
                 </>
               )}
@@ -414,6 +414,8 @@ MapRegionPanel.propTypes = {
     /** The served preference-axis tier (tide-window-plan.md §3 T4 item 6) — null for "not a
      * coastal slot with a served tide state", never a drawn claim either way. */
     tideTier: PropTypes.oneOf(['match', 'miss']),
+    /** Whether the water is timed to the light; false draws no state letter on a match. */
+    tideTimed: PropTypes.bool,
     /** Only meaningful (and only read) alongside `tideTier: 'miss'`. */
     tideShortfall: PropTypes.oneOf(['HIGHER', 'LOWER']),
     /** The served state at the light this window (tide-window-plan.md §4 #21) — read only

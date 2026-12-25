@@ -185,10 +185,11 @@ export function starBreakdown({
   const printed = Math.round(rating);
   if (fact.slotRating !== printed) return null;
   const difference = printed - fact.skyRating;
-  if (difference === 1 && fact.aligned === true && fact.skyRating >= 4) {
-    return { sky: fact.skyRating, detail: fact.onTheLight ? 'tide on the light +1' : 'the tide it wants +1' };
+  if (difference === 1 && fact.good === true && fact.skyRating >= 4) {
+    const onLight = fact.onTheLight && fact.aligned === true;
+    return { sky: fact.skyRating, detail: onLight ? 'tide on the light +1' : 'the tide it wants +1' };
   }
-  if (difference === -1 && fact.aligned === false) {
+  if (difference === -1 && fact.good === false) {
     return { sky: fact.skyRating, detail: 'tide badly timed −1' };
   }
   return null;

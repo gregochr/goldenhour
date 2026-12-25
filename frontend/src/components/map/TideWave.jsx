@@ -39,6 +39,9 @@ const LETTER_PATH = {
  * (tide-window-plan.md §5 #4) — the SAME null-means-plain-wave contract a match already gave the
  * class one prop simpler than adding a fourth boolean would have.
  *
+ * <p>A match that is good water but not timed to the light passes no state (`mapTideFit.matchState`), so it
+ * draws the plain wave.
+ *
  * <p><b>{@code state}</b> is the match side's own counterpart of the arrow (tide-window-plan.md §4
  * #21): a miss spends the wide box's extra 7px on a direction, and a match now spends the same
  * space on the water it matched — H, M or L, drawn in the SAME slot the arrow occupies. Two

@@ -175,6 +175,21 @@ describe('MapRegionPanel — the location rows', () => {
     expect(row).toHaveTextContent('mid tide, right here');
   });
 
+  it('draws no letter and names no state for good water that is not timed to the light', () => {
+    renderPanel({
+      locations: [{
+        id: 6, name: 'Coniston Water', rating: 5, driveLabel: '55 min', leaveTime: '19:50',
+        leaveDayWord: null, tideTier: 'match', tideShortfall: null, tideState: 'MID', tideTimed: false,
+      }],
+    });
+
+    const row = screen.getByTestId('wf-reg-panel-row');
+    const glyph = within(row).getByTestId('wf-reg-panel-tide');
+    expect(glyph).not.toHaveAttribute('data-wide');
+    expect(row).toHaveTextContent('good water here');
+    expect(row).not.toHaveTextContent('mid tide');
+  });
+
   it('draws the arrow variant and the matching words for a MISS, per its served shortfall', () => {
     renderPanel({
       locations: [{

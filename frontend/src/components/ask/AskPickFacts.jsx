@@ -2,6 +2,7 @@ import PropTypes from 'prop-types';
 import TideWave from '../map/TideWave.jsx';
 import { starsWord } from '../../utils/askModel.js';
 import { sentenceStart } from '../../utils/sentenceStart.js';
+import { matchState } from '../../utils/mapTideFit.js';
 import { STATE_WORD } from '../../utils/windowFirstRows.js';
 
 /**
@@ -147,7 +148,7 @@ export function PickTide({ tide, labelled = true }) {
       <TideWave
         className="wf-ask-tide-wave"
         shortfall={tide.tier === 'miss' ? tide.shortfall : null}
-        state={tide.tier === 'match' ? tide.state : null}
+        state={matchState(tide.tier, tide.state, tide.timed)}
       />
       {STATE_WORD[tide.state] && (
         <span aria-hidden="true">{` ${STATE_WORD[tide.state]}`}</span>
@@ -163,6 +164,7 @@ PickTide.propTypes = {
   tide: PropTypes.shape({
     tier: PropTypes.oneOf(['match', 'miss']).isRequired,
     state: PropTypes.string,
+    timed: PropTypes.bool,
     shortfall: PropTypes.string,
     clause: PropTypes.string,
   }).isRequired,

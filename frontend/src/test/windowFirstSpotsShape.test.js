@@ -36,6 +36,7 @@ const NO_REACH_NO_TIDE = {
   far: false,
   tideState: null,
   tideAligned: null,
+  tideGood: null,
   tideQuality: null,
 };
 
@@ -64,6 +65,7 @@ describe('buildWindowSpots — the whole spot', () => {
       far: true,
       tideState: 'HIGH',
       tideAligned: false,
+      tideGood: false,
       tideQuality: 'GOOD',
     });
   });
