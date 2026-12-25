@@ -174,6 +174,16 @@ describe('ModelSelectionView tabs', () => {
     expect(screen.getByTestId(`switch-${tab}-${target}`)).toHaveTextContent('Active');
   });
 
+  it('leaves every other run type on its own model after a save', async () => {
+    setActiveModel.mockResolvedValue({ runType: 'AURORA_EVALUATION', active: 'OPUS' });
+    await mount();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('switch-AURORA_EVALUATION-OPUS'));
+    });
+    expect(screen.getByTestId('config-tab-BATCH_NEAR_TERM')).toHaveTextContent('(Sonnet 5.5)');
+    expect(screen.getByTestId('config-tab-ASK_READY')).toHaveTextContent('(Haiku 5.5)');
+  });
+
   it('disables every switch and says so while a save is in flight', async () => {
     let finish;
     setActiveModel.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
