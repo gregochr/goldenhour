@@ -166,4 +166,18 @@ class CycleFactsLoaderTest {
         order.verify(jobRuns).findAllById(Set.of(20L, 30L));
         verifyNoMoreInteractions(batches, jobRuns);
     }
+
+    @Test
+    @DisplayName("a disposition run that is also the first batch's run is one member, not two")
+    void dispositionRunThatIsABatchRunCountsOnce() {
+        PipelineRunEntity cycle = cycle(1, 20L);
+        ForecastBatchEntity b = batch("msgbatch_1", 1, 20L);
+        when(batches.findByPipelineRunIdIn(List.of(1L))).thenReturn(List.of(b));
+        JobRunEntity shared = run(20);
+        when(jobRuns.findAllById(Set.of(20L))).thenReturn(List.of(shared));
+
+        CycleFacts facts = loader().load(List.of(cycle));
+
+        assertThat(facts.members(1)).containsExactly(shared);
+    }
 }

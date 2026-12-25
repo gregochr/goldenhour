@@ -30,6 +30,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.LongStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
@@ -119,5 +120,51 @@ class AdminRunsServiceQueriesTest {
         order.verify(jobRuns).findAllById(Set.of(9L));
         order.verify(scheduler).getAll();
         verifyNoMoreInteractions(jobRuns, pipelineRuns, batches, deriver, scheduler);
+    }
+
+    @Test
+    @DisplayName("a last page that is exactly full offers no next page")
+    void exactlyFullPageHasNoCursor() {
+        AdminRunsService service = serviceOver(List.of(doneRun(2L), doneRun(1L)));
+
+        RunListResponse response = service.list(RunRange.TODAY, null, false, null, 2);
+
+        assertThat(response.items()).hasSize(2);
+        assertThat(response.nextCursor()).isNull();
+    }
+
+    @Test
+    @DisplayName("exactly as many job runs as the scan cap is not truncated")
+    void exactlyTheScanCapIsNotTruncated() {
+        AdminRunsService service = serviceOver(
+                LongStream.rangeClosed(1, AdminRunsService.SCAN_CAP).mapToObj(AdminRunsServiceQueriesTest::doneRun)
+                        .toList());
+
+        RunListResponse response = service.list(RunRange.TODAY, null, false, null, 1);
+
+        assertThat(response.total()).isEqualTo(AdminRunsService.SCAN_CAP);
+        assertThat(response.truncated()).isFalse();
+    }
+
+    private static JobRunEntity doneRun(long id) {
+        JobRunEntity run = openRun(id, LocalDateTime.of(2026, 10, 31, 1, 0));
+        run.setCompletedAt(LocalDateTime.of(2026, 10, 31, 1, 1));
+        return run;
+    }
+
+    /** The service over a day holding only these finished job runs, the lowest id being 1. */
+    private AdminRunsService serviceOver(List<JobRunEntity> scanned) {
+        when(jobRuns.findByStartedAtGreaterThanEqualOrderByStartedAtDescIdDesc(FROM_UTC,
+                PageRequest.of(0, AdminRunsService.SCAN_CAP + 1))).thenReturn(scanned);
+        when(jobRuns.findByCompletedAtIsNullAndStartedAtGreaterThanEqual(
+                LocalDateTime.of(2026, 10, 30, 10, 0))).thenReturn(List.of());
+        when(batches.findCycleBatchJobRunIdsFrom(1L)).thenReturn(List.of());
+        when(pipelineRuns.findDispositionJobRunIdsFrom(1L)).thenReturn(List.of());
+        when(pipelineRuns.findByTriggerTimeGreaterThanEqualOrderByTriggerTimeDescIdDesc(
+                FROM_UTC.toInstant(ZoneOffset.UTC))).thenReturn(List.of());
+        when(pipelineRuns.findByStatusOrderByTriggerTimeDesc(PipelineRunStatus.RUNNING)).thenReturn(List.of());
+        when(scheduler.getAll()).thenReturn(List.of());
+        return new AdminRunsService(jobRuns, pipelineRuns, batches, deriver, scheduler,
+                Clock.fixed(NOW, ZoneOffset.UTC));
     }
 }

@@ -545,16 +545,11 @@ class RunCostProfileServiceTest {
     }
 
     @Test
-    @DisplayName("rows that are not a batch call, or lack a cycle, a date or a start, belong to no tab")
+    @DisplayName("batch rows that lack a custom id, a cycle, a date or a start belong to no tab, without error")
     void rowsThatBelongNowhere() {
         LocalDateTime started = LocalDateTime.of(2026, 10, 30, 2, 0);
         LocalDate target = LocalDate.of(2026, 10, 30);
         rows(
-                // an aurora-prefixed custom id that did not go through the Batch API
-                new ApiCallCostRow(RunType.SCHEDULED_BATCH, started, "au-1", false, true, EvaluationModel.SONNET,
-                        target, 1L, 1L, 0L, 0L, 1_000L, 1L, 10L),
-                new ApiCallCostRow(RunType.SCHEDULED_BATCH, started, "fc-1-x", null, true, EvaluationModel.SONNET,
-                        target, 1L, 1L, 0L, 0L, 1_000L, 2L, 10L),
                 new ApiCallCostRow(RunType.SCHEDULED_BATCH, started, null, true, true, EvaluationModel.SONNET,
                         target, 1L, 1L, 0L, 0L, 1_000L, 3L, 10L),
                 // neither a cycle trigger time nor a job start to date it from
@@ -563,7 +558,26 @@ class RunCostProfileServiceTest {
                 batch("fc-3-x", started, null, EvaluationModel.SONNET, 10L, true, 1_000),
                 batch("fc-4-x", started, target, EvaluationModel.SONNET, null, true, 1_000));
 
-        service.costProfiles().values().forEach(p -> assertThat(p.measured()).isEmpty());
+        assertNoTabMeasuredAnything();
+    }
+
+    @Test
+    @DisplayName("odd guard row: an au- id that did not go through the Batch API belongs to no tab")
+    void oddRowAuroraIdOutsideTheBatchApiBelongsToNoTab() {
+        rows(new ApiCallCostRow(RunType.SCHEDULED_BATCH, LocalDateTime.of(2026, 10, 30, 2, 0), "au-1", false, true,
+                EvaluationModel.SONNET, LocalDate.of(2026, 10, 30), 1L, 1L, 0L, 0L, 1_000L, 1L, 10L));
+
+        assertNoTabMeasuredAnything();
+    }
+
+    /** All five tabs are served from a successful read, each with nothing measured. */
+    private void assertNoTabMeasuredAnything() {
+        Map<String, RunCostProfile> profiles = service.costProfiles();
+
+        assertThat(service.readFailed()).isFalse();
+        assertThat(profiles).containsOnlyKeys("AURORA_EVALUATION", "BATCH_NEAR_TERM", "BATCH_FAR_TERM", "ASK",
+                "ASK_READY");
+        profiles.values().forEach(p -> assertThat(p.measured()).isEmpty());
     }
 
     @Test

@@ -61,6 +61,17 @@ class RunsLoaderTest {
                 .triggerSource(SkyRatingEvalTrigger.MANUAL);
     }
 
+    /** A row as finalise leaves it: ended, with its duration stored. */
+    private static SkyRatingEvalRunEntity.SkyRatingEvalRunEntityBuilder finalised(LocalDateTime started,
+            SkyRatingEvalStatus status) {
+        return eval(started, status).completedAt(started.plusSeconds(90)).durationMs(90_999L);
+    }
+
+    /** A row as it is created and stays until finalised: no end, no cost. */
+    private static SkyRatingEvalRunEntity.SkyRatingEvalRunEntityBuilder open(LocalDateTime started) {
+        return eval(started, SkyRatingEvalStatus.RUNNING).costMicroDollars(0L);
+    }
+
     private DeepRun only(SkyRatingEvalRunEntity.SkyRatingEvalRunEntityBuilder builder) {
         em.persist(builder.build());
         em.flush();
@@ -73,8 +84,7 @@ class RunsLoaderTest {
     @Test
     @DisplayName("a completed eval is DONE with no note, priced at the fallback rate, timed by its stored duration")
     void completed() {
-        DeepRun row = only(eval(NOW.minusHours(2), SkyRatingEvalStatus.COMPLETED)
-                .completedAt(NOW.minusHours(1)).durationMs(90_999L));
+        DeepRun row = only(finalised(NOW.minusHours(2), SkyRatingEvalStatus.COMPLETED));
 
         assertThat(row.id()).startsWith("eval-");
         assertThat(row.kind()).isEqualTo(RunDeepKind.SKY_EVAL);
@@ -85,7 +95,7 @@ class RunsLoaderTest {
         assertThat(row.note()).isNull();
         assertThat(row.tone()).isNull();
         assertThat(row.durationSeconds()).isEqualTo(90L);
-        assertThat(row.endedAt()).isEqualTo(NOW.minusHours(1).toInstant(ZoneOffset.UTC));
+        assertThat(row.endedAt()).isEqualTo(NOW.minusHours(2).plusSeconds(90).toInstant(ZoneOffset.UTC));
         assertThat(row.costMicro()).isEqualTo(2_000_000L);
         assertThat(row.costComplete()).isTrue();
         assertThat(row.costGbp()).isCloseTo(2 * RunFx.FALLBACK_GBP_PER_USD, within(1e-9));
@@ -93,8 +103,9 @@ class RunsLoaderTest {
     }
 
     @Test
-    @DisplayName("without a stored duration the gap between start and end is used; a scheduled run is not manual")
-    void durationFromTimesAndScheduled() {
+    @DisplayName("odd guard row: with no stored duration the gap between start and end is used; a scheduled run "
+            + "is not manual")
+    void oddRowWithoutStoredDurationIsTimedByStartAndEnd() {
         DeepRun row = only(eval(NOW.minusHours(2), SkyRatingEvalStatus.COMPLETED)
                 .completedAt(NOW.minusHours(2).plusSeconds(75)).triggerSource(SkyRatingEvalTrigger.SCHEDULED));
 
@@ -106,20 +117,20 @@ class RunsLoaderTest {
     @Test
     @DisplayName("a failed eval shows its error on one line, cut to 120 characters with an ellipsis")
     void failedWithLongError() {
-        DeepRun row = only(eval(NOW.minusHours(2), SkyRatingEvalStatus.FAILED)
+        DeepRun row = only(finalised(NOW.minusHours(2), SkyRatingEvalStatus.FAILED)
                 .errorMessage("  boom\n\n" + "x".repeat(200) + "  "));
 
         assertThat(row.status()).isEqualTo(RunDeepStatus.FAILED);
         assertThat(row.note()).isEqualTo("boom " + "x".repeat(114) + "…");
         assertThat(row.tone()).isEqualTo(NoteTone.ERROR);
-        assertThat(row.durationSeconds()).isNull();
+        assertThat(row.durationSeconds()).isEqualTo(90L);
         assertThat(row.costMicro()).isEqualTo(2_000_000L);
     }
 
     @Test
     @DisplayName("a failed eval with a blank error just says Failed")
     void failedWithBlankError() {
-        DeepRun row = only(eval(NOW.minusHours(2), SkyRatingEvalStatus.FAILED).errorMessage("   "));
+        DeepRun row = only(finalised(NOW.minusHours(2), SkyRatingEvalStatus.FAILED).errorMessage("   "));
 
         assertThat(row.note()).isEqualTo("Failed");
         assertThat(row.tone()).isEqualTo(NoteTone.ERROR);
@@ -128,7 +139,7 @@ class RunsLoaderTest {
     @Test
     @DisplayName("a failed eval with no error just says Failed")
     void failedWithNoError() {
-        DeepRun row = only(eval(NOW.minusHours(2), SkyRatingEvalStatus.FAILED));
+        DeepRun row = only(finalised(NOW.minusHours(2), SkyRatingEvalStatus.FAILED));
 
         assertThat(row.note()).isEqualTo("Failed");
     }
@@ -136,8 +147,7 @@ class RunsLoaderTest {
     @Test
     @DisplayName("an open eval one second inside the ceiling is running, with no cost and no note")
     void runningJustInsideCeiling() {
-        DeepRun row = only(eval(NOW.minus(RunClassifier.BATCH_STALE_CEILING).plusSeconds(1),
-                SkyRatingEvalStatus.RUNNING));
+        DeepRun row = only(open(NOW.minus(RunClassifier.BATCH_STALE_CEILING).plusSeconds(1)));
 
         assertThat(row.status()).isEqualTo(RunDeepStatus.RUNNING);
         assertThat(row.note()).isNull();
@@ -150,12 +160,21 @@ class RunsLoaderTest {
     @Test
     @DisplayName("an open eval exactly at the ceiling did not finish")
     void staleAtCeiling() {
-        DeepRun row = only(eval(NOW.minus(RunClassifier.BATCH_STALE_CEILING), SkyRatingEvalStatus.RUNNING));
+        DeepRun row = only(open(NOW.minus(RunClassifier.BATCH_STALE_CEILING)));
 
         assertThat(row.status()).isEqualTo(RunDeepStatus.FAILED);
         assertThat(row.note()).isEqualTo("Did not finish");
         assertThat(row.tone()).isEqualTo(NoteTone.ERROR);
-        assertThat(row.costMicro()).isEqualTo(2_000_000L);
+        assertThat(row.costMicro()).isZero();
         assertThat(row.costComplete()).isTrue();
+    }
+
+    @Test
+    @DisplayName("a completed eval older than the stale ceiling is still DONE, not a run that did not finish")
+    void completedOlderThanTheCeiling() {
+        DeepRun row = only(finalised(NOW.minusHours(27), SkyRatingEvalStatus.COMPLETED));
+
+        assertThat(row.status()).isEqualTo(RunDeepStatus.DONE);
+        assertThat(row.note()).isNull();
     }
 }
