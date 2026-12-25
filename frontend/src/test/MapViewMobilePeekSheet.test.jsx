@@ -302,6 +302,18 @@ describe('MapView (tab) — the Windows section (map-mobile-sheet-plan.md §3 M2
   });
 });
 
+describe('MapView (tab, phone) — where focus goes after a window is chosen', () => {
+  it('stays on the peek sheet\'s row, not the window pill', async () => {
+    mockIsMobile = true;
+    await renderMap();
+    fireEvent.click(screen.getByTestId('wf-win-pill'));
+    const row = screen.getAllByTestId('wf-map-peek-win-row')[1];
+    act(() => row.focus());
+    await act(async () => { fireEvent.click(row); });
+    expect(document.activeElement).toBe(screen.getAllByTestId('wf-map-peek-win-row')[1]);
+  });
+});
+
 describe('MapView (tab) — the Layers section carries no Heat | Pins "Show" row (Pins mode removed)', () => {
   // The row existed to flip between the heat field and a one-dot-per-location Pins view. Pins is
   // gone, so heat is the map and there is nothing to choose. The absence is asserted with the Layers
