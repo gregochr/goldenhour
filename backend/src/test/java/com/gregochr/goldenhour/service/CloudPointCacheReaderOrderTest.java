@@ -183,8 +183,9 @@ class CloudPointCacheReaderOrderTest {
 
     private CloudApproachData approach(Map<String, OpenMeteoForecastResponse> cells, LocalDateTime event,
             LocalDateTime now, double windSpeed) {
-        return CloudPointCacheReader.fetchCloudApproachDataFromCache(LAT, LON, AZIMUTH, event, now,
-                TargetType.SUNSET, WIND_FROM, windSpeed, new CloudPointCache(cells));
+        return CloudPointCacheReader.fetchCloudApproachDataFromCache(
+                new DirectionalCloudFetcher.ApproachQuery(LAT, LON, AZIMUTH, event, now, TargetType.SUNSET,
+                WIND_FROM, windSpeed), new CloudPointCache(cells));
     }
 
     private DirectionalCloudData directional(Map<String, OpenMeteoForecastResponse> cells) {
