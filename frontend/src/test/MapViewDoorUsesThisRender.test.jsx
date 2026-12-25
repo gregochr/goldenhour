@@ -13,6 +13,7 @@ import { act, fireEvent, screen } from '@testing-library/react';
 import { listeningMap, mapViewState } from './mapViewMocks.jsx';
 import { installGlanceHooks } from './mapViewGlanceHarness.jsx';
 import { AMBER, heatProp, TODAY } from './mapViewGlanceFixtures.js';
+import { VIEW_FRAMED_EVENT, VIEW_TAKEN_EVENT } from '../components/map/camera/cameraGeometry.js';
 
 const { renderMap } = installGlanceHooks();
 
@@ -194,6 +195,23 @@ describe('drive times landing after a door has framed or kept its places', () =>
   it('leaves the camera on a points door\'s pins', async () => {
     const points = [[heatProp().spots[0].lat, heatProp().spots[0].lng]];
     expect(await fitsAfterDriveTimes(door({ focusPoints: points }))).toEqual([]);
+  });
+
+  it('holds for a second warning door on the same map', async () => {
+    const view = await renderMap({ heat: heatProp(), planHandoff: null });
+    await view.again({ heat: heatProp(), planHandoff: warningDoor() });
+    await view.again({ heat: heatProp(), planHandoff: { ...warningDoor(), nonce: 4 } });
+    mapViewState.fits.length = 0;
+    await view.again({ heat: { ...heatProp(), areaBounds: LATE }, planHandoff: { ...warningDoor(), nonce: 4 } });
+    expect(mapViewState.fits).toEqual([]);
+  });
+
+  it('says it framed the view, never that Ask took it', async () => {
+    const fire = vi.spyOn(mapViewState.liveMap.map, 'fire');
+    await fitsAfterDriveTimes(warningDoor());
+    const said = fire.mock.calls.map(([name]) => name);
+    expect(said).toContain(VIEW_FRAMED_EVENT);
+    expect(said).not.toContain(VIEW_TAKEN_EVENT);
   });
 
   it('lets go at the next scope press', async () => {

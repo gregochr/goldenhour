@@ -105,9 +105,15 @@ export function fitAndAnnounce(map, fit) {
   };
   function hold() {
     clearTimeout(settleTimer);
+    // Moving again after a `moveend` stood the give-up down: a run that never ends must still be given up on.
+    giveUpTimer ??= setTimeout(stop, FIT_GIVE_UP_MS);
   }
   function settle() {
     clearTimeout(settleTimer);
+    // The camera has answered, so the settle timer decides from here: a `moveend` landing just short of the give-up
+    // must not be dropped by it, announcement and held pan with it.
+    clearTimeout(giveUpTimer);
+    giveUpTimer = null;
     settleTimer = setTimeout(() => {
       stop();
       map.fire(CAMERA_FIT_EVENT);

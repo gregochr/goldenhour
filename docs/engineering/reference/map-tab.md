@@ -282,6 +282,8 @@ below), not the 266px card anchored to the marker. `MapView` mounts one or the o
   not take the camera off them. Only while the warning applies to the window, and only for a door, not the reader's own
   "Show on map". It holds the camera, not the pins: the "My area" scope and the drive tier still hide places once drive
   times are known.
+  The hold stays after the reader dismisses the warning's strip, and ends at the next scope press, reset, jump, home
+  press or door (owner's decision: the map should not move under a reader who has just closed something).
 - **Ask's fit leaves the docked panel's room** (`panelRoom`), read as each move is made: the panel up, or a best bet still
   due that would dock (`doorOpensPlace`, `panelWouldDock`; not once the arrival is spent). A panel that opens later does not
   re-apply, or a pin tap would take the map back to the picks. A window card landing after the fit is the same limit as the

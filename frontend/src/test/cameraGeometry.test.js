@@ -188,6 +188,41 @@ describe('fitAndAnnounce', () => {
     vi.useRealTimers();
   });
 
+  it('announces a fit whose last move ends just short of the give-up time', () => {
+    vi.useFakeTimers();
+    const map = fakeMap();
+    fitAndAnnounce(map, () => {});
+    vi.advanceTimersByTime(2950);
+    map.fire('moveend');
+    vi.advanceTimersByTime(500);
+    expect(map.fire).toHaveBeenCalledWith(CAMERA_FIT_EVENT);
+    vi.useRealTimers();
+  });
+
+  it('still gives up on a camera that starts moving again and never ends', () => {
+    vi.useFakeTimers();
+    const map = fakeMap();
+    fitAndAnnounce(map, () => {});
+    map.fire('moveend');
+    map.fire('movestart');
+    vi.advanceTimersByTime(5000);
+    expect([fitUnderWay(map), map.handlers.moveend.size]).toEqual([false, 0]);
+    vi.useRealTimers();
+  });
+
+  it('stays under way until the last of two overlapping fits is done', () => {
+    vi.useFakeTimers();
+    const map = fakeMap();
+    fitAndAnnounce(map, () => {});
+    vi.advanceTimersByTime(1000);
+    fitAndAnnounce(map, () => {});
+    vi.advanceTimersByTime(2500);
+    expect(fitUnderWay(map)).toBe(true);
+    vi.advanceTimersByTime(1000);
+    expect(fitUnderWay(map)).toBe(false);
+    vi.useRealTimers();
+  });
+
   it('still runs the fit on a map that cannot listen', () => {
     const fit = vi.fn();
     fitAndAnnounce({}, fit);

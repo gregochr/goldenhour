@@ -8,7 +8,7 @@
  * forms (the verdict line, the compact leave-by, the topics line, the icon bookmark). The stylesheet is asserted by
  * `mapPlacePanelCascade.test.jsx`.
  */
-import { CAMERA_FIT_EVENT } from '../components/map/camera/cameraGeometry.js';
+import { CAMERA_FIT_EVENT, fitAndAnnounce } from '../components/map/camera/cameraGeometry.js';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
@@ -22,7 +22,7 @@ import {
 } from './placePanelKit.jsx';
 import { withFavourites } from './favouritesKit.jsx';
 
-let currentMap = null;import { fitAndAnnounce } from '../components/map/camera/cameraGeometry.js';
+let currentMap = null;
 vi.mock('react-leaflet', () => ({ useMap: () => currentMap }));
 
 let mockIsMobile = false;
@@ -550,6 +550,22 @@ describe('MapPlacePanel, panning only when it must (section 2.3, section 6 #7)',
       await settle();
       expect(currentMap.panByCalls).toEqual([]);
       await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+      expect(currentMap.panByCalls).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not count a place as panned while it waits: a fit that moved nothing leaves the pan still to make', async () => {
+    vi.useFakeTimers();
+    try {
+      currentMap.point = { x: 800, y: 300 };
+      fitAndAnnounce(currentMap, () => {});
+      await mount();
+      // Given up on, never announced: nothing clears what was marked, so the next move must still find it unmade.
+      await act(async () => { await vi.advanceTimersByTimeAsync(3500); });
+      await act(async () => { currentMap.fire('moveend'); });
+      await settle();
       expect(currentMap.panByCalls).toHaveLength(1);
     } finally {
       vi.useRealTimers();
