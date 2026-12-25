@@ -1,4 +1,4 @@
-import apiClient, { SKIP_AUTH_REFRESH } from './axiosClient.js';
+import apiClient, { ACCESS_TOKEN_FIELD, SKIP_AUTH_REFRESH } from './axiosClient.js';
 
 const BASE_URL = '/api/auth';
 
@@ -31,10 +31,14 @@ export async function refreshAccessToken(refreshToken) {
  * Revokes the refresh token and logs the user out.
  *
  * @param {string} refreshToken - The raw refresh token to revoke.
+ * @param {string} [accessToken] - The access token of the same session, when it is not the stored one.
+ *   The server falls back to the bearer's account if the refresh token is already dead, so revoking
+ *   another session's token must not carry the stored bearer.
  * @returns {Promise<void>}
  */
-export async function logout(refreshToken) {
-  await apiClient.post(`${BASE_URL}/logout`, { refreshToken }, { [SKIP_AUTH_REFRESH]: true });
+export async function logout(refreshToken, accessToken) {
+  await apiClient.post(`${BASE_URL}/logout`, { refreshToken },
+    { [SKIP_AUTH_REFRESH]: true, [ACCESS_TOKEN_FIELD]: accessToken });
 }
 
 /**
