@@ -77,18 +77,16 @@ CostFigures.propTypes = {
  *
  * @param {object} props
  * @param {string} props.activeTab - the active run type key
- * @param {object} props.costProfiles - the served profiles keyed by run type
+ * @param {object} [props.profile] - the active run type's served cost profile
  * @param {number|null} props.gbpPerUsd - the served GBP per USD rate, or null
  * @param {string[]} props.models - the models to list
  * @param {string} props.activeModel - the model currently active on this tab
  */
-export default function CostTable({ activeTab, costProfiles, gbpPerUsd, models, activeModel }) {
+export default function CostTable({ activeTab, profile, gbpPerUsd, models, activeModel }) {
   const batch = isBatchTab(activeTab);
   const unit = batch ? 'request' : 'call';
   const runWord = batch ? 'cycle' : 'run';
-  const profile = costProfiles?.[activeTab];
-  const hasProfiles = !!costProfiles && Object.keys(costProfiles).length > 0;
-  const unavailable = !hasProfiles || !profile;
+  const unavailable = !profile;
   const empty = !unavailable && !(profile.runsPerDay > 0);
 
   let body;
@@ -142,7 +140,7 @@ export default function CostTable({ activeTab, costProfiles, gbpPerUsd, models, 
 
 CostTable.propTypes = {
   activeTab: PropTypes.string.isRequired,
-  costProfiles: PropTypes.object,
+  profile: PropTypes.object,
   gbpPerUsd: PropTypes.number,
   models: PropTypes.arrayOf(PropTypes.string).isRequired,
   activeModel: PropTypes.string.isRequired,

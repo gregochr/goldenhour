@@ -82,7 +82,7 @@ export default function ModelConfigBody({ config, activeTab, isAdmin, onSelectTa
       {/* Measured cost table for the active run type */}
       <CostTable
         activeTab={activeTab}
-        costProfiles={costProfiles}
+        profile={activeProfile}
         gbpPerUsd={gbpPerUsd}
         models={modelsForTab}
         activeModel={activeModelForTab}

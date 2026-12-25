@@ -4,7 +4,7 @@ import useModelConfig from '../hooks/useModelConfig.js';
 import ModelConfigBody from './modelSelection/ModelConfigBody.jsx';
 import { CONFIG_TABS } from './modelSelection/modelConfig.js';
 
-export { batchDescriptionFor, formatMoney, modelInfoFor } from './modelSelection/modelConfig.js';
+export { batchDescriptionFor, modelInfoFor } from './modelSelection/modelConfig.js';
 
 /** The tab shown when the hash names no (visible) run type. */
 const DEFAULT_TAB = 'AURORA_EVALUATION';
