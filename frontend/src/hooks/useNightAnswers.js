@@ -71,7 +71,7 @@ export function nightScoresFor(night, answer, preview) {
 /**
  * When a night's own request is asked again after it fails: 2s, 10s and a minute after the first
  * three failures, for the blip that clears in seconds, and from then on every ten minutes — the same
- * interval as the briefing's poll (`WindowFirstBriefingContext`'s `POLL_INTERVAL_MS`, which fetches
+ * interval as the briefing's poll (`useBriefingFeeds`'s `POLL_INTERVAL_MS`, which fetches
  * the SOLAR scores again), though on this request's own timer, from its own failures — for as long
  * as that night stays selected in this pane, which includes while the pane is hidden behind another
  * tab (it is hidden, never unmounted). And sooner than any of these whenever the reader comes back
@@ -160,7 +160,7 @@ export function askNightUntilAnswered(request, onAnswer, { onRetrying = null } =
  * <p>⚠️ Out, never `[]`. An empty list is this endpoint's answer "nothing is rated that night", and
  * a failed request is not evidence of that — the distinction `pendingNightRowIds` draws for the
  * callout's strip. And a failure keeps what it had rather than throwing it away, the rule
- * `WindowFirstBriefingContext`'s scores fetch already keeps ("a dropped request is not evidence that
+ * `useBriefingFeeds`'s scores fetch already keeps ("a dropped request is not evidence that
  * the ratings went away"). That matters more than it looks: the preview re-runs on every briefing
  * beat and window focus, so most of its failures happen with good rows already on screen.
  *
@@ -424,7 +424,7 @@ export function useNightAnswers({ role, eventType, nightDate, auroraStatus }) {
   // The same fetch-cancel shape this file's multi-date astro/aurora preview effects already use.
   //
   // ⚠️ A FAILURE writes nothing to the scores. A dropped request is not evidence that the ratings
-  // went away — the rule `WindowFirstBriefingContext`'s scores fetch already keeps — so the night
+  // went away — the rule `useBriefingFeeds`'s scores fetch already keeps — so the night
   // goes on drawing its preview rows, or nothing, and stays unanswered (`ratingKnown`) while the
   // request is asked again (`NIGHT_RETRY_DELAYS_MS`), until it answers or the night changes. What
   // it does write is that it failed (`storedAuroraRetry`), so the callout can say so rather than
