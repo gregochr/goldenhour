@@ -11,6 +11,7 @@ import {
   indexServedSolar, makeLendFor, pastDayEntries, pastWindowFlipInstants, pastWindowKeys,
   servedSolarKeys, sortPastWindows, tideFlipInstants,
 } from './mapEventSteps.js';
+import { compareText } from './compareText.js';
 
 /**
  * The Map tab's single chronological event list ("EV") — map-tab-v2-plan.md §3 P6.
@@ -244,7 +245,7 @@ function beyondBriefingLabel(date, targetType, todayStr) {
  * @returns {string}
  */
 function dayOnly(label) {
-  const stripped = String(label).replace(/\s*\b(sunrise|sunset)\b\s*$/i, '').trim();
+  const stripped = String(label).replace(/\b(sunrise|sunset)\b\s*$/i, '').trim();
   return stripped || label;
 }
 
@@ -577,7 +578,7 @@ export function solarHorizonDates({ solarWindows = [], forecastDates = [], today
   for (const d of forecastDates) {
     if (d >= todayStr) set.add(d);
   }
-  return Array.from(set).sort();
+  return Array.from(set).sort(compareText);
 }
 
 /**
