@@ -176,9 +176,6 @@
   "com/gregochr/goldenhour/service/comingup/ComingUpAssembler.java": {
     "FileLength": 1
   },
-  "com/gregochr/goldenhour/service/comingup/ComingUpWarningMerger.java": {
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/service/evaluation/MetricsLoggingDecorator.java": {
     "ParameterNumber": 1
   },
@@ -199,20 +196,6 @@
     "NPathComplexity": 1
   },
   "com/gregochr/goldenhour/service/runs/ScheduledFiresLister.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/warnings/WarningFeedParser.java": {
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/warnings/WarningOverlay.java": {
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/warnings/WarningPollingJob.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/warnings/WarningRegions.java": {
     "CyclomaticComplexity": 1,
     "NPathComplexity": 1
   },
