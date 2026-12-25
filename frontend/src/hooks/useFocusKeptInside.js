@@ -1,5 +1,13 @@
 import { useCallback, useRef } from 'react';
 
+/** Whether these changes took `node` out, itself or with something around it. */
+function tookOut(changes, node) {
+  return changes.some((change) => [...change.removedNodes].some((removed) => removed.contains(node)));
+}
+
+/** The element `root`'s host sits in: the map's chrome or Ask's slot for the docked panel. */
+const columnOf = (root) => root.parentNode?.parentNode;
+
 /** The control in `root` that stands where `was` did: the same node, else the one with its test id. */
 function sameControl(root, was) {
   if (root.contains(was.node)) return was.node;
@@ -7,8 +15,9 @@ function sameControl(root, was) {
 }
 
 /**
- * Keeps keyboard focus in a place card when the control holding it goes with nobody pressing elsewhere: React takes it
- * out of the page (Close becoming "Back to Ask", another place's write-up, the column the card sat in being removed).
+ * Keeps keyboard focus in a place card when the card's own change drops it: React takes the control out (Close becoming
+ * "Back to Ask", another place's write-up), or the card moves to another column. A focus dropped by anything else, or a
+ * window that has no focus, is left as it is, and a card that closes leaves focus to whoever closed it.
  * Focus goes to the same control where there still is one, else to the fallback, and only ever from `<body>`: it is
  * never taken from anything that has it. The record ends when focus moves outside the card and at any press, so a
  * reader who has moved on is left alone.
@@ -27,11 +36,14 @@ export function useFocusKeptInside(fallbackRef) {
     let kept = null;
     const forget = () => { kept = null; };
     const note = ({ target }) => {
-      kept = root.contains(target) ? { node: target, testId: target.getAttribute('data-testid') } : null;
+      kept = root.contains(target)
+        ? { node: target, testId: target.getAttribute('data-testid'), column: columnOf(root) }
+        : null;
     };
-    const rescue = () => {
+    const rescue = (changes) => {
       const now = document.activeElement;
-      if (!kept || (now && now !== document.body)) return;
+      if (!kept || (now && now !== document.body) || !document.hasFocus()) return;
+      if (!tookOut(changes, kept.node) && kept.column === columnOf(root)) return;
       (sameControl(root, kept) ?? fallbackRef.current)?.focus({ preventScroll: true });
     };
     const observer = new MutationObserver(rescue);

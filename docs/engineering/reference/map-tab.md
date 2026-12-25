@@ -448,7 +448,9 @@ warning on the forecast map so the ones inside stand out; **the area itself is n
 **Focus stays in the place card** (`hooks/useFocusKeptInside.js`, both cards). When the control holding focus leaves the
 page with nobody pressing elsewhere (Close becoming "Back to Ask", another place's write-up), focus goes to the same
 control where there still is one (same node, else same `data-testid`), else to the close button ("Back to Ask" while
-stacked). Only ever from `<body>`; a press anywhere, or focus moving outside the card, ends the record.
+stacked). Only when the card's own change dropped it (the control taken out, or the card moved to another column), only
+from `<body>`, and never while the window has no focus; a press anywhere, or focus moving outside the card, ends the
+record.
 
 ## The phone's place sheet (one-place-card-plan.md phase 2, 2026-12-23)
 

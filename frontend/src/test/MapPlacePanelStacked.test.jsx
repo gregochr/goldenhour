@@ -726,6 +726,28 @@ describe('focus inside the panel when the control holding it goes', () => {
     expect(document.body).toHaveFocus();
   });
 
+  it('is left alone when something else dropped it and the panel then changes', async () => {
+    const { rerender } = await mount({});
+    const close = screen.getByTestId('map-callout-close');
+    close.focus();
+    close.blur();
+
+    await act(async () => { rerender(panel({ driveMinutes: 30 })); });
+
+    expect(document.body).toHaveFocus();
+  });
+
+  it('is not moved while the window itself has no focus', async () => {
+    const { rerender } = await mount({});
+    screen.getByTestId('map-callout-close').focus();
+    const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+
+    await stackUnder(rerender);
+
+    expect(document.body).toHaveFocus();
+    hasFocus.mockRestore();
+  });
+
   it('is never taken from outside the panel', async () => {
     const { rerender } = await mount({});
     screen.getByTestId('map-callout-close').focus();
