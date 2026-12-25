@@ -46,9 +46,8 @@
   {
     "file": "com/gregochr/goldenhour/service/ask/AskSnapshotBuilder.java",
     "limit": "ClassFanOutComplexity",
-    "ceiling": 44,
-    "reason": "It must name every input of the snapshot.",
-    "lowerIn": "B9"
+    "ceiling": 38,
+    "reason": "It must name every input of the snapshot."
   },
   {
     "file": "com/gregochr/goldenhour/service/ask/AskTools.java",
@@ -59,9 +58,8 @@
   {
     "file": "com/gregochr/goldenhour/service/ask/ClaudeAskEngine.java",
     "limit": "ClassFanOutComplexity",
-    "ceiling": 53,
-    "reason": "It adapts the Anthropic SDK.",
-    "lowerIn": "B8"
+    "ceiling": 49,
+    "reason": "It adapts the Anthropic SDK."
   },
   {
     "file": "com/gregochr/goldenhour/service/aurora/AuroraForecastRunService.java",
