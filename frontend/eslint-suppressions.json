@@ -1032,11 +1032,6 @@
       "count": 1
     }
   },
-  "src/utils/locationSheet.js": {
-    "max-params": {
-      "count": 1
-    }
-  },
   "src/utils/mapCallout.js": {
     "complexity": {
       "count": 1

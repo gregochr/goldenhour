@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { indexByWindow } from '../utils/locationSheet.js';
+import { indexByWindow, windowsOf as fromLocationSheet } from '../utils/locationSheet.js';
+import { windowsOf as fromWindowKeys } from '../utils/windowKeys.js';
 import { buildWindowTideIndex, nextAlignedRow } from '../utils/mapTideFit.js';
 import { buildRegionGlossIndex } from '../utils/regionGloss.js';
 import { buildRegionBestIndex } from '../utils/regionsJump.js';
@@ -196,5 +197,11 @@ describe('routeWindowStatus: the missing card', () => {
     expect(status(todayStr, 'AURORA', new Set())).toBe('ok');
     expect(status('2026-11-25', 'SUNSET', new Set())).toBe('ok');
     expect(status(todayStr, 'SUNSET', null)).toBe('ok');
+  });
+});
+
+describe('windowsOf', () => {
+  it('is one function, held by windowKeys and still exported from locationSheet', () => {
+    expect(fromLocationSheet).toBe(fromWindowKeys);
   });
 });
