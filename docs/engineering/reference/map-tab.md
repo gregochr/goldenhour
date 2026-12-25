@@ -425,7 +425,7 @@ the fit like any other (`containerIsUnsized`). Tests: `MapViewCameraHeldWhileHid
 warning on the forecast map so the ones inside stand out; **the area itself is never drawn** (plan section 12). The full account is in
 `weather-warnings.md` ("The places inside a warning, on the Map"); what a Map session must know:
 
-- **A lens in `MapView`'s own state (`warnFilter`), not a dialog and not Find's `focusLensNames`.** No Back layer and no url form: one Back closes the
+- **A lens in `MapView`'s own state (`warnFilter`, `hooks/useWarningLens.js`), not a dialog and not Find's `focusLensNames`.** No Back layer and no url form: one Back closes the
   map and the lens together; ✕, Escape (the last rung of `closeInnerLayer`), the view closing, `clearDoorLens` / the withdrawn-handoff effect, the
   warning leaving the poll and a window step to a window the warning does not apply to all clear it. The window on entry keeps or steps by
   `warningsForMapWindow` through `followWindowRow` (no light-type reset of the star floor and toggles).
