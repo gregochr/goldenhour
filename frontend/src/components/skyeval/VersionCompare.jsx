@@ -20,6 +20,77 @@ function sideText(missSide) {
   return '';
 }
 
+/** The fixtures that moved for one model, or a line saying none did. */
+function MovedFixtures({ moved }) {
+  if (moved.length === 0) return <span className="text-ink-3">No fixture moved by 20 pts or more</span>;
+  return moved.map((mv) => (
+    <span key={mv.fixture} className="flex flex-wrap gap-2" data-testid="sky-eval-compare-moved">
+      <b className={`font-medium ${mv.direction === 'WORSE' ? 'text-danger' : 'text-ok'}`}>
+        {mv.direction === 'WORSE' ? 'worse' : 'better'}
+      </b>
+      {mv.fixture}
+      <span className="text-ink-3">
+        {Math.round(mv.beforePct)}% {'→'} {Math.round(mv.afterPct)}% in band
+        {mv.direction === 'WORSE' ? sideText(mv.missSide) : ''}
+      </span>
+    </span>
+  ));
+}
+
+MovedFixtures.propTypes = { moved: PropTypes.array.isRequired };
+
+/** One model's row of the comparison; a model with no runs on the version shows dashes. */
+function CompareRow({ row }) {
+  return (
+    <div
+      className={`${ROW_GRID} border-t border-line px-1 py-[9px] text-ctl ${row.notRun ? 'text-ink-3' : ''}`}
+      data-testid={`sky-eval-compare-row-${row.model}`}
+    >
+      <span className="flex flex-wrap items-center gap-[7px] font-medium">
+        <ModelName model={row.model} />
+        {row.lanes.length > 0 && <ProdTag />}
+      </span>
+      {row.notRun ? (
+        <>
+          <span className="text-right tabular-nums text-row">{'—'}</span>
+          <span className="max-[759px]:hidden" />
+          <span className="text-right tabular-nums text-row">{'—'}</span>
+          <span />
+          <span className="text-xs max-[759px]:col-span-full" data-testid="sky-eval-compare-notrun">Not run on this version</span>
+        </>
+      ) : (
+        <>
+          <span className="text-right tabular-nums text-row">{formatPct(row.beforePct)}</span>
+          <span className="text-ink-3 max-[759px]:hidden">{'→'}</span>
+          <span className="text-right tabular-nums text-row">{formatPct(row.afterPct)}</span>
+          <span
+            className={`text-right tabular-nums text-row ${CHANGE_TEXT[changeTone(row.deltaPts)]}`}
+            data-testid="sky-eval-compare-change"
+            data-tone={changeTone(row.deltaPts)}
+          >
+            {formatPts(row.deltaPts)}
+          </span>
+          <span className="flex flex-col gap-0.5 tabular-nums text-row text-ink-2 max-[759px]:col-span-full">
+            <MovedFixtures moved={row.moved} />
+          </span>
+        </>
+      )}
+    </div>
+  );
+}
+
+CompareRow.propTypes = {
+  row: PropTypes.shape({
+    model: PropTypes.string.isRequired,
+    lanes: PropTypes.array.isRequired,
+    notRun: PropTypes.bool.isRequired,
+    beforePct: PropTypes.number,
+    afterPct: PropTypes.number,
+    deltaPts: PropTypes.number,
+    moved: PropTypes.array.isRequired,
+  }).isRequired,
+};
+
 /**
  * "Did a change make ratings worse?": version chips, then for the selected version each model's before and after,
  * the change in points and the fixtures that moved by 20 points or more. Served rows, formatted here.
@@ -75,56 +146,7 @@ export default function VersionCompare({ comparisons, now }) {
               <span className="text-right">Change</span>
               <span className="max-[759px]:col-span-full">Fixtures that moved</span>
             </div>
-            {current.rows.map((r) => (
-              <div
-                key={r.model}
-                className={`${ROW_GRID} border-t border-line px-1 py-[9px] text-ctl ${r.notRun ? 'text-ink-3' : ''}`}
-                data-testid={`sky-eval-compare-row-${r.model}`}
-              >
-                <span className="flex flex-wrap items-center gap-[7px] font-medium">
-                  <ModelName model={r.model} />
-                  {r.lanes.length > 0 && <ProdTag />}
-                </span>
-                {r.notRun ? (
-                  <>
-                    <span className="text-right tabular-nums text-row">{'—'}</span>
-                    <span className="max-[759px]:hidden" />
-                    <span className="text-right tabular-nums text-row">{'—'}</span>
-                    <span />
-                    <span className="text-xs max-[759px]:col-span-full" data-testid="sky-eval-compare-notrun">Not run on this version</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="text-right tabular-nums text-row">{formatPct(r.beforePct)}</span>
-                    <span className="text-ink-3 max-[759px]:hidden">{'→'}</span>
-                    <span className="text-right tabular-nums text-row">{formatPct(r.afterPct)}</span>
-                    <span
-                      className={`text-right tabular-nums text-row ${CHANGE_TEXT[changeTone(r.deltaPts)]}`}
-                      data-testid="sky-eval-compare-change"
-                      data-tone={changeTone(r.deltaPts)}
-                    >
-                      {formatPts(r.deltaPts)}
-                    </span>
-                    <span className="flex flex-col gap-0.5 tabular-nums text-row text-ink-2 max-[759px]:col-span-full">
-                      {r.moved.length === 0 ? (
-                        <span className="text-ink-3">No fixture moved by 20 pts or more</span>
-                      ) : r.moved.map((mv) => (
-                        <span key={mv.fixture} className="flex flex-wrap gap-2" data-testid="sky-eval-compare-moved">
-                          <b className={`font-medium ${mv.direction === 'WORSE' ? 'text-danger' : 'text-ok'}`}>
-                            {mv.direction === 'WORSE' ? 'worse' : 'better'}
-                          </b>
-                          {mv.fixture}
-                          <span className="text-ink-3">
-                            {Math.round(mv.beforePct)}% {'→'} {Math.round(mv.afterPct)}% in band
-                            {mv.direction === 'WORSE' ? sideText(mv.missSide) : ''}
-                          </span>
-                        </span>
-                      ))}
-                    </span>
-                  </>
-                )}
-              </div>
-            ))}
+            {current.rows.map((r) => <CompareRow key={r.model} row={r} />)}
           </div>
         </>
       )}

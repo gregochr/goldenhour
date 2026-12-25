@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useMapScreen } from '../../context/MapScreenContext.jsx';
+import { useOlderDayFailure } from '../../context/OlderDayFailureContext.jsx';
 import { foreignModalOverPaneOf } from '../../utils/mapForeignModal.js';
 import {
   fitKeyOf, fitSignature, flashPhaseOf, keyAction, menuFitMode, menuScrollTarget, overflows, stepTarget,
@@ -25,6 +27,34 @@ export function useFlashPhase(flashKey) {
     return () => { clearTimeout(flashTimer); clearTimeout(fadeTimer); };
   }, [flashKey]);
   return flashPhaseOf(flashKey, flashDoneKey, fadeDoneKey);
+}
+
+/**
+ * Drops a failed older-day load when the reader moves to another window or the map view closes (it stays mounted).
+ * Opening and closing the menu does not. A load that fails after the reader has moved off the window it started
+ * from, or after the view closed while it ran, is dropped too. A layout effect, so a dropped one is never painted
+ * or read out.
+ */
+export function useClearOlderDayFailure(activeId, loading) {
+  const offer = useOlderDayFailure();
+  const clear = offer?.clear;
+  const failed = offer?.date;
+  const viewOpen = useMapScreen()?.open ?? true;
+  const seen = useRef(activeId);
+  const running = useRef(null);
+  useLayoutEffect(() => {
+    const moved = seen.current !== activeId;
+    seen.current = activeId;
+    if (loading) {
+      running.current ??= { from: activeId, closed: false };
+      running.current.closed ||= !viewOpen;
+      return;
+    }
+    const load = running.current;
+    running.current = null;
+    const late = load != null && (load.closed || load.from !== activeId);
+    if (failed && (moved || !viewOpen || late)) clear?.();
+  }, [activeId, loading, viewOpen, failed, clear]);
 }
 
 /**
@@ -57,7 +87,7 @@ export function useOpenState(openProp, onOpenChange) {
 function fitMenu(menu) {
   const head = menu.querySelector('.wf-win-menu-head');
   const mode = menuFitMode({
-    maxHeight: parseFloat(globalThis.getComputedStyle(menu).maxHeight),
+    maxHeight: Number.parseFloat(globalThis.getComputedStyle(menu).maxHeight),
     headHeight: head ? head.offsetHeight : 0,
   });
   menu.dataset.fit = mode;
@@ -152,7 +182,7 @@ function useFontsReady() {
   useLayoutEffect(() => {
     if (fontsReady) return undefined;
     let live = true;
-    document.fonts.ready.then(() => { if (live) setFontsReady(true); });
+    void document.fonts.ready.then(() => { if (live) setFontsReady(true); });
     return () => { live = false; };
   }, [fontsReady]);
   return fontsReady;
@@ -233,10 +263,22 @@ export function useBetterFit({
  * re-derived.
  */
 export function useWindowActions({
-  events, activeIndex, onSelect, setOpen, open, rootRef, pillRef, betterRef, betterNext,
+  events, activeIndex, onSelect, setOpen, open, rootRef, menuRef, pillRef, betterRef, betterNext,
   loadable, loading, prevLoads, atStart, atEnd, onLoadOlderDay, registerStep,
 }) {
+  function toPill() {
+    pillRef.current?.focus({ preventScroll: true });
+  }
+
+  /** Closing the menu unmounts whatever in it holds focus, which drops focus to <body>: the pill takes it first. */
+  function closeMenu() {
+    if (menuRef.current?.contains(document.activeElement)) toPill();
+    setOpen(false);
+  }
+
   function selectRow(row) {
+    // Any press in the control, not only one that left focus in the menu. Never from outside it.
+    if (rootRef.current?.contains(document.activeElement)) toPill();
     setOpen(false);
     onSelect(row);
   }
@@ -281,7 +323,11 @@ export function useWindowActions({
     }
     const next = stepTarget(activeIndex, delta, events.length);
     if (next == null) return;
-    setOpen(false);
+    // Landing on an end disables that stepper; a focused button that turns disabled drops focus to <body>, where the
+    // arrow keys are never heard. The pill takes it first; its name catches up as the window changes.
+    const ends = next === events.length - 1 ? 'wf-win-next' : next === 0 && !loadable && 'wf-win-prev';
+    if (ends && document.activeElement?.dataset.testid === ends) toPill();
+    closeMenu();
     onSelect(events[next]);
   }
 
@@ -293,6 +339,11 @@ export function useWindowActions({
   });
 
   function onKeyDown(e) {
+    // Enter held on a stepper, a menu row or the Load row moves focus to the pill; its repeats must not press the pill.
+    if (e.key === 'Enter' && e.repeat && e.target === pillRef.current) {
+      e.preventDefault();
+      return;
+    }
     // ⚠️ Stand down entirely while a dialog from OUTSIDE the map pane is over it — the same
     // predicate `MapView`'s pane handler and the drilldown's two panels read. Without it this
     // operates the map BEHIND an open sheet: `map-landing-plan.md`
@@ -318,7 +369,7 @@ export function useWindowActions({
       step(1);
     } else if (action === 'close') {
       e.preventDefault();
-      setOpen(false);
+      closeMenu();
     }
   }
 
@@ -342,4 +393,16 @@ export function usePulldownFocus(open, toggleRef) {
     }
     wasOpen.current = open;
   }, [open, toggleRef]);
+}
+
+/**
+ * The empty-day line for the status region. Once a failed load has been said over it, the same line is not said
+ * again when the failure goes: a region repeats whatever it is handed back. Where `‹` is disabled it is that
+ * button's description, so it stays. Nothing to reset: the empty day is the oldest one fetched and fetched days
+ * are only added to, so a line that has gone does not come back for the same day.
+ */
+export function useUnsaidLine(noStoredLine, failedLine, atStart) {
+  const [superseded, setSuperseded] = useState(null);
+  if (failedLine && noStoredLine && superseded !== noStoredLine) setSuperseded(noStoredLine);
+  return noStoredLine === superseded && !atStart ? null : noStoredLine;
 }
