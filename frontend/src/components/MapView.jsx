@@ -242,7 +242,7 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
   const {
     userHasOverriddenEvent, setUserHasOverriddenEvent, eventType, setEventType, localNightDate, setLocalNightDate,
     forwardedDateRef, auroraJumpSpentRef, nightDate,
-  } = useMapWindowState({ locations, date, dateChoice });
+  } = useMapWindowState({ locations, date, dateChoice, isLite: role === 'LITE_USER' });
   const [selectedLocationName, setSelectedLocationName] = useState(null);
   const [zoom, setZoom] = useState(9);
   // What the tab's status region says about the last toggle — see `components/map/MapStatusAndDoors.jsx`.
