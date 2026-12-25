@@ -2,8 +2,18 @@ import PropTypes from 'prop-types';
 import { labelClass, selectClass } from '../users/userFormClasses.js';
 import { toggleSticky } from '../../utils/locationEdit.js';
 
+/** How a held button looks while a save is out: `aria-disabled`, never `disabled`, so focus stays. */
+export const heldButtonClass = 'aria-disabled:cursor-default aria-disabled:opacity-50';
+
+/**
+ * A field's classes, dimmed while it is held. Lighter than a held button: it shows a value the admin still has to read.
+ */
+export function heldFieldClass(base, held) {
+  return held ? `${base} cursor-default opacity-80` : base;
+}
+
 /** A toggle button's shared box: 44px tall on a phone (the touch-target rule). */
-const TOGGLE_BASE = 'inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-ctl transition-colors focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11 disabled:cursor-not-allowed disabled:opacity-40';
+const TOGGLE_BASE = 'inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-ctl transition-colors focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11 disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:cursor-default aria-disabled:opacity-80';
 
 /** Selected looks per variant: a segment is filled ink on dark text; a tint is the tide colour with a tick. */
 const TOGGLE_ON = {
@@ -23,14 +33,15 @@ const TOGGLE_OFF = 'border-edge bg-chip text-ink-2 hover:border-ink-3 hover:text
  * @param {(next: Array<string>) => void} props.onChange called with the new values
  * @param {'segment'|'tint'} [props.variant] the selected look: filled ink, or tide tint with a tick
  * @param {boolean} [props.disabled] mutes and disables every option
+ * @param {boolean} [props.held] a save is out: every option is `aria-disabled` and its press ignored
  * @param {string} props.testIdPrefix each option's test id is {@code {prefix}-{value}}, the group's is {@code {prefix}s}
  * @param {string} props.label the group's accessible name
  */
 export function ToggleGroup({
-  options, selected, onChange, variant = 'segment', disabled = false, testIdPrefix, label,
+  options, selected, onChange, variant = 'segment', disabled = false, held = false, testIdPrefix, label,
 }) {
   function press(value) {
-    if (disabled) return;
+    if (disabled || held) return;
     const next = toggleSticky(selected, value);
     if (next) onChange(next);
   }
@@ -45,6 +56,7 @@ export function ToggleGroup({
             title={option.label}
             aria-pressed={on}
             disabled={disabled}
+            aria-disabled={(held && !disabled) || undefined}
             onClick={() => press(option.value)}
             className={`${TOGGLE_BASE} ${on ? TOGGLE_ON[variant] : TOGGLE_OFF}`}
             data-testid={`${testIdPrefix}-${option.value}`}
@@ -64,6 +76,7 @@ ToggleGroup.propTypes = {
   onChange: PropTypes.func.isRequired,
   variant: PropTypes.oneOf(['segment', 'tint']),
   disabled: PropTypes.bool,
+  held: PropTypes.bool,
   testIdPrefix: PropTypes.string.isRequired,
   label: PropTypes.string.isRequired,
 };
@@ -114,10 +127,18 @@ FieldError.propTypes = { message: PropTypes.string, children: PropTypes.node, te
  * @param {string} props.value the chosen region id as text, or ''
  * @param {(value: string) => void} props.onChange called with the new id as text
  * @param {string} props.testId the select's test id
+ * @param {boolean} [props.held] a save is out: `aria-disabled` (the caller ignores the pick)
  */
-export function RegionSelect({ id, regions, value, onChange, testId }) {
+export function RegionSelect({ id, regions, value, onChange, testId, held = false }) {
   return (
-    <select id={id} className={selectClass} value={value} onChange={(e) => onChange(e.target.value)} data-testid={testId}>
+    <select
+      id={id}
+      className={heldFieldClass(selectClass, held)}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      aria-disabled={held || undefined}
+      data-testid={testId}
+    >
       <option value="">— None —</option>
       {regions.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
     </select>
@@ -130,6 +151,7 @@ RegionSelect.propTypes = {
   value: PropTypes.string.isRequired,
   onChange: PropTypes.func.isRequired,
   testId: PropTypes.string.isRequired,
+  held: PropTypes.bool,
 };
 
 /**
@@ -145,8 +167,9 @@ RegionSelect.propTypes = {
  * @param {(value: string) => void} props.onChange called with the new id as text
  * @param {boolean} props.canBeEmpty whether "No sub-region" is a choice
  * @param {string} props.testId the select's test id
+ * @param {boolean} [props.held] a save is out: `aria-disabled` (the caller ignores the pick)
  */
-export function SubRegionSelect({ id, subRegions, regionId, value, onChange, canBeEmpty, testId }) {
+export function SubRegionSelect({ id, subRegions, regionId, value, onChange, canBeEmpty, testId, held = false }) {
   const options = subRegions.filter((a) => String(a.regionId) === String(regionId));
   if (options.length === 0) return null;
   return (
@@ -154,10 +177,11 @@ export function SubRegionSelect({ id, subRegions, regionId, value, onChange, can
       <label htmlFor={id} className={labelClass}>Sub-region</label>
       <select
         id={id}
-        className={selectClass}
+        className={heldFieldClass(selectClass, held)}
         aria-label="Sub-region"
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        aria-disabled={held || undefined}
         data-testid={testId}
       >
         {canBeEmpty && <option value="">— No sub-region —</option>}
@@ -179,19 +203,21 @@ SubRegionSelect.propTypes = {
   onChange: PropTypes.func.isRequired,
   canBeEmpty: PropTypes.bool.isRequired,
   testId: PropTypes.string.isRequired,
+  held: PropTypes.bool,
 };
 
-/** A labelled checkbox row. */
-export function CheckRow({ label, checked, onChange, testId, hint = null }) {
+/** A labelled checkbox row; `held` while a save is out (`aria-disabled`, the caller ignores the tick). */
+export function CheckRow({ label, checked, onChange, testId, hint = null, held = false }) {
   const hintId = `${testId}-hint`;
   return (
     <div>
-      <label className="flex cursor-pointer items-start gap-2 text-ctl text-ink max-[639px]:min-h-11 max-[639px]:items-center">
+      <label className={`flex items-start gap-2 text-ctl text-ink max-[639px]:min-h-11 max-[639px]:items-center ${held ? 'cursor-default opacity-80' : 'cursor-pointer'}`}>
         <input
           className="mt-0.5 shrink-0 max-[639px]:mt-0 max-[639px]:size-5"
           type="checkbox"
           checked={checked}
           onChange={(e) => onChange(e.target.checked)}
+          aria-disabled={held || undefined}
           aria-describedby={hint ? hintId : undefined}
           data-testid={testId}
         />
@@ -208,7 +234,8 @@ CheckRow.propTypes = {
   onChange: PropTypes.func.isRequired,
   testId: PropTypes.string.isRequired,
   hint: PropTypes.string,
+  held: PropTypes.bool,
 };
 
 /** A small secondary button inside a form (Suggest, Clear), 44px on a phone. */
-export const miniButtonClass = 'rounded-md border border-edge bg-chip px-2.5 py-1 text-xs text-ink-2 hover:border-ink-3 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 max-[639px]:min-h-11';
+export const miniButtonClass = 'rounded-md border border-edge bg-chip px-2.5 py-1 text-xs text-ink-2 hover:border-ink-3 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-default aria-disabled:opacity-50 max-[639px]:min-h-11';

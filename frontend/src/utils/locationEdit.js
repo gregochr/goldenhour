@@ -485,29 +485,31 @@ export function editPayload(values, coastal, [heightFields, tideFields, driveFie
 }
 
 /**
- * The form after a save whose other-names write failed: the location itself is saved, so what the form holds for
+ * The form after a save whose other-names write failed: the location itself is saved, so what that save SENT for
  * region, sub-region, heights, tide point and coordinates is now the stored truth (a second save must resend none
- * of it).
+ * of it). The baselines come from the values as sent, never from the form of the moment.
  *
- * @param {object} prev the form values
- * @returns {object} the form values with every baseline moved to what they hold
+ * @param {object} prev the form values now
+ * @param {object} [sent] the values the save sent; the same as {@code prev} when the form has not moved
+ * @returns {object} {@code prev} with every baseline moved to what was sent
  */
-export function withSavedBaselines(prev) {
-  const floorSet = !prev.floorCleared && prev.floorLat !== null && prev.floorLng !== null;
+export function withSavedBaselines(prev, sent = prev) {
+  const floorSet = !sent.floorCleared && sent.floorLat !== null && sent.floorLng !== null;
   return {
     ...prev,
-    regionBaseline: prev.regionId,
-    subRegionBaseline: prev.subRegionId,
-    elevationBaseline: parseMetres(prev.elevation),
+    regionBaseline: sent.regionId,
+    // A sub-region that had not loaded was not part of the save: what has landed since is its own baseline.
+    subRegionBaseline: sent.subRegionsLoaded === false ? prev.subRegionBaseline : sent.subRegionId,
+    elevationBaseline: parseMetres(sent.elevation),
     floorBaseline: floorSet
-      ? { metres: parseMetres(prev.floorMetres), lat: prev.floorLat, lng: prev.floorLng }
+      ? { metres: parseMetres(sent.floorMetres), lat: sent.floorLat, lng: sent.floorLng }
       : null,
     floorCleared: false,
-    tideBaseline: tidePointBaseline(prev),
-    drivePointBaseline: prev.drivePoint ? { ...prev.drivePoint } : null,
+    tideBaseline: tidePointBaseline(sent),
+    drivePointBaseline: sent.drivePoint ? { ...sent.drivePoint } : null,
     drivePointRequired: false,
-    latBaseline: Number.parseFloat(prev.lat),
-    lonBaseline: Number.parseFloat(prev.lon),
+    latBaseline: Number.parseFloat(sent.lat),
+    lonBaseline: Number.parseFloat(sent.lon),
   };
 }
 

@@ -5,7 +5,7 @@ import DrivePointField from './DrivePointField.jsx';
 import KvList from '../data/KvList.jsx';
 import { PANEL_EDIT_FORM_ATTR } from '../../hooks/usePanelEscape.js';
 import {
-  CheckRow, Field, FieldError, RegionSelect, SubRegionSelect, ToggleGroup,
+  CheckRow, Field, FieldError, RegionSelect, SubRegionSelect, ToggleGroup, heldButtonClass, heldFieldClass,
 } from './LocationFormParts.jsx';
 import { inputClass, textButtonClass } from '../users/userFormClasses.js';
 import { LOCATION_TYPES, TIDE_TYPES } from '../../utils/locationEdit.js';
@@ -64,6 +64,8 @@ Detected.propTypes = { enriching: PropTypes.bool.isRequired, data: PropTypes.obj
  * brightness and grid cell; "Enter coordinates instead" swaps to a name, latitude and longitude. Then Type, Light and
  * Tides worth shooting (as in Edit), the Overlooks water, Coastal tidal and Mist-prone checkboxes, and Region (enabled
  * regions only) with its Sub-region. Add location is disabled until there is a result or valid manual coordinates.
+ * While this form's add is out it is held (fields read-only, everything else `aria-disabled`). An add left out by a
+ * form since closed only holds the Add button.
  *
  * @param {object} props
  * @param {object} props.add the {@code useLocationAdd} result
@@ -75,6 +77,8 @@ Detected.propTypes = { enriching: PropTypes.bool.isRequired, data: PropTypes.obj
 export default function LocationAddForm({ add, regions, subRegions, onSubmit, onCancel }) {
   const { form } = add;
   const coastal = form.locationTypes.includes('SEASCAPE');
+  const held = add.saving;
+  const busy = add.saving || add.pending === true;
   // A validation message sits under its field; only a refusal from the server (no field) sits under the form.
   const errorFor = (field) => (add.errorField === field ? add.error : '');
   const unplaced = add.errorField == null ? add.error : '';
@@ -96,12 +100,13 @@ export default function LocationAddForm({ add, regions, subRegions, onSubmit, on
       </button>
       <button
         type="button"
-        className="btn-primary max-[639px]:min-h-11"
+        className={`btn-primary max-[639px]:min-h-11 ${heldButtonClass} aria-disabled:hover:bg-on`}
         onClick={onSubmit}
-        disabled={!add.canSubmit || add.saving}
+        disabled={!add.canSubmit && !held}
+        aria-disabled={busy || undefined}
         data-testid="location-add-submit"
       >
-        {add.saving ? 'Adding…' : 'Add location'}
+        {busy ? 'Adding…' : 'Add location'}
       </button>
     </div>
   );
@@ -125,7 +130,8 @@ export default function LocationAddForm({ add, regions, subRegions, onSubmit, on
                     id="place-name"
                     type="text"
                     autoComplete="off"
-                    className={inputClass}
+                    className={heldFieldClass(inputClass, held)}
+                    readOnly={held}
                     placeholder="e.g. Bamburgh, Northumberland"
                     value={form.placeName}
                     onChange={(e) => add.set('placeName', e.target.value)}
@@ -134,9 +140,10 @@ export default function LocationAddForm({ add, regions, subRegions, onSubmit, on
                   />
                   <button
                     type="button"
-                    className="btn-secondary shrink-0 text-xs max-[639px]:min-h-11"
+                    className={`btn-secondary shrink-0 text-xs max-[639px]:min-h-11 ${heldButtonClass} aria-disabled:hover:bg-chip`}
                     onClick={add.geocode}
                     disabled={add.geocoding}
+                    aria-disabled={held || undefined}
                     data-testid="geocode-btn"
                   >
                     {add.geocoding ? 'Looking up...' : 'Look up'}
@@ -166,8 +173,9 @@ export default function LocationAddForm({ add, regions, subRegions, onSubmit, on
               )}
               <button
                 type="button"
-                className={`${textButtonClass} self-start underline`}
+                className={`${textButtonClass} ${heldButtonClass} self-start underline`}
                 onClick={add.enterManually}
+                aria-disabled={held || undefined}
                 data-testid="manual-entry-btn"
               >
                 Enter coordinates instead
@@ -180,7 +188,8 @@ export default function LocationAddForm({ add, regions, subRegions, onSubmit, on
                   id="manual-name"
                   type="text"
                   autoComplete="off"
-                  className={inputClass}
+                  className={heldFieldClass(inputClass, held)}
+                  readOnly={held}
                   placeholder="e.g. Bamburgh Castle"
                   value={form.manualName}
                   onChange={(e) => add.set('manualName', e.target.value)}
@@ -194,7 +203,8 @@ export default function LocationAddForm({ add, regions, subRegions, onSubmit, on
                     id="manual-lat"
                     type="number"
                     step="any"
-                    className={MONO_INPUT}
+                    className={heldFieldClass(MONO_INPUT, held)}
+                    readOnly={held}
                     placeholder="e.g. 55.6089"
                     value={form.manualLat}
                     onChange={(e) => add.set('manualLat', e.target.value)}
@@ -207,7 +217,8 @@ export default function LocationAddForm({ add, regions, subRegions, onSubmit, on
                     id="manual-lon"
                     type="number"
                     step="any"
-                    className={MONO_INPUT}
+                    className={heldFieldClass(MONO_INPUT, held)}
+                    readOnly={held}
                     placeholder="e.g. -1.7099"
                     value={form.manualLon}
                     onChange={(e) => add.set('manualLon', e.target.value)}
@@ -218,8 +229,9 @@ export default function LocationAddForm({ add, regions, subRegions, onSubmit, on
               </div>
               <button
                 type="button"
-                className={`${textButtonClass} self-start underline`}
+                className={`${textButtonClass} ${heldButtonClass} self-start underline`}
                 onClick={add.backToLookup}
+                aria-disabled={held || undefined}
                 data-testid="back-to-geocode-btn"
               >
                 Back to place lookup
@@ -239,6 +251,7 @@ export default function LocationAddForm({ add, regions, subRegions, onSubmit, on
               error={errorFor('drivePoint')}
               testIdPrefix="location-add-drive-point"
               errorTestId="location-add-error"
+              held={held}
             />
           </div>
         )}
@@ -251,6 +264,7 @@ export default function LocationAddForm({ add, regions, subRegions, onSubmit, on
               selected={form.locationTypes}
               onChange={add.changeTypes}
               testIdPrefix="type-chip"
+              held={held}
             />
           </Field>
           <Field label="Light">
@@ -261,6 +275,7 @@ export default function LocationAddForm({ add, regions, subRegions, onSubmit, on
               onChange={(next) => add.set('solarEventTypes', next)}
               variant="tint"
               testIdPrefix="solar-chip"
+              held={held}
             />
           </Field>
           <Field label="Tides worth shooting" hint="Seascapes need at least one.">
@@ -272,6 +287,7 @@ export default function LocationAddForm({ add, regions, subRegions, onSubmit, on
               variant="tint"
               disabled={!coastal}
               testIdPrefix="tide-chip"
+              held={held}
             />
             <FieldError message={errorFor('tides')} testId="location-add-error" />
           </Field>
@@ -281,12 +297,14 @@ export default function LocationAddForm({ add, regions, subRegions, onSubmit, on
               checked={form.overlooksWater}
               onChange={(checked) => add.set('overlooksWater', checked)}
               testId="overlooks-water-checkbox"
+              held={held}
             />
             <CheckRow
               label="Coastal tidal"
               checked={form.coastalTidal}
               onChange={(checked) => add.set('coastalTidal', checked)}
               testId="coastal-tidal-checkbox"
+              held={held}
             />
             <CheckRow
               label="Mist-prone"
@@ -294,6 +312,7 @@ export default function LocationAddForm({ add, regions, subRegions, onSubmit, on
               checked={form.mistProne}
               onChange={(checked) => add.set('mistProne', checked)}
               testId="mist-prone-checkbox"
+              held={held}
             />
           </div>
         </div>
@@ -307,6 +326,7 @@ export default function LocationAddForm({ add, regions, subRegions, onSubmit, on
                 value={form.regionId}
                 onChange={add.changeRegion}
                 testId="add-region"
+                held={held}
               />
             </Field>
             <SubRegionSelect
@@ -317,6 +337,7 @@ export default function LocationAddForm({ add, regions, subRegions, onSubmit, on
               onChange={(value) => add.set('subRegionId', value)}
               canBeEmpty
               testId="add-sub-region"
+              held={held}
             />
           </div>
           <FieldError message={unplaced} testId="location-add-error" />

@@ -189,6 +189,9 @@ describe('a save and what it may still touch', () => {
     hold(updateLocation);
     const { result } = setup();
     const one = start(() => result.current.save());
+    // A second save of the same draft is refused while the first is out, so the newer save is another draft's.
+    act(() => result.current.cancel());
+    act(() => result.current.start(LOC));
     start(() => result.current.save());
 
     await settle(first, 'reject', NO_ROUTE, one);

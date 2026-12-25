@@ -4,7 +4,9 @@ import PanelShell from '../data/PanelShell.jsx';
 import { PANEL_EDIT_FORM_ATTR } from '../../hooks/usePanelEscape.js';
 import DrivePointField from './DrivePointField.jsx';
 import LocationEditMore from './LocationEditMore.jsx';
-import { Field, FieldError, RegionSelect, SubRegionSelect, ToggleGroup } from './LocationFormParts.jsx';
+import {
+  Field, FieldError, RegionSelect, SubRegionSelect, ToggleGroup, heldButtonClass, heldFieldClass,
+} from './LocationFormParts.jsx';
 import { inputClass, textButtonClass } from '../users/userFormClasses.js';
 import { LOCATION_TYPES, TIDE_TYPES } from '../../utils/locationEdit.js';
 import { LIGHT_TOKENS, locationMeta } from '../../utils/locationAdmin.js';
@@ -26,7 +28,8 @@ function errorFor(editor, field) {
  *
  * <p>The state and the save sequence live in {@code useLocationEditor}; this only draws them. Each validation message
  * shows under its own field, and a refusal that belongs to no single field (a server error) shows under the form.
- * Esc in any field of this form cancels the edit (the {@link PANEL_EDIT_FORM_ATTR} marks it for {@code usePanelEscape}).
+ * While a save is out the form is held: fields read-only, everything else `aria-disabled` (never `disabled`, which
+ * would drop focus). Esc in any field of this form cancels the edit (the {@link PANEL_EDIT_FORM_ATTR} marks it for {@code usePanelEscape}).
  *
  * @param {object} props
  * @param {object} props.location the location being edited, as the list holds it
@@ -40,6 +43,7 @@ function errorFor(editor, field) {
 export default function LocationEditForm({ location, editor, regions, subRegions, aliasesFailed, onClose, onCancel }) {
   const v = editor.values;
   const coastal = v.locationTypes.includes('SEASCAPE');
+  const held = editor.saving;
   const regionOptions = regions.filter((r) => r.enabled || String(r.id) === v.regionId);
 
   // The message sits under its field, which may be scrolled out of sight behind the pinned footer: bring it in.
@@ -55,9 +59,10 @@ export default function LocationEditForm({ location, editor, regions, subRegions
       </button>
       <button
         type="button"
-        className="btn-primary max-[639px]:min-h-11"
+        className={`btn-primary max-[639px]:min-h-11 ${heldButtonClass} aria-disabled:hover:bg-on`}
         onClick={editor.save}
-        disabled={editor.saving || v.floorBusy === true}
+        disabled={v.floorBusy === true}
+        aria-disabled={held || undefined}
         data-testid="location-edit-save"
       >
         {editor.saving ? 'Saving…' : 'Save changes'}
@@ -84,7 +89,8 @@ export default function LocationEditForm({ location, editor, regions, subRegions
               id="location-edit-name"
               type="text"
               autoComplete="off"
-              className={inputClass}
+              className={heldFieldClass(inputClass, held)}
+              readOnly={held}
               value={v.name}
               onChange={(e) => editor.change('name', e.target.value)}
               aria-invalid={editor.errorField === 'name' || undefined}
@@ -98,7 +104,8 @@ export default function LocationEditForm({ location, editor, regions, subRegions
                 id="location-edit-lat"
                 type="number"
                 step="any"
-                className={MONO_INPUT}
+                className={heldFieldClass(MONO_INPUT, held)}
+                readOnly={held}
                 value={v.lat}
                 onChange={(e) => editor.change('lat', e.target.value)}
                 aria-invalid={editor.errorField === 'lat' || undefined}
@@ -111,7 +118,8 @@ export default function LocationEditForm({ location, editor, regions, subRegions
                 id="location-edit-lon"
                 type="number"
                 step="any"
-                className={MONO_INPUT}
+                className={heldFieldClass(MONO_INPUT, held)}
+                readOnly={held}
                 value={v.lon}
                 onChange={(e) => editor.change('lon', e.target.value)}
                 aria-invalid={editor.errorField === 'lon' || undefined}
@@ -129,6 +137,7 @@ export default function LocationEditForm({ location, editor, regions, subRegions
             error={errorFor(editor, 'drivePoint')}
             testIdPrefix="location-edit-drive-point"
             errorTestId="location-edit-error"
+            held={held}
           />
         </div>
 
@@ -140,6 +149,7 @@ export default function LocationEditForm({ location, editor, regions, subRegions
               selected={v.locationTypes}
               onChange={(next) => editor.change('locationTypes', next)}
               testIdPrefix="type-chip"
+              held={held}
             />
             <FieldError message={errorFor(editor, 'types')} />
           </Field>
@@ -151,6 +161,7 @@ export default function LocationEditForm({ location, editor, regions, subRegions
               onChange={(next) => editor.patch({ solarEventTypes: next })}
               variant="tint"
               testIdPrefix="solar-chip"
+              held={held}
             />
           </Field>
           <Field label="Tides worth shooting" hint="Seascapes need at least one.">
@@ -162,6 +173,7 @@ export default function LocationEditForm({ location, editor, regions, subRegions
               variant="tint"
               disabled={!coastal}
               testIdPrefix="tide-chip"
+              held={held}
             />
             <FieldError message={errorFor(editor, 'tides')} />
           </Field>
@@ -175,6 +187,7 @@ export default function LocationEditForm({ location, editor, regions, subRegions
               value={v.regionId}
               onChange={(value) => editor.change('regionId', value)}
               testId="location-edit-region"
+              held={held}
             />
           </Field>
           <SubRegionSelect
@@ -185,6 +198,7 @@ export default function LocationEditForm({ location, editor, regions, subRegions
             onChange={(value) => editor.change('subRegionId', value)}
             canBeEmpty={!v.subRegionBaseline || v.regionId !== v.regionBaseline}
             testId="location-edit-sub-region"
+            held={held}
           />
         </div>
 

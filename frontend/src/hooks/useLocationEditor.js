@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { updateLocation, fetchValleyFloorCandidates, fetchValleyFloorCell } from '../api/forecastApi.js';
 import { setLocationAliases } from '../api/areaApi.js';
 import { parseAliases, formatAliases } from '../utils/aliasText.js';
+import useHeldActions from './useHeldActions.js';
 import {
   applyEditChange, buildEditValues, locationSaveFailure, planEditSave, withSavedBaselines,
 } from '../utils/locationEdit.js';
@@ -20,6 +21,11 @@ async function writeOtherNames(id, aliases, setAliasesByLocation) {
   } catch (aliasErr) {
     return { error: aliasErr };
   }
+}
+
+/** Whether the other names loaded and then moved off the text they started with. */
+function namesEdited(values) {
+  return values.aliasesLoaded && values.aliases !== values.aliasesBaseline;
 }
 
 /**
@@ -210,6 +216,9 @@ function useValleyFloor({ values, setValues, floorTokenRef }) {
  * field moved off the text it started with. If that last write fails, the location is saved: every baseline moves to
  * what the form holds (a second save resends nothing) and the message says only the other names were not.
  *
+ * <p>While a save is out the draft does not change: every setter the form reaches ignores its call (one wrap, at the
+ * foot of this hook) and a second {@code save} sends nothing. Opening or cancelling leaves that draft behind.
+ *
  * <p>A form opened before the areas or the other names landed starts that part when it does ("late fill"): it was
  * disabled, so nothing the admin typed can be lost, and the baseline is set then, never read as "cleared".
  *
@@ -231,11 +240,16 @@ export default function useLocationEditor({
   } = useEditDraft({ areas, subRegions, aliasesByLocation });
   const { suggestFloor, pickFloor, changeFloorHeight, clearFloor } = useValleyFloor({ values, setValues, floorTokenRef });
 
+  // The token of the save that is out, or null: the draft is held while it is the newest one.
+  const outTokenRef = useRef(null);
+  const isHeld = useCallback(() => outTokenRef.current === saveTokenRef.current, [saveTokenRef]);
+
   /**
    * Validates and saves. Resolves true when the edit is fully saved (the editor has closed), false otherwise
    * (a validation message, a refusal, or the other-names failure, which leaves the editor open).
    */
   async function save() {
+    if (isHeld()) return false;
     const plan = planEditSave(values);
     if (plan.error) {
       setError(plan.error);
@@ -243,6 +257,7 @@ export default function useLocationEditor({
       return false;
     }
     const token = ++saveTokenRef.current;
+    outTokenRef.current = token;
     const id = editingId;
     // After any await the draft may have moved on (another row opened, or Cancel): then nothing here touches the form.
     const current = () => token === saveTokenRef.current;
@@ -258,13 +273,12 @@ export default function useLocationEditor({
       // was edited: an unedited field must never overwrite names it may not have seen.
       // The comparison is against the text the field STARTED with (recorded when the editor opened, or when
       // the names landed), never the live map: an editor opened before the load must not read as "cleared".
-      const namesEdited = values.aliasesLoaded && values.aliases !== values.aliasesBaseline;
-      const namesFailure = namesEdited ? await writeOtherNames(id, values.aliases, setAliasesByLocation) : null;
+      const namesFailure = namesEdited(values) ? await writeOtherNames(id, values.aliases, setAliasesByLocation) : null;
       await refreshLocations();
       onLocationsChanged();
       if (!current()) return false;
       if (namesFailure) {
-        setValues((prev) => (prev ? withSavedBaselines(prev) : prev));
+        setValues((prev) => (prev ? withSavedBaselines(prev, values) : prev));
         setError('Location saved; its other names were not');
         setErrorField('aliases');
         setAliasDetail(namesFailure.error?.response?.data?.error ?? '');
@@ -281,12 +295,16 @@ export default function useLocationEditor({
       }
       return false;
     } finally {
-      if (current()) setSaving(false);
+      if (current()) {
+        outTokenRef.current = null;
+        setSaving(false);
+      }
     }
   }
 
-  return {
-    editingId, values, error, errorField, aliasDetail, saving,
-    start, cancel, discard, change, patch, suggestFloor, pickFloor, changeFloorHeight, clearFloor, clearTidePoint, setDrivePoint, save,
-  };
+  const actions = useHeldActions(isHeld, {
+    change, patch, suggestFloor, pickFloor, changeFloorHeight, clearFloor, clearTidePoint, setDrivePoint,
+  });
+
+  return { editingId, values, error, errorField, aliasDetail, saving, start, cancel, discard, save, ...actions };
 }

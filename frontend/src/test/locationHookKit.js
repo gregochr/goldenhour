@@ -2,7 +2,7 @@
  * The set-up shared by the location hook and drive-point suites. The vi.mock calls stay in each suite, so this file
  * imports no mocked module.
  */
-import { act } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { vi } from 'vitest';
 
 /** The forecast API as the editor's hook sees it, every call a fresh mock. */
@@ -61,4 +61,51 @@ export function editorProps(overrides = {}) {
     onLocationsChanged: vi.fn(),
     ...overrides,
   };
+}
+
+/** Opens a location's panel from its row, then its edit form (the view must be mounted). */
+export async function openEdit(id) {
+  fireEvent.click(await screen.findByTestId(`locations-row-${id}`));
+  fireEvent.click(await screen.findByTestId(`edit-location-${id}`));
+}
+
+/** A SEASCAPE with a floor, a tide point, a drive point, a region and a sub-region: every control the form has. */
+export const FULL_PLACE = {
+  id: 9, name: 'Latrigg', lat: 54.6, lon: -3.1, enabled: true,
+  solarEventType: ['SUNRISE', 'SUNSET'], locationType: ['SEASCAPE'], tideType: ['HIGH', 'LOW'],
+  region: { id: 2 }, elevationMetres: 190, overlooksWater: true, mistProne: false,
+  valleyFloorMetres: 90, valleyFloorLat: 54.61, valleyFloorLng: -3.12, tideLat: 54.62, tideLng: -3.13,
+  drivePointName: 'Keswick', drivePointLat: 54.6, drivePointLon: -3.13,
+};
+
+/** Every form control in a panel except the ways out of it (Cancel and the close mark). */
+export function formControls(panel) {
+  return [...panel.querySelectorAll('input, select, textarea, button')]
+    .filter((el) => !/(-cancel|-close)$/.test(el.dataset.testid ?? ''))
+    .filter((el) => !/^Close/.test(el.getAttribute('aria-label') ?? ''));
+}
+
+/** True when a control tells the reader it is held, or was already unusable. */
+export function isHeldControl(el) {
+  if (el.disabled || el.getAttribute('aria-disabled') === 'true') return true;
+  return el.matches('input:not([type="checkbox"]), textarea') && el.readOnly;
+}
+
+/** Tries to change or press every control. */
+export function pokeControls(controls) {
+  controls.forEach((el) => {
+    if (el.type === 'checkbox' || el.tagName === 'BUTTON') fireEvent.click(el);
+    else if (el.tagName === 'SELECT') fireEvent.change(el, { target: { value: el.options[0].value } });
+    else {
+      fireEvent.change(el, { target: { value: el.type === 'number' ? '7' : 'typed' } });
+      fireEvent.keyDown(el, { key: 'Enter' });
+    }
+  });
+}
+
+/** What the form shows: every control's value, tick and pressed state. */
+export function formSnapshot(panel) {
+  return formControls(panel).map((el) => [
+    el.dataset.testid ?? el.textContent, el.value, el.checked ?? null, el.getAttribute('aria-pressed'),
+  ]);
 }
