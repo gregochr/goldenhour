@@ -7,3 +7,8 @@ simulation; the location enrichment lookup and the drive-point search accepted n
 coordinates too. Each now answers 400. The enrichment lookup and the drive-point search also refuse
 finite coordinates off the globe, as the valley-floor lookups already did. The app's own forms could
 not send any of these.
+
+A new location's grid cell must now be on the globe, and a pin that is not is no longer sent to the
+road-routing service before being refused. Changing a job's schedule now answers 400, instead of
+failing or silently storing something else, when the delay is not a whole number of milliseconds or
+is over 7 days, or the cron expression is not text. A longer delay that is already stored still runs.

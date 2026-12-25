@@ -352,6 +352,7 @@ class NonFiniteNumberRefusalTest extends AbstractControllerTest {
                 .andExpect(jsonPath("$.error").value(message));
 
         verifyNothingWritten();
+        verifyNoInteractions(ors);
     }
 
     @ParameterizedTest(name = "{0}")
@@ -527,7 +528,7 @@ class NonFiniteNumberRefusalTest extends AbstractControllerTest {
                     .extracting(invocation -> invocation.getMethod().getName())
                     .doesNotContain("save", "updateDrivePoint");
         }
-        verifyNoInteractions(users, postcodes, auroraState, ors);
+        verifyNoInteractions(users, postcodes, auroraState);
     }
 
     private void simulatedWarningEchoes() {

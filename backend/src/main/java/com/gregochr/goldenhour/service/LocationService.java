@@ -206,8 +206,8 @@ public class LocationService {
         if (!Double.isFinite(request.lon()) || request.lon() < MIN_LON || request.lon() > MAX_LON) {
             throw new IllegalArgumentException(LONGITUDE_OUT_OF_RANGE);
         }
-        requireFiniteIfPresent(request.gridLat(), LATITUDE_OUT_OF_RANGE);
-        requireFiniteIfPresent(request.gridLng(), LONGITUDE_OUT_OF_RANGE);
+        requireWithinIfPresent(request.gridLat(), MAX_LAT, LATITUDE_OUT_OF_RANGE);
+        requireWithinIfPresent(request.gridLng(), MAX_LON, LONGITUDE_OUT_OF_RANGE);
         requireFiniteIfPresent(request.skyBrightnessSqm(), "Sky brightness must be a number");
         if (locationRepository.existsByName(request.name())) {
             throw new IllegalArgumentException("A location named '" + request.name() + "' already exists");
@@ -215,6 +215,21 @@ public class LocationService {
         nameGuard.locationNameClash(request.name().trim(), null).ifPresent(clash -> {
             throw new IllegalArgumentException(clash);
         });
+    }
+
+    /**
+     * Rejects an optional coordinate that is present but not within {@code ±limit}; null is left alone.
+     *
+     * @param value   the coordinate, or null
+     * @param limit   the largest magnitude allowed
+     * @param message the refusal
+     * @throws IllegalArgumentException if the value is out of range or not finite (HTTP 400)
+     */
+    private static void requireWithinIfPresent(Double value, double limit, String message) {
+        // Asked as "inside the limit", so NaN (which compares false) is outside it.
+        if (value != null && !(Math.abs(value) <= limit)) {
+            throw new IllegalArgumentException(message);
+        }
     }
 
     /**
