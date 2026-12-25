@@ -183,8 +183,7 @@ public class SnowStateRefreshJob {
                     HttpExchange.get("snow-state-batch(" + points.size() + ")",
                             System.currentTimeMillis() - startMs, null),
                     CallOutcome.failed(e.getMessage()));
-            jobRunService.completeRun(jobRun, 0, total, dates);
-            SchedulerFireOutcome.report(SchedulerFireStatus.FAILED, "Open-Meteo fetch failed: " + e.getMessage());
+            failRun(jobRun, total, dates, "Open-Meteo fetch failed: " + e.getMessage());
             return;
         }
 
@@ -194,21 +193,14 @@ public class SnowStateRefreshJob {
                         System.currentTimeMillis() - startMs, fetched > 0 ? 200 : null),
                 CallOutcome.of(fetched > 0, fetched > 0 ? null : "no point fetched (cool-off, refusal or failure)"));
 
-        List<SnowStateWriter.Slot> slots = new ArrayList<>();
-        for (int i = 0; i < points.size(); i++) {
-            OpenMeteoForecastResponse response = i < responses.size() ? responses.get(i) : null;
-            if (response != null) {
-                slots.addAll(slotsFor(points.get(i), response, dates));
-            }
-        }
+        List<SnowStateWriter.Slot> slots = slotsForAll(points, responses, dates);
 
         int written;
         try {
             written = writer.write(slots, today, LocalDateTime.now(clock.withZone(ZoneOffset.UTC)));
         } catch (Exception e) {
             LOG.warn("Snow state refresh: write failed — previous rows kept: {}", e.getMessage());
-            jobRunService.completeRun(jobRun, 0, total, dates);
-            SchedulerFireOutcome.report(SchedulerFireStatus.FAILED, "Writing snow state failed: " + e.getMessage());
+            failRun(jobRun, total, dates, "Writing snow state failed: " + e.getMessage());
             return;
         }
         if (written > 0) {
@@ -223,6 +215,25 @@ public class SnowStateRefreshJob {
         SchedulerFireOutcome.report(SchedulerFireOutcome.statusFor(failed, total),
                 fetched + " of " + SchedulerFireOutcome.count(total, "point", "points") + " fetched · "
                         + SchedulerFireOutcome.count(written, "row", "rows") + " written");
+    }
+
+    /** Closes a run that stored nothing: every point counts as failed, and the scheduler hears why. */
+    private void failRun(JobRunEntity jobRun, int total, List<LocalDate> dates, String summary) {
+        jobRunService.completeRun(jobRun, 0, total, dates);
+        SchedulerFireOutcome.report(SchedulerFireStatus.FAILED, summary);
+    }
+
+    /** The slots of every point the fetch answered; a null or missing response adds nothing. */
+    private List<SnowStateWriter.Slot> slotsForAll(List<Point> points, List<OpenMeteoForecastResponse> responses,
+            List<LocalDate> dates) {
+        List<SnowStateWriter.Slot> slots = new ArrayList<>();
+        for (int i = 0; i < points.size(); i++) {
+            OpenMeteoForecastResponse response = i < responses.size() ? responses.get(i) : null;
+            if (response != null) {
+                slots.addAll(slotsFor(points.get(i), response, dates));
+            }
+        }
+        return slots;
     }
 
     /**
