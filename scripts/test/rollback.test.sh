@@ -1386,4 +1386,40 @@ rm -f "$RESTORED_SQL"
 printf 'v9\n' | bash "$CASE/cut.sh" v9 >/dev/null 2>&1
 assert_eq "unchanged" same "$(cmp -s "$CASE/undo.first" "$R/undo-rollback-v9.sh" && echo same || echo changed)"
 
+echo "-- a first rollback cut off after its restore, then a restore that keeps failing: the way back is printed"
+for ending in RESTORE_RC=3 LOSE_MARK=1; do
+    new_case
+    seed_manifest
+    export SCHEMA_RC=2
+    run_rollback v9 v9
+    export SCHEMA_RC=0
+    first="$(sed -n 2p "$(marker)")"
+    export "${ending?}"
+    rm -f "$RESTORED_SQL"
+    run_rollback v9 v9
+    command="$(printed "            bash ")"
+    assert_contains "$ending: names the first state" "$command" "--undo v9 $first -"
+    export RESTORE_RC=0 LOSE_MARK=""
+    follow "bash $command"
+    assert_contains "$ending: complete" "$OUT" "UNDO COMPLETE"
+    assert_contains "$ending: from the first state" "$OUT" "Restoring $first"
+    assert_eq "$ending: the site is up" running "$(cat "$APP_FILE")"
+done
+for ending in RESTORE_RC=3 LOSE_MARK=1; do
+    new_case
+    seed_manifest
+    export "${ending?}"
+    run_rollback v9 v9
+    assert_not_contains "$ending, first unbroken run: not printed" "$OUT" "--undo"
+done
+echo "-- the earlier run's dump is gone: this run's own is not offered as the first state"
+new_case
+seed_manifest
+export SCHEMA_RC=2
+run_rollback v9 v9
+export SCHEMA_RC=0 RESTORE_RC=3
+rm -f "$(sed -n 2p "$(marker)")" "$RESTORED_SQL"
+run_rollback v9 v9
+assert_not_contains "not printed" "$OUT" "--undo"
+
 finish_tests

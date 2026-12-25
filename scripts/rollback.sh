@@ -594,6 +594,11 @@ if [[ "${RC[2]}" -ne 0 ]]; then
             "  Site:     DOWN (application containers stopped). Do not start them by hand."
             "  Next:     ${RERUN}")
     fi
+    # ORIGINAL differs only in a rollback that kept an earlier run's state. No undo file may exist yet to offer it.
+    if [[ "$MODE" = rollback ]] && [[ "$ORIGINAL" != "$SAFETY" ]]; then
+        lines+=("  If that fails again, to put back the state before the first of these runs:"
+            "            bash $(printf %q "$COPY") --undo ${VERSION} $(printf %q "$ORIGINAL") $(printf %q "$ORIGINAL_PIN")")
+    fi
     lines+=("  This run's safety dump: ${SAFETY}")
     report "${lines[@]}"
     STAGE=""
