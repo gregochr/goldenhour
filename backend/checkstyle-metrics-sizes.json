@@ -64,14 +64,6 @@
       26
     ]
   },
-  "com/gregochr/goldenhour/service/CloudPointCacheReader.java": {
-    "MethodLength": [
-      66
-    ],
-    "ParameterNumber": [
-      9
-    ]
-  },
   "com/gregochr/goldenhour/service/CoverageReasons.java": {
     "CyclomaticComplexity": [
       16
@@ -121,12 +113,6 @@
   "com/gregochr/goldenhour/service/OpenMeteoResponseParser.java": {
     "NPathComplexity": [
       204
-    ]
-  },
-  "com/gregochr/goldenhour/service/OpenMeteoService.java": {
-    "ParameterNumber": [
-      9,
-      9
     ]
   },
   "com/gregochr/goldenhour/service/OutcomeRatingService.java": {
