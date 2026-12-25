@@ -45,7 +45,7 @@ case "$*" in
     *State.Running*goldenhour-frontend) [[ "$(cat "$APP_FILE")" != stopped ]] || { echo false; exit 0; }; echo "${FRONTEND_RUNNING-${RUNNING-true}}" ;;
     *State.Running*) [[ "$(cat "$APP_FILE")" != stopped ]] || { echo false; exit 0; }; echo "${RUNNING-true}" ;;
     "exec goldenhour-frontend nginx -t") [[ -z "${NGINX_BAD:-}" ]] || ! grep -q "$NGINX_BAD" "$COMPOSE_DIR/nginx.conf" || exit 1 ;;
-    "compose "*" config -q") ! grep -q "UNREADABLE BY COMPOSE" "${@: -3:1}" || { echo "yaml: did not find expected key" >&2; exit 15; } ;;
+    "compose "*" config -q") ! grep -q "UNREADABLE BY COMPOSE" "${@: -3:1}" || { echo "failed to read .env: line 1: unterminated quoted value hunter2secret" >&2; exit 15; } ;;
     "compose "*)
         if grep -qs "UNREADABLE BY COMPOSE" "$COMPOSE_DIR/docker-compose.yml"; then exit 15; fi ;;&
     *pg_dump*)
@@ -1888,6 +1888,11 @@ assert_eq "exit 0" 0 "$RC"
 assert_eq "the current file stays" "# NEW" "$(compose_now)"
 assert_eq "nginx.conf still goes back" "OLD nginx" "$(nginx_now)"
 assert_contains "said" "$OUT" "docker-compose.yml NOT put back: Compose cannot read the saved copy $R/v9.docker-compose.yml"
+assert_contains "it may be another file" "$OUT" "or a file it needs, such as backend/.env"
+assert_contains "where the reason is" "$OUT" "see $R/rollback-v9-"
+assert_not_contains "what Compose quoted is not printed" "$OUT" "hunter2secret"
+assert_not_contains "nor put in the report" "$(report_file)" "hunter2secret"
+assert_contains "it is in the private log" "$(cat "$R"/rollback-v9-*.log)" "hunter2secret"
 assert_contains "checked from the compose directory" "$(log_calls)" "compose --project-directory $COMPOSE_DIR -f $R/v9.docker-compose.yml config -q"
 undo v9
 assert_eq "and the undo works" 0 "$RC"
@@ -1988,5 +1993,35 @@ assert_contains "said" "$OUT" "the data directory the database is on could not b
 assert_not_contains "no empty brackets" "$OUT" "()"
 assert_contains "fix forward by a deploy" "$OUT" "The way forward is a deploy"
 assert_contains "and why not up" "$OUT" "do not run a bare 'docker compose up'"
+
+echo "-- review A: a record from the script before this change: the commands use this script, not its old copy"
+# The old copy takes only the four arguments of its day.
+old_v10_record() {
+    new_case
+    seed_manifest
+    cp "$R/v9.json" "$R/v10.json"
+    printf '%s\n' "-- before v10" "-- PostgreSQL database dump complete" | gzip > "$R/v10-before.sql.gz"
+    printf 'v10\n%s\n-\n%s\n' "$R/v10-before.sql.gz" "$(cat "$STAMP_FILE")" > "$R/.rollback-in-progress-v10"
+    printf '#!/bin/bash\necho "Usage: the old script" >&2\nexit 2\n' > "$R/rollback-v10.sh"
+}
+for label in "  Finish it:              " "  Put back what it saved: "; do
+    for starts in 0 1; do
+        old_v10_record
+        run_rollback v9 v9
+        assert_contains "$label$starts: v9 refused" "$OUT" "ROLLBACK REFUSED"
+        assert_not_contains "$label$starts: not the old copy" "$OUT" "rollback-v10.sh"
+        command="$(printed "$label")"
+        export UP_RC=$starts
+        rm -f "$RESTORED_SQL"
+        OUT="$(printf 'v10\n' | bash -c "$command" 2>&1)" # follow() types v9; this run is v10's
+        RC=$?
+        assert_eq "$label$starts: the command runs" "$starts" "$RC"
+        assert_not_contains "$label$starts: no usage error" "$OUT" "Usage:"
+        export UP_RC=0
+        rm -f "$RESTORED_SQL"
+        run_rollback v9 v9
+        assert_eq "$label$starts: v9 is then allowed" 0 "$RC"
+    done
+done
 
 finish_tests

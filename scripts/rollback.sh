@@ -150,9 +150,10 @@ show_log() { tail -n 15 "$LOG" >&2 2>/dev/null || true; }
 name_unfinished() {
     local v theirs
     v="$(sed -n 1p "$1")"
-    # The copy of the script that run saved: the one that ran it.
+    # The copy of the script that run saved: the one that ran it. Not for a record with no sixth line: that was made
+    # by the script from before the configuration was saved, whose copy does not take these arguments.
     theirs="${RELEASE_DIR}/rollback-${v}.sh"
-    [[ -f "$theirs" ]] || theirs="$SELF"
+    { [[ -f "$theirs" ]] && [[ -n "$(sed -n 6p "$1")" ]]; } || theirs="$SELF"
     echo "Unfinished: the rollback of ${v} did not finish. Deal with it first." >&2
     [[ -n "$(sed -n 5p "$1")" ]] || echo "  Finish it:              ${ENVP}bash $(printf %q "$theirs") ${v}" >&2
     echo "  Put back what it saved: $(undo_command "$theirs" "$v" "$(sed -n 2p "$1")" "$(sed -n 3p "$1")" "$(sed -n 6p "$1")")" >&2
@@ -543,8 +544,9 @@ put_file() {
         fi
     elif [[ "$name" = docker-compose.yml ]] \
         && ! docker compose --project-directory "$COMPOSE_DIR" -f "$source" config -q >>"$LOG" 2>&1; then
-        # A file Compose cannot read would make every later command fail, the undo included.
-        not_put_back "$name" "Compose cannot read the saved copy ${source}"
+        # A file Compose cannot read would make every later command fail, the undo included. Compose's own words are
+        # left in the log: its error for a malformed .env quotes the line, password and all.
+        not_put_back "$name" "Compose cannot read the saved copy ${source}, or a file it needs, such as backend/.env; see ${LOG}"
     elif [[ -e "$dest" ]] && { [[ -z "$HELD" ]] || ! cmp -s "${HELD}/${name}" "$dest"; }; then
         not_put_back "$name" "the one in place is not saved anywhere, so it is not overwritten"
     elif [[ -d "$dest" ]] || ! { cp "$source" "${dest}.partial" 2>>"$LOG" && chmod 644 "${dest}.partial" 2>>"$LOG" \
