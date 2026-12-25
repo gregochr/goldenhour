@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.RegionEntity;
@@ -62,25 +63,36 @@ final class WarningRegions {
         for (Long id : locationIds) {
             LocationEntity location = enabledById.get(id);
             RegionEntity region = location == null ? null : location.getRegion();
-            if (region == null || region.getId() == null || region.getName() == null
-                    || region.getName().isBlank() || !region.isEnabled()) {
+            if (!isShown(region)) {
                 continue;
             }
             names.putIfAbsent(region.getId(), region.getName());
             counts.merge(region.getId(), 1, Integer::sum);
         }
         List<WarningDto.Region> out = new ArrayList<>();
-        Map<Long, Integer> totals = new LinkedHashMap<>();
-        for (LocationEntity location : enabledById.values()) {
-            RegionEntity region = location == null ? null : location.getRegion();
-            if (region != null && region.getId() != null && counts.containsKey(region.getId())) {
-                totals.merge(region.getId(), 1, Integer::sum);
-            }
-        }
+        Map<Long, Integer> totals = totals(counts.keySet(), enabledById.values());
         counts.forEach((id, count) -> out.add(
                 new WarningDto.Region(id, names.get(id), count, totals.getOrDefault(id, count))));
         out.sort(ORDER);
         return out;
+    }
+
+    /** Whether a region can be listed: it has an id and a name, and is enabled. */
+    private static boolean isShown(RegionEntity region) {
+        return region != null && region.getId() != null && region.getName() != null
+                && !region.getName().isBlank() && region.isEnabled();
+    }
+
+    /** Every enabled place, covered or not, counted by region id for the regions asked about. */
+    private static Map<Long, Integer> totals(Set<Long> regionIds, Collection<LocationEntity> enabled) {
+        Map<Long, Integer> totals = new LinkedHashMap<>();
+        for (LocationEntity location : enabled) {
+            RegionEntity region = location == null ? null : location.getRegion();
+            if (region != null && region.getId() != null && regionIds.contains(region.getId())) {
+                totals.merge(region.getId(), 1, Integer::sum);
+            }
+        }
+        return totals;
     }
 
     /**
