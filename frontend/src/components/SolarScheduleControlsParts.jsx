@@ -1,5 +1,6 @@
 import React from 'react';
 import PropTypes from 'prop-types';
+import SavingStatus from './scheduler/SavingStatus.jsx';
 import { MAX_OFFSET_MINUTES, MIN_OFFSET_MINUTES } from '../utils/schedulerSolar.js';
 
 /** How a button held by a save in flight looks. */
@@ -203,6 +204,7 @@ export function EditActions({ jobKey, saveDisabled, saving = false, onSave, onCa
       >
         Cancel
       </button>
+      <SavingStatus jobKey={jobKey} saving={saving} />
     </div>
   );
 }

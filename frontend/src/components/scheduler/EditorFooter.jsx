@@ -1,4 +1,5 @@
 import PropTypes from 'prop-types';
+import SavingStatus from './SavingStatus.jsx';
 import { textButtonClass } from '../users/userFormClasses.js';
 
 /** How a button held by a save in flight looks. */
@@ -47,6 +48,7 @@ export default function EditorFooter({ jobKey, error = null, saveDisabled = fals
         >
           Cancel
         </button>
+        <SavingStatus jobKey={jobKey} saving={saving} />
       </div>
     </>
   );

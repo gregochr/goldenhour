@@ -7,8 +7,8 @@ import { useEffect, useRef } from 'react';
 export const PANEL_EDIT_FORM_ATTR = 'data-panel-edit-form';
 
 /**
- * Marks a form whose save is out. Esc does nothing in a panel holding one: closing the form would not stop the save,
- * and nothing would say it had gone.
+ * Marks a form whose save is out. Esc in a panel holding one does not step back from the form, which would not stop
+ * the save: it goes to {@code onEscapeSaving} (close the panel, as the scrim and Back do), or does nothing without one.
  */
 export const PANEL_SAVE_OUT_ATTR = 'data-panel-save-out';
 
@@ -41,7 +41,6 @@ export function visibleDialogOpen() {
  *       {@code [hidden]} ancestor; the panel is neither, and has buttons of its own),
  *   <li>something already took the key ({@code defaultPrevented}),
  *   <li>the map view stands open over the page ({@code [data-map-screen]} not {@code hidden}), whose Escape it is,
- *   <li>a save is out from a form in the panel ({@link PANEL_SAVE_OUT_ATTR}),
  *   <li>the Operations pane is hidden (the reader is on Map or Plan: the panel is still mounted, a {@code hidden}
  *       ancestor away), because Esc there belongs to the Map's own rules,
  *   <li>focus is in a text field, except one inside the panel's edit form
@@ -52,12 +51,15 @@ export function visibleDialogOpen() {
  * @param {boolean} options.active whether a panel is open (the listener exists only then)
  * @param {{current: HTMLElement|null}} options.panelRef the panel's root, to find its pane and edit form
  * @param {() => void} options.onEscape closes the panel or steps back from its sub-mode
+ * @param {() => void} [options.onEscapeSaving] used instead while a form's save is out ({@link PANEL_SAVE_OUT_ATTR})
  */
-export default function usePanelEscape({ active, panelRef, onEscape }) {
+export default function usePanelEscape({ active, panelRef, onEscape, onEscapeSaving }) {
   const handler = useRef(onEscape);
+  const savingHandler = useRef(onEscapeSaving);
   useEffect(() => {
     handler.current = onEscape;
-  }, [onEscape]);
+    savingHandler.current = onEscapeSaving;
+  }, [onEscape, onEscapeSaving]);
 
   useEffect(() => {
     if (!active) return undefined;
@@ -69,11 +71,11 @@ export default function usePanelEscape({ active, panelRef, onEscape }) {
       if (document.querySelector('[data-map-screen]:not([hidden])')) return;
       const panel = panelRef.current;
       if (!panel || panel.closest('[hidden]')) return;
-      if (panel.querySelector(`[${PANEL_SAVE_OUT_ATTR}]`)) return;
       const target = event.target;
       if (isTextField(target)
           && !(panel.contains(target) && target.closest(`[${PANEL_EDIT_FORM_ATTR}]`))) return;
-      handler.current();
+      if (panel.querySelector(`[${PANEL_SAVE_OUT_ATTR}]`)) savingHandler.current?.();
+      else handler.current();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);

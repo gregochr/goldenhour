@@ -1,7 +1,11 @@
+import { StrictMode } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, renderHook, screen, fireEvent, act } from '@testing-library/react';
 import SchedulerView from '../components/SchedulerView.jsx';
 import JobSchedule from '../components/scheduler/JobSchedule.jsx';
+import EditorFooter from '../components/scheduler/EditorFooter.jsx';
+import { EditActions } from '../components/SolarScheduleControlsParts.jsx';
+import useScheduleFailures from '../hooks/useScheduleFailures.js';
 import { PREVIEW_DEBOUNCE_MS } from '../hooks/useSchedulePreview.js';
 import { describeCron } from '../utils/schedulerView.js';
 import { NIGHTLY, jobDetail, pollingJob, schedulePreview, solarJob, tideJob } from './schedulerFixtures.js';
@@ -22,7 +26,9 @@ vi.mock('../hooks/useIsSplitLayout.js', () => ({ useIsSplitLayout: vi.fn() }));
 // which controls are held, and what an unchanged or blank value may send. Then the zone a cron's words are given in.
 
 const RAW = tideJob({ cronExpression: '0 20 * * * *' });
-const TIMES = tideJob({ cronExpression: '0 15 6,18 * * *', timeZone: 'Europe/London' });
+const TIMES = tideJob({
+  jobKey: 'tide_times', displayName: 'Tide Times', cronExpression: '0 15 6,18 * * *', timeZone: 'Europe/London',
+});
 const POLLING = pollingJob({ status: 'ACTIVE' });
 const SOLAR = solarJob();
 
@@ -62,7 +68,7 @@ const EDITORS = [
   },
   {
     name: 'cron times', served: TIMES, sent: null,
-    change: () => enter('cron-times-tide_refresh', '07:15, 18:15'),
+    change: () => enter('cron-times-tide_times', '07:15, 18:15'),
   },
   {
     name: 'fixed delay', served: POLLING, sent: updateJobSchedule,
@@ -74,25 +80,38 @@ const EDITORS = [
   },
 ];
 
+/** One job's Schedule section with its editor open; {@code leave} closes the editor, as switching job does. */
+function renderEditor(served, { onInlineSave = vi.fn().mockResolvedValue(undefined), strict = false } = {}) {
+  const calls = { onInlineSave, onEditCancel: vi.fn(), onLateFailure: vi.fn() };
+  const element = (editing) => {
+    const section = (
+      <JobSchedule
+        job={served} editing={editing} onEditStart={vi.fn()} onSolarSaved={vi.fn()} onPartial={vi.fn()}
+        onSwitch={vi.fn()} {...calls}
+      />
+    );
+    return strict ? <StrictMode>{section}</StrictMode> : section;
+  };
+  const view = render(element(true));
+  return { ...calls, leave: () => view.rerender(element(false)) };
+}
+
 /** Renders one editor, makes its change and presses Save, leaving the save unanswered. */
-async function saveOut({ served, sent, change }) {
+async function saveOut({ served, sent, change }, options = {}) {
   const onInlineSave = vi.fn();
-  const onEditCancel = vi.fn();
   const answer = held(sent ?? onInlineSave);
   if (sent) onInlineSave.mockImplementation((job) => sent(job.jobKey, {}));
-  render(
-    <JobSchedule
-      job={served} editing onEditStart={vi.fn()} onEditCancel={onEditCancel} onSolarSaved={vi.fn()}
-      onPartial={vi.fn()} onInlineSave={onInlineSave} onSwitch={vi.fn()}
-    />,
-  );
+  const view = renderEditor(served, { ...options, onInlineSave });
   change();
   await flush();
   const save = byId(`save-btn-${served.jobKey}`);
   save.focus();
   await press(`save-btn-${served.jobKey}`);
-  return { answer, save, onEditCancel, cancel: byId(`cancel-btn-${served.jobKey}`) };
+  return { ...view, answer, save, cancel: byId(`cancel-btn-${served.jobKey}`) };
 }
+
+const failureWords = ({ served, sent }) => (sent === switchScheduleType
+  ? `Failed to update ${served.jobKey}.` : `Couldn't save ${served.displayName}'s schedule.`);
 
 describe.each(EDITORS)('the $name editor while its save is out', (editor) => {
   it('keeps focus on Save, held rather than disabled, and after the failure too', async () => {
@@ -118,6 +137,70 @@ describe.each(EDITORS)('the $name editor while its save is out', (editor) => {
     fireEvent.click(cancel);
     expect(onEditCancel).toHaveBeenCalledTimes(1);
   });
+
+  it('says Saving… in a status that was already there, until the answer', async () => {
+    const { answer } = await saveOut(editor);
+    const status = byId(`saving-${editor.served.jobKey}`);
+
+    expect(status).toHaveAttribute('role', 'status');
+    expect(status.textContent).toBe('Saving…');
+    await settle(answer, 'reject', new Error('boom'));
+    expect(status.textContent).toBe('');
+  });
+
+  it('hands a failure up once the reader has left it', async () => {
+    const { answer, leave, onLateFailure } = await saveOut(editor);
+    leave();
+    await settle(answer, 'reject', new Error('boom'));
+
+    expect(onLateFailure.mock.calls).toEqual([[failureWords(editor)]]);
+  });
+
+  it('keeps a failure to itself while it is open, remounted effects and all', async () => {
+    const { answer, onLateFailure } = await saveOut(editor, { strict: true });
+    await settle(answer, 'reject', new Error('boom'));
+
+    expect(onLateFailure).not.toHaveBeenCalled();
+  });
+});
+
+describe('a late answer of another kind', () => {
+  it('hands up the server\'s refusal of a cron it was asked to check again', async () => {
+    previewSchedule.mockReset().mockRejectedValueOnce(new Error('down'));
+    const again = held(previewSchedule);
+    const { leave, onLateFailure, onInlineSave } = renderEditor(TIMES);
+    EDITORS[1].change();
+    await flush();
+    await press('save-btn-tide_times');
+    leave();
+    await settle(again, 'resolve', schedulePreview({ valid: false, error: 'Times must share a minute.' }));
+
+    expect(onLateFailure.mock.calls).toEqual([['Times must share a minute.']]);
+    expect(onInlineSave).not.toHaveBeenCalled();
+  });
+
+  it('says the fallback cron was saved when only the sun-relative rule failed', async () => {
+    const answer = held(switchScheduleType);
+    const { leave, onLateFailure } = renderEditor(SOLAR);
+    enter(`solar-edit-${NIGHTLY}-cron`, '0 0 7 * * *');
+    EDITORS[3].change();
+    await press(`save-btn-${NIGHTLY}`);
+    leave();
+    await settle(answer, 'reject', new Error('boom'));
+
+    expect(onLateFailure.mock.calls).toEqual([[
+      `The fallback cron was saved, but the sun-relative rule was not: Failed to update ${NIGHTLY}.`,
+    ]]);
+  });
+});
+
+describe.each([['EditorFooter', EditorFooter], ['EditActions', EditActions]])('%s', (_name, Footer) => {
+  it('keeps Save focusable if it becomes unsaveable while the save is out', () => {
+    render(<Footer jobKey="x" saveDisabled saving onSave={vi.fn()} onCancel={vi.fn()} />);
+
+    expect(byId('save-btn-x')).not.toBeDisabled();
+    expect(byId('save-btn-x')).toHaveAttribute('aria-disabled', 'true');
+  });
 });
 
 it('holds the raw cron field while its save is out', async () => {
@@ -126,39 +209,49 @@ it('holds the raw cron field while its save is out', async () => {
   expect(byId('edit-input-tide_refresh')).toBeDisabled();
 });
 
-/** The raw editor alone, for what Save may send. */
-function openRaw() {
-  const onInlineSave = vi.fn().mockResolvedValue(undefined);
-  render(
-    <JobSchedule
-      job={RAW} editing onEditStart={vi.fn()} onEditCancel={vi.fn()} onSolarSaved={vi.fn()}
-      onPartial={vi.fn()} onInlineSave={onInlineSave} onSwitch={vi.fn()}
-    />,
-  );
-  return onInlineSave;
-}
+const BLANK = 'Enter a cron expression; it cannot be blank.';
 
 describe('the raw cron field\'s Save', () => {
-  it.each(['0 20 * * * *', '  0 20 * * * *  '])('is off for the stored cron (%j) and sends nothing', async (value) => {
-    const onInlineSave = openRaw();
+  it.each([
+    ['0 20 * * * *', ''], ['  0 20 * * * *  ', ''], ['', BLANK], ['   ', BLANK],
+  ])('is off for %j, sends nothing, and gives its reason "%s"', async (value, reason) => {
+    const { onInlineSave } = renderEditor(RAW);
     enter('edit-input-tide_refresh', value);
     await press('save-btn-tide_refresh');
 
     expect(byId('save-btn-tide_refresh')).toBeDisabled();
     expect(onInlineSave).not.toHaveBeenCalled();
-    expect(maybe('edit-blank-tide_refresh')).not.toBeInTheDocument();
+    expect(byId('edit-input-tide_refresh')).toHaveAccessibleDescription(reason);
+    expect(byId('edit-input-tide_refresh')).toHaveAttribute('aria-invalid', String(reason !== ''));
+  });
+});
+
+describe('a cron stored with a space at either end', () => {
+  it.each([
+    ['raw field', tideJob({ cronExpression: ' 0 20 * * * * ' }), 'tide_refresh'],
+    ['sun-relative fallback', solarJob({ cronExpression: ' 0 0 1 * * * ' }), NIGHTLY],
+  ])('leaves the %s with nothing to save', (_name, served, jobKey) => {
+    renderEditor(served);
+
+    expect(byId(`save-btn-${jobKey}`)).toBeDisabled();
+  });
+});
+
+describe('what a refused save says', () => {
+  it.each([
+    ['raw cron', EDITORS[0]], ['cron times', EDITORS[1]],
+  ])('keeps the plain sentence for the %s editor, whatever the server wrote', async (_name, editor) => {
+    const { answer } = await saveOut(editor);
+    await settle(answer, 'reject', refusal(400, 'Invalid cron expression.'));
+
+    expect(byId(`inline-edit-error-${editor.served.jobKey}`).textContent).toBe(failureWords(editor));
   });
 
-  it.each(['', '   '])('is off for a blank field (%j), says why, and sends nothing', async (value) => {
-    const onInlineSave = openRaw();
-    enter('edit-input-tide_refresh', value);
-    await press('save-btn-tide_refresh');
+  it('keeps the plain sentence for a delay refused with no body', async () => {
+    const { answer } = await saveOut(EDITORS[2]);
+    await settle(answer, 'reject', Object.assign(new Error('refused'), { response: { status: 400 } }));
 
-    expect(byId('save-btn-tide_refresh')).toBeDisabled();
-    expect(onInlineSave).not.toHaveBeenCalled();
-    expect(byId('edit-blank-tide_refresh')).toHaveTextContent('Enter a cron expression; it cannot be blank.');
-    expect(byId('edit-input-tide_refresh')).toHaveAttribute('aria-invalid', 'true');
-    expect(byId('edit-input-tide_refresh')).toHaveAccessibleDescription('Enter a cron expression; it cannot be blank.');
+    expect(byId('inline-edit-error-aurora_polling').textContent).toBe(failureWords(EDITORS[2]));
   });
 });
 
@@ -179,7 +272,7 @@ async function openScreen() {
   window.location.hash = '#manage/scheduler';
   window.localStorage.setItem('photocast.scheduler.view', 'all');
   useIsSplitLayout.mockReturnValue(true);
-  fetchSchedulerJobs.mockResolvedValue([RAW, POLLING, SOLAR]);
+  fetchSchedulerJobs.mockResolvedValue([RAW, TIMES, POLLING, SOLAR]);
   fetchSchedulerSummary.mockResolvedValue(null);
   fetchJobDetail.mockResolvedValue(jobDetail());
   fetchSolarPreview.mockRejectedValue(new Error('not under test'));
@@ -243,21 +336,103 @@ describe('a save that fails with its editor still open', () => {
 
     expect(screen.getAllByText("Couldn't save Aurora Polling's schedule.")).toHaveLength(1);
   });
+});
 
-  it('keeps the editor and the panel open through Escape while the save is out', async () => {
+const escape = () => act(async () => { fireEvent.keyDown(document, { key: 'Escape' }); });
+
+describe.each(EDITORS)('Escape while the $name save is out', (editor) => {
+  it('closes the panel, and the failure is then said in the toast with the job\'s name', async () => {
+    const { jobKey, displayName } = editor.served;
     await openScreen();
-    const answer = held(updateJobSchedule);
-    await edit('aurora_polling');
-    EDITORS[2].change();
-    await press('save-btn-aurora_polling');
+    const answer = held(editor.sent ?? updateJobSchedule);
+    await edit(jobKey);
+    editor.change();
+    await flush();
+    await press(`save-btn-${jobKey}`);
+    await escape();
 
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(byId('fixed-delay-edit-aurora_polling')).toBeInTheDocument();
-    expect(byId('scheduler-panel')).toBeInTheDocument();
-
+    expect(maybe('scheduler-panel')).not.toBeInTheDocument();
     await settle(answer, 'reject', new Error('boom'));
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(maybe('fixed-delay-edit-aurora_polling')).not.toBeInTheDocument();
+    expect(byId('sub-region-toast')).toHaveTextContent(displayName);
+    expect(byId('sub-region-toast')).toHaveTextContent(failureWords(editor));
+  });
+});
+
+/** Saves the raw job's cron, leaving the answer out, then closes the panel. */
+async function saveRawAndClose(cron = '0 40 * * * *') {
+  const answer = held(updateJobSchedule);
+  await edit('tide_refresh');
+  enter('edit-input-tide_refresh', cron);
+  await press('save-btn-tide_refresh');
+  await escape();
+  return answer;
+}
+
+describe('the same job saved, left and opened again', () => {
+  it('keeps what is typed when the first save answers', async () => {
+    await openScreen();
+    const first = await saveRawAndClose();
+    await edit('tide_refresh');
+    enter('edit-input-tide_refresh', '0 55 * * * *');
+    await settle(first, 'resolve', {});
+
+    expect(byId('edit-input-tide_refresh')).toHaveValue('0 55 * * * *');
+    expect(byId('sub-region-toast').textContent).toMatch(/^Tide Refresh: Saved\./);
+  });
+
+  it('ignores the first save failing after the second worked', async () => {
+    await openScreen();
+    const first = await saveRawAndClose();
+    const second = await saveRawAndClose('0 45 * * * *');
+    await settle(second, 'resolve', {});
+    await settle(first, 'reject', new Error('boom'));
+
+    expect(byId('sub-region-toast')).not.toHaveTextContent("Couldn't save");
+    await press('scheduler-row-tide_refresh');
+    expect(maybe('schedule-failure-tide_refresh')).not.toBeInTheDocument();
+  });
+
+  it('keeps the second save\'s failure when the first then works', async () => {
+    await openScreen();
+    const first = await saveRawAndClose();
+    const second = await saveRawAndClose('0 45 * * * *');
+    await settle(second, 'reject', new Error('boom'));
+    await settle(first, 'resolve', {});
+
+    await press('scheduler-row-tide_refresh');
+    expect(byId('schedule-failure-tide_refresh')).toHaveTextContent("Couldn't save Tide Refresh's schedule.");
+  });
+});
+
+it('says no failure toast while another job\'s panel is open', async () => {
+  const answer = await saveThenMoveOn(EDITORS[2]);
+  await settle(answer, 'reject', new Error('boom'));
+
+  expect(maybe('sub-region-toast')).not.toBeInTheDocument();
+});
+
+describe('failures kept for two jobs', () => {
+  function keep() {
+    const hook = renderHook(() => useScheduleFailures());
+    act(() => {
+      hook.result.current.report('a', 1, 'A failed');
+      hook.result.current.report('b', 2, 'B failed');
+    });
+    const both = () => [hook.result.current.failureOf('a'), hook.result.current.failureOf('b')];
+    return { hook, both };
+  }
+
+  it.each([
+    ['clearing a', (f) => f.clear('a'), [null, 'B failed']],
+    ['a later success of a', (f) => f.succeeded('a', 3), [null, 'B failed']],
+    ['a later success of b', (f) => f.succeeded('b', 3), ['A failed', null]],
+    ['an earlier success of b', (f) => f.succeeded('b', 1), ['A failed', 'B failed']],
+    ['another failure of a', (f) => f.report('a', 3, 'A again'), ['A again', 'B failed']],
+  ])('after %s holds the right two', (_name, change, expected) => {
+    const { hook, both } = keep();
+    act(() => { change(hook.result.current); });
+
+    expect(both()).toEqual(expected);
   });
 });
 

@@ -33,7 +33,7 @@ function InlineScheduleForm({ job, onSave, onCancel, onFailed }) {
   const sending = useRef(false);
   const root = useRef(null);
   const blank = !value.trim();
-  const unchanged = value.trim() === (isCron ? job.cronExpression : String(job.fixedDelayMs));
+  const unchanged = value.trim() === (isCron ? job.cronExpression.trim() : String(job.fixedDelayMs));
   const blankId = `edit-blank-${job.jobKey}`;
 
   // Opening the editor replaces the row the reader pressed Edit on: put focus in its field.
