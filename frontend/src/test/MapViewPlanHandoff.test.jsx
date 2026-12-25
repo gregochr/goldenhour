@@ -952,7 +952,7 @@ describe('MapView — focusPoints: the camera fits the named pins', () => {
     expect(fitBoundsCalls.some((b) => JSON.stringify(b.points) === JSON.stringify(PINS))).toBe(true);
   });
 
-  it('does not reset scope to My area (the scope reset refits and would race the fit)', async () => {
+  it('puts back the scope a door\'s region widened, and the pins still have the last fit', async () => {
     const { rerender } = await renderTab({
       planHandoff: { ...DOOR_BASE, region: 'Lake District', nonce: 1 },
     });
@@ -961,7 +961,8 @@ describe('MapView — focusPoints: the camera fits the named pins', () => {
       heat: HEAT,
       planHandoff: { ...DOOR_BASE, focusPoints: PINS, nonce: 2 },
     });
-    expect(filtersPopoverCalls.at(-1).heatArea).toBe(false);
+    expect(filtersPopoverCalls.at(-1).heatArea).toBe(true);
+    expect(fitBoundsCalls.at(-1).points).toEqual(PINS);
   });
 
   it('is ignored when absent: no fit, and the scope still resets as it always did', async () => {

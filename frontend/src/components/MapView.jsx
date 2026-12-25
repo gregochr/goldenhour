@@ -359,6 +359,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const {
     heatArea, setHeatArea, picksView, setPicksView, jumpFitOverride, setJumpFitOverride,
     resetToMyArea, jumpToRegion, fitToSpots, clearRegionJump, jumpResetLabel,
+    dropRegionJump, dropRegionJumpInPlace, keepViewMark,
   } = useMapScope({ heat, bumpHeatFit, nextJumpFitNonce, setOpenMapMenu });
   /**
    * The two "why" layers under the top-left group: the Met Office warning open in place under its row (by its served
@@ -753,7 +754,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * share one tier, so there is nothing to carry. `focusPoints` is the multi-pin door's camera: it fits those pins
    * through the same `FitBoundsController` (the retired overlay's `focus.points` camera), so a scope reset (which
    * refits to the planning area) would race it for the camera. A standing region jump is dropped without a refit;
-   * the reader's scope segment is otherwise left as it was. A warning door (Further ahead's "These N places on the
+   * the reader's scope segment is otherwise left as it was (the one a jump widened is put back, with the camera left
+   * where it is).
+   * A warning door (Further ahead's "These N places on the
    * map") frames its own places once its window is on screen (the warning lens's entry), so it too leaves the scope
    * reset's refit out of the camera's way.
    *
@@ -766,7 +769,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     const fitsPoints = door.focusPoints?.length > 0;
     if (door.region) jumpToRegion(door.region, false);
     else if (fitsPoints || door.warnFilter) {
-      setJumpFitOverride(null);
+      dropRegionJumpInPlace();
       forgetReaderFit();
     } else resetToMyArea(false);
     setWarnFilter(door.warnFilter
@@ -1646,7 +1649,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const findNoteShown = findNote != null && selectedLocationName === findNote.name ? findNote : null;
   const findAreaShown = findAreaLens != null && focusLensNames === findAreaLens.names ? findAreaLens : null;
 
-
   /**
    * Whether the EV list holds the night row a door named - by (date, kind), the `askRowFound` rule.
    * A plain value read at render so the night-follow effect below can WAIT for the row and run the
@@ -2368,7 +2370,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     setOpenMapMenu(null);
   }
 
-
   /**
    * A chip click (map-tab-v2-plan.md §3 P8) — wired to the EXACT SAME path a marker click already
    * takes on this tab, never a new one: {@code setSelectedLocationName} plus, on desktop, revealing
@@ -2662,7 +2663,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     openMapMenu, setOpenMapMenu, minStars, handleMinStarsClick: filters.setMinStarsPersisted, activeTypeFilters,
     toggleTypeFilter, seasonalFeatures,
     role, driveLocked, driveTier, driveTierMeasured, setDriveTimeFilter, darkSkyFilter, toggleDarkSky, heat, heatArea,
-    resetToMyArea, setJumpFitOverride, setPicksView, setHeatArea, bumpHeatFit, picksSegment, picksView,
+    resetToMyArea, setJumpFitOverride, dropRegionJump, setPicksView, setHeatArea, bumpHeatFit, picksSegment, picksView,
     isAuroraMode, isAstroMode, showStandDown, toggleShowStandDown: filters.toggleShowStandDown, hasStandDown,
     showUnrated, toggleShowUnrated: filters.toggleShowUnrated,
     hasUnrated, filterActiveCountWithDoor, isMobile, doorLens, scopedOwnCount, scopeOwnCount, clearAllMapFilters,
@@ -2938,6 +2939,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
               bounds: heatBounds,
               nonce: heatBoundsNonce,
               padding: heatBoundsPadding,
+              jumpStanding: jumpFitOverride != null,
+              keepViewMark,
               ownMoveUntil: tideUpsellMoveClocks,
               readerMark: heat?.framingMark,
               // An in-place door (`source: 'map'`, the aurora banner) moves no camera of its own.

@@ -61,7 +61,7 @@ export function useMapDateDomain({ locations, rewind, role, streamsReady }) {
    * The one writer for the trio above. {@code isNight} and {@code isPast} default false, so every
    * route that is not explicitly a night or past selection — a Plan door, a grid cell, the Ask
    * handoff, the aurora jump — gets the safe answer without having to know these rules exist. Only
-   * `selectEvRow` (`hooks/useMapWindow.js`) can name a past window.
+   * `selectEvRow` and `followWindowRow` (`hooks/useMapWindow.js`) can name a past window.
    */
   const selectDate = useCallback((date, { isNight = false, isPast = false } = {}) => {
     setSelectedDate(date);
