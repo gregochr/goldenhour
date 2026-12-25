@@ -4,6 +4,7 @@ import { login as apiLogin, logout as apiLogout, changePassword as apiChangePass
 import { renewSession, SENDING_KEY } from '../api/sessionRenewal.js';
 import { clearSwrCache } from '../utils/swrCache.js';
 import { clearForecastDetailCache } from '../api/forecastApi.js';
+import { forgetSharedWrites } from '../api/sharedWrites.js';
 
 const TOKEN_KEY = 'goldenhour_token';
 const REFRESH_KEY = 'goldenhour_refresh';
@@ -73,6 +74,7 @@ function storeSession(data, mustChange) {
 function clearAccountCaches() {
   clearSwrCache();
   clearForecastDetailCache();
+  forgetSharedWrites();
 }
 
 /**

@@ -6,6 +6,7 @@ import UserChangePicks from './UserChangePicks.jsx';
 import UserEditAccount from './UserEditAccount.jsx';
 import ErrorBanner from '../shared/ErrorBanner.jsx';
 import useConfirmDialog from '../../hooks/useConfirmDialog.js';
+import useLateRefusal from '../../hooks/useLateRefusal.js';
 import {
   clearUserSubRegionLock, deleteUser, getUserSubRegions, optOutUserMarketing, resendVerification,
   resetUserPassword, updateUserEnabled,
@@ -150,6 +151,9 @@ export default function UserReaderPanel({
   const setMode = onModeChange;
   const [actionError, setActionError] = useState('');
   const [busy, setBusy] = useState(null);
+  // Its own flag: a delete pressed while a reset is out must not free the Reset button.
+  const [deletingNow, setDeletingNow] = useState(false);
+  const report = useLateRefusal(onToast);
   // Set at once, so that two presses before the panel has redrawn send one delete.
   const deleting = useRef(false);
   const { openDialog, closeDialog, dialogElement } = useConfirmDialog();
@@ -263,16 +267,17 @@ export default function UserReaderPanel({
         closeDialog();
         if (deleting.current) return;
         deleting.current = true;
-        setBusy('delete');
+        setDeletingNow(true);
         setActionError('');
         try {
           await deleteUser(user.id);
           await onDeleted(user.id);
         } catch (err) {
-          setActionError(apiErrorMessage(err, `Failed to delete ${user.username}.`));
+          report(setActionError, apiErrorMessage(err, `Failed to delete ${user.username}.`),
+            `Couldn't delete ${user.username}: ${apiErrorMessage(err, 'try again.')}`);
         } finally {
           deleting.current = false;
-          setBusy(null);
+          setDeletingNow(false);
         }
       },
     });
@@ -320,6 +325,7 @@ export default function UserReaderPanel({
         state={sub.state}
         onClose={onClose}
         onCancel={() => setMode('view')}
+        onToast={onToast}
         onSaved={async (next, toast) => {
           setSub({ loading: false, state: next, error: false });
           onSaveDone();
@@ -339,6 +345,7 @@ export default function UserReaderPanel({
         onClose={onClose}
         onCancel={() => setMode('view')}
         onPartial={onUsersChanged}
+        onToast={onToast}
         onSaved={async (message) => {
           onSaveDone();
           await onUsersChanged();
@@ -513,10 +520,10 @@ export default function UserReaderPanel({
               type="button"
               className="shrink-0 rounded-lg border border-danger px-3 py-1.5 max-[639px]:min-h-11 text-xs font-medium text-danger transition-colors hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-focus aria-disabled:opacity-50 aria-disabled:cursor-default"
               onClick={handleDelete}
-              aria-disabled={busy === 'delete' || undefined}
+              aria-disabled={deletingNow || undefined}
               data-testid={`delete-user-${user.id}`}
             >
-              {busy === 'delete' ? 'Deleting…' : 'Delete'}
+              {deletingNow ? 'Deleting…' : 'Delete'}
             </button>
           </ActionRow>
         </PanelSection>

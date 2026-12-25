@@ -11,6 +11,8 @@ import EditReaderButton from './users/EditReaderButton.jsx';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import useUsersList from '../hooks/useUsersList.js';
 import useUserPanel from '../hooks/useUserPanel.js';
+import useTempPasswords from '../hooks/useTempPasswords.js';
+import useSubRegionVersion from '../hooks/useSubRegionVersion.js';
 import { panelNaming } from '../utils/userAdmin.js';
 
 /**
@@ -26,26 +28,19 @@ import { panelNaming } from '../utils/userAdmin.js';
  */
 export default function UserManagementView() {
   const { users, loading, loadError, refreshUsers } = useUsersList();
-  const [tempPassword, setTempPassword] = useState(null);
+  const { current: tempPassword, show: showTempPassword, dismiss: dismissTempPassword } = useTempPasswords();
   const [toast, setToast] = useState(null);
   const clearToast = useCallback(() => setToast(null), []);
-  // Bumped when the Lite limit is saved, so an open reader panel refetches its sub-region state in place.
-  const [policyVersion, setPolicyVersion] = useState(0);
+  const { policyVersion, rereadSubRegions, handlePolicySaved } = useSubRegionVersion(refreshUsers);
   const isMobile = useIsMobile();
   const {
     selectedUser, panelOpen, adding, mode, setMode, panelRef,
     closePanel, selectUser, startAdd, handleCreated, handleSaveDone, handleDeleted, panelTitle,
-  } = useUserPanel({ users, loading, loadError, refreshUsers, onToast: setToast });
-
-  // Each user's `overLimit` flag comes from GET /api/users, so a new limit means refetching the list too.
-  const handlePolicySaved = useCallback(() => {
-    void refreshUsers();
-    setPolicyVersion((v) => v + 1);
-  }, [refreshUsers]);
+  } = useUserPanel({ users, loading, loadError, refreshUsers, onToast: setToast, onStaleSave: rereadSubRegions });
 
   let panel = null;
   if (adding) {
-    panel = <UserAddPanel onClose={closePanel} onCreated={handleCreated} />;
+    panel = <UserAddPanel onClose={closePanel} onCreated={handleCreated} onToast={setToast} />;
   } else if (selectedUser) {
     panel = (
       <UserReaderPanel
@@ -56,7 +51,7 @@ export default function UserManagementView() {
         onSaveDone={handleSaveDone}
         onClose={closePanel}
         onUsersChanged={refreshUsers}
-        onTempPassword={setTempPassword}
+        onTempPassword={showTempPassword}
         onToast={setToast}
         onDeleted={handleDeleted}
         policyVersion={policyVersion}
@@ -104,8 +99,14 @@ export default function UserManagementView() {
         />
       )}
 
+      {/* Keyed, so that the next password waiting is a new window and a repeated key press cannot dismiss it. */}
       {tempPassword && (
-        <TempPasswordModal tempPassword={tempPassword} onClose={() => setTempPassword(null)} restoreFocusFallback={panelTitle} />
+        <TempPasswordModal
+          key={`${tempPassword.username} ${tempPassword.password}`}
+          tempPassword={tempPassword}
+          onClose={dismissTempPassword}
+          restoreFocusFallback={panelTitle}
+        />
       )}
       <SubRegionToast message={toast} onDone={clearToast} />
     </div>

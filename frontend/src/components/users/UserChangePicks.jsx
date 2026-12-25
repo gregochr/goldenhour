@@ -6,6 +6,7 @@ import SubRegionPicker from '../subregions/SubRegionPicker.jsx';
 import useConfirmDialog from '../../hooks/useConfirmDialog.js';
 import { saveUserSubRegions } from '../../api/userApi.js';
 import { apiErrorMessage } from '../../utils/apiError.js';
+import useLateRefusal from '../../hooks/useLateRefusal.js';
 
 /**
  * Change picks (handoff B4): the panel body becomes the shared {@code SubRegionPicker} in edit mode at the
@@ -19,9 +20,13 @@ import { apiErrorMessage } from '../../utils/apiError.js';
  * @param {() => void} props.onClose closes the whole panel
  * @param {() => void} props.onCancel back to the reader view
  * @param {(state: object, toast: string) => void} props.onSaved told the new state and the toast to show
+ * @param {(message: string) => void} props.onToast says a refusal that lands after the picker has gone
  */
-export default function UserChangePicks({ user, state, onClose, onCancel, onSaved }) {
-  const [value, setValue] = useState(() => state.picks.map((pick) => pick.areaId));
+export default function UserChangePicks({ user, state, onClose, onCancel, onSaved, onToast }) {
+  // Only what was chosen here is held; until then the picker follows the reader's picks, which can be read again.
+  const [draft, setDraft] = useState(null);
+  const value = draft ?? state.picks.map((pick) => pick.areaId);
+  const report = useLateRefusal(onToast);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const { openDialog, closeDialog, dialogElement } = useConfirmDialog();
@@ -33,7 +38,8 @@ export default function UserChangePicks({ user, state, onClose, onCancel, onSave
       const next = await saveUserSubRegions(user.id, areaIds);
       onSaved(next, toast);
     } catch (err) {
-      setError(apiErrorMessage(err, `Couldn't save ${user.username}'s picks. Try again.`));
+      const fallback = `Couldn't save ${user.username}'s picks. Try again.`;
+      report(setError, apiErrorMessage(err, fallback), `Couldn't save ${user.username}: ${apiErrorMessage(err, 'try again.')}`);
     } finally {
       setSaving(false);
     }
@@ -108,7 +114,7 @@ export default function UserChangePicks({ user, state, onClose, onCancel, onSave
             options={state.options ?? []}
             value={value}
             limit={state.limit}
-            onChange={setValue}
+            onChange={setDraft}
             showCount={false}
             testIdPrefix="admin-picker"
           />
@@ -129,4 +135,5 @@ UserChangePicks.propTypes = {
   onClose: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,
   onSaved: PropTypes.func.isRequired,
+  onToast: PropTypes.func.isRequired,
 };

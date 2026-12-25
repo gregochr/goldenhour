@@ -5,6 +5,7 @@ import { createUser } from '../../api/userApi.js';
 import { ROLE_OPTIONS, emailProblem } from '../../utils/userAdmin.js';
 import { EMAIL_PATTERN } from '../../utils/emailPattern.js';
 import { inputClass, labelClass, selectClass } from './userFormClasses.js';
+import useLateRefusal from '../../hooks/useLateRefusal.js';
 
 const USERNAME_PATTERN = /^[a-zA-Z0-9_-]{3,30}$/;
 
@@ -94,8 +95,9 @@ NewPasswordField.propTypes = { value: PropTypes.string.isRequired, onChange: Pro
  * @param {() => void} props.onClose closes the panel
  * @param {(created: object) => Promise<void>|void} props.onCreated told the created user once the server has made
  *   it; the form stays busy until it has finished
+ * @param {(message: string) => void} props.onToast says a refusal that lands after the form has gone
  */
-export default function UserAddPanel({ onClose, onCreated }) {
+export default function UserAddPanel({ onClose, onCreated, onToast }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
@@ -104,6 +106,7 @@ export default function UserAddPanel({ onClose, onCreated }) {
   const [saving, setSaving] = useState(false);
   // Set at once, so that two presses before the form has redrawn send one request.
   const sending = useRef(false);
+  const report = useLateRefusal(onToast);
 
   const usernameValid = USERNAME_PATTERN.test(username.trim());
   const emailValid = EMAIL_PATTERN.test(email.trim());
@@ -132,7 +135,8 @@ export default function UserAddPanel({ onClose, onCreated }) {
       const created = await createUser({ username: trimmedUsername, password, email: trimmedEmail, role });
       await onCreated(created);
     } catch (err) {
-      setError(err?.response?.data?.error ?? 'Failed to create user.');
+      const reason = err?.response?.data?.error;
+      report(setError, reason ?? 'Failed to create user.', `Couldn't add ${trimmedUsername}: ${reason ?? 'try again.'}`);
     } finally {
       sending.current = false;
       setSaving(false);
@@ -183,4 +187,5 @@ export default function UserAddPanel({ onClose, onCreated }) {
 UserAddPanel.propTypes = {
   onClose: PropTypes.func.isRequired,
   onCreated: PropTypes.func.isRequired,
+  onToast: PropTypes.func.isRequired,
 };

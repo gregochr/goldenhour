@@ -2,6 +2,7 @@ import { render, screen, act, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { AuthProvider, useAuth } from '../context/AuthContext.jsx';
 import * as AuthApi from '../api/authApi.js';
+import { shareWhileOut, writesStillOut } from '../api/sharedWrites.js';
 
 vi.mock('../api/authApi.js');
 vi.mock('../api/forecastApi.js', () => ({ clearForecastDetailCache: vi.fn() }));
@@ -240,6 +241,15 @@ describe('AuthContext.logout', () => {
     expect(AuthApi.logout).not.toHaveBeenCalled();
     expect(text('token')).toBe('null');
     expect(localStorage.getItem(KEYS.token)).toBeNull();
+  });
+
+  it('forgets the admin writes still out, so the next account shares none of them', async () => {
+    void shareWhileOut('reset:1', () => new Promise(() => {}));
+    renderProbe();
+
+    await click('do-logout');
+
+    expect(writesStillOut(['reset:'])).toEqual([]);
   });
 
   it('restores the marketing default to opted-in', async () => {

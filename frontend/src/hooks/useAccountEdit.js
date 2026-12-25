@@ -1,9 +1,17 @@
 import { useState } from 'react';
 import { updateUserEmail, updateUserRole } from '../api/userApi.js';
 import { emailProblem } from '../utils/userAdmin.js';
+import useLateRefusal from './useLateRefusal.js';
+
+/** A refused save, as the form says it and as the toast does once the form has gone. */
+function saveRefusal(err, username) {
+  const reason = err?.response?.data?.error;
+  return [reason ?? 'Failed to save changes.', `Couldn't save ${username}: ${reason ?? 'try again.'}`];
+}
 
 /**
- * Edit account's draft and its save. The email is written first and the role only after it, each only when it
+ * Edit account's draft and its save. A field holds only what was typed into it, and otherwise follows the account, so
+ * that a list read again behind an open form is never written back. The email is written first and the role only after it, each only when it
  * changed. When the email saved and the role did not, the list is read again and the server's email message stays
  * beside the error.
  *
@@ -11,12 +19,16 @@ import { emailProblem } from '../utils/userAdmin.js';
  * @param {object} args.user the account as the list now has it
  * @param {(message: string|null) => void} args.onSaved told after a save, with the server's email message
  * @param {(message: string|null) => Promise<void>|void} args.onPartial told when the email saved but the role did not
+ * @param {(message: string) => void} args.onToast says a refusal that lands after the form has gone
  * @returns {object} the two fields and their setters, {@code saving}, {@code error}, {@code notice} and
  *   {@code handleSave}
  */
-export default function useAccountEdit({ user, onSaved, onPartial }) {
-  const [email, setEmail] = useState(user.email || '');
-  const [role, setRole] = useState(user.role);
+export default function useAccountEdit({ user, onSaved, onPartial, onToast }) {
+  const [emailDraft, setEmail] = useState(null);
+  const [roleDraft, setRole] = useState(null);
+  const email = emailDraft ?? (user.email || '');
+  const role = roleDraft ?? user.role;
+  const report = useLateRefusal(onToast);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState(null);
@@ -51,7 +63,7 @@ export default function useAccountEdit({ user, onSaved, onPartial }) {
       }
       onSaved(message);
     } catch (err) {
-      setError(err?.response?.data?.error ?? 'Failed to save changes.');
+      report(setError, ...saveRefusal(err, user.username));
     } finally {
       setSaving(false);
     }

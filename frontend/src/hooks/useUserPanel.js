@@ -22,9 +22,10 @@ const GONE = { adding: false, selectedId: null, visit: -1 };
  * @param {string} args.loadError the first read's failure, or an empty string
  * @param {() => Promise<void>} args.refreshUsers reads the list again
  * @param {(message: string) => void} args.onToast shows a one-line confirmation
+ * @param {() => void} args.onStaleSave told of a save answered after its panel had changed
  * @returns {object} the open reader and Add user state, the panel's ref, and the actions that move between them
  */
-export default function useUserPanel({ users, loading, loadError, refreshUsers, onToast }) {
+export default function useUserPanel({ users, loading, loadError, refreshUsers, onToast, onStaleSave }) {
   const { selectedId, select, clear } = useHashSelection(TAB);
   const [adding, setAdding] = useState(false);
   const [mode, setMode] = useState('view'); // the reader panel's body: view | picks | edit
@@ -101,6 +102,7 @@ export default function useUserPanel({ users, loading, loadError, refreshUsers, 
   /** Back to the reader's view after a save, unless the panel has changed since the save was sent. */
   function handleSaveDone() {
     if (now.current.visit === visit.number) setMode('view');
+    else onStaleSave();
   }
 
   async function handleDeleted(id) {

@@ -1,4 +1,5 @@
 import apiClient from './axiosClient.js';
+import { shareWhileOut } from './sharedWrites.js';
 
 /**
  * Fetches all user accounts. Requires ADMIN role.
@@ -20,9 +21,8 @@ export async function getUsers() {
  * @param {string} user.role - Role (ADMIN, PRO_USER, or LITE_USER).
  * @returns {Promise<object>} The created user entity.
  */
-export async function createUser(user) {
-  const response = await apiClient.post('/api/users', user);
-  return response.data;
+export function createUser(user) {
+  return shareWhileOut(`add:${JSON.stringify(user)}`, async () => (await apiClient.post('/api/users', user)).data);
 }
 
 /**
@@ -33,9 +33,8 @@ export async function createUser(user) {
  * @param {number} userId - The user's primary key.
  * @returns {Promise<{temporaryPassword: string}>} The generated temporary password.
  */
-export async function resetUserPassword(userId) {
-  const response = await apiClient.put(`/api/users/${userId}/reset-password`);
-  return response.data;
+export function resetUserPassword(userId) {
+  return shareWhileOut(`reset:${userId}`, async () => (await apiClient.put(`/api/users/${userId}/reset-password`)).data);
 }
 
 /**
@@ -92,9 +91,8 @@ export async function optOutUserMarketing(userId) {
  * @param {number} userId - The user's primary key.
  * @returns {Promise<{message: string}>} Confirmation message.
  */
-export async function deleteUser(userId) {
-  const response = await apiClient.delete(`/api/users/${userId}`);
-  return response.data;
+export function deleteUser(userId) {
+  return shareWhileOut(`delete:${userId}`, async () => (await apiClient.delete(`/api/users/${userId}`)).data);
 }
 
 /**
