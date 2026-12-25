@@ -3,10 +3,10 @@ import PropTypes from 'prop-types';
 import PanelShell from '../data/PanelShell.jsx';
 import { createUser } from '../../api/userApi.js';
 import { ROLE_OPTIONS } from '../../utils/userAdmin.js';
+import { EMAIL_PATTERN } from '../../utils/emailPattern.js';
 import { inputClass, labelClass, selectClass } from './userFormClasses.js';
 
 const USERNAME_PATTERN = /^[a-zA-Z0-9_-]{3,30}$/;
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
  * Add user, opened in the panel so the list stays where it is (handoff B7). The same fields and checks as the

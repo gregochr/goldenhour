@@ -47,7 +47,7 @@ export default function UserChangePicks({ user, state, onClose, onCancel, onSave
       maxWidth: 'sm',
       onConfirm: () => {
         closeDialog();
-        persist([], `Cleared all of ${user.username}'s picks.`);
+        void persist([], `Cleared all of ${user.username}'s picks.`);
       },
     });
   }
