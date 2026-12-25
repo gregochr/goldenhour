@@ -1,76 +1,18 @@
-import {
-  useEffect, useLayoutEffect, useRef, useState,
-} from 'react';
+import { useRef } from 'react';
 import PropTypes from 'prop-types';
 import { createPortal } from 'react-dom';
 import { useMap } from 'react-leaflet';
-import { placePanelPan, placePanelWidth } from '../../utils/mapCallout.js';
 import { markEscapeAnswered } from '../../utils/mapEscape.js';
-import { useAskPlaceSlot } from '../../context/AskPlaceSlotContext.jsx';
-import { FavouriteUpsell, useFavouriteUpsell } from '../shared/FavouriteToggle.jsx';
+import { useFavouriteUpsell } from '../shared/FavouriteToggle.jsx';
 import { usePlaceBodyState } from '../../hooks/usePlaceBodyState.js';
 import { useMapPoint } from '../../hooks/useMapPoint.js';
-import { usePlacePan } from '../../hooks/usePlacePan.js';
-import MapPlaceHead from './MapPlaceHead.jsx';
-import MapPlaceBody from './MapPlaceBody.jsx';
+import { usePlacePanelPan } from '../../hooks/usePlacePanelPan.js';
+import { usePlacePanelHost } from '../../hooks/usePlacePanelHost.js';
+import { hasPlaceCard, isDayCard } from '../../utils/placeCardRules.js';
+import PlacePanelBar from './PlacePanelBar.jsx';
+import PlacePanelContent from './PlacePanelContent.jsx';
+import SelectionRing from './SelectionRing.jsx';
 import { placeCardPropTypes } from './place/placeCardPropTypes.js';
-import MapPlaceActions from './MapPlaceActions.jsx';
-
-/** "Zoom to it" floors the zoom rather than merely flying to the point (README section 7 actions). */
-const ZOOM_TO_FLOOR = 12.6;
-
-/**
- * The right-hand controls a selected place must not be left under, by the selector that finds each (queried from the
- * map's chrome root) and the {@code right} offset the stylesheet gives it BEFORE the panel opens. Leaflet's own corner
- * is queried from its container and has none. While the panel is open each sits {@code panelWidth} further left.
- */
-const OBSTACLES = [['[data-testid="photocast-scored-legend"]', 54]];
-/** The top-left chrome (the window control and what hangs under it): left-anchored, so it never shifts with the panel. */
-const LEFT_OBSTACLES = [
-  '[data-testid="wf-map-chrome-tl"] *', '[data-testid="wf-win-control"]', '[data-testid="wf-map-chrome-bl"] *',
-];
-const LEAFLET_CORNER_SELECTOR = '.leaflet-bottom.leaflet-right';
-
-/** How long after a stacked panel returns to the map's edge the dock's resize is given to settle before the pan, ms. */
-const DOCK_SETTLE_MS = 300;
-
-/**
- * The obstacle rects for {@link placePanelPan}: the right-hand controls, container-relative, at the position they
- * REST in once the panel is open. That is computed, never measured: a control's live rect is mid-slide for 350ms after
- * the panel opens (and a second place picked inside that window would read it half-way), so each rect takes its width
- * and its vertical extent from the live box (neither transitions) and its horizontal place from the stylesheet's own
- * {@code right} offset plus the panel's width.
- *
- * @param {HTMLElement} container the Leaflet container
- * @param {{x: number, y: number}} size the container's size
- * @param {number} panelWidth the panel's width, px
- * @returns {Array<{left: number, top: number, right: number, bottom: number}>}
- */
-function controlObstacles(container, size, panelWidth) {
-  const parent = container.parentElement;
-  const origin = container.getBoundingClientRect();
-  const found = [
-    ...OBSTACLES.flatMap(([selector, base]) => [...(parent ? parent.querySelectorAll(selector) : [])]
-      .map((el) => [el, base])),
-    ...[...container.querySelectorAll(LEAFLET_CORNER_SELECTOR)].map((el) => [el, 0]),
-  ];
-  const leftRects = LEFT_OBSTACLES.flatMap((selector) => [...(parent ? parent.querySelectorAll(selector) : [])])
-    .map((el) => el.getBoundingClientRect())
-    .filter((r) => r.width > 1 && r.height > 1)
-    .map((r) => ({
-      left: r.left - origin.left, right: r.right - origin.left, top: r.top - origin.top, bottom: r.bottom - origin.top,
-    }));
-  const rightRects = found
-    .map(([el, base]) => [el.getBoundingClientRect(), base])
-    .filter(([r]) => r.width > 1 && r.height > 1)
-    .map(([r, base]) => {
-      const right = size.x - base - panelWidth;
-      return {
-        left: right - r.width, right, top: r.top - origin.top, bottom: r.bottom - origin.top,
-      };
-    });
-  return [...rightRects, ...leftRects];
-}
 
 /**
  * The Map view's place card on every width that is not the phone: a panel docked to the map's right edge, full
@@ -82,7 +24,7 @@ function controlObstacles(container, size, panelWidth) {
  * another marker swaps the content: the panel stays mounted, keeps its shell, and the body scrolls back to the top.
  *
  * <p><b>The view is kept; the map pans only if it must.</b> Once per newly selected place (keyed on its id, as the
- * card's own pan always was), {@link placePanelPan} asks whether the point sits in the clear area (not under the
+ * card's own pan always was), `placePanelPan` asks whether the point sits in the clear area (not under the
  * panel, the right-hand controls, or within 60px of an edge) and, if not, the map pans it to the middle of that area.
  * Never on a re-render, a resize or a close. Each pan stamps the caller's {@code onProgrammaticMove}, so the tide
  * upsell does not read it as a hand.
@@ -110,88 +52,26 @@ function controlObstacles(container, size, panelWidth) {
  */
 export default function MapPlacePanel(props) {
   const {
-    location, event = null, dayMode = false, userRole = null, ratings = null, slotIndex = null, scoreIndex = null,
-    onClose = null, onProgrammaticMove = null, flyInFlightRef = null,
-    viewTakenRef = null,
-    stackNode = null, pickNav = null, onBackToAsk = null, driveMinutes = null, distanceMiles = null, driveTo = null,
-    viewlineUpsell = null,
+    location, event = null, dayMode = false, stackNode = null, pickNav = null, onBackToAsk = null,
   } = props;
   const stacked = stackNode != null;
-  const placeSlot = useAskPlaceSlot();
-  const cover = placeSlot?.cover ?? null;
   const map = useMap();
   const favouriteUpsell = useFavouriteUpsell();
-  const state = usePlaceBodyState({
-    location, event, userRole, ratings, slotIndex, scoreIndex,
-  });
+  const state = usePlaceBodyState(props);
   const { locKey, isHide } = state;
   const closeRef = useRef(null);
-  const scrollRef = useRef(null);
-  // The panel's DOM, created once and moved between the map's chrome root and Ask's slot (see the class doc).
-  const [host] = useState(() => {
-    const el = document.createElement('div');
-    el.className = 'wf-place-host';
-    return el;
+  const point = useMapPoint(map, location?.lat, location?.lon);
+  usePlacePanelPan(map, {
+    location, locKey, stacked, onProgrammaticMove: props.onProgrammaticMove, flyInFlightRef: props.flyInFlightRef,
+    viewTakenRef: props.viewTakenRef,
   });
-  const point = useMapPoint(map, location?.lat ?? null, location?.lon ?? null);
-
-  // The body shows the new place from its top, not wherever the last one was scrolled to.
-  useLayoutEffect(() => {
-    if (scrollRef.current) scrollRef.current.scrollTop = 0;
-  }, [locKey]);
-
-  // "On open": keep the view, pan only if the place would be hidden (`usePlacePan`, shared with the phone's sheet).
-  const offsetFor = ({ container, size, point: at }) => {
-    // Stacked over Ask, the panel is not over the map at all: the clear area is the whole map, and the controls rest
-    // where they always do.
-    const panelWidth = stacked ? 0 : placePanelWidth(size.x);
-    return placePanelPan({
-      point: at, size, panelWidth, obstacles: controlObstacles(container, size, panelWidth),
-    });
-  };
-  const { attemptPan, pannedForRef, holdUntilRef } = usePlacePan(map, {
-    location, locKey, offsetFor, onProgrammaticMove, flyInFlightRef, viewTakenRef,
+  const {
+    host, chromeRoot, scrollRef, backRef,
+  } = usePlacePanelHost({
+    map, stackNode, locKey,
   });
-
-  // Stacked → the map's edge (Ask closed, or the docked guide took its column): the place is panned clear of the panel
-  // once, after the dock's resize has settled. The other way (the map keeps its whole width) never pans.
-  const wasStackedRef = useRef(stacked);
-  useEffect(() => {
-    const was = wasStackedRef.current;
-    wasStackedRef.current = stacked;
-    if (!was || stacked) return undefined;
-    pannedForRef.current = null;
-    holdUntilRef.current = Date.now() + DOCK_SETTLE_MS;
-    const timer = setTimeout(attemptPan, DOCK_SETTLE_MS + 20);
-    return () => clearTimeout(timer);
-  }, [stacked, attemptPan, pannedForRef, holdUntilRef]);
-
-  const chromeRoot = map?.getContainer?.()?.parentElement ?? null;
-  const target = stackNode ?? chromeRoot;
-  const backRef = useRef(null);
-  // Hosting: move the one host into the slot or the chrome root. Focus, scroll and the cover are looked after in the
-  // same layout effect, in this order: move the DOM, put back what the move cost (an element loses focus when it is
-  // re-inserted), move focus INTO the panel if it was in the Ask body about to be made inert, then cover Ask.
-  useLayoutEffect(() => {
-    if (!target) return undefined;
-    const focused = document.activeElement;
-    const hadFocus = focused instanceof HTMLElement && host.contains(focused);
-    const scrolled = scrollRef.current?.scrollTop ?? 0;
-    const askHadFocus = stacked && focused instanceof HTMLElement && stackNode.parentElement?.contains(focused)
-      && !stackNode.contains(focused);
-    if (host.parentNode !== target) target.appendChild(host);
-    if (scrollRef.current) scrollRef.current.scrollTop = scrolled;
-    if (hadFocus) focused.focus({ preventScroll: true });
-    else if (askHadFocus) (backRef.current ?? scrollRef.current)?.focus({ preventScroll: true });
-    if (stacked) cover?.set(true);
-    return () => {
-      if (stacked) cover?.set(false);
-    };
-  }, [target, stacked, stackNode, host, cover]);
-  useLayoutEffect(() => () => host.remove(), [host]);
-  // A wildlife hide with no event at all is the ONE card that may exist without one (`dayMode`).
-  const isDay = !event && dayMode && isHide;
-  if (!location || (!event && !isDay) || !chromeRoot) return null;
+  const isDay = isDayCard(event, dayMode, isHide);
+  if (!hasPlaceCard(location, event, isDay) || !chromeRoot) return null;
 
   const bodyProps = {
     ...props, variant: 'panel', state, isDay, closeRef,
@@ -211,13 +91,7 @@ export default function MapPlacePanel(props) {
       {/* The ring stays on the map whichever column the panel is in, and is keyed on the place so a new selection
           restarts its two pulses. */}
       {createPortal(
-        <span
-          key={locKey}
-          className="wf-selmk wf-selmk--panel"
-          aria-hidden="true"
-          data-testid="map-selection-ring"
-          style={point ? { left: `${point.x}px`, top: `${point.y}px` } : { display: 'none' }}
-        />,
+        <SelectionRing key={locKey} point={point} className="wf-selmk wf-selmk--panel" />,
         chromeRoot,
       )}
       {createPortal(
@@ -233,75 +107,20 @@ export default function MapPlacePanel(props) {
           onKeyDown={onPanelKeyDown}
         >
         {(stacked || pickNav) && (
-          <div className="wf-place-bar" data-testid="map-place-bar">
-            {stacked && (
-              <button
-                ref={(node) => { backRef.current = node; closeRef.current = node; }}
-                type="button"
-                className="wf-place-back"
-                data-testid="map-place-back"
-                onClick={() => onBackToAsk?.()}
-              >
-                <span aria-hidden="true">‹</span>
-                Back to Ask
-              </button>
-            )}
-            {pickNav && (
-              <div className="wf-place-pick" role="group" aria-label="Ask picks" data-testid="map-place-pick">
-                {/* Announced as it steps: the arrows keep focus, so nothing else says the place has changed. */}
-                <span className="wf-place-pick-n" data-testid="map-place-pick-n" aria-live="polite">
-                  {`Pick ${pickNav.n} of ${pickNav.total}`}
-                </span>
-                <button
-                  type="button"
-                  className="wf-place-step"
-                  data-testid="map-place-pick-prev"
-                  aria-label="Previous pick"
-                  aria-disabled={pickNav.canPrev ? undefined : 'true'}
-                  onClick={() => { if (pickNav.canPrev) pickNav.onStep(-1); }}
-                >
-                  <span aria-hidden="true">‹</span>
-                </button>
-                <button
-                  type="button"
-                  className="wf-place-step"
-                  data-testid="map-place-pick-next"
-                  aria-label="Next pick"
-                  aria-disabled={pickNav.canNext ? undefined : 'true'}
-                  onClick={() => { if (pickNav.canNext) pickNav.onStep(1); }}
-                >
-                  <span aria-hidden="true">›</span>
-                </button>
-              </div>
-            )}
-          </div>
+          <PlacePanelBar
+            stacked={stacked}
+            pickNav={pickNav}
+            onBackToAsk={onBackToAsk}
+            backRef={backRef}
+            closeRef={closeRef}
+          />
         )}
-        <MapPlaceHead
-          location={location}
-          variant="panel"
+        <PlacePanelContent
+          bodyProps={bodyProps}
           upsell={favouriteUpsell}
-          closeRef={closeRef}
-          onClose={stacked ? null : () => onClose?.()}
-          driveMinutes={driveMinutes}
-          past={Boolean(event?.past)}
-        />
-        {/* Between the head and the scroller, never inside the scroller: its trigger is in the fixed head, so an upsell
-            that scrolled away with the body would open out of sight with focus on an invisible heading. */}
-        <FavouriteUpsell upsell={favouriteUpsell} />
-        <div className="wf-place-scroll" ref={scrollRef} data-testid="map-callout-scroll">
-          <MapPlaceBody {...bodyProps} />
-        </div>
-        <MapPlaceActions
-          className="wf-place-actions"
-          testId="map-callout-actions"
-          location={location}
-          event={event}
-          scoreIndex={scoreIndex}
-          driveMinutes={driveMinutes}
-          distanceMiles={distanceMiles}
-          driveTo={driveTo}
-          viewlineUpsell={viewlineUpsell}
-          onZoom={() => map?.flyTo?.([location.lat, location.lon], Math.max(map.getZoom?.() ?? 0, ZOOM_TO_FLOOR))}
+          scrollRef={scrollRef}
+          stacked={stacked}
+          map={map}
         />
         </div>,
         host,

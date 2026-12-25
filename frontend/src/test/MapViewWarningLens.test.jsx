@@ -20,6 +20,7 @@ import { MapScreenContext } from '../context/MapScreenContext.jsx';
 import { getWarnings } from '../api/warningsApi.js';
 import { WarningsProvider, useWarnings } from '../context/WarningsContext.jsx';
 import { windowKey } from '../utils/windowKeys.js';
+import { buildRegionVerdictIndex } from '../utils/mapVerdict.js';
 import { levelClasses } from '../utils/warnings.js';
 import { response, warning } from './warningsFixture.js';
 
@@ -83,7 +84,7 @@ const NIGHT = warning({
 
 function heatProp() {
   const spots = PLACES.map((p) => ({
-    id: p.id, name: p.name, lat: p.lat, lng: p.lon, rid: p.region, bortleClass: 4,
+    id: p.id, name: p.name, lat: p.lat, lng: p.lon, rid: p.region, regionName: p.region, bortleClass: 4,
   }));
   const windowOf = (date) => ({
     key: windowKey(date, 'SUNSET'), date, targetType: 'SUNSET', label: 'Sunset', time: '18:12', bestRating: 5, conf: 1,
@@ -132,18 +133,23 @@ const refreshWarnings = () => refreshRef.current();
 /** A map whose date follows the pane's own `onSelectDate`, as `App` does, so a window step lands. */
 const NO_OP = () => {};
 function Pane({
-  date: initial = TODAY, locations, planHandoff = null, screenOpen = undefined,
+  date: initial = TODAY, locations, planHandoff = null, screenOpen = undefined, heldDate = null,
+  slotIndex = null, scoreIndex = null, regionVerdictIndex = null,
 }) {
   const [date, setDate] = useState(initial);
   const map = (
     <MapView
       locations={locations}
-      date={date}
+      // `heldDate` stands for a parent that has not adopted the pane's own date yet.
+      date={heldDate ?? date}
       onSelectDate={setDate}
       forecastDates={[TODAY, NEXT]}
       autoEventType="SUNSET"
       heat={heatProp()}
       planHandoff={planHandoff}
+      slotIndex={slotIndex}
+      scoreIndex={scoreIndex}
+      regionVerdictIndex={regionVerdictIndex}
     />
   );
   // Inside the map VIEW (`MapScreen`) the pane learns it was closed through the context's `open`, never by a handoff
@@ -761,5 +767,228 @@ describe('who the warning fit answers to', () => {
     expect(mapViewState.fits).toHaveLength(1);
     expect(taken()).toBe(0);
     expect(mapViewState.fits[0].options.animate).toBe(false);
+  });
+});
+
+// Written before the move (mapview-split-plan.md M19).
+/** A door from Further ahead that asks for one warning's places. */
+const lensDoor = (warningId, extra = {}) => ({
+  source: 'plan', eventType: 'SUNSET', date: TODAY, region: null, minRating: null, limitMinutes: null,
+  locationName: null, warnFilter: { warningId, regionId: null }, nonce: 5, ...extra,
+});
+const mapPane = () => screen.getByTestId('wf-map-pane');
+const status = () => screen.getByTestId('map-status').textContent;
+/** Presses one of the Filters panel's subject toggles (every place here is a landscape, so Seascape hides them all). */
+async function pressSeascape() {
+  await clickAct(screen.getByTestId('wf-filters-chip'));
+  await clickAct(screen.getByRole('button', { name: /seascape/i }));
+}
+const hold = () => {
+  let release;
+  getWarnings.mockReturnValue(new Promise((resolve) => { release = resolve; }));
+  return (served) => act(async () => { release(served); });
+};
+
+describe('the lens follows what is under it', () => {
+  it('narrows to the second region pressed, while already on for the first', async () => {
+    await renderPane(response([RAIN]));
+    const region = async (name) => {
+      await clickAct(screen.getByTestId('map-warning-row'));
+      await clickAct(screen.getAllByTestId('window-warning-region-door').find((d) => d.textContent.includes(name)));
+    };
+    await region('North East');
+    await region('Lake District');
+    expect(covered()).toEqual(['Tarn Hows']);
+  });
+
+  it('drops a place the roster no longer holds', async () => {
+    const view = await renderPane(response([RAIN]));
+    await pickOutFromRow();
+    await act(async () => {
+      view.rerender(<Pane locations={roster().filter((p) => p.name !== 'Tarn Hows')} />);
+    });
+    expect(covered()).toEqual(['Bamburgh', 'Dunstanburgh']);
+  });
+
+  it('counts a filter pressed after it came on, in the strip and on the Where row, never an unrated place', async () => {
+    // Tarn Hows carries no forecast row at all: a place with no rating, which no filter can be said to hide.
+    const locations = roster().map((p) => (p.name === 'Tarn Hows' ? { ...p, forecastsByDate: new Map() } : p));
+    await renderPane(response([RAIN]), { locations });
+    await pickOutFromRow();
+    await clickAct(screen.getByTestId('map-warning-row'));
+    expect(screen.getByTestId('map-warning-where-count')).not.toHaveTextContent('hidden');
+    await pressSeascape();
+    expect(stripText()).toBe('3 places inside · 2 hidden by filters');
+    if (screen.queryByTestId('map-warning-where-count') == null) {
+      await clickAct(screen.getByTestId('map-warning-row'));
+    }
+    expect(screen.getByTestId('map-warning-where-count')).toHaveTextContent('3 places · 2 hidden');
+  });
+});
+
+describe('the lens stays gone, or waits, as the poll says', () => {
+  it('does not come back when a withdrawn warning is served again', async () => {
+    await renderPane(response([RAIN]));
+    await pickOutFromRow();
+    getWarnings.mockResolvedValue(response([]));
+    await act(async () => { await refreshWarnings(); });
+    getWarnings.mockResolvedValue(response([RAIN]));
+    await act(async () => { await refreshWarnings(); });
+    expect(screen.queryByTestId('map-warn-lens')).toBeNull();
+  });
+
+  it('gives a door\'s warning up when the first reply does not hold it', async () => {
+    const release = hold();
+    await act(async () => { render(<Pane locations={roster()} planHandoff={lensDoor('rain')} />); });
+    await release(response([]));
+    getWarnings.mockResolvedValue(response([RAIN]));
+    await act(async () => { await refreshWarnings(); });
+    expect(screen.queryByTestId('map-warn-lens')).toBeNull();
+  });
+
+  it('frames nothing until the door\'s own window has landed', async () => {
+    mapViewState.inView = false;
+    const locations = roster();
+    getWarnings.mockResolvedValue(response([RAIN]));
+    let view;
+    const door = lensDoor('rain', { date: NEXT });
+    const pane = (heldDate) => <Pane locations={locations} planHandoff={door} heldDate={heldDate} />;
+    await act(async () => { view = render(pane(TODAY)); });
+    expect(mapViewState.fits).toHaveLength(0);
+    await act(async () => { view.rerender(pane(NEXT)); });
+    expect(mapViewState.fits).toHaveLength(1);
+  });
+});
+
+describe('the entry times a place by the briefing when it has no forecast row', () => {
+  /** In force tomorrow evening alone, so the door's own window (tonight's) is not one it applies to. */
+  const EVENING = warning({ ...RAIN, validFrom: `${NEXT}T17:00:00Z`, validTo: `${NEXT}T18:00:00Z` });
+  const unrowed = () => roster().map((p) => ({ ...p, forecastsByDate: new Map() }));
+  const indexOf = (value) => ({
+    byId: new Map(PLACES.map((p) => [`${p.id}|${NEXT}|SUNSET`, value])),
+    byName: new Map(),
+  });
+
+  it.each([
+    ['its briefing slot', { slotIndex: indexOf({ eventTime: `${NEXT}T17:12:00` }) }],
+    ['its score', { scoreIndex: indexOf({ goldenHourEnd: `${NEXT}T17:12:00` }) }],
+  ])('steps to the window the warning covers, timed by %s', async (_name, index) => {
+    await renderPane(response([EVENING]), { locations: unrowed(), planHandoff: lensDoor('rain'), ...index });
+    expect(covered()).toEqual(['Bamburgh', 'Dunstanburgh', 'Tarn Hows']);
+  });
+});
+
+describe('a camera the reader is holding', () => {
+  beforeEach(() => { mapViewState.inView = false; });
+
+  it('is left on the region the reader jumped to', async () => {
+    await renderPane(response([RAIN]));
+    await clickAct(screen.getByTestId('wf-jump-chip'));
+    await clickAct(screen.getAllByTestId('wf-jump-row').find((r) => r.textContent.includes('Yorkshire')));
+    const before = mapViewState.fits.length;
+    await pickOutFromRow();
+    expect(strip()).toBeInTheDocument();
+    expect(mapViewState.fits).toHaveLength(before);
+  });
+
+  it('is left alone after the reader opened a region in the window panel', async () => {
+    const regions = ['Northumberland', 'The Lakes', 'Yorkshire'].map((regionName) => ({
+      regionName, meanRating: 3, displayVerdict: 'MAYBE', slots: [{ canopy: false }],
+    }));
+    const days = [{ date: TODAY, eventSummaries: [{ targetType: 'SUNSET', regions }] }];
+    await renderPane(response([RAIN]), { regionVerdictIndex: buildRegionVerdictIndex(days) });
+    await clickAct(screen.getByTestId('wf-win-pill'));
+    await clickAct(screen.getByTestId('wf-win-more'));
+    await clickAct(screen.getAllByTestId('wf-win-panel-row')[0]);
+    const before = mapViewState.fits.length;
+    await pickOutFromRow();
+    expect(strip()).toBeInTheDocument();
+    expect(mapViewState.fits).toHaveLength(before);
+  });
+});
+
+describe('the camera, on each entry and clear of the chrome', () => {
+  beforeEach(() => { mapViewState.inView = false; });
+  afterEach(() => { vi.restoreAllMocks(); });
+  /** jsdom lays nothing out, so the chrome, the peek bar and the map are given the sizes a browser would. */
+  const sized = (heights) => vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+    .mockImplementation(function height() { return heights[this.dataset.testid] ?? 0; });
+  const paddings = () => mapViewState.fits.map((f) => [f.options.paddingTopLeft[1], f.options.paddingBottomRight[1]]);
+
+  it('frames again when the lens is picked out again after being cleared', async () => {
+    await renderPane(response([RAIN]));
+    await pickOutFromRow();
+    await clickAct(screen.getByTestId('map-warn-lens-clear'));
+    await pickOutFromRow();
+    expect(mapViewState.fits).toHaveLength(2);
+  });
+
+  it('keeps the top chrome clear', async () => {
+    sized({ 'wf-map-chrome-tl': 100 });
+    await renderPane(response([RAIN]));
+    await pickOutFromRow();
+    expect(paddings()).toEqual([[116, 60]]);
+  });
+
+  it('keeps a phone\'s peek bar clear, at its measured height', async () => {
+    mapViewState.isMobile = true;
+    sized({ 'wf-map-peek': 120 });
+    await renderPane(response([RAIN]));
+    await pickOutFromRow();
+    expect(paddings()[0][1]).toBe(136);
+  });
+
+  it('keeps a finite clearance on a phone with an unrelated place open', async () => {
+    mapViewState.isMobile = true;
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function height() {
+      return this.dataset.testid === 'wf-map-peek' ? 120 : 0;
+    });
+    await renderPane(response([RAIN]));
+    await act(async () => { mapViewState.labelProps.onSelect('Whitby'); });
+    await pickOutFromRow();
+    // The sheet measures nothing here, so the clearance is the peek bar's alone.
+    expect(paddings()).toEqual([[16, 136]]);
+  });
+
+  it('never pads a small map past what leaves room for the places', async () => {
+    mapViewState.isMobile = true;
+    sized({ 'wf-map-chrome-tl': 300, 'wf-map-peek': 300 });
+    await renderPane(response([RAIN]));
+    const box = mapPane().appendChild(document.createElement('div'));
+    box.className = 'leaflet-container';
+    Object.defineProperty(box, 'clientWidth', { value: 360 });
+    Object.defineProperty(box, 'clientHeight', { value: 400 });
+    await pickOutFromRow();
+    const [[top, bottom]] = paddings();
+    expect(top + bottom).toBeLessThan(400);
+  });
+});
+
+describe('what dismissing the lens does with focus and words', () => {
+  it('hands focus to the map when it was in the pane, and says it stopped', async () => {
+    await renderPane(response([RAIN]));
+    await pickOutFromRow();
+    screen.getByTestId('map-warn-lens-clear').focus();
+    await clickAct(screen.getByTestId('map-warn-lens-clear'));
+    expect(mapPane()).toHaveFocus();
+    expect(status()).toContain('Stopped picking out the warning\'s places.');
+  });
+
+  it('leaves focus alone when it was outside the pane', async () => {
+    await renderPane(response([RAIN]));
+    await pickOutFromRow();
+    document.activeElement.blur();
+    await clickAct(screen.getByTestId('map-warn-lens-clear'));
+    expect(document.body).toHaveFocus();
+  });
+
+  it('takes focus to the strip once: a later render does not pull it back', async () => {
+    await renderPane(response([RAIN]));
+    await pickOutFromRow();
+    expect(strip()).toHaveFocus();
+    const next = screen.getByTestId('wf-win-next');
+    next.focus();
+    await clickAct(next);
+    expect(strip()).not.toHaveFocus();
   });
 });

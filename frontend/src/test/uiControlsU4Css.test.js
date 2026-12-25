@@ -46,10 +46,13 @@ describe('the action pills that became buttons', () => {
     const actions = read('src/components/map/MapPlaceActions.jsx');
     expect(actions.match(/className="wf-btn wf-btn--secondary"/g)).toHaveLength(1);
     expect(actions.match(/className="wf-btn wf-btn--go wf-place-go"/g)).toHaveLength(1);
-    for (const file of ['src/components/map/MapCallout.jsx', 'src/components/map/MapPlacePanel.jsx']) {
-      const source = read(file);
-      expect(source).toContain('<MapPlaceActions');
-      expect(source).not.toMatch(/className="wf-btn /);
+    for (const file of ['src/components/map/SheetBody.jsx', 'src/components/map/PlacePanelContent.jsx']) {
+      expect(read(file)).toContain('<MapPlaceActions');
+    }
+    for (const file of [
+      'MapCallout', 'SheetBody', 'SheetGrabber', 'MapPlacePanel', 'PlacePanelContent', 'PlacePanelBar',
+    ]) {
+      expect(read(`src/components/map/${file}.jsx`)).not.toMatch(/className="wf-btn /);
     }
   });
 });
