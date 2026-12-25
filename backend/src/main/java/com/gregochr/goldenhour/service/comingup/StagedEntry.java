@@ -14,6 +14,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** Mutable working state for one entry, converted to an immutable {@link ComingUpEntry} once
  * every pass has run. Package-private so tests can inspect intermediate scoring. */
@@ -61,6 +62,10 @@ final class StagedEntry {
     LocalDate endDate;
     /** The entry's title — the event's own until a merge composes the host's with the other's. */
     String title;
+    /** True when a read failed while this entry was staged, so it says less than the data supports. */
+    boolean degraded;
+    /** The kinds of read this build has already warned about; one set shared by all its entries. */
+    Set<String> warnedReads;
     /** Days a merged entry marks per topic; empty until a merge, and served only then. */
     List<ComingUpDayMark> dayMarks = List.of();
     /** A tide run's per-day ranges; the run's own on a merged entry, whichever topic hosts. */
