@@ -1,29 +1,25 @@
 package com.gregochr.goldenhour.service;
 
-import ch.qos.logback.classic.Level;
-import ch.qos.logback.classic.Logger;
-import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.read.ListAppender;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gregochr.goldenhour.model.ArchiveBatchResult;
+import com.gregochr.goldenhour.util.CapturedWarnings;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.test.web.client.ResponseCreator;
 import org.springframework.web.client.RestClient;
 
+import java.util.Arrays;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.tuple;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
@@ -39,9 +35,8 @@ class OpenMeteoArchiveClientChunkTest {
     private static final int LIMIT = OpenMeteoClient.BATCH_COORD_LIMIT;
     private static final String DAILY = "{\"error\":true,\"reason\":\"Daily API request limit exceeded.\"}";
 
-    private final ListAppender<ILoggingEvent> logged = new ListAppender<>();
-    private final Logger logger = (Logger) LoggerFactory.getLogger(OpenMeteoArchiveClient.class);
     private final List<Long> pauses = new ArrayList<>();
+    private CapturedWarnings logged;
     private MockRestServiceServer server;
     private OpenMeteoArchiveClient client;
 
@@ -50,13 +45,12 @@ class OpenMeteoArchiveClientChunkTest {
         RestClient.Builder builder = RestClient.builder().baseUrl("https://archive-api.open-meteo.com");
         server = MockRestServiceServer.bindTo(builder).build();
         client = new OpenMeteoArchiveClient(new ObjectMapper(), builder.build(), pauses::add);
-        logged.start();
-        logger.addAppender(logged);
+        logged = new CapturedWarnings(OpenMeteoArchiveClient.class);
     }
 
     @AfterEach
     void detach() {
-        logger.detachAppender(logged);
+        logged.close();
     }
 
     private void answer(ResponseCreator... responses) {
@@ -83,9 +77,8 @@ class OpenMeteoArchiveClientChunkTest {
     }
 
     private void assertWarned(String... messages) {
-        assertThat(logged.list).extracting(ILoggingEvent::getLevel, ILoggingEvent::getFormattedMessage)
-                .containsExactly(java.util.Arrays.stream(messages).map(m -> tuple(Level.WARN, m))
-                        .toArray(org.assertj.core.groups.Tuple[]::new));
+        assertThat(logged.lines()).containsExactly(Arrays.stream(messages).map("WARN "::concat)
+                .toArray(String[]::new));
     }
 
     private static String failed(int count, String text) {
@@ -103,7 +96,7 @@ class OpenMeteoArchiveClientChunkTest {
         answer(entries(LIMIT), entries(1));
         assertThat(fetch(LIMIT + 1).responses()).hasSize(LIMIT + 1).doesNotContainNull();
         assertThat(pauses).containsExactly(200L);
-        assertThat(logged.list).isEmpty();
+        assertThat(logged.lines()).isEmpty();
     }
 
     @Test
@@ -115,6 +108,14 @@ class OpenMeteoArchiveClientChunkTest {
         server.reset();
         answer(entries(4));
         assertThat(fetch(3).responses()).hasSize(4);
+    }
+
+    @Test
+    @DisplayName("exactly one chunk's worth is still a single chunk: a short answer stays short")
+    void exactlyOneChunkIsTheSingleCase() {
+        answer(entries(1));
+
+        assertThat(fetch(LIMIT).responses()).hasSize(1);
     }
 
     @Test
@@ -148,8 +149,8 @@ class OpenMeteoArchiveClientChunkTest {
         ArchiveBatchResult result = fetch(1);
 
         assertThat(result.quotaExhaustedReason()).isNull();
-        assertThat(logged.list).singleElement().extracting(ILoggingEvent::getFormattedMessage).asString()
-                .startsWith(failed(1, "429 Too Many Requests"));
+        assertThat(logged.lines()).singleElement().asString()
+                .startsWith("WARN " + failed(1, "429 Too Many Requests"));
     }
 
     @Test

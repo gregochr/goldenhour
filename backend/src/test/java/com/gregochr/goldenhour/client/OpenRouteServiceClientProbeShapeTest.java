@@ -1,26 +1,22 @@
 package com.gregochr.goldenhour.client;
 
-import ch.qos.logback.classic.Level;
-import ch.qos.logback.classic.Logger;
-import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.read.ListAppender;
 import com.gregochr.goldenhour.client.OpenRouteServiceClient.RouteProbe;
 import com.gregochr.goldenhour.config.OrsProperties;
+import com.gregochr.goldenhour.util.CapturedWarnings;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
+import java.util.Arrays;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.tuple;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
@@ -33,9 +29,8 @@ class OpenRouteServiceClientProbeShapeTest {
     private static final String MATRIX_URL = "https://api.openrouteservice.org/v2/matrix/driving-car";
     private static final List<double[]> TWO = List.of(new double[] {52.0, -1.0}, new double[] {54.0, -2.0});
 
-    private final ListAppender<ILoggingEvent> logged = new ListAppender<>();
-    private final Logger logger = (Logger) LoggerFactory.getLogger(OpenRouteServiceClient.class);
     private final OrsProperties properties = new OrsProperties();
+    private CapturedWarnings logged;
     private MockRestServiceServer server;
     private OpenRouteServiceClient client;
 
@@ -46,13 +41,12 @@ class OpenRouteServiceClientProbeShapeTest {
         properties.setEnabled(true);
         properties.setApiKey("placeholder-not-a-real-key");
         client = new OpenRouteServiceClient(builder.build(), properties, new OrsRateLimiter());
-        logged.start();
-        logger.addAppender(logged);
+        logged = new CapturedWarnings(OpenRouteServiceClient.class);
     }
 
     @AfterEach
     void detach() {
-        logger.detachAppender(logged);
+        logged.close();
     }
 
     private Optional<RouteProbe> probe(String body) {
@@ -64,9 +58,8 @@ class OpenRouteServiceClientProbeShapeTest {
     }
 
     private void assertWarned(String... messages) {
-        assertThat(logged.list).extracting(ILoggingEvent::getLevel, ILoggingEvent::getFormattedMessage)
-                .containsExactly(java.util.Arrays.stream(messages).map(m -> tuple(Level.WARN, m))
-                        .toArray(org.assertj.core.groups.Tuple[]::new));
+        assertThat(logged.lines()).containsExactly(Arrays.stream(messages).map("WARN "::concat)
+                .toArray(String[]::new));
     }
 
     @Test
@@ -88,7 +81,7 @@ class OpenRouteServiceClientProbeShapeTest {
         assertThat(probe("{\"error\":{\"code\":2099,\"message\":\"Unknown\"}}")).isEmpty();
         assertThat(probe("")).isEmpty();
 
-        assertThat(logged.list).isEmpty();
+        assertThat(logged.lines()).isEmpty();
     }
 
     @Test
