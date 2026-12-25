@@ -529,33 +529,10 @@
       "count": 2
     }
   },
-  "src/components/skyeval/FixturesTab.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/skyeval/LaneCards.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/skyeval/RunCheckPanel.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/skyeval/SkyEvalView.jsx": {
     "complexity": {
       "count": 1
     },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/skyeval/VersionCompare.jsx": {
     "max-lines-per-function": {
       "count": 1
     }
