@@ -193,6 +193,15 @@ describe('the drive-point refusal', () => {
     expect(result.current.error).toBe('No road route.');
   });
 
+  it.each(['enterManually', 'backToLookup'])('drops the point held on %s', (switchPin) => {
+    const { result } = setup();
+    act(() => result.current.setDrivePoint(POINT));
+
+    act(() => result.current[switchPin]());
+
+    expect(result.current.form.drivePoint).toBeNull();
+  });
+
   it('leaves a message about another field alone', async () => {
     const { result } = manualSetup();
     act(() => result.current.set('manualName', ''));

@@ -170,6 +170,18 @@ describe('a save and what it may still touch', () => {
     expect(order).toEqual(['update', 'areas', 'names', 'locations', 'told']);
   });
 
+  it('puts the server\'s copy of the other names in the map, not the typed text', async () => {
+    updateLocation.mockResolvedValue({});
+    setLocationAliases.mockResolvedValue(['Server copy']);
+    const { result } = setup();
+    act(() => result.current.change('aliases', 'typed'));
+
+    await act(async () => { await result.current.save(); });
+
+    const [[updater]] = props.setAliasesByLocation.mock.calls;
+    expect(updater({ 2: ['b'] })).toEqual({ 1: ['Server copy'], 2: ['b'] });
+  });
+
   it.each([
     ['the areas are re-read', () => hold(props.refreshAreas), undefined],
     ['the other names are written', () => hold(setLocationAliases), ['X']],

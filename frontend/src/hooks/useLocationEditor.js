@@ -24,7 +24,7 @@ async function writeOtherNames(id, aliases, setAliasesByLocation) {
 
 /**
  * The draft of the one location being edited: its values, message and saving flag, the late fill, opening and closing,
- * and the field changes. Also holds the two race tokens that opening and closing move on.
+ * and the field changes. Also holds the two race tokens that opening and cancelling move on.
  *
  * @param {object} options
  * @param {Array<object>|null} options.areas every area, null until read
@@ -41,7 +41,7 @@ function useEditDraft({ areas, subRegions, aliasesByLocation }) {
   // Identifies the latest valley-floor request of the open editor. Bumped on open, Cancel, Clear and every
   // new request, so a reply that no longer belongs to the editor on screen is dropped.
   const floorTokenRef = useRef(0);
-  // Identifies the latest save. Bumped when a save starts and whenever the draft is opened, cancelled or discarded, so a
+  // Identifies the latest save. Bumped when a save starts and whenever the draft is opened or cancelled, so a
   // save still in flight for a draft that is no longer on screen writes nothing to the one that is.
   const saveTokenRef = useRef(0);
 
