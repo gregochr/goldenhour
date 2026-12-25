@@ -85,6 +85,7 @@ vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <di
 vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
 vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
 
+import { planMapHandoff } from '../utils/mapHandoff.js';
 import MapView from '../components/MapView.jsx';
 import { buildRegionVerdictIndex, buildShapedLeadIndex } from '../utils/mapVerdict.js';
 import { regionPickSummaries } from '../utils/pickGeography.js';
@@ -573,5 +574,27 @@ describe('MapView, shaped chrome — the key on the phone, where the desktop leg
 
     expect(screen.getByTestId('wf-legend-picks')).toBeInTheDocument();
     expect(screen.queryByTestId('wf-map-peek-picks')).toBeNull();
+  });
+});
+
+describe('MapView, shaped chrome — a door with no region leaves the sub-region frame', () => {
+  it('frames the area again, not the picks', async () => {
+    const heat = shapedHeat();
+    const { rerender, locations } = await renderMap({ heat });
+    openFilters();
+    fireEvent.click(screen.getByTestId('wf-filters-scope-picks'));
+    fitBounds.mockClear();
+
+    await act(async () => {
+      rerender(
+        <MapView
+          locations={locations} date={TODAY} autoEventType={null} heat={heat}
+          planHandoff={{ ...planMapHandoff({ targetType: 'SUNSET', date: TODAY }), nonce: 1 }}
+        />,
+      );
+    });
+
+    expect(fitBounds).toHaveBeenCalledTimes(1);
+    expect(fitBounds).toHaveBeenCalledWith(CATALOGUE_BOUNDS, expect.any(Object));
   });
 });

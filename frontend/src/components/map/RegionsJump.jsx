@@ -54,7 +54,7 @@ import Caret from '../shared/Caret.jsx';
  * is nothing to undo and the row would be the no-op control `FiltersPopover`'s own scope comment
  * bans outright. Its label names the scope the reader LANDS in rather than saying "all regions",
  * because a reader whose scope is My area lands back in My area — a subset — and the
- * caller is the only place that knows which (see `MapView.jumpResetLabel`).
+ * caller is the only place that knows which (see `useMapScope`'s `jumpResetLabel`).
  *
  * @param {object} props
  * @param {boolean} props.open
