@@ -22,6 +22,7 @@
  */
 import { formatDateLabel, formatEventTimeUk, mpsToMph, degreesToCompass, parseUtcInstant } from './conversions.js';
 import { ukDateStr } from './mapDates.js';
+import { compareText } from './compareText.js';
 
 /** A row's instant as a number, for ordering. Unparseable sorts as 0, ahead of everything. */
 function instantOf(row) {
@@ -246,7 +247,7 @@ export function comfortDayOf(forecastsByDate, now) {
       if (date >= today && Array.isArray(entry?.hourly) && entry.hourly.length > 0) withRows.push(date);
     }
   }
-  withRows.sort();
+  withRows.sort(compareText);
   const rowsOf = (date) => forecastsByDate.get(date).hourly;
   if (withRows.includes(today) && rowsFromNow(rowsOf(today), now).length > 0) {
     return { date: today, rows: rowsOf(today) };
@@ -283,7 +284,7 @@ export function hourlyDaysOf(forecastsByDate, { fromDate = '', alsoDates = [] } 
   }
   return [...dates]
     .filter((date) => date >= fromDate)
-    .sort()
+    .sort(compareText)
     .map((date) => ({
       date,
       // `skipRelative`: this sheet names days by weekday and date, never "Today"/"Tomorrow".

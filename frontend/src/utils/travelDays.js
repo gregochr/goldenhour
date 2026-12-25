@@ -150,7 +150,7 @@ export function groupRanges(ranges, now = new Date()) {
 export function rangeForDay(ranges, iso) {
   const hits = ranges.filter((range) => range.startDate <= iso && iso <= range.endDate);
   if (hits.length === 0) return null;
-  return hits.reduce((first, range) => (range.startDate < first.startDate ? range : first));
+  return hits.reduce((first, range) => (range.startDate < first.startDate ? range : first), hits[0]);
 }
 
 /** A number as two digits. */

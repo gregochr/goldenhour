@@ -905,6 +905,17 @@ describe('§2.7 table — row: pick chip press (phone, P1)', () => {
       expect(mode()).toBe('expanded');
     });
 
+    it('still opens with the Windows section up: only Ask\'s own section holds it back', async () => {
+      await mountPicks('answer', { cards: NIGHT_CARDS });
+      await chipChosen(1, { cards: NIGHT_CARDS });
+      pressPill();
+      expect(mode()).toBe('section');
+
+      await rowArrives();
+
+      expect(screen.getByTestId('mock-callout')).toHaveTextContent('Near');
+    });
+
     it('does NOT displace a place the reader has selected meanwhile', async () => {
       await mountPicks('answer', { cards: NIGHT_CARDS, locations: [NEAR, OTHER] });
       await chipChosen(1, { cards: NIGHT_CARDS });
@@ -1484,5 +1495,32 @@ describe('the camera is told what the sheet covers (F4)', () => {
     expect(lastLabels().bottomInset).toBe(74);
     expandMinimised();
     expect(lastLabels().bottomInset).toBe(470);
+  });
+});
+
+describe('the place sheet\'s cover, which Ask\'s camera pads by', () => {
+  const cover = () => cameraCalls.at(-1).placeCover;
+  const measure = async (height) => { await act(async () => { calloutCalls.at(-1).onSheetHeight(height); }); };
+  const openPlace = async () => {
+    await mount('answer', withPicks);
+    await act(async () => { mapLabelsCalls.at(-1).onSelect('Near'); });
+  };
+
+  it('is nothing until the sheet has measured itself, then the resting bar and the sheet together', async () => {
+    await openPlace();
+    expect(cover()).toBe(0);
+
+    await measure(200);
+
+    expect(cover()).toBe(274);
+  });
+
+  it('is nothing once the place is closed, whatever height the sheet last reported', async () => {
+    await openPlace();
+    await measure(200);
+
+    await act(async () => { calloutCalls.at(-1).onClose(); });
+
+    expect(cover()).toBe(0);
   });
 });

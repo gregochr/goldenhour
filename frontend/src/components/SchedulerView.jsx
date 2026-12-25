@@ -249,7 +249,7 @@ export default function SchedulerView() {
   useEffect(() => {
     if (view === 'day' && !loaded && error != null && selectedKey != null) {
       clear({ replace: true });
-      (async () => setToast((t) => ({ message: NO_JOB_DETAILS, nonce: t.nonce + 1 })))();
+      void (async () => setToast((t) => ({ message: NO_JOB_DETAILS, nonce: t.nonce + 1 })))();
     }
   }, [view, loaded, error, selectedKey, clear]);
   useCloseWhenFilteredOut({

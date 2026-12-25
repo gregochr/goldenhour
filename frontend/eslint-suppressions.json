@@ -958,19 +958,6 @@
       "count": 2
     }
   },
-  "src/utils/askConversation.js": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/utils/askModel.js": {
-    "complexity": {
-      "count": 2
-    }
-  },
   "src/utils/bigSeas.js": {
     "complexity": {
       "count": 2
@@ -1032,11 +1019,6 @@
       "count": 1
     }
   },
-  "src/utils/locationSheet.js": {
-    "max-params": {
-      "count": 1
-    }
-  },
   "src/utils/mapCallout.js": {
     "complexity": {
       "count": 1
@@ -1057,25 +1039,7 @@
       "count": 1
     }
   },
-  "src/utils/mapRoute.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/utils/mapStandDown.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/utils/mapThinSample.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/utils/mapTideFit.js": {
-    "complexity": {
-      "count": 2
-    },
     "max-params": {
       "count": 1
     }
@@ -1107,16 +1071,6 @@
     }
   },
   "src/utils/planOrigin.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/utils/regionGloss.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/utils/regionsJump.js": {
     "complexity": {
       "count": 1
     }
