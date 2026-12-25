@@ -88,21 +88,6 @@
       9
     ]
   },
-  "com/gregochr/goldenhour/service/OutcomeRatingService.java": {
-    "CyclomaticComplexity": [
-      13
-    ],
-    "NPathComplexity": [
-      1024
-    ]
-  },
-  "com/gregochr/goldenhour/service/OutcomeRatingStore.java": {
-    "ParameterNumber": [
-      10,
-      9,
-      8
-    ]
-  },
   "com/gregochr/goldenhour/service/SkyRatingEvalBatchService.java": {
     "CyclomaticComplexity": [
       13
