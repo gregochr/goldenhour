@@ -923,6 +923,80 @@ describe('SchedulerView: the Run now confirmation', () => {
     }
   });
 
+  /** Leaving the screen unmounts it; the request is still out, so a fresh mount must not send another. */
+  it('keeps Run now held when the screen is left and opened again before the call settles', async () => {
+    vi.useFakeTimers();
+    try {
+      const release = deferTrigger();
+      const first = await openTide();
+      fireEvent.click(runNowButton('Run now'));
+      first.unmount();
+
+      await openTide();
+      expect(runNowButton('Run now')).toHaveAttribute('aria-disabled', 'true');
+      fireEvent.click(runNowButton('Run now'));
+      await pump();
+      expect(triggerJob).toHaveBeenCalledTimes(1);
+
+      release();
+      await pump();
+      expect(runNowButton('Run now')).not.toHaveAttribute('aria-disabled');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('frees Run now when the call settles while the screen is away', async () => {
+    vi.useFakeTimers();
+    try {
+      const release = deferTrigger();
+      const first = await openTide();
+      fireEvent.click(runNowButton('Run now'));
+      first.unmount();
+      release();
+      await pump();
+
+      await openTide();
+      fireEvent.click(runNowButton('Run now'));
+      await pump();
+      expect(triggerJob).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('sends one call for two presses before React has re-rendered', async () => {
+    vi.useFakeTimers();
+    try {
+      deferTrigger();
+      await openTide();
+      const button = runNowButton('Run now');
+      act(() => {
+        button.click();
+        button.click();
+      });
+      expect(triggerJob).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('says the job is already running when the server refuses with 409', async () => {
+    vi.useFakeTimers();
+    try {
+      triggerJob.mockRejectedValueOnce({ response: { status: 409 } });
+      await openTide();
+      fireEvent.click(runNowButton('Run now'));
+      await pump();
+      expect(screen.getByTestId('scheduler-action-error')).toHaveTextContent(
+        /is already running\. Wait for it to finish\./,
+      );
+      expect(runNowButton('Run now')).not.toHaveAttribute('aria-disabled');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   /**
    * The in-flight guard must not become a one-shot. The error test below pins that a failed call leaves the button
    * ENABLED; this pins that pressing it then actually sends. A guard that latched per mount passes every other test

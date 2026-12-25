@@ -10,10 +10,20 @@ export const AURORA_FORECAST_RUN = 'aurora-forecast';
 /** A Sky Eval check. */
 export const SKY_CHECK_RUN = 'sky-check';
 
+/** A scheduler job's Run now, one key per job. */
+export const schedulerRunKey = (jobKey) => `scheduler-run:${jobKey}`;
+
 const running = new Set();
 const listeners = new Set();
+let version = 0;
 
-const notify = () => listeners.forEach((listener) => listener());
+const notify = () => {
+  version += 1;
+  listeners.forEach((listener) => listener());
+};
+
+/** @returns {number} a number that changes with every claim and release, for a caller watching many keys */
+export const paidRunsVersion = () => version;
 
 /**
  * @param {string} key the run

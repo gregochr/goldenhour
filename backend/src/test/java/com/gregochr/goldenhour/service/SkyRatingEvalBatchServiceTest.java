@@ -84,7 +84,7 @@ class SkyRatingEvalBatchServiceTest {
     @DisplayName("registerJob registers both the weekly job and the reconciler targets")
     void registerJobRegistersBothTargets() {
         service.registerJob();
-        verify(dynamicSchedulerService).registerJobTarget(eq(SkyRatingEvalService.JOB_KEY), any());
+        verify(dynamicSchedulerService).registerOneAtATimeJobTarget(eq(SkyRatingEvalService.JOB_KEY), any());
         verify(dynamicSchedulerService).registerJobTarget(
                 eq(SkyRatingEvalBatchService.POLL_JOB_KEY), any());
     }
