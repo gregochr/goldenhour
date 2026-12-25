@@ -106,6 +106,8 @@ class CloudPointCacheReaderOrderTest {
     void approachWithoutTheUpwindCellKeepsTheTrend() {
         Map<String, OpenMeteoForecastResponse> cells = approachCells();
         cells.remove(key(upwindPoint()));
+        // The observer's own cell is cached: it must not stand in for the upwind one.
+        cells.put(CloudPointCache.gridKey(LAT, LON), hourly(60, 1, 2));
 
         assertThat(approach(cells, EVENT, NOW, WIND_SPEED))
                 .isEqualTo(new CloudApproachData(trend(22, 52, 82), null));
