@@ -1,6 +1,5 @@
 package com.gregochr.goldenhour.service;
 
-import com.gregochr.goldenhour.entity.LunarTideType;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.model.BriefingDay;
@@ -30,6 +29,20 @@ import java.util.Set;
  * <p>Reads from the briefing cache ({@link BriefingService#getCachedDays()})
  * so that the pill is consistent with what the heatmap grid and Best Bet show.
  * Falls back to empty when no briefing has been generated yet.
+ *
+ * <p><b>Whether a date is a king tide is a question about the moon, and only the moon.</b> It is asked
+ * of {@link LunarPhaseService#nearestSyzygyIsPerigean}; no height test reaches the label.
+ *
+ * <p>A king tide is a perigean spring: new or full moon coinciding with lunar perigee. It is
+ * defined by the configuration that causes it, which is exactly what this pill's own copy
+ * describes ("the moon's closest approach to Earth... only 5–10 times per year").
+ *
+ * <p>The label used to also accept {@code tide.heightAboveP95()}, so a high water in the top 5% for
+ * its port printed the word "king" with no perigee anywhere in sight. That is labelling by
+ * outcome something the copy defines by cause, and the two genuinely come apart: a big spring
+ * tide clears P95 without being perigean, and August 2026's did. How big the water actually
+ * gets is a real and useful signal — it is simply a different one, and it is surfaced as size
+ * rather than as a name.
  */
 @Component
 public class KingTideHotTopicStrategy implements HotTopicStrategy {
@@ -225,24 +238,6 @@ public class KingTideHotTopicStrategy implements HotTopicStrategy {
     /** See {@link TideTopicSupport#isTidal}. */
     static boolean isTidal(BriefingSlot.TideInfo tide) {
         return TideTopicSupport.isTidal(tide);
-    }
-
-    /**
-     * Whether this slot's date is a king tide — <b>a question about the moon, and only the moon</b>.
-     *
-     * <p>A king tide is a perigean spring: new or full moon coinciding with lunar perigee. It is
-     * defined by the configuration that causes it, which is exactly what this pill's own copy
-     * describes ("the moon's closest approach to Earth... only 5–10 times per year").
-     *
-     * <p>This used to also accept {@code tide.heightAboveP95()}, so a high water in the top 5% for
-     * its port printed the word "king" with no perigee anywhere in sight. That is labelling by
-     * outcome something the copy defines by cause, and the two genuinely come apart: a big spring
-     * tide clears P95 without being perigean, and August 2026's did. How big the water actually
-     * gets is a real and useful signal — it is simply a different one, and it is surfaced as size
-     * rather than as a name.
-     */
-    private static boolean isPerigeanSpring(BriefingSlot.TideInfo tide) {
-        return tide != null && tide.lunarTideType() == LunarTideType.KING_TIDE;
     }
 
     /** See {@link TideTopicSupport#buildExpandedDetail}. */
