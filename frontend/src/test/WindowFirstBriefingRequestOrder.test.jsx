@@ -5,6 +5,7 @@
  * (docs/engineering/frontend-debt-plan.md §4 trap 2). Nothing on screen shows it, so it is pinned here,
  * before the hooks are moved into hooks of their own: on mount, on an upgrade of role, on a poll, on a
  * focus, on a settings change and on a change of origin. Every API module pushes its name into one log.
+ * Two identities of the reach map the same move depends on are pinned at the end.
  */
 import React from 'react';
 import {
@@ -67,9 +68,10 @@ const BRIEFING = {
 
 const MOUNT_PRO = ['briefing', 'scores', 'travel', 'reach', 'regions', 'matrix'];
 
-let context;
+/** Every context value handed to the probe, newest last. */
+const seen = [];
 function Probe() {
-  context = useWindowFirstBriefing();
+  seen.push(useWindowFirstBriefing());
   return null;
 }
 
@@ -101,6 +103,7 @@ beforeEach(() => {
   localStorage.clear();
   mockRole = 'PRO_USER';
   log.length = 0;
+  seen.length = 0;
   Object.assign(answers, {
     briefing: BRIEFING,
     scores: [],
@@ -175,7 +178,7 @@ describe('request order', () => {
   it('asks for the reach verdicts after the base light on a change of origin, and nothing else', async () => {
     await mount();
     taken();
-    await settle(() => context.setOrigin(REGION));
+    await settle(() => seen.at(-1).setOrigin(REGION));
     expect(taken()).toEqual(['light(3)', 'reachVerdicts(3)']);
   });
 
@@ -184,7 +187,7 @@ describe('request order', () => {
     answers.light = undefined;
     const { getTodaysLight } = await import('../api/lightApi.js');
     getTodaysLight.mockImplementationOnce(() => Promise.reject(new Error('down')));
-    await settle(() => context.setOrigin(REGION));
+    await settle(() => seen.at(-1).setOrigin(REGION));
     taken();
     await settle(() => { vi.setSystemTime(new Date(Date.now() + PAST_POLL_GAP_MS)); window.dispatchEvent(new Event('focus')); });
     expect(taken()).toEqual(['briefing', 'scores', 'light(3)']);
@@ -194,9 +197,24 @@ describe('request order', () => {
     writeSwrCache('regionOrigin:shared', { regions: [REGION], matrix: { 3: { 7: 25 } } });
     answers.regions = new Promise(() => {});
     await mount();
-    expect(context.regions.map((r) => r.id)).toEqual([3]);
+    expect(seen.at(-1).regions.map((r) => r.id)).toEqual([3]);
     taken();
     await settle(() => { vi.advanceTimersByTime(POLL_INTERVAL_MS); });
     expect(taken()).not.toContain('regions');
+  });
+});
+
+describe('the reach map planned from', () => {
+  it('is the reader\'s own map at home, the same object', async () => {
+    await mount();
+    expect(seen.at(-1).effectiveReachById).toBe(seen.at(-1).reachById);
+  });
+
+  it('takes in a roster that arrives after the origin was chosen', async () => {
+    const view = await mount();
+    await settle(() => seen.at(-1).setOrigin(REGION));
+    expect([...seen.at(-1).effectiveReachById.keys()]).toEqual([7]);
+    await settle(() => view.rerender(tree({ locations: [{ id: 9, name: 'Wasdale' }] })));
+    expect([...seen.at(-1).effectiveReachById.keys()]).toEqual([7, 9]);
   });
 });
