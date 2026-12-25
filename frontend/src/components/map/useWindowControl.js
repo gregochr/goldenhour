@@ -57,7 +57,7 @@ export function useOpenState(openProp, onOpenChange) {
 function fitMenu(menu) {
   const head = menu.querySelector('.wf-win-menu-head');
   const mode = menuFitMode({
-    maxHeight: parseFloat(globalThis.getComputedStyle(menu).maxHeight),
+    maxHeight: Number.parseFloat(globalThis.getComputedStyle(menu).maxHeight),
     headHeight: head ? head.offsetHeight : 0,
   });
   menu.dataset.fit = mode;
@@ -152,7 +152,7 @@ function useFontsReady() {
   useLayoutEffect(() => {
     if (fontsReady) return undefined;
     let live = true;
-    document.fonts.ready.then(() => { if (live) setFontsReady(true); });
+    void document.fonts.ready.then(() => { if (live) setFontsReady(true); });
     return () => { live = false; };
   }, [fontsReady]);
   return fontsReady;
