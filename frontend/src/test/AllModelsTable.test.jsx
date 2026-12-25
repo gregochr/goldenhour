@@ -33,7 +33,8 @@ function setup(models, props = {}) {
       models={models}
       lanes={LANES}
       head={{ shortSha: 'abc1234' }}
-      highlighted={[]}
+      available={models.map((m) => m.model)}
+      shown={[]}
       onToggle={onToggle}
       monthlyNotes={[]}
       now={NOW}
@@ -167,8 +168,8 @@ describe('AllModelsTable', () => {
     expect(row('OLD')).not.toHaveTextContent('older version');
   });
 
-  it('marks every compared model as pressed and the others not', () => {
-    setup([model('HAIKU'), model('SONNET'), model('OPUS')], { highlighted: ['SONNET', 'OPUS'] });
+  it('marks every model shown in the chart as pressed and the others not', () => {
+    setup([model('HAIKU'), model('SONNET'), model('OPUS')], { shown: ['SONNET', 'OPUS'] });
     expect(row('SONNET')).toHaveAttribute('aria-pressed', 'true');
     expect(row('OPUS')).toHaveAttribute('aria-pressed', 'true');
     expect(row('HAIKU')).toHaveAttribute('aria-pressed', 'false');
@@ -176,13 +177,26 @@ describe('AllModelsTable', () => {
     expect(row('HAIKU').className).not.toContain('bg-[color-mix(in_srgb,var(--color-ink)_5%,transparent)]');
   });
 
-  it('presses nothing when no model is selected', () => {
+  it('presses nothing when no model is shown', () => {
     setup([model('HAIKU')]);
     expect(row('HAIKU')).toHaveAttribute('aria-pressed', 'false');
   });
 
+  it('disables the row of a model with no rating, never pressed, and keeps its text readable', () => {
+    const { onToggle } = setup(
+      [model('HAIKU'), model('OPUS', { fresh: false, lastTestedAt: null })],
+      { available: ['HAIKU'], shown: ['HAIKU', 'OPUS'] },
+    );
+    expect(row('OPUS')).toBeDisabled();
+    expect(row('OPUS')).toHaveAttribute('aria-pressed', 'false');
+    expect(row('OPUS').className).not.toContain('opacity-70');
+    expect(row('OPUS').className).not.toContain('text-ink-3');
+    fireEvent.click(row('OPUS'));
+    expect(onToggle).not.toHaveBeenCalled();
+  });
+
   it('reports the clicked model to toggle, selected or not, leaving the choice to the parent', () => {
-    const { onToggle } = setup([model('HAIKU'), model('SONNET')], { highlighted: ['SONNET'] });
+    const { onToggle } = setup([model('HAIKU'), model('SONNET')], { shown: ['SONNET'] });
     fireEvent.click(row('HAIKU'));
     expect(onToggle).toHaveBeenLastCalledWith('HAIKU');
     fireEvent.click(row('SONNET'));

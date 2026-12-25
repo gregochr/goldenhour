@@ -2,11 +2,11 @@ import { describe, it, expect } from 'vitest';
 import {
   CELL_FILL, GRID_RUNS, HISTORY, buildFixtureHistory, cellState, cellTitle, defaultFixtureModel, dotKind,
   fixtureModels, fixtureRows, historyWindow, historyX, historyY, modelRunColumns,
-  CHART, barWidthPct, buildAccuracySeries, changeTone, chartWindow, chartX, chartY, comparedTone, estimateCheck,
+  barWidthPct, changeTone, comparedTone, estimateCheck,
   FALLBACK_COLOUR, FALLBACK_SWATCH_CLASS,
   formatAgo, formatClockUk, formatDayUk, formatGbp, formatMonthlyGbp, formatTokens, laneMonthlyGbp, formatPct, formatPts, formatSeconds,
   formatShortDateUk, isKnownTab, laneBarState, laneShortLabel, modelColour, paginateSessions, passTone,
-  pointTitle, swatchClass, timeTicks, triggerLabel, versionMarkers,
+  swatchClass, triggerLabel,
 } from '../utils/skyEval.js';
 
 describe('formatting', () => {
@@ -157,137 +157,6 @@ describe('estimateCheck', () => {
 
   it('has no estimate for an empty selection', () => {
     expect(estimateCheck([], stats, 10, 3)).toEqual({ ratings: 0, costGbp: null, seconds: null });
-  });
-});
-
-describe('chart geometry', () => {
-  const now = new Date('2026-11-02T09:26:00Z');
-  const { startMs, endMs } = chartWindow(now);
-
-  it('covers 125 days ending now', () => {
-    expect(endMs).toBe(now.getTime());
-    expect(endMs - startMs).toBe(125 * 24 * 3600 * 1000);
-  });
-
-  it('maps the window edges to the plot edges', () => {
-    expect(chartX(startMs, startMs, endMs)).toBe(CHART.left);
-    expect(chartX(endMs, startMs, endMs)).toBe(CHART.width - CHART.right);
-  });
-
-  it('maps 100 to the top of the plot, 70 to the bottom and clamps anything lower', () => {
-    expect(chartY(100)).toBe(CHART.top);
-    expect(chartY(70)).toBe(CHART.height - CHART.bottom);
-    expect(chartY(40)).toBe(chartY(70));
-    expect(chartY(85)).toBeCloseTo((chartY(100) + chartY(70)) / 2, 10);
-  });
-
-  it('places six ticks, anchored start, middle and end', () => {
-    const ticks = timeTicks(startMs, endMs);
-    expect(ticks).toHaveLength(6);
-    expect(ticks.map((t) => t.anchor)).toEqual(['start', 'middle', 'middle', 'middle', 'middle', 'end']);
-    expect(ticks[5].label).toBe('2 Nov');
-  });
-
-  it('keeps only versions inside the window, oldest first, with alternating label heights', () => {
-    const versions = [
-      { sha: 'aaaa1111', shortSha: 'aaaa111', message: 'newest', committedAt: '2026-11-02T07:00:00Z' },
-      { sha: 'bbbb2222', shortSha: 'bbbb222', message: 'middle', committedAt: '2026-10-01T07:00:00Z' },
-      { sha: 'cccc3333', shortSha: 'cccc333', message: 'ancient', committedAt: '2026-01-01T07:00:00Z' },
-      { sha: 'dddd4444', shortSha: 'dddd444', message: 'undated', committedAt: null },
-    ];
-    const markers = versionMarkers(versions, startMs, endMs);
-    expect(markers.map((m) => m.label)).toEqual(['bbbb', 'aaaa']);
-    expect(markers[0].labelY).toBe(CHART.top - 18);
-    expect(markers[1].labelY).toBe(CHART.top - 18 - 11);
-    expect(markers[0].x).toBeLessThan(markers[1].x);
-    expect(markers[1].title).toBe('aaaa111 · newest · Mon 2 Nov');
-  });
-
-  describe('accuracy series', () => {
-    const models = [
-      { model: 'SONNET_55', lanes: ['BATCH_NEAR_TERM'] },
-      { model: 'OPUS', lanes: [] },
-      { model: 'HAIKU', lanes: [] },
-    ];
-    const sessions = [
-      {
-        trigger: 'MANUAL', startedAt: '2026-11-02T08:00:00Z', version: 'a91b0e2aaaa',
-        byModel: [{ model: 'SONNET_55', runCount: 2, inBandPct: 99.4 }],
-      },
-      {
-        trigger: 'SCHEDULED', startedAt: '2026-10-25T04:00:00Z', version: null,
-        byModel: [
-          { model: 'SONNET_55', runCount: 1, inBandPct: 97.5 },
-          { model: 'OPUS', runCount: 1, inBandPct: 98.8 },
-          { model: 'HAIKU', runCount: 1, inBandPct: null },
-        ],
-      },
-      {
-        trigger: 'SCHEDULED', startedAt: '2025-01-01T04:00:00Z', version: null,
-        byModel: [{ model: 'SONNET_55', runCount: 1, inBandPct: 50 }],
-      },
-    ];
-
-    it('draws one point per session, oldest first, and drops null rates and sessions outside the window', () => {
-      const series = buildAccuracySeries(sessions, models, [], startMs, endMs);
-      const sonnet = series.find((s) => s.model === 'SONNET_55');
-      expect(sonnet.points.map((p) => p.pct)).toEqual([97.5, 99.4]);
-      expect(series.find((s) => s.model === 'HAIKU')).toBeUndefined();
-    });
-
-    it('marks manual points and keeps the session trigger and version for the tooltip', () => {
-      const sonnet = buildAccuracySeries(sessions, models, [], startMs, endMs).find((s) => s.model === 'SONNET_55');
-      expect(sonnet.points.map((p) => p.manual)).toEqual([false, true]);
-      expect(sonnet.points[1].runCount).toBe(2);
-      expect(sonnet.points[1].version).toBe('a91b0e2aaaa');
-    });
-
-    it('emphasises production models by default, and draws them last', () => {
-      const series = buildAccuracySeries(sessions, models, [], startMs, endMs);
-      expect(series.map((s) => [s.model, s.emphasised])).toEqual([['OPUS', false], ['SONNET_55', true]]);
-    });
-
-    it('emphasises only the highlighted model when one is chosen', () => {
-      const series = buildAccuracySeries(sessions, models, ['OPUS'], startMs, endMs);
-      expect(series.map((s) => [s.model, s.emphasised])).toEqual([['SONNET_55', false], ['OPUS', true]]);
-    });
-
-    it('treats a null highlight list as the production default', () => {
-      const series = buildAccuracySeries(sessions, models, null, startMs, endMs);
-      expect(series.map((s) => [s.model, s.emphasised])).toEqual([['OPUS', false], ['SONNET_55', true]]);
-    });
-
-    it('emphasises every highlighted model, not the rest, and draws them last', () => {
-      const three = [{ ...models[0] }, { ...models[1] }, { model: 'HAIKU', lanes: [] }];
-      const all = [
-        {
-          trigger: 'SCHEDULED', startedAt: '2026-10-25T04:00:00Z', version: null,
-          byModel: [
-            { model: 'OPUS', runCount: 1, inBandPct: 90 },
-            { model: 'SONNET_55', runCount: 1, inBandPct: 95 },
-            { model: 'HAIKU', runCount: 1, inBandPct: 85 },
-          ],
-        },
-      ];
-      const series = buildAccuracySeries(all, three, ['OPUS', 'SONNET_55'], startMs, endMs);
-      expect(series.map((s) => [s.model, s.emphasised])).toEqual([['HAIKU', false], ['SONNET_55', true], ['OPUS', true]]);
-    });
-
-    it('clamps a rate below the axis floor to the floor', () => {
-      const low = [{
-        trigger: 'SCHEDULED', startedAt: '2026-10-25T04:00:00Z', version: null,
-        byModel: [{ model: 'OPUS', runCount: 1, inBandPct: 40 }],
-      }];
-      const series = buildAccuracySeries(low, models, [], startMs, endMs);
-      expect(series[0].points[0].y).toBe(chartY(70));
-    });
-
-    it('writes a point tooltip with model, rate, date, trigger, runs and version', () => {
-      const p = { pct: 99.4, trigger: 'MANUAL', runCount: 2, startedAt: '2026-11-02T08:00:00Z', version: 'a91b0e2aaaa' };
-      expect(pointTitle('SONNET_55', p)).toBe('Sonnet 5.5 · 99.4%\nMon 2 Nov · manual · 2 runs\nversion a91b0e2');
-      expect(pointTitle('HAIKU', { ...p, trigger: 'SCHEDULED', runCount: 1, version: null }))
-        .toBe('Haiku 4.5 · 99.4%\nMon 2 Nov · weekly\nversion unknown version');
-    });
   });
 });
 
