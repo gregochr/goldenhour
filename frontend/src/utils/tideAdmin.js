@@ -23,7 +23,7 @@ export function fmtMetres(val, dp = 2) {
 /**
  * A decimal proportion (0 to 1) as a percentage with one decimal, or an em dash.
  *
- * @param {number|null|undefined} val the proportion
+ * @param {number|string|null|undefined} val the proportion; an empty string counts as missing
  * @returns {string}
  */
 export function fmtPercent(val) {
