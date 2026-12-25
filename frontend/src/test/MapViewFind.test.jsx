@@ -884,3 +884,57 @@ describe('the Filters count as the reach and type filters move it', () => {
     expect(lens.selectTier).toHaveBeenCalledExactlyOnceWith(ANY_TIER_ID);
   });
 });
+
+describe('a pick after the reader has chosen Everywhere', () => {
+  it('relaxes no scope: it flies to the place and says nothing', async () => {
+    await renderTab({ heat: HEAT_WITH_HOME });
+    await act(async () => { h.filters.at(-1).onSelectScope(false); });
+    h.flyTo.mockClear();
+
+    await rerenderTab({ heat: HEAT_WITH_HOME, findPick: pickOf({ id: FAR.id, name: 'Far' }) });
+
+    expect(note()).toBeNull();
+    expect(h.flyTo).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Find opening, within the same render', () => {
+  it('never draws an open menu under an open Find', async () => {
+    await renderTab();
+    await act(async () => { h.filters.at(-1).onOpenChange(true); });
+    const drawnBefore = h.filters.length;
+
+    await rerenderTab({ findOpen: true });
+
+    const drawn = h.filters.slice(drawnBefore).map((p) => p.open);
+    expect(drawn.length).toBeGreaterThan(0);
+    expect(drawn).not.toContain(true);
+  });
+});
+
+describe('Find closing', () => {
+  it('closes no menu: only opening does', async () => {
+    await renderTab({ findOpen: true });
+    await act(async () => { h.filters.at(-1).onOpenChange(true); });
+
+    await rerenderTab({ findOpen: false });
+
+    expect(h.filters.at(-1).open).toBe(true);
+  });
+});
+
+describe('an area whose name is also a region\'s', () => {
+  it('marks no region in the Regions list as the one framed', async () => {
+    await renderTab();
+    await rerenderTab({
+      findPick: {
+        kind: 'area', id: 9, name: 'Lake District', ids: [FAR.id], nonce: 1,
+      },
+    });
+    await act(async () => { fireEvent.click(screen.getByTestId('wf-jump-chip')); });
+
+    const rows = screen.getAllByTestId('wf-jump-row');
+    expect(rows.length).toBeGreaterThan(0);
+    rows.forEach((row) => expect(row).not.toHaveAttribute('aria-current'));
+  });
+});

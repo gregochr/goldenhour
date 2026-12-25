@@ -80,7 +80,7 @@ export function useMapFind({
 
   /**
    * A place or region picked in Find (find-and-favourites-plan.md F1). Its own channel and its own effect, like
-   * {@code askWindow} above and for the same reason: {@code planHandoff} is a DOOR, which carries a window and
+   * `MapView`'s {@code askWindow} effect and for the same reason: {@code planHandoff} is a DOOR, which carries a window and
    * the Plan's lens, and a Find pick carries neither.
    *
    * <p><b>A region</b> is the Regions picker's own jump ({@code jumpToRegion}): a pan and a frame, switching the
