@@ -1,6 +1,5 @@
 package com.gregochr.goldenhour.service.ask;
 
-import com.anthropic.core.JsonValue;
 import com.anthropic.core.RequestOptions;
 import com.anthropic.models.messages.CacheControlEphemeral;
 import com.anthropic.models.messages.ContentBlock;
@@ -14,20 +13,16 @@ import com.anthropic.models.messages.ToolChoiceAny;
 import com.anthropic.models.messages.ToolChoiceTool;
 import com.anthropic.models.messages.ToolResultBlockParam;
 import com.anthropic.models.messages.ToolUseBlock;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gregochr.goldenhour.entity.EvaluationModel;
 import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.exception.ClaudeRefusalException;
 import com.gregochr.goldenhour.exception.ClaudeReplyUnreadableException;
-import com.gregochr.goldenhour.model.BriefingWindow;
 import com.gregochr.goldenhour.model.CacheDiagnostics;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.service.DriveTimeResolver;
 import com.gregochr.goldenhour.service.EvaluationFailure;
 import com.gregochr.goldenhour.service.ModelSelectionService;
-import com.gregochr.goldenhour.service.ask.AskAnswerParser.Parsed;
-import com.gregochr.goldenhour.service.ask.AskToolArguments.BadArguments;
 import com.gregochr.goldenhour.service.evaluation.AnthropicApiClient;
 import com.gregochr.goldenhour.service.evaluation.ModelRequestSupport;
 import jakarta.annotation.PreDestroy;
@@ -41,10 +36,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -113,9 +105,6 @@ public class ClaudeAskEngine implements AskEngine {
      * forces {@code submit_answer}. Kept out of the system prompt so the fresh and thread prompts
      * are untouched.
      */
-    /** A window is a stay-home one when fewer than this percent of its rated places are game-on (B9). */
-    static final int STAY_HOME_GAME_ON_PCT = 5;
-
     static final String LAST_TURN_LINE = "This is your last turn: call submit_answer now with what you have, "
             + "or with answerable:false and what is missing.";
 
@@ -215,131 +204,10 @@ public class ClaudeAskEngine implements AskEngine {
 
     // -- the loop ---------------------------------------------------------------------------
 
-    /** The windows a Ready conversation's question covers, which its prompt names; none for a typed one. */
-    private static List<String> coveredWindows(AskConversation conversation) {
-        AskAnswerValidator.ReadyBasis basis = conversation.options().readyBasis();
-        // A night question's window is a night, which has no spread to read: it names no covered windows.
-        return basis == null || basis.question().nightBound() ? List.of() : basis.offer().coveredWindowIds();
-    }
-
-    /**
-     * The covered dates of a Ready conversation's question with no place rated 4★ or better in scope, and
-     * mostly scored, which its prompt names so the answer says there is nothing that day (ask regression
-     * triage, B2). The BEST BET's date is left out, and a typed question or a night one has none.
-     */
-    private static List<LocalDate> emptyCoveredDates(AskConversation conversation, AskSnapshot snapshot) {
-        AskAnswerValidator.ReadyBasis basis = conversation.options().readyBasis();
-        if (basis == null || basis.question().nightBound()) {
-            return List.of();
-        }
-        return emptyCoveredDates(basis.offer().coveredWindowIds(), snapshot, conversation.scope());
-    }
-
-    /**
-     * The dates of the covered windows that have no place rated 4★ or better in scope, in date order,
-     * leaving out the date of the window that carries the BEST BET. A date is empty only when every covered
-     * window on it has a spread over {@code scope} with no game-on place and mostly scored regions: the
-     * thin and not-scored regions are fewer than half of the in-scope regions (a region the weather stood
-     * down counts as scored and poor). A covered window with no spread makes its date not empty. The
-     * offer's candidate ids are not read: a question's candidates are filtered further than "worth going
-     * to" (a coastal-high one keeps only high-water windows, a best one drops thin regions), so absence
-     * from them says nothing about the day.
-     *
-     * @param coveredWindowIds the windows the question is about
-     * @param snapshot         the snapshot the windows are read from
-     * @param scope            the regions the conversation is about
-     * @return the dates, earliest first
-     */
+    /** See {@link QuestionWindows#emptyCoveredDates(List, AskSnapshot, AskScope)}. */
     static List<LocalDate> emptyCoveredDates(List<String> coveredWindowIds, AskSnapshot snapshot,
             AskScope scope) {
-        Set<LocalDate> notEmpty = new HashSet<>();
-        Set<LocalDate> seen = new HashSet<>();
-        for (String id : coveredWindowIds) {
-            Optional<AskSnapshot.Window> window = snapshot.window(id);
-            if (window.isEmpty()) {
-                continue;
-            }
-            LocalDate date = window.get().date();
-            seen.add(date);
-            boolean bestBet = window.get().pick() != null
-                    && window.get().pick().kind() == BriefingWindow.PickKind.BEST;
-            if (bestBet || !isEmptySpread(snapshot.spread(id, scope))) {
-                notEmpty.add(date);
-            }
-        }
-        return seen.stream().filter(d -> !notEmpty.contains(d)).sorted().toList();
-    }
-
-    /** Whether a window's spread holds no game-on place and is mostly scored; a missing spread is not empty. */
-    private static boolean isEmptySpread(Optional<AskSnapshot.Spread> spread) {
-        return spread.isPresent() && spread.get().gameOn() == 0 && isMostlyScored(spread.get());
-    }
-
-    /**
-     * Whether a spread is mostly scored: the thin and not-scored regions are fewer than half of the in-scope
-     * regions (a region the weather stood down counts as scored). The unlooked-at rule B2 and B9 share.
-     */
-    private static boolean isMostlyScored(AskSnapshot.Spread spread) {
-        AskSnapshot.Spread.Regions regions = spread.regions();
-        int unlooked = orZero(regions.thin()) + orZero(regions.notScored());
-        int total = regions.counted() + orZero(regions.stoodDown()) + unlooked;
-        return total > 0 && unlooked * 2 < total;
-    }
-
-    /**
-     * Whether a spread is a stay-home one: it rates places, is mostly scored, and fewer than
-     * {@link #STAY_HOME_GAME_ON_PCT} percent of the rated places are game-on.
-     */
-    private static boolean isStayHomeSpread(AskSnapshot.Spread spread) {
-        return spread.rated() > 0 && spread.gameOn() * 100 < STAY_HOME_GAME_ON_PCT * spread.rated()
-                && isMostlyScored(spread);
-    }
-
-    /**
-     * Which stay-home line an anchored Ready question is told (ask regression triage, B9). Every covered window
-     * must be a stay-home one ({@link #isStayHomeSpread} over the conversation's scope). Then, when some covered
-     * window carries the BEST BET and at least one has a game-on place,
-     * {@link AskPromptBuilder.StayHome#WITH_PICK}; when none carries it and a pickable game-on place exists
-     * ({@link ReadyRelevance#mayHaveNoPick} is false), {@link AskPromptBuilder.StayHome#WITHOUT_PICK}. Otherwise
-     * none: with no game-on place at all, B2's empty-day lines apply instead. A window with no spread makes it
-     * none, and so does a typed, night-bound, coastal-high or AM-or-PM question.
-     */
-    private static AskPromptBuilder.StayHome stayHome(AskConversation conversation, AskSnapshot snapshot) {
-        AskAnswerValidator.ReadyBasis basis = conversation.options().readyBasis();
-        if (basis == null || !basis.question().anchored() || basis.offer().coveredWindowIds().isEmpty()) {
-            return AskPromptBuilder.StayHome.NONE;
-        }
-        boolean best = false;
-        boolean anyGameOn = false;
-        for (String id : basis.offer().coveredWindowIds()) {
-            Optional<AskSnapshot.Window> window = snapshot.window(id);
-            Optional<AskSnapshot.Spread> spread = snapshot.spread(id, conversation.scope());
-            if (window.isEmpty() || spread.isEmpty() || !isStayHomeSpread(spread.get())) {
-                return AskPromptBuilder.StayHome.NONE;
-            }
-            best |= window.get().pick() != null && window.get().pick().kind() == BriefingWindow.PickKind.BEST;
-            anyGameOn |= spread.get().gameOn() > 0;
-        }
-        if (best) {
-            return anyGameOn ? AskPromptBuilder.StayHome.WITH_PICK : AskPromptBuilder.StayHome.NONE;
-        }
-        return ReadyRelevance.mayHaveNoPick(basis.question(), basis.offer(), snapshot, conversation.scope())
-                ? AskPromptBuilder.StayHome.NONE : AskPromptBuilder.StayHome.WITHOUT_PICK;
-    }
-
-    /**
-     * Whether a "Sunrise or sunset?" Ready question must carry picks: its basis is {@link ReadyQuestion#AM_OR_PM}
-     * and a no-pick answer would be discarded ({@link ReadyRelevance#mayHaveNoPick} is the very predicate the
-     * store-time check uses, so the line is said exactly when a prose-only answer would be thrown away).
-     */
-    private static boolean comparisonPicks(AskConversation conversation, AskSnapshot snapshot) {
-        AskAnswerValidator.ReadyBasis basis = conversation.options().readyBasis();
-        return basis != null && basis.question() == ReadyQuestion.AM_OR_PM
-                && !ReadyRelevance.mayHaveNoPick(basis.question(), basis.offer(), snapshot, conversation.scope());
-    }
-
-    private static int orZero(Integer n) {
-        return n == null ? 0 : n;
+        return QuestionWindows.emptyCoveredDates(coveredWindowIds, snapshot, scope);
     }
 
     /** The model for one conversation: the Ready run's pinned model, else the run type's row. */
@@ -423,26 +291,16 @@ public class ClaudeAskEngine implements AskEngine {
                         .withContextWindow(contextWindow)
                         .withContextNight(contextNight, snapshot.nights().tonight())
                         .withThread(!thread.isEmpty())
-                        .covering(coveredWindows(conversation))
+                        .covering(QuestionWindows.coveredWindows(conversation))
                         .withWarningsInForce(conversation.tools().hasWarningFacts())
-                        .withEmptyDates(emptyCoveredDates(conversation, snapshot))
-                        .withStayHome(stayHome(conversation, snapshot))
-                        .withComparisonPicks(comparisonPicks(conversation, snapshot)));
+                        .withEmptyDates(QuestionWindows.emptyCoveredDates(conversation, snapshot))
+                        .withStayHome(QuestionWindows.stayHome(conversation, snapshot))
+                        .withComparisonPicks(QuestionWindows.comparisonPicks(conversation, snapshot)));
     }
 
-    /**
-     * A night the Map is on (its Ask-local id): only a night the snapshot holds, and an aurora one only for
-     * an asker who may see aurora; anything else is no context, as an unresolved solar id is.
-     *
-     * @param question the question, whose window id may name a night
-     * @param snapshot the snapshot the night is read from
-     * @param user     the asker, who decides whether an aurora night is visible
-     * @return the night, or null when there is none to name
-     */
+    /** See {@link QuestionWindows#contextNight}. */
     static AskSnapshot.Night contextNight(AskQuestion question, AskSnapshot snapshot, AskUserContext user) {
-        return question.windowId() == null ? null
-                : snapshot.nights().night(question.windowId())
-                        .filter(n -> n.kind() != AskWindowKind.AURORA || user.canSeeAurora()).orElse(null);
+        return QuestionWindows.contextNight(question, snapshot, user);
     }
 
     /** One model turn: the guards, the call, then the reply. Null when the loop goes on to another turn. */
@@ -530,9 +388,9 @@ public class ClaudeAskEngine implements AskEngine {
         List<ContentBlockParam> results = new ArrayList<>();
         for (ToolUseBlock block : toolUses) {
             if (AskToolSchemas.SUBMIT_ANSWER.equals(block.name())) {
-                return submit(block, loop.conversation, loop.turns, loop.trace);
+                return AskToolCalls.submit(block, loop.conversation, loop.turns, loop.trace);
             }
-            AskToolResult<?> result = dispatch(block, loop.conversation.tools(), loop.trace);
+            AskToolResult<?> result = AskToolCalls.dispatch(block, loop.conversation.tools(), loop.trace);
             results.add(ContentBlockParam.ofToolResult(ToolResultBlockParam.builder()
                     .toolUseId(block.id()).content(result.content()).isError(result.error())
                     .build()));
@@ -676,66 +534,6 @@ public class ClaudeAskEngine implements AskEngine {
         return null;
     }
 
-    // -- tools ------------------------------------------------------------------------------
-
-    /** Runs one non-terminal tool call; an unknown tool or unreadable arguments is an error result. */
-    private AskToolResult<?> dispatch(ToolUseBlock block, AskTools tools, List<AskTools.ToolCall> trace) {
-        String name = block.name();
-        int before = tools.trace().size();
-        AskToolResult<?> result;
-        try {
-            JsonNode input = toNode(block._input());
-            result = switch (name) {
-                case AskToolSchemas.LIST_WINDOWS -> tools.listWindows();
-                case AskToolSchemas.RANK_SPOTS -> tools.rankSpots(AskToolArguments.rankSpots(input));
-                case AskToolSchemas.LOOK_UP_PLACE -> tools.lookUpPlace(AskToolArguments.lookUpPlace(input));
-                case AskToolSchemas.RANK_NIGHT_SPOTS ->
-                        tools.rankNightSpots(AskToolArguments.rankNightSpots(input));
-                case AskToolSchemas.GET_HOT_TOPICS -> tools.getHotTopics(AskToolArguments.hotTopics(input));
-                case AskToolSchemas.GET_COMING_UP -> tools.getComingUp(AskToolArguments.comingUp(input));
-                default -> AskToolResult.error("Unknown tool '" + clip(name) + "'. The tools are "
-                        + AskToolSchemas.LIST_WINDOWS + ", " + AskToolSchemas.RANK_SPOTS + ", "
-                        + AskToolSchemas.LOOK_UP_PLACE + ", " + AskToolSchemas.RANK_NIGHT_SPOTS + ", "
-                        + AskToolSchemas.GET_HOT_TOPICS + ", "
-                        + AskToolSchemas.GET_COMING_UP + " and " + AskToolSchemas.SUBMIT_ANSWER + ".");
-            };
-        } catch (BadArguments e) {
-            result = AskToolResult.error(e.getMessage());
-        } catch (RuntimeException e) {
-            LOG.warn("[ASK] Tool {} threw: {}", clip(name), e.toString());
-            result = AskToolResult.error("The tool could not be run.");
-        }
-        List<AskTools.ToolCall> recorded = tools.trace();
-        if (recorded.size() > before) {
-            trace.addAll(recorded.subList(before, recorded.size()));
-        } else {
-            trace.add(new AskTools.ToolCall(clip(name), true, 0));
-        }
-        return result;
-    }
-
-    /** Reads, parses and validates the model's {@code submit_answer}; ends the conversation. */
-    private AskRun submit(ToolUseBlock block, AskConversation conversation, int turns,
-            List<AskTools.ToolCall> trace) {
-        Parsed parsed = AskAnswerParser.parse(toNode(block._input()));
-        if (!parsed.ok()) {
-            return conversation.rejectSubmission(parsed.error(), turns, trace);
-        }
-        return conversation.submit(parsed.raw(), turns, trace);
-    }
-
-    /** A tool input as a JSON tree; null when it cannot be read as JSON, which no tool accepts. */
-    private JsonNode toNode(JsonValue input) {
-        if (input == null) {
-            return null;
-        }
-        try {
-            return input.convert(JsonNode.class);
-        } catch (RuntimeException e) {
-            return null;
-        }
-    }
-
     // -- scope and cost ---------------------------------------------------------------------
 
     /**
@@ -780,18 +578,5 @@ public class ClaudeAskEngine implements AskEngine {
     private static String describe(Throwable e) {
         String message = e.getMessage();
         return e.getClass().getSimpleName() + (message == null ? "" : ": " + message);
-    }
-
-    /** A model-supplied name, bounded so it cannot flood a log line or an error result. */
-    private static String clip(String text) {
-        if (text == null) {
-            return "";
-        }
-        if (text.length() <= 40) {
-            return text;
-        }
-        // Never end on half of a surrogate pair.
-        int end = Character.isHighSurrogate(text.charAt(39)) ? 39 : 40;
-        return text.substring(0, end) + "…";
     }
 }
