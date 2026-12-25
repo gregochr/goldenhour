@@ -241,7 +241,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   // The window on screen, as state: `hooks/useMapWindow.js`.
   const {
     userHasOverriddenEvent, setUserHasOverriddenEvent, eventType, setEventType, localNightDate, setLocalNightDate,
-    forwardedDateRef, nightDate,
+    forwardedDateRef, auroraJumpSpentRef, nightDate,
   } = useMapWindowState({ locations, date });
   const [selectedLocationName, setSelectedLocationName] = useState(null);
   const [zoom, setZoom] = useState(9);
@@ -608,6 +608,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
 
   useMapWindowResets({
     eventType, setEventType, setLocalNightDate, auroraAvailable, setShowUnrated, autoEventType, userHasOverriddenEvent,
+    locations, date, forecastDates, onSelectDate, forwardedDateRef, auroraJumpSpentRef, localNightDate, auroraNight,
+    auroraAvailableDates,
   });
 
   /**
@@ -995,7 +997,9 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     shaped, heat, picksView, jumpFitOverride, heatArea, heatFitNonce,
   });
 
-  useAuroraAutoJump({ isAuroraMode, localNightDate, auroraAvailableDates, auroraNight, date, onSelectDate });
+  useAuroraAutoJump({
+    isAuroraMode, localNightDate, auroraAvailableDates, auroraNight, date, onSelectDate, auroraJumpSpentRef,
+  });
 
   // What the map reads about each place in the window on screen.
   const {
