@@ -39,6 +39,14 @@ public class ModelSelectionEntity {
     @Column(name = "active_model", nullable = false, length = 10)
     private EvaluationModel activeModel;
 
+    /**
+     * The model this run type ran on before its latest switch, or null when not known. Display only (the Sky
+     * Eval chart); nothing runs on it.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "previous_model", length = 10)
+    private EvaluationModel previousModel;
+
     /** Which run type this configuration applies to. */
     @Enumerated(EnumType.STRING)
     @Column(name = "run_type", nullable = false, length = 20)

@@ -374,6 +374,11 @@ describe('SkyEvalView: accuracy chart', () => {
     expect(lines.map((l) => l.querySelector('text').textContent)).toEqual(['c41e', 'a91b']);
   });
 
+  it('captions the thick lines as what production runs now', async () => {
+    await mountView();
+    expect(screen.getByTestId('sky-eval-accuracy')).toHaveTextContent('thicker lines are what production runs now');
+  });
+
   it('captions the version lines as dashed, and keys hollow points under the chart, not in it', async () => {
     await mountView();
     expect(screen.getByTestId('sky-eval-accuracy')).toHaveTextContent('dashed lines are new versions');
@@ -535,6 +540,55 @@ describe('SkyEvalView: models shown in the chart', () => {
     await mountView(overview({ lanes }));
     click('sky-eval-chart-models-inuse');
     expect(drawn()).toEqual(['SONNET_55', 'HAIKU_55']);
+  });
+
+  /** The overview with the model each lane's latest switch replaced, and any extra sessions and model rows. */
+  const switched = (previous, extra = [], models = []) => {
+    const base = overview();
+    return {
+      ...base,
+      lanes: base.lanes.map((l) => ({ ...l, previousModel: previous[l.runType] ?? null })),
+      sessions: [...base.sessions, ...extra],
+      models: [...base.models, ...models],
+    };
+  };
+  /** A weekly session rating one model. */
+  const rated = (id, startedAt, model) => session({
+    id, trigger: 'SCHEDULED', startedAt, runs: [], byModel: [{ model, runCount: 1, inBandPct: 92 }],
+  });
+
+  it('shows production and the replaced model for "In use", the replaced one thin, and not the rest', async () => {
+    await mountView(switched(
+      { BATCH_NEAR_TERM: 'HAIKU_55' },
+      [rated(30, '2026-10-25T04:00:00Z', 'SONNET')],
+      [modelStats({ model: 'SONNET', label: 'Sonnet 4.6' })],
+    ));
+    const series = (m) => screen.queryByTestId(`sky-eval-series-${m}`);
+    expect(series('SONNET')).toBeInTheDocument();
+    click('sky-eval-chart-models-inuse');
+    expect(lit()).toEqual(['true', 'false']);
+    expect(series('SONNET')).not.toBeInTheDocument();
+    expect(drawn()).toEqual(['SONNET_55', 'HAIKU_55', 'HAIKU']);
+    expect(series('SONNET_55')).toHaveAttribute('data-production', 'true');
+    expect(series('HAIKU')).toHaveAttribute('data-production', 'true');
+    expect(series('HAIKU_55')).toHaveAttribute('data-production', 'false');
+    expect(series('HAIKU_55').querySelector('polyline')).toHaveAttribute('stroke-width', '1.25');
+  });
+
+  it('leaves a replaced model that was never rated out of "In use", saying nothing about it', async () => {
+    await mountView(switched({ BATCH_NEAR_TERM: 'OPUS' }));
+    click('sky-eval-chart-models-inuse');
+    expect(drawn()).toEqual(['SONNET_55', 'HAIKU']);
+    expect(emptyText()).toBeNull();
+  });
+
+  it('names a replaced model rated only before the chosen period', async () => {
+    await mountView(switched({ BATCH_NEAR_TERM: 'OPUS' }, [rated(30, '2026-08-15T04:00:00Z', 'OPUS')]));
+    click('sky-eval-chart-models-inuse');
+    expect(emptyText()).toBe('No ratings for Opus in the last 60 days.');
+    click('sky-eval-chart-range-90');
+    expect(emptyText()).toBeNull();
+    expect(drawn()).toEqual(['SONNET_55', 'HAIKU', 'OPUS']);
   });
 
   it('says so when every model is hidden', async () => {

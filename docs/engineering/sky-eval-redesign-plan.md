@@ -292,3 +292,5 @@ Never trigger a real eval run locally to "see it work" (it bills the Anthropic k
 **2026-11-29 rename (wording only, nothing measured differently):** the chart title "Accuracy over time" became "Ratings within expected ranges"; the lane purposes "Must be as accurate as possible" / "Cheaper, needs to be accurate enough to plan with" became "Prioritise rating quality" / "Balance rating quality and cost"; the scheduler catalogue title "The weekly accuracy test" became "The weekly sky-rating check".
 
 **2026-12-24 chart:** "Ratings within expected ranges" gained a 30/60/90/All period (default 60), show and hide model chips in place of emphasis and Clear, a fitted vertical scale, a left-edge lead-in and collision-free version labels with a readout; see `reference/platform.md`, "Operations → Sky Eval: the ratings chart".
+
+**2026-12-25 In use:** the chart's "In use" choice now also shows the model each production switch replaced (`model_selection.previous_model`, V241; `lanes[].previousModel`); thick lines still mean what production runs now.
