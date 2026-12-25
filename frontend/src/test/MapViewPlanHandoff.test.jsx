@@ -209,6 +209,7 @@ const HEAT = {
   catalogueBounds: [[53.9, -3.4], [55.7, -1.3]],
 };
 
+const FAR_NIGHT = '2026-01-20';
 const DOOR_BASE = {
   source: 'plan', eventType: 'SUNSET', date: TODAY, region: null,
   minRating: null, limitMinutes: null, locationName: null,
@@ -1331,6 +1332,70 @@ describe('MapView — night: select the night\'s row, but not until the row exis
 
     expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/aurora/i);
     expect(onSelectDate).toHaveBeenCalledWith(TODAY, { isNight: true });
+  });
+
+  /** Puts the map on the astro night of a date `App` would not take, by the reader's own arrows. */
+  async function keepFarNight(props) {
+    getAstroAvailableDates.mockResolvedValue([FAR_NIGHT]);
+    const view = await renderTab({ planHandoff: null, ...props });
+    for (let i = 0; i < 6 && !/astro/i.test(screen.getByTestId('wf-win-pill').textContent); i += 1) {
+      await act(async () => { fireEvent.click(screen.getByTestId('wf-win-next')); });
+    }
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+    return view;
+  }
+  const auroraDoor = (nonce = 1) => ({
+    ...DOOR_BASE, eventType: 'AURORA', night: { kind: 'aurora', date: TODAY }, nonce,
+  });
+
+  it('a night door whose row never comes leaves the reader\'s kept night on screen, arrows working', async () => {
+    const onSelectDate = vi.fn();
+    const { rerender } = await keepFarNight({ onSelectDate });
+    const kept = screen.getByTestId('wf-win-pill').textContent.trim();
+
+    await rerenderWith(rerender, { onSelectDate, planHandoff: auroraDoor() });
+
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(kept);
+    expect(onSelectDate).not.toHaveBeenCalled();
+    await act(async () => { fireEvent.click(screen.getByTestId('wf-win-prev')); });
+    expect(screen.getByTestId('wf-win-pill')).not.toHaveTextContent(kept);
+  });
+
+  it('a night door whose row comes late then wins over the kept night', async () => {
+    const gate = deferred();
+    getAuroraForecastAvailableDates.mockReturnValue(gate.promise);
+    const onSelectDate = vi.fn();
+    const { rerender } = await keepFarNight({ onSelectDate });
+    await rerenderWith(rerender, { onSelectDate, planHandoff: auroraDoor() });
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/astro/i);
+
+    await act(async () => { gate.resolve([TODAY]); await gate.promise; });
+
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/aurora/i);
+    expect(onSelectDate).toHaveBeenCalledWith(TODAY, { isNight: true });
+  });
+
+  it('a solar door after a night door wins, though the night\'s row lands late', async () => {
+    const gate = deferred();
+    getAuroraForecastAvailableDates.mockReturnValue(gate.promise);
+    const { rerender } = await renderTab({ planHandoff: auroraDoor() });
+    await rerenderWith(rerender, { planHandoff: { ...DOOR_BASE, eventType: 'SUNRISE', nonce: 2 } });
+
+    await act(async () => { gate.resolve([TODAY]); await gate.promise; });
+
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/sunrise/i);
+  });
+
+  it('a night door after a solar door wins once its row lands', async () => {
+    const gate = deferred();
+    getAuroraForecastAvailableDates.mockReturnValue(gate.promise);
+    const { rerender } = await renderTab({ planHandoff: { ...DOOR_BASE, eventType: 'SUNRISE', nonce: 1 } });
+    await rerenderWith(rerender, { planHandoff: auroraDoor(2) });
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/sunrise/i);
+
+    await act(async () => { gate.resolve([TODAY]); await gate.promise; });
+
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/aurora/i);
   });
 
   it('follows a night row that is already there at once, with the row\'s own provenance', async () => {

@@ -247,12 +247,14 @@ function AppInner() {
   const dateDomain = useMapDateDomain({ locations, rewind, role, streamsReady });
   const {
     selectDate, visibleLocations, todayStr, tomorrowStr, auroraNightStr,
+    auroraNightNow,
   } = dateDomain;
 
   const handoffs = useMapHandoffs({ rewind, selectDate, visibleLocations, briefingScores, todayStr, tomorrowStr });
   const { openMapTabFromPlan } = handoffs;
   const bannerDoors = useBannerDoors({
-    isAdmin, mapViewOpen, closeShellDialogs, mapViewDoors, auroraNightStr, openMapTabFromPlan,
+    isAdmin, mapViewOpen, closeShellDialogs, mapViewDoors, auroraNightStr, auroraNightNow,
+    openMapTabFromPlan,
   });
   const { operations } = bannerDoors;
 
