@@ -155,7 +155,9 @@ class ComingUpAssemblerTideSeamTest {
         when(locationRepository.findCoastalLocations()).thenReturn(ROSTER);
         when(tideRunBuilder.peakRange(dates(DAY, DAY), ROSTER)).thenThrow(new IllegalStateException("peak"));
 
-        assertThatThrownBy(() -> only(run("spring-tide", DAY, DAY, Map.of())))
+        AlmanacEvent spring = run("spring-tide", DAY, DAY, Map.of());
+
+        assertThatThrownBy(() -> only(spring))
                 .isInstanceOf(IllegalStateException.class).hasMessage("peak");
         assertThat(logs.list).isEmpty();
     }
@@ -166,7 +168,9 @@ class ComingUpAssemblerTideSeamTest {
         stubPeak(DAY, DAY, 4.9);
         when(tideService.getTideStats(1L)).thenThrow(new IllegalStateException("stats"));
 
-        assertThatThrownBy(() -> only(run("spring-tide", DAY, DAY, Map.of())))
+        AlmanacEvent spring = run("spring-tide", DAY, DAY, Map.of());
+
+        assertThatThrownBy(() -> only(spring))
                 .isInstanceOf(IllegalStateException.class).hasMessage("stats");
     }
 
@@ -177,7 +181,9 @@ class ComingUpAssemblerTideSeamTest {
         when(tideService.getTideStats(1L)).thenReturn(Optional.of(stats("3.3")));
         when(tideRunPeakHistory.peakRanges(SEAHAM, ROSTER, DAY, DAY)).thenThrow(new IllegalStateException("hist"));
 
-        assertThatThrownBy(() -> only(run("spring-tide", DAY, DAY, Map.of())))
+        AlmanacEvent spring = run("spring-tide", DAY, DAY, Map.of());
+
+        assertThatThrownBy(() -> only(spring))
                 .isInstanceOf(IllegalStateException.class).hasMessage("hist");
     }
 
