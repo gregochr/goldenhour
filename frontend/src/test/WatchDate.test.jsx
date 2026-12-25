@@ -74,7 +74,7 @@ describe('Watch this date, the toggle in an entry', () => {
     expect(toggle()).toHaveAccessibleName('Watching');
     fireEvent.click(toggle());
     expect(value.setStar).toHaveBeenCalledWith(
-      'date', 'spring-tide:2026-12-01', 'King tide, 3 Dec', false, false, ['spring-tide:2026-12-01'],
+      'date', 'spring-tide:2026-12-01', 'King tide, 3 Dec', false, { group: ['spring-tide:2026-12-01'] },
     );
     expect(value.toggle).not.toHaveBeenCalled();
   });
@@ -249,7 +249,7 @@ describe('the watch in the provider', () => {
     const group = ['king-tide:2026-12-03', 'spring-tide:2026-12-01'];
 
     await act(async () => {
-      await Promise.all(group.map((key) => spy.current.setStar('date', key, 'King tide, 3 Dec', false, false, group)));
+      await Promise.all(group.map((key) => spy.current.setStar('date', key, 'King tide, 3 Dec', false, { group })));
     });
     expect(setFavourite).toHaveBeenCalledTimes(2);
     await act(async () => { fireEvent.click(screen.getByTestId('undo-toast-undo')); });
