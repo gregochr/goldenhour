@@ -5,6 +5,7 @@ import TravelDaysListPane from '../components/traveldays/TravelDaysListPane.jsx'
 import { cellClasses } from '../utils/travelDays.js';
 import { LEEDS, LONDON, NOW } from './travelCalendarHarness.jsx';
 import { deleteTravelDay } from '../api/travelDayApi';
+import { deferred } from './locationHookKit.js';
 
 vi.mock('../api/travelDayApi', () => ({
   fetchTravelDays: vi.fn(),
@@ -14,14 +15,6 @@ vi.mock('../api/travelDayApi', () => ({
 }));
 
 // The range panel's remove, the list pane's groups and the cell's classes, pinned before they are cut up.
-
-/** A promise the test settles by hand. */
-function deferred() {
-  let resolve;
-  let reject;
-  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
-  return { promise, resolve, reject };
-}
 
 const OTHER = { id: 2, startDate: '2026-11-10', endDate: '2026-11-10', note: null };
 
