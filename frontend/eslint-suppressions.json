@@ -291,11 +291,6 @@
       "count": 1
     }
   },
-  "src/components/ask/AskField.jsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/components/ask/AskInputRow.jsx": {
     "complexity": {
       "count": 1
