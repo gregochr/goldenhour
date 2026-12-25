@@ -344,7 +344,7 @@ The phone's `MapCallout.jsx` draws `SheetGrabber.jsx`, `SheetBody.jsx` and the h
     map registers through `AskPlaceDoors`: `pickRef` (a pick card opens its place), `backRef` (only while stacked) and
     `placeOpenRef` (a dock that opens over a place mounts with `focusOnMount` off).
   - **Back to Ask.** The head shows `‹ Back to Ask` in place of ✕; Escape in the panel does the same (the panel stops the
-    press, and `AskDock`'s native Escape listener ignores anything inside `[data-place-slot]`). `MapView.backToAsk` clears the
+    press, and `AskDock`'s native Escape listener ignores anything inside `[data-place-slot]`). `backToAsk` (`hooks/useMapSelection.js`) clears the
     selection (flushed first so Ask's body is no longer inert), then focuses the pick card that opened it (captured from the
     pressed button, never `activeElement`), else the marker, else the dock's scroller. `/` and the masthead field call it
     through `backRef` before focusing the input, and never reach into Plan or Coming up (the ref exists only while stacked).
