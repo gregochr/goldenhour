@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { useMapDateDomain } from '../hooks/useMapDateDomain.js';
 import { useMapHandoffs } from '../hooks/useMapHandoffs.js';
-import { useMapWindowState } from '../hooks/useMapWindow.js';
+import { useMapRowWriters, useMapWindowState } from '../hooks/useMapWindow.js';
 
 /**
  * A night the reader chose days ahead is held by the map (`App` will not take its date), and `App`'s own date moves
@@ -39,7 +39,12 @@ async function open() {
     const window = useMapWindowState({
       locations: LOCATIONS, date: domain.effectiveDate, dateChoice: domain.dateChoice,
     });
-    return { ...window, date: domain.effectiveDate, openDoor: openMapTabFromPlan };
+    const { followWindowRow } = useMapRowWriters({
+      ...window, mapTodayStr: domain.todayStr, auroraNight: alert.status?.currentNightDate ?? domain.todayStr,
+      date: domain.effectiveDate, planHandoff: null, appliedPlanNightNonceRef: { current: null },
+      spendTopicDoor: () => {}, onSelectDate: domain.selectDate,
+    });
+    return { ...window, date: domain.effectiveDate, openDoor: openMapTabFromPlan, followWindowRow };
   });
   const now = () => view.result.current;
   /** Moves the clock and renders again, as a poll would. */
@@ -83,29 +88,47 @@ describe('a night kept by the map while the date moves under it', () => {
     expect([map.now().localNightDate, map.now().nightDate]).toEqual([null, day(8)]);
   });
 
-  it.each([
-    ['the aurora banner', { kind: 'aurora', date: day(1) }],
-    ['a card', { date: day(1), eventType: 'SUNSET' }],
-    ['Coming up', { kind: 'astro', date: day(1) }],
-  ])('gives way to %s pressed in the same commit as the roll', async (_door, door) => {
+  const nightRow = (date) => ({ kind: 'aurora', eventType: 'AURORA', date, inForecastDomain: true });
+  const arrive = (map, date) => act(async () => { map.now().followWindowRow(nightRow(date)); });
+
+  it('gives way to a card pressed in the same commit as the roll', async () => {
     const map = await open();
     await map.keep('AURORA');
-    await map.at(`${day(1)}T00:05:00Z`, () => map.now().openDoor(door));
+    await map.at(`${day(1)}T00:05:00Z`, () => map.now().openDoor({ date: day(1), eventType: 'SUNSET' }));
     expect([map.now().localNightDate, map.now().date]).toEqual([null, day(1)]);
   });
 
-  it.each([
-    ['the aurora banner', { kind: 'aurora', date: day(2) }],
-    ['a card', { date: day(2), eventType: 'SUNSET' }],
-    ['Coming up', { kind: 'astro', date: day(2) }],
-  ])('gives way to %s pressed before the roll, and stays gone after it', async (_door, door) => {
+  it('gives way to a card pressed before the roll, and stays gone after it', async () => {
     const map = await open();
     await map.keep('AURORA');
-    await act(async () => { map.now().openDoor(door); });
+    await act(async () => { map.now().openDoor({ date: day(2), eventType: 'SUNSET' }); });
     expect(map.now().localNightDate).toBeNull();
     await map.at(`${day(1)}T00:05:00Z`);
     expect(map.now().nightDate).toBe(day(2));
   });
+
+  it.each([['the aurora banner', 'aurora'], ['Coming up', 'astro']])(
+    'holds through %s and the roll in one commit, then gives way to its row', async (_door, kind) => {
+      const map = await open();
+      await map.keep('AURORA');
+      await map.at(`${day(1)}T00:05:00Z`, () => map.now().openDoor({ kind, date: day(1) }));
+      expect(map.now().nightDate).toBe(FAR);
+      await arrive(map, day(1));
+      expect([map.now().localNightDate, map.now().nightDate]).toEqual([null, day(1)]);
+    },
+  );
+
+  it.each([['the aurora banner', 'aurora'], ['Coming up', 'astro']])(
+    'holds through %s until its row comes, after the roll too', async (_door, kind) => {
+      const map = await open();
+      await map.keep('AURORA');
+      await act(async () => { map.now().openDoor({ kind, date: day(2) }); });
+      await map.at(`${day(1)}T00:05:00Z`);
+      expect(map.now().nightDate).toBe(FAR);
+      await arrive(map, day(2));
+      expect([map.now().localNightDate, map.now().nightDate]).toEqual([null, day(2)]);
+    },
+  );
 
   it('keeps a night picked after a door that left the date alone', async () => {
     const map = await open();

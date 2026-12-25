@@ -942,6 +942,12 @@ describe('App — panes handed to WindowFirstShell', () => {
       await waitFor(() => expect(mapPaneProps.last.handoff?.night).toBeTruthy());
     };
 
+    /** What the map does once the handed night's row is there: moves the date, as a night (`followWindowRow`). */
+    const followHandedNight = async () => {
+      const { night } = mapPaneProps.last.handoff;
+      await act(async () => { mapPaneProps.last.onSelectDate(night.date, { isNight: true }); });
+    };
+
     it('defaults to a today-forward date, never a past one', async () => {
       fetchForecasts.mockResolvedValue(pastAndFutureForecasts());
       renderApp();
@@ -964,6 +970,8 @@ describe('App — panes handed to WindowFirstShell', () => {
       expect(mapPaneProps.last.selectedDate).not.toBe(YESTERDAY);
 
       await pressAuroraBanner();
+      expect(mapPaneProps.last.selectedDate).not.toBe(YESTERDAY);
+      await followHandedNight();
 
       expect(mapPaneProps.last.selectedDate).toBe(YESTERDAY);
     });
@@ -1003,6 +1011,7 @@ describe('App — panes handed to WindowFirstShell', () => {
 
       // 1. The banner's night selection is honoured.
       await pressAuroraBanner();
+      await followHandedNight();
       expect(mapPaneProps.last.selectedDate).toBe(YESTERDAY);
 
       // 2. A subsequent SOLAR pick of the same date must not inherit it.

@@ -1681,8 +1681,8 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
    * nothing to apply it to. Re-runs on `planNightRowFound`, the moment the row appears. A night the
    * list never carries stays pending until the next handoff supersedes it (the nonce moves) or the
    * reader chooses a window of their own ({@code selectEvRow} spends it), so a late-arriving row can
-   * never yank a reader away from the window they picked. The date reaches `App` already flagged as
-   * a night by `openMapTabFromPlan`, and {@code followWindowRow} says so again with the ROW's kind.
+   * never yank a reader away from the window they picked. The door moves no date of its own:
+   * {@code followWindowRow} does, as a night, once the row is here.
    */
   useEffect(() => {
     // A map-sourced handoff may name a night too: the aurora banner pressed on the Map tab itself (C4).
