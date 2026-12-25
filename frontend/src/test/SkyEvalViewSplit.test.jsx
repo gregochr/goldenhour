@@ -167,6 +167,12 @@ describe('SkyEvalView: late and out-of-order answers', () => {
     expect(calls()).toBe(2);
   });
 
+  it('polls while any one session is running among finished ones', async () => {
+    await mountWith(overview({ sessions: [...running().sessions, ...overview().sessions.slice(1)] }));
+    await tick();
+    expect(calls()).toBe(2);
+  });
+
   it('does not poll before a full interval has passed since a forced load', async () => {
     await mountWith(running());
     await tick(3000);
@@ -289,6 +295,7 @@ describe('SkyEvalView: submitting a check', () => {
     expect(screen.getByTestId('sky-eval-models-tab')).toBeInTheDocument();
     expect(window.localStorage.getItem('skyEval.tab')).toBeNull();
     expect(calls()).toBe(1);
+    expect(startSkyEvalCheck).toHaveBeenCalledTimes(1);
   });
 
   it('has its own sentence for a failed POST with no message, and clears it on the next try and on reopening', async () => {
@@ -352,7 +359,14 @@ describe('SkyEvalView: the panel', () => {
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
     expect(scrollIntoView).toHaveBeenLastCalledWith({ block: 'start' });
     expect(scrollIntoView.mock.contexts[0]).toBe(screen.getByTestId('sky-eval-check-panel').parentElement);
+    // A new object each time, so the poll really re-renders the view.
+    getSkyEvalOverview.mockImplementation(async () => ({ data: running() }));
     await tick();
+    expect(calls()).toBe(2);
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    startSkyEvalCheck.mockRejectedValue(httpError('Refused', 400));
+    await press('sky-eval-check-run');
+    expect(screen.getByTestId('sky-eval-check-error')).toHaveTextContent('Refused');
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getAllByTestId('sky-eval-lane-check-stale')[0]);
     expect(scrollIntoView).toHaveBeenCalledTimes(2);
@@ -405,10 +419,10 @@ describe('SkyEvalView: header, sub-line and tabs', () => {
   });
 
   it('marks the pressed tab, and counts on the two tabs that have counts', async () => {
-    await mountWith();
+    await mountWith(overview({ sessions: [...overview().sessions, session({ id: 12 })] }));
     const group = screen.getByRole('group', { name: 'Sky Eval views' });
     expect([...group.querySelectorAll('button')].map((b) => [b.type, b.textContent, b.getAttribute('aria-pressed')]))
-      .toEqual([['button', 'Models', 'true'], ['button', 'Fixtures2', 'false'], ['button', 'Runs2 sessions', 'false']]);
+      .toEqual([['button', 'Models', 'true'], ['button', 'Fixtures2', 'false'], ['button', 'Runs3 sessions', 'false']]);
     const models = screen.getByTestId('sky-eval-tab-models');
     const runs = screen.getByTestId('sky-eval-tab-runs');
     expect(models.className).toContain('border-ink text-ink');
