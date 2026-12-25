@@ -73,7 +73,7 @@ export function bigSeasFor(bigSeas, evRow, events, now = appNow()) {
 /** "Saturday" for a calendar date string; the date has no zone, so UTC noon names it exactly. */
 export function bigSeasDayName(dateStr) {
   const d = new Date(`${dateStr}T12:00:00Z`);
-  if (isNaN(d.getTime())) return '';
+  if (Number.isNaN(d.getTime())) return '';
   return d.toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' });
 }
 

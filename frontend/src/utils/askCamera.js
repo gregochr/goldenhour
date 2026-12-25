@@ -103,7 +103,7 @@ export const CHROME_HEIGHT_VAR = '--wf-chrome-tl-h';
 export function chromeHeightOf(el) {
   for (let node = el; node; node = node.parentElement) {
     const raw = node.style?.getPropertyValue?.(CHROME_HEIGHT_VAR);
-    const h = parseFloat(raw);
+    const h = Number.parseFloat(raw);
     if (Number.isFinite(h) && h > 0) return h;
   }
   return null;
