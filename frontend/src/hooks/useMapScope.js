@@ -7,8 +7,9 @@ import { EMPTY_POINTS } from '../utils/mapViewModel.js';
  * standing region or area jump, and the actions that move between them. The frame these add up to is built in
  * `utils/mapFrame.js`; `useMapCamera` holds the nonces.
  *
- * <p>The actions are plain functions, new on every render, and not memoised on purpose: `MapView`'s door and Find
- * effects are keyed on a nonce alone, and read whatever this render closed over.
+ * <p>The actions are plain functions, new on every render, and not memoised on purpose: `MapView`'s door effect (keyed
+ * on the handoff's nonce) and its Find effect (keyed on `[findPick?.nonce, paneVisible]`) read whatever the render that
+ * registered them closed over.
  *
  * @param {object} args
  * @param {object} [args.heat] the pane's heat input
@@ -19,19 +20,18 @@ import { EMPTY_POINTS } from '../utils/mapViewModel.js';
  */
 export function useMapScope({ heat, bumpHeatFit, nextJumpFitNonce, setOpenMapMenu }) {
   /**
-   * The Map tab.s heat control, and the nonce that re-frames the camera.
+   * The Map tab's heat control.
    *
-   * <p>Both are local to this mount, so the Plan tab.s open row and this tab cannot pull each other
-   * around: plan §4.5 keeps the two tabs. questions separate — time there, space here. `heatArea`
-   * frames and filters to the planning area, which is the state a reader arrives in — you do not
-   * open on the whole of Britain.
+   * <p>Local to this mount, so the Plan tab's open row and this tab cannot pull each other around: plan §4.5 keeps the
+   * two tabs' questions separate — time there, space here. `heatArea` frames and filters to the planning area, which is
+   * the state a reader arrives in — you do not open on the whole of Britain.
    */
   const [heatArea, setHeatArea] = useState(true);
   /**
    * The scope segment of a SHAPED body (sub-regions S5a-2): which frame the camera was last asked for, 'picks'
    * (the allowed places' box) or 'all' (the roster's). Null until the reader presses it, so the camera opens on
-   * exactly the frame it always did. <b>Camera only</b>: nothing but `heatBounds` reads it, so it moves no count,
-   * no pool and not `heatArea`.
+   * exactly the frame it always did. <b>Camera only</b>: only `heatBounds` and the segment's own pressed state
+   * (`picksScope.view`, `utils/mapBarProps.js`) read it, so it moves no count, no pool and not `heatArea`.
    */
   const [picksView, setPicksView] = useState(null);
   /**
@@ -169,7 +169,7 @@ export function useMapScope({ heat, bumpHeatFit, nextJumpFitNonce, setOpenMapMen
 
   /**
    * The Regions list's own way back (`RegionsJump`'s `onReset`) — clears a standing jump and refits
-   * to {@link jumpResetArea}, the exact inverse of {@link jumpToRegion} above.
+   * to {@link jumpResetScope}, the exact inverse of {@link jumpToRegion} above.
    *
    * <p><b>Not {@code resetToMyArea}</b>, though that is what `⌂` and the scope segment call. A
    * reader who had deliberately chosen Everywhere BEFORE jumping must not be snapped to My area by
