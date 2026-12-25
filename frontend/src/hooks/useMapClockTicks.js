@@ -84,7 +84,7 @@ export function useHighWaterDeadline({ clockTicks, onHighWaterRow, activeMapEven
   const { setHwExpiryTick } = clockTicks;
   // The deadline timer for a selected High-water row: armed at the row's `windowEnd`, measured against
   // `appNow()` (so a Rewind is honoured), and bumping a render key so `buildMapEvents` runs again and the
-  // vanished-row effect in MapView can fire. ⚠️ A WALL-CLOCK deadline, so never one long `setTimeout`: a hidden
+  // vanished-row effect in `useHighWaterExpiry.js` can fire. ⚠️ A WALL-CLOCK deadline, so never one long `setTimeout`: a hidden
   // tab throttles and can suspend timers, so it wakes in short slices, re-checks the clock each time, and
   // re-checks at once when the tab becomes visible. The timer is armed from the effect, never after an
   // await, so cleanup always sees it.

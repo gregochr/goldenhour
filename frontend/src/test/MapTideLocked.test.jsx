@@ -862,6 +862,13 @@ describe('Map tide upsell — the tide topic doors (§6.2)', () => {
       .toHaveLength(0);
   };
 
+  it('a locked tide chip reads as expanded and names the popover it opened', async () => {
+    await renderUpsellWithChips();
+    await click(chipOf('KING_TIDE'));
+    expect(chipOf('KING_TIDE')).toHaveAttribute('aria-expanded', 'true');
+    expect(chipOf('KING_TIDE')).toHaveAttribute('aria-controls', dialog().id);
+  });
+
   it.each(['SPRING_TIDE', 'KING_TIDE'])('LITE: the %s chip is a popover door — no aria-pressed, haspopup and expanded', async (type) => {
     await renderUpsellWithChips();
     const c = chipOf(type);
@@ -969,6 +976,14 @@ describe('Map tide upsell — the phone (§6.2, §6.3)', () => {
     vi.setSystemTime(new Date(`${TODAY}T09:40:00Z`));
   });
   afterEach(() => { vi.useRealTimers(); });
+
+  it('a locked tide chip reads as expanded once it has opened the peek Tide section', async () => {
+    await renderUpsellWithChips();
+    expect(chipOf('KING_TIDE')).toHaveAttribute('aria-expanded', 'false');
+    await click(chipOf('KING_TIDE'));
+    expect(screen.getByTestId('wf-map-peek-tide')).toBeInTheDocument();
+    expect(chipOf('KING_TIDE')).toHaveAttribute('aria-expanded', 'true');
+  });
 
   it('the peek Tide section draws the upsell content inline: pill, heading, body, preview, and no popover or "Not now"', async () => {
     await renderUpsell();

@@ -1052,6 +1052,19 @@ describe.each(KINDS)('a failed $name night request is asked again', (kind) => {
     expect(region.textContent).toBe('');
   });
 
+  it('drops a topic sentence when the night starts retrying: it is not read out once the retry lands', async () => {
+    const hotTopics = [{
+      type: 'METEOR', label: 'Meteor shower', date: NIGHT_A, eventType: 'NIGHT', regions: [], locationNames: [],
+    }];
+    await renderOn(NIGHT_A, kind.eventType, { hotTopics });
+    await act(async () => { fireEvent.click(screen.getByTestId('wf-topic-chip-METEOR')); });
+    expect(screen.getByTestId('map-status')).toHaveTextContent('Meteors on.');
+    await land(() => nth(kind.requests, NIGHT_A, 0).reject(new Error('night A timed out')));
+    await elapse(2000);
+    await land(() => nth(kind.requests, NIGHT_A, 1).resolve([{ locationName: SELECTED, stars: 4 }]));
+    expect(screen.getByTestId('map-status').textContent).toBe('');
+  });
+
   it('stays silent for a place whose star is on screen, though the night\'s own request failed', async () => {
     // The preview drew the night and rates the picked place, so the headline shows its star and the
     // failure line is nowhere on screen: nothing for the region to announce.

@@ -27,7 +27,8 @@ import {
 import MapCanvasLayers from './map/MapCanvasLayers.jsx';
 import { useChromeTlHeight } from '../hooks/useChromeTlHeight.js';
 import { useChromeBlHeight } from '../hooks/useChromeBlHeight.js';
-import { useTopicSelection } from '../hooks/useTopicSelection.js';
+import { useHighWaterExpiry } from '../hooks/useHighWaterExpiry.js';
+import { useMapTopics, useMapTopicMarks } from '../hooks/useMapTopics.js';
 import { useMapTopicData } from '../hooks/useMapTopicData.js';
 import { DRIVE_TIME_TIERS } from './map/FiltersPopover.jsx';
 import MapStatusAndDoors from './map/MapStatusAndDoors.jsx';
@@ -44,9 +45,13 @@ import MapToolbar from './map/MapToolbar.jsx';
 import MapTopicChips from './map/MapTopicChips.jsx';
 import MapEmptyPills from './map/MapEmptyPills.jsx';
 import {
-  findEvIndex, isForwardableRow, isNightKind, isHighWaterRow, nightLabel, EVENT_KIND, HIGH_WATER,
+  findEvIndex, isHighWaterRow, nightLabel,
 } from '../utils/mapEvents.js';
 import { olderDayLabels } from '../utils/mapOlderDayLabels.js';
+import {
+  useMapSentenceState, useMapSentenceClears, useMapSentenceTimeout,
+} from '../hooks/useMapSentence.js';
+import { useOlderDayLanding } from '../hooks/useOlderDayLanding.js';
 import { heatSpotKey } from '../utils/heatSpots.js';
 import { listUnavailableReason } from '../utils/mapListReason.js';
 import {
@@ -78,16 +83,16 @@ import { useMapMeasurements } from '../hooks/useMapMeasurements.js';
 import { sheetCover } from '../utils/placeSheet.js';
 import { askPeekMode, peekRestingHeight, peekTargetHeight } from '../utils/askPeek.js';
 import {
-  EMPTY_POINTS, markedSpotsFor, markOnlySpotsFor, marksOf, topicMarksFor,
+  EMPTY_POINTS,
 } from '../utils/mapViewModel.js';
 import {
   doorOpensPlace, doorFocusNames, withOutsideRegion, doorLensPlan, doorLensScope, doorPlaceFraming, findPickLocation,
-  findPickRelaxation, selectionAfterDoorLens, topicDoorStep,
+  findPickRelaxation, selectionAfterDoorLens,
 } from '../utils/mapDoorPlans.js';
 import {
   EMPTY_DATES, NO_BIG_SEAS,
-  NO_HOT_TOPICS, NO_TOPIC_TYPES, NO_TOPIC_CHIPS,
-  TOPIC_ANNOUNCE_MS, NO_ASK_PICKS, NO_PAST_WINDOWS,
+  NO_HOT_TOPICS, NO_TOPIC_CHIPS,
+  NO_ASK_PICKS, NO_PAST_WINDOWS,
 } from '../utils/mapViewConstants.js';
 import {
   returnTideButtonFocus, toolbarRoomStyle,
@@ -110,7 +115,7 @@ import { useMapPlacePools } from '../hooks/useMapPlacePools.js';
 import { useMapRatings } from '../hooks/useMapRatings.js';
 import { useMapHeader } from '../hooks/useMapHeader.js';
 import { useMapViewDoors } from '../hooks/useMapViewDoors.js';
-import { useMapClockTicks, usePastnessTimer, useHighWaterDeadline } from '../hooks/useMapClockTicks.js';
+import { useMapClockTicks, usePastnessTimer } from '../hooks/useMapClockTicks.js';
 import {
   useMapScopePool, useMapEventRows, useScopedMapEvents, useMapVerdicts, useShapedPickFacts,
 } from '../hooks/useMapWindowEvents.js';
@@ -246,10 +251,10 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
   } = useMapWindowState({ locations, date, dateChoice, isLite: role === 'LITE_USER' });
   const [selectedLocationName, setSelectedLocationName] = useState(null);
   const [zoom, setZoom] = useState(9);
-  // What the tab's status region says about the last toggle — see `components/map/MapStatusAndDoors.jsx`.
-  const [topicAnnounce, setTopicAnnounce] = useState('');
-  /** The window row the status region was last cleared for: differs from the active row only in the changing commit. */
-  const clearedForRow = useRef(null);
+  // The map's one status sentence: its state here, early, because earlier hooks read it (`hooks/useMapSentence.js`).
+  const {
+    topicAnnounce, setTopicAnnounce, clearedForRow, pendingTopicAnnounce,
+  } = useMapSentenceState();
   // Publishes the chrome-tl group's height on EVERY day (not only big-seas days) - §1.12.
   // The nonce is the label layers' repaint key: it moves when that published height does.
   const [chromeTlRef, chromeTlNonce] = useChromeTlHeight();
@@ -1174,9 +1179,6 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
     isMobile, planHandoff, droppedSelectionRef, selectedLocationName, setSelectedLocationName, activeMapEvent,
     windowCardsByKey, locations, markLateArrival, mapPaneRef,
   });
-  // A sentence waiting for the render after a window step: written by the warning entry below, the High-water jump and
-  // its expiry, and spoken by the effect further down. Declared here so the warning lens can be handed it.
-  const pendingTopicAnnounce = useRef(null);
   // The warning lens's lifetime, entry, camera and actions (`hooks/useWarningLens.js`).
   const { pickOutWarning, toggleWarnLens, clearWarnLens } = useWarningLens({
     warnFilter, setWarnFilter, warnFocusRef, warnStripRef, lensWarning, warnCoverage, warnApplies, viewOpen, mapServed,
@@ -1361,67 +1363,11 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planHandoff?.nonce, planNightRowFound]);
 
-  /**
-   * The older-day fetch's selection landing (outcome-rating-plan.md §2 #2, §4 #11): when a day the
-   * reader asked for lands, selection moves to that day's SUNSET window if it has one, else its
-   * SUNRISE — from `‹`, `←` AND the Load row alike, so the next `‹` steps to that day's sunrise. A day
-   * that comes back with no rows (a loaded-empty day, or a failed fetch) has no row to land on: it
-   * moves nothing. A loaded-empty day is named by the menus and the status region instead (§4 #15 as
-   * amended 2026-10-17); a failed fetch reports through `error`. And a reader who picked another window
-   * while the fetch was out (a chip, the Ask handoff) keeps theirs — the landing is only for the window the press started from.
-   *
-   * <p>Choosing a row of the day that just landed is a lookup over the EV list the pill already holds —
-   * the already-licensed filter/map/select class (CLAUDE.md Backend-heavy); it reads no rating.
-   *
-   * <p>`pending` is set by {@link startOlderLoad} and matched to `loadingDate`, the date this effect last
-   * saw loading, so a press the hook refused (nothing loading ever follows) can never land on a later
-   * day's arrival. Keyed on `olderDayLoading` alone: the render in which it goes null is the one that
-   * already carries the merged rows, because the hook batches the two updates.
-   */
-  const olderLanding = useRef({ pending: null, loadingDate: null });
-  useEffect(() => {
-    const state = olderLanding.current;
-    if (olderDayLoading) {
-      state.loadingDate = olderDayLoading;
-      return;
-    }
-    const loaded = state.loadingDate;
-    state.loadingDate = null;
-    const { pending } = state;
-    if (!loaded || !pending || pending.date !== loaded) return;
-    state.pending = null;
-    // The async wrapper is this file's own idiom for `react-hooks/set-state-in-effect`.
-    void (async () => {
-      if ((activeMapEvent?.id ?? null) !== pending.fromId) return;
-      const dayRows = mapEvents.filter((row) => row.kind === EVENT_KIND.SOLAR && row.date === loaded);
-      const landing = dayRows.find((row) => row.eventType === 'SUNSET')
-        ?? dayRows.find((row) => row.eventType === 'SUNRISE');
-      // Not a press: the ‹ that asked for this day is, and it overtook the Ask choice then.
-      if (landing) applyEvRow(landing);
-    })();
-    // The loading edge IS the trigger; the rows and the active window are read at the moment it fires.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [olderDayLoading]);
-
-  /**
-   * The Load row's, `‹`'s and `←`'s common start (outcome-rating-plan.md §2 #2). Records the window
-   * the press started from, so a landing can tell the reader moved on, and hands the day to fetch to
-   * the parent. The CALLERS close the menu and move focus to the pill first (the control's own handler,
-   * and {@link loadOlderFromPeek}): this runs after that, on the same press.
-   */
-  function startOlderLoad() {
-    if (!canLoadOlder || !olderDayDate || olderDayLoading || !onLoadOlderDay) return;
-    olderLanding.current.pending = { date: olderDayDate, fromId: activeMapEvent?.id ?? null };
-    mapScreen?.overtakeAsk?.();
-    onLoadOlderDay(olderDayDate);
-  }
-
-  /** The phone sheet's Load row: close the sheet and move focus to the pill HERE, before the state change. */
-  function loadOlderFromPeek() {
-    winPillRef.current?.focus();
-    setOpenMapMenu(null);
-    startOlderLoad();
-  }
+  // The older-day fetch: its start (‹, ← and the Load rows) and the landing when the day arrives.
+  const { startOlderLoad, loadOlderFromPeek } = useOlderDayLanding({
+    canLoadOlder, olderDayDate, olderDayLoading, onLoadOlderDay, activeMapEvent, mapEvents, applyEvRow, mapScreen,
+    winPillRef, setOpenMapMenu,
+  });
   const { olderDayLabel, emptyOlderDayLabel, olderDayLoadingLabel } = olderDayLabels({
     olderDayDate, emptyOlderDayDate, olderDayLoading, mapTodayStr,
   });
@@ -1487,228 +1433,38 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
     mapEvents, bigSeas, mapTodayStr, auroraNight,
   });
   const topicRowId = activeMapEvent?.id ?? null;
-  // The High-water row last on screen (for the expiry transition); the selection's own High-water memory
-  // (the held types, the auto Big seas) lives in `useTopicSelection`.
-  const lastHwRowRef = useRef(null);
-  // ⚠️ The announcement is ONE-SHOT. A live region speaks what is in it whenever it is re-shown, so text
-  // left in it was re-spoken on every pane re-show, foreign-modal close and retry-line drop. It is
-  // cleared when the window row changes, when the pane is hidden, when the retry line takes the region,
-  // and after a few seconds. The row-change clear is declared BEFORE the auto-clear below, so on a row
-  // change that ends the selection the auto-clear's sentence (set after) is the one that is spoken -
-  // once, and then timed out like any other.
-  /* eslint-disable react-hooks/set-state-in-effect -- one-shot reconciliations, each ending the condition that fired it */
-  useEffect(() => {
-    clearedForRow.current = topicRowId;
-    setTopicAnnounce('');
-  }, [topicRowId]);
-  // A move of the window (the High-water jump, its expiry, or a warning's entry step): the sentence is parked in `pendingTopicAnnounce` and
-  // spoken here, once, AFTER the row-change clear above has run (declaration order).
-  useEffect(() => {
-    const pending = pendingTopicAnnounce.current;
-    if (!pending) return;
-    pendingTopicAnnounce.current = null;
-    setTopicAnnounce(pending);
-  }, [topicRowId]);
-  useEffect(() => { if (!paneVisible) setTopicAnnounce(''); }, [paneVisible]);
-  useEffect(() => { if (ratingRetrying) setTopicAnnounce(''); }, [ratingRetrying]);
+  // When the sentence is dropped, and the parked one spoken. ⚠️ Called here, after the row id and before the topic
+  // selection: on a row change the clear runs first, so what is said afterwards is the one heard.
+  const { announceTopic } = useMapSentenceClears({
+    topicRowId, paneVisible, ratingRetrying, setTopicAnnounce,
+    clearedForRowRef: clearedForRow, pendingTopicAnnounceRef: pendingTopicAnnounce,
+  });
   // ── The selected hot topics (map-topics-back-plan.md T3): a SET, written only through `useTopicSelection`'s
   // actions (the reader's press, the This week door, the daylight High-water row's arrival and leave, and the
   // reconciliation that drops what is not on the window). The row-change clear above is declared BEFORE this, so a
   // sentence the hook appends on a row change is the one that is spoken, once. ──
   const onHighWaterRow = isHighWaterRow(activeMapEvent);
-  // A topic sentence REPLACES the last topic sentence and keeps any parked non-topic prefix ("Window moved ...", "High
-  // water has passed ..."), so a live region never re-reads an ever-growing string.
-  const lastTopicSentence = useRef('');
-  const announceTopic = useCallback((sentence) => {
-    if (!sentence) return;
-    const previous = lastTopicSentence.current;
-    lastTopicSentence.current = sentence;
-    setTopicAnnounce((cur) => {
-      const base = previous && cur.endsWith(previous) ? cur.slice(0, -previous.length).trimEnd() : cur;
-      return base ? `${base} ${sentence}` : sentence;
-    });
-  }, []);
-  const topicSel = useTopicSelection({
-    chips: topicChips,
-    rowId: topicRowId,
-    onHighWaterRow,
-    dataReady: mapEvents.length > 0 && Array.isArray(hotTopics) && hotTopics !== NO_HOT_TOPICS && topicRoster.length > 0,
-    lockedTypes: lockedTopicTypes,
-    announce: announceTopic,
+  // The selection and the doors onto it (`hooks/useMapTopics.js`). ⚠️ Called here, after the row-change clear and
+  // before the High-water expiry: the order of the effects is behaviour.
+  const { topicSel, toggleTopic } = useMapTopics({
+    topicChips, topicRowId, onHighWaterRow, mapEvents, hotTopics, topicRoster, lockedTopicTypes, announceTopic,
+    planHandoff, appliedTopicNonceRef: appliedTopicNonce, spendTopicDoor, eventType, activeMapEvent, openTideUpsell,
   });
-  // ── A door that names a topic (T3, `coming-up-glance-plan.md`): a Coming up weather chip opens the Map at its
-  // window with that topic's chip selected. The door gets ONE chance, keyed on the handoff nonce; the nonce is
-  // spent (`appliedTopicNonce`) by whichever comes first:
-  //   (a) the selection is applied (through `pickTopicFromDoor`, which REPLACES the set with that one type, only when the
-  //       landed window carries it);
-  //   (b) the reader changes the window (`selectEvRow` - the pill, the steppers, the strip's moves - or
-  //       `followWindowRow`; the aurora auto-jump does not spend, (d) covers wherever it lands);
-  //   (c) the reader makes any topic choice (`toggleTopic`, `pickTopicFromDoor`, either Escape path clearing it);
-  //   (d) the effect evaluates once the door's event is the map's event and rows exist, and the active window is
-  //       NOT the door's date and event (the map landed elsewhere, or the door's row is absent): spent, no selection;
-  //   (e) the door's window has landed and the topic data is loaded: DECIDED at once - applied if the chip is
-  //       there, otherwise spent with no selection, so a later poll or scope change that adds the chip is ignored.
-  // The door WAITS only for data that is not there yet: rows not loaded, or `hotTopics` not served (a null or
-  // absent list). A re-render of the same nonce never re-selects, so a reader's deselect stays.
-  useEffect(() => {
-    const step = topicDoorStep({
-      planHandoff, appliedNonce: appliedTopicNonce.current, eventType, activeMapEvent,
-      mapEventCount: mapEvents.length, hotTopics, noHotTopics: NO_HOT_TOPICS, topicRosterCount: topicRoster.length,
-    });
-    if (step === 'skip') return;
-    appliedTopicNonce.current = planHandoff.nonce;
-    // A LITE reader's tide door lands the Map with NO topic selected and opens nothing (the nonce is spent).
-    if (step === 'decide' && !lockedTopicTypes.includes(planHandoff.topicType)
-      && topicChips.some((chip) => chip.type === planHandoff.topicType)) {
-      pickTopicFromDoor(planHandoff.topicType);
-    }
-    // `pickTopicFromDoor` is re-made each render; the nonce, the landed row and the chips are the triggers.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [planHandoff?.nonce, activeMapEvent, topicChips, eventType, hotTopics, topicRoster]);
-  const symbolsAvailable = heatOffered;
-  // The row's expiry needs its own transition. Once `windowEnd` passes (or a poll serves a different lead and
-  // the row is dropped), `buildMapEvents` merely stops emitting the row; nothing changes the stored
-  // `eventType`, which would stay HIGH_WATER with no row (`activeEvIndex === -1`, no active window). So the
-  // row is remembered while it is on screen, and:
-  //  - the row went under the SAME date (expired, or the served lead changed): move to that date's next
-  //    window (normally its sunset), as an AUTOMATIC move: it does not spend a plan door's nonce and does
-  //    not mark the window the reader's own (`userHasOverriddenEvent`), so a later door still lands; the
-  //    star floor and the other filters are untouched (nothing here resets them);
-  //  - the DATE moved from outside (a Plan or Coming up door, the aurora banner, `App`'s own clamp): never
-  //    forward and never call `onSelectDate`, the mover's date and window win. A door's own `setEventType`
-  //    stands (the functional update leaves any other type alone); with none it falls back to the
-  //    auto-selected event, locally;
-  //  - not while the pane is hidden: it applies when the pane shows.
-  useEffect(() => {
-    if (onHighWaterRow) lastHwRowRef.current = activeMapEvent;
-  }, [onHighWaterRow, activeMapEvent]);
-  const hwRowVanished = eventType === HIGH_WATER && activeEvIndex < 0 && mapEvents.length > 0;
-  useEffect(() => {
-    if (!hwRowVanished || !paneVisible) return;
-    const last = lastHwRowRef.current;
-    lastHwRowRef.current = null;
-    if (!last || last.date !== date) {
-      (async () => setEventType((cur) => (cur === HIGH_WATER ? (autoEventType ?? 'SUNSET') : cur)))();
-      return;
-    }
-    // Rows the reader can actually be moved to: not past, not another High-water row, and ones `App` will
-    // take (a stale row that `isForwardableRow` refuses would leave the pane and its parent on two dates,
-    // the very defect the row's `inForecastDomain` exists to prevent). A solar window is preferred over a
-    // night; the first row of the list is the last resort.
-    const reachable = mapEvents.filter((row) => !row.past && !isHighWaterRow(row)
-      && isForwardableRow(row, { todayStr: mapTodayStr, currentNightDate: auroraNight }));
-    const solar = reachable.filter((row) => row.kind === EVENT_KIND.SOLAR);
-    const target = solar.find((row) => row.date > last.date || (row.date === last.date && row.eventType !== 'SUNRISE'))
-      ?? solar[0] ?? reachable[0] ?? mapEvents[0];
-    const word = { SUNRISE: 'Sunrise', SUNSET: 'Sunset', ASTRO: 'Astro', AURORA: 'Aurora' }[target.eventType]
-      ?? target.label;
-    pendingTopicAnnounce.current = `High water has passed: now ${word}${target.time ? ` ${target.time}` : ''}`;
-    // `void`: the wrapper is only a callback shape for the set-state-in-effect rule, and nothing here is awaited, so
-    // the promise it returns is deliberately dropped (Sonar javascript:S9383, un-awaited promise).
-    void (async () => {
-      setEventType(target.eventType);
-      if (isForwardableRow(target, { todayStr: mapTodayStr, currentNightDate: auroraNight })) {
-        setLocalNightDate(null);
-        if (target.date !== date) {
-          forwardedDateRef.current = target.date;
-          onSelectDate?.(target.date, {
-            isNight: isNightKind(target.kind),
-            ...(target.past === true ? { isPast: true } : {}),
-          });
-        }
-      } else {
-        setLocalNightDate(target.date);
-      }
-    })();
-    // The vanished row IS the trigger (and the pane showing); the list is read at the moment it fires.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hwRowVanished, paneVisible]);
-  /* eslint-enable react-hooks/set-state-in-effect */
-  useHighWaterDeadline({ clockTicks, onHighWaterRow, activeMapEvent });
-  useEffect(() => {
-    if (!topicAnnounce) return undefined;
-    const timer = setTimeout(() => setTopicAnnounce(''), TOPIC_ANNOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [topicAnnounce]);
-  // Symbols can only be drawn on a Heat map; a whole-sky or place-less topic marks no place. The marks are the UNION
-  // over the selected types, in selection order (a shared place shows its badges in that order).
-  const selectedTopicTypes = topicSel.types;
-  const markedTopicTypes = symbolsAvailable ? selectedTopicTypes : NO_TOPIC_TYPES;
-  const topicMarks = useMemo(() => topicMarksFor(topicChips, markedTopicTypes, locations), [topicChips, markedTopicTypes, locations]);
-  const topicMarksDrawn = topicMarks.size > 0;
-  // The selected place's topics, for the callout's topic line (empty when none).
-  const selectedPlaceMarks = marksOf(topicMarks, locationsById, selectedLoc);
-  // ── The marked places' names (topic-ring-names-plan.md, map-topics-back-plan.md T2) ───────────────────────────
-  // What `MapLabels` draws from while a hot topic's symbols are up: `labelSpots` with each marked place carrying
-  // `topicMarks` (offered first by `chipCandidates`, exempt from `omitUnrated`, not dimmed), plus a spot APPENDED
-  // for each marked place the reader's filters dropped (stand-down, star floor, subject chips, drive filter ...),
-  // because the symbol is drawn past those filters and a symbol with no name does not say where to go. Appended
-  // spots carry `topicMarkAdded` so the region labels ignore them. Identity is id first, name second, and a place is
-  // "already there" if EITHER its id or its name is (every downstream key is the name). The catalogue row feeds
-  // `spotOf` (a heat roster entry lacks `lon` and `tideType`); no row or no finite coordinates, no spot. Nothing
-  // else reads this list: the tide strip, counts, Ask and the big-seas suppression keep `labelSpots`. Big seas'
-  // structures are marked where they already are but never appended: the big-seas chips name them. With nothing
-  // marked this IS `labelSpots` (same reference, so nothing downstream re-runs).
-  const markedChipSpots = useMemo(
-    () => markedSpotsFor({
-      labelSpots, marks: topicMarks, locationsById, locations, spotOf,
-    }),
-    [topicMarks, labelSpots, locationsById, locations, spotOf],
-  );
-  // The Big-seas-only marked places no label spot names: drawn as badges alone, never as chips.
-  const markOnlySpots = useMemo(
-    () => markOnlySpotsFor({
-      labelSpots, marks: topicMarks, locationsById, locations, spotOf,
-    }),
-    [topicMarks, labelSpots, locationsById, locations, spotOf],
-  );
-  // The places inside a picked-out warning carry `warnIn`, so `chipCandidates` offers every one in view outside the
-  // label budget (as it offers a marked place), instead of spending the budget on faded places (section 16.6).
-  const chipSpots = useMemo(() => (warnCovered
-    ? markedChipSpots.map((spot) => (warnCovered.has(spot.name) ? { ...spot, warnIn: true } : spot))
-    : markedChipSpots), [markedChipSpots, warnCovered]);
-  /** Toggles a chip: a press flips that one topic and never touches the others. The outcome goes to the status region. */
-  function toggleTopic(type, opener = null) {
-    // A LITE tide type never joins the selection: its door opens the upsell instead.
-    if (lockedTopicTypes.includes(type)) {
-      openTideUpsell(opener);
-      return;
-    }
-    spendTopicDoor();
-    topicSel.toggle(type);
-  }
-  /**
-   * The Plan-to-map door's topic: the selection becomes exactly that one topic, replacing any earlier one (the map
-   * opens on what the reader came to see). The door only fires when the landed window carries the chip.
-   */
-  function pickTopicFromDoor(type) {
-    // Defence in depth: the door's effect has already refused a locked type.
-    if (lockedTopicTypes.includes(type)) return;
-    spendTopicDoor();
-    topicSel.door(type);
-  }
-  // The chips' props, one set for both homes: the desktop and tablet toolbar's row and the phone's column.
-  const topicChipProps = {
-    chips: topicChips,
-    selectedTypes: selectedTopicTypes,
-    onToggle: toggleTopic,
-    lockedTopicTypes,
-    upsellOpen: isMobile ? openMapMenu === 'peek:tide' : tideUpsellOpen,
-    upsellId: tideUpsellOpen ? tideUpsellId : undefined,
-    doorPopup: !isMobile,
-    doorDisabled: isMobile && !tidePeekShown,
-    fallbackFocus: () => mapPaneRef.current?.focus({ preventScroll: true }),
-  };
-  // The whole-sky topics that are on, in the order they were switched on: they mark no place, so each prints one line.
-  const skyChips = useMemo(
-    () => selectedTopicTypes.map((type) => topicChips.find((chip) => chip.type === type)).filter((chip) => chip?.wholeSky),
-    [selectedTopicTypes, topicChips],
-  );
-  // The phone's column shows while the window has any topic; it is the chips' only home there.
-  const topicColumnShown = isMobile && topicChips.length > 0;
-  // The chips sit outside both observed chrome groups (the phone column) or widen the toolbar without changing the group's
-  // height (the desktop row), so how many there are joins the label layers' repaint key.
-  const topicChipsKey = topicChips.length;
+  // The High-water row that goes while it is on screen, and the deadline that drops it (`hooks/useHighWaterExpiry.js`).
+  useHighWaterExpiry({
+    onHighWaterRow, activeMapEvent, eventType, activeEvIndex, mapEvents, paneVisible, date, autoEventType,
+    setEventType, setLocalNightDate, mapTodayStr, auroraNight, onSelectDate, clockTicks,
+    forwardedDateRef, pendingTopicAnnounceRef: pendingTopicAnnounce,
+  });
+  useMapSentenceTimeout({ topicAnnounce, setTopicAnnounce });
+  // What the selected topics draw on the map, and the chips' props (`hooks/useMapTopics.js`).
+  const {
+    selectedTopicTypes, topicMarksDrawn, selectedPlaceMarks, chipSpots, markOnlySpots, topicChipProps,
+    skyChips, topicColumnShown, topicChipsKey,
+  } = useMapTopicMarks({
+    topicSel, toggleTopic, heatOffered, topicChips, locations, locationsById, selectedLoc, labelSpots, spotOf,
+    warnCovered, lockedTopicTypes, isMobile, openMapMenu, tideUpsellOpen, tideUpsellId, tidePeekShown, mapPaneRef,
+  });
   /** The big-seas line's jump from inside the pull-down: the same move, the pull-down closes, focus to the pill. */
   function selectEvFromPulldown(row) {
     winPillRef.current?.focus({ preventScroll: true });
