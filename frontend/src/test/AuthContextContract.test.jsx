@@ -29,7 +29,9 @@ const SERVED = {
 };
 
 const SIGNED_OUT_STORE = [null, null, null, null, null, null, null];
-const REMOVAL_ORDER = ['token', 'refresh', 'role', 'must_change', 'username', 'refresh_expires', 'marketing_opt_in'];
+const REMOVAL_ORDER = [
+  'token', 'refresh', 'role', 'must_change', 'username', 'refresh_expires', 'marketing_opt_in', 'refresh_sending',
+];
 
 let auth;
 let log;
