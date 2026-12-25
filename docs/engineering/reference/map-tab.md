@@ -567,7 +567,8 @@ takes `tideGood ?? tideAligned` once, where the served fact is read (`locationSh
 chips, tooltip, region panel, label tiebreak, Ask picks, the card's Best line, the card's star breakdown). `tideAligned`
 keeps the timing meaning: a good place that is not timed says "Good water at the light" (tooltip heading) and "good water
 here" (accessible clause, Best line), draws the plain wave with no H/M/L letter (`mapTideFit.matchState`), and is never
-"on the light". A jump that names a water ("Next high water on the light") stays on `aligned` and that state. The tide
+"on the light". The place card's lift reads "good water here +1", an Ask pick shows "good water", the strip counts
+"N of M coastal spots have good water", and a region-panel miss is muted (`.wf-reg-tide[data-tier='miss']`). A jump that names a water ("Next high water on the light") stays on `aligned` and that state. The tide
 runs, Coming up and hot-topic surfaces are unchanged. Good is never derived from `tideMatch` or a level.
 `GET /api/forecast` does not serve `tideGood`.
 

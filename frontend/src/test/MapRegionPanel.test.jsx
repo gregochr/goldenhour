@@ -190,6 +190,25 @@ describe('MapRegionPanel — the location rows', () => {
     expect(row).not.toHaveTextContent('mid tide');
   });
 
+  it('tells an untimed match from a miss with no arrow by the glyph’s tier, which the miss is muted on', () => {
+    renderPanel({
+      locations: [
+        {
+          id: 6, name: 'Coniston Water', rating: 5, driveLabel: '55 min', leaveTime: '19:50',
+          leaveDayWord: null, tideTier: 'match', tideShortfall: null, tideState: 'MID', tideTimed: false,
+        },
+        {
+          id: 5, name: 'Grasmere', rating: 3, driveLabel: '20 min', leaveTime: '15:40',
+          leaveDayWord: null, tideTier: 'miss', tideShortfall: null, tideState: 'MID',
+        },
+      ],
+    });
+
+    const [match, miss] = screen.getAllByTestId('wf-reg-panel-tide');
+    expect(match).toHaveAttribute('data-tier', 'match');
+    expect(miss).toHaveAttribute('data-tier', 'miss');
+  });
+
   it('draws the arrow variant and the matching words for a MISS, per its served shortfall', () => {
     renderPanel({
       locations: [{

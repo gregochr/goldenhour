@@ -244,6 +244,7 @@ export default function MapRegionPanel({
                   <TideWave
                     className="wf-reg-tide"
                     testId="wf-reg-panel-tide"
+                    tier={spot.tideTier}
                     shortfall={spot.tideTier === 'miss' ? spot.tideShortfall : null}
                     state={matchState(spot.tideTier, spot.tideState, spot.tideTimed)}
                   />

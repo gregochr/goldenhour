@@ -170,6 +170,12 @@ export function buildPlaceCells(args) {
   return cells.map((c) => ({ ...c, best: c.row.id === bestId }));
 }
 
+/** What lifted the star: water that is good but not timed to the light makes no claim about the light. */
+function liftWords(fact) {
+  if (fact.aligned !== true) return 'good water here';
+  return fact.onTheLight ? 'tide on the light' : 'the tide it wants';
+}
+
 /**
  * The "4★ sky · tide on the light +1" line, only when it is provably true (plan item 5): a coastal place that is not a
  * bluebell one (bluebells can move its stars too), the slot's
@@ -186,8 +192,7 @@ export function starBreakdown({
   if (fact.slotRating !== printed) return null;
   const difference = printed - fact.skyRating;
   if (difference === 1 && fact.good === true && fact.skyRating >= 4) {
-    const onLight = fact.onTheLight && fact.aligned === true;
-    return { sky: fact.skyRating, detail: onLight ? 'tide on the light +1' : 'the tide it wants +1' };
+    return { sky: fact.skyRating, detail: `${liftWords(fact)} +1` };
   }
   if (difference === -1 && fact.good === false) {
     return { sky: fact.skyRating, detail: 'tide badly timed −1' };

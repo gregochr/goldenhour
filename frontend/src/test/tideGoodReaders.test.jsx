@@ -12,6 +12,8 @@ import { starBreakdown } from '../utils/placeCard.js';
 import { bestReachLine } from '../utils/bestReachLine.js';
 import { buildSpot } from '../utils/mapViewModel.js';
 import { buildRegionLocationRows } from '../utils/mapDrilldown.js';
+import { stripModel } from '../utils/mapTideFit.js';
+import { footerModel } from '../components/map/mapTideStripModel.js';
 import { placeChipModel, tipTideLine } from '../utils/mapLabelLayout.js';
 import { chipCandidates } from '../utils/mapLabels.js';
 import { buildPickCards } from '../utils/askModel.js';
@@ -125,6 +127,19 @@ describe('the map tier and its words', () => {
   });
 });
 
+describe('the tide strip count', () => {
+  it('counts a good but untimed place as having good water, not the water it wants', () => {
+    const loc = { name: 'St Mary’s', lat: 55.07, lng: -1.45, coastal: true, tideTypes: ['HIGH'] };
+    const model = stripModel({
+      row: { kind: 'solar', date: DATE, eventType: 'SUNRISE', tide: { state: 'MID' } },
+      spots: [{ ...loc, tideTier: tierOf(indexed(GOOD_ONLY)) }],
+      bounds: { pad: () => ({ contains: () => true }) },
+    });
+    const { countText, restText } = footerModel(model);
+    expect(`${countText}${restText}`).toBe('1 of 1 coastal spots have good water');
+  });
+});
+
 describe('the next-window scan', () => {
   const rows = [
     { kind: 'solar', date: DATE, eventType: 'SUNRISE' },
@@ -155,7 +170,7 @@ describe('the star breakdown', () => {
   it('says on the light only for a timed tide that is on the light', () => {
     expect(say({ aligned: true, good: true }).detail).toBe('tide on the light +1');
     expect(say({ aligned: true, good: true, onTheLight: false }).detail).toBe('the tide it wants +1');
-    expect(say({ aligned: false, good: true }).detail).toBe('the tide it wants +1');
+    expect(say({ aligned: false, good: true }).detail).toBe('good water here +1');
   });
 
   it('says badly timed only for a tide that is not good', () => {
@@ -213,7 +228,8 @@ describe('the Ask pick card', () => {
     expect(card.tide).toMatchObject({ tier: 'match', state: 'MID', timed: false, clause: 'good water here' });
     render(<PickTide tide={card.tide} />);
     expect(screen.getByText('Tide: good water here')).toBeInTheDocument();
-    expect(screen.getByText('mid tide')).toBeInTheDocument();
+    expect(screen.getByText('good water')).toBeInTheDocument();
+    expect(screen.queryByText('mid tide')).toBeNull();
   });
 
   it('keeps the state clause for a timed tide', () => {
