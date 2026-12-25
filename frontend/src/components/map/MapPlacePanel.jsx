@@ -66,9 +66,9 @@ export default function MapPlacePanel(props) {
     viewTakenRef: props.viewTakenRef,
   });
   const {
-    host, chromeRoot, scrollRef, backRef,
+    host, chromeRoot, scrollRef, backRef, panelRef,
   } = usePlacePanelHost({
-    map, stackNode, locKey,
+    map, stackNode, locKey, closeRef,
   });
   const isDay = isDayCard(event, dayMode, isHide);
   if (!hasPlaceCard(location, event, isDay) || !chromeRoot) return null;
@@ -98,6 +98,7 @@ export default function MapPlacePanel(props) {
         // The keydown is on a labelled group, not an interactive control: it only hears Escape from inside.
         // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
         <div
+          ref={panelRef}
           className="wf-place-panel"
           role="group"
           aria-label={`${location.name}, selected`}

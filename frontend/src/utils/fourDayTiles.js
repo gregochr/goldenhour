@@ -168,6 +168,40 @@ function jumpFor(type, date, entries, rendered) {
 }
 
 /**
+ * The records that speak for a type's chip on a date.
+ *
+ * <p>Lane identity: only the records whose topic really covers this date speak for the chip, so a NIGHT topic's
+ * spill onto the next morning never lends its glance or routes to another night's topic merged beside it. An
+ * event that BEGAN before this date (a night topic read on its next morning) has no covering record: it is
+ * built from the records whose topic covers the PREVIOUS date, so the strip can still show it
+ * ({@code buildGlanceLanes}).
+ */
+function recordsFor(date, allRecords) {
+  const covering = allRecords.filter(({ topic }) => laneCoveredDates(topic).includes(date));
+  if (covering.length > 0) return { records: covering, coversDay: true };
+  const began = allRecords.filter(({ topic }) => laneCoveredDates(topic).includes(shiftDateStr(date, -1)));
+  return { records: began.length > 0 ? began : allRecords, coversDay: false };
+}
+
+/** The first window key on these records that Plan renders, or null. */
+function targetOf(records, openable) {
+  for (const { item } of records) {
+    if (item.key && openable.has(item.key)) return item.key;
+  }
+  return null;
+}
+
+/** The Map door of a weather chip, or null without a Map or a forecast for the date. */
+function mapDoorOf(date, records, glanceRecord, ctx) {
+  if (!ctx.hasMapDoor || !(ctx.forecastDates == null || ctx.forecastDates.includes(date))) return null;
+  // The window of the topic that SUPPLIED the glance (its text names that light), else the first
+  // record's, else the default for an unanchored topic.
+  const eventType = glanceRecord?.item.window ?? records[0].item.window
+    ?? (records[0].topic.eventType === NIGHT ? SUNSET : SUNRISE);
+  return { date, eventType };
+}
+
+/**
  * Builds the chip for one type on one date.
  *
  * @param {string} type the topic type
@@ -176,14 +210,7 @@ function jumpFor(type, date, entries, rendered) {
  *        each with the lane item (date, window, key) that put it there, in served order
  */
 function buildChip(type, date, allRecords, ctx) {
-  // Lane identity: only the records whose topic really covers this date speak for the chip, so a NIGHT topic's
-  // spill onto the next morning never lends its glance or routes to another night's topic merged beside it.
-  const covering = allRecords.filter(({ topic }) => laneCoveredDates(topic).includes(date));
-  const coversDay = covering.length > 0;
-  // An event that BEGAN before this date (a night topic read on its next morning) has no covering record: it is
-  // built from the records whose topic covers the PREVIOUS date, so the strip can still show it (`buildGlanceLanes`).
-  const began = coversDay ? [] : allRecords.filter(({ topic }) => laneCoveredDates(topic).includes(shiftDateStr(date, -1)));
-  const records = coversDay ? covering : (began.length > 0 ? began : allRecords);
+  const { records, coversDay } = recordsFor(date, allRecords);
   const first = records[0].topic;
   const style = topicStyle(type, first.label, ctx.palette);
   const glanceRecord = records.find((r) => r.topic?.glance) ?? null;
@@ -192,21 +219,6 @@ function buildChip(type, date, allRecords, ctx) {
 
   const windows = new Set(records.map((r) => r.item.window).filter(Boolean));
   const events = [SUNRISE, SUNSET].filter((w) => windows.has(w));
-
-  let target = null;
-  for (const { item } of records) {
-    if (item.key && ctx.openable.has(item.key)) { target = item.key; break; }
-  }
-
-  let mapDoor = null;
-  if (ctx.hasMapDoor && weather
-      && (ctx.forecastDates == null || ctx.forecastDates.includes(date))) {
-    // The window of the topic that SUPPLIED the glance (its text names that light), else the first
-    // record's, else the default for an unanchored topic.
-    const eventType = glanceRecord?.item.window ?? records[0].item.window
-      ?? (first.eventType === NIGHT ? SUNSET : SUNRISE);
-    mapDoor = { date, eventType };
-  }
 
   return {
     key: `${date}:${type}`,
@@ -222,9 +234,30 @@ function buildChip(type, date, allRecords, ctx) {
     coversDay,
     events,
     jump: jumpFor(type, date, ctx.entries, ctx.rendered),
-    mapDoor,
-    target,
+    mapDoor: weather ? mapDoorOf(date, records, glanceRecord, ctx) : null,
+    target: targetOf(records, ctx.openable),
   };
+}
+
+/** The set itself, or a set of the list (empty when there is none). */
+function asSet(value) {
+  return value instanceof Set ? value : new Set(value ?? []);
+}
+
+/** date → type → [{topic, item}] over the Plan days, both levels in first-seen (served) order. */
+function bucketByDate(hotTopics, dayDates, todayStr) {
+  const lastPlan = lastPlanDateStr(todayStr);
+  const byDate = new Map(dayDates.map((date) => [date, new Map()]));
+  for (const topic of hotTopics) {
+    if (!topic?.type || !topic.date) continue;
+    for (const item of laneDates(topic)) {
+      if (item.date < todayStr || item.date > lastPlan) continue;
+      const types = byDate.get(item.date);
+      if (!types.has(topic.type)) types.set(topic.type, []);
+      types.get(topic.type).push({ topic, item });
+    }
+  }
+  return byDate;
 }
 
 /**
@@ -252,14 +285,13 @@ export function buildFourDayTiles({
   if (!todayStr) return { days: [], topicCount: null };
 
   const dayDates = Array.from({ length: PLAN_OWNED_DAYS }, (_, i) => shiftDateStr(todayStr, i));
-  const lastPlan = lastPlanDateStr(todayStr);
   const ctx = {
     palette,
     entries,
     hasMapDoor,
     forecastDates: Array.isArray(forecastDates) ? forecastDates : null,
-    openable: openableKeys instanceof Set ? openableKeys : new Set(openableKeys ?? []),
-    rendered: renderedEntryIds instanceof Set ? renderedEntryIds : new Set(renderedEntryIds ?? []),
+    openable: asSet(openableKeys),
+    rendered: asSet(renderedEntryIds),
   };
 
   const days = dayDates.map((date, i) => ({
@@ -273,17 +305,7 @@ export function buildFourDayTiles({
   }));
   if (!Array.isArray(hotTopics)) return { days, topicCount: null };
 
-  // date → type → [{topic, item}], both levels in first-seen (served) order.
-  const byDate = new Map(dayDates.map((date) => [date, new Map()]));
-  for (const topic of hotTopics) {
-    if (!topic?.type || !topic.date) continue;
-    for (const item of laneDates(topic)) {
-      if (item.date < todayStr || item.date > lastPlan) continue;
-      const types = byDate.get(item.date);
-      if (!types.has(topic.type)) types.set(topic.type, []);
-      types.get(topic.type).push({ topic, item });
-    }
-  }
+  const byDate = bucketByDate(hotTopics, dayDates, todayStr);
 
   const seenTypes = new Set();
   for (const day of days) {
@@ -294,6 +316,26 @@ export function buildFourDayTiles({
   }
 
   return { days, topicCount: seenTypes.size };
+}
+
+/**
+ * First-fit rows, the longest spans taking the top rows: sets each lane's {@code row} and sorts the list into DOM
+ * order, both in place.
+ */
+function assignRows(lanes) {
+  const rows = [];
+  const byPriority = [...lanes].sort((a, b) => (b.endCol - b.startCol) - (a.endCol - a.startCol)
+    || a.startCol - b.startCol || a.order - b.order);
+  for (const lane of byPriority) {
+    let row = rows.findIndex((taken) => {
+      for (let c = lane.startCol; c <= lane.endCol; c += 1) if (taken.has(c)) return false;
+      return true;
+    });
+    if (row < 0) { rows.push(new Set()); row = rows.length - 1; }
+    for (let c = lane.startCol; c <= lane.endCol; c += 1) rows[row].add(c);
+    lane.row = row + 1;
+  }
+  return lanes.sort((a, b) => a.row - b.row || a.startCol - b.startCol);
 }
 
 /**
@@ -399,19 +441,5 @@ export function buildGlanceLanes(days, columns, hotTopics) {
     };
   });
 
-  // First-fit rows: the longest spans take the top rows.
-  const rows = [];
-  const byPriority = [...lanes].sort((a, b) => (b.endCol - b.startCol) - (a.endCol - a.startCol)
-    || a.startCol - b.startCol || a.order - b.order);
-  for (const lane of byPriority) {
-    let row = rows.findIndex((taken) => {
-      for (let c = lane.startCol; c <= lane.endCol; c += 1) if (taken.has(c)) return false;
-      return true;
-    });
-    if (row < 0) { rows.push(new Set()); row = rows.length - 1; }
-    for (let c = lane.startCol; c <= lane.endCol; c += 1) rows[row].add(c);
-    lane.row = row + 1;
-  }
-  return lanes.sort((a, b) => a.row - b.row || a.startCol - b.startCol);
+  return assignRows(lanes);
 }
-
