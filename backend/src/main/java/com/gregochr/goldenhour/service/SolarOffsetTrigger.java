@@ -214,6 +214,11 @@ public class SolarOffsetTrigger implements Trigger {
             return unusable(day, eventInstant, "the event does not occur on this date "
                     + "(the calculator returned its midnight sentinel)");
         }
+        return fireAt(day, eventInstant);
+    }
+
+    /** The day's fire for a real event instant: offset (rule 1), clamp (rule 2) and sanity bounds (rule 5). */
+    private Fire fireAt(LocalDate day, Instant eventInstant) {
         Instant fire = eventInstant.minus(Duration.ofMinutes(offsetMinutes));
         Instant earliest = day.atTime(EARLIEST_LOCAL).atZone(LONDON).toInstant();
         boolean clamped = fire.isBefore(earliest);
