@@ -47,8 +47,8 @@ export function useMapWindowState({ locations, date }) {
   /**
    * ⚠️ Invalidates a kept-local night the moment `date` moves for any reason OTHER than this
    * component's own forwarding (adversarial review finding, BLOCKING). `localNightDate` is
-   * otherwise touched in exactly one place — `selectEvRow` — but `eventType`/`date` change through
-   * other paths that never cleared it: the aurora auto-jump latch (calls `onSelectDate`
+   * written by the row writers and cleared by the resets below, but `eventType`/`date` also change through
+   * other paths that never clear it: the aurora auto-jump latch (calls `onSelectDate`
    * directly), `autoEventType`, and any external `onSelectDate` the reader
    * triggers from outside this component entirely (a Coming-up card, a Best Bet, another tab).
    * Left alone, `localNightDate ?? date` always prefers the stale override over a genuinely new
@@ -288,8 +288,8 @@ export function useMapRowWriters({
    * row, by the night test for a night row. `App`'s `effectiveDate` guard rejects anything else, so
    * forwarding it would silently do nothing there while this component moved on regardless — the two
    * would then show different nights with nothing telling either of them so. A row that fails the
-   * test keeps `localNightDate` instead, which every reader above that needs "the current night"
-   * (the astro/aurora fetch effects, the aurora viewline gate, `getContentProps`) already consults
+   * test keeps `localNightDate` instead, which every reader in `MapView` that needs "the current night"
+   * (the astro/aurora fetch effects, the aurora viewline gate, `getContentProps`) consults
    * through {@code nightDate} rather than the raw prop.
    *
    * <p>Filters reset only when the KIND actually changes — the same condition

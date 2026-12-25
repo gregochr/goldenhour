@@ -1645,7 +1645,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const findNoteShown = findNote != null && selectedLocationName === findNote.name ? findNote : null;
   const findAreaShown = findAreaLens != null && focusLensNames === findAreaLens.names ? findAreaLens : null;
 
-
   /**
    * Whether the EV list holds the night row a door named - by (date, kind), the `askRowFound` rule.
    * A plain value read at render so the night-follow effect below can WAIT for the row and run the
@@ -2422,7 +2421,6 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     setPanelRegion(null);
     setOpenMapMenu(null);
   }
-
 
   /**
    * A chip click (map-tab-v2-plan.md §3 P8) — wired to the EXACT SAME path a marker click already
