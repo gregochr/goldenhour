@@ -1,0 +1,13 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Runs: the address and the view > fetches only the view on screen, with that view's own range 1`] = `
+[
+  {
+    "days": 60,
+    "measure": "cycle",
+    "type": "BRIEFING",
+  },
+]
+`;
+
+exports[`Runs: the address and the view > fetches only the view on screen, with that view's own range 2`] = `"#manage/runs?view=timing&range=60&type=BRIEFING&measure=ready"`;
