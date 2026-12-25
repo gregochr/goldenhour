@@ -37,6 +37,7 @@ import { ratedCountByWindow } from '../utils/outcomeRatingJoin.js';
 import { emptyOlderDay, olderDayState } from '../utils/mapOlderDay.js';
 import { isShaped } from '../utils/pickScope.js';
 import { regionPickSummaries } from '../utils/pickGeography.js';
+import { compareText } from '../utils/compareText.js';
 
 /**
  * The framing pad, in degrees of latitude — the bundle's own figure (`map-tab.js`), and the same
@@ -576,7 +577,7 @@ export default function WindowFirstMapPane({
   const { role } = useAuth();
   const rewound = useRewind() != null;
   const ratingsFrom = useMemo(() => {
-    const past = (Array.isArray(dates) ? dates : []).filter((d) => d && d < todayStr).sort();
+    const past = (Array.isArray(dates) ? dates : []).filter((d) => d && d < todayStr).sort(compareText);
     return past[0] ?? todayStr ?? null;
   }, [dates, todayStr]);
   const outcomeRatings = useOutcomeRatings({

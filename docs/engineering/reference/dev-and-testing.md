@@ -298,7 +298,7 @@ tests are `scripts/test/ci-chromium-deps.test.sh`.
 ```bash
 cd backend && ./mvnw -Plocal-dev -Dmaven.test.skip=true package     # the jar, with H2 and src/local/java
 cd frontend && npm run build
-cd frontend && npx playwright install chromium                       # once
+cd frontend && ./node_modules/.bin/playwright install chromium       # once, after npm ci
 cd frontend && npm run test:e2e:smoke
 ```
 

@@ -193,7 +193,7 @@ export default function AskConversation({
           ask={ask}
           onRetry={() => {
             keepFocus();
-            ask.retry();
+            void ask.retry();
           }}
         />
       )}
