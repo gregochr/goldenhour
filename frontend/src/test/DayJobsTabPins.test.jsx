@@ -86,17 +86,23 @@ describe('DayJobsTab: focus when the panel closes', () => {
   };
 
   it('captures the opener before telling the view', async () => {
-    const onSelect = vi.fn(() => { document.querySelector('[data-testid="scheduler-look-open-0"]').remove(); });
-    const view = render(tab({ onSelect }));
-    await open(view, { onSelect });
+    const onSelect = vi.fn(() => { screen.getByTestId(`scheduler-row-${NIGHTLY}`).remove(); });
+    const view = render(<>
+      <h2 tabIndex={-1} data-testid="scheduler-heading">Scheduler</h2>
+      {tab({ onSelect })}
+    </>);
+    await loaded();
+    fireEvent.click(screen.getByTestId(`scheduler-fire-${NIGHTLY}-0`));
+    const frame = (selectedKey) => (
+      <>
+        <h2 tabIndex={-1} data-testid="scheduler-heading">Scheduler</h2>
+        {tab({ onSelect, selectedKey })}
+      </>
+    );
+    view.rerender(frame(NIGHTLY));
+    view.rerender(frame(null));
     expect(onSelect).toHaveBeenCalledWith(NIGHTLY);
-    const heading = document.createElement('h2');
-    heading.tabIndex = -1;
-    heading.dataset.testid = 'scheduler-heading';
-    document.body.append(heading);
-    view.rerender(tab({ onSelect }));
-    expect(heading).toHaveFocus();
-    heading.remove();
+    expect(screen.getByTestId('scheduler-heading')).toHaveFocus();
   });
 
   it('returns to the row label for a mark, which gives no control', async () => {

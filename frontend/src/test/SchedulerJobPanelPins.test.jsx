@@ -52,4 +52,9 @@ describe('SchedulerJobPanel', () => {
     expect(screen.queryByTestId('scheduler-panel-status')).not.toBeInTheDocument();
     expect(screen.queryByTestId('scheduler-panel-paused-note')).not.toBeInTheDocument();
   });
+
+  it('says nothing about status under the rule of an active job', () => {
+    render(panel(job({ catalogue: catalogue() })));
+    expect(screen.queryByTestId('scheduler-panel-status')).not.toBeInTheDocument();
+  });
 });
