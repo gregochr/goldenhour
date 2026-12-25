@@ -218,7 +218,8 @@ function rowTopics(row, topicIndex, hotTopics) {
 /** The Big seas chip, first on the row. */
 function bigSeasChip(bigSeasDay, locationsById, palette) {
   const places = bigSeasPlaces(bigSeasDay, locationsById);
-  const where = places.length > 0 ? `${places.length} ${places.length === 1 ? 'structure' : 'structures'}` : null;
+  const word = places.length === 1 ? 'structure' : 'structures';
+  const where = places.length > 0 ? `${places.length} ${word}` : null;
   // On a daylight High-water day the chip carries the time ("Big seas · HW 12:40", plan §1.14).
   const hwTime = bigSeasDay.daylightHighWater === true ? formatEventTimeUk(bigSeasDay.hwTime) : null;
   const seasStyle = bigSeasStyle(palette);
