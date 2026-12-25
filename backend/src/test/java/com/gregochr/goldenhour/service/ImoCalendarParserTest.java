@@ -252,4 +252,33 @@ class ImoCalendarParserTest {
         assertThat(ImoCalendarParser.parse(row.replace("November 17,", "November 99999999999,") + "10h UT\n", 2026)
                 .get("LEO").maxUtc()).isNull();
     }
+
+    @Test
+    @DisplayName("an unreadable time is stepped over: the next good one in the same window is taken")
+    void laterGoodTimeFollowsAnUnreadableOne() {
+        String head = """
+                Leonids (013 LEO) Nov 06–Nov 30 Nov 17 235 ◦. 27 152◦ +22◦ 71 2.5 15
+                Leonids (013 LEO)
+                Maximum: November 17, """;
+        String next = " Maximum: November 17, 11h UT\n";
+
+        for (String bad : List.of("25h UT", "10h 75m UT", "10h to 24h UT")) {
+            assertThat(ImoCalendarParser.parse(head + " " + bad + next, 2026).get("LEO").maxUtc())
+                    .as(bad).isEqualTo(Instant.parse("2026-11-17T11:00:00Z"));
+        }
+    }
+
+    @Test
+    @DisplayName("23h 59m is a real time, and a range starting on a minute takes the midpoint from that minute")
+    void boundaryClockTimes() {
+        String head = """
+                Leonids (013 LEO) Nov 06–Nov 30 Nov 17 235 ◦. 27 152◦ +22◦ 71 2.5 15
+                Leonids (013 LEO)
+                Maximum: November 17, """;
+
+        assertThat(ImoCalendarParser.parse(head + " 23h 59m UT\n", 2026).get("LEO").maxUtc())
+                .isEqualTo(Instant.parse("2026-11-17T23:59:00Z"));
+        assertThat(ImoCalendarParser.parse(head + " 10h 30m to 23h UT\n", 2026).get("LEO").maxUtc())
+                .isEqualTo(Instant.parse("2026-11-17T16:45:00Z"));
+    }
 }

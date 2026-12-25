@@ -8,6 +8,7 @@ import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -71,5 +72,38 @@ class SolarOffsetTriggerEdgeTest {
         // the last-resort handler needs the same date, so the failure reaches the caller.
         assertThatThrownBy(() -> trigger.nextExecution(context(NOW, Instant.MAX)))
                 .isInstanceOf(DateTimeException.class);
+    }
+
+    @Test
+    @DisplayName("each unusable day says why, and keeps the event instant when one was read")
+    void unusableDays_carryTheirReasonAndEventInstant() {
+        LocalDate day = LocalDate.of(2026, 1, 15);
+        SolarOffsetTrigger.Fire threw = trigger(SolarEvent.SUNRISE, 0, (event, date) -> {
+            throw new IllegalStateException("boom");
+        }).fireFor(day);
+        SolarOffsetTrigger.Fire none = trigger(SolarEvent.SUNRISE, 0, (event, date) -> null).fireFor(day);
+        SolarOffsetTrigger.Fire sentinel = trigger(SolarEvent.SUNRISE, 0,
+                (event, date) -> date.atStartOfDay()).fireFor(day);
+        SolarOffsetTrigger.Fire late = trigger(SolarEvent.SUNRISE, 0,
+                (event, date) -> date.atTime(9, 45)).fireFor(day);
+        SolarOffsetTrigger.Fire clampedSunset = trigger(SolarEvent.SUNSET, 0,
+                (event, date) -> date.atTime(0, 1)).fireFor(day);
+
+        assertThat(threw).isEqualTo(new SolarOffsetTrigger.Fire(day, null, null, false,
+                "the solar calculation threw IllegalStateException"));
+        assertThat(none).isEqualTo(new SolarOffsetTrigger.Fire(day, null, null, false,
+                "the solar calculation returned no time"));
+        assertThat(sentinel).isEqualTo(new SolarOffsetTrigger.Fire(day, Instant.parse("2026-01-15T00:00:00Z"),
+                null, false, "the event does not occur on this date (the calculator returned its midnight "
+                        + "sentinel)"));
+        assertThat(late).isEqualTo(new SolarOffsetTrigger.Fire(day, Instant.parse("2026-01-15T09:45:00Z"),
+                null, false, "the fire time 09:45 UK is outside the sane range 00:05-06:00 for a sunrise"));
+        assertThat(clampedSunset).isEqualTo(new SolarOffsetTrigger.Fire(day,
+                Instant.parse("2026-01-15T00:01:00Z"), null, false,
+                "the fire time 00:05 UK is outside the sane range 10:00-20:00 for a sunset"));
+    }
+
+    private static SolarOffsetTrigger trigger(SolarEvent event, int offset, SolarOffsetTrigger.EventSource source) {
+        return new SolarOffsetTrigger("job", event, offset, "0 0 1 * * *", source);
     }
 }
