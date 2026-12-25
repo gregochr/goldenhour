@@ -414,7 +414,7 @@ ones inside stand out (the warning lens). The level colour stays on the text chi
 |---|---|
 | `utils/warningLens.js` | Pure helpers: `lensCoverage` (served `locationIds` joined to the roster by id and name, narrowed to a served region by its name), `lensRegion`, `entryWindow` (keep the window the warning applies to, else step to the first one it applies to, else `none`), `warningOverlapsHorizon` / `warningDoorWindow` (today to T+3, UK dates), `hiddenByFilters` and `lensStripModel` (the strip's words and the announcement). |
 | `components/map/MapWarningLens.jsx` | The strip: one `--h-row` (36 px) row after `MapWarningChips` in `.wf-map-chrome-tl`: `[chip] 23 places inside · ✕`. |
-| `MapView` `warnFilter` | The lens's own state `{warningId, regionId, pending, targetId?, doorNonce?}`; the chips' `data-warn` and the pane's `data-warn-lens` come from it. |
+| `hooks/useWarningLens.js` `warnFilter` (held by `MapView`) | The lens's own state `{warningId, regionId, pending, targetId?, doorNonce?}`; the chips' `data-warn` and the pane's `data-warn-lens` come from it. |
 | `index.css` "The warning lens" | The fade, beside the topic dim and the Ask fade. |
 
 **Doors.** On the Map's own warning row, the Where section's region rows become quiet buttons with **no mark** (they act in place) and a quiet
@@ -481,11 +481,11 @@ has a dark 1 px edge, and no fade (warning lens, topic dim, Ask) targets a regio
 
 **WG2, the Where row.** Under each warning's disclosure button in the Map's warning box sits a **sibling** row (`map-warning-where`): the
 first two region names plus "+N" (`regionsSummary`, wrapping, never truncated), the count "23 places" (`locationIds.length`; with the reader's
-filters hiding some, "23 places · 5 hidden", the `hiddenByFilters` number, per warning, from `MapView`'s `warnHiddenById`), and a
+filters hiding some, "23 places · 5 hidden", the `hiddenByFilters` number, per warning, from `useWarningLensFacts`' `warnHiddenById`), and a
 **`Show on map`** chip with `aria-pressed` (pressed = the lens is on for that warning, pending or region-narrowed included). The row carries the spoken
 sentence, "Yellow warning of rain covers 9 of its 31 places in The Lake District", one per covered region (sr-only; the labels stay silent). One press turns the WW3 lens on for the whole
 warning, the same press, the strip's ✕ or Back clears it (the lens is still not a Back layer), and a press on another warning's toggle replaces it. The toggle path
-(`MapView.toggleWarnLens`) neither collapses the open row nor moves focus; the older "Pick out these N places" door still does both. The row tints
+(`useWarningLens`'s `toggleWarnLens`) neither collapses the open row nor moves focus; the older "Pick out these N places" door still does both. The row tints
 neutrally when on (no level colour). It replaced WW2's collapsed meta line, so the disclosure button's name no longer carries ", covers …".
 
 **On a phone (PT1, 2026-12-01, `useIsMobile`)** the box collapses to the rows and the footer: each warning is one disclosure row of at least 44px with the short chip (`Yellow rain`, `cardMarker`'s words via `WarningChip compact`; the button's spoken name still carries "Yellow warning of rain"), the Updated tag, the compact validity and the chevron, two rows before "+N more warning(s)" (three elsewhere). The Where row is not drawn collapsed: it is the first content inside the opened `map-warning-region` (names, then `N places · M hidden` under them, **Show on map** on the right as a 34px secondary `rounded-ctl` button, still `aria-pressed`, same testids), then the full validity, the detail and the two Met Office links. The attribution footer stays under the rows, open or closed. A laptop or tablet draws the WG2 row under the disclosure button exactly as above.
