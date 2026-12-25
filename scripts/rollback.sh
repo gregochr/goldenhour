@@ -180,12 +180,22 @@ if [[ "$MODE" = undo ]]; then
     RERUN="bash $(printf %q "$UNDO")"
     # An undo is only good while its rollback is what production is running: after a newer release it would take
     # the database back past that release.
-    if [[ "$(head -n 1 "$OVERRIDE_FILE" 2>/dev/null || true)" != "$PIN_HEAD" ]] && ! marker_current "$MARKER"; then
+    # While a run is unfinished its record decides: it must be of the state this undo restores. Otherwise the pin does.
+    unfinished=""
+    if marker_current "$MARKER"; then unfinished="$(sed -n 2p "$MARKER")"; fi
+    if { [[ -n "$unfinished" ]] && [[ "$unfinished" != "$DUMP_FILE" ]]; } \
+        || { [[ -z "$unfinished" ]] && [[ "$(head -n 1 "$OVERRIDE_FILE" 2>/dev/null || true)" != "$PIN_HEAD" ]]; }; then
         echo "ERROR: UNDO REFUSED: production is no longer as the rollback of ${VERSION} left it, so this undo could" >&2
         echo "throw away newer data." >&2
-        [[ ! -f "$MARKER" ]] || echo "A run did not finish, but the application has been started or replaced since." >&2
+        if [[ -n "$unfinished" ]]; then
+            echo "A later run of the rollback did not finish. The state it saved is in ${unfinished}" >&2
+        elif [[ -f "$MARKER" ]]; then
+            echo "A run did not finish, but the application has been started or replaced since." >&2
+        fi
         echo "Nothing was stopped or changed. Nothing is deleted: the state it would have restored is in ${DUMP_FILE}" >&2
         echo "To go back to the older release: bash $(printf %q "$SELF") ${VERSION}" >&2
+        [[ -n "$unfinished" ]] \
+            || echo "If the site is down: cd $(printf %q "$COMPOSE_DIR") && docker compose up -d --no-deps goldenhour-backend goldenhour-frontend" >&2
         exit 1
     fi
     [[ -f "$DUMP_FILE" ]] || { echo "ERROR: the saved dump is missing: ${DUMP_FILE}. Nothing was stopped or changed." >&2; exit 1; }
@@ -307,7 +317,6 @@ ORIGINAL=""
 ORIGINAL_PIN="-"
 EARLIER=""
 REPLACED=""
-FURTHER=""
 UP_BEFORE=()
 UNDO_WRITTEN=false
 MARKER_WRITTEN=false
@@ -317,7 +326,12 @@ START="cd ${QDIR} && docker compose start goldenhour-backend goldenhour-frontend
 UP="cd ${QDIR} && docker compose up -d --no-deps goldenhour-backend goldenhour-frontend"
 NOT_START="  Do not start the application containers by hand: an earlier run may have restored the database."
 stage() { STAGE="$1"; note "${WHAT}: still running, stage: $1"; }
-earlier() { EARLIER+="  An earlier run's saved state: $1"$'\n'; }
+# An older dump that exists and is not the one in use: named, for information.
+earlier() {
+    if [[ -f "$1" ]] && [[ "$1" != "$ORIGINAL" ]] && [[ "$EARLIER" != *"$1"$'\n'* ]]; then
+        EARLIER+="  An older dump also exists: $1"$'\n'
+    fi
+}
 wait_healthy() {
     local _
     for _ in $(seq 1 30); do
@@ -343,15 +357,11 @@ saved_lines() {
     fi
     echo "  This run's safety dump: ${SAFETY}"
     printf '%s' "$EARLIER"
-    [[ "$UNDO_WRITTEN" = true ]] || return 0
-    echo "  To undo: bash $(printf %q "$UNDO")"
-    echo "      (back to the database saved in ${ORIGINAL})"
-    if [[ -n "$FURTHER" ]]; then
-        local pin="${FURTHER%.sql.gz}.override.yml"
-        [[ -f "$pin" ]] || pin="-"
-        echo "  Further back: bash $(printf %q "$COPY") --undo ${VERSION} $(printf %q "$FURTHER") $(printf %q "$pin")"
-    else
-        echo "  Further back: nothing saved by an earlier rollback of ${VERSION}."
+    if [[ "$UNDO_WRITTEN" = true ]]; then
+        echo "  To undo: bash $(printf %q "$UNDO")"
+        echo "      (back to the database saved in ${ORIGINAL})"
+    elif [[ "$ORIGINAL" != "$SAFETY" ]]; then
+        echo "  The state before the first of these runs is saved in ${ORIGINAL}"
     fi
 }
 restore_marker() {
@@ -378,7 +388,8 @@ put_back() {
         # A stop cut off half way may still be finishing: wait for it, or it lands after the start.
         [[ "$STAGE" != stopping ]] || docker compose stop goldenhour-backend goldenhour-frontend >>"$LOG" 2>&1
         if ! docker compose start "${UP_BEFORE[@]}" >>"$LOG" 2>&1; then
-            lines+=("  Site:     DOWN: the containers that were running could NOT be started again." "  Start:    ${START}")
+            lines+=("  Site:     DOWN: the containers that were running could NOT be started again."
+                "  Start:    cd ${QDIR} && docker compose start ${UP_BEFORE[*]}")
         elif [[ "${UP_BEFORE[0]}" != goldenhour-backend ]]; then
             lines+=("  Site:     ${UP_BEFORE[*]} started again; the backend was not running before this run.")
         elif wait_healthy; then
@@ -395,7 +406,7 @@ put_back() {
 report_unfinished() {
     [[ -n "$STAGE" ]] || return 0
     set +e
-    local lines=("" "${WHAT} DID NOT FINISH.")
+    local lines=("" "${WHAT} DID NOT FINISH.") now
     # The signal can arrive between writing (or removing) the pin and noting the stage: go by the file.
     if [[ "$STAGE" = restored ]]; then
         if [[ "$MODE" = rollback ]]; then
@@ -430,6 +441,12 @@ report_unfinished() {
                 "  Site:     started; its health was NOT confirmed."
                 "  Check:    cd ${QDIR} && docker compose ps") ;;
         pinned)
+            # A failed 'up' may have made a new container and never started it: nothing has run, so the record
+            # of this run still holds.
+            if [[ -f "$MARKER" ]]; then
+                now="$(container_stamp)"
+                [[ "$now" != *" 0001-01-01T00:00:00Z" ]] || printf '%s\n' "$(sed "4s/.*/$now/" "$MARKER")" > "$MARKER"
+            fi
             lines+=("  Database: RESTORED to $(restored_text)."
                 "  Site:     DOWN or partly started.")
             if [[ -f "$OVERRIDE_FILE" ]]; then
@@ -496,10 +513,6 @@ say "    ok ($(du -h "$SAFETY" | cut -f1))"
 # The dump and the pin as they were, kept as a pair. While an unfinished run of this version still counts, the
 # pair is that run's (this run's dump may be of a half-done state); otherwise it is this run's.
 if [[ "$MODE" = rollback ]]; then
-    for other in "${RELEASE_DIR}"/.rollback-in-progress-*; do
-        [[ ! -f "$other" ]] || [[ "$other" = "$MARKER" ]] || earlier "$(sed -n 2p "$other")"
-    done
-    [[ -z "$STALE" ]] || earlier "$STALE"
     if [[ "$MARKER_WAS_CURRENT" = true ]] && [[ -f "$(sed -n 2p "$MARKER")" ]]; then
         ORIGINAL="$(sed -n 2p "$MARKER")"
         ORIGINAL_PIN="$(sed -n 3p "$MARKER")"
@@ -510,9 +523,14 @@ if [[ "$MODE" = rollback ]]; then
             cp "$OVERRIDE_FILE" "$ORIGINAL_PIN"
         fi
     fi
-    # The pin that was there before ORIGINAL names the state an earlier rollback replaced.
-    FURTHER="$(sed -n "s|^# State before the rollback of ${VERSION}: ||p" "$ORIGINAL_PIN" 2>/dev/null || true)"
-    [[ -f "$FURTHER" ]] || FURTHER=""
+    for other in "${RELEASE_DIR}"/.rollback-in-progress-*; do
+        [[ ! -f "$other" ]] || [[ "$other" = "$MARKER" ]] || earlier "$(sed -n 2p "$other")"
+    done
+    earlier "$STALE"
+    # The pin that was there before ORIGINAL names the state an earlier rollback replaced. Only ever read a file:
+    # the pin may be "-", which sed would take to mean the terminal.
+    [[ ! -f "$ORIGINAL_PIN" ]] \
+        || earlier "$(sed -n "s|^# State before the rollback of ${VERSION}: ||p" "$ORIGINAL_PIN")"
     # The undo runs a copy of this script, so it has the same checks and cannot drift from it.
     [[ "$SELF" -ef "$COPY" ]] || cp "$SELF" "$COPY"
 else

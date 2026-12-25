@@ -74,6 +74,8 @@ case "$*" in
         [[ "${STOP_RC:-0}" = 0 ]] || exit "$STOP_RC"
         echo stopped > "$APP_FILE" ;;
     *" up -d "*)
+        [[ -z "${UP_RECREATES:-}" ]] || echo "id-new-$RANDOM$RANDOM 0001-01-01T00:00:00Z" > "$STAMP_FILE"
+        [[ -z "${UP_STARTS:-}" ]] || echo "id-new-$RANDOM$RANDOM 2026-05-05T05:05:05Z" > "$STAMP_FILE"
         [[ "${UP_RC:-0}" = 0 ]] || exit "$UP_RC"
         echo "id-$RANDOM$RANDOM started-$RANDOM$RANDOM" > "$STAMP_FILE"
         echo running > "$APP_FILE" ;;
@@ -94,7 +96,7 @@ EOT
     export BACKUP_DIR="$CASE/backups" COMPOSE_DIR="$CASE/compose"
     unset DUMP_END
     export PG_DUMP_RC=0 RESTORE_RC=0 HEALTH_RC=0 SCHEMA_RC=0 STOP_RC=0 UP_RC=0 KILL_DURING_RESTORE="" LOSE_MARK="" ACCEPT_SCHEMA="" SCHEMA_ONCE=""
-    unset SCHEMA_AFTER RUNNING FRONTEND_RUNNING START_RC KILL_IN_DUMP DUMP_ERR INT_IN_DUMP INT_IN_HEALTH STOP_LATE
+    unset SCHEMA_AFTER RUNNING FRONTEND_RUNNING START_RC KILL_IN_DUMP DUMP_ERR INT_IN_DUMP INT_IN_HEALTH STOP_LATE UP_RECREATES UP_STARTS
     R="$BACKUP_DIR/pre-release"
     PIN="$COMPOSE_DIR/docker-compose.override.yml"
 }
@@ -439,7 +441,7 @@ assert_eq "exit 0" 0 "$RC"
 third="$(sed -n "s|^# State before the rollback of v9: ||p" "$PIN")"
 assert_eq "the undo now belongs to the newest safety dump" 1 "$([[ "$third" != "$first" ]] && echo 1 || echo 0)"
 assert_contains "banner names it" "$OUT" "back to the database saved in $third"
-assert_contains "and names the earlier one" "$OUT" "Further back: bash $R/rollback-v9.sh --undo v9 $first -"
+assert_contains "and names the earlier one" "$OUT" "An older dump also exists: $first"
 assert_file_has "undo file" "$R/undo-rollback-v9.sh" "$third"
 
 # undo ANSWER: run the undo file, typing ANSWER.
@@ -1029,7 +1031,7 @@ run_rollback v9 v9
 assert_eq "exit 0" 0 "$RC"
 assert_contains "says the record is ignored" "$OUT" "its record is ignored"
 assert_file_lacks "undo does not restore the old dump" "$R/undo-rollback-v9.sh" "$first"
-assert_contains "the old one is still named" "$OUT" "$first"
+assert_contains "the old one is still named at the end" "$OUT" "An older dump also exists: $first"
 
 echo "-- 1: a stale marker with this rollback's pin: the undo runs, and names THIS run's dump as replaced"
 new_case
@@ -1094,21 +1096,19 @@ run_rollback v9 v9
 assert_file_missing "no undo file while the restore is unconfirmed" "$R/undo-rollback-v9.sh"
 assert_not_contains "and none offered" "$OUT" "To undo"
 
-echo "-- 4: a second rollback says where its undo goes, and how to go further back"
+echo "-- 4: a second rollback says where its undo goes, and only names an older dump"
 new_case
 seed_manifest
 run_rollback v9 v9
-assert_contains "first run: nothing further back" "$OUT" "Further back: nothing saved by an earlier rollback of v9."
+assert_not_contains "first run: says nothing of older dumps" "$OUT" "older dump"
+assert_not_contains "nor that there is none" "$OUT" "nothing saved"
 first="$(sed -n "s|^# State before the rollback of v9: ||p" "$PIN")"
 rm -f "$RESTORED_SQL"
 run_rollback v9 v9
 second="$(sed -n "s|^# State before the rollback of v9: ||p" "$PIN")"
 assert_contains "undo goes to the second" "$OUT" "back to the database saved in $second"
-further="bash $R/rollback-v9.sh --undo v9 $first -"
-assert_contains "the exact command" "$OUT" "Further back: $further"
-rm -f "$RESTORED_SQL"
-OUT="$(printf 'v9\n' | bash -c "$further" 2>&1)"
-assert_eq "it works as printed" 0 "$?"
+assert_contains "the older one, as information" "$OUT" "An older dump also exists: $first"
+assert_not_contains "no command for it" "$OUT" "--undo"
 
 echo "-- 5a: only the frontend was up: it is put back, the backend is left"
 new_case
@@ -1159,5 +1159,116 @@ chmod +x "$CASE/bin/date"
 run_rollback v9 v9
 assert_contains "not silent" "$OUT" "Database: RESTORED"
 assert_contains "site" "$OUT" "Site:     started"
+
+# A terminal does not end the input after the version is typed: nothing may read on from it.
+open_stdin() {
+    OUT="$( { printf 'v9\n'; /bin/sleep 20; } | timeout 10 bash "$@" 2>&1 )"
+    RC=$?
+}
+echo "-- the terminal stays open: neither the rollback nor the undo waits for more input"
+new_case
+seed_manifest
+open_stdin "$SCRIPTS/rollback.sh" v9
+assert_contains "rollback finishes" "$OUT" "ROLLBACK COMPLETE"
+open_stdin "$R/undo-rollback-v9.sh"
+assert_contains "undo finishes" "$OUT" "UNDO COMPLETE"
+
+# recreate: a failed 'up' that has made a new backend container and never started it.
+recreate() { export UP_RC=1 UP_RECREATES=1; }
+echo "-- 3: 'up' fails after recreating, three times, then works: the undo returns to the recent data"
+new_case
+seed_manifest
+recreate
+run_rollback v9 v9
+first="$(sed -n 2p "$(marker)")"
+for again in 2 3; do
+    rm -f "$RESTORED_SQL"
+    run_rollback v9 v9
+    assert_eq "run $again still knows the first state" "$first" "$(sed -n 2p "$(marker)")"
+done
+unset UP_RECREATES
+export UP_RC=0
+rm -f "$RESTORED_SQL"
+run_rollback v9 v9
+assert_eq "exit 0" 0 "$RC"
+assert_contains "undo goes to the recent data" "$OUT" "back to the database saved in $first"
+assert_file_has "undo file" "$R/undo-rollback-v9.sh" "$first"
+echo "-- 3: but if the app did start before 'up' failed, the record is stale"
+new_case
+seed_manifest
+export UP_RC=1 UP_STARTS=1
+run_rollback v9 v9
+first="$(sed -n 2p "$(marker)")"
+rm -f "$RESTORED_SQL"
+run_rollback v9 v9
+assert_eq "not the first run's state" 1 "$([[ "$(sed -n 2p "$(marker)")" != "$first" ]] && echo 1 || echo 0)"
+unset UP_STARTS
+
+echo "-- 3: an undo whose 'up' failed that way can be run again"
+rolled_back
+recreate
+undo v9
+unset UP_RECREATES
+export UP_RC=0
+undo v9
+assert_eq "exit 0" 0 "$RC"
+assert_contains "complete" "$OUT" "UNDO COMPLETE"
+
+echo "-- 4: an old undo file is not let through on a later run's marker"
+for cut in before-undo-file after-pin; do
+    rolled_back
+    cp "$R/undo-rollback-v9.sh" "$CASE/undo.first"
+    rm "$PIN"
+    start_by_hand id-fixed-forward
+    rm -f "$RESTORED_SQL"
+    if [[ $cut = before-undo-file ]]; then export KILL_DURING_RESTORE=1; run_rollback v9 v9; export KILL_DURING_RESTORE=""
+    else export SCHEMA_RC=2; run_rollback v9 v9; export SCHEMA_RC=0; cp "$CASE/undo.first" "$R/undo-rollback-v9.sh"; fi
+    second="$(sed -n 2p "$(marker)")"
+    cp "$CASE/undo.first" "$R/undo-rollback-v9.sh"
+    undo v9
+    assert_eq "$cut: exit 1" 1 "$RC"
+    assert_contains "$cut: refused" "$OUT" "UNDO REFUSED"
+    assert_contains "$cut: the second run's dump" "$OUT" "$second"
+    assert_not_contains "$cut: no 'up' offered with an unfinished run" "$OUT" "If the site is down"
+    assert_eq "$cut: nothing stopped" 0 "$(grep -c -E 'pg_dump|compose' "$CALL_LOG")"
+done
+rolled_back
+rm "$PIN"
+undo v9
+assert_contains "with no unfinished run the refusal says how to start the site" "$OUT" \
+    "If the site is down: cd $COMPOSE_DIR && docker compose up -d --no-deps"
+
+echo "-- a second run killed in the restore names the state before the first"
+new_case
+seed_manifest
+export SCHEMA_RC=2
+run_rollback v9 v9
+first="$(sed -n 2p "$(marker)")"
+export SCHEMA_RC=0 KILL_DURING_RESTORE=1
+rm -f "$RESTORED_SQL"
+run_rollback v9 v9
+assert_contains "named" "$OUT" "before the first of these runs is saved in $first"
+
+echo "-- only the frontend was up and it cannot be started: the command names it alone"
+new_case
+seed_manifest
+export PG_DUMP_RC=1 RUNNING=false FRONTEND_RUNNING=true START_RC=1
+run_rollback v9 v9
+assert_contains "command" "$OUT" "docker compose start goldenhour-frontend"
+assert_not_contains "not both" "$OUT" "docker compose start goldenhour-backend goldenhour-frontend"
+
+echo "-- a STALE undo record's replaced dump is not taken as this run's"
+rolled_back
+export UP_RC=1
+undo v9
+export UP_RC=0
+old="$(sed -n 5p "$(marker)")"
+start_by_hand id-new
+printf '%s\n' "# Written by scripts/rollback.sh (the MANUAL rollback, database restored) for release v9" > "$PIN"
+/bin/sleep 1
+undo v9
+assert_eq "exit 0" 0 "$RC"
+assert_not_contains "not the old one" "$OUT" "replaced is saved in $old"
+assert_contains "this run's" "$OUT" "replaced is saved in $R/goldenhour_pre-rollback-v9-undo-"
 
 finish_tests
