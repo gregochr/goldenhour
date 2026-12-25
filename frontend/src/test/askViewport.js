@@ -21,7 +21,8 @@ function clauseMatches(clause, width) {
 
 /** Whether a whole query holds at `width`: comma-separated alternatives, each clauses joined by `and`. */
 function queryMatches(query, width) {
-  return query.split(',').some((alternative) => alternative.trim().split(/\s+and\s+/)
+  // Blank runs are collapsed first: splitting on "blanks, and, blanks" in one regex is quadratic in a long run.
+  return query.split(',').some((alternative) => alternative.trim().split(/\s+/).join(' ').split(' and ')
     .every((clause) => clauseMatches(clause, width)));
 }
 

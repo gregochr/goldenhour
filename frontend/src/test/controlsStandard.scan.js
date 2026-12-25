@@ -380,11 +380,25 @@ export function stripCssComments(css) {
   return css.replace(/\/\*[\s\S]*?\*\//g, '');
 }
 
+/**
+ * The number written straight before the first `unit` in `value` ("1.5px", ".5rem"), or null. It reads each run of
+ * digits and dots once, where one regex for number-then-unit retries from every digit of a long run.
+ */
+function numberBefore(value, unit) {
+  for (const { 0: run, index } of value.matchAll(/[\d.]+/g)) {
+    if (!value.startsWith(unit, index + run.length)) continue;
+    const [whole, fraction] = ['', ...run.split('.')].slice(-2);
+    // A run ending in a dot ("12.px") writes no number before the unit; of "1.2.3" only "2.3" does.
+    if (fraction) return Number.parseFloat(run.includes('.') ? `${whole}.${fraction}` : fraction);
+  }
+  return null;
+}
+
 function pxOf(value) {
-  const px = /(\d+(?:\.\d+)?|\.\d+)px/.exec(value);
-  if (px) return Number.parseFloat(px[1]);
-  const rem = /(\d+(?:\.\d+)?|\.\d+)rem/.exec(value);
-  return rem ? Number.parseFloat(rem[1]) * 16 : null;
+  const px = numberBefore(value, 'px');
+  if (px !== null) return px;
+  const rem = numberBefore(value, 'rem');
+  return rem === null ? null : rem * 16;
 }
 
 /** `value` with every `var( ... )` group (balanced parentheses) replaced by a space; linear, no backtracking. */
