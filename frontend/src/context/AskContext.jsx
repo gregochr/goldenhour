@@ -1,18 +1,15 @@
 import {
-  createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState,
+  createContext, useContext, useMemo, useReducer,
 } from 'react';
 import PropTypes from 'prop-types';
-import { ask as postAsk } from '../api/askApi.js';
 import useAskAllowance from '../hooks/useAskAllowance.js';
 import useAskMapContext from '../hooks/useAskMapContext.js';
-import useAskNights from '../hooks/useAskNights.js';
+import useAskPicks from '../hooks/useAskPicks.js';
+import useAskRequests from '../hooks/useAskRequests.js';
+import useAskSend from '../hooks/useAskSend.js';
 import { useWindowFirstBriefing } from './WindowFirstBriefingContext.jsx';
-import {
-  ACTION, errorFor, INITIAL_CONVERSATION, normaliseAnswer, reduce, selectHistory, selectView,
-  threadForWire,
-} from '../utils/askConversation.js';
-import { buildPickCards } from '../utils/askModel.js';
-import { ukDateStr } from '../utils/mapDates.js';
+import { INITIAL_CONVERSATION, reduce, selectHistory } from '../utils/askConversation.js';
+import askAvailability from '../utils/askAvailability.js';
 
 /**
  * Ask PhotoCast's conversation (`docs/engineering/ask-photocast-plan.md` §2.6).
@@ -25,10 +22,19 @@ import { ukDateStr } from '../utils/mapDates.js';
  *
  * <h2>Where the logic lives</h2>
  * The conversation is a pure reducer (`utils/askConversation.js`: {@code reduce}, the named actions,
- * {@code selectView}, {@code normaliseAnswer}) tested with plain objects. This file is what is left:
- * {@code send}, the one async seam (the sequence number, the request, and what each outcome does to the
- * allowance), the timer a Ready answer opens on, and the join of picks to the briefing. The Map pane's
- * channel is {@code hooks/useAskMapContext.js} — unrelated to the conversation, on the same value.
+ * {@code selectView}, {@code normaliseAnswer}) tested with plain objects. This file puts together the
+ * value every surface reads, from:
+ * <ul>
+ *   <li>{@code hooks/useAskSend.js}: {@code send}, the one async seam (the sequence number, the request,
+ *       and what each outcome does to the allowance), {@code openReady} with the timer a Ready answer
+ *       opens on, and {@code clear};</li>
+ *   <li>{@code hooks/useAskRequests.js}: {@code askTyped}, {@code retry}, the removed window chip and the
+ *       clear a lost role brings;</li>
+ *   <li>{@code hooks/useAskPicks.js}: the join of picks to the briefing, and choosing and planning one;</li>
+ *   <li>{@code utils/askAvailability.js}: whether Ask is shown and typed questions are on;</li>
+ *   <li>{@code hooks/useAskMapContext.js}: the Map pane's channel — unrelated to the conversation, on the
+ *       same value.</li>
+ * </ul>
  *
  * <h2>State</h2>
  * {@code phase}: {@code empty} (nothing asked) | {@code busy} | {@code answer} | {@code cant} (the
@@ -48,7 +54,7 @@ import { ukDateStr } from '../utils/mapDates.js';
  *   <li><b>The allowance is the server's.</b> It is read from {@code GET /api/user/settings/ask}
  *       and replaced by the figure a POST response carries; nothing counts it down here. An answer
  *       that carries its figures is not followed by a re-read; every outcome that carries none is
- *       (see {@code send}).</li>
+ *       (see {@code useAskSend}).</li>
  *   <li><b>A late response is dropped when it lands.</b> Every ask, Ready tap and {@code clear()}
  *       bumps one sequence number; a response that finds it moved on changes nothing but the
  *       allowance (refetched, since a charged question really was used).</li>
@@ -81,30 +87,7 @@ import { ukDateStr } from '../utils/mapDates.js';
  * </ul>
  */
 
-/** How long a Ready answer's busy line is held (design State 2: 400 ms). No request is made. */
-export const READY_OPEN_MS = 400;
-
-/**
- * The refusals that mean "no typed question today", remembered for the UK day they came on: the
- * allowance is used up, or the never-refunded engine ceiling is reached. {@code GET
- * /api/user/settings/ask} reports the first (as {@code left: 0}) but NOT the second. A third
- * refusal, {@code TYPED_UNAVAILABLE}, is deliberately not remembered: it is transient (a briefing
- * rebuild, an accounting latch) and the settings read reports it live.
- */
-const DAY_LONG_CODES = new Set(['ALLOWANCE_EXHAUSTED', 'DAILY_LIMIT']);
-
-/** Every refusal shown as a sentence with the conversation put back, with its fallback sentence. */
-const REFUSAL_SENTENCE = {
-  INVALID: 'The question could not be used.',
-  RATE_LIMITED: 'Slow down a moment.',
-  ALLOWANCE_EXHAUSTED: 'You’ve used today’s questions. Ready questions are still available.',
-  DAILY_LIMIT: 'That’s the most questions we can take from you today. Ready questions are still available.',
-  TYPED_UNAVAILABLE: 'Typed questions are unavailable right now. Ready questions are still available.',
-  NOT_ENTITLED: 'Ask PhotoCast is part of Pro.',
-};
-
-/** The two refusals that cannot have moved the allowance, so need no re-read. */
-const NOTHING_MOVED = new Set(['INVALID', 'RATE_LIMITED']);
+export { READY_OPEN_MS } from '../hooks/useAskSend.js';
 
 const EMPTY_CARDS = [];
 const EMPTY_THREAD = [];
@@ -242,243 +225,36 @@ const AskContext = createContext({
  * @param {React.ReactNode} props.children
  */
 export function AskProvider({ children }) {
-  const {
-    briefing, reachById, isPro, todayStr, tomorrowStr,
-  } = useWindowFirstBriefing();
+  const { isPro } = useWindowFirstBriefing();
   const allowance = useAskAllowance();
   const { refetch: refetchAllowance, applyServed } = allowance;
   const { mapContext, registerMapContext } = useAskMapContext();
 
   const [conv, dispatch] = useReducer(reduce, INITIAL_CONVERSATION);
   const { thread } = conv;
-  const [removedWindow, setRemovedWindow] = useState(null);
-  const [blocked, setBlocked] = useState(null);
-  const [serverOff, setServerOff] = useState(false);
-  /** Numbers every choice of a pick, so the same pick chosen twice is two choices. */
-  const selectionSeq = useRef(0);
 
-  /** Bumped by every ask, Ready tap and clear; a response that finds it moved is stale. */
-  const sequence = useRef(0);
-  /** Numbers the answers that land; see {@code AskContextValue.answer.id}. */
-  const answerSeq = useRef(0);
-  const openTimer = useRef(null);
-  // A Ready answer still opening must not land on an unmounted provider; a response still out needs
-  // no such guard — React ignores an update to a tree that is gone.
-  useEffect(() => () => clearTimeout(openTimer.current), []);
-
-  /**
-   * Sends a question with the context it is ASKED in. That context is stored on the conversation —
-   * the chips above the answer say what was sent, whatever tab the reader is on later — and "Try
-   * again" sends it again unchanged, which is why this is separate from {@code askTyped}: a retry
-   * must not read the surface's context of the moment, nor the chip the reader has since removed.
-   *
-   * <p>The one async seam. What each outcome does to the allowance, which is the server's:
-   * <ul>
-   *   <li>an answer carrying {@code allowanceLeft} and {@code allowanceLimit} applies them and reads
-   *       nothing;</li>
-   *   <li>everything else re-reads it — an answer without the figures, a body that is not an answer,
-   *       a lost connection (the request may have been used), a failed engine, the refusals that can
-   *       have moved it, and a response that arrives after a newer ask or a clear (a charged question
-   *       was still used, and its own figure is not applied: a newer answer may already have moved it
-   *       on). An error body carries no allowance, which is why none of these can apply one;</li>
-   *   <li>{@code INVALID}, {@code RATE_LIMITED} and a 404 (Ask switched off) read nothing.</li>
-   * </ul>
-   */
-  const send = useCallback(async (text, askedIn) => {
-    sequence.current += 1;
-    const mine = sequence.current;
-    clearTimeout(openTimer.current);
-    // The session so far rides with the question; a first question carries no `thread` field at all, so
-    // its body is what it was before the thread existed. `followUp` is how many exchanges came before
-    // (absent for a first question, so its `asked` is unchanged too).
-    const asked = { ...askedIn };
-    delete asked.followUp;
-    if (thread.length > 0) asked.followUp = thread.length;
-    dispatch({ type: ACTION.ASK_SENT, question: text, asked });
-
-    const body = { question: text, regionIds: asked.regionIds, view: asked.view };
-    if (asked.windowId) body.windowId = asked.windowId;
-    if (thread.length > 0) body.thread = threadForWire(thread);
-
-    try {
-      const data = await postAsk(body);
-      if (mine !== sequence.current) {
-        refetchAllowance();
-        return 'superseded';
-      }
-      const answer = normaliseAnswer(data, { id: answerSeq.current + 1 });
-      if (!answer) {
-        dispatch({ type: ACTION.FAILED, error: errorFor({ status: 200, code: null, error: null }) });
-        refetchAllowance();
-        return 'failed';
-      }
-      answerSeq.current += 1;
-      // The server ended the thread (the forecast moved): the new answer is the first of a fresh one.
-      if (data.threadReset === true) {
-        dispatch({ type: ACTION.THREAD_RESET, reason: data.threadResetReason });
-      }
-      dispatch({ type: ACTION.ANSWERED, answer });
-      if (answer.allowanceLeft !== null && answer.allowanceLimit !== null) {
-        applyServed({ left: answer.allowanceLeft, limit: answer.allowanceLimit });
-      } else {
-        refetchAllowance();
-      }
-      return 'answered';
-    } catch (err) {
-      if (mine !== sequence.current) {
-        refetchAllowance();
-        return 'superseded';
-      }
-      const code = err?.code ?? null;
-      if (err?.status === 404 && code === null) {
-        // Ask is switched off on the server: every surface hides, the conversation is put back.
-        setServerOff(true);
-        dispatch({ type: ACTION.REFUSED, inputError: null });
-        return 'refused';
-      }
-      if (code !== null && Object.hasOwn(REFUSAL_SENTENCE, code)) {
-        if (DAY_LONG_CODES.has(code)) setBlocked({ date: ukDateStr() });
-        if (!NOTHING_MOVED.has(code)) refetchAllowance();
-        dispatch({ type: ACTION.REFUSED, inputError: err.error ?? REFUSAL_SENTENCE[code] });
-        return 'refused';
-      }
-      dispatch({ type: ACTION.FAILED, error: errorFor(err) });
-      refetchAllowance();
-      return 'failed';
-    }
-  }, [applyServed, refetchAllowance, thread]);
-
-  const askTyped = useCallback(async (question, {
-    windowId, regionIds = [], view, viewLabel, windowLabel,
-  } = {}) => {
-    const text = typeof question === 'string' ? question.trim() : '';
-    if (text === '' || !isPro) return 'ignored';
-    // A window whose chip the reader removed is left out; any other window is sent.
-    const sentWindow = windowId && windowId !== removedWindow ? windowId : null;
-    return send(text, {
-      view,
-      viewLabel: viewLabel ?? null,
-      regionIds,
-      windowId: sentWindow,
-      windowLabel: sentWindow ? (windowLabel ?? null) : null,
-    });
-  }, [isPro, removedWindow, send]);
-
-  const openReady = useCallback((readyQuestion, context = {}) => {
-    if (!isPro) return;
-    const answer = normaliseAnswer(readyQuestion?.answer, {
-      id: answerSeq.current + 1,
-      ready: true,
-      runLabel: readyQuestion?.runLabel,
-      generatedAt: readyQuestion?.generatedAt,
-      // A Ready night answer names the night forecast it was written from, on the question or on its answer.
-      nightVersion: readyQuestion?.nightVersion ?? readyQuestion?.answer?.nightVersion,
-    });
-    if (!answer) return;
-    // A Ready answer was built once, for a scope, from no window: nothing is "sent", so the context
-    // it names is the scope's alone — a window chip over it would claim the answer is about that
-    // window.
-    const asked = {
-      view: context.view ?? null,
-      viewLabel: context.viewLabel ?? null,
-      regionIds: context.regionIds ?? [],
-      windowId: null,
-      windowLabel: null,
-    };
-    answerSeq.current += 1;
-    // Bumping the sequence strands a typed question still out; clearing the timer strands a Ready
-    // answer still opening. Both are needed — they guard different requests.
-    sequence.current += 1;
-    clearTimeout(openTimer.current);
-    const question = typeof readyQuestion.text === 'string' ? readyQuestion.text : '';
-    dispatch({
-      type: ACTION.READY_OPENED, question, asked, runLabel: answer.runLabel,
-    });
-    openTimer.current = setTimeout(() => dispatch({ type: ACTION.ANSWERED, answer }), READY_OPEN_MS);
-  }, [isPro]);
-
-  const clear = useCallback(() => {
-    sequence.current += 1;
-    clearTimeout(openTimer.current);
-    dispatch({ type: ACTION.CLEARED });
-  }, []);
-
-  // Defensive (docs/engineering/ask-upsell-plan.md §3.3): nothing else clears the in-memory conversation
-  // when the reader stops being PRO or ADMIN, and a locked reader with a settled answer would reach a
-  // minimised line and map picks over a stale answer. The client role is fixed for the session today, so
-  // this cannot fire yet; it keeps a future in-session role refresh from reaching that state.
-  const wasPro = useRef(isPro);
-  useEffect(() => {
-    if (wasPro.current && !isPro) clear();
-    wasPro.current = isPro;
-  }, [isPro, clear]);
-
-  const { phase: storedPhase, question: convQuestion, asked: convAsked } = conv;
-  const retry = useCallback(async () => {
-    if (!isPro || storedPhase !== 'error') return;
-    // The question exactly as it was asked: its own context, not the surface's of the moment.
-    await send(convQuestion, convAsked);
-  }, [isPro, storedPhase, convQuestion, convAsked, send]);
-
-  const removeContextWindow = useCallback((windowId) => setRemovedWindow(windowId ?? null), []);
-  const restoreContextWindow = useCallback(() => setRemovedWindow(null), []);
-
-  // The briefing's days, not the briefing: the join reads nothing else, and a poll that returns the
-  // same days object must not rebuild the cards. `reachById` is the HOME map by contract.
-  const days = briefing?.days;
-  // The night payloads the live answer's night picks join to (`docs/engineering/ask-night-plan.md` §2.6):
-  // fetched here, once per answer, for the DATES its picks name — and the aurora ones only for a reader
-  // the API serves them to (a LITE client never asks). Held for that answer alone; nothing is stored.
-  const nights = useAskNights(conv.answer, isPro, briefing?.generatedAt ?? null);
-  const pickCards = useMemo(
-    () => (conv.answer
-      ? buildPickCards(conv.answer.picks, days, reachById, {
-        astro: nights.astro, aurora: nights.aurora, canSeeAurora: isPro, todayStr, tomorrowStr,
-      })
-      : EMPTY_CARDS),
-    [conv.answer, days, reachById, nights, isPro, todayStr, tomorrowStr],
-  );
-
-  const selectPick = useCallback((rank, options) => {
-    if (rank === null) {
-      dispatch({ type: ACTION.PICK_SELECTED, rank: null });
-      return;
-    }
-    if (!pickCards.some((card) => card.rank === rank)) return;
-    selectionSeq.current += 1;
-    dispatch({
-      type: ACTION.PICK_SELECTED, rank, nonce: selectionSeq.current, callout: options?.callout === true,
-    });
-  }, [pickCards]);
-
-  const openPlan = useCallback((rank) => {
-    if (!pickCards.some((card) => card.rank === rank)) return;
-    selectionSeq.current += 1;
-    dispatch({ type: ACTION.PLAN_OPENED, rank, nonce: selectionSeq.current });
-  }, [pickCards]);
-
-  const backToAnswer = useCallback(() => dispatch({ type: ACTION.PLAN_LEFT }), []);
-
-  // The selected rank and the plan view only mean something while their card does: a briefing that
-  // moved on can drop the pick, and a plan for a spot nobody can see is the answer again, not a blank.
-  const { phase, planPick, selectedPick } = selectView(conv, pickCards);
+  // ⚠️ Call order is effect order: the Ready timer's clean-up, the role clear, then the night fetch.
+  // `useAskAllowance` (above) stays first of all: one commit can trigger both an allowance re-read and a
+  // night fetch, and the two GETs go out in that order.
+  const {
+    send, openReady, clear, serverOff, blocked,
+  } = useAskSend({
+    dispatch, thread, isPro, refetchAllowance, applyServed,
+  });
+  const {
+    removedWindow, askTyped, retry, removeContextWindow, restoreContextWindow,
+  } = useAskRequests({
+    isPro, conv, send, clear,
+  });
+  const {
+    pickCards, phase, planPick, selectedPick, selectPick, openPlan, backToAnswer,
+  } = useAskPicks(conv, dispatch);
 
   const history = useMemo(() => selectHistory(thread, conv.answer), [thread, conv.answer]);
 
-  const blockedToday = blocked !== null && blocked.date === ukDateStr();
-  let availability = 'on';
-  if (serverOff || allowance.enabled === false) availability = 'off';
-  else if (!allowance.loaded) availability = allowance.status === 'failed' ? 'down' : 'pending';
-  // A reader who is not PRO or ADMIN sees Ask locked wherever it would otherwise be on (or down) —
-  // never while pending (a flash on a flag-off server is the failure) and never over off.
-  if (!isPro && (availability === 'on' || availability === 'down')) availability = 'locked';
-
-  // Off whenever Ask is not known to be on — so a field reading only this is disabled while the
-  // server has not answered, and when it cannot be reached, not just when the allowance is spent.
-  const typedDisabled = availability !== 'on'
-    || blockedToday
-    || allowance.typedAvailable === false
-    || (allowance.loaded && allowance.left <= 0);
+  const { availability, typedDisabled } = askAvailability({
+    serverOff, allowance, blocked, isPro,
+  });
 
   const value = useMemo(() => ({
     phase,

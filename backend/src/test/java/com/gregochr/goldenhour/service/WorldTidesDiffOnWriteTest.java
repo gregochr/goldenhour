@@ -243,6 +243,20 @@ class WorldTidesDiffOnWriteTest {
     }
 
     @Test
+    @DisplayName("a source change does not repeat the timing examples the previous fetch already showed")
+    void sourceChangeDoesNotRepeatReportedTimings() {
+        givenTailWithStoredWeek();
+        givenPreviousForwardRow(previousRow(2, 46.0, 0.0, "TPXO", null, 54.51));
+        respondWith(response("FES2022", null, 54.51, epoch(HIGH_AT.plusMinutes(46)), 5.6,
+                epoch(LOW_AT), 1.2));
+
+        TideSourceChange change = service.fetchAndStoreTideExtremes(location());
+
+        assertThat(change.sourceChange()).isEqualTo("atlas TPXO -> FES2022");
+        assertThat(change.timingExamples()).isEmpty();
+    }
+
+    @Test
     @DisplayName("a difference is alerted again once a fetch in between showed none")
     void differenceAlertsAgainAfterACleanFetch() {
         givenTailWithStoredWeek();
