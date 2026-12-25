@@ -1970,6 +1970,7 @@ assert_not_contains "not down" "$OUT" "DOWN"
 echo "-- review 6: cut just before the configuration is saved: the files are the ones that were there"
 new_case
 seed_config
+# shellcheck disable=SC2016 # for sed, not this shell
 sed 's/^    save_config "$ORIGINAL_CONFIG" ||/    kill -TERM $$\n&/' "$SCRIPTS/rollback.sh" > "$CASE/cut.sh"
 assert_eq "the copy was cut" 1 "$(grep -c 'kill -TERM \$\$' "$CASE/cut.sh")"
 OUT="$(printf 'v9\n' | bash "$CASE/cut.sh" v9 2>&1)"

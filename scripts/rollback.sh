@@ -305,7 +305,8 @@ else
     # refusing it could trap someone whose images cannot start. Unlike the undo, a container that cannot be read
     # does not count here.
     for other in "${RELEASE_DIR}"/.rollback-in-progress-*; do
-        [[ -f "$other" ]] && [[ "$other" != "$MARKER" ]] && marker_current "$other" || continue
+        [[ -f "$other" ]] && [[ "$other" != "$MARKER" ]] || continue
+        marker_current "$other" || continue
         [[ "$(sed -n 7p "$other")" != ready ]] || continue
         echo "ERROR: ROLLBACK REFUSED: an unfinished run of another version may have left the database half way." >&2
         echo "Nothing was stopped or changed, and no file was changed." >&2
