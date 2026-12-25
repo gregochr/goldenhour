@@ -11,8 +11,9 @@ import { stripBriefingScores, stripTideLight } from '../utils/liteBriefing.js';
  */
 export default function useServedBriefing(rawBriefing, scoresLocked) {
   // The briefing the page is drawn from. Unlocked it is THE fetched object (identity kept, so every PRO
-  // memo chain below runs exactly as before); locked it is a copy whose slots lack the scores and the
-  // written why. Region prose is untouched. `rawBriefing` is only ever read here and by the SWR write.
+  // memo derived from it by the caller runs exactly as before); locked it is a copy whose slots lack the
+  // scores and the written why. Region prose is untouched. `rawBriefing` is only ever read here and by the
+  // SWR write.
   const briefing = useMemo(
     () => (scoresLocked ? stripTideLight(stripBriefingScores(rawBriefing)) : rawBriefing),
     [rawBriefing, scoresLocked],
@@ -33,10 +34,9 @@ export default function useServedBriefing(rawBriefing, scoresLocked) {
    * role, never a membership test against the list: an empty array is a shaped body with zero picks.
    * Memoised on the list itself so a re-render that changes nothing keeps the identity.
    */
-  const rawAllowedIds = briefing?.allowedLocationIds;
   const allowedLocationIds = useMemo(
-    () => (isShaped(rawAllowedIds) ? rawAllowedIds : null),
-    [rawAllowedIds],
+    () => (isShaped(servedAllowedIds) ? servedAllowedIds : null),
+    [servedAllowedIds],
   );
 
   return { briefing, allowedIdSet, allowedLocationIds };

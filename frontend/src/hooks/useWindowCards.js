@@ -89,8 +89,8 @@ export default function useWindowCards({
   // is derived HERE rather than in the shell for the same reason the cards are: the away days and
   // the cards are two views of one event array, and a second evaluation of the travel filter is a
   // second chance for them to disagree about which days exist. Since M5 its one reader is the
-  // empty-state line, which is a question about the pane and not about the cards — see the
-  // module header for why that is still worth a derivation.
+  // empty-state line, which is a question about the pane and not about the cards: a travel day has
+  // no card, so the card list alone cannot say whether the pane holds anything.
   const paneItems = useMemo(
     () => buildPaneItems(upcomingEvents, windowCards, travelDayDates),
     [upcomingEvents, windowCards, travelDayDates],
