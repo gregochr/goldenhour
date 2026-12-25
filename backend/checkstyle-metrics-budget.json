@@ -46,13 +46,6 @@
   "com/gregochr/goldenhour/service/OpenMeteoService.java": {
     "ParameterNumber": 2
   },
-  "com/gregochr/goldenhour/service/OutcomeRatingService.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/OutcomeRatingStore.java": {
-    "ParameterNumber": 3
-  },
   "com/gregochr/goldenhour/service/SkyRatingEvalBatchService.java": {
     "CyclomaticComplexity": 1,
     "NPathComplexity": 1
