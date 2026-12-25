@@ -48,14 +48,6 @@
       "count": 1
     }
   },
-  "src/components/SubRegionPolicyCard.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/TideManagementView.jsx": {
     "complexity": {
       "count": 1
@@ -78,11 +70,6 @@
   "src/components/UserSettingsModal.jsx": {
     "max-lines-per-function": {
       "count": 1
-    }
-  },
-  "src/components/WaitlistManagementView.jsx": {
-    "max-lines-per-function": {
-      "count": 2
     }
   },
   "src/components/WindowFirstHeatStrip.jsx": {
@@ -247,24 +234,6 @@
       "count": 1
     }
   },
-  "src/components/traveldays/TravelDaysCalendar.jsx": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/traveldays/TravelDaysListPane.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/traveldays/TravelRangePanel.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/users/UserChangePicks.jsx": {
     "max-lines-per-function": {
       "count": 1
@@ -387,11 +356,6 @@
   },
   "src/utils/mapTideFit.js": {
     "max-params": {
-      "count": 1
-    }
-  },
-  "src/utils/travelDays.js": {
-    "complexity": {
       "count": 1
     }
   },

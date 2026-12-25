@@ -52,6 +52,9 @@ public class DynamicSchedulerService {
     /** Minimum allowed fixed delay to prevent accidental tight loops. */
     private static final long MIN_FIXED_DELAY_MS = 10_000;
 
+    /** The longest fixed delay that may be set (7 days). A longer one already stored is still honoured. */
+    private static final long MAX_FIXED_DELAY_MS = 7L * 24 * 60 * 60 * 1000;
+
     /** The latest UK wall-clock time a fire counts as "later today" for {@link #firesLaterTodayUk}. */
     private static final java.time.LocalTime LAST_RELIABLE_FIRE = java.time.LocalTime.of(23, 59);
 
@@ -1153,6 +1156,10 @@ public class DynamicSchedulerService {
             throw new IllegalArgumentException(
                     "Fixed delay must be at least " + MIN_FIXED_DELAY_MS + "ms, got: "
                             + fixedDelayMs);
+        }
+        if (fixedDelayMs > MAX_FIXED_DELAY_MS) {
+            throw new IllegalArgumentException(
+                    "Fixed delay must be at most " + MAX_FIXED_DELAY_MS + "ms, got: " + fixedDelayMs);
         }
     }
 
