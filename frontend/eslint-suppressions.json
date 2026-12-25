@@ -232,14 +232,6 @@
       "count": 1
     }
   },
-  "src/components/WindowFirstLensBar.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/WindowFirstMapPane.jsx": {
     "complexity": {
       "count": 1
