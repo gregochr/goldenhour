@@ -43,7 +43,7 @@ export function useHighWaterExpiry({
     const last = lastHwRowRef.current;
     lastHwRowRef.current = null;
     if (!last || last.date !== date) {
-      (async () => setEventType((cur) => (cur === HIGH_WATER ? (autoEventType ?? 'SUNSET') : cur)))();
+      void (async () => setEventType((cur) => (cur === HIGH_WATER ? (autoEventType ?? 'SUNSET') : cur)))();
       return;
     }
     // Rows the reader can actually be moved to: not past, not another High-water row, and ones `App` will
