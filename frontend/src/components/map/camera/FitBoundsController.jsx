@@ -20,11 +20,20 @@ function frame(map, fit, onTakeView) {
   map.fire?.(VIEW_FRAMED_EVENT);
 }
 
+/** Nothing to move to: a door kept the places already on screen, which is its frame. Said once. */
+function sayKept(map, key, appliedKey) {
+  if (key === appliedKey.current) return undefined;
+  appliedKey.current = key;
+  map.fire?.(VIEW_FRAMED_EVENT);
+  return undefined;
+}
+
 /**
  * Fits the map to a region's locations when handed off from a Plan-tab bet card.
  * The {@code key} (a monotonic nonce) lets the same region re-fit on repeat taps. {@code target.instant} marks the
  * door that was waiting when the map first mounted: it jumps. {@code target.opensPlace} marks a door about to open a
  * place: the fit leaves the panel's room though it is not up yet, if it would dock ({@code panelWouldDock}).
+ * {@code target.keep} moves nothing and only says the view is framed.
  */
 export default function FitBoundsController({
   target, active = true, onProgrammaticMove = undefined, placePanelOpen = false, onTakeView = undefined,
@@ -35,6 +44,7 @@ export default function FitBoundsController({
   // Bumped by Leaflet's own `resize` while a fit is held at 0x0 (see `HeatBoundsController`'s `sizeTick`).
   const [sizeTick, setSizeTick] = useState(0);
   useEffect(() => {
+    if (target?.keep) return sayKept(map, target.key, appliedKey);
     // `active` is `panelShown`. A fit on a hidden pane reads Leaflet's cached 0x0 size, whose zoom is NaN,
     // then Infinity, then clamped to `maxZoom` (12): the door landed zoomed right in. So hold the target
     // until the pane shows, and re-measure right before fitting. `invalidateSize` may pan from the stale
@@ -81,6 +91,7 @@ FitBoundsController.propTypes = {
     instant: PropTypes.bool,
     opensPlace: PropTypes.bool,
     readerPick: PropTypes.bool,
+    keep: PropTypes.bool,
   }),
   active: PropTypes.bool,
   onProgrammaticMove: PropTypes.func,

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { CAMERA_FIT_EVENT } from '../components/map/camera/cameraGeometry.js';
+import { CAMERA_FIT_EVENT, fitUnderWay } from '../components/map/camera/cameraGeometry.js';
 import { prefersReducedMotion } from '../utils/askCamera.js';
 
 /** Whether the map has the three methods a pan needs (a stubbed or torn-down map may not). */
@@ -20,7 +20,8 @@ function handOverToAsk(latest, pannedForRef) {
  * phone's place sheet (map-place-panel-plan.md K1; one-place-card-plan.md section 4). ONCE per new selection, run as soon
  * as the pane is real: a place selected while the pane was hidden (a zero-width container) or while a door's fly was
  * still under way waits for the map's next {@code moveend} or {@code resize}, or the container showing, and pans then. A
- * door's fit that lands after the place was selected moves the camera under it, so {@code CAMERA_FIT_EVENT} looks again.
+ * door's fit still under way is waited for, and one that lands after the place was selected moves the camera under it,
+ * so {@code CAMERA_FIT_EVENT} looks again.
  *
  * <p>Where the place must end up is the caller's business: {@code offsetFor} is read at the moment of the pan and
  * returns the offset for {@code map.panBy}, or null to stay put.
@@ -58,6 +59,9 @@ export function usePlacePan(map, {
     if (!container || !container.offsetWidth || Date.now() < holdUntilRef.current || !canPan(map)) return;
     // A door's fly is still moving the camera: panning now would fight it. Its `moveend` brings us back.
     if (latest.flyInFlightRef?.current) return;
+    // So is a fit that has not been announced: the offset would be measured against the view it is leaving, and land on
+    // the one it arrives at. Its `CAMERA_FIT_EVENT` brings us back.
+    if (fitUnderWay(map)) return;
     pannedForRef.current = latest.locKey;
     const offset = latest.offsetFor({
       container,
