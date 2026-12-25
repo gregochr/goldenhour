@@ -1,7 +1,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
-import TurnstileWidget from '../TurnstileWidget.jsx';
 import AuthHeading from '../auth/AuthHeading.jsx';
+import TurnstileCheck from '../auth/TurnstileCheck.jsx';
 import { BUSY_BUTTON } from '../../utils/busyButton.js';
 import { waitlistForm } from './registerPropTypes.js';
 
@@ -40,19 +40,7 @@ export default function WaitlistStep({
               required
             />
           </div>
-          {!turnstile.loadFailed && (
-            <TurnstileWidget
-              key={`wait-${turnstile.resetKey}`}
-              onVerify={(token) => turnstile.setToken(token)}
-              onExpire={() => turnstile.setToken('')}
-              onLoadFail={() => turnstile.setLoadFailed(true)}
-            />
-          )}
-          {turnstile.loadFailed && (
-            <p className="text-xs text-ink-2" role="status" data-testid="waitlist-turnstile-unavailable">
-              Security check couldn&apos;t load. Try another browser, or turn off your ad-blocker for this page.
-            </p>
-          )}
+          <TurnstileCheck turnstile={turnstile} tokenRequired fallbackTestId="waitlist-turnstile-unavailable" />
           {error && (
             <p className="text-xs text-danger" role="alert" data-testid="waitlist-error">{error}</p>
           )}

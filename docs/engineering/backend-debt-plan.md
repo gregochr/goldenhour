@@ -57,7 +57,7 @@ but a new class must then stay under 500 lines with its Javadoc, so B1 and some 
 **Findings:** L = physical lines (code lines); F = fan-out today (after T0; "ok" means it no longer breaks the limit);
 C = branch count; N = path count; P = parameters; M = method lines. **Changes** = six months / since 10 October. A file that was
 renamed or moved shows only its history since. Paths are under `backend/src/main/java/com/gregochr/goldenhour/`.
-**Totals:** 37 files need only T0, 75 have something to fix, 23 are kept as they are.
+**Totals:** 36 files need only T0, 76 have something to fix, 23 are kept as they are.
 
 **`client/`**
 
@@ -122,12 +122,12 @@ renamed or moved shows only its history since. Paths are under `backend/src/main
 | `BluebellConditionService` | N 240 `buildSummary` | 1 / 0 | Fix. `buildSummary`: one method for the light clause and one for the rain clause. | A8 |
 | `BriefingEvaluationService` | L 1002 (482); F 35 (ok); N 308 `logEvaluationDeltas` | 12 / 4 | Length and fan-out: T0. Fix `logEvaluationDeltas` in place: one method builds one delta row. | A8 |
 | `BriefingService` | L 1105 (605); F 64 (49) | 55 / 16 | Fix the length (three classes, §5). **Keep** the fan-out: it wires the build together. | C5 |
-| `BriefingSlotBuilder` | F 30 (ok) | 20 / 9 | **Limit (T0).** Its fan-out is annotations and JDK types. | T0 |
+| `BriefingSlotBuilder` | F 30 (26) | 20 / 9 | Fix. T0 leaves its fan-out at 26, one over. A10 takes it under. | A10 |
 | `CloudPointCacheReader` | M 66 `fetchDirectionalCloudDataFromCache`; P 9 `fetchCloudApproachDataFromCache` | 5 / 3 | Fix. Pass the existing `ApproachQuery`; the cone and far-point reads move out. | A12 |
 | `CloudVerificationService` | L 1215 (492) | 19 / 7 | **Limit (T0).** Its code is under 500 lines; only Javadoc takes it over. | T0 |
 | `CoverageReasons` | C 21 `of`; N 4,560 `of` | 3 / 3 | Fix. `of`: count into a small tally record; the rules then read the tally. | A8 |
 | `CycleLocationOutcomeResolver` | N 216 `resolve` | 2 / 1 | Fix. `resolve`: move the three fold loops and the unlogged-batch check out. | A8 |
-| `DynamicSchedulerService` | L 1166 (644); F 39 (26) | 19 / 16 | Fix. Three classes out (§5). | C2 |
+| `DynamicSchedulerService` | L 1166 (644); F 39 (ok, 25) | 19 / 16 | Fix. Three classes out (§5). | C2 |
 | `EvaluationViewService` | L 1939 (787); F 31 (26) | 24 / 8 | Fix. Three classes out (§5); the statics others call stay as one-line delegates. | C7 |
 | `ForecastCycleWatchdog` | L 516 (343); F 27 (ok) | 7 / 7 | **Limit (T0).** Its code is under 500 lines; only Javadoc takes it over. Its fan-out is annotations and JDK types. | T0 |
 | `ForecastDataAugmentor` | F 32 (26) | 12 / 10 | **Keep.** A line of enrichment steps, one collaborator each (26). | — |
@@ -283,6 +283,9 @@ renamed or moved shows only its history since. Paths are under `backend/src/main
 |---|---|---|---|---|
 | `EclipseCalculator` | N 288 `visibleMaximumT` | 2 / 0 | Fix. `visibleMaximumT`: move the coarse scan and the bisection to one method each. | A11 |
 | `PointSnowpack` | C 14 `compute`; N 608 `compute` | 1 / 1 | Fix. `compute`: move the missing-hour count and the melt step out. Keep the order of the arithmetic. | A11 |
+**After T0 the committed files are the truth** (`backend/checkstyle-metrics-budget.json`, `-sizes.json`,
+`-exemptions.json`). Some fan-out figures in this table are one off from them.
+
 ## 4. The permanent exemptions
 
 34 findings in 30 files, named in §3 as **Keep**. T0 records each in a file the script reads
@@ -326,7 +329,7 @@ Technique: named private methods in the same class, or a private record. No new 
 | A7 Refresh jobs | `SnowStateRefreshJob`, `WildlifeComfortRefreshJob`, `GridCellBackfillJob`, `SolarOffsetTrigger`, `ImoCalendarParser`, `RegionDriveDurationService` | Fetch fails, write fails, short reply; drop one outcome report; keep going after the failure limit | medium: scheduled | 2 |
 | A8 Regions and rules | `RegionService`, `NameNamespaceGuard`, `CoverageReasons`, `AsOfEventResolver`, `CycleLocationOutcomeResolver`, `BluebellConditionService`, `BriefingEvaluationService` | Every `CoverageReason` at its boundary; a name that clashes twice. `NameNamespaceGuard` has no test class of its own: add one | medium | 2 |
 | A9 Batch building | `BatchSubmissionService`, `ForceEvalHeadlineSelector`, `ForceSubmitBatchService`, `SupersedingDispositionService`, `AuroraResultHandler` | The tracking row fails to save (must throw); the job run fails (must not throw); the cap falls inside a cell | medium: paid batches | 2 |
-| A10 Slot atmosphere | `SlotAtmosphereWriter` | A second write with each group absent: surge goes to null, aerosol, weather and comfort keep their old values. Mutant: clear any other group | medium | 2 |
+| A10 Slot atmosphere | `SlotAtmosphereWriter`, `BriefingSlotBuilder` | A second write with each group absent: surge goes to null, aerosol, weather and comfort keep their old values. Mutant: clear any other group | medium | 2 |
 | A11 Clients and sums | `OpenRouteServiceClient`, `OpenMeteoArchiveClient`, `OpenMeteoResponseParser`, `DrivePoint`, `EclipseCalculator`, `PointSnowpack`, `CiUsageArtifactReader`, `SchedulerController` | Golden numbers for the two calculators; JSON of `baseDto` | low | 2 |
 | A12 Cloud approach | `OpenMeteoService`, `CloudPointCacheReader`, `CloudAugmentation` | Swap latitude with longitude, and event time with current time | low | 2 |
 | A13 Rating store | `OutcomeRatingService`, `OutcomeRatingStore` | Each write mode; swap the rating with the seen tag. The migration test runs only in CI | medium | 2 |
@@ -475,3 +478,4 @@ suites and `ForecastResultHandlerTest` passed with no test edited. It still brok
 | date | batch | PR | findings before → after | notes |
 |---|---|---|---|---|
 | 2026-12-25 | plan | — | 208 | Survey at `ec1ab62c` |
+| 2026-12-25 | B4 part 1 | #2552 | 112 → 111 | `CoincidenceMerger` and `StagedEntry`. Until part 3 the merger and the assembler import each other's helpers. Part 2 ends that: `tideFacts` and `eventWaterFacts` go to `TideEntryEnricher`, and `parseDate`, `peakDateOf`, `datesOf`, `nb`, `regionScopeFact` and the shared constants to a small package-private `EventFacts`. It also points `ComingUpAssemblerLabelsTest` at the merger and deletes the two delegates. The golden feed alone misses some cases (ties, two runs for one supermoon, blank partner title), so run the existing Coming up tests with it |
