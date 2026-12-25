@@ -703,3 +703,66 @@ describe('clock-change days and midnight', () => {
     expect(within(testId(`scheduler-day-row-${SLEEPER}`)).getByTestId(`scheduler-wouldbe-${SLEEPER}-0`)).toBeInTheDocument();
   });
 });
+
+describe('two watchdog windows on one row', () => {
+  const LATER = {
+    ...WINDOW, event: 'SUNSET', eventAt: '2026-11-03T16:30:00Z', opensAt: '2026-11-03T15:00:00Z', closesAt: '2026-11-03T17:00:00Z',
+  };
+  const day = dayData({
+    jobs: [nightlyEntry([fire('2026-11-03T03:00:00Z'), fire('2026-11-03T13:00:00Z')])],
+    watchdog: [WINDOW, LATER],
+  });
+
+  it('opens each deadline\'s own tooltip', () => {
+    mount({ day });
+    const [first, second] = screen.getAllByTestId(`scheduler-watchdog-deadline-${NIGHTLY}`);
+    fireEvent.mouseEnter(second);
+    expect(tipText()).toContain('Watchdog window 15:00–17:00Sunset');
+    fireEvent.mouseEnter(first);
+    expect(tipText()).toContain('Watchdog window 06:43–08:03Sunrise');
+  });
+
+  it('anchors a window\'s tooltip at its deadline, not at its start', () => {
+    stubWidth(900);
+    mount({ day });
+    const [band] = screen.getAllByTestId(`scheduler-watchdog-${NIGHTLY}`);
+    const [deadline] = screen.getAllByTestId(`scheduler-watchdog-deadline-${NIGHTLY}`);
+    const beside = `${((8 + 3 / 60) / 24) * 900 + 12}px`;
+    fireEvent.mouseEnter(band);
+    expect(tipAt()[0]).toBe(beside);
+    fireEvent.mouseLeave(band);
+    fireEvent.mouseEnter(deadline);
+    expect(tipAt()[0]).toBe(beside);
+  });
+
+  it('draws a deadline that falls exactly on the axis start', () => {
+    mount({
+      day: dayData({
+        jobs: [nightlyEntry([fire('2026-11-03T01:00:00Z'), fire('2026-11-03T03:00:00Z')])],
+        watchdog: [{ ...WINDOW, opensAt: '2026-11-03T01:00:00Z', closesAt: '2026-11-03T02:00:00Z' }],
+      }),
+      zoom: 'closeup',
+    });
+    expect(attr(`scheduler-watchdog-deadline-${NIGHTLY}`, 'x')).toBe('-1');
+  });
+});
+
+describe('what stays put', () => {
+  it('keeps a fire\'s mark node when the picture is drawn again', () => {
+    const { rerender } = mount();
+    const mark = testId(`scheduler-fire-${NIGHTLY}-0`);
+    rerender({ nowMs: NOON + 30_000 });
+    expect(testId(`scheduler-fire-${NIGHTLY}-0`)).toBe(mark);
+  });
+
+  it('draws two repeating jobs in the same order in the labels and the plot', () => {
+    const hourly = dayRepeatingJob({
+      jobKey: 'hourly_poll', displayName: 'Hourly Poll', ticks: ['2026-11-03T01:00:00Z', '2026-11-03T02:00:00Z'],
+    });
+    mount({ day: dayData({ jobs: [pollEntry(), hourly] }), jobs: [] });
+    expect(screen.getAllByRole('button').map((row) => row.dataset.testid))
+      .toEqual(['scheduler-row-hourly_poll', `scheduler-row-${POLL}`]);
+    expect(screen.getAllByTestId(/^scheduler-day-row-/).map((row) => row.dataset.testid))
+      .toEqual(['scheduler-day-row-hourly_poll', `scheduler-day-row-${POLL}`]);
+  });
+});
