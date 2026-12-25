@@ -1423,6 +1423,88 @@ describe('the place panel shares Ask\'s column (K5)', () => {
 
       expect(document.activeElement).not.toBe(card);
     });
+
+    /** A focusable element beside Ask's slot, as a pick card or Ask's scroller is. */
+    function beside(testId) {
+      const node = document.createElement('button');
+      if (testId) node.setAttribute('data-testid', testId);
+      slotNode.parentElement.appendChild(node);
+      return node;
+    }
+
+    /** The selected place's marker, as the label layer (mocked here) would draw it in the pane. */
+    function selectedMarker() {
+      const marker = screen.getByTestId('wf-map-pane').appendChild(document.createElement('button'));
+      Object.assign(marker.dataset, { testid: 'map-label-chip', selected: 'true' });
+      return marker;
+    }
+
+    const PICKS = { askPicks: TWO, askAnswerId: 5, onSelectAskPick: vi.fn() };
+
+    it('returns focus to the selected marker when no pick card opened the panel, without scrolling', async () => {
+      await renderBesideDock({ planHandoff: NEAR_DOOR });
+      const scroller = beside('ask-dock-scroller');
+      const marker = selectedMarker();
+      const focus = vi.spyOn(marker, 'focus');
+
+      await act(async () => { lastCallout().onBackToAsk(); });
+
+      expect(document.activeElement).toBe(marker);
+      expect(document.activeElement).not.toBe(scroller);
+      expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+      marker.remove();
+    });
+
+    it('prefers the pick card that opened the panel over the place\'s marker', async () => {
+      await renderBesideDock({ ...PICKS, planHandoff: NEAR_DOOR });
+      const card = beside();
+      offer.pickRef.current(1, { opener: card });
+      const marker = selectedMarker();
+
+      await act(async () => { lastCallout().onBackToAsk(); });
+
+      expect(document.activeElement).toBe(card);
+      marker.remove();
+    });
+
+    it('passes over a pick card that has left the page', async () => {
+      await renderBesideDock({ ...PICKS, planHandoff: NEAR_DOOR });
+      const scroller = beside('ask-dock-scroller');
+      const card = beside();
+      offer.pickRef.current(1, { opener: card });
+      card.remove();
+
+      await act(async () => { lastCallout().onBackToAsk(); });
+
+      expect(document.activeElement).toBe(scroller);
+    });
+
+    it('takes the panel down before it moves focus, so Ask is no longer covered by then', async () => {
+      await renderBesideDock({ ...PICKS, planHandoff: NEAR_DOOR });
+      const card = beside();
+      offer.pickRef.current(1, { opener: card });
+      let panelUpAtFocus = null;
+      vi.spyOn(card, 'focus').mockImplementation(() => {
+        panelUpAtFocus = screen.queryByTestId('probe-callout') != null;
+      });
+
+      await act(async () => { lastCallout().onBackToAsk(); });
+
+      expect(panelUpAtFocus).toBe(false);
+    });
+
+    it('forgets the pick card once it has returned there: the same place reopened from its marker does not', async () => {
+      await renderBesideDock({ ...PICKS, planHandoff: NEAR_DOOR });
+      const scroller = beside('ask-dock-scroller');
+      const card = beside();
+      offer.pickRef.current(1, { opener: card });
+      await act(async () => { lastCallout().onBackToAsk(); });
+      await act(async () => { lastLabels().onSelect('Near'); });
+
+      await act(async () => { lastCallout().onBackToAsk(); });
+
+      expect(document.activeElement).toBe(scroller);
+    });
   });
 
   it('tells a dock that opens over a place that one is up, so it mounts without taking focus', async () => {
