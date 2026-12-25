@@ -1160,3 +1160,53 @@ describe('MapCallout, the phone card follows the map and survives a bare one', (
     expect(currentMap.flyTo).toHaveBeenCalledWith([55.6, -1.7], 12.6);
   });
 });
+
+describe('MapCallout, what the phone sheet split is about to move', () => {
+  let restore;
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(266, 260); });
+  afterEach(() => restore());
+
+  const HIDE = { ...LOCATION, locationType: ['WILDLIFE'] };
+
+  it('draws one decorative ring at the place, on the map and not in the sheet', async () => {
+    await mount();
+    const ring = screen.getByTestId('map-selection-ring');
+
+    expect(ring).toHaveClass('wf-selmk', { exact: true });
+    expect(ring).toHaveAttribute('aria-hidden', 'true');
+    const point = currentMap.latLngToContainerPoint([LOCATION.lat, LOCATION.lon]);
+    expect(ring).toHaveStyle({ left: `${point.x}px`, top: `${point.y}px` });
+    expect(ring.parentElement).toBe(currentMap.getContainer().parentElement);
+  });
+
+  it('hides the ring on a map that cannot say where the place is', async () => {
+    currentMap = { ...makeMap(), latLngToContainerPoint: undefined };
+    await mount();
+
+    expect(screen.getByTestId('map-selection-ring')).toHaveStyle({ display: 'none' });
+  });
+
+  it('prints the served miles beside the drive on the go button', async () => {
+    await mount({ driveMinutes: 108, distanceMiles: 62 });
+
+    expect(screen.getByTestId('map-callout-go-sub')).toHaveTextContent('1h 48min drive · 62 mi');
+  });
+
+  it('drops the drive from the head of a past window', async () => {
+    await mount({ driveMinutes: 108, event: PAST_SUNSET_EVENT });
+
+    expect(screen.getByTestId('map-callout')).not.toHaveTextContent('1h 48min');
+  });
+
+  it('keeps the drive in the head of a window still to come', async () => {
+    await mount({ driveMinutes: 108 });
+
+    expect(screen.getByTestId('map-callout-close').closest('.wf-psheet')).toHaveTextContent('1h 48min');
+  });
+
+  it('draws no card for a hide with no window outside day mode', async () => {
+    await mount({ location: HIDE, event: null, rating: null });
+
+    expect(screen.queryByTestId('map-callout')).toBeNull();
+  });
+});
