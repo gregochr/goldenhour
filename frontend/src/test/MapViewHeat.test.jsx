@@ -3869,6 +3869,7 @@ describe('MapView heat — the map night island follows the window kind, not the
     expect(heatLayerProps.surface).toBe('dark');
   });
 });
+
 describe('MapView heat — the reset row names a shaped body\'s segment frame', () => {
   const press = (testId) => fireEvent.click(screen.getByTestId(testId));
   const shaped = { shaped: true, allowedBounds: [[54.4, -3.2], [55.2, -1.4]] };
