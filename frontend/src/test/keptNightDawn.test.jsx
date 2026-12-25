@@ -172,7 +172,7 @@ describe('a night kept by the map while the date moves under it', () => {
     expect(map.now().nightDate).toBe(day(2));
   });
 
-  it.each([['the aurora banner', 'aurora'], ['Coming up', 'astro']])(
+  it.each([['the aurora banner', 'aurora'], ['a night’s address', 'astro']])(
     'holds through %s and the roll in one commit, then gives way to its row', async (_door, kind) => {
       const map = await open();
       await map.keep('AURORA');
@@ -183,7 +183,7 @@ describe('a night kept by the map while the date moves under it', () => {
     },
   );
 
-  it.each([['the aurora banner', 'aurora'], ['Coming up', 'astro']])(
+  it.each([['the aurora banner', 'aurora'], ['a night’s address', 'astro']])(
     'holds through %s until its row comes, after the roll too', async (_door, kind) => {
       const map = await open();
       await map.keep('AURORA');
