@@ -331,11 +331,6 @@
       300
     ]
   },
-  "com/gregochr/goldenhour/service/batch/BatchResultProcessor.java": {
-    "FileLength": [
-      586
-    ]
-  },
   "com/gregochr/goldenhour/service/batch/BatchSubmissionService.java": {
     "MethodLength": [
       64

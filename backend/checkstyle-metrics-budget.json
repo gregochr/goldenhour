@@ -178,9 +178,6 @@
   "com/gregochr/goldenhour/service/ask/tools/PlaceMatching.java": {
     "NPathComplexity": 1
   },
-  "com/gregochr/goldenhour/service/batch/BatchResultProcessor.java": {
-    "FileLength": 1
-  },
   "com/gregochr/goldenhour/service/batch/BatchSubmissionService.java": {
     "MethodLength": 1
   },
