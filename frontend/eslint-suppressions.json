@@ -25,11 +25,6 @@
       "count": 1
     }
   },
-  "src/components/ChangePasswordPage.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/DispositionBreakdown.jsx": {
     "max-lines-per-function": {
       "count": 1
@@ -49,11 +44,6 @@
     }
   },
   "src/components/InfoTip.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/LoginPage.jsx": {
     "max-lines-per-function": {
       "count": 1
     }
@@ -304,11 +294,6 @@
       "count": 1
     }
   },
-  "src/components/auth/ForgotPasswordPage.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/auth/PasswordInput.jsx": {
     "complexity": {
       "count": 1
@@ -318,11 +303,6 @@
     "complexity": {
       "count": 1
     },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/auth/ResetPasswordPage.jsx": {
     "max-lines-per-function": {
       "count": 1
     }
