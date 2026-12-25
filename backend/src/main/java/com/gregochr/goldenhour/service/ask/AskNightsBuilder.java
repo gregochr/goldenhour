@@ -55,7 +55,6 @@ final class AskNightsBuilder {
         this.auroraStateCache = auroraStateCache;
     }
 
-
     /**
      * Tonight's and tomorrow night's forecasts, or none when the read fails: the nights are an extra
      * surface, and Ask still answers about the solar windows without them.
@@ -180,9 +179,8 @@ final class AskNightsBuilder {
      * snapshot to read instead. An admin starting a simulation between the check and the level/Kp reads would
      * publish the fake alert into a snapshot memoised for {@value AskSnapshotBuilder#MEMO_SECONDS} seconds
      * and served to PRO askers. The cache writes a new simulation before it writes the level, so a reader that
-     * has seen a fake level
-     * is bound to see the simulation on a read made after it: the check is therefore made again once
-     * the alert fields are in hand, and the state is discarded if a simulation is now active.
+     * has seen a fake level is bound to see the simulation on a read made after it: the check is therefore made
+     * again once the alert fields are in hand, and the state is discarded if a simulation is now active.
      */
     private AskSnapshot.AuroraState auroraState() {
         if (auroraStateCache.getSimulatedData() != null) {

@@ -142,7 +142,12 @@ class AskSnapshotBuilderGoldenTest {
 
     private static AuroraForecastResultEntity aurora(LocationEntity location, LocalDate date, int stars,
             boolean triaged) {
-        return AuroraForecastResultEntity.builder().location(location).forecastDate(date).runTimestamp(AFTERNOON)
+        return aurora(location, date, stars, triaged, AFTERNOON);
+    }
+
+    private static AuroraForecastResultEntity aurora(LocationEntity location, LocalDate date, int stars,
+            boolean triaged, Instant run) {
+        return AuroraForecastResultEntity.builder().location(location).forecastDate(date).runTimestamp(run)
                 .stars(stars).summary("Aurora " + location.getName()).triaged(triaged)
                 .triageReason(triaged ? "Overcast" : null).alertLevel("MODERATE").maxKp(6.0).build();
     }
@@ -172,7 +177,8 @@ class AskSnapshotBuilderGoldenTest {
                 astro(whitby, tonight, AFTERNOON, 5), astro(kielder, tonight, AFTERNOON.minusSeconds(86_400), 5),
                 astro(wood, tonight, AFTERNOON, 5)));
         when(auroraRepository.findByForecastDateAndSimulatedFalseFetchingLocation(tonight)).thenReturn(List.of(
-                aurora(whitby, tonight, 4, false), aurora(kielder, tonight, 3, true)));
+                aurora(whitby, tonight, 4, false, AFTERNOON.minusSeconds(3_600)),
+                aurora(kielder, tonight, 3, true)));
         when(auroraRepository.findByForecastDateAndSimulatedFalseFetchingLocation(tonight.plusDays(1)))
                 .thenReturn(List.of(aurora(kielder, tonight.plusDays(1), 2, false)));
         when(astroService.resolveNightWindow(org.mockito.ArgumentMatchers.argThat(
