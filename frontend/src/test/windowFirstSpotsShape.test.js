@@ -28,6 +28,17 @@ const FACTS = [{
   locationId: 1, tideState: 'HIGH', tideAligned: false, tideAlignmentQuality: 'GOOD',
 }];
 
+/** A spot's last keys when the reader has no reach entry and the window serves no tide fact for it. */
+const NO_REACH_NO_TIDE = {
+  driveMinutes: null,
+  distanceMiles: null,
+  driveStatus: null,
+  far: false,
+  tideState: null,
+  tideAligned: null,
+  tideQuality: null,
+};
+
 function expectExactly(actual, expected) {
   expect(actual).toStrictEqual(expected);
   expect(Object.keys(actual)).toEqual(Object.keys(expected));
@@ -68,13 +79,7 @@ describe('buildWindowSpots — the whole spot', () => {
       solarEventTime: null,
       rating: null,
       sky: null,
-      driveMinutes: null,
-      distanceMiles: null,
-      driveStatus: null,
-      far: false,
-      tideState: null,
-      tideAligned: null,
-      tideQuality: null,
+      ...NO_REACH_NO_TIDE,
     });
   });
 
@@ -90,13 +95,7 @@ describe('buildWindowSpots — the whole spot', () => {
       rating: null,
       gated: true,
       sky: 'CLEAR',
-      driveMinutes: null,
-      distanceMiles: null,
-      driveStatus: null,
-      far: false,
-      tideState: null,
-      tideAligned: null,
-      tideQuality: null,
+      ...NO_REACH_NO_TIDE,
     });
   });
 

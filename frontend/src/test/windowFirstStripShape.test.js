@@ -140,6 +140,23 @@ const EMPTY_TAIL = {
   tide: null,
 };
 
+/** The middle of a descriptor when nothing is served: from the verdict figures to the pool. */
+const NOTHING_SERVED = {
+  ...EMPTY_FIELDS, away: false, confidence: null, movement: null, pool: [],
+};
+
+/** A window that has no card: named and timed from the day summary, whose instant rides as awayEventIso. */
+const UNCARDED = {
+  ...HEAD,
+  label: 'Tomorrow sunset',
+  time: '20:30',
+  verdict: 'AWAITING',
+  verdictLabel: 'Not scored',
+  ...NOTHING_SERVED,
+  awayEventIso: '2026-08-05T19:30:00',
+  ...EMPTY_TAIL,
+};
+
 const build = (cards, travel = new Set()) => buildHeatStripCards(
   EVENTS, cards, travel, DAYS, '2026-08-04',
 )[0];
@@ -170,11 +187,7 @@ describe('buildHeatStripCards — the whole descriptor', () => {
       time: undefined,
       verdict: 'AWAITING',
       verdictLabel: 'Not scored',
-      ...EMPTY_FIELDS,
-      away: false,
-      confidence: null,
-      movement: null,
-      pool: [],
+      ...NOTHING_SERVED,
       eventIso: null,
       warningIds: [],
       placeIds: [],
@@ -183,20 +196,7 @@ describe('buildHeatStripCards — the whole descriptor', () => {
   });
 
   it('describes a window with no card from the day summary', () => {
-    expectExactly(build([]), {
-      ...HEAD,
-      label: 'Tomorrow sunset',
-      time: '20:30',
-      verdict: 'AWAITING',
-      verdictLabel: 'Not scored',
-      ...EMPTY_FIELDS,
-      away: false,
-      confidence: null,
-      movement: null,
-      pool: [],
-      awayEventIso: '2026-08-05T19:30:00',
-      ...EMPTY_TAIL,
-    });
+    expectExactly(build([]), UNCARDED);
   });
 
   it('blanks verdict, reason, sky, early promise and movement on an away day even with a card', () => {
@@ -214,18 +214,7 @@ describe('buildHeatStripCards — the whole descriptor', () => {
 
   it('gives an away day with no card only the away instant', () => {
     expectExactly(build([], AWAY), {
-      ...HEAD,
-      label: 'Tomorrow sunset',
-      time: '20:30',
-      verdict: null,
-      verdictLabel: 'Not forecast',
-      ...EMPTY_FIELDS,
-      away: true,
-      confidence: null,
-      movement: null,
-      pool: [],
-      awayEventIso: '2026-08-05T19:30:00',
-      ...EMPTY_TAIL,
+      ...UNCARDED, verdict: null, verdictLabel: 'Not forecast', away: true,
     });
   });
 
