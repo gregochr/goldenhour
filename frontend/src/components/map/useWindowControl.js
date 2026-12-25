@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useMapScreen } from '../../context/MapScreenContext.jsx';
+import { useOlderDayFailure } from '../../context/OlderDayFailureContext.jsx';
 import { foreignModalOverPaneOf } from '../../utils/mapForeignModal.js';
 import {
   fitKeyOf, fitSignature, flashPhaseOf, keyAction, menuFitMode, menuScrollTarget, overflows, stepTarget,
@@ -25,6 +27,24 @@ export function useFlashPhase(flashKey) {
     return () => { clearTimeout(flashTimer); clearTimeout(fadeTimer); };
   }, [flashKey]);
   return flashPhaseOf(flashKey, flashDoneKey, fadeDoneKey);
+}
+
+/**
+ * Drops a failed older-day load when the reader moves to another window or the map view closes (it stays mounted).
+ * Opening and closing the menu does not.
+ */
+export function useClearOlderDayFailure(activeId) {
+  const offer = useOlderDayFailure();
+  const clear = offer?.clear;
+  const failed = offer?.date;
+  const viewOpen = useMapScreen()?.open ?? true;
+  const seen = useRef(activeId);
+  useEffect(() => {
+    if (seen.current === activeId && viewOpen) return;
+    seen.current = activeId;
+    clear?.();
+    // `failed` is a dependency so that a load failing after the view has closed is dropped too.
+  }, [activeId, viewOpen, failed, clear]);
 }
 
 /**

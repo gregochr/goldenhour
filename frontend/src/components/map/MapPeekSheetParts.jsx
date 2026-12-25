@@ -182,11 +182,11 @@ export function PeekEarlierHeader() {
  *
  * @param {{line: string}} props the line
  */
-export function PeekNoStoredLine({ line }) {
-  return <div data-testid="wf-map-peek-none" className="wf-map-peek-none">{line}</div>;
+export function PeekNoStoredLine({ line, testId = 'wf-map-peek-none' }) {
+  return <div data-testid={testId} className="wf-map-peek-none">{line}</div>;
 }
 
-PeekNoStoredLine.propTypes = { line: PropTypes.string.isRequired };
+PeekNoStoredLine.propTypes = { line: PropTypes.string.isRequired, testId: PropTypes.string };
 
 /**
  * The EARLIER group's Load row.

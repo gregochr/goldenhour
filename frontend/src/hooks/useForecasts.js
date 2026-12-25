@@ -185,6 +185,9 @@ export function useForecasts() {
   const [olderDayLoading, setOlderDayLoading] = useState(null);
   const loadedDaysRef = useRef(new Set());
   const loadingDayRef = useRef(null);
+  // The older day whose load last failed, for the map's own line; `error` below is a different, shared thing.
+  const [olderDayFailure, setOlderDayFailure] = useState(null);
+  const clearOlderDayFailure = useCallback(() => setOlderDayFailure(null), []);
 
   // Request numbering: a response older than one already applied is dropped whole. Without it a slow
   // pre-save request landing after the post-save refresh puts back forecasts shaped by the old
@@ -245,6 +248,7 @@ export function useForecasts() {
     if (!date || getRewindTo() || loadedDaysRef.current.has(date) || loadingDayRef.current) return;
     loadingDayRef.current = date;
     setOlderDayLoading(date);
+    setOlderDayFailure(null);
     setError(null);
     try {
       const rows = await fetchForecastsForDate(date);
@@ -256,6 +260,7 @@ export function useForecasts() {
       // User-initiated, so it speaks (unlike a background revalidation) and leaves the roster
       // exactly as it was: nothing is recorded as loaded, so the same day is offered again.
       setError(apiErrorMessage(err, err?.message || 'Failed to load the earlier day. Please try again.'));
+      setOlderDayFailure(date);
     } finally {
       loadingDayRef.current = null;
       setOlderDayLoading(null);
@@ -289,5 +294,6 @@ export function useForecasts() {
 
   return {
     locations, loading, error, refresh, loadOlderDay, olderDayLoading, loadedPastDays, emptyPastDays,
+    olderDayFailure, clearOlderDayFailure,
   };
 }

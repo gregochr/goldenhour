@@ -1,4 +1,5 @@
 import React from 'react';
+import { OlderDayFailureProvider } from '../../context/OlderDayFailureContext.jsx';
 import PropTypes from 'prop-types';
 import WindowFirstShell from '../WindowFirstShell.jsx';
 import HealthStatusPill, { HealthStatusDot, HealthStatusMenuLine } from '../HealthStatusPill.jsx';
@@ -71,7 +72,8 @@ export default function AppMain({
           while a POST sees the real clock (plan §1 #21). Without a provider `useAsk()` is Ask
           "off" and no Ask surface exists. `RewindGate` remounts this whole tree on every change,
           so the choice never has to flip in place. */}
-      <AskWhenLive rewound={Boolean(rewind)}>
+      {/* Round the shell, so the map pane it is handed can say which older day failed to load. */}
+      <OlderDayFailureProvider date={forecasts.olderDayFailure} onClear={forecasts.clearOlderDayFailure}><AskWhenLive rewound={Boolean(rewind)}>
         <WindowFirstShell
           placesHintDue={placesHintDue}
           onDismissPlacesHint={dismissPlacesHint}
@@ -143,7 +145,7 @@ export default function AppMain({
           onOpenOperations={isAdmin ? () => operations.open() : undefined}
           onCloseOperations={operations.close}
         />
-      </AskWhenLive>
+      </AskWhenLive></OlderDayFailureProvider>
     </main>
   );
 }
@@ -166,7 +168,12 @@ AppMain.propTypes = {
     dismissPlacesHint: PropTypes.func.isRequired,
     settlePlacesHint: PropTypes.func.isRequired,
   }).isRequired,
-  forecasts: PropTypes.shape({ loading: PropTypes.bool.isRequired, error: PropTypes.string }).isRequired,
+  forecasts: PropTypes.shape({
+    loading: PropTypes.bool.isRequired,
+    error: PropTypes.string,
+    olderDayFailure: PropTypes.string,
+    clearOlderDayFailure: PropTypes.func,
+  }).isRequired,
   dateDomain: PropTypes.shape({
     visibleLocations: PropTypes.array.isRequired,
     allDates: PropTypes.arrayOf(PropTypes.string).isRequired,
