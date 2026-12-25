@@ -469,4 +469,30 @@ assert_eq "crafted keep: exit 0" 0 "$RC"
 assert_eq "crafted keep: survivors" "$ALL" "$(survivors)"
 assert_file_missing "crafted keep: nothing ran" "$CASE/pwned"
 
+echo "-- retention: this release's set survives even when it is the OLDEST by time"
+# The other points are dated after the new one, so only the current-version guard can save it.
+new_case
+seed_point v1 209901010000; seed_point v2 209901020000
+PRE_RELEASE_KEEP=1 run_backup v8
+assert_eq "exit 0" 0 "$RC"
+assert_eq "older seed pruned" 0 "$(set_count v1)"
+assert_eq "newest seed kept" 4 "$(set_count v2)"
+assert_eq "this release's set is whole" 4 "$(set_count v8)"
+
+echo "-- retention: a complete manifest with no dump is not a usable point"
+new_case
+seed_point v1 202601010000; seed_point v2 202601020000; seed_point v3 202601030000
+rm "$R/goldenhour_pre-v3.sql.gz"
+PRE_RELEASE_KEEP=3 run_backup v8
+assert_eq "exit 0" 0 "$RC"
+assert_eq "the oldest good point is not pushed out" 4 "$(set_count v1)"
+assert_not_contains "nothing pruned" "$OUT" "pruned old"
+
+echo "-- the database container must answer exactly true"
+new_case
+printf '#!/bin/bash\ncase "$*" in *State.Running*) echo untrue ;; esac\nexit 0\n' > "$CASE/bin/docker"
+run_backup v8
+assert_eq "exit 1" 1 "$RC"
+assert_contains "says it is not running" "$OUT" "is not running here"
+
 finish_tests

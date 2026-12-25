@@ -281,4 +281,13 @@ run_rollback v9 v9
 assert_eq "exit 0" 0 "$RC"
 assert_not_contains "no report" "$OUT" "DID NOT FINISH"
 
+echo "-- the confirmation is compared as text, not as a pattern"
+new_case
+seed_manifest
+mv "$R/v9.json" "$R/v9*.json"
+run_rollback v9x 'v9*'
+assert_eq "exit 0" 0 "$RC"
+assert_contains "aborted" "$OUT" "Aborted. Nothing changed."
+assert_not_contains "nothing stopped" "$(cat "$CALL_LOG")" "compose"
+
 finish_tests
