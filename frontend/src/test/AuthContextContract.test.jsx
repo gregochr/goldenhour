@@ -130,6 +130,18 @@ describe('AuthContext: storage and state after each way a session changes', () =
     expect(ForecastApi.clearForecastDetailCache).toHaveBeenCalledTimes(clears);
   });
 
+  it('recounts the days left from the expiry a refresh brings', async () => {
+    await mountMidRegistration();
+    const before = auth.sessionDaysRemaining;
+    AuthApi.refreshAccessToken.mockResolvedValue({
+      accessToken: 'access-3', refreshExpiresAt: '2097-01-01T00:00:00Z',
+    });
+
+    await run(() => auth.refreshSession());
+
+    expect(auth.sessionDaysRemaining).toBeLessThan(before);
+  });
+
   it('counts no days left once signed out or expired', async () => {
     await mountMidRegistration();
     expect(auth.sessionDaysRemaining).toBeGreaterThan(0);
