@@ -140,14 +140,6 @@
       "count": 1
     }
   },
-  "src/components/locations/DrivePointField.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/locations/LocationAddForm.jsx": {
     "complexity": {
       "count": 1
@@ -276,25 +268,12 @@
       "count": 1
     }
   },
-  "src/components/scheduler/AllJobsTab.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/scheduler/CronTimesEditor.jsx": {
     "complexity": {
       "count": 1
     },
     "max-lines-per-function": {
       "count": 1
-    }
-  },
-  "src/components/scheduler/JobPanelSections.jsx": {
-    "complexity": {
-      "count": 2
     }
   },
   "src/components/scheduler/JobSchedule.jsx": {
@@ -305,30 +284,7 @@
       "count": 1
     }
   },
-  "src/components/scheduler/SchedulerJobPanel.jsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/components/scheduler/SunOffsetField.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/scheduler/day/DayArrows.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/scheduler/day/DayJobsTab.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/scheduler/day/DayMarks.jsx": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
@@ -423,22 +379,6 @@
     }
   },
   "src/hooks/useHeatCanvas.js": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/hooks/useLocationAdd.js": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/hooks/useLocationEditor.js": {
     "complexity": {
       "count": 1
     },

@@ -176,14 +176,7 @@ public class CycleLocationOutcomeResolver {
     @Transactional(readOnly = true)
     public Map<Long, CyclePlaceEvidence> resolve(Long pipelineRunId) {
         List<ForecastBatchEntity> batches = forecastBatchRepository.findByPipelineRunId(pipelineRunId);
-        List<Long> jobRunIds = new ArrayList<>(batches.stream()
-                .map(ForecastBatchEntity::getJobRunId)
-                .filter(Objects::nonNull)
-                .distinct()
-                .toList());
-        pipelineRunRepository.findDispositionJobRunId(pipelineRunId)
-                .filter(recorded -> !jobRunIds.contains(recorded))
-                .ifPresent(jobRunIds::add);
+        List<Long> jobRunIds = dispositionJobRunIds(pipelineRunId, batches);
         List<String> batchIds = batches.stream()
                 .filter(b -> b.getBatchType() == BatchType.FORECAST)
                 .map(ForecastBatchEntity::getAnthropicBatchId)
@@ -191,37 +184,12 @@ public class CycleLocationOutcomeResolver {
                 .toList();
 
         Map<Long, Tally> tallies = new LinkedHashMap<>();
-        if (!jobRunIds.isEmpty()) {
-            for (CycleDisposition row : dispositionRepository.findCycleDispositions(jobRunIds)) {
-                foldDisposition(tallies, row);
-            }
-        }
-        if (!batchIds.isEmpty()) {
-            for (BatchCallOutcome row : apiCallLogRepository.findBatchCallOutcomes(batchIds)) {
-                foldBatchResult(tallies, row, pipelineRunId);
-            }
-        }
-
+        foldDispositions(tallies, jobRunIds);
+        foldBatchResults(tallies, batchIds, pipelineRunId);
         if (!batches.isEmpty()) {
-            for (CycleScoredComponent row : forecastScoreRepository.findScoredComponentsByPipelineRun(
-                    pipelineRunId, SCORED_LANE_BY_TYPE_ID.keySet())) {
-                Lane lane = SCORED_LANE_BY_TYPE_ID.get(row.forecastTypeId());
-                if (lane != null) {
-                    tallies.computeIfAbsent(row.locationId(), id -> new Tally()).succeeded.add(lane);
-                }
-            }
+            foldScoredComponents(tallies, pipelineRunId);
         }
-
-        List<String> unloggedBatches = batches.stream()
-                .filter(b -> b.getBatchType() == BatchType.FORECAST && b.getJobRunId() == null)
-                .map(ForecastBatchEntity::getAnthropicBatchId)
-                .toList();
-        boolean incomplete = !unloggedBatches.isEmpty();
-        if (incomplete) {
-            LOG.warn("Pipeline run {}: audit evidence is incomplete (forecast batch(es) {} have no "
-                    + "job run, so their results were never logged), so no failure is counted for "
-                    + "this cycle; successes still count", pipelineRunId, unloggedBatches);
-        }
+        boolean incomplete = auditIncomplete(batches, pipelineRunId);
 
         Map<Long, CyclePlaceEvidence> evidence = new HashMap<>();
         tallies.forEach((locationId, tally) -> {
@@ -230,6 +198,63 @@ public class CycleLocationOutcomeResolver {
                     ? CyclePlaceEvidence.nothing() : placeEvidence);
         });
         return evidence;
+    }
+
+    /** The job runs that may hold this cycle's dispositions: its batches', then the recorded anchor. */
+    private List<Long> dispositionJobRunIds(Long pipelineRunId, List<ForecastBatchEntity> batches) {
+        List<Long> jobRunIds = new ArrayList<>(batches.stream()
+                .map(ForecastBatchEntity::getJobRunId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList());
+        pipelineRunRepository.findDispositionJobRunId(pipelineRunId)
+                .filter(recorded -> !jobRunIds.contains(recorded))
+                .ifPresent(jobRunIds::add);
+        return jobRunIds;
+    }
+
+    private void foldDispositions(Map<Long, Tally> tallies, List<Long> jobRunIds) {
+        if (jobRunIds.isEmpty()) {
+            return;
+        }
+        for (CycleDisposition row : dispositionRepository.findCycleDispositions(jobRunIds)) {
+            foldDisposition(tallies, row);
+        }
+    }
+
+    private void foldBatchResults(Map<Long, Tally> tallies, List<String> batchIds, Long pipelineRunId) {
+        if (batchIds.isEmpty()) {
+            return;
+        }
+        for (BatchCallOutcome row : apiCallLogRepository.findBatchCallOutcomes(batchIds)) {
+            foldBatchResult(tallies, row, pipelineRunId);
+        }
+    }
+
+    /** The second source of success evidence: the component rows the cycle wrote. */
+    private void foldScoredComponents(Map<Long, Tally> tallies, Long pipelineRunId) {
+        for (CycleScoredComponent row : forecastScoreRepository.findScoredComponentsByPipelineRun(
+                pipelineRunId, SCORED_LANE_BY_TYPE_ID.keySet())) {
+            Lane lane = SCORED_LANE_BY_TYPE_ID.get(row.forecastTypeId());
+            if (lane != null) {
+                tallies.computeIfAbsent(row.locationId(), id -> new Tally()).succeeded.add(lane);
+            }
+        }
+    }
+
+    /** Whether a forecast batch never logged its results, so no failure can be counted (WARNs once). */
+    private static boolean auditIncomplete(List<ForecastBatchEntity> batches, Long pipelineRunId) {
+        List<String> unloggedBatches = batches.stream()
+                .filter(b -> b.getBatchType() == BatchType.FORECAST && b.getJobRunId() == null)
+                .map(ForecastBatchEntity::getAnthropicBatchId)
+                .toList();
+        if (unloggedBatches.isEmpty()) {
+            return false;
+        }
+        LOG.warn("Pipeline run {}: audit evidence is incomplete (forecast batch(es) {} have no "
+                + "job run, so their results were never logged), so no failure is counted for "
+                + "this cycle; successes still count", pipelineRunId, unloggedBatches);
+        return true;
     }
 
     private static void foldDisposition(Map<Long, Tally> tallies, CycleDisposition row) {
