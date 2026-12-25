@@ -66,6 +66,13 @@ import java.time.LocalDateTime;
  *                                   {@code null} when no wanted water has a usable time. Timing
  *                                   only (never height, level, size or lunar), and <em>not</em>
  *                                   gated on {@link #tideAligned}
+ * @param tideGood                   {@link #tideAligned}, or a {@link #waterLevelRank} of at most
+ *                                   25
+ * @param waterLevelRank             percentage of the place's past year of sunrise and sunset water
+ *                                   levels at or above this one (high water wanted) or at or below
+ *                                   it (low water wanted); {@code null} unless exactly one of the
+ *                                   two is wanted, or when it cannot be ranked. A size at this
+ *                                   moment: never feeds king, spring or hot topics
  */
 public record TideDerivation(
         TideState tideState,
@@ -85,7 +92,48 @@ public record TideDerivation(
         BigDecimal springTideThresholdMetres,
         BigDecimal avgRangeMetres,
         Double tideAlignmentQuality,
-        Integer tideMatch) {
+        Integer tideMatch,
+        boolean tideGood,
+        Double waterLevelRank) {
+
+    /**
+     * Legacy 18-field constructor, retained so the call sites that predate {@link #tideGood} keep
+     * compiling unchanged. With no rank, {@code tideGood} is {@code tideAligned}.
+     *
+     * @param tideState                  tide state at the solar event
+     * @param nextHighTideTime           time of the next high tide
+     * @param nextHighTideHeightMetres   height of the next high tide, or {@code null}
+     * @param nextLowTideTime            time of the next low tide
+     * @param nextLowTideHeightMetres    height of the next low tide, or {@code null}
+     * @param tideAligned                whether the tide aligns within the tight window
+     * @param widenedAligned             whether the tide aligns within the widened window
+     * @param nearestHighTideTime        time of the nearest high tide to the solar event
+     * @param nearestLowTideTime         time of the nearest low tide to the solar event
+     * @param lunarTideType              lunar classification for the date
+     * @param lunarPhase                 moon phase name for the date
+     * @param moonAtPerigee              whether the moon is at perigee, or {@code null}
+     * @param heightAboveP95             true if the next high tide exceeds the historical P95
+     * @param heightAboveSpringThreshold true if the next high tide exceeds the spring threshold
+     * @param springTideThresholdMetres  the location's spring-tide height threshold, or
+     *                                   {@code null}
+     * @param avgRangeMetres             the location's average tidal range, or {@code null}
+     * @param tideAlignmentQuality       the alignment quality, or {@code null}
+     * @param tideMatch                  the tide match, or {@code null}
+     */
+    public TideDerivation(TideState tideState, LocalDateTime nextHighTideTime,
+            BigDecimal nextHighTideHeightMetres, LocalDateTime nextLowTideTime,
+            BigDecimal nextLowTideHeightMetres, boolean tideAligned, boolean widenedAligned,
+            LocalDateTime nearestHighTideTime, LocalDateTime nearestLowTideTime,
+            LunarTideType lunarTideType, String lunarPhase, Boolean moonAtPerigee,
+            boolean heightAboveP95, boolean heightAboveSpringThreshold,
+            BigDecimal springTideThresholdMetres, BigDecimal avgRangeMetres,
+            Double tideAlignmentQuality, Integer tideMatch) {
+        this(tideState, nextHighTideTime, nextHighTideHeightMetres, nextLowTideTime,
+                nextLowTideHeightMetres, tideAligned, widenedAligned, nearestHighTideTime,
+                nearestLowTideTime, lunarTideType, lunarPhase, moonAtPerigee, heightAboveP95,
+                heightAboveSpringThreshold, springTideThresholdMetres, avgRangeMetres,
+                tideAlignmentQuality, tideMatch, tideAligned, null);
+    }
 
     /**
      * Legacy 16-field constructor, retained so the existing call sites (mostly tests) that
