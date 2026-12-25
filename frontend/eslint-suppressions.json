@@ -1,17 +1,4 @@
 {
-  "src/components/AuroraForecastModal.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/AuroraSimulateModal.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/HotTopicSimulation.jsx": {
     "max-lines-per-function": {
       "count": 1
@@ -297,14 +284,6 @@
       "count": 1
     }
   },
-  "src/components/runs/StartRunPanel.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/runs/day/DayDateBar.jsx": {
     "max-lines-per-function": {
       "count": 1
@@ -373,14 +352,6 @@
     },
     "max-lines-per-function": {
       "count": 2
-    }
-  },
-  "src/components/skyeval/SkyEvalView.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
     }
   },
   "src/components/subregions/SubRegionSettingsSection.jsx": {
