@@ -1,5 +1,6 @@
 import PropTypes from 'prop-types';
 import { textButtonClass } from '../users/userFormClasses.js';
+import { BUSY_BUTTON_SECONDARY } from '../../utils/busyButton.js';
 
 /**
  * The bar under the grid for a draft made with the Add panel closed: its dates, Clear, and Add range once it has an end.
@@ -11,7 +12,7 @@ import { textButtonClass } from '../users/userFormClasses.js';
  * @param {boolean} props.saving whether Add range is in flight
  * @param {string} props.error the refusal to show
  * @param {() => void} props.onClear drops the draft
- * @param {() => void} props.onAdd posts the draft
+ * @param {() => void} props.onAdd posts the draft; it must itself ignore a press while one is out
  */
 export default function DraftBar({ span, text, overlaps, saving, error, onClear, onAdd }) {
   return (
@@ -36,8 +37,9 @@ export default function DraftBar({ span, text, overlaps, saving, error, onClear,
       {span.end != null && (
         <button
           type="button"
-          className="btn-secondary max-[639px]:min-h-11"
-          disabled={overlaps || saving}
+          className={`btn-secondary max-[639px]:min-h-11 ${BUSY_BUTTON_SECONDARY}`}
+          disabled={overlaps}
+          aria-disabled={saving ? 'true' : undefined}
           onClick={onAdd}
           data-testid="travel-draft-add"
         >

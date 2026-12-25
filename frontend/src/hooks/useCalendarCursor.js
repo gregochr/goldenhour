@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { firstOfMonth, monthOf, sameMonth } from '../utils/travelDays.js';
 
 /**
@@ -27,8 +27,12 @@ export default function useCalendarCursor({
     setSeenSeq(focusRequest.seq);
     setFocusDate(focusRequest.iso);
   }
+  // Only a request made while this calendar is shown: one already held when it mounts has had its turn.
+  const focusedSeqRef = useRef(focusRequest?.seq ?? 0);
   useEffect(() => {
-    if (focusRequest) gridRef.current?.focus({ preventScroll: true });
+    if (!focusRequest || focusRequest.seq === focusedSeqRef.current) return;
+    focusedSeqRef.current = focusRequest.seq;
+    gridRef.current?.focus({ preventScroll: true });
   }, [focusRequest, gridRef]);
 
   function moveTo(iso) {

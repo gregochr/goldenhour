@@ -104,6 +104,7 @@ function groupedRows({ upcoming, past }, groupOpen, onToggleGroup) {
  * @param {Array<object>} props.ranges every served range, past included
  * @param {boolean} props.loading true until the first answer
  * @param {string|null} props.error the load error, if any
+ * @param {string[]} [props.notices] refusals that no panel or draft bar is left to show
  * @param {Date} props.now the real clock
  * @param {number|null} props.selectedId the open range's id
  * @param {{upcoming: boolean, past: boolean}} props.groupOpen which groups are expanded (Past starts collapsed)
@@ -114,7 +115,7 @@ function groupedRows({ upcoming, past }, groupOpen, onToggleGroup) {
  *   clock and the selection this pane already holds
  */
 export default function TravelDaysListPane({
-  ranges, loading, error = null, now, selectedId = null, groupOpen, onToggleGroup, onSelect, onAdd, calendar,
+  ranges, loading, error = null, notices = [], now, selectedId = null, groupOpen, onToggleGroup, onSelect, onAdd, calendar,
 }) {
   const { upcoming, past } = groupRanges(ranges, now);
   const rows = groupedRows({ upcoming, past }, groupOpen, onToggleGroup);
@@ -185,6 +186,14 @@ export default function TravelDaysListPane({
 
       <ErrorBanner message={error} data-testid="travel-error" />
 
+      {notices.length > 0 && (
+        <div role="alert" className="flex flex-col gap-2">
+          {notices.map((notice) => (
+            <ErrorBanner key={notice} message={notice} data-testid="travel-notice" />
+          ))}
+        </div>
+      )}
+
       {showFacts && (
         <TravelDaysCalendar ranges={ranges} now={now} selectedId={selectedId} {...calendar} />
       )}
@@ -198,6 +207,7 @@ TravelDaysListPane.propTypes = {
   ranges: PropTypes.arrayOf(PropTypes.object).isRequired,
   loading: PropTypes.bool.isRequired,
   error: PropTypes.string,
+  notices: PropTypes.arrayOf(PropTypes.string),
   now: PropTypes.instanceOf(Date).isRequired,
   selectedId: PropTypes.number,
   groupOpen: PropTypes.shape({ upcoming: PropTypes.bool, past: PropTypes.bool }).isRequired,

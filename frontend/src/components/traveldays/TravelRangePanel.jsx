@@ -6,6 +6,7 @@ import KvList from '../data/KvList.jsx';
 import TravelRangeForm from './TravelRangeForm.jsx';
 import useTravelRangeForm from '../../hooks/useTravelRangeForm.js';
 import useRemoveRange from '../../hooks/useRemoveRange.js';
+import useRemovals from '../../hooks/useRemovals.js';
 import { updateTravelDay } from '../../api/travelDayApi.js';
 import { PANEL_EDIT_FORM_ATTR } from '../../hooks/usePanelEscape.js';
 import { textButtonClass } from '../users/userFormClasses.js';
@@ -95,7 +96,7 @@ function RemoveRangeRow({ headingId, rangeId, removing, error, onRemove }) {
         </div>
         <button
           type="button"
-          className="rounded-lg border border-danger px-3 py-1.5 text-sm font-medium text-danger transition-colors hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-focus aria-disabled:opacity-40 max-[639px]:min-h-11"
+          className="min-w-[6.5rem] rounded-lg border border-danger px-3 py-1.5 text-sm font-medium text-danger transition-colors hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-focus aria-disabled:opacity-40 max-[639px]:min-h-11"
           aria-disabled={removing ? 'true' : undefined}
           onClick={onRemove}
           data-testid={`travel-day-delete-${rangeId}`}
@@ -132,13 +133,19 @@ RemoveRangeRow.propTypes = {
  * @param {() => void} props.onEditCancel closes it without saving
  * @param {() => void} props.onSaved called after a save, to reload the ranges and close the editor
  * @param {() => void} props.onRemoved called after the range was removed
+ * @param {object} [props.removals] the view's removals (see {@link useRemovals}); a panel used alone keeps its own
+ * @param {(message: string) => void} [props.onRemoveFailedUnseen] told of a removal refused after this panel had gone
  * @param {() => void} props.onClose closes the panel
  * @param {(saving: boolean) => void} props.onSavingChange told when a save or a remove starts and ends
  */
 export default function TravelRangePanel({
-  range, now, editing, onEditStart, onEditCancel, onSaved, onRemoved, onClose, onSavingChange,
+  range, now, editing, onEditStart, onEditCancel, onSaved, onRemoved, removals = undefined,
+  onRemoveFailedUnseen = undefined, onClose, onSavingChange,
 }) {
-  const { removing, removeError, remove } = useRemoveRange(range.id, { onRemoved, onSavingChange });
+  const ownRemovals = useRemovals();
+  const { removing, removeError, remove } = useRemoveRange(range.id, {
+    removals: removals ?? ownRemovals, onRemoved, onFailedUnseen: onRemoveFailedUnseen, onSavingChange,
+  });
   const removeHeadingId = useId();
 
   const title = rangeText(range, now);
@@ -214,6 +221,12 @@ TravelRangePanel.propTypes = {
   onEditCancel: PropTypes.func.isRequired,
   onSaved: PropTypes.func.isRequired,
   onRemoved: PropTypes.func.isRequired,
+  removals: PropTypes.shape({
+    busy: PropTypes.instanceOf(Set).isRequired,
+    begin: PropTypes.func.isRequired,
+    end: PropTypes.func.isRequired,
+  }),
+  onRemoveFailedUnseen: PropTypes.func,
   onClose: PropTypes.func.isRequired,
   onSavingChange: PropTypes.func.isRequired,
 };

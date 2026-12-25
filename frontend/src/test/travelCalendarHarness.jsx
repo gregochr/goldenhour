@@ -58,6 +58,21 @@ export function mountCalendar({ month = '2026-11-02', draft = null, ...extra } =
   return { spies, rerender, view };
 }
 
+/** A promise the test settles by hand. */
+export function deferred() {
+  let resolve;
+  let reject;
+  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+}
+
+/** A touch tap on a day: down, up, click. */
+export const tap = (iso) => {
+  down(iso, 'touch');
+  up(iso, 'touch');
+  click(iso);
+};
+
 export const grid = () => screen.getByRole('grid');
 export const cellFor = (iso) => screen.getByTestId(`travel-cell-${iso}`);
 export const cursorIso = () => {

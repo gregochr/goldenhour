@@ -302,7 +302,7 @@ describe('TravelDaysCalendar: the draft bar', () => {
     const draft = { start: '2026-11-16', end: '2026-11-17' };
     mountCalendar({ draft, draftSaving: true, draftError: 'No.' });
     expect(screen.getByTestId('travel-draft-add')).toHaveTextContent('Adding…');
-    expect(screen.getByTestId('travel-draft-add')).toBeDisabled();
+    expect(screen.getByTestId('travel-draft-add')).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByRole('alert')).toBe(screen.getByTestId('travel-draft-error'));
     expect(screen.getByRole('alert')).toHaveTextContent('No.');
   });

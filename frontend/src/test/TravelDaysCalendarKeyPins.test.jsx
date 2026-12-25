@@ -205,10 +205,10 @@ describe('TravelDaysCalendar: the header and focus', () => {
     expect(cursorIso()).toBe('2026-11-21');
   });
 
-  it('focuses, but moves no cursor, for a request already there at mount', () => {
+  it('neither focuses nor moves the cursor for a request already held at mount', () => {
     mountCalendar({ focusRequest: { iso: '2026-11-20', seq: 3 } });
-    expect(grid()).toHaveFocus();
-    expect(cursorIso()).toBe('2026-11-02');
+    expect(grid()).not.toHaveFocus();
+    expect(cursorIso()).toBeNull();
   });
 
   it('shows no cursor for a request in a month not shown', () => {
