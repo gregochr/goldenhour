@@ -100,7 +100,7 @@ public class ModelSelectionService {
     }
 
     /**
-     * The model a run type ran on before its latest switch.
+     * The model a run type was set to before its latest change.
      *
      * @param runType which run type to look up
      * @return the replaced model, or empty when not known

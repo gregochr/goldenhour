@@ -40,7 +40,7 @@ public class ModelSelectionEntity {
     private EvaluationModel activeModel;
 
     /**
-     * The model this run type ran on before its latest switch, or null when not known. Display only (the Sky
+     * The model this run type was set to before its latest change, or null when not known. Display only (the Sky
      * Eval chart); nothing runs on it.
      */
     @Enumerated(EnumType.STRING)

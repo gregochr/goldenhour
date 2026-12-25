@@ -293,4 +293,4 @@ Never trigger a real eval run locally to "see it work" (it bills the Anthropic k
 
 **2026-12-24 chart:** "Ratings within expected ranges" gained a 30/60/90/All period (default 60), show and hide model chips in place of emphasis and Clear, a fitted vertical scale, a left-edge lead-in and collision-free version labels with a readout; see `reference/platform.md`, "Operations → Sky Eval: the ratings chart".
 
-**2026-12-25 In use:** the chart's "In use" choice now also shows the model each production switch replaced (`model_selection.previous_model`, V241; `lanes[].previousModel`); thick lines still mean what production runs now.
+**2026-12-25 In use:** the chart's "In use" choice now also shows the model each lane's latest switch replaced (`model_selection.previous_model`, V241; `lanes[].previousModel`); thick lines still mean what production runs now.

@@ -302,8 +302,8 @@ export function inUseModels(lanes) {
 
 /**
  * What the "In use" quick choice shows: the models production runs now, then the model each lane's latest switch
- * replaced. A replaced model with no rating in any served session is left out, so a mistaken switch never reads as a
- * missing line; a production model with none is kept.
+ * replaced. Only a replaced model with no rating in any served session is left out. One rated only before the chosen
+ * period stays, and is named as having no ratings; a production model with none is kept too.
  *
  * @param {Array<{model: string, previousModel: string|null}>} lanes the served lanes
  * @param {string[]} available from {@link chartModels}

@@ -575,6 +575,27 @@ describe('SkyEvalView: models shown in the chart', () => {
     expect(series('HAIKU_55').querySelector('polyline')).toHaveAttribute('stroke-width', '1.25');
   });
 
+  it('keeps "In use" including the replaced model when chips are toggled from it or into it', async () => {
+    await mountView(switched(
+      { BATCH_NEAR_TERM: 'HAIKU_55' },
+      [rated(30, '2026-10-25T04:00:00Z', 'SONNET')],
+      [modelStats({ model: 'SONNET', label: 'Sonnet 4.6' })],
+    ));
+    const chip = (m) => click(`sky-eval-chart-chip-${m}`);
+    const inUseLines = ['SONNET_55', 'HAIKU_55', 'HAIKU'];
+    click('sky-eval-chart-models-inuse');
+    chip('SONNET_55');
+    expect(drawn()).toEqual(['HAIKU_55', 'HAIKU']);
+    expect(lit()).toEqual(['false', 'false']);
+    chip('SONNET_55');
+    expect(drawn()).toEqual(inUseLines);
+    expect(lit()).toEqual(['true', 'false']);
+    click('sky-eval-chart-models-all');
+    chip('SONNET');
+    expect(lit()).toEqual(['true', 'false']);
+    expect(drawn()).toEqual(inUseLines);
+  });
+
   it('leaves a replaced model that was never rated out of "In use", saying nothing about it', async () => {
     await mountView(switched({ BATCH_NEAR_TERM: 'OPUS' }));
     click('sky-eval-chart-models-inuse');

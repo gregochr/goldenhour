@@ -1,5 +1,5 @@
--- The model each run type ran on before its latest switch, shown by the Sky Eval chart's "In use" choice.
--- Null means not known (never switched since this column was added).
+-- The model each run type was set to before its latest change, shown by the Sky Eval chart's "In use" choice.
+-- Null means not known (never changed since this column was added, or changed earlier and not backfilled).
 ALTER TABLE model_selection ADD COLUMN previous_model VARCHAR(10);
 
 -- Backfill the 2026-12-23 switch of both batch types to HAIKU_55_T. Evidence (production, read-only,
