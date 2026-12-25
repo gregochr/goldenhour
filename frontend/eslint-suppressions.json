@@ -1080,14 +1080,6 @@
       "count": 1
     }
   },
-  "src/utils/mapTopics.js": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/utils/mapVerdict.js": {
     "complexity": {
       "count": 1
