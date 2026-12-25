@@ -108,7 +108,7 @@ public class ComingUpWarningMerger {
             return feed;
         }
         return new ComingUpResponse(feed.builtFor(), feed.bands(), countsWith(feed.counts(), warningEntries.size()),
-                ordered(feed.entries(), warningEntries));
+                ordered(feed.entries(), warningEntries), feed.degraded());
     }
 
     /** The warnings in force; empty when the feature is off or the lookup failed (fail-soft, logged). */

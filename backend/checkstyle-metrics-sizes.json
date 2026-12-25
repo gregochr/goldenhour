@@ -28,38 +28,12 @@
       448
     ]
   },
-  "com/gregochr/goldenhour/service/AsOfEventResolver.java": {
-    "CyclomaticComplexity": [
-      14
-    ],
-    "NPathComplexity": [
-      284
-    ]
-  },
   "com/gregochr/goldenhour/service/AuthenticationService.java": {
     "CyclomaticComplexity": [
       16
     ],
     "NPathComplexity": [
       1800
-    ]
-  },
-  "com/gregochr/goldenhour/service/BigSeasBuilder.java": {
-    "CyclomaticComplexity": [
-      14
-    ],
-    "NPathComplexity": [
-      880
-    ]
-  },
-  "com/gregochr/goldenhour/service/BluebellConditionService.java": {
-    "NPathComplexity": [
-      240
-    ]
-  },
-  "com/gregochr/goldenhour/service/BriefingEvaluationService.java": {
-    "NPathComplexity": [
-      308
     ]
   },
   "com/gregochr/goldenhour/service/BriefingService.java": {
@@ -78,19 +52,6 @@
     ],
     "ParameterNumber": [
       9
-    ]
-  },
-  "com/gregochr/goldenhour/service/CoverageReasons.java": {
-    "CyclomaticComplexity": [
-      16
-    ],
-    "NPathComplexity": [
-      4560
-    ]
-  },
-  "com/gregochr/goldenhour/service/CycleLocationOutcomeResolver.java": {
-    "NPathComplexity": [
-      216
     ]
   },
   "com/gregochr/goldenhour/service/DynamicSchedulerService.java": {
@@ -114,24 +75,6 @@
   "com/gregochr/goldenhour/service/LocationService.java": {
     "FileLength": [
       561
-    ]
-  },
-  "com/gregochr/goldenhour/service/MarineClient.java": {
-    "CyclomaticComplexity": [
-      19
-    ],
-    "NPathComplexity": [
-      2754
-    ]
-  },
-  "com/gregochr/goldenhour/service/MarineWaveRefreshService.java": {
-    "ParameterNumber": [
-      8
-    ]
-  },
-  "com/gregochr/goldenhour/service/NameNamespaceGuard.java": {
-    "NPathComplexity": [
-      234
     ]
   },
   "com/gregochr/goldenhour/service/OpenMeteoArchiveClient.java": {
@@ -163,14 +106,6 @@
       10,
       9,
       8
-    ]
-  },
-  "com/gregochr/goldenhour/service/RegionService.java": {
-    "CyclomaticComplexity": [
-      18
-    ],
-    "NPathComplexity": [
-      432
     ]
   },
   "com/gregochr/goldenhour/service/SkyRatingEvalBatchService.java": {
