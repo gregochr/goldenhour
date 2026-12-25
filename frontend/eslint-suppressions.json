@@ -266,13 +266,7 @@
     }
   },
   "src/components/runs/RunsView.jsx": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
-      "count": 1
-    },
-    "max-statements": {
       "count": 1
     }
   },

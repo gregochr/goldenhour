@@ -257,6 +257,17 @@ describe('Runs: where focus goes', () => {
 
 describe('Runs: what each selection shows', () => {
   it.each([
+    ['job', '#manage/runs/job/9001', '#manage/runs/job/4444', 'job-run-panel-title'],
+    ['cycle', '#manage/runs/cycle/412', '#manage/runs/cycle/413', 'cycle-panel-title'],
+  ])('draws a panel of its own for another %s', async (_kind, first, second, title) => {
+    window.location.hash = first;
+    renderView();
+    const node = await screen.findByTestId(title);
+    await go(second);
+    expect(await screen.findByTestId(title)).not.toBe(node);
+  });
+
+  it.each([
     ['#manage/runs/start', 'Start a run', null],
     ['#manage/runs/job/9001', 'Job run 9001', 'job-9001'],
     ['#manage/runs/cycle/412', 'Cycle #412', 'cycle-412'],
