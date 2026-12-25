@@ -35,11 +35,6 @@
       "count": 1
     }
   },
-  "src/components/ChangePasswordPage.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/DispositionBreakdown.jsx": {
     "max-lines-per-function": {
       "count": 1
