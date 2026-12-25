@@ -135,6 +135,115 @@ function stars(rating) {
 }
 
 /**
+ * The message for a plan whose reach tier left every window's pool empty. The caller asks only when no
+ * window has a pool, and a null here is final: the rating floor had nothing to reject.
+ *
+ * @param {object} args {@link buildPlanConflict}'s own, plus {@code list} (the non-empty cards), {@code scope}
+ *        (its locations) and {@code reachMeasured} (resolved)
+ * @returns {?{id: string, line: object}}
+ */
+function reachConflict({ list, scope, origin, tierId, limitMinutes, reachMeasured }) {
+  // Reachable only while the tier has a threshold: under "Any" nothing is gated, so an empty pool
+  // would mean an empty scope, which the caller has already returned on.
+  const tierLabel = (REACH_TIERS.find((tier) => tier.id === tierId)?.label ?? null);
+  if (limitMinutes == null || !tierLabel) return null;
+  const nearest = nearestSpot(scope);
+  const wider = helpfulTier(list, tierId, reachMeasured);
+  const within = `within ${formatDriveDuration(limitMinutes)}`;
+  let text = within;
+  let announce = `Nothing ${within}.`;
+  let action = null;
+  if (wider) {
+    action = {
+      kind: 'reach',
+      id: wider.id,
+      label: wider.limitMinutes == null ? 'Show any distance' : `Widen to ${wider.label}`,
+    };
+    // The nearest drive is a fact about the roads. No measured drive anywhere is a state the gate
+    // cannot produce (an unknown drive passes every tier), so then the line just stops at the tier.
+    if (nearest) {
+      const nearestIs = `${nearest.locationName}, ${formatDriveDuration(nearest.driveMinutes)}`;
+      text = `${within} · nearest is ${nearestIs}`;
+      announce = `${announce} Nearest is ${nearestIs}.`;
+    }
+  } else if (origin?.baseName) {
+    // Defensive: with no wider tier the scope would be empty. Away, the line names where it is
+    // measured from, the one row where nothing else on the page already says.
+    text = `${within} of ${origin.baseName}`;
+    announce = `Nothing ${within} of ${origin.baseName}.`;
+  }
+  return { id: 'reach', line: { lead: '0', text, action, announce } };
+}
+
+/** The floor's message: the same id and lead whichever sentence it carries. */
+function ratingLine(text, action, announce) {
+  return { id: 'rating', line: { lead: '0', text, action, announce } };
+}
+
+/**
+ * The floor is shut and something in reach is rated: names the best of it, and the step down to it.
+ *
+ * @param {object} args the ceiling ({@link ceilingOf}), whether the windows span several dates, the floor's
+ *        label and spoken form, the {@code anyRating} action, and whether reach acted
+ * @returns {{id: string, line: object}}
+ */
+function ceilingConflict({ ceiling, week, floorLabel, floorSpoken, anyRating, reachActed }) {
+  // The ceiling is read from the reach-gated pool, so a bare "best is" would overclaim where reach acted.
+  const best = reachActed ? 'best in reach is' : 'best is';
+  // On a single-date plan "this week" is false, so the window itself is named instead.
+  const place = ceiling.spot ? ceiling.spot.locationName : null;
+  const tailText = (week ? [place] : [place, windowPhrase(ceiling.card)]).filter(Boolean).join(', ');
+  const tail = tailText ? `, ${tailText}` : '';
+  const weekText = week ? ' this week' : '';
+  // Only when the ceiling is itself a floor the bar can draw a pressed chip for. A plan topping out
+  // at 2★ has no such step, and "drop to 2★+" would name a control that does not exist.
+  const step = LENS_RATING_FLOORS.find((floor) => floor.min === ceiling.rating) ?? null;
+  const spokenBest = `${best.charAt(0).toUpperCase()}${best.slice(1)}`;
+  return ratingLine(
+    `at ${floorLabel}${weekText} · ${best} ${ceiling.rating}★${tail}`,
+    step ? { kind: 'rating', id: step.id, label: `Drop to ${step.label}` } : anyRating,
+    `Nothing at ${floorSpoken}${weekText}. ${spokenBest} ${stars(ceiling.rating)}${tail}.`,
+  );
+}
+
+/**
+ * The message for a plan whose rating floor emptied every window that reach left something in.
+ *
+ * @param {object} args {@code list} (the non-empty cards), {@code floorId}, {@code minRating},
+ *        {@code limitMinutes} and {@code reachMeasured} (resolved)
+ * @returns {?{id: string, line: object}} null when no floor is set, a window still draws a spot, or the floor
+ *          id is not one the bar knows
+ */
+function ratingConflict({ list, floorId, minRating, limitMinutes, reachMeasured }) {
+  if (minRating == null) return null;
+  const shut = list.every((card) => (card.spots || []).length === 0);
+  if (!shut) return null;
+
+  const floorLabel = ratingFloorById(floorId)?.label ?? null;
+  if (!floorLabel) return null;
+  const ceiling = ceilingOf(list);
+  const floorSpoken = `${stars(minRating)}${floorLabel.endsWith('+') ? ' or better' : ''}`;
+  const anyRating = { kind: 'rating', id: ANY_RATING_ID, label: 'Show any rating' };
+  if (!ceiling) {
+    // Not "none good enough" — nothing has been scored at all, which is the ordinary state on a
+    // far-horizon plan and a different fact from a low ceiling.
+    return ratingLine(
+      `at ${floorLabel} · nothing rated yet`,
+      anyRating,
+      `Nothing at ${floorSpoken}. Nothing rated yet.`,
+    );
+  }
+  return ceilingConflict({
+    ceiling,
+    week: spansSeveralDates(list),
+    floorLabel,
+    floorSpoken,
+    anyRating,
+    reachActed: reachMeasured && limitMinutes != null,
+  });
+}
+
+/**
  * The one verdict the plan has, or null when it has none.
  *
  * <p>The result is {@code {id, line}}. {@code line} is what the lens bar prints: {@code lead} (the
@@ -182,79 +291,7 @@ export function buildPlanConflict({
    * rather than of any one card's drawn set, for the reason `reachLens.js` records.
    */
   const reachMeasured = measuredArg ?? scope.some((spot) => spot?.driveMinutes != null);
-  const tierLabel = (REACH_TIERS.find((tier) => tier.id === tierId)?.label ?? null);
 
-  if (!anyPool) {
-    // Reachable only while the tier has a threshold: under "Any" nothing is gated, so an empty pool
-    // would mean an empty scope, which the guard above has already returned on.
-    if (limitMinutes == null || !tierLabel) return null;
-    const nearest = nearestSpot(scope);
-    const wider = helpfulTier(list, tierId, reachMeasured);
-    const within = `within ${formatDriveDuration(limitMinutes)}`;
-    let text = within;
-    let announce = `Nothing ${within}.`;
-    let action = null;
-    if (wider) {
-      action = {
-        kind: 'reach',
-        id: wider.id,
-        label: wider.limitMinutes == null ? 'Show any distance' : `Widen to ${wider.label}`,
-      };
-      // The nearest drive is a fact about the roads. No measured drive anywhere is a state the gate
-      // cannot produce (an unknown drive passes every tier), so then the line just stops at the tier.
-      if (nearest) {
-        const nearestIs = `${nearest.locationName}, ${formatDriveDuration(nearest.driveMinutes)}`;
-        text = `${within} · nearest is ${nearestIs}`;
-        announce = `${announce} Nearest is ${nearestIs}.`;
-      }
-    } else if (origin?.baseName) {
-      // Defensive: with no wider tier the scope would be empty. Away, the line names where it is
-      // measured from, the one row where nothing else on the page already says.
-      text = `${within} of ${origin.baseName}`;
-      announce = `Nothing ${within} of ${origin.baseName}.`;
-    }
-    return { id: 'reach', line: { lead: '0', text, action, announce } };
-  }
-
-  if (minRating == null) return null;
-  const shut = list.every((card) => (card.spots || []).length === 0);
-  if (!shut) return null;
-
-  const floorLabel = ratingFloorById(floorId)?.label ?? null;
-  if (!floorLabel) return null;
-  const ceiling = ceilingOf(list);
-  const week = spansSeveralDates(list);
-  const floorSpoken = `${stars(minRating)}${floorLabel.endsWith('+') ? ' or better' : ''}`;
-  const anyRating = { kind: 'rating', id: ANY_RATING_ID, label: 'Show any rating' };
-  if (!ceiling) {
-    // Not "none good enough" — nothing has been scored at all, which is the ordinary state on a
-    // far-horizon plan and a different fact from a low ceiling.
-    return {
-      id: 'rating',
-      line: {
-        lead: '0',
-        text: `at ${floorLabel} · nothing rated yet`,
-        action: anyRating,
-        announce: `Nothing at ${floorSpoken}. Nothing rated yet.`,
-      },
-    };
-  }
-  // The ceiling is read from the reach-gated pool, so a bare "best is" would overclaim where reach acted.
-  const best = reachMeasured && limitMinutes != null ? 'best in reach is' : 'best is';
-  // On a single-date plan "this week" is false, so the window itself is named instead.
-  const place = ceiling.spot ? ceiling.spot.locationName : null;
-  const tailText = (week ? [place] : [place, windowPhrase(ceiling.card)]).filter(Boolean).join(', ');
-  const weekText = week ? ' this week' : '';
-  // Only when the ceiling is itself a floor the bar can draw a pressed chip for. A plan topping out
-  // at 2★ has no such step, and "drop to 2★+" would name a control that does not exist.
-  const step = LENS_RATING_FLOORS.find((floor) => floor.min === ceiling.rating) ?? null;
-  return {
-    id: 'rating',
-    line: {
-      lead: '0',
-      text: `at ${floorLabel}${weekText} · ${best} ${ceiling.rating}★${tailText ? `, ${tailText}` : ''}`,
-      action: step ? { kind: 'rating', id: step.id, label: `Drop to ${step.label}` } : anyRating,
-      announce: `Nothing at ${floorSpoken}${weekText}. ${best.charAt(0).toUpperCase()}${best.slice(1)} ${stars(ceiling.rating)}${tailText ? `, ${tailText}` : ''}.`,
-    },
-  };
+  if (!anyPool) return reachConflict({ list, scope, origin, tierId, limitMinutes, reachMeasured });
+  return ratingConflict({ list, floorId, minRating, limitMinutes, reachMeasured });
 }

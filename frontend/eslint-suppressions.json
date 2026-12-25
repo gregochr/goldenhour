@@ -1098,14 +1098,6 @@
       "count": 1
     }
   },
-  "src/utils/planConflicts.js": {
-    "complexity": {
-      "count": 1
-    },
-    "max-statements": {
-      "count": 1
-    }
-  },
   "src/utils/planOrigin.js": {
     "complexity": {
       "count": 1
