@@ -61,7 +61,7 @@ function storeSession(data, mustChange) {
   localStorage.setItem(TOKEN_KEY, data.accessToken);
   localStorage.setItem(REFRESH_KEY, data.refreshToken);
   localStorage.setItem(ROLE_KEY, data.role);
-  localStorage.setItem(MUST_CHANGE_KEY, String(mustChange));
+  localStorage.setItem(MUST_CHANGE_KEY, mustChange ? 'true' : 'false');
   if (data.username) localStorage.setItem(USERNAME_KEY, data.username);
   if (data.refreshExpiresAt) localStorage.setItem(REFRESH_EXPIRES_KEY, data.refreshExpiresAt);
   if (data.marketingEmailOptIn != null) localStorage.setItem(MARKETING_OPT_IN_KEY, String(data.marketingEmailOptIn));
