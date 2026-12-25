@@ -179,6 +179,11 @@ not a Back layer (`role="group"`, `aria-label "<name>, selected"`, `data-testid=
 The phone's card is `MapCallout` (`data-variant="card"`), since 2026-12-23 a full-width sheet (*The phone's place sheet*
 below), not the 266px card anchored to the marker. `MapView` mounts one or the other from the same props.
 
+Files: `MapPlacePanel.jsx` (which card, the ring, Escape while stacked), `PlacePanelBar.jsx` ("Back to Ask" and the pick
+stepper) and `PlacePanelContent.jsx` (head, write-up, actions) in `components/map/`; `hooks/usePlacePanelPan.js` (with the
+resting obstacles in `utils/placePanelObstacles.js`); `hooks/usePlacePanelHost.js` (the one host); `utils/placeCardRules.js`
+(which card may exist without a window).
+
 - **Content is shared** (one-place-card-plan.md phase 3, 2026-12-23). `MapPlaceBody` renders everything between the
   header and the action, and `MapPlaceHead` the header (`region · type · Dark sky N · drive`; no drive on a past window
   or when unmeasured). The blocks are files under `components/map/place/` with their view model in `place/usePlaceView.js`
@@ -214,7 +219,7 @@ below), not the 266px card anchored to the marker. `MapView` mounts one or the o
 - **Keep the view; pan only if needed.** `placePanelPan` (`utils/mapCallout.js`) returns the offset to give `map.panBy`
   (which moves the VIEW, so the content moves by its negative: `point - centre`, never `centre - point`) that carries a
   newly selected place to the centre of the clear area (the map less 60px on every side and less the panel), or null.
-  `MapPlacePanel` runs it **once per newly selected place** (keyed on the place's id), with `panelWidth = min(384, size.x / 2)`
+  `MapPlacePanel` (`usePlacePanelPan`) runs it **once per newly selected place** (keyed on the place's id), with `panelWidth = min(384, size.x / 2)`
   computed (never read), obstacles = the right-hand controls at their RESTING positions (width and height from the live box, the
   horizontal place computed from the stylesheet's `right` offset plus the panel, so a pick inside the 350ms slide never reads a
   half-way rect), each inflated by 24px (the ring's radius and a gap) before the test so a ring never sits against a control. It is held, not spent, on a zero-width container or while a door's fly is in flight (`flyInFlightRef`, from `hooks/useMapCamera.js`), and
@@ -316,7 +321,7 @@ below), not the 266px card anchored to the marker. `MapView` mounts one or the o
   edge panel with Ask visible. **Stacked, the panel is not over the map**: `placePanelOpen` (which drives `data-place-panel`,
   the controls' shift and the camera paddings) is the *edge* mode only, and the pan's clear area is the whole map
   (`panelWidth` 0). Stacked to edge pans once after a 300ms settle; edge to stacked never pans.
-  - **One host, moved.** `MapPlacePanel` renders its DOM into a single `.wf-place-host` element (`display: contents`) that it
+  - **One host, moved.** `MapPlacePanel` (`usePlacePanelHost`) renders its DOM into a single `.wf-place-host` element (`display: contents`) that it
     *moves* between the chrome root and the slot, restoring scroll and focus; it never remounts on a mode change, so opening
     or closing Ask never closes it or loses what was typed. The ring and the pan live outside the host.
   - **Ask stays mounted, covered.** The slot is a layer over the dock's body, below Ask's header (so Ask's ✕ stays live).

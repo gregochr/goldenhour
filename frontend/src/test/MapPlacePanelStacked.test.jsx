@@ -567,4 +567,16 @@ describe('a place with no window', () => {
 
     expect(screen.queryByTestId('map-callout')).toBeNull();
   });
+
+  it('is not drawn for a place that is no hide, even in day mode', async () => {
+    await mount({ event: null, dayMode: true });
+
+    expect(screen.queryByTestId('map-callout')).toBeNull();
+  });
+
+  it('is not the day card for a hide that does have a window', async () => {
+    await mount({ location: HIDE, dayMode: true });
+
+    expect(screen.getByTestId('map-callout-verdict')).toBeInTheDocument();
+  });
 });
