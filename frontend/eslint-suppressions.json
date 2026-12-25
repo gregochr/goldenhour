@@ -1093,11 +1093,6 @@
       "count": 1
     }
   },
-  "src/utils/pickGeography.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/utils/regionGloss.js": {
     "complexity": {
       "count": 1
