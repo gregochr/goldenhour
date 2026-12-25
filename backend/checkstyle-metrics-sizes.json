@@ -376,11 +376,8 @@
     ]
   },
   "com/gregochr/goldenhour/service/comingup/ComingUpAssembler.java": {
-    "ClassFanOutComplexity": [
-      27
-    ],
     "FileLength": [
-      990
+      708
     ]
   },
   "com/gregochr/goldenhour/service/comingup/ComingUpWarningMerger.java": {

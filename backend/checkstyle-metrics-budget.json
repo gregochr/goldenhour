@@ -203,7 +203,6 @@
     "NPathComplexity": 1
   },
   "com/gregochr/goldenhour/service/comingup/ComingUpAssembler.java": {
-    "ClassFanOutComplexity": 1,
     "FileLength": 1
   },
   "com/gregochr/goldenhour/service/comingup/ComingUpWarningMerger.java": {
