@@ -222,11 +222,6 @@
       "count": 1
     }
   },
-  "src/components/WindowComingUpWarning.jsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/components/WindowFirstHeatStrip.jsx": {
     "max-lines-per-function": {
       "count": 1
