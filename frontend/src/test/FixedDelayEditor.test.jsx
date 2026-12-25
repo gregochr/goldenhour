@@ -49,7 +49,7 @@ describe('FixedDelayEditor', () => {
     act(() => { btn.click(); btn.click(); });
 
     expect(onSave).toHaveBeenCalledTimes(1);
-    expect(save()).toBeDisabled();
+    expect(save()).toHaveAttribute('aria-disabled', 'true');
     await act(async () => { resolve(); });
     expect(save()).toBeEnabled();
   });

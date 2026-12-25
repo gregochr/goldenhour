@@ -1,5 +1,5 @@
 import { UK_ZONE } from './mapDates.js';
-import { STATUS_ACTIVE, formatClock, formatFireLabel } from './schedulerView.js';
+import { SCHEDULE_FIXED_DELAY, STATUS_ACTIVE, formatClock, formatFireLabel } from './schedulerView.js';
 import { compareText } from './compareText.js';
 
 /**
@@ -232,4 +232,17 @@ export function savedMessage(job, now = new Date()) {
   const next = job?.status === STATUS_ACTIVE ? (job.nextFires?.[0] || job.nextFireTime) : null;
   const label = next ? formatFireLabel(next, now) : '';
   return label ? `Saved. Next fire ${label}.` : 'Saved.';
+}
+
+/**
+ * What a failed schedule save says. A delay the server refuses (a 400) says why in the server's own sentence, so the
+ * limits are kept in one place; anything else is the plain failure.
+ *
+ * @param {object} job the served job
+ * @param {object} err the rejected request
+ * @returns {string} the sentence to show
+ */
+export function saveFailureText(job, err) {
+  const refused = job.scheduleType === SCHEDULE_FIXED_DELAY && err.response?.status === 400;
+  return (refused && err.response.data?.error) || `Couldn't save ${job.displayName}'s schedule.`;
 }

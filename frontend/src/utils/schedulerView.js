@@ -43,18 +43,6 @@ export function getUKTimezoneLabel(now = new Date()) {
   return local - utc === 0 ? 'GMT' : 'BST';
 }
 
-/** A UTC hour and minute, today, as a UK local "HH:MM". */
-function formatUTCAsUK(utcHour, utcMinute = 0) {
-  const date = new Date();
-  date.setUTCHours(utcHour, utcMinute, 0, 0);
-  return date.toLocaleTimeString('en-GB', {
-    timeZone: UK_ZONE,
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
-}
-
 /** A single day-of-week field as a DAY_NAMES key: "*" stays "*", MON or 1 become "MON"; anything else is null. */
 function normaliseDay(dow) {
   if (dow === '*') return '*';
@@ -62,6 +50,37 @@ function normaliseDay(dow) {
   if (DAY_NAMES[upper]) return upper;
   if (/^[0-7]$/.test(dow)) return Object.keys(DAY_NAMES)[(Number.parseInt(dow, 10) + 6) % 7];
   return null;
+}
+
+/**
+ * The next instant at or after {@code now} that a UTC cron reaches a time of day, on its weekday if it has one.
+ *
+ * @param {number} hour UTC
+ * @param {number} minute UTC
+ * @param {string} dayKey a DAY_NAMES key, or "*" for any day
+ * @param {Date} now the real clock
+ * @returns {Date}
+ */
+function nextUtcFire(hour, minute, dayKey, now) {
+  const weekday = Object.keys(DAY_NAMES).indexOf(dayKey);
+  const at = new Date(now);
+  at.setUTCHours(hour, minute, 0, 0);
+  while (at < now || (weekday >= 0 && (at.getUTCDay() + 6) % 7 !== weekday)) at.setUTCDate(at.getUTCDate() + 1);
+  return at;
+}
+
+/**
+ * A UTC cron's hours on the UK clock, each read at its next fire so the zone named is the zone of that time, whatever
+ * it is at the moment of reading: "07:15, 19:15 BST", or a zone per time when the next fires fall either side of a
+ * clock change.
+ */
+function utcTimesInUK(hours, minute, dayKey) {
+  const now = new Date();
+  const fires = hours.map((hour) => nextUtcFire(hour, minute, dayKey, now));
+  const times = fires.map((at) => CLOCK_FORMAT.format(at));
+  const zones = fires.map((at) => getUKTimezoneLabel(at));
+  if (zones.every((zone) => zone === zones[0])) return `${times.join(', ')} ${zones[0]}`;
+  return times.map((time, i) => `${time} ${zones[i]}`).join(', ');
 }
 
 /**
@@ -83,19 +102,17 @@ export function describeCron(cron, timeZone = undefined) {
   if (sec === '0' && dom === '*' && mon === '*' && /^\d{1,2}$/.test(min)) {
     const minVal = Number.parseInt(min, 10);
     const isUK = timeZone === 'Europe/London';
-    const tzLabel = isUK ? 'UK time' : getUKTimezoneLabel();
     const dayKey = normaliseDay(dow);
     if (hour === '*') {
       return dow === '*' ? `Every hour at :${String(minVal).padStart(2, '0')}` : cron;
     }
     if (dayKey === null || !/^\d{1,2}(,\d{1,2})*$/.test(hour)) return cron;
-    const timeStr = hour.split(',')
-      .map((h) => (isUK
-        ? `${String(Number.parseInt(h, 10)).padStart(2, '0')}:${String(minVal).padStart(2, '0')}`
-        : formatUTCAsUK(Number.parseInt(h, 10), minVal)))
-      .join(', ');
-    if (dayKey === '*') return `Daily at ${timeStr} ${tzLabel}`;
-    return `Every ${DAY_NAMES[dayKey]} at ${timeStr} ${tzLabel}`;
+    const hours = hour.split(',').map((h) => Number.parseInt(h, 10));
+    const times = isUK
+      ? `${hours.map((h) => `${String(h).padStart(2, '0')}:${String(minVal).padStart(2, '0')}`).join(', ')} UK time`
+      : utcTimesInUK(hours, minVal, dayKey);
+    if (dayKey === '*') return `Daily at ${times}`;
+    return `Every ${DAY_NAMES[dayKey]} at ${times}`;
   }
   return cron;
 }

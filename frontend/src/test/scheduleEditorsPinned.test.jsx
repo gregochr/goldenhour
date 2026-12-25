@@ -275,15 +275,15 @@ describe('when Save is off', () => {
     expect(screen.queryByTestId('inline-edit-error-tide_refresh')).not.toBeInTheDocument();
   });
 
-  it('keeps Cancel live while a save is in flight', async () => {
+  it('holds Cancel while a save is in flight', async () => {
     const { onEditCancel } = setup(DAILY, { onInlineSave: vi.fn(() => new Promise(() => {})) });
     type('07:15, 18:15');
     await flush();
     await press('save-btn-tide_refresh');
 
-    expect(save()).toBeDisabled();
+    expect(save()).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(screen.getByTestId('cancel-btn-tide_refresh'));
-    expect(onEditCancel).toHaveBeenCalledTimes(1);
+    expect(onEditCancel).not.toHaveBeenCalled();
   });
 });
 

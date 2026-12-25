@@ -398,6 +398,7 @@ describe('SchedulerView: editing a raw cron schedule in the panel', () => {
     mount(RAW_CRON_JOBS);
     await openPanel('tide_refresh');
     fireEvent.click(screen.getByTestId('edit-btn-tide_refresh'));
+    fireEvent.change(screen.getByTestId('edit-input-tide_refresh'), { target: { value: '0 0 3 * * TUE' } });
     fireEvent.click(screen.getByTestId('save-btn-tide_refresh'));
 
     expect(await screen.findByTestId('inline-edit-error-tide_refresh')).toHaveTextContent(

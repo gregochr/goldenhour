@@ -2,6 +2,9 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import { MAX_OFFSET_MINUTES, MIN_OFFSET_MINUTES } from '../utils/schedulerSolar.js';
 
+/** How a button held by a save in flight looks. */
+const HELD = 'aria-disabled:opacity-50 aria-disabled:cursor-default';
+
 export const INPUT_CLASSES =
   'bg-bg border border-edge rounded px-2 py-1 text-xs text-ink';
 
@@ -173,26 +176,29 @@ CronField.propTypes = {
  *
  * @param {object} props
  * @param {string} props.jobKey - the job's key
- * @param {boolean} props.saveDisabled - true when Save must not fire
+ * @param {boolean} props.saveDisabled - true when there is nothing that can be saved
+ * @param {boolean} props.saving - true while a save is out: both buttons are held, focusable
  * @param {Function} props.onSave - Save handler
  * @param {Function} props.onCancel - Cancel handler
  */
-export function EditActions({ jobKey, saveDisabled, onSave, onCancel }) {
+export function EditActions({ jobKey, saveDisabled, saving = false, onSave, onCancel }) {
   return (
     <div className="flex items-center gap-3">
       <button
         type="button"
         onClick={onSave}
-        disabled={saveDisabled}
-        className="text-xs text-ok hover:underline disabled:opacity-50 max-[639px]:min-h-11"
+        disabled={saveDisabled && !saving}
+        aria-disabled={saving || undefined}
+        className={`text-xs text-ok hover:underline disabled:opacity-50 max-[639px]:min-h-11 ${HELD}`}
         data-testid={`save-btn-${jobKey}`}
       >
         Save
       </button>
       <button
         type="button"
-        onClick={onCancel}
-        className="text-xs text-ink-2 hover:text-ink max-[639px]:min-h-11"
+        onClick={() => { if (!saving) onCancel(); }}
+        aria-disabled={saving || undefined}
+        className={`text-xs text-ink-2 hover:text-ink max-[639px]:min-h-11 ${HELD}`}
         data-testid={`cancel-btn-${jobKey}`}
       >
         Cancel
@@ -204,6 +210,7 @@ export function EditActions({ jobKey, saveDisabled, onSave, onCancel }) {
 EditActions.propTypes = {
   jobKey: PropTypes.string.isRequired,
   saveDisabled: PropTypes.bool.isRequired,
+  saving: PropTypes.bool,
   onSave: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,
 };

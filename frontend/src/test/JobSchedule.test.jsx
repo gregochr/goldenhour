@@ -7,7 +7,7 @@ import { tideJob } from './schedulerFixtures.js';
 
 function renderEditing(onInlineSave) {
   const noop = () => {};
-  return render(
+  const view = render(
     <JobSchedule
       job={tideJob({ cronExpression: '0 20 * * * *' })}
       editing
@@ -19,6 +19,9 @@ function renderEditing(onInlineSave) {
       onSwitch={noop}
     />,
   );
+  // Save is off for the cron as stored, so each case sends a changed one.
+  fireEvent.change(screen.getByTestId('edit-input-tide_refresh'), { target: { value: '0 40 * * * *' } });
+  return view;
 }
 
 describe('JobSchedule: the inline editor\'s Save', () => {

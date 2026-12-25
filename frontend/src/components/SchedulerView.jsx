@@ -14,6 +14,7 @@ import { ScheduleSwitchDialog } from './SolarScheduleControls.jsx';
 import SubRegionToast from './subregions/SubRegionToast.jsx';
 import useCloseWhenFilteredOut from '../hooks/useCloseWhenFilteredOut.js';
 import useSchedulerActions from '../hooks/useSchedulerActions.js';
+import useScheduleFailures from '../hooks/useScheduleFailures.js';
 import useHashSelection from '../hooks/useHashSelection.js';
 import usePanelEscape from '../hooks/usePanelEscape.js';
 import { useVisiblePoll } from '../hooks/useVisiblePoll.js';
@@ -201,6 +202,8 @@ export default function SchedulerView() {
   // Run now, Pause and Resume, held per job so a guard survives leaving the panel and coming back.
   const actions = useSchedulerActions(reload);
 
+  const failures = useScheduleFailures();
+
   // The poll tick, and the first load: skipped only for a tick on a screen already loaded, while the Operations pane
   // is hidden.
   const refresh = useCallback(async () => {
@@ -271,8 +274,14 @@ export default function SchedulerView() {
   const handleStatus = (status) => setFilters((f) => ({ ...f, status: f.status === status ? null : status }));
   const handleFlag = (flag) => setFilters((f) => ({ ...f, [flag]: !f[flag] }));
 
+  // A save's answer closes only its own job's editor: another job's may have been opened while it was out.
+  const closeEditorOf = (jobKey) => {
+    setEditingJob((key) => (key === jobKey ? null : key));
+    failures.clear(jobKey);
+  };
+
   const handleSolarSaved = async (jobKey) => {
-    setEditingJob(null);
+    closeEditorOf(jobKey);
     const [fresh] = await Promise.all([reload(), loadPreview()]);
     showSaved(fresh, jobKey);
   };
@@ -296,7 +305,7 @@ export default function SchedulerView() {
       return;
     }
     await updateJobSchedule(job.jobKey, payload);
-    setEditingJob(null);
+    closeEditorOf(job.jobKey);
     showSaved(await reload(), job.jobKey);
   };
 
@@ -314,7 +323,12 @@ export default function SchedulerView() {
       actions={actions.stateOf(selectedJob.jobKey)}
       onClose={closePanel}
       onSelectJob={(jobKey) => select(jobKey)}
-      onEditStart={() => setEditingJob(selectedJob.jobKey)}
+      onEditStart={() => {
+        failures.clear(selectedJob.jobKey);
+        setEditingJob(selectedJob.jobKey);
+      }}
+      saveFailure={failures.failureOf(selectedJob.jobKey)}
+      onLateFailure={(message) => failures.report(selectedJob.jobKey, message)}
       onEditCancel={cancelEdit}
       onSolarSaved={() => handleSolarSaved(selectedJob.jobKey)}
       onPartial={loadJobs}

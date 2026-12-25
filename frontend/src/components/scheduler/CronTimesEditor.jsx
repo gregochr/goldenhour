@@ -3,7 +3,7 @@ import EditorFooter from './EditorFooter.jsx';
 import useCronFields from '../../hooks/useCronFields.js';
 import useCronProposal from '../../hooks/useCronProposal.js';
 import useCronSave from '../../hooks/useCronSave.js';
-import { PANEL_EDIT_FORM_ATTR } from '../../hooks/usePanelEscape.js';
+import { PANEL_EDIT_FORM_ATTR, PANEL_SAVE_OUT_ATTR } from '../../hooks/usePanelEscape.js';
 import { DAY_CODES, DAY_LABELS, neighboursText } from '../../utils/schedulerEdit.js';
 import { describeCron } from '../../utils/schedulerView.js';
 import { inputClass } from '../users/userFormClasses.js';
@@ -102,17 +102,17 @@ ServerReading.propTypes = {
  * @param {(job: object, cron: string, options: {timeZone: string}) => Promise<void>} props.onSave saves the cron;
  *   rejects on failure
  * @param {() => void} props.onCancel closes the editor
+ * @param {(message: string) => void} [props.onFailed] told why a press of Save saved nothing
  */
-export default function CronTimesEditor({ job, model, onSave, onCancel }) {
+export default function CronTimesEditor({ job, model, onSave, onCancel, onFailed = undefined }) {
   const { rootRef, text, days, messageIdle, handleText, handleBlur, toggleDay } = useCronFields(model);
   const {
     clientMessage, body, status, preview, refused, ready, onUtc, blocked, shownMessage, serverNotice,
   } = useCronProposal({ job, model, text, days, messageIdle });
-  const { saving, error, save } = useCronSave({ job, status, preview, body, onSave });
-  const saveDisabled = blocked || saving;
+  const { saving, error, save } = useCronSave({ job, status, preview, body, onSave, onFailed });
 
-  const handleSave = () => {
-    if (!saveDisabled) void save();
+  const handleSave = async () => {
+    if (!blocked) await save();
   };
 
   const inputId = `cron-times-${job.jobKey}`;
@@ -122,7 +122,7 @@ export default function CronTimesEditor({ job, model, onSave, onCancel }) {
     <div
       ref={rootRef}
       className="flex flex-col gap-2"
-      {...{ [PANEL_EDIT_FORM_ATTR]: '' }}
+      {...{ [PANEL_EDIT_FORM_ATTR]: '', [PANEL_SAVE_OUT_ATTR]: saving ? '' : undefined }}
       data-testid={`cron-edit-${job.jobKey}`}
     >
       <label className="flex flex-col gap-1 text-xs text-ink-2" htmlFor={inputId}>
@@ -164,7 +164,14 @@ export default function CronTimesEditor({ job, model, onSave, onCancel }) {
           This job runs on UTC today. Saving moves it to UK time, so its fires follow the clocks.
         </p>
       )}
-      <EditorFooter jobKey={job.jobKey} error={error} saveDisabled={saveDisabled} onSave={handleSave} onCancel={onCancel} />
+      <EditorFooter
+        jobKey={job.jobKey}
+        error={error}
+        saveDisabled={blocked}
+        saving={saving}
+        onSave={handleSave}
+        onCancel={onCancel}
+      />
     </div>
   );
 }
@@ -181,4 +188,5 @@ CronTimesEditor.propTypes = {
   }).isRequired,
   onSave: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,
+  onFailed: PropTypes.func,
 };

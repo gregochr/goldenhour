@@ -394,7 +394,7 @@ describe('the cron times editor', () => {
 
     await waitFor(() => expect(screen.getByTestId('cron-times-tide_refresh')).toBeDisabled());
     expect(screen.getByTestId('cron-day-tide_refresh-mon')).toBeDisabled();
-    expect(screen.getByTestId('save-btn-tide_refresh')).toBeDisabled();
+    expect(screen.getByTestId('save-btn-tide_refresh')).toHaveAttribute('aria-disabled', 'true');
     release();
     await waitFor(() => expect(screen.getByTestId('cron-times-tide_refresh')).toBeEnabled());
   });
