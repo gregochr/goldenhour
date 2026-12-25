@@ -248,7 +248,7 @@ jobs:
             rc=0
             scripts/quality/ratchet_base.sh "backend/checkstyle-metrics-$name.json" \
               "backend/target/metrics-base/$name.json" || rc=$?
-            [ "$rc" -eq 0 ] || [ "$rc" -eq 3 ] || exit "$rc"
+            [[ "$rc" == 0 || "$rc" == 3 ]] || exit "$rc"
           done
           python3 -I scripts/quality/checkstyle_budget.py compare
           python3 -I scripts/quality/ratchet_sum.py --base "$BASE_FILE" --head backend/checkstyle-metrics-budget.json

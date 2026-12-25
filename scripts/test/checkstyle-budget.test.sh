@@ -284,7 +284,7 @@ write_budget lost.json '{"com/x/Long.java": {"FileLength": 1}}'
 run_script write "$WORK/empty.xml" "$WORK/lost.json"
 assert_eq "write refuses" "1" "$RC"
 assert_contains "says why" "$OUT" "is missing but the budget is not empty"
-assert_eq "no sizes file is made" "no" "$([ -e "$SIZES" ] && echo yes || echo no)"
+assert_eq "no sizes file is made" "no" "$([[ -e "$SIZES" ]] && echo yes || echo no)"
 clear_tree
 
 clear_tree
