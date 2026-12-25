@@ -1137,10 +1137,5 @@
     "max-params": {
       "count": 1
     }
-  },
-  "src/utils/windowFirstSpots.js": {
-    "complexity": {
-      "count": 2
-    }
   }
 }
