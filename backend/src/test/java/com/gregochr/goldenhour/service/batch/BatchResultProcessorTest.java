@@ -572,6 +572,7 @@ class BatchResultProcessorTest {
                 argThat(o -> !o.succeeded() && "lookup_error".equals(o.errorType())),
                 argThat(u -> u.batch() && !u.cacheDiagnostics().isPresent()),
                 any(TargetEvent.class), eq(null));
+        assertThat(batch.getErroredCount()).isEqualTo(1);
     }
 
     @Test
@@ -1611,6 +1612,203 @@ class BatchResultProcessorTest {
     }
 
     @Test
+    @DisplayName("FORECAST: two bluebell responses for one region are both merged, in arrival order, "
+            + "each with its own exposure")
+    void forecast_twoBluebellResponsesOneKey_bothMerged() {
+        ForecastBatchEntity batch = buildBatch(BatchType.FORECAST);
+        LocationEntity first = buildLocationWithRegion(42L, "Castlerigg", "Lake District");
+        first.setBluebellExposure(com.gregochr.goldenhour.entity.BluebellExposure.OPEN_FELL);
+        LocationEntity second = buildLocationWithRegion(43L, "Rannerdale", "Lake District");
+        second.setBluebellExposure(com.gregochr.goldenhour.entity.BluebellExposure.WOODLAND);
+        when(locationRepository.findAll()).thenReturn(List.of(first, second));
+        String firstId = com.gregochr.goldenhour.service.evaluation.CustomIdFactory.forBluebell(
+                42L, RESULT_DATE, TargetType.SUNRISE, false);
+        String secondId = com.gregochr.goldenhour.service.evaluation.CustomIdFactory.forBluebell(
+                43L, RESULT_DATE, TargetType.SUNRISE, false);
+        stubStream(succeededResponse(firstId, "{\"rating\":4}"),
+                succeededResponse(secondId, "{\"rating\":2}"));
+        BatchSuccess firstHit = successFor("Lake District|2026-04-07|SUNRISE", "Castlerigg", 4);
+        BatchSuccess secondHit = successFor("Lake District|2026-04-07|SUNRISE", "Rannerdale", 2);
+        ResultContext context = ResultContext.forBatch(
+                null, "msgbatch_fail", null, batch.getSubmittedAt(), null);
+        when(forecastResultHandler.parseBluebellBatchResponse(
+                eq(first), eq(new ForecastIdentity(42L, RESULT_DATE, TargetType.SUNRISE, null, false)),
+                outcomeOf(firstId), eq(context)))
+                .thenReturn(Optional.of(firstHit));
+        when(forecastResultHandler.parseBluebellBatchResponse(
+                eq(second), eq(new ForecastIdentity(43L, RESULT_DATE, TargetType.SUNRISE, null, false)),
+                outcomeOf(secondId), eq(context)))
+                .thenReturn(Optional.of(secondHit));
+
+        processor.processResults(batch);
+
+        verify(forecastResultHandler).mergeBluebellCacheKey(
+                "Lake District|2026-04-07|SUNRISE",
+                List.of(firstHit.result(), secondHit.result()),
+                java.util.Map.of(
+                        "Castlerigg", com.gregochr.goldenhour.entity.BluebellExposure.OPEN_FELL,
+                        "Rannerdale", com.gregochr.goldenhour.entity.BluebellExposure.WOODLAND));
+        assertThat(batch.getSucceededCount()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("FORECAST: an aurora id in a forecast batch is counted as errored and the answer "
+            + "after it is still merged")
+    void forecast_auroraIdThenGoodAnswer_goodOneStillMerged() {
+        ForecastBatchEntity batch = buildBatch(BatchType.FORECAST);
+        LocationEntity location = buildLocationWithRegion(42L, "Castlerigg", "Lake District");
+        when(locationRepository.findAll()).thenReturn(List.of(location));
+        stubStream(succeededResponse("au-MODERATE-2026-04-07", "[]"),
+                succeededResponse("fc-42-2026-04-07-SUNRISE", "{\"rating\":4}"));
+        BatchSuccess hit = successFor("Lake District|2026-04-07|SUNRISE", "Castlerigg", 4);
+        ResultContext context = ResultContext.forBatch(
+                null, "msgbatch_fail", null, batch.getSubmittedAt(), null);
+        when(forecastResultHandler.parseBatchResponse(
+                eq(location), eq(new ForecastIdentity(42L, RESULT_DATE, TargetType.SUNRISE, null)),
+                outcomeOf("fc-42-2026-04-07-SUNRISE"), eq(context)))
+                .thenReturn(Optional.of(hit));
+
+        processor.processResults(batch);
+
+        verify(forecastResultHandler).mergeCacheKey(
+                "Lake District|2026-04-07|SUNRISE", List.of(hit.result()));
+        assertThat(batch.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+        assertThat(batch.getSucceededCount()).isEqualTo(1);
+        assertThat(batch.getErroredCount()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("FORECAST: a stream failure stores the errored count and says how many cache keys "
+            + "were flushed across the sky, bluebell and woodland lanes")
+    void forecast_streamFailureAcrossLanes_storesCounts() {
+        stubBatchService();
+        ForecastBatchEntity batch = buildBatch(BatchType.FORECAST);
+        LocationEntity location = buildLocationWithRegion(42L, "Castlerigg", "Lake District");
+        location.setBluebellExposure(com.gregochr.goldenhour.entity.BluebellExposure.OPEN_FELL);
+        when(locationRepository.findAll()).thenReturn(List.of(location));
+        String bluebellId = com.gregochr.goldenhour.service.evaluation.CustomIdFactory.forBluebell(
+                42L, RESULT_DATE, TargetType.SUNRISE, false);
+        String woodlandId = com.gregochr.goldenhour.service.evaluation.CustomIdFactory.forWoodland(
+                42L, RESULT_DATE, TargetType.SUNSET);
+        Stream<MessageBatchIndividualResponse> arrived = Stream.of(
+                erroredResponse("fc-42-2026-04-07-SUNSET", "overloaded_error", "busy"),
+                succeededResponse("fc-42-2026-04-07-SUNRISE", "{\"rating\":4}"),
+                succeededResponse(bluebellId, "{\"rating\":3}"),
+                succeededResponse(woodlandId, "{\"rating\":2}"));
+        @SuppressWarnings("unchecked")
+        StreamResponse<MessageBatchIndividualResponse> streamResp = mock(StreamResponse.class);
+        when(streamResp.stream()).thenReturn(Stream.concat(arrived,
+                Stream.<MessageBatchIndividualResponse>generate(() -> {
+                    throw new IllegalStateException("stream died");
+                }).limit(1)));
+        when(batchService.resultsStreaming("msgbatch_fail")).thenReturn(streamResp);
+        ResultContext context = ResultContext.forBatch(
+                null, "msgbatch_fail", null, batch.getSubmittedAt(), null);
+        BatchSuccess sky = successFor("Lake District|2026-04-07|SUNRISE", "Castlerigg", 4);
+        BatchSuccess bluebell = successFor("Lake District|2026-04-07|SUNRISE", "Castlerigg", 3);
+        BatchSuccess woodland = successFor("Lake District|2026-04-07|SUNSET", "Castlerigg", 2);
+        when(forecastResultHandler.parseBatchResponse(
+                eq(location), eq(new ForecastIdentity(42L, RESULT_DATE, TargetType.SUNRISE, null)),
+                outcomeOf("fc-42-2026-04-07-SUNRISE"), eq(context)))
+                .thenReturn(Optional.of(sky));
+        when(forecastResultHandler.parseBluebellBatchResponse(
+                eq(location), eq(new ForecastIdentity(42L, RESULT_DATE, TargetType.SUNRISE, null, false)),
+                outcomeOf(bluebellId), eq(context)))
+                .thenReturn(Optional.of(bluebell));
+        when(forecastResultHandler.parseWoodlandBatchResponse(
+                eq(location), eq(new ForecastIdentity(42L, RESULT_DATE, TargetType.SUNSET, null, false)),
+                outcomeOf(woodlandId), eq(context)))
+                .thenReturn(Optional.of(woodland));
+
+        processor.processResults(batch);
+
+        assertThat(batch.getStatus()).isEqualTo(BatchStatus.FAILED);
+        assertThat(batch.getSucceededCount()).isEqualTo(3);
+        assertThat(batch.getErroredCount()).isEqualTo(1);
+        assertThat(batch.getErrorMessage()).isEqualTo(
+                "Failed to stream results after 3 succeeded (3 cache keys flushed): stream died");
+    }
+
+    @Test
+    @DisplayName("FORECAST: two billed answers store their summed tokens (1-hour cache writes "
+            + "included), cost, end time and job-run counts")
+    void forecast_twoBilledAnswers_storesTokensCostAndCounts() {
+        ForecastBatchEntity batch = buildBatchWithJobRun(BatchType.FORECAST, "msgbatch_fail", 5, 88L);
+        LocationEntity location = buildLocationWithRegion(42L, "Castlerigg", "Lake District");
+        when(locationRepository.findAll()).thenReturn(List.of(location));
+        stubStream(
+                billedResponse("fc-42-2026-04-07-SUNRISE", 100, 10, 20, 30, 7),
+                billedResponse("fc-42-2026-04-07-SUNSET", 200, 40, 50, 60, 11));
+        ResultContext context = ResultContext.forBatch(
+                88L, "msgbatch_fail", null, batch.getSubmittedAt(), null);
+        BatchSuccess sunrise = successFor("Lake District|2026-04-07|SUNRISE", "Castlerigg", 4);
+        BatchSuccess sunset = successFor("Lake District|2026-04-07|SUNSET", "Castlerigg", 3);
+        ForecastIdentity sunriseId = new ForecastIdentity(42L, RESULT_DATE, TargetType.SUNRISE, null);
+        ForecastIdentity sunsetId = new ForecastIdentity(42L, RESULT_DATE, TargetType.SUNSET, null);
+        when(forecastResultHandler.parseBatchResponse(
+                eq(location), eq(sunriseId), outcomeOf("fc-42-2026-04-07-SUNRISE"), eq(context)))
+                .thenReturn(Optional.of(sunrise));
+        when(forecastResultHandler.parseBatchResponse(
+                eq(location), eq(sunsetId), outcomeOf("fc-42-2026-04-07-SUNSET"), eq(context)))
+                .thenReturn(Optional.of(sunset));
+        when(costCalculator.calculateCostMicroDollars(
+                EvaluationModel.SONNET, new TokenUsage(300, 50, 90, 70, 18), true)).thenReturn(4321L);
+        Instant before = Instant.now();
+
+        processor.processResults(batch);
+
+        assertThat(batch.getEndedAt()).isBetween(before, Instant.now());
+        assertThat(batch.getTotalInputTokens()).isEqualTo(300L);
+        assertThat(batch.getTotalOutputTokens()).isEqualTo(50L);
+        assertThat(batch.getTotalCacheReadTokens()).isEqualTo(70L);
+        assertThat(batch.getTotalCacheCreationTokens()).isEqualTo(90L);
+        assertThat(batch.getEstimatedCostUsd()).isEqualByComparingTo("0.004321");
+        verify(jobRunService).completeBatchRun(88L, 2, 3, 4321L);
+        ArgumentCaptor<ClaudeBatchOutcome> outcome = ArgumentCaptor.forClass(ClaudeBatchOutcome.class);
+        verify(forecastResultHandler).parseBatchResponse(
+                eq(location), eq(sunriseId), outcome.capture(), eq(context));
+        assertThat(outcome.getValue().tokenUsage()).isEqualTo(new TokenUsage(100, 10, 30, 20, 7));
+    }
+
+    /** A succeeded Sonnet 4.6 answer with every usage figure, 1-hour cache writes included. */
+    private MessageBatchIndividualResponse billedResponse(String customId, long input, long output,
+            long cacheRead, long cacheCreate, long cacheCreate1h) {
+        MessageBatchIndividualResponse response = mock(MessageBatchIndividualResponse.class);
+        com.anthropic.models.messages.batches.MessageBatchResult result =
+                mock(com.anthropic.models.messages.batches.MessageBatchResult.class);
+        com.anthropic.models.messages.batches.MessageBatchSucceededResult succeeded =
+                mock(com.anthropic.models.messages.batches.MessageBatchSucceededResult.class);
+        com.anthropic.models.messages.Message message =
+                mock(com.anthropic.models.messages.Message.class);
+        com.anthropic.models.messages.ContentBlock contentBlock =
+                mock(com.anthropic.models.messages.ContentBlock.class);
+        com.anthropic.models.messages.TextBlock textBlock =
+                mock(com.anthropic.models.messages.TextBlock.class);
+        com.anthropic.models.messages.Usage usage = mock(com.anthropic.models.messages.Usage.class);
+        com.anthropic.models.messages.CacheCreation creation =
+                mock(com.anthropic.models.messages.CacheCreation.class);
+        when(response.result()).thenReturn(result);
+        when(response.customId()).thenReturn(customId);
+        when(result.isSucceeded()).thenReturn(true);
+        when(result.succeeded()).thenReturn(Optional.of(succeeded));
+        when(succeeded.message()).thenReturn(message);
+        when(message.content()).thenReturn(List.of(contentBlock));
+        when(message.usage()).thenReturn(usage);
+        when(message.model())
+                .thenReturn(com.anthropic.models.messages.Model.of("claude-sonnet-4-6"));
+        when(contentBlock.isText()).thenReturn(true);
+        when(contentBlock.asText()).thenReturn(textBlock);
+        when(textBlock.text()).thenReturn("{\"rating\":4}");
+        when(usage.inputTokens()).thenReturn(input);
+        when(usage.outputTokens()).thenReturn(output);
+        when(usage.cacheReadInputTokens()).thenReturn(Optional.of(cacheRead));
+        when(usage.cacheCreationInputTokens()).thenReturn(Optional.of(cacheCreate));
+        when(usage.cacheCreation()).thenReturn(Optional.of(creation));
+        when(creation.ephemeral1hInputTokens()).thenReturn(cacheCreate1h);
+        return response;
+    }
+
+    @Test
     @DisplayName("FORECAST: a woodland response goes to the woodland parser and is merged under "
             + "its own cache key")
     void forecast_woodlandResponse_mergedIntoWoodlandSink() {
@@ -1762,6 +1960,7 @@ class BatchResultProcessorTest {
         assertThat(batch.getTotalInputTokens()).isEqualTo(10L);
         assertThat(batch.getTotalOutputTokens()).isEqualTo(5L);
         verify(jobRunService).completeBatchRun(99L, 0, 1, 321L);
+        assertThat(batch.getErroredCount()).isEqualTo(1);
     }
 
     @Test
