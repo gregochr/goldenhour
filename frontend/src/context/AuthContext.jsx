@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { login as apiLogin, logout as apiLogout, changePassword as apiChangePassword, refreshAccessToken as apiRefresh } from '../api/authApi.js';
 import { clearSwrCache } from '../utils/swrCache.js';
@@ -25,6 +25,22 @@ function readStorage(key) {
     return localStorage.getItem(key);
   } catch {
     return null;
+  }
+}
+
+/**
+ * Revokes a session the server issued after the reader's own had ended, so its tokens do not stay
+ * valid. Best effort, through logout only: posting a revoked token to /refresh would sign out every
+ * device.
+ *
+ * @param {string|undefined} refreshToken - the unwanted session's refresh token, if it has one.
+ */
+async function revokeUnwantedSession(refreshToken) {
+  if (!refreshToken) return;
+  try {
+    await apiLogout(refreshToken);
+  } catch {
+    // Nothing to tell anyone: nothing was stored, and the reader has left the page.
   }
 }
 
@@ -60,6 +76,10 @@ export function AuthProvider({ children }) {
   // on this browser must never inherit it (login-registration plan §2 #2, §5 #3).
   const [postcodePromptSuppressed, setPostcodePromptSuppressed] = useState(false);
 
+  // Counts the sessions ended here, by sign-out or expiry. An answer to a request made before the
+  // count moved belongs to an ended session, so it is never stored.
+  const endedSessions = useRef(0);
+
   const login = useCallback(async (username, password, turnstileToken) => {
     const data = await apiLogin(username, password, turnstileToken);
     localStorage.setItem(TOKEN_KEY, data.accessToken);
@@ -80,6 +100,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   const logout = useCallback(async () => {
+    endedSessions.current += 1;
     // Capture the refresh token, then clear storage and in-memory tokens BEFORE the API call. The server
     // bumps the credential version on logout, so a 401 in the window would otherwise make the axios
     // interceptor post /refresh with the just-revoked token, which reads as theft and revokes every
@@ -143,7 +164,12 @@ export function AuthProvider({ children }) {
   }, []);
 
   const changePassword = useCallback(async (currentPassword, newPassword, turnstileToken) => {
+    const endedBefore = endedSessions.current;
     const data = await apiChangePassword(currentPassword, newPassword, turnstileToken);
+    if (endedSessions.current !== endedBefore) {
+      revokeUnwantedSession(data?.refreshToken);
+      return;
+    }
     localStorage.removeItem(MUST_CHANGE_KEY);
     setMustChangePassword(false);
     // From R3c the server revokes every refresh token on a change and answers with a fresh session
@@ -167,7 +193,12 @@ export function AuthProvider({ children }) {
   const refreshSession = useCallback(async () => {
     const stored = readStorage(REFRESH_KEY);
     if (!stored) return;
+    const endedBefore = endedSessions.current;
     const data = await apiRefresh(stored);
+    if (endedSessions.current !== endedBefore) {
+      revokeUnwantedSession(data.refreshToken);
+      return;
+    }
     localStorage.setItem(TOKEN_KEY, data.accessToken);
     if (data.refreshToken) localStorage.setItem(REFRESH_KEY, data.refreshToken);
     if (data.refreshExpiresAt) {
@@ -211,6 +242,7 @@ export function AuthProvider({ children }) {
   // Listen for session-expired events from the axios interceptor
   useEffect(() => {
     const handleExpired = () => {
+      endedSessions.current += 1;
       clearSwrCache(); // session-expiry is the most common session-end path — clear cache here too, not just on logout
       clearForecastDetailCache(); // same for the role-gated popup detail cache
       setToken(null);
