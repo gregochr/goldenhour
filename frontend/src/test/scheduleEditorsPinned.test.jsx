@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import JobSchedule from '../components/scheduler/JobSchedule.jsx';
 import { PREVIEW_DEBOUNCE_MS } from '../hooks/useSchedulePreview.js';
+import { PANEL_EDIT_FORM_ATTR } from '../hooks/usePanelEscape.js';
 import {
   INTRADAY, NIGHTLY, job, pollingJob, preview, previewJob, schedulePreview, solarJob, tideJob,
 } from './schedulerFixtures.js';
@@ -168,6 +169,15 @@ describe('what a save sends, once per press', () => {
     expect(onInlineSave.mock.calls).toEqual([[HOURLY, '0 30 * * * *']]);
   });
 
+  it('sends the raw cron exactly as typed, spaces and all', async () => {
+    const { onInlineSave } = setup(HOURLY);
+    fireEvent.change(screen.getByTestId('edit-input-tide_refresh'), { target: { value: '  0 30 * * * *  ' } });
+
+    await press('save-btn-tide_refresh');
+
+    expect(onInlineSave.mock.calls).toEqual([[HOURLY, '  0 30 * * * *  ']]);
+  });
+
   it('sends a changed sun-relative rule once, to the switch endpoint only', async () => {
     switchScheduleType.mockReturnValue(new Promise(() => {}));
     setup(solarJob());
@@ -247,6 +257,13 @@ describe('when Save is off', () => {
     type('18:15, 06:15');
     await flush();
     expect(save()).toBeDisabled();
+  });
+
+  it('counts one stored time taken away as a change', async () => {
+    setup(DAILY);
+    type('06:15');
+    await flush();
+    expect(save()).toBeEnabled();
   });
 
   it('counts the same days pressed back in another order as unchanged', async () => {
@@ -335,6 +352,24 @@ describe('the cron editor\'s messages', () => {
     expect(screen.queryByTestId('cron-notice-tide_refresh')).not.toBeInTheDocument();
   });
 
+  it('reads the server\'s cron in the zone the server names', async () => {
+    previewSchedule.mockResolvedValue(schedulePreview({ cronExpression: '0 15 6,18 * * *' }));
+    setup(DAILY);
+    await flush();
+    expect(screen.getByTestId('cron-reading-tide_refresh').textContent).toBe('Daily at 06:15, 18:15 UK time');
+  });
+
+  it('reads the raw field\'s cron in the job\'s own zone', () => {
+    setup(tideJob({ cronExpression: '0 20 * * * *', timeZone: UK }));
+    fireEvent.change(screen.getByTestId('edit-input-tide_refresh'), { target: { value: '0 15 6,18 * * *' } });
+    expect(screen.getByTestId('edit-reading-tide_refresh').textContent).toBe('Daily at 06:15, 18:15 UK time');
+  });
+
+  it('marks the times field as an edit form, so Escape in it cancels the edit', () => {
+    setup(DAILY);
+    expect(times().closest(`[${PANEL_EDIT_FORM_ATTR}]`)).toBe(screen.getByTestId('cron-edit-tide_refresh'));
+  });
+
   it('drops the idle wait when the editor closes', async () => {
     const view = setup(DAILY);
     type('soon');
@@ -414,6 +449,18 @@ describe('a poll during an edit', () => {
     expect(fallback).toHaveFocus();
     expect(fallback).toHaveValue('0 45 1 * * *');
     expect([fallback.selectionStart, fallback.selectionEnd]).toEqual([2, 4]);
+  });
+
+  it.each([
+    ['a fixed delay', pollingJob()],
+    ['sun-relative', solarJob()],
+  ])('opens the raw field when a job that was %s is served as cron mid-edit', (_, served) => {
+    const { poll } = setup(served);
+
+    poll(reserved(served, { scheduleType: 'CRON', cronExpression: '0 0 2 * * MON', timeZone: UK }));
+
+    expect(screen.getByTestId(`edit-input-${served.jobKey}`)).toHaveValue('0 0 2 * * MON');
+    expect(screen.queryByTestId(`cron-times-${served.jobKey}`)).not.toBeInTheDocument();
   });
 
   it('chooses the editor afresh the next time Edit is pressed', () => {
