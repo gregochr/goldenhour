@@ -15,6 +15,7 @@ import useUpcomingEvents from '../hooks/useUpcomingEvents.js';
 import useWindowCards from '../hooks/useWindowCards.js';
 import { AWAY_TIER_ID } from '../utils/planOrigin.js';
 import { ukDateStr, ukDateStrOffset } from '../utils/mapDates.js';
+import { appNow } from '../utils/rewind.js';
 import { SubRegionStatusProvider } from './SubRegionStatusContext.jsx';
 
 /** A stable do-nothing setter, for a provider rendered without the reader's settings (tests). */
@@ -163,9 +164,11 @@ export function WindowFirstBriefingProvider({
   // UK calendar, not the browser's — every date on the wire is keyed to the backend's
   // `ForecastHorizon.today`. `ukDateStrOffset` steps the UK date STRING; the local copy this
   // replaced stepped the browser's calendar and only then formatted in London, so its offset was a
-  // hybrid of two calendars that collapsed onto today across an autumn DST boundary.
-  const todayStr = ukDateStr();
-  const tomorrowStr = ukDateStrOffset(1);
+  // hybrid of two calendars that collapsed onto today across an autumn DST boundary. One clock read
+  // serves both, so a render that straddles midnight cannot put tomorrow two days ahead.
+  const now = appNow();
+  const todayStr = ukDateStr(now);
+  const tomorrowStr = ukDateStrOffset(1, now);
 
   // The lens lives here rather than in the shell because the cards are built here: the gate has to
   // run inside the same memo that derives them, or the shell would filter a list the provider had

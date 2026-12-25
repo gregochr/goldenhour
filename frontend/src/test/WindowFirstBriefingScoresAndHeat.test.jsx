@@ -18,7 +18,9 @@ import {
 import { WindowFirstBriefingProvider, useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
 import { clearSwrCache, writeSwrCache } from '../utils/swrCache.js';
 
-const net = vi.hoisted(() => ({ log: [], answers: {}, auth: { role: 'PRO_USER', username: 'reader' } }));
+const net = vi.hoisted(() => ({
+  log: [], answers: {}, auth: { role: 'PRO_USER', username: 'reader' }, dayPerRead: false, reads: 0,
+}));
 /** Logs the request and answers with what the test queued: a value, or a function making its own promise. */
 const answer = vi.hoisted(() => (name) => () => {
   net.log.push(name);
@@ -36,6 +38,18 @@ vi.mock('../api/regionApi.js', async () => ({
 vi.mock('../api/lightApi.js', async () => ({ getTodaysLight: answer('light') }));
 vi.mock('../api/subRegionApi.js', async () => ({ getSubRegions: answer('subRegions') }));
 vi.mock('../context/AuthContext.jsx', async () => ({ useAuth: () => net.auth }));
+// With `dayPerRead` set, every read of the clock lands a day after the one before: the widest straddle of midnight.
+vi.mock('../utils/rewind.js', async (original) => {
+  const real = await original();
+  return {
+    ...real,
+    appNow: () => {
+      if (!net.dayPerRead) return real.appNow();
+      net.reads += 1;
+      return new Date(Date.UTC(2026, 7, 4 + net.reads, 12));
+    },
+  };
+});
 
 const WOOD = {
   id: 11, name: 'Allen Banks', lat: 54.9, lon: -2.3, regionName: REGION_NAME, locationType: ['WOODLAND'],
@@ -125,6 +139,7 @@ beforeEach(() => {
   localStorage.clear();
   seen.length = 0;
   net.log.length = 0;
+  net.dayPerRead = false;
   net.auth = { role: 'PRO_USER', username: 'reader' };
   net.answers = {
     briefing: markedBriefing(),
@@ -406,6 +421,14 @@ describe('the UK day', () => {
     vi.setSystemTime(new Date(instant));
     await mount();
     expect([last().todayStr, last().tomorrowStr]).toEqual([today, tomorrow]);
+  });
+
+  it('reads the clock once for the pair, so tomorrow is the day after today however the reads fall', async () => {
+    net.dayPerRead = true;
+    await mount();
+    for (const { todayStr, tomorrowStr } of seen) {
+      expect(new Date(`${tomorrowStr}T12:00:00Z`) - new Date(`${todayStr}T12:00:00Z`)).toBe(24 * 60 * 60 * 1000);
+    }
   });
 });
 

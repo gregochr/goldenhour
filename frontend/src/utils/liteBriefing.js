@@ -59,9 +59,9 @@ const TIDE_BADGE_TYPES = new Set(['SPRING_TIDE', 'KING_TIDE']);
  * (docs/engineering/tide-light-pro-plan.md F1): each window's {@code tide.nearestOffset} (and the
  * strip's {@code lightAlignment}, {@code nearestHeight} and {@code eventTime}), the
  * {@code detail} and {@code eventTime} of its spring/king window badges, and big seas'
- * {@code alignedEvent}/{@code gapMinutes}/{@code gapSide} and {@code structures[].aligned}. Only whole
- * fields go; no prose is edited. Defence in depth ahead of the server strip (B1), and it scrubs a
- * pre-B1 body still held in the Lite SWR entry.
+ * {@code alignedEvent}/{@code gapMinutes}/{@code gapSide} and {@code structures[].aligned}. Each window's
+ * {@code pick} (a best bet, Pro) goes too. Only whole fields go; no prose is edited. Defence in depth ahead
+ * of the server strip (B1), and it scrubs a pre-B1 body still held in the Lite SWR entry.
  */
 export function stripTideLight(briefing) {
   if (!briefing) return briefing;
@@ -69,6 +69,7 @@ export function stripTideLight(briefing) {
     if (!win) return win;
     return {
       ...win,
+      ...(win.pick && { pick: null }),
       ...(win.tide && { tide: { ...win.tide, nearestOffset: null, lightAlignment: null, nearestHeight: null, eventTime: null } }),
       ...(Array.isArray(win.badges) && {
         badges: win.badges.map((b) => (TIDE_BADGE_TYPES.has(b?.type)
