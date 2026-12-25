@@ -117,24 +117,6 @@
       "count": 1
     }
   },
-  "src/components/data/DataGrid.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/data/DataSplitLayout.jsx": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/data/TideRangeBar.jsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/components/locations/LocationAddForm.jsx": {
     "complexity": {
       "count": 1
@@ -290,14 +272,6 @@
     },
     "max-lines-per-function": {
       "count": 2
-    }
-  },
-  "src/components/subregions/SubRegionSettingsSection.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
     }
   },
   "src/components/tides/TideStatsPanel.jsx": {
