@@ -42,6 +42,7 @@ describe('useMapNight', () => {
   const args = { role: 'PRO_USER', eventType: 'AURORA', nightDate: TODAY };
 
   it('is quiet with no alert: today’s night, no viewline, no aurora to offer', async () => {
+    aurora.status = { active: false, currentNightDate: TODAY };
     const result = await draw(useMapNight, args);
     expect(result.current).toMatchObject({
       auroraNight: TODAY, auroraAlertLevel: null, liveAuroraOnScreen: true, viewlineEligible: false,
