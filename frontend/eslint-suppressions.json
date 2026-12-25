@@ -412,9 +412,6 @@
     },
     "max-lines-per-function": {
       "count": 1
-    },
-    "max-statements": {
-      "count": 1
     }
   },
   "src/components/tides/TideStatsPanel.jsx": {
@@ -487,9 +484,6 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 1
-    },
-    "max-statements": {
       "count": 1
     }
   },
