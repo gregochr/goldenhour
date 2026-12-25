@@ -150,7 +150,7 @@ function askedChips(ask, requestContext) {
   return { asked, chipView, chipWindow: removed ? null : windowLabel };
 }
 
-/** The reply in force: the fresh answer, the not-in-the-forecast reply, or the failure with its retry. */
+/** The reply in force: the answer (fresh or restored), the not-in-the-forecast reply, or the failure with its retry. */
 function AskReply({
   ask, phase, pickActions = undefined, onPlan, questions, onOpenReady, onRetry,
 }) {

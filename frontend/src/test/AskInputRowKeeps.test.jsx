@@ -38,7 +38,10 @@ const askValue = (overrides) => ({
   ...overrides,
 });
 
-const tree = () => <AskInputRow inputRef={inputRef} view="plan" viewLabel="Plan" />;
+// Only the map view ever has a window to send, so a context with one is rendered as the map view.
+const tree = () => (
+  <AskInputRow inputRef={inputRef} view={askState.context.windowId ? 'map' : 'plan'} viewLabel="Plan" />
+);
 
 function mount({ ask = {}, context = NO_WINDOW, wrapper } = {}) {
   askState.value = askValue(ask);
@@ -157,13 +160,23 @@ describe('a question that did not go through', () => {
       regionIds: [3],
       windowId: '2026-10-10_sunrise',
       windowLabel: 'Saturday sunrise',
-      view: 'plan',
+      view: 'map',
       viewLabel: 'Map',
     });
   });
 });
 
 describe('the "Next question" row coming and going', () => {
+  it('is drawn when only the view differs: asked on This week, then the map with no window published', () => {
+    askState.value = askValue({ phase: 'answer', asked: { windowId: null, viewLabel: 'This week' } });
+    askState.context = { ...NO_WINDOW, viewLabel: 'Map \u00b7 all regions' };
+
+    render(<AskInputRow inputRef={inputRef} view="map" viewLabel="Map \u00b7 all regions" />);
+
+    expect(screen.getByTestId('ask-next-view')).toHaveTextContent('Map \u00b7 all regions');
+    expect(screen.queryByTestId('ask-next-window')).toBeNull();
+  });
+
   const asked = {
     phase: 'answer',
     asked: { windowId: '2026-10-10_sunrise', viewLabel: 'Map' },
