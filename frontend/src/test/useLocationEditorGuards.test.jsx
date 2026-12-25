@@ -5,59 +5,25 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 
-vi.mock('../api/forecastApi.js', () => ({
-  updateLocation: vi.fn(),
-  fetchValleyFloorCandidates: vi.fn(),
-  fetchValleyFloorCell: vi.fn(),
-}));
-vi.mock('../api/areaApi.js', () => ({ setLocationAliases: vi.fn() }));
+vi.mock('../api/forecastApi.js', async () => (await import('./locationHookKit.js')).editorForecastApi());
+vi.mock('../api/areaApi.js', async () => (await import('./locationHookKit.js')).editorAreaApi());
 
 import { updateLocation, fetchValleyFloorCandidates, fetchValleyFloorCell } from '../api/forecastApi.js';
 import { setLocationAliases } from '../api/areaApi.js';
 import useLocationEditor from '../hooks/useLocationEditor.js';
+import { LOC, SUB_REGIONS, deferred, editorProps, start } from './locationHookKit.js';
 
-function deferred() {
-  let resolve;
-  let reject;
-  const promise = new Promise((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
-
-const LOC = {
-  id: 1, name: 'Bamburgh', lat: 55.6, lon: -1.7, locationType: ['LANDSCAPE'],
-  solarEventType: ['SUNRISE'], tideType: [], region: { id: 2 },
-};
 const OTHER = { ...LOC, id: 2, name: 'Craster' };
-const SUB_REGIONS = [{ id: 30, kind: 'SUB_REGION', name: 'Coast', locationIds: [1] }];
 const CAND = { metres: 120, lat: 55.5, lng: -1.8 };
 const NO_ROUTE = { response: { status: 422, data: { code: 'NO_ROAD_ROUTE', error: 'No road route.' } } };
 
 let props;
 
 function setup(overrides = {}) {
-  props = {
-    areas: SUB_REGIONS,
-    subRegions: SUB_REGIONS,
-    aliasesByLocation: { 1: ['Castle'] },
-    setAliasesByLocation: vi.fn(),
-    refreshLocations: vi.fn().mockResolvedValue(undefined),
-    refreshAreas: vi.fn().mockResolvedValue(undefined),
-    onLocationsChanged: vi.fn(),
-    ...overrides,
-  };
+  props = editorProps(overrides);
   const hook = renderHook((p) => useLocationEditor(p), { initialProps: props });
   act(() => hook.result.current.start(LOC));
   return hook;
-}
-
-/** Starts a call without settling it. */
-function start(fn) {
-  let pending;
-  act(() => { pending = fn(); });
-  return pending;
 }
 
 /** Settles a held request and waits for the hook call that awaits it. */

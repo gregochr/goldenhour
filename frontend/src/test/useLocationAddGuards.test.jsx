@@ -13,16 +13,7 @@ vi.mock('../api/forecastApi.js', () => ({
 
 import { addLocation, geocodePlace, enrichLocation } from '../api/forecastApi.js';
 import useLocationAdd from '../hooks/useLocationAdd.js';
-
-function deferred() {
-  let resolve;
-  let reject;
-  const promise = new Promise((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
+import { deferred, start } from './locationHookKit.js';
 
 const POINT = { name: 'Glenridding', lat: 54.5442, lon: -2.9505 };
 const NO_ROUTE = { response: { status: 422, data: { code: 'NO_ROAD_ROUTE', error: 'No road route.' } } };
@@ -49,13 +40,6 @@ function namedSetup(name = 'Bamburgh') {
   const hook = setup();
   act(() => hook.result.current.set('placeName', name));
   return hook;
-}
-
-/** Starts a call without settling it. */
-function start(fn) {
-  let pending;
-  act(() => { pending = fn(); });
-  return pending;
 }
 
 /** Settles a held request and waits for the hook call that awaits it. */

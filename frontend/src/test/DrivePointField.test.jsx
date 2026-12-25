@@ -9,19 +9,10 @@ vi.mock('../api/driveTimesAdminApi.js', () => ({ fetchDrivePointPlaces: vi.fn() 
 
 import { fetchDrivePointPlaces } from '../api/driveTimesAdminApi.js';
 import DrivePointField from '../components/locations/DrivePointField.jsx';
+import { deferred } from './locationHookKit.js';
 
 const PLACE = { name: 'Glenridding', detail: 'Village', lat: 54.5442, lon: -2.9505, distanceKm: 4.62 };
 const BARE = { name: 'Patterdale', lat: 54.5, lon: -2.95, distanceKm: 8 };
-
-function deferred() {
-  let resolve;
-  let reject;
-  const promise = new Promise((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
 
 const id = (part) => screen.getByTestId(part ? `drive-${part}` : 'drive');
 const query = (part) => screen.queryByTestId(`drive-${part}`);
