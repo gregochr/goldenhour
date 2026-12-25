@@ -87,12 +87,16 @@ case "$DEADLINE_SECONDS" in
     ''|*[!0-9]*) echo "ERROR: ROLLBACK_DEADLINE_SECONDS must be a whole number." >&2; exit 2 ;;
 esac
 # Decimal, not arithmetic as written: $(( )) reads 08 as an error and 010 as 8, and a huge value wraps round.
-DEADLINE_DIGITS="${DEADLINE_SECONDS#"${DEADLINE_SECONDS%%[!0]*}"}"
-[[ ${#DEADLINE_DIGITS} -le 18 ]] || { echo "ERROR: ROLLBACK_DEADLINE_SECONDS has too many digits to be a number of seconds." >&2; exit 2; }
-DEADLINE_SECONDS=$((10#0$DEADLINE_DIGITS))
+# Prints the decimal number a string of digits is, or fails when it is not one or is too long to hold.
+decimal() {
+    case "$1" in
+        ''|*[!0-9]*) return 1 ;;
+    esac
+    local n="${1#"${1%%[!0]*}"}"
+    [[ ${#n} -le 18 ]] || return 1
+    echo "$((10#0$n))"
+}
 
-START_AT="$(date +%s)"
-DEADLINE_AT=$((START_AT + DEADLINE_SECONDS))
 MANIFEST="${RELEASE_DIR}/${VERSION}.json"
 WORK=""
 FINISHED=false
@@ -117,6 +121,19 @@ banner() {
         printf '::error::auto-rollback %s: %s\n' "$VERSION" "$title"
     fi
 }
+
+# Refusals made before anything is read or changed: exit 2 with the banner the header promises.
+not_attempted() {
+    banner "MANUAL ACTION NEEDED — $1: automatic rollback NOT attempted" \
+        "Nothing was changed. The failed release is still running."
+    exit 2
+}
+DEADLINE_SECONDS="$(decimal "$DEADLINE_SECONDS")" ||
+    not_attempted "ROLLBACK_DEADLINE_SECONDS has too many digits to be a number of seconds"
+START_AT="$(decimal "$(date +%s)")" || not_attempted "could not read the clock (date +%s)"
+DEADLINE_AT=$((START_AT + DEADLINE_SECONDS))
+# bash's own count of seconds since START_AT, for when the clock stops answering part way.
+START_SECONDS=$SECONDS
 
 cleanup() {
     local rc=$?
@@ -146,7 +163,14 @@ CHILD_PID=""
 # `up`: abandoning it half way would leave the host neither rolled back nor forward).
 BOUND_MIN=0
 bounded() {
-    local left=$((DEADLINE_AT - $(date +%s)))
+    # A rollback under way is never abandoned for want of a clock: count on bash's instead.
+    local now left
+    if now="$(decimal "$(date +%s)")"; then
+        left=$((DEADLINE_AT - now))
+    else
+        log "could not read the clock (date +%s); timing the deadline with the shell's own count" >&2
+        left=$((DEADLINE_SECONDS - (SECONDS - START_SECONDS)))
+    fi
     [[ "$left" -ge "$BOUND_MIN" ]] || left="$BOUND_MIN"
     if [[ "$left" -le 0 ]]; then
         DEADLINE_HIT=true

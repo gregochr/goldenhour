@@ -277,6 +277,40 @@ for value in 99999999999999999999 text -1; do
     assert_file_missing "no pin written" "$COMPOSE_DIR/docker-compose.override.yml"
 done
 
+echo "-- an over-long deadline is refused with the loud banner the header promises for exit 2"
+new_case
+write_manifest 5
+export ROLLBACK_DEADLINE_SECONDS=99999999999999999999 GITHUB_ACTIONS=true
+run_rollback v9
+assert_contains "banner" "$OUT" "MANUAL ACTION NEEDED"
+assert_contains "annotation" "$OUT" "::error::auto-rollback v9:"
+assert_contains "says nothing was changed" "$OUT" "Nothing was changed"
+
+echo "-- a clock that does not answer in digits at the start: exit 2, nothing changed (never 1, 'rolled back')"
+new_case
+write_manifest 5
+# shellcheck disable=SC2016  # the stub's own variables, written out literally
+printf '#!/bin/bash\n[ "$1" = +%%s ] && { echo soon; exit 0; }\nexec /bin/date "$@"\n' > "$CASE/bin/date"
+run_rollback v9
+assert_eq "exit 2" 2 "$RC"
+assert_contains "says why" "$OUT" "could not read the clock"
+assert_eq "nothing was called" "" "$(cat "$CALL_LOG")"
+assert_file_missing "no pin written" "$COMPOSE_DIR/docker-compose.override.yml"
+
+echo "-- a clock that stops answering once the rollback is under way: it is finished, not abandoned half done"
+new_case
+write_manifest 5
+cat > "$CASE/bin/date" <<'EOF2'
+#!/bin/bash
+[ "$1" = +%s ] && [ -e "$CASE_DIR/up.count" ] && { echo soon; exit 0; }
+exec /bin/date "$@"
+EOF2
+run_rollback v9
+assert_eq "exit 1 (rolled back)" 1 "$RC"
+assert_file_has "the old build was verified" "$CALL_LOG" "prod-health"
+assert_file_has "and smoke checked" "$CALL_LOG" "post-deploy-smoke"
+assert_contains "says so" "$OUT" "could not read the clock"
+
 echo "-- ROLLBACK_DEADLINE_SECONDS empty means the default"
 new_case
 write_manifest 5

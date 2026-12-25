@@ -17,7 +17,8 @@
 #   3  inconclusive or infrastructure: ANY Cloudflare edge response (a cf-mitigated
 #      or cf-error-details header, "error code: 1xxx", "Attention Required"), a
 #      52x/530, no response at all or a curl error (a truncated body included), a
-#      missing tool, the deadline ran out before a probe could start, or no probe ran at all.
+#      missing tool, the deadline ran out before a probe could start, the clock could
+#      not be read, a probe did not report, or no probe ran or no request was sent.
 #      NEVER a reason to roll back.
 #   4  the smoke check itself is misconfigured: the smoke login answered 400, 401,
 #      403 or 429, the account still owes a first-login password change, the
@@ -156,8 +157,29 @@ for tool in curl jq; do
 done
 
 MIN_PROBE_SECONDS=10
-now() { date +%s; }
-START_AT="$(now)"
+
+# Reads the clock into NOW. Anything but digits would end a later $(( )) with 1, "release broken", so it ends the run
+# as inconclusive here instead, unless a break has already been seen. Never call it in $(...): the exit must be ours.
+read_clock() {
+    local raw
+    raw="$(date +%s)" || raw=""
+    case "$raw" in
+        ''|*[!0-9]*) clock_unreadable ;;
+    esac
+    NOW="$(decimal "$raw")" || clock_unreadable
+}
+
+clock_unreadable() {
+    local msg="could not read the clock (date +%s did not answer with a number of seconds)"
+    echo "FAIL ${msg} [inconclusive]"
+    [[ -z "${GITHUB_ACTIONS:-}" ]] || echo "::error::post-deploy-smoke: ${msg}"
+    [[ "${HAS1:-0}" -ne 1 ]] || exit 1
+    [[ "${HAS4:-0}" -ne 1 ]] || exit 4
+    exit 3
+}
+
+read_clock
+START_AT="$NOW"
 DEADLINE_AT=$((START_AT + DEADLINE_SECONDS))
 
 WORK="$(mktemp -d)" || exit 3
@@ -170,6 +192,9 @@ REQBODY="${WORK}/request-body"
 : >"$HDR"; : >"$BODY"; : >"$ERRF"
 
 PROBES=0
+# Probes begun, and requests actually sent: see finish().
+STARTED=0
+REQUESTS=0
 FAILED=0
 HAS1=0
 HAS3=0
@@ -239,6 +264,7 @@ http() {
     local args=(-sS --compressed -o "$BODY" -D "$HDR" -w '%{http_code}' --max-time "$mt" -A "$UA")
     [[ "$method" = GET ]] || args+=(-X "$method")
     CURL_RC=0
+    REQUESTS=$((REQUESTS + 1))
     HTTP_CODE="$(curl "${args[@]}" "$@" "${BASE}${path}" 2>"$ERRF")" || CURL_RC=$?
     case "$HTTP_CODE" in
         [0-9][0-9][0-9]) ;;
@@ -291,20 +317,23 @@ transport_problem() {
 # (do not retry) and R_WARN; the LAST attempt decides.
 run_probe() {
     local name="$1" fn="$2" limit left
+    STARTED=$((STARTED + 1))
     # A probe needs a full request's worth of time (10 s), so none is started closer to the deadline than that.
-    if [[ "$(now)" -ge $((DEADLINE_AT - MIN_PROBE_SECONDS)) ]]; then
+    read_clock
+    if [[ "$NOW" -ge $((DEADLINE_AT - MIN_PROBE_SECONDS)) ]]; then
         SKIPPED_DEADLINE=1
         report_probe "$name" 3 "not run: less than ${MIN_PROBE_SECONDS}s left of the ${DEADLINE_SECONDS}s overall deadline"
         return
     fi
-    limit=$(($(now) + RETRY_SECONDS))
+    limit=$((NOW + RETRY_SECONDS))
     [[ "$limit" -gt "$DEADLINE_AT" ]] && limit="$DEADLINE_AT"
     while :; do
         R_RC=0; R_MSG=""; R_FINAL=0; R_WARN=""
         "$fn"
         [[ "$R_RC" -eq 0 ]] && break
         [[ "$R_FINAL" -eq 1 ]] && break
-        left=$((limit - $(now)))
+        read_clock
+        left=$((limit - NOW))
         [[ "$left" -le 0 ]] && break
         [[ "$left" -gt "$RETRY_INTERVAL" ]] && left="$RETRY_INTERVAL"
         sleep "$left"
@@ -316,7 +345,7 @@ run_probe() {
 # --- 1. The shell -----------------------------------------------------------------
 CACHE_DETAIL=""
 check_shell() {
-    http GET "/?smoke=$(now)-$$" -H 'Accept: text/html'
+    http GET "/?smoke=${NOW}-$$" -H 'Accept: text/html'
     transport_problem && return 0
     if [[ "$HTTP_CODE" != 200 ]]; then
         R_RC=1; R_MSG="GET / -> ${HTTP_CODE}, not 200"; return 0
@@ -557,6 +586,7 @@ do_logout() {
 skip_login() {
     local msg="logged-in probes SKIPPED: SMOKE_DEPLOY_PASSWORD is not set, so login, the briefing shape and the served ratings are NOT being checked"
     if [[ "$LOGIN_REQUIRED" = true ]]; then
+        STARTED=$((STARTED + 1))
         report_probe "logged in" 4 "SMOKE_DEPLOY_PASSWORD is not set and SMOKE_LOGIN_REQUIRED=true"
         return
     fi
@@ -573,10 +603,14 @@ finish() {
         rc=3; why="no probe ran, so nothing was checked"
     elif [[ "$HAS1" -eq 1 ]]; then
         rc=1; why="the release is broken"
+    elif [[ "$STARTED" -ne "$PROBES" ]]; then
+        rc=3; why="$((STARTED - PROBES)) probe(s) did not report"
     elif [[ "$HAS4" -eq 1 ]]; then
         rc=4; why="the smoke check is misconfigured"
     elif [[ "$HAS3" -eq 1 ]] || [[ "$SKIPPED_DEADLINE" -eq 1 ]]; then
         rc=3; why="inconclusive or infrastructure"
+    elif [[ "$REQUESTS" -eq 0 ]]; then
+        rc=3; why="no request was sent, so nothing was checked"
     fi
     echo "post-deploy-smoke: ${PROBES} probes, ${FAILED} failed -> exit ${rc} (${why})"
     exit "$rc"

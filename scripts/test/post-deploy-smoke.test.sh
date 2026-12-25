@@ -195,21 +195,102 @@ for name in SMOKE_RETRY_SECONDS SMOKE_RETRY_INTERVAL SMOKE_DEADLINE_SECONDS; do
     assert_eq "exit 3, not refused" 3 "$RC"
 done
 
-echo "-- no probe ran, whatever the cause: never a pass"
-# A clock that answers once and then badly, so every probe dies before it reports.
+# A healthy stack: each probe answers as it should, except health, which answers $HEALTH_CODE.
+cat > "$BIN/curl" <<'EOF2'
+#!/bin/bash
+echo "curl $*" >> "$CURL_LOG"
+out=/dev/null
+head=/dev/null
+while [ $# -gt 1 ]; do
+    [ "$1" = -o ] && out="$2"
+    [ "$1" = -D ] && head="$2"
+    shift
+done
+case "$1" in
+    *'/?smoke='*) printf 'content-type: text/html\r\ncontent-security-policy: x\r\n' > "$head"
+        echo '<script src="/assets/index-a.js"></script>' > "$out"; printf '%s' "${ROOT_CODE:-200}" ;;
+    */assets/*) printf 'cache-control: immutable\r\n' > "$head"; printf '200' ;;
+    */actuator/health*) echo '{"status":"UP"}' > "$out"; [ -z "${CLOCK_BREAKS:-}" ] || : > "$CLOCK_BREAKS"
+        printf '%s' "${HEALTH_CODE:-200}" ;;
+    */api/briefing) printf '%s' "${AUTH_CODE:-401}" ;;
+    *) printf '404' ;;
+esac
+EOF2
+chmod +x "$BIN/curl"
+: > "$LOG"
+echo "-- the healthy stack these cases start from passes"
+run_smoke
+assert_eq "exit 0" 0 "$RC"
+
+# A clock that does not answer in digits. $(( )) on a word ends the run with 1, "release broken".
 cat > "$BIN/date" <<'EOF2'
 #!/bin/bash
-if [ -e "$DATE_ONCE" ]; then echo 08; else : > "$DATE_ONCE"; echo 1800000000; fi
+if [ -n "${CLOCK_BAD:-}" ] || [ -e "${CLOCK_BREAKS:-/nowhere}" ]; then printf '%s' "${CLOCK_SAYS-soon}"; else /bin/date "$@"; fi
 EOF2
 chmod +x "$BIN/date"
-export DATE_ONCE="${BIN}/date.once"
-rm -f "$DATE_ONCE"
+for says in soon '' '12 30' -5; do
+    echo "-- a clock that answers '${says}' from the start: inconclusive (3), nothing sent"
+    : > "$LOG"
+    CLOCK_BAD=1 CLOCK_SAYS="$says" run_smoke
+    assert_eq "exit 3" 3 "$RC"
+    assert_contains "says why" "$OUT" "could not read the clock"
+    assert_eq "curl was never called" "" "$(cat "$LOG")"
+done
+export CLOCK_BREAKS="${BIN}/clock.breaks"
+echo "-- a clock that stops answering part way: inconclusive (3), never 'release broken'"
+rm -f "$CLOCK_BREAKS"
+SMOKE_RETRY_SECONDS=30 HEALTH_CODE=503 run_smoke
+assert_eq "exit 3" 3 "$RC"
+assert_contains "says why" "$OUT" "could not read the clock"
+echo "-- ...but a break already seen is not hidden by it"
+rm -f "$CLOCK_BREAKS"
+SMOKE_RETRY_SECONDS=0 ROOT_CODE=500 run_smoke
+assert_eq "exit 1" 1 "$RC"
+assert_contains "the clock is still reported" "$OUT" "could not read the clock"
+rm -f "$BIN/date" "$CLOCK_BREAKS"
+unset CLOCK_BREAKS
+
+# A probe that dies without reporting. Nothing known causes this once the clock and the settings are guarded, so it
+# is forced: a sleep that is an arithmetic error throws the shell out of run_probe, as a bad clock once did.
+# This sleep dies the first time only (per marker file $SLEPT), so backend health dies and the probes after it run.
+printf 'sleep() { [ -e "$SLEPT" ] && return 0; : > "$SLEPT"; : $((08)); }\n' > "$BIN/dies.sh"
+echo "-- one probe dies silently and the rest pass: inconclusive (3), not a pass"
+SLEPT="$BIN/slept.1" BASH_ENV="$BIN/dies.sh" SMOKE_RETRY_SECONDS=3 HEALTH_CODE=503 run_smoke
+assert_eq "exit 3" 3 "$RC"
+assert_contains "says how many" "$OUT" "1 probe(s) did not report"
+echo "-- ...but a release break that was reported still wins"
+SLEPT="$BIN/slept.2" BASH_ENV="$BIN/dies.sh" SMOKE_RETRY_SECONDS=3 HEALTH_CODE=503 AUTH_CODE=200 run_smoke
+assert_eq "exit 1" 1 "$RC"
+
+# A probe that reports without sending anything (the running build, when its tag cannot be resolved) is not a check.
+cat > "$BIN/only-skip.sh" <<'EOF2'
+# extdebug is switched on inside the trap: set at start-up it makes bash look for its debugger instead.
+trap 'shopt -s extdebug; [[ $BASH_COMMAND != run_probe\ \"shell* && $BASH_COMMAND != run_probe\ \"backend* && $BASH_COMMAND != run_probe\ \"auth* ]]' DEBUG
+EOF2
+printf '#!/bin/bash\nexit 1\n' > "$BIN/git"
+chmod +x "$BIN/git"
+echo "-- only a skipped probe reported and no request was sent: not a pass"
 : > "$LOG"
-run_smoke
+BASH_ENV="$BIN/only-skip.sh" RELEASE_VERSION=v0.0.0 run_smoke
+assert_eq "curl was never called" "" "$(cat "$LOG")"
+assert_eq "exit 3" 3 "$RC"
+assert_contains "says why" "$OUT" "no request was sent"
+rm -f "$BIN/git"
+
+echo "-- the unset-password refusal still reports as misconfigured (4), not as a missing report"
+SMOKE_LOGIN_REQUIRED=true run_smoke
+assert_eq "exit 4" 4 "$RC"
+
+echo "-- every probe dies: no probe ran, never a pass"
+cat > "$BIN/curl" <<'EOF2'
+#!/bin/bash
+printf '000'
+exit 7
+EOF2
+printf 'sleep() { : $((08)); }\n' > "$BIN/dies-always.sh"
+BASH_ENV="$BIN/dies-always.sh" SMOKE_RETRY_SECONDS=30 run_smoke
 assert_eq "exit 3" 3 "$RC"
 assert_contains "says nothing was checked" "$OUT" "0 probes"
 assert_contains "and why that is not a pass" "$OUT" "no probe ran"
-assert_eq "curl was never called" "" "$(cat "$LOG")"
-rm -f "$BIN/date"
 
 finish_tests
