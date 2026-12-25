@@ -106,6 +106,9 @@ section → scores → light → conditions → stamp → actions.
 9. **Light:** `lightWindows()`. **Conditions:** `Partly cloudy overhead` + one line from the slot via `comfortReading`;
    seas and any other badges `LocationSheetFacts` drew (dust, inversion, surge…) keep their text and gates.
    "overhead" follows only a cloud or clear word, never Fog, Rain, Drizzle, Snow…
+   *2026-12-24: superseded. A cloud or clear sky now prints no word or symbol and "overhead" is gone; only rain,
+   showers, drizzle, sleet, snow, thunder, fog and mist are named (`reference/map-tab.md`). The tide line also lost
+   its height.*
    **Stamp:** `Forecast 22 Dec 05:04` from the score row's `evaluatedAt` (added to `buildScoreIndex`), plus the model only
    when the row carries one; `forecastRunAt` does not date the star. Keep `generatedFooter`'s stand-down form. A past window keeps what it draws today.
 10. Hides, day mode, high water, aurora, travel day, eclipse line and the rating block keep their behaviour.

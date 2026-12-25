@@ -39,7 +39,7 @@ const ROWS = [SUNSET_EVENT, SUNRISE, LATER];
 const RATINGS = { [SUNSET_EVENT.id]: 4, [SUNRISE.id]: 2, [LATER.id]: 5 };
 const TIDE = {
   state: 'HIGH', aligned: true, onTheLight: true, tideMatch: 82, skyRating: 4, slotRating: 5,
-  fitPhrase: 'high water · HW 21:00 · 10m before sunset · 4.4 m',
+  fitPhrase: 'high water · HW 21:00 · 10m before sunset',
 };
 
 beforeEach(() => { currentMap = makeMap(); });

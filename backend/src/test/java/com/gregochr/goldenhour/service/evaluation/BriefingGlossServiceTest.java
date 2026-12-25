@@ -16,6 +16,7 @@ import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.entity.ServiceName;
 import com.gregochr.goldenhour.entity.TargetType;
 import com.gregochr.goldenhour.model.BriefingDay;
+import com.gregochr.goldenhour.model.BriefingEvaluationResult;
 import com.gregochr.goldenhour.model.BriefingEventSummary;
 import com.gregochr.goldenhour.model.BriefingRegion;
 import com.gregochr.goldenhour.model.BriefingSlot;
@@ -23,9 +24,11 @@ import com.gregochr.goldenhour.model.CacheDiagnostics;
 import com.gregochr.goldenhour.model.CacheDiagnosticsFixtures;
 import com.gregochr.goldenhour.model.CallOutcome;
 import com.gregochr.goldenhour.model.Confidence;
+import com.gregochr.goldenhour.model.DisplayVerdict;
 import com.gregochr.goldenhour.model.ModelUsage;
 import com.gregochr.goldenhour.model.TokenUsage;
 import com.gregochr.goldenhour.model.Verdict;
+import com.gregochr.goldenhour.service.BriefingRegionEvaluationRollup;
 import com.gregochr.goldenhour.service.JobRunService;
 import com.gregochr.goldenhour.service.ModelSelectionService;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,14 +36,22 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -586,7 +597,7 @@ class BriefingGlossServiceTest {
         String json = glossService.buildUserMessage(item);
 
         assertThat(json).contains("\"region\":\"Northumberland\"");
-        assertThat(json).contains("\"verdict\":\"GO\"");
+        assertThat(json).contains("\"verdict\":\"UNRATED\"");
         assertThat(json).contains("\"event\":\"sunset\"");
         assertThat(json).contains("\"date\":\"2026-04-10\"");
         assertThat(json).contains("\"cloudLow\":15");
@@ -625,7 +636,7 @@ class BriefingGlossServiceTest {
         String json = glossService.buildUserMessage(item);
 
         assertThat(json).contains("\"region\":\"Lake District\"");
-        assertThat(json).contains("\"verdict\":\"MARGINAL\"");
+        assertThat(json).contains("\"verdict\":\"UNRATED\"");
         assertThat(json).contains("\"marginalCount\":1");
         assertThat(json).contains("\"goCount\":0");
     }
@@ -728,7 +739,7 @@ class BriefingGlossServiceTest {
         String userMessage = captor.getValue().messages().getFirst()
                 .content().asString();
         assertThat(userMessage).contains("\"clearAllLayers\":true");
-        assertThat(userMessage).contains("\"verdict\":\"MARGINAL\"");
+        assertThat(userMessage).contains("\"verdict\":\"UNRATED\"");
     }
 
     @Test
@@ -1078,7 +1089,7 @@ class BriefingGlossServiceTest {
                         : slot.withClaudeScores(ratings[i], 80, 70, "Good light"));
             }
             return new BriefingRegion(name, Verdict.GO, "Summary", List.of(), slots,
-                    10.0, 8.0, 3.5, 0, null, null);
+                    10.0, 8.0, 3.5, 0, null, null).withSampleSufficient(true);
         }
 
         /** The same region, with a rated CANOPY slot appended — a wood briefed at dawn. */
@@ -1093,7 +1104,8 @@ class BriefingGlossServiceTest {
             return new BriefingRegion(region.regionName(), region.verdict(), region.summary(),
                     region.tideHighlights(), slots, region.regionTemperatureCelsius(),
                     region.regionApparentTemperatureCelsius(), region.regionWindSpeedMs(),
-                    region.regionWeatherCode(), region.glossHeadline(), region.glossDetail());
+                    region.regionWeatherCode(), region.glossHeadline(), region.glossDetail())
+                    .withSampleSufficient(true);
         }
 
         @Test
@@ -1116,13 +1128,12 @@ class BriefingGlossServiceTest {
         @Test
         @DisplayName("A region whose only rated slot is a wood publishes no average at all")
         void anAverageIsOmittedWhenNothingThatVotesIsRated() {
-            // Omitted rather than zero or wood-derived: there is no sky average to state, and the
-            // counts still say a location here was evaluated. A prompt shape that did not exist
-            // before the split, so it is pinned rather than left to be discovered.
+            // With no voting average the ratings cannot have set the verdict, so the screen's counts
+            // are sent and no rating field is.
             String json = userMessageFor(withRatedWood(regionRated("Northumberland", (Integer) null), 5));
 
-            assertThat(json).doesNotContain("claudeAverageRating");
-            assertThat(json).contains("\"claudeRatedCount\":1");
+            assertThat(json).doesNotContain("claude").doesNotContain("lowCoverage");
+            assertThat(json).contains("\"goCount\":2");
         }
 
         private String userMessageFor(BriefingRegion region) {
@@ -1268,6 +1279,250 @@ class BriefingGlossServiceTest {
         }
     }
 
+    // ── The verdict readers see ────────────────────────────────────────────
+
+    @Nested
+    @DisplayName("The gloss input and prompt follow the shown verdict")
+    class ShownVerdictTests {
+
+        private static final LocalDate DATE = LocalDate.of(2026, 4, 10);
+        private static final LocalDateTime AT = LocalDateTime.of(2026, 4, 10, 18, 30);
+
+        private BriefingSlot slot(String name, Verdict verdict, Integer rating, int high) {
+            BriefingSlot s = new BriefingSlot(name, AT, verdict,
+                    new BriefingSlot.WeatherConditions(2, BigDecimal.ZERO, 20000, 65,
+                            10.0, 8.0, 0, BigDecimal.valueOf(3.5), 0, high),
+                    BriefingSlot.TideInfo.NONE, List.of());
+            return rating == null ? s : s.withClaudeScores(rating, 80, 70, "Light");
+        }
+
+        private List<BriefingSlot> slots(Verdict verdict, int high, Integer... ratings) {
+            List<BriefingSlot> result = new java.util.ArrayList<>();
+            for (int i = 0; i < ratings.length; i++) {
+                result.add(slot("Loc" + i, verdict, ratings[i], high));
+            }
+            return result;
+        }
+
+        private BriefingRegion region(Verdict screen, DisplayVerdict shown, List<BriefingSlot> slots) {
+            return new BriefingRegion("Lake District", screen, "Summary", List.of(), slots,
+                    10.0, 8.0, 3.5, 0, null, null, shown, slots.size(), null);
+        }
+
+        private JsonNode message(BriefingRegion region) throws Exception {
+            BriefingDay day = dayWith(region);
+            BriefingEventSummary es = day.eventSummaries().getFirst();
+            return new ObjectMapper().readTree(glossService.buildUserMessage(
+                    new BriefingGlossService.GlossWorkItem(0, 0, 0, day, es, region)));
+        }
+
+        private void assertRatingsSent(JsonNode n, String verdict, double average) {
+            assertThat(n.get("verdict").asText()).isEqualTo(verdict);
+            assertThat(n.has("goCount")).isFalse();
+            assertThat(n.has("marginalCount")).isFalse();
+            assertThat(n.get("totalLocations").asInt()).isEqualTo(4);
+            assertThat(n.get("claudeRatedCount").asInt()).isEqualTo(4);
+            assertThat(n.get("claudeAverageRating").asDouble()).isEqualTo(average);
+            assertThat(n.get("claudeCoverageRatio").asDouble()).isEqualTo(1.0);
+            assertThat(n.get("lowCoverage").asBoolean()).isFalse();
+        }
+
+        private void assertCountsSent(JsonNode n, int go, int marginal) {
+            assertThat(n.get("goCount").asInt()).isEqualTo(go);
+            assertThat(n.get("marginalCount").asInt()).isEqualTo(marginal);
+            assertThat(n.fieldNames()).toIterable()
+                    .noneMatch(name -> name.startsWith("claude") || name.equals("lowCoverage"));
+        }
+
+        @Test
+        @DisplayName("STANDDOWN screen, sufficient sample rated well: sends WORTH_IT and the ratings")
+        void standdownScreenRatedWell() throws Exception {
+            JsonNode n = message(region(Verdict.STANDDOWN, DisplayVerdict.WORTH_IT,
+                    slots(Verdict.STANDDOWN, 60, 4, 4, 4, 3)).withSampleSufficient(true));
+
+            assertRatingsSent(n, "WORTH_IT", 3.8);
+        }
+
+        @Test
+        @DisplayName("GO screen with poor ratings: sends STAND_DOWN")
+        void goScreenRatedPoorly() throws Exception {
+            JsonNode n = message(region(Verdict.GO, DisplayVerdict.STAND_DOWN,
+                    slots(Verdict.GO, 60, 2, 2, 2, 2)).withSampleSufficient(true));
+
+            assertRatingsSent(n, "STAND_DOWN", 2.0);
+        }
+
+        @Test
+        @DisplayName("A middling average sends MAYBE")
+        void middlingRatings() throws Exception {
+            JsonNode n = message(region(Verdict.GO, DisplayVerdict.MAYBE,
+                    slots(Verdict.GO, 60, 3, 3, 3, 3)).withSampleSufficient(true));
+
+            assertRatingsSent(n, "MAYBE", 3.0);
+        }
+
+        @Test
+        @DisplayName("A forced sample sets the verdict without a sufficient one")
+        void forcedSample() throws Exception {
+            JsonNode n = message(region(Verdict.STANDDOWN, DisplayVerdict.WORTH_IT,
+                    slots(Verdict.STANDDOWN, 60, 4, 4, 4, 4))
+                    .withSampleSufficient(false).withForcedSample(true));
+
+            assertRatingsSent(n, "WORTH_IT", 4.0);
+        }
+
+        @Test
+        @DisplayName("Insufficient sample on a STANDDOWN screen: counts stay, ratings are left out")
+        void insufficientSampleStanddown() throws Exception {
+            JsonNode n = message(region(Verdict.STANDDOWN, DisplayVerdict.STAND_DOWN,
+                    slots(Verdict.STANDDOWN, 60, 5, null, null, null))
+                    .withSampleSufficient(false).withForcedSample(false));
+
+            assertThat(n.get("verdict").asText()).isEqualTo("STAND_DOWN");
+            assertThat(n.get("totalLocations").asInt()).isEqualTo(4);
+            assertCountsSent(n, 0, 0);
+        }
+
+        @Test
+        @DisplayName("Insufficient sample on a GO screen: counts stay, ratings are left out")
+        void insufficientSampleGo() throws Exception {
+            List<BriefingSlot> slots = List.of(slot("A", Verdict.GO, 5, 60), slot("B", Verdict.GO, null, 60),
+                    slot("C", Verdict.MARGINAL, null, 60));
+
+            JsonNode n = message(region(Verdict.GO, DisplayVerdict.UNRATED, slots)
+                    .withSampleSufficient(false));
+
+            assertThat(n.get("verdict").asText()).isEqualTo("UNRATED");
+            assertCountsSent(n, 2, 1);
+        }
+
+        @Test
+        @DisplayName("Nothing rated: counts stay, even on a region flagged sufficient")
+        void nothingRated() throws Exception {
+            JsonNode n = message(region(Verdict.GO, DisplayVerdict.UNRATED,
+                    slots(Verdict.GO, 60, null, null)).withSampleSufficient(true));
+
+            assertThat(n.get("verdict").asText()).isEqualTo("UNRATED");
+            assertCountsSent(n, 2, 0);
+        }
+
+        @Test
+        @DisplayName("A woodland-only rating is no voting average")
+        void woodlandOnlyRating() throws Exception {
+            BriefingSlot wood = BriefingSlot.canopySlot("Wood", AT, Verdict.GO,
+                    new BriefingSlot.WeatherConditions(90, BigDecimal.ZERO, 20000, 65,
+                            10.0, 8.0, 0, BigDecimal.valueOf(3.5), 0, 0), List.of())
+                    .withClaudeScores(5, 80, 70, "Carpet");
+
+            JsonNode n = message(region(Verdict.GO, DisplayVerdict.UNRATED,
+                    List.of(slot("A", Verdict.GO, null, 60), wood)).withSampleSufficient(true));
+
+            assertCountsSent(n, 2, 0);
+        }
+
+        @Test
+        @DisplayName("A null display verdict falls back to the weather screen's resolution")
+        void nullDisplayVerdict() throws Exception {
+            assertThat(message(region(Verdict.STANDDOWN, null, slots(Verdict.STANDDOWN, 60, (Integer) null)))
+                    .get("verdict").asText()).isEqualTo("STAND_DOWN");
+            assertThat(message(region(Verdict.GO, null, slots(Verdict.GO, 60, (Integer) null)))
+                    .get("verdict").asText()).isEqualTo("UNRATED");
+        }
+
+        @ParameterizedTest
+        @CsvSource({"WORTH_IT,false", "MAYBE,true", "STAND_DOWN,true"})
+        @DisplayName("Clear skies with low coverage: clearAllLayers is withdrawn only for WORTH_IT")
+        void clearSkiesByShownVerdict(DisplayVerdict shown, boolean expected) throws Exception {
+            JsonNode n = message(region(Verdict.GO, shown, slots(Verdict.GO, 0, 4, null, null, null))
+                    .withForcedSample(true));
+
+            assertThat(n.get("lowCoverage").asBoolean()).isTrue();
+            assertThat(n.get("clearAllLayers").asBoolean()).isEqualTo(expected);
+        }
+
+        @Test
+        @DisplayName("Through the real rollup: a stood-down screen rated well is described as WORTH_IT")
+        void throughTheRealRollup() throws Exception {
+            BriefingRegion screened = region(Verdict.STANDDOWN, DisplayVerdict.STAND_DOWN,
+                    slots(Verdict.STANDDOWN, 60, null, null, null, null, null));
+            Map<String, BriefingEvaluationResult> scores = new java.util.HashMap<>();
+            for (int i = 0; i < 5; i++) {
+                scores.put("Loc" + i, new BriefingEvaluationResult("Loc" + i, 4, 70, 70, "Good"));
+            }
+            BriefingRegionEvaluationRollup rollup = new BriefingRegionEvaluationRollup(
+                    Clock.fixed(Instant.parse("2026-04-09T12:00:00Z"), ZoneOffset.UTC));
+
+            BriefingRegion enriched = rollup.enrich(List.of(dayWith(screened)),
+                            (name, date, target) -> DATE.equals(date) ? scores : Map.of(),
+                            (name, date, target) -> Set.of())
+                    .getFirst().eventSummaries().getFirst().regions().getFirst();
+
+            JsonNode n = message(enriched);
+            assertThat(n.get("verdict").asText()).isEqualTo("WORTH_IT");
+            assertThat(n.has("goCount")).isFalse();
+            assertThat(n.has("marginalCount")).isFalse();
+            assertThat(n.get("claudeRatedCount").asInt()).isEqualTo(5);
+            assertThat(n.get("claudeAverageRating").asDouble()).isEqualTo(4.0);
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"WORTH_IT", "STAND_DOWN", "UNRATED", "AWAITING", "MAYBE"})
+        @DisplayName("A verdict code in the detail drops only the detail")
+        void verdictCodeInDetail(String code) {
+            BriefingRegion r = glossFor("{\"headline\": \"High cirrus canvas\","
+                    + " \"detail\": \"Rated " + code + " at sunset.\"}");
+
+            assertThat(r.glossHeadline()).isEqualTo("High cirrus canvas");
+            assertThat(r.glossDetail()).isNull();
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"WORTH_IT", "STAND_DOWN", "UNRATED", "AWAITING", "MAYBE"})
+        @DisplayName("A verdict code in the headline drops only the headline")
+        void verdictCodeInHeadline(String code) {
+            BriefingRegion r = glossFor("{\"headline\": \"" + code + " at sunset\","
+                    + " \"detail\": \"High cloud canvas.\"}");
+
+            assertThat(r.glossHeadline()).isNull();
+            assertThat(r.glossDetail()).isEqualTo("High cloud canvas.");
+        }
+
+        @Test
+        @DisplayName("Lower-case and sentence-case verdict words survive")
+        void ordinaryWordsSurvive() {
+            BriefingRegion r = glossFor("{\"headline\": \"Maybe worth it at sunset\","
+                    + " \"detail\": \"Awaiting unrated spots, maybe no need to stand down.\"}");
+
+            assertThat(r.glossHeadline()).isEqualTo("Maybe worth it at sunset");
+            assertThat(r.glossDetail()).isEqualTo("Awaiting unrated spots, maybe no need to stand down.");
+        }
+
+        @Test
+        @DisplayName("The prompt carries the verdict and day-word rules, not the old STANDDOWN rule")
+        void promptCarriesVerdictRules() {
+            assertThat(BriefingGlossService.systemPrompt())
+                    .contains("VERDICT: the input's \"verdict\" is the one readers see beside your text")
+                    .contains("This overrides every other rule here. Never write the verdict code itself.")
+                    .contains("- WORTH_IT: the full analysis rates this event well.")
+                    .contains("Never call it poor, blocked, hidden or unlikely.")
+                    .contains("Mid or high cloud with little low cloud toward the sun is a canvas, not a barrier.")
+                    .contains("never claim a clear horizon or light path the figures do not show")
+                    .contains("the headline and detail speak of the rated spots, not the region.")
+                    .contains("- MAYBE: a mixed prospect.")
+                    .contains("- STAND_DOWN: poor prospects.")
+                    .contains("\"Thick low cloud blocks the light\"")
+                    .contains("- UNRATED or AWAITING: not judged yet. Describe the cloud plainly")
+                    .contains("say only that there is little cloud to catch colour.")
+                    .contains("When absent, describe the cloud and tide data and follow the VERDICT rule.")
+                    .contains("DAY WORDS: never write \"tonight\", \"this evening\", \"this morning\", "
+                            + "\"today\" or \"tomorrow\".")
+                    .doesNotContain("Blanket overcast")
+                    .doesNotContain("STANDDOWN")
+                    .doesNotContain("triage verdict")
+                    .doesNotContain("rated Go");
+        }
+    }
+
     @Nested
     @DisplayName("Horizon cloud and the ratings gate in the gloss input")
     class HorizonGlossInputTests {
@@ -1300,6 +1555,12 @@ class BriefingGlossServiceTest {
         private BriefingRegion regionOf(BriefingSlot... slots) {
             return new BriefingRegion("Northumberland", Verdict.GO, "Summary", List.of(),
                     List.of(slots), 10.0, 8.0, 3.5, 0, null, null);
+        }
+
+        private BriefingRegion shown(DisplayVerdict verdict, BriefingSlot... slots) {
+            return new BriefingRegion("Northumberland", Verdict.GO, "Summary", List.of(),
+                    List.of(slots), 10.0, 8.0, 3.5, 0, null, null, verdict, slots.length, null)
+                    .withSampleSufficient(true);
         }
 
         private JsonNode message(BriefingRegion region) throws Exception {
@@ -1441,9 +1702,9 @@ class BriefingGlossServiceTest {
         }
 
         @Test
-        @DisplayName("Ratings gate: clear majority + average 3.6 + normal coverage forces clearAllLayers false")
+        @DisplayName("A WORTH_IT region with a clear majority and normal coverage sends clearAllLayers false")
         void ratingsGate_forcesFalse() throws Exception {
-            JsonNode n = message(regionOf(
+            JsonNode n = message(shown(DisplayVerdict.WORTH_IT,
                     rated(slot("A", Verdict.GO, observer(2, 0, 0), List.of()), 4),
                     rated(slot("B", Verdict.GO, observer(2, 0, 0), List.of()), 4),
                     rated(slot("C", Verdict.GO, observer(2, 0, 0), List.of()), 4),
@@ -1456,22 +1717,22 @@ class BriefingGlossServiceTest {
         }
 
         @Test
-        @DisplayName("Ratings gate does not fire when coverage is low")
-        void ratingsGate_lowCoverage_staysTrue() throws Exception {
-            JsonNode n = message(regionOf(
+        @DisplayName("A WORTH_IT region sends clearAllLayers false at low coverage too")
+        void ratingsGate_lowCoverage_alsoFalse() throws Exception {
+            JsonNode n = message(shown(DisplayVerdict.WORTH_IT,
                     rated(slot("A", Verdict.GO, observer(2, 0, 0), List.of()), 4),
                     slot("B", Verdict.GO, observer(2, 0, 0), List.of()),
                     slot("C", Verdict.GO, observer(2, 0, 0), List.of()),
                     slot("D", Verdict.GO, observer(2, 0, 0), List.of())));
 
             assertThat(n.get("lowCoverage").asBoolean()).isTrue();
-            assertThat(n.get("clearAllLayers").asBoolean()).isTrue();
+            assertThat(n.get("clearAllLayers").asBoolean()).isFalse();
         }
 
         @Test
-        @DisplayName("Ratings gate does not fire when the average is 3.4")
+        @DisplayName("A MAYBE region averaging 3.4 keeps clearAllLayers true")
         void ratingsGate_belowThreshold_staysTrue() throws Exception {
-            JsonNode n = message(regionOf(
+            JsonNode n = message(shown(DisplayVerdict.MAYBE,
                     rated(slot("A", Verdict.GO, observer(2, 0, 0), List.of()), 4),
                     rated(slot("B", Verdict.GO, observer(2, 0, 0), List.of()), 4),
                     rated(slot("C", Verdict.GO, observer(2, 0, 0), List.of()), 3),

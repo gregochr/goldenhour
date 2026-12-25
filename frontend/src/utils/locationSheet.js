@@ -252,7 +252,7 @@ function ratedTideFields(fact, slot) {
  * state of every unscored window — while tide comes from stored tide tables and has nothing to do
  * with Claude. Each served fact is flat ({@code tideState}, {@code tideAligned},
  * {@code tideOnTheLight}, {@code nearestSolarOffsetPhrase}, {@code tideLevel},
- * {@code tideDirection}, {@code tideHeight}, {@code tideShortfall}, {@code tideFitPhrase}). A payload
+ * {@code tideDirection}, {@code tideShortfall}, {@code tideFitPhrase}). A payload
  * with no {@code tideFacts} gives an empty index and there is NO fallback to slots. The two
  * evaluation-side field, {@code skyRating}, lives on the slot, so it is
  * joined from the same window's slot (id first, then name) and reads as "no sky rating"
@@ -293,7 +293,7 @@ function ratedTideFields(fact, slot) {
  *
  * @param {Array} days {@code briefing.days}
  * @returns {{byId: Map<string, object>, byName: Map<string, object>}} the two indexes, each valued
- *          {@code {aligned, state, onTheLight, phrase, level, direction, height, shortfall,
+ *          {@code {aligned, state, onTheLight, phrase, level, direction, shortfall,
  *          fitPhrase, tideMatch, slotRating, skyRating}} — {@code state} is the served {@code tideState}
  *          (HIGH/MID/LOW), so a reader can ask WHICH want an alignment satisfied, not only that
  *          one did
@@ -331,7 +331,6 @@ export function buildTideAlignmentIndex(days) {
             phrase: fact.nearestSolarOffsetPhrase ?? null,
             level: fact.tideLevel ?? null,
             direction: fact.tideDirection ?? null,
-            height: fact.tideHeight ?? null,
             shortfall: fact.tideShortfall ?? null,
             fitPhrase: fact.tideFitPhrase ?? null,
             ...ratedTideFields(fact, slot),

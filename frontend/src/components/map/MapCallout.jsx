@@ -91,7 +91,7 @@ SheetBody.propTypes = {
  *        `utils/locationSheet.buildTideAlignmentIndex` via `lookupForWindow`. The object carries
  *        BOTH axes — `onTheLight`/`phrase` (bundle rev 2's original on-the-light question, which
  *        survives only as the offset clause inside `fitPhrase`) AND `aligned`/`state`/`level`/
- *        `direction`/`height`/`shortfall`/`fitPhrase` (the preference question). Since T5
+ *        `direction`/`shortfall`/`fitPhrase` (the preference question). Since T5
  *        (`docs/engineering/tide-window-plan.md`) this component reads the LATTER, through
  *        the tide row: it is now keyed on `tideOnLight != null` (a served tide fact at all)
  *        rather than `onTheLight`, and is omitted entirely when `tideOnLight` is null or carries no

@@ -30,6 +30,7 @@ process.env.TZ = 'Europe/London';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, act, waitFor, fireEvent, within } from '@testing-library/react';
+import { getAuroraForecastAvailableDates, getAuroraForecastResults } from '../api/auroraApi.js';
 
 // ── Leaflet / react-leaflet stubs ────────────────────────────────────────────
 
@@ -117,7 +118,6 @@ vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({
 
 import MapView from '../components/MapView.jsx';
 import { buildRegionVerdictIndex } from '../utils/mapVerdict.js';
-import { getAuroraForecastAvailableDates, getAuroraForecastResults } from '../api/auroraApi.js';
 import { resolveMapDate, ukDateStrOffset } from '../utils/mapDates.js';
 
 // ── Fixtures ─────────────────────────────────────────────────────────────────

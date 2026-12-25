@@ -5,6 +5,98 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v2.45.12] - 2026-12-24
+
+### Fixed — Ask: the docked column no longer opens twice
+
+The first time Ask opened as a docked column, the page beside it could jump back to full width and narrow again. The
+column now opens once.
+
+### Fixed — Map: pressing inside the tide upsell no longer closes it
+
+On the map, a press on the locked Tide popover's own words, picture or padding closed it, so a reader could not click
+or select its text. It now stays open; Escape, "Not now" and a press outside close it as before.
+
+### Refactor — This week and Your places are parts of their own
+
+`ShellThisWeek` and `ShellYourPlaces`. No change in behaviour.
+
+### Refactor — the shell's masthead and map view are parts of their own
+
+`ShellMastheadBand` and `ShellMapView`. No change in behaviour.
+
+### Refactor — the shell's map actions and small hooks have their own modules
+
+`useShellFindDoors`, `useShellWeekDoors`, `useShellFurtherAhead`, `useShellAskHost`, `useShellScreenState`,
+`buildShellAskDoor`, `useShellPopoverReleases` and `shellSheetCard`. No change in behaviour.
+
+### Refactor — the shell has its final shape, and a test holds its size
+
+`WindowFirstShell` is under the statement limit; its derived values live beside what they come from. No change in
+behaviour.
+
+### Docs — the shell split's floor, measured (F5a)
+
+`shell-app-split-plan.md` §3.3 records how small `WindowFirstShell` gets with rule 15 kept: 115 to 162 lines against a
+limit of 80. The owner chose the layout in named parts, with two named exceptions (length and complexity).
+
+### Changed — the map place card no longer names the cloud overhead, and its tide line has no height
+
+The conditions box no longer heads itself with the cloud ("Overcast overhead" under a 4★ read as a contradiction):
+rain, showers, drizzle, sleet, snow, thunder, fog and mist are still named with their symbol, and the temperature,
+wind and rain line and the badges are unchanged. The tide line drops its height (`wants low water · mid tide, rising at
+05:42`), which was measured from mean sea level and so often negative; Ask PhotoCast's one sentence explaining the old
+"x m of y m" form is gone with it. `GET /api/briefing` no longer sends the slot's cloud, visibility, humidity and
+weather-code figures or `tideHeight`; the stored briefing is unchanged. Briefings stored before this keep the old tide
+sentence until the next build.
+
+### Fixed — the masthead no longer overlaps itself on a tablet or a narrow window
+
+Between 640px and 1023px wide the health pill, Find and Ask could spill left over today's sunrise and sunset. An admin saw
+it near 640px and again from about 836px, and over a wider range with a long away place name; every other reader saw it
+with a long away place name, near 640px and from about 836px to 946px. The admin health pill now shrinks to its coloured
+dot, the space around Ask narrows, and a long away place name is shortened. Where the row is 760px to 919px wide, any away
+place drops the drawn words Sunrise and Sunset and caps its name at 160px, even if it would have fitted, as on a desktop.
+
+### Refactor — MapView split, step M6
+
+The Map's dates and pastness, its rating accessors and its place pools (typed, drawn, inside the scope, and the
+figures counted off them) moved into three hooks. Nothing a reader can see or do changes.
+
+### Refactor — MapView split, step M12
+
+The Map's tide gate, its viewport hand-off and the Tide button's pulse moved into `useMapTide`, the labelled spots and
+big-seas chips into `useMapSpots`, and the Tide strip's model into a helper. Nothing a reader can see or do changes.
+
+### Refactor — MapView split, step M11
+
+The Map's tide upsell (what opens it, what closes it and where focus goes) and the Tide strip's toggle moved into
+`useTideUpsell`. Nothing a reader can see or do changes.
+
+### Docs — the map view's final shape is decided
+
+The owner chose shape A for `MapView.jsx`: each job in its own named file, and `MapView` left as the list that calls them.
+It keeps its size exemptions. `mapview-shape-decision.md`, `mapview-split-plan.md` §1 and `code-quality-plan.md` §6 say so.
+
+### Fixed — Find gives focus back after a list's window has left the forecast
+
+With the map's list open on a window that then dropped out of the forecast, closing Find left keyboard focus on the
+page instead of the Find button.
+
+### Fixed — the drive point on the place card, away from home and in "Directions"
+
+A place whose drive is measured to a nearby point (a village below a summit) now says so while planning from somewhere
+else ("55 min drive to Mardale Head"), and "Directions" goes to that point, at home as well. Away, a place with no road
+route is no longer treated as one still being measured, so a drive-time limit leaves it out of the Plan's counts.
+
+The app's location list was dropping the drive-point fields the server already sends.
+
+### Fixed — the masthead no longer overlaps itself beside a docked panel
+
+With Ask or the guide docked on a desktop window, the health pill, Find and Ask could spill left over today's sunrise and
+sunset and the wordmark. The row now gives way by the room it really has: the admin health pill shrinks to its coloured
+dot (the version is now always in its panel), Ask folds to its "Ask" button, and a long away place name is shortened.
+
 ## [v2.45.11] - 2026-12-24
 
 ### Refactor — the shell applies its prop defaults from one table

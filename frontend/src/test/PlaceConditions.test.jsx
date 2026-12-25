@@ -1,6 +1,6 @@
 /**
- * The place card's conditions box, light line and forecast stamp (one-place-card-plan.md §5): the slot's sky word and
- * one weather line, the per-window detail badges fetched only while the block is mounted, no line held for them,
+ * The place card's conditions box, light line and forecast stamp (one-place-card-plan.md §5): the slot's weather line
+ * and its wet, fog or mist word, the per-window detail badges fetched only while the block is mounted, no line held for them,
  * and the stamp. What breaks if these fail: a fetch from a collapsed sheet, a jump when a badgeless detail lands, or a
  * stand-down's reason said as an ordinary forecast.
  */
@@ -21,6 +21,7 @@ const SLOT = {
   sky: 'CLEAR', temperatureCelsius: 8, apparentTemperatureCelsius: 6, windSpeedMs: 5, windDirectionDegrees: 270,
   precipitationProbabilityPercent: 10,
 };
+const WET = { ...SLOT, sky: 'RAIN' };
 const SCORE = { evaluatedAt: '2026-12-22T05:04:00Z' };
 const FORECAST = { id: 41 };
 
@@ -44,9 +45,10 @@ function box(props = {}) {
 }
 
 describe('PlaceConditions', () => {
-  it('prints the sky word, one weather line and the stamp, and fetches nothing without a row', () => {
-    box();
-    expect(screen.getByTestId('map-callout-sky')).toHaveTextContent('Clear overhead');
+  it('prints a wet sky\'s word and symbol, one weather line and the stamp, and fetches nothing without a row', () => {
+    const { container } = box({ slot: WET });
+    expect(screen.getByTestId('map-callout-sky')).toHaveTextContent(/^Rain$/);
+    expect(container.querySelector('.wf-place-cond-head svg')).not.toBeNull();
     expect(screen.getByTestId('map-callout-weather').textContent).toContain('8°C');
     expect(screen.getByTestId('map-callout-stamp')).toHaveTextContent('Forecast 22 Dec 05:04');
     expect(getForecastDetail).not.toHaveBeenCalled();
@@ -129,10 +131,22 @@ describe('PlaceConditions', () => {
     expect(screen.getByTestId('map-callout-fact-surge')).toBeInTheDocument();
   });
 
-  it('shows the sky word alone when the slot has no weather', () => {
-    box({ slot: { sky: 'CLEAR' }, scoreEntry: null });
-    expect(screen.getByTestId('map-callout-sky')).toHaveTextContent('Clear overhead');
+  it('keeps the weather line and draws no sky word or symbol under a cloud-only sky', () => {
+    const { container } = box({ slot: { ...SLOT, sky: 'OVERCAST' } });
+    expect(screen.queryByTestId('map-callout-sky')).toBeNull();
+    expect(container.querySelector('.wf-place-cond-head')).toBeNull();
+    expect(screen.getByTestId('map-callout-weather')).toHaveTextContent('8°C');
+  });
+
+  it('shows the sky word alone when a wet slot has no other weather', () => {
+    box({ slot: { sky: 'FOG' }, scoreEntry: null });
+    expect(screen.getByTestId('map-callout-sky')).toHaveTextContent('Fog');
     expect(screen.queryByTestId('map-callout-weather')).toBeNull();
+  });
+
+  it('draws no box for a cloud-only sky with nothing else to say', () => {
+    const { container } = box({ slot: { sky: 'CLEAR' }, scoreEntry: null });
+    expect(container).toBeEmptyDOMElement();
   });
 
   it('shows the weather line alone when the slot names no sky', () => {

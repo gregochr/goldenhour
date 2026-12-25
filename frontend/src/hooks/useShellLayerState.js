@@ -9,7 +9,8 @@ import useSheetLayers from './useSheetLayers.js';
  *
  * <p>State only: no effects, no refs, no release. The setters are React's own, so the closer may run during render, on
  * the settings and Operations edges. It must be called above those edges and above `useAreaFind`, which reads the Find
- * seed and the area sheet. The refs that go with these layers (the ☰ button, the Ask trigger) stay in the shell.
+ * seed and the area sheet. The refs that go with these layers are elsewhere: the ☰ button's is
+ * {@code useShellScreenState}'s, and the Ask trigger's is {@code useShellAskHost}'s.
  *
  * @returns {{searchSeed: ?string, setSearchSeed: function, areaSheet: ?object, setAreaSheet: function,
  *   mastMenuOpen: boolean, setMastMenuOpen: function, lightPopOpen: boolean, setLightPopOpen: function,

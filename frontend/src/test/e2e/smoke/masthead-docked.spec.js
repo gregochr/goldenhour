@@ -4,16 +4,19 @@ import {
 } from './fixture.js';
 
 /**
- * The wide masthead row never overlaps itself, docked or not (from 1024px).
+ * The wide masthead row never overlaps itself, docked or not (from 640px).
  *
  * <p>A docked Ask or guide column narrows the row (to 568-984px for windows from 1024 to 1440px; wider windows give it
- * more) while the viewport stays 1024px or wider, and what did not fit in the tools cluster used to spill left over
- * today's light and the wordmark. jsdom has no layout, so this is measured. One login per role and strip (two more for
- * the UP and DOWN pills); the viewport is resized within the test.
+ * more) while the viewport stays 1024px or wider, and under 1024px the window itself is narrow. Either way what did not
+ * fit in the tools cluster used to spill left over today's light and the wordmark. jsdom has no layout, so this is
+ * measured: each role and strip is measured undocked from 640px to 1440px and beside both docked columns from 1024px,
+ * and the UP and DOWN admin pills either side of their word thresholds, both docked and, under 1024px, undocked. One
+ * login per role and strip (and one per pill reading and layout); the viewport is resized within the test.
  */
 
 const WIDTHS = [1024, 1100, 1180, 1280];
-const UNDOCKED_WIDTHS = [1024, 1440];
+// 695/696, 835/836 and 995/996 straddle row widths of 620, 760 and 920px (a row is the viewport less 76px).
+const UNDOCKED_WIDTHS = [640, 695, 696, 768, 835, 836, 995, 996, 1023, 1024, 1440];
 /** Each dock's own width by band (under 1180px, then from it), and what the row is short of the viewport when wide. */
 const DOCKS = {
   Ask: { selector: '.wf-ask-dock', widths: [360, 380], rowAt1024: 588, rowShortOfViewport: 456 },
@@ -169,7 +172,8 @@ for (const role of ['admin', 'pro', 'lite']) {
       // Lite has no Ask dock: its Ask field opens the upsell.
       if (role !== 'lite') {
         await page.getByTestId('ask-field').click();
-        await expect(page.locator('.wf-ask-dock')).toBeVisible();
+        // The dock itself, not its stand-in (which also draws `.wf-ask-dock`): a swap mid-measurement would race.
+        await expect(page.getByTestId('ask-dock')).toBeVisible();
         await expectNoOverlap(page, 'Ask', role);
         if (strip === 'away') await expectAwayBoundary(page, 'Ask', role);
       }
@@ -211,6 +215,7 @@ for (const { status, threshold, dock } of [
     const word = pill.locator('.wf-mast-pill-word').first();
     if (dock === 'Ask') {
       await page.getByTestId('ask-field').click();
+      await expect(page.getByTestId('ask-dock')).toBeVisible();
     } else {
       await openMenu(page);
       await page.getByTestId('masthead-menu').getByRole('button', { name: /guide/i }).first().click();
@@ -231,6 +236,39 @@ for (const { status, threshold, dock } of [
       await sizeDocked(page, dock, width);
       if (drawn) expect(await drawnWidth(word)).toBeGreaterThan(10);
       else expect(await drawnWidth(word)).toBeLessThanOrEqual(1);
+      await expectClean(page, 'admin', `${status} at ${width}px`);
+    }
+  });
+}
+
+// Under 1024px there is no dock and Ask is the folded button, so the same pills keep their words in less room.
+for (const { status, threshold } of [{ status: 'UP', threshold: 312 }, { status: 'DOWN', threshold: 333 }]) {
+  test(`admin, ${status} pill, undocked under 1024px: words shed at ${threshold}px of tools room, drawn just over`, async ({ page, hygiene }) => {
+    test.setTimeout(90_000);
+    await stubGuideFrame(page, hygiene);
+    await stubStatus(page, status);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await loginAndWaitForForecast(page, 'admin');
+    const pill = page.getByTestId('health-indicator');
+    await expect(pill).toContainText(VERSION);
+    const word = pill.locator('.wf-mast-pill-word').first();
+
+    // Below a 760px row the strip is one width, so the tools cluster grows 1px for each 1px of viewport: the viewport
+    // that leaves it exactly the threshold is found from one reading of it.
+    await page.setViewportSize({ width: 700, height: 900 });
+    const tools = page.locator('.wf-mast-tools');
+    const room = () => tools.evaluate((el) => el.getBoundingClientRect().width);
+    const atThreshold = Math.floor(700 + threshold - (await room()));
+    for (const [width, drawn] of [[atThreshold, false], [atThreshold + 1, true]]) {
+      await page.setViewportSize({ width, height: 900 });
+      if (drawn) {
+        expect(await room()).toBeGreaterThan(threshold);
+        await expect.poll(() => drawnWidth(word)).toBeGreaterThan(10);
+      } else {
+        expect(await room()).toBeLessThanOrEqual(threshold);
+        await expect.poll(() => drawnWidth(word)).toBeLessThanOrEqual(1);
+      }
+      await expect(pill).toHaveAccessibleName(`System status: ${status}`);
       await expectClean(page, 'admin', `${status} at ${width}px`);
     }
   });

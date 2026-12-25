@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import useStuckSentinel from './useStuckSentinel.js';
 
 /**
  * The lens's early half (`shell-app-split-plan.md` W6): the sentinel that says whether the bar has left its resting
- * place, and the This week section's node. Called at the slot where the two sat in `WindowFirstShell`, before any
+ * place, the This week section's node, and the shell root the lens's measurements are written on (F7). Called at the slot where the two sat in `WindowFirstShell`, before any
  * layout effect the shell owns, so the observer effect inside `useStuckSentinel` keeps its place in the order. The
  * late half (the conflict, the past-week state and the reserve) is `useShellLensPlan`, called far below.
  *
@@ -32,13 +32,25 @@ import useStuckSentinel from './useStuckSentinel.js';
  * little), not the viewport top: the Further ahead jump parks the next heading just under the lens, which is the case the
  * viewport-top line missed. A state, not a ref: the observer is built when the node arrives.
  *
- * @returns {{lensSentinelRef: Function, lensStuck: boolean, weekNode: ?Element, setWeekNode: Function}} the sentinel's
- *   callback ref and whether it has passed, and the This week section's node with the callback ref that sets it
+ * @returns {{lensSentinelRef: Function, lensStuck: boolean, weekNode: ?Element, setWeekNode: Function,
+ *   shellRef: {current: ?Element}}} the sentinel's callback ref and whether it has passed, the This week section's node
+ *   with the callback ref that sets it, and the shell root's ref
  */
 export default function useShellLens() {
   const [lensSentinelRef, lensStuck] = useStuckSentinel();
   const [weekNode, setWeekNode] = useState(null);
+  /**
+   * The arm's root, and the element that hosts `--wf-lens-reserve` and `--wf-lens-h`. Ask, Find, the dock and the
+   * area sheet read this ref too.
+   *
+   * <p>Both are written imperatively by {@code useLensReserve} rather than rendered in a `style` on the root
+   * (`WindowFirstShell.jsx`, `ref={shellRef}`). A `style` added there would not wipe them: React updates a style
+   * object key by key and never rewrites `cssText`, so a custom property it does not know about survives every
+   * re-render. The alternative — measuring into state and rendering it — puts a `setState` inside a
+   * `ResizeObserver` callback for properties that affect no layout of their own.
+   */
+  const shellRef = useRef(null);
   return {
-    lensSentinelRef, lensStuck, weekNode, setWeekNode,
+    lensSentinelRef, lensStuck, weekNode, setWeekNode, shellRef,
   };
 }
