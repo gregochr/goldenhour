@@ -5,7 +5,11 @@ import {
   login, refreshAccessToken, changePassword, updateMarketingEmailOptIn, resendVerification,
 } from '../api/authApi.js';
 
-vi.mock('../api/axiosClient.js', () => ({ default: { post: vi.fn(), put: vi.fn() }, SKIP_AUTH_REFRESH: 'skipAuthRefresh' }));
+vi.mock('../api/axiosClient.js', () => ({
+  default: { post: vi.fn(), put: vi.fn() },
+  SKIP_AUTH_REFRESH: 'skipAuthRefresh',
+  ACCESS_TOKEN_FIELD: '_accessToken',
+}));
 
 const SKIP = { skipAuthRefresh: true };
 
