@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { pauseJob, resumeJob, triggerJob } from '../api/schedulerApi.js';
+import { apiErrorMessage } from '../utils/apiError.js';
 import { compareText } from '../utils/compareText.js';
 import {
   claimPaidRun, isPaidRunOut, paidRunsVersion, releasePaidRun, schedulerRunKey, subscribePaidRuns,
@@ -14,7 +15,7 @@ export const IDLE_ACTIONS = Object.freeze({ pending: false, triggered: false, bu
 /** What a refused or failed Run now says. */
 function runNowFailure(job, err) {
   return err?.response?.status === 409
-    ? `${job.displayName} is already running. Wait for it to finish.`
+    ? apiErrorMessage(err, `${job.displayName} is already running. Wait for it to finish.`)
     : `Couldn't start ${job.displayName}.`;
 }
 

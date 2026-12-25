@@ -11,7 +11,8 @@ import java.util.function.Consumer;
 /**
  * A scheduler job target that runs once at a time, for a job whose second run would be billed again. A manual run is
  * claimed on the request thread, before it is queued, so the second request is refused; a timetabled fire that finds
- * the job running is skipped, logged and recorded. In memory only.
+ * the job running is skipped, logged and recorded. In memory only: a restart forgets the claim and resumes no run
+ * that was out (startup marks its fire log row FAILED), so the job can be run again.
  */
 final class OneAtATimeTarget implements Consumer<Boolean> {
 

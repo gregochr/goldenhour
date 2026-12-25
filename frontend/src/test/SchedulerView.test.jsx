@@ -41,6 +41,7 @@ import {
 import { useIsSplitLayout } from '../hooks/useIsSplitLayout.js';
 import { getSkyRatingEvalSchedule } from '../api/skyRatingEvalApi';
 import { SCHEDULE } from './skyEvalFixtures.js';
+import { pressEnter } from './heldKey.js';
 
 // The Scheduler tab end to end below ManageView: the served jobs on the list-and-panel shell, the panel by hash, and
 // what moved out of the old cards (Edit, Pause, Resume, Run now) into the panel. The network is mocked at the API module.
@@ -921,6 +922,31 @@ describe('SchedulerView: the Run now confirmation', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('sends one trigger for a held Enter through a quick failure, and another for a fresh press', async () => {
+    triggerJob.mockRejectedValue(new Error('refused'));
+    render(<SchedulerView />);
+    await openPanel('tide_refresh');
+    const button = () => runNowButton('Run now');
+
+    await pressEnter(button());
+    await pressEnter(button(), { repeat: true });
+    await pressEnter(button(), { repeat: true });
+    expect(triggerJob).toHaveBeenCalledTimes(1);
+
+    await pressEnter(button());
+    expect(triggerJob).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the sentence a 409 carries', async () => {
+    triggerJob.mockRejectedValueOnce({ response: { status: 409, data: { error: 'The server says it is busy.' } } });
+    render(<SchedulerView />);
+    await openPanel('tide_refresh');
+
+    await act(async () => { fireEvent.click(runNowButton('Run now')); });
+
+    expect(screen.getByTestId('scheduler-action-error')).toHaveTextContent('The server says it is busy.');
   });
 
   /** Leaving the screen unmounts it; the request is still out, so a fresh mount must not send another. */
