@@ -88,7 +88,7 @@ public final class PlaceMatching {
             return null;
         }
         boolean exact = nameWords.equals(wanted) || hits.equal() != null;
-        String matched = nameMatches ? null : (hits.equal() != null ? hits.equal() : hits.shortest());
+        String matched = nameMatches ? null : hits.best();
         return new NameMatch(exact, matched);
     }
 
@@ -97,6 +97,10 @@ public final class PlaceMatching {
      * the query's, {@code shortest} among all those holding it; each null when there is none.
      */
     private record AliasHits(String equal, String shortest) {
+
+        String best() {
+            return equal != null ? equal : shortest;
+        }
     }
 
     private static AliasHits aliasHits(List<String> aliases, List<String> wanted) {

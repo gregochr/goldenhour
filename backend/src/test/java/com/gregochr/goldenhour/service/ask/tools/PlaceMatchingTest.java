@@ -7,6 +7,7 @@ import com.gregochr.goldenhour.service.ask.AskTools.PlaceStatus;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
@@ -99,7 +100,7 @@ class PlaceMatchingTest {
                 .isEqualTo("Not rated for this window.");
         assertThat(PlaceMatching.statusReason(PlaceStatus.UNRATED, region(true, CoverageReason.STOOD_DOWN)))
                 .isEqualTo("Not rated for this window. Its region was ruled out by the weather.");
-        CoverageReason other = java.util.Arrays.stream(CoverageReason.values())
+        CoverageReason other = Arrays.stream(CoverageReason.values())
                 .filter(r -> r != CoverageReason.STOOD_DOWN).findFirst().orElseThrow();
         assertThat(PlaceMatching.statusReason(PlaceStatus.UNRATED, region(true, other)))
                 .isEqualTo("Not rated for this window. Its region was not scored.");
