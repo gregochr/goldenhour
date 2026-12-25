@@ -26,7 +26,7 @@ import { useAuroraStatus } from './useAuroraStatus.js';
  * @returns {{
  *   selectDate: function, dateChoice: number, setServedDates: function, visibleLocations: Array<object>, allDates: string[],
  *   hasForecastData: boolean, autoSelection: ?{date: string, eventType: string}, todayStr: string,
- *   tomorrowStr: string, auroraNightStr: ?string, auroraTabOn: boolean, mapOffered: boolean, effectiveDate: ?string
+ *   tomorrowStr: string, auroraNightStr: ?string, auroraNightNow: function, auroraTabOn: boolean, mapOffered: boolean, effectiveDate: ?string
  * }} the one writer of the selection, how many times it has been called, the setter the served-dates reporter calls, the enabled locations by name, the
  *   dates that get a window, whether the forecast returned anything for a visible location, the next solar event, the
  *   UK today and tomorrow, the aurora night and whether a real alert offers the map, whether the map is offered at all,
@@ -135,6 +135,8 @@ export function useMapDateDomain({ locations, rewind, role, streamsReady }) {
   // landscape photographer wants today's sunrise, not last night's sunset.
   const { status: auroraStatus } = useAuroraStatus();
   const auroraNightStr = resolveAuroraNight(auroraStatus);
+  // The same answer read when asked: a page waking from sleep can be pressed before anything has rendered it again.
+  const auroraNightNow = () => resolveAuroraNight(auroraStatus);
   // C3 (overlay convergence): a REAL MODERATE/STRONG alert offers the Map tab even with no sunrise or
   // sunset forecast, so the aurora banner's door never has to land on nothing. Never LITE, never a
   // simulation (`utils/auroraTab.js` states why). With forecast data the tab was offered anyway, so
@@ -168,6 +170,6 @@ export function useMapDateDomain({ locations, rewind, role, streamsReady }) {
 
   return {
     selectDate, dateChoice, setServedDates, visibleLocations, allDates, hasForecastData, autoSelection, todayStr, tomorrowStr,
-    auroraNightStr, auroraTabOn, mapOffered, effectiveDate,
+    auroraNightStr, auroraNightNow, auroraTabOn, mapOffered, effectiveDate,
   };
 }

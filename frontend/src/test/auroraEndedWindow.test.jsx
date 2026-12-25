@@ -9,8 +9,8 @@ import { getAuroraForecastAvailableDates } from '../api/auroraApi.js';
  * What the map does when it is in aurora mode and the alert ends: whether it leaves, and where it lands. The four
  * hooks run here in the order `MapView` runs them, with a parent that holds the date as `App` does.
  */
-const alert = vi.hoisted(() => ({ status: null, loading: false }));
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ ...alert }) }));
+const alert = vi.hoisted(() => ({ status: null, loading: false, astro: [] }));
+vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: alert.status, loading: alert.loading }) }));
 vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
 vi.mock('../api/auroraApi.js', () => ({
   getAuroraForecastAvailableDates: vi.fn(),
@@ -19,7 +19,7 @@ vi.mock('../api/auroraApi.js', () => ({
   getAuroraForecastResults: () => Promise.resolve([]),
 }));
 vi.mock('../api/astroApi.js', () => ({
-  getAstroAvailableDates: () => Promise.resolve([]),
+  getAstroAvailableDates: () => Promise.resolve(alert.astro),
   getAstroConditions: () => Promise.resolve([]),
 }));
 
@@ -41,7 +41,7 @@ const TIMES = [
   { at: '06:30', night: YESTERDAY, opensOn: [TODAY, 'SUNSET'] },
 ];
 
-afterEach(() => { vi.useRealTimers(); });
+afterEach(() => { vi.useRealTimers(); alert.astro = []; });
 
 /** Mounts the hooks at `at`, in aurora mode on `date`, with a live alert for `night`. */
 async function mount({
@@ -205,5 +205,19 @@ describe('an alert ending while the map is in aurora mode', () => {
 
     expect([...map.shows(), map.view.result.current.nightDate]).toEqual(lands);
     expect(map.selected).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['tonight’s astro night stored', [TODAY], 'ASTRO'],
+    ['only another date’s astro night stored', [TOMORROW], 'SUNSET'],
+  ])('on a map of hides only, with %s, lands on %s', async (_what, astro, lands) => {
+    alert.astro = astro;
+    const hides = [{
+      name: 'Hide', locationType: ['WILDLIFE'],
+      forecastsByDate: new Map([TODAY, TOMORROW].map((d) => [d, { sunrise: null, sunset: null, hourly: [{}] }])),
+    }];
+    const map = await mount({ locations: hides, stored: [OLDER] });
+    await map.endAlert();
+    expect(map.shows()).toEqual([TODAY, lands]);
   });
 });

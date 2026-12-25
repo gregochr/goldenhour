@@ -976,6 +976,23 @@ describe('App — panes handed to WindowFirstShell', () => {
       expect(mapPaneProps.last.selectedDate).toBe(YESTERDAY);
     });
 
+    it('names the night current at the press when the page has not rendered since the last one ended', async () => {
+      getAuroraStatus.mockResolvedValue({
+        level: 'MODERATE', active: true, kpIndex: 6, currentNightDate: YESTERDAY, simulated: false,
+        currentNightEndsAt: `${TODAY}T07:00:00Z`,
+      });
+      vi.setSystemTime(new Date(`${TODAY}T01:00:00Z`));
+      fetchForecasts.mockResolvedValue(pastAndFutureForecasts());
+      renderApp();
+      await openMapTab();
+      await screen.findByTestId('aurora-banner');
+
+      vi.setSystemTime(new Date(`${TODAY}T20:00:00Z`));
+      await pressAuroraBanner();
+
+      expect(mapPaneProps.last.handoff.night.date).toBe(TODAY);
+    });
+
     it('does NOT let a stale solar pick borrow the night licence (Codex, #803)', async () => {
       // ⚠️ The overnight case. The aurora status names yesterday as the night in progress — true
       // before dawn — and the reader's own selection is yesterday too, but made from the MAP as an

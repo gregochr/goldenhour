@@ -604,7 +604,7 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
   const {
     auroraNight, auroraAlertNight, auroraAlertLevel, liveAuroraOnScreen, viewlineEligible,
     setViewlineUpsellDismissed, showViewlineUpsell, viewline, viewlineShown, auroraScores, storedAuroraAnswer,
-    storedAuroraRetry, astroAnswer, astroRetry, auroraAvailableDates,
+    storedAuroraRetry, astroAnswer, astroRetry, auroraAvailableDates, astroAvailableDates,
     auroraNightsServed, auroraAvailable,
   } = night;
 
@@ -616,7 +616,7 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
   useMapWindowResets({
     eventType, setEventType, setLocalNightDate, auroraAvailable, setShowUnrated, autoEventType, userHasOverriddenEvent,
     locations, date, forecastDates, onSelectDate, forwardedDateRef, auroraJumpSpentRef, localNightDate, auroraNight,
-    auroraAvailableDates,
+    auroraAvailableDates, astroAvailableDates,
   });
 
   /**
