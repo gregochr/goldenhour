@@ -27,7 +27,7 @@ import {
 import MapCanvasLayers from './map/MapCanvasLayers.jsx';
 import { useChromeTlHeight } from '../hooks/useChromeTlHeight.js';
 import { useChromeBlHeight } from '../hooks/useChromeBlHeight.js';
-import { useTopicSelection } from '../hooks/useTopicSelection.js';
+import { useMapTopics, useMapTopicMarks } from '../hooks/useMapTopics.js';
 import { useMapTopicData } from '../hooks/useMapTopicData.js';
 import { DRIVE_TIME_TIERS } from './map/FiltersPopover.jsx';
 import MapStatusAndDoors from './map/MapStatusAndDoors.jsx';
@@ -80,16 +80,16 @@ import { askWindowOf } from '../utils/askMapContext.js';
 import { isNightType } from '../utils/askNights.js';
 import { NO_INSET } from '../utils/askCamera.js';
 import {
-  EMPTY_POINTS, markedSpotsFor, markOnlySpotsFor, marksOf, topicMarksFor,
+  EMPTY_POINTS,
 } from '../utils/mapViewModel.js';
 import {
   bestBetArrival, doorOpensPlace, doorFocusNames, withOutsideRegion, doorLensPlan, doorLensScope, doorPlaceFraming, findPickLocation,
-  findPickRelaxation, selectionAfterDoorLens, topicDoorStep, fitWithinFrame, warnFitFrame,
+  findPickRelaxation, selectionAfterDoorLens, fitWithinFrame, warnFitFrame,
   warnFitPool,
 } from '../utils/mapDoorPlans.js';
 import {
   EMPTY_DATES, NO_BIG_SEAS,
-  NO_HOT_TOPICS, NO_TOPIC_TYPES, NO_TOPIC_CHIPS,
+  NO_HOT_TOPICS, NO_TOPIC_CHIPS,
   NO_ASK_PICKS, NO_PAST_WINDOWS,
 } from '../utils/mapViewConstants.js';
 import {
@@ -1768,44 +1768,12 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   // reconciliation that drops what is not on the window). The row-change clear above is declared BEFORE this, so a
   // sentence the hook appends on a row change is the one that is spoken, once. ──
   const onHighWaterRow = isHighWaterRow(activeMapEvent);
-  const topicSel = useTopicSelection({
-    chips: topicChips,
-    rowId: topicRowId,
-    onHighWaterRow,
-    dataReady: mapEvents.length > 0 && Array.isArray(hotTopics) && hotTopics !== NO_HOT_TOPICS && topicRoster.length > 0,
-    lockedTypes: lockedTopicTypes,
-    announce: announceTopic,
+  // The selection and the doors onto it (`hooks/useMapTopics.js`). ⚠️ Called here, after the row-change clear and
+  // before the High-water expiry: the order of the effects is behaviour.
+  const { topicSel, toggleTopic } = useMapTopics({
+    topicChips, topicRowId, onHighWaterRow, mapEvents, hotTopics, topicRoster, lockedTopicTypes, announceTopic,
+    planHandoff, appliedTopicNonceRef: appliedTopicNonce, spendTopicDoor, eventType, activeMapEvent, openTideUpsell,
   });
-  // ── A door that names a topic (T3, `coming-up-glance-plan.md`): a Coming up weather chip opens the Map at its
-  // window with that topic's chip selected. The door gets ONE chance, keyed on the handoff nonce; the nonce is
-  // spent (`appliedTopicNonce`) by whichever comes first:
-  //   (a) the selection is applied (through `pickTopicFromDoor`, which REPLACES the set with that one type, only when the
-  //       landed window carries it);
-  //   (b) the reader changes the window (`selectEvRow` - the pill, the steppers, the strip's moves - or
-  //       `followWindowRow`; the aurora auto-jump does not spend, (d) covers wherever it lands);
-  //   (c) the reader makes any topic choice (`toggleTopic`, `pickTopicFromDoor`, either Escape path clearing it);
-  //   (d) the effect evaluates once the door's event is the map's event and rows exist, and the active window is
-  //       NOT the door's date and event (the map landed elsewhere, or the door's row is absent): spent, no selection;
-  //   (e) the door's window has landed and the topic data is loaded: DECIDED at once - applied if the chip is
-  //       there, otherwise spent with no selection, so a later poll or scope change that adds the chip is ignored.
-  // The door WAITS only for data that is not there yet: rows not loaded, or `hotTopics` not served (a null or
-  // absent list). A re-render of the same nonce never re-selects, so a reader's deselect stays.
-  useEffect(() => {
-    const step = topicDoorStep({
-      planHandoff, appliedNonce: appliedTopicNonce.current, eventType, activeMapEvent,
-      mapEventCount: mapEvents.length, hotTopics, noHotTopics: NO_HOT_TOPICS, topicRosterCount: topicRoster.length,
-    });
-    if (step === 'skip') return;
-    appliedTopicNonce.current = planHandoff.nonce;
-    // A LITE reader's tide door lands the Map with NO topic selected and opens nothing (the nonce is spent).
-    if (step === 'decide' && !lockedTopicTypes.includes(planHandoff.topicType)
-      && topicChips.some((chip) => chip.type === planHandoff.topicType)) {
-      pickTopicFromDoor(planHandoff.topicType);
-    }
-    // `pickTopicFromDoor` is re-made each render; the nonce, the landed row and the chips are the triggers.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [planHandoff?.nonce, activeMapEvent, topicChips, eventType, hotTopics, topicRoster]);
-  const symbolsAvailable = heatOffered;
   // The row's expiry needs its own transition. Once `windowEnd` passes (or a poll serves a different lead and
   // the row is dropped), `buildMapEvents` merely stops emitting the row; nothing changes the stored
   // `eventType`, which would stay HIGH_WATER with no row (`activeEvIndex === -1`, no active window). So the
@@ -1865,85 +1833,14 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   }, [hwRowVanished, paneVisible]);
   useHighWaterDeadline({ clockTicks, onHighWaterRow, activeMapEvent });
   useMapSentenceTimeout({ topicAnnounce, setTopicAnnounce });
-  // Symbols can only be drawn on a Heat map; a whole-sky or place-less topic marks no place. The marks are the UNION
-  // over the selected types, in selection order (a shared place shows its badges in that order).
-  const selectedTopicTypes = topicSel.types;
-  const markedTopicTypes = symbolsAvailable ? selectedTopicTypes : NO_TOPIC_TYPES;
-  const topicMarks = useMemo(() => topicMarksFor(topicChips, markedTopicTypes, locations), [topicChips, markedTopicTypes, locations]);
-  const topicMarksDrawn = topicMarks.size > 0;
-  // The selected place's topics, for the callout's topic line (empty when none).
-  const selectedPlaceMarks = marksOf(topicMarks, locationsById, selectedLoc);
-  // ── The marked places' names (topic-ring-names-plan.md, map-topics-back-plan.md T2) ───────────────────────────
-  // What `MapLabels` draws from while a hot topic's symbols are up: `labelSpots` with each marked place carrying
-  // `topicMarks` (offered first by `chipCandidates`, exempt from `omitUnrated`, not dimmed), plus a spot APPENDED
-  // for each marked place the reader's filters dropped (stand-down, star floor, subject chips, drive filter ...),
-  // because the symbol is drawn past those filters and a symbol with no name does not say where to go. Appended
-  // spots carry `topicMarkAdded` so the region labels ignore them. Identity is id first, name second, and a place is
-  // "already there" if EITHER its id or its name is (every downstream key is the name). The catalogue row feeds
-  // `spotOf` (a heat roster entry lacks `lon` and `tideType`); no row or no finite coordinates, no spot. Nothing
-  // else reads this list: the tide strip, counts, Ask and the big-seas suppression keep `labelSpots`. Big seas'
-  // structures are marked where they already are but never appended: the big-seas chips name them. With nothing
-  // marked this IS `labelSpots` (same reference, so nothing downstream re-runs).
-  const markedChipSpots = useMemo(
-    () => markedSpotsFor({
-      labelSpots, marks: topicMarks, locationsById, locations, spotOf,
-    }),
-    [topicMarks, labelSpots, locationsById, locations, spotOf],
-  );
-  // The Big-seas-only marked places no label spot names: drawn as badges alone, never as chips.
-  const markOnlySpots = useMemo(
-    () => markOnlySpotsFor({
-      labelSpots, marks: topicMarks, locationsById, locations, spotOf,
-    }),
-    [topicMarks, labelSpots, locationsById, locations, spotOf],
-  );
-  // The places inside a picked-out warning carry `warnIn`, so `chipCandidates` offers every one in view outside the
-  // label budget (as it offers a marked place), instead of spending the budget on faded places (section 16.6).
-  const chipSpots = useMemo(() => (warnCovered
-    ? markedChipSpots.map((spot) => (warnCovered.has(spot.name) ? { ...spot, warnIn: true } : spot))
-    : markedChipSpots), [markedChipSpots, warnCovered]);
-  /** Toggles a chip: a press flips that one topic and never touches the others. The outcome goes to the status region. */
-  function toggleTopic(type, opener = null) {
-    // A LITE tide type never joins the selection: its door opens the upsell instead.
-    if (lockedTopicTypes.includes(type)) {
-      openTideUpsell(opener);
-      return;
-    }
-    spendTopicDoor();
-    topicSel.toggle(type);
-  }
-  /**
-   * The Plan-to-map door's topic: the selection becomes exactly that one topic, replacing any earlier one (the map
-   * opens on what the reader came to see). The door only fires when the landed window carries the chip.
-   */
-  function pickTopicFromDoor(type) {
-    // Defence in depth: the door's effect has already refused a locked type.
-    if (lockedTopicTypes.includes(type)) return;
-    spendTopicDoor();
-    topicSel.door(type);
-  }
-  // The chips' props, one set for both homes: the desktop and tablet toolbar's row and the phone's column.
-  const topicChipProps = {
-    chips: topicChips,
-    selectedTypes: selectedTopicTypes,
-    onToggle: toggleTopic,
-    lockedTopicTypes,
-    upsellOpen: isMobile ? openMapMenu === 'peek:tide' : tideUpsellOpen,
-    upsellId: tideUpsellOpen ? tideUpsellId : undefined,
-    doorPopup: !isMobile,
-    doorDisabled: isMobile && !tidePeekShown,
-    fallbackFocus: () => mapPaneRef.current?.focus({ preventScroll: true }),
-  };
-  // The whole-sky topics that are on, in the order they were switched on: they mark no place, so each prints one line.
-  const skyChips = useMemo(
-    () => selectedTopicTypes.map((type) => topicChips.find((chip) => chip.type === type)).filter((chip) => chip?.wholeSky),
-    [selectedTopicTypes, topicChips],
-  );
-  // The phone's column shows while the window has any topic; it is the chips' only home there.
-  const topicColumnShown = isMobile && topicChips.length > 0;
-  // The chips sit outside both observed chrome groups (the phone column) or widen the toolbar without changing the group's
-  // height (the desktop row), so how many there are joins the label layers' repaint key.
-  const topicChipsKey = topicChips.length;
+  // What the selected topics draw on the map, and the chips' props (`hooks/useMapTopics.js`).
+  const {
+    selectedTopicTypes, topicMarksDrawn, selectedPlaceMarks, chipSpots, markOnlySpots, topicChipProps,
+    skyChips, topicColumnShown, topicChipsKey,
+  } = useMapTopicMarks({
+    topicSel, toggleTopic, heatOffered, topicChips, locations, locationsById, selectedLoc, labelSpots, spotOf,
+    warnCovered, lockedTopicTypes, isMobile, openMapMenu, tideUpsellOpen, tideUpsellId, tidePeekShown, mapPaneRef,
+  });
   /** The big-seas line's jump from inside the pull-down: the same move, the pull-down closes, focus to the pill. */
   function selectEvFromPulldown(row) {
     winPillRef.current?.focus({ preventScroll: true });
