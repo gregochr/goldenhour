@@ -643,4 +643,53 @@ class WarningPollingJobTest {
 
         verify(client, times(2)).getIssued(REAL_ISSUED_ID);
     }
+
+    @Test
+    @DisplayName("a failed snapshot followed by a good update: the poll fails with the snapshot's reason, what was "
+            + "stored bumps the epoch once, and the snapshot is asked for again")
+    void failedSnapshotThenGoodUpdate() {
+        when(client.getFeed()).thenReturn(fixture("real/feed.xml"));
+        when(client.getIssued(REAL_ISSUED_ID)).thenThrow(serverError(500)).thenReturn(fixture("real/issued.json"));
+        when(client.getUpdated(REAL_UPDATE_ID)).thenReturn(fixture("updated-issued-v2.json"));
+        long before = epoch.current();
+
+        SchedulerFireOutcome.Report report = run();
+
+        assertThat(report.status()).isEqualTo(SchedulerFireStatus.FAILED);
+        assertThat(report.summary()).isEqualTo("Met Office warnings poll failed: HTTP_500");
+        assertThat(status.lastAttempt().stored()).isEqualTo(1);
+        assertThat(status.lastAttempt().feedEntries()).isEqualTo(1);
+        assertThat(status.lastSuccessAt()).isNull();
+        assertThat(epoch.current()).isEqualTo(before + 1);
+
+        assertThat(run().status()).isEqualTo(SchedulerFireStatus.SUCCEEDED);
+        verify(client, times(2)).getIssued(REAL_ISSUED_ID);
+        assertThat(epoch.current()).isEqualTo(before + 1);
+    }
+
+    @Test
+    @DisplayName("when the snapshot and an update both fail, the snapshot's reason stands and the epoch is unmoved")
+    void snapshotReasonWins() {
+        when(client.getFeed()).thenReturn(fixture("real/feed.xml"));
+        when(client.getIssued(REAL_ISSUED_ID)).thenThrow(serverError(500));
+        when(client.getUpdated(REAL_UPDATE_ID)).thenThrow(serverError(502));
+        long before = epoch.current();
+
+        run();
+
+        assertThat(status.lastAttempt().failureReason()).isEqualTo("HTTP_500");
+        assertThat(epoch.current()).isEqualTo(before);
+    }
+
+    @Test
+    @DisplayName("a rate limit on the snapshot stops the poll before any update is fetched")
+    void snapshotRateLimitedStops() {
+        when(client.getFeed()).thenReturn(fixture("real/feed.xml"));
+        when(client.getIssued(REAL_ISSUED_ID)).thenThrow(clientError(429));
+
+        run();
+
+        assertThat(status.lastAttempt().failureReason()).isEqualTo("RATE_LIMITED");
+        verify(client, never()).getUpdated(REAL_UPDATE_ID);
+    }
 }

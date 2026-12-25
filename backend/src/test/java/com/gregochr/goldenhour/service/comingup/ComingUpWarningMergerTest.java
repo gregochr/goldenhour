@@ -333,4 +333,37 @@ class ComingUpWarningMergerTest {
         assertThat(lite.entries()).isEqualTo(merged.entries());
         assertThat(lite.entries().getFirst().lightRowsWithheld()).isFalse();
     }
+
+    @Test
+    @DisplayName("enabled with no warnings list: the same instance")
+    void nullWarningsList() {
+        ComingUpResponse feed = feed(almanac("spring-tide", TODAY.plusDays(10)));
+        when(warningService.served()).thenReturn(
+                new WarningsResponse(true, NOW, false, null, "https://example.test/", "Attribution"));
+
+        assertThat(merger.merge(feed, 90)).isSameAs(feed);
+    }
+
+    @Test
+    @DisplayName("a failing lookup is logged once at WARN")
+    void lookupFailureIsLogged() {
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(ComingUpWarningMerger.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> logs =
+                new ch.qos.logback.core.read.ListAppender<>();
+        when(warningService.served()).thenThrow(new IllegalStateException("db down"));
+        logs.start();
+        logger.addAppender(logs);
+        try {
+            merger.merge(feed(), 90);
+        } finally {
+            logger.detachAppender(logs);
+        }
+
+        assertThat(logs.list).singleElement().satisfies(e -> {
+            assertThat(e.getLevel()).isEqualTo(ch.qos.logback.classic.Level.WARN);
+            assertThat(e.getFormattedMessage())
+                    .isEqualTo("Coming up warning entries skipped for this serve: db down");
+        });
+    }
 }
