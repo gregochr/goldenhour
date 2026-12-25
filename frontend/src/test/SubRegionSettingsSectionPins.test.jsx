@@ -218,6 +218,22 @@ describe('the save path', () => {
     expect(box('Alnwick')).toBeChecked();
     expect(box('Newcastle')).toBeChecked();
   });
+
+  it('puts the fresh picks into a picker reopened while that read was out', async () => {
+    await draw(FREE_WEEK);
+    await addBerwick();
+    saveSubRegions.mockRejectedValue(LOCKED_409);
+    const read = deferred();
+    getSubRegions.mockReturnValueOnce(read.promise);
+    await press('sub-regions-save');
+    await press('sub-regions-open');
+    expect(box('Alnwick')).toBeChecked();
+
+    await act(async () => read.resolve(makeState({ picks: [20], status: 'LOCKED', nextChangeOn: '2026-11-25' })));
+
+    expect(box('Alnwick')).not.toBeChecked();
+    expect(byId('sub-regions-save')).toBeDisabled();
+  });
 });
 
 describe('the limit and the confirmation', () => {
@@ -302,14 +318,20 @@ describe('opened for this section (autoOpen)', () => {
     expect(scrolled).toHaveLength(1);
   });
 
-  it.each([['a first choice', FIRST_CHOICE, 1], ['a Pro reader', PRO, 0]])(
-    'for %s opens nothing more', async (_name, state, scrolls) => {
-      await draw(state, { autoOpen: true });
+  it('leaves a first choice on the server suggestions', async () => {
+    await draw(FIRST_CHOICE, { autoOpen: true });
 
-      expect(screen.queryByTestId('sub-regions-cancel')).toBeNull();
-      expect(scrolled).toHaveLength(scrolls);
-    },
-  );
+    expect(box('Alnwick')).toBeChecked();
+    expect(byId('sub-regions-save')).toBeEnabled();
+    expect(scrolled).toHaveLength(1);
+  });
+
+  it('opens nothing for a Pro reader', async () => {
+    await draw(PRO, { autoOpen: true });
+
+    expect(screen.queryByTestId('sub-regions-cancel')).toBeNull();
+    expect(scrolled).toHaveLength(0);
+  });
 });
 
 describe('telling Settings it is stacked', () => {
