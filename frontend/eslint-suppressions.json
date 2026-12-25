@@ -682,11 +682,6 @@
       "count": 1
     }
   },
-  "src/components/subregions/ComingUpOutsideDoor.jsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/components/subregions/SubRegionSettingsSection.jsx": {
     "complexity": {
       "count": 1
