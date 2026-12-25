@@ -1,20 +1,26 @@
-import { useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
 import PropTypes from 'prop-types';
-import Modal from '../shared/Modal.jsx';
-import BottomSheet from '../BottomSheet.jsx';
-import ErrorBanner from '../shared/ErrorBanner.jsx';
-import ProTag from '../auth/ProTag.jsx';
-import GuideLink from '../guide/GuideLink.jsx';
-import SubRegionPicker, { SubRegionCount } from './SubRegionPicker.jsx';
+import SubRegionPicker from './SubRegionPicker.jsx';
 import SubRegionSaveConfirm from './SubRegionSaveConfirm.jsx';
 import SubRegionToast from './SubRegionToast.jsx';
+import SubRegionProLine from './SubRegionProLine.jsx';
+import SubRegionHeader from './SubRegionHeader.jsx';
+import SubRegionPicks from './SubRegionPicks.jsx';
+import SubRegionInline from './SubRegionInline.jsx';
+import SubRegionSaveActions from './SubRegionSaveActions.jsx';
+import SubRegionError from './SubRegionError.jsx';
+import SubRegionLiveStatus from './SubRegionLiveStatus.jsx';
+import SubRegionPickerSheet from './SubRegionPickerSheet.jsx';
+import SubRegionSheetHeader from './SubRegionSheetHeader.jsx';
+import SubRegionSheetFooter from './SubRegionSheetFooter.jsx';
+import SubRegionConfirmModal from './SubRegionConfirmModal.jsx';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { useSubRegionState } from '../../hooks/useSubRegionState.js';
 import { useSubRegionSave } from '../../hooks/useSubRegionSave.js';
-import { BUSY_BUTTON } from '../../utils/busyButton.js';
-import { formatCivilDay, groupPicksByRegion } from '../../utils/subRegionCopy.js';
-import { sectionFacts } from '../../utils/subRegionFacts.js';
+import { useSettingsStacked } from '../../hooks/useSettingsStacked.js';
+import { useReturnFocusToOpener } from '../../hooks/useReturnFocusToOpener.js';
+import {
+  confirmWords, pickerSettings, sectionFacts, sectionIsDrawn, sectionLayout,
+} from '../../utils/subRegionFacts.js';
 
 const NOOP = () => {};
 
@@ -54,57 +60,30 @@ export default function SubRegionSettingsSection({
 }) {
   const isMobile = useIsMobile();
   const {
-    state, applies, draft, setDraft, expanded, error, setError, sectionRef, returnFocusRef,
+    state, draft, setDraft, expanded, error, setError, sectionRef, returnFocusRef,
     openPicker, discardPicker, collapse, accept, reread,
   } = useSubRegionState({ userRole, autoOpen });
   const {
     confirming, setConfirming, busy, toast, clearToast, doSave, save,
   } = useSubRegionSave({ draft, accept, collapse, reread, setError, onSaved });
-  const openerRef = useRef(null);
+  const layout = sectionLayout(state, { expanded, isMobile, confirming });
+  useSettingsStacked(onStackedChange, layout.overlayOpen);
+  const openerRef = useReturnFocusToOpener(expanded, returnFocusRef);
 
-  const firstChoice = applies && state.status === 'FIRST_CHOICE';
-  const sheetOpen = applies && isMobile && expanded && !firstChoice;
-  const overlayOpen = confirming || sheetOpen;
-  // Settings is told when a dialog is over it, so it can mark itself stacked. Through a ref: the callback
-  // is the parent's and must not re-run this effect, which would flap the flag.
-  const stackedRef = useRef(onStackedChange);
-  useEffect(() => { stackedRef.current = onStackedChange; }, [onStackedChange]);
-  useEffect(() => {
-    stackedRef.current(overlayOpen);
-    return () => stackedRef.current(false);
-  }, [overlayOpen]);
-
-  // Hand focus back to the opener once an inline picker closes.
-  useEffect(() => {
-    if (!expanded && returnFocusRef.current) {
-      returnFocusRef.current = false;
-      openerRef.current?.focus();
-    }
-  }, [expanded, returnFocusRef]);
-
-  if (userRole === 'ADMIN' || !state || state.enforced !== true) return null;
+  if (!sectionIsDrawn(userRole, state)) return null;
 
   if (state.status === 'NOT_APPLICABLE') {
     return (
       <section data-testid="sub-regions-section">
-        <div className="flex items-center justify-between gap-3 mb-2">
-          <h3 className="text-xs font-semibold text-ink-3 ">Your sub-regions</h3>
-          <GuideLink section="subRegions" label="About sub-regions" />
-        </div>
-        <p className="flex items-baseline gap-2 text-sm text-ink-2" data-testid="sub-regions-pro-line">
-          <ProTag />
-          <span>Pro covers every sub-region.</span>
-        </p>
+        <SubRegionProLine />
       </section>
     );
   }
 
-  const { picks, limit, options } = state;
   const facts = sectionFacts(state, draft, expanded);
-  const {
-    pickIds, overLimit, lockedAdd, readOnly, nextDay, names, removed, added, canSave, statusLine, buttonLabel,
-  } = facts;
-  const pickerOpen = firstChoice || expanded;
+  const { readOnly, canSave, statusLine } = facts;
+  const onSave = () => save(facts);
+  const keepEditing = () => setConfirming(false);
 
   function closePicker() {
     setConfirming(false);
@@ -113,191 +92,56 @@ export default function SubRegionSettingsSection({
 
   const picker = (
     <SubRegionPicker
-      showCount={!sheetOpen}
-      options={options}
+      {...pickerSettings(state, facts)}
+      showCount={!layout.sheetOpen}
       value={draft}
-      limit={limit}
       onChange={setDraft}
-      mode={readOnly ? 'read' : 'edit'}
-      lockedIds={lockedAdd ? pickIds : []}
-      lockedReason={nextDay ? `Removing one waits until ${nextDay}.` : ''}
-      removalsOnly={overLimit}
       testIdPrefix="sub-regions-picker"
     />
   );
-
-  const confirmContent = (stacked) => (
-    <SubRegionSaveConfirm
-      date={formatCivilDay(state.nextChangeOnIfSavedToday)}
-      adding={added.map((id) => names.get(id)).filter(Boolean)}
-      removing={removed.map((id) => names.get(id)).filter(Boolean)}
-      onConfirm={doSave}
-      onKeepEditing={() => setConfirming(false)}
-      busy={busy}
-      stacked={stacked}
-    />
-  );
-
+  const confirmProps = { ...confirmWords(state, facts), onConfirm: doSave, onKeepEditing: keepEditing, busy };
   const actions = (
-    <>
-      {!firstChoice && (
-        <button
-          type="button"
-          className="text-sm text-ink-2 hover:text-ink rounded-sm py-1.5 focus-visible:outline-2 focus-visible:outline-focus"
-          onClick={closePicker}
-          data-testid="sub-regions-cancel"
-        >
-          Cancel
-        </button>
-      )}
-      <button
-        type="button"
-        className={`btn-primary text-sm ${BUSY_BUTTON}`}
-        disabled={!canSave}
-        aria-disabled={busy || undefined}
-        onClick={() => save(facts)}
-        data-testid="sub-regions-save"
-      >
-        {busy ? 'Saving…' : 'Save'}
-      </button>
-    </>
+    <SubRegionSaveActions
+      showCancel={!layout.firstChoice} canSave={canSave} busy={busy} onCancel={closePicker} onSave={onSave}
+    />
   );
 
   return (
     <section ref={sectionRef} data-testid="sub-regions-section">
-      <div className="flex items-center justify-between gap-3 mb-2">
-        <div className="flex items-center gap-2">
-          <h3 id="sub-regions-heading" className="text-xs font-semibold text-ink-3 ">
-            Your sub-regions
-          </h3>
-          <GuideLink section="subRegions" label="About sub-regions" />
-        </div>
-        {!firstChoice && !(expanded && !isMobile) && (
-          <button
-            ref={openerRef}
-            type="button"
-            className="btn-secondary text-sm"
-            onClick={openPicker}
-            data-testid="sub-regions-open"
-          >
-            {buttonLabel}
-          </button>
-        )}
-        {!firstChoice && expanded && !isMobile && readOnly && (
-          <button type="button" className="btn-secondary text-sm" onClick={closePicker} data-testid="sub-regions-close">
-            Done
-          </button>
-        )}
-      </div>
+      <SubRegionHeader
+        openerRef={openerRef}
+        showOpen={layout.showOpen}
+        buttonLabel={facts.buttonLabel}
+        onOpen={openPicker}
+        showDone={layout.showDone && readOnly}
+        onClose={closePicker}
+      />
 
-      {!pickerOpen && picks.length > 0 && (
-        <dl className="flex flex-col gap-1.5 mb-2" data-testid="sub-regions-picks">
-          {groupPicksByRegion(picks).map((group) => (
-            <div key={group.regionName} className="flex gap-4">
-              <dt className="w-32 shrink-0 text-xs text-ink-3 pt-0.5">{group.regionName}</dt>
-              <dd className="text-sm text-ink">{group.names.join(', ')}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      {layout.showPicks && <SubRegionPicks picks={state.picks} />}
 
-      <div aria-live="polite">
-        {statusLine && (
-          <p className="text-xs text-ink-2" data-testid="sub-regions-status-line">{statusLine}</p>
-        )}
-      </div>
+      <SubRegionLiveStatus line={statusLine} />
 
-      {error && !sheetOpen && (
-        <div role="alert" className="mt-2">
-          <ErrorBanner message={error} data-testid="sub-regions-error" />
-        </div>
-      )}
+      <SubRegionError message={error} testId="sub-regions-error" className="mt-2" hidden={layout.sheetOpen} />
 
-      {pickerOpen && !isMobile && (
-        <div className="mt-3 flex flex-col gap-3" data-testid="sub-regions-inline">
-          {picker}
-          {!readOnly && <div className="flex items-center justify-end gap-3">{actions}</div>}
-        </div>
-      )}
-      {firstChoice && isMobile && (
-        <div className="mt-3 flex flex-col gap-3" data-testid="sub-regions-inline">
-          {picker}
-          <div className="flex items-center justify-end gap-3">{actions}</div>
-        </div>
-      )}
+      {layout.desktopInline && <SubRegionInline picker={picker} actions={actions} showActions={!readOnly} />}
+      {layout.phoneInline && <SubRegionInline picker={picker} actions={actions} showActions />}
 
-      {sheetOpen && (
-        <BottomSheet
-          open
+      {layout.sheetOpen && (
+        <SubRegionPickerSheet
+          confirming={confirming}
           onClose={closePicker}
-          label="Your sub-regions"
-          // The picker sheet is the house tall sheet (the viewport less 24px); the confirmation is a short
-          // sheet sized to its content, at the bottom.
-          size={confirming ? 'default' : 'tall'}
-          closeOnEscape
-          back="close"
-          header={confirming ? null : (
-            <div className="flex flex-col gap-1" data-testid="sub-regions-sheet-header">
-              <h2 className="text-base font-semibold text-ink">Your sub-regions</h2>
-              {statusLine && <p className="text-xs text-ink-2">{statusLine}</p>}
-              <SubRegionCount count={draft.length} limit={limit} read={readOnly} testId="sub-regions-sheet-count" />
-            </div>
-          )}
-          footer={confirming ? null : (
-            <div className="flex gap-2 px-4 py-3 border-t border-line" data-testid="sub-regions-sheet-footer">
-              {readOnly ? (
-                <button type="button" className="btn-secondary flex-1" onClick={closePicker} data-testid="sub-regions-close">
-                  Done
-                </button>
-              ) : (
-                <>
-                  <button type="button" className="btn-secondary flex-1" onClick={closePicker} data-testid="sub-regions-cancel">
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className={`btn-primary flex-1 ${BUSY_BUTTON}`}
-                    disabled={!canSave}
-                    aria-disabled={busy || undefined}
-                    onClick={() => save(facts)}
-                    data-testid="sub-regions-save"
-                  >
-                    {busy ? 'Saving…' : 'Save'}
-                  </button>
-                </>
-              )}
-            </div>
-          )}
-        >
-          {confirming ? (
-            <div className="pt-2" data-testid="sub-regions-sheet-confirm">{confirmContent(true)}</div>
-          ) : (
-            <div className="flex flex-col gap-3 pt-2" data-testid="sub-regions-sheet">
-              {error && (
-                <div role="alert">
-                  <ErrorBanner message={error} data-testid="sub-regions-sheet-error" />
-                </div>
-              )}
-              {picker}
-            </div>
-          )}
-        </BottomSheet>
+          header={<SubRegionSheetHeader statusLine={statusLine} count={draft.length} limit={state.limit} read={readOnly} />}
+          footer={<SubRegionSheetFooter readOnly={readOnly} canSave={canSave} busy={busy} onClose={closePicker} onSave={onSave} />}
+          error={<SubRegionError message={error} testId="sub-regions-sheet-error" />}
+          picker={picker}
+          confirm={<SubRegionSaveConfirm {...confirmProps} stacked />}
+        />
       )}
 
-      {/* Portalled to <body>: Settings goes inert while this is up, and a dialog inside its subtree would
-          go inert with it. */}
-      {confirming && !isMobile && createPortal(
-        <Modal
-          label="Save and lock"
-          onClose={() => setConfirming(false)}
-          closeOnEscape
-          back="close"
-          maxWidth="md"
-          data-testid="sub-regions-confirm-modal"
-        >
-          {confirmContent(false)}
-        </Modal>,
-        document.body,
+      {layout.confirmModal && (
+        <SubRegionConfirmModal onClose={keepEditing}>
+          <SubRegionSaveConfirm {...confirmProps} stacked={false} />
+        </SubRegionConfirmModal>
       )}
 
       <SubRegionToast message={toast} onDone={clearToast} />
