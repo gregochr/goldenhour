@@ -286,6 +286,18 @@ describe('when the day lands', () => {
     expect(pill()).toHaveTextContent('Mon 12');
   });
 
+  it('clears the reader\'s star floor when the landing changes the light, as a step does', async () => {
+    const { ctl } = await mount();
+    fireEvent.click(screen.getByTestId('wf-filters-chip'));
+    fireEvent.click(screen.getByTestId('star-filter-1'));
+    fireEvent.click(screen.getByTestId('wf-win-prev'));
+
+    await finish(ctl, T3, { sunrise: sunrise(T3) });
+
+    if (!screen.queryByTestId('star-filter-1')) fireEvent.click(screen.getByTestId('wf-filters-chip'));
+    expect(screen.getByTestId('star-filter-1')).toHaveAttribute('aria-pressed', 'false');
+  });
+
   it('lands on the sunset from ArrowLeft and from the Load row alike', async () => {
     const left = await mount();
     fireEvent.keyDown(pill(), { key: 'ArrowLeft' });
