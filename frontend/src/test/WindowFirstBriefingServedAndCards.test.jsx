@@ -180,7 +180,12 @@ function twoPlaces() {
 }
 
 describe('when the published fields are rebuilt', () => {
-  it('rebuilds nothing on a render that changes nothing, nor on a poll answering the same objects', async () => {
+  it.each([
+    ['a Pro reader', 'PRO_USER', undefined],
+    ['a Lite reader whose body is shaped by their picks', 'LITE_USER', [7]],
+  ])('rebuilds nothing for %s on an idle render, nor on a poll answering the same objects', async (_who, role, ids) => {
+    mockRole = role;
+    if (ids) answers.briefing = markedBriefing({ allowedLocationIds: ids });
     const view = await mount();
     const before = last();
     await settle(() => view.rerender(tree()));
@@ -230,6 +235,14 @@ describe('when the published fields are rebuilt', () => {
     expect(last().windowCards[0].spots[0].driveMinutes).toBeNull();
     await settle(() => land([{ locationId: 7, driveMinutes: 30, distanceMiles: 20, driveStatus: 'MEASURED' }]));
     expect(last().windowCards[0].spots[0].driveMinutes).toBe(30);
+  });
+
+  it('takes recalculated drive times, though the reader was already measured', async () => {
+    const view = await mount({ driveTimesVersion: 0 });
+    expect(last().windowCards[0].spots[0].driveMinutes).toBe(30);
+    answers.reach = [{ locationId: 7, driveMinutes: 35, distanceMiles: 22, driveStatus: 'MEASURED' }];
+    await settle(() => view.rerender(tree({ driveTimesVersion: 1 })));
+    expect(last().windowCards[0].spots[0].driveMinutes).toBe(35);
   });
 
   it('takes travel days that land after the cards were built', async () => {
