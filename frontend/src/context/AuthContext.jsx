@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import { login as apiLogin, logout as apiLogout, changePassword as apiChangePassword, refreshAccessToken as apiRefresh } from '../api/authApi.js';
+import { login as apiLogin, logout as apiLogout, changePassword as apiChangePassword } from '../api/authApi.js';
+import { renewSession, SENDING_KEY } from '../api/sessionRenewal.js';
 import { clearSwrCache } from '../utils/swrCache.js';
 import { clearForecastDetailCache } from '../api/forecastApi.js';
 
@@ -49,6 +50,7 @@ async function revokeUnwantedSession(refreshToken, accessToken) {
 /** The storage keys of a session, in the order a sign-out removes them. */
 const SESSION_KEYS = [
   TOKEN_KEY, REFRESH_KEY, ROLE_KEY, MUST_CHANGE_KEY, USERNAME_KEY, REFRESH_EXPIRES_KEY, MARKETING_OPT_IN_KEY,
+  SENDING_KEY,
 ];
 
 /**
@@ -242,19 +244,12 @@ function useAuthActions(session, endedSessionsRef) {
     const stored = readStorage(REFRESH_KEY);
     if (!stored) return;
     const endedBefore = endedSessionsRef.current;
-    const data = await apiRefresh(stored);
-    if (endedSessionsRef.current !== endedBefore) {
-      void revokeUnwantedSession(data.refreshToken, data.accessToken);
-      return;
-    }
-    localStorage.setItem(TOKEN_KEY, data.accessToken);
-    if (data.refreshToken) localStorage.setItem(REFRESH_KEY, data.refreshToken);
-    if (data.refreshExpiresAt) {
-      localStorage.setItem(REFRESH_EXPIRES_KEY, data.refreshExpiresAt);
-      setRefreshExpiresAt(data.refreshExpiresAt);
-    }
-    setToken(data.accessToken);
-    if (data.refreshToken) setRefreshToken(data.refreshToken);
+    const data = await renewSession(stored, { abandoned: () => endedSessionsRef.current !== endedBefore });
+    if (!data) return;
+    if (data.refreshExpiresAt) setRefreshExpiresAt(data.refreshExpiresAt);
+    // From storage: empty if the new tokens could not be written, which signs this browser out.
+    setToken(readStorage(TOKEN_KEY));
+    setRefreshToken(readStorage(REFRESH_KEY));
   }, [setToken, setRefreshToken, setRefreshExpiresAt, endedSessionsRef]);
 
   return {
@@ -270,7 +265,9 @@ function useAuthActions(session, endedSessionsRef) {
  * @param {{current: number}} endedSessionsRef - counts the sessions ended here.
  */
 function useSessionEvents(session, endedSessionsRef) {
-  const { setToken, setRefreshToken, setMustChangePassword, setSessionExpired, dropSession } = session;
+  const {
+    setToken, setRefreshToken, setRefreshExpiresAt, setMustChangePassword, setSessionExpired, dropSession,
+  } = session;
 
   // Keep in-memory auth state in sync when the axios interceptor silently refreshes
   // the access token (it writes localStorage only). Without this, long-lived consumers
@@ -280,10 +277,11 @@ function useSessionEvents(session, endedSessionsRef) {
     const handleRefreshed = () => {
       setToken(readStorage(TOKEN_KEY));
       setRefreshToken(readStorage(REFRESH_KEY));
+      setRefreshExpiresAt(readStorage(REFRESH_EXPIRES_KEY)); // so the expiry warning goes away
     };
     window.addEventListener('goldenhour:token-refreshed', handleRefreshed);
     return () => window.removeEventListener('goldenhour:token-refreshed', handleRefreshed);
-  }, [setToken, setRefreshToken]);
+  }, [setToken, setRefreshToken, setRefreshExpiresAt]);
 
   // The server enforces the first-login password change (403 PASSWORD_CHANGE_REQUIRED on every other
   // call). If this client's flag is stale (the account was flagged after sign-in, say by an admin's

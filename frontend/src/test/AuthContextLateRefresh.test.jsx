@@ -45,6 +45,8 @@ describe('sign-out with a silent refresh and a session answer both pending', () 
     if (config.url === '/api/auth/refresh' || config.url === '/api/auth/change-password') {
       return new Promise((resolve) => held.push({ url: config.url, resolve: (data) => resolve(answer(data)) }));
     }
+    // The button asks for the server before sending its token.
+    if (config.url === '/actuator/health/container') return Promise.resolve(answer({ status: 'UP' }));
     if (config.url === '/api/auth/logout') {
       revoked.push(JSON.parse(config.data).refreshToken);
       bearers.push(config.headers.Authorization ?? null);
