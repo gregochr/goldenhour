@@ -156,11 +156,6 @@
       "count": 1
     }
   },
-  "src/components/ScoreBar.jsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/components/SubRegionPolicyCard.jsx": {
     "complexity": {
       "count": 1
