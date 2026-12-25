@@ -164,6 +164,16 @@ function byInstantAsc(a, b) {
   return xv < yv ? -1 : 1;
 }
 
+/** A warning's id as text, empty when it has none. */
+function idOf(warning) {
+  return String(warning?.warningId ?? '');
+}
+
+/** Whether the shared warnings hold at least one. */
+function hasWarnings(served) {
+  return Array.isArray(served?.warnings) && served.warnings.length > 0;
+}
+
 /**
  * The style guide's overlap order: level (Red, Amber, Yellow), then impact, then likelihood (highest first), then
  * {@code validFrom} (earliest first), then id so the order is total. The server serves warnings in this order; a row
@@ -182,7 +192,7 @@ export function compareWarnings(a, b) {
   if (likelihood !== 0) return likelihood;
   const from = byInstantAsc(a?.validFrom, b?.validFrom);
   if (from !== 0) return from;
-  return String(a?.warningId ?? '').localeCompare(String(b?.warningId ?? ''));
+  return idOf(a).localeCompare(idOf(b));
 }
 
 /**
@@ -239,7 +249,7 @@ export function warningsForPlaceAt(warnings, locationId, eventIso) {
  * @returns {object[]} in the style guide's order
  */
 export function warningsForWindow(served, { row, locationId, eventIso }) {
-  if (!served || !Array.isArray(served.warnings) || served.warnings.length === 0) return [];
+  if (!hasWarnings(served)) return [];
   return warningsForPlaceAt(served.warnings, locationId, row?.solarEventTime ?? eventIso);
 }
 
@@ -261,7 +271,7 @@ export function warningsForWindow(served, { row, locationId, eventIso }) {
 export function warningsForMapWindow(served, {
   event, locations, slotIndex = null, scoreIndex = null,
 }) {
-  if (!served || !Array.isArray(served.warnings) || served.warnings.length === 0) return [];
+  if (!hasWarnings(served)) return [];
   if (event?.kind !== 'solar' || event.past || !event.date || !event.eventType) return [];
   if (!Array.isArray(locations) || locations.length === 0) return [];
   const found = new Map();
@@ -308,7 +318,7 @@ export function staleLine(lastCheckedAt) {
  * @returns {object[]} in the style guide's order
  */
 export function warningsForCard(served, card) {
-  if (!served || !Array.isArray(served.warnings) || served.warnings.length === 0 || !card || card.away) return [];
+  if (!hasWarnings(served) || !card || card.away) return [];
   const at = instantMs(card.eventIso);
   const named = new Set(Array.isArray(card.warningIds) ? card.warningIds : []);
   const placeIds = Array.isArray(card.placeIds)

@@ -994,11 +994,6 @@
       "count": 1
     }
   },
-  "src/utils/forecastDetailFacts.js": {
-    "complexity": {
-      "count": 2
-    }
-  },
   "src/utils/fourDayTiles.js": {
     "complexity": {
       "count": 2
@@ -1013,16 +1008,6 @@
     }
   },
   "src/utils/heatSpots.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/utils/hourlyComfort.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/utils/jobRunPanel.js": {
     "complexity": {
       "count": 1
     }
@@ -1121,16 +1106,6 @@
       "count": 1
     }
   },
-  "src/utils/runsQuery.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/utils/schedulerDayOverlays.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/utils/skyCondition.js": {
     "complexity": {
       "count": 1
@@ -1139,11 +1114,6 @@
   "src/utils/travelDays.js": {
     "complexity": {
       "count": 1
-    }
-  },
-  "src/utils/warnings.js": {
-    "complexity": {
-      "count": 2
     }
   },
   "src/utils/windowFirstCards.js": {
