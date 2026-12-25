@@ -1965,6 +1965,16 @@ describe('MapView heat — the Regions jump list (map-tab-v2-plan.md §3 P11)', 
    * covers the row's own anatomy; these pin the two things only the CALLER can be wrong about —
    * which scope the press lands in, and whether the camera actually leaves the region's box.
    */
+  it('names "My area" on the way back from a jump to a region already inside it', async () => {
+    await renderMap({ heat: heatProp() });
+    openJump();
+    fireEvent.click(screen.getAllByTestId('wf-jump-row').find((r) => r.textContent.includes('North East')));
+
+    openJump();
+
+    expect(screen.getByTestId('wf-jump-reset')).toHaveTextContent('My area');
+  });
+
   it('offers no way back until there is a jump to undo', async () => {
     await renderMap({ heat: heatProp(), reachById: REACH_BY_ID, regionBestIndex: REGION_BEST_INDEX });
     openJump();
