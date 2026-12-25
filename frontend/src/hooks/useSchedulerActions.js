@@ -1,22 +1,12 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { pauseJob, resumeJob, triggerJob } from '../api/schedulerApi.js';
 import { compareText } from '../utils/compareText.js';
-import {
-  claimPaidRun, isPaidRunOut, paidRunsVersion, releasePaidRun, schedulerRunKey, subscribePaidRuns,
-} from '../utils/paidRuns.js';
 
 /** How long Run now says "Started" before it is ready again. */
 export const TRIGGER_CONFIRM_MS = 2000;
 
 /** What a job's actions look like at rest. */
 export const IDLE_ACTIONS = Object.freeze({ pending: false, triggered: false, busy: false, triggeredAt: 0, error: null });
-
-/** What a refused or failed Run now says. */
-function runNowFailure(job, err) {
-  return err?.response?.status === 409
-    ? `${job.displayName} is already running. Wait for it to finish.`
-    : `Couldn't start ${job.displayName}.`;
-}
 
 /**
  * The Scheduler's Run now, Pause and Resume, with each job's in-flight, confirmed and failed state held <em>per job
@@ -25,12 +15,9 @@ function runNowFailure(job, err) {
  *
  * <p>⚠️ Run now's guard is held from the click until the call settles, then until the "Started" confirmation clears,
  * and a second press in that time never reaches {@code POST .../trigger}: {@code triggerNow} queues an immediate run
- * for every call, so one double-click used to run a briefing or a tide refresh twice. Both guards are set in the
- * click itself, so they hold before React has re-rendered.
- *
- * <p>The call that is still out is held in {@code utils/paidRuns.js}, above the screen, because the screen unmounts
- * when the reader leaves it: on return the button is still held, and it is released when the call settles, mounted or
- * not. A 409 means the server already has that job running.
+ * for every call, so one double-click used to run a briefing or a tide refresh twice. The guard is a ref set in the
+ * click itself, so it holds before React has re-rendered. Keep the {@code pending} update ordinary (not in a
+ * transition).
  *
  * <p>⚠️ The confirmation's dismiss is an effect keyed on which jobs are confirmed, not a timer armed after the await:
  * {@code ManageView} renders this screen behind {@code activeTab === 'scheduler'}, so switching tab mid-request
@@ -69,18 +56,15 @@ export default function useSchedulerActions(reload) {
 
   const runNow = useCallback(async (job) => {
     const guard = `run:${job.jobKey}`;
-    const run = schedulerRunKey(job.jobKey);
-    if (guards.current.has(guard) || !claimPaidRun(run)) return;
+    if (guards.current.has(guard)) return;
     guards.current.add(guard);
-    patch(job.jobKey, { error: null });
+    patch(job.jobKey, { pending: true, error: null });
     try {
       await triggerJob(job.jobKey);
-      patch(job.jobKey, { triggered: true, triggeredAt: Date.now() });
-    } catch (err) {
+      patch(job.jobKey, { pending: false, triggered: true, triggeredAt: Date.now() });
+    } catch {
       guards.current.delete(guard);
-      patch(job.jobKey, { error: runNowFailure(job, err) });
-    } finally {
-      releasePaidRun(run);
+      patch(job.jobKey, { pending: false, error: `Couldn't start ${job.displayName}.` });
     }
   }, [patch]);
 
@@ -108,12 +92,7 @@ export default function useSchedulerActions(reload) {
     (job) => change(job, resumeJob, `Couldn't resume ${job.displayName}.`),
     [change],
   );
-  // Subscribed so a claim or release re-renders the screen; `stateOf` then reads the store.
-  useSyncExternalStore(subscribePaidRuns, paidRunsVersion);
-  const stateOf = (jobKey) => ({
-    ...(state[jobKey] ?? IDLE_ACTIONS),
-    pending: isPaidRunOut(schedulerRunKey(jobKey)),
-  });
+  const stateOf = useCallback((jobKey) => state[jobKey] ?? IDLE_ACTIONS, [state]);
 
   return { stateOf, runNow, pause, resume };
 }

@@ -117,7 +117,7 @@ public class SkyRatingEvalBatchService {
     @PostConstruct
     void registerJob() {
         Runnable target = batchEnabled ? this::runScheduledBatched : evalService::runScheduled;
-        dynamicSchedulerService.registerOneAtATimeJobTarget(SkyRatingEvalService.JOB_KEY, target);
+        dynamicSchedulerService.registerJobTarget(SkyRatingEvalService.JOB_KEY, target);
         dynamicSchedulerService.registerJobTarget(POLL_JOB_KEY, this::reconcilePendingBatches);
         LOG.info("Sky-rating eval weekly job registered ({} path); batch reconciler registered",
                 batchEnabled ? "batched" : "synchronous");

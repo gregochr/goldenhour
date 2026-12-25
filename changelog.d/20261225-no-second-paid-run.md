@@ -4,5 +4,3 @@
 - In Operations, the aurora forecast and simulation dialogs no longer close on a press outside them while working, and
   the aurora run and Sky Eval check stay shown as running after you leave the screen and come back.
 - A double press sends one request. After a failed aurora run the night list stays on screen beside the error.
-- Scheduler: Run now stays held after you leave the screen and come back, and the server refuses (409) a second run of
-  the weekly Sky Eval job while it is running.

@@ -86,7 +86,7 @@ class SkyRatingEvalBatchServiceBranchTest {
         synchronous.registerJob();
 
         ArgumentCaptor<Runnable> target = ArgumentCaptor.forClass(Runnable.class);
-        verify(scheduler).registerOneAtATimeJobTarget(eq(SkyRatingEvalService.JOB_KEY), target.capture());
+        verify(scheduler).registerJobTarget(eq(SkyRatingEvalService.JOB_KEY), target.capture());
         target.getValue().run();
         verify(evalService).runScheduled();
     }

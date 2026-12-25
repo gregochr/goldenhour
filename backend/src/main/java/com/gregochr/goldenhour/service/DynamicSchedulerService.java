@@ -14,13 +14,14 @@ import com.gregochr.goldenhour.entity.SolarEvent;
 import com.gregochr.goldenhour.exception.JobDisabledByConfigException;
 import com.gregochr.goldenhour.repository.SchedulerFireLogRepository;
 import com.gregochr.goldenhour.repository.SchedulerJobConfigRepository;
-import com.gregochr.goldenhour.util.ActingUser;
 import com.gregochr.goldenhour.util.ForecastHorizon;
 import com.gregochr.goldenhour.util.LogSanitizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.scheduling.support.CronExpression;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
@@ -199,17 +200,6 @@ public class DynamicSchedulerService {
      */
     public void registerJobTarget(String jobKey, Runnable target) {
         putTarget(jobKey, manual -> target.run());
-    }
-
-    /**
-     * Registers a job target that never runs twice at once: {@link #triggerNow} refuses a second manual run, and
-     * a timetabled fire that meets one is recorded as skipped. For a job whose second run would be billed again.
-     *
-     * @param jobKey the unique job key matching a row in scheduler_job_config
-     * @param target the runnable to invoke when the job fires
-     */
-    public void registerOneAtATimeJobTarget(String jobKey, Runnable target) {
-        putTarget(jobKey, new OneAtATimeTarget(jobKey, target));
     }
 
     /**
@@ -667,7 +657,6 @@ public class DynamicSchedulerService {
      * @param jobKey the job key
      * @throws IllegalStateException if the job is DISABLED_BY_CONFIG or has no registered target
      * @throws java.util.NoSuchElementException if the job key is not found
-     * @throws com.gregochr.goldenhour.exception.RunInProgressException if the job runs one at a time and is running
      */
     public void triggerNow(String jobKey) {
         SchedulerJobConfigEntity config = repository.findByJobKey(jobKey).orElseThrow();
@@ -678,15 +667,9 @@ public class DynamicSchedulerService {
             throw new IllegalStateException("No registered target for job: " + jobKey);
         }
 
-        Runnable fire = wrapTarget(jobKey, target, SchedulerFireTrigger.MANUAL);
-        Consumer<Runnable> queue = task -> taskScheduler.schedule(task, Instant.now());
-        if (target instanceof OneAtATimeTarget once) {
-            once.submit(fire, queue);
-        } else {
-            queue.accept(fire);
-        }
+        taskScheduler.schedule(wrapTarget(jobKey, target, SchedulerFireTrigger.MANUAL), Instant.now());
         LOG.info("Triggered immediate run for job '{}' by {}", LogSanitizer.sanitize(jobKey),
-                LogSanitizer.sanitize(ActingUser.name()));
+                LogSanitizer.sanitize(actingUsername()));
     }
 
     /**
@@ -749,6 +732,17 @@ public class DynamicSchedulerService {
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * Names the authenticated caller on the request thread that reached {@link #triggerNow} (the admin
+     * "Run now" button), so a manual run of a job that deletes data is attributable.
+     *
+     * @return the caller's username, or {@code "unknown"} when there is no authenticated caller
+     */
+    private static String actingUsername() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        return authentication != null && authentication.getName() != null ? authentication.getName() : "unknown";
     }
 
     /**
