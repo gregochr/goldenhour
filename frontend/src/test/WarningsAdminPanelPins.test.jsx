@@ -272,7 +272,7 @@ describe('WarningsAdminPanel pins', () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     getWarningsStatus.mockResolvedValue({
       ...STATUS,
-      activeWarnings: [WARNING, { ...WARNING, warningVersion: 3 }],
+      activeWarnings: [WARNING, { ...WARNING, warningVersion: 3, weatherTypes: undefined }],
     });
     await open();
     expect(screen.getByRole('heading', { name: 'Warnings in force (2)' })).toBeInTheDocument();
@@ -282,6 +282,8 @@ describe('WarningsAdminPanel pins', () => {
     expect(rows[1]).toHaveTextContent('W-1 v3 · Red');
     expect(rows[0].textContent).toContain('Until — · covers 0 enabled places');
     expect(rows[0].querySelectorAll('p')).toHaveLength(3);
+    expect(rows[0].children[1]).toHaveTextContent('SNOW');
+    expect(rows[1].children[1]).toHaveTextContent('—');
     expect(errors).not.toHaveBeenCalled();
     errors.mockRestore();
   });
