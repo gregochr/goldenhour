@@ -44,8 +44,9 @@ class AskReadyStoreColumnsTest {
 
     private void write(String scopeKey, ReadyQuestion question, ReadyQuestion.Offer offer,
             Long pipelineRunId, String astroVersion, EvaluationModel model) {
-        new AskReadyStore(repository, Clock.fixed(NOW, ZoneOffset.UTC)).upsert(scopeKey, question, offer,
-                new AskAnswer(true, "S.", List.of(), List.of(), null), BUILT, pipelineRunId, astroVersion, model);
+        new AskReadyStore(repository, Clock.fixed(NOW, ZoneOffset.UTC)).upsert(new AskReadyStore.Write(
+                scopeKey, question, offer, new AskAnswer(true, "S.", List.of(), List.of(), null), BUILT,
+                pipelineRunId, astroVersion, model));
     }
 
     static Stream<Arguments> writes() {

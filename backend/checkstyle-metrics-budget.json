@@ -155,9 +155,6 @@
     "CyclomaticComplexity": 1,
     "NPathComplexity": 1
   },
-  "com/gregochr/goldenhour/service/ask/AskReadyStore.java": {
-    "ParameterNumber": 1
-  },
   "com/gregochr/goldenhour/service/ask/AskSnapshotBuilder.java": {
     "FileLength": 1
   },
