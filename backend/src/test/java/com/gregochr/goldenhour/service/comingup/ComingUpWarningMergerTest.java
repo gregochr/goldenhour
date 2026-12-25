@@ -7,6 +7,7 @@ import com.gregochr.goldenhour.model.WarningsResponse;
 import com.gregochr.goldenhour.model.comingup.ComingUpCounts;
 import com.gregochr.goldenhour.model.comingup.ComingUpEntry;
 import com.gregochr.goldenhour.model.comingup.ComingUpResponse;
+import com.gregochr.goldenhour.service.AlmanacService;
 import com.gregochr.goldenhour.service.warnings.WarningService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -365,5 +366,60 @@ class ComingUpWarningMergerTest {
             assertThat(e.getFormattedMessage())
                     .isEqualTo("Coming up warning entries skipped for this serve: db down");
         });
+    }
+
+    @Test
+    @DisplayName("today is the UK date: at 23:30 UTC in summer the scored days have already moved on")
+    void todayIsTheUkDate() {
+        ComingUpWarningMerger lateEvening = new ComingUpWarningMerger(warningService,
+                Clock.fixed(Instant.parse("2026-07-15T23:30:00Z"), ZoneOffset.UTC));
+        ComingUpResponse feed = feed();
+        // Today is 16 July in the UK, so the plan owns up to the 19th; by the UTC date it would stop at the 18th.
+        when(warningService.served()).thenReturn(enabled(
+                warning("W1", "AMBER", List.of("WIND"), "2026-07-16T08:00:00Z", "2026-07-19T12:00:00Z", null)));
+
+        assertThat(lateEvening.merge(feed, 90)).isSameAs(feed);
+    }
+
+    @Test
+    @DisplayName("the horizon's last day is in and the day after it is out")
+    void horizonLastDay() {
+        ComingUpResponse feed = feed();
+        when(warningService.served()).thenReturn(enabled(
+                warning("W1", "AMBER", List.of("WIND"), "2026-11-23T12:00:00Z", "2026-11-24T06:00:00Z", null)));
+
+        assertThat(merger.merge(feed, 5)).isSameAs(feed);
+        assertThat(merger.merge(feed, 6).entries()).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("days below the minimum count as one day: a warning already under way is still in")
+    void daysClampedUpToTheMinimum() {
+        when(warningService.served()).thenReturn(enabled(
+                warning("W1", "AMBER", List.of("WIND"), "2026-11-18T08:00:00Z", "2026-11-24T06:00:00Z", null)));
+
+        assertThat(merger.merge(feed(), 0).entries()).hasSize(1);
+        assertThat(merger.merge(feed(), -100).entries()).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("days above the maximum are cut to it: a warning starting after a year is out")
+    void daysClampedDownToTheMaximum() {
+        ComingUpResponse feed = feed();
+        LocalDate last = TODAY.plusDays(AlmanacService.MAX_DAYS - 1L);
+        when(warningService.served()).thenReturn(enabled(warning("W1", "AMBER", List.of("WIND"),
+                last.plusDays(1) + "T12:00:00Z", last.plusDays(2) + "T12:00:00Z", null)));
+
+        assertThat(merger.merge(feed, 100000)).isSameAs(feed);
+    }
+
+    @Test
+    @DisplayName("feature off adds nothing, even if the response carried warnings")
+    void featureOffIgnoresAList() {
+        ComingUpResponse feed = feed();
+        when(warningService.served()).thenReturn(new WarningsResponse(false, null, true, List.of(beyond("W1")),
+                "https://example.test/", "Attribution"));
+
+        assertThat(merger.merge(feed, 90)).isSameAs(feed);
     }
 }

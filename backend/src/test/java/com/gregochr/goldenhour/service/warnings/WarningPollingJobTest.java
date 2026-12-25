@@ -623,6 +623,8 @@ class WarningPollingJobTest {
         when(client.getFeed()).thenReturn(noLink).thenReturn(fixture("real/feed.xml"));
         when(client.getUpdated(REAL_UPDATE_ID)).thenReturn(fixture("real/issued.json"));
         when(client.getIssued(REAL_ISSUED_ID)).thenReturn(fixture("real/issued.json"));
+        // Rows are stored and the first poll succeeds, so only the pending flag can ask on the second.
+        when(repository.existsBySimulatedFalse()).thenReturn(true);
 
         run();
         verify(client, never()).getIssued(REAL_ISSUED_ID);
@@ -691,5 +693,71 @@ class WarningPollingJobTest {
 
         assertThat(status.lastAttempt().failureReason()).isEqualTo("RATE_LIMITED");
         verify(client, never()).getUpdated(REAL_UPDATE_ID);
+    }
+
+    @Test
+    @DisplayName("the epoch is bumped before the attempt is recorded, on a poll that succeeds and on one that fails")
+    void epochBumpedBeforeTheReport() {
+        ServedBriefingEpoch watched = org.mockito.Mockito.mock(ServedBriefingEpoch.class);
+        List<WarningPollStatus.Attempt> recordedAtBump = new ArrayList<>();
+        org.mockito.Mockito.doAnswer(inv -> recordedAtBump.add(status.lastAttempt())).when(watched).bump();
+        job = new WarningPollingJob(client, new WarningFeedParser(), repository, properties, status, watched,
+                scheduler, Clock.fixed(NOW, ZoneOffset.UTC), transactionManager);
+        warmState();
+        WarningPollStatus.Attempt before = status.lastAttempt();
+        when(client.getFeed()).thenReturn(twoEntryFeed());
+        when(client.getUpdated(REAL_UPDATE_ID)).thenReturn(fixture("updated-issued-v2.json"));
+        when(client.getUpdated(SECOND_UPDATE_ID)).thenThrow(serverError(500))
+                .thenReturn(fixture("updated-cancelled.json"));
+
+        run();
+        WarningPollStatus.Attempt failed = status.lastAttempt();
+        run();
+
+        assertThat(failed.succeeded()).isFalse();
+        assertThat(status.lastAttempt().succeeded()).isTrue();
+        assertThat(recordedAtBump).containsExactly(before, failed);
+    }
+
+    @Test
+    @DisplayName("an attempt is stamped with the time the poll started, whether it succeeds or fails")
+    void attemptCarriesStartTime() {
+        Clock ticking = org.mockito.Mockito.mock(Clock.class);
+        java.util.concurrent.atomic.AtomicInteger reads = new java.util.concurrent.atomic.AtomicInteger();
+        when(ticking.instant()).thenAnswer(inv -> NOW.plusSeconds(30L * reads.getAndIncrement()));
+        job = new WarningPollingJob(client, new WarningFeedParser(), repository, properties, status, epoch,
+                scheduler, ticking, transactionManager);
+        warmState();
+        when(client.getFeed()).thenReturn(fixture("real/feed.xml"))
+                .thenThrow(new ResourceAccessException("down", new IOException("refused")));
+        when(client.getUpdated(REAL_UPDATE_ID)).thenReturn(fixture("updated-issued-v2.json"));
+
+        run();
+        assertThat(status.lastAttempt().succeeded()).isTrue();
+        assertThat(status.lastAttempt().at()).isEqualTo(NOW);
+
+        Instant secondStart = NOW.plusSeconds(30L * reads.get());
+        run();
+        assertThat(status.lastAttempt().succeeded()).isFalse();
+        assertThat(status.lastAttempt().at()).isEqualTo(secondStart);
+    }
+
+    @Test
+    @DisplayName("a poll that fails part way is stamped with the time it started too")
+    void partFailureCarriesStartTime() {
+        java.util.concurrent.atomic.AtomicInteger reads = new java.util.concurrent.atomic.AtomicInteger();
+        Clock ticking = org.mockito.Mockito.mock(Clock.class);
+        when(ticking.instant()).thenAnswer(inv -> NOW.plusSeconds(30L * reads.getAndIncrement()));
+        job = new WarningPollingJob(client, new WarningFeedParser(), repository, properties, status, epoch,
+                scheduler, ticking, transactionManager);
+        warmState();
+        when(client.getFeed()).thenReturn(twoEntryFeed());
+        when(client.getUpdated(REAL_UPDATE_ID)).thenReturn(fixture("updated-issued-v2.json"));
+        when(client.getUpdated(SECOND_UPDATE_ID)).thenThrow(serverError(500));
+
+        run();
+
+        assertThat(status.lastAttempt().succeeded()).isFalse();
+        assertThat(status.lastAttempt().at()).isEqualTo(NOW);
     }
 }

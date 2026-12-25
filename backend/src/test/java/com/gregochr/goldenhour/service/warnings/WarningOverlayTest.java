@@ -366,4 +366,17 @@ class WarningOverlayTest {
         verify(solarEventFreshness).eventTime(hawes, DAY.plusDays(1), TargetType.SUNRISE);
         org.mockito.Mockito.verifyNoMoreInteractions(solarEventFreshness);
     }
+
+    @Test
+    @DisplayName("a row's event time is UTC, even in British Summer Time")
+    void rowEventTimeIsUtc() {
+        // 06:00 on 11 October is BST: read as UK time it would be 05:00Z, outside FROM and inside UNTIL.
+        stubWorld(warning("FROM", "2026-10-11T05:30:00Z", "2026-10-12T00:00:00Z", false),
+                warning("UNTIL", "2026-10-11T00:00:00Z", "2026-10-11T05:30:00Z", false));
+
+        List<ForecastListDto> out = overlay.overlayRows(
+                List.of(row(1, "Hawes", DAY, TargetType.SUNRISE, EVENT)), List.of(hawes));
+
+        assertThat(out.get(0).warningIds()).containsExactly("FROM");
+    }
 }
