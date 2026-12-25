@@ -3,8 +3,203 @@ import { updateLocation, fetchValleyFloorCandidates, fetchValleyFloorCell } from
 import { setLocationAliases } from '../api/areaApi.js';
 import { parseAliases, formatAliases } from '../utils/aliasText.js';
 import {
-  applyEditChange, buildEditValues, planEditSave, withSavedBaselines,
+  applyEditChange, buildEditValues, locationSaveFailure, planEditSave, withSavedBaselines,
 } from '../utils/locationEdit.js';
+
+/**
+ * Writes a location's other names and puts the server's copy in the map. A failure is returned, not thrown: the
+ * location itself is already saved.
+ *
+ * @returns {Promise<?{error: *}>} null when written
+ */
+async function writeOtherNames(id, aliases, setAliasesByLocation) {
+  try {
+    const savedAliases = await setLocationAliases(id, parseAliases(aliases));
+    setAliasesByLocation((prev) => ({ ...prev, [id]: savedAliases }));
+    return null;
+  } catch (aliasErr) {
+    return { error: aliasErr };
+  }
+}
+
+/**
+ * The draft of the one location being edited: its values, message and saving flag, the late fill, opening and closing,
+ * and the field changes. Also holds the two race tokens that opening and cancelling move on.
+ *
+ * @param {object} options
+ * @param {Array<object>|null} options.areas every area, null until read
+ * @param {Array<object>} options.subRegions the SUB_REGION areas
+ * @param {Object|null} options.aliasesByLocation other names per location id, null until read
+ */
+function useEditDraft({ areas, subRegions, aliasesByLocation }) {
+  const [editingId, setEditingId] = useState(null);
+  const [values, setValues] = useState(null);
+  const [error, setError] = useState('');
+  const [errorField, setErrorField] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [aliasDetail, setAliasDetail] = useState('');
+  // Identifies the latest valley-floor request of the open editor. Bumped on open, Cancel, Clear and every
+  // new request, so a reply that no longer belongs to the editor on screen is dropped.
+  const floorTokenRef = useRef(0);
+  // Identifies the latest save. Bumped when a save starts and whenever the draft is opened or cancelled, so a
+  // save still in flight for a draft that is no longer on screen writes nothing to the one that is.
+  const saveTokenRef = useRef(0);
+
+  // Late fill, as React's adjust-state-while-rendering pattern: an editor opened before the areas or the names
+  // landed starts that field now (and its baseline).
+  if (values && !values.subRegionsLoaded && areas !== null) {
+    const current = subRegions.find((a) => a.locationIds.includes(values.locId));
+    const id = current ? String(current.id) : '';
+    setValues({ ...values, subRegionId: id, subRegionBaseline: id, subRegionsLoaded: true });
+  } else if (values && !values.aliasesLoaded && aliasesByLocation != null) {
+    const text = formatAliases(aliasesByLocation[values.locId]);
+    setValues({ ...values, aliases: text, aliasesBaseline: text, aliasesLoaded: true });
+  }
+
+  const start = useCallback((loc) => {
+    floorTokenRef.current += 1;
+    saveTokenRef.current += 1;
+    setSaving(false);
+    setEditingId(loc.id);
+    setValues(buildEditValues(loc, { subRegions, areasLoaded: areas !== null, aliasesByLocation }));
+    setError('');
+    setErrorField(null);
+    setAliasDetail('');
+  }, [subRegions, areas, aliasesByLocation]);
+
+  /**
+   * Drops the draft without touching the race token: safe while rendering (the view calls it when the selection
+   * moves, which is state adjusted during render). A reply still in flight finds no draft and is dropped, and the
+   * next {@link start} bumps the token anyway.
+   */
+  const discard = useCallback(() => {
+    setSaving(false);
+    setEditingId(null);
+    setValues(null);
+    setError('');
+    setErrorField(null);
+    setAliasDetail('');
+  }, []);
+
+  const cancel = useCallback(() => {
+    floorTokenRef.current += 1;
+    saveTokenRef.current += 1;
+    discard();
+  }, [discard]);
+
+  const change = useCallback((field, value) => {
+    setValues((prev) => applyEditChange(prev, field, value, subRegions));
+  }, [subRegions]);
+
+  /** Sets fields with no change rule (the light and tide toggles). */
+  const patch = useCallback((fields) => {
+    setValues((prev) => ({ ...prev, ...fields }));
+  }, []);
+
+  /** Picks (or, with null, clears) the drive point; the lookup itself lives in the field. */
+  const setDrivePoint = useCallback((point) => {
+    // Picking one ends "required": the refusal it answered is spent, and so is its message.
+    setValues((prev) => (prev ? {
+      ...prev, drivePoint: point, drivePointRequired: point ? false : prev.drivePointRequired,
+    } : prev));
+    if (point && errorField === 'drivePoint') {
+      setError('');
+      setErrorField(null);
+    }
+  }, [errorField]);
+
+  function clearTidePoint() {
+    setValues((prev) => ({ ...prev, tideLat: '', tideLng: '' }));
+  }
+
+  return {
+    editingId, values, setValues, error, setError, errorField, setErrorField, saving, setSaving, aliasDetail,
+    setAliasDetail, floorTokenRef, saveTokenRef, start, cancel, discard, change, patch, setDrivePoint, clearTidePoint,
+  };
+}
+
+/**
+ * The valley-floor lookups and changes of the open draft, guarded by the floor token.
+ *
+ * @param {object} options
+ * @param {?object} options.values the draft's values
+ * @param {Function} options.setValues sets them
+ * @param {{current: number}} options.floorTokenRef identifies the latest floor request
+ */
+function useValleyFloor({ values, setValues, floorTokenRef }) {
+  async function suggestFloor() {
+    const token = ++floorTokenRef.current;
+    const lat = Number.parseFloat(values.lat);
+    const lon = Number.parseFloat(values.lon);
+    setValues((prev) => ({ ...prev, floorBusy: true, floorStatus: '' }));
+    try {
+      const result = await fetchValleyFloorCandidates(lat, lon);
+      if (token !== floorTokenRef.current) return;
+      const list = result?.candidates ?? [];
+      setValues((prev) => (prev ? {
+        ...prev,
+        floorBusy: false,
+        floorCandidates: list,
+        floorStatus: list.length === 0 ? 'No valley floor 30 m below within 5 km' : '',
+      } : prev));
+    } catch (err) {
+      if (token !== floorTokenRef.current) return;
+      setValues((prev) => (prev ? {
+        ...prev,
+        floorBusy: false,
+        floorStatus: err?.response?.data?.error ?? 'Could not look up valley floors; try again shortly.',
+      } : prev));
+    }
+  }
+
+  async function pickFloor(candidate) {
+    const token = ++floorTokenRef.current;
+    setValues((prev) => ({
+      ...prev,
+      floorMetres: String(candidate.metres),
+      floorLat: candidate.lat,
+      floorLng: candidate.lng,
+      floorCleared: false,
+      floorCell: null,
+      floorStatus: '',
+      floorBusy: true,
+    }));
+    try {
+      const cell = await fetchValleyFloorCell(candidate.lat, candidate.lng, candidate.metres);
+      if (token !== floorTokenRef.current) return;
+      setValues((prev) => (prev ? { ...prev, floorBusy: false, floorCell: cell } : prev));
+    } catch (err) {
+      if (token !== floorTokenRef.current) return;
+      setValues((prev) => (prev ? {
+        ...prev,
+        floorBusy: false,
+        floorStatus: err?.response?.data?.error ?? 'Could not look up the model cell for that point.',
+      } : prev));
+    }
+  }
+
+  function changeFloorHeight(value) {
+    // Drops a cell reply still in flight for the previous height.
+    floorTokenRef.current += 1;
+    setValues((prev) => ({ ...prev, floorMetres: value, floorCell: null, floorBusy: false }));
+  }
+
+  function clearFloor() {
+    floorTokenRef.current += 1;
+    setValues((prev) => ({
+      ...prev,
+      floorMetres: '',
+      floorLat: null,
+      floorLng: null,
+      floorCleared: true,
+      floorCell: null,
+      floorStatus: '',
+      floorBusy: false,
+    }));
+  }
+
+  return { suggestFloor, pickFloor, changeFloorHeight, clearFloor };
+}
 
 /**
  * The state and logic of editing one location: the form values and their baselines, the field-change rules, the
@@ -30,156 +225,11 @@ import {
 export default function useLocationEditor({
   areas, subRegions, aliasesByLocation, setAliasesByLocation, refreshLocations, refreshAreas, onLocationsChanged,
 }) {
-  const [editingId, setEditingId] = useState(null);
-  const [values, setValues] = useState(null);
-  const [error, setError] = useState('');
-  const [errorField, setErrorField] = useState(null);
-  const [saving, setSaving] = useState(false);
-  const [aliasDetail, setAliasDetail] = useState('');
-  // Identifies the latest valley-floor request of the open editor. Bumped on open, Cancel, Clear and every
-  // new request, so a reply that no longer belongs to the editor on screen is dropped.
-  const floorToken = useRef(0);
-  // Identifies the latest save. Bumped when a save starts and whenever the draft is opened, cancelled or discarded, so a
-  // save still in flight for a draft that is no longer on screen writes nothing to the one that is.
-  const saveToken = useRef(0);
-
-  // Late fill, as React's adjust-state-while-rendering pattern: an editor opened before the areas or the names
-  // landed starts that field now (and its baseline).
-  if (values && !values.subRegionsLoaded && areas !== null) {
-    const current = subRegions.find((a) => a.locationIds.includes(values.locId));
-    const id = current ? String(current.id) : '';
-    setValues({ ...values, subRegionId: id, subRegionBaseline: id, subRegionsLoaded: true });
-  } else if (values && !values.aliasesLoaded && aliasesByLocation != null) {
-    const text = formatAliases(aliasesByLocation[values.locId]);
-    setValues({ ...values, aliases: text, aliasesBaseline: text, aliasesLoaded: true });
-  }
-
-  const start = useCallback((loc) => {
-    floorToken.current += 1;
-    saveToken.current += 1;
-    setSaving(false);
-    setEditingId(loc.id);
-    setValues(buildEditValues(loc, { subRegions, areasLoaded: areas !== null, aliasesByLocation }));
-    setError('');
-    setErrorField(null);
-    setAliasDetail('');
-  }, [subRegions, areas, aliasesByLocation]);
-
-  /**
-   * Drops the draft without touching the race token: safe while rendering (the view calls it when the selection
-   * moves, which is state adjusted during render). A reply still in flight finds no draft and is dropped, and the
-   * next {@link start} bumps the token anyway.
-   */
-  const discard = useCallback(() => {
-    setSaving(false);
-    setEditingId(null);
-    setValues(null);
-    setError('');
-    setErrorField(null);
-    setAliasDetail('');
-  }, []);
-
-  const cancel = useCallback(() => {
-    floorToken.current += 1;
-    saveToken.current += 1;
-    discard();
-  }, [discard]);
-
-  const change = useCallback((field, value) => {
-    setValues((prev) => applyEditChange(prev, field, value, subRegions));
-  }, [subRegions]);
-
-  /** Sets fields with no change rule (the light and tide toggles). */
-  const patch = useCallback((fields) => {
-    setValues((prev) => ({ ...prev, ...fields }));
-  }, []);
-
-  async function suggestFloor() {
-    const token = ++floorToken.current;
-    const lat = Number.parseFloat(values.lat);
-    const lon = Number.parseFloat(values.lon);
-    setValues((prev) => ({ ...prev, floorBusy: true, floorStatus: '' }));
-    try {
-      const result = await fetchValleyFloorCandidates(lat, lon);
-      if (token !== floorToken.current) return;
-      const list = result?.candidates ?? [];
-      setValues((prev) => (prev ? {
-        ...prev,
-        floorBusy: false,
-        floorCandidates: list,
-        floorStatus: list.length === 0 ? 'No valley floor 30 m below within 5 km' : '',
-      } : prev));
-    } catch (err) {
-      if (token !== floorToken.current) return;
-      setValues((prev) => (prev ? {
-        ...prev,
-        floorBusy: false,
-        floorStatus: err?.response?.data?.error ?? 'Could not look up valley floors; try again shortly.',
-      } : prev));
-    }
-  }
-
-  async function pickFloor(candidate) {
-    const token = ++floorToken.current;
-    setValues((prev) => ({
-      ...prev,
-      floorMetres: String(candidate.metres),
-      floorLat: candidate.lat,
-      floorLng: candidate.lng,
-      floorCleared: false,
-      floorCell: null,
-      floorStatus: '',
-      floorBusy: true,
-    }));
-    try {
-      const cell = await fetchValleyFloorCell(candidate.lat, candidate.lng, candidate.metres);
-      if (token !== floorToken.current) return;
-      setValues((prev) => (prev ? { ...prev, floorBusy: false, floorCell: cell } : prev));
-    } catch (err) {
-      if (token !== floorToken.current) return;
-      setValues((prev) => (prev ? {
-        ...prev,
-        floorBusy: false,
-        floorStatus: err?.response?.data?.error ?? 'Could not look up the model cell for that point.',
-      } : prev));
-    }
-  }
-
-  function changeFloorHeight(value) {
-    // Drops a cell reply still in flight for the previous height.
-    floorToken.current += 1;
-    setValues((prev) => ({ ...prev, floorMetres: value, floorCell: null, floorBusy: false }));
-  }
-
-  function clearFloor() {
-    floorToken.current += 1;
-    setValues((prev) => ({
-      ...prev,
-      floorMetres: '',
-      floorLat: null,
-      floorLng: null,
-      floorCleared: true,
-      floorCell: null,
-      floorStatus: '',
-      floorBusy: false,
-    }));
-  }
-
-  /** Picks (or, with null, clears) the drive point; the lookup itself lives in the field. */
-  const setDrivePoint = useCallback((point) => {
-    // Picking one ends "required": the refusal it answered is spent, and so is its message.
-    setValues((prev) => (prev ? {
-      ...prev, drivePoint: point, drivePointRequired: point ? false : prev.drivePointRequired,
-    } : prev));
-    if (point && errorField === 'drivePoint') {
-      setError('');
-      setErrorField(null);
-    }
-  }, [errorField]);
-
-  function clearTidePoint() {
-    setValues((prev) => ({ ...prev, tideLat: '', tideLng: '' }));
-  }
+  const {
+    editingId, values, setValues, error, setError, errorField, setErrorField, saving, setSaving, aliasDetail,
+    setAliasDetail, floorTokenRef, saveTokenRef, start, cancel, discard, change, patch, setDrivePoint, clearTidePoint,
+  } = useEditDraft({ areas, subRegions, aliasesByLocation });
+  const { suggestFloor, pickFloor, changeFloorHeight, clearFloor } = useValleyFloor({ values, setValues, floorTokenRef });
 
   /**
    * Validates and saves. Resolves true when the edit is fully saved (the editor has closed), false otherwise
@@ -192,10 +242,10 @@ export default function useLocationEditor({
       setErrorField(plan.field);
       return false;
     }
-    const token = ++saveToken.current;
+    const token = ++saveTokenRef.current;
     const id = editingId;
     // After any await the draft may have moved on (another row opened, or Cancel): then nothing here touches the form.
-    const current = () => token === saveToken.current;
+    const current = () => token === saveTokenRef.current;
     setSaving(true);
     setError('');
     setErrorField(null);
@@ -208,32 +258,24 @@ export default function useLocationEditor({
       // was edited: an unedited field must never overwrite names it may not have seen.
       // The comparison is against the text the field STARTED with (recorded when the editor opened, or when
       // the names landed), never the live map: an editor opened before the load must not read as "cleared".
-      if (values.aliasesLoaded && values.aliases !== values.aliasesBaseline) {
-        try {
-          const savedAliases = await setLocationAliases(id, parseAliases(values.aliases));
-          setAliasesByLocation((prev) => ({ ...prev, [id]: savedAliases }));
-        } catch (aliasErr) {
-          await refreshLocations();
-          onLocationsChanged();
-          if (!current()) return false;
-          setValues((prev) => (prev ? withSavedBaselines(prev) : prev));
-          setError('Location saved; its other names were not');
-          setErrorField('aliases');
-          setAliasDetail(aliasErr?.response?.data?.error ?? '');
-          return false;
-        }
-      }
+      const namesEdited = values.aliasesLoaded && values.aliases !== values.aliasesBaseline;
+      const namesFailure = namesEdited ? await writeOtherNames(id, values.aliases, setAliasesByLocation) : null;
       await refreshLocations();
       onLocationsChanged();
       if (!current()) return false;
+      if (namesFailure) {
+        setValues((prev) => (prev ? withSavedBaselines(prev) : prev));
+        setError('Location saved; its other names were not');
+        setErrorField('aliases');
+        setAliasDetail(namesFailure.error?.response?.data?.error ?? '');
+        return false;
+      }
       cancel();
       return true;
     } catch (err) {
       if (current()) {
-        setError(err?.response?.data?.error ?? err.message ?? 'Failed to save location.');
-        // 422 NO_ROAD_ROUTE: no road reaches the pin (moved, or its drive point cleared) or the drive point itself.
-        // The sentence belongs to the drive-point field, which becomes required.
-        const noRoute = err?.response?.status === 422 && err.response.data?.code === 'NO_ROAD_ROUTE';
+        const { message, noRoute } = locationSaveFailure(err);
+        setError(message);
         setErrorField(noRoute ? 'drivePoint' : null);
         if (noRoute) setValues((prev) => (prev ? { ...prev, drivePointRequired: true } : prev));
       }

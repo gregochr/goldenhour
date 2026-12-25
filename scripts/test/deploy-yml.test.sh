@@ -80,6 +80,10 @@ assert_eq "backup before docker-compose.yml is overwritten" 1 "$([[ "$BACKUP_LIN
 assert_eq "the PGDATA guard reads the NEW compose file" 1 "$([[ "$COMPOSE_LINE" -lt "$GUARD_LINE" ]] && echo 1 || echo 0)"
 assert_eq "the PGDATA guard runs before the pull" 1 "$([[ "$GUARD_LINE" -lt "$PULL_LINE" ]] && echo 1 || echo 0)"
 assert_eq "images are recorded only after up" 1 "$([[ "$UP_LINE" -lt "$RECORD_LINE" ]] && echo 1 || echo 0)"
+INSTALL_LINE="$(line_of 'mv -f "$ROLLBACK_NEW"')"
+assert_eq "rollback.sh is installed after the backup wrote this release's rollback point" 1 "$([[ "$BACKUP_LINE" -lt "${INSTALL_LINE:-0}" ]] && echo 1 || echo 0)"
+assert_eq "and before anything is started" 1 "$([[ "${INSTALL_LINE:-999999}" -lt "$PULL_LINE" ]] && echo 1 || echo 0)"
+assert_not_contains "never written over in place" "$SCRIPT" '> "${ROLLBACK_DIR}/rollback.sh"'
 assert_contains "the guard's own comment survived" "$SCRIPT" "Refuse to start Postgres against a directory that holds no database"
 assert_contains "the pin guard names who wrote the pin (R11)" "$SCRIPT" "head -n 2 docker-compose.override.yml"
 
