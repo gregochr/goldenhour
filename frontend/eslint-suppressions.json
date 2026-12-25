@@ -1142,10 +1142,5 @@
     "complexity": {
       "count": 2
     }
-  },
-  "src/utils/windowFirstStrip.js": {
-    "complexity": {
-      "count": 1
-    }
   }
 }
