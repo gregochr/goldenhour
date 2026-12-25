@@ -22,7 +22,7 @@ import MapTopLeftChrome from './map/MapTopLeftChrome.jsx';
 import MapPhonePeek from './map/MapPhonePeek.jsx';
 import { useMapWarnings } from './map/MapWarningChips.jsx';
 import {
-  entryWindow, hiddenByFilters, lensCoverage, lensStripModel, regionWarningLines,
+  entryWindow, lensStripModel, regionWarningLines,
 } from '../utils/warningLens.js';
 import MapCanvasLayers from './map/MapCanvasLayers.jsx';
 import { useChromeTlHeight } from '../hooks/useChromeTlHeight.js';
@@ -49,7 +49,6 @@ import {
 import { olderDayLabels } from '../utils/mapOlderDayLabels.js';
 import { heatSpotKey } from '../utils/heatSpots.js';
 import { listUnavailableReason } from '../utils/mapListReason.js';
-import { isGatedIn } from '../utils/pickScope.js';
 import {
   placePanelNarrow,
 } from '../utils/mapCallout.js';
@@ -61,6 +60,7 @@ import {
 import { useMapCamera } from '../hooks/useMapCamera.js';
 import { useMapScope } from '../hooks/useMapScope.js';
 import { useBestBetArrival } from '../hooks/useBestBetArrival.js';
+import { useWarningLensState, useWarningLensFacts } from '../hooks/useWarningLens.js';
 import {
   useAuroraAutoJump, useLiveOnlyNight, useMapRowWriters, useMapWindowResets, useMapWindowState,
 } from '../hooks/useMapWindow.js';
@@ -376,17 +376,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    */
   const [openWarningId, setOpenWarningId] = useState(null);
   const [bestBetKey, setBestBetKey] = useState(null);
-  /**
-   * The warning lens (weather-warnings-plan.md section 16.6, WW3): the one Met Office warning whose places are picked out
-   * on the map, as {@code {warningId, regionId, pending, targetId?, doorNonce?}}, or null. Its OWN state: never
-   * {@code focusLensNames} (that lens narrows the heat field, unhides stand-down and unrated places, and is Find's),
-   * and not a dialog (no Back layer, no url form, so one Back closes the map and the lens together). {@code pending}
-   * holds the entry (the window step and the camera fit) until the window the warning applies to is on screen.
-   */
-  const [warnFilter, setWarnFilter] = useState(null);
-  // Focus moves to the strip once, on the press that turned the lens on from the warning row.
-  const warnFocusRef = useRef(false);
-  const warnStripRef = useRef(null);
+  // The warning lens's own state (`hooks/useWarningLens.js`); what reads and drives it is called further down.
+  const { warnFilter, setWarnFilter, warnFocusRef, warnStripRef } = useWarningLensState();
   const warningOpenerRef = useRef(null);
   const bestBetOpenerRef = useRef(null);
   if (openMapMenu != null && (openWarningId != null || bestBetKey != null)) {
@@ -1104,47 +1095,13 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const { served: mapServed, warnings: mapWarnings, applies: mapWarningsApply } = useMapWarnings({
     event: activeMapEvent, locations, slotIndex, scoreIndex,
   });
-  // ── The warning lens, read from the LIVE polled warning on every render (never captured at entry) ──
-  const lensWarning = warnFilter
-    ? (mapServed.warnings.find((w) => w.warningId === warnFilter.warningId) ?? null) : null;
-  const warnCoverage = useMemo(
-    () => (lensWarning ? lensCoverage({ warning: lensWarning, regionId: warnFilter.regionId, locations }) : null),
-    [lensWarning, warnFilter?.regionId, locations],
-  );
-  const warnApplies = lensWarning != null && mapWarningsApply
-    && mapWarnings.some((w) => w.warningId === lensWarning.warningId);
-  // The fade, the chips' `warnIn` and the List's split are only while the warning applies to the window on screen: a
-  // warning "not in force at this sunrise or sunset" fades nothing and splits nothing, and the strip alone says so.
-  const warnCovered = warnApplies ? (warnCoverage?.names ?? null) : null;
-  // Covered places the reader's own filters hide (star floor, drive, dark sky, Find area, subject): the strip's
-  // "M hidden by filters". Never a place held back for the role or not rated, and never named a filter.
-  const warnHidden = useMemo(() => (warnCoverage
-    ? hiddenByFilters({
-      locations,
-      coveredIds: warnCoverage.ids,
-      drawnNames: new Set(visibleLocations.map((l) => l.name)),
-      ratingOf: getRatingForLocation,
-      isStoodDown: isStandDownLocation,
-      isGated: (loc) => isGatedIn(activeStates, loc),
-    }) : 0), [warnCoverage, locations, visibleLocations, getRatingForLocation, isStandDownLocation, activeStates]);
-  // Every warning's own "hidden by filters" count, for the Where row's "23 places · 5 hidden" (WG2): the same function
-  // the strip's number comes from, over the whole warning (a region-narrowed lens narrows the strip, never the row).
-  const warnHiddenById = useMemo(() => {
-    const byId = new Map();
-    if (!mapWarningsApply) return byId;
-    const drawnNames = new Set(visibleLocations.map((l) => l.name));
-    for (const w of mapWarnings) {
-      byId.set(w.warningId, hiddenByFilters({
-        locations,
-        coveredIds: lensCoverage({ warning: w, locations }).ids,
-        drawnNames,
-        ratingOf: getRatingForLocation,
-        isStoodDown: isStandDownLocation,
-        isGated: (loc) => isGatedIn(activeStates, loc),
-      }));
-    }
-    return byId;
-  }, [mapWarningsApply, mapWarnings, locations, visibleLocations, getRatingForLocation, isStandDownLocation, activeStates]);
+  // The warning lens's facts, read from the live polled warning (`hooks/useWarningLens.js`).
+  const {
+    lensWarning, warnCoverage, warnApplies, warnCovered, warnHidden, warnHiddenById,
+  } = useWarningLensFacts({
+    warnFilter, mapServed, mapWarnings, mapWarningsApply, locations, visibleLocations, getRatingForLocation,
+    isStandDownLocation, activeStates,
+  });
   // The region labels' warning lines (WG1): only while a warning applies to the window on screen, so they come and go
   // with the warning row.
   const warnRegionLines = useMemo(
@@ -1221,7 +1178,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     // An id the answered list does not hold clears, an `enabled: false` answer included; before the first reply at all the
     // list is simply not here yet, and a door that arrived with the pane waits for it.
     if ((lensWarning == null && mapServed.answered === true) || !viewOpen) void (async () => { setWarnFilter(null); })();
-  }, [warnFilter, lensWarning, viewOpen, mapServed.answered]);
+  }, [warnFilter, lensWarning, viewOpen, mapServed.answered, setWarnFilter]);
   const warnFitNonce = useRef(0);
   /**
    * The camera, once, on entry and ONLY when no covered place is in view: the covered places the reader's filters
