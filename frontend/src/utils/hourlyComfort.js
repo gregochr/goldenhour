@@ -171,6 +171,44 @@ function spanText(range) {
   return range.min === range.max ? `${range.min}` : `${range.min} to ${range.max}`;
 }
 
+/** The temperature sentence, with feels-like beside it or in its place; null when neither was served. */
+function temperatureLine({ temperature, feelsLike }) {
+  if (temperature) {
+    const feels = feelsLike ? `, feels like ${spanText(feelsLike)}°C` : '';
+    return `${spanText(temperature)}°C${feels}.`;
+  }
+  // No air temperature served for any hour, but a feels-like was: say only what was served.
+  return feelsLike ? `Feels like ${spanText(feelsLike)}°C.` : null;
+}
+
+/** The wind sentence, or null with no wind. */
+function windLine(wind) {
+  if (!wind) return null;
+  const at = wind.time ? ` at ${wind.time}` : '';
+  // A flat zero is a calm, not "up to 0 mph" — the same special case rain has below.
+  if (wind.speedMps === 0) return wind.readings > 1 ? 'Calm throughout.' : `Calm${at}.`;
+  const reading = formatWind(wind.speedMps, wind.directionDeg);
+  const upTo = wind.readings > 1 ? 'up to ' : '';
+  return `Wind ${upTo}${reading}${at}.`;
+}
+
+/** The rain sentence, or null with no rain chance served. */
+function rainLine(rain) {
+  if (!rain) return null;
+  const { percent, time, readings } = rain;
+  if (percent === 0 && readings > 1) return 'Rain chance 0% throughout.';
+  const upTo = readings > 1 ? 'up to ' : '';
+  const at = time ? ` at ${time}` : '';
+  return `Rain chance ${upTo}${percent}%${at}.`;
+}
+
+/** The sentence naming the hours the rows cover, or null when an end has no readable time. */
+function hoursLine({ from, to }, rest) {
+  if (!from || !to) return null;
+  if (from === to) return rest ? `Only the ${from} hour is left.` : `Only the ${from} hour is forecast.`;
+  return rest ? `Daylight hours left, ${from} to ${to}.` : `Daylight hours ${from} to ${to}.`;
+}
+
 /**
  * The summary as short sentences, one per fact, each ending in a full stop so the lines read as
  * one passage when a screen reader runs them together.
@@ -186,44 +224,12 @@ function spanText(range) {
  */
 export function comfortLines(summary, { rest = false } = {}) {
   if (!summary) return [];
-  const lines = [];
-  if (summary.temperature) {
-    const feels = summary.feelsLike ? `, feels like ${spanText(summary.feelsLike)}°C` : '';
-    lines.push(`${spanText(summary.temperature)}°C${feels}.`);
-  } else if (summary.feelsLike) {
-    // No air temperature served for any hour, but a feels-like was: say only what was served.
-    lines.push(`Feels like ${spanText(summary.feelsLike)}°C.`);
-  }
-  if (summary.wind) {
-    const at = summary.wind.time ? ` at ${summary.wind.time}` : '';
-    if (summary.wind.speedMps === 0) {
-      // A flat zero is a calm, not "up to 0 mph" — the same special case rain has below.
-      lines.push(summary.wind.readings > 1 ? 'Calm throughout.' : `Calm${at}.`);
-    } else {
-      const reading = formatWind(summary.wind.speedMps, summary.wind.directionDeg);
-      const upTo = summary.wind.readings > 1 ? 'up to ' : '';
-      lines.push(`Wind ${upTo}${reading}${at}.`);
-    }
-  }
-  if (summary.rain) {
-    const { percent, time, readings } = summary.rain;
-    if (percent === 0 && readings > 1) {
-      lines.push('Rain chance 0% throughout.');
-    } else {
-      const upTo = readings > 1 ? 'up to ' : '';
-      lines.push(`Rain chance ${upTo}${percent}%${time ? ` at ${time}` : ''}.`);
-    }
-  }
-  if (summary.from && summary.to) {
-    if (summary.from === summary.to) {
-      lines.push(rest ? `Only the ${summary.from} hour is left.` : `Only the ${summary.from} hour is forecast.`);
-    } else {
-      lines.push(rest
-        ? `Daylight hours left, ${summary.from} to ${summary.to}.`
-        : `Daylight hours ${summary.from} to ${summary.to}.`);
-    }
-  }
-  return lines;
+  return [
+    temperatureLine(summary),
+    windLine(summary.wind),
+    rainLine(summary.rain),
+    hoursLine(summary, rest),
+  ].filter(Boolean);
 }
 
 /**
