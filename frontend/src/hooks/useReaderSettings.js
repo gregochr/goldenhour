@@ -99,7 +99,7 @@ export function recordReducer(record, action) {
  * taken. See {@link useReaderSettings}'s paragraph on it.
  *
  * @returns {{mapTideMode: ('auto'|'always'|'off'), saveTideMode: function, applyReadTideMode: function}}
- *          all three functions keep their identity
+ *          both functions keep their identity
  */
 function useMapTideMode() {
   // The Map tab's persisted tide mode (map-mobile-sheet-plan.md M4). 'auto' is both the default
