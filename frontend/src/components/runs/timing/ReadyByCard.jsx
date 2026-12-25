@@ -22,6 +22,52 @@ function sunriseText(timing) {
     : `${clock} today · ${formatMinutes(-slack)} short at the 9-in-10 line`;
 }
 
+/** The Afternoon refresh without a sunset trigger: there is nothing to replay, so it links to the Scheduler. */
+function AfternoonCard({ timing }) {
+  const { typeLabel } = timing;
+  const sunrise = timing.trigger?.solarEvent === 'SUNRISE';
+  return (
+    <section className={CARD} data-testid="runs-ready-card">
+      <h3 className="text-ctl font-semibold text-ink">Plan around sunset</h3>
+      <Note testId="runs-ready-fixed">
+        {sunrise
+          ? `${typeLabel} starts relative to sunrise, not sunset, so there is no sunset start to plan.`
+          : `${typeLabel} has no sun-relative trigger, so there is nothing to plan around.`}{' '}
+        Switch it to a sunset trigger in the Scheduler to use the planner.
+      </Note>
+      <a href={SCHEDULER_HREF} className="btn-secondary mt-3 inline-flex items-center text-xs max-[639px]:min-h-11" data-testid="runs-ready-scheduler">
+        Open in Scheduler
+      </a>
+    </section>
+  );
+}
+
+AfternoonCard.propTypes = {
+  timing: PropTypes.shape({ typeLabel: PropTypes.string.isRequired, trigger: PropTypes.object }).isRequired,
+};
+
+/** A type that is not a cycle: where it sits after one, or why it has no ready-by time. */
+function ChainCard({ type, typeLabel }) {
+  const chained = type === 'ASK_READY' || type === 'BRIEFING';
+  return (
+    <section className={CARD} data-testid="runs-ready-card">
+      <h3 className="text-ctl font-semibold text-ink">Where it sits in the chain</h3>
+      <p className="mt-3 text-ctl leading-relaxed text-ink-2" data-testid="runs-ready-explainer">
+        {chained ? (
+          <>
+            {typeLabel} runs after each cycle finishes, so its finish time depends on the cycle before it. Pick a cycle
+            above and use <strong className="font-semibold text-ink">Until answers ready</strong> to see the whole chain.
+          </>
+        ) : (
+          `${typeLabel} is the test harness: it runs on its own and is not part of any cycle, so there is no ready-by time to show.`
+        )}
+      </p>
+    </section>
+  );
+}
+
+ChainCard.propTypes = { type: PropTypes.string.isRequired, typeLabel: PropTypes.string.isRequired };
+
 /**
  * The left-hand card of the Timing view's lower row when there is no sunset planner. Four cases, all from the served
  * response (nothing is recomputed here):
@@ -41,42 +87,8 @@ function sunriseText(timing) {
 export default function ReadyByCard({ timing }) {
   const { type, typeLabel } = timing;
 
-  if (type === 'AFTERNOON') {
-    const sunrise = timing.trigger?.solarEvent === 'SUNRISE';
-    return (
-      <section className={CARD} data-testid="runs-ready-card">
-        <h3 className="text-ctl font-semibold text-ink">Plan around sunset</h3>
-        <Note testId="runs-ready-fixed">
-          {sunrise
-            ? `${typeLabel} starts relative to sunrise, not sunset, so there is no sunset start to plan.`
-            : `${typeLabel} has no sun-relative trigger, so there is nothing to plan around.`}{' '}
-          Switch it to a sunset trigger in the Scheduler to use the planner.
-        </Note>
-        <a href={SCHEDULER_HREF} className="btn-secondary mt-3 inline-flex items-center text-xs max-[639px]:min-h-11" data-testid="runs-ready-scheduler">
-          Open in Scheduler
-        </a>
-      </section>
-    );
-  }
-
-  if (!isCycleType(type)) {
-    const chained = type === 'ASK_READY' || type === 'BRIEFING';
-    return (
-      <section className={CARD} data-testid="runs-ready-card">
-        <h3 className="text-ctl font-semibold text-ink">Where it sits in the chain</h3>
-        <p className="mt-3 text-ctl leading-relaxed text-ink-2" data-testid="runs-ready-explainer">
-          {chained ? (
-            <>
-              {typeLabel} runs after each cycle finishes, so its finish time depends on the cycle before it. Pick a cycle
-              above and use <strong className="font-semibold text-ink">Until answers ready</strong> to see the whole chain.
-            </>
-          ) : (
-            `${typeLabel} is the test harness: it runs on its own and is not part of any cycle, so there is no ready-by time to show.`
-          )}
-        </p>
-      </section>
-    );
-  }
+  if (type === 'AFTERNOON') return <AfternoonCard timing={timing} />;
+  if (!isCycleType(type)) return <ChainCard type={type} typeLabel={typeLabel} />;
 
   const fixed = timing.startsAt != null;
   return (
