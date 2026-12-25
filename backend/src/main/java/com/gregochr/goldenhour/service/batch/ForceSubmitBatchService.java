@@ -89,11 +89,7 @@ public class ForceSubmitBatchService {
      */
     public BatchSubmitResult submitJfdiBatch(
             List<Long> regionIds) {
-        java.util.Set<Long> regionFilter = (regionIds != null && !regionIds.isEmpty())
-                ? new java.util.HashSet<>(regionIds) : null;
-
-        List<LocationEntity> locations = enabledSkyLocations(loc -> loc.getRegion() != null
-                && (regionFilter == null || regionFilter.contains(loc.getRegion().getId())));
+        List<LocationEntity> locations = jfdiLocations(regionIds);
 
         if (locations.isEmpty()) {
             LOG.warn("[JFDI BATCH] No eligible locations found");
@@ -117,30 +113,11 @@ public class ForceSubmitBatchService {
         for (LocationEntity location : locations) {
             for (LocalDate date : dates) {
                 for (TargetType event : events) {
-                    try {
-                        ForecastPreEvalResult preEval = forecastService.fetchWeatherAndTriage(
-                                location, date, event, location.getTideType(),
-                                model, null);
-
-                        AtmosphericData data = preEval.atmosphericData();
-                        if (data == null) {
-                            failedCount++;
-                            continue;
-                        }
-
-                        // R4: a JFDI submit of a previously-triaged slot gets a pending row
-                        // too. fetchWeatherAndTriage returns a TRIAGED preEval WITH its data (and
-                        // has already saved the triage row), so a triaged slot reaches this line:
-                        // the triage row records the stand-down, this row records the override.
-                        // `data == null` above means the weather fetch failed, not triage.
-                        Long evalRowId = forecastService.persistPendingEvaluation(preEval);
-                        tasks.add(new EvaluationTask.Forecast(
-                                location, date, event, model, data,
-                                EvaluationTask.Forecast.PromptKind.SKY, evalRowId));
-                    } catch (Exception e) {
-                        LOG.warn("[JFDI BATCH] Failed data assembly for {} {} {}: {}",
-                                location.getName(), date, event, e.getMessage());
+                    EvaluationTask.Forecast task = jfdiTask(location, date, event, model);
+                    if (task == null) {
                         failedCount++;
+                    } else {
+                        tasks.add(task);
                     }
                 }
             }
@@ -161,6 +138,53 @@ public class ForceSubmitBatchService {
         }
         return new BatchSubmitResult(handle.jobRunId(), handle.batchId(),
                 handle.submittedCount());
+    }
+
+    /**
+     * The enabled sky locations inside the requested regions; a location with no region is never
+     * included.
+     *
+     * @param regionIds region IDs to include — null or empty means all regions
+     */
+    private List<LocationEntity> jfdiLocations(List<Long> regionIds) {
+        java.util.Set<Long> regionFilter = (regionIds != null && !regionIds.isEmpty())
+                ? new java.util.HashSet<>(regionIds) : null;
+
+        return enabledSkyLocations(loc -> loc.getRegion() != null
+                && (regionFilter == null || regionFilter.contains(loc.getRegion().getId())));
+    }
+
+    /**
+     * Fetches one slot's data, writes its pending row and builds its task.
+     *
+     * @return the task, or {@code null} if the fetch gave no data or anything threw
+     */
+    private EvaluationTask.Forecast jfdiTask(LocationEntity location, LocalDate date,
+            TargetType event, EvaluationModel model) {
+        try {
+            ForecastPreEvalResult preEval = forecastService.fetchWeatherAndTriage(
+                    location, date, event, location.getTideType(),
+                    model, null);
+
+            AtmosphericData data = preEval.atmosphericData();
+            if (data == null) {
+                return null;
+            }
+
+            // R4: a JFDI submit of a previously-triaged slot gets a pending row
+            // too. fetchWeatherAndTriage returns a TRIAGED preEval WITH its data (and
+            // has already saved the triage row), so a triaged slot reaches this line:
+            // the triage row records the stand-down, this row records the override.
+            // `data == null` above means the weather fetch failed, not triage.
+            Long evalRowId = forecastService.persistPendingEvaluation(preEval);
+            return new EvaluationTask.Forecast(
+                    location, date, event, model, data,
+                    EvaluationTask.Forecast.PromptKind.SKY, evalRowId);
+        } catch (Exception e) {
+            LOG.warn("[JFDI BATCH] Failed data assembly for {} {} {}: {}",
+                    location.getName(), date, event, e.getMessage());
+            return null;
+        }
     }
 
     /**

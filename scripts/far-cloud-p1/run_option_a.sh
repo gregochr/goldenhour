@@ -21,7 +21,7 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 BACKEND_DIR="$SCRIPT_DIR/../../backend"
 A=${P1_HOME:-$HOME/goldenhour-p1}
 # Maven runs from backend/, so every path handed to it must be absolute.
-if [ ! -d "$A" ]; then
+if [[ ! -d "$A" ]]; then
     printf 'run_option_a: P1_HOME is not a directory: %s\n' "$A" >&2
     exit 2
 fi
@@ -85,7 +85,7 @@ print_summary() {
     local i=0
     echo
     echo "== Summary =="
-    while [ "$i" -lt "${#R_NAME[@]}" ]; do
+    while [[ "$i" -lt "${#R_NAME[@]}" ]]; do
         printf '%-18s N=%-7s %-30s %s\n' "${R_NAME[$i]}" "${R_N[$i]}" "${R_STATUS[$i]}" "${R_TOKENS[$i]}"
         i=$((i + 1))
     done
@@ -118,7 +118,7 @@ stash_previous() {
     local src=$1 f stamp
     stamp=$(date +%Y%m%d-%H%M%S)
     for f in runs.csv summary.md batches.json; do
-        if [ -e "$src/$f" ]; then
+        if [[ -e "$src/$f" ]]; then
             mkdir -p "$src/previous-$stamp"
             mv "$src/$f" "$src/previous-$stamp/$f"
         fi
@@ -139,7 +139,7 @@ set_arm() {
 # Deletes a log that contains the API key (it should never, but a log is the one place it could land).
 scrub_log() {
     local f=$1
-    [ -f "$f" ] || return 0
+    [[ -f "$f" ]] || return 0
     if grep -qF -f <(printf '%s\n' "${ANTHROPIC_API_KEY:-}") "$f"; then
         rm -f "$f"
         echo "run_option_a: WARNING: $f contained the API key and was deleted" >&2
@@ -160,7 +160,7 @@ fake_plan() {
 run_maven() {
     local log=$1 rc=0 a confirm=0
     shift
-    if [ "$DRY_RUN" = 1 ]; then
+    if [[ "$DRY_RUN" = 1 ]]; then
         for a in "$@"; do
             case $a in REPLAY_CONFIRM_COST=*) confirm=1 ;; *) ;; esac
         done
@@ -168,11 +168,11 @@ run_maven() {
             printf 'DRY-RUN: would run in %s:\n  env' "$BACKEND_DIR"
             for a in "$@"; do printf ' %s' "$a"; done
             printf ' ./mvnw test %s -Pprompt-regression -Dtest=%s\n' "$MVN_JDK_FLAGS" "$TEST_SELECTOR"
-            if [ "$confirm" = 0 ]; then
+            if [[ "$confirm" = 0 ]]; then
                 fake_plan
             fi
         } >"$log"
-        [ "$confirm" = 1 ] || rc=1
+        [[ "$confirm" = 1 ]] || rc=1
         return "$rc"
     fi
     (
@@ -191,16 +191,16 @@ process_arm() {
     prompts="$ARMS_IN/$ARM_DIR"
     src="$BACKEND_DIR/target/p0-replay"
 
-    if [ -e "$dir/runs.csv" ]; then
+    if [[ -e "$dir/runs.csv" ]]; then
         tokens=""
-        if [ -f "$dir/summary.md" ]; then
+        if [[ -f "$dir/summary.md" ]]; then
             tokens=$(extract "$dir/summary.md" '^Tokens: ' 's/^Tokens: //p')
         fi
         echo "[$name] skipped: $dir/runs.csv already exists"
         record "$name" "-" "skipped (runs.csv exists)" "$tokens"
         return 0
     fi
-    if [ "$DRY_RUN" = 1 ]; then
+    if [[ "$DRY_RUN" = 1 ]]; then
         # A dry run must leave the owner's arms directory untouched, logs included.
         logdir="$DRY_LOGS/$name"
         mkdir -p "$logdir"
@@ -209,47 +209,47 @@ process_arm() {
         logdir=$dir
     fi
     for f in summary.md batches.json; do
-        if [ -e "$dir/$f" ]; then
+        if [[ -e "$dir/$f" ]]; then
             record "$name" "?" "failed (partial arm directory)" ""
             abort_run 2 "$dir/$f exists but $dir/runs.csv does not: a half-copied arm. Move $dir aside and rerun."
         fi
     done
 
     base_env=("REPLAY_BATCH=true" "REPLAY_N=$ARM_N" "REPLAY_PROMPTS_DIR=$prompts" "REPLAY_MODELS=$ARM_MODELS")
-    if [ -n "$ARM_SP" ]; then
+    if [[ -n "$ARM_SP" ]]; then
         base_env+=("REPLAY_SYSTEM_PROMPT_FILE=$ARM_SP")
     fi
 
     echo "[$name] planning (REPLAY_CONFIRM_COST unset: nothing is submitted)..."
     run_maven "$logdir/plan.log" "${base_env[@]}" || rc=$?
-    if [ "$rc" -eq 0 ] && [ "$DRY_RUN" = 0 ]; then
+    if [[ "$rc" -eq 0 ]] && [[ "$DRY_RUN" = 0 ]]; then
         record "$name" "?" "failed (plan run did not refuse)" ""
         abort_run 2 "the plan run for $name exited 0 instead of refusing; see $logdir/plan.log. Not continuing."
     fi
     total=$(extract "$logdir/plan.log" 'TOTAL REQUESTS TO SUBMIT: [0-9]+' 's/.*TOTAL REQUESTS TO SUBMIT: \([0-9][0-9]*\).*/\1/p')
     refused=$(extract "$logdir/plan.log" 'Refusing to submit [0-9]+ request' 's/.*Refusing to submit \([0-9][0-9]*\) request.*/\1/p')
-    if [ -z "$total" ] && [ -z "$refused" ]; then
+    if [[ -z "$total" ]] && [[ -z "$refused" ]]; then
         record "$name" "?" "failed (no plan parsed)" ""
         echo "run_option_a: last relevant lines of $logdir/plan.log:" >&2
         { grep -E 'IllegalState|ERROR' "$logdir/plan.log" || true; } | tail -n 5 >&2
         abort_run 2 "could not parse the request count from $logdir/plan.log"
     fi
-    if [ -n "$total" ] && [ -n "$refused" ] && [ "$total" != "$refused" ]; then
+    if [[ -n "$total" ]] && [[ -n "$refused" ]] && [[ "$total" != "$refused" ]]; then
         record "$name" "?" "failed (plan disagrees)" ""
         abort_run 2 "plan.log names $total requests in one place and $refused in another"
     fi
     n=${total:-$refused}
-    if [ "$n" -le 0 ]; then
+    if [[ $((10#$n)) -le 0 ]]; then
         record "$name" "$n" "failed (nothing to submit)" ""
         abort_run 2 "the plan for $name has $n requests to submit; see $logdir/plan.log"
     fi
     echo "[$name] plan (N=$n):"
     { grep -E 'request\(s\); |TOTAL REQUESTS TO SUBMIT|ESTIMATED COST' "$logdir/plan.log" || true; } | awk '!seen[$0]++' | sed 's/^/    /'
 
-    if [ -n "$MAX_USD" ]; then
+    if [[ -n "$MAX_USD" ]]; then
         ceiling=$(extract "$logdir/plan.log" 'ESTIMATED COST at batch prices' 's/.*, \$\([0-9][0-9,]*\.[0-9][0-9]*\) ceiling.*/\1/p')
         ceiling=${ceiling//,/}
-        if [ -z "$ceiling" ]; then
+        if [[ -z "$ceiling" ]]; then
             record "$name" "$n" "aborted (no ceiling parsed)" ""
             abort_run 2 "--max-usd given but no ceiling estimate could be parsed from $logdir/plan.log"
         fi
@@ -259,11 +259,11 @@ process_arm() {
         fi
     fi
 
-    if [ "$ASSUME_YES" = 0 ]; then
+    if [[ "$ASSUME_YES" = 0 ]]; then
         printf 'Submit %s requests for %s? [y/N] ' "$n" "$name" >&2
         reply=""
         read -r reply || true
-        if [ ! -t 0 ]; then echo >&2; fi
+        if [[ ! -t 0 ]]; then echo >&2; fi
         case $reply in
             y|Y) ;;
             *)
@@ -274,40 +274,40 @@ process_arm() {
         esac
     fi
 
-    if [ "$DRY_RUN" = 0 ]; then
+    if [[ "$DRY_RUN" = 0 ]]; then
         stash_previous "$src"
     fi
     echo "[$name] submitting $n requests and waiting (log: $logdir/run.log)..."
     rc=0
     run_maven "$logdir/run.log" "${base_env[@]}" "REPLAY_CONFIRM_COST=$n" || rc=$?
-    if [ "$rc" -ne 0 ]; then
+    if [[ "$rc" -ne 0 ]]; then
         echo "[$name] run failed (exit $rc); retrying once with REPLAY_BATCH_RESUME=true (log: $logdir/run-resume.log)..." >&2
-        if [ "$DRY_RUN" = 0 ]; then
+        if [[ "$DRY_RUN" = 0 ]]; then
             rm -f "$src/runs.csv" "$src/summary.md"
         fi
         rc=0
         run_maven "$logdir/run-resume.log" "${base_env[@]}" "REPLAY_CONFIRM_COST=$n" "REPLAY_BATCH_RESUME=true" || rc=$?
     fi
-    if [ "$rc" -ne 0 ]; then
+    if [[ "$rc" -ne 0 ]]; then
         record "$name" "$n" "failed" ""
-        if [ -f "$logdir/run-resume.log" ] && grep -q 'Refusing to submit' "$logdir/run-resume.log"; then
+        if [[ -f "$logdir/run-resume.log" ]] && grep -q 'Refusing to submit' "$logdir/run-resume.log"; then
             echo "run_option_a: the resume run was refused: its plan differs from N=$n, so part of the work was already submitted before the failure." >&2
             echo "run_option_a: check the Anthropic console for an orphan batch from $name BEFORE confirming the new number (README section 3)." >&2
         fi
         abort_run 1 "$name failed twice. Batches may still be running and billing: see $src/batches.json and $logdir/run-resume.log, then resume by hand with REPLAY_BATCH_RESUME=true and the same settings (README section 3)."
     fi
 
-    if [ "$DRY_RUN" = 1 ]; then
+    if [[ "$DRY_RUN" = 1 ]]; then
         echo "[$name] dry-run: would copy runs.csv, summary.md and batches.json to $dir"
         record "$name" "$n" "dry-run (would submit)" ""
         return 0
     fi
     for f in summary.md batches.json runs.csv; do
-        if [ ! -f "$src/$f" ]; then
+        if [[ ! -f "$src/$f" ]]; then
             record "$name" "$n" "failed (no $f)" ""
             abort_run 1 "$src/$f is missing after a successful run"
         fi
-        if [ -e "$dir/$f" ]; then
+        if [[ -e "$dir/$f" ]]; then
             record "$name" "$n" "failed (would overwrite $f)" ""
             abort_run 1 "$dir/$f already exists; refusing to overwrite it. The results are still in $src"
         fi
@@ -330,17 +330,17 @@ process_arm() {
     record "$name" "$n" "$status" "$tokens"
 }
 
-while [ "$#" -gt 0 ]; do
+while [[ "$#" -gt 0 ]]; do
     case $1 in
         --yes) ASSUME_YES=1 ;;
         --dry-run) DRY_RUN=1 ;;
         --max-usd)
-            [ "$#" -ge 2 ] || die "--max-usd needs a number"
+            [[ "$#" -ge 2 ]] || die "--max-usd needs a number"
             MAX_USD=$2
             shift
             ;;
         --only)
-            [ "$#" -ge 2 ] || die "--only needs an arm name"
+            [[ "$#" -ge 2 ]] || die "--only needs an arm name"
             ONLY=$2
             shift
             ;;
@@ -356,28 +356,28 @@ while [ "$#" -gt 0 ]; do
     shift
 done
 
-if [ -n "$MAX_USD" ]; then
+if [[ -n "$MAX_USD" ]]; then
     case $MAX_USD in
         ''|*[!0-9.]*|.*|*.|*.*.*) die "--max-usd must be a plain number such as 30 or 12.5" ;;
         *) ;;
     esac
 fi
-if [ -n "$ONLY" ]; then
+if [[ -n "$ONLY" ]]; then
     known=0
     for name in "${ARM_NAMES[@]}"; do
-        if [ "$name" = "$ONLY" ]; then known=1; fi
+        if [[ "$name" = "$ONLY" ]]; then known=1; fi
     done
-    [ "$known" = 1 ] || die "--only: unknown arm '$ONLY' (one of: ${ARM_NAMES[*]})"
+    [[ "$known" = 1 ]] || die "--only: unknown arm '$ONLY' (one of: ${ARM_NAMES[*]})"
 fi
 
 # The key is tested, never printed.
-if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
+if [[ -z "${ANTHROPIC_API_KEY:-}" ]]; then
     die "ANTHROPIC_API_KEY is not set (export it in this shell; the script never prints it)"
 fi
-[ -f "$ARMS_IN/arms.json" ] || die "missing $ARMS_IN/arms.json (run replay_set.py split first)"
-[ -f "$R1_PROMPT" ] || die "missing $R1_PROMPT"
-if [ "$DRY_RUN" = 0 ]; then
-    [ -x "$BACKEND_DIR/mvnw" ] || die "missing or not executable: $BACKEND_DIR/mvnw"
+[[ -f "$ARMS_IN/arms.json" ]] || die "missing $ARMS_IN/arms.json (run replay_set.py split first)"
+[[ -f "$R1_PROMPT" ]] || die "missing $R1_PROMPT"
+if [[ "$DRY_RUN" = 0 ]]; then
+    [[ -x "$BACKEND_DIR/mvnw" ]] || die "missing or not executable: $BACKEND_DIR/mvnw"
 fi
 
 # Nothing from the caller's environment may leak into an arm: every REPLAY_* variable goes.
@@ -387,21 +387,21 @@ done < <(compgen -v REPLAY_ || true)
 read -r -a JDK_FLAGS <<<"$MVN_JDK_FLAGS"
 
 for name in "${ARM_NAMES[@]}"; do
-    if [ -n "$ONLY" ] && [ "$ONLY" != "$name" ]; then continue; fi
+    if [[ -n "$ONLY" ]] && [[ "$ONLY" != "$name" ]]; then continue; fi
     set_arm "$name"
-    [ -d "$ARMS_IN/$ARM_DIR" ] || die "missing prompt directory $ARMS_IN/$ARM_DIR"
+    [[ -d "$ARMS_IN/$ARM_DIR" ]] || die "missing prompt directory $ARMS_IN/$ARM_DIR"
 done
 
 trap 'echo >&2; echo "run_option_a: interrupted. A batch that was already submitted still runs and bills; resume it with REPLAY_BATCH_RESUME=true and the same settings (README section 3)." >&2; exit 130' INT TERM
 
-if [ "$DRY_RUN" = 0 ]; then
+if [[ "$DRY_RUN" = 0 ]]; then
     mkdir -p "$ARMS_OUT"
 else
     DRY_LOGS=$(mktemp -d "${TMPDIR:-/tmp}/run_option_a_dryrun.XXXXXX")
     trap 'rm -rf "$DRY_LOGS"' EXIT
 fi
 for name in "${ARM_NAMES[@]}"; do
-    if [ -n "$ONLY" ] && [ "$ONLY" != "$name" ]; then continue; fi
+    if [[ -n "$ONLY" ]] && [[ "$ONLY" != "$name" ]]; then continue; fi
     process_arm "$name"
 done
 
