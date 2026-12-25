@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import strykerConfig from '../../stryker.config.mjs';
 
 /**
  * The weekly mutation run (`.github/workflows/stryker.yml`) stops if a `src/utils` file is in no shard,
@@ -77,5 +78,11 @@ describe('stryker.yml shard list', () => {
     const result = plan(treeWith(['aurora.js']), broken);
     expect(result.stdout).toContain('> src/utils/aurora.js');
     expect(result.status).toBe(1);
+  });
+});
+
+describe('stryker.config.mjs', () => {
+  it('leaves files outside the mutated ones as they are, so tests that read index.html pass in the dry run', () => {
+    expect(strykerConfig.disableTypeChecks).toBe(false);
   });
 });

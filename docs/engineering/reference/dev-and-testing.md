@@ -813,12 +813,19 @@ It **runs weekly (Wednesday 03:00 UTC) and never blocks a PR**; a failed run ope
   which the default one-level-deeper sandbox copy breaks. Run it on a clean checkout, and if a run is
   killed, check `git status` for a half-mutated `src/utils` file. The pool is `forks`, not the runner's
   default `threads`, because the suite pins `process.env.TZ`.
-- **Shape:** ten shards, split by first letters of the file name and balanced by line count (about 5k
-  lines, 1.9k mutants each), because one job would run for most of a day. The `plan` job owns the
-  shard list and fails the run if the globs do not match `src/utils/*.js` exactly once, so a new file
-  whose name starts outside every shard (for example `e…`, `k…`, `n…`) fails that check loudly: add its
-  glob to the lightest shard. **Add shards, never widen one**, if the run time grows; the first full run
-  of a shard must fit in its 350-minute job cap on its own.
+- **Shape:** ten shards, split by first letters of the file name and balanced by line count, because one job
+  would run for most of a day. The `plan` job owns the shard list and fails the run if the patterns do not take
+  every `src/utils/*.js` file exactly once. Every first letter has a home, so a new file needs no edit: shard 4
+  takes the other `m` names, shard 7 the other `s` names, and shard 10 the other `w` names, `n`, `x`, `y`, `z`
+  and anything not starting with a lower-case letter. A pattern starting `!` removes files that the shard's
+  earlier patterns added, so the order within a shard matters. `frontend/src/test/strykerShards.test.js` runs
+  the workflow's own script on every PR, including the missing-file and doubled-file failures. **Add shards,
+  never widen one**, if the run time grows; the first full run of a shard must fit in its 350-minute job cap
+  on its own.
+- **`disableTypeChecks: false`.** Stryker's default inserts `// @ts-nocheck` into JS files and HTML
+  `<script>` tags, and with `inPlace` that rewrites `index.html`, so `bootScript.test.js` (the boot script's
+  CSP hash) fails the dry run of every shard whose related tests include it. A test that reads a file's text
+  from disk sees what Stryker wrote there.
 - **Incremental state** (`incremental: true`) is saved only when a shard's run finishes. It travels as an
   artifact `stryker-incremental-<shard>` (30-day retention, uploaded `if: always()`), fetched at the start
   from the newest of the last 10 completed `stryker.yml` runs on `main` that has one for the shard, whatever its conclusion; `actions/cache` is not

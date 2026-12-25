@@ -178,6 +178,12 @@ The floors (94 to 97) are the first full forced run's scores (run 42380927482, 2
 96.28%, pre-sweep baseline 87.81%) rounded down; the table, the `STRYKER_BREAK` plumbing and the ratchet
 rule are in `reference/dev-and-testing.md` ("Frontend mutation testing").
 
+### Repairs (2026-12-25)
+
+`withDefaults.js` matched no shard, three shards' dry runs failed, and four shards were under their floor
+(run 51299425094). Every first letter now has a shard, a test runs the workflow's check on every PR, and
+`disableTypeChecks` is off. See `reference/dev-and-testing.md` ("Frontend mutation testing").
+
 ## Not in scope
 - Mutating components or hooks. That is a later widening, once `utils` is stable and its run time is known.
 - Making mutation testing a PR gate.
