@@ -58,8 +58,8 @@ export function useHighWaterExpiry({
     const word = { SUNRISE: 'Sunrise', SUNSET: 'Sunset', ASTRO: 'Astro', AURORA: 'Aurora' }[target.eventType]
       ?? target.label;
     pendingTopicAnnounceRef.current = `High water has passed: now ${word}${target.time ? ` ${target.time}` : ''}`;
-    // `void`: the wrapper is only a callback shape for the set-state-in-effect rule, and nothing here is awaited, so
-    // the promise it returns is deliberately dropped (Sonar javascript:S9383, un-awaited promise).
+    // The wrapper is the shape this code had in `MapView`, kept as it was. Nothing in it is awaited, so `void` marks the
+    // promise as deliberately dropped (Sonar javascript:S9383, un-awaited promise).
     void (async () => {
       setEventType(target.eventType);
       if (isForwardableRow(target, { todayStr: mapTodayStr, currentNightDate: auroraNight })) {

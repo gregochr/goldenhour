@@ -38,9 +38,9 @@ export function useMapSentenceClears({
   // ⚠️ The announcement is ONE-SHOT. A live region speaks what is in it whenever it is re-shown, so text
   // left in it was re-spoken on every pane re-show, foreign-modal close and retry-line drop. It is
   // cleared when the window row changes, when the pane is hidden, when the retry line takes the region,
-  // and after a few seconds. The row-change clear is declared BEFORE the auto-clear below, so on a row
-  // change that ends the selection the auto-clear's sentence (set after) is the one that is spoken -
-  // once, and then timed out like any other.
+  // and after a few seconds. The row-change clear runs BEFORE the topic selection's own effects (`useTopicSelection`,
+  // called after this hook, through `useMapTopics`), so on a row change that ends the selection the sentence that hook
+  // says is the one that is spoken - once, and then timed out like any other.
   useEffect(() => {
     clearedForRowRef.current = topicRowId;
     setTopicAnnounce('');

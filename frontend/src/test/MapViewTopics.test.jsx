@@ -161,7 +161,7 @@ const HOT_TOPICS = [
  * and back and to hide and show the pane.
  */
 function Pane({
-  hotTopics, bigSeas, origin = null, spots = [SPOT], extraLocations = [], planHandoff = null,
+  hotTopics, bigSeas, origin = null, spots = [SPOT], extraLocations = [], planHandoff = null, heatEnabled = true,
 }) {
   const [date, setDate] = React.useState(TODAY);
   const [paneVisible, setPaneVisible] = React.useState(true);
@@ -176,7 +176,7 @@ function Pane({
         date={date}
         forecastDates={[TODAY, SAT]}
         autoEventType="SUNSET"
-        heat={{ ...heatProp(), spots, areaSpots: spots }}
+        heat={{ ...heatProp(), enabled: heatEnabled, spots, areaSpots: spots }}
         origin={origin}
         paneVisible={paneVisible}
         bigSeas={bigSeas}
@@ -577,6 +577,16 @@ describe('MapView: the symbols', () => {
     expect(chip('BIG_SEAS')).toHaveAttribute('aria-label', 'Big seas, 1 structure');
     await press('BIG_SEAS');
     expect(markedNow()).toHaveLength(1);
+  });
+});
+
+describe('MapView: a map with no heat', () => {
+  it('keeps the chip pressed but draws no symbol and marks no spot', async () => {
+    await renderMap({ heatEnabled: false });
+    await press('KING_TIDE');
+    expect(chip('KING_TIDE')).toHaveAttribute('aria-pressed', 'true');
+    expect(pane()).not.toHaveAttribute('data-topic-selected');
+    expect(labelProps.labels.flatMap((l) => l.spots).some((sp) => sp.topicMarks)).toBe(false);
   });
 });
 
