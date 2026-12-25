@@ -91,4 +91,36 @@ assert_eq "every command in the check function captures its rc with || rc=\$?" "
 assert_contains "the caller captures the rc" "$SCRIPT" 'post_up_checks || check_rc=$?'
 assert_contains "the rollback's 1 or 2 is passed through" "$SCRIPT" 'exit "$rollback_rc"'
 
+
+# Every third-party action (not a local ./ one, and not GitHub's own actions/ or github/) is pinned to a full commit
+# SHA with its exact version beside it: a tag can be moved to new code, and these run on the path to production.
+third_party_uses() {
+    grep -rhE '^[[:space:]]*(-[[:space:]]+)?uses:' "$@" --include='*.yml' --include='*.yaml' \
+        | sed -E 's/^[[:space:]]*(-[[:space:]]+)?uses:[[:space:]]*//' \
+        | grep -vE '^(\./|actions/|github/)' || true
+}
+unpinned_uses() {
+    third_party_uses "$@" | grep -vE '^[^@[:space:]]+@[0-9a-f]{40} # v[0-9]+\.[0-9]+\.[0-9]+$' || true
+}
+# Workflows and composite actions only: codeql-config.yml has a `uses:` key of its own that names a query suite.
+ACTION_FILES=("${REPO}/.github/workflows" "${REPO}/.github/actions")
+assert_eq "every third-party action is pinned to a commit SHA with its version" "" "$(unpinned_uses "${ACTION_FILES[@]}")"
+assert_eq "the pin check sees the five third-party uses" 5 "$(third_party_uses "${ACTION_FILES[@]}" | grep -c .)"
+
+# Mutants, in a copy: each way of losing a pin must be caught.
+MUTANT_DIR="$(mktemp -d)"
+trap 'rm -f "$SCRIPT_FILE"; rm -rf "$MUTANT_DIR"' EXIT
+mutant_is_caught() { # DESCRIPTION SED_EXPRESSION
+    cp "$DEPLOY" "${MUTANT_DIR}/deploy.yml"
+    sed -i.bak -E "$2" "${MUTANT_DIR}/deploy.yml"
+    if [ -n "$(unpinned_uses "$MUTANT_DIR")" ]; then ok "mutant caught: $1"; else bad "mutant survived: $1"; fi
+}
+mutant_is_caught "a tag in place of the SHA" 's/(ssh-action)@[0-9a-f]{40} # v1\.2\.5/\1@v1/'
+mutant_is_caught "a short SHA" 's/(login-action@[0-9a-f]{7})[0-9a-f]{33}/\1/'
+mutant_is_caught "a SHA with no version comment" 's/(build-push-action@[0-9a-f]{40}) # .*/\1/'
+
+# The ssh action downloads drone-ssh when it runs, so that program's version is pinned too.
+ssh_step_version() { awk '/uses: appleboy\/ssh-action@/ { on = 1 } on && /^          version:/ { print $2; exit }' "$1"; }
+assert_eq "the SSH action's downloaded program is pinned" "'1.8.2'" "$(ssh_step_version "$DEPLOY")"
+
 finish_tests

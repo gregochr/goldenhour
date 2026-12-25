@@ -66,7 +66,7 @@
 <li><b>A different model writes the code.</b> It works in its own isolated copy of the repository, from a brief that carries the plan, the files, the tests to write and the local checks, and it has to get those checks green before I see the change. The planning model then reviews the diff without editing it and sends any fixes back.</li>
 <li><b>The repository carries the rules.</b> A short instructions file, loaded into every session, holds what must be known before touching anything: the cross-cutting invariants, the commands and the safety rules. It points to a reference document for each area, so work on the map starts from the map's rules.</li>
 <li><b>The gates don't know who wrote the code.</b> Every change goes through the same required checks as any other. Per-class and changed-lines coverage mean new code can't lean on the rest of the codebase for its coverage.</li>
-<li><b>Independent review.</b> Every pull request from me or the AI tools is reviewed again by OpenAI's Codex, and by rule it merges only when the checks are green and Codex has given a clean review of the exact commit. Dependabot's minor and patch updates are the exception: they merge on the required checks alone. Changes to the screens are checked in a browser where possible, and the agent reports separately what it saw working and what was only tested.</li>
+<li><b>Independent review.</b> Every pull request from me or the AI tools is reviewed again by OpenAI's Codex, and by rule it merges only when the checks are green and Codex has given a clean review of the exact commit. Dependabot's minor and patch library updates are the exception: they merge on the required checks alone. Changes to the screens are checked in a browser where possible, and the agent reports separately what it saw working and what was only tested.</li>
 <li><b>Some things stay with me.</b> The AI tools never tag or cut a release, never push directly to the main branch, and never change the expected results in the prompt regression tests.</li>
 </ul>
 <p><a href="how-its-built.html">Behind the forecast</a> covers how the forecasts are checked, in plain English.</p>
@@ -94,7 +94,7 @@
 <li class="flow-lane"><span class="flow-t">Independent review</span><span class="flow-d">OpenAI's Codex. A rule of my process, not enforced by branch protection.</span></li>
 </ul>
 <span class="flow-note">Also reported, never blocking a merge: ShellCheck and the shell tests, an accessibility scan, and a paid prompt check once the review is clean.</span></li>
-<li class="flow-step flow-gate"><span class="flow-t">Merge</span><span class="flow-d">Only when all five required checks pass and, by rule, the review is clean on the exact commit; Dependabot's minor and patch updates merge on the required checks alone. A failing required check blocks it.</span></li>
+<li class="flow-step flow-gate"><span class="flow-t">Merge</span><span class="flow-d">Only when all five required checks pass and, by rule, the review is clean on the exact commit; Dependabot's minor and patch library updates merge on the required checks alone. A failing required check blocks it.</span></li>
 <li class="flow-step"><span class="flow-t">Release</span><span class="flow-d">I tag a version. The build-and-test checks re-run in full, shell checks included, and the images are built and published.</span></li>
 <li class="flow-step"><span class="flow-t">Deploy</span><span class="flow-d">The database is backed up, the new images are started, and the deploy waits for the service to report healthy.</span></li>
 <li class="flow-step"><span class="flow-t">Verify</span><span class="flow-d">Health check and smoke test against the live service. A failure fails the deploy and opens an issue.</span></li>
@@ -203,7 +203,7 @@
 <li>The full prompt regression suite runs only when I start it, because every run spends real money. A smaller paid check runs when its label is added as the last step before merge, and the weekly evaluation fills the gap in between.</li>
 <li>PhotoCast runs as Docker containers on a single Linux host, with one PostgreSQL database and no separate staging copy of the live service. Tested nightly backups, health checks and rollback reduce the risk; they don't remove it.</li>
 <li>Branch protection doesn't apply to administrators and doesn't require a branch to be up to date with <code>main</code>, and the independent AI review is a rule of my process rather than an enforced check.</li>
-<li>Dependabot watches the server's and the app's libraries, but not the CI actions or the base container images.</li>
+<li>Dependabot watches the server's and the app's libraries and the CI actions, but not the base container images.</li>
 <li>The security checks are automated, not a professional penetration test.</li>
 </ul>
 </section>
