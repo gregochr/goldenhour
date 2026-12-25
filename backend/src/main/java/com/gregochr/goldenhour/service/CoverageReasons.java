@@ -132,7 +132,7 @@ final class CoverageReasons {
         return category == DispositionCategory.EVALUATED || category == DispositionCategory.FORCE_EVALUATED;
     }
 
-    /** T+4 or later: Gate 4 never scores it, unless something was sent or errors are half or more. */
+    /** T+4 or later: NOT_ATTEMPTED, unless something was sent or errors are half or more, then UNKNOWN. */
     private static CoverageReason beyondTheHorizon(Tally tally, int total) {
         boolean errorsAreAMinority = tally.of(DispositionCategory.SKIPPED_ERROR) * 2 < total;
         boolean nothingSent = tally.of(DispositionCategory.EVALUATED) == 0

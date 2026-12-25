@@ -627,6 +627,7 @@ class CycleLocationOutcomeResolverTest {
         cycleWithBatches(batch("msgbatch_b", BatchType.FORECAST, null),
                 batch(BATCH_ID, BatchType.FORECAST, JOB_RUN_ID),
                 batch("msgbatch_a", BatchType.FORECAST, null));
+        when(pipelineRunRepository.findDispositionJobRunId(RUN_ID)).thenReturn(Optional.of(99L));
         ch.qos.logback.classic.Logger logger = (ch.qos.logback.classic.Logger)
                 org.slf4j.LoggerFactory.getLogger(CycleLocationOutcomeResolver.class);
         ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
@@ -643,7 +644,7 @@ class CycleLocationOutcomeResolverTest {
                 dispositionRepository, apiCallLogRepository, forecastScoreRepository);
         order.verify(forecastBatchRepository).findByPipelineRunId(RUN_ID);
         order.verify(pipelineRunRepository).findDispositionJobRunId(RUN_ID);
-        order.verify(dispositionRepository).findCycleDispositions(List.of(JOB_RUN_ID));
+        order.verify(dispositionRepository).findCycleDispositions(List.of(JOB_RUN_ID, 99L));
         order.verify(apiCallLogRepository)
                 .findBatchCallOutcomes(List.of("msgbatch_b", BATCH_ID, "msgbatch_a"));
         order.verify(forecastScoreRepository).findScoredComponentsByPipelineRun(RUN_ID, LANE_TYPE_IDS);
