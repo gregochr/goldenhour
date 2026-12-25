@@ -61,7 +61,7 @@ vi.mock('../components/map/MapLabels.jsx', () => ({
   },
 }));
 vi.mock('../components/map/MapCallout.jsx', () => ({
-  default: () => <div data-testid="probe-callout" />,
+  default: (props) => <div data-testid="probe-callout">{(props.topicMarks ?? []).map((m) => m.type).join(' ')}</div>,
 }));
 // MapView mounts the docked place panel on every width but the phone: it takes the card's probe above.
 vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
@@ -577,6 +577,15 @@ describe('MapView: the symbols', () => {
     expect(chip('BIG_SEAS')).toHaveAttribute('aria-label', 'Big seas, 1 structure');
     await press('BIG_SEAS');
     expect(markedNow()).toHaveLength(1);
+  });
+});
+
+describe('MapView: the selected place\'s topics', () => {
+  it('hands the card the topics that mark the place it is open on', async () => {
+    await renderMap();
+    await press('KING_TIDE');
+    await act(async () => { fireEvent.click(screen.getByTestId('probe-chip')); });
+    expect(screen.getByTestId('probe-callout')).toHaveTextContent('KING_TIDE');
   });
 });
 

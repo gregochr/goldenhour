@@ -635,6 +635,18 @@ describe('hwEventSweep: a date that moves from OUTSIDE wins over the row', () =>
     expect(onSelectDate).not.toHaveBeenCalled();
   });
 
+  it('that fallback is the auto-selected event, whichever it is', async () => {
+    await renderMap({
+      startDate: FRI,
+      autoEventType: 'SUNRISE',
+      windows: [windowOf(TODAY, 'SUNRISE'), windowOf(TODAY, 'SUNSET'), windowOf(FRI, 'SUNRISE', { tide: TIDE })],
+    });
+    await choose(HW_ID);
+    await act(async () => { pane.current.setDate(TODAY); });
+    expect(pill()).toHaveTextContent('Sunrise');
+    expect(pill()).toHaveTextContent(TODAY);
+  });
+
   it('a clamp of the parent\'s date (no door at all) moves the pane locally and never forwards', async () => {
     await renderMap({ startDate: FRI, autoEventType: 'SUNSET' });
     await choose(HW_ID);
