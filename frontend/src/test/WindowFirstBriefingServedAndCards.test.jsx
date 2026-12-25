@@ -194,6 +194,12 @@ describe('when the published fields are rebuilt', () => {
     expect(changed(before, last())).toEqual([]);
   });
 
+  it('walks past a day with no events in a cached body that lists none', async () => {
+    answers.briefing = markedBriefing({ renderedEvents: undefined });
+    await mount();
+    expect(last().upcomingEvents).toEqual([{ date: TODAY, targetType: 'SUNSET' }]);
+  });
+
   it('rebuilds the cards from a new briefing, with its verdict', async () => {
     await mount();
     const before = last();
