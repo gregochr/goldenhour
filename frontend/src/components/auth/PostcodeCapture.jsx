@@ -220,7 +220,7 @@ export default function PostcodeCapture({
               placeholder="Enter UK postcode"
               value={postcode}
               onChange={(e) => setPostcode(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') handleLookup(); }}
+              onKeyDown={(e) => { if (e.key === 'Enter') void handleLookup(); }}
               autoComplete="postal-code"
               autoCapitalize="characters"
               autoCorrect="off"
