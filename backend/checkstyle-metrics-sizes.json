@@ -134,11 +134,6 @@
       63
     ]
   },
-  "com/gregochr/goldenhour/service/WorldTidesIngestionService.java": {
-    "FileLength": [
-      513
-    ]
-  },
   "com/gregochr/goldenhour/service/batch/ScheduledBatchEvaluationService.java": {
     "FileLength": [
       623
