@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Access to {@code ci_spend_run}, written only by {@code CiSpendPollService} and read by the Runs cost views.
+ * Access to {@code ci_spend_run}, written only by the CI spend poller ({@code CiSpendStore}) and read by the Runs cost views.
  */
 public interface CiSpendRunRepository extends JpaRepository<CiSpendRunEntity, Long> {
 

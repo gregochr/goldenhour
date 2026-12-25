@@ -129,14 +129,6 @@
       623
     ]
   },
-  "com/gregochr/goldenhour/service/ci/CiSpendPollService.java": {
-    "CyclomaticComplexity": [
-      14
-    ],
-    "FileLength": [
-      621
-    ]
-  },
   "com/gregochr/goldenhour/service/ci/CiUsageArtifactReader.java": {
     "NPathComplexity": [
       432

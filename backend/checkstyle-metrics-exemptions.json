@@ -77,9 +77,8 @@
   {
     "file": "com/gregochr/goldenhour/service/ci/CiSpendPollService.java",
     "limit": "ClassFanOutComplexity",
-    "ceiling": 42,
-    "reason": "It joins the GitHub API, the artifact reader and the spend tables.",
-    "lowerIn": "B6"
+    "ceiling": 29,
+    "reason": "It joins the GitHub API, the artifact reader and the spend tables."
   },
   {
     "file": "com/gregochr/goldenhour/service/evaluation/EvaluationServiceImpl.java",
