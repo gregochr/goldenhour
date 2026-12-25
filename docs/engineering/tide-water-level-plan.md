@@ -1,7 +1,8 @@
 # Plan: rate the water at the light, not the time of high water
 
-**Status: P0 (the dry run) DONE 2026-12-25, results in §7; no rating has changed. P1 to P3 wait for the owner's
-answers to D1 to D5.**
+**Status: APPROVED 2026-12-25 with the 25% line only; building.** The dry run is done (§7). The owner's test for
+the change was "only if it makes the big tides be high longer". The 25% line does that; the 60% line does not (§3), so it
+was dropped.
 
 The owner, on St. Mary's Lighthouse, Sunday 27 December sunrise (4★ sky served as 3★, "tide badly timed
 −1", during a king tide run): a big spring tide, even on the wane, can be higher than a typical high tide,
@@ -40,7 +41,7 @@ rule, **not** for production numbers. That is P0's job.
 Under §3 Sunday sunrise ranks top 56%: neutral, so 4★. The chat figures that preceded this plan (184 / 254 / 292)
 ranked sunrises against sunrises and had no floors.
 
-## 3. The rule
+## 3. The rule (as approved)
 
 **Level.** Water height at the event, cosine-interpolated between the stored extremes either side of it.
 Both must be real rows, of opposite kinds, no more than 9 hours apart; otherwise there is no level.
@@ -49,41 +50,44 @@ Both must be real rows, of opposite kinds, no more than 9 hours apart; otherwise
 or above this one (`top N%`). For a place that wants low water: at or below. Fewer than 600 usable
 sample events means no rank.
 
-**Band.**
+**Good water** (`tideGood`) is the one new fact: `tideAligned` **or** rank at most 25.
 
-| Band | High- or low-water place | Tide score | Effect on the star | Verdict |
-|---|---|---|---|---|
-| GOOD | top 25%, or aligned today | 5 if spring or king, else 4 | as today | weather decides |
-| NEUTRAL | top 60%, or widened today | 3 | **none: the star is the sky's star** | weather decides |
-| POOR | the rest | 1 | at most −1, as today | STANDDOWN, as today |
+| Tide | Test | Tide score | Verdict |
+|---|---|---|---|
+| Good | `tideGood` | 5 if spring or king, else 4 | weather decides |
+| Near miss | not good, but widened-aligned | 3, as today | STANDDOWN, as today |
+| Poor | the rest | 1, as today | STANDDOWN, as today |
 
-- **The timing tests stay as floors**, so no slot can score lower than it does now. That is the invariant
-  to test, on the tide score **and on the final star**, bluebell places included.
-- **No rank** (thin history, missing extremes): today's timing rule alone. No tide data: abstain, as now.
-- **MID** keeps its timing test. A place with several wants takes the best band any of them earns. A place
-  that wants all three stays GOOD. **A place that wants both HIGH and LOW stays on timing**: its two ranks add up
-  to at least 100%, so one is always inside 60% and it could never be POOR.
+- **The timing test stays**, so nothing scores lower than today. Test that on the tide score **and the final star**.
+- **`RatingCombiner` does not change.** The 5★-sky, near-miss case still gives 4★.
+- **No rank**: today's timing rule alone. No tide data: abstain, as now.
+- The rank applies to HIGH and to LOW wants. **MID** keeps its timing test. With several wants, any good one is enough. A
+  place that wants all three is always good. **A place that wants HIGH and LOW stays on timing**: one of its two ranks
+  is always inside 50%, so the test would be far too easy.
 - **King and spring stay lunar.** The rank is a *size at this moment* and must never feed the king label
   or the hot topics (`architecture-decisions.md`, "Two tide axes").
 
-### Decisions for the owner
+**Why 25% and not 60%.** Average minutes each side of high water above each line, St. Mary's, past year:
 
-- **D1 — the lines, 25% and 60%.** Provisional. By definition 60% leaves up to 40% of events docked, so
-  P0 prints the alternatives beside it.
-- **D2 — neutral costs nothing.** Today a neutral tide turns a 5★ sky into 4★ (the 5 and 3 row of
-  `tide-lift-plan.md` §2). "Neutral" should mean neutral, so this plan makes it 5★.
-  Other skies are unaffected. It applies only to a sky + tide pair, inside `clampTideEffect`: the tide must stay a
-  peer elsewhere, or an open-fell bluebell place could lose a star. **This reverses part of an approved rule, so it needs a yes.**
-- **D3 — neutral no longer stands a slot down.** Otherwise a 4★ place would still count against its
-  region. More coastal regions will read Maybe or Worth it. P0 can give only an upper bound, because the
-  weather verdict underneath a tide stand-down is not stored.
-- **D4 — more 5★.** A spring or king tide 90 minutes from the light can now lift a 4★ sky to 5★. P0 lists
-  every one.
-- **D5 — the "tide match" figure.** The place card also shows a 0 to 100 match based on time alone, zero at 186
-  minutes. A tide two hours away reads 52, possibly beside a GOOD band. Recommendation: re-base it on the rank in P3,
-  so the card has one opinion.
+| Tides | 25% line | 60% line |
+|---|---|---|
+| Biggest 10% (4.6 m) | 122 | 199 |
+| Middle 10% (3.3 m) | 88 | 203 |
+| Smallest 10% (1.7 m) | 0 | 221 |
 
-## 4. P0 — the dry run (no production code, no deploy, no Claude spend)
+### Decisions
+
+- **D1** — 25% only. The neutral line is dropped, and with it D2 and D3: near misses are scored and stood down as today.
+- **D4** — the extra 5★ are accepted.
+- **D5** — `tideMatch` moves to water level. For a HIGH or LOW want with a rank: when `tideGood`, the larger of today's
+  time figure and `100 − rank`; otherwise `100 − rank`. So 75 or more means good water and less means not. Without a rank, and for MID,
+  HIGH + LOW and any-tide places, it stays as it is.
+- The plain height is ranked, with no 29-day mean (§7, check 2).
+
+## 4. P0 — the dry run (done; written against the earlier 25% and 60% proposal)
+
+In this section and §7, D1 to D5 mean the original questions: the two lines, neutral costing nothing, neutral not standing a
+slot down, more 5★, and the match figure.
 
 **Step 1, owner:** run the export below on the production host. It is one read-only transaction that writes three CSV
 files to the current directory: the coastal places and their wants, about 15 months of tide extremes (the 90 days, plus the year each is ranked against), and the
@@ -128,43 +132,40 @@ analysis, not product code, and is not committed; its results are recorded in §
 
 **Gate: the owner reads the report and settles D1 to D5, or stops here.**
 
-## 5. Build (only after the gate)
+## 5. Build
 
 One PR per phase, each from updated `main`, built by Sonnet and reviewed per `CLAUDE.md`. P1 to P3 must
 ship in the **same release**: between them the star, the verdict and the words would disagree.
 
-**P1 — the level and the rank (no behaviour change).** A pure `TideLevelRank` (level, rank, band; injected
-`Clock`) and a per-place year sample held in a `DayScopedMemo`, evicted through
-`TideService.onTideExtremesChanged`. One extremes query per place per day, never per slot. Reuse
-`TideCurveCalculator`'s interpolation, but not its synthetic gap-filling points. `TideDerivation` gains
-the band. Tests: cosine midpoint; the 9-hour gap; missing neighbour; 599 and 600 samples; rank edges at
-25 and 60; LOW mirror; multi-want; a clock-change day; fixtures taken from P0's output.
+**P1 — the level and the rank (no behaviour change).** A pure level-and-rank class and a component holding each place's year
+sample in a `DayScopedMemo`, evicted through `TideService.onTideExtremesChanged`. One extremes query per place per day,
+never per slot; injected `Clock`. Reuse `TideCurveCalculator`'s interpolation formula, not its synthetic gap-filling points.
+`TideDerivation` gains `tideGood` and the nullable rank; nothing reads them yet. Tests: cosine midpoint; the 9-hour gap; missing
+neighbour; 599 and 600 samples; ranks 25 and just over; LOW mirror; each want set; a clock-change day; eviction.
 
-**P2 — star and verdict.** `TideContext` carries the band; `TideVisitor` scores from it and its clauses
-stop claiming a time; `RatingCombiner` leaves the sky's star alone at tide score 3 (D2);
-`BriefingSlotBuilder` stands down on POOR only (D3). Tests: the full sky × band table; the never-lower
-invariant across a generated year; regenerate `CachePayloadGoldenMasterTest` deliberately. No prompt
-change, no migration. Stored ratings are not rewritten; each slot moves when it is next evaluated.
+**P2 — star, verdict and served facts.** `TideContext` carries `tideGood`; `TideVisitor` scores from it and its clauses stop
+claiming a time; `BriefingSlotBuilder` stands down on not good. `tideMatch` per D5. `tideGood` is served beside `tideAligned`,
+which **keeps its timing meaning**. Like `tideAligned` it is a Pro fact, nulled for Lite. Regenerate `CachePayloadGoldenMasterTest`
+only if its fixtures really change. No prompt change, no migration. Stored ratings move when a slot is next evaluated.
 
-**P3 — the words and the other readers.** Serve `tideBand` beside `tideAligned`, which **keeps its
-timing meaning**: "tide on the light" must stay true when it is printed. `tideBand` is a Pro field:
-`BriefingRoleShaper` and the Lite wire null it.
+| Backend reader | Change |
+|---|---|
+| `tideFitPhrase` (`TideWording`), `tideShortfall` (`BriefingSlotTideFacts`) | no "wants …" miss and no shortfall when good |
+| `ForceEvalHeadlineSelector`, Ask (`AskPickOrder`, `LookUpPlaceTool`, prompt text) | read `tideGood` |
+| `AskThreadContext`, `StubSpotsScript` | "not the water it wants" only when not good |
+| Flags "Tide aligned" / "Tide not aligned" | aligned stays timing; not aligned only when not good. `BriefingRoleShaper.MATCH_FLAGS` strips exact strings: any reworded flag is added there |
+
+**P3 — the client.**
 
 | Reader | Change |
 |---|---|
-| `placeCard.starBreakdown` | `+1` and `−1` key off the band; "tide badly timed −1" becomes "tide too low −1" or "too high" from the served `tideShortfall`, and "wrong water −1" when that is null; new "the water it wants +1" when good but not on the light |
-| `tideFitPhrase` (`TideWording`) and `tideShortfall` (`BriefingSlotTideFacts`) | both open a "wants high water" miss whenever `tideAligned` is false, so a GOOD place would contradict itself: no miss and no shortfall unless POOR |
-| `tideMatch` (`TideFactDeriver`, `PlaceScores.jsx`) | per D5 |
-| Map dim, chip and tier (`mapTideFit.tierOf`) | miss only on POOR; GOOD off the light needs its own heading |
-| Ask (`AskPickOrder`, `LookUpPlaceTool`, prompts), the map label tiebreak (`mapLabels.js`), `ForceEvalHeadlineSelector` | order by band, then by `tideAligned` |
-| `AskThreadContext`, `StubSpotsScript` | "not the water it wants" only on POOR |
-| `bestReachLine` | draws a tide mark, does not rank by it: the mark follows GOOD, and its words must not name a state the water is not in |
-| Flags "Tide aligned" / "Tide not aligned" | aligned stays timing; not aligned only on POOR. `BriefingRoleShaper.MATCH_FLAGS` strips exact strings, so any reworded flag is added there |
+| `placeCard.starBreakdown` | keyed off `tideGood`; good but not on the light keeps "the tide it wants +1" |
+| Map dim, chip and tier (`mapTideFit.tierOf`), label tiebreak (`mapLabels.js`) | match is `tideGood`; good off the light needs a heading that does not say it lands on the light |
+| `bestReachLine` | its tide mark follows `tideGood`; its words must not name a state the water is not in |
 
-P3 is a UI change, so it gets the UI review cadence and screenshots. Update `ratings-stores.md`,
-`map-tab.md`, `api-endpoints.md` and `architecture-decisions.md`, and add a superseded note to
-`tide-lift-plan.md`. Check the public guide for a sentence that states the old rule, under
-`website-editorial-guide.md`.
+P3 gets the UI review cadence and screenshots. Each phase updates the reference docs it touches
+(`ratings-stores.md`, `map-tab.md`, `api-endpoints.md`, `architecture-decisions.md`). Check the public guide for a sentence that states the old rule,
+under `website-editorial-guide.md`.
 
 **Untouched:** hot topics, tide runs, Coming up, `tideOnTheLight`, surge.
 
@@ -175,7 +176,7 @@ P3 is a UI change, so it gets the UI review cadence and screenshots. Update `rat
 | Risk | Answer |
 |---|---|
 | A height step in the stored rows skews the rank | P0 check 2; the 29-day-mean fallback |
-| Stars inflate | The never-lower floor means they can only rise, so P0 lists every rise before anything is built |
+| Stars inflate | P0 listed every rise; with the 25% line only, 40 of 4,711 move |
 | "Good" is judged on water alone, but access differs (St. Mary's causeway) | Out of scope; the wants stay the owner's setting |
 | Ranking against sunrises and sunsets favours whichever light gets the high water | Intended: the question is whether this is good water for a shoot here |
 
@@ -241,6 +242,9 @@ better than poor. An upper bound: the weather may stand some down anyway.
 | Mon 28 sunset | 2h43 | top 42% | poor | neutral |
 | Tue 29 sunrise | 1h20 | top 19% | neutral | good |
 | Tue 29 sunset | 3h33 | top 58% | poor | neutral |
+
+**With the 25% line only (as approved).** 40 of 4,711 stars move, all up: 2★ to 3★ 18, 3★ to 4★ 3, 4★ to 5★ 16, 3★ to 5★ 3.
+436 slots are no longer stood down for the tide (41 poor and 395 near misses). Sunday 27 sunrise stays 3★: it is a mid-tide.
 
 **What this does not show.** It shows which stars move, not whether the new star is the better one. Only photographs
 from those mornings, or outcome ratings, can say that.
