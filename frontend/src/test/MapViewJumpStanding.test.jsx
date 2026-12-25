@@ -29,4 +29,18 @@ describe('MapView: the heat camera is told of a standing jump', () => {
 
     expect(seen.heatBounds.jumpStanding).toBe(true);
   });
+
+  it.each([
+    ['a points door', { focusPoints: [[54.6, -3.1]] }],
+    ['a warning door', { warnFilter: { warningId: 'a', regionId: null } }],
+  ])('%s with no jump standing asks the camera to keep nothing', async (_name, extra) => {
+    const view = await renderMap({ heat: heatProp(), planHandoff: null });
+
+    await view.again({
+      heat: heatProp(),
+      planHandoff: { source: 'plan', nonce: 1, date: TODAY, eventType: 'SUNSET', ...extra },
+    });
+
+    expect(seen.heatBounds.keepViewMark).toBe(0);
+  });
 });
