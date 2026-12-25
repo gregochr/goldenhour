@@ -1,8 +1,10 @@
-import { windowTail } from './windowKeys.js';
+import { windowTail, windowsOf } from './windowKeys.js';
 import { formatDriveDuration, formatTime } from './briefingDisplay.js';
 import { GLANCE_MINUTES } from './planningArea.js';
 import { leaveByParts } from './leaveBy.js';
 import { SLOT_VERDICT_LABEL } from './windowFirstCards.js';
+
+export { windowsOf };
 
 /**
  * The per-place, per-window index builders the map's place card, Ask's "Plan this" and Find share. (The file is named
@@ -126,8 +128,8 @@ export function slotsOf(eventSummary) {
   return [...regioned, ...(eventSummary?.unregioned ?? []).map((slot) => ({ slot, region: null }))];
 }
 
-/** Puts a value under the id key and the name key, first-inserted winning in each. */
-function index(byId, byName, locationId, locationName, tail, value) {
+/** Puts an entry's value under its id key and its name key, first-inserted winning in each map. */
+function index({ byId, byName }, { locationId, locationName, value }, tail) {
   if (locationId != null) {
     const key = `${locationId}|${tail}`;
     if (!byId.has(key)) byId.set(key, value);
@@ -136,27 +138,6 @@ function index(byId, byName, locationId, locationName, tail, value) {
     const key = `${locationName}|${tail}`;
     if (!byName.has(key)) byName.set(key, value);
   }
-}
-
-/**
- * Every served window of a briefing, in document order, as {@code {date, summary, tail}}.
- *
- * <p>The one walk all four per-location indexes share: a day with no date and a summary with no
- * {@code targetType} are skipped, and {@code tail} is the window half of every index key.
- *
- * @param {Array} days {@code briefing.days}
- * @returns {Array<{date: string, summary: object, tail: string}>}
- */
-export function windowsOf(days) {
-  const windows = [];
-  for (const day of Array.isArray(days) ? days : []) {
-    if (!day?.date) continue;
-    for (const summary of day.eventSummaries ?? []) {
-      if (!summary?.targetType) continue;
-      windows.push({ date: day.date, summary, tail: windowTail(day.date, summary.targetType) });
-    }
-  }
-  return windows;
 }
 
 /**
@@ -171,14 +152,13 @@ export function windowsOf(days) {
  * @returns {{byId: Map<string, *>, byName: Map<string, *>}}
  */
 export function indexByWindow(days, entriesOf) {
-  const byId = new Map();
-  const byName = new Map();
+  const maps = { byId: new Map(), byName: new Map() };
   for (const window of windowsOf(days)) {
-    for (const { locationId, locationName, value } of entriesOf(window) ?? []) {
-      index(byId, byName, locationId, locationName, window.tail, value);
+    for (const entry of entriesOf(window) ?? []) {
+      index(maps, entry, window.tail);
     }
   }
-  return { byId, byName };
+  return maps;
 }
 
 /**
@@ -457,8 +437,7 @@ export function slotVerdictOf(score, slot) {
  *          goldenHourEnd, blueHourStart, blueHourEnd}}
  */
 export function buildScoreIndex(scoreRows) {
-  const byId = new Map();
-  const byName = new Map();
+  const maps = { byId: new Map(), byName: new Map() };
   for (const row of Array.isArray(scoreRows) ? scoreRows : []) {
     if (!row?.date || !row?.targetType) continue;
     const rating = Number.isInteger(row.rating)
@@ -470,25 +449,26 @@ export function buildScoreIndex(scoreRows) {
       : null;
     const fierySky = boundedScore(row.fierySkyPotential);
     const goldenHour = boundedScore(row.goldenHourPotential);
-    index(byId, byName, row.locationId, row.locationName,
-      windowTail(row.date, row.targetType), {
-        rating,
-        displayVerdict: typeof row.displayVerdict === 'string' && row.displayVerdict !== ''
-          ? row.displayVerdict
-          : null,
-        summary,
-        fierySky,
-        goldenHour,
-        // The place card's stamp (one-place-card-plan.md §5): when this score was made and by which model.
-        evaluatedAt: isoOrNull(row.evaluatedAt),
-        evaluationModel: typeof row.evaluationModel === 'string' ? row.evaluationModel : null,
-        goldenHourStart: isoOrNull(row.goldenHourStart),
-        goldenHourEnd: isoOrNull(row.goldenHourEnd),
-        blueHourStart: isoOrNull(row.blueHourStart),
-        blueHourEnd: isoOrNull(row.blueHourEnd),
-      });
+    const value = {
+      rating,
+      displayVerdict: typeof row.displayVerdict === 'string' && row.displayVerdict !== ''
+        ? row.displayVerdict
+        : null,
+      summary,
+      fierySky,
+      goldenHour,
+      // The place card's stamp (one-place-card-plan.md §5): when this score was made and by which model.
+      evaluatedAt: isoOrNull(row.evaluatedAt),
+      evaluationModel: typeof row.evaluationModel === 'string' ? row.evaluationModel : null,
+      goldenHourStart: isoOrNull(row.goldenHourStart),
+      goldenHourEnd: isoOrNull(row.goldenHourEnd),
+      blueHourStart: isoOrNull(row.blueHourStart),
+      blueHourEnd: isoOrNull(row.blueHourEnd),
+    };
+    index(maps, { locationId: row.locationId, locationName: row.locationName, value },
+      windowTail(row.date, row.targetType));
   }
-  return { byId, byName };
+  return maps;
 }
 
 /**
