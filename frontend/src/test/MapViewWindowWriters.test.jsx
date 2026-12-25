@@ -9,6 +9,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import MapView from '../components/MapView.jsx';
 import { getAuroraForecastAvailableDates, getAuroraForecastResults } from '../api/auroraApi.js';
+import { setRewind } from '../utils/rewind.js';
 
 const YESTERDAY = '2026-01-14';
 const TODAY = '2026-01-15';
@@ -77,13 +78,14 @@ const ROUTES = [
 
 beforeEach(() => {
   mapViewState.role = 'PRO_USER';
+  mapViewState.isMobile = false;
   localStorage.clear();
   vi.mocked(getAuroraForecastAvailableDates).mockReset().mockResolvedValue([]);
   vi.mocked(getAuroraForecastResults).mockReset().mockResolvedValue([]);
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(`${TODAY}T07:00:00Z`));
 });
-afterEach(() => { vi.useRealTimers(); localStorage.clear(); });
+afterEach(() => { setRewind(null); vi.useRealTimers(); localStorage.clear(); });
 
 describe('MapView window: the first event', () => {
   it('opens on sunrise when today has a sunrise ahead and the forecast names no event', async () => {
@@ -93,6 +95,29 @@ describe('MapView window: the first event', () => {
     };
     await mount({ locations: [morning], autoEventType: null, heat: heatWith([heatWindow(TODAY, 'SUNRISE')]) });
     expect(pill()).toHaveTextContent('Sunrise');
+  });
+});
+
+describe('MapView window: the first event under Rewind and on a phone', () => {
+  it('reads the rewound clock: a sunrise gone today is still ahead at the instant rewound to', async () => {
+    vi.setSystemTime(new Date(`${TODAY}T12:00:00Z`));
+    setRewind(`${TODAY}T07:00:00Z`);
+    const morning = {
+      ...place([]),
+      forecastsByDate: new Map([[TODAY, { sunrise: slot(TODAY, '08:12'), sunset: null }]]),
+    };
+    await mount({ locations: [morning], autoEventType: null, heat: heatWith([heatWindow(TODAY, 'SUNRISE')]) });
+    expect(pill()).toHaveTextContent('Sunrise');
+  });
+
+  it('a row picked in the phone\'s sheet stands when the forecast names another event later', async () => {
+    mapViewState.isMobile = true;
+    await mount();
+    await click(screen.getByTestId('wf-map-peek-btn-win'));
+    await click(screen.getAllByTestId('wf-map-peek-win-row')
+      .find((row) => row.getAttribute('data-ev-id') === `solar:${TODAY}:SUNSET`));
+    await update({ autoEventType: 'SUNRISE' });
+    expect(screen.getByTestId('wf-win-pill')).toHaveTextContent('Sunset');
   });
 });
 
