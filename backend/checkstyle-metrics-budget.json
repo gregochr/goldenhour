@@ -1,8 +1,4 @@
 {
-  "com/gregochr/goldenhour/client/NoaaSwpcClient.java": {
-    "FileLength": 1,
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/client/OpenRouteServiceClient.java": {
     "CyclomaticComplexity": 1,
     "NPathComplexity": 1
