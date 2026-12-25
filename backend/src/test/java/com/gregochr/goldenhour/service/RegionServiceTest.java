@@ -593,4 +593,114 @@ class RegionServiceTest {
                 .createdAt(LocalDateTime.of(2026, 3, 1, 12, 0))
                 .build();
     }
+
+    @Test
+    @DisplayName("setBase() finds the region before it checks the request")
+    void setBase_missingRegionWinsOverBadRequest() {
+        when(regionRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> regionService.setBase(99L, new SetRegionBaseRequest("Keswick", null, null)))
+                .isInstanceOf(NoSuchElementException.class)
+                .hasMessage("No region with id 99");
+    }
+
+    @Test
+    @DisplayName("setBase() saves, then bumps the epoch, then clears the matrix, then nulls the stamp")
+    void setBase_writeOrder() {
+        RegionEntity entity = buildRegion(1L, "Lake District");
+        entity.setDrivesMeasuredAt(java.time.Instant.parse("2026-11-05T02:00:00Z"));
+        when(regionRepository.findById(1L)).thenReturn(Optional.of(entity));
+        long before = epoch.current();
+        List<String> seen = new java.util.ArrayList<>();
+        when(regionRepository.save(entity)).thenAnswer(inv -> {
+            seen.add("save base=" + entity.getBaseName() + " bumped=" + (epoch.current() != before)
+                    + " stamped=" + (entity.getDrivesMeasuredAt() != null));
+            return entity;
+        });
+        org.mockito.Mockito.doAnswer(inv -> {
+            seen.add("clear bumped=" + (epoch.current() != before)
+                    + " stamped=" + (entity.getDrivesMeasuredAt() != null));
+            return null;
+        }).when(regionDriveTimeWriter).clearForRegion(1L);
+
+        regionService.setBase(1L, new SetRegionBaseRequest("Keswick", 54.601, -3.135));
+
+        assertThat(seen).containsExactly("save base=Keswick bumped=false stamped=true",
+                "clear bumped=true stamped=true");
+        assertThat(entity.getDrivesMeasuredAt()).isNull();
+        org.mockito.Mockito.verifyNoMoreInteractions(snapshotRepository, locationRepository);
+        verify(regionRepository, never()).updateEnabled(1L, true);
+    }
+
+    @Test
+    @DisplayName("setBase() with an unmoved base keeps the drive-measured stamp")
+    void setBase_unmoved_keepsStamp() {
+        RegionEntity entity = buildRegion(1L, "Lake District");
+        entity.setBaseLat(54.601);
+        entity.setBaseLon(-3.135);
+        java.time.Instant measured = java.time.Instant.parse("2026-11-05T02:00:00Z");
+        entity.setDrivesMeasuredAt(measured);
+        when(regionRepository.findById(1L)).thenReturn(Optional.of(entity));
+        when(regionRepository.save(entity)).thenReturn(entity);
+
+        assertThat(regionService.setBase(1L, new SetRegionBaseRequest("Keswick", 54.601, -3.135))
+                .getDrivesMeasuredAt()).isEqualTo(measured);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest(name = "moved when only {0},{1} differ from 54.6,-3.1")
+    @org.junit.jupiter.params.provider.CsvSource({"54.7,-3.1", "54.6,-3.2"})
+    void setBase_eitherCoordinateMoves(double lat, double lon) {
+        RegionEntity entity = buildRegion(1L, "Lake District");
+        entity.setBaseLat(54.6);
+        entity.setBaseLon(-3.1);
+        when(regionRepository.findById(1L)).thenReturn(Optional.of(entity));
+        when(regionRepository.save(entity)).thenReturn(entity);
+
+        regionService.setBase(1L, new SetRegionBaseRequest("Keswick", lat, lon));
+
+        verify(regionDriveTimeWriter).clearForRegion(1L);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest(name = "[{0}] [{1}] [{2}] is partial")
+    @org.junit.jupiter.params.provider.CsvSource(nullValues = "null", value = {
+        "Keswick,null,null", "Keswick,1,null", "Keswick,null,1", "null,1,null", "null,null,1", "null,1,1",
+    })
+    void setBase_partial_saysSoAndSavesNothing(String name, Double lat, Double lon) {
+        when(regionRepository.findById(1L)).thenReturn(Optional.of(buildRegion(1L, "Lake District")));
+
+        assertThatThrownBy(() -> regionService.setBase(1L, new SetRegionBaseRequest(name, lat, lon)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("A region base needs a town name, a latitude and a longitude — or none of them");
+        verify(regionRepository, never()).save(org.mockito.ArgumentMatchers.isA(RegionEntity.class));
+        verifyNoInteractions(regionDriveTimeWriter);
+    }
+
+    @Test
+    @DisplayName("setBase() out of range says so, and logs the set or cleared base and the matrix")
+    void setBase_messagesAndLogLines() {
+        RegionEntity entity = buildRegion(1L, "Lake District");
+        when(regionRepository.findById(1L)).thenReturn(Optional.of(entity));
+        when(regionRepository.save(entity)).thenReturn(entity);
+
+        assertThatThrownBy(() -> regionService.setBase(1L, new SetRegionBaseRequest("X", 91.0, 0.0)))
+                .hasMessage("Base coordinates are out of range");
+
+        ch.qos.logback.classic.Logger logger = (ch.qos.logback.classic.Logger)
+                org.slf4j.LoggerFactory.getLogger(RegionService.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            regionService.setBase(1L, new SetRegionBaseRequest(" Keswick ", 54.601, -3.135));
+            regionService.setBase(1L, new SetRegionBaseRequest("Keswick", 54.601, -3.135));
+            regionService.setBase(1L, new SetRegionBaseRequest("  ", null, null));
+        } finally {
+            logger.detachAppender(appender);
+        }
+        assertThat(appender.list).extracting(ch.qos.logback.classic.spi.ILoggingEvent::getFormattedMessage)
+                .containsExactly("Region 'Lake District' base set to 'Keswick' (drive-time matrix discarded)",
+                        "Region 'Lake District' base set to 'Keswick' (drive-time matrix unchanged)",
+                        "Region 'Lake District' base cleared (drive-time matrix discarded)");
+    }
 }
