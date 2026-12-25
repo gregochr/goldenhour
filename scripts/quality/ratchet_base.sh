@@ -13,7 +13,7 @@
 # non-zero is a git failure (a failed fetch, a bad ref) and must fail the step, never read as a first PR.
 set -euo pipefail
 
-if [ "$#" -ne 2 ]; then
+if [[ "$#" -ne 2 ]]; then
     echo "usage: ratchet_base.sh <path-in-repo> <out-file>" >&2
     exit 2
 fi

@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { flushSync } from 'react-dom';
 import { MapContainer } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -52,7 +51,6 @@ import {
   useMapSentenceState, useMapSentenceClears, useMapSentenceTimeout,
 } from '../hooks/useMapSentence.js';
 import { useOlderDayLanding } from '../hooks/useOlderDayLanding.js';
-import { heatSpotKey } from '../utils/heatSpots.js';
 import { listUnavailableReason } from '../utils/mapListReason.js';
 import {
   placePanelNarrow,
@@ -67,9 +65,11 @@ import { useMapScope } from '../hooks/useMapScope.js';
 import { useBestBetArrival } from '../hooks/useBestBetArrival.js';
 import { useWarningLensState, useWarningLensFacts, useWarningLens } from '../hooks/useWarningLens.js';
 import { useMapAsk, followAskChoice, mapAskHandlers } from '../hooks/useMapAsk.js';
+import { useMapSelectionState, mapSelectionActions } from '../hooks/useMapSelection.js';
 import {
   askPlaceName as placeNameFor, askSelectionFor, askInsetFor, askPlaceCoverFor, panelPickNavFor,
 } from '../utils/mapAsk.js';
+import { useMapFind } from '../hooks/useMapFind.js';
 import {
   useAuroraAutoJump, useLiveOnlyNight, useMapRowWriters, useMapWindowResets, useMapWindowState,
 } from '../hooks/useMapWindow.js';
@@ -83,11 +83,8 @@ import { useMapMeasurements } from '../hooks/useMapMeasurements.js';
 import { sheetCover } from '../utils/placeSheet.js';
 import { askPeekMode, peekRestingHeight, peekTargetHeight } from '../utils/askPeek.js';
 import {
-  EMPTY_POINTS,
-} from '../utils/mapViewModel.js';
-import {
-  doorOpensPlace, doorFocusNames, withOutsideRegion, doorLensPlan, doorLensScope, doorPlaceFraming, findPickLocation,
-  findPickRelaxation, selectionAfterDoorLens,
+  doorOpensPlace, doorFocusNames, withOutsideRegion, doorLensPlan, doorLensScope, doorPlaceFraming,
+  selectionAfterDoorLens,
 } from '../utils/mapDoorPlans.js';
 import {
   EMPTY_DATES, NO_BIG_SEAS,
@@ -249,7 +246,8 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
     userHasOverriddenEvent, setUserHasOverriddenEvent, eventType, setEventType, localNightDate, setLocalNightDate,
     forwardedDateRef, auroraJumpSpentRef, nightDate,
   } = useMapWindowState({ locations, date, dateChoice, isLite: role === 'LITE_USER' });
-  const [selectedLocationName, setSelectedLocationName] = useState(null);
+  // The map's one selected place, with what remembers how it was chosen (`hooks/useMapSelection.js`).
+  const { selectedLocationName, setSelectedLocationName, placeOpenerRef, stepPlaceRef } = useMapSelectionState();
   const [zoom, setZoom] = useState(9);
   // The map's one status sentence: its state here, early, because earlier hooks read it (`hooks/useMapSentence.js`).
   const {
@@ -267,10 +265,6 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
   const placeShiftNonce = 0;
   // Ask's column, where the place panel may stack (map-place-panel-plan.md K5). Null outside the shell.
   const placeSlot = useAskPlaceSlot();
-  /** The element that opened the stacked panel (a pick card in the dock), so Back to Ask can return focus to it. */
-  const placeOpenerRef = useRef(null);
-  /** The place a Pick ‹ › step is moving to: the window-follow effect reads it as a fresh choice, not a stale one. */
-  const stepPlaceRef = useRef(null);
   // The reader's filters (place types, the persisted rating floor, unrated, the persisted stand-down lens and
   // dark-sky) live in `hooks/useMapFilters.js`, which owns the state and the two storage keys.
   const filters = useMapFilters();
@@ -1212,124 +1206,15 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [askWindow?.nonce, paneVisible, askRowFound]);
 
-  /**
-   * What the last Find pick relaxed so its place could be seen — `{name, text}`, or null. Shown only while that
-   * place is still the selection ({@code findNoteShown}), so it can never describe a map the reader has left.
-   */
-  const [findNote, setFindNote] = useState(null);
-  /**
-   * The area a Find pick put the map on, as `{name, names}`, or null. The lens itself is `focusLensNames`; this only
-   * remembers whose it is. The chip shows while that very set is still the lens in force, so a door that replaced it
-   * (or a clear) can never leave the chip naming an area the map is no longer showing.
-   */
-  const [findAreaLens, setFindAreaLens] = useState(null);
-  /** The last Find pick this map applied. Seeded with whatever is in flight at mount, which is spent: see below. */
-  const appliedFindNonce = useRef(findPick?.nonce ?? null);
-  // Find is a modal over the pane, and the menus (Filters, Regions, the phone's peek sections) are not dialogs, so
-  // opening it does not take them down: one left open would sit under the callout the pick is about to open.
-  // Adjusted during render on the rising edge (React's "derive state from a changed prop" shape), so no effect
-  // and no commit in which both a menu and Find stand.
-  const [findWasOpen, setFindWasOpen] = useState(findOpen);
-  if (findOpen !== findWasOpen) {
-    setFindWasOpen(findOpen);
-    if (findOpen) setOpenMapMenu(null);
-  }
-  /**
-   * Puts the map on a named set of places: fits the camera to them and applies the named-spot lens
-   * ({@code focusLensNames}) with its visible {@code Showing X · clear} chip. Shared by an area picked in Find, a
-   * bookmarked area picked in the Regions list and that list's {@code My places} (find-and-favourites-plan.md F4); the
-   * ids are the SERVED ones (an area's {@code locationIds}, or the favourites' merged {@code locationIds}), resolved
-   * to names against this roster. Never a cluster or an area marker, and it changes no rating.
-   *
-   * @param {string} name what the chip and the announcement call the set
-   * @param {number[]} locationIds the member location ids
-   * @param {?string} key the picker entry's key, so the list can mark the frame in force; null from Find
-   */
-  function applyAreaLens(name, locationIds, key) {
-    const ids = new Set(locationIds ?? []);
-    const members = locations.filter((l) => ids.has(l.id) && l.enabled !== false);
-    const names = new Set(members.map((l) => l.name));
-    if (names.size === 0) return;
-    const spots = (heat?.spots || EMPTY_POINTS).filter((sp) => names.has(sp?.name));
-    if (spots.length > 0) {
-      const areaKeys = new Set((heat?.areaSpots || EMPTY_POINTS).map(heatSpotKey));
-      fitToSpots(spots, null, spots.every((sp) => areaKeys.has(heatSpotKey(sp))));
-    } else {
-      const anchor = members.find((l) => Number.isFinite(l.lat) && Number.isFinite(l.lon));
-      if (anchor) setFlyTarget({ lat: anchor.lat, lon: anchor.lon });
-    }
-    // A standing plan-door lens (its named set, subject filter and dark sky) ends here: one named-spot lens is in
-    // force at a time, and the lens's `clear` must leave no door state behind.
-    clearDoorLens();
-    setFocusLensNames(names);
-    setFindAreaLens({ name, names, key });
-    // A selection outside the lens is cleared, as a door's lens does: the callout would otherwise describe a place
-    // the chip says is not shown.
-    setSelectedLocationName((prev) => (prev != null && names.has(prev) ? prev : null));
-    setFindNote(null);
-    setTopicAnnounce(`Showing ${name}: ${names.size} ${names.size === 1 ? 'spot' : 'spots'}.`);
-  }
-
-  /**
-   * A place or region picked in Find (find-and-favourites-plan.md F1). Its own channel and its own effect, like
-   * {@code askWindow} above and for the same reason: {@code planHandoff} is a DOOR, which carries a window and
-   * the Plan's lens, and a Find pick carries neither.
-   *
-   * <p><b>A region</b> is the Regions picker's own jump ({@code jumpToRegion}): a pan and a frame, switching the
-   * scope to Everywhere only when the region is outside the area, exactly as the picker does. It never calls
-   * {@code setOrigin} — an origin move reaches the rings and every drive time — and nothing here can.
-   *
-   * <p><b>A place</b> is selected (its callout is the destination) and the camera goes to it, with the reader's
-   * window left exactly as it was. The filters that would HIDE the place are relaxed in memory, and only those
-   * (star floor, drive tier, subject chips, dark sky, the My area scope), and the reader is told which: the
-   * saved star floor is never written, so a reload brings their own back. A place with no rating for the window is
-   * not hidden by the floor at all — the selected place is always drawn, with the callout's own "Not scored yet".
-   *
-   * <p>Applied ONCE per nonce, and only while the pane is on screen ({@code paneVisible}, the camera's own gate):
-   * Find's modal is still in the DOM the render the pick arrives in, so the effect re-runs the moment it is gone.
-   */
-  useEffect(() => {
-    if (!findPick || !paneVisible || appliedFindNonce.current === findPick.nonce) return;
-    appliedFindNonce.current = findPick.nonce;
-    (async () => {
-      if (findPick.kind === 'region') {
-        jumpToRegion(findPick.name);
-        return;
-      }
-      if (findPick.kind === 'area') {
-        applyAreaLens(findPick.name, findPick.ids, null);
-        return;
-      }
-      const loc = findPickLocation(findPick, locations);
-      if (!loc) return;
-      const plan = findPickRelaxation(loc, {
-        rating: getRatingForLocation(loc), minStars, activeTypeFilters, darkSkyFilter, effectiveDriveTimeFilter,
-        driveMinutesFor, heatArea, heat,
-      });
-      // In memory only: `setMinStarsInMemory` never writes `mapFilterMinStars`, so the reader's saved floor survives a reload.
-      if (plan.floorTo != null) filters.setMinStarsInMemory(plan.floorTo);
-      if (plan.typesToAdd.length > 0) setActiveTypeFilters(new Set([...activeTypeFilters, ...plan.typesToAdd]));
-      if (plan.toggleDark) toggleDarkSky();
-      if (plan.driveRelaxed) setDriveRelaxedFor(loc.name);
-      // Outside the area the map is framed to: frame its region (which widens the scope, as the picker does)
-      // rather than flying to a pin the area frame would then refit away from.
-      if (plan.outsideArea) jumpToRegion(loc.regionName, false);
-      else setFlyTarget({ lat: loc.lat, lon: loc.lon });
-      const { relaxed } = plan;
-      setSelectedLocationName(loc.name);
-      if (relaxed.length > 0) {
-        const text = `Showing ${loc.name}: ${relaxed.join(', ')} relaxed for it.`;
-        setFindNote({ name: loc.name, text });
-        setTopicAnnounce(text);
-      } else {
-        setFindNote(null);
-      }
-    })();
-    // The nonce IS the trigger and the pane being on screen the other; everything else is read when it fires.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [findPick?.nonce, paneVisible]);
-  const findNoteShown = findNote != null && selectedLocationName === findNote.name ? findNote : null;
-  const findAreaShown = findAreaLens != null && focusLensNames === findAreaLens.names ? findAreaLens : null;
+  // Find's side of the map (`hooks/useMapFind.js`): the area lens, the pick effect and the note.
+  const {
+    applyAreaLens, findNoteShown, findAreaShown, setFindNote, setFindAreaLens,
+  } = useMapFind({
+    findPick, findOpen, paneVisible, locations, heat, heatArea, selectedLocationName, setSelectedLocationName,
+    focusLensNames, setFocusLensNames, setOpenMapMenu, setTopicAnnounce, filters, minStars, activeTypeFilters,
+    setActiveTypeFilters, darkSkyFilter, effectiveDriveTimeFilter, driveMinutesFor, setDriveRelaxedFor,
+    getRatingForLocation, jumpToRegion, fitToSpots, setFlyTarget, clearDoorLens, toggleDarkSky,
+  });
 
   /**
    * Whether the EV list holds the night row a door named - by (date, kind), the `askRowFound` rule.
@@ -1595,6 +1480,13 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
     bestBetOpenerRef.current = opener ?? null;
     setBestBetKey((cur) => (cur === selectedCard.key ? null : selectedCard.key));
   }
+  // What selects and deselects a place (`hooks/useMapSelection.js`): plain functions, new on every render.
+  const {
+    selectMapLocation, closeCallout, clearSelectionKeepingFocus, backToAsk, handlePeekPress,
+  } = mapSelectionActions({
+    setTappedMark, tappedOverAskNonceRef, lastAskNonceRef, selectedLocationName, setSelectedLocationName,
+    placeOpenerRef, mapPaneRef, placeSlot, setOpenMapMenu, selectionFocusTarget,
+  });
   const { mapListSpotCount, pressMapList } = buildMapList({
     heatOffered, heatArea, heat, typeFiltered, focusLensNames, darkSkyFilter, effectiveDriveTimeFilter, driveMinutesFor,
     selectedCard, minStars, onOpenList, mapPaneRef, warnApplies, warnCoverage, selectMapLocation, askPlaceName,
@@ -1850,93 +1742,6 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
     setOpenMapMenu(null);
   }
 
-  /**
-   * A chip click (map-tab-v2-plan.md §3 P8) — wired to the EXACT SAME path a marker click already
-   * takes on this tab, never a new one: {@code setSelectedLocationName} plus, on desktop, revealing
-   * that marker if it is currently folded into a cluster bubble.
-   *
-   * <p>⚠️ Through P8 this also opened the marker's own Leaflet popup. P9 replaces the popup with
-   * the anchored callout on this tab (map-tab-v2-plan.md §3 P9 — "the tab stops mounting Leaflet
-   * `Popup`/`BottomSheet` for markers"), so there is no popup left to open here.
-   *
-   * <p>⚠️ It also used to call {@code zoomToShowLayer} on the clicked marker, to pan or zoom to a
-   * target that was off-screen or folded into a cluster bubble. Clustering is gone, so that is gone
-   * with it — and good riddance: {@code disableClusteringAtZoom} was 13, so below street level
-   * EVERY marker was clustered and every chip click jumped the camera, to reveal a marker the tab
-   * does not even paint. It was never a ring-anchoring prerequisite either, whatever the comment
-   * here used to claim: {@code MapCallout} anchors off the location's own coordinates
-   * ({@code latLngToContainerPoint}), never a marker ref. Selecting now selects, and the camera
-   * stays where the reader put it. Both callers (`MapLabels`' chips) only offer
-   * in-view locations anyway, so there is nothing off-screen left to chase.
-   *
-   * <p>A plain function, like {@code selectEvRow} (`hooks/useMapWindow.js`) — NOT {@code useCallback}, which would be
-   * a hook called after this component's own conditional early return a few screens up and so
-   * break the Rules of Hooks.
-   *
-   * <p>It also notes which Ask choice the tap came after, so a choice still waiting for its row leaves this
-   * place open (see the window-follow effect).
-   */
-  function selectMapLocation(name) {
-    setTappedMark((n) => n + 1);
-    tappedOverAskNonceRef.current = lastAskNonceRef.current;
-    setSelectedLocationName(name);
-  }
-
-  /**
-   * The callout's ✕: close it and keep focus somewhere the pane's Escape rule can still hear. The ✕ unmounts
-   * with the callout, which would drop focus to {@code <body>} — and this pane's `onKeyDown` fires only
-   * while focus is inside it (the defect this tab has had five times). So focus goes to the chip or pin that
-   * is ringed as the selection (it carries `data-selected`; the answer's own cards carry it too, hence the
-   * narrower selector), else to the pane's own node ({@code tabIndex -1},
-   * a programmatic-only target). Before the state clears, while the ✕ still holds focus; harmless when the
-   * ✕ was not the focused control.
-   */
-  function closeCallout() {
-    placeOpenerRef.current = null;
-    clearSelectionKeepingFocus();
-  }
-
-  /**
-   * Focus to the selected marker, then the selection goes. A chip drawn only for being selected leaves with it, a
-   * label paint later, taking the focus to the page's body: the pane takes it back, so Escape still works.
-   */
-  function clearSelectionKeepingFocus() {
-    returnFocusToSelection();
-    setSelectedLocationName(null);
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (document.activeElement === document.body) mapPaneRef.current?.focus({ preventScroll: true });
-    }));
-  }
-
-  /**
-   * "‹ Back to Ask" (and Escape, and `/` and the masthead field) on a panel stacked over Ask: clears the selection the
-   * way the ✕ does, so the ring goes and the map does not move, and Ask shows. Focus goes where the reader came from: the
-   * pick card that opened the panel, else the marker that did, else Ask's scroller. The clear is flushed first, so the
-   * Ask body is no longer inert when focus is put back into it (a node under `inert` takes none).
-   */
-  function backToAsk() {
-    // The opener only counts for the place it opened: a pick card that opened another place is not where this one came from.
-    const held = placeOpenerRef.current;
-    const opener = held?.place === selectedLocationName ? held.opener : null;
-    placeOpenerRef.current = null;
-    const marker = selectionFocusTarget();
-    flushSync(() => setSelectedLocationName(null));
-    const dockScroller = placeSlot?.node?.parentElement?.querySelector('[data-testid="ask-dock-scroller"]') ?? null;
-    const target = [opener, marker, dockScroller].find((el) => el instanceof HTMLElement && el.isConnected
-      && !el.closest('[inert]'));
-    target?.focus({ preventScroll: true });
-  }
-
-  /**
-   * Moves focus to the visible selected chip, label or pin, else the pane's own node. Shared by the callout's ✕ and
-   * by Escape, so both leave focus on the marker the panel was about (map-place-panel-plan.md section 6 #11).
-   */
-  function returnFocusToSelection() {
-    const origin = selectionFocusTarget();
-    const target = origin ?? mapPaneRef.current;
-    target?.focus({ preventScroll: true });
-  }
-
   /** The visible selected chip, label or badges alone, or null. */
   function selectionFocusTarget() {
     // Only a VISIBLE match: a label the placer has hidden (`display: none`, or still off-screen
@@ -1984,22 +1789,6 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
   // What the phone's sheets cover, for Ask's camera (`utils/mapAsk.js`).
   const askInset = askInsetFor({ isMobile, askActive, peekTarget });
   const askPlaceCover = askPlaceCoverFor({ isMobile, selectedLocationName, placeSheetHeight, peekResting });
-
-  /**
-   * A peek button (or the phone pill override) was pressed — the ONE toggle rule both routes share
-   * (map-mobile-sheet-plan.md §3 M2 task 4). Pressing the ACTIVE section's own button collapses it;
-   * pressing a different one switches without collapsing (README rule 2).
-   *
-   * <p>⚠️ **Clears the selection FIRST** (§5 D-7's reverse-order clause, task 8) — the callout and
-   * an open sheet must never coexist on the phone in EITHER order: every callout-opening route is a
-   * map tap, which the map-touch listener below already collapses the sheet for, and this is the
-   * reverse route — growing the sheet while a callout is up would otherwise place a card for the
-   * RESTING sheet underneath an open one a beat later. Harmless to call with nothing selected.
-   */
-  function handlePeekPress(section) {
-    setSelectedLocationName(null);
-    setOpenMapMenu((cur) => (cur === `peek:${section}` ? null : `peek:${section}`));
-  }
 
   // The Ask camera's stamp and a pick's press (`hooks/useMapAsk.js`): plain functions, new on every render.
   const { stampAskMove, handleSelectAskPick } = mapAskHandlers({

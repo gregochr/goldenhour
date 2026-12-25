@@ -1,0 +1,200 @@
+[
+  {
+    "file": "com/gregochr/goldenhour/controller/GlobalExceptionHandler.java",
+    "limit": "ClassFanOutComplexity",
+    "ceiling": 30,
+    "reason": "One handler per exception type; that is its job."
+  },
+  {
+    "file": "com/gregochr/goldenhour/service/BriefingService.java",
+    "limit": "ClassFanOutComplexity",
+    "ceiling": 50,
+    "reason": "It wires the briefing build together.",
+    "lowerIn": "C5"
+  },
+  {
+    "file": "com/gregochr/goldenhour/service/ForecastDataAugmentor.java",
+    "limit": "ClassFanOutComplexity",
+    "ceiling": 30,
+    "reason": "A line of steps, one collaborator each; a split would hide the coupling, not remove it."
+  },
+  {
+    "file": "com/gregochr/goldenhour/service/ForecastService.java",
+    "limit": "ClassFanOutComplexity",
+    "ceiling": 36,
+    "reason": "A line of steps, one collaborator each; a split would hide the coupling, not remove it."
+  },
+  {
+    "file": "com/gregochr/goldenhour/service/LitePickShaper.java",
+    "limit": "ClassFanOutComplexity",
+    "ceiling": 30,
+    "reason": "It must name every served type it strips."
+  },
+  {
+    "file": "com/gregochr/goldenhour/service/SkyRatingEvalOverviewService.java",
+    "limit": "ClassFanOutComplexity",
+    "ceiling": 44,
+    "reason": "Its constructor alone names most of the types.",
+    "lowerIn": "B7"
+  },
+  {
+    "file": "com/gregochr/goldenhour/service/ask/AskService.java",
+    "limit": "ClassFanOutComplexity",
+    "ceiling": 47,
+    "reason": "The one entry point that ties Ask together."
+  },
+  {
+    "file": "com/gregochr/goldenhour/service/ask/AskSnapshotBuilder.java",
+    "limit": "ClassFanOutComplexity",
+    "ceiling": 38,
+    "reason": "It must name every input of the snapshot."
+  },
+  {
+    "file": "com/gregochr/goldenhour/service/ask/AskTools.java",
+    "limit": "ClassFanOutComplexity",
+    "ceiling": 30,
+    "reason": "One entry per tool."
+  },
+  {
+    "file": "com/gregochr/goldenhour/service/ask/ClaudeAskEngine.java",
+    "limit": "ClassFanOutComplexity",
+    "ceiling": 49,
+    "reason": "It adapts the Anthropic SDK."
+  },
+  {
+    "file": "com/gregochr/goldenhour/service/aurora/AuroraForecastRunService.java",
+    "limit": "ClassFanOutComplexity",
+    "ceiling": 31,
+    "reason": "A line of steps, one collaborator each; a split would hide the coupling, not remove it."
+  },
+  {
+    "file": "com/gregochr/goldenhour/service/batch/ScheduledBatchEvaluationService.java",
+    "limit": "ClassFanOutComplexity",
+    "ceiling": 36,
+    "reason": "A front door over the batch submissions.",
+    "lowerIn": "C3"
+  },
+  {
+    "file": "com/gregochr/goldenhour/service/ci/CiSpendPollService.java",
+    "limit": "ClassFanOutComplexity",
+    "ceiling": 42,
+    "reason": "It joins the GitHub API, the artifact reader and the spend tables.",
+    "lowerIn": "B6"
+  },
+  {
+    "file": "com/gregochr/goldenhour/service/evaluation/EvaluationServiceImpl.java",
+    "limit": "ClassFanOutComplexity",
+    "ceiling": 33,
+    "reason": "A front door over the evaluators."
+  },
+  {
+    "file": "com/gregochr/goldenhour/service/evaluation/ForecastResultHandler.java",
+    "limit": "ClassFanOutComplexity",
+    "ceiling": 37,
+    "reason": "A split was measured and did not bring it under."
+  },
+  {
+    "file": "com/gregochr/goldenhour/service/pipeline/PipelineOrchestrator.java",
+    "limit": "ClassFanOutComplexity",
+    "ceiling": 27,
+    "reason": "It orchestrates every stage of a cycle.",
+    "lowerIn": "C6"
+  },
+  {
+    "file": "com/gregochr/goldenhour/service/evaluation/PromptBuilder.java",
+    "limit": "FileLength",
+    "ceiling": 838,
+    "reason": "One prompt, read as one; nearly half is prompt text."
+  },
+  {
+    "file": "com/gregochr/goldenhour/service/ask/AskSnapshot.java",
+    "limit": "FileLength",
+    "ceiling": 606,
+    "reason": "One data model that is read together."
+  },
+  {
+    "file": "com/gregochr/goldenhour/service/OpenMeteoClient.java",
+    "limit": "FileLength",
+    "ceiling": 561,
+    "reason": "Its retry methods work only on the bean (code-quality-plan.md section 5.1)."
+  },
+  {
+    "file": "com/gregochr/goldenhour/config/RewindFilter.java",
+    "limit": "NPathComplexity",
+    "ceiling": 331,
+    "reason": "A flat list of guards; their order is the behaviour."
+  },
+  {
+    "file": "com/gregochr/goldenhour/controller/AccountController.java",
+    "limit": "NPathComplexity",
+    "ceiling": 849,
+    "reason": "A flat list of guards on account deletion; their order is security behaviour."
+  },
+  {
+    "file": "com/gregochr/goldenhour/model/SeaState.java",
+    "limit": "NPathComplexity",
+    "ceiling": 282,
+    "reason": "A band ladder that reads as a table; splitting it hides the order."
+  },
+  {
+    "file": "com/gregochr/goldenhour/model/SkyCondition.java",
+    "limit": "NPathComplexity",
+    "ceiling": 486605,
+    "reason": "A band ladder that reads as a table; splitting it hides the order."
+  },
+  {
+    "file": "com/gregochr/goldenhour/model/SkyCondition.java",
+    "limit": "CyclomaticComplexity",
+    "ceiling": 25,
+    "reason": "A band ladder that reads as a table; splitting it hides the order."
+  },
+  {
+    "file": "com/gregochr/goldenhour/service/comingup/SurpriseScore.java",
+    "limit": "NPathComplexity",
+    "ceiling": 282,
+    "reason": "A band ladder that reads as a table; splitting it hides the order."
+  },
+  {
+    "file": "com/gregochr/goldenhour/service/ask/AskWindowId.java",
+    "limit": "NPathComplexity",
+    "ceiling": 268,
+    "reason": "A short parser; each check rejects one bad shape."
+  },
+  {
+    "file": "com/gregochr/goldenhour/service/evaluation/PromptUtils.java",
+    "limit": "NPathComplexity",
+    "ceiling": 534,
+    "reason": "A character scanner; its state does not split well."
+  },
+  {
+    "file": "com/gregochr/goldenhour/service/evaluation/PromptUtils.java",
+    "limit": "CyclomaticComplexity",
+    "ceiling": 15,
+    "reason": "A character scanner; its state does not split well."
+  },
+  {
+    "file": "com/gregochr/goldenhour/repository/AppUserRepository.java",
+    "limit": "ParameterNumber",
+    "ceiling": 9,
+    "reason": "One parameter per bound database column."
+  },
+  {
+    "file": "com/gregochr/goldenhour/repository/AskLogRepository.java",
+    "limit": "ParameterNumber",
+    "ceiling": 9,
+    "reason": "One parameter per bound database column."
+  },
+  {
+    "file": "com/gregochr/goldenhour/repository/OutcomeRatingRepository.java",
+    "limit": "ParameterNumber",
+    "findings": 3,
+    "ceiling": 14,
+    "reason": "One parameter per bound database column."
+  },
+  {
+    "file": "com/gregochr/goldenhour/service/aurora/AuroraStateCache.java",
+    "limit": "ParameterNumber",
+    "ceiling": 10,
+    "reason": "A private method that writes the whole state under the lock."
+  }
+]

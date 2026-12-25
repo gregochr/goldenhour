@@ -20,7 +20,7 @@ import {
  * as one list: header, Load row, past days, future days.
  */
 export function EarlierHead({
-  showEarlier, noStoredLine, loadable, loading, olderDayLabel, onLoadOlder,
+  showEarlier, noStoredLine, failedLine, loadable, loading, olderDayLabel, onLoadOlder,
 }) {
   return (
     <>
@@ -32,6 +32,9 @@ export function EarlierHead({
       )}
       {noStoredLine && (
         <div data-testid="wf-win-none" className="wf-win-none">{noStoredLine}</div>
+      )}
+      {failedLine && (
+        <div data-testid="wf-win-failed-row" className="wf-win-none">{failedLine}</div>
       )}
       {showEarlier && loadable && (
         <button
