@@ -61,7 +61,7 @@ vi.mock('../components/map/MapLabels.jsx', () => ({
   },
 }));
 vi.mock('../components/map/MapCallout.jsx', () => ({
-  default: () => <div data-testid="probe-callout" />,
+  default: (props) => <div data-testid="probe-callout">{(props.topicMarks ?? []).map((m) => m.type).join(' ')}</div>,
 }));
 // MapView mounts the docked place panel on every width but the phone: it takes the card's probe above.
 vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
@@ -161,7 +161,7 @@ const HOT_TOPICS = [
  * and back and to hide and show the pane.
  */
 function Pane({
-  hotTopics, bigSeas, origin = null, spots = [SPOT], extraLocations = [], planHandoff = null,
+  hotTopics, bigSeas, origin = null, spots = [SPOT], extraLocations = [], planHandoff = null, heatEnabled = true,
 }) {
   const [date, setDate] = React.useState(TODAY);
   const [paneVisible, setPaneVisible] = React.useState(true);
@@ -176,7 +176,7 @@ function Pane({
         date={date}
         forecastDates={[TODAY, SAT]}
         autoEventType="SUNSET"
-        heat={{ ...heatProp(), spots, areaSpots: spots }}
+        heat={{ ...heatProp(), enabled: heatEnabled, spots, areaSpots: spots }}
         origin={origin}
         paneVisible={paneVisible}
         bigSeas={bigSeas}
@@ -383,6 +383,40 @@ describe('MapView: the selection', () => {
     expect(status()).toContain('Dust on.');
   });
 
+  const dustDoor = {
+    source: 'plan', eventType: 'SUNSET', date: TODAY, region: null, nonce: 9, topicType: 'DUST',
+  };
+
+  it('a door that finds no chip is spent: a later poll that adds the chip selects nothing', async () => {
+    const without = HOT_TOPICS.filter((t) => t.type !== 'DUST');
+    const result = await renderMap({ hotTopics: without });
+    result.rerender(ui({ hotTopics: without, planHandoff: dustDoor }));
+    await act(async () => {});
+    result.rerender(ui({ planHandoff: dustDoor }));
+    await act(async () => {});
+    expect(chip('DUST')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('a door waits for topics not yet served, then picks its chip', async () => {
+    const result = await renderMap({ hotTopics: undefined });
+    result.rerender(ui({ hotTopics: undefined, planHandoff: dustDoor }));
+    await act(async () => {});
+    result.rerender(ui({ planHandoff: dustDoor }));
+    await act(async () => {});
+    expect(chip('DUST')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('a poll with no topic list does not drop the selection', async () => {
+    const result = await renderMap();
+    await press('KING_TIDE');
+    result.rerender(ui({ hotTopics: undefined }));
+    await act(async () => {});
+    expect(status()).not.toContain('not on this window');
+    result.rerender(ui());
+    await act(async () => {});
+    expect(chip('KING_TIDE')).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('does not touch the star floor, stand-down or any persisted filter', async () => {
     await renderMap();
     const before = JSON.stringify(Object.entries(localStorage));
@@ -509,6 +543,20 @@ describe('MapView: the announcement', () => {
   });
 });
 
+describe('MapView: a second sentence', () => {
+  it('has its own full time on screen: the first sentence\'s timer does not cut it short', async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    vi.setSystemTime(new Date(`${TODAY}T09:40:00Z`));
+    await renderMap();
+    await press('KING_TIDE');
+    await act(async () => { vi.advanceTimersByTime(4000); });
+    await press('DUST');
+    await act(async () => { vi.advanceTimersByTime(3000); });
+    expect(status()).toContain('Dust on.');
+  });
+});
+
 describe('MapView: the symbols', () => {
   it('marks each place of a located topic, in Heat', async () => {
     await renderMap();
@@ -529,6 +577,25 @@ describe('MapView: the symbols', () => {
     expect(chip('BIG_SEAS')).toHaveAttribute('aria-label', 'Big seas, 1 structure');
     await press('BIG_SEAS');
     expect(markedNow()).toHaveLength(1);
+  });
+});
+
+describe('MapView: a map with no heat', () => {
+  it('keeps the chip pressed but draws no symbol and marks no spot', async () => {
+    await renderMap({ heatEnabled: false });
+    await press('KING_TIDE');
+    expect(chip('KING_TIDE')).toHaveAttribute('aria-pressed', 'true');
+    expect(pane()).not.toHaveAttribute('data-topic-selected');
+    expect(labelProps.labels.flatMap((l) => l.spots).some((sp) => sp.topicMarks)).toBe(false);
+  });
+});
+
+describe('MapView: the selected place\'s topics', () => {
+  it('hands the card the topics that mark the place it is open on', async () => {
+    await renderMap();
+    await press('KING_TIDE');
+    await act(async () => { fireEvent.click(screen.getByTestId('probe-chip')); });
+    expect(screen.getByTestId('probe-callout')).toHaveTextContent('KING_TIDE');
   });
 });
 
