@@ -199,35 +199,40 @@ print(json.load(open(sys.argv[1])).get(sys.argv[2]) or "")
 # valid gzip (or an empty one) restores "successfully" into a database with tables missing. The line is not the
 # last one (\unrestrict follows it). Same function in rollback.sh (a test keeps them identical).
 dump_complete() { gunzip -c "$1" 2>/dev/null | tail -n 20 | grep '^-- PostgreSQL database dump complete' >/dev/null; }
-# True when the images running now are the ones this manifest would roll back to.
-running_is_rollback_target() {
-    local backend frontend
-    backend="$(digest_of "$BACKEND_CONTAINER")"
-    frontend="$(digest_of "$FRONTEND_CONTAINER")"
-    [[ -n "$backend" ]] && [[ -n "$frontend" ]] \
-        && grep -qF "\"backend\": \"${backend}\"" "$MANIFEST_FILE" \
-        && grep -qF "\"frontend\": \"${frontend}\"" "$MANIFEST_FILE"
+# The image ID the deploy ledger recorded for a container (empty when there is none).
+ledger_image_id() {
+    if command -v python3 >/dev/null 2>&1; then
+        python3 -c '
+import json, sys
+print(json.load(open(sys.argv[1]))["containers"][sys.argv[2]]["imageId"])
+' "$LEDGER" "$1" 2>/dev/null || true
+    else
+        jq -r --arg c "$1" '.containers[$c].imageId // empty' "$LEDGER" 2>/dev/null || true
+    fi
+}
+# True when both containers are running exactly what the last successful deploy started.
+running_matches_ledger() {
+    local container id
+    for container in "$BACKEND_CONTAINER" "$FRONTEND_CONTAINER"; do
+        id="$(docker inspect --format='{{.Image}}' "$container" 2>/dev/null || true)"
+        [[ -n "$id" ]] && [[ "$id" = "$(ledger_image_id "$container")" ]] || return 1
+    done
 }
 usable_existing_manifest() {
     [[ -f "$MANIFEST_FILE" ]] || return 1
     manifest_complete "$MANIFEST_FILE" || return 1
     [[ -f "$DUMP_FILE" ]] || return 1
     dump_complete "$DUMP_FILE" || return 1
-    # STALE: record-deployed-images.sh writes the ledger after every SUCCESSFUL deploy, with the release it
-    # deployed. A ledger newer than this manifest that names ANOTHER release means one went live after the manifest
-    # was taken, so its "outgoing" digests are no longer what the next release replaces. Keeping it would roll back
-    # to a build two releases old. The SAME release is this one deployed successfully and now re-run: keep it. A
-    # ledger naming no release (written before this) counts as another.
+    # STALE: record-deployed-images.sh writes the ledger after every SUCCESSFUL deploy, with the release it deployed
+    # and the images it started. A ledger newer than this manifest means something went live after the manifest was
+    # taken, and the point is kept only if that was THIS release and it is still what is running (a plain re-run).
+    # Otherwise a later release went live, or failed its checks, or this one was rolled back by hand: either way the
+    # manifest's "outgoing" build and dump are not what this deploy replaces. (An automatic rollback of a FAILED
+    # deploy writes no ledger, so its dump, taken before the release's migrations, is still kept.)
     if [[ -f "$LEDGER" ]] && [[ "$LEDGER" -nt "$MANIFEST_FILE" ]]; then
-        if [[ "$(manifest_field "$LEDGER" release)" != "$RELEASE_VERSION" ]]; then
-            log "the manifest for ${RELEASE_VERSION} is older than the deploy ledger: a newer release went live since — it is stale."
-            return 1
-        fi
-        # This release did go live, yet the build it replaced is running again: it was rolled back, and what has
-        # been written since is not in that dump. (An automatic rollback of a FAILED deploy writes no ledger, so
-        # its pre-release dump, taken before the release's migrations, is still kept.)
-        if running_is_rollback_target; then
-            log "${RELEASE_VERSION} was deployed and then rolled back: the manifest's dump is old — it is stale."
+        if [[ "$(manifest_field "$LEDGER" release)" != "$RELEASE_VERSION" ]] || ! running_matches_ledger; then
+            log "the manifest for ${RELEASE_VERSION} is older than the deploy ledger, and what is running is not that"
+            log "release as deployed: it is stale."
             return 1
         fi
     fi

@@ -31,7 +31,7 @@ new_case() {
 echo "docker $*" >> "$CALL_LOG"
 case "$*" in
     *State.Running*) echo true ;;
-    *"{{.Image}}"*) echo "sha256:image-id" ;;
+    *"{{.Image}}"*) echo "sha256:${IMAGE_ID:-image-id}" ;;
     *RepoDigests*) echo "ghcr.io/gregochr/goldenhour-${IMAGE_FLAVOUR:-old}@sha256:$(printf '%s' "${IMAGE_FLAVOUR:-old}" | sha256sum | cut -c1-64)" ;;
     *psql*) echo "195" ;;
     *pg_dump*) printf '%s\n' "-- a fake dump taken at ${DUMP_STAMP:-first}" "${DUMP_END--- PostgreSQL database dump complete}" ;;
@@ -45,7 +45,7 @@ EOF
     export CALL_LOG="$CASE/calls.log" BACKUP_DIR="$CASE/backups" COMPOSE_DIR="$CASE/compose"
     export DEPLOYED_IMAGES_LEDGER="$CASE/no-ledger.json"
     export PATH="$CASE/bin:$ORIGINAL_PATH"
-    unset DUMP_END
+    unset DUMP_END IMAGE_ID
     export IMAGE_FLAVOUR=old DUMP_STAMP=first
     R="$BACKUP_DIR/pre-release"
 }
@@ -532,18 +532,27 @@ assert_eq "incomplete old set gone" 0 "$(set_count v0)"
 
 echo "-- a re-run of a release that DEPLOYED SUCCESSFULLY keeps its point; a later release makes it stale"
 # rerun LEDGER_JSON: a point for v9, then the ledger written after it, then the v9 tag deployed again.
+# The ledger records the release deployed and the image IDs it was then running.
+ledger_of() {
+    printf '{"release": "%s", "containers": {"goldenhour-backend": {"imageId": "sha256:%s"}, "goldenhour-frontend": {"imageId": "sha256:%s"}}}' \
+        "$1" "$2" "${3:-$2}"
+}
 rerun() {
     new_case
     run_backup v9
     touch -t 202601010000 "$R/v9.json" "$R/goldenhour_pre-v9.sql.gz"
     echo "$1" > "$DEPLOYED_IMAGES_LEDGER"
-    export IMAGE_FLAVOUR=newer
+    export IMAGE_FLAVOUR=newer IMAGE_ID=new
     run_backup v9
 }
-rerun '{"release": "v9", "containers": {}}'
-assert_contains "same release: kept" "$OUT" "keeping the first"
+rerun "$(ledger_of v9 new)"
+assert_contains "same release, still running it: kept" "$OUT" "keeping the first"
 assert_contains "the outgoing build is still the old one" "$(cat "$R/v9.json")" "goldenhour-old@sha256"
-rerun '{"release": "v10", "containers": {}}'
+rerun "$(ledger_of v9 older)"
+assert_contains "v9 is not what is running (a later release failed its checks): stale" "$OUT" "stale"
+rerun "$(ledger_of v9 new older)"
+assert_contains "one container differs: stale" "$OUT" "stale"
+rerun "$(ledger_of v10 new)"
 assert_contains "another release: stale" "$OUT" "stale"
 rerun '{"containers": {}}'
 assert_contains "a ledger naming no release: stale, as before" "$OUT" "stale"
@@ -564,10 +573,10 @@ echo "-- deployed, rolled back by hand, deployed again: the old dump is stale, a
 new_case
 run_backup v9
 touch -t 202601010000 "$R/v9.json" "$R/goldenhour_pre-v9.sql.gz"
-echo '{"release": "v9", "containers": {}}' > "$DEPLOYED_IMAGES_LEDGER"
-export DUMP_STAMP=second
+ledger_of v9 new > "$DEPLOYED_IMAGES_LEDGER"
+export DUMP_STAMP=second IMAGE_ID=old
 run_backup v9
-assert_contains "stale" "$OUT" "rolled back"
+assert_contains "stale" "$OUT" "stale"
 assert_contains "a fresh dump" "$(gunzip -c "$R/goldenhour_pre-v9.sql.gz")" "taken at second"
 
 echo "-- an automatic rollback (no ledger written) keeps the dump from before the migrations"

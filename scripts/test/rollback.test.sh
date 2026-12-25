@@ -27,7 +27,7 @@ new_case() {
 echo "docker $*" >> "$CALL_LOG"
 [[ "$1" != compose ]] || echo "$PWD" >> "$CALL_LOG.cwd"
 case "$*" in
-    "exec -i goldenhour-db psql -U goldenhour -d goldenhour -v ON_ERROR_STOP=1")
+    "exec -i goldenhour-db psql -U "*" -d goldenhour -v ON_ERROR_STOP=1")
         cat > "$RESTORED_SQL"
         [[ -z "${KILL_DURING_RESTORE:-}" ]] || kill -"${KILL_DURING_RESTORE/1/TERM}" "$PPID"
         [[ -z "${RESTORE_ERR:-}" ]] || echo "$RESTORE_ERR" >&2
@@ -36,7 +36,10 @@ case "$*" in
             echo " goldenhour-restore-committed"
         fi
         exit "${RESTORE_RC:-0}" ;;
+    *State.Running*) echo "${RUNNING-true}" ;;
     *pg_dump*)
+        [[ -z "${KILL_IN_DUMP:-}" ]] || kill -TERM "$PPID"
+        [[ -z "${DUMP_ERR:-}" ]] || echo "$DUMP_ERR" >&2
         printf '%s\n' "-- the current state" "${DUMP_END--- PostgreSQL database dump complete}" '\unrestrict k'
         exit "${PG_DUMP_RC:-0}" ;;
     *psql*)
@@ -49,6 +52,7 @@ case "$*" in
         else
             echo "195"
         fi ;;
+    "compose start"*) exit "${START_RC:-0}" ;;
     "compose stop"*) /bin/sleep "${STOP_DELAY:-0}"; exit "${STOP_RC:-0}" ;;
     *" up -d "*) exit "${UP_RC:-0}" ;;
     *actuator/health*) exit "${HEALTH_RC:-0}" ;;
@@ -56,13 +60,14 @@ esac
 exit 0
 EOT
     printf '#!/bin/bash\nexit 0\n' > "$CASE/bin/sleep"
+    export DEPLOYED_IMAGES_LEDGER="$CASE/ledger.json"
     chmod +x "$CASE/bin/docker" "$CASE/bin/sleep"
     : > "$CASE/calls.log"
     export PATH="$CASE/bin:$ORIGINAL_PATH" CALL_LOG="$CASE/calls.log" RESTORED_SQL="$CASE/restored.sql"
     export BACKUP_DIR="$CASE/backups" COMPOSE_DIR="$CASE/compose"
     unset DUMP_END
     export PG_DUMP_RC=0 RESTORE_RC=0 HEALTH_RC=0 SCHEMA_RC=0 STOP_RC=0 UP_RC=0 KILL_DURING_RESTORE="" LOSE_MARK="" ACCEPT_SCHEMA="" SCHEMA_ONCE=""
-    unset SCHEMA_AFTER
+    unset SCHEMA_AFTER RUNNING START_RC KILL_IN_DUMP DUMP_ERR
     R="$BACKUP_DIR/pre-release"
     PIN="$COMPOSE_DIR/docker-compose.override.yml"
 }
@@ -174,13 +179,13 @@ assert_contains "says unchanged" "$OUT" "Database: unchanged"
 assert_file_missing "no pin" "$PIN"
 assert_not_contains "nothing started" "$(cat "$CALL_LOG")" " up -d"
 
-echo "-- a failed safety dump stops before anything is touched"
+echo "-- a failed safety dump touches no data and starts the application again"
 new_case
 seed_manifest
 export PG_DUMP_RC=1
 run_rollback v9 v9
 assert_eq "exit 1" 1 "$RC"
-assert_not_contains "nothing stopped" "$(cat "$CALL_LOG")" "compose"
+assert_contains "started again" "$(cat "$CALL_LOG")" "docker compose start"
 assert_not_contains "nothing restored" "$(cat "$CALL_LOG")" "ON_ERROR_STOP"
 
 echo "-- the list goes on past a manifest with keys missing"
@@ -253,7 +258,7 @@ export STOP_RC=1
 run_rollback v9 v9
 assert_eq "exit 1" 1 "$RC"
 assert_contains "database state" "$OUT" "Database: unchanged"
-assert_contains "next command" "$OUT" "docker compose start goldenhour-backend goldenhour-frontend"
+assert_contains "started them again" "$(cat "$CALL_LOG")" "docker compose start goldenhour-backend goldenhour-frontend"
 assert_not_contains "no restore" "$(cat "$CALL_LOG")" "ON_ERROR_STOP"
 
 echo "-- a failed restore also says the site is down"
@@ -326,7 +331,7 @@ EOT
     chmod +x "$CASE/bin/gunzip"
     rm -f "$CALL_LOG.checked"
 }
-marker() { printf '%s' "$R/.rollback-in-progress"; }
+marker() { printf '%s' "$R/.rollback-in-progress-v9"; }
 report_file() { cat "$R/rollback-report-v9.txt" 2>/dev/null; }
 
 echo "-- a gunzip that dies part way: COMMIT is never sent, the database is unchanged"
@@ -374,8 +379,10 @@ for second in STOP_RC=1 RESTORE_RC=3; do
         export SCHEMA_RC=0
         if [[ "$trace" = marker ]]; then rm -f "$PIN"; else rm -f "$(marker)"; fi
         rm -f "$RESTORED_SQL"
-        export "${second?}"
+        export "${second?}" RUNNING=false
+        : > "$CALL_LOG"
         run_rollback v9 v9
+        assert_not_contains "$second, $trace: nothing started" "$(cat "$CALL_LOG")" "compose start"
         assert_eq "$second, $trace: exit 1" 1 "$RC"
         never_start_advice "$second, $trace"
         assert_contains "$second, $trace: run again" "$OUT" "$SCRIPTS/rollback.sh v9"
@@ -427,7 +434,7 @@ undo no
 assert_eq "exit 0" 0 "$RC"
 assert_contains "says what is lost" "$OUT" "DATA LOSS"
 assert_contains "aborted" "$OUT" "Aborted. Nothing changed."
-assert_eq "nothing asked of docker" "" "$(cat "$CALL_LOG")"
+assert_eq "only the schema was read" 0 "$(grep -c -E 'pg_dump|compose' "$CALL_LOG")"
 assert_eq "no dump taken" 0 "$(dumps)"
 
 echo "-- the undo: its own safety dump, the same restore, unpinned as before, started, from the compose directory"
@@ -491,23 +498,32 @@ for fail in RESTORE_RC=3 STOP_RC=1; do
     export "${fail?}"
     run_rollback v9 v9
     assert_eq "$fail: exit 1" 1 "$RC"
-    assert_contains "$fail: restart command" "$OUT" "cd $COMPOSE_DIR && docker compose up -d --no-deps"
+    if [[ "$fail" = STOP_RC=1 ]]; then
+        assert_contains "$fail: the same containers started again" "$(cat "$CALL_LOG")" "docker compose start"
+    else
+        assert_contains "$fail: restart command" "$OUT" "cd $COMPOSE_DIR && docker compose up -d --no-deps"
+    fi
     never_start_advice "$fail"
 done
 
-echo "-- a marker for ANOTHER version is not this rollback's: not PRIOR, and its dump is not reused"
+echo "-- a marker for ANOTHER version is a prior run too: no 'start', its dump not reused, and it is not lost"
 new_case
 seed_manifest
 echo "-- old" | gzip > "$R/goldenhour_pre-rollback-v8-x.sql.gz"
-printf 'v8\n%s\n-\n' "$R/goldenhour_pre-rollback-v8-x.sql.gz" > "$(marker)"
-export RESTORE_RC=3
+printf 'v8\n%s\n-\n' "$R/goldenhour_pre-rollback-v8-x.sql.gz" > "$R/.rollback-in-progress-v8"
+export RESTORE_RC=3 RUNNING=false
 run_rollback v9 v9
-assert_contains "start may be advised" "$OUT" "docker compose start"
+never_start_advice "v8 half done"
+assert_contains "says an earlier run" "$OUT" "an earlier run may already have restored it"
+assert_file_has "v8's marker survives" "$R/.rollback-in-progress-v8" "pre-rollback-v8"
+assert_file_missing "this run restored nothing, so it leaves no marker" "$(marker)"
 export RESTORE_RC=0
-printf 'v8\n%s\n-\n' "$R/goldenhour_pre-rollback-v8-x.sql.gz" > "$(marker)"
 rm -f "$RESTORED_SQL"
 run_rollback v9 v9
+assert_eq "exit 0" 0 "$RC"
 assert_file_lacks "the other version's dump is not the undo" "$R/undo-rollback-v9.sh" "pre-rollback-v8"
+assert_contains "but it is still named" "$OUT" "goldenhour_pre-rollback-v8-x.sql.gz"
+assert_file_missing "a finished run supersedes it" "$R/.rollback-in-progress-v8"
 
 echo "-- a marker naming a dump that is gone is not reused"
 new_case
@@ -533,7 +549,7 @@ export DUMP_END="-- cut short"
 run_rollback v9 v9
 assert_eq "an incomplete safety dump: exit 1" 1 "$RC"
 assert_contains "says so" "$OUT" "failed or is incomplete"
-assert_not_contains "nothing stopped" "$(cat "$CALL_LOG")" "compose"
+assert_not_contains "nothing restored" "$(cat "$CALL_LOG")" "ON_ERROR_STOP"
 assert_eq "no file left" 0 "$(safety_dumps)"
 
 echo "-- a lock timeout is named as the likely cause"
@@ -589,7 +605,7 @@ run_rollback v9 v9
     echo "$?" >> "$CASE/second"
 )
 assert_contains "undo refused" "$(cat "$CASE/second")" "already running"
-assert_eq "nothing asked of docker" "" "$(cat "$CALL_LOG")"
+assert_eq "docker only read the schema" 0 "$(grep -c -E 'pg_dump|compose' "$CALL_LOG")"
 
 echo "-- killed during the schema read: the pin is on disk and is said to be"
 new_case
@@ -614,7 +630,7 @@ new_case
 seed_manifest
 export SCHEMA_AFTER=195
 run_rollback v9 v9
-assert_contains "offers the way" "$OUT" "ACCEPT_SCHEMA=195 $SCRIPTS/rollback.sh v9"
+assert_contains "offers the way" "$OUT" "ACCEPT_SCHEMA=195 bash $SCRIPTS/rollback.sh v9"
 for accept in 1 yes 190; do
     rm -f "$RESTORED_SQL"
     export ACCEPT_SCHEMA=$accept
@@ -659,6 +675,269 @@ printf 'v9\n' | bash "$SCRIPTS/rollback.sh" v9 2>&1 | sed '/Stopping application
 unset STOP_DELAY
 sleep_for=0
 while [[ "$sleep_for" -lt 100 ]] && ! report_file | grep -q "Next:"; do /bin/sleep 0.1; sleep_for=$((sleep_for + 1)); done
-assert_contains "report written with no terminal" "$(report_file)" "The image pin matches the database"
+assert_contains "report written with no terminal" "$(report_file)" "the image pin matches the database"
+
+# pin_rolled_back: a finished rollback of v9, ready for an undo.
+rolled_back() {
+    new_case
+    seed_manifest
+    run_rollback v9 v9
+}
+log_calls() { cat "$CALL_LOG"; }
+# order FIRST SECOND: the first call matching FIRST comes before the first matching SECOND.
+order() { [[ "$(grep -n -m1 "$1" "$CALL_LOG" | cut -d: -f1)" -lt "$(grep -n -m1 "$2" "$CALL_LOG" | cut -d: -f1)" ]] && echo yes || echo no; }
+
+echo "-- 1: the undo prints no command to reverse itself"
+rolled_back
+undo v9
+assert_not_contains "no --undo command" "$OUT" "--undo"
+assert_not_contains "no promise" "$OUT" "reversible"
+assert_contains "says where the replaced state is" "$OUT" "The state this undo replaced is saved in"
+assert_contains "and the way back" "$OUT" "running the rollback again goes back to the older release"
+
+echo "-- 2: an old undo is refused once the pin is gone or is not this version's"
+for now in gone other auto; do
+    rolled_back
+    case $now in
+        gone) rm "$PIN" ;;
+        other) sed -i.bak '1s/release v9$/release v90/' "$PIN" ;;
+        auto) echo '# Written by scripts/auto-rollback.sh (AUTOMATIC) for release v9' > "$PIN" ;;
+    esac
+    undo v9
+    assert_eq "$now: exit 1" 1 "$RC"
+    assert_contains "$now: says why" "$OUT" "UNDO REFUSED"
+    assert_contains "$now: says nothing changed" "$OUT" "Nothing was stopped or changed"
+    assert_eq "$now: docker not asked" "" "$(log_calls)"
+done
+echo "-- 2: the undo's plan shows the schema and release now"
+rolled_back
+echo '{"release": "v11", "containers": {}}' > "$DEPLOYED_IMAGES_LEDGER"
+undo no
+assert_contains "schema" "$OUT" "Schema now:        195"
+assert_contains "release" "$OUT" "Last deployed:     v11"
+assert_contains "data loss" "$OUT" "DATA LOSS"
+
+echo "-- 3: the marker goes once 'up' has succeeded, healthy or not"
+new_case
+seed_manifest
+export HEALTH_RC=1
+run_rollback v9 v9
+assert_file_missing "cleared although unhealthy" "$(marker)"
+assert_contains "names this run's dump" "$OUT" "This run's safety dump: $R/goldenhour_pre-rollback-v9-"
+assert_contains "in the report too" "$(report_file)" "This run's safety dump: $R/goldenhour_pre-rollback-v9-"
+new_case
+seed_manifest
+export UP_RC=1
+run_rollback v9 v9
+assert_file_exists "kept when up failed" "$(marker)"
+assert_contains "named on failure too" "$OUT" "This run's safety dump"
+rolled_back
+export HEALTH_RC=1
+undo v9
+assert_file_missing "undo clears its marker" "$(marker)"
+
+echo "-- 4: TERM while the report is being written still explains on the terminal"
+new_case
+seed_manifest
+cat > "$CASE/bin/date" <<'EOT'
+#!/bin/bash
+# Kill the script from inside note()'s redirected group, at the first note after the stage named in KILL_AFTER.
+if [[ "$*" == *%H:%M:%SZ ]] && grep -q "stage: restoring" "$BACKUP_DIR/pre-release/rollback-report-v9.txt" 2>/dev/null && [[ ! -e "$CALL_LOG.killed" ]]; then
+    touch "$CALL_LOG.killed"
+    kill -TERM "$PPID"
+fi
+exec /bin/date "$@"
+EOT
+chmod +x "$CASE/bin/date"
+run_rollback v9 v9
+assert_eq "not a success" 1 "$((RC != 0))"
+assert_contains "explained on the terminal" "$OUT" "DID NOT FINISH"
+
+echo "-- 8: the application is stopped BEFORE the safety dump, and started again if the run ends before the restore"
+new_case
+seed_manifest
+run_rollback v9 v9
+assert_eq "stop then dump" yes "$(order 'compose stop' pg_dump)"
+assert_contains "downtime in the plan" "$OUT" "The application is stopped first"
+assert_not_contains "no lost window" "$OUT" "neither copy"
+assert_contains "config not put back" "$OUT" "nginx.conf and docker-compose.yml are not put back"
+assert_contains "data loss in the plan" "$OUT" "DATA LOSS"
+for how in PG_DUMP_RC=1 KILL_IN_DUMP=1; do
+    for mode in rollback undo; do
+        if [[ "$mode" = undo ]]; then rolled_back; else new_case; seed_manifest; fi
+        export "${how?}"
+        if [[ "$mode" = undo ]]; then undo v9; else : > "$CALL_LOG"; run_rollback v9 v9; fi
+        assert_eq "$mode $how: failed" 1 "$((RC != 0))"
+        assert_contains "$mode $how: says nothing changed" "$OUT" "nothing was changed"
+        assert_contains "$mode $how: started again" "$(log_calls)" "docker compose start goldenhour-backend goldenhour-frontend"
+        assert_contains "$mode $how: says it came back" "$OUT" "started again and healthy"
+        assert_not_contains "$mode $how: nothing restored" "$(log_calls)" "ON_ERROR_STOP"
+        assert_eq "$mode $how: no partial left" "" "$(find "$R" -name '*.partial')"
+    done
+done
+new_case
+seed_manifest
+export PG_DUMP_RC=1 START_RC=1
+run_rollback v9 v9
+assert_contains "start failed: says so" "$OUT" "could NOT be started"
+assert_contains "start failed: the command" "$OUT" "cd $COMPOSE_DIR && docker compose start goldenhour-backend goldenhour-frontend"
+new_case
+seed_manifest
+export PG_DUMP_RC=1 RUNNING=false
+run_rollback v9 v9
+assert_not_contains "was not running: not started" "$(log_calls)" "compose start"
+assert_contains "says so" "$OUT" "was not running before this run"
+
+echo "-- 12: a run that ends between the confirmation and the stop says nothing changed"
+new_case
+seed_manifest
+mkdir "$R/undo-rollback-v9.sh"
+run_rollback v9 v9
+assert_eq "exit 1" 1 "$((RC != 0))"
+assert_contains "says so after a failed write" "$OUT" "nothing was changed"
+new_case
+seed_manifest
+: > "$CASE/notadir"
+(
+    exec 9>"$R/.rollback.lock"
+    flock -n 9
+    run_rollback v9 v9
+    printf '%s' "$OUT" > "$CASE/second"
+)
+assert_contains "lock refusal says nothing changed" "$(cat "$CASE/second")" "Nothing was changed"
+
+echo "-- 5: covered above. 7: an interrupted undo run again names the FIRST dump as the state replaced"
+rolled_back
+export UP_RC=1
+undo v9
+first_replaced="$(find "$R" -name 'goldenhour_pre-rollback-v9-undo-*.sql.gz')"
+export UP_RC=0
+undo v9
+assert_eq "exit 0" 0 "$RC"
+assert_contains "the first" "$OUT" "The state this undo replaced is saved in $first_replaced"
+assert_contains "the second, as what it is" "$OUT" "This run's safety dump (an earlier run may already have restored by then): $R/goldenhour_pre-rollback-v9-undo-"
+echo "-- 7: a run that committed nothing does not count as having replaced anything"
+rolled_back
+export RESTORE_RC=3
+undo v9
+rm -f "$R"/goldenhour_pre-rollback-v9-undo-*
+export RESTORE_RC=0
+undo v9
+assert_not_contains "one dump, one line" "$OUT" "This run's safety dump (an earlier"
+
+echo "-- 9/10: printed commands work from any directory"
+new_case
+seed_manifest
+export SCHEMA_RC=2
+rel="$(realpath --relative-to="$CASE" "$SCRIPTS/rollback.sh")"
+OUT="$(cd "$CASE" && printf 'v9\n' | BACKUP_DIR=backups COMPOSE_DIR=compose bash "$rel" v9 2>&1)"
+assert_contains "absolute script" "$OUT" "Next:     bash $SCRIPTS/rollback.sh v9"
+assert_contains "absolute undo" "$OUT" "To undo: bash $R/undo-rollback-v9.sh"
+new_case
+seed_manifest
+mkdir "$PIN.partial"
+run_rollback v9 v9
+assert_not_contains "no 'fix the error above, then'" "$OUT" "then bash"
+
+echo "-- 11: an undo to no pin never says the pin matches"
+rolled_back
+export UP_RC=1
+undo v9
+assert_not_contains "no match claimed" "$OUT" "pin matches"
+assert_contains "says there is none" "$OUT" "Images:   not pinned"
+
+echo "-- 13: the safety dump does not wait for ever on a lock, and names the cause"
+new_case
+seed_manifest
+export PG_DUMP_RC=1 DUMP_ERR="pg_dump: error: query failed: ERROR:  canceling statement due to lock timeout"
+run_rollback v9 v9
+assert_contains "flag" "$(log_calls)" "--lock-wait-timeout=60s"
+assert_contains "cause" "$OUT" "another session held a lock"
+
+echo "-- 14: without flock it warns"
+new_case
+seed_manifest
+nolock="$CASE/nolock"
+mkdir "$nolock"
+for tool in /usr/bin/* /bin/*; do
+    [[ "${tool##*/}" = flock ]] || ln -sf "$tool" "$nolock/${tool##*/}"
+done
+OUT="$(printf 'v9\n' | PATH="$CASE/bin:$nolock" bash "$SCRIPTS/rollback.sh" v9 2>&1)"
+RC=$?
+assert_eq "exit 0" 0 "$RC"
+assert_contains "warns" "$OUT" "WARNING: flock is not installed"
+
+echo "-- 15: dumps, saved pin and report are private; the pin Compose reads is not"
+new_case
+seed_manifest
+echo '# Written by scripts/auto-rollback.sh (AUTOMATIC)' > "$PIN"
+chmod 644 "$PIN"
+run_rollback v9 v9
+for f in "$R"/goldenhour_pre-rollback-v9-* "$R/rollback-report-v9.txt"; do
+    assert_eq "600 ${f##*/}" 600 "$(stat -c %a "$f")"
+done
+assert_eq "the rollback's pin" 644 "$(stat -c %a "$PIN")"
+undo v9
+assert_eq "the pin the undo put back" 644 "$(stat -c %a "$PIN")"
+
+echo "-- 17: the undo file carries its settings; the script copy is refreshed; a missing saved pin is refused"
+new_case
+seed_manifest
+echo "stale copy" > "$R/rollback-v9.sh"
+export PG_USER=someone
+run_rollback v9 v9
+unset PG_USER
+assert_eq "copy refreshed" 0 "$(cmp -s "$SCRIPTS/rollback.sh" "$R/rollback-v9.sh"; echo $?)"
+: > "$CALL_LOG"
+OUT="$(printf 'v9\n' | env -u BACKUP_DIR -u COMPOSE_DIR -u DEPLOYED_IMAGES_LEDGER bash "$R/undo-rollback-v9.sh" 2>&1)"
+RC=$?
+assert_eq "undo with a bare environment: exit 0" 0 "$RC"
+assert_contains "with the rollback's database user" "$(log_calls)" "psql -U someone"
+assert_file_has "ledger too" "$R/undo-rollback-v9.sh" "DEPLOYED_IMAGES_LEDGER="
+new_case
+seed_manifest
+echo '# Written by scripts/auto-rollback.sh (AUTOMATIC)' > "$PIN"
+run_rollback v9 v9
+rm "$R"/goldenhour_pre-rollback-v9-*.override.yml
+undo v9
+assert_eq "exit 1" 1 "$RC"
+assert_contains "says so" "$OUT" "saved override file is missing"
+assert_eq "docker not asked" "" "$(log_calls)"
+echo "-- 17: 'pinned' is not said before the undo has put the pin back"
+new_case
+seed_manifest
+echo '# Written by scripts/auto-rollback.sh (AUTOMATIC)' > "$PIN"
+run_rollback v9 v9
+mkdir "$PIN.partial"
+undo v9
+assert_eq "exit 1" 1 "$((RC != 0))"
+assert_contains "not yet pinned" "$OUT" "NOT pinned"
+assert_not_contains "no match claimed" "$OUT" "pin matches"
+
+# kill_after TOOL TARGET: TOOL does its work, then TERM reaches the script, once, if its last argument is TARGET.
+# shellcheck disable=SC2016 # the stub expands its own variables
+kill_after() {
+    printf '#!/bin/bash\n/bin/%s "$@" || exit\n[[ "${@: -1}" != "%s" ]] || kill -TERM "$PPID"\n' "$1" "$2" > "$CASE/bin/$1"
+    chmod +x "$CASE/bin/$1"
+}
+echo "-- killed just after the pin was written: it is not called 'NOT pinned'"
+new_case
+seed_manifest
+kill_after mv "$PIN"
+run_rollback v9 v9
+assert_eq "not a success" 1 "$((RC != 0))"
+assert_contains "pinned" "$OUT" "Production is pinned"
+assert_not_contains "not 'NOT pinned'" "$OUT" "NOT pinned"
+for saved in none auto; do
+    new_case
+    seed_manifest
+    [[ $saved = none ]] || echo '# Written by scripts/auto-rollback.sh (AUTOMATIC)' > "$PIN"
+    run_rollback v9 v9
+    if [[ $saved = none ]]; then kill_after rm "$PIN"; else kill_after mv "$PIN"; fi
+    undo v9
+    assert_eq "undo, $saved: not a success" 1 "$((RC != 0))"
+    assert_not_contains "undo, $saved: not 'NOT pinned'" "$OUT" "NOT pinned"
+    assert_contains "undo, $saved: pin state told" "$OUT" "$([[ $saved = none ]] && echo 'Images:   not pinned' || echo 'the image pin matches')"
+done
 
 finish_tests
