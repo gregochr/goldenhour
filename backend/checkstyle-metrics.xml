@@ -14,21 +14,99 @@
     <property name="charset" value="UTF-8"/>
     <property name="severity" value="warning"/>
     <property name="fileExtensions" value="java"/>
+    <!-- checkstyle_budget.py reads each finding's value out of its message, so the language is pinned. -->
+    <property name="localeLanguage" value="en"/>
+    <property name="localeCountry" value="GB"/>
 
-    <module name="FileLength">
-        <property name="max" value="500"/>
-    </module>
+    <!-- No FileLength module: Checkstyle 9.3's cannot skip comments, and checkstyle.xml makes Javadoc compulsory.
+         scripts/quality/checkstyle_budget.py counts CODE lines (limit 500) and adds the FileLength findings. -->
 
     <module name="TreeWalker">
         <module name="MethodLength">
             <property name="max" value="60"/>
             <property name="countEmpty" value="false"/>
         </module>
+        <!-- A `switch` counts once, not once per row: a switch used as a table is no more complex for having more. -->
         <module name="CyclomaticComplexity">
             <property name="max" value="12"/>
+            <property name="switchBlockAsSingleDecisionPoint" value="true"/>
         </module>
+        <!--
+            How many other classes a class names. Two kinds are left out, because nobody can remove them
+            (docs/engineering/code-quality-plan.md, section 6): every `java.*` type, and annotations.
+            Checkstyle 9.3 has no "skip annotations" switch and two different matching rules, so read both before
+            adding to either list:
+            - excludedPackages: an EXACT package (never a prefix), matched through the file's import. Safe against a
+              project type with the same simple name. Listed: every package the JDK exports under `java.`, then the
+              packages that hold only annotations.
+            - excludedClasses: the simple name as written, so it also hides ANY type of that name, ours or a
+              library's. Used for `java.lang` (never imported) and for annotations from packages that also hold
+              real types (jakarta.persistence, lombok, Spring). Setting it replaces Checkstyle's own default list,
+              so the defaults come first. Never add a name that a project type or an imported library type has
+              (that is why Lazy, Query, Validated, Version, JsonValue and Repository are not here):
+              scripts/test/checkstyle-budget.test.sh fails on a project type that shares one.
+        -->
         <module name="ClassFanOutComplexity">
             <property name="max" value="25"/>
+            <property name="excludedPackages" value="
+                java.applet, java.awt, java.awt.color, java.awt.datatransfer, java.awt.desktop, java.awt.dnd,
+                java.awt.event, java.awt.font, java.awt.geom, java.awt.im, java.awt.im.spi, java.awt.image,
+                java.awt.image.renderable, java.awt.print, java.beans, java.beans.beancontext, java.io, java.lang,
+                java.lang.annotation, java.lang.classfile, java.lang.classfile.attribute,
+                java.lang.classfile.constantpool, java.lang.classfile.instruction, java.lang.constant,
+                java.lang.foreign, java.lang.instrument, java.lang.invoke, java.lang.management, java.lang.module,
+                java.lang.ref, java.lang.reflect, java.lang.runtime, java.math, java.net, java.net.http,
+                java.net.spi, java.nio, java.nio.channels, java.nio.channels.spi, java.nio.charset,
+                java.nio.charset.spi, java.nio.file, java.nio.file.attribute, java.nio.file.spi, java.rmi,
+                java.rmi.dgc, java.rmi.registry, java.rmi.server, java.security, java.security.cert,
+                java.security.interfaces, java.security.spec, java.sql, java.text, java.text.spi, java.time,
+                java.time.chrono, java.time.format, java.time.temporal, java.time.zone, java.util,
+                java.util.concurrent, java.util.concurrent.atomic, java.util.concurrent.locks, java.util.function,
+                java.util.jar, java.util.logging, java.util.prefs, java.util.random, java.util.regex, java.util.spi,
+                java.util.stream, java.util.zip, io.github.resilience4j.bulkhead.annotation,
+                io.github.resilience4j.circuitbreaker.annotation, io.github.resilience4j.ratelimiter.annotation,
+                io.github.resilience4j.retry.annotation, jakarta.annotation, jakarta.validation.constraints,
+                lombok.extern.slf4j, org.jspecify.annotations, org.springframework.format.annotation,
+                org.springframework.security.access.prepost, org.springframework.stereotype,
+                org.springframework.validation.annotation, org.springframework.web.service.annotation,
+                tools.jackson.databind.annotation"/>
+            <property name="excludedClasses" value="
+                var, boolean, byte, char, double, float, int, long, short, void, Boolean, Byte, Character, Double,
+                Float, Integer, Long, Short, Void, Object, Class, String, StringBuffer, StringBuilder,
+                ArrayIndexOutOfBoundsException, Exception, RuntimeException, IllegalArgumentException,
+                IllegalStateException, IndexOutOfBoundsException, NullPointerException, Throwable,
+                SecurityException, UnsupportedOperationException, List, ArrayList, Deque, Queue, LinkedList, Set,
+                HashSet, SortedSet, TreeSet, Map, HashMap, SortedMap, TreeMap, Override, Deprecated, SafeVarargs,
+                SuppressWarnings, FunctionalInterface, Collection, EnumSet, LinkedHashMap, LinkedHashSet, Optional,
+                OptionalDouble, OptionalInt, OptionalLong, DoubleStream, IntStream, LongStream, Stream,
+                AbstractMethodError, Appendable, ArithmeticException, ArrayStoreException, AssertionError,
+                AutoCloseable, BootstrapMethodError, CharSequence, ClassCastException, ClassCircularityError,
+                ClassFormatError, ClassLoader, ClassNotFoundException, ClassValue, CloneNotSupportedException,
+                Cloneable, Comparable, Enum, EnumConstantNotPresentException, Error, ExceptionInInitializerError,
+                IO, IllegalAccessError, IllegalAccessException, IllegalCallerException,
+                IllegalMonitorStateException, IllegalThreadStateException, IncompatibleClassChangeError,
+                InheritableThreadLocal, InstantiationError, InstantiationException, InternalError,
+                InterruptedException, Iterable, LayerInstantiationException, LinkageError, MatchException, Math,
+                Module, ModuleLayer, NegativeArraySizeException, NoClassDefFoundError, NoSuchFieldError,
+                NoSuchFieldException, NoSuchMethodError, NoSuchMethodException, Number, NumberFormatException,
+                OutOfMemoryError, Package, Process, ProcessBuilder, ProcessHandle, Readable, Record,
+                ReflectiveOperationException, Runnable, Runtime, RuntimePermission, ScopedValue, SecurityManager,
+                StableValue, StackOverflowError, StackTraceElement, StackWalker, StrictMath,
+                StringIndexOutOfBoundsException, System, Thread, ThreadDeath, ThreadGroup, ThreadLocal,
+                TypeNotPresentException, UnknownError, UnsatisfiedLinkError, UnsupportedClassVersionError,
+                VerifyError, VirtualMachineError, WrongThreadException, AllArgsConstructor, Async, Autowired, Bean,
+                Builder, Builder.Default, CollectionTable, Column, ColumnDefault, Conditional,
+                ConditionalOnMissingBean, ConditionalOnProperty, Configuration, ConfigurationProperties,
+                DeleteMapping, DynamicUpdate, ElementCollection, Embeddable, Embedded, EnableAsync, EnableCaching,
+                EnableMethodSecurity, EnableScheduling, EnableWebSecurity, Entity, Enumerated, EqualsAndHashCode,
+                EventListener, ExceptionHandler, GeneratedValue, GetMapping, Getter, Id, IdClass, Immutable,
+                JoinColumn, JsonCreator, JsonIgnore, JsonIgnoreProperties, JsonInclude, JsonProperty, JsonUnwrapped,
+                Lock, ManyToOne, Modifying, NoArgsConstructor, OneToMany, Order, Param, PathVariable, PostLoad,
+                PostMapping, PostPersist, PrePersist, PreUpdate, Profile, PutMapping, Qualifier, RequestBody,
+                RequestMapping, RequestParam, RequiredArgsConstructor, ResponseStatus, RestController,
+                RestControllerAdvice, Scheduled, Scope, Setter, SpringBootApplication, Table, ToString,
+                Transactional, Transient, UniqueConstraint, Valid, Value,
+                com.fasterxml.jackson.annotation.JsonIgnore, org.springframework.data.jpa.repository.Query"/>
         </module>
         <!-- Methods only: counted on constructors too it is about 200, almost all DTOs and records. -->
         <module name="ParameterNumber">
