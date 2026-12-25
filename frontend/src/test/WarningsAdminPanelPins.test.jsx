@@ -4,14 +4,13 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen, fireEvent, within } from '@testing-library/react';
+import { getWarningsStatus, simulateWarning } from '../api/warningsAdminApi.js';
+import WarningsAdminPanel from '../components/WarningsAdminPanel.jsx';
 
 vi.mock('../api/warningsAdminApi.js', () => ({
   getWarningsStatus: vi.fn(),
   simulateWarning: vi.fn(),
 }));
-
-import { getWarningsStatus, simulateWarning } from '../api/warningsAdminApi.js';
-import WarningsAdminPanel from '../components/WarningsAdminPanel.jsx';
 
 const STATUS = {
   enabled: true,

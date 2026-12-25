@@ -7,9 +7,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, fireEvent } from '@testing-library/react';
 import RewindView from '../components/RewindView.jsx';
 import { getRewind, setRewind, subscribeRewind } from '../utils/rewind.js';
+import { getRewindEvents } from '../api/rewindApi.js';
 
 vi.mock('../api/rewindApi.js', () => ({ getRewindEvents: vi.fn() }));
-import { getRewindEvents } from '../api/rewindApi.js';
 
 process.env.TZ = 'Europe/London';
 

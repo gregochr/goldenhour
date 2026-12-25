@@ -4,15 +4,14 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen, fireEvent } from '@testing-library/react';
+import { getSimulationState, toggleSimulation, toggleTopicType } from '../api/hotTopicSimulationApi.js';
+import HotTopicSimulation from '../components/HotTopicSimulation.jsx';
 
 vi.mock('../api/hotTopicSimulationApi.js', () => ({
   getSimulationState: vi.fn(),
   toggleSimulation: vi.fn(),
   toggleTopicType: vi.fn(),
 }));
-
-import { getSimulationState, toggleSimulation, toggleTopicType } from '../api/hotTopicSimulationApi.js';
-import HotTopicSimulation from '../components/HotTopicSimulation.jsx';
 
 const state = (enabled, first, second) => ({
   enabled,
