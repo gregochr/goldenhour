@@ -9,7 +9,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import MapView from '../components/MapView.jsx';
 import { getAuroraForecastAvailableDates, getAuroraForecastResults } from '../api/auroraApi.js';
-import { deferred } from './askFixtures.js';
 
 const YESTERDAY = '2026-01-14';
 const TODAY = '2026-01-15';
