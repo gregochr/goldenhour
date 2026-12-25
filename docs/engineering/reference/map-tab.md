@@ -183,6 +183,8 @@ Files: `MapPlacePanel.jsx` (which card, the ring, Escape while stacked), `PlaceP
 stepper) and `PlacePanelContent.jsx` (head, write-up, actions) in `components/map/`; `hooks/usePlacePanelPan.js` (with the
 resting obstacles in `utils/placePanelObstacles.js`); `hooks/usePlacePanelHost.js` (the one host); `utils/placeCardRules.js`
 (which card may exist without a window).
+The phone's `MapCallout.jsx` draws `SheetGrabber.jsx`, `SheetBody.jsx` and the head; both cards share `SelectionRing.jsx`,
+`utils/placeCardRules.js` and `utils/placeActionProps.js` (the go button's facts and "Zoom to it").
 
 - **Content is shared** (one-place-card-plan.md phase 3, 2026-12-23). `MapPlaceBody` renders everything between the
   header and the action, and `MapPlaceHead` the header (`region · type · Dark sky N · drive`; no drive on a past window

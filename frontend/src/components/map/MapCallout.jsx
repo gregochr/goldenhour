@@ -9,56 +9,12 @@ import { useSheetExpansion } from '../../hooks/useSheetExpansion.js';
 import { useSheetPan } from '../../hooks/useSheetPan.js';
 import MapPlaceBody from './MapPlaceBody.jsx';
 import { placeCardPropTypes } from './place/placeCardPropTypes.js';
-import MapPlaceActions from './MapPlaceActions.jsx';
+import SheetBody from './SheetBody.jsx';
+import SheetGrabber from './SheetGrabber.jsx';
+import SelectionRing from './SelectionRing.jsx';
 import MapPlaceHead from './MapPlaceHead.jsx';
-
-/** "Zoom to it" floors the zoom rather than merely flying to the point (README §7 actions). */
-const ZOOM_TO_FLOOR = 12.6;
-
-/**
- * The sheet's body: the first view (the verdict and what qualifies it, and the hot topics), the foot (a past window's
- * rating block, "More about this place" and the go action, so Leave by is last) and, while expanded, everything else.
- * Unmounted while collapsed, never hidden.
- */
-function SheetBody({
-  parts, actions, expanded, onToggle, restRef, restId,
-}) {
-  return (
-    <div className="wf-callout-body wf-psheet-body" data-testid="map-sheet-body">
-      <div className="wf-psheet-first">
-        {parts.lead}
-      </div>
-      <div className="wf-psheet-foot">
-        {parts.rating}
-        <button
-          type="button"
-          className="wf-psheet-more"
-          data-testid="map-sheet-more"
-          aria-expanded={expanded}
-          aria-controls={expanded ? restId : undefined}
-          onClick={onToggle}
-        >
-          {expanded ? 'Less about this place' : 'More about this place'}
-        </button>
-        <MapPlaceActions {...actions} />
-      </div>
-      {expanded && (
-        <div className="wf-psheet-rest" id={restId} ref={restRef} data-testid="map-sheet-rest">
-          {parts.rest}
-        </div>
-      )}
-    </div>
-  );
-}
-
-SheetBody.propTypes = {
-  parts: PropTypes.shape({ lead: PropTypes.node, rating: PropTypes.node, rest: PropTypes.node }).isRequired,
-  actions: PropTypes.object.isRequired,
-  expanded: PropTypes.bool.isRequired,
-  onToggle: PropTypes.func.isRequired,
-  restRef: PropTypes.shape({ current: PropTypes.any }).isRequired,
-  restId: PropTypes.string.isRequired,
-};
+import { hasPlaceCard, isDayCard } from '../../utils/placeCardRules.js';
+import { placeActionProps } from '../../utils/placeActionProps.js';
 
 /**
  * The Map view's PHONE selection surface (`docs/engineering/one-place-card-plan.md` section 4): a full-width sheet docked
@@ -196,16 +152,10 @@ SheetBody.propTypes = {
  * @param {?{current: ?string}} [props.viewTakenRef] the place selected as the Ask camera took the view: not panned to
  */
 export default function MapCallout(props) {
-  const {
-    location, event = null, dayMode = false, userRole = null, ratings = null, slotIndex = null, scoreIndex = null,
-    onClose = null, driveMinutes = null, distanceMiles = null, driveTo = null,
-    onSheetHeight = null, onProgrammaticMove = null, flyInFlightRef = null, viewTakenRef = null,
-  } = props;
+  const { location, event = null, dayMode = false } = props;
   const map = useMap();
   const favouriteUpsell = useFavouriteUpsell();
-  const state = usePlaceBodyState({
-    location, event, userRole, ratings, slotIndex, scoreIndex,
-  });
+  const state = usePlaceBodyState(props);
   const { locKey, isHide } = state;
   /**
    * The close button, the tide jump's focus survivor: the jump unmounts itself once its window lands, and without a
@@ -214,48 +164,35 @@ export default function MapCallout(props) {
   const closeRef = useRef(null);
   const sheetRef = useRef(null);
   const restId = useId();
+  const sheet = useSheetExpansion(locKey);
   const {
-    expanded, toggle, grabberRef, restRef, drag, swallowClick,
-  } = useSheetExpansion(locKey);
+    expanded, toggle, restRef, drag,
+  } = sheet;
   const point = useMapPoint(map, location?.lat ?? null, location?.lon ?? null);
   useSheetPan(map, {
     location,
     locKey,
     sheetRef,
     expanded,
-    onHeight: onSheetHeight,
-    onProgrammaticMove,
-    flyInFlightRef,
-    viewTakenRef,
+    onHeight: props.onSheetHeight,
+    onProgrammaticMove: props.onProgrammaticMove,
+    flyInFlightRef: props.flyInFlightRef,
+    viewTakenRef: props.viewTakenRef,
   });
 
   const chromeRoot = map?.getContainer?.()?.parentElement ?? null;
   // A wildlife hide with no event at all is the ONE card that may exist without one (`dayMode`).
-  const isDay = !event && dayMode && isHide;
-  if (!location || (!event && !isDay) || !chromeRoot) return null;
+  const isDay = isDayCard(event, dayMode, isHide);
+  if (!hasPlaceCard(location, event, isDay) || !chromeRoot) return null;
 
   const bodyProps = {
     ...props, variant: 'card', state, isDay, closeRef,
   };
-  const actions = {
-    className: 'wf-callout-actions',
-    location,
-    event,
-    scoreIndex,
-    driveMinutes,
-    distanceMiles,
-    driveTo,
-    onZoom: () => map?.flyTo?.([location.lat, location.lon], Math.max(map.getZoom?.() ?? 0, ZOOM_TO_FLOOR)),
-  };
+  const actions = { className: 'wf-callout-actions', ...placeActionProps(map, props) };
 
   return createPortal(
     <>
-      <span
-        className="wf-selmk"
-        aria-hidden="true"
-        data-testid="map-selection-ring"
-        style={point ? { left: `${point.x}px`, top: `${point.y}px` } : { display: 'none' }}
-      />
+      <SelectionRing point={point} />
       <div
         ref={sheetRef}
         className="wf-psheet"
@@ -265,26 +202,15 @@ export default function MapCallout(props) {
         data-variant="card"
         data-view={expanded ? 'full' : 'first'}
       >
-        <button
-          ref={grabberRef}
-          type="button"
-          className="wf-psheet-grab"
-          data-testid="map-sheet-grabber"
-          aria-expanded={expanded}
-          aria-label={`Full details for ${location.name}`}
-          {...drag}
-          onClick={(e) => { if (!swallowClick(e)) toggle(); }}
-        >
-          <span aria-hidden="true" />
-        </button>
+        <SheetGrabber sheet={sheet} name={location.name} />
         <MapPlaceHead
           location={location}
           variant="card"
           upsell={favouriteUpsell}
           closeRef={closeRef}
-          onClose={() => onClose?.()}
+          onClose={() => props.onClose?.()}
           dragHandlers={drag}
-          driveMinutes={driveMinutes}
+          driveMinutes={props.driveMinutes}
           past={Boolean(event?.past)}
         />
         <FavouriteUpsell upsell={favouriteUpsell} />
