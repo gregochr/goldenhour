@@ -14,8 +14,10 @@ import { createCoverStore } from '../context/AskPlaceSlotContext.jsx';
 import { mapViewState } from './mapViewMocks.jsx';
 import { installGlanceHooks } from './mapViewGlanceHarness.jsx';
 import {
-  TODAY, CARD, REGION_CARD, cardsByKey,
+  TODAY, TOMORROW, CARD, REGION_CARD, DAYS, cardsByKey, heatProp,
 } from './mapViewGlanceFixtures.js';
+import { buildRegionVerdictIndex } from '../utils/mapVerdict.js';
+import { windowKey } from '../utils/windowKeys.js';
 
 const screenValue = vi.hoisted(() => ({ current: null }));
 vi.mock('../context/MapScreenContext.jsx', () => ({ useMapScreen: () => screenValue.current }));
@@ -311,5 +313,102 @@ describe('a pin door tells its fit whether a place will open', () => {
     });
     expect(fitTarget.current.maxZoom).toBeDefined();
     expect(fitTarget.openOnArrival).toBe(true);
+  });
+});
+
+// Written before the move (mapview-split-plan.md M16): what the arrival does besides opening the place.
+const SUNRISE_CARD = { ...CARD, key: windowKey(TODAY, 'SUNRISE'), targetType: 'SUNRISE' };
+const WAITING = { planHandoff: WINDOW_DOOR, windowCardsByKey: new Map() };
+const press = (testId) => act(async () => { fireEvent.click(screen.getByTestId(testId)); });
+const mapTab = (container) => container.querySelector('.wf-map-tab');
+
+describe('the arrival while the window card is still on its way', () => {
+  it('opens when the card alone arrives, with everything else as it was', async () => {
+    // Every input the event rows are built from held to one object, so the cards are the only thing that changes.
+    const stable = {
+      heat: heatProp(), regionVerdictIndex: buildRegionVerdictIndex(DAYS), forecastDates: [TODAY, TOMORROW],
+    };
+    const view = await renderMap({ ...stable, ...WAITING });
+    await view.again({ windowCardsByKey: cardsByKey() });
+    expect(selected()).toBe('Wastwater');
+  });
+
+  it('opens when the map reaches the door\'s window a render after the door', async () => {
+    const cards = cardsByKey(SUNRISE_CARD);
+    await renderMap({ planHandoff: { ...WINDOW_DOOR, eventType: 'SUNRISE' }, windowCardsByKey: cards });
+    expect(selected()).toBe('Wastwater');
+  });
+
+  it('leaves the reader\'s own pick made in the meantime', async () => {
+    const view = await renderMap(WAITING);
+    await act(async () => { mapViewState.labelProps.onSelect('Bamburgh'); });
+    await view.again({ windowCardsByKey: cardsByKey() });
+    expect(selected()).toBe('Bamburgh');
+  });
+
+  it('stays given up when the reader picked a place and closed it again before the card landed', async () => {
+    const view = await renderMap(WAITING);
+    await act(async () => { mapViewState.labelProps.onSelect('Bamburgh'); });
+    await pressEscape();
+    await view.again({ windowCardsByKey: cardsByKey() });
+    expect(selected()).toBeNull();
+  });
+
+  it('is given up once the reader has stepped off the window, even if they step back', async () => {
+    const view = await renderMap(WAITING);
+    await press('wf-win-prev');
+    await press('wf-win-next');
+    await view.again({ windowCardsByKey: cardsByKey() });
+    expect(selected()).toBeNull();
+  });
+});
+
+describe('what makes the arrival selection the reader\'s own', () => {
+  it.each([
+    ['a key pressed in the map', (node) => fireEvent.keyDown(node, { key: 'Tab' })],
+    ['focus moving into the map', (node) => fireEvent.focusIn(node)],
+    ['a press that a control inside the map stops from bubbling', (node) => {
+      const control = node.appendChild(document.createElement('button'));
+      control.addEventListener('pointerdown', (e) => e.stopPropagation());
+      fireEvent.pointerDown(control);
+    }],
+  ])('counts %s', async (_name, touch) => {
+    const { container } = await renderMap({ planHandoff: WINDOW_DOOR });
+    await act(async () => { touch(mapTab(container)); });
+    expect(await pressEscape()).toBe(true);
+  });
+
+  it.each([
+    ['a press outside the map', () => fireEvent.pointerDown(document.body)],
+    ['the Escape key itself', (node) => fireEvent.keyDown(node, { key: 'Escape' })],
+  ])('does not count %s', async (_name, touch) => {
+    const { container } = await renderMap({ planHandoff: WINDOW_DOOR });
+    await act(async () => { touch(mapTab(container)); });
+    expect(await pressEscape()).toBe(false);
+    expect(selected()).toBe('Wastwater');
+  });
+
+  it('counts the same place opened again after another door closed it', async () => {
+    const view = await renderMap({ planHandoff: WINDOW_DOOR });
+    await view.again({ planHandoff: { ...WINDOW_DOOR, region: 'The Lakes', nonce: 2 } });
+    expect(selected()).toBeNull();
+    await view.again({ planHandoff: { ...WINDOW_DOOR, locationName: 'Wastwater', nonce: 3 } });
+    expect(await pressEscape()).toBe(true);
+  });
+
+  it('stops listening to the page when the map goes', async () => {
+    const added = vi.spyOn(document, 'addEventListener');
+    const removed = vi.spyOn(document, 'removeEventListener');
+    const { unmount } = await renderMap({ planHandoff: WINDOW_DOOR });
+    // The one listener put on all three events, in the capture phase.
+    const captured = (type) => added.mock.calls.filter(([t, , capture]) => t === type && capture === true).map((c) => c[1]);
+    const listener = captured('focusin').find((fn) => captured('pointerdown').includes(fn) && captured('keydown').includes(fn));
+    expect(listener).toBeTypeOf('function');
+    unmount();
+    for (const type of ['pointerdown', 'keydown', 'focusin']) {
+      expect(removed).toHaveBeenCalledWith(type, listener, true);
+    }
+    added.mockRestore();
+    removed.mockRestore();
   });
 });

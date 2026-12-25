@@ -21,7 +21,7 @@ function goesOverAsk({ placeBeside, mapScreen, panelShown }) {
   return !placeBeside && (mapScreen == null || mapScreen.open) && panelShown;
 }
 
-/** `arrivalSpentNonce` is MapView's ref, read when `askPanelRoom` is asked, never while this builds. */
+/** `arrivalSpentNonce` is `useBestBetArrival`'s ref, read when `askPanelRoom` is asked, never while this builds. */
 export function buildPlacePlacement({
   isMobile, selectedLoc, activeMapEvent, hideDayCard, placeBeside, mapScreen, panelShown, placeSlot, planHandoff,
   arrivalSpentNonce, windowCardsByKey, locations, selectedLocationName,
