@@ -134,7 +134,7 @@ jobs:
         uses: ./.github/actions/maven-wrapper
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@v3
+        uses: github/codeql-action/init@v4
         with:
           languages: ${{ needs.changes.outputs.docs_only == 'true' && 'javascript-typescript' || 'javascript-typescript, java-kotlin' }}
           config-file: ./.github/codeql/codeql-config.yml
@@ -150,12 +150,12 @@ jobs:
 
       - name: Perform CodeQL Analysis (Java/Kotlin)
         if: needs.changes.outputs.docs_only != 'true'
-        uses: github/codeql-action/analyze@v3
+        uses: github/codeql-action/analyze@v4
         with:
           category: "/language:java-kotlin"
 
       - name: Perform CodeQL Analysis (JavaScript/TypeScript)
-        uses: github/codeql-action/analyze@v3
+        uses: github/codeql-action/analyze@v4
         with:
           category: "/language:javascript-typescript"
 
