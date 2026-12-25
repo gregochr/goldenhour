@@ -24,6 +24,7 @@ import java.time.MonthDay;
 import java.util.List;
 import java.util.Optional;
 
+import static org.mockito.Mockito.mock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
@@ -61,7 +62,8 @@ class ForecastDataAugmentorSurgeTest {
     @BeforeEach
     void setUp() {
         augmentor = new ForecastDataAugmentor(openMeteoService, solarService, tideService,
-                new TideFactDeriver(tideService, new LunarPhaseService(new LunarCalculator()), solarService),
+                new TideFactDeriver(tideService, new LunarPhaseService(new LunarCalculator()), solarService,
+                        mock(TideLevelIndex.class)),
                 weatherAugmentedTideService, surgeCalibrationLogger,
                 new BluebellConditionService(),
                 new SeasonalWindow(MonthDay.of(4, 18), MonthDay.of(5, 18), "BLUEBELL"));

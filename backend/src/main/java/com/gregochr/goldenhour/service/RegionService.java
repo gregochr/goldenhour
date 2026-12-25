@@ -203,28 +203,14 @@ public class RegionService {
     @Transactional
     public RegionEntity setBase(Long id, SetRegionBaseRequest request) {
         RegionEntity region = findById(id);
-        String name = request.baseName() == null || request.baseName().isBlank()
-                ? null : request.baseName().trim();
-        Double lat = request.baseLat();
-        Double lon = request.baseLon();
+        Base base = checkedBase(request);
 
-        boolean anyPresent = name != null || lat != null || lon != null;
-        boolean allPresent = name != null && lat != null && lon != null;
-        if (anyPresent && !allPresent) {
-            throw new IllegalArgumentException(
-                    "A region base needs a town name, a latitude and a longitude — or none of them");
-        }
-        if (allPresent && (lat < MIN_LATITUDE || lat > MAX_LATITUDE
-                || lon < MIN_LONGITUDE || lon > MAX_LONGITUDE)) {
-            throw new IllegalArgumentException("Base coordinates are out of range");
-        }
+        boolean moved = !Objects.equals(region.getBaseLat(), base.lat())
+                || !Objects.equals(region.getBaseLon(), base.lon());
 
-        boolean moved = !Objects.equals(region.getBaseLat(), lat)
-                || !Objects.equals(region.getBaseLon(), lon);
-
-        region.setBaseName(name);
-        region.setBaseLat(lat);
-        region.setBaseLon(lon);
+        region.setBaseName(base.name());
+        region.setBaseLat(base.lat());
+        region.setBaseLon(base.lon());
         RegionEntity saved = regionRepository.save(region);
         servedEpoch.bump();
 
@@ -235,9 +221,37 @@ public class RegionService {
         }
 
         LOG.info("Region '{}' base {} (drive-time matrix {})", saved.getName(),
-                allPresent ? "set to '" + name + "'" : "cleared",
+                base.name() != null ? "set to '" + base.name() + "'" : "cleared",
                 moved ? "discarded" : "unchanged");
         return saved;
+    }
+
+    /** A checked base: all three parts, or all three null to clear it. */
+    private record Base(String name, Double lat, Double lon) {
+    }
+
+    /** Trims the town name, then refuses a partial base or one off the globe. */
+    private static Base checkedBase(SetRegionBaseRequest request) {
+        String name = request.baseName() == null || request.baseName().isBlank()
+                ? null : request.baseName().trim();
+        Base base = new Base(name, request.baseLat(), request.baseLon());
+
+        boolean anyPresent = name != null || base.lat() != null || base.lon() != null;
+        boolean allPresent = name != null && base.lat() != null && base.lon() != null;
+        if (anyPresent && !allPresent) {
+            throw new IllegalArgumentException(
+                    "A region base needs a town name, a latitude and a longitude — or none of them");
+        }
+        if (allPresent) {
+            requireOnTheGlobe(base.lat(), base.lon());
+        }
+        return base;
+    }
+
+    private static void requireOnTheGlobe(double lat, double lon) {
+        if (lat < MIN_LATITUDE || lat > MAX_LATITUDE || lon < MIN_LONGITUDE || lon > MAX_LONGITUDE) {
+            throw new IllegalArgumentException("Base coordinates are out of range");
+        }
     }
 
     /**

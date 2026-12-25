@@ -720,61 +720,65 @@ public class BriefingEvaluationService {
             } catch (IllegalArgumentException e) {
                 return;
             }
-            LocalDate evalDate = parsed.date();
-            String targetType = parsed.targetType().name();
-
             Map<String, ForecastStability> stabilityLookup = buildStabilityLookup();
 
             for (Map.Entry<String, BriefingEvaluationResult> entry : newResults.entrySet()) {
-                String locationName = entry.getKey();
-                BriefingEvaluationResult oldResult = prior.results().get(locationName);
-                if (oldResult == null) {
-                    continue;
+                BriefingEvaluationResult oldResult = prior.results().get(entry.getKey());
+                if (oldResult != null) {
+                    deltaLogRepository.save(deltaRow(cacheKey, parsed, entry, oldResult, prior.evaluatedAt(),
+                            newEvaluatedAt, stabilityLookup));
                 }
-                BriefingEvaluationResult newResult = entry.getValue();
-                ForecastStability stability = stabilityLookup.getOrDefault(
-                        locationName, ForecastStability.UNSETTLED);
-                Duration threshold = freshnessResolver.maxAgeFor(stability);
-
-                // Age is measured against THIS LOCATION's previous write where we have it, and
-                // only falls back to the region-level stamp where we do not (rows cached before
-                // the per-location stamp existed). The two are different quantities: a region's
-                // slots span several batches, so the region stamp is reset by whichever bucket
-                // landed last and a location refreshed 24h ago reads as ~0h old. That artefact is
-                // what made the sub-12h buckets of this table unreadable. age_basis records which
-                // quantity each row actually holds, so a query can exclude the ambiguous ones
-                // rather than averaging two different measurements together.
-                Instant oldStamp = oldResult.evaluatedAt();
-                String ageBasis = oldStamp != null ? AGE_BASIS_LOCATION : AGE_BASIS_CACHE_KEY;
-                if (oldStamp == null) {
-                    oldStamp = prior.evaluatedAt();
-                }
-                Duration age = Duration.between(oldStamp, newEvaluatedAt);
-
-                EvaluationDeltaLogEntity delta = new EvaluationDeltaLogEntity();
-                delta.setCacheKey(cacheKey);
-                delta.setLocationName(locationName);
-                delta.setEvaluationDate(evalDate);
-                delta.setTargetType(targetType);
-                delta.setStabilityLevel(stability.name());
-                delta.setOldEvaluatedAt(oldStamp);
-                delta.setAgeBasis(ageBasis);
-                delta.setNewEvaluatedAt(newEvaluatedAt);
-                delta.setAgeHours(java.math.BigDecimal.valueOf(
-                        age.toMinutes() / 60.0).setScale(2, java.math.RoundingMode.HALF_UP));
-                delta.setOldRating(oldResult.rating());
-                delta.setNewRating(newResult.rating());
-                if (oldResult.rating() != null && newResult.rating() != null) {
-                    delta.setRatingDelta(java.math.BigDecimal.valueOf(
-                            Math.abs(newResult.rating() - oldResult.rating())));
-                }
-                delta.setThresholdUsedHours(java.math.BigDecimal.valueOf(threshold.toHours()));
-                delta.setLoggedAt(newEvaluatedAt);
-                deltaLogRepository.save(delta);
             }
         } catch (Exception e) {
             LOG.warn("Failed to log evaluation deltas for {}: {}", cacheKey, e.getMessage());
         }
+    }
+
+    /** One location's row: how old its previous rating was, and how far the new one moved. */
+    private EvaluationDeltaLogEntity deltaRow(String cacheKey, CacheKeyFactory.CacheKey parsed,
+            Map.Entry<String, BriefingEvaluationResult> entry, BriefingEvaluationResult oldResult,
+            Instant regionStamp, Instant newEvaluatedAt, Map<String, ForecastStability> stabilityLookup) {
+        String locationName = entry.getKey();
+        BriefingEvaluationResult newResult = entry.getValue();
+        ForecastStability stability = stabilityLookup.getOrDefault(
+                locationName, ForecastStability.UNSETTLED);
+        Duration threshold = freshnessResolver.maxAgeFor(stability);
+
+        // Age is measured against THIS LOCATION's previous write where we have it, and
+        // only falls back to the region-level stamp where we do not (rows cached before
+        // the per-location stamp existed). The two are different quantities: a region's
+        // slots span several batches, so the region stamp is reset by whichever bucket
+        // landed last and a location refreshed 24h ago reads as ~0h old. That artefact is
+        // what made the sub-12h buckets of this table unreadable. age_basis records which
+        // quantity each row actually holds, so a query can exclude the ambiguous ones
+        // rather than averaging two different measurements together.
+        Instant oldStamp = oldResult.evaluatedAt();
+        String ageBasis = oldStamp != null ? AGE_BASIS_LOCATION : AGE_BASIS_CACHE_KEY;
+        if (oldStamp == null) {
+            oldStamp = regionStamp;
+        }
+        Duration age = Duration.between(oldStamp, newEvaluatedAt);
+
+        EvaluationDeltaLogEntity delta = new EvaluationDeltaLogEntity();
+        delta.setCacheKey(cacheKey);
+        delta.setLocationName(locationName);
+        delta.setEvaluationDate(parsed.date());
+        delta.setTargetType(parsed.targetType().name());
+        delta.setStabilityLevel(stability.name());
+        delta.setOldEvaluatedAt(oldStamp);
+        delta.setAgeBasis(ageBasis);
+        delta.setNewEvaluatedAt(newEvaluatedAt);
+        delta.setAgeHours(java.math.BigDecimal.valueOf(
+                age.toMinutes() / 60.0).setScale(2, java.math.RoundingMode.HALF_UP));
+        delta.setOldRating(oldResult.rating());
+        delta.setNewRating(newResult.rating());
+        if (oldResult.rating() != null && newResult.rating() != null) {
+            delta.setRatingDelta(java.math.BigDecimal.valueOf(
+                    Math.abs(newResult.rating() - oldResult.rating())));
+        }
+        delta.setThresholdUsedHours(java.math.BigDecimal.valueOf(threshold.toHours()));
+        delta.setLoggedAt(newEvaluatedAt);
+        return delta;
     }
 
     /**
