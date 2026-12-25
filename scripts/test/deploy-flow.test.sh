@@ -90,6 +90,13 @@ EOF
 for a in "$@"; do case "$a" in /home/gregochr/*) exit 0 ;; esac; done
 exec /bin/mkdir "$@"
 EOF
+    # Records what the script creates, so the cleanup check below looks at this run's own directory only.
+    cat > "$CASE/bin/mktemp" <<EOF
+#!/bin/bash
+made="\$("$(PATH="$ORIGINAL_PATH" command -v mktemp)" "\$@")" || exit
+echo "\$made" >> "$CASE/mktemp.log"
+echo "\$made"
+EOF
     chmod +x "$CASE"/bin/* "$CASE"/fixture/scripts/*.sh
 
     : > "$CASE/events.log"
@@ -118,7 +125,9 @@ assert_contains "the smoke sees the version and the password" "$EV" "smoke versi
 assert_contains "images are recorded on success" "$EV" "record"
 assert_not_contains "no rollback" "$EV" "rollback"
 assert_not_contains "the password is never printed" "$OUT" "$SECRET"
-assert_eq "the scripts directory was cleaned up" 0 "$(find /tmp -maxdepth 1 -name 'goldenhour-release-scripts.*' -newer "$CASE/deploy-script.sh" 2>/dev/null | wc -l)"
+SCRIPTS_DIR="$(grep '^/tmp/goldenhour-release-scripts\.' "$CASE/mktemp.log")"
+assert_contains "the script made its scripts directory" "$SCRIPTS_DIR" "/tmp/goldenhour-release-scripts."
+assert_eq "the scripts directory was cleaned up" gone "$([[ -e "$SCRIPTS_DIR" ]] && echo left || echo gone)"
 
 echo "-- no smoke password configured: the smoke is still run, and sees none"
 new_case

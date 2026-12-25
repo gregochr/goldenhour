@@ -178,15 +178,17 @@ export function PeekEarlierHeader() {
 }
 
 /**
- * The quiet line drawn in the Load row's place.
+ * A quiet line in the sheet's EARLIER group: the day that loaded empty, or the day that failed to load.
  *
- * @param {{line: string}} props the line
+ * @param {object} props
+ * @param {string} props.line the sentence
+ * @param {string} [props.testId] which of the two it is, for tests
  */
-export function PeekNoStoredLine({ line }) {
-  return <div data-testid="wf-map-peek-none" className="wf-map-peek-none">{line}</div>;
+export function PeekNoStoredLine({ line, testId = 'wf-map-peek-none' }) {
+  return <div data-testid={testId} className="wf-map-peek-none">{line}</div>;
 }
 
-PeekNoStoredLine.propTypes = { line: PropTypes.string.isRequired };
+PeekNoStoredLine.propTypes = { line: PropTypes.string.isRequired, testId: PropTypes.string };
 
 /**
  * The EARLIER group's Load row.
