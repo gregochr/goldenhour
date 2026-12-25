@@ -294,7 +294,7 @@ describe('when the day lands', () => {
 
     await finish(ctl, T3, { sunrise: sunrise(T3) });
 
-    if (!screen.queryByTestId('star-filter-1')) fireEvent.click(screen.getByTestId('wf-filters-chip'));
+    // Still open: `‹` starts the load and closes nothing (the phone sheet's Load row is the one that closes).
     expect(screen.getByTestId('star-filter-1')).toHaveAttribute('aria-pressed', 'false');
   });
 
