@@ -53,6 +53,19 @@ describe('DataSplitLayout focus bookkeeping', () => {
     expect(screen.getByTestId('grid-row-6')).toHaveFocus();
   });
 
+  it('focuses the title for a new entry under an unchanged focusKey, as the Runs cycles have it', () => {
+    const view = renderLayout(open(1, { focusKey: 'cycle' }));
+    screen.getByTestId('search').focus();
+    view.update(open(2, { focusKey: 'cycle' }));
+    expect(screen.getByTestId('title')).toHaveFocus();
+  });
+
+  it('does not scroll the page as a desktop panel closes', () => {
+    const view = renderLayout(open(5));
+    view.update(SHUT);
+    expect(window.scrollTo).not.toHaveBeenCalled();
+  });
+
   it('returns focus to the open entry\'s row when the key is still passed as the panel closes', () => {
     const view = renderLayout(open(5));
     view.update({ panel: null, selectionKey: 6 });

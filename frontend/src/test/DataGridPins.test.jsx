@@ -145,6 +145,14 @@ describe('DataGrid rows', () => {
     expect(second).toHaveFocus();
   });
 
+  it('keeps the same row nodes as the selection moves between them', () => {
+    const { rerenderGrid } = renderGrid({ selectedId: 1 });
+    const before = [screen.getByTestId('grid-row-1'), screen.getByTestId('grid-row-2')];
+    rerenderGrid({ selectedId: 2 });
+    expect(screen.getByTestId('grid-row-1')).toBe(before[0]);
+    expect(screen.getByTestId('grid-row-2')).toBe(before[1]);
+  });
+
   it('calls the latest onSelect with the latest row object', () => {
     const { rerenderGrid } = renderGrid();
     const onSelect = vi.fn();
