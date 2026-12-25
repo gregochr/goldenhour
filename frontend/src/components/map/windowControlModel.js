@@ -203,9 +203,9 @@ export function keyAction(key, target, open) {
   return key === 'Escape' && open ? 'close' : null;
 }
 
-/** The status region's text: the fetch in flight, else the empty-day line, else nothing. */
-export function statusText(loading, olderDayLoadingLabel, noStoredLine) {
-  return loading ? `Loading ${olderDayLoadingLabel}…` : (noStoredLine ?? '');
+/** The status region's text: the fetch in flight, else a failed load, else the empty-day line, else nothing. */
+export function statusText(loading, olderDayLoadingLabel, noStoredLine, failedLine = null) {
+  return loading ? `Loading ${olderDayLoadingLabel}…` : (failedLine ?? noStoredLine ?? '');
 }
 
 /** The `‹` stepper's accessible name: the fetch it will do on the oldest window, else the neighbour's. */
