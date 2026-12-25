@@ -6,6 +6,7 @@ import KvList from '../data/KvList.jsx';
 import StatusDot from '../data/StatusDot.jsx';
 import DispositionBreakdown from '../DispositionBreakdown.jsx';
 import { CallsSection, DiagnosticsSection, EvaluationsSection } from './JobRunSections.jsx';
+import PanelStateText from './PanelStateText.jsx';
 import useJobRunCalls from '../../hooks/useJobRunCalls.js';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { evaluationRows, scopeItems } from '../../utils/jobRunPanel.js';
@@ -23,6 +24,111 @@ function metaLine(detail) {
   const span = start && end ? `${start} → ${end}` : start;
   return [groupLabel(detail.group), `job run #${run.id}`, runStatusView(detail.status).label, span]
     .filter(Boolean).join(' · ');
+}
+
+/** "‹ Cycle #412" above the title, for a batch opened from its cycle. A phone carries it in its own back bar. */
+function BackRow({ label, onBack, isMobile }) {
+  if (!onBack || !label || isMobile) return null;
+  return (
+    <button
+      type="button"
+      className="flex min-h-11 shrink-0 items-center gap-1 border-b border-line px-[18px] text-left text-ctl font-medium text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
+      onClick={onBack}
+      data-testid="job-run-back"
+    >
+      <span aria-hidden="true">&lsaquo;</span>
+      {label}
+    </button>
+  );
+}
+
+BackRow.propTypes = { label: PropTypes.string, onBack: PropTypes.func, isMobile: PropTypes.bool.isRequired };
+
+/** The Scope section's rows: {@code scopeItems}, with the batch status as a dot and the strategies as tags. */
+function scopeRows(detail) {
+  const { items, strategies } = scopeItems(detail);
+  const rows = items.map(statusCell);
+  if (strategies.length > 0) {
+    rows.push({ label: 'Strategies', testId: 'job-run-strategies', value: <StrategyTags strategies={strategies} /> });
+  }
+  return rows;
+}
+
+/** A batch-status row reads as a dot with its words; every other row is as served. */
+function statusCell(item) {
+  if (!item.batchStatus) return item;
+  const view = batchStatusView(item.value);
+  return { ...item, value: <StatusDot tone={view.tone} halo={view.halo}>{view.label}</StatusDot> };
+}
+
+/** The strategy names of a run as tags, a JFDI one in amber. */
+function StrategyTags({ strategies }) {
+  return (
+    <span className="flex flex-wrap gap-1">
+      {strategies.map((tag) => (
+        <span
+          key={tag.name}
+          className={`rounded-sm border px-1.5 py-px tabular-nums text-meta ${
+            tag.jfdi ? 'border-caution/60 text-caution' : 'border-edge text-ink-2'
+          }`}
+          data-testid={`job-run-strategy-${tag.name}`}
+        >
+          {tag.label}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+StrategyTags.propTypes = { strategies: PropTypes.arrayOf(PropTypes.object).isRequired };
+
+/** The panel title and its look: a batch's id, mid-truncated, else the run's name, type or "Job run". */
+function panelTitle(detail) {
+  const batchId = anthropicBatchId(detail);
+  if (batchId != null) return { title: midTruncate(batchId), titleClassName: BATCH_TITLE_CLASS };
+  return { title: detail.name || detail.run.runType || 'Job run', titleClassName: undefined };
+}
+
+/** Where the live progress is: under this line when the layout puts it here, else on the Runs list. */
+function ProgressNote({ progress }) {
+  return (
+    <PanelSection label="Progress" testId="job-run-progress-note">
+      <p className="text-ctl text-ink-2">
+        {progress ? 'Following this run live below.' : 'Following this run live in the progress panel on the Runs list.'}
+      </p>
+      {progress && <div className="mt-3">{progress}</div>}
+    </PanelSection>
+  );
+}
+
+ProgressNote.propTypes = { progress: PropTypes.node };
+
+/** The served note under the title, tinted by its tone, beside the run's status. */
+function NoteBox({ note, tone, status }) {
+  return (
+    <div className="border-b border-line px-[18px] py-3 max-[639px]:px-4" data-testid="job-run-note">
+      <p className={`flex items-center gap-2 text-ctl ${noteToneClass(tone)}`}>
+        <StatusDot tone={status.tone} halo={status.halo}>{status.label}</StatusDot>
+        <span className="min-w-0 break-words [overflow-wrap:anywhere]">{note}</span>
+      </p>
+    </div>
+  );
+}
+
+NoteBox.propTypes = { note: PropTypes.string.isRequired, tone: PropTypes.string, status: PropTypes.object.isRequired };
+
+/** The run's calls. They reload quietly when the run's own figures move (a running run finishing, a batch landing). */
+function useScopedCalls(detail) {
+  const run = detail?.run ?? null;
+  const reloadKey = run ? `${detail.status}|${run.completedAt}|${run.succeeded}|${run.failed}` : '';
+  const calls = useJobRunCalls(run?.id ?? null, run?.runType ?? null, reloadKey);
+  return { run, calls };
+}
+
+/** Whether every section is empty once the calls have settled and no live panel is following the run. */
+function hasNothingToShow({ calls, rows, dispositionCount, isActiveRun }) {
+  return !calls.loading && !calls.error && rows.length === 0 && calls.apiCalls.length === 0
+    && calls.batchSummary == null && dispositionCount === 0 && !isActiveRun;
 }
 
 /**
@@ -48,109 +154,52 @@ function metaLine(detail) {
  *   split and overlay (on a phone the layout's own back bar carries the same label, so no second back row is drawn)
  */
 export default function JobRunPanel({
-  detail = null, loading, error = null, notFound = false, isActiveRun = false, onClose, backLabel = undefined,
-  onBack = undefined, progress = null,
+  detail = null, loading, error = null, notFound = false, isActiveRun = false, onClose, backLabel, onBack,
+  progress = null,
 }) {
   const isMobile = useIsMobile();
-  const backRow = onBack && backLabel && !isMobile ? (
-    <button
-      type="button"
-      className="flex min-h-11 shrink-0 items-center gap-1 border-b border-line px-[18px] text-left text-ctl font-medium text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
-      onClick={onBack}
-      data-testid="job-run-back"
-    >
-      <span aria-hidden="true">&lsaquo;</span>
-      {backLabel}
-    </button>
-  ) : null;
-  const run = detail?.run ?? null;
-  // The calls reload quietly when the run's own figures move (a running run finishing, a batch landing).
-  const reloadKey = run ? `${detail.status}|${run.completedAt}|${run.succeeded}|${run.failed}` : '';
-  const calls = useJobRunCalls(run?.id ?? null, run?.runType ?? null, reloadKey);
+  const backRow = <BackRow label={backLabel} onBack={onBack} isMobile={isMobile} />;
+  const { run, calls } = useScopedCalls(detail);
   const [dispositions, setDispositions] = useState({ id: null, count: null });
 
   if (!detail) {
-    let message = 'Loading...';
-    if (notFound) message = 'This job run no longer exists.';
-    else if (error) message = error;
     return (
       <>
       {backRow}
       <PanelShell title="Job run" onClose={onClose} testIdPrefix="job-run-panel">
-        <p
-          className={`px-[18px] py-4 text-sm ${error && !loading ? 'text-danger' : 'text-ink-3'}`}
-          data-testid="job-run-panel-state"
-        >
-          {message}
-        </p>
+        <PanelStateText
+          testId="job-run-panel-state"
+          loading={loading}
+          error={error}
+          notFound={notFound}
+          goneText="This job run no longer exists."
+        />
       </PanelShell>
       </>
     );
   }
 
   const status = runStatusView(detail.status);
-  const batchId = anthropicBatchId(detail);
-  const isBatch = batchId != null;
-  const title = isBatch ? midTruncate(batchId) : (detail.name || run.runType || 'Job run');
-  const { items, strategies } = scopeItems(detail);
-  const rows = items.map((item) => (item.batchStatus ? {
-    ...item,
-    value: <StatusDot tone={batchStatusView(item.value).tone} halo={batchStatusView(item.value).halo}>{batchStatusView(item.value).label}</StatusDot>,
-  } : item));
-  if (strategies.length > 0) {
-    rows.push({
-      label: 'Strategies',
-      testId: 'job-run-strategies',
-      value: (
-        <span className="flex flex-wrap gap-1">
-          {strategies.map((tag) => (
-            <span
-              key={tag.name}
-              className={`rounded-sm border px-1.5 py-px tabular-nums text-meta ${
-                tag.jfdi ? 'border-caution/60 text-caution' : 'border-edge text-ink-2'
-              }`}
-              data-testid={`job-run-strategy-${tag.name}`}
-            >
-              {tag.label}
-            </span>
-          ))}
-        </span>
-      ),
-    });
-  }
+  const { title, titleClassName } = panelTitle(detail);
+  const rows = scopeRows(detail);
 
   const dispositionCount = dispositions.id === run.id ? dispositions.count : null;
-  const nothingToShow = !calls.loading && !calls.error && rows.length === 0 && calls.apiCalls.length === 0
-    && calls.batchSummary == null && dispositionCount === 0 && !isActiveRun;
+  const nothingToShow = hasNothingToShow({ calls, rows, dispositionCount, isActiveRun });
 
   return (
     <>
     {backRow}
     <PanelShell
       title={title}
-      titleClassName={isBatch ? BATCH_TITLE_CLASS : undefined}
+      titleClassName={titleClassName}
       subtitle={<span data-testid="job-run-meta">{metaLine(detail)}</span>}
       onClose={onClose}
       testIdPrefix="job-run-panel"
       testId="job-run-panel"
     >
-      {isActiveRun && (
-        <PanelSection label="Progress" testId="job-run-progress-note">
-          <p className="text-ctl text-ink-2">
-            {progress ? 'Following this run live below.' : 'Following this run live in the progress panel on the Runs list.'}
-          </p>
-          {progress && <div className="mt-3">{progress}</div>}
-        </PanelSection>
-      )}
+      {isActiveRun && <ProgressNote progress={progress} />}
 
-      {detail.note && (
-        <div className="border-b border-line px-[18px] py-3 max-[639px]:px-4" data-testid="job-run-note">
-          <p className={`flex items-center gap-2 text-ctl ${noteToneClass(detail.noteTone)}`}>
-            <StatusDot tone={status.tone} halo={status.halo}>{status.label}</StatusDot>
-            <span className="min-w-0 break-words [overflow-wrap:anywhere]">{detail.note}</span>
-          </p>
-        </div>
-      )}
+      {detail.note && <NoteBox note={detail.note} tone={detail.noteTone} status={status} />}
 
       {(rows.length > 0) && (
         <PanelSection label="Scope" testId="job-run-scope">

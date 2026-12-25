@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useLayoutEffect } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
@@ -25,7 +25,8 @@ const spy = { current: null, values: [] };
 function Screen() {
   const f = useFavourites();
   const upsell = useFavouriteUpsell();
-  useEffect(() => { spy.current = f; spy.values.push(f); });
+  // A layout effect: it runs in the commit itself, so once the DOM shows a value this copy holds it too.
+  useLayoutEffect(() => { spy.current = f; spy.values.push(f); });
   return (
     <>
       <span data-testid="status">{f.status}</span>

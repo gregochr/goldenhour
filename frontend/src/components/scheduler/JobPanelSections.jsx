@@ -52,6 +52,15 @@ NextFiresList.propTypes = { fires: PropTypes.arrayOf(PropTypes.string), paused: 
 /** The marker for a fire that was not on the schedule: Run now, a catch-up after a missed fire, or a cycle retry. */
 const TRIGGER_MARKER = { MANUAL: 'Manual', CATCH_UP: 'Catch-up', RETRY: 'Retry' };
 
+/** How long this usually takes, in words; empty when the detail serves no figure. */
+function typicalText(detail, cycle) {
+  const seconds = detail?.typicalDurationSeconds;
+  if (seconds == null) return '';
+  return cycle || detail.typicalDurationBasis === 'runs'
+    ? `a cycle typically takes ${formatSeconds(seconds)}`
+    : `typically ${formatSeconds(seconds)}`;
+}
+
 /**
  * The Last run section: the newest scheduler fire's status, when, how long it took and the job's own one-line result,
  * with "Latest run in Runs →" when the server can attribute a run to the job (it served {@code lastRun}, which may
@@ -69,13 +78,7 @@ export function LastRunSection({ job, detail }) {
   const status = fire ? fireStatusView(fire.status) : null;
   const cycle = isCycleJob(job.jobKey);
   const took = fire && !cycle ? fireTook(fire) : '';
-  const typicalSeconds = detail?.typicalDurationSeconds;
-  let typical = '';
-  if (typicalSeconds != null) {
-    typical = cycle || detail.typicalDurationBasis === 'runs'
-      ? `a cycle typically takes ${formatSeconds(typicalSeconds)}`
-      : `typically ${formatSeconds(typicalSeconds)}`;
-  }
+  const typical = typicalText(detail, cycle);
   const marker = fire ? TRIGGER_MARKER[fire.trigger] : null;
   let footer = null;
   if (job.lastRun == null && !job.runGroup) {
@@ -149,6 +152,40 @@ function joinWords(words) {
 /** The pounds figure to the penny. */
 const pounds = (value) => `£${Number(value).toFixed(2)}`;
 
+/** The 30-day figure: no runs, no figure (with the server's reason), or the pounds with their notes. */
+function costFigure(cost) {
+  if (cost?.gbp != null && cost.runs === 0) {
+    return (
+      <p className="text-ctl text-ink-2" data-testid="scheduler-panel-cost-no-runs">
+        No runs in the last 30 days.
+      </p>
+    );
+  }
+  if (cost?.gbp == null) {
+    return (
+      <p className="text-ctl text-ink-2" data-testid="scheduler-panel-cost-unavailable">
+        {cost?.reason ?? 'No cost figure is available for this job.'}
+      </p>
+    );
+  }
+  const notes = [];
+  if (cost.complete === false) notes.push('Some costs are still unknown, so this is a floor.');
+  const counted = (cost.includes ?? []).map((key) => INCLUDES_WORDS[key]).filter(Boolean);
+  if (counted.length > 0) notes.push(`Counts ${joinWords(counted)}.`);
+  if (cost.inclManual) notes.push('Includes manual runs.');
+  return (
+    <>
+      <p className="text-ctl text-ink" data-testid="scheduler-panel-cost-figure">
+        {pounds(cost.gbp)} over the last 30 days
+        {cost.perRun != null && <> {'·'} about {pounds(cost.perRun)} a run</>}
+      </p>
+      {notes.length > 0 && (
+        <p className="mt-1 text-xs text-ink-2" data-testid="scheduler-panel-cost-notes">{notes.join(' ')}</p>
+      )}
+    </>
+  );
+}
+
 /**
  * The Claude cost section. A job that calls Claude shows its last-30-days spend and about what a run costs (from the
  * panel's detail: loading and error states included), with a note when a cost is still unknown or manual runs are
@@ -174,37 +211,7 @@ export function ClaudeCostSection({ catalogue, detail, loading, error }) {
   } else if (error || detail == null) {
     body = <p className="text-xs text-danger" data-testid="scheduler-panel-cost-error">Couldn&apos;t load the Claude cost.</p>;
   } else {
-    const cost = detail.claudeCost30d;
-    if (cost != null && cost.gbp != null && cost.runs === 0) {
-      body = (
-        <p className="text-ctl text-ink-2" data-testid="scheduler-panel-cost-no-runs">
-          No runs in the last 30 days.
-        </p>
-      );
-    } else if (cost == null || cost.gbp == null) {
-      body = (
-        <p className="text-ctl text-ink-2" data-testid="scheduler-panel-cost-unavailable">
-          {cost?.reason ?? 'No cost figure is available for this job.'}
-        </p>
-      );
-    } else {
-      const notes = [];
-      if (cost.complete === false) notes.push('Some costs are still unknown, so this is a floor.');
-      const counted = (cost.includes ?? []).map((key) => INCLUDES_WORDS[key]).filter(Boolean);
-      if (counted.length > 0) notes.push(`Counts ${joinWords(counted)}.`);
-      if (cost.inclManual) notes.push('Includes manual runs.');
-      body = (
-        <>
-          <p className="text-ctl text-ink" data-testid="scheduler-panel-cost-figure">
-            {pounds(cost.gbp)} over the last 30 days
-            {cost.perRun != null && <> {'·'} about {pounds(cost.perRun)} a run</>}
-          </p>
-          {notes.length > 0 && (
-            <p className="mt-1 text-xs text-ink-2" data-testid="scheduler-panel-cost-notes">{notes.join(' ')}</p>
-          )}
-        </>
-      );
-    }
+    body = costFigure(detail.claudeCost30d);
   }
   return <PanelSection label="Claude cost" testId="scheduler-panel-cost">{body}</PanelSection>;
 }
