@@ -20,7 +20,7 @@ import { viewlineDrawable } from '../utils/viewlineDrawable.js';
 
 /** The alert state, which night is live, and the viewline with its Lite upsell. */
 function useMapAurora({ role, eventType, nightDate }) {
-  const { status: auroraStatus, liteAlert, loading: auroraStatusLoading } = useAuroraStatus();
+  const { status: auroraStatus, liteAlert } = useAuroraStatus();
   // The night aurora results are keyed to — from the backend, which owns the dusk/dawn rule.
   // Falls back to the local calendar date when status is absent (LITE, failed fetch, or a backend
   // older than the field), which is the behaviour this replaced — and once a status the provider is
@@ -86,7 +86,7 @@ function useMapAurora({ role, eventType, nightDate }) {
   // it will draw (`viewlineDrawable`, shared with the overlay so the two cannot drift).
   const viewlineShown = viewlineEligible && viewlineDrawable(viewline);
   return {
-    auroraStatus, auroraStatusLoading, auroraNight, auroraAlertNight, auroraAlertLevel, liveAuroraOnScreen,
+    auroraStatus, auroraNight, auroraAlertNight, auroraAlertLevel, liveAuroraOnScreen,
     viewlineEligible,
     setViewlineUpsellDismissed, showViewlineUpsell, viewline, viewlineShown,
   };
@@ -99,7 +99,7 @@ function useMapAurora({ role, eventType, nightDate }) {
  */
 export function useMapNight({ role, eventType, nightDate }) {
   const aurora = useMapAurora({ role, eventType, nightDate });
-  const { auroraStatus, auroraStatusLoading } = aurora;
+  const { auroraStatus } = aurora;
   // The night answers (live aurora scores, the stored-aurora and astro answers and retry records, the
   // available-dates lists, the Lite reader's served nights): `hooks/useNightAnswers.js`. The preview
   // maps and the rows derived from them come from `useMapNightPreview`, which MapView calls where the
@@ -111,9 +111,10 @@ export function useMapNight({ role, eventType, nightDate }) {
   // (non-simulated) stored result when this map asked, and is asked for once, when this map mounts (again only if
   // the role changes), so it never learns of a night stored after it answered. ⚠️ A stored run on some OTHER night
   // does not hold the mode: that night's row is not this one, and the map said "No forecast". While the status or
-  // the list has not answered, a row may be on its way, so the mode holds; a failed request answers as none.
+  // the list has not answered, a row may be on its way, so the mode holds; a failed list request answers as none.
+  // A null status is no answer: it is what the first load holds, and what one 401 or 403 poll sets.
   const auroraAvailable = role !== 'LITE_USER'
-    && (auroraStatus?.active === true || Boolean(auroraStatusLoading) || !auroraDatesLoaded
+    && (auroraStatus == null || auroraStatus.active === true || !auroraDatesLoaded
       || auroraAvailableDates.includes(nightDate));
   return { ...aurora, ...answers, auroraAvailable };
 }

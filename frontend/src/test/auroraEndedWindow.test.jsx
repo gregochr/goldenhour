@@ -9,7 +9,7 @@ import { getAuroraForecastAvailableDates } from '../api/auroraApi.js';
  * What the map does when it is in aurora mode and the alert ends: whether it leaves, and where it lands. The four
  * hooks run here in the order `MapView` runs them, with a parent that holds the date as `App` does.
  */
-const alert = vi.hoisted(() => ({ status: null, loading: false }));
+const alert = vi.hoisted(() => ({ status: null }));
 vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ ...alert }) }));
 vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
 vi.mock('../api/auroraApi.js', () => ({
@@ -46,11 +46,12 @@ afterEach(() => { vi.useRealTimers(); });
 /** Mounts the hooks at `at`, in aurora mode on `date`, with a live alert for `night`. */
 async function mount({
   at = '15:00', night = TODAY, date = night, stored = [], dates = 'answered', role = 'PRO_USER', live = true,
-  locations = LOCATIONS, forecastDates = [YESTERDAY, TODAY, TOMORROW], handler = true, loading = false,
+  locations = LOCATIONS, forecastDates = [YESTERDAY, TODAY, TOMORROW], handler = true, answeredStatus = true,
 } = {}) {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(`${TODAY}T${at}:00Z`));
-  Object.assign(alert, { status: { level: 'MODERATE', active: live, currentNightDate: night }, loading });
+  alert.status = answeredStatus ? { level: 'MODERATE', active: live, currentNightDate: night } : null;
+  const showUnrated = vi.fn();
   let answer;
   getAuroraForecastAvailableDates.mockReset().mockImplementation(() => new Promise((resolve, reject) => {
     answer = () => resolve(stored);
@@ -64,7 +65,7 @@ async function mount({
     const window = useMapWindowState({ locations, date: held });
     const host = useMapNight({ role, eventType: window.eventType, nightDate: window.nightDate });
     useMapWindowResets({
-      ...window, ...host, setShowUnrated: () => {}, autoEventType: null, locations, date: held, forecastDates,
+      ...window, ...host, setShowUnrated: showUnrated, autoEventType: null, locations, date: held, forecastDates,
       onSelectDate,
     });
     useAuroraAutoJump({
@@ -73,15 +74,16 @@ async function mount({
     return { ...window, date: held, moveTo: setHeld };
   });
   await act(async () => { view.result.current.setEventType('AURORA'); });
-  const endAlert = async (change = () => {}) => {
+  const poll = async (status, change = () => {}) => {
     await act(async () => {
-      alert.status = { ...alert.status, level: 'QUIET', active: false };
+      alert.status = status;
       change(view.result.current);
       view.rerender();
     });
   };
+  const endAlert = (change) => poll({ ...alert.status, level: 'QUIET', active: false }, change);
   const shows = () => [view.result.current.date, view.result.current.eventType];
-  return { view, selected, shows, endAlert, answer: async () => { await act(async () => answer()); } };
+  return { view, selected, shows, poll, endAlert, showUnrated, answer: async () => { await act(async () => answer()); } };
 }
 
 describe('an alert ending while the map is in aurora mode', () => {
@@ -114,8 +116,33 @@ describe('an alert ending while the map is in aurora mode', () => {
   });
 
   it('holds while the status has not answered', async () => {
-    const map = await mount({ live: false, loading: true });
+    const map = await mount({ answeredStatus: false, stored: [OLDER] });
     expect(map.shows()).toEqual([TODAY, 'AURORA']);
+  });
+
+  it('stays through one null poll of a live alert, and after the good one that follows', async () => {
+    const map = await mount({ stored: [OLDER] });
+    const live = { level: 'MODERATE', active: true, currentNightDate: TODAY };
+    await map.poll(null);
+    expect(map.shows()).toEqual([TODAY, 'AURORA']);
+    await map.poll(live);
+    expect(map.shows()).toEqual([TODAY, 'AURORA']);
+    expect(map.selected).not.toHaveBeenCalled();
+  });
+
+  it('leaves when the answer after a null poll says the alert has ended', async () => {
+    const map = await mount({ stored: [OLDER] });
+    await map.poll(null);
+    await map.poll({ level: 'QUIET', active: false, currentNightDate: TODAY });
+    expect(map.shows()).toEqual([TODAY, 'SUNSET']);
+  });
+
+  it('turns the unknown lens off and arms no forwarded date when it lands on the date already held', async () => {
+    const map = await mount({ stored: [OLDER] });
+    await map.endAlert();
+    expect(map.shows()).toEqual([TODAY, 'SUNSET']);
+    expect(map.showUnrated.mock.calls).toEqual([[false]]);
+    expect(map.view.result.current.forwardedDateRef.current).toBeNull();
   });
 
   it('lets a Lite reader out at once, whose dates list is never asked for', async () => {
