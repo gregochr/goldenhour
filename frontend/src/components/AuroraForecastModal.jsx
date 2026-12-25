@@ -2,6 +2,7 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import Modal from './shared/Modal.jsx';
 import useAuroraForecastRun from '../hooks/useAuroraForecastRun.js';
+import { ignoreHeldKey } from '../utils/paidRuns.js';
 
 /** Rough cost estimate per Claude call in USD (Haiku model). */
 const COST_PER_NIGHT_USD = 0.01;
@@ -104,6 +105,7 @@ function ForecastFooter({ selectedCount, running, onClose, onRun }) {
         {/* aria-disabled while running: a disabled button would drop the focus to the page. */}
         <button
           onClick={onRun}
+          onKeyDown={ignoreHeldKey}
           disabled={selectedCount === 0}
           aria-disabled={running || undefined}
           className="px-4 py-1.5 text-sm font-medium bg-astro hover:bg-astro-bright text-on-ink rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:cursor-not-allowed"

@@ -70,6 +70,8 @@ export default function useAuroraForecastRun({ onClose, onComplete }) {
       onComplete(result);
       onClose();
     } catch (err) {
+      // What follows a run can throw after `done` is set; the dialog must not stay on "Running…".
+      setDone(false);
       setError(err?.response?.status === 409 ? BUSY_MESSAGE : 'Aurora forecast run failed. Check the logs for details.');
     } finally {
       releasePaidRun(AURORA_FORECAST_RUN);

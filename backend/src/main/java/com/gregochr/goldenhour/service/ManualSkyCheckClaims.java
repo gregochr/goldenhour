@@ -32,6 +32,7 @@ final class ManualSkyCheckClaims {
      * @param fixtures       the names of the fixtures scored
      */
     record Check(EvaluationModel model, int runsPerFixture, Set<String> fixtures) {
+        // All three on purpose: overlapping checks with different settings are a deliberate choice.
     }
 
     private final Set<Check> running = new HashSet<>();

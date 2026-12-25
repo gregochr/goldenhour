@@ -26,6 +26,14 @@ export function claimPaidRun(key) {
   return true;
 }
 
+/**
+ * {@code onKeyDown} for a button that sends a paid run: a held Enter clicks once. Without it a quick failure frees the
+ * button, which still has the focus, and the key's repeats send the run again.
+ */
+export const ignoreHeldKey = (event) => {
+  if (event.repeat) event.preventDefault();
+};
+
 /** @param {string} key the run whose answer has come */
 export function releasePaidRun(key) {
   if (running.delete(key)) notify();

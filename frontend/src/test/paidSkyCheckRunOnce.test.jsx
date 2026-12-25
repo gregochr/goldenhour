@@ -6,6 +6,7 @@ import { TAB_STORAGE_KEY } from '../utils/skyEval.js';
 import { getSkyEvalOverview, startSkyEvalCheck } from '../api/skyRatingEvalApi';
 import { getAvailableModels } from '../api/modelsApi';
 import { AVAILABLE, overview } from './skyEvalFixtures.js';
+import { pressEnter } from './heldKey.js';
 
 vi.mock('../api/skyRatingEvalApi', () => ({ getSkyEvalOverview: vi.fn(), startSkyEvalCheck: vi.fn() }));
 vi.mock('../api/modelsApi', () => ({ getAvailableModels: vi.fn() }));
@@ -104,13 +105,35 @@ describe('Sky Eval starting a check', () => {
     expect(startSkyEvalCheck).toHaveBeenCalledTimes(1);
   });
 
-  it('words a 409 as busy', async () => {
+  it('shows the sentence a 409 carries, which names the busy model', async () => {
     await runCheck();
 
     await refuse(409);
 
-    expect(screen.getByTestId('sky-eval-check-error')).toHaveTextContent(BUSY);
+    expect(screen.getByTestId('sky-eval-check-error')).toHaveTextContent('A check of SONNET is already running.');
     expect(openButton()).toBeEnabled();
+  });
+
+  it('words a 409 with no sentence as busy', async () => {
+    await runCheck();
+
+    await act(async () => { request.reject({ response: { status: 409 } }); });
+
+    expect(screen.getByTestId('sky-eval-check-error')).toHaveTextContent(BUSY);
+  });
+
+  it('sends one check for a held Enter through a quick failure, and another for a fresh press', async () => {
+    startSkyEvalCheck.mockRejectedValue(new Error('refused'));
+    await mount();
+    await click('sky-eval-open-check');
+    const button = () => screen.getByTestId('sky-eval-check-run');
+
+    await pressEnter(button());
+    await pressEnter(button(), { repeat: true });
+    expect(startSkyEvalCheck).toHaveBeenCalledTimes(1);
+
+    await pressEnter(button());
+    expect(startSkyEvalCheck).toHaveBeenCalledTimes(2);
   });
 
   it('still shows the server sentence for any other failure', async () => {

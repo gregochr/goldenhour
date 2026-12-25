@@ -113,9 +113,12 @@ class AuroraForecastRunGuardTest {
         holdTheFirstFetch();
         CompletableFuture<AuroraForecastRunResponse> first = startFirst();
 
-        assertThatThrownBy(() -> service.runForecast(ONE_NIGHT))
-                .isInstanceOf(RunInProgressException.class)
-                .hasMessage("An aurora forecast run is already in progress. Wait for it to finish.");
+        // Twice: a refused caller must not free the guard the first run holds.
+        for (int attempt = 0; attempt < 2; attempt++) {
+            assertThatThrownBy(() -> service.runForecast(ONE_NIGHT))
+                    .isInstanceOf(RunInProgressException.class)
+                    .hasMessage("An aurora forecast run is already in progress. Wait for it to finish.");
+        }
 
         letFirstFinish.countDown();
         assertThat(first.get(20, TimeUnit.SECONDS).nights()).hasSize(1);

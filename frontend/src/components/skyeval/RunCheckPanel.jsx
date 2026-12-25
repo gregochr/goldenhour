@@ -7,6 +7,7 @@ import {
 } from '../../utils/skyEval.js';
 import { CARD_CLASS, ModelName, ProdTag, VersionTag } from './parts.jsx';
 import CloseButton from '../shared/CloseButton.jsx';
+import { ignoreHeldKey } from '../../utils/paidRuns.js';
 
 const CHIP_BASE =
   'inline-flex min-h-7 cursor-pointer items-center gap-[7px] whitespace-nowrap rounded-full border px-[11px] py-1 tabular-nums text-meta focus-visible:outline-2';
@@ -170,6 +171,7 @@ function CheckFooter({ estimate, submitting, canRun, onCancel, onRun }) {
       <button
         type="button"
         onClick={onRun}
+        onKeyDown={ignoreHeldKey}
         disabled={!canRun}
         className="min-h-8 cursor-pointer rounded-lg bg-ink px-3 py-1.5 text-ctl font-medium text-on-ink focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40"
         data-testid="sky-eval-check-run"

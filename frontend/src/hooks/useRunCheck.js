@@ -62,7 +62,8 @@ export function useRunCheck({ expectRun, load, onStarted }) {
       await load(true);
     } catch (err) {
       const fallback = err?.message || 'Failed to start the check';
-      setSubmitError(err?.response?.status === 409 ? BUSY_MESSAGE : apiErrorMessage(err, fallback));
+      // A 409's own sentence names the busy model, which tells the reader which one to untick.
+      setSubmitError(apiErrorMessage(err, err?.response?.status === 409 ? BUSY_MESSAGE : fallback));
     } finally {
       releasePaidRun(SKY_CHECK_RUN);
     }

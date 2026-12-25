@@ -22,6 +22,7 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -137,6 +138,24 @@ class SkyRatingEvalCheckClaimsTest {
         check(SONNET, 3, null);
 
         assertThat(saved).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("the claim is still held while the run is being scored")
+    void heldWhileScoring() {
+        SkyRatingEvalRunEntity run = check(SONNET, 3, null).get(0);
+        AtomicInteger refusals = new AtomicInteger();
+        when(runRepository.findById(run.getId())).thenAnswer(invocation -> {
+            assertThatThrownBy(() -> service.startManualRun(EvaluationModel.SONNET, 3))
+                    .isInstanceOf(RunInProgressException.class);
+            refusals.incrementAndGet();
+            return Optional.of(run);
+        });
+
+        finish(run);
+
+        assertThat(refusals).hasPositiveValue();
+        assertThat(saved).hasSize(1);
     }
 
     @Test

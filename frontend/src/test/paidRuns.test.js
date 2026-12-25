@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
-  claimPaidRun, isPaidRunOut, releasePaidRun, resetPaidRunsForTests, subscribePaidRuns,
+  AURORA_FORECAST_RUN, SKY_CHECK_RUN, claimPaidRun, isPaidRunOut, releasePaidRun, resetPaidRunsForTests, subscribePaidRuns,
 } from '../utils/paidRuns.js';
 
 describe('paidRuns', () => {
@@ -29,6 +29,14 @@ describe('paidRuns', () => {
     stop();
     claimPaidRun('a');
     expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not let a Sky Eval check block the aurora run, nor the aurora run the check', () => {
+    expect(claimPaidRun(SKY_CHECK_RUN)).toBe(true);
+    expect(claimPaidRun(AURORA_FORECAST_RUN)).toBe(true);
+    releasePaidRun(SKY_CHECK_RUN);
+
+    expect(claimPaidRun(SKY_CHECK_RUN)).toBe(true);
   });
 
   it('forgets everything on reset', () => {

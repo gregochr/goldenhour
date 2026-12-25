@@ -9,6 +9,7 @@ import useStartRun from '../hooks/useStartRun.js';
 import { getAuroraForecastPreview, runAuroraForecast, simulateAurora, clearSimulation } from '../api/auroraApi.js';
 import { runBriefing } from '../api/briefingApi.js';
 import { installBackBrowser, uninstallBackBrowser } from './backTestKit.js';
+import { pressEnter } from './heldKey.js';
 
 vi.mock('../api/auroraApi.js', () => ({
   getAuroraForecastPreview: vi.fn(), runAuroraForecast: vi.fn(), simulateAurora: vi.fn(), clearSimulation: vi.fn(),
@@ -173,6 +174,33 @@ describe('The aurora forecast dialog while its run is out', () => {
     expect(runAuroraForecast).toHaveBeenCalledTimes(2);
   });
 
+  it('sends one run for a held Enter through a quick failure, and another for a fresh press', async () => {
+    runAuroraForecast.mockRejectedValue(Object.assign(new Error('refused'), { response: { status: 500 } }));
+    render(<AuroraForecastModal onClose={onClose} onComplete={onFinished} />);
+    await settle();
+    const button = screen.getByTestId('aurora-modal-run');
+
+    await pressEnter(button);
+    await pressEnter(button, { repeat: true });
+    await pressEnter(button, { repeat: true });
+    expect(runAuroraForecast).toHaveBeenCalledTimes(1);
+
+    await pressEnter(button);
+    expect(runAuroraForecast).toHaveBeenCalledTimes(2);
+  });
+
+  it('is not left stuck when what follows a run throws', async () => {
+    const request = await mountAndRun();
+    onFinished.mockImplementationOnce(() => { throw new Error('no banner'); });
+
+    await answer(request, { nights: [] });
+
+    expect(screen.getByTestId('aurora-modal-error')).toBeInTheDocument();
+    expect(screen.getByTestId('aurora-modal-run')).not.toHaveAttribute('aria-disabled');
+    await scrim('aurora-forecast-modal');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('runs once and frees the run under StrictMode', async () => {
     const request = await mountAndRun((ui) => <StrictMode>{ui}</StrictMode>);
     expect(runAuroraForecast).toHaveBeenCalledTimes(1);
@@ -249,6 +277,22 @@ describe('Start a run after the panel is left during an aurora run', () => {
     await click('start-option-aurora-forecast');
 
     expectStartOffered();
+  });
+});
+
+describe('Start held down on the panel', () => {
+  it('sends one request through a quick failure, and another for a fresh press', async () => {
+    runBriefing.mockRejectedValue(new Error('refused'));
+    render(<View />);
+    await settle();
+    await click('start-option-briefing');
+
+    await pressEnter(start());
+    await pressEnter(start(), { repeat: true });
+    expect(runBriefing).toHaveBeenCalledTimes(1);
+
+    await pressEnter(start());
+    expect(runBriefing).toHaveBeenCalledTimes(2);
   });
 });
 
