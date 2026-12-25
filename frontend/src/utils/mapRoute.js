@@ -87,6 +87,11 @@ export function formatMapRoute(route = null) {
   return Number.isInteger(id) && id > 0 ? `${base}/${id}` : base;
 }
 
+/** Whether a window dated today has no card any more: never when the card keys are unknown. */
+function hasCardGone(window, todayStr, windowKeys) {
+  return window.date === todayStr && Boolean(windowKeys) && !windowKeys.has(`${window.date}:${window.eventType}`);
+}
+
 /**
  * Whether a load-time route's window can be shown (D4): `'past'` (a date before today, or today's window that no
  * longer has a card), `'unforecast'` (a date the forecast does not cover), or `'ok'`. Unknown inputs never invent a
@@ -107,9 +112,7 @@ export function routeWindowStatus(window, { todayStr, forecastDates = null, wind
   const lastLiveDate = solar ? todayStr : shiftDateStr(todayStr, -1);
   if (window.date < lastLiveDate) return 'past';
   if (Array.isArray(forecastDates) && solar && !forecastDates.includes(window.date)) return 'unforecast';
-  if (solar && window.date === todayStr && windowKeys && !windowKeys.has(`${window.date}:${window.eventType}`)) {
-    return 'past';
-  }
+  if (solar && hasCardGone(window, todayStr, windowKeys)) return 'past';
   return 'ok';
 }
 

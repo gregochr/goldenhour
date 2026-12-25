@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
 import { getAuroraForecastPreview, runAuroraForecast } from '../api/auroraApi';
 import Modal from './shared/Modal.jsx';
+import { compareText } from '../utils/compareText.js';
 
 /** Rough cost estimate per Claude call in USD (Haiku model). */
 const COST_PER_NIGHT_USD = 0.01;
@@ -63,7 +64,7 @@ function AuroraForecastModal({ onClose, onComplete }) {
     setRunning(true);
     setError(null);
     try {
-      const nights = Array.from(selectedNights).sort();
+      const nights = Array.from(selectedNights).sort(compareText);
       const result = await runAuroraForecast(nights);
       onComplete(result);
       onClose();

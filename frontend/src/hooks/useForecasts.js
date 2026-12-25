@@ -5,6 +5,7 @@ import { cacheGeneration, readSwrCache, writeSwrCache } from '../utils/swrCache.
 import { getRewindTo } from '../utils/rewind.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { apiErrorMessage } from '../utils/apiError.js';
+import { compareText } from '../utils/compareText.js';
 
 /** Stale-while-revalidate window for the cached forecast payload — matches the briefing cache. */
 const FORECASTS_CACHE_MAX_AGE_MS = 12 * 60 * 60 * 1000;
@@ -263,7 +264,7 @@ export function useForecasts() {
   }, []);
 
   const locations = useMemo(() => mergeOlderDays(baseLocations, olderDays), [baseLocations, olderDays]);
-  const loadedPastDays = useMemo(() => [...olderDays.keys()].sort(), [olderDays]);
+  const loadedPastDays = useMemo(() => [...olderDays.keys()].sort(compareText), [olderDays]);
   // The loaded days with no sunrise or sunset row — a subset of `loadedPastDays`, read off the same state
   // rather than re-derived from `allDates` (a day with no windows never reaches that list). ⚠️ Not
   // `rows.length === 0`: the endpoint also serves a hide's HOURLY comfort rows for a past day, and a day
@@ -273,7 +274,7 @@ export function useForecasts() {
     () => [...olderDays]
       .filter(([, rows]) => !rows.some((r) => r.targetType === 'SUNRISE' || r.targetType === 'SUNSET'))
       .map(([date]) => date)
-      .sort(),
+      .sort(compareText),
     [olderDays],
   );
 
@@ -282,7 +283,7 @@ export function useForecasts() {
     // the top of `load` run inside the deferred async boundary rather than in
     // the effect body itself (react-hooks/set-state-in-effect). The mount load is a
     // background revalidation (not user-initiated), so a failure stays silent when cache-hydrated.
-    (async () => {
+    void (async () => {
       await load();
     })();
   }, [load]);

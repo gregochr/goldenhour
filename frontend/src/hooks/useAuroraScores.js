@@ -63,7 +63,7 @@ export function useAuroraScores(status) {
   useEffect(() => {
     if (!eligible) return undefined;
     let cancelled = false;
-    Promise.allSettled([
+    void Promise.allSettled([
       getAuroraLocations({ maxBortle: 9, minStars: 1 }),
       getAuroraForecastResults(resolveAuroraNight(status)),
     ]).then(([live, stored]) => {
