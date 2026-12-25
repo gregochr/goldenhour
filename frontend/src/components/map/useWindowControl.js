@@ -237,6 +237,9 @@ export function useWindowActions({
   loadable, loading, prevLoads, atStart, atEnd, onLoadOlderDay, registerStep,
 }) {
   function selectRow(row) {
+    // The menu unmounts with a mouse-pressed row still focused, which drops focus to <body>: the pill takes it first.
+    // Only from inside this control, never from something else.
+    if (rootRef.current?.contains(document.activeElement)) pillRef.current?.focus({ preventScroll: true });
     setOpen(false);
     onSelect(row);
   }
@@ -281,6 +284,13 @@ export function useWindowActions({
     }
     const next = stepTarget(activeIndex, delta, events.length);
     if (next == null) return;
+    // Landing on an end disables that stepper; a focused button that turns disabled drops focus to <body>, where the
+    // arrow keys are never heard. The pill takes it first, and says the window landed on.
+    const ends = next === events.length - 1 ? 'wf-win-next' : next === 0 && !loadable && 'wf-win-prev';
+    const focused = document.activeElement;
+    if (ends && rootRef.current?.contains(focused) && focused.dataset.testid === ends) {
+      pillRef.current?.focus({ preventScroll: true });
+    }
     setOpen(false);
     onSelect(events[next]);
   }
