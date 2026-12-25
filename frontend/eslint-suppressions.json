@@ -1070,11 +1070,6 @@
       "count": 1
     }
   },
-  "src/utils/mapVerdict.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/utils/pickGeography.js": {
     "complexity": {
       "count": 1
