@@ -9,6 +9,8 @@ import useViewTaken from './useViewTaken.js';
 
 /** Baseline marker: the map was constructed inside a hidden (0x0) pane, so its opening fit is not trusted. */
 const OPENED_UNSIZED = Symbol('opened-unsized');
+/** Baseline marker: a jump was already standing at the first run (a door carried it), so the map did not open on it. */
+const OPENED_ELSEWHERE = Symbol('opened-elsewhere');
 
 /**
  * Whether the map's opening fit can be trusted as the baseline: it was measured at a real size, or the map cannot
@@ -20,6 +22,20 @@ const OPENED_UNSIZED = Symbol('opened-unsized');
 function openedSized(map) {
   const opened = map?.getSize?.();
   return !opened || opened.x > 0 || opened.y > 0;
+}
+
+/**
+ * A door dropped a jump and frames for itself: the box that follows is taken as applied, once, hidden or not. A map
+ * still waiting for its opening fit (built at 0x0) keeps waiting.
+ *
+ * @param {object} frame the mark last seen and the one handed in, the two applied refs, and this render's key and ask
+ */
+function adoptKeptView({ keptMark, keepViewMark, applied, appliedAsk, key, asked }) {
+  if (keptMark.current === keepViewMark) return;
+  keptMark.current = keepViewMark;
+  if (applied.current === OPENED_UNSIZED) return;
+  applied.current = key;
+  appliedAsk.current = asked;
 }
 
 /**
@@ -67,7 +83,7 @@ function jumpTo(map, target, padding, placePanelOpen, { onProgrammaticMove, onTa
 export default function HeatBoundsController({
   bounds, nonce, padding = [28, 28], onProgrammaticMove = undefined, active = true, fallbackBounds = null,
   placePanelOpen = false, onTakeView = null, ownMoveUntil = undefined, readerMark = '',
-  doorNonce = null, tappedMark = 0,
+  doorNonce = null, tappedMark = 0, jumpStanding = false, keepViewMark = 0,
 }) {
   const map = useMap();
   const takenRef = useViewTaken(map, ownMoveUntil);
@@ -108,6 +124,7 @@ export default function HeatBoundsController({
    */
   const applied = useRef(null);
   const key = `${nonce}|${JSON.stringify(bounds)}`;
+  const keptMark = useRef(keepViewMark);
   /**
    * Bumped by Leaflet's own `resize` while a fit is held at 0x0, so the effect re-runs without relying on the
    * pane's ResizeObserver flipping `active` (a browser may skip that initial 0x0 observation).
@@ -118,12 +135,15 @@ export default function HeatBoundsController({
       // MapContainer fitted its opening bounds at construction against whatever box Leaflet measured then.
       // Built inside a hidden panel that box was 0x0 and the fit clamped to maxZoom: never adopt it as the
       // baseline, so the current key replays once the pane is shown.
-      if (openedSized(map)) {
+      // Nor when a jump already stands: a door applies before this controller mounts, while `MapContainer` opened
+      // on the area (or catalogue) box. Adopting the jump's key there would leave the region never framed.
+      if (openedSized(map) && !jumpStanding) {
         applied.current = key;
         return undefined;
       }
-      applied.current = OPENED_UNSIZED;
+      applied.current = openedSized(map) ? OPENED_ELSEWHERE : OPENED_UNSIZED;
     }
+    adoptKeptView({ keptMark, keepViewMark, applied, appliedAsk, key, asked });
     if (applied.current === key) return undefined;
     // Hidden pane: Leaflet holds a cached 0x0 size, so a fit now would clamp to the map's maxZoom. Leave
     // `applied` alone so the change replays once `active` turns true.
@@ -162,7 +182,7 @@ export default function HeatBoundsController({
     // (both are derived from the SAME `jumpFitOverride` presence one level up), so the closure read
     // here is never stale at the moment `key` actually changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, active, sizeTick]);
+  }, [key, active, sizeTick, keepViewMark]);
   return null;
 }
 
@@ -176,6 +196,8 @@ HeatBoundsController.propTypes = {
   readerMark: PropTypes.string,
   doorNonce: PropTypes.number,
   tappedMark: PropTypes.number,
+  jumpStanding: PropTypes.bool,
+  keepViewMark: PropTypes.number,
   placePanelOpen: PropTypes.bool,
   active: PropTypes.bool,
   fallbackBounds: PropTypes.arrayOf(PropTypes.arrayOf(PropTypes.number)),
