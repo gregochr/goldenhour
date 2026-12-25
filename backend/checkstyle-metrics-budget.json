@@ -132,9 +132,6 @@
   "com/gregochr/goldenhour/service/WorldTidesIngestionService.java": {
     "FileLength": 1
   },
-  "com/gregochr/goldenhour/service/ask/ClaudeAskEngine.java": {
-    "FileLength": 1
-  },
   "com/gregochr/goldenhour/service/batch/BatchResultProcessor.java": {
     "FileLength": 1
   },
@@ -147,9 +144,6 @@
   },
   "com/gregochr/goldenhour/service/ci/CiUsageArtifactReader.java": {
     "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/comingup/ComingUpAssembler.java": {
-    "FileLength": 1
   },
   "com/gregochr/goldenhour/service/comingup/ComingUpWarningMerger.java": {
     "NPathComplexity": 1
