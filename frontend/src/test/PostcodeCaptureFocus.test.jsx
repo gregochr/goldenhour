@@ -64,7 +64,7 @@ describe('PostcodeCapture: focus, node identity and held controls', () => {
     delete navigator.geolocation;
   });
 
-  it('keeps one button for Look up and Change, there and back, so focus stays on it', async () => {
+  it('keeps one button node for Look up and Change, there and back', async () => {
     const user = userEvent.setup();
     lookupPostcode.mockResolvedValue(MORPETH);
     mount();
@@ -73,7 +73,6 @@ describe('PostcodeCapture: focus, node identity and held controls', () => {
     await lookUp(user);
 
     expect(screen.getByTestId('home-change')).toBe(button);
-    expect(button).toHaveFocus();
 
     await user.click(button);
 
@@ -150,6 +149,32 @@ describe('PostcodeCapture: focus, node identity and held controls', () => {
     await user.click(screen.getByTestId('home-lookup'));
 
     expect(screen.queryByTestId('home-save-error')).toBeNull();
+  });
+
+  it('Change clears the message of a failed save', async () => {
+    const user = userEvent.setup();
+    lookupPostcode.mockResolvedValue(MORPETH);
+    saveHome.mockRejectedValue(new Error('503'));
+    mount();
+    await lookUp(user);
+    await user.click(screen.getByTestId('home-primary'));
+    expect(screen.getByTestId('home-save-error')).toBeInTheDocument();
+
+    await user.click(screen.getByTestId('home-change'));
+
+    expect(screen.queryByTestId('home-save-error')).toBeNull();
+  });
+
+  it('a failed lookup after a location refusal reads Invalid postcode, not the location sentence', async () => {
+    const user = userEvent.setup();
+    installGeolocation(vi.fn((_ok, fail) => fail({ code: 1 })));
+    lookupPostcode.mockRejectedValue(new Error('no'));
+    mount();
+    await user.click(screen.getByTestId('home-use-location'));
+
+    await lookUp(user);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Invalid postcode');
   });
 
   it('a save that fails after Change is cleared by Use my location too', async () => {

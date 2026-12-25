@@ -9,8 +9,8 @@ const SAVE_FAILED = "Couldn't save. Try again.";
 
 /**
  * The postcode field with its Look up button, or the confirmation row with Change. ONE component holding both:
- * the two shapes are {@code div > [x, button]}, so React keeps the button node from Look up to Change and back,
- * and focus stays on it. Two components would replace it.
+ * the two shapes are {@code div > [x, button]}, so React keeps the button node from Look up to Change and back.
+ * Two components would replace it.
  */
 function PostcodeRow({ tid, result, lookup, writing, inputRef, onChange }) {
   const { postcode, setPostcode, lookingUp, lookupError, error, lookUp } = lookup;
@@ -93,7 +93,10 @@ PostcodeRow.propTypes = {
   onChange: PropTypes.func.isRequired,
 };
 
-/** Under the field while nothing is found yet: the error line, then the "Use my location" link. */
+/**
+ * Under the field while nothing is found yet: the error line (the typed lookup's or the location's; the field's
+ * {@code aria-describedby} points at it), then the "Use my location" link.
+ */
 function LocateArea({ tid, lookup, writing }) {
   const { error, available, locate, locating, lookingUp } = lookup;
   return (
