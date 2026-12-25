@@ -34,7 +34,7 @@ export default function UserManagementView() {
   const isMobile = useIsMobile();
   const {
     selectedUser, panelOpen, adding, mode, setMode, panelRef,
-    closePanel, selectUser, startAdd, handleCreated, handleDeleted,
+    closePanel, selectUser, startAdd, handleCreated, handleSaveDone, handleDeleted, panelTitle,
   } = useUserPanel({ users, loading, loadError, refreshUsers, onToast: setToast });
 
   // Each user's `overLimit` flag comes from GET /api/users, so a new limit means refetching the list too.
@@ -53,6 +53,7 @@ export default function UserManagementView() {
         user={selectedUser}
         mode={mode}
         onModeChange={setMode}
+        onSaveDone={handleSaveDone}
         onClose={closePanel}
         onUsersChanged={refreshUsers}
         onTempPassword={setTempPassword}
@@ -103,7 +104,9 @@ export default function UserManagementView() {
         />
       )}
 
-      {tempPassword && <TempPasswordModal tempPassword={tempPassword} onClose={() => setTempPassword(null)} />}
+      {tempPassword && (
+        <TempPasswordModal tempPassword={tempPassword} onClose={() => setTempPassword(null)} restoreFocusFallback={panelTitle} />
+      )}
       <SubRegionToast message={toast} onDone={clearToast} />
     </div>
   );

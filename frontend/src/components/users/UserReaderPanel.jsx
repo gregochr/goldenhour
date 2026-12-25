@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import PanelSection from '../data/PanelSection.jsx';
 import PanelShell from '../data/PanelShell.jsx';
@@ -135,20 +135,23 @@ function standingLine(state, awaiting) {
  * @param {(info: {username: string, password: string}) => void} props.onTempPassword shows the temporary
  *   password modal
  * @param {(message: string) => void} props.onToast shows a one-line confirmation
- * @param {() => void} props.onDeleted told after the account is gone
+ * @param {() => void} props.onSaveDone told after Edit account or Change picks has saved
+ * @param {(id: number) => Promise<void>|void} props.onDeleted told after the account is gone
  * @param {boolean} [props.hideEdit] true on the phone page, where Edit rides the back bar instead of the Account
  *   section (the parent draws it there)
  * @param {number} [props.policyVersion] bumped when the Lite limit is saved: the sub-region state is refetched in
  *   place (no remount, so a Change picks draft survives, and a failed refetch keeps the state already loaded)
  */
 export default function UserReaderPanel({
-  user, mode, onModeChange, onClose, onUsersChanged, onTempPassword, onToast, onDeleted, policyVersion = 0,
-  hideEdit = false,
+  user, mode, onModeChange, onSaveDone, onClose, onUsersChanged, onTempPassword, onToast, onDeleted,
+  policyVersion = 0, hideEdit = false,
 }) {
   const [sub, setSub] = useState({ loading: true, state: null, error: false });
   const setMode = onModeChange;
   const [actionError, setActionError] = useState('');
   const [busy, setBusy] = useState(null);
+  // Set at once, so that two presses before the panel has redrawn send one delete.
+  const deleting = useRef(false);
   const { openDialog, closeDialog, dialogElement } = useConfirmDialog();
 
   const status = statusOf(user);
@@ -249,6 +252,7 @@ export default function UserReaderPanel({
   }
 
   function handleDelete() {
+    if (deleting.current) return;
     openDialog({
       title: `Delete ${user.username}?`,
       message: 'This removes the account for good and emails them to say so.',
@@ -257,12 +261,18 @@ export default function UserReaderPanel({
       maxWidth: 'sm',
       onConfirm: async () => {
         closeDialog();
+        if (deleting.current) return;
+        deleting.current = true;
+        setBusy('delete');
         setActionError('');
         try {
           await deleteUser(user.id);
-          onDeleted();
+          await onDeleted(user.id);
         } catch (err) {
           setActionError(apiErrorMessage(err, `Failed to delete ${user.username}.`));
+        } finally {
+          deleting.current = false;
+          setBusy(null);
         }
       },
     });
@@ -312,7 +322,7 @@ export default function UserReaderPanel({
         onCancel={() => setMode('view')}
         onSaved={async (next, toast) => {
           setSub({ loading: false, state: next, error: false });
-          setMode('view');
+          onSaveDone();
           await onUsersChanged();
           onToast(toast);
         }}
@@ -330,7 +340,7 @@ export default function UserReaderPanel({
         onCancel={() => setMode('view')}
         onPartial={onUsersChanged}
         onSaved={async (message) => {
-          setMode('view');
+          onSaveDone();
           await onUsersChanged();
           if (message) onToast(message);
         }}
@@ -501,11 +511,12 @@ export default function UserReaderPanel({
           <ActionRow title="Delete account" hint="Permanent. They get an email saying so.">
             <button
               type="button"
-              className="shrink-0 rounded-lg border border-danger px-3 py-1.5 max-[639px]:min-h-11 text-xs font-medium text-danger transition-colors hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-focus"
+              className="shrink-0 rounded-lg border border-danger px-3 py-1.5 max-[639px]:min-h-11 text-xs font-medium text-danger transition-colors hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-focus aria-disabled:opacity-50 aria-disabled:cursor-default"
               onClick={handleDelete}
+              aria-disabled={busy === 'delete' || undefined}
               data-testid={`delete-user-${user.id}`}
             >
-              Delete
+              {busy === 'delete' ? 'Deleting…' : 'Delete'}
             </button>
           </ActionRow>
         </PanelSection>
@@ -519,6 +530,7 @@ UserReaderPanel.propTypes = {
   user: PropTypes.object.isRequired,
   mode: PropTypes.oneOf(['view', 'picks', 'edit']).isRequired,
   onModeChange: PropTypes.func.isRequired,
+  onSaveDone: PropTypes.func.isRequired,
   onClose: PropTypes.func.isRequired,
   onUsersChanged: PropTypes.func.isRequired,
   onTempPassword: PropTypes.func.isRequired,

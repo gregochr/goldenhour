@@ -1,14 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import useHashSelection from './useHashSelection.js';
 import usePanelEscape from './usePanelEscape.js';
+import { PANEL_TITLE_ATTR } from '../components/data/DataSplitLayout.jsx';
 
 /** The Manage tab key; a selected reader adds `/{id}` ({@code #manage/users/12}). */
 const TAB = 'users';
+
+/** What the screen shows once it has gone: no panel, so a late answer moves nothing. */
+const GONE = { adding: false, selectedId: null, visit: -1 };
 
 /**
  * Which panel the admin Users screen has open: a reader (mirrored in the hash) with its body's mode, or Add user.
  * It also closes the panel on Esc, drops an address that names nobody, and moves the selection after an account is
  * added or deleted.
+ *
+ * <p>A write can answer after the admin has moved on, so its answer changes only the panel it was sent from.
  *
  * @param {object} args
  * @param {Array<object>} args.users the loaded list
@@ -32,6 +38,19 @@ export default function useUserPanel({ users, loading, loadError, refreshUsers, 
     setMode('view');
     if (selectedId != null) setAdding(false);
   }
+
+  // Counts each change of what the panel holds (Add user, a reader, the reader's mode), so that the same reader
+  // reopened is told apart from the panel a write was sent from.
+  const panelKey = `${adding}|${selectedId}|${mode}`;
+  const [visit, setVisit] = useState({ key: panelKey, number: 0 });
+  if (visit.key !== panelKey) setVisit({ key: panelKey, number: visit.number + 1 });
+
+  // The panel as it is now, for an answer whose own render is long past.
+  const now = useRef(GONE);
+  useLayoutEffect(() => {
+    now.current = { adding, selectedId, visit: visit.number };
+    return () => { now.current = GONE; };
+  });
 
   const selectedUser = users.find((u) => u.id === selectedId) ?? null;
   const panelOpen = adding || selectedUser != null;
@@ -71,18 +90,30 @@ export default function useUserPanel({ users, loading, loadError, refreshUsers, 
   async function handleCreated(created) {
     // The list is read before the new account is selected: an id the list does not hold yet would be dropped.
     await refreshUsers();
-    setAdding(false);
-    if (created?.id != null) select(created.id);
+    // Only the Add form that sent it gives way to the new account.
+    if (now.current.adding && now.current.visit === visit.number) {
+      setAdding(false);
+      if (created?.id != null) select(created.id);
+    }
     onToast(`Added ${created?.username ?? 'the user'}.`);
   }
 
-  async function handleDeleted() {
-    closePanel();
-    await refreshUsers();
+  /** Back to the reader's view after a save, unless the panel has changed since the save was sent. */
+  function handleSaveDone() {
+    if (now.current.visit === visit.number) setMode('view');
   }
+
+  async function handleDeleted(id) {
+    // The list is read first, so that the deleted row has gone and focus lands on the search box.
+    await refreshUsers();
+    if (now.current.selectedId === id) closePanel();
+  }
+
+  /** The open panel's title, where focus goes when a dialog's opener cannot take it back. */
+  const panelTitle = useCallback(() => panelRef.current?.querySelector(`[${PANEL_TITLE_ATTR}]`), []);
 
   return {
     selectedUser, panelOpen, adding, mode, setMode, panelRef,
-    closePanel, selectUser, startAdd, handleCreated, handleDeleted,
+    closePanel, selectUser, startAdd, handleCreated, handleSaveDone, handleDeleted, panelTitle,
   };
 }

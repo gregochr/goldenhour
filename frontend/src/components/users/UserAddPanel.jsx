@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import PanelShell from '../data/PanelShell.jsx';
 import { createUser } from '../../api/userApi.js';
@@ -92,7 +92,8 @@ NewPasswordField.propTypes = { value: PropTypes.string.isRequired, onChange: Pro
  *
  * @param {object} props
  * @param {() => void} props.onClose closes the panel
- * @param {(created: object) => void} props.onCreated told the created user once the server has made it
+ * @param {(created: object) => Promise<void>|void} props.onCreated told the created user once the server has made
+ *   it; the form stays busy until it has finished
  */
 export default function UserAddPanel({ onClose, onCreated }) {
   const [username, setUsername] = useState('');
@@ -101,11 +102,14 @@ export default function UserAddPanel({ onClose, onCreated }) {
   const [role, setRole] = useState('LITE_USER');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  // Set at once, so that two presses before the form has redrawn send one request.
+  const sending = useRef(false);
 
   const usernameValid = USERNAME_PATTERN.test(username.trim());
   const emailValid = EMAIL_PATTERN.test(email.trim());
 
   async function handleCreate() {
+    if (sending.current) return;
     const trimmedUsername = username.trim();
     const trimmedEmail = email.trim();
     if (!trimmedUsername || !password.trim()) {
@@ -121,14 +125,16 @@ export default function UserAddPanel({ onClose, onCreated }) {
       setError(problem);
       return;
     }
+    sending.current = true;
     setError('');
     setSaving(true);
     try {
       const created = await createUser({ username: trimmedUsername, password, email: trimmedEmail, role });
-      onCreated(created);
+      await onCreated(created);
     } catch (err) {
       setError(err?.response?.data?.error ?? 'Failed to create user.');
     } finally {
+      sending.current = false;
       setSaving(false);
     }
   }

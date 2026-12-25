@@ -47,6 +47,7 @@ function makeState(overrides = {}) {
 function renderPanel(props = {}) {
   const handlers = {
     onModeChange: vi.fn(),
+    onSaveDone: vi.fn(),
     onClose: vi.fn(),
     onUsersChanged: vi.fn().mockResolvedValue(undefined),
     onTempPassword: vi.fn(),
