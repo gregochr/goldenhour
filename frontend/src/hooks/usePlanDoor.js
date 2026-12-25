@@ -42,11 +42,10 @@ function doorWindowWriter({
    * <p>⚠️ THE RULE: a door locks the window it NAMES; a door that names none hands the choice back to
    * auto-selection for its date. A solar door that names an event (the structured door the contract was built for)
    * sets it and locks it as the reader's own choice, so the auto-select effect (`useMapWindowResets`) cannot replace
-   * it a tick later. One that
-   * names NONE (a Coming up card never named a window) must not lock whatever stale window the persistent map was
-   * left on (a night row, or the other solar event): it clears any kept-local night, unlocks, and applies the
-   * auto-selected event directly (flipping the flag alone would do nothing when it was already false, since that
-   * effect re-runs only when a dependency changes).
+   * it a tick later. One that names NONE (a Coming up card never named a window) must not lock whatever stale window
+   * the persistent map was left on (a night row, or the other solar event): it clears any kept-local night, unlocks,
+   * and applies the auto-selected event directly (flipping the flag alone would do nothing when it was already false,
+   * since that effect re-runs only when a dependency changes).
    *
    * @param {object} door the plan handoff
    */
@@ -238,7 +237,7 @@ export function usePlanDoor(args) {
    *       must not grow one for this (plan §1 #6, §5 decision 2). A Plan lens at Any (rated spots
    *       only, {@code showUnrated} untouched) is exactly the map's 1★+ with {@code showUnrated}
    *       left alone — so this effect never touches {@code showUnrated}/{@code showStandDown}.</li>
-   *   <li><b>Tier</b> — {@code limitMinutes ?? 0} (Any).</li>
+   *   <li><b>Tier</b> — not copied: the map and the Plan bar share one tier (reach-scoped-card-plan R3).</li>
    *   <li><b>Region</b> — {@code jumpToRegion}, or {@code resetToMyArea} for a door with no region,
    *       the tab's own scope-flip semantics, NEVER {@code FitBoundsController} for the region (which
    *       only fits bounds and never touches scope). A THIRD branch, overlay convergence C1: a door carrying {@code focusPoints} and no
@@ -253,8 +252,9 @@ export function usePlanDoor(args) {
    *       filters), {@code filterAction} and {@code darkSky}, all absent unless the door asked. The
    *       reader's own subject/dark-sky filters are snapshotted first and restored, with anything
    *       they added since, by the next door and by {@code clear}. A lens lives exactly as long as
-   *       its plan door: any handoff that is not a {@code source: 'plan'} one ends it (the
-   *       lens-lifetime effect, {@code useDoorLensLifetime}).</li>
+   *       its plan door: a {@code source: 'map'} handoff leaves it standing, and any other handoff that is not a
+   *       {@code source: 'plan'} one, or none at all, ends it (the lens-lifetime effect,
+   *       {@code useDoorLensLifetime}).</li>
    *   <li><b>Location</b> — resolved off the FULL roster: a location the carried floor would filter
    *       out of the visible pool still gets its callout, because this is a direct state write, not
    *       a filtered lookup.</li>

@@ -612,3 +612,18 @@ describe('a night kept here under a door that names no window', () => {
     getAstroAvailableDates.mockResolvedValue([]);
   });
 });
+
+describe('a Find pick that takes off the dark sky the reader set before a door', () => {
+  it('is not switched back on when that door is lifted', async () => {
+    const view = await open(null);
+    await openFilters();
+    await press('dark-sky-filter-toggle');
+    const d = door({ darkSky: true, minRating: 2 });
+    await view.again(d);
+
+    await view.again(d, { findPick: { kind: 'place', id: 2, name: 'Tynemouth', nonce: 1 } });
+    await lift();
+
+    expect(darkOn()).toBe(false);
+  });
+});
