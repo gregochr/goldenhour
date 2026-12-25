@@ -39,10 +39,13 @@
 # usable rollback points (default 5, a whole number >= 1; anything else logs a WARNING and deletes nothing).
 #   - A point is a version V and its WHOLE set: V.json, goldenhour_pre-V.sql.gz, V.nginx.conf,
 #     V.docker-compose.yml, and any of those with an .unusable-<stamp> suffix. Sets go whole or not at all.
-#   - USABLE = V.json passes manifest_complete and the dump exists (no gzip -t: too slow over several dumps).
+#   - USABLE = V.json passes manifest_complete, the dump exists and it passes gzip -t (this release's own dump
+#     was tested when it was written, so it is not tested twice). Costs one decompression per older dump.
+#   - A point whose manifest and dump are there but whose dump FAILS gzip -t cannot be verified: it is neither
+#     counted nor pruned (a WARNING names it; a person decides). A failed check never deletes anything.
 #   - Sets are ranked by the newest mtime among their files. Every set strictly older than the Nth-newest
 #     usable point is deleted. With fewer than N usable points nothing is deleted.
-#   - Moved-aside (.unusable-*) files and unusable sets do NOT count toward N, so repeated failed re-runs
+#   - Moved-aside (.unusable-*) files and other unusable sets do NOT count toward N, so repeated failed re-runs
 #     cannot push good rollback points out. They survive while they are newer than the Nth usable point and
 #     age out with it.
 #   - Never deleted: this release's own set, any file a kept manifest names (dump, nginx_conf, compose_file),
@@ -206,7 +209,7 @@ prune_old_rollback_points() {
     n="${#versions[@]}"
     [[ "$n" -gt 0 ]] || return 0
 
-    # Per version: newest file (by mtime) and whether the point is usable.
+    # Per version: newest file (by mtime) and whether the point is usable (1), not (0), or unverifiable (2).
     local newest_of=() usable_of=()
     for ((i = 0; i < n; i++)); do
         v="${versions[$i]}"
@@ -222,6 +225,11 @@ prune_old_rollback_points() {
         if [[ -f "${RELEASE_DIR}/${v}.json" ]] && manifest_complete "${RELEASE_DIR}/${v}.json" \
             && [[ -f "${RELEASE_DIR}/goldenhour_pre-${v}.sql.gz" ]]; then
             usable_of[i]=1
+            if [[ "$v" != "$RELEASE_VERSION" ]] \
+                && ! gzip -t "${RELEASE_DIR}/goldenhour_pre-${v}.sql.gz" 2>/dev/null; then
+                usable_of[i]=2
+                log "WARNING: the dump of ${v} fails its integrity check: not counted, not deleted. Look at it."
+            fi
         fi
     done
 
@@ -255,6 +263,7 @@ ${name##*/}"; fi
     for ((i = 0; i < n; i++)); do
         v="${versions[$i]}"
         [[ "$v" != "$RELEASE_VERSION" ]] || continue
+        [[ "${usable_of[$i]}" -ne 2 ]] || continue
         # Strictly older than EVERY kept point, i.e. older than the Nth-newest usable one.
         del=1
         for j in "${kept[@]}"; do

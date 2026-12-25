@@ -495,4 +495,38 @@ run_backup v8
 assert_eq "exit 1" 1 "$RC"
 assert_contains "says it is not running" "$OUT" "is not running here"
 
+echo "-- retention: a corrupt dump takes no place among the N, and its set is never deleted"
+# corrupt VERSION: the dump is there but fails gzip -t; the set keeps its age.
+corrupt() {
+    echo "not gzip" > "$R/goldenhour_pre-$1.sql.gz"
+    touch -r "$R/$1.json" "$R/goldenhour_pre-$1.sql.gz"
+}
+new_case
+seed_point v1 202601010000; seed_point v2 202601020000; seed_point v3 202601030000
+corrupt v3
+PRE_RELEASE_KEEP=3 run_backup v8
+assert_eq "exit 0" 0 "$RC"
+assert_eq "the oldest good point is not pushed out" 4 "$(set_count v1)"
+assert_eq "the corrupt set is left" 4 "$(set_count v3)"
+assert_contains "warns" "$OUT" "WARNING: the dump of v3 fails its integrity check"
+
+echo "-- retention: a corrupt set OLDER than every kept point is not deleted either"
+new_case
+seed_point v0 202512010000; seed_point v1 202601010000; seed_point v2 202601020000
+corrupt v0
+PRE_RELEASE_KEEP=2 run_backup v8
+assert_eq "exit 0" 0 "$RC"
+assert_eq "good point beyond N pruned" 0 "$(set_count v1)"
+assert_eq "corrupt set untouched" 4 "$(set_count v0)"
+assert_contains "counts only intact points" "$OUT" "2 usable rollback point(s) remain"
+
+echo "-- retention: an incomplete set with a corrupt dump still ages out, as before"
+new_case
+seed_point v0 202512010000; seed_point v1 202601010000; seed_point v2 202601020000
+corrupt v0
+echo '{}' > "$R/v0.json"
+touch -t 202512010000 "$R/v0.json"
+PRE_RELEASE_KEEP=2 run_backup v8
+assert_eq "incomplete old set gone" 0 "$(set_count v0)"
+
 finish_tests
