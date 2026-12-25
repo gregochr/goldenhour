@@ -191,6 +191,15 @@ public class WarningFeedParser {
 
     private static WeatherWarningVersionEntity parseFeature(JsonNode feature) {
         JsonNode properties = feature.path("properties");
+        WeatherWarningVersionEntity row = identify(properties);
+        describe(row, properties);
+        attachGeometry(row, feature.path("geometry"));
+        requireLiveFields(row);
+        return row;
+    }
+
+    /** A new row carrying the feature's identity and status; throws when the feature cannot be identified. */
+    private static WeatherWarningVersionEntity identify(JsonNode properties) {
         if (!properties.isObject()) {
             throw new WarningFeedException("Warning feature has no properties");
         }
@@ -209,6 +218,10 @@ public class WarningFeedParser {
         row.setSourceStatus(sourceStatus);
         row.setStatus(live ? WeatherWarningVersionEntity.STATUS_ACTIVE
                 : WeatherWarningVersionEntity.STATUS_CANCELLED);
+        return row;
+    }
+
+    private static void describe(WeatherWarningVersionEntity row, JsonNode properties) {
         row.setWarningLevel(upper(text(properties, "warningLevel")));
         row.setWeatherTypes(jsonArray(properties.path("weatherType")));
         row.setLikelihood(smallInt(properties, "warningLikelihood"));
@@ -223,15 +236,21 @@ public class WarningFeedParser {
         row.setFurtherDetails(text(properties, "warningFurtherDetails"));
         row.setUpdateDescription(text(properties, "warningUpdateDescription"));
         row.setAffectedAreas(regionCodes(properties.path("affectedAreas")));
-        JsonNode geometry = feature.path("geometry");
+    }
+
+    private static void attachGeometry(WeatherWarningVersionEntity row, JsonNode geometry) {
         if (geometry.isObject()) {
             row.setGeometry(geometry.toString());
             row.setSimplifiedGeometry(WarningGeometry.simplify(geometry));
         }
+    }
+
+    /** A live (ISSUED) warning must carry a level and an end time; an ended one needs neither. */
+    private static void requireLiveFields(WeatherWarningVersionEntity row) {
+        boolean live = STATUS_ISSUED.equals(row.getSourceStatus());
         if (live && (row.getWarningLevel() == null || row.getValidTo() == null)) {
             throw new WarningFeedException("Live warning lacks a level or an end time");
         }
-        return row;
     }
 
     private static BigDecimal version(String value) {

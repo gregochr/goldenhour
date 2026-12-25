@@ -270,26 +270,30 @@ class RunsLoader {
 
     // ── Sky eval ──────────────────────────────────────────────────────────────
 
+    /** A sky eval row's status, with the note and tone that go with it. */
+    private record EvalState(RunDeepStatus status, String note, NoteTone tone) {
+    }
+
+    private static EvalState evalState(SkyRatingEvalRunEntity eval, LocalDateTime nowUtc) {
+        if (eval.getStatus() == SkyRatingEvalStatus.COMPLETED) {
+            return new EvalState(RunDeepStatus.DONE, null, null);
+        }
+        if (eval.getStatus() == SkyRatingEvalStatus.FAILED) {
+            String note = eval.getErrorMessage() == null || eval.getErrorMessage().isBlank() ? "Failed"
+                    : truncate(eval.getErrorMessage());
+            return new EvalState(RunDeepStatus.FAILED, note, NoteTone.ERROR);
+        }
+        if (!nowUtc.isBefore(eval.getStartedAt().plus(RunClassifier.BATCH_STALE_CEILING))) {
+            return new EvalState(RunDeepStatus.FAILED, RunClassifier.DID_NOT_FINISH, NoteTone.ERROR);
+        }
+        return new EvalState(RunDeepStatus.RUNNING, null, null);
+    }
+
     private DeepRun evalRow(SkyRatingEvalRunEntity eval, LocalDateTime nowUtc, RunFx fx) {
         Instant started = eval.getStartedAt().toInstant(ZoneOffset.UTC);
         Instant ended = eval.getCompletedAt() == null ? null : eval.getCompletedAt().toInstant(ZoneOffset.UTC);
-        RunDeepStatus status;
-        String note = null;
-        NoteTone tone = null;
-        if (eval.getStatus() == SkyRatingEvalStatus.COMPLETED) {
-            status = RunDeepStatus.DONE;
-        } else if (eval.getStatus() == SkyRatingEvalStatus.FAILED) {
-            status = RunDeepStatus.FAILED;
-            note = eval.getErrorMessage() == null || eval.getErrorMessage().isBlank() ? "Failed"
-                    : truncate(eval.getErrorMessage());
-            tone = NoteTone.ERROR;
-        } else if (!nowUtc.isBefore(eval.getStartedAt().plus(RunClassifier.BATCH_STALE_CEILING))) {
-            status = RunDeepStatus.FAILED;
-            note = RunClassifier.DID_NOT_FINISH;
-            tone = NoteTone.ERROR;
-        } else {
-            status = RunDeepStatus.RUNNING;
-        }
+        EvalState state = evalState(eval, nowUtc);
+        RunDeepStatus status = state.status();
         Long duration = null;
         if (ended != null) {
             duration = eval.getDurationMs() != null ? eval.getDurationMs() / 1000
@@ -302,7 +306,8 @@ class RunsLoader {
         String trigger = eval.getTriggerSource() == SkyRatingEvalTrigger.SCHEDULED ? "Scheduled" : "Manual";
         return new DeepRun("eval-" + eval.getId(), RunDeepKind.SKY_EVAL, RunDeepType.SKY_EVAL, StatKey.SKY_EVAL,
                 null, RunDeepType.SKY_EVAL.label(), trigger + " · " + eval.getModel().name(), started, ended,
-                duration, micro, costKnown, gbp, status, note, tone, null, null, null, null, null, null, null,
+                duration, micro, costKnown, gbp, status, state.note(), state.tone(), null, null, null, null, null, null,
+                null,
                 eval.getTriggerSource() != SkyRatingEvalTrigger.SCHEDULED);
     }
 

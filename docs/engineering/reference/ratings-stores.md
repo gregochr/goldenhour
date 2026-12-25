@@ -180,7 +180,7 @@ MAX comparison regardless of when an older cycle's Claude result happens to arri
 ⚠️ **Correction 3: `forecast_score` was still reachable by a superseded response until round 14,
 because it writes per-response, before the merge-level check ever runs.** `ForecastResultHandler`
 writes `forecast_score` inside `buildResult`/`buildWoodlandResult`/`buildBluebellResult`, which run
-once PER ANTHROPIC RESPONSE as `BatchResultProcessor` consumes the Batch API's streaming result
+once PER ANTHROPIC RESPONSE as `BatchResultProcessor`'s `ForecastBatchPass` consumes the Batch API's streaming result
 reader — and that reader only learns a batch's location set as it streams, so there is no point
 "before any result of the batch is parsed" at which every location it will touch is already known.
 A true batch-wide hoist is therefore not possible without buffering an entire batch before writing

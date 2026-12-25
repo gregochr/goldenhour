@@ -511,6 +511,21 @@ export function withSavedBaselines(prev) {
   };
 }
 
+/**
+ * The sentence and the kind of a refused add or edit save. A 422 {@code NO_ROAD_ROUTE} means no road reaches the
+ * place (a new one, a moved pin, a cleared drive point, or the drive point itself), so the sentence belongs to the
+ * drive-point field, which becomes required (reach-scoped-card-plan R1c).
+ *
+ * @param {object} err what the save threw
+ * @returns {{message: string, noRoute: boolean}}
+ */
+export function locationSaveFailure(err) {
+  return {
+    message: err?.response?.data?.error ?? err.message ?? 'Failed to save location.',
+    noRoute: err?.response?.status === 422 && err.response.data?.code === 'NO_ROAD_ROUTE',
+  };
+}
+
 /** The shape of the add form's starting state. */
 export function emptyAddForm() {
   return {

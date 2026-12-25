@@ -314,18 +314,39 @@ public class RunCostProfileService {
         if (row.runType() == RunType.SCHEDULED_BATCH && customId.startsWith(AURORA_BATCH_PREFIX)) {
             return RunType.AURORA_EVALUATION;
         }
-        if (row.pipelineRunId() == null || row.targetDate() == null
-                || (row.cycleTriggerTime() == null && row.jobRunStartedAt() == null)
-                || FORECAST_BATCH_PREFIXES.stream().noneMatch(customId::startsWith)) {
+        return forecastTab(row, customId);
+    }
+
+    /** The near-term or far-term tab of a batch row, or null when it is not a forecast call that can be dated. */
+    private RunType forecastTab(ApiCallCostRow row, String customId) {
+        if (!isForecastCall(row, customId)) {
             return null;
         }
-        // The cycle's trigger time is the date days_ahead was computed from; a retry job run can start
-        // after UK midnight and would otherwise move a T+2 request into NEAR.
-        Instant reference = row.cycleTriggerTime() != null
-                ? row.cycleTriggerTime() : row.jobRunStartedAt().toInstant(ZoneOffset.UTC);
+        Instant reference = cycleReference(row);
+        if (reference == null) {
+            return null;
+        }
         LocalDate submitted = ForecastHorizon.civilDate(reference);
         long daysAhead = row.targetDate().toEpochDay() - submitted.toEpochDay();
         return daysAhead >= FAR_TERM_FROM_DAYS_AHEAD ? RunType.BATCH_FAR_TERM : RunType.BATCH_NEAR_TERM;
+    }
+
+    /** Whether the row is a forecast request a pipeline cycle submitted for a date. */
+    private static boolean isForecastCall(ApiCallCostRow row, String customId) {
+        return row.pipelineRunId() != null && row.targetDate() != null
+                && FORECAST_BATCH_PREFIXES.stream().anyMatch(customId::startsWith);
+    }
+
+    /**
+     * The instant the row's days_ahead was computed from, or null when the row records none. The cycle's trigger
+     * time comes first: a retry job run can start after UK midnight and would otherwise move a T+2 request into
+     * NEAR.
+     */
+    private static Instant cycleReference(ApiCallCostRow row) {
+        if (row.cycleTriggerTime() != null) {
+            return row.cycleTriggerTime();
+        }
+        return row.jobRunStartedAt() == null ? null : row.jobRunStartedAt().toInstant(ZoneOffset.UTC);
     }
 
     private RunCostProfile profile(RunType tab, List<ApiCallCostRow> rows, boolean batchTab) {

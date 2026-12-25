@@ -80,6 +80,10 @@ assert_eq "backup before docker-compose.yml is overwritten" 1 "$([[ "$BACKUP_LIN
 assert_eq "the PGDATA guard reads the NEW compose file" 1 "$([[ "$COMPOSE_LINE" -lt "$GUARD_LINE" ]] && echo 1 || echo 0)"
 assert_eq "the PGDATA guard runs before the pull" 1 "$([[ "$GUARD_LINE" -lt "$PULL_LINE" ]] && echo 1 || echo 0)"
 assert_eq "images are recorded only after up" 1 "$([[ "$UP_LINE" -lt "$RECORD_LINE" ]] && echo 1 || echo 0)"
+INSTALL_LINE="$(line_of 'mv -f "$ROLLBACK_NEW"')"
+assert_eq "rollback.sh is installed after the backup wrote this release's rollback point" 1 "$([[ "$BACKUP_LINE" -lt "${INSTALL_LINE:-0}" ]] && echo 1 || echo 0)"
+assert_eq "and before anything is started" 1 "$([[ "${INSTALL_LINE:-999999}" -lt "$PULL_LINE" ]] && echo 1 || echo 0)"
+assert_not_contains "never written over in place" "$SCRIPT" '> "${ROLLBACK_DIR}/rollback.sh"'
 assert_contains "the guard's own comment survived" "$SCRIPT" "Refuse to start Postgres against a directory that holds no database"
 assert_contains "the pin guard names who wrote the pin (R11)" "$SCRIPT" "head -n 2 docker-compose.override.yml"
 
@@ -122,5 +126,9 @@ mutant_is_caught "a SHA with no version comment" 's/(build-push-action@[0-9a-f]{
 # The ssh action downloads drone-ssh when it runs, so that program's version is pinned too.
 ssh_step_version() { awk '/uses: appleboy\/ssh-action@/ { on = 1 } on && /^          version:/ { print $2; exit }' "$1"; }
 assert_eq "the SSH action's downloaded program is pinned" "'1.8.2'" "$(ssh_step_version "$DEPLOY")"
+
+echo "-- the ledger is told which release was deployed (pre-release-backup.sh keeps a re-run's point by it)"
+assert_file_has "release version passed to the ledger" "$DEPLOY" \
+    'RELEASE_VERSION="${RELEASE_VERSION}" bash "${RELEASE_SCRIPTS}/record-deployed-images.sh"'
 
 finish_tests
