@@ -63,6 +63,20 @@ const FIT_SETTLE_MS = 120;
 /** How long a fit may wait for a move before it is taken to have moved nothing, ms. */
 const FIT_GIVE_UP_MS = 3000;
 
+/** How many announced fits are still under way on each map. */
+const fitsUnderWay = new WeakMap();
+
+/**
+ * Whether a fit {@link fitAndAnnounce} started is still moving this map: from the call until the camera has been quiet
+ * after it. A pan measured against the old view must wait for it, as it waits for a fly.
+ *
+ * @param {object} map the Leaflet map
+ * @returns {boolean}
+ */
+export function fitUnderWay(map) {
+  return (fitsUnderWay.get(map) ?? 0) > 0;
+}
+
 /**
  * Runs a door's fit and announces {@link CAMERA_FIT_EVENT} on the map once the camera has gone quiet after it: the
  * LAST {@code moveend} of a run of moves, not the first (a place panel's own pan may be mid-flight when the fit
@@ -82,6 +96,7 @@ export function fitAndAnnounce(map, fit) {
   let settleTimer = null;
   let giveUpTimer = null;
   const stop = () => {
+    fitsUnderWay.set(map, fitsUnderWay.get(map) - 1);
     clearTimeout(settleTimer);
     clearTimeout(giveUpTimer);
     map.off('moveend', settle);
@@ -90,9 +105,15 @@ export function fitAndAnnounce(map, fit) {
   };
   function hold() {
     clearTimeout(settleTimer);
+    // Moving again after a `moveend` stood the give-up down: a run that never ends must still be given up on.
+    giveUpTimer ??= setTimeout(stop, FIT_GIVE_UP_MS);
   }
   function settle() {
     clearTimeout(settleTimer);
+    // The camera has answered, so the settle timer decides from here: a `moveend` landing just short of the give-up
+    // must not be dropped by it, announcement and held pan with it.
+    clearTimeout(giveUpTimer);
+    giveUpTimer = null;
     settleTimer = setTimeout(() => {
       stop();
       map.fire(CAMERA_FIT_EVENT);
@@ -102,6 +123,7 @@ export function fitAndAnnounce(map, fit) {
   map.on('movestart', hold);
   map.on(VIEW_TAKEN_EVENT, stop);
   giveUpTimer = setTimeout(stop, FIT_GIVE_UP_MS);
+  fitsUnderWay.set(map, (fitsUnderWay.get(map) ?? 0) + 1);
   fit();
 }
 

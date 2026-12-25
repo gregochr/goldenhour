@@ -15,6 +15,7 @@ import {
   act, fireEvent, render, screen, within,
 } from '@testing-library/react';
 import { AskPlaceSlotContext, createCoverStore } from '../context/AskPlaceSlotContext.jsx';
+import { escapeAnswered } from '../utils/mapEscape.js';
 import {
   LOCATION, OTHER, SUNSET_EVENT, makeMap,
 } from './placePanelKit.jsx';
@@ -354,6 +355,19 @@ describe('the pan with Ask\'s column shared', () => {
     expect(currentMap.panByCalls).toEqual([]);
   });
 
+  it('pans once when a panel that opened at the edge was stacked over Ask and comes back', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    currentMap.point = { x: 300, y: 300 };
+    const { rerender } = await mount({});
+    await act(async () => { rerender(panel({ stackNode: stageParts.slot })); });
+    currentMap.point = { x: 700, y: 300 };
+
+    await act(async () => { rerender(panel({})); });
+    await act(async () => { vi.advanceTimersByTime(320); });
+
+    expect(currentMap.panByCalls).toHaveLength(1);
+  });
+
   it('stacked to the map\'s edge pans once, after the dock\'s resize has settled', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     const { rerender } = await mount({ stackNode: stageParts.slot });
@@ -373,5 +387,220 @@ describe('the pan with Ask\'s column shared', () => {
     await act(async () => { currentMap.fire('moveend'); });
     await act(async () => { vi.advanceTimersByTime(400); });
     expect(currentMap.panByCalls).toHaveLength(1);
+  });
+});
+
+/** Behaviour the split moves that no suite above watched. */
+describe('the pan\'s obstacles, read from the map\'s chrome', () => {
+  const rectOf = (left, top, width, height) => ({
+    left, top, width, height, right: left + width, bottom: top + height,
+  });
+  /** A control in the chrome root (or Leaflet's corner, in the container) with a live box. */
+  function addControl(attrs, rect, parent = currentMap.container.parentElement) {
+    const node = document.createElement('div');
+    Object.entries(attrs).forEach(([name, value]) => node.setAttribute(name, value));
+    parent.appendChild(node);
+    node.getBoundingClientRect = () => rect;
+    return node;
+  }
+  /** The map's own box away from the page's corner, so container-relative offsets show. */
+  const shiftMap = () => {
+    currentMap.container.getBoundingClientRect = () => rectOf(100, 50, 1000, 600);
+  };
+  const inside = (node, testid) => {
+    const child = document.createElement('div');
+    child.setAttribute('data-testid', testid);
+    node.appendChild(child);
+    return child;
+  };
+
+  it.each([
+    ['what hangs in the top-left chrome', (rect) => {
+      const holder = addControl({ 'data-testid': 'wf-map-chrome-tl' }, rectOf(0, 0, 0, 0));
+      inside(holder, 'x').getBoundingClientRect = () => rect;
+    }],
+    ['the window control', (rect) => addControl({ 'data-testid': 'wf-win-control' }, rect)],
+    ['what hangs in the bottom-left chrome', (rect) => {
+      const holder = addControl({ 'data-testid': 'wf-map-chrome-bl' }, rectOf(0, 0, 0, 0));
+      inside(holder, 'x').getBoundingClientRect = () => rect;
+    }],
+  ])('pans a place out from under %s', async (_name, add) => {
+    shiftMap();
+    currentMap.point = { x: 300, y: 300 };
+    add(rectOf(380, 340, 40, 40));
+
+    await mount({});
+
+    expect(currentMap.panByCalls).toHaveLength(1);
+  });
+
+  it.each([
+    ['a left control', { 'data-testid': 'wf-win-control' }],
+    ['a right control', { 'data-testid': 'photocast-scored-legend' }],
+  ])('ignores %s that takes no room', async (_name, attrs) => {
+    currentMap.point = { x: 300, y: 300 };
+    addControl(attrs, rectOf(300, 300, 0, 0));
+    currentMap.point = attrs['data-testid'] === 'wf-win-control' ? { x: 300, y: 300 } : { x: 550, y: 300 };
+
+    await mount({});
+
+    expect(currentMap.panByCalls).toEqual([]);
+  });
+
+  it.each([
+    ['the scored toast', { 'data-testid': 'photocast-scored-legend' }, 54],
+    ['Leaflet\'s corner', { class: 'leaflet-bottom leaflet-right' }, 0],
+  ])('takes %s at its own resting offset and height', async (_name, attrs, base) => {
+    shiftMap();
+    const parent = base ? currentMap.container.parentElement : currentMap.container;
+    addControl(attrs, rectOf(700, 340, 200, 40), parent);
+    // Resting: it ends `base` left of the panel (1000 - 384 - base), at y 290..330 in the map.
+    currentMap.point = { x: 1000 - 384 - base - 100, y: 310 };
+
+    await mount({});
+
+    expect(currentMap.panByCalls).toHaveLength(1);
+  });
+});
+
+describe('the host and what survives its moves', () => {
+  it('is one classed element, gone with the panel', async () => {
+    const { unmount } = await mount({ stackNode: stageParts.slot });
+    expect(screen.getByTestId('map-callout').parentElement).toHaveClass('wf-place-host');
+
+    unmount();
+
+    expect(stageParts.slot.querySelector('.wf-place-host')).toBeNull();
+  });
+
+  it('puts the scroll back where a browser drops it on a move', async () => {
+    const { rerender } = await mount({});
+    const scroller = screen.getByTestId('map-callout-scroll');
+    scroller.scrollTop = 120;
+    const append = stageParts.slot.appendChild.bind(stageParts.slot);
+    vi.spyOn(stageParts.slot, 'appendChild').mockImplementation((node) => {
+      const added = append(node);
+      scroller.scrollTop = 0;
+      return added;
+    });
+
+    await act(async () => { rerender(panel({ stackNode: stageParts.slot })); });
+
+    expect(scroller.scrollTop).toBe(120);
+  });
+
+  it.each([
+    ['at the map\'s edge the close button', false, 'map-callout-close'],
+    ['over Ask the Back button', true, 'map-place-back'],
+  ])('a window cell that leaves the row hands focus to %s', async (_name, over, survivor) => {
+    const later = { ...SUNSET_EVENT, id: 'solar:later', date: '2026-06-16' };
+    const at = over ? { stackNode: stageParts.slot } : {};
+    const { rerender } = await mount({ ...at, evRows: [SUNSET_EVENT, later] });
+    const cell = document.querySelector('[data-ev-id="solar:later"]');
+    (cell.matches('button') ? cell : cell.querySelector('button')).focus();
+
+    await act(async () => { rerender(panel({ ...at, evRows: [SUNSET_EVENT] })); });
+
+    expect(screen.getByTestId(survivor)).toHaveFocus();
+  });
+});
+
+describe('leaving the slot', () => {
+  it('drops the delayed pan if the panel goes before the dock has settled', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    currentMap.point = { x: 700, y: 300 };
+    const { rerender, unmount } = await mount({ stackNode: stageParts.slot });
+    await act(async () => { rerender(panel({})); });
+
+    unmount();
+    await act(async () => { vi.advanceTimersByTime(400); });
+
+    expect(currentMap.panByCalls).toEqual([]);
+  });
+
+  it('does not pan to the place Ask\'s camera took the view for', async () => {
+    currentMap.point = { x: 800, y: 300 };
+
+    await mount({ viewTakenRef: { current: LOCATION.name } });
+
+    expect(currentMap.panByCalls).toEqual([]);
+  });
+});
+
+describe('the Escape it answers', () => {
+  it('is not taken while a composition is under way', async () => {
+    const onBackToAsk = vi.fn();
+    await mount({ stackNode: stageParts.slot, onBackToAsk });
+
+    fireEvent.keyDown(screen.getByTestId('map-place-back'), { key: 'Escape', isComposing: true });
+
+    expect(onBackToAsk).not.toHaveBeenCalled();
+  });
+
+  it('is marked answered, for the listeners that cannot be stopped', async () => {
+    await mount({ stackNode: stageParts.slot });
+    const back = screen.getByTestId('map-place-back');
+    let press;
+    back.addEventListener('keydown', (event) => { press = event; });
+
+    fireEvent.keyDown(back, { key: 'Escape' });
+
+    expect(escapeAnswered(press)).toBe(true);
+  });
+});
+
+describe('what the panel hands its head and actions', () => {
+  it('leaves the drive out of a past window\'s name line', async () => {
+    const past = { ...SUNSET_EVENT, past: true };
+    await mount({ event: past, driveMinutes: 95 });
+
+    expect(screen.getByTestId('map-callout-head')).not.toHaveTextContent('1h 35');
+  });
+
+  it('measures the go link to the drive point the minutes were measured to', async () => {
+    await mount({
+      location: { ...LOCATION, drivePointLat: 55.7, drivePointLon: -1.8 }, driveMinutes: 40, driveTo: 'Car park',
+    });
+
+    expect(screen.getByTestId('map-callout-go').getAttribute('href')).toContain('55.7');
+  });
+
+  it('draws the Lite viewline offer with the actions', async () => {
+    await mount({ viewlineUpsell: { show: true, onDismiss: vi.fn(), mapPaneRef: { current: null } } });
+
+    expect(within(screen.getByTestId('map-callout-actions')).getByTestId('viewline-upsell-chip')).toBeInTheDocument();
+  });
+});
+
+describe('a place with no window', () => {
+  const HIDE = { ...LOCATION, locationType: ['WILDLIFE'], forecastsByDate: new Map() };
+
+  it('is drawn for a hide only when the map is in day mode', async () => {
+    await mount({ location: HIDE, event: null });
+
+    expect(screen.queryByTestId('map-callout')).toBeNull();
+  });
+
+  it('is not drawn for a place that is no hide, even in day mode', async () => {
+    await mount({ event: null, dayMode: true });
+
+    expect(screen.queryByTestId('map-callout')).toBeNull();
+  });
+
+  it('is not the day card for a hide that does have a window', async () => {
+    await mount({ location: HIDE, dayMode: true });
+
+    expect(screen.getByTestId('map-callout-verdict')).toBeInTheDocument();
+  });
+});
+
+describe('Zoom to it on the docked panel', () => {
+  it('floors a map that cannot say its zoom', async () => {
+    currentMap = { ...makeMap(), getZoom: undefined, flyTo: vi.fn() };
+    await mount({ event: { ...SUNSET_EVENT, past: true } });
+
+    fireEvent.click(screen.getByTestId('map-callout-zoom'));
+
+    expect(currentMap.flyTo).toHaveBeenCalledWith([LOCATION.lat, LOCATION.lon], 12.6);
   });
 });

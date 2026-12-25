@@ -44,6 +44,7 @@ export function buildMapPane({
         dates={dateDomain.allDates}
         selectedDate={dateDomain.effectiveDate}
         onSelectDate={dateDomain.selectDate}
+        dateChoice={dateDomain.dateChoice}
         // Without this the pane's event type is whatever it derived at mount — and
         // because this pane is never unmounted, opening the map at dawn and returning
         // after sunset would still show the morning's event.

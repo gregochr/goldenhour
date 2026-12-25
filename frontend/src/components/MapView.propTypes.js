@@ -12,6 +12,8 @@ export const mapViewPropTypes = {
     })
   ).isRequired,
   date: PropTypes.string,
+  /** How many times something has chosen `date` (`useMapDateDomain`); with none, every move of it is a choice. */
+  dateChoice: PropTypes.number,
   /**
    * Asks the parent to move the selected date. Used to land on the aurora night when aurora mode
    * is entered, and — since map-tab-v2-plan.md §3 P6 — by the window control whenever a picked EV
