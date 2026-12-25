@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.service.batch;
 
+import static org.mockito.Mockito.doThrow;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -468,5 +469,54 @@ class BatchSubmissionServiceTest {
                         .addUserMessage("test")
                         .build())
                 .build();
+    }
+
+    @Test
+    @DisplayName("submit: when the tracking row fails to save, no job run is started for the batch")
+    void submit_trackingRowFails_startsNoJobRun() {
+        stubBatchCreate("msgbatch_orphan_norun");
+        when(batchRepository.save(any())).thenThrow(new RuntimeException("connection reset"));
+
+        assertThatThrownBy(() -> service.submit(List.of(aRequest()), BatchType.FORECAST,
+                BatchTriggerSource.SCHEDULED, "Test orphan"))
+                .isInstanceOf(OrphanedBatchException.class);
+
+        verify(jobRunService, never()).startBatchRun(anyInt(), anyString());
+        verify(anthropicBatchClient).createBatch(any(BatchCreateParams.class));
+    }
+
+    @Test
+    @DisplayName("submit: a failing job-run link does not throw and reports no job run id")
+    void submit_linkJobRunThrows_returnsResultWithNullJobRunId() {
+        stubBatchCreate("msgbatch_link_throws");
+        stubSaveEchoes();
+        JobRunEntity jobRun = new JobRunEntity();
+        jobRun.setId(8L);
+        when(jobRunService.startBatchRun(1, "msgbatch_link_throws")).thenReturn(jobRun);
+        doThrow(new RuntimeException("update failed")).when(batchRepository).linkJobRun(null, 8L);
+
+        BatchSubmitResult result = service.submit(List.of(aRequest()), BatchType.FORECAST,
+                BatchTriggerSource.SCHEDULED, "Test link throws");
+
+        assertThat(result).isEqualTo(new BatchSubmitResult(null, "msgbatch_link_throws", 1));
+    }
+
+    @Test
+    @DisplayName("submit: the job run is linked by the id of the row the save returned")
+    void submit_linksTheSavedRow() {
+        stubBatchCreate("msgbatch_saved_row");
+        ForecastBatchEntity stored = org.mockito.Mockito.mock(ForecastBatchEntity.class);
+        when(stored.getId()).thenReturn(55L);
+        when(batchRepository.save(any(ForecastBatchEntity.class))).thenReturn(stored);
+        JobRunEntity jobRun = new JobRunEntity();
+        jobRun.setId(9L);
+        when(jobRunService.startBatchRun(1, "msgbatch_saved_row")).thenReturn(jobRun);
+
+        BatchSubmitResult result = service.submit(List.of(aRequest()), BatchType.FORECAST,
+                BatchTriggerSource.SCHEDULED, "Test saved row");
+
+        verify(batchRepository).linkJobRun(55L, 9L);
+        verify(stored).setJobRunId(9L);
+        assertThat(result.jobRunId()).isEqualTo(9L);
     }
 }

@@ -493,4 +493,94 @@ class ForceSubmitBatchServiceTest {
                 .tideType(Set.of())
                 .build();
     }
+
+    /**
+     * Answers every slot's fetch: slots named in {@code noData} come back with no atmospheric data,
+     * slots named in {@code throwing} throw. Keys are {@code date|event}.
+     */
+    private void answerSlots(LocationEntity loc, Set<String> noData, Set<String> throwing) {
+        when(forecastService.fetchWeatherAndTriage(eq(loc), any(), any(), any(), any(), isNull()))
+                .thenAnswer(inv -> {
+                    LocalDate date = inv.getArgument(1);
+                    TargetType event = inv.getArgument(2);
+                    String slot = date + "|" + event;
+                    if (throwing.contains(slot)) {
+                        throw new RuntimeException("Open-Meteo down");
+                    }
+                    return new ForecastPreEvalResult(false, null,
+                            noData.contains(slot) ? null : mock(AtmosphericData.class), loc, date, event,
+                            LocalDateTime.of(date, java.time.LocalTime.of(5, 30)), 270, 1,
+                            EvaluationModel.HAIKU, loc.getTideType(), slot, null);
+                });
+    }
+
+    private LocationEntity oneSkyLocation() {
+        LocationEntity loc = skyLocation(10L, "Bamburgh", buildRegion(7L, "Northumberland"));
+        when(locationService.findAllEnabled()).thenReturn(List.of(loc));
+        when(modelSelectionService.getActiveModel(RunType.BATCH_NEAR_TERM))
+                .thenReturn(EvaluationModel.HAIKU);
+        return loc;
+    }
+
+    @Test
+    @DisplayName("a slot whose fetch or pending-row write throws is dropped; every other slot is submitted")
+    void submitJfdiBatch_oneSlotThrows_othersSurvive() {
+        LocationEntity loc = oneSkyLocation();
+        answerSlots(loc, Set.of(), Set.of(JFDI_TODAY + "|SUNRISE"));
+        when(forecastService.persistPendingEvaluation(any())).thenAnswer(inv -> {
+            ForecastPreEvalResult preEval = inv.getArgument(0);
+            if (preEval.date().equals(JFDI_TODAY)) {
+                throw new RuntimeException("db down");
+            }
+            return 5L;
+        });
+        when(evaluationService.submit(anyList(), eq(BatchTriggerSource.JFDI)))
+                .thenReturn(new EvaluationHandle(null, "msgbatch_survivors", 6));
+
+        BatchSubmitResult result = pinnedService().submitJfdiBatch(null);
+
+        assertThat(result).isEqualTo(new BatchSubmitResult(null, "msgbatch_survivors", 6));
+        ArgumentCaptor<List<EvaluationTask.Forecast>> captor = taskCaptor();
+        verify(evaluationService).submit(captor.capture(), eq(BatchTriggerSource.JFDI));
+        List<String> expected = slotPairs("Bamburgh", TargetType.SUNRISE, TargetType.SUNSET);
+        assertThat(pairsOf(captor.getValue())).containsExactlyElementsOf(expected.subList(2, 8));
+        assertThat(captor.getValue()).allMatch(t -> Long.valueOf(5L).equals(t.evalRowId()) && !t.forced());
+    }
+
+    @Test
+    @DisplayName("a slot with no data writes no pending row")
+    void submitJfdiBatch_noData_writesNoPendingRow() {
+        LocationEntity loc = oneSkyLocation();
+        Set<String> all = slotPairs("x", TargetType.SUNRISE, TargetType.SUNSET).stream()
+                .map(pair -> pair.substring(2)).collect(java.util.stream.Collectors.toSet());
+        answerSlots(loc, all, Set.of());
+
+        assertThat(pinnedService().submitJfdiBatch(null)).isNull();
+
+        verify(forecastService, never()).persistPendingEvaluation(any());
+        verifyNoInteractions(evaluationService);
+    }
+
+    @Test
+    @DisplayName("the submit log counts both kinds of dropped slot")
+    void submitJfdiBatch_logsFailedCount() {
+        LocationEntity loc = oneSkyLocation();
+        answerSlots(loc, Set.of(JFDI_TODAY + "|SUNRISE"), Set.of(JFDI_TODAY + "|SUNSET"));
+        when(forecastService.persistPendingEvaluation(any())).thenReturn(5L);
+        ch.qos.logback.classic.Logger logger = (ch.qos.logback.classic.Logger)
+                org.slf4j.LoggerFactory.getLogger(ForceSubmitBatchService.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            pinnedService().submitJfdiBatch(null);
+        } finally {
+            logger.detachAppender(appender);
+        }
+
+        assertThat(appender.list)
+                .extracting(ch.qos.logback.classic.spi.ILoggingEvent::getFormattedMessage)
+                .contains("[JFDI BATCH] Submitting 6 tasks (1 locations x 4 dates x 2 events, 2 failed)");
+    }
 }
