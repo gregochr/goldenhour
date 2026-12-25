@@ -386,49 +386,7 @@
       "count": 1
     }
   },
-  "src/components/runs/day/DayCalendar.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/runs/day/DayDateBar.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/runs/day/DayRunList.jsx": {
-    "max-lines-per-function": {
-      "count": 2
-    }
-  },
-  "src/components/runs/day/DayStrip.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/runs/day/DaySummary.jsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/components/runs/day/ExternalCallsTable.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/runs/day/RunsDayView.jsx": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
@@ -627,11 +585,6 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/hooks/useRunDay.js": {
-    "complexity": {
       "count": 1
     }
   },
