@@ -60,6 +60,7 @@ import {
 } from './map/camera/cameraGeometry.js';
 import { useMapCamera } from '../hooks/useMapCamera.js';
 import { useMapScope } from '../hooks/useMapScope.js';
+import { useBestBetArrival } from '../hooks/useBestBetArrival.js';
 import {
   useAuroraAutoJump, useLiveOnlyNight, useMapRowWriters, useMapWindowResets, useMapWindowState,
 } from '../hooks/useMapWindow.js';
@@ -79,7 +80,7 @@ import {
   EMPTY_POINTS, markedSpotsFor, markOnlySpotsFor, marksOf, topicMarksFor,
 } from '../utils/mapViewModel.js';
 import {
-  bestBetArrival, doorOpensPlace, doorFocusNames, withOutsideRegion, doorLensPlan, doorLensScope, doorPlaceFraming, findPickLocation,
+  doorOpensPlace, doorFocusNames, withOutsideRegion, doorLensPlan, doorLensScope, doorPlaceFraming, findPickLocation,
   findPickRelaxation, selectionAfterDoorLens, topicDoorStep, fitWithinFrame, warnFitFrame,
   warnFitPool,
 } from '../utils/mapDoorPlans.js';
@@ -323,6 +324,11 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
    * effect. {@link spendTopicDoor} is the one writer besides that effect.
    */
   const appliedTopicNonce = useRef(null);
+  /**
+   * The selection the last placeless door cleared, with that door's nonce. Declared here, above the door landing that
+   * writes it, and handed to `useBestBetArrival`, which is called below the camera's slot and reads it.
+   */
+  const droppedSelectionRef = useRef(null);
   /** Spends the standing topic door, if any: the reader has acted, so the door must not fire later. */
   function spendTopicDoor() {
     if (planHandoff) appliedTopicNonce.current = planHandoff.nonce;
@@ -829,8 +835,8 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   function applyDoorPlace(door) {
     if (!door.locationName) {
       if (doorDropsSelection(door)) {
-        // The arrival effect runs in this same commit and still reads the old name: this tells it to disregard it.
-        droppedSelection.current = { nonce: door.nonce, name: selectedLocationName };
+        // `useBestBetArrival`'s effect runs in this same commit and still reads the old name: this tells it to disregard it.
+        droppedSelectionRef.current = { nonce: door.nonce, name: selectedLocationName };
         setSelectedLocationName(null);
       }
       return;
@@ -1199,68 +1205,11 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
   const { headerLight, viewOpen } = useMapHeader({
     mapScreen, activeMapEvent, windowCardsByKey, mapTodayStr, selectedLoc, scoreIndex, selectedLocationName, locations,
   });
-  /**
-   * The last door nonce whose arrival is SPENT (Fell F5g): the best bet opened, or the door named a place of its own, or
-   * the reader chose something first. One chance per door.
-   */
-  /** The selection the last placeless door cleared, with that door's nonce. */
-  const droppedSelection = useRef(null);
-  const arrivalSpentNonce = useRef(null);
-  /** The door nonce whose own window has been on screen, and the place the arrival opened until the reader touches the map. */
-  const arrivalLandedNonce = useRef(null);
-  const arrivalOpenName = useRef(null);
-  /**
-   * <b>Best bet on arrival</b> (Fell F5g, tablet and desktop only): a plain WINDOW door (a Glance card or a lane with no
-   * place of its own) opens the window's served best place ({@code card.pick}) selected in the place panel. The same
-   * state write as a chip press, so the view's Back layer and {@code #map/...} address follow it exactly as for any
-   * selection (the route effect above publishes it; nothing is pushed). It moves no focus, ever: the door put focus
-   * where it wants it.
-   *
-   * <p>Never over a door that names a place, a region, a spot set, a night, a warning, a topic or a lens (those arrive
-   * with their own subject). A door naming none drops the last selection first (`doorDropsSelection`), so it never
-   * lands under the previous place's card. Nothing is derived: no pick (Lite, an
-   * away origin that scoped it out, a region-only pick under the neighbour guard) opens nothing. On a phone nothing opens
-   * on arrival; the best place's sheet carries the same "Why it's the best bet" when the reader opens it.
-   */
-  useEffect(() => {
-    if (planHandoff?.source !== 'plan' || arrivalSpentNonce.current === planHandoff.nonce) return;
-    // A phone never opens the best bet on arrival, and a door that arrived there stays spent if the screen widens later.
-    if (isMobile) {
-      arrivalSpentNonce.current = planHandoff.nonce;
-      return;
-    }
-    const dropped = droppedSelection.current;
-    const stale = dropped?.nonce === planHandoff.nonce && dropped.name === selectedLocationName;
-    const arrival = bestBetArrival({
-      door: planHandoff, selectedName: stale ? null : selectedLocationName, activeMapEvent, windowCardsByKey, locations,
-      wasLanded: arrivalLandedNonce.current === planHandoff.nonce,
-    });
-    if (arrival.landed) arrivalLandedNonce.current = planHandoff.nonce;
-    if (arrival.wait) return;
-    arrivalSpentNonce.current = planHandoff.nonce;
-    if (arrival.name != null) {
-      arrivalOpenName.current = { name: arrival.name, seen: false };
-      markLateArrival(arrival.name);
-      void (async () => { setSelectedLocationName(arrival.name); })();
-    }
-  }, [isMobile, planHandoff, selectedLocationName, activeMapEvent, windowCardsByKey, locations, markLateArrival]);
-  // Until the reader touches the map, the arrival selection is not a layer of theirs: Escape closes the view, not it.
-  useEffect(() => {
-    const open = arrivalOpenName.current;
-    if (open == null) return;
-    // The write lands a render after the arrival: null before it is no verdict. After it, any other value is.
-    if (selectedLocationName === open.name) open.seen = true;
-    else if (selectedLocationName != null || open.seen) arrivalOpenName.current = null;
-  }, [selectedLocationName]);
-  useEffect(() => {
-    const touched = (e) => {
-      if (arrivalOpenName.current != null && mapPaneRef.current?.contains(e.target)
-        && !(e.type === 'keydown' && e.key === 'Escape')) arrivalOpenName.current = null;
-    };
-    const events = ['pointerdown', 'keydown', 'focusin'];
-    events.forEach((n) => document.addEventListener(n, touched, true));
-    return () => events.forEach((n) => document.removeEventListener(n, touched, true));
-  }, []);
+  // Best bet on arrival (Fell F5g): `hooks/useBestBetArrival.js`.
+  const { arrivalSpentNonceRef, arrivalOpenNameRef } = useBestBetArrival({
+    isMobile, planHandoff, droppedSelectionRef, selectedLocationName, setSelectedLocationName, activeMapEvent,
+    windowCardsByKey, locations, markLateArrival, mapPaneRef,
+  });
   // ── The warning lens's lifetime (weather-warnings-plan.md section 16.6) ─────────────────────────────────────
   // It ends when the view closes (one Back closes the map and the lens together: the lens has no history entry of
   // its own), and when its warning leaves the polled list (an id that no longer resolves clears silently).
@@ -2195,7 +2144,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
     placePanelAny, stackNode, placePanelOpen, placeWouldStack, panelWouldDock, askPanelRoom,
   } = buildPlacePlacement({
     isMobile, selectedLoc, activeMapEvent, hideDayCard, placeBeside, mapScreen, panelShown, placeSlot, planHandoff,
-    arrivalSpentNonce, windowCardsByKey, locations, selectedLocationName,
+    arrivalSpentNonce: arrivalSpentNonceRef, windowCardsByKey, locations, selectedLocationName,
   });
 
   const {
@@ -2854,7 +2803,7 @@ function MapView({ locations, date, onSelectDate = null, forecastDates = EMPTY_D
       setOpenMapMenu(null);
       return true;
     }
-    if (selectedLocationName != null && arrivalOpenName.current?.name !== selectedLocationName) {
+    if (selectedLocationName != null && arrivalOpenNameRef.current?.name !== selectedLocationName) {
       // Escape closes the card the way its ✕ does: focus to the marker. But only when focus was inside the map pane:
       // an Escape pressed on the map view's own header (`publishEscape`) must keep the focus it has.
       placeOpenerRef.current = null;
