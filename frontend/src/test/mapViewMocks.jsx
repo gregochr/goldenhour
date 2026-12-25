@@ -131,3 +131,27 @@ vi.mock('../api/auroraApi.js', kit.auroraApi);
 vi.mock('../api/astroApi.js', kit.astroApi);
 vi.mock('../api/settingsApi.js', kit.drivesApi);
 vi.mock('../api/travelDayApi.js', kit.travelApi);
+
+/**
+ * A still camera that also carries events, for a test of what one camera part tells another: it records fits in
+ * `mapViewState.fits` like the default, and `on`/`off`/`fire` work. Hand it over as `mapViewState.liveMap`.
+ *
+ * @returns {{map: object, useMapEvents: function(): object}}
+ */
+export function listeningMap() {
+  const handlers = {};
+  const map = {
+    eachLayer: () => {},
+    addLayer: () => {},
+    getContainer: () => ({ clientHeight: 500 }),
+    getZoom: () => 9,
+    getBounds: () => ({ pad: () => ({ contains: () => true }), contains: () => mapViewState.inView }),
+    flyTo: () => {},
+    fitBounds: (bounds, options) => { mapViewState.fits.push({ bounds, options }); },
+    on: (names, fn) => { names.split(' ').forEach((n) => (handlers[n] ||= new Set()).add(fn)); },
+    off: (names, fn) => { names.split(' ').forEach((n) => handlers[n]?.delete(fn)); },
+    once: () => {},
+    fire: (name) => { [...(handlers[name] ?? [])].forEach((fn) => fn()); },
+  };
+  return { map, useMapEvents: () => map };
+}

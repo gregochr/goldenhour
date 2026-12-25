@@ -24,10 +24,10 @@ import { useAuroraStatus } from './useAuroraStatus.js';
  * @param {?string} options.role the signed-in reader's role (the aurora offer is never Lite's)
  * @param {boolean} options.streamsReady whether the page has painted and gone idle, so the map chunk can be fetched
  * @returns {{
- *   selectDate: function, setServedDates: function, visibleLocations: Array<object>, allDates: string[],
+ *   selectDate: function, dateChoice: number, setServedDates: function, visibleLocations: Array<object>, allDates: string[],
  *   hasForecastData: boolean, autoSelection: ?{date: string, eventType: string}, todayStr: string,
  *   tomorrowStr: string, auroraNightStr: ?string, auroraTabOn: boolean, mapOffered: boolean, effectiveDate: ?string
- * }} the one writer of the selection, the setter the served-dates reporter calls, the enabled locations by name, the
+ * }} the one writer of the selection, how many times it has been called, the setter the served-dates reporter calls, the enabled locations by name, the
  *   dates that get a window, whether the forecast returned anything for a visible location, the next solar event, the
  *   UK today and tomorrow, the aurora night and whether a real alert offers the map, whether the map is offered at all,
  *   and the date the pane is handed
@@ -57,13 +57,17 @@ export function useMapDateDomain({ locations, rewind, role, streamsReady }) {
    * to the today-forward pick as a stale solar date always did.
    */
   const [selectedDateIsPast, setSelectedDateIsPast] = useState(false);
+  // How many times something has chosen a date. The date the map is handed also moves on its own (the clamp below, at
+  // midnight or a night's end), and only this tells the two apart: every door and pick comes through `selectDate`.
+  const [dateChoice, setDateChoice] = useState(0);
   /**
    * The one writer for the trio above. {@code isNight} and {@code isPast} default false, so every
    * route that is not explicitly a night or past selection — a Plan door, a grid cell, the Ask
    * handoff, the aurora jump — gets the safe answer without having to know these rules exist. Only
-   * `MapView.selectEvRow` can name a past window.
+   * `selectEvRow` and `followWindowRow` (`hooks/useMapWindow.js`) can name a past window.
    */
   const selectDate = useCallback((date, { isNight = false, isPast = false } = {}) => {
+    setDateChoice((n) => n + 1);
     setSelectedDate(date);
     setSelectedDateIsNight(isNight);
     setSelectedDateIsPast(isPast);
@@ -163,7 +167,7 @@ export function useMapDateDomain({ locations, rewind, role, streamsReady }) {
   }) ?? (hasForecastData ? todayStr : auroraTabOn ? auroraNightStr : null);
 
   return {
-    selectDate, setServedDates, visibleLocations, allDates, hasForecastData, autoSelection, todayStr, tomorrowStr,
+    selectDate, dateChoice, setServedDates, visibleLocations, allDates, hasForecastData, autoSelection, todayStr, tomorrowStr,
     auroraNightStr, auroraTabOn, mapOffered, effectiveDate,
   };
 }

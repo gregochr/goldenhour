@@ -5,7 +5,7 @@ import { describe, it, expect, vi } from 'vitest';
 import {
   panelPx, containerIsUnsized, sunLinePoints, HOME_AND_PLACE_MAX_ZOOM,
   homeAndPlacePadding, destinationPoint, holdUntilResize, fitAndAnnounce, CAMERA_FIT_EVENT,
-  VIEW_TAKEN_EVENT,
+  VIEW_TAKEN_EVENT, fitUnderWay,
 } from '../components/map/camera/cameraGeometry.js';
 
 describe('panelPx', () => {
@@ -160,6 +160,66 @@ describe('fitAndAnnounce', () => {
     map.fire('moveend');
     vi.advanceTimersByTime(500);
     expect(map.fire).toHaveBeenCalledWith(CAMERA_FIT_EVENT);
+    vi.useRealTimers();
+  });
+
+  it('counts a fit as under way until it has settled, was taken over, or moved nothing', () => {
+    vi.useFakeTimers();
+    const map = fakeMap();
+    const seen = () => fitUnderWay(map);
+    let during;
+    expect(seen()).toBe(false);
+
+    fitAndAnnounce(map, () => { during = seen(); });
+    fitAndAnnounce(map, () => {});
+    map.fire('moveend');
+    vi.advanceTimersByTime(60);
+    expect([during, seen()]).toEqual([true, true]);
+    vi.advanceTimersByTime(500);
+    expect(seen()).toBe(false);
+
+    fitAndAnnounce(map, () => {});
+    map.fire(VIEW_TAKEN_EVENT);
+    expect(seen()).toBe(false);
+
+    fitAndAnnounce(map, () => {});
+    vi.advanceTimersByTime(5000);
+    expect(seen()).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it('announces a fit whose last move ends just short of the give-up time', () => {
+    vi.useFakeTimers();
+    const map = fakeMap();
+    fitAndAnnounce(map, () => {});
+    vi.advanceTimersByTime(2950);
+    map.fire('moveend');
+    vi.advanceTimersByTime(500);
+    expect(map.fire).toHaveBeenCalledWith(CAMERA_FIT_EVENT);
+    vi.useRealTimers();
+  });
+
+  it('still gives up on a camera that starts moving again and never ends', () => {
+    vi.useFakeTimers();
+    const map = fakeMap();
+    fitAndAnnounce(map, () => {});
+    map.fire('moveend');
+    map.fire('movestart');
+    vi.advanceTimersByTime(5000);
+    expect([fitUnderWay(map), map.handlers.moveend.size]).toEqual([false, 0]);
+    vi.useRealTimers();
+  });
+
+  it('stays under way until the last of two overlapping fits is done', () => {
+    vi.useFakeTimers();
+    const map = fakeMap();
+    fitAndAnnounce(map, () => {});
+    vi.advanceTimersByTime(1000);
+    fitAndAnnounce(map, () => {});
+    vi.advanceTimersByTime(2500);
+    expect(fitUnderWay(map)).toBe(true);
+    vi.advanceTimersByTime(1000);
+    expect(fitUnderWay(map)).toBe(false);
     vi.useRealTimers();
   });
 

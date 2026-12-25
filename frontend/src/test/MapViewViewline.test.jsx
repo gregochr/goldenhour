@@ -70,7 +70,7 @@ vi.mock('../hooks/useIsMobile.js', () => ({
 const { stableAuroraStatus, stableViewline, viewlineHookCalls } = vi.hoisted(() => ({
   // Forecast-triggered with a Kp, so the wiring test below can see that NEITHER reaches the viewline
   // hook any more: the hook fetches both endpoints itself. Nothing else in this file reads them.
-  stableAuroraStatus: { level: 'MODERATE', kpIndex: 5.0, triggerType: 'forecast', forecastKp: 6.67 },
+  stableAuroraStatus: { level: 'MODERATE', active: true, kpIndex: 5.0, triggerType: 'forecast', forecastKp: 6.67 },
   viewlineHookCalls: [],
   stableViewline: {
     points: [

@@ -12,6 +12,8 @@ export const mapViewPropTypes = {
     })
   ).isRequired,
   date: PropTypes.string,
+  /** How many times something has chosen `date` (`useMapDateDomain`); with none, every move of it is a choice. */
+  dateChoice: PropTypes.number,
   /**
    * Asks the parent to move the selected date. Used to land on the aurora night when aurora mode
    * is entered, and — since map-tab-v2-plan.md §3 P6 — by the window control whenever a picked EV
@@ -24,9 +26,10 @@ export const mapViewPropTypes = {
    * <p>⚠️ <b>The second argument is the selection's PROVENANCE and is not optional in practice.</b>
    * `App` clamps a past date away unless the selection NAMED A NIGHT, and it cannot infer that from
    * the value — in the small hours the night in progress and a stale solar pick are the same
-   * string. MapView.jsx has exactly TWO call sites (the aurora auto-jump and {@code selectEvRow});
-   * both pass it, both are pinned by test, and a third must do the same. Omitting it is silent:
-   * the date is simply refused and the map stays where it was.
+   * string. The row writers and the aurora auto-jump (`hooks/useMapWindow.js`) and `MapView`'s High-water
+   * expiry pass it. `leaveStaleWindow` does not, which is harmless: it only names a solar date of today or later. Any
+   * call that can name another date must pass it. Omitting it then is silent: the date is simply refused and the map
+   * stays where it was.
    */
   onSelectDate: PropTypes.func,
   /**

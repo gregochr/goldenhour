@@ -121,7 +121,7 @@ import { placeActionProps } from '../../utils/placeActionProps.js';
  *        wall clock read at render (the same clock `MapView`'s `ukDateStr()` reads). Injected by
  *        tests; the card re-reads it on any repaint, not on a timer
  * @param {?Function} [props.onSelectEv] `(row) => void` — switches the active window (the P6
- *        selection path, `MapView.jsx`'s `selectEvRow`)
+ *        selection path, `hooks/useMapWindow.js`'s `selectEvRow`)
  * @param {?Function} [props.onClose] `() => void` — the ✕ button and the map-background click rule
  * @param {?string} [props.userRole] the reader's role, `'ADMIN' | 'PRO_USER' | 'LITE_USER'` — read only by
  *        the rating block (outcome-rating-plan.md §2 #5); null mounts none
