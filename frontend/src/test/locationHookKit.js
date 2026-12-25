@@ -3,7 +3,7 @@
  * imports no mocked module.
  */
 import { act, fireEvent, screen } from '@testing-library/react';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
 /** The forecast API as the editor's hook sees it, every call a fresh mock. */
 export function editorForecastApi() {
@@ -108,4 +108,24 @@ export function formSnapshot(panel) {
   return formControls(panel).map((el) => [
     el.dataset.testid ?? el.textContent, el.value, el.checked ?? null, el.getAttribute('aria-pressed'),
   ]);
+}
+
+/** Every control in a panel is held, and nothing pressed or typed changes what it shows. */
+export function expectFormHeld(panel) {
+  const controls = formControls(panel);
+  const before = formSnapshot(panel);
+  expect(controls.filter((el) => !isHeldControl(el)).map((el) => el.outerHTML)).toEqual([]);
+  pokeControls(controls);
+  expect(formSnapshot(panel)).toEqual(before);
+}
+
+/** A held button keeps focus through the refusal that releases it, and the message is announced. */
+export async function expectRefusalKeepsFocus(button, refuse) {
+  button.focus();
+  expect(button).toHaveAttribute('aria-disabled', 'true');
+  expect(button).not.toBeDisabled();
+  await act(async () => { refuse(); });
+  expect(button).toHaveFocus();
+  expect(button).not.toHaveAttribute('aria-disabled');
+  expect(screen.getByRole('alert')).toHaveTextContent('No.');
 }

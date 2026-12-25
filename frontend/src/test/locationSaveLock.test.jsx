@@ -3,11 +3,12 @@
  * fields are read-only or `aria-disabled`, nothing is `disabled` under the keyboard, and one add is out at a time
  * even across leaving the tab.
  */
+import { StrictMode } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import LocationManagementView from '../components/LocationManagementView.jsx';
 import {
-  FULL_PLACE, deferred, formControls, formSnapshot, isHeldControl, openEdit, pokeControls,
+  FULL_PLACE, deferred, expectFormHeld, expectRefusalKeepsFocus, openEdit,
 } from './locationHookKit.js';
 
 vi.mock('../api/forecastApi', async () => (await import('./locationManagementMocks.js')).forecastApiMock());
@@ -81,14 +82,9 @@ async function openAdd() {
 describe('an edit that is being saved', () => {
   it('holds every control, and nothing pressed or typed changes the form', async () => {
     await saveEdit();
-    const panel = byId('location-edit-panel');
-    const controls = formControls(panel);
-    const before = formSnapshot(panel);
-    expect(controls.filter((el) => !isHeldControl(el)).map((el) => el.outerHTML)).toEqual([]);
 
-    pokeControls(controls);
+    expectFormHeld(byId('location-edit-panel'));
 
-    expect(formSnapshot(panel)).toEqual(before);
     expect(updateLocation).toHaveBeenCalledTimes(1);
     expect(byId('location-edit-name')).toHaveAttribute('readonly');
     expect(byId('location-edit-aliases')).toHaveAttribute('readonly');
@@ -118,15 +114,9 @@ describe('an edit that is being saved', () => {
 
   it('keeps Save focusable and focused through a refusal, and gives the form back', async () => {
     await saveEdit();
-    const button = byId('location-edit-save');
-    button.focus();
-    expect(button).toHaveAttribute('aria-disabled', 'true');
-    expect(button).not.toBeDisabled();
 
-    await act(async () => { save.reject(REFUSAL); });
+    await expectRefusalKeepsFocus(byId('location-edit-save'), () => save.reject(REFUSAL));
 
-    expect(button).toHaveFocus();
-    expect(button).not.toHaveAttribute('aria-disabled');
     expect(byId('location-edit-name')).not.toHaveAttribute('readonly');
     expect(screen.getByRole('alert')).toHaveTextContent('No.');
     type('location-edit-name', 'Again');
@@ -139,14 +129,9 @@ describe('an add that is out', () => {
     view();
     await openAdd();
     fireEvent.click(byId('location-add-submit'));
-    const panel = byId('location-add-panel');
-    const controls = formControls(panel);
-    const before = formSnapshot(panel);
-    expect(controls.filter((el) => !isHeldControl(el)).map((el) => el.outerHTML)).toEqual([]);
 
-    pokeControls(controls);
+    expectFormHeld(byId('location-add-panel'));
 
-    expect(formSnapshot(panel)).toEqual(before);
     expect(addLocation).toHaveBeenCalledTimes(1);
     expect(geocodePlace).toHaveBeenCalledTimes(1);
     expect(byId('place-name-input')).toHaveValue('Latrigg');
@@ -162,11 +147,8 @@ describe('an add that is out', () => {
     type('manual-lon-input', '-1');
     fireEvent.click(byId('location-add-submit'));
 
-    const panel = byId('location-add-panel');
-    const before = formSnapshot(panel);
-    expect(formControls(panel).filter((el) => !isHeldControl(el))).toEqual([]);
-    pokeControls(formControls(panel));
-    expect(formSnapshot(panel)).toEqual(before);
+    expectFormHeld(byId('location-add-panel'));
+
     expect(byId('manual-name-input')).toHaveValue('Spot');
   });
 
@@ -175,15 +157,8 @@ describe('an add that is out', () => {
     await openAdd();
     const button = byId('location-add-submit');
     fireEvent.click(button);
-    button.focus();
-    expect(button).toHaveAttribute('aria-disabled', 'true');
-    expect(button).not.toBeDisabled();
 
-    await act(async () => { save.reject(REFUSAL); });
-
-    expect(button).toHaveFocus();
-    expect(button).not.toHaveAttribute('aria-disabled');
-    expect(screen.getByRole('alert')).toHaveTextContent('No.');
+    await expectRefusalKeepsFocus(button, () => save.reject(REFUSAL));
   });
 
   it('is not sent again after leaving the tab and coming back', async () => {
@@ -204,5 +179,113 @@ describe('an add that is out', () => {
     await act(async () => { save.resolve({ id: 99, name: 'Latrigg' }); });
     await waitFor(() => expect(button).toHaveTextContent('Add location'));
     expect(button).not.toHaveAttribute('aria-disabled');
+  });
+});
+
+/** Sends an add, then leaves the tab for another one, taking the view with it. */
+async function addThenLeave() {
+  const first = view();
+  await openAdd();
+  fireEvent.click(byId('location-add-submit'));
+  first.unmount();
+}
+
+const LATRIGG = { ...FULL_PLACE, id: 99, name: 'Added one' };
+
+/** Answers the add that is out. */
+const answer = () => act(async () => { save.resolve({ id: 99, name: 'Added one' }); });
+
+describe('an add left behind by leaving the tab', () => {
+  it('is no longer out once the server has answered, even while the list re-read hangs', async () => {
+    const first = view();
+    await openAdd();
+    fireEvent.click(byId('location-add-submit'));
+    fetchLocations.mockReturnValueOnce(new Promise(() => {}));
+    await answer();
+    first.unmount();
+
+    view();
+    await openAdd();
+
+    expect(byId('location-add-submit')).toHaveTextContent('Add location');
+    expect(byId('location-add-submit')).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('leaves the form filled in on return alone when it answers, and the list gains the place', async () => {
+    await addThenLeave();
+    view();
+    await openAdd();
+    type('place-name-input', 'Two');
+    fetchLocations.mockResolvedValue([FULL_PLACE, LATRIGG]);
+    fetchAreas.mockClear();
+
+    await answer();
+
+    expect(byId('place-name-input')).toHaveValue('Two');
+    expect(window.location.hash).not.toContain('99');
+    await screen.findByTestId('locations-row-99');
+    // The add may have put it in a sub-region, so the areas are read again too.
+    // Once by the form left behind, once by this view.
+    await waitFor(() => expect(fetchAreas).toHaveBeenCalledTimes(2));
+  });
+
+  it('does not bring the admin back from the tab they went to', async () => {
+    await addThenLeave();
+    window.location.hash = '#manage/users';
+
+    await answer();
+
+    expect(window.location.hash).toBe('#manage/users');
+  });
+
+  it('re-reads nothing extra for the form that sent it', async () => {
+    view();
+    await openAdd();
+    fireEvent.click(byId('location-add-submit'));
+    fetchLocations.mockClear();
+
+    await answer();
+
+    await waitFor(() => expect(window.location.hash).toBe('#manage/locations/99'));
+    expect(fetchLocations).toHaveBeenCalledTimes(1);
+  });
+
+  it('still selects the new location under StrictMode, which runs every clean-up once on mount', async () => {
+    fetchLocations.mockResolvedValueOnce([FULL_PLACE]).mockResolvedValue([FULL_PLACE, LATRIGG]);
+    render(<StrictMode><LocationManagementView onLocationsChanged={() => {}} /></StrictMode>);
+    await openAdd();
+    fireEvent.click(byId('location-add-submit'));
+
+    await answer();
+
+    await waitFor(() => expect(window.location.hash).toBe('#manage/locations/99'));
+  });
+});
+
+describe('an edit save that times out', () => {
+  it('does not say it failed, since the server may still save', async () => {
+    await saveEdit();
+
+    await act(async () => { save.reject(Object.assign(new Error('timeout of 90000ms exceeded'), { code: 'ECONNABORTED' })); });
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Saving took too long, so your changes may have been saved. Close this form and check the location.',
+    );
+    expect(byId('location-edit-name')).not.toHaveAttribute('readonly');
+  });
+});
+
+describe('Cancel while saving', () => {
+  it('looks as unusable as it is, on both forms', async () => {
+    await saveEdit();
+    expect(byId('location-edit-cancel')).toBeDisabled();
+    expect(byId('location-edit-cancel')).toHaveClass('disabled:opacity-50');
+    await act(async () => { save.reject(REFUSAL); });
+    fireEvent.click(byId('location-edit-cancel'));
+    save = deferred();
+    addLocation.mockReturnValue(save.promise);
+    await openAdd();
+    fireEvent.click(byId('location-add-submit'));
+    expect(byId('location-add-cancel')).toHaveClass('disabled:opacity-50');
   });
 });

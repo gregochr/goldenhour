@@ -17,6 +17,19 @@ const isTimeout = (err) => err?.code === 'ECONNABORTED';
 const NO_DRIVE_POINT = { drivePoint: null, drivePointRequired: false };
 
 /**
+ * Sends the add, marked as out ({@code utils/addInFlight}) until the server has answered it. The list reads that
+ * follow are not part of that: they have no time limit, and a form elsewhere must not wait on them.
+ */
+async function sendAdd(payload) {
+  setAddOut(true);
+  try {
+    return await addLocation(payload);
+  } finally {
+    setAddOut(false);
+  }
+}
+
+/**
  * The add form, its message and the changes the admin can make to it: fields, types, region, drive point, and the
  * switch between the place lookup and manual coordinates.
  */
@@ -204,7 +217,7 @@ export default function useLocationAdd({ refreshLocations, refreshAreas }) {
    * (which carries the new id), or null when nothing was added (a message is in {@code error}).
    */
   async function submit() {
-    if (isAddOut()) return null;
+    if (ownAddRef.current || isAddOut()) return null;
     const plan = planAdd(form);
     if (plan.error) {
       setError(plan.error);
@@ -213,12 +226,11 @@ export default function useLocationAdd({ refreshLocations, refreshAreas }) {
     }
     if (!plan.payload) return null;
     ownAddRef.current = true;
-    setAddOut(true);
     setSaving(true);
     setError('');
     setErrorField(null);
     try {
-      const created = await addLocation(plan.payload);
+      const created = await sendAdd(plan.payload);
       await refreshLocations();
       await refreshAreas();
       return created ?? {};
@@ -231,7 +243,6 @@ export default function useLocationAdd({ refreshLocations, refreshAreas }) {
       return null;
     } finally {
       ownAddRef.current = false;
-      setAddOut(false);
       setSaving(false);
     }
   }

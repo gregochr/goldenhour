@@ -513,15 +513,21 @@ export function withSavedBaselines(prev, sent = prev) {
   };
 }
 
+/** Shown when an edit save timed out: no answer is not a refusal, and the server may still save it. */
+export const EDIT_TIMED_OUT_MESSAGE = 'Saving took too long, so your changes may have been saved. '
+  + 'Close this form and check the location.';
+
 /**
  * The sentence and the kind of a refused add or edit save. A 422 {@code NO_ROAD_ROUTE} means no road reaches the
  * place (a new one, a moved pin, a cleared drive point, or the drive point itself), so the sentence belongs to the
- * drive-point field, which becomes required (reach-scoped-card-plan R1c).
+ * drive-point field, which becomes required (reach-scoped-card-plan R1c). A timed-out save ({@code ECONNABORTED}) is
+ * not said to have failed; the add has its own sentence and never reaches here with one.
  *
  * @param {object} err what the save threw
  * @returns {{message: string, noRoute: boolean}}
  */
 export function locationSaveFailure(err) {
+  if (err?.code === 'ECONNABORTED') return { message: EDIT_TIMED_OUT_MESSAGE, noRoute: false };
   return {
     message: err?.response?.data?.error ?? err.message ?? 'Failed to save location.',
     noRoute: err?.response?.status === 422 && err.response.data?.code === 'NO_ROAD_ROUTE',

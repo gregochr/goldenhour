@@ -3,7 +3,7 @@ import apiClient from './axiosClient.js';
 const BASE_URL = '/api';
 
 /**
- * How long an add may be out. The server does its checks in one request: a road-route check (up to a 5 s wait for a
+ * How long an add, or an edit's save, may be out. The server does its checks in one request: a road-route check (up to a 5 s wait for a
  * permit plus a round trip), the save, and for a coastal place a tide-data fetch (30 s read limit). Past this the
  * request has been lost on the way, and without a ceiling (axios has none) the form would stay on "Adding…" for ever.
  */
@@ -156,7 +156,7 @@ export async function addLocation(data) {
  * @returns {Promise<object>} The updated location entity.
  */
 export async function updateLocation(id, data) {
-  const response = await apiClient.put(`${BASE_URL}/locations/${id}`, data);
+  const response = await apiClient.put(`${BASE_URL}/locations/${id}`, data, { timeout: ADD_LOCATION_TIMEOUT_MS });
   return response.data;
 }
 

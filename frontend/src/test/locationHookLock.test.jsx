@@ -131,6 +131,23 @@ describe('useLocationAdd while an add is out', () => {
     await settle(Promise.all(both));
   });
 
+  it('does not send again while its own lists are still being re-read', async () => {
+    const reread = deferred();
+    const { result } = renderHook(() => useLocationAdd({
+      refreshLocations: () => reread.promise, refreshAreas: vi.fn(),
+    }));
+    manual(result);
+    addLocation.mockResolvedValue({ id: 5 });
+    const pending = start(result.current.submit);
+    await act(async () => {});
+    expect(result.current.pending).toBe(false);
+
+    await act(async () => { expect(await result.current.submit()).toBeNull(); });
+
+    expect(addLocation).toHaveBeenCalledTimes(1);
+    await act(async () => { reread.resolve(); await pending; });
+  });
+
   it('lets a second instance send once the first has come back', async () => {
     const first = setup();
     manual(first.result);

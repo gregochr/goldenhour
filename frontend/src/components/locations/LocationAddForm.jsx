@@ -95,7 +95,7 @@ export default function LocationAddForm({ add, regions, subRegions, onSubmit, on
 
   const footer = (
     <div className="flex items-center justify-end gap-3 px-[18px] py-3 max-[639px]:px-4">
-      <button type="button" className={textButtonClass} onClick={onCancel} disabled={add.saving} data-testid="location-add-cancel">
+      <button type="button" className={`${textButtonClass} disabled:opacity-50`} onClick={onCancel} disabled={add.saving} data-testid="location-add-cancel">
         Cancel
       </button>
       <button

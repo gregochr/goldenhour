@@ -54,7 +54,7 @@ export default function LocationEditForm({ location, editor, regions, subRegions
 
   const footer = (
     <div className="flex items-center justify-end gap-3 px-[18px] py-3 max-[639px]:px-4">
-      <button type="button" className={textButtonClass} onClick={onCancel} disabled={editor.saving} data-testid="location-edit-cancel">
+      <button type="button" className={`${textButtonClass} disabled:opacity-50`} onClick={onCancel} disabled={editor.saving} data-testid="location-edit-cancel">
         Cancel
       </button>
       <button
