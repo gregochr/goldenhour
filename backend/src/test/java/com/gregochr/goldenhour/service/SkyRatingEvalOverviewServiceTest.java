@@ -634,6 +634,38 @@ class SkyRatingEvalOverviewServiceTest {
     }
 
     @Test
+    @DisplayName("each lane serves the model its latest switch replaced, null when not known")
+    void lanesServeThePreviousModel() {
+        priorHistory();
+        when(modelSelectionService.getPreviousModel(RunType.BATCH_NEAR_TERM))
+                .thenReturn(Optional.of(EvaluationModel.OPUS));
+        when(modelSelectionService.getPreviousModel(RunType.BATCH_FAR_TERM)).thenReturn(Optional.empty());
+
+        SkyEvalOverview o = build();
+
+        assertThat(o.lanes()).extracting(l -> l.previousModel()).containsExactly(EvaluationModel.OPUS, null);
+    }
+
+    @Test
+    @DisplayName("a previous model is display only: every other output is unchanged by it")
+    void previousModelChangesNothingElse() {
+        priorHistory();
+        done(EvaluationModel.HAIKU_55, SkyRatingEvalTrigger.SCHEDULED, SUN, MID, 8);
+        SkyEvalOverview without = build();
+        when(modelSelectionService.getPreviousModel(RunType.BATCH_NEAR_TERM))
+                .thenReturn(Optional.of(EvaluationModel.OPUS));
+        when(modelSelectionService.getPreviousModel(RunType.BATCH_FAR_TERM))
+                .thenReturn(Optional.of(EvaluationModel.SONNET));
+
+        SkyEvalOverview with = build();
+
+        assertThat(with).usingRecursiveComparison().ignoringFields("lanes").isEqualTo(without);
+        assertThat(with.lanes()).usingRecursiveComparison().ignoringFields("previousModel").isEqualTo(without.lanes());
+        assertThat(with.lanes()).extracting(l -> l.previousModel())
+                .containsExactly(EvaluationModel.OPUS, EvaluationModel.SONNET);
+    }
+
+    @Test
     @DisplayName("a drop in a model not used in production sets droppedNonProduction without changing a HELD verdict")
     void droppedNonProduction() {
         priorHistory();
