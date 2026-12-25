@@ -116,4 +116,51 @@ assert_eq "--classify alone is a usage error" 2 "$RC"
 run_health --deploy --bogus
 assert_eq "an unknown second argument is a usage error" 2 "$RC"
 
+# The clock. $(( )) on a word, or on 08, ended the run with 1 ("release broken", so deploy.yml could roll a healthy
+# release back), and an empty answer never ended the polling loop. `timeout` bounds the cases that once hung.
+cat > "$BIN/date" <<'EOF2'
+#!/bin/bash
+if [ -n "${CLOCK_MARK:-}" ]; then
+    [ -e "$CLOCK_MARK" ] && { printf '%s' "${CLOCK_SAYS-soon}"; exit 0; }
+    : > "$CLOCK_MARK"
+    exec /bin/date "$@"
+fi
+printf '%s' "${CLOCK_SAYS-soon}"
+EOF2
+chmod +x "$BIN/date"
+run_bounded() {
+    OUT="$(timeout 30 bash "$SCRIPTS/prod-health.sh" "$@" 2>&1)"
+    RC=$?
+}
+healthy; export BE_HEALTH=unhealthy HEALTH_TIMEOUT=60
+for says in soon '' '12 30' -5 99999999999999999999; do
+    echo "-- a clock that answers '${says}': inconclusive (3), never 'release broken', never an endless loop"
+    CLOCK_SAYS="$says" run_bounded --deploy --classify
+    assert_eq "exit 3" 3 "$RC"
+    assert_contains "says why" "$OUT" "could not read the clock (date +%s did not answer with a number of seconds)"
+done
+CLOCK_SAYS=soon run_bounded --deploy
+assert_eq "without --classify it is 3 too" 3 "$RC"
+CLOCK_SAYS=soon GITHUB_ACTIONS=true run_bounded --deploy --classify
+assert_contains "and is annotated" "$OUT" "::error::prod-health: could not read the clock"
+echo "-- a clock that stops answering part way: the loop still ends, with 3"
+CLOCK_MARK="$BIN/mark.1" CLOCK_SAYS='' run_bounded --deploy --classify
+assert_eq "exit 3" 3 "$RC"
+echo "-- ...also when 'docker compose ps' itself is what keeps failing"
+mv "$BIN/docker" "$BIN/docker.good"
+printf '#!/bin/bash\nexit 1\n' > "$BIN/docker"
+chmod +x "$BIN/docker"
+CLOCK_MARK="$BIN/mark.2" CLOCK_SAYS='' run_bounded --deploy --classify
+assert_eq "exit 3" 3 "$RC"
+mv "$BIN/docker.good" "$BIN/docker"
+echo "-- a clock that answers 08 is the number 8, not an arithmetic error"
+export HEALTH_TIMEOUT=2
+CLOCK_SAYS=08 run_bounded --deploy --classify
+assert_eq "the unhealthy backend is what is reported" 1 "$RC"
+assert_contains "by the check itself" "$OUT" "timed out after 2s"
+echo "-- a clock that stands still: the loop ends on the shell's own count"
+CLOCK_SAYS=1000 run_bounded --deploy --classify
+assert_eq "exit 1, the backend really is unhealthy" 1 "$RC"
+assert_contains "timed out" "$OUT" "timed out after 2s"
+
 finish_tests

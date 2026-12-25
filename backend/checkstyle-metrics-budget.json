@@ -126,29 +126,11 @@
   "com/gregochr/goldenhour/service/SpringTideHotTopicStrategy.java": {
     "MethodLength": 1
   },
-  "com/gregochr/goldenhour/service/StormSurgeFactsBuilder.java": {
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/SurgeCurveService.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/TideAlmanacSource.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/TideFactDeriver.java": {
-    "CyclomaticComplexity": 1,
-    "MethodLength": 1
-  },
   "com/gregochr/goldenhour/service/WildlifeComfortRefreshJob.java": {
     "MethodLength": 1
   },
   "com/gregochr/goldenhour/service/WorldTidesIngestionService.java": {
     "FileLength": 1
-  },
-  "com/gregochr/goldenhour/service/ask/AskReadyStore.java": {
-    "ParameterNumber": 1
   },
   "com/gregochr/goldenhour/service/ask/AskSnapshotBuilder.java": {
     "FileLength": 1
@@ -158,17 +140,6 @@
   },
   "com/gregochr/goldenhour/service/batch/BatchResultProcessor.java": {
     "FileLength": 1
-  },
-  "com/gregochr/goldenhour/service/batch/BatchSubmissionService.java": {
-    "MethodLength": 1
-  },
-  "com/gregochr/goldenhour/service/batch/ForceEvalHeadlineSelector.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/batch/ForceSubmitBatchService.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
   },
   "com/gregochr/goldenhour/service/batch/ScheduledBatchEvaluationService.java": {
     "FileLength": 1
@@ -181,23 +152,15 @@
     "NPathComplexity": 1
   },
   "com/gregochr/goldenhour/service/comingup/ComingUpAssembler.java": {
-    "ClassFanOutComplexity": 1,
     "FileLength": 1
   },
   "com/gregochr/goldenhour/service/comingup/ComingUpWarningMerger.java": {
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/evaluation/AuroraResultHandler.java": {
     "NPathComplexity": 1
   },
   "com/gregochr/goldenhour/service/evaluation/MetricsLoggingDecorator.java": {
     "ParameterNumber": 1
   },
   "com/gregochr/goldenhour/service/evaluation/SlotAtmosphereWriter.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/evaluation/SupersedingDispositionService.java": {
     "CyclomaticComplexity": 1,
     "NPathComplexity": 1
   },

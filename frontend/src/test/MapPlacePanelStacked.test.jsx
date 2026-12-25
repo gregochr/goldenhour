@@ -604,3 +604,218 @@ describe('Zoom to it on the docked panel', () => {
     expect(currentMap.flyTo).toHaveBeenCalledWith([LOCATION.lat, LOCATION.lon], 12.6);
   });
 });
+
+describe('what Ask closing under the panel must not lose', () => {
+  /** A scroller as a browser has it: one that is out of the document, or has no box, reads 0. */
+  function likeABrowser(scroller) {
+    let top = 0;
+    Object.defineProperty(scroller, 'scrollTop', {
+      configurable: true,
+      get: () => (scroller.isConnected ? top : 0),
+      set: (next) => { top = next; },
+    });
+    return scroller;
+  }
+  const scrolledStacked = async () => {
+    const view = await mount({ stackNode: stageParts.slot });
+    const scroller = likeABrowser(screen.getByTestId('map-callout-scroll'));
+    scroller.scrollTop = 120;
+    fireEvent.scroll(scroller);
+    return { ...view, scroller };
+  };
+  /** Ask closes: the dock, its slot and the panel's host in it have left the document before the panel hears. */
+  const closeAsk = async (rerender, props = {}) => {
+    stageParts.stage.remove();
+    await act(async () => { rerender(panel(props)); });
+  };
+
+  it('keeps the write-up where it was when the slot leaves the document before the host moves', async () => {
+    const { rerender, scroller } = await scrolledStacked();
+
+    await closeAsk(rerender);
+
+    expect(scroller.scrollTop).toBe(120);
+  });
+
+  it('is not told where the write-up is by another scroller in the panel', async () => {
+    const { rerender, scroller } = await scrolledStacked();
+    fireEvent.scroll(screen.getByTestId('map-callout-window-row'));
+
+    await closeAsk(rerender);
+
+    expect(scroller.scrollTop).toBe(120);
+  });
+
+  it('still starts another place at its top, after a move too', async () => {
+    const { rerender, scroller } = await scrolledStacked();
+
+    await act(async () => { rerender(panel({ stackNode: stageParts.slot, location: OTHER })); });
+    expect(scroller.scrollTop).toBe(0);
+    await closeAsk(rerender, { location: OTHER });
+
+    expect(scroller.scrollTop).toBe(0);
+  });
+});
+
+describe('focus inside the panel when the control holding it goes', () => {
+  const stackUnder = async (rerender, props = {}) => {
+    await act(async () => { rerender(panel({ stackNode: stageParts.slot, ...props })); });
+  };
+
+  it('goes from the close button to "Back to Ask" when the panel stacks', async () => {
+    const { rerender } = await mount({});
+    screen.getByTestId('map-callout-close').focus();
+
+    await stackUnder(rerender);
+
+    expect(screen.getByTestId('map-place-back')).toHaveFocus();
+  });
+
+  it('goes from "Back to Ask" to the close button when the panel returns to the edge', async () => {
+    const { rerender } = await mount({ stackNode: stageParts.slot });
+    screen.getByTestId('map-place-back').focus();
+
+    stageParts.stage.remove();
+    await act(async () => { rerender(panel({})); });
+
+    expect(screen.getByTestId('map-callout-close')).toHaveFocus();
+  });
+
+  const ratings = {
+    loaded: true, covers: () => true, canRate: true, mine: new Map(), saving: new Set(), saveError: new Set(),
+    tagSaving: new Set(), tagSaveError: new Set(), rate: vi.fn(), rateTag: vi.fn(), clearSaveError: vi.fn(),
+  };
+  const PAST = { ...SUNSET_EVENT, past: true };
+  const rated = (place) => ({
+    ...place,
+    forecastsByDate: new Map([[PAST.date, { sunset: { solarEventTime: '2020-01-01T20:10:00' } }]]),
+  });
+  const starred = { event: PAST, userRole: 'PRO_USER', ratings };
+  const focusFirstStar = () => screen.getAllByTestId('outcome-rating-star')[0].focus();
+
+  it('goes to the close button when the next place has no such control', async () => {
+    const { rerender } = await mount({ ...starred, location: rated(LOCATION) });
+    focusFirstStar();
+
+    await act(async () => { rerender(panel({ ...starred, location: OTHER })); });
+
+    expect(screen.queryAllByTestId('outcome-rating-star')).toEqual([]);
+    expect(screen.getByTestId('map-callout-close')).toHaveFocus();
+  });
+
+  it('goes to the close button, not to another star, from the fourth star when the place changes', async () => {
+    const { rerender } = await mount({ ...starred, location: rated(LOCATION) });
+    screen.getAllByTestId('outcome-rating-star')[3].focus();
+
+    await act(async () => { rerender(panel({ ...starred, location: rated(OTHER) })); });
+
+    expect(screen.getByTestId('map-callout-close')).toHaveFocus();
+  });
+
+  it('stays on the very control among several of a kind when the slot leaves the document', async () => {
+    const { rerender } = await mount({ ...starred, location: rated(LOCATION), stackNode: stageParts.slot });
+    const second = screen.getAllByTestId('outcome-rating-star')[1];
+    second.focus();
+
+    stageParts.stage.remove();
+    await act(async () => { rerender(panel({ ...starred, location: rated(LOCATION) })); });
+
+    expect(second).toHaveFocus();
+  });
+
+  it('is not fetched back after focus left the panel and was then dropped', async () => {
+    const { rerender } = await mount({});
+    screen.getByTestId('map-callout-close').focus();
+    const chip = document.body.appendChild(document.createElement('button'));
+    chip.focus();
+    chip.blur();
+
+    await stackUnder(rerender);
+
+    expect(document.body).toHaveFocus();
+  });
+
+  it('is left alone when something else dropped it and the panel then changes', async () => {
+    const { rerender } = await mount({});
+    const close = screen.getByTestId('map-callout-close');
+    close.focus();
+    close.blur();
+
+    await act(async () => { rerender(panel({ driveMinutes: 30 })); });
+
+    expect(document.body).toHaveFocus();
+  });
+
+  it('is not moved while the window itself has no focus', async () => {
+    const { rerender } = await mount({});
+    screen.getByTestId('map-callout-close').focus();
+    const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+
+    await stackUnder(rerender);
+
+    expect(document.body).toHaveFocus();
+    hasFocus.mockRestore();
+  });
+
+  it('is still kept after a second press on the control that already had it', async () => {
+    const { rerender } = await mount({});
+    const close = screen.getByTestId('map-callout-close');
+    close.focus();
+    // No new focus event follows a press on the focused control.
+    fireEvent.pointerDown(close.querySelector('svg'));
+
+    await stackUnder(rerender);
+
+    expect(screen.getByTestId('map-place-back')).toHaveFocus();
+  });
+
+  it('is left alone after a press on something in the panel that takes no focus', async () => {
+    const { rerender } = await mount({});
+    const close = screen.getByTestId('map-callout-close');
+    close.focus();
+    fireEvent.pointerDown(screen.getByTestId('map-callout-head'));
+    close.blur();
+
+    await stackUnder(rerender);
+
+    expect(document.body).toHaveFocus();
+  });
+
+  it('goes on to the close button when the same control can no longer take it', async () => {
+    const { rerender } = await mount({ ...starred, location: rated(LOCATION), stackNode: stageParts.slot });
+    const second = screen.getAllByTestId('outcome-rating-star')[1];
+    second.focus();
+    // A browser drops focus from a control as it is disabled.
+    second.blur();
+    second.disabled = true;
+
+    stageParts.stage.remove();
+    await act(async () => { rerender(panel({ ...starred, location: rated(LOCATION) })); });
+
+    expect(screen.getByTestId('map-callout-close')).toHaveFocus();
+  });
+
+  it('is never taken from outside the panel', async () => {
+    const { rerender } = await mount({});
+    screen.getByTestId('map-callout-close').focus();
+    // A control of the map's own, not in Ask's body (which the panel does take focus from, being about to cover it).
+    const chip = document.body.appendChild(document.createElement('button'));
+    chip.focus();
+
+    await stackUnder(rerender);
+
+    expect(chip).toHaveFocus();
+  });
+
+  it('is left alone once the reader has pressed somewhere else', async () => {
+    const { rerender } = await mount({});
+    screen.getByTestId('map-callout-close').focus();
+    fireEvent.pointerDown(document.body);
+    screen.getByTestId('map-callout-close').blur();
+
+    await stackUnder(rerender);
+
+    expect(document.body).toHaveFocus();
+  });
+});
+
