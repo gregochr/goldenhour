@@ -629,4 +629,25 @@ class BluebellConditionServiceTest {
 
         assertThat(summary).contains("rain expected during shooting window");
     }
+
+    @org.junit.jupiter.params.ParameterizedTest(name = "{7}")
+    @org.junit.jupiter.params.provider.CsvSource(delimiter = '|', value = {
+        // misty | calm | soft | golden | postRain | dryNow | exposure | summary
+        "true|true|true|true|true|false|OPEN_FELL|Misty and still — perfect morning conditions",
+        "true|false|true|false|true|true|WOODLAND|Misty morning, breezy — flowers may blur, "
+                + "soft diffused light, post-rain freshness",
+        "true|false|false|true|false|false|OPEN_FELL|Misty morning, breezy — flowers may blur, "
+                + "golden hour light, rain expected during shooting window",
+        "false|true|false|true|false|true|WOODLAND|still air",
+        "false|true|true|false|false|true|OPEN_FELL|still air",
+        "false|true|true|true|true|false|WOODLAND|still air, soft diffused light, "
+                + "rain expected during shooting window",
+        "false|true|true|true|false|true|OPEN_FELL|still air, golden hour light",
+        "false|false|false|false|true|true|WOODLAND|breezy — flowers may blur, post-rain freshness",
+    })
+    void buildSummary_exactText(boolean misty, boolean calm, boolean softLight, boolean goldenHourLight,
+            boolean postRain, boolean dryNow, BluebellExposure exposure, String expected) {
+        assertThat(service.buildSummary(misty, calm, softLight, goldenHourLight, postRain, dryNow, exposure))
+                .isEqualTo(expected);
+    }
 }
