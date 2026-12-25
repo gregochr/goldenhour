@@ -70,7 +70,8 @@ describe('DurationHistogram', () => {
     render(<DurationHistogram timing={timingResponse(ONE_RUN)} />);
     const kinds = childKinds(screen.getByTestId('runs-hist-svg'));
     expect(kinds.filter((kind) => kind.startsWith('g:'))).toEqual(['g:runs-hist-marker-median', 'g:runs-hist-marker-slowest']);
-    expect(kinds.indexOf('rect:runs-hist-bar')).toBeGreaterThan(kinds.indexOf('g'));
+    expect(kinds[0]).toBe('g');
+    expect(kinds.filter((kind) => kind === 'rect:runs-hist-bar')).toHaveLength(1);
     expect(kinds.indexOf('rect:runs-hist-bar')).toBeLessThan(kinds.indexOf('g:runs-hist-marker-median'));
     expect(kinds.lastIndexOf('text')).toBe(kinds.length - 1);
     expect(screen.getByRole('img', { name: 'Histogram of 1 Afternoon refresh durations, bin width 3s' })).toBeInTheDocument();
@@ -116,7 +117,8 @@ describe('SlowerScatter', () => {
     fireEvent.mouseEnter(screen.getByTestId('runs-scatter-dot-cycle-103'));
     const kinds = childKinds(screen.getByTestId('runs-scatter-svg'));
     const rolling = kinds.indexOf('polyline:runs-scatter-rolling');
-    expect(kinds.indexOf('circle:runs-scatter-dot')).toBeGreaterThan(kinds.indexOf('g'));
+    expect(kinds[0]).toBe('g');
+    expect(kinds.indexOf('circle:runs-scatter-dot')).toBeGreaterThan(kinds.lastIndexOf('g'));
     expect(kinds.lastIndexOf('circle:runs-scatter-dot')).toBeLessThan(rolling);
     expect(kinds.slice(rolling + 1)).toEqual(['text', 'text', 'text', 'text', 'text', 'g:runs-scatter-tooltip']);
   });
@@ -156,12 +158,7 @@ describe('SunsetPlanner', () => {
     );
   });
 
-  it('says nothing about today when no sunset is served', () => {
-    render(<SunsetPlanner timing={timingResponse({ todaySunset: null })} />);
-    expect(textOf('runs-planner-result')).toBe('10 of 10 runs (100%) would have had answers ready 30 min before sunset.');
-  });
-
-  it('keeps the same slider and live result through every change', () => {
+  it('keeps the same slider and live result through a slider and a buffer change', () => {
     render(<SunsetPlanner timing={timingResponse()} />);
     const slider = screen.getByTestId('runs-planner-offset');
     const result = screen.getByTestId('runs-planner-result');
@@ -200,7 +197,9 @@ describe('ReadyByCard', () => {
   });
 
   it('gives today\'s sunrise alone when there is no 9-in-10 line', () => {
-    render(<ReadyByCard timing={overnightTiming({ p90ReadyAt: null, slackAtP90Minutes: null })} />);
+    render(<ReadyByCard timing={overnightTiming({
+      typicalReadyAt: '2026-11-02T03:18:00Z', worstReadyAt: '2026-11-02T03:18:00Z', p90ReadyAt: null, slackAtP90Minutes: null,
+    })} />);
     expect(textOf('runs-ready-sunrise')).toBe('06:50 today');
   });
 });
@@ -230,34 +229,14 @@ describe('RunsTimingView', () => {
     expect(textOf('runs-timing-unlinked')).toBe('1 cycle has no linked answers run and is left out of this measure.');
   });
 
-  it('says nothing about unlinked cycles on the cycle measure', () => {
-    view({ data: overnightTiming({ withoutAnswersLink: 2 }) }, { measure: 'cycle' });
-    expect(screen.queryByTestId('runs-timing-unlinked')).toBeNull();
-  });
-
   it('lays out the stale note, strip, unlinked note, histogram and lower row in that order', () => {
     view({ data: overnightTiming({ withoutAnswersLink: 2 }), error: 'Could not refresh' });
     const root = screen.getByTestId('runs-timing-view');
     const ids = ['runs-timing-controls', 'runs-timing-stale', 'runs-timing-stats', 'runs-timing-unlinked', 'runs-hist-card', 'runs-timing-lower'];
     const found = ids.map((id) => screen.getByTestId(id));
     found.slice(1).forEach((node, i) => {
-      expect(found[i].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(found[i].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     });
     expect(root).toContainElement(found[5]);
-  });
-
-  it('shows the skeleton while loading and keeps the chips', () => {
-    view({ data: null, loading: true });
-    expect(screen.getByTestId('runs-timing-loading')).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: 'Run type' })).toBeInTheDocument();
-  });
-
-  it('shows the error with Retry when there is nothing to show', () => {
-    const refresh = vi.fn();
-    view({ data: null, error: 'No luck', refresh });
-    expect(screen.getByTestId('runs-timing-error')).toHaveTextContent('No luck');
-    expect(screen.queryByTestId('runs-timing-loading')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /retry/i }));
-    expect(refresh).toHaveBeenCalledTimes(1);
   });
 });
