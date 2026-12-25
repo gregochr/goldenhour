@@ -48,14 +48,6 @@
       "count": 1
     }
   },
-  "src/components/SubRegionPolicyCard.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/TideManagementView.jsx": {
     "complexity": {
       "count": 1
@@ -78,11 +70,6 @@
   "src/components/UserSettingsModal.jsx": {
     "max-lines-per-function": {
       "count": 1
-    }
-  },
-  "src/components/WaitlistManagementView.jsx": {
-    "max-lines-per-function": {
-      "count": 2
     }
   },
   "src/components/WindowFirstHeatStrip.jsx": {
