@@ -185,8 +185,8 @@ CaptureActions.propTypes = {
  * field with its Look up button and the "Use my location" link, the confirmation row a lookup
  * produces, the Pro line, and the two actions.
  *
- * <p><b>The consumer never saves.</b> Save calls {@code saveHome(postcode, lat, lon, null)} here —
- * the null radius keeps the column NULL, as {@code UserSettingsModal} does — and then tells the
+ * <p><b>The consumer never saves.</b> Save calls {@code saveHome(postcode, lat, lon, null)} in
+ * {@code useCaptureSave} — the null radius keeps the column NULL, as {@code UserSettingsModal} does — and then tells the
  * consumer through {@code onSaved(response)}, a notification. The response is the server's settings
  * answer with the looked-up place name put back on it ({@code PUT /home} does not geocode, so its
  * own {@code homePlaceName} is null), which is what lets the masthead name the place at once. A
