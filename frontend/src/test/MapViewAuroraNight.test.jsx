@@ -498,6 +498,22 @@ describe('MapView aurora night — the KEPT-LOCAL branch via the real window con
     await waitFor(() => expect(getAuroraForecastResults).toHaveBeenCalledWith(EXTERNAL_DATE));
   });
 
+  it('keeps a kept-local night when the date moves with no new choice, and drops it at the next choice', async () => {
+    const rendered = await renderMap({
+      date: START_DATE, forecastDates: [START_DATE], onSelectDate: vi.fn(), dateChoice: 1,
+    });
+    await act(async () => { fireEvent.click(screen.getByTestId('wf-win-pill')); });
+    const row = screen.getAllByTestId('wf-win-row')
+      .find((r) => r.getAttribute('data-ev-id') === `aur:${KEPT_LOCAL_NIGHT}:AURORA`);
+    await act(async () => { fireEvent.click(row); });
+
+    await rendered.withProps({ date: '2026-08-15', dateChoice: 1 });
+    expect(screen.getByRole('button', { name: /Mon 17 night/ })).toBeInTheDocument();
+
+    await rendered.withProps({ date: '2026-08-16', dateChoice: 2 });
+    expect(screen.queryByRole('button', { name: /Mon 17 night/ })).not.toBeInTheDocument();
+  });
+
   it('does not let the auto-jump stomp a kept-local selection, even when the auto-jump\'s own conditions all hold (PR #731 review)', async () => {
     // Sequence the bug used to allow: pick an out-of-domain aurora row (kept local) → the SAME
     // render also flips `isAuroraMode` to true → the auto-jump effect, reading the RAW `date`

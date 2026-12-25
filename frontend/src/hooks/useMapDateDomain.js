@@ -63,7 +63,11 @@ export function useMapDateDomain({ locations, rewind, role, streamsReady }) {
    * handoff, the aurora jump — gets the safe answer without having to know these rules exist. Only
    * `selectEvRow` and `followWindowRow` (`hooks/useMapWindow.js`) can name a past window.
    */
+  // How many times something has chosen a date. The date the map is handed also moves on its own (the clamp below, at
+  // midnight or a night's end), and only this tells the two apart: every door and pick comes through `selectDate`.
+  const [dateChoice, setDateChoice] = useState(0);
   const selectDate = useCallback((date, { isNight = false, isPast = false } = {}) => {
+    setDateChoice((n) => n + 1);
     setSelectedDate(date);
     setSelectedDateIsNight(isNight);
     setSelectedDateIsPast(isPast);
@@ -163,7 +167,7 @@ export function useMapDateDomain({ locations, rewind, role, streamsReady }) {
   }) ?? (hasForecastData ? todayStr : auroraTabOn ? auroraNightStr : null);
 
   return {
-    selectDate, setServedDates, visibleLocations, allDates, hasForecastData, autoSelection, todayStr, tomorrowStr,
+    selectDate, dateChoice, setServedDates, visibleLocations, allDates, hasForecastData, autoSelection, todayStr, tomorrowStr,
     auroraNightStr, auroraTabOn, mapOffered, effectiveDate,
   };
 }

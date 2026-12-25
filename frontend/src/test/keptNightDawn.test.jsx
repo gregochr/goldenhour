@@ -1,0 +1,124 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act, renderHook } from '@testing-library/react';
+import { useMapDateDomain } from '../hooks/useMapDateDomain.js';
+import { useMapHandoffs } from '../hooks/useMapHandoffs.js';
+import { useMapWindowState } from '../hooks/useMapWindow.js';
+
+/**
+ * A night the reader chose days ahead is held by the map (`App` will not take its date), and `App`'s own date moves
+ * with the clock underneath it. `App`'s date domain, its doors and the map's window state run together here.
+ */
+const alert = vi.hoisted(() => ({ status: null }));
+vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: alert.status }) }));
+vi.mock('../utils/preloadMapChunk.js', () => ({ preloadMapChunk: () => {} }));
+
+const day = (n) => new Date(Date.UTC(2026, 11, 26 + n, 12)).toISOString().slice(0, 10);
+const FAR = day(6);
+const LOCATIONS = [{
+  name: 'Fixture', enabled: true, locationType: ['LANDSCAPE'],
+  forecastsByDate: new Map([-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [day(n), {
+    sunrise: { solarEventTime: `${day(n)}T08:25:00` }, sunset: { solarEventTime: `${day(n)}T15:40:00` },
+  }])),
+}];
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  alert.status = null;
+});
+afterEach(() => { vi.useRealTimers(); });
+
+/** Opens at 15:00 today, on today's own window, with no choice made. */
+async function open() {
+  vi.setSystemTime(new Date(`${day(0)}T15:00:00Z`));
+  const view = renderHook(() => {
+    const domain = useMapDateDomain({ locations: LOCATIONS, rewind: null, role: 'PRO_USER', streamsReady: false });
+    const { openMapTabFromPlan } = useMapHandoffs({
+      rewind: null, selectDate: domain.selectDate, visibleLocations: domain.visibleLocations, briefingScores: new Map(),
+      todayStr: domain.todayStr, tomorrowStr: domain.tomorrowStr,
+    });
+    const window = useMapWindowState({
+      locations: LOCATIONS, date: domain.effectiveDate, dateChoice: domain.dateChoice,
+    });
+    return { ...window, date: domain.effectiveDate, openDoor: openMapTabFromPlan };
+  });
+  const now = () => view.result.current;
+  /** Moves the clock and renders again, as a poll would. */
+  const at = async (iso, then = () => {}) => {
+    vi.setSystemTime(new Date(iso));
+    await act(async () => { then(); view.rerender(); });
+  };
+  const keep = async (kind, night = FAR) => {
+    await act(async () => { now().setEventType(kind); now().setLocalNightDate(night); });
+  };
+  return { now, at, keep };
+}
+
+/** The backend's night in progress, as a Pro or Admin reader's status names it (Lite has none). */
+const nightInProgress = (date) => { alert.status = { currentNightDate: date }; };
+
+describe('a night kept by the map while the date moves under it', () => {
+  it.each([['AURORA', 'Pro or Admin'], ['ASTRO', 'Pro or Admin'], ['ASTRO', 'Lite']])(
+    'keeps a %s night through two midnights and dawns (%s)', async (kind, who) => {
+      const map = await open();
+      await map.keep(kind);
+      for (const n of [1, 2]) {
+        if (who !== 'Lite') nightInProgress(day(n - 1));
+        await map.at(`${day(n)}T00:05:00Z`);
+        expect([map.now().date, map.now().nightDate]).toEqual([day(n), FAR]);
+        if (who !== 'Lite') nightInProgress(day(n));
+        await map.at(`${day(n)}T08:00:00Z`);
+        expect(map.now().nightDate).toBe(FAR);
+      }
+    },
+  );
+
+  it('keeps it while its own night is running, and lets it go once it has ended', async () => {
+    const map = await open();
+    await map.keep('AURORA');
+    nightInProgress(FAR);
+    await map.at(`${day(7)}T00:05:00Z`);
+    expect(map.now().nightDate).toBe(FAR);
+    nightInProgress(day(8));
+    await map.at(`${day(8)}T00:05:00Z`);
+    expect([map.now().localNightDate, map.now().nightDate]).toEqual([null, day(8)]);
+  });
+
+  it.each([
+    ['the aurora banner', { kind: 'aurora', date: day(1) }],
+    ['a card', { date: day(1), eventType: 'SUNSET' }],
+    ['Coming up', { kind: 'astro', date: day(1) }],
+  ])('gives way to %s pressed in the same commit as the roll', async (_door, door) => {
+    const map = await open();
+    await map.keep('AURORA');
+    await map.at(`${day(1)}T00:05:00Z`, () => map.now().openDoor(door));
+    expect([map.now().localNightDate, map.now().date]).toEqual([null, day(1)]);
+  });
+
+  it.each([
+    ['the aurora banner', { kind: 'aurora', date: day(2) }],
+    ['a card', { date: day(2), eventType: 'SUNSET' }],
+    ['Coming up', { kind: 'astro', date: day(2) }],
+  ])('gives way to %s pressed before the roll, and stays gone after it', async (_door, door) => {
+    const map = await open();
+    await map.keep('AURORA');
+    await act(async () => { map.now().openDoor(door); });
+    expect(map.now().localNightDate).toBeNull();
+    await map.at(`${day(1)}T00:05:00Z`);
+    expect(map.now().nightDate).toBe(day(2));
+  });
+
+  it('keeps a night picked after a door that left the date alone', async () => {
+    const map = await open();
+    await act(async () => { map.now().openDoor({ date: day(0), eventType: 'SUNSET' }); });
+    await map.keep('AURORA');
+    await map.at(`${day(1)}T00:05:00Z`);
+    expect(map.now().nightDate).toBe(FAR);
+  });
+
+  it('follows the clock where nothing was chosen', async () => {
+    const map = await open();
+    await act(async () => { map.now().setEventType('AURORA'); });
+    await map.at(`${day(1)}T00:05:00Z`);
+    expect(map.now().nightDate).toBe(day(1));
+  });
+});

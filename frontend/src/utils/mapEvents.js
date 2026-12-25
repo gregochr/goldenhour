@@ -69,7 +69,10 @@ import {
  * {@code App}. The
  * row outlasts that only for a night kept local because {@code App} would refuse it: one beyond the
  * forecast's own dates, or an ended night picked again from this list. That stays until the reader
- * leaves it or {@code App}'s date next moves. It can be stepped away from, never back to.
+ * leaves it or something chooses another date for {@code App} (a door, Ask, the aurora jump). The
+ * clock moving {@code App}'s date is not a choice: a kept night that is not over stays on screen
+ * through midnight and dawn, and one that has ended goes with the move. An ended row can be stepped
+ * away from, never back to.
  *
  * <h2>Past windows — the outcome-rating series (docs/engineering/outcome-rating-plan.md §2 #2)</h2>
  *

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { useAuroraStatus } from './useAuroraStatus.js';
 import { getNextEventType } from '../utils/mapViewHelpers.js';
+import { isNightOver, resolveAuroraNight, ukDateStr } from '../utils/mapDates.js';
 import { EVENT_KIND, HIGH_WATER, isForwardableRow, isNightKind } from '../utils/mapEvents.js';
 
 /**
@@ -14,9 +16,10 @@ import { EVENT_KIND, HIGH_WATER, isForwardableRow, isNightKind } from '../utils/
  * @param {object} args
  * @param {Array} args.locations the places, for the first event
  * @param {?string} [args.date] the date `App` holds
+ * @param {?number} [args.dateChoice] how many times something has chosen `App`'s date; with none, every move is a choice
  * @returns {object} the event, the kept night, their setters, the forwarding ref and the night on screen
  */
-export function useMapWindowState({ locations, date }) {
+export function useMapWindowState({ locations, date, dateChoice = null }) {
   const [userHasOverriddenEvent, setUserHasOverriddenEvent] = useState(false);
   const [eventType, setEventType] = useState(() => getNextEventType(locations, date));
   /**
@@ -44,8 +47,11 @@ export function useMapWindowState({ locations, date }) {
   const nightDate = (eventType === 'ASTRO' || eventType === 'AURORA')
     ? (localNightDate ?? date)
     : date;
+  const { status: auroraStatus } = useAuroraStatus();
+  const auroraNight = resolveAuroraNight(auroraStatus);
+  const seenRef = useRef({ date, dateChoice });
   /**
-   * ⚠️ Invalidates a kept-local night the moment `date` moves for any reason OTHER than this
+   * ⚠️ Invalidates a kept-local night the moment something CHOOSES another `date`, other than this
    * component's own forwarding (adversarial review finding, BLOCKING). `localNightDate` is
    * written by the row writers and cleared by the resets below, but `eventType`/`date` also change through
    * other paths that never clear it: the aurora auto-jump latch (calls `onSelectDate`
@@ -62,14 +68,25 @@ export function useMapWindowState({ locations, date }) {
    * override when the NEW `date` does not match what was just forwarded. When it matches, the
    * marker is consumed (set back to `null`) rather than left armed, so a later EXTERNAL change to
    * that same value is not mistaken for an echo of this one.
+   *
+   * <p><b>The clock moving `date` is not a choice.</b> `App`'s clamp moves it at midnight and at a
+   * night's end, and that used to swap a night the reader chose days ahead for tonight's. A move
+   * with no new {@code dateChoice} therefore keeps a night that is not over; one that is over goes
+   * with the move, as before.
    */
   useEffect(() => {
+    const seen = seenRef.current;
+    seenRef.current = { date, dateChoice };
+    if (seen.date === date) return;
     if (forwardedDateRef.current !== null && forwardedDateRef.current === date) {
       forwardedDateRef.current = null;
       return;
     }
-    setLocalNightDate(null);
-  }, [date]);
+    const chosen = dateChoice == null || seen.dateChoice !== dateChoice;
+    setLocalNightDate((kept) => (
+      !chosen && kept != null && !isNightOver(kept, { todayStr: ukDateStr(), nightDate: auroraNight }) ? kept : null
+    ));
+  }, [date, dateChoice, auroraNight]);
   return {
     userHasOverriddenEvent, setUserHasOverriddenEvent, eventType, setEventType, localNightDate, setLocalNightDate,
     forwardedDateRef, nightDate,

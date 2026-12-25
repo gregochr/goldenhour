@@ -587,7 +587,7 @@ describe('App — the banner block and the pane elements it hands the shell (she
     const paneProps = ShellStub.lastProps.mapPane.props.children.props;
 
     expect(Object.keys(paneProps).sort()).toEqual([
-      'autoEventType', 'briefingScores', 'dates', 'emptyPastDays', 'findOpen', 'findPick', 'handoff', 'homeCoords',
+      'autoEventType', 'briefingScores', 'dateChoice', 'dates', 'emptyPastDays', 'findOpen', 'findPick', 'handoff', 'homeCoords',
       'loadedPastDays', 'locations', 'mapTideMode', 'olderDayLoading', 'onLoadOlderDay',
       'onOpenSettings', 'onSelectDate', 'saveTideMode', 'seasonalFeatures', 'selectedDate',
     ]);

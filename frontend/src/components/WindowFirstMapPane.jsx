@@ -192,6 +192,7 @@ function subscribeForeignModalDom(onChange) {
  * @param {Array}    props.locations       the enabled locations the map draws
  * @param {string[]} props.dates           every date with a sunrise or sunset forecast (`colourForecastDates` — NOT hourly-only dates)
  * @param {string}   props.selectedDate    the date the map is showing
+ * @param {number}   [props.dateChoice]    how many times something has chosen that date (the clock moving it is not)
  * @param {Function} props.onSelectDate    hands a new date back to {@code App}
  * @param {object}   [props.handoff]       a handoff the reader ASKED to land on (a door), which this
  *                                         pane must not act on while it is hidden
@@ -214,7 +215,7 @@ function subscribeForeignModalDom(onChange) {
  * @param {Function} [props.onOpenSettings]
  */
 export default function WindowFirstMapPane({
-  locations, dates, selectedDate, onSelectDate, handoff = null, autoEventType = null,
+  locations, dates, selectedDate, dateChoice = null, onSelectDate, handoff = null, autoEventType = null,
   findPick = null, findOpen = false,
   briefingScores = new Map(),
   seasonalFeatures = [], homeCoords,
@@ -865,6 +866,7 @@ export default function WindowFirstMapPane({
         onSelectDate={onSelectDate}
         locations={locations}
         date={selectedDate}
+        dateChoice={dateChoice}
         // The map's own full browsable domain (map-tab-v2-plan.md §3 P6, decision D-13) — every
         // date `GET /api/forecast` returned, not just the briefing's ~3-day render. `utils/
         // mapEvents.js` uses this both to add unscored solar rows beyond the briefing horizon and
@@ -948,6 +950,7 @@ WindowFirstMapPane.propTypes = {
   locations: PropTypes.array,
   dates: PropTypes.arrayOf(PropTypes.string).isRequired,
   selectedDate: PropTypes.string,
+  dateChoice: PropTypes.number,
   onSelectDate: PropTypes.func.isRequired,
   findPick: PropTypes.shape({
     kind: PropTypes.oneOf(['location', 'region', 'area']).isRequired,
