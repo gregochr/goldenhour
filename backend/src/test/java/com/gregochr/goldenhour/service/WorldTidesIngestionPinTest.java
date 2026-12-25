@@ -156,13 +156,19 @@ class WorldTidesIngestionPinTest {
                 .andRespond(withSuccess(body, MediaType.APPLICATION_JSON));
     }
 
+    /** A good answer holding {@code extremes}, or one ordinary high water when none is named. */
     private static String body(String... extremes) {
-        return "{\"status\":200,\"extremes\":[" + String.join(",", extremes) + "]}";
+        String listed = extremes.length == 0 ? defaultExtreme() : String.join(",", extremes);
+        return "{\"status\":200,\"extremes\":[" + listed + "]}";
+    }
+
+    private static String defaultExtreme() {
+        return extreme("2027-03-05T06:00:00Z", "4", "High");
     }
 
     private static String sourced(String atlas, String station, String lat, String lon) {
         return "{\"status\":200,\"atlas\":" + atlas + ",\"station\":" + station + ",\"responseLat\":" + lat
-                + ",\"responseLon\":" + lon + ",\"extremes\":[]}";
+                + ",\"responseLon\":" + lon + ",\"extremes\":[" + defaultExtreme() + "]}";
     }
 
     private static String extreme(String time, String height, String type) {
@@ -478,7 +484,7 @@ class WorldTidesIngestionPinTest {
 
         assertThat(result).isEqualTo(TideFetchResult.failed());
         assertThat(calls()).containsSubsequence(
-                "record(SEED true 0 2027-03-05T00:00 2027-06-10T00:00 null)",
+                "record(SEED true 1 2027-03-05T00:00 2027-06-10T00:00 null)",
                 "logApiCall(9, WORLD_TIDES, null https://www.worldtides.info/api/v3, false IllegalStateException)",
                 "record(SEED false 0 2027-03-05T00:00 2027-06-10T00:00 null)");
     }
@@ -561,7 +567,7 @@ class WorldTidesIngestionPinTest {
         service().backfillTideExtremes(location(), null);
 
         assertThat(lines()).hasSize(54).contains("DEBUG Backfill skip Bay 1 2026-03-12 \u2014 data exists")
-                .startsWith("INFO Backfill Bay 1 2026-03-05 \u2014 0 extremes stored")
+                .startsWith("INFO Backfill Bay 1 2026-03-05 \u2014 1 extremes stored")
                 .endsWith("INFO Backfill complete for Bay 1 \u2014 1 chunks fetched");
     }
 
