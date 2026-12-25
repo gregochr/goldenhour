@@ -190,7 +190,7 @@ function DayCell({ id, cell, entry, enabled, selected, atCursor, now, maxSpend }
       data-testid={`runs-cal-cell-${cell.iso}`}
     >
       {cell.day}
-      {entry && entry.attention > 0 && (
+      {entry?.attention > 0 && (
         <span
           className="absolute right-1 top-1 size-[5px] rounded-full bg-caution"
           aria-hidden="true"
