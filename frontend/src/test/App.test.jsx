@@ -942,6 +942,12 @@ describe('App — panes handed to WindowFirstShell', () => {
       await waitFor(() => expect(mapPaneProps.last.handoff?.night).toBeTruthy());
     };
 
+    /** What the map does once the handed night's row is there: moves the date, as a night (`followWindowRow`). */
+    const followHandedNight = async () => {
+      const { night } = mapPaneProps.last.handoff;
+      await act(async () => { mapPaneProps.last.onSelectDate(night.date, { isNight: true }); });
+    };
+
     it('defaults to a today-forward date, never a past one', async () => {
       fetchForecasts.mockResolvedValue(pastAndFutureForecasts());
       renderApp();
@@ -964,8 +970,27 @@ describe('App — panes handed to WindowFirstShell', () => {
       expect(mapPaneProps.last.selectedDate).not.toBe(YESTERDAY);
 
       await pressAuroraBanner();
+      expect(mapPaneProps.last.selectedDate).not.toBe(YESTERDAY);
+      await followHandedNight();
 
       expect(mapPaneProps.last.selectedDate).toBe(YESTERDAY);
+    });
+
+    it('names the night current at the press when the page has not rendered since the last one ended', async () => {
+      getAuroraStatus.mockResolvedValue({
+        level: 'MODERATE', active: true, kpIndex: 6, currentNightDate: YESTERDAY, simulated: false,
+        currentNightEndsAt: `${TODAY}T07:00:00Z`,
+      });
+      vi.setSystemTime(new Date(`${TODAY}T01:00:00Z`));
+      fetchForecasts.mockResolvedValue(pastAndFutureForecasts());
+      renderApp();
+      await openMapTab();
+      await screen.findByTestId('aurora-banner');
+
+      vi.setSystemTime(new Date(`${TODAY}T20:00:00Z`));
+      await pressAuroraBanner();
+
+      expect(mapPaneProps.last.handoff.night.date).toBe(TODAY);
     });
 
     it('does NOT let a stale solar pick borrow the night licence (Codex, #803)', async () => {
@@ -1003,6 +1028,7 @@ describe('App — panes handed to WindowFirstShell', () => {
 
       // 1. The banner's night selection is honoured.
       await pressAuroraBanner();
+      await followHandedNight();
       expect(mapPaneProps.last.selectedDate).toBe(YESTERDAY);
 
       // 2. A subsequent SOLAR pick of the same date must not inherit it.
@@ -1631,9 +1657,10 @@ describe('App — waitlist invitation link', () => {
     await user.click(screen.getByTestId('reg-terms-accepted'));
     await user.click(screen.getByTestId('reg-submit'));
 
-    await waitFor(() => expect(register).toHaveBeenCalledWith(
-      'newuser', 'new@example.com', 'ts', false, true, 'inv-raw',
-    ));
+    await waitFor(() => expect(register).toHaveBeenCalledWith({
+      username: 'newuser', email: 'new@example.com', turnstileToken: 'ts', marketingEmailOptIn: false,
+      termsAccepted: true, inviteToken: 'inv-raw',
+    }));
   });
 
   it('signed out: Back to sign in leaves the form and does not bring it back', async () => {

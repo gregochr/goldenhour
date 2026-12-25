@@ -246,8 +246,8 @@ export async function geocodePlace(placeName) {
     throw new Error('No results found for "' + placeName + '"');
   }
   return {
-    lat: parseFloat(results[0].lat),
-    lon: parseFloat(results[0].lon),
+    lat: Number.parseFloat(results[0].lat),
+    lon: Number.parseFloat(results[0].lon),
     displayName: results[0].display_name,
   };
 }

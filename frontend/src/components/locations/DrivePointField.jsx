@@ -11,26 +11,10 @@ export const DRIVE_POINT_REQUIRED_HINT = 'No road route reaches this place. Choo
 const OPTIONAL_HINT = 'The nearest village or car park, if no road reaches the pin. Drive times are measured to it.';
 
 /**
- * The drive point of a location (reach-scoped-card-plan R1c): the named place a driver can reach, which drive times
- * are measured to instead of the pin (a summit's, say, is the village below it). Look up a village name or a postcode,
- * pick from the nearest matches, or clear it.
- *
- * <p>Becomes required, with its own sentence, after the server refuses a save (422) because no road route reaches the
- * point. It does not block a save itself: the server is the judge, and the pin it refused may have been fixed instead.
- *
- * @param {object} props
- * @param {?{name: string, lat: number, lon: number}} props.value the drive point held, or null
- * @param {(point: ?{name: string, lat: number, lon: number}) => void} props.onChange picks or clears it
- * @param {string|number} props.lat the location's latitude as typed (the lookup sorts by distance from it)
- * @param {string|number} props.lon the location's longitude as typed
- * @param {boolean} [props.required] whether a refused save has made the field required
- * @param {string} [props.error] the server's sentence for a refusal that belongs to this field
- * @param {string} props.testIdPrefix each control's test id starts with this
- * @param {string} [props.errorTestId] the test id of the error line
+ * The lookup of a place near the pin: the typed query, the results and status, and the pick and clear that hand the
+ * choice to the form. Only the latest lookup (and none after a pick or clear) writes anything.
  */
-export default function DrivePointField({
-  value, onChange, lat, lon, required = false, error = '', testIdPrefix, errorTestId = undefined,
-}) {
+function useDrivePointLookup({ lat, lon, onChange }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState(null);
   const [status, setStatus] = useState('');
@@ -45,7 +29,7 @@ export default function DrivePointField({
     setStatus('');
     setResults(null);
     try {
-      const places = await fetchDrivePointPlaces(query.trim(), parseFloat(lat), parseFloat(lon));
+      const places = await fetchDrivePointPlaces(query.trim(), Number.parseFloat(lat), Number.parseFloat(lon));
       if (mine !== token.current) return;
       setResults(places);
       setStatus(places.length === 0 ? 'No matching place within 25 km' : '');
@@ -73,6 +57,64 @@ export default function DrivePointField({
     setStatus('');
     setBusy(false);
   }
+
+  return { query, setQuery, results, status, busy, canLookUp, lookUp, pick, clear };
+}
+
+/** The places a lookup found, each a button that picks it. */
+function DrivePointResults({ results, onPick, testIdPrefix }) {
+  return (
+    <ul className="mt-2 flex flex-wrap gap-1.5" data-testid={`${testIdPrefix}-results`}>
+      {results.map((place, i) => (
+        <li key={`${place.name}-${place.lat}-${place.lon}`}>
+          <button
+            type="button"
+            className={miniButtonClass}
+            onClick={() => onPick(place)}
+            data-testid={`${testIdPrefix}-result-${i}`}
+          >
+            {place.name}
+            {place.detail ? `, ${place.detail}` : ''} · {place.distanceKm.toFixed(1)} km
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+DrivePointResults.propTypes = {
+  results: PropTypes.arrayOf(PropTypes.shape({
+    name: PropTypes.string, detail: PropTypes.string, lat: PropTypes.number, lon: PropTypes.number,
+    distanceKm: PropTypes.number,
+  })).isRequired,
+  onPick: PropTypes.func.isRequired,
+  testIdPrefix: PropTypes.string.isRequired,
+};
+
+/**
+ * The drive point of a location (reach-scoped-card-plan R1c): the named place a driver can reach, which drive times
+ * are measured to instead of the pin (a summit's, say, is the village below it). Look up a village name or a postcode,
+ * pick from the nearest matches, or clear it.
+ *
+ * <p>Becomes required, with its own sentence, after the server refuses a save (422) because no road route reaches the
+ * point. It does not block a save itself: the server is the judge, and the pin it refused may have been fixed instead.
+ *
+ * @param {object} props
+ * @param {?{name: string, lat: number, lon: number}} props.value the drive point held, or null
+ * @param {(point: ?{name: string, lat: number, lon: number}) => void} props.onChange picks or clears it
+ * @param {string|number} props.lat the location's latitude as typed (the lookup sorts by distance from it)
+ * @param {string|number} props.lon the location's longitude as typed
+ * @param {boolean} [props.required] whether a refused save has made the field required
+ * @param {string} [props.error] the server's sentence for a refusal that belongs to this field
+ * @param {string} props.testIdPrefix each control's test id starts with this
+ * @param {string} [props.errorTestId] the test id of the error line
+ */
+export default function DrivePointField({
+  value, onChange, lat, lon, required = false, error = '', testIdPrefix, errorTestId = undefined,
+}) {
+  const {
+    query, setQuery, results, status, busy, canLookUp, lookUp, pick, clear,
+  } = useDrivePointLookup({ lat, lon, onChange });
 
   return (
     <Field label={required ? 'Drive point (required)' : 'Drive point'}>
@@ -104,7 +146,7 @@ export default function DrivePointField({
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
               e.preventDefault();
-              if (canLookUp) lookUp();
+              if (canLookUp) void lookUp();
             }
           }}
           aria-invalid={required || undefined}
@@ -124,21 +166,7 @@ export default function DrivePointField({
         <p className="mt-1.5 text-xs text-ink-2" data-testid={`${testIdPrefix}-status`}>{status}</p>
       )}
       {results && results.length > 0 && (
-        <ul className="mt-2 flex flex-wrap gap-1.5" data-testid={`${testIdPrefix}-results`}>
-          {results.map((place, i) => (
-            <li key={`${place.name}-${place.lat}-${place.lon}`}>
-              <button
-                type="button"
-                className={miniButtonClass}
-                onClick={() => pick(place)}
-                data-testid={`${testIdPrefix}-result-${i}`}
-              >
-                {place.name}
-                {place.detail ? `, ${place.detail}` : ''} · {place.distanceKm.toFixed(1)} km
-              </button>
-            </li>
-          ))}
-        </ul>
+        <DrivePointResults results={results} onPick={pick} testIdPrefix={testIdPrefix} />
       )}
       <p
         className={`mt-1.5 text-xs ${required ? 'text-danger' : 'text-ink-3'}`}

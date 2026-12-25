@@ -1,19 +1,17 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useState } from 'react';
 import PropTypes from 'prop-types';
-import { refreshTideData, backfillTideData, fetchLocations } from '../../api/forecastApi';
-import { enrichBortle } from '../../api/auroraApi';
-import { getRegions, submitScheduledBatch, submitJfdiBatch } from '../../api/batchApi';
-import { runBriefing } from '../../api/briefingApi.js';
 import { useAuth } from '../../context/AuthContext';
 import { useAuroraStatus } from '../../hooks/useAuroraStatus.js';
+import useStartRun from '../../hooks/useStartRun.js';
+import useStartRunScope from '../../hooks/useStartRunScope.js';
 import PanelShell from '../data/PanelShell.jsx';
 import AuroraForecastModal from '../AuroraForecastModal';
 import AuroraSimulateModal from '../AuroraSimulateModal';
-import { LocationSummary, RegionChecklist, pluralLocations } from './StartRunScope.jsx';
-import {
-  BUSY_MESSAGE, START_GROUPS, getLocationSummary, getSeascapeTideSummary, isBatchOption, tideDataDescription,
-} from '../../utils/startRunOptions.js';
-import { sectionLabelClass, textButtonClass } from '../users/userFormClasses.js';
+import StartRunFooter from './StartRunFooter.jsx';
+import StartRunOptions from './StartRunOptions.jsx';
+import StartRunSimulationRow from './StartRunSimulationRow.jsx';
+import StartRunStatus from './StartRunStatus.jsx';
+import { isBatchOption } from '../../utils/startRunOptions.js';
 
 /**
  * The Start a run panel's in-flight flags and its status line. {@code RunsView} holds them (not the panel) so that
@@ -37,66 +35,12 @@ export function useStartRunState() {
   };
 }
 
-/** The option index a key moves to in a radio group of {@code count} (arrows wrap; Home and End), or null. */
-function keyTarget(key, index, count) {
-  if (key === 'ArrowDown' || key === 'ArrowRight') return (index + 1) % count;
-  if (key === 'ArrowUp' || key === 'ArrowLeft') return (index - 1 + count) % count;
-  if (key === 'Home') return 0;
-  if (key === 'End') return count - 1;
-  return null;
+/** The line to toast when the aurora forecast dialog's run has finished. */
+function auroraForecastLine(result) {
+  const nightCount = result.nights?.length ?? 0;
+  const scored = result.nights?.reduce((sum, n) => sum + (n.locationsScored ?? 0), 0) ?? 0;
+  return `Aurora forecast complete: ${nightCount} night${nightCount !== 1 ? 's' : ''}, ${scored} location${scored !== 1 ? 's' : ''} scored. Cost: ${result.estimatedCost ?? '—'}.`;
 }
-
-/**
- * One option's radio button: its name and one line of description, with the radio dot at the right. The scope the
- * option expands to is drawn by the caller, under it.
- */
-function OptionRadio({
-  option, description, checked, tabbable, disabled, scopeId, idBase, onSelect, onKeyDown, buttonRef,
-}) {
-  return (
-    <button
-      ref={buttonRef}
-      type="button"
-      role="radio"
-      aria-checked={checked}
-      aria-labelledby={`${idBase}-name`}
-      aria-describedby={`${idBase}-desc`}
-      aria-controls={scopeId}
-      tabIndex={tabbable ? 0 : -1}
-      disabled={disabled}
-      onClick={onSelect}
-      onKeyDown={onKeyDown}
-      className="flex w-full cursor-pointer items-start gap-3 rounded-[inherit] px-3.5 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 max-[639px]:min-h-11"
-      data-testid={`start-option-${option.key}`}
-    >
-      <span className="min-w-0 flex-1">
-        <span id={`${idBase}-name`} className="block text-ctl font-medium text-ink">{option.name}</span>
-        <span id={`${idBase}-desc`} className="mt-0.5 block text-row text-ink-2">{description}</span>
-      </span>
-      <span
-        aria-hidden="true"
-        className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border ${
-          checked ? 'border-on' : 'border-edge'
-        }`}
-      >
-        {checked && <span className="size-2 rounded-full bg-on" />}
-      </span>
-    </button>
-  );
-}
-
-OptionRadio.propTypes = {
-  option: PropTypes.shape({ key: PropTypes.string.isRequired, name: PropTypes.string.isRequired }).isRequired,
-  description: PropTypes.string.isRequired,
-  checked: PropTypes.bool.isRequired,
-  tabbable: PropTypes.bool.isRequired,
-  disabled: PropTypes.bool.isRequired,
-  scopeId: PropTypes.string,
-  idBase: PropTypes.string.isRequired,
-  onSelect: PropTypes.func.isRequired,
-  onKeyDown: PropTypes.func.isRequired,
-  buttonRef: PropTypes.func.isRequired,
-};
 
 /**
  * The Start a run panel ({@code #manage/runs/start}, runs-redesign-plan.md §5.3, R3): a choice of runs in two radio
@@ -120,59 +64,14 @@ export default function StartRunPanel({
 }) {
   const { isAdmin } = useAuth();
   const ownState = useStartRunState();
-  const {
-    runningTide, setRunningTide, runningBackfill, setRunningBackfill, runningLightPollution, setRunningLightPollution,
-    runningBriefing, setRunningBriefing, runningScheduledBatch, setRunningScheduledBatch, runningJfdiBatch,
-    setRunningJfdiBatch, runStatus, setRunStatus,
-  } = runState ?? ownState;
+  const state = runState ?? ownState;
+  const { runStatus, setRunStatus } = state;
   const [selected, setSelected] = useState('scheduled-batch');
   const [showAuroraModal, setShowAuroraModal] = useState(false);
   const [showSimulateModal, setShowSimulateModal] = useState(false);
   const { status: auroraStatus } = useAuroraStatus();
-  const [allLocations, setAllLocations] = useState(null);
-  const [batchRegions, setBatchRegions] = useState(null);
-  const [locationsFailed, setLocationsFailed] = useState(false);
-  const [regionsFailed, setRegionsFailed] = useState(false);
-  // `null` MEANS "all regions" and is not the same as an empty set: the default follows the regions whenever they
-  // land. (Snapshotting the roster at open time was a race that sent an empty region list.)
-  const [selectedIds, setSelectedIds] = useState(null);
-  const optionRefs = useRef({});
-  const headingBase = useId();
-
-  // Load locations and batch regions once
-  useEffect(() => {
-    fetchLocations().then(setAllLocations).catch(() => setLocationsFailed(true));
-    getRegions().then(setBatchRegions).catch(() => setRegionsFailed(true));
-  }, []);
-
-  const anyRunning = runningTide || runningBackfill || runningLightPollution || runningBriefing
-    || runningScheduledBatch || runningJfdiBatch;
-
-  const regions = useMemo(() => batchRegions ?? [], [batchRegions]);
-  const batchSelection = useMemo(
-    () => selectedIds ?? new Set(regions.map((r) => r.id)),
-    [selectedIds, regions],
-  );
-  const tideSummary = useMemo(() => (allLocations ? getLocationSummary(allLocations, 'TIDE') : null), [allLocations]);
-  const historySummary = useMemo(() => (allLocations ? getSeascapeTideSummary(allLocations) : null), [allLocations]);
-
-  const handleToggleRegion = (regionId) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev ?? regions.map((r) => r.id));
-      if (regionId === '__all__') {
-        if (next.size === regions.length) {
-          next.clear();
-        } else {
-          for (const r of regions) next.add(r.id);
-        }
-      } else if (next.has(regionId)) {
-        next.delete(regionId);
-      } else {
-        next.add(regionId);
-      }
-      return next;
-    });
-  };
+  const coverage = useStartRunScope();
+  const { anyRunning, start } = useStartRun({ runState: state, onRunStarted, onFinished });
 
   const selectOption = (key) => {
     setSelected(key);
@@ -182,134 +81,16 @@ export default function StartRunPanel({
   // An explicitly emptied batch selection is NOT "all", and is never submitted: the API reads an empty list exactly as
   // it reads null ("null or empty means all regions"), so sending it would run the whole roster the screen has just
   // said is excluded. The Start button is disabled, and the handler refuses too.
-  const batchEmpty = isBatchOption(selected) && regions.length > 0 && batchSelection.size === 0;
-
-  /**
-   * Runs one start: raises the option's in-flight flag, clears the status line, and routes the outcome. A response with
-   * a job run id opens that run; one without finishes with a toast; a 409 shows the busy sentence; any other failure
-   * shows {@code failure}.
-   */
-  const execute = async (setRunning, call, failure, noIdMessage = (result) => result?.status || 'Started.') => {
-    if (anyRunning) return;
-    setRunning(true);
-    setRunStatus(null);
-    try {
-      const result = await call();
-      if (result?.jobRunId) {
-        onRunStarted(result.jobRunId);
-      } else {
-        onFinished(noIdMessage(result));
-      }
-    } catch (err) {
-      const message = err?.response?.status === 409 ? BUSY_MESSAGE : failure(err);
-      setRunStatus({ type: 'error', message });
-    } finally {
-      setRunning(false);
-    }
-  };
-
-  const submitBatch = (mode) => {
-    if (batchEmpty) return;
-    // null means "all regions", which the API expects as a null region list — the same thing an explicitly
-    // all-selected set means. An empty set is refused above and never reaches the wire.
-    const regionIds = selectedIds === null || selectedIds.size === regions.length ? null : [...selectedIds];
-    const scheduled = mode === 'scheduled';
-    const label = scheduled ? 'Scheduled batch' : 'JFDI batch';
-    execute(
-      scheduled ? setRunningScheduledBatch : setRunningJfdiBatch,
-      () => (scheduled ? submitScheduledBatch(regionIds) : submitJfdiBatch(regionIds)),
-      () => `${label} submission failed. Check the logs.`,
-      (result) => (result?.batchId
-        ? `${label} submitted: ${result.requestCount} request(s), batch ${result.batchId}.`
-        : 'Started.'),
-    );
-  };
+  const batchEmpty = isBatchOption(selected) && coverage.regions.length > 0 && coverage.batchSelection.size === 0;
 
   const handleStart = () => {
     if (anyRunning) return;
-    switch (selected) {
-      case 'scheduled-batch':
-        submitBatch('scheduled');
-        break;
-      case 'jfdi-batch':
-        submitBatch('jfdi');
-        break;
-      case 'briefing':
-        execute(setRunningBriefing, runBriefing, () => 'Briefing refresh failed. Check the logs.');
-        break;
-      case 'aurora-forecast':
-        setShowAuroraModal(true);
-        break;
-      case 'tide-data':
-        execute(setRunningTide, refreshTideData, () => 'Tide data refresh failed. Check the logs.');
-        break;
-      case 'tide-history':
-        execute(setRunningBackfill, backfillTideData, () => 'Tide backfill failed. Check the logs.');
-        break;
-      default:
-        execute(
-          setRunningLightPollution,
-          enrichBortle,
-          (err) => (err?.response?.status === 400
-            ? 'Light pollution API key not configured.'
-            : 'Light pollution refresh failed.'),
-        );
+    if (selected === 'aurora-forecast') {
+      setShowAuroraModal(true);
+    } else if (!batchEmpty) {
+      start(selected, coverage.regionIdsForRun());
     }
   };
-
-  const startLabel = START_GROUPS.flatMap((g) => g.options).find((o) => o.key === selected).startLabel;
-
-  // The footer's scope: regions and locations for a batch, the location count for a tide option, nothing otherwise.
-  let scope = null;
-  if (isBatchOption(selected) && batchRegions) {
-    const locationCount = regions.filter((r) => batchSelection.has(r.id)).reduce((sum, r) => sum + r.locationCount, 0);
-    scope = `${batchSelection.size} of ${regions.length} region${regions.length === 1 ? '' : 's'} · ${pluralLocations(locationCount)}`;
-  } else if (selected === 'tide-data' && tideSummary) {
-    scope = pluralLocations(tideSummary.total);
-  } else if (selected === 'tide-history' && historySummary) {
-    scope = pluralLocations(historySummary.total);
-  }
-
-  /** The inline scope the selected option expands, or null for an option with none. */
-  const scopeFor = (key) => {
-    if (isBatchOption(key)) {
-      if (regionsFailed) {
-        return <p className="text-xs text-ink-3" data-testid="start-scope-error">Couldn&apos;t load regions; every region will run.</p>;
-      }
-      if (!batchRegions) return <p className="text-xs text-ink-3">Loading regions…</p>;
-      if (regions.length === 0) return <p className="text-xs text-ink-3">Every region will run.</p>;
-      return (
-        <RegionChecklist
-          regions={regions}
-          selection={batchSelection}
-          onToggle={handleToggleRegion}
-          disabled={anyRunning}
-        />
-      );
-    }
-    if (key === 'tide-data' || key === 'tide-history') {
-      const summary = key === 'tide-data' ? tideSummary : historySummary;
-      if (locationsFailed) {
-        return <p className="text-xs text-ink-3" data-testid="start-scope-error">Couldn&apos;t load locations; the run will still start.</p>;
-      }
-      if (!summary) return <p className="text-xs text-ink-3">Loading locations…</p>;
-      return <LocationSummary groups={summary.groups} total={summary.total} />;
-    }
-    return null;
-  };
-
-  // One choice across both groups, so the roving tab stop and the arrow keys run over the flat list.
-  const allOptions = START_GROUPS.flatMap((g) => g.options);
-  const onOptionKeyDown = (index) => (event) => {
-    const target = keyTarget(event.key, index, allOptions.length);
-    if (target == null) return;
-    event.preventDefault();
-    const next = allOptions[target].key;
-    selectOption(next);
-    optionRefs.current[next]?.focus();
-  };
-
-  const startDisabled = anyRunning || batchEmpty;
 
   return (
     <PanelShell
@@ -318,126 +99,23 @@ export default function StartRunPanel({
       onClose={onClose}
       testIdPrefix="start-run-panel"
       footer={isAdmin ? (
-        <div
-          className="flex flex-wrap items-center gap-x-3 gap-y-2 px-[18px] py-3 max-[639px]:px-4"
-          data-testid="start-run-footer"
-        >
-          <p className="min-w-0 flex-1 text-xs text-ink-3" data-testid="start-run-scope">
-            {scope}
-          </p>
-          <button type="button" className={textButtonClass} onClick={onClose} data-testid="start-run-cancel">
-            Cancel
-          </button>
-          {/* aria-disabled, not disabled: pressing Start must not drop the focus to the page while the run is sent. */}
-          <button
-            type="button"
-            className="btn-primary text-sm aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-on max-[639px]:min-h-11"
-            onClick={handleStart}
-            aria-disabled={startDisabled}
-            data-testid="start-run-submit"
-          >
-            {startLabel}
-          </button>
-        </div>
+        <StartRunFooter
+          selected={selected}
+          coverage={coverage}
+          disabled={anyRunning || batchEmpty}
+          onCancel={onClose}
+          onStart={handleStart}
+        />
       ) : null}
     >
       {isAdmin && (
         <div data-testid="start-run-card">
-          <div role="radiogroup" aria-label="Run to start">
-            {START_GROUPS.map((group) => {
-              const headingId = `${headingBase}-${group.id}`;
-              return (
-                <section
-                  key={group.id}
-                  role="group"
-                  aria-labelledby={headingId}
-                  className="border-b border-line px-[18px] py-[14px] max-[639px]:px-4"
-                  data-testid={`start-group-${group.id}`}
-                >
-                  <h3 id={headingId} className={`${sectionLabelClass} mb-2.5`}>{group.label}</h3>
-                  <div className="space-y-2">
-                    {group.options.map((option) => {
-                      const index = allOptions.indexOf(option);
-                      const checked = option.key === selected;
-                      const description = option.key === 'tide-data'
-                        ? tideDataDescription(tideSummary ? tideSummary.total : null)
-                        : option.description;
-                      const optionScope = checked ? scopeFor(option.key) : null;
-                      const scopeId = `${headingBase}-${option.key}-scope`;
-                      return (
-                        <div
-                          key={option.key}
-                          className={`rounded-lg border ${
-                            checked ? 'border-on/60 bg-on/5' : 'border-edge'
-                          }`}
-                        >
-                          <OptionRadio
-                            option={option}
-                            description={description}
-                            checked={checked}
-                            tabbable={checked}
-                            disabled={anyRunning}
-                            scopeId={optionScope ? scopeId : undefined}
-                            idBase={`${headingBase}-${option.key}`}
-                            onSelect={() => selectOption(option.key)}
-                            onKeyDown={onOptionKeyDown(index)}
-                            buttonRef={(node) => { optionRefs.current[option.key] = node; }}
-                          />
-                          {optionScope && (
-                            <div
-                              id={scopeId}
-                              role="group"
-                              aria-label={`${option.name} scope`}
-                              className="border-t border-line px-3.5 py-2.5"
-                              data-testid={`start-scope-${option.key}`}
-                            >
-                              {optionScope}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
-              );
-            })}
-          </div>
-          <section className="px-[18px] py-[14px] max-[639px]:px-4" data-testid="start-group-testing">
-            <h3 className={`${sectionLabelClass} mb-2.5`}>Testing</h3>
-            <div className="flex items-start gap-3">
-              <div className="min-w-0 flex-1">
-                <p className="text-ctl font-medium text-ink">Aurora simulation</p>
-                <p className="mt-0.5 text-row text-ink-2">
-                  Injects fake NOAA data so the aurora UI can be tested.
-                </p>
-                <p
-                  className={`mt-0.5 text-row ${auroraStatus?.simulated ? 'text-caution' : 'text-ink-3'}`}
-                  data-testid="aurora-simulation-state"
-                >
-                  {auroraStatus?.simulated ? 'On.' : 'Off.'}
-                </p>
-              </div>
-              <button
-                type="button"
-                className="btn-secondary shrink-0 text-sm max-[639px]:min-h-11"
-                onClick={() => setShowSimulateModal(true)}
-                title={auroraStatus?.simulated ? 'Simulation active — click to manage' : 'Inject fake NOAA data for UI testing'}
-                data-testid="aurora-simulate-btn"
-              >
-                Simulate…
-              </button>
-            </div>
-          </section>
-          {/* Two live regions, always mounted and empty until written to (one that appears already holding its text is
-              announced unreliably): errors interrupt, successes wait their turn. */}
-          <div className="px-[18px] pb-4 text-xs max-[639px]:px-4" data-testid="start-run-status">
-            <p role="alert" className="text-danger" data-testid="start-run-status-error">
-              {runStatus?.type === 'error' ? runStatus.message : ''}
-            </p>
-            <p role="status" className="text-ok" data-testid="start-run-status-ok">
-              {runStatus?.type === 'success' ? runStatus.message : ''}
-            </p>
-          </div>
+          <StartRunOptions selected={selected} onSelect={selectOption} disabled={anyRunning} coverage={coverage} />
+          <StartRunSimulationRow
+            simulated={Boolean(auroraStatus?.simulated)}
+            onSimulate={() => setShowSimulateModal(true)}
+          />
+          <StartRunStatus status={runStatus} />
         </div>
       )}
 
@@ -445,13 +123,7 @@ export default function StartRunPanel({
       {showAuroraModal && (
         <AuroraForecastModal
           onClose={() => setShowAuroraModal(false)}
-          onComplete={(result) => {
-            const nightCount = result.nights?.length ?? 0;
-            const scored = result.nights?.reduce((sum, n) => sum + (n.locationsScored ?? 0), 0) ?? 0;
-            onFinished(
-              `Aurora forecast complete: ${nightCount} night${nightCount !== 1 ? 's' : ''}, ${scored} location${scored !== 1 ? 's' : ''} scored. Cost: ${result.estimatedCost ?? '—'}.`,
-            );
-          }}
+          onComplete={(result) => onFinished(auroraForecastLine(result))}
         />
       )}
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useAuroraStatus } from './useAuroraStatus.js';
 import { getNextEventType } from '../utils/mapViewHelpers.js';
 import { isNightOver, resolveAuroraNight, ukDateStr } from '../utils/mapDates.js';
@@ -96,7 +96,7 @@ export function useMapWindowState({ locations, date, dateChoice = null, isLite =
     setLocalNightDate((kept) => (!chosen && kept != null && !over(kept) ? kept : null));
   }, [date, dateChoice, auroraNight, nightAnswered]);
   // A kept night that ENDS goes, though `date` moved at midnight while it was still running and will not move again at
-  // dawn. Only the change from running to over: an ended night the reader picks was never seen running, so it stays.
+  // dawn. Only the change from running to over is acted on.
   useEffect(() => {
     if (localNightDate == null) {
       ranRef.current = null;
@@ -129,10 +129,12 @@ export function useMapWindowState({ locations, date, dateChoice = null, isLite =
 export function useMapWindowResets({
   eventType, setEventType, setLocalNightDate, auroraAvailable, setShowUnrated, autoEventType, userHasOverriddenEvent,
   locations, date, forecastDates, onSelectDate, forwardedDateRef, auroraJumpSpentRef, localNightDate, auroraNight,
-  auroraAvailableDates,
+  auroraAvailableDates, astroAvailableDates = [],
 }) {
   const seenDateRef = useRef(date);
-  useEffect(() => {
+  // A layout effect: the commit that loses aurora mode has both arrows disabled, and a button disabled as the page is
+  // painted drops its focus to the body. Leaving here re-enables them before the paint.
+  useLayoutEffect(() => {
     const dateMoved = seenDateRef.current !== date;
     seenDateRef.current = date;
     if (eventType !== 'AURORA' || auroraAvailable) return;
@@ -144,8 +146,12 @@ export function useMapWindowResets({
       && (next.date === date || (onSelectDate != null && forecastDates.includes(next.date)));
     // Wrapped in an inline async function to satisfy react-hooks/set-state-in-effect.
     // The body still runs synchronously in this tick, preserving prior behaviour.
+    // A map with no sunrise or sunset anywhere (hides only) has no SUNSET row to fall back on.
+    const nightOnly = !land && !locations.some((loc) => (
+      [...loc.forecastsByDate.values()].some((day) => day.sunrise || day.sunset)));
+    const fallback = nightOnly && astroAvailableDates.includes(date) ? 'ASTRO' : 'SUNSET';
     void (async () => {
-      setEventType(land ? next.eventType : 'SUNSET');
+      setEventType(land ? next.eventType : fallback);
       // ⚠️ No reader asked for this change, so it leaves what the reader set alone — an owner
       // decision. The rating floor and the stand-down lens keep their values and their saved
       // copies, and the subject, drive-time and dark-sky filters stand; only the admin "unknown"
@@ -168,7 +174,7 @@ export function useMapWindowResets({
     })();
   }, [
     auroraAvailable, eventType, date, localNightDate, onSelectDate, locations, forecastDates, auroraNight,
-    auroraAvailableDates, setShowUnrated, setEventType, setLocalNightDate, forwardedDateRef, auroraJumpSpentRef,
+    auroraAvailableDates, astroAvailableDates, setShowUnrated, setEventType, setLocalNightDate, forwardedDateRef, auroraJumpSpentRef,
   ]);
 
   // Apply the auto-selected event type when forecast data arrives, unless the user

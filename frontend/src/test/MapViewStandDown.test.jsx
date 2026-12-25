@@ -789,6 +789,15 @@ describe('MapView stand-down — the stood place labels MapLabels names', () => 
     expect(document.activeElement).toBe(screen.getByText('stood label'));
   });
 
+  /**
+   * Presses, and books the test's two frames in the same synchronous turn. The app books its look for a dropped chip
+   * two frames from the press, so anything done in a later turn can fall behind one or both on a busy machine.
+   */
+  const pressThenWaitTwoFrames = (press) => act(() => new Promise((done) => {
+    press();
+    requestAnimationFrame(() => requestAnimationFrame(done));
+  }));
+
   // A chip drawn only for being selected leaves a label paint after the selection does, focus and all.
   it.each([
     ['✕', (close) => fireEvent.click(close)],
@@ -801,11 +810,11 @@ describe('MapView stand-down — the stood place labels MapLabels names', () => 
     Object.assign(chip.dataset, { testid: 'map-label-chip', selected: 'true' });
     close.focus();
 
-    await act(async () => { press(close); });
-    expect(document.activeElement).toBe(chip);
-    chip.remove();
-
-    await act(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+    await pressThenWaitTwoFrames(() => {
+      press(close);
+      expect(document.activeElement).toBe(chip);
+      chip.remove();
+    });
     expect(document.activeElement).toBe(screen.getByTestId('wf-map-pane'));
   });
 
@@ -816,12 +825,78 @@ describe('MapView stand-down — the stood place labels MapLabels names', () => 
     const close = await screen.findByTestId('map-callout-close');
     const elsewhere = document.body.appendChild(document.createElement('button'));
 
-    await act(async () => { fireEvent.click(close); });
-    elsewhere.focus();
-    await act(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+    await pressThenWaitTwoFrames(() => {
+      fireEvent.click(close);
+      elsewhere.focus();
+    });
 
     expect(document.activeElement).toBe(elsewhere);
     elsewhere.remove();
+  });
+
+  /** Draws the selected place's marker, of one kind, in the map pane. */
+  function selectedMarker(testId) {
+    const marker = screen.getByTestId('wf-map-pane').appendChild(document.createElement('button'));
+    Object.assign(marker.dataset, { testid: testId, selected: 'true' });
+    return marker;
+  }
+
+  /** Selects a place and hands back its callout's ✕. */
+  async function openCallout() {
+    await renderMap({ heat: heatFor({ rated: [1], bestRating: 4 }), autoEventType: 'SUNSET' });
+    await act(async () => { labelProps.last.onSelect(`Wastwater-${nonce}`); });
+    return screen.findByTestId('map-callout-close');
+  }
+
+  it('looks for the dropped chip a second label paint later, not only the next', async () => {
+    const close = await openCallout();
+    const chip = selectedMarker('map-label-chip');
+    // The chip leaves in the frame after the press, as the label layer's repaint drops it. That frame is booked in the
+    // press's own turn: booked any later, a busy machine can run one of the app's two frames first.
+    await act(() => new Promise((done) => {
+      fireEvent.click(close);
+      requestAnimationFrame(() => { chip.remove(); requestAnimationFrame(() => requestAnimationFrame(done)); });
+    }));
+
+    expect(document.activeElement).toBe(screen.getByTestId('wf-map-pane'));
+  });
+
+  it('returns focus to a topic-only mark, and scrolls nothing', async () => {
+    const close = await openCallout();
+    const mark = selectedMarker('map-topic-alone');
+    const focus = vi.spyOn(mark, 'focus');
+
+    await act(async () => { fireEvent.click(close); });
+
+    expect(document.activeElement).toBe(mark);
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    mark.remove();
+  });
+
+  it('passes over a marker the placer holds off screen as invisible', async () => {
+    const close = await openCallout();
+    const measuring = selectedMarker('map-label-chip');
+    measuring.style.visibility = 'hidden';
+    const shown = selectedMarker('map-label-chip');
+
+    await act(async () => { fireEvent.click(close); });
+
+    expect(document.activeElement).toBe(shown);
+    measuring.remove();
+    shown.remove();
+  });
+
+  it('takes the dropped chip\'s focus back to the pane without scrolling it', async () => {
+    const close = await openCallout();
+    const chip = selectedMarker('map-label-chip');
+    let focus;
+    await pressThenWaitTwoFrames(() => {
+      fireEvent.click(close);
+      focus = vi.spyOn(screen.getByTestId('wf-map-pane'), 'focus');
+      chip.remove();
+    });
+
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
   });
 
   it('a selected place that is NOT stood is still pushed as a chip, as ever', async () => {

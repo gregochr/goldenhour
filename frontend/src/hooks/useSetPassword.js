@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { setPasswordForNewUser } from '../api/authApi.js';
+import passwordChecks from '../utils/passwordChecks.js';
 import { STEPS } from '../utils/registerSteps.js';
 
 /**
@@ -17,14 +18,7 @@ export default function useSetPassword({
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
-  const checks = [
-    { label: 'At least 8 characters', ok: password.length >= 8 },
-    { label: 'One uppercase letter', ok: /[A-Z]/.test(password) },
-    { label: 'One lowercase letter', ok: /[a-z]/.test(password) },
-    { label: 'One number', ok: /[0-9]/.test(password) },
-    { label: 'One special character', ok: /[^A-Za-z0-9]/.test(password) },
-    { label: 'Passwords match', ok: confirmPassword.length > 0 && password === confirmPassword },
-  ];
+  const checks = passwordChecks(password, confirmPassword);
   const allPassed = checks.every((c) => c.ok);
 
   async function submit(event) {

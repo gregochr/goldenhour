@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { flushSync } from 'react-dom';
 import { MapContainer } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -9,8 +8,6 @@ import {
 } from '../hooks/useMapNight.js';
 import { auroraUpsellLabel } from './shared/ProUpsell.jsx';
 import { fetchTravelDayRanges } from '../api/travelDayApi.js';
-import { computeAutoSelection } from '../utils/conversions.js';
-import { fitBoundsKey } from '../utils/fitBoundsKey.js';
 import { buildBriefingScoreIndex } from '../utils/briefingScoreIndex.js';
 import { isStillCurrent } from '../utils/mapDates.js';
 import { appNow } from '../utils/rewind.js';
@@ -30,7 +27,6 @@ import { useChromeBlHeight } from '../hooks/useChromeBlHeight.js';
 import { useHighWaterExpiry } from '../hooks/useHighWaterExpiry.js';
 import { useMapTopics, useMapTopicMarks } from '../hooks/useMapTopics.js';
 import { useMapTopicData } from '../hooks/useMapTopicData.js';
-import { DRIVE_TIME_TIERS } from './map/FiltersPopover.jsx';
 import MapStatusAndDoors from './map/MapStatusAndDoors.jsx';
 import { useMapScreen } from '../context/MapScreenContext.jsx';
 import { useAskPlaceSlot } from '../context/AskPlaceSlotContext.jsx';
@@ -45,56 +41,49 @@ import MapToolbar from './map/MapToolbar.jsx';
 import MapTopicChips from './map/MapTopicChips.jsx';
 import MapEmptyPills from './map/MapEmptyPills.jsx';
 import {
-  findEvIndex, isHighWaterRow, nightLabel,
+  isHighWaterRow, nightLabel,
 } from '../utils/mapEvents.js';
 import { olderDayLabels } from '../utils/mapOlderDayLabels.js';
 import {
   useMapSentenceState, useMapSentenceClears, useMapSentenceTimeout,
 } from '../hooks/useMapSentence.js';
 import { useOlderDayLanding } from '../hooks/useOlderDayLanding.js';
-import { heatSpotKey } from '../utils/heatSpots.js';
+import { useNightDoor, usePlanDoor } from '../hooks/usePlanDoor.js';
 import { listUnavailableReason } from '../utils/mapListReason.js';
 import {
   placePanelNarrow,
 } from '../utils/mapCallout.js';
 import { foreignModalOver } from '../utils/mapForeignModal.js';
 import MapDrilldown from './map/MapDrilldown.jsx';
-import {
-  HOME_AND_PLACE_MAX_ZOOM, homeAndPlacePadding,
-} from './map/camera/cameraGeometry.js';
 import { useMapCamera } from '../hooks/useMapCamera.js';
 import { useMapScope } from '../hooks/useMapScope.js';
 import { useBestBetArrival } from '../hooks/useBestBetArrival.js';
 import { useWarningLensState, useWarningLensFacts, useWarningLens } from '../hooks/useWarningLens.js';
+import { useMapAsk, followAskChoice, mapAskHandlers } from '../hooks/useMapAsk.js';
+import { useMapSelectionState, mapSelectionActions } from '../hooks/useMapSelection.js';
+import {
+  askPlaceName as placeNameFor, askSelectionFor, askInsetFor, askPlaceCoverFor, panelPickNavFor,
+} from '../utils/mapAsk.js';
+import { useMapFind } from '../hooks/useMapFind.js';
 import {
   useAuroraAutoJump, useLiveOnlyNight, useMapRowWriters, useMapWindowResets, useMapWindowState,
 } from '../hooks/useMapWindow.js';
 import { buildMapFrame } from '../utils/mapFrame.js';
 import { paneIsOffScreen } from '../utils/paneIsOffScreen.js';
 import { useMapFilters } from '../hooks/useMapFilters.js';
+import { buildDoorLens, useDoorLens, useDoorLensLifetime } from '../hooks/useDoorLens.js';
 import { useMapReach } from '../hooks/useMapReach.js';
 import { buildReachFacts } from '../utils/mapReachFacts.js';
 import { buildFilterSummary } from '../utils/mapFilterSummary.js';
 import { useMapMeasurements } from '../hooks/useMapMeasurements.js';
-import { sheetCover } from '../utils/placeSheet.js';
 import { askPeekMode, peekRestingHeight, peekTargetHeight } from '../utils/askPeek.js';
-import { askWindowOf } from '../utils/askMapContext.js';
-import { isNightType } from '../utils/askNights.js';
-import { NO_INSET } from '../utils/askCamera.js';
-import {
-  EMPTY_POINTS,
-} from '../utils/mapViewModel.js';
-import {
-  doorOpensPlace, doorFocusNames, withOutsideRegion, doorLensPlan, doorLensScope, doorPlaceFraming, findPickLocation,
-  findPickRelaxation, selectionAfterDoorLens,
-} from '../utils/mapDoorPlans.js';
 import {
   EMPTY_DATES, NO_BIG_SEAS,
   NO_HOT_TOPICS, NO_TOPIC_CHIPS,
   NO_ASK_PICKS, NO_PAST_WINDOWS,
 } from '../utils/mapViewConstants.js';
 import {
-  returnTideButtonFocus, toolbarRoomStyle, keepsSelectionOverAsk,
+  returnTideButtonFocus, toolbarRoomStyle,
 } from '../utils/mapViewHelpers.js';
 import { buildUnscoredStates, buildHidesOnlyStates } from '../utils/mapEmptyStates.js';
 import { buildPlacePlacement } from '../utils/mapPlacePlacement.js';
@@ -248,7 +237,8 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
     userHasOverriddenEvent, setUserHasOverriddenEvent, eventType, setEventType, localNightDate, setLocalNightDate,
     forwardedDateRef, auroraJumpSpentRef, nightDate,
   } = useMapWindowState({ locations, date, dateChoice, isLite: role === 'LITE_USER' });
-  const [selectedLocationName, setSelectedLocationName] = useState(null);
+  // The map's one selected place, with what remembers how it was chosen (`hooks/useMapSelection.js`).
+  const { selectedLocationName, setSelectedLocationName, placeOpenerRef, stepPlaceRef } = useMapSelectionState();
   const [zoom, setZoom] = useState(9);
   // The map's one status sentence: its state here, early, because earlier hooks read it (`hooks/useMapSentence.js`).
   const {
@@ -266,10 +256,6 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
   const placeShiftNonce = 0;
   // Ask's column, where the place panel may stack (map-place-panel-plan.md K5). Null outside the shell.
   const placeSlot = useAskPlaceSlot();
-  /** The element that opened the stacked panel (a pick card in the dock), so Back to Ask can return focus to it. */
-  const placeOpenerRef = useRef(null);
-  /** The place a Pick ‹ › step is moving to: the window-follow effect reads it as a fresh choice, not a stale one. */
-  const stepPlaceRef = useRef(null);
   // The reader's filters (place types, the persisted rating floor, unrated, the persisted stand-down lens and
   // dark-sky) live in `hooks/useMapFilters.js`, which owns the state and the two storage keys.
   const filters = useMapFilters();
@@ -295,32 +281,7 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
    * replaced).
    */
   const [focusLensNames, setFocusLensNames] = useState(null);
-  /**
-   * The last PLAN-sourced door, held apart from the latest handoff (overlay convergence C4, scope
-   * call S1). A map-sourced handoff - the aurora banner pressed ON this tab - is "a window change and nothing more": it must not unmount the breadcrumb or end the
-   * lens the last door applied while the floor, reach tier, scope and origin that door named stay in
-   * force. So the breadcrumb, its clauses and the lens's lifetime follow THIS, and a new plan door
-   * replaces it. Set during render (the nonce is the trigger) so the strip mounts in the commit the
-   * door arrives in, as it did when it read `planHandoff` directly.
-   */
-  const [planDoor, setPlanDoor] = useState(null);
-  if (planHandoff?.source === 'plan' && planHandoff.nonce !== planDoor?.nonce) {
-    setPlanDoor(planHandoff);
-  } else if (planHandoff == null && planDoor != null) {
-    setPlanDoor(null);
-  }
-  /**
-   * The door's subject / dark-sky lens, as the bookkeeping that undoes it exactly: `active` (a door
-   * switched either on), `before` (the READER's subject filters and dark-sky toggle at the moment the
-   * door applied it) and `doorTypes` / `doorDark` (what the door itself switched on). Undoing is
-   * (before UNION whatever the reader added since) minus the door's own - never a blanket reset, so
-   * a filter the reader set themselves comes back as they left it. A ref: bookkeeping for the door
-   * effect and two handlers, not something a render reads.
-   */
-  const appliedDoorLens = useRef({
-    active: false, before: { types: new Set(), dark: false }, doorTypes: new Set(), doorDark: false,
-  });
-  /** The last `planHandoff` night this map followed - see the night-follow effect below. */
+  /** The last `planHandoff` night this map followed - see `useNightDoor`. */
   const appliedPlanNightNonce = useRef(null);
   /**
    * The last `planHandoff` nonce whose topic door (`planHandoff.topicType`) is SPENT: applied, cancelled by a
@@ -599,7 +560,7 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
   const {
     auroraNight, auroraAlertNight, auroraAlertLevel, liveAuroraOnScreen, viewlineEligible,
     setViewlineUpsellDismissed, showViewlineUpsell, viewline, viewlineShown, auroraScores, storedAuroraAnswer,
-    storedAuroraRetry, astroAnswer, astroRetry, auroraAvailableDates,
+    storedAuroraRetry, astroAnswer, astroRetry, auroraAvailableDates, astroAvailableDates,
     auroraNightsServed, auroraAvailable,
   } = night;
 
@@ -611,289 +572,28 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
   useMapWindowResets({
     eventType, setEventType, setLocalNightDate, auroraAvailable, setShowUnrated, autoEventType, userHasOverriddenEvent,
     locations, date, forecastDates, onSelectDate, forwardedDateRef, auroraJumpSpentRef, localNightDate, auroraNight,
-    auroraAvailableDates,
+    auroraAvailableDates, astroAvailableDates,
   });
 
-  /**
-   * A door landing (D2, `plan-to-map-doors-plan.md` §3 D2 task 2) — ONE nonce-keyed effect applying
-   * the WHOLE payload, not four more fields folded onto the handoff effects above. Those effects'
-   * own doc comments record the staleness defects of applying fields independently (plan §2), so a
-   * door's payload is applied as one atomic write instead.
-   *
-   * <ul>
-   *   <li><b>Event</b> — {@code setEventType} and {@code setLocalNightDate(null)}, with
-   *       {@code setUserHasOverriddenEvent(TRUE)} — deliberately. The auto-event effect a few
-   *       screens up re-applies {@code autoEventType} whenever the flag is false and EITHER of its
-   *       two deps changes. (The retired overlay hatch's per-field effect set it false because
-   *       that handoff only inherited the card's own event, which auto-follow was still free to
-   *       override later.) A door is the opposite: the reader NAMED this window, so it must read
-   *       as their own explicit choice, exactly like a manual press of the window control
-   *       ({@code selectEvRow}, which also sets this true). Found by review: with the flag copied
-   *       as {@code false}, a reader who had EVER touched the window control before opening a door
-   *       (flag already true) saw that press flip the flag true→false, and since the flag itself
-   *       is one of the auto-effect's two dependencies, the CHANGE re-ran it on the very next
-   *       commit and silently moved the door back onto {@code autoEventType} — the door landed on
-   *       today's default window, not the one the reader tapped through from. A reader who had
-   *       never touched the control (flag already false) saw no change and therefore no re-run,
-   *       which is why this shipped past review and browser verification once already.</li>
-   *   <li><b>Floor</b> — {@code minRating ?? 1}, NEVER {@code null}: the map has no Any state and
-   *       must not grow one for this (plan §1 #6, §5 decision 2). A Plan lens at Any (rated spots
-   *       only, {@code showUnrated} untouched) is exactly the map's 1★+ with {@code showUnrated}
-   *       left alone — so this effect never touches {@code showUnrated}/{@code showStandDown}.</li>
-   *   <li><b>Tier</b> — {@code limitMinutes ?? 0} (Any).</li>
-   *   <li><b>Region</b> — {@code jumpToRegion}, or {@code resetToMyArea} for a door with no region,
-   *       the tab's own scope-flip semantics, NEVER {@code FitBoundsController} for the region (which
-   *       only fits bounds and never touches scope). A THIRD branch, overlay convergence C1: a door carrying {@code focusPoints} and no
-   *       region drops any standing jump ({@code setJumpFitOverride(null)}) and leaves scope alone,
-   *       because a scope reset refits the camera and would race the points' fit.</li>
-   *   <li><b>focusPoints</b> — fit the camera to those pins through {@code FitBoundsController}
-   *       (key {@code door:<nonce>}).</li>
-   *   <li><b>Night</b> — {@code night: {kind, date}} sets NO event here and does not mark the window
-   *       the reader's own: the night-follow effect applies it ({@code followWindowRow}) once the
-   *       night's row exists, and only then is the choice explicit.</li>
-   *   <li><b>Lens</b> — {@code focusNames} (a named spot set, an intersection with the reader's
-   *       filters), {@code filterAction} and {@code darkSky}, all absent unless the door asked. The
-   *       reader's own subject/dark-sky filters are snapshotted first and restored, with anything
-   *       they added since, by the next door and by {@code clear}. A lens lives exactly as long as
-   *       its plan door: any handoff that is not a {@code source: 'plan'} one ends it (the effect
-   *       after this one).</li>
-   *   <li><b>Location</b> — resolved off the FULL roster: a location the carried floor would filter
-   *       out of the visible pool still gets its callout, because this is a direct state write, not
-   *       a filtered lookup.</li>
-   * </ul>
-   *
-   * <p>The date needs no write here — {@code selectedDate} arrived through {@code App} before this
-   * component ever saw the door, and {@code findEvIndex} derives the active row from it below.
-   *
-   * <p>{@code jumpToRegion}/{@code resetToMyArea} come from {@code useMapScope}, called above. They are
-   * plain functions, not {@code useCallback}s, so the effect reads the ones its own render made.
-   */
-  useEffect(() => {
-    if (!planHandoff) return;
-    (async () => {
-      applyDoorWindow(planHandoff);
-      // A night door marks the window as the reader's own only once its row is actually followed
-      // (`followWindowRow`): marking it here, before the row exists, would suppress the
-      // auto-selection that corrects the interim window while the night's rows are still loading.
-      // ⚠️ EVERYTHING BELOW IS THE DOOR'S, and a map-sourced handoff takes none of it. `source:
-      // 'map'` is a door pressed while the map is already on screen (the aurora banner)
-      // — the reader never left, so there is no lens to import and nothing was carried: applying
-      // this block would overwrite the floor they set on this very map (and PERSIST it), overwrite
-      // their reach tier, snap scope back to My area and refit the camera, all from a press that
-      // asked only to change the window.
-      //
-      // ⚠️ It rides THIS effect rather than the hatch's per-field ones, and the three lines above
-      // are why: only here is the handed-over event marked as an EXPLICIT selection. The hatch's
-      // event arm sets `userHasOverriddenEvent` FALSE, which re-runs the auto-selection effect and
-      // replaces the named window with `autoEventType` a tick later — the first cut of this route
-      // did exactly that, and `Show on map → Monday sunrise` landed on tonight's sunset (Codex
-      // review, P1). The same true-to-false reset is what this effect's own existence records.
-      const door = withOutsideRegion(planHandoff, locations, heat);
-      if (door.source !== 'map') {
-        applyDoorScope(door);
-        applyDoorFilterLens(door);
-      }
-      applyDoorPlace(door);
-    })();
-    // locations/jumpToRegion/resetToMyArea intentionally omitted — the nonce IS the trigger
-    // (see the location/region handoffs above for the identical reasoning).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [planHandoff?.nonce]);
-  /**
-   * A door's window (see the effect above): a NIGHT door (`door.night`) does not set its event here: its row may
-   * not exist yet (the astro/aurora rows come from fetches still in flight on a freshly mounted Map), and setting
-   * `AURORA` first would point the map at a night with no row. The night-follow effect below applies it once the row
-   * exists, exactly as the `askWindow` effect does. Every solar door - and any door that names an event - is applied.
-   *
-   * <p>⚠️ THE RULE: a door locks the window it NAMES; a door that names none hands the choice back to
-   * auto-selection for its date. A solar door that names an event (the structured door the contract was built for)
-   * sets it and locks it as the reader's own choice, so the auto effect cannot replace it a tick later. One that
-   * names NONE (a Coming up card never named a window) must not lock whatever stale window the persistent map was
-   * left on (a night row, or the other solar event): it clears any kept-local night, unlocks, and applies the
-   * auto-selected event directly (flipping the flag alone would do nothing when it was already false, since the auto
-   * effect re-runs only when a dependency changes).
-   *
-   * @param {object} door the plan handoff
-   */
-  function applyDoorWindow(door) {
-    // A place door with no window of its own (`keepWindow`) leaves the map on the window it has, unless that window is
-    // over or is not a sunrise or sunset. A door pressed on the map itself (`source: 'map'`) never moves it.
-    if (door.keepWindow) {
-      if (door.source !== 'map') leaveStaleWindow();
-      return;
-    }
-    if (door.night) return;
-    if (door.eventType) {
-      setEventType(door.eventType);
-      setLocalNightDate(null);
-      setUserHasOverriddenEvent(true);
-    } else {
-      setLocalNightDate(null);
-      setUserHasOverriddenEvent(false);
-      if (autoEventType) setEventType(autoEventType);
-    }
-  }
-  /**
-   * A place with nothing rated must not open on a window the reader stepped back to, on a night, or on the High-water
-   * row: the map takes its automatic next window instead, worked out now rather than at load. An upcoming sunrise or
-   * sunset is kept.
-   */
-  function leaveStaleWindow() {
-    const light = eventType === 'SUNRISE' || eventType === 'SUNSET';
-    if (light && !activeWindowPast && date >= mapTodayStr) return;
-    const next = computeAutoSelection(locations, appNow());
-    if (!next) return;
-    setLocalNightDate(null);
-    setEventType(next.eventType);
-    // Left to auto-follow only when it agrees; otherwise the auto effect would put the load-time window back.
-    setUserHasOverriddenEvent(next.eventType !== autoEventType);
-    onSelectDate?.(next.date);
-  }
-  /**
-   * A door's floor, scope and camera (a map-sourced handoff takes none of it).
-   *
-   * <p>The drive tier is NOT copied from the door any more (reach-scoped-card-plan R3): the Map and the Plan bar
-   * share one tier, so there is nothing to carry. `focusPoints` is the multi-pin door's camera: it fits those pins
-   * through the same `FitBoundsController` (the retired overlay's `focus.points` camera), so a scope reset (which
-   * refits to the planning area) would race it for the camera. A standing region jump is dropped without a refit;
-   * the reader's scope segment is otherwise left as it was (the one a jump widened is put back, with the camera left
-   * where it is).
-   * A warning door (Further ahead's "These N places on the
-   * map") frames its own places once its window is on screen (the warning lens's entry), so it too leaves the scope
-   * reset's refit out of the camera's way.
-   *
-   * @param {object} door the plan handoff
-   */
-  function applyDoorScope(door) {
-    // A door about one place that carries no floor leaves the reader's saved one alone: the selected place is drawn
-    // whatever the floor says. Any other door sets the floor it names, or 1.
-    if (door.minRating != null || !door.locationName) filters.setMinStarsPersisted(door.minRating ?? 1);
-    const fitsPoints = door.focusPoints?.length > 0;
-    if (door.region) jumpToRegion(door.region, false);
-    else if (fitsPoints || door.warnFilter) {
-      dropRegionJumpInPlace();
-      forgetReaderFit();
-    } else resetToMyArea(false);
-    setWarnFilter(door.warnFilter
-      ? {
-        warningId: door.warnFilter.warningId,
-        regionId: door.warnFilter.regionId ?? null,
-        pending: true,
-        doorNonce: door.nonce,
-      } : null);
-    if (fitsPoints) {
-      setFitBoundsTarget({
-        points: door.focusPoints, key: fitBoundsKey('door', door.nonce), instant: door.nonce === mountDoorNonce,
-        opensPlace: doorOpensPlace(door, {
-          windowCardsByKey, locations, selectedName: doorDropsSelection(door) ? null : selectedLocationName,
-        }),
-      });
-    }
-  }
-  /**
-   * The door's temporary lens: a spot set (`focusNames`), the subject filter (`filterAction`) and the dark-sky
-   * toggle. Each is ABSENT unless the door asked, and the previous door's filter lens is undone first (never a filter
-   * the reader set themselves), so a plain door after a coastal one lands on the field whole and the breadcrumb never
-   * names less than is in force. ⚠️ The legacy path also opened the Filters popover to show what it had set; the
-   * breadcrumb names the lens now, and a popover over the landing callout would hide the thing the door was for.
-   *
-   * <p>A selection outside the incoming lens is cleared: `selectedLoc` resolves off the FULL roster and
-   * `labelSpots` re-appends the selection, so a location selected before the door would otherwise stay as a pin, a
-   * label and an open callout while the breadcrumb and the field describe only the focused set. A selection INSIDE
-   * the lens survives. Cleared the way every other deselect here is (`setSelectedLocationName(null)`, as the
-   * background click and the `askWindow` effect do), so the callout leaves by its existing route. The door's own
-   * `locationName`, applied after, then selects afresh. A wider pool (the lens cleared) cannot orphan a selection,
-   * so `clear` needs no such rule.
-   *
-   * @param {object} door the plan handoff
-   */
-  function applyDoorFilterLens(door) {
-    // The previous door's lens is undone to what the reader had, and THAT is the base this door's own lens (if any)
-    // goes on top of and is snapshotted against.
-    const base = restoredDoorFilters() ?? { types: activeTypeFilters, dark: darkSkyFilter };
-    const plan = doorLensPlan(door, base);
-    setActiveTypeFilters(plan.types);
-    setDarkSkyFilter(plan.dark);
-    appliedDoorLens.current = plan.applied;
-    setFocusLensNames(doorFocusNames(door));
-    const scope = doorLensScope(door);
-    if (scope.lensNames || scope.lensPoints) {
-      setSelectedLocationName((prev) => selectionAfterDoorLens(prev, scope, locations));
-    }
-  }
-  /**
-   * The door's own place: resolved off the FULL roster (a location the carried floor would filter out of the
-   * visible pool still gets its callout, because this is a direct state write, not a filtered lookup). A REGION door
-   * frames the region (`jumpToRegion` above, which also switches an away region's scope) AND selects its spot, so the
-   * camera is the region's fit, not a fly to the one place: the two would race, and the callout needs the spot in the
-   * frame either way. A WINDOW door (`frame: 'home-and-place'`, set only by the Glance card, lane and Your places
-   * chip) frames the reader's home and its best place together, so the map is not left zoomed in on one spot away
-   * from home; without a home coordinate it flies to the place as every other door does.
-   *
-   * @param {object} door the plan handoff
-   */
-  function applyDoorPlace(door) {
-    if (!door.locationName) {
-      if (doorDropsSelection(door)) {
-        // `useBestBetArrival`'s effect runs in this same commit and still reads the old name: this tells it to disregard it.
-        droppedSelectionRef.current = { nonce: door.nonce, name: selectedLocationName };
-        setSelectedLocationName(null);
-      }
-      return;
-    }
-    const loc = locations.find((l) => l.name === door.locationName && l.enabled !== false);
-    if (!loc) return;
-    setSelectedLocationName(loc.name);
-    const framing = doorPlaceFraming(door, { heat, origin, homeCoords });
-    if (framing === 'fit') {
-      setFitBoundsTarget({
-        points: [[homeCoords.lat, homeCoords.lon], [loc.lat, loc.lon]],
-        key: fitBoundsKey('door', door.nonce),
-        instant: door.nonce === mountDoorNonce,
-        maxZoom: HOME_AND_PLACE_MAX_ZOOM,
-        ...homeAndPlacePadding(isMobile, phoneSheetCover(), mapFrameHeight()),
-      });
-    } else if (framing === 'fly') {
-      setFlyTarget({ lat: loc.lat, lon: loc.lon });
-    }
-  }
+  // The door's filter lens (`hooks/useDoorLens.js`): the last plan door and what it applied, above the landing that
+  // applies it. Plain functions, new on every render.
+  const {
+    planDoor, appliedDoorLensRef, applyDoorFilterLens, clearDoorLens, endDoorFilterLens, toggleTypeFilter,
+    toggleDarkSky,
+  } = useDoorLens({
+    planHandoff, locations, setSelectedLocationName, setFocusLensNames, setWarnFilter, filters,
+  });
 
-  /**
-   * Whether a door drops the place already selected: one from This week that names no place (a forecast card over the
-   * last card read). A card's `focusPoints` is only its camera fit, so it drops too; a named-spot lens
-   * (`focusNames`, the area sheet's foot) keeps a selection inside it (`selectionAfterDoorLens`).
-   *
-   * @param {object} door the plan handoff
-   * @returns {boolean} true when the selection goes
-   */
-  function doorDropsSelection(door) {
-    return door.source !== 'map' && !door.locationName && !doorLensScope(door).lensNames;
-  }
+  // A door landing: its window, floor, scope, lens and place (`hooks/usePlanDoor.js`).
+  usePlanDoor({
+    planHandoff, locations, heat, origin, homeCoords, eventType, setEventType, setLocalNightDate,
+    setUserHasOverriddenEvent, autoEventType, activeWindowPast, date, mapTodayStr, onSelectDate, filters, jumpToRegion,
+    resetToMyArea, dropRegionJumpInPlace, forgetReaderFit, setWarnFilter, setFitBoundsTarget, setFlyTarget,
+    mountDoorNonce, windowCardsByKey, selectedLocationName, setSelectedLocationName, droppedSelectionRef, isMobile,
+    mapPaneRef, placeSheetHeight, applyDoorFilterLens,
+  });
 
-  /** The map frame's height, px: 0 while the pane is hidden or unmounted. */
-  function mapFrameHeight() {
-    return mapPaneRef.current?.querySelector('[data-testid="map-container"]')?.offsetHeight ?? 0;
-  }
-  /** What the phone's place sheet covers of the frame's bottom, peek bar included: measured, else its cap. 0 off the phone. */
-  function phoneSheetCover() {
-    return isMobile ? sheetCover(mapFrameHeight(), peekRestingHeight(), placeSheetHeight) : 0;
-  }
-
-  /**
-   * A lens's lifetime is its plan door's. The breadcrumb that names the lenses follows the last
-   * `source: 'plan'` door (`planDoor`), so a `source: 'map'` handoff (the
-   * aurora banner pressed on this tab) leaves both the strip and the lens standing - it changes the window
-   * (and selects and flies to the place it names, if any) but never touches the lens, floor, reach,
-   * scope or breadcrumb. What ends the lens is the handoff WITHDRAWN (the pane hands none, so `planHandoff`
-   * goes null): the strip is gone with it and so is the only way to lift the lens, and left standing
-   * it would be the silent narrowing plan 4 #3 forbids.
-   */
-  useEffect(() => {
-    if (planHandoff?.source === 'plan' || planHandoff?.source === 'map') return;
-    if (!focusLensNames && !appliedDoorLens.current.active && warnFilter == null) return;
-    (async () => clearDoorLens())();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [planHandoff?.source, planHandoff?.nonce]);
+  useDoorLensLifetime({ planHandoff, focusLensNames, warnFilter, appliedDoorLensRef, clearDoorLens });
 
   /**
    * **Any INSTALLED selection collapses an open peek section** (map-mobile-sheet-plan.md §3 M2
@@ -1192,296 +892,37 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
     realAlert, noForecastAtAll, autoEventType, mapEvents, auroraNight, userHasOverriddenEvent, eventType, setEventType,
   });
 
-  /**
-   * What a question asked from this tab is sent with (F3, plan §2.6 "Scope follows the Map's scope,
-   * never the camera") — published up whenever it changes, never read back. A focused region (a
-   * Regions jump that still stands) is that region; otherwise "My area" is the regions the scope pool
-   * holds — and only when the segment narrows anything (a home or an origin exists; with neither it is
-   * the whole catalogue whatever the segment says, the rule {@code jumpResetArea} applies) — and
-   * "Everywhere" is all of them. The window is the pill's, for a SOLAR row the briefing served only.
-   * The CAMERA is never an input: a reader who pans away has not changed what they are asking about.
-   *
-   * <p>Keyed on primitives, not on a fresh facts object, so a render that changed none of them
-   * publishes nothing. The pane turns names into region ids and words (`utils/askMapContext.js`).
-   */
-  /** The last `askWindow` nonce this map applied — see the window-follow effect below. */
-  const appliedAskNonce = useRef(null);
-  /**
-   * The newest Ask choice seen, kept while {@code askWindow} is null (a typed follow-up out: a refusal brings the
-   * same nonce back), and the one that stood when the reader last tapped a place ({@code selectMapLocation}).
-   */
-  const lastAskNonce = useRef(null);
-  const tappedOverAskNonce = useRef(null);
-  useEffect(() => {
-    if (askWindow?.nonce != null) lastAskNonce.current = askWindow.nonce;
-  }, [askWindow?.nonce]);
-  /** A later press has overtaken the choice, so it is neither followed nor flown to (`useAskChoiceSuperseded`). */
-  const askSuperseded = askWindow != null && mapScreen?.askOvertaken != null
-    && askWindow.nonce <= mapScreen.askOvertaken;
-  /**
-   * Whether the EV list holds the row a chosen pick names — by (date, kind), never by the row's id (the Map's
-   * night ids, `astro:DATE:ASTRO`, are not Ask's, and no door ever converts one to the other). A plain value
-   * read at render so the window-follow effect below can WAIT for a night row and run again the moment it
-   * arrives: a freshly mounted Map's astro/aurora rows come from two fetches still in flight when a "Show on
-   * map ›" from the Plan tab fires its handoff (`docs/engineering/ask-night-plan.md` §2.1).
-   */
-  const askRowFound = askWindow != null
-    && findEvIndex(mapEvents, askWindow.eventType, askWindow.date) >= 0;
-  const askWindowFacts = askWindowOf(activeMapEvent);
-  const askFocusRegion = jumpFitOverride?.regionName ?? null;
-  const askScoped = Boolean(heat?.hasHome) && heatArea;
-  const askAreaLabel = heat?.areaLabel ?? null;
-  const askAreaKey = regionsInScope.join('\u0000');
-  useEffect(() => {
-    if (!onAskContext) return;
-    onAskContext({
-      focusRegion: askFocusRegion,
-      scoped: askScoped,
-      areaNames: askAreaKey === '' ? [] : askAreaKey.split('\u0000'),
-      areaLabel: askAreaLabel,
-      window: askWindowFacts,
-    });
-    // `askWindowFacts` is a fresh object each render; its three fields are the key.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onAskContext, askFocusRegion, askScoped, askAreaKey, askAreaLabel,
-    askWindowFacts?.date, askWindowFacts?.eventType, askWindowFacts?.label]);
+  // Ask on the Map: what a question from here carries, and the newest choice (`hooks/useMapAsk.js`).
+  const { askSuperseded, askRowFound, appliedAskNonceRef, lastAskNonceRef, tappedOverAskNonceRef } = useMapAsk({
+    askWindow, mapScreen, mapEvents, activeMapEvent, onAskContext, jumpFitOverride, heat, heatArea, regionsInScope,
+  });
 
-  /**
-   * A pick was chosen (a card, or its chip): clear the selection, and follow the pick's window.
-   * Its own channel and its own effect — see the {@code askWindow} note at the top of this component
-   * for why it is not {@code planHandoff} — and it does the smallest thing that is true: the window,
-   * and nothing else. No lens (the rating floor, the reach tier and the scope are the reader's and
-   * stay), no breadcrumb, no camera (`AskCameraController` owns that), and no callout of its own
-   * choosing: the selected location is CLEARED, because a callout left open for another window would
-   * contradict the window the map just moved to. The exception is a place the reader tapped AFTER the choice,
-   * while it was still waiting (a night with no row yet): the window still follows, the place stays open.
-   *
-   * <p>The other exception is a choice that ASKED for its callout ({@code askWindow.callout}: a pick chip on
-   * the phone, `handleSelectAskPick`). Once the pick's row has been found and followed (or kept local, for
-   * a night), the pick's place is selected in the same batch, so the callout describes the pick's OWN
-   * window and never the one the pill was on. A row that is missing or not forwardable opens none: the
-   * tap chose the card and the camera flew. A card choice carries {@code callout: false}, so it can never
-   * inherit a chip's intent.
-   *
-   * <p>Whichever the reader pressed later wins: a choice made before the latest door ({@code planHandoff}), or
-   * before a window the reader picked on the map ({@code selectEvRow}, the ‹ load), is not applied if it is still
-   * waiting here (hidden map, night row, follow-up in flight). The shell holds that order, so it survives a pane
-   * that mounts later.
-   *
-   * <p>The row goes through the same forwarding rule {@code selectEvRow} applies ({@code
-   * isForwardableRow}): a window {@code App} would refuse is not followed, so the map and its parent
-   * can never name two different days. The rating-floor reset {@code selectEvRow} makes on a change of
-   * event kind is deliberately NOT made — a reader moving between two picks has not asked for their
-   * floor back at the default.
-   */
+  // A chosen pick is followed (`followAskChoice` says how). Called from here, not from the hook, while React Compiler
+  // still skips `MapView`: docs/engineering/mapview-split-plan.md, D5 and Appendix C.
   useEffect(() => {
-    // ⚠️ Applied ONCE per choice, whatever re-renders around it. `askWindow` goes null while a typed
-    // question is out (the busy conversation holds no answer) and comes back with the SAME nonce when a
-    // refusal puts the earlier answer back — which, keyed on the nonce alone, was a second choice: the
-    // map snapped back to a window the reader had since moved away from and dropped their callout.
-    // And held until the pane is on screen with nothing modal over it (`paneVisible`, the camera's own
-    // gate): a card chosen in the dock on Plan must not move the app's date behind the reader, and one
-    // chosen in the tablet's sheet applies when the sheet closes, with the camera. A choice made while
-    // the pane was never mounted applies on its first mount, which is what "Show on map ›" needs.
-    if (!askWindow || !paneVisible || appliedAskNonce.current === askWindow.nonce) return;
-    if (askSuperseded) {
-      appliedAskNonce.current = askWindow.nonce;
-      return;
-    }
-    // ⚠️ A NIGHT choice is not spent until its row exists. The astro and aurora rows arrive from fetches of
-    // their own (the availability lists, then the nights), so on a Map that has only just mounted — "Show on
-    // map ›" from the Plan tab is exactly that — the row is not there when the handoff fires, and marking the
-    // nonce applied first consumed the choice with nothing to apply it to. Re-run on `askRowFound`, the moment
-    // the row appears. A solar row has always been in the briefing the pick was joined to, so its choice is
-    // spent at once, as it always was: a window the map never carries stays unfollowed, not pending forever.
-    if (isNightType(askWindow.eventType) && !askRowFound) return;
-    appliedAskNonce.current = askWindow.nonce;
-    // The async wrapper is this file's own idiom for `react-hooks/set-state-in-effect` (see the
-    // handoff effects above): the body still runs synchronously in this tick.
-    // The pick's callout, if this choice asked for one (see the JSDoc).
-    const wantsCallout = askWindow.callout && askMayOpenPlace;
-    const place = wantsCallout
-      ? askPlaceName(askWindow.locationId, askPicks.find((p) => p.rank === askSelectedRank)?.name)
-      : null;
-    // ⚠️ A DEFERRED choice (a night waiting for its row) can outlive its moment: a place the reader has tapped
-    // since it was made stays selected, and for a choice that asked for its callout so does any other selected
-    // place, or none is opened over the Ask section (`'peek:ask'`) reopened since. The window still follows;
-    // only the selection is left alone. An immediate choice finds nothing to keep: its handler has already
-    // cleared a different place and any open section, and a re-tap's own place is the selection already.
-    // A Pick ‹ › step keeps the panel up (so focus stays on the arrow) and so leaves the old place selected: that place is
-    // not "the reader's own other selection", it is the one the step is replacing.
-    const freshStep = stepPlaceRef.current != null && stepPlaceRef.current === place;
-    stepPlaceRef.current = null;
-    const keepSelection = keepsSelectionOverAsk({
-      selected: selectedLocationName,
-      tappedSince: tappedOverAskNonce.current === askWindow.nonce,
-      wantsCallout,
-      askSectionOpen: openMapMenu === 'peek:ask',
-      place,
-      freshStep,
+    followAskChoice({
+      askWindow, paneVisible, askSuperseded, askRowFound, askMayOpenPlace, askPicks, askSelectedRank, askPlaceName,
+      selectedLocationName, openMapMenu, mapEvents, followWindowRow, setSelectedLocationName, stepPlaceRef,
+      appliedAskNonceRef, tappedOverAskNonceRef,
     });
-    (async () => {
-      if (!keepSelection) setSelectedLocationName(null);
-      const row = mapEvents[findEvIndex(mapEvents, askWindow.eventType, askWindow.date)];
-      if (!followWindowRow(row)) return;
-      if (wantsCallout && !keepSelection && place != null) setSelectedLocationName(place);
-    })();
     // The nonce IS the trigger (every other handoff effect here reasons the same way), the pane
     // being on screen is the other, and a night row's arrival the third; the rest are read at the
     // moment it fires.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [askWindow?.nonce, paneVisible, askRowFound]);
 
-  /**
-   * What the last Find pick relaxed so its place could be seen — `{name, text}`, or null. Shown only while that
-   * place is still the selection ({@code findNoteShown}), so it can never describe a map the reader has left.
-   */
-  const [findNote, setFindNote] = useState(null);
-  /**
-   * The area a Find pick put the map on, as `{name, names}`, or null. The lens itself is `focusLensNames`; this only
-   * remembers whose it is. The chip shows while that very set is still the lens in force, so a door that replaced it
-   * (or a clear) can never leave the chip naming an area the map is no longer showing.
-   */
-  const [findAreaLens, setFindAreaLens] = useState(null);
-  /** The last Find pick this map applied. Seeded with whatever is in flight at mount, which is spent: see below. */
-  const appliedFindNonce = useRef(findPick?.nonce ?? null);
-  // Find is a modal over the pane, and the menus (Filters, Regions, the phone's peek sections) are not dialogs, so
-  // opening it does not take them down: one left open would sit under the callout the pick is about to open.
-  // Adjusted during render on the rising edge (React's "derive state from a changed prop" shape), so no effect
-  // and no commit in which both a menu and Find stand.
-  const [findWasOpen, setFindWasOpen] = useState(findOpen);
-  if (findOpen !== findWasOpen) {
-    setFindWasOpen(findOpen);
-    if (findOpen) setOpenMapMenu(null);
-  }
-  /**
-   * Puts the map on a named set of places: fits the camera to them and applies the named-spot lens
-   * ({@code focusLensNames}) with its visible {@code Showing X · clear} chip. Shared by an area picked in Find, a
-   * bookmarked area picked in the Regions list and that list's {@code My places} (find-and-favourites-plan.md F4); the
-   * ids are the SERVED ones (an area's {@code locationIds}, or the favourites' merged {@code locationIds}), resolved
-   * to names against this roster. Never a cluster or an area marker, and it changes no rating.
-   *
-   * @param {string} name what the chip and the announcement call the set
-   * @param {number[]} locationIds the member location ids
-   * @param {?string} key the picker entry's key, so the list can mark the frame in force; null from Find
-   */
-  function applyAreaLens(name, locationIds, key) {
-    const ids = new Set(locationIds ?? []);
-    const members = locations.filter((l) => ids.has(l.id) && l.enabled !== false);
-    const names = new Set(members.map((l) => l.name));
-    if (names.size === 0) return;
-    const spots = (heat?.spots || EMPTY_POINTS).filter((sp) => names.has(sp?.name));
-    if (spots.length > 0) {
-      const areaKeys = new Set((heat?.areaSpots || EMPTY_POINTS).map(heatSpotKey));
-      fitToSpots(spots, null, spots.every((sp) => areaKeys.has(heatSpotKey(sp))));
-    } else {
-      const anchor = members.find((l) => Number.isFinite(l.lat) && Number.isFinite(l.lon));
-      if (anchor) setFlyTarget({ lat: anchor.lat, lon: anchor.lon });
-    }
-    // A standing plan-door lens (its named set, subject filter and dark sky) ends here: one named-spot lens is in
-    // force at a time, and the lens's `clear` must leave no door state behind.
-    clearDoorLens();
-    setFocusLensNames(names);
-    setFindAreaLens({ name, names, key });
-    // A selection outside the lens is cleared, as a door's lens does: the callout would otherwise describe a place
-    // the chip says is not shown.
-    setSelectedLocationName((prev) => (prev != null && names.has(prev) ? prev : null));
-    setFindNote(null);
-    setTopicAnnounce(`Showing ${name}: ${names.size} ${names.size === 1 ? 'spot' : 'spots'}.`);
-  }
+  // Find's side of the map (`hooks/useMapFind.js`): the area lens, the pick effect and the note.
+  const {
+    applyAreaLens, findNoteShown, findAreaShown, setFindNote, setFindAreaLens,
+  } = useMapFind({
+    findPick, findOpen, paneVisible, locations, heat, heatArea, selectedLocationName, setSelectedLocationName,
+    focusLensNames, setFocusLensNames, setOpenMapMenu, setTopicAnnounce, filters, minStars, activeTypeFilters,
+    setActiveTypeFilters, darkSkyFilter, effectiveDriveTimeFilter, driveMinutesFor, setDriveRelaxedFor,
+    getRatingForLocation, jumpToRegion, fitToSpots, setFlyTarget, clearDoorLens, toggleDarkSky,
+  });
 
-  /**
-   * A place or region picked in Find (find-and-favourites-plan.md F1). Its own channel and its own effect, like
-   * {@code askWindow} above and for the same reason: {@code planHandoff} is a DOOR, which carries a window and
-   * the Plan's lens, and a Find pick carries neither.
-   *
-   * <p><b>A region</b> is the Regions picker's own jump ({@code jumpToRegion}): a pan and a frame, switching the
-   * scope to Everywhere only when the region is outside the area, exactly as the picker does. It never calls
-   * {@code setOrigin} — an origin move reaches the rings and every drive time — and nothing here can.
-   *
-   * <p><b>A place</b> is selected (its callout is the destination) and the camera goes to it, with the reader's
-   * window left exactly as it was. The filters that would HIDE the place are relaxed in memory, and only those
-   * (star floor, drive tier, subject chips, dark sky, the My area scope), and the reader is told which: the
-   * saved star floor is never written, so a reload brings their own back. A place with no rating for the window is
-   * not hidden by the floor at all — the selected place is always drawn, with the callout's own "Not scored yet".
-   *
-   * <p>Applied ONCE per nonce, and only while the pane is on screen ({@code paneVisible}, the camera's own gate):
-   * Find's modal is still in the DOM the render the pick arrives in, so the effect re-runs the moment it is gone.
-   */
-  useEffect(() => {
-    if (!findPick || !paneVisible || appliedFindNonce.current === findPick.nonce) return;
-    appliedFindNonce.current = findPick.nonce;
-    (async () => {
-      if (findPick.kind === 'region') {
-        jumpToRegion(findPick.name);
-        return;
-      }
-      if (findPick.kind === 'area') {
-        applyAreaLens(findPick.name, findPick.ids, null);
-        return;
-      }
-      const loc = findPickLocation(findPick, locations);
-      if (!loc) return;
-      const plan = findPickRelaxation(loc, {
-        rating: getRatingForLocation(loc), minStars, activeTypeFilters, darkSkyFilter, effectiveDriveTimeFilter,
-        driveMinutesFor, heatArea, heat,
-      });
-      // In memory only: `setMinStarsInMemory` never writes `mapFilterMinStars`, so the reader's saved floor survives a reload.
-      if (plan.floorTo != null) filters.setMinStarsInMemory(plan.floorTo);
-      if (plan.typesToAdd.length > 0) setActiveTypeFilters(new Set([...activeTypeFilters, ...plan.typesToAdd]));
-      if (plan.toggleDark) toggleDarkSky();
-      if (plan.driveRelaxed) setDriveRelaxedFor(loc.name);
-      // Outside the area the map is framed to: frame its region (which widens the scope, as the picker does)
-      // rather than flying to a pin the area frame would then refit away from.
-      if (plan.outsideArea) jumpToRegion(loc.regionName, false);
-      else setFlyTarget({ lat: loc.lat, lon: loc.lon });
-      const { relaxed } = plan;
-      setSelectedLocationName(loc.name);
-      if (relaxed.length > 0) {
-        const text = `Showing ${loc.name}: ${relaxed.join(', ')} relaxed for it.`;
-        setFindNote({ name: loc.name, text });
-        setTopicAnnounce(text);
-      } else {
-        setFindNote(null);
-      }
-    })();
-    // The nonce IS the trigger and the pane being on screen the other; everything else is read when it fires.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [findPick?.nonce, paneVisible]);
-  const findNoteShown = findNote != null && selectedLocationName === findNote.name ? findNote : null;
-  const findAreaShown = findAreaLens != null && focusLensNames === findAreaLens.names ? findAreaLens : null;
-
-  /**
-   * Whether the EV list holds the night row a door named - by (date, kind), the `askRowFound` rule.
-   * A plain value read at render so the night-follow effect below can WAIT for the row and run the
-   * moment it arrives.
-   */
-  const planNightType = planHandoff?.night ? planHandoff.night.kind.toUpperCase() : null;
-  const planNightRowFound = planNightType != null
-    && findEvIndex(mapEvents, planNightType, planHandoff.night.date) >= 0;
-
-  /**
-   * A door that names a NIGHT (`planHandoff.night`, overlay convergence C1): select its row, the way
-   * the `askWindow` effect does. ⚠️ Not spent until the row exists - the astro and aurora rows come
-   * from fetches of their own, so on a Map that has only just mounted (a door is exactly that) the
-   * row is not there when the handoff fires; marking the nonce applied first consumed the door with
-   * nothing to apply it to. Re-runs on `planNightRowFound`, the moment the row appears. A night the
-   * list never carries stays pending until the next handoff supersedes it (the nonce moves) or the
-   * reader chooses a window of their own ({@code selectEvRow} spends it), so a late-arriving row can
-   * never yank a reader away from the window they picked. The date reaches `App` already flagged as
-   * a night by `openMapTabFromPlan`, and {@code followWindowRow} says so again with the ROW's kind.
-   */
-  useEffect(() => {
-    // A map-sourced handoff may name a night too: the aurora banner pressed on the Map tab itself (C4).
-    if (!planHandoff?.night) return;
-    if (appliedPlanNightNonce.current === planHandoff.nonce || !planNightRowFound) return;
-    appliedPlanNightNonce.current = planHandoff.nonce;
-    (async () => {
-      followWindowRow(mapEvents[findEvIndex(mapEvents, planNightType, planHandoff.night.date)]);
-    })();
-    // The nonce IS the trigger and the row's arrival the other; the rest are read when it fires.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [planHandoff?.nonce, planNightRowFound]);
+  // A door that names a night is followed once its row arrives.
+  useNightDoor({ planHandoff, mapEvents, followWindowRow, appliedPlanNightNonceRef: appliedPlanNightNonce });
 
   // The older-day fetch: its start (‹, ← and the Load rows) and the landing when the day arrives.
   const { startOlderLoad, loadOlderFromPeek } = useOlderDayLanding({
@@ -1624,18 +1065,7 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
   }, [openMapMenu, legendMounted]);
 
   /** The chosen pick, as the camera flies to it: `askWindow.nonce` is new on every choice. */
-  const askSelectedSpot = askPickSpots.find((spot) => spot.askPick.selected) ?? null;
-  const askSelection = askWindow && !askSuperseded && askSelectedSpot
-    ? {
-      lat: askSelectedSpot.lat,
-      lng: askSelectedSpot.lng,
-      nonce: askWindow.nonce,
-      // A phone chip choice (the one that opens the pick's callout): the chip was on screen to be tapped,
-      // so the camera stays where the reader has it — flying would only move a point already on screen.
-      // `MapCallout`'s own one-shot pan keeps it above the place sheet, as for an ordinary chip.
-      still: askWindow.callout === true && askMayOpenPlace,
-    }
-    : null;
+  const askSelection = askSelectionFor({ askWindow, askSuperseded, askPickSpots, askMayOpenPlace });
 
   // The reach map in force and what is known about home (`utils/mapReachFacts.js`).
   const { activeDriveMap, mapReachMeasured, homeGeo, hasHomeCoords } = buildReachFacts({
@@ -1726,6 +1156,13 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
     bestBetOpenerRef.current = opener ?? null;
     setBestBetKey((cur) => (cur === selectedCard.key ? null : selectedCard.key));
   }
+  // What selects and deselects a place (`hooks/useMapSelection.js`): plain functions, new on every render.
+  const {
+    selectMapLocation, closeCallout, clearSelectionKeepingFocus, backToAsk, handlePeekPress,
+  } = mapSelectionActions({
+    setTappedMark, tappedOverAskNonceRef, lastAskNonceRef, selectedLocationName, setSelectedLocationName,
+    placeOpenerRef, mapPaneRef, placeSlot, setOpenMapMenu, selectionFocusTarget,
+  });
   const { mapListSpotCount, pressMapList } = buildMapList({
     heatOffered, heatArea, heat, typeFiltered, focusLensNames, darkSkyFilter, effectiveDriveTimeFilter, driveMinutesFor,
     selectedCard, minStars, onOpenList, mapPaneRef, warnApplies, warnCoverage, selectMapLocation, askPlaceName,
@@ -1761,187 +1198,14 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
   } = buildRegionJumpRows({
     activeMapEvent, astroConditionsByDate, auroraNightRows, heat, regionBestIndex, activeDriveMap, jumpMenuRows,
   });
-  /**
-   * The breadcrumb's `clear` for the door's TEMPORARY lenses (overlay convergence C1): the named
-   * spot set, and the subject filter / dark-sky toggle the door switched on - exactly those, never a
-   * filter the reader set themselves (`appliedDoorLens` records what the door applied). With the
-   * rating, reach, scope and origin resets the breadcrumb already makes, this is what restores the
-   * field whole.
-   */
-  function clearDoorLens() {
-    setFocusLensNames(null);
-    setWarnFilter(null);
-    const restored = restoredDoorFilters();
-    if (restored) {
-      setActiveTypeFilters(restored.types);
-      setDarkSkyFilter(restored.dark);
-    }
-    appliedDoorLens.current = {
-      active: false, before: { types: new Set(), dark: false }, doorTypes: new Set(), doorDark: false,
-    };
-  }
-  /**
-   * The rule the door's filter lens keeps: <b>a door's lens is undone by removing only what the door
-   * itself added; nothing a reader did under the door is ever undone.</b> This is its one home, and
-   * every mutator of {@code activeTypeFilters} / {@code darkSkyFilter} reports here (or ends the lens):
-   * <ul>
-   *   <li>a reader REMOVING subject {@code types} or switching dark sky off ({@code dark}) forgets them
-   *       in the snapshot ({@code before}) AND in the door's own set ({@code doorTypes} /
-   *       {@code doorDark}), so a later restore can neither bring them back nor take them off again.
-   *       It NEVER deactivates the lens: the door may have hidden filters the reader never touched
-   *       (the snapshot's other subjects), and those must still come back. Only the door effect
-   *       re-seeding, {@code clearDoorLens} or {@code endDoorFilterLens} ends it. A type the door
-   *       hid cannot be removed by the reader (it is not on screen), so a removal is always of a
-   *       type that was visible, and is forgotten from the snapshot as well;</li>
-   *   <li>a reader ADDING a filter or switching dark sky on needs nothing: the restore already keeps
-   *       whatever the reader added since ({@code restoredDoorFilters});</li>
-   *   <li>"Clear all" and a legacy handoff replace the whole filter state, so they END the lens
-   *       ({@code endDoorFilterLens}); the door effect and {@code clearDoorLens} re-seed or reset it
-   *       themselves.</li>
-   * </ul>
-   * Copies, never mutates, the sets: {@code before.types} can be the very Set React holds as state.
-   *
-   * @param {{types?: string[], dark?: boolean}} removed what the reader just took off
-   */
-  function forgetDoorFilters({ types = [], dark = false }) {
-    const applied = appliedDoorLens.current;
-    if (!applied.active) return;
-    const beforeTypes = new Set(applied.before.types);
-    const doorTypes = new Set(applied.doorTypes);
-    types.forEach((t) => { beforeTypes.delete(t); doorTypes.delete(t); });
-    const doorDark = dark ? false : applied.doorDark;
-    appliedDoorLens.current = {
-      active: true,
-      before: { types: beforeTypes, dark: dark ? false : applied.before.dark },
-      doorTypes,
-      doorDark,
-    };
-  }
-  /** Ends the door's filter lens outright: nothing of the snapshot is ever restored afterwards. */
-  function endDoorFilterLens() {
-    appliedDoorLens.current = {
-      active: false, before: { types: new Set(), dark: false }, doorTypes: new Set(), doorDark: false,
-    };
-  }
-  /** A place type switched on or off, reporting a switch-OFF to {@link forgetDoorFilters}. */
-  function toggleTypeFilter(type) {
-    if (activeTypeFilters.has(type)) forgetDoorFilters({ types: [type] });
-    setActiveTypeFilters((prev) => {
-      const next = new Set(prev);
-      if (next.has(type)) {
-        next.delete(type);
-      } else {
-        next.add(type);
-      }
-      return next;
-    });
-  }
-  /** The dark-sky toggle every surface shares, reporting a switch-OFF to {@link forgetDoorFilters}. */
-  function toggleDarkSky() {
-    if (darkSkyFilter) forgetDoorFilters({ dark: true });
-    filters.toggleDarkSky();
-  }
-  /**
-   * The reader's subject filters and dark-sky toggle with the standing door's lens taken off, or
-   * null when no door lens is standing. Subjects: what the reader had before the door, plus
-   * anything they added since, minus the door's own. Dark sky: put back to what it was, if the door
-   * is what switched it on. A plain function reading this render's state, like {@code clearDoorLens}.
-   */
-  function restoredDoorFilters() {
-    const applied = appliedDoorLens.current;
-    if (!applied.active) return null;
-    // Always (snapshot UNION what is on screen minus the door's own): every reader removal under the
-    // lens is already forgotten from the snapshot and every reader addition is on screen. States:
-    // the door added a type the reader lacked (dropped), one they had (kept), the reader removed a
-    // door type while other reader types stayed hidden (the hidden ones return), the reader added
-    // one (kept), and a dark-only door with subjects visible (no door types, so the union is the
-    // snapshot plus the screen, with no duplicates, since it is a Set).
-    const types = new Set(applied.before.types);
-    activeTypeFilters.forEach((t) => { if (!applied.doorTypes.has(t)) types.add(t); });
-    return {
-      types,
-      dark: applied.doorDark ? applied.before.dark : darkSkyFilter,
-    };
-  }
-  /**
-   * The breadcrumb's lens clauses for the door's temporary lenses - LIVE claims, recomputed from the
-   * state in force (the breadcrumb's own rule: move the filter after landing and its clause goes).
-   * The spot count is the pool actually drawn, not the size of the set the door named, so "showing 4
-   * spots" cannot outrun the reader's other filters.
-   */
-  const doorLensClauses = [];
-  // What the door CARRIED and still holds (the retired breadcrumb's three carry clauses, one-screen-plan.md D12): each is
-  // recomputed from the state in force against what the door carried, so move the floor after landing and its clause goes.
-  const doorCarryClauses = [];
-  // Whether the door still narrows the map by something the Filters count does not already hold (its named spots, or the
-  // region it jumped to): one more on the Filters badge, so a narrowing is never silent (the doors plan's rule).
-  let doorLensStanding = false;
-  if (planDoor) {
-    if (planDoor.minRating != null && minStars === planDoor.minRating) doorCarryClauses.push(`${planDoor.minRating}★+`);
-    if (planDoor.limitMinutes != null && effectiveDriveTimeFilter === planDoor.limitMinutes) {
-      const tier = DRIVE_TIME_TIERS.find(([minutes]) => minutes === planDoor.limitMinutes);
-      if (tier) doorCarryClauses.push(`within ${tier[1]}`);
-    }
-    if (planDoor.region && jumpFitOverride?.regionName === planDoor.region) {
-      doorCarryClauses.push(planDoor.region);
-      doorLensStanding = true;
-    }
-  }
-  if (planDoor) {
-    // An area picked in Find owns the named-spot lens while its chip stands: the door's breadcrumb must not describe it.
-    if (focusLensNames && !findAreaShown) {
-      doorLensStanding = true;
-      const shown = visibleLocations.length;
-      const named = focusLensNames.size;
-      if (shown > 0) {
-        doorLensClauses.push(`showing ${shown} ${shown === 1 ? 'spot' : 'spots'}`);
-      } else {
-        // Never "showing 0 spots": say WHY the named set draws nothing - none of it is rated for the
-        // window on screen, or some is and the reader's own filters hold it back.
-        const anyRated = locations.some((l) => focusLensNames.has(l.name) && getRatingForLocation(l) != null);
-        if (named === 1) {
-          doorLensClauses.push(anyRated ? 'the named spot is hidden by your filters' : 'the named spot is not rated for this day');
-        } else {
-          doorLensClauses.push(anyRated
-            ? `none of the ${named} named spots passes your filters`
-            : `none of the ${named} named spots is rated for this day`);
-        }
-      }
-    }
-    if (planDoor.darkSky && darkSkyFilter) doorLensClauses.push('dark-sky spots');
-    if (planDoor.filterAction && activeTypeFilters.has(planDoor.filterAction)) {
-      doorLensClauses.push(
-        planDoor.filterAction === 'SEASCAPE' ? 'coastal spots' : `${planDoor.filterAction.toLowerCase()} spots`,
-      );
-    }
-  }
-  /** What the door's one Clear lifts: five resets in the retired breadcrumb's order (see {@code doorLens}). */
-  function liftDoorLens() {
-    filters.resetMinStars();
-    setDriveTimeFilter(0);
-    resetToMyArea();
-    clearDoorLens();
-  }
-  /**
-   * What the door narrowed the map by, in words, for the Filters popover's own row (Fell F5f: the old lens note's text,
-   * moved; the badge counts it). One control, five resets in the retired breadcrumb's order (the sixth, the origin, has
-   * its own ⌂ in the header): the rating floor, the reach tier, the scope, then the door's temporary lenses. Door-sourced
-   * only.
-   */
-  const doorLens = planDoor && (doorLensClauses.length > 0 || doorCarryClauses.length > 0)
-    ? {
-      text: doorCarryClauses.length > 0
-        ? `Carrying ${[...doorCarryClauses, ...doorLensClauses].join(' · ')}`
-        : doorLensClauses.join(' · ').replace(/^./, (first) => first.toUpperCase()),
-      onClear: () => {
-        liftDoorLens();
-        // The row unmounts under the press: focus goes to the view's title, never to <body>. (The Filters panel
-        // then moves it to its own first control: `FiltersPopover`.)
-        if (mapScreen?.focusTitle) mapScreen.focusTitle();
-        else mapPaneRef.current?.focus({ preventScroll: true });
-      },
-    }
-    : null;
+  // What the door narrowed the map by, in words, with the one Clear that lifts it (`buildDoorLens`).
+  const { doorLens, doorLensStanding, liftDoorLens } = buildDoorLens({
+    planDoor, filters, clearDoorLens,
+    drive: { effectiveDriveTimeFilter, setDriveTimeFilter },
+    scope: { jumpFitOverride, resetToMyArea },
+    spots: { focusLensNames, findAreaShown, visibleLocations, locations, getRatingForLocation },
+    focus: { mapScreen, mapPaneRef },
+  });
   // The Filters count and the popover's "Clear all" (`utils/mapFilterSummary.js`).
   const { filterActiveCountWithDoor, clearAllMapFilters } = buildFilterSummary({
     minStars, activeTypeFilters, effectiveDriveTimeFilter, darkSkyFilter, doorLens, doorLensStanding,
@@ -1981,93 +1245,6 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
     setOpenMapMenu(null);
   }
 
-  /**
-   * A chip click (map-tab-v2-plan.md §3 P8) — wired to the EXACT SAME path a marker click already
-   * takes on this tab, never a new one: {@code setSelectedLocationName} plus, on desktop, revealing
-   * that marker if it is currently folded into a cluster bubble.
-   *
-   * <p>⚠️ Through P8 this also opened the marker's own Leaflet popup. P9 replaces the popup with
-   * the anchored callout on this tab (map-tab-v2-plan.md §3 P9 — "the tab stops mounting Leaflet
-   * `Popup`/`BottomSheet` for markers"), so there is no popup left to open here.
-   *
-   * <p>⚠️ It also used to call {@code zoomToShowLayer} on the clicked marker, to pan or zoom to a
-   * target that was off-screen or folded into a cluster bubble. Clustering is gone, so that is gone
-   * with it — and good riddance: {@code disableClusteringAtZoom} was 13, so below street level
-   * EVERY marker was clustered and every chip click jumped the camera, to reveal a marker the tab
-   * does not even paint. It was never a ring-anchoring prerequisite either, whatever the comment
-   * here used to claim: {@code MapCallout} anchors off the location's own coordinates
-   * ({@code latLngToContainerPoint}), never a marker ref. Selecting now selects, and the camera
-   * stays where the reader put it. Both callers (`MapLabels`' chips) only offer
-   * in-view locations anyway, so there is nothing off-screen left to chase.
-   *
-   * <p>A plain function, like {@code selectEvRow} (`hooks/useMapWindow.js`) — NOT {@code useCallback}, which would be
-   * a hook called after this component's own conditional early return a few screens up and so
-   * break the Rules of Hooks.
-   *
-   * <p>It also notes which Ask choice the tap came after, so a choice still waiting for its row leaves this
-   * place open (see the window-follow effect).
-   */
-  function selectMapLocation(name) {
-    setTappedMark((n) => n + 1);
-    tappedOverAskNonce.current = lastAskNonce.current;
-    setSelectedLocationName(name);
-  }
-
-  /**
-   * The callout's ✕: close it and keep focus somewhere the pane's Escape rule can still hear. The ✕ unmounts
-   * with the callout, which would drop focus to {@code <body>} — and this pane's `onKeyDown` fires only
-   * while focus is inside it (the defect this tab has had five times). So focus goes to the chip or pin that
-   * is ringed as the selection (it carries `data-selected`; the answer's own cards carry it too, hence the
-   * narrower selector), else to the pane's own node ({@code tabIndex -1},
-   * a programmatic-only target). Before the state clears, while the ✕ still holds focus; harmless when the
-   * ✕ was not the focused control.
-   */
-  function closeCallout() {
-    placeOpenerRef.current = null;
-    clearSelectionKeepingFocus();
-  }
-
-  /**
-   * Focus to the selected marker, then the selection goes. A chip drawn only for being selected leaves with it, a
-   * label paint later, taking the focus to the page's body: the pane takes it back, so Escape still works.
-   */
-  function clearSelectionKeepingFocus() {
-    returnFocusToSelection();
-    setSelectedLocationName(null);
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (document.activeElement === document.body) mapPaneRef.current?.focus({ preventScroll: true });
-    }));
-  }
-
-  /**
-   * "‹ Back to Ask" (and Escape, and `/` and the masthead field) on a panel stacked over Ask: clears the selection the
-   * way the ✕ does, so the ring goes and the map does not move, and Ask shows. Focus goes where the reader came from: the
-   * pick card that opened the panel, else the marker that did, else Ask's scroller. The clear is flushed first, so the
-   * Ask body is no longer inert when focus is put back into it (a node under `inert` takes none).
-   */
-  function backToAsk() {
-    // The opener only counts for the place it opened: a pick card that opened another place is not where this one came from.
-    const held = placeOpenerRef.current;
-    const opener = held?.place === selectedLocationName ? held.opener : null;
-    placeOpenerRef.current = null;
-    const marker = selectionFocusTarget();
-    flushSync(() => setSelectedLocationName(null));
-    const dockScroller = placeSlot?.node?.parentElement?.querySelector('[data-testid="ask-dock-scroller"]') ?? null;
-    const target = [opener, marker, dockScroller].find((el) => el instanceof HTMLElement && el.isConnected
-      && !el.closest('[inert]'));
-    target?.focus({ preventScroll: true });
-  }
-
-  /**
-   * Moves focus to the visible selected chip, label or pin, else the pane's own node. Shared by the callout's ✕ and
-   * by Escape, so both leave focus on the marker the panel was about (map-place-panel-plan.md section 6 #11).
-   */
-  function returnFocusToSelection() {
-    const origin = selectionFocusTarget();
-    const target = origin ?? mapPaneRef.current;
-    target?.focus({ preventScroll: true });
-  }
-
   /** The visible selected chip, label or badges alone, or null. */
   function selectionFocusTarget() {
     // Only a VISIBLE match: a label the placer has hidden (`display: none`, or still off-screen
@@ -2078,13 +1255,9 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
     return origin instanceof HTMLElement && origin.isConnected ? origin : null;
   }
 
-  /**
-   * The name a pick's place is selected under: the location with the pick's id (the name `MapCallout` and
-   * every chip key on), else the pick's own name. A plain function over `locations`, read at run time.
-   */
+  /** The name a pick's (or a found place's) location is selected under: `utils/mapAsk.js`, over this render's list. */
   function askPlaceName(locationId, fallbackName) {
-    const loc = locationId != null ? locations.find((l) => l.id === locationId) : null;
-    return loc?.name ?? fallbackName ?? null;
+    return placeNameFor(locations, locationId, fallbackName);
   }
 
   /**
@@ -2116,117 +1289,20 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
   /** What the sheet is heading for — the camera's inset, and the label placer's obstacle. */
   const peekTarget = peekTargetHeight(askMode, sheetSection != null);
 
-  /**
-   * What the phone's peek sheet covers of the frame, for the camera (F4, plan §2.7): the sheet's TARGET
-   * height — 470 with the Ask section open, 356 under another section, 74 at rest (the minimised line
-   * included) — as a bottom inset, so the picks are fitted into what the reader can see. The camera clamps it to 60%
-   * of the frame (`utils/askCamera.js`), and re-applies its last move when it changes, which is how the
-   * map re-fits when the answer is minimised. Only while picks are on the map and the sheet is a phone's:
-   * everywhere else it is no inset at all, which is what the camera was already being given.
-   */
-  const askInset = isMobile && askActive ? { ...NO_INSET, bottom: peekTarget } : NO_INSET;
-  /** The place sheet's cover, which a move of Ask's camera pads by too (read when it moves, never a re-apply of its own). */
-  const askPlaceCover = isMobile && selectedLocationName != null && placeSheetHeight > 0
-    ? peekResting + placeSheetHeight : 0;
+  // What the phone's sheets cover, for Ask's camera (`utils/mapAsk.js`).
+  const askInset = askInsetFor({ isMobile, askActive, peekTarget });
+  const askPlaceCover = askPlaceCoverFor({ isMobile, selectedLocationName, placeSheetHeight, peekResting });
 
-  /**
-   * A peek button (or the phone pill override) was pressed — the ONE toggle rule both routes share
-   * (map-mobile-sheet-plan.md §3 M2 task 4). Pressing the ACTIVE section's own button collapses it;
-   * pressing a different one switches without collapsing (README rule 2).
-   *
-   * <p>⚠️ **Clears the selection FIRST** (§5 D-7's reverse-order clause, task 8) — the callout and
-   * an open sheet must never coexist on the phone in EITHER order: every callout-opening route is a
-   * map tap, which the map-touch listener below already collapses the sheet for, and this is the
-   * reverse route — growing the sheet while a callout is up would otherwise place a card for the
-   * RESTING sheet underneath an open one a beat later. Harmless to call with nothing selected.
-   */
-  function handlePeekPress(section) {
-    setSelectedLocationName(null);
-    setOpenMapMenu((cur) => (cur === `peek:${section}` ? null : `peek:${section}`));
-  }
+  // The Ask camera's stamp and a pick's press (`hooks/useMapAsk.js`): plain functions, new on every render.
+  const { stampAskMove, handleSelectAskPick } = mapAskHandlers({
+    askMayOpenPlace, onSelectAskPick, askPicks, locations, selectedLocationName, setSelectedLocationName,
+    setOpenMapMenu, stepPlaceRef, placeOpenerRef, askMoveClockRef,
+  });
 
-  /**
-   * The Ask camera is about to make a move of its own, ending at {@code until}: stamped so the sheet's
-   * map-touch listener can tell the zoom Leaflet fires for it from a hand (`SheetDismissOnMapTouch`).
-   */
-  function stampAskMove(until) {
-    askMoveClockRef.current = until;
-  }
-
-  /**
-   * A pick chip (or its pin) was pressed: choose the pick's card, and — on the phone — open the pick's own
-   * callout over the minimised answer (docs/engineering/phone-pick-callout-plan.md §3 P1, which supersedes
-   * the F4 rule that expanded the answer). Tablet and desktop choose the card and nothing else:
-   * {@code onSelectAskPick(rank)}, no callout.
-   *
-   * <p>On the phone the press asks for the callout by {@code onSelectAskPick(rank, {callout: true})}: the
-   * intent rides the choice (`AskContext.selectPick`, atomic with its nonce), and the window-follow effect
-   * below opens the callout once the pick's row has been followed, so the card describes the pick's OWN
-   * window. This handler does the other half, synchronously: it turns any open peek value (Windows, Tide,
-   * Layers, or an EXPANDED answer) to null, so the sheet is already at its resting height when the camera
-   * flies (`peekTarget` is then 74, not 470) and no commit holds a callout beside an open sheet. An
-   * expanded answer is minimised on purpose: the callout opens and an expanded sheet never coexist, and
-   * a reader who wants the cards back taps the line.
-   *
-   * <p>⚠️ **A drilldown, Regions or Filters stays open** — those are panels ABOUT the map that persist
-   * under a press on it (map-landing L3), exactly as they do under an ordinary chip, which opens its
-   * callout over them. ⚠️ **The standing selection is cleared only when the tapped place is a different
-   * one**: a re-tap of a `1·2` place (one chip, two windows) steps to the other window and must not tear
-   * its callout down and rebuild it. The window-follow effect clears it too, then installs the place, in
-   * one batch.
-   */
-  function handleSelectAskPick(rank, { opener = null, step = false } = {}) {
-    if (!askMayOpenPlace) {
-      onSelectAskPick?.(rank);
-      return;
-    }
-    onSelectAskPick?.(rank, { callout: true });
-    const pick = askPicks.find((p) => p.rank === rank);
-    const place = askPlaceName(pick?.locationId, pick?.name);
-    // The panel's own ‹ › keep the panel (and the focus on the arrow) and let the window-follow effect swap the place in
-    // the same batch; a card or a marker clears a different place first, as the phone's chips do.
-    if (step) {
-      stepPlaceRef.current = place;
-    } else {
-      stepPlaceRef.current = null;
-      placeOpenerRef.current = opener ? { opener, place } : null;
-    }
-    if (!step && place !== selectedLocationName) setSelectedLocationName(null);
-    setOpenMapMenu((cur) => (typeof cur === 'string' && cur.startsWith('peek:') ? null : cur));
-  }
-
-  /**
-   * The two doors out of the Ask section's "Plan this" view (F5, plan §2.8) — the phone's version of what
-   * the shell hands the dock and the sheet.
-   *
-   * <p>"Show on map ›" is {@link #handleSelectAskPick}: it follows the pick's window, opens its place's card and
-   * collapses the peek, the very thing a tap on that pick's marker does.
-   *
-   * <p>Each door exists only when the host handed one over: a control that does nothing is not drawn.
-   */
-  /**
-   * "Pick n of N" for the panel's bar: set when the place on screen is one of the current answer's picks and a card may
-   * open a place (K5). The picks are taken in rank order and the arrows stop at the ends. A place that two picks share
-   * (one chip, two windows) reads as the pick the answer has chosen, else its first.
-   */
-  const panelPickNav = (() => {
-    if (!placePanelAny || !dockPickOn || askPicks.length === 0) return null;
-    const sorted = [...askPicks].sort((a, b) => a.rank - b.rank);
-    const here = sorted.filter((p) => askPlaceName(p.locationId, p.name) === selectedLocationName);
-    if (here.length === 0) return null;
-    const current = here.find((p) => p.rank === askSelectedRank) ?? here[0];
-    const at = sorted.indexOf(current);
-    return {
-      n: at + 1,
-      total: sorted.length,
-      canPrev: at > 0,
-      canNext: at < sorted.length - 1,
-      onStep: (delta) => {
-        const next = sorted[at + delta];
-        if (next) handleSelectAskPick(next.rank, { step: true });
-      },
-    };
-  })();
+  const panelPickNav = panelPickNavFor({
+    placePanelAny, dockPickOn, askPicks, locations, selectedLocationName, askSelectedRank,
+    onStep: (rank) => handleSelectAskPick(rank, { step: true }),
+  });
 
   /**
    * The Layers Tide segment's press handler (map-mobile-sheet-plan.md §3 M5 task 4) — the segment
@@ -2885,6 +1961,10 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
               rowOn: askRowOn,
               seenError: askSeenError,
               onSeenError: setAskSeenError,
+              // The two doors out of the Ask section's "Plan this" view (F5, plan §2.8), the phone's version of what
+              // the shell hands the dock and the sheet. "Show on map ›" is `handleSelectAskPick`: it follows the
+              // pick's window, opens its place's card and collapses the peek, the very thing a tap on that pick's
+              // marker does. Each door exists only when the host handed one over.
               onShowPick: (card) => handleSelectAskPick(card.rank),
               canShowPick: (card) => locations.some((l) => l.name === askPlaceName(card.locationId ?? null, card.name)
                 && l.enabled !== false && Number.isFinite(l.lat) && Number.isFinite(l.lon)),

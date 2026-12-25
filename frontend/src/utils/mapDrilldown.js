@@ -157,21 +157,8 @@ export function buildPanelRegionRows({
   // is not there.
   const minutes = regionDriveMinutes(scoreable, driveMap);
 
-  const places = new Map();
-  for (const spot of scoreable) {
-    const name = spot?.regionName;
-    if (!name || !inScope.has(name)) continue;
-    places.set(name, (places.get(name) ?? 0) + 1);
-  }
-  // The window's own scores, bucketed by the region name the points already carry (`rid` and
-  // `regionName` are set from one value in `heatSpots.js` — the points keep only `rid`).
-  const strong = new Map();
-  for (const point of Array.isArray(points) ? points : []) {
-    const name = point?.rid;
-    if (!name || !inScope.has(name)) continue;
-    const score = finite(point.r?.[0]);
-    if (score != null && score >= PANEL_STAR_FLOOR) strong.set(name, (strong.get(name) ?? 0) + 1);
-  }
+  const places = countPlaces(scoreable, inScope);
+  const strong = countStrong(points, inScope);
 
   const rows = [];
   if (!index || !date || !targetType) return rows;
@@ -183,25 +170,61 @@ export function buildPanelRegionRows({
     // no word would re-enter the rated-wood defect from the other side.
     const region = index.get(`${date}|${targetType}|${name}`);
     if (!region) continue;
-    const tier = resolveRegionDisplay(region);
-    const driveMinutes = minutes.has(name) ? minutes.get(name) : null;
-    rows.push({
-      name,
-      tier,
-      verdictLabel: VERDICT_LABEL[tier] || VERDICT_LABEL.AWAITING,
-      meanRating: finite(region.meanRating),
-      bestRating: finite(region.bestRating),
-      // Carried for {@code byMeanThenName}: eligible regions rank first, as the card's top region
-      // does, so the panel's first row is the region the pill names (review F2). Not rendered.
-      verdictEligible: verdictEligible(region),
-      driveMinutes,
-      driveLabel: driveMinutes == null ? null : formatDriveDuration(driveMinutes),
-      placeCount: places.get(name) ?? 0,
-      atFourPlus: strong.get(name) ?? 0,
-      ...(regionPicks ? shapedRowFields(region, regionPicks.get(name)) : {}),
-    });
+    rows.push(panelRow(name, region, {
+      minutes, places, strong, regionPicks,
+    }));
   }
   return rows.sort(regionPicks ? byPicksTierName : byMeanThenName);
+}
+
+/** How many PLACES each in-scope region holds. */
+function countPlaces(scoreable, inScope) {
+  const places = new Map();
+  for (const spot of scoreable) {
+    const name = spot?.regionName;
+    if (!name || !inScope.has(name)) continue;
+    places.set(name, (places.get(name) ?? 0) + 1);
+  }
+  return places;
+}
+
+/**
+ * The window's own scores at {@link PANEL_STAR_FLOOR} or better, bucketed by the region name the points already
+ * carry ({@code rid} and {@code regionName} are set from one value in {@code heatSpots.js}; the points keep only
+ * {@code rid}).
+ */
+function countStrong(points, inScope) {
+  const strong = new Map();
+  for (const point of Array.isArray(points) ? points : []) {
+    const name = point?.rid;
+    if (!name || !inScope.has(name)) continue;
+    const score = finite(point.r?.[0]);
+    if (score != null && score >= PANEL_STAR_FLOOR) strong.set(name, (strong.get(name) ?? 0) + 1);
+  }
+  return strong;
+}
+
+/** One window-panel row for a region with a sky answer. */
+function panelRow(name, region, {
+  minutes, places, strong, regionPicks,
+}) {
+  const tier = resolveRegionDisplay(region);
+  const driveMinutes = minutes.has(name) ? minutes.get(name) : null;
+  return {
+    name,
+    tier,
+    verdictLabel: VERDICT_LABEL[tier] || VERDICT_LABEL.AWAITING,
+    meanRating: finite(region.meanRating),
+    bestRating: finite(region.bestRating),
+    // Carried for {@code byMeanThenName}: eligible regions rank first, as the card's top region
+    // does, so the panel's first row is the region the pill names (review F2). Not rendered.
+    verdictEligible: verdictEligible(region),
+    driveMinutes,
+    driveLabel: driveMinutes == null ? null : formatDriveDuration(driveMinutes),
+    placeCount: places.get(name) ?? 0,
+    atFourPlus: strong.get(name) ?? 0,
+    ...(regionPicks ? shapedRowFields(region, regionPicks.get(name)) : {}),
+  };
 }
 
 /**
@@ -334,48 +357,58 @@ export function windowPanelNote({
       + 'drive on this window. Rows are ranked by average, best first; a region too thinly '
       + 'rated for a verdict ranks last.';
   }
-  // ⚠️ UNRATED gets its own sentence (unrated-verdict-plan.md U2). It must not fall to the
-  // several-regions branch below, whose template is "N regions are <word> for this window, so the
-  // choice between them is drive time" — "Too few rated" in that slot reads as nonsense, and worse,
-  // "so the choice is drive time" advises picking between regions NO rating has called. Weather did
-  // not rule these out and the sample is too thin to recommend them: say exactly that, once, and
-  // keep the ranking rule. The all-in-scope wording follows the Poor branch's own scope phrase.
-  if (verdict.tier === 'UNRATED') {
-    const area = scopeIsArea ? ' in your area' : '';
-    const subject = verdict.allInScope
-      ? `No region${area} has enough ratings${drive} for a verdict on this window`
-      : verdict.sharingCount > 0
-        ? `${verdict.sharingCount + 1} regions have too few ratings${drive} for a verdict on this window`
-        : null;
-    if (subject) {
-      return `${subject} — the weather does not rule them out, but nothing has called them. Rows `
-        + 'are ranked by average, best first.';
-    }
-    // A LONE UNRATED region (the window's verdict is the top region's, and no other region shares
-    // it): RANKING_NOTE opens "Verdict is the strongest region’s average", which is false here —
-    // the word is "Too few rated", and the average it quotes is the very figure the sample gate
-    // declined to turn into a verdict (review F8).
-    return drive ? UNRATED_LONE_NOTE.replace('Too few rated to call:', `Too few rated to call${drive}:`) : UNRATED_LONE_NOTE;
-  }
+  if (verdict.tier === 'UNRATED') return unratedNote(verdict, drive, scopeIsArea);
   const sharing = verdict.sharingCount + 1;
-  if (sharing > 1) {
-    // ⚠️ **The drive-time sentence is withheld under a Poor tier even when the branch above did not
-    // fire.** `allInScope` counts EVERY name in scope, including regions the verdict index has no
-    // entry for — so one woodland-only region in the reader's area (dropped by the canopy filter) is
-    // enough to make an all-Poor area fall through to here. It then printed "4 regions are poor for
-    // this window, so the choice between them is drive time" — advice to pick between write-offs,
-    // the exact sentence the branch above exists to prevent. Two review lenses found it
-    // independently. The design's condition was `all AND Poor`; its stated REASON is "there is no
-    // choice to make between N write-offs", and the reason is the part to implement.
-    if (verdict.tier === 'STAND_DOWN') {
-      return `${sharing} regions are poor for this window${drive} — nothing there is worth the drive. `
-        + 'Rows are ranked by average, best first; a region too thinly rated for a verdict ranks last.';
-    }
-    const word = (VERDICT_LABEL[verdict.tier] || VERDICT_LABEL.AWAITING).toLowerCase();
-    return `${sharing} regions are ${word} for this window${drive}, so the choice between them is drive `
-      + `time. ${ranking}`;
-  }
+  if (sharing > 1) return sharedNote(verdict, sharing, drive, ranking);
   return ranking;
+}
+
+/**
+ * The note for a window whose verdict is UNRATED.
+ *
+ * <p>⚠️ UNRATED gets its own sentence (unrated-verdict-plan.md U2). It must not fall to the
+ * several-regions branch ({@link sharedNote}), whose template is "N regions are <word> for this window, so the
+ * choice between them is drive time": "Too few rated" in that slot reads as nonsense, and worse,
+ * "so the choice is drive time" advises picking between regions NO rating has called. Weather did
+ * not rule these out and the sample is too thin to recommend them: say exactly that, once, and
+ * keep the ranking rule. The all-in-scope wording follows the Poor branch's own scope phrase.
+ */
+function unratedNote(verdict, drive, scopeIsArea) {
+  const area = scopeIsArea ? ' in your area' : '';
+  let subject = null;
+  if (verdict.allInScope) {
+    subject = `No region${area} has enough ratings${drive} for a verdict on this window`;
+  } else if (verdict.sharingCount > 0) {
+    subject = `${verdict.sharingCount + 1} regions have too few ratings${drive} for a verdict on this window`;
+  }
+  if (subject) {
+    return `${subject} — the weather does not rule them out, but nothing has called them. Rows `
+      + 'are ranked by average, best first.';
+  }
+  // A LONE UNRATED region (the window's verdict is the top region's, and no other region shares
+  // it): RANKING_NOTE opens "Verdict is the strongest region’s average", which is false here —
+  // the word is "Too few rated", and the average it quotes is the very figure the sample gate
+  // declined to turn into a verdict (review F8).
+  return drive ? UNRATED_LONE_NOTE.replace('Too few rated to call:', `Too few rated to call${drive}:`) : UNRATED_LONE_NOTE;
+}
+
+/** The note for several regions sharing the window's verdict word. */
+function sharedNote(verdict, sharing, drive, ranking) {
+  // ⚠️ **The drive-time sentence is withheld under a Poor tier even when the all-in-scope branch did not
+  // fire.** `allInScope` counts EVERY name in scope, including regions the verdict index has no
+  // entry for — so one woodland-only region in the reader's area (dropped by the canopy filter) is
+  // enough to make an all-Poor area fall through to here. It then printed "4 regions are poor for
+  // this window, so the choice between them is drive time" — advice to pick between write-offs,
+  // the exact sentence that branch exists to prevent. Two review lenses found it
+  // independently. The design's condition was `all AND Poor`; its stated REASON is "there is no
+  // choice to make between N write-offs", and the reason is the part to implement.
+  if (verdict.tier === 'STAND_DOWN') {
+    return `${sharing} regions are poor for this window${drive} — nothing there is worth the drive. `
+      + 'Rows are ranked by average, best first; a region too thinly rated for a verdict ranks last.';
+  }
+  const word = (VERDICT_LABEL[verdict.tier] || VERDICT_LABEL.AWAITING).toLowerCase();
+  return `${sharing} regions are ${word} for this window${drive}, so the choice between them is drive `
+    + `time. ${ranking}`;
 }
 
 /** The tier in words for a note: {@code within a 45 min drive}, {@code within a 1h 30min drive}. */
@@ -406,6 +439,38 @@ const NIGHT_NOTE = 'A night event, scored from darkness, clarity and Kp rather t
  * and the sheet below it is where a reader who wants the whole region goes.
  */
 export const REGION_PANEL_LOCATIONS = 4;
+
+/** One region-panel row for a location with a score this window. */
+function locationRow(point, rating, {
+  driveMap, scoreIndex, tideIndex, date, targetType,
+}) {
+  const name = point.name || '';
+  const driveMinutes = finite(driveMap?.get?.(point.id)?.driveMinutes);
+  const eventTimeIso = eventInstantOf(
+    lookupForWindow(scoreIndex, point.id, name, date, targetType), targetType,
+  );
+  const leave = calloutLeaveBy(eventTimeIso, driveMinutes);
+  const tideFact = lookupForWindow(tideIndex, point.id, name, date, targetType);
+  return {
+    id: point.id ?? null,
+    name,
+    rating,
+    driveMinutes,
+    driveLabel: driveMinutes == null ? null : formatDriveDuration(driveMinutes),
+    leaveTime: leave?.time ?? null,
+    leaveDayWord: leave?.dayWord ?? null,
+    // ⚠️ A MISSING entry (`tierOf` → null) and a served `miss` are different claims and only the
+    // deriver knows which is true (`buildTideAlignmentIndex` skips rather than indexes an
+    // underivable slot) — tide-window-plan.md §3 T4 item 6 moves this glyph onto the same
+    // preference axis the chip and Pins dot now read, so `null` still means "not a coastal slot
+    // with a served tide state" and never a drawn claim either way.
+    tideTier: tierOf(tideFact),
+    tideShortfall: tideFact?.shortfall ?? null,
+    // The served state at the light this window (tide-window-plan.md §4 #21) — the row's glyph
+    // letters a match with this, read only alongside `tideTier: 'match'`.
+    tideState: tideFact?.state ?? null,
+  };
+}
 
 /**
  * The region panel's top locations for one window — the second level of the drilldown
@@ -475,32 +540,9 @@ export function buildRegionLocationRows({
     if (!point || point.rid !== regionName) continue;
     const rating = finite(point.r?.[0]);
     if (rating == null) continue;
-    const name = point.name || '';
-    const driveMinutes = finite(driveMap?.get?.(point.id)?.driveMinutes);
-    const eventTimeIso = eventInstantOf(
-      lookupForWindow(scoreIndex, point.id, name, date, targetType), targetType,
-    );
-    const leave = calloutLeaveBy(eventTimeIso, driveMinutes);
-    const tideFact = lookupForWindow(tideIndex, point.id, name, date, targetType);
-    rows.push({
-      id: point.id ?? null,
-      name,
-      rating,
-      driveMinutes,
-      driveLabel: driveMinutes == null ? null : formatDriveDuration(driveMinutes),
-      leaveTime: leave?.time ?? null,
-      leaveDayWord: leave?.dayWord ?? null,
-      // ⚠️ A MISSING entry (`tierOf` → null) and a served `miss` are different claims and only the
-      // deriver knows which is true (`buildTideAlignmentIndex` skips rather than indexes an
-      // underivable slot) — tide-window-plan.md §3 T4 item 6 moves this glyph onto the same
-      // preference axis the chip and Pins dot now read, so `null` still means "not a coastal slot
-      // with a served tide state" and never a drawn claim either way.
-      tideTier: tierOf(tideFact),
-      tideShortfall: tideFact?.shortfall ?? null,
-      // The served state at the light this window (tide-window-plan.md §4 #21) — the row's glyph
-      // letters a match with this, read only alongside `tideTier: 'match'`.
-      tideState: tideFact?.state ?? null,
-    });
+    rows.push(locationRow(point, rating, {
+      driveMap, scoreIndex, tideIndex, date, targetType,
+    }));
   }
   rows.sort((a, b) => (b.rating - a.rating)
     || ((a.driveMinutes ?? Infinity) - (b.driveMinutes ?? Infinity))

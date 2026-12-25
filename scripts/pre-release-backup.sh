@@ -39,10 +39,13 @@
 # usable rollback points (default 5, a whole number >= 1; anything else logs a WARNING and deletes nothing).
 #   - A point is a version V and its WHOLE set: V.json, goldenhour_pre-V.sql.gz, V.nginx.conf,
 #     V.docker-compose.yml, and any of those with an .unusable-<stamp> suffix. Sets go whole or not at all.
-#   - USABLE = V.json passes manifest_complete and the dump exists (no gzip -t: too slow over several dumps).
+#   - USABLE = V.json passes manifest_complete, the dump exists and it is complete (dump_complete; this release's own dump
+#     was tested when it was written, so it is not tested twice). Costs one decompression per older dump.
+#   - A point whose manifest and dump are there but whose dump FAILS that check cannot be verified: it is neither
+#     counted nor pruned (a WARNING names it; a person decides). A failed check never deletes anything.
 #   - Sets are ranked by the newest mtime among their files. Every set strictly older than the Nth-newest
 #     usable point is deleted. With fewer than N usable points nothing is deleted.
-#   - Moved-aside (.unusable-*) files and unusable sets do NOT count toward N, so repeated failed re-runs
+#   - Moved-aside (.unusable-*) files and other unusable sets do NOT count toward N, so repeated failed re-runs
 #     cannot push good rollback points out. They survive while they are newer than the Nth usable point and
 #     age out with it.
 #   - Never deleted: this release's own set, any file a kept manifest names (dump, nginx_conf, compose_file),
@@ -66,7 +69,7 @@
 set -euo pipefail
 
 RELEASE_VERSION="${1:-}"
-[ -n "$RELEASE_VERSION" ] || { echo "ERROR: release version required, e.g. $0 v2.11.11" >&2; exit 1; }
+[[ -n "$RELEASE_VERSION" ]] || { echo "ERROR: release version required, e.g. $0 v2.11.11" >&2; exit 1; }
 
 PG_CONTAINER="${PG_CONTAINER:-goldenhour-db}"
 PG_DB="${PG_DB:-goldenhour}"
@@ -95,212 +98,7 @@ log() { echo "[pre-release-backup] $*"; }
 # Checked before the docker preconditions on purpose: keeping a good point needs
 # neither docker nor a running database, and a re-run must not die on them.
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
-# A manifest is only worth keeping (or writing) if it PARSES and names everything a rollback needs: the dump,
-# both digests and the schema version. A grep for the digests would accept a truncated file whose tail is gone.
-manifest_complete() {
-    if command -v python3 >/dev/null 2>&1; then
-        python3 -c '
-import json, sys
-d = json.load(open(sys.argv[1]))
-r = d["rollback_to"]
-assert d["dump"] and r["backend"] and r["frontend"] and r["schema_version"]
-' "$1" >/dev/null 2>&1
-    else
-        jq -e '(.dump | length > 0) and (.rollback_to.backend | length > 0) and (.rollback_to.frontend | length > 0)
-               and (.rollback_to.schema_version | length > 0)' "$1" >/dev/null 2>&1
-    fi
-}
-usable_existing_manifest() {
-    [ -f "$MANIFEST_FILE" ] || return 1
-    manifest_complete "$MANIFEST_FILE" || return 1
-    [ -f "$DUMP_FILE" ] || return 1
-    gzip -t "$DUMP_FILE" 2>/dev/null || return 1
-    # STALE: record-deployed-images.sh writes the ledger after every SUCCESSFUL deploy. A ledger newer than this
-    # manifest means a release went live after the manifest was taken, so its "outgoing" digests are no longer
-    # what the next release replaces. Keeping it would roll back to a build two releases old.
-    if [ -f "$LEDGER" ] && [ "$LEDGER" -nt "$MANIFEST_FILE" ]; then
-        log "the manifest for ${RELEASE_VERSION} is older than the deploy ledger: a newer release went live since — it is stale."
-        return 1
-    fi
-    return 0
-}
-if usable_existing_manifest; then
-    log "a rollback point for ${RELEASE_VERSION} already exists (${MANIFEST_FILE}) — keeping the first and"
-    log "making no new one: this looks like a re-run of the same tag, and what is running now may already be"
-    log "the new release, so it must not be recorded as the outgoing build."
-    exit 0
-fi
-# Anything else already there is preserved under a new name, never overwritten.
-for stale in "$MANIFEST_FILE" "$DUMP_FILE" "$NGINX_SAVED" "$COMPOSE_SAVED"; do
-    if [ -e "$stale" ]; then
-        mv "$stale" "${stale}.unusable-${stamp}"
-        log "WARNING: moved an unusable earlier file aside: ${stale}.unusable-${stamp}"
-    fi
-done
-
-# --- Retention ----------------------------------------------------------------
-# Reads one top-level string field of a manifest (empty when absent or unreadable).
-manifest_field() {
-    if command -v python3 >/dev/null 2>&1; then
-        python3 -c '
-import json, sys
-print(json.load(open(sys.argv[1])).get(sys.argv[2]) or "")
-' "$1" "$2" 2>/dev/null || true
-    else
-        jq -r --arg k "$2" '.[$k] // empty' "$1" 2>/dev/null || true
-    fi
-}
-
-# Fills SET_FILES with every existing file of version $1's set (see RETENTION in the header).
-set_files_of() {
-    local v="$1" name f
-    SET_FILES=()
-    for name in "${v}.json" "goldenhour_pre-${v}.sql.gz" "${v}.nginx.conf" "${v}.docker-compose.yml"; do
-        for f in "${RELEASE_DIR}/${name}" "${RELEASE_DIR}/${name}".unusable-*; do
-            case "$f" in *.partial) continue ;; esac
-            if [ -f "$f" ] && [ ! -L "$f" ]; then SET_FILES+=("$f"); fi
-        done
-    done
-}
-
-# Deletes whole rollback-point sets older than the Nth-newest usable point. Bash 3.2 safe (no associative
-# arrays, no GNU stat/sort); mtimes are compared with -nt. Returns non-zero only to be reported as a warning.
-prune_old_rollback_points() {
-    local keep="$PRE_RELEASE_KEEP" f name base v i j n seen newest failed=0 remaining=0 del protect="" mf pf
-    case "$keep" in
-        ''|*[!0-9]*) log "WARNING: PRE_RELEASE_KEEP='${keep}' is not a whole number >= 1 — pruning nothing."; return 0 ;;
-    esac
-    [ "${#keep}" -le 6 ] || keep=999999
-    if [ "$keep" -lt 1 ]; then
-        log "WARNING: PRE_RELEASE_KEEP='${keep}' is not a whole number >= 1 — pruning nothing."
-        return 0
-    fi
-
-    # Discover versions from every filename shape in the set.
-    local versions=()
-    for f in "${RELEASE_DIR}"/*; do
-        if [ -f "$f" ] && [ ! -L "$f" ]; then :; else continue; fi
-        name="${f##*/}"
-        case "$name" in *.partial) continue ;; esac
-        base="${name%.unusable-*}"
-        case "$base" in
-            goldenhour_pre-rollback-*) continue ;;
-            goldenhour_pre-*.sql.gz) v="${base#goldenhour_pre-}"; v="${v%.sql.gz}" ;;
-            *.nginx.conf) v="${base%.nginx.conf}" ;;
-            *.docker-compose.yml) v="${base%.docker-compose.yml}" ;;
-            *.json) v="${base%.json}" ;;
-            *) continue ;;
-        esac
-        case "$v" in v[0-9]*) ;; *) continue ;; esac
-        seen=0
-        if [ "${#versions[@]}" -gt 0 ]; then
-            for i in "${versions[@]}"; do
-                if [ "$i" = "$v" ]; then seen=1; fi
-            done
-        fi
-        if [ "$seen" -eq 0 ]; then versions+=("$v"); fi
-    done
-    n="${#versions[@]}"
-    [ "$n" -gt 0 ] || return 0
-
-    # Per version: newest file (by mtime) and whether the point is usable.
-    local newest_of=() usable_of=()
-    for ((i = 0; i < n; i++)); do
-        v="${versions[$i]}"
-        set_files_of "$v"
-        newest=""
-        if [ "${#SET_FILES[@]}" -gt 0 ]; then
-            for f in "${SET_FILES[@]}"; do
-                if [ -z "$newest" ] || [ "$f" -nt "$newest" ]; then newest="$f"; fi
-            done
-        fi
-        newest_of[i]="$newest"
-        usable_of[i]=0
-        if [ -f "${RELEASE_DIR}/${v}.json" ] && manifest_complete "${RELEASE_DIR}/${v}.json" \
-            && [ -f "${RELEASE_DIR}/goldenhour_pre-${v}.sql.gz" ]; then
-            usable_of[i]=1
-        fi
-    done
-
-    # A usable point is KEPT when fewer than $keep usable points are strictly newer than it.
-    local kept=() usable_count=0 newer
-    for ((i = 0; i < n; i++)); do
-        [ "${usable_of[$i]}" -eq 1 ] || continue
-        usable_count=$((usable_count + 1))
-        newer=0
-        for ((j = 0; j < n; j++)); do
-            [ "${usable_of[$j]}" -eq 1 ] || continue
-            if [ "${newest_of[$j]}" -nt "${newest_of[$i]}" ]; then newer=$((newer + 1)); fi
-        done
-        if [ "$newer" -lt "$keep" ]; then
-            kept+=("$i")
-            # Files a kept manifest names must survive even if they sit in an otherwise old set.
-            mf="${RELEASE_DIR}/${versions[$i]}.json"
-            for pf in dump nginx_conf compose_file; do
-                name="$(manifest_field "$mf" "$pf")"
-                if [ -n "$name" ]; then protect="${protect}
-${name##*/}"; fi
-            done
-        fi
-    done
-    if [ "$usable_count" -le "$keep" ]; then
-        log "retention: ${usable_count} usable rollback point(s), keeping up to ${keep} — nothing to prune."
-        return 0
-    fi
-
-    remaining="$usable_count"
-    for ((i = 0; i < n; i++)); do
-        v="${versions[$i]}"
-        [ "$v" != "$RELEASE_VERSION" ] || continue
-        # Strictly older than EVERY kept point, i.e. older than the Nth-newest usable one.
-        del=1
-        for j in "${kept[@]}"; do
-            if ! [ "${newest_of[$j]}" -nt "${newest_of[$i]}" ]; then del=0; break; fi
-        done
-        [ "$del" -eq 1 ] || continue
-        set_files_of "$v"
-        [ "${#SET_FILES[@]}" -gt 0 ] || continue
-        for f in "${SET_FILES[@]}"; do
-            case "
-${protect}
-" in
-                *"
-${f##*/}
-"*) log "retention: keeping ${f##*/} (named by a kept manifest)"; continue ;;
-            esac
-            if rm -f -- "$f"; then
-                log "pruned old rollback point: ${f}"
-            else
-                log "WARNING: could not delete ${f}"
-                failed=1
-            fi
-        done
-        if [ "${usable_of[$i]}" -eq 1 ]; then remaining=$((remaining - 1)); fi
-    done
-    log "retention: ${remaining} usable rollback point(s) remain (keep ${keep})."
-    return "$failed"
-}
-
-# --- Preconditions ------------------------------------------------------------
-# Checked separately from the container probe below, which the other two scripts
-# already do (backup-postgres.sh, migrate-pgdata-path.sh). Without it a missing
-# docker binary still fails closed, but reports "goldenhour-db is not running
-# here" — which sends you looking at the container on a host where the problem is
-# the host.
-command -v docker >/dev/null 2>&1 \
-    || { echo "ERROR: docker not found on PATH. This must run on the Docker host." >&2; exit 1; }
-
-# Exact match on a captured value rather than `| grep -q true`. grep's match is
-# unanchored, so it also accepts "untrue" and would accept the struct dump you
-# get if this format string is ever shortened to {{.State}} — which contains the
-# word `true` even for a stopped container, i.e. it would fail OPEN. Comparing
-# the whole value fails closed instead. (No pipe also makes the pipefail/SIGPIPE
-# shape structurally impossible here, though measurement says it never fired:
-# 6000 runs of the piped form, zero spurious failures — the output is 5 bytes.)
-[ "$(docker inspect "$PG_CONTAINER" --format='{{.State.Running}}' 2>/dev/null)" = "true" ] \
-    || { echo "ERROR: ${PG_CONTAINER} is not running here — cannot back up before release." >&2; exit 1; }
-
-# --- Record what is running RIGHT NOW, before anything is pulled --------------
+# --- Reading what is running ---------------------------------------------------
 # Must happen before `docker compose pull`, which overwrites the :latest tag and
 # destroys the only other handle on the outgoing build.
 # Two hops, deliberately. `docker inspect <container>` returns a container object,
@@ -312,10 +110,10 @@ command -v docker >/dev/null 2>&1 \
 digest_of() {
     local container="$1" image_id digest
     image_id="$(docker inspect --format='{{.Image}}' "$container" 2>/dev/null)" || return 0
-    [ -n "$image_id" ] || return 0
+    [[ -n "$image_id" ]] || return 0
     digest="$(docker inspect --format='{{if .RepoDigests}}{{index .RepoDigests 0}}{{end}}' \
         "$image_id" 2>/dev/null || true)"
-    if [ -n "$digest" ]; then
+    if [[ -n "$digest" ]]; then
         printf '%s' "$digest"
         return 0
     fi
@@ -338,7 +136,7 @@ digest_of() {
 # ledger — a manifest pointing at the wrong build is worse than no manifest.
 ledger_digest() {
     local container="$1" running_id="$2"
-    [ -f "$LEDGER" ] || return 0
+    [[ -f "$LEDGER" ]] || return 0
     command -v python3 >/dev/null 2>&1 || return 0
     # stdout is the digest (empty when unusable); any explanation goes to stderr.
     CONTAINER="$container" RUNNING_ID="$running_id" LEDGER="$LEDGER" python3 - <<'PYEOF'
@@ -370,10 +168,257 @@ sys.stdout.write(entry.get("repoDigest", ""))
 PYEOF
 }
 
+# A manifest is only worth keeping (or writing) if it PARSES and names everything a rollback needs: the dump,
+# both digests and the schema version. A grep for the digests would accept a truncated file whose tail is gone.
+manifest_complete() {
+    if command -v python3 >/dev/null 2>&1; then
+        python3 -c '
+import json, sys
+d = json.load(open(sys.argv[1]))
+r = d["rollback_to"]
+assert d["dump"] and r["backend"] and r["frontend"] and r["schema_version"]
+' "$1" >/dev/null 2>&1
+    else
+        jq -e '(.dump | length > 0) and (.rollback_to.backend | length > 0) and (.rollback_to.frontend | length > 0)
+               and (.rollback_to.schema_version | length > 0)' "$1" >/dev/null 2>&1
+    fi
+}
+# Reads one top-level string field of a manifest (empty when absent or unreadable).
+manifest_field() {
+    if command -v python3 >/dev/null 2>&1; then
+        python3 -c '
+import json, sys
+print(json.load(open(sys.argv[1])).get(sys.argv[2]) or "")
+' "$1" "$2" 2>/dev/null || true
+    else
+        jq -r --arg k "$2" '.[$k] // empty' "$1" 2>/dev/null || true
+    fi
+}
+
+# A dump is usable only if the whole file decompresses AND pg_dump got to its end: a dump cut short inside a
+# valid gzip (or an empty one) restores "successfully" into a database with tables missing. The line is not the
+# last one (\unrestrict follows it). Same function in rollback.sh (a test keeps them identical).
+dump_complete() { gunzip -c "$1" 2>/dev/null | tail -n 20 | grep '^-- PostgreSQL database dump complete' >/dev/null; }
+# The image ID the deploy ledger recorded for a container (empty when there is none).
+ledger_image_id() {
+    if command -v python3 >/dev/null 2>&1; then
+        python3 -c '
+import json, sys
+print(json.load(open(sys.argv[1]))["containers"][sys.argv[2]]["imageId"])
+' "$LEDGER" "$1" 2>/dev/null || true
+    else
+        jq -r --arg c "$1" '.containers[$c].imageId // empty' "$LEDGER" 2>/dev/null || true
+    fi
+}
+# True when both containers are running exactly what the last successful deploy started.
+running_matches_ledger() {
+    local container id
+    for container in "$BACKEND_CONTAINER" "$FRONTEND_CONTAINER"; do
+        id="$(docker inspect --format='{{.Image}}' "$container" 2>/dev/null || true)"
+        [[ -n "$id" ]] && [[ "$id" = "$(ledger_image_id "$container")" ]] || return 1
+    done
+}
+usable_existing_manifest() {
+    [[ -f "$MANIFEST_FILE" ]] || return 1
+    manifest_complete "$MANIFEST_FILE" || return 1
+    [[ -f "$DUMP_FILE" ]] || return 1
+    dump_complete "$DUMP_FILE" || return 1
+    # STALE: record-deployed-images.sh writes the ledger after every SUCCESSFUL deploy, with the release it deployed
+    # and the images it started. A ledger newer than this manifest means something went live after the manifest was
+    # taken, and the point is kept only if that was THIS release and it is still what is running (a plain re-run).
+    # Otherwise a later release went live, or failed its checks, or this one was rolled back by hand: either way the
+    # manifest's "outgoing" build and dump are not what this deploy replaces. (An automatic rollback of a FAILED
+    # deploy writes no ledger, so its dump, taken before the release's migrations, is still kept.)
+    if [[ -f "$LEDGER" ]] && [[ "$LEDGER" -nt "$MANIFEST_FILE" ]]; then
+        if [[ "$(manifest_field "$LEDGER" release)" != "$RELEASE_VERSION" ]] || ! running_matches_ledger; then
+            log "the manifest for ${RELEASE_VERSION} is older than the deploy ledger, and what is running is not that"
+            log "release as deployed: it is stale."
+            return 1
+        fi
+    fi
+    return 0
+}
+if usable_existing_manifest; then
+    log "a rollback point for ${RELEASE_VERSION} already exists (${MANIFEST_FILE}) — keeping the first and"
+    log "making no new one: this looks like a re-run of the same tag, and what is running now may already be"
+    log "the new release, so it must not be recorded as the outgoing build."
+    exit 0
+fi
+# Anything else already there is preserved under a new name, never overwritten.
+for stale in "$MANIFEST_FILE" "$DUMP_FILE" "$NGINX_SAVED" "$COMPOSE_SAVED"; do
+    if [[ -e "$stale" ]]; then
+        mv "$stale" "${stale}.unusable-${stamp}"
+        log "WARNING: moved an unusable earlier file aside: ${stale}.unusable-${stamp}"
+    fi
+done
+
+# --- Retention ----------------------------------------------------------------
+# Fills SET_FILES with every existing file of version $1's set (see RETENTION in the header).
+set_files_of() {
+    local v="$1" name f
+    SET_FILES=()
+    for name in "${v}.json" "goldenhour_pre-${v}.sql.gz" "${v}.nginx.conf" "${v}.docker-compose.yml"; do
+        for f in "${RELEASE_DIR}/${name}" "${RELEASE_DIR}/${name}".unusable-*; do
+            case "$f" in *.partial) continue ;; esac
+            if [[ -f "$f" ]] && [[ ! -L "$f" ]]; then SET_FILES+=("$f"); fi
+        done
+    done
+}
+
+# Deletes whole rollback-point sets older than the Nth-newest usable point. Bash 3.2 safe (no associative
+# arrays, no GNU stat/sort); mtimes are compared with -nt. Returns non-zero only to be reported as a warning.
+prune_old_rollback_points() {
+    local keep="$PRE_RELEASE_KEEP" f name base v i j n seen newest failed=0 remaining=0 del protect="" mf pf
+    case "$keep" in
+        ''|*[!0-9]*) log "WARNING: PRE_RELEASE_KEEP='${keep}' is not a whole number >= 1 — pruning nothing."; return 0 ;;
+    esac
+    [[ "${#keep}" -le 6 ]] || keep=999999
+    # Read as DECIMAL: [[ ]] treats a number as arithmetic, where 08 is an error and 010 is 8 (and an error there
+    # once meant every older rollback point was deleted). Digits only is proved by the case above.
+    keep=$((10#$keep))
+    if [[ "$keep" -lt 1 ]]; then
+        log "WARNING: PRE_RELEASE_KEEP='${keep}' is not a whole number >= 1 — pruning nothing."
+        return 0
+    fi
+
+    # Discover versions from every filename shape in the set.
+    local versions=()
+    for f in "${RELEASE_DIR}"/*; do
+        if [[ -f "$f" ]] && [[ ! -L "$f" ]]; then :; else continue; fi
+        name="${f##*/}"
+        case "$name" in *.partial) continue ;; esac
+        base="${name%.unusable-*}"
+        case "$base" in
+            goldenhour_pre-rollback-*) continue ;;
+            goldenhour_pre-*.sql.gz) v="${base#goldenhour_pre-}"; v="${v%.sql.gz}" ;;
+            *.nginx.conf) v="${base%.nginx.conf}" ;;
+            *.docker-compose.yml) v="${base%.docker-compose.yml}" ;;
+            *.json) v="${base%.json}" ;;
+            *) continue ;;
+        esac
+        case "$v" in v[0-9]*) ;; *) continue ;; esac
+        seen=0
+        if [[ "${#versions[@]}" -gt 0 ]]; then
+            for i in "${versions[@]}"; do
+                if [[ "$i" = "$v" ]]; then seen=1; fi
+            done
+        fi
+        if [[ "$seen" -eq 0 ]]; then versions+=("$v"); fi
+    done
+    n="${#versions[@]}"
+    [[ "$n" -gt 0 ]] || return 0
+
+    # Per version: newest file (by mtime) and whether the point is usable (1), not (0), or unverifiable (2).
+    local newest_of=() usable_of=()
+    for ((i = 0; i < n; i++)); do
+        v="${versions[$i]}"
+        set_files_of "$v"
+        newest=""
+        if [[ "${#SET_FILES[@]}" -gt 0 ]]; then
+            for f in "${SET_FILES[@]}"; do
+                if [[ -z "$newest" ]] || [[ "$f" -nt "$newest" ]]; then newest="$f"; fi
+            done
+        fi
+        newest_of[i]="$newest"
+        usable_of[i]=0
+        if [[ -f "${RELEASE_DIR}/${v}.json" ]] && manifest_complete "${RELEASE_DIR}/${v}.json" \
+            && [[ -f "${RELEASE_DIR}/goldenhour_pre-${v}.sql.gz" ]]; then
+            usable_of[i]=1
+            if [[ "$v" != "$RELEASE_VERSION" ]] \
+                && ! dump_complete "${RELEASE_DIR}/goldenhour_pre-${v}.sql.gz"; then
+                usable_of[i]=2
+                log "WARNING: the dump of ${v} is damaged or incomplete: not counted, not deleted. Look at it."
+                # Shown on the deploy run's summary: the log of a green deploy is not read.
+                [[ -z "${GITHUB_ACTIONS:-}" ]] \
+                    || echo "::warning::The pre-release dump of ${v} on the host is damaged or incomplete and was kept. Look at it."
+            fi
+        fi
+    done
+
+    # A usable point is KEPT when fewer than $keep usable points are strictly newer than it.
+    local kept=() usable_count=0 newer
+    for ((i = 0; i < n; i++)); do
+        [[ "${usable_of[$i]}" -eq 1 ]] || continue
+        usable_count=$((usable_count + 1))
+        newer=0
+        for ((j = 0; j < n; j++)); do
+            [[ "${usable_of[$j]}" -eq 1 ]] || continue
+            if [[ "${newest_of[$j]}" -nt "${newest_of[$i]}" ]]; then newer=$((newer + 1)); fi
+        done
+        if [[ "$newer" -lt "$keep" ]]; then
+            kept+=("$i")
+            # Files a kept manifest names must survive even if they sit in an otherwise old set.
+            mf="${RELEASE_DIR}/${versions[$i]}.json"
+            for pf in dump nginx_conf compose_file; do
+                name="$(manifest_field "$mf" "$pf")"
+                if [[ -n "$name" ]]; then protect="${protect}
+${name##*/}"; fi
+            done
+        fi
+    done
+    if [[ "$usable_count" -le "$keep" ]]; then
+        log "retention: ${usable_count} usable rollback point(s), keeping up to ${keep} — nothing to prune."
+        return 0
+    fi
+
+    remaining="$usable_count"
+    for ((i = 0; i < n; i++)); do
+        v="${versions[$i]}"
+        [[ "$v" != "$RELEASE_VERSION" ]] || continue
+        [[ "${usable_of[$i]}" -ne 2 ]] || continue
+        # Strictly older than EVERY kept point, i.e. older than the Nth-newest usable one.
+        del=1
+        for j in "${kept[@]}"; do
+            if ! [[ "${newest_of[$j]}" -nt "${newest_of[$i]}" ]]; then del=0; break; fi
+        done
+        [[ "$del" -eq 1 ]] || continue
+        set_files_of "$v"
+        [[ "${#SET_FILES[@]}" -gt 0 ]] || continue
+        for f in "${SET_FILES[@]}"; do
+            case "
+${protect}
+" in
+                *"
+${f##*/}
+"*) log "retention: keeping ${f##*/} (named by a kept manifest)"; continue ;;
+            esac
+            if rm -f -- "$f"; then
+                log "pruned old rollback point: ${f}"
+            else
+                log "WARNING: could not delete ${f}"
+                failed=1
+            fi
+        done
+        if [[ "${usable_of[$i]}" -eq 1 ]]; then remaining=$((remaining - 1)); fi
+    done
+    log "retention: ${remaining} usable rollback point(s) remain (keep ${keep})."
+    return "$failed"
+}
+
+# --- Preconditions ------------------------------------------------------------
+# Checked separately from the container probe below, which the other two scripts
+# already do (backup-postgres.sh, migrate-pgdata-path.sh). Without it a missing
+# docker binary still fails closed, but reports "goldenhour-db is not running
+# here" — which sends you looking at the container on a host where the problem is
+# the host.
+command -v docker >/dev/null 2>&1 \
+    || { echo "ERROR: docker not found on PATH. This must run on the Docker host." >&2; exit 1; }
+
+# Exact match on a captured value rather than `| grep -q true`. grep's match is
+# unanchored, so it also accepts "untrue" and would accept the struct dump you
+# get if this format string is ever shortened to {{.State}} — which contains the
+# word `true` even for a stopped container, i.e. it would fail OPEN. Comparing
+# the whole value fails closed instead. (No pipe also makes the pipefail/SIGPIPE
+# shape structurally impossible here, though measurement says it never fired:
+# 6000 runs of the piped form, zero spurious failures — the output is 5 bytes.)
+[[ "$(docker inspect "$PG_CONTAINER" --format='{{.State.Running}}' 2>/dev/null)" = "true" ]] \
+    || { echo "ERROR: ${PG_CONTAINER} is not running here — cannot back up before release." >&2; exit 1; }
+
+# --- Record what is running RIGHT NOW, before anything is pulled --------------
 PREV_BACKEND="$(digest_of "$BACKEND_CONTAINER")"
 PREV_FRONTEND="$(digest_of "$FRONTEND_CONTAINER")"
 
-if [ -z "$PREV_BACKEND" ] || [ -z "$PREV_FRONTEND" ]; then
+if [[ -z "$PREV_BACKEND" ]] || [[ -z "$PREV_FRONTEND" ]]; then
     # A locally-built image has no RepoDigest. Better to stop than to write a
     # manifest that looks complete and cannot actually be rolled back to.
     echo "ERROR: could not read image digests (backend='${PREV_BACKEND}' frontend='${PREV_FRONTEND}')." >&2
@@ -439,9 +484,9 @@ if ! docker exec "$PG_CONTAINER" pg_dump -U "$PG_USER" -d "$PG_DB" \
     exit 1
 fi
 
-if ! gzip -t "${DUMP_FILE}.partial"; then
+if ! dump_complete "${DUMP_FILE}.partial"; then
     rm -f "${DUMP_FILE}.partial"
-    echo "ERROR: dump failed its integrity check — aborting the release." >&2
+    echo "ERROR: the dump is damaged or incomplete — aborting the release." >&2
     exit 1
 fi
 
@@ -454,7 +499,7 @@ log "dump written: ${DUMP_FILE} ($(du -h "$DUMP_FILE" | cut -f1))"
 # which is the commit marker, so a manifest never names a file that is not there.
 save_config() {
     local src="$1" dest="$2"
-    if [ -f "$src" ] && cp "$src" "${dest}.partial" && mv "${dest}.partial" "$dest"; then
+    if [[ -f "$src" ]] && cp "$src" "${dest}.partial" && mv "${dest}.partial" "$dest"; then
         log "saved outgoing $(basename "$src"): ${dest}"
         return 0
     fi

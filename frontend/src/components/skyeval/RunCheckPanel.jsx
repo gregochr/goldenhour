@@ -26,6 +26,172 @@ function RowLabel({ children }) {
 
 RowLabel.propTypes = { children: PropTypes.node.isRequired };
 
+/** The model chips and the "Production pair" shortcut. */
+function ModelChips({ models, selected, prodModels, onToggle, onProductionPair }) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Models">
+      {models.map((m) => (
+        <button
+          key={m}
+          type="button"
+          aria-pressed={selected.includes(m)}
+          onClick={() => onToggle(m)}
+          className={selected.includes(m) ? CHIP_ON : CHIP_OFF}
+          data-testid={`sky-eval-check-model-${m}`}
+        >
+          <ModelName model={m} />
+          {prodModels.includes(m) && <ProdTag />}
+        </button>
+      ))}
+      <button
+        type="button"
+        onClick={onProductionPair}
+        className="cursor-pointer text-xs text-tide hover:text-tide-light focus-visible:outline-2 focus-visible:outline-focus"
+        data-testid="sky-eval-check-production-pair"
+      >
+        Production pair
+      </button>
+    </div>
+  );
+}
+
+ModelChips.propTypes = {
+  models: PropTypes.arrayOf(PropTypes.string).isRequired,
+  selected: PropTypes.arrayOf(PropTypes.string).isRequired,
+  prodModels: PropTypes.arrayOf(PropTypes.string).isRequired,
+  onToggle: PropTypes.func.isRequired,
+  onProductionPair: PropTypes.func.isRequired,
+};
+
+/** The runs-per-fixture segments. */
+function RunsChoice({ runs, onChange }) {
+  return (
+    <div className="inline-flex w-fit overflow-hidden rounded-lg border border-edge" role="group" aria-label="Runs per fixture">
+      {RUNS_OPTIONS.map((n, i) => (
+        <button
+          key={n}
+          type="button"
+          aria-pressed={runs === n}
+          onClick={() => onChange(n)}
+          className={`${runs === n ? SEG_ON : SEG_OFF}${i > 0 ? ' border-l border-edge' : ''}`}
+          data-testid={`sky-eval-check-runs-${n}`}
+        >
+          {n}{n === 3 ? ' · quick' : ''}{n === 8 ? ' · same as weekly' : ''}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+RunsChoice.propTypes = { runs: PropTypes.number.isRequired, onChange: PropTypes.func.isRequired };
+
+/** All fixtures, or only those missed last time (disabled when none were). */
+function FixtureChoice({ mode, total, missedCount, onChange }) {
+  return (
+    <div className="inline-flex w-fit overflow-hidden rounded-lg border border-edge" role="group" aria-label="Fixtures">
+      <button
+        type="button"
+        aria-pressed={mode === 'all'}
+        onClick={() => onChange('all')}
+        className={mode === 'all' ? SEG_ON : SEG_OFF}
+        data-testid="sky-eval-check-fixtures-all"
+      >
+        All {total}
+      </button>
+      <button
+        type="button"
+        aria-pressed={mode === 'missed'}
+        disabled={missedCount === 0}
+        onClick={() => onChange('missed')}
+        className={`border-l border-edge ${mode === 'missed' ? SEG_ON : SEG_OFF}`}
+        data-testid="sky-eval-check-fixtures-missed"
+      >
+        Missed last time {'·'} {missedCount}
+      </button>
+    </div>
+  );
+}
+
+FixtureChoice.propTypes = {
+  mode: PropTypes.oneOf(['all', 'missed']).isRequired,
+  total: PropTypes.number.isRequired,
+  missedCount: PropTypes.number.isRequired,
+  onChange: PropTypes.func.isRequired,
+};
+
+/** The build the check will run on. */
+function VersionLine({ head }) {
+  const pushed = head?.committedAt ? `, pushed ${formatAgo(head.committedAt, appNow())}` : '';
+  return (
+    <div className="flex flex-wrap items-baseline gap-2 text-ctl" data-testid="sky-eval-check-version">
+      {head?.sha ? (
+        <>
+          <VersionTag shortSha={head.shortSha} />
+          {head.message && <span>{head.message}</span>}
+          <span className="text-xs text-ink-3">
+            current{pushed}
+          </span>
+        </>
+      ) : (
+        <span className="text-ink-2">version unknown</span>
+      )}
+    </div>
+  );
+}
+
+VersionLine.propTypes = { head: PropTypes.object };
+
+/** The estimate, Cancel and Run check. Both buttons are off while the request is in flight. */
+function CheckFooter({ estimate, submitting, canRun, onCancel, onRun }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3 border-t border-line pt-3">
+      <span className="tabular-nums text-row text-ink-2" data-testid="sky-eval-check-estimate">
+        Estimate{' '}
+        <b className="font-medium text-ink" data-testid="sky-eval-check-cost">
+          {estimate.costGbp == null ? 'no estimate' : `~${formatGbp(estimate.costGbp)}`}
+        </b>
+        {' · '}
+        <b className="font-medium text-ink" data-testid="sky-eval-check-time">
+          {estimate.seconds == null ? 'no estimate' : `~${formatSeconds(estimate.seconds)}`}
+        </b>
+        {' · '}
+        <span data-testid="sky-eval-check-ratings">{estimate.ratings} ratings</span>
+      </span>
+      <span className="flex-1" />
+      <button
+        type="button"
+        onClick={onCancel}
+        disabled={submitting}
+        className="min-h-8 cursor-pointer rounded-lg border border-edge bg-chip px-3 py-1.5 text-ctl font-medium hover:border-ink-3 focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40"
+        data-testid="sky-eval-check-cancel"
+      >
+        Cancel
+      </button>
+      <button
+        type="button"
+        onClick={onRun}
+        disabled={!canRun}
+        className="min-h-8 cursor-pointer rounded-lg bg-ink px-3 py-1.5 text-ctl font-medium text-on-ink focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40"
+        data-testid="sky-eval-check-run"
+      >
+        {submitting ? 'Starting…' : 'Run check'}
+      </button>
+    </div>
+  );
+}
+
+CheckFooter.propTypes = {
+  estimate: PropTypes.shape({
+    ratings: PropTypes.number.isRequired,
+    costGbp: PropTypes.number,
+    seconds: PropTypes.number,
+  }).isRequired,
+  submitting: PropTypes.bool.isRequired,
+  canRun: PropTypes.bool.isRequired,
+  onCancel: PropTypes.func.isRequired,
+  onRun: PropTypes.func.isRequired,
+};
+
 /**
  * The Run a check panel: pick models, repeats per fixture and fixtures, see the estimate, start the check. The
  * check always runs on the current build (HEAD). Submitting is disabled while the request is in flight, so a
@@ -86,120 +252,27 @@ export default function RunCheckPanel({
 
       <div className="grid grid-cols-[130px_minmax(0,1fr)] items-center gap-x-4 gap-y-3 max-[699px]:grid-cols-[minmax(0,1fr)]">
         <RowLabel>Models</RowLabel>
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Models">
-          {chipModels.map((m) => (
-            <button
-              key={m}
-              type="button"
-              aria-pressed={selected.includes(m)}
-              onClick={() => toggle(m)}
-              className={selected.includes(m) ? CHIP_ON : CHIP_OFF}
-              data-testid={`sky-eval-check-model-${m}`}
-            >
-              <ModelName model={m} />
-              {prodModels.includes(m) && <ProdTag />}
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={() => setSelected(prodModels)}
-            className="cursor-pointer text-xs text-tide hover:text-tide-light focus-visible:outline-2 focus-visible:outline-focus"
-            data-testid="sky-eval-check-production-pair"
-          >
-            Production pair
-          </button>
-        </div>
+        <ModelChips
+          models={chipModels}
+          selected={selected}
+          prodModels={prodModels}
+          onToggle={toggle}
+          onProductionPair={() => setSelected(prodModels)}
+        />
 
         <RowLabel>Runs per fixture</RowLabel>
-        <div className="inline-flex w-fit overflow-hidden rounded-lg border border-edge" role="group" aria-label="Runs per fixture">
-          {RUNS_OPTIONS.map((n, i) => (
-            <button
-              key={n}
-              type="button"
-              aria-pressed={runs === n}
-              onClick={() => setRuns(n)}
-              className={`${runs === n ? SEG_ON : SEG_OFF}${i > 0 ? ' border-l border-edge' : ''}`}
-              data-testid={`sky-eval-check-runs-${n}`}
-            >
-              {n}{n === 3 ? ' · quick' : ''}{n === 8 ? ' · same as weekly' : ''}
-            </button>
-          ))}
-        </div>
+        <RunsChoice runs={runs} onChange={setRuns} />
 
         <RowLabel>Fixtures</RowLabel>
-        <div className="inline-flex w-fit overflow-hidden rounded-lg border border-edge" role="group" aria-label="Fixtures">
-          <button
-            type="button"
-            aria-pressed={fixtureMode === 'all'}
-            onClick={() => setFixtureMode('all')}
-            className={fixtureMode === 'all' ? SEG_ON : SEG_OFF}
-            data-testid="sky-eval-check-fixtures-all"
-          >
-            All {fixtures.length}
-          </button>
-          <button
-            type="button"
-            aria-pressed={fixtureMode === 'missed'}
-            disabled={missed.length === 0}
-            onClick={() => setFixtureMode('missed')}
-            className={`border-l border-edge ${fixtureMode === 'missed' ? SEG_ON : SEG_OFF}`}
-            data-testid="sky-eval-check-fixtures-missed"
-          >
-            Missed last time {'·'} {missed.length}
-          </button>
-        </div>
+        <FixtureChoice mode={fixtureMode} total={fixtures.length} missedCount={missed.length} onChange={setFixtureMode} />
 
         <RowLabel>Version</RowLabel>
-        <div className="flex flex-wrap items-baseline gap-2 text-ctl" data-testid="sky-eval-check-version">
-          {head?.sha ? (
-            <>
-              <VersionTag shortSha={head.shortSha} />
-              {head.message && <span>{head.message}</span>}
-              <span className="text-xs text-ink-3">
-                current{head.committedAt ? `, pushed ${formatAgo(head.committedAt, appNow())}` : ''}
-              </span>
-            </>
-          ) : (
-            <span className="text-ink-2">version unknown</span>
-          )}
-        </div>
+        <VersionLine head={head} />
       </div>
 
       <ErrorBanner message={error} data-testid="sky-eval-check-error" />
 
-      <div className="flex flex-wrap items-center gap-3 border-t border-line pt-3">
-        <span className="tabular-nums text-row text-ink-2" data-testid="sky-eval-check-estimate">
-          Estimate{' '}
-          <b className="font-medium text-ink" data-testid="sky-eval-check-cost">
-            {estimate.costGbp == null ? 'no estimate' : `~${formatGbp(estimate.costGbp)}`}
-          </b>
-          {' · '}
-          <b className="font-medium text-ink" data-testid="sky-eval-check-time">
-            {estimate.seconds == null ? 'no estimate' : `~${formatSeconds(estimate.seconds)}`}
-          </b>
-          {' · '}
-          <span data-testid="sky-eval-check-ratings">{estimate.ratings} ratings</span>
-        </span>
-        <span className="flex-1" />
-        <button
-          type="button"
-          onClick={onClose}
-          disabled={submitting}
-          className="min-h-8 cursor-pointer rounded-lg border border-edge bg-chip px-3 py-1.5 text-ctl font-medium hover:border-ink-3 focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40"
-          data-testid="sky-eval-check-cancel"
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          onClick={submit}
-          disabled={!canRun}
-          className="min-h-8 cursor-pointer rounded-lg bg-ink px-3 py-1.5 text-ctl font-medium text-on-ink focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40"
-          data-testid="sky-eval-check-run"
-        >
-          {submitting ? 'Starting…' : 'Run check'}
-        </button>
-      </div>
+      <CheckFooter estimate={estimate} submitting={submitting} canRun={canRun} onCancel={onClose} onRun={submit} />
     </section>
   );
 }

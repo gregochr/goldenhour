@@ -47,7 +47,7 @@ describe('AskConversation — what each refusal in the API table shows', () => {
     await tryAsk();
 
     expect(screen.getByTestId('ask-input-error')).toHaveTextContent('The question contains characters we cannot use.');
-    expect(ctx.phase).toBe('empty');
+    expect(ctx.current.phase).toBe('empty');
     expect(screen.getByTestId('ask-ready-list')).toBeInTheDocument();
     expect(screen.queryByTestId('ask-error')).toBeNull();
   });
@@ -69,7 +69,7 @@ describe('AskConversation — what each refusal in the API table shows', () => {
 
     expect(screen.getByTestId('ask-input-error')).toHaveTextContent('Slow down a moment.');
     expect(screen.getByTestId('ask-summary')).toHaveTextContent('Whitby is the best of tonight');
-    expect(ctx.typedDisabled).toBe(false);
+    expect(ctx.current.typedDisabled).toBe(false);
   });
 
   it.each([
@@ -81,8 +81,8 @@ describe('AskConversation — what each refusal in the API table shows', () => {
 
     expect(screen.getByTestId('ask-input-error')).toHaveTextContent(error);
     // The settings read cannot say so (it still reports three left), so the refusal is remembered.
-    expect(ctx.allowance.left).toBe(3);
-    expect(ctx.typedDisabled).toBe(true);
+    expect(ctx.current.allowance.left).toBe(3);
+    expect(ctx.current.typedDisabled).toBe(true);
     expect(screen.getByTestId('ask-ready-BEST_NEXT')).toBeEnabled();
     fireEvent.click(screen.getByTestId('ask-ready-BEST_NEXT'));
     await finishOpening();
@@ -97,7 +97,7 @@ describe('AskConversation — what each refusal in the API table shows', () => {
     await askTyped('Where is good?', { view: 'plan' });
 
     expect(screen.getByTestId('ask-input-error')).toHaveTextContent('unavailable right now');
-    await waitFor(() => expect(ctx.typedDisabled).toBe(true));
+    await waitFor(() => expect(ctx.current.typedDisabled).toBe(true));
   });
 
   it('503 TYPED_UNAVAILABLE is transient: once the server says typed questions are back, they are on', async () => {
@@ -108,7 +108,7 @@ describe('AskConversation — what each refusal in the API table shows', () => {
     await askTyped('Where is good?', { view: 'plan' });
 
     await waitFor(() => expect(getAskSettings).toHaveBeenCalledTimes(2));
-    expect(ctx.typedDisabled).toBe(false);
+    expect(ctx.current.typedDisabled).toBe(false);
   });
 
   it.each([
@@ -131,13 +131,13 @@ describe('AskConversation — what each refusal in the API table shows', () => {
     it('turns typed questions back on once the UK date has moved, however the tab is woken', async () => {
       ask.mockRejectedValue(refusal(429, 'DAILY_LIMIT', 'That’s the most.'));
       await tryAsk();
-      expect(ctx.typedDisabled).toBe(true);
+      expect(ctx.current.typedDisabled).toBe(true);
       getAskSettings.mockResolvedValue(settings());
 
       vi.setSystemTime(afterUkMidnight);
       act(() => { window.dispatchEvent(new Event('focus')); });
 
-      await waitFor(() => expect(ctx.typedDisabled).toBe(false));
+      await waitFor(() => expect(ctx.current.typedDisabled).toBe(false));
     });
 
     it('keeps them off at 22:30 UTC, which is 23:30 BST: the UK day has not turned yet', async () => {
@@ -148,20 +148,20 @@ describe('AskConversation — what each refusal in the API table shows', () => {
       vi.setSystemTime(new Date('2026-10-05T22:30:00Z'));
       act(() => { window.dispatchEvent(new Event('focus')); });
 
-      expect(ctx.typedDisabled).toBe(true);
+      expect(ctx.current.typedDisabled).toBe(true);
     });
   });
 
   it('turns typed questions off when the server says none are left, and on at one', async () => {
     getAskSettings.mockResolvedValue(settings({ used: 3, left: 0 }));
     const view = await renderAsk();
-    await waitFor(() => expect(ctx.typedDisabled).toBe(true));
+    await waitFor(() => expect(ctx.current.typedDisabled).toBe(true));
     view.unmount();
 
     getAskSettings.mockResolvedValue(settings({ used: 2, left: 1 }));
     await renderAsk();
-    await waitFor(() => expect(ctx.allowance.left).toBe(1));
-    expect(ctx.typedDisabled).toBe(false);
+    await waitFor(() => expect(ctx.current.allowance.left).toBe(1));
+    expect(ctx.current.typedDisabled).toBe(false);
   });
 
   it('re-reads the allowance after a refusal that moved it, and not after one that did not', async () => {
@@ -183,8 +183,8 @@ describe('AskConversation — what each refusal in the API table shows', () => {
     ask.mockRejectedValue(refusal(404, null, null));
     await tryAsk();
 
-    expect(ctx.availability).toBe('off');
-    expect(ctx.phase).toBe('empty');
+    expect(ctx.current.availability).toBe('off');
+    expect(ctx.current.phase).toBe('empty');
     expect(screen.queryByTestId('ask-error')).toBeNull();
   });
 
@@ -195,7 +195,7 @@ describe('AskConversation — what each refusal in the API table shows', () => {
 
     await renderAsk();
 
-    await waitFor(() => expect(ctx.availability).toBe('off'));
+    await waitFor(() => expect(ctx.current.availability).toBe('off'));
   });
 
   describe('availability — what a surface shows before and after the server has said', () => {
@@ -203,11 +203,11 @@ describe('AskConversation — what each refusal in the API table shows', () => {
       let answer;
       getAskSettings.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
       await renderAsk();
-      expect(ctx.availability).toBe('pending');
+      expect(ctx.current.availability).toBe('pending');
 
       await act(async () => { answer(settings()); });
 
-      expect(ctx.availability).toBe('on');
+      expect(ctx.current.availability).toBe('on');
     });
 
     it('is down — shown, but disabled — when the first read fails and nothing is known', async () => {
@@ -215,37 +215,37 @@ describe('AskConversation — what each refusal in the API table shows', () => {
 
       await renderAsk();
 
-      await waitFor(() => expect(ctx.availability).toBe('down'));
+      await waitFor(() => expect(ctx.current.availability).toBe('down'));
     });
 
     it('stays on when a LATER read fails: what was last said still stands', async () => {
       await renderAsk();
-      await waitFor(() => expect(ctx.availability).toBe('on'));
+      await waitFor(() => expect(ctx.current.availability).toBe('on'));
       getAskSettings.mockRejectedValue(refusal(500, null, null));
-      act(() => ctx.allowance.refetch());
+      act(() => ctx.current.allowance.refetch());
 
-      await waitFor(() => expect(ctx.allowance.status).toBe('failed'));
-      expect(ctx.availability).toBe('on');
+      await waitFor(() => expect(ctx.current.allowance.status).toBe('failed'));
+      expect(ctx.current.availability).toBe('on');
     });
 
     it('keeps typed questions OFF until the server has answered, and on once it has', async () => {
       let answer;
       getAskSettings.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
       await renderAsk();
-      expect(ctx.availability).toBe('pending');
-      expect(ctx.typedDisabled).toBe(true);
+      expect(ctx.current.availability).toBe('pending');
+      expect(ctx.current.typedDisabled).toBe(true);
 
       await act(async () => { answer(settings()); });
 
-      expect(ctx.typedDisabled).toBe(false);
+      expect(ctx.current.typedDisabled).toBe(false);
     });
 
     it('keeps typed questions OFF when the server cannot be reached', async () => {
       getAskSettings.mockRejectedValue(refusal(null, null, null));
       await renderAsk();
 
-      await waitFor(() => expect(ctx.availability).toBe('down'));
-      expect(ctx.typedDisabled).toBe(true);
+      await waitFor(() => expect(ctx.current.availability).toBe('down'));
+      expect(ctx.current.typedDisabled).toBe(true);
     });
 
     it('is OFF with no provider at all, so a shell rendered without one draws no Ask', () => {

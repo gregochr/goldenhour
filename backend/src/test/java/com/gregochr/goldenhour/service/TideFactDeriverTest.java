@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import static org.mockito.Mockito.mock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -60,7 +61,7 @@ class TideFactDeriverTest {
     private SolarService solarService;
 
     private TideFactDeriver deriver() {
-        return new TideFactDeriver(tideService, lunarPhaseService, solarService);
+        return new TideFactDeriver(tideService, lunarPhaseService, solarService, mock(TideLevelIndex.class));
     }
 
     private static final Long LOC_ID = 7L;

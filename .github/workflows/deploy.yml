@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Log in to GHCR
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -41,7 +41,7 @@ jobs:
           echo "MESSAGE=$(git log -1 --format=%s | tr -d '\r\n')" >> "$GITHUB_OUTPUT"
 
       - name: Build and push backend image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5.4.0
         with:
           context: .
           file: backend/Dockerfile
@@ -57,7 +57,7 @@ jobs:
             ghcr.io/gregochr/goldenhour-backend:${{ steps.tag.outputs.VERSION }}
 
       - name: Build and push frontend image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5.4.0
         with:
           context: ./frontend
           file: frontend/Dockerfile
@@ -109,7 +109,7 @@ jobs:
           fi
 
       - name: Deploy via SSH
-        uses: appleboy/ssh-action@v1
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
         env:
           RELEASE_VERSION: ${{ github.ref_name }}
           # So prod-health.sh's ::error:: lines are parsed as annotations on this
@@ -125,6 +125,11 @@ jobs:
           SMOKE_LOGIN_REQUIRED: ${{ vars.SMOKE_LOGIN_REQUIRED }}
           SMOKE_DEPLOY_PASSWORD: ${{ secrets.SMOKE_DEPLOY_PASSWORD }}
         with:
+          # The action is a shell wrapper that downloads the drone-ssh program from its GitHub releases when it
+          # runs, so pinning the action alone would not pin what logs in to production. 1.8.2 is what the pinned
+          # commit fetches by default. Dependabot does not update this line: when it bumps the action above, read
+          # the new commit's entrypoint.sh and move this with it, and the '1.8.2' in scripts/test/deploy-yml.test.sh.
+          version: '1.8.2'
           host: 100.76.73.16
           username: gregochr
           key: ${{ secrets.DEPLOY_SSH_KEY }}
@@ -163,8 +168,8 @@ jobs:
             # The tag's whole scripts/ directory, in one temporary directory with its layout intact, so a
             # script can source a sibling (auto-rollback.sh sources lib/release-manifest.sh) and call another
             # (prod-health.sh, post-deploy-smoke.sh). The earlier one-file-at-a-time copies into /tmp could
-            # not do that. rollback.sh, the manual Plan B, deliberately does NOT depend on this: it runs from
-            # the host's own working copy and keeps its own manifest reader.
+            # not do that. rollback.sh, the manual Plan B, is run by hand from ~/goldenhour/scripts, where a
+            # copy from this tag is installed below; it keeps its own manifest reader and needs no other file.
             SCRIPTS_TMP="$(mktemp -d /tmp/goldenhour-release-scripts.XXXXXX)"
             trap 'rm -rf "$SCRIPTS_TMP"' EXIT
             # Two steps, not a pipe: a pipeline's status is tar's, so a failed `git archive` (an unknown tag)
@@ -187,6 +192,25 @@ jobs:
             # put configuration back with the images. Run after the `git show` lines it would save the
             # new ones. It never overwrites an existing rollback point for this tag (a re-run keeps the first).
             COMPOSE_DIR="$HOME/goldenhour" bash "${RELEASE_SCRIPTS}/pre-release-backup.sh" "${RELEASE_VERSION}"
+
+            # The manual rollback is run from ~/goldenhour/scripts, which nothing else updates. Install this tag's
+            # rollback.sh now: the backup above has just written the rollback point it will read, and nothing has
+            # been changed or started yet, so it is there whatever happens next. A new file is renamed into place,
+            # never written over, because bash reads a script as it runs and a rollback may be running it. A failure
+            # here is a warning and never fails the deploy. [ ], not [[ ]]: the login shell that runs this may be sh.
+            ROLLBACK_DIR="$HOME/goldenhour/scripts"
+            ROLLBACK_NEW=""
+            if ! { mkdir -p "$ROLLBACK_DIR" \
+                   && [ ! -d "${ROLLBACK_DIR}/rollback.sh" ] \
+                   && ROLLBACK_NEW="$(mktemp "${ROLLBACK_DIR}/.rollback.sh.XXXXXX")" \
+                   && cp "${RELEASE_SCRIPTS}/rollback.sh" "$ROLLBACK_NEW" \
+                   && [ -s "$ROLLBACK_NEW" ] \
+                   && bash -n "$ROLLBACK_NEW" \
+                   && chmod 755 "$ROLLBACK_NEW" \
+                   && mv -f "$ROLLBACK_NEW" "${ROLLBACK_DIR}/rollback.sh"; }; then
+              [ -z "$ROLLBACK_NEW" ] || rm -f "$ROLLBACK_NEW" || true
+              echo "::warning::could not put rollback.sh from ${RELEASE_VERSION} into ${ROLLBACK_DIR}: the copy there is older." >&2
+            fi
 
             # `docker compose` reads these from THIS directory, so a stale tree
             # ships new images against months-old config. nginx.conf matters most:
@@ -288,7 +312,7 @@ jobs:
               # the time this runs, and a missing ledger costs only the next release's
               # fallback, not this one's success. ONLY on success: a failed or rolled-back
               # release must not be recorded as the one that is running.
-              bash "${RELEASE_SCRIPTS}/record-deployed-images.sh" || true
+              RELEASE_VERSION="${RELEASE_VERSION}" bash "${RELEASE_SCRIPTS}/record-deployed-images.sh" || true
               exit 0
             fi
 

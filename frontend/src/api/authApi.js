@@ -1,4 +1,4 @@
-import apiClient, { SKIP_AUTH_REFRESH } from './axiosClient.js';
+import apiClient, { ACCESS_TOKEN_FIELD, SKIP_AUTH_REFRESH } from './axiosClient.js';
 
 const BASE_URL = '/api/auth';
 
@@ -31,10 +31,14 @@ export async function refreshAccessToken(refreshToken) {
  * Revokes the refresh token and logs the user out.
  *
  * @param {string} refreshToken - The raw refresh token to revoke.
+ * @param {string} [accessToken] - The access token of the same session, when it is not the stored one.
+ *   The server falls back to the bearer's account if the refresh token is already dead, so revoking
+ *   another session's token must not carry the stored bearer.
  * @returns {Promise<void>}
  */
-export async function logout(refreshToken) {
-  await apiClient.post(`${BASE_URL}/logout`, { refreshToken }, { [SKIP_AUTH_REFRESH]: true });
+export async function logout(refreshToken, accessToken) {
+  await apiClient.post(`${BASE_URL}/logout`, { refreshToken },
+    { [SKIP_AUTH_REFRESH]: true, [ACCESS_TOKEN_FIELD]: accessToken });
 }
 
 /**
@@ -58,16 +62,19 @@ export async function changePassword(currentPassword, newPassword, turnstileToke
 /**
  * Registers a new user with email verification.
  *
- * @param {string} username - The desired login name.
- * @param {string} email - The user's email address.
- * @param {string} turnstileToken - Cloudflare Turnstile verification token.
- * @param {boolean} marketingEmailOptIn - Whether the user opts in to marketing emails.
- * @param {boolean} termsAccepted - Whether the user accepted the Terms & Conditions and Privacy Policy.
- * @param {string|null} [inviteToken] - A waitlist invitation token from the emailed link; sent only when present.
+ * @param {object} details - what the registration form holds.
+ * @param {string} details.username - The desired login name.
+ * @param {string} details.email - The user's email address.
+ * @param {string} details.turnstileToken - Cloudflare Turnstile verification token.
+ * @param {boolean} details.marketingEmailOptIn - Whether the user opts in to marketing emails.
+ * @param {boolean} details.termsAccepted - Whether the user accepted the Terms & Conditions and Privacy Policy.
+ * @param {string|null} [details.inviteToken] - A waitlist invitation token from the emailed link; sent only when
+ *   present.
  * @returns {Promise<{message: string, email: string}>}
  */
-export async function register(username, email, turnstileToken, marketingEmailOptIn, termsAccepted,
-  inviteToken = null) {
+export async function register({
+  username, email, turnstileToken, marketingEmailOptIn, termsAccepted, inviteToken = null,
+}) {
   const response = await apiClient.post(`${BASE_URL}/register`, {
     username, email, turnstileToken, marketingEmailOptIn: String(marketingEmailOptIn),
     termsAccepted: String(termsAccepted),

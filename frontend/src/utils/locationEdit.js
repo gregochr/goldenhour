@@ -46,7 +46,7 @@ export function typesOrDefault(types) {
 export function parseMetres(value) {
   if (value === '' || value == null) return null;
   const n = Number(value);
-  return Number.isFinite(n) ? Math.round(n) : NaN;
+  return Number.isFinite(n) ? Math.round(n) : Number.NaN;
 }
 
 /** The tide point a form holds as the new server baseline after a save, or null when it holds none. */
@@ -90,9 +90,9 @@ export function drivePointPayload(values) {
 
 /** True when the edited lat/lon text is a valid coordinate pair. */
 export function coordsValid(lat, lon) {
-  const a = parseFloat(lat);
-  const b = parseFloat(lon);
-  return !isNaN(a) && a >= -90 && a <= 90 && !isNaN(b) && b >= -180 && b <= 180;
+  const a = Number.parseFloat(lat);
+  const b = Number.parseFloat(lon);
+  return !Number.isNaN(a) && a >= -90 && a <= 90 && !Number.isNaN(b) && b >= -180 && b <= 180;
 }
 
 /** True when an elevation edit moves an overlooks-water site across the 200 m inversion threshold. */
@@ -106,9 +106,9 @@ export function crossesInversionThreshold(values) {
 
 /** True when the edited lat/lon differ from the stored coordinates. */
 export function coordinatesChanged(values) {
-  const lat = parseFloat(values.lat);
-  const lon = parseFloat(values.lon);
-  if (isNaN(lat) || isNaN(lon)) return false;
+  const lat = Number.parseFloat(values.lat);
+  const lon = Number.parseFloat(values.lon);
+  if (Number.isNaN(lat) || Number.isNaN(lon)) return false;
   return lat !== values.latBaseline || lon !== values.lonBaseline;
 }
 
@@ -430,10 +430,10 @@ export function planEditSave(values) {
  * @internal Exported for tests; callers use planEditSave / planAdd.
  */
 export function coordinateError(latText, lonText) {
-  const lat = parseFloat(latText);
-  const lon = parseFloat(lonText);
-  if (isNaN(lat) || lat < -90 || lat > 90) return { error: EDIT_ERROR_FIELDS.lat, field: 'lat' };
-  if (isNaN(lon) || lon < -180 || lon > 180) return { error: EDIT_ERROR_FIELDS.lon, field: 'lon' };
+  const lat = Number.parseFloat(latText);
+  const lon = Number.parseFloat(lonText);
+  if (Number.isNaN(lat) || lat < -90 || lat > 90) return { error: EDIT_ERROR_FIELDS.lat, field: 'lat' };
+  if (Number.isNaN(lon) || lon < -180 || lon > 180) return { error: EDIT_ERROR_FIELDS.lon, field: 'lon' };
   return null;
 }
 
@@ -470,8 +470,8 @@ export function subRegionChange(values) {
 export function editPayload(values, coastal, [heightFields, tideFields, driveFields]) {
   return {
     name: values.name.trim(),
-    lat: parseFloat(values.lat),
-    lon: parseFloat(values.lon),
+    lat: Number.parseFloat(values.lat),
+    lon: Number.parseFloat(values.lon),
     solarEventTypes: values.solarEventTypes,
     locationTypes: values.locationTypes,
     tideTypes: coastal ? values.tideTypes : [],
@@ -506,8 +506,23 @@ export function withSavedBaselines(prev) {
     tideBaseline: tidePointBaseline(prev),
     drivePointBaseline: prev.drivePoint ? { ...prev.drivePoint } : null,
     drivePointRequired: false,
-    latBaseline: parseFloat(prev.lat),
-    lonBaseline: parseFloat(prev.lon),
+    latBaseline: Number.parseFloat(prev.lat),
+    lonBaseline: Number.parseFloat(prev.lon),
+  };
+}
+
+/**
+ * The sentence and the kind of a refused add or edit save. A 422 {@code NO_ROAD_ROUTE} means no road reaches the
+ * place (a new one, a moved pin, a cleared drive point, or the drive point itself), so the sentence belongs to the
+ * drive-point field, which becomes required (reach-scoped-card-plan R1c).
+ *
+ * @param {object} err what the save threw
+ * @returns {{message: string, noRoute: boolean}}
+ */
+export function locationSaveFailure(err) {
+  return {
+    message: err?.response?.data?.error ?? err.message ?? 'Failed to save location.',
+    noRoute: err?.response?.status === 422 && err.response.data?.code === 'NO_ROAD_ROUTE',
   };
 }
 
@@ -616,8 +631,8 @@ export function planManualAdd(form, common) {
   return {
     payload: {
       name,
-      lat: parseFloat(form.manualLat),
-      lon: parseFloat(form.manualLon),
+      lat: Number.parseFloat(form.manualLat),
+      lon: Number.parseFloat(form.manualLon),
       ...common,
       ...EMPTY_ENRICHMENT,
     },

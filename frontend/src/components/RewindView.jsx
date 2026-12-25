@@ -1,43 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getRewindEvents } from '../api/rewindApi.js';
-import { setRewind } from '../utils/rewind.js';
-import { formatDateLabel, formatEventTimeUk } from '../utils/conversions.js';
+import RewindCustomMoment from './rewind/RewindCustomMoment.jsx';
+import RewindEventRow from './rewind/RewindEventRow.jsx';
+import { DEFAULT_MAX_AGE_DAYS } from './rewind/rewindBounds.js';
 
-const EVENT_WORD = { SUNRISE: 'Sunrise', SUNSET: 'Sunset' };
-
-/**
- * The backend's bound on a rewind, in days, until the payload has said what it is (`maxAgeDays`,
- * served beside the events off the filter's own constant). The custom-moment input is offered
- * while the events are still loading and after a failed load, and those two states are the only
- * readers of this copy; a loaded view, an empty roster included, reads the served figure.
- */
-const DEFAULT_MAX_AGE_DAYS = 3;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** A Date as a `datetime-local` value in the browser's own zone, "YYYY-MM-DDTHH:MM". */
-function toLocalInputValue(date) {
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-    + `T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
-/**
- * Whether a `datetime-local` value names a moment the backend will accept: readable, not in the
- * future, not more than `maxAgeDays` days ago. Mirrors `RewindFilter`'s own two bounds so the
- * button is disabled where the request would be a 400.
- */
-export function customInRange(value, now = new Date(), maxAgeDays = DEFAULT_MAX_AGE_DAYS) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return false;
-  const ms = date.getTime();
-  return ms <= now.getTime() && ms >= now.getTime() - maxAgeDays * DAY_MS;
-}
-
-/** "Sun 4 Oct" for a YYYY-MM-DD date — the app's own day label, never "Today"/"Tomorrow" here. */
-function dayLabel(dateStr) {
-  return formatDateLabel(dateStr, undefined, true);
-}
+export { customInRange } from './rewind/rewindBounds.js';
 
 /**
  * Admin tool: rewind the app to just before a recent solar event, so the Plan and Map tabs render
@@ -53,7 +20,6 @@ function dayLabel(dateStr) {
 export default function RewindView() {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
-  const [custom, setCustom] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -65,28 +31,10 @@ export default function RewindView() {
   }, []);
 
   useEffect(() => {
-    (async () => { await load(); })();
+    void (async () => { await load(); })();
   }, [load]);
 
-  const rewindToEvent = (event) => {
-    setRewind(event.rewindTo, { date: event.date, eventType: event.eventType });
-  };
-
-  // Read at render so the bounds move with the clock while the view stays open.
-  const wallNow = new Date();
   const maxAgeDays = data?.maxAgeDays ?? DEFAULT_MAX_AGE_DAYS;
-
-  const rewindToCustom = () => {
-    if (!customInRange(custom, new Date(), maxAgeDays)) return;
-    setRewind(new Date(custom).toISOString());
-  };
-
-  const builtAfter = (event) => data?.briefingGeneratedAt
-    && new Date(data.briefingGeneratedAt).getTime() > new Date(event.rewindTo).getTime();
-  // Passed, and its day is still in the current briefing: the briefing is rebuilt for the real
-  // today onward every cycle, and the Plan tab can only show a day that build kept — a rewind to
-  // a day it dropped would restore the Map tab and leave the Plan tab empty (Codex review, #998).
-  const offerable = (event) => event.passed && event.inBriefing;
 
   return (
     <div className="flex flex-col gap-5" data-testid="rewind-view">
@@ -104,80 +52,17 @@ export default function RewindView() {
           {data.events.length === 0 && (
             <li className="text-sm text-ink-3">No sky locations to time an event across.</li>
           )}
-          {data.events.map((event) => {
-            const key = `${event.date}-${event.eventType}`;
-            return (
-              <li
-                key={key}
-                data-testid={`rewind-event-${key}`}
-                className="flex flex-wrap items-center justify-between gap-3 rounded border border-line bg-surface px-3 py-2"
-              >
-                <div className="flex flex-col">
-                  <span className="text-sm text-ink">
-                    {EVENT_WORD[event.eventType] ?? event.eventType} · {dayLabel(event.date)}
-                  </span>
-                  <span className="text-xs text-ink-3">
-                    {formatEventTimeUk(event.earliest)}–{formatEventTimeUk(event.latest)} UK across
-                    {' '}{event.locationCount} {event.locationCount === 1 ? 'location' : 'locations'}
-                    {event.passed ? '' : ' · still ahead'}
-                    {event.passed && !event.inBriefing ? ' · no longer in the forecast' : ''}
-                  </span>
-                  {event.passed && !event.inBriefing && (
-                    <span className="text-xs text-ink-3" data-testid={`rewind-not-briefed-${key}`}>
-                      The briefing has been rebuilt since and no longer holds this day, so This week
-                      cannot show it.
-                    </span>
-                  )}
-                  {event.passed && builtAfter(event) && (
-                    <span className="text-xs text-ink-3" data-testid={`rewind-built-after-${key}`}>
-                      Forecast last built {formatEventTimeUk(data.briefingGeneratedAt)} UK, after this
-                      moment — a passed window is not re-scored, so it normally still matches.
-                    </span>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  data-testid={`rewind-to-${key}`}
-                  disabled={!offerable(event)}
-                  aria-label={`Rewind to ${formatEventTimeUk(event.rewindTo)}, before the ${(EVENT_WORD[event.eventType] ?? event.eventType).toLowerCase()} of ${dayLabel(event.date)}`}
-                  onClick={() => rewindToEvent(event)}
-                  className="rounded bg-surface border border-edge px-3 py-1 text-xs font-semibold text-ink hover:border-on disabled:cursor-not-allowed disabled:opacity-40 max-[639px]:min-h-11"
-                >
-                  Rewind to {formatEventTimeUk(event.rewindTo)}
-                </button>
-              </li>
-            );
-          })}
+          {data.events.map((event) => (
+            <RewindEventRow
+              key={`${event.date}-${event.eventType}`}
+              event={event}
+              briefingGeneratedAt={data.briefingGeneratedAt}
+            />
+          ))}
         </ul>
       )}
 
-      <div className="flex flex-col gap-2 border-t border-line pt-3">
-        <label className="text-xs text-ink-3" htmlFor="rewind-custom">
-          Or a moment of your own, in your browser’s time zone — within the last {maxAgeDays} days.
-          This week shows only the days the current briefing holds.
-        </label>
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            id="rewind-custom"
-            type="datetime-local"
-            value={custom}
-            min={toLocalInputValue(new Date(wallNow.getTime() - maxAgeDays * DAY_MS))}
-            max={toLocalInputValue(wallNow)}
-            onChange={(e) => setCustom(e.target.value)}
-            className="rounded border border-edge bg-surface px-2 py-1 text-sm text-ink max-[639px]:min-h-11"
-            data-testid="rewind-custom"
-          />
-          <button
-            type="button"
-            data-testid="rewind-custom-go"
-            disabled={!customInRange(custom, wallNow, maxAgeDays)}
-            onClick={rewindToCustom}
-            className="rounded bg-surface border border-edge px-3 py-1 text-xs font-semibold text-ink hover:border-on disabled:cursor-not-allowed disabled:opacity-40 max-[639px]:min-h-11"
-          >
-            Rewind
-          </button>
-        </div>
-      </div>
+      <RewindCustomMoment maxAgeDays={maxAgeDays} />
 
       <p className="text-xs text-ink-3">
         A rewind turns the clock back, not the data: you see today’s forecast as of that moment, and

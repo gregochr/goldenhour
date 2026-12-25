@@ -39,6 +39,9 @@ new_case() {
     echo "NEW nginx" > "$CASE/tagfiles/nginx.conf"
     printf 'services:\n  goldenhour-db:\n    volumes:\n      - pgdata:/var/lib/postgresql/data\n' > "$CASE/tagfiles/docker-compose.yml"
     cp "$REPO/scripts/lib/release-manifest.sh" "$CASE/fixture/scripts/lib/"
+    printf '#!/bin/bash\necho "the tag copy"\n' > "$CASE/fixture/scripts/rollback.sh"
+    mkdir "$CASE/home/goldenhour/scripts"
+    printf '#!/bin/bash\necho "months old"\n' > "$CASE/home/goldenhour/scripts/rollback.sh"
 
     # The stub release scripts record WHAT they saw into $EVENTS and exit as the case dictates.
     cat > "$CASE/fixture/scripts/pre-release-backup.sh" <<'EOF'
@@ -90,6 +93,13 @@ EOF
 for a in "$@"; do case "$a" in /home/gregochr/*) exit 0 ;; esac; done
 exec /bin/mkdir "$@"
 EOF
+    # Records what the script creates, so the cleanup check below looks at this run's own directory only.
+    cat > "$CASE/bin/mktemp" <<EOF
+#!/bin/bash
+made="\$("$(PATH="$ORIGINAL_PATH" command -v mktemp)" "\$@")" || exit
+echo "\$made" >> "$CASE/mktemp.log"
+echo "\$made"
+EOF
     chmod +x "$CASE"/bin/* "$CASE"/fixture/scripts/*.sh
 
     : > "$CASE/events.log"
@@ -118,7 +128,9 @@ assert_contains "the smoke sees the version and the password" "$EV" "smoke versi
 assert_contains "images are recorded on success" "$EV" "record"
 assert_not_contains "no rollback" "$EV" "rollback"
 assert_not_contains "the password is never printed" "$OUT" "$SECRET"
-assert_eq "the scripts directory was cleaned up" 0 "$(find /tmp -maxdepth 1 -name 'goldenhour-release-scripts.*' -newer "$CASE/deploy-script.sh" 2>/dev/null | wc -l)"
+SCRIPTS_DIR="$(grep '^/tmp/goldenhour-release-scripts\.' "$CASE/mktemp.log")"
+assert_contains "the script made its scripts directory" "$SCRIPTS_DIR" "/tmp/goldenhour-release-scripts."
+assert_eq "the scripts directory was cleaned up" gone "$([[ -e "$SCRIPTS_DIR" ]] && echo left || echo gone)"
 
 echo "-- no smoke password configured: the smoke is still run, and sees none"
 new_case
@@ -283,6 +295,78 @@ export STUB_SMOKE_RC=7 SMOKE_ENFORCE=true
 run_deploy
 assert_eq "exit 3" 3 "$RC"
 assert_not_contains "no rollback" "$EV" "rollback"
+
+installed() { cat "$HOME/goldenhour/scripts/rollback.sh"; }
+left_over() { find "$HOME/goldenhour/scripts" -name '.rollback.sh.*'; }
+echo "-- the tag's rollback.sh is put on the host: a new file renamed into place, never written over"
+new_case
+exec 8< "$HOME/goldenhour/scripts/rollback.sh" # as a rollback that is running holds it
+before="$(stat -c %i "$HOME/goldenhour/scripts/rollback.sh")"
+run_deploy
+assert_eq "exit 0" 0 "$RC"
+assert_contains "the tag's copy" "$(installed)" "the tag copy"
+assert_eq "a new inode" 1 "$([[ "$(stat -c %i "$HOME/goldenhour/scripts/rollback.sh")" != "$before" ]] && echo 1 || echo 0)"
+assert_contains "the running one still reads its own" "$(cat <&8)" "months old"
+exec 8<&-
+assert_eq "executable" 755 "$(stat -c %a "$HOME/goldenhour/scripts/rollback.sh")"
+assert_eq "nothing left over" "" "$(left_over)"
+
+echo "-- it is there even when the release then fails, and before anything is started"
+new_case
+export STUB_SMOKE_RC=1
+run_deploy
+assert_contains "installed" "$(installed)" "the tag copy"
+
+echo "-- a backup that fails installs nothing"
+new_case
+export STUB_BACKUP_RC=1
+run_deploy
+assert_contains "kept" "$(installed)" "months old"
+
+echo "-- a host with no scripts directory gets one"
+new_case
+rm -r "$HOME/goldenhour/scripts"
+run_deploy
+assert_eq "exit 0" 0 "$RC"
+assert_contains "installed" "$(installed)" "the tag copy"
+
+for how in missing-from-tag empty-in-tag syntax-error no-directory target-is-directory cp-fails; do
+    echo "-- the copy fails ($how): a warning, the old script stays, the deploy goes on"
+    new_case
+    case $how in
+        missing-from-tag) rm "$CASE/fixture/scripts/rollback.sh" ;;
+        empty-in-tag) : > "$CASE/fixture/scripts/rollback.sh" ;;
+        syntax-error) echo 'if then' > "$CASE/fixture/scripts/rollback.sh" ;;
+        no-directory) rm -r "$HOME/goldenhour/scripts"; : > "$HOME/goldenhour/scripts" ;;
+        target-is-directory) rm "$HOME/goldenhour/scripts/rollback.sh"; mkdir "$HOME/goldenhour/scripts/rollback.sh" ;;
+        cp-fails)
+            # shellcheck disable=SC2016 # the stub expands its own variables
+            printf '#!/bin/bash\n[[ "$*" != *.rollback.sh.* ]] || { echo part > "${@: -1}"; exit 1; }\nexec /bin/cp "$@"\n' > "$CASE/bin/cp"
+            chmod +x "$CASE/bin/cp" ;;
+    esac
+    run_deploy
+    assert_eq "$how: exit 0" 0 "$RC"
+    assert_contains "$how: warned" "$OUT" "::warning::could not put rollback.sh"
+    assert_contains "$how: the deploy still started the release" "$EV" "docker compose"
+    case $how in
+        no-directory) ;;
+        target-is-directory) assert_eq "$how: nothing put inside it" "" "$(ls -A "$HOME/goldenhour/scripts/rollback.sh")" ;;
+        *) assert_contains "$how: old one kept" "$(installed)" "months old" ;;
+    esac
+    [[ $how = no-directory ]] || assert_eq "$how: nothing left over" "" "$(left_over)"
+done
+
+if command -v dash >/dev/null 2>&1; then
+    echo "-- the install works when the login shell is plain sh (dash), not only bash"
+    new_case
+    OUT="$(dash "$CASE/deploy-script.sh" 2>&1)"
+    RC=$?
+    assert_eq "dash: exit 0" 0 "$RC"
+    assert_contains "dash: installed" "$(installed)" "the tag copy"
+    assert_not_contains "dash: nothing unknown to it" "$OUT" "not found"
+else
+    bad "dash is not installed: the plain sh case could not run"
+fi
 
 echo "-- the secret never appears in any output"
 assert_not_contains "last run's output has no password" "$OUT" "$SECRET"

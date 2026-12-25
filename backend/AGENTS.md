@@ -172,8 +172,8 @@ Checkstyle and SpotBugs gate those in CI.
     site shares). Do not add text to a disposition `detail` for a mist candidate: the "Fog
     forecast" wording matches that column's free text.
 14. **The production JVM runs with `-XX:+UseCompactObjectHeaders`** (JEP 519, owner 2026-12-16).
-    It is in `backend/Dockerfile`'s `ENTRYPOINT` (the image `deploy.yml` builds; the root
-    `Dockerfile` is not deployed), not in compose's `JAVA_TOOL_OPTIONS`, and in the Surefire
+    It is in `backend/Dockerfile`'s `ENTRYPOINT` (the image `deploy.yml` builds),
+    not in compose's `JAVA_TOOL_OPTIONS`, and in the Surefire
     `argLine` and PIT `jvmArgs` so the tests run as production does. Keep it in the image. There
     is no AppCDS or AOT cache; one would have to be created with the same flag or the JVM ignores it.
 
@@ -205,8 +205,8 @@ Checkstyle and SpotBugs gate those in CI.
   was defeating those guards, not satisfying them.
 
 - **Accumulated batch results are flushed before any failure path returns.**
-  `BatchResultProcessor` collects results in memory and they become durable
-  only in `flushAccumulated`. The stream's catch block used to `return`
+  `ForecastBatchPass` (`BatchResultProcessor`'s forecast loop) collects results in
+  memory and they become durable only in its `flushAccumulated`. The stream's catch block used to `return`
   before it, discarding every already-parsed (and already-billed) response.
   Flushing partial contents is safe because those writes merge, not replace.
   Residual, on purpose: responses the stream never returned are still lost
