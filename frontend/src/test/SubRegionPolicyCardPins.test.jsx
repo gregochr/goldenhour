@@ -238,4 +238,50 @@ describe('SubRegionPolicyCard pins', () => {
     gone('sub-region-policy-save-error');
     await settle();
   });
+
+  it('never offers to save a number with a decimal point', async () => {
+    await renderLoaded();
+
+    type('2.5');
+    await settle();
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a whole number from 1 to 24.');
+    expect(save()).toBeDisabled();
+    expect(getSubRegionPolicy).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops a check that fails after a save, even one typed the same way as the box before it', async () => {
+    await renderLoaded();
+    const first = hold(getSubRegionPolicy);
+    hold(getSubRegionPolicy);
+    getSubRegionPolicy.mockResolvedValueOnce(answer(2, 0));
+    type('02');
+    type('5');
+    type('02');
+    await settle();
+    saveSubRegionPolicy.mockResolvedValue({ ...SAVED, liteLimit: 2 });
+    await settle(() => fireEvent.click(save()));
+
+    await settle(() => first.reject(new Error('no')));
+
+    gone('sub-region-policy-check-failed');
+  });
+
+  it.each([
+    ['checking', 'status', () => getSubRegionPolicy.mockReturnValueOnce(new Promise(() => {}))],
+    ['check-failed', 'alert', () => getSubRegionPolicy.mockRejectedValueOnce(new Error('no'))],
+    ['warning', 'status', () => getSubRegionPolicy.mockResolvedValueOnce(answer(2, 4))],
+    ['saved', 'status', () => {
+      getSubRegionPolicy.mockResolvedValueOnce(answer(2, 0));
+      saveSubRegionPolicy.mockResolvedValue({ ...SAVED, liteLimit: 2 });
+    }],
+  ])('announces the %s message with role %s', async (name, role, arrange) => {
+    await renderLoaded();
+    arrange();
+    type('2');
+    await settle();
+    if (name === 'saved') await settle(() => fireEvent.click(save()));
+
+    expect(screen.getByTestId(`sub-region-policy-${name}`)).toHaveAttribute('role', role);
+  });
 });

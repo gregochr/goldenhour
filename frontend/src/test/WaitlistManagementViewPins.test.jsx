@@ -182,6 +182,17 @@ describe('WaitlistManagementView pins', () => {
     expect(search).toHaveValue('kirsty');
   });
 
+  it('keeps the search text when a removal changes the size of the list', async () => {
+    removeWaitlistEntry.mockResolvedValue(undefined);
+    await openFirst();
+    fireEvent.change(byId('waitlist-search'), { target: { value: '.co' } });
+    click('waitlist-remove');
+
+    await settle(() => click('waitlist-remove-confirm'));
+
+    expect(byId('waitlist-search')).toHaveValue('.co');
+  });
+
   it('ignores spaces around a search', async () => {
     await openFirst();
     fireEvent.change(byId('waitlist-search'), { target: { value: '  KIRSTY ' } });
@@ -201,7 +212,7 @@ describe('WaitlistManagementView pins', () => {
     await openFirst();
     await settle(() => click('waitlist-copy'));
     click(`waitlist-row-${SECOND.id}`);
-    expect(byId('waitlist-copy-error')).toBeInTheDocument();
+    expect(byId('waitlist-copy-error')).toHaveAttribute('role', 'alert');
 
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
