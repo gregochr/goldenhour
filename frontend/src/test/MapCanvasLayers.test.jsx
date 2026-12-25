@@ -102,7 +102,9 @@ function props(over = {}) {
     homeGeo: { lat: 54.5, lon: -3.1 },
     ringsEnabled: true,
     zoom: 9,
-    heatBounds: { bounds: [[1, 2], [3, 4]], nonce: 4, padding: [28, 28], fallbackBounds: [[5, 6], [7, 8]] },
+    heatBounds: {
+      bounds: [[1, 2], [3, 4]], nonce: 4, padding: [28, 28], jumpStanding: true, keepViewMark: 3, fallbackBounds: [[5, 6], [7, 8]],
+    },
     heatLayer: {
       points: [{ id: 1 }],
       unrated: [{ id: 2 }],
@@ -763,6 +765,8 @@ describe('MapCanvasLayers controllers', () => {
     expect(c.bounds).toBe(p.heatBounds.bounds);
     expect(c.nonce).toBe(4);
     expect(c.padding).toBe(p.heatBounds.padding);
+    expect(c.jumpStanding).toBe(true);
+    expect(c.keepViewMark).toBe(3);
     expect(c.fallbackBounds).toBe(p.heatBounds.fallbackBounds);
     expect(c.onProgrammaticMove).toBe(p.camera.stampOwnCameraMove);
     expect(c.active).toBe(false);

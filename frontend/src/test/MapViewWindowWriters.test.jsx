@@ -185,10 +185,12 @@ describe('MapView window: a window the reader or Ask chose', () => {
 });
 
 describe('MapView window: the date moving under a night kept here', () => {
+  const askTodaysSunset = () => update({ askWindow: { date: TODAY, eventType: 'SUNSET', nonce: 1 } });
   it.each([
-    ['moved the date', `solar:${TOMORROW}:SUNRISE`, TOMORROW],
-    ['left the date where it was', `solar:${TODAY}:SUNSET`, TODAY],
-  ])('drops the night when the date returns to that of a pick which %s', async (_name, first, firstDate) => {
+    ['a pick which moved the date', () => pickRow(`solar:${TOMORROW}:SUNRISE`), TOMORROW],
+    ['a pick which left the date where it was', () => pickRow(`solar:${TODAY}:SUNSET`), TODAY],
+    ['an Ask choice which left the date where it was', askTodaysSunset, TODAY],
+  ])('drops the night when the date returns to that of %s', async (_name, first, firstDate) => {
     vi.mocked(getAuroraForecastAvailableDates).mockResolvedValue([BEYOND]);
     const forecastDates = [TODAY, TOMORROW, LATER];
     await mount({
@@ -196,7 +198,7 @@ describe('MapView window: the date moving under a night kept here', () => {
       forecastDates,
       onSelectDate: (date) => { props = { ...props, date }; },
     });
-    await pickRow(first);
+    await first();
     await update({});
     await update({ date: LATER });
     await pickRow(`aur:${BEYOND}:AURORA`);
