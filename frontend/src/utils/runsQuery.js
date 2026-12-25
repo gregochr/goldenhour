@@ -67,6 +67,12 @@ function validDate(value) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value ?? '') && !Number.isNaN(Date.parse(`${value}T12:00:00Z`)) ? value : null;
 }
 
+/** The {@code range} key: a number of days, the word {@code all}, else null. */
+function parseRange(raw) {
+  if (/^\d+$/.test(raw)) return Number(raw);
+  return raw.toLowerCase() === 'all' ? 'all' : null;
+}
+
 /**
  * The legacy {@code kind} (the old list's chips) as a Day filter: CYCLES and BRIEFING keep their names, every other
  * kind (BATCHES, TIDE, AURORA, OTHER) is Other.
@@ -143,10 +149,7 @@ export function readRunsQuery(now = new Date()) {
   const view = query.get('view');
   const date = validDate(query.get('date'));
   const filter = (query.get('filter') ?? '').toLowerCase();
-  const rawRange = query.get('range') ?? '';
-  let range = null;
-  if (/^\d+$/.test(rawRange)) range = Number(rawRange);
-  else if (rawRange.toLowerCase() === 'all') range = 'all';
+  const range = parseRange(query.get('range') ?? '');
   const type = query.get('type') ?? '';
   const measure = (query.get('measure') ?? '').toLowerCase();
   // A date that is today or later means "today": it is not written, so it is rewritten out of the address.
