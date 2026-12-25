@@ -303,6 +303,43 @@ describe('MapView publishes what a question asked from here carries', () => {
 
     expect(onAskContext).toHaveBeenCalledTimes(calls);
   });
+
+  it('is no longer scoped once the reader widens the map to Everywhere', async () => {
+    const onAskContext = vi.fn();
+    await renderTab({ onAskContext, heat: HEAT_WITH_HOME });
+    expect(onAskContext.mock.lastCall[0].scoped).toBe(true);
+
+    await act(async () => { filtersPopoverCalls.at(-1).onSelectScope(false); });
+
+    expect(onAskContext.mock.lastCall[0].scoped).toBe(false);
+  });
+
+  it('publishes again when only the regions in scope change', async () => {
+    const onAskContext = vi.fn();
+    await renderTab({ onAskContext, heat: HEAT_WITH_HOME });
+
+    await rerenderTab({ onAskContext, heat: { ...HEAT_WITH_HOME, areaSpots: ALL_SPOTS } });
+
+    expect(onAskContext.mock.lastCall[0].areaNames).toContain('Lake District');
+  });
+
+  it('publishes again when only the area\'s label changes', async () => {
+    const onAskContext = vi.fn();
+    await renderTab({ onAskContext, heat: HEAT_WITH_HOME });
+
+    await rerenderTab({ onAskContext, heat: { ...HEAT_WITH_HOME, areaLabel: 'Around Keswick' } });
+
+    expect(onAskContext.mock.lastCall[0].areaLabel).toBe('Around Keswick');
+  });
+});
+
+describe('the context published from a map with no places in scope', () => {
+  it('names no areas, not one blank one', async () => {
+    const onAskContext = vi.fn();
+    await renderTab({ locations: [], heat: { ...HEAT, spots: [], areaSpots: [] }, onAskContext });
+
+    expect(onAskContext.mock.lastCall[0].areaNames).toEqual([]);
+  });
 });
 
 describe('askWindow follows a chosen pick\'s window — on its own channel', () => {
@@ -1224,6 +1261,141 @@ describe('the place panel shares Ask\'s column (K5)', () => {
       await act(async () => { lastLabels().onSelectAskPick(2); });
 
       expect(screen.queryByTestId('probe-callout')).toBeNull();
+    });
+  });
+
+  describe('Pick n of N, over three picks and a shared place', () => {
+    /** Near holds picks 1 and 3 (two windows, one chip); Far holds pick 2. Served out of rank order. */
+    const THREE = [
+      pick({ rank: 3, eventType: 'SUNSET', label: 'Pick 3, Near, Tonight sunset, 4 stars' }),
+      pick(),
+      pick({
+        rank: 2, locationId: FAR.id, name: 'Far', eventType: 'SUNSET', label: 'Pick 2, Far, Tonight sunset, 4 stars',
+      }),
+    ];
+    const show = (door, askSelectedRank, onSelectAskPick = vi.fn(), askPicks = THREE) => renderBesideDock({
+      planHandoff: door, askPicks, askAnswerId: 5, askSelectedRank, onSelectAskPick,
+    }).then(() => onSelectAskPick);
+    const stepped = async (delta) => { await act(async () => { lastCallout().pickNav.onStep(delta); }); };
+
+    it.each([
+      ['the one the answer has chosen', 3, 3],
+      ['its first when the answer has chosen another place', 2, 1],
+      ['its first when the answer has chosen none', null, 1],
+    ])('reads a place two picks share as %s', async (_name, chosen, n) => {
+      await show(NEAR_DOOR, chosen);
+      expect(lastCallout().pickNav).toMatchObject({ n, total: 3, canPrev: n > 1, canNext: n < 3 });
+    });
+
+    it('offers both arrows on a middle pick, each to its neighbour by rank', async () => {
+      const onSelect = await show(FAR_DOOR, 2);
+      expect(lastCallout().pickNav).toMatchObject({ n: 2, canPrev: true, canNext: true });
+
+      await stepped(-1);
+      expect(onSelect).toHaveBeenLastCalledWith(1, { callout: true });
+      await stepped(1);
+      expect(onSelect).toHaveBeenLastCalledWith(3, { callout: true });
+    });
+
+    it.each([
+      ['before the first', 1, -1],
+      ['after the last', 3, 1],
+    ])('steps nowhere %s', async (_name, chosen, delta) => {
+      const onSelect = await show(NEAR_DOOR, chosen);
+      await stepped(delta);
+      expect(onSelect).not.toHaveBeenCalled();
+    });
+
+    it('matches a pick to the place by its id, whatever name the answer used', async () => {
+      await show(NEAR_DOOR, 1, vi.fn(), [pick({ name: 'Near, the old name' })]);
+      expect(lastCallout().pickNav).toMatchObject({ n: 1, total: 1 });
+    });
+
+    it('is not offered with no dock beside the map, though the place is a pick', async () => {
+      await renderBesideDock({
+        planHandoff: NEAR_DOOR, askPicks: THREE, askAnswerId: 5, askSelectedRank: 1,
+      }, { dockShown: false, node: null });
+      expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Near');
+      expect(lastCallout().pickNav).toBeNull();
+    });
+
+    it('matches a pick with no id by its name', async () => {
+      await show(NEAR_DOOR, 1, vi.fn(), [pick({ locationId: null })]);
+      expect(lastCallout().pickNav).toMatchObject({ n: 1, total: 1 });
+    });
+  });
+
+  describe('a choice arriving in the same commit as what it reads', () => {
+    const choice = (over = {}) => ({
+      askPicks: [pick({ name: 'Near, the old name' })],
+      askAnswerId: 5,
+      askSelectedRank: 1,
+      askWindow: {
+        date: TODAY, eventType: 'SUNRISE', nonce: 9, callout: true, locationId: NEAR.id,
+      },
+      ...over,
+    });
+
+    it('names the pick\'s place from the location list of that commit', async () => {
+      await renderBesideDock({ locations: [WEAK, FAR] });
+
+      await act(async () => { view.rerender(inShell(choice())); });
+
+      expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Near');
+    });
+
+    it('follows the pick\'s window from the window list of that commit', async () => {
+      await renderBesideDock({});
+
+      // Tomorrow arrives with the choice that names it.
+      await act(async () => {
+        view.rerender(inShell(choice({
+          forecastDates: [TODAY, TOMORROW],
+          heat: {
+            ...HEAT,
+            windows: [...HEAT.windows, {
+              key: `${TOMORROW}:SUNRISE`, date: TOMORROW, targetType: 'SUNRISE', label: 'Friday sunrise', time: '08:11', bestRating: 5, conf: 1,
+            }],
+          },
+          askWindow: {
+            date: TOMORROW, eventType: 'SUNRISE', nonce: 9, callout: true, locationId: NEAR.id,
+          },
+        })));
+      });
+
+      expect(screen.getByTestId('wf-win-pill')).toHaveTextContent(/sunrise/i);
+      expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Near');
+    });
+  });
+
+  describe('what a pick\'s press leaves alone', () => {
+    it('keeps a map menu open that is not a section of the phone\'s sheet', async () => {
+      await renderBesideDock({ askPicks: TWO, askAnswerId: 5, onSelectAskPick: vi.fn() });
+      await act(async () => { filtersPopoverCalls.at(-1).onOpenChange(true); });
+
+      await act(async () => { lastLabels().onSelectAskPick(2); });
+
+      expect(filtersPopoverCalls.at(-1).open).toBe(true);
+    });
+
+    it('a step is spent by its own choice: a later choice for that place keeps the one tapped since', async () => {
+      const base = { askPicks: TWO, askAnswerId: 5, onSelectAskPick: vi.fn() };
+      const toFar = (nonce) => ({
+        ...base,
+        planHandoff: NEAR_DOOR,
+        askSelectedRank: 2,
+        askWindow: {
+          date: TODAY, eventType: 'SUNRISE', nonce, callout: true, locationId: FAR.id,
+        },
+      });
+      await renderBesideDock({ ...base, planHandoff: NEAR_DOOR, askSelectedRank: 1 });
+      await act(async () => { lastCallout().pickNav.onStep(1); });
+      await act(async () => { view.rerender(inShell(toFar(2))); });
+      await act(async () => { lastLabels().onSelect('Weak'); });
+
+      await act(async () => { view.rerender(inShell(toFar(3))); });
+
+      expect(screen.getByTestId('probe-callout-name')).toHaveTextContent('Weak');
     });
   });
 
