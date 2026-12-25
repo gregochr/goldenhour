@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useLayoutEffect } from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
@@ -49,7 +49,8 @@ vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER
 let ctx;
 function Capture() {
   const value = useAsk();
-  useEffect(() => { ctx = value; });
+  // A layout effect: it runs in the commit itself, so once the DOM shows a value this copy holds it too.
+  useLayoutEffect(() => { ctx = value; });
   return null;
 }
 
@@ -423,7 +424,8 @@ describe('useAskRequestContext', () => {
   let seen;
   function Probe({ view, viewLabel }) {
     const value = useAskRequestContext(view, viewLabel);
-    useEffect(() => { seen = value; });
+    // A layout effect: it runs in the commit itself, so once the DOM shows a value this copy holds it too.
+    useLayoutEffect(() => { seen = value; });
     return null;
   }
   const probed = (view, viewLabel) => (

@@ -6,7 +6,7 @@
  * `AskContextAsked`); this file proves they are joined — the answer lands and numbers the map, a card
  * moves the window and the camera, a chip chooses the card, clearing puts everything back.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useState } from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
@@ -158,7 +158,8 @@ import { AskProvider, useAsk } from '../context/AskContext.jsx';
 let ask$;
 function Capture() {
   const value = useAsk();
-  useEffect(() => { ask$ = value; });
+  // A layout effect: it runs in the commit itself, so once the DOM shows a value this copy holds it too.
+  useLayoutEffect(() => { ask$ = value; });
   return null;
 }
 

@@ -493,7 +493,8 @@ describe('a Find pick and a waiting Ask pick (whichever was pressed later wins)'
   function Probe() {
     const ask = useAsk();
     const overtakenNonce = useMapScreen()?.askOvertaken ?? null;
-    React.useEffect(() => { ask$ = ask; overtaken = overtakenNonce; });
+    // A layout effect: it runs in the commit itself, so once the DOM shows a value this copy holds it too.
+    React.useLayoutEffect(() => { ask$ = ask; overtaken = overtakenNonce; });
     return null;
   }
   const isOvertaken = () => overtaken !== null && ask$.selectionNonce <= overtaken;

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useLayoutEffect } from 'react';
 import { vi } from 'vitest';
 import {
   act, cleanup, fireEvent, render, screen, waitFor,
@@ -47,9 +47,9 @@ export const ctx = { current: undefined };
 /** Renders nothing; keeps {@link ctx} up to date. */
 export function Capture() {
   const value = useAsk();
-  // In an effect, not the render: a render must not write outside the component. Every
-  // read of `ctx` follows an awaited `act`, which has flushed it.
-  useEffect(() => { ctx.current = value; });
+  // In an effect, not the render: a render must not write outside the component. A layout one: it runs in
+  // the commit itself, so once the DOM shows a value this copy holds it too.
+  useLayoutEffect(() => { ctx.current = value; });
   return null;
 }
 

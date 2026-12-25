@@ -12,7 +12,7 @@ import { installViewport, resetViewport } from './askViewport.js';
  * survives. Also the order of an Ask choice against a door onto the map. Only Leaflet, the heat canvas and the network
  * are replaced.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useState } from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
@@ -232,7 +232,8 @@ let pressDoor;
 let setPaneThere;
 function Capture() {
   const value = useAsk();
-  useEffect(() => { ask$ = value; });
+  // A layout effect: it runs in the commit itself, so once the DOM shows a value this copy holds it too.
+  useLayoutEffect(() => { ask$ = value; });
   return null;
 }
 

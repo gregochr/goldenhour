@@ -8,7 +8,7 @@
  * reach maps it means, and rebuild the briefing under a conversation that is open. Every focus claim is
  * asserted on {@code document.activeElement}, never on a key fired at a node.
  */
-import React, { useEffect } from 'react';
+import React, { useLayoutEffect } from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
@@ -68,7 +68,8 @@ const baseCtx = () => ({
 let conv;
 function Capture() {
   const value = useAsk();
-  useEffect(() => { conv = value; });
+  // A layout effect: it runs in the commit itself, so once the DOM shows a value this copy holds it too.
+  useLayoutEffect(() => { conv = value; });
   return null;
 }
 

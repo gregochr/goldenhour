@@ -72,7 +72,8 @@ vi.mock('../components/WindowFirstShell.jsx', () => ({
     const { registerOpenMap } = props;
     const [boom, setBoom] = React.useState(false);
     if (boom) throw new Error('shell crashed with the map view open');
-    React.useEffect(() => {
+    // A layout effect: it runs in the commit itself, so once the DOM shows the shell its doors are held.
+    React.useLayoutEffect(() => {
       ShellStub.doors = { open: vi.fn(), close: vi.fn() };
       registerOpenMap?.(ShellStub.doors);
       return () => registerOpenMap?.(null);

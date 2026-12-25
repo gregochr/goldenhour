@@ -8,7 +8,7 @@
  * minimises it, a chip that opens the pick's callout over the line, a ✕ that clears it — and that the camera is told what the sheet
  * covers, at each step.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useLayoutEffect, useState } from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
@@ -170,7 +170,8 @@ import { getAstroAvailableDates, getAstroConditions } from '../api/astroApi.js';
 let ask$;
 function Capture() {
   const value = useAsk();
-  useEffect(() => { ask$ = value; });
+  // A layout effect: it runs in the commit itself, so once the DOM shows a value this copy holds it too.
+  useLayoutEffect(() => { ask$ = value; });
   return null;
 }
 
