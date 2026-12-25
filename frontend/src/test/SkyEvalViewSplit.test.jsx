@@ -159,6 +159,14 @@ describe('SkyEvalView: late and out-of-order answers', () => {
     expect(calls()).toBe(failed + 1);
   });
 
+  it('polls on the four-second interval, not sooner', async () => {
+    await mountWith(running());
+    await tick(3999);
+    expect(calls()).toBe(1);
+    await tick(1);
+    expect(calls()).toBe(2);
+  });
+
   it('does not poll before a full interval has passed since a forced load', async () => {
     await mountWith(running());
     await tick(3000);
