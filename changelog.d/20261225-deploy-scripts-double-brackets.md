@@ -1,6 +1,9 @@
-### Changed — the deploy scripts use `[[`
+### Fixed — a badly written seconds setting can no longer pass or roll back a release
 
-`post-deploy-smoke.sh` and `auto-rollback.sh` now test with `[[` rather than `[`, as do three test scripts.
-Numbers that come from outside (the retry interval, the cache `max-age` header and the two migration versions)
-are still read as decimal: inside `[[` a leading zero would have meant octal, which would have failed a good
-release's smoke check or hidden a schema change from the rollback banner. New shell tests pin those cases.
+Writing a seconds setting with a leading zero used to break the deploy scripts. With `SMOKE_RETRY_SECONDS=08`
+the post-deploy smoke check sent nothing and reported success. With `SMOKE_DEADLINE_SECONDS=09` it reported the
+release as broken, which can roll a good release back. With `ROLLBACK_DEADLINE_SECONDS=08` the automatic rollback
+stopped before doing anything. `08` now means 8. A value with too many digits to hold is refused. And whatever
+the cause, a smoke check that ran no probe now ends as inconclusive instead of passing.
+
+The deploy scripts also test with `[[` rather than `[` now; numbers read from outside are still read as decimal.

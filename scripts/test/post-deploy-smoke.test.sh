@@ -109,12 +109,13 @@ echo $(( $(/bin/date +%s) + $(cat "$SLEEP_LOG.offset" 2>/dev/null || echo 0) ))
 EOF2
 chmod +x "$BIN/curl" "$BIN/sleep" "$BIN/date"
 export SLEEP_LOG="${BIN}/sleep.log"
-for interval in 08 010; do
+for pair in 08:8 010:10; do
+    interval="${pair%:*}"
     echo "-- SMOKE_RETRY_INTERVAL=${interval} is decimal: the first retry waits that long, not the whole window"
     rm -f "$SLEEP_LOG" "$SLEEP_LOG.offset"
     SMOKE_RETRY_SECONDS=30 SMOKE_RETRY_INTERVAL="$interval" SMOKE_DEADLINE_SECONDS=600 run_smoke
     assert_eq "exit 3" 3 "$RC"
-    assert_eq "slept ${interval}" "$interval" "$(head -1 "$SLEEP_LOG")"
+    assert_eq "slept ${pair#*:} seconds" "${pair#*:}" "$(head -1 "$SLEEP_LOG")"
     assert_not_contains "no arithmetic error" "$OUT" "value too great"
 done
 rm -f "$BIN/sleep" "$BIN/date"
@@ -151,5 +152,64 @@ for short in 'max-age=08' 'max-age=086399' 'max-age=000' 'max-age=99999999999999
     shell_with_cache "public, ${short}"
     assert_contains "the shell fails" "$OUT" "FAIL shell:"
 done
+
+# The seconds settings are read from the environment into $(( )), where 08 is an error. That once made the check
+# send nothing and exit 0, or exit 1 ("release broken", which can roll a good release back).
+cat > "$BIN/curl" <<'EOF2'
+#!/bin/bash
+echo "curl $*" >> "$CURL_LOG"
+printf '000'
+exit 7
+EOF2
+chmod +x "$BIN/curl"
+export CURL_LOG="$LOG"
+
+echo "-- SMOKE_RETRY_SECONDS=08 is eight seconds: the probes run"
+: > "$LOG"
+SMOKE_RETRY_SECONDS=08 SMOKE_RETRY_INTERVAL=8 run_smoke
+assert_eq "exit 3 (no response)" 3 "$RC"
+assert_file_has "a request was made" "$LOG" "/actuator/health/container"
+assert_not_contains "no arithmetic error" "$OUT" "value too great"
+
+echo "-- SMOKE_DEADLINE_SECONDS=09 is nine seconds: inconclusive, never 'release broken'"
+: > "$LOG"
+SMOKE_DEADLINE_SECONDS=09 run_smoke
+assert_eq "exit 3" 3 "$RC"
+assert_contains "says why" "$OUT" "of the 9s overall deadline"
+
+for name in SMOKE_RETRY_SECONDS SMOKE_RETRY_INTERVAL SMOKE_DEADLINE_SECONDS; do
+    for value in 99999999999999999999 text -1 1.5; do
+        echo "-- ${name}=${value} is refused as misconfigured (4), with nothing sent"
+        : > "$LOG"
+        export "${name}=${value}"
+        run_smoke
+        unset "$name"
+        assert_eq "exit 4" 4 "$RC"
+        assert_contains "names the variable" "$OUT" "$name"
+        assert_eq "curl was never called" "" "$(cat "$LOG")"
+    done
+    echo "-- ${name} empty means the default"
+    export "${name}="
+    SMOKE_DEADLINE_SECONDS="${SMOKE_DEADLINE_SECONDS:-5}" run_smoke
+    unset "$name"
+    assert_eq "exit 3, not refused" 3 "$RC"
+done
+
+echo "-- no probe ran, whatever the cause: never a pass"
+# A clock that answers once and then badly, so every probe dies before it reports.
+cat > "$BIN/date" <<'EOF2'
+#!/bin/bash
+if [ -e "$DATE_ONCE" ]; then echo 08; else : > "$DATE_ONCE"; echo 1800000000; fi
+EOF2
+chmod +x "$BIN/date"
+export DATE_ONCE="${BIN}/date.once"
+rm -f "$DATE_ONCE"
+: > "$LOG"
+run_smoke
+assert_eq "exit 3" 3 "$RC"
+assert_contains "says nothing was checked" "$OUT" "0 probes"
+assert_contains "and why that is not a pass" "$OUT" "no probe ran"
+assert_eq "curl was never called" "" "$(cat "$LOG")"
+rm -f "$BIN/date"
 
 finish_tests

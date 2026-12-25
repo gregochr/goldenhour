@@ -86,6 +86,10 @@ esac
 case "$DEADLINE_SECONDS" in
     ''|*[!0-9]*) echo "ERROR: ROLLBACK_DEADLINE_SECONDS must be a whole number." >&2; exit 2 ;;
 esac
+# Decimal, not arithmetic as written: $(( )) reads 08 as an error and 010 as 8, and a huge value wraps round.
+DEADLINE_DIGITS="${DEADLINE_SECONDS#"${DEADLINE_SECONDS%%[!0]*}"}"
+[[ ${#DEADLINE_DIGITS} -le 18 ]] || { echo "ERROR: ROLLBACK_DEADLINE_SECONDS has too many digits to be a number of seconds." >&2; exit 2; }
+DEADLINE_SECONDS=$((10#0$DEADLINE_DIGITS))
 
 START_AT="$(date +%s)"
 DEADLINE_AT=$((START_AT + DEADLINE_SECONDS))

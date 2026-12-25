@@ -17,12 +17,13 @@
 #   3  inconclusive or infrastructure: ANY Cloudflare edge response (a cf-mitigated
 #      or cf-error-details header, "error code: 1xxx", "Attention Required"), a
 #      52x/530, no response at all or a curl error (a truncated body included), a
-#      missing tool, or the deadline ran out before a probe could start.
+#      missing tool, the deadline ran out before a probe could start, or no probe ran at all.
 #      NEVER a reason to roll back.
 #   4  the smoke check itself is misconfigured: the smoke login answered 400, 401,
 #      403 or 429, the account still owes a first-login password change, the
 #      password is unset while SMOKE_LOGIN_REQUIRED=true, the password holds
-#      characters the SSH forwarding can mangle, or bad arguments.
+#      characters the SSH forwarding can mangle, a SMOKE_*_SECONDS or
+#      SMOKE_RETRY_INTERVAL value that is not a whole number, or bad arguments.
 #      NEVER a reason to roll back.
 # When probes disagree the order is 1, then 4, then 3: a real break is never hidden
 # behind a misconfiguration or an edge answer elsewhere. (A login that 5xx'd and
@@ -115,6 +116,23 @@ for numeric in "$RETRY_SECONDS" "$RETRY_INTERVAL" "$DEADLINE_SECONDS"; do
             exit 4 ;;
     esac
 done
+
+# For a number from outside, already known to be digits only: $(( )) and [[ ]] read it as arithmetic (08 is an
+# error, 010 is 8, and a huge value wraps round). Prints it as the decimal number it is, or fails when it has
+# too many digits to hold.
+decimal() {
+    local n="${1#"${1%%[!0]*}"}"
+    [[ ${#n} -le 18 ]] || return 1
+    echo "$((10#0$n))"
+}
+
+too_long() {
+    echo "post-deploy-smoke: $1 has too many digits to be a number of seconds." >&2
+    exit 4
+}
+RETRY_SECONDS="$(decimal "$RETRY_SECONDS")" || too_long SMOKE_RETRY_SECONDS
+RETRY_INTERVAL="$(decimal "$RETRY_INTERVAL")" || too_long SMOKE_RETRY_INTERVAL
+DEADLINE_SECONDS="$(decimal "$DEADLINE_SECONDS")" || too_long SMOKE_DEADLINE_SECONDS
 
 # appleboy/ssh-action forwards `envs:` as shell exports, so a quote, backslash, dollar sign or backtick in the
 # secret can arrive altered. Refuse the value before it is used; it is never printed.
@@ -269,19 +287,10 @@ transport_problem() {
     return 1
 }
 
-# For a number from outside, already known to be digits only, that is compared inside [[ ]]: [[ ]] reads it as
-# arithmetic (08 is an error, 010 is 8, and a huge value wraps round). Prints it as the decimal number it is, or
-# fails when it has too many digits to hold.
-decimal() {
-    local n="${1#"${1%%[!0]*}"}"
-    [[ ${#n} -le 18 ]] || return 1
-    echo "$((10#0$n))"
-}
-
 # Retry wrapper: run_probe NAME FUNCTION. The function sets R_RC (0, 1, 3, 4), R_MSG, R_FINAL
 # (do not retry) and R_WARN; the LAST attempt decides.
 run_probe() {
-    local name="$1" fn="$2" limit left cap
+    local name="$1" fn="$2" limit left
     # A probe needs a full request's worth of time (10 s), so none is started closer to the deadline than that.
     if [[ "$(now)" -ge $((DEADLINE_AT - MIN_PROBE_SECONDS)) ]]; then
         SKIPPED_DEADLINE=1
@@ -297,7 +306,7 @@ run_probe() {
         [[ "$R_FINAL" -eq 1 ]] && break
         left=$((limit - $(now)))
         [[ "$left" -le 0 ]] && break
-        cap="$(decimal "$RETRY_INTERVAL")" && [[ "$left" -gt "$cap" ]] && left="$RETRY_INTERVAL"
+        [[ "$left" -gt "$RETRY_INTERVAL" ]] && left="$RETRY_INTERVAL"
         sleep "$left"
     done
     report_probe "$name" "$R_RC" "$R_MSG"
@@ -559,7 +568,10 @@ skip_login() {
 
 finish() {
     local rc=0 why="all probes passed"
-    if [[ "$HAS1" -eq 1 ]]; then
+    # Whatever stopped the probes from running, a check that looked at nothing has not passed.
+    if [[ "$PROBES" -eq 0 ]]; then
+        rc=3; why="no probe ran, so nothing was checked"
+    elif [[ "$HAS1" -eq 1 ]]; then
         rc=1; why="the release is broken"
     elif [[ "$HAS4" -eq 1 ]]; then
         rc=4; why="the smoke check is misconfigured"

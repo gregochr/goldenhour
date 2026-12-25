@@ -256,6 +256,34 @@ run_rollback v9
 assert_contains "reports no newer migration" "$OUT" "no newer migration"
 assert_not_contains "no SCHEMA CHANGED alarm" "$OUT" "SCHEMA CHANGED"
 
+echo "-- ROLLBACK_DEADLINE_SECONDS=0900 is nine hundred seconds: the rollback runs"
+new_case
+write_manifest 5
+export ROLLBACK_DEADLINE_SECONDS=0900
+run_rollback v9
+assert_eq "exit 1 (rolled back)" 1 "$RC"
+assert_file_has "the previous images were started" "$CALL_LOG" "docker compose up"
+assert_not_contains "no arithmetic error" "$OUT" "value too great"
+
+for value in 99999999999999999999 text -1; do
+    echo "-- ROLLBACK_DEADLINE_SECONDS=${value} is refused: exit 2, nothing run"
+    new_case
+    write_manifest 5
+    export ROLLBACK_DEADLINE_SECONDS="$value"
+    run_rollback v9
+    assert_eq "exit 2" 2 "$RC"
+    assert_contains "names the variable" "$OUT" "ROLLBACK_DEADLINE_SECONDS"
+    assert_eq "nothing was called" "" "$(cat "$CALL_LOG")"
+    assert_file_missing "no pin written" "$COMPOSE_DIR/docker-compose.override.yml"
+done
+
+echo "-- ROLLBACK_DEADLINE_SECONDS empty means the default"
+new_case
+write_manifest 5
+export ROLLBACK_DEADLINE_SECONDS=
+run_rollback v9
+assert_eq "exit 1 (rolled back)" 1 "$RC"
+
 echo "-- previous build unhealthy (release class): exit 2, pin stays, smoke not run"
 new_case
 write_manifest 5
