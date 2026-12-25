@@ -191,6 +191,53 @@ describe('useGeolocationPostcode', () => {
     }
   });
 
+  it('cancel ends a request still with the browser: no timer, no busy state, nothing sent after', async () => {
+    vi.useFakeTimers();
+    try {
+      let deliver;
+      installGeolocation(vi.fn((ok) => { deliver = ok; }));
+      const { result } = renderHook(() => useGeolocationPostcode());
+      let pending;
+      act(() => { pending = result.current.locate(); });
+
+      await act(async () => { result.current.cancel(); });
+
+      expect(await pending).toBeNull();
+      expect(result.current.locating).toBe(false);
+      expect(result.current.error).toBeNull();
+      expect(vi.getTimerCount()).toBe(0);
+      await act(async () => { deliver({ coords: { latitude: 1, longitude: 2 } }); });
+      expect(reverseLookupPostcode).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('cancel drops the answer the server was working on, a failure included', async () => {
+    installGeolocation(fix(1, 2));
+    let fail;
+    reverseLookupPostcode.mockReturnValue(new Promise((_res, rej) => { fail = rej; }));
+    const { result } = renderHook(() => useGeolocationPostcode());
+    act(() => { void result.current.locate(); });
+
+    act(() => { result.current.cancel(); });
+    await act(async () => { fail(new Error('Network Error')); });
+
+    expect(result.current.locating).toBe(false);
+    expect(result.current.error).toBeNull();
+  });
+
+  it('cancel with nothing out leaves an earlier failure on screen', async () => {
+    installGeolocation(failWith(1));
+    const { result } = renderHook(() => useGeolocationPostcode());
+    act(() => { result.current.cancel(); });
+    await act(async () => { await result.current.locate(); });
+
+    act(() => { result.current.cancel(); });
+
+    expect(result.current.error).toBe(LOCATION_DENIED);
+  });
+
   it('reports itself available only where the browser has geolocation', () => {
     expect(isGeolocationAvailable()).toBe(false);
     expect(renderHook(() => useGeolocationPostcode()).result.current.available).toBe(false);

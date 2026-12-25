@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { reverseLookupPostcode } from '../api/settingsApi.js';
 
 /** The reader refused the browser's location prompt (GeolocationPositionError.PERMISSION_DENIED). */
@@ -32,14 +32,19 @@ export function isGeolocationAvailable() {
  * to the one request and no further.
  *
  * @returns {{available: boolean, locate: function(): Promise<?Object>, locating: boolean,
- *            error: ?string, clearError: function(): void}} {@code locate} resolves to the lookup
- *            result, or to null after setting {@code error}
+ *            error: ?string, clearError: function(): void, cancel: function(): void}} {@code locate}
+ *            resolves to the lookup result, or to null after setting {@code error}. {@code cancel} ends a
+ *            request still out: it resolves to null with no error, and nothing it later hears counts.
+ *            With nothing out it does nothing
  */
 export default function useGeolocationPostcode() {
   const [locating, setLocating] = useState(false);
   const [error, setError] = useState(null);
 
   const clearError = useCallback(() => setError(null), []);
+  // Ends the request that is out; a no-op once it has finished.
+  const endRef = useRef(null);
+  const cancel = useCallback(() => endRef.current?.(), []);
 
   const locate = useCallback(() => new Promise((resolve) => {
     setError(null);
@@ -57,9 +62,12 @@ export default function useGeolocationPostcode() {
       setError(message);
       resolve(result);
     };
+    endRef.current = () => finish(null, null);
     try {
       navigator.geolocation.getCurrentPosition(
         async (position) => {
+          // Cancelled or given up: the coordinates go nowhere.
+          if (done) return;
           try {
             const result = await reverseLookupPostcode(
               position.coords.latitude, position.coords.longitude);
@@ -76,5 +84,5 @@ export default function useGeolocationPostcode() {
     }
   }), []);
 
-  return { available: isGeolocationAvailable(), locate, locating, error, clearError };
+  return { available: isGeolocationAvailable(), locate, locating, error, clearError, cancel };
 }

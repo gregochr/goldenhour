@@ -122,37 +122,58 @@ const INVALID_POSTCODE = 'Invalid postcode';
 /**
  * The two ways the postcode capture finds a place: the typed lookup and "Use my location".
  *
+ * <p>The reader's latest move wins. Typing or a typed lookup cancels a location request still out, and a
+ * typed lookup's answer (found or not) is ignored if the field's text has changed since it was asked.
+ *
  * @param {object} options
  * @param {function} options.setResult sets (or clears) the looked-up place in the confirmation row
  * @param {object} options.inputRef the field, focused when a request that disabled the pressed control fails
  * @param {boolean} options.writing whether a save or skip is out; nothing is looked up meanwhile
- * @param {function} options.clearSaveError clears a failed save's message when a new search starts
  * @returns {{postcode: string, setPostcode: function, lookingUp: boolean, lookupError: ?string,
  *            error: ?string, available: boolean, locating: boolean, lookUp: function(): Promise<void>,
  *            locate: function(): Promise<void>}} {@code error} is the location sentence if there is one,
  *   else the lookup's; only {@code lookupError} marks the field
  */
-export function usePostcodeLookup({ setResult, inputRef, writing, clearSaveError }) {
-  const [postcode, setPostcode] = useState('');
+export function usePostcodeLookup({ setResult, inputRef, writing }) {
+  const [postcode, setText] = useState('');
+  // The field's text as it is now, for an answer that arrives after it was asked.
+  const textRef = useRef('');
   const [lookingUp, setLookingUp] = useState(false);
   const [lookupError, setLookupError] = useState(null);
   const {
-    available, locate: requestLocation, locating, error: locateError, clearError,
+    available, locate: requestLocation, locating, error: locateError, clearError, cancel,
   } = useGeolocationPostcode();
-  // A newer typed lookup supersedes a location request still out: its result is then dropped.
+  // Bumped when the reader moves on from a location request: its result is then dropped.
   const lookupSeq = useRef(0);
 
-  async function lookUp() {
-    if (!postcode.trim() || lookingUp || writing) return;
+  function fill(text) {
+    textRef.current = text;
+    setText(text);
+  }
+
+  function dropLocation() {
     lookupSeq.current += 1;
+    cancel();
+  }
+
+  function setPostcode(text) {
+    dropLocation();
+    fill(text);
+  }
+
+  async function lookUp() {
+    const asked = postcode.trim();
+    if (!asked || lookingUp || writing) return;
+    dropLocation();
     clearError();
     setLookupError(null);
-    clearSaveError();
     setLookingUp(true);
+    const stale = () => textRef.current.trim() !== asked;
     try {
-      setResult(await lookupPostcode(postcode.trim()));
+      const answer = await lookupPostcode(asked);
+      if (!stale()) setResult(answer);
     } catch {
-      setResult(null);
+      if (stale()) return;
       setLookupError(INVALID_POSTCODE);
       // The Look up button the reader pressed was disabled for the request.
       inputRef.current?.focus();
@@ -164,12 +185,11 @@ export function usePostcodeLookup({ setResult, inputRef, writing, clearSaveError
   async function locate() {
     if (locating || lookingUp || writing) return;
     setLookupError(null);
-    clearSaveError();
     const seq = lookupSeq.current;
     const found = await requestLocation();
     if (seq !== lookupSeq.current) return;
     if (found) {
-      setPostcode(found.postcode);
+      fill(found.postcode);
       setResult(found);
     } else {
       // The link the reader pressed was disabled while locating.
