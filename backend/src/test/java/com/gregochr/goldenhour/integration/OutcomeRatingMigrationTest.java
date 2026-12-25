@@ -8,6 +8,8 @@ import com.gregochr.goldenhour.repository.AppUserRepository;
 import com.gregochr.goldenhour.repository.OutcomeRatingRepository;
 import com.gregochr.goldenhour.service.OutcomeRatingStore;
 import com.gregochr.goldenhour.service.OutcomeRatingStore.RatedRun;
+import com.gregochr.goldenhour.service.OutcomeRatingStore.RatingWrite;
+import com.gregochr.goldenhour.service.OutcomeRatingStore.Write;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -149,17 +151,20 @@ class OutcomeRatingMigrationTest extends IntegrationTestBase {
 
         long user = newUser("seen-user");
         long location = newLocation("V187 Tarn");
-        store.upsert(user, location, DAY, TargetType.SUNRISE, 4, EVENT, RatedRun.NONE, NOW);
+        store.upsert(new RatingWrite(user, location, DAY, TargetType.SUNRISE, 4, null, Write.BOTH, EVENT,
+                RatedRun.NONE, NOW));
         assertThat(seenOf(user, location)).as("a rating with no tag").isNull();
 
-        store.upsert(user, location, DAY, TargetType.SUNRISE, 4, SeenTag.MIST, EVENT, RatedRun.NONE, NOW);
+        store.upsert(new RatingWrite(user, location, DAY, TargetType.SUNRISE, 4, SeenTag.MIST, Write.BOTH, EVENT,
+                RatedRun.NONE, NOW));
         assertThat(seenOf(user, location)).isEqualTo("MIST");
 
-        store.upsert(user, location, DAY, TargetType.SUNRISE, null, SeenTag.NOT_SEEN, EVENT,
-                RatedRun.NONE, NOW);
+        store.upsert(new RatingWrite(user, location, DAY, TargetType.SUNRISE, null, SeenTag.NOT_SEEN, Write.BOTH,
+                EVENT, RatedRun.NONE, NOW));
         assertThat(seenOf(user, location)).isEqualTo("NOT_SEEN");
 
-        store.upsert(user, location, DAY, TargetType.SUNRISE, 3, null, EVENT, RatedRun.NONE, NOW);
+        store.upsert(new RatingWrite(user, location, DAY, TargetType.SUNRISE, 3, null, Write.BOTH, EVENT,
+                RatedRun.NONE, NOW));
         assertThat(seenOf(user, location)).as("cleared").isNull();
     }
 
@@ -278,8 +283,10 @@ class OutcomeRatingMigrationTest extends IntegrationTestBase {
         long user = newUser("rating-cascade");
         long bystander = newUser("rating-bystander");
         long location = newLocation("V177 Cascade Hill");
-        store.upsert(user, location, DAY, TargetType.SUNRISE, 3, EVENT, RatedRun.NONE, NOW);
-        store.upsert(bystander, location, DAY, TargetType.SUNRISE, 4, EVENT, RatedRun.NONE, NOW);
+        store.upsert(new RatingWrite(user, location, DAY, TargetType.SUNRISE, 3, null, Write.BOTH, EVENT,
+                RatedRun.NONE, NOW));
+        store.upsert(new RatingWrite(bystander, location, DAY, TargetType.SUNRISE, 4, null, Write.BOTH, EVENT,
+                RatedRun.NONE, NOW));
 
         users.deleteById(user);
         createdUsers.remove(Long.valueOf(user));
@@ -297,8 +304,8 @@ class OutcomeRatingMigrationTest extends IntegrationTestBase {
         long user = newUser("rating-setnull");
         long location = newLocation("V177 SetNull Hill");
         long evaluation = newEvaluation(location);
-        store.upsert(user, location, DAY, TargetType.SUNRISE, 3, EVENT,
-                new RatedRun(null, NOW, evaluation, 4), NOW);
+        store.upsert(new RatingWrite(user, location, DAY, TargetType.SUNRISE, 3, null, Write.BOTH, EVENT,
+                new RatedRun(null, NOW, evaluation, 4), NOW));
 
         jdbc.update("DELETE FROM forecast_evaluation WHERE id = ?", evaluation);
 
@@ -316,15 +323,17 @@ class OutcomeRatingMigrationTest extends IntegrationTestBase {
         long user = newUser("rating-store");
         long location = newLocation("V177 Store Hill");
 
-        store.upsert(user, location, DAY, TargetType.SUNRISE, null, EVENT, RatedRun.NONE, NOW);
+        store.upsert(new RatingWrite(user, location, DAY, TargetType.SUNRISE, null, null, Write.BOTH, EVENT,
+                RatedRun.NONE, NOW));
         Map<String, Object> first = jdbc.queryForMap("SELECT * FROM outcome_rating WHERE user_id = ?", user);
         assertThat(first.get("rating")).isNull();
         assertThat(first.get("forecast_run_at")).isNull();
         assertThat(first.get("pipeline_run_id")).isNull();
 
         long evaluation = newEvaluation(location);
-        store.upsert(user, location, DAY, TargetType.SUNRISE, 5, EVENT.plusSeconds(60),
-                new RatedRun(null, Instant.parse("2026-10-14T01:05:00Z"), evaluation, 4), NOW.plusSeconds(60));
+        store.upsert(new RatingWrite(user, location, DAY, TargetType.SUNRISE, 5, null, Write.BOTH,
+                EVENT.plusSeconds(60), new RatedRun(null, Instant.parse("2026-10-14T01:05:00Z"), evaluation, 4),
+                NOW.plusSeconds(60)));
         Map<String, Object> second = jdbc.queryForMap("SELECT * FROM outcome_rating WHERE user_id = ?", user);
         assertThat(second).containsEntry("rating", 5).containsEntry("forecast_rating", 4)
                 .containsEntry("forecast_evaluation_id", evaluation);
@@ -346,7 +355,8 @@ class OutcomeRatingMigrationTest extends IntegrationTestBase {
                 Instant at = NOW.plusSeconds(i);
                 futures.add(pool.submit(() -> {
                     go.await();
-                    store.upsert(user, location, DAY, TargetType.SUNRISE, rating, EVENT, RatedRun.NONE, at);
+                    store.upsert(new RatingWrite(user, location, DAY, TargetType.SUNRISE, rating, null, Write.BOTH,
+                            EVENT, RatedRun.NONE, at));
                     return null;
                 }));
             }

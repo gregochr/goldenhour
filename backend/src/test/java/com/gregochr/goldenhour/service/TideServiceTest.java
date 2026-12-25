@@ -490,7 +490,7 @@ class TideServiceTest {
         when(solarService.goldenBlueWindow(55.0, -1.6, event.toLocalDate(), true)).thenReturn(
                 new SolarService.SolarWindow(event.minusMinutes(30), event, event, event.plusMinutes(30)));
         TideFactDeriver deriver = new TideFactDeriver(tideService,
-                mock(LunarPhaseService.class), solarService);
+                mock(LunarPhaseService.class), solarService, mock(TideLevelIndex.class));
 
         TideDerivation d = deriver.derive(1L, event, Set.of(TideType.MID), 55.0, -1.6,
                 TargetType.SUNRISE).orElseThrow();
