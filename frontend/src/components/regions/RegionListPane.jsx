@@ -107,6 +107,24 @@ function offHeaderIndex(pageItems, offOpen, onLastPage) {
 }
 
 /**
+ * The group header's toggle. Opening or closing the group moves the header (and detaches it from the page), which would
+ * drop focus to the page, so focus is put back on the header the reader pressed.
+ */
+function useHeaderRefocus(offOpen, onToggleOff) {
+  const refocusHeaderRef = useRef(false);
+  const toggleOff = useCallback(() => {
+    refocusHeaderRef.current = true;
+    onToggleOff();
+  }, [onToggleOff]);
+  useEffect(() => {
+    if (!refocusHeaderRef.current) return;
+    refocusHeaderRef.current = false;
+    document.querySelector('[data-testid="regions-group-off"]')?.focus();
+  }, [offOpen]);
+  return toggleOff;
+}
+
+/**
  * The Regions list on the shared Data grid (plan §5.4): the header with the on/off split and Add region, then the
  * regions that are on, then a collapsible "Off · n" group holding the ones that are off (collapsed unless the reader
  * opens it or the hash selects an off region). Paging counts the rows that show: the off rows join the pages only
@@ -129,18 +147,7 @@ export default function RegionListPane({ regions, selectedId, offOpen, onToggleO
   const paged = useMemo(() => (offOpen ? [...on, ...off] : on), [offOpen, on, off]);
   const { pageItems, ...pagination } = usePagination(paged, 10, regions.length);
 
-  // Opening or closing the group moves the header (and detaches it from the page), which would drop focus to the
-  // page; put it back on the header the reader pressed.
-  const refocusHeader = useRef(false);
-  const toggleOff = useCallback(() => {
-    refocusHeader.current = true;
-    onToggleOff();
-  }, [onToggleOff]);
-  useEffect(() => {
-    if (!refocusHeader.current) return;
-    refocusHeader.current = false;
-    document.querySelector('[data-testid="regions-group-off"]')?.focus();
-  }, [offOpen]);
+  const toggleOff = useHeaderRefocus(offOpen, onToggleOff);
 
   const rows = useMemo(() => {
     if (off.length === 0) return pageItems;
