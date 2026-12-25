@@ -62,7 +62,8 @@ public enum EvaluationModel {
      * name is capped at 10 characters because every column storing a model name is VARCHAR(10) in
      * production (as of 2026-10-04): api_call_log.evaluation_model, forecast_evaluation.evaluation_model,
      * job_run.evaluation_model, model_selection.active_model, model_selection.previous_model and
-     * sky_rating_eval_run.model. (The Prompt Test and model-test result tables that also carried one were dropped by V198 and V200.)
+     * sky_rating_eval_run.model. (The Prompt Test and model-test result tables that also carried one were
+     * dropped by V198 and V200.)
      *
      * <p>A refusal from this model counts as a failed result for {@code LocationFailureService}
      * exactly like any other failed result (it can contribute to a place's auto-disable count).
