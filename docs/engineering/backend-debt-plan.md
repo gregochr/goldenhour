@@ -478,3 +478,4 @@ suites and `ForecastResultHandlerTest` passed with no test edited. It still brok
 | date | batch | PR | findings before → after | notes |
 |---|---|---|---|---|
 | 2026-12-25 | plan | — | 208 | Survey at `ec1ab62c` |
+| 2026-12-25 | B1 | #TBD | 112 → 111 | `BatchResultProcessor` split into `ForecastBatchPass` and `BatchResultRouter`; tests added for stored counts, tokens and flushes |

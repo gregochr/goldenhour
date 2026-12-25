@@ -128,13 +128,9 @@ final class ForecastBatchPass {
 
         logErrorSummary();
 
-        // A retry batch carries only the locations that failed in its precursor(s);
-        // its results MERGE into the existing region entries (preserving the
-        // originally-successful locations) rather than replacing them. A normal
-        // batch holds the whole region and replaces. Parsing, api_call_log, token
-        // accounting and status are identical for both — only the terminal cache
-        // write differs, keyed on the batch's retry flag.
-        // ALWAYS merge, never replace — including for a first-attempt batch.
+        // ALWAYS merge, never replace — for a first-attempt batch as well as a retry batch (which
+        // carries only the locations that failed in its precursor(s)). Parsing, api_call_log,
+        // token accounting and status are identical for both.
         //
         // The cache key is per REGION (region|date|event) but buckets are per BATCH, and a single
         // region's slots routinely land in more than one batch: coastal and inland are split
