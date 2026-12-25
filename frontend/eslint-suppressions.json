@@ -1052,16 +1052,6 @@
       "count": 1
     }
   },
-  "src/utils/mapRoute.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "src/utils/mapThinSample.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/utils/mapTideFit.js": {
     "max-params": {
       "count": 1
