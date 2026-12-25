@@ -173,4 +173,15 @@ class WarningRegionsTest {
         }
         assertThat(seen).isPositive();
     }
+
+    @Test
+    @DisplayName("the total is counted by region id alone, and an id that maps to no place is ignored")
+    void totalsByIdAlone() {
+        Map<Long, LocationEntity> map = byId(place(1, region(1L, "Lakes", true)), place(2, region(1L, " ", true)),
+                place(3, region(1L, "Lakes", false)));
+        map.put(4L, null);
+
+        assertThat(WarningRegions.of(List.of(1L, 2L, 3L, 4L), map))
+                .containsExactly(new WarningDto.Region(1L, "Lakes", 1, 3));
+    }
 }
