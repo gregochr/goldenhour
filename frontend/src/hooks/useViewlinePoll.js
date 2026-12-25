@@ -53,7 +53,7 @@ export function useViewlinePoll(enabled, { includeForecast = true } = {}) {
     if (enabled) return;
     // Inline async wrapper satisfies react-hooks/set-state-in-effect while the setState still
     // applies synchronously this tick — the idiom MapView's own fetch effects use.
-    (async () => {
+    void (async () => {
       setLive(null);
       setForecast(null);
     })();

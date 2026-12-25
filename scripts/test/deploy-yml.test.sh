@@ -72,14 +72,14 @@ UP_LINE="$(line_of 'docker compose up -d --no-deps goldenhour-backend goldenhour
 RECORD_LINE="$(line_of 'record-deployed-images.sh')"
 PIN_LINE="$(line_of 'if [ -f docker-compose.override.yml ]')"
 for n in BACKUP_LINE NGINX_LINE COMPOSE_LINE GUARD_LINE PULL_LINE UP_LINE RECORD_LINE PIN_LINE; do
-    [ -n "${!n}" ] || bad "could not find the line for ${n}"
+    [[ -n "${!n}" ]] || bad "could not find the line for ${n}"
 done
-assert_eq "the pin guard comes first" 1 "$([ "$PIN_LINE" -lt "$BACKUP_LINE" ] && echo 1 || echo 0)"
-assert_eq "backup before nginx.conf is overwritten" 1 "$([ "$BACKUP_LINE" -lt "$NGINX_LINE" ] && echo 1 || echo 0)"
-assert_eq "backup before docker-compose.yml is overwritten" 1 "$([ "$BACKUP_LINE" -lt "$COMPOSE_LINE" ] && echo 1 || echo 0)"
-assert_eq "the PGDATA guard reads the NEW compose file" 1 "$([ "$COMPOSE_LINE" -lt "$GUARD_LINE" ] && echo 1 || echo 0)"
-assert_eq "the PGDATA guard runs before the pull" 1 "$([ "$GUARD_LINE" -lt "$PULL_LINE" ] && echo 1 || echo 0)"
-assert_eq "images are recorded only after up" 1 "$([ "$UP_LINE" -lt "$RECORD_LINE" ] && echo 1 || echo 0)"
+assert_eq "the pin guard comes first" 1 "$([[ "$PIN_LINE" -lt "$BACKUP_LINE" ]] && echo 1 || echo 0)"
+assert_eq "backup before nginx.conf is overwritten" 1 "$([[ "$BACKUP_LINE" -lt "$NGINX_LINE" ]] && echo 1 || echo 0)"
+assert_eq "backup before docker-compose.yml is overwritten" 1 "$([[ "$BACKUP_LINE" -lt "$COMPOSE_LINE" ]] && echo 1 || echo 0)"
+assert_eq "the PGDATA guard reads the NEW compose file" 1 "$([[ "$COMPOSE_LINE" -lt "$GUARD_LINE" ]] && echo 1 || echo 0)"
+assert_eq "the PGDATA guard runs before the pull" 1 "$([[ "$GUARD_LINE" -lt "$PULL_LINE" ]] && echo 1 || echo 0)"
+assert_eq "images are recorded only after up" 1 "$([[ "$UP_LINE" -lt "$RECORD_LINE" ]] && echo 1 || echo 0)"
 assert_contains "the guard's own comment survived" "$SCRIPT" "Refuse to start Postgres against a directory that holds no database"
 assert_contains "the pin guard names who wrote the pin (R11)" "$SCRIPT" "head -n 2 docker-compose.override.yml"
 
@@ -90,5 +90,37 @@ BARE="$(printf '%s\n' "$FUNC" | grep -E 'bash "' | grep -vE '\|\| [a-z_]*rc=\$\?
 assert_eq "every command in the check function captures its rc with || rc=\$?" "" "$BARE"
 assert_contains "the caller captures the rc" "$SCRIPT" 'post_up_checks || check_rc=$?'
 assert_contains "the rollback's 1 or 2 is passed through" "$SCRIPT" 'exit "$rollback_rc"'
+
+
+# Every third-party action (not a local ./ one, and not GitHub's own actions/ or github/) is pinned to a full commit
+# SHA with its exact version beside it: a tag can be moved to new code, and these run on the path to production.
+third_party_uses() {
+    grep -rhE '^[[:space:]]*(-[[:space:]]+)?uses:' "$@" --include='*.yml' --include='*.yaml' \
+        | sed -E 's/^[[:space:]]*(-[[:space:]]+)?uses:[[:space:]]*//' \
+        | grep -vE '^(\./|actions/|github/)' || true
+}
+unpinned_uses() {
+    third_party_uses "$@" | grep -vE '^[^@[:space:]]+@[0-9a-f]{40} # v[0-9]+\.[0-9]+\.[0-9]+$' || true
+}
+# Workflows and composite actions only: codeql-config.yml has a `uses:` key of its own that names a query suite.
+ACTION_FILES=("${REPO}/.github/workflows" "${REPO}/.github/actions")
+assert_eq "every third-party action is pinned to a commit SHA with its version" "" "$(unpinned_uses "${ACTION_FILES[@]}")"
+assert_eq "the pin check sees the five third-party uses" 5 "$(third_party_uses "${ACTION_FILES[@]}" | grep -c .)"
+
+# Mutants, in a copy: each way of losing a pin must be caught.
+MUTANT_DIR="$(mktemp -d)"
+trap 'rm -f "$SCRIPT_FILE"; rm -rf "$MUTANT_DIR"' EXIT
+mutant_is_caught() { # DESCRIPTION SED_EXPRESSION
+    cp "$DEPLOY" "${MUTANT_DIR}/deploy.yml"
+    sed -i.bak -E "$2" "${MUTANT_DIR}/deploy.yml"
+    if [[ -n "$(unpinned_uses "$MUTANT_DIR")" ]]; then ok "mutant caught: $1"; else bad "mutant survived: $1"; fi
+}
+mutant_is_caught "a tag in place of the SHA" 's/(ssh-action)@[0-9a-f]{40} # v[0-9.]+/\1@v1/'
+mutant_is_caught "a short SHA" 's/(login-action@[0-9a-f]{7})[0-9a-f]{33}/\1/'
+mutant_is_caught "a SHA with no version comment" 's/(build-push-action@[0-9a-f]{40}) # .*/\1/'
+
+# The ssh action downloads drone-ssh when it runs, so that program's version is pinned too.
+ssh_step_version() { awk '/uses: appleboy\/ssh-action@/ { on = 1 } on && /^          version:/ { print $2; exit }' "$1"; }
+assert_eq "the SSH action's downloaded program is pinned" "'1.8.2'" "$(ssh_step_version "$DEPLOY")"
 
 finish_tests

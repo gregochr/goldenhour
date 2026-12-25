@@ -59,13 +59,13 @@ mkdir -p "$(dirname "$LEDGER")"
 entry_for() {
     local container="$1" image_id digest
     image_id="$(docker inspect --format='{{.Image}}' "$container" 2>/dev/null || true)"
-    if [ -z "$image_id" ]; then
+    if [[ -z "$image_id" ]]; then
         log "WARN: ${container} is not running — no digest recorded"
         return 0
     fi
     digest="$(docker inspect --format='{{if .RepoDigests}}{{index .RepoDigests 0}}{{end}}' \
         "$image_id" 2>/dev/null || true)"
-    if [ -z "$digest" ]; then
+    if [[ -z "$digest" ]]; then
         log "WARN: ${container} image ${image_id} carries no RepoDigest — nothing to record."
         log "      The next release falls back to reading the container directly."
         return 0
@@ -75,7 +75,7 @@ entry_for() {
 
 RECORDS="$( { entry_for "$BACKEND_CONTAINER"; entry_for "$FRONTEND_CONTAINER"; } || true )"
 
-if [ -z "$RECORDS" ]; then
+if [[ -z "$RECORDS" ]]; then
     log "WARN: nothing to record — the next release falls back to reading the "
     log "      running containers directly, as it does today."
     exit 0

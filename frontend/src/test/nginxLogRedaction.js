@@ -28,8 +28,8 @@ export const describeLogRedaction = (label, code, assetsBody) => {
 
   describe(`${label} access-log redaction`, () => {
     it('writes the access log in the redacted format, not the default', () => {
-      expect(code).toMatch(/^\s*access_log\s+\/var\/log\/nginx\/access\.log\s+redacted;/m);
-      expect(code.match(/^\s*access_log\s/gm)).toHaveLength(1);
+      expect(code).toMatch(/^[^\S\r\n\u2028\u2029]*access_log\s+\/var\/log\/nginx\/access\.log\s+redacted;/m);
+      expect(code.match(/^[^\S\r\n\u2028\u2029]*access_log\s/gm)).toHaveLength(1);
     });
 
     it('defines a redacted format that logs only the sanitised path and referer', () => {
@@ -63,7 +63,7 @@ export const describeLogRedaction = (label, code, assetsBody) => {
     });
 
     it('does not log a missing static asset to the error log, which would record the Referer', () => {
-      expect(assetsBody).toMatch(/^\s*log_not_found\s+off;/m);
+      expect(assetsBody).toMatch(/^[^\S\r\n\u2028\u2029]*log_not_found\s+off;/m);
     });
   });
 };

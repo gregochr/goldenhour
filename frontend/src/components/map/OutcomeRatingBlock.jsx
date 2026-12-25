@@ -249,7 +249,7 @@ export default function OutcomeRatingBlock({
   const pressTag = (tag) => {
     if (view === 'lite') { setTapped(true); return; }
     if (saving || tagSaving || !onTag) return;
-    onTag(mine?.seen === tag ? null : tag);
+    void onTag(mine?.seen === tag ? null : tag);
   };
   const chips = withChips ? (
     <SeenChips
@@ -331,7 +331,7 @@ export default function OutcomeRatingBlock({
   /** A locked press answers with the sentence and calls nothing; a live one saves. */
   const onPress = (value) => {
     if (locked) { setTapped(true); return; }
-    press(value);
+    void press(value);
   };
   const dimmed = locked || saving;
 
