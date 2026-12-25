@@ -142,6 +142,17 @@ describe('AuthContext: storage and state after each way a session changes', () =
     expect(auth.sessionDaysRemaining).toBeLessThan(before);
   });
 
+  it('leaves the days count alone when a new session answer carries no expiry', async () => {
+    await mountMidRegistration();
+    const before = auth.sessionDaysRemaining;
+    const noExpiry = { ...SERVED };
+    delete noExpiry.refreshExpiresAt;
+
+    await run(() => auth.signInWithTokens(noExpiry));
+
+    expect(auth.sessionDaysRemaining).toBe(before);
+  });
+
   it('counts no days left once signed out or expired', async () => {
     await mountMidRegistration();
     expect(auth.sessionDaysRemaining).toBeGreaterThan(0);
@@ -170,6 +181,19 @@ describe('AuthContext: the order of a sign-out', () => {
     expect(log).toEqual([...REMOVAL_ORDER.map((key) => `goldenhour_${key}`), 'swr', 'detail', 'api refresh-1']);
     expect(state()).toEqual([null, null, null, null, false, true, false, false, false, false]);
     expect(stored()).toEqual(SIGNED_OUT_STORE);
+  });
+});
+
+describe('AuthContext: a sign-out under the first-login flag', () => {
+  it('clears the flag from memory', async () => {
+    mount();
+    AuthApi.login.mockResolvedValue(SERVED);
+    await run(() => auth.login('bea', 'x', 'ts'));
+    expect(auth.mustChangePassword).toBe(true);
+
+    await run(() => auth.logout());
+
+    expect(auth.mustChangePassword).toBe(false);
   });
 });
 
