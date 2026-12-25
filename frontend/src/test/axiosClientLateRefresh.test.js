@@ -183,7 +183,18 @@ describe('axiosClient — a refresh that answers after the session changed', () 
     expect(events('goldenhour:session-expired')).toHaveLength(0);
   });
 
-  it('two tabs: the tab that loses the single-use token leaves the winner\'s session alone', async () => {
+  it('waiting calls fail without waiting for the revoke to be answered', async () => {
+    logoutOutcome = () => new Promise(() => {});
+    const waiting = await startRefreshWithTwoWaiting();
+    signOut();
+    refreshGate.open();
+
+    await expectFailedUnreplayed(waiting);
+    expect(calls(LOGOUT_URL)).toHaveLength(1);
+  });
+
+  // Only what this client does: the real server treats a reused token as theft and ends the family.
+  it('two tabs: the tab whose refresh is refused does not clear what the other tab stored', async () => {
     const otherTab = await newTab();
     const spent = new Set();
     const rotateOnce = (config) => {
