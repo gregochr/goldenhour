@@ -235,35 +235,6 @@
       63
     ]
   },
-  "com/gregochr/goldenhour/service/StormSurgeFactsBuilder.java": {
-    "NPathComplexity": [
-      576
-    ]
-  },
-  "com/gregochr/goldenhour/service/SurgeCurveService.java": {
-    "CyclomaticComplexity": [
-      15
-    ],
-    "NPathComplexity": [
-      970
-    ]
-  },
-  "com/gregochr/goldenhour/service/TideAlmanacSource.java": {
-    "CyclomaticComplexity": [
-      21
-    ],
-    "NPathComplexity": [
-      336
-    ]
-  },
-  "com/gregochr/goldenhour/service/TideFactDeriver.java": {
-    "CyclomaticComplexity": [
-      14
-    ],
-    "MethodLength": [
-      70
-    ]
-  },
   "com/gregochr/goldenhour/service/WildlifeComfortRefreshJob.java": {
     "MethodLength": [
       68
