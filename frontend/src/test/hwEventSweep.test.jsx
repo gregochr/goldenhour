@@ -635,6 +635,18 @@ describe('hwEventSweep: a date that moves from OUTSIDE wins over the row', () =>
     expect(onSelectDate).not.toHaveBeenCalled();
   });
 
+  it('that fallback is the auto-selected event, whichever it is', async () => {
+    await renderMap({
+      startDate: FRI,
+      autoEventType: 'SUNRISE',
+      windows: [windowOf(TODAY, 'SUNRISE'), windowOf(TODAY, 'SUNSET'), windowOf(FRI, 'SUNRISE', { tide: TIDE })],
+    });
+    await choose(HW_ID);
+    await act(async () => { pane.current.setDate(TODAY); });
+    expect(pill()).toHaveTextContent('Sunrise');
+    expect(pill()).toHaveTextContent(TODAY);
+  });
+
   it('a clamp of the parent\'s date (no door at all) moves the pane locally and never forwards', async () => {
     await renderMap({ startDate: FRI, autoEventType: 'SUNSET' });
     await choose(HW_ID);
@@ -741,6 +753,37 @@ describe('hwEventSweep: expiry', () => {
     expect(pill()).toHaveTextContent('Sunrise');
     expect(pill()).toHaveTextContent(FRI);
     expect(pill()).not.toHaveTextContent('Astro');
+  });
+
+  it('with its own date outside the forecast it lands on the next date\'s window and hands that date to the parent', async () => {
+    useTimers();
+    const SAT = '2026-10-24';
+    await renderMap({
+      startDate: FRI,
+      autoEventType: 'SUNSET',
+      forecastDates: [TODAY, SAT],
+      windows: [windowOf(TODAY, 'SUNSET'), windowOf(FRI, 'SUNRISE'), windowOf(SAT, 'SUNRISE')],
+    });
+    await choose(HW_ID);
+    onSelectDate.mockClear();
+    await advance(61 * 60 * 1000);
+    expect(onSelectDate).toHaveBeenCalledWith(SAT, { isNight: false });
+    expect(pill()).toHaveTextContent('Sunrise');
+    expect(pill()).toHaveTextContent(SAT);
+  });
+
+  it('the row dropped by a poll while the map is off screen moves, and says so, when the map returns', async () => {
+    useTimers();
+    await renderMap({ startDate: FRI, autoEventType: 'SUNRISE' });
+    await choose(HW_ID);
+    await act(async () => { pane.current.setVisible(false); });
+    await act(async () => {
+      pane.current.setBigSeas([{ ...FRIDAY_HW, daylightHighWater: false, alignedEvent: 'SUNSET' }]);
+    });
+    expect(screen.getByTestId('map-status').textContent).toBe('');
+    await act(async () => { pane.current.setVisible(true); });
+    expect(pill()).toHaveTextContent('Sunset');
+    expect(screen.getByTestId('map-status').textContent).toContain('High water has passed: now Sunset');
   });
 
   it('⚠️ the row expiring hands the held topic back: Fresh snow on, High water (held, Big seas auto), expiry, Fresh snow is back', async () => {
