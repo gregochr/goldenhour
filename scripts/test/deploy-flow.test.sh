@@ -330,11 +330,12 @@ run_deploy
 assert_eq "exit 0" 0 "$RC"
 assert_contains "installed" "$(installed)" "the tag copy"
 
-for how in missing-from-tag syntax-error no-directory target-is-directory cp-fails; do
+for how in missing-from-tag empty-in-tag syntax-error no-directory target-is-directory cp-fails; do
     echo "-- the copy fails ($how): a warning, the old script stays, the deploy goes on"
     new_case
     case $how in
         missing-from-tag) rm "$CASE/fixture/scripts/rollback.sh" ;;
+        empty-in-tag) : > "$CASE/fixture/scripts/rollback.sh" ;;
         syntax-error) echo 'if then' > "$CASE/fixture/scripts/rollback.sh" ;;
         no-directory) rm -r "$HOME/goldenhour/scripts"; : > "$HOME/goldenhour/scripts" ;;
         target-is-directory) rm "$HOME/goldenhour/scripts/rollback.sh"; mkdir "$HOME/goldenhour/scripts/rollback.sh" ;;
@@ -354,6 +355,18 @@ for how in missing-from-tag syntax-error no-directory target-is-directory cp-fai
     esac
     [[ $how = no-directory ]] || assert_eq "$how: nothing left over" "" "$(left_over)"
 done
+
+if command -v dash >/dev/null 2>&1; then
+    echo "-- the install works when the login shell is plain sh (dash), not only bash"
+    new_case
+    OUT="$(dash "$CASE/deploy-script.sh" 2>&1)"
+    RC=$?
+    assert_eq "dash: exit 0" 0 "$RC"
+    assert_contains "dash: installed" "$(installed)" "the tag copy"
+    assert_not_contains "dash: nothing unknown to it" "$OUT" "not found"
+else
+    bad "dash is not installed: the plain sh case could not run"
+fi
 
 echo "-- the secret never appears in any output"
 assert_not_contains "last run's output has no password" "$OUT" "$SECRET"

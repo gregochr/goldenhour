@@ -42,8 +42,12 @@ case "$*" in
     *State.StartedAt*)
         [[ ! -e "$CALL_LOG.int" ]] || { trap '' INT; kill -INT 0; }
         [[ -s "$STAMP_FILE" ]] || exit 1; cat "$STAMP_FILE" ;;
-    *State.Running*goldenhour-frontend) echo "${FRONTEND_RUNNING-${RUNNING-true}}" ;;
-    *State.Running*) echo "${RUNNING-true}" ;;
+    *State.Running*goldenhour-frontend) [[ "$(cat "$APP_FILE")" != stopped ]] || { echo false; exit 0; }; echo "${FRONTEND_RUNNING-${RUNNING-true}}" ;;
+    *State.Running*) [[ "$(cat "$APP_FILE")" != stopped ]] || { echo false; exit 0; }; echo "${RUNNING-true}" ;;
+    "exec goldenhour-frontend nginx -t") [[ -z "${NGINX_BAD:-}" ]] || ! grep -q "$NGINX_BAD" "$COMPOSE_DIR/nginx.conf" || exit 1 ;;
+    "compose "*" config -q") ! grep -q "UNREADABLE BY COMPOSE" "${@: -3:1}" || { echo "yaml: did not find expected key" >&2; exit 15; } ;;
+    "compose "*)
+        if grep -qs "UNREADABLE BY COMPOSE" "$COMPOSE_DIR/docker-compose.yml"; then exit 15; fi ;;&
     *pg_dump*)
         [[ -z "${KILL_IN_DUMP:-}" ]] || kill -TERM "$PPID"
         [[ -z "${INT_IN_DUMP:-}" ]] || kill -INT 0
@@ -105,7 +109,7 @@ EOT
     export BACKUP_DIR="$CASE/backups" COMPOSE_DIR="$CASE/compose"
     unset DUMP_END
     export PG_DUMP_RC=0 RESTORE_RC=0 HEALTH_RC=0 SCHEMA_RC=0 STOP_RC=0 UP_RC=0 KILL_DURING_RESTORE="" LOSE_MARK="" ACCEPT_SCHEMA="" SCHEMA_ONCE=""
-    unset DB_DIR SCHEMA_AFTER RUNNING FRONTEND_RUNNING START_RC KILL_IN_DUMP DUMP_ERR INT_IN_DUMP INT_IN_HEALTH STOP_LATE UP_RECREATES UP_STARTS COMPOSE_READS INT_IN_UP
+    unset NGINX_BAD DB_DIR SCHEMA_AFTER RUNNING FRONTEND_RUNNING START_RC KILL_IN_DUMP DUMP_ERR INT_IN_DUMP INT_IN_HEALTH STOP_LATE UP_RECREATES UP_STARTS COMPOSE_READS INT_IN_UP
     R="$BACKUP_DIR/pre-release"
     PIN="$COMPOSE_DIR/docker-compose.override.yml"
 }
@@ -553,7 +557,7 @@ echo "-- a marker for ANOTHER version is a prior run too: no 'start', its dump n
 new_case
 seed_manifest
 echo "-- old" | gzip > "$R/goldenhour_pre-rollback-v8-x.sql.gz"
-printf 'v8\n%s\n-\n' "$R/goldenhour_pre-rollback-v8-x.sql.gz" > "$R/.rollback-in-progress-v8"
+printf 'v8\n%s\n-\n%s\n\n-\nready\n' "$R/goldenhour_pre-rollback-v8-x.sql.gz" "$(cat "$STAMP_FILE")" > "$R/.rollback-in-progress-v8"
 export RESTORE_RC=3 RUNNING=false
 run_rollback v9 v9
 never_start_advice "v8 half done"
@@ -673,8 +677,8 @@ new_case
 seed_manifest
 export SCHEMA_AFTER=195
 run_rollback v9 v9
-assert_contains "offers the way" "$(grep 'ACCEPT_SCHEMA=' <<<"$OUT")" "bash $SCRIPTS/rollback.sh v9"
-assert_contains "with the version" "$OUT" "ACCEPT_SCHEMA=195 BACKUP_DIR=$BACKUP_DIR "
+assert_contains "offers the way" "$OUT" \
+    "ACCEPT_SCHEMA=195 BACKUP_DIR=$BACKUP_DIR COMPOSE_DIR=$COMPOSE_DIR DEPLOYED_IMAGES_LEDGER=$DEPLOYED_IMAGES_LEDGER bash $SCRIPTS/rollback.sh v9"
 for accept in 1 yes 190; do
     rm -f "$RESTORED_SQL"
     export ACCEPT_SCHEMA=$accept
@@ -1553,7 +1557,9 @@ for how in other-path named-volume env-pgdata long-syntax second-mount other-ser
     assert_eq "$how: exit 0" 0 "$RC"
     assert_eq "$how: the current compose file stays" "# NEW" "$(compose_now)"
     assert_eq "$how: nginx.conf still goes back" "OLD nginx" "$(nginx_now)"
-    assert_contains "$how: said" "$OUT" "docker-compose.yml NOT put back: it does not name the data directory the database is on"
+    if [[ $how = unknown-live ]]; then why="the data directory the database is on could not be read"
+    else why="it does not name the data directory the database is on (/srv/pg)"; fi
+    assert_contains "$how: said" "$OUT" "docker-compose.yml NOT put back: $why"
     never_the_database "$how"
 done
 for spelled in '"/srv/pg:/var/lib/postgresql/data"' "'/srv/pg:/var/lib/postgresql/data:rw'" '/srv/pg/:/var/lib/postgresql/data'; do
@@ -1660,6 +1666,11 @@ for signal in TERM KILL; do
             want=$([[ $mode = rollback ]] && echo "$OLD_CONFIG" || echo "$NEW_CONFIG")
             if [[ $signal = TERM ]]; then
                 assert_contains "$mode, TERM after step $step: says which configuration" "$OUT" "nginx.conf:"
+                assert_eq "$mode, TERM after step $step: no partial file left" "" "$(find "$COMPOSE_DIR" -type f -name '*.partial')"
+                assert_not_contains "$mode, TERM after step $step: never 'neither saved copy'" "$OUT" "neither saved copy"
+                # Cut before the start, the run's record must not say it got that far.
+                [[ "$RC" -eq 0 ]] || ! grep -qxF ready "$(marker)" 2>/dev/null \
+                    || assert_eq "$mode, TERM after step $step: 'ready' only once the configuration is back" "$want" "$(config_now)"
                 to_the_end
             else
                 # Nothing can be printed after KILL: the same command is run again.
@@ -1708,8 +1719,9 @@ echo "-- 4a: the newer of two unfinished runs can still be re-run"
 new_case
 seed_manifest
 cp "$R/v9.json" "$R/v10.json"
-export SCHEMA_RC=2
+export UP_RC=1
 run_rollback v9 v9
+export UP_RC=0 SCHEMA_RC=2
 /bin/sleep 1
 rm -f "$RESTORED_SQL"
 run_rollback v10 v10
@@ -1804,8 +1816,9 @@ two_unfinished() {
     new_case
     seed_manifest
     cp "$R/v9.json" "$R/v10.json"
-    export SCHEMA_RC=2
+    export UP_RC=1
     run_rollback v9 v9
+    export UP_RC=0 SCHEMA_RC=2
     /bin/sleep 1
     rm -f "$RESTORED_SQL"
     run_rollback v10 v10
@@ -1865,5 +1878,114 @@ rm "$PIN" "$RESTORED_SQL"
 OUT="$(printf 'v9\n' | bash "$SCRIPTS/rollback.sh" --undo v9 "$(sed -n 2p "$(marker)")" - 2>&1)"
 assert_contains "a rollback's record: refused" "$OUT" "UNDO REFUSED"
 assert_not_contains "a rollback's record is not called an undo" "$OUT" "had restored the database"
+
+echo "-- review 1: a saved compose file that Compose cannot read is not put back, and every command still works"
+new_case
+seed_config
+echo "UNREADABLE BY COMPOSE" >> "$R/v9.docker-compose.yml"
+run_rollback v9 v9
+assert_eq "exit 0" 0 "$RC"
+assert_eq "the current file stays" "# NEW" "$(compose_now)"
+assert_eq "nginx.conf still goes back" "OLD nginx" "$(nginx_now)"
+assert_contains "said" "$OUT" "docker-compose.yml NOT put back: Compose cannot read the saved copy $R/v9.docker-compose.yml"
+assert_contains "checked from the compose directory" "$(log_calls)" "compose --project-directory $COMPOSE_DIR -f $R/v9.docker-compose.yml config -q"
+undo v9
+assert_eq "and the undo works" 0 "$RC"
+
+echo "-- review 2: a frontend that cannot load nginx.conf is not called complete, in either direction"
+new_case
+seed_config
+export NGINX_BAD="OLD nginx"
+run_rollback v9 v9
+assert_eq "exit 1" 1 "$RC"
+assert_contains "said" "$OUT" "ROLLBACK APPLIED — FRONTEND NOT HEALTHY, check: cd $COMPOSE_DIR && docker compose logs goldenhour-frontend"
+assert_not_contains "never complete" "$OUT" "ROLLBACK COMPLETE"
+assert_contains "the undo command" "$OUT" "To undo: bash $R/undo-rollback-v9.sh"
+assert_eq "a few tries, not for ever" 5 "$(grep -c 'nginx -t' "$CALL_LOG")"
+export NGINX_BAD="NEW nginx"
+undo v9
+assert_eq "undo: exit 1" 1 "$RC"
+assert_contains "undo: said" "$OUT" "UNDO APPLIED — FRONTEND NOT HEALTHY"
+command="$(printed "  To go back to the older release: ")"
+assert_contains "undo: the way back" "$command" "rollback-v9.sh v9"
+export NGINX_BAD=""
+follow "$command"
+assert_eq "undo: that command works" 0 "$RC"
+new_case
+seed_config
+export NGINX_BAD="OLD nginx" HEALTH_RC=1
+run_rollback v9 v9
+assert_contains "the backend is reported first" "$OUT" "BACKEND NOT HEALTHY"
+assert_eq "and nginx not asked" 0 "$(grep -c 'nginx -t' "$CALL_LOG")"
+
+echo "-- review 3: rolling back v9 while v10's run is half done is refused, with the same two commands"
+for cut in SCHEMA_RC=2 KILL_DURING_RESTORE=1; do
+    new_case
+    seed_manifest
+    cp "$R/v9.json" "$R/v10.json"
+    export "${cut?}"
+    run_rollback v10 v10
+    export SCHEMA_RC=0 KILL_DURING_RESTORE=""
+    v10_saved="$(sed -n 2p "$R/.rollback-in-progress-v10")"
+    rm -f "$RESTORED_SQL"
+    : > "$CALL_LOG"
+    run_rollback v9 v9
+    assert_eq "$cut: exit 1" 1 "$RC"
+    assert_contains "$cut: refused" "$OUT" "ROLLBACK REFUSED"
+    assert_contains "$cut: names it" "$OUT" "the rollback of v10 did not finish"
+    assert_contains "$cut: finish" "$OUT" "bash $R/rollback-v10.sh v10"
+    assert_contains "$cut: or put back" "$OUT" "--undo v10 $v10_saved"
+    assert_eq "$cut: nothing stopped or dumped" 0 "$(grep -c -E 'pg_dump|compose' "$CALL_LOG")"
+    follow "$(printed "  Finish it:              ")"
+    assert_eq "$cut: finishing works" 0 "$RC"
+    follow "printf 'v9\n' | bash $SCRIPTS/rollback.sh v9"
+done
+new_case
+seed_manifest
+cp "$R/v9.json" "$R/v10.json"
+export UP_RC=1
+run_rollback v10 v10
+export UP_RC=0
+rm -f "$RESTORED_SQL"
+run_rollback v9 v9
+assert_eq "v10 restored and only its start failed: allowed" 0 "$RC"
+new_case
+seed_manifest
+cp "$R/v9.json" "$R/v10.json"
+export SCHEMA_RC=2
+run_rollback v10 v10
+export SCHEMA_RC=0
+rm -f "$RESTORED_SQL" "$STAMP_FILE"
+run_rollback v9 v9
+assert_eq "a container that cannot be read does not refuse a rollback" 0 "$RC"
+
+echo "-- review 5: the stop fails and so does the start: containers still running are not called down"
+new_case
+seed_manifest
+export STOP_RC=1 START_RC=1
+run_rollback v9 v9
+assert_contains "running" "$OUT" "Site:     still running"
+assert_not_contains "not down" "$OUT" "DOWN"
+
+echo "-- review 6: cut just before the configuration is saved: the files are the ones that were there"
+new_case
+seed_config
+sed 's/^    save_config "$ORIGINAL_CONFIG" ||/    kill -TERM $$\n&/' "$SCRIPTS/rollback.sh" > "$CASE/cut.sh"
+assert_eq "the copy was cut" 1 "$(grep -c 'kill -TERM \$\$' "$CASE/cut.sh")"
+OUT="$(printf 'v9\n' | bash "$CASE/cut.sh" v9 2>&1)"
+assert_contains "nothing changed" "$OUT" "nothing was changed"
+assert_contains "and the files say so" "$OUT" "nginx.conf: the one that was there before this run"
+assert_not_contains "no doubt cast" "$OUT" "neither saved copy"
+assert_not_contains "no empty directory named" "$OUT" "are in $R/config-before"
+
+echo "-- review 7 and 8: an unreadable data directory is said to be so; fixing forward is a deploy"
+new_case
+seed_config
+export DB_DIR=""
+run_rollback v9 v9
+assert_contains "said" "$OUT" "the data directory the database is on could not be read"
+assert_not_contains "no empty brackets" "$OUT" "()"
+assert_contains "fix forward by a deploy" "$OUT" "The way forward is a deploy"
+assert_contains "and why not up" "$OUT" "do not run a bare 'docker compose up'"
 
 finish_tests

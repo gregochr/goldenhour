@@ -146,6 +146,18 @@ report() { note "$@"; printf '%s\n' "$@" >&3 2>/dev/null || true; }
 say() { echo "$@" 2>/dev/null || true; }
 show_log() { tail -n 15 "$LOG" >&2 2>/dev/null || true; }
 
+# Says which run did not finish (marker file $1) and the commands that deal with it.
+name_unfinished() {
+    local v theirs
+    v="$(sed -n 1p "$1")"
+    # The copy of the script that run saved: the one that ran it.
+    theirs="${RELEASE_DIR}/rollback-${v}.sh"
+    [[ -f "$theirs" ]] || theirs="$SELF"
+    echo "Unfinished: the rollback of ${v} did not finish. Deal with it first." >&2
+    [[ -n "$(sed -n 5p "$1")" ]] || echo "  Finish it:              ${ENVP}bash $(printf %q "$theirs") ${v}" >&2
+    echo "  Put back what it saved: $(undo_command "$theirs" "$v" "$(sed -n 2p "$1")" "$(sed -n 3p "$1")" "$(sed -n 6p "$1")")" >&2
+}
+
 # A printed --undo: script, version, dump, saved pin, saved config dir.
 undo_command() {
     printf '%sbash %q --undo %q %q %q %q' "$ENVP" "$1" "$2" "$3" "$4" "${5:--}"
@@ -222,15 +234,7 @@ if [[ "$MODE" = undo ]]; then
     if [[ "${#BLOCKING[@]}" -gt 0 ]]; then
         echo "ERROR: UNDO REFUSED: the undo of ${VERSION} would restore the database over an unfinished run of another" >&2
         echo "version. Nothing was stopped or changed, and no file was changed." >&2
-        for other in "${BLOCKING[@]}"; do
-            v="$(sed -n 1p "$other")"
-            # The copy of the script that run saved: the one that ran it.
-            theirs="${RELEASE_DIR}/rollback-${v}.sh"
-            [[ -f "$theirs" ]] || theirs="$SELF"
-            echo "Unfinished: the rollback of ${v} did not finish. Deal with it first." >&2
-            [[ -n "$(sed -n 5p "$other")" ]] || echo "  Finish it:              ${ENVP}bash $(printf %q "$theirs") ${v}" >&2
-            echo "  Put back what it saved: $(undo_command "$theirs" "$v" "$(sed -n 2p "$other")" "$(sed -n 3p "$other")" "$(sed -n 6p "$other")")" >&2
-        done
+        for other in "${BLOCKING[@]}"; do name_unfinished "$other"; done
         exit 1
     fi
     # An undo is only good while its rollback is what production is running: after a newer release it would take
@@ -296,6 +300,18 @@ else
         exit 1
     fi
     [[ -f "$DUMP_FILE" ]] || { echo "ERROR: dump referenced by the manifest is missing: ${DUMP_FILE}" >&2; exit 1; }
+    # Another version's half-done run would become this run's "before", and its undo would put that half state back
+    # and report COMPLETE. A run that got as far as starting the application ("ready") is whole, and is let past:
+    # refusing it could trap someone whose images cannot start. Unlike the undo, a container that cannot be read
+    # does not count here.
+    for other in "${RELEASE_DIR}"/.rollback-in-progress-*; do
+        [[ -f "$other" ]] && [[ "$other" != "$MARKER" ]] && marker_current "$other" || continue
+        [[ "$(sed -n 7p "$other")" != ready ]] || continue
+        echo "ERROR: ROLLBACK REFUSED: an unfinished run of another version may have left the database half way." >&2
+        echo "Nothing was stopped or changed, and no file was changed." >&2
+        name_unfinished "$other"
+        exit 1
+    done
     NGINX_NAME="$(field nginx_conf)"
     COMPOSE_NAME="$(field compose_file)"
 fi
@@ -449,6 +465,15 @@ pin_line() {
     [[ -f "$OVERRIDE_FILE" ]] || { echo "none (:latest)"; return 0; }
     grep -m1 '[^[:space:]]' "$OVERRIDE_FILE" || echo "an empty override file (no image is pinned): ${OVERRIDE_FILE}"
 }
+# The backend being healthy says nothing about nginx: with a bad nginx.conf the frontend restarts for ever.
+frontend_ok() {
+    local try
+    for try in 1 2 3 4 5; do
+        ! docker exec goldenhour-frontend nginx -t >>"$LOG" 2>&1 || return 0
+        [[ "$try" -eq 5 ]] || sleep 3
+    done
+    return 1
+}
 restored_text() {
     if [[ "$MODE" = undo ]]; then echo "the state saved before the rollback"; else echo "the state before ${VERSION}"; fi
 }
@@ -462,7 +487,8 @@ config_lines() {
             state="MISSING from ${COMPOSE_DIR}"
         elif [[ -n "$target" ]] && cmp -s "$target" "${COMPOSE_DIR}/${name}"; then
             state="$WANTED"
-        elif [[ -z "$HELD" ]] || cmp -s "${HELD}/${name}" "${COMPOSE_DIR}/${name}"; then
+        # A file not yet saved has not been touched: nothing is overwritten before it is saved.
+        elif [[ ! -f "${HELD}/${name}" ]] || cmp -s "${HELD}/${name}" "${COMPOSE_DIR}/${name}"; then
             state="the one that was there before this run"
         else
             state="neither saved copy: check it"
@@ -470,7 +496,8 @@ config_lines() {
         echo "  Config:   ${name}: ${state}"
     done
     for note in "${CONFIG_NOTES[@]}"; do echo "  Config:   ${note}"; done
-    [[ -z "$HELD" ]] || echo "  Config:   the files as they were before this run are in ${HELD}"
+    [[ ! -f "${HELD}/nginx.conf" ]] && [[ ! -f "${HELD}/docker-compose.yml" ]] \
+        || echo "  Config:   the files as they were before this run are in ${HELD}"
 }
 # The data directory the database container is running on (the volume's name when it is a named volume).
 database_dir() {
@@ -506,7 +533,17 @@ put_file() {
     elif cmp -s "$source" "$dest"; then
         return 0
     elif [[ "$name" = docker-compose.yml ]] && ! keeps_database "$source"; then
-        not_put_back "$name" "it does not name the data directory the database is on ($(database_dir)); see ${source}"
+        local dir
+        dir="$(database_dir)"
+        if [[ -z "$dir" ]]; then
+            not_put_back "$name" "the data directory the database is on could not be read; see ${source}"
+        else
+            not_put_back "$name" "it does not name the data directory the database is on (${dir}); see ${source}"
+        fi
+    elif [[ "$name" = docker-compose.yml ]] \
+        && ! docker compose --project-directory "$COMPOSE_DIR" -f "$source" config -q >>"$LOG" 2>&1; then
+        # A file Compose cannot read would make every later command fail, the undo included.
+        not_put_back "$name" "Compose cannot read the saved copy ${source}"
     elif [[ -e "$dest" ]] && { [[ -z "$HELD" ]] || ! cmp -s "${HELD}/${name}" "$dest"; }; then
         not_put_back "$name" "the one in place is not saved anywhere, so it is not overwritten"
     elif [[ -d "$dest" ]] || ! { cp "$source" "${dest}.partial" 2>>"$LOG" && chmod 644 "${dest}.partial" 2>>"$LOG" \
@@ -560,6 +597,12 @@ restore_marker() {
         rm -f "$MARKER"
     fi
 }
+all_running() {
+    local service
+    for service in "$@"; do
+        [[ "$(docker inspect --format='{{.State.Running}}' "$service" 2>/dev/null || true)" = true ]] || return 1
+    done
+}
 # Ending before the restore: nothing has been changed, so the containers that were running are started again.
 # shellcheck disable=SC2329  # called from the EXIT trap
 put_back() {
@@ -580,7 +623,11 @@ put_back() {
         report "Nothing was changed. Starting the application again; this can take 3 minutes."
         # A stop cut off half way may still be finishing: wait for it, or it lands after the start.
         [[ "$STAGE" != stopping ]] || docker compose stop goldenhour-backend goldenhour-frontend >>"$LOG" 2>&1
-        if ! docker compose start "${UP_BEFORE[@]}" >>"$LOG" 2>&1; then
+        if ! docker compose start "${UP_BEFORE[@]}" >>"$LOG" 2>&1 && all_running "${UP_BEFORE[@]}"; then
+            # A stop that failed outright (an unreadable compose file, say) never stopped them.
+            lines+=("  Site:     still running: ${UP_BEFORE[*]} are up, although 'docker compose start' failed."
+                "  Check:    cd ${QDIR} && docker compose ps")
+        elif ! all_running "${UP_BEFORE[@]}"; then
             lines+=("  Site:     DOWN: the containers that were running could NOT be started again."
                 "  Start:    cd ${QDIR} && docker compose start ${UP_BEFORE[*]}")
         elif [[ "${UP_BEFORE[0]}" != goldenhour-backend ]]; then
@@ -849,8 +896,8 @@ else
     cat > "${OVERRIDE_FILE}.partial" <<OVERRIDE
 ${PIN_HEAD}
 # at $(date -u +%Y-%m-%dT%H:%M:%SZ). Production is pinned to the build that preceded ${VERSION}.
-# DELETE THIS FILE when rolling forward again; a bare 'docker compose up' without it
-# resolves :latest, which is the bad release.
+# DELETE THIS FILE only to deploy the fix; a bare 'docker compose up' without it
+# resolves :latest, which is the bad release, on the old configuration.
 # State before the rollback of ${VERSION}: ${ORIGINAL}
 services:
   goldenhour-backend:
@@ -926,7 +973,15 @@ healthy=false
 
 NAME=ROLLBACK
 [[ "$MODE" = rollback ]] || NAME=UNDO
-if [[ "$healthy" = true ]]; then
+front=true
+[[ "$healthy" != true ]] || frontend_ok || front=false
+BACK_LINE=""
+if [[ "$front" = false ]]; then
+    TITLE="${NAME} APPLIED — FRONTEND NOT HEALTHY, check: cd ${QDIR} && docker compose logs goldenhour-frontend"
+    # A rollback prints its undo command with the safety dumps below; an undo's way back is the rollback.
+    [[ "$MODE" = rollback ]] \
+        || BACK_LINE="  To go back to the older release: ${ENVP}bash $(printf %q "$SELF") ${VERSION}"
+elif [[ "$healthy" = true ]]; then
     TITLE="${NAME} COMPLETE — backend healthy"
 else
     TITLE="${NAME} APPLIED — BACKEND NOT HEALTHY, check: cd ${QDIR} && docker compose logs goldenhour-backend"
@@ -940,6 +995,8 @@ ${TITLE}
   Schema:      ${RESTORED_SCHEMA}
   Production is PINNED by ${OVERRIDE_FILE}.
   When you fix forward, delete it:  rm $(printf %q "$OVERRIDE_FILE")
+  The way forward is a deploy, which writes the new configuration: do not run a bare 'docker compose up'
+  after deleting the pin, or the new images start on the old configuration.
 $(config_lines)
 
 $(saved_lines)
@@ -953,6 +1010,7 @@ ${TITLE}
   Database:    restored from ${DUMP_FILE}
   Image pin:   $(pin_line)
   Running the rollback again goes back to the older release.
+${BACK_LINE}
 $(config_lines)
 $(saved_lines)
 ────────────────────────────────────────────────────────────────────────
@@ -961,4 +1019,4 @@ fi
 note "$DONE_TEXT"
 say "$DONE_TEXT"
 STAGE=""
-[[ "$healthy" = true ]]
+[[ "$healthy" = true ]] && [[ "$front" = true ]]

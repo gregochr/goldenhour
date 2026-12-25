@@ -197,17 +197,18 @@ jobs:
             # rollback.sh now: the backup above has just written the rollback point it will read, and nothing has
             # been changed or started yet, so it is there whatever happens next. A new file is renamed into place,
             # never written over, because bash reads a script as it runs and a rollback may be running it. A failure
-            # here is a warning and never fails the deploy.
+            # here is a warning and never fails the deploy. [ ], not [[ ]]: the login shell that runs this may be sh.
             ROLLBACK_DIR="$HOME/goldenhour/scripts"
             ROLLBACK_NEW=""
             if ! { mkdir -p "$ROLLBACK_DIR" \
-                   && [[ ! -d "${ROLLBACK_DIR}/rollback.sh" ]] \
+                   && [ ! -d "${ROLLBACK_DIR}/rollback.sh" ] \
                    && ROLLBACK_NEW="$(mktemp "${ROLLBACK_DIR}/.rollback.sh.XXXXXX")" \
                    && cp "${RELEASE_SCRIPTS}/rollback.sh" "$ROLLBACK_NEW" \
+                   && [ -s "$ROLLBACK_NEW" ] \
                    && bash -n "$ROLLBACK_NEW" \
                    && chmod 755 "$ROLLBACK_NEW" \
                    && mv -f "$ROLLBACK_NEW" "${ROLLBACK_DIR}/rollback.sh"; }; then
-              [[ -z "$ROLLBACK_NEW" ]] || rm -f "$ROLLBACK_NEW" || true
+              [ -z "$ROLLBACK_NEW" ] || rm -f "$ROLLBACK_NEW" || true
               echo "::warning::could not put rollback.sh from ${RELEASE_VERSION} into ${ROLLBACK_DIR}: the copy there is older." >&2
             fi
 
