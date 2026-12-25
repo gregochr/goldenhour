@@ -290,11 +290,6 @@
       2592
     ]
   },
-  "com/gregochr/goldenhour/service/ask/AskReadyStore.java": {
-    "ParameterNumber": [
-      8
-    ]
-  },
   "com/gregochr/goldenhour/service/ask/AskSnapshotBuilder.java": {
     "FileLength": [
       503
