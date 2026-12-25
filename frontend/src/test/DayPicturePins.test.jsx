@@ -432,6 +432,9 @@ describe('rows, keys and pressing', () => {
   it('highlights a selected repeating row and dims it when another is selected', () => {
     const view = mount({ selectedKey: POLL });
     expect(testId(`scheduler-selected-${POLL}`)).toHaveAttribute('height', '24');
+    // The poller's own link keeps the nightly job; the unrelated rows dim.
+    expect(rowOf(NIGHTLY)).toHaveAttribute('data-dimmed', 'false');
+    expect(rowOf('tide_refresh')).toHaveAttribute('data-dimmed', 'true');
     view.rerender({ selectedKey: 'tide_refresh' });
     expect(testId(`scheduler-day-row-${POLL}`).parentElement).toHaveClass('opacity-25');
     expect(testId(`scheduler-day-row-${POLL}`).parentElement).toHaveAttribute('data-dimmed', 'true');
@@ -529,6 +532,10 @@ describe('what the picture draws, and in what order', () => {
     expect(testId('scheduler-day-sunrise').querySelector('text').getAttribute('y')).toBe('18');
     expect(testId('scheduler-day-sunset').querySelector('line').getAttribute('y1')).toBe('22');
     expect(testId('scheduler-day-repeating-rule')).toHaveAttribute('y1', '130');
+    expect(testId('scheduler-day-sunrise').querySelector('line')).toHaveClass('stroke-skyeval-version/60');
+    expect(testId('scheduler-day-sunrise').querySelector('text')).toHaveClass('fill-skyeval-version');
+    expect(testId('scheduler-day-sunset').querySelector('line')).toHaveClass('stroke-sun/60');
+    expect(testId('scheduler-day-sunset').querySelector('text')).toHaveClass('fill-sun');
   });
 
   it('leaves out the sun lines and night bands when there is no sunrise or sunset', () => {
@@ -575,6 +582,35 @@ describe('what the picture draws, and in what order', () => {
     mount({ day: dayData({ jobs: [] }) });
     expect(testId(`scheduler-paused-${SLEEPER}`)).toHaveTextContent('Paused');
     expect(testId(`scheduler-paused-${SLEEPER}`)).toHaveAttribute('y', '52');
+  });
+});
+
+describe('marks that crowd each other', () => {
+  it('writes a would-be time only when the next one is far enough on', () => {
+    const paused = (at) => dayFire({ at, status: 'PAUSED', startedAt: null, completedAt: null });
+    mount({
+      day: dayData({
+        jobs: [dayJob({
+          jobKey: SLEEPER, displayName: 'Dormant Account Sweep',
+          fires: [paused('2026-11-03T10:00:00Z'), paused('2026-11-03T12:00:00Z')],
+        })],
+      }),
+    });
+    expect(maybe(`scheduler-wouldbe-time-${SLEEPER}-0`)).toBeNull();
+    expect(maybe(`scheduler-wouldbe-time-${SLEEPER}-1`)).not.toBeNull();
+  });
+
+  it('draws a fire as a tick when the bar before it reaches it', () => {
+    mount({
+      day: dayData({
+        jobs: [tideEntry([
+          fire('2026-11-03T02:00:00Z', { completedAt: '2026-11-03T04:00:00Z' }),
+          fire('2026-11-03T03:00:00Z'),
+        ])],
+      }),
+      jobs: [TIDE],
+    });
+    expect(attr('scheduler-fire-tide_refresh-1', 'data-shape')).toBe('tick');
   });
 });
 
