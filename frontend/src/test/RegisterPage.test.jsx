@@ -220,9 +220,10 @@ describe('RegisterPage waitlist invitations', () => {
     await fillAndSubmit(user);
 
     await waitFor(() => {
-      expect(AuthApi.register).toHaveBeenCalledWith(
-        'newuser', 'new@example.com', 'test-turnstile-token', false, true, 'invite-raw',
-      );
+      expect(AuthApi.register).toHaveBeenCalledWith({
+        username: 'newuser', email: 'new@example.com', turnstileToken: 'test-turnstile-token',
+        marketingEmailOptIn: false, termsAccepted: true, inviteToken: 'invite-raw',
+      });
     });
   });
 
@@ -234,9 +235,10 @@ describe('RegisterPage waitlist invitations', () => {
     await fillAndSubmit(user);
 
     await waitFor(() => {
-      expect(AuthApi.register).toHaveBeenCalledWith(
-        'newuser', 'new@example.com', 'test-turnstile-token', false, true, null,
-      );
+      expect(AuthApi.register).toHaveBeenCalledWith({
+        username: 'newuser', email: 'new@example.com', turnstileToken: 'test-turnstile-token',
+        marketingEmailOptIn: false, termsAccepted: true, inviteToken: null,
+      });
     });
   });
 
@@ -681,9 +683,10 @@ describe('RegisterPage registration form (R2b)', () => {
       await user.click(screen.getByTestId('reg-submit'));
 
       await waitFor(() => {
-        expect(AuthApi.register).toHaveBeenCalledWith(
-          'newuser', 'new@example.com', 'test-turnstile-token', false, true, null,
-        );
+        expect(AuthApi.register).toHaveBeenCalledWith({
+          username: 'newuser', email: 'new@example.com', turnstileToken: 'test-turnstile-token',
+          marketingEmailOptIn: false, termsAccepted: true, inviteToken: null,
+        });
       });
     });
 
@@ -699,9 +702,10 @@ describe('RegisterPage registration form (R2b)', () => {
       await user.click(screen.getByTestId('reg-submit'));
 
       await waitFor(() => {
-        expect(AuthApi.register).toHaveBeenCalledWith(
-          'newuser', 'new@example.com', 'test-turnstile-token', true, true, null,
-        );
+        expect(AuthApi.register).toHaveBeenCalledWith({
+          username: 'newuser', email: 'new@example.com', turnstileToken: 'test-turnstile-token',
+          marketingEmailOptIn: true, termsAccepted: true, inviteToken: null,
+        });
       });
     });
   });

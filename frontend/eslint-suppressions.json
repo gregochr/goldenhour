@@ -1,14 +1,4 @@
 {
-  "src/api/authApi.js": {
-    "max-params": {
-      "count": 1
-    }
-  },
-  "src/api/axiosClient.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/api/runProgressApi.js": {
     "max-params": {
       "count": 1
