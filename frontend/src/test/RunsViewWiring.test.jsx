@@ -411,6 +411,21 @@ describe('Runs: the address and the view', () => {
     expect(fetchRunDay).not.toHaveBeenCalled();
   });
 
+  it.each([['cost', fetchRunCost], ['timing', fetchRunTiming]])(
+    'Refresh on %s reloads the head and that view alone', async (name, fetchView) => {
+      window.location.hash = `#manage/runs?view=${name}`;
+      fetchView.mockResolvedValue(null);
+      renderView();
+      await waitFor(() => expect(fetchView).toHaveBeenCalledTimes(1));
+      await act(async () => {});
+      const heads = fetchRuns.mock.calls.length;
+      await act(async () => { fireEvent.click(screen.getByTestId('runs-refresh-btn')); });
+      expect(fetchView).toHaveBeenCalledTimes(2);
+      expect(fetchRuns).toHaveBeenCalledTimes(heads + 1);
+      expect(fetchRunDay).not.toHaveBeenCalled();
+    },
+  );
+
   it('clears the other view\'s parameters on a change of view', async () => {
     window.location.hash = '#manage/runs?view=cost&range=90&type=BRIEFING';
     renderView();
