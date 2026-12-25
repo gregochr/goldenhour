@@ -1171,8 +1171,7 @@ Recorded so a later reader sees decisions, not accidents (the plan-matrix §4 id
   would refuse: the night the map is already showing keeps its row after it ends, until the map
   leaves it, so the pill never says "No forecast" over stars still on the map. For a night `App`
   holds that is a bridge — one render at dawn for PRO/ADMIN, until `App`'s next render after UK
-  midnight for LITE (about 30 seconds) — and it outlasts that only for a night kept local; re-picking
-  it keeps it local. **Amended 2026-12-25:** a kept-local night stays until the reader
+  midnight for LITE (about 30 seconds) — and it outlasts that only for a night kept local. **Amended 2026-12-25:** a kept-local night stays until the reader
   leaves it or something chooses another date (a door or Ask). `App`'s date moving on its
   own at midnight or dawn is not a choice: a kept night that is not over stays, and an ended one goes with
   the move. Until then a night picked beyond the forecast's dates was swapped for tonight's at the roll.

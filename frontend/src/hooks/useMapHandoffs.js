@@ -106,11 +106,10 @@ export function useMapHandoffs({ rewind, selectDate, visibleLocations, briefingS
         outlierKeys: doorOrTrigger.outlierKeys,
       })
       : doorOrTrigger;
-    // A night door names a night, which `resolveMapDate` (in `useMapDateDomain`) refuses as a solar date once past -
-    // the `isNight` provenance every night selection records. Absent for
-    // every solar door, so their call is unchanged.
-    if (door.night) selectDate(door.date, { isNight: true });
-    else if (door.date) selectDate(door.date);
+    // ⚠️ A NIGHT door leaves the date alone: its payload carries `night`, and `MapView` moves the date (as a night) when
+    // that night's row exists (`followWindowRow`). Moved here, the date ran ahead of the event, and the map showed a
+    // passed window or "No forecast" until the row came, or for good if it never did.
+    if (!door.night && door.date) selectDate(door.date);
     if (door.inPlace) {
       // ⚠️ The reader is ALREADY on the map view (Ask's dock or sheet beside or over it). A door PAYLOAD here would
       // be actively destructive: `MapView`'s landing effect writes `minRating` (and PERSISTS it), writes
