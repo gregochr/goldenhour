@@ -14,7 +14,7 @@ import { useTheme } from '../hooks/useTheme.js';
 function barFill(pct, metric, ramp) {
   if (metric === 'tide') return pct == null ? null : 'var(--color-tide)';
   const star = starFromScore(pct ?? 0, metric);
-  return star != null && pct != null ? ramp.hex(star) : null;
+  return pct == null ? null : ramp.hex(star);
 }
 
 /**
