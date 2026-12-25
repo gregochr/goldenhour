@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import useSignIn from '../hooks/useSignIn.js';
 import TurnstileCheck from './auth/TurnstileCheck.jsx';
@@ -7,7 +7,7 @@ import AuthHeading from './auth/AuthHeading.jsx';
 import PasswordInput from './auth/PasswordInput.jsx';
 
 /** The password field under its label, with "Forgot password?" on the label's row when there is a way there. */
-function LoginPasswordRow({ onForgotPassword, disabled }) {
+function LoginPasswordRow({ onForgotPassword, disabled, inputRef }) {
   return (
     <div>
       <div className="flex justify-between items-baseline mb-1">
@@ -29,6 +29,7 @@ function LoginPasswordRow({ onForgotPassword, disabled }) {
         id="login-password"
         name="password"
         testId="login-password"
+        inputRef={inputRef}
         autoComplete="current-password"
         disabled={disabled}
       />
@@ -39,6 +40,7 @@ function LoginPasswordRow({ onForgotPassword, disabled }) {
 LoginPasswordRow.propTypes = {
   onForgotPassword: PropTypes.func,
   disabled: PropTypes.bool.isRequired,
+  inputRef: PropTypes.shape({ current: PropTypes.instanceOf(Element) }).isRequired,
 };
 
 /**
@@ -48,8 +50,15 @@ LoginPasswordRow.propTypes = {
  */
 export default function LoginPage({ onRegister = null, onForgotPassword = null }) {
   const {
-    sessionExpired, turnstile, error, submitAction, isPending,
+    sessionExpired, turnstile, error, username, failures, submitAction, isPending,
   } = useSignIn();
+  const passwordRef = useRef(null);
+
+  // The fields were disabled while the request was out, which drops focus to the page. After a failure
+  // the username is kept, so the password is where the reader goes next.
+  useEffect(() => {
+    if (failures > 0) passwordRef.current?.focus();
+  }, [failures]);
 
   return (
     <AuthShell>
@@ -76,18 +85,19 @@ export default function LoginPage({ onRegister = null, onForgotPassword = null }
             data-testid="login-username"
             autoComplete="username"
             className="field"
+            defaultValue={username}
             disabled={isPending}
             required
           />
         </div>
 
-        <LoginPasswordRow onForgotPassword={onForgotPassword} disabled={isPending} />
+        <LoginPasswordRow onForgotPassword={onForgotPassword} disabled={isPending} inputRef={passwordRef} />
 
         <input type="hidden" name="turnstile-token" value={turnstile.token} />
         <TurnstileCheck turnstile={turnstile} announced={false} />
 
         {error && (
-          <p className="text-xs text-danger" role="alert" data-testid="login-error">
+          <p key={failures} className="text-xs text-danger" role="alert" data-testid="login-error">
             {error}
           </p>
         )}

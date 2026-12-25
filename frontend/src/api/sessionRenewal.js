@@ -15,12 +15,21 @@ const TOKEN_KEY = 'goldenhour_token';
 const REFRESH_KEY = 'goldenhour_refresh';
 const ROLE_KEY = 'goldenhour_role';
 const REFRESH_EXPIRES_KEY = 'goldenhour_refresh_expires';
+const MUST_CHANGE_KEY = 'goldenhour_must_change';
+const USERNAME_KEY = 'goldenhour_username';
+const MARKETING_OPT_IN_KEY = 'goldenhour_marketing_opt_in';
 
 /**
  * The hash of a refresh token on its way to the server, so a page that goes away before the answer
  * cannot leave the next one to send it again. Cleared with the session on sign-out and expiry.
  */
 export const SENDING_KEY = 'goldenhour_refresh_sending';
+
+/** Every storage key of a session, in the order they are removed, on sign-out and on expiry alike. */
+export const SESSION_KEYS = [
+  TOKEN_KEY, REFRESH_KEY, ROLE_KEY, MUST_CHANGE_KEY, USERNAME_KEY, REFRESH_EXPIRES_KEY, MARKETING_OPT_IN_KEY,
+  SENDING_KEY,
+];
 
 /** Prefix of the Web Lock the tabs signed in to one account queue on to renew. */
 const RENEWAL_LOCK = 'goldenhour-refresh';
@@ -39,15 +48,9 @@ const CATCH_UP_STEP_MS = 10;
 
 const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
-/**
- * Ends the session: clears the stored credentials and tells AuthContext, which does the rest. The
- * stored username is deliberately kept (it pre-fills the sign-in form).
- */
+/** Ends the session: clears what is stored of it and tells AuthContext, which does the rest. */
 export function expireSession() {
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(REFRESH_KEY);
-  localStorage.removeItem(ROLE_KEY);
-  localStorage.removeItem(SENDING_KEY);
+  SESSION_KEYS.forEach((key) => localStorage.removeItem(key));
   window.dispatchEvent(new Event('goldenhour:session-expired'));
 }
 

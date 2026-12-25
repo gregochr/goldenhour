@@ -1,9 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { login as apiLogin, logout as apiLogout, changePassword as apiChangePassword } from '../api/authApi.js';
-import { renewSession, SENDING_KEY } from '../api/sessionRenewal.js';
+import { mayBeSameAccount, renewSession, SESSION_KEYS } from '../api/sessionRenewal.js';
 import { clearSwrCache } from '../utils/swrCache.js';
 import { clearForecastDetailCache } from '../api/forecastApi.js';
+import { noSessionError, requireSession } from '../utils/sessionAnswer.js';
 
 const TOKEN_KEY = 'goldenhour_token';
 const REFRESH_KEY = 'goldenhour_refresh';
@@ -46,12 +47,6 @@ async function revokeUnwantedSession(refreshToken, accessToken) {
     // Nothing to tell anyone: nothing was stored, and the reader has left the page.
   }
 }
-
-/** The storage keys of a session, in the order a sign-out removes them. */
-const SESSION_KEYS = [
-  TOKEN_KEY, REFRESH_KEY, ROLE_KEY, MUST_CHANGE_KEY, USERNAME_KEY, REFRESH_EXPIRES_KEY, MARKETING_OPT_IN_KEY,
-  SENDING_KEY,
-];
 
 /**
  * Writes a freshly issued session to storage.
@@ -175,6 +170,7 @@ function useAuthActions(session, endedSessionsRef) {
   // or a one-time link, and none of those pages offers sign-out while its request is pending.
   const login = useCallback(async (username, password, turnstileToken) => {
     const data = await apiLogin(username, password, turnstileToken);
+    requireSession(data);
     const mustChange = data.passwordChangeRequired ?? false;
     storeSession(data, mustChange);
     applySession(data, mustChange);
@@ -205,6 +201,7 @@ function useAuthActions(session, endedSessionsRef) {
    * adds it, and the reset page, which is not registration, calls this alone.
    */
   const signInWithTokens = useCallback((data) => {
+    requireSession(data);
     // A reset link can be opened on a browser signed in as someone else; the next account must not
     // see the previous one's instant-paint data. The same account (a password change) keeps its cache.
     const previousUsername = readStorage(USERNAME_KEY);
@@ -220,6 +217,8 @@ function useAuthActions(session, endedSessionsRef) {
       void revokeUnwantedSession(data?.refreshToken, data?.accessToken);
       return;
     }
+    // A 200 that is neither a session nor the server's message (an empty body, a proxy's page) changed nothing.
+    if (!data?.accessToken && !data?.message) throw noSessionError();
     localStorage.removeItem(MUST_CHANGE_KEY);
     setMustChangePassword(false);
     // From R3c the server revokes every refresh token on a change and answers with a fresh session
@@ -266,8 +265,28 @@ function useAuthActions(session, endedSessionsRef) {
  */
 function useSessionEvents(session, endedSessionsRef) {
   const {
-    setToken, setRefreshToken, setRefreshExpiresAt, setMustChangePassword, setSessionExpired, dropSession,
+    token, setToken, setRefreshToken, setRefreshExpiresAt, setMustChangePassword, setSessionExpired, dropSession,
   } = session;
+
+  // Read by listeners that subscribe once.
+  const tokenRef = useRef(token);
+  useEffect(() => {
+    tokenRef.current = token;
+  }, [token]);
+
+  // A renewal in another tab moves the expiry this tab's warning counts from. Only the expiry is taken,
+  // and only while storage holds this account's token: a tab is never switched to another account.
+  useEffect(() => {
+    const handleStorage = (event) => {
+      if (event.key !== REFRESH_EXPIRES_KEY) return;
+      const stored = readStorage(TOKEN_KEY);
+      const expiresAt = readStorage(REFRESH_EXPIRES_KEY);
+      const held = tokenRef.current;
+      if (held && stored && expiresAt && mayBeSameAccount(held, stored)) setRefreshExpiresAt(expiresAt);
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, [setRefreshExpiresAt]);
 
   // Keep in-memory auth state in sync when the axios interceptor silently refreshes
   // the access token (it writes localStorage only). Without this, long-lived consumers
@@ -308,8 +327,17 @@ function useSessionEvents(session, endedSessionsRef) {
       dropSession();
       setSessionExpired(true);
     };
+    // The interceptor saw a request refused with nothing left in storage (never with a newer session
+    // there): another tab ended the session. It ends here too, if this tab still shows a reader.
+    const handleGone = () => {
+      if (tokenRef.current) handleExpired();
+    };
     window.addEventListener('goldenhour:session-expired', handleExpired);
-    return () => window.removeEventListener('goldenhour:session-expired', handleExpired);
+    window.addEventListener('goldenhour:session-gone', handleGone);
+    return () => {
+      window.removeEventListener('goldenhour:session-expired', handleExpired);
+      window.removeEventListener('goldenhour:session-gone', handleGone);
+    };
   }, [dropSession, setSessionExpired, endedSessionsRef]);
 }
 

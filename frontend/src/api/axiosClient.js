@@ -90,6 +90,19 @@ function isPasswordChangeRequired(error) {
   return error.response?.status === 403 && error.response?.data?.code === PASSWORD_CHANGE_REQUIRED_CODE;
 }
 
+/**
+ * A refused request with no renewal pass: the session is dead. Expire it only if the request carried the
+ * token still in storage — that dedupes concurrent 401s (the first clears storage) and stops a stale
+ * in-flight 401 wiping a newer token from a fresh sign-in or another tab.
+ */
+function endDeadSession(config) {
+  const sent = sentBearerToken(config);
+  const current = localStorage.getItem(TOKEN_KEY);
+  if (sent && sent === current) expireSession();
+  // Nothing stored at all: another tab ended the session. AuthContext says so if this tab still shows one.
+  else if (!current) window.dispatchEvent(new Event('goldenhour:session-gone'));
+}
+
 // On 401, attempt one renewal per session and queue concurrent requests on it.
 let shared = null; // { refreshToken, promise }
 
@@ -143,12 +156,7 @@ apiClient.interceptors.response.use(
       return Promise.reject(error);
     }
     if (!storedRefresh) {
-      // A refused request with no renewal pass: the session is dead. Expire it only if the request
-      // carried the token still in storage — that dedupes concurrent 401s (the first clears
-      // storage) and stops a stale in-flight 401 wiping a newer token from a fresh sign-in or
-      // another tab.
-      const sent = sentBearerToken(original);
-      if (sent && sent === localStorage.getItem(TOKEN_KEY)) expireSession();
+      endDeadSession(original);
       return Promise.reject(error);
     }
 
@@ -164,6 +172,9 @@ apiClient.interceptors.response.use(
       original[ACCESS_TOKEN_FIELD] = current;
       return apiClient(original);
     }
+
+    // Offline, a refresh cannot be answered, and failing it would end the session: keep it and send nothing.
+    if (globalThis.navigator?.onLine === false) return Promise.reject(error);
 
     // Nothing may be awaited between reading `storedRefresh` and asking for its renewal.
     const token = await sharedRenewal(storedRefresh);

@@ -76,7 +76,7 @@ describe('LoginPage', () => {
 
   it('shows error message when login fails', async () => {
     const user = userEvent.setup();
-    vi.spyOn(AuthApi, 'login').mockRejectedValue(new Error('Invalid credentials'));
+    vi.spyOn(AuthApi, 'login').mockRejectedValue({ response: { status: 401, data: '' } });
     renderWithAuth(<LoginPage />);
 
     await user.type(screen.getByTestId('login-username'), 'baduser');
