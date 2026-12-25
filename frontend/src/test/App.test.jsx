@@ -1657,9 +1657,10 @@ describe('App — waitlist invitation link', () => {
     await user.click(screen.getByTestId('reg-terms-accepted'));
     await user.click(screen.getByTestId('reg-submit'));
 
-    await waitFor(() => expect(register).toHaveBeenCalledWith(
-      'newuser', 'new@example.com', 'ts', false, true, 'inv-raw',
-    ));
+    await waitFor(() => expect(register).toHaveBeenCalledWith({
+      username: 'newuser', email: 'new@example.com', turnstileToken: 'ts', marketingEmailOptIn: false,
+      termsAccepted: true, inviteToken: 'inv-raw',
+    }));
   });
 
   it('signed out: Back to sign in leaves the form and does not bring it back', async () => {
