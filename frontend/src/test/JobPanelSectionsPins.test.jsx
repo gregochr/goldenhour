@@ -100,3 +100,20 @@ describe('TechnicalSection and CallsOutSection', () => {
     expect(quiet).toHaveClass('text-ink-2');
   });
 });
+
+describe('the values that are zero', () => {
+  it('still shows a run that costs nothing to the penny', () => {
+    render(
+      <ClaudeCostSection
+        catalogue={catalogue({ usesClaude: true })} loading={false} error={false}
+        detail={jobDetail({ claudeCost30d: { gbp: 0, runs: 3, perRun: 0, complete: true, includes: [], inclManual: false, reason: null } })}
+      />,
+    );
+    expect(screen.getByTestId('scheduler-panel-cost-figure')).toHaveTextContent('about £0.00 a run');
+  });
+
+  it('words a typical duration under a second', () => {
+    render(<LastRunSection job={tideJob({ lastFire: lastFire() })} detail={jobDetail({ typicalDurationSeconds: 0, typicalDurationBasis: 'fires' })} />);
+    expect(screen.getByTestId('scheduler-panel-last-line')).toHaveTextContent('typically 0s');
+  });
+});

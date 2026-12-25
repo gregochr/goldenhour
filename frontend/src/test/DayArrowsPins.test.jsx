@@ -83,4 +83,16 @@ describe('DayArrows', () => {
     expect(screen.getByTestId('scheduler-arrow-collect-a-poll-0')).toHaveAttribute('opacity', '0.12');
     expect(screen.getByTestId('scheduler-arrow-collect-a-poll-0')).toHaveAttribute('data-selected', 'false');
   });
+
+  it('draws from fires on both edges of the close-up exactly', () => {
+    const axis = { startMs: Date.parse('2026-11-03T02:00:00Z'), endMs: Date.parse('2026-11-03T05:00:00Z') };
+    draw({ axis, rows: [scheduledRow('a', ['02', '05'])], repeatingRows: [POLLER], links: [{ kind: 'collect', from: 'a', to: 'poll' }] });
+    expect(ids()).toEqual(['scheduler-arrow-collect-a-poll-0', 'scheduler-arrow-collect-a-poll-1']);
+  });
+
+  it('fades nothing while no job is selected', () => {
+    draw({ rows, repeatingRows: [POLLER], links: [{ kind: 'stagger', from: 'a', to: 'b' }, { kind: 'collect', from: 'a', to: 'poll' }] });
+    expect(screen.getByTestId('scheduler-arrow-stagger-a-b-0')).toHaveAttribute('opacity', '0.8');
+    expect(screen.getByTestId('scheduler-arrow-collect-a-poll-0')).toHaveAttribute('opacity', '0.55');
+  });
 });

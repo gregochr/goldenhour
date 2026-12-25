@@ -67,3 +67,18 @@ describe('AllJobsTab', () => {
     expect(onSearch).toHaveBeenCalledWith('tide');
   });
 });
+
+describe('AllJobsTab: the chips', () => {
+  it('counts the failed last runs on their own chip', () => {
+    render(tab({ summary: summaryFor(JOBS, { usesClaude: 2, lastFireFailed: 1 }) }));
+    expect(screen.getByTestId('scheduler-chip-failed')).toHaveTextContent('Last run failed1');
+    expect(screen.getByTestId('scheduler-chip-claude')).toHaveTextContent('Uses Claude2');
+  });
+
+  it('presses only the type chip that is chosen', () => {
+    render(tab({ filters: { ...NONE, type: 'CRON' } }));
+    expect(screen.getByTestId('scheduler-chip-cron')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('scheduler-chip-solar-offset')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('scheduler-chip-fixed-delay')).toHaveAttribute('aria-pressed', 'false');
+  });
+});

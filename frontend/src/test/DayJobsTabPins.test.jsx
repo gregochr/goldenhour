@@ -2,8 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import DayJobsTab from '../components/scheduler/day/DayJobsTab.jsx';
 import { ZOOM_STORAGE_KEY } from '../utils/schedulerDay.js';
-import { dayData, dayFire, dayJob } from './schedulerDayFixtures.js';
-import { NIGHTLY, solarJob } from './schedulerFixtures.js';
+import { dayData, dayFire, dayJob, dayRepeatingJob } from './schedulerDayFixtures.js';
+import { NIGHTLY, catalogue, pollingJob, solarJob } from './schedulerFixtures.js';
 
 vi.mock('../api/schedulerApi', () => ({ fetchSchedulerDay: vi.fn() }));
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
@@ -131,5 +131,22 @@ describe('DayJobsTab: focus when the panel closes', () => {
     view.rerender(tab({}));
     await act(async () => {});
     await waitFor(() => expect(document.body).toHaveFocus());
+  });
+});
+
+describe('DayJobsTab: what arrives late', () => {
+  it('says UK time alone until the day arrives', () => {
+    fetchSchedulerDay.mockReturnValue(new Promise(() => {}));
+    render(tab({}));
+    expect(screen.getByTestId('scheduler-day-zone').textContent).toBe('UK time');
+  });
+
+  it('redraws the repeating rows when the jobs list arrives after the day', async () => {
+    fetchSchedulerDay.mockResolvedValue(dayData({ jobs: [dayJob(), dayRepeatingJob()] }));
+    const view = render(tab({ jobs: [] }));
+    await loaded();
+    expect(screen.queryByTestId('scheduler-pound-aurora_polling')).not.toBeInTheDocument();
+    view.rerender(tab({ jobs: [solarJob(), pollingJob({ catalogue: catalogue({ usesClaude: true }) })] }));
+    expect(screen.getByTestId('scheduler-pound-aurora_polling')).toBeInTheDocument();
   });
 });

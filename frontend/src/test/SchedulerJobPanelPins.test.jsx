@@ -57,4 +57,17 @@ describe('SchedulerJobPanel', () => {
     render(panel(job({ catalogue: catalogue() })));
     expect(screen.queryByTestId('scheduler-panel-status')).not.toBeInTheDocument();
   });
+
+  it.each([
+    ['PAUSED', 'Paused'],
+    ['DISABLED_BY_CONFIG', 'Off in config'],
+  ])('notes a job that is %s under the rule', (status, words) => {
+    render(panel(job({ status, catalogue: catalogue() })));
+    expect(screen.getByTestId('scheduler-panel-status')).toHaveTextContent(words);
+  });
+
+  it('draws no description line for the empty description the server sends when there is none', () => {
+    const { container } = render(panel(job({ description: '' })));
+    expect(container.querySelector('p.border-b')).not.toBeInTheDocument();
+  });
 });
