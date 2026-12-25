@@ -1098,11 +1098,6 @@
       "count": 1
     }
   },
-  "src/utils/planOrigin.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/utils/regionGloss.js": {
     "complexity": {
       "count": 1
