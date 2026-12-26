@@ -179,3 +179,5 @@ beach or a headland with no road.
 same small space on a phone, so they go through a design pass together, from real A2 screenshots (invented note only).
 Operations is left out: only admins see it. Tweaks to the block and the button are built in this phase. The causeway
 warning is built earlier, so its design is settled before that build starts.
+
+**Designed and approved 2026-12-26:** built from `getting-there-placement-plan.md`, which replaces the points above.
