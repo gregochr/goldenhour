@@ -9,6 +9,7 @@ import WindowFirstShell from '../components/WindowFirstShell.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { useMapList } from '../context/MapListContext.jsx';
 import { foreignModalOver, MAP_PANE_SELECTOR } from '../utils/mapForeignModal.js';
+import { shellContext } from './shellContextFixtures.js';
 
 /**
  * The Map's List door, at the shell (glance-to-map-plan.md G1): the ranked spot list is the SHELL's own dialog, opened
@@ -63,42 +64,7 @@ const LOCATIONS = [
   { id: 2, name: 'Wastwater', locationType: ['LANDSCAPE'] },
 ];
 
-const ctx = () => ({
-  briefing: { generatedAt: `${TODAY}T12:00:00`, hotTopics: [] },
-  loading: false,
-  heatStripCards: [],
-  heatSpots: [],
-  heatPointSets: new Map(),
-  windowCards: [CARD],
-  paneItems: [{ kind: 'card', key: CARD.key, card: CARD }],
-  upcomingEvents: [],
-  travelDayDates: new Set(),
-  evaluationScores: new Map(),
-  scoreIndex: new Map(),
-  reachById: new Map(),
-  todayStr: TODAY,
-  tomorrowStr: '2026-08-09',
-  homePlace: 'Newcastle',
-  isPro: true,
-  isLiteUser: false,
-  reachLens: {
-    tier: { id: '45', label: '45 min', limitMinutes: 45 },
-    tierId: '45',
-    defaultTier: { id: '45', label: '45 min', limitMinutes: 45 },
-    defaultTierId: '45',
-    weekend: false,
-    overridden: false,
-    locked: false,
-    selectTier: vi.fn(),
-    resetToDefault: vi.fn(),
-  },
-  ratingLens: {
-    floor: { id: 'any', min: null, label: 'Any rating' },
-    floorId: 'any',
-    minRating: null,
-    selectFloor: vi.fn(),
-  },
-});
+const ctx = () => shellContext({}, { today: TODAY, cards: [CARD] });
 
 /** The Map pane stand-in: it holds the shell's List door and presses it with the request its test supplies. */
 function MapProbe({ request, report }) {
