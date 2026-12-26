@@ -142,6 +142,32 @@ Set `OFFBOX_DEST` in the service unit to keep a second copy on separate hardware
 
 `.github/workflows/backup-verify.yml` checks every morning that a recent backup exists **and restores** — it loads the newest dump into a scratch Postgres container and counts rows, then opens a GitHub issue if either check fails. This is deliberately independent of the backup job: from 2026-03-16 to 2026-07-26 the backup ran nightly on the wrong host, exited 1 into a log nobody read, and went unnoticed for 132 days. A component's own exit status is not a monitoring strategy.
 
+**A deploy does not update the backup script on the host.** The service runs `/home/gregochr/goldenhour/scripts/backup-postgres.sh`; a deploy installs only `rollback.sh` there, and the host's checkout is old, with a copy of this script that had been edited by hand (seen 2026-09-05). To update it, after the change is on `main` (and not around 02:00, when it runs):
+
+```bash
+ssh gregochr@100.76.73.16
+cd ~/goldenhour
+systemctl cat goldenhour-backup.service        # check ExecStart and any Environment= lines
+git fetch origin                               # changes no files; do not `git pull`
+git show origin/main:scripts/backup-postgres.sh > ~/backup-postgres.new
+
+# 1. Diff first. Stop if the host copy does something the new one does not (other folders, names, off-box copy).
+diff scripts/backup-postgres.sh ~/backup-postgres.new
+
+# 2. Keep the old one, then copy (cp keeps the file executable).
+cp -p scripts/backup-postgres.sh scripts/backup-postgres.sh.before-$(date +%Y%m%d)
+cp ~/backup-postgres.new scripts/backup-postgres.sh && rm ~/backup-postgres.new
+
+# 3. Run once into a throwaway folder: today's real dump probably exists already, and then no dump is taken.
+BACKUP_DIR=~/backup-trial ./scripts/backup-postgres.sh
+ls -l ~/backup-trial/daily/ ; cat ~/backup-trial/last-success    # today's file, today's time
+rm -rf ~/backup-trial                                            # it holds a full copy of the database
+
+# 4. Run it the way the timer does, and look again the next morning.
+sudo systemctl start goldenhour-backup.service
+ls -l ~/goldenhour-backups/daily/ ; cat ~/goldenhour-backups/last-success
+```
+
 ---
 
 ## Authentication

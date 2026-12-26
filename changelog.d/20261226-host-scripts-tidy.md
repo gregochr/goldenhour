@@ -1,6 +1,12 @@
-### Changed — the server scripts are tidied, and the nightly backup is now tested
+### Fixed — the nightly backup cannot keep a half-finished file
 
-The nightly database backup, the daily health check and the web server log test are written in the safer style
-SonarCloud asks for. The backup script and the health check's "updates waiting" count now have tests; before this
-the backup had none. The one-off script that moved the database folder is deleted, because that move is finished.
-The backup on the server only changes when the copy of the script there is updated.
+The backup now refuses a dump that did not reach its end, and leaves the last-success time and the older backups
+alone when it does. A weekly copy that fails part way is removed, and a missing one is made later in the same week
+from Sunday's dump. Old backups are only deleted if the script's own naming put a date on them. The health check no
+longer reports a broken release because its timeout setting is written like `08`.
+
+The server scripts are also written in the safer style SonarCloud asks for, and the one-off script that moved the
+database folder is deleted.
+
+**A deploy does not update the backup script on the server.** It has to be copied there by hand: compare first, copy,
+run it once, and look for today's file and the success time. The steps are in `README.md`.

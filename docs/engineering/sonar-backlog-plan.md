@@ -280,7 +280,9 @@ If a site cannot be shown to be safe, leave it as `[` and tell the owner. Do not
   `test/extract-deploy-script.sh`. Well tested already. Add a test for `SMOKE_RETRY_INTERVAL=08`.
 - **S3 (done, PR #TBD):** `backup-postgres.sh`, `prod-health.sh` and `nginx-log-canary.sh` converted.
   `migrate-pgdata-path.sh` deleted (decision 8). New tests: `test/backup-postgres.test.sh` (written before the conversion) and
-  `test/prod-health-apt.test.sh`.
+  `test/prod-health-apt.test.sh`. The tests found faults, fixed on the same branch: a part-written weekly copy, an
+  incomplete dump accepted, hand-named files counted by the prune, and `HEALTH_TIMEOUT=08`. The host's backup script is
+  copied by hand (root `README.md`).
 - **S4:** `mvn-retry.sh`, `npm-audit.sh`, `prompt-regression-paths.sh`, `quality/ratchet_base.sh`,
   `far-cloud-p1/run_option_a.sh`, `frontend/scripts/e2e-smoke-backend.sh`, `frontend/scripts/e2e-smoke-nginx.sh`,
   `backend/scripts/generate-regression-fixture.sh`, and in `scripts/test/`: `run-all.sh`, `helpers.sh`,
