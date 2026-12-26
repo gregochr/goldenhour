@@ -1,15 +1,4 @@
 {
-  "com/gregochr/goldenhour/client/OpenRouteServiceClient.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/controller/SchedulerController.java": {
-    "CyclomaticComplexity": 1
-  },
-  "com/gregochr/goldenhour/model/DrivePoint.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/service/AuthenticationService.java": {
     "CyclomaticComplexity": 1,
     "NPathComplexity": 1
@@ -30,12 +19,6 @@
   "com/gregochr/goldenhour/service/LocationService.java": {
     "FileLength": 1
   },
-  "com/gregochr/goldenhour/service/OpenMeteoArchiveClient.java": {
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/service/OpenMeteoResponseParser.java": {
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/service/SkyRatingEvalBatchService.java": {
     "CyclomaticComplexity": 1,
     "NPathComplexity": 1
@@ -50,9 +33,6 @@
     "CyclomaticComplexity": 1,
     "FileLength": 1
   },
-  "com/gregochr/goldenhour/service/ci/CiUsageArtifactReader.java": {
-    "NPathComplexity": 1
-  },
   "com/gregochr/goldenhour/service/evaluation/MetricsLoggingDecorator.java": {
     "ParameterNumber": 1
   },
@@ -62,12 +42,5 @@
   },
   "com/gregochr/goldenhour/service/pipeline/PipelineOrchestrator.java": {
     "FileLength": 1
-  },
-  "com/gregochr/goldenhour/util/EclipseCalculator.java": {
-    "NPathComplexity": 1
-  },
-  "com/gregochr/goldenhour/util/PointSnowpack.java": {
-    "CyclomaticComplexity": 1,
-    "NPathComplexity": 1
   }
 }

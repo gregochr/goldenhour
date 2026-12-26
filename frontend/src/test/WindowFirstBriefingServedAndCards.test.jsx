@@ -48,6 +48,7 @@ const ALL_MARKERS = [
   'tide.offset', 'tide.alignment', 'tide.height', 'tide.eventTime',
   'king.detail', 'king.eventTime', 'spring.detail', 'spring.eventTime',
   'seas.alignedEvent', 'seas.gapMinutes', 'seas.gapSide', 'seas.aligned',
+  'pick.headline', 'pick.detail', 'pick.place',
   'row.fiery', 'row.golden', 'row.summary',
 ].sort();
 
