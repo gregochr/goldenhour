@@ -371,7 +371,7 @@ abstract class RenewalAllowanceStateCases {
     }
 
     @ParameterizedTest(name = "sign-out with the swapped token, principal {0}, {1}s after -> {2} active, version {3}")
-    @CsvSource({"reader, 10, 0, 1", ", 10, 0, 0", "reader, 60, 0, 1", ", 61, 1, 0", "other, 10, 1, 0"})
+    @CsvSource({"reader, 10, 0, 1", ", 10, 0, 1", "reader, 60, 0, 1", ", 61, 1, 0", "other, 10, 1, 0"})
     void signOutLeavesNothingRenewableBehind(String principal, int age, int active, long version) {
         String raw = login();
         service.refresh(raw);
@@ -384,8 +384,49 @@ abstract class RenewalAllowanceStateCases {
                 userId)).isEqualTo(version);
         if (active == 0) {
             assertThat(jdbc.queryForList("SELECT revoked_reason FROM refresh_token WHERE user_id = ? "
-                    + "ORDER BY id", String.class, userId)).containsExactly("ROTATED", "LOGGED_OUT");
+                    + "ORDER BY id", String.class, userId)).containsExactly("LOGGED_OUT", "LOGGED_OUT");
         }
+    }
+
+    @Test
+    @DisplayName("an anonymous sign-out raises the version once, however often the swapped token is sent")
+    void aRepeatedAnonymousSignOutRaisesTheVersionOnce() {
+        String raw = login();
+        service.refresh(raw);
+
+        service.logout(raw, null);
+        service.logout(raw, null);
+
+        assertThat(version()).isEqualTo(1L);
+    }
+
+    @ParameterizedTest(name = "signed out with the swapped token (principal {0}), sent again {1}s on: only refused")
+    @CsvSource({"reader, 0", "reader, 61", ", 0", ", 61"})
+    void theSwappedTokenIsOnlyRefusedAfterItsSignOut(String principal, int later) {
+        String raw = login();
+        service.refresh(raw);
+        insertToken(tokens, "other-device", userId, local(START).plusDays(30), false, null);
+        service.logout(raw, principal);
+        long after = version();
+        clock.advance(Duration.ofSeconds(later));
+
+        assertThat(catchThrowableOfType(InvalidCredentialsException.class, () -> service.refresh(raw))).isNotNull();
+
+        assertThat(activeCount()).isEqualTo(1);
+        assertThat(version()).isEqualTo(after);
+    }
+
+    @Test
+    @DisplayName("a sign-out with a token whose replacement is already used leaves it as reuse: every session ends")
+    void aSignOutWithNothingToEndLeavesReuseAsReuse() {
+        String raw = login();
+        service.refresh(service.refresh(raw).refreshToken());
+        service.logout(raw, null);
+        assertThat(activeCount()).isEqualTo(1);
+
+        assertThat(catchThrowableOfType(InvalidCredentialsException.class, () -> service.refresh(raw))).isNotNull();
+
+        assertThat(activeCount()).isZero();
     }
 
     @Test
@@ -394,11 +435,13 @@ abstract class RenewalAllowanceStateCases {
         String raw = login();
         service.refresh(raw);
 
-        issuer.endRenewal(jwtService.hashToken(raw), otherId);
+        assertThat(issuer.endRenewal(jwtService.hashToken(raw), otherId)).isFalse();
 
         assertThat(activeCount()).isEqualTo(1);
-        issuer.endRenewal(jwtService.hashToken(raw), userId);
+        assertThat(issuer.endRenewal(jwtService.hashToken(raw), userId)).isTrue();
+        assertThat(issuer.endRenewal(jwtService.hashToken(raw), userId)).isFalse();
         assertThat(activeCount()).isZero();
+        assertThat(version()).isZero();
     }
 
     @Test

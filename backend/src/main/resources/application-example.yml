@@ -76,6 +76,8 @@ jwt:
   access-token-expiry-hours: 24
   refresh-token-expiry-days: 30
   refresh-renewal-allowance-seconds: 60   # 0 turns it off; at most 300
+  # Do not use 0 or a value under 40 while the browser resends a left-in-flight token (sessionRenewal.js):
+  # the server would read that resend as reuse and end every session of the account.
 
 turnstile:
   secret-key: YOUR_TURNSTILE_SECRET_KEY  # Cloudflare Turnstile

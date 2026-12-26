@@ -36,6 +36,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
@@ -74,7 +75,7 @@ class SkyRatingEvalPersistPinTest {
         service = new SkyRatingEvalService(evaluationService, costCalculator, gitInfoService,
                 runRepository, resultRepository, exclusionRepository);
         batch = new SkyRatingEvalBatchService(service, batchClient, requestFactory, scheduler, parser,
-                objectMapper, true, 60);
+                objectMapper, mock(PaidWork.class), true, 60);
         log = new CapturedLog(SkyRatingEvalService.class);
     }
 

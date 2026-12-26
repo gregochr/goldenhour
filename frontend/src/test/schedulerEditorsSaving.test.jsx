@@ -315,7 +315,9 @@ describe.each(OTHER_JOBS)('a %s save answered after another job\'s editor was op
     const answer = await saveThenMoveOn(editor);
     await settle(answer, 'reject', new Error('boom'));
 
-    expect(screen.queryByText(failed)).not.toBeInTheDocument();
+    // Said in the toast, which names its job, and nowhere in the other job's panel.
+    expect(byId('sub-region-toast')).toHaveTextContent(failed);
+    expect(maybe(`schedule-failure-${jobKey}`)).not.toBeInTheDocument();
     expect(byId('edit-input-tide_refresh')).toHaveValue('0 50 * * * *');
 
     await press(`scheduler-row-${jobKey}`);
@@ -404,11 +406,11 @@ describe('the same job saved, left and opened again', () => {
   });
 });
 
-it('says no failure toast while another job\'s panel is open', async () => {
+it('says the failure in the toast while another job\'s panel is open', async () => {
   const answer = await saveThenMoveOn(EDITORS[2]);
   await settle(answer, 'reject', new Error('boom'));
 
-  expect(maybe('sub-region-toast')).not.toBeInTheDocument();
+  expect(byId('sub-region-toast')).toHaveTextContent("Couldn't save Aurora Polling's schedule.");
 });
 
 describe('failures kept for two jobs', () => {
