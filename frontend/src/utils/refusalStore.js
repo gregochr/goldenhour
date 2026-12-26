@@ -24,7 +24,7 @@ export default function createRefusalStore() {
 
   /** Answers the refusals of these keys, and any older try of them still to be answered. */
   const drop = (matches) => {
-    [...tries.keys()].filter(matches).forEach(supersede);
+    [...tries.keys()].filter((key) => matches(key)).forEach(supersede);
     const next = kept.filter((one) => !matches(one.key));
     if (next.length !== kept.length) publish(next);
   };
