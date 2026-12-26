@@ -17,7 +17,8 @@ export default function SubRegionSaveActions({ showCancel, canSave, busy, onCanc
       {showCancel && (
         <button
           type="button"
-          className="text-sm text-ink-2 hover:text-ink rounded-sm py-1.5 focus-visible:outline-2 focus-visible:outline-focus"
+          className="text-sm text-ink-2 hover:text-ink rounded-sm py-1.5 focus-visible:outline-2 focus-visible:outline-focus aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
+          aria-disabled={busy || undefined}
           onClick={onCancel}
           data-testid="sub-regions-cancel"
         >
