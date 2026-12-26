@@ -16,7 +16,6 @@ import useLocationsData from '../hooks/useLocationsData.js';
 import useUnroutableLocations from '../hooks/useUnroutableLocations.js';
 import usePanelEscape from '../hooks/usePanelEscape.js';
 import useSettledPress from '../hooks/useSettledPress.js';
-import { clearPlaceNoticesFor } from '../utils/placeWrites.js';
 import { needsAttention } from '../utils/locationAdmin.js';
 import { unroutableById } from '../utils/unroutableLocations.js';
 import {
@@ -174,11 +173,10 @@ function usePanelActions({ view, writes, hash, panelState, data, onLocationsChan
   }
 
   function startAdd() {
-    if (add.saving) return;
     press(() => {
       cancelEdit();
-      add.reset();
-      clearPlaceNoticesFor('location-add:');
+      // While this view's own add is out, show that form again as it is: held, on what was sent.
+      if (!add.saving) add.reset();
       setAdding(true);
       clear();
     });
@@ -282,7 +280,7 @@ export default function LocationManagementView({ onLocationsChanged, onAttention
     <div className="-m-4 overflow-clip rounded-xl max-[639px]:m-0 max-[639px]:overflow-visible" data-testid="location-management">
       {loading && <p className="p-4 text-sm text-ink-3 animate-pulse">Loading locations...</p>}
       <ErrorBanner message={loadError ? "Couldn't load locations." : ''} className="m-4" data-testid="locations-load-error" />
-      <PlaceNotices />
+      <PlaceNotices underBackBar={panelOpen} />
 
       {!loading && !loadError && (
         <DataSplitLayout

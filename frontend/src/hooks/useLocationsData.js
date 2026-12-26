@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import readOrder from '../utils/readOrder.js';
+import { clearPlaceNoticesFor } from '../utils/placeWrites.js';
 import { fetchLocations } from '../api/forecastApi.js';
 import { fetchRegions } from '../api/regionApi.js';
 import { fetchAreas, fetchLocationAliases } from '../api/areaApi.js';
@@ -31,52 +33,72 @@ export default function useLocationsData() {
 
   const subRegions = useMemo(() => (areas ?? []).filter((a) => a.kind === 'SUB_REGION'), [areas]);
 
-  const refreshLocations = useCallback(async () => {
-    try {
-      setLocations(await fetchLocations());
-      return true;
-    } catch {
-      // Keep existing list on failure
-      return false;
-    }
-  }, []);
+  // One order per list, so a slow read never lands over a newer one; and which lists are behind the server.
+  const [reads] = useState(() => ({
+    locations: readOrder(), areas: readOrder(), aliases: readOrder(), behind: new Set(),
+  }));
 
-  /** Reads the areas again after a location was saved, so the sub-region select is current. */
-  const refreshAreas = useCallback(async () => {
+  /** Marks a list as read; once none is behind, the notices that one was are answered. */
+  const caughtUp = useCallback((list) => {
+    reads.behind.delete(list);
+    if (reads.behind.size === 0) clearPlaceNoticesFor('stale:location');
+  }, [reads]);
+
+  /** Reads one list and puts it in place unless a newer read already has. Once none is behind, says so no longer. */
+  const readList = useCallback(async (list, fetch, apply) => {
+    const isNewest = reads[list].start();
+    reads.behind.add(list);
     try {
-      setAreas(await fetchAreas());
+      const data = await fetch();
+      if (!isNewest()) return true;
+      apply(data);
+      caughtUp(list);
       return true;
     } catch {
       // Keep what was read before
       return false;
     }
-  }, []);
+  }, [reads, caughtUp]);
+
+  const refreshLocations = useCallback(() => readList('locations', fetchLocations, setLocations), [readList]);
+
+  /** Reads the areas again after a location was saved, so the sub-region select is current. */
+  const refreshAreas = useCallback(() => readList('areas', fetchAreas, setAreas), [readList]);
 
   /** Reads the other names again, for a view that opened while an earlier one's write of them was still out. */
-  const refreshAliases = useCallback(async () => {
-    try {
-      setAliasesByLocation((await fetchLocationAliases()) ?? {});
-      return true;
-    } catch {
-      return false;
-    }
-  }, []);
+  const refreshAliases = useCallback(
+    () => readList('aliases', fetchLocationAliases, (data) => setAliasesByLocation(data ?? {})),
+    [readList],
+  );
+
+  /** Puts a names write's answer in the map: any read of the names already out is older than it. */
+  const writeAliases = useCallback((update) => {
+    reads.aliases.overtake();
+    setAliasesByLocation(update);
+  }, [reads]);
 
   useEffect(() => {
-    fetchAreas()
-      .then((data) => setAreas(data))
-      .catch(() => { /* no sub-region select; the Areas sub-tab reports its own load failure */ });
+    const isNewest = reads.locations.start();
+    reads.behind.add('locations');
+    void refreshAreas(); // a failure leaves no sub-region select; the Areas sub-tab reports its own load failure
     Promise.all([fetchLocations(), fetchRegions()])
-      .then(([locs, regs]) => { setLocations(locs); setRegions(regs); })
+      .then(([locs, regs]) => {
+        if (isNewest()) {
+          setLocations(locs);
+          caughtUp('locations');
+        }
+        setRegions(regs);
+      })
       .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
+    const newestNames = reads.aliases.start();
     fetchLocationAliases()
-      .then((aliases) => setAliasesByLocation(aliases ?? {}))
+      .then((aliases) => { if (newestNames()) setAliasesByLocation(aliases ?? {}); })
       .catch(() => { setAliasesFailed(true); });
-  }, []);
+  }, [reads, caughtUp, refreshAreas]);
 
   return {
     locations, setLocations, regions, loading, loadError, areas, subRegions,
-    aliasesByLocation, setAliasesByLocation, aliasesFailed, refreshLocations, refreshAreas, refreshAliases,
+    aliasesByLocation, setAliasesByLocation: writeAliases, aliasesFailed, refreshLocations, refreshAreas, refreshAliases,
   };
 }

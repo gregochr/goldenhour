@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import PropTypes from 'prop-types';
+import StaleNote from '../shared/StaleNote.jsx';
 import PanelShell from '../data/PanelShell.jsx';
 import PanelSection from '../data/PanelSection.jsx';
 import KvList from '../data/KvList.jsx';
@@ -132,6 +133,7 @@ export default function RegionPanel({ region, onClose, onRename, onEditBase, onT
       testIdPrefix="region-panel"
       testId="region-reader-panel"
     >
+      <StaleNote placeKey={`region:${region.id}`} />
       <PanelSection label="Details" testId="region-details">
         <KvList
           items={[

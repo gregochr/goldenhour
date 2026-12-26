@@ -2,10 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { addRegion, updateRegion, setRegionBase } from '../api/regionApi.js';
 import { apiErrorMessage } from '../utils/apiError.js';
 import {
-  noAnswer, notRefreshed, refusedAdd, refusedSave, unknownAdd, unknownSave,
+  addedNotRefreshed, noAnswer, notRefreshed, refusedAdd, refusedSave, UNANSWERED_ADD, UNANSWERED_SAVE, unknownAdd,
+  unknownSave,
 } from '../utils/placeSentences.js';
 import {
-  placeNoticeSender, placeSaveOut, trackPlaceSave,
+  clearPlaceNotice, placeNoticeSender, placeSaveOut, placeSavesOut, trackPlaceSave,
 } from '../utils/placeWrites.js';
 import readInTime from '../utils/readInTime.js';
 
@@ -52,7 +53,7 @@ async function writeRegion({ mode, region, name, base }) {
 /**
  * Sends a region form's write, then re-reads the list, waiting only so long for that. Never rejects.
  *
- * <p>⚠️ The list is re-read even when the write fails: the region may have changed under the form, and the list must
+ * <p>⚠️ The list is re-read (without being waited for) even when the write fails: the region may have changed under the form, and the list must
  * not keep showing the old name under an error.
  *
  * @returns {Promise<{error: *}|{saved: ?object}>} what became of it
@@ -63,11 +64,14 @@ async function sendRegion({ key, about, ...write }, onRefresh) {
   try {
     saved = await writeRegion(write);
   } catch (error) {
-    await readInTime(onRefresh);
+    // The refusal is said at once; the list catches up behind it.
+    void readInTime(onRefresh);
     return { error };
   }
-  if (!(await readInTime(onRefresh)) && write.mode !== 'add') report(`stale:${key}`, about, notRefreshed(about));
-  return { saved };
+  if (write.mode === 'add') clearPlaceNotice(key);
+  const unread = !(await readInTime(onRefresh));
+  if (unread && write.mode !== 'add') report(`stale:${key}`, about, notRefreshed(about));
+  return { saved, unread };
 }
 
 /** What a failed write says when no form of its kind is left to say it. */
@@ -75,6 +79,12 @@ function unseenSentence({ name, mode }, error) {
   const message = apiErrorMessage(error, SAVE_FAILED);
   if (mode === 'add') return noAnswer(error) ? unknownAdd(name) : refusedAdd(name, message);
   return noAnswer(error) ? unknownSave(name) : refusedSave(name, message);
+}
+
+/** What a failed write says under its own form. */
+function formSentence(mode, error) {
+  if (!noAnswer(error)) return apiErrorMessage(error, SAVE_FAILED);
+  return mode === 'add' ? UNANSWERED_ADD : UNANSWERED_SAVE;
 }
 
 /** What a form sends, by mode: the fields a reopened form shows while that write is out. */
@@ -115,16 +125,20 @@ function useFollowRegionSave({ mode, onSaved, release, setError }) {
     const report = placeNoticeSender();
     const shown = () => shownRef.current;
     save.viewer = shown;
-    const { error: failure, saved } = await save.done;
+    const { error: failure, saved, unread } = await save.done;
     if (save.viewer !== shown) return;
     release();
     const own = shown() && save.mode === mode;
     if (failure) {
-      if (own) setError(apiErrorMessage(failure, SAVE_FAILED));
+      if (own) setError(formSentence(mode, failure));
       else report(save.key, save.name, unseenSentence(save, failure));
       return;
     }
-    if (!own) return;
+    if (!own) {
+      // A place added for a reader who has left, that no list shows.
+      if (unread && save.mode === 'add') report(`stale:${save.key}`, save.name, addedNotRefreshed(save.name));
+      return;
+    }
     try {
       await onSavedRef.current(saved);
     } catch (err) {
@@ -138,7 +152,8 @@ function useFollowRegionSave({ mode, onSaved, release, setError }) {
  * omission; Edit base sends only the base, and only when it changed, because moving the base discards that region's
  * whole shared drive-time matrix (an ORS sweep). A base has to be all three fields or none.
  *
- * <p>A form opened on a region whose write is still out shows what was sent, held, and takes the answer.
+ * <p>While a write is out ({@code saving}) the fields are held, and a form opened on a region whose write is still
+ * out (or Add region, while an add is) shows what was sent and takes the answer.
  *
  * @param {object} options
  * @param {'add'|'rename'|'base'} options.mode which form
@@ -148,15 +163,15 @@ function useFollowRegionSave({ mode, onSaved, release, setError }) {
  * @param {() => Promise<boolean|void>} options.onRefresh re-reads the region list
  */
 export default function useRegionForm({ mode, region, onSaved, onRefresh }) {
-  const [out] = useState(() => (mode === 'add' ? undefined : placeSaveOut(`region:${region.id}`)));
+  const [out] = useState(() => (
+    mode === 'add' ? placeSavesOut('region-add:')[0] : placeSaveOut(`region:${region.id}`)
+  ));
   const [initial] = useState(() => initialFields(mode, region, out?.values));
   const [name, setName] = useState(initial.name);
   const [baseName, setBaseName] = useState(initial.baseName);
   const [baseLat, setBaseLat] = useState(initial.baseLat);
   const [baseLon, setBaseLon] = useState(initial.baseLon);
   const [saving, setSaving] = useState(Boolean(out));
-  // Whether this form is following a write it did not send: it is held, as a location's is.
-  const [held, setHeld] = useState(Boolean(out));
   const [error, setError] = useState('');
   // A ref as well as state: a second Enter lands before the re-render that would disable Save.
   const savingRef = useRef(Boolean(out));
@@ -164,7 +179,6 @@ export default function useRegionForm({ mode, region, onSaved, onRefresh }) {
   const release = useCallback(() => {
     savingRef.current = false;
     setSaving(false);
-    setHeld(false);
   }, []);
   const follow = useFollowRegionSave({ mode, onSaved, release, setError });
   useEffect(() => {
@@ -201,7 +215,7 @@ export default function useRegionForm({ mode, region, onSaved, onRefresh }) {
   }
 
   return {
-    name, setName, baseName, setBaseName, baseLat, setBaseLat, baseLon, setBaseLon, saving, held, error, nameForm,
+    name, setName, baseName, setBaseName, baseLat, setBaseLat, baseLon, setBaseLon, saving, error, nameForm,
     saveDisabled, handleSave,
   };
 }

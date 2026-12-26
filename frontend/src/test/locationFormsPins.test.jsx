@@ -397,7 +397,7 @@ describe('the Add form errors', () => {
 });
 
 describe('Enter, and pressing twice', () => {
-  it('looks up on Enter in the place name, each time, and not on other keys', async () => {
+  it('looks up once on Enter in the place name however often, and not on other keys', async () => {
     geocodePlace.mockReturnValue(new Promise(() => {}));
     await openAdd();
     type('place-name-input', 'Latrigg');
@@ -405,7 +405,7 @@ describe('Enter, and pressing twice', () => {
     expect(geocodePlace).not.toHaveBeenCalled();
     fireEvent.keyDown(byId('place-name-input'), { key: 'Enter' });
     fireEvent.keyDown(byId('place-name-input'), { key: 'Enter' });
-    expect(geocodePlace.mock.calls).toEqual([['Latrigg'], ['Latrigg']]);
+    expect(geocodePlace.mock.calls).toEqual([['Latrigg']]);
     expect(byId('geocode-btn')).toHaveAttribute('aria-disabled', 'true');
     expect(byId('geocode-btn')).toHaveTextContent('Looking up...');
   });
@@ -546,17 +546,16 @@ describe('the Edit form errors and late answers', () => {
     expect(byId('location-edit-save')).not.toHaveAttribute('aria-disabled');
   });
 
-  it('keeps the Add form shut until an add cancelled by X has answered, then opens it clean', async () => {
+  it('shows the held Add form again while an add cancelled by X is out, then its refusal', async () => {
     const add = holdAdd();
     await manual();
     press('location-add-submit');
     press('location-panel-close');
     fireEvent.click(screen.getByRole('button', { name: 'Add location' }));
-    expect(screen.queryByTestId('location-add-panel')).not.toBeInTheDocument();
+    expect(byId('location-add-submit')).toHaveTextContent('Adding…');
+    expect(byId('location-add-submit')).toHaveAttribute('aria-disabled', 'true');
     await act(async () => { add.reject({ response: { status: 400, data: { error: 'Late.' } } }); });
-    fireEvent.click(screen.getByRole('button', { name: 'Add location' }));
-    expect(byId('location-add-submit')).not.toHaveAttribute('aria-disabled');
-    expect(screen.queryByText('Late.')).not.toBeInTheDocument();
-    expect(byId('place-name-input')).toHaveValue('');
+    expect(byId('location-add-error')).toHaveTextContent('Late.');
+    expect(screen.queryByTestId('place-notice')).not.toBeInTheDocument();
   });
 });

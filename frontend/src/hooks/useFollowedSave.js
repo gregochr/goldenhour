@@ -55,7 +55,12 @@ export async function sendSave({ id, name, payload, values }, {
   // the names landed), never the live map: an editor opened before the load must not read as "cleared".
   const namesFailure = namesEdited(values) ? await writeOtherNames(id, values.aliases, setAliasesByLocation) : null;
   const listRead = await readInTime(refreshLocations);
-  onLocationsChanged();
+  try {
+    onLocationsChanged();
+  } catch (err) {
+    // The save is good whatever the rest of the app makes of it.
+    console.error('Telling the app of a saved location failed:', err);
+  }
   if (!areasRead || !listRead) report(`stale:location:${id}`, name, notRefreshed(name));
   return { namesFailure };
 }

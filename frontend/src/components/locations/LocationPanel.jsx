@@ -1,4 +1,5 @@
 import PropTypes from 'prop-types';
+import StaleNote from '../shared/StaleNote.jsx';
 import PanelShell from '../data/PanelShell.jsx';
 import PanelSection from '../data/PanelSection.jsx';
 import KvList from '../data/KvList.jsx';
@@ -143,6 +144,7 @@ export default function LocationPanel({
       testIdPrefix="location-panel"
       testId="location-view-panel"
     >
+      <StaleNote placeKey={`location:${location.id}`} />
       <LocationFailureBox location={failureLocation ?? location} pending={resetting} error={resetError} onReset={onReset} />
 
       {unroutable && (

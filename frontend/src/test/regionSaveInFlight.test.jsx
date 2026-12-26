@@ -7,6 +7,7 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import RegionManagementView from '../components/RegionManagementView.jsx';
 import { deferred } from './locationHookKit.js';
 import { forgetPlaceWrites } from '../utils/placeWrites.js';
+import { READ_LIMIT_MS } from '../utils/readInTime.js';
 
 vi.mock('../api/regionApi.js', () => ({
   fetchRegions: vi.fn(), addRegion: vi.fn(), updateRegion: vi.fn(), setRegionEnabled: vi.fn(), setRegionBase: vi.fn(),
@@ -87,7 +88,7 @@ describe('a region save that outlives its form', () => {
     await waitFor(() => expect(notices()).toEqual([sentence]));
   });
 
-  it('says it to a view opened after the tab was left, and Add region drops a refused add', async () => {
+  it('says it to a view opened after the tab was left, and opening Add region keeps it', async () => {
     const { unmount } = await saveForm('add');
     unmount();
     render(<RegionManagementView />);
@@ -95,7 +96,7 @@ describe('a region save that outlives its form', () => {
     await refuse();
     await waitFor(() => expect(notices()).toEqual(['Gamma was not added: No.']));
     press('add-region-btn');
-    expect(notices()).toEqual([]);
+    expect(notices()).toEqual(['Gamma was not added: No.']);
   });
 
   it('keeps Save focusable while the save is out, and brings the refusal into view under the form', async () => {
@@ -215,5 +216,113 @@ describe('a region save that lands after the reader has moved on', () => {
     expect(byId('region-name-input')).not.toHaveAttribute('readonly');
     await refuse();
     expect(notices()).toEqual([]);
+  });
+});
+
+describe('a region write with no answer, under its own form', () => {
+  it.each([
+    ['add', { request: {} }, 'No answer came back, so it may have been added. Check the list before adding it again.'],
+    ['rename', { response: { status: 503 } }, 'No answer came back, so your changes may have been saved. '
+      + 'Check the list before saving again.'],
+    ['base', { code: 'ECONNABORTED' }, 'No answer came back, so your changes may have been saved. '
+      + 'Check the list before saving again.'],
+  ])('says the %s may have been made', async (form, failure, sentence) => {
+    await saveForm(form);
+    await act(async () => { save.reject(failure); await save.promise.catch(() => {}); });
+    expect(await screen.findByTestId('region-form-error')).toHaveTextContent(sentence);
+  });
+});
+
+describe('a region refusal and a slow list', () => {
+  it('says the refusal at once, without waiting for the list', async () => {
+    await saveForm('rename');
+    fetchRegions.mockReturnValue(new Promise(() => {}));
+    await refuse();
+    expect(byId('region-form-error')).toHaveTextContent('No.');
+    expect(byId('save-region-btn')).toHaveTextContent('Save');
+  });
+
+  it('drops what it said about the list when the list comes late', async () => {
+    const late = deferred();
+    await saveForm('rename');
+    fetchRegions.mockReturnValueOnce(late.promise);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await succeed();
+    await act(async () => { await vi.advanceTimersByTimeAsync(2 * READ_LIMIT_MS); });
+    vi.useRealTimers();
+    expect(notices()).toHaveLength(1);
+    await act(async () => { late.resolve(REGIONS); });
+    expect(notices()).toEqual([]);
+    expect(screen.queryByTestId('stale-note')).not.toBeInTheDocument();
+  });
+
+  it('never puts an older read of the regions over a newer one', async () => {
+    const late = deferred();
+    await saveForm('rename');
+    fetchRegions.mockReturnValueOnce(late.promise);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await succeed();
+    await act(async () => { await vi.advanceTimersByTimeAsync(2 * READ_LIMIT_MS); });
+    vi.useRealTimers();
+    expect(byId('stale-note')).toHaveTextContent('Alpha was saved');
+    fetchRegions.mockResolvedValue([{ ...REGIONS[0], name: 'Newest' }, REGIONS[1]]);
+    updateRegion.mockResolvedValue({ id: 1 });
+    press('rename-region-1');
+    press('save-region-btn');
+    await waitFor(() => expect(rowOf('Newest')).toBeInTheDocument());
+    await act(async () => { late.resolve(REGIONS); });
+    expect(rowOf('Newest')).toBeInTheDocument();
+    expect(screen.queryByTestId('stale-note')).not.toBeInTheDocument();
+    expect(notices()).toEqual([]);
+  });
+
+  it('reads the list again when an earlier view\'s save lands', async () => {
+    const { unmount } = await saveForm('rename');
+    unmount();
+    render(<RegionManagementView />);
+    await screen.findByRole('heading', { name: /^Regions/ });
+    fetchRegions.mockResolvedValue([{ ...REGIONS[0], name: 'Alpha Two' }, REGIONS[1]]);
+    await succeed();
+    await waitFor(() => expect(rowOf('Alpha Two')).toBeInTheDocument());
+  });
+});
+
+describe('Add region while an add is out', () => {
+  it('opens held on the name that was sent, sends nothing more, and takes the answer', async () => {
+    await saveForm('add');
+    press('region-panel-close');
+    press('add-region-btn');
+    expect(byId('region-name-input')).toHaveValue('Gamma');
+    expect(byId('region-name-input')).toHaveAttribute('readonly');
+    press('save-region-btn');
+    expect(addRegion).toHaveBeenCalledTimes(1);
+    await refuse();
+    expect(await screen.findByTestId('region-form-error')).toHaveTextContent('No.');
+    expect(byId('region-name-input')).not.toHaveAttribute('readonly');
+  });
+
+  it('says a region was added when the reader has left and the list cannot be read', async () => {
+    await saveForm('add');
+    fireEvent.click(rowOf('Beta'));
+    fetchRegions.mockRejectedValue(new Error('down'));
+    await succeed();
+    await waitFor(() => expect(notices()).toEqual([
+      'Gamma was added, but this list couldn\'t be refreshed. Reload the page to see it.',
+    ]));
+  });
+
+  it('drops a refused add\'s notice once that name is added', async () => {
+    await saveForm('add');
+    fireEvent.click(rowOf('Beta'));
+    await refuse();
+    await waitFor(() => expect(notices()).toHaveLength(1));
+    const second = deferred();
+    addRegion.mockReturnValue(second.promise);
+    press('add-region-btn');
+    type('region-name-input', 'Gamma');
+    press('save-region-btn');
+    expect(notices()).toHaveLength(1);
+    await act(async () => { second.resolve({ id: 3, name: 'Gamma' }); });
+    await waitFor(() => expect(notices()).toEqual([]));
   });
 });

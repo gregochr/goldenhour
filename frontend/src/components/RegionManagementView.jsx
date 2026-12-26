@@ -15,6 +15,7 @@ import useRereadAfterLeftSaves from '../hooks/useRereadAfterLeftSaves.js';
 import useSettledPress from '../hooks/useSettledPress.js';
 import { apiErrorMessage } from '../utils/apiError.js';
 import { clearPlaceNoticesFor } from '../utils/placeWrites.js';
+import readOrder from '../utils/readOrder.js';
 import { buildRegionRows } from '../utils/regionAdmin.js';
 import {
   decorationFrom, isSubMode, offSelectedIdOf, panelLabelOf, selectionKeyOf, toggleRegionEnabled, withSavedRegion,
@@ -50,7 +51,7 @@ function usePanelState(selectedId, regions) {
 }
 
 /** The optimistic on/off toggle: flips at once, reverts on a refusal, whose sentence stays under the action. */
-function useRegionToggle(regions, setRegions) {
+function useRegionToggle(regions, setRegions, order) {
   // The refused toggle's sentence, with the region it belongs to so it never shows under another region.
   const [toggleError, setToggleError] = useState(null);
   const [optimisticRegions, addOptimisticToggle] = useOptimistic(regions, toggleRegionEnabled);
@@ -64,8 +65,9 @@ function useRegionToggle(regions, setRegions) {
         await setRegionEnabled(region.id, !region.enabled);
         // The re-read joins the action's transition (a bare setState after an await would not), so the optimistic
         // flip hands over to the stored value in one render rather than reverting for a frame first.
+        const isNewest = order.start();
         const fresh = await fetchRegions().catch(() => null);
-        if (fresh) startTransition(() => setRegions(fresh));
+        if (fresh && isNewest()) startTransition(() => setRegions(fresh));
       } catch (err) {
         console.error('Failed to toggle region enabled:', err);
         // The optimistic flip reverts when the transition settles; the sentence stays under the action.
@@ -108,7 +110,6 @@ function usePanelActions({ state, hash, setRegions, panelOpen, panelRef }) {
 
   function startAdd() {
     press(() => {
-      clearPlaceNoticesFor('region-add:');
       setAdding(true);
       clear();
     });
@@ -139,19 +140,31 @@ function useRegionData() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
+  // So a slow read of the regions never lands over a newer one.
+  const [order] = useState(readOrder);
+
+  /** Puts a read of the regions in place, unless a newer one already has; the list is then behind no longer. */
+  const applyRegions = useCallback((isNewest, fresh) => {
+    if (!isNewest()) return;
+    setRegions(fresh);
+    clearPlaceNoticesFor('stale:region');
+  }, []);
+
   const refreshRegions = useCallback(async () => {
+    const isNewest = order.start();
     try {
-      setRegions(await fetchRegions());
+      applyRegions(isNewest, await fetchRegions());
       return true;
     } catch {
       // Keep the list on screen if a refresh fails.
       return false;
     }
-  }, []);
+  }, [order, applyRegions]);
   useRereadAfterLeftSaves('region', refreshRegions);
 
   useEffect(() => {
     let live = true;
+    const isNewest = order.start();
     // The locations and sub-regions only decorate the regions, so their failure is not the view's.
     Promise.all([
       fetchRegions(),
@@ -161,7 +174,7 @@ function useRegionData() {
       .then(([regs, locs, ars]) => {
         if (!live) return;
         const decoration = decorationFrom(locs, ars);
-        setRegions(regs);
+        applyRegions(isNewest, regs);
         setLocations(decoration.locations);
         setAreas(decoration.areas);
         setDecorationFailed(decoration.decorationFailed);
@@ -169,9 +182,11 @@ function useRegionData() {
       .catch(() => { if (live) setLoadError("Couldn't load regions."); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, []);
+  }, [order, applyRegions]);
 
-  return { regions, setRegions, locations, areas, decorationFailed, loading, loadError, refreshRegions };
+  return {
+    regions, setRegions, locations, areas, decorationFailed, loading, loadError, refreshRegions, order,
+  };
 }
 
 /**
@@ -192,12 +207,12 @@ export default function RegionManagementView() {
   const hash = useHashSelection(TAB);
   const { selectedId, clear } = hash;
   const {
-    regions, setRegions, locations, areas, decorationFailed, loading, loadError, refreshRegions,
+    regions, setRegions, locations, areas, decorationFailed, loading, loadError, refreshRegions, order,
   } = useRegionData();
   const panelRef = useRef(null);
   const state = usePanelState(selectedId, regions);
   const { adding, mode, offOpen, setOffOpen, setMode } = state;
-  const { optimisticRegions, toggling, toggleError, handleToggle } = useRegionToggle(regions, setRegions);
+  const { optimisticRegions, toggling, toggleError, handleToggle } = useRegionToggle(regions, setRegions, order);
 
   const rows = useMemo(
     () => buildRegionRows(optimisticRegions, locations, areas),
@@ -238,7 +253,7 @@ export default function RegionManagementView() {
     <div className="-m-4 overflow-clip rounded-xl max-[639px]:m-0 max-[639px]:overflow-visible" data-testid="region-management">
       {loading && <p className="p-4 text-sm text-ink-3 animate-pulse">Loading regions...</p>}
       <ErrorBanner message={loadError} className="m-4" data-testid="regions-load-error" />
-      <PlaceNotices />
+      <PlaceNotices underBackBar={panelOpen} />
 
       {!loading && !loadError && (
         <DataSplitLayout

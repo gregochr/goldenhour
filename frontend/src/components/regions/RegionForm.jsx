@@ -90,7 +90,7 @@ BaseTownFields.propTypes = {
  */
 export default function RegionForm({ mode, region = undefined, onClose, onCancel, onSaved, onRefresh }) {
   const {
-    name, setName, baseName, setBaseName, baseLat, setBaseLat, baseLon, setBaseLon, saving, held, error, nameForm,
+    name, setName, baseName, setBaseName, baseLat, setBaseLat, baseLon, setBaseLon, saving, error, nameForm,
     saveDisabled, handleSave,
   } = useRegionForm({ mode, region, onSaved, onRefresh });
 
@@ -129,8 +129,8 @@ export default function RegionForm({ mode, region = undefined, onClose, onCancel
               id="region-name"
               type="text"
               autoComplete="off"
-              className={heldFieldClass(inputClass, held)}
-              readOnly={held}
+              className={heldFieldClass(inputClass, saving)}
+              readOnly={saving}
               placeholder="e.g. Northumberland"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -149,7 +149,7 @@ export default function RegionForm({ mode, region = undefined, onClose, onCancel
             baseLon={baseLon}
             setBaseLon={setBaseLon}
             onEnter={onEnter}
-            held={held}
+            held={saving}
           />
         )}
 

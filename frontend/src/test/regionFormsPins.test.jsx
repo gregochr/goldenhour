@@ -205,7 +205,7 @@ describe('saving a region', () => {
     fireEvent.click(byId('save-region-btn'));
     expect(addRegion).toHaveBeenCalledTimes(1);
     expect(byId('region-form-cancel')).toBeDisabled();
-    expect(byId('region-name-input')).not.toHaveAttribute('readonly');
+    expect(byId('region-name-input')).toHaveAttribute('readonly');
     await act(async () => { out.resolve({ id: 1 }); });
     expect(byId('save-region-btn')).toHaveTextContent('Save');
     expect(byId('region-form-cancel')).toBeEnabled();
@@ -231,6 +231,14 @@ describe('saving a region', () => {
     expect(byId('region-form-error')).toHaveTextContent('Failed to save region.');
     expect(byId('save-region-btn')).toBeEnabled();
     expect(onRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the sentence when telling the panel of a good save throws', async () => {
+    addRegion.mockResolvedValueOnce({ id: 1 });
+    form('add', undefined, { onSaved: vi.fn(async () => { throw new Error('broke'); }) });
+    type('region-name-input', 'Fens');
+    await save();
+    expect(byId('region-form-error')).toHaveTextContent('Failed to save region.');
   });
 
   it('re-reads the list, but tells the panel nothing, when a save answers after the form was left', async () => {

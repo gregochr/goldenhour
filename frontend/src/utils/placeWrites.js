@@ -30,7 +30,7 @@ export function subscribePlaceNotices(listener) {
  */
 export const placeNotices = () => notices;
 
-/** Drops the notices whose key starts with {@code prefix}: opening an Add form again answers its refused adds. */
+/** Drops the notices whose key starts with {@code prefix}: a list read again answers its {@code stale:} ones. */
 export function clearPlaceNoticesFor(prefix) {
   const kept = notices.filter((notice) => !notice.key.startsWith(prefix));
   if (kept.length !== notices.length) publish(kept);
@@ -54,7 +54,7 @@ export function placeNoticeSender() {
 }
 
 /**
- * Keeps a write on the list until it answers. A new try answers the last notice of the same thing.
+ * Keeps a write on the list until it answers. A new save of a place answers the last notice about it.
  *
  * @param {string} key what it writes
  * @param {{name: string, values: object, mode: (string|undefined)}} sent the place's name as it is listed, the form's
@@ -66,7 +66,8 @@ export function placeNoticeSender() {
 export function trackPlaceSave(key, sent, done) {
   const entry = { ...sent, key, done, viewer: null };
   saves.set(key, entry);
-  clearPlaceNotice(key);
+  // A failed add's notice stays until an add of that name succeeds.
+  if (!key.includes('-add:')) clearPlaceNotice(key);
   clearPlaceNotice(`stale:${key}`);
   void done.then(() => {
     if (saves.get(key) === entry) saves.delete(key);

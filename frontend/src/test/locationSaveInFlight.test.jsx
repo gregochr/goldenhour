@@ -143,17 +143,6 @@ describe('a location save that outlives its form', () => {
     expect(notices()).toEqual([]);
   });
 
-  it('drops the notice when the same place is saved again', async () => {
-    await saveEdit();
-    press('locations-row-10');
-    await settle('reject', REFUSAL);
-    await waitFor(() => expect(notices()).toHaveLength(1));
-    updateLocation.mockReturnValue(new Promise(() => {}));
-    await openEdit(9);
-    press('location-edit-save');
-    expect(notices()).toEqual([]);
-  });
-
   it('forgets a refusal already said, at sign-out', async () => {
     await saveEdit();
     press('locations-row-10');
@@ -177,7 +166,7 @@ describe('a location save that outlives its form', () => {
       + 'Check the list before adding it again.'],
     ['a lost connection', { request: {} }, 'Barrow: No answer came back, so it may have been added. '
       + 'Reload the page, then check before adding it again.'],
-  ])('says %s of an add whose form was left, and drops it when Add is opened again', async (_, failure, sentence) => {
+  ])('says %s of an add whose form was left, and keeps it when Add is opened again', async (_, failure, sentence) => {
     view();
     await fillAdd();
     press('location-add-submit');
@@ -185,7 +174,7 @@ describe('a location save that outlives its form', () => {
     await settle('reject', failure);
     await waitFor(() => expect(notices()).toEqual([sentence]));
     fireEvent.click(screen.getByRole('button', { name: 'Add location' }));
-    expect(notices()).toEqual([]);
+    expect(notices()).toEqual([sentence]);
   });
 });
 
@@ -246,10 +235,12 @@ describe('a good save is a saved one, whatever becomes of the re-read', () => {
     expect(updateLocation).toHaveBeenCalledTimes(1);
   });
 
-  it('drops that notice when the place is saved again', async () => {
+  it.each([
+    ['a refusal\'s', async () => { press('locations-row-10'); await settle('reject', REFUSAL); }],
+    ['an unread list\'s', async () => { fetchLocations.mockImplementation(fail); await settle('resolve', {}); }],
+  ])('drops %s notice when the place is saved again', async (_, answer) => {
     await saveEdit();
-    fetchLocations.mockImplementation(fail);
-    await settle('resolve', {});
+    await answer();
     await waitFor(() => expect(notices()).toHaveLength(1));
     updateLocation.mockReturnValue(new Promise(() => {}));
     await openEdit(9);
@@ -356,7 +347,7 @@ describe('a write that got no answer', () => {
     expect(notices()).toEqual([]);
   });
 
-  it('drops the notice of an add left behind when the same name is added again', async () => {
+  it('drops the notice of an add left behind once the same name is added', async () => {
     const { unmount } = view();
     await fillAdd();
     press('location-add-submit');
@@ -369,8 +360,9 @@ describe('a write that got no answer', () => {
     const second = deferred();
     addLocation.mockReturnValue(second.promise);
     press('location-add-submit');
-    expect(notices()).toEqual([]);
+    expect(notices()).toHaveLength(1);
     await act(async () => { second.resolve({ id: 99, name: 'Barrow' }); });
+    expect(notices()).toEqual([]);
   });
 });
 
@@ -471,5 +463,124 @@ describe('where focus goes when the pressed control is removed', () => {
     act(() => document.activeElement.blur());
     type('manual-lat-input', '54.7');
     expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe('no answer, under a form still open', () => {
+  const UNSAVED = 'No answer came back, so your changes may have been saved. Check the list before saving again.';
+  const UNADDED = 'No answer came back, so it may have been added. Check the list before adding it again.';
+
+  it.each([['a lost connection', { request: {}, message: 'Network Error' }], ['a 502', { response: { status: 502 } }]])(
+    'says %s on a save may have been made',
+    async (_, failure) => {
+      await saveEdit();
+      await settle('reject', failure);
+      expect(await screen.findByTestId('location-edit-error')).toHaveTextContent(UNSAVED);
+    },
+  );
+
+  it.each([['a lost connection', { request: {}, message: 'Network Error' }], ['a 504', { response: { status: 504 } }]])(
+    'says %s on an add may have been made',
+    async (_, failure) => {
+      view();
+      await fillAdd();
+      press('location-add-submit');
+      await settle('reject', failure);
+      expect(await screen.findByTestId('location-add-error')).toHaveTextContent(UNADDED);
+    },
+  );
+});
+
+describe('the list not read again', () => {
+  const STALE = 'Latrigg was saved, but this list couldn\'t be refreshed. Reload the page before editing it again.';
+  const wait = async () => { await act(async () => { await vi.advanceTimersByTimeAsync(2 * READ_LIMIT_MS); }); };
+  const note = () => screen.queryByTestId('stale-note');
+
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('says it in the open panel too, and drops both when the list comes late', async () => {
+    await saveEdit();
+    const late = deferred();
+    fetchLocations.mockReturnValue(late.promise);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await settle('resolve', {});
+    await wait();
+    expect(note()).toHaveTextContent(STALE);
+    expect(notices()).toEqual([STALE]);
+    await act(async () => { late.resolve([FULL_PLACE, OTHER]); });
+    expect(note()).not.toBeInTheDocument();
+    expect(notices()).toEqual([]);
+  });
+
+  it('keeps saying it until the areas have been read too', async () => {
+    await saveEdit();
+    const areas = deferred();
+    const list = deferred();
+    fetchAreas.mockReturnValue(areas.promise);
+    fetchLocations.mockReturnValue(list.promise);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await settle('resolve', {});
+    await wait();
+    expect(notices()).toEqual([STALE]);
+    await act(async () => { list.resolve([FULL_PLACE, OTHER]); });
+    expect(notices()).toEqual([STALE]);
+    await act(async () => { areas.resolve([]); });
+    expect(notices()).toEqual([]);
+  });
+
+  it('drops it when a view opened later reads the list', async () => {
+    const { unmount } = await saveEdit();
+    fetchLocations.mockRejectedValueOnce(new Error('down'));
+    await settle('resolve', {});
+    await waitFor(() => expect(notices()).toEqual([STALE]));
+    unmount();
+    view();
+    await waitFor(() => expect(notices()).toEqual([]));
+  });
+
+  it('says a place was added when the reader has left and the list cannot be read', async () => {
+    view();
+    await fillAdd();
+    press('location-add-submit');
+    press('locations-row-10');
+    fetchLocations.mockRejectedValue(new Error('down'));
+    await settle('resolve', { id: 99, name: 'Barrow' });
+    await waitFor(() => expect(notices()).toEqual([
+      'Barrow was added, but this list couldn\'t be refreshed. Reload the page to see it.',
+    ]));
+  });
+});
+
+describe('the rest of the page', () => {
+  it('closes the form on a good save even when telling the app throws', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await saveEdit(() => { throw new Error('broke'); });
+    await settle('resolve', {});
+    await waitFor(() => expect(screen.queryByTestId('location-edit-panel')).not.toBeInTheDocument());
+    expect(logged).toHaveBeenCalled();
+    logged.mockRestore();
+  });
+
+  it('shows the held Add form for Add location while an add is out and another row is open', async () => {
+    view();
+    await fillAdd();
+    press('location-add-submit');
+    press('locations-row-10');
+    fireEvent.click(screen.getByRole('button', { name: 'Add location' }));
+    expect(byId('manual-name-input')).toHaveValue('Barrow');
+    expect(byId('location-add-submit')).toHaveTextContent('Adding…');
+  });
+
+  it.each([
+    ['below the top of the page', () => {}, false],
+    ['below the back bar while a panel is open', () => press('locations-row-10'), true],
+  ])('keeps the notices in sight %s', async (_, open, underBar) => {
+    await saveEdit();
+    press('location-panel-close');
+    await settle('reject', REFUSAL);
+    open();
+    const stack = (await screen.findByTestId('place-notice')).closest('[data-notices]');
+    expect(stack).toHaveClass('sticky', 'top-2', 'max-h-[33dvh]', 'overflow-y-auto');
+    expect(stack.classList.contains('max-[639px]:top-[60px]')).toBe(underBar);
   });
 });

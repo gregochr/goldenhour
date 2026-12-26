@@ -36,7 +36,7 @@ export default function Notices({ notices, testId, className = '' }) {
   return (
     <div data-notices="" className={`flex flex-col gap-2 ${className}`.trim()}>
       {notices.map((notice) => (
-        <div key={notice.key} className="flex items-start gap-3 rounded-lg border border-danger bg-danger/10 p-4">
+        <div key={notice.key} className="flex shrink-0 items-start gap-3 rounded-lg border border-danger bg-[color-mix(in_srgb,var(--color-danger)_10%,var(--color-surface))] p-4">
           <p role="alert" className="min-w-0 flex-1 break-words text-sm text-danger" data-testid={testId}>
             {notice.message}
           </p>

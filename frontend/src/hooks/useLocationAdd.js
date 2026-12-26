@@ -5,7 +5,7 @@ import {
 } from '../utils/locationEdit.js';
 import useHeldActions from './useHeldActions.js';
 import {
-  noAnswer, refusedAdd, unknownAdd,
+  addedNotRefreshed, noAnswer, refusedAdd, UNANSWERED_ADD, unknownAdd,
 } from '../utils/placeSentences.js';
 import { clearPlaceNotice, placeNoticeSender } from '../utils/placeWrites.js';
 import readInTime from '../utils/readInTime.js';
@@ -124,10 +124,13 @@ function usePlaceLookup({ placeName, setForm, set, clearDrivePointError }) {
   const [enriching, setEnriching] = useState(false);
   // Identifies the latest lookup: a geocode or enrichment reply for an older one (or for a form since reset) is dropped.
   const lookupToken = useRef(0);
+  // The name being looked up, or null. A ref: a second Enter lands before any re-render.
+  const lookingUp = useRef(null);
 
   /** Forgets any lookup in flight. */
   function cancelLookup() {
     lookupToken.current += 1;
+    lookingUp.current = null;
     setGeocoding(false);
     setEnriching(false);
   }
@@ -138,7 +141,10 @@ function usePlaceLookup({ placeName, setForm, set, clearDrivePointError }) {
       set('geocodeError', 'Please enter a place name.');
       return;
     }
+    // Already being looked up: another press of the same name sends nothing.
+    if (lookingUp.current === trimmed) return;
     const token = ++lookupToken.current;
+    lookingUp.current = trimmed;
     setGeocoding(true);
     setEnriching(false);
     setForm((prev) => ({
@@ -161,7 +167,10 @@ function usePlaceLookup({ placeName, setForm, set, clearDrivePointError }) {
     } catch (err) {
       if (token === lookupToken.current) set('geocodeError', err.message || 'Geocoding failed.');
     } finally {
-      if (token === lookupToken.current) setGeocoding(false);
+      if (token === lookupToken.current) {
+        lookingUp.current = null;
+        setGeocoding(false);
+      }
     }
   }
 
@@ -207,9 +216,11 @@ export default function useLocationAdd({ refreshLocations, refreshAreas, isShown
     ? Boolean(form.manualName.trim() && form.manualLat && form.manualLon)
     : Boolean(form.geocodeResult) && !enriching;
 
-  /** A timeout is no refusal: the place may have been saved, so re-read the list; the form (and its text) stays. */
-  async function recoverFromTimeout() {
-    setError(ADD_TIMED_OUT_MESSAGE);
+  /** No answer is no refusal: the place may have been saved, so re-read the list; the form (and its text) stays. */
+  async function recoverUnanswered(err, noticeKey, name, report) {
+    const timedOut = isTimeout(err);
+    if (!isShown()) report(noticeKey, name, timedOut ? `${name}: ${ADD_TIMED_OUT_MESSAGE}` : unknownAdd(name));
+    setError(timedOut ? ADD_TIMED_OUT_MESSAGE : UNANSWERED_ADD);
     setErrorField(null);
     await readInTime(refreshLocations);
     return null;
@@ -232,23 +243,21 @@ export default function useLocationAdd({ refreshLocations, refreshAreas, isShown
     const report = placeNoticeSender();
     const { name } = plan.payload;
     const noticeKey = `location-add:${name}`;
-    clearPlaceNotice(noticeKey);
     setSaving(true);
     setError('');
     setErrorField(null);
     try {
       const created = await sendAdd(plan.payload);
+      clearPlaceNotice(noticeKey);
       // Waited on only so long: the new place is added whatever becomes of these.
-      await readInTime(refreshLocations);
-      await readInTime(refreshAreas);
+      const listRead = await readInTime(refreshLocations);
+      const areasRead = await readInTime(refreshAreas);
+      if ((!listRead || !areasRead) && !isShown()) report(`stale:${noticeKey}`, name, addedNotRefreshed(name));
       return created ?? {};
     } catch (err) {
-      if (isTimeout(err)) {
-        if (!isShown()) report(noticeKey, name, `${name}: ${ADD_TIMED_OUT_MESSAGE}`);
-        return await recoverFromTimeout();
-      }
+      if (noAnswer(err)) return await recoverUnanswered(err, noticeKey, name, report);
       const { message, noRoute } = locationSaveFailure(err);
-      if (!isShown()) report(noticeKey, name, noAnswer(err) ? unknownAdd(name) : refusedAdd(name, message));
+      if (!isShown()) report(noticeKey, name, refusedAdd(name, message));
       setError(message);
       setErrorField(noRoute ? 'drivePoint' : null);
       if (noRoute) set('drivePointRequired', true);
