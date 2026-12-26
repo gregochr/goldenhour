@@ -1,7 +1,7 @@
-import { useLayoutEffect, useState } from 'react';
+import { useLayoutEffect } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
-import StartRunPanel, { useStartRunState } from '../components/runs/StartRunPanel.jsx';
+import StartRunView from './startRunView.jsx';
 import apiClient from '../api/axiosClient.js';
 import {
   claimPaidRun, forgetRunAnswers, releasePaidRun, runAnswer, startRunKey,
@@ -29,22 +29,8 @@ const submit = () => screen.getByTestId('start-run-submit');
 const said = () => screen.getByTestId('start-run-status').textContent;
 const chosen = (key) => screen.getByTestId(`start-option-${key}`).getAttribute('aria-checked');
 
-/** The panel as RunsView holds it: closing the panel leaves the view; leaving the screen unmounts both. */
-function View() {
-  const runState = useStartRunState();
-  const [open, setOpen] = useState(true);
-  return (
-    <>
-      <button type="button" data-testid="toggle-panel" onClick={() => setOpen((o) => !o)}>toggle</button>
-      {open && (
-        <StartRunPanel runState={runState} onRunStarted={onRunStarted} onFinished={onFinished} onClose={vi.fn()} />
-      )}
-    </>
-  );
-}
-
 async function visit() {
-  const view = render(<View />);
+  const view = render(<StartRunView onRunStarted={onRunStarted} onFinished={onFinished} />);
   await settle();
   return view;
 }
@@ -112,18 +98,19 @@ describe('Leaving Runs with a start out', () => {
       return null;
     }
 
-    render(<><View /><Release /></>);
+    render(<><StartRunView onFinished={onFinished} /><Release /></>);
     await settle();
 
     expect(submit()).toHaveAttribute('aria-disabled', 'false');
   });
 
   it.each([
-    ['refused', () => refuse({ status: 409, data: { error: REFUSAL } }), REFUSAL],
-    ['failed', () => refuse({ status: 500 }), 'Tide backfill failed. Check the logs.'],
-    ['never answered', () => lose(), UNANSWERED_START],
-    ['started', () => answer({ status: 'Tide backfill started' }), 'Tide backfill started'],
-  ])('says once, by its own option, that the run %s while away', async (_, settleRun, line) => {
+    ['refused', () => refuse({ status: 409, data: { error: REFUSAL } }), REFUSAL, 'false'],
+    ['failed', () => refuse({ status: 500 }), 'Tide backfill failed. Check the logs.', 'false'],
+    ['never answered', () => lose(), UNANSWERED_START, 'false'],
+    // A start that went through keeps Start off, so that a second press does not send it again.
+    ['started', () => answer({ status: 'Tide backfill started' }), 'Tide backfill started', 'true'],
+  ])('says once, by its own option, that the run %s while away', async (_, settleRun, line, off) => {
     await sendAndLeave('tide-history');
     await settleRun();
 
@@ -131,10 +118,22 @@ describe('Leaving Runs with a start out', () => {
 
     expect(said()).toBe(line);
     expect(chosen('tide-history')).toBe('true');
-    expect(submit()).toHaveAttribute('aria-disabled', 'false');
+    expect(submit()).toHaveAttribute('aria-disabled', off);
     back.unmount();
     await visit();
     expect(said()).toBe('');
+  });
+
+  it('frees Start after a kept success once an option is chosen', async () => {
+    await sendAndLeave('briefing');
+    await answer({ status: 'Briefing refreshed' });
+    await visit();
+    await click('start-run-submit');
+    expect(apiClient.post).toHaveBeenCalledTimes(1);
+
+    await click('start-option-briefing');
+
+    expect(submit()).toHaveAttribute('aria-disabled', 'false');
   });
 
   it('says a run that answers after the admin has come back', async () => {

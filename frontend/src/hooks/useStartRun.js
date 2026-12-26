@@ -24,7 +24,7 @@ function useKeptAnswer(setRunStatus, onAnswerSaid) {
   const kept = useSyncExternalStore(subscribePaidRuns, runAnswer);
   useEffect(() => {
     if (!kept) return;
-    onAnswerSaid?.(kept.option);
+    onAnswerSaid?.(kept);
     setRunStatus({ type: kept.type, message: kept.message });
     dropRunAnswer();
   }, [kept, setRunStatus, onAnswerSaid]);
@@ -57,7 +57,7 @@ function useStartRunOut() {
  * @param {object} args.runState the status setter and {@code isHere} ({@code useStartRunState})
  * @param {(jobRunId: number) => void} args.onRunStarted called after a start that returned a job run id
  * @param {(message: string) => void} args.onFinished called after a start with no id, with the line to toast
- * @param {(option: string) => void} [args.onAnswerSaid] told which option a kept answer belongs to
+ * @param {(line: {option: string, type: string}) => void} [args.onAnswerSaid] told of a kept answer as it is said
  * @returns {{anyRunning: boolean, optionOut: (string|null), start: (key: string, regionIds: (number[]|null)) => void}}
  *     {@code optionOut} is the option whose request is out; {@code regionIds} is read by the two batch options only,
  *     and nothing is sent while anything is running

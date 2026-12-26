@@ -65,7 +65,12 @@ function useTakenRun({ taken, setTaken }, onRunStarted, onFinished) {
     if (standing.current) setTaken(true);
     onFinished(line);
   };
-  return { taken, setTaken, runStarted, finished, forecastFinished };
+  // A kept success is a run that has come back, so it takes Start as one that comes back to an open panel does.
+  const keptSaid = ({ option, type }, choose) => {
+    choose(option);
+    if (type === 'success') setTaken(true);
+  };
+  return { taken, setTaken, runStarted, finished, forecastFinished, keptSaid };
 }
 
 /**
@@ -146,9 +151,9 @@ export default function StartRunPanel({
   const [showSimulateModal, setShowSimulateModal] = useState(false);
   const { status: auroraStatus } = useAuroraStatus();
   const coverage = useStartRunScope();
-  const { taken, setTaken, runStarted, finished, forecastFinished } = useTakenRun(state, onRunStarted, onFinished);
+  const { taken, setTaken, runStarted, finished, forecastFinished, keptSaid } = useTakenRun(state, onRunStarted, onFinished);
   const { anyRunning, optionOut, start } = useStartRun({
-    runState: state, onRunStarted: runStarted, onFinished: finished, onAnswerSaid: setSelected,
+    runState: state, onRunStarted: runStarted, onFinished: finished, onAnswerSaid: (line) => keptSaid(line, setSelected),
   });
   const { waitingFor, markSent } = useWaitingRun(optionOut, selected, setSelected);
 
