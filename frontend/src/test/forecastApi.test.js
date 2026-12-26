@@ -64,7 +64,6 @@ describe('forecastApi', () => {
   });
 
   it.each([
-    ['updateLocation', () => updateLocation(5, { name: 'M' }), 'put', '/api/locations/5', { name: 'M' }],
     ['setLocationEnabled', () => setLocationEnabled(5, false), 'put', '/api/locations/5/enabled',
       { enabled: false }],
   ])('%s sends its body and returns the data', async (_n, call, verb, url, body) => {
@@ -76,6 +75,11 @@ describe('forecastApi', () => {
     expect(ADD_LOCATION_TIMEOUT_MS).toBe(90_000);
     expect(await addLocation({ name: 'N' })).toBe('body');
     expect(apiClient.post).toHaveBeenCalledWith('/api/locations', { name: 'N' }, { timeout: ADD_LOCATION_TIMEOUT_MS });
+  });
+
+  it('updateLocation sends its body with the same ceiling as an add', async () => {
+    expect(await updateLocation(5, { name: 'M' })).toBe('body');
+    expect(apiClient.put).toHaveBeenCalledWith('/api/locations/5', { name: 'M' }, { timeout: ADD_LOCATION_TIMEOUT_MS });
   });
 
   it('resetLocationFailures PUTs a null body with the name as a query param and resolves to nothing', async () => {
