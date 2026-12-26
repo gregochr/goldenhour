@@ -67,8 +67,8 @@ export function useMapDialogs() {
    *
    * <p>⚠️ Focus management is not decoration here — it is what makes {@code Escape} reachable at
    * all. The back arrow unmounts itself, so without a target focus falls to {@code <body>}, which
-   * is outside the React subtree of `MapView`'s `handleMapPaneKeyDown`. Cleared by `MapView`'s `openDrilldown` so a
-   * fresh open leaves `WindowControl`'s own pill focus alone.
+   * is outside the React subtree of the pane's `handleMapPaneKeyDown`. Cleared by `openDrilldown`
+   * (`utils/mapDialogActions.js`) so a fresh open leaves `WindowControl`'s own pill focus alone.
    */
   const [panelReturnTo, setPanelReturnTo] = useState(null);
   /**
