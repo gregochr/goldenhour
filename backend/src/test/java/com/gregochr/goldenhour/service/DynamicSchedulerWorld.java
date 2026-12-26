@@ -21,6 +21,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -71,7 +72,7 @@ final class DynamicSchedulerWorld {
     private final AtomicInteger calls = new AtomicInteger();
     private volatile Thread watched;
     private volatile int holdAt;
-    private volatile int failAt;
+    private volatile Set<Integer> failAt = Set.of();
     final CountDownLatch held = new CountDownLatch(1);
     final CountDownLatch release = new CountDownLatch(1);
 
@@ -79,13 +80,23 @@ final class DynamicSchedulerWorld {
         aurora.setEnabled(true);
         SchedulerJobConfigRepository repository = mock(SchedulerJobConfigRepository.class,
                 withSettings().stubOnly().defaultAnswer(call -> {
-                    point();
-                    return switch (call.getMethod().getName()) {
-                        case "findByJobKey" -> Optional.ofNullable(rows.get((String) call.getArgument(0)))
-                                .map(DynamicSchedulerWorld::copy);
-                        case "findAllByOrderByIdAsc" -> rows.values().stream()
+                    // A read is answered first and held afterwards, so a held reader carries what it read before.
+                    String name = call.getMethod().getName();
+                    if ("findByJobKey".equals(name)) {
+                        Optional<SchedulerJobConfigEntity> found = Optional.ofNullable(
+                                rows.get((String) call.getArgument(0))).map(DynamicSchedulerWorld::copy);
+                        point();
+                        return found;
+                    }
+                    if ("findAllByOrderByIdAsc".equals(name)) {
+                        List<SchedulerJobConfigEntity> all = rows.values().stream()
                                 .sorted((a, b) -> a.getId().compareTo(b.getId()))
                                 .map(DynamicSchedulerWorld::copy).toList();
+                        point();
+                        return all;
+                    }
+                    point();
+                    return switch (name) {
                         case "save" -> save(call.getArgument(0));
                         case "updateScheduleType" -> update(call.getArgument(0), row -> {
                             row.setScheduleTypeRaw(call.getArgument(1));
@@ -148,10 +159,10 @@ final class DynamicSchedulerWorld {
         calls.set(0);
     }
 
-    /** Fails the current thread's {@code n}th call from now on. */
-    void failAt(int n) {
+    /** Fails the current thread's calls of these numbers, counted from now on. */
+    void failAt(Integer... numbers) {
         watched = Thread.currentThread();
-        failAt = n;
+        failAt = Set.of(numbers);
         calls.set(0);
     }
 
@@ -167,7 +178,7 @@ final class DynamicSchedulerWorld {
     void calm() {
         watched = null;
         holdAt = 0;
-        failAt = 0;
+        failAt = Set.of();
     }
 
     private void point() {
@@ -175,7 +186,7 @@ final class DynamicSchedulerWorld {
             return;
         }
         int n = calls.incrementAndGet();
-        if (n == failAt) {
+        if (failAt.contains(n)) {
             throw new IllegalStateException("call " + n + " failed");
         }
         if (n == holdAt) {

@@ -511,8 +511,8 @@ class DynamicSchedulerPinnedBehaviourTest {
     }
 
     @Test
-    @DisplayName("pause cancels the live schedule before it saves the row")
-    void pause_cancelsThenSaves() {
+    @DisplayName("pause saves the row before it cancels the live schedule, so a failed save changes nothing")
+    void pause_savesThenCancels() {
         rows.put(KEY, row(1, KEY, ScheduleType.CRON, SchedulerJobStatus.ACTIVE));
         service.registerJobTarget(KEY, () -> { });
         service.scheduleJob(rows.get(KEY));
@@ -520,8 +520,8 @@ class DynamicSchedulerPinnedBehaviourTest {
 
         service.pause(KEY);
 
-        assertThat(journal).containsExactly("repo.findByJobKey(" + KEY + ")", "future1.cancel(false)",
-                "repo.save(" + KEY + " PAUSED)", "repo.updateScheduleChangedAt(" + KEY + ", " + NOW + ")");
+        assertThat(journal).containsExactly("repo.findByJobKey(" + KEY + ")", "repo.save(" + KEY + " PAUSED)",
+                "future1.cancel(false)", "repo.updateScheduleChangedAt(" + KEY + ", " + NOW + ")");
     }
 
     @Test

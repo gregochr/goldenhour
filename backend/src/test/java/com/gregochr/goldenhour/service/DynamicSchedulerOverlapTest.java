@@ -22,6 +22,7 @@ import java.util.stream.Stream;
 import static com.gregochr.goldenhour.service.DynamicSchedulerWorld.JOB;
 import static com.gregochr.goldenhour.service.DynamicSchedulerWorld.OTHER;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.when;
 
@@ -296,6 +297,34 @@ class DynamicSchedulerOverlapTest {
 
             assertThat(outcome(world)).as("failing call %d", point).isIn(before, after);
         }
+    }
+
+    @Test
+    @DisplayName("a resume that fails to arm and to put the status back reports both failures")
+    void resume_restoreFails() {
+        DynamicSchedulerWorld world = Start.PAUSED.world();
+        world.failAt(4, 5);
+
+        assertThatThrownBy(() -> world.service.resume(JOB)).hasMessage("call 4 failed")
+                .satisfies(e -> assertThat(e.getSuppressed()).extracting(Throwable::getMessage)
+                        .containsExactly("call 5 failed"));
+    }
+
+    @Test
+    @DisplayName("a zone edit that cannot be armed puts cron and zone back and fails")
+    void zoneEdit_armFails() {
+        DynamicSchedulerWorld world = new DynamicSchedulerWorld();
+        SchedulerJobConfigEntity row = world.add(JOB, SchedulerJobStatus.ACTIVE);
+        row.setTimeZone("Europe/London");
+        world.service.scheduleJob(row);
+        String before = outcome(world);
+        world.failAt(5);
+
+        assertThatThrownBy(() -> world.service.updateSchedule(JOB, "0 0 5 * * *", null,
+                new DynamicSchedulerService.ZoneChange("UTC"))).hasMessage("call 5 failed");
+
+        world.calm();
+        assertThat(outcome(world)).isEqualTo(before);
     }
 
     // ---------------------------------------------------------------------------------------
