@@ -12,6 +12,79 @@ import { seenLabel } from '../components/map/outcomeRatingCopy.js';
 import { getRewindTo } from '../utils/rewind.js';
 import { isEventTimePast, AFTERGLOW_MS } from '../utils/briefingDisplay.js';
 
+/** Which place is selected, as far as the state resets care. */
+function selectionKey(location) {
+  return location?.id ?? location?.name ?? null;
+}
+
+/** THIS place's own event time for a solar window, from its stored forecast row; null otherwise. */
+function solarEventTime(location, event) {
+  const slotKey = event?.eventType === 'SUNRISE' ? 'sunrise' : 'sunset';
+  return event?.kind === 'solar'
+    ? (location?.forecastsByDate?.get?.(event.date)?.[slotKey]?.solarEventTime ?? null)
+    : null;
+}
+
+/** The key the reader's rating of this place and window is held under; null where nothing can be recorded. */
+function ratingKeyOf(location, event) {
+  return event?.kind === 'solar' && location?.id != null
+    ? rowKey(location.id, event.date, event.eventType) : null;
+}
+
+/** Whether the rating block is mounted for this place and window. Reads the app clock, so ask on every render. */
+function ratingMounts({
+  ratings, ratingKey, event, userRole, isHide, placeEventTime,
+}) {
+  const ratingRoleKnown = userRole === 'ADMIN' || userRole === 'PRO_USER' || userRole === 'LITE_USER';
+  return ratings != null && ratingKey != null && ratings.covers(event.date) && ratingRoleKnown
+    && Boolean(event?.past) && !isHide && getRewindTo() == null && isEventTimePast(placeEventTime);
+}
+
+/** The reader's record for the slot and what is in flight or failed for it; all empty while the block is absent. */
+function ratingFlags(shown, ratings, key) {
+  return {
+    myRating: shown ? (ratings.mine.get(key) ?? null) : null,
+    ratingSaving: shown && ratings.saving.has(key),
+    ratingFailed: shown && ratings.saveError.has(key),
+    tagSaving: shown && Boolean(ratings.tagSaving?.has(key)),
+    tagFailed: shown && Boolean(ratings.tagSaveError?.has(key)),
+  };
+}
+
+/** The rating block's layout, as a string the phone card's repaint can depend on; null without a block. */
+function ratingLayoutOf(shown, state, tagFailed) {
+  if (!shown) return null;
+  return `${ratingView(state)}${state.saveError ? '!' : ''}${tagFailed ? '~' : ''}`
+    + `${showsSeenChips(state) ? '+' : ''}`;
+}
+
+/** The Admin list's layout, likewise; null unless an ADMIN has the block. */
+function adminLayoutOf(shown, open, {
+  loading, failed, rows,
+}) {
+  if (!shown) return null;
+  const tagged = (rows ?? []).filter((r) => seenLabel(r.seen)).length;
+  return `${open ? 'o' : 'c'}${loading ? 'l' : ''}${failed ? 'f' : ''}:${rows?.length ?? '-'}:${tagged}`;
+}
+
+/** The warnings for a solar window that has not gone, always matched against the polled served list. */
+function warningsHere(served, {
+  location, event, slotIndex, scoreIndex,
+}) {
+  if (event?.kind !== 'solar' || event.past || !location) return [];
+  return warningsForWindow(served, {
+    ...warningInputsFor(location, event, slotIndex, scoreIndex),
+    locationId: location.id ?? null,
+  });
+}
+
+/** The warning strip's height changes when a chip arrives or leaves or the stale line flips, with nothing else moving. */
+function warningLayoutOf(served, warnings) {
+  return served.enabled
+    ? `${served.stale ? 's' : 'f'}:${warnings.map((w) => `${w.warningId}${w.updated ? 'u' : ''}`).join(',')}`
+    : '';
+}
+
 /**
  * The state the Map tab's place card keeps ABOVE its content, shared by both parents (the phone's floating
  * {@code MapCallout} and the docked {@code MapPlacePanel}; docs/engineering/map-place-panel-plan.md section 6 #2).
@@ -45,34 +118,24 @@ export function usePlaceBodyState({
   const [changing, setChanging] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
 
-  const locKey = location?.id ?? location?.name ?? null;
+  const locKey = selectionKey(location);
 
   const isHide = isWildlifeOnly(location?.locationType);
-  const slotKey = event?.eventType === 'SUNRISE' ? 'sunrise' : 'sunset';
-  const placeEventTime = event?.kind === 'solar'
-    ? (location?.forecastsByDate?.get?.(event.date)?.[slotKey]?.solarEventTime ?? null)
-    : null;
+  const placeEventTime = solarEventTime(location, event);
   // The gate below asks `isEventTimePast(placeEventTime)` at render; nothing else re-renders the card at the afterglow
   // boundary, so it re-renders itself there.
   const placeEventMs = parseUtcInstant(placeEventTime)?.getTime();
   useClockBoundary(placeEventMs == null ? null : placeEventMs + AFTERGLOW_MS);
-  const ratingKey = event?.kind === 'solar' && location?.id != null
-    ? rowKey(location.id, event.date, event.eventType) : null;
-  const ratingRoleKnown = userRole === 'ADMIN' || userRole === 'PRO_USER' || userRole === 'LITE_USER';
-  const showRating = ratings != null && ratingKey != null && ratings.covers(event.date) && ratingRoleKnown
-    && Boolean(event?.past) && !isHide && getRewindTo() == null && isEventTimePast(placeEventTime);
-  const myRating = showRating ? (ratings.mine.get(ratingKey) ?? null) : null;
-  const ratingSaving = showRating && ratings.saving.has(ratingKey);
-  const ratingFailed = showRating && ratings.saveError.has(ratingKey);
-  const tagSaving = showRating && Boolean(ratings.tagSaving?.has(ratingKey));
-  const tagFailed = showRating && Boolean(ratings.tagSaveError?.has(ratingKey));
-  const ratingState = {
+  const ratingKey = ratingKeyOf(location, event);
+  const showRating = ratingMounts({
+    ratings, ratingKey, event, userRole, isHide, placeEventTime,
+  });
+  const {
+    myRating, ratingSaving, ratingFailed, tagSaving, tagFailed,
+  } = ratingFlags(showRating, ratings, ratingKey);
+  const ratingLayout = ratingLayoutOf(showRating, {
     userRole, mine: myRating, changing, saving: ratingSaving, saveError: ratingFailed,
-  };
-  const ratingLayout = showRating
-    ? `${ratingView(ratingState)}${ratingFailed ? '!' : ''}${tagFailed ? '~' : ''}`
-      + `${showsSeenChips(ratingState) ? '+' : ''}`
-    : null;
+  }, tagFailed);
 
   // The Admin's "All ratings" list (O5a, plan section 2 #7): ADMIN only, and only while the block itself is mounted
   // for this slot.
@@ -84,22 +147,13 @@ export function usePlaceBodyState({
     eventType: event?.eventType ?? null,
     open: adminOpen,
   });
-  const adminLayout = isAdmin && showRating
-    ? `${adminOpen ? 'o' : 'c'}${slotRatings.loading ? 'l' : ''}${slotRatings.failed ? 'f' : ''}:${slotRatings.rows?.length ?? '-'}:${(slotRatings.rows ?? []).filter((r) => seenLabel(r.seen)).length}`
-    : null;
+  const adminLayout = adminLayoutOf(isAdmin && showRating, adminOpen, slotRatings);
 
-  // Met Office warnings for this window (weather-warnings-plan.md W2): solar windows only, not for a window already
-  // gone; always matched against the polled served list.
-  const windowWarnings = event?.kind === 'solar' && !event.past && location
-    ? warningsForWindow(served, {
-      ...warningInputsFor(location, event, slotIndex, scoreIndex),
-      locationId: location.id ?? null,
-    })
-    : [];
-  // The strip's height changes when a chip arrives or leaves or the stale line flips, with nothing else moving.
-  const warningLayout = served.enabled
-    ? `${served.stale ? 's' : 'f'}:${windowWarnings.map((w) => `${w.warningId}${w.updated ? 'u' : ''}`).join(',')}`
-    : '';
+  // Met Office warnings for this window (weather-warnings-plan.md W2).
+  const windowWarnings = warningsHere(served, {
+    location, event, slotIndex, scoreIndex,
+  });
+  const warningLayout = warningLayoutOf(served, windowWarnings);
 
   // The rating block's two states reset on a new selection OR a new window (the admin list is per spot and window).
   const blockKey = `${locKey}|${event?.id ?? ''}`;
