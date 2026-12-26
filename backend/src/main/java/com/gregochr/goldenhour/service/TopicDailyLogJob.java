@@ -100,7 +100,7 @@ import java.util.Map;
  *       agrees on one label that day. A qualifying date logs {@code KING_TIDE} when its nearest
  *       syzygy is perigean and {@code SPRING_TIDE} otherwise — including a big spring that clears
  *       its port's P95 without being perigean, the exact case
- *       {@code KingTideHotTopicStrategy.isPerigeanSpring}'s own history warns against re-admitting.
+ *       {@code KingTideHotTopicStrategy}'s own history warns against re-admitting.
  *       {@code TideStats.p95HighMetres} is therefore never read here.</li>
  *   <li><b>AURORA</b> — {@code aurora_forecast_result}, written only when an admin manually
  *       triggers a run. Most nights carry no row at all; this job writes nothing for a region with

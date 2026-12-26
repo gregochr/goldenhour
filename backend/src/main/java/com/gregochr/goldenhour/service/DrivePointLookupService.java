@@ -36,6 +36,8 @@ public class DrivePointLookupService {
     private static final int MAX_RESULTS = 10;
 
     private static final double TENTH = 10.0;
+    private static final double MAX_ABS_LAT = 90.0;
+    private static final double MAX_ABS_LON = 180.0;
 
     /** A UK postcode with or without its space: outward code (one or two letters, a digit, an optional character). */
     private static final Pattern POSTCODE = Pattern.compile("^[A-Za-z]{1,2}\\d[A-Za-z\\d]?\\s*\\d[A-Za-z]{2}$");
@@ -58,13 +60,18 @@ public class DrivePointLookupService {
      * @param lat   the location's latitude, for sorting and the distance cut
      * @param lon   the location's longitude
      * @return up to ten candidates, nearest first; empty when nothing matches (not an error)
-     * @throws IllegalArgumentException                                     if the query is blank (HTTP 400)
+     * @throws IllegalArgumentException                                     if the query is blank, or the
+     *                                  location's coordinates are not finite numbers inside the ranges (HTTP 400)
      * @throws com.gregochr.goldenhour.client.PostcodeLookupException        if the postcode is unknown (HTTP 400)
      * @throws com.gregochr.goldenhour.client.PostcodeLookupUnavailableException if postcodes.io fails (HTTP 502)
      */
     public List<DrivePointCandidate> search(String query, double lat, double lon) {
         if (query == null || query.isBlank()) {
             throw new IllegalArgumentException("Type a village name or a postcode");
+        }
+        if (!isOnTheGlobe(lat, lon)) {
+            throw new IllegalArgumentException(
+                    "Latitude must be between -90 and 90 and longitude between -180 and 180");
         }
         String trimmed = query.trim();
         if (POSTCODE.matcher(trimmed).matches()) {
@@ -78,6 +85,11 @@ public class DrivePointLookupService {
                 .sorted(Comparator.comparingDouble(DrivePointCandidate::distanceKm))
                 .limit(MAX_RESULTS)
                 .toList();
+    }
+
+    private static boolean isOnTheGlobe(double lat, double lon) {
+        // Asked as "inside the limits", so NaN (which compares false) is outside them.
+        return Math.abs(lat) <= MAX_ABS_LAT && Math.abs(lon) <= MAX_ABS_LON;
     }
 
     private static DrivePointCandidate fromPlace(PlaceResult place, double lat, double lon) {
