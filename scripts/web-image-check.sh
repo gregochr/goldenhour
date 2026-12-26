@@ -94,9 +94,23 @@ check_unprivileged() {
   [[ "$uid" != "0" ]] || fail "nginx's master process is root"
 }
 
+# The sysctl each compose file states for its web service, so that deleting or breaking it shows here.
+compose_sysctl() {
+  grep -oE 'net\.ipv4\.ip_unprivileged_port_start=[0-9]+' "$1" | head -n 1 || true
+}
+SYSCTL="$(compose_sysctl "$ROOT/docker-compose.yml")"
+LANDING_SYSCTL="$(compose_sysctl "$ROOT/landing/docker-compose.yml")"
+if [[ -z "$SYSCTL" || -z "$LANDING_SYSCTL" ]]; then
+  echo "FAIL: docker-compose.yml and landing/docker-compose.yml must state ip_unprivileged_port_start" >&2
+  exit 1
+fi
+
 if [[ "${SKIP_BUILD:-}" != "1" ]]; then
   docker build -q -t "$NEW_IMAGE" "$ROOT/frontend" >/dev/null
-  docker build -q -t "$LANDING_IMAGE" "$ROOT/landing" >/dev/null
+  # Built from an owner-only copy, as a checkout made under umask 077 would be.
+  cp -R "$ROOT/landing" "$WORK/landing"
+  chmod -R go-rwx "$WORK/landing"
+  docker build -q -t "$LANDING_IMAGE" "$WORK/landing" >/dev/null
 fi
 
 # The built files, for the old image. CI's mktemp directory is owner-only and the old workers are not root.
@@ -165,13 +179,13 @@ frontend "new image + old config" "$NEW_IMAGE" "$OLD_CONF"
 check_unprivileged
 check_logs_quiet
 docker rm -f "$WEB" >/dev/null
-frontend "new image + new config" "$NEW_IMAGE" "$NEW_CONF" --sysctl net.ipv4.ip_unprivileged_port_start=0
+frontend "new image + new config" "$NEW_IMAGE" "$NEW_CONF" --sysctl "$SYSCTL"
 check_unprivileged
 check_logs_quiet
 docker rm -f "$WEB" >/dev/null
 
 echo "== landing"
-docker run -d --name "$WEB" -p "127.0.0.1:$PORT:80" --sysctl net.ipv4.ip_unprivileged_port_start=0 \
+docker run -d --name "$WEB" -p "127.0.0.1:$PORT:80" --sysctl "$LANDING_SYSCTL" \
   "$LANDING_IMAGE" >/dev/null
 wait_up
 check_unprivileged

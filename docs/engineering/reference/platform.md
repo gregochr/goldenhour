@@ -37,6 +37,7 @@ Both web images (`frontend/Dockerfile`, `landing/Dockerfile`; SonarCloud docker:
 
 - **What the image grants:** `nginx` owns `/run` (nginx writes its pid file there and deletes it on stop) and `/var/cache/nginx` (request bodies and large proxied responses). The access and error logs are the base image's links to stdout and stderr, which Docker hands to the container's user; do not set `tty:` on these services.
 - **The configs carry no `pid`, temp path or `user` line, and must not.** The frontend's `nginx.conf` is bind-mounted and moves with the image on a deploy and on a rollback, but a half-done one can pair either image with either config. All four pairs start and serve because the config needs nothing from either image (`frontend/src/test/webImagesUnprivileged.test.js`).
+- **Preflight:** `up` removes the old container before it starts the new one, so an engine that refused the sysctl would leave port 80 dead (`restart: always` does not retry a container that never started). Both `deploy.yml` and `release-landing.sh` therefore run `alpine` once with the compose file's sysctl and require the floor to read 0, **before** they write or pull anything; a refusal stops the deploy with the old site still serving.
 - **Port 80:** an unprivileged process may bind it only where `net.ipv4.ip_unprivileged_port_start` is 0 inside the container. Docker 20.10+ sets that by default, and `docker-compose.yml`, `docker-compose.pentest.yml` and `landing/docker-compose.yml` state it under `sysctls`. Production's engine version is not recorded in this repository. Without the setting (an older engine and an older compose file, `--network host`, or some other runtimes) nginx exits with `bind() to 0.0.0.0:80 failed (13: Permission denied)` and restarts for ever.
 - **The mounted `nginx.conf` must be readable by others** (`-rw-r--r--`). `deploy.yml` runs `chmod a+r` after writing it, and `rollback.sh` already sets 644. An owner-only file gives `open() "/etc/nginx/nginx.conf" failed (13: Permission denied)`.
 - **CI:** `scripts/web-image-check.sh` (Frontend checks job) builds both images, runs them, and runs the four pairs against the newest release's `nginx.conf`. The E2E and a11y suites still use stock `nginx:alpine` as root: they use the host network, where the runner's own port floor applies.
@@ -44,12 +45,15 @@ Both web images (`frontend/Dockerfile`, `landing/Dockerfile`; SonarCloud docker:
 **If it does not come up** (on the host, in `~/goldenhour`):
 
 ```bash
-docker compose ps
-docker compose logs --tail 50 goldenhour-frontend      # says why
+docker compose ps -a                                   # -a: a container that never started is not listed without it
+docker compose logs --tail 50 goldenhour-frontend      # says why, if nginx ran at all
+docker inspect -f '{{.State.Error}}' goldenhour-frontend   # says why, if it did not (status "Created", no logs)
 ls -l nginx.conf                                       # must end r-- for others; fix: chmod 644 nginx.conf
 ./scripts/rollback.sh                                  # lists the rollback points
 ./scripts/rollback.sh <version>                        # go back: images, config AND database (discards newer data)
 ```
+
+If the error names `ip_unprivileged_port_start`, the engine refused the setting: delete the two `sysctls:` lines under `goldenhour-frontend` in `docker-compose.yml` and run `docker compose up -d --no-deps goldenhour-frontend`. That serves only if the engine already allows port 80 to unprivileged processes; if it then logs `bind() ... Permission denied`, go back.
 
 To put back only the frontend without touching the database, pin the previous frontend image in `docker-compose.override.yml` (its digest is in `~/goldenhour-backups/pre-release/<version>.json`), then `docker compose up -d --no-deps --force-recreate goldenhour-frontend`; delete the override before the next deploy. The landing site: `./release-landing.sh --rollback` lists the images, `--rollback <tag>` restores one.
 

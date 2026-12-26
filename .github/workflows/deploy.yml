@@ -212,6 +212,27 @@ jobs:
               echo "::warning::could not put rollback.sh from ${RELEASE_VERSION} into ${ROLLBACK_DIR}: the copy there is older." >&2
             fi
 
+            # Can this engine give the frontend what it needs? Its nginx is not root and listens on 80, which
+            # docker-compose.yml allows with a sysctl. An engine or kernel that refuses it fails inside `up`,
+            # AFTER the old container is removed, leaving port 80 dead. So try it here, before anything is
+            # written or pulled: nothing to put back, and :latest still names the running images. The sysctl is a
+            # matter for the engine, not the image, so alpine (which the PGDATA guard below uses too) will do.
+            SYSCTL="$(git show "${RELEASE_VERSION}:docker-compose.yml" \
+                      | grep -oE 'net\.ipv4\.ip_unprivileged_port_start=[0-9]+' | head -n 1 || true)"
+            SYSCTL_OPT=""
+            [ -z "$SYSCTL" ] || SYSCTL_OPT="--sysctl=${SYSCTL}"
+            # [ ], not [[ ]]: the login shell that runs this may be sh.
+            # ${SYSCTL_OPT:+...} passes no argument at all when there is nothing to pass.
+            if ! PORT_FLOOR="$(timeout 180 docker run --rm ${SYSCTL_OPT:+"$SYSCTL_OPT"} --entrypoint cat alpine \
+                               /proc/sys/net/ipv4/ip_unprivileged_port_start)" || [ "$PORT_FLOOR" != "0" ]; then
+              echo "ERROR: this host cannot let an unprivileged process in a container listen on port 80." >&2
+              echo "       Wanted net.ipv4.ip_unprivileged_port_start to read 0, got '${PORT_FLOOR}' (Docker's error, if any, is above)." >&2
+              echo "       Nothing was changed: no file written, no image pulled, the running site is untouched." >&2
+              echo "       Upgrade Docker (20.10 or later, Linux 4.11 or later), then re-run this job." >&2
+              echo "       See docs/engineering/reference/platform.md, 'The web containers run nginx unprivileged'." >&2
+              exit 1
+            fi
+
             # `docker compose` reads these from THIS directory, so a stale tree
             # ships new images against months-old config. nginx.conf matters most:
             # it is bind-mounted rather than baked into the frontend image

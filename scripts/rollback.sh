@@ -533,6 +533,8 @@ put_file() {
     if [[ ! -f "$source" ]] || [[ ! -r "$source" ]]; then
         not_put_back "$name" "the saved copy ${source} is missing or unreadable"
     elif cmp -s "$source" "$dest"; then
+        # The same content can still be owner-only, which the frontend's unprivileged nginx cannot read.
+        chmod a+r "$dest" 2>>"$LOG" || not_put_back "$name" "it matches the saved copy but could not be made readable"
         return 0
     elif [[ "$name" = docker-compose.yml ]] && ! keeps_database "$source"; then
         local dir

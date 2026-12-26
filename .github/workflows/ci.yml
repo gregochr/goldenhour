@@ -466,10 +466,10 @@ jobs:
             nginx:alpine nginx -t
           ./scripts/nginx-log-canary.sh "$PWD/landing/nginx.conf" static 18081 "$PWD/landing/security-headers.conf"
 
-      # Builds both web images from their Dockerfiles and runs them as shipped: nginx must not be root, must serve,
-      # proxy and log redacted, and the frontend must start in all four old/new image and nginx.conf pairs (a half
-      # deploy or a rollback can meet any of them). "Old" nginx.conf is the newest release tag's, which is what
-      # production runs; on a release build, the tag before.
+      # Builds both web images from their Dockerfiles and runs them as shipped: nginx must not be root, must
+      # serve, proxy and log redacted, and the frontend must start in all four old/new image and nginx.conf
+      # pairs (a half deploy or a rollback can meet any of them). "Old" nginx.conf is the newest release tag's,
+      # which is what production runs; on a release build, the tag before.
       - name: Web images run unprivileged (both Dockerfiles, deploy and rollback pairs)
         run: |
           set -euo pipefail
