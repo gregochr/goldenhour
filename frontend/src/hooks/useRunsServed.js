@@ -32,17 +32,19 @@ function useServed(key, fetcher, enabled) {
     const seq = requested.current;
     try {
       const data = await fetcherRef.current();
-      if (liveKey.current !== requestKey || seq < applied.current) return;
+      if (liveKey.current !== requestKey || seq < applied.current) return undefined;
       applied.current = seq;
       setState({ key: requestKey, data, error: null, updatedAt: new Date() });
+      return true;
     } catch (err) {
-      if (liveKey.current !== requestKey || seq < applied.current) return;
+      if (liveKey.current !== requestKey || seq < applied.current) return undefined;
       setState((prev) => ({
         key: requestKey,
         data: prev.key === requestKey ? prev.data : null,
         updatedAt: prev.key === requestKey ? prev.updatedAt : null,
         error: apiErrorMessage(err, err?.message || 'Failed to load'),
       }));
+      return false;
     }
   }, [key]);
 
