@@ -9,9 +9,6 @@
     "ClassFanOutComplexity": 1,
     "FileLength": 1
   },
-  "com/gregochr/goldenhour/service/LocationService.java": {
-    "FileLength": 1
-  },
   "com/gregochr/goldenhour/service/batch/ScheduledBatchEvaluationService.java": {
     "FileLength": 1
   },
