@@ -142,7 +142,9 @@ fi
 # --- Weekly backup (Sunday) ---------------------------------------------------
 # The weekly is a copy of Sunday's dump. It is made on Sunday, or on any later day up to Saturday if it is missing
 # and Sunday's daily dump is still there (seven dailies are kept, so it is). Copied to .partial first, so that a copy
-# which fails part way is never left under the real name and taken for a backup.
+# which fails part way is never left under the real name and taken for a backup. A failed copy does not stop the run
+# here: the off-box copy and the pruning still happen (the pruning may be what makes room), and it fails at the end.
+WEEKLY_FAILED=0
 if [[ "$DAY_OF_WEEK" =~ ^[1-7]$ ]]; then
     if [[ "$DAY_OF_WEEK" = 7 ]]; then
         SUNDAY="$DATE"
@@ -154,9 +156,11 @@ if [[ "$DAY_OF_WEEK" =~ ^[1-7]$ ]]; then
     if [[ ! -f "$WEEKLY_FILE" ]] && [[ -f "$SUNDAY_FILE" ]]; then
         if ! cp "$SUNDAY_FILE" "${WEEKLY_FILE}.partial" || ! mv "${WEEKLY_FILE}.partial" "$WEEKLY_FILE"; then
             rm -f "${WEEKLY_FILE}.partial"
-            die "weekly copy failed — partial file removed, it will be tried again on the next run this week."
+            log "ERROR: weekly copy failed — partial file removed, it will be tried again on the next run this week."
+            WEEKLY_FAILED=1
+        else
+            log "Weekly backup created: $WEEKLY_FILE"
         fi
-        log "Weekly backup created: $WEEKLY_FILE"
     fi
 fi
 
@@ -211,6 +215,7 @@ WEEKLY_COUNT=$(rotate "$WEEKLY_DIR" "goldenhour_week_${DATE_GLOB}.sql.gz" "$WEEK
 
 # --- Success marker -----------------------------------------------------------
 # Reached only when everything above succeeded.
+[[ "$WEEKLY_FAILED" = 0 ]] || die "the weekly copy failed (see above), so this run is not a success."
 date -u +%Y-%m-%dT%H:%M:%SZ > "$MARKER_FILE"
 
 log "Backup job complete. Daily: $DAILY_COUNT (keep $DAILY_KEEP), Weekly: $WEEKLY_COUNT (keep $WEEKLY_KEEP)"

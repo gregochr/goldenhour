@@ -343,6 +343,46 @@ assert_eq "the next run succeeds" 0 "$RC"
 assert_eq "and makes the weekly, whole" 0 \
     "$(cmp -s "$D/goldenhour_2026-11-01.sql.gz" "$W/goldenhour_week_2026-11-01.sql.gz"; echo $?)"
 
+# A weekly copy that keeps failing must not stop the off-box copy or the pruning, or the disk fills with dailies.
+echo "-- the weekly copy fails night after night: every night still copies off-box and prunes"
+new_case
+seed_old
+export OFFBOX_DEST="someone@mac:backups/"
+# shellcheck disable=SC2016
+stub cp 'case "$2" in */weekly/*) exit 1 ;; esac; exec "$REAL_CP" "$@"'
+for night in 01 02 03 04 05 06 07; do
+    export FAKE_DATE="2026-11-$night"
+    run_backup
+    assert_eq "night $night: exit 1" 1 "$RC"
+    assert_contains "night $night: says why" "$ERR" "ERROR: weekly copy failed"
+done
+assert_eq "copied off-box every night" 7 "$(grep -c '^rsync' "$CALL_LOG")"
+assert_eq "off-box status is current" "ok 2026-11-07T02:00:00Z" "$(cat "$BACKUP_DIR/offbox-status")"
+assert_eq "still seven dailies" 7 "$(find "$D" -type f | wc -l)"
+assert_eq "weeklies pruned too" 4 "$(find "$W" -type f | wc -l)"
+assert_eq "marker never moved" "2026-10-10T02:00:00Z" "$(cat "$MARK")"
+
+# A nearly full disk, as a stub: nothing new can be written while 12 or more backups are on it. Pruning is what
+# makes room again, so it has to run even on the night the weekly copy does not fit.
+echo "-- a nearly full disk: the weekly does not fit, pruning makes room, a later night succeeds"
+new_case
+seed "$D" goldenhour_ 2026-10-{22,23,24,25,26,27}
+seed "$W" goldenhour_week_ 2026-09-{06,13,20,27} 2026-10-{11,18}
+echo "2026-10-10T02:00:00Z" > "$MARK"
+full='[ "$(find "$BACKUP_DIR" -name "*.sql.gz*" -type f | wc -l)" -le 12 ]'
+# shellcheck disable=SC2016
+stub cp 'case "$2" in */weekly/*) '"$full"' || exit 1 ;; esac; exec "$REAL_CP" "$@"'
+export FAKE_DATE=2026-11-01
+run_backup
+assert_eq "the night it does not fit: exit 1" 1 "$RC"
+assert_eq "pruned to seven dailies" 7 "$(find "$D" -type f | wc -l)"
+assert_eq "pruned to four weeklies" 4 "$(find "$W" -type f | wc -l)"
+export FAKE_DATE=2026-11-02
+run_backup
+assert_eq "the next night: exit 0" 0 "$RC"
+assert_file_exists "with the weekly" "$W/goldenhour_week_2026-11-01.sql.gz"
+assert_eq "marker moved" "2026-11-02T02:00:00Z" "$(cat "$MARK")"
+
 # A weekly that is missing is made later in the week from SUNDAY's dump, under Sunday's name.
 # late DATE SUNDAY
 late() {
