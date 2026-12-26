@@ -8,8 +8,6 @@ import {
 } from './travelViewKit.jsx';
 
 vi.mock('../api/travelDayApi', () => import('./travelDayApiStub.js'));
-vi.mock('../hooks/useIsSplitLayout.js', () => ({ useIsSplitLayout: () => true }));
-vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
 
 // Leaving the tab with a write out and coming back before it answers, and reads that answer out of order.
 

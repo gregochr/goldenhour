@@ -10,7 +10,6 @@ import {
 
 vi.mock('../api/travelDayApi', () => import('./travelDayApiStub.js'));
 vi.mock('../hooks/useIsSplitLayout.js', () => ({ useIsSplitLayout: vi.fn() }));
-vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
 
 // Answers that arrive after the reader has moved on, and what the screen does while one is out.
 

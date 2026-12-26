@@ -9,7 +9,6 @@ import {
 
 vi.mock('../api/travelDayApi', () => import('./travelDayApiStub.js'));
 vi.mock('../hooks/useIsSplitLayout.js', () => ({ useIsSplitLayout: vi.fn() }));
-vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
 
 // The rarer orders: several writes and reads out at once, and refusals that answer after their form has gone.
 
