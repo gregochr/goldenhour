@@ -14,6 +14,7 @@ import { GLANCE_MINUTES } from '../utils/planningArea.js';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { favouritesValue, withFavourites } from './favouritesKit.jsx';
 import { FavouritesContext } from '../context/FavouritesContext.jsx';
+import { withMeasuredLayout } from './measuredLayoutKit.js';
 
 /**
  * The Plan pane's heat strip — six solar-window thumbnails, replacing the day rail (plan D1, §1.1).
@@ -2602,17 +2603,11 @@ describe('WindowFirstHeatStrip — thumbnail geography (field-geography plan §2
 
   /** A uniform measured size for every label candidate in the test. */
   async function withLabelBox(width, height, run) {
-    const w = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
-    const h = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
-    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => width });
-    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => height });
+    const restoreLayout = withMeasuredLayout(width, height);
     try {
       return await run();
     } finally {
-      if (w) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', w);
-      else delete HTMLElement.prototype.offsetWidth;
-      if (h) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', h);
-      else delete HTMLElement.prototype.offsetHeight;
+      restoreLayout();
     }
   }
 

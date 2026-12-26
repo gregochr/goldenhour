@@ -21,19 +21,7 @@ vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
 import MapCallout from '../components/map/MapCallout.jsx';
 import { openFullView } from './sheetKit.js';
 import { buildScoreIndex } from '../utils/locationSheet.js';
-
-function withMeasuredCard(width, height) {
-  const w = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
-  const h = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
-  Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => width });
-  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => height });
-  return () => {
-    if (w) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', w);
-    else delete HTMLElement.prototype.offsetWidth;
-    if (h) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', h);
-    else delete HTMLElement.prototype.offsetHeight;
-  };
-}
+import { withMeasuredLayout } from './measuredLayoutKit.js';
 
 function makeMap() {
   // The card portals into the container's PARENT (`chromeRoot`), so the container needs one that is
@@ -109,7 +97,7 @@ beforeEach(() => {
   global.requestAnimationFrame = (cb) => { frames.push(cb); return frames.length; };
   global.cancelAnimationFrame = (id) => { frames[id - 1] = null; };
   currentMap = makeMap();
-  restore = withMeasuredCard(286, 260);
+  restore = withMeasuredLayout(286, 260);
 });
 afterEach(() => {
   restore();

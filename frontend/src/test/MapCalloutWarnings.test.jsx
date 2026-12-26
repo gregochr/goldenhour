@@ -23,19 +23,7 @@ import { getWarnings } from '../api/warningsApi.js';
 import { WarningsProvider } from '../context/WarningsContext.jsx';
 import { buildScoreIndex, buildSlotIndex } from '../utils/locationSheet.js';
 import { ATTRIBUTION, METOFFICE_URL, response, warning } from './warningsFixture.js';
-
-function withMeasuredCard(width, height) {
-  const w = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
-  const h = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
-  Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => width });
-  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => height });
-  return () => {
-    if (w) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', w);
-    else delete HTMLElement.prototype.offsetWidth;
-    if (h) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', h);
-    else delete HTMLElement.prototype.offsetHeight;
-  };
-}
+import { withMeasuredLayout } from './measuredLayoutKit.js';
 
 function makeMap() {
   const wrap = document.createElement('div');
@@ -98,7 +86,7 @@ beforeEach(() => {
   global.requestAnimationFrame = (cb) => { frames.push(cb); return frames.length; };
   global.cancelAnimationFrame = (id) => { frames[id - 1] = null; };
   currentMap = makeMap();
-  restore = withMeasuredCard(286, 260);
+  restore = withMeasuredLayout(286, 260);
   getWarnings.mockReset();
 });
 afterEach(() => {

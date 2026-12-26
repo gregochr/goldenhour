@@ -8,6 +8,7 @@ vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
 
 import MapCallout from '../components/map/MapCallout.jsx';
 import { openFullView } from './sheetKit.js';
+import { withMeasuredLayout } from './measuredLayoutKit.js';
 
 /**
  * The callout's verdict slot for a place outside a Lite reader's sub-regions (sub-regions-plan §11 S5a-3,
@@ -26,13 +27,9 @@ const SOLAR = {
   id: `solar:${TODAY}:SUNSET`, kind: 'solar', eventType: 'SUNSET', date: TODAY, label: 'Tonight sunset', time: '21:10', badges: [],
 };
 
-let originalW;
-let originalH;
+let restoreLayout;
 beforeEach(() => {
-  originalW = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
-  originalH = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
-  Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => 286 });
-  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => 260 });
+  restoreLayout = withMeasuredLayout(286, 260);
   const wrap = document.createElement('div');
   const container = document.createElement('div');
   wrap.appendChild(container);
@@ -50,10 +47,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  if (originalW) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', originalW);
-  else delete HTMLElement.prototype.offsetWidth;
-  if (originalH) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', originalH);
-  else delete HTMLElement.prototype.offsetHeight;
+  restoreLayout();
   currentMap = null;
   document.body.innerHTML = '';
 });

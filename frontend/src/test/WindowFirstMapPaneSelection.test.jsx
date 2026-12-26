@@ -18,8 +18,9 @@
  * chip must produce a REAL `MapCallout` in the DOM, named for the location it was clicked for.
  */
 import {
-  chain, newFakeMap, withMeasuredLayout,
+  chain, newFakeMap,
 } from './askChainMocks.jsx';
+import { withMeasuredLayout } from './measuredLayoutKit.js';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,

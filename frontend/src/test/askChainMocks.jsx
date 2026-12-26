@@ -1,6 +1,7 @@
 /**
- * The harness of the real-chain Ask suites (AskMapLinkage, AskPeekChain, AskPeekPlanChain) and of WindowFirstMapPaneSelection: only Leaflet, the heat
- * canvas and the network are replaced. Import it FIRST, before anything that imports `askApi` or the Map pane.
+ * The harness of the real-chain Ask suites (AskMapLinkage, AskPeekChain, AskPeekPlanChain) and of
+ * WindowFirstMapPaneSelection: only Leaflet, the heat canvas and the network are replaced. Import it FIRST, before
+ * anything that imports `askApi` or the Map pane.
  */
 import './mapViewQuietMocks.jsx';
 import React from 'react';
@@ -60,11 +61,11 @@ vi.mock('leaflet', () => {
 vi.mock('leaflet/dist/leaflet.css', () => ({}));
 
 /*
- * (Why the map is built this way, from `WindowFirstMapPaneSelection`.) A Leaflet map stubbed to what the WHOLE tab-mode chain touches — `MapLabels`' own projection/
- * pane needs (`MapLabels.test.jsx`'s `makeFullMap`) plus `MapCallout`'s (`panInside`) plus
- * `MapView`'s own helper controllers (`fitBounds`/`flyTo`/`invalidateSize`/`once`/`eachLayer`). One
- * object, because `useMap()` is mocked to return the SAME instance to every consumer, exactly as
- * react-leaflet's real context does within one `MapContainer`.
+ * (Why the map is built this way, from `WindowFirstMapPaneSelection`.) A Leaflet map stubbed to what the WHOLE tab-mode
+ * chain touches — `MapLabels`' own projection/pane needs (`MapLabels.test.jsx`'s `makeFullMap`) plus `MapCallout`'s
+ * (`panInside`) plus `MapView`'s own helper controllers (`fitBounds`/`flyTo`/`invalidateSize`/`once`/`eachLayer`). One
+ * object, because `useMap()` is mocked to return the SAME instance to every consumer, exactly as react-leaflet's real
+ * context does within one `MapContainer`.
  *
  * <p>⚠️ `container` is DELIBERATELY its own node, NOT RTL's own render root (`render(ui,
  * { container })`'s target) — the opposite of what an earlier cut of this file did, and reverted
@@ -228,17 +229,3 @@ vi.mock('../api/askApi.js', async (importOriginal) => ({
 vi.mock('../context/WindowFirstBriefingContext.jsx', () => ({
   useWindowFirstBriefing: () => kit.chain.briefing,
 }));
-
-/** Gives every element the size the chip layout measures; returns the undo. */
-export function withMeasuredLayout(width, height) {
-  const w = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
-  const h = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
-  Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => width });
-  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => height });
-  return () => {
-    if (w) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', w);
-    else delete HTMLElement.prototype.offsetWidth;
-    if (h) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', h);
-    else delete HTMLElement.prototype.offsetHeight;
-  };
-}

@@ -21,6 +21,7 @@ vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
 import MapCallout from '../components/map/MapCallout.jsx';
 import { openFullView } from './sheetKit.js';
 import { EVENT_KIND } from '../utils/mapEvents.js';
+import { withMeasuredLayout } from './measuredLayoutKit.js';
 
 const TODAY = '2026-06-15';
 const LOCATION = {
@@ -36,13 +37,9 @@ const SOLAR = {
 const AURORA = night('aur', 'AURORA');
 const ASTRO = night('astro', 'ASTRO');
 
-let originalW;
-let originalH;
+let restoreLayout;
 beforeEach(() => {
-  originalW = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
-  originalH = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
-  Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => 286 });
-  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => 260 });
+  restoreLayout = withMeasuredLayout(286, 260);
   const wrap = document.createElement('div');
   const container = document.createElement('div');
   wrap.appendChild(container);
@@ -61,10 +58,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  if (originalW) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', originalW);
-  else delete HTMLElement.prototype.offsetWidth;
-  if (originalH) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', originalH);
-  else delete HTMLElement.prototype.offsetHeight;
+  restoreLayout();
   currentMap = null;
   document.body.innerHTML = '';
 });

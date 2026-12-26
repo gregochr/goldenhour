@@ -1,7 +1,8 @@
 // The mocks first: the imports below reach react-leaflet.
 import {
-  chain, newFakeMap, withMeasuredLayout,
+  chain, newFakeMap,
 } from './askChainMocks.jsx';
+import { withMeasuredLayout } from './measuredLayoutKit.js';
 import { Suspense, lazy } from 'react';
 import { AskApiError } from '../api/askApi.js';
 import { SETTLE_REFIT_MS } from '../components/map/AskCameraController.jsx';

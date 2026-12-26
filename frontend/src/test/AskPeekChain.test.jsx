@@ -10,8 +10,9 @@
  */
 import React, { useState } from 'react';
 import {
-  chain, newFakeMap, withMeasuredLayout,
+  chain, newFakeMap,
 } from './askChainMocks.jsx';
+import { withMeasuredLayout } from './measuredLayoutKit.js';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';

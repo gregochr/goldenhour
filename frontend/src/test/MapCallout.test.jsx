@@ -30,21 +30,7 @@ vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
 
 import MapCallout from '../components/map/MapCallout.jsx';
 import { openFullView } from './sheetKit.js';
-
-/** Measures every element the same fixed size — the component's own two-pass measure-then-place
- * needs a real `offsetWidth`/`offsetHeight` to place anything at all (jsdom lays nothing out). */
-function withMeasuredCard(width, height) {
-  const w = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
-  const h = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
-  Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => width });
-  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => height });
-  return () => {
-    if (w) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', w);
-    else delete HTMLElement.prototype.offsetWidth;
-    if (h) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', h);
-    else delete HTMLElement.prototype.offsetHeight;
-  };
-}
+import { withMeasuredLayout } from './measuredLayoutKit.js';
 
 /** A Leaflet map stubbed to what this component touches — mirrors `MapLabels.test.jsx`'s own
  * `makeMap`, plus `panInside`/`flyTo`/`getZoom`, which that layer never calls. */
@@ -172,7 +158,7 @@ async function mount(props = {}, wrap = (node) => node) {
 
 describe('MapCallout — header and verdict', () => {
   let restore;
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(286, 260); });
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredLayout(286, 260); });
   afterEach(() => restore());
 
   it('renders the location name, region and a real accessible name', async () => {
@@ -449,7 +435,7 @@ describe('MapCallout — header and verdict', () => {
 
 describe('MapCallout — reason prose', () => {
   let restore;
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(286, 260); });
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredLayout(286, 260); });
   afterEach(() => restore());
 
   it('shows the location\'s own served summary when the window is scored', async () => {
@@ -494,7 +480,7 @@ describe('MapCallout — reason prose', () => {
 
 describe('MapCallout — facts row (reachMeasured discipline)', () => {
   let restore;
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(286, 260); });
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredLayout(286, 260); });
   afterEach(() => restore());
 
   it('omits Drive and Leave-by entirely when the drive is unmeasured: the go link reads Directions', async () => {
@@ -548,7 +534,7 @@ describe('MapCallout — facts row (reachMeasured discipline)', () => {
 
 describe('MapCallout — whose prose the reason is', () => {
   let restore;
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(286, 260); });
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredLayout(286, 260); });
   afterEach(() => restore());
 
   const regionGlossIndex = buildRegionGlossIndex([{
@@ -590,7 +576,7 @@ describe('MapCallout — whose prose the reason is', () => {
  */
 describe('MapCallout — the eclipse spot line (L7)', () => {
   let restore;
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(286, 260); });
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredLayout(286, 260); });
   afterEach(() => restore());
 
   const SIGHT = {
@@ -612,7 +598,7 @@ describe('MapCallout — the eclipse spot line (L7)', () => {
 
 describe('MapCallout — topics filtered to the location', () => {
   let restore;
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(286, 260); });
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredLayout(286, 260); });
   afterEach(() => restore());
 
   it('shows a tide topic on a coastal-tidal location', async () => {
@@ -630,7 +616,7 @@ describe('MapCallout — topics filtered to the location', () => {
 
 describe('MapCallout — actions', () => {
   let restore;
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(286, 260); });
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredLayout(286, 260); });
   afterEach(() => restore());
 
   it('"Zoom to it" flies to the location, flooring the zoom at 12.6', async () => {
@@ -660,7 +646,7 @@ describe('MapCallout — actions', () => {
  */
 describe('MapCallout — a wildlife hide shows its comfort forecast, not "Not scored yet"', () => {
   let restore;
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(286, 260); });
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredLayout(286, 260); });
   afterEach(() => restore());
 
   // The callout's clock, injected. The window under test is 2026-06-15, so this makes it TOMORROW and
@@ -808,7 +794,7 @@ describe('MapCallout — a wildlife hide shows its comfort forecast, not "Not sc
  */
 describe('MapCallout — a wildlife hide: night windows, the rest of today, the named day', () => {
   let restore;
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(286, 260); });
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredLayout(286, 260); });
   afterEach(() => restore());
 
   const HIDE = {
@@ -954,7 +940,7 @@ describe('MapCallout — a wildlife hide: night windows, the rest of today, the 
  */
 describe('MapCallout — day mode: a wildlife hide with no map event at all', () => {
   let restore;
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(286, 260); });
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredLayout(286, 260); });
   afterEach(() => restore());
 
   // UTC hours on BST dates (08:00..17:00 UK is 07:00..16:00 UTC).
@@ -1062,7 +1048,7 @@ describe('MapCallout — day mode: a wildlife hide with no map event at all', ()
 
 describe('MapCallout — Your places (find-and-favourites-plan.md F4)', () => {
   let restore;
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(286, 260); });
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredLayout(286, 260); });
   afterEach(() => restore());
 
   it('puts the toggle in the header beside Close, pressed for a bookmarked place', async () => {
@@ -1087,7 +1073,7 @@ describe('MapCallout — Your places (find-and-favourites-plan.md F4)', () => {
 
 describe('MapCallout, the phone card keeps its own layout state (map-place-panel-plan.md section 6 #2)', () => {
   let restore;
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(266, 260); });
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredLayout(266, 260); });
   afterEach(() => restore());
 
   it('keeps the card form: a labelled bookmark space, the verdict line and one line per topic', async () => {
@@ -1100,7 +1086,7 @@ describe('MapCallout, the phone card keeps its own layout state (map-place-panel
 
 describe('MapCallout, the phone card follows the map and survives a bare one', () => {
   let restore;
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(266, 260); });
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredLayout(266, 260); });
   afterEach(() => restore());
 
   /** Runs the queued animation frames. */
@@ -1163,7 +1149,7 @@ describe('MapCallout, the phone card follows the map and survives a bare one', (
 
 describe('MapCallout, the ring, the drive, the go row and when there is no card', () => {
   let restore;
-  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredCard(266, 260); });
+  beforeEach(() => { currentMap = makeMap(); restore = withMeasuredLayout(266, 260); });
   afterEach(() => restore());
 
   const HIDE = { ...LOCATION, locationType: ['WILDLIFE'] };
