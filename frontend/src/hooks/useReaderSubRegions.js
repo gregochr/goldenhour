@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getUserSubRegions } from '../api/userApi.js';
+import { writesStillOut } from '../api/sharedWrites.js';
 
 /**
  * One reader's sub-region standing on the admin Users panel, read when the panel opens and again when the reader, their
@@ -35,6 +36,14 @@ export default function useReaderSubRegions(userId, role, policyVersion) {
       });
     return () => { live = false; };
   }, [userId, role, policyVersion]);
+
+  // A lock clear sent from an earlier opening of this reader is still out: read again once it answers.
+  useEffect(() => {
+    let live = true;
+    const out = writesStillOut([`lock:${userId}`]);
+    if (out.length > 0) void Promise.allSettled(out).then(() => { if (live) void loadSub(); });
+    return () => { live = false; };
+  }, [userId, loadSub]);
 
   return { sub, setSub, loadSub };
 }

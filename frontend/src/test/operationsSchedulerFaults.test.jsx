@@ -142,41 +142,44 @@ describe('the tooltip on a phone', () => {
   const tip = (x) => ({ id: 'row', x, y: 20, content: { name: 'Nightly forecast' } });
 
   it.each([
-    ['has its usual width with room to spare', 8, 600, '200px', '20px'],
-    ['narrows to the room before the scroller\'s edge', 100, 280, '164px', '112px'],
-    ['stops at 120px and moves left to stay inside', 200, 300, '120px', '176px'],
-  ])('%s', (_, x, edge, width, left) => {
-    render(<DayTooltip tip={tip(x)} width={700} height={400} compact edge={edge} />);
+    ['stays at its usual place with room to spare', 8, { edge: 600, span: 600 }, '200px', '20px'],
+    ['keeps its width and moves left to end inside the scroller', 100, { edge: 280, span: 260 }, '200px', '76px'],
+    ['may move left over the label column', 8, { edge: 95, span: 260 }, '200px', '-109px'],
+    ['narrows only where the whole scroller is too small', 8, { edge: 95, span: 180 }, '172px', '-81px'],
+  ])('%s', (_, x, clip, width, left) => {
+    render(<DayTooltip tip={tip(x)} width={700} height={400} compact clip={clip} />);
     const box = screen.getByRole('tooltip');
     expect(box.style.getPropertyValue('--tip-w')).toBe(width);
     expect(box.style.getPropertyValue('--tip-x')).toBe(left);
   });
 
   it.each([
-    ['narrowed, goes above by the height it drew at', 280, '0px'],
-    ['at its usual width, keeps below by the estimate', 600, '34px'],
-  ])('%s', (_, edge, top) => {
+    ['on a phone goes above by the height it drew at', true, '0px'],
+    ['on a wide screen keeps below by the estimate', false, '34px'],
+  ])('%s', (_, compact, top) => {
     const tall = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(130);
     try {
-      render(<DayTooltip tip={tip(100)} width={700} height={150} compact edge={edge} />);
+      render(<DayTooltip tip={tip(100)} width={700} height={150} compact={compact} />);
       expect(screen.getByRole('tooltip').style.getPropertyValue('--tip-y')).toBe(top);
     } finally {
       tall.mockRestore();
     }
   });
 
-  it('is told where the scroller cuts the picture off', async () => {
+  it('is told where the scroller cuts the picture off, and how wide it shows', async () => {
     useIsMobile.mockReturnValue(true);
-    const widthOf = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(300);
+    const widthOf = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(180);
     const boxOf = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function rect() {
       const left = this.dataset?.testid === 'scheduler-day-scroller' ? 0 : 130;
-      return { left, right: left + 300, top: 0, bottom: 0, width: 300, height: 0, x: left, y: 0 };
+      return { left, right: left + 180, top: 0, bottom: 0, width: 180, height: 0, x: left, y: 0 };
     });
     try {
       await mount(BARE_DAY);
       await act(async () => { screen.getByTestId(`scheduler-row-${NIGHTLY}`).focus(); });
-      // The scroller ends 170px into the plot: 170 - 4 - (8 + 12).
-      expect(screen.getByRole('tooltip').style.getPropertyValue('--tip-w')).toBe('146px');
+      const box = screen.getByRole('tooltip');
+      // 180 wide less the two margins; the scroller ends 50px into the plot.
+      expect(box.style.getPropertyValue('--tip-w')).toBe('172px');
+      expect(box.style.getPropertyValue('--tip-x')).toBe('-126px');
     } finally {
       widthOf.mockRestore();
       boxOf.mockRestore();

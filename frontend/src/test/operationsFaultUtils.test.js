@@ -2,44 +2,62 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import {
-  dropSchedulerRefusal, forgetSchedulerRefusals, keepSchedulerRefusal, markSchedulerRefusalsSaid,
-  schedulerRefusalSession, schedulerRefusals, subscribeSchedulerRefusals,
+  beginSchedulerWrite, forgetSchedulerRefusals, keepSchedulerRefusal, markSchedulerRefusalsSaid,
+  schedulerRefusals, subscribeSchedulerRefusals,
 } from '../utils/schedulerRefusals.js';
 import useLateRefusalToast from '../hooks/useLateRefusalToast.js';
 import focusHandoff from '../utils/focusHandoff.js';
 
 beforeEach(() => forgetSchedulerRefusals());
 
+const refuse = (key, words = 'no') => keepSchedulerRefusal(beginSchedulerWrite(key), words);
+const keys = () => schedulerRefusals().map((one) => one.key);
+
 describe('the Scheduler\'s kept refusals', () => {
-  it('drops one sent before the last sign-out', () => {
-    const sentIn = schedulerRefusalSession();
-    forgetSchedulerRefusals();
-    keepSchedulerRefusal('tide', 'no', sentIn);
-    expect(schedulerRefusals()).toEqual({});
+  it.each([
+    ['the last sign-out', () => forgetSchedulerRefusals()],
+    ['a newer try of the job', () => beginSchedulerWrite('tide')],
+  ])('drops one sent before %s', (_, between) => {
+    const token = beginSchedulerWrite('tide');
+    between();
+    keepSchedulerRefusal(token, 'no');
+    expect(keys()).toEqual([]);
   });
 
-  it.each([
-    ['dropping one that is not there', () => dropSchedulerRefusal('other')],
-    ['marking when all are told', () => markSchedulerRefusalsSaid()],
-  ])('says nothing has changed after %s', (_, act) => {
-    keepSchedulerRefusal('tide', 'no', schedulerRefusalSession());
+  it('keeps one job\'s refusal when another is tried', () => {
+    refuse('tide');
+    beginSchedulerWrite('night');
+    expect(keys()).toEqual(['tide']);
+  });
+
+  it('says nothing has changed when marking those already told', () => {
+    refuse('tide');
     markSchedulerRefusalsSaid();
     const listener = vi.fn();
     const stop = subscribeSchedulerRefusals(listener);
-    act();
+    markSchedulerRefusalsSaid();
     stop();
     expect(listener).not.toHaveBeenCalled();
   });
 
   it.each([
-    ['is put in the toast with no panel open', null, 1],
-    ['is left to the panel when one is open', 'tide', 0],
-  ])('a fresh one %s, and is marked told', (_, selectedKey, times) => {
-    keepSchedulerRefusal('tide', 'no', schedulerRefusalSession());
+    ['with no panel open says every one, together', null, ['Tide no. Night no.']],
+    ['with a panel open says the other jobs\'', 'tide', ['Night no.']],
+    ['with the panel of a schedule save\'s job open leaves it to the panel', 'night', ['Tide no.']],
+  ])('%s, and marks all told', (_, selectedKey, said) => {
+    refuse('tide', 'Tide no.');
+    refuse('save:night', 'Night no.');
     const say = vi.fn();
     renderHook(() => useLateRefusalToast(schedulerRefusals(), selectedKey, say));
-    expect(say).toHaveBeenCalledTimes(times);
-    expect(schedulerRefusals().tide.said).toBe(true);
+    expect(say.mock.calls.map(([words]) => words)).toEqual(said);
+    expect(schedulerRefusals().every((one) => one.said)).toBe(true);
+  });
+
+  it('says nothing when the only one is the open panel\'s', () => {
+    refuse('tide');
+    const say = vi.fn();
+    renderHook(() => useLateRefusalToast(schedulerRefusals(), 'tide', say));
+    expect(say).not.toHaveBeenCalled();
   });
 });
 

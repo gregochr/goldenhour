@@ -7,7 +7,6 @@ import useConfirmDialog from '../../hooks/useConfirmDialog.js';
 import { saveUserSubRegions } from '../../api/userApi.js';
 import { apiErrorMessage } from '../../utils/apiError.js';
 import useLateRefusal from '../../hooks/useLateRefusal.js';
-import { dropUserRefusal } from '../../utils/userRefusals.js';
 
 /**
  * Change picks (handoff B4): the panel body becomes the shared {@code SubRegionPicker} in edit mode at the
@@ -36,7 +35,7 @@ export default function UserChangePicks({ user, state, onClose, onCancel, onSave
     added: next.filter((id) => !held.includes(id)),
     removed: held.filter((id) => !next.includes(id)),
   });
-  const report = useLateRefusal(onToast);
+  const begin = useLateRefusal(onToast);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const { openDialog, closeDialog, dialogElement } = useConfirmDialog();
@@ -44,14 +43,14 @@ export default function UserChangePicks({ user, state, onClose, onCancel, onSave
   async function persist(areaIds, toast) {
     setSaving(true);
     setError('');
-    dropUserRefusal(`picks:${user.id}`);
+    const refused = begin(`picks:${user.id}`);
     try {
       const next = await saveUserSubRegions(user.id, areaIds);
       onSaved(next, toast);
     } catch (err) {
       const fallback = `Couldn't save ${user.username}'s picks. Try again.`;
       const toast = `Couldn't save ${user.username}: ${apiErrorMessage(err, 'try again.')}`;
-      report(setError, apiErrorMessage(err, fallback), toast, `picks:${user.id}`);
+      refused(setError, apiErrorMessage(err, fallback), toast);
     } finally {
       setSaving(false);
     }

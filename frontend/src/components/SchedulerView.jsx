@@ -156,9 +156,9 @@ export default function SchedulerView() {
 
   // A failure that outlived its editor is kept with its job, and said in the toast too when no panel is open.
   const keepFailure = (job, message) => {
-    if (failures.report(job.jobKey, editingJob.n, message) && !panelShown.current) {
-      say(message.includes(job.displayName) ? message : `${job.displayName}: ${message}`);
-    }
+    const named = message.includes(job.displayName) ? message : `${job.displayName}: ${message}`;
+    if (failures.keptAway(editingJob.token, named)) return;
+    if (failures.report(job.jobKey, editingJob.n, message) && !panelShown.current) say(named);
   };
 
   const handleSolarSaved = async (job) => {
@@ -207,9 +207,11 @@ export default function SchedulerView() {
       onClose={closePanel}
       onSelectJob={(jobKey) => select(jobKey)}
       onEditStart={() => {
-        failures.clear(selectedJob.jobKey);
+        const token = failures.clear(selectedJob.jobKey);
         openings.current += 1;
-        setEditingJob({ jobKey: selectedJob.jobKey, n: openings.current });
+        setEditingJob({
+          jobKey: selectedJob.jobKey, n: openings.current, token,
+        });
       }}
       saveFailure={failures.failureOf(selectedJob.jobKey)}
       onLateFailure={(message) => keepFailure(selectedJob, message)}
@@ -217,7 +219,10 @@ export default function SchedulerView() {
       onSolarSaved={() => handleSolarSaved(selectedJob)}
       onPartial={loadJobs}
       onInlineSave={handleInlineSave}
-      onSwitch={() => setSwitchingJob(selectedJob.jobKey)}
+      onSwitch={() => {
+        failures.openSwitch(selectedJob.jobKey);
+        setSwitchingJob(selectedJob.jobKey);
+      }}
       onRunNow={() => actions.runNow(selectedJob)}
       onPause={() => actions.pause(selectedJob)}
       onResume={() => actions.resume(selectedJob)}
@@ -304,6 +309,7 @@ export default function SchedulerView() {
           cronWords={describeCron(switchTarget.cronExpression)}
           onCancel={() => setSwitchingJob(null)}
           onSwitched={handleSwitched}
+          onFailed={(message) => failures.switchFailed(`${switchTarget.displayName}: ${message}`)}
         />
       )}
     </div>

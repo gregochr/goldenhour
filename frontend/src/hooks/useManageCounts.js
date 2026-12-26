@@ -28,7 +28,7 @@ export function useManageCounts({ activeTab, initialTab, rootRef }) {
   useEffect(() => {
     activeTabRef.current = activeTab;
   }, [activeTab]);
-  // Counts the view's own reports: a poll's answer is older than any made since it was sent.
+  // Numbers each poll and each report of the view's own: a poll's answer is older than anything numbered since.
   const liveReports = useRef(0);
   const handleLiveCount = useCallback((count) => {
     liveReports.current += 1;
@@ -40,6 +40,7 @@ export function useManageCounts({ activeTab, initialTab, rootRef }) {
     if (activeTabRef.current === 'runs') return;
     // The pane stays mounted, hidden, on the Map and Plan tabs: no polling there once a count is in hand.
     if (liveCountLoaded.current && rootRef.current?.closest('[hidden]')) return;
+    liveReports.current += 1;
     const sentAt = liveReports.current;
     fetchRuns({ size: 1 })
       .then((page) => {

@@ -33,8 +33,9 @@ export default function ConfirmDialog({
       {children}
       <div className="flex justify-end gap-2">
         <button
-          className="btn-secondary text-sm max-[639px]:min-h-11"
-          onClick={onCancel}
+          className="btn-secondary text-sm max-[639px]:min-h-11 aria-disabled:opacity-50 aria-disabled:cursor-default"
+          onClick={busy ? undefined : onCancel}
+          aria-disabled={busy || undefined}
           data-testid="confirm-dialog-cancel"
         >
           Cancel

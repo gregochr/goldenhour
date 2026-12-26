@@ -7,6 +7,7 @@ import {
 } from '../utils/paidRuns.js';
 import useLateSchedulerRefusals from './useLateSchedulerRefusals.js';
 import useLateRefusalToast from './useLateRefusalToast.js';
+import { refusalUnder } from '../utils/schedulerRefusals.js';
 
 /** How long Run now says "Started" before it is ready again. */
 export const TRIGGER_CONFIRM_MS = 2000;
@@ -126,7 +127,7 @@ export default function useSchedulerActions(reload, selectedKey, say) {
   useSyncExternalStore(subscribePaidRuns, paidRunsVersion);
   const stateOf = (jobKey) => ({
     ...(state[jobKey] ?? IDLE_ACTIONS),
-    error: state[jobKey]?.error ?? late[jobKey]?.message ?? null,
+    error: state[jobKey]?.error ?? refusalUnder(late, jobKey),
     pending: isPaidRunOut(schedulerRunKey(jobKey)),
   });
 

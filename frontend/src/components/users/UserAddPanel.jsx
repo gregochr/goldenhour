@@ -6,7 +6,6 @@ import { ROLE_OPTIONS, emailProblem } from '../../utils/userAdmin.js';
 import { EMAIL_PATTERN } from '../../utils/emailPattern.js';
 import { inputClass, labelClass, selectClass } from './userFormClasses.js';
 import useLateRefusal from '../../hooks/useLateRefusal.js';
-import { dropUserRefusal } from '../../utils/userRefusals.js';
 
 const USERNAME_PATTERN = /^[a-zA-Z0-9_-]{3,30}$/;
 
@@ -89,12 +88,11 @@ function NewPasswordField({ value, onChange }) {
 NewPasswordField.propTypes = { value: PropTypes.string.isRequired, onChange: PropTypes.func.isRequired };
 
 /** The notices' key for a refused add. */
-const addKey = (username) => `add:${username}`;
 
 /** A refused add: what the form says, what is said elsewhere, and its key. */
 function addRefusal(username, err) {
   const reason = err?.response?.data?.error;
-  return [reason ?? 'Failed to create user.', `Couldn't add ${username}: ${reason ?? 'try again.'}`, addKey(username)];
+  return [reason ?? 'Failed to create user.', `Couldn't add ${username}: ${reason ?? 'try again.'}`];
 }
 
 /**
@@ -116,7 +114,7 @@ export default function UserAddPanel({ onClose, onCreated, onToast }) {
   const [saving, setSaving] = useState(false);
   // Set at once, so that two presses before the form has redrawn send one request.
   const sending = useRef(false);
-  const report = useLateRefusal(onToast);
+  const begin = useLateRefusal(onToast);
 
   const usernameValid = USERNAME_PATTERN.test(username.trim());
   const emailValid = EMAIL_PATTERN.test(email.trim());
@@ -141,12 +139,12 @@ export default function UserAddPanel({ onClose, onCreated, onToast }) {
     sending.current = true;
     setError('');
     setSaving(true);
-    dropUserRefusal(addKey(trimmedUsername));
+    const refused = begin(`add:${trimmedUsername}`);
     try {
       const created = await createUser({ username: trimmedUsername, password, email: trimmedEmail, role });
       await onCreated(created);
     } catch (err) {
-      report(setError, ...addRefusal(trimmedUsername, err));
+      refused(setError, ...addRefusal(trimmedUsername, err));
     } finally {
       sending.current = false;
       setSaving(false);

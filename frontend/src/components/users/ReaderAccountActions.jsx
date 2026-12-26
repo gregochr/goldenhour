@@ -34,9 +34,9 @@ export default function ReaderAccountActions({ user, awaiting, actions }) {
         <ActionRow title="Reset password" hint="Emails a temporary password. They set a new one at sign-in.">
           <button
             type="button"
-            className="btn-secondary text-xs shrink-0 max-[639px]:min-h-11"
+            className={`btn-secondary text-xs shrink-0 max-[639px]:min-h-11 ${busyClasses}`}
             onClick={actions.resetPassword}
-            disabled={actions.busy.has('reset')}
+            aria-disabled={actions.busy.has('reset') || undefined}
             data-testid={`reset-password-${user.id}`}
           >
             {actions.busy.has('reset') ? 'Resetting…' : 'Reset'}

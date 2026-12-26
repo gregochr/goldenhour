@@ -1,50 +1,23 @@
 /**
- * Refusals of the Scheduler's Run now, Pause and Resume that answered after the Scheduler was left, by job key. Held by
- * the module so that the Scheduler the admin comes back to can say them. Each holds until that job's next action.
+ * The Scheduler's refused writes that answered after the screen was left ({@code refusalStore.js}). The key is the job's
+ * for Run now, Pause and Resume, and {@code save:jobKey} for a schedule change.
  */
-let refusals = {};
-let session = 0;
-const listeners = new Set();
+import createRefusalStore from './refusalStore.js';
 
-function publish(next) {
-  refusals = next;
-  listeners.forEach((listener) => listener());
-}
+const store = createRefusalStore();
 
-/** Calls {@code listener} after every change; returns the unsubscribe. */
-export function subscribeSchedulerRefusals(listener) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
+export const subscribeSchedulerRefusals = store.subscribe;
+export const schedulerRefusals = store.snapshot;
+export const beginSchedulerWrite = store.begin;
+export const keepSchedulerRefusal = store.keep;
+export const markSchedulerRefusalsSaid = store.markSaid;
+export const forgetSchedulerRefusals = store.forget;
 
-/** @returns {Object<string, {message: string, said: boolean}>} the same object until something changes */
-export const schedulerRefusals = () => refusals;
+/** The key a schedule change of this job is kept under. */
+export const scheduleSaveKey = (jobKey) => `save:${jobKey}`;
 
-/** @returns {number} the sign-in the store now belongs to */
-export const schedulerRefusalSession = () => session;
+/** The job a kept key belongs to. */
+export const jobOfRefusal = (key) => key.replace(/^save:/, '');
 
-/** Keeps a refusal; one sent before the last sign-out is dropped. */
-export function keepSchedulerRefusal(jobKey, message, sentIn) {
-  if (sentIn !== session) return;
-  publish({ ...refusals, [jobKey]: { message, said: false } });
-}
-
-/** A new action on the job answers its last refusal. */
-export function dropSchedulerRefusal(jobKey) {
-  if (!refusals[jobKey]) return;
-  const next = { ...refusals };
-  delete next[jobKey];
-  publish(next);
-}
-
-/** Marks every refusal as told, so that it is not put in the toast again. */
-export function markSchedulerRefusalsSaid() {
-  if (!Object.values(refusals).some((one) => !one.said)) return;
-  publish(Object.fromEntries(Object.entries(refusals).map(([key, one]) => [key, { ...one, said: true }])));
-}
-
-/** Forgets everything, at sign-out. */
-export function forgetSchedulerRefusals() {
-  session += 1;
-  publish({});
-}
+/** @returns {string|null} what is kept under this key */
+export const refusalUnder = (kept, key) => kept.find((one) => one.key === key)?.message ?? null;

@@ -5,8 +5,8 @@ import { writesStillOut } from '../api/sharedWrites.js';
 /**
  * The admin Users screen's list: read once on mount, and again when something on the screen changes an account.
  * Only the first read can fail out loud; a failed refresh keeps the list already on screen. An answer older than the
- * list already shown is dropped, so that a deleted row does not come back. An add or delete still out when the screen
- * is opened (sent before it was left) has the list read once more when it lands.
+ * list already shown is dropped, so that a deleted row does not come back. An add, delete, enable, disable, opt out or lock
+ * clear still out when the screen is opened (sent before it was left) has the list read once more when it lands.
  *
  * @returns {{users: Array<object>, loading: boolean, loadError: string, refreshUsers: () => Promise<void>,
  *   retry: () => Promise<void>}} {@code retry} reads again after a failed first read; the failure stays until it does
@@ -40,23 +40,18 @@ export default function useUsersList() {
     }
   }, [read, show]);
 
-  const retrying = useRef(false);
   const retry = useCallback(async () => {
-    if (retrying.current) return;
-    retrying.current = true;
     try {
       show(await read());
       setLoadError('');
     } catch {
       // The message and its Retry stay.
-    } finally {
-      retrying.current = false;
     }
   }, [read, show]);
 
   useEffect(() => {
     let live = true;
-    const stillOut = writesStillOut(['add:', 'delete:']);
+    const stillOut = writesStillOut(['add:', 'delete:', 'enabled:', 'optOut:', 'lock:']);
     void read()
       .then((answer) => { if (live) show(answer); })
       .catch(() => { if (live && shown.current === 0) setLoadError("Couldn't load users."); })

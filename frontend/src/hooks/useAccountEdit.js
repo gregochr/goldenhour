@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { updateUserEmail, updateUserRole } from '../api/userApi.js';
 import { emailProblem } from '../utils/userAdmin.js';
 import useLateRefusal from './useLateRefusal.js';
-import { dropUserRefusal } from '../utils/userRefusals.js';
 
 /** A refused save, as the form says it and as the toast does once the form has gone. */
 function saveRefusal(err, username) {
@@ -29,7 +28,7 @@ export default function useAccountEdit({ user, onSaved, onPartial, onToast }) {
   const [roleDraft, setRole] = useState(null);
   const email = emailDraft ?? (user.email || '');
   const role = roleDraft ?? user.role;
-  const report = useLateRefusal(onToast);
+  const begin = useLateRefusal(onToast);
   // A field put back to what is saved is no draft: it follows the account again.
   const typeEmail = (value) => setEmail(value === (user.email || '') ? null : value);
   const pickRole = (value) => setRole(value === user.role ? null : value);
@@ -46,7 +45,7 @@ export default function useAccountEdit({ user, onSaved, onPartial, onToast }) {
     }
     setError('');
     setSaving(true);
-    dropUserRefusal(`edit:${user.id}`);
+    const refused = begin(`edit:${user.id}`);
     try {
       let message = null;
       let emailSaved = false;
@@ -68,7 +67,7 @@ export default function useAccountEdit({ user, onSaved, onPartial, onToast }) {
       }
       onSaved(message);
     } catch (err) {
-      report(setError, ...saveRefusal(err, user.username), `edit:${user.id}`);
+      refused(setError, ...saveRefusal(err, user.username));
     } finally {
       setSaving(false);
     }

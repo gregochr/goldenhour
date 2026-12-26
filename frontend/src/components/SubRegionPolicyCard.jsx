@@ -4,7 +4,6 @@ import { getSubRegionPolicy, saveSubRegionPolicy } from '../api/subRegionPolicyA
 import { apiErrorMessage } from '../utils/apiError.js';
 import ErrorBanner from './shared/ErrorBanner.jsx';
 import useLateRefusal from '../hooks/useLateRefusal.js';
-import { dropUserRefusal } from '../utils/userRefusals.js';
 
 /**
  * Parses the number box: a whole number from 1 to `max`, or null when it is not one.
@@ -38,7 +37,7 @@ function useSubRegionPolicy({ onSaved }) {
   // Counts the changes to the box and the saves; a check answers only if nothing has happened since it was sent.
   const latestCheck = useRef(0);
   // A save refused after the dialog has closed is left for the Users screen's notices.
-  const report = useLateRefusal();
+  const begin = useLateRefusal();
 
   useEffect(() => {
     let cancelled = false;
@@ -89,7 +88,7 @@ function useSubRegionPolicy({ onSaved }) {
     setSaving(true);
     setSaveError('');
     setSavedNote('');
-    dropUserRefusal('limit');
+    const refused = begin('limit');
     try {
       const saved = await saveSubRegionPolicy(candidate);
       setPolicy(saved);
@@ -100,7 +99,7 @@ function useSubRegionPolicy({ onSaved }) {
       if (onSaved) onSaved(saved);
     } catch (err) {
       const message = apiErrorMessage(err, 'Could not save the sub-region limit.');
-      report(setSaveError, message, `Couldn't save the Lite limit: ${apiErrorMessage(err, 'try again.')}`, 'limit');
+      refused(setSaveError, message, `Couldn't save the Lite limit: ${apiErrorMessage(err, 'try again.')}`);
     } finally {
       setSaving(false);
     }
@@ -209,7 +208,11 @@ export default function SubRegionPolicyCard({ onSaved, bare = false }) {
           {savedNote}
         </p>
       )}
-      <ErrorBanner message={saveError} data-testid="sub-region-policy-save-error" />
+      {saveError && (
+        <div role="alert">
+          <ErrorBanner message={saveError} data-testid="sub-region-policy-save-error" />
+        </div>
+      )}
     </div>
   );
 }

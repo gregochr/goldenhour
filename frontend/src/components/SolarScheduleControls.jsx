@@ -41,8 +41,9 @@ import { PANEL_SAVE_OUT_ATTR } from '../hooks/usePanelEscape.js';
  * @param {string} props.cronWords - the job's stored cron in words (UK time)
  * @param {Function} props.onCancel - closes the dialog
  * @param {Function} props.onSwitched - called after the switch succeeded
+ * @param {Function} [props.onFailed] - told a failed switch's sentence
  */
-export function ScheduleSwitchDialog({ job, previewJob, cronWords, onCancel, onSwitched }) {
+export function ScheduleSwitchDialog({ job, previewJob, cronWords, onCancel, onSwitched, onFailed }) {
   const toCron = job.scheduleType === 'SOLAR_OFFSET';
   const [event, setEvent] = useState(previewJob?.solarEvent ?? 'SUNRISE');
   const [offset, setOffset] = useState(String(previewJob?.offsetMinutes ?? ''));
@@ -67,7 +68,9 @@ export function ScheduleSwitchDialog({ job, previewJob, cronWords, onCancel, onS
       await switchScheduleType(job.jobKey, switchRequestBody(toCron, event, check));
       onSwitched();
     } catch (err) {
-      setError(errorMessage(err, `Failed to switch ${job.jobKey}.`));
+      const message = errorMessage(err, `Failed to switch ${job.jobKey}.`);
+      setError(message);
+      onFailed?.(message);
       sending.current = false;
       setBusy(false);
     }
@@ -117,6 +120,7 @@ ScheduleSwitchDialog.propTypes = {
   cronWords: PropTypes.string,
   onCancel: PropTypes.func.isRequired,
   onSwitched: PropTypes.func.isRequired,
+  onFailed: PropTypes.func,
 };
 
 /**

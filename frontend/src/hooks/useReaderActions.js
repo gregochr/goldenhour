@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import useConfirmDialog from './useConfirmDialog.js';
 import useLateRefusal from './useLateRefusal.js';
-import { dropUserRefusal } from '../utils/userRefusals.js';
+import { dropUserRefusal, dropUserRefusalsOf } from '../utils/userRefusals.js';
 import {
   clearUserSubRegionLock, deleteUser, optOutUserMarketing, resendVerification, resetUserPassword, updateUserEnabled,
 } from '../api/userApi.js';
@@ -59,6 +59,7 @@ const WRITES = {
     refusal: (err, username) => failed(`disable ${username}`)(err),
     send: async ({ user, onUsersChanged }) => {
       await updateUserEnabled(user.id, false);
+      dropUserRefusal(`enable:${user.id}`);
       await onUsersChanged();
     },
   },
@@ -76,6 +77,7 @@ const WRITES = {
     refusal: (err, username) => failed(`enable ${username}`)(err),
     send: async ({ user, onUsersChanged, onToast }) => {
       await updateUserEnabled(user.id, true);
+      dropUserRefusal(`disable:${user.id}`);
       await onUsersChanged();
       onToast(`Enabled ${user.username}.`);
     },
@@ -85,6 +87,7 @@ const WRITES = {
     refusal: (err, username) => failed(`delete ${username}`)(err),
     send: async ({ user, onDeleted }) => {
       await deleteUser(user.id);
+      dropUserRefusalsOf(user.id);
       await onDeleted(user.id);
     },
   },
@@ -127,7 +130,7 @@ export default function useReaderActions({ user, loadSub, onUsersChanged, onTemp
   const [actionError, setActionError] = useState('');
   // The actions that are out, each with its own flag, so that answering one does not free another.
   const [busy, setBusy] = useState(() => new Set());
-  const report = useLateRefusal(onToast);
+  const begin = useLateRefusal(onToast);
   // Set at once, so that two presses before the panel has redrawn send one request.
   const sending = useRef(new Set());
   const { openDialog, closeDialog, dialogElement } = useConfirmDialog();
@@ -139,15 +142,14 @@ export default function useReaderActions({ user, loadSub, onUsersChanged, onTemp
     if (sending.current.has(action)) return;
     sending.current.add(action);
     const { verb, refusal, send } = WRITES[action];
-    const key = `${action}:${user.id}`;
     setBusy(new Set(sending.current));
     setActionError('');
-    dropUserRefusal(key);
+    const refused = begin(`${action}:${user.id}`);
     try {
       await send({ user, loadSub, onUsersChanged, onTempPassword, onToast, onDeleted });
     } catch (err) {
       const toast = `Couldn't ${verb} ${user.username}: ${apiErrorMessage(err, 'try again.')}`;
-      report(setActionError, refusal(err, user.username), toast, key);
+      refused(setActionError, refusal(err, user.username), toast);
     } finally {
       sending.current.delete(action);
       setBusy(new Set(sending.current));

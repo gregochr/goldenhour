@@ -68,11 +68,12 @@ export default function DayPicture({
   const showAtLabel = (id) => {
     const scroller = scrollerRef.current;
     const x = (scroller?.scrollLeft ?? 0) + LABEL_TIP_X;
-    // On a phone the scroller cuts the plot off on the right: say where, in the plot's own px.
-    const edge = isMobile && scroller?.clientWidth
-      ? scroller.getBoundingClientRect().right - plotRef.current.getBoundingClientRect().left
+    // On a phone the scroller cuts the plot off on the right: say where, in the plot's own px, and how wide it shows.
+    const span = isMobile ? scroller?.clientWidth : 0;
+    const clip = span
+      ? { edge: scroller.getBoundingClientRect().right - plotRef.current.getBoundingClientRect().left, span }
       : null;
-    tooltip.show(id, x, edge);
+    tooltip.show(id, x, clip);
   };
   const labelHandlers = (id) => ({
     onFocus: () => showAtLabel(id),
@@ -123,7 +124,7 @@ export default function DayPicture({
               width={width}
               height={layout.height}
               compact={isMobile}
-              edge={tooltip.edge}
+              clip={tooltip.clip}
             />
           )}
         </div>
