@@ -54,7 +54,7 @@ class NoaaSwpcFeedRepliesTest {
     private static final String PLASMA_URL = PROPERTIES.getNoaa().getSolarWindPlasmaUrl();
     private static final String ALERTS_URL = PROPERTIES.getNoaa().getAlertsUrl();
 
-    private static final Instant START = Instant.parse("2026-07-17T12:00:00Z");
+    private static final Instant START = Instant.parse("2025-08-01T00:00:00Z");
     private static final ZonedDateTime T0 = ZonedDateTime.parse("2025-08-01T00:00:00Z");
     private static final ZonedDateTime T3 = ZonedDateTime.parse("2025-08-01T03:00:00Z");
 
@@ -226,7 +226,7 @@ class NoaaSwpcFeedRepliesTest {
         server.verify();
         assertThat(lines(Level.WARN)).containsExactly(
                 "NOAA Kp fetch failed (retaining cached): no usable Kp reading in the reply",
-                "NOAA Kp forecast fetch failed (retaining cached): no usable Kp forecast in the reply");
+                "NOAA Kp forecast fetch failed (retaining cached): no Kp forecast block still to come in the reply");
     }
 
     @Test
@@ -243,8 +243,8 @@ class NoaaSwpcFeedRepliesTest {
         assertThat(line.summary()).isEqualTo("Aurora viewline unavailable");
         assertInactive(line);
         assertThat(lines(Level.WARN)).containsExactly(
-                "NOAA OVATION fetch failed (retaining cached): no OVATION coordinates in the reply",
-                "NOAA viewline fetch failed (retaining cached): no OVATION coordinates in the reply");
+                "NOAA OVATION fetch failed (retaining cached): no usable OVATION point at 55 N in the reply",
+                "NOAA viewline fetch failed (retaining cached): no usable OVATION point at 55 N in the reply");
     }
 
     @Test
@@ -252,6 +252,35 @@ class NoaaSwpcFeedRepliesTest {
     void partlyUsableKpReplyIsAccepted() {
         assertThat(kpAfter("[{\"time_tag\":\"soon\",\"Kp\":9},{\"time_tag\":\"2025-08-01T03:00:00\",\"Kp\":6}]",
                 false)).containsExactly(new KpReading(T3, 6.0));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "{\"coordinates\":[[0,54,90]]}", "{\"coordinates\":[[0,55]]}", "{\"coordinates\":[[0,55,null]]}",
+        "{\"coordinates\":[[0,55,\"90\"]]}", "{\"coordinates\":[[0,\"55\",90]]}"})
+    @DisplayName("an OVATION grid without a numeric point at 55 N keeps the reading and the line")
+    void gridWithNothingAtTheTargetLatitude(String body) {
+        reply(OVATION_URL, GOOD_OVATION);
+        reply(OVATION_URL, GOOD_OVATION);
+        reply(OVATION_URL, body);
+        reply(OVATION_URL, body);
+        NoaaSwpcClient client = client();
+        OvationReading reading = client.fetchOvation();
+        AuroraViewlineResponse line = client.fetchViewline();
+        clock.advanceMinutes(6);
+
+        assertThat(client.fetchOvation()).isSameAs(reading);
+        assertThat(client.fetchViewline()).isSameAs(line);
+        server.verify();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "[{\"time_tag\":\"2025-07-31T21:00:00\",\"kp\":2}]",
+        "[{\"time_tag\":\"2025-07-31T18:00:00\",\"kp\":8},{\"time_tag\":\"2025-07-31T21:16:00\",\"kp\":8}]"})
+    @DisplayName("a forecast with no block ending after now keeps the value and its age")
+    void forecastOfPastBlocksOnly(String body) {
+        assertThat(forecastAfter(body, true)).containsExactly(new KpForecast(T0, T3, 2.0));
     }
 
     // ── Kp and Kp forecast ───────────────────────────────────────────────────
@@ -352,8 +381,8 @@ class NoaaSwpcFeedRepliesTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-        "{\"coordinates\":[[0,55],[0,54,90],[0,56,90]]}              | 0",
-        "{\"coordinates\":[[0,55,null]]}                             | 0",
+        "{\"coordinates\":[[0,55],[0,54,90],[0,55,0],[0,56,90]]}     | 0",
+        "{\"coordinates\":[[0,55,null],[0,55,0]]}                    | 0",
         "{\"coordinates\":[[180,55,9],[0,55,3],[0,55,3]],\"x\":1}    | 5",
         "{\"Forecast Time\":{},\"coordinates\":[[0,55,1]]}           | 1",
     })
@@ -394,14 +423,18 @@ class NoaaSwpcFeedRepliesTest {
     @ValueSource(strings = {"[]", "{}", "{\"coordinates\":[]}", "{\"points\":[[0,55,90]]}"})
     @DisplayName("a viewline reply with no coordinates keeps the line and its age")
     void viewlineNoData(String body) {
-        assertThat(viewlineAfter(body, true).points()).containsExactly(point(0, 55));
+        AuroraViewlineResponse line = viewlineAfter(body, true);
+
+        assertThat(line.points()).containsExactly(point(0, 55));
+        assertThat(line.active()).isTrue();
+        assertThat(line.asOf()).isEqualTo(T0);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {
-        "{\"coordinates\":[[0,55,4]]}", "{\"coordinates\":[[0,55]]}",
+        "{\"coordinates\":[[0,55,4]]}", "{\"coordinates\":[[0,55],[90,55,0]]}",
         "{\"coordinates\":[[13,55,9],[347,55,9]]}", "{\"coordinates\":[[180,55,9],[181,55,9]]}",
-        "{\"coordinates\":[[0,55,null]]}"})
+        "{\"coordinates\":[[0,55,null],[90,55,0]]}"})
     @DisplayName("no point over the threshold in the UK range is an inactive line")
     void viewlineNothingOverThreshold(String body) {
         AuroraViewlineResponse line = viewlineAfter(body, false);
@@ -425,7 +458,7 @@ class NoaaSwpcFeedRepliesTest {
         String body = """
                 {"Forecast Time":"2025-08-01T03:00:00Z","coordinates":[
                  [348,58,5],[-12,59,5],[0,54,5],[360,52,5],[4,50,5],[364,49,5],
-                 [347,10,99],[5,10,99],[181,10,99]]}""";
+                 [347,10,99],[5,10,99],[181,10,99],[90,55,0]]}""";
 
         AuroraViewlineResponse line = viewlineAfter(body, false);
 
@@ -452,7 +485,7 @@ class NoaaSwpcFeedRepliesTest {
     @DisplayName("points are smoothed over two neighbours each side, in longitude order")
     void viewlineSmooths() {
         String body = """
-                {"coordinates":[[3,66,9],[0,50,9],[2,62,9],[1,54,9],[358,70,9],[0,51,9],[359,60,9]]}""";
+                {"coordinates":[[3,66,9],[0,50,9],[2,62,9],[1,54,9],[358,70,9],[0,51,9],[359,60,9],[90,55,0]]}""";
 
         AuroraViewlineResponse line = viewlineAfter(body, false);
 

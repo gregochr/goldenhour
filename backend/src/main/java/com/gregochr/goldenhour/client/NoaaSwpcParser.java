@@ -150,15 +150,22 @@ final class NoaaSwpcParser {
     }
 
     /**
-     * Whether an OVATION reply carries any grid point. Without one, {@link #parseOvation} reads a
-     * probability of zero and {@link #parseViewline} an inactive line.
+     * Whether an OVATION reply holds at least one numeric point at {@code targetLat}. Without one,
+     * {@link #parseOvation} would read a probability of zero, which is what a quiet sky reads as.
      *
-     * @param json raw OVATION JSON from NOAA
-     * @return {@code true} if {@code coordinates} holds at least one entry
-     * @throws Exception if JSON parsing fails
+     * @param json      raw OVATION JSON from NOAA
+     * @param targetLat latitude (degrees N) a point must be at
+     * @return {@code true} if such a point is present
      */
-    boolean hasCoordinates(String json) throws Exception {
-        return !mapper.readTree(json).path("coordinates").isEmpty();
+    boolean hasPointAt(String json, double targetLat) {
+        int latitude = (int) Math.round(targetLat);
+        for (JsonNode coord : mapper.readTree(json).path("coordinates")) {
+            if (coord.size() >= 3 && coord.get(1).isNumber() && coord.get(2).isNumber()
+                    && coord.get(1).asInt() == latitude) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The grid's {@code Forecast Time}, or now when it is absent or unreadable. */

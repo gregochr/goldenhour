@@ -71,6 +71,7 @@ class NoaaEmptyReplyAlertTest {
     private final Map<String, String> replies = new HashMap<>();
     /** Starts inside tonight's dark window, ten minutes before a 3-hour block ends. */
     private final MutableTestClock clock = new MutableTestClock(Instant.parse("2027-01-14T20:50:00Z"));
+    private NoaaSwpcClient client;
     private AuroraStateCache stateCache;
     private AuroraOrchestrator orchestrator;
 
@@ -88,7 +89,7 @@ class NoaaEmptyReplyAlertTest {
         replies.keySet().forEach(url -> server.expect(ExpectedCount.manyTimes(), requestTo(url))
                 .andRespond(request -> withSuccess(replies.get(url), MediaType.APPLICATION_JSON)
                         .createResponse(request)));
-        NoaaSwpcClient client = new NoaaSwpcClient(builder.build(), PROPERTIES, new ObjectMapper(), clock);
+        client = new NoaaSwpcClient(builder.build(), PROPERTIES, new ObjectMapper(), clock);
         stateCache = new AuroraStateCache(clock);
         orchestrator = new AuroraOrchestrator(client, weatherTriage, stateCache, locationRepository,
                 PROPERTIES, evaluationService, modelSelectionService, snapshotStore, clock);
@@ -152,6 +153,40 @@ class NoaaEmptyReplyAlertTest {
 
         assertThat(next.action()).isEqualTo(AuroraStateCache.Action.NONE);
         assertThat(stateCache.isActive()).isTrue();
+    }
+
+    @ParameterizedTest(name = "{0} minutes: {1}")
+    @CsvSource({"59, SUPPRESS", "61, CLEAR"})
+    @DisplayName("an OVATION alert outlasts a short run of empty replies and not a long one")
+    void emptyRepliesHoldAnAlertOnlyForTheKeepLimit(int minutes, AuroraStateCache.Action action) {
+        raiseAlert("ovation");
+
+        replies.put(url("ovation"), "{}");
+        AuroraPollOutcome next = pollAfter(minutes);
+
+        assertThat(next.action()).isEqualTo(action);
+    }
+
+    @ParameterizedTest(name = "{0} minutes after the grid: {1}")
+    @CsvSource({"59, NOTIFY", "61, NONE"})
+    @DisplayName("after a reset an old grid raises an alert only while it is within the keep limit")
+    void oldGridAfterAReset(int minutes, AuroraStateCache.Action action) {
+        raiseAlert("ovation");
+        replies.put(url("ovation"), "{}");
+        stateCache.reset();
+
+        assertThat(pollAfter(minutes).action()).isEqualTo(action);
+    }
+
+    @ParameterizedTest(name = "{0} minutes after the grid: {1}")
+    @CsvSource({"59, NOTIFY", "61, NONE"})
+    @DisplayName("a grid fetched for a status request raises no alert at a later poll past the keep limit")
+    void gridFetchedByAStatusRequest(int minutes, AuroraStateCache.Action action) {
+        replies.put(url("ovation"), STORM_OVATION);
+        client.getOrRefreshAsyncOvation();
+        replies.put(url("ovation"), "{}");
+
+        assertThat(pollAfter(minutes).action()).isEqualTo(action);
     }
 
     private void raiseAlert(String feed) {
