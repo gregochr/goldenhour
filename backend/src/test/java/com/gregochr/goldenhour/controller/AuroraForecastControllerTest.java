@@ -1,10 +1,10 @@
 package com.gregochr.goldenhour.controller;
 
-import com.gregochr.goldenhour.exception.RunInProgressException;
-import com.gregochr.goldenhour.model.AuroraForecastRunRequest;
 import com.gregochr.goldenhour.model.AuroraForecastPreview;
 import com.gregochr.goldenhour.model.AuroraForecastResultDto;
 import com.gregochr.goldenhour.model.AuroraForecastRunResponse;
+import com.gregochr.goldenhour.exception.RunInProgressException;
+import com.gregochr.goldenhour.model.AuroraForecastRunRequest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
