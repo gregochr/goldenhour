@@ -33,7 +33,10 @@ const ANSWERED = { phase: 'answer', pickCards: [card], answer: { summary: 's' } 
 
 let journal;
 let seenError;
-let refs;
+let buttonRef;
+let doorRef;
+let layersRef;
+let windowsRef;
 let props;
 let view;
 
@@ -44,17 +47,17 @@ function Harness({ mode }) {
       <button type="button" data-testid="elsewhere">elsewhere</button>
       {mode !== 'minimised' && (
         <>
-          <button ref={refs.windows} type="button" data-testid="stub-windows">w</button>
-          <MapPeekAskButton mode={mode} onPress={() => {}} buttonRef={refs.button} seenError={seenError} />
-          <button ref={refs.layers} type="button" data-testid="stub-layers">l</button>
+          <button ref={windowsRef} type="button" data-testid="stub-windows">w</button>
+          <MapPeekAskButton mode={mode} onPress={() => {}} buttonRef={buttonRef} seenError={seenError} />
+          <button ref={layersRef} type="button" data-testid="stub-layers">l</button>
         </>
       )}
       <MapPeekAsk
         mode={mode}
-        buttonRef={refs.button}
-        doorRef={refs.door}
-        layersRef={refs.layers}
-        windowsRef={props.noWindowsRef ? undefined : refs.windows}
+        buttonRef={buttonRef}
+        doorRef={doorRef}
+        layersRef={layersRef}
+        windowsRef={props.noWindowsRef ? undefined : windowsRef}
         seenError={seenError}
         onSeenError={(value) => { journal.push(`seen:${value}`); seenError = value; }}
         onOpen={() => journal.push('onOpen')}
@@ -83,9 +86,7 @@ beforeEach(() => {
   mockAsk = ask();
   journal = [];
   seenError = null;
-  refs = {
-    button: React.createRef(), door: React.createRef(), layers: React.createRef(), windows: React.createRef(),
-  };
+  [buttonRef, doorRef, layersRef, windowsRef] = Array.from({ length: 4 }, () => React.createRef());
   props = {};
   vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function focus(options) {
     const id = this.getAttribute('data-testid') ?? this.tagName.toLowerCase();
