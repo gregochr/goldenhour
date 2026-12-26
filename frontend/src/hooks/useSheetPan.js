@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { usePlacePan } from './usePlacePan.js';
+import { prefersReducedMotion } from '../utils/askCamera.js';
 import { newlyCovered, placeSheetPan } from '../utils/placeSheet.js';
 import { PEEK_HEIGHT } from '../utils/askPeek.js';
 
@@ -32,6 +33,27 @@ function frameOf(map, place) {
   };
 }
 
+/** Whether the place is still where the last pan left it: nothing else has moved the map, and no pan is under way. */
+function whereLeft(frame, pan) {
+  return Math.abs(frame.x - (pan.from.x - pan.by[0])) <= 2 && Math.abs(frame.y - (pan.from.y - pan.by[1])) <= 2;
+}
+
+/**
+ * The top chrome has changed height since the sheet's pan (a warning answered late): the pan that would have been made
+ * had it been there first, less the one already made. Returns the new record, or null to leave the map as it is.
+ */
+function panAgain(map, place, pan) {
+  const container = map.getContainer();
+  const top = chromeBottom(container);
+  if (top === pan.top || container.closest('.wf-map-tab')?.dataset.readerTouched) return null;
+  const frame = frameOf(map, place);
+  if (!frame || !whereLeft(frame, pan)) return null;
+  const by = placeSheetPan({
+    point: pan.from, size: map.getSize(), cover: restingPeek(container) + pan.height, top,
+  }) ?? [0, 0];
+  return { ...pan, by, top };
+}
+
 /** Leaflet caches its size: bring it up to date before a commit's shorter map is judged. */
 function syncSize(map) {
   const height = map?.getContainer?.()?.offsetHeight;
@@ -47,10 +69,46 @@ function frameChanged(map, was) {
 }
 
 /**
+ * Works the sheet's pan out again when the top chrome changes height ({@link panAgain}).
+ *
+ * @param {?object} map the Leaflet map
+ * @param {boolean} shown a place is on the sheet
+ * @param {{current: ?object}} panRef the last pan's record
+ * @param {{current: ?object}} latestRef the place and the move callback
+ */
+function useChromePanAgain(map, shown, panRef, latestRef) {
+  // The top chrome growing or shrinking under the pan. `moveend` too: a change during our own pan waits for it to land.
+  useEffect(() => {
+    const container = shown ? map?.getContainer?.() : null;
+    if (!container || typeof map.on !== 'function' || typeof map.panBy !== 'function') return undefined;
+    const lookAgain = () => {
+      const was = panRef.current;
+      const next = was && panAgain(map, latestRef.current.location, was);
+      if (!next) return;
+      panRef.current = next;
+      const delta = [next.by[0] - was.by[0], next.by[1] - was.by[1]];
+      if (!delta[0] && !delta[1]) return;
+      latestRef.current.onProgrammaticMove?.();
+      map.panBy(delta, { animate: !prefersReducedMotion() });
+    };
+    map.on('moveend', lookAgain);
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(lookAgain) : null;
+    container.parentElement?.querySelectorAll('[data-testid="wf-map-chrome-tl"]')
+      .forEach((group) => observer?.observe(group));
+    return () => {
+      map.off('moveend', lookAgain);
+      observer?.disconnect();
+    };
+  }, [map, shown, panRef, latestRef]);
+}
+
+/**
  * Keeps the selected place above the phone's place sheet (one-place-card-plan.md section 4): the sheet's first view is
  * measured, reported to the caller (the map's door fits and Ask's camera take it as their bottom inset), and the map is
  * panned so the place stays clear of it, once per selection ({@link usePlacePan}), and again only when the sheet's
- * growth, or the map shortening under it, covers a place that was clear at the last measure.
+ * growth, or the map shortening under it, covers a place that was clear at the last measure. Until the reader touches
+ * the map (`MapTouchWatch`), a top chrome that changes height after that pan has it worked out again, from where the
+ * place was before it.
  *
  * @param {?object} map the Leaflet map
  * @param {object} args {@link usePlacePan}'s arguments less {@code offsetFor}, plus
@@ -66,9 +124,19 @@ export function useSheetPan(map, {
   const heightRef = useRef(0);
   // The place's position, the frame and the cover as of the last measure: what "was clear" is judged with.
   const wasRef = useRef(null);
-  const offsetFor = ({ container, size, point }) => placeSheetPan({
-    point, size, cover: restingPeek(container) + heightRef.current, top: chromeBottom(container),
-  });
+  // The last pan asked for: where the place was, what moved it, and the chrome it was worked out against.
+  const panRef = useRef(null);
+  const offsetFor = ({ container, size, point }) => {
+    const height = heightRef.current;
+    const top = chromeBottom(container);
+    const by = placeSheetPan({
+      point, size, cover: restingPeek(container) + height, top,
+    });
+    panRef.current = {
+      from: { x: point.x, y: point.y }, by: by ?? [0, 0], top, height,
+    };
+    return by;
+  };
   const { attemptPan, pannedForRef } = usePlacePan(map, {
     location, locKey, offsetFor, onProgrammaticMove, flyInFlightRef, viewTakenRef,
   });
@@ -77,12 +145,13 @@ export function useSheetPan(map, {
   const expandedRef = useRef(expanded);
   useLayoutEffect(() => { expandedRef.current = expanded; }, [expanded]);
   const latestRef = useRef(null);
-  useLayoutEffect(() => { latestRef.current = { location, onHeight }; });
+  useLayoutEffect(() => { latestRef.current = { location, onHeight, onProgrammaticMove }; });
 
   // A new place is measured afresh: its first pan is `usePlacePan`'s own, never the growth rule below.
   useLayoutEffect(() => {
     heightRef.current = 0;
     wasRef.current = null;
+    panRef.current = null;
   }, [locKey]);
 
   const measure = useCallback(() => {
@@ -119,6 +188,8 @@ export function useSheetPan(map, {
     map.on('moveend', remember);
     return () => map.off('moveend', remember);
   }, [map, shown]);
+
+  useChromePanAgain(map, shown, panRef, latestRef);
 
   // Measured before the pan's passive effect runs, so the first pan already knows the sheet's height; then on every
   // change of the sheet's box (content landing late, a window step).

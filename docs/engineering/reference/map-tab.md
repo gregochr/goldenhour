@@ -491,7 +491,9 @@ Back entry, `role="group"`. A peek press still clears the selection, so an open 
 - **The marker stays clear** (`hooks/useSheetPan.js`): a second pan only when a place that was clear at the last
   measure is now covered, by the sheet growing or the map shortening (drive times landing do both at once). "Was" is
   judged with the frame, cover and position of that measure (a `moveend` refreshes the position), so a place the reader
-  panned away is left alone. Under `max-height: 600px` the first view's middle fades at its foot.
+  panned away is left alone. **A late top chrome** (a weather warning answered after the pan) has the pan worked out
+  again from where the place was before it, so both arrival orders end alike; only until the reader presses, keys or
+  wheels on the map (`MapTouchWatch`), and only while the place is still where the pan left it. Under `max-height: 600px` the first view's middle fades at its foot.
 - A stood-down window's stamp is "Not evaluated by Claude in the … forecast run, due to …" (the weather above it is
   the slot's, so the row's run time dates only the stand-down). The headline alone says "Not rated in this window" for
   a served `UNRATED` whose ratings are in; a bluebell location never gets the `N★ sky` line; a step to a window still
