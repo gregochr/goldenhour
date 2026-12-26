@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
@@ -206,17 +207,12 @@ public class SchedulerController {
     public ResponseEntity<Map<String, Object>> updateSchedule(
             @PathVariable String jobKey,
             @RequestBody Map<String, Object> body) {
-        String cronExpression = (String) body.get("cronExpression");
-        Long fixedDelayMs = body.get("fixedDelayMs") != null
-                ? ((Number) body.get("fixedDelayMs")).longValue() : null;
+        String cronExpression = stringOrNull(body.get("cronExpression"), "cronExpression");
+        Long fixedDelayMs = wholeDelayOrNull(body.get("fixedDelayMs"));
 
         DynamicSchedulerService.ZoneChange zoneChange = null;
         if (body.containsKey("timeZone")) {
-            Object rawZone = body.get("timeZone");
-            if (rawZone != null && !(rawZone instanceof String)) {
-                throw new IllegalArgumentException("timeZone must be a string");
-            }
-            zoneChange = new DynamicSchedulerService.ZoneChange((String) rawZone);
+            zoneChange = new DynamicSchedulerService.ZoneChange(stringOrNull(body.get("timeZone"), "timeZone"));
         }
         SchedulerJobConfigEntity updated = schedulerService.updateSchedule(
                 jobKey, cronExpression, fixedDelayMs, zoneChange);
@@ -264,6 +260,29 @@ public class SchedulerController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<SolarSchedulePreviewService.Preview> solarPreview() {
         return ResponseEntity.ok(solarPreviewService.preview());
+    }
+
+    private static String stringOrNull(Object raw, String field) {
+        if (raw != null && !(raw instanceof String)) {
+            throw new IllegalArgumentException(field + " must be a string");
+        }
+        return (String) raw;
+    }
+
+    /** A JSON number holding a whole value that fits a {@code long}, or null when absent. */
+    private static Long wholeDelayOrNull(Object raw) {
+        if (raw == null) {
+            return null;
+        }
+        if (raw instanceof Number number) {
+            try {
+                return new BigDecimal(number.toString()).longValueExact();
+            } catch (NumberFormatException | ArithmeticException e) {
+                // Infinite, fractional or too large: refused below like any other non-number.
+                throw new IllegalArgumentException("Fixed delay must be a whole number of milliseconds", e);
+            }
+        }
+        throw new IllegalArgumentException("Fixed delay must be a whole number of milliseconds");
     }
 
     private static <E extends Enum<E>> E parseEnum(Class<E> type, Object raw, String field) {
