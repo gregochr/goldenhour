@@ -255,9 +255,74 @@ jobs:
             fi
 
             docker compose pull goldenhour-backend goldenhour-frontend
-            docker compose up -d --no-deps goldenhour-backend goldenhour-frontend
 
-            # ---- Everything from here on is AFTER `up`: only these steps can cause a rollback. ----
+            # Which containers are serving now, so that a failed `up` can tell "nothing was touched" from "half done".
+            BACKEND_ID_BEFORE="$(docker inspect -f '{{.Id}}' goldenhour-backend 2>/dev/null)" || BACKEND_ID_BEFORE=""
+            FRONTEND_ID_BEFORE="$(docker inspect -f '{{.Id}}' goldenhour-frontend 2>/dev/null)" || FRONTEND_ID_BEFORE=""
+
+            # Never a bare command: when `up` fails, Compose may already have removed an old container and left the
+            # new one 'Created' (which `restart: always` never starts), so it must still reach the checks below and,
+            # when they say so, the rollback.
+            up_rc=0
+            docker compose up -d --no-deps goldenhour-backend goldenhour-frontend || up_rc=$?
+
+            # True when NAME is still the container ID_BEFORE, and running.
+            untouched() {
+              [ -n "$2" ] && [ "$(docker inspect -f '{{.Id}} {{.State.Status}}' "$1" 2>/dev/null)" = "$2 running" ]
+            }
+
+            # Puts back the outgoing nginx.conf and docker-compose.yml that pre-release-backup.sh saved, over the ones
+            # written above, so that a restart does not meet files the running containers were not started with.
+            # Copied INTO the existing files: nginx.conf is a single-file bind mount and must keep its inode.
+            # A re-run of a tag keeps the first run's rollback point, whose copies are older than containers that
+            # first run started: they are used only if both containers already existed when the point was taken.
+            put_back_outgoing_config() {
+              MANIFEST="${BACKUP_DIR:-$HOME/goldenhour-backups}/pre-release/${RELEASE_VERSION}.json"
+              taken=""
+              if [ -f "$MANIFEST" ]; then
+                # shellcheck source=/dev/null
+                . "${RELEASE_SCRIPTS}/lib/release-manifest.sh"
+                taken="$(field taken_at)"
+              fi
+              taken="${taken%Z}"
+              for c in goldenhour-backend goldenhour-frontend; do
+                created="$(docker inspect -f '{{.Created}}' "$c" 2>/dev/null)" || created=""
+                created="${created%%.*}"
+                created="${created%Z}"
+                if [ -z "$taken" ] || [ -z "$created" ] \
+                   || [ "$(printf '%s\n%s\n' "$created" "$taken" | LC_ALL=C sort | tail -n 1)" != "$taken" ]; then
+                  echo "Configuration NOT put back: cannot tell that the copies saved for ${RELEASE_VERSION} are what ${c} was started with." >&2
+                  echo "nginx.conf and docker-compose.yml in ~/goldenhour are ${RELEASE_VERSION}'s. Compare them before restarting anything." >&2
+                  return 0
+                fi
+              done
+              for pair in nginx_conf:nginx.conf compose_file:docker-compose.yml; do
+                saved="$(field "${pair%%:*}")"
+                file="${pair#*:}"
+                if [ -n "$saved" ] && cp "$(dirname "$MANIFEST")/${saved}" "$file"; then
+                  echo "Put back the outgoing ${file} (from ${saved})." >&2
+                else
+                  echo "WARNING: could not put back the outgoing ${file}: ${RELEASE_VERSION}'s copy is still in ~/goldenhour." >&2
+                fi
+              done
+            }
+
+            NOTHING_RECREATED=false
+            if [ "$up_rc" -ne 0 ]; then
+              echo "::error::docker compose up failed (exit ${up_rc}). What is there now:" >&2
+              docker compose ps -a >&2 || true
+              for c in goldenhour-backend goldenhour-frontend; do
+                state="$(docker inspect -f '{{.State.Status}} {{.State.Error}}' "$c" 2>&1)" || state="could not inspect: ${state}"
+                echo "  ${c}: ${state}" >&2
+              done
+              if untouched goldenhour-backend "$BACKEND_ID_BEFORE" && untouched goldenhour-frontend "$FRONTEND_ID_BEFORE"; then
+                NOTHING_RECREATED=true
+                echo "Nothing was recreated: the containers that were running before \`up\` are still running." >&2
+                put_back_outgoing_config || echo "WARNING: putting the outgoing configuration back failed: look in ~/goldenhour." >&2
+              fi
+            fi
+
+            # ---- From `up` itself onwards: only a failed `up` or these checks can lead to a rollback. ----
             #
             # Verify the release came up, then that it behaves.
             #   1. prod-health.sh --deploy --classify: compose health, cloudflared, Tailscale and a real
@@ -268,7 +333,8 @@ jobs:
             #
             # Exit-code contract of this function (and of both scripts): 0 passed, 1 the release is
             # broken, 3 inconclusive or infrastructure, 4 the smoke check is misconfigured. ONLY 1 can
-            # cause a rollback, and only when SMOKE_ENFORCE is "true".
+            # cause a rollback, and only when SMOKE_ENFORCE is "true". After a failed `up` a 0 becomes 3,
+            # and so does any answer when nothing was recreated (see below).
             #
             # Every step is `|| rc=$?` / `|| return N`, never a bare command: this function is called as
             # `post_up_checks || check_rc=$?`, and bash ignores `set -e` inside a function called in that
@@ -302,6 +368,29 @@ jobs:
             check_rc=0
             post_up_checks || check_rc=$?
 
+            # A failed `up` is never a pass. When nothing was recreated the checks looked at the OLD release, which
+            # is still serving (and fails the smoke's running-build probe): never a reason to roll it back.
+            if [ "$up_rc" -ne 0 ]; then
+              if [ "$NOTHING_RECREATED" = true ]; then
+                echo "The checks answered ${check_rc} about the previous release, which is still serving: treating this as 3." >&2
+                check_rc=3
+              elif [ "$check_rc" -eq 0 ]; then
+                echo "The checks passed, but \`docker compose up\` failed, so this is not a pass: treating this as 3." >&2
+                check_rc=3
+              fi
+            fi
+
+            # After a failed `up` that was not rolled back, what the owner types next.
+            next_command_after_failed_up() {
+              [ "$up_rc" -ne 0 ] || return 0
+              if [ "$NOTHING_RECREATED" = true ]; then
+                echo "NEXT: fix the cause of the \`up\` error, then re-run this Deploy job (a bare 'docker compose up' here could start the new images with the old configuration)." >&2
+              else
+                echo "NEXT: fix the cause of the \`up\` error, then start ${RELEASE_VERSION} again:" >&2
+                echo "    cd ~/goldenhour && docker compose up -d --no-deps goldenhour-backend goldenhour-frontend" >&2
+              fi
+            }
+
             if [ "$check_rc" -eq 0 ]; then
               # Record what is now running, while its digest is still readable.
               #
@@ -324,6 +413,13 @@ jobs:
               # auto-rollback.sh exits 1 (rolled back) or 2 (manual action needed). Neither is success, and
               # a stray 0 must never turn a failed release into a green deploy.
               [ "$rollback_rc" -ne 0 ] || rollback_rc=2
+              # Exit 2 with a pin: the previous build was not verified (its own `up` may have failed).
+              if [ "$rollback_rc" -eq 2 ] && [ -f docker-compose.override.yml ]; then
+                echo "NEXT: production is pinned to the previous images. After reading the banner above, start them with:" >&2
+                echo "    cd ~/goldenhour && docker compose up -d --no-deps --force-recreate goldenhour-backend goldenhour-frontend" >&2
+              elif [ "$rollback_rc" -eq 2 ]; then
+                next_command_after_failed_up
+              fi
               exit "$rollback_rc"
             fi
             if [ "$check_rc" -eq 1 ]; then
@@ -331,6 +427,7 @@ jobs:
             else
               echo "Exit ${check_rc} is never a reason to roll back." >&2
             fi
+            next_command_after_failed_up
             exit "$check_rc"
 
   # Deploy was the only workflow in the repo with no failure notifier, which is

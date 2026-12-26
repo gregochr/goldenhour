@@ -5,6 +5,7 @@
 #
 # What it proves:
 #   - a failure BEFORE `up` never reaches a rollback (and never reaches the pull);
+#   - a failed `up` still reaches the checks, is never a pass, and leaves an untouched old release alone;
 #   - a release failure AFTER `up` with SMOKE_ENFORCE unset fails the job but does not roll back;
 #   - with SMOKE_ENFORCE=true it rolls back, and the rollback's 1 or 2 is the job's exit code;
 #   - inconclusive (3) and misconfigured (4) never roll back, enforced or not;
@@ -62,6 +63,7 @@ EOF
     cat > "$CASE/fixture/scripts/auto-rollback.sh" <<'EOF'
 #!/bin/bash
 echo "rollback $*" >> "$EVENTS"
+[ "${STUB_ROLLBACK_PIN:-0}" != 1 ] || echo "services: {}" > "$HOME/goldenhour/docker-compose.override.yml"
 exit "${STUB_ROLLBACK_RC:-1}"
 EOF
     cat > "$CASE/fixture/scripts/record-deployed-images.sh" <<'EOF'
@@ -83,8 +85,31 @@ esac
 EOF
     cat > "$CASE/bin/docker" <<'EOF'
 #!/bin/bash
+if [ "$1" = inspect ]; then
+    name="${@: -1}"
+    case "$name" in *backend) id="${STUB_BACKEND:-new}" ;; *) id="${STUB_FRONTEND:-new}" ;; esac
+    # What it was before `up`: "old". After `up`: whatever the case says each one became.
+    [ -f "$CASE_DIR/upped" ] || id=old
+    echo "inspect $3 $name" >> "$CASE_DIR/inspect.log"
+    [ "${STUB_INSPECT_FAIL:-0}" = 1 ] && { echo "Error: No such object: $name" >&2; exit 1; }
+    status=running
+    case "$id" in stopped) id=old; status=exited ;; new) status="${STUB_NEW_STATUS:-running}" ;; esac
+    case "$3" in
+        '{{.Id}}') echo "$id-$name" ;;
+        '{{.Id}} {{.State.Status}}') echo "$id-$name $status" ;;
+        '{{.State.Status}} {{.State.Error}}') echo "$status stub-error-of-$name" ;;
+        '{{.Created}}') echo "${STUB_CREATED:-2026-01-01T09:00:00.123456789Z}" ;;
+        *) echo "unexpected inspect $3" >&2; exit 99 ;;
+    esac
+    exit 0
+fi
 echo "docker $1 $2" >> "$EVENTS"
 if [ "$1" = run ]; then exit 1; fi
+if [ "$1 $2" = "compose up" ]; then : > "$CASE_DIR/upped"; exit "${STUB_UP_RC:-0}"; fi
+if [ "$1 $2" = "compose ps" ]; then
+    [ "${STUB_PS_FAIL:-0}" = 1 ] && { echo "ps is broken" >&2; exit 1; }
+    echo "STUB PS $3"
+fi
 exit 0
 EOF
     # The script makes /home/gregochr/... which a CI runner cannot; everything else goes to the real mkdir.
@@ -106,6 +131,7 @@ EOF
     export CASE_DIR="$CASE" EVENTS="$CASE/events.log" HOME="$CASE/home" RELEASE_VERSION=v9
     export PATH="$CASE/bin:$ORIGINAL_PATH"
     export SMOKE_DEPLOY_PASSWORD="$SECRET"
+    unset STUB_UP_RC STUB_BACKEND STUB_FRONTEND STUB_NEW_STATUS STUB_INSPECT_FAIL STUB_PS_FAIL STUB_CREATED STUB_ROLLBACK_PIN BACKUP_DIR
     unset STUB_BACKUP_RC STUB_HEALTH_RC STUB_SMOKE_RC STUB_ROLLBACK_RC STUB_ARCHIVE_FAIL SMOKE_ENFORCE SMOKE_LOGIN_REQUIRED
 }
 
@@ -123,6 +149,14 @@ assert_contains "the backup saw the OUTGOING nginx.conf (it runs before the new 
 assert_eq "the new nginx.conf was then written" "NEW nginx" "$(cat "$HOME/goldenhour/nginx.conf")"
 assert_contains "the backup is told where the compose directory is" "$EV" "compose_dir=$HOME/goldenhour"
 assert_contains "pull then up" "$EV" "docker compose"
+assert_eq "exactly these actions, in this order" "git fetch
+backup v9 nginx=OLD nginx compose_dir=$HOME/goldenhour
+docker compose pull
+docker compose up
+health --deploy --classify
+smoke version=v9 password=set login_required=unset
+record" "$EV"
+assert_not_contains "no talk of a failed up" "$OUT" "up failed"
 assert_contains "health runs with --deploy --classify" "$EV" "health --deploy --classify"
 assert_contains "the smoke sees the version and the password" "$EV" "smoke version=v9 password=set"
 assert_contains "images are recorded on success" "$EV" "record"
@@ -366,6 +400,176 @@ if command -v dash >/dev/null 2>&1; then
     assert_not_contains "dash: nothing unknown to it" "$OUT" "not found"
 else
     bad "dash is not installed: the plain sh case could not run"
+fi
+
+# ---- `docker compose up` fails ---------------------------------------------------------------------------------
+# The pre-release point the real backup script would have left; STUB_CREATED (January) is older than it.
+write_point() {
+    local dir="$HOME/goldenhour-backups/pre-release"
+    /bin/mkdir -p "$dir"
+    echo "OLD nginx" > "$dir/v9.nginx.conf"
+    echo "OLD compose" > "$dir/v9.docker-compose.yml"
+    printf '{\n  "taken_at": "2026-06-01T10:00:00Z",\n  "nginx_conf": "v9.nginx.conf",\n  "compose_file": "v9.docker-compose.yml"\n}\n' > "$dir/v9.json"
+}
+conf() { cat "$HOME/goldenhour/nginx.conf"; }
+compose() { cat "$HOME/goldenhour/docker-compose.yml"; }
+RETRY="docker compose up -d --no-deps goldenhour-backend goldenhour-frontend"
+PINNED_RETRY="docker compose up -d --no-deps --force-recreate goldenhour-backend goldenhour-frontend"
+
+# check: health/smoke exit codes, and what the job must answer with something recreated.
+for row in "0 0 3" "1 0 1" "0 1 1" "0 3 3" "3 0 3" "0 4 4"; do
+    read -r health smoke want <<<"$row"
+    for enforce in "" true; do
+        label="up fails, health $health smoke $smoke, SMOKE_ENFORCE=${enforce:-unset}"
+        echo "-- $label"
+        new_case
+        write_point
+        export STUB_UP_RC=17 STUB_HEALTH_RC="$health" STUB_SMOKE_RC="$smoke" SMOKE_ENFORCE="$enforce"
+        run_deploy
+        assert_eq "$label: exit" "$want" "$RC"
+        assert_contains "$label: the checks still ran" "$EV" "health --deploy --classify"
+        assert_contains "$label: says up failed, with its code" "$OUT" "docker compose up failed (exit 17)"
+        assert_not_contains "$label: never recorded" "$EV" "record"
+        assert_eq "$label: the new nginx.conf stays" "NEW nginx" "$(conf)"
+        if [[ "$want" = 1 && "$enforce" = true ]]; then
+            assert_contains "$label: rolls back" "$EV" "rollback v9"
+        else
+            assert_not_contains "$label: no rollback" "$EV" "rollback"
+            assert_contains "$label: says how to start it" "$OUT" "$RETRY"
+        fi
+    done
+done
+
+echo "-- up fails: the diagnostics are printed"
+new_case
+export STUB_UP_RC=1 STUB_NEW_STATUS=created
+run_deploy
+assert_contains "ps -a" "$OUT" "STUB PS -a"
+assert_contains "backend state and error" "$OUT" "goldenhour-backend: created stub-error-of-goldenhour-backend"
+assert_contains "frontend state and error" "$OUT" "goldenhour-frontend: created stub-error-of-goldenhour-frontend"
+assert_not_contains "no secret" "$OUT" "$SECRET"
+
+echo "-- up fails and the diagnostics fail too: the checks and the rollback still happen"
+new_case
+export STUB_UP_RC=1 STUB_PS_FAIL=1 STUB_INSPECT_FAIL=1 STUB_HEALTH_RC=1 SMOKE_ENFORCE=true
+run_deploy
+assert_eq "exit 1 (rolled back)" 1 "$RC"
+assert_contains "says it could not inspect" "$OUT" "goldenhour-backend: could not inspect: Error: No such object"
+assert_contains "checked" "$EV" "health --deploy --classify"
+assert_contains "rolled back" "$EV" "rollback v9"
+
+# Nothing recreated: whatever the checks say, the old release is serving.
+for row in "0 0" "1 0" "0 1" "0 4"; do
+    read -r health smoke <<<"$row"
+    label="up fails, nothing recreated, health $health smoke $smoke, enforced"
+    echo "-- $label"
+    new_case
+    write_point
+    export STUB_UP_RC=1 STUB_BACKEND=old STUB_FRONTEND=old STUB_HEALTH_RC="$health" STUB_SMOKE_RC="$smoke" SMOKE_ENFORCE=true
+    run_deploy
+    assert_eq "$label: exit 3" 3 "$RC"
+    assert_not_contains "$label: no rollback" "$EV" "rollback"
+    assert_not_contains "$label: not recorded" "$EV" "record"
+    assert_eq "$label: nginx.conf put back" "OLD nginx" "$(conf)"
+    assert_eq "$label: compose file put back" "OLD compose" "$(compose)"
+    assert_contains "$label: says so" "$OUT" "Put back the outgoing nginx.conf"
+    assert_contains "$label: says to re-run" "$OUT" "re-run this Deploy job"
+    assert_not_contains "$label: no bare up suggested" "$OUT" "$RETRY"
+done
+
+echo "-- nothing recreated: nginx.conf keeps its inode (it is a single-file bind mount)"
+new_case
+write_point
+export STUB_UP_RC=1 STUB_BACKEND=old STUB_FRONTEND=old
+before="$(stat -c %i "$HOME/goldenhour/nginx.conf")"
+run_deploy
+assert_eq "same inode" "$before" "$(stat -c %i "$HOME/goldenhour/nginx.conf")"
+
+echo "-- nothing recreated, BACKUP_DIR set: the point is read from there"
+new_case
+write_point
+mv "$HOME/goldenhour-backups" "$CASE/elsewhere"
+export STUB_UP_RC=1 STUB_BACKEND=old STUB_FRONTEND=old BACKUP_DIR="$CASE/elsewhere"
+run_deploy
+assert_eq "put back" "OLD nginx" "$(conf)"
+
+echo "-- nothing recreated, but the containers are newer than the kept point (a re-run of a live tag): not put back"
+new_case
+write_point
+export STUB_UP_RC=1 STUB_BACKEND=old STUB_FRONTEND=old STUB_CREATED=2026-06-01T10:00:01.5Z
+run_deploy
+assert_eq "exit 3" 3 "$RC"
+assert_eq "left alone" "NEW nginx" "$(conf)"
+assert_contains "says so" "$OUT" "Configuration NOT put back"
+
+echo "-- nothing recreated, no rollback point: said, not guessed"
+new_case
+export STUB_UP_RC=1 STUB_BACKEND=old STUB_FRONTEND=old
+run_deploy
+assert_eq "exit 3" 3 "$RC"
+assert_eq "left alone" "NEW nginx" "$(conf)"
+assert_contains "says so" "$OUT" "Configuration NOT put back"
+
+echo "-- nothing recreated, a point that saved no nginx.conf: says which file is still the new one"
+new_case
+write_point
+rm "$HOME/goldenhour-backups/pre-release/v9.nginx.conf"
+export STUB_UP_RC=1 STUB_BACKEND=old STUB_FRONTEND=old
+run_deploy
+assert_contains "warns" "$OUT" "could not put back the outgoing nginx.conf"
+assert_eq "compose still put back" "OLD compose" "$(compose)"
+
+# Partial: anything recreated, or an old container no longer running, is NOT "nothing recreated".
+for row in "new old" "old new" "stopped old" "old stopped"; do
+    read -r backend frontend <<<"$row"
+    label="up fails, backend $backend frontend $frontend"
+    echo "-- $label, containers unhealthy, enforced: rolls back"
+    new_case
+    write_point
+    export STUB_UP_RC=1 STUB_BACKEND="$backend" STUB_FRONTEND="$frontend" STUB_HEALTH_RC=1 SMOKE_ENFORCE=true
+    run_deploy
+    assert_eq "$label: exit 1" 1 "$RC"
+    assert_contains "$label: rolled back" "$EV" "rollback v9"
+    assert_eq "$label: config left for auto-rollback.sh" "NEW nginx" "$(conf)"
+done
+
+echo "-- the rollback's own up fails (exit 2, pin left): the exact next command"
+new_case
+export STUB_UP_RC=1 STUB_HEALTH_RC=1 SMOKE_ENFORCE=true STUB_ROLLBACK_RC=2 STUB_ROLLBACK_PIN=1
+run_deploy
+assert_eq "exit 2" 2 "$RC"
+assert_contains "names it" "$OUT" "cd ~/goldenhour && $PINNED_RETRY"
+assert_not_contains "not the unpinned one" "$OUT" "$RETRY"
+
+echo "-- the rollback refuses (exit 2, no pin) after a failed up: how to start the release"
+new_case
+export STUB_UP_RC=1 STUB_HEALTH_RC=1 SMOKE_ENFORCE=true STUB_ROLLBACK_RC=2
+run_deploy
+assert_eq "exit 2" 2 "$RC"
+assert_contains "names it" "$OUT" "cd ~/goldenhour && $RETRY"
+
+echo "-- a good up: a broken release says nothing about restarting"
+new_case
+export STUB_SMOKE_RC=1
+run_deploy
+assert_not_contains "no NEXT line" "$OUT" "NEXT:"
+
+if command -v dash >/dev/null 2>&1; then
+    echo "-- under dash: nothing recreated, and a partial failure"
+    new_case
+    write_point
+    export STUB_UP_RC=1 STUB_BACKEND=old STUB_FRONTEND=old SMOKE_ENFORCE=true
+    OUT="$(dash "$CASE/deploy-script.sh" 2>&1)"
+    RC=$?
+    assert_eq "dash: exit 3" 3 "$RC"
+    assert_eq "dash: put back" "OLD nginx" "$(conf)"
+    assert_not_contains "dash: nothing unknown to it" "$OUT" "not found"
+    new_case
+    export STUB_UP_RC=1 STUB_HEALTH_RC=1 SMOKE_ENFORCE=true
+    OUT="$(dash "$CASE/deploy-script.sh" 2>&1)"
+    RC=$?
+    assert_eq "dash: partial rolls back" 1 "$RC"
+    assert_contains "dash: rolled back" "$(cat "$EVENTS")" "rollback v9"
 fi
 
 echo "-- the secret never appears in any output"
