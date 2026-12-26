@@ -243,10 +243,7 @@ public class DynamicSchedulerService {
             // One job's bad configuration (or a failing status write) must never stop the jobs
             // after it from being scheduled: each row stands or falls alone.
             try {
-                configGates.align(config).ifPresent(announce -> {
-                    repository.save(config);
-                    announce.run();
-                });
+                configGates.align(config, repository::save);
                 if (config.getStatus() == SchedulerJobStatus.ACTIVE) {
                     scheduleJob(config);
                     catchUpIfMissed(config);
@@ -697,7 +694,8 @@ public class DynamicSchedulerService {
     /**
      * Computes the next fire time for a job config.
      *
-     * <p>For CRON jobs, uses {@link CronExpression#next(java.time.temporal.Temporal)} in the job's
+     * <p>For CRON jobs, uses
+     * {@link org.springframework.scheduling.support.CronExpression#next(java.time.temporal.Temporal)} in the job's
      * own zone, read from the injected clock.
      * For FIXED_DELAY jobs, adds the delay to the last completion time.
      * Returns {@code null} if the job is paused or disabled.

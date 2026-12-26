@@ -70,7 +70,7 @@ already stored). `received_at` is the poller's real clock.
   (it was only the literal `aurora.enabled`); it now reads `isActive()`, so the V224-seeded `DISABLED_BY_CONFIG` row becomes `ACTIVE`
   at startup once a key is set and stays disabled otherwise (no migration). A flag or key change needs a restart (the status syncs at startup).
   `DynamicSchedulerService` keeps its old 7-argument constructor (warnings off) for the many tests that build it;
-  Spring uses the 8-argument `@Autowired` one.
+  Spring uses the 9-argument `@Autowired` one.
 - Catalogue entry: `Purpose.FORECAST`, service "Met Office", no Claude. Its `why` says "On a repeating interval".
 
 ## Active at T (`WarningTimeline`)

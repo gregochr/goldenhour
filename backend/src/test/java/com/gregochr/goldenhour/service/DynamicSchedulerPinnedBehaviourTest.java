@@ -29,9 +29,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.scheduling.support.CronTrigger;
 import org.springframework.scheduling.support.SimpleTriggerContext;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -39,13 +41,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * Pins, call by call, what {@code DynamicSchedulerService} does around a fire, a start-up, a config gate and a
@@ -59,13 +67,15 @@ class DynamicSchedulerPinnedBehaviourTest {
     private static final String NIGHTLY = ForecastCycleJobs.NIGHTLY_JOB;
     private static final String CRON = "0 0 2 * * MON";
 
-    private final List<String> journal = new ArrayList<>();
+    private final List<String> journal = new CopyOnWriteArrayList<>();
     private final Map<String, SchedulerJobConfigEntity> rows = new HashMap<>();
     private final List<Runnable> scheduled = new ArrayList<>();
     private final Map<String, RuntimeException> failures = new HashMap<>();
     private final Map<String, Integer> updateCounts = new HashMap<>();
     private final List<Object> triggers = new ArrayList<>();
     private int futures;
+    private Instant typeChangedAt;
+    private Instant zoneChangedAt;
 
     private final AuroraProperties aurora = new AuroraProperties();
     private final WarningsProperties warnings = new WarningsProperties();
@@ -74,6 +84,7 @@ class DynamicSchedulerPinnedBehaviourTest {
     private SchedulerJobConfigRepository repository;
     private SchedulerFireLogRepository fireLog;
     private TaskScheduler taskScheduler;
+    private SolarCatchUpPolicy solarCatchUp;
     private DynamicSchedulerService service;
     private Logger logger;
     private ListAppender<ILoggingEvent> appender;
@@ -87,7 +98,14 @@ class DynamicSchedulerPinnedBehaviourTest {
                 case "findByJobKey" -> Optional.ofNullable(rows.get((String) call.getArgument(0)));
                 case "findAllByOrderByIdAsc" -> rows.values().stream()
                         .sorted((a, b) -> a.getId().compareTo(b.getId())).toList();
-                case "updateScheduleType", "updateScheduleAndTimeZone" -> updateCounts.getOrDefault(name, 1);
+                case "updateScheduleType" -> {
+                    typeChangedAt = call.getArgument(4);
+                    yield updateCounts.getOrDefault(name, 1);
+                }
+                case "updateScheduleAndTimeZone" -> {
+                    zoneChangedAt = call.getArgument(4);
+                    yield updateCounts.getOrDefault(name, 1);
+                }
                 default -> null;
             };
         });
@@ -108,10 +126,8 @@ class DynamicSchedulerPinnedBehaviourTest {
             return future(++futures);
         });
         aurora.setEnabled(true);
-        service = new DynamicSchedulerService(repository, fireLog, taskScheduler, aurora, warnings, ciSpend,
-                new SolarTriggerFactory(new SolarService(), new SolarReferencePoint("54.776", "-1.575")),
-                mock(SolarCatchUpPolicy.class),
-                Clock.fixed(NOW, ZoneOffset.UTC));
+        solarCatchUp = mock(SolarCatchUpPolicy.class);
+        service = serviceOn(taskScheduler, Clock.fixed(NOW, ZoneOffset.UTC));
         logger = (Logger) LoggerFactory.getLogger(DynamicSchedulerService.class);
         logger.setLevel(Level.DEBUG);
         appender = new ListAppender<>();
@@ -174,6 +190,38 @@ class DynamicSchedulerPinnedBehaviourTest {
         assertThat(Thread.interrupted()).isTrue();
         assertThat(journal).contains("job").last()
                 .isEqualTo("log.complete(7, " + NOW + ", SUCCEEDED, null, null)");
+    }
+
+    @Test
+    @DisplayName("the fire-log row and the last-fire field share the fire's own time; later times are read later")
+    void fire_times() {
+        DynamicSchedulerService ticking = serviceOn(taskScheduler, new TickingClock());
+        ticking.registerJobTarget(KEY, () -> { });
+        ticking.scheduleJob(row(1, KEY, ScheduleType.CRON, SchedulerJobStatus.ACTIVE));
+        journal.clear();
+
+        scheduled.getFirst().run();
+
+        assertThat(journal).containsExactly(
+                "log.save(" + KEY + " RUNNING SCHEDULED " + NOW + ")",
+                "repo.updateLastFireTime(" + KEY + ", " + NOW + ")",
+                "repo.updateLastCompletionTime(" + KEY + ", " + NOW.plusSeconds(1) + ")",
+                "log.complete(7, " + NOW.plusSeconds(2) + ", SUCCEEDED, null, null)");
+    }
+
+    @Test
+    @DisplayName("completing a fire that has no log row reads no clock")
+    void fire_noLogRow_readsNoExtraClock() {
+        TickingClock clock = new TickingClock();
+        DynamicSchedulerService ticking = serviceOn(taskScheduler, clock);
+        ticking.registerJobTarget(KEY, () -> { });
+        ticking.scheduleJob(row(1, KEY, ScheduleType.CRON, SchedulerJobStatus.ACTIVE));
+        failures.put("log.save", new IllegalStateException("db"));
+        int before = clock.reads;
+
+        scheduled.getFirst().run();
+
+        assertThat(clock.reads - before).isEqualTo(2);
     }
 
     static Stream<Throwable> thrown() {
@@ -248,6 +296,47 @@ class DynamicSchedulerPinnedBehaviourTest {
     }
 
     @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "log.save | Could not record the start of a fire of job 'tide_refresh'; the job runs unlogged: ",
+            "log.complete | Could not record the end of a fire of job 'tide_refresh': ",
+            "log.markOrphans | Could not sweep orphaned scheduler fires; startup continues: ",
+    })
+    @DisplayName("a line break in the job key or in an error never reaches a WARN line")
+    void warnLines_stripLineBreaks(String failing, String start) {
+        String key = "tide\nrefresh";
+        service.registerJobTarget(key, () -> { });
+        service.scheduleJob(row(1, key, ScheduleType.CRON, SchedulerJobStatus.ACTIVE));
+        appender.list.clear();
+        failures.put(failing, new IllegalStateException("db\ndown"));
+
+        if ("log.markOrphans".equals(failing)) {
+            service.sweepOrphanedFires();
+        } else {
+            scheduled.getFirst().run();
+        }
+
+        assertThat(logged()).containsExactly(tuple(Level.WARN, start + " java.lang.IllegalStateException: db_down"));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "ACTIVE | Disabled job 'tide_refresh' — config gate aurora.enabled is not satisfied (a switch is off "
+                    + "or a required key such as an API key is missing)",
+            "DISABLED_BY_CONFIG | Re-enabled job 'tide_refresh' as ACTIVE — aurora.enabled=true",
+    })
+    @DisplayName("a line break in the job key never reaches the config-gate lines")
+    void gateLines_stripLineBreaks(SchedulerJobStatus status, String line) {
+        switchGate("aurora.enabled", status == SchedulerJobStatus.DISABLED_BY_CONFIG);
+        SchedulerJobConfigEntity config = row(1, "tide\nrefresh", ScheduleType.CRON, status);
+        config.setConfigSource("aurora.enabled");
+        rows.put(config.getJobKey(), config);
+
+        service.initSchedules();
+
+        assertThat(logged()).contains(tuple(Level.INFO, line));
+    }
+
+    @ParameterizedTest
     @CsvSource({"199, 199", "200, 200", "201, 200"})
     @DisplayName("a summary is cut at exactly 200 characters")
     void summary_boundary(int length, int stored) {
@@ -277,6 +366,8 @@ class DynamicSchedulerPinnedBehaviourTest {
 
         assertThat(journal.getLast()).isEqualTo("log.complete(7, " + NOW + ", SUCCEEDED, null, null)");
         assertThat(journal).filteredOn(line -> line.startsWith("repo.save")).hasSize(3);
+        assertThat(rows.get(NIGHTLY).getCronExpression()).isEqualTo("0 0 3 * * *");
+        assertThat(rows.get(NIGHTLY).getStatus()).isEqualTo(SchedulerJobStatus.ACTIVE);
     }
 
     // ---------------------------------------------------------------------------------------
@@ -312,11 +403,18 @@ class DynamicSchedulerPinnedBehaviourTest {
         List<Arguments> cases = new ArrayList<>();
         String[] sources = {"aurora.enabled", "photocast.warnings.enabled", "photocast.ci-spend.enabled"};
         for (String source : sources) {
-            for (SchedulerJobStatus status : SchedulerJobStatus.values()) {
-                cases.add(Arguments.of(source, false, status, null));
-                cases.add(Arguments.of(source, true, status, null));
-            }
-            cases.add(Arguments.of(source, true, SchedulerJobStatus.DISABLED_BY_CONFIG, SchedulerJobStatus.PAUSED));
+            cases.add(Arguments.of(source, false, SchedulerJobStatus.ACTIVE, null,
+                    SchedulerJobStatus.DISABLED_BY_CONFIG));
+            cases.add(Arguments.of(source, false, SchedulerJobStatus.PAUSED, null,
+                    SchedulerJobStatus.DISABLED_BY_CONFIG));
+            cases.add(Arguments.of(source, false, SchedulerJobStatus.DISABLED_BY_CONFIG, null,
+                    SchedulerJobStatus.DISABLED_BY_CONFIG));
+            cases.add(Arguments.of(source, true, SchedulerJobStatus.ACTIVE, null, SchedulerJobStatus.ACTIVE));
+            cases.add(Arguments.of(source, true, SchedulerJobStatus.PAUSED, null, SchedulerJobStatus.PAUSED));
+            cases.add(Arguments.of(source, true, SchedulerJobStatus.DISABLED_BY_CONFIG, null,
+                    SchedulerJobStatus.ACTIVE));
+            cases.add(Arguments.of(source, true, SchedulerJobStatus.DISABLED_BY_CONFIG, SchedulerJobStatus.PAUSED,
+                    SchedulerJobStatus.PAUSED));
         }
         return cases.stream();
     }
@@ -324,38 +422,54 @@ class DynamicSchedulerPinnedBehaviourTest {
     @ParameterizedTest
     @MethodSource("gates")
     @DisplayName("each config source, on and off, from each stored status")
-    void startUp_gates(String source, boolean on, SchedulerJobStatus status, SchedulerJobStatus before) {
+    void startUp_gates(String source, boolean on, SchedulerJobStatus status, SchedulerJobStatus before,
+            SchedulerJobStatus expected) {
         switchGate(source, on);
         SchedulerJobConfigEntity config = row(1, KEY, ScheduleType.CRON, status);
         config.setConfigSource(source);
         config.setStatusBeforeConfigDisable(before);
+        config.setUpdatedAt(Instant.EPOCH);
         rows.put(KEY, config);
         service.registerJobTarget(KEY, () -> { });
+        Instant earliest = Instant.now();
 
         service.initSchedules();
 
-        boolean disabling = !on && status != SchedulerJobStatus.DISABLED_BY_CONFIG;
-        boolean restoring = on && status == SchedulerJobStatus.DISABLED_BY_CONFIG;
-        SchedulerJobStatus restored = before != null ? before : SchedulerJobStatus.ACTIVE;
-        SchedulerJobStatus expected = status;
-        if (disabling) {
-            expected = SchedulerJobStatus.DISABLED_BY_CONFIG;
-        } else if (restoring) {
-            expected = restored;
-        }
+        boolean changed = expected != status;
+        boolean disabled = changed && expected == SchedulerJobStatus.DISABLED_BY_CONFIG;
         assertThat(config.getStatus()).isEqualTo(expected);
-        assertThat(config.getStatusBeforeConfigDisable()).isEqualTo(disabling ? status : null);
-        assertThat(journal).filteredOn(line -> line.startsWith("repo.save"))
-                .hasSize(disabling || restoring ? 1 : 0);
+        assertThat(config.getStatusBeforeConfigDisable()).isEqualTo(disabled ? status : null);
+        assertThat(journal).filteredOn(line -> line.startsWith("repo.save")).hasSize(changed ? 1 : 0);
         assertThat(journal.contains("scheduler.schedule()")).isEqualTo(expected == SchedulerJobStatus.ACTIVE);
-        if (disabling) {
+        if (changed) {
+            assertThat(config.getUpdatedAt()).isBetween(earliest, Instant.now());
+        }
+        if (disabled) {
             assertThat(logged()).contains(tuple(Level.INFO, "Disabled job '" + KEY + "' — config gate " + source
                     + " is not satisfied (a switch is off or a required key such as an API key is missing)"));
-        }
-        if (restoring) {
+        } else if (changed) {
             assertThat(logged()).contains(tuple(Level.INFO,
-                    "Re-enabled job '" + KEY + "' as " + restored + " — " + source + "=true"));
+                    "Re-enabled job '" + KEY + "' as " + expected + " — " + source + "=true"));
         }
+    }
+
+    @Test
+    @DisplayName("a catch-up that fails is logged and does not count the row as failed to schedule")
+    void startUp_catchUpFails() {
+        SchedulerJobConfigEntity solar = row(1, NIGHTLY, ScheduleType.SOLAR_OFFSET, SchedulerJobStatus.ACTIVE);
+        solar.setSolarEvent(SolarEvent.SUNRISE);
+        solar.setSolarOffsetMinutes(255);
+        rows.put(NIGHTLY, solar);
+        service.registerJobTarget(NIGHTLY, () -> { });
+        when(solarCatchUp.reasonToRun(solar)).thenThrow(new IllegalStateException("db"));
+        appender.list.clear();
+
+        service.initSchedules();
+
+        assertThat(logged()).contains(
+                tuple(Level.ERROR, "Catch-up check for solar job '" + NIGHTLY
+                        + "' failed; its normal schedule is unaffected"),
+                tuple(Level.INFO, "Dynamic scheduler initialised — 1 job(s) configured, 0 failed to schedule"));
     }
 
     @Test
@@ -394,6 +508,49 @@ class DynamicSchedulerPinnedBehaviourTest {
                 .hasMessage("Job '" + KEY + "' is disabled by config (aurora.enabled)");
 
         assertThat(journal).containsExactly("repo.findByJobKey(" + KEY + ")");
+    }
+
+    @Test
+    @DisplayName("pause cancels the live schedule before it saves the row")
+    void pause_cancelsThenSaves() {
+        rows.put(KEY, row(1, KEY, ScheduleType.CRON, SchedulerJobStatus.ACTIVE));
+        service.registerJobTarget(KEY, () -> { });
+        service.scheduleJob(rows.get(KEY));
+        journal.clear();
+
+        service.pause(KEY);
+
+        assertThat(journal).containsExactly("repo.findByJobKey(" + KEY + ")", "future1.cancel(false)",
+                "repo.save(" + KEY + " PAUSED)", "repo.updateScheduleChangedAt(" + KEY + ", " + NOW + ")");
+    }
+
+    @Test
+    @DisplayName("a refused pause of a job switched off by config leaves its live schedule alone")
+    void pause_offKeepsSchedule() {
+        rows.put(KEY, row(1, KEY, ScheduleType.CRON, SchedulerJobStatus.ACTIVE));
+        service.registerJobTarget(KEY, () -> { });
+        service.scheduleJob(rows.get(KEY));
+        rows.get(KEY).setStatus(SchedulerJobStatus.DISABLED_BY_CONFIG);
+        journal.clear();
+
+        assertThatThrownBy(() -> service.pause(KEY)).isExactlyInstanceOf(JobDisabledByConfigException.class);
+
+        assertThat(journal).containsExactly("repo.findByJobKey(" + KEY + ")");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"update", "switch"})
+    @DisplayName("an edit and a type switch stamp the time they were made")
+    void changes_stampUpdatedAt(String action) {
+        SchedulerJobConfigEntity config = row(1, KEY, ScheduleType.CRON, SchedulerJobStatus.PAUSED);
+        config.setUpdatedAt(Instant.EPOCH);
+        rows.put(KEY, config);
+        Instant earliest = Instant.now();
+
+        act(action);
+
+        Instant stamped = "update".equals(action) ? config.getUpdatedAt() : typeChangedAt;
+        assertThat(stamped).isBetween(earliest, Instant.now());
     }
 
     @ParameterizedTest
@@ -499,7 +656,8 @@ class DynamicSchedulerPinnedBehaviourTest {
                 .isExactlyInstanceOf(IllegalStateException.class)
                 .hasMessage("Job '" + NIGHTLY + "' schedule type was not updated");
 
-        assertThat(journal).hasSize(2);
+        assertThat(journal).containsExactly("repo.findByJobKey(" + NIGHTLY + ")",
+                "repo.updateScheduleType(1, CRON, null, null, " + typeChangedAt + ")");
     }
 
     @ParameterizedTest
@@ -559,6 +717,23 @@ class DynamicSchedulerPinnedBehaviourTest {
     }
 
     @Test
+    @DisplayName("an invalid cron keeps the parser's own exception as its cause")
+    void update_cronCause() {
+        rows.put(KEY, row(1, KEY, ScheduleType.CRON, SchedulerJobStatus.ACTIVE));
+
+        assertThatThrownBy(() -> service.updateSchedule(KEY, "bad", null))
+                .hasMessage("Invalid cron expression: bad")
+                .hasCauseExactlyInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("a refused zone is quoted as it was sent")
+    void zone_quotedAsSent() {
+        assertThatThrownBy(() -> DynamicSchedulerService.normaliseScheduleZone(" Europe/Paris "))
+                .hasMessage("timeZone must be Europe/London or UTC, got ' Europe/Paris '");
+    }
+
+    @Test
     @DisplayName("a zone change that writes no row throws before the stamp and the reload")
     void update_zoneNotWritten() {
         rows.put(KEY, row(1, KEY, ScheduleType.CRON, SchedulerJobStatus.ACTIVE));
@@ -569,7 +744,8 @@ class DynamicSchedulerPinnedBehaviourTest {
                 .isExactlyInstanceOf(IllegalStateException.class)
                 .hasMessage("Job '" + KEY + "' schedule was not updated");
 
-        assertThat(journal).hasSize(2);
+        assertThat(journal).containsExactly("repo.findByJobKey(" + KEY + ")",
+                "repo.updateScheduleAndTimeZone(1, " + CRON + ", 60000, Europe/London, " + zoneChangedAt + ")");
     }
 
     @Test
@@ -583,7 +759,7 @@ class DynamicSchedulerPinnedBehaviourTest {
 
         assertThatThrownBy(() -> service.updateSchedule(KEY, "0 0 3 * * *", null)).hasMessage("db");
 
-        assertThat(journal).hasSize(2);
+        assertThat(journal).containsExactly("repo.findByJobKey(" + KEY + ")", "repo.save(" + KEY + " ACTIVE)");
     }
 
     @ParameterizedTest
@@ -601,22 +777,65 @@ class DynamicSchedulerPinnedBehaviourTest {
         assertThat(journal).isEmpty();
     }
 
-    @Test
+    @ParameterizedTest
+    @CsvSource({
+            "2031-03-30T12:00:00Z, 0 59 22 * * *, true",
+            "2031-03-30T12:00:00Z, 0 0 23 * * *, false",
+            "2031-10-26T12:00:00Z, 0 59 23 * * *, true",
+            "2031-10-26T12:00:00Z, 0 0 0 * * *, false",
+    })
     @DisplayName("London clock changes: tonight ends at 23:59 UK, in winter and in summer")
-    void firesLaterTodayUk_clockChanges() {
-        for (String[] day : new String[][] {
-                {"2031-03-30T12:00:00Z", "0 59 22 * * *", "0 0 23 * * *"},
-                {"2031-10-26T12:00:00Z", "0 59 23 * * *", "0 0 0 * * *"}}) {
-            DynamicSchedulerService at = new DynamicSchedulerService(repository, fireLog, taskScheduler, aurora,
-                    mock(SolarTriggerFactory.class), mock(SolarCatchUpPolicy.class),
-                    Clock.fixed(Instant.parse(day[0]), ZoneOffset.UTC));
-            SchedulerJobConfigEntity config = row(1, KEY, ScheduleType.CRON, SchedulerJobStatus.ACTIVE);
-            rows.put(KEY, config);
-            config.setCronExpression(day[1]);
-            assertThat(at.firesLaterTodayUk(KEY)).isTrue();
-            config.setCronExpression(day[2]);
-            assertThat(at.firesLaterTodayUk(KEY)).isFalse();
+    void firesLaterTodayUk_clockChanges(Instant now, String cron, boolean tonight) {
+        DynamicSchedulerService at = serviceOn(taskScheduler, Clock.fixed(now, ZoneOffset.UTC));
+        SchedulerJobConfigEntity config = row(1, KEY, ScheduleType.CRON, SchedulerJobStatus.ACTIVE);
+        config.setCronExpression(cron);
+        rows.put(KEY, config);
+
+        assertThat(at.firesLaterTodayUk(KEY)).isEqualTo(tonight);
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // The schedule lock
+    // ---------------------------------------------------------------------------------------
+
+    @Test
+    @DisplayName("a second install waits while the first is between scheduling and recording its future")
+    void install_isLocked() throws Exception {
+        CountDownLatch firstInside = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        CountDownLatch secondInside = new CountDownLatch(1);
+        AtomicInteger calls = new AtomicInteger();
+        TaskScheduler slow = mock(TaskScheduler.class, call -> {
+            int number = calls.incrementAndGet();
+            if (number == 1) {
+                firstInside.countDown();
+                assertThat(release.await(10, TimeUnit.SECONDS)).isTrue();
+            } else {
+                secondInside.countDown();
+            }
+            return future(number);
+        });
+        DynamicSchedulerService locked = serviceOn(slow, Clock.fixed(NOW, ZoneOffset.UTC));
+        locked.registerJobTarget(KEY, () -> { });
+        SchedulerJobConfigEntity config = row(1, KEY, ScheduleType.CRON, SchedulerJobStatus.ACTIVE);
+        Thread first = new Thread(() -> locked.scheduleJob(config));
+        Thread second = new Thread(() -> locked.scheduleJob(config));
+        ReentrantLock lock = (ReentrantLock) ReflectionTestUtils.getField(locked, "scheduleLock");
+
+        first.start();
+        assertThat(firstInside.await(10, TimeUnit.SECONDS)).isTrue();
+        second.start();
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (!lock.hasQueuedThread(second) && secondInside.getCount() > 0 && System.nanoTime() < deadline) {
+            Thread.onSpinWait();
         }
+        boolean queued = lock.hasQueuedThread(second);
+        release.countDown();
+        first.join(10_000);
+        second.join(10_000);
+
+        assertThat(queued).isTrue();
+        assertThat(journal).containsExactly("future1.cancel(false)");
     }
 
     // ---------------------------------------------------------------------------------------
@@ -652,6 +871,33 @@ class DynamicSchedulerPinnedBehaviourTest {
     private static SchedulerJobConfigEntity row(long id, String key, ScheduleType type, SchedulerJobStatus status) {
         return SchedulerJobConfigEntity.builder().id(id).jobKey(key).displayName(key).scheduleType(type)
                 .cronExpression(CRON).fixedDelayMs(60_000L).status(status).build();
+    }
+
+    private DynamicSchedulerService serviceOn(TaskScheduler scheduler, Clock clock) {
+        return new DynamicSchedulerService(repository, fireLog, scheduler, aurora, warnings, ciSpend,
+                new SolarTriggerFactory(new SolarService(), new SolarReferencePoint("54.776", "-1.575")),
+                solarCatchUp, clock);
+    }
+
+    /** Moves on one second at every read. */
+    private static final class TickingClock extends Clock {
+
+        private int reads;
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return NOW.plusSeconds(reads++);
+        }
     }
 
     private List<Tuple> logged() {

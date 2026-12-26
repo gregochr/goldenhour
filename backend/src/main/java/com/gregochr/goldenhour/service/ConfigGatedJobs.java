@@ -6,17 +6,18 @@ import com.gregochr.goldenhour.config.WarningsProperties;
 import com.gregochr.goldenhour.entity.SchedulerJobConfigEntity;
 import com.gregochr.goldenhour.entity.SchedulerJobStatus;
 import com.gregochr.goldenhour.exception.JobDisabledByConfigException;
+import com.gregochr.goldenhour.util.LogSanitizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.time.Instant;
-import java.util.Optional;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 /**
  * The jobs that configuration switches off and on, named by their row's {@code config_source}, for
- * {@link DynamicSchedulerService}. It changes rows but never saves them: the service does. It logs under the
- * service's name.
+ * {@link DynamicSchedulerService}. A changed row is saved only by the function the service passes in, so the
+ * service decides how rows are saved. It logs under the service's name.
  */
 final class ConfigGatedJobs {
 
@@ -60,13 +61,13 @@ final class ConfigGatedJobs {
      * ACTIVE would promote {@code aurora_batch_evaluation} — deliberately seeded PAUSED — into a
      * running job on the first off/on toggle, which is the very spend this method prevents.
      *
-     * @param config the job configuration, updated in place when the flag disagrees
-     * @return empty when the row was not changed; else the line to log once the caller has saved it
+     * @param config the job configuration, updated and saved when the flag disagrees
+     * @param save   stores a changed row; nothing is logged if it throws
      */
-    Optional<Runnable> align(SchedulerJobConfigEntity config) {
+    void align(SchedulerJobConfigEntity config, Consumer<SchedulerJobConfigEntity> save) {
         BooleanSupplier gate = configGateFor(config.getConfigSource());
         if (gate == null) {
-            return Optional.empty();
+            return;
         }
 
         if (!gate.getAsBoolean()) {
@@ -74,9 +75,10 @@ final class ConfigGatedJobs {
                 config.setStatusBeforeConfigDisable(config.getStatus());
                 config.setStatus(SchedulerJobStatus.DISABLED_BY_CONFIG);
                 config.setUpdatedAt(Instant.now());
-                return Optional.of(() -> LOG.info(
-                        "Disabled job '{}' — config gate {} is not satisfied (a switch is off or a required key"
-                                + " such as an API key is missing)", config.getJobKey(), config.getConfigSource()));
+                save.accept(config);
+                LOG.info("Disabled job '{}' — config gate {} is not satisfied (a switch is off or a required key"
+                        + " such as an API key is missing)", LogSanitizer.sanitize(config.getJobKey()),
+                        LogSanitizer.sanitize(config.getConfigSource()));
             }
         } else if (config.getStatus() == SchedulerJobStatus.DISABLED_BY_CONFIG) {
             SchedulerJobStatus restored = config.getStatusBeforeConfigDisable() != null
@@ -85,10 +87,10 @@ final class ConfigGatedJobs {
             config.setStatus(restored);
             config.setStatusBeforeConfigDisable(null);
             config.setUpdatedAt(Instant.now());
-            return Optional.of(() -> LOG.info("Re-enabled job '{}' as {} — {}=true", config.getJobKey(), restored,
-                    config.getConfigSource()));
+            save.accept(config);
+            LOG.info("Re-enabled job '{}' as {} — {}=true", LogSanitizer.sanitize(config.getJobKey()), restored,
+                    LogSanitizer.sanitize(config.getConfigSource()));
         }
-        return Optional.empty();
     }
 
     /**

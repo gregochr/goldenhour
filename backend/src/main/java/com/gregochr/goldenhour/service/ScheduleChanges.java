@@ -53,10 +53,7 @@ final class ScheduleChanges {
             }
             newZone = normaliseZone(zoneChange.timeZone());
         }
-        if (type == ScheduleType.CRON && cronExpression != null) {
-            validateCron(cronExpression);
-            newCron = cronExpression;
-        } else if (type == ScheduleType.SOLAR_OFFSET && cronExpression != null) {
+        if ((type == ScheduleType.CRON || type == ScheduleType.SOLAR_OFFSET) && cronExpression != null) {
             // A solar job's cron is its fallback and revert target; it may be corrected here.
             validateCron(cronExpression);
             newCron = cronExpression;
