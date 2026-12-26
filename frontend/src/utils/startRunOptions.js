@@ -45,6 +45,12 @@ export const START_GROUPS = [
   },
 ];
 
+/** The option with this key. */
+export const startOption = (key) => START_GROUPS.flatMap((g) => g.options).find((o) => o.key === key);
+
+/** What the panel says while a run it did not send is still out. */
+export const waitingLine = (key) => `${startOption(key).name} was sent. Waiting for an answer.`;
+
 /** The sentence a 409 shows, whichever option was started. */
 export const BUSY_MESSAGE = 'A run is already in progress. Wait for it to finish.';
 

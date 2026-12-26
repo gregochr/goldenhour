@@ -1,9 +1,10 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { getAuroraForecastPreview, runAuroraForecast } from '../api/auroraApi';
 import { compareText } from '../utils/compareText.js';
 import { AURORA_FORECAST_RUN, claimPaidRun, keepRunAnswer, releasePaidRun, runSession } from '../utils/paidRuns.js';
 import { noAnswer } from '../utils/placeSentences.js';
 import { BUSY_MESSAGE, UNANSWERED_START } from '../utils/startRunOptions.js';
+import useOnScreen from './useOnScreen.js';
 import usePaidRunOut from './usePaidRunOut.js';
 
 /** What a failed forecast says. */
@@ -31,12 +32,7 @@ export default function useAuroraForecastRun({ onClose, onComplete }) {
   const runOut = usePaidRunOut(AURORA_FORECAST_RUN);
   const running = runOut || done;
   const [error, setError] = useState(null);
-  // Set in the effect as well as cleared, so that StrictMode's second mount counts as mounted.
-  const mounted = useRef(false);
-  useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; };
-  }, []);
+  const isHere = useOnScreen();
 
   // Fetch the 3-night preview on mount. loading/error already start at their
   // pending values (true/null), so no synchronous reset is needed here.
@@ -89,7 +85,7 @@ export default function useAuroraForecastRun({ onClose, onComplete }) {
       const message = failureLine(err);
       setError(message);
       // With the dialog gone, no one else would say it: the Start a run panel does.
-      if (!mounted.current) keepRunAnswer({ option: 'aurora-forecast', type: 'error', message }, sentIn);
+      if (!isHere()) keepRunAnswer({ option: 'aurora-forecast', type: 'error', message }, sentIn);
     } finally {
       releasePaidRun(AURORA_FORECAST_RUN);
     }

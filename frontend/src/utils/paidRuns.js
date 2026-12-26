@@ -59,8 +59,8 @@ export function releasePaidRun(key) {
 /** @returns {boolean} whether that run is out */
 export const isPaidRunOut = (key) => running.has(key);
 
-/** @returns {boolean} whether any Start a run option's request is out (the aurora forecast has its own key) */
-export const isAnyStartRunOut = () => [...running].some((key) => key.startsWith('start:'));
+/** @returns {string|null} the Start a run option whose request is out (the aurora forecast has its own key) */
+export const startRunOut = () => [...running].find((key) => key.startsWith('start:'))?.slice('start:'.length) ?? null;
 
 /** @returns {number} read when a request is sent, so that an answer that outlives the sign-in is dropped */
 export const runSession = () => session;

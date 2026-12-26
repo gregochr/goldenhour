@@ -4,8 +4,8 @@ import { enrichBortle } from '../api/auroraApi';
 import { submitScheduledBatch, submitJfdiBatch } from '../api/batchApi';
 import { runBriefing } from '../api/briefingApi.js';
 import {
-  claimPaidRun, dropRunAnswer, isAnyStartRunOut, keepRunAnswer, releasePaidRun, runAnswer,
-  runSession, startRunKey, subscribePaidRuns,
+  claimPaidRun, dropRunAnswer, keepRunAnswer, releasePaidRun, runAnswer,
+  runSession, startRunKey, startRunOut, subscribePaidRuns,
 } from '../utils/paidRuns.js';
 import { BUSY_MESSAGE, UNANSWERED_START } from '../utils/startRunOptions.js';
 import { apiErrorMessage } from '../utils/apiError.js';
@@ -31,13 +31,14 @@ function useKeptAnswer(setRunStatus, onAnswerSaid) {
 }
 
 /**
- * Whether any option's request is out. Followed with state, not {@code useSyncExternalStore}: that renders at once,
- * which splits an answer's updates (the run to open, the list to reload) into two renders, and the run is read twice.
+ * The option whose request is out, or null. Followed with state, not {@code useSyncExternalStore}: that renders at
+ * once, which splits an answer's updates (the run to open, the list to reload) into two renders, and the run is read
+ * twice.
  */
-function useAnyStartRunOut() {
-  const [out, setOut] = useState(isAnyStartRunOut);
+function useStartRunOut() {
+  const [out, setOut] = useState(startRunOut);
   useEffect(() => {
-    const follow = () => setOut(isAnyStartRunOut());
+    const follow = () => setOut(startRunOut());
     // Asked again here: a claim may have changed between the render and this subscription.
     follow();
     return subscribePaidRuns(follow);
@@ -57,18 +58,20 @@ function useAnyStartRunOut() {
  * @param {(jobRunId: number) => void} args.onRunStarted called after a start that returned a job run id
  * @param {(message: string) => void} args.onFinished called after a start with no id, with the line to toast
  * @param {(option: string) => void} [args.onAnswerSaid] told which option a kept answer belongs to
- * @returns {{anyRunning: boolean, start: (key: string, regionIds: (number[]|null)) => void}} {@code regionIds} is
- *     read by the two batch options only, and nothing is sent while anything is running
+ * @returns {{anyRunning: boolean, optionOut: (string|null), start: (key: string, regionIds: (number[]|null)) => void}}
+ *     {@code optionOut} is the option whose request is out; {@code regionIds} is read by the two batch options only,
+ *     and nothing is sent while anything is running
  */
 export default function useStartRun({ runState, onRunStarted, onFinished, onAnswerSaid = undefined }) {
   const { setRunStatus, runningAuroraForecast, isHere } = runState;
-  const anyRunning = useAnyStartRunOut() || Boolean(runningAuroraForecast);
+  const optionOut = useStartRunOut();
+  const anyRunning = optionOut !== null || Boolean(runningAuroraForecast);
   useKeptAnswer(setRunStatus, onAnswerSaid);
 
   const execute = async (option, call, failure, noIdMessage = (result) => result?.status || 'Started.') => {
     const key = startRunKey(option);
     // Asked of the store, so that two presses in one tick make one request.
-    if (runningAuroraForecast || isAnyStartRunOut() || !claimPaidRun(key)) return;
+    if (runningAuroraForecast || startRunOut() !== null || !claimPaidRun(key)) return;
     const sentIn = runSession();
     setRunStatus(null);
     let result;
@@ -132,5 +135,5 @@ export default function useStartRun({ runState, onRunStarted, onFinished, onAnsw
     }
   };
 
-  return { anyRunning, start };
+  return { anyRunning, optionOut, start };
 }

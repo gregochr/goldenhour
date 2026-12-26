@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import StartRunPanel, { useStartRunState } from '../components/runs/StartRunPanel.jsx';
 import apiClient from '../api/axiosClient.js';
-import { forgetRunAnswers, runAnswer } from '../utils/paidRuns.js';
+import {
+  claimPaidRun, forgetRunAnswers, releasePaidRun, runAnswer, startRunKey,
+} from '../utils/paidRuns.js';
 import { UNANSWERED_START } from '../utils/startRunOptions.js';
 
 // What a start button says to an admin who left the screen before it answered.
@@ -74,6 +76,48 @@ describe('Leaving Runs with a start out', () => {
     expect(apiClient.post).toHaveBeenCalledTimes(1);
   });
 
+  const WAITING = 'Tide history was sent. Waiting for an answer.';
+
+  it('names the run still out, by its own option, as a status and not an alert', async () => {
+    await sendAndLeave('tide-history');
+
+    await visit();
+
+    expect(chosen('tide-history')).toBe('true');
+    expect(screen.getByTestId('start-run-status-ok')).toHaveTextContent(WAITING);
+    expect(screen.getByTestId('start-run-status-error')).toBeEmptyDOMElement();
+  });
+
+  it('names it to a panel closed and opened again, and the answer replaces the line', async () => {
+    await visit();
+    await click('start-option-tide-history');
+    await click('start-run-submit');
+    // The panel that sent it says nothing: the reader has just pressed.
+    expect(said()).toBe('');
+    await click('toggle-panel');
+
+    await click('toggle-panel');
+    expect(said()).toBe(WAITING);
+    await refuse({ status: 500 });
+
+    expect(said()).toBe('Tide backfill failed. Check the logs.');
+    expect(chosen('tide-history')).toBe('true');
+  });
+
+  it('sees a run that answers between the panel drawing and listening', async () => {
+    claimPaidRun(startRunKey('tide-data'));
+    // A layout effect runs after the render and before any effect that subscribes.
+    function Release() {
+      useLayoutEffect(() => { releasePaidRun(startRunKey('tide-data')); }, []);
+      return null;
+    }
+
+    render(<><View /><Release /></>);
+    await settle();
+
+    expect(submit()).toHaveAttribute('aria-disabled', 'false');
+  });
+
   it.each([
     ['refused', () => refuse({ status: 409, data: { error: REFUSAL } }), REFUSAL],
     ['failed', () => refuse({ status: 500 }), 'Tide backfill failed. Check the logs.'],
@@ -102,6 +146,22 @@ describe('Leaving Runs with a start out', () => {
     expect(said()).toBe('Tide backfill failed. Check the logs.');
     expect(chosen('tide-history')).toBe('true');
     expect(submit()).toHaveAttribute('aria-disabled', 'false');
+  });
+
+  it('brings a line into view, and leaves the page alone with none', async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    try {
+      await visit();
+      expect(scrolled).not.toHaveBeenCalled();
+      await click('start-run-submit');
+      await refuse({ status: 500 });
+
+      expect(scrolled.mock.contexts).toEqual([screen.getByTestId('start-run-panel-footer')]);
+      expect(scrolled).toHaveBeenCalledWith({ block: 'nearest' });
+    } finally {
+      delete Element.prototype.scrollIntoView;
+    }
   });
 
   it('says a run with a job run id that started while away', async () => {
@@ -156,6 +216,17 @@ describe('Leaving the aurora forecast while its run is out', () => {
 
     expect(said()).toBe(line);
     expect(chosen('aurora-forecast')).toBe('true');
+  });
+
+  it('leaves a failure to the dialog while that is open, so it is said once', async () => {
+    await visit();
+    await send();
+
+    await refuse({ status: 500 });
+
+    expect(screen.getByText('Aurora forecast run failed. Check the logs for details.')).toBeInTheDocument();
+    expect(runAnswer()).toBeNull();
+    expect(said()).toBe('');
   });
 
   it('keeps a failure for the panel that went with its dialog, the screen still up', async () => {

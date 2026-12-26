@@ -114,6 +114,43 @@ test.describe('The ☰ menu and Operations', () => {
     expect(page.url()).not.toMatch(/#manage/);
   });
 
+  // jsdom has no layout, so only here: the answer to a run sent before the admin left is in view above the buttons.
+  for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 780 }]) {
+    test(`Start a run: a refusal that arrives after leaving and returning is on screen at ${size.width}px`, async ({ page, hygiene }) => {
+      const url = /\/api\/forecast\/run\/tide\/backfill/;
+      // The 409 is provoked here on purpose.
+      hygiene.expect({ kind: 'response', match: url });
+      hygiene.expect({ kind: 'console', match: url });
+      let refuse;
+      const held = new Promise((resolve) => { refuse = resolve; });
+      await page.route(url, async (route) => {
+        await held;
+        await route.fulfill({ status: 409, contentType: 'application/json', body: '{"error":"A tide history backfill started at 14:05 is still going. Its results will arrive by themselves."}' });
+      });
+      await page.setViewportSize(size);
+      await loginAndWaitForForecast(page, 'admin');
+      await openOperations(page);
+      await page.evaluate(() => { window.location.hash = 'manage/runs/start'; });
+      await page.getByTestId('start-option-tide-history').click();
+      await page.getByTestId('start-run-submit').click();
+      await page.getByTestId('operations-back').click();
+      await openOperations(page);
+      await page.evaluate(() => { window.location.hash = 'manage/runs/start'; });
+      const line = page.getByTestId('start-run-status');
+      await expect(line).toHaveText('Tide history was sent. Waiting for an answer.');
+      refuse();
+      await expect(line).toContainText('still going');
+
+      await expect(line).toBeInViewport({ ratio: 1 });
+      await expect(page.getByTestId('start-run-submit')).toBeInViewport({ ratio: 1 });
+      // Uncovered: what is drawn at its middle is the line itself.
+      expect(await line.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      })).toBe(true);
+    });
+  }
+
   test('an admin\'s #manage/runs link opens Operations on load', async ({ page }) => {
     await loginAndWaitForForecast(page, 'admin');
     await page.evaluate(() => window.history.replaceState(null, '', '/#manage/runs'));

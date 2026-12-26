@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useAuth } from '../../context/AuthContext';
 import { useAuroraStatus } from '../../hooks/useAuroraStatus.js';
@@ -11,9 +11,10 @@ import StartRunFooter from './StartRunFooter.jsx';
 import StartRunOptions from './StartRunOptions.jsx';
 import StartRunSimulationRow from './StartRunSimulationRow.jsx';
 import StartRunStatus from './StartRunStatus.jsx';
+import useOnScreen from '../../hooks/useOnScreen.js';
 import usePaidRunOut from '../../hooks/usePaidRunOut.js';
 import { AURORA_FORECAST_RUN, keepRunAnswer, runSession } from '../../utils/paidRuns.js';
-import { BUSY_MESSAGE, isBatchOption } from '../../utils/startRunOptions.js';
+import { BUSY_MESSAGE, isBatchOption, waitingLine } from '../../utils/startRunOptions.js';
 
 /**
  * The Start a run panel's status line, and what is true of the view holding it. {@code RunsView} holds them (not the
@@ -29,13 +30,7 @@ export function useStartRunState() {
   const [runStatus, setRunStatus] = useState(null);
   const [taken, setTaken] = useState(false);
   const runningAuroraForecast = usePaidRunOut(AURORA_FORECAST_RUN);
-  const here = useRef(false);
-  // Set in the effect as well as cleared, so that StrictMode's second mount counts as here.
-  useEffect(() => {
-    here.current = true;
-    return () => { here.current = false; };
-  }, []);
-  const isHere = useCallback(() => here.current, []);
+  const isHere = useOnScreen();
   return { runningAuroraForecast, taken, setTaken, runStatus, setRunStatus, isHere };
 }
 
@@ -73,10 +68,25 @@ function useTakenRun({ taken, setTaken }, onRunStarted, onFinished) {
   return { taken, setTaken, runStarted, finished, forecastFinished };
 }
 
-/** The status line: busy with a run sent from elsewhere, else the panel's own message, else that its run started. */
-function statusLine(busy, runStatus, taken) {
+/**
+ * The run that is out and that this opening of the panel did not send, which is then the chosen option.
+ */
+function useWaitingRun(optionOut, selected, setSelected) {
+  const [sent, markSent] = useState(null);
+  const waitingFor = optionOut === sent ? null : optionOut;
+  if (waitingFor && waitingFor !== selected) setSelected(waitingFor);
+  return { waitingFor, markSent };
+}
+
+/**
+ * The status line: busy with an aurora run sent from elsewhere, else the panel's own message, else that a run it did
+ * not send is still out, else that its run started.
+ */
+function statusLine({ busy, runStatus, waitingFor, taken }) {
   if (busy) return { type: 'error', message: BUSY_MESSAGE };
-  return runStatus ?? (taken ? STARTED : null);
+  if (runStatus) return runStatus;
+  if (waitingFor) return { type: 'waiting', message: waitingLine(waitingFor) };
+  return taken ? STARTED : null;
 }
 
 /** The line to toast when the aurora forecast dialog's run has finished. */
@@ -137,9 +147,10 @@ export default function StartRunPanel({
   const { status: auroraStatus } = useAuroraStatus();
   const coverage = useStartRunScope();
   const { taken, setTaken, runStarted, finished, forecastFinished } = useTakenRun(state, onRunStarted, onFinished);
-  const { anyRunning, start } = useStartRun({
+  const { anyRunning, optionOut, start } = useStartRun({
     runState: state, onRunStarted: runStarted, onFinished: finished, onAnswerSaid: setSelected,
   });
+  const { waitingFor, markSent } = useWaitingRun(optionOut, selected, setSelected);
 
   const aurora = useAuroraDialog(state.isHere, forecastFinished);
 
@@ -159,6 +170,7 @@ export default function StartRunPanel({
     if (selected === 'aurora-forecast') {
       aurora.open();
     } else if (!batchEmpty) {
+      markSent(selected);
       start(selected, coverage.regionIdsForRun());
     }
   };
@@ -170,13 +182,22 @@ export default function StartRunPanel({
       onClose={onClose}
       testIdPrefix="start-run-panel"
       footer={isAdmin ? (
-        <StartRunFooter
-          selected={selected}
-          coverage={coverage}
-          disabled={anyRunning || taken || batchEmpty}
-          onCancel={onClose}
-          onStart={handleStart}
-        />
+        <>
+          {/* Above the buttons, outside the scrolling body, so that an answer is in view wherever that is scrolled. */}
+          <StartRunStatus
+            status={statusLine({
+              // Not while this panel's own dialog is up: that run is the one the reader has just started.
+              busy: state.runningAuroraForecast && !aurora.shown, runStatus, waitingFor, taken,
+            })}
+          />
+          <StartRunFooter
+            selected={selected}
+            coverage={coverage}
+            disabled={anyRunning || taken || batchEmpty}
+            onCancel={onClose}
+            onStart={handleStart}
+          />
+        </>
       ) : null}
     >
       {isAdmin && (
@@ -185,10 +206,6 @@ export default function StartRunPanel({
           <StartRunSimulationRow
             simulated={Boolean(auroraStatus?.simulated)}
             onSimulate={() => setShowSimulateModal(true)}
-          />
-          <StartRunStatus
-            // Not while this panel's own dialog is up: that run is the one the reader has just started.
-            status={statusLine(state.runningAuroraForecast && !aurora.shown, runStatus, taken)}
           />
         </div>
       )}

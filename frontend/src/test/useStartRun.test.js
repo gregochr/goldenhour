@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import useStartRun from '../hooks/useStartRun.js';
 import apiClient from '../api/axiosClient.js';
-import { claimPaidRun, isAnyStartRunOut, startRunKey } from '../utils/paidRuns.js';
+import { claimPaidRun, startRunKey, startRunOut } from '../utils/paidRuns.js';
 
 vi.mock('../api/axiosClient.js', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
 
@@ -23,7 +23,7 @@ describe('useStartRun', () => {
 
     expect(apiClient.post).not.toHaveBeenCalled();
     expect(runState.setRunStatus).not.toHaveBeenCalled();
-    expect(isAnyStartRunOut()).toBe(false);
+    expect(startRunOut()).toBeNull();
   });
 
   // The panel refuses a press itself; this is the hook's own refusal, for any other caller.
