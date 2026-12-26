@@ -564,6 +564,19 @@ class AuthenticationServiceLoginStepsTest {
     }
 
     @Test
+    @DisplayName("a stored name carrying line breaks is flattened in the sign-in line")
+    void storedNameIsSanitisedInTheSignInLine() {
+        AppUserEntity odd = account(1L, "odd\r\nname", STORED, true);
+        when(users.findByUsername("odd")).thenReturn(Optional.of(odd));
+        when(encoder.matches(TYPED, STORED)).thenReturn(true);
+        issuing(odd);
+
+        service.login("odd", TYPED);
+
+        assertThat(logged()).containsExactly("INFO Login: user='odd__name' role=PRO_USER");
+    }
+
+    @Test
     @DisplayName("two sign-ins at once are each compared and each counted")
     void twoAtOnce() throws Exception {
         knownAdmin(STORED, true);
