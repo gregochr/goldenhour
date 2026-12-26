@@ -19,8 +19,8 @@ import { withStripDefaults } from '../utils/heatStripProps.js';
 import WindowGlanceLanes from './WindowGlanceLanes.jsx';
 import { useWarnings } from '../context/WarningsContext.jsx';
 import { heatCardView } from '../utils/heatCardView.js';
-import HeatThumbLabels from './heatstrip/HeatThumbLabels.jsx';
 import HeatCardBody from './heatstrip/HeatCardBody.jsx';
+import HeatCardWell from './heatstrip/HeatCardWell.jsx';
 import HeatQuietFold from './heatstrip/HeatQuietFold.jsx';
 import HeatQuietCell from './heatstrip/HeatQuietCell.jsx';
 import HeatEmptyCell from './heatstrip/HeatEmptyCell.jsx';
@@ -295,33 +295,18 @@ export default function WindowFirstHeatStrip(props) {
     const {
       askRank, notScored, accessibleName, nameId, className,
     } = view;
-    // The thumbnail overlay's geometry for this card, and its placement once measured. `measured`
-    // is false on the very first render after a paint — before the layout effect has had a chance
-    // to run — which is exactly when the candidates below must render off-screen for measurement
-    // rather than at a stale or absent position.
-    const geoFrame = frames.get(card.key) ?? null;
-    const placement = labelPlacements.get(card.key);
-    const measured = Boolean(placement && placement.frame === geoFrame);
     const place = { '--c': column, '--r': row };
     // ⚠️ No canvas for an AWAY card, in either layout: it has no ratings to paint, and a canvas merely hidden
     // would still be in the measuring pass (a hidden one measures 0).
-    // The well carries the frame's aspect (the same number the painter is given) so the canvas has its final height
-    // before the coastline arrives and nothing below moves when it paints (`.wf-hc-cv canvas` in index.css).
     const well = !geoFailed && !card.away && (
-      <span data-testid="wf-heat-well" className="wf-hc-cv" style={{ '--wf-thumb-aspect': frameAspect }}>
-        <canvas
-          aria-hidden="true"
-          data-testid="wf-heat-canvas"
-          ref={canvasRef(card.key)}
-        />
-        <HeatThumbLabels
-          cardKey={card.key}
-          geoFrame={geoFrame}
-          placement={placement}
-          measured={measured}
-          registerLabelNode={registerLabelNode}
-        />
-      </span>
+      <HeatCardWell
+        cardKey={card.key}
+        aspect={frameAspect}
+        canvasRef={canvasRef(card.key)}
+        geoFrame={frames.get(card.key) ?? null}
+        placement={labelPlacements.get(card.key)}
+        registerLabelNode={registerLabelNode}
+      />
     );
     const body = <HeatCardBody card={card} view={view} anySky={anySky} well={well} />;
     // An away window has no row to open — see the class comment. It keeps its cell and its sun
