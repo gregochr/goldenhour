@@ -90,6 +90,29 @@ function isPasswordChangeRequired(error) {
   return error.response?.status === 403 && error.response?.data?.code === PASSWORD_CHANGE_REQUIRED_CODE;
 }
 
+/**
+ * A refused request with no renewal pass: the session is dead. Expire it only if the request carried the
+ * token still in storage — that dedupes concurrent 401s (the first clears storage) and stops a stale
+ * in-flight 401 wiping a newer token from a fresh sign-in or another tab.
+ */
+function endDeadSession(config) {
+  const sent = sentBearerToken(config);
+  const current = localStorage.getItem(TOKEN_KEY);
+  if (sent && sent === current) expireSession();
+  else announceIfNothingStored();
+}
+
+/**
+ * Nothing stored at all means another tab ended the session; AuthContext says so if this tab still shows one.
+ */
+function announceIfNothingStored() {
+  try {
+    if (!localStorage.getItem(TOKEN_KEY)) window.dispatchEvent(new Event('goldenhour:session-gone'));
+  } catch {
+    // Storage that cannot be read cannot show that the session is gone.
+  }
+}
+
 // On 401, attempt one renewal per session and queue concurrent requests on it.
 let shared = null; // { refreshToken, promise }
 
@@ -143,12 +166,7 @@ apiClient.interceptors.response.use(
       return Promise.reject(error);
     }
     if (!storedRefresh) {
-      // A refused request with no renewal pass: the session is dead. Expire it only if the request
-      // carried the token still in storage — that dedupes concurrent 401s (the first clears
-      // storage) and stops a stale in-flight 401 wiping a newer token from a fresh sign-in or
-      // another tab.
-      const sent = sentBearerToken(original);
-      if (sent && sent === localStorage.getItem(TOKEN_KEY)) expireSession();
+      endDeadSession(original);
       return Promise.reject(error);
     }
 
@@ -169,7 +187,10 @@ apiClient.interceptors.response.use(
     const token = await sharedRenewal(storedRefresh);
     // No token: the refresh failed, or its session is over. Surface the original 401; replaying
     // could run this request as whoever is signed in now.
-    if (!token) return Promise.reject(error);
+    if (!token) {
+      announceIfNothingStored(); // another tab's renewal may have been refused while this one waited
+      return Promise.reject(error);
+    }
     original[ACCESS_TOKEN_FIELD] = token;
     return apiClient(original);
   }

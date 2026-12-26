@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import useSettledPress from './useSettledPress.js';
+import { replaceAddress } from '../utils/addressWrite.js';
 
 /** The hash's path and its query, without the leading {@code #}. */
 function splitHash() {
@@ -38,7 +39,7 @@ function writeSelection(tab, path, keepQuery, replace = false) {
   const target = `${path == null ? `manage/${tab}` : `manage/${tab}/${path}`}${keepQuery ? querySuffix() : ''}`;
   if (replace) {
     // Rewrites the current entry (no history entry, no hashchange): the caller has already set its own state.
-    window.history.replaceState(window.history.state, '', `#${target}`);
+    replaceAddress(`#${target}`);
     return;
   }
   // Intentional browser navigation side effect, as ManageView does for its tabs.
@@ -67,13 +68,15 @@ function sameSelection(a, b) {
  *
  * <p>A {@code select} or {@code clear} that adds a history entry goes through {@link useSettledPress}: straight after
  * a dialog closes it waits (state and address together) until the history has settled. A {@code replace} write is
- * the tab tidying itself and is made at once; a press that rewrites the entry wraps itself.
+ * the tab tidying itself and is made at once; a press that rewrites the entry wraps itself. A call that follows a
+ * server's answer or an effect passes {@code {yielding: true}}, and does nothing when a reader's press is waiting.
  *
  * @param {string} tab the Manage tab's key (e.g. {@code waitlist})
  * @param {{parse?: (segments: string[]) => *, format?: (selection: *) => string, keepQuery?: boolean}} [options]
  *   a custom hash shape (the default is a single numeric id), and whether {@code select} and {@code clear} keep an
  *   inbound {@code ?query} (the default is not)
- * @returns {{selectedId: *, select: (id: *, options?: {replace: boolean}) => void, clear: (options?: {replace: boolean}) => void}}
+ * @returns {{selectedId: *, select: (id: *, options?: {replace?: boolean, yielding?: boolean}) => void,
+ *   clear: (options?: {replace?: boolean, yielding?: boolean}) => void}}
  */
 export default function useHashSelection(tab, options = undefined) {
   const parse = options?.parse;
@@ -102,7 +105,7 @@ export default function useHashSelection(tab, options = undefined) {
       writeSelection(tab, id == null ? null : (format ? format(id) : id), keepQuery, replace);
     };
     if (replace) write();
-    else press(write);
+    else press(write, selectOptions);
   }, [tab, format, keepQuery, press]);
 
   const clear = useCallback((clearOptions) => {
@@ -111,12 +114,12 @@ export default function useHashSelection(tab, options = undefined) {
     // A click handler passes its event here, so only a literal `true` counts.
     if (clearOptions?.replace === true) {
       setSelectedId(null);
-      window.history.replaceState(window.history.state, '', `#manage/${tab}${keepQuery ? querySuffix() : ''}`);
+      replaceAddress(`#manage/${tab}${keepQuery ? querySuffix() : ''}`);
     } else {
       press(() => {
         setSelectedId(null);
         writeSelection(tab, null, keepQuery);
-      });
+      }, clearOptions);
     }
   }, [tab, keepQuery, press]);
 

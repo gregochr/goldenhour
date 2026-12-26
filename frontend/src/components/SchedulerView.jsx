@@ -14,6 +14,7 @@ import { ScheduleSwitchDialog } from './SolarScheduleControls.jsx';
 import SubRegionToast from './subregions/SubRegionToast.jsx';
 import useCloseWhenFilteredOut from '../hooks/useCloseWhenFilteredOut.js';
 import useSchedulerActions from '../hooks/useSchedulerActions.js';
+import useScheduleFailures from '../hooks/useScheduleFailures.js';
 import useHashSelection from '../hooks/useHashSelection.js';
 import useSettledPress from '../hooks/useSettledPress.js';
 import usePanelEscape from '../hooks/usePanelEscape.js';
@@ -104,7 +105,9 @@ export default function SchedulerView() {
   const [error, setError] = useState(null);
   const [preview, setPreview] = useState(null);
   const [previewFailed, setPreviewFailed] = useState(false);
+  // The open editor, as { jobKey, n }: a new one, numbered, on each press of Edit, so a save knows the opening it came from.
   const [editingJob, setEditingJob] = useState(null);
+  const openings = useRef(0);
   const [toast, setToast] = useState({ message: null, nonce: 0 });
   const [switchingJob, setSwitchingJob] = useState(null);
   const [filters, setFilters] = useState(NO_FILTERS);
@@ -193,15 +196,18 @@ export default function SchedulerView() {
   );
   const registerDayReload = useCallback((fn) => { dayReload.current = fn; }, []);
 
-  // The save toast (D16): "Saved. Next fire Tomorrow 12:27.", read from the job as re-read after the save.
-  const showSaved = useCallback((reloaded, jobKey) => {
-    const fresh = reloaded?.find((j) => j.jobKey === jobKey) ?? null;
-    setToast((t) => ({ message: savedMessage(fresh), nonce: t.nonce + 1 }));
-  }, []);
+  const say = useCallback((message) => setToast((t) => ({ message, nonce: t.nonce + 1 })), []);
+  // The save toast (D16): "Tide Refresh: Saved. Next fire Tomorrow 12:27.", read from the job as re-read after the save.
+  const showSaved = useCallback((reloaded, job) => {
+    const fresh = reloaded?.find((j) => j.jobKey === job.jobKey) ?? null;
+    say(`${job.displayName}: ${savedMessage(fresh)}`);
+  }, [say]);
   const clearToast = useCallback(() => setToast((t) => ({ ...t, message: null })), []);
 
   // Run now, Pause and Resume, held per job so a guard survives leaving the panel and coming back.
   const actions = useSchedulerActions(reload);
+
+  const failures = useScheduleFailures();
 
   // The poll tick, and the first load: skipped only for a tick on a screen already loaded, while the Operations pane
   // is hidden.
@@ -216,6 +222,11 @@ export default function SchedulerView() {
     [jobs, selectedKey],
   );
   const panelOpen = selectedJob != null;
+  // Read when a failed save answers, which may be long after the render that sent it.
+  const panelShown = useRef(panelOpen);
+  useEffect(() => {
+    panelShown.current = panelOpen;
+  }, [panelOpen]);
 
   // A hash naming no job (a pasted unknown key) leaves the bare tab address, replacing the entry. Only once the jobs
   // have loaded: a failed first load says nothing about what exists.
@@ -236,7 +247,7 @@ export default function SchedulerView() {
     [jobs, filters, search],
   );
 
-  const closePanel = useCallback(() => clear(), [clear]);
+  const closePanel = useCallback((how) => clear(how), [clear]);
   // A row can be pressed before the job list arrives (the panel then opens when it does); if the list failed there is
   // nothing to open, and the reader is told rather than left with a dead row.
   const selectJob = useCallback((jobKey) => {
@@ -262,10 +273,10 @@ export default function SchedulerView() {
     onClose: closePanel,
   });
 
-  const editing = selectedJob != null && editingJob === selectedJob.jobKey;
+  const editing = selectedJob != null && editingJob?.jobKey === selectedJob.jobKey;
   const cancelEdit = useCallback(() => setEditingJob(null), []);
-  // Esc steps back from the editor first, then closes the panel.
-  usePanelEscape({ active: panelOpen, panelRef, onEscape: editing ? cancelEdit : closePanel });
+  // Esc steps back from the editor first, then closes the panel; with a save out it closes the panel.
+  usePanelEscape({ active: panelOpen, panelRef, onEscape: editing ? cancelEdit : closePanel, onEscapeSaving: closePanel });
 
   // A type chip pressed again turns itself off; All (no chip on) clears every chip.
   const handleType = (type) => setFilters((f) => ({ ...f, type: f.type === type ? 'all' : type }));
@@ -273,10 +284,23 @@ export default function SchedulerView() {
   const handleStatus = (status) => setFilters((f) => ({ ...f, status: f.status === status ? null : status }));
   const handleFlag = (flag) => setFilters((f) => ({ ...f, [flag]: !f[flag] }));
 
-  const handleSolarSaved = async (jobKey) => {
-    setEditingJob(null);
+  // A save's answer closes only the editor it was sent from: another may have been opened while it was out.
+  const closeSentEditor = (jobKey) => {
+    setEditingJob((open) => (open === editingJob ? null : open));
+    failures.succeeded(jobKey, editingJob.n);
+  };
+
+  // A failure that outlived its editor is kept with its job, and said in the toast too when no panel is open.
+  const keepFailure = (job, message) => {
+    if (failures.report(job.jobKey, editingJob.n, message) && !panelShown.current) {
+      say(message.includes(job.displayName) ? message : `${job.displayName}: ${message}`);
+    }
+  };
+
+  const handleSolarSaved = async (job) => {
+    closeSentEditor(job.jobKey);
     const [fresh] = await Promise.all([reload(), loadPreview()]);
-    showSaved(fresh, jobKey);
+    showSaved(fresh, job);
   };
 
   const handleSwitched = async () => {
@@ -298,8 +322,8 @@ export default function SchedulerView() {
       return;
     }
     await updateJobSchedule(job.jobKey, payload);
-    setEditingJob(null);
-    showSaved(await reload(), job.jobKey);
+    closeSentEditor(job.jobKey);
+    showSaved(await reload(), job);
   };
 
   const previewFor = (jobKey) => preview?.jobs?.find((p) => p.jobKey === jobKey) ?? null;
@@ -316,9 +340,15 @@ export default function SchedulerView() {
       actions={actions.stateOf(selectedJob.jobKey)}
       onClose={closePanel}
       onSelectJob={(jobKey) => select(jobKey)}
-      onEditStart={() => setEditingJob(selectedJob.jobKey)}
+      onEditStart={() => {
+        failures.clear(selectedJob.jobKey);
+        openings.current += 1;
+        setEditingJob({ jobKey: selectedJob.jobKey, n: openings.current });
+      }}
+      saveFailure={failures.failureOf(selectedJob.jobKey)}
+      onLateFailure={(message) => keepFailure(selectedJob, message)}
       onEditCancel={cancelEdit}
-      onSolarSaved={() => handleSolarSaved(selectedJob.jobKey)}
+      onSolarSaved={() => handleSolarSaved(selectedJob)}
       onPartial={loadJobs}
       onInlineSave={handleInlineSave}
       onSwitch={() => setSwitchingJob(selectedJob.jobKey)}

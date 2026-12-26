@@ -86,6 +86,10 @@ for (const viewport of VIEWPORTS) {
       await withDrives(page);
       await loginAndWaitForForecast(page);
       await openList(page, viewport.width);
+      // A slide that has not started looks settled to the two-frame check below, so wait for the dialog's own animation
+      // to end first. getAnimations() flushes style, so a slide is listed as soon as the dialog is in the page.
+      await expect.poll(() => page.getByTestId('window-spot-sheet-list').evaluate((list) => list.closest('[role="dialog"]')
+        .getAnimations().filter((a) => a.playState !== 'finished').length)).toBe(0);
       // A bottom sheet or dialog that is still sliding in would move the boxes between reads.
       await expect.poll(async () => {
         const first = await page.getByTestId('window-spot').first().boundingBox();

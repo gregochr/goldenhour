@@ -67,6 +67,23 @@ export async function openDialog(options = {}) {
   return layer;
 }
 
+/** A dialog closed and still being taken off. */
+export async function closing() {
+  const dialog = await openDialog();
+  await act(async () => { dialog.release(); });
+  await pass(1);
+}
+
+/**
+ * A dialog closed and the next one opened before the closed one's entry was taken off: the history is busy until the
+ * new dialog has that entry, nothing is traversed, and so a rewrite of the entry made meanwhile stays.
+ */
+export async function handingOver() {
+  const first = await openDialog();
+  await act(async () => { first.release(); });
+  act(() => { registerBackLayer({ onBack: () => {} }); });
+}
+
 /** When the engine's traversal lands, after the dialog closed. */
 export const LANDS_AT_MS = 10;
 

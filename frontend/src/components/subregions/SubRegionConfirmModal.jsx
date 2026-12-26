@@ -9,14 +9,15 @@ import Modal from '../shared/Modal.jsx';
  * @param {object} props
  * @param {() => void} props.onClose
  * @param {import('react').ReactNode} props.children
+ * @param {boolean} props.held a save is out: nothing dismisses this, and Back goes to Settings beneath
  */
-export default function SubRegionConfirmModal({ onClose, children }) {
+export default function SubRegionConfirmModal({ onClose, children, held }) {
   return createPortal(
     <Modal
       label="Save and lock"
       onClose={onClose}
       closeOnEscape
-      back="close"
+      back={held ? undefined : 'close'}
       maxWidth="md"
       data-testid="sub-regions-confirm-modal"
     >
@@ -29,4 +30,5 @@ export default function SubRegionConfirmModal({ onClose, children }) {
 SubRegionConfirmModal.propTypes = {
   onClose: PropTypes.func.isRequired,
   children: PropTypes.node.isRequired,
+  held: PropTypes.bool.isRequired,
 };

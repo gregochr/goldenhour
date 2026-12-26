@@ -139,11 +139,11 @@ function usePanelActions({ view, writes, hash, panelState, data, onLocationsChan
   const cancelEdit = editor.cancel;
   // Each press changes the panel and the address together, so after a closing dialog both wait.
   const press = useSettledPress();
-  const closePanel = useCallback(() => press(() => {
+  const closePanel = useCallback((how) => press(() => {
     setAdding(false);
     cancelEdit();
     clear();
-  }), [clear, cancelEdit, press, setAdding]);
+  }, how), [clear, cancelEdit, press, setAdding]);
 
   useCloseWhenFilteredOut({
     selectedId, items: filters.filtered, getId: locationId, filterKey: filters.filterKey, onClose: closePanel,
@@ -187,14 +187,13 @@ function usePanelActions({ view, writes, hash, panelState, data, onLocationsChan
     // The admin may have opened a row, or cancelled, while it was saving: then the form is already gone and the new
     // location is left for them to find in the list.
     if (!addStillCurrent(live.current, before)) return;
+    // The re-read may have failed; make sure the new location is known so the selection does not look dangling.
+    if (created.id != null) data.setLocations((current) => withCreatedLocation(current, created));
+    // An answer, not a press: it never takes away one that is waiting.
     press(() => {
       setAdding(false);
-      if (created.id != null) {
-        // The re-read may have failed; make sure the new location is known so the selection does not look dangling.
-        data.setLocations((current) => withCreatedLocation(current, created));
-        select(created.id);
-      }
-    });
+      if (created.id != null) select(created.id);
+    }, { yielding: true });
   }
 
   return { cancelEdit, closePanel, selectLocation, startAdd, handleAdd };

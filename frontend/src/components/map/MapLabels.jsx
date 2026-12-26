@@ -313,6 +313,8 @@ MapLabels.propTypes = {
     /** The served state at the light this window (tide-window-plan.md §4 #21) — read only
      * alongside `tideTier: 'match'`, to letter the glyph with the water it matched. */
     tideState: PropTypes.oneOf(['HIGH', 'MID', 'LOW']),
+    /** Whether that water is timed to the light; false draws no letter and claims no landing. */
+    tideTimed: PropTypes.bool,
     /** The formatted fit phrase for EITHER tier — the tooltip's third line reads this alongside
      * `tideTier`, never `nearestSolarOffsetPhrase`. */
     tideFitPhrase: PropTypes.string,

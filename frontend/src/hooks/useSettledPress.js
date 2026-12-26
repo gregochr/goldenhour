@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
+import { onAddressReplaced } from '../utils/addressWrite.js';
 import { isSettled, whenSettled } from '../utils/dialogHistory.js';
 
 /**
@@ -10,13 +11,18 @@ import { isSettled, whenSettled } from '../utils/dialogHistory.js';
  * the engine is idle (same task: nothing changes in the ordinary case) and otherwise after `whenSettled()`.
  * A caller holds its whole press (state and address), so a waiting press never leaves the screen half changed.
  *
- * <p>Only ONE press waits, and the last one wins. A waiting press is dropped, never run late, if the screen that made
- * it has unmounted (so also on sign-out), if the address has moved, or if a second `popstate` arrived (the engine's
- * own landing is one; the reader's Back is another). If the browser never answers, the engine gives up after two
- * timeouts (about 2 s) and the press then runs.
+ * <p>Only ONE press waits, and the last one wins: two DIFFERENT presses in one wait keep only the second. A waiting
+ * press is dropped, never run late, if the component that made it has unmounted, if the reader has gone to another
+ * address, or if a second `popstate` arrived (the engine's own landing is one; the reader's Back is another). A
+ * rewrite of the current entry (`utils/addressWrite.js`) is not a move. Sign-out unmounts the Operations screens and
+ * so drops their presses; Operations' own open and close are held by the App, which stays mounted. If the engine
+ * never settles (the browser never answers), it gives up after two timeouts (about 2 s) and the press then runs.
+ *
+ * <p>What follows from a server's answer or an effect is not a press: it passes {@code {yielding: true}} and does
+ * nothing when a reader's press is waiting.
  */
 
-/** The one waiting press: `{owner, stop}`, or null. */
+/** The one waiting press: `{owner, yielding, stop}`, or null. */
 let waiting = null;
 
 /** Forgets the waiting press, if it is this owner's (or whoever's it is, with no owner). */
@@ -27,29 +33,38 @@ function drop(owner) {
 }
 
 /** Runs `write` now, or once the history has settled. */
-function pressSettled(owner, write) {
+function pressSettled(owner, write, yielding) {
+  if (yielding && waiting && !waiting.yielding) return;
   drop();
   if (isSettled()) {
     write();
     return;
   }
-  const address = window.location.hash;
+  // Where the reader may still be when the history settles: here, or here as since rewritten. Both, because a rewrite
+  // made while the closed dialog's entry is current is undone by the landing.
+  const here = new Set([window.location.hash]);
+  const unfollow = onAddressReplaced((from, to) => { if (here.has(from)) here.add(to); });
   let pops = 0;
   const count = () => { pops += 1; };
   // Capture, so it is counted before the engine's own listener lets `whenSettled` callbacks run.
   window.addEventListener('popstate', count, true);
-  const mine = { owner, stop: () => window.removeEventListener('popstate', count, true) };
+  const stop = () => {
+    unfollow();
+    window.removeEventListener('popstate', count, true);
+  };
+  const mine = { owner, yielding, stop };
   waiting = mine;
   void whenSettled().then(() => {
     if (waiting !== mine) return;
     drop();
-    if (pops <= 1 && window.location.hash === address) write();
+    if (pops <= 1 && here.has(window.location.hash)) write();
   });
 }
 
 /**
- * @returns {(write: () => void) => void} a stable function that runs a press's state change and address write
- *   together, at once or after the dialog history has settled; unmounting the caller drops a waiting one
+ * @returns {(write: () => void, options?: {yielding: boolean}) => void} a stable function that runs a press's state
+ *   change and address write together, at once or after the dialog history has settled; unmounting the caller drops a
+ *   waiting one. Only a literal {@code yielding: true} counts (a click handler may pass its event)
  */
 export default function useSettledPress() {
   const owner = useRef(null);
@@ -58,5 +73,5 @@ export default function useSettledPress() {
     const mine = owner.current;
     return () => drop(mine);
   }, []);
-  return useCallback((write) => pressSettled(owner.current, write), []);
+  return useCallback((write, options) => pressSettled(owner.current, write, options?.yielding === true), []);
 }

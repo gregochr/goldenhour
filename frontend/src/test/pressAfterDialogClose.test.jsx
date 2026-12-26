@@ -61,7 +61,10 @@ const PRESSES = [
     render(<ManageView onComplete={vi.fn()} />);
     return {
       press: () => fireEvent.click(screen.getByTestId('manage-group-runs')),
-      check: () => expect(screen.getByTestId('stub-view')).toHaveTextContent('Runs'),
+      check: () => {
+        expect(screen.getByTestId('stub-view')).toHaveTextContent('Runs');
+        expect(screen.getByTestId('manage-group-runs').className).toContain('text-on');
+      },
       address: '#manage/runs',
     };
   }],
@@ -175,6 +178,16 @@ describe('a link straight after a dialog closes', () => {
     await act(async () => { dialog.release(); });
 
     expect(clickLink(init)).toBe(false);
+  });
+});
+
+describe('a group pressed with nothing closing', () => {
+  it('is highlighted with its page at once, before the address is heard of', () => {
+    render(<ManageView onComplete={vi.fn()} />);
+
+    fireEvent.click(screen.getByTestId('manage-group-runs'));
+
+    expect(screen.getByTestId('manage-group-runs').className).toContain('text-on');
   });
 });
 

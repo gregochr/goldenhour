@@ -5,19 +5,27 @@ import SchedulerView from '../components/SchedulerView.jsx';
 import ModelSelectionView from '../components/ModelSelectionView.jsx';
 import useSchedulerDay from '../hooks/useSchedulerDay.js';
 import useHashSelection from '../hooks/useHashSelection.js';
+import useSettledPress from '../hooks/useSettledPress.js';
+import { runBriefing } from '../api/briefingApi.js';
+import { getRegions } from '../api/batchApi';
+import { fetchLocations } from '../api/forecastApi';
 import { fetchRuns, fetchRunDay } from '../api/runsApi.js';
 import { fetchSchedulerJobs, fetchSchedulerDay } from '../api/schedulerApi.js';
 import { getAvailableModels } from '../api/modelsApi';
 import { dayResponse, dayRow } from './runsDayFixtures.js';
 import { runsPage } from './runsFixtures.js';
 import {
-  installAddressBrowser, uninstallAddressBrowser, openDialog, pressAfterClose, pass,
+  installAddressBrowser, uninstallAddressBrowser, openDialog, pressAfterClose, pass, land, closing,
 } from './addressBrowser.js';
 
 // The presses that rewrite the current entry instead of adding one (a view, a filter, a day, a model tab): written
 // while the engine is still taking a closed dialog's entry off, they land on the entry being left.
 
 vi.mock('../api/runsApi.js');
+vi.mock('../api/batchApi');
+vi.mock('../api/briefingApi.js');
+vi.mock('../api/forecastApi');
+vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null, loading: false }) }));
 vi.mock('../api/schedulerApi.js');
 vi.mock('../api/modelsApi');
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ isAdmin: true, role: 'ADMIN' }) }));
@@ -43,6 +51,8 @@ beforeEach(() => {
   fetchRunDay.mockResolvedValue(dayResponse([dayRow()]));
   fetchSchedulerJobs.mockResolvedValue([]);
   fetchSchedulerDay.mockResolvedValue(null);
+  getRegions.mockResolvedValue([]);
+  fetchLocations.mockResolvedValue([]);
   getAvailableModels.mockResolvedValue({
     available: ['HAIKU'], configs: {}, tokenRates: {}, gbpPerUsd: 0.78, costProfiles: {},
   });
@@ -113,5 +123,47 @@ describe('a press that rewrites the entry, straight after a dialog closes', () =
       () => fireEvent.click(screen.getByTestId('config-tab-BATCH_FAR_TERM')));
 
     expect(window.location.hash).toBe('#manage/models/BATCH_FAR_TERM');
+  });
+});
+
+describe('an answer to the views, with a press waiting', () => {
+  it.each([
+    ['a run with an id', { jobRunId: 5 }],
+    ['a run with none', { status: 'ok' }],
+  ])('leaves a Runs view tab to be pressed over %s', async (_name, answer) => {
+    let finish;
+    runBriefing.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    act(() => { window.location.hash = '#manage/runs/start'; });
+    await pass(0);
+    render(<RunsView />);
+    await pass(50);
+    fireEvent.click(screen.getByTestId('start-option-briefing'));
+    fireEvent.click(screen.getByTestId('start-run-submit'));
+    await closing();
+
+    fireEvent.click(screen.getByTestId('runs-view-tab-cost'));
+    await act(async () => { finish(answer); });
+    await land(browser);
+
+    expect(window.location.hash).toBe('#manage/runs/start?view=cost');
+  });
+
+  it('leaves a press to run when a Scheduler search closes the open job', async () => {
+    fetchSchedulerJobs.mockResolvedValue([{
+      id: 1, jobKey: 'tide', displayName: 'Tide refresh', status: 'ACTIVE', scheduleType: 'CRON',
+      cronExpression: '0 0 3 * * *',
+    }]);
+    act(() => { window.location.hash = '#manage/scheduler/tide?view=all'; });
+    await pass(0);
+    render(<SchedulerView />);
+    const { result: press } = renderHook(() => useSettledPress());
+    await pass(50);
+    await closing();
+
+    act(() => press.current(() => { window.location.hash = 'manage/users'; }));
+    fireEvent.change(screen.getByTestId('scheduler-search'), { target: { value: 'zzz' } });
+    await land(browser);
+
+    expect(window.location.hash).toBe('#manage/users');
   });
 });

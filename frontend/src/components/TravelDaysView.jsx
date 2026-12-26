@@ -215,7 +215,7 @@ export default function TravelDaysView() {
     setAdding(null);
     setDraft(null);
     setCellSelectId(null);
-    select(created.id);
+    select(created.id, { yielding: true });
   }, [load, select]);
 
   // The draft bar's Add range: posts the draft with no note. The draft is cleared only if it is still the one posted
@@ -236,7 +236,7 @@ export default function TravelDaysView() {
       if (addKeyRef.current == null && selectedIdRef.current === selectionAtPress) {
         setCellSelectId(null);
         setViewMonth(monthOf(created.startDate ?? posted.start));
-        select(created.id);
+        select(created.id, { yielding: true });
       }
     } catch (err) {
       setDraftError(placeServerError(err, 'Failed to add travel range').message);

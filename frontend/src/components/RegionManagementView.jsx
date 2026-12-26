@@ -81,11 +81,11 @@ function usePanelActions({ state, hash, setRegions, panelOpen, panelRef }) {
   // Each press changes the panel and the address together, so after a closing dialog both wait.
   const press = useSettledPress();
 
-  const closePanel = useCallback(() => press(() => {
+  const closePanel = useCallback((how) => press(() => {
     setAdding(false);
     setMode('view');
     clear();
-  }), [clear, press, setAdding, setMode]);
+  }, how), [clear, press, setAdding, setMode]);
 
   // Esc steps back from a form to the panel first, then closes it. The hook leaves the key alone when a dialog is
   // open, when focus is in a text field outside the panel's form, and when the Operations pane is hidden.
@@ -112,14 +112,13 @@ function usePanelActions({ state, hash, setRegions, panelOpen, panelRef }) {
 
   async function handleSaved(saved) {
     if (adding) {
+      // The re-read may have failed; make sure the new region is known so the selection does not look dangling.
+      if (saved?.id != null) setRegions((current) => withSavedRegion(current, saved));
+      // An answer, not a press: it never takes away one that is waiting.
       press(() => {
         setAdding(false);
-        if (saved?.id != null) {
-          // The re-read may have failed; make sure the new region is known so the selection does not look dangling.
-          setRegions((current) => withSavedRegion(current, saved));
-          select(saved.id);
-        }
-      });
+        if (saved?.id != null) select(saved.id);
+      }, { yielding: true });
       return;
     }
     setMode('view');

@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
-import StartRunPanel from '../components/runs/StartRunPanel.jsx';
+import StartRunPanel, { useStartRunState } from '../components/runs/StartRunPanel.jsx';
 
 // ── Mocks ────────────────────────────────────────────────────────────────
 
@@ -85,6 +86,16 @@ async function chooseAndStart(key) {
 /** Waits for the regions fetch to land (the options render at once, from static markup). */
 async function regionsLoaded() {
   await screen.findByTestId('batch-region-toggle-1');
+}
+
+/** The panel as the Runs view holds it: the flags outlive it, and a run that comes back closes it for a new one. */
+function HeldPanel() {
+  const runState = useStartRunState();
+  const [opened, setOpened] = useState(0);
+  const reopen = () => setOpened((n) => n + 1);
+  return (
+    <StartRunPanel key={opened} onRunStarted={reopen} onFinished={reopen} onClose={onClose} runState={runState} />
+  );
 }
 
 function renderView() {
@@ -845,7 +856,7 @@ describe('While a run started here is in flight', () => {
   it('disables every option, the checklist and the Start button, and enables them again after', async () => {
     let finish;
     runBriefing.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
-    renderView();
+    render(<HeldPanel />);
     await regionsLoaded();
     fireEvent.click(option('briefing'));
 
@@ -861,6 +872,35 @@ describe('While a run started here is in flight', () => {
     await act(async () => { finish({ status: 'ok' }); });
     expect(option('scheduled-batch')).toBeEnabled();
     expect(startIsDisabled()).toBe(false);
+  });
+
+  // The panel's going can be held for the history, or given way to a press of the reader's: it is still on screen.
+  it.each([
+    ['a run with an id', { jobRunId: 9 }],
+    ['a run with none', { status: 'ok' }],
+  ])('sends %s once, even while the panel is still standing', async (_name, answer) => {
+    runBriefing.mockResolvedValue(answer);
+    renderView();
+    await chooseAndStart('briefing');
+
+    await act(async () => { fireEvent.click(start()); });
+
+    expect(runBriefing).toHaveBeenCalledTimes(1);
+    expect(startIsDisabled()).toBe(true);
+    fireEvent.click(option('tide-data'));
+    expect(startIsDisabled()).toBe(false);
+  });
+
+  it('does not reopen the aurora dialog on a panel still standing after its forecast', async () => {
+    renderView();
+    await chooseAndStart('aurora-forecast');
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'finish' })); });
+    fireEvent.click(screen.getByRole('button', { name: 'close' }));
+
+    await act(async () => { fireEvent.click(start()); });
+
+    expect(screen.queryByRole('dialog', { name: 'Aurora forecast' })).toBeNull();
+    expect(startIsDisabled()).toBe(true);
   });
 
   it('disables the region checkboxes too', async () => {

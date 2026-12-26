@@ -33,7 +33,8 @@ best-reachable line (which, when the reach-gated pool holds no rated spot but th
 ⚠️ **The thumbnails have three grounds** (big-seas plan F4, 2026-10-23, owner Q9: the Plan and the Map agree on stood ground). Colour is a rating; the **"not rated yet" hatch** (7px lines, no fill) is a sky place nobody rated for this window; the **stood-down hatch** (a dark `rgba(16,15,19,.66)` veil with cool 45 degree lines, `heatField.js` `paintStandDown`) is a place the window stood down for the weather; the plain plate is no place at all. The stood list is `heatStoodSets` in `WindowFirstBriefingContext` (`stoodPointSetsOf` over `buildHeatWindowStates`), handed to `drawGeo`'s `stood` option by `WindowFirstHeatStrip`. It paints under the field, after the unrated hatch, with the rated mask and the soft clip, so a rated neighbour keeps its colour; the disc radius is the field's own `radius`, the way the unrated hatch is sized. Gates (the Map's, not the unrated hatch's): solar windows only; the **evidence** gate (the window holds a rated or stood place), **never `bestRating`**, so a window where every place stood down still shows its stood ground, and there the whole-plate "not rated yet" hatch is WITHDRAWN (the plate would lie over ground that was looked at; any still-unrated places keep their per-place hatch, the sentence reads "stood down by the weather — no place rated"; on an unshaped body with stood ground, a non-empty pool and nothing rated, the card's visible Spread note reads "stood down" (its tooltip "N locations within reach — stood down by the weather.") and Best reads "stood down by the weather", or Best "some places stood down" while unrated places remain, with the Spread note still "none rated yet" then; an empty pool keeps "nothing in reach", and the shaped (Lite) body gets the same words, its stood places being limited to the reader's own (`groundSets` `allowed`) inside `stoodInFrame` and its "some places stood down" test reading `ground.unrated`, so stood ground outside the picks never makes a shaped card say "stood down"); `TIDE_MISALIGNED` is not hatched; empty until `scoresLoaded`; not on an away cell. There are no region labels and no footer on the Plan tab. The legend gains a third swatch (`wf-heat-key-standdown`, the 26x13 (the shared swatch size) `.wf-legend-swatch-standdown`, "Stood down — ruled out by the weather") only while a visible thumbnail has stood ground, and a thumbnail's hidden sentence ends its pool clause with "N locations stood down by the weather" ("1 location" for one; `stoodPhrase`), counted over the stood places inside the thumbnail's frame (the scope regions and, on a shaped body, the reader's own places) though the canvas is handed the whole list. Past windows do not exist on the Plan tab. **The field follows the drive tier** (reach-field plan, 2026-11-13): under a finite tier on a measured reader, `WindowFirstHeatStrip` splits each card's heat, unrated and stood points with `splitByReach` (the `spotPassesReach` predicate `card.pool` is gated with, over `effectiveReachById`, passed as `fieldReachById`) and hand `drawGeo` the within places as today and the places beyond the tier as one opt-in `beyond` layer, painted faded (alpha x `REACH_FADE` 0.3, `REACH_DESAT` 0.5, no bloom, hatches at 0.3) under the within layer. Tier Any, an unmeasured reader, an away card or nothing beyond adds no `beyond` key, so the paint is today's. Framing, the card's words and its accessible name are unchanged; the Map tab is untouched.
 **Two client-derived tide marks** (`docs/engineering/tide-plan-card-plan.md`; Superseded 2026-12-02, `strip-back-plan.md` SB1: the `N on tide` / `best of N` chip, `card.tideFit` and `windowFirstTideRun.js` are deleted, and the MapTideStrip / MapPeekTideSection footers carry the count) ride those same slots:
 the best-reachable line's named spot wears a wave glyph when its water is the water it wants
-(`card.bestReach.tideAligned`, silent on a miss or an inland pick — the pick is chosen on score, tide
+(`card.bestReach.tideGood`, silent on a miss or an inland pick; the water is named only when it is also
+`tideAligned`, else the line says "good water here"; see map-tab.md "Good water". The pick is chosen on score, tide
 marks nothing else there), and the topics line carries a client-derived `N on tide` chip, emphasised
 `best of N` on the run's best live window, wherever half the reachable coast is served
 (`card.tideFit`'s gate); below that gate the card says nothing about tide at all — no greyed chip, no
@@ -161,7 +162,10 @@ The browser or phone Back button closes the top dialog, where Escape closes it t
 
 - **close:** Settings (ONE registration in `UserSettingsModal`, so Back closes Settings from the body and from the
   "drive times updated" view), `SettingsFallback` and the `ChunkErrorBoundary` overlay (with a Close control), the sub-region
-  sheet and its "Save and lock" confirm, the guide (dialog via `useBackLayer`, sheet via `BottomSheet`), the Ask sheet
+  sheet and its "Save and lock" confirm (on a phone the confirmation replaces the sheet's content and takes a
+  layer of its own, so Back steps to the picker and leaves the sheet's entry; opened from the map view that is a fourth
+  layer, which the engine handles and only warns about in development; while a save is out neither confirmation has a
+  layer, so Back goes to what is beneath), the guide (dialog via `useBackLayer`, sheet via `BottomSheet`), the Ask sheet
   (registered from the shell's `askSheetShown`, outside the lazy `Suspense`), `lite-limit-dialog`.
 - **cancel:** `ConfirmDialog` (runs its Cancel path), `AuroraForecastModal`, `AuroraSimulateModal`. While their request is
   out (`running`, `submitting || clearing`, `ScheduleSwitchDialog`'s `sending`, mirrored to `ConfirmDialog`'s `busy`;
@@ -231,16 +235,27 @@ through `useSettledPress()`, which runs the state change and the write together:
 `whenSettled()`. A caller holds its **whole** press, so a waiting one never leaves the screen half changed (a tab
 highlighted over the old page, an edit form gone from a panel that has not moved): the Users, Locations and Regions
 panels wrap their own state with the selection. Travel Days does not yet (its row, Add and Close presses change their
-own state at once and the selection a few milliseconds later). One press waits, the last one wins, and it is dropped if its screen unmounted (so on sign-out too),
-if the address moved, or if a second `popstate` arrived (the reader's Back). If the browser never answers, the engine
-gives up after about 2 s and the press runs then; until then the screen does not move. Wired: `ManageView`'s tabs,
-menu and `#manage` links (the links are only intercepted while the history is busy, and a modified or middle click
-never), `useHashSelection` (`select` / `clear`, except `replace` writes), `useOperationsRoute` (`open` / `close`),
-and the presses that rewrite the current entry (Runs view, filter and date, Scheduler view and day, Model Config tab).
-Writes no reader presses (token strips, redirects, tidying a vanished selection) are made at once. **A new press that
-writes the address uses the hook.** Not covered: a native Back made while the engine's own `go` is in flight is a
-second traversal, not a write. Tests: `pressAfterDialogClose*.test.jsx` on the fake history (`test/addressBrowser.js`
-stands `window.location` on it; jsdom cannot show the loss).
+own state at once and the selection a few milliseconds later). One press waits and the last one wins: two DIFFERENT
+presses in one wait keep only the second. It is dropped if its component unmounted, if the reader went to another
+address, or if a second `popstate` arrived (the reader's Back). A rewrite of the current entry goes through
+`utils/addressWrite.js` `replaceAddress` and is not a move. Sign-out unmounts the Operations screens and so drops their
+presses; Operations' own open and close are held by the App, which stays mounted. If the engine never settles, the
+press runs after about 2 s and until then the screen does not move. Wired: `ManageView`'s tabs, menu and `#manage`
+links (the links are only intercepted while the history is busy, and a modified or middle click never),
+`useHashSelection` (`select` / `clear`, except `replace` writes), `useOperationsRoute` (`open` / `close`), and the
+presses that rewrite the current entry (`useRunsAddress`, except `handleDateChange`, the view's own date clamp;
+Scheduler view and day; Model Config tab). **A new press that writes the address uses the hook.**
+
+**What follows from a server's answer or an effect is not a press** and passes `{yielding: true}`, so it does nothing
+when a reader's press is waiting: a new user, region, location or travel range selected after its add, a deleted user's
+panel closed, a started run opened or its Start panel closed, and a panel closed because a filter left its item out
+(`useCloseWhenFilteredOut`). **A new caller of that kind passes it too.** Writes no reader presses (token strips,
+redirects, tidying a vanished selection) are made at once. The Start a run panel may therefore still be on screen
+after its run has come back, so it keeps Start off until another run is chosen: a second press must not send a second
+paid run. Not covered: a native Back made while the engine's own `go` is in flight is a second traversal, not a write,
+and a rewrite made at once while the closed dialog's entry is still current is undone by the landing. Tests:
+`pressAfterDialogClose*.test.jsx` on the fake history (`test/addressBrowser.js` stands `window.location` on it; jsdom
+cannot show the loss).
 
 ## Every door opens the Map (glance-to-map-plan.md G2a, 2026-11-20)
 

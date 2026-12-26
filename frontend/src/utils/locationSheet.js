@@ -248,9 +248,9 @@ function ratedTideFields(fact, slot) {
  * folding one into the other is the defect the rule exists to stop. This increment's readers WILL
  * be (the map chip's glyph/ring/tiebreak, the tooltip, the callout block, the card block, the tide
  * strip — none of them wired to this field yet; T3 is plumbing only, "no visible change") asking the
- * PREFERENCE question ON PURPOSE — "is the tide right for this spot" is what {@code tideAligned}
- * answers, so reading it here answers the axis it was built for, not the other one wearing its
- * clothes. {@code onTheLight}/{@code phrase} survive unchanged, for the offset clause inside
+ * PREFERENCE question ON PURPOSE — "is the tide right for this spot" is what {@code good} answers
+ * (the served {@code tideGood}, else {@code tideAligned}), while {@code aligned} keeps its timing
+ * meaning for the sentences that name a water. {@code onTheLight}/{@code phrase} survive unchanged, for the offset clause inside
  * {@code fitPhrase} alone (tide-window-plan.md §1 #6) — no caller may read one axis's field to
  * answer the other's question.
  *
@@ -273,7 +273,7 @@ function ratedTideFields(fact, slot) {
  *
  * @param {Array} days {@code briefing.days}
  * @returns {{byId: Map<string, object>, byName: Map<string, object>}} the two indexes, each valued
- *          {@code {aligned, state, onTheLight, phrase, level, direction, shortfall,
+ *          {@code {aligned, good, state, onTheLight, phrase, level, direction, shortfall,
  *          fitPhrase, tideMatch, slotRating, skyRating}} — {@code state} is the served {@code tideState}
  *          (HIGH/MID/LOW), so a reader can ask WHICH want an alignment satisfied, not only that
  *          one did
@@ -302,6 +302,9 @@ export function buildTideAlignmentIndex(days) {
           value: {
             // Absent/null `tideAligned` is "unknown, no fit claim" (null), never a served miss (false).
             aligned: fact.tideAligned ?? null,
+            // Good water (timed to the light, or a level the server counts as good). The one place
+            // the fallback for a payload with no `tideGood` (Lite, inland, an old cache) is made.
+            good: fact.tideGood ?? fact.tideAligned ?? null,
             // The served HIGH/MID/LOW state itself, beside the aggregate `aligned`: a spot wanting
             // {HIGH, LOW} is `aligned` in a LOW window too, so a scan for "the next HIGH window" has
             // to read WHICH water the alignment was to (a Codex P1 on #878).

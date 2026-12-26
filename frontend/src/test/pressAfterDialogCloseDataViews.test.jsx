@@ -7,7 +7,7 @@ import { fetchLocations, addLocation, geocodePlace, enrichLocation } from '../ap
 import { fetchAreas, fetchUncoveredLocations, fetchLocationAliases } from '../api/areaApi.js';
 import { fetchUnroutableLocations } from '../api/driveTimesAdminApi.js';
 import {
-  installAddressBrowser, uninstallAddressBrowser, openDialog, pass, land,
+  installAddressBrowser, uninstallAddressBrowser, pass, land, closing,
 } from './addressBrowser.js';
 
 // The list-and-panel views change the panel and the address in one press: held back after a closing dialog, neither
@@ -50,19 +50,42 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/** The Add region form, filled and ready to save; {@code answer} lets the save answer. */
+async function regionAddForm() {
+  let resolve;
+  addRegion.mockReturnValue(new Promise((done) => { resolve = done; }));
+  await mount(RegionManagementView, 'manage/regions');
+  fireEvent.click(button('Add region'));
+  fireEvent.change(screen.getByRole('textbox', { name: /name/i }), { target: { value: 'Delta' } });
+  return {
+    save: () => fireEvent.click(screen.getByTestId('save-region-btn')),
+    answer: () => resolve({ id: 3, name: 'Delta', enabled: true }),
+  };
+}
+
+/** The Add location form, geocoded and ready to submit; {@code answer} lets the save answer. */
+async function locationAddForm() {
+  let resolve;
+  addLocation.mockReturnValue(new Promise((done) => { resolve = done; }));
+  geocodePlace.mockResolvedValue({ lat: 54.6, lon: -3.1, displayName: 'Latrigg' });
+  enrichLocation.mockResolvedValue({});
+  await mount(LocationManagementView, 'manage/locations');
+  fireEvent.click(button('Add location'));
+  fireEvent.change(screen.getByTestId('place-name-input'), { target: { value: 'Latrigg' } });
+  fireEvent.click(screen.getByTestId('geocode-btn'));
+  await pass(0);
+  return {
+    save: () => fireEvent.click(screen.getByTestId('location-add-submit')),
+    answer: () => resolve(place(3, 'Latrigg')),
+  };
+}
+
 /** The view at `hash`, read. */
 async function mount(View, hash) {
   act(() => { window.location.hash = hash; });
   await pass(0);
   render(<View onLocationsChanged={() => {}} />);
   await pass(50);
-}
-
-/** A dialog closed and still being taken off. */
-async function closing() {
-  const dialog = await openDialog();
-  await act(async () => { dialog.release(); });
-  await pass(1);
 }
 
 const VIEWS = [
@@ -126,49 +149,60 @@ describe('a form in the panel, left while a dialog is being taken off', () => {
 });
 
 describe('a save that answers while a dialog is being taken off', () => {
-  it('opens the new region once the address can go too', async () => {
-    let answer;
-    addRegion.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
-    await mount(RegionManagementView, 'manage/regions');
-    fireEvent.click(button('Add region'));
-    fireEvent.change(screen.getByRole('textbox', { name: /name/i }), { target: { value: 'Delta' } });
-    fireEvent.click(screen.getByTestId('save-region-btn'));
+  it.each([
+    ['region', regionAddForm, 'Add region', '#manage/regions', '#manage/regions/3'],
+    ['location', locationAddForm, 'Add location', '#manage/locations', '#manage/locations/3'],
+  ])('opens the new %s once the address can go too', async (_what, addForm, form, before, after) => {
+    const { save, answer } = await addForm();
+    save();
+    await pass(0);
     await closing();
 
-    await act(async () => { answer({ id: 3, name: 'Delta', enabled: true }); });
+    await act(async () => { answer(); });
     await pass(0);
 
-    expect(window.location.hash).toBe('#manage/regions');
-    expect(panel('Add region')).not.toBeNull();
+    expect(window.location.hash).toBe(before);
+    expect(panel(form)).not.toBeNull();
 
     await land(browser);
 
-    expect(window.location.hash).toBe('#manage/regions/3');
-    expect(panel('Region Delta')).not.toBeNull();
+    expect(window.location.hash).toBe(after);
+    expect(panel(form)).toBeNull();
+  });
+});
+
+describe('a save that answers after the reader has pressed somewhere else', () => {
+  /** Saves the form on screen, presses the other row while a dialog is being taken off, then lets the save answer. */
+  async function rowPressedThenAnswered(save, other, answer) {
+    save();
+    await pass(0);
+    await closing();
+    fireEvent.click(row(other));
+    await act(async () => { answer(); });
+    await pass(0);
+    await land(browser);
+  }
+
+  it.each([
+    ['region', regionAddForm, 'Beta', '#manage/regions/2', 'Delta'],
+    ['location', locationAddForm, 'Bamburgh', '#manage/locations/2', 'Latrigg'],
+  ])('leaves the reader on the %s pressed, with the new one in the list', async (_what, addForm, other, address, added) => {
+    const { save, answer } = await addForm();
+
+    await rowPressedThenAnswered(save, other, answer);
+
+    expect(window.location.hash).toBe(address);
+    expect(row(added)).toBeInTheDocument();
   });
 
-  it('opens the new location once the address can go too', async () => {
-    let answer;
-    addLocation.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
-    geocodePlace.mockResolvedValue({ lat: 54.6, lon: -3.1, displayName: 'Latrigg' });
-    enrichLocation.mockResolvedValue({});
-    await mount(LocationManagementView, 'manage/locations');
-    fireEvent.click(button('Add location'));
-    fireEvent.change(screen.getByTestId('place-name-input'), { target: { value: 'Latrigg' } });
-    fireEvent.click(screen.getByTestId('geocode-btn'));
-    await pass(0);
-    fireEvent.click(screen.getByTestId('location-add-submit'));
-    await pass(0);
+  it('leaves a pressed row open when a filter change closes the one before it', async () => {
+    await mount(LocationManagementView, 'manage/locations/1');
     await closing();
 
-    await act(async () => { answer(place(3, 'Latrigg')); });
-    await pass(0);
-
-    expect(window.location.hash).toBe('#manage/locations');
-    expect(panel('Add location')).not.toBeNull();
-
+    fireEvent.click(row('Bamburgh'));
+    fireEvent.change(screen.getByTestId('locations-search'), { target: { value: 'Bam' } });
     await land(browser);
 
-    expect(window.location.hash).toBe('#manage/locations/3');
+    expect(window.location.hash).toBe('#manage/locations/2');
   });
 });

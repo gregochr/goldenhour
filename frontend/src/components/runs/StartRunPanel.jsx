@@ -35,6 +35,24 @@ export function useStartRunState() {
   };
 }
 
+/**
+ * A run that has come back leaves the panel on its way out. Its going can be held for the history, or given way to a
+ * press of the reader's, so {@code taken} keeps Start off until another run is chosen: a second press must not send
+ * the run again.
+ */
+function useTakenRun(onRunStarted, onFinished) {
+  const [taken, setTaken] = useState(false);
+  const runStarted = (jobRunId) => {
+    setTaken(true);
+    onRunStarted(jobRunId);
+  };
+  const finished = (line) => {
+    setTaken(true);
+    onFinished(line);
+  };
+  return { taken, setTaken, runStarted, finished };
+}
+
 /** The line to toast when the aurora forecast dialog's run has finished. */
 function auroraForecastLine(result) {
   const nightCount = result.nights?.length ?? 0;
@@ -71,10 +89,12 @@ export default function StartRunPanel({
   const [showSimulateModal, setShowSimulateModal] = useState(false);
   const { status: auroraStatus } = useAuroraStatus();
   const coverage = useStartRunScope();
-  const { anyRunning, start } = useStartRun({ runState: state, onRunStarted, onFinished });
+  const { taken, setTaken, runStarted, finished } = useTakenRun(onRunStarted, onFinished);
+  const { anyRunning, start } = useStartRun({ runState: state, onRunStarted: runStarted, onFinished: finished });
 
   const selectOption = (key) => {
     setSelected(key);
+    setTaken(false);
     setRunStatus(null);
   };
 
@@ -84,7 +104,7 @@ export default function StartRunPanel({
   const batchEmpty = isBatchOption(selected) && coverage.regions.length > 0 && coverage.batchSelection.size === 0;
 
   const handleStart = () => {
-    if (anyRunning) return;
+    if (anyRunning || taken) return;
     if (selected === 'aurora-forecast') {
       setShowAuroraModal(true);
     } else if (!batchEmpty) {
@@ -102,7 +122,7 @@ export default function StartRunPanel({
         <StartRunFooter
           selected={selected}
           coverage={coverage}
-          disabled={anyRunning || batchEmpty}
+          disabled={anyRunning || taken || batchEmpty}
           onCancel={onClose}
           onStart={handleStart}
         />
@@ -123,7 +143,7 @@ export default function StartRunPanel({
       {showAuroraModal && (
         <AuroraForecastModal
           onClose={() => setShowAuroraModal(false)}
-          onComplete={(result) => onFinished(auroraForecastLine(result))}
+          onComplete={(result) => finished(auroraForecastLine(result))}
         />
       )}
 
