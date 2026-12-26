@@ -5,9 +5,11 @@ import com.gregochr.goldenhour.entity.ForecastBatchEntity.BatchStatus;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity.BatchType;
 import com.gregochr.goldenhour.entity.PipelineRunEntity;
 import com.gregochr.goldenhour.entity.PipelineRunStatus;
+import com.gregochr.goldenhour.entity.SkyRatingEvalStatus;
 import com.gregochr.goldenhour.exception.RunInProgressException;
 import com.gregochr.goldenhour.repository.ForecastBatchRepository;
 import com.gregochr.goldenhour.repository.PipelineRunRepository;
+import com.gregochr.goldenhour.repository.SkyRatingEvalRunRepository;
 import com.gregochr.goldenhour.util.ForecastHorizon;
 import org.springframework.stereotype.Component;
 
@@ -16,9 +18,11 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
@@ -28,6 +32,9 @@ import java.util.stream.Stream;
 /**
  * Refuses an admin's press that would pay for a run while paid work of the same kind is unfinished. A timetabled
  * fire never asks.
+ *
+ * <p>The one timetabled fire that asks is the weekly sky-rating eval's, which is only a test: see {@link
+ * #unfinished}.
  *
  * <p>A press is refused while either an earlier press still holds its claim (the gap before anything is stored) or
  * the database shows unfinished work: see {@link Kind}. Rows started more than 24 hours ago are ignored, because a
@@ -39,13 +46,15 @@ import java.util.stream.Stream;
 @Component
 public class PaidWork {
 
-    /** The kinds of paid work. The Sky Eval joins here in its own change. */
+    /** The kinds of paid work. */
     public enum Kind {
         /** A running pipeline run, or a submitted forecast batch. */
         FORECAST("A forecast run", ForecastCycleJobs.NIGHTLY_JOB, ForecastCycleJobs.INTRADAY_JOB,
                 ForecastCycleJobs.EVENING_JOB),
         /** A submitted aurora batch. */
         AURORA("An aurora run", "aurora_batch_evaluation"),
+        /** A running sky-rating eval run whose batch was sent. A manual Sky check is not one. */
+        SKY_EVAL("A weekly sky-rating check", SkyRatingEvalService.JOB_KEY),
         /** The 12-month tide backfill, which spends WorldTides credits. Claim only. */
         TIDE_BACKFILL("A tide history backfill"),
         /** The light pollution enrichment, which spends the key's daily requests. Claim only. */
@@ -77,6 +86,7 @@ public class PaidWork {
 
     private final PipelineRunRepository runs;
     private final ForecastBatchRepository batches;
+    private final SkyRatingEvalRunRepository skyRuns;
     private final Clock clock;
     private final ConcurrentHashMap<Kind, Claim> claims = new ConcurrentHashMap<>();
 
@@ -85,11 +95,14 @@ public class PaidWork {
      *
      * @param runs    the pipeline runs
      * @param batches the submitted batches
+     * @param skyRuns the sky-rating eval runs
      * @param clock   the application clock
      */
-    public PaidWork(PipelineRunRepository runs, ForecastBatchRepository batches, Clock clock) {
+    public PaidWork(PipelineRunRepository runs, ForecastBatchRepository batches,
+            SkyRatingEvalRunRepository skyRuns, Clock clock) {
         this.runs = runs;
         this.batches = batches;
+        this.skyRuns = skyRuns;
         this.clock = clock;
     }
 
@@ -186,13 +199,24 @@ public class PaidWork {
     }
 
     /**
-     * Forgets the claims on forecast and aurora work, for the admin's reset of a submission that hangs. The stored
-     * rows still refuse, and a claim dropped here frees nothing later when its owner closes it. The claim-only kinds
-     * are kept: their work is still spending.
+     * What a press of this kind would be told because of stored work, ignoring claims. For a fire that already
+     * holds its job and must not repeat work still out.
+     *
+     * @param kind the kind of work
+     * @return the sentence, or empty when nothing stored is unfinished
+     */
+    public Optional<String> unfinished(Kind kind) {
+        return Optional.ofNullable(unfinishedSince(kind, clock.instant().minus(STALE_AFTER)))
+                .map(since -> refusal(kind, since).getMessage());
+    }
+
+    /**
+     * Forgets the claims on forecast, aurora and sky-check work, for the admin's reset of a submission that hangs.
+     * The stored rows still refuse, and a claim dropped here frees nothing later when its owner closes it. The
+     * claim-only kinds, which have no job keys, are kept: their work is still spending.
      */
     public void reset() {
-        claims.remove(Kind.FORECAST);
-        claims.remove(Kind.AURORA);
+        claims.keySet().removeIf(kind -> !kind.jobKeys().isEmpty());
     }
 
     /** The start of the oldest unfinished work of this kind since {@code cutoff}, or null. */
@@ -200,6 +224,7 @@ public class PaidWork {
         Stream<Instant> started = switch (kind) {
             case FORECAST -> Stream.concat(submitted(BatchType.FORECAST), runningRuns());
             case AURORA -> submitted(BatchType.AURORA);
+            case SKY_EVAL -> sentSkyEvals();
             case TIDE_BACKFILL, LIGHT_POLLUTION -> Stream.empty();
         };
         return started
@@ -218,6 +243,12 @@ public class PaidWork {
     private Stream<Instant> runningRuns() {
         return runs.findByStatusOrderByTriggerTimeDesc(PipelineRunStatus.RUNNING).stream()
                 .map(PipelineRunEntity::getTriggerTime);
+    }
+
+    private Stream<Instant> sentSkyEvals() {
+        return skyRuns.findByStatus(SkyRatingEvalStatus.RUNNING).stream()
+                .filter(run -> run.getBatchId() != null && !run.getBatchId().isBlank())
+                .map(run -> run.getStartedAt().toInstant(ZoneOffset.UTC));
     }
 
     private RunInProgressException refusal(Kind kind, Instant since) {

@@ -56,7 +56,8 @@ describe('the phone place sheet\'s two views (one-place-card-plan.md section 4)'
   it('caps the first view at the share utils/placeSheet.js states, and the full view under the window control', () => {
     expect(declared('.wf-psheet', 'max-height')).toBe(`max(${Math.round(SHEET_FIRST_VIEW_SHARE * 100)}%, ${SHEET_FIRST_VIEW_MIN}px)`);
     expect(declared('.wf-psheet[data-view=\'full\']', 'max-height'))
-      .toBe('calc(100% - var(--psh, 74px) - var(--wf-chrome-tl-h, 44px) - 20px)');
+      .toBe(`max(calc(100% - var(--psh, 74px) - var(--wf-chrome-tl-h, 44px) - 20px), ${Math.round(SHEET_FIRST_VIEW_SHARE * 100)}%, ${
+        SHEET_FIRST_VIEW_MIN}px)`);
     expect(declared('.wf-psheet', 'bottom')).toBe('var(--psh, 74px)');
   });
 

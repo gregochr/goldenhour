@@ -3,6 +3,7 @@ package com.gregochr.goldenhour.service;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity.BatchStatus;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity.BatchType;
 import com.gregochr.goldenhour.entity.PipelineRunStatus;
+import com.gregochr.goldenhour.entity.SkyRatingEvalStatus;
 import com.gregochr.goldenhour.exception.RunInProgressException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -114,6 +115,7 @@ class PaidWorkTest {
         Instant started = NOW.minus(Duration.ofHours(hours));
         rows.batch(BatchType.AURORA, started, BatchStatus.SUBMITTED);
         rows.run(started, PipelineRunStatus.RUNNING);
+        rows.skyEval(started, "msgbatch_1", SkyRatingEvalStatus.RUNNING);
         PaidWork work = rows.gate(CLOCK);
 
         for (PaidWork.Kind kind : EnumSet.of(PaidWork.Kind.FORECAST, PaidWork.Kind.AURORA)) {
@@ -123,6 +125,31 @@ class PaidWorkTest {
                 accepted(work, kind);
             }
         }
+    }
+
+    @Test
+    @DisplayName("a sent sky-rating batch refuses another, and no other kind")
+    void sentSkyEval() {
+        rows.skyEval(Instant.parse("2031-06-12T09:30:00Z"), "msgbatch_1", SkyRatingEvalStatus.RUNNING);
+        PaidWork work = rows.gate(CLOCK);
+        String sentence = "A weekly sky-rating check started at 10:30" + STILL;
+
+        refused(work, PaidWork.Kind.SKY_EVAL, sentence);
+        assertThat(work.unfinished(PaidWork.Kind.SKY_EVAL)).contains(sentence);
+        accepted(work, PaidWork.Kind.FORECAST);
+        accepted(work, PaidWork.Kind.AURORA);
+    }
+
+    @ParameterizedTest
+    @CsvSource(value = {"NULL, RUNNING", "' ', RUNNING", "msgbatch_1, COMPLETED", "msgbatch_1, FAILED"},
+            nullValues = "NULL")
+    @DisplayName("a sky-rating run that was never sent, or is over, does not refuse")
+    void skyEvalThatIsNotOut(String batchId, SkyRatingEvalStatus status) {
+        rows.skyEval(NOW.minusSeconds(600), batchId, status);
+        PaidWork work = rows.gate(CLOCK);
+
+        assertThat(work.unfinished(PaidWork.Kind.SKY_EVAL)).isEmpty();
+        accepted(work, PaidWork.Kind.SKY_EVAL);
     }
 
     @Test
@@ -236,6 +263,7 @@ class PaidWorkTest {
 
         accepted(work, PaidWork.Kind.FORECAST);
         accepted(work, PaidWork.Kind.AURORA);
+        accepted(work, PaidWork.Kind.SKY_EVAL);
         refused(work, PaidWork.Kind.TIDE_BACKFILL, "A tide history backfill started at 15:05" + STILL);
         refused(work, PaidWork.Kind.LIGHT_POLLUTION, "A light pollution run started at 15:05" + STILL);
     }
