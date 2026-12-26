@@ -346,5 +346,19 @@ replacement whose refresh token is not used (`LOGGED_OUT`), so signing out leave
 raises the credential version, so that replacement's access token stops too. Deleting an account and the expired-row
 clean-up remove rows; the clean-up never removes a row the allowance needs, since it needs unexpired ones.
 
-The browser client has not changed: `frontend/src/api/sessionRenewal.js` still ends the session rather than
-resend a token left in flight or timed out.
+**The browser's one resend** (`frontend/src/api/sessionRenewal.js`). A token left as being sent (the page went
+away, or the “Refresh session” button got a 5xx) is sent once more, only under the Web Lock, only after the
+health check answers, at most 30 s after its first send, with 10 s to answer. The first send's time and the
+used resend are kept in `goldenhour_refresh_sent`, beside the bare hash in `goldenhour_refresh_sending`, so an
+older build reads the record as before. Otherwise the session ends as before; a timed-out request is never
+resent.
+
+- Do not set the allowance to 0 or under 40 s while the browser resends: the server would read the resend as
+  reuse and end every session of the account. The same holds for a server rolled back to before V242, so
+  release and roll back the site and the server together.
+- A clock set back by nearly the real gap makes an old record look recent, with the same result.
+- A tab killed during its resend, with storage late to reach the next tab, can lead to one more send; inside
+  the window that is harmless.
+- A slow server that handles the FIRST request after the resend replaces the pair the browser stored, and that
+  pair's next use ends every session. The health check and the account's row lock do not rule this out: the
+  lock orders the two requests but cannot tell which was sent first. Much rarer than a timeout; left as is.
