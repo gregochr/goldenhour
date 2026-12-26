@@ -18,6 +18,8 @@ function GoLink({ go }) {
     >
       <span className="wf-place-go-text">
         <span className="wf-place-go-label" data-testid="map-callout-go-label">{go.label}</span>
+        {/* A real space: without it the two lines read as one word to a label-in-name check. */}
+        {' '}
         <span className="wf-place-go-sub" data-testid="map-callout-go-sub">{go.sub}</span>
       </span>
       <svg className="wf-place-go-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">

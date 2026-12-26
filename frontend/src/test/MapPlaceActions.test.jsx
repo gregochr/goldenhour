@@ -57,6 +57,17 @@ function actions(props = {}) {
 const WITH_POINT = { ...PLACE, drivePointName: 'Portinscale' };
 
 describe('MapPlaceActions, a live window', () => {
+  it.each([['with a drive', {}], ['with none', { driveMinutes: null }]])(
+    'holds its visible words, whole and in order, in its name (WCAG 2.5.3), %s',
+    (_name, props) => {
+      actions(props);
+      const link = screen.getByTestId('map-callout-go');
+      // Punctuation aside, as a label-in-name check reads it: the two lines must be two words apart.
+      const words = (text) => text.toLowerCase().replace(/[^a-z0-9 ]/g, '');
+      expect(words(link.getAttribute('aria-label')).startsWith(words(link.textContent))).toBe(true);
+    },
+  );
+
   it('is one amber go link, "Leave by" over the arrival, drive and destination, opening a new tab safely', () => {
     actions();
     const link = screen.getByTestId('map-callout-go');
