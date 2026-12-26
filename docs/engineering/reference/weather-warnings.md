@@ -179,6 +179,8 @@ gone and malformed counts, stored and simulated version counts, unknown weather 
 force with its simulated and upgraded flags and how many enabled places it covers) and a **Simulate a warning** form
 posting to `POST /api/admin/warnings/simulate`. Not a dialog; Tailwind only; reads the real clock only to format
 instants. The endpoint 403s a non-admin, and the tab sits in the admin-only Operations area.
+A failed reload moves focus to Retry (and a successful Retry to Refresh) when it was in the panel, a button or a box, at the moment the answer arrives; the Simulate button
+is `aria-disabled` while it sends, and one press at a time is sent.
 
 ## The feed shape (recorded from the real v1.1 feed, plan section 11)
 
