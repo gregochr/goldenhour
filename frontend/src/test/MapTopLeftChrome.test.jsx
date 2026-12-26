@@ -284,6 +284,21 @@ describe('MapTopLeftChrome — clearing Find\'s area row', () => {
     expect(heldAtClear).toBe(screen.getByTestId('map-screen-find'));
   });
 
+  it('hands focus to the window control where there is no Find', () => {
+    render(
+      <>
+        <button type="button" data-testid="wf-win-pull">window</button>
+        <MapTopLeftChrome {...props({ find: { ...FIND, area, onClearArea: vi.fn() } })} />
+      </>,
+    );
+    const clear = screen.getByTestId('map-find-area-clear');
+    clear.focus();
+
+    fireEvent.click(clear);
+
+    expect(document.activeElement).toBe(screen.getByTestId('wf-win-pull'));
+  });
+
   it('moves nothing when the button did not hold focus', () => {
     draw();
 

@@ -18,7 +18,8 @@ const NO_SKY_CHIPS = [];
  * spoken through the tab's one status region (`topicAnnounce`), so this is the sighted half.
  */
 function FindAreaRow({ area, onClear }) {
-  // The row goes with its button: if focus is on it, hand it to Find (which made the row), else the window control.
+  // The row goes with its button: if focus is on it, hand it to Find (which makes the row, as the Regions list can), else
+  // the window control.
   const clear = (event) => {
     if (document.activeElement === event.currentTarget) {
       (document.querySelector('[data-testid="map-screen-find"]')
