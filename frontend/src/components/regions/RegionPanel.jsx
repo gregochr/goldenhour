@@ -60,24 +60,10 @@ function ActionRow({ title, hint, hintId = undefined, children }) {
 ActionRow.propTypes = { title: PropTypes.string.isRequired, hint: PropTypes.string.isRequired, hintId: PropTypes.string, children: PropTypes.node };
 
 /**
- * The region panel (plan §5.4): Details (Name, Base), Sub-regions and Region actions.
- *
- * <p>Region actions are honest about the server rule (D3): a region with switched-on locations cannot be turned
- * off, so the button is disabled and says why, with a link to those locations. A region with none turns off at
- * once, with no dialog (nothing is hidden from a reader that was not already). A failed toggle has already
- * reverted in the parent; its sentence (the server's, e.g. a 409 race) shows under the action.
- *
- * @param {object} props
- * @param {object} props.region the region row with its counts ({@code buildRegionRows})
- * @param {() => void} props.onClose closes the panel
- * @param {() => void} props.onRename opens the Rename form
- * @param {() => void} props.onEditBase opens the Edit base form
- * @param {(region: object) => void} props.onToggle turns the region on or off
- * @param {boolean} props.toggling a toggle is in flight
- * @param {string} props.toggleError the server's sentence for the last refused toggle of this region
+ * The one Region actions row. A function rather than a component on purpose: a component would have its own Fragment
+ * unwrapped, so the blocked branch would reuse the other branches' row and keep a focused button that is a new one today.
  */
-export default function RegionPanel({ region, onClose, onRename, onEditBase, onToggle, toggling, toggleError }) {
-  const hintId = useId();
+function regionAction({ region, toggling, onToggle, hintId }) {
   const blocked = region.enabled && region.enabledLocationCount > 0;
   const n = region.enabledLocationCount;
 
@@ -116,7 +102,28 @@ export default function RegionPanel({ region, onClose, onRename, onEditBase, onT
       </ActionRow>
     );
   }
+  return action;
+}
 
+/**
+ * The region panel (plan §5.4): Details (Name, Base), Sub-regions and Region actions.
+ *
+ * <p>Region actions are honest about the server rule (D3): a region with switched-on locations cannot be turned
+ * off, so the button is disabled and says why, with a link to those locations. A region with none turns off at
+ * once, with no dialog (nothing is hidden from a reader that was not already). A failed toggle has already
+ * reverted in the parent; its sentence (the server's, e.g. a 409 race) shows under the action.
+ *
+ * @param {object} props
+ * @param {object} props.region the region row with its counts ({@code buildRegionRows})
+ * @param {() => void} props.onClose closes the panel
+ * @param {() => void} props.onRename opens the Rename form
+ * @param {() => void} props.onEditBase opens the Edit base form
+ * @param {(region: object) => void} props.onToggle turns the region on or off
+ * @param {boolean} props.toggling a toggle is in flight
+ * @param {string} props.toggleError the server's sentence for the last refused toggle of this region
+ */
+export default function RegionPanel({ region, onClose, onRename, onEditBase, onToggle, toggling, toggleError }) {
+  const hintId = useId();
   return (
     <PanelShell
       title={region.name}
@@ -173,7 +180,7 @@ export default function RegionPanel({ region, onClose, onRename, onEditBase, onT
       </PanelSection>
 
       <PanelSection label="Region actions" testId="region-actions">
-        {action}
+        {regionAction({ region, toggling, onToggle, hintId })}
         {toggleError && (
           <p role="alert" className="mt-1 text-xs text-danger" data-testid="region-toggle-error">{toggleError}</p>
         )}
