@@ -424,6 +424,59 @@ class PipelineGuardWaitTest {
     }
 
     @Test
+    @DisplayName("a timetabled fire of a job that is no longer active is dropped at once, not put off")
+    void notActiveAtTheFirstFire() {
+        world.add(NIGHTLY, SchedulerJobStatus.PAUSED);
+        guardHeld = true;
+
+        orchestrator.runNightlyCycle();
+
+        assertThat(submissions).containsExactly("dropped");
+        assertThat(world.armed).isEmpty();
+    }
+
+    @Test
+    @DisplayName("when the first try cannot be scheduled the cycle runs now and is dropped, with no alert")
+    void firstTryCannotBeScheduled() {
+        world.add(NIGHTLY, SchedulerJobStatus.ACTIVE);
+        guardHeld = true;
+        world.failOn("schedule");
+
+        orchestrator.runNightlyCycle();
+
+        assertThat(submissions).containsExactly("dropped");
+        assertThat(alerts).isEmpty();
+    }
+
+    @Test
+    @DisplayName("when a later try cannot be scheduled the cycle runs, is dropped and the admins are told")
+    void laterTryCannotBeScheduled() {
+        Runnable timetable = timetabled(NIGHTLY);
+        guardHeld = true;
+        fire(timetable);
+        world.failOn("schedule");
+
+        tryAgain();
+
+        assertThat(submissions).containsExactly("dropped");
+        assertThat(alerts).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("a morning wait carries on past UK midnight")
+    void morningWaitCrossesMidnight() {
+        now = Instant.parse("2031-01-06T23:59:30Z");
+        Runnable timetable = timetabled(NIGHTLY);
+        guardHeld = true;
+        fire(timetable);
+        guardHeld = false;
+
+        tryAgain();
+
+        assertThat(runs).containsExactly(CycleType.NIGHTLY);
+    }
+
+    @Test
     @DisplayName("shutting down drops a waiting try from the real scheduler's queue")
     void shutdownDropsAWaitingTry() {
         ThreadPoolTaskScheduler scheduler = new SchedulerConfig().dynamicTaskScheduler();

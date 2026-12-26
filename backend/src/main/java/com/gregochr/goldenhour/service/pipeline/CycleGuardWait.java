@@ -86,9 +86,6 @@ final class CycleGuardWait {
      * @return {@code true} when the cycle has been put off and the caller must do nothing more
      */
     boolean defers(CycleType cycleType) {
-        if (isReFire()) {
-            return false;
-        }
         if (!scheduledBatchEvaluationService.isForecastSubmissionRunning()) {
             fires.get(cycleType).incrementAndGet();
             return false;
@@ -159,9 +156,6 @@ final class CycleGuardWait {
         boolean held = scheduledBatchEvaluationService.isForecastSubmissionRunning();
         if (held && attempt < TRIES && arm(wait, attempt + 1)) {
             return;
-        }
-        if (!held) {
-            fires.get(wait.cycleType()).incrementAndGet();
         }
         // The guard can be taken between this check and the cycle's own claim: the submission is then
         // dropped, as any dropped submission is.
