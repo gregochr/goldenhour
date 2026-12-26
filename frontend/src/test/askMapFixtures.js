@@ -1,5 +1,5 @@
 // The places, heat-strip cards and briefing context shared by the two real-chain Ask suites (AskMapLinkage and
-// AskPeekChain). Each suite keeps its own mocks and Harness.
+// AskPeekChain); AskPeekPlanChain takes the first two places. The mocks are `askChainMocks.jsx`'s.
 import {
   briefing, ROSEBERRY, SALTBURN, WHITBY,
 } from './askFixtures.js';

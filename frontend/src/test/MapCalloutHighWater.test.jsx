@@ -21,26 +21,8 @@ vi.mock('../api/outcomeRatingApi.js', () => ({
 
 import MapCallout from '../components/map/MapCallout.jsx';
 import { openFullView } from './sheetKit.js';
+import { makeCalloutMap } from './calloutMapKit.js';
 import OutcomeRatingBlock from '../components/map/OutcomeRatingBlock.jsx';
-
-function makeMap() {
-  const wrap = document.createElement('div');
-  const container = document.createElement('div');
-  wrap.appendChild(container);
-  document.body.appendChild(wrap);
-  Object.defineProperty(container, 'offsetWidth', { value: 800, configurable: true });
-  return {
-    zoom: 9,
-    getZoom() { return this.zoom; },
-    getSize: () => ({ x: 800, y: 500 }),
-    getContainer: () => container,
-    latLngToContainerPoint: ([lat, lng]) => ({ x: (lng + 3) * 100, y: (56 - lat) * 100 }),
-    panInside() {},
-    flyTo() {},
-    on() {},
-    off() {},
-  };
-}
 
 const NOW = new Date('2026-10-22T09:40:00Z');
 const FRI = '2026-10-23';
@@ -94,7 +76,7 @@ beforeEach(() => {
   originalCancel = global.cancelAnimationFrame;
   global.requestAnimationFrame = () => 1;
   global.cancelAnimationFrame = () => {};
-  currentMap = makeMap();
+  currentMap = makeCalloutMap();
 });
 afterEach(() => {
   vi.useRealTimers();

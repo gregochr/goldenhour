@@ -14,6 +14,7 @@
  * nothing mocked to a probe), with the phone on and `useMapEvents` collecting what the sheet's map-touch
  * listener registers — the only way to fire a Leaflet event without a map.
  */
+import { corner, mountCorner, removeCorner } from './mapViewCornerMocks.js';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
@@ -21,35 +22,6 @@ import {
 import {
   act, fireEvent, render, screen,
 } from '@testing-library/react';
-
-let cornerEl;
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  class Control {
-    constructor(options = {}) { this.options = options; }
-
-    addTo(map) {
-      this._container = this.onAdd(map);
-      this._container.classList.add('leaflet-control');
-      map._corner.appendChild(this._container);
-      return this;
-    }
-
-    remove() {
-      this._container?.remove();
-      return this;
-    }
-  }
-  const DomEvent = { disableClickPropagation: () => {}, disableScrollPropagation: () => {} };
-  const svg = (options) => ({ options });
-  const L = {
-    icon, divIcon, point, Control, DomEvent, svg,
-  };
-  return { default: L, ...L };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
 
 /** Every handlers object a `useMapEvents` caller registered — see `touchHandlers`. */
 let mapEventHandlers = [];
@@ -68,7 +40,7 @@ vi.mock('react-leaflet', () => ({
     flyTo: () => {},
     fitBounds: () => {},
     addControl: () => {},
-    _corner: cornerEl,
+    _corner: corner.el,
   }),
 }));
 
@@ -276,14 +248,12 @@ beforeEach(() => {
   askNonce = 0;
   filtersPopoverCalls.length = 0;
   regionsJumpCalls.length = 0;
-  cornerEl = document.createElement('div');
-  cornerEl.className = 'leaflet-bottom leaflet-right';
-  document.body.appendChild(cornerEl);
+  mountCorner();
 });
 afterEach(() => {
   vi.useRealTimers();
   localStorage.clear();
-  cornerEl.remove();
+  removeCorner();
   vi.clearAllMocks();
 });
 
