@@ -76,13 +76,17 @@ afterEach(() => {
 let api;
 
 function Host({
-  paint, frame = 'a', mounted = true, ...options
+  paint, frame = 'a', mounted = true, repaintInCommit = false, ...options
 }) {
   const hook = useHeatCanvas({
     enabled: true, measureKey: 'k', aspect: 0.5, paint, ...options,
   });
   const { attachFrame, canvasRef } = hook;
   useLayoutEffect(() => { api = hook; });
+  const { repaintNow } = hook;
+  // Runs after the hook's own layout effects, in the same commit: what `repaintNow` paints here is what a frame
+  // booked before the change would paint.
+  useLayoutEffect(() => { if (repaintInCommit) repaintNow(); }, [repaintInCommit, repaintNow]);
   return (
     <div key={frame} ref={attachFrame}>
       <span>{mounted && <canvas ref={canvasRef('k')} />}</span>
@@ -124,6 +128,18 @@ describe('identities', () => {
     await act(async () => { api.repaintNow(); });
     expect(second).toHaveBeenCalledTimes(2);
     expect(first).not.toHaveBeenCalled();
+  });
+});
+
+describe('the latest paint', () => {
+  it('is what repaintNow calls from a layout effect of the same commit', async () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    const view = await mount({ paint: first });
+    first.mockClear();
+    await view.update({ paint: second, repaintInCommit: true });
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalled();
   });
 });
 

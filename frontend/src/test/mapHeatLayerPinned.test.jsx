@@ -99,7 +99,13 @@ async function mount(props = {}, { zoom = 9, map = {}, strict = false } = {}) {
   };
   let view;
   await act(async () => { view = render(element({})); });
-  return { ...view, update: (more) => act(async () => { view.rerender(element(more)); }) };
+  // Cumulative, so each step changes only the input it names.
+  let current = {};
+  const update = (more) => {
+    current = { ...current, ...more };
+    return act(async () => { view.rerender(element(current)); });
+  };
+  return { ...view, update };
 }
 
 const flush = () => act(async () => { frames.run(); });
@@ -308,6 +314,13 @@ describe('how many paints each event costs', () => {
     const view = await mount();
     expect(await painted(() => view.update({ points: [{ ...POINTS[0], r: [2] }] }))).toBe(1);
     expect(await painted(() => view.update({ unrated: UNRATED, conf: 0.5 }))).toBe(1);
+    expect(await painted(() => view.update({ stood: [WEATHER] }))).toBe(1);
+    expect(await painted(() => view.update({ outside: OUTSIDE }))).toBe(1);
+    expect(await painted(() => view.update({ allowed: ALLOWED }))).toBe(1);
+    expect(await painted(() => view.update({ homeCoords: HOME }))).toBe(1);
+    expect(await painted(() => view.update({ rings: true }))).toBe(1);
+    expect(await painted(() => view.update({ dim: ASK_HEAT_DIM }))).toBe(1);
+    expect(await painted(() => view.update({ bloomAllowed: false }))).toBe(1);
     expect(await painted(() => act(async () => { setFakeTheme('light'); }))).toBe(1);
     expect(await painted(() => act(async () => { setFakeTheme('dark'); }))).toBe(1);
   });
