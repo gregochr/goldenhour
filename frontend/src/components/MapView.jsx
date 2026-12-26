@@ -569,6 +569,7 @@ function MapView(props) {
   // Ask on the Map: what a question from here carries, and the newest choice (`hooks/useMapAsk.js`).
   const { askSuperseded, askRowFound, appliedAskNonceRef, lastAskNonceRef, tappedOverAskNonceRef } = useMapAsk({
     askWindow, mapScreen, mapEvents, activeMapEvent, onAskContext, jumpFitOverride, heat, heatArea, regionsInScope,
+    selectedLocationName, locations, slotIndex,
   });
 
   /** The name a pick's (or a found place's) location is selected under: `utils/mapAsk.js`, over this render's list. */
