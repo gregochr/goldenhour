@@ -864,13 +864,15 @@ describe('an answer that is no refusal', () => {
 });
 
 describe('opening on a phone', () => {
-  it('leaves focus to the sheet, not the heading behind it', async () => {
+  it('leaves focus to the sheet and never asks the heading behind it to take it', async () => {
     mockIsMobile = true;
     await draw(FREE_WEEK);
+    // The sheet would take focus back, so only the call itself shows.
+    const focus = vi.spyOn(document.getElementById('sub-regions-heading'), 'focus');
 
     await press('sub-regions-open');
 
-    expect(document.getElementById('sub-regions-heading')).not.toHaveFocus();
+    expect(focus).not.toHaveBeenCalled();
   });
 });
 
