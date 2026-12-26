@@ -63,10 +63,11 @@ import java.util.function.Consumer;
  *   5. mark COMPLETED
  * </pre>
  *
- * <p><b>Where the parts live.</b> This class keeps the order of a run: its phases, its statuses and what
- * is dispatched. The wait for batches is {@link CycleBatchWaiter}; whether an aborted or failed cycle is
- * tried again, with the RETRY_FAILED phase, is {@link CycleAbortRetry}; how a finished run is recorded,
- * alerted and handed on is {@link CycleFinisher}.
+ * <p><b>Where the parts live.</b> This class keeps the order of a run: it starts the run, moves it through
+ * its phases, fails it, and dispatches the tail. The wait for batches is {@link CycleBatchWaiter}. Whether
+ * an aborted or failed cycle is tried again is {@link CycleRetry}, which writes the RETRY_FAILED phase's
+ * rows. {@link CycleFinisher} records a finished run as COMPLETED or DEGRADED, tells the admins and hands
+ * on the work that follows.
  *
  * <p><b>Cycle parameterisation.</b> The strategy + policy are the ONLY
  * difference between cycles. Everything else — submit, wait-for-batches,
@@ -123,26 +124,6 @@ public class PipelineOrchestrator {
      */
     public static final Duration DEFAULT_SAFETY_TIMEOUT = Duration.ofMinutes(210);
 
-    /**
-     * The least budget a retry batch is worth submitting with. A retry of a nightly cycle
-     * typically lands within minutes; with less than this left it could not be awaited, and a
-     * batch submitted only to be abandoned would fail an otherwise good run on the timeout.
-     */
-    static final Duration MIN_RETRY_BUDGET = Duration.ofMinutes(10);
-
-    /**
-     * The longest cool-off still worth waiting out: a cycle cut short by an Open-Meteo pause with no more than
-     * this left is re-run once after the pause. A longer pause (the daily limit, say) would outlive the cycle's
-     * usefulness and clash with the next cycle.
-     */
-    static final Duration RETRY_MAX_COOL_OFF = Duration.ofMinutes(15);
-
-    /** How long after the cool-off ends the retry fires, so the first request is not made into the last second. */
-    static final Duration RETRY_AFTER_COOL_OFF = Duration.ofMinutes(2);
-
-    /** A retry is skipped when another forecast cycle is due to fire within this long of it. */
-    static final Duration RETRY_CYCLE_CLASH_WINDOW = Duration.ofMinutes(60);
-
     /** What the submit phase decided the caller does next. */
     enum SubmitResult {
         /** The submission was dropped (guard held elsewhere); the run is already failed, no tail. */
@@ -165,7 +146,7 @@ public class PipelineOrchestrator {
     private final Clock clock;
     private final Executor backgroundExecutor;
     private final CycleBatchWaiter batchWaiter;
-    private final CycleAbortRetry abortRetry;
+    private final CycleRetry cycleRetry;
     private final CycleFinisher finisher;
     private final Duration safetyTimeout;
     private final Map<CycleType, Duration> cycleBudgets;
@@ -387,7 +368,7 @@ public class PipelineOrchestrator {
         this.safetyTimeout = safetyTimeout;
         this.dynamicSchedulerService = dynamicSchedulerService;
         this.locationFailureService = locationFailureService;
-        this.abortRetry = new CycleAbortRetry(pipelineRunService, forecastBatchRepository, batchRetryService,
+        this.cycleRetry = new CycleRetry(pipelineRunService, forecastBatchRepository, batchRetryService,
                 scheduledBatchEvaluationService, dynamicSchedulerService, clock, batchWaiter,
                 this::runCycleOfType);
         this.finisher = new CycleFinisher(pipelineRunService, adminAlertService, almanacService,
@@ -676,8 +657,8 @@ public class PipelineOrchestrator {
      * <p><b>An aborted weather pre-fetch is not a clean "nothing to submit".</b> The FORECAST_BATCH_SUBMIT
      * phase fails with the abort reason (so the run ends DEGRADED and the admin alert fires) and the fire is
      * reported FAILED. When the abort came with an Open-Meteo cool-off that ends within
-     * {@link #RETRY_MAX_COOL_OFF} (and is not the daily limit), and this fire is not itself a retry, the
-     * cycle is scheduled to run again {@link #RETRY_AFTER_COOL_OFF} after the cool-off ends, the run is ended
+     * {@link CycleRetry#RETRY_MAX_COOL_OFF} (and is not the daily limit), and this fire is not itself a retry, the
+     * cycle is scheduled to run again {@link CycleRetry#RETRY_AFTER_COOL_OFF} after the cool-off ends, the run is ended
      * DEGRADED here and the tail is skipped; otherwise the tail runs as it always did.
      *
      * @return {@link SubmitResult#DROPPED} if the submission was dropped because another run already held the
@@ -765,8 +746,8 @@ public class PipelineOrchestrator {
      * reason, reports the fire FAILED, and, when the cool-off that caused it is short, schedules one re-run.
      */
     private SubmitResult handlePrefetchAbort(Long runId, CycleType cycleType, WeatherPrefetchReport abort) {
-        Instant retryAt = abortRetry.scheduleCycleRetry(runId, cycleType, abort.coolOffAtAbort());
-        String detail = CycleAbortRetry.abortDetail(abort, retryAt);
+        Instant retryAt = cycleRetry.scheduleCycleRetry(runId, cycleType, abort.coolOffAtAbort());
+        String detail = CycleRetry.abortDetail(abort, retryAt);
         LOG.warn("Pipeline run {} ({}): {}", runId, cycleType, detail);
         pipelineRunService.failPhase(runId, PipelinePhase.FORECAST_BATCH_SUBMIT, detail);
         SchedulerFireOutcome.report(SchedulerFireStatus.FAILED, detail);
@@ -825,7 +806,7 @@ public class PipelineOrchestrator {
             // records no phase. Placed before BRIEFING so recovered locations are in
             // the data the briefing synthesises.
             if (!atOrPastBrief) {
-                abortRetry.retryFailedPhase(runId, phase == PipelinePhase.RETRY_FAILED, budget);
+                cycleRetry.retryFailedPhase(runId, phase == PipelinePhase.RETRY_FAILED, budget);
             }
 
             // A run resumed mid-BRIEFING already has a BRIEFING phase row — reuse it
@@ -904,13 +885,6 @@ public class PipelineOrchestrator {
                     + "is left unsettled for the next sweep (the briefing continues): {}",
                     run.getId(), e.getMessage(), e);
         }
-    }
-
-    /**
-     * The state of a run's batch set now (see {@link CycleBatchWaiter#currentCompletionState}).
-     */
-    BatchCompletionResult currentCompletionState(Long runId) {
-        return batchWaiter.currentCompletionState(runId);
     }
 
     /**

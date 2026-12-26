@@ -299,6 +299,11 @@ class PipelineOrchestratorRetryAndFinishTest {
     @Test
     @DisplayName("after a restart an armed retry is gone: the degraded run is not resumed and nothing is armed")
     void restartForgetsTheArmedRetry() {
+        abortsIntoCoolOff();
+        orchestrator().runNightlyCycle();
+        assertJournal(joined(submitted(), armed(), alerted(ABORT)));
+        journal.lines().clear();
+
         orchestrator().resumeRunningCyclesOnStartup();
 
         assertJournal(joined(List.of("PipelineRunService.findRunning()"), swept()));
@@ -370,32 +375,43 @@ class PipelineOrchestratorRetryAndFinishTest {
                 call -> call.getArgument(1) == phase ? Optional.of(row) : Optional.empty());
     }
 
-    @ParameterizedTest(name = "alert collaborator that fails: {0}")
-    @CsvSource({"AdminAlertService.sendPipelineDegradedAlert", "run not found"})
-    void degradedEndSurvivesTheAlert(String failing) {
+    private void resumesDegradedAtBriefing() {
         resumes(PipelinePhase.BRIEFING);
         failedPhaseRow(PipelinePhase.RETRY_FAILED, "lost");
-        boolean missing = "run not found".equals(failing);
-        if (missing) {
-            journal.on("PipelineRunService.degradeRun", call -> {
-                journal.returns("PipelineRunService.findById", Optional.empty());
-                return null;
-            });
-        } else {
-            journal.fails(failing, "mail down");
-        }
+    }
 
-        orchestrator().resumeRunningCyclesOnStartup();
-
-        List<String> alert = missing
-                ? List.of("PipelineRunService.degradeRun(42, lost)", "PipelineRunService.findById(42)",
-                        "WARN Pipeline run 42: degraded but could not be re-read for the admin alert — skipping")
-                : joined(alerted("lost"), List.of("WARN Pipeline run 42: admin alert dispatch raised an exception "
-                        + "— logged and ignored (run stays DEGRADED): mail down"));
+    private void assertDegradedEnd(List<String> alert) {
         assertJournal(joined(List.of("PipelineRunService.findRunning()",
                 "INFO Found 1 RUNNING pipeline run(s) at startup — attempting resume",
                 "INFO Resuming pipeline run 42 from phase BRIEFING", "PipelineRunService.findById(42)"),
                 briefed().subList(1, briefed().size()), alert, handedOver(), swept()));
+    }
+
+    @Test
+    @DisplayName("an alert that throws is logged and the run stays DEGRADED")
+    void degradedEndSurvivesAFailingAlert() {
+        resumesDegradedAtBriefing();
+        journal.fails("AdminAlertService.sendPipelineDegradedAlert", "mail down");
+
+        orchestrator().resumeRunningCyclesOnStartup();
+
+        assertDegradedEnd(joined(alerted("lost"), List.of("WARN Pipeline run 42: admin alert dispatch raised an "
+                + "exception — logged and ignored (run stays DEGRADED): mail down")));
+    }
+
+    @Test
+    @DisplayName("a degraded run that cannot be read again is logged and no alert is sent")
+    void degradedRunThatCannotBeReadAgain() {
+        resumesDegradedAtBriefing();
+        journal.on("PipelineRunService.degradeRun", call -> {
+            journal.returns("PipelineRunService.findById", Optional.empty());
+            return null;
+        });
+
+        orchestrator().resumeRunningCyclesOnStartup();
+
+        assertDegradedEnd(List.of("PipelineRunService.degradeRun(42, lost)", "PipelineRunService.findById(42)",
+                "WARN Pipeline run 42: degraded but could not be re-read for the admin alert — skipping"));
     }
 
     @ParameterizedTest(name = "{0} throws")

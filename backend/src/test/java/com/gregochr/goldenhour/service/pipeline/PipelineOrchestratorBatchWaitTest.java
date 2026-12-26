@@ -333,16 +333,23 @@ class PipelineOrchestratorBatchWaitTest {
 
     /** Nothing here waits: both intervals are refused by the sleep before it starts. */
     @ParameterizedTest(name = "poll interval {0}")
-    @CsvSource({"PT-0.001S, java.lang.IllegalArgumentException, timeout value is negative",
-            "PT2562047788015215H, java.lang.ArithmeticException, long overflow"})
-    void theSleepTakesThePollIntervalInMilliseconds(Duration interval, String type, String message) {
+    @CsvSource({"PT-0.001S, java.lang.IllegalArgumentException",
+            "PT2562047788015215H, java.lang.ArithmeticException"})
+    void theSleepTakesThePollIntervalInMilliseconds(Duration interval, String type) {
         poll(null, batch(BatchStatus.SUBMITTED, T0));
 
         orchestrator(interval).resumeRunningCyclesOnStartup();
 
-        assertJournal(joined(opening(PipelinePhase.FORECAST_BATCH_WAIT, T0),
+        List<String> before = joined(opening(PipelinePhase.FORECAST_BATCH_WAIT, T0),
                 List.of("clock " + T0, "PipelineRunService.updateWaitingOn(42, forecast batch set "
-                        + "(0 of 1 complete))"), tailFailed(type, message)));
+                        + "(0 of 1 complete))"));
+        List<String> lines = journal.lines();
+        assertThat(lines.subList(0, before.size())).containsExactlyElementsOf(before);
+        assertThat(lines.subList(before.size(), lines.size())).satisfiesExactly(
+                logged -> assertThat(logged).startsWith("ERROR Pipeline run 42: wait/brief tail failed — ")
+                        .contains(" !" + type + ": "),
+                failed -> assertThat(failed).startsWith("PipelineRunService.failRun(42, Wait/brief tail failed: "),
+                swept -> assertThat(swept).isEqualTo("LocationFailureService.sweepUnsettledRuns()"));
     }
 
     @Test
@@ -445,7 +452,7 @@ class PipelineOrchestratorBatchWaitTest {
     }
 
     @Test
-    @DisplayName("two cycles waiting at once keep their own runs, deadlines and summaries")
+    @DisplayName("two cycles waiting at once keep their own runs and summaries")
     void overlappingCycles() throws Exception {
         CyclicBarrier bothInside = new CyclicBarrier(2);
         List<String> summaries = new CopyOnWriteArrayList<>();

@@ -32,17 +32,38 @@ import java.util.function.Consumer;
  * Decides, for {@link PipelineOrchestrator}, whether an aborted or failed forecast cycle is tried again,
  * and runs that try. There are two: a whole cycle whose weather pre-fetch aborted into a short Open-Meteo
  * cool-off is armed to run once more, and a cycle's failed requests are re-submitted once in the
- * {@code RETRY_FAILED} phase, whose rows this class writes. Every other phase and every run status stays
- * with the orchestrator, and log lines go to the orchestrator's logger.
+ * {@code RETRY_FAILED} phase, whose rows this class writes. The other phases, and starting and failing a
+ * run, are the orchestrator's; COMPLETED and DEGRADED are {@link CycleFinisher}'s. Log lines go to the
+ * orchestrator's logger.
  *
  * <p><b>Nothing is paid for twice.</b> A cycle retry is armed only by an abort, never by a fire that is
  * itself a retry, and when it fires it checks its guards before it runs. The request retry submits through
  * {@link BatchRetryService#submitRetry}, which does nothing when the run already has a retry batch.
  */
-final class CycleAbortRetry {
+final class CycleRetry {
 
     private static final Logger LOG =
             LoggerFactory.getLogger(PipelineOrchestrator.class);
+
+    /**
+     * The least budget a retry batch is worth submitting with. A retry of a nightly cycle
+     * typically lands within minutes; with less than this left it could not be awaited, and a
+     * batch submitted only to be abandoned would fail an otherwise good run on the timeout.
+     */
+    static final Duration MIN_RETRY_BUDGET = Duration.ofMinutes(10);
+
+    /**
+     * The longest cool-off still worth waiting out: a cycle cut short by an Open-Meteo pause with no more than
+     * this left is re-run once after the pause. A longer pause (the daily limit, say) would outlive the cycle's
+     * usefulness and clash with the next cycle.
+     */
+    static final Duration RETRY_MAX_COOL_OFF = Duration.ofMinutes(15);
+
+    /** How long after the cool-off ends the retry fires, so the first request is not made into the last second. */
+    static final Duration RETRY_AFTER_COOL_OFF = Duration.ofMinutes(2);
+
+    /** A retry is skipped when another forecast cycle is due to fire within this long of it. */
+    static final Duration RETRY_CYCLE_CLASH_WINDOW = Duration.ofMinutes(60);
 
     /** The latest UK wall-clock time an evening retry may still start. */
     private static final LocalTime RETRY_LATEST_UK = LocalTime.of(23, 59);
@@ -70,7 +91,7 @@ final class CycleAbortRetry {
      * @param batchWaiter                     waits for the retry batch
      * @param rerun                           runs a cycle of a type on the orchestrator itself
      */
-    CycleAbortRetry(PipelineRunService pipelineRunService, ForecastBatchRepository forecastBatchRepository,
+    CycleRetry(PipelineRunService pipelineRunService, ForecastBatchRepository forecastBatchRepository,
             BatchRetryService batchRetryService, ScheduledBatchEvaluationService scheduledBatchEvaluationService,
             DynamicSchedulerService dynamicSchedulerService, Clock clock, CycleBatchWaiter batchWaiter,
             Consumer<CycleType> rerun) {
@@ -123,11 +144,11 @@ final class CycleAbortRetry {
             return null;
         }
         Instant now = clock.instant();
-        if (Duration.between(now, coolOff.until()).compareTo(PipelineOrchestrator.RETRY_MAX_COOL_OFF) > 0) {
+        if (Duration.between(now, coolOff.until()).compareTo(RETRY_MAX_COOL_OFF) > 0) {
             return null;
         }
         String jobKey = ForecastCycleJobs.jobKeyOf(cycleType);
-        Instant retryAt = coolOff.until().plus(PipelineOrchestrator.RETRY_AFTER_COOL_OFF);
+        Instant retryAt = coolOff.until().plus(RETRY_AFTER_COOL_OFF);
         Instant abortedAt = pipelineRunService.findById(runId).map(PipelineRunEntity::getTriggerTime).orElse(now);
         try {
             dynamicSchedulerService.scheduleRetry(jobKey, retryAt,
@@ -164,8 +185,7 @@ final class CycleAbortRetry {
         if (scheduledBatchEvaluationService.currentOpenMeteoCoolOff().isPresent()) {
             return "Open-Meteo is cooling off again";
         }
-        Optional<String> clash = dynamicSchedulerService.otherCycleJobDueWithin(jobKey,
-                PipelineOrchestrator.RETRY_CYCLE_CLASH_WINDOW);
+        Optional<String> clash = dynamicSchedulerService.otherCycleJobDueWithin(jobKey, RETRY_CYCLE_CLASH_WINDOW);
         if (clash.isPresent()) {
             return "another forecast cycle (" + clash.get() + ") is due within an hour";
         }
@@ -228,7 +248,7 @@ final class CycleAbortRetry {
                 // must observe the cutoff exactly as a first entry does.
                 boolean retryAlreadySubmitted = resuming
                         && !forecastBatchRepository.findByPipelineRunIdAndRetryTrue(runId).isEmpty();
-                if (!retryAlreadySubmitted && remaining.compareTo(PipelineOrchestrator.MIN_RETRY_BUDGET) < 0) {
+                if (!retryAlreadySubmitted && remaining.compareTo(MIN_RETRY_BUDGET) < 0) {
                     // WAIT used (nearly) all of the cycle's one budget. A retry batch submitted now
                     // could not be awaited and would fail the whole run on the timeout, discarding
                     // a cycle whose original batches all landed. Skip it instead, as the
@@ -237,7 +257,7 @@ final class CycleAbortRetry {
                     String detail = selection.failureCount() + " failed — NOT retried: only "
                             + Math.max(0, remaining.toMinutes()) + " min of the "
                             + budget.toMinutes() + " min cycle budget left (minimum "
-                            + PipelineOrchestrator.MIN_RETRY_BUDGET.toMinutes() + ")";
+                            + MIN_RETRY_BUDGET.toMinutes() + ")";
                     LOG.info("Pipeline run {}: RETRY_FAILED — {}", runId, detail);
                     pipelineRunService.completePhase(runId, PipelinePhase.RETRY_FAILED, detail);
                     return;

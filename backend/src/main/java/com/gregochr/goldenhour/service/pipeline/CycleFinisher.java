@@ -72,7 +72,7 @@ final class CycleFinisher {
      * Marks the run terminal on the success path — {@link PipelineRunStatus#COMPLETED} in the
      * ordinary case, or {@link PipelineRunStatus#DEGRADED} when EITHER this cycle's own
      * {@code FORECAST_BATCH_SUBMIT} phase (see {@code PipelineOrchestrator.submitPhase}) OR its {@code RETRY_FAILED}
-     * phase (see {@link CycleAbortRetry#retryFailedPhase}) was left {@code FAILED}. The two are independent
+     * phase (see {@link CycleRetry#retryFailedPhase}) was left {@code FAILED}. The two are independent
      * facts — a cycle can lose a forecast batch, a retry batch, or both — and when both failed the
      * DEGRADED reason names both, not just the first one checked.
      *

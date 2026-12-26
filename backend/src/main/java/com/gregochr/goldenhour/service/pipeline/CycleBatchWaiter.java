@@ -19,8 +19,8 @@ import java.util.Optional;
  * {@code forecast_batch}, applies the cycle's single time budget and says how far the set got.
  *
  * <p>Holds no per-cycle state, so overlapping cycles share one instance. It writes only the run's
- * {@code waiting_on} text: phases, run status and what follows the wait belong to the orchestrator, and
- * log lines go to the orchestrator's logger.
+ * {@code waiting_on} text: what a wait means for the run is its caller's business, the orchestrator's or
+ * {@link CycleRetry}'s. Log lines go to the orchestrator's logger.
  */
 final class CycleBatchWaiter {
 
