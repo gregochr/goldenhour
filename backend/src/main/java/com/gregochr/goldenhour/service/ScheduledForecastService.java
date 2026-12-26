@@ -199,8 +199,8 @@ public class ScheduledForecastService {
 
         if (tally.notFetched > 0) {
             LOG.error("Tide refresh stopped: WorldTides refused the account (key, credits or rate limit) "
-                    + "twice in a row — {} of {} location(s) not fetched; stored tides are kept and the "
-                    + "next run retries", tally.notFetched, coastal.size());
+                    + "twice in a row — {} of {} location(s) not fetched; their stored tides are left as they "
+                    + "are and the next run retries", tally.notFetched, coastal.size());
         }
         jobRunService.completeRun(jobRun, tally.succeeded(), tally.failed + tally.notFetched);
         alertTideSourceChanges(changes);

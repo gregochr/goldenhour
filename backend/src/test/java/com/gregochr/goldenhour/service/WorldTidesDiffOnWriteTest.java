@@ -118,10 +118,17 @@ class WorldTidesDiffOnWriteTest {
                 .thenReturn(FRONTIER);
         when(tideExtremeRepository.findOldestFetchedAtFrom(eq(LOCATION_ID), eq(START_OF_DAY)))
                 .thenReturn(START_OF_DAY.minusDays(7));
+        nothingHeldInTheLastWeek();
         when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
                 eq(LOCATION_ID), eq(TAIL_FROM), eq(HORIZON)))
                 .thenReturn(List.of(stored(TideExtremeType.HIGH, HIGH_AT, "5.600"),
                         stored(TideExtremeType.LOW, LOW_AT, "1.200")));
+    }
+
+    /** The window choice asks first what is held of the week before the horizon (from 9 h earlier): nothing. */
+    private void nothingHeldInTheLastWeek() {
+        when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+                LOCATION_ID, HORIZON.minusDays(7).minusHours(9), HORIZON)).thenReturn(List.of());
     }
 
     private static TideFetchEntity previousRow(Integer pairs, Double lagMin, Double heightM, String atlas,
@@ -184,7 +191,7 @@ class WorldTidesDiffOnWriteTest {
         order.verify(tideExtremeRepository).findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
                 eq(LOCATION_ID), eq(TAIL_FROM), eq(HORIZON));
         order.verify(tideExtremeRepository).deleteByLocationIdAndEventTimeBetween(
-                eq(LOCATION_ID), eq(TAIL_FROM), eq(HORIZON));
+                eq(LOCATION_ID), eq(HIGH_AT.plusMinutes(46).minusHours(3)), eq(LOW_AT.plusHours(3)));
         ArgumentCaptor<List<TideExtremeEntity>> saved = ArgumentCaptor.forClass(List.class);
         order.verify(tideExtremeRepository).saveAll(saved.capture());
         assertThat(saved.getValue()).extracting(TideExtremeEntity::getEventTime)
@@ -308,6 +315,7 @@ class WorldTidesDiffOnWriteTest {
                 .thenReturn(FRONTIER);
         when(tideExtremeRepository.findOldestFetchedAtFrom(eq(LOCATION_ID), eq(START_OF_DAY)))
                 .thenReturn(START_OF_DAY.minusDays(120));
+        nothingHeldInTheLastWeek();
         when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
                 eq(LOCATION_ID), eq(START_OF_DAY), eq(HORIZON)))
                 .thenReturn(List.of(stored(TideExtremeType.HIGH, HIGH_AT, "5.600")));
@@ -392,6 +400,7 @@ class WorldTidesDiffOnWriteTest {
                 .thenReturn(FRONTIER);
         when(tideExtremeRepository.findOldestFetchedAtFrom(eq(LOCATION_ID), eq(START_OF_DAY)))
                 .thenReturn(START_OF_DAY.minusDays(7));
+        nothingHeldInTheLastWeek();
         when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
                 eq(LOCATION_ID), eq(TAIL_FROM), eq(HORIZON))).thenThrow(new IllegalStateException("db"));
         respondWith(response("FES2022", null, 54.51, epoch(HIGH_AT), 5.6, epoch(LOW_AT), 1.2));
@@ -399,7 +408,7 @@ class WorldTidesDiffOnWriteTest {
         assertThat(service.fetchAndStoreTideExtremes(location())).isNull();
 
         verify(tideExtremeRepository).deleteByLocationIdAndEventTimeBetween(
-                eq(LOCATION_ID), eq(TAIL_FROM), eq(HORIZON));
+                eq(LOCATION_ID), eq(HIGH_AT.minusHours(3)), eq(LOW_AT.plusHours(3)));
         TideFetchEntity row = recordedRow();
         assertThat(row.isSuccess()).isTrue();
         assertThat(row.getOverlapPairs()).isNull();

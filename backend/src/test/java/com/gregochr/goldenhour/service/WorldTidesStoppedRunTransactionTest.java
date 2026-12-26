@@ -261,6 +261,8 @@ class WorldTidesStoppedRunTransactionTest {
         ScheduledForecastService scheduled = scheduledService(location(1), location(2), location(3));
         worldTides.script(Arrays.asList(null, null, FakeWorldTides.http(429)));
         scheduled.refreshTideExtremes();
+        // Emptied, or the two fetched places would be fresh and not asked again.
+        jdbc.execute("DELETE FROM tide_extreme");
         worldTides.script(Arrays.asList(FakeWorldTides.http(429), null));
         int before = worldTides.requestCount();
 
@@ -300,7 +302,8 @@ class WorldTidesStoppedRunTransactionTest {
         worldTides.answer(FakeWorldTides::tides);
         SchedulerFireOutcome.Report next = SchedulerFireOutcome.capture(scheduled::refreshTideExtremes);
 
-        assertThat(next.summary()).isEqualTo("3 refreshed · 0 unchanged");
+        // The first place was fetched minutes ago, so it is not bought again.
+        assertThat(next.summary()).isEqualTo("2 refreshed · 1 unchanged");
         assertThat(jdbc.queryForList("SELECT DISTINCT location_id FROM tide_extreme ORDER BY location_id",
                 Long.class)).containsExactly(1L, 2L, 3L);
     }
