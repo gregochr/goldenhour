@@ -894,6 +894,9 @@ class ScheduledBatchSubmissionBehaviourTest {
         } else if (at != RegionCall.COLLECT) {
             when(evaluationService.submit(inland, BatchTriggerSource.ADMIN)).thenReturn(accepted(0));
         }
+        if (at == RegionCall.INLAND && !(failure instanceof Error)) {
+            when(evaluationService.submit(coastal, BatchTriggerSource.ADMIN)).thenReturn(accepted(1));
+        }
         if (at == RegionCall.COASTAL) {
             when(evaluationService.submit(coastal, BatchTriggerSource.ADMIN)).thenThrow(failure);
         }
@@ -904,7 +907,8 @@ class ScheduledBatchSubmissionBehaviourTest {
 
         Throwable thrown = catchThrowable(() -> service.submitScheduledBatchForRegions(List.of(3L)));
 
-        boolean swallowed = at == RegionCall.PREFETCH_LOG && !(failure instanceof Error);
+        // A bucket's own RuntimeException is that bucket failed, and the pre-fetch log swallows its own.
+        boolean swallowed = at != RegionCall.COLLECT && !(failure instanceof Error);
         assertThat(thrown).isSameAs(swallowed ? null : failure);
         assertThat(flag("forecastBatchRunning")).isFalse();
     }

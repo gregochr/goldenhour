@@ -123,7 +123,7 @@ export function useHeatThumbFrames({
       const well = canvas.parentElement;
       // A card inside a folded quiet day has no layout box: its well measures 0, and the fallback below would paint it
       // at the frame's width, which `fit()` writes inline and which an opened fold would then keep (the hook's repaint
-      // compares only the frame's width). Skipped, and repainted when the fold opens (the layout effect below).
+      // compares only the frame's width). Skipped, and repainted when the fold opens ({@code useHeatStripPaint}).
       // `closest('[hidden]')` rather than `getClientRects()`: jsdom has no layout and reports no box for any well.
       if (well?.closest('[hidden]')) continue;
       const cardWidth = well && well.clientWidth > 0 ? well.clientWidth : width;

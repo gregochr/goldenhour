@@ -1,21 +1,12 @@
-import React, { useEffect } from 'react';
+import { auth } from './briefingProviderMocks.js';
+import {
+  resetProviderApi, latest, LatestProbe, renderProvider,
+} from './briefingProviderFixtures.jsx';
+import { getDailyBriefing } from '../api/briefingApi.js';
+import { getAllEvaluationScores } from '../api/briefingEvaluationApi.js';
+import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { cleanup, render, act } from '@testing-library/react';
-import { WindowFirstBriefingProvider, useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
-import { getDailyBriefing } from '../api/briefingApi.js';
-import { fetchTravelDayRanges } from '../api/travelDayApi.js';
-import { getAllEvaluationScores } from '../api/briefingEvaluationApi.js';
-import { getReach, getSettings } from '../api/settingsApi.js';
-import { fetchRegions, fetchRegionDriveTimes } from '../api/regionApi.js';
-
-vi.mock('../api/briefingApi.js', () => ({ getDailyBriefing: vi.fn() }));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn() }));
-vi.mock('../api/briefingEvaluationApi.js', () => ({ getAllEvaluationScores: vi.fn() }));
-vi.mock('../api/settingsApi.js', () => ({ getReach: vi.fn(), getSettings: vi.fn() }));
-vi.mock('../api/regionApi.js', () => ({ fetchRegions: vi.fn(), fetchRegionDriveTimes: vi.fn() }));
-
-let mockRole = 'LITE_USER';
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: mockRole }) }));
 
 /**
  * The scores lock (docs/engineering/pro-features-gate-plan.md §5.1, S1).
@@ -81,35 +72,12 @@ const SCORE_ROW = {
   goldenHourStart: `${TODAY}T18:57:00`,
 };
 
-/** The latest context value the probe saw; written in an effect, never during render. */
-const latest = { current: null };
-function Probe() {
-  const ctx = useWindowFirstBriefing();
-  useEffect(() => { latest.current = ctx; });
-  return null;
-}
-
-const renderProvider = () => render(
-  <WindowFirstBriefingProvider><Probe /></WindowFirstBriefingProvider>,
-);
-
 describe('WindowFirstBriefingProvider — the scores lock', () => {
   beforeEach(() => {
     localStorage.clear();
     latest.current = null;
-    getDailyBriefing.mockReset();
-    fetchTravelDayRanges.mockReset();
-    fetchTravelDayRanges.mockResolvedValue([]);
-    getAllEvaluationScores.mockReset();
+    resetProviderApi();
     getAllEvaluationScores.mockResolvedValue([{ ...SCORE_ROW }]);
-    getReach.mockReset();
-    getReach.mockResolvedValue([]);
-    getSettings.mockReset();
-    getSettings.mockResolvedValue({ homePostcode: null, homePlaceName: null });
-    fetchRegions.mockReset();
-    fetchRegions.mockResolvedValue([]);
-    fetchRegionDriveTimes.mockReset();
-    fetchRegionDriveTimes.mockResolvedValue({});
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(NOON_ISH);
   });
@@ -124,7 +92,7 @@ describe('WindowFirstBriefingProvider — the scores lock', () => {
   }
 
   describe('a Lite reader', () => {
-    beforeEach(() => { mockRole = 'LITE_USER'; });
+    beforeEach(() => { auth.role = 'LITE_USER'; });
 
     it('is locked, and its score rows keep the rating but lose the scores and the sentence', async () => {
       getDailyBriefing.mockResolvedValue(briefingWithScores());
@@ -175,7 +143,7 @@ describe('WindowFirstBriefingProvider — the scores lock', () => {
   });
 
   describe('a Pro reader', () => {
-    beforeEach(() => { mockRole = 'PRO_USER'; });
+    beforeEach(() => { auth.role = 'PRO_USER'; });
 
     it('is unlocked and keeps every score and sentence', async () => {
       getDailyBriefing.mockResolvedValue(briefingWithScores());
@@ -217,7 +185,7 @@ describe('WindowFirstBriefingProvider — the scores lock', () => {
   });
 
   it('an admin is unlocked', async () => {
-    mockRole = 'ADMIN';
+    auth.role = 'ADMIN';
     getDailyBriefing.mockResolvedValue(briefingWithScores());
     renderProvider();
     await settle();
@@ -226,7 +194,7 @@ describe('WindowFirstBriefingProvider — the scores lock', () => {
   });
 
   it('fails closed on an unknown role', async () => {
-    mockRole = null;
+    auth.role = null;
     getDailyBriefing.mockResolvedValue(briefingWithScores());
     renderProvider();
     await settle();
@@ -236,7 +204,7 @@ describe('WindowFirstBriefingProvider — the scores lock', () => {
   });
 
   it('a provider-less read is unlocked, so every bare test render stays as it was', () => {
-    render(<Probe />);
+    render(<LatestProbe />);
 
     expect(latest.current.scoresLocked).toBe(false);
   });

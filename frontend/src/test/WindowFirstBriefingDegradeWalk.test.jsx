@@ -8,28 +8,18 @@
  * `upcomingEvents`; the served path (a `renderedEvents` list) is the control — the backend's own answer
  * is passed through untouched, which is what keeps the bound off it.
  */
+import { auth } from './briefingProviderMocks.js';
+import {
+  resetProviderApi,
+} from './briefingProviderFixtures.jsx';
+import { getDailyBriefing } from '../api/briefingApi.js';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 
-vi.mock('../api/briefingApi.js', () => ({ getDailyBriefing: vi.fn() }));
-vi.mock('../api/briefingEvaluationApi.js', () => ({ getAllEvaluationScores: vi.fn() }));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn() }));
-vi.mock('../api/settingsApi.js', () => ({ getReach: vi.fn(), getSettings: vi.fn() }));
-vi.mock('../api/regionApi.js', () => ({
-  fetchRegions: vi.fn(),
-  fetchRegionDriveTimes: vi.fn(),
-}));
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER' }) }));
-
 import { WindowFirstBriefingProvider, useWindowFirstBriefing } from '../context/WindowFirstBriefingContext.jsx';
-import { getDailyBriefing } from '../api/briefingApi.js';
-import { getAllEvaluationScores } from '../api/briefingEvaluationApi.js';
-import { fetchTravelDayRanges } from '../api/travelDayApi.js';
-import { getReach, getSettings } from '../api/settingsApi.js';
-import { fetchRegions, fetchRegionDriveTimes } from '../api/regionApi.js';
 import { clearSwrCache } from '../utils/swrCache.js';
 import { setRewind } from '../utils/rewind.js';
 
@@ -72,13 +62,8 @@ beforeEach(() => {
   clearSwrCache();
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
   vi.setSystemTime(NOW);
-  getDailyBriefing.mockReset();
-  getAllEvaluationScores.mockReset().mockResolvedValue([]);
-  fetchTravelDayRanges.mockReset().mockResolvedValue([]);
-  getReach.mockReset().mockResolvedValue([]);
-  getSettings.mockReset().mockResolvedValue({ homePostcode: null, homePlaceName: null });
-  fetchRegions.mockReset().mockResolvedValue([]);
-  fetchRegionDriveTimes.mockReset().mockResolvedValue({});
+  resetProviderApi();
+  auth.role = 'PRO_USER';
 });
 
 afterEach(() => {

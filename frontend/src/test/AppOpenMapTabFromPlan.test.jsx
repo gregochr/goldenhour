@@ -10,46 +10,12 @@
  * `WindowFirstMapPane` is stubbed too so the payload App actually builds (`mapTabHandoff`, forwarded
  * as `handoff`) can be read straight off it rather than mounting the real Leaflet-backed pane.
  */
+import './appApiMocks.js';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, fireEvent } from '@testing-library/react';
 import App from '../App.jsx';
 import { ukDateStrOffset } from '../utils/mapDates.js';
-
-vi.mock('../api/forecastApi.js', () => ({
-  fetchForecasts: vi.fn(),
-  fetchLocations: vi.fn(),
-  clearForecastDetailCache: vi.fn(),
-}));
-vi.mock('../api/briefingApi.js', () => ({ getDailyBriefing: vi.fn() }));
-vi.mock('../api/briefingEvaluationApi.js', () => ({ getAllEvaluationScores: vi.fn() }));
-vi.mock('../api/settingsApi.js', () => ({
-  getSettings: vi.fn(),
-  getReach: vi.fn(),
-  lookupPostcode: vi.fn(),
-  saveHome: vi.fn(),
-  refreshDriveTimes: vi.fn(),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn() }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraStatus: vi.fn(),
-  getAuroraAlert: vi.fn().mockResolvedValue(null),
-}));
-vi.mock('../api/nlcApi.js', () => ({ getNlcSighting: vi.fn() }));
-vi.mock('../api/astroApi.js', () => ({ getAstroConditions: vi.fn() }));
-vi.mock('../api/almanacApi.js', () => ({ getAlmanac: vi.fn(), ALMANAC_DAYS: 90 }));
-vi.mock('../api/lightApi.js', () => ({ getTodaysLight: vi.fn() }));
-vi.mock('../api/authApi.js', () => ({
-  login: vi.fn(),
-  logout: vi.fn(),
-  changePassword: vi.fn(),
-  refreshAccessToken: vi.fn(),
-  register: vi.fn(),
-  resendVerification: vi.fn(),
-  verifyEmail: vi.fn(),
-  setPasswordForNewUser: vi.fn(),
-  submitWaitlist: vi.fn(),
-}));
 
 /** Captures every props object App has ever handed `WindowFirstShell`, and renders a trigger for
  *  `onOpenMapTab` — the stand-in for a door tap, since no door UI ships in this phase. */
@@ -79,38 +45,15 @@ vi.mock('../components/WindowFirstMapPane.jsx', () => ({
   default: (props) => { MapPaneStub.lastProps = props; return <div data-testid="stub-map-pane" />; },
 }));
 
-import { fetchForecasts, fetchLocations } from '../api/forecastApi.js';
-import { getDailyBriefing } from '../api/briefingApi.js';
-import { getAllEvaluationScores } from '../api/briefingEvaluationApi.js';
-import { getSettings, getReach } from '../api/settingsApi.js';
-import { fetchTravelDayRanges } from '../api/travelDayApi.js';
+import { fetchForecasts } from '../api/forecastApi.js';
 import { getAuroraStatus } from '../api/auroraApi.js';
-import { getNlcSighting } from '../api/nlcApi.js';
-import { getAstroConditions } from '../api/astroApi.js';
-import { getAlmanac } from '../api/almanacApi.js';
-import { getTodaysLight } from '../api/lightApi.js';
+import {
+  BAMBURGH, forecastRow, holdIdle, releaseIdle, seedAuth, solarRows, stubAppData,
+} from './appFixtures.js';
 
 const TOMORROW = ukDateStrOffset(1);
-
-const LOCATION_META = [
-  {
-    id: 7, name: 'Bamburgh', lat: 55.608, lon: -1.719, enabled: true,
-    locationType: ['SEASCAPE'], tideType: ['HIGH'], solarEventType: ['SUNRISE', 'SUNSET'],
-    bortleClass: 4, region: { name: 'Northumberland' },
-  },
-];
-
-const forecastRow = (meta, targetType) => ({
-  locationName: meta.name,
-  locationLat: String(meta.lat),
-  locationLon: String(meta.lon),
-  targetDate: TOMORROW,
-  targetType,
-  forecastRunAt: '2026-01-01T06:00:00',
-  rating: 3,
-});
-
-const FORECASTS = LOCATION_META.flatMap((m) => [forecastRow(m, 'SUNRISE'), forecastRow(m, 'SUNSET')]);
+const LOCATION_META = [BAMBURGH];
+const FORECASTS = solarRows(LOCATION_META, [TOMORROW]);
 
 // The door — `App.openMapTabFromPlan`'s own payload shape, already carrying the Plan lens values
 // (read at the moment of the tap by `WindowFirstShell`'s own `openMapTab`, which this stub stands
@@ -121,8 +64,7 @@ const DOOR = {
 };
 
 const renderApp = () => {
-  localStorage.setItem('goldenhour_token', 'test-token');
-  localStorage.setItem('goldenhour_role', 'PRO_USER');
+  seedAuth('PRO_USER');
   render(<App />);
 };
 
@@ -131,26 +73,13 @@ beforeEach(() => {
   window.location.hash = '';
   ShellStub.lastProps = null;
   MapPaneStub.lastProps = null;
-  fetchForecasts.mockReset().mockResolvedValue(FORECASTS);
-  fetchLocations.mockReset().mockResolvedValue(LOCATION_META);
-  getDailyBriefing.mockReset().mockResolvedValue(null);
-  getAllEvaluationScores.mockReset().mockResolvedValue([]);
-  getSettings.mockReset().mockResolvedValue({});
-  getReach.mockReset().mockResolvedValue([]);
-  fetchTravelDayRanges.mockReset().mockResolvedValue([]);
-  getAuroraStatus.mockReset().mockResolvedValue(null);
-  getNlcSighting.mockReset().mockResolvedValue(null);
-  getAstroConditions.mockReset().mockResolvedValue(null);
-  getAlmanac.mockReset().mockResolvedValue({ entries: [] });
-  getTodaysLight.mockReset().mockResolvedValue(null);
-  window.requestIdleCallback = () => 1;
-  window.cancelIdleCallback = () => {};
+  stubAppData({ forecasts: FORECASTS, locations: LOCATION_META });
+  holdIdle();
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
-  delete window.requestIdleCallback;
-  delete window.cancelIdleCallback;
+  releaseIdle();
 });
 
 describe('App — openMapTabFromPlan (doors D2)', () => {
@@ -440,7 +369,7 @@ describe('App — openMapTabFromPlan with a normalised trigger (overlay converge
     const YESTERDAY = ukDateStrOffset(-1);
     fetchForecasts.mockResolvedValue([
       ...FORECASTS,
-      { ...forecastRow(LOCATION_META[0], 'SUNSET'), targetDate: YESTERDAY },
+      forecastRow(BAMBURGH, YESTERDAY, 'SUNSET'),
     ]);
     getAuroraStatus.mockResolvedValue({ currentNightDate: YESTERDAY, currentNightEndsAt: null });
     renderApp();
@@ -593,8 +522,7 @@ describe('App — every map handoff draws a fresh nonce', () => {
 
 describe('App — the page footer follows the map view and Operations (shell-app-split-plan.md A2)', () => {
   const renderAdmin = async () => {
-    localStorage.setItem('goldenhour_token', 'test-token');
-    localStorage.setItem('goldenhour_role', 'ADMIN');
+    seedAuth('ADMIN');
     render(<App />);
     await screen.findByTestId('stub-shell');
   };

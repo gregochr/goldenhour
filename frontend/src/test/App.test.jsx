@@ -1,3 +1,4 @@
+import './appApiMocks.js';
 import { mapOffered, menuRow, openMapView, openMapWhenOffered, pressMenuRow } from './shellMapDoor.js';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -26,28 +27,6 @@ import { ukDateStrOffset } from '../utils/mapDates.js';
  * the aurora banner makes no viewline read (it returns in the banner's B3, behind a flag).
  */
 
-vi.mock('../api/forecastApi.js', () => ({
-  fetchForecasts: vi.fn(),
-  fetchLocations: vi.fn(),
-  // AuthContext imports this for its logout sweep.
-  clearForecastDetailCache: vi.fn(),
-}));
-vi.mock('../api/briefingApi.js', () => ({
-  getDailyBriefing: vi.fn(),
-}));
-vi.mock('../api/briefingEvaluationApi.js', () => ({ getAllEvaluationScores: vi.fn() }));
-vi.mock('../api/settingsApi.js', () => ({
-  getSettings: vi.fn(),
-  getReach: vi.fn(),
-  lookupPostcode: vi.fn(),
-  saveHome: vi.fn(),
-  refreshDriveTimes: vi.fn(),
-  saveMapTideMode: vi.fn(),
-  markComingUpSeen: vi.fn(),
-  reverseLookupPostcode: vi.fn(),
-  markPostcodePromptDismissed: vi.fn(),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn() }));
 // The sub-region picker (S4). Enforcement is off by default here, which is the shipped state: the app
 // is then exactly what it was. The sign-in prompt's own block at the foot of this file turns it on.
 vi.mock('../api/subRegionApi.js', () => ({ getSubRegions: vi.fn(), saveSubRegions: vi.fn() }));
@@ -64,53 +43,21 @@ vi.mock('../components/WindowFirstMapPane.jsx', () => ({
     return <div data-testid="map-pane-stub" />;
   },
 }));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
 // The banner's lazy field thumbnail pulls the heat kernel and a canvas jsdom does not have; this file
 // asks which sites the banner NAMES and which provider it reads, never what is painted.
 vi.mock('../components/AuroraFieldThumb.jsx', () => ({
   default: () => <div data-testid="aurora-field-stub" />,
 }));
-// The banner asks for per-location scores whenever a real alert is up (aurora-banner-plan.md B2);
-// empty answers keep it on its pending slot, which is all this suite needs of it.
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraStatus: vi.fn(),
-  getAuroraAlert: vi.fn().mockResolvedValue(null),
-  getAuroraLocations: vi.fn(() => Promise.resolve([])),
-  getAuroraForecastResults: vi.fn(() => Promise.resolve([])),
-}));
-vi.mock('../api/nlcApi.js', () => ({ getNlcSighting: vi.fn() }));
-vi.mock('../api/astroApi.js', () => ({ getAstroConditions: vi.fn() }));
-vi.mock('../api/almanacApi.js', () => ({ getAlmanac: vi.fn(), ALMANAC_DAYS: 90 }));
-vi.mock('../api/lightApi.js', () => ({ getTodaysLight: vi.fn() }));
-vi.mock('../api/authApi.js', () => ({
-  login: vi.fn(),
-  logout: vi.fn(),
-  changePassword: vi.fn(),
-  refreshAccessToken: vi.fn(),
-  register: vi.fn(),
-  resendVerification: vi.fn(),
-  verifyEmail: vi.fn(),
-  setPasswordForNewUser: vi.fn(),
-  submitWaitlist: vi.fn(),
-  requestPasswordReset: vi.fn(),
-  resetPassword: vi.fn(),
-}));
 
 import { fetchForecasts, fetchLocations } from '../api/forecastApi.js';
 import { getDailyBriefing } from '../api/briefingApi.js';
-import { getAllEvaluationScores } from '../api/briefingEvaluationApi.js';
 import {
   getSettings, getReach, lookupPostcode, saveHome,
   refreshDriveTimes, markComingUpSeen, markPostcodePromptDismissed,
 } from '../api/settingsApi.js';
-import { fetchTravelDayRanges } from '../api/travelDayApi.js';
 import { getSubRegions, saveSubRegions } from '../api/subRegionApi.js';
 import { FIRST_CHOICE, FLAG_OFF, FREE_WEEK } from './subRegionFixtures.js';
 import { getAuroraForecastResults, getAuroraLocations, getAuroraStatus } from '../api/auroraApi.js';
-import { getNlcSighting } from '../api/nlcApi.js';
-import { getAstroConditions } from '../api/astroApi.js';
-import { getAlmanac } from '../api/almanacApi.js';
 import { getTodaysLight } from '../api/lightApi.js';
 import {
   verifyEmail, requestPasswordReset, resetPassword, setPasswordForNewUser, register,
@@ -120,6 +67,9 @@ import { resetLinkTokenForTests } from '../utils/oneTimeLinkToken.js';
 import { resetInviteTokenForTests } from '../utils/inviteLinkToken.js';
 import userEvent from '@testing-library/user-event';
 import { expandBanner } from './auroraBannerHarness.js';
+import {
+  BAMBURGH, holdIdle, releaseIdle, seedAuth, solarRows, stubAppData,
+} from './appFixtures.js';
 
 // ── Fixtures ─────────────────────────────────────────────────────────────────
 
@@ -130,29 +80,14 @@ import { expandBanner } from './auroraBannerHarness.js';
 const TOMORROW = ukDateStrOffset(1);
 
 const LOCATION_META = [
-  {
-    id: 7, name: 'Bamburgh', lat: 55.608, lon: -1.719, enabled: true,
-    locationType: ['SEASCAPE'], tideType: ['HIGH'], solarEventType: ['SUNRISE', 'SUNSET'],
-    bortleClass: 4, region: { name: 'Northumberland' },
-  },
+  BAMBURGH,
   {
     id: 9, name: 'Whitby', lat: 54.486, lon: -0.615, enabled: true,
     locationType: ['SEASCAPE'], tideType: ['HIGH'], solarEventType: ['SUNRISE', 'SUNSET'],
     bortleClass: 5, region: { name: 'Yorkshire Coast' },
   },
 ];
-
-const forecastRow = (meta, targetType) => ({
-  locationName: meta.name,
-  locationLat: String(meta.lat),
-  locationLon: String(meta.lon),
-  targetDate: TOMORROW,
-  targetType,
-  forecastRunAt: '2026-01-01T06:00:00',
-  rating: 3,
-});
-
-const FORECASTS = LOCATION_META.flatMap((m) => [forecastRow(m, 'SUNRISE'), forecastRow(m, 'SUNSET')]);
+const FORECASTS = solarRows(LOCATION_META, [TOMORROW]);
 
 // ── Harness ──────────────────────────────────────────────────────────────────
 
@@ -161,8 +96,7 @@ const FORECASTS = LOCATION_META.flatMap((m) => [forecastRow(m, 'SUNRISE'), forec
  * renders App.
  */
 const renderApp = ({ role = 'PRO_USER' } = {}) => {
-  localStorage.setItem('goldenhour_token', 'test-token');
-  localStorage.setItem('goldenhour_role', role);
+  seedAuth(role);
   const providerSpy = vi.spyOn(briefingContext, 'WindowFirstBriefingProvider');
   render(<App />);
   return { providerSpy };
@@ -177,36 +111,19 @@ beforeEach(() => {
   window.location.hash = '';
   // Implementations re-asserted per test, not inherited: `vi.clearAllMocks` clears calls, not
   // implementations, so a value resolved in one test would otherwise leak into the next.
-  fetchForecasts.mockReset().mockResolvedValue(FORECASTS);
-  fetchLocations.mockReset().mockResolvedValue(LOCATION_META);
-  getDailyBriefing.mockReset().mockResolvedValue(null); // 204 — the shell keeps its empty state
-  getAllEvaluationScores.mockReset().mockResolvedValue([]);
-  getSettings.mockReset().mockResolvedValue({}); // no home postcode saved
-  getReach.mockReset().mockResolvedValue([]);
-  fetchTravelDayRanges.mockReset().mockResolvedValue([]);
+  stubAppData({ forecasts: FORECASTS, locations: LOCATION_META }); // settings `{}`: no home postcode saved
   getSubRegions.mockReset().mockResolvedValue(FLAG_OFF);
   saveSubRegions.mockReset();
   mapPaneProps.last = null;
-  getAuroraStatus.mockReset().mockResolvedValue(null);
   getAuroraLocations.mockReset().mockResolvedValue([]);
   getAuroraForecastResults.mockReset().mockResolvedValue([]);
-  getNlcSighting.mockReset().mockResolvedValue(null);
-  getAstroConditions.mockReset().mockResolvedValue(null);
-  getAlmanac.mockReset().mockResolvedValue({ entries: [] });
-  getTodaysLight.mockReset().mockResolvedValue(null); // 204 — no home postcode saved
-  // Hold `useAfterFirstPaint` at false for the whole test: an idle callback that never fires keeps
-  // the long-lived health-status SSE stream off, so no test ever opens a
-  // real stream. (`setup.js` makes an unmocked `fetch` throw, which is the net under this.) The
-  // 200ms setTimeout fallback would let a slow test open them mid-run.
-  window.requestIdleCallback = () => 1;
-  window.cancelIdleCallback = () => {};
+  holdIdle();
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
-  delete window.requestIdleCallback;
-  delete window.cancelIdleCallback;
+  releaseIdle();
 });
 
 // ── The Plan shell ────────────────────────────────────────────────────────────
@@ -819,8 +736,7 @@ describe('App — the reader\'s settings: one read on mount, then the dialog\'s 
     const first = deferred();
     const second = deferred();
     getSettings.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
-    localStorage.setItem('goldenhour_token', 'test-token');
-    localStorage.setItem('goldenhour_role', 'PRO_USER');
+    seedAuth('PRO_USER');
     const providerSpy = vi.spyOn(briefingContext, 'WindowFirstBriefingProvider');
     render(<React.StrictMode><App /></React.StrictMode>);
     await screen.findByTestId('window-first-pane-empty');
@@ -911,9 +827,7 @@ describe('App — panes handed to WindowFirstShell', () => {
       vi.useRealTimers();
     });
 
-    const forecastsOn = (date) => LOCATION_META.flatMap((m) => ['SUNRISE', 'SUNSET'].map((t) => ({
-      ...forecastRow(m, t), targetDate: date,
-    })));
+    const forecastsOn = (date) => solarRows(LOCATION_META, [date]);
 
     /**
      * Rows on YESTERDAY, so the night is inside the forecast domain, and on LATER, so a

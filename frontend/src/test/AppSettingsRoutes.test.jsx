@@ -1,12 +1,15 @@
+import './appApiMocks.js';
+import './appSettingsMocks.jsx';
 import { menuRow, openMapWhenOffered } from './shellMapDoor.js';
-import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
-  act, render, screen, fireEvent, within, waitFor,
+  act, screen, fireEvent, within, waitFor,
 } from '@testing-library/react';
-import App from '../App.jsx';
-import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
 import { ukDateStrOffset } from '../utils/mapDates.js';
+import { closeSettings, press } from './appSettingsActions.js';
+import { installSettingsAppHarness, renderSettingsApp } from './appSettingsHarness.jsx';
+import { getAuroraStatus } from '../api/auroraApi.js';
+import { deleteAccount } from '../api/accountApi.js';
 import { installBackBrowser, uninstallBackBrowser } from './backTestKit.js';
 import { __resetForTests } from '../utils/dialogHistory.js';
 
@@ -52,210 +55,16 @@ import { __resetForTests } from '../utils/dialogHistory.js';
  * `MapViewCentreOnHome.test.jsx`'s to pin; what is App's, and this file's, is where that call goes.
  */
 
-vi.mock('../api/forecastApi.js', () => ({
-  fetchForecasts: vi.fn(),
-  fetchLocations: vi.fn(),
-  clearForecastDetailCache: vi.fn(),
-}));
-vi.mock('../api/briefingApi.js', () => ({ getDailyBriefing: vi.fn() }));
-vi.mock('../api/briefingEvaluationApi.js', () => ({ getAllEvaluationScores: vi.fn() }));
-vi.mock('../api/settingsApi.js', () => ({
-  getSettings: vi.fn(),
-  getReach: vi.fn(),
-  lookupPostcode: vi.fn(),
-  saveHome: vi.fn(),
-  refreshDriveTimes: vi.fn(),
-  markComingUpSeen: vi.fn(),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn() }));
-vi.mock('../api/accountApi.js', () => ({ deleteAccount: vi.fn() }));
-vi.mock('../api/subRegionApi.js', () => ({ getSubRegions: vi.fn().mockResolvedValue({ enforced: false, limit: 3, picks: [], options: [], suggested: [], status: 'FIRST_CHOICE' }), saveSubRegions: vi.fn() }));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
-// The banner asks for per-location scores whenever a real alert is up (aurora-banner-plan.md B2);
-// empty answers keep it on its pending slot, which is all this suite needs of it.
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraStatus: vi.fn(),
-  getAuroraAlert: vi.fn().mockResolvedValue(null),
-  getAuroraLocations: vi.fn(() => Promise.resolve([])),
-  getAuroraForecastResults: vi.fn(() => Promise.resolve([])),
-}));
-vi.mock('../api/nlcApi.js', () => ({ getNlcSighting: vi.fn() }));
-vi.mock('../api/astroApi.js', () => ({ getAstroConditions: vi.fn() }));
-vi.mock('../api/almanacApi.js', () => ({ getAlmanac: vi.fn(), ALMANAC_DAYS: 90 }));
-vi.mock('../api/lightApi.js', () => ({ getTodaysLight: vi.fn() }));
-vi.mock('../api/authApi.js', () => ({
-  login: vi.fn(),
-  logout: vi.fn(),
-  changePassword: vi.fn(),
-  refreshAccessToken: vi.fn(),
-  register: vi.fn(),
-  resendVerification: vi.fn(),
-  verifyEmail: vi.fn(),
-  setPasswordForNewUser: vi.fn(),
-  submitWaitlist: vi.fn(),
-}));
-/**
- * The Map pane, cut down to the two controls this file drives. Each carries the accessible name
- * its real counterpart has, so the test reads as the reader's route; the test-ids say they are
- * stand-ins.
- */
 vi.mock('../components/WindowFirstShell.jsx', async (importOriginal) => (
   (await import('./shellMapDoor.js')).withMapDoors(await importOriginal())
 ));
-vi.mock('../components/WindowFirstMapPane.jsx', () => ({
-  default: ({ onOpenSettings, handoff }) => (
-    <div data-testid="map-pane-stub">
-      {/* What `App` handed the pane as its door, so a test reads the payload straight off it. */}
-      <output data-testid="stub-handoff">{handoff ? JSON.stringify(handoff) : ''}</output>
-      <button type="button" data-testid="stub-home-control" onClick={() => onOpenSettings?.()}>
-        Set your home postcode in Settings
-      </button>
-    </div>
-  ),
-}));
 
-import { fetchForecasts, fetchLocations } from '../api/forecastApi.js';
-import { getDailyBriefing } from '../api/briefingApi.js';
-import { getAllEvaluationScores } from '../api/briefingEvaluationApi.js';
-import { getSettings, getReach } from '../api/settingsApi.js';
-import { fetchTravelDayRanges } from '../api/travelDayApi.js';
-import { deleteAccount } from '../api/accountApi.js';
-import { getAuroraStatus } from '../api/auroraApi.js';
-import { getNlcSighting } from '../api/nlcApi.js';
-import { getAstroConditions } from '../api/astroApi.js';
-import { getAlmanac } from '../api/almanacApi.js';
-import { getTodaysLight } from '../api/lightApi.js';
-
-// ── Fixtures ─────────────────────────────────────────────────────────────────
-
-// The roster and the rows only have to make `App` hand the shell a Map pane: `allDates` is built
-// from the forecast rows, and a Map tab onto no dates is withheld. TOMORROW, by `App`'s own helper,
-// so no assertion depends on the time of day the suite runs (`App.test.jsx` gives the reasoning).
 const TOMORROW = ukDateStrOffset(1);
-const LOCATION_META = [{
-  id: 1, name: 'Derwentwater', lat: 54.58, lon: -3.14, enabled: true,
-  locationType: ['LANDSCAPE'], tideType: [], solarEventType: ['SUNRISE', 'SUNSET'],
-  bortleClass: 3, region: { name: 'Lake District' },
-}];
-const FORECASTS = ['SUNRISE', 'SUNSET'].map((targetType) => ({
-  locationName: 'Derwentwater', locationLat: '54.58', locationLon: '-3.14',
-  targetDate: TOMORROW, targetType, forecastRunAt: '2026-01-01T06:00:00', rating: 3,
-}));
-
-/** No postcode saved — the one state in which the nudge and the ⌂'s settings branch exist. */
-const SETTINGS_NO_HOME = {
-  role: 'PRO_USER', homePostcode: null, homePlaceName: null, homeLatitude: null,
-  homeLongitude: null, driveTimesCalculatedAt: null,
-  comingUpLastSeenDate: null,
-};
 
 /** A live alert the banner shows, so its Map door can be pressed. */
 const AURORA_ALERT = {
   level: 'MODERATE', kpIndex: 6, active: true, currentNightDate: TOMORROW, simulated: false,
 };
-
-const CARD = {
-  key: '2026-08-14:SUNSET',
-  date: '2026-08-14',
-  targetType: 'SUNSET',
-  lead: true,
-  kicker: 'Tonight',
-  when: 'Sunset',
-  time: '20:37',
-  verdict: 'WORTH_IT',
-  verdictLabel: 'Worth it',
-  bestRating: 4,
-  confidence: 'high',
-  badges: [],
-  allBadges: [],
-  rows: [],
-  pick: null,
-  spots: [{
-    key: '1', locationId: 1, locationName: 'Derwentwater', regionName: 'Lake District',
-    solarEventTime: '2026-08-14T19:41:00', rating: 4, driveMinutes: 12,
-  }],
-  allSpots: [],
-  reachTotal: 1,
-  reachedTotal: 1,
-};
-
-const LENS = {
-  tier: { id: '45', limitMinutes: 45, label: '45 min' },
-  tierId: '45',
-  defaultTier: { id: '45', limitMinutes: 45, label: '45 min' },
-  defaultTierId: '45',
-  weekend: false,
-  overridden: false,
-  locked: false,
-  selectTier: vi.fn(),
-  resetToDefault: vi.fn(),
-};
-
-/**
- * The shell's context: one window the matrix can open, one place search can describe,
- * and — the point — no home, so the tick line carries the nudge and not the origin button.
- */
-const ctx = () => ({
-  briefing: {
-    generatedAt: '2026-08-14T12:00:00',
-    days: [{
-      date: '2026-08-14',
-      eventSummaries: [{
-        targetType: 'SUNSET',
-        regions: [{
-          regionName: 'Lake District', displayVerdict: 'WORTH_IT', meanRating: 4.2, bestRating: 4,
-          confidence: 'high',
-          slots: [{
-            canopy: false, locationId: 1, locationName: 'Derwentwater',
-            solarEventTime: '2026-08-14T19:41:00',
-          }],
-        }],
-        unregioned: [],
-      }],
-    }],
-  },
-  loading: false,
-  windowCards: [CARD],
-  paneItems: [{ kind: 'card', key: CARD.key, card: CARD }],
-  upcomingEvents: [],
-  travelDayDates: new Set(),
-  reachById: new Map(),
-  effectiveReachById: new Map(),
-  isPro: true,
-  isLiteUser: false,
-  evaluationScores: new Map(),
-  scoresLoaded: true,
-  scoreRows: [{
-    locationId: 1, locationName: 'Derwentwater', date: '2026-08-14', targetType: 'SUNSET',
-    rating: 4, summary: 'Broken cloud clearing from the west.',
-  }],
-  scoreIndex: new Map(),
-  heatStripCards: [{
-    key: CARD.key, date: CARD.date, targetType: CARD.targetType, dow: 'Fri', sunrise: false,
-    label: 'Tonight Sunset', time: CARD.time, verdict: CARD.verdict,
-    verdictLabel: CARD.verdictLabel, pickKind: null, away: false, confidence: 'high',
-  }],
-  heatSpots: [{
-    id: 1, name: 'Derwentwater', lat: 54.58, lng: -3.14, regionName: 'Lake District',
-    rid: 'Lake District', skySubject: true, bortleClass: 3, scores: [4],
-  }],
-  heatPointSets: new Map(),
-  regionSeries: new Map(),
-  todayStr: '2026-08-14',
-  tomorrowStr: '2026-08-15',
-  reachLens: LENS,
-  ratingLens: {
-    floor: { id: 'any', min: null, label: 'Any rating' }, floorId: 'any', minRating: null,
-    selectFloor: vi.fn(),
-  },
-  homePlace: null,
-  origin: null,
-  setOrigin: vi.fn(),
-  regions: [{ id: 7, name: 'Lake District', baseName: 'Keswick', baseLat: 54.6, baseLon: -3.1 }],
-  comingUpLastSeenDate: '2026-08-14',
-  setComingUpLastSeenAt: vi.fn(),
-});
 
 const NUDGE = 'Set a postcode to see sunrise and sunset';
 const HOME_CONTROL = 'Set your home postcode in Settings';
@@ -264,26 +73,9 @@ const POSTCODE_FIELD = 'Home location';
 
 // ── Harness ──────────────────────────────────────────────────────────────────
 
-const renderApp = () => {
-  localStorage.setItem('goldenhour_token', 'test-token');
-  localStorage.setItem('goldenhour_role', 'PRO_USER');
-  vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockReturnValue(ctx());
-  render(<App />);
-};
-
 /** The dialogs claiming to be THE modal — the property this file exists for is that there is one. */
 const modals = () => screen.queryAllByRole('dialog')
   .filter((dialog) => dialog.getAttribute('aria-modal') === 'true');
-
-/**
- * Presses a control the way a keyboard reader does — focus first, then the activation — so each
- * dialog's own focus bookkeeping records the element that was really pressed. A bare
- * `fireEvent.click` moves no focus in jsdom, and every dialog would record `<body>` as its opener.
- */
-async function press(control) {
-  act(() => { control.focus(); });
-  await act(async () => { fireEvent.click(control); });
-}
 
 /** Opens search, the dialog the shell owns, from the Find button (the one way a reader reaches it from the page). */
 async function openSearch() {
@@ -308,15 +100,6 @@ async function openSearchOverMap() {
   return input;
 }
 
-/** Closes the settings dialog from its own ×, and lets a frame pass so nothing is still pending. */
-async function closeSettings(dialog) {
-  await press(within(dialog).getByRole('button', { name: 'Close Settings' }));
-  await act(async () => {
-    await new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); });
-  });
-  expect(screen.queryByTestId('settings-modal')).toBeNull();
-}
-
 /**
  * Waits for the settings dialog's own read, so nothing is still landing when a test asserts — and
  * for its mount frame, so a later focus assertion cannot be answered by it.
@@ -336,32 +119,7 @@ async function settingsSettled() {
   return dialog;
 }
 
-beforeEach(() => {
-  localStorage.clear();
-  window.location.hash = '';
-  fetchForecasts.mockReset().mockResolvedValue(FORECASTS);
-  fetchLocations.mockReset().mockResolvedValue(LOCATION_META);
-  getDailyBriefing.mockReset().mockResolvedValue(null);
-  getAllEvaluationScores.mockReset().mockResolvedValue([]);
-  getSettings.mockReset().mockResolvedValue(SETTINGS_NO_HOME);
-  getReach.mockReset().mockResolvedValue([]);
-  fetchTravelDayRanges.mockReset().mockResolvedValue([]);
-  getAuroraStatus.mockReset().mockResolvedValue(null);
-  getNlcSighting.mockReset().mockResolvedValue(null);
-  getAstroConditions.mockReset().mockResolvedValue(null);
-  getAlmanac.mockReset().mockResolvedValue({ entries: [] });
-  getTodaysLight.mockReset().mockResolvedValue(null);
-  // Holds `useAfterFirstPaint` at false, so the two SSE streams never open a real `fetch` stream
-  // (`setup.js` makes an unmocked `fetch` throw) — `App.test.jsx`'s reasoning, unchanged.
-  window.requestIdleCallback = () => 1;
-  window.cancelIdleCallback = () => {};
-});
-
-afterEach(() => {
-  vi.restoreAllMocks();
-  delete window.requestIdleCallback;
-  delete window.cancelIdleCallback;
-});
+installSettingsAppHarness();
 
 // ── The routes ───────────────────────────────────────────────────────────────
 
@@ -370,7 +128,7 @@ describe('App — every route into settings takes down the dialog it would open 
     it('the cog over search — the control case: the harness reads the real settings dialog as the one modal', async () => {
       // Proves the harness first: the real settings dialog counts as a modal here, and the route M5
       // closed leaves it alone. Every negative below rests on this reading right.
-      renderApp();
+      renderSettingsApp();
       await openSearch();
 
       await press(menuRow('window-first-settings'));
@@ -385,7 +143,7 @@ describe('App — every route into settings takes down the dialog it would open 
       // Before the fix: the search dialog AND settings, both `aria-modal="true"`, neither inert — and the
       // search dialog's own Escape listener still armed underneath, so one press closed the dialog the
       // reader could not see while the one they were in stayed up (M5's measurement of the cog).
-      renderApp();
+      renderSettingsApp();
       await openSearch();
 
       await press(screen.getByRole('button', { name: NUDGE }));
@@ -399,7 +157,7 @@ describe('App — every route into settings takes down the dialog it would open 
     it('the nudge over search still opens settings on the postcode field', async () => {
       // The nudge's whole reason for being a different handler from the cog. Closing the search dialog
       // first must not cost it: the dialog opens on the field the nudge names.
-      renderApp();
+      renderSettingsApp();
       await openSearch();
 
       await press(screen.getByRole('button', { name: NUDGE }));
@@ -409,7 +167,7 @@ describe('App — every route into settings takes down the dialog it would open 
     });
 
     it('Escape closes Settings opened from the cog and hands focus back to the cog, as the × does', async () => {
-      renderApp();
+      renderSettingsApp();
       await screen.findByTestId('wf-heat-strip');
       const cog = screen.getByTestId('masthead-menu-button');
       await press(menuRow('window-first-settings'));
@@ -429,7 +187,7 @@ describe('App — every route into settings takes down the dialog it would open 
     // focus as stranded and restores it to the dialog's own opener (the Find button, through `restoreFocusFallback`),
     // and settings then records THAT as its own. jsdom pins of the ORDER, as the dropped tests were.
     it('the nudge over search: closing settings lands on the Find button search was opened from', async () => {
-      renderApp();
+      renderSettingsApp();
       await openSearch();
       const find = screen.getByTestId('window-first-search');
 
@@ -440,7 +198,7 @@ describe('App — every route into settings takes down the dialog it would open 
     });
 
     it('the nudge over search: with that opener unable to take focus, it lands on the nudge', async () => {
-      renderApp();
+      renderSettingsApp();
       await openSearch();
       const find = screen.getByTestId('window-first-search');
       const nudge = screen.getByRole('button', { name: NUDGE });
@@ -457,7 +215,7 @@ describe('App — every route into settings takes down the dialog it would open 
     it('the nudge with nothing open: closing settings returns to the nudge itself', async () => {
       // The control for the two cases above: no dialog of the shell's closes, so nothing moves focus
       // before the settings dialog records its opener, and the opener is the control pressed.
-      renderApp();
+      renderSettingsApp();
       await screen.findByTestId('wf-heat-strip');
       const nudge = screen.getByRole('button', { name: NUDGE });
 
@@ -470,7 +228,7 @@ describe('App — every route into settings takes down the dialog it would open 
 
   describe('the map ⌂, on the Map tab', () => {
     it('with nothing over the map — the control case', async () => {
-      renderApp();
+      renderSettingsApp();
       await openMapTab();
 
       await press(screen.getByRole('button', { name: HOME_CONTROL }));
@@ -483,7 +241,7 @@ describe('App — every route into settings takes down the dialog it would open 
     it('opens settings on the postcode field — the one control the ⌂ exists to land a reader on', async () => {
       // The nudge's landing is pinned above; the ⌂ reaches `App` by its own handler, through the
       // map pane, and nothing pinned where that one lands.
-      renderApp();
+      renderSettingsApp();
       await openMapTab();
 
       await press(screen.getByRole('button', { name: HOME_CONTROL }));
@@ -498,7 +256,7 @@ describe('App — every route into settings takes down the dialog it would open 
       // presses it. Before the fix the dialog stayed up under settings, both claiming the modal, and
       // its Escape listener — armed, since nothing is stacked over it in the shell's own count —
       // took the dialog down behind the settings dialog on the next press.
-      renderApp();
+      renderSettingsApp();
       await openMapTab();
       await openSearchOverMap();
 
@@ -514,7 +272,7 @@ describe('App — every route into settings takes down the dialog it would open 
       // O-18: search leaves the reader on the map so they can back-track to the selection they
       // opened it from. Settings is not a destination either, so taking the dialog down must not
       // take the map with it — the cog, reached from the same dialog, moves no tab.
-      renderApp();
+      renderSettingsApp();
       await openMapTab();
       await openSearchOverMap();
 
@@ -527,7 +285,7 @@ describe('App — every route into settings takes down the dialog it would open 
 
     it('over search: closing settings lands on the control search was opened from', async () => {
       // Search's own recorded opener, restored by its cleanup in the commit settings opens in.
-      renderApp();
+      renderSettingsApp();
       await openMapTab();
       await openSearchOverMap();
 
@@ -542,7 +300,7 @@ describe('App — every route into settings takes down the dialog it would open 
       // so it is the Map tab's other route into settings over search. It closes through the same
       // `closeShellLayers` naming the tab in force — the map's own rule (O-18) is that nothing here moves
       // the reader off the map.
-      renderApp();
+      renderSettingsApp();
       await openMapTab();
       await openSearchOverMap();
 
@@ -557,7 +315,7 @@ describe('App — every route into settings takes down the dialog it would open 
     it('the postcode nudge on the Map tab opens settings where the reader is, moving no tab', async () => {
       // The nudge renders on every tab while no home is saved. Its close names the tab in force, so
       // pressing it from the map must not carry the reader back to the Plan.
-      renderApp();
+      renderSettingsApp();
       await openMapTab();
 
       await press(screen.getByRole('button', { name: NUDGE }));
@@ -572,7 +330,7 @@ describe('App — every route into settings takes down the dialog it would open 
       // edge that latched on the first opening and never reset passed them all. The route back to
       // this state is the one the test above lands the reader on: closing settings returns them to
       // the Find button, one press from search, and the ⌂ is where they just were.
-      renderApp();
+      renderSettingsApp();
       await openMapTab();
       await openSearchOverMap();
       await press(screen.getByRole('button', { name: HOME_CONTROL }));
@@ -596,7 +354,7 @@ describe('App — every route into settings takes down the dialog it would open 
     const handoff = () => JSON.parse(screen.getByTestId('stub-handoff').textContent || 'null');
 
     it('opens no dialog of its own, so settings is the only modal after the cog', async () => {
-      renderApp();
+      renderSettingsApp();
       await screen.findByTestId('wf-heat-strip');
       await press(await screen.findByTestId('aurora-banner'));
       expect(modals()).toHaveLength(0);
@@ -610,7 +368,7 @@ describe('App — every route into settings takes down the dialog it would open 
     });
 
     it('over an open search: search is gone, the Map tab is in force and the pane holds the night door', async () => {
-      renderApp();
+      renderSettingsApp();
       await openSearch();
 
       await press(await screen.findByTestId('aurora-banner'));
@@ -624,7 +382,7 @@ describe('App — every route into settings takes down the dialog it would open 
     });
 
     it('focus lands on the map view\'s title on arrival (not <body>)', async () => {
-      renderApp();
+      renderSettingsApp();
       await screen.findByTestId('wf-heat-strip');
 
       await press(await screen.findByTestId('aurora-banner'));
@@ -633,7 +391,7 @@ describe('App — every route into settings takes down the dialog it would open 
     });
 
     it('⚠️ pressed ON the Map tab with the Map-hosted search open: search closes FIRST, then the window changes in place', async () => {
-      renderApp();
+      renderSettingsApp();
       await openMapTab();
       await openSearchOverMap();
       expect(screen.getByTestId('plan-search')).toBeInTheDocument();
@@ -656,7 +414,7 @@ describe('App — deleting the account from the real settings dialog (R5b)', () 
   it('a 204 signs the reader out through App\'s own logout: the session is cleared and the dialog is gone', async () => {
     // The wiring `UserSettingsModal.test.jsx` cannot see: `App` must hand the dialog its sign-out.
     deleteAccount.mockReset().mockResolvedValue(undefined);
-    renderApp();
+    renderSettingsApp();
     await screen.findByTestId('wf-heat-strip');
     await press(menuRow('window-first-settings'));
     const dialog = await settingsSettled();
@@ -675,7 +433,7 @@ describe('App — deleting the account from the real settings dialog (R5b)', () 
 
   it('a refusal leaves the reader signed in with the dialog open', async () => {
     deleteAccount.mockReset().mockRejectedValue({ response: { status: 403, data: { error: 'Password is incorrect' } } });
-    renderApp();
+    renderSettingsApp();
     await screen.findByTestId('wf-heat-strip');
     await press(menuRow('window-first-settings'));
     const dialog = await settingsSettled();
@@ -700,7 +458,7 @@ describe('App — the Back button and the settings dialog', () => {
     __resetForTests();
     window.history.replaceState({ phLayer: { session: 'an-earlier-page-load', depth: 2 }, keep: 1 }, '');
 
-    renderApp();
+    renderSettingsApp();
     await screen.findByTestId('wf-heat-strip');
 
     expect(window.history.state?.phLayer).toBeUndefined();
@@ -709,7 +467,7 @@ describe('App — the Back button and the settings dialog', () => {
 
   it('Back closes Settings, and Settings closed with its own × leaves no entry behind', async () => {
     const b = installBackBrowser();
-    renderApp();
+    renderSettingsApp();
     await screen.findByTestId('wf-heat-strip');
 
     await press(menuRow('window-first-settings'));

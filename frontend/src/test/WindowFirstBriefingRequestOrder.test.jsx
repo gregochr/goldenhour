@@ -24,6 +24,7 @@ const request = vi.hoisted(() => (name) => vi.fn((...args) => {
   return Promise.resolve(answers[name]);
 }));
 
+// Own mocks, not `briefingProviderMocks.js`: every read here is a hand-held request the test settles.
 vi.mock('../api/briefingApi.js', () => ({ getDailyBriefing: request('briefing') }));
 vi.mock('../api/briefingEvaluationApi.js', () => ({ getAllEvaluationScores: request('scores') }));
 vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: request('travel') }));

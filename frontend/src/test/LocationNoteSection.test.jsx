@@ -62,6 +62,8 @@ beforeEach(() => {
   fetchUncoveredLocations.mockResolvedValue([]);
   fetchLocationAliases.mockResolvedValue({});
   fetchLocationNote.mockResolvedValue(NOTE);
+  saveLocationNote.mockReset();
+  removeLocationNote.mockReset();
 });
 
 afterEach(() => vi.useRealTimers());
@@ -110,6 +112,13 @@ describe('the Getting there section', () => {
 
     expect(await screen.findByTestId('location-note-none')).toHaveTextContent('No access note yet');
     expect(byId('location-note-open')).toHaveTextContent('Add');
+  });
+
+  it('sits among the panel\'s own sections, so it keeps its divider', async () => {
+    const section = await open();
+
+    expect(section.nextElementSibling).toBe(byId('location-sky'));
+    expect(section.previousElementSibling).toBe(byId('location-place'));
   });
 
   it('offers Try again after a failed load, and never an empty form or "no note"', async () => {
@@ -298,26 +307,6 @@ describe('writing a note', () => {
     expect(byId('location-panel-title')).toHaveTextContent('Example Point');
   });
 
-  it('on a phone, a save left by the back bar neither closes nor releases the next form', async () => {
-    useIsMobile.mockReturnValue(true);
-    const first = deferred();
-    const second = deferred();
-    saveLocationNote.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
-    await openForm();
-    press('location-note-save');
-    press('location-back');
-    press('location-note-open');
-    type('parkingText', 'Newer words');
-    press('location-note-save');
-
-    await settle(first, 'resolve', NOTE);
-
-    expect(byId('location-note-input-parkingText')).toHaveValue('Newer words');
-    expect(byId('location-note-save')).toHaveAttribute('aria-disabled', 'true');
-    await settle(second, 'resolve', NOTE);
-    await waitFor(() => expect(maybe('location-note-form')).not.toBeInTheDocument());
-  });
-
   it('says a late failed removal in the list too', async () => {
     const held = deferred();
     removeLocationNote.mockReturnValue(held.promise);
@@ -332,6 +321,135 @@ describe('writing a note', () => {
 
     await waitFor(() => expect(notices())
       .toEqual(['The access note for Example Farm was not removed: Parking must be 600 characters or fewer']));
+  });
+});
+
+/**
+ * A server holding one note: reads answer with what is stored, and the first save is stored when the test releases it.
+ */
+function serverWithHeldSave() {
+  let stored = NOTE;
+  const held = deferred();
+  const store = (body) => { stored = { ...stored, ...body }; return stored; };
+  fetchLocationNote.mockImplementation((id) => Promise.resolve(id === 1 ? stored : null));
+  saveLocationNote.mockImplementation((id, body) => Promise.resolve(store(body)));
+  saveLocationNote.mockImplementationOnce((id, body) => held.promise.then(() => store(body)));
+  return held;
+}
+
+describe('a write still out when the form is asked for again', () => {
+  it.each([
+    ['the phone\'s back bar', true, () => press('location-back')],
+    ['another row and back', false, () => { press('locations-row-2'); press('locations-row-1'); }],
+  ])('left by %s: no Edit until the save has landed, and the next save keeps it', async (_, phone, leave) => {
+    useIsMobile.mockReturnValue(phone);
+    const held = serverWithHeldSave();
+    await openForm();
+    type('parkingText', 'First save');
+    press('location-note-save');
+    leave();
+
+    expect(await screen.findByTestId('location-note-writing')).toHaveTextContent('Saving the access note…');
+    expect(maybe('location-note-open')).not.toBeInTheDocument();
+    expect(maybe('location-note-view')).not.toBeInTheDocument();
+
+    await settle(held, 'resolve');
+    fireEvent.click(await screen.findByTestId('location-note-open'));
+    expect(byId('location-note-input-parkingText')).toHaveValue('First save');
+    type('tideText', 'Second save');
+    press('location-note-save');
+
+    await waitFor(() => expect(maybe('location-note-form')).not.toBeInTheDocument());
+    expect(saveLocationNote).toHaveBeenCalledTimes(2);
+    expect(saveLocationNote.mock.calls[1][1]).toEqual(expect.objectContaining({
+      parkingText: 'First save', tideText: 'Second save',
+    }));
+  });
+
+  it('says a removal is out, then offers Add', async () => {
+    const held = deferred();
+    removeLocationNote.mockReturnValue(held.promise);
+    await openForm();
+    press('location-note-remove');
+    press('confirm-dialog-confirm');
+    press('locations-row-2');
+    // Straight after a dialog closes, the row's press waits for the history to settle.
+    await waitFor(() => expect(byId('location-panel-title')).toHaveTextContent('Example Point'));
+    press('locations-row-1');
+
+    expect(await screen.findByTestId('location-note-writing')).toHaveTextContent('Removing the access note…');
+    expect(maybe('location-note-open')).not.toBeInTheDocument();
+
+    fetchLocationNote.mockResolvedValue(null);
+    await settle(held, 'resolve');
+    await waitFor(() => expect(byId('location-note-open')).toHaveTextContent('Add'));
+  });
+
+  it('shows the failed state, never the old note with Edit, when the read after it fails', async () => {
+    const held = serverWithHeldSave();
+    await openForm();
+    press('location-note-save');
+    press('locations-row-2');
+    press('locations-row-1');
+    await screen.findByTestId('location-note-writing');
+    fetchLocationNote.mockRejectedValue(new Error('down'));
+
+    await settle(held, 'resolve');
+
+    expect(await screen.findByTestId('location-note-error')).toBeInTheDocument();
+    expect(maybe('location-note-open')).not.toBeInTheDocument();
+    expect(maybe('location-note-view')).not.toBeInTheDocument();
+  });
+
+  it('offers Edit at once after a refused one, without reading again', async () => {
+    const held = deferred();
+    saveLocationNote.mockReturnValue(held.promise);
+    await openForm();
+    press('location-note-save');
+    press('locations-row-2');
+    press('locations-row-1');
+    await screen.findByTestId('location-note-writing');
+    await waitFor(() => expect(fetchLocationNote).toHaveBeenCalledTimes(3));
+
+    await settle(held, 'reject', REFUSAL);
+
+    expect(await screen.findByTestId('location-note-open')).toHaveTextContent('Edit');
+    expect(fetchLocationNote).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('a write with no answer', () => {
+  it('reads again, keeps the open draft and its error, and Cancel shows what the server holds', async () => {
+    saveLocationNote.mockRejectedValue(TIMEOUT);
+    await openForm();
+    type('parkingText', 'My draft');
+    fetchLocationNote.mockResolvedValue({ ...NOTE, parkingText: 'It was saved after all' });
+    press('location-note-save');
+
+    await screen.findByTestId('location-note-form-error');
+    await waitFor(() => expect(fetchLocationNote).toHaveBeenCalledTimes(2));
+    expect(byId('location-note-input-parkingText')).toHaveValue('My draft');
+    expect(byId('location-note-form-error')).toHaveTextContent('may have been saved');
+    expect(byId('location-note-remove')).toBeInTheDocument();
+
+    press('location-note-cancel');
+
+    expect(await screen.findByTestId('location-note-parkingText')).toHaveTextContent('It was saved after all');
+    await waitFor(() => expect(byId('location-note-open')).toHaveFocus());
+  });
+
+  it('keeps the open form as it was when the read after it fails', async () => {
+    removeLocationNote.mockRejectedValue(TIMEOUT);
+    await openForm();
+    type('parkingText', 'My draft');
+    fetchLocationNote.mockRejectedValue(new Error('down'));
+    press('location-note-remove');
+    press('confirm-dialog-confirm');
+
+    await screen.findByTestId('location-note-form-error');
+    await waitFor(() => expect(fetchLocationNote).toHaveBeenCalledTimes(2));
+    expect(byId('location-note-input-parkingText')).toHaveValue('My draft');
+    expect(byId('location-note-remove')).toBeInTheDocument();
   });
 });
 

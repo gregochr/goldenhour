@@ -16,100 +16,17 @@
  */
 import React from 'react';
 import {
+  phoneState, resetPhoneState, mountsOf, makeLocation, heatProp, TODAY,
+} from './mapViewPhoneMocks.jsx';
+import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  return { default: { icon, divIcon, point }, icon, divIcon, point };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => null,
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500, clientWidth: 800 }),
-  }),
-}));
-
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'ADMIN' }) }));
-
-// Mutable per-test, `MapViewResponsivePhone.test.jsx`'s own pattern — everything else in this
-// codebase's `MapView*.test.jsx` suite mocks this hook to a fixed value, but this file's whole
-// point is proving the SAME fixture diverges between the two.
-let mockIsMobile = false;
-vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
-
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null }) }));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/settingsApi.js', () => ({}));
-vi.mock('../api/astroApi.js', () => ({
-  getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
-vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
-vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
-vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
-vi.mock('../components/map/MapCallout.jsx', () => ({ default: () => null }));
-// MapView mounts the docked place panel on every width but the phone: it takes the card's probe above.
-vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
-vi.mock('../components/MapHeatLayer.jsx', () => ({ default: () => <div /> }));
 vi.mock('../components/map/MapLabels.jsx', () => ({ default: () => null }));
+vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
 
 import MapView from '../components/MapView.jsx';
-
-const TODAY = '2026-01-15';
-
-const SPOT = { id: 1, name: 'Bamburgh', lat: 55.61, lng: -1.71, rid: 'North East' };
-
-function makeLocation() {
-  return {
-    id: SPOT.id,
-    name: SPOT.name,
-    lat: SPOT.lat,
-    lon: SPOT.lng,
-    regionName: SPOT.rid,
-    bortleClass: 4,
-    locationType: ['LANDSCAPE'],
-    forecastsByDate: new Map([[TODAY, {
-      sunrise: { rating: 4, solarEventTime: `${TODAY}T08:24:00`, fierySkyPotential: 70, goldenHourPotential: 60 },
-      sunset: { rating: 4, solarEventTime: `${TODAY}T16:12:00`, fierySkyPotential: 70, goldenHourPotential: 60 },
-    }]]),
-  };
-}
-
-/** Both of TODAY's events, so a reader can step between them without changing `date` at all —
- * `MapViewHeat.test.jsx`'s own fixture shape (two events, one day). */
-function heatProp() {
-  return {
-    enabled: true,
-    hasHome: false,
-    spots: [SPOT],
-    areaSpots: [SPOT],
-    pointsByKey: new Map(),
-    windows: [
-      { key: `${TODAY}:SUNRISE`, date: TODAY, targetType: 'SUNRISE', label: 'This morning', time: '08:24', bestRating: 4, conf: 1 },
-      { key: `${TODAY}:SUNSET`, date: TODAY, targetType: 'SUNSET', label: 'Tonight sunset', time: '16:12', bestRating: 4, conf: 1 },
-    ],
-    areaBounds: [[54.3, -3.4], [55.7, -1.3]],
-    catalogueBounds: [[54.3, -3.4], [55.7, -1.3]],
-  };
-}
 
 function mapElement(props = {}) {
   return (
@@ -123,23 +40,10 @@ function mapElement(props = {}) {
   );
 }
 
-async function renderMap(props = {}) {
-  let result;
-  await act(async () => {
-    result = render(mapElement(props));
-  });
-  return result;
-}
-
-/** Re-renders the SAME mount with new props — the shape of a prop landing after the tab is open. */
-async function rerenderMap(result, props = {}) {
-  await act(async () => {
-    result.rerender(mapElement(props));
-  });
-}
+const { renderMap, rerenderMap } = mountsOf(mapElement);
 
 beforeEach(() => {
-  mockIsMobile = false;
+  resetPhoneState();
   localStorage.clear();
 });
 afterEach(() => {
@@ -163,7 +67,7 @@ describe('the scored-locations toast fades on the phone after 3,000 ms (map-mobi
   const toast = () => screen.getByTestId('photocast-scored-legend');
 
   it('gains `wf-map-scored-legend-gone` + `aria-hidden` at 3,000 ms, not at 2,999 ms — phone only', async () => {
-    mockIsMobile = true;
+    phoneState.isMobile = true;
     await renderMap({ briefingScores: briefingScores() });
     expect(toast()).toBeInTheDocument();
     expect(toast()).not.toHaveClass('wf-map-scored-legend-gone');
@@ -178,7 +82,7 @@ describe('the scored-locations toast fades on the phone after 3,000 ms (map-mobi
   });
 
   it('a window change resets the 3 s clock — selecting the OTHER event of the same day re-shows it', async () => {
-    mockIsMobile = true;
+    phoneState.isMobile = true;
     await renderMap({ briefingScores: briefingScores() });
     await elapse(3000);
     expect(toast()).toHaveClass('wf-map-scored-legend-gone');
@@ -205,7 +109,7 @@ describe('the scored-locations toast fades on the phone after 3,000 ms (map-mobi
   it('the clock starts when the toast is SHOWN, not when the tab mounted — scores landing 5 s after mount still get their 3 s', async () => {
     // A review of M1 found this: keyed on the window alone, a toast whose gate opened after the
     // timer had already fired was born with the class applied — invisible from its first render.
-    mockIsMobile = true;
+    phoneState.isMobile = true;
     const result = await renderMap({ briefingScores: new Map() });
     expect(screen.queryByTestId('photocast-scored-legend')).not.toBeInTheDocument();
     await elapse(5000);
@@ -223,7 +127,7 @@ describe('the scored-locations toast fades on the phone after 3,000 ms (map-mobi
   });
 
   it('unmounting before 3,000 ms clears the timer — no state update lands on an unmounted map', async () => {
-    mockIsMobile = true;
+    phoneState.isMobile = true;
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { unmount } = await renderMap();
     await elapse(1000);

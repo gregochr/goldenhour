@@ -10,6 +10,7 @@
  * (map-tab-v2-plan.md §3 P7), with the real `BottomSheet` component (not mocked) doing the portalling
  * so a genuine double-mount would actually show up as two `bottom-sheet` nodes.
  */
+import './mapViewQuietMocks.jsx';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
@@ -44,7 +45,6 @@ vi.mock('react-leaflet', () => ({
   }),
 }));
 
-
 // The heavier canvas/label/callout layers are irrelevant to this file's own claims (the chrome
 // re-arrangement and the sheet exclusivity) — stubbed to inert probes, `MapViewSelectionOrdering.
 // test.jsx`'s own pattern.
@@ -53,24 +53,8 @@ vi.mock('../components/map/MapLabels.jsx', () => ({ default: () => null }));
 vi.mock('../components/map/MapCallout.jsx', () => ({ default: () => null }));
 // MapView mounts the docked place panel on every width but the phone: it takes the card's probe above.
 vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
-vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
-vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
 
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER' }) }));
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null }) }));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/settingsApi.js', () => ({}));
-vi.mock('../api/astroApi.js', () => ({
-  getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
 
 // Deliberately NOT mocking `BottomSheet` — this file's whole point is proving what the REAL
 // component does when `openMapMenu` swaps between menus, so the portal has to be real too.

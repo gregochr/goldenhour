@@ -22,6 +22,7 @@ import com.gregochr.goldenhour.model.SunsetEvaluation;
 import com.gregochr.goldenhour.service.evaluation.BatchRequestFactory;
 import com.gregochr.goldenhour.service.evaluation.ClaudeBatchOutcome;
 import com.gregochr.goldenhour.service.evaluation.SunsetEvaluationParser;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -61,7 +62,8 @@ class SkyRatingEvalBatchServiceBranchTest {
         parser = mock(SunsetEvaluationParser.class);
         objectMapper = mock(ObjectMapper.class);
         service = new SkyRatingEvalBatchService(evalService, batchClient, batchRequestFactory, scheduler, parser,
-                objectMapper, mock(PaidWork.class), true, POLL_TIMEOUT_SECONDS);
+                objectMapper, mock(PaidWork.class), true, POLL_TIMEOUT_SECONDS,
+                Clock.systemUTC());
     }
 
     private static SkyRatingEvalRunEntity run(long id, String batchId, LocalDateTime startedAt) {
@@ -82,7 +84,7 @@ class SkyRatingEvalBatchServiceBranchTest {
     void registerJob_batchingOff_registersTheSynchronousRun() {
         SkyRatingEvalBatchService synchronous = new SkyRatingEvalBatchService(evalService, batchClient,
                 batchRequestFactory, scheduler, parser, objectMapper, mock(PaidWork.class), false,
-                POLL_TIMEOUT_SECONDS);
+                POLL_TIMEOUT_SECONDS, Clock.systemUTC());
 
         synchronous.registerJob();
 

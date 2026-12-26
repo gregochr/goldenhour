@@ -49,10 +49,11 @@ export function isWriteOut(kind, id) {
  * @param {'add'|'save'|'remove'} kind what it does
  * @param {number|null} id the range it does it to (null for an add)
  * @param {Promise<*>} request the request
+ * @param {{startDate: string, endDate: string}} [days] an add's days, which are what tell one add from another
  * @returns {Promise<*>} the request's answer; one that arrives after the store was forgotten never settles, so that
  *   nothing is recorded or said for it
  */
-export function trackWrite(kind, id, request) {
+export function trackWrite(kind, id, request, days) {
   const write = { kind, id };
   const done = () => {
     if (out.delete(write)) publish();
@@ -60,7 +61,7 @@ export function trackWrite(kind, id, request) {
   write.settled = Promise.resolve(request).then(done, done);
   out.add(write);
   // A new try answers the last refusal of the same thing.
-  refusals = refusals.filter((other) => other.kind !== kind || other.id !== id);
+  refusals = without(kind, id, days);
   publish();
   const sent = session;
   const forgotten = () => new Promise(() => {});
@@ -87,22 +88,42 @@ export function setRemoved(id) {
   publish();
 }
 
+/** Whether two refusals are of the same thing. Adds have no id, so theirs are told apart by their days. */
+function sameRefusal(a, b) {
+  if (a.kind !== b.kind || a.id !== b.id) return false;
+  return a.id !== null || (a.days.startDate === b.days.startDate && a.days.endDate === b.days.endDate);
+}
+
+/** The refusals but those of this thing; with no {@code days}, every one of the kind and id. */
+function without(kind, id, days) {
+  return refusals.filter((other) => (days
+    ? !sameRefusal(other, { kind, id, days })
+    : other.kind !== kind || other.id !== id));
+}
+
 /** Keeps a refused add ({@code id} null) or save for the list to say, naming its {@code days}. */
 export function reportRefusal(refusal) {
-  refusals = [...refusals.filter((other) => other.kind !== refusal.kind || other.id !== refusal.id), refusal];
+  refusals = [...refusals.filter((other) => !sameRefusal(other, refusal)), refusal];
   publish();
 }
 
-/** Drops one refusal the reader has dismissed. */
-export function dropRefusal(kind, id) {
-  refusals = refusals.filter((other) => other.kind !== kind || other.id !== id);
+/** Records a range a write found already removed elsewhere, for the list to say. */
+export function reportGone(id, days) {
+  setRemoved(id);
+  reportRefusal({ kind: 'gone', id, days });
+}
+
+/** Drops one refusal the reader has dismissed; {@code days} tells one add from another. */
+export function dropRefusal(kind, id, days) {
+  refusals = without(kind, id, days);
   publish();
 }
 
-/** Drops the refused adds the list is saying. */
+/** Drops the refused adds, and the ranges found gone, that the list is saying. */
 export function clearAddRefusals() {
-  if (!refusals.some((refusal) => refusal.kind === 'add')) return;
-  refusals = refusals.filter((refusal) => refusal.kind !== 'add');
+  const stays = refusals.filter((refusal) => refusal.kind !== 'add' && refusal.kind !== 'gone');
+  if (stays.length === refusals.length) return;
+  refusals = stays;
   publish();
 }
 
