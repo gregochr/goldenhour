@@ -14,6 +14,7 @@ import useLocationToggle from '../hooks/useLocationToggle.js';
 import useLocationsData from '../hooks/useLocationsData.js';
 import useUnroutableLocations from '../hooks/useUnroutableLocations.js';
 import usePanelEscape from '../hooks/usePanelEscape.js';
+import useSettledPress from '../hooks/useSettledPress.js';
 import { needsAttention } from '../utils/locationAdmin.js';
 import { unroutableById } from '../utils/unroutableLocations.js';
 import {
@@ -136,11 +137,13 @@ function usePanelActions({ view, writes, hash, panelState, data, onLocationsChan
   const { editor, add } = writes;
   const { editing, panelOpen, filters } = view;
   const cancelEdit = editor.cancel;
-  const closePanel = useCallback(() => {
+  // Each press changes the panel and the address together, so after a closing dialog both wait.
+  const press = useSettledPress();
+  const closePanel = useCallback(() => press(() => {
     setAdding(false);
     cancelEdit();
     clear();
-  }, [clear, cancelEdit, setAdding]);
+  }), [clear, cancelEdit, press, setAdding]);
 
   useCloseWhenFilteredOut({
     selectedId, items: filters.filtered, getId: locationId, filterKey: filters.filterKey, onClose: closePanel,
@@ -160,16 +163,20 @@ function usePanelActions({ view, writes, hash, panelState, data, onLocationsChan
   });
 
   function selectLocation(loc) {
-    setAdding(false);
-    select(loc.id);
+    press(() => {
+      setAdding(false);
+      select(loc.id);
+    });
   }
 
   function startAdd() {
     if (add.saving) return;
-    cancelEdit();
-    add.reset();
-    setAdding(true);
-    clear();
+    press(() => {
+      cancelEdit();
+      add.reset();
+      setAdding(true);
+      clear();
+    });
   }
 
   async function handleAdd() {
@@ -180,12 +187,14 @@ function usePanelActions({ view, writes, hash, panelState, data, onLocationsChan
     // The admin may have opened a row, or cancelled, while it was saving: then the form is already gone and the new
     // location is left for them to find in the list.
     if (!addStillCurrent(live.current, before)) return;
-    setAdding(false);
-    if (created.id != null) {
-      // The re-read may have failed; make sure the new location is known so the selection does not look dangling.
-      data.setLocations((current) => withCreatedLocation(current, created));
-      select(created.id);
-    }
+    press(() => {
+      setAdding(false);
+      if (created.id != null) {
+        // The re-read may have failed; make sure the new location is known so the selection does not look dangling.
+        data.setLocations((current) => withCreatedLocation(current, created));
+        select(created.id);
+      }
+    });
   }
 
   return { cancelEdit, closePanel, selectLocation, startAdd, handleAdd };

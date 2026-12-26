@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, renderHook, screen, fireEvent, act } from '@testing-library/react';
 import { getWaitlist } from '../api/waitlistApi.js';
@@ -6,6 +7,7 @@ import { fetchRuns } from '../api/runsApi.js';
 import useHashSelection from '../hooks/useHashSelection.js';
 import useOperationsRoute from '../hooks/useOperationsRoute.js';
 import useSettledPress from '../hooks/useSettledPress.js';
+import useUserPanel from '../hooks/useUserPanel.js';
 import ManageView from '../components/ManageView.jsx';
 import {
   installAddressBrowser, uninstallAddressBrowser, openDialog, pressAfterClose, pass, land,
@@ -141,6 +143,27 @@ describe('a link straight after a dialog closes', () => {
     expect(clickLink()).toBe(false);
   });
 
+  it('leaves a click another handler has already taken', async () => {
+    const dialog = await linkShown();
+    const link = screen.getByTestId('stub-link');
+    link.addEventListener('click', (event) => event.preventDefault());
+
+    await pressAfterClose(browser, dialog, 1, () => clickLink());
+
+    expect(window.location.hash).toBe(START);
+  });
+
+  it('holds back a plain Enter on a focused link, which clicks it', async () => {
+    const dialog = await linkShown();
+    let taken;
+
+    // Enter on a link reaches the page as a click with no button and no modifier.
+    await pressAfterClose(browser, dialog, 1, () => { taken = clickLink({ detail: 0 }); });
+
+    expect(taken).toBe(true);
+    expect(window.location.hash).toBe('#manage/locations/3');
+  });
+
   it.each([
     ['ctrl', { ctrlKey: true }],
     ['meta', { metaKey: true }],
@@ -266,5 +289,87 @@ describe('a browser that never answers', () => {
     await pass(200);
 
     expect(window.location.hash).toBe('#manage/users/2');
+  });
+});
+
+describe('a press that is more than an address', () => {
+  /** A view whose panel closes itself at the press that selects the next reader. */
+  function View() {
+    const { selectedId, select } = useHashSelection('users');
+    const [open, setOpen] = useState(true);
+    return (
+      <>
+        <p data-testid="selected">{selectedId}</p>
+        {open && <button type="button" onClick={() => { select(3); setOpen(false); }}>next reader</button>}
+      </>
+    );
+  }
+
+  it('is kept when the panel it was made from closes in the same moment', async () => {
+    await startAt();
+    render(<View />);
+    const dialog = await openDialog();
+
+    await pressAfterClose(browser, dialog, 1, () => fireEvent.click(screen.getByText('next reader')));
+
+    expect(window.location.hash).toBe('#manage/users/3');
+    expect(screen.getByTestId('selected')).toHaveTextContent('3');
+  });
+
+  /** The Users panel, open on the reader the address names. */
+  function userPanel() {
+    return renderHook(() => useUserPanel({
+      users: [{ id: 1 }, { id: 2 }], loading: false, loadError: null, refreshUsers: vi.fn(), onToast: vi.fn(),
+    }));
+  }
+
+  it.each([
+    ['closing the panel', (panel) => panel.closePanel(), '#manage/users', false],
+    ['opening another reader', (panel) => panel.selectUser({ id: 2 }), '#manage/users/2', false],
+    ['starting Add user', (panel) => panel.startAdd(), '#manage/users', true],
+  ])('changes nothing on screen until the address can go too: %s', async (_name, act_, address, adding) => {
+    await startAt();
+    const { result } = userPanel();
+    act(() => result.current.setMode('edit'));
+    const dialog = await openDialog();
+    await act(async () => { dialog.release(); });
+    await pass(1);
+
+    act(() => act_(result.current));
+
+    expect(window.location.hash).toBe(START);
+    expect(result.current.mode).toBe('edit');
+    expect(result.current.selectedUser?.id).toBe(1);
+    expect(result.current.adding).toBe(false);
+
+    await land(browser);
+
+    expect(window.location.hash).toBe(address);
+    expect(result.current.mode).toBe('view');
+    expect(result.current.adding).toBe(adding);
+  });
+});
+
+describe('a new account that answers while a dialog is being taken off', () => {
+  it('leaves the Add form until the new reader can be opened', async () => {
+    await startAt('#manage/users');
+    const { result } = renderHook(() => useUserPanel({
+      users: [{ id: 7 }], loading: false, loadError: null, refreshUsers: vi.fn(), onToast: vi.fn(),
+    }));
+    act(() => result.current.startAdd());
+    await pass(0);
+    const dialog = await openDialog();
+    await act(async () => { dialog.release(); });
+    await pass(1);
+
+    await act(async () => { await result.current.handleCreated({ id: 7 }); });
+
+    expect(result.current.adding).toBe(true);
+    expect(window.location.hash).toBe('#manage/users');
+
+    await land(browser);
+
+    expect(result.current.adding).toBe(false);
+    expect(window.location.hash).toBe('#manage/users/7');
   });
 });

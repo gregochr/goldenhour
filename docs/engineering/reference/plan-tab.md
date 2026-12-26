@@ -227,8 +227,11 @@ Tests: `backDialogsPlan.test.jsx` (the shell, over the fake history) and `smoke/
 comes off with a `go(-1)` issued one task later, and a hash written (or an entry rewritten) while that is waiting or
 in flight is undone when it lands: the press is lost. So every press that writes the address inside Operations goes
 through `useSettledPress()`, which runs the state change and the write together: at once when the engine is idle
-(`data-back-depth` is not `busy`; same task, so nothing changes in the ordinary case), otherwise after
-`whenSettled()`. One press waits, the last one wins, and it is dropped if its screen unmounted (so on sign-out too),
+(`isSettled()`, the test `whenSettled()` makes; same task, so nothing changes in the ordinary case), otherwise after
+`whenSettled()`. A caller holds its **whole** press, so a waiting one never leaves the screen half changed (a tab
+highlighted over the old page, an edit form gone from a panel that has not moved): the Users, Locations and Regions
+panels wrap their own state with the selection. Travel Days does not yet (its row, Add and Close presses change their
+own state at once and the selection a few milliseconds later). One press waits, the last one wins, and it is dropped if its screen unmounted (so on sign-out too),
 if the address moved, or if a second `popstate` arrived (the reader's Back). If the browser never answers, the engine
 gives up after about 2 s and the press runs then; until then the screen does not move. Wired: `ManageView`'s tabs,
 menu and `#manage` links (the links are only intercepted while the history is busy, and a modified or middle click

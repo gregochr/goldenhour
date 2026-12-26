@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import useHashSelection from './useHashSelection.js';
 import usePanelEscape from './usePanelEscape.js';
+import useSettledPress from './useSettledPress.js';
 
 /** The Manage tab key; a selected reader adds `/{id}` ({@code #manage/users/12}). */
 const TAB = 'users';
@@ -42,11 +43,14 @@ export default function useUserPanel({ users, loading, loadError, refreshUsers, 
     if (!loading && !loadError && selectedId != null && selectedUser == null) clear({ replace: true });
   }, [loading, loadError, selectedId, selectedUser, clear]);
 
-  const closePanel = useCallback(() => {
+  // Each press below changes the panel and the address together, so after a closing dialog both wait.
+  const press = useSettledPress();
+
+  const closePanel = useCallback(() => press(() => {
     setAdding(false);
     setMode('view');
     clear();
-  }, [clear]);
+  }), [clear, press]);
 
   // Esc steps back from Change picks or Edit account to the reader first, then closes the panel. The hook leaves it
   // alone when a dialog is open, when focus is in a text field (the search box, the Add user fields) and when the
@@ -58,21 +62,27 @@ export default function useUserPanel({ users, loading, loadError, refreshUsers, 
   });
 
   function selectUser(user) {
-    setAdding(false);
-    setMode('view');
-    select(user.id);
+    press(() => {
+      setAdding(false);
+      setMode('view');
+      select(user.id);
+    });
   }
 
   function startAdd() {
-    setAdding(true);
-    clear();
+    press(() => {
+      setAdding(true);
+      clear();
+    });
   }
 
   async function handleCreated(created) {
     // The list is read before the new account is selected: an id the list does not hold yet would be dropped.
     await refreshUsers();
-    setAdding(false);
-    if (created?.id != null) select(created.id);
+    press(() => {
+      setAdding(false);
+      if (created?.id != null) select(created.id);
+    });
     onToast(`Added ${created?.username ?? 'the user'}.`);
   }
 

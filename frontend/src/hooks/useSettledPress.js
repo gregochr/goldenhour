@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { BUSY_VALUE, SETTLED_ATTRIBUTE, whenSettled } from '../utils/dialogHistory.js';
+import { isSettled, whenSettled } from '../utils/dialogHistory.js';
 
 /**
  * A press that writes the address, held back while the dialog-history engine is still taking a closed dialog's
@@ -8,6 +8,7 @@ import { BUSY_VALUE, SETTLED_ATTRIBUTE, whenSettled } from '../utils/dialogHisto
  * <p>The engine removes a closed dialog's entry with a `go(-1)` issued one task later. An address written while that
  * is waiting or in flight is undone when it lands, so the reader's press was lost. This runs the press at once when
  * the engine is idle (same task: nothing changes in the ordinary case) and otherwise after `whenSettled()`.
+ * A caller holds its whole press (state and address), so a waiting press never leaves the screen half changed.
  *
  * <p>Only ONE press waits, and the last one wins. A waiting press is dropped, never run late, if the screen that made
  * it has unmounted (so also on sign-out), if the address has moved, or if a second `popstate` arrived (the engine's
@@ -17,11 +18,6 @@ import { BUSY_VALUE, SETTLED_ATTRIBUTE, whenSettled } from '../utils/dialogHisto
 
 /** The one waiting press: `{owner, stop}`, or null. */
 let waiting = null;
-
-/** Whether the engine has a reconcile, a deferred shrink or a traversal outstanding. */
-export function historyBusy() {
-  return document.documentElement.getAttribute(SETTLED_ATTRIBUTE) === BUSY_VALUE;
-}
 
 /** Forgets the waiting press, if it is this owner's (or whoever's it is, with no owner). */
 function drop(owner) {
@@ -33,7 +29,7 @@ function drop(owner) {
 /** Runs `write` now, or once the history has settled. */
 function pressSettled(owner, write) {
   drop();
-  if (!historyBusy()) {
+  if (isSettled()) {
     write();
     return;
   }

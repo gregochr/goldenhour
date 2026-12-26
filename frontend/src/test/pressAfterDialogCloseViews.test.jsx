@@ -4,6 +4,7 @@ import RunsView from '../components/runs/RunsView.jsx';
 import SchedulerView from '../components/SchedulerView.jsx';
 import ModelSelectionView from '../components/ModelSelectionView.jsx';
 import useSchedulerDay from '../hooks/useSchedulerDay.js';
+import useHashSelection from '../hooks/useHashSelection.js';
 import { fetchRuns, fetchRunDay } from '../api/runsApi.js';
 import { fetchSchedulerJobs, fetchSchedulerDay } from '../api/schedulerApi.js';
 import { getAvailableModels } from '../api/modelsApi';
@@ -90,6 +91,21 @@ describe('a press that rewrites the entry, straight after a dialog closes', () =
     }, () => hook.result.current.goPrev());
 
     expect(window.location.hash).toBe('#manage/scheduler?date=2026-11-01');
+  });
+
+  it('never writes a held Runs filter onto the place a later press goes to', async () => {
+    let other;
+
+    await pressedInFlight('#manage/runs', () => {
+      render(<RunsView />);
+      other = renderHook(() => useHashSelection('users'));
+    }, () => {
+      fireEvent.click(screen.getByTestId('runs-view-tab-cost'));
+      act(() => other.result.current.select(2));
+    });
+
+    expect(window.location.hash).toBe('#manage/users/2');
+    expect(browser.entries.map((entry) => entry.hash)).not.toContain('#manage/runs?view=cost');
   });
 
   it('keeps a model tab', async () => {

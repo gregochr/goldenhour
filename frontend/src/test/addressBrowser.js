@@ -44,7 +44,6 @@ export function installAddressBrowser(options) {
 /** Puts the real engine and globals back. */
 export function uninstallAddressBrowser() {
   __resetForTests();
-  document.documentElement.removeAttribute('data-back-depth');
   vi.unstubAllGlobals();
 }
 

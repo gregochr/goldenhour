@@ -20,7 +20,8 @@ import WaitlistManagementView from './WaitlistManagementView.jsx';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { useIsWide } from '../hooks/useIsWide.js';
 import { useVisiblePoll } from '../hooks/useVisiblePoll.js';
-import useSettledPress, { historyBusy } from '../hooks/useSettledPress.js';
+import useSettledPress from '../hooks/useSettledPress.js';
+import { isSettled } from '../utils/dialogHistory.js';
 import { needsAttention } from '../utils/locationAdmin.js';
 
 const GROUPS = [
@@ -210,7 +211,7 @@ export default function ManageView({ onComplete }) {
       if (event.defaultPrevented || event.button !== 0) return;
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const href = event.target.closest('a[href^="#manage"]')?.getAttribute('href');
-      if (!href || !historyBusy()) return;
+      if (!href || isSettled()) return;
       event.preventDefault();
       press(() => { window.location.hash = href; });
     };
