@@ -9,7 +9,6 @@ import com.gregochr.goldenhour.model.ScheduledModelView;
 import com.gregochr.goldenhour.model.SkyRatingEvalTrendPoint;
 import com.gregochr.goldenhour.model.skyeval.SkyEvalOverview;
 import com.gregochr.goldenhour.service.SkyRatingEvalService;
-import com.gregochr.goldenhour.exception.RunInProgressException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,6 +29,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import com.gregochr.goldenhour.exception.RunInProgressException;
 
 /**
  * Integration tests for {@link SkyRatingEvalController} — 202 async run trigger, the read endpoints,

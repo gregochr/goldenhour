@@ -1,41 +1,40 @@
 package com.gregochr.goldenhour.service.aurora;
 
-import com.gregochr.goldenhour.client.NoaaSwpcClient;
-import com.gregochr.goldenhour.config.AuroraProperties;
-import com.gregochr.goldenhour.exception.RunInProgressException;
-import com.gregochr.goldenhour.model.AuroraForecastRunRequest;
-import com.gregochr.goldenhour.model.AuroraForecastRunResponse;
-import com.gregochr.goldenhour.model.SpaceWeatherData;
-import com.gregochr.goldenhour.repository.AuroraForecastResultRepository;
-import com.gregochr.goldenhour.repository.LocationRepository;
-import com.gregochr.solarutils.SolarCalculator;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-
-import java.time.Clock;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
-import java.util.List;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.times;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.any;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.Mock;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.BeforeEach;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CompletableFuture;
+import java.util.List;
+import java.time.ZoneOffset;
+import java.time.ZoneId;
+import java.time.LocalDate;
+import java.time.Instant;
+import java.time.Clock;
+import com.gregochr.solarutils.SolarCalculator;
+import com.gregochr.goldenhour.repository.LocationRepository;
+import com.gregochr.goldenhour.repository.AuroraForecastResultRepository;
+import com.gregochr.goldenhour.model.SpaceWeatherData;
+import com.gregochr.goldenhour.model.AuroraForecastRunResponse;
+import com.gregochr.goldenhour.model.AuroraForecastRunRequest;
+import com.gregochr.goldenhour.exception.RunInProgressException;
+import com.gregochr.goldenhour.config.AuroraProperties;
+import com.gregochr.goldenhour.client.NoaaSwpcClient;
 
 /**
  * One manual aurora forecast run at a time in {@link AuroraForecastRunService#runForecast}. A run of no nights and a
@@ -50,14 +49,14 @@ class AuroraForecastRunGuardTest {
     private static final AuroraForecastRunRequest ONE_NIGHT =
             new AuroraForecastRunRequest(List.of(LocalDate.of(2027, 2, 10)));
 
-    @Mock private NoaaSwpcClient noaaClient;
-    @Mock private WeatherTriageService weatherTriage;
-    @Mock private ClaudeAuroraInterpreter claudeInterpreter;
-    @Mock private LocationRepository locationRepository;
-    @Mock private AuroraForecastResultRepository resultRepository;
-    @Mock private SolarCalculator solarCalculator;
-    @Mock private AuroraStateCache stateCache;
     @Mock private AuroraForecastResultWriter resultWriter;
+    @Mock private AuroraStateCache stateCache;
+    @Mock private SolarCalculator solarCalculator;
+    @Mock private AuroraForecastResultRepository resultRepository;
+    @Mock private LocationRepository locationRepository;
+    @Mock private ClaudeAuroraInterpreter claudeInterpreter;
+    @Mock private WeatherTriageService weatherTriage;
+    @Mock private NoaaSwpcClient noaaClient;
 
     private final CountDownLatch firstInside = new CountDownLatch(1);
     private final CountDownLatch letFirstFinish = new CountDownLatch(1);

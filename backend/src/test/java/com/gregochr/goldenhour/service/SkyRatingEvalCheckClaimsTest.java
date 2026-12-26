@@ -1,37 +1,37 @@
 package com.gregochr.goldenhour.service;
 
-import com.gregochr.goldenhour.entity.EvaluationModel;
-import com.gregochr.goldenhour.entity.SkyRatingEvalRunEntity;
-import com.gregochr.goldenhour.entity.SkyRatingEvalTrigger;
-import com.gregochr.goldenhour.eval.SkyRatingEvalFixtures;
-import com.gregochr.goldenhour.exception.RunInProgressException;
-import com.gregochr.goldenhour.repository.SkyRatingEvalModelExclusionRepository;
-import com.gregochr.goldenhour.repository.SkyRatingEvalResultRepository;
-import com.gregochr.goldenhour.repository.SkyRatingEvalRunRepository;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CompletableFuture;
+import java.util.Optional;
+import java.util.List;
+import java.util.ArrayList;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.argThat;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.BeforeEach;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.Mock;
+import com.gregochr.goldenhour.repository.SkyRatingEvalRunRepository;
+import com.gregochr.goldenhour.repository.SkyRatingEvalResultRepository;
+import com.gregochr.goldenhour.repository.SkyRatingEvalModelExclusionRepository;
+import com.gregochr.goldenhour.exception.RunInProgressException;
+import com.gregochr.goldenhour.eval.SkyRatingEvalFixtures;
+import com.gregochr.goldenhour.entity.SkyRatingEvalTrigger;
+import org.junit.jupiter.api.Test;
+import com.gregochr.goldenhour.entity.SkyRatingEvalRunEntity;
+import com.gregochr.goldenhour.entity.EvaluationModel;
+
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * An identical manual check is refused while one is still running: the claim taken by
@@ -46,12 +46,12 @@ class SkyRatingEvalCheckClaimsTest {
     private static final String BUSY_SONNET =
             "A check of SONNET with the same runs and fixtures is already running. Wait for it to finish.";
 
-    @Mock private EvaluationService evaluationService;
-    @Mock private CostCalculator costCalculator;
-    @Mock private GitInfoService gitInfoService;
-    @Mock private SkyRatingEvalRunRepository runRepository;
-    @Mock private SkyRatingEvalResultRepository resultRepository;
     @Mock private SkyRatingEvalModelExclusionRepository exclusionRepository;
+    @Mock private SkyRatingEvalResultRepository resultRepository;
+    @Mock private SkyRatingEvalRunRepository runRepository;
+    @Mock private GitInfoService gitInfoService;
+    @Mock private CostCalculator costCalculator;
+    @Mock private EvaluationService evaluationService;
 
     private final AtomicLong ids = new AtomicLong();
     private final List<SkyRatingEvalRunEntity> saved = new ArrayList<>();

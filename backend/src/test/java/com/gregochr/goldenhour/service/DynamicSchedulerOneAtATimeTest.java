@@ -1,48 +1,48 @@
 package com.gregochr.goldenhour.service;
 
-import ch.qos.logback.classic.Level;
-import ch.qos.logback.classic.Logger;
-import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.read.ListAppender;
-import com.gregochr.goldenhour.config.AuroraProperties;
-import com.gregochr.goldenhour.entity.ScheduleType;
-import com.gregochr.goldenhour.entity.SchedulerFireLogEntity;
-import com.gregochr.goldenhour.entity.SchedulerFireStatus;
-import com.gregochr.goldenhour.entity.SchedulerJobConfigEntity;
-import com.gregochr.goldenhour.entity.SchedulerJobStatus;
-import com.gregochr.goldenhour.exception.RunInProgressException;
-import com.gregochr.goldenhour.repository.SchedulerFireLogRepository;
-import com.gregochr.goldenhour.repository.SchedulerJobConfigRepository;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.slf4j.LoggerFactory;
-import org.springframework.scheduling.TaskScheduler;
-import org.springframework.scheduling.support.CronTrigger;
-
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneOffset;
-import java.util.List;
-import java.util.Optional;
-import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.Optional;
+import java.util.List;
+import java.time.ZoneOffset;
+import java.time.Instant;
+import java.time.Clock;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.assertj.core.api.Assertions.tuple;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.atLeastOnce;
-import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
+import org.springframework.scheduling.support.CronTrigger;
+import org.springframework.scheduling.TaskScheduler;
+import org.slf4j.LoggerFactory;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.Mock;
+import org.mockito.ArgumentCaptor;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.BeforeEach;
+import com.gregochr.goldenhour.repository.SchedulerJobConfigRepository;
+import com.gregochr.goldenhour.repository.SchedulerFireLogRepository;
+import com.gregochr.goldenhour.exception.RunInProgressException;
+import com.gregochr.goldenhour.entity.SchedulerJobStatus;
+import com.gregochr.goldenhour.entity.SchedulerJobConfigEntity;
+import com.gregochr.goldenhour.entity.SchedulerFireStatus;
+import com.gregochr.goldenhour.entity.SchedulerFireLogEntity;
+import com.gregochr.goldenhour.entity.ScheduleType;
+import com.gregochr.goldenhour.config.AuroraProperties;
+import ch.qos.logback.core.read.ListAppender;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.Level;
+
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.ArgumentMatchers.any;
+import static org.assertj.core.api.Assertions.tuple;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * A job registered to run one at a time: {@code triggerNow} refuses a second manual run, and a timetabled fire that

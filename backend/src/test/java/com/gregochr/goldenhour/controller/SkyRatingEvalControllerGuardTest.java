@@ -1,23 +1,22 @@
 package com.gregochr.goldenhour.controller;
 
-import com.gregochr.goldenhour.entity.EvaluationModel;
-import com.gregochr.goldenhour.entity.SkyRatingEvalRunEntity;
-import com.gregochr.goldenhour.service.SkyRatingEvalOverviewService;
-import com.gregochr.goldenhour.service.SkyRatingEvalService;
-import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
-import java.util.List;
-import java.util.concurrent.Executor;
-import java.util.concurrent.RejectedExecutionException;
+import org.junit.jupiter.api.DisplayName;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.Executor;
+import java.util.List;
+import com.gregochr.goldenhour.service.SkyRatingEvalService;
+import com.gregochr.goldenhour.service.SkyRatingEvalOverviewService;
+import com.gregochr.goldenhour.entity.SkyRatingEvalRunEntity;
+import com.gregochr.goldenhour.entity.EvaluationModel;
 
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.mock;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * The null-body guards of {@link SkyRatingEvalController}: a request body the framework hands over as {@code null}
