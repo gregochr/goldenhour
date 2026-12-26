@@ -30,13 +30,7 @@
     }
   },
   "src/components/SchedulerView.jsx": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
-      "count": 1
-    },
-    "max-statements": {
       "count": 1
     }
   },
@@ -219,9 +213,6 @@
     }
   },
   "src/hooks/useSchedulerDay.js": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
