@@ -9,7 +9,7 @@ import SchedulerView from '../components/SchedulerView.jsx';
 import DayTooltip from '../components/scheduler/day/DayTooltip.jsx';
 import { setRewind } from '../utils/rewind.js';
 import { forgetSchedulerRefusals } from '../utils/schedulerRefusals.js';
-import { NIGHTLY, job, jobDetail, lastFire, pollingJob, summaryFor, tideJob } from './schedulerFixtures.js';
+import { NIGHTLY, job, jobDetail, lastFire, pollingJob, solarJob, summaryFor, tideJob } from './schedulerFixtures.js';
 import { dayData, dayJob } from './schedulerDayFixtures.js';
 import { deferred, elapse, settle } from './schedulerPinsHarness.js';
 
@@ -353,6 +353,61 @@ describe('one numbering rule for Scheduler refusals', () => {
 
     expect(screen.queryByTestId(`schedule-failure-${TIDE.jobKey}`)).toBeNull();
     expect(toast()).toBe('');
+  });
+
+  const leavePanelAndReturn = async () => {
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await settle();
+    await press(`scheduler-row-${TIDE.jobKey}`);
+  };
+
+  it('says a save\'s failure in its own open panel and not in the toast', async () => {
+    const out = held(updateJobSchedule);
+    await mount();
+    await press(`scheduler-row-${TIDE.jobKey}`);
+    await save('0 5 * * * *');
+    await leavePanelAndReturn();
+
+    await refuse(out);
+
+    expect(screen.getByTestId(`schedule-failure-${TIDE.jobKey}`)).toBeInTheDocument();
+    expect(toast()).toBe('');
+    await press(`edit-btn-${TIDE.jobKey}`);
+    expect(screen.queryByTestId(`schedule-failure-${TIDE.jobKey}`)).toBeNull();
+  });
+
+  it('says nothing of an older save that fails on the screen after Save was pressed again', async () => {
+    const older = held(updateJobSchedule);
+    updateJobSchedule.mockReturnValue(deferred().promise);
+    await mount();
+    await press(`scheduler-row-${TIDE.jobKey}`);
+    await save('0 5 * * * *');
+    await leavePanelAndReturn();
+    await save('0 6 * * * *');
+    await leavePanelAndReturn();
+
+    await refuse(older);
+
+    expect(screen.queryByTestId(`schedule-failure-${TIDE.jobKey}`)).toBeNull();
+    expect(toast()).toBe('');
+  });
+
+  it('keeps a sun-relative save\'s failure for the Scheduler come back to', async () => {
+    const solar = solarJob();
+    fetchSchedulerJobs.mockResolvedValue([solar]);
+    fetchSchedulerSummary.mockResolvedValue(summaryFor([solar]));
+    const out = held(switchScheduleType);
+    await mount();
+    await press(`scheduler-row-${solar.jobKey}`);
+    await press(`edit-btn-${solar.jobKey}`);
+    fireEvent.change(screen.getByTestId(`solar-edit-${solar.jobKey}-offset`), { target: { value: '240' } });
+    await press(`save-btn-${solar.jobKey}`);
+    cleanup();
+    await refuse(out);
+
+    await mount();
+
+    expect(toast()).toContain(solar.displayName);
   });
 
   it('keeps a refused Pause through a schedule save of the same job', async () => {
