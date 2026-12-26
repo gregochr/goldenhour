@@ -176,13 +176,14 @@ const DIFFERS_ON_EVERY_WIDTH = {
   'pastSolarWindows = null': 'throws TypeError',
   'resizeNonce = 0': 'canvas.dismiss.resizeNonce',
   'scoresKnown = null': 'canvas.card.ratingKnown canvas.card.scoresKnown',
-  'seasonalFeatures = null': 'throws TypeError',
 };
 const DIFFERS = {
   'a desktop': {
     ...DIFFERS_ON_EVERY_WIDTH,
     'canLoadOlder = null': 'topLeft.olderDay.canLoad',
     'driveLocked = null': 'toolbar.filtersPopoverProps.driveLocked',
+    // The desktop's Filters panel reads it only once open; the phone mounts its copy, which throws.
+    'seasonalFeatures = null': 'toolbar.filtersPopoverProps.seasonalFeatures',
     'tideLocked = null': 'toolbar.tide.locked',
   },
   'a phone': {
@@ -191,6 +192,7 @@ const DIFFERS = {
     'canLoadOlder = null': 'phonePeek.windows.canLoadOlder topLeft.olderDay.canLoad',
     'driveLocked = null': 'phonePeek.hosts.filtersPopoverProps.driveLocked',
     'mapTideMode = null': 'phonePeek.tide.mode',
+    'seasonalFeatures = null': 'throws TypeError',
     'tideLocked = null': 'phonePeek.tide.locked',
   },
 };
