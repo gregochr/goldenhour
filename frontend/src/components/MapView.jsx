@@ -242,7 +242,7 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
   const [zoom, setZoom] = useState(9);
   // The map's one status sentence: its state here, early, because earlier hooks read it (`hooks/useMapSentence.js`).
   const {
-    topicAnnounce, setTopicAnnounce, clearedForRow, pendingTopicAnnounce,
+    topicAnnounce, setTopicAnnounce, clearedForRow, pendingTopicAnnounceRef,
   } = useMapSentenceState();
   // Publishes the chrome-tl group's height on EVERY day (not only big-seas days) - §1.12.
   // The nonce is the label layers' repaint key: it moves when that published height does.
@@ -618,7 +618,7 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
     warnFilter, setWarnFilter, warnFocusRef, warnStripRef, lensWarning, warnCoverage, warnApplies, viewOpen, mapServed,
     mapEvents, activeEvIndex, activeMapEvent, planHandoff, locations, visibleLocations, slotIndex, scoreIndex,
     followWindowRow, setOpenWarningId, setTopicAnnounce, clearedForRowRef: clearedForRow,
-    pendingTopicAnnounceRef: pendingTopicAnnounce, selectedLoc, panelRegion, jumpFitOverride, tideBoundsRef, mapPaneRef,
+    pendingTopicAnnounceRef, selectedLoc, panelRegion, jumpFitOverride, tideBoundsRef, mapPaneRef,
     isMobile, placeSheetHeight, mountDoorNonce, setFitBoundsTarget,
   });
   const { escapeCloseRef, stepControlRef } = useMapViewDoors(mapScreen);
@@ -733,7 +733,7 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
   // selection: on a row change the clear runs first, so what is said afterwards is the one heard.
   const { announceTopic } = useMapSentenceClears({
     topicRowId, paneVisible, ratingRetrying, setTopicAnnounce,
-    clearedForRowRef: clearedForRow, pendingTopicAnnounceRef: pendingTopicAnnounce,
+    clearedForRowRef: clearedForRow, pendingTopicAnnounceRef,
   });
   // ── The selected hot topics (map-topics-back-plan.md T3): a SET, written only through `useTopicSelection`'s
   // actions (the reader's press, the This week door, the daylight High-water row's arrival and leave, and the
@@ -750,7 +750,7 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
   useHighWaterExpiry({
     onHighWaterRow, activeMapEvent, eventType, activeEvIndex, mapEvents, paneVisible, date, autoEventType,
     setEventType, setLocalNightDate, mapTodayStr, auroraNight, onSelectDate, clockTicks,
-    forwardedDateRef, pendingTopicAnnounceRef: pendingTopicAnnounce,
+    forwardedDateRef, pendingTopicAnnounceRef,
   });
   useMapSentenceTimeout({ topicAnnounce, setTopicAnnounce });
   // What the selected topics draw on the map, and the chips' props (`hooks/useMapTopics.js`).
@@ -781,7 +781,7 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
     winPillRef.current?.focus({ preventScroll: true });
     setOpenMapMenu(null);
     if (!row || row.id === activeMapEvent?.id) return;
-    pendingTopicAnnounce.current = movedMessage;
+    pendingTopicAnnounceRef.current = movedMessage;
     selectEvRow(row);
   }
   // Whether a desktop Legend panel is mounted at all: whenever heat is offered.
