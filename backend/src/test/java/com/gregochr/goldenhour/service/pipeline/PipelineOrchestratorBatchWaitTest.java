@@ -1,10 +1,5 @@
 package com.gregochr.goldenhour.service.pipeline;
 
-import ch.qos.logback.classic.Level;
-import ch.qos.logback.classic.Logger;
-import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.classic.spi.IThrowableProxy;
-import ch.qos.logback.core.AppenderBase;
 import com.gregochr.goldenhour.entity.CycleType;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity;
 import com.gregochr.goldenhour.entity.ForecastBatchEntity.BatchStatus;
@@ -27,9 +22,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.mockito.invocation.InvocationOnMock;
-import org.mockito.stubbing.Answer;
-import org.slf4j.LoggerFactory;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -50,8 +42,8 @@ import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.Collectors;
 
+import static com.gregochr.goldenhour.service.pipeline.OrchestratorJournal.joined;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.RETURNS_DEFAULTS;
 import static org.mockito.Mockito.mock;
@@ -69,7 +61,7 @@ class PipelineOrchestratorBatchWaitTest {
 
     private static final Duration BUDGET = Duration.ofMinutes(210);
 
-    private final List<String> journal = new CopyOnWriteArrayList<>();
+    private final OrchestratorJournal journal = new OrchestratorJournal();
 
     /** What each successive poll of the batch table answers; the last one repeats. */
     private final Deque<Poll> polls = new ArrayDeque<>();
@@ -85,12 +77,6 @@ class PipelineOrchestratorBatchWaitTest {
     private PipelineRunEntity run;
 
     private Duration nightlyBudget = BUDGET;
-
-    private Logger logger;
-
-    private Level oldLevel;
-
-    private AppenderBase<ILoggingEvent> appender;
 
     private record Poll(Instant clockAfter, RuntimeException failure, List<ForecastBatchEntity> batches) {
     }
@@ -116,21 +102,7 @@ class PipelineOrchestratorBatchWaitTest {
 
     @BeforeEach
     void captureLog() {
-        logger = (Logger) LoggerFactory.getLogger(PipelineOrchestrator.class);
-        oldLevel = logger.getLevel();
-        logger.setLevel(Level.TRACE);
-        appender = new AppenderBase<>() {
-            @Override
-            protected void append(ILoggingEvent event) {
-                StringBuilder thrown = new StringBuilder();
-                for (IThrowableProxy t = event.getThrowableProxy(); t != null; t = t.getCause()) {
-                    thrown.append(" !").append(t.getClassName()).append(": ").append(t.getMessage());
-                }
-                journal.add(event.getLevel() + " " + event.getFormattedMessage() + thrown);
-            }
-        };
-        appender.start();
-        logger.addAppender(appender);
+        journal.captureLog();
         run = new PipelineRunEntity(CycleType.NIGHTLY, T0);
         run.setId(RUN);
         run.setCurrentPhase(PipelinePhase.FORECAST_BATCH_WAIT);
@@ -138,56 +110,29 @@ class PipelineOrchestratorBatchWaitTest {
 
     @AfterEach
     void releaseLog() {
-        logger.detachAppender(appender);
-        logger.setLevel(oldLevel);
-    }
-
-    private static String describe(InvocationOnMock call) {
-        return call.getMethod().getName() + Arrays.stream(call.getArguments())
-                .map(a -> a instanceof PipelineRunEntity r ? "run " + r.getId() : String.valueOf(a))
-                .collect(Collectors.joining(", ", "(", ")"));
-    }
-
-    private <T> T journalled(Class<T> type, Answer<Object> answer) {
-        return mock(type, call -> {
-            journal.add(type.getSimpleName() + "." + describe(call));
-            return answer.answer(call);
-        });
-    }
-
-    private <T> T journalled(Class<T> type) {
-        return journalled(type, RETURNS_DEFAULTS);
+        journal.releaseLog();
     }
 
     private PipelineOrchestrator orchestrator(Duration pollInterval) {
-        PipelineRunService runs = journalled(PipelineRunService.class, call -> switch (call.getMethod().getName()) {
-            case "findRunning" -> List.of(run);
-            case "findById" -> Optional.of(run);
-            case "updateWaitingOn" -> {
-                if (waitingOnFailure != null) {
-                    throw new IllegalStateException(waitingOnFailure);
-                }
-                yield null;
+        journal.returns("PipelineRunService.findRunning", List.of(run));
+        journal.returns("PipelineRunService.findById", Optional.of(run));
+        journal.on("PipelineRunService.updateWaitingOn", call -> {
+            if (waitingOnFailure != null) {
+                throw new IllegalStateException(waitingOnFailure);
             }
-            default -> RETURNS_DEFAULTS.answer(call);
+            return null;
         });
-        ForecastBatchRepository batches = journalled(ForecastBatchRepository.class,
-                call -> switch (call.getMethod().getName()) {
-                    case "findByPipelineRunId" -> nextPoll();
-                    case "findByPipelineRunIdAndRetryTrue" -> retryBatchExists
-                            ? List.of(batch(BatchStatus.SUBMITTED, T0)) : List.of();
-                    default -> RETURNS_DEFAULTS.answer(call);
-                });
-        BatchRetryService retry = journalled(BatchRetryService.class, call -> switch (call.getMethod().getName()) {
-            case "selectFailures" -> selection;
-            case "submitRetry" -> RetrySubmitResult.none();
-            case "summariseRecovery" -> "recovered";
-            default -> RETURNS_DEFAULTS.answer(call);
-        });
-        return new PipelineOrchestrator(runs, journalled(ScheduledBatchEvaluationService.class),
-                journalled(BriefingService.class), batches, new JournalClock(), Runnable::run, pollInterval,
-                BUDGET, null, retry, journalled(AdminAlertService.class), journalled(LocationFailureService.class),
-                null, null, Map.of(CycleType.NIGHTLY, nightlyBudget));
+        journal.on("ForecastBatchRepository.findByPipelineRunId", call -> nextPoll());
+        journal.on("ForecastBatchRepository.findByPipelineRunIdAndRetryTrue",
+                call -> retryBatchExists ? List.of(batch(BatchStatus.SUBMITTED, T0)) : List.of());
+        journal.on("BatchRetryService.selectFailures", call -> selection);
+        journal.returns("BatchRetryService.submitRetry", RetrySubmitResult.none());
+        journal.returns("BatchRetryService.summariseRecovery", "recovered");
+        return new PipelineOrchestrator(journal.mock(PipelineRunService.class),
+                journal.mock(ScheduledBatchEvaluationService.class), journal.mock(BriefingService.class),
+                journal.mock(ForecastBatchRepository.class), new JournalClock(), Runnable::run, pollInterval,
+                BUDGET, null, journal.mock(BatchRetryService.class), journal.mock(AdminAlertService.class),
+                journal.mock(LocationFailureService.class), null, null, Map.of(CycleType.NIGHTLY, nightlyBudget));
     }
 
     private synchronized List<ForecastBatchEntity> nextPoll() {
@@ -279,13 +224,8 @@ class PipelineOrchestratorBatchWaitTest {
                 "LocationFailureService.sweepUnsettledRuns()");
     }
 
-    @SafeVarargs
-    private static List<String> joined(List<String>... parts) {
-        return Arrays.stream(parts).flatMap(List::stream).toList();
-    }
-
     private void assertJournal(List<String> expected) {
-        assertThat(journal).containsExactlyElementsOf(expected);
+        assertThat(journal.lines()).containsExactlyElementsOf(expected);
     }
 
     @Test
