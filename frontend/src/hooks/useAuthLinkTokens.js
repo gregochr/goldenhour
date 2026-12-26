@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { takeLinkToken, takeNewLinkToken } from '../utils/oneTimeLinkToken.js';
 import { takeInviteToken } from '../utils/inviteLinkToken.js';
+import followAddress from '../utils/followAddress.js';
 
 /**
  * The sign-in gate's emailed-link state: the one-time tokens of the password-reset, email-verification and
@@ -41,6 +42,9 @@ export function useAuthLinkTokens(token) {
   // registration form with the token. A signed-in browser ignores it (cleared below).
   const [inviteToken, setInviteToken] = useState(() => takeInviteToken());
 
+  // The hash as first rendered, so that a move made before the listening starts is still followed.
+  const [seenHash] = useState(() => window.location.hash);
+
   // A second link pasted into the tab already on /verify changes only the fragment, so nothing reloads. Strip
   // the address whoever is reading; only a signed-out reader has anything to verify.
   useEffect(() => {
@@ -49,9 +53,8 @@ export function useAuthLinkTokens(token) {
       const next = takeNewLinkToken();
       if (next && !token) setVerifyToken(next);
     }
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
-  }, [token]);
+    return followAddress(seenHash, onHashChange);
+  }, [token, seenHash]);
 
   // Once authenticated, clear any leftover verify token from URL and state.
   // RegisterPage unmounts before its own cleanup can run, so we handle it here.
