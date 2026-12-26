@@ -3,7 +3,7 @@
  * the area sheet, `UserSettingsModal`, a search overlay.
  *
  * <p>⚠️ **One predicate, because the dismissal rules on this tab must never disagree.** There are
- * **seven** Escape rules across seven components — `MapView`'s pane-level `handleMapPaneKeyDown`,
+ * **seven** Escape rules across seven components — the map pane's `handleMapPaneKeyDown` (`mapEscapeLadder.js`),
  * the drilldown's two panels, and `WindowControl`, `FiltersPopover`, `RegionsJump` and
  * `MapLegendPanel` — plus the POINTER channel in `useOutsideDismiss`. All of them read this.
  *

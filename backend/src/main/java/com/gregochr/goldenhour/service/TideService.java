@@ -31,11 +31,13 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.stream.Collectors;
 
 /**
  * Reads and classifies tide extremes for coastal locations from the {@code tide_extreme} table.
@@ -335,6 +337,29 @@ public class TideService {
      */
     public int backfillTideExtremes(LocationEntity location, JobRunEntity jobRun) {
         return ingestionService.backfillTideExtremes(location, jobRun);
+    }
+
+    /**
+     * As {@link #backfillTideExtremes}, but says how the backfill ended.
+     * Delegates to {@link WorldTidesIngestionService#backfillTideExtremesWithOutcome}.
+     *
+     * @param location the coastal location to backfill
+     * @param jobRun   the parent job run for metrics tracking, or {@code null}
+     * @return how the backfill ended
+     */
+    public TideFetchResult backfillTideExtremesWithOutcome(LocationEntity location, JobRunEntity jobRun) {
+        return ingestionService.backfillTideExtremesWithOutcome(location, jobRun);
+    }
+
+    /**
+     * How far each location's stored tides reach: the time of its latest stored extreme.
+     *
+     * @param locationIds the locations asked about
+     * @return the latest time by location id; a location with no stored tide is absent
+     */
+    public Map<Long, LocalDateTime> storedTideReach(List<Long> locationIds) {
+        return tideExtremeRepository.findLatestEventTimes(locationIds).stream()
+                .collect(Collectors.toMap(row -> (Long) row[0], row -> (LocalDateTime) row[1]));
     }
 
     /**

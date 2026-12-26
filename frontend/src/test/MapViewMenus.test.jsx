@@ -39,6 +39,16 @@ const dust = () => [{
   locationNames: names(), detail: 'Dust detail', priority: 1,
 }];
 
+/** The Map after a door that names a topic it has not been sent yet. */
+const renderWithWaitingDoor = async () => {
+  const view = await renderMap();
+  const planHandoff = {
+    source: 'plan', eventType: 'SUNSET', date: TODAY, region: null, nonce: 3, topicType: 'DUST',
+  };
+  await view.again({ planHandoff });
+  return { view, planHandoff };
+};
+
 describe('Escape, two layers at once', () => {
   it('takes the selected topic first and the warning lens on the next press', async () => {
     await renderMap({ hotTopics: dust() });
@@ -57,11 +67,7 @@ describe('Escape, two layers at once', () => {
   });
 
   it('spends a topic door still waiting for its topics', async () => {
-    const view = await renderMap();
-    const planHandoff = {
-      source: 'plan', eventType: 'SUNSET', date: TODAY, region: null, nonce: 3, topicType: 'DUST',
-    };
-    await view.again({ planHandoff });
+    const { view, planHandoff } = await renderWithWaitingDoor();
     await escape();
     await view.again({ planHandoff, hotTopics: dust() });
 
@@ -77,6 +83,85 @@ describe('Escape, two layers at once', () => {
 
     expect(q('map-best-bet-body')).toBeNull();
     expect(document.activeElement).toBe(get('wf-filters-chip'));
+  });
+});
+
+describe('Escape, one rung at a time', () => {
+  const card = () => q('probe-callout-name');
+  const bestBet = () => q('map-best-bet-body');
+  const pickOut = async () => {
+    await click(get('map-warning-row'));
+    await click(get('window-warning-places-door'));
+  };
+  const dustTopic = () => get('wf-topic-chip-DUST');
+
+  it('closes the Best bet reason before the place it sits over', async () => {
+    await renderMap(regionOnly);
+    await select('Bamburgh');
+    await click(get('map-best-bet-why'));
+
+    await escape();
+    expect(bestBet()).toBeNull();
+    expect(card()).not.toBeNull();
+
+    await escape();
+    expect(card()).toBeNull();
+  });
+
+  it('steps the region panel back, then closes the drilldown, then the place', async () => {
+    await renderMap();
+    await select('Bamburgh');
+    await openDrilldown();
+    await click(screen.getAllByTestId('wf-win-panel-row')[0]);
+
+    await escape();
+    expect(q('wf-reg-panel-back')).toBeNull();
+    expect(q('wf-win-panel')).not.toBeNull();
+    expect(card()).not.toBeNull();
+
+    await escape();
+    expect(q('wf-win-panel')).toBeNull();
+    expect(card()).not.toBeNull();
+
+    await escape();
+    expect(card()).toBeNull();
+  });
+
+  it('closes the warning, or the Best bet reason, before a selected topic', async () => {
+    await renderMap({ ...regionOnly, hotTopics: dust() });
+    await click(dustTopic());
+    await click(get('map-warning-row'));
+
+    await escape();
+    expect(q('map-warning-region')).toBeNull();
+    expect(dustTopic()).toHaveAttribute('aria-pressed', 'true');
+
+    await click(get('map-best-bet-why'));
+    await escape();
+    expect(bestBet()).toBeNull();
+    expect(dustTopic()).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('closes the place before the warning lens', async () => {
+    await renderMap();
+    await pickOut();
+    await select('Bamburgh');
+
+    await escape();
+    expect(card()).toBeNull();
+    expect(q('map-warn-lens')).not.toBeNull();
+
+    await escape();
+    expect(q('map-warn-lens')).toBeNull();
+  });
+
+  it('leaves a waiting topic door standing when the press closed an earlier layer', async () => {
+    const { view, planHandoff } = await renderWithWaitingDoor();
+    await click(get('wf-filters-chip'));
+    await escape();
+    await view.again({ planHandoff, hotTopics: dust() });
+
+    expect(dustTopic()).toHaveAttribute('aria-pressed', 'true');
   });
 });
 

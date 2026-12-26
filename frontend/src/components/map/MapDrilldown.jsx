@@ -46,7 +46,7 @@ function buildRegionPanelSlots(regionRow, regionPicks, doorFacts) {
 
 /**
  * The drilldown's second level: one region's own top locations (map-landing-plan.md §3 L6). The region row, the
- * level's one derived value, is owned by `MapView` (its Escape ladder and the pane's Escape branch read it).
+ * level's one derived value, is owned by `MapView` (the Escape ladder, `utils/mapEscapeLadder.js`, reads it).
  */
 function RegionLevel({ activeMapEvent, region }) {
   const row = region.row;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useAuth } from '../../context/AuthContext';
 import { useAuroraStatus } from '../../hooks/useAuroraStatus.js';
@@ -11,15 +11,18 @@ import StartRunFooter from './StartRunFooter.jsx';
 import StartRunOptions from './StartRunOptions.jsx';
 import StartRunSimulationRow from './StartRunSimulationRow.jsx';
 import StartRunStatus from './StartRunStatus.jsx';
-import { isBatchOption } from '../../utils/startRunOptions.js';
+import usePaidRunOut from '../../hooks/usePaidRunOut.js';
+import { AURORA_FORECAST_RUN } from '../../utils/paidRuns.js';
+import { BUSY_MESSAGE, isBatchOption } from '../../utils/startRunOptions.js';
 
 /**
  * The Start a run panel's in-flight flags and its status line. {@code RunsView} holds them (not the panel) so that
  * closing and reopening the panel mid-request keeps the "something is running" guard and the message; the panel
- * makes its own when it is rendered on its own.
+ * makes its own when it is rendered on its own. The aurora forecast's flag is not the caller's state: it is read from
+ * {@code utils/paidRuns.js}, so it outlives the whole view.
  *
- * @returns {object} the six running flags and their setters, {@code runStatus} and {@code setRunStatus}, and
- *     {@code taken} and {@code setTaken} (a run has come back to this opening of the panel)
+ * @returns {object} the six running flags and their setters, {@code runningAuroraForecast}, {@code runStatus} and
+ *     {@code setRunStatus}, and {@code taken} and {@code setTaken} (a run has come back to this opening of the panel)
  */
 export function useStartRunState() {
   const [runningTide, setRunningTide] = useState(false);
@@ -30,8 +33,9 @@ export function useStartRunState() {
   const [runningJfdiBatch, setRunningJfdiBatch] = useState(false);
   const [runStatus, setRunStatus] = useState(null);
   const [taken, setTaken] = useState(false);
+  const runningAuroraForecast = usePaidRunOut(AURORA_FORECAST_RUN);
   return {
-    taken, setTaken,
+    runningAuroraForecast, taken, setTaken,
     runningTide, setRunningTide, runningBackfill, setRunningBackfill, runningLightPollution, setRunningLightPollution,
     runningBriefing, setRunningBriefing, runningScheduledBatch, setRunningScheduledBatch, runningJfdiBatch,
     setRunningJfdiBatch, runStatus, setRunStatus,
@@ -46,9 +50,17 @@ const STARTED = { type: 'success', message: 'The run has started. Find it in Run
  * press of the reader's, so {@code taken} keeps Start off until another run is chosen or the panel is opened afresh:
  * a second press must not send the run again. Reset on opening, not on closing, so an answer that arrives while the
  * panel is closed does not leave the next one off.
+ *
+ * <p>The aurora forecast marks only the panel that sent it, if that is still standing: a later opening is offered
+ * Start again, since Start there only opens the night selector and sends nothing.
  */
 function useTakenRun({ taken, setTaken }, onRunStarted, onFinished) {
-  useEffect(() => { setTaken(false); }, [setTaken]);
+  const standing = useRef(false);
+  useEffect(() => {
+    standing.current = true;
+    setTaken(false);
+    return () => { standing.current = false; };
+  }, [setTaken]);
   const runStarted = (jobRunId) => {
     setTaken(true);
     onRunStarted(jobRunId);
@@ -57,7 +69,17 @@ function useTakenRun({ taken, setTaken }, onRunStarted, onFinished) {
     setTaken(true);
     onFinished(line);
   };
-  return { taken, setTaken, runStarted, finished };
+  const forecastFinished = (line) => {
+    if (standing.current) setTaken(true);
+    onFinished(line);
+  };
+  return { taken, setTaken, runStarted, finished, forecastFinished };
+}
+
+/** The status line: busy with a run sent from elsewhere, else the panel's own message, else that its run started. */
+function statusLine(busy, runStatus, taken) {
+  if (busy) return { type: 'error', message: BUSY_MESSAGE };
+  return runStatus ?? (taken ? STARTED : null);
 }
 
 /** The line to toast when the aurora forecast dialog's run has finished. */
@@ -96,7 +118,7 @@ export default function StartRunPanel({
   const [showSimulateModal, setShowSimulateModal] = useState(false);
   const { status: auroraStatus } = useAuroraStatus();
   const coverage = useStartRunScope();
-  const { taken, setTaken, runStarted, finished } = useTakenRun(state, onRunStarted, onFinished);
+  const { taken, setTaken, runStarted, finished, forecastFinished } = useTakenRun(state, onRunStarted, onFinished);
   const { anyRunning, start } = useStartRun({ runState: state, onRunStarted: runStarted, onFinished: finished });
 
   const selectOption = (key) => {
@@ -142,7 +164,10 @@ export default function StartRunPanel({
             simulated={Boolean(auroraStatus?.simulated)}
             onSimulate={() => setShowSimulateModal(true)}
           />
-          <StartRunStatus status={runStatus ?? (taken ? STARTED : null)} />
+          <StartRunStatus
+            // Not while this panel's own dialog is up: that run is the one the reader has just started.
+            status={statusLine(state.runningAuroraForecast && !showAuroraModal, runStatus, taken)}
+          />
         </div>
       )}
 
@@ -150,7 +175,7 @@ export default function StartRunPanel({
       {showAuroraModal && (
         <AuroraForecastModal
           onClose={() => setShowAuroraModal(false)}
-          onComplete={(result) => finished(auroraForecastLine(result))}
+          onComplete={(result) => forecastFinished(auroraForecastLine(result))}
         />
       )}
 
