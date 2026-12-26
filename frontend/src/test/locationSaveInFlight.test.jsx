@@ -580,7 +580,7 @@ describe('the rest of the page', () => {
     await settle('reject', REFUSAL);
     open();
     const stack = (await screen.findByTestId('place-notice')).closest('[data-notices]');
-    expect(stack).toHaveClass('sticky', 'top-2', 'max-h-[33dvh]', 'overflow-y-auto');
+    expect(stack).toHaveClass('sticky', 'top-2', 'z-30', 'max-h-[33dvh]', 'overflow-y-auto');
     expect(stack.classList.contains('max-[639px]:top-[60px]')).toBe(underBar);
   });
 });

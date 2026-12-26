@@ -17,7 +17,7 @@ export default function PlaceNotices({ underBackBar = false }) {
     <Notices
       notices={notices.map((notice) => ({ ...notice, onDismiss: () => clearPlaceNotice(notice.key) }))}
       testId="place-notice"
-      className={`sticky ${top} z-20 m-4 max-h-[33dvh] overflow-y-auto`}
+      className={`sticky ${top} z-30 m-4 max-h-[33dvh] overflow-y-auto`}
     />
   );
 }
