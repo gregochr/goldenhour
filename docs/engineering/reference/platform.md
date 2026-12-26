@@ -352,7 +352,8 @@ health check answers, at most 30 s after its first send, with 10 s to answer. Th
 used resend are kept in `goldenhour_refresh_sent`, beside the bare hash in `goldenhour_refresh_sending`, so an
 older build reads the record as before. Otherwise the session ends as before; a timed-out request is never
 resent. Because a still-valid access token gives nothing a reason to renew, `AuthProvider` asks at start-up
-(`hasResendableRenewal`) and renews then, without holding back the first paint.
+(`hasResendableRenewal`) and renews then, without holding back the first paint. That start-up call ends the
+session only if the resend is refused (4xx); otherwise the next 401 or button press ends it, sending nothing.
 
 - Do not set the allowance to 0 or under 40 s while the browser resends: the server would read the resend as
   reuse and end every session of the account. The same holds for a server rolled back to before V242, so

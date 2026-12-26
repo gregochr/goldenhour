@@ -65,6 +65,18 @@ describe('AuthContext: a renewal left in flight, at start-up', () => {
     expect(refreshAccessToken.mock.calls).toEqual([['refresh-1', 10_000]]);
   });
 
+  it('a resend that gets no answer keeps the session the app opened with', async () => {
+    await leave(Date.now());
+    refreshAccessToken.mockRejectedValue(new Error('Network Error'));
+
+    mount();
+    await waitFor(() => expect(refreshAccessToken).toHaveBeenCalledTimes(1));
+    await settle();
+
+    expect(localStorage.getItem('goldenhour_refresh')).toBe('refresh-1');
+    expect(screen.getByTestId('state').textContent).toBe(`${jwt(1)} refresh-1`);
+  });
+
   it('does not hold back the first paint', async () => {
     await leave(Date.now());
     refreshAccessToken.mockReturnValue(new Promise(() => {}));

@@ -186,7 +186,7 @@ async function waitUntil(condition) {
 async function recordSending(refreshToken) {
   try {
     const record = await sha256(refreshToken);
-    // The record first: with storage nearly full, the token is then never sent unrecorded.
+    // Written first, so storage with room for only one of the two keeps the record.
     localStorage.setItem(SENDING_KEY, record);
     try {
       localStorage.setItem(SENT_KEY, JSON.stringify({ hash: record, at: Date.now() }));
@@ -347,9 +347,10 @@ async function endOver(refreshToken) {
 
 /**
  * What is done with a token left as being sent: sent once more if the server's allowance still covers it,
- * else the session ends here. Run under the lock.
+ * else the session ends here. Run under the lock. With `keepUnlessRefused`, only a 4xx answer to the
+ * resend ends it: anything else leaves it to the next renewal, which finds the resend used.
  */
-async function resendOrEnd(startedWith, abandoned) {
+async function resendOrEnd(startedWith, { abandoned, keepUnlessRefused }) {
   const record = read(SENDING_KEY);
   if (resendableSince(record) !== null) {
     // A dead network must not use up the resend: this rejects, and the record stays for a later try.
@@ -359,13 +360,14 @@ async function resendOrEnd(startedWith, abandoned) {
       let data;
       try {
         data = await requestTokens(startedWith, RESEND_TIMEOUT_MS);
-      } catch {
-        return endOver(startedWith);
+      } catch (error) {
+        const refused = error?.response?.status >= 400 && error.response.status < 500;
+        return keepUnlessRefused && !refused ? null : endOver(startedWith);
       }
       return take(data, startedWith, record, abandoned());
     }
   }
-  return endOver(startedWith);
+  return keepUnlessRefused ? null : endOver(startedWith);
 }
 
 /** Sends the refresh token; on failure decides, still under the lock, what may be done with it. */
@@ -387,13 +389,15 @@ async function send(refreshToken, record, expireOnFailure) {
 }
 
 /** The renewal itself, run under the lock. Resolves to the tokens and what storage should hold. */
-async function renew(startedWith, startedAccess, { expireOnFailure, abandoned, locked }) {
+async function renew(startedWith, startedAccess, { expireOnFailure, abandoned, locked, keepUnlessRefused }) {
   if (locked && await isMarkedSpent(startedWith)) {
     await waitUntil(() => !isStillStored(startedWith));
     // Never caught up (the other tab could not store its tokens): end quietly, send nothing.
     if (isStillStored(startedWith)) return null;
   }
-  if (locked && await wasLeftSending(startedWith)) return resendOrEnd(startedWith, abandoned);
+  if (locked && await wasLeftSending(startedWith)) {
+    return resendOrEnd(startedWith, { abandoned, keepUnlessRefused });
+  }
   if (!isStillStored(startedWith)) return adoptStored(read(REFRESH_KEY), startedAccess);
 
   // The button's failure keeps the session, so prove the server answers before anything is recorded
@@ -450,13 +454,16 @@ async function take(data, startedWith, record, abandoned) {
  * @param {object} [options]
  * @param {boolean} [options.expireOnFailure] - end the session when the server does not renew it.
  * @param {() => boolean} [options.abandoned] - whether the caller's session has ended since it asked.
+ * @param {boolean} [options.keepUnlessRefused] - for a token left in flight, end the session only on a
+ *   refusal (the start-up renewal, where the access token may still work).
  * @returns {Promise<?{accessToken: string, refreshToken: ?string, refreshExpiresAt: ?string}>} null
  *   when the session it was started for is over; rejects when the server did not renew it.
  */
-export async function renewSession(startedWith, { expireOnFailure = false, abandoned = () => false } = {}) {
+export async function renewSession(startedWith,
+  { expireOnFailure = false, abandoned = () => false, keepUnlessRefused = false } = {}) {
   const startedAccess = read(TOKEN_KEY);
   const outcome = await withRenewalLock(startedAccess,
-    (locked) => renew(startedWith, startedAccess, { expireOnFailure, abandoned, locked }));
+    (locked) => renew(startedWith, startedAccess, { expireOnFailure, abandoned, locked, keepUnlessRefused }));
   // Marking and releasing the lock take time: a sign-out or sign-in may have landed since.
   if (!outcome || abandoned() || (outcome.expects && !isStillStored(outcome.expects))) return null;
   return outcome.tokens;

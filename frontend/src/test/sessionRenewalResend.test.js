@@ -182,6 +182,36 @@ describe('a refresh token left in flight', () => {
     expectEnded();
   });
 
+  it.each([
+    ['a 502', { response: { status: 502 } }],
+    ['no answer', new Error('Network Error')],
+    ['a timeout', { code: 'ECONNABORTED' }],
+  ])('at start-up, a resend that gets %s keeps the session; the next renewal ends it, sending nothing', async (_what, error) => {
+    leftBehind();
+    refreshAccessToken.mockRejectedValue(error);
+
+    const both = await Promise.all([renew({ keepUnlessRefused: true }), renew({ keepUnlessRefused: true })]);
+
+    expect(both).toEqual([null, null]);
+    expect(stored()).toBe('refresh-a');
+    expect(ended).toBe(0);
+    expect(refreshAccessToken).toHaveBeenCalledTimes(1);
+
+    expect(await renew({ expireOnFailure: true })).toBeNull();
+
+    expect(refreshAccessToken).toHaveBeenCalledTimes(1);
+    expectEnded();
+  });
+
+  it('at start-up, a refused resend ends the session', async () => {
+    leftBehind();
+    refreshAccessToken.mockRejectedValue({ response: { status: 401 } });
+
+    expect(await renew({ keepUnlessRefused: true })).toBeNull();
+
+    expectEnded();
+  });
+
   it('two tabs waiting: the first resends once, the other takes its tokens', async () => {
     leftBehind();
 

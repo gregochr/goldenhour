@@ -249,11 +249,12 @@ function useAuthActions(session, endedSessionsRef) {
     setPostcodePromptSuppressed(true);
   }, [setPostcodePromptSuppressed]);
 
-  const refreshSession = useCallback(async () => {
+  const refreshSession = useCallback(async ({ keepUnlessRefused = false } = {}) => {
     const stored = readStorage(REFRESH_KEY);
     if (!stored) return;
     const endedBefore = endedSessionsRef.current;
-    const data = await renewSession(stored, { abandoned: () => endedSessionsRef.current !== endedBefore });
+    const data = await renewSession(stored,
+      { abandoned: () => endedSessionsRef.current !== endedBefore, keepUnlessRefused });
     if (!data) return;
     if (data.refreshExpiresAt) setRefreshExpiresAt(data.refreshExpiresAt);
     // From storage: empty if the new tokens could not be written, which signs this browser out.
@@ -368,7 +369,7 @@ export function AuthProvider({ children }) {
   useSessionEvents(session, endedSessionsRef);
   // A page that went away mid-renewal is finished now, while the server still allows it. Never awaited.
   useEffect(() => {
-    void hasResendableRenewal().then((left) => (left ? refreshSession() : null)).catch(() => {});
+    void hasResendableRenewal().then((left) => (left ? refreshSession({ keepUnlessRefused: true }) : null)).catch(() => {});
   }, [refreshSession]);
 
   const {

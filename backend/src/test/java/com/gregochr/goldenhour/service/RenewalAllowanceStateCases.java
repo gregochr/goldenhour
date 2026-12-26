@@ -417,6 +417,19 @@ abstract class RenewalAllowanceStateCases {
     }
 
     @Test
+    @DisplayName("a sign-out with a token whose replacement is already used leaves it as reuse: every session ends")
+    void aSignOutWithNothingToEndLeavesReuseAsReuse() {
+        String raw = login();
+        service.refresh(service.refresh(raw).refreshToken());
+        service.logout(raw, null);
+        assertThat(activeCount()).isEqualTo(1);
+
+        assertThat(catchThrowableOfType(InvalidCredentialsException.class, () -> service.refresh(raw))).isNotNull();
+
+        assertThat(activeCount()).isZero();
+    }
+
+    @Test
     @DisplayName("ending a renewal for one account leaves another account's link alone")
     void endingARenewalIsBoundToTheAccount() {
         String raw = login();
