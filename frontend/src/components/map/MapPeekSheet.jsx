@@ -184,6 +184,22 @@ export default function MapPeekSheet(props) {
 }
 
 /**
+ * Calls {@code onLost} when its component unmounts while focus is inside {@code selector}. A layout-effect cleanup runs
+ * before the DOM is removed, while the focused node is still {@code document.activeElement}; no blur event is reliable
+ * for a removed node, and a ref is already detached by then, so the selector is the test.
+ *
+ * @param {string} selector what counts as "inside"
+ * @param {Function} onLost called during the commit that removes it
+ */
+function useReportFocusLoss(selector, onLost) {
+  const report = useRef(onLost);
+  useEffect(() => { report.current = onLost; });
+  useLayoutEffect(() => () => {
+    if (document.activeElement?.closest?.(selector)) report.current?.();
+  }, [selector]);
+}
+
+/**
  * The peek buttons' row, which is UNMOUNTED whenever Ask's minimised answer replaces it (an answer lands,
  * a section closes back onto the minimised line). A focused control that is
  * removed takes focus to {@code <body>} with it, after which the pane's Escape rule — which runs only
@@ -192,16 +208,9 @@ export default function MapPeekSheet(props) {
  * button is still {@code document.activeElement}; no blur event is reliable for a removed node), that
  * it held focus, and {@code MapPeekSheet} hands focus to {@code fallbackFocusRef} — the minimised
  * line's Layers door, the only mode the row can vanish into — once the commit has landed.
- *
- * <p>The row's own class is the test for "was focus inside me", so it needs no ref (a ref is already
- * detached by the time a cleanup could read it) and no listener.
  */
 function PeekButtonRow({ onUnmountWithFocus, children }) {
-  const report = useRef(onUnmountWithFocus);
-  useEffect(() => { report.current = onUnmountWithFocus; });
-  useLayoutEffect(() => () => {
-    if (document.activeElement?.closest?.('.wf-map-peek-row')) report.current?.();
-  }, []);
+  useReportFocusLoss('.wf-map-peek-row', onUnmountWithFocus);
   return <div className="wf-map-peek-row">{children}</div>;
 }
 
@@ -210,11 +219,7 @@ function PeekButtonRow({ onUnmountWithFocus, children }) {
  * focus in either. Reported like {@link PeekButtonRow}: React runs this cleanup before it removes the row's button.
  */
 function PeekAskSlot({ onUnmountWithFocus, children }) {
-  const report = useRef(onUnmountWithFocus);
-  useEffect(() => { report.current = onUnmountWithFocus; });
-  useLayoutEffect(() => () => {
-    if (document.activeElement?.closest?.('.wf-map-peek-ask, .wf-map-peek-btn-ask')) report.current?.();
-  }, []);
+  useReportFocusLoss('.wf-map-peek-ask, .wf-map-peek-btn-ask', onUnmountWithFocus);
   return children;
 }
 
@@ -227,17 +232,12 @@ PeekAskSlot.propTypes = {
  * The open section's body, which is UNMOUNTED whenever the section closes (Escape, a map touch, the
  * section's own button). A control inside it that held focus — Tide mode, Heat / Pins, a window row —
  * takes focus to {@code <body>} with it, and the pane's Escape rule goes quiet; the button row's report
- * above does not see it (focus is not inside the row). Same mechanism: report from the layout-effect
- * cleanup, while the focused node is still {@code document.activeElement}, and {@code MapPeekSheet}
+ * above does not see it (focus is not inside the row). Same mechanism, and {@code MapPeekSheet}
  * hands focus to {@code fallbackFocusRef} once the commit has landed — the minimised line's Layers door
  * with an answer standing, the Ask button otherwise.
  */
 function PeekBody({ onUnmountWithFocus, children }) {
-  const report = useRef(onUnmountWithFocus);
-  useEffect(() => { report.current = onUnmountWithFocus; });
-  useLayoutEffect(() => () => {
-    if (document.activeElement?.closest?.('.wf-map-peek-body')) report.current?.();
-  }, []);
+  useReportFocusLoss('.wf-map-peek-body', onUnmountWithFocus);
   return (
     <div id="wf-map-peek-body" data-testid="wf-map-peek-body" className="wf-map-peek-body">
       {children}
