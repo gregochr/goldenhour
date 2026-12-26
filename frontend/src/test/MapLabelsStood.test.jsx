@@ -1,4 +1,5 @@
 import { refuseHiddenFocus } from './refuseHiddenFocus.js';
+import { coverTheFrame } from './coverTheFrame.js';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
@@ -353,15 +354,28 @@ describe('MapLabels — the placement pass hides a stood label that has focus', 
     label.focus();
     expect(document.activeElement).toBe(label);
 
-    const group = wrap.appendChild(document.createElement('div'));
-    group.setAttribute('data-testid', 'wf-map-chrome-tl');
-    const chrome = group.appendChild(document.createElement('div'));
-    vi.spyOn(currentMap.container, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 800, height: 500 });
-    vi.spyOn(chrome, 'getBoundingClientRect').mockReturnValue({ left: -1000, top: -1000, width: 5000, height: 5000 });
+    coverTheFrame(wrap, currentMap.container);
     await act(async () => { for (const fn of currentMap.handlers.get('moveend')) fn(); });
     await act(async () => { runFrames(); });
 
     expect(hidden(label)).toBe(true);
     expect(document.activeElement).toBe(currentMap.container);
+  });
+
+  it('leaves a stood label that is still drawn holding its focus through a moveend', async () => {
+    restoreMeasure = withMeasuredLabels(60, 14);
+    currentMap = makeMap();
+    currentMap.container.className = 'leaflet-container';
+    currentMap.container.tabIndex = 0;
+    await mount({ spots: [], stoodPlaces: [stoodPlace('Alnmouth')] });
+    await act(async () => { runFrames(); });
+    const [label] = stoods();
+    label.focus();
+
+    await act(async () => { for (const fn of currentMap.handlers.get('moveend')) fn(); });
+    await act(async () => { runFrames(); });
+
+    expect(hidden(label)).toBe(false);
+    expect(document.activeElement).toBe(label);
   });
 });

@@ -21,6 +21,7 @@ import { labelInNameResult } from './labelInNameCheck.js';
 import { withFavourites } from './favouritesKit.jsx';
 import { refuseHiddenFocus } from './refuseHiddenFocus.js';
 import { cssNumber } from './cssTestKit.js';
+import { coverTheFrame } from './coverTheFrame.js';
 
 // F4a: the ramp is theme-keyed; these tests pin the dark ramp, byte for byte as before.
 const rampHex = rampFor('dark').hex;
@@ -2071,16 +2072,7 @@ describe('a focused chip that the selection moves', () => {
 });
 
 describe('MapLabels — the placement pass hides the chip that has focus', () => {
-  /** A chrome obstacle over the whole frame, so the next pass can place no label at all. */
-  const cover = () => {
-    const group = document.createElement('div');
-    group.setAttribute('data-testid', 'wf-map-chrome-tl');
-    const chrome = document.createElement('div');
-    group.appendChild(chrome);
-    currentMap.wrap.appendChild(group);
-    vi.spyOn(currentMap.container, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 800, height: 500 });
-    vi.spyOn(chrome, 'getBoundingClientRect').mockReturnValue({ left: -1000, top: -1000, width: 5000, height: 5000 });
-  };
+  const cover = () => coverTheFrame(currentMap.wrap, currentMap.container);
 
   it('hands focus to the map rather than leaving it on a hidden button', async () => {
     restoreMeasure = withMeasuredLabels(30, 14);
