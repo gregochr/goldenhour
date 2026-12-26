@@ -122,6 +122,47 @@ describe('PostcodePromptOverlay', () => {
     expect(container).toHaveAttribute('inert'); // not ours to remove
   });
 
+  // jsdom has no `inert`, so it would let focus into an inert container: what is asserted is that no focus is tried.
+  it('hands no focus back into a container something else holds inert', () => {
+    function Host({ open }) {
+      return (
+        <div data-testid="app-root">
+          <button type="button" data-testid="opener">opener</button>
+          {open && <PostcodePromptOverlay onSaved={() => {}} onNotNow={() => {}} />}
+        </div>
+      );
+    }
+    const { rerender } = render(<Host open={false} />);
+    const opener = screen.getByTestId('opener');
+    opener.focus();
+    appContainer().setAttribute('inert', '');
+    rerender(<Host open />);
+
+    rerender(<Host open={false} />);
+
+    expect(opener).not.toHaveFocus();
+    expect(document.body).toHaveFocus();
+  });
+
+  it('ignores an opener outside the app container, and focuses the app\'s first control', () => {
+    function Host({ open }) {
+      return (
+        <div data-testid="app-root">
+          <button type="button" data-testid="masthead-first">Settings</button>
+          {open && <PostcodePromptOverlay onSaved={() => {}} onNotNow={() => {}} />}
+        </div>
+      );
+    }
+    const outside = document.body.appendChild(document.createElement('button'));
+    outside.focus();
+    const { rerender } = render(<Host open />);
+
+    rerender(<Host open={false} />);
+
+    expect(screen.getByTestId('masthead-first')).toHaveFocus();
+    outside.remove();
+  });
+
   it('moves focus into the dialog on mount', () => {
     render(<App />);
 

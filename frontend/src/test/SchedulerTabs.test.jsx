@@ -60,6 +60,16 @@ describe('SchedulerTabs', () => {
     expect(day()).toHaveFocus();
   });
 
+  it('claims the keys it moves on, so a view\'s own Left/Right stepping does not also fire', () => {
+    setup();
+    // `fireEvent` answers false when the handler called preventDefault.
+    ['ArrowRight', 'ArrowLeft', 'Home', 'End'].forEach((key) => {
+      expect(fireEvent.keyDown(day(), { key })).toBe(false);
+    });
+    expect(fireEvent.keyDown(day(), { key: 'ArrowDown' })).toBe(true);
+    expect(fireEvent.keyDown(day(), { key: 'ArrowRight', altKey: true })).toBe(true);
+  });
+
   it('moves to the previous tab on ArrowLeft, wrapping at the start', () => {
     const { onChange } = setup({ view: 'day' });
     fireEvent.keyDown(day(), { key: 'ArrowLeft' });
