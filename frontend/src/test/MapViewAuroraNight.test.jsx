@@ -104,6 +104,19 @@ async function openedWindowRow(evId) {
   return screen.getAllByTestId('wf-win-row').find((r) => r.getAttribute('data-ev-id') === evId);
 }
 
+/**
+ * Renders the map already on `night`, the only date offered and scored — so a forward has nothing to change — and
+ * returns the `onSelectDate` spy.
+ */
+async function renderOnOwnNight(night) {
+  aurora.availableDates = [night];
+  const onSelectDate = vi.fn();
+  await renderMap({
+    date: night, forecastDates: [night], locations: makeLocations([night]), onSelectDate,
+  });
+  return onSelectDate;
+}
+
 // ── Tests ────────────────────────────────────────────────────────────────────
 
 describe('MapView aurora viewline night gating', () => {
@@ -581,14 +594,7 @@ describe('MapView aurora night — a PAST night row inside the forecast domain (
     // selection named a night — so at UK midnight `resolveMapDate` saw an unflagged, now-past date
     // and advanced the map to tomorrow, while the night runs on until dawn.
     const TONIGHT = TODAY_DATE;
-    aurora.availableDates = [TONIGHT];
-    const onSelectDate = vi.fn();
-    await renderMap({
-      date: TONIGHT, // already the row's own date — nothing for the forward to change
-      forecastDates: [TONIGHT],
-      locations: makeLocations([TONIGHT]),
-      onSelectDate,
-    });
+    const onSelectDate = await renderOnOwnNight(TONIGHT);
 
     const row = await openedWindowRow(`aur:${TONIGHT}:AURORA`);
     expect(row?.getAttribute('data-ev-id')).toBe(`aur:${TONIGHT}:AURORA`);
@@ -601,14 +607,7 @@ describe('MapView aurora night — a PAST night row inside the forecast domain (
     // The other direction: picking a solar row for a date a night row already occupied must clear
     // the flag rather than leave the night's licence attached to a calendar day.
     const TONIGHT = TODAY_DATE;
-    aurora.availableDates = [TONIGHT];
-    const onSelectDate = vi.fn();
-    await renderMap({
-      date: TONIGHT,
-      forecastDates: [TONIGHT],
-      locations: makeLocations([TONIGHT]),
-      onSelectDate,
-    });
+    const onSelectDate = await renderOnOwnNight(TONIGHT);
 
     const solar = await openedWindowRow(`solar:${TONIGHT}:SUNSET`);
     expect(solar?.getAttribute('data-ev-id')).toBe(`solar:${TONIGHT}:SUNSET`);
