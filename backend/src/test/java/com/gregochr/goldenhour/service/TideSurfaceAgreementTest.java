@@ -484,7 +484,7 @@ class TideSurfaceAgreementTest {
                     eq(15L), eq(75L)))
                     .thenReturn(Optional.of(new TideService.DualWindowTideData(midTide, midTide)));
             when(tideService.calculateTideAligned(any(), any())).thenReturn(true);
-            // BriefingSlotBuilder.curveFacts: SUNSET +/- 2 days, pinned exact for the same reason
+            // BriefingSlotTideFacts.curveFacts: SUNSET +/- 2 days, pinned exact for the same reason
             // as the rollup's own fetch above — the two windows must stay the "same rows" the
             // class javadoc promises, and a mutant narrowing either one alone must fail here.
             when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(

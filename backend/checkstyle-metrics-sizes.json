@@ -12,11 +12,6 @@
       605
     ]
   },
-  "com/gregochr/goldenhour/service/BriefingSlotBuilder.java": {
-    "ClassFanOutComplexity": [
-      26
-    ]
-  },
   "com/gregochr/goldenhour/service/DynamicSchedulerService.java": {
     "FileLength": [
       644
@@ -56,14 +51,6 @@
   "com/gregochr/goldenhour/service/evaluation/MetricsLoggingDecorator.java": {
     "ParameterNumber": [
       9
-    ]
-  },
-  "com/gregochr/goldenhour/service/evaluation/SlotAtmosphereWriter.java": {
-    "CyclomaticComplexity": [
-      15
-    ],
-    "NPathComplexity": [
-      8192
     ]
   },
   "com/gregochr/goldenhour/service/pipeline/PipelineOrchestrator.java": {
