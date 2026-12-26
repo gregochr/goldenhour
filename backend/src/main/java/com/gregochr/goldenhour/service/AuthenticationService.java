@@ -579,8 +579,9 @@ public class AuthenticationService {
                 : refreshTokenRepository.findByTokenHash(hash).orElse(null);
         Long userId = signingOutAccount(stored, principalName);
         if (userId == null) {
-            if (stored != null && stored.isRevoked()) {
-                tokenIssuer.endRenewal(hash, stored.getUserId());
+            // An ended replacement's access token stops too, as after any sign-out.
+            if (stored != null && stored.isRevoked() && tokenIssuer.endRenewal(hash, stored.getUserId())) {
+                userRepository.bumpCredentialsVersion(stored.getUserId());
             }
             return;
         }

@@ -7,8 +7,9 @@
  * If the connection drops after the server has rotated and before the answer arrives, the browser may
  * itself send the POST again on a reused connection (seen in Chromium). That second send carries the
  * used token; the server's renewal allowance (`jwt.refresh-renewal-allowance-seconds`) accepts it for a
- * short time while the replacement's refresh token has not been used. This module's own rules for a
- * token left in flight or timed out are unchanged.
+ * short time while the replacement's refresh token has not been used. This module uses the same
+ * allowance once, and only for a token left in flight (a page that went away, or a 5xx that kept the
+ * record): see {@link RESEND_WITHIN_MS}. A request that timed out is not resent.
  */
 import { logout, reachServer, refreshAccessToken } from './authApi.js';
 
@@ -26,10 +27,26 @@ const MARKETING_OPT_IN_KEY = 'goldenhour_marketing_opt_in';
  */
 export const SENDING_KEY = 'goldenhour_refresh_sending';
 
+/**
+ * When the token in {@link SENDING_KEY} was first sent, and whether it has been sent again, as
+ * `{hash, at, resent}`. A key of its own: a build that knows nothing of it reads the record as before.
+ */
+export const SENT_KEY = 'goldenhour_refresh_sent';
+
+/*
+ * The server takes a used token again for 60 s after swapping it. A token left in flight is resent at
+ * most 30 s after its first send, with 10 s to answer: 40 s together, leaving 20 s for the request to
+ * arrive. The server's setting must therefore not be under 40 s. A timed-out request (40 s,
+ * `REFRESH_TIMEOUT_MS`) is past that and is not resent. A resending tab holds the lock for 22 s at most
+ * (two 2 s catch-ups, the 8 s health check, the 10 s resend), inside {@link LOCK_WAIT_MS}.
+ */
+const RESEND_WITHIN_MS = 30_000;
+const RESEND_TIMEOUT_MS = 10_000;
+
 /** Every storage key of a session, in the order they are removed, on sign-out and on expiry alike. */
 export const SESSION_KEYS = [
   TOKEN_KEY, REFRESH_KEY, ROLE_KEY, MUST_CHANGE_KEY, USERNAME_KEY, REFRESH_EXPIRES_KEY, MARKETING_OPT_IN_KEY,
-  SENDING_KEY,
+  SENDING_KEY, SENT_KEY,
 ];
 
 /** Prefix of the Web Lock the tabs signed in to one account queue on to renew. */
@@ -162,11 +179,20 @@ async function waitUntil(condition) {
   while (!condition() && performance.now() < deadline) await pause(CATCH_UP_STEP_MS);
 }
 
-/** Records that the token is about to be sent. Returns what was recorded, or null if it could not be. */
+/**
+ * Records that the token is about to be sent. Returns what was recorded, or null if it could not be.
+ * Without the time beside it the record is never resent.
+ */
 async function recordSending(refreshToken) {
   try {
     const record = await sha256(refreshToken);
+    // Written first, so storage with room for only one of the two keeps the record.
     localStorage.setItem(SENDING_KEY, record);
+    try {
+      localStorage.setItem(SENT_KEY, JSON.stringify({ hash: record, at: Date.now() }));
+    } catch {
+      // No time: see above.
+    }
     return record;
   } catch {
     return null;
@@ -175,7 +201,49 @@ async function recordSending(refreshToken) {
 
 /** Removes a record this tab wrote, unless another has been written over it. */
 function clearSending(record) {
-  if (record && read(SENDING_KEY) === record) localStorage.removeItem(SENDING_KEY);
+  if (record && read(SENDING_KEY) === record) {
+    localStorage.removeItem(SENDING_KEY);
+    localStorage.removeItem(SENT_KEY);
+  }
+}
+
+/**
+ * The time a recorded token was first sent, if it may be sent once more: the two keys agree, it has not
+ * been resent, and the age is from 0 to {@link RESEND_WITHIN_MS} (a clock set back makes it negative).
+ * Otherwise null. `Date.now()`, not `appNow()`: a real interval, which Rewind must not move.
+ */
+function resendableSince(record) {
+  try {
+    const sent = JSON.parse(localStorage.getItem(SENT_KEY));
+    if (sent?.hash !== record || sent.resent) return null;
+    const age = Date.now() - sent.at;
+    return age >= 0 && age <= RESEND_WITHIN_MS ? sent.at : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Whether the stored token was left being sent and may still be sent once more. Asked when the app
+ * starts, because a still-valid access token gives nothing else a reason to renew in time.
+ */
+export async function hasResendableRenewal() {
+  const token = read(REFRESH_KEY);
+  const record = read(SENDING_KEY);
+  if (!token || !globalThis.navigator?.locks || resendableSince(record) === null) return false;
+  return record === await sha256(token);
+}
+
+/** Uses up the one resend, before it is sent. False if it is not allowed or cannot be written down. */
+function takeResend(record) {
+  const at = resendableSince(record);
+  if (at === null) return false;
+  try {
+    localStorage.setItem(SENT_KEY, JSON.stringify({ hash: record, at, resent: true }));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -259,16 +327,55 @@ function persist(data) {
   }
 }
 
+/** The server's new tokens for a refresh token; throws when it did not renew. */
+async function requestTokens(refreshToken, timeout) {
+  const data = await (timeout ? refreshAccessToken(refreshToken, timeout) : refreshAccessToken(refreshToken));
+  // A 200 with no token (a proxy's or a portal's page) renewed nothing and must not be stored.
+  if (!data?.accessToken) {
+    throw Object.assign(new Error('refresh answered without a token'), { response: { status: 200 } });
+  }
+  return data;
+}
+
+/** Ends the session over a token that cannot be sent again, unless it has changed meanwhile. */
+async function endOver(refreshToken) {
+  if (!isStillStored(refreshToken)) return;
+  expireSession();
+  await markSpent(refreshToken);
+}
+
+/**
+ * What is done with a token left as being sent: sent once more if the server's allowance still covers it,
+ * else the session ends here. Run under the lock. With `keepUnlessRefused`, only a 4xx answer to the
+ * resend ends it: anything else leaves it to the next renewal, which finds the resend used.
+ */
+async function resendOrEnd(startedWith, { abandoned, keepUnlessRefused }) {
+  const record = read(SENDING_KEY);
+  if (resendableSince(record) !== null) {
+    // A dead network must not use up the resend: this rejects, and the record stays for a later try.
+    await reachServer();
+    if (abandoned() || !isStillStored(startedWith)) return null;
+    if (takeResend(record)) {
+      let data;
+      try {
+        data = await requestTokens(startedWith, RESEND_TIMEOUT_MS);
+      } catch (error) {
+        const refused = error?.response?.status >= 400 && error.response.status < 500;
+        if (!keepUnlessRefused || refused) await endOver(startedWith);
+        return null;
+      }
+      return take(data, startedWith, record, abandoned());
+    }
+  }
+  if (!keepUnlessRefused) await endOver(startedWith);
+  return null;
+}
+
 /** Sends the refresh token; on failure decides, still under the lock, what may be done with it. */
 async function send(refreshToken, record, expireOnFailure) {
   const reachable = globalThis.navigator?.onLine !== false;
   try {
-    const data = await refreshAccessToken(refreshToken);
-    // A 200 with no token (a proxy's or a portal's page) renewed nothing and must not be stored.
-    if (!data?.accessToken) {
-      throw Object.assign(new Error('refresh answered without a token'), { response: { status: 200 } });
-    }
-    return data;
+    return await requestTokens(refreshToken);
   } catch (error) {
     // Decided while still holding the lock, so no waiting tab can send the token again first.
     if ((expireOnFailure || error?.code === 'ECONNABORTED') && isStillStored(refreshToken)) {
@@ -283,16 +390,14 @@ async function send(refreshToken, record, expireOnFailure) {
 }
 
 /** The renewal itself, run under the lock. Resolves to the tokens and what storage should hold. */
-async function renew(startedWith, startedAccess, { expireOnFailure, abandoned, locked }) {
+async function renew(startedWith, startedAccess, { expireOnFailure, abandoned, locked, keepUnlessRefused }) {
   if (locked && await isMarkedSpent(startedWith)) {
     await waitUntil(() => !isStillStored(startedWith));
     // Never caught up (the other tab could not store its tokens): end quietly, send nothing.
     if (isStillStored(startedWith)) return null;
   }
   if (locked && await wasLeftSending(startedWith)) {
-    expireSession();
-    await markSpent(startedWith);
-    return null;
+    return resendOrEnd(startedWith, { abandoned, keepUnlessRefused });
   }
   if (!isStillStored(startedWith)) return adoptStored(read(REFRESH_KEY), startedAccess);
 
@@ -336,7 +441,8 @@ async function take(data, startedWith, record, abandoned) {
 /**
  * Renews the session a refresh token belongs to. Holding the lock, it re-reads storage first: if
  * another tab has renewed this account meanwhile, its tokens are returned and the server is not
- * called. A token marked as used, or left as being sent by a page that went away, is never sent.
+ * called. A token marked as used is never sent; one left as being sent is resent at most once, within
+ * {@link RESEND_WITHIN_MS}, and otherwise ends the session.
  *
  * An answer that arrives after the session changed is never stored and never ends the newer session.
  * Tokens it did issue are revoked through logout (best effort; logout never refreshes or retries).
@@ -349,13 +455,16 @@ async function take(data, startedWith, record, abandoned) {
  * @param {object} [options]
  * @param {boolean} [options.expireOnFailure] - end the session when the server does not renew it.
  * @param {() => boolean} [options.abandoned] - whether the caller's session has ended since it asked.
+ * @param {boolean} [options.keepUnlessRefused] - for a token left in flight, end the session only on a
+ *   refusal (the start-up renewal, where the access token may still work).
  * @returns {Promise<?{accessToken: string, refreshToken: ?string, refreshExpiresAt: ?string}>} null
  *   when the session it was started for is over; rejects when the server did not renew it.
  */
-export async function renewSession(startedWith, { expireOnFailure = false, abandoned = () => false } = {}) {
+export async function renewSession(startedWith,
+  { expireOnFailure = false, abandoned = () => false, keepUnlessRefused = false } = {}) {
   const startedAccess = read(TOKEN_KEY);
   const outcome = await withRenewalLock(startedAccess,
-    (locked) => renew(startedWith, startedAccess, { expireOnFailure, abandoned, locked }));
+    (locked) => renew(startedWith, startedAccess, { expireOnFailure, abandoned, locked, keepUnlessRefused }));
   // Marking and releasing the lock take time: a sign-out or sign-in may have landed since.
   if (!outcome || abandoned() || (outcome.expects && !isStillStored(outcome.expects))) return null;
   return outcome.tokens;

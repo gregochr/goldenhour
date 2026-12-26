@@ -68,9 +68,11 @@ export async function updateUserRole(userId, role) {
  * @param {boolean} enabled - Whether the user should be enabled.
  * @returns {Promise<{message: string}>} Confirmation message.
  */
-export async function updateUserEnabled(userId, enabled) {
-  const response = await apiClient.put(`/api/users/${userId}/enabled`, { enabled });
-  return response.data;
+export function updateUserEnabled(userId, enabled) {
+  return shareWhileOut(
+    `enabled:${userId}:${enabled}`,
+    async () => (await apiClient.put(`/api/users/${userId}/enabled`, { enabled })).data,
+  );
 }
 
 /**
@@ -80,9 +82,11 @@ export async function updateUserEnabled(userId, enabled) {
  * @param {number} userId - The user's primary key.
  * @returns {Promise<{marketingEmailOptIn: boolean}>} The new consent (always false).
  */
-export async function optOutUserMarketing(userId) {
-  const response = await apiClient.put(`/api/users/${userId}/marketing-opt-out`);
-  return response.data;
+export function optOutUserMarketing(userId) {
+  return shareWhileOut(
+    `optOut:${userId}`,
+    async () => (await apiClient.put(`/api/users/${userId}/marketing-opt-out`)).data,
+  );
 }
 
 /**
@@ -138,6 +142,8 @@ export async function saveUserSubRegions(userId, areaIds) {
  * @param {number} userId - The user's primary key.
  * @returns {Promise<void>}
  */
-export async function clearUserSubRegionLock(userId) {
-  await apiClient.delete(`/api/users/${userId}/sub-regions/lock`);
+export function clearUserSubRegionLock(userId) {
+  return shareWhileOut(`lock:${userId}`, async () => {
+    await apiClient.delete(`/api/users/${userId}/sub-regions/lock`);
+  });
 }

@@ -364,7 +364,7 @@ describe('the life of an open tooltip', () => {
     expect(tipText()).toContain('Renamed');
   });
 
-  it('hides while its thing is gone and still takes Escape, and returns with it', () => {
+  it('hides while its thing is gone, and then leaves Escape alone and forgets the tooltip', () => {
     const { rerender } = mount();
     enter('scheduler-fire-tide_refresh-0');
     const without = propsFor({ day: RICH }).rows.filter((row) => row.jobKey !== 'tide_refresh');
@@ -373,7 +373,8 @@ describe('the life of an open tooltip', () => {
     rerender({});
     expect(tipText()[0]).toBe('Tide Refresh');
     rerender({ rows: without });
-    expect(escape()).toBe(false);
+    // Not prevented: the key is the job panel's.
+    expect(escape()).toBe(true);
     rerender({});
     expect(tipNode()).toBeNull();
   });

@@ -1,4 +1,5 @@
 import apiClient from './axiosClient.js';
+import { shareWhileOut } from './sharedWrites.js';
 
 const BASE_URL = '/api/admin/scheduler';
 
@@ -74,9 +75,8 @@ export async function fetchSolarPreview() {
  * @param {string} jobKey - the job key
  * @returns {Promise<object>} the updated job config
  */
-export async function pauseJob(jobKey) {
-  const response = await apiClient.post(`${BASE_URL}/jobs/${jobKey}/pause`);
-  return response.data;
+export function pauseJob(jobKey) {
+  return shareWhileOut(`pause:${jobKey}`, async () => (await apiClient.post(`${BASE_URL}/jobs/${jobKey}/pause`)).data);
 }
 
 /**
@@ -86,9 +86,8 @@ export async function pauseJob(jobKey) {
  * @param {string} jobKey - the job key
  * @returns {Promise<object>} the updated job config
  */
-export async function resumeJob(jobKey) {
-  const response = await apiClient.post(`${BASE_URL}/jobs/${jobKey}/resume`);
-  return response.data;
+export function resumeJob(jobKey) {
+  return shareWhileOut(`resume:${jobKey}`, async () => (await apiClient.post(`${BASE_URL}/jobs/${jobKey}/resume`)).data);
 }
 
 /**

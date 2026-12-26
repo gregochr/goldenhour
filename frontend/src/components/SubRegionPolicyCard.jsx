@@ -3,6 +3,9 @@ import PropTypes from 'prop-types';
 import { getSubRegionPolicy, saveSubRegionPolicy } from '../api/subRegionPolicyApi.js';
 import { apiErrorMessage } from '../utils/apiError.js';
 import ErrorBanner from './shared/ErrorBanner.jsx';
+import useLateRefusal from '../hooks/useLateRefusal.js';
+import { noAnswer } from '../utils/placeSentences.js';
+import { unansweredAct } from '../utils/userAdmin.js';
 
 /**
  * Parses the number box: a whole number from 1 to `max`, or null when it is not one.
@@ -35,6 +38,8 @@ function useSubRegionPolicy({ onSaved }) {
   const [savedNote, setSavedNote] = useState('');
   // Counts the changes to the box and the saves; a check answers only if nothing has happened since it was sent.
   const latestCheck = useRef(0);
+  // A save refused after the dialog has closed is left for the Users screen's notices.
+  const begin = useLateRefusal();
 
   useEffect(() => {
     let cancelled = false;
@@ -85,6 +90,7 @@ function useSubRegionPolicy({ onSaved }) {
     setSaving(true);
     setSaveError('');
     setSavedNote('');
+    const refused = begin('limit');
     try {
       const saved = await saveSubRegionPolicy(candidate);
       setPolicy(saved);
@@ -94,7 +100,10 @@ function useSubRegionPolicy({ onSaved }) {
       setSavedNote(`Saved: Lite readers may now pick up to ${saved.liteLimit}.`);
       if (onSaved) onSaved(saved);
     } catch (err) {
-      setSaveError(apiErrorMessage(err, 'Could not save the sub-region limit.'));
+      const message = apiErrorMessage(err, 'Could not save the sub-region limit.');
+      const toast = noAnswer(err) ? unansweredAct('save the Lite limit')
+        : `Couldn't save the Lite limit: ${apiErrorMessage(err, 'try again.')}`;
+      refused(setSaveError, message, toast, 'the Lite limit');
     } finally {
       setSaving(false);
     }
@@ -203,7 +212,11 @@ export default function SubRegionPolicyCard({ onSaved, bare = false }) {
           {savedNote}
         </p>
       )}
-      <ErrorBanner message={saveError} data-testid="sub-region-policy-save-error" />
+      {saveError && (
+        <div role="alert">
+          <ErrorBanner message={saveError} data-testid="sub-region-policy-save-error" />
+        </div>
+      )}
     </div>
   );
 }

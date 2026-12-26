@@ -6,6 +6,7 @@ import ReaderSubRegions from './ReaderSubRegions.jsx';
 import {
   STATUS, STATUS_LABELS, formatJoinedPhrase, formatSentWhen, roleLabel, statusOf,
 } from '../../utils/userAdmin.js';
+import { busyClasses } from './userFormClasses.js';
 
 /** The amber box on top while the account is awaiting verification, with Resend where there is an address. */
 function AwaitingBox({ user, busy, onResend }) {
@@ -18,19 +19,19 @@ function AwaitingBox({ user, busy, onResend }) {
       {user.email && (
         <button
           type="button"
-          className="btn-primary mt-3 text-sm max-[639px]:min-h-11"
+          className={`btn-primary mt-3 text-sm max-[639px]:min-h-11 ${busyClasses}`}
           onClick={onResend}
-          disabled={busy === 'resend'}
+          aria-disabled={busy.has('resend') || undefined}
           data-testid={`resend-verify-${user.id}`}
         >
-          {busy === 'resend' ? 'Sending…' : 'Resend verification email'}
+          {busy.has('resend') ? 'Sending…' : 'Resend verification email'}
         </button>
       )}
     </div>
   );
 }
 
-AwaitingBox.propTypes = { user: PropTypes.object.isRequired, busy: PropTypes.string, onResend: PropTypes.func.isRequired };
+AwaitingBox.propTypes = { user: PropTypes.object.isRequired, busy: PropTypes.instanceOf(Set).isRequired, onResend: PropTypes.func.isRequired };
 
 /**
  * The reader panel's own body: the awaiting box, Account, Sub-regions, Preferences and legal, and Account actions.
@@ -63,8 +64,9 @@ export default function UserReaderView({ user, sub, actions, hideEdit, onModeCha
         awaiting={awaiting}
         onChangePicks={() => onModeChange('picks')}
         onClearLock={actions.clearLock}
+        clearingLock={actions.busy.has('clearLock')}
       />
-      <PreferencesSection user={user} onOptOut={actions.marketingOptOut} />
+      <PreferencesSection user={user} onOptOut={actions.marketingOptOut} optingOut={actions.busy.has('optOut')} />
       <ReaderAccountActions user={user} awaiting={awaiting} actions={actions} />
     </PanelShell>
   );
