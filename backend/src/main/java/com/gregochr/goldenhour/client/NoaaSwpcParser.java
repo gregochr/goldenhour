@@ -149,6 +149,26 @@ final class NoaaSwpcParser {
         return new OvationReading(forecastTime, probability, targetLat);
     }
 
+    /**
+     * Whether an OVATION reply holds at least one point at {@code targetLat} whose latitude and
+     * probability read as numbers, sent as such or as text. Without one,
+     * {@link #parseOvation} would read a probability of zero, which is what a quiet sky reads as.
+     *
+     * @param json      raw OVATION JSON from NOAA
+     * @param targetLat latitude (degrees N) a point must be at
+     * @return {@code true} if such a point is present
+     */
+    boolean hasPointAt(String json, double targetLat) {
+        int latitude = (int) Math.round(targetLat);
+        for (JsonNode coord : mapper.readTree(json).path("coordinates")) {
+            if (coord.size() >= 3 && !Double.isNaN(parseDouble(coord.get(1)))
+                    && !Double.isNaN(parseDouble(coord.get(2))) && coord.get(1).asInt() == latitude) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** The grid's {@code Forecast Time}, or now when it is absent or unreadable. */
     private ZonedDateTime forecastTime(JsonNode root) {
         return parseUtcDateTime(root.path("Forecast Time").asString(""))

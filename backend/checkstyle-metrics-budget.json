@@ -33,10 +33,6 @@
   "com/gregochr/goldenhour/service/batch/ScheduledBatchEvaluationService.java": {
     "FileLength": 1
   },
-  "com/gregochr/goldenhour/service/ci/CiSpendPollService.java": {
-    "CyclomaticComplexity": 1,
-    "FileLength": 1
-  },
   "com/gregochr/goldenhour/service/evaluation/MetricsLoggingDecorator.java": {
     "ParameterNumber": 1
   },
