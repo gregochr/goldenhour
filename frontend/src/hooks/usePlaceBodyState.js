@@ -31,13 +31,6 @@ function ratingKeyOf(location, event) {
     ? rowKey(location.id, event.date, event.eventType) : null;
 }
 
-/** The slot the Admin's list is read for. */
-function slotOf(location, event) {
-  return {
-    locationId: location?.id ?? null, date: event?.date ?? null, eventType: event?.eventType ?? null,
-  };
-}
-
 /** Whether the rating block is mounted for this place and window. Reads the app clock, so ask on every render. */
 function ratingMounts({
   ratings, ratingKey, event, userRole, isHide, placeEventTime,
@@ -149,7 +142,9 @@ export function usePlaceBodyState({
   const isAdmin = userRole === 'ADMIN';
   const slotRatings = useSlotRatings({
     enabled: isAdmin && showRating,
-    ...slotOf(location, event),
+    locationId: location?.id ?? null,
+    date: event?.date ?? null,
+    eventType: event?.eventType ?? null,
     open: adminOpen,
   });
   const adminLayout = adminLayoutOf(isAdmin && showRating, adminOpen, slotRatings);

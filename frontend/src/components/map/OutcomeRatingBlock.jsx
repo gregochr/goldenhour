@@ -287,44 +287,6 @@ function Failure({ words }) {
 
 Failure.propTypes = { words: PropTypes.string };
 
-/** The five stars. {@code selected} is highlighted; {@code pressed} is set only while a record is being replaced. */
-function StarGrid({
-  eventType, starsRef, locked, saving, selected, pressed, onPress,
-}) {
-  const dimmed = locked || saving;
-  return (
-    <div className={`wf-rate-grid${locked ? ' is-locked' : ''}${saving ? ' is-saving' : ''}`}>
-      {STARS.map((n, i) => (
-        <button
-          key={n}
-          ref={(node) => { starsRef.current[i] = node; }}
-          type="button"
-          className="wf-rate-star"
-          data-testid="outcome-rating-star"
-          data-selected={selected === n ? '' : undefined}
-          aria-label={starLabel(eventType, n)}
-          aria-pressed={pressed === undefined ? undefined : pressed === n}
-          aria-disabled={dimmed ? 'true' : undefined}
-          onClick={() => onPress(n)}
-        >
-          <span className="wf-rate-glyph" aria-hidden="true">★</span>
-          <span className="wf-rate-n" aria-hidden="true">{n}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-StarGrid.propTypes = {
-  eventType: PropTypes.string.isRequired,
-  starsRef: PropTypes.shape({ current: PropTypes.array }).isRequired,
-  locked: PropTypes.bool.isRequired,
-  saving: PropTypes.bool.isRequired,
-  selected: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
-  pressed: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
-  onPress: PropTypes.func.isRequired,
-};
-
 /** The grid layout's last line: the Lite sentence, or the live region a failed save is said in. */
 function GridFooter({
   locked, tapped, saveError, tagSaveError,
@@ -402,18 +364,6 @@ function layoutModel({
   };
 }
 
-/** The grid layout's heading: the question, with the window's meta or the Pro pill. */
-function Question({ locked, meta }) {
-  return (
-    <>
-      <b>{QUESTION}</b>
-      {locked ? <ProPill /> : <span className="wf-rate-meta" data-testid="outcome-rating-meta">{meta}</span>}
-    </>
-  );
-}
-
-Question.propTypes = { locked: PropTypes.bool.isRequired, meta: PropTypes.string.isRequired };
-
 /** What the done layout draws under its first row: the chips and, with them, the tag's own status line. */
 function DoneTail({ chips, withStatus, tagSaveError }) {
   return (
@@ -434,21 +384,35 @@ DoneTail.propTypes = {
   tagSaveError: PropTypes.bool.isRequired,
 };
 
-/** The five stars and "Didn't see it". */
+/**
+ * The five stars and "Didn't see it". {@code selected} is highlighted; {@code pressed} is set only while a record is
+ * being replaced.
+ */
 function Choices({
   eventType, starsRef, notSeenRef, locked, saving, selected, pressed, onPress,
 }) {
+  const dimmed = locked || saving;
   return (
     <>
-      <StarGrid
-        eventType={eventType}
-        starsRef={starsRef}
-        locked={locked}
-        saving={saving}
-        selected={selected}
-        pressed={pressed}
-        onPress={onPress}
-      />
+      <div className={`wf-rate-grid${locked ? ' is-locked' : ''}${saving ? ' is-saving' : ''}`}>
+        {STARS.map((n, i) => (
+          <button
+            key={n}
+            ref={(node) => { starsRef.current[i] = node; }}
+            type="button"
+            className="wf-rate-star"
+            data-testid="outcome-rating-star"
+            data-selected={selected === n ? '' : undefined}
+            aria-label={starLabel(eventType, n)}
+            aria-pressed={pressed === undefined ? undefined : pressed === n}
+            aria-disabled={dimmed ? 'true' : undefined}
+            onClick={() => onPress(n)}
+          >
+            <span className="wf-rate-glyph" aria-hidden="true">★</span>
+            <span className="wf-rate-n" aria-hidden="true">{n}</span>
+          </button>
+        ))}
+      </div>
       <button
         ref={notSeenRef}
         type="button"
@@ -456,7 +420,7 @@ function Choices({
         data-testid="outcome-rating-not-seen"
         data-selected={selected === 'ns' ? '' : undefined}
         aria-pressed={pressed === undefined ? undefined : pressed === 'ns'}
-        aria-disabled={locked || saving ? 'true' : undefined}
+        aria-disabled={dimmed ? 'true' : undefined}
         onClick={() => onPress(null)}
       >
         {NOT_SEEN_BUTTON}
@@ -466,8 +430,14 @@ function Choices({
 }
 
 Choices.propTypes = {
-  ...StarGrid.propTypes,
+  eventType: PropTypes.string.isRequired,
+  starsRef: PropTypes.shape({ current: PropTypes.array }).isRequired,
   notSeenRef: PropTypes.shape({ current: PropTypes.any }).isRequired,
+  locked: PropTypes.bool.isRequired,
+  saving: PropTypes.bool.isRequired,
+  selected: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+  pressed: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+  onPress: PropTypes.func.isRequired,
 };
 
 /** What each optional prop is when the callout leaves it out. */
@@ -543,9 +513,10 @@ export default function OutcomeRatingBlock(props) {
     event, mine, userRole, saving, saveError, changing, onChangingChange, onRate, onClearError, admin, onTag,
     tagSaving, tagSaveError,
   } = withDefaults(props, DEFAULTS);
-  const view = ratingView({
+  const fields = {
     userRole, mine, changing, saving, saveError,
-  });
+  };
+  const view = ratingView(fields);
   const doneId = useId();
   const {
     rootRef, changeRef, starRefs, notSeenRef, press, pressChange,
@@ -568,9 +539,7 @@ export default function OutcomeRatingBlock(props) {
     if (locked) { setTapped(true); return; }
     void press(value);
   };
-  const withChips = showsSeenChips({
-    userRole, mine, changing, saving, saveError,
-  });
+  const withChips = showsSeenChips(fields);
   const chips = (
     <TagChips
       shown={withChips}
@@ -584,7 +553,7 @@ export default function OutcomeRatingBlock(props) {
   );
 
   // The first row is one `div` in both layouts and only its contents change; everything under it is replaced when
-  // the layout switches (a component on one side, a fragment on the other).
+  // the layout switches.
   return (
     <div
       ref={rootRef}
@@ -596,7 +565,12 @@ export default function OutcomeRatingBlock(props) {
       <div className={done ? 'wf-rate-done' : 'wf-rate-q'}>
         {done
           ? <DoneSummary rating={mine.rating} doneId={doneId} buttonRef={changeRef} onChange={pressChange} />
-          : <Question locked={locked} meta={meta} />}
+          : (
+            <>
+              <b>{QUESTION}</b>
+              {locked ? <ProPill /> : <span className="wf-rate-meta" data-testid="outcome-rating-meta">{meta}</span>}
+            </>
+          )}
       </div>
       {done ? (
         <DoneTail chips={chips} withStatus={withChips} tagSaveError={tagSaveError} />
@@ -616,8 +590,7 @@ export default function OutcomeRatingBlock(props) {
           <GridFooter locked={locked} tapped={tapped} saveError={saveError} tagSaveError={tagSaveError} />
         </>
       )}
-      {/* The fixed `key` is load-bearing: without it a list moved by a layout switch would remount, taking focus off
-          a toggle the admin was using. */}
+      {/* Always the third child, so the list never moves; the fixed `key` only guards against a later reorder. */}
       <AdminSlot key="admin" admin={admin} userRole={userRole} view={view} eventType={event.eventType} />
     </div>
   );
