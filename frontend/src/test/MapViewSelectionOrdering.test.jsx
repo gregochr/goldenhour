@@ -16,49 +16,14 @@
  *   inbound handoff to a location the reader's current filters exclude never produced a callout at
  *   all. Fixed by resolving `selectedLoc` from `locations` — the full enabled catalogue — instead.
  */
+import {
+  TODAY, SPOT, heatProp, makeLocation, screenFindProbe, renderSpotMap, spotState,
+} from './mapViewSpotMocks.jsx';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
-import {
-  act, render, fireEvent, screen, within,
-} from '@testing-library/react';
-
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  return { default: { icon, divIcon, point }, icon, divIcon, point };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
-/** Captured from whichever `useMapEvents({ click: ... })` call registers it — only
- * `MapBackgroundClickController` uses the `click` key on this tab (`BoundsTracker`'s `moveend`/
- * `zoomend` pair and `ZoomTracker`'s bare `zoomend` never collide with it). */
-let capturedBackgroundClick = null;
-
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div>{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: (handlers) => {
-    if (handlers?.click) capturedBackgroundClick = handlers.click;
-    return null;
-  },
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500 }),
-    getZoom: () => 9,
-    once: () => {},
-    off: () => {},
-    flyTo: () => {},
-    fitBounds: () => {},
-  }),
-}));
-
-
-vi.mock('../components/MapHeatLayer.jsx', () => ({ default: () => <div /> }));
+import { act, render, fireEvent, screen, within } from '@testing-library/react';
 
 /** Every props object `MapView` has ever handed `MapLabels`, in render order (`MapViewReach
  * Measured.test.jsx`'s own pattern) — PR #734 review's own "verify the joined spot data exists"
@@ -106,8 +71,6 @@ vi.mock('../components/map/MapCallout.jsx', () => ({
 // MapView mounts the docked place panel on every width but the phone: it takes the card's probe above.
 vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
 
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER' }) }));
-vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
 vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null }) }));
 vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null }) }));
 vi.mock('../api/auroraApi.js', () => ({
@@ -132,68 +95,7 @@ vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null 
 
 import MapView from '../components/MapView.jsx';
 
-const TODAY = '2026-01-15';
-
-const SPOT = {
-  id: 1, name: 'Bamburgh-0', lat: 55.61, lng: -1.71, rid: 'North East', bortleClass: 4,
-};
-
-function heatProp() {
-  return {
-    enabled: true,
-    hasHome: false,
-    spots: [SPOT],
-    areaSpots: [SPOT],
-    pointsByKey: new Map([[`${TODAY}:SUNSET`, [{
-      id: SPOT.id, name: SPOT.name, lat: SPOT.lat, lng: SPOT.lng, rid: SPOT.rid, r: [5],
-    }]]]),
-    windows: [{
-      key: `${TODAY}:SUNSET`, date: TODAY, targetType: 'SUNSET', label: 'Tonight sunset', time: '16:12', bestRating: 5, conf: 1,
-    }],
-    areaBounds: [[54.3, -3.4], [55.7, -1.3]],
-    catalogueBounds: [[54.3, -3.4], [55.7, -1.3]],
-  };
-}
-
-function makeLocation() {
-  return {
-    id: SPOT.id,
-    name: SPOT.name,
-    lat: SPOT.lat,
-    lon: SPOT.lng,
-    regionName: SPOT.rid,
-    bortleClass: SPOT.bortleClass,
-    locationType: ['LANDSCAPE'],
-    forecastsByDate: new Map([[TODAY, {
-      sunset: { rating: 5, solarEventTime: `${TODAY}T16:12:00`, fierySkyPotential: 70, goldenHourPotential: 60 },
-    }]]),
-  };
-}
-
-async function renderMap(props = {}) {
-  let result;
-  await act(async () => {
-    result = render(
-      <MapView
-        locations={[makeLocation()]}
-        date={TODAY}
-        autoEventType={null}
-        heat={heatProp()}
-        {...props}
-      />,
-    );
-  });
-  return result;
-}
-
-async function screenFindProbe(testId = 'probe-chip') {
-  await act(async () => {
-    await new Promise((resolve) => { setTimeout(resolve, 0); });
-  });
-  const node = document.querySelector(`[data-testid="${testId}"]`);
-  expect(node).toBeTruthy();
-  return node;
-}
+const renderMap = (props) => renderSpotMap(MapView, props);
 
 async function selectTheSpot() {
   fireEvent.click(await screenFindProbe());
@@ -213,13 +115,13 @@ function clickBackground() {
     // because the branch that needed a trustworthy pre-`document` snapshot of `openMapMenu` is
     // gone with the popover-closing it guarded. `MapBackgroundClickController`'s class doc keeps
     // the timeline, since a future decision here would need the snapshot back.
-    capturedBackgroundClick();
+    spotState.backgroundClick();
   });
 }
 
 beforeEach(() => {
   localStorage.clear();
-  capturedBackgroundClick = null;
+  spotState.backgroundClick = null;
   astroAvailableDatesResponse = [];
   mapLabelsCalls.length = 0;
 });
@@ -438,7 +340,7 @@ describe('MapView — a background click deselects, and closes no panel (L3)', (
     fireEvent.click(screen.getByTestId('wf-win-pill'));
     expect(screen.getByTestId('wf-win-menu')).toBeInTheDocument();
 
-    expect(capturedBackgroundClick).toBeTypeOf('function');
+    expect(spotState.backgroundClick).toBeTypeOf('function');
     clickBackground();
 
     expect(screen.getByTestId('wf-win-menu')).toBeInTheDocument();
@@ -450,7 +352,7 @@ describe('MapView — a background click deselects, and closes no panel (L3)', (
     await selectTheSpot();
     expect(screen.getByTestId('probe-callout')).toBeInTheDocument();
 
-    expect(capturedBackgroundClick).toBeTypeOf('function');
+    expect(spotState.backgroundClick).toBeTypeOf('function');
     clickBackground();
 
     expect(screen.queryByTestId('probe-callout')).toBeNull();

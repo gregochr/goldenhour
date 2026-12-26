@@ -47,14 +47,14 @@ async function render(props, wrapper = undefined) {
 /** The plain values: functions and the slot list read apart. */
 function plain(state) {
   const rest = { ...state };
-  for (const key of ['setChanging', 'setAdminOpen', 'slotRatings']) delete rest[key];
+  for (const key of ['setChanging', 'setAdminOpen', 'slotRatings', 'accessNote', 'askAccessNote']) delete rest[key];
   return rest;
 }
 
 const KEYS = [
   'locKey', 'blockKey', 'isHide', 'changing', 'setChanging', 'adminOpen', 'setAdminOpen', 'showRating', 'ratingKey',
   'myRating', 'ratingSaving', 'ratingFailed', 'tagSaving', 'tagFailed', 'ratingLayout', 'isAdmin', 'slotRatings',
-  'adminLayout', 'windowWarnings', 'warningLayout',
+  'adminLayout', 'windowWarnings', 'warningLayout', 'accessNote', 'askAccessNote',
 ];
 const BASE = {
   locKey: 7, blockKey: `7|${PAST.id}`, isHide: false, changing: false, adminOpen: false, showRating: true,

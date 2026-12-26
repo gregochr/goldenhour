@@ -52,38 +52,16 @@
  * handed in so the counts footer (the drawn-place count asserted here) is mounted; the label layer is
  * stubbed out of the way.
  */
+import { fakeMap } from './mapViewLeafletMocks.jsx';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  return { default: { icon, divIcon, point }, icon, divIcon, point };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => null,
-  // Every map method `MapView`'s own controllers call, as no-ops. The location handoff below flies
-  // to its target, so `flyTo` is reached; `once`/`off` belong to the overlay's popup controller,
-  // which these tests never mount, and are here only so nothing throws if one ever does.
-  // `parentElement` is what lets the callout mount.
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500, clientWidth: 800, parentElement: document.body }),
-    getZoom: () => 9,
-    once: () => {},
-    off: () => {},
-    flyTo: () => {},
-    fitBounds: () => {},
-    invalidateSize: () => {},
-  }),
-}));
+// `parentElement` is what lets the callout mount; `invalidateSize` is called by `MapView`'s own controllers.
+fakeMap.extras = {
+  getContainer: () => ({ clientHeight: 500, clientWidth: 800, parentElement: document.body }),
+  invalidateSize: () => {},
+};
 
 const { auroraStatusRef } = vi.hoisted(() => ({ auroraStatusRef: { current: null } }));
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'ADMIN' }) }));

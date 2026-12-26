@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useWarnings } from '../context/WarningsContext.jsx';
 import { warningsForWindow } from '../utils/warnings.js';
 import { warningInputsFor } from '../utils/locationSheet.js';
@@ -6,6 +6,7 @@ import { isWildlifeOnly } from '../utils/locationTypes.js';
 import { parseUtcInstant } from '../utils/conversions.js';
 import { rowKey } from './useOutcomeRatings.js';
 import { useSlotRatings } from './useSlotRatings.js';
+import useLocationNote from './useLocationNote.js';
 import { useClockBoundary } from './useClockBoundary.js';
 import { ratingView, showsSeenChips } from '../components/map/OutcomeRatingBlock.jsx';
 import { seenLabel } from '../components/map/outcomeRatingCopy.js';
@@ -86,6 +87,19 @@ function warningLayoutOf(served, warnings) {
 }
 
 /**
+ * The place's access note (access-notes-plan A2), read for an ADMIN only and only once its block has been drawn for
+ * this place ({@code askAccessNote}); the answer is then held while the block is unmounted (a collapsed sheet, a past
+ * window). Anyone else passes no id, so nothing is asked.
+ */
+function useAccessNote(isAdmin, location) {
+  const placeId = isAdmin ? (location?.id ?? null) : null;
+  const [askedFor, setAskedFor] = useState(null);
+  const askAccessNote = useCallback(() => setAskedFor(placeId), [placeId]);
+  const accessNote = useLocationNote(placeId != null && askedFor === placeId ? placeId : null);
+  return { accessNote, askAccessNote };
+}
+
+/**
  * The state the Map tab's place card keeps ABOVE its content, shared by both parents (the phone's floating
  * {@code MapCallout} and the docked {@code MapPlacePanel}; docs/engineering/map-place-panel-plan.md section 6 #2).
  *
@@ -97,7 +111,7 @@ function warningLayoutOf(served, warnings) {
  *
  * <p>What it owns: the rating block's two layout flags, the rating block's mount
  * condition and the reader's own rating for the slot, the Admin's "All ratings" rows, and the Met Office warnings for
- * the window. The rating flags reset during render when the selection or the window changes, so a new selection never paints one frame with the previous place's state.
+ * the window, and an ADMIN's access note. The rating flags reset during render when the selection or the window changes, so a new selection never paints one frame with the previous place's state.
  *
  * @param {object} args
  * @param {?object} args.location the selected location
@@ -149,6 +163,8 @@ export function usePlaceBodyState({
   });
   const adminLayout = adminLayoutOf(isAdmin && showRating, adminOpen, slotRatings);
 
+  const { accessNote, askAccessNote } = useAccessNote(isAdmin, location);
+
   // Met Office warnings for this window (weather-warnings-plan.md W2).
   const windowWarnings = warningsHere(served, {
     location, event, slotIndex, scoreIndex,
@@ -185,5 +201,7 @@ export function usePlaceBodyState({
     adminLayout,
     windowWarnings,
     warningLayout,
+    accessNote,
+    askAccessNote,
   };
 }

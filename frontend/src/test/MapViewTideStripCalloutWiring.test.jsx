@@ -4,38 +4,14 @@
  * file keeps its name from the strip-height wiring it also held, which went with the marker-anchored phone card.
  */
 import './mapViewQuietMocks.jsx';
+import {
+  screenFindProbe, renderSpotMap, spotState,
+} from './mapViewSpotMocks.jsx';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
-import { act, render, fireEvent, screen } from '@testing-library/react';
-
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  return { default: { icon, divIcon, point }, icon, divIcon, point };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div>{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => null,
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500 }),
-    getZoom: () => 9,
-    once: () => {},
-    off: () => {},
-    flyTo: () => {},
-    fitBounds: () => {},
-  }),
-}));
-
-vi.mock('../components/MapHeatLayer.jsx', () => ({ default: () => <div /> }));
+import { fireEvent, screen } from '@testing-library/react';
 
 /** The selection probe — `MapViewSelectionOrdering.test.jsx`'s own pattern: a button that selects
  * the fixture spot, so `selectedLoc && (activeMapEvent || hideDayCard)` goes true and the real
@@ -76,75 +52,11 @@ vi.mock('../components/map/MapToolbar.jsx', () => ({
   },
 }));
 
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER' }) }));
-let mockIsMobile = false;
-vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => mockIsMobile }));
 vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
 
 import MapView from '../components/MapView.jsx';
 
-const TODAY = '2026-01-15';
-
-const SPOT = {
-  id: 1, name: 'Bamburgh-0', lat: 55.61, lng: -1.71, rid: 'North East', bortleClass: 4,
-};
-
-function heatProp() {
-  return {
-    enabled: true,
-    hasHome: false,
-    spots: [SPOT],
-    areaSpots: [SPOT],
-    pointsByKey: new Map([[`${TODAY}:SUNSET`, [{
-      id: SPOT.id, name: SPOT.name, lat: SPOT.lat, lng: SPOT.lng, rid: SPOT.rid, r: [5],
-    }]]]),
-    windows: [{
-      key: `${TODAY}:SUNSET`, date: TODAY, targetType: 'SUNSET', label: 'Tonight sunset', time: '16:12', bestRating: 5, conf: 1,
-    }],
-    areaBounds: [[54.3, -3.4], [55.7, -1.3]],
-    catalogueBounds: [[54.3, -3.4], [55.7, -1.3]],
-  };
-}
-
-function makeLocation() {
-  return {
-    id: SPOT.id,
-    name: SPOT.name,
-    lat: SPOT.lat,
-    lon: SPOT.lng,
-    regionName: SPOT.rid,
-    bortleClass: SPOT.bortleClass,
-    locationType: ['LANDSCAPE'],
-    forecastsByDate: new Map([[TODAY, {
-      sunset: { rating: 5, solarEventTime: `${TODAY}T16:12:00`, fierySkyPotential: 70, goldenHourPotential: 60 },
-    }]]),
-  };
-}
-
-async function renderMap(props = {}) {
-  let result;
-  await act(async () => {
-    result = render(
-      <MapView
-        locations={[makeLocation()]}
-        date={TODAY}
-        autoEventType={null}
-        heat={heatProp()}
-        {...props}
-      />,
-    );
-  });
-  return result;
-}
-
-async function screenFindProbe(testId) {
-  await act(async () => {
-    await new Promise((resolve) => { setTimeout(resolve, 0); });
-  });
-  const node = document.querySelector(`[data-testid="${testId}"]`);
-  expect(node).toBeTruthy();
-  return node;
-}
+const renderMap = (props) => renderSpotMap(MapView, props);
 
 async function selectTheSpot() {
   fireEvent.click(await screenFindProbe('probe-chip'));
@@ -152,7 +64,7 @@ async function selectTheSpot() {
 
 beforeEach(() => {
   localStorage.clear();
-  mockIsMobile = false;
+  spotState.isMobile = false;
   calloutSlotIndexes.length = 0;
   calloutRatingProps.length = 0;
 });
@@ -197,7 +109,7 @@ describe('MapView — the rating block\'s inputs reach MapCallout (outcome-ratin
 
 describe('MapView — the MapTideStrip mount', () => {
   it('⚠️ M3: no MapTideStrip mounts on the phone at all any more — the peek sheet\'s Tide section replaced it', async () => {
-    mockIsMobile = true;
+    spotState.isMobile = true;
     await renderMap();
     await selectTheSpot();
 
@@ -224,7 +136,7 @@ describe('MapView — the MapTideStrip mount', () => {
  */
 describe('MapView — phone counts footer stays in the accessibility tree while the tide strip is on (tide-window-plan.md §6 Q8, decided)', () => {
   it('is present, carries no aria-hidden on itself or an ancestor, and its count text is still reachable', async () => {
-    mockIsMobile = true;
+    spotState.isMobile = true;
     await renderMap();
 
     const pane = document.querySelector('.wf-map-tab');

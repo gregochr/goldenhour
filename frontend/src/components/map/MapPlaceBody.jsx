@@ -2,6 +2,7 @@ import PropTypes from 'prop-types';
 import { auroraChipLevel } from '../../utils/auroraChipLevel.js';
 import OutcomeRatingBlock from './OutcomeRatingBlock.jsx';
 import EclipseSpotLine from './EclipseSpotLine.jsx';
+import PlaceAccessNote from './place/PlaceAccessNote.jsx';
 import WarningStrip from '../WarningStrip.jsx';
 import PlaceWindowRow from './place/PlaceWindowRow.jsx';
 import PlaceVerdict from './place/PlaceVerdict.jsx';
@@ -181,13 +182,29 @@ function statesTide(tide) {
   return tide?.tideMatch != null && Boolean(tide.fitPhrase);
 }
 
-/** The full view: the written why, the Pro figures, the light and conditions, and a hide's hourly days. */
+/** An ADMIN's access note (access-notes-plan A2), on any window not past; anyone else mounts nothing. */
+function AccessSection({ event, location, state }) {
+  if (!state.isAdmin || event?.past || location.id == null) return null;
+  return <PlaceAccessNote key={location.id} read={state.accessNote} onDrawn={state.askAccessNote} />;
+}
+
+AccessSection.propTypes = {
+  event: placeCardPropTypes.event,
+  location: placeCardPropTypes.location,
+  state: PropTypes.object.isRequired,
+};
+
+/**
+ * The full view: an ADMIN's access note, the written why, the Pro figures, the light and conditions, and a hide's hourly
+ * days.
+ */
 function Rest({
-  view, event, location, isDay, eclipseSight,
+  view, event, location, isDay, eclipseSight, state,
 }) {
   const rated = view.verdict?.state === 'rating';
   return (
     <>
+      <AccessSection event={event} location={location} state={state} />
       {!view.isHide && (
         <PlaceReason
           ownReason={view.ownReason}
@@ -228,8 +245,8 @@ Rest.propTypes = sectionPropTypes;
 /**
  * The place card's CONTENT, shared by the phone's `MapCallout` sheet and the docked `MapPlacePanel`
  * (docs/engineering/one-place-card-plan.md §5). Between the header and the actions: the row of windows, the verdict,
- * what must show under it, the breakdown, the topics, the rating block on a past window, then the written why, the Pro
- * figures, the light, the conditions and a hide's hourly days. It positions nothing and keeps no layout state of its
+ * what must show under it, the breakdown, the topics, the rating block on a past window, then an ADMIN's access note,
+ * the written why, the Pro figures, the light, the conditions and a hide's hourly days. It positions nothing and keeps no layout state of its
  * own: that lives in `usePlaceBodyState`, called by the parent and passed in as `state`.
  *
  * <p>The phone sheet (`arrange`) splits the blocks between its first view (`lead`), its foot (`rating`) and its full
