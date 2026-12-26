@@ -285,6 +285,23 @@ describe('what an earlier view\'s save makes the next one read again', () => {
     expect(fetchAreas).toHaveBeenCalledTimes(areas + 2);
   });
 
+  it.each([
+    ['says so when the other names cannot be read again', () => Promise.reject(new Error('down')), [
+      'Latrigg was saved, but this list couldn\'t be refreshed. Reload the page before editing it again.',
+    ]],
+    ['takes an empty answer as no other names', () => Promise.resolve(null), []],
+  ])('%s', async (_, answer, said) => {
+    const { unmount } = await saveEdit();
+    unmount();
+    view();
+    await waitFor(() => expect(fetchLocationAliases).toHaveBeenCalledTimes(2));
+    fetchLocationAliases.mockImplementation(answer);
+    await settle('resolve', {});
+    await waitFor(() => expect(fetchLocationAliases).toHaveBeenCalledTimes(3));
+    await act(async () => {});
+    expect(notices()).toEqual(said);
+  });
+
   it('reads nothing again for a view that has gone too', async () => {
     const first = await saveEdit();
     first.unmount();
