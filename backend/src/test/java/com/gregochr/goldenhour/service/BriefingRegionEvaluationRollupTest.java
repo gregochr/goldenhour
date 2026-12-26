@@ -728,7 +728,7 @@ class BriefingRegionEvaluationRollupTest {
             slots.add(untouched("Untouched"));
 
             // What this actually proves, and what it does not. Since c7f31e5d both the build path
-            // (BriefingService#bulkScoreResolver) and the serve path (ServedBriefingAssembler
+            // (BriefingBulkResolvers#scores) and the serve path (ServedBriefingAssembler
             // #reEnrichVerdicts) call the SAME EvaluationViewService#getScoresForEnrichmentBulk,
             // which loads forcedFlags via the one loadForcedFlags/stampForced pair — so real
             // build/serve agreement on sampleSufficient/forcedSample is now a property of
