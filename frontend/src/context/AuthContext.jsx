@@ -13,6 +13,7 @@ import { forgetUserRefusals } from '../utils/userRefusals.js';
 import { forgetSchedulerRefusals } from '../utils/schedulerRefusals.js';
 import { forgetPlaceWrites } from '../utils/placeWrites.js';
 import { forgetModelSaves } from '../utils/modelSaves.js';
+import { forgetRunAnswers } from '../utils/paidRuns.js';
 
 const TOKEN_KEY = 'goldenhour_token';
 const REFRESH_KEY = 'goldenhour_refresh';
@@ -82,6 +83,7 @@ function clearAccountCaches() {
   forgetSchedulerRefusals();
   forgetPlaceWrites();
   forgetModelSaves();
+  forgetRunAnswers();
 }
 
 /**

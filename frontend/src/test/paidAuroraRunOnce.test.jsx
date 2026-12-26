@@ -1,8 +1,9 @@
-import { StrictMode, useState } from 'react';
+import { StrictMode } from 'react';
 import PropTypes from 'prop-types';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
-import StartRunPanel, { useStartRunState } from '../components/runs/StartRunPanel.jsx';
+import { useStartRunState } from '../components/runs/StartRunPanel.jsx';
+import StartRunView from './startRunView.jsx';
 import AuroraForecastModal from '../components/AuroraForecastModal.jsx';
 import AuroraSimulateModal from '../components/AuroraSimulateModal.jsx';
 import useStartRun from '../hooks/useStartRun.js';
@@ -47,18 +48,6 @@ const answer = (request, value) => act(async () => { request.resolve(value); });
 const refuse = (request, status) => act(async () => {
   request.reject(Object.assign(new Error('refused'), { response: { status } }));
 });
-
-/** The panel as RunsView holds it: the flags live above it, and the reader can close and reopen it. */
-function View() {
-  const runState = useStartRunState();
-  const [open, setOpen] = useState(true);
-  return (
-    <>
-      <button type="button" data-testid="toggle-panel" onClick={() => setOpen((o) => !o)}>toggle</button>
-      {open && <StartRunPanel runState={runState} onRunStarted={vi.fn()} onFinished={onFinished} onClose={onClose} />}
-    </>
-  );
-}
 
 /** Opens the night selector from the panel and presses Run. */
 async function runAurora() {
@@ -216,7 +205,7 @@ describe('The aurora forecast dialog while its run is out', () => {
 describe('Start a run after the panel is left during an aurora run', () => {
   async function leaveDuringRun() {
     const request = held(runAuroraForecast);
-    const view = render(<View />);
+    const view = render(<StartRunView onFinished={onFinished} onClose={onClose} />);
     await settle();
     await runAurora();
     await leaveAndReturn();
@@ -225,7 +214,7 @@ describe('Start a run after the panel is left during an aurora run', () => {
 
   it('says nothing about a busy run while its own dialog is up', async () => {
     held(runAuroraForecast);
-    render(<View />);
+    render(<StartRunView onFinished={onFinished} onClose={onClose} />);
     await settle();
 
     await runAurora();
@@ -249,7 +238,7 @@ describe('Start a run after the panel is left during an aurora run', () => {
     const { view } = await leaveDuringRun();
     view.unmount();
 
-    render(<View />);
+    render(<StartRunView onFinished={onFinished} onClose={onClose} />);
     await settle();
     await click('start-option-aurora-forecast');
 
@@ -257,15 +246,16 @@ describe('Start a run after the panel is left during an aurora run', () => {
   });
 
   it.each([
-    ['succeeds', (request) => answer(request, { nights: [] })],
-    ['fails', (request) => refuse(request, 500)],
-    ['is refused', (request) => refuse(request, 409)],
-  ])('offers Start again once the run %s', async (_, settleRun) => {
+    ['succeeds', (request) => answer(request, { nights: [] }), ''],
+    ['fails', (request) => refuse(request, 500), 'Aurora forecast run failed. Check the logs for details.'],
+    ['is refused', (request) => refuse(request, 409), BUSY],
+  ])('offers Start again once the run %s, saying what came back', async (_, settleRun, said) => {
     const { request } = await leaveDuringRun();
 
     await settleRun(request);
 
-    expectStartOffered();
+    expect(start()).toHaveAttribute('aria-disabled', 'false');
+    expect(screen.getByTestId('start-run-status').textContent).toBe(said);
   });
 
   it('offers Start again after an answer that came with nothing mounted', async () => {
@@ -273,7 +263,7 @@ describe('Start a run after the panel is left during an aurora run', () => {
     view.unmount();
 
     await answer(request, { nights: [] });
-    render(<View />);
+    render(<StartRunView onFinished={onFinished} onClose={onClose} />);
     await settle();
     await click('start-option-aurora-forecast');
 
@@ -284,7 +274,7 @@ describe('Start a run after the panel is left during an aurora run', () => {
 describe('Start held down on the panel', () => {
   it('sends one request through a quick failure, and another for a fresh press', async () => {
     runBriefing.mockRejectedValue(new Error('refused'));
-    render(<View />);
+    render(<StartRunView onFinished={onFinished} onClose={onClose} />);
     await settle();
     await click('start-option-briefing');
 

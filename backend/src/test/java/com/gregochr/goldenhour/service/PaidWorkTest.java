@@ -15,9 +15,15 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
 import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -112,7 +118,7 @@ class PaidWorkTest {
         rows.skyEval(started, "msgbatch_1", SkyRatingEvalStatus.RUNNING);
         PaidWork work = rows.gate(CLOCK);
 
-        for (PaidWork.Kind kind : PaidWork.Kind.values()) {
+        for (PaidWork.Kind kind : EnumSet.of(PaidWork.Kind.FORECAST, PaidWork.Kind.AURORA)) {
             if (blocks) {
                 assertThatThrownBy(() -> work.begin(kind)).isExactlyInstanceOf(RunInProgressException.class);
             } else {
@@ -181,6 +187,85 @@ class PaidWorkTest {
         rows.runs.clear();
 
         accepted(work, PaidWork.Kind.FORECAST);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "TIDE_BACKFILL, A tide history backfill started at 15:05",
+        "LIGHT_POLLUTION, A light pollution run started at 15:05"})
+    @DisplayName("a claim-only kind refuses until its work has ended, whatever the database holds")
+    void claimOnlyKind(PaidWork.Kind kind, String sentence) {
+        rows.run(NOW, PipelineRunStatus.RUNNING);
+        rows.batch(BatchType.FORECAST, NOW, BatchStatus.SUBMITTED);
+        PaidWork work = rows.gate(CLOCK);
+        List<Runnable> held = new ArrayList<>();
+        work.start(kind, held::add, () -> { });
+
+        refused(work, kind, sentence + STILL);
+        held.getFirst().run();
+        accepted(work, kind);
+    }
+
+    @Test
+    @DisplayName("work that throws still frees its claim")
+    void thrownWork_frees() {
+        PaidWork work = rows.gate(CLOCK);
+        Runnable broken = () -> {
+            throw new IllegalStateException("boom");
+        };
+
+        List<Runnable> held = new ArrayList<>();
+        // Run later, as a thread would, so that only the handed-over task can free the claim.
+        work.start(PaidWork.Kind.TIDE_BACKFILL, held::add, broken);
+
+        assertThatThrownBy(held.getFirst()::run).hasMessage("boom");
+
+        accepted(work, PaidWork.Kind.TIDE_BACKFILL);
+    }
+
+    @Test
+    @DisplayName("work the executor will not take frees its claim")
+    void rejectedWork_frees() {
+        PaidWork work = rows.gate(CLOCK);
+        Executor full = task -> {
+            throw new RejectedExecutionException("full");
+        };
+
+        assertThatThrownBy(() -> work.start(PaidWork.Kind.TIDE_BACKFILL, full, () -> { }))
+                .isInstanceOf(RejectedExecutionException.class);
+
+        accepted(work, PaidWork.Kind.TIDE_BACKFILL);
+    }
+
+    @Test
+    @DisplayName("a step that fails before the work is handed over frees the claim")
+    void failedStep_frees() {
+        PaidWork work = rows.gate(CLOCK);
+        Supplier<String> broken = () -> {
+            throw new IllegalStateException("no job run");
+        };
+
+        assertThatThrownBy(() -> work.startPrepared(PaidWork.Kind.LIGHT_POLLUTION, Runnable::run, broken, made -> { }))
+                .hasMessage("no job run");
+
+        accepted(work, PaidWork.Kind.LIGHT_POLLUTION);
+    }
+
+    @Test
+    @DisplayName("the admin reset forgets submission claims and keeps the claim on work still spending")
+    void reset_keepsClaimOnlyKinds() {
+        PaidWork work = rows.gate(CLOCK);
+        for (PaidWork.Kind kind : PaidWork.Kind.values()) {
+            work.begin(kind);
+        }
+
+        work.reset();
+
+        accepted(work, PaidWork.Kind.FORECAST);
+        accepted(work, PaidWork.Kind.AURORA);
+        accepted(work, PaidWork.Kind.SKY_EVAL);
+        refused(work, PaidWork.Kind.TIDE_BACKFILL, "A tide history backfill started at 15:05" + STILL);
+        refused(work, PaidWork.Kind.LIGHT_POLLUTION, "A light pollution run started at 15:05" + STILL);
     }
 
     @Test

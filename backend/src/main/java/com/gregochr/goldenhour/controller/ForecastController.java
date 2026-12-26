@@ -16,6 +16,7 @@ import com.gregochr.goldenhour.service.EvaluationViewService;
 import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.service.LitePickShaper;
 import com.gregochr.goldenhour.service.LocationService;
+import com.gregochr.goldenhour.service.PaidWork;
 import com.gregochr.goldenhour.service.PickScope;
 import com.gregochr.goldenhour.service.RunProgressTracker;
 import com.gregochr.goldenhour.service.ScheduledForecastService;
@@ -48,7 +49,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.stream.Collectors;
 
@@ -80,6 +80,7 @@ public class ForecastController {
     private final PassedSlotResolver passedSlots;
     private final LitePickShaper litePickShaper;
     private final WarningOverlay warningOverlay;
+    private final PaidWork paidWork;
 
     /**
      * Constructs a {@code ForecastController}.
@@ -97,6 +98,7 @@ public class ForecastController {
      * @param solarEventFreshness       each place's own sunrise or sunset, for "has this slot passed"
      * @param litePickShaper            strips ratings outside a Lite reader's sub-region picks
      * @param warningOverlay            the weather-warning overlay, attached last to every row
+     * @param paidWork                  refuses a second tide backfill while one is running
      */
     public ForecastController(ForecastEvaluationRepository repository,
             LocationService locationService,
@@ -105,7 +107,8 @@ public class ForecastController {
             RunProgressTracker progressTracker, Executor forecastExecutor,
             Clock clock, AsOfEventResolver asOfEventResolver,
             SolarEventFreshness solarEventFreshness, LitePickShaper litePickShaper,
-            WarningOverlay warningOverlay) {
+            WarningOverlay warningOverlay, PaidWork paidWork) {
+        this.paidWork = paidWork;
         this.repository = repository;
         this.locationService = locationService;
         this.scheduledForecastService = scheduledForecastService;
@@ -450,13 +453,17 @@ public class ForecastController {
      * <p>Fetches in 7-day chunks, skipping ranges where data already exists to avoid
      * duplicate WorldTides API charges. The run is tracked as a TIDE {@code JobRunEntity}.
      *
+     * <p>Refused with 409, with a sentence, while an earlier backfill is running (see {@link PaidWork}): two at
+     * once buy the same chunks twice. It does not refuse, and is not refused by, the tide refresh: they meet only in
+     * the backfill's last chunk, and refusing would skip the weekly refresh for a whole week.
+     *
      * @return 202 Accepted with status message
      */
     @PostMapping("/run/tide/backfill")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Map<String, String>> backfillTideData() {
         LOG.info("POST /api/forecast/run/tide/backfill triggered by admin");
-        CompletableFuture.runAsync(() -> scheduledForecastService.backfillTideExtremes(), forecastExecutor);
+        paidWork.start(PaidWork.Kind.TIDE_BACKFILL, forecastExecutor, scheduledForecastService::backfillTideExtremes);
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .body(Map.of("status", "Tide backfill started (12 months, SEASCAPE locations)",
                         "runType", "TIDE"));
