@@ -138,6 +138,168 @@ FocusLossGuard.propTypes = {
 };
 
 /**
+ * Where focus goes as the Ask section opens, closes and loses the control holding it ({@link MapPeekAsk}'s
+ * "Focus never falls to body"). The effects run in the order written: opening or closing, then a lost control, then
+ * the native Escape listener.
+ *
+ * @returns {object} the part's, field's and heading's refs, {@code park()}, and the two "focus was lost" reports
+ */
+function usePeekAskFocus({
+  mode, locked, phase, typedDisabled, buttonRef, doorRef, layersRef, windowsRef,
+}) {
+  const wrapRef = useRef(null);
+  const inputRef = useRef(null);
+  const headingRef = useRef(null);
+  const wasExpanded = useRef(false);
+  const expanded = mode === 'expanded';
+
+  /** Focus to a node that survives the control being pressed. */
+  const park = useCallback(() => wrapRef.current?.focus({ preventScroll: true }), []);
+
+  /**
+   * Where focus goes when the section is gone (S1), by DESTINATION: the minimised line's door when the answer
+   * is what remains (the Ask button is not mounted then), the Ask button when the four buttons are (the
+   * Other windows button when Ask is unreachable and so disabled, which cannot take focus — the same fallback
+   * as {@code MapPhonePeek}'s {@code useAskEntryFocusRef}; the Layers button when no Windows ref was given).
+   */
+  const handOnTarget = () => {
+    if (mode === 'minimised') return doorRef.current;
+    const button = buttonRef.current;
+    return button && !button.disabled ? button : (windowsRef ?? layersRef).current;
+  };
+
+  // Opening: land somewhere deliberate (S3). Closing: hand a parked focus on to the destination.
+  useEffect(() => {
+    if (expanded && !wasExpanded.current) {
+      const active = document.activeElement;
+      if (locked) {
+        // The upsell's heading, whatever held focus: the reader asked to read the upsell.
+        headingRef.current?.focus({ preventScroll: true });
+      } else if (phase === 'empty' && !typedDisabled) {
+        // Whatever holds focus: the pressed Ask button stays mounted, so "only when it was lost" would
+        // never fire. Something settled keeps the old rule below.
+        inputRef.current?.focus({ preventScroll: true });
+      } else if (!active || active === document.body) {
+        park();
+      }
+    }
+    if (!expanded && wasExpanded.current && document.activeElement === wrapRef.current) {
+      handOnTarget()?.focus({ preventScroll: true });
+    }
+    wasExpanded.current = expanded;
+    // `phase`/`typedDisabled` are read at the moment of opening only; the transition is the trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [expanded]);
+
+  // The expanded content unmounted with focus inside it (S2), or the door unmounted under its own press (it
+  // becomes the Layers section) or when a typed question went busy; each reports, from a layout-effect
+  // cleanup, that it held focus. Acted on after the commit that removed it, and only if focus was truly lost:
+  // Layers when the section is what replaced the line, the destination of the close otherwise.
+  const contentLostFocus = useRef(false);
+  const reportContentLost = useCallback(() => { contentLostFocus.current = true; }, []);
+  const doorLostFocus = useRef(false);
+  const reportDoorLost = useCallback(() => { doorLostFocus.current = true; }, []);
+  useEffect(() => {
+    if (!doorLostFocus.current && !contentLostFocus.current) return;
+    const doorLost = doorLostFocus.current;
+    doorLostFocus.current = false;
+    contentLostFocus.current = false;
+    // Defensive: the node is gone, so focus is on <body> unless something else in the same commit has already
+    // taken it (a child effect that focused somewhere deliberate), which this must not undo.
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    const target = doorLost && mode === 'section' ? layersRef.current : handOnTarget();
+    target?.focus({ preventScroll: true });
+  });
+
+  // A native listener, not a React prop: the a11y lint refuses key handlers on a non-interactive node,
+  // and a native one runs before React's own root listener, i.e. before `MapView`'s pane handler has
+  // closed the section and unmounted the field that holds focus.
+  useEffect(() => {
+    const node = wrapRef.current;
+    if (!node) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key !== 'Escape' || event.isComposing || !wasExpanded.current) return;
+      // The pane's own handler stands down for a dialog over the map, and then nothing closes the section:
+      // moving focus off the field for a close that is not coming would only take it from the reader.
+      if (foreignModalOverPaneOf(node)) return;
+      park();
+    };
+    node.addEventListener('keydown', onKeyDown);
+    return () => node.removeEventListener('keydown', onKeyDown);
+  }, [park]);
+
+  return {
+    wrapRef, inputRef, headingRef, park, reportContentLost, reportDoorLost,
+  };
+}
+
+/** A locked reader's expanded section: the upsell and {@code Not now}. */
+function PeekAskUpsell({ headingRef, onDismiss }) {
+  return (
+    <div className="wf-map-peek-ask-body" id={PEEK_ASK_BODY_ID} data-testid="wf-map-peek-ask-body">
+      <div className="wf-ask-upsell-inline" data-testid="wf-map-peek-ask-upsell-inline">
+        <AskUpsellContent
+          headingId="wf-map-peek-ask-upsell-heading"
+          headingRef={headingRef}
+          testIdPrefix="wf-map-peek-ask-upsell"
+        />
+        <button
+          type="button"
+          className="wf-ask-upsell-dismiss"
+          data-testid="wf-map-peek-ask-upsell-dismiss"
+          onClick={onDismiss}
+        >
+          Not now
+        </button>
+      </div>
+    </div>
+  );
+}
+
+PeekAskUpsell.propTypes = {
+  headingRef: objectRefShape.isRequired,
+  onDismiss: PropTypes.func.isRequired,
+};
+
+/** The expanded section: the field row with its ✕, then the conversation and "New conversation". */
+function PeekAskOpen({ inputRef, planActions, onClose }) {
+  return (
+    <>
+      <div className="wf-map-peek-ask-row">
+        <div className="wf-map-peek-ask-field" data-testid="wf-map-peek-ask-field">
+          <AskInputRow inputRef={inputRef} view="map" viewLabel={FALLBACK_VIEW_LABEL} />
+        </div>
+        <CloseButton
+          label="Close Ask"
+          testId="wf-map-peek-ask-x"
+          className="wf-map-peek-ask-x"
+          onClick={onClose}
+        />
+      </div>
+      <div
+        className="wf-map-peek-ask-body"
+        id={PEEK_ASK_BODY_ID}
+        data-testid="wf-map-peek-ask-body"
+      >
+        <AskConversation
+          view="map"
+          viewLabel={FALLBACK_VIEW_LABEL}
+          planActions={planActions}
+        />
+        <AskClearAnswer inputRef={inputRef} />
+      </div>
+    </>
+  );
+}
+
+PeekAskOpen.propTypes = {
+  inputRef: objectRefShape.isRequired,
+  planActions: planActionsShape,
+  onClose: PropTypes.func.isRequired,
+};
+
+/**
  * Ask PhotoCast's part of the phone peek sheet, under the button row
  * (`docs/engineering/ask-photocast-plan.md` §2.7's phone paragraph, F4; `map-mobile-compact-plan.md` C2):
  * the Ask section's body and the one-line minimised answer. The Ask BUTTON is {@link MapPeekAskButton}.
@@ -224,10 +386,6 @@ export default function MapPeekAsk({
   seenError = null, onSeenError = undefined, planActions = undefined,
 }) {
   const ask = useAsk();
-  const wrapRef = useRef(null);
-  const inputRef = useRef(null);
-  const headingRef = useRef(null);
-  const wasExpanded = useRef(false);
   const expanded = mode === 'expanded';
   const {
     phase, typedDisabled, availability, inputError,
@@ -240,82 +398,12 @@ export default function MapPeekAsk({
     if (expanded && seenError !== inputError) onSeenError(inputError);
     else if (!inputError && seenError !== null) onSeenError(null);
   }, [expanded, inputError, seenError, onSeenError]);
-
-  /** Focus to a node that survives the control being pressed. */
-  const park = useCallback(() => wrapRef.current?.focus({ preventScroll: true }), []);
-
-  /**
-   * Where focus goes when the section is gone (S1), by DESTINATION: the minimised line's door when the answer
-   * is what remains (the Ask button is not mounted then), the Ask button when the four buttons are (the
-   * Other windows button when Ask is unreachable and so disabled, which cannot take focus — the same fallback
-   * as {@code MapPhonePeek}'s {@code useAskEntryFocusRef}; the Layers button when no Windows ref was given).
-   */
-  const handOnTarget = () => {
-    if (mode === 'minimised') return doorRef.current;
-    const button = buttonRef.current;
-    return button && !button.disabled ? button : (windowsRef ?? layersRef).current;
-  };
-
-  // Opening: land somewhere deliberate (S3). Closing: hand a parked focus on to the destination.
-  useEffect(() => {
-    if (expanded && !wasExpanded.current) {
-      const active = document.activeElement;
-      if (locked) {
-        // The upsell's heading, whatever held focus: the reader asked to read the upsell.
-        headingRef.current?.focus({ preventScroll: true });
-      } else if (phase === 'empty' && !typedDisabled) {
-        // Whatever holds focus: the pressed Ask button stays mounted, so "only when it was lost" would
-        // never fire. Something settled keeps the old rule below.
-        inputRef.current?.focus({ preventScroll: true });
-      } else if (!active || active === document.body) {
-        park();
-      }
-    }
-    if (!expanded && wasExpanded.current && document.activeElement === wrapRef.current) {
-      handOnTarget()?.focus({ preventScroll: true });
-    }
-    wasExpanded.current = expanded;
-    // `phase`/`typedDisabled` are read at the moment of opening only; the transition is the trigger.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [expanded]);
-
-  // The expanded content unmounted with focus inside it (S2), or the door unmounted under its own press (it
-  // becomes the Layers section) or when a typed question went busy; each reports, from a layout-effect
-  // cleanup, that it held focus. Acted on after the commit that removed it, and only if focus was truly lost:
-  // Layers when the section is what replaced the line, the destination of the close otherwise.
-  const contentLostFocus = useRef(false);
-  const reportContentLost = useCallback(() => { contentLostFocus.current = true; }, []);
-  const doorLostFocus = useRef(false);
-  const reportDoorLost = useCallback(() => { doorLostFocus.current = true; }, []);
-  useEffect(() => {
-    if (!doorLostFocus.current && !contentLostFocus.current) return;
-    const doorLost = doorLostFocus.current;
-    doorLostFocus.current = false;
-    contentLostFocus.current = false;
-    // Defensive: the node is gone, so focus is on <body> unless something else in the same commit has already
-    // taken it (a child effect that focused somewhere deliberate), which this must not undo.
-    const active = document.activeElement;
-    if (active && active !== document.body) return;
-    const target = doorLost && mode === 'section' ? layersRef.current : handOnTarget();
-    target?.focus({ preventScroll: true });
+  // Called after the effect above, so the refusal is recorded before focus moves.
+  const {
+    wrapRef, inputRef, headingRef, park, reportContentLost, reportDoorLost,
+  } = usePeekAskFocus({
+    mode, locked, phase, typedDisabled, buttonRef, doorRef, layersRef, windowsRef,
   });
-
-  // A native listener, not a React prop: the a11y lint refuses key handlers on a non-interactive node,
-  // and a native one runs before React's own root listener, i.e. before `MapView`'s pane handler has
-  // closed the section and unmounted the field that holds focus.
-  useEffect(() => {
-    const node = wrapRef.current;
-    if (!node) return undefined;
-    const onKeyDown = (event) => {
-      if (event.key !== 'Escape' || event.isComposing || !wasExpanded.current) return;
-      // The pane's own handler stands down for a dialog over the map, and then nothing closes the section:
-      // moving focus off the field for a close that is not coming would only take it from the reader.
-      if (foreignModalOverPaneOf(node)) return;
-      park();
-    };
-    node.addEventListener('keydown', onKeyDown);
-    return () => node.removeEventListener('keydown', onKeyDown);
-  }, [park]);
 
   // The ✕ only closes: a settled answer is kept and lands in the minimised line, as Escape and a second press of the
   // Ask button leave it. Ending a conversation is "New conversation", in the body below the answer.
@@ -335,50 +423,10 @@ export default function MapPeekAsk({
       {expanded && <FocusLossGuard onLost={reportContentLost} />}
       {/* ⚠️ FIRST branch: a locked reader's expanded section is the upsell, never the field or the conversation. */}
       {expanded && locked && (
-        <div className="wf-map-peek-ask-body" id={PEEK_ASK_BODY_ID} data-testid="wf-map-peek-ask-body">
-          <div className="wf-ask-upsell-inline" data-testid="wf-map-peek-ask-upsell-inline">
-            <AskUpsellContent
-              headingId="wf-map-peek-ask-upsell-heading"
-              headingRef={headingRef}
-              testIdPrefix="wf-map-peek-ask-upsell"
-            />
-            <button
-              type="button"
-              className="wf-ask-upsell-dismiss"
-              data-testid="wf-map-peek-ask-upsell-dismiss"
-              onClick={() => { park(); onClose(); }}
-            >
-              Not now
-            </button>
-          </div>
-        </div>
+        <PeekAskUpsell headingRef={headingRef} onDismiss={() => { park(); onClose(); }} />
       )}
       {expanded && !locked && (
-        <>
-          <div className="wf-map-peek-ask-row">
-            <div className="wf-map-peek-ask-field" data-testid="wf-map-peek-ask-field">
-              <AskInputRow inputRef={inputRef} view="map" viewLabel={FALLBACK_VIEW_LABEL} />
-            </div>
-            <CloseButton
-              label="Close Ask"
-              testId="wf-map-peek-ask-x"
-              className="wf-map-peek-ask-x"
-              onClick={closeSection}
-            />
-          </div>
-          <div
-            className="wf-map-peek-ask-body"
-            id={PEEK_ASK_BODY_ID}
-            data-testid="wf-map-peek-ask-body"
-          >
-            <AskConversation
-              view="map"
-              viewLabel={FALLBACK_VIEW_LABEL}
-              planActions={planActions}
-            />
-            <AskClearAnswer inputRef={inputRef} />
-          </div>
-        </>
+        <PeekAskOpen inputRef={inputRef} planActions={planActions} onClose={closeSection} />
       )}
       {mode === 'minimised' && (
         <MinimisedLine

@@ -95,11 +95,6 @@
       "count": 1
     }
   },
-  "src/components/map/MapPeekAsk.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/map/MapRegionPanel.jsx": {
     "complexity": {
       "count": 1
