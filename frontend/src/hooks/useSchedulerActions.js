@@ -7,7 +7,7 @@ import {
 } from '../utils/paidRuns.js';
 import useLateSchedulerRefusals from './useLateSchedulerRefusals.js';
 import useLateRefusalToast from './useLateRefusalToast.js';
-import { refusalUnder } from '../utils/schedulerRefusals.js';
+import { refusalUnder, runNowKey } from '../utils/schedulerRefusals.js';
 
 /** How long Run now says "Started" before it is ready again. */
 export const TRIGGER_CONFIRM_MS = 2000;
@@ -41,12 +41,12 @@ function runNowFailure(job, err) {
  * unmounts it before any timer exists, and a timer armed afterwards would belong to nothing. An effect never runs after
  * unmount, and its cleanup clears the timers.
  *
- * <p>A failure that answers after the screen was left is kept in {@code utils/schedulerRefusals.js}, and the Scheduler
+ * <p>A failure whose job's panel is not the open one is said in the toast too. One that answers after the screen was left is kept in {@code utils/schedulerRefusals.js}, and the Scheduler
  * come back to shows it with its job.
  *
  * @param {() => Promise<void>} reload re-reads the jobs after a pause or resume
  * @param {string|null} selectedKey the job whose panel is open
- * @param {(message: string) => void} say shows the toast
+ * @param {(message: string) => void} say shows a refusal in the toast
  * @returns {{stateOf: (jobKey: string) => object, runNow: (job: object) => Promise<void>,
  *   pause: (job: object) => Promise<void>, resume: (job: object) => Promise<void>}}
  */
@@ -55,15 +55,21 @@ export default function useSchedulerActions(reload, selectedKey, say) {
   const stateRef = useRef(state);
   const guards = useRef(new Set());
 
+  // Read when a refusal answers, which may be long after the render that sent the action.
+  const openKey = useRef(selectedKey);
   useEffect(() => {
     stateRef.current = state;
+    openKey.current = selectedKey;
   });
 
   const patch = useCallback((jobKey, changes) => {
     setState((prev) => ({ ...prev, [jobKey]: { ...(prev[jobKey] ?? IDLE_ACTIONS), ...changes } }));
   }, []);
 
-  const showError = useCallback((jobKey, message) => patch(jobKey, { error: message }), [patch]);
+  const showError = useCallback((jobKey, message) => {
+    patch(jobKey, { error: message });
+    if (openKey.current !== jobKey) say(message);
+  }, [patch, say]);
   const { late, begin } = useLateSchedulerRefusals(showError);
   useLateRefusalToast(late, selectedKey, say);
 
@@ -86,7 +92,7 @@ export default function useSchedulerActions(reload, selectedKey, say) {
     if (guards.current.has(guard) || !claimPaidRun(run)) return;
     guards.current.add(guard);
     patch(job.jobKey, { error: null });
-    const refused = begin(job.jobKey);
+    const refused = begin(runNowKey(job.jobKey));
     try {
       await triggerJob(job.jobKey);
       patch(job.jobKey, { triggered: true, triggeredAt: Date.now() });
@@ -127,7 +133,7 @@ export default function useSchedulerActions(reload, selectedKey, say) {
   useSyncExternalStore(subscribePaidRuns, paidRunsVersion);
   const stateOf = (jobKey) => ({
     ...(state[jobKey] ?? IDLE_ACTIONS),
-    error: state[jobKey]?.error ?? refusalUnder(late, jobKey),
+    error: state[jobKey]?.error ?? refusalUnder(late, jobKey) ?? refusalUnder(late, runNowKey(jobKey)),
     pending: isPaidRunOut(schedulerRunKey(jobKey)),
   });
 

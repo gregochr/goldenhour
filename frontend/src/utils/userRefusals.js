@@ -8,6 +8,7 @@ export const userRefusals = store.snapshot;
 /** Called as a write is sent; its key is {@code action:userId}, {@code add:username} or {@code limit}. */
 export const beginUserWrite = store.begin;
 export const keepUserRefusal = store.keep;
+export const isNewestUserWrite = store.isNewest;
 export const forgetUserRefusals = store.forget;
 
 /** An act that has made the last refusal of its opposite out of date. */

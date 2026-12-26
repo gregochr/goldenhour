@@ -456,3 +456,57 @@ describe('a confirmation and Escape', () => {
     expect(onCancel).toHaveBeenCalledTimes(times);
   });
 });
+
+describe('refusals that answer while the Users screen is up', () => {
+  const two = [makeUser(), makeUser({ id: 2, username: 'bea' })];
+  const toast = () => screen.queryByTestId('sub-region-toast')?.textContent ?? '';
+
+  it('are both said in the toast', async () => {
+    const outs = [deferred(), deferred()];
+    updateUserEnabled.mockReturnValueOnce(outs[0].promise).mockReturnValueOnce(outs[1].promise);
+    await renderList(two);
+    await openReader('tom_h');
+    await confirm('disable-user-1', 'Disable');
+    await openReader('bea');
+    await confirm('disable-user-2', 'Disable');
+    await openReader('tom_h');
+
+    await act(async () => outs.forEach((out) => out.reject(refusal('Not now'))));
+
+    expect(toast()).toBe("Couldn't disable tom_h: Not now Couldn't disable bea: Not now");
+  });
+
+  it('say nothing of an older try once a newer one has worked', async () => {
+    const older = deferred();
+    updateUserEmail.mockReturnValueOnce(older.promise).mockResolvedValue({});
+    const save = () => {
+      fireEvent.click(screen.getByTestId('edit-user-1'));
+      fireEvent.change(screen.getByTestId('edit-email-1'), { target: { value: 'new@example.com' } });
+      fireEvent.click(screen.getByTestId('save-edit-1'));
+    };
+    await renderList(two);
+    await openReader('tom_h');
+    save();
+    await openReader('bea');
+    await openReader('tom_h');
+    save();
+    await settle();
+    const said = toast();
+
+    await act(async () => { older.reject(refusal('Not now')); });
+
+    expect(updateUserEmail).toHaveBeenCalledTimes(2);
+    expect(toast()).toBe(said);
+  });
+});
+
+it('does not read a reader again for another reader\'s lock clear', async () => {
+  const out = deferred();
+  shareWhileOut('lock:2', () => out.promise);
+  await onReader({}, LOCKED);
+  const reads = getUserSubRegions.mock.calls.length;
+
+  await act(async () => { out.resolve({}); });
+
+  expect(getUserSubRegions.mock.calls.length).toBe(reads);
+});

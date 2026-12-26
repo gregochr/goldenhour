@@ -41,9 +41,10 @@ import { PANEL_SAVE_OUT_ATTR } from '../hooks/usePanelEscape.js';
  * @param {string} props.cronWords - the job's stored cron in words (UK time)
  * @param {Function} props.onCancel - closes the dialog
  * @param {Function} props.onSwitched - called after the switch succeeded
+ * @param {Function} [props.onSend] - told as the switch is confirmed
  * @param {Function} [props.onFailed] - told a failed switch's sentence
  */
-export function ScheduleSwitchDialog({ job, previewJob, cronWords, onCancel, onSwitched, onFailed }) {
+export function ScheduleSwitchDialog({ job, previewJob, cronWords, onCancel, onSwitched, onSend, onFailed }) {
   const toCron = job.scheduleType === 'SOLAR_OFFSET';
   const [event, setEvent] = useState(previewJob?.solarEvent ?? 'SUNRISE');
   const [offset, setOffset] = useState(String(previewJob?.offsetMinutes ?? ''));
@@ -64,6 +65,7 @@ export function ScheduleSwitchDialog({ job, previewJob, cronWords, onCancel, onS
     sending.current = true;
     setBusy(true);
     setError(null);
+    onSend?.();
     try {
       await switchScheduleType(job.jobKey, switchRequestBody(toCron, event, check));
       onSwitched();
@@ -120,6 +122,7 @@ ScheduleSwitchDialog.propTypes = {
   cronWords: PropTypes.string,
   onCancel: PropTypes.func.isRequired,
   onSwitched: PropTypes.func.isRequired,
+  onSend: PropTypes.func,
   onFailed: PropTypes.func,
 };
 
@@ -136,9 +139,10 @@ ScheduleSwitchDialog.propTypes = {
  * @param {Function} props.onCancel - closes the editor
  * @param {Function} props.onSaved - called after a successful save
  * @param {Function} props.onPartial - called when the cron was saved but the rule was not
+ * @param {Function} [props.onSend] - told as Save is pressed
  * @param {Function} [props.onFailed] - told a failed save's sentence
  */
-export function SolarEditForm({ job, onCancel, onSaved, onPartial, onFailed }) {
+export function SolarEditForm({ job, onCancel, onSaved, onPartial, onSend, onFailed }) {
   const [event, setEvent] = useState(job.solarEvent === 'SUNSET' ? 'SUNSET' : 'SUNRISE');
   // The stored offset stays exactly as stored until the admin moves the slider or changes the event; with none stored the
   // slider starts at its minimum, and says so.
@@ -168,6 +172,7 @@ export function SolarEditForm({ job, onCancel, onSaved, onPartial, onFailed }) {
     sending.current = true;
     setSaving(true);
     setError(null);
+    onSend?.();
     let cronSaved = false;
     try {
       if (cronNeedsSave(job, cron)) {
@@ -230,5 +235,6 @@ SolarEditForm.propTypes = {
   onCancel: PropTypes.func.isRequired,
   onSaved: PropTypes.func.isRequired,
   onPartial: PropTypes.func.isRequired,
+  onSend: PropTypes.func,
   onFailed: PropTypes.func,
 };

@@ -1,9 +1,12 @@
 /**
  * A store for writes refused after the screen or form that sent them had gone. Held by a module, not a component, so
- * that whatever the admin comes back to can say them. Each write is numbered by its key, so that an answer older than
- * a newer try is not said, and one sent before the last sign-out is dropped.
+ * that whatever the admin comes back to can say them.
+ *
+ * <p>⚠️ The one numbering rule: a write is numbered as it is <em>pressed</em>, by its key, and its answer counts only
+ * while that is still the newest number for the key and nobody has signed out since ({@code isNewest}).
  *
  * @returns {object} {@code begin(key)} as a write is sent, {@code keep(token, message)} if it is refused,
+ *   {@code isNewest(token)},
  *   {@code drop(matches)}, {@code markSaid()}, {@code forget()}, and {@code subscribe} and {@code snapshot}
  *   ({@code {key, message, said}} in the order kept; the same array until something changes)
  */
@@ -26,7 +29,10 @@ export default function createRefusalStore() {
     if (next.length !== kept.length) publish(next);
   };
 
+  const isNewest = ({ key, n, session: sentIn }) => sentIn === session && n === tries.get(key);
+
   return {
+    isNewest,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -38,8 +44,9 @@ export default function createRefusalStore() {
       supersede(key);
       return { key, n: tries.get(key), session };
     },
-    keep({ key, n, session: sentIn }, message) {
-      if (sentIn !== session || n !== tries.get(key)) return;
+    keep(token, message) {
+      if (!isNewest(token)) return;
+      const { key } = token;
       publish([...kept.filter((one) => one.key !== key), { key, message, said: false }]);
     },
     markSaid() {

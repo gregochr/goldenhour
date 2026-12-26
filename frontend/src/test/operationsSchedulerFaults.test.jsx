@@ -9,7 +9,7 @@ import SchedulerView from '../components/SchedulerView.jsx';
 import DayTooltip from '../components/scheduler/day/DayTooltip.jsx';
 import { setRewind } from '../utils/rewind.js';
 import { forgetSchedulerRefusals } from '../utils/schedulerRefusals.js';
-import { NIGHTLY, job, jobDetail, lastFire, summaryFor, tideJob } from './schedulerFixtures.js';
+import { NIGHTLY, job, jobDetail, lastFire, pollingJob, summaryFor, tideJob } from './schedulerFixtures.js';
 import { dayData, dayJob } from './schedulerDayFixtures.js';
 import { deferred, elapse, settle } from './schedulerPinsHarness.js';
 
@@ -168,11 +168,6 @@ describe('which refusal is said, and where', () => {
     expect(toast()).toContain(TIDE.displayName);
     await press(`scheduler-row-${TIDE.jobKey}`);
     expect(screen.getByTestId(`schedule-failure-${TIDE.jobKey}`)).toBeInTheDocument();
-    await press(`edit-btn-${TIDE.jobKey}`);
-    cleanup();
-    await mount();
-    await press(`scheduler-row-${TIDE.jobKey}`);
-    expect(screen.queryByTestId(`schedule-failure-${TIDE.jobKey}`)).toBeNull();
   });
 
   it('is kept for a schedule switch that fails after the Scheduler was left', async () => {
@@ -260,5 +255,118 @@ describe('the tooltip on a phone', () => {
       widthOf.mockRestore();
       boxOf.mockRestore();
     }
+  });
+});
+
+describe('one numbering rule for Scheduler refusals', () => {
+  const refuse = async (out, err = new Error('no')) => act(async () => { out.reject(err); });
+  const held = (api) => { const out = deferred(); api.mockReturnValueOnce(out.promise); return out; };
+  const back = async (key) => { cleanup(); await mount(); await press(`scheduler-row-${key}`); };
+  const save = async (value) => {
+    await press(`edit-btn-${TIDE.jobKey}`);
+    fireEvent.change(screen.getByTestId(`edit-input-${TIDE.jobKey}`), { target: { value } });
+    await press(`save-btn-${TIDE.jobKey}`);
+  };
+
+  it('keeps a refused Run now through a Pause pressed after it', async () => {
+    const run = held(triggerJob);
+    pauseJob.mockResolvedValue({});
+    await mount();
+    await press(`scheduler-row-${NIGHTLY}`);
+    await press(`trigger-btn-${NIGHTLY}`);
+    await press(`pause-btn-${NIGHTLY}`);
+    cleanup();
+    await refuse(run);
+
+    await mount();
+
+    expect(toast()).toContain(`Couldn't start ${NIGHT.displayName}.`);
+    await press(`scheduler-row-${NIGHTLY}`);
+    expect(screen.getByTestId('scheduler-split-panel')).toHaveTextContent(`Couldn't start ${NIGHT.displayName}.`);
+  });
+
+  it('says refusals of a job whose panel is not the open one, adding the second to the first', async () => {
+    const [first, second] = [held(pauseJob), held(resumeJob)];
+    await mount();
+    await press(`scheduler-row-${NIGHTLY}`);
+    await press(`pause-btn-${NIGHTLY}`);
+    await press(`scheduler-row-${TIDE.jobKey}`);
+    await press(`resume-btn-${TIDE.jobKey}`);
+    await press(`scheduler-row-${NIGHTLY}`);
+    await refuse(second);
+    await press(`scheduler-row-${TIDE.jobKey}`);
+
+    await refuse(first);
+
+    expect(toast()).toBe(`Couldn't resume ${TIDE.displayName}. Couldn't pause ${NIGHT.displayName}.`);
+  });
+
+  it('names the job of a kept save failure whose words do not', async () => {
+    const polling = pollingJob({ status: 'ACTIVE' });
+    fetchSchedulerJobs.mockResolvedValue([polling]);
+    fetchSchedulerSummary.mockResolvedValue(summaryFor([polling]));
+    const out = held(updateJobSchedule);
+    await mount();
+    await press(`scheduler-row-${polling.jobKey}`);
+    await press(`edit-btn-${polling.jobKey}`);
+    await press(`fixed-delay-${polling.jobKey}-600000`);
+    await press(`save-btn-${polling.jobKey}`);
+    cleanup();
+    await refuse(out, { response: { status: 400, data: { error: 'Too often.' } } });
+
+    await mount();
+
+    expect(toast()).toBe(`${polling.displayName}: Too often.`);
+  });
+
+  it('keeps a save\'s failure when the editor was only opened again', async () => {
+    const out = held(updateJobSchedule);
+    await mount();
+    await press(`scheduler-row-${TIDE.jobKey}`);
+    await save('0 5 * * * *');
+    // Escape with a save out closes the panel; the editor is then opened and nothing saved.
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await settle();
+    await press(`scheduler-row-${TIDE.jobKey}`);
+    await press(`edit-btn-${TIDE.jobKey}`);
+    cleanup();
+    await refuse(out);
+
+    await back(TIDE.jobKey);
+
+    expect(screen.getByTestId(`schedule-failure-${TIDE.jobKey}`)).toBeInTheDocument();
+  });
+
+  it('drops an older save\'s failure once Save has been pressed again', async () => {
+    const older = held(updateJobSchedule);
+    updateJobSchedule.mockReturnValue(deferred().promise);
+    await mount();
+    await press(`scheduler-row-${TIDE.jobKey}`);
+    await save('0 5 * * * *');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await settle();
+    await press(`scheduler-row-${TIDE.jobKey}`);
+    await save('0 6 * * * *');
+
+    await refuse(older);
+    await back(TIDE.jobKey);
+
+    expect(screen.queryByTestId(`schedule-failure-${TIDE.jobKey}`)).toBeNull();
+    expect(toast()).toBe('');
+  });
+
+  it('keeps a refused Pause through a schedule save of the same job', async () => {
+    const out = held(resumeJob);
+    updateJobSchedule.mockReturnValue(deferred().promise);
+    await mount();
+    await press(`scheduler-row-${TIDE.jobKey}`);
+    await press(`resume-btn-${TIDE.jobKey}`);
+    await save('0 5 * * * *');
+    cleanup();
+    await refuse(out);
+
+    await mount();
+
+    expect(toast()).toBe(`Couldn't resume ${TIDE.displayName}.`);
   });
 });

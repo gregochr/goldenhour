@@ -1,12 +1,12 @@
 import { useCallback, useContext } from 'react';
 import useOnScreen from './useOnScreen.js';
-import UsersScreenContext from '../components/users/usersScreenContext.js';
-import { beginUserWrite, keepUserRefusal } from '../utils/userRefusals.js';
+import UsersScreenContext, { RefusalToastContext } from '../components/users/usersScreenContext.js';
+import { beginUserWrite, isNewestUserWrite, keepUserRefusal } from '../utils/userRefusals.js';
 
 /**
  * Where a refused write is said: beside the form that sent it while that is still on screen; in a toast naming what
- * was refused once the form has gone but the Users screen is up; and otherwise on the next Users screen. A newer try
- * of the same thing silences an older one that answers after its form has gone.
+ * was refused once the form has gone but the Users screen is up; and otherwise on the next Users screen. An older try's
+ * answer is not said once its form has gone ({@code utils/refusalStore.js} has the numbering rule).
  *
  * @param {(message: string) => void} [onToast] shows a one-line message; without it a form that has gone always
  *   leaves the refusal for the Users screen's notices
@@ -17,12 +17,13 @@ import { beginUserWrite, keepUserRefusal } from '../utils/userRefusals.js';
 export default function useLateRefusal(onToast) {
   const here = useOnScreen();
   const onScreen = useContext(UsersScreenContext);
+  const addRefusal = useContext(RefusalToastContext);
   return useCallback((key) => {
     const token = beginUserWrite(key);
     return (show, message, toast) => {
       if (here()) show(message);
-      else if (onToast && onScreen()) onToast(toast);
-      else keepUserRefusal(token, toast);
+      else if (!onToast || !onScreen()) keepUserRefusal(token, toast);
+      else if (isNewestUserWrite(token)) (addRefusal ?? onToast)(toast);
     };
-  }, [here, onToast, onScreen]);
+  }, [here, onToast, onScreen, addRefusal]);
 }
