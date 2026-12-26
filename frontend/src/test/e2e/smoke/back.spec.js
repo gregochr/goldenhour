@@ -384,9 +384,10 @@ test.describe('Back closes the top dialog: the Plan surfaces', () => {
     await expectBaseline(page, base);
   });
 
-  // Glance-to-map review H1: the Map's phone sheets portal to <body>, so hiding the pane on Back must close them.
-  // The seeded fixture's warnings sit on single windows (T+1 and T+2 sunset) the card arrival does not choose, so the Regions sheet
-  // stands in for the warning sheet (same mount, same `modal={false}`, no Back layer of its own).
+  // The Map's phone sheets portal to <body>, so none may stay over This week once the view has gone (glance-to-map
+  // review H1). Back takes the Regions sheet down first, then the view. (The seeded fixture's warnings sit on windows
+  // the card arrival does not choose, so the Regions sheet stands in for a warning sheet: same mount, same
+  // `modal={false}`.)
   test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 } });
 
@@ -402,13 +403,20 @@ test.describe('Back closes the top dialog: the Plan surfaces', () => {
       await page.getByTestId('wf-map-peek-lay-regions').click();
       await expect(page.getByTestId('wf-jump-menu')).toBeVisible();
       await expect(page.getByTestId('bottom-sheet-root')).toHaveCount(1);
+      await settled(page, 2);
 
       await page.goBack();
 
-      await expect(page.getByTestId('map-screen')).toBeHidden();
-      await expect(page.getByTestId('this-week-heading')).toBeVisible();
       await expect(page.getByTestId('bottom-sheet-root')).toHaveCount(0);
+      await expect(page.getByTestId('map-screen')).toBeVisible();
+      await settled(page, 1);
+
+      await page.goBack();
+
+      await expect(page.getByTestId('this-week-heading')).toBeVisible();
       await expect(page.getByTestId('wf-jump-menu')).toHaveCount(0);
+      await expect(page.getByTestId('bottom-sheet-root')).toHaveCount(0);
+      await expect(page.getByTestId('map-screen')).toBeHidden();
       await expectBaseline(page, base);
     });
   });

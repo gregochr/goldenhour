@@ -137,7 +137,8 @@ describe('when a lookup can be made', () => {
     act(() => { press(); });
 
     expect(id('lookup')).toHaveTextContent('Looking up…');
-    expect(id('lookup')).toBeDisabled();
+    expect(id('lookup')).toHaveAttribute('aria-disabled', 'true');
+    press();
     fireEvent.keyDown(id('query'), { key: 'Enter' });
     expect(fetchDrivePointPlaces).toHaveBeenCalledTimes(1);
   });
