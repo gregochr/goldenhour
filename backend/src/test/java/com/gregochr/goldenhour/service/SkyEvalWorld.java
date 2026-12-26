@@ -73,13 +73,14 @@ final class SkyEvalWorld {
         SkyRatingEvalService service = new SkyRatingEvalService(mock(EvaluationService.class),
                 mock(CostCalculator.class), mock(GitInfoService.class), repository,
                 mock(SkyRatingEvalResultRepository.class), mock(SkyRatingEvalModelExclusionRepository.class));
-        service.pauseBetweenAttachAttempts(pauses::incrementAndGet);
         return service;
     }
 
     SkyRatingEvalBatchService newBatchService(SkyRatingEvalService service, PaidWork work) {
-        return new SkyRatingEvalBatchService(service, client, mock(BatchRequestFactory.class), scheduling.service,
-                parser, mapper, work, true, 86_400);
+        SkyRatingEvalBatchService built = new SkyRatingEvalBatchService(service, client,
+                mock(BatchRequestFactory.class), scheduling.service, parser, mapper, work, true, 86_400);
+        built.pauseBetweenAttachAttempts(pauses::incrementAndGet);
+        return built;
     }
 
     Runnable timetabled() {

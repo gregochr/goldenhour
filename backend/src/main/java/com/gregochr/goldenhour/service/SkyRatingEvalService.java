@@ -25,7 +25,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -35,7 +34,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalDouble;
 import java.util.Set;
-import java.util.concurrent.locks.LockSupport;
 import java.util.stream.Collectors;
 
 /**
@@ -61,10 +59,6 @@ public class SkyRatingEvalService {
 
     /** How many causes deep the failure message looks for an Anthropic request ID. */
     private static final int REQUEST_ID_CAUSE_DEPTH = 4;
-
-    /** How often saving a batch id is tried, and the wait between tries. */
-    static final int ATTACH_ATTEMPTS = 3;
-    private static final Duration ATTACH_PAUSE = Duration.ofMillis(500);
 
     /**
      * Batch-priced cost of one response for this run's model, as the success path prices it.
@@ -99,7 +93,6 @@ public class SkyRatingEvalService {
     private final SkyRatingEvalResultRepository resultRepository;
     private final SkyRatingEvalModelExclusionRepository exclusionRepository;
     private final ManualSkyCheckClaims claims = new ManualSkyCheckClaims();
-    private Runnable attachPause = () -> LockSupport.parkNanos(ATTACH_PAUSE.toNanos());
 
     /**
      * Constructs the service.
@@ -266,36 +259,14 @@ public class SkyRatingEvalService {
 
     /**
      * Records the Anthropic batch id that runs were sent under, so a restart-surviving reconciler can later match
-     * the batch's results back to them. One write for all of them, tried {@value #ATTACH_ATTEMPTS} times: the batch
-     * is already paid for, and without the id its results cannot be collected.
+     * the batch's results back to them. One write for all of them: all get the id or none does.
      *
      * @param runs    the just-sent runs
      * @param batchId the Anthropic message-batch id
-     * @throws RuntimeException the last failure, when every attempt failed
      */
     public void attachBatchId(List<SkyRatingEvalRunEntity> runs, String batchId) {
-        List<Long> ids = runs.stream().map(SkyRatingEvalRunEntity::getId).toList();
-        for (int attempt = 1; ; attempt++) {
-            try {
-                runRepository.attachBatchId(ids, batchId);
-                runs.forEach(run -> run.setBatchId(batchId));
-                return;
-            } catch (RuntimeException e) {
-                if (attempt == ATTACH_ATTEMPTS) {
-                    LOG.error("Sky-rating eval batch {} WAS SENT but its id could not be saved on runs {} after "
-                            + "{} attempts; collect its results by hand", batchId, ids, attempt, e);
-                    throw e;
-                }
-                LOG.warn("Sky-rating eval batch {}: saving its id failed (attempt {}), retrying", batchId,
-                        attempt, e);
-                attachPause.run();
-            }
-        }
-    }
-
-    /** Replaces the wait between attempts to save a batch id. */
-    void pauseBetweenAttachAttempts(Runnable pause) {
-        attachPause = pause;
+        runRepository.attachBatchId(runs.stream().map(SkyRatingEvalRunEntity::getId).toList(), batchId);
+        runs.forEach(run -> run.setBatchId(batchId));
     }
 
     /**
@@ -312,16 +283,6 @@ public class SkyRatingEvalService {
         } catch (RuntimeException e) {
             LOG.error("Sky-rating eval run {} could not be marked FAILED ({})", run.getId(), reason, e);
         }
-    }
-
-    /**
-     * At start-up, marks FAILED every RUNNING run that has no batch id: whatever was carrying it out has gone. A run
-     * with a batch id is left for the reconciler.
-     */
-    void failRunsInterruptedByRestart() {
-        findRunning().stream()
-                .filter(run -> run.getBatchId() == null || run.getBatchId().isBlank())
-                .forEach(run -> abandon(run, "Interrupted by a restart"));
     }
 
     /**

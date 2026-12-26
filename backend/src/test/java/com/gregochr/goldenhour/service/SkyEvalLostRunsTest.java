@@ -46,20 +46,20 @@ class SkyEvalLostRunsTest {
     @Test
     @DisplayName("two failed saves of the batch id are retried, and every run gets it")
     void attachRetried() {
-        world.writesToFail.set(SkyRatingEvalService.ATTACH_ATTEMPTS - 1);
+        world.writesToFail.set(SkyEvalBatchIdWriter.ATTEMPTS - 1);
 
         SchedulerFireOutcome.Report report = SchedulerFireOutcome.capture(() -> world.batch.runScheduledBatched());
 
         assertThat(report.status()).isEqualTo(SchedulerFireStatus.SUCCEEDED);
         assertThat(stored()).hasSizeGreaterThan(1)
                 .allSatisfy(run -> assertThat(run.getBatchId()).isEqualTo("msgbatch_1"));
-        assertThat(world.pauses).hasValue(SkyRatingEvalService.ATTACH_ATTEMPTS - 1);
+        assertThat(world.pauses).hasValue(SkyEvalBatchIdWriter.ATTEMPTS - 1);
     }
 
     @Test
     @DisplayName("when the batch id cannot be saved the runs fail and name the batch")
     void attachGivenUp() {
-        world.writesToFail.set(SkyRatingEvalService.ATTACH_ATTEMPTS);
+        world.writesToFail.set(SkyEvalBatchIdWriter.ATTEMPTS);
         String reason = "Batch msgbatch_1 was sent but its id could not be saved, so its results will not be "
                 + "collected";
 
@@ -169,7 +169,7 @@ class SkyEvalLostRunsTest {
     @DisplayName("a component scan runs the restart clean-up, and a failing look does not stop start-up")
     void cleanupIsWired() {
         SkyRatingEvalService eval = mock(SkyRatingEvalService.class);
-        doThrow(new IllegalStateException("no database")).when(eval).failRunsInterruptedByRestart();
+        doThrow(new IllegalStateException("no database")).when(eval).findRunning();
         try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
             context.registerBean(SkyRatingEvalService.class, () -> eval);
             ClassPathBeanDefinitionScanner scanner = new ClassPathBeanDefinitionScanner(context);
@@ -180,7 +180,7 @@ class SkyEvalLostRunsTest {
             assertThatCode(context::refresh).doesNotThrowAnyException();
         }
 
-        verify(eval).failRunsInterruptedByRestart();
+        verify(eval).findRunning();
         verifyNoMoreInteractions(eval);
     }
 

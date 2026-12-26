@@ -23,7 +23,10 @@ class SkyRatingEvalRestartCleanup implements SmartInitializingSingleton {
     @Override
     public void afterSingletonsInstantiated() {
         try {
-            evalService.failRunsInterruptedByRestart();
+            // A run with a batch id is left for the reconciler; anything else lost its carrier with the process.
+            evalService.findRunning().stream()
+                    .filter(run -> run.getBatchId() == null || run.getBatchId().isBlank())
+                    .forEach(run -> evalService.abandon(run, "Interrupted by a restart"));
         } catch (RuntimeException e) {
             LOG.error("Could not look for sky-rating eval runs cut off by a restart; start-up continues", e);
         }

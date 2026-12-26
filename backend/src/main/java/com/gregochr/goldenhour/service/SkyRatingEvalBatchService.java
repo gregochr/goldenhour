@@ -74,6 +74,7 @@ public class SkyRatingEvalBatchService {
     private final SunsetEvaluationParser parser;
     private final ObjectMapper objectMapper;
     private final PaidWork paidWork;
+    private final SkyEvalBatchIdWriter batchIds;
     private final boolean batchEnabled;
     private final Duration pollTimeout;
 
@@ -107,8 +108,14 @@ public class SkyRatingEvalBatchService {
         this.parser = parser;
         this.objectMapper = objectMapper;
         this.paidWork = paidWork;
+        this.batchIds = new SkyEvalBatchIdWriter(evalService::attachBatchId);
         this.batchEnabled = batchEnabled;
         this.pollTimeout = Duration.ofSeconds(pollTimeoutSeconds);
+    }
+
+    /** Replaces the wait between attempts to save a batch id. */
+    void pauseBetweenAttachAttempts(Runnable pause) {
+        batchIds.pauseBetweenAttempts(pause);
     }
 
     /**
@@ -164,7 +171,19 @@ public class SkyRatingEvalBatchService {
             return List.of();
         }
         List<RunContext> contexts = new ArrayList<>();
-        String batchId;
+        Optional<String> batchId = send(models, contexts);
+        List<SkyRatingEvalRunEntity> runs = runsOf(contexts);
+        batchId.ifPresent(id -> recordSent(runs, id));
+        return runs;
+    }
+
+    /**
+     * Creates each model's run into {@code contexts} and sends them all in one batch. Whatever goes wrong, no run it
+     * created is left RUNNING with nothing to carry it out.
+     *
+     * @return the batch id, or empty when Anthropic refused the batch and the runs are already FAILED
+     */
+    private Optional<String> send(List<EvaluationModel> models, List<RunContext> contexts) {
         boolean dealtWith = false;
         try {
             for (EvaluationModel model : models) {
@@ -174,42 +193,48 @@ public class SkyRatingEvalBatchService {
             List<BatchCreateParams.Request> requests = buildRequests(contexts);
             LOG.info("Sky-rating eval batch: built {} request(s) across {} model run(s)",
                     requests.size(), contexts.size());
-            try {
-                batchId = batchClient.submit(requests);
-            } catch (RuntimeException e) {
-                LOG.error("Sky-rating eval batch submission failed; marking all runs FAILED", e);
-                contexts.forEach(ctx -> evalService.finalise(ctx.run(), ctx.agg(),
-                        SkyRatingEvalStatus.FAILED, EvaluationFailure.messageOf(e), startMillis(ctx.run())));
-                SchedulerFireOutcome.report(SchedulerFireStatus.FAILED,
-                        "Batch submission failed: " + e.getMessage());
-                dealtWith = true;
-                return runsOf(contexts);
-            }
+            Optional<String> batchId = submit(requests, contexts);
             dealtWith = true;
+            return batchId;
         } finally {
             if (!dealtWith) {
                 contexts.forEach(ctx -> evalService.abandon(ctx.run(),
                         "Never sent: the batch could not be prepared or sent"));
             }
         }
+    }
 
-        // Persist the batch id on every run so the scheduled reconciler picks the batch up even if
-        // this process restarts before it ends — no blocking await, no fire-and-forget thread.
-        List<SkyRatingEvalRunEntity> runs = runsOf(contexts);
+    /** Submits the batch; a refusal marks every run FAILED with the reason and answers empty. */
+    private Optional<String> submit(List<BatchCreateParams.Request> requests, List<RunContext> contexts) {
         try {
-            evalService.attachBatchId(runs, batchId);
+            return Optional.of(batchClient.submit(requests));
+        } catch (RuntimeException e) {
+            LOG.error("Sky-rating eval batch submission failed; marking all runs FAILED", e);
+            contexts.forEach(ctx -> evalService.finalise(ctx.run(), ctx.agg(),
+                    SkyRatingEvalStatus.FAILED, EvaluationFailure.messageOf(e), startMillis(ctx.run())));
+            SchedulerFireOutcome.report(SchedulerFireStatus.FAILED, "Batch submission failed: " + e.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Persists the batch id on every run so the scheduled reconciler picks the batch up even if this process restarts
+     * before it ends: no blocking await, no fire-and-forget thread.
+     */
+    private void recordSent(List<SkyRatingEvalRunEntity> runs, String batchId) {
+        try {
+            batchIds.write(runs, batchId);
         } catch (RuntimeException e) {
             String reason = "Batch " + batchId + " was sent but its id could not be saved, so its results "
                     + "will not be collected";
             runs.forEach(run -> evalService.abandon(run, reason));
             SchedulerFireOutcome.report(SchedulerFireStatus.FAILED, reason);
-            return runs;
+            return;
         }
         LOG.info("Sky-rating eval batch {} submitted for {} run(s); reconciler will finalise them",
                 batchId, runs.size());
         SchedulerFireOutcome.report(SchedulerFireStatus.SUCCEEDED,
                 "Batch submitted for " + runs.size() + (runs.size() == 1 ? " model" : " models"));
-        return runs;
     }
 
     /**
