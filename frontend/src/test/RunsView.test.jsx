@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import {
   chooseAndStart, FIRST_DAY, livePolls, noop, openRun, renderView, restoreRunsView, seedRunsView, tick,
 } from './runsViewHarness.jsx';
+import { completeAuroraRun } from './runsViewMocks.js';
 import RunsView from '../components/runs/RunsView.jsx';
 import { setRewind } from '../utils/rewind.js';
 import {
@@ -833,5 +834,45 @@ describe('Runs: where the live progress sits for the run that is open', () => {
     });
 
     expect(onActiveRunClear).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Runs: an answer that arrives after the view has gone', () => {
+  /** Starts a run, leaves Runs for Users, and hands back the answer to give and the reads made so far. */
+  async function startThenLeave(key, onActiveRunChange = noop) {
+    window.location.hash = '#manage/runs/start';
+    const view = renderView({ onActiveRunChange });
+    await chooseAndStart(key);
+    view.unmount();
+    window.location.hash = '#manage/users';
+    return fetchRuns.mock.calls.length;
+  }
+
+  function expectLeftAlone(reads) {
+    expect(window.location.hash).toBe('#manage/users');
+    expect(fetchRuns).toHaveBeenCalledTimes(reads);
+  }
+
+  it('leaves the address alone and reads nothing for a late aurora answer', async () => {
+    const reads = await startThenLeave('aurora-forecast');
+
+    await act(async () => { completeAuroraRun({ nights: [] }); });
+
+    expectLeftAlone(reads);
+  });
+
+  it.each([
+    ['with a run id, which is still followed', { jobRunId: 77 }, [[77]]],
+    ['with no run id', { status: 'Started.' }, []],
+  ])('leaves the address alone and reads nothing for an answer %s', async (_, answer, followed) => {
+    let finish;
+    enrichBortle.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    const onActiveRunChange = vi.fn();
+    const reads = await startThenLeave('light-pollution', onActiveRunChange);
+
+    await act(async () => { finish(answer); });
+
+    expectLeftAlone(reads);
+    expect(onActiveRunChange.mock.calls).toEqual(followed);
   });
 });

@@ -33,6 +33,10 @@ import { configure } from '@testing-library/react';
 process.env.TZ = 'UTC';
 
 import '@testing-library/jest-dom';
+import { resetPaidRunsForTests } from '../utils/paidRuns.js';
+
+// A test that leaves a paid run unanswered must not leave the next one with the button disabled.
+afterEach(resetPaidRunsForTests);
 
 // Recharts uses ResizeObserver — stub it for JSDOM
 global.ResizeObserver = class ResizeObserver {
