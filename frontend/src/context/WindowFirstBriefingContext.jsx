@@ -7,21 +7,18 @@ import useRegionOrigin, { EMPTY_REGIONS } from '../hooks/useRegionOrigin.js';
 import useRatingLens from '../hooks/useRatingLens.js';
 import useReachLens from '../hooks/useReachLens.js';
 import useReachVerdicts from '../hooks/useReachVerdicts.js';
-import { isTravelDate } from '../utils/conversions.js';
-import { isEventPast } from '../utils/briefingDisplay.js';
-import { buildWindowCards } from '../utils/windowFirstCards.js';
-import { withBaseTimes } from '../utils/baseLight.js';
+import useServedBriefing from '../hooks/useServedBriefing.js';
+import useUpcomingEvents from '../hooks/useUpcomingEvents.js';
+import useWindowCards from '../hooks/useWindowCards.js';
 import { useTodaysLightState } from '../hooks/useTodaysLight.js';
-import { buildHeatStripCards } from '../utils/windowFirstStrip.js';
-import { buildPaneItems } from '../utils/windowFirstAway.js';
 import {
   buildHeatPointSets, buildHeatSpots, buildHeatWindowStates, buildUnratedPointSets,
 } from '../utils/heatSpots.js';
 import { stoodPointSetsOf } from '../utils/mapStandDown.js';
 import { AWAY_TIER_ID } from '../utils/planOrigin.js';
 import { ukDateStr, ukDateStrOffset } from '../utils/mapDates.js';
-import { lastPlanDateStr } from '../utils/comingUpHandoff.js';
-import { buildGroundSets, isShaped } from '../utils/pickScope.js';
+import { buildGroundSets } from '../utils/pickScope.js';
+import { stripScoreRows } from '../utils/liteBriefing.js';
 import { SubRegionStatusProvider } from './SubRegionStatusContext.jsx';
 
 /** Shared empty map, so the context default and the pre-fetch state are identity-stable. */
@@ -38,105 +35,6 @@ const EMPTY_GROUND_SETS = new Map();
 
 /** A stable do-nothing setter, for a provider rendered without the reader's settings (tests). */
 const NOOP = () => {};
-
-const SCORE_ROW_PRO_FIELDS = ['fierySkyPotential', 'goldenHourPotential', 'summary'];
-const SLOT_PRO_FIELDS = ['fierySkyPotential', 'goldenHourPotential', 'claudeSummary', 'claudeHeadline'];
-
-/** A copy of {@code obj} without the named keys. */
-function without(obj, keys) {
-  const copy = { ...obj };
-  for (const k of keys) delete copy[k];
-  return copy;
-}
-
-/**
- * The score rows a Lite reader is served: rating, verdict, triage and light times kept, the Red Sky /
- * Golden Hour potentials and the written why removed (pro-features-gate-plan.md §5.1).
- */
-function stripScoreRows(rows) {
-  return rows.map((row) => without(row, SCORE_ROW_PRO_FIELDS));
-}
-
-/** Slots without the Pro fields. */
-function stripSlots(slots) {
-  return slots.map((slot) => without(slot, SLOT_PRO_FIELDS));
-}
-
-/**
- * The briefing a Lite reader draws from: every slot loses the potentials and the per-location prose.
- * Region prose, ratings and verdicts are untouched. A null briefing stays null.
- */
-function stripBriefingScores(briefing) {
-  if (!briefing || !Array.isArray(briefing.days)) return briefing;
-  return {
-    ...briefing,
-    days: briefing.days.map((day) => ({
-      ...day,
-      ...(Array.isArray(day.eventSummaries) && {
-        eventSummaries: day.eventSummaries.map((ev) => ({
-          ...ev,
-          ...(Array.isArray(ev.regions) && {
-            regions: ev.regions.map((region) => ({
-              ...region,
-              ...(Array.isArray(region.slots) && { slots: stripSlots(region.slots) }),
-            })),
-          }),
-          ...(Array.isArray(ev.unregioned) && { unregioned: stripSlots(ev.unregioned) }),
-        })),
-      }),
-    })),
-  };
-}
-
-const TIDE_BADGE_TYPES = new Set(['SPRING_TIDE', 'KING_TIDE']);
-
-/**
- * Removes, for a Lite reader, the structured fields that relate the tide to the light
- * (docs/engineering/tide-light-pro-plan.md F1): each window's {@code tide.nearestOffset} (and the
- * strip's {@code lightAlignment}, {@code nearestHeight} and {@code eventTime}), the
- * {@code detail} and {@code eventTime} of its spring/king window badges, and big seas'
- * {@code alignedEvent}/{@code gapMinutes}/{@code gapSide} and {@code structures[].aligned}. Only whole
- * fields go; no prose is edited. Defence in depth ahead of the server strip (B1), and it scrubs a
- * pre-B1 body still held in the Lite SWR entry.
- */
-function stripTideLight(briefing) {
-  if (!briefing) return briefing;
-  const stripWindow = (win) => {
-    if (!win) return win;
-    return {
-      ...win,
-      ...(win.tide && { tide: { ...win.tide, nearestOffset: null, lightAlignment: null, nearestHeight: null, eventTime: null } }),
-      ...(Array.isArray(win.badges) && {
-        badges: win.badges.map((b) => (TIDE_BADGE_TYPES.has(b?.type)
-          ? { ...b, detail: null, eventTime: null }
-          : b)),
-      }),
-    };
-  };
-  return {
-    ...briefing,
-    ...(Array.isArray(briefing.days) && {
-      days: briefing.days.map((day) => ({
-        ...day,
-        ...(Array.isArray(day.eventSummaries) && {
-          eventSummaries: day.eventSummaries.map((ev) => (
-            ev?.window ? { ...ev, window: stripWindow(ev.window) } : ev)),
-        }),
-      })),
-    }),
-    ...(Array.isArray(briefing.bigSeas) && {
-      bigSeas: briefing.bigSeas.map((d) => ({
-        ...d,
-        alignedEvent: null,
-        gapMinutes: null,
-        gapSide: null,
-        ...(Array.isArray(d.structures) && {
-          structures: d.structures.map((st) => ({ ...st, aligned: false })),
-        }),
-      })),
-    }),
-  };
-}
 
 const WindowFirstBriefingContext = createContext({
   briefing: null,
@@ -173,55 +71,6 @@ const WindowFirstBriefingContext = createContext({
   comingUpLastSeenDate: undefined,
   setComingUpLastSeenAt: () => {},
 });
-
-/**
- * The events this arm renders: the backend's own ordered, capped list, minus any that have
- * elapsed since the payload was built.
- *
- * <p><b>The list is the backend's answer and this function does not second-guess it.</b> Ordering
- * and the event cap left the client at Phase 3 (`PlanRenderLimits.MAX_VISIBLE_EVENTS`), because
- * the backend scopes the BEST/ALSO picks to exactly this set — and while the two were derived
- * independently a pick could name a window with no card. Re-applying a cap here would be a second
- * opinion about the same question, which is the defect, not the fix.
- *
- * <p><b>What remains is a data-freshness defence, not an aggregation.</b> An SWR-cached payload
- * paints from up to 12h old, over which an event named in it will have passed; the filter drops
- * those. It is deliberately the same `isEventPast` the rest of the app uses, so a stale-cache
- * decision cannot diverge from the rest of the client's idea of "past". Against a fresh payload it
- * is a no-op — the backend applied its own pastness, against a UTC instant, moments earlier.
- *
- * <p><b>The degrade is a walk of the days, uncapped.</b> `renderedEvents` is absent from a payload
- * cached before the field existed and from one served by an older backend mid-deploy; returning
- * nothing there would blank the pane. Uncapped on purpose — the cap is the backend's to own, and
- * restoring a client-side copy for the degrade would reintroduce exactly the constant this phase
- * deleted — but it IS bounded at the last Plan date (T+3, `lastPlanDateStr`), the one date filter the
- * client keeps. The next fetch fixes it within seconds. Absent and empty are different answers, and the
- * payload contract keeps them apart: empty means the projector ran and found no live window.
- *
- * @param {?object} briefing the briefing payload
- * @returns {Array} [{date, targetType}], in render order
- */
-function selectUpcomingEvents(briefing) {
-  const days = briefing?.days || [];
-  const summaryFor = (date, targetType) => days
-    .find((d) => d.date === date)?.eventSummaries
-    ?.find((es) => es.targetType === targetType);
-  // The degrade walk stops at the last day Plan renders (T+3), so a briefing that still carries T+4
-  // cannot put a card the served path would never show on screen for the seconds before the refetch.
-  const lastDate = lastPlanDateStr(ukDateStr());
-  const listed = briefing?.renderedEvents
-    ?? days.filter((d) => d.date <= lastDate).flatMap((d) => (d.eventSummaries || [])
-      .map((es) => ({ date: d.date, targetType: es.targetType })));
-
-  return listed.filter(({ date, targetType }) => {
-    const es = summaryFor(date, targetType);
-    // A named event with no summary is a payload that contradicts itself. Drop it rather than let
-    // a card, a tile or a pick be built from `undefined` further down.
-    // `date` is passed because a day whose slots the coverage filter withdrew carries no time
-    // inside its regions, and the date is then the only evidence the event has happened.
-    return es != null && !isEventPast(es, date);
-  });
-}
 
 /**
  * The window-first subtree's single briefing fetch, and the derivations its rail needs.
@@ -371,7 +220,6 @@ export function WindowFirstBriefingProvider({
   const reachLens = useReachLens(
     todayStr, driveLocked, origin ? AWAY_TIER_ID : null,
   );
-  const defaultLimitMinutes = reachLens.defaultTier.limitMinutes;
   // The bar's second axis, and it lives beside the first for the same reason: the cards are built
   // here, so both gates have to run inside the memo that derives them or the shell would filter a
   // list the provider had already counted. It takes no role — the floor is not a PRO control (see
@@ -393,43 +241,8 @@ export function WindowFirstBriefingProvider({
   // Best bets (`window.pick`) are Pro (plan §3, §7). Same shape: a boolean goes down, the role stops here.
   const picksLocked = !isPro;
 
-  // The briefing the page is drawn from. Unlocked it is THE fetched object (identity kept, so every PRO
-  // memo chain below runs exactly as before); locked it is a copy whose slots lack the scores and the
-  // written why. Region prose is untouched. `rawBriefing` is only ever read here and by the SWR write.
-  const briefing = useMemo(
-    () => (scoresLocked ? stripTideLight(stripBriefingScores(rawBriefing)) : rawBriefing),
-    [rawBriefing, scoresLocked],
-  );
-
-  // Keyed on the briefing OBJECT, not on generatedAt. Keying on the timestamp looks like the
-  // cheaper choice — a poll returning a byte-identical payload still hands back a fresh object —
-  // but generatedAt is the BUILD time, and this payload is re-derived at SERVE time: the window
-  // projection, the picks and each region's confidence are all computed per request. So two
-  // responses can carry the same generatedAt and different content, and the memo would hold the
-  // stale one. What it bought was not re-running a fold over four days and a handful of regions,
-  // which is nothing; it gates no fetch. Correctness at no measurable cost.
-  // One evaluation of the event window, shared by the rail and the cards. The stale-cache pastness
-  // guard has to be applied ONCE: if the rail and the pane each ran their own, a change to either
-  // could leave a card describing a day the rail does not draw, or the reverse — and the pick badge
-  // and the rail's pick flag would then point at different sets. The ordering and the cap are no
-  // longer applied here at all; they arrive on `briefing.renderedEvents`.
-  const { upcomingEvents, travelDayDates } = useMemo(() => {
-    if (!briefing) return { upcomingEvents: [], travelDayDates: new Set() };
-    const upcoming = selectUpcomingEvents(briefing);
-    const dates = [...new Set(upcoming.map((e) => e.date))];
-    return {
-      upcomingEvents: upcoming,
-      travelDayDates: new Set(dates.filter((d) => isTravelDate(d, travelRanges))),
-    };
-  }, [briefing, travelRanges]);
-
-  // The served `allowedLocationIds` as a Set, on a body the server SHAPED by the reader's sub-region picks only.
-  // The window cards (S5b-1, B2) and the heat spots (S5a) both ask it who is outside the picks.
-  const servedAllowedIds = briefing?.allowedLocationIds;
-  const allowedIdSet = useMemo(
-    () => (isShaped(servedAllowedIds) ? new Set(servedAllowedIds) : null),
-    [servedAllowedIds],
-  );
+  const { briefing, allowedIdSet, allowedLocationIds } = useServedBriefing(rawBriefing, scoresLocked);
+  const { upcomingEvents, travelDayDates } = useUpcomingEvents(briefing, travelRanges);
 
   /**
    * The Plan headline recomputed for each drive tier, from the server (reach-scoped-card-plan R2): while a matching
@@ -459,67 +272,23 @@ export function WindowFirstBriefingProvider({
   const baseLight = useMemo(() => ({ light: baseValue, pending: basePending }), [baseValue, basePending]);
   const awayLight = away.light;
 
-  const windowCards = useMemo(
-    () => (briefing
-      ? buildWindowCards(
-        upcomingEvents, briefing.days, todayStr, tomorrowStr, travelDayDates, effectiveReachById,
-        {
-          limitMinutes: reachLens.tier.limitMinutes,
-          reachMeasured,
-          // The lens's own default, which the origin has already moved — so the gate's starting
-          // point and the far mark's meaning stay one judgement (`reachLens.js`'s module rule).
-          defaultLimitMinutes,
-          minRating: ratingLens.minRating,
-          // The origin's scope, applied before either gate: away, a window is about ONE region,
-          // and the lens then chooses within it. Null is home and changes nothing.
-          origin,
-          // Outside the reader's sub-regions (S5b-1): null unless the body is shaped.
-          allowedIds: allowedIdSet,
-          // Whether the reader holds a place in the origin's scope, for an emptied pool's line.
-          locations,
-          // The time each card prints: the base's, or a fallback (F1). Display only.
-          base: baseLight,
-          // The server's headline for each tier (R2), or null until a matching answer is held.
-          reachVerdicts,
-        },
-        picksLocked,
-      )
-      : []),
-    [briefing, upcomingEvents, travelDayDates, todayStr, tomorrowStr, effectiveReachById, reachMeasured,
-      reachLens.tier.limitMinutes, defaultLimitMinutes,
-      ratingLens.minRating, origin, picksLocked, allowedIdSet, reachVerdicts, locations, baseLight],
-  );
-
-  /**
-   * The heat strip's thumbnails (up to eight), chronological and travel days included.
-   *
-   * <p>Derived after the cards and FROM them, because every word a thumbnail prints about a window
-   * is already on that window's card — deriving them independently would give the strip and the
-   * row it opens two chances to disagree about one night. Away days have no card and keep their
-   * slot here, which is why the event list is the spine rather than the card list.
-   *
-   * <p>It replaces {@code railTiles} outright (plan D1, owner-confirmed 2026-08-18): the strip is
-   * the rail's job done at the window list's own grain.
-   */
-  const heatStripCards = useMemo(
-    () => (briefing
-      ? withBaseTimes(buildHeatStripCards(
-        upcomingEvents, windowCards, travelDayDates, briefing.days, todayStr,
-      ), baseLight)
-      : []),
-    [briefing, upcomingEvents, windowCards, travelDayDates, todayStr, baseLight],
-  );
-
-  // The pane's ordered contents — the cards with the away days folded back in where they fall. It
-  // is derived HERE rather than in the shell for the same reason the cards are: the away days and
-  // the cards are two views of one event array, and a second evaluation of the travel filter is a
-  // second chance for them to disagree about which days exist. Since M5 its one reader is the
-  // empty-state line, which is a question about the pane and not about the cards — see the
-  // module header for why that is still worth a derivation.
-  const paneItems = useMemo(
-    () => buildPaneItems(upcomingEvents, windowCards, travelDayDates),
-    [upcomingEvents, windowCards, travelDayDates],
-  );
+  const { windowCards, heatStripCards, paneItems } = useWindowCards({
+    briefing,
+    upcomingEvents,
+    travelDayDates,
+    todayStr,
+    tomorrowStr,
+    reach: {
+      map: effectiveReachById,
+      measured: reachMeasured,
+      tier: reachLens.tier,
+      defaultTier: reachLens.defaultTier,
+    },
+    frame: { origin, allowedIds: allowedIdSet, locations, baseLight },
+    minRating: ratingLens.minRating,
+    reachVerdicts,
+    picksLocked,
+  });
 
   // The score rows every published form derives from: rating, displayVerdict, triage and the light
   // times are kept, the three Pro fields are not. Identity kept when unlocked.
@@ -611,19 +380,6 @@ export function WindowFirstBriefingProvider({
   const heatGroundSets = useMemo(
     () => (allowedIdSet ? buildGroundSets(heatSpotList, upcomingEvents, scoresLoaded) : EMPTY_GROUND_SETS),
     [allowedIdSet, heatSpotList, upcomingEvents, scoresLoaded],
-  );
-
-  /**
-   * The briefing's served {@code allowedLocationIds}: an array (possibly empty) on a response the server
-   * SHAPED by this reader's sub-region picks, {@code null} on every other (Pro, Admin, enforcement off,
-   * or no briefing yet). <b>"Shaped" is {@code Array.isArray} of this and nothing else</b> — never the
-   * role, never a membership test against the list: an empty array is a shaped body with zero picks.
-   * Memoised on the list itself so a re-render that changes nothing keeps the identity.
-   */
-  const rawAllowedIds = briefing?.allowedLocationIds;
-  const allowedLocationIds = useMemo(
-    () => (isShaped(rawAllowedIds) ? rawAllowedIds : null),
-    [rawAllowedIds],
   );
 
   const value = useMemo(

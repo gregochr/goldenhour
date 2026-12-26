@@ -66,22 +66,12 @@ final class CloudAugmentation {
         if (base.weather() == null) {
             return base;
         }
-        double lat = point.lat();
-        double lon = point.lon();
-        int solarAzimuth = point.solarAzimuth();
-        LocalDateTime eventTime = point.eventTime();
-        CloudApproachData approach;
-        if (cloudCache != null && cloudCache.size() > 0) {
-            approach = openMeteoService.fetchCloudApproachDataFromCache(
-                    lat, lon, solarAzimuth, eventTime, currentTime, base.targetType(),
-                    base.weather().windDirectionDegrees(),
-                    base.weather().windSpeedMs().doubleValue(), cloudCache);
-        } else {
-            approach = openMeteoService.fetchCloudApproachData(
-                    lat, lon, solarAzimuth, eventTime, currentTime, base.targetType(),
-                    base.weather().windDirectionDegrees(),
-                    base.weather().windSpeedMs().doubleValue(), jobRun);
-        }
+        var query = new DirectionalCloudFetcher.ApproachQuery(point.lat(), point.lon(), point.solarAzimuth(),
+                point.eventTime(), currentTime, base.targetType(), base.weather().windDirectionDegrees(),
+                base.weather().windSpeedMs().doubleValue());
+        CloudApproachData approach = cloudCache != null && cloudCache.size() > 0
+                ? openMeteoService.fetchCloudApproachDataFromCache(query, cloudCache)
+                : openMeteoService.fetchCloudApproachData(query, jobRun);
         return approach != null ? base.withCloudApproach(approach) : base;
     }
 }
