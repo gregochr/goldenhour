@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import LocationManagementView from '../components/LocationManagementView.jsx';
 
+vi.mock('../api/locationNotesApi', async () => (await import('./locationManagementMocks.js')).locationNotesApiMock());
 vi.mock('../api/forecastApi', async () => (await import('./locationManagementMocks.js')).forecastApiMock());
 vi.mock('../api/regionApi', async () => (await import('./locationManagementMocks.js')).regionApiMock());
 vi.mock('../api/areaApi', async () => (await import('./locationManagementMocks.js')).areaApiMock());

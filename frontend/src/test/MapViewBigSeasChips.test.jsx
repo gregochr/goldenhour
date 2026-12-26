@@ -9,6 +9,7 @@
  * is frozen on Thursday 22 Oct, so both Saturday events are ahead.
  */
 import './mapViewQuietMocks.jsx';
+import { fakeMap } from './mapViewLeafletMocks.jsx';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
@@ -17,38 +18,16 @@ import {
   act, fireEvent, render, screen,
 } from '@testing-library/react';
 
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  return { default: { icon, divIcon, point }, icon, divIcon, point };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
 const VIEWPORT = { pad: () => ({ contains: () => true }) };
 let mockZoom = 9;
 const zoomHandlers = [];
 const mockMapInstance = { getZoom: () => mockZoom };
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div>{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: (handlers) => {
-    zoomHandlers.push(handlers);
-    return mockMapInstance;
-  },
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500 }),
-    getZoom: () => mockZoom,
-    getBounds: () => VIEWPORT,
-    once: () => {},
-    off: () => {},
-    flyTo: () => {},
-    fitBounds: () => {},
-  }),
-}));
+fakeMap.containerTestId = undefined;
+fakeMap.events = (handlers) => {
+  zoomHandlers.push(handlers);
+  return mockMapInstance;
+};
+fakeMap.extras = { getContainer: () => ({ clientHeight: 500 }), getZoom: () => mockZoom, getBounds: () => VIEWPORT };
 
 vi.mock('../components/MapHeatLayer.jsx', () => ({ default: () => <div /> }));
 const labelProps = { last: null, extra: null };

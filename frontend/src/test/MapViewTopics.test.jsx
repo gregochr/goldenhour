@@ -10,6 +10,7 @@
  * <p>Thursday 22 Oct 2026. Fixed dates, the wall clock frozen.
  */
 import './mapViewQuietMocks.jsx';
+import { fakeMap } from './mapViewLeafletMocks.jsx';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
@@ -18,34 +19,9 @@ import {
   act, fireEvent, render, screen, within,
 } from '@testing-library/react';
 
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  const svg = (options) => ({ options });
-  return { default: { icon, divIcon, point, svg }, icon, divIcon, point, svg };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
 const VIEWPORT = { pad: () => ({ contains: () => true }) };
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="mock-leaflet">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => null,
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500 }),
-    getZoom: () => 9,
-    getBounds: () => VIEWPORT,
-    once: () => {},
-    off: () => {},
-    flyTo: () => {},
-    fitBounds: () => {},
-    removeLayer: () => {},
-  }),
-}));
+fakeMap.containerTestId = 'mock-leaflet';
+fakeMap.extras = { getContainer: () => ({ clientHeight: 500 }), getBounds: () => VIEWPORT, removeLayer: () => {} };
 
 vi.mock('../components/MapHeatLayer.jsx', () => ({ default: () => <div /> }));
 

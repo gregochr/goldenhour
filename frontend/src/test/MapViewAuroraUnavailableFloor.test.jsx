@@ -46,25 +46,11 @@
  * stand-down lens and a drive-time filter both stand, and the admin "unknown" lens — the one thing
  * this change of event turns off that a reader can see — goes.
  */
+import './mapViewLeafletMocks.jsx';
+import { rosterHeat } from './rosterHeat.js';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, fireEvent, within, waitFor } from '@testing-library/react';
-
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  return { default: { icon, divIcon, point }, icon, divIcon, point };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => null,
-  useMap: () => ({ eachLayer: () => {}, getContainer: () => ({ clientHeight: 500, clientWidth: 800 }) }),
-}));
 
 let mockRole = 'PRO_USER';
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: mockRole }) }));
@@ -173,21 +159,6 @@ async function liveScoresLoaded() {
 async function endAlert() {
   serverStatus = ALL_CLEAR;
   await act(async () => { focusPastGap(); });
-}
-
-/** A roster join over the rendered locations, so the heat field is offered and the counts footer mounts. */
-function heatFor(locations) {
-  const spots = locations.map((l) => ({ id: l.id, name: l.name, lat: l.lat, lng: l.lon, rid: l.regionName ?? 'North East' }));
-  return {
-    enabled: true,
-    hasHome: false,
-    spots,
-    areaSpots: spots,
-    pointsByKey: new Map(),
-    windows: [],
-    areaBounds: [[54.3, -3.4], [55.7, -1.3]],
-    catalogueBounds: [[54.3, -3.4], [56.4, -1.3]],
-  };
 }
 
 /**
@@ -402,7 +373,7 @@ describe('the Map tab, when the alert ends while it is in aurora mode', () => {
     };
     const WITH_UNSCORED = [...LOCATIONS, ROTHBURY];
     // Only this test needs a roster join: the counts footer's N is what counts the drawn places.
-    const HEAT_UNSCORED = heatFor(WITH_UNSCORED);
+    const HEAT_UNSCORED = rosterHeat(WITH_UNSCORED);
 
     beforeEach(() => { mockRole = 'ADMIN'; });
 

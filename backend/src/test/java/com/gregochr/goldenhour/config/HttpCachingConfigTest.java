@@ -167,6 +167,13 @@ class HttpCachingConfigTest {
     }
 
     @Test
+    @DisplayName("The admin access notes are never ETag-filtered (admin only, no-store)")
+    void adminLocationNotesAreNeverFiltered() {
+        assertThat(filter.shouldNotFilter(get("/api/admin/location-notes/7"))).isTrue();
+        assertThat(filter.shouldNotFilter(get("/api/admin/location-notes"))).isTrue();
+    }
+
+    @Test
     @DisplayName("Only the region drive-time matrix is revalidatable under /api/regions")
     void regionWhitelistIsTheMatrixAlone() {
         // Exact match, so the matrix's entry cannot pull the region list or a write path in with

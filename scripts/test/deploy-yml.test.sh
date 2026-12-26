@@ -36,7 +36,7 @@ assert_contains "the password comes from a secret" "$ENV_BLOCK" 'SMOKE_DEPLOY_PA
 assert_contains "SMOKE_ENFORCE comes from a repository variable" "$ENV_BLOCK" 'SMOKE_ENFORCE: ${{ vars.SMOKE_ENFORCE }}'
 assert_contains "SMOKE_LOGIN_REQUIRED comes from a repository variable" "$ENV_BLOCK" 'SMOKE_LOGIN_REQUIRED: ${{ vars.SMOKE_LOGIN_REQUIRED }}'
 
-assert_file_has "30 minute command timeout (R5)" "$DEPLOY" "command_timeout: 30m"
+assert_file_has "40 minute command timeout (R5)" "$DEPLOY" "command_timeout: 40m"
 assert_file_has "one deploy at a time (R8): the group" "$DEPLOY" "group: prod-deploy"
 assert_file_has "one deploy at a time (R8): never cancelled" "$DEPLOY" "cancel-in-progress: false"
 
@@ -74,7 +74,7 @@ PIN_LINE="$(line_of 'if [ -f docker-compose.override.yml ]')"
 for n in BACKUP_LINE NGINX_LINE COMPOSE_LINE GUARD_LINE PULL_LINE UP_LINE RECORD_LINE PIN_LINE; do
     [[ -n "${!n}" ]] || bad "could not find the line for ${n}"
 done
-PREFLIGHT_LINE="$(line_of 'PORT_FLOOR="$(timeout')"
+PREFLIGHT_LINE="$(line_of 'PORT_FLOOR="$(timeout --kill-after=10 "$PREFLIGHT_LIMIT_SECONDS"')"
 assert_eq "the port preflight runs before the configuration is written" 1 \
     "$([[ "${PREFLIGHT_LINE:-999999}" -lt "$NGINX_LINE" ]] && echo 1 || echo 0)"
 assert_eq "the pin guard comes first" 1 "$([[ "$PIN_LINE" -lt "$BACKUP_LINE" ]] && echo 1 || echo 0)"

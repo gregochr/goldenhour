@@ -10,31 +10,13 @@
  * fixture's dates must not rot.
  */
 import { quiet } from './mapViewQuietMocks.jsx';
-import { corner, mountCorner, removeCorner } from './mapViewCornerMocks.js';
+import { mountCorner, removeCorner } from './mapViewCornerMocks.js';
+import './mapViewCameraMocks.jsx';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import { act, render, screen, fireEvent, } from '@testing-library/react';
-
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => null,
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500 }),
-    getZoom: () => 9,
-    once: () => {},
-    off: () => {},
-    flyTo: () => {},
-    fitBounds: () => {},
-    addControl: () => {},
-    _corner: corner.el,
-  }),
-}));
 
 /** The field, as a probe that records the `dim` it is handed. */
 const heatLayerCalls = [];

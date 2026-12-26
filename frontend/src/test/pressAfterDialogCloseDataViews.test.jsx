@@ -15,6 +15,7 @@ import {
 // The list-and-panel views change the panel and the address in one press: held back after a closing dialog, neither
 // moves until both can, so the screen is never left half changed.
 
+vi.mock('../api/locationNotesApi', async () => (await import('./locationManagementMocks.js')).locationNotesApiMock());
 vi.mock('../api/regionApi.js');
 vi.mock('../api/forecastApi.js');
 vi.mock('../api/areaApi.js');

@@ -230,6 +230,49 @@ function TestingRows({ data, allTime }) {
 TestingRows.propTypes = { data: PropTypes.object.isRequired, allTime: PropTypes.bool };
 
 /**
+ * One type's row, the same in both tables: the swatch and the toggle that picks the type (its hit area stretched over
+ * the whole row), then the latest spend. The table's own cells follow as children.
+ */
+function TypeRow({ row, grid, picked, selected, onSelect, children }) {
+  const on = picked.includes(row.type);
+  const key = row.type.toLowerCase();
+  return (
+    <div
+      role="row"
+      className={`${grid} relative border-b border-line/60 py-2.5 text-row hover:bg-chip/40 ${on ? 'bg-on/8' : ''}`}
+      data-testid={`runs-cost-row-${key}`}
+    >
+      <span role="cell" className="flex min-w-0 items-center gap-2">
+        <i className={`size-2 shrink-0 rounded-xs ${typeStyle(row.type).swatch}`} aria-hidden="true" />
+        <button
+          type="button"
+          aria-pressed={on}
+          className="min-w-0 cursor-pointer text-left font-semibold text-ink after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
+          onClick={() => onSelect(toggleType(selected, row.type))}
+          data-testid={`runs-cost-row-${key}-toggle`}
+        >
+          {row.label}
+        </button>
+      </span>
+      <span role="cell" className="text-right tabular-nums" data-testid={`runs-cost-row-${key}-last`}>
+        {formatGbp(row.lastGbp)}
+        {row.costComplete === false && <small className="block text-kicker text-caution">so far</small>}
+      </span>
+      {children}
+    </div>
+  );
+}
+
+TypeRow.propTypes = {
+  row: PropTypes.object.isRequired,
+  grid: PropTypes.string.isRequired,
+  picked: PropTypes.arrayOf(PropTypes.string).isRequired,
+  selected: PropTypes.string,
+  onSelect: PropTypes.func.isRequired,
+  children: PropTypes.node.isRequired,
+};
+
+/**
  * The all-time table: no prior period, so only Type, Spend and the daily sparkline; the total row is the spend and its
  * dollar equivalent. The rows are served biggest spend first.
  */
@@ -250,36 +293,11 @@ function AllTimeTable({ data, selected, onSelect }) {
           <span role="columnheader" className="text-right">Spend</span>
           <span role="columnheader" className="@max-[640px]:hidden">Daily, {data.rangeDays} days</span>
         </div>
-        {data.types.map((row) => {
-          const on = picked.includes(row.type);
-          const key = row.type.toLowerCase();
-          return (
-            <div
-              key={row.type}
-              role="row"
-              className={`${GRID_ALL} relative border-b border-line/60 py-2.5 text-row hover:bg-chip/40 ${on ? 'bg-on/8' : ''}`}
-              data-testid={`runs-cost-row-${key}`}
-            >
-              <span role="cell" className="flex min-w-0 items-center gap-2">
-                <i className={`size-2 shrink-0 rounded-xs ${typeStyle(row.type).swatch}`} aria-hidden="true" />
-                <button
-                  type="button"
-                  aria-pressed={on}
-                  className="min-w-0 cursor-pointer text-left font-semibold text-ink after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
-                  onClick={() => onSelect(toggleType(selected, row.type))}
-                  data-testid={`runs-cost-row-${key}-toggle`}
-                >
-                  {row.label}
-                </button>
-              </span>
-              <span role="cell" className="text-right tabular-nums" data-testid={`runs-cost-row-${key}-last`}>
-                {formatGbp(row.lastGbp)}
-                {row.costComplete === false && <small className="block text-kicker text-caution">so far</small>}
-              </span>
-              <span role="cell" className="@max-[640px]:hidden"><Sparkline values={typeSeries(data, row.type)} type={row.type} allTime /></span>
-            </div>
-          );
-        })}
+        {data.types.map((row) => (
+          <TypeRow key={row.type} row={row} grid={GRID_ALL} picked={picked} selected={selected} onSelect={onSelect}>
+            <span role="cell" className="@max-[640px]:hidden"><Sparkline values={typeSeries(data, row.type)} type={row.type} allTime /></span>
+          </TypeRow>
+        ))}
         {testingOf(data) ? <TestingRows data={data} allTime /> : (
         <div className={`${GRID_ALL} py-2.5 text-row font-semibold`} role="row" data-testid="runs-cost-total">
           <span role="cell">Total</span>
@@ -337,39 +355,14 @@ export default function CostChangeTable({ data, selected, onSelect }) {
           <span role="columnheader" className="@max-[640px]:hidden">Why</span>
           <span role="columnheader" className="@max-[640px]:hidden">Daily, {2 * n} days</span>
         </div>
-        {data.types.map((row) => {
-          const on = picked.includes(row.type);
-          const key = row.type.toLowerCase();
-          return (
-            <div
-              key={row.type}
-              role="row"
-              className={`${GRID} relative border-b border-line/60 py-2.5 text-row hover:bg-chip/40 ${on ? 'bg-on/8' : ''}`}
-              data-testid={`runs-cost-row-${key}`}
-            >
-              <span role="cell" className="flex min-w-0 items-center gap-2">
-                <i className={`size-2 shrink-0 rounded-xs ${typeStyle(row.type).swatch}`} aria-hidden="true" />
-                <button
-                  type="button"
-                  aria-pressed={on}
-                  className="min-w-0 cursor-pointer text-left font-semibold text-ink after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-focus max-[639px]:min-h-11"
-                  onClick={() => onSelect(toggleType(selected, row.type))}
-                  data-testid={`runs-cost-row-${key}-toggle`}
-                >
-                  {row.label}
-                </button>
-              </span>
-              <span role="cell" className="text-right tabular-nums" data-testid={`runs-cost-row-${key}-last`}>
-                {formatGbp(row.lastGbp)}
-                {row.costComplete === false && <small className="block text-kicker text-caution">so far</small>}
-              </span>
-              <span role="cell" className="text-right tabular-nums text-ink-2 @max-[640px]:hidden">{formatGbp(row.priorGbp)}</span>
-              <span role="cell" className="text-right"><Change delta={row.deltaGbp} percent={row.deltaPercent} testId={`runs-cost-row-${key}-change`} /></span>
-              <span role="cell" className="text-row text-ink-2 @max-[640px]:hidden" data-testid={`runs-cost-row-${key}-why`}>{whyText(row)}</span>
-              <span role="cell" className="@max-[640px]:hidden"><Sparkline values={typeSeries(data, row.type)} type={row.type} /></span>
-            </div>
-          );
-        })}
+        {data.types.map((row) => (
+          <TypeRow key={row.type} row={row} grid={GRID} picked={picked} selected={selected} onSelect={onSelect}>
+            <span role="cell" className="text-right tabular-nums text-ink-2 @max-[640px]:hidden">{formatGbp(row.priorGbp)}</span>
+            <span role="cell" className="text-right"><Change delta={row.deltaGbp} percent={row.deltaPercent} testId={`runs-cost-row-${row.type.toLowerCase()}-change`} /></span>
+            <span role="cell" className="text-row text-ink-2 @max-[640px]:hidden" data-testid={`runs-cost-row-${row.type.toLowerCase()}-why`}>{whyText(row)}</span>
+            <span role="cell" className="@max-[640px]:hidden"><Sparkline values={typeSeries(data, row.type)} type={row.type} /></span>
+          </TypeRow>
+        ))}
         {testingOf(data) ? <TestingRows data={data} /> : (
         <div className={`${GRID} py-2.5 text-row font-semibold`} role="row" data-testid="runs-cost-total">
           <span role="cell">Total</span>
