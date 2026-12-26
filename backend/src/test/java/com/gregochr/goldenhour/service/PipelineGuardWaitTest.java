@@ -1,0 +1,440 @@
+package com.gregochr.goldenhour.service;
+
+import com.gregochr.goldenhour.config.SchedulerConfig;
+import com.gregochr.goldenhour.entity.CycleType;
+import com.gregochr.goldenhour.entity.PipelineRunEntity;
+import com.gregochr.goldenhour.entity.SchedulerFireTrigger;
+import com.gregochr.goldenhour.entity.SchedulerJobStatus;
+import com.gregochr.goldenhour.repository.ForecastBatchRepository;
+import com.gregochr.goldenhour.service.batch.BatchRetryService;
+import com.gregochr.goldenhour.service.batch.BatchSubmissionSummary;
+import com.gregochr.goldenhour.service.batch.ForecastBatchSubmissionOutcome;
+import com.gregochr.goldenhour.service.batch.ScheduledBatchEvaluationService;
+import com.gregochr.goldenhour.service.batch.WeatherPrefetchReport;
+import com.gregochr.goldenhour.service.notification.AdminAlertService;
+import com.gregochr.goldenhour.service.pipeline.PipelineOrchestrator;
+import com.gregochr.goldenhour.service.pipeline.PipelineRunService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.ScheduledFuture;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
+
+/**
+ * A timetabled forecast cycle that finds the submission guard held: it is re-fired every minute, up to ten
+ * tries, through the real {@link DynamicSchedulerService} (so pause and the fire log are the real ones) over a
+ * recording task scheduler and a manual clock.
+ */
+class PipelineGuardWaitTest {
+
+    private static final String NIGHTLY = ForecastCycleJobs.NIGHTLY_JOB;
+    private static final String EVENING = ForecastCycleJobs.EVENING_JOB;
+    private static final String FREE = "submitted";
+
+    private final DynamicSchedulerWorld world = new DynamicSchedulerWorld();
+    private final List<CycleType> runs = new ArrayList<>();
+    private final List<String> submissions = new ArrayList<>();
+    private final List<String> alerts = new ArrayList<>();
+    private Instant now = DynamicSchedulerWorld.NOW;
+    private boolean guardHeld;
+    private boolean takenAfterTheCheck;
+    private WeatherPrefetchReport abort;
+    private PipelineOrchestrator orchestrator;
+    private int ran;
+
+    private final class ManualClock extends Clock {
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+    }
+
+    @BeforeEach
+    void setUp() {
+        PipelineRunService runService = mock(PipelineRunService.class,
+                withSettings().stubOnly().defaultAnswer(call -> {
+                    if ("startRun".equals(call.getMethod().getName())) {
+                        CycleType type = call.getArgument(0);
+                        runs.add(type);
+                        PipelineRunEntity run = new PipelineRunEntity(type, now);
+                        run.setId((long) runs.size());
+                        return run;
+                    }
+                    if ("findById".equals(call.getMethod().getName())) {
+                        return Optional.empty();
+                    }
+                    if ("anyRunStartedAfter".equals(call.getMethod().getName())) {
+                        return false;
+                    }
+                    return null;
+                }));
+        ScheduledBatchEvaluationService batches = mock(ScheduledBatchEvaluationService.class);
+        when(batches.isForecastSubmissionRunning()).thenAnswer(call -> guardHeld);
+        when(batches.currentOpenMeteoCoolOff()).thenReturn(Optional.empty());
+        when(batches.submitForecastBatchForPipelineRun(anyLong(), any(), any(), anyBoolean(), any()))
+                .thenAnswer(call -> {
+                    boolean dropped = guardHeld || takenAfterTheCheck;
+                    submissions.add(dropped ? "dropped" : FREE);
+                    if (dropped) {
+                        return ForecastBatchSubmissionOutcome.dropped();
+                    }
+                    BatchSubmissionSummary summary = new BatchSubmissionSummary(0, 0, List.of());
+                    return abort == null ? ForecastBatchSubmissionOutcome.ran(summary)
+                            : ForecastBatchSubmissionOutcome.ran(summary, abort);
+                });
+        AdminAlertService alertService = mock(AdminAlertService.class, withSettings().stubOnly()
+                .defaultAnswer(call -> {
+                    if ("sendCycleNotSubmittedAlert".equals(call.getMethod().getName())) {
+                        alerts.add(call.getArgument(0) + " | " + call.getArgument(1));
+                    }
+                    return null;
+                }));
+        orchestrator = new PipelineOrchestrator(runService, batches, mock(BriefingService.class),
+                mock(ForecastBatchRepository.class), new ManualClock(), task -> { }, Duration.ofMillis(1),
+                Duration.ofHours(1), world.service, mock(BatchRetryService.class), alertService,
+                mock(LocationFailureService.class));
+        world.service.registerJobTarget(NIGHTLY, orchestrator::runNightlyCycle);
+        world.service.registerJobTarget(EVENING, orchestrator::runEveningCycle);
+    }
+
+    /** Arms the job's timetable and answers the run of its next timetabled fire. */
+    private Runnable timetabled(String jobKey) {
+        if (!world.rows.containsKey(jobKey)) {
+            world.add(jobKey, SchedulerJobStatus.ACTIVE);
+        }
+        int before = world.armed.size();
+        world.service.scheduleJob(world.rows.get(jobKey));
+        return world.armed.get(before).task();
+    }
+
+    /** Runs the one-shot armed last, moving the clock to when it was due, and answers whether there was one. */
+    private boolean tryAgain() {
+        if (world.armed.size() <= ran) {
+            return false;
+        }
+        ran = world.armed.size();
+        now = now.plus(Duration.ofMinutes(1));
+        world.armed.get(ran - 1).task().run();
+        return true;
+    }
+
+    private void fire(Runnable task) {
+        int before = world.armed.size();
+        ran = before;
+        task.run();
+    }
+
+    private long oneShots() {
+        return world.fireLog.stream().filter(line -> line.equals("start " + NIGHTLY + " RETRY")).count();
+    }
+
+    private String lastEnd() {
+        return world.fireLog.get(world.fireLog.size() - 1);
+    }
+
+    @ParameterizedTest(name = "guard freed before try {0}")
+    @CsvSource({"1", "5", "10"})
+    void freedDuringTheWait(int freedAt) {
+        Runnable timetable = timetabled(NIGHTLY);
+        guardHeld = true;
+
+        fire(timetable);
+
+        assertThat(runs).isEmpty();
+        assertThat(lastEnd()).isEqualTo("end SKIPPED Waiting for the submission guard — try 1 of 10 at 10:01 UTC");
+        for (int i = 1; i < freedAt; i++) {
+            assertThat(tryAgain()).isTrue();
+        }
+        assertThat(runs).isEmpty();
+        guardHeld = false;
+        assertThat(tryAgain()).isTrue();
+        assertThat(tryAgain()).isFalse();
+        assertThat(runs).containsExactly(CycleType.NIGHTLY);
+        assertThat(submissions).containsExactly(FREE);
+        assertThat(oneShots()).isEqualTo(freedAt);
+        assertThat(alerts).isEmpty();
+    }
+
+    @Test
+    @DisplayName("never freed: ten tries one minute apart, then it runs, is dropped and the admins are told once")
+    void neverFreed() {
+        Runnable timetable = timetabled(NIGHTLY);
+        guardHeld = true;
+
+        fire(timetable);
+        while (tryAgain()) {
+            assertThat(oneShots()).isLessThanOrEqualTo(10);
+        }
+
+        assertThat(oneShots()).isEqualTo(10);
+        assertThat(now).isEqualTo(DynamicSchedulerWorld.NOW.plus(Duration.ofMinutes(10)));
+        assertThat(runs).containsExactly(CycleType.NIGHTLY);
+        assertThat(submissions).containsExactly("dropped");
+        assertThat(lastEnd()).isEqualTo("end SKIPPED Dropped — another forecast submission was already running");
+        assertThat(alerts).containsExactly(NIGHTLY + " | The NIGHTLY forecast cycle (" + NIGHTLY + ") did not "
+                + "submit: another forecast submission was still running after 10 tries, one every 1 minute. Its "
+                + "pipeline run is FAILED and nothing else will try it again.");
+    }
+
+    @Test
+    @DisplayName("the guard taken between a try's check and the claim is today's drop, with no alert")
+    void takenBetweenCheckAndClaim() {
+        Runnable timetable = timetabled(NIGHTLY);
+        guardHeld = true;
+        fire(timetable);
+        guardHeld = false;
+        takenAfterTheCheck = true;
+
+        tryAgain();
+
+        assertThat(submissions).containsExactly("dropped");
+        assertThat(tryAgain()).isFalse();
+        assertThat(alerts).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Run now with the guard held is dropped at once, as before, with no wait and no alert")
+    void runNowNeverWaits() {
+        world.add(NIGHTLY, SchedulerJobStatus.ACTIVE);
+        guardHeld = true;
+
+        world.service.triggerNow(NIGHTLY);
+        tryAgain();
+
+        assertThat(submissions).containsExactly("dropped");
+        assertThat(tryAgain()).isFalse();
+        assertThat(alerts).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a catch-up fire waits like a timetabled one")
+    void catchUpWaits() {
+        world.add(NIGHTLY, SchedulerJobStatus.ACTIVE);
+        guardHeld = true;
+
+        SchedulerFireOutcome.capture(SchedulerFireTrigger.CATCH_UP, orchestrator::runNightlyCycle);
+
+        assertThat(runs).isEmpty();
+        assertThat(world.armed).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("paused while waiting: the queued try is dropped and resuming does not bring it back")
+    void pausedAndResumed() {
+        Runnable timetable = timetabled(NIGHTLY);
+        guardHeld = true;
+        fire(timetable);
+        int queued = world.armed.size() - 1;
+
+        world.service.pause(NIGHTLY);
+        world.service.resume(NIGHTLY);
+        guardHeld = false;
+        world.armed.get(queued).task().run();
+
+        assertThat(runs).isEmpty();
+        assertThat(lastEnd()).isEqualTo("end SKIPPED Paused after it was queued");
+        assertThat(oneShots()).isEqualTo(1);
+    }
+
+    @ParameterizedTest(name = "status {0}")
+    @CsvSource({"PAUSED", "DISABLED_BY_CONFIG"})
+    @DisplayName("a job no longer active stops the wait at the next try")
+    void switchedOffWhileWaiting(SchedulerJobStatus status) {
+        Runnable timetable = timetabled(NIGHTLY);
+        guardHeld = true;
+        fire(timetable);
+
+        world.rows.get(NIGHTLY).setStatus(status);
+        guardHeld = false;
+        tryAgain();
+
+        assertThat(runs).isEmpty();
+        assertThat(lastEnd()).isEqualTo("end SKIPPED Stopped waiting — the job is paused or switched off");
+        assertThat(tryAgain()).isFalse();
+    }
+
+    @Test
+    @DisplayName("re-timing the job does not end the wait")
+    void retimedWhileWaiting() {
+        Runnable timetable = timetabled(NIGHTLY);
+        guardHeld = true;
+        fire(timetable);
+        int queued = world.armed.size() - 1;
+
+        world.service.updateSchedule(NIGHTLY, "0 30 3 * * MON", null);
+        guardHeld = false;
+        world.armed.get(queued).task().run();
+
+        assertThat(runs).containsExactly(CycleType.NIGHTLY);
+    }
+
+    @Test
+    @DisplayName("a second timetabled fire while waiting takes the wait over: one run, not two")
+    void secondTimetabledFire() {
+        Runnable timetable = timetabled(NIGHTLY);
+        guardHeld = true;
+        fire(timetable);
+        Runnable first = world.armed.get(world.armed.size() - 1).task();
+        timetable.run();
+        Runnable second = world.armed.get(world.armed.size() - 1).task();
+        guardHeld = false;
+
+        first.run();
+        assertThat(lastEnd()).isEqualTo("end SKIPPED Stopped waiting — another NIGHTLY cycle has started");
+        second.run();
+
+        assertThat(runs).containsExactly(CycleType.NIGHTLY);
+    }
+
+    @Test
+    @DisplayName("a fire of the same cycle that goes ahead meanwhile ends the wait")
+    void anotherFireStarted() {
+        Runnable timetable = timetabled(NIGHTLY);
+        guardHeld = true;
+        fire(timetable);
+        Runnable queued = world.armed.get(world.armed.size() - 1).task();
+        guardHeld = false;
+        timetable.run();
+
+        queued.run();
+
+        assertThat(runs).containsExactly(CycleType.NIGHTLY);
+        assertThat(lastEnd()).isEqualTo("end SKIPPED Stopped waiting — another NIGHTLY cycle has started");
+    }
+
+    @Test
+    @DisplayName("a Run now dropped during the wait leaves the wait going")
+    void droppedRunNowDuringTheWait() {
+        Runnable timetable = timetabled(NIGHTLY);
+        guardHeld = true;
+        fire(timetable);
+        Runnable queued = world.armed.get(world.armed.size() - 1).task();
+        world.service.triggerNow(NIGHTLY);
+        world.armed.get(world.armed.size() - 1).task().run();
+        guardHeld = false;
+
+        queued.run();
+
+        assertThat(submissions).containsExactly("dropped", FREE);
+    }
+
+    @Test
+    @DisplayName("the evening cycle and the morning's wait side by side and each runs once")
+    void eveningMeetsMorning() {
+        Runnable morning = timetabled(NIGHTLY);
+        Runnable evening = timetabled(EVENING);
+        guardHeld = true;
+        morning.run();
+        Runnable morningTry = world.armed.get(world.armed.size() - 1).task();
+        evening.run();
+        Runnable eveningTry = world.armed.get(world.armed.size() - 1).task();
+        guardHeld = false;
+
+        morningTry.run();
+        eveningTry.run();
+
+        assertThat(runs).containsExactly(CycleType.NIGHTLY, CycleType.EVENING);
+    }
+
+    @ParameterizedTest(name = "try at {0}: runs {1}")
+    @CsvSource({"2031-01-06T23:59:00Z, 1", "2031-01-07T00:00:00Z, 0", "2031-01-07T00:00:30Z, 0"})
+    @DisplayName("an evening wait ends once the UK day is over")
+    void eveningLimit(Instant tryAt, int expected) {
+        now = Instant.parse("2031-01-06T23:58:00Z");
+        Runnable timetable = timetabled(EVENING);
+        guardHeld = true;
+        fire(timetable);
+        guardHeld = false;
+        now = tryAt;
+
+        world.armed.get(world.armed.size() - 1).task().run();
+
+        assertThat(runs).hasSize(expected);
+        if (expected == 0) {
+            assertThat(lastEnd()).isEqualTo(
+                    "end SKIPPED Stopped waiting — it is past 23:59 UK time and the overnight cycle owns tomorrow");
+        }
+    }
+
+    @Test
+    @DisplayName("in summer the UK day ends at 23:00 UTC")
+    void eveningLimitInBritishSummerTime() {
+        now = Instant.parse("2031-06-06T22:58:00Z");
+        Runnable timetable = timetabled(EVENING);
+        guardHeld = true;
+        fire(timetable);
+        guardHeld = false;
+        now = Instant.parse("2031-06-06T23:00:00Z");
+
+        world.armed.get(world.armed.size() - 1).task().run();
+
+        assertThat(runs).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a cool-off abort after a wait still arms its retry, and that retry neither waits nor alerts")
+    void coolOffAfterAWait() {
+        Runnable timetable = timetabled(NIGHTLY);
+        guardHeld = true;
+        fire(timetable);
+        guardHeld = false;
+        abort = new WeatherPrefetchReport(List.of(), 42, 0, "none returned",
+                new OpenMeteoClient.CoolOffState(OpenMeteoClient.CoolOffReason.TIMEOUTS,
+                        DynamicSchedulerWorld.NOW.plus(Duration.ofMinutes(9))));
+
+        tryAgain();
+
+        assertThat(lastEnd()).startsWith("end FAILED Weather pre-fetch aborted, retry at 10:11 UTC");
+        Runnable coolOffRetry = world.armed.get(world.armed.size() - 1).task();
+        guardHeld = true;
+        int armedBefore = world.armed.size();
+        coolOffRetry.run();
+        assertThat(world.armed).hasSize(armedBefore);
+        assertThat(submissions).containsExactly(FREE, "dropped");
+        assertThat(alerts).isEmpty();
+    }
+
+    @Test
+    @DisplayName("shutting down drops a waiting try from the real scheduler's queue")
+    void shutdownDropsAWaitingTry() {
+        ThreadPoolTaskScheduler scheduler = new SchedulerConfig().dynamicTaskScheduler();
+        scheduler.initialize();
+        ScheduledFuture<?> waiting = scheduler.schedule(() -> {
+            throw new AssertionError("ran");
+        }, Instant.parse("2999-01-01T00:00:00Z"));
+
+        scheduler.shutdown();
+
+        assertThat(scheduler.getScheduledThreadPoolExecutor().getQueue()).isEmpty();
+        assertThat(waiting.isCancelled()).isTrue();
+    }
+}

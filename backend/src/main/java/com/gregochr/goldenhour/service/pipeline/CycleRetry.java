@@ -15,6 +15,7 @@ import com.gregochr.goldenhour.service.batch.RetrySelection;
 import com.gregochr.goldenhour.service.batch.RetrySubmitResult;
 import com.gregochr.goldenhour.service.batch.ScheduledBatchEvaluationService;
 import com.gregochr.goldenhour.service.batch.WeatherPrefetchReport;
+import com.gregochr.goldenhour.service.notification.AdminAlertService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -33,7 +34,8 @@ import java.util.function.Consumer;
  * and runs that try. There are two: a whole cycle whose weather pre-fetch aborted into a short Open-Meteo
  * cool-off is armed to run once more, and a cycle's failed requests are re-submitted once in the
  * {@code RETRY_FAILED} phase, whose rows this class writes. The other phases, and starting and failing a
- * run, are the orchestrator's; COMPLETED and DEGRADED are {@link CycleFinisher}'s. Log lines go to the
+ * run, are the orchestrator's; COMPLETED and DEGRADED are {@link CycleFinisher}'s. A cycle put off because
+ * another submission holds the guard is {@link CycleGuardWait}'s, which this class owns. Log lines go to the
  * orchestrator's logger.
  *
  * <p><b>Nothing is paid for twice.</b> A cycle retry is armed only by an abort, never by a fire that is
@@ -80,6 +82,7 @@ final class CycleRetry {
     private final Clock clock;
     private final CycleBatchWaiter batchWaiter;
     private final Consumer<CycleType> rerun;
+    private final CycleGuardWait guardWait;
 
     /**
      * @param pipelineRunService              run lookups and the retry's phase rows
@@ -87,14 +90,15 @@ final class CycleRetry {
      * @param batchRetryService               selects and re-submits failed requests
      * @param scheduledBatchEvaluationService reads the Open-Meteo cool-off in force
      * @param dynamicSchedulerService         arms the cycle retry; {@code null} arms none
+     * @param adminAlertService               told when a wait for the submission guard runs out
      * @param clock                           the orchestrator's clock
      * @param batchWaiter                     waits for the retry batch
      * @param rerun                           runs a cycle of a type on the orchestrator itself
      */
     CycleRetry(PipelineRunService pipelineRunService, ForecastBatchRepository forecastBatchRepository,
             BatchRetryService batchRetryService, ScheduledBatchEvaluationService scheduledBatchEvaluationService,
-            DynamicSchedulerService dynamicSchedulerService, Clock clock, CycleBatchWaiter batchWaiter,
-            Consumer<CycleType> rerun) {
+            DynamicSchedulerService dynamicSchedulerService, AdminAlertService adminAlertService, Clock clock,
+            CycleBatchWaiter batchWaiter, Consumer<CycleType> rerun) {
         this.pipelineRunService = pipelineRunService;
         this.forecastBatchRepository = forecastBatchRepository;
         this.batchRetryService = batchRetryService;
@@ -103,6 +107,27 @@ final class CycleRetry {
         this.clock = clock;
         this.batchWaiter = batchWaiter;
         this.rerun = rerun;
+        this.guardWait = new CycleGuardWait(scheduledBatchEvaluationService, dynamicSchedulerService,
+                adminAlertService, clock, rerun);
+    }
+
+    /**
+     * See {@link CycleGuardWait#defers}.
+     *
+     * @param cycleType the cycle about to run
+     * @return {@code true} when the cycle has been put off
+     */
+    boolean defersForGuard(CycleType cycleType) {
+        return guardWait.defers(cycleType);
+    }
+
+    /**
+     * See {@link CycleGuardWait#alertIfGivenUp}.
+     *
+     * @param cycleType the cycle whose submission was dropped
+     */
+    void dropped(CycleType cycleType) {
+        guardWait.alertIfGivenUp(cycleType);
     }
 
     /**
@@ -139,7 +164,7 @@ final class CycleRetry {
      */
     Instant scheduleCycleRetry(Long runId, CycleType cycleType, OpenMeteoClient.CoolOffState coolOff) {
         if (coolOff == null || dynamicSchedulerService == null
-                || SchedulerFireOutcome.currentTrigger() == SchedulerFireTrigger.RETRY
+                || SchedulerFireOutcome.currentTrigger() == SchedulerFireTrigger.RETRY && !guardWait.isReFire()
                 || coolOff.reason() == OpenMeteoClient.CoolOffReason.DAILY_LIMIT) {
             return null;
         }

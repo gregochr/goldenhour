@@ -369,7 +369,7 @@ public class PipelineOrchestrator {
         this.dynamicSchedulerService = dynamicSchedulerService;
         this.locationFailureService = locationFailureService;
         this.cycleRetry = new CycleRetry(pipelineRunService, forecastBatchRepository, batchRetryService,
-                scheduledBatchEvaluationService, dynamicSchedulerService, clock, batchWaiter,
+                scheduledBatchEvaluationService, dynamicSchedulerService, adminAlertService, clock, batchWaiter,
                 this::runCycleOfType);
         this.finisher = new CycleFinisher(pipelineRunService, adminAlertService, almanacService,
                 askReadyPrecompute, backgroundExecutor);
@@ -512,6 +512,9 @@ public class PipelineOrchestrator {
     public void runCycle(CycleType cycleType,
             CandidateCollectionStrategy candidateStrategy,
             EligibilityPolicy eligibilityPolicy) {
+        if (cycleRetry.defersForGuard(cycleType)) {
+            return;
+        }
         PipelineRunEntity run = pipelineRunService.startRun(cycleType);
         SchedulerFireOutcome.linkPipelineRun(run.getId());
         SubmitResult submitted;
@@ -530,6 +533,7 @@ public class PipelineOrchestrator {
             // because another run held the guard. Do not dispatch the wait/brief tail:
             // there are no batches of this run's own to wait for, and briefing now would
             // brief from stale cache while the winning run is still in flight.
+            cycleRetry.dropped(cycleType);
             return;
         }
         if (submitted == SubmitResult.RETRY_SCHEDULED) {
@@ -644,6 +648,8 @@ public class PipelineOrchestrator {
      *
      * <p>The collect + submit <em>logic</em> is one shared implementation in the
      * batch service; only this phase recording differs by cycle.
+     *
+     * <p><b>A timetabled cycle first waits for a held guard</b> ({@link CycleGuardWait}), before it has a run.
      *
      * <p><b>A dropped submission fails the run outright.</b> The batch service's
      * submission guard is a single {@code AtomicBoolean} shared by every trigger

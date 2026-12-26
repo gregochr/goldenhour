@@ -300,14 +300,33 @@ class PipelineOrchestratorBatchWaitTest {
                 timedOut("FORECAST_BATCH_WAIT", "0 of 1 batches reached a terminal status")));
     }
 
+    private static final String POLL_FAILED =
+            "WARN Pipeline run 42: a poll of the batch set failed, trying again until the deadline"
+                    + " !java.lang.IllegalStateException: ";
+
+    private void failingPoll(Instant clockAfter, String message) {
+        polls.add(new Poll(clockAfter, new IllegalStateException(message), List.of()));
+    }
+
+    /** The journal of the first failed read and of the next read after it. */
+    private static List<String> firstFailure(Instant read, String message) {
+        return List.of(POLL_FAILED + message, "clock " + read, "ForecastBatchRepository.findByPipelineRunId(42)");
+    }
+
+    /** The journal of a later failed read: not logged again. */
+    private static List<String> laterFailure(Instant read) {
+        return List.of("clock " + read, "ForecastBatchRepository.findByPipelineRunId(42)");
+    }
+
     @ParameterizedTest(name = "fails on poll {0}")
     @CsvSource({"1", "2"})
-    void aPollThatThrowsFailsTheRunAtOnce(int failing) {
-        IllegalStateException down = new IllegalStateException("db down");
+    @DisplayName("one failed read is logged, slept on and tried again")
+    void oneFailedReadIsTriedAgain(int failing) {
         if (failing == 2) {
             poll(null, batch(BatchStatus.SUBMITTED, T0));
         }
-        polls.add(new Poll(null, down, List.of()));
+        failingPoll(null, "db down");
+        poll(null, batch(BatchStatus.COMPLETED, T0));
 
         resume();
 
@@ -315,20 +334,87 @@ class PipelineOrchestratorBatchWaitTest {
         if (failing == 2) {
             before.addAll(again(T0, "0 of 1"));
         }
-        assertJournal(joined(before, tailFailed("java.lang.IllegalStateException", "db down")));
+        assertJournal(joined(before, firstFailure(T0, "db down"),
+                waitComplete("1 of 1 batches reached a terminal status"), briefingTail()));
     }
 
     @Test
-    @DisplayName("a failed waiting-text write fails the run")
+    @DisplayName("many failed reads are logged once, between good reads too")
+    void manyFailedReadsLogOnce() {
+        failingPoll(null, "db down");
+        failingPoll(null, "db down");
+        poll(null, batch(BatchStatus.SUBMITTED, T0));
+        failingPoll(null, "db down again");
+        poll(null, batch(BatchStatus.COMPLETED, T0));
+
+        resume();
+
+        assertJournal(joined(opening(PipelinePhase.FORECAST_BATCH_WAIT, T0), firstFailure(T0, "db down"),
+                laterFailure(T0), again(T0, "0 of 1"), laterFailure(T0),
+                waitComplete("1 of 1 batches reached a terminal status"), briefingTail()));
+    }
+
+    @Test
+    @DisplayName("reads that keep failing time out at the deadline last read, naming the last state seen")
+    void failingReadsTimeOutAtTheSameDeadline() {
+        Instant first = T0.minusSeconds(3600);
+        Instant deadline = first.plus(BUDGET);
+        poll(T0, batch(BatchStatus.SUBMITTED, first), batch(BatchStatus.COMPLETED, first));
+        failingPoll(deadline, "db down");
+        failingPoll(deadline.plusMillis(1), "db down");
+
+        resume();
+
+        assertJournal(joined(opening(PipelinePhase.FORECAST_BATCH_WAIT, T0), again(T0, "1 of 2"),
+                firstFailure(deadline, "db down"), List.of("clock " + deadline.plusMillis(1)),
+                timedOut("FORECAST_BATCH_WAIT", "1 of 2 batches reached a terminal status")));
+    }
+
+    @Test
+    @DisplayName("with no read ever succeeding the deadline is the entry read plus the budget")
+    void neverRead() {
+        Instant deadline = T0.plus(BUDGET);
+        failingPoll(deadline, "db down");
+        failingPoll(deadline.plusMillis(1), "db down");
+
+        resume();
+
+        assertJournal(joined(opening(PipelinePhase.FORECAST_BATCH_WAIT, T0), firstFailure(deadline, "db down"),
+                List.of("clock " + deadline.plusMillis(1)),
+                timedOut("FORECAST_BATCH_WAIT", "batch status never read")));
+    }
+
+    @Test
+    @DisplayName("a failed waiting-text write is logged and the wait goes on")
     void waitingTextThatThrows() {
         waitingOnFailure = "no row";
         poll(null, batch(BatchStatus.SUBMITTED, T0));
+        poll(null, batch(BatchStatus.COMPLETED, T0));
 
         resume();
 
         assertJournal(joined(opening(PipelinePhase.FORECAST_BATCH_WAIT, T0),
                 List.of("clock " + T0, "PipelineRunService.updateWaitingOn(42, forecast batch set "
-                        + "(0 of 1 complete))"), tailFailed("java.lang.IllegalStateException", "no row")));
+                        + "(0 of 1 complete))", POLL_FAILED + "no row", "clock " + T0,
+                        "ForecastBatchRepository.findByPipelineRunId(42)"),
+                waitComplete("1 of 1 batches reached a terminal status"), briefingTail()));
+    }
+
+    @Test
+    @DisplayName("a waiting-text write that always fails still times out at the deadline")
+    void waitingTextThatAlwaysThrows() {
+        Instant deadline = T0.plus(BUDGET);
+        waitingOnFailure = "no row";
+        poll(T0, batch(BatchStatus.SUBMITTED, T0));
+        poll(deadline.plusMillis(1), batch(BatchStatus.SUBMITTED, T0));
+
+        resume();
+
+        assertJournal(joined(opening(PipelinePhase.FORECAST_BATCH_WAIT, T0),
+                List.of("clock " + T0, "PipelineRunService.updateWaitingOn(42, forecast batch set "
+                        + "(0 of 1 complete))", POLL_FAILED + "no row", "clock " + T0,
+                        "ForecastBatchRepository.findByPipelineRunId(42)", "clock " + deadline.plusMillis(1)),
+                timedOut("FORECAST_BATCH_WAIT", "0 of 1 batches reached a terminal status")));
     }
 
     /** Nothing here waits: both intervals are refused by the sleep before it starts. */
