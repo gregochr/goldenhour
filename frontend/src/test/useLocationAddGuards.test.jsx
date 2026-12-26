@@ -13,6 +13,7 @@ vi.mock('../api/forecastApi.js', () => ({
 
 import { addLocation, geocodePlace, enrichLocation } from '../api/forecastApi.js';
 import useLocationAdd from '../hooks/useLocationAdd.js';
+import { setAddOut } from '../utils/addInFlight.js';
 import { deferred, start } from './locationHookKit.js';
 
 const POINT = { name: 'Glenridding', lat: 54.5442, lon: -2.9505 };
@@ -58,6 +59,8 @@ async function refused(result, failure = NO_ROUTE) {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  // Some tests leave an add out for ever; the next one starts with none out.
+  setAddOut(false);
   refreshLocations = vi.fn().mockResolvedValue(undefined);
   refreshAreas = vi.fn().mockResolvedValue(undefined);
   vi.spyOn(console, 'error').mockImplementation(() => {});
