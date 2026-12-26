@@ -27,35 +27,13 @@
  */
 process.env.TZ = 'Europe/London';
 
+import './mapViewLeafletMocks.jsx';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, act, waitFor, fireEvent, within } from '@testing-library/react';
 import { getAuroraForecastAvailableDates, getAuroraForecastResults } from '../api/auroraApi.js';
 import { useMapDateDomain } from '../hooks/useMapDateDomain.js';
 import { buildMapPane } from '../components/app/appPanes.jsx';
-
-// ── Leaflet / react-leaflet stubs ────────────────────────────────────────────
-
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = () => ({});
-  return { default: { icon, divIcon }, icon, divIcon };
-});
-
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => null,
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500 }),
-  }),
-}));
-
 
 // ── App dependencies ─────────────────────────────────────────────────────────
 

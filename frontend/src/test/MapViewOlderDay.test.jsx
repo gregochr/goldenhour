@@ -13,6 +13,7 @@
  */
 import './mapViewQuietMocks.jsx';
 import React from 'react';
+import { fakeMap } from './mapViewLeafletMocks.jsx';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
@@ -20,33 +21,14 @@ import {
   act, cleanup, fireEvent, render, screen,
 } from '@testing-library/react';
 
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-  return { default: { icon, divIcon, point }, icon, divIcon, point };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
 
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => ({ getZoom: () => 9, getBounds: () => ({ pad: () => ({ contains: () => false }) }) }),
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500, clientWidth: 800, offsetWidth: 800, parentElement: document.body }),
-    getZoom: () => 9,
-    once: () => {},
-    off: () => {},
-    flyTo: () => {},
-    fitBounds: () => {},
-    panInside: () => {},
-    getSize: () => ({ x: 390, y: 844 }),
-    latLngToContainerPoint: () => ({ x: 195, y: 400 }),
-  }),
-}));
+fakeMap.events = () => ({ getZoom: () => 9, getBounds: () => ({ pad: () => ({ contains: () => false }) }) });
+fakeMap.extras = {
+  getContainer: () => ({ clientHeight: 500, clientWidth: 800, offsetWidth: 800, parentElement: document.body }),
+  panInside: () => {},
+  getSize: () => ({ x: 390, y: 844 }),
+  latLngToContainerPoint: () => ({ x: 195, y: 400 }),
+};
 
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'ADMIN' }) }));
 let mockIsMobile = false;

@@ -10,37 +10,19 @@
  * children add nothing this file needs and a lot jsdom cannot lay out.
  */
 import './mapViewQuietMocks.jsx';
-import { corner, mountCorner, removeCorner } from './mapViewCornerMocks.js';
+import { mountCorner, removeCorner } from './mapViewCornerMocks.js';
+import { camera } from './mapViewCameraMocks.jsx';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import { act, render, screen, fireEvent } from '@testing-library/react';
 
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => null,
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500 }),
-    getZoom: () => 9,
-    once: () => {},
-    off: () => {},
-    flyTo: (...args) => { flyToCalls.push(args); },
-    fitBounds: (bounds) => { fitBoundsCalls.push(bounds); },
-    addControl: () => {},
-    _corner: corner.el,
-  }),
-}));
-
 /** Every `map.flyTo` call - the camera a LOCATION door flies, read off the map. */
-const flyToCalls = [];
+const flyToCalls = camera.flyTo;
 
 /** Every `map.fitBounds` call - what the `focusPoints` door's camera does, read off the map. */
-const fitBoundsCalls = [];
+const fitBoundsCalls = camera.fitBounds;
 
 /** The field, recording the points it is handed - the lens is asserted on what the kernel gets. */
 const heatLayerCalls = [];
