@@ -5,16 +5,16 @@
  * allowance (`typedDisabled`) and a refusal (`inputError`). Ask switched off mounts no part at all.
  */
 import React from 'react';
-import {
-  describe, it, expect, vi, beforeEach, afterEach,
-} from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  afterEach, beforeEach, describe, expect, it, vi,
+} from 'vitest';
 
-let mockAsk;
-vi.mock('../context/AskContext.jsx', () => ({ useAsk: () => mockAsk }));
+const provider = vi.hoisted(() => ({ value: null }));
+vi.mock('../context/AskContext.jsx', () => ({ useAsk: () => provider.value }));
 vi.mock('../components/ask/AskConversation.jsx', () => ({
-  default: (props) => (
-    <div data-testid="stub-conversation" data-plan={String(Boolean(props.planActions))}>
+  default: ({ planActions }) => (
+    <div data-testid="stub-conversation" data-plan={String(Boolean(planActions))}>
       <button type="button" data-testid="stub-pick">pick</button>
     </div>
   ),
@@ -24,10 +24,13 @@ import MapPeekAsk, { MapPeekAskButton } from '../components/map/MapPeekAsk.jsx';
 
 const card = { rank: 1, name: 'Whitby', shortWindow: 'Sat AM', eventTime: '06:12' };
 
+/** The provider's value as the part reads it; every field it does not name here is empty. */
+const EMPTY_FIELDS = ['answer', 'selectedPick', 'planPick', 'error', 'inputError', 'asked', 'removedWindow', 'mapContext'];
 const ask = (over = {}) => ({
-  phase: 'empty', answer: null, pickCards: [], history: [], selectedPick: null, planPick: null, error: null,
-  inputError: null, asked: null, removedWindow: null, mapContext: null, typedDisabled: false, availability: 'on',
-  askTyped: vi.fn(), removeContextWindow: vi.fn(), clear: vi.fn(), ...over,
+  ...Object.fromEntries(EMPTY_FIELDS.map((field) => [field, null])),
+  phase: 'empty', typedDisabled: false, availability: 'on', pickCards: [], history: [],
+  askTyped: vi.fn(), removeContextWindow: vi.fn(), clear: vi.fn(),
+  ...over,
 });
 const ANSWERED = { phase: 'answer', pickCards: [card], answer: { summary: 's' } };
 
@@ -83,7 +86,7 @@ const status = () => byId('wf-map-peek-ask-status').textContent;
 
 const realFocus = HTMLElement.prototype.focus;
 beforeEach(() => {
-  mockAsk = ask();
+  provider.value = ask();
   journal = [];
   seenError = null;
   [buttonRef, doorRef, layersRef, windowsRef] = Array.from({ length: 4 }, () => React.createRef());
@@ -104,7 +107,7 @@ describe.each([
   ['Lite', { availability: 'locked' }, 'wf-map-peek-ask-upsell-heading', ['focus:wf-map-peek-ask-upsell-heading']],
 ])('opening from the pressed button: %s', (name, over, holder, calls) => {
   it('lands where it should, with no scroll', () => {
-    mockAsk = ask(over);
+    provider.value = ask(over);
     mount('collapsed');
     byId('wf-map-peek-btn-ask').focus();
     journal.length = 0;
@@ -124,7 +127,7 @@ describe('opening with focus lost', () => {
     ['nothing asked', {}, 'ask-input'],
     ['Lite', { availability: 'locked' }, 'wf-map-peek-ask-upsell-heading'],
   ])('%s', (name, over, holder) => {
-    mockAsk = ask(over);
+    provider.value = ask(over);
     mount('collapsed');
     setMode('expanded');
     expect(active()).toBe(holder);
@@ -136,7 +139,7 @@ describe('opening with focus lost', () => {
   });
 
   it('records the refusal before it moves focus', () => {
-    mockAsk = ask({ inputError: 'No.' });
+    provider.value = ask({ inputError: 'No.' });
     mount('expanded');
     expect(journal).toEqual(['seen:No.', 'focus:ask-input']);
   });
@@ -157,7 +160,7 @@ describe('closing from inside', () => {
     ['Not now', { availability: 'locked' }, 'wf-map-peek-ask-upsell-dismiss', 'collapsed', 'wf-map-peek-btn-ask'],
     ['the ✕ into the section', {}, 'wf-map-peek-ask-x', 'section', 'wf-map-peek-btn-ask'],
   ])('%s parks, reports, then hands on by destination', (name, over, control, next, holder) => {
-    mockAsk = ask(over);
+    provider.value = ask(over);
     mount('expanded');
     press(control);
     expect(journal).toEqual(['focus:wf-map-peek-ask', 'onClose']);
@@ -176,7 +179,7 @@ describe('closing from inside', () => {
     props.noWindowsRef = noWindowsRef;
     mount('expanded');
     press('wf-map-peek-ask-x');
-    mockAsk = ask({ availability: 'down' });
+    provider.value = ask({ availability: 'down' });
     journal.length = 0;
 
     setMode('collapsed');
@@ -235,7 +238,7 @@ describe('Escape, heard by the part itself', () => {
   });
 
   it('does nothing while the section is closed', () => {
-    mockAsk = ask(ANSWERED);
+    provider.value = ask(ANSWERED);
     mount('minimised');
     journal.length = 0;
     escape(byId('wf-map-peek-mini'));
@@ -265,7 +268,7 @@ describe('the box goes while it holds focus', () => {
     ['the field, into a section', {}, 'ask-input', 'section', 'wf-map-peek-btn-ask'],
     ['the upsell heading', { availability: 'locked' }, 'wf-map-peek-ask-upsell-heading', 'collapsed', 'wf-map-peek-btn-ask'],
   ])('%s: focus is handed on, once', (name, over, id, next, holder) => {
-    mockAsk = ask(over);
+    provider.value = ask(over);
     mount('expanded');
     byId(id).focus();
     journal.length = 0;
@@ -291,7 +294,7 @@ describe('the box goes while it holds focus', () => {
     ['section', 'stub-layers'],
     ['collapsed', 'wf-map-peek-btn-ask'],
   ])('the door going holding focus hands on (into %s)', (next, holder) => {
-    mockAsk = ask(ANSWERED);
+    provider.value = ask(ANSWERED);
     mount('minimised');
     byId('wf-map-peek-mini-lay').focus();
     journal.length = 0;
@@ -302,7 +305,7 @@ describe('the box goes while it holds focus', () => {
   });
 
   it('a press on the door takes focus first, then asks for Layers', () => {
-    mockAsk = ask(ANSWERED);
+    provider.value = ask(ANSWERED);
     mount('minimised');
     journal.length = 0;
     fireEvent.click(byId('wf-map-peek-mini-lay'));
@@ -310,7 +313,7 @@ describe('the box goes while it holds focus', () => {
   });
 
   it('a door that did not hold focus reports nothing', () => {
-    mockAsk = ask(ANSWERED);
+    provider.value = ask(ANSWERED);
     mount('minimised');
     journal.length = 0;
     setMode('section');
@@ -332,7 +335,7 @@ describe('the box goes while it holds focus', () => {
 
 describe('announcements, identity and what is passed on', () => {
   it('keeps the part, the status region and the field through every state, and says only an unseen refusal', () => {
-    mockAsk = ask(ANSWERED);
+    provider.value = ask(ANSWERED);
     mount('collapsed');
     const part = byId('wf-map-peek-ask');
     const region = byId('wf-map-peek-ask-status');
@@ -345,7 +348,7 @@ describe('announcements, identity and what is passed on', () => {
     });
     expect(said).toEqual(['', '', '', '', '']);
     const field = byId('ask-input');
-    mockAsk = ask({ phase: 'busy', inputError: 'No.' });
+    provider.value = ask({ phase: 'busy', inputError: 'No.' });
     setMode('expanded');
     expect(byId('ask-input')).toBe(field);
     expect(status()).toBe('');
@@ -353,15 +356,15 @@ describe('announcements, identity and what is passed on', () => {
   });
 
   it('records, forgets and re-records the refusal', () => {
-    mockAsk = ask({ inputError: 'No.' });
+    provider.value = ask({ inputError: 'No.' });
     mount('expanded');
     journal.length = 0;
     setMode('collapsed');
     expect(status()).toBe('');
-    mockAsk = ask({ inputError: null });
+    provider.value = ask({ inputError: null });
     setMode('collapsed');
     expect(journal.filter((line) => line.startsWith('seen'))).toEqual(['seen:null']);
-    mockAsk = ask({ inputError: 'No.' });
+    provider.value = ask({ inputError: 'No.' });
     setMode('collapsed');
     expect(status()).toBe('No.');
   });
