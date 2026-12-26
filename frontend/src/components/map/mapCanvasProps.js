@@ -113,8 +113,8 @@ function dismissProps({
 }
 
 /**
- * Every prop of `MapCanvasLayers`. ⚠️ `card` is built by `buildPlaceCardProps` and handed in, and the groups that are
- * only one or two names are written here.
+ * Every prop of `MapCanvasLayers`. ⚠️ `card` is built by `buildPlaceCardProps` and handed in; the groups with no
+ * builder of their own here are written in this object.
  *
  * @param {object} args the Map's state: the hooks' results (`field`, `ratings`, `camera`, `night`, `marks`,
  *        `tideUpsell`, `selectionActions`, `frame` from `buildMapFrame`) and the values that come from no one hook

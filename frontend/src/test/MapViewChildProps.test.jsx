@@ -23,6 +23,8 @@ import {
 } from './mapViewChildPropsExpected.js';
 import { getWarnings } from '../api/warningsApi.js';
 import { getAuroraForecastAvailableDates, getAuroraForecastResults } from '../api/auroraApi.js';
+import { getAstroAvailableDates, getAstroConditions } from '../api/astroApi.js';
+import { buildMapToolbarProps } from '../components/map/mapToolbarProps.js';
 import { WarningsProvider } from '../context/WarningsContext.jsx';
 import { buildRegionVerdictIndex } from '../utils/mapVerdict.js';
 import { response } from './warningsFixture.js';
@@ -175,6 +177,66 @@ describe('what a prop holds in the states the shared fixtures do not reach', () 
     await renderFixed({}, Around);
 
     expect(latest('topLeft').pulldown.origin).toBeNull();
+  });
+
+  it('keys no ground in the legend on an astro window', async () => {
+    getAstroAvailableDates.mockResolvedValue([TODAY]);
+    getAstroConditions.mockResolvedValue([{ locationName: 'Bamburgh', stars: 4, cloudPenalty: 0 }]);
+    forgetChildProps();
+    await renderFixed({ autoEventType: 'ASTRO' });
+
+    expect(latest('canvas').selection.activeMapEvent.kind).toBe('astro');
+    expect(latest('bottomLeft').legend.groundKey).toBe(false);
+  });
+
+  it('tells Ask\'s camera which answer a later press overtook', async () => {
+    const Around = ({ children }) => (
+      <MapScreenContext.Provider value={{ open: true, askOvertakenAnswer: 5 }}>
+        {children}
+      </MapScreenContext.Provider>
+    );
+    forgetChildProps();
+    await renderFixed({}, Around);
+
+    expect(latest('canvas').camera.overtakenAnswerId).toBe(5);
+  });
+
+  it('names the open place to the warning rows', async () => {
+    forgetChildProps();
+    await renderFixed();
+    expect(latest('topLeft').warnings.openPlaceId).toBeUndefined();
+    await select('Bamburgh');
+
+    expect(latest('topLeft').warnings.openPlaceId).toBe(1);
+  });
+
+  it.each([
+    ['says the drilldown is about the reader\'s area when they have a home', true],
+    ['does not call the drilldown\'s scope an area with no home', false],
+  ])('%s', async (_name, hasHome) => {
+    forgetChildProps();
+    await renderFixed({ heat: { ...heatProp(), hasHome } });
+    await press('wf-win-pill');
+    await press('wf-win-more');
+
+    expect(latest('drilldown').window.scopeIsArea).toBe(hasHome);
+  });
+
+  it('will not show an Ask pick at a place with no latitude', async () => {
+    mapViewState.isMobile = true;
+    forgetChildProps();
+    await renderFixed({ locations: locations().map((l) => (l.name === 'Tynemouth' ? { ...l, lat: null } : l)) });
+
+    const { canShowPick } = latest('phonePeek').ask;
+    expect(canShowPick({ locationId: 2, name: 'Tynemouth' })).toBe(false);
+    expect(canShowPick({ locationId: 1, name: 'Bamburgh' })).toBe(true);
+  });
+
+  it('gives the desktop tide strip the sunrise as its sunrise and the sunset as its sunset', () => {
+    const tideStrip = { tideStripSunriseTime: 'up', tideStripSunsetTime: 'down' };
+    const { tide } = buildMapToolbarProps({ tideStrip, tideUpsell: {}, tideUpsellAnchors: {} });
+
+    expect(tide).toMatchObject({ sunriseTime: 'up', sunsetTime: 'down' });
   });
 
   it('keys no ground in the legend on an aurora window', async () => {

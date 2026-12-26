@@ -112,7 +112,6 @@ import { buildMapCanvasProps } from './map/mapCanvasProps.js';
 import { buildPlaceCardProps } from './map/mapCardProps.js';
 import { buildTopLeftChromeProps } from './map/mapTopLeftProps.js';
 import { buildMapToolbarProps } from './map/mapToolbarProps.js';
-import { buildMapDrilldownProps } from './map/mapDrilldownProps.js';
 import { buildPhonePeekProps } from './map/mapPhonePeekProps.js';
 import { buildBottomLeftChromeProps } from './map/mapBottomLeftProps.js';
 import { mapViewPropTypes } from './MapView.propTypes.js';
@@ -1048,7 +1047,6 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
     ratedCounts, mapTodayStr, thinCounts, betterNext, isMobile, auroraDoor, handlePeekPress, sheetSection,
   });
 
-
   // The Escape ladder and the pane's key handler (`utils/mapEscapeLadder.js`): plain functions, new on every render.
   const { closeInnerLayer, handleMapPaneKeyDown } = buildEscapeLadder({
     panelRegionRow, setPanelReturnTo, setPanelRegion, warningShown, closeWarning, bestBetShown, closeBestBet,
@@ -1074,7 +1072,8 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
     selectedLoc, activeMapEvent, hideDayCard, sunriseAzimuth, sunsetAzimuth, eventType,
     card: buildPlaceCardProps({
       night, storedAuroraResults, ratings, reach, camera, selectionActions, seasChips, marks, isAuroraMode,
-      mapPaneRef, selectedCard, scoreIndex, slotIndex, scoresKnown, shaped, heat, regionGlossIndex, outcomeRatings, role, mapEvents,
+      mapPaneRef, selectedCard, scoreIndex, slotIndex, scoresKnown, shaped, heat, regionGlossIndex, outcomeRatings, role,
+      mapEvents,
       astroConditionsByDate, auroraNightRows, pendingNightRowIds, setPlaceSheetHeight, travelRanges, date,
       selectEvRow, stackNode, panelPickNav,
     }),
@@ -1092,13 +1091,7 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
     topicChipProps, regionsJumpProps, filtersPopoverProps, onOpenList, activeMapEvent, selectedCard, pressMapList,
     tideStrip, tideLocked, tideUpsell, tideUpsellAnchors, selectEvRow,
   });
-  const drilldownProps = buildMapDrilldownProps({
-    activeMapEvent, windowPanelOpen, bestBetShown, regionOnlyPick, closeBestBet, panelRegionRow, panelPoints,
-    activeDriveMap, scoreIndex, mapTideIndex, regionGlossIndex, regionPicks, doorFacts, winPillRef, setPanelRegion,
-    setPanelReturnTo, closeDrilldown, jumpToRegion, selectMapLocation, askPlaceName, panelRows, evVerdicts, heatArea,
-    heat, reachVerdictSource, panelReturnTo,
-  });
-  const phonePeekProps = !isMobile ? null : buildPhonePeekProps({
+  const phonePeekProps = isMobile ? buildPhonePeekProps({
     regionsJumpProps, filtersPopoverProps, layersPeekBtnRef, askDoorRef, askButtonRef, windowsPeekBtnRef,
     tidePeekBtnRef, mapPaneRef, sheetSection, askMode, openMapMenu, setOpenMapMenu, handlePeekPress, activeMapEvent,
     askRowOn, askSeenError, setAskSeenError, handleSelectAskPick, locations, askPlaceName, onOpenSettings,
@@ -1108,7 +1101,7 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
     mapListSpotCount, pressMapList, canLoadOlder, olderDayNames, loadOlderFromPeek, ratedCounts, auroraDoor,
     filterActiveCountWithDoor, field, unscoredLineShown, unscoredLineText, bigSeasShown, legendPicks, isAuroraMode,
     isAstroMode,
-  });
+  }) : null;
   const bottomLeftProps = buildBottomLeftChromeProps({
     isMobile, chromeBlRef, mapPaneRef, field, skyChips, night, selectedLoc, openMapMenu, setOpenMapMenu,
     ringsEnabled, toggleRings, hasHomeCoords, mapReachMeasured, isAuroraMode, isAstroMode, bigSeasShown,
@@ -1264,7 +1257,41 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
           legend bar, phone bar — all 1100 and later in DOM order) painted straight over the
           last rows. Out here `100%` is the frame and 1150 beats the lot.
           */}
-        <MapDrilldown {...drilldownProps} />
+        <MapDrilldown
+          activeMapEvent={activeMapEvent}
+          windowPanelOpen={windowPanelOpen}
+          bestBet={{ shown: bestBetShown, pick: regionOnlyPick, onClose: closeBestBet }}
+          region={{
+            row: panelRegionRow,
+            points: panelPoints,
+            driveMap: activeDriveMap,
+            scoreIndex,
+            tideIndex: mapTideIndex,
+            glossIndex: regionGlossIndex,
+            picks: regionPicks,
+            doorFacts,
+            winPillRef,
+            onSetRegion: setPanelRegion,
+            onSetReturnTo: setPanelReturnTo,
+            onClose: closeDrilldown,
+            onJumpToRegion: jumpToRegion,
+            // A panel row: the drilldown closes first (it would cover the card), then the place is selected.
+            onSelectLocation: (place) => {
+              closeDrilldown();
+              selectMapLocation(askPlaceName(place.id ?? null, place.name));
+            },
+          }}
+          window={{
+            rows: panelRows,
+            verdicts: evVerdicts,
+            regionPicks,
+            scopeIsArea: heatArea && Boolean(heat?.hasHome),
+            reachVerdictSource,
+            focusRegion: panelReturnTo,
+            onClose: closeDrilldown,
+            onSetRegion: setPanelRegion,
+          }}
+        />
 
         {/* Phone only: the peek sheet and its two chip-hidden hosts mount from `components/map/MapPhonePeek.jsx`
             (code-quality-plan.md Phase 2f-6; the ⚠️ on why the hosts sit outside the peek body lives there). The

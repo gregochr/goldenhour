@@ -104,7 +104,7 @@ export function buildTopLeftChromeProps(args) {
     topicSky: isMobile ? NO_TOPIC_CHIPS : skyChips,
     windowSlot: mapScreen?.windowSlot,
     windowControl: windowControlProps,
-    // The four older-day values (one object, shared with the peek sheet's Windows section in a later phase).
+    // The four older-day values, as one object.
     olderDay: {
       canLoad: canLoadOlder,
       label: olderDayNames.olderDayLabel,
