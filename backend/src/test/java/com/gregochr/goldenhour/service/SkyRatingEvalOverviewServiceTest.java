@@ -24,6 +24,8 @@ import com.gregochr.goldenhour.repository.SkyRatingEvalRunRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -31,12 +33,14 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -350,6 +354,17 @@ class SkyRatingEvalOverviewServiceTest {
         assertThat(syncView.durationMs()).isNull();
         assertThat(o.sessions().get(1).runs().get(0).progress()).isNull();
         assertThat(o.sessions().get(1).runs().get(0).inBandPct()).isNull();
+    }
+
+    @Test
+    @DisplayName("a running check with more attempts than it expects reports progress 1, never more")
+    void progressStopsAtOne() {
+        SkyRatingEvalRunEntity run = base(EvaluationModel.HAIKU, SkyRatingEvalTrigger.MANUAL,
+                SkyRatingEvalStatus.RUNNING, LocalDateTime.of(2031, 10, 28, 9, 0), MID);
+        run.setFixtureCount(1);
+        oneFixture(run, 2 * REPEATS, 0);
+
+        assertThat(build().sessions().get(0).runs().get(0).progress()).isEqualTo(1.0);
     }
 
     @Test
@@ -1050,6 +1065,50 @@ class SkyRatingEvalOverviewServiceTest {
     }
 
     @Test
+    @DisplayName("the misses offered come from the latest DONE session, not a newer FAILED one")
+    void checkDefaultsSkipAFailedSession() {
+        String f0 = SkyRatingEvalFixtures.ALL.get(0).name();
+        String f3 = SkyRatingEvalFixtures.ALL.get(3).name();
+        SkyRatingEvalRunEntity finished = base(EvaluationModel.HAIKU, SkyRatingEvalTrigger.MANUAL,
+                SkyRatingEvalStatus.COMPLETED, LocalDateTime.of(2031, 10, 20, 9, 0), MID);
+        aggregates.add(new SkyRatingEvalFixtureAggregate(finished.getId(), f3, 8L, 4L, 4L, 0L, 8L, 8L, 1, 1));
+        SkyRatingEvalRunEntity failed = base(EvaluationModel.HAIKU, SkyRatingEvalTrigger.MANUAL,
+                SkyRatingEvalStatus.FAILED, LocalDateTime.of(2031, 10, 28, 9, 0), MID);
+        aggregates.add(new SkyRatingEvalFixtureAggregate(failed.getId(), f0, 8L, 4L, 4L, 0L, 8L, 8L, 1, 1));
+
+        assertThat(build().checkDefaults().missedLastTime()).containsExactly(f3);
+    }
+
+    @Test
+    @DisplayName("one request reads the clock once, so freshness and the schedule label share an instant")
+    void readsTheClockOnce() {
+        AtomicInteger reads = new AtomicInteger();
+        clock = new Clock() {
+            @Override
+            public ZoneId getZone() {
+                return ZoneOffset.UTC;
+            }
+
+            @Override
+            public Clock withZone(ZoneId zone) {
+                return this;
+            }
+
+            @Override
+            public Instant instant() {
+                reads.incrementAndGet();
+                return NOW;
+            }
+        };
+        job = Optional.of(cronJob("0 0 3 * * MON", SchedulerJobStatus.ACTIVE, null));
+        priorHistory();
+
+        build();
+
+        assertThat(reads).hasValue(1);
+    }
+
+    @Test
     @DisplayName("with no finished session nothing was missed last time")
     void checkDefaultsEmptyHistory() {
         SkyEvalOverview o = build();
@@ -1278,6 +1337,22 @@ class SkyRatingEvalOverviewServiceTest {
         measuredRun(EvaluationModel.OPUS, SUN, MID, 8, 3_000, 300, null);
         measuredRun(EvaluationModel.SONNET_55, SUN.plusHours(1), MID, 8, 1_000, 100, "a");
         measuredRun(EvaluationModel.OPUS, SUN.plusHours(1), MID, 8, 5_000, 500, "a");
+        lanesHaveBases();
+        price(NEAR_BASIS, EvaluationModel.SONNET_55, 1.0, 1.0, 11.0);
+        price(NEAR_BASIS, EvaluationModel.OPUS, 3.0, 3.0, 40.0);
+        price(FAR_BASIS, EvaluationModel.HAIKU, 1.0, 1.0, 5.0);
+
+        assertThat(stats(build(), EvaluationModel.OPUS).nearTermMonthlyGbp()).isEqualTo(40.0);
+    }
+
+    @ParameterizedTest(name = "set a: Opus at +{0}h, Sonnet 5.5 at +{1}h; set b: Opus at +{2}h, Sonnet 5.5 at +{3}h")
+    @CsvSource({"1, 3, 2, 0", "3, 1, 0, 2"})
+    @DisplayName("of two shared fixture sets on one version, the one holding the newest run of either model is used")
+    void ratiosUseTheSharedSetRunMostRecently(int opusA, int sonnetA, int opusB, int sonnetB) {
+        measuredRun(EvaluationModel.OPUS, SUN.plusHours(opusA), MID, 8, 3_000, 300, "a");
+        measuredRun(EvaluationModel.SONNET_55, SUN.plusHours(sonnetA), MID, 8, 1_000, 100, "a");
+        measuredRun(EvaluationModel.OPUS, SUN.plusHours(opusB), MID, 8, 7_000, 700, "b");
+        measuredRun(EvaluationModel.SONNET_55, SUN.plusHours(sonnetB), MID, 8, 1_000, 100, "b");
         lanesHaveBases();
         price(NEAR_BASIS, EvaluationModel.SONNET_55, 1.0, 1.0, 11.0);
         price(NEAR_BASIS, EvaluationModel.OPUS, 3.0, 3.0, 40.0);

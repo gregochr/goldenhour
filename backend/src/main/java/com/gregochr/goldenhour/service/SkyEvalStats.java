@@ -61,16 +61,16 @@ final class SkyEvalStats {
     // ---- model rows --------------------------------------------------------------------------------------
 
     /** One model's row. */
-    ModelStats modelStats(SkyEvalHistory.Loaded history, EvaluationModel model,
+    ModelStats modelStats(SkyEvalHistory.Loaded loaded, EvaluationModel model,
             Map<RunType, EvaluationModel> laneModels, Instant now) {
         List<RunType> lanes = lanesOf(model, laneModels);
-        List<SkyRatingEvalRunEntity> completed = history.completedNewestFirst(model);
+        List<SkyRatingEvalRunEntity> completed = loaded.completedNewestFirst(model);
         List<SkyRatingEvalRunEntity> weekly = completed.stream()
                 .filter(r -> r.getTriggerSource() == SkyRatingEvalTrigger.SCHEDULED).limit(WEEKLY_RUNS).toList();
-        Map<String, SkyEvalHistory.Tally> weeklyPool = history.pool(weekly);
+        Map<String, SkyEvalHistory.Tally> weeklyPool = loaded.pool(weekly);
         SkyEvalHistory.Tally weeklyTotal = SkyEvalHistory.total(weeklyPool);
 
-        Pair pair = history.head.sha() == null ? Pair.EMPTY : pair(history, completed, history.head.sha());
+        Pair pair = loaded.head.sha() == null ? Pair.EMPTY : pair(loaded, completed, loaded.head.sha());
         ModelStatus status;
         if (!pair.hasAfter()) {
             status = ModelStatus.UNCHECKED;
@@ -84,16 +84,16 @@ final class SkyEvalStats {
         boolean fresh = lastTested != null && !lastTested.isBefore(now.minus(Duration.ofDays(FRESH_DAYS)));
         return new ModelStats(model, model.getLabel(), lanes, weeklyTotal.pct(), weeklyTotal.below(),
                 weeklyTotal.above(), weeklyTotal.n(), pair.afterPct(), pair.afterRuns(), pair.beforePct(),
-                pair.deltaPts(), status, meanCost(history, weekly), costPerRating(history, completed),
+                pair.deltaPts(), status, meanCost(loaded, weekly), costPerRating(loaded, completed),
                 secondsPerRating(completed), lastTested, fresh, outputTokensPerRating(completed),
-                monthlyGbp(history, RunType.BATCH_NEAR_TERM, model, laneModels.get(RunType.BATCH_NEAR_TERM)),
-                monthlyGbp(history, RunType.BATCH_FAR_TERM, model, laneModels.get(RunType.BATCH_FAR_TERM)));
+                monthlyGbp(loaded, RunType.BATCH_NEAR_TERM, model, laneModels.get(RunType.BATCH_NEAR_TERM)),
+                monthlyGbp(loaded, RunType.BATCH_FAR_TERM, model, laneModels.get(RunType.BATCH_FAR_TERM)));
     }
 
     // ---- monthly cost ------------------------------------------------------------------------------------
 
     /** Null, never zero, when any input is missing. The lane's own model needs no eval: both ratios are 1. */
-    private Double monthlyGbp(SkyEvalHistory.Loaded history, RunType lane, EvaluationModel model,
+    private Double monthlyGbp(SkyEvalHistory.Loaded loaded, RunType lane, EvaluationModel model,
             EvaluationModel laneModel) {
         Optional<RunCostProfileService.LaneBasis> basis = runCostProfileService.laneBasis(lane, laneModel);
         if (basis.isEmpty()) {
@@ -102,7 +102,7 @@ final class SkyEvalStats {
         if (model == laneModel) {
             return runCostProfileService.monthlyGbp(basis.get(), model, 1.0, 1.0);
         }
-        return tokenRatios(history, model, laneModel)
+        return tokenRatios(loaded, model, laneModel)
                 .map(r -> runCostProfileService.monthlyGbp(basis.get(), model, r.prompt(), r.output()))
                 .orElse(null);
     }
@@ -113,13 +113,13 @@ final class SkyEvalStats {
      * so a quick one-fixture check never replaces a full comparison; then the newest version, then the set run
      * most recently.
      */
-    private static Optional<TokenRatios> tokenRatios(SkyEvalHistory.Loaded history, EvaluationModel model,
+    private static Optional<TokenRatios> tokenRatios(SkyEvalHistory.Loaded loaded, EvaluationModel model,
             EvaluationModel base) {
-        Map<RunSet, List<SkyRatingEvalRunEntity>> mine = measuredRuns(history, model);
-        Map<RunSet, List<SkyRatingEvalRunEntity>> theirs = measuredRuns(history, base);
+        Map<RunSet, List<SkyRatingEvalRunEntity>> mine = measuredRuns(loaded, model);
+        Map<RunSet, List<SkyRatingEvalRunEntity>> theirs = measuredRuns(loaded, base);
         Optional<RunSet> shared = mine.keySet().stream().filter(theirs::containsKey)
                 .max(Comparator.<RunSet, Boolean>comparing(k -> k.fixtureNames() == null)
-                        .thenComparing(k -> history.versions.get(k.version()).committedAt())
+                        .thenComparing(k -> loaded.versions.get(k.version()).committedAt())
                         .thenComparing(k -> newestStart(mine.get(k), theirs.get(k))));
         if (shared.isEmpty()) {
             return Optional.empty();
@@ -132,9 +132,9 @@ final class SkyEvalStats {
         return Optional.of(new TokenRatios(a.prompt() / b.prompt(), a.output() / b.output()));
     }
 
-    private static Map<RunSet, List<SkyRatingEvalRunEntity>> measuredRuns(SkyEvalHistory.Loaded history,
+    private static Map<RunSet, List<SkyRatingEvalRunEntity>> measuredRuns(SkyEvalHistory.Loaded loaded,
             EvaluationModel model) {
-        return history.completedNewestFirst(model).stream()
+        return loaded.completedNewestFirst(model).stream()
                 .filter(r -> SkyEvalHistory.versionOf(r) != null && measured(r))
                 .collect(Collectors.groupingBy(r -> new RunSet(SkyEvalHistory.versionOf(r), r.getFixtureNames()),
                         LinkedHashMap::new, Collectors.toList()));
@@ -201,11 +201,11 @@ final class SkyEvalStats {
                 : String.join(", ", names.subList(0, last)) + " and " + names.get(last);
     }
 
-    private static Double meanCost(SkyEvalHistory.Loaded history, List<SkyRatingEvalRunEntity> runs) {
+    private static Double meanCost(SkyEvalHistory.Loaded loaded, List<SkyRatingEvalRunEntity> runs) {
         if (runs.isEmpty()) {
             return null;
         }
-        return runs.stream().mapToDouble(history::costGbp).average().orElse(0.0);
+        return runs.stream().mapToDouble(loaded::costGbp).average().orElse(0.0);
     }
 
     private static List<SkyRatingEvalRunEntity> estimateRuns(List<SkyRatingEvalRunEntity> completed) {
@@ -215,13 +215,13 @@ final class SkyEvalStats {
                 .limit(ESTIMATE_RUNS).toList();
     }
 
-    private static Double costPerRating(SkyEvalHistory.Loaded history, List<SkyRatingEvalRunEntity> completed) {
+    private static Double costPerRating(SkyEvalHistory.Loaded loaded, List<SkyRatingEvalRunEntity> completed) {
         List<SkyRatingEvalRunEntity> runs = estimateRuns(completed);
         long ratings = runs.stream().mapToLong(SkyRatingEvalRunEntity::getTotalRuns).sum();
         if (ratings == 0) {
             return null;
         }
-        return runs.stream().mapToDouble(history::costGbp).sum() / ratings;
+        return runs.stream().mapToDouble(loaded::costGbp).sum() / ratings;
     }
 
     private static Double secondsPerRating(List<SkyRatingEvalRunEntity> completed) {
@@ -247,23 +247,23 @@ final class SkyEvalStats {
      * is its last {@value #BASELINE_RUNS} completed runs on the most recent earlier version it ran on. Both are
      * pooled over the fixtures both sides scored; with no before, after is pooled over all its fixtures.
      */
-    Pair pair(SkyEvalHistory.Loaded history, List<SkyRatingEvalRunEntity> completedNewestFirst, String sha) {
+    Pair pair(SkyEvalHistory.Loaded loaded, List<SkyRatingEvalRunEntity> completedNewestFirst, String sha) {
         List<SkyRatingEvalRunEntity> after = completedNewestFirst.stream()
                 .filter(r -> sha.equals(SkyEvalHistory.versionOf(r))).toList();
         if (after.isEmpty()) {
             return Pair.EMPTY;
         }
-        Map<String, SkyEvalHistory.Tally> afterPool = history.pool(after);
-        Instant shaTime = history.versions.get(sha).committedAt();
+        Map<String, SkyEvalHistory.Tally> afterPool = loaded.pool(after);
+        Instant shaTime = loaded.versions.get(sha).committedAt();
         Optional<String> earlier = completedNewestFirst.stream().map(SkyEvalHistory::versionOf)
-                .filter(v -> v != null && !v.equals(sha) && history.versions.get(v).committedAt().isBefore(shaTime))
-                .max(Comparator.comparing(v -> history.versions.get(v).committedAt()));
+                .filter(v -> v != null && !v.equals(sha) && loaded.versions.get(v).committedAt().isBefore(shaTime))
+                .max(Comparator.comparing(v -> loaded.versions.get(v).committedAt()));
         if (earlier.isEmpty()) {
             return new Pair(true, false, SkyEvalHistory.total(afterPool).pct(), null, null, after.size(), List.of());
         }
         List<SkyRatingEvalRunEntity> before = completedNewestFirst.stream()
                 .filter(r -> earlier.get().equals(SkyEvalHistory.versionOf(r))).limit(BASELINE_RUNS).toList();
-        Map<String, SkyEvalHistory.Tally> beforePool = history.pool(before);
+        Map<String, SkyEvalHistory.Tally> beforePool = loaded.pool(before);
         Set<String> common = new LinkedHashSet<>(afterPool.keySet());
         common.retainAll(beforePool.keySet());
         if (common.isEmpty()) {

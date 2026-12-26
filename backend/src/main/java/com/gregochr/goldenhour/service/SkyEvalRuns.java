@@ -47,8 +47,8 @@ final class SkyEvalRuns {
     // ---- sessions ----------------------------------------------------------------------------------------
 
     /** The runs grouped into sessions, newest first. */
-    List<Session> sessions(SkyEvalHistory.Loaded history) {
-        List<SkyRatingEvalRunEntity> oldestFirst = history.runs.stream()
+    List<Session> sessions(SkyEvalHistory.Loaded loaded) {
+        List<SkyRatingEvalRunEntity> oldestFirst = loaded.runs.stream()
                 .sorted(Comparator.comparing(SkyRatingEvalRunEntity::getStartedAt)
                         .thenComparing(SkyRatingEvalRunEntity::getId)).toList();
         Map<String, List<SkyRatingEvalRunEntity>> groups = new LinkedHashMap<>();
@@ -69,15 +69,15 @@ final class SkyEvalRuns {
             }
             groups.computeIfAbsent(groupKey, k -> new ArrayList<>()).add(run);
         }
-        return groups.values().stream().map(g -> session(history, g))
+        return groups.values().stream().map(g -> session(loaded, g))
                 .sorted(Comparator.comparing(Session::startedAt).reversed().thenComparing(
                         Comparator.comparingLong(Session::id).reversed()))
                 .toList();
     }
 
-    private static Session session(SkyEvalHistory.Loaded history, List<SkyRatingEvalRunEntity> runs) {
+    private static Session session(SkyEvalHistory.Loaded loaded, List<SkyRatingEvalRunEntity> runs) {
         SkyRatingEvalRunEntity first = runs.getFirst();
-        List<Run> views = runs.stream().map(r -> runView(history, r)).toList();
+        List<Run> views = runs.stream().map(r -> runView(loaded, r)).toList();
         SessionStatus status;
         if (runs.stream().anyMatch(r -> r.getStatus() == SkyRatingEvalStatus.RUNNING)) {
             status = SessionStatus.RUNNING;
@@ -91,15 +91,15 @@ final class SkyEvalRuns {
                         Collectors.toList()));
         List<ModelSession> models = byModel.entrySet().stream()
                 .map(e -> new ModelSession(e.getKey(), e.getValue().size(),
-                        SkyEvalHistory.total(history.pool(e.getValue())).pct()))
+                        SkyEvalHistory.total(loaded.pool(e.getValue())).pct()))
                 .toList();
         return new Session(first.getId(), first.getTriggerSource(), SkyEvalHistory.versionOf(first),
                 SkyEvalHistory.toInstant(first.getStartedAt()), status,
                 views.stream().mapToDouble(Run::costGbp).sum(), views, models);
     }
 
-    private static Run runView(SkyEvalHistory.Loaded history, SkyRatingEvalRunEntity run) {
-        SkyEvalHistory.Tally t = SkyEvalHistory.total(history.pool(List.of(run)));
+    private static Run runView(SkyEvalHistory.Loaded loaded, SkyRatingEvalRunEntity run) {
+        SkyEvalHistory.Tally t = SkyEvalHistory.total(loaded.pool(List.of(run)));
         Double progress = null;
         long expected = (long) run.getRunsPerFixture() * run.getFixtureCount();
         if (run.getStatus() == SkyRatingEvalStatus.RUNNING && run.getBatchId() == null && expected > 0) {
@@ -107,18 +107,18 @@ final class SkyEvalRuns {
         }
         return new Run(run.getId(), run.getModel(), SkyEvalHistory.toInstant(run.getStartedAt()),
                 run.getFixtureCount(), run.getRunsPerFixture(), t.n(), t.inBand(), t.below(), t.above(), t.pct(),
-                history.costGbp(run), run.getDurationMs(), run.getStatus(), run.getErrorMessage(), progress);
+                loaded.costGbp(run), run.getDurationMs(), run.getStatus(), run.getErrorMessage(), progress);
     }
 
     /** What the Run a check panel opens with. */
-    CheckDefaults checkDefaults(SkyEvalHistory.Loaded history, Map<RunType, EvaluationModel> laneModels,
+    CheckDefaults checkDefaults(SkyEvalHistory.Loaded loaded, Map<RunType, EvaluationModel> laneModels,
             List<Session> sessions) {
         List<String> missed = List.of();
         Optional<Session> latest = sessions.stream().filter(s -> s.status() == SessionStatus.DONE).findFirst();
         if (latest.isPresent()) {
             Set<String> names = new LinkedHashSet<>();
             for (Run run : latest.get().runs()) {
-                Map<String, SkyRatingEvalFixtureAggregate> byFixture = history.aggregates.get(run.id());
+                Map<String, SkyRatingEvalFixtureAggregate> byFixture = loaded.aggregates.get(run.id());
                 if (byFixture != null) {
                     byFixture.values().stream().filter(a -> a.below() + a.above() > 0)
                             .forEach(a -> names.add(a.fixtureName()));
@@ -131,15 +131,15 @@ final class SkyEvalRuns {
     }
 
     /** Per run and fixture figures for each model's newest completed runs. */
-    List<RunFixture> runFixtures(SkyEvalHistory.Loaded history, List<EvaluationModel> models) {
+    List<RunFixture> runFixtures(SkyEvalHistory.Loaded loaded, List<EvaluationModel> models) {
         Set<SkyRatingEvalRunEntity> chosen = new LinkedHashSet<>();
         for (EvaluationModel model : models) {
-            chosen.addAll(history.completedNewestFirst(model).stream().limit(GRID_RUNS).toList());
+            chosen.addAll(loaded.completedNewestFirst(model).stream().limit(GRID_RUNS).toList());
         }
         List<RunFixture> out = new ArrayList<>();
         chosen.stream().sorted(Comparator.comparing(SkyRatingEvalRunEntity::getStartedAt)
                 .thenComparing(SkyRatingEvalRunEntity::getId)).forEach(run -> {
-                    Map<String, SkyRatingEvalFixtureAggregate> byFixture = history.aggregates.get(run.getId());
+                    Map<String, SkyRatingEvalFixtureAggregate> byFixture = loaded.aggregates.get(run.getId());
                     if (byFixture == null) {
                         return;
                     }
@@ -157,11 +157,11 @@ final class SkyEvalRuns {
     }
 
     /** Per model and fixture figures over the model's newest completed runs. */
-    List<ModelFixture> modelFixtures(SkyEvalHistory.Loaded history, List<EvaluationModel> models) {
+    List<ModelFixture> modelFixtures(SkyEvalHistory.Loaded loaded, List<EvaluationModel> models) {
         List<ModelFixture> out = new ArrayList<>();
         for (EvaluationModel model : models) {
-            Map<String, SkyEvalHistory.Tally> pool = history.pool(
-                    history.completedNewestFirst(model).stream().limit(FIXTURE_MISS_RUNS).toList());
+            Map<String, SkyEvalHistory.Tally> pool = loaded.pool(
+                    loaded.completedNewestFirst(model).stream().limit(FIXTURE_MISS_RUNS).toList());
             for (SkyRatingEvalFixture f : SkyRatingEvalFixtures.ALL) {
                 SkyEvalHistory.Tally t = pool.get(f.name());
                 if (t != null && t.n() > 0) {

@@ -24,7 +24,8 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Golden outcomes of the Sky Eval overview: the JSON through the API's Jackson 3 mapper, every collaborator call
+ * Golden outcomes of the Sky Eval overview: the JSON through the API's Jackson 3 mapper (indented, so that a
+ * change reads as a diff; the values and their order are as served), every collaborator call
  * in order with its arguments, and every log line with its level and logger.
  */
 class SkyRatingEvalOverviewGoldenTest {

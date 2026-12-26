@@ -114,7 +114,7 @@ final class SkyEvalOverviewWorld {
         root.addAppender(appender);
         AtomicReference<String> result = new AtomicReference<>();
         try {
-            result.set(MAPPER.writeValueAsString(subject.overview(this)));
+            result.set(MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(subject.overview(this)));
         } catch (RuntimeException e) {
             result.set(e.getClass().getName() + ": " + e.getMessage());
         } finally {
