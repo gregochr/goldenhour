@@ -173,6 +173,47 @@ describe('a best bet whose card lands late', () => {
     expect(selected()).toBeNull();
   });
 
+  it.each([
+    ['a wheel zoom over the map', (map) => fireEvent.wheel(map)],
+    ['a press its target keeps to itself', () => {
+      const outside = document.body.appendChild(document.createElement('button'));
+      outside.addEventListener('pointerdown', (e) => e.stopPropagation());
+      fireEvent.pointerDown(outside);
+      outside.remove();
+    }],
+  ])('does not open after %s', async (_how, touch) => {
+    const { container, ...view } = await renderMap({ planHandoff: WINDOW_DOOR, windowCardsByKey: new Map() });
+    await act(async () => { touch(container.querySelector('.wf-map-tab')); });
+
+    await view.again({ windowCardsByKey: cardsByKey() });
+
+    expect(selected()).toBeNull();
+  });
+
+  it.each([
+    ['a page scroll away from the map', () => fireEvent.wheel(document.body)],
+    ['a modifier key alone', () => ['Shift', 'Control', 'Alt', 'Meta']
+      .forEach((key) => fireEvent.keyDown(document.body, { key }))],
+  ])('still opens after %s', async (_how, touch) => {
+    const view = await renderMap({ planHandoff: WINDOW_DOOR, windowCardsByKey: new Map() });
+    await act(async () => { touch(); });
+
+    await view.again({ windowCardsByKey: cardsByKey() });
+
+    expect(selected()).toBe('Wastwater');
+  });
+
+  it('does not open when the map first draws with the reader already typing outside it (Ask)', async () => {
+    const field = document.body.appendChild(document.createElement('input'));
+    field.focus();
+
+    await renderMap({ planHandoff: WINDOW_DOOR });
+
+    expect(selected()).toBeNull();
+    expect(document.activeElement).toBe(field);
+    field.remove();
+  });
+
   it('still opens for a press made before its door arrived', async () => {
     const view = await renderMap({ planHandoff: null });
     await act(async () => { fireEvent.pointerDown(document.body); });
@@ -468,7 +509,7 @@ describe('what makes the arrival selection the reader\'s own', () => {
     const listener = captured('focusin').find((fn) => captured('pointerdown').includes(fn) && captured('keydown').includes(fn));
     expect(listener).toBeTypeOf('function');
     unmount();
-    for (const type of ['pointerdown', 'keydown', 'focusin']) {
+    for (const type of ['pointerdown', 'keydown', 'focusin', 'wheel']) {
       expect(removed).toHaveBeenCalledWith(type, listener, true);
     }
     added.mockRestore();

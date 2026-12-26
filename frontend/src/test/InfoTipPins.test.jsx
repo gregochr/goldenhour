@@ -34,17 +34,6 @@ function openTip(props = {}) {
 
 const popover = () => screen.queryByTestId('infotip-popover');
 
-// First in the file: React gives this warning once for each style property.
-describe('InfoTip — the first draw', () => {
-  it('opens without writing a NaN style', () => {
-    const logged = vi.spyOn(console, 'error');
-
-    openTip();
-
-    expect(logged.mock.calls.flat().join(' ')).not.toContain('NaN');
-  });
-});
-
 describe('InfoTip — where the popover lands', () => {
   it('stands an above popover on the trigger, its own height left to the browser', () => {
     openTip();

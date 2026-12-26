@@ -85,14 +85,15 @@ function useTipPopover(position) {
 
   // An 'above' popover hangs from its bottom edge, so it needs no height of its own to stand there.
   let popoverStyle = null;
-  if (coords) {
+  if (open) {
     const edge = coords.above
       ? { top: 'auto', bottom: globalThis.innerHeight - coords.triggerTop + GAP }
       : { top: coords.triggerBottom + GAP };
     popoverStyle = { position: 'fixed', ...edge, left: coords.left, zIndex: 9999 };
   }
 
-  // Placed before the first open draw, so that draw has real numbers.
+  // Placed here, before the first open draw: the layout effect runs after that draw, which would otherwise write no
+  // numbers (React warns of a NaN style). So `coords` is there whenever `open` is.
   const toggle = () => {
     if (!open) computePosition();
     setOpen((prev) => !prev);

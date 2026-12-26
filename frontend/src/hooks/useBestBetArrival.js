@@ -1,6 +1,15 @@
 import { useEffect, useRef } from 'react';
 import { bestBetArrival } from '../utils/mapDoorPlans.js';
 
+/** A key held to change what another does: alone, it is not the reader doing anything. */
+const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'Meta']);
+
+/** Whether the reader's focus is in a text box outside the map: Ask's, asked while the map's code was still loading. */
+function typingOutside(pane) {
+  const focused = document.activeElement;
+  return Boolean(focused?.matches('input, textarea, [contenteditable]')) && !pane?.contains(focused);
+}
+
 /**
  * <b>Best bet on arrival</b> (Fell F5g, tablet and desktop only): a plain WINDOW door (a Glance card or a lane with no
  * place of its own) opens the window's served best place ({@code card.pick}) selected in the place panel. The same
@@ -15,9 +24,11 @@ import { bestBetArrival } from '../utils/mapDoorPlans.js';
  * on arrival; the best place's sheet carries the same "Why it's the best bet" when the reader opens it.
  *
  * <p>One chance per door: spent once the best bet opened, or the door named a place of its own, or the reader chose
- * something first. A best bet still waiting for its card is also spent by any press or key: it would land late, over
- * whatever the reader opened meanwhile (Ask's answer, a menu) and take focus from it. Called in `MapView` below the camera's hook, so `markLateArrival`'s mark is read by a camera whose
- * own effects have already run (mapview-split-plan.md, order hazards).
+ * something first, or was already typing in a box outside the map when it first drew. A best bet still waiting for its
+ * card is also spent by any press or key, or a wheel over the map: it would land late, over whatever the reader opened
+ * meanwhile (Ask's answer, a menu) and take focus from it. Called in `MapView` below the camera's hook, so
+ * `markLateArrival`'s mark is read by a camera whose own effects have already run (mapview-split-plan.md, order
+ * hazards).
  *
  * @param {object} args the door, the phone flag, what the door landing dropped, the selection and its setter, the
  *     window on screen and its cards, the roster, the camera's late-arrival mark and the map pane
@@ -38,7 +49,8 @@ export function useBestBetArrival({
   useEffect(() => {
     if (planHandoff?.source !== 'plan' || arrivalSpentNonceRef.current === planHandoff.nonce) return;
     // A phone never opens the best bet on arrival, and a door that arrived there stays spent if the screen widens later.
-    if (isMobile) {
+    // Nor does a reader who is typing elsewhere get it: opening would take their focus.
+    if (isMobile || typingOutside(mapPaneRef.current)) {
       arrivalSpentNonceRef.current = planHandoff.nonce;
       return;
     }
@@ -61,7 +73,7 @@ export function useBestBetArrival({
     }
   }, [
     isMobile, planHandoff, selectedLocationName, activeMapEvent, windowCardsByKey, locations, markLateArrival,
-    droppedSelectionRef, setSelectedLocationName,
+    droppedSelectionRef, setSelectedLocationName, mapPaneRef,
   ]);
   // Until the reader touches the map, the arrival selection is not a layer of theirs: Escape closes the view, not it.
   useEffect(() => {
@@ -72,24 +84,23 @@ export function useBestBetArrival({
     else if (selectedLocationName != null || open.seen) arrivalOpenNameRef.current = null;
   }, [selectedLocationName]);
   useEffect(() => {
-    const touched = (e) => {
-      if (arrivalOpenNameRef.current != null && mapPaneRef.current?.contains(e.target)
-        && !(e.type === 'keydown' && e.key === 'Escape')) arrivalOpenNameRef.current = null;
-    };
-    const events = ['pointerdown', 'keydown', 'focusin'];
-    events.forEach((n) => document.addEventListener(n, touched, true));
-    return () => events.forEach((n) => document.removeEventListener(n, touched, true));
-  }, [mapPaneRef]);
-  // Anywhere on the page: Ask's dock is beside the map, not in it.
-  useEffect(() => {
-    const acted = () => {
+    // A best bet still waiting is spent from anywhere on the page: Ask's dock is beside the map, not in it.
+    const spendWaiting = () => {
       if (waitingNonceRef.current == null) return;
       arrivalSpentNonceRef.current = waitingNonceRef.current;
       waitingNonceRef.current = null;
     };
-    const events = ['pointerdown', 'keydown'];
-    events.forEach((n) => document.addEventListener(n, acted, true));
-    return () => events.forEach((n) => document.removeEventListener(n, acted, true));
-  }, []);
+    const touched = (e) => {
+      const inPane = Boolean(mapPaneRef.current?.contains(e.target));
+      // A wheel elsewhere is the page being scrolled, not the reader doing something with the map or beside it.
+      if (MODIFIERS.has(e.key) || (e.type === 'wheel' && !inPane)) return;
+      // A door and the page move focus by themselves: only the reader's own press, key or wheel spends.
+      if (e.type !== 'focusin') spendWaiting();
+      if (inPane && !(e.type === 'keydown' && e.key === 'Escape')) arrivalOpenNameRef.current = null;
+    };
+    const events = ['pointerdown', 'keydown', 'focusin', 'wheel'];
+    events.forEach((n) => document.addEventListener(n, touched, true));
+    return () => events.forEach((n) => document.removeEventListener(n, touched, true));
+  }, [mapPaneRef]);
   return { arrivalSpentNonceRef, arrivalOpenNameRef };
 }
