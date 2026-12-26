@@ -415,7 +415,7 @@ ETag-revalidated; safe to share because it carries no per-user data.
 
 **The feed is cached per UK day and refreshed, not just filled.** A build in which a source or a tide read failed is retried after five minutes and does not replace a fuller one for the same day (`hot-topics-tides-eclipse.md`, "Coming up: a failed tide read"). `AlmanacService.refresh()` builds the default
 90-day feed and swaps it in whole (never evict-then-build), and runs from the pipeline's tail
-(`PipelineOrchestrator.dispatchAlmanacRefresh`, after `finishRun`, on the background executor, nothing it throws reaches the run)
+(`CycleFinisher.dispatchAlmanacRefresh`, after `finishRun`, on the background executor, nothing it throws reaches the run)
 and once on `ApplicationReadyEvent`, so the chronology follows each cycle's data (the served `conditions` array and its builder were deleted by coming-up-glance B2; the warm stays for the chronology) and a restart or a new day does not leave
 the first reader to pay for the build. There is no midnight job: the first reader after midnight still builds, which the memos
 below keep short. `TideService.getTideStats` is memoised per location per UTC cutoff day and `TideSizeIndex.measure` and
