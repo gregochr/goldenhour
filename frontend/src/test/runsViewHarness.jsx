@@ -5,10 +5,6 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 // day and the reader's two moves (open a run, start a run). The network mocks it shares are runsViewMocks.js; import this
 // BEFORE the view, so they are in place.
 
-vi.mock('../components/AuroraForecastModal', () => ({
-  default: ({ onClose }) => <div role="dialog" aria-label="Aurora forecast"><button type="button" onClick={onClose}>close</button></div>,
-}));
-
 import './runsViewMocks.js';
 import RunsView from '../components/runs/RunsView.jsx';
 import { setRewind } from '../utils/rewind.js';

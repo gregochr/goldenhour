@@ -20,3 +20,18 @@ vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ isAdmin: true, 
 vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: null, loading: false }) }));
 // jsdom has no layout: the split breakpoint (1000px) is decided by the suite.
 vi.mock('../hooks/useIsSplitLayout.js', () => ({ useIsSplitLayout: vi.fn() }));
+// The dialog's answer can arrive long after it has gone, so its callback is kept for a test to call.
+const aurora = vi.hoisted(() => ({ onComplete: null }));
+vi.mock('../components/AuroraForecastModal', async () => {
+  const { createElement } = await import('react');
+  return {
+    default: ({ onClose, onComplete }) => {
+      aurora.onComplete = onComplete;
+      return createElement('div', { role: 'dialog', 'aria-label': 'Aurora forecast' },
+        createElement('button', { type: 'button', onClick: onClose }, 'close'));
+    },
+  };
+});
+
+/** Answers the aurora dialog's run as the dialog last offered to, whether or not it is still there. */
+export const completeAuroraRun = (result) => aurora.onComplete(result);

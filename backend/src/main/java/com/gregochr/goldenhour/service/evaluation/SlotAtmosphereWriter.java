@@ -3,9 +3,14 @@ package com.gregochr.goldenhour.service.evaluation;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.SlotAtmosphereEntity;
 import com.gregochr.goldenhour.entity.TargetType;
+import com.gregochr.goldenhour.model.AerosolData;
 import com.gregochr.goldenhour.model.AtmosphericData;
 import com.gregochr.goldenhour.model.CoastalMistResult;
+import com.gregochr.goldenhour.model.ComfortData;
 import com.gregochr.goldenhour.model.InversionV2Result;
+import com.gregochr.goldenhour.model.MistPotential;
+import com.gregochr.goldenhour.model.StormSurgeBreakdown;
+import com.gregochr.goldenhour.model.WeatherData;
 import com.gregochr.goldenhour.repository.SlotAtmosphereRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -153,32 +158,64 @@ public class SlotAtmosphereWriter {
         row.setEvaluationDate(date);
         row.setEventType(eventType);
 
-        if (data.aerosol() != null) {
-            row.setAerosolOpticalDepth(data.aerosol().aerosolOpticalDepth());
-            row.setDust(data.aerosol().dustUgm3());
-            row.setPm25(data.aerosol().pm25());
+        applyAerosol(row, data.aerosol());
+        applySurge(row, data.surge());
+        applyWeather(row, data.weather());
+        applyComfort(row, data.comfort());
+        applyInversion(row, data.inversionScore(), data.inversionV2());
+        applyValleyMist(row, data.mistScore(), data.mistPotential());
+        applyCoastalMist(row, data.coastalMist());
+        row.setEvaluatedAt(Instant.now(clock));
+        repository.save(row);
+    }
+
+    /** Aerosol columns; an absent reading leaves the earlier values. */
+    private static void applyAerosol(SlotAtmosphereEntity row, AerosolData aerosol) {
+        if (aerosol == null) {
+            return;
         }
-        if (data.surge() != null) {
-            row.setSurgeRiskLevel(data.surge().riskLevel().name());
-            row.setSurgeTotalMetres(data.surge().totalSurgeMetres());
-            row.setSurgeWindSpeedMs(data.surge().windSpeedMs());
-            row.setSurgeWindDirectionDegrees(data.surge().windDirectionDegrees());
-        } else {
+        row.setAerosolOpticalDepth(aerosol.aerosolOpticalDepth());
+        row.setDust(aerosol.dustUgm3());
+        row.setPm25(aerosol.pm25());
+    }
+
+    /** Storm surge columns; an absent breakdown clears them (unlike aerosol, weather and comfort). */
+    private static void applySurge(SlotAtmosphereEntity row, StormSurgeBreakdown surge) {
+        if (surge == null) {
             row.setSurgeRiskLevel(null);
             row.setSurgeTotalMetres(null);
             row.setSurgeWindSpeedMs(null);
             row.setSurgeWindDirectionDegrees(null);
+            return;
         }
-        if (data.weather() != null) {
-            row.setSnowDepthMetres(data.weather().snowDepthMetres());
-            row.setFreezingLevelMetres(data.weather().freezingLevelMetres());
-            row.setHumidity(data.weather().humidityPercent());
+        row.setSurgeRiskLevel(surge.riskLevel().name());
+        row.setSurgeTotalMetres(surge.totalSurgeMetres());
+        row.setSurgeWindSpeedMs(surge.windSpeedMs());
+        row.setSurgeWindDirectionDegrees(surge.windDirectionDegrees());
+    }
+
+    /** Snow, freezing level and humidity; an absent reading leaves the earlier values. */
+    private static void applyWeather(SlotAtmosphereEntity row, WeatherData weather) {
+        if (weather == null) {
+            return;
         }
-        if (data.comfort() != null) {
-            // 2 m air temperature lives on comfort, not weather; gates the sub-zero frost wording of
-            // the SNOW_MIST topic (the mist itself is the valley mist band, not humidity).
-            row.setTemperatureCelsius(data.comfort().temperatureCelsius());
+        row.setSnowDepthMetres(weather.snowDepthMetres());
+        row.setFreezingLevelMetres(weather.freezingLevelMetres());
+        row.setHumidity(weather.humidityPercent());
+    }
+
+    /** The 2 m air temperature; an absent reading leaves the earlier value. */
+    private static void applyComfort(SlotAtmosphereEntity row, ComfortData comfort) {
+        if (comfort == null) {
+            return;
         }
+        // 2 m air temperature lives on comfort, not weather; gates the sub-zero frost wording of
+        // the SNOW_MIST topic (the mist itself is the valley mist band, not humidity).
+        row.setTemperatureCelsius(comfort.temperatureCelsius());
+    }
+
+    /** Cloud inversion score and V2 evidence; written on every write, null included. */
+    private static void applyInversion(SlotAtmosphereEntity row, Double inversionScore, InversionV2Result v2) {
         // Cloud inversion likelihood (V158, Phase 2 of "record conditions for every place"):
         // ForecastDataAugmentor.augmentWithInversionScore already ran InversionScoreCalculator for
         // every inversion-eligible candidate before this write, so data.inversionScore() is already
@@ -190,33 +227,37 @@ public class SlotAtmosphereWriter {
         // answer, not an absent one — see SlotAtmosphereEntity.inversionScored's own javadoc for
         // why a reader must not treat this null the same as a pre-column row's null (round 4, a
         // Codex P1 against round 3's own unify-onto-one-rule fix).
-        row.setInversionScore(data.inversionScore());
+        row.setInversionScore(inversionScore);
         row.setInversionScored(true);
         // V2 inversion evidence (V202): the old score and v2's raw score, written on EVERY write and null
         // when v2 did not compute, so a cleared valley floor or a switched-off v2 leaves no stale value.
-        InversionV2Result v2 = data.inversionV2();
         boolean v2Scored = v2 != null && v2.v2Raw() != null;
         row.setInversionScoreV1(v2Scored ? v2.v1Score() : null);
         row.setInversionScoreV2Raw(v2Scored ? v2.v2Raw() : null);
+    }
+
+    /** Valley mist score and band; written on every write, null included. */
+    private static void applyValleyMist(SlotAtmosphereEntity row, Double mistScore, MistPotential mistPotential) {
         // Valley mist (V185, valley-mist-plan M1a): the identical rule. augmentWithValleyMist ran
         // ValleyMistCalculator for a mist_prone site before this write, so data.mistScore() is
         // populated for a flagged site the calculator could score and null for an unflagged one or
         // one it could not. mistScored is true on EVERY write, with a score and with a null one:
         // a fresh null is an authoritative answer, not an absent one (a row from before V185 is
         // the only mist_scored = false).
-        row.setMistScore(data.mistScore());
+        row.setMistScore(mistScore);
         row.setMistScored(true);
-        row.setMistPotential(data.mistPotential() == null ? null : data.mistPotential().name());
+        row.setMistPotential(mistPotential == null ? null : mistPotential.name());
+    }
+
+    /** Coastal mist band and its two readings; written on every write, null included. */
+    private static void applyCoastalMist(SlotAtmosphereEntity row, CoastalMistResult coastalMist) {
         // Coastal mist (coastal-mist-plan Phase 1): written on EVERY write. The carrier is non-null only when
         // the check ran (switch on, coastal, not mist_prone), so a switched-off or inland write leaves a null
         // band and coastal_mist_scored = false and no stale value from an earlier write survives.
-        CoastalMistResult coastalMist = data.coastalMist();
         row.setCoastalMistBand(coastalMist == null ? null : coastalMist.band().name());
         row.setCoastalMistScored(coastalMist != null);
         // V211 (Phase 2): the two readings the Sea mist hot topic gates on, also written on every write.
         row.setCoastalMistLowCloudPct(coastalMist == null ? null : coastalMist.lowCloudPct());
         row.setCoastalMistPrecipMm(coastalMist == null ? null : coastalMist.precipitationMm());
-        row.setEvaluatedAt(Instant.now(clock));
-        repository.save(row);
     }
 }

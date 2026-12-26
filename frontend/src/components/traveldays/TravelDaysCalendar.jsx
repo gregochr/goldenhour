@@ -60,12 +60,14 @@ CalendarKey.propTypes = { hintId: PropTypes.string.isRequired };
  * @param {(range: object, iso: string) => void} props.onSelectRange called when an away day is pressed
  * @param {() => void} props.onAddDraft the bar's Add range
  * @param {boolean} [props.draftSaving] whether the bar's Add range is in flight (drafting is then ignored)
+ * @param {boolean} [props.addHeld] whether an add sent by an earlier view is still to be read back (only the bar waits)
  * @param {string} [props.draftError] the refusal to show under the bar
  * @param {{iso: string, seq: number}|null} [props.focusRequest] a request to focus the grid with the cursor on a day
  */
 export default function TravelDaysCalendar({
   ranges, now, viewMonth, onViewMonthChange, selectedId = null, draft = null, onDraftChange, addOpen,
-  onSelectRange, onAddDraft, draftSaving = false, draftError = '', focusRequest = null,
+  onSelectRange, onAddDraft, draftSaving = false, addHeld = false,
+  draftError = '', focusRequest = null,
 }) {
   const idPrefix = useId();
   const gridRef = useRef(null);
@@ -139,7 +141,7 @@ export default function TravelDaysCalendar({
           span={barSpan}
           text={barText}
           overlaps={overlaps}
-          saving={draftSaving}
+          saving={draftSaving || addHeld}
           error={draftError}
           onClear={() => onDraftChange(null)}
           onAdd={onAddDraft}
@@ -163,6 +165,7 @@ TravelDaysCalendar.propTypes = {
   onSelectRange: PropTypes.func.isRequired,
   onAddDraft: PropTypes.func.isRequired,
   draftSaving: PropTypes.bool,
+  addHeld: PropTypes.bool,
   draftError: PropTypes.string,
   focusRequest: PropTypes.shape({ iso: PropTypes.string, seq: PropTypes.number }),
 };
