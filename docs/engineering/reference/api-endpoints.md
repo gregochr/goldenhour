@@ -140,7 +140,8 @@ They were ADMIN-only backtesting tools with no frontend caller. They are no long
 > from then on *Paid runs* above refuses the press. `sky_rating_eval_batch_poll` runs one at a time in the same way
 > (two ticks over one ended batch would write its results twice). A batch that
 > has ended but whose results cannot be collected is retried each tick until all its runs are twice
-> `photocast.eval.batch.poll-timeout-seconds` old; they are then FAILED with "Results could not be collected: …", their
+> `photocast.eval.batch.poll-timeout-seconds` old and collection has also been failing for an hour (held in memory,
+> so a restart starts the hour again); they are then FAILED with "Results could not be collected: …", their
 > partly saved result rows are deleted, and the tick counts that batch as failed. Other jobs keep their own
 > guards and the trigger endpoint answers 200 for them.
 

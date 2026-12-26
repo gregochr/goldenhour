@@ -22,13 +22,17 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 /**
  * Batched execution layer for the weekly multi-model sky-rating eval.
@@ -75,6 +79,12 @@ public class SkyRatingEvalBatchService {
      */
     private static final int UNCOLLECTABLE_AFTER_TIMEOUTS = 2;
 
+    /**
+     * How long collection of one batch must also have been failing before it is given up, so that the first failed
+     * attempt after the app or the poll job was stopped for days does not throw the results away.
+     */
+    private static final Duration UNCOLLECTABLE_AFTER_FAILING = Duration.ofHours(1);
+
     private final SkyRatingEvalService evalService;
     private final SkyRatingEvalBatchClient batchClient;
     private final BatchRequestFactory batchRequestFactory;
@@ -86,6 +96,9 @@ public class SkyRatingEvalBatchService {
     private final boolean batchEnabled;
     private final Duration pollTimeout;
     private final Clock clock;
+
+    /** When each ended batch first failed to collect. In memory only: a restart starts the wait again. */
+    private final Map<String, Instant> failingSince = new ConcurrentHashMap<>();
 
     /**
      * Constructs the batched eval service.
@@ -253,8 +266,8 @@ public class SkyRatingEvalBatchService {
      * Scheduled reconciler tick ({@code sky_rating_eval_batch_poll}): reloads every RUNNING run,
      * groups them by batch id, and for each batch either finalises its runs (if the batch has ended)
      * or, once past the timeout, fails them. An ended batch whose results cannot be collected is retried each tick
-     * until its runs are twice the timeout old, then failed. RUNNING runs without a batch id are left alone until
-     * they age past the timeout, then failed as orphans.
+     * until its runs are twice the timeout old and it has been failing for an hour, then failed. RUNNING runs
+     * without a batch id are left alone until they age past the timeout, then failed as orphans.
      *
      * <p>Deliberately swallows all errors — a {@code scheduleWithFixedDelay} task that throws is not
      * rescheduled, so a single bad tick must never take the reconciler down. The common case (no
@@ -270,6 +283,8 @@ public class SkyRatingEvalBatchService {
                     "Could not load running evaluations: " + e.getMessage());
             return;
         }
+        failingSince.keySet().retainAll(running.stream().map(SkyRatingEvalRunEntity::getBatchId)
+                .collect(Collectors.toSet()));
         if (running.isEmpty()) {
             SchedulerFireOutcome.report(SchedulerFireStatus.SUCCEEDED, "No evaluations in flight");
             return;
@@ -369,22 +384,28 @@ public class SkyRatingEvalBatchService {
 
     /**
      * Collects an ended batch's results. A failure is thrown on, to be retried next tick, until every run is
-     * {@value #UNCOLLECTABLE_AFTER_TIMEOUTS} poll timeouts old; then the runs are failed.
+     * {@value #UNCOLLECTABLE_AFTER_TIMEOUTS} poll timeouts old and collection has also been failing for
+     * {@link #UNCOLLECTABLE_AFTER_FAILING}; then the runs are failed.
      *
      * @return {@code true} if the batch was given up
      */
     private boolean collectOrGiveUp(String batchId, List<SkyRatingEvalRunEntity> runs) {
         try {
             processResults(batchId, runs);
+            failingSince.remove(batchId);
             return false;
         } catch (RuntimeException e) {
+            Instant since = failingSince.computeIfAbsent(batchId, id -> clock.instant());
             Duration giveUpAfter = pollTimeout.multipliedBy(UNCOLLECTABLE_AFTER_TIMEOUTS);
-            if (!runs.stream().allMatch(run -> olderThan(run, giveUpAfter))) {
+            if (clock.instant().isBefore(since.plus(UNCOLLECTABLE_AFTER_FAILING))
+                    || !runs.stream().allMatch(run -> olderThan(run, giveUpAfter))) {
                 throw e;
             }
-            LOG.error("Sky-rating eval batch {}: results still cannot be collected after {}; giving up",
-                    batchId, giveUpAfter, e);
-            giveUp(batchId, "Results could not be collected: " + EvaluationFailure.messageOf(e));
+            LOG.error("Sky-rating eval batch {}: results still cannot be collected, failing since {}; giving up",
+                    batchId, since, e);
+            giveUp(batchId, "Results could not be collected: "
+                    + Objects.toString(EvaluationFailure.messageOf(e), e.getClass().getSimpleName()));
+            failingSince.remove(batchId);
             return true;
         }
     }
