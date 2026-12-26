@@ -12,7 +12,7 @@ import React, { useState } from 'react';
 import {
   chain, newFakeMap,
 } from './askChainMocks.jsx';
-import { withMeasuredLayout } from './measuredLayoutKit.js';
+import { arrangeChain, chips, pickChips } from './askChainSetup.js';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
@@ -20,7 +20,7 @@ import {
   act, fireEvent, render, screen, waitFor,
 } from '@testing-library/react';
 import {
-  astroRow, nightPick, NOW, ownResponse, pick, readyResponse, SALTBURN, settings, WHITBY,
+  astroRow, nightPick, ownResponse, pick, SALTBURN, settings, WHITBY,
 } from './askFixtures.js';
 import { AskProvider } from '../context/AskContext.jsx';
 import { CaptureAsk as Capture, latestAsk as ask$ } from './askProbe.jsx';
@@ -28,7 +28,7 @@ import {
   context, LOCATIONS, TODAY, TOMORROW,
 } from './askMapFixtures.js';
 
-import { ask, getAskSettings, getReady } from '../api/askApi.js';
+import { ask, getAskSettings } from '../api/askApi.js';
 
 import WindowFirstMapPane from '../components/WindowFirstMapPane.jsx';
 import { getAstroAvailableDates, getAstroConditions } from '../api/astroApi.js';
@@ -72,7 +72,7 @@ const answer = () => ownResponse({
   ],
 });
 
-let restoreLayout;
+let tearDown;
 async function renderMap(props = {}) {
   chain.briefing = context(props.ctx);
   fakeMap = newFakeMap({ attribution: true });
@@ -93,29 +93,13 @@ async function renderMap(props = {}) {
   await waitFor(() => expect(ask$?.availability).toBe(props.availability ?? 'on'));
   return result;
 }
-const chips = () => [...document.querySelectorAll('[data-testid="map-label-chip"]')];
-const pickChips = () => chips().filter((c) => c.dataset.ask === 'pick');
 
 beforeEach(() => {
-  chain.isMobile = true;
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(NOW);
-  vi.spyOn(document, 'hasFocus').mockReturnValue(true);
-  restoreLayout = withMeasuredLayout(90, 22);
-  localStorage.clear();
   selectedDates = [];
-  getReady.mockResolvedValue(readyResponse());
-  getAskSettings.mockResolvedValue(settings());
+  tearDown = arrangeChain({ isMobile: true });
 });
 
-afterEach(() => {
-  restoreLayout();
-  chain.briefing = null;
-  vi.useRealTimers();
-  vi.restoreAllMocks();
-  vi.clearAllMocks();
-  fakeMap?.container.remove();
-});
+afterEach(() => tearDown(fakeMap));
 
 const sheet = () => screen.getByTestId('wf-map-peek');
 const mode = () => sheet().getAttribute('data-ask');

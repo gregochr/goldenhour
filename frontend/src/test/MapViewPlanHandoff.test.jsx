@@ -10,44 +10,12 @@
  * children add nothing this file needs and a lot jsdom cannot lay out.
  */
 import './mapViewQuietMocks.jsx';
+import { corner, mountCorner, removeCorner } from './mapViewCornerMocks.js';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
 import { act, render, screen, fireEvent } from '@testing-library/react';
-
-let cornerEl;
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-
-  class Control {
-    constructor(options = {}) { this.options = options; }
-
-    addTo(map) {
-      this._container = this.onAdd(map);
-      this._container.classList.add('leaflet-control');
-      map._corner.appendChild(this._container);
-      return this;
-    }
-
-    remove() {
-      this._container?.remove();
-      return this;
-    }
-  }
-
-  const DomEvent = {
-    disableClickPropagation: () => {},
-    disableScrollPropagation: () => {},
-  };
-  // `latLngBounds` for `FitBoundsController` (the `focusPoints` door fits through it).
-  const latLngBounds = (points) => ({ points });
-  const L = { icon, divIcon, point, Control, DomEvent, latLngBounds };
-  return { default: L, ...L };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
 
 vi.mock('react-leaflet', () => ({
   MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
@@ -64,7 +32,7 @@ vi.mock('react-leaflet', () => ({
     flyTo: (...args) => { flyToCalls.push(args); },
     fitBounds: (bounds) => { fitBoundsCalls.push(bounds); },
     addControl: () => {},
-    _corner: cornerEl,
+    _corner: corner.el,
   }),
 }));
 
@@ -224,14 +192,12 @@ beforeEach(() => {
   heatLayerCalls.length = 0;
   fitBoundsCalls.length = 0;
   flyToCalls.length = 0;
-  cornerEl = document.createElement('div');
-  cornerEl.className = 'leaflet-bottom leaflet-right';
-  document.body.appendChild(cornerEl);
+  mountCorner();
 });
 
 afterEach(() => {
   localStorage.clear();
-  cornerEl.remove();
+  removeCorner();
   vi.clearAllMocks();
 });
 

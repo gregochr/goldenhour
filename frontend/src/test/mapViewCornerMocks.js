@@ -1,6 +1,6 @@
 /**
  * A Leaflet with a working `L.Control` and `L.DomEvent`, and the document-attached corner container the `⌂` control
- * portals into, for the `MapView` suites that query it (the drive-time and hidden-pane harnesses import this).
+ * portals into, for the `MapView` suites that query it. Import it before `MapView`.
  */
 import { vi } from 'vitest';
 
@@ -41,7 +41,8 @@ vi.mock('leaflet', () => {
     disableScrollPropagation: () => {},
   };
   const latLngBounds = (points) => ({ points });
-  const L = { icon, divIcon, point, Control, DomEvent, latLngBounds };
+  const svg = (options) => ({ options });
+  const L = { icon, divIcon, point, Control, DomEvent, latLngBounds, svg };
   return { default: L, ...L };
 });
 vi.mock('leaflet/dist/leaflet.css', () => ({}));

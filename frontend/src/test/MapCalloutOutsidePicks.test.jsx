@@ -8,6 +8,7 @@ vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
 
 import MapCallout from '../components/map/MapCallout.jsx';
 import { openFullView } from './sheetKit.js';
+import { makeStillMap } from './calloutMapKit.js';
 import { withMeasuredLayout } from './measuredLayoutKit.js';
 
 /**
@@ -30,20 +31,7 @@ const SOLAR = {
 let restoreLayout;
 beforeEach(() => {
   restoreLayout = withMeasuredLayout(286, 260);
-  const wrap = document.createElement('div');
-  const container = document.createElement('div');
-  wrap.appendChild(container);
-  document.body.appendChild(wrap);
-  currentMap = {
-    getZoom: () => 9,
-    getSize: () => ({ x: 800, y: 500 }),
-    getContainer: () => container,
-    latLngToContainerPoint: () => ({ x: 300, y: 200 }),
-    panInside() {},
-    flyTo() {},
-    on() {},
-    off() {},
-  };
+  currentMap = makeStillMap();
 });
 
 afterEach(() => {

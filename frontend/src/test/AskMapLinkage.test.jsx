@@ -10,7 +10,7 @@ import React, { useEffect, useState } from 'react';
 import {
   chain, newFakeMap,
 } from './askChainMocks.jsx';
-import { withMeasuredLayout } from './measuredLayoutKit.js';
+import { arrangeChain, chips, pickChips } from './askChainSetup.js';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
@@ -18,7 +18,7 @@ import {
   act, fireEvent, render, screen, waitFor,
 } from '@testing-library/react';
 import {
-  NOW, ownResponse, pick, readyResponse, SALTBURN, settings,
+  ownResponse, pick, SALTBURN,
 } from './askFixtures.js';
 import { AskProvider } from '../context/AskContext.jsx';
 import { CaptureAsk as Capture, latestAsk as ask$ } from './askProbe.jsx';
@@ -27,7 +27,7 @@ import {
 } from './askMapFixtures.js';
 
 import {
-  AskApiError, ask, getAskSettings, getReady,
+  AskApiError, ask,
 } from '../api/askApi.js';
 
 import WindowFirstMapPane from '../components/WindowFirstMapPane.jsx';
@@ -71,7 +71,7 @@ const answer = () => ownResponse({
   ],
 });
 
-let restoreLayout;
+let tearDown;
 async function renderMap(props = {}) {
   chain.briefing = context(props.ctx);
   fakeMap = newFakeMap();
@@ -84,8 +84,6 @@ async function renderMap(props = {}) {
   await waitFor(() => expect(ask$?.availability).toBe('on'));
   return result;
 }
-const chips = () => [...document.querySelectorAll('[data-testid="map-label-chip"]')];
-const pickChips = () => chips().filter((c) => c.dataset.ask === 'pick');
 const askAnAnswer = async () => {
   ask.mockResolvedValue(answer());
   await act(async () => { await ask$.askTyped('Where is good?', { view: 'map', regionIds: [] }); });
@@ -93,25 +91,11 @@ const askAnAnswer = async () => {
 };
 
 beforeEach(() => {
-  chain.isMobile = false;
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(NOW);
-  vi.spyOn(document, 'hasFocus').mockReturnValue(true);
-  restoreLayout = withMeasuredLayout(90, 22);
-  localStorage.clear();
   selectedDates = [];
-  getReady.mockResolvedValue(readyResponse());
-  getAskSettings.mockResolvedValue(settings());
+  tearDown = arrangeChain({ isMobile: false });
 });
 
-afterEach(() => {
-  restoreLayout();
-  chain.briefing = null;
-  vi.useRealTimers();
-  vi.restoreAllMocks();
-  vi.clearAllMocks();
-  fakeMap?.container.remove();
-});
+afterEach(() => tearDown(fakeMap));
 
 describe('the Map publishes its context into Ask', () => {
   it('Everywhere with the pill\'s window: no regions, the window id in the server\'s encoding, and the labels', async () => {
