@@ -1,9 +1,4 @@
 {
-  "com/gregochr/goldenhour/service/DynamicSchedulerService.java": {
-    "FileLength": [
-      644
-    ]
-  },
   "com/gregochr/goldenhour/service/EvaluationViewService.java": {
     "ClassFanOutComplexity": [
       26
