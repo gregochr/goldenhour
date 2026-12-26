@@ -20,6 +20,7 @@ import WindowGlanceLanes from './WindowGlanceLanes.jsx';
 import { useWarnings } from '../context/WarningsContext.jsx';
 import { heatCardView } from '../utils/heatCardView.js';
 import HeatCardBody from './heatstrip/HeatCardBody.jsx';
+import HeatCardShell from './heatstrip/HeatCardShell.jsx';
 import HeatCardWell from './heatstrip/HeatCardWell.jsx';
 import HeatQuietFold from './heatstrip/HeatQuietFold.jsx';
 import HeatQuietCell from './heatstrip/HeatQuietCell.jsx';
@@ -116,8 +117,8 @@ export { THUMB_ASPECT_MIN, THUMB_ASPECT_MAX, thumbAspect } from '../utils/heatSt
  * not spoken as glyphs: an icon is not a word, so 2.5.3 does not ask for them and the sentence
  * spells them out.
  *
- * <p>Relying on name-from-contents instead does not survive a browser — see the note at the render
- * site.
+ * <p>Relying on name-from-contents instead does not survive a browser — see the note in
+ * {@code heatstrip/HeatCardShell}.
  *
  * <h2>An away window is not a button, and an unscored one is marked</h2>
  *
@@ -282,8 +283,8 @@ export default function WindowFirstHeatStrip(props) {
    * and the open handler off this render, and hoisting it would mean threading every one of them through a prop list
    * for an element with exactly one call site. It is a thin orchestrator: {@link heatCardView} derives everything the
    * card says (Ask rank, not-scored words, the accessible name, the class list), the parts under
-   * `heatstrip/` draw the self-contained blocks, and what stays here is the cell's own element, its handlers and its
-   * canvas well.
+   * `heatstrip/` draw the self-contained blocks ({@code HeatCardShell} the cell and its button, {@code HeatCardWell} the
+   * canvas), and what stays here is which of them a card gets and what it hands them.
    *
    * @param {object} card   the thumbnail descriptor
    * @param {number} column the grid column, 1-based
@@ -292,9 +293,6 @@ export default function WindowFirstHeatStrip(props) {
    */
   const renderCard = (card, column, row, solo) => {
     const view = heatCardView(card, cardCtx, solo);
-    const {
-      askRank, notScored, accessibleName, nameId, className,
-    } = view;
     const place = { '--c': column, '--r': row };
     // ⚠️ No canvas for an AWAY card, in either layout: it has no ratings to paint, and a canvas merely hidden
     // would still be in the measuring pass (a hidden one measures 0).
@@ -309,86 +307,17 @@ export default function WindowFirstHeatStrip(props) {
       />
     );
     const body = <HeatCardBody card={card} view={view} anySky={anySky} well={well} />;
-    // An away window has no row to open — see the class comment. It keeps its cell and its sun
-    // time and simply is not a control.
-    return card.away ? (
-      <div
+    return (
+      <HeatCardShell
         key={card.key}
-        data-testid="wf-heat-card"
-        data-date={card.date}
-        data-away="true"
-        className={`${className} wf-hc-away`}
-        style={place}
+        date={card.date}
+        away={card.away}
+        view={view}
+        place={place}
+        onOpen={() => onOpenWindow?.(card.key)}
       >
         {body}
-      </div>
-    ) : (
-      // ⚠️ A `div` holding a stretched button, not a `<button>` holding the visible spans (WCAG 2.5.3, axe
-      // `label-content-name-mismatch`, a11y-heat-card-plan.md). axe counts an `aria-hidden` child as visible
-      // text and joins the siblings with no separator, then wants that run INSIDE the name; the card's visible
-      // text (sun word, time, verdict, region labels, the Spread numbers, the pick legend) is in no sentence a
-      // person would want read aloud. The rule only applies to a control that HAS visible text, so the control
-      // is now a transparent button whose only content is the sentence, and the visible card is its sibling
-      // text. A reader hears exactly what they did.
-      //
-      // The pointer and the keyboard take different routes, on purpose (plan A1). `.wf-hc-hit` is
-      // `pointer-events: none`, so a pointer lands on the CARD: its `title` tooltips, the pick legend's overhang
-      // and `cursor: pointer` all stay as they were. The keyboard and assistive tech activate the focused
-      // button, whose `click` bubbles up to this `onClick` (once, because no pointer ever targets the button).
-      // A pointer click focuses the button first: a `div` takes no focus, and without it `activeElement` would
-      // be `<body>` when the window sheet opens, so focus restore and Back would return there.
-      // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- the keyboard and AT path is the inner `.wf-hc-hit` button; the div's click only serves the pointer
-      <div
-        key={card.key}
-        data-testid="wf-heat-card"
-        data-date={card.date}
-        data-control="true"
-        // The same attribute name the region band's swatch uses for the same state, so the two
-        // unscored marks on the Plan screen are one convention rather than two. It drives no
-        // colour here: the mark is the canvas hatch, and dimming the verdict word instead would
-        // put "Poor" — measured to AA in `index.css`, and the one word a reader most needs at a
-        // glance — back under the floor that measurement set.
-        data-unscored={notScored ? 'true' : undefined}
-        // Ask PhotoCast's selected pick (F5): a highlight only, it never opens a window.
-        data-ask-highlight={askRank !== null ? 'true' : undefined}
-        className={className}
-        style={place}
-        onClick={(event) => {
-          event.currentTarget.querySelector('.wf-hc-hit')?.focus({ preventScroll: true });
-          onOpenWindow?.(card.key);
-        }}
-      >
-        {/* ⚠️ A plain button: since G2a a card opens the Map tab with its window selected (no dialog, no
-            disclosure), so neither `aria-haspopup` nor `aria-expanded` applies; its name opens with
-            "Open <window> on the map".
-
-            `aria-labelledby` at the visually-hidden sentence, rather than leaving
-            name-from-contents to find it. Both routes end at the same string, but this one is
-            explicit: every accessible-name implementation honours an IDREF, whereas
-            name-from-contents has to walk into a clipped 1px box — and a tree dump of the running
-            app showed these buttons with NO computed name while every sibling control that uses an
-            IDREF or a label was named. Still not an `aria-label`: the label is real text in the
-            document, built from the same values the visible words are, so it cannot drift and WCAG
-            2.5.3's label-in-name holds by construction.
-
-            ⚠️ FIRST in the card, and the position is load-bearing. It is an absolutely positioned box over the
-            whole card, and one placed AFTER the canvas well paints above it, which makes the engine promote it
-            to its own compositing layer over the canvas: measured in Chromium, that alone shifted the heat
-            field's pixels by one level on ~40,000 of them. First, it paints below the positioned canvas well
-            and the pick legend (tree order within the z-index: auto layer) and above only the unpositioned
-            text, so nothing is promoted and the card renders pixel-for-pixel as it did. The focus ring it
-            draws sits outside the card and is hidden behind the legend where they cross, as the card's own
-            ring always was. */}
-        <button
-          type="button"
-          className="wf-hc-hit"
-          data-testid="wf-heat-card-button"
-          aria-labelledby={nameId}
-        >
-          <span id={nameId} className="sr-only">{accessibleName}</span>
-        </button>
-        {body}
-      </div>
+      </HeatCardShell>
     );
   };
 
