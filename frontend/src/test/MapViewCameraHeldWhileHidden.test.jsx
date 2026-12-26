@@ -7,49 +7,15 @@
  * The harness is a trimmed copy of `MapViewPlanHandoff.test.jsx`'s: a stable recording map, so the
  * order of `invalidateSize` / `fitBounds` / `flyTo` can be asserted.
  */
-import './mapViewQuietMocks.jsx';
-import React from 'react';
+import {
+  pane, cameraLog, fitArgs, recordingCamera, renderTab, update, fits, TODAY, FAR,
+} from './mapViewHiddenMocks.jsx';
+import { mountCorner, removeCorner } from './mapViewCornerMocks.js';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest';
-import { act, render } from '@testing-library/react';
+import { act } from '@testing-library/react';
 
-let cornerEl;
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-
-  class Control {
-    constructor(options = {}) { this.options = options; }
-
-    addTo(map) {
-      this._container = this.onAdd(map);
-      this._container.classList.add('leaflet-control');
-      map._corner.appendChild(this._container);
-      return this;
-    }
-
-    remove() {
-      this._container?.remove();
-      return this;
-    }
-  }
-
-  const DomEvent = {
-    disableClickPropagation: () => {},
-    disableScrollPropagation: () => {},
-  };
-  const latLngBounds = (points) => ({ points });
-  const L = { icon, divIcon, point, Control, DomEvent, latLngBounds };
-  return { default: L, ...L };
-});
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
-/** Camera calls in the order they happened: 'invalidateSize', 'fitBounds', 'flyTo'. */
-const cameraLog = [];
-/** The recorded args of each fit, aligned to the 'fitBounds' entries of `cameraLog`. */
-const fitArgs = [];
 /** The box Leaflet's container reports; `{clientWidth: 0, clientHeight: 0}` is a pane mounted behind `hidden`. */
 let containerBox = { clientHeight: 500 };
 /** The `resize` listeners the controllers registered with `map.once`, fired by `fireResize`. */
@@ -65,78 +31,10 @@ const mockMap = {
     if (event === 'resize' && at >= 0) resizeListeners.splice(at, 1);
   },
   addControl: () => {},
-  invalidateSize: () => { cameraLog.push('invalidateSize'); },
-  flyTo: () => { cameraLog.push('flyTo'); },
-  fitBounds: (bounds, options) => { cameraLog.push('fitBounds'); fitArgs.push([bounds, options]); },
+  ...recordingCamera,
 };
 
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => null,
-  useMap: () => {
-    mockMap._corner = cornerEl;
-    return mockMap;
-  },
-}));
-
-vi.mock('../components/MapHeatLayer.jsx', () => ({
-  default: () => <div data-testid="map-heat-layer" />,
-}));
-vi.mock('../components/map/MapLabels.jsx', () => ({ default: () => null }));
-vi.mock('../components/map/MapCallout.jsx', () => ({ default: () => null }));
-// MapView mounts the docked place panel on every width but the phone: it takes the card's probe above.
-vi.mock('../components/map/MapPlacePanel.jsx', () => import('../components/map/MapCallout.jsx'));
-vi.mock('../components/map/FiltersPopover.jsx', () => ({
-  default: () => null,
-  DRIVE_TIME_TIERS: [[0, 'Any'], [45, '45 min'], [90, '1h 30'], [150, '2h 30']],
-}));
-vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: 'PRO_USER' }) }));
-// A door already waiting when the map mounts fits without animation (the map's first frame), so these expect
-// `animate: false` for it.
-/** The phone layout, switched per test. */
-let phone = false;
-vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => phone }));
-vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
-
-import MapView from '../components/MapView.jsx';
-
-const TODAY = '2026-01-15';
-
-const slot = (rating) => ({
-  rating, solarEventTime: `${TODAY}T16:12:00`, fierySkyPotential: 70, goldenHourPotential: 60,
-});
-const NEAR = {
-  id: 1, name: 'Near', lat: 55.61, lon: -1.71, regionName: 'North East', locationType: ['LANDSCAPE'],
-  forecastsByDate: new Map([[TODAY, { sunset: slot(5) }]]),
-};
-const FAR = {
-  id: 3, name: 'Far', lat: 54.45, lon: -3.0, regionName: 'Lake District', locationType: ['LANDSCAPE'],
-  forecastsByDate: new Map([[TODAY, { sunset: slot(5) }]]),
-};
-const LOCATIONS = [NEAR, FAR];
-
-const spotOf = (loc) => ({
-  id: loc.id, name: loc.name, lat: loc.lat, lng: loc.lon, regionName: loc.regionName,
-  rid: loc.regionName, bortleClass: 4, r: [5],
-});
-
-const HEAT = {
-  enabled: true,
-  hasHome: false,
-  spots: LOCATIONS.map(spotOf),
-  areaSpots: [spotOf(NEAR)],
-  pointsByKey: new Map([[`${TODAY}:SUNSET`, []]]),
-  windows: [
-    {
-      key: `${TODAY}:SUNSET`, date: TODAY, targetType: 'SUNSET', label: 'Tonight sunset', time: '16:12', bestRating: 5, conf: 1,
-    },
-  ],
-  areaBounds: [[54.3, -3.4], [55.7, -1.3]],
-  catalogueBounds: [[53.9, -3.4], [55.7, -1.3]],
-};
+pane.map = mockMap;
 
 const DOOR_BASE = {
   source: 'plan', eventType: 'SUNSET', date: TODAY, region: null,
@@ -144,47 +42,21 @@ const DOOR_BASE = {
 };
 const PINS = [[55.61, -1.71], [54.45, -3.0]];
 
-function tree(props) {
-  return (
-    <MapView
-      locations={LOCATIONS}
-      date={TODAY}
-      autoEventType="SUNSET"
-      forecastDates={[TODAY]}
-      heat={HEAT}
-      {...props}
-    />
-  );
-}
-
-async function renderTab(props) {
-  let result;
-  await act(async () => { result = render(tree(props)); });
-  return result;
-}
-
-async function update(rerender, props) {
-  await act(async () => { rerender(tree(props)); });
-}
-
-const fits = () => cameraLog.filter((c) => c === 'fitBounds').length;
 const flies = () => cameraLog.filter((c) => c === 'flyTo').length;
 
 beforeEach(() => {
-  phone = false;
+  pane.phone = false;
   localStorage.clear();
   cameraLog.length = 0;
   fitArgs.length = 0;
   containerBox = { clientHeight: 500 };
   resizeListeners.length = 0;
-  cornerEl = document.createElement('div');
-  cornerEl.className = 'leaflet-bottom leaflet-right';
-  document.body.appendChild(cornerEl);
+  mountCorner();
 });
 
 afterEach(() => {
   localStorage.clear();
-  cornerEl.remove();
+  removeCorner();
   vi.clearAllMocks();
 });
 
@@ -312,7 +184,7 @@ describe('MapView door camera - held while the Map pane is hidden', () => {
     });
 
     it('uses the phone insets (clear of the 74px peek sheet) on a phone', async () => {
-      phone = true;
+      pane.phone = true;
       await renderTab({ planHandoff: { ...framed, nonce: 1 }, homeCoords: HOME });
       expect(doorFits()).toHaveLength(1);
       expect(doorFits()[0][1]).toEqual({

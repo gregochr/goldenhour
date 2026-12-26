@@ -4,6 +4,7 @@
  * Import it FIRST, before `MapView`. Each suite mocks `MapLabels` itself: the first two with {@link SelectingLabels}.
  */
 import './mapViewQuietMocks.jsx';
+import './mapViewCornerMocks.js';
 import React from 'react';
 import { vi } from 'vitest';
 import { act, render } from '@testing-library/react';
@@ -11,74 +12,35 @@ import { act, render } from '@testing-library/react';
 const kit = vi.hoisted(() => ({
   /** The reader's role; set it at the top of a suite. */
   drive: { role: 'PRO_USER' },
-  corner: { el: null },
   heatLayerCalls: [],
 }));
 
+export { mountCorner, removeCorner } from './mapViewCornerMocks.js';
 export const drive = kit.drive;
 /** Every props object `MapView` has handed `MapHeatLayer`; empty it in `beforeEach`. */
 export const mapHeatLayerCalls = kit.heatLayerCalls;
 
-/** Attaches the corner container the `⌂` control portals into; pair with {@link removeCorner}. */
-export function mountCorner() {
-  kit.corner.el = document.createElement('div');
-  kit.corner.el.className = 'leaflet-bottom leaflet-right';
-  document.body.appendChild(kit.corner.el);
-}
-export const removeCorner = () => kit.corner.el.remove();
-
-// A minimal working `L.Control`, `L.DomEvent` and a document-attached corner container — the same
-// miniature `MapViewCentreOnHome.test.jsx` uses — so `CentreOnHomeControl`'s `⌂` portal actually
-// lands somewhere `screen` can find it (D1's "the ⌂ control still present while away" case needs a
-// real query, not a detached node).
-vi.mock('leaflet', () => {
-  const icon = () => ({});
-  const divIcon = (options) => ({ options });
-  const point = (x, y) => ({ x, y });
-
-  class Control {
-    constructor(options = {}) { this.options = options; }
-
-    addTo(map) {
-      this._container = this.onAdd(map);
-      this._container.classList.add('leaflet-control');
-      map._corner.appendChild(this._container);
-      return this;
-    }
-
-    remove() {
-      this._container?.remove();
-      return this;
-    }
-  }
-
-  const DomEvent = {
-    disableClickPropagation: () => {},
-    disableScrollPropagation: () => {},
+vi.mock('react-leaflet', async () => {
+  const { corner } = await import('./mapViewCornerMocks.js');
+  return {
+    MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
+    TileLayer: () => null,
+    Popup: ({ children }) => <div>{children}</div>,
+    Polyline: () => null,
+    useMapEvents: () => null,
+    useMap: () => ({
+      eachLayer: () => {},
+      getContainer: () => ({ clientHeight: 500 }),
+      getZoom: () => 9,
+      once: () => {},
+      off: () => {},
+      flyTo: () => {},
+      fitBounds: () => {},
+      addControl: () => {},
+      _corner: corner.el,
+    }),
   };
-  const L = { icon, divIcon, point, Control, DomEvent };
-  return { default: L, ...L };
 });
-vi.mock('leaflet/dist/leaflet.css', () => ({}));
-
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
-  TileLayer: () => null,
-  Popup: ({ children }) => <div>{children}</div>,
-  Polyline: () => null,
-  useMapEvents: () => null,
-  useMap: () => ({
-    eachLayer: () => {},
-    getContainer: () => ({ clientHeight: 500 }),
-    getZoom: () => 9,
-    once: () => {},
-    off: () => {},
-    flyTo: () => {},
-    fitBounds: () => {},
-    addControl: () => {},
-    _corner: kit.corner.el,
-  }),
-}));
 
 /** Every props object the label probe has been handed; empty it in `beforeEach`. */
 export const mapLabelsCalls = [];
