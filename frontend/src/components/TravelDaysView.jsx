@@ -70,12 +70,18 @@ function panelSlot(panel, abovePanel) {
 /** What the open panel is called (its accessible name, the phone's back label) and the key that switches it. */
 function panelNaming(adding, selectedRange, editing) {
   let selectionKey = null;
-  if (adding) selectionKey = `add-${adding.key}`;
-  else if (selectedRange) selectionKey = selectedRange.id;
+  let panelLabel = 'Travel range';
+  if (adding) {
+    selectionKey = `add-${adding.key}`;
+    panelLabel = 'Add travel days';
+  } else if (selectedRange) {
+    selectionKey = selectedRange.id;
+    panelLabel = `${rangeText(selectedRange, new Date())} range`;
+  }
   return {
     selectionKey,
     focusKey: `${selectionKey}-${editing ? 'edit' : 'view'}`,
-    panelLabel: adding ? 'Add travel days' : `${selectedRange ? rangeText(selectedRange, new Date()) : 'Travel'} range`,
+    panelLabel,
     backLabel: editing ? rangeText(selectedRange, new Date()) : 'Travel days',
   };
 }
@@ -87,9 +93,9 @@ function panelNaming(adding, selectedRange, editing) {
  * ({@code #manage/traveldays/{id}}) for Edit and Remove; Add range opens the Add panel, and a drag across free days
  * on the calendar drafts a range (its bar adds it, or, with the Add panel open, the draft fills From and To).
  *
- * <p>This view owns the shown month, the draft and the Add panel's fill, because a list row, the hash, a created range
- * and the Add panel all move them. Any selection that does not come from a calendar cell moves the calendar to the
- * range's start month; a cell press never does.
+ * <p>This view owns the draft and the Add panel's fill, because a list row, the hash, a created range and the Add panel
+ * all move them. The shown month is {@code useShownMonth}'s: any selection that does not come from a calendar cell
+ * moves the calendar to the range's start month, and a cell press never does.
  *
  * <p>The list is the admin one with {@code includePast=true}, newest start first; the public endpoint the Plan, Map
  * and Ask read is untouched. Every clock read in this view is the real clock (R-D7): Operations does not follow

@@ -59,6 +59,15 @@ describe('closing a panel a calendar day opened', () => {
     await onDay('2026-11-05');
   });
 
+  it('keeps that day through the editor and out again', async () => {
+    await mount();
+    tap('2026-11-05');
+    pressId('travel-panel-edit');
+    escape();
+    escape();
+    await onDay('2026-11-05');
+  });
+
   it('returns to it again on a second open and close', async () => {
     await mount();
     tap('2026-11-05');
@@ -126,6 +135,14 @@ describe('the month shown', () => {
     pressId('travel-calendar-next');
     await goTo('#manage/traveldays/4');
     await goTo('#manage/traveldays/1');
+    expect(monthHeading()).toBe('November 2026');
+  });
+
+  it('comes back to the open range when its row is pressed again', async () => {
+    await mount();
+    openRow(1);
+    pressId('travel-calendar-next');
+    openRow(1);
     expect(monthHeading()).toBe('November 2026');
   });
 
@@ -366,6 +383,21 @@ describe('the edges of the read back, the month and the notices', () => {
     await refusedRemoval();
     const [notice] = inPanel();
     expect(notice.compareDocumentPosition(byId('travel-panel')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('says the bar\'s refusal before the others where the panel covers the list', async () => {
+    useIsSplitLayout.mockReturnValue(false);
+    await mount();
+    addTravelDay.mockRejectedValue(new Error('down'));
+    deleteTravelDay.mockRejectedValue(new Error('down'));
+    tap('2026-11-18');
+    tap('2026-11-19');
+    await settle(() => pressId('travel-draft-add'));
+    openRow(1);
+    await settle(() => pressId('travel-day-delete-1'));
+    openRow(2);
+    expect(inPanel().map((node) => node.textContent))
+      .toEqual(['Failed to add travel range', kit.LONDON_REFUSED]);
   });
 
   it('does not say the bar\'s refusal over an Add panel opened after it', async () => {

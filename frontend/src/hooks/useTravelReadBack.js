@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { travelWrites } from '../utils/travelWrites.js';
 
+/** The list without the one entry that has been read back. */
+const without = (gone) => (list) => list.filter((other) => other !== gone);
+
 /**
  * Reading the travel list: at once, again as each write that was out when the view opened answers, and after a save made
  * here. Until a range has been read back, its control stays held.
@@ -30,7 +33,7 @@ export default function useTravelReadBack(load) {
       void write.settled.then(async () => {
         if (!live) return;
         await load();
-        if (live) setBehind((current) => current.filter((other) => other !== write));
+        if (live) setBehind(without(write));
       });
     });
     return () => { live = false; };
@@ -44,7 +47,7 @@ export default function useTravelReadBack(load) {
     const wait = { id: savedId };
     setUnread((current) => [...current, wait]);
     await load();
-    setUnread((current) => current.filter((other) => other !== wait));
+    setUnread(without(wait));
   }, [load]);
 
   return { isBehind, saveHeld, readSaved };
