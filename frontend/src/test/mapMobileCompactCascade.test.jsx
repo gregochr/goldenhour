@@ -1,8 +1,9 @@
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   describe, it, expect, afterEach,
 } from 'vitest';
+import { blocksText, flattenRules, readCssNoComments } from './cssTestKit.js';
 
 /**
  * The phone masthead chrome (map-mobile-compact-plan.md C1, README §1–§3 and §6), asserted against the
@@ -17,29 +18,6 @@ import {
 
 const CSS_PATH = resolve(process.cwd(), 'src/index.css');
 
-function sliceTopLevelBlocks(css) {
-  const blocks = [];
-  let depth = 0;
-  let selectorStart = 0;
-  let blockStart = -1;
-  for (let i = 0; i < css.length; i += 1) {
-    if (css[i] === '{') {
-      depth += 1;
-      if (depth === 1) blockStart = i;
-    } else if (css[i] === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        blocks.push({
-          selector: css.slice(selectorStart, blockStart).trim(),
-          bodyInner: css.slice(blockStart + 1, i),
-        });
-        selectorStart = i + 1;
-      }
-    }
-  }
-  return blocks;
-}
-
 /**
  * Rules whose selector contains any needle, in source order.
  *
@@ -48,22 +26,9 @@ function sliceTopLevelBlocks(css) {
  *        `@media (max-width: 639px)` block (wrapper stripped), at their source position
  */
 function rules(needles, arm) {
-  expect(existsSync(CSS_PATH), `index.css not found at ${CSS_PATH}`).toBe(true);
-  const css = readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  const out = [];
-  const pick = (selector, body) => {
-    if (needles.some((n) => selector.includes(n))) out.push(`${selector} {${body}}`);
-  };
-  for (const block of sliceTopLevelBlocks(css)) {
-    if (block.selector.startsWith('@media')) {
-      if (arm === 'phone' && block.selector.includes('(max-width: 639px)')) {
-        sliceTopLevelBlocks(block.bodyInner).forEach((n) => pick(n.selector, n.bodyInner));
-      }
-    } else {
-      pick(block.selector, block.bodyInner);
-    }
-  }
-  return out.join('\n');
+  const phone = (header) => arm === 'phone' && header.startsWith('@media') && header.includes('(max-width: 639px)');
+  return blocksText(flattenRules(readCssNoComments(), phone)
+    .filter((b) => needles.some((n) => b.selector.includes(n))));
 }
 
 const cleanups = [];

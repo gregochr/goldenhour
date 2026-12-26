@@ -5,7 +5,8 @@
  */
 import { LOCATION_TYPE_META, DISPLAY_TYPES } from './locationTypes.js';
 import { formatAliases } from './aliasText.js';
-import { noAnswer, UNANSWERED_SAVE } from './placeSentences.js';
+import { noAnswer } from './noAnswer.js';
+import { UNANSWERED_SAVE } from './placeSentences.js';
 
 /** Assignable types, derived so a new backend constant needs no edit here. */
 export const LOCATION_TYPES = DISPLAY_TYPES.map((value) => ({ value, ...LOCATION_TYPE_META[value] }));

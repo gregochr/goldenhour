@@ -20,6 +20,7 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -52,12 +53,17 @@ class WorldTidesTidePointTest {
     private static final double TIDE_LAT = 54.4;
     private static final double TIDE_LON = -0.7;
 
+    /** Inside the window a fetch asks for, by the wall clock the service under test reads. */
+    private static final long TOMORROW = LocalDate.now(ZoneOffset.UTC).plusDays(1).atStartOfDay()
+            .toEpochSecond(ZoneOffset.UTC);
+
     private static final String FULL_RESPONSE = """
             {"status":200,"callCount":2,"atlas":"FES2022","station":null,
              "requestLat":54.4,"requestLon":-0.7,"responseLat":54.41,"responseLon":-0.69,
              "responseDatum":"LAT","unknownField":1,
-             "extremes":[{"dt":1790000000,"height":1.5,"type":"High"},
-                         {"dt":1790022000,"height":0.2,"type":"Low"}]}""";
+             "extremes":[{"dt":%d,"height":1.5,"type":"High"},
+                         {"dt":%d,"height":0.2,"type":"Low"}]}"""
+            .formatted(TOMORROW, TOMORROW + 22_000);
 
     @Mock
     private TideExtremeRepository tideExtremeRepository;
@@ -130,11 +136,9 @@ class WorldTidesTidePointTest {
     @Test
     @DisplayName("backfill sends the tide point, not the pin, and records BACKFILL rows")
     void backfillSendsTheTidePoint() {
-        when(tideExtremeRepository.existsByLocationIdAndEventTimeBetween(eq(2L), any(LocalDateTime.class),
-                any(LocalDateTime.class))).thenReturn(false);
         server.expect(ExpectedCount.manyTimes(), queryParam("lat", String.valueOf(TIDE_LAT)))
                 .andExpect(queryParam("lon", String.valueOf(TIDE_LON)))
-                .andRespond(withSuccess(FULL_RESPONSE, MediaType.APPLICATION_JSON));
+                .andRespond(request -> FakeWorldTides.tides(request.getURI()).createResponse(request));
 
         int chunks = service.backfillTideExtremes(withTidePoint(), null);
 
@@ -143,6 +147,7 @@ class WorldTidesTidePointTest {
         assertThat(rows).hasSize(chunks).allSatisfy(row -> {
             assertThat(row.getReason()).isEqualTo(TideFetchEntity.BACKFILL);
             assertThat(row.isSuccess()).isTrue();
+            assertThat(row.getExtremesStored()).isEqualTo(28);
             assertThat(row.getRequestLat()).isEqualTo(TIDE_LAT);
             assertThat(row.getRequestLng()).isEqualTo(TIDE_LON);
         });
@@ -252,8 +257,8 @@ class WorldTidesTidePointTest {
         verify(tideExtremeRepository).saveAll(stored.capture());
         assertThat(stored.getValue()).extracting(TideExtremeEntity::getLocationId).containsOnly(2L);
         assertThat(stored.getValue()).extracting(TideExtremeEntity::getEventTime).containsExactly(
-                LocalDateTime.ofEpochSecond(1790000000L, 0, ZoneOffset.UTC),
-                LocalDateTime.ofEpochSecond(1790022000L, 0, ZoneOffset.UTC));
+                LocalDateTime.ofEpochSecond(TOMORROW, 0, ZoneOffset.UTC),
+                LocalDateTime.ofEpochSecond(TOMORROW + 22_000, 0, ZoneOffset.UTC));
         assertThat(stored.getValue()).extracting(TideExtremeEntity::getType)
                 .containsExactly(TideExtremeType.HIGH, TideExtremeType.LOW);
         assertThat(stored.getValue()).extracting(TideExtremeEntity::getHeightMetres)

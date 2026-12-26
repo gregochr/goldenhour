@@ -4,7 +4,7 @@ import { getSubRegionPolicy, saveSubRegionPolicy } from '../api/subRegionPolicyA
 import { apiErrorMessage } from '../utils/apiError.js';
 import ErrorBanner from './shared/ErrorBanner.jsx';
 import useLateRefusal from '../hooks/useLateRefusal.js';
-import { noAnswer } from '../utils/placeSentences.js';
+import { noAnswer } from '../utils/noAnswer.js';
 import { unansweredAct } from '../utils/userAdmin.js';
 
 /**

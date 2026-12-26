@@ -1,8 +1,9 @@
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   describe, it, expect, beforeAll, afterAll,
 } from 'vitest';
+import { sliceRules } from './cssTestKit.js';
 
 /**
  * The Map tab's full-frame chrome z-ladder (map-tab-v2-plan.md §3 P7), asserted against the REAL
@@ -50,37 +51,6 @@ import {
  */
 
 const CSS_PATH = resolve(process.cwd(), 'src/index.css');
-
-/**
- * Every rule in `index.css` whose selector contains {@code needle}, in source order — the same
- * brace-depth-aware slicer as the sibling cascade files, so a rule inside an `@media` block cannot
- * be silently re-associated with the wrong selector.
- *
- * @param {string} needle substring the selector must contain
- * @returns {string} the concatenated rules, ready to inject
- */
-function sliceRules(needle) {
-  expect(existsSync(CSS_PATH), `index.css not found at ${CSS_PATH} — run vitest from frontend/`).toBe(true);
-  const css = readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  const rules = [];
-  let selectorStart = 0;
-  let depth = 0;
-  let blockStart = -1;
-  for (let i = 0; i < css.length; i += 1) {
-    if (css[i] === '{') {
-      depth += 1;
-      if (depth === 1) blockStart = i;
-    } else if (css[i] === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        const selector = css.slice(selectorStart, blockStart).trim();
-        if (selector.includes(needle)) rules.push(`${selector} ${css.slice(blockStart, i + 1)}`);
-        selectorStart = i + 1;
-      }
-    }
-  }
-  return rules.join('\n');
-}
 
 // `wf-map-tide-strip` joined at T6 (tide-window-plan.md T6 #8) — the tide strip is a plain flex
 // child of `.wf-map-chrome-bl`, never separately `position: absolute` in the real DOM (it inherits

@@ -14,44 +14,15 @@
  * `MapView.jsx` and lands after), and asks what the container computes — the technique
  * `mapEmptyStateCascade.test.jsx` uses.
  */
-import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   describe, it, expect, beforeAll, afterAll,
 } from 'vitest';
+import { sliceRules } from './cssTestKit.js';
 
 const APP_CSS = resolve(process.cwd(), 'src/index.css');
 const LEAFLET_CSS = resolve(process.cwd(), 'node_modules/leaflet/dist/leaflet.css');
 const PREFLIGHT_CSS = resolve(process.cwd(), 'node_modules/tailwindcss/preflight.css');
-
-/**
- * Every top-level rule in {@code path} whose selector contains {@code needle} — or passes it, when
- * it is a function — comments stripped first: the brace-depth walk `mapEmptyStateCascade.test.jsx`
- * uses, since a regex over `{…}` would mis-split a rule containing a nested block.
- */
-function sliceRules(path, needle) {
-  const hit = typeof needle === 'function' ? needle : (selector) => selector.includes(needle);
-  expect(existsSync(path), `${path} not found — run vitest from frontend/`).toBe(true);
-  const css = readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  const rules = [];
-  let selectorStart = 0;
-  let depth = 0;
-  let blockStart = -1;
-  for (let i = 0; i < css.length; i += 1) {
-    if (css[i] === '{') {
-      depth += 1;
-      if (depth === 1) blockStart = i;
-    } else if (css[i] === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        const selector = css.slice(selectorStart, blockStart).trim();
-        if (hit(selector)) rules.push(`${selector} ${css.slice(blockStart, i + 1)}`);
-        selectorStart = i + 1;
-      }
-    }
-  }
-  return rules.join('\n');
-}
 
 /** Whether a selector list reaches every element: one of its selectors is a bare `*`. */
 const universal = (selector) => selector.split(',').some((s) => s.trim() === '*');
@@ -63,13 +34,13 @@ beforeAll(() => {
   // jsdom's initial value — a content box — would pass for that override. Applied to `*` alone:
   // jsdom matches no rule whose selector list names a pseudo-element (`::before`, `::backdrop`, …),
   // and an element is all this file reads.
-  const universalRule = sliceRules(PREFLIGHT_CSS, universal);
+  const universalRule = sliceRules(universal, PREFLIGHT_CSS);
   const preflight = `* ${universalRule.slice(universalRule.indexOf('{'))}`;
-  const app = sliceRules(APP_CSS, '.map-home-control');
+  const app = sliceRules('.map-home-control', APP_CSS);
   // Leaflet's container rules go in too, in bundle order. None sets `display` or `visibility` on the
   // container today; included so one that ever did would be weighed here rather than missed.
   const leaflet = ['.leaflet-control', '.leaflet-bar']
-    .map((n) => sliceRules(LEAFLET_CSS, n))
+    .map((n) => sliceRules(n, LEAFLET_CSS))
     .join('\n');
   expect(app, 'no :empty rule for the ⌂ container in index.css')
     .toContain('.leaflet-control.leaflet-bar.map-home-control:empty');

@@ -1,13 +1,13 @@
 package com.gregochr.goldenhour.service;
 
 import com.gregochr.goldenhour.entity.LocationEntity;
+import com.gregochr.goldenhour.entity.TideExtremeEntity;
 import com.gregochr.goldenhour.entity.TideFetchEntity;
 import com.gregochr.goldenhour.repository.TideExtremeRepository;
 import com.gregochr.goldenhour.repository.TideFetchRepository;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
 
 /**
  * Chooses the span of the next forward WorldTides fetch of a location, for
@@ -104,18 +104,12 @@ class TideFetchWindows {
      * @param point      the coordinates WorldTides would be asked about now (the effective point)
      * @param startOfDay start of today, UTC
      * @param windowEnd  the target horizon
-     * @return the span to fetch, or {@code null} when coverage already reaches the horizon
+     * @return the span to fetch, or {@code null} when the stored forward tides are fresh and the last week
+     *         before the horizon is complete
      */
     WorldTidesIngestionService.FetchWindow resolve(Long locationId, LocationEntity.TidePoint pin,
             LocationEntity.TidePoint point, LocalDateTime startOfDay, LocalDateTime windowEnd) {
-        Optional<TideFetchEntity> lastForward = tideFetchRepository
-                .findFirstByLocationIdAndSuccessTrueAndReasonInOrderByFetchedAtDescIdDesc(
-                        locationId, FORWARD_REASONS);
-        LocationEntity.TidePoint lastRequested = lastForward
-                .filter(row -> row.getRequestLat() != null && row.getRequestLng() != null)
-                .map(row -> new LocationEntity.TidePoint(row.getRequestLat(), row.getRequestLng()))
-                .orElse(pin);
-        if (!samePoint(lastRequested, point)) {
+        if (!samePoint(lastFetchedPoint(locationId, pin), point)) {
             return new WorldTidesIngestionService.FetchWindow(startOfDay, windowEnd,
                     TideFetchEntity.POINT_CHANGE, "re-seed — tide point changed");
         }
@@ -134,16 +128,15 @@ class TideFetchWindows {
         // The null arm is unreachable today — fetched_at is NOT NULL and both queries share a
         // predicate, so a non-null frontier guarantees a row here. Kept as the safe default if
         // that column ever becomes nullable: unknown age means re-seed, not skip.
-        if (oldestFetch == null
-                || oldestFetch.isBefore(startOfDay.minusDays(RESEED_INTERVAL_DAYS))) {
+        if (oldestFetch == null || oldestFetch.isBefore(startOfDay.minusDays(RESEED_INTERVAL_DAYS))
+                && !reseededSince(locationId, startOfDay.minusDays(RESEED_INTERVAL_DAYS))) {
             return new WorldTidesIngestionService.FetchWindow(startOfDay, windowEnd, TideFetchEntity.RESEED,
                     "re-seed — forward window is stale");
         }
 
-        if (!frontier.isBefore(windowEnd)) {
-            // Already at the horizon. Happens when the refresh runs twice in a day, and after a
-            // re-seed. Returning null skips the API call entirely rather than buying a zero-day
-            // window.
+        if (lastWeekComplete(locationId, windowEnd)) {
+            // Happens when the refresh runs again the same day. Returning null skips the API call
+            // entirely rather than buying the same week twice.
             return null;
         }
         LocalDateTime from = frontier.minusDays(TAIL_OVERLAP_DAYS);
@@ -152,6 +145,45 @@ class TideFetchWindows {
         }
         return new WorldTidesIngestionService.FetchWindow(from, windowEnd, TideFetchEntity.TAIL,
                 "tail — extending stored coverage");
+    }
+
+    /**
+     * The point the latest successful forward fetch asked about, or the {@code pin} when none is on record.
+     *
+     * @param locationId the location primary key
+     * @param pin        the location's own coordinates
+     * @return the point the stored forward tides describe
+     */
+    LocationEntity.TidePoint lastFetchedPoint(Long locationId, LocationEntity.TidePoint pin) {
+        return tideFetchRepository
+                .findFirstByLocationIdAndSuccessTrueAndReasonInOrderByFetchedAtDescIdDesc(locationId, FORWARD_REASONS)
+                .filter(row -> row.getRequestLat() != null && row.getRequestLng() != null)
+                .map(row -> new LocationEntity.TidePoint(row.getRequestLat(), row.getRequestLng()))
+                .orElse(pin);
+    }
+
+    /**
+     * Whether the whole window was successfully re-seeded at or after {@code since}. Old rows can outlive a
+     * re-seed that answered short, and their age alone would buy it again every week.
+     */
+    private boolean reseededSince(Long locationId, LocalDateTime since) {
+        return tideFetchRepository
+                .findFirstByLocationIdAndSuccessTrueAndReasonInOrderByFetchedAtDescIdDesc(
+                        locationId, List.of(TideFetchEntity.RESEED))
+                .filter(row -> !row.getFetchedAt().isBefore(since))
+                .isPresent();
+    }
+
+    /**
+     * Whether the week before the horizon, which a tail fetch would re-buy, is already covered. That also
+     * means the stored tides reach the horizon, to within one inter-tide interval.
+     */
+    private boolean lastWeekComplete(Long locationId, LocalDateTime windowEnd) {
+        LocalDateTime tailFrom = windowEnd.minusDays(TAIL_OVERLAP_DAYS);
+        List<LocalDateTime> held = tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+                        locationId, tailFrom.minus(TideCoverage.LONGEST_GAP), windowEnd).stream()
+                .map(TideExtremeEntity::getEventTime).toList();
+        return TideCoverage.covers(held, tailFrom, windowEnd);
     }
 
     /** Whether two coordinates are the same point, to within {@value #POINT_TOLERANCE_DEGREES} degrees. */

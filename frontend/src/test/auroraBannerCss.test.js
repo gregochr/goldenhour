@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { auroraRampGradientCss } from '../utils/auroraRamp.js';
+import { ruleBodies } from './cssTestKit.js';
 
 /**
  * The aurora banner's stylesheet, read as text. jsdom applies no stylesheet, so a component test
@@ -25,14 +26,8 @@ const block = css.slice(css.lastIndexOf('/*', startAt), css.indexOf('*/', endAt)
  * reads as one declaration set, which is how the cascade sees it. Null when no rule names it.
  */
 function ruleBody(selector) {
-  const rule = /([^{}]+)\{([^{}]*)\}/g;
-  const bodies = [];
-  let m = rule.exec(block);
-  while (m !== null) {
-    if (m[1].split(',').some((entry) => entry.trim() === selector)) bodies.push(m[2]);
-    m = rule.exec(block);
-  }
-  return bodies.length > 0 ? bodies.join('\n') : null;
+  const found = ruleBodies(block, selector);
+  return found.length > 0 ? found.join('\n') : null;
 }
 
 /** True when `body` declares `prop` with exactly `value` — not as a `min-`/`max-`/`line-` cousin of it. */

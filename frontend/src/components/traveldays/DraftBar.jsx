@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { textButtonClass } from '../users/userFormClasses.js';
 import { BUSY_BUTTON_SECONDARY } from '../../utils/busyButton.js';
@@ -15,6 +16,15 @@ import { BUSY_BUTTON_SECONDARY } from '../../utils/busyButton.js';
  * @param {() => void} props.onAdd posts the draft; it must itself ignore a press while one is out
  */
 export default function DraftBar({ span, text, overlaps, saving, error, onClear, onAdd }) {
+  const addRef = useRef(null);
+  const clearRef = useRef(null);
+  // An add that had no answer and had been made shows up when the list is read: Add range is disabled under the
+  // reader's focus, which goes to Clear.
+  useLayoutEffect(() => {
+    if (overlaps && addRef.current && document.activeElement === addRef.current) {
+      clearRef.current.focus({ preventScroll: true });
+    }
+  }, [overlaps]);
   return (
     <div
       className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-md bg-chip px-2.5 py-2 text-row text-ink-2"
@@ -31,11 +41,12 @@ export default function DraftBar({ span, text, overlaps, saving, error, onClear,
         </span>
       )}
       <span className="flex-1" />
-      <button type="button" className={textButtonClass} onClick={onClear} data-testid="travel-draft-clear">
+      <button ref={clearRef} type="button" className={textButtonClass} onClick={onClear} data-testid="travel-draft-clear">
         Clear
       </button>
       {span.end != null && (
         <button
+          ref={addRef}
           type="button"
           className={`btn-secondary max-[639px]:min-h-11 ${BUSY_BUTTON_SECONDARY}`}
           disabled={overlaps}

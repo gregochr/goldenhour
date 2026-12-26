@@ -18,48 +18,17 @@
  * <p>A green suite, clean lint and a successful build had all passed over it. The assertions below
  * pin the cascade winner, so the override cannot quietly lose to `.wf-map-key` again.
  */
-import { readFileSync, existsSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
   describe, it, expect, beforeAll, afterAll,
 } from 'vitest';
-
-const CSS_PATH = resolve(process.cwd(), 'src/index.css');
-
-/**
- * Every top-level rule whose selector contains {@code needle}, comments stripped first. The same
- * brace-depth walk `mapChromeZLadderCascade.test.jsx` uses — a regex over `{…}` would mis-split any
- * rule containing a nested block.
- */
-function sliceRules(needle) {
-  expect(existsSync(CSS_PATH), `index.css not found at ${CSS_PATH} — run vitest from frontend/`).toBe(true);
-  const css = readFileSync(CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  const rules = [];
-  let selectorStart = 0;
-  let depth = 0;
-  let blockStart = -1;
-  for (let i = 0; i < css.length; i += 1) {
-    if (css[i] === '{') {
-      depth += 1;
-      if (depth === 1) blockStart = i;
-    } else if (css[i] === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        const selector = css.slice(selectorStart, blockStart).trim();
-        if (selector.includes(needle)) rules.push(`${selector} ${css.slice(blockStart, i + 1)}`);
-        selectorStart = i + 1;
-      }
-    }
-  }
-  return rules.join('\n');
-}
+import { sliceRules } from './cssTestKit.js';
 
 let styleEl;
 beforeAll(() => {
   // `.wf-map-key` MUST be in the slice: it is the rule that sets `pointer-events: auto`, and the
   // whole point is proving the empty state's override beats it. Leave it out and the chip would
   // compute `none` by plain inheritance, and the test would pass for the wrong reason.
-  const slice = ['.wf-map-empty', '.wf-map-key', '.wf-map-chrome-tl'].map(sliceRules).join('\n');
+  const slice = ['.wf-map-empty', '.wf-map-key', '.wf-map-chrome-tl'].map((needle) => sliceRules(needle)).join('\n');
   for (const needle of ['.wf-map-empty {', '.wf-map-empty .wf-map-key {', '.wf-map-key', 'pointer-events: auto']) {
     expect(slice, `no rule found for ${needle} in index.css`).toContain(needle);
   }
