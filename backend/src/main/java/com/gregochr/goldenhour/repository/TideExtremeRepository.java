@@ -241,4 +241,15 @@ public interface TideExtremeRepository extends JpaRepository<TideExtremeEntity, 
             @Param("locationId") Long locationId,
             @Param("type") TideExtremeType type,
             @Param("cutoff") LocalDateTime cutoff);
+
+    /**
+     * How far each location's stored tides reach, in one query.
+     *
+     * @param locationIds the locations asked about
+     * @return one {@code [locationId (Long), latest eventTime (LocalDateTime)]} row per location that
+     *         has any stored tide; a location with none has no row
+     */
+    @Query("SELECT t.locationId, MAX(t.eventTime) FROM TideExtremeEntity t "
+            + "WHERE t.locationId IN :locationIds GROUP BY t.locationId")
+    List<Object[]> findLatestEventTimes(@Param("locationIds") List<Long> locationIds);
 }
