@@ -187,4 +187,11 @@ describe('the Users list pane', () => {
     expect(rowIds('users')).toEqual(['1', '10', '11', '12']); // u1@example.com matches too
     expect(screen.queryByTestId('pagination')).toBeNull();
   });
+
+  it('gives the pager the number of matches, not the number of readers', () => {
+    const readers = Array.from({ length: 25 }, (_, i) => user(i + 1, { role: i < 12 ? 'PRO_USER' : 'LITE_USER' }));
+    render(<Harness users={readers} />);
+    fireEvent.click(screen.getByTestId('chip-role-PRO_USER'));
+    expect(screen.getByTestId('pagination-summary')).toHaveTextContent('1–10 of 12');
+  });
 });

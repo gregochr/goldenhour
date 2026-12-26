@@ -151,4 +151,27 @@ describe('the Regions list pane', () => {
     await user.keyboard('{Enter}');
     expect(onSelect).toHaveBeenCalledWith(rows[0]);
   });
+
+  it('goes straight to page one with First from the third page', () => {
+    render(<Harness regions={many(1, 25, true)} />);
+    fireEvent.click(screen.getByTestId('pagination-last'));
+    expect(screen.getByTestId('pagination-indicator')).toHaveTextContent('Page 3 of 3');
+    fireEvent.click(screen.getByTestId('pagination-first'));
+    expect(screen.getByTestId('pagination-indicator')).toHaveTextContent('Page 1 of 3');
+  });
+
+  it('forgets a press once the group has moved, so a later change from outside leaves focus alone', () => {
+    const regions = [region(1, true), region(2, false)];
+    const pane = (offOpen) => (
+      <RegionListPane regions={regions} selectedId={null} offOpen={offOpen} onToggleOff={() => {}} onSelect={() => {}} onAdd={() => {}} />
+    );
+    const { rerender } = render(pane(false));
+    fireEvent.click(header());
+    rerender(pane(true));
+    expect(document.activeElement).toBe(header());
+    const add = screen.getByTestId('add-region-btn');
+    add.focus();
+    rerender(pane(false));
+    expect(document.activeElement).toBe(add);
+  });
 });

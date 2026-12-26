@@ -225,4 +225,12 @@ describe('the Locations list pane', () => {
     expect(rowIds('locations')).toHaveLength(12);
     expect(screen.queryByTestId('pagination')).toBeNull();
   });
+
+  it('gives the pager the number of matches, not the number of places', async () => {
+    const places = Array.from({ length: 25 }, (_, i) => loc(i + 1, `${i < 12 ? 'Keep' : 'Drop'} ${i + 1}`, {}));
+    fetchLocations.mockResolvedValue(places);
+    await renderLoaded();
+    search('locations-search', 'keep');
+    expect(screen.getByTestId('pagination-summary')).toHaveTextContent('1–10 of 12');
+  });
 });

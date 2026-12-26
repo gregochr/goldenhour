@@ -282,4 +282,31 @@ describe('the Tides view', () => {
     expect(window.history.length).toBe(before + 2);
     bare();
   });
+
+  it('gives the pager the filtered total, not the list total', async () => {
+    const names = Array.from({ length: 14 }, (_, i) => `${i < 12 ? 'Keep' : 'Drop'}${String(i + 1).padStart(2, '0')}`);
+    fetchAllTideStats.mockResolvedValue(Object.fromEntries(names.map((name) => [name, stats()])));
+    await renderLoaded();
+    search('tides-search', 'keep');
+    expect(word('pagination-summary')).toBe('1–10 of 12');
+  });
+
+  it('keeps a filtered-out row open when the search only gains a trailing space', async () => {
+    await renderLoaded();
+    search('tides-search', 'aln');
+    await act(async () => { hashTo('#manage/tides/2'); });
+    await act(async () => { search('tides-search', 'aln '); });
+    expect(screen.getByTestId('tide-panel-shell-title')).toHaveTextContent('Beadnell Bay');
+    expect(window.location.hash).toBe('#manage/tides/2');
+  });
+
+  it.each([
+    [{ springTideThreshold: null }, 'Spring—Kingabove 1.78 m · 2 highs'],
+    [{ kingTideThreshold: null }, 'Springabove 1.75 m · 5.0% of highs · 5King—'],
+  ])('draws the spring and king thresholds each from its own figure (%o)', async (missing, lines) => {
+    fetchAllTideStats.mockResolvedValue({ Alnmouth: stats(missing) });
+    await renderLoaded();
+    await click('tides-row-1');
+    expect(word('tide-panel-shell-body')).toContain(lines);
+  });
 });
