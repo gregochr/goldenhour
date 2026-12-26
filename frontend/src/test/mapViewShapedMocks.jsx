@@ -1,6 +1,7 @@
 /**
  * The harness of the suites for a body the server shaped by a Lite reader's sub-region picks (MapViewShaped,
- * MapViewShapedChrome, MapViewShapedDoors): the mocks, with the two layers as probes, and the roster, heat prop and
+ * MapViewShapedChrome, MapViewShapedDoors) and of MapViewStandDown,
+ * which uses the mocks only: the mocks, with the two layers as probes, and the roster, heat prop and
  * served days the chrome and doors suites share. Import it FIRST, before `MapView`.
  */
 import React from 'react';
@@ -54,11 +55,12 @@ vi.mock('../components/MapHeatLayer.jsx', () => ({
     return <div data-testid="map-heat-layer" />;
   },
 }));
-export const labelProps = { last: null };
+/** `last` is what the labels were handed; `extra` is drawn inside the stub, for a test that needs a node there. */
+export const labelProps = { last: null, extra: null };
 vi.mock('../components/map/MapLabels.jsx', () => ({
   default: (props) => {
     labelProps.last = props;
-    return <div data-testid="map-labels-stub" />;
+    return <div data-testid="map-labels-stub">{labelProps.extra}</div>;
   },
 }));
 
