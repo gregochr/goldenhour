@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { noAnswer } from '../utils/placeSentences.js';
+import { noAnswer } from '../utils/noAnswer.js';
 import { placeServerError, validateRange } from '../utils/travelDays.js';
 
 /**
@@ -69,6 +69,10 @@ export default function useTravelRangeForm(initial, save, failureText, onSavingC
     setErrors({});
     setFormError('');
     setSaving(true);
+    // A press anywhere while the save is out says the reader has gone elsewhere, though focus is on the page either way.
+    let pressedElsewhere = false;
+    const notePress = () => { pressedElsewhere = true; };
+    document.addEventListener('pointerdown', notePress, true);
     try {
       await save({ startDate: form.startDate, endDate: form.endDate, note: form.note.trim() || null });
       return true;
@@ -77,11 +81,12 @@ export default function useTravelRangeForm(initial, save, failureText, onSavingC
       const placed = unanswered ? { field: null, message: lost.text } : placeServerError(err, failureText);
       if (!mounted.current) onUnseenRefusal?.(placed.message, form, unanswered);
       else if (unanswered) lost.read();
-      setRefused({ field: placed.field });
+      if (!pressedElsewhere) setRefused({ field: placed.field });
       if (placed.field) setErrors({ [placed.field]: placed.message });
       else setFormError(placed.message);
       return false;
     } finally {
+      document.removeEventListener('pointerdown', notePress, true);
       inFlight.current = false;
       setSaving(false);
     }

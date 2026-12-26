@@ -6,20 +6,18 @@
  */
 const out = new Set();
 let failed = [];
-// Those of the failed removals that had no answer, so may have been made.
-let unanswered = [];
 let removed = [];
 let refusals = [];
 // Counts the times the store was forgotten, so an answer can tell it was sent before the last.
 let session = 0;
 let snapshot = {
-  out: [], failed, unanswered, removed, refusals,
+  out: [], failed, removed, refusals,
 };
 const listeners = new Set();
 
 function publish() {
   snapshot = {
-    out: [...out], failed, unanswered, removed, refusals,
+    out: [...out], failed, removed, refusals,
   };
   listeners.forEach((listener) => listener());
 }
@@ -32,7 +30,7 @@ export function subscribeTravelWrites(listener) {
 
 /**
  * @returns {{out: Array<{kind: string, id: (number|null), settled: Promise<void>}>, failed: number[],
- *   unanswered: number[], removed: number[], refusals: Array<{kind: string, id: (number|null), days: object, message: string}>}} the writes
+ *   removed: number[], refusals: Array<{kind: string, id: (number|null), days: object, message: string}>}} the writes
  *   out, the ids whose removal was refused, the ids removed and the refused adds and saves; the same object until
  *   something changes
  */
@@ -51,10 +49,11 @@ export function isWriteOut(kind, id) {
  * @param {'add'|'save'|'remove'} kind what it does
  * @param {number|null} id the range it does it to (null for an add)
  * @param {Promise<*>} request the request
+ * @param {{startDate: string, endDate: string}} [days] an add's days, which are what tell one add from another
  * @returns {Promise<*>} the request's answer; one that arrives after the store was forgotten never settles, so that
  *   nothing is recorded or said for it
  */
-export function trackWrite(kind, id, request) {
+export function trackWrite(kind, id, request, days) {
   const write = { kind, id };
   const done = () => {
     if (out.delete(write)) publish();
@@ -62,7 +61,7 @@ export function trackWrite(kind, id, request) {
   write.settled = Promise.resolve(request).then(done, done);
   out.add(write);
   // A new try answers the last refusal of the same thing.
-  refusals = refusals.filter((other) => other.kind !== kind || other.id !== id);
+  refusals = without(kind, id, days);
   publish();
   const sent = session;
   const forgotten = () => new Promise(() => {});
@@ -75,13 +74,10 @@ export function trackWrite(kind, id, request) {
   );
 }
 
-/**
- * Keeps, or with {@code refused} false forgets, that removing this range failed; {@code lost} when it had no answer.
- */
-export function setRemovalRefused(id, refused, lost = false) {
+/** Keeps, or with {@code refused} false forgets, that removing this range was refused. */
+export function setRemovalRefused(id, refused) {
   const others = failed.filter((other) => other !== id);
   failed = refused ? [...others, id] : others;
-  unanswered = [...unanswered.filter((other) => other !== id), ...(refused && lost ? [id] : [])];
   publish();
 }
 
@@ -98,6 +94,13 @@ function sameRefusal(a, b) {
   return a.id !== null || (a.days.startDate === b.days.startDate && a.days.endDate === b.days.endDate);
 }
 
+/** The refusals but those of this thing; with no {@code days}, every one of the kind and id. */
+function without(kind, id, days) {
+  return refusals.filter((other) => (days
+    ? !sameRefusal(other, { kind, id, days })
+    : other.kind !== kind || other.id !== id));
+}
+
 /** Keeps a refused add ({@code id} null) or save for the list to say, naming its {@code days}. */
 export function reportRefusal(refusal) {
   refusals = [...refusals.filter((other) => !sameRefusal(other, refusal)), refusal];
@@ -112,9 +115,7 @@ export function reportGone(id, days) {
 
 /** Drops one refusal the reader has dismissed; {@code days} tells one add from another. */
 export function dropRefusal(kind, id, days) {
-  refusals = refusals.filter((other) => (days
-    ? !sameRefusal(other, { kind, id, days })
-    : other.kind !== kind || other.id !== id));
+  refusals = without(kind, id, days);
   publish();
 }
 
@@ -131,7 +132,6 @@ export function forgetTravelWrites() {
   session += 1;
   out.clear();
   failed = [];
-  unanswered = [];
   removed = [];
   refusals = [];
   publish();

@@ -86,7 +86,7 @@ export default function TravelAddPanel({
     form, errors, formError, saving, set, submit, refused,
   } = useTravelRangeForm(
     { startDate: initialFrom, endDate: initialTo, note: '' },
-    async (payload) => { await onCreated(await trackWrite('add', null, addTravelDay(payload))); },
+    async (payload) => { await onCreated(await trackWrite('add', null, addTravelDay(payload), payload)); },
     'Failed to add travel range',
     onSavingChange,
     {

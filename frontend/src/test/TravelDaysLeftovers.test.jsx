@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useIsSplitLayout } from '../hooks/useIsSplitLayout.js';
 import { UNANSWERED_ADD, UNANSWERED_REMOVE, UNANSWERED_SAVE } from '../utils/placeSentences.js';
 import {
-  LONDON, MADE, SINGLE, TAKEN, addTravelDay, allById, byId, deleteTravelDay, draftDays, fetchTravelDays, fillAdd, held,
+  LONDON, MADE, SINGLE, addTravelDay, allById, byId, deleteTravelDay, draftDays, fetchTravelDays, fillAdd, held,
   leave, mount, openRow, pinViewWorld, pressId, settle, updateTravelDay,
 } from './travelViewKit.jsx';
 
@@ -14,7 +14,10 @@ vi.mock('../hooks/useIsSplitLayout.js', () => ({ useIsSplitLayout: vi.fn() }));
 
 /** A request sent and never answered, as axios gives it. */
 const lost = () => Object.assign(new Error('Network Error'), { request: {} });
-const NOT_THERE = { response: { status: 404, data: { error: 'No travel range with id 1' } } };
+const NOT_THERE = { request: {}, response: { status: 404, data: { error: 'No travel range with id 1' } } };
+/** A refusal as axios gives it: the request with its answer. */
+const answered = (status, error) => ({ request: {}, response: { status, data: { error } } });
+const TAKEN = answered(400, 'Those days are taken.');
 const OTHER = { startDate: '2026-11-24', endDate: '2026-11-25' };
 
 /** Presses a button as a reader does, focus on it, then drops focus as a browser does when it is disabled. */
@@ -56,9 +59,8 @@ describe('two adds refused after the reader has left', () => {
 
 describe('focus after a refused add or save', () => {
   it.each([
-    ['names no field', { response: { status: 500 } }, 'travel-day-add'],
-    ['names the end date', { response: { status: 400, data: { error: 'endDate must not be before startDate' } } },
-      'travel-day-end'],
+    ['names no field', answered(500), 'travel-day-add'],
+    ['names the end date', answered(400, 'endDate must not be before startDate'), 'travel-day-end'],
   ])('goes, when the message %s, to what it is about', async (_label, refusal, target) => {
     await mount();
     const request = held(addTravelDay);
@@ -69,12 +71,35 @@ describe('focus after a refused add or save', () => {
     expect(byId(target)).toHaveFocus();
   });
 
-  it('goes to Save after a refused save', async () => {
+  it.each([
+    ['names no field', answered(500), 'travel-edit-save'],
+    ['names the start date', answered(400, 'startDate and endDate are required'), 'travel-edit-start'],
+    ['names the note', answered(400, 'note must be at most 200 characters'), 'travel-edit-note'],
+  ])('after a refused save that %s', async (_label, refusal, target) => {
     await openEditor();
     const request = held(updateTravelDay);
     pressAndDrop('travel-edit-save');
-    await settle(() => request.reject({ response: { status: 500 } }));
-    expect(byId('travel-edit-save')).toHaveFocus();
+    await settle(() => request.reject(refusal));
+    expect(byId(target)).toHaveFocus();
+  });
+
+  it('is left alone after a press elsewhere while the save was out', async () => {
+    await openEditor();
+    const request = held(updateTravelDay);
+    pressAndDrop('travel-edit-save');
+    fireEvent.pointerDown(document.body);
+    await settle(() => request.reject(answered(500)));
+    expect(document.body).toHaveFocus();
+  });
+
+  it('goes without scrolling', async () => {
+    await openEditor();
+    const request = held(updateTravelDay);
+    pressAndDrop('travel-edit-save');
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    await settle(() => request.reject(answered(500)));
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    focus.mockRestore();
   });
 
   it('stays where the reader moved it', async () => {
@@ -82,7 +107,7 @@ describe('focus after a refused add or save', () => {
     const request = held(updateTravelDay);
     pressAndDrop('travel-edit-save');
     byId('travel-day-add-open').focus();
-    await settle(() => request.reject({ response: { status: 500 } }));
+    await settle(() => request.reject(answered(500)));
     expect(byId('travel-day-add-open')).toHaveFocus();
   });
 });
@@ -147,7 +172,7 @@ describe('a write that had no answer', () => {
 });
 
 describe('a range removed elsewhere', () => {
-  const GONE = 'Wed 4 Nov → Fri 6 Nov has gone: it was removed somewhere else.';
+  const GONE = 'Wed 4 Nov → Fri 6 Nov has gone: it had already been removed.';
 
   it.each([
     ['Remove', async () => { await mount(); openRow(1); return [held(deleteTravelDay), 'travel-day-delete-1']; }],
@@ -216,5 +241,67 @@ describe('dismissing one of two refused adds', () => {
     await mount();
     fireEvent.click(screen.getAllByTestId('travel-notice-dismiss')[0]);
     expect(allById('travel-notice')).toEqual(['Tue 24 Nov → Wed 25 Nov was not added: Those days are taken.']);
+  });
+});
+
+describe('after an add whose answer was lost had been made', () => {
+  it('moves focus from the disabled Add range to Clear', async () => {
+    await mount();
+    const request = held(addTravelDay);
+    draftDays();
+    byId('travel-draft-add').focus();
+    pressId('travel-draft-add');
+    fetchTravelDays.mockResolvedValue([LONDON, SINGLE, MADE]);
+    await settle(() => request.reject(lost()));
+    expect(byId('travel-draft-add')).toBeDisabled();
+    expect(byId('travel-draft-clear')).toHaveFocus();
+  });
+});
+
+describe('a removal with no answer that had been made', () => {
+  it('is still said, by its days, once the range has gone from the list', async () => {
+    await mount();
+    const request = held(deleteTravelDay);
+    openRow(1);
+    pressId('travel-day-delete-1');
+    fetchTravelDays.mockResolvedValue([SINGLE]);
+    await settle(() => request.reject(answered(503)));
+    expect(screen.queryByTestId('travel-days-row-1')).toBeNull();
+    expect(allById('travel-notice')).toEqual([`Wed 4 Nov → Fri 6 Nov: ${UNANSWERED_REMOVE}`]);
+  });
+});
+
+describe('two adds with the same first day', () => {
+  const LONGER = { startDate: MADE.startDate, endDate: '2026-11-21' };
+
+  it('are both said, and one dismissed leaves the other', async () => {
+    const view = await mount();
+    const bar = held(addTravelDay);
+    draftDays();
+    pressId('travel-draft-add');
+    const panel = held(addTravelDay);
+    pressId('travel-day-add-open');
+    fillAdd(LONGER);
+    pressId('travel-day-add');
+    leave(view);
+    await settle(() => bar.reject(TAKEN));
+    await settle(() => panel.reject(TAKEN));
+    await mount();
+    expect(allById('travel-notice')).toHaveLength(2);
+    fireEvent.click(screen.getAllByTestId('travel-notice-dismiss')[0]);
+    expect(allById('travel-notice')).toEqual(['Wed 18 Nov → Sat 21 Nov was not added: Those days are taken.']);
+  });
+});
+
+describe('Save after a lost save', () => {
+  it('is held until the list has been read', async () => {
+    await openEditor();
+    const request = held(updateTravelDay);
+    pressId('travel-edit-save');
+    const read = held(fetchTravelDays);
+    await settle(() => request.reject(lost()));
+    expect(byId('travel-edit-save')).toHaveAttribute('aria-disabled', 'true');
+    await settle(() => read.resolve([LONDON, SINGLE]));
+    expect(byId('travel-edit-save')).not.toHaveAttribute('aria-disabled');
   });
 });

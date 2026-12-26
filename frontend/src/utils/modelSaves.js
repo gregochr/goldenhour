@@ -1,4 +1,5 @@
 import { setActiveModel } from '../api/modelsApi.js';
+import { noAnswer } from './noAnswer.js';
 
 /**
  * The model saves still on their way, and the refusals no screen has said, held outside the screen: a save goes on
@@ -11,10 +12,10 @@ let sent = 0;
 // Counts the times the store was forgotten, so an answer can tell it was sent before the last.
 let session = 0;
 
-/** What a save that failed is said as: a timeout is no refusal, the switch may have been made. */
+/** What a save that failed is said as: no answer is no refusal, the switch may have been made. */
 function failureOf(runType, error) {
-  return error?.code === 'ECONNABORTED'
-    ? `Saving took too long, so the switch for ${runType} may still have been made`
+  return noAnswer(error)
+    ? `No answer came back, so the switch for ${runType} may have been made`
     : `Failed to switch model for ${runType}`;
 }
 

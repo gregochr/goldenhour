@@ -1,17 +1,5 @@
 /** What the notices of Locations, Regions and Travel days say of a write. */
 
-/**
- * Whether a write got no answer at all (a timeout, a lost connection, or a gateway's 502, 503 or 504 in the server's
- * place): nobody knows then whether it was made.
- *
- * @param {object} err what the request rejected with
- * @returns {boolean} false for a refusal, which is an answer
- */
-export function noAnswer(err) {
-  if (err?.response) return [502, 503, 504].includes(err.response.status);
-  return Boolean(err?.request) || ['ECONNABORTED', 'ERR_NETWORK', 'ETIMEDOUT'].includes(err?.code);
-}
-
 export const refusedSave = (name, message) => `Changes to ${name} were not saved: ${message}`;
 
 export const refusedAdd = (name, message) => `${name} was not added: ${message}`;
@@ -31,8 +19,7 @@ export const UNANSWERED_SAVE = 'No answer came back, so your changes may have be
 
 export const UNANSWERED_ADD = 'No answer came back, so it may have been added. Check the list before adding it again.';
 
-export const UNANSWERED_REMOVE = 'No answer came back, so it may have been removed. '
-  + 'Check the list before removing it again.';
+export const UNANSWERED_REMOVE = 'No answer came back, so it may have been removed.';
 
 export const addedNotRefreshed = (name) => `${name} was added, but this list couldn't be refreshed. `
   + 'Reload the page to see it.';

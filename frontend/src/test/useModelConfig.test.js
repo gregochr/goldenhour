@@ -179,7 +179,8 @@ describe('useModelConfig', () => {
   });
 
   it.each([
-    ['timed out', { code: 'ECONNABORTED' }, 'Saving took too long, so the switch for ASK may still have been made'],
+    ['timed out', { code: 'ECONNABORTED' }, 'No answer came back, so the switch for ASK may have been made'],
+    ['met a gateway error', { response: { status: 502 } }, 'No answer came back, so the switch for ASK may have been made'],
     ['was refused', new Error('no'), 'Failed to switch model for ASK'],
   ])('says, once, on the next visit that a save left out %s', async (_label, failure, said) => {
     vi.spyOn(console, 'error').mockImplementation(() => {});

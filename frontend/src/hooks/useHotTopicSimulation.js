@@ -4,7 +4,7 @@ import {
   toggleSimulation,
   toggleTopicType,
 } from '../api/hotTopicSimulationApi.js';
-import { noAnswer } from '../utils/placeSentences.js';
+import { noAnswer } from '../utils/noAnswer.js';
 
 const LOAD_FAILED = { type: null, text: 'Failed to load simulation state' };
 const NO_ANSWER = 'No answer came back';
