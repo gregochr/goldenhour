@@ -59,8 +59,8 @@ plans and this file may be written by the planning session.)
    `AskPromptRegressionTest`); the full suites run from a manual `workflow_dispatch` with `scope=full`. They spend real
    Anthropic money; skipped is normal. Never block a merge on them; report a red run in the PR summary.
    **One extra gate (owner, 2026-11-28):** a PR that changes the sky prompt, its user message or the output schema
-   waits for the owner's Haiku 4.5 Sky-Rating Eval (Operations → Sky Eval, 8 runs) before it merges. Ask for it in the
-   PR body: CI runs Sonnet only, Far-Term runs on Haiku 4.5, and #1967 broke Haiku with CI green (`dev-and-testing.md`).
+   waits for the owner's Haiku 5.5 (thinking) Sky-Rating Eval (Operations → Sky Eval, 8 runs) before it merges. Ask for it in the
+   PR body: CI runs Sonnet only, both batches run on Haiku 5.5 (thinking), and #1967 broke Haiku with CI green (`dev-and-testing.md`).
 7. **Multi-phase plans repeat steps 2–6 for each phase**: one PR per phase, each branched from the
    updated `main` after the previous phase merged.
 
@@ -114,7 +114,7 @@ Search them with `grep -rn '<ClassName or term>' docs/engineering/reference/` ra
 - **Controls follow `screen-spec.md` §3 Controls**; `frontend/src/test/controlsStandard.test.js` enforces it (allowlist shrinks per phase; `docs/engineering/ui-controls-plan.md`).
 - **Dialogs**: at most two stacked; every route off the screen closes its dialogs via `closeShellLayers` (there are no tabs); all Map Escape/outside-press rules read `utils/mapForeignModal.js`; `.wf-map-tab` is a selector (`MAP_PANE_SELECTOR`), not just CSS. **Back**: a layer Escape closes takes `back="close"`; history entries go only through `utils/dialogHistory.js` (Operations' own `#manage` hash and its close `pushState` are the one exception); every `replaceState` copies `history.state`; never register a `#manage` panel (see `plan-tab.md`, 'Back'). The map **view** (`MapScreen`, a labelled `role=region`, deliberately not `aria-modal`; `docs/engineering/one-screen-plan.md`) is the base Back layer and carries its own `#map/...` url on the layer (the engine writes it; callers never `replaceState` it): `MAX_LAYER_DEPTH` is 4 = the map view plus three, needed only by the phone's sub-regions path over the map view (Settings, the picker sheet, its confirmation); new screens should still aim for two dialogs. Every door onto the map is `openMap`, and `closeShellLayers` is the one list of what a dialog is. Operations is an admin-only view driven by the `#manage` hash (`useOperationsRoute`), reached from the ☰ menu row only an admin sees.
 - **Phone-only work stays phone-only** (`hooks/useIsMobile.js`, `(max-width: 639px)`); desktop and tablet must be provably unchanged.
-- **Which model runs a run type is the database `model_selection` row**, not the code. Production's Batch Near-Term runs on Sonnet 5.5 and Batch Far-Term on Haiku 4.5 (since 2026-11-02; Haiku 5.5 under-rated a clear-horizon high-canvas morning in the Sky Eval).
+- **Which model runs a run type is the database `model_selection` row**, not the code. Production's Batch Near-Term and Batch Far-Term both run on Haiku 5.5 (thinking), `HAIKU_55_T`, since 2026-12-23 (before: Sonnet 5.5 and Haiku 4.5; plain `HAIKU_55` is a different setting and failed the Sky Eval).
 - **Ask PhotoCast is off by default** (`photocast.ask.enabled`). `stub: true` under `prod` fails startup; turning `stub` off locally bills the real Anthropic key.
 - **Local forecast runs and briefing builds can spend real Anthropic money.** Do not trigger them casually.
 - **Production is a separate Linux host.** Never diagnose production from local logs or the local DB.
