@@ -168,12 +168,17 @@ class TideFetchGapsTest {
     }
 
     @Test
-    @DisplayName("a backfill answer for other days stores nothing")
-    void backfillDropsTidesOutsideItsWeek() {
-        worldTides.answer(uri -> answer(TODAY.plusDays(30), TODAY.plusDays(31)));
+    @DisplayName("a backfill answered with other days fails, so it stops after three weeks and stores nothing")
+    void backfillAnsweredForOtherDaysStops() {
+        worldTides.answer(uri -> {
+            LocalDateTime early = FakeWorldTides.dayAsked(uri).minusDays(30).atStartOfDay();
+            return answer(early, early.plusDays(7));
+        });
 
-        service().backfillTideExtremesWithOutcome(location(), null);
+        assertThat(service().backfillTideExtremesWithOutcome(location(), null))
+                .isEqualTo(TideFetchResult.failed());
 
+        assertThat(worldTides.requestCount()).isEqualTo(3);
         assertThat(store.times()).isEmpty();
     }
 

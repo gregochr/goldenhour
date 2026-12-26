@@ -1135,10 +1135,8 @@ class TideServiceTest {
             + "same day")
     void backfill_evictsStats() {
         when(worldTidesProperties.getApiKey()).thenReturn("test-key");
-        RestClient mockClient = mock(RestClient.class);
-        RestClientMocks.stubGet(mockClient, WorldTidesResponse.class, buildWorldTidesResponse());
         TideService service = new TideService(
-                mockClient, tideExtremeRepository, tideFetchRepository, tideFetchRecorder,
+                new FakeWorldTides().client(), tideExtremeRepository, tideFetchRepository, tideFetchRecorder,
                 worldTidesProperties, jobRunService);
         stubSmallSample(1L);
         service.getTideStats(1L);

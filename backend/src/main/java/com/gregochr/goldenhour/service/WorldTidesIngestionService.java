@@ -526,8 +526,8 @@ public class WorldTidesIngestionService {
     }
 
     /**
-     * As {@link #unusable(WorldTidesResponse)}, and also when none of the tides falls inside the window: a
-     * forward answer for other days must not be allowed to replace anything.
+     * As {@link #unusable(WorldTidesResponse)}, and also when none of the tides falls inside the window: an
+     * answer for other days must not replace anything, nor count as a backfilled week.
      */
     private static boolean unusable(WorldTidesResponse response, FetchWindow window) {
         return unusable(response)
@@ -788,7 +788,7 @@ public class WorldTidesIngestionService {
             WorldTidesResponse response = callBackfill(point, chunkStart.toString(), apiKey);
             long durationMs = System.currentTimeMillis() - callStartMs;
 
-            if (unusable(response)) {
+            if (unusable(response, window)) {
                 recordMetrics(jobRun, location, runId -> jobRunService.logApiCall(runId,
                         ServiceName.WORLD_TIDES, HttpExchange.get(tideUrl, durationMs, statusOf(response)),
                         CallOutcome.failed("Non-200 status on backfill")));
