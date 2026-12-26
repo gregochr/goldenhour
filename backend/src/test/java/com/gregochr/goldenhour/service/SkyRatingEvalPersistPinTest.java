@@ -30,7 +30,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -85,7 +84,7 @@ class SkyRatingEvalPersistPinTest {
     }
 
     private void keepRows() {
-        when(resultRepository.save(argThat(row -> row != null))).thenAnswer(invocation -> {
+        when(resultRepository.save(argThat(row -> row != null && row.getRunId() == 9L))).thenAnswer(invocation -> {
             stored.add(invocation.getArgument(0));
             return invocation.getArgument(0);
         });
@@ -94,7 +93,7 @@ class SkyRatingEvalPersistPinTest {
     private SkyRatingEvalRunEntity run(String batchId) {
         SkyRatingEvalRunEntity run = SkyRatingEvalRunEntity.builder().id(9L).model(MODEL).runsPerFixture(1)
                 .fixtureNames(FIXTURE.name()).status(SkyRatingEvalStatus.RUNNING).batchId(batchId)
-                .startedAt(LocalDateTime.now(ZoneOffset.UTC)).build();
+                .startedAt(LocalDateTime.of(2999, 1, 1, 0, 0)).build();
         when(runRepository.save(run)).thenReturn(run);
         return run;
     }
@@ -204,7 +203,8 @@ class SkyRatingEvalPersistPinTest {
         IllegalStateException failure = new IllegalStateException("insert down");
         doAnswer(invocation -> {
             throw failure;
-        }).when(resultRepository).save(argThat(row -> row != null));
+        }).when(resultRepository)
+                .save(argThat(row -> row != null && row.getRunId() == 9L && row.getRunIndex() == 1));
 
         assertThatThrownBy(() -> service.executeRun(9L)).isSameAs(failure);
 

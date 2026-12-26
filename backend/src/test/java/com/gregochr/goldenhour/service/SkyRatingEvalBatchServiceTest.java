@@ -208,9 +208,11 @@ class SkyRatingEvalBatchServiceTest {
         // per-call duration; the two failures and the unparseable id are skipped.
         verify(evalService).deleteResultsForRun(10L);
         verify(evalService).persistResult(eq(run), eq(SkyRatingEvalFixtures.ALL.get(0)), eq(1),
-                eq(new SkyEvalReply(eval, usage, null, true)), any());
+                eq(new SkyEvalReply(eval, usage, null, true)),
+                argThat(a -> a.totalRuns() == ATTEMPTED - 2 && a.failedCount() == ATTEMPTED - 2));
         verify(evalService).persistResult(eq(run), eq(SkyRatingEvalFixtures.ALL.get(0)), eq(2),
-                eq(new SkyEvalReply(eval, usage, null, true)), any());
+                eq(new SkyEvalReply(eval, usage, null, true)),
+                argThat(a -> a.totalRuns() == ATTEMPTED - 2 && a.failedCount() == ATTEMPTED - 2));
         assertThat(calls("persistResult")).hasSize(2);
         // Of ATTEMPTED evaluations, 2 were scored; the errored one is a recorded failure and every
         // fixture the batch never answered is a MISSING failure, so the denominator stays honest.
@@ -394,8 +396,10 @@ class SkyRatingEvalBatchServiceTest {
         service.reconcilePendingBatches();
 
         verify(batchClient).collectResults("b-ended");
-        verify(evalService).persistResult(eq(run), any(), eq(1),
-                argThat(reply -> reply.durationMs() == null && reply.isBatch()), any());
+        verify(evalService).persistResult(eq(run), eq(SkyRatingEvalFixtures.ALL.get(0)), eq(1),
+                eq(new SkyEvalReply(new SunsetEvaluation(4, 55, 60, "s"), new TokenUsage(3_800, 180, 0, 0),
+                        null, true)),
+                argThat(a -> a.totalRuns() == ATTEMPTED - 1 && a.failedCount() == ATTEMPTED - 1));
         verify(evalService).finalise(eq(run), any(), eq(SkyRatingEvalStatus.COMPLETED),
                 eq((ATTEMPTED - 1) + " of " + ATTEMPTED + " evaluations failed and count as "
                         + "non-passes (MISSING=" + (ATTEMPTED - 1) + ")"), anyLong());
@@ -493,7 +497,7 @@ class SkyRatingEvalBatchServiceTest {
 
         verify(batchClient, never()).isEnded(any());
         verify(evalService, never()).finalise(any(), any(), any(), any(), anyLong());
-        verify(evalService, never()).persistResult(any(), any(), anyInt(), any(), any());
+        assertThat(calls("persistResult")).isEmpty();
         assertThat(report.status()).isEqualTo(SchedulerFireStatus.SUCCEEDED);
         assertThat(report.summary()).isEqualTo("No evaluations in flight");
     }

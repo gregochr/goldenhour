@@ -47,6 +47,8 @@ import static org.mockito.Mockito.when;
 class SkyRatingEvalReconcilePinTest {
 
     private static final long TIMEOUT_SECONDS = 60;
+    private static final LocalDateTime OLD_START = LocalDateTime.of(2026, 1, 1, 0, 0);
+    private static final LocalDateTime FRESH_START = LocalDateTime.of(2999, 1, 1, 0, 0);
     private static final String LOGGER = SkyRatingEvalBatchService.class.getName() + " ";
     private static final String ORPHAN_MESSAGE =
             "Orphaned RUNNING run with no batch id (submission likely died before the id was persisted)";
@@ -101,10 +103,9 @@ class SkyRatingEvalReconcilePinTest {
     }
 
     private static SkyRatingEvalRunEntity run(long id, String batchId, boolean stale, int runsPerFixture) {
-        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         return SkyRatingEvalRunEntity.builder().id(id).model(EvaluationModel.HAIKU).runsPerFixture(runsPerFixture)
                 .status(SkyRatingEvalStatus.RUNNING).batchId(batchId)
-                .startedAt(stale ? now.minusSeconds(TIMEOUT_SECONDS * 4) : now).build();
+                .startedAt(stale ? OLD_START : FRESH_START).build();
     }
 
     private static long millis(SkyRatingEvalRunEntity run) {
@@ -336,14 +337,30 @@ class SkyRatingEvalReconcilePinTest {
         StackOverflowError deep = new StackOverflowError("deep");
         doAnswer(invocation -> {
             throw deep;
-        }).when(evalService).finalise(eq(orphan), argThat(a -> a != null), eq(SkyRatingEvalStatus.FAILED),
-                eq(ORPHAN_MESSAGE), eq(millis(orphan)));
+        }).when(evalService).finalise(eq(orphan), argThat(a -> a != null && a.totalRuns() == 0),
+                eq(SkyRatingEvalStatus.FAILED), eq(ORPHAN_MESSAGE), eq(millis(orphan)));
 
         SchedulerFireOutcome.Report report = SchedulerFireOutcome.capture(
                 () -> assertThatThrownBy(service::reconcilePendingBatches).isSameAs(deep));
 
         assertThat(report.status()).isNull();
         verifyNoInteractions(batchClient);
+    }
+
+    @Test
+    @DisplayName("an Error from a batch's status check leaves the tick at once, with nothing reported")
+    void errorFromBatchPropagates() {
+        SkyRatingEvalRunEntity first = run(1, "a", false, 0);
+        SkyRatingEvalRunEntity second = run(2, "b", false, 0);
+        when(evalService.findRunning()).thenReturn(List.of(first, second));
+        StackOverflowError deep = new StackOverflowError("deep");
+        when(batchClient.isEnded("a")).thenThrow(deep);
+
+        SchedulerFireOutcome.Report report = SchedulerFireOutcome.capture(
+                () -> assertThatThrownBy(service::reconcilePendingBatches).isSameAs(deep));
+
+        assertThat(report.status()).isNull();
+        assertThat(log.lines()).isEmpty();
     }
 
     @Test
@@ -415,7 +432,7 @@ class SkyRatingEvalReconcilePinTest {
                     throw failure;
                 }).when(evalService).persistResult(eq(ended), eq(SkyRatingEvalFixtures.ALL.get(0)), eq(1),
                         eq(new SkyEvalReply(evaluation, usage, null, true)),
-                        argThat(a -> a != null));
+                        argThat(a -> a != null && a.totalRuns() == 0));
             }
             case PERSIST_PARSE_FAILURE_ROW -> {
                 when(batchClient.collectResults("first")).thenReturn(List.of(good));
@@ -438,8 +455,9 @@ class SkyRatingEvalReconcilePinTest {
                 when(batchClient.collectResults("first")).thenReturn(List.of());
                 doAnswer(invocation -> {
                     throw failure;
-                }).when(evalService).finalise(eq(ended), argThat(a -> a != null),
-                        eq(SkyRatingEvalStatus.FAILED), argThat(m -> m != null && m.startsWith("Every")),
+                }).when(evalService).finalise(eq(ended),
+                        argThat(a -> a != null && a.totalRuns() == SkyRatingEvalFixtures.ALL.size()),
+                        eq(SkyRatingEvalStatus.FAILED), eq("Every evaluation failed: 11 of 11 (MISSING=11)"),
                         eq(millis(ended)));
             }
         }
