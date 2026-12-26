@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import PropTypes from 'prop-types';
 import RegionsJump from './RegionsJump.jsx';
 import FiltersPopover from './FiltersPopover.jsx';
@@ -81,6 +81,22 @@ function useAskEntryFocusRef(askButtonRef, windowsPeekBtnRef) {
       return button && !button.disabled ? button : windowsPeekBtnRef.current;
     },
   }), [askButtonRef, windowsPeekBtnRef]);
+}
+
+/**
+ * A window widening past the phone takes the whole sheet away. With the Tide section open and focus in the sheet,
+ * focus goes on to the desktop toolbar's Tide button (else the pane). The microtask waits for that button to mount.
+ */
+function useTideFocusAcrossWidening(section, mapPaneRef) {
+  const sectionRef = useRef(section);
+  useEffect(() => { sectionRef.current = section; });
+  useLayoutEffect(() => () => {
+    if (sectionRef.current !== 'tide' || !document.activeElement?.closest?.('[data-testid="wf-map-peek"]')) return;
+    queueMicrotask(() => {
+      if (document.activeElement && document.activeElement !== document.body) return;
+      (document.querySelector('[data-testid="map-tide-button"]') ?? mapPaneRef.current)?.focus({ preventScroll: true });
+    });
+  }, [mapPaneRef]);
 }
 
 /**
@@ -243,6 +259,7 @@ export default function MapPhonePeek({
   const {
     layersPeekBtnRef, askDoorRef, askButtonRef, windowsPeekBtnRef, tidePeekBtnRef, mapPaneRef,
   } = refs;
+  useTideFocusAcrossWidening(section, mapPaneRef);
   const askSection = askSectionHandlers({
     openMapMenu, setOpenMapMenu, mapPaneRef, setSelectedLocationName: ask.setSelectedLocationName,
   });
