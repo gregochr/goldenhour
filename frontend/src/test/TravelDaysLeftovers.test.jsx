@@ -34,23 +34,42 @@ async function openEditor(id = 1) {
   pressId('travel-panel-edit');
 }
 
-pinViewWorld();
-beforeEach(() => useIsSplitLayout.mockReturnValue(true));
-
-describe('two adds refused after the reader has left', () => {
-  it('says both on return', async () => {
+/**
+ * A bar add and a panel add for {@code range}, both still out when the reader leaves, both refused, and the view opened
+ * again.
+ */
+async function twoAddsRefusedAfterLeaving(range) {
     const view = await mount();
     const bar = held(addTravelDay);
     draftDays();
     pressId('travel-draft-add');
     const panel = held(addTravelDay);
     pressId('travel-day-add-open');
-    fillAdd(OTHER);
+    fillAdd(range);
     pressId('travel-day-add');
     leave(view);
     await settle(() => bar.reject(TAKEN));
     await settle(() => panel.reject(TAKEN));
     await mount();
+}
+
+/** A bar add that had been made but whose answer was lost, with focus on Add range when {@code focused}. */
+async function loseABarAddThatWasMade({ focused }) {
+  await mount();
+  const request = held(addTravelDay);
+  draftDays();
+  if (focused) byId('travel-draft-add').focus();
+  pressId('travel-draft-add');
+  fetchTravelDays.mockResolvedValue([LONDON, SINGLE, MADE]);
+  await settle(() => request.reject(lost()));
+}
+
+pinViewWorld();
+beforeEach(() => useIsSplitLayout.mockReturnValue(true));
+
+describe('two adds refused after the reader has left', () => {
+  it('says both on return', async () => {
+    await twoAddsRefusedAfterLeaving(OTHER);
     expect(allById('travel-notice')).toEqual([
       'Wed 18 Nov → Thu 19 Nov was not added: Those days are taken.',
       'Tue 24 Nov → Wed 25 Nov was not added: Those days are taken.',
@@ -228,18 +247,7 @@ describe('a removal that had no answer', () => {
 
 describe('dismissing one of two refused adds', () => {
   it('leaves the other', async () => {
-    const view = await mount();
-    const bar = held(addTravelDay);
-    draftDays();
-    pressId('travel-draft-add');
-    const panel = held(addTravelDay);
-    pressId('travel-day-add-open');
-    fillAdd(OTHER);
-    pressId('travel-day-add');
-    leave(view);
-    await settle(() => bar.reject(TAKEN));
-    await settle(() => panel.reject(TAKEN));
-    await mount();
+    await twoAddsRefusedAfterLeaving(OTHER);
     fireEvent.click(screen.getAllByTestId('travel-notice-dismiss')[0]);
     expect(allById('travel-notice')).toEqual(['Tue 24 Nov → Wed 25 Nov was not added: Those days are taken.']);
   });
@@ -247,13 +255,7 @@ describe('dismissing one of two refused adds', () => {
 
 describe('after an add whose answer was lost had been made', () => {
   it('moves focus from the disabled Add range to Clear', async () => {
-    await mount();
-    const request = held(addTravelDay);
-    draftDays();
-    byId('travel-draft-add').focus();
-    pressId('travel-draft-add');
-    fetchTravelDays.mockResolvedValue([LONDON, SINGLE, MADE]);
-    await settle(() => request.reject(lost()));
+    await loseABarAddThatWasMade({ focused: true });
     expect(byId('travel-draft-add')).toBeDisabled();
     expect(byId('travel-draft-clear')).toHaveFocus();
   });
@@ -276,18 +278,7 @@ describe('two adds with the same first day', () => {
   const LONGER = { startDate: MADE.startDate, endDate: '2026-11-21' };
 
   it('are both said, and one dismissed leaves the other', async () => {
-    const view = await mount();
-    const bar = held(addTravelDay);
-    draftDays();
-    pressId('travel-draft-add');
-    const panel = held(addTravelDay);
-    pressId('travel-day-add-open');
-    fillAdd(LONGER);
-    pressId('travel-day-add');
-    leave(view);
-    await settle(() => bar.reject(TAKEN));
-    await settle(() => panel.reject(TAKEN));
-    await mount();
+    await twoAddsRefusedAfterLeaving(LONGER);
     expect(allById('travel-notice')).toHaveLength(2);
     fireEvent.click(screen.getAllByTestId('travel-notice-dismiss')[0]);
     expect(allById('travel-notice')).toEqual(['Wed 18 Nov → Sat 21 Nov was not added: Those days are taken.']);
@@ -355,12 +346,7 @@ describe('a removal with no answer, its panel still open', () => {
 
 describe('the bar, when its days prove taken and focus was not on Add range', () => {
   it('leaves focus where it is', async () => {
-    await mount();
-    const request = held(addTravelDay);
-    draftDays();
-    pressId('travel-draft-add');
-    fetchTravelDays.mockResolvedValue([LONDON, SINGLE, MADE]);
-    await settle(() => request.reject(lost()));
+    await loseABarAddThatWasMade({ focused: false });
     expect(byId('travel-draft-add')).toBeDisabled();
     expect(byId('travel-draft-clear')).not.toHaveFocus();
   });
