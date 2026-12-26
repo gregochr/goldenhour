@@ -364,6 +364,32 @@ class AdminAlertServiceTest {
     }
 
     @Test
+    @DisplayName("the cycle-not-submitted alert emails every enabled ADMIN with the job in the subject and the "
+            + "detail alone in the body")
+    void cycleNotSubmittedAlert_sendsToEveryAdmin() throws Exception {
+        when(appUserRepository.findByRoleAndEnabledTrue(UserRole.ADMIN)).thenReturn(List.of(
+                admin("alice", "alice@example.com", true)));
+        MimeMessage message = newMimeMessage();
+        when(mailSender.createMimeMessage()).thenReturn(message);
+
+        enabledService().sendCycleNotSubmittedAlert("near_term_batch_evaluation", "Still busy after 10 tries.");
+
+        verify(mailSender, times(1)).send(message);
+        assertThat(message.getSubject())
+                .isEqualTo("PhotoCast: forecast cycle did not submit (near_term_batch_evaluation)");
+        assertThat((String) message.getContent()).contains("Still busy after 10 tries.")
+                .doesNotContain("watchdog");
+    }
+
+    @Test
+    @DisplayName("with admin alerts disabled the cycle-not-submitted alert sends nothing")
+    void cycleNotSubmittedAlert_silentWhenDisabled() {
+        new AdminAlertService(mailSender, appUserRepository, false).sendCycleNotSubmittedAlert("k", "d");
+
+        verify(mailSender, never()).createMimeMessage();
+    }
+
+    @Test
     @DisplayName("the tide-gauge drift alert emails every enabled ADMIN with the location in the subject "
             + "and the detail in the body")
     void tideGaugeDriftAlert_sendsToEveryAdmin() throws Exception {

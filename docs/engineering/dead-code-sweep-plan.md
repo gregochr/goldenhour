@@ -119,7 +119,7 @@ All verified by grep: the only hit in `src/main` is the declaration.
   - **Medium.** These are test seams that have drifted from the live path. If their tests are the only proof of a live rule, rewrite those tests against the live method first.
 
 **Leave as deliberate test seams:**
-- `NeighbourGuardLog.rememberedKeys`, `PipelineOrchestrator.currentCompletionState`, `RatingCombiner.appliedVisitors` and `BriefingGlossService.storedGlossCount`.
+- `NeighbourGuardLog.rememberedKeys`, `RatingCombiner.appliedVisitors` and `BriefingGlossService.storedGlossCount`.
 - `PipelineOrchestrator.runCycleSynchronously`, which the CI-only `OrchestratedDispositionWriteIntegrationTest.java:173` calls.
 - `HotTopicEventEnricher.fixedEventFor`/`isStampedByDetector` and `TopicRarity.rankedTypes`. These are accessors over private live policy tables (`EVENT_BY_TYPE`, `EVENT_STAMPED_BY_DETECTOR`, `RANK_BY_TYPE`), and `HotTopicWindowAnchorRosterTest:28-52` uses them as the guard against storm surge vanishing from the Plan. A test-side copy would make that guard tautological.
 - `SurpriseScore.bandOf`: it's the function V151 reserves for the hysteresis rule, and §5 keeps `topic_daily_log.band` for the same rule.
