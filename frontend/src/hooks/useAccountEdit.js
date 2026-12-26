@@ -10,7 +10,7 @@ function saveRefusal(err, username) {
 }
 
 /**
- * Edit account's draft and its save. A field holds only what was typed into it, and otherwise follows the account, so
+ * Edit account's draft and its save. A field holds only what differs from the account, and otherwise follows it, so
  * that a list read again behind an open form is never written back. The email is written first and the role only after it, each only when it
  * changed. When the email saved and the role did not, the list is read again and the server's email message stays
  * beside the error.
@@ -29,6 +29,9 @@ export default function useAccountEdit({ user, onSaved, onPartial, onToast }) {
   const email = emailDraft ?? (user.email || '');
   const role = roleDraft ?? user.role;
   const report = useLateRefusal(onToast);
+  // A field put back to what is saved is no draft: it follows the account again.
+  const typeEmail = (value) => setEmail(value === (user.email || '') ? null : value);
+  const pickRole = (value) => setRole(value === user.role ? null : value);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState(null);
@@ -69,5 +72,5 @@ export default function useAccountEdit({ user, onSaved, onPartial, onToast }) {
     }
   }
 
-  return { email, setEmail, role, setRole, saving, error, notice, handleSave };
+  return { email, setEmail: typeEmail, role, setRole: pickRole, saving, error, notice, handleSave };
 }

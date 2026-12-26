@@ -183,6 +183,11 @@ export default function UserReaderPanel({
     return () => { live = false; };
   }, [user.id, user.role, policyVersion]);
 
+  /** A refused account action: by the panel's buttons while it is up, in a toast naming the reader once it has gone. */
+  function refused(err, message, what) {
+    report(setActionError, message, `Couldn't ${what} ${user.username}: ${apiErrorMessage(err, 'try again.')}`);
+  }
+
   function handleResetPassword() {
     openDialog({
       title: `Reset ${user.username}'s password?`,
@@ -196,8 +201,8 @@ export default function UserReaderPanel({
         try {
           const data = await resetUserPassword(user.id);
           onTempPassword({ username: user.username, password: data.temporaryPassword });
-        } catch {
-          setActionError(`Failed to reset password for ${user.username}.`);
+        } catch (err) {
+          refused(err, `Failed to reset password for ${user.username}.`, 'reset');
         } finally {
           setBusy(null);
         }
@@ -218,7 +223,7 @@ export default function UserReaderPanel({
           await updateUserEnabled(user.id, false);
           await onUsersChanged();
         } catch (err) {
-          setActionError(apiErrorMessage(err, `Failed to disable ${user.username}.`));
+          refused(err, apiErrorMessage(err, `Failed to disable ${user.username}.`), 'disable');
         }
       },
     });
@@ -238,7 +243,7 @@ export default function UserReaderPanel({
           await onUsersChanged();
           onToast(`Opted ${user.username} out of marketing emails.`);
         } catch (err) {
-          setActionError(apiErrorMessage(err, `Failed to opt ${user.username} out of marketing emails.`));
+          refused(err, apiErrorMessage(err, `Failed to opt ${user.username} out of marketing emails.`), 'opt out');
         }
       },
     });
@@ -251,7 +256,7 @@ export default function UserReaderPanel({
       await onUsersChanged();
       onToast(`Enabled ${user.username}.`);
     } catch (err) {
-      setActionError(apiErrorMessage(err, `Failed to enable ${user.username}.`));
+      refused(err, apiErrorMessage(err, `Failed to enable ${user.username}.`), 'enable');
     }
   }
 
@@ -273,8 +278,7 @@ export default function UserReaderPanel({
           await deleteUser(user.id);
           await onDeleted(user.id);
         } catch (err) {
-          report(setActionError, apiErrorMessage(err, `Failed to delete ${user.username}.`),
-            `Couldn't delete ${user.username}: ${apiErrorMessage(err, 'try again.')}`);
+          refused(err, apiErrorMessage(err, `Failed to delete ${user.username}.`), 'delete');
         } finally {
           deleting.current = false;
           setDeletingNow(false);
@@ -298,7 +302,7 @@ export default function UserReaderPanel({
           await onUsersChanged();
           onToast(`Cleared ${user.username}'s lock.`);
         } catch (err) {
-          setActionError(apiErrorMessage(err, `Failed to clear ${user.username}'s lock.`));
+          refused(err, apiErrorMessage(err, `Failed to clear ${user.username}'s lock.`), 'clear the lock of');
         }
       },
     });
@@ -312,7 +316,7 @@ export default function UserReaderPanel({
       await onUsersChanged();
       onToast(`Verification email sent to ${user.email}.`);
     } catch (err) {
-      setActionError(apiErrorMessage(err, `Failed to resend verification for ${user.username}.`));
+      refused(err, apiErrorMessage(err, `Failed to resend verification for ${user.username}.`), 'resend to');
     } finally {
       setBusy(null);
     }

@@ -9,17 +9,13 @@ import apiClient from '../api/axiosClient.js';
 import UserManagementView from '../components/UserManagementView.jsx';
 import { createUser, resetUserPassword } from '../api/userApi.js';
 import { forgetSharedWrites } from '../api/sharedWrites.js';
-import { useIsMobile } from '../hooks/useIsMobile.js';
-import { useIsSplitLayout } from '../hooks/useIsSplitLayout.js';
 import {
   POLICY, SECRET, makeState, fixtureUsers, rowFor, deferred, refusal, openAdd, fillAdd, pressCreate, confirm,
 } from './userViewKit.jsx';
 
-vi.mock('../api/axiosClient.js', () => ({
-  default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
-}));
-vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: vi.fn() }));
-vi.mock('../hooks/useIsSplitLayout.js', () => ({ useIsSplitLayout: vi.fn() }));
+vi.mock('../api/axiosClient.js', async () => (await import('./userApiMock.js')).apiClientMock());
+vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
+vi.mock('../hooks/useIsSplitLayout.js', () => ({ useIsSplitLayout: () => false }));
 
 let users;
 
@@ -27,8 +23,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   forgetSharedWrites();
   window.location.hash = '';
-  useIsMobile.mockReturnValue(false);
-  useIsSplitLayout.mockReturnValue(false);
   users = fixtureUsers();
   apiClient.get.mockImplementation(async (url) => {
     if (url === '/api/users') return { data: users };
@@ -111,6 +105,86 @@ describe('a second press while the first request is out', () => {
     await addJane();
 
     expect(apiClient.post).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('requests that are not the same', () => {
+  it.each([
+    ['resets', apiClient.put, resetAnna, () => confirm('reset-password-2', 'Reset password')],
+    ['deletes', apiClient.delete, deleteAnna, () => confirm('delete-user-2', 'Delete account')],
+  ])('sends both %s for two readers', async (_name, send, first, second) => {
+    send.mockReturnValue(deferred().promise);
+    await showScreen();
+    await open('anna_r');
+    await first();
+    await open('bea.holy');
+    await second();
+
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('sends both adds when only the address differs', async () => {
+    apiClient.post.mockReturnValue(deferred().promise);
+    await showScreen();
+    await addJane();
+    fireEvent.click(screen.getByRole('button', { name: /^Close / }));
+    openAdd();
+    fillAdd({ email: 'jane.other@example.com' });
+    pressCreate();
+
+    expect(apiClient.post).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('a refused request that two presses shared', () => {
+  async function refuse(send) {
+    const answer = deferred();
+    send.mockReturnValue(answer.promise);
+    return () => act(async () => answer.reject(refusal('Not today')));
+  }
+
+  const toast = () => screen.queryByTestId('sub-region-toast');
+
+  it('is said once, on the panel reopened', async () => {
+    const reject = await refuse(apiClient.delete);
+    await showScreen();
+    await open('anna_r');
+    await deleteAnna();
+    await reopen('anna_r');
+    await deleteAnna();
+
+    await reject();
+
+    expect(screen.getByTestId('panel-action-error')).toHaveTextContent('Not today');
+    expect(toast()).toBeNull();
+  });
+
+  it('is said on the screen come back to, not lost with the one left', async () => {
+    const reject = await refuse(apiClient.delete);
+    const view = await showScreen();
+    await open('anna_r');
+    await deleteAnna();
+    view.unmount();
+    await showScreen();
+    await screen.findByTestId('user-reader-panel');
+    await deleteAnna();
+
+    await reject();
+
+    expect(screen.getByTestId('panel-action-error')).toHaveTextContent('Not today');
+  });
+
+  it('is said once for an add filled in again', async () => {
+    const reject = await refuse(apiClient.post);
+    await showScreen();
+    await addJane();
+    fireEvent.click(screen.getByRole('button', { name: /^Close / }));
+    await addJane();
+
+    await reject();
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Not today');
+    expect(toast()).toBeNull();
   });
 });
 

@@ -23,9 +23,18 @@ import useLateRefusal from '../../hooks/useLateRefusal.js';
  * @param {(message: string) => void} props.onToast says a refusal that lands after the picker has gone
  */
 export default function UserChangePicks({ user, state, onClose, onCancel, onSaved, onToast }) {
-  // Only what was chosen here is held; until then the picker follows the reader's picks, which can be read again.
-  const [draft, setDraft] = useState(null);
-  const value = draft ?? state.picks.map((pick) => pick.areaId);
+  // Only what was changed here is held, against picks that can be read again: a pick another save has just stored
+  // stays chosen, and past the limit the admin decides which to drop.
+  const [draft, setDraft] = useState({ added: [], removed: [] });
+  const held = state.picks.map((pick) => pick.areaId);
+  const value = [
+    ...held.filter((id) => !draft.removed.includes(id)),
+    ...draft.added.filter((id) => !held.includes(id)),
+  ];
+  const choose = (next) => setDraft({
+    added: next.filter((id) => !held.includes(id)),
+    removed: held.filter((id) => !next.includes(id)),
+  });
   const report = useLateRefusal(onToast);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -114,7 +123,7 @@ export default function UserChangePicks({ user, state, onClose, onCancel, onSave
             options={state.options ?? []}
             value={value}
             limit={state.limit}
-            onChange={setDraft}
+            onChange={choose}
             showCount={false}
             testIdPrefix="admin-picker"
           />
