@@ -1,7 +1,7 @@
 # Tidal causeways: tell readers to check the crossing times (plan)
 
 Status: **planned, not started** (2026-12-26). Written against `9b3aa74` and reviewed once against the code (§10).
-Stage 1 is three PRs (§5). Stage 2 (§6) is not scheduled: it waits on permission to reuse the official times.
+Stage 1 is three PRs (§5), and **the design is settled first** (§4a, a precondition). Stage 2 (§6) is not scheduled: it waits on permission to reuse the official times.
 
 ## 1. The problem
 
@@ -133,7 +133,72 @@ both directions, and an honest statement that PhotoCast has not looked.
 
 Never write: "safe to cross", "the causeway is open", "you have until", "should be clear", or any time.
 
+## 4a. Design inputs
+
+**Precondition (owner, 2026-12-26): a design pass over the reader-facing pieces is settled before any Stage 1 PR is
+built.** Its outcome is written back into §4 and this section, and replaces them where they differ.
+
+Fixed for the design: D1, D2 and D7 (a standing line, nothing worked out from tide data, no leave time beyond a
+crossing), both directions stated, all roles, and the phone line on screen without scrolling at 390 × 844. Open: the look,
+the exact words within §4's "never write" list, and the placing, if the line stays as hard to miss.
+
+Heights marked *est.* are worked out from the stylesheet, not measured in a browser.
+
+### Where it appears
+
+| Surface | Wording (from §4) | Space on a 390px phone | Must not push out |
+|---|---|---|---|
+| **Place sheet, first view** (TA1) | The full line for the place, and its link | Full width less 26px of sheet padding: 364px. About four or five lines at 13px, ~100px high (*est.*) | The name, the window row, the verdict, any weather warning, and the whole go button |
+| **Place sheet, full view** (TA1) | The same element, in the same place | As above; this view scrolls | Nothing: it is not repeated lower down |
+| **Place panel**, tablet and desktop (TA1) | The same | Not on a phone. 384px wide, at most half the map; fixed at the foot | The scrolling write-up's usable height on a short laptop |
+| **This week card**, best place beyond a crossing (TA2) | Tidal causeway | A half-width card, 161px (126px at 320). One line, about 20px (*est.*) | The best place's name and the hot topics; it must stay one line at 320 |
+| **Map region panel and spot list** (TA2) | Tidal causeway | Takes the space "leave 06:13" had; no added height | The drive time and the stars |
+| **Ask pick card** (TA3) | Tidal causeway: check the crossing times, there and back. | One or two lines at 13px, ~20 to 40px a card (*est.*) | The "why", and the next pick |
+| **Ask "Plan this"** (TA3) | "Leave home" reads: Check crossing times first | One cell of a two-by-two grid; wraps to two or three lines | The other three figures |
+| **Ask refusal** (TA3) | Official crossing times: Holy Island crossing times ↗ · St Mary's crossing times ↗ | Full width, one or two lines | The "Try asking" suggestions |
+
+### The place sheet's first view
+
+This is the tight one. The sheet is capped at 55% of the map's height and never under 300px (`index.css:8301-8311`). On an
+844px screen that is **at most 464px**, and less in practice, because the map's own header comes off first.
+
+| Part | Height, *est.* |
+|---|---|
+| Grabber, name and bookmark row (fixed) | ~75px |
+| "More about this place" | 44px |
+| **The causeway line** | **~100px** |
+| Go button | 64px, more if its second line wraps |
+| Gaps and padding in the foot | ~30px |
+| **Left for the window row, verdict, warnings, breakdown and topics (scrolls)** | **~150px at best** |
+
+Without the line that last figure is about 250px. So the window row and verdict should fit, but a weather warning or the
+hot topics may need a scroll. At 320 × 568 the cap is 300px and the foot itself scrolls. Questions this leaves for the design:
+
+- Can the line be shorter, about two lines, and still say both directions and that PhotoCast does not check?
+- If something must give way, is it "More about this place" (which the grabber duplicates) or the topics?
+- Holy Island, a weather warning and hot topics together is the worst case. Draw that one, not the tidy one.
+
+### Order
+
+| Neighbour | Order | Why |
+|---|---|---|
+| **Weather warnings** | Above the causeway line: warnings stay under the verdict, the line stays in the foot | A warning is official and about this window. The line is standing. They must not look like one another (D12) |
+| **Leave by / Directions** | Directly **under** the line, still last in the first view | The line has to be read before the button is pressed. The amber button stays the one primary action |
+| **Best bet** | On a This week card: the place's name, then the line, then the topics. On the phone sheet "Why it's the best bet" is in the full view, below the line; on the panel it is in the scroller, above it | The line qualifies the recommendation. It never removes or reorders it (D8) |
+| **"Getting there"** (admin only, coming) | Below the line. That plan puts the block first in the sheet's **full** view, under the foot, and in the panel's scroller | It must not replace or repeat the line, or sit between the line and the button. Readers never see it, so the line cannot depend on it |
+
+"Getting there" is `access-notes-plan.md` A2, read on its unmerged branch (`d3dee88`) and so liable to change. Its notes
+have a *Tide* section but are not allowed crossing advice, so the line stays the only place a crossing is mentioned. For an
+admin both can show on one place: design the full view and the panel with both.
+
+### What the design pass should return
+
+The sheet at 390 and 320, plain and worst case; the panel with "Getting there"; a This week card with and without the
+label, side by side; an Ask pick; both themes; and the final wording for each code in §4.
+
 ## 5. Stage 1: three PRs
+
+**Do not start until the design in §4a is settled.**
 
 Each is built by a Sonnet subagent, reviewed and merged as `CLAUDE.md` sets out, and branched from the updated `main`.
 TA1 alone fixes the worst case. TA2 should follow at once: until it ships, lists still print a leave time for the island.
@@ -259,7 +324,7 @@ two are separate: St Mary's may be possible while Holy Island is not. No scrapin
 | Readers take **no line** as "no tidal risk" | The line names one hazard at named places. The terms and guide keep the general advice. Q1 decides whether cut-off beaches get their own. |
 | The line becomes wallpaper | It is on six or seven places only, and never on a beside place's cards or lists. |
 | The council moves its page | The urls live in one class. Check them at each release that touches it. |
-| The foot of the phone sheet grows | Expect about 80px. The middle gives way first, by design. TA1 measures it at both sizes before merge. |
+| The foot of the phone sheet grows | Expect about 100px (§4a). The middle gives way first. The design pass settles what yields, and TA1 measures it at both sizes before merge. |
 | Someone uses the Tide panel to work out a crossing | The line says PhotoCast does not check crossing times. D2 keeps the two apart in code. |
 | King tide text says "causeways & foreshore submerged — shoot reflections" (`CoastalTideFactsBuilder.java:42`, `TideRunBuilder.java:104`) | It is a general remark, drawn from the tide and not from any crossing. It makes no claim that a causeway is passable, but it does invite people towards one. Q3. |
 
