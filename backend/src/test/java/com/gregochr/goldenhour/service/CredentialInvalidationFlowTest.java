@@ -267,6 +267,19 @@ class CredentialInvalidationFlowTest {
     }
 
     @Test
+    @DisplayName("an anonymous sign-out with the swapped token also stops the replacement's access token")
+    void anonymousSignOutWithTheSwappedToken_stopsTheReplacementsAccess() throws Exception {
+        String original = login("reader", OLD_PASSWORD).get("refreshToken").asText();
+        JsonNode lost = postJson("/api/auth/refresh", "{\"refreshToken\":\"" + original + "\"}", 200);
+        reachesTheApp(lost.get("accessToken").asText(), 200);
+
+        postJson("/api/auth/logout", "{\"refreshToken\":\"" + original + "\"}", 200);
+
+        reachesTheApp(lost.get("accessToken").asText(), 401);
+        refresh(lost.get("refreshToken").asText(), 401);
+    }
+
+    @Test
     @DisplayName("an admin's disable ends the session at the next request, revokes its refresh token and, "
             + "after a re-enable, revives NONE of it — only a new sign-in works")
     void disable_thenReEnable_revivesNothing() throws Exception {

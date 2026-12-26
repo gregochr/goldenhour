@@ -335,15 +335,32 @@ Every revocation records its reason (`refresh_token.revoked_reason`). What prese
 |---|---|---|
 | `ROTATED` | a renewal | renewed once more if the allowance holds; else every session of the account ends |
 | `SUPERSEDED` | the allowance | every session ends |
-| `LOGGED_OUT` | sign-out | refused (401); nothing else happens |
+| `LOGGED_OUT` | sign-out; also a swapped token whose sign-out ended its unused replacement | refused (401); nothing else happens |
 | `CREDENTIAL_CHANGE` | password change or reset, admin temporary password or disable, default-password guard | refused (401) |
 | `REUSE` | a used token presented again | every session ends |
 | not recorded (before V242) | | as before: refused if issued before the last credential change, else every session ends |
 
 Where a row says every session ends, a token issued before the account's last credential change is still
 simply refused. A sign-out that presents a swapped token which could still be renewed also revokes a
-replacement whose refresh token is not used (`LOGGED_OUT`), so signing out leaves nothing renewable. Deleting an account and the expired-row
+replacement whose refresh token is not used (`LOGGED_OUT`), so signing out leaves nothing renewable, and
+raises the credential version, so that replacement's access token stops too. Deleting an account and the expired-row
 clean-up remove rows; the clean-up never removes a row the allowance needs, since it needs unexpired ones.
 
-The browser client has not changed: `frontend/src/api/sessionRenewal.js` still ends the session rather than
-resend a token left in flight or timed out.
+**The browser's one resend** (`frontend/src/api/sessionRenewal.js`). A token left as being sent (the page went
+away, or the “Refresh session” button got a 5xx) is sent once more, only under the Web Lock, only after the
+health check answers, at most 30 s after its first send, with 10 s to answer. The first send's time and the
+used resend are kept in `goldenhour_refresh_sent`, beside the bare hash in `goldenhour_refresh_sending`, so an
+older build reads the record as before. Otherwise the session ends as before; a timed-out request is never
+resent. Because a still-valid access token gives nothing a reason to renew, `AuthProvider` asks at start-up
+(`hasResendableRenewal`) and renews then, without holding back the first paint. That start-up call ends the
+session only if the resend is refused (4xx); otherwise the next 401 or button press ends it, sending nothing.
+
+- Do not set the allowance to 0 or under 40 s while the browser resends: the server would read the resend as
+  reuse and end every session of the account. The same holds for a server rolled back to before V242, so
+  release and roll back the site and the server together.
+- A clock set back by nearly the real gap makes an old record look recent, with the same result.
+- A tab killed during its resend, with storage late to reach the next tab, can lead to one more send; inside
+  the window that is harmless.
+- A slow server that handles the FIRST request after the resend replaces the pair the browser stored, and that
+  pair's next use ends every session. The health check and the account's row lock do not rule this out: the
+  lock orders the two requests but cannot tell which was sent first. Much rarer than a timeout; left as is.
