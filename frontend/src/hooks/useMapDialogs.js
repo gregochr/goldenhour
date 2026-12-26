@@ -257,7 +257,7 @@ export function useMapSheetReleases({
     if (selectedLocationName == null) return undefined;
     // Inline async wrapper (`MapView`'s own idiom) satisfies
     // react-hooks/set-state-in-effect while the setState still applies synchronously this tick.
-    (async () => {
+    void (async () => {
       // The place sheet is the frame's full width, so a drilldown or a Best bet reason it would cover closes too
       // (one-place-card-plan.md section 4).
       setOpenMapMenu((cur) => (
@@ -276,7 +276,7 @@ export function useMapSheetReleases({
    */
   useEffect(() => {
     if (panelShown || !isMobile) return;
-    (async () => {
+    void (async () => {
       setOpenWarningId(null);
       setBestBetKey(null);
       setOpenMapMenu((cur) => (cur === 'jump' || cur === 'filters' ? null : cur));
@@ -303,7 +303,7 @@ export function useMapSheetReleases({
    */
   useEffect(() => {
     if (panelShown && askOffered && isMobile) return undefined;
-    (async () => {
+    void (async () => {
       setOpenMapMenu((cur) => (cur === 'peek:ask' ? null : cur));
     })();
     return undefined;
