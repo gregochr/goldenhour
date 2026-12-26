@@ -40,3 +40,10 @@ export const tideApiMock = () => ({ fetchTideStats: vi.fn(), fetchAllTideStats: 
 
 /** The admin drive-time API: no unroutable locations. */
 export const driveTimesAdminApiMock = () => ({ fetchUnroutableLocations: vi.fn(() => Promise.resolve([])) });
+
+/** The access-note API (the location panel's Getting there section): no note. */
+export const locationNotesApiMock = () => ({
+  fetchLocationNote: vi.fn(() => Promise.resolve(null)),
+  saveLocationNote: vi.fn(),
+  removeLocationNote: vi.fn(),
+});

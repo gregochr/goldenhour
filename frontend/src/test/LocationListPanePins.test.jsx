@@ -14,6 +14,7 @@ import { fetchUnroutableLocations } from '../api/driveTimesAdminApi';
 import { chipText, headerText, optionLabels, rowIds, search } from './dataPaneHelpers.js';
 
 const kit = vi.hoisted(() => () => import('./locationManagementMocks.js'));
+vi.mock('../api/locationNotesApi', async () => (await import('./locationManagementMocks.js')).locationNotesApiMock());
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: vi.fn(() => false) }));
 vi.mock('../api/forecastApi', async () => (await kit()).forecastApiMock());
 vi.mock('../api/regionApi', async () => (await kit()).regionApiMock());
