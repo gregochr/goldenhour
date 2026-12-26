@@ -9,7 +9,7 @@ import { createUser } from '../api/userApi.js';
 function setup() {
   const onClose = vi.fn();
   const onCreated = vi.fn();
-  render(<UserAddPanel onClose={onClose} onCreated={onCreated} />);
+  render(<UserAddPanel onClose={onClose} onCreated={onCreated} onToast={vi.fn()} />);
   return { onClose, onCreated };
 }
 

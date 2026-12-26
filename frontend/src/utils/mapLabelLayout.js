@@ -478,7 +478,7 @@ export function placeChipModel(args) {
     ? `${spot.name}, ${OUTSIDE_PICKS_WORDS}`
     : [
       hasRating ? `${spot.name}, ${spot.rating} star` : spot.name,
-      tideAccessibleClause(tideTier, spot.tideShortfall, spot.tideState),
+      tideAccessibleClause(tideTier, spot.tideShortfall, spot.tideState, spot.tideTimed),
       bookmarked ? 'bookmarked' : null,
     ].filter(Boolean).join(', ') + (hasRatedBadge(spot) ? badgeAccessibleClause(spot.myRating) : '');
   return {
@@ -616,7 +616,7 @@ export function tipPlaceLine(hover) {
  * @returns {string} the line
  */
 export function tipTideLine(hover) {
-  return `${tideTierHeading(hover.tideTier, hover.tideAssessed)} — ${hover.tideFitPhrase}`;
+  return `${tideTierHeading(hover.tideTier, hover.tideAssessed, hover.tideTimed)} — ${hover.tideFitPhrase}`;
 }
 
 /**

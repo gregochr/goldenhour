@@ -11,3 +11,6 @@ export const userApiMock = () => Object.fromEntries([
 ].map((name) => [name, vi.fn()]));
 
 export const policyApiMock = () => ({ getSubRegionPolicy: vi.fn(), saveSubRegionPolicy: vi.fn() });
+
+/** The HTTP client, for the suite that drives the real `userApi`. */
+export const apiClientMock = () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } });

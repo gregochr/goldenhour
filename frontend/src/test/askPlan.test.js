@@ -100,7 +100,7 @@ describe('the four figures equal the place card’s builders for the same fixtur
     const fact = lookupForWindow(tideIndexOf(days), card.locationId, card.name, card.date, card.targetType);
 
     expect(figures.tide).toEqual({
-      tier: 'match', state: fact.state, shortfall: null, clause: 'high water, right here',
+      tier: 'match', state: fact.state, timed: true, shortfall: null, clause: 'high water, right here',
     });
     expect(fact.state).toBe('HIGH');
   });
