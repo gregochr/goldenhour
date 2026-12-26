@@ -9,6 +9,12 @@ const NO_LOCKED_TYPES = [];
 /** The tide-at-the-light mark a row chip keeps: only high water on the light is the reason to go. */
 const HIGH_WATER_LIGHT = 'HW';
 
+/** A chip's name: its label, and for a locked door "Pro" (and why it opens nothing, when it cannot). */
+function chipName(chip, isLocked, doorDisabled) {
+  if (!isLocked) return chip.label;
+  return `${chip.label}, Pro${doorDisabled ? ', no coastal spot in view' : ''}`;
+}
+
 /**
  * The Map's hot-topic chips (hot-topics-by-day-plan §3 M1; Fell F5j, `docs/engineering/map-topics-back-plan.md` T3).
  *
@@ -96,9 +102,7 @@ export default function MapTopicChips({
       {chips.map((chip) => {
         const isLocked = lockedTopicTypes.includes(chip.type);
         const isSelected = !isLocked && selectedTypes.includes(chip.type);
-        const name = isLocked
-          ? `${chip.label}, Pro${doorDisabled ? ', no coastal spot in view' : ''}`
-          : chip.label;
+        const name = chipName(chip, isLocked, doorDisabled);
         return (
           <button
             key={chip.type}
