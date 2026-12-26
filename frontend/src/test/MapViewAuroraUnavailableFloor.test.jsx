@@ -271,6 +271,15 @@ describe('the Map tab, when the alert ends while it is in aurora mode', () => {
     return panel;
   }
 
+  it('says that the alert has ended and what the map shows now', async () => {
+    await openInAurora('Filters');
+    expect(screen.getByTestId('map-status').textContent).toBe('');
+
+    await endAlert();
+
+    expect(screen.getByTestId('map-status').textContent).toBe('The aurora alert has ended: now showing sunset.');
+  });
+
   describe('on a saved 4★+ floor', () => {
     beforeEach(() => { localStorage.setItem('mapFilterMinStars', SAVED_FLOOR); });
 

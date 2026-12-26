@@ -314,7 +314,7 @@ function MapView(props) {
   useMapWindowResets({
     eventType, setEventType, setLocalNightDate, auroraAvailable, setShowUnrated, autoEventType, userHasOverriddenEvent,
     locations, date, forecastDates, onSelectDate, forwardedDateRef, auroraJumpSpentRef, localNightDate, auroraNight,
-    auroraAvailableDates, astroAvailableDates,
+    auroraAvailableDates, astroAvailableDates, pendingTopicAnnounceRef,
   });
 
   // ── The ways in, and what follows them ──

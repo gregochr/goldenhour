@@ -69,7 +69,7 @@ async function mount({
     const host = useMapNight({ role, eventType: window.eventType, nightDate: window.nightDate });
     useMapWindowResets({
       ...window, ...host, setShowUnrated: showUnrated, autoEventType: null, locations, date: held, forecastDates,
-      onSelectDate,
+      onSelectDate, pendingTopicAnnounceRef: { current: null },
     });
     useAuroraAutoJump({
       ...window, ...host, isAuroraMode: window.eventType === 'AURORA', date: held, onSelectDate,
@@ -238,7 +238,7 @@ describe('the frame between an alert ending and the map leaving aurora mode', ()
     const host = useMapNight({ role: 'PRO_USER', eventType: window.eventType, nightDate: window.nightDate });
     useMapWindowResets({
       ...window, ...host, setShowUnrated: () => {}, autoEventType: null, locations: LOCATIONS, date: held,
-      forecastDates: [TODAY, TOMORROW], onSelectDate: setHeld,
+      forecastDates: [TODAY, TOMORROW], onSelectDate: setHeld, pendingTopicAnnounceRef: { current: null },
     });
     flip.enter = () => window.setEventType('AURORA');
     flip.poll = () => setPolls((n) => n + 1);

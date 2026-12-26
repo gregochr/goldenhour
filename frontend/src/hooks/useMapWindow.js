@@ -129,7 +129,7 @@ export function useMapWindowState({ locations, date, dateChoice = null, isLite =
 export function useMapWindowResets({
   eventType, setEventType, setLocalNightDate, auroraAvailable, setShowUnrated, autoEventType, userHasOverriddenEvent,
   locations, date, forecastDates, onSelectDate, forwardedDateRef, auroraJumpSpentRef, localNightDate, auroraNight,
-  auroraAvailableDates, astroAvailableDates = [],
+  auroraAvailableDates, astroAvailableDates = [], pendingTopicAnnounceRef,
 }) {
   const seenDateRef = useRef(date);
   // A layout effect: the commit that loses aurora mode has both arrows disabled, and a button disabled as the page is
@@ -150,6 +150,9 @@ export function useMapWindowResets({
     const nightOnly = !land && !locations.some((loc) => (
       [...loc.forecastsByDate.values()].some((day) => day.sunrise || day.sunset)));
     const fallback = nightOnly && astroAvailableDates.includes(date) ? 'ASTRO' : 'SUNSET';
+    // No reader asked for this move, so the tab's status region says it (`useMapSentenceClears`, on the row change).
+    const shown = { SUNRISE: 'sunrise', SUNSET: 'sunset', ASTRO: 'the astro night' }[land ? next.eventType : fallback];
+    pendingTopicAnnounceRef.current = `The aurora alert has ended: now showing ${shown}.`;
     void (async () => {
       setEventType(land ? next.eventType : fallback);
       // ⚠️ No reader asked for this change, so it leaves what the reader set alone — an owner
@@ -175,6 +178,7 @@ export function useMapWindowResets({
   }, [
     auroraAvailable, eventType, date, localNightDate, onSelectDate, locations, forecastDates, auroraNight,
     auroraAvailableDates, astroAvailableDates, setShowUnrated, setEventType, setLocalNightDate, forwardedDateRef, auroraJumpSpentRef,
+    pendingTopicAnnounceRef,
   ]);
 
   // Apply the auto-selected event type when forecast data arrives, unless the user
