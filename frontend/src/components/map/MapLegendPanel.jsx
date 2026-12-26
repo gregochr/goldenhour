@@ -388,6 +388,10 @@ export default function MapLegendPanel({
     if (foreignModalOverPaneOf(rootRef.current)) return;
     if (e.key === 'Escape' && open) {
       e.preventDefault();
+      // The panel unmounts with whatever held focus inside it: hand that to the chip that opened it.
+      if (panelRef.current?.contains(document.activeElement)) {
+        rootRef.current.querySelector('[data-testid="wf-legend-chip"]')?.focus({ preventScroll: true });
+      }
       onOpenChange(false);
     }
   }
