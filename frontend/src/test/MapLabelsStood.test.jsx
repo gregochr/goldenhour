@@ -1,4 +1,5 @@
 import { refuseHiddenFocus } from './refuseHiddenFocus.js';
+import { coverTheFrame } from './coverTheFrame.js';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
@@ -336,6 +337,45 @@ describe('a focused stood-down label that the selection moves', () => {
     await act(async () => { runFrames(); });
 
     expect(stoods().indexOf(label)).toBe(2);
+    expect(document.activeElement).toBe(label);
+  });
+});
+
+describe('MapLabels — the placement pass hides a stood label that has focus', () => {
+  it('hands focus to the map rather than leaving it on a hidden button', async () => {
+    restoreMeasure = withMeasuredLabels(60, 14);
+    currentMap = makeMap();
+    currentMap.container.className = 'leaflet-container';
+    currentMap.container.tabIndex = 0;
+    const wrap = currentMap.container.parentElement;
+    await mount({ spots: [], stoodPlaces: [stoodPlace('Alnmouth')] });
+    await act(async () => { runFrames(); });
+    const [label] = stoods();
+    label.focus();
+    expect(document.activeElement).toBe(label);
+
+    coverTheFrame(wrap, currentMap.container);
+    await act(async () => { for (const fn of currentMap.handlers.get('moveend')) fn(); });
+    await act(async () => { runFrames(); });
+
+    expect(hidden(label)).toBe(true);
+    expect(document.activeElement).toBe(currentMap.container);
+  });
+
+  it('leaves a stood label that is still drawn holding its focus through a moveend', async () => {
+    restoreMeasure = withMeasuredLabels(60, 14);
+    currentMap = makeMap();
+    currentMap.container.className = 'leaflet-container';
+    currentMap.container.tabIndex = 0;
+    await mount({ spots: [], stoodPlaces: [stoodPlace('Alnmouth')] });
+    await act(async () => { runFrames(); });
+    const [label] = stoods();
+    label.focus();
+
+    await act(async () => { for (const fn of currentMap.handlers.get('moveend')) fn(); });
+    await act(async () => { runFrames(); });
+
+    expect(hidden(label)).toBe(false);
     expect(document.activeElement).toBe(label);
   });
 });
