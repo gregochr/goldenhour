@@ -11,6 +11,7 @@ import com.gregochr.goldenhour.exception.TooManyAttemptsException;
 import com.gregochr.goldenhour.model.AuthTokens;
 import com.gregochr.goldenhour.repository.AppUserRepository;
 import com.gregochr.goldenhour.repository.RefreshTokenRepository;
+import jakarta.annotation.PostConstruct;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -30,6 +31,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -68,10 +70,8 @@ class AuthenticationServiceLoginStepsTest {
     private static final String ADDRESS = "Reader@Example.com";
     private static final String BAD = "Invalid username or password";
     private static final String DISABLED = "Account is disabled";
-    private static final String LOCKED = "Too many failed sign-ins for the account";
-    private static final String BUDGET = "Fallback sign-in budget spent for the account";
-    private static final String FAILURES_1 = "login:failures:user:1";
-    private static final String FAILURES_7 = "login:failures:user:7";
+    private static final String LOCKED = "Too many failed sign-ins";
+    private static final String BUDGET = "Fallback sign-in budget spent";
     private static final String FALLBACK_1 = "fallback:login:user:1";
     private static final String FALLBACK_7 = "fallback:login:user:7";
     private static final AuthAttemptLimiter.Window QUARTER = AuthAttemptLimiter.Window.QUARTER_HOUR;
@@ -96,12 +96,14 @@ class AuthenticationServiceLoginStepsTest {
     private CredentialChangeWriter writer;
 
     private AuthAttemptLimiter limiter;
+    private SignInFailureCounter signIns;
     private AuthenticationService service;
 
     @BeforeEach
     void setUp() {
         limiter = spy(new AuthAttemptLimiter(ticker));
-        service = new AuthenticationService(users, refreshTokens, jwtService, encoder, limiter, tokenIssuer,
+        signIns = spy(new SignInFailureCounter(ticker, SignInFailureCounter.MAX_NAMES));
+        service = new AuthenticationService(users, refreshTokens, jwtService, encoder, limiter, signIns, tokenIssuer,
                 familyRevoker, writer);
         appender.start();
         serviceLogger().addAppender(appender);
@@ -169,8 +171,32 @@ class AuthenticationServiceLoginStepsTest {
         }
     }
 
+    private static String nameKey(String name) {
+        return SignInFailureCounter.nameKey(name);
+    }
+
+    /** Fails ten sign-ins for an account, which is the limit. */
+    private void lock(long id) {
+        for (int i = 0; i < 10; i++) {
+            signIns.takeForAccount(id, 10).orElseThrow().failed();
+        }
+        clearInvocations(signIns);
+    }
+
+    /** How many places an account still has: ten less its counted failures and attempts in progress. */
+    private int placesLeft(long id) {
+        List<SignInFailureCounter.Place> taken = new ArrayList<>();
+        Optional<SignInFailureCounter.Place> next = signIns.takeForAccount(id, 10);
+        while (next.isPresent() && taken.size() <= 10) {
+            taken.add(next.get());
+            next = signIns.takeForAccount(id, 10);
+        }
+        taken.forEach(SignInFailureCounter.Place::handBack);
+        return taken.size();
+    }
+
     private void nothingElseWasAsked() {
-        verifyNoMoreInteractions(users, limiter, encoder, tokenIssuer);
+        verifyNoMoreInteractions(users, limiter, signIns, encoder, tokenIssuer);
         verifyNoInteractions(refreshTokens, jwtService, familyRevoker, writer);
     }
 
@@ -190,9 +216,9 @@ class AuthenticationServiceLoginStepsTest {
 
         assertThat(service.login("admin", TYPED, false)).isSameAs(expected);
 
-        InOrder order = inOrder(users, limiter, encoder, tokenIssuer);
+        InOrder order = inOrder(users, limiter, signIns, encoder, tokenIssuer);
         order.verify(users).findByUsername("admin");
-        order.verify(limiter).isSpent(FAILURES_1, 10, QUARTER);
+        order.verify(signIns).takeForAccount(1L, 10);
         order.verify(encoder).matches(TYPED, STORED);
         stamped(order, 1L, before);
         order.verify(tokenIssuer).issue(1L, STORED);
@@ -207,26 +233,27 @@ class AuthenticationServiceLoginStepsTest {
 
         badCredentials("admin", WRONG);
 
-        InOrder order = inOrder(users, limiter, encoder);
+        InOrder order = inOrder(users, signIns, encoder);
         order.verify(users).findByUsername("admin");
-        order.verify(limiter).isSpent(FAILURES_1, 10, QUARTER);
+        order.verify(signIns).takeForAccount(1L, 10);
         order.verify(encoder).matches(WRONG, STORED);
-        order.verify(limiter).recordFailure(FAILURES_1, QUARTER);
         nothingElseWasAsked();
         assertThat(logged()).containsExactly("WARN Login failed: identifier='admin' — bad credentials");
+        assertThat(placesLeft(1L)).isEqualTo(9);
     }
 
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {"ghost", "   ", "ADMIN", " admin "})
-    @DisplayName("an unknown name, as typed: one dummy comparison and no limiter call")
+    @DisplayName("an unknown name, as typed: its name takes a place and one dummy comparison runs")
     void unknownName(String name) {
         dummyEncodes();
 
         badCredentials(name, TYPED);
 
-        InOrder order = inOrder(users, encoder);
+        InOrder order = inOrder(users, signIns, encoder);
         order.verify(users).findByUsername(name);
+        order.verify(signIns).takeForName(nameKey(name), 10);
         order.verify(encoder).encode(DUMMY_SOURCE);
         order.verify(encoder).matches(TYPED, DUMMY);
         nothingElseWasAsked();
@@ -241,25 +268,29 @@ class AuthenticationServiceLoginStepsTest {
 
         badCredentials(" No One@Here ", TYPED);
 
-        InOrder order = inOrder(users, encoder);
+        InOrder order = inOrder(users, signIns, encoder);
         order.verify(users).findByUsername(" No One@Here ");
         order.verify(users).findByEmail("No One@Here");
         order.verify(users).findActiveByEmailLower("no one@here");
+        order.verify(signIns).takeForName(nameKey(" No One@Here "), 10);
         order.verify(encoder).encode(DUMMY_SOURCE);
         order.verify(encoder).matches(TYPED, DUMMY);
         nothingElseWasAsked();
     }
 
     @Test
-    @DisplayName("an unknown name on the fallback path takes no budget")
+    @DisplayName("an unknown name on the fallback path takes the name's budget")
     void unknownNameOnFallback() {
         dummyEncodes();
+        String budget = "fallback:login:name:" + nameKey("ghost");
 
         refused("ghost", TYPED, true, InvalidCredentialsException.class, BAD);
 
         verify(users).findByUsername("ghost");
         verify(encoder).encode(DUMMY_SOURCE);
         verify(encoder).matches(TYPED, DUMMY);
+        verify(signIns).takeForName(nameKey("ghost"), 10);
+        verify(limiter).tryAcquire(budget, 5, QUARTER);
         nothingElseWasAsked();
     }
 
@@ -276,12 +307,13 @@ class AuthenticationServiceLoginStepsTest {
 
         verify(users).findByUsername("admin");
         verify(users).findByUsername("ghost");
-        verify(limiter).isSpent(FAILURES_1, 10, QUARTER);
-        verify(limiter).recordFailure(FAILURES_1, QUARTER);
+        verify(signIns).takeForAccount(1L, 10);
+        verify(signIns).takeForName(nameKey("ghost"), 10);
         verify(encoder).matches(password, STORED);
         verify(encoder).encode(DUMMY_SOURCE);
         verify(encoder).matches(password, DUMMY);
         nothingElseWasAsked();
+        assertThat(placesLeft(1L)).isEqualTo(9);
     }
 
     @Test
@@ -296,6 +328,8 @@ class AuthenticationServiceLoginStepsTest {
 
         verify(users).findByUsername(name);
         verify(users).findByUsername("fake\r\nLogin: user='admin'");
+        verify(signIns).takeForName(nameKey(name), 10);
+        verify(signIns).takeForName(nameKey("fake\r\nLogin: user='admin'"), 10);
         verify(encoder).encode(DUMMY_SOURCE);
         verify(encoder, times(2)).matches(password, DUMMY);
         nothingElseWasAsked();
@@ -315,9 +349,10 @@ class AuthenticationServiceLoginStepsTest {
         }
 
         verify(users, times(11)).findByUsername("admin");
-        verify(limiter, times(11)).isSpent(FAILURES_1, 10, QUARTER);
+        verify(signIns, times(11)).takeForAccount(1L, 10);
         verify(encoder, times(11)).matches(TYPED, STORED);
         nothingElseWasAsked();
+        assertThat(placesLeft(1L)).isEqualTo(10);
         assertThat(logged()).hasSize(11)
                 .containsOnly("WARN Login failed: identifier='admin' — account disabled");
     }
@@ -330,10 +365,10 @@ class AuthenticationServiceLoginStepsTest {
         badCredentials("admin", WRONG);
 
         verify(users).findByUsername("admin");
-        verify(limiter).isSpent(FAILURES_1, 10, QUARTER);
+        verify(signIns).takeForAccount(1L, 10);
         verify(encoder).matches(WRONG, STORED);
-        verify(limiter).recordFailure(FAILURES_1, QUARTER);
         nothingElseWasAsked();
+        assertThat(placesLeft(1L)).isEqualTo(9);
         assertThat(logged()).containsExactly("WARN Login failed: identifier='admin' — bad credentials");
     }
 
@@ -346,14 +381,14 @@ class AuthenticationServiceLoginStepsTest {
 
         badCredentials("admin", TYPED);
 
-        InOrder order = inOrder(users, limiter, encoder);
+        InOrder order = inOrder(users, signIns, encoder);
         order.verify(users).findByUsername("admin");
-        order.verify(limiter).isSpent(FAILURES_1, 10, QUARTER);
+        order.verify(signIns).takeForAccount(1L, 10);
         order.verify(encoder).matches(TYPED, stored);
         order.verify(encoder).encode(DUMMY_SOURCE);
         order.verify(encoder).matches(TYPED, DUMMY);
-        order.verify(limiter).recordFailure(FAILURES_1, QUARTER);
         nothingElseWasAsked();
+        assertThat(placesLeft(1L)).isEqualTo(9);
     }
 
     @ParameterizedTest
@@ -366,10 +401,10 @@ class AuthenticationServiceLoginStepsTest {
         badCredentials("admin", TYPED);
 
         verify(users).findByUsername("admin");
-        verify(limiter).isSpent(FAILURES_1, 10, QUARTER);
+        verify(signIns).takeForAccount(1L, 10);
         verify(encoder).matches(TYPED, stored);
-        verify(limiter).recordFailure(FAILURES_1, QUARTER);
         nothingElseWasAsked();
+        assertThat(placesLeft(1L)).isEqualTo(9);
     }
 
     @Test
@@ -377,14 +412,14 @@ class AuthenticationServiceLoginStepsTest {
     void lockBeginsAtTen() {
         knownAdmin(STORED, true);
         failTimes("admin", 10);
-        clearInvocations(users, limiter, encoder);
+        clearInvocations(users, limiter, signIns, encoder);
         appender.list.clear();
 
         refused("admin", TYPED, false, TooManyAttemptsException.class, LOCKED);
         refused("admin", WRONG, true, TooManyAttemptsException.class, LOCKED);
 
         verify(users, times(2)).findByUsername("admin");
-        verify(limiter, times(2)).isSpent(FAILURES_1, 10, QUARTER);
+        verify(signIns, times(2)).takeForAccount(1L, 10);
         nothingElseWasAsked();
         String line = "INFO Login: skipping user id 1: failed-sign-in limit reached";
         assertThat(logged()).containsExactly(line, line);
@@ -444,14 +479,14 @@ class AuthenticationServiceLoginStepsTest {
         for (int i = 0; i < 5; i++) {
             service.login("admin", TYPED, true);
         }
-        clearInvocations(users, limiter, encoder, tokenIssuer);
+        clearInvocations(users, limiter, signIns, encoder, tokenIssuer);
         appender.list.clear();
 
         refused("admin", TYPED, true, TooManyAttemptsException.class, BUDGET);
 
-        InOrder order = inOrder(users, limiter);
+        InOrder order = inOrder(users, signIns, limiter);
         order.verify(users).findByUsername("admin");
-        order.verify(limiter).isSpent(FAILURES_1, 10, QUARTER);
+        order.verify(signIns).takeForAccount(1L, 10);
         order.verify(limiter).tryAcquire(FALLBACK_1, 5, QUARTER);
         nothingElseWasAsked();
         assertThat(logged()).containsExactly("INFO Login refused: fallback attempt budget spent for user id 1");
@@ -468,11 +503,11 @@ class AuthenticationServiceLoginStepsTest {
 
         assertThat(service.login(ADDRESS, TYPED, true)).isSameAs(expected);
 
-        InOrder order = inOrder(users, limiter, encoder, tokenIssuer);
+        InOrder order = inOrder(users, limiter, signIns, encoder, tokenIssuer);
         order.verify(users).findByUsername(ADDRESS);
         order.verify(users).findByEmail(ADDRESS);
-        order.verify(limiter).isSpent(FAILURES_1, 10, QUARTER);
-        order.verify(limiter).isSpent(FAILURES_7, 10, QUARTER);
+        order.verify(signIns).takeForAccount(1L, 10);
+        order.verify(signIns).takeForAccount(7L, 10);
         order.verify(limiter).tryAcquire(FALLBACK_1, 5, QUARTER);
         order.verify(limiter).tryAcquire(FALLBACK_7, 5, QUARTER);
         order.verify(encoder).matches(TYPED, STORED);
@@ -489,22 +524,19 @@ class AuthenticationServiceLoginStepsTest {
     @DisplayName("two accounts, the first locked, fallback: BOTH budgets are still taken, one comparison")
     void lockedAccountStillSpendsItsFallbackBudget() {
         List<AppUserEntity> accounts = twoAccounts(true);
-        for (int i = 0; i < 10; i++) {
-            limiter.recordFailure(FAILURES_1, QUARTER);
-        }
-        clearInvocations(limiter);
+        lock(1L);
         when(encoder.matches(TYPED, OTHER_STORED)).thenReturn(true);
         issuing(accounts.get(1));
 
         service.login(ADDRESS, TYPED, true);
 
-        InOrder order = inOrder(limiter, encoder);
-        order.verify(limiter).isSpent(FAILURES_1, 10, QUARTER);
-        order.verify(limiter).isSpent(FAILURES_7, 10, QUARTER);
+        InOrder order = inOrder(signIns, limiter, encoder);
+        order.verify(signIns).takeForAccount(1L, 10);
+        order.verify(signIns).takeForAccount(7L, 10);
         order.verify(limiter).tryAcquire(FALLBACK_1, 5, QUARTER);
         order.verify(limiter).tryAcquire(FALLBACK_7, 5, QUARTER);
         order.verify(encoder).matches(TYPED, OTHER_STORED);
-        verifyNoMoreInteractions(limiter, encoder);
+        verifyNoMoreInteractions(signIns, limiter, encoder);
     }
 
     @Test
@@ -518,10 +550,12 @@ class AuthenticationServiceLoginStepsTest {
 
         refused(ADDRESS, TYPED, true, TooManyAttemptsException.class, BUDGET);
 
-        verify(limiter).isSpent(FAILURES_1, 10, QUARTER);
-        verify(limiter).isSpent(FAILURES_7, 10, QUARTER);
+        verify(signIns).takeForAccount(1L, 10);
+        verify(signIns).takeForAccount(7L, 10);
         verify(limiter).tryAcquire(FALLBACK_1, 5, QUARTER);
-        verifyNoMoreInteractions(limiter);
+        verifyNoMoreInteractions(limiter, signIns);
+        assertThat(placesLeft(1L)).isEqualTo(10);
+        assertThat(placesLeft(7L)).isEqualTo(10);
         verifyNoInteractions(encoder, tokenIssuer);
     }
 
@@ -534,13 +568,15 @@ class AuthenticationServiceLoginStepsTest {
 
         refused(ADDRESS, TYPED, false, InvalidCredentialsException.class, DISABLED);
 
-        InOrder order = inOrder(encoder, limiter);
+        InOrder order = inOrder(signIns, encoder);
+        order.verify(signIns).takeForAccount(1L, 10);
+        order.verify(signIns).takeForAccount(7L, 10);
         order.verify(encoder).matches(TYPED, STORED);
         order.verify(encoder).matches(TYPED, OTHER_STORED);
-        order.verify(limiter).recordFailure(FAILURES_7, QUARTER);
-        verify(limiter).isSpent(FAILURES_1, 10, QUARTER);
-        verify(limiter).isSpent(FAILURES_7, 10, QUARTER);
-        verifyNoMoreInteractions(encoder, limiter);
+        verifyNoMoreInteractions(encoder, signIns);
+        verifyNoInteractions(limiter);
+        assertThat(placesLeft(1L)).isEqualTo(10);
+        assertThat(placesLeft(7L)).isEqualTo(9);
     }
 
     @Test
@@ -554,15 +590,17 @@ class AuthenticationServiceLoginStepsTest {
 
         badCredentials(ADDRESS, TYPED);
 
-        InOrder order = inOrder(encoder, limiter);
+        InOrder order = inOrder(signIns, encoder);
+        order.verify(signIns).takeForAccount(1L, 10);
+        order.verify(signIns).takeForAccount(7L, 10);
         order.verify(encoder).matches(TYPED, "!off");
         order.verify(encoder).encode(DUMMY_SOURCE);
         order.verify(encoder).matches(TYPED, DUMMY);
         order.verify(encoder).matches(TYPED, "!gone");
         order.verify(encoder).matches(TYPED, DUMMY);
-        order.verify(limiter).recordFailure(FAILURES_1, QUARTER);
-        order.verify(limiter).recordFailure(FAILURES_7, QUARTER);
         verifyNoMoreInteractions(encoder);
+        assertThat(placesLeft(1L)).isEqualTo(9);
+        assertThat(placesLeft(7L)).isEqualTo(9);
     }
 
     @Test
@@ -595,13 +633,27 @@ class AuthenticationServiceLoginStepsTest {
     }
 
     @Test
+    @DisplayName("the stand-in hash is encoded at start-up, and the first unknown name only compares")
+    void standInHashAtStartUp() throws NoSuchMethodException {
+        dummyEncodes();
+        assertThat(AuthenticationService.class.getDeclaredMethod("prepareDummyHash")
+                .isAnnotationPresent(PostConstruct.class)).isTrue();
+
+        service.prepareDummyHash();
+        verify(encoder).encode(DUMMY_SOURCE);
+        badCredentials("ghost", TYPED);
+
+        verify(encoder).matches(TYPED, DUMMY);
+        verifyNoMoreInteractions(encoder);
+    }
+
+    @Test
     @DisplayName("two sign-ins at once are each compared and each counted")
     void twoAtOnce() throws Exception {
         knownAdmin(STORED, true);
         for (int i = 0; i < 8; i++) {
-            limiter.recordFailure(FAILURES_1, QUARTER);
+            signIns.takeForAccount(1L, 10).orElseThrow().failed();
         }
-        clearInvocations(limiter);
         CyclicBarrier bothComparing = new CyclicBarrier(2);
         when(encoder.matches(WRONG, STORED)).thenAnswer(call -> {
             bothComparing.await(10, TimeUnit.SECONDS);
@@ -615,7 +667,6 @@ class AuthenticationServiceLoginStepsTest {
         }
 
         verify(encoder, times(2)).matches(WRONG, STORED);
-        verify(limiter, times(2)).recordFailure(FAILURES_1, QUARTER);
         refused("admin", TYPED, false, TooManyAttemptsException.class, LOCKED);
     }
 }
