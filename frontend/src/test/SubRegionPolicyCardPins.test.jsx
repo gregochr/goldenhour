@@ -284,4 +284,20 @@ describe('SubRegionPolicyCard pins', () => {
 
     expect(screen.getByTestId(`sub-region-policy-${name}`)).toHaveAttribute('role', role);
   });
+
+  it('drops a late failure from an earlier request for the number that was then saved', async () => {
+    await renderLoaded();
+    const first = hold(getSubRegionPolicy);
+    type('2');
+    getSubRegionPolicy.mockResolvedValueOnce(answer(5, 0)).mockResolvedValueOnce(answer(2, 0));
+    type('5');
+    await settle(() => type('2'));
+    saveSubRegionPolicy.mockResolvedValueOnce({ ...SAVED, liteLimit: 2 });
+    await settle(() => fireEvent.click(save()));
+
+    await settle(() => first.reject(new Error('no')));
+
+    expect(screen.getByTestId('sub-region-policy-saved')).toBeInTheDocument();
+    gone('sub-region-policy-check-failed');
+  });
 });
