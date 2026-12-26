@@ -152,14 +152,7 @@ public final class PointSnowpack {
         if (series == null || start < 0 || slotIndex >= series.size()) {
             return Optional.empty();
         }
-        int missing = 0;
-        for (int i = start; i <= slotIndex; i++) {
-            Hour hour = series.get(i);
-            if (hour == null || hour.lacksAnInput()) {
-                missing++;
-            }
-        }
-        if (missing > MAX_MISSING_HOURS) {
+        if (countMissing(series, start, slotIndex) > MAX_MISSING_HOURS) {
             return Optional.empty();
         }
         double water = 0.0;
@@ -180,12 +173,30 @@ public final class PointSnowpack {
                     added24h += snowWater;
                 }
             }
-            if (temperature > 0.0) {
-                double ddf = degreeDayFactor(dewPointC(temperature, humidity), hour.windMs(), hour.shortwaveWm2());
-                water = Math.max(0.0, water - ddf / HOURS_PER_DAY * temperature);
-            }
+            water = melt(water, temperature, humidity, hour);
         }
         return Optional.of(new Result(water, added24h * CM_PER_MM));
+    }
+
+    /** Hours from {@code start} to {@code slotIndex}, inclusive, that are absent or lack an input. */
+    private static int countMissing(List<Hour> series, int start, int slotIndex) {
+        int missing = 0;
+        for (int i = start; i <= slotIndex; i++) {
+            Hour hour = series.get(i);
+            if (hour == null || hour.lacksAnInput()) {
+                missing++;
+            }
+        }
+        return missing;
+    }
+
+    /** The pack left after one hour's melt: unchanged at or below freezing, never below zero above it. */
+    private static double melt(double water, double temperature, double humidity, Hour hour) {
+        if (temperature > 0.0) {
+            double ddf = degreeDayFactor(dewPointC(temperature, humidity), hour.windMs(), hour.shortwaveWm2());
+            return Math.max(0.0, water - ddf / HOURS_PER_DAY * temperature);
+        }
+        return water;
     }
 
     /**

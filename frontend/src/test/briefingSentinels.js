@@ -30,6 +30,15 @@ function windowOf() {
   return {
     verdict: 'WORTH_IT',
     eventTime: `${TODAY}T20:11:00`,
+    pick: {
+      kind: 'BEST',
+      regionName: REGION_NAME,
+      headline: `${MARK}pick.headline`,
+      detail: `${MARK}pick.detail`,
+      averageRating: 4,
+      locationName: `${MARK}pick.place`,
+      locationId: 7,
+    },
     tide: {
       state: 'MID',
       direction: 'FALLING',

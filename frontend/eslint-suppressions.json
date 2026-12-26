@@ -191,13 +191,7 @@
     }
   },
   "src/components/runs/RunsView.jsx": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
-      "count": 1
-    },
-    "max-statements": {
       "count": 1
     }
   },
@@ -217,14 +211,6 @@
     }
   },
   "src/components/users/UserReaderPanel.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/context/WindowFirstBriefingContext.jsx": {
     "complexity": {
       "count": 1
     },
