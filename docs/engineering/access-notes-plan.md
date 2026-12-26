@@ -155,3 +155,27 @@ on a guess.
 - **Leave by with the walk**, and **a warning when the gate is shut** for that sunrise or sunset. These need walk
   minutes and seasonal opening hours as data, and the arithmetic belongs on the server.
 - **Ask** answering access questions: only from published, checked notes, and its safety refusals stay.
+
+## 8. Last phase: "Drive to here" (owner request, 2026-12-26)
+
+Built last, after A2 and the tidal causeway warning (its own plan). It gets its own short plan and review first.
+
+**Wanted:** a clear button on a place that opens the reader's maps app, routed to the actual parking spot.
+
+**What exists:** the place card's one primary link ("Leave by 06:13", or "Directions" with no measured drive) already
+opens a maps URL. It goes to the drive point when the minutes are measured to one, else to the pin, which can be a
+beach or a headland with no road.
+
+**To settle in its plan:**
+- **Where the parking spot is held.** Recommended: the existing drive point, set to the car park, so the drive time,
+  "Leave by" and the button all mean the same place. A second parking coordinate could disagree with them.
+- **One button or two.** `screen-spec.md` allows one primary action on the card. Recommended: keep it one, and make its
+  words say where it goes ("Drive to <parking place>").
+- **Shut gates and tidal roads.** The button must not read as an all-clear. It follows the causeway warning for that
+  reason.
+- **Who sees it.** Directions are already open to every role; the access note stays admin only.
+
+**Design pass (owner, 2026-12-26):** the "Getting there" block, the tidal causeway warning and this button share the
+same small space on a phone, so they go through a design pass together, from real A2 screenshots (invented note only).
+Operations is left out: only admins see it. Tweaks to the block and the button are built in this phase. The causeway
+warning is built earlier, so its design is settled before that build starts.

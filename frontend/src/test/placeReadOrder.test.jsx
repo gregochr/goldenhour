@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import useLocationsData from '../hooks/useLocationsData.js';
-import { noAnswer } from '../utils/placeSentences.js';
+import { noAnswer } from '../utils/noAnswer.js';
 import { forgetPlaceWrites, placeNoticeSender, placeNotices } from '../utils/placeWrites.js';
 import { deferred } from './locationHookKit.js';
 

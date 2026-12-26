@@ -12805,6 +12805,8 @@ section.wf-yp > .wf-cu-note { grid-column: 2; margin: 0; }
   font-size: 10px;
   color: var(--color-ink-2);
 }
+/* The footer's facts (the briefing time, the allowance) are unrelated, so they sit further apart than a fact row's. */
+.wf-ask-foot .wf-fact-row { column-gap: 14px; }
 .wf-ask-notice {
   margin: 0;
   font-size: var(--fs-ctl);

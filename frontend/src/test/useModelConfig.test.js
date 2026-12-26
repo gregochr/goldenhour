@@ -112,7 +112,7 @@ describe('useModelConfig', () => {
     const save = await leftWithASaveOut();
     const second = await open();
     await act(async () => save.reject(new Error('no')));
-    expect(second.result.current.error).toBe('Failed to switch model for ASK');
+    expect(second.result.current.error).toBe('Failed to switch model for Ask');
     expect(second.result.current.held).toEqual([]);
   });
 
@@ -179,8 +179,9 @@ describe('useModelConfig', () => {
   });
 
   it.each([
-    ['timed out', { code: 'ECONNABORTED' }, 'Saving took too long, so the switch for ASK may still have been made'],
-    ['was refused', new Error('no'), 'Failed to switch model for ASK'],
+    ['timed out', { code: 'ECONNABORTED' }, 'No answer came back, so the switch for Ask may have been made'],
+    ['met a gateway error', { response: { status: 502 } }, 'No answer came back, so the switch for Ask may have been made'],
+    ['was refused', new Error('no'), 'Failed to switch model for Ask'],
   ])('says, once, on the next visit that a save left out %s', async (_label, failure, said) => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const save = await leftWithASaveOut();
@@ -221,5 +222,68 @@ describe('useModelConfig', () => {
     expect(second.result.current.error).toBe('Failed to load available models');
     await act(async () => save.resolve({ active: 'OPUS' }));
     expect(second.result.current.error).toBeNull();
+  });
+
+  describe('after a save that failed', () => {
+    const lost = { request: {} };
+    const press = async (result) => {
+      const save = deferred();
+      setActiveModel.mockReturnValueOnce(save.promise);
+      act(() => { void result.current.handleModelSwitch('ASK', 'OPUS'); });
+      return save;
+    };
+
+    it.each([
+      ['had been made', 'OPUS'],
+      ['had not been made', 'HAIKU'],
+    ])('shows what the server holds when the switch %s', async (_label, held) => {
+      getAvailableModels.mockResolvedValue(served('HAIKU'));
+      const { result } = await open();
+      const save = await press(result);
+      getAvailableModels.mockResolvedValue(served(held));
+      await act(async () => save.reject(lost));
+      expect(getAvailableModels).toHaveBeenCalledTimes(2);
+      expect(result.current.configs.ASK).toBe(held);
+      expect(result.current.error).toBe('No answer came back, so the switch for Ask may have been made');
+    });
+
+    it('does not take a read that a newer save overtook', async () => {
+      getAvailableModels.mockResolvedValue(served('HAIKU'));
+      const { result } = await open();
+      const save = await press(result);
+      const read = deferred();
+      getAvailableModels.mockReturnValueOnce(read.promise);
+      await act(async () => save.reject(lost));
+      setActiveModel.mockResolvedValue({ active: 'SONNET' });
+      await act(async () => { await result.current.handleModelSwitch('ASK', 'SONNET'); });
+      await act(async () => read.resolve(served('OPUS')));
+      expect(result.current.configs.ASK).toBe('SONNET');
+    });
+
+    it('keeps what is shown, and its words, when the read fails too', async () => {
+      getAvailableModels.mockResolvedValue(served('HAIKU'));
+      const { result } = await open();
+      const save = await press(result);
+      getAvailableModels.mockRejectedValue(lost);
+      await act(async () => save.reject(lost));
+      expect(result.current.configs.ASK).toBe('HAIKU');
+      expect(result.current.error).toBe('No answer came back, so the switch for Ask may have been made');
+    });
+
+    it('names a run type the screen has no tab for by its key', async () => {
+      getAvailableModels.mockResolvedValue(served('HAIKU'));
+      const { result } = await open();
+      setActiveModel.mockRejectedValue(new Error('no'));
+      await act(async () => { await result.current.handleModelSwitch('SOMETHING_NEW', 'OPUS'); });
+      expect(result.current.error).toBe('Failed to switch model for SOMETHING_NEW');
+    });
+
+    it('names the run type as the screen does', async () => {
+      getAvailableModels.mockResolvedValue(served('HAIKU'));
+      const { result } = await open();
+      setActiveModel.mockRejectedValue(lost);
+      await act(async () => { await result.current.handleModelSwitch('BATCH_NEAR_TERM', 'OPUS'); });
+      expect(result.current.error).toBe('No answer came back, so the switch for Batch Near-Term may have been made');
+    });
   });
 });

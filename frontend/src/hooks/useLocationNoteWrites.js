@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { notePayload } from '../utils/locationNote.js';
+import { noAnswer } from '../utils/noAnswer.js';
 import {
-  noAnswer, refusedNoteRemove, refusedNoteSave, UNANSWERED_NOTE_REMOVE, UNANSWERED_NOTE_SAVE, unknownNoteRemove,
+  refusedNoteRemove, refusedNoteSave, UNANSWERED_NOTE_REMOVE, UNANSWERED_NOTE_SAVE, unknownNoteRemove,
   unknownNoteSave,
 } from '../utils/placeSentences.js';
 import { clearPlaceNotice, placeNoticeSender } from '../utils/placeWrites.js';

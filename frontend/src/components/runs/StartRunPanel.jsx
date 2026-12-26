@@ -11,35 +11,27 @@ import StartRunFooter from './StartRunFooter.jsx';
 import StartRunOptions from './StartRunOptions.jsx';
 import StartRunSimulationRow from './StartRunSimulationRow.jsx';
 import StartRunStatus from './StartRunStatus.jsx';
+import useOnScreen from '../../hooks/useOnScreen.js';
 import usePaidRunOut from '../../hooks/usePaidRunOut.js';
-import { AURORA_FORECAST_RUN } from '../../utils/paidRuns.js';
-import { BUSY_MESSAGE, isBatchOption } from '../../utils/startRunOptions.js';
+import { AURORA_FORECAST_RUN, keepRunAnswer, runSession } from '../../utils/paidRuns.js';
+import { BUSY_MESSAGE, isBatchOption, waitingLine } from '../../utils/startRunOptions.js';
 
 /**
- * The Start a run panel's in-flight flags and its status line. {@code RunsView} holds them (not the panel) so that
- * closing and reopening the panel mid-request keeps the "something is running" guard and the message; the panel
- * makes its own when it is rendered on its own. The aurora forecast's flag is not the caller's state: it is read from
- * {@code utils/paidRuns.js}, so it outlives the whole view.
+ * The Start a run panel's status line, and what is true of the view holding it. {@code RunsView} holds them (not the
+ * panel) so that closing and reopening the panel keeps the message; the panel makes its own when it is rendered on its
+ * own. What is in flight, and the answer not yet said, are not held here: they are in {@code utils/paidRuns.js}, so
+ * they outlive the whole view.
  *
- * @returns {object} the six running flags and their setters, {@code runningAuroraForecast}, {@code runStatus} and
- *     {@code setRunStatus}, and {@code taken} and {@code setTaken} (a run has come back to this opening of the panel)
+ * @returns {object} {@code runningAuroraForecast}, {@code runStatus} and {@code setRunStatus}, {@code taken} and
+ *     {@code setTaken} (a run has come back to this opening of the panel), and {@code isHere}, which answers whether
+ *     the holder is still on screen
  */
 export function useStartRunState() {
-  const [runningTide, setRunningTide] = useState(false);
-  const [runningBackfill, setRunningBackfill] = useState(false);
-  const [runningLightPollution, setRunningLightPollution] = useState(false);
-  const [runningBriefing, setRunningBriefing] = useState(false);
-  const [runningScheduledBatch, setRunningScheduledBatch] = useState(false);
-  const [runningJfdiBatch, setRunningJfdiBatch] = useState(false);
   const [runStatus, setRunStatus] = useState(null);
   const [taken, setTaken] = useState(false);
   const runningAuroraForecast = usePaidRunOut(AURORA_FORECAST_RUN);
-  return {
-    runningAuroraForecast, taken, setTaken,
-    runningTide, setRunningTide, runningBackfill, setRunningBackfill, runningLightPollution, setRunningLightPollution,
-    runningBriefing, setRunningBriefing, runningScheduledBatch, setRunningScheduledBatch, runningJfdiBatch,
-    setRunningJfdiBatch, runStatus, setRunStatus,
-  };
+  const isHere = useOnScreen();
+  return { runningAuroraForecast, taken, setTaken, runStatus, setRunStatus, isHere };
 }
 
 /** What the panel says if it is still on screen once its run has come back. */
@@ -73,13 +65,33 @@ function useTakenRun({ taken, setTaken }, onRunStarted, onFinished) {
     if (standing.current) setTaken(true);
     onFinished(line);
   };
-  return { taken, setTaken, runStarted, finished, forecastFinished };
+  // A kept success is a run that has come back, so it takes Start as one that comes back to an open panel does.
+  const keptSaid = ({ option, type }, choose) => {
+    choose(option);
+    if (type === 'success') setTaken(true);
+  };
+  return { taken, setTaken, runStarted, finished, forecastFinished, keptSaid };
 }
 
-/** The status line: busy with a run sent from elsewhere, else the panel's own message, else that its run started. */
-function statusLine(busy, runStatus, taken) {
+/**
+ * The run that is out and that this opening of the panel did not send, which is then the chosen option.
+ */
+function useWaitingRun(optionOut, selected, setSelected) {
+  const [sent, markSent] = useState(null);
+  const waitingFor = optionOut === sent ? null : optionOut;
+  if (waitingFor && waitingFor !== selected) setSelected(waitingFor);
+  return { waitingFor, markSent };
+}
+
+/**
+ * The status line: busy with an aurora run sent from elsewhere, else the panel's own message, else that a run it did
+ * not send is still out, else that its run started.
+ */
+function statusLine({ busy, runStatus, waitingFor, taken }) {
   if (busy) return { type: 'error', message: BUSY_MESSAGE };
-  return runStatus ?? (taken ? STARTED : null);
+  if (runStatus) return runStatus;
+  if (waitingFor) return { type: 'waiting', message: waitingLine(waitingFor) };
+  return taken ? STARTED : null;
 }
 
 /** The line to toast when the aurora forecast dialog's run has finished. */
@@ -90,6 +102,27 @@ function auroraForecastLine(result) {
 }
 
 /**
+ * The aurora forecast's night selector: whether it is up, opening it, and what its finished run does.
+ */
+function useAuroraDialog(isHere, forecastFinished) {
+  const [shown, setShown] = useState(false);
+  // The sign-in the dialog was opened in: its run is sent, and answered, after this.
+  const sentIn = useRef(0);
+  const open = () => {
+    sentIn.current = runSession();
+    setShown(true);
+  };
+  const close = () => setShown(false);
+  const complete = (result) => {
+    const message = auroraForecastLine(result);
+    // The view may have been left while the dialog's run was out; the next panel then says it.
+    if (!isHere()) keepRunAnswer({ option: 'aurora-forecast', type: 'success', message }, sentIn.current);
+    forecastFinished(message);
+  };
+  return { shown, open, close, complete };
+}
+
+/**
  * The Start a run panel ({@code #manage/runs/start}, runs-redesign-plan.md §5.3, R3): a choice of runs in two radio
  * groups (Forecast, Data refresh), the selected one expanding its scope inline, and the aurora simulation row under
  * Testing. The footer carries the scope, Cancel and {@code Start {option}}.
@@ -97,14 +130,15 @@ function auroraForecastLine(result) {
  * <p>A start that returns a {@code jobRunId} hands it to {@code onRunStarted} ({@code RunsView} sets the run
  * {@code RunProgressPanel} follows, reloads the list's head and opens that run's panel). A start with no id, and the
  * aurora forecast's modal on completing, call {@code onFinished} with the line to toast ({@code RunsView} reloads the
- * head and closes this panel). A 409 shows the busy sentence here. The in-flight flags live in {@code RunsView}
- * ({@link useStartRunState}), so closing and reopening the panel mid-request keeps the guard.
+ * head and closes this panel). A 409 shows the server's sentence here. What is in flight is in {@code utils/paidRuns.js},
+ * so closing and reopening the panel, or leaving the screen and coming back, keeps the guard; a failure that arrives
+ * meanwhile is said when the panel is next open, with its option chosen.
  *
  * @param {object} props
  * @param {(jobRunId: number) => void} props.onRunStarted called after a start that returned a job run id
  * @param {(message: string) => void} props.onFinished called after a start with no id, with the line to toast
  * @param {() => void} props.onClose closes the panel
- * @param {object} [props.runState] the lifted flags and status line ({@link useStartRunState}), when the caller holds them
+ * @param {object} [props.runState] the lifted status line ({@link useStartRunState}), when the caller holds it
  */
 export default function StartRunPanel({
   onRunStarted, onFinished, onClose, runState = undefined,
@@ -114,12 +148,16 @@ export default function StartRunPanel({
   const state = runState ?? ownState;
   const { runStatus, setRunStatus } = state;
   const [selected, setSelected] = useState('scheduled-batch');
-  const [showAuroraModal, setShowAuroraModal] = useState(false);
   const [showSimulateModal, setShowSimulateModal] = useState(false);
   const { status: auroraStatus } = useAuroraStatus();
   const coverage = useStartRunScope();
-  const { taken, setTaken, runStarted, finished, forecastFinished } = useTakenRun(state, onRunStarted, onFinished);
-  const { anyRunning, start } = useStartRun({ runState: state, onRunStarted: runStarted, onFinished: finished });
+  const { taken, setTaken, runStarted, finished, forecastFinished, keptSaid } = useTakenRun(state, onRunStarted, onFinished);
+  const { anyRunning, optionOut, start } = useStartRun({
+    runState: state, onRunStarted: runStarted, onFinished: finished, onAnswerSaid: (line) => keptSaid(line, setSelected),
+  });
+  const { waitingFor, markSent } = useWaitingRun(optionOut, selected, setSelected);
+
+  const aurora = useAuroraDialog(state.isHere, forecastFinished);
 
   const selectOption = (key) => {
     setSelected(key);
@@ -135,8 +173,9 @@ export default function StartRunPanel({
   const handleStart = () => {
     if (anyRunning || taken) return;
     if (selected === 'aurora-forecast') {
-      setShowAuroraModal(true);
+      aurora.open();
     } else if (!batchEmpty) {
+      markSent(selected);
       start(selected, coverage.regionIdsForRun());
     }
   };
@@ -148,13 +187,22 @@ export default function StartRunPanel({
       onClose={onClose}
       testIdPrefix="start-run-panel"
       footer={isAdmin ? (
-        <StartRunFooter
-          selected={selected}
-          coverage={coverage}
-          disabled={anyRunning || taken || batchEmpty}
-          onCancel={onClose}
-          onStart={handleStart}
-        />
+        <>
+          {/* Above the buttons, outside the scrolling body, so that an answer is in view wherever that is scrolled. */}
+          <StartRunStatus
+            status={statusLine({
+              // Not while this panel's own dialog is up: that run is the one the reader has just started.
+              busy: state.runningAuroraForecast && !aurora.shown, runStatus, waitingFor, taken,
+            })}
+          />
+          <StartRunFooter
+            selected={selected}
+            coverage={coverage}
+            disabled={anyRunning || taken || batchEmpty}
+            onCancel={onClose}
+            onStart={handleStart}
+          />
+        </>
       ) : null}
     >
       {isAdmin && (
@@ -164,20 +212,11 @@ export default function StartRunPanel({
             simulated={Boolean(auroraStatus?.simulated)}
             onSimulate={() => setShowSimulateModal(true)}
           />
-          <StartRunStatus
-            // Not while this panel's own dialog is up: that run is the one the reader has just started.
-            status={statusLine(state.runningAuroraForecast && !showAuroraModal, runStatus, taken)}
-          />
         </div>
       )}
 
       {/* Aurora forecast night selector modal */}
-      {showAuroraModal && (
-        <AuroraForecastModal
-          onClose={() => setShowAuroraModal(false)}
-          onComplete={(result) => forecastFinished(auroraForecastLine(result))}
-        />
-      )}
+      {aurora.shown && <AuroraForecastModal onClose={aurora.close} onComplete={aurora.complete} />}
 
       {/* Aurora simulation modal */}
       {showSimulateModal && (

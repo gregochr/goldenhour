@@ -95,12 +95,12 @@ describe('AskConversation — a Ready answer', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Opening this evening’s answer');
   });
 
-  it('closes with "Ready answer from the run, no question used", the run read off the question', async () => {
+  it('closes with "Ready answer, forecast from HH:MM, no question used", the time read off the question', async () => {
     await renderAsk();
     await tapReady('BEST_NEXT');
     await finishOpening();
 
-    expect(screen.getByTestId('ask-footer')).toHaveTextContent(/^Ready answer from the 06:02 run, no question used$/);
+    expect(screen.getByTestId('ask-footer')).toHaveTextContent(/^Ready answer, forecast from 06:02, no question used$/);
   });
 
   it('opens a Ready answer with events: the eclipse card shows its safety note', async () => {
@@ -387,7 +387,7 @@ describe('AskConversation — a typed question', () => {
     await askTyped('Where is good?', { view: 'plan' });
 
     expect(screen.getByTestId('ask-footer'))
-      .toHaveTextContent(/^Answered from the 06:02 run, 2 of 3 left today$/);
+      .toHaveTextContent(/^Forecast from 06:02, 2 of 3 questions left today$/);
   });
 
   it('shows the count the RESPONSE states, even when the allowance cannot be re-read', async () => {
@@ -401,7 +401,7 @@ describe('AskConversation — a typed question', () => {
     await askTyped('Where is good?', { view: 'plan' });
 
     expect(ctx.current.allowance).toMatchObject({ left: 1, limit: 3, used: 2 });
-    expect(screen.getByTestId('ask-footer')).toHaveTextContent('1 of 3 left today');
+    expect(screen.getByTestId('ask-footer')).toHaveTextContent(/^Forecast from 06:02, 1 of 3 questions left today$/);
   });
 
   it('never counts down locally: a charged answer that states no figure leaves the count where it was', async () => {
@@ -468,13 +468,13 @@ describe('AskConversation — a typed question', () => {
     await waitFor(() => expect(getAskSettings).toHaveBeenCalledTimes(reads + 1));
   });
 
-  it('closes a charged answer that states no figure with the run alone', async () => {
+  it('closes a charged answer that states no figure with the forecast time alone', async () => {
     ask.mockResolvedValue(ownResponse({ allowanceLeft: null, allowanceLimit: null }));
     await renderAsk();
 
     await askTyped('Where is good?', { view: 'plan' });
 
-    expect(screen.getByTestId('ask-footer')).toHaveTextContent(/^Answered from the 06:02 run$/);
+    expect(screen.getByTestId('ask-footer')).toHaveTextContent(/^Forecast from 06:02$/);
   });
 
   it('does not count a cache hit: charged:false closes "no question used"', async () => {
@@ -484,7 +484,7 @@ describe('AskConversation — a typed question', () => {
     await askTyped('Where is good?', { view: 'plan' });
 
     expect(screen.getByTestId('ask-footer'))
-      .toHaveTextContent(/^Answered from the 06:02 run, no question used$/);
+      .toHaveTextContent(/^Forecast from 06:02, no question used$/);
     expect(ctx.current.allowance.left).toBe(3);
   });
 
@@ -496,16 +496,16 @@ describe('AskConversation — a typed question', () => {
 
     expect(ctx.current.kind).toBe('ready');
     expect(screen.getByTestId('ask-footer'))
-      .toHaveTextContent(/^Ready answer from the 06:02 run, no question used$/);
+      .toHaveTextContent(/^Ready answer, forecast from 06:02, no question used$/);
   });
 
-  it('drops the run from the footer when the server named none', async () => {
+  it('says "Answered" instead of a forecast time when the server named none', async () => {
     ask.mockResolvedValue(ownResponse({ runLabel: null }));
     await renderAsk();
 
     await askTyped('Where is good?', { view: 'plan' });
 
-    expect(screen.getByTestId('ask-footer')).toHaveTextContent(/^Answered, 2 of 3 left today$/);
+    expect(screen.getByTestId('ask-footer')).toHaveTextContent(/^Answered, 2 of 3 questions left today$/);
   });
 
   it('answers with no picks and no events as just the summary and the footer', async () => {

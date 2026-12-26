@@ -3,6 +3,7 @@ import { isSchedulerHash, readSchedulerQuery, writeSchedulerQuery } from '../uti
 import { dayInRange, dayWord as wordForDay } from '../utils/schedulerDay.js';
 import { ukDateStr } from '../utils/mapDates.js';
 import useSettledPress from './useSettledPress.js';
+import followAddress from '../utils/followAddress.js';
 
 /**
  * The Day tab's sub-label for the date in the address: "Today" with none, or one outside the reach of the navigation
@@ -23,6 +24,8 @@ function dayWordFromHash() {
 export default function useSchedulerTab() {
   const [view, setView] = useState(() => readSchedulerQuery().view);
   const [dayWord, setDayWord] = useState(dayWordFromHash);
+  // The hash as first rendered, so that a move made before the listening starts is still followed.
+  const [seenHash] = useState(() => window.location.hash);
 
   // Back, Forward or a pasted link can change the tab in the address; follow it (only for this tab's own addresses).
   useEffect(() => {
@@ -31,9 +34,8 @@ export default function useSchedulerTab() {
       setView(readSchedulerQuery().view);
       setDayWord(dayWordFromHash());
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
+    return followAddress(seenHash, onHashChange);
+  }, [seenHash]);
 
   // A press: straight after a closed dialog it waits for the history ({@code useSettledPress}).
   const press = useSettledPress();

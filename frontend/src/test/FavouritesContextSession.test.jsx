@@ -259,3 +259,26 @@ describe('favourites: identity across renders', () => {
     });
   });
 });
+
+describe('a favourite change that was never sent', () => {
+  it('leaves nothing counted as unanswered, so the next session still re-reads after a refused change', async () => {
+    const first = deferred();
+    setFavourite.mockReturnValueOnce(first.promise);
+    const view = render(reader());
+    await ready();
+    await press();
+    act(() => { void spy.current.setStar('place', 3, 'Craster', true); });
+    view.rerender(reader(false));
+    view.rerender(reader());
+    await answer(first, served(1, 2));
+
+    const next = deferred();
+    setFavourite.mockReturnValueOnce(next.promise);
+    fetchFavourites.mockClear().mockResolvedValue(served(7));
+    act(() => { void spy.current.setStar('place', 4, 'Bamburgh', true); });
+    await refuse(next);
+    await waitFor(() => expect(ids()).toBe('7'));
+    expect(fetchFavourites).toHaveBeenCalledTimes(1);
+    expect(setFavourite).toHaveBeenCalledTimes(2);
+  });
+});
