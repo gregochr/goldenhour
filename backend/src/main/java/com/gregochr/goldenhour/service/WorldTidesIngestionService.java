@@ -244,7 +244,7 @@ public class WorldTidesIngestionService {
      *
      * <p>If the WorldTides API key is not configured, or if the API call fails, returns
      * a non-200 status or returns no extremes, no rows are deleted or written — the existing data
-     * is preserved.
+     * is preserved, except after a tide point move ({@link #dropOldPointTides}).
      *
      * @param location the coastal location to fetch tide data for
      * @param jobRun   the parent job run for metrics tracking, or {@code null}
@@ -283,7 +283,7 @@ public class WorldTidesIngestionService {
         LocationEntity.TidePoint point = location.getEffectiveTidePoint();
         FetchWindow window = resolveFetchWindow(location.getId(), pin, point, startOfDay, horizon);
         if (window == null) {
-            LOG.debug("Tide coverage for {} already reaches {} — no fetch needed",
+            LOG.debug("Tides of {} are complete to {} — no fetch needed",
                     location.getName(), horizon.toLocalDate());
             return TideFetchResult.unchanged();
         }
@@ -743,9 +743,9 @@ public class WorldTidesIngestionService {
 
     /**
      * The first chunk's start: {@code yearAgo}, moved back by up to six days onto the 7-day grid of
-     * the location's latest stored backfill chunk. Without this a backfill run on a later day cuts
-     * its chunks differently, one straddles the end of what an earlier run stored, is skipped as
-     * "data exists", and its remaining days are never fetched.
+     * the location's latest stored backfill chunk, so that a resumed backfill asks for the very weeks
+     * still missing. Cut differently, the week straddling the end of what an earlier run stored is asked
+     * for again, and finishing the year can take one request more.
      */
     private LocalDate firstChunkStart(Long locationId, LocalDate yearAgo) {
         return tideFetchRepository
@@ -827,7 +827,7 @@ public class WorldTidesIngestionService {
     /** The fetched tides with no stored tide at the same turn: two turns are never so near. */
     private static List<TideExtremeEntity> notHeld(List<TideExtremeEntity> fetched, List<TideExtremeEntity> held) {
         return fetched.stream().filter(next -> held.stream().noneMatch(old -> Duration
-                .between(old.getEventTime(), next.getEventTime()).abs().compareTo(TideCoverage.SAME_TIDE) < 0))
+                .between(old.getEventTime(), next.getEventTime()).abs().compareTo(TideCoverage.SAME_TIDE) <= 0))
                 .toList();
     }
 

@@ -3,6 +3,7 @@ package com.gregochr.goldenhour.service;
 import com.gregochr.goldenhour.entity.TideExtremeEntity;
 import com.gregochr.goldenhour.entity.TideExtremeType;
 import com.gregochr.goldenhour.repository.TideExtremeRepository;
+import org.mockito.stubbing.Answer;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -47,6 +48,14 @@ final class InMemoryTides {
                     .heightMetres(BigDecimal.ONE).fetchedAt(at).build());
         }
         return held;
+    }
+
+    /** Answers a stored-tides query from {@code held}, by the bounds it is asked with. */
+    static Answer<List<TideExtremeEntity>> answering(List<TideExtremeEntity> held) {
+        return call -> held.stream()
+                .filter(r -> !r.getEventTime().isBefore(call.getArgument(1))
+                        && !r.getEventTime().isAfter(call.getArgument(2)))
+                .toList();
     }
 
     TideExtremeRepository repository() {

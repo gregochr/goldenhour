@@ -90,6 +90,11 @@ final class FakeWorldTides {
         return MockRestResponseCreators.withSuccess(body, MediaType.APPLICATION_JSON);
     }
 
+    /** The first day a by-date request asks for. */
+    static LocalDate dayAsked(URI uri) {
+        return LocalDate.parse(UriComponentsBuilder.fromUri(uri).build().getQueryParams().getFirst("date"));
+    }
+
     /** An extreme every six hours of the span asked for, High and Low in turn. */
     static ResponseCreator tides(URI uri) {
         var query = UriComponentsBuilder.fromUri(uri).build().getQueryParams();

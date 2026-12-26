@@ -274,8 +274,9 @@ class WorldTidesIngestionServiceTest {
         when(worldTidesProperties.getApiKey()).thenReturn("test-key");
         LocalDateTime startOfDay = LocalDate.of(2027, 3, 5).atStartOfDay();
         when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
-                1L, startOfDay.plusDays(90).minusHours(9), startOfDay.plusDays(97)))
-                .thenReturn(InMemoryTides.rowsEverySixHours(startOfDay.plusDays(89), startOfDay.plusDays(97)));
+                eq(1L), argThat(from -> from.isBefore(startOfDay.plusDays(97))), eq(startOfDay.plusDays(97))))
+                .thenAnswer(InMemoryTides.answering(
+                        InMemoryTides.rowsEverySixHours(startOfDay.plusDays(89), startOfDay.plusDays(97))));
         when(tideExtremeRepository.findLatestEventTimeFrom(1L, startOfDay)).thenReturn(startOfDay.plusDays(200));
         when(tideExtremeRepository.findOldestFetchedAtFrom(1L, startOfDay)).thenReturn(startOfDay.minusDays(1));
         RestClient mockClient = mock(RestClient.class);

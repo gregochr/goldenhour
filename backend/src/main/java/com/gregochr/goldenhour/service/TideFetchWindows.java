@@ -104,7 +104,8 @@ class TideFetchWindows {
      * @param point      the coordinates WorldTides would be asked about now (the effective point)
      * @param startOfDay start of today, UTC
      * @param windowEnd  the target horizon
-     * @return the span to fetch, or {@code null} when the stored tides are fresh and complete to the horizon
+     * @return the span to fetch, or {@code null} when the stored forward tides are fresh and the last week
+     *         before the horizon is complete
      */
     WorldTidesIngestionService.FetchWindow resolve(Long locationId, LocationEntity.TidePoint pin,
             LocationEntity.TidePoint point, LocalDateTime startOfDay, LocalDateTime windowEnd) {
@@ -133,7 +134,7 @@ class TideFetchWindows {
                     "re-seed — forward window is stale");
         }
 
-        if (freshAndComplete(locationId, frontier, windowEnd)) {
+        if (lastWeekComplete(locationId, windowEnd)) {
             // Happens when the refresh runs again the same day. Returning null skips the API call
             // entirely rather than buying the same week twice.
             return null;
@@ -174,14 +175,10 @@ class TideFetchWindows {
     }
 
     /**
-     * Whether a tail fetch would buy nothing new: the last stored tide is the last one before the horizon,
-     * and the week the tail would re-buy is already covered. The last tide of an answer falls short of the
-     * horizon by up to one inter-tide interval, so "reaches the horizon" allows that much.
+     * Whether the week before the horizon, which a tail fetch would re-buy, is already covered. That also
+     * means the stored tides reach the horizon, to within one inter-tide interval.
      */
-    private boolean freshAndComplete(Long locationId, LocalDateTime frontier, LocalDateTime windowEnd) {
-        if (frontier.isBefore(windowEnd.minus(TideCoverage.LONGEST_GAP))) {
-            return false;
-        }
+    private boolean lastWeekComplete(Long locationId, LocalDateTime windowEnd) {
         LocalDateTime tailFrom = windowEnd.minusDays(TAIL_OVERLAP_DAYS);
         List<LocalDateTime> held = tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
                         locationId, tailFrom.minus(TideCoverage.LONGEST_GAP), windowEnd).stream()

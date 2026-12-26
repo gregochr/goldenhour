@@ -55,10 +55,14 @@ class TideFetchGapsTest {
     private final List<Long> written = new ArrayList<>();
 
     private WorldTidesIngestionService service() {
+        return service("2027-03-05T09:00:00Z");
+    }
+
+    private WorldTidesIngestionService service(String now) {
         when(worldTidesProperties.getApiKey()).thenReturn("test-key");
         return new WorldTidesIngestionService(worldTides.client(), store.repository(), tideFetchRepository,
                 tideFetchRecorder, worldTidesProperties, jobRunService, written::add,
-                Clock.fixed(Instant.parse("2027-03-05T09:00:00Z"), ZoneOffset.UTC));
+                Clock.fixed(Instant.parse(now), ZoneOffset.UTC));
     }
 
     private static LocationEntity location() {
@@ -273,17 +277,19 @@ class TideFetchGapsTest {
         assertThat(store.times()).containsExactlyElementsOf(everySixHours(TODAY, HORIZON));
     }
 
-    @Test
+    @ParameterizedTest(name = "nothing stored from {0} to {1} days before the horizon")
+    @CsvSource({"5, 3", "8, 5"})
     @DisplayName("stored tides that reach the horizon but miss days of the last week are bought again")
-    void holeInTheLastWeekIsRefetched() {
+    void holeInTheLastWeekIsRefetched(int holeFrom, int holeTo) {
         // Fetched yesterday, so the 90-day re-seed is not what asks.
-        stored(TODAY, HORIZON.minusDays(5), TODAY.minusDays(1));
-        stored(HORIZON.minusDays(3), HORIZON, TODAY.minusDays(1));
+        stored(TODAY, HORIZON.minusDays(holeFrom), TODAY.minusDays(1));
+        stored(HORIZON.minusDays(holeTo), HORIZON, TODAY.minusDays(1));
 
         service().fetchAndStoreTideExtremesWithOutcome(location(), null);
 
         assertThat(worldTides.requestCount()).isEqualTo(1);
-        assertThat(store.times()).containsExactlyElementsOf(everySixHours(TODAY, HORIZON));
+        assertThat(store.times().stream().filter(t -> !t.isBefore(HORIZON.minusDays(7))))
+                .containsExactlyElementsOf(everySixHours(HORIZON.minusDays(7), HORIZON));
     }
 
     @Test
@@ -338,6 +344,104 @@ class TideFetchGapsTest {
 
         LocalDateTime kept = "short".equals(answer) ? TODAY.plusDays(2) : TODAY;
         assertThat(store.times()).containsExactlyElementsOf(everySixHours(TODAY.minusDays(10), kept));
+    }
+
+    @Test
+    @DisplayName("a hole after today does not make the backfill buy the last week of history again")
+    void holeAfterTodayIsNotHistory() {
+        stored(TODAY.minusDays(400), TODAY.plusDays(1));
+        stored(TODAY.plusDays(3), HORIZON);
+
+        service().backfillTideExtremesWithOutcome(location(), null);
+
+        assertThat(worldTides.requestCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("tides that begin part-way through the first week do not count that week as held")
+    void tidesBeginningPartWayThroughAWeek() {
+        LocalDateTime yearAgo = TODAY.minusYears(1);
+        stored(yearAgo.plusDays(3), TODAY);
+
+        service().backfillTideExtremesWithOutcome(location(), null);
+
+        assertThat(worldTides.requestCount()).isEqualTo(1);
+        assertThat(store.times()).containsExactlyElementsOf(everySixHours(yearAgo, TODAY));
+    }
+
+    @Test
+    @DisplayName("a resumed backfill keeps the earlier run's weeks, so it asks only for the ones still missing")
+    void resumedBackfillAsksOnlyForMissingWeeks() {
+        // Run three days ago, stopped after the week of 25 January: five weeks are still missing.
+        stored(TODAY.minusYears(1).minusDays(3), LocalDateTime.of(2027, 2, 1, 0, 0));
+        when(tideFetchRepository.findFirstByLocationIdAndSuccessTrueAndReasonInOrderByFetchedAtDescIdDesc(1L,
+                List.of(TideFetchEntity.BACKFILL))).thenReturn(Optional.of(TideFetchEntity.builder()
+                .windowFrom(LocalDateTime.of(2027, 1, 25, 0, 0)).build()));
+
+        service().backfillTideExtremesWithOutcome(location(), null);
+
+        assertThat(worldTides.requestCount()).isEqualTo(5);
+    }
+
+    @Test
+    @DisplayName("history ends at the UTC day, not the British one: at 23:30 UTC in summer nothing is missing")
+    void backfillUsesTheUtcDayInSummer() {
+        LocalDateTime utcToday = LocalDateTime.of(2027, 6, 15, 0, 0);
+        stored(utcToday.minusDays(400), utcToday);
+
+        service("2027-06-15T23:30:00Z").backfillTideExtremesWithOutcome(location(), null);
+
+        assertThat(worldTides.requestCount()).isZero();
+    }
+
+    @ParameterizedTest(name = "a gap of 9 h and {0} s: {1} request(s)")
+    @CsvSource({"0, 0", "1, 1"})
+    @DisplayName("nine hours between two stored tides is complete, a second more is not")
+    void gapOfExactlyNineHours(int seconds, int requests) {
+        LocalDateTime before = TODAY.minusDays(100);
+        stored(TODAY.minusDays(400), before);
+        stored(before.minusHours(6).plusHours(9).plusSeconds(seconds), TODAY);
+
+        service().backfillTideExtremesWithOutcome(location(), null);
+
+        assertThat(worldTides.requestCount()).isEqualTo(requests);
+    }
+
+    @ParameterizedTest(name = "last tide 9 h and {0} s before the horizon: {1} request(s)")
+    @CsvSource({"0, 0", "1, 1"})
+    @DisplayName("stored tides reach the horizon when the last is within nine hours of it")
+    void lastTideNineHoursShortOfTheHorizon(int seconds, int requests) {
+        stored(TODAY, HORIZON.minusHours(12), TODAY.minusDays(1));
+        store.add(HORIZON.minusHours(9).minusSeconds(seconds), TideExtremeType.LOW, TODAY.minusDays(1));
+
+        service().fetchAndStoreTideExtremesWithOutcome(location(), null);
+
+        assertThat(worldTides.requestCount()).isEqualTo(requests);
+    }
+
+    @ParameterizedTest(name = "stored tide 3 h and {0} s before the answer's first: kept {1}")
+    @CsvSource({"0, false", "1, true"})
+    @DisplayName("a stored tide exactly three hours from an answered one is the same turn and is replaced")
+    void threeHoursIsTheSameTideWhenReplacing(int seconds, boolean kept) {
+        LocalDateTime old = TODAY.plusHours(9).minusSeconds(seconds);
+        store.add(old, TideExtremeType.LOW, TODAY.minusDays(1));
+        worldTides.answer(uri -> answer(TODAY.plusHours(12), HORIZON));
+
+        service().fetchAndStoreTideExtremesWithOutcome(location(), null);
+
+        assertThat(store.times().contains(old)).isEqualTo(kept);
+    }
+
+    @ParameterizedTest(name = "stored tide 3 h and {0} s after the fetched one: fetched one stored {1}")
+    @CsvSource({"0, false", "1, true"})
+    @DisplayName("a backfilled tide exactly three hours from a stored one is the same turn and is not added")
+    void threeHoursIsTheSameTideWhenBackfilling(int seconds, boolean added) {
+        LocalDateTime yearAgo = TODAY.minusYears(1);
+        store.add(yearAgo.plusHours(3).plusSeconds(seconds), TideExtremeType.LOW, TODAY.minusDays(1));
+
+        service().backfillTideExtremesWithOutcome(location(), null);
+
+        assertThat(store.times().contains(yearAgo)).isEqualTo(added);
     }
 
     /** The last successful forward fetch asked about another latitude: the tide point has moved since. */

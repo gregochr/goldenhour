@@ -138,7 +138,7 @@ class WorldTidesTidePointTest {
     void backfillSendsTheTidePoint() {
         server.expect(ExpectedCount.manyTimes(), queryParam("lat", String.valueOf(TIDE_LAT)))
                 .andExpect(queryParam("lon", String.valueOf(TIDE_LON)))
-                .andRespond(withSuccess(FULL_RESPONSE, MediaType.APPLICATION_JSON));
+                .andRespond(request -> FakeWorldTides.tides(request.getURI()).createResponse(request));
 
         int chunks = service.backfillTideExtremes(withTidePoint(), null);
 
@@ -147,6 +147,7 @@ class WorldTidesTidePointTest {
         assertThat(rows).hasSize(chunks).allSatisfy(row -> {
             assertThat(row.getReason()).isEqualTo(TideFetchEntity.BACKFILL);
             assertThat(row.isSuccess()).isTrue();
+            assertThat(row.getExtremesStored()).isEqualTo(28);
             assertThat(row.getRequestLat()).isEqualTo(TIDE_LAT);
             assertThat(row.getRequestLng()).isEqualTo(TIDE_LON);
         });

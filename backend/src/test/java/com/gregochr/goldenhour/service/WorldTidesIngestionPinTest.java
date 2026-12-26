@@ -57,6 +57,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mockingDetails;
@@ -149,6 +150,12 @@ class WorldTidesIngestionPinTest {
     private void answer(ExpectedCount count, HttpStatus status, String body) {
         server.expect(count, request -> requests.accept(request.getURI().toString()))
                 .andRespond(withStatus(status).body(body).contentType(MediaType.APPLICATION_JSON));
+    }
+
+    /** Answers each request with a tide every six hours of the span it asks for. */
+    private void answerTides(ExpectedCount count) {
+        server.expect(count, request -> requests.accept(request.getURI().toString()))
+                .andRespond(request -> FakeWorldTides.tides(request.getURI()).createResponse(request));
     }
 
     private void answerOnce(String body) {
@@ -271,7 +278,8 @@ class WorldTidesIngestionPinTest {
     void tailFetch_callOrderAndLogs() {
         frontierAt(START_OF_DAY.plusDays(20).plusHours(6));
         answerOnce(body(extreme("2027-03-25T06:20:00Z", "4.2", "High")));
-        when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+        // lenient(): the window choice first asks the same query about the last week, and gets nothing.
+        lenient().when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
                 1L, START_OF_DAY.plusDays(13).plusHours(6), HORIZON))
                 .thenReturn(List.of(stored("2027-03-25T06:00:00Z", "4.000", TideExtremeType.HIGH)));
 
@@ -286,6 +294,8 @@ class WorldTidesIngestionPinTest {
                         + "[SEED; RESEED; TAIL; POINT_CHANGE])",
                 "findLatestEventTimeFrom(1, 2027-03-05T00:00)",
                 "findOldestFetchedAtFrom(1, 2027-03-05T00:00)",
+                // Is the week before the horizon already held?
+                "findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(1, 2027-06-02T15:00, 2027-06-10T00:00)",
                 "accept(" + url + length + "&key=test-key)",
                 "findFirstByLocationIdAndSuccessTrueAndReasonInOrderByFetchedAtDescIdDesc(1, "
                         + "[SEED; RESEED; TAIL; POINT_CHANGE])",
@@ -327,15 +337,15 @@ class WorldTidesIngestionPinTest {
     void completeData_noRequestAndDebugLine() {
         frontierAt(HORIZON);
         when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
-                1L, HORIZON.minusDays(7).minusHours(9), HORIZON))
-                .thenReturn(InMemoryTides.rowsEverySixHours(HORIZON.minusDays(8), HORIZON));
+                eq(1L), argThat(from -> from.isBefore(HORIZON)), eq(HORIZON)))
+                .thenAnswer(InMemoryTides.answering(InMemoryTides.rowsEverySixHours(HORIZON.minusDays(8), HORIZON)));
 
         TideFetchResult result = service().fetchAndStoreTideExtremesWithOutcome(location(), null);
 
         assertThat(result).isEqualTo(TideFetchResult.unchanged());
         assertThat(calls()).hasSize(4);
         assertThat(lines()).containsExactly(
-                "DEBUG Tide coverage for Bay 1 already reaches 2027-06-10 \u2014 no fetch needed");
+                "DEBUG Tides of Bay 1 are complete to 2027-06-10 \u2014 no fetch needed");
     }
 
     @Test
@@ -396,7 +406,7 @@ class WorldTidesIngestionPinTest {
     })
     @DisplayName("backfill asks for one seven-day chunk per week of the last 12 months, oldest first")
     void backfill_requestsEveryChunkOnce(String now, int chunks, String first, String last) {
-        answer(ExpectedCount.manyTimes(), HttpStatus.OK, body());
+        answerTides(ExpectedCount.manyTimes());
 
         assertThat(service(now).backfillTideExtremes(location(), null)).isEqualTo(chunks);
 
@@ -525,8 +535,7 @@ class WorldTidesIngestionPinTest {
     @Test
     @DisplayName("backfill stops at a rate limit, keeping the chunks already stored")
     void backfill_stopsAtARateLimit() {
-        server.expect(ExpectedCount.twice(), request -> requests.accept(request.getURI().toString()))
-                .andRespond(withSuccess(body(), MediaType.APPLICATION_JSON));
+        answerTides(ExpectedCount.twice());
         answer(ExpectedCount.manyTimes(), HttpStatus.TOO_MANY_REQUESTS, "{}");
 
         int fetched = service().backfillTideExtremes(location(), null);
@@ -539,9 +548,10 @@ class WorldTidesIngestionPinTest {
     @Test
     @DisplayName("a failing existence check ends the backfill, after the earlier chunks were stored")
     void backfill_existenceCheckThrows() {
-        answer(ExpectedCount.once(), HttpStatus.OK, body());
+        answerTides(ExpectedCount.once());
         when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
-                eq(1L), argThat(t -> t.getHour() == 15), argThat(t -> t.getHour() == 9)))
+                eq(1L), argThat(from -> from.isBefore(START_OF_DAY)),
+                argThat(to -> to.isBefore(START_OF_DAY.plusDays(8)))))
                 .thenReturn(List.of()).thenThrow(new IllegalStateException("db"));
 
         assertThatThrownBy(() -> service().backfillTideExtremes(location(), null)).hasMessage("db");
@@ -552,7 +562,7 @@ class WorldTidesIngestionPinTest {
     @Test
     @DisplayName("a backfill chunk saved before its metrics fail still counts as fetched")
     void backfill_metricsFailAfterSave() {
-        answer(ExpectedCount.manyTimes(), HttpStatus.OK, body());
+        answerTides(ExpectedCount.manyTimes());
         doAnswer(invocation -> {
             CallOutcome outcome = invocation.getArgument(3);
             if (outcome.succeeded()) {
@@ -573,7 +583,8 @@ class WorldTidesIngestionPinTest {
     void backfill_logLines() {
         answer(ExpectedCount.once(), HttpStatus.OK, body(extreme("2026-03-05T06:00:00Z", "4", "High")));
         when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
-                eq(1L), argThat(t -> t.getHour() == 15), argThat(t -> t.getHour() == 9)))
+                eq(1L), argThat(from -> from.isBefore(START_OF_DAY)),
+                argThat(to -> to.isBefore(START_OF_DAY.plusDays(8)))))
                 .thenReturn(List.of(), InMemoryTides.rowsEverySixHours(
                         START_OF_DAY.minusDays(380), START_OF_DAY.plusDays(10)));
 
@@ -688,7 +699,8 @@ class WorldTidesIngestionPinTest {
     @DisplayName("an example states the signed whole minutes between stored and fetched")
     void timingExample_signAndTruncation(String before, String after, String tail) {
         frontierAt(START_OF_DAY.plusDays(20));
-        when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+        // lenient(): the window choice first asks the same query about the last week, and gets nothing.
+        lenient().when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
                 1L, START_OF_DAY.plusDays(13), HORIZON))
                 .thenReturn(List.of(stored(before, "4.000", TideExtremeType.HIGH)));
         answerOnce(body(extreme(after, "4", "High")));
@@ -702,7 +714,8 @@ class WorldTidesIngestionPinTest {
     @DisplayName("an identical stored row is equal times: compared, zero deltas, no alert")
     void equalTimes() {
         frontierAt(START_OF_DAY.plusDays(20));
-        when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+        // lenient(): the window choice first asks the same query about the last week, and gets nothing.
+        lenient().when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
                 1L, START_OF_DAY.plusDays(13), HORIZON))
                 .thenReturn(List.of(stored("2027-03-25T06:00:00Z", "4.000", TideExtremeType.HIGH)));
         answerOnce(body(extreme("2027-03-25T06:00:00Z", "4", "High")));
@@ -717,7 +730,8 @@ class WorldTidesIngestionPinTest {
     void sideChannelWarningsCarryTheCause() {
         frontierAt(START_OF_DAY.plusDays(20));
         IllegalStateException diffCause = new IllegalStateException("diff");
-        when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+        // lenient(): the window choice first asks the same query about the last week, and gets nothing.
+        lenient().when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
                 1L, START_OF_DAY.plusDays(13), HORIZON)).thenThrow(diffCause);
         IllegalStateException readCause = new IllegalStateException("previous");
         when(tideFetchRepository.findFirstByLocationIdAndSuccessTrueAndReasonInOrderByFetchedAtDescIdDesc(

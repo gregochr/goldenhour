@@ -184,8 +184,8 @@ class WorldTidesIngestionServiceMergeTest {
     // -------------------------------------------------------------------------
 
     @Test
-    @DisplayName("a seed fetch deletes the window, saves the mapped extremes, then reports the write once")
-    void seed_deletesThenSavesThenEvictsOnce() {
+    @DisplayName("a seed fetch replaces what its answer speaks for with the mapped extremes, then reports once")
+    void seed_replacesTheAnsweredSpanThenEvictsOnce() {
         when(worldTidesProperties.getApiKey()).thenReturn("test-key");
         recordRepositoryOrder();
         WorldTidesResponse response = response(
@@ -406,8 +406,8 @@ class WorldTidesIngestionServiceMergeTest {
     void alreadyCovered_noWrite() {
         when(worldTidesProperties.getApiKey()).thenReturn("test-key");
         when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
-                1L, HORIZON.minusDays(7).minusHours(9), HORIZON))
-                .thenReturn(InMemoryTides.rowsEverySixHours(HORIZON.minusDays(8), HORIZON));
+                eq(1L), argThat(from -> from.isBefore(HORIZON)), eq(HORIZON)))
+                .thenAnswer(InMemoryTides.answering(InMemoryTides.rowsEverySixHours(HORIZON.minusDays(8), HORIZON)));
         when(tideExtremeRepository.findLatestEventTimeFrom(1L, START_OF_DAY)).thenReturn(HORIZON);
         when(tideExtremeRepository.findOldestFetchedAtFrom(1L, START_OF_DAY))
                 .thenReturn(START_OF_DAY.minusDays(1));
@@ -519,10 +519,18 @@ class WorldTidesIngestionServiceMergeTest {
                 .thenReturn(START_OF_DAY.plusDays(20));
         when(tideExtremeRepository.findOldestFetchedAtFrom(1L, START_OF_DAY))
                 .thenReturn(START_OF_DAY.minusDays(1));
-        when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+        // lenient(): the window choice first asks the same query about the last week, and gets nothing.
+        lenient().when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
                 1L, START_OF_DAY.plusDays(13), HORIZON)).thenReturn(List.of(
                         stored("2027-03-20T06:00:00Z", 4.0, TideExtremeType.HIGH)));
-        WorldTidesResponse response = response(extreme("2027-03-20T06:20:00Z", newHeight, "High"));
+        // The whole span asked for, a tide every six hours, with the stored one twenty minutes late.
+        List<WorldTidesResponse.Extreme> answered = new ArrayList<>();
+        for (LocalDateTime at = START_OF_DAY.plusDays(13); at.isBefore(HORIZON); at = at.plusHours(6)) {
+            answered.add(at.equals(LocalDateTime.of(2027, 3, 20, 6, 0))
+                    ? extreme("2027-03-20T06:20:00Z", newHeight, "High")
+                    : extreme(at.toInstant(ZoneOffset.UTC).toString(), 3.0, "Low"));
+        }
+        WorldTidesResponse response = response(answered.toArray(WorldTidesResponse.Extreme[]::new));
         response.setAtlas(atlas);
         response.setStation("Tweed");
         response.setResponseLat(55.8);
@@ -537,7 +545,7 @@ class WorldTidesIngestionServiceMergeTest {
         TideFetchResult result = tailFetch(previousFetch().build(), "TPXO", 4.2);
 
         verify(tideExtremeRepository).deleteByLocationIdAndEventTimeBetween(
-                1L, LocalDateTime.of(2027, 3, 20, 3, 20), LocalDateTime.of(2027, 3, 20, 9, 20));
+                1L, START_OF_DAY.plusDays(13), HORIZON.minusHours(3));
         TideFetchEntity row = recordedRow();
         assertThat(row.getReason()).isEqualTo(TideFetchEntity.TAIL);
         assertThat(row.getWindowFrom()).isEqualTo(START_OF_DAY.plusDays(13));
@@ -657,22 +665,6 @@ class WorldTidesIngestionServiceMergeTest {
     }
 
     @Test
-    @DisplayName("a frontier within nine hours of the horizon needs no fetch; one second further back does")
-    void window_horizonBoundary() {
-        LocalDateTime recent = START_OF_DAY.minusDays(1);
-        LocalDateTime edge = HORIZON.minusHours(9);
-        when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
-                1L, HORIZON.minusDays(7).minusHours(9), HORIZON))
-                .thenReturn(InMemoryTides.rowsEverySixHours(HORIZON.minusDays(8), HORIZON));
-
-        assertThat(window(PIN, edge, recent)).isNull();
-        WorldTidesIngestionService.FetchWindow w = window(PIN, edge.minusSeconds(1), recent);
-
-        assertThat(w.code()).isEqualTo(TideFetchEntity.TAIL);
-        assertThat(w.from()).isEqualTo(edge.minusSeconds(1).minusDays(7));
-    }
-
-    @Test
     @DisplayName("the tail never starts before today: a frontier a week out starts exactly at midnight")
     void window_tailClampedToStartOfDay() {
         LocalDateTime recent = START_OF_DAY.minusDays(1);
@@ -752,12 +744,13 @@ class WorldTidesIngestionServiceMergeTest {
         LocalDateTime second = LocalDateTime.of(2026, 3, 12, 0, 0);
         // lenient(): the other 52 weeks ask the same query with their own bounds and get nothing.
         lenient().when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
-                1L, second.minusHours(9), second.plusDays(7).plusHours(9)))
-                .thenReturn(InMemoryTides.rowsEverySixHours(second.minusHours(6), second.plusDays(8)));
-        WorldTidesResponse response = response(extreme("2026-06-01T06:00:00Z", 4.1, "High"));
+                eq(1L), argThat(from -> from.isAfter(second.minusDays(7)) && from.isBefore(second)),
+                argThat(to -> to.isAfter(second.plusDays(7)) && to.isBefore(second.plusDays(14)))))
+                .thenAnswer(InMemoryTides.answering(
+                        InMemoryTides.rowsEverySixHours(second.minusHours(6), second.plusDays(8))));
         JobRunEntity jobRun = JobRunEntity.builder().id(9L).build();
 
-        int fetched = service(clientReturning(response)).backfillTideExtremes(location(), jobRun);
+        int fetched = service(new FakeWorldTides().client()).backfillTideExtremes(location(), jobRun);
 
         // 2026-03-05 + 7k for k = 0..52 is 53 chunks; one of them already has data.
         assertThat(fetched).isEqualTo(52);
@@ -768,22 +761,16 @@ class WorldTidesIngestionServiceMergeTest {
                 anyLong(), any(), any());
         assertThat(events).hasSize(104);
         assertThat(events.subList(0, 4)).containsExactly("save", "evict:1", "save", "evict:1");
-        verify(tideExtremeRepository).findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
-                1L, LocalDateTime.of(2026, 3, 4, 15, 0), LocalDateTime.of(2026, 3, 12, 9, 0));
-        verify(tideExtremeRepository).findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
-                1L, LocalDateTime.of(2027, 3, 3, 15, 0), LocalDateTime.of(2027, 3, 11, 9, 0));
-        verify(tideExtremeRepository, never()).findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
-                1L, LocalDateTime.of(2027, 3, 10, 15, 0), LocalDateTime.of(2027, 3, 18, 9, 0));
-
         ArgumentCaptor<TideFetchEntity> rows = ArgumentCaptor.forClass(TideFetchEntity.class);
         verify(tideFetchRecorder, times(52)).record(rows.capture());
         assertThat(rows.getAllValues()).allSatisfy(r -> {
             assertThat(r.getReason()).isEqualTo(TideFetchEntity.BACKFILL);
             assertThat(r.isSuccess()).isTrue();
-            // The one tide answered is inside the week of 28 May alone; no other week stores it.
-            assertThat(r.getExtremesStored())
-                    .isEqualTo(r.getWindowFrom().equals(LocalDateTime.of(2026, 5, 28, 0, 0)) ? 1 : 0);
+            // Every week is answered with its own tides, four a day for seven days.
+            assertThat(r.getExtremesStored()).isEqualTo(28);
         });
+        assertThat(rows.getAllValues().get(51).getWindowFrom())
+                .isEqualTo(LocalDateTime.of(2027, 3, 4, 0, 0));
         assertThat(rows.getAllValues().get(0).getWindowFrom())
                 .isEqualTo(LocalDateTime.of(2026, 3, 5, 0, 0));
         assertThat(rows.getAllValues().get(0).getWindowTo())
@@ -860,23 +847,27 @@ class WorldTidesIngestionServiceMergeTest {
     void backfill_mapsExtremes() {
         when(worldTidesProperties.getApiKey()).thenReturn("test-key");
         recordSaveOrder();
-        WorldTidesResponse response = response(
-                extreme("2026-06-01T06:00:00Z", 4.12345, "High"),
-                extreme("2026-06-01T12:10:00Z", 0.4455, "LOW"),
-                extreme("2026-06-01T15:00:00Z", 2.0, null),
-                extreme("2026-06-01T16:00:00Z", 2.0, "Other"));
+        FakeWorldTides worldTides = new FakeWorldTides();
+        // Four entries on the fifth day of whichever week is asked for.
+        worldTides.answer(uri -> {
+            long day = FakeWorldTides.dayAsked(uri).plusDays(4).atStartOfDay(ZoneOffset.UTC).toEpochSecond();
+            return FakeWorldTides.json("{\"status\":200,\"extremes\":["
+                    + "{\"dt\":" + (day + 6 * 3600) + ",\"height\":4.12345,\"type\":\"High\"},"
+                    + "{\"dt\":" + (day + 12 * 3600 + 600) + ",\"height\":0.4455,\"type\":\"LOW\"},"
+                    + "{\"dt\":" + (day + 15 * 3600) + ",\"height\":2},"
+                    + "{\"dt\":" + (day + 16 * 3600) + ",\"height\":2,\"type\":\"Other\"}]}");
+        });
 
-        service(clientReturning(response)).backfillTideExtremes(location(), null);
+        service(worldTides.client()).backfillTideExtremes(location(), null);
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<TideExtremeEntity>> saved = ArgumentCaptor.forClass(List.class);
         verify(tideExtremeRepository, times(53)).saveAll(saved.capture());
-        // Only the thirteenth week, from 28 May, holds the answered days.
-        assertThat(saved.getAllValues()).flatExtracting(rows -> rows).hasSize(2);
-        List<TideExtremeEntity> first = saved.getAllValues().get(12);
+        assertThat(saved.getAllValues()).allSatisfy(week -> assertThat(week).hasSize(2));
+        List<TideExtremeEntity> first = saved.getAllValues().get(0);
         assertThat(first).hasSize(2);
         assertThat(first.get(0).getLocationId()).isEqualTo(1L);
-        assertThat(first.get(0).getEventTime()).isEqualTo(LocalDateTime.of(2026, 6, 1, 6, 0));
+        assertThat(first.get(0).getEventTime()).isEqualTo(LocalDateTime.of(2026, 3, 9, 6, 0));
         assertThat(first.get(0).getHeightMetres()).isEqualByComparingTo("4.123");
         assertThat(first.get(0).getHeightMetres().scale()).isEqualTo(3);
         assertThat(first.get(0).getType()).isEqualTo(TideExtremeType.HIGH);

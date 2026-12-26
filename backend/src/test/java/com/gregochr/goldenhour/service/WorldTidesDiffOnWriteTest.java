@@ -29,6 +29,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -118,7 +119,8 @@ class WorldTidesDiffOnWriteTest {
                 .thenReturn(FRONTIER);
         when(tideExtremeRepository.findOldestFetchedAtFrom(eq(LOCATION_ID), eq(START_OF_DAY)))
                 .thenReturn(START_OF_DAY.minusDays(7));
-        when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+        // lenient(): the window choice first asks the same query about the last week, and gets nothing.
+        lenient().when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
                 eq(LOCATION_ID), eq(TAIL_FROM), eq(HORIZON)))
                 .thenReturn(List.of(stored(TideExtremeType.HIGH, HIGH_AT, "5.600"),
                         stored(TideExtremeType.LOW, LOW_AT, "1.200")));
@@ -308,7 +310,8 @@ class WorldTidesDiffOnWriteTest {
                 .thenReturn(FRONTIER);
         when(tideExtremeRepository.findOldestFetchedAtFrom(eq(LOCATION_ID), eq(START_OF_DAY)))
                 .thenReturn(START_OF_DAY.minusDays(120));
-        when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+        // lenient(): the window choice first asks the same query about the last week, and gets nothing.
+        lenient().when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
                 eq(LOCATION_ID), eq(START_OF_DAY), eq(HORIZON)))
                 .thenReturn(List.of(stored(TideExtremeType.HIGH, HIGH_AT, "5.600")));
         respondWith(response("FES2022", null, 54.51, epoch(HIGH_AT.minusMinutes(50)), 5.6,
@@ -392,7 +395,8 @@ class WorldTidesDiffOnWriteTest {
                 .thenReturn(FRONTIER);
         when(tideExtremeRepository.findOldestFetchedAtFrom(eq(LOCATION_ID), eq(START_OF_DAY)))
                 .thenReturn(START_OF_DAY.minusDays(7));
-        when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
+        // lenient(): the window choice first asks the same query about the last week, and gets nothing.
+        lenient().when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
                 eq(LOCATION_ID), eq(TAIL_FROM), eq(HORIZON))).thenThrow(new IllegalStateException("db"));
         respondWith(response("FES2022", null, 54.51, epoch(HIGH_AT), 5.6, epoch(LOW_AT), 1.2));
 

@@ -24,6 +24,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -141,8 +142,8 @@ class TideFetchWindowTest {
             + "zero-day window")
     void alreadyAtHorizonSkipsTheCall() {
         when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
-                LOCATION, HORIZON.minusDays(7).minusHours(9), HORIZON))
-                .thenReturn(InMemoryTides.rowsEverySixHours(HORIZON.minusDays(8), HORIZON));
+                eq(LOCATION), argThat(from -> from.isBefore(HORIZON)), eq(HORIZON)))
+                .thenAnswer(InMemoryTides.answering(InMemoryTides.rowsEverySixHours(HORIZON.minusDays(8), HORIZON)));
         when(tideExtremeRepository.findLatestEventTimeFrom(eq(LOCATION), eq(START_OF_DAY)))
                 .thenReturn(HORIZON.plusDays(1));
         when(tideExtremeRepository.findOldestFetchedAtFrom(eq(LOCATION), eq(START_OF_DAY)))
@@ -448,8 +449,8 @@ class TideFetchWindowTest {
             + "writes nothing")
     void skipBranchTouchesNothingAtAll() {
         when(tideExtremeRepository.findByLocationIdAndEventTimeBetweenOrderByEventTimeAsc(
-                LOCATION, HORIZON.minusDays(7).minusHours(9), HORIZON))
-                .thenReturn(InMemoryTides.rowsEverySixHours(HORIZON.minusDays(8), HORIZON));
+                eq(LOCATION), argThat(from -> from.isBefore(HORIZON)), eq(HORIZON)))
+                .thenAnswer(InMemoryTides.answering(InMemoryTides.rowsEverySixHours(HORIZON.minusDays(8), HORIZON)));
         LocalDateTime horizonNow = HORIZON;
         when(worldTidesProperties.getApiKey()).thenReturn("test-key");
         when(tideExtremeRepository.findLatestEventTimeFrom(eq(LOCATION), eq(START_OF_DAY)))

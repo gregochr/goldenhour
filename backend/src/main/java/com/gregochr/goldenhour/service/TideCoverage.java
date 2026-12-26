@@ -17,7 +17,7 @@ final class TideCoverage {
     /** The longest interval between neighbouring high and low waters that still counts as complete. */
     static final Duration LONGEST_GAP = Duration.ofHours(9);
 
-    /** Two tides closer than this are the same one: the next turn is never so near. */
+    /** Two tides no further apart than this are the same one: the next turn is never so near. */
     static final Duration SAME_TIDE = Duration.ofHours(3);
 
     /** A stretch of time, both ends included. */
@@ -38,10 +38,12 @@ final class TideCoverage {
     static boolean covers(List<LocalDateTime> times, LocalDateTime from, LocalDateTime to) {
         LocalDateTime previous = from;
         for (LocalDateTime time : times) {
-            if (longer(previous, time)) {
+            // Capped at the end: a hole after the stretch is not a hole in it.
+            LocalDateTime next = time.isBefore(to) ? time : to;
+            if (longer(previous, next)) {
                 return false;
             }
-            previous = time;
+            previous = next;
         }
         return !longer(previous, to);
     }

@@ -897,17 +897,17 @@ class TideServiceTest {
     void backfillTideExtremes_missingData_fetchesAndStores() {
         when(worldTidesProperties.getApiKey()).thenReturn("test-key");
 
-        RestClient mockClient = mock(RestClient.class);
-        RestClientMocks.stubGet(mockClient, WorldTidesResponse.class, buildWorldTidesResponse());
-
         TideService service = new TideService(
-                mockClient, tideExtremeRepository, tideFetchRepository, tideFetchRecorder,
+                new FakeWorldTides().client(), tideExtremeRepository, tideFetchRepository, tideFetchRecorder,
                 worldTidesProperties, jobRunService);
 
         int fetched = service.backfillTideExtremes(locationEntity(), null);
 
         assertThat(fetched).isGreaterThan(0);
-        verify(tideExtremeRepository, org.mockito.Mockito.atLeastOnce()).saveAll(any());
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<TideExtremeEntity>> saved = ArgumentCaptor.forClass(List.class);
+        verify(tideExtremeRepository, org.mockito.Mockito.times(fetched)).saveAll(saved.capture());
+        assertThat(saved.getAllValues()).allSatisfy(week -> assertThat(week).hasSize(28));
     }
 
     // -------------------------------------------------------------------------
