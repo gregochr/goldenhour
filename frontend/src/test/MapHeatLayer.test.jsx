@@ -134,6 +134,15 @@ async function mount(props = {}) {
   return result;
 }
 
+/** In one tick: fires `event` (which books a frame), moves the centre, then fires the settling `moveend`. */
+async function moveThenSettle(event) {
+  await act(async () => {
+    currentMap.fire(event);
+    currentMap.centre = { lat: 56, lng: -2 };
+    currentMap.fire('moveend');
+  });
+}
+
 /** Mounts over a map with marker panes and forgets the mount's own paint. */
 async function mountSettled() {
   currentMap = makeMap({ panes: markerPanes() });
@@ -465,11 +474,7 @@ describe('MapHeatLayer — throttle, never debounce', () => {
     // being painted twice at the end of every gesture.
     await mountSettled();
 
-    await act(async () => {
-      currentMap.fire('viewreset');
-      currentMap.centre = { lat: 56, lng: -2 };
-      currentMap.fire('moveend');
-    });
+    await moveThenSettle('viewreset');
     expect(drawTiles).toHaveBeenCalledTimes(1);
     await act(async () => { runFrames(); });
     expect(drawTiles).toHaveBeenCalledTimes(1);
@@ -570,11 +575,7 @@ describe('MapHeatLayer — the gesture rule (performance review F17 / P4b, decis
   it('paints once on moveend after a pan', async () => {
     await mountSettled();
 
-    await act(async () => {
-      currentMap.fire('move');
-      currentMap.centre = { lat: 56, lng: -2 };
-      currentMap.fire('moveend');
-    });
+    await moveThenSettle('move');
     expect(drawTiles).toHaveBeenCalledTimes(1);
     await act(async () => { runFrames(); });
     expect(drawTiles).toHaveBeenCalledTimes(1);

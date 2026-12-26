@@ -132,13 +132,17 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** Appends a modal to `parent` (the body unless given) and returns it; the test removes it. */
-function plantModal(parent = document.body) {
+/** Runs `body` with a modal appended to `parent` (the body unless given), and removes it whatever `body` does. */
+function underModal(body, parent = document.body) {
   const modal = document.createElement('div');
   modal.setAttribute('role', 'dialog');
   modal.setAttribute('aria-modal', 'true');
   parent.appendChild(modal);
-  return modal;
+  try {
+    body();
+  } finally {
+    modal.remove();
+  }
 }
 
 describe('MapView — a forecast of wildlife hides alone (no map event at all)', () => {
@@ -413,17 +417,14 @@ describe('MapView — Esc closes menus, THEN the callout', () => {
     fireEvent.click(screen.getByTestId('wf-win-pill'));
     expect(screen.getByTestId('wf-win-menu')).toBeInTheDocument();
 
-    const foreign = plantModal();
     // ⚠️ The key goes to the map frame, NOT the pill: the pill is inside `WindowControl`'s own
     // root, so its subtree handler would close the menu on its own and the pane-level branch this
     // test is about would never be the thing under observation. Pressing on the frame is also the
     // realistic case — L3 is what makes "panel open, focus on the map" ordinary.
-    try {
+    underModal(() => {
       fireEvent.keyDown(screen.getByTestId('map-container'), { key: 'Escape' });
       expect(screen.getByTestId('wf-win-menu')).toBeInTheDocument();
-    } finally {
-      foreign.remove();
-    }
+    });
 
     // And it lands the moment the modal goes — a stand-down, not a latch.
     fireEvent.keyDown(screen.getByTestId('map-container'), { key: 'Escape' });
@@ -439,13 +440,10 @@ describe('MapView — Esc closes menus, THEN the callout', () => {
     // `document.body`.
     await renderMap();
     await selectTheSpot();
-    const foreign = plantModal();
-    try {
+    underModal(() => {
       fireEvent.keyDown(screen.getByTestId('wf-win-pill'), { key: 'Escape' });
       expect(screen.getByTestId('probe-callout')).toBeInTheDocument();
-    } finally {
-      foreign.remove();
-    }
+    });
     // And the press lands again the moment that modal goes, so this is a stand-down, not a latch.
     fireEvent.keyDown(screen.getByTestId('wf-win-pill'), { key: 'Escape' });
     expect(screen.queryByTestId('probe-callout')).toBeNull();
@@ -458,13 +456,10 @@ describe('MapView — Esc closes menus, THEN the callout', () => {
     await renderMap();
     await selectTheSpot();
     const pill = screen.getByTestId('wf-win-pill');
-    const inPane = plantModal(pill.closest('.wf-map-tab'));
-    try {
+    underModal(() => {
       fireEvent.keyDown(pill, { key: 'Escape' });
       expect(screen.queryByTestId('probe-callout')).toBeNull();
-    } finally {
-      inPane.remove();
-    }
+    }, pill.closest('.wf-map-tab'));
   });
 });
 
