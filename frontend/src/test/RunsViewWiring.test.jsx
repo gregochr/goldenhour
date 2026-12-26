@@ -402,12 +402,12 @@ describe('Runs: the address and the view', () => {
   });
 
   it('fetches only the view on screen, with that view\'s own range', async () => {
-    window.location.hash = '#manage/runs?view=timing&range=14&type=BRIEFING';
+    window.location.hash = '#manage/runs?view=timing&range=14&type=BRIEFING&measure=ready';
     renderView();
     await waitFor(() => expect(fetchRunTiming).toHaveBeenCalledTimes(1));
     // 14 days is not offered here, so 60 is shown and written; a type that is no cycle measures its own run.
     expect(fetchRunTiming.mock.calls[0]).toEqual([{ type: 'BRIEFING', days: 60, measure: 'cycle' }]);
-    expect(window.location.hash).toBe('#manage/runs?view=timing&range=60&type=BRIEFING');
+    expect(window.location.hash).toBe('#manage/runs?view=timing&range=60&type=BRIEFING&measure=ready');
     expect(fetchRunCost).not.toHaveBeenCalled();
     expect(fetchRunDay).not.toHaveBeenCalled();
   });
