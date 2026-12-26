@@ -1,0 +1,98 @@
+import React from 'react';
+import PropTypes from 'prop-types';
+import UserManagementView from '../UserManagementView.jsx';
+import LocationManagementView from '../LocationManagementView.jsx';
+import RegionManagementView from '../RegionManagementView.jsx';
+import AreaManagementView from '../AreaManagementView.jsx';
+import RunsView from '../runs/RunsView.jsx';
+import ModelSelectionView from '../ModelSelectionView.jsx';
+import SchedulerView from '../SchedulerView.jsx';
+import TravelDaysView from '../TravelDaysView.jsx';
+import SkyEvalView from '../skyeval/SkyEvalView.jsx';
+import HotTopicSimulation from '../HotTopicSimulation.jsx';
+import WarningsAdminPanel from '../WarningsAdminPanel.jsx';
+import RewindView from '../RewindView.jsx';
+import TideManagementView from '../TideManagementView.jsx';
+import WaitlistManagementView from '../WaitlistManagementView.jsx';
+
+/** Phone (639px and under): the card is edge to edge, with no border, background or padding of its own. */
+const EDGE_CARD_CLASSES = 'card max-[639px]:rounded-none max-[639px]:border-0 max-[639px]:bg-transparent max-[639px]:p-0';
+
+/** A tab's view in the plain card. */
+function card(view) {
+  return <div className="card">{view}</div>;
+}
+
+/** A testing tool in a card under its own heading. */
+function headedCard(heading, view) {
+  return (
+    <div className="card flex flex-col gap-4">
+      <p className="text-sm font-semibold text-ink">{heading}</p>
+      {view}
+    </div>
+  );
+}
+
+/** What each tab draws, from the pane's props. */
+const PANES = {
+  users: () => card(<UserManagementView />),
+  locations: ({ onComplete, onAttentionCountChange }) => card(
+    <LocationManagementView onLocationsChanged={onComplete} onAttentionCountChange={onAttentionCountChange} />,
+  ),
+  regions: () => card(<RegionManagementView />),
+  areas: () => card(<AreaManagementView />),
+  tides: () => <div className={EDGE_CARD_CLASSES}><TideManagementView /></div>,
+  waitlist: ({ onWaitlistCountChange }) => (
+    <div className={EDGE_CARD_CLASSES}>
+      <WaitlistManagementView onCountChange={onWaitlistCountChange} />
+    </div>
+  ),
+  runs: ({ activeRunId, onActiveRunChange, onActiveRunClear, onLiveCountChange }) => card(
+    <RunsView
+      activeRunId={activeRunId}
+      onActiveRunChange={onActiveRunChange}
+      onActiveRunClear={onActiveRunClear}
+      onLiveCountChange={onLiveCountChange}
+    />,
+  ),
+  models: () => <ModelSelectionView />,
+  skyeval: () => <SkyEvalView />,
+  scheduler: () => card(<SchedulerView />),
+  traveldays: () => card(<TravelDaysView />),
+  hottopics: () => headedCard('Hot topic simulation', <HotTopicSimulation />),
+  warnings: () => headedCard('Met Office weather warnings', <WarningsAdminPanel />),
+  rewind: () => headedCard('Rewind', <RewindView />),
+};
+
+/**
+ * The Operations content slot: the active tab's view. The keyed wrapper replays the fade-in on every tab switch.
+ *
+ * @param {object} props
+ * @param {string} props.activeTab the tab showing
+ * @param {function} props.onComplete called after a change to locations so other views refresh
+ * @param {function} props.onAttentionCountChange told how many locations need attention
+ * @param {function} props.onWaitlistCountChange told how many are on the waitlist
+ * @param {?number} props.activeRunId the run whose progress is followed
+ * @param {function} props.onActiveRunChange sets that run
+ * @param {function} props.onActiveRunClear clears it
+ * @param {function} props.onLiveCountChange told how many runs are in flight
+ */
+export default function ManagePane(props) {
+  const { activeTab } = props;
+  return (
+    <div key={activeTab} className="min-w-0 flex-1 animate-popup-refresh w-full">
+      {PANES[activeTab](props)}
+    </div>
+  );
+}
+
+ManagePane.propTypes = {
+  activeTab: PropTypes.string.isRequired,
+  onComplete: PropTypes.func.isRequired,
+  onAttentionCountChange: PropTypes.func.isRequired,
+  onWaitlistCountChange: PropTypes.func.isRequired,
+  activeRunId: PropTypes.number,
+  onActiveRunChange: PropTypes.func.isRequired,
+  onActiveRunClear: PropTypes.func.isRequired,
+  onLiveCountChange: PropTypes.func.isRequired,
+};
