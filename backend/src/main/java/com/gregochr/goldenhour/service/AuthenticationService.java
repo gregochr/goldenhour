@@ -191,7 +191,48 @@ public class AuthenticationService {
      */
     public AuthTokens login(String identifier, String password, boolean fallback) {
         List<AppUserEntity> candidates = loginCandidates(identifier);
+        List<AppUserEntity> unlocked = unlockedCandidates(candidates);
+        if (fallback) {
+            takeFallbackBudgets(candidates);
+        }
+        if (candidates.isEmpty()) {
+            // Same BCrypt cost as a real comparison, so the response time does not reveal that the
+            // identifier matched nothing. The result is irrelevant: there is no account to sign in.
+            spendDummyComparison(password);
+        }
 
+        PasswordCheck check = checkPassword(password, unlocked);
+        if (check.user() == null) {
+            throw refusal(identifier, check);
+        }
+        AppUserEntity user = check.user();
+
+        userRepository.touchLastActiveAt(user.getId(), LocalDateTime.now());
+
+        // Sanitised even though it comes from the database: registration never validates the
+        // username's shape, so a stored name can still carry CRLF from the original request.
+        LOG.info("Login: user='{}' role={}", LogSanitizer.sanitize(user.getUsername()), user.getRole());
+        return tokenIssuer.issue(user.getId(), user.getPassword());
+    }
+
+    /**
+     * The outcome of comparing a password against the unlocked candidates.
+     *
+     * @param user                the account that signed in, or null if none did
+     * @param verifiedButDisabled whether a password matched a disabled account
+     * @param failed              the accounts whose password did not match
+     */
+    private record PasswordCheck(AppUserEntity user, boolean verifiedButDisabled, List<AppUserEntity> failed) {
+    }
+
+    /**
+     * Drops the accounts that have reached the failed-sign-in limit.
+     *
+     * @param candidates the accounts the identifier resolved to
+     * @return those still allowed a password comparison, in the same order
+     * @throws TooManyAttemptsException if there are candidates and every one is locked
+     */
+    private List<AppUserEntity> unlockedCandidates(List<AppUserEntity> candidates) {
         List<AppUserEntity> unlocked = new ArrayList<>();
         for (AppUserEntity candidate : candidates) {
             if (attemptLimiter.isSpent(LOGIN_FAILURE_KEY_PREFIX + candidate.getId(),
@@ -204,31 +245,39 @@ public class AuthenticationService {
         if (!candidates.isEmpty() && unlocked.isEmpty()) {
             throw new TooManyAttemptsException("Too many failed sign-ins for the account");
         }
+        return unlocked;
+    }
 
-        if (fallback) {
-            for (AppUserEntity candidate : candidates) {
-                if (!attemptLimiter.tryAcquire(FALLBACK_USER_KEY_PREFIX + candidate.getId(),
-                        FALLBACK_USER_LIMIT, AuthAttemptLimiter.Window.QUARTER_HOUR)) {
-                    LOG.info("Login refused: fallback attempt budget spent for user id {}", candidate.getId());
-                    throw new TooManyAttemptsException("Fallback sign-in budget spent for the account");
-                }
+    /**
+     * Takes one of each account's fallback sign-in budget.
+     *
+     * @param candidates every account the identifier resolved to, locked ones included
+     * @throws TooManyAttemptsException at the first account whose budget is spent
+     */
+    private void takeFallbackBudgets(List<AppUserEntity> candidates) {
+        for (AppUserEntity candidate : candidates) {
+            if (!attemptLimiter.tryAcquire(FALLBACK_USER_KEY_PREFIX + candidate.getId(),
+                    FALLBACK_USER_LIMIT, AuthAttemptLimiter.Window.QUARTER_HOUR)) {
+                LOG.info("Login refused: fallback attempt budget spent for user id {}", candidate.getId());
+                throw new TooManyAttemptsException("Fallback sign-in budget spent for the account");
             }
         }
+    }
 
-        if (candidates.isEmpty()) {
-            // Same BCrypt cost as a real comparison, so the response time does not reveal that the
-            // identifier matched nothing. The result is irrelevant: there is no account to sign in.
-            passwordEncoder.matches(password, dummyHash());
-        }
-
-        AppUserEntity user = null;
+    /**
+     * Compares the password with each unlocked candidate in turn, stopping at the first enabled match.
+     *
+     * @param password the plain-text password
+     * @param unlocked the accounts to compare against
+     * @return who signed in, if anyone, and what went wrong
+     */
+    private PasswordCheck checkPassword(String password, List<AppUserEntity> unlocked) {
         boolean verifiedButDisabled = false;
         List<AppUserEntity> failed = new ArrayList<>();
         for (AppUserEntity candidate : unlocked) {
             if (passwordEncoder.matches(password, candidate.getPassword())) {
                 if (candidate.isEnabled()) {
-                    user = candidate;
-                    break;
+                    return new PasswordCheck(candidate, verifiedButDisabled, failed);
                 }
                 verifiedButDisabled = true;
             } else {
@@ -238,30 +287,40 @@ public class AuthenticationService {
                     // "!"-prefixed, or the empty marker of a pending registration) is refused without
                     // BCrypt's cost. Spend that cost here so this row's response time matches every
                     // other row's. A null (impossible in the NOT NULL column) is left alone.
-                    passwordEncoder.matches(password, dummyHash());
+                    spendDummyComparison(password);
                 }
             }
         }
+        return new PasswordCheck(null, verifiedButDisabled, failed);
+    }
 
-        if (user == null) {
-            for (AppUserEntity candidate : failed) {
-                attemptLimiter.recordFailure(LOGIN_FAILURE_KEY_PREFIX + candidate.getId(),
-                        AuthAttemptLimiter.Window.QUARTER_HOUR);
-            }
-            if (verifiedButDisabled) {
-                LOG.warn("Login failed: identifier='{}' — account disabled", LogSanitizer.sanitize(identifier));
-                throw new InvalidCredentialsException("Account is disabled");
-            }
-            LOG.warn("Login failed: identifier='{}' — bad credentials", LogSanitizer.sanitize(identifier));
-            throw new InvalidCredentialsException("Invalid username or password");
+    /**
+     * Compares the password with the dummy hash and discards the answer, for its cost alone.
+     *
+     * @param password the plain-text password
+     */
+    private void spendDummyComparison(String password) {
+        passwordEncoder.matches(password, dummyHash());
+    }
+
+    /**
+     * Records the failures of a sign-in that did not succeed, logs it and builds the refusal.
+     *
+     * @param identifier the identifier as typed
+     * @param check      the comparisons made
+     * @return the exception for the caller to throw
+     */
+    private InvalidCredentialsException refusal(String identifier, PasswordCheck check) {
+        for (AppUserEntity candidate : check.failed()) {
+            attemptLimiter.recordFailure(LOGIN_FAILURE_KEY_PREFIX + candidate.getId(),
+                    AuthAttemptLimiter.Window.QUARTER_HOUR);
         }
-
-        userRepository.touchLastActiveAt(user.getId(), LocalDateTime.now());
-
-        // Sanitised even though it comes from the database: registration never validates the
-        // username's shape, so a stored name can still carry CRLF from the original request.
-        LOG.info("Login: user='{}' role={}", LogSanitizer.sanitize(user.getUsername()), user.getRole());
-        return tokenIssuer.issue(user.getId(), user.getPassword());
+        if (check.verifiedButDisabled()) {
+            LOG.warn("Login failed: identifier='{}' — account disabled", LogSanitizer.sanitize(identifier));
+            return new InvalidCredentialsException("Account is disabled");
+        }
+        LOG.warn("Login failed: identifier='{}' — bad credentials", LogSanitizer.sanitize(identifier));
+        return new InvalidCredentialsException("Invalid username or password");
     }
 
     /**

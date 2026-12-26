@@ -1,12 +1,4 @@
 {
-  "com/gregochr/goldenhour/service/AuthenticationService.java": {
-    "CyclomaticComplexity": [
-      16
-    ],
-    "NPathComplexity": [
-      1800
-    ]
-  },
   "com/gregochr/goldenhour/service/BriefingService.java": {
     "FileLength": [
       605
