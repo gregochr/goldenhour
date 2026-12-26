@@ -750,3 +750,89 @@ describe('Show on map, from the tablet’s Ask sheet over the map view, through 
     expect(ask$.phase).toBe('plan');
   });
 });
+
+/**
+ * The place question button on each surface (ask-question-buttons-plan.md B4, B5): the pane publishes the last place
+ * opened in this map visit, and the dock and the phone's Ask section offer it. Opening Ask on a phone clears the open
+ * place, and in the dock an open place covers Ask, so neither could show it if the open one were read.
+ */
+describe('the place question button, on each surface, through the real shell and pane', () => {
+  const door = (locationName, nonce) => ({
+    source: 'plan', eventType: 'SUNSET', date: TODAY, region: null, minRating: null, limitMinutes: null,
+    locationName, nonce,
+  });
+  const openPlace = async (locationName, nonce) => {
+    await act(async () => {
+      pressDoor(door(locationName, nonce));
+      openMapView();
+    });
+    expect(await screen.findByTestId('map-callout')).toHaveTextContent(locationName);
+  };
+  const placeButton = () => screen.queryByTestId('ask-question-button-place');
+
+  async function signedIn() {
+    render(<Host onOpenSettings={vi.fn()} />);
+    await waitFor(() => expect(ask$?.availability).toBe('on'));
+  }
+
+  it('on the phone: open a place, open Ask, and it is offered; another replaces it; closing the map drops it', async () => {
+    await signedIn();
+    await openPlace('Whitby', 1);
+
+    await act(async () => { fireEvent.click(screen.getByTestId('wf-map-peek-btn-ask')); });
+
+    expect(screen.queryByTestId('map-callout')).toBeNull();
+    expect(await screen.findByRole('button', { name: 'How is Whitby?' })).toBe(placeButton());
+
+    await openPlace('Saltburn', 2);
+    await act(async () => { fireEvent.click(screen.getByTestId('wf-map-peek-btn-ask')); });
+    expect(await screen.findByRole('button', { name: 'How is Saltburn?' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'How is Whitby?' })).toBeNull();
+
+    closeMapView();
+    await act(async () => {});
+    openMapView();
+    await screen.findByTestId('wf-map-peek');
+    if (mode() !== 'expanded') {
+      await act(async () => { fireEvent.click(screen.getByTestId('wf-map-peek-btn-ask')); });
+    }
+    expect(mode()).toBe('expanded');
+    expect(await screen.findByTestId('ask-question-button-home')).toBeInTheDocument();
+    expect(placeButton()).toBeNull();
+  });
+
+  it('is absent on This week, whatever was opened on the map', async () => {
+    installViewport(390);
+    await signedIn();
+    await openPlace('Whitby', 1);
+    closeMapView();
+
+    await act(async () => { fireEvent.click(screen.getByTestId('ask-bar')); });
+
+    expect(await screen.findByTestId('ask-question-button-home')).toBeInTheDocument();
+    expect(placeButton()).toBeNull();
+    resetViewport();
+  });
+
+  it('in the dock: open a place, Back to Ask, and it is offered', async () => {
+    mockIsMobile = false;
+    installViewport(1280);
+    try {
+      await signedIn();
+      openMapView();
+      await screen.findByTestId('map-screen-title');
+      await paneBox(800, 500);
+      await act(async () => { fireEvent.click(screen.getByTestId('ask-field')); });
+      await screen.findByTestId('ask-dock');
+      expect(placeButton()).toBeNull();
+
+      await openPlace('Whitby', 1);
+      await act(async () => { fireEvent.click(await screen.findByRole('button', { name: /Back to Ask/ })); });
+
+      expect(screen.queryByTestId('map-callout')).toBeNull();
+      expect(await screen.findByRole('button', { name: 'How is Whitby?' })).toBeInTheDocument();
+    } finally {
+      resetViewport();
+    }
+  });
+});
