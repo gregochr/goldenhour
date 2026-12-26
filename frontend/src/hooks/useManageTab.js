@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { GROUPS, groupOfTab } from '../components/manage/manageTabs.js';
 import useSettledPress from './useSettledPress.js';
 import { isSettled } from '../utils/dialogHistory.js';
+import followAddress from '../utils/followAddress.js';
 
 /**
  * Rewrites an old Runs hash to its new home, in place and without a history entry (runs-redesign-plan.md §4):
@@ -103,6 +104,8 @@ export function useManageTab() {
  * @param {function} setActiveTabState the tab's state setter
  */
 export function useFollowManageHash(setActiveGroup, setActiveTabState) {
+  // The hash as first rendered, so that a move made before the listening starts is still followed.
+  const [seenHash] = useState(() => window.location.hash);
   useEffect(() => {
     const onHashChange = () => {
       const redirected = redirectOldRunsHash();
@@ -114,9 +117,8 @@ export function useFollowManageHash(setActiveGroup, setActiveTabState) {
       // address as no selection. Tell it the address it now has.
       if (redirected) window.dispatchEvent(new HashChangeEvent('hashchange'));
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
-  }, [setActiveGroup, setActiveTabState]);
+    return followAddress(seenHash, onHashChange);
+  }, [setActiveGroup, setActiveTabState, seenHash]);
 }
 
 /**
