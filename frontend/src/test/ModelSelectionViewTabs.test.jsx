@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, act, within } from '@testing-library/react';
+import { render, screen, fireEvent, act, within, cleanup } from '@testing-library/react';
 import ModelSelectionView from '../components/ModelSelectionView.jsx';
 import { getAvailableModels, setActiveModel } from '../api/modelsApi';
 import { useAuth } from '../context/AuthContext.jsx';
+import { deferred } from './askFixtures.js';
 
 vi.mock('../api/modelsApi', () => ({
   getAvailableModels: vi.fn(),
@@ -208,14 +209,17 @@ describe('ModelSelectionView tabs', () => {
   });
 
   it('takes the last success line down as soon as the next save starts', async () => {
+    // Answered at the end: a save left out holds its run type's buttons on the next screen.
+    const last = deferred();
     setActiveModel
       .mockResolvedValueOnce({ runType: 'AURORA_EVALUATION', active: 'OPUS' })
-      .mockReturnValue(new Promise(() => {}));
+      .mockReturnValue(last.promise);
     await mount();
     await press('switch-AURORA_EVALUATION-OPUS');
     expect(screen.getByText('Aurora model switched to Opus')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('switch-AURORA_EVALUATION-HAIKU'));
     expect(screen.queryByText('Aurora model switched to Opus')).not.toBeInTheDocument();
+    await act(async () => last.resolve({ runType: 'AURORA_EVALUATION', active: 'HAIKU' }));
   });
 
   it.each([
@@ -281,15 +285,30 @@ describe('ModelSelectionView tabs', () => {
     fireEvent.click(others[0]);
     fireEvent.click(screen.getByTestId('switch-AURORA_EVALUATION-HAIKU'));
     expect(setActiveModel).toHaveBeenCalledTimes(1);
+    expect(others[0]).toHaveClass('aria-disabled:cursor-not-allowed', 'aria-disabled:hover:bg-on');
     expect(screen.getByTestId('switch-AURORA_EVALUATION-HAIKU')).toHaveTextContent('Active');
     await act(async () => { finish({ runType: 'AURORA_EVALUATION', active: 'OPUS' }); });
     expect(screen.getByTestId('switch-AURORA_EVALUATION-HAIKU')).toHaveTextContent('Switch to Haiku 4.5');
     expect(screen.getByTestId('switch-AURORA_EVALUATION-HAIKU')).not.toHaveAttribute('aria-disabled');
   });
 
+  it('holds the run type whose save an earlier visit left out, and no other', async () => {
+    const out = deferred();
+    setActiveModel.mockReturnValue(out.promise);
+    await mount();
+    fireEvent.click(screen.getByTestId('switch-AURORA_EVALUATION-OPUS'));
+    cleanup();
+    await mount();
+    expect(screen.getByTestId('switch-AURORA_EVALUATION-OPUS')).toHaveTextContent('Switching...');
+    fireEvent.click(screen.getByTestId('config-tab-ASK'));
+    expect(screen.queryAllByText('Switching...')).toHaveLength(0);
+    await act(async () => out.resolve({ runType: 'AURORA_EVALUATION', active: 'OPUS' }));
+  });
+
   it('names the run type when a save fails, keeps the cards, and clears the message on the next press', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    setActiveModel.mockRejectedValueOnce(new Error('no')).mockReturnValue(new Promise(() => {}));
+    const last = deferred();
+    setActiveModel.mockRejectedValueOnce(new Error('no')).mockReturnValue(last.promise);
     await mount();
     await act(async () => {
       fireEvent.click(screen.getByTestId('switch-AURORA_EVALUATION-OPUS'));
@@ -298,6 +317,7 @@ describe('ModelSelectionView tabs', () => {
     expect(screen.getByTestId('switch-AURORA_EVALUATION-OPUS')).not.toHaveAttribute('aria-disabled');
     fireEvent.click(screen.getByTestId('switch-AURORA_EVALUATION-OPUS'));
     expect(screen.queryByText('Failed to switch model for AURORA_EVALUATION')).not.toBeInTheDocument();
+    await act(async () => last.resolve({ runType: 'AURORA_EVALUATION', active: 'OPUS' }));
   });
 
   it('keeps the focused switch and tab nodes through a save', async () => {

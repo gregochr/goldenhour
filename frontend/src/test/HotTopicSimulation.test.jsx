@@ -81,6 +81,47 @@ describe('HotTopicSimulation', () => {
     expect(screen.getByTestId('simulation-master-toggle')).toHaveTextContent('Off');
   });
 
+  it('shows what the server holds when a switch is applied but its answer is lost', async () => {
+    getSimulationState.mockResolvedValueOnce(state(false, [false, false, false]))
+      .mockResolvedValue(state(true, [false, false, false]));
+    toggleSimulation.mockRejectedValue(new Error('lost'));
+    render(<HotTopicSimulation />);
+    fireEvent.click(await screen.findByTestId('simulation-master-toggle'));
+    expect(await screen.findByText('Simulating 0 of 3 topics')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Failed to toggle simulation');
+  });
+
+  it('reads again after a press that fails while the read after two others is still out', async () => {
+    const read = deferred();
+    getSimulationState.mockResolvedValueOnce(state(false, [false, false, false]))
+      .mockReturnValueOnce(read.promise)
+      .mockResolvedValue(state(true, [false, false, false]));
+    toggleSimulation.mockResolvedValueOnce(state(true, [false, false, false]))
+      .mockResolvedValueOnce(state(false, [false, false, false]))
+      .mockRejectedValue(new Error('lost'));
+    render(<HotTopicSimulation />);
+    const master = await screen.findByTestId('simulation-master-toggle');
+    await act(async () => {
+      fireEvent.click(master);
+      fireEvent.click(master);
+    });
+    await act(async () => fireEvent.click(master));
+    await act(async () => read.resolve(state(false, [false, false, false])));
+    expect(master).toHaveTextContent('On');
+    expect(getSimulationState).toHaveBeenCalledTimes(3);
+  });
+
+  it('says a failed topic switch beside its own row, and keeps the row named by its topic', async () => {
+    getSimulationState.mockResolvedValue(state(true, [true, false, false]));
+    toggleTopicType.mockRejectedValue(new Error('x'));
+    render(<HotTopicSimulation />);
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Eclipse' }));
+    const alert = await screen.findByRole('alert');
+    expect(screen.getByTestId('simulation-type-ECLIPSE')).toContainElement(alert);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getByRole('checkbox', { name: 'Eclipse' })).toBeInTheDocument();
+  });
+
   it('clears the failure on the next press', async () => {
     getSimulationState.mockResolvedValue(state(false, [true, true, true]));
     toggleSimulation.mockRejectedValueOnce(new Error('x')).mockResolvedValue(state(true, [true, true, true]));

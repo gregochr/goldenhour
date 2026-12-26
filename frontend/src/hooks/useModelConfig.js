@@ -7,8 +7,9 @@ import { modelLabel } from '../utils/modelLabels.js';
 const SUCCESS_BANNER_MS = 3000;
 
 /**
- * The model saves still on their way, held outside the screen: a save goes on when the reader leaves, and a screen
- * opened meanwhile may have been answered from before it landed, so that screen reads the list again once it settles.
+ * The model saves still on their way, held outside the screen: a save goes on when the reader leaves. A screen opened
+ * meanwhile holds that run type's buttons until it answers, says so if it failed, and reads the list again, since its
+ * first read may have been answered from before the save landed.
  */
 const saves = new Set();
 /** How many saves have been sent, so a read that a newer save overtook is not adopted. */
@@ -16,28 +17,39 @@ let savesSent = 0;
 
 /** Sends a switch and keeps it in {@link saves} until it settles. */
 function sendSwitch(runType, model) {
-  const save = setActiveModel(runType, model);
+  const entry = { runType, save: setActiveModel(runType, model) };
   savesSent += 1;
-  saves.add(save);
-  const done = () => saves.delete(save);
-  save.then(done, done);
-  return save;
+  saves.add(entry);
+  const done = () => saves.delete(entry);
+  entry.save.then(done, done);
+  return entry.save;
 }
 
-/** The list as the server holds it once no save is out, for a screen whose first read a save had overtaken. */
-async function readAfterSaves() {
+/** What a switch that failed is said as. */
+const switchFailed = (runType) => `Failed to switch model for ${runType}`;
+
+/**
+ * Waits out the saves an earlier visit left, naming each that failed, then reads the list.
+ *
+ * @returns {Promise<object|null>} the list as the server holds it, or null once the screen has gone (nothing is read)
+ */
+async function followSaves(earlier, hasLeft, onFailed) {
+  let waiting = earlier;
   for (;;) {
-    await Promise.allSettled([...saves]);
     const sent = savesSent;
+    await Promise.all(waiting.map(({ save, runType }) => save.catch(() => onFailed(runType))));
+    if (hasLeft()) return null;
     const data = await getAvailableModels();
-    if (sent === savesSent && saves.size === 0) return data;
+    if (sent === savesSent) return data;
+    waiting = [...saves];
   }
 }
 
 /**
  * The Model Config payload, loaded once, and the save of a run type's active model.
  *
- * @returns {object} the served data, the loading, error, success and switching flags, and
+ * @returns {object} the served data, the loading, error, success and switching flags, the run types {@code held} by a
+ *   save from an earlier visit, and
  *   {@code handleModelSwitch(runType, model)}
  */
 export default function useModelConfig() {
@@ -51,6 +63,7 @@ export default function useModelConfig() {
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
   const [switching, setSwitching] = useState(false);
+  const [held, setHeld] = useState(() => [...saves].map(({ runType }) => runType));
   // Set at once, so a second press in the same instant as the first is refused too.
   const saving = useRef(false);
 
@@ -94,7 +107,7 @@ export default function useModelConfig() {
       setGbpPerUsd(typeof data.gbpPerUsd === 'number' ? data.gbpPerUsd : null);
     };
     async function fetchModels() {
-      const overtaken = saves.size > 0;
+      const earlier = [...saves];
       try {
         setLoading(true);
         setError(null);
@@ -105,16 +118,23 @@ export default function useModelConfig() {
       } finally {
         setLoading(false);
       }
-      if (!overtaken) return;
-      // A failed second read leaves what the first one showed.
-      await readAfterSaves().then((data) => { if (!left) adopt(data); }).catch((err) => console.error(err));
+      if (earlier.length === 0) return;
+      try {
+        const data = await followSaves(earlier, () => left, (runType) => setError(switchFailed(runType)));
+        if (data && !left) adopt(data);
+      } catch (err) {
+        // A failed second read leaves what the first one showed.
+        console.error(err);
+      } finally {
+        setHeld([]);
+      }
     }
     void fetchModels();
     return () => { left = true; };
   }, []);
 
   const handleModelSwitch = async (runType, model) => {
-    if (model === configs[runType] || saving.current) return;
+    if (model === configs[runType] || saving.current || held.includes(runType)) return;
 
     try {
       saving.current = true;
@@ -126,7 +146,7 @@ export default function useModelConfig() {
       const tabLabel = CONFIG_TABS.find((t) => t.key === runType)?.label || runType;
       setSuccess(`${tabLabel} model switched to ${modelLabel(result.active)}`);
     } catch (err) {
-      setError(`Failed to switch model for ${runType}`);
+      setError(switchFailed(runType));
       console.error(err);
     } finally {
       saving.current = false;
@@ -136,6 +156,6 @@ export default function useModelConfig() {
 
   return {
     availableModels, configs, costProfiles, allowedByRunType, tokenRates, gbpPerUsd,
-    loading, error, success, switching, handleModelSwitch,
+    loading, error, success, switching, held, handleModelSwitch,
   };
 }

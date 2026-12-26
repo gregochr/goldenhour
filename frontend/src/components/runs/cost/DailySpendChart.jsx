@@ -12,6 +12,7 @@ import {
 import { toggleType } from '../../../utils/runsQuery.js';
 import { formatGbp, typeStyle } from '../../../utils/runsDay.js';
 import { COST_RANGES, niceScale } from '../../../utils/runsTiming.js';
+import { axisLabel, dateAxis } from '../../../utils/costAxis.js';
 import { useIsMobile } from '../../../hooks/useIsMobile.js';
 import { formatDay, formatDayMonth } from '../../../utils/travelDays.js';
 
@@ -33,11 +34,6 @@ const MIN_GAP_SLOT = 5;
 const MAX_BAR = 40;
 /** How faint the types that are not selected are drawn. */
 const DIM = 0.12;
-/** The most labels on the x axis, roughly. */
-const X_LABELS = 8;
-/** A date label's width per character at its 10px, and the least room left between two labels (px). */
-const CHAR_W = 6;
-const LABEL_GAP = 4;
 /** The period buttons: the long labels, and the short ones a phone has room for (the accessible name stays long). */
 const rangeOptions = (short) => COST_RANGES.map((range) => {
   const long = range === 'all' ? 'All time' : `${range} days`;
@@ -65,9 +61,6 @@ function HatchPattern({ id, tint, stripe }) {
 }
 
 HatchPattern.propTypes = { id: PropTypes.string.isRequired, tint: PropTypes.string.isRequired, stripe: PropTypes.string.isRequired };
-
-/** The y axis label for a gridline: pence only while the scale is small. */
-const axisLabel = (value, step) => `£${value.toFixed(step < 1 ? 2 : (step % 1 !== 0 ? 1 : 0))}`;
 
 /** Where everything sits in the drawing space, for the days drawn at this measured width. */
 function plotGeometry(measured, shown, testingDays, withTesting) {
@@ -165,12 +158,11 @@ SpendBars.propTypes = {
 function dayLabel(day, testing) {
   const dayTesting = testing.on ? testing.days.get(day.date) ?? null : null;
   const soFar = day.costComplete === false ? ' so far' : '';
-  return dayTesting
-    ? `${formatDay(day.date)}: ${formatGbp(dayTesting.appPlusTestingGbp)} in total${soFar}. `
-      + `App ${formatGbp(day.totalGbp)}. `
-      + `${TEST_SUITES.map((suite) => `${testing.label(suite)} ${formatGbp(dayTesting.byType?.[suite] ?? 0)}`).join('. ')}. `
-      + 'Open this day.'
-    : `${formatDay(day.date)}: ${formatGbp(day.totalGbp)}${soFar}. Open this day.`;
+  if (!dayTesting) return `${formatDay(day.date)}: ${formatGbp(day.totalGbp)}${soFar}. Open this day.`;
+  const suiteWords = (suite) => `${testing.label(suite)} ${formatGbp(dayTesting.byType?.[suite] ?? 0)}`;
+  const suites = TEST_SUITES.map(suiteWords).join('. ');
+  return `${formatDay(day.date)}: ${formatGbp(dayTesting.appPlusTestingGbp)} in total${soFar}. `
+    + `App ${formatGbp(day.totalGbp)}. ${suites}. Open this day.`;
 }
 
 /** The full-height transparent targets over the days: hover or focus shows the tooltip, click or Enter opens the day. */
@@ -310,13 +302,11 @@ SpendTooltip.propTypes = {
 function SpendSvg({ days, average, picked, types, testing, geometry, label, onOpenDay }) {
   const [hover, setHover] = useState(null);
   const { containerRef, slotProps } = useRovingSlots(days.length);
-  const { viewW, slot, n, y } = geometry;
+  const { viewW, plotW, slot, n, y } = geometry;
   const now = new Date();
   const dates = days.map((day) => formatDayMonth(day.date, now));
-  // Every label gets room of its own: where the slots are narrow, fewer than the usual number are written.
-  const labelW = Math.max(0, ...dates.map((date) => date.length)) * CHAR_W + LABEL_GAP;
-  const everyNth = Math.max(Math.ceil(n / X_LABELS), Math.ceil(labelW / slot));
-  // The index is kept across a change of period, so it can be past the end of the days now drawn.
+  const { everyNth, tucked } = dateAxis(dates, { n, slot, right: RIGHT });
+  // A refresh can serve fewer days than were on screen, so a hovered index can be past the end.
   const hovered = hover != null ? days[hover] : null;
   return (
     <svg
@@ -346,7 +336,14 @@ function SpendSvg({ days, average, picked, types, testing, geometry, label, onOp
       />
       <DayHitTargets days={days} testing={testing} geometry={geometry} slotProps={slotProps} onHover={setHover} onOpenDay={onOpenDay} />
       {days.map((day, i) => ((n - 1 - i) % everyNth === 0 ? (
-        <text key={day.date} x={LEFT + i * slot + slot / 2} y={HEIGHT - 6} fontSize="10" textAnchor="middle" className="fill-ink-3 tabular-nums">
+        <text
+          key={day.date}
+          x={tucked && i === n - 1 ? LEFT + plotW : LEFT + i * slot + slot / 2}
+          y={HEIGHT - 6}
+          fontSize="10"
+          textAnchor={tucked && i === n - 1 ? 'end' : 'middle'}
+          className="fill-ink-3 tabular-nums"
+        >
           {dates[i]}
         </text>
       ) : null))}

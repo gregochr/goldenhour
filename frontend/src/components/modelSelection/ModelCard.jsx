@@ -89,7 +89,7 @@ export default function ModelCard({ model, activeTab, isActive, switching, profi
         className={`w-full py-2 px-3 rounded-lg text-sm font-medium transition-colors max-[639px]:min-h-11 ${
           isActive
             ? 'bg-line text-ink-3 cursor-default'
-            : 'bg-on hover:bg-on-hover text-on-ink aria-disabled:opacity-50'
+            : 'bg-on hover:bg-on-hover text-on-ink aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-on'
         }`}
         data-testid={`switch-${activeTab}-${model}`}
       >

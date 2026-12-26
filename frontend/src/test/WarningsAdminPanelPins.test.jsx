@@ -375,4 +375,30 @@ describe('WarningsAdminPanel pins', () => {
     await act(async () => press('warnings-admin-refresh'));
     expect(document.body).toHaveFocus();
   });
+
+  it('leaves focus alone when the reload that fails was not pressed from a button', async () => {
+    simulateWarning.mockResolvedValue({ warningId: 'SIM-1' });
+    await open();
+    fillPlace();
+    getWarningsStatus.mockRejectedValueOnce(new Error('down'));
+    screen.getByLabelText('Latitude').focus();
+    await act(async () => fireEvent.submit(screen.getByTestId('warnings-simulate-form')));
+    expect(screen.getByTestId('warnings-admin-retry')).not.toHaveFocus();
+  });
+
+  it('moves focus without scrolling', async () => {
+    await open();
+    getWarningsStatus.mockRejectedValueOnce(new Error('down'));
+    screen.getByTestId('warnings-admin-refresh').focus();
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    await act(async () => press('warnings-admin-refresh'));
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    focus.mockRestore();
+  });
+
+  it('shows no hover and no pointer on the Simulate button while it is busy', async () => {
+    await open();
+    expect(screen.getByTestId('warnings-simulate-submit'))
+      .toHaveClass('aria-disabled:cursor-not-allowed', 'aria-disabled:hover:border-edge');
+  });
 });

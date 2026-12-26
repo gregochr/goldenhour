@@ -7,6 +7,7 @@ import {
   chooseAndStart, noop, openRun, renderView, restoreRunsView, seedRunsView, tick,
 } from './runsViewHarness.jsx';
 import RunsView from '../components/runs/RunsView.jsx';
+import RunsHeader from '../components/runs/RunsHeader.jsx';
 import { cycleDetail, jobDetail, runsPage } from './runsFixtures.js';
 import { dayResponse, pastDayResponse } from './runsDayFixtures.js';
 import { costResponse } from './runsCostTimingFixtures.js';
@@ -362,6 +363,39 @@ describe('Runs: the live progress panel', () => {
 
     expect(progress()[0].textContent).toBe(rows);
     expect(feed.subscriptions).toEqual([77]);
+  });
+
+  it('keeps the Updated line\'s space, unseen, while a view loads', () => {
+    const header = (updatedAt) => (
+      <RunsHeader headingRef={{ current: null }} updatedAt={updatedAt} onRefresh={noop} onStart={noop} />
+    );
+    const { rerender } = render(header(new Date('2026-11-01T09:00:00Z')));
+    const line = screen.getByTestId('runs-updated');
+    rerender(header(null));
+    expect(screen.queryByTestId('runs-updated')).toBeNull();
+    expect(line).toBeInTheDocument();
+    expect(line).toHaveClass('invisible');
+    rerender(header(new Date('2026-11-01T09:05:00Z')));
+    expect(line).not.toHaveClass('invisible');
+    expect(line).toHaveTextContent('Updated 09:05');
+  });
+
+  it.each([
+    ['below 1000px, to the panel\'s title', false, 'job-run-panel-title'],
+    ['at 1000px and up, to the Runs heading', true, 'runs-heading'],
+  ])('moves focus after Dismiss %s', async (_label, split, target) => {
+    useIsSplitLayout.mockReturnValue(split);
+    const feed = createFeeds();
+    subscribeToRunProgress.mockImplementation(feed.subscribe);
+    fetchJobRun.mockResolvedValue(jobDetail({ id: 77 }));
+    window.location.hash = '#manage/runs/job/77';
+    render(<Host first={77} />);
+    await screen.findByTestId('job-run-progress-note');
+    await act(async () => { feed.feeds[77].onComplete(completeEvent(77, TWO_FAILURES)); });
+    const dismiss = screen.getByRole('button', { name: 'Dismiss run progress' });
+    dismiss.focus();
+    await act(async () => fireEvent.click(dismiss));
+    expect(screen.getByTestId(target)).toHaveFocus();
   });
 
   it.each([['failed to load', 500], ['is unknown to the server', 404]])(

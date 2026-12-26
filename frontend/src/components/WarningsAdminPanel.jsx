@@ -21,7 +21,8 @@ export default function WarningsAdminPanel() {
   const heldFocus = useRef(false);
 
   const load = useCallback(async () => {
-    heldFocus.current = rootRef.current?.contains(document.activeElement) === true;
+    const pressed = document.activeElement;
+    heldFocus.current = pressed?.tagName === 'BUTTON' && rootRef.current?.contains(pressed) === true;
     try {
       setStatus(await getWarningsStatus());
       setError(null);
@@ -38,12 +39,14 @@ export default function WarningsAdminPanel() {
 
   const { form, setField, submit, busy, formError, created } = useSimulateWarning(load);
 
-  // A failed reload takes down the panel, and a Retry that works takes down the Retry: either removes the control that
+  // A failed reload takes down the panel, and a Retry that works takes down the Retry: either removes the button that
   // had focus, so it goes to the one that stands in its place.
+  const failed = Boolean(error);
   useLayoutEffect(() => {
     if (!heldFocus.current || (document.activeElement && document.activeElement !== document.body)) return;
-    rootRef.current?.querySelector(`[data-testid="warnings-admin-${error ? 'retry' : 'refresh'}"]`)?.focus();
-  }, [error, status]);
+    rootRef.current?.querySelector(`[data-testid="warnings-admin-${failed ? 'retry' : 'refresh'}"]`)
+      ?.focus({ preventScroll: true });
+  }, [failed]);
 
   if (error) {
     return (

@@ -48,7 +48,7 @@ export default function SimulateWarningForm({ form, setField, onSubmit, busy, fo
           {/* aria-disabled, not `disabled`, which drops the focus of the button just pressed (`utils/busyButton.js`). */}
           <button
             type="submit"
-            className={`${BUTTON_CLASS} aria-disabled:opacity-50`}
+            className={`${BUTTON_CLASS} aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:hover:border-edge`}
             aria-disabled={busy || undefined}
             data-testid="warnings-simulate-submit"
           >

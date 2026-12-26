@@ -277,3 +277,91 @@ describe('on a narrow card', () => {
     expect(screen.getByTestId('runs-cost-range-all')).toHaveClass('max-[639px]:px-2');
   });
 });
+
+describe('the loading and failed states of a change of period', () => {
+  const view = (cost) => <RunsCostView cost={cost} {...props()} range={14} onSelect={vi.fn()} />;
+  const answered = { data: costResponse(), loading: false, error: null, refresh: vi.fn() };
+  const loading = { data: null, loading: true, error: null, refresh: vi.fn() };
+  const failed = { data: null, loading: false, error: 'down', refresh: vi.fn() };
+
+  it('marks a loading period busy, with a skeleton under the buttons', () => {
+    const { rerender } = render(view(answered));
+    rerender(view(loading));
+    const root = screen.getByTestId('runs-cost-loading');
+    expect(root).toHaveAttribute('aria-busy', 'true');
+    expect(within(root).getByText('Loading…')).toBeInTheDocument();
+    expect(screen.getByTestId('runs-cost-chart-card').lastElementChild).toHaveClass('animate-pulse');
+  });
+
+  it('does not mark a failed period as loading', () => {
+    const { rerender } = render(view(answered));
+    rerender(view(failed));
+    expect(screen.queryByTestId('runs-cost-loading')).toBeNull();
+    expect(screen.getByTestId('runs-cost-view')).not.toHaveAttribute('aria-busy');
+    expect(screen.queryByText('Loading…')).toBeNull();
+    expect(document.querySelector('.animate-pulse')).toBeNull();
+  });
+
+  it('holds the heights it had while the next period loads, and lets them go after', () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(84);
+    const { rerender } = render(view(answered));
+    const root = screen.getByTestId('runs-cost-view');
+    const above = root.firstElementChild;
+    rerender(view(loading));
+    expect(above.style.height).toBe('84px');
+    expect(root.style.minHeight).toBe('84px');
+    rerender(view(answered));
+    expect(above.style.height).toBe('');
+    expect(root.style.minHeight).toBe('');
+    height.mockRestore();
+  });
+
+  it.each([['a failed period', failed], ['a stale answer', { ...answered, error: 'down', refresh: vi.fn() }]])(
+    'puts focus on the pressed period button after a Retry that works, from %s', (_label, broken) => {
+      const { rerender } = render(view(answered));
+      rerender(view(broken));
+      const retry = screen.getByRole('button', { name: 'Retry' });
+      retry.focus();
+      fireEvent.click(retry);
+      expect(broken.refresh).toHaveBeenCalledTimes(1);
+      rerender(view({ ...answered, data: costResponse() }));
+      expect(screen.getByTestId('runs-cost-range-14')).toHaveFocus();
+    },
+  );
+
+  it('leaves focus where the reader moved it while a Retry was out', () => {
+    const { rerender } = render(view(answered));
+    rerender(view(failed));
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    screen.getByTestId('runs-cost-range-7').focus();
+    rerender(view({ ...answered, data: costResponse() }));
+    expect(screen.getByTestId('runs-cost-range-7')).toHaveFocus();
+  });
+});
+
+describe('the last date label on a narrow chart', () => {
+  const labels = () => [...screen.getByTestId('runs-cost-svg').querySelectorAll('text')]
+    .filter((t) => /^\d+ [A-Z][a-z]{2}/.test(t.textContent));
+  const draw = (lastDay, width) => {
+    measured.width = width;
+    render(<DailySpendChart {...props({ data: costResponse({ rangeDays: 30, days: costDays(30, lastDay) }), range: 30 })} />);
+    return labels();
+  };
+
+  // A label of 36px of text, or of 66px where it carries a year.
+  it.each([['this year', undefined, 36], ['another year', '2001-11-01', 66]])(
+    'ends at the plot\'s edge, clear of the one before, for a date from %s', (_label, lastDay, textW) => {
+      const found = draw(lastDay, 266);
+      const last = found.at(-1);
+      expect(last).toHaveAttribute('text-anchor', 'end');
+      expect(Number(last.getAttribute('x'))).toBe(266 - 8);
+      const before = Number(found.at(-2).getAttribute('x')) + textW / 2;
+      expect(Number(last.getAttribute('x')) - textW - before).toBeGreaterThanOrEqual(4);
+      expect(found.at(-2)).toHaveAttribute('text-anchor', 'middle');
+    },
+  );
+
+  it('stays centred on its day where there is room', () => {
+    expect(draw(undefined, 1000).at(-1)).toHaveAttribute('text-anchor', 'middle');
+  });
+});

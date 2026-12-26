@@ -77,7 +77,7 @@ describe('useModelConfig', () => {
     getAvailableModels.mockReturnValueOnce(reread.promise).mockResolvedValue(served('SONNET'));
     await act(async () => save.resolve({ active: 'OPUS' }));
     setActiveModel.mockResolvedValue({ active: 'SONNET' });
-    await act(async () => { await second.result.current.handleModelSwitch('ASK', 'SONNET'); });
+    await act(async () => { await second.result.current.handleModelSwitch('ASK_READY', 'SONNET'); });
     await act(async () => reread.resolve(served('OPUS')));
     expect(second.result.current.configs.ASK).toBe('SONNET');
     expect(getAvailableModels).toHaveBeenCalledTimes(4);
@@ -91,5 +91,45 @@ describe('useModelConfig', () => {
     await act(async () => save.resolve({ active: 'OPUS' }));
     expect(second.result.current.configs.ASK).toBe('HAIKU');
     expect(second.result.current.error).toBeNull();
+  });
+
+  it('holds the run type a save is still out for, and lets it go once that answers', async () => {
+    const save = await leftWithASaveOut();
+    const second = await open();
+    expect(second.result.current.held).toEqual(['ASK']);
+    await act(async () => { await second.result.current.handleModelSwitch('ASK', 'SONNET'); });
+    expect(setActiveModel).toHaveBeenCalledTimes(1);
+    await act(async () => save.resolve({ active: 'OPUS' }));
+    expect(second.result.current.held).toEqual([]);
+  });
+
+  it('says on the returning screen that the save left out failed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const save = await leftWithASaveOut();
+    const second = await open();
+    await act(async () => save.reject(new Error('no')));
+    expect(second.result.current.error).toBe('Failed to switch model for ASK');
+    expect(second.result.current.held).toEqual([]);
+  });
+
+  it('reads nothing for a screen that has been left', async () => {
+    const save = await leftWithASaveOut();
+    const second = await open();
+    second.unmount();
+    await act(async () => save.resolve({ active: 'OPUS' }));
+    expect(getAvailableModels).toHaveBeenCalledTimes(2);
+  });
+
+  it('waits for a switch sent while it was still waiting, and reads once both have answered', async () => {
+    const first = await leftWithASaveOut();
+    const second = await open();
+    const next = deferred();
+    setActiveModel.mockReturnValueOnce(next.promise);
+    act(() => { void second.result.current.handleModelSwitch('ASK_READY', 'SONNET'); });
+    getAvailableModels.mockResolvedValue({ configs: { ASK: 'OPUS', ASK_READY: 'HAIKU' } });
+    await act(async () => first.resolve({ active: 'OPUS' }));
+    getAvailableModels.mockResolvedValue({ configs: { ASK: 'OPUS', ASK_READY: 'SONNET' } });
+    await act(async () => next.resolve({ active: 'SONNET' }));
+    expect(second.result.current.configs).toEqual({ ASK: 'OPUS', ASK_READY: 'SONNET' });
   });
 });

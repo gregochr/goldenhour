@@ -96,7 +96,7 @@ export default function RunsView({
   // The cycle's served name, when the Day on screen holds its row; the banner and panel fall back to the cycle type's.
   const cycleRow = (id) => day.data?.runs.find((row) => row.id === `cycle-${id}`) ?? null;
 
-  const { headingRef, handleDismissRun } = useDismissedRunFocus(activeRunId, onActiveRunClear);
+  const { headingRef, handleDismissRun } = useDismissedRunFocus(activeRunId, onActiveRunClear, panelRef);
 
   const closePanel = useCallback((how) => clear(how), [clear]);
 
