@@ -246,3 +246,47 @@ describe('a reply that no longer belongs', () => {
     expect(query('results')).toBeNull();
   });
 });
+
+describe('DrivePointField while a save is out (held)', () => {
+  const POINT = { name: 'Old', lat: 1, lon: 2 };
+
+  it('looks nothing up, by button or Enter, and dims the query it will not edit', () => {
+    const { redraw } = draw();
+    type('Glen');
+    redraw({ held: true });
+
+    press();
+    fireEvent.keyDown(id('query'), { key: 'Enter' });
+    type('Other');
+
+    expect(fetchDrivePointPlaces).not.toHaveBeenCalled();
+    expect(id('query')).toHaveValue('Glen');
+    expect(id('query')).toHaveAttribute('readonly');
+    expect(id('query')).toHaveClass('opacity-80');
+    expect(id('lookup')).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('keeps the results and picks none of them', async () => {
+    const { redraw, props } = draw();
+    await lookUp([PLACE, BARE]);
+    redraw({ held: true });
+
+    fireEvent.click(id('result-0'));
+
+    expect(props.onChange).not.toHaveBeenCalled();
+    expect(id('result-0')).toHaveAttribute('aria-disabled', 'true');
+    expect(id('query')).toHaveValue('Glen');
+  });
+
+  it('clears nothing, neither the point nor the results', async () => {
+    const { redraw, props } = draw({ value: POINT });
+    await lookUp([PLACE]);
+    redraw({ held: true });
+
+    fireEvent.click(id('clear'));
+
+    expect(props.onChange).not.toHaveBeenCalled();
+    expect(id('clear')).toHaveAttribute('aria-disabled', 'true');
+    expect(query('results')).not.toBeNull();
+  });
+});
