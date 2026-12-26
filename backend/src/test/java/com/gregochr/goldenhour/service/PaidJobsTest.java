@@ -21,9 +21,9 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 class PaidJobsTest {
 
     @Test
-    @DisplayName("a component scan registers a claim for exactly the four paid jobs")
+    @DisplayName("a component scan registers a claim for exactly the five paid jobs")
     @SuppressWarnings("unchecked")
-    void componentScan_registersTheFourPaidJobs() {
+    void componentScan_registersThePaidJobs() {
         DynamicSchedulerService scheduler = mock(DynamicSchedulerService.class);
         PaidWork gate = new PaidWorkRows().gate(Clock.fixed(Instant.parse("2031-06-12T14:05:00Z"), ZoneOffset.UTC));
         try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
@@ -38,7 +38,7 @@ class PaidJobsTest {
 
         ArgumentCaptor<Supplier<Runnable>> claim = ArgumentCaptor.forClass(Supplier.class);
         for (String jobKey : new String[] {"near_term_batch_evaluation", "intraday_forecast_refresh",
-                "evening_sunrise_refresh", "aurora_batch_evaluation"}) {
+                "evening_sunrise_refresh", "aurora_batch_evaluation", "sky_rating_eval"}) {
             verify(scheduler).requirePaidClaim(eq(jobKey), claim.capture());
         }
         verifyNoMoreInteractions(scheduler);

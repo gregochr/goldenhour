@@ -25,6 +25,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -34,6 +35,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalDouble;
 import java.util.Set;
+import java.util.concurrent.locks.LockSupport;
 import java.util.stream.Collectors;
 
 /**
@@ -59,6 +61,10 @@ public class SkyRatingEvalService {
 
     /** How many causes deep the failure message looks for an Anthropic request ID. */
     private static final int REQUEST_ID_CAUSE_DEPTH = 4;
+
+    /** How often saving a batch id is tried, and the wait between tries. */
+    static final int ATTACH_ATTEMPTS = 3;
+    private static final Duration ATTACH_PAUSE = Duration.ofMillis(500);
 
     /**
      * Batch-priced cost of one response for this run's model, as the success path prices it.
@@ -93,6 +99,7 @@ public class SkyRatingEvalService {
     private final SkyRatingEvalResultRepository resultRepository;
     private final SkyRatingEvalModelExclusionRepository exclusionRepository;
     private final ManualSkyCheckClaims claims = new ManualSkyCheckClaims();
+    private Runnable attachPause = () -> LockSupport.parkNanos(ATTACH_PAUSE.toNanos());
 
     /**
      * Constructs the service.
@@ -211,19 +218,37 @@ public class SkyRatingEvalService {
     }
 
     /**
-     * Gives up the claim of a started run that will never be executed (its dispatch was refused).
+     * Gives up the claim of a started run that will never be executed (its dispatch was refused), and marks it
+     * FAILED.
      * {@link #executeRun(Long)} gives up its own.
      *
      * @param runId the run's id
      */
     public void releaseManualClaim(Long runId) {
         claims.releaseRun(runId);
+        runRepository.findById(runId)
+                .filter(run -> run.getStatus() == SkyRatingEvalStatus.RUNNING)
+                .ifPresent(run -> abandon(run, "Never started: it could not be handed to the background"));
     }
 
     private List<SkyRatingEvalRunEntity> startClaimed(List<EvaluationModel> models, int runsPerFixture,
             List<String> fixtureNames) {
-        return claims.start(models, runsPerFixture, fixtureNames,
-                model -> startRun(model, SkyRatingEvalTrigger.MANUAL, runsPerFixture, fixtureNames));
+        List<SkyRatingEvalRunEntity> created = new ArrayList<>();
+        boolean allStarted = false;
+        try {
+            List<SkyRatingEvalRunEntity> runs = claims.start(models, runsPerFixture, fixtureNames, model -> {
+                SkyRatingEvalRunEntity run = startRun(model, SkyRatingEvalTrigger.MANUAL, runsPerFixture,
+                        fixtureNames);
+                created.add(run);
+                return run;
+            });
+            allStarted = true;
+            return runs;
+        } finally {
+            if (!allStarted) {
+                created.forEach(run -> abandon(run, "Never started: another run of the same check failed to start"));
+            }
+        }
     }
 
     private static String truncate(String text, int max) {
@@ -240,15 +265,63 @@ public class SkyRatingEvalService {
     }
 
     /**
-     * Records the Anthropic batch id a run's requests were submitted under, so a restart-surviving
-     * reconciler can later match the batch's results back to this run.
+     * Records the Anthropic batch id that runs were sent under, so a restart-surviving reconciler can later match
+     * the batch's results back to them. One write for all of them, tried {@value #ATTACH_ATTEMPTS} times: the batch
+     * is already paid for, and without the id its results cannot be collected.
      *
-     * @param run     the just-submitted run
+     * @param runs    the just-sent runs
      * @param batchId the Anthropic message-batch id
+     * @throws RuntimeException the last failure, when every attempt failed
      */
-    public void attachBatchId(SkyRatingEvalRunEntity run, String batchId) {
-        run.setBatchId(batchId);
-        runRepository.save(run);
+    public void attachBatchId(List<SkyRatingEvalRunEntity> runs, String batchId) {
+        List<Long> ids = runs.stream().map(SkyRatingEvalRunEntity::getId).toList();
+        for (int attempt = 1; ; attempt++) {
+            try {
+                runRepository.attachBatchId(ids, batchId);
+                runs.forEach(run -> run.setBatchId(batchId));
+                return;
+            } catch (RuntimeException e) {
+                if (attempt == ATTACH_ATTEMPTS) {
+                    LOG.error("Sky-rating eval batch {} WAS SENT but its id could not be saved on runs {} after "
+                            + "{} attempts; collect its results by hand", batchId, ids, attempt, e);
+                    throw e;
+                }
+                LOG.warn("Sky-rating eval batch {}: saving its id failed (attempt {}), retrying", batchId,
+                        attempt, e);
+                attachPause.run();
+            }
+        }
+    }
+
+    /** Replaces the wait between attempts to save a batch id. */
+    void pauseBetweenAttachAttempts(Runnable pause) {
+        attachPause = pause;
+    }
+
+    /**
+     * Marks a run that will not be carried out FAILED. A failure to do so is logged, never thrown, so that it
+     * cannot hide the error that is being handled.
+     *
+     * @param run    the run
+     * @param reason why it will not be carried out
+     */
+    void abandon(SkyRatingEvalRunEntity run, String reason) {
+        try {
+            finalise(run, new Aggregate(), SkyRatingEvalStatus.FAILED, reason,
+                    run.getStartedAt().toInstant(ZoneOffset.UTC).toEpochMilli());
+        } catch (RuntimeException e) {
+            LOG.error("Sky-rating eval run {} could not be marked FAILED ({})", run.getId(), reason, e);
+        }
+    }
+
+    /**
+     * At start-up, marks FAILED every RUNNING run that has no batch id: whatever was carrying it out has gone. A run
+     * with a batch id is left for the reconciler.
+     */
+    void failRunsInterruptedByRestart() {
+        findRunning().stream()
+                .filter(run -> run.getBatchId() == null || run.getBatchId().isBlank())
+                .forEach(run -> abandon(run, "Interrupted by a restart"));
     }
 
     /**
