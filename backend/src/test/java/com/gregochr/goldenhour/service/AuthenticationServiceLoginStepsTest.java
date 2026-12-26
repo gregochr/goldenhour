@@ -174,10 +174,10 @@ class AuthenticationServiceLoginStepsTest {
         verifyNoInteractions(refreshTokens, jwtService, familyRevoker, writer);
     }
 
-    private void stamped(InOrder order, long id) {
+    private void stamped(InOrder order, long id, LocalDateTime before) {
         ArgumentCaptor<LocalDateTime> at = ArgumentCaptor.forClass(LocalDateTime.class);
         order.verify(users).touchLastActiveAt(eq(id), at.capture());
-        assertThat(at.getValue()).isAfter(LocalDateTime.of(2000, 1, 1, 0, 0));
+        assertThat(at.getValue()).isBetween(before, LocalDateTime.now());
     }
 
     @Test
@@ -186,6 +186,7 @@ class AuthenticationServiceLoginStepsTest {
         AppUserEntity admin = knownAdmin(STORED, true);
         when(encoder.matches(TYPED, STORED)).thenReturn(true);
         AuthTokens expected = issuing(admin);
+        LocalDateTime before = LocalDateTime.now();
 
         assertThat(service.login("admin", TYPED, false)).isSameAs(expected);
 
@@ -193,7 +194,7 @@ class AuthenticationServiceLoginStepsTest {
         order.verify(users).findByUsername("admin");
         order.verify(limiter).isSpent(FAILURES_1, 10, QUARTER);
         order.verify(encoder).matches(TYPED, STORED);
-        stamped(order, 1L);
+        stamped(order, 1L, before);
         order.verify(tokenIssuer).issue(1L, STORED);
         nothingElseWasAsked();
         assertThat(logged()).containsExactly("INFO Login: user='admin' role=PRO_USER");
@@ -463,6 +464,7 @@ class AuthenticationServiceLoginStepsTest {
         when(encoder.matches(TYPED, STORED)).thenReturn(false);
         when(encoder.matches(TYPED, OTHER_STORED)).thenReturn(true);
         AuthTokens expected = issuing(accounts.get(1));
+        LocalDateTime before = LocalDateTime.now();
 
         assertThat(service.login(ADDRESS, TYPED, true)).isSameAs(expected);
 
@@ -475,7 +477,7 @@ class AuthenticationServiceLoginStepsTest {
         order.verify(limiter).tryAcquire(FALLBACK_7, 5, QUARTER);
         order.verify(encoder).matches(TYPED, STORED);
         order.verify(encoder).matches(TYPED, OTHER_STORED);
-        stamped(order, 7L);
+        stamped(order, 7L, before);
         order.verify(tokenIssuer).issue(7L, OTHER_STORED);
         nothingElseWasAsked();
         assertThat(logged()).containsExactly(
@@ -574,6 +576,22 @@ class AuthenticationServiceLoginStepsTest {
         service.login("odd", TYPED);
 
         assertThat(logged()).containsExactly("INFO Login: user='odd__name' role=PRO_USER");
+    }
+
+    @Test
+    @DisplayName("a typed identifier carrying line breaks is flattened in both refusal-path WARN lines")
+    void typedIdentifierIsSanitisedInTheWarnLines() {
+        String typed = "Reader\r\n@Example.com";
+        when(users.findByUsername(typed)).thenReturn(Optional.of(account(1L, typed, STORED, false)));
+        when(users.findByEmail(typed)).thenReturn(Optional.of(account(7L, "reader", OTHER_STORED, true)));
+        when(encoder.matches(TYPED, STORED)).thenReturn(true);
+        when(encoder.matches(TYPED, OTHER_STORED)).thenReturn(false);
+
+        refused(typed, TYPED, false, InvalidCredentialsException.class, DISABLED);
+
+        assertThat(logged()).containsExactly(
+                "WARN Login identifier 'Reader__@Example.com' is one account's username and another account's email",
+                "WARN Login failed: identifier='Reader__@Example.com' — account disabled");
     }
 
     @Test
