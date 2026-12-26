@@ -277,6 +277,7 @@ and the file, before and after, in §9.
 | M23 (PR1) | `refactor/mapview-m23-pins` | #2619 | 2026-12-26 | 1,109 / 198 / 162 → 1,048 / 175 / 159 | 1,223 → 1,162 | `hooks/useMapDialogs.js`: `useMapDialogs` (the menu switch, warning and Best bet, drilldown level, opener and peek refs, `toggleWarning`; above `useMapScope`), `useMapDialogRescues` (Tide-section and orphaned-drilldown effects, at their slot; `MapView` still writes `tideCloseGateRef` and `drilldownOpenRef`) and `useMapSheetReleases` (the three releases, at their slot). The legend release, the Escape ladder and the open/close actions stay for PR2. Effect order identical on the 69-line list apart from the setters added to five dependency lists (all stable). Three lint disables went (two `exhaustive-deps` on the no-array effects, one `set-state-in-effect` on the legend release) only because the rules cannot see a setter passed from a hook. Pins first (`MapViewMenus`, `MapViewMenusAsk`) |
 | M23 (PR2) | `refactor/mapview-m23b-escape` (from PR1) | #2633 | 2026-12-26 | 1,048 / 175 / 159 → 985 / 169 / 159 | 1,162 → 1,099 | `utils/mapDialogActions.js` (`buildDialogActions`: close the warning and Best bet with focus back, the Best bet toggle, open and close the drilldown) and `utils/mapEscapeLadder.js` (`buildEscapeLadder`: `closeInnerLayer`, `handleMapPaneKeyDown`), plain builders below the early return, rung order unchanged. `escapeCloseRef.current = closeInnerLayer` stays in `MapView` (D5). No effect moved, no suppression row added. Pins first (`MapViewMenus`: the Best bet and the region panel over a selected place, warning and Best bet over a topic, place over the lens, an earlier rung leaving a topic door standing). Old against new over random presses, Escapes from pane and header, width changes, doors and a hidden pane: identical HTML, focus and ladder answers. All 30 argument drops at the two calls are caught. The Best bet toggle with no selected card cannot happen through `MapView` (the pill is drawn only with a card) and is tested on the builder |
 | M24 | `refactor/mapview-m24-jsx-props` (from M23 PR2) | #2644 | 2026-12-26 | 985 / 169 / 159 → 682 / 182 / 124 | 1,099 → 801 | `components/map/`: `mapCanvasProps`, `mapCardProps`, `mapToolbarProps`, `mapTopLeftProps`, `mapPhonePeekProps`, `mapBottomLeftProps` (`build…Props`, plain builders, no memo, no hook), called just above the `return`; MapView hands each child one spread. The drilldown's props stay inline (a builder for them took 26 arguments to make 27 props). The pane root, the `MapContainer` subtree, `MapLensLine`, `MapStatusAndDoors`, the empty pills, the phone's chips column, the toast and the counts stay inline. Hook results are also named whole so a builder can take one. **Statements rose, 169 → 182** (five builder results, nine hook results named, one const gone); the four size rows stay, counts unchanged. `pendingTopicAnnounce` is now `pendingTopicAnnounceRef` (MapView and `useMapSentence`). Pins first (`MapViewChildProps`: every child's prop names, undefined and null, identity across renders). Old against new over random sequences in jsdom (0 differences) and in Chromium at 390 / 800 / 1280, both themes (no DOM difference once ordered by id; the two lazy map layers insert in either order) |
+| M25 | `refactor/mapview-m25-defaults` | #TBD | 2026-12-26 | 682 / 182 / 124 → 695 / 183 / 72 | 801 → 811 | `components/map/mapViewDefaults.js` (the 52 defaults, grouped), applied with `utils/withDefaults.js`; MapView still names all 56 props. `briefingScores` and `seasonalFeatures` were new on every render when left out; the app never leaves either out (`WindowFirstMapPane` defaults both, its one mount), so each is now one value (`NO_BRIEFING_SCORES`, `NO_SEASONAL_FEATURES`), and eight paths left the renewed lists of `MapViewChildProps`: `briefingScores` (toast), `card.getRatingForLocation`, `card.ratingFor`, `labels.spots`, `status.getRatingForLocation`, `warnings.hiddenById` and `seasonalFeatures` (both Filters mounts). No other group of locals is passed as one: each name goes to builders that take different subsets, so a group would move the destructuring into them without shortening anything. The full `names` lists stay: an added prop that is `undefined` is noticed by them alone. **Reading the props through a call ended React Compiler's skip of `MapView`** (Appendix C), so `askPlaceName` moved above the follow effect and lint disables go 2 → 4. MapView's prop essay moved to `MapView.propTypes.js`; its header is now the outline. Pins first (`MapViewPropDefaults`) |
 
 ## 10. What the reviews of draft 1 changed
 
@@ -401,8 +402,46 @@ themselves. Adding a prop from a `MapView` local now means three places (the loc
 builder's object) instead of one, so later steps should group locals (Ask, warnings, drilldown) where they are made
 rather than add builders with long argument lists. The full `names` lists in `MapViewChildProps` can go after M25.
 
-The 52 defaults are still in MapView's signature, so every builder receives values already defaulted.
-Some defaults are new on every render (`briefingScores = new Map()`, `seasonalFeatures = []` among them);
-`MapViewChildProps` records those as renewed, and records which props arrive `undefined` or `null`, so `withMapDefaults`
-must keep both (`=== undefined`, never a spread) or those pins will say so. MapView's branch cover from its own
-`MapView*` suites is 97.4% after M24 (it did not fall towards the 88.5% predicted in §3 rule 7; re-measure at M25).
+**Settled at M25.** The skip ended when the props came to be read through `withDefaults` (a plain `= props`, or a
+hook's return, keeps it; a call's result does not), not only when the follow effect's `askPlaceName` reference moved,
+as D5 expected. The build never ran the compiler, so nothing at run time changed. `MapView` is now linted by the
+compiler rules like any other file. What it found, and what was done:
+
+- `immutability`: `askPlaceName` is declared above the follow effect (D1).
+- `preserve-manual-memoization`: one line disable on the `briefingScoreIndex` memo (the compiler cannot tell that a map
+  out of `withDefaults` is never written to). Its dependencies are unchanged.
+- `refs`: one `eslint-disable` / `eslint-enable` pair from the Tide bounds read to the `return`, with the reason. It
+  covers the sites listed above: the render-time read, the three latest-value writes (D5) and the builders handed refs.
+  ⚠️ A new render-time ref read inside that stretch is not reported; above it, and everywhere else, it is.
+
+No other error appeared once these were settled. None of the `refs` sites was found to show an old value on screen.
+
+---
+
+## Closing: the series is done (M25, 2026-12-26)
+
+| | counted lines in the file | `MapView`: lines / statements / complexity |
+|---|---|---|
+| before M1 | 3,166 | 2,822 / 557 / 590 |
+| now | 811 | 695 / 183 / 72 |
+
+**What stays.** The four size rows. Shape A (§1) leaves `MapView` as the list that calls each job: its statements are the
+calls and the names passed between them, and its complexity is mostly `&&` and `?:` in the lines left over. Getting to
+80 / 40 / 15 needs the composite hooks of shape B, which the owner declined.
+
+**To add a prop.** Declare and describe it in `MapView.propTypes.js`; give it a default in the matching group of
+`components/map/mapViewDefaults.js` (an object or list must be a module-level value nothing writes to); name it in
+`MapView`'s destructure; hand it to its child through that child's builder in `components/map/` (the local, the
+builder's arguments, the builder's object). Then add it to `DEFAULTS` in `MapViewPropDefaults.test.jsx` and to
+`mapViewChildPropsExpected.js`.
+
+**To add a menu or panel.** A menu is a value of `openMapMenu`, never a second open flag (`hooks/useMapDialogs.js`), so
+opening one closes the rest. Give it a rung in `utils/mapEscapeLadder.js`, in the order a reader would expect to close
+things; if the phone or Ask must let go of it, add that to `useMapSheetReleases`. A dialog also belongs in
+`closeShellLayers` (CLAUDE.md, "Dialogs").
+
+**To add a map layer.** Draw it from `components/map/MapCanvasLayers.jsx` and feed it through `mapCanvasProps.js`. Never
+change what would remount `MapContainer`, and never cluster markers.
+
+**Hooks.** One job, one file; call it where its effects should run (§4 and Appendix B: the order is behaviour), above
+the early return, and pass its result on by name.

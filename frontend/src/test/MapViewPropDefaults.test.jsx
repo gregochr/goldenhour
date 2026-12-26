@@ -13,6 +13,7 @@ import { WarningsProvider } from '../context/WarningsContext.jsx';
 import { buildRegionVerdictIndex } from '../utils/mapVerdict.js';
 import { response } from './warningsFixture.js';
 import { mapViewPropTypes } from '../components/MapView.propTypes.js';
+import { MAP_VIEW_DEFAULTS } from '../components/map/mapViewDefaults.js';
 import MapView from '../components/MapView.jsx';
 
 installGlanceHooks();
@@ -225,4 +226,12 @@ describe('an object or list left out', () => {
 
     expect(leftOut.filter((path) => !given.includes(path))).toEqual([]);
   });
+});
+
+// Last, so it reads the shared empties after every render above has been handed them.
+it('holds the written defaults, and no render writes to the shared empties', () => {
+  // Read on the shared map itself: a write would also reach the written `DEFAULTS`, which some renders are handed.
+  expect(MAP_VIEW_DEFAULTS.briefingScores.size).toBe(0);
+  expect(MAP_VIEW_DEFAULTS).toStrictEqual(DEFAULTS);
+  expect(Object.isFrozen(MAP_VIEW_DEFAULTS)).toBe(true);
 });
