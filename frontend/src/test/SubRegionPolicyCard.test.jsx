@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import SubRegionPolicyCard from '../components/SubRegionPolicyCard.jsx';
+import { deferred } from './askFixtures.js';
+import { SAVED } from './waitlistPolicyFixtures.js';
 
 vi.mock('../api/subRegionPolicyApi.js', () => ({
   getSubRegionPolicy: vi.fn(),
@@ -8,23 +10,6 @@ vi.mock('../api/subRegionPolicyApi.js', () => ({
 }));
 
 import { getSubRegionPolicy, saveSubRegionPolicy } from '../api/subRegionPolicyApi.js';
-
-const SAVED = {
-  liteLimit: 3,
-  maxLimit: 24,
-  liteUsersOverLimit: 0,
-  candidateLimit: 3,
-  updatedAt: '2026-10-26T12:00:00',
-  updatedBy: 'migration',
-};
-
-function deferred() {
-  let resolve;
-  const promise = new Promise((res) => {
-    resolve = res;
-  });
-  return { promise, resolve };
-}
 
 describe('SubRegionPolicyCard', () => {
   beforeEach(() => {
