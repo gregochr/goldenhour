@@ -167,15 +167,16 @@ class NoaaSwpcClientFeedBranchesTest {
     }
 
     @Test
-    @DisplayName("getOrRefreshAsyncOvation waits for the first fetch, then serves the cache without refetching")
+    @DisplayName("getOrRefreshAsyncOvation is none at once when cold, then serves the cache without refetching")
     void asyncOvation_coldThenFresh() {
         answerWith(OVATION_JSON);
 
-        OvationReading cold = client.getOrRefreshAsyncOvation();
+        client.getOrRefreshAsyncOvation();
+        OvationReading landed = client.fetchOvation();
         OvationReading warm = client.getOrRefreshAsyncOvation();
 
-        assertThat(cold.probabilityAtLatitude()).isEqualTo(15.0);
-        assertThat(warm).isSameAs(cold);
+        assertThat(landed.probabilityAtLatitude()).isEqualTo(15.0);
+        assertThat(warm).isSameAs(landed);
         assertThat(httpCalls).hasValue(1);
     }
 
@@ -185,13 +186,14 @@ class NoaaSwpcClientFeedBranchesTest {
         failWith("NOAA down");
 
         assertThat(client.getOrRefreshAsyncOvation()).isNull();
+        assertThat(client.fetchOvation()).isNull();
     }
 
     @Test
     @DisplayName("getOrRefreshAsyncOvation serves the stale reading at once and refreshes it in the background")
     void asyncOvation_stale_servedThenRefreshed() {
         answerWith(OVATION_JSON);
-        OvationReading stale = client.getOrRefreshAsyncOvation();
+        OvationReading stale = client.fetchOvation();
         clock.advanceMinutes(6);
 
         OvationReading served = client.getOrRefreshAsyncOvation();
@@ -234,24 +236,24 @@ class NoaaSwpcClientFeedBranchesTest {
     }
 
     @Test
-    @DisplayName("getOrRefreshAsyncSolarWind waits when cold, serves the cache when fresh, and is empty on failure")
-    void asyncSolarWind_coldFreshAndFailure() {
-        failWith("NOAA down");
-        assertThat(client.getOrRefreshAsyncSolarWind()).isEmpty();
+    @DisplayName("getOrRefreshAsyncSolarWind is empty at once when cold and serves the cache when fresh")
+    void asyncSolarWind_coldThenFresh() {
+        serveHttp(n -> n % 2 == 1 ? MAG_JSON : PLASMA_JSON);
 
-        serveHttp(n -> n % 2 == 0 ? MAG_JSON : PLASMA_JSON);
-        List<SolarWindReading> cold = client.getOrRefreshAsyncSolarWind();
+        client.getOrRefreshAsyncSolarWind();
+        List<SolarWindReading> landed = client.fetchSolarWind();
         List<SolarWindReading> warm = client.getOrRefreshAsyncSolarWind();
 
-        assertThat(cold).hasSize(1);
-        assertThat(warm).isSameAs(cold);
+        assertThat(landed).hasSize(1);
+        assertThat(warm).isSameAs(landed);
+        assertThat(httpCalls).hasValue(2);
     }
 
     @Test
     @DisplayName("getOrRefreshAsyncSolarWind serves the stale readings at once and refreshes in the background")
     void asyncSolarWind_stale_servedThenRefreshed() {
         serveHttp(n -> n % 2 == 1 ? MAG_JSON : PLASMA_JSON);
-        List<SolarWindReading> stale = client.getOrRefreshAsyncSolarWind();
+        List<SolarWindReading> stale = client.fetchSolarWind();
         int callsAfterPrime = httpCalls.get();
         clock.advanceMinutes(2);
 
@@ -317,7 +319,7 @@ class NoaaSwpcClientFeedBranchesTest {
         NoaaSwpcClient failingClient =
                 new NoaaSwpcClient(restClient, new AuroraProperties(), new ObjectMapper(), failing);
         answerWith("[{\"time_tag\":\"2025-08-01T00:00:00\",\"Kp\":3.0}]");
-        List<KpReading> cached = failingClient.getOrRefreshAsyncKp();
+        List<KpReading> cached = failingClient.fetchKp();
         failing.now = failing.now.plus(Duration.ofMinutes(16));
         failing.armed.set(true);
 
@@ -327,7 +329,8 @@ class NoaaSwpcClientFeedBranchesTest {
             assertThat(failingClient.getOrRefreshAsyncKp()).isSameAs(cached);
             assertThat(failing.virtualReads.get()).isGreaterThanOrEqualTo(2);
         });
-        assertThat(httpCalls).hasValue(1);
+        // The request itself goes out; it is storing its answer that fails, and the next call asks again.
+        await().atMost(5, TimeUnit.SECONDS).untilAsserted(() -> assertThat(httpCalls).hasValueGreaterThan(2));
     }
 
     // ── tolerant parsing ─────────────────────────────────────────────────────

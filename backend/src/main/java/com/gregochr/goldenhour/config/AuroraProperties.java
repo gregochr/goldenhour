@@ -5,6 +5,8 @@ import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
+
 /**
  * Bound to the {@code aurora} section of {@code application.yml}.
  *
@@ -37,7 +39,7 @@ public class AuroraProperties {
     private BortleThreshold bortleThreshold = new BortleThreshold();
 
     /**
-     * NOAA SWPC endpoint URLs and cache TTLs.
+     * NOAA SWPC endpoint URLs, and how long a reader's request leaves a bad feed alone.
      */
     @Getter
     @Setter
@@ -66,6 +68,15 @@ public class AuroraProperties {
         /** Active G-scale watches/warnings/alerts endpoint. */
         private String alertsUrl =
                 "https://services.swpc.noaa.gov/products/alerts.json";
+
+        /**
+         * How long a reader's request leaves a feed alone after one bad answer; it doubles with each
+         * further one. The aurora poller is not held back. Defaults to 1 minute.
+         */
+        private Duration backOffInitial = Duration.ofMinutes(1);
+
+        /** The longest a reader's request leaves a feed alone. Defaults to 15 minutes. */
+        private Duration backOffMax = Duration.ofMinutes(15);
     }
 
     /**
