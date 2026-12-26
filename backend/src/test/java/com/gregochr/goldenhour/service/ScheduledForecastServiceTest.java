@@ -23,6 +23,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.stubbing.Answer;
 
 import java.util.List;
 import com.gregochr.goldenhour.entity.SchedulerFireStatus;
@@ -517,6 +518,40 @@ class ScheduledForecastServiceTest {
         scheduledForecastService.refreshTideExtremes();
 
         verify(jobRunService).completeRun(null, 1, 1);
+    }
+
+    /** Refreshes three places whose first and third are refused, the second answering with {@code between}. */
+    private SchedulerFireOutcome.Report refusedAroundA(Answer<TideFetchResult> between) {
+        LocationEntity alnmouth = coastalLocation("Alnmouth");
+        LocationEntity bamburgh = coastalLocation("Bamburgh");
+        LocationEntity craster = coastalLocation("Craster");
+        when(locationService.findAllEnabled()).thenReturn(List.of(alnmouth, bamburgh, craster));
+        when(tideService.fetchAndStoreTideExtremesWithOutcome(alnmouth, null))
+                .thenReturn(TideFetchResult.accountRefused());
+        when(tideService.fetchAndStoreTideExtremesWithOutcome(bamburgh, null)).thenAnswer(between);
+        when(tideService.fetchAndStoreTideExtremesWithOutcome(craster, null))
+                .thenReturn(TideFetchResult.accountRefused());
+        return refreshReport();
+    }
+
+    @Test
+    @DisplayName("an unchanged place made no request, so two refusals around it still stop the run")
+    void refreshTideExtremes_unchangedDoesNotResetRefusals() {
+        SchedulerFireOutcome.Report report = refusedAroundA(invocation -> TideFetchResult.unchanged());
+
+        assertThat(report.summary())
+                .isEqualTo("0 refreshed · 1 unchanged · 2 not fetched: WorldTides refused the account");
+    }
+
+    @Test
+    @DisplayName("a place that throws between two refusals resets the count")
+    void refreshTideExtremes_throwResetsRefusals() {
+        SchedulerFireOutcome.Report report = refusedAroundA(invocation -> {
+            throw new IllegalStateException("db");
+        });
+
+        assertThat(report.summary()).isEqualTo("0 refreshed · 0 unchanged · 3 failed");
+        verify(jobRunService).completeRun(null, 0, 3);
     }
 
     private SchedulerFireOutcome.Report refreshReport() {

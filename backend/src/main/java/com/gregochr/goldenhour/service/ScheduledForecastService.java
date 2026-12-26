@@ -161,6 +161,13 @@ public class ScheduledForecastService {
         return true;
     }
 
+    /**
+     * How many account refusals in a row stop the weekly refresh. Not one: the places are asked
+     * shortest reach first, so a single place that is always refused would stay at the head of the
+     * queue and starve every other.
+     */
+    private static final int REFUSALS_THAT_STOP_A_REFRESH = 2;
+
     private void doRefreshTideExtremes() {
         JobRunEntity jobRun = jobRunService.startRun(RunType.TIDE, false, null);
         List<LocationEntity> coastal = shortestReachFirst(locationService.findAllEnabled().stream()
@@ -174,6 +181,7 @@ public class ScheduledForecastService {
         int unchanged = 0;
         int notConfigured = 0;
         int notFetched = 0;
+        int refusedInARow = 0;
         List<TideSourceChange> changes = new ArrayList<>();
 
         for (int i = 0; i < coastal.size(); i++) {
@@ -197,22 +205,33 @@ public class ScheduledForecastService {
                         succeeded++;
                     }
                     case FAILED -> failed++;
-                    case ACCOUNT_REFUSED -> notFetched = coastal.size() - i;
+                    case ACCOUNT_REFUSED -> refusedInARow++;
                     default -> throw new IllegalStateException("Unhandled tide fetch status " + result.status());
+                }
+                // An unchanged place made no request, so it says nothing either way.
+                if (result.status() != TideFetchResult.Status.ACCOUNT_REFUSED
+                        && result.status() != TideFetchResult.Status.UNCHANGED) {
+                    failed += refusedInARow;
+                    refusedInARow = 0;
                 }
             } catch (Exception e) {
                 LOG.error("Tide refresh failed for {}: {}", location.getName(), e.getMessage(), e);
-                failed++;
+                failed += refusedInARow + 1;
+                refusedInARow = 0;
             }
-            if (notFetched > 0) {
+            if (refusedInARow == REFUSALS_THAT_STOP_A_REFRESH) {
+                notFetched = refusedInARow + coastal.size() - i - 1;
                 break;
             }
         }
+        if (notFetched == 0) {
+            failed += refusedInARow;
+        }
 
         if (notFetched > 0) {
-            LOG.error("Tide refresh stopped: WorldTides refused the account (key, credits or rate limit) — "
-                    + "{} of {} location(s) not fetched; stored tides are kept and the next run retries",
-                    notFetched, coastal.size());
+            LOG.error("Tide refresh stopped: WorldTides refused the account (key, credits or rate limit) "
+                    + "twice in a row — {} of {} location(s) not fetched; stored tides are kept and the "
+                    + "next run retries", notFetched, coastal.size());
         }
         jobRunService.completeRun(jobRun, succeeded, failed + notFetched);
         alertTideSourceChanges(changes);
@@ -224,7 +243,7 @@ public class ScheduledForecastService {
 
     /**
      * Orders the places so that the ones whose stored tides end soonest are asked for first: those with
-     * none, then by the date of their latest stored tide. A refusal stops the run, so a fixed order
+     * none, then by the date of their latest stored tide. Refusals stop the run, so a fixed order
      * would serve the same places every week and starve the rest. The sort is stable, so places that
      * reach the same date keep the incoming name order. If the reach cannot be read, the name order
      * stands.

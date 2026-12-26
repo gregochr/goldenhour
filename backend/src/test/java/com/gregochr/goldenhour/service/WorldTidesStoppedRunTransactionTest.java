@@ -202,6 +202,76 @@ class WorldTidesStoppedRunTransactionTest {
                 .allSatisfy((id, reach) -> assertThat(reach).isAfter(threeWeeksShort));
     }
 
+    /** A place at its own latitude, so the fake can tell it from the others. */
+    private static LocationEntity placeAt(long id) {
+        LocationEntity place = location(id);
+        place.setLat(50.0 + id);
+        return place;
+    }
+
+    @Test
+    @DisplayName("one place that is always refused starves no other, week after week")
+    void oneRefusedPlaceStarvesNoOther() {
+        ScheduledForecastService scheduled = scheduledService(placeAt(1), placeAt(2), placeAt(3), placeAt(4),
+                placeAt(5));
+        worldTides.answer(uri -> uri.getQuery().contains("lat=53.0&")
+                ? FakeWorldTides.http(403) : FakeWorldTides.tides(uri));
+
+        for (int week = 0; week < 15; week++) {
+            clock.now = MORNING.plus(Duration.ofDays(7L * week));
+            scheduled.refreshTideExtremes();
+        }
+
+        LocalDateTime threeWeeksShort = LocalDateTime.ofInstant(clock.now, ZoneOffset.UTC).plusDays(97 - 21);
+        assertThat(tideService.storedTideReach(List.of(1L, 2L, 3L, 4L, 5L)))
+                .containsOnlyKeys(1L, 2L, 4L, 5L)
+                .allSatisfy((id, reach) -> assertThat(reach).isAfter(threeWeeksShort));
+    }
+
+    @Test
+    @DisplayName("an account refused outright costs two requests, and every place is counted not fetched")
+    void outrightRefusalCostsTwoRequests() {
+        ScheduledForecastService scheduled = scheduledService(location(1), location(2), location(3),
+                location(4), location(5));
+        worldTides.answer(uri -> FakeWorldTides.http(429));
+        int before = worldTides.requestCount();
+
+        SchedulerFireOutcome.Report report = SchedulerFireOutcome.capture(scheduled::refreshTideExtremes);
+
+        assertThat(worldTides.requestCount() - before).isEqualTo(2);
+        assertThat(report.status()).isEqualTo(SchedulerFireStatus.FAILED);
+        assertThat(report.summary())
+                .isEqualTo("0 refreshed · 0 unchanged · 5 not fetched: WorldTides refused the account");
+    }
+
+    @Test
+    @DisplayName("refused, good, refused does not stop the run; the two refused count as failed")
+    void separatedRefusalsDoNotStop() {
+        ScheduledForecastService scheduled = scheduledService(location(1), location(2), location(3),
+                location(4));
+        worldTides.script(Arrays.asList(FakeWorldTides.http(429), null, FakeWorldTides.http(429), null));
+        int before = worldTides.requestCount();
+
+        SchedulerFireOutcome.Report report = SchedulerFireOutcome.capture(scheduled::refreshTideExtremes);
+
+        assertThat(worldTides.requestCount() - before).isEqualTo(4);
+        assertThat(report.summary()).isEqualTo("2 refreshed · 0 unchanged · 2 failed");
+    }
+
+    @Test
+    @DisplayName("a refusal at the end of one run does not count towards the next")
+    void refusalCountStartsFreshEachRun() {
+        ScheduledForecastService scheduled = scheduledService(location(1), location(2), location(3));
+        worldTides.script(Arrays.asList(null, null, FakeWorldTides.http(429)));
+        scheduled.refreshTideExtremes();
+        worldTides.script(Arrays.asList(FakeWorldTides.http(429), null));
+        int before = worldTides.requestCount();
+
+        scheduled.refreshTideExtremes();
+
+        assertThat(worldTides.requestCount() - before).isEqualTo(3);
+    }
+
     @Test
     @DisplayName("a refused account still stops the fetch when the metrics table refuses the failed call")
     void refusalSurvivesAFailingMetricsWrite() {
@@ -223,7 +293,7 @@ class WorldTidesStoppedRunTransactionTest {
 
         SchedulerFireOutcome.Report refused = SchedulerFireOutcome.capture(scheduled::refreshTideExtremes);
 
-        assertThat(worldTides.requestCount() - before).isEqualTo(2);
+        assertThat(worldTides.requestCount() - before).isEqualTo(3);
         assertThat(refused.status()).isEqualTo(SchedulerFireStatus.PARTIAL);
         assertThat(refused.summary())
                 .isEqualTo("1 refreshed · 0 unchanged · 2 not fetched: WorldTides refused the account");
