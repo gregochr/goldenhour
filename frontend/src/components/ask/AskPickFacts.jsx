@@ -2,6 +2,7 @@ import PropTypes from 'prop-types';
 import TideWave from '../map/TideWave.jsx';
 import { starsWord } from '../../utils/askModel.js';
 import { sentenceStart } from '../../utils/sentenceStart.js';
+import { matchState } from '../../utils/mapTideFit.js';
 import { STATE_WORD } from '../../utils/windowFirstRows.js';
 
 /**
@@ -130,7 +131,7 @@ PickScore.propTypes = {
 
 /**
  * The tide fact's contents: the wave glyph (a letter for a match, an arrow for a miss — the map
- * chip's own), the served state word, and the accessible clause. The visible words are
+ * chip's own), the served state word ("good water" for a match not timed to the light), and the accessible clause. The visible words are
  * {@code aria-hidden} and the clause stands in for them, so the one fact is said once.
  *
  * <p>A fragment, not a wrapper: the card puts it in its {@code wf-ask-tide} span, the plan view in the
@@ -142,15 +143,18 @@ PickScore.propTypes = {
  *        label (the plan view's {@code <dt>}) already says it
  */
 export function PickTide({ tide, labelled = true }) {
+  // A match not timed to the light says so in words: the bare state ("mid tide") would read as no fit.
+  const untimed = tide.tier === 'match' && tide.timed === false;
+  const words = untimed ? 'good water' : STATE_WORD[tide.state];
   return (
     <>
       <TideWave
         className="wf-ask-tide-wave"
         shortfall={tide.tier === 'miss' ? tide.shortfall : null}
-        state={tide.tier === 'match' ? tide.state : null}
+        state={matchState(tide.tier, tide.state, tide.timed)}
       />
-      {STATE_WORD[tide.state] && (
-        <span aria-hidden="true">{` ${STATE_WORD[tide.state]}`}</span>
+      {words && (
+        <span aria-hidden="true">{` ${words}`}</span>
       )}
       {tide.clause && (
         <span className="sr-only">{labelled ? `Tide: ${tide.clause}` : tide.clause}</span>
@@ -163,6 +167,7 @@ PickTide.propTypes = {
   tide: PropTypes.shape({
     tier: PropTypes.oneOf(['match', 'miss']).isRequired,
     state: PropTypes.string,
+    timed: PropTypes.bool,
     shortfall: PropTypes.string,
     clause: PropTypes.string,
   }).isRequired,

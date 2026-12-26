@@ -29,6 +29,7 @@ describe('bestReachLine — a served best place', () => {
     solarEventTime: EVENT,
     sky: 'CLEAR',
     tideAligned: false,
+    tideGood: false,
     tideState: 'HIGH',
   };
 
@@ -42,7 +43,7 @@ describe('bestReachLine — a served best place', () => {
       muted: false,
       sky: 'CLEAR',
       title: 'Lake District, 40 min, leave 04:30',
-      tideAligned: false,
+      tideGood: false,
       tideState: null,
       spoken: 'best Buttermere, 4 stars, Lake District, 40 min, leave 04:30',
     });
@@ -71,8 +72,8 @@ describe('bestReachLine — a served best place', () => {
   });
 
   it('names the matched tide state in the title and the spoken sentence when the tide is aligned', () => {
-    const line = bestReachLine({ bestReach: { ...best, tideAligned: true, tideState: 'LOW' } });
-    expect(line.tideAligned).toBe(true);
+    const line = bestReachLine({ bestReach: { ...best, tideAligned: true, tideGood: true, tideState: 'LOW' } });
+    expect(line.tideGood).toBe(true);
     expect(line.tideState).toBe('LOW');
     expect(line.title).toBe('Lake District, 40 min, leave 04:30, low water — the water it wants');
     expect(line.spoken).toBe(
@@ -81,7 +82,7 @@ describe('bestReachLine — a served best place', () => {
   });
 
   it('uses the state-blind clause when the aligned tide has no known state word', () => {
-    const line = bestReachLine({ bestReach: { ...best, tideAligned: true, tideState: null } });
+    const line = bestReachLine({ bestReach: { ...best, tideAligned: true, tideGood: true, tideState: null } });
     expect(line.tideState).toBeNull();
     expect(line.title).toBe('Lake District, 40 min, leave 04:30');
     expect(line.spoken).toBe(
@@ -89,9 +90,9 @@ describe('bestReachLine — a served best place', () => {
     );
   });
 
-  it.each([[false], [null], [undefined]])('reads tideAligned %s as no tide mark at all', (value) => {
-    const line = bestReachLine({ bestReach: { ...best, tideAligned: value, tideState: 'MID' } });
-    expect(line.tideAligned).toBe(false);
+  it.each([[false], [null], [undefined]])('reads tideGood %s as no tide mark at all', (value) => {
+    const line = bestReachLine({ bestReach: { ...best, tideAligned: value, tideGood: value, tideState: 'MID' } });
+    expect(line.tideGood).toBe(false);
     expect(line.tideState).toBeNull();
     expect(line.title).not.toMatch(/water|tide/);
     expect(line.spoken).not.toMatch(/water|tide/);
@@ -106,7 +107,7 @@ describe('bestReachLine — a withheld pick', () => {
       value: 'no clear pick',
       muted: true,
       title: 'The highest rating within reach is well above every place around it, so none is named.',
-      tideAligned: false,
+      tideGood: false,
       tideState: null,
       spoken: 'Best, no clear pick: the top rating within reach is well above the places around it',
     });
@@ -140,7 +141,7 @@ describe('bestReachLine — a body shaped by the reader sub-regions', () => {
       value: 'Nothing rated in your sub-regions',
       muted: true,
       title: null,
-      tideAligned: false,
+      tideGood: false,
       tideState: null,
       spoken: 'best, Nothing rated in your sub-regions',
     });
@@ -157,7 +158,7 @@ describe('bestReachLine — a body shaped by the reader sub-regions', () => {
       value: 'None of your sub-regions are rated for this sunrise yet.',
       muted: true,
       title: null,
-      tideAligned: false,
+      tideGood: false,
       tideState: null,
       spoken: 'best, None of your sub-regions are rated for this sunrise yet.',
     });
@@ -227,7 +228,7 @@ describe('bestReachLine — beyond reach, with only far places removed', () => {
       muted: false,
       beyond: true,
       title: "The verdict is Northumberland's, and its rated places are all further than 45 min away",
-      tideAligned: false,
+      tideGood: false,
       tideState: null,
       spoken: 'nearest Northumberland, beyond 45 min',
     });
@@ -314,7 +315,7 @@ describe('bestReachLine — beyond reach, with unroutable places removed', () =>
       muted: false,
       beyond: true,
       title: "The verdict is Northumberland's, and its rated places have no route from home",
-      tideAligned: false,
+      tideGood: false,
       tideState: null,
       spoken: 'nearest Northumberland, no route from home',
     });
@@ -376,7 +377,7 @@ describe('bestReachLine — an empty or unrated pool', () => {
       value: 'nothing in reach',
       muted: true,
       title: null,
-      tideAligned: false,
+      tideGood: false,
       tideState: null,
       spoken: 'best, nothing in reach',
     });
@@ -408,7 +409,7 @@ describe('bestReachLine — an empty or unrated pool', () => {
       value: 'not scored yet',
       muted: true,
       title: null,
-      tideAligned: false,
+      tideGood: false,
       tideState: null,
       spoken: 'best, not scored yet',
     });
@@ -425,7 +426,7 @@ describe('bestReachLine — a changeable window (changeable-plan.md)', () => {
       value: 'wait and see',
       muted: true,
       title: 'Rated once the pattern settles',
-      tideAligned: false,
+      tideGood: false,
       tideState: null,
       spoken: 'best, wait and see',
     });
@@ -467,7 +468,7 @@ describe('bestReachLine — the rest line (rest-line-plan.md)', () => {
       value: line.value,
       muted: true,
       title: 'Stood down by the weather',
-      tideAligned: false,
+      tideGood: false,
       tideState: null,
       spoken: `best, ${line.value}`,
     });

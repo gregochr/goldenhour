@@ -440,6 +440,23 @@ const NIGHT_NOTE = 'A night event, scored from darkness, clarity and Kp rather t
  */
 export const REGION_PANEL_LOCATIONS = 4;
 
+/** The tide fields of a region-panel row, read off the served tide entry for the window (null entry, no claim). */
+function locationTideFields(tideFact) {
+  return {
+    // ⚠️ A MISSING entry (`tierOf` → null) and a served `miss` are different claims and only the
+    // deriver knows which is true (`buildTideAlignmentIndex` skips rather than indexes an
+    // underivable slot) — tide-window-plan.md §3 T4 item 6 moves this glyph onto the same
+    // preference axis the chip and Pins dot now read, so `null` still means "not a coastal slot
+    // with a served tide state" and never a drawn claim either way.
+    tideTier: tierOf(tideFact),
+    tideShortfall: tideFact?.shortfall ?? null,
+    // The served state at the light this window (tide-window-plan.md §4 #21) — the row's glyph
+    // letters a match with this, read only alongside `tideTier: 'match'`.
+    tideState: tideFact?.state ?? null,
+    tideTimed: tideFact?.aligned === true,
+  };
+}
+
 /** One region-panel row for a location with a score this window. */
 function locationRow(point, rating, {
   driveMap, scoreIndex, tideIndex, date, targetType,
@@ -459,16 +476,7 @@ function locationRow(point, rating, {
     driveLabel: driveMinutes == null ? null : formatDriveDuration(driveMinutes),
     leaveTime: leave?.time ?? null,
     leaveDayWord: leave?.dayWord ?? null,
-    // ⚠️ A MISSING entry (`tierOf` → null) and a served `miss` are different claims and only the
-    // deriver knows which is true (`buildTideAlignmentIndex` skips rather than indexes an
-    // underivable slot) — tide-window-plan.md §3 T4 item 6 moves this glyph onto the same
-    // preference axis the chip and Pins dot now read, so `null` still means "not a coastal slot
-    // with a served tide state" and never a drawn claim either way.
-    tideTier: tierOf(tideFact),
-    tideShortfall: tideFact?.shortfall ?? null,
-    // The served state at the light this window (tide-window-plan.md §4 #21) — the row's glyph
-    // letters a match with this, read only alongside `tideTier: 'match'`.
-    tideState: tideFact?.state ?? null,
+    ...locationTideFields(tideFact),
   };
 }
 
@@ -489,7 +497,7 @@ function locationRow(point, rating, {
  * <p><b>The tide glyph</b> read {@code BriefingSlot.TideInfo.tideOnTheLight} through
  * {@code locationSheet.buildTideAlignmentIndex} — served since #749, per location, per window —
  * until the tide-window increment (T4, tide-window-plan.md §3) moved it onto the served
- * <em>preference</em> axis instead ({@code tierOf}, over the SAME index's {@code aligned} field):
+ * <em>preference</em> axis instead ({@code tierOf}, over the SAME index's {@code good} field):
  * the map's one tide question is "is it the water this spot wants", not "does an extreme land on
  * the light" (CLAUDE.md's two-tide-axes rule — this glyph now answers the PREFERENCE question on
  * purpose, the same move T4 makes to the chip and Pins dot). {@code tideOnTheLight} is not read
