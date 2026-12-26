@@ -347,6 +347,19 @@ describe('while the write is out', () => {
   });
 });
 
+describe('an action that finishes while a reset is out', () => {
+  it.each(['disable', 'opt out', 'delete'])('leaves Reset busy when %s answers', async (name) => {
+    const action = BY_NAME[name];
+    await open(BY_NAME.reset, { user: makeUser(OPTED) });
+    resetUserPassword.mockReturnValue(deferred().promise);
+    action.api.mockResolvedValue({});
+    run(BY_NAME.reset);
+    run(action);
+    await settle();
+    expect(screen.getByTestId('reset-password-1')).toBeDisabled();
+  });
+});
+
 describe('focus once a dialog is confirmed', () => {
   it.each(ASKING)('goes back to the button after %s, or to the page where the button cannot take it', async (name, action) => {
     await open(action);
