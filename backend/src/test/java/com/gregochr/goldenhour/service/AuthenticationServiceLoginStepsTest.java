@@ -18,6 +18,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -31,8 +33,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CyclicBarrier;
@@ -40,11 +42,14 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doCallRealMethod;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
@@ -178,21 +183,14 @@ class AuthenticationServiceLoginStepsTest {
     /** Fails ten sign-ins for an account, which is the limit. */
     private void lock(long id) {
         for (int i = 0; i < 10; i++) {
-            signIns.takeForAccount(id, 10).orElseThrow().failed();
+            signIns.takeForAccount(id, 10).orElseThrow().settle(true);
         }
         clearInvocations(signIns);
     }
 
     /** How many places an account still has: ten less its counted failures and attempts in progress. */
     private int placesLeft(long id) {
-        List<SignInFailureCounter.Place> taken = new ArrayList<>();
-        Optional<SignInFailureCounter.Place> next = signIns.takeForAccount(id, 10);
-        while (next.isPresent() && taken.size() <= 10) {
-            taken.add(next.get());
-            next = signIns.takeForAccount(id, 10);
-        }
-        taken.forEach(SignInFailureCounter.Place::handBack);
-        return taken.size();
+        return SignInPlaces.left(() -> signIns.takeForAccount(id, 10));
     }
 
     private void nothingElseWasAsked() {
@@ -238,7 +236,7 @@ class AuthenticationServiceLoginStepsTest {
         order.verify(signIns).takeForAccount(1L, 10);
         order.verify(encoder).matches(WRONG, STORED);
         nothingElseWasAsked();
-        assertThat(logged()).containsExactly("WARN Login failed: identifier='admin' — bad credentials");
+        assertThat(logged()).containsExactly("WARN Login failed: user id 1 — bad credentials");
         assertThat(placesLeft(1L)).isEqualTo(9);
     }
 
@@ -257,7 +255,8 @@ class AuthenticationServiceLoginStepsTest {
         order.verify(encoder).encode(DUMMY_SOURCE);
         order.verify(encoder).matches(TYPED, DUMMY);
         nothingElseWasAsked();
-        assertThat(logged()).containsExactly("WARN Login failed: identifier='" + name + "' — bad credentials");
+        assertThat(logged())
+                .containsExactly("WARN Login failed: name " + nameKey(name).substring(0, 8) + " — bad credentials");
     }
 
     @Test
@@ -317,7 +316,7 @@ class AuthenticationServiceLoginStepsTest {
     }
 
     @Test
-    @DisplayName("a very long name and password pass through whole; the log line is cut and single")
+    @DisplayName("a very long name and password pass through whole; neither name reaches the log")
     void veryLongValues() {
         String name = "n".repeat(5_000);
         String password = "p".repeat(5_000);
@@ -334,8 +333,9 @@ class AuthenticationServiceLoginStepsTest {
         verify(encoder, times(2)).matches(password, DUMMY);
         nothingElseWasAsked();
         assertThat(logged()).containsExactly(
-                "WARN Login failed: identifier='" + "n".repeat(200) + "...' — bad credentials",
-                "WARN Login failed: identifier='fake__Login: user='admin'' — bad credentials");
+                "WARN Login failed: name " + nameKey(name).substring(0, 8) + " — bad credentials",
+                "WARN Login failed: name " + nameKey("fake\r\nLogin: user='admin'").substring(0, 8)
+                        + " — bad credentials");
     }
 
     @Test
@@ -354,7 +354,7 @@ class AuthenticationServiceLoginStepsTest {
         nothingElseWasAsked();
         assertThat(placesLeft(1L)).isEqualTo(10);
         assertThat(logged()).hasSize(11)
-                .containsOnly("WARN Login failed: identifier='admin' — account disabled");
+                .containsOnly("WARN Login failed: user id 1 — account disabled");
     }
 
     @Test
@@ -369,7 +369,7 @@ class AuthenticationServiceLoginStepsTest {
         verify(encoder).matches(WRONG, STORED);
         nothingElseWasAsked();
         assertThat(placesLeft(1L)).isEqualTo(9);
-        assertThat(logged()).containsExactly("WARN Login failed: identifier='admin' — bad credentials");
+        assertThat(logged()).containsExactly("WARN Login failed: user id 1 — bad credentials");
     }
 
     @ParameterizedTest
@@ -516,7 +516,7 @@ class AuthenticationServiceLoginStepsTest {
         order.verify(tokenIssuer).issue(7L, OTHER_STORED);
         nothingElseWasAsked();
         assertThat(logged()).containsExactly(
-                "WARN Login identifier '" + ADDRESS + "' is one account's username and another account's email",
+                "WARN Login identifier is user id 1's username and user id 7's email",
                 "INFO Login: user='reader' role=PRO_USER");
     }
 
@@ -617,8 +617,8 @@ class AuthenticationServiceLoginStepsTest {
     }
 
     @Test
-    @DisplayName("a typed identifier carrying line breaks is flattened in both refusal-path WARN lines")
-    void typedIdentifierIsSanitisedInTheWarnLines() {
+    @DisplayName("a typed identifier with line breaks reaches no line: both refusal-path WARN lines carry ids")
+    void typedIdentifierIsNotInTheWarnLines() {
         String typed = "Reader\r\n@Example.com";
         when(users.findByUsername(typed)).thenReturn(Optional.of(account(1L, typed, STORED, false)));
         when(users.findByEmail(typed)).thenReturn(Optional.of(account(7L, "reader", OTHER_STORED, true)));
@@ -628,8 +628,60 @@ class AuthenticationServiceLoginStepsTest {
         refused(typed, TYPED, false, InvalidCredentialsException.class, DISABLED);
 
         assertThat(logged()).containsExactly(
-                "WARN Login identifier 'Reader__@Example.com' is one account's username and another account's email",
-                "WARN Login failed: identifier='Reader__@Example.com' — account disabled");
+                "WARN Login identifier is user id 1's username and user id 7's email",
+                "WARN Login failed: user id 1, user id 7 — account disabled");
+    }
+
+    @Test
+    @DisplayName("if taking the second account's place throws, the first is given back")
+    void secondPlaceThrows() {
+        twoAccounts(true);
+        doCallRealMethod().when(signIns).takeForAccount(1L, 10);
+        doThrow(new IllegalStateException("counter unavailable")).when(signIns).takeForAccount(7L, 10);
+
+        refused(ADDRESS, TYPED, false, IllegalStateException.class, "counter unavailable");
+
+        assertThat(placesLeft(1L)).isEqualTo(10);
+        verifyNoInteractions(encoder);
+    }
+
+    static Stream<Arguments> loggedRefusals() {
+        return Stream.of(
+                Arguments.of("Typed-Secret-1", 11, false),
+                Arguments.of("Typed-Secret-2", 6, true),
+                Arguments.of("Typed.Secret@Three.example", 11, false),
+                Arguments.of("Typed.Secret@Four.example", 6, true));
+    }
+
+    @ParameterizedTest
+    @MethodSource("loggedRefusals")
+    @DisplayName("a name with no account is logged by the start of its key, never as typed, on every refusal")
+    void typedNameNeverLogged(String typed, int attempts, boolean fallback) {
+        dummyEncodes();
+
+        for (int i = 0; i < attempts; i++) {
+            assertThatThrownBy(() -> service.login(typed, WRONG, fallback)).isInstanceOf(RuntimeException.class);
+        }
+
+        String name = "name " + nameKey(typed).substring(0, 8);
+        String failed = "WARN Login failed: " + name + " — bad credentials";
+        String last = fallback
+                ? "INFO Login refused: fallback attempt budget spent for " + name
+                : "INFO Login: skipping " + name + ": failed-sign-in limit reached";
+        assertThat(logged()).hasSize(attempts).endsWith(last)
+                .filteredOn(failed::equals).hasSize(attempts - 1);
+        assertThat(String.join("\n", logged()).toLowerCase(Locale.ROOT)).doesNotContain("typed");
+    }
+
+    @Test
+    @DisplayName("an account reached by what was typed is logged by its id, not by that text")
+    void accountLoggedById() {
+        when(users.findByEmail("Typed.Secret@Five.example"))
+                .thenReturn(Optional.of(account(7L, "reader", OTHER_STORED, true)));
+
+        badCredentials("Typed.Secret@Five.example", WRONG);
+
+        assertThat(logged()).containsExactly("WARN Login failed: user id 7 — bad credentials");
     }
 
     @Test
@@ -652,7 +704,7 @@ class AuthenticationServiceLoginStepsTest {
     void twoAtOnce() throws Exception {
         knownAdmin(STORED, true);
         for (int i = 0; i < 8; i++) {
-            signIns.takeForAccount(1L, 10).orElseThrow().failed();
+            signIns.takeForAccount(1L, 10).orElseThrow().settle(true);
         }
         CyclicBarrier bothComparing = new CyclicBarrier(2);
         when(encoder.matches(WRONG, STORED)).thenAnswer(call -> {

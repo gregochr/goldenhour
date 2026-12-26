@@ -2,7 +2,6 @@ package com.gregochr.goldenhour.service;
 
 import com.github.benmanes.caffeine.cache.Ticker;
 import com.gregochr.goldenhour.service.AuthAttemptLimiter.Window;
-import com.gregochr.goldenhour.service.evaluation.PromptHash;
 import com.gregochr.goldenhour.util.EmailIdentifier;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -12,6 +11,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 /**
  * Counts failed password sign-ins, taking each attempt's place before its password is checked, so the
@@ -91,7 +91,16 @@ public class SignInFailureCounter {
             String trimmed = form.trim();
             form = EmailIdentifier.isAscii(trimmed) ? EmailIdentifier.normalise(trimmed) : trimmed;
         }
-        return PromptHash.sha256Hex(form);
+        return JwtService.sha256Hex(form);
+    }
+
+    /**
+     * Returns how many keys have a place in progress (tests).
+     *
+     * @return the number of keys held, across accounts and names
+     */
+    synchronized int heldKeys() {
+        return accounts.held.size() + names.held.size();
     }
 
     /**
@@ -110,7 +119,7 @@ public class SignInFailureCounter {
             return Optional.empty();
         }
         tally.held.merge(key, 1, Integer::sum);
-        return Optional.of(new Place(() -> settle(tally, key, true), () -> settle(tally, key, false)));
+        return Optional.of(new Place(failed -> settle(tally, key, failed)));
     }
 
     private synchronized <K> void settle(Tally<K> tally, K key, boolean failed) {
@@ -122,32 +131,25 @@ public class SignInFailureCounter {
         }
     }
 
-    /** One attempt's place, settled once: counted as a failure or handed back. */
+    /** One attempt's place, settled once: counted as a failure or given back. */
     public static final class Place {
 
-        private final Runnable onFailed;
-        private final Runnable onHandBack;
+        private final Consumer<Boolean> onSettle;
         private boolean settled;
 
-        private Place(Runnable onFailed, Runnable onHandBack) {
-            this.onFailed = onFailed;
-            this.onHandBack = onHandBack;
+        private Place(Consumer<Boolean> onSettle) {
+            this.onSettle = onSettle;
         }
 
-        /** Counts this attempt as a failed sign-in. Does nothing if already settled. */
-        public void failed() {
-            settleWith(onFailed);
-        }
-
-        /** Gives the place back with nothing counted. Does nothing if already settled. */
-        public void handBack() {
-            settleWith(onHandBack);
-        }
-
-        private void settleWith(Runnable action) {
+        /**
+         * Settles this attempt. Does nothing if already settled.
+         *
+         * @param failed true to count a failed sign-in, false to give the place back with nothing counted
+         */
+        public void settle(boolean failed) {
             if (!settled) {
                 settled = true;
-                action.run();
+                onSettle.accept(failed);
             }
         }
     }

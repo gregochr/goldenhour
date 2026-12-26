@@ -111,9 +111,19 @@ public class JwtService {
      * @return the lowercase hex SHA-256 digest (64 characters)
      */
     public String hashToken(String token) {
+        return sha256Hex(token);
+    }
+
+    /**
+     * Returns the SHA-256 of a text's UTF-8 bytes as lower-case hex.
+     *
+     * @param text the text to hash, not null
+     * @return 64 hex characters
+     */
+    static String sha256Hex(String text) {
         try {
             MessageDigest digest = MessageDigest.getInstance(SHA_256);
-            byte[] hashBytes = digest.digest(token.getBytes(StandardCharsets.UTF_8));
+            byte[] hashBytes = digest.digest(text.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(hashBytes);
         } catch (NoSuchAlgorithmException ex) {
             throw new IllegalStateException("SHA-256 not available", ex);

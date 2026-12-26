@@ -27,6 +27,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Owns the authentication flows: credential verification, refresh-token rotation, token
@@ -74,6 +75,9 @@ public class AuthenticationService {
 
     /** The sentence for a current password that does not match. */
     public static final String CURRENT_PASSWORD_INCORRECT = "Current password is incorrect";
+
+    /** How much of a name's key a log line carries. */
+    private static final int LOGGED_KEY_LENGTH = 8;
 
     /** What a neutralised credential's stored value starts with; no BCrypt hash does. */
     private static final String DISABLED_HASH_PREFIX = "!";
@@ -195,28 +199,31 @@ public class AuthenticationService {
      */
     public AuthTokens login(String identifier, String password, boolean fallback) {
         List<AppUserEntity> candidates = loginCandidates(identifier);
-        List<Reserved> reserved = reservePlaces(identifier, candidates);
+        List<Reserved> reserved = new ArrayList<>(2);
         List<Reserved> wrong = new ArrayList<>(2);
         PasswordCheck check = new PasswordCheck(null, false);
         try {
+            reservePlaces(identifier, candidates, reserved);
             if (fallback) {
                 takeFallbackBudgets(identifier, candidates);
             }
             if (candidates.isEmpty()) {
-                // Same BCrypt cost as a real comparison, so the response time does not reveal that the
-                // identifier matched nothing. The result is irrelevant: there is no account to sign in.
+                // Same BCrypt cost as a real comparison, so both take the same time. The result is
+                // irrelevant: there is no account to sign in.
                 spendDummyComparison(password);
                 wrong.addAll(reserved);
             } else {
                 check = checkPassword(password, reserved, wrong);
             }
         } finally {
+            // A success counts nothing, not even the candidate that did not match.
             settle(reserved, check.user() == null ? wrong : List.of());
         }
 
         AppUserEntity user = check.user();
         if (user == null) {
-            throw refusedSignIn(identifier, check.verifiedButDisabled());
+            throw refusedSignIn(identifier, candidates,
+                    check.verifiedButDisabled());
         }
 
         userRepository.touchLastActiveAt(user.getId(), LocalDateTime.now());
@@ -250,16 +257,16 @@ public class AuthenticationService {
      *
      * @param identifier the identifier as typed
      * @param candidates the accounts the identifier resolved to
-     * @return the places taken, in candidate order; accounts at the limit have none
+     * @param reserved   receives the places taken, in candidate order; accounts at the limit have none. The
+     *                   caller settles them even if this method throws
      * @throws TooManyAttemptsException if no place could be taken
      */
-    private List<Reserved> reservePlaces(String identifier, List<AppUserEntity> candidates) {
-        List<Reserved> reserved = new ArrayList<>(2);
+    private void reservePlaces(String identifier, List<AppUserEntity> candidates, List<Reserved> reserved) {
         if (candidates.isEmpty()) {
             signInFailures.takeForName(SignInFailureCounter.nameKey(identifier), LOGIN_FAILURE_LIMIT)
                     .ifPresentOrElse(place -> reserved.add(new Reserved(null, place)),
-                            () -> LOG.info("Login: skipping identifier='{}': failed-sign-in limit reached",
-                                    LogSanitizer.sanitize(identifier)));
+                            () -> LOG.info("Login: skipping {}: failed-sign-in limit reached",
+                                    logName(identifier)));
         }
         for (AppUserEntity candidate : candidates) {
             signInFailures.takeForAccount(candidate.getId(), LOGIN_FAILURE_LIMIT)
@@ -270,7 +277,6 @@ public class AuthenticationService {
         if (reserved.isEmpty()) {
             throw new TooManyAttemptsException("Too many failed sign-ins");
         }
-        return reserved;
     }
 
     /**
@@ -281,11 +287,7 @@ public class AuthenticationService {
      */
     private static void settle(List<Reserved> reserved, List<Reserved> failed) {
         for (Reserved attempt : reserved) {
-            if (failed.contains(attempt)) {
-                attempt.place().failed();
-            } else {
-                attempt.place().handBack();
-            }
+            attempt.place().settle(failed.contains(attempt));
         }
     }
 
@@ -300,8 +302,7 @@ public class AuthenticationService {
         if (candidates.isEmpty() && !attemptLimiter.tryAcquire(
                 FALLBACK_NAME_KEY_PREFIX + SignInFailureCounter.nameKey(identifier),
                 FALLBACK_USER_LIMIT, AuthAttemptLimiter.Window.QUARTER_HOUR)) {
-            LOG.info("Login refused: fallback attempt budget spent for identifier='{}'",
-                    LogSanitizer.sanitize(identifier));
+            LOG.info("Login refused: fallback attempt budget spent for {}", logName(identifier));
             throw new TooManyAttemptsException("Fallback sign-in budget spent");
         }
         for (AppUserEntity candidate : candidates) {
@@ -357,16 +358,31 @@ public class AuthenticationService {
      * Logs a sign-in that did not succeed and builds the refusal.
      *
      * @param identifier          the identifier as typed
+     * @param candidates          the accounts it resolved to
      * @param verifiedButDisabled whether a password matched a disabled account
      * @return the exception for the caller to throw
      */
-    private static InvalidCredentialsException refusedSignIn(String identifier, boolean verifiedButDisabled) {
+    private static InvalidCredentialsException refusedSignIn(String identifier, List<AppUserEntity> candidates,
+            boolean verifiedButDisabled) {
+        String who = candidates.isEmpty()
+                ? logName(identifier)
+                : candidates.stream().map(c -> "user id " + c.getId()).collect(Collectors.joining(", "));
         if (verifiedButDisabled) {
-            LOG.warn("Login failed: identifier='{}' — account disabled", LogSanitizer.sanitize(identifier));
+            LOG.warn("Login failed: {} — account disabled", who);
             return new InvalidCredentialsException("Account is disabled");
         }
-        LOG.warn("Login failed: identifier='{}' — bad credentials", LogSanitizer.sanitize(identifier));
+        LOG.warn("Login failed: {} — bad credentials", who);
         return new InvalidCredentialsException("Invalid username or password");
+    }
+
+    /**
+     * Names, for a log line, a sign-in that resolved to no account, without writing what was typed.
+     *
+     * @param identifier the identifier as typed
+     * @return {@code name } and the first eight characters of its key
+     */
+    private static String logName(String identifier) {
+        return "name " + SignInFailureCounter.nameKey(identifier).substring(0, LOGGED_KEY_LENGTH);
     }
 
     /**
@@ -383,8 +399,8 @@ public class AuthenticationService {
                 if (candidates.isEmpty()) {
                     candidates.add(byEmail);
                 } else if (!candidates.get(0).getId().equals(byEmail.getId())) {
-                    LOG.warn("Login identifier '{}' is one account's username and another account's email",
-                            LogSanitizer.sanitize(identifier));
+                    LOG.warn("Login identifier is user id {}'s username and user id {}'s email",
+                            candidates.get(0).getId(), byEmail.getId());
                     candidates.add(byEmail);
                 }
             });

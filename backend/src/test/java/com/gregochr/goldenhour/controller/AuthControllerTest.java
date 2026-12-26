@@ -1020,7 +1020,7 @@ class AuthControllerTest extends AbstractControllerTest {
             + "sign-ins, without comparing the password")
     void login_accountFailureLimitSpent_returns429() throws Exception {
         for (int i = 0; i < 10; i++) {
-            signInFailures.takeForAccount(1L, 10).orElseThrow().failed();
+            signInFailures.takeForAccount(1L, 10).orElseThrow().settle(true);
         }
 
         mockMvc.perform(post("/api/auth/login")

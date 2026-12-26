@@ -7,8 +7,15 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -23,33 +30,22 @@ class SignInFailureCounterTest {
 
     private void failName(String name, int times) {
         for (int i = 0; i < times; i++) {
-            counter.takeForName(name, 10).orElseThrow().failed();
+            counter.takeForName(name, 10).orElseThrow().settle(true);
         }
     }
 
     private void failAccount(long id, int times) {
         for (int i = 0; i < times; i++) {
-            counter.takeForAccount(id, 10).orElseThrow().failed();
+            counter.takeForAccount(id, 10).orElseThrow().settle(true);
         }
     }
 
     private int nameLeft(String name) {
-        return drain(() -> counter.takeForName(name, 10));
+        return SignInPlaces.left(() -> counter.takeForName(name, 10));
     }
 
     private int accountLeft(long id) {
-        return drain(() -> counter.takeForAccount(id, 10));
-    }
-
-    private static int drain(java.util.function.Supplier<Optional<SignInFailureCounter.Place>> take) {
-        List<SignInFailureCounter.Place> taken = new ArrayList<>();
-        Optional<SignInFailureCounter.Place> next = take.get();
-        while (next.isPresent() && taken.size() <= 10) {
-            taken.add(next.get());
-            next = take.get();
-        }
-        taken.forEach(SignInFailureCounter.Place::handBack);
-        return taken.size();
+        return SignInPlaces.left(() -> counter.takeForAccount(id, 10));
     }
 
     @Test
@@ -61,7 +57,7 @@ class SignInFailureCounterTest {
         }
         assertThat(counter.takeForAccount(1L, 10)).isEmpty();
 
-        places.get(0).handBack();
+        places.get(0).settle(false);
 
         assertThat(counter.takeForAccount(1L, 10)).isPresent();
         assertThat(counter.takeForAccount(1L, 10)).isEmpty();
@@ -74,12 +70,12 @@ class SignInFailureCounterTest {
         SignInFailureCounter.Place returned = counter.takeForAccount(1L, 10).orElseThrow();
         counter.takeForAccount(1L, 10).orElseThrow();
 
-        counted.failed();
-        counted.failed();
-        counted.handBack();
-        returned.handBack();
-        returned.failed();
-        returned.handBack();
+        counted.settle(true);
+        counted.settle(true);
+        counted.settle(false);
+        returned.settle(false);
+        returned.settle(true);
+        returned.settle(false);
 
         assertThat(accountLeft(1L)).isEqualTo(8);
     }
@@ -88,7 +84,7 @@ class SignInFailureCounterTest {
     @DisplayName("a window runs from the first failure, not the first attempt, and ends at exactly its length")
     void windowFromTheFirstFailure() {
         SignInFailureCounter.Place early = counter.takeForAccount(1L, 10).orElseThrow();
-        early.handBack();
+        early.settle(false);
         nanos.set(100);
         failAccount(1L, 1);
         nanos.set(100 + WINDOW - 1);
@@ -101,13 +97,68 @@ class SignInFailureCounterTest {
     }
 
     @Test
+    @DisplayName("every window that has ended is dropped by the first call after it, not only the oldest")
+    void everyEndedWindowIsDropped() {
+        failAccount(1L, 10);
+        failAccount(2L, 10);
+        failAccount(3L, 10);
+        nanos.set(WINDOW);
+
+        assertThat(counter.takeForAccount(3L, 10)).isPresent();
+    }
+
+    @Test
+    @DisplayName("nothing is left held once every place is settled, counted or given back")
+    void nothingLeftHeld() {
+        SignInFailureCounter.Place first = counter.takeForAccount(1L, 10).orElseThrow();
+        SignInFailureCounter.Place second = counter.takeForAccount(1L, 10).orElseThrow();
+        SignInFailureCounter.Place name = counter.takeForName("a", 10).orElseThrow();
+        assertThat(counter.heldKeys()).isEqualTo(2);
+
+        first.settle(true);
+        second.settle(false);
+        name.settle(true);
+
+        assertThat(counter.heldKeys()).isZero();
+    }
+
+    @Test
+    @DisplayName("threads taking and failing places together are admitted exactly the limit")
+    void exactUnderContention() throws Exception {
+        int threads = 8;
+        try (ExecutorService pool = Executors.newFixedThreadPool(threads)) {
+            for (int round = 0; round < 50; round++) {
+                SignInFailureCounter shared = new SignInFailureCounter(nanos::get, 3);
+                AtomicInteger admitted = new AtomicInteger();
+                CyclicBarrier together = new CyclicBarrier(threads);
+                List<Callable<Void>> work = Collections.nCopies(threads, () -> {
+                    together.await(10, TimeUnit.SECONDS);
+                    for (int i = 0; i < 200; i++) {
+                        shared.takeForAccount(1L, 1_000).ifPresent(place -> {
+                            admitted.incrementAndGet();
+                            place.settle(true);
+                        });
+                    }
+                    return null;
+                });
+
+                for (Future<Void> done : pool.invokeAll(work, 30, TimeUnit.SECONDS)) {
+                    done.get();
+                }
+
+                assertThat(admitted.get()).as("round %d", round).isEqualTo(1_000);
+            }
+        }
+    }
+
+    @Test
     @DisplayName("an attempt in progress across the end of a window starts the next one when it fails")
     void failureAfterTheWindowStartsANewOne() {
         failAccount(1L, 9);
         SignInFailureCounter.Place slow = counter.takeForAccount(1L, 10).orElseThrow();
         nanos.set(WINDOW);
 
-        slow.failed();
+        slow.settle(true);
 
         assertThat(accountLeft(1L)).isEqualTo(9);
     }
@@ -213,7 +264,7 @@ class SignInFailureCounterTest {
     void systemClock() {
         SignInFailureCounter real = new SignInFailureCounter();
 
-        real.takeForAccount(1L, 1).orElseThrow().failed();
+        real.takeForAccount(1L, 1).orElseThrow().settle(true);
 
         assertThat(real.takeForAccount(1L, 1)).isEmpty();
     }

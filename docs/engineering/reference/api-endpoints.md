@@ -19,7 +19,7 @@
 > address and 400 for a blank one. **429** comes only for a pending account that has had three sends in 15 minutes, so it
 > tells a caller that the address has an unfinished registration (`settings-register-split-plan.md` §7 item 13).
 
-> `/login`'s `username` field takes a username OR an email address (the wire name is unchanged so existing clients work). `/login` also answers **429** when the account has had 10 failed sign-ins in 15 minutes (any path, checked before the password), besides the gate's and the fallback's own 429s.
+> `/login`'s `username` field takes a username OR an email address (the wire name is unchanged so existing clients work). `/login` answers **400** "Password is required" for a missing or blank password, and **429** when the account, or a name with none, has had 10 failed sign-ins in 15 minutes (any path, checked before the password), besides the gate's and the fallback's own 429s.
 > `/forgot-password` `{email, turnstileToken?}` answers 200 `{"message": "If that email has an account, we've sent a reset
 > link."}` for every well-formed address (400 for a blank, malformed or failed-CAPTCHA one); `/reset-password` `{token,
 > password}` answers 200 with the `/login` body (the resetting device is signed in) or 400 with "This reset link is invalid" /

@@ -25,7 +25,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -115,23 +114,13 @@ class AuthenticationServiceTest {
     /** Fails ten sign-ins for an account, which is the limit. */
     private void lock(long id) {
         for (int i = 0; i < 10; i++) {
-            signInFailures.takeForAccount(id, 10).orElseThrow().failed();
+            signInFailures.takeForAccount(id, 10).orElseThrow().settle(true);
         }
     }
 
     /** How many places an account still has: ten less its counted failures and attempts in progress. */
     private int placesLeft(long id) {
-        List<SignInFailureCounter.Place> taken = new ArrayList<>();
-        signInFailures.takeForAccount(id, 10).ifPresent(taken::add);
-        while (!taken.isEmpty() && taken.size() < 10) {
-            Optional<SignInFailureCounter.Place> next = signInFailures.takeForAccount(id, 10);
-            if (next.isEmpty()) {
-                break;
-            }
-            taken.add(next.get());
-        }
-        taken.forEach(SignInFailureCounter.Place::handBack);
-        return taken.size();
+        return SignInPlaces.left(() -> signInFailures.takeForAccount(id, 10));
     }
 
     @Nested

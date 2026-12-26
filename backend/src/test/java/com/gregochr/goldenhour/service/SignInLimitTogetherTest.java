@@ -177,13 +177,6 @@ class SignInLimitTogetherTest {
     }
 
     private int placesLeft(long id) {
-        List<SignInFailureCounter.Place> taken = new ArrayList<>();
-        Optional<SignInFailureCounter.Place> next = failures.takeForAccount(id, 10);
-        while (next.isPresent() && taken.size() <= 10) {
-            taken.add(next.get());
-            next = failures.takeForAccount(id, 10);
-        }
-        taken.forEach(SignInFailureCounter.Place::handBack);
-        return taken.size();
+        return SignInPlaces.left(() -> failures.takeForAccount(id, 10));
     }
 }
