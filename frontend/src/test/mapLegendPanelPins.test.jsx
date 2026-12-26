@@ -57,6 +57,8 @@ describe('MapLegendPanel: the panel\'s sections, in order', () => {
       stoodKey: true, seasKey: true, picks: PICKS_NONE,
     }, [...HEAD, 'wf-legend-ground', 'wf-legend-picks', 'wf-legend-standdown', 'wf-legend-bigseas', ...CONTROLS,
       'wf-legend-picks-note', ...SOLAR_TAIL]],
+    ['a stand-down alone', { stoodKey: true }, [...HEAD, 'wf-legend-ground', 'wf-legend-standdown', ...CONTROLS, ...SOLAR_TAIL]],
+    ['big seas alone', { seasKey: true }, [...HEAD, 'wf-legend-ground', 'wf-legend-bigseas', ...CONTROLS, ...SOLAR_TAIL]],
     ['no ground key, no home, no counts', { groundKey: false, hasHome: false, countsProps: null }, [
       ...HEAD, 'wf-legend-hand', 'wf-legend-note', 'wf-legend-guide']],
     ['aurora with the viewline', {
@@ -111,7 +113,8 @@ describe('MapLegendPanel: the panel\'s sections, in order', () => {
     expect(toggle.textContent).toBe('Reach rings · 25 mi, 50 mi');
     fireEvent.click(toggle);
     expect(onToggleRings).toHaveBeenCalledTimes(1);
-    expect(onToggleRings.mock.calls[0]).toHaveLength(1);
+    // The handler is the caller's own: it gets the click, not a next value.
+    expect(onToggleRings.mock.calls[0]).toEqual([expect.objectContaining({ type: 'click' })]);
     rerender(view({ ringsEnabled: false, reachMeasured: true }));
     expect(screen.getByTestId('wf-legend-rings-toggle')).toHaveAttribute('class', 'wf-legend-ring-toggle');
     expect(screen.getByTestId('wf-legend-rings-toggle').textContent).toBe('Reach rings · 45 min, 1h 30min');
