@@ -12,6 +12,7 @@ import { ukDateStrOffset } from '../utils/mapDates.js';
 import {
   DERWENTWATER, holdIdle, noHomeSettings, oneWindowContext, releaseIdle, seedAuth, solarRows, stubAppData,
 } from './appFixtures.js';
+import { closeSettings, press } from './appSettingsActions.js';
 import { getAuroraStatus } from '../api/auroraApi.js';
 import { deleteAccount } from '../api/accountApi.js';
 import { installBackBrowser, uninstallBackBrowser } from './backTestKit.js';
@@ -87,16 +88,6 @@ const renderApp = () => {
 const modals = () => screen.queryAllByRole('dialog')
   .filter((dialog) => dialog.getAttribute('aria-modal') === 'true');
 
-/**
- * Presses a control the way a keyboard reader does — focus first, then the activation — so each
- * dialog's own focus bookkeeping records the element that was really pressed. A bare
- * `fireEvent.click` moves no focus in jsdom, and every dialog would record `<body>` as its opener.
- */
-async function press(control) {
-  act(() => { control.focus(); });
-  await act(async () => { fireEvent.click(control); });
-}
-
 /** Opens search, the dialog the shell owns, from the Find button (the one way a reader reaches it from the page). */
 async function openSearch() {
   await screen.findByTestId('wf-heat-strip');
@@ -118,15 +109,6 @@ async function openSearchOverMap() {
   const input = await screen.findByTestId('plan-search-input');
   await waitFor(() => expect(input).toHaveFocus());
   return input;
-}
-
-/** Closes the settings dialog from its own ×, and lets a frame pass so nothing is still pending. */
-async function closeSettings(dialog) {
-  await press(within(dialog).getByRole('button', { name: 'Close Settings' }));
-  await act(async () => {
-    await new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); });
-  });
-  expect(screen.queryByTestId('settings-modal')).toBeNull();
 }
 
 /**

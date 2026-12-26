@@ -4,7 +4,7 @@ import { menuRow } from './shellMapDoor.js';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
-  act, render, screen, fireEvent, waitFor,
+  act, render, screen, waitFor,
 } from '@testing-library/react';
 import App from '../App.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
@@ -12,6 +12,7 @@ import { ukDateStrOffset } from '../utils/mapDates.js';
 import {
   DERWENTWATER, holdIdle, noHomeSettings, oneWindowContext, releaseIdle, seedAuth, solarRows, stubAppData,
 } from './appFixtures.js';
+import { press } from './appSettingsActions.js';
 
 /**
  * P2d: a settings chunk that fails to load (a stale tab after a deploy, an offline PWA) shows the
@@ -37,16 +38,6 @@ const renderApp = () => {
   vi.spyOn(briefingContext, 'useWindowFirstBriefing').mockReturnValue(oneWindowContext());
   render(<App />);
 };
-
-/**
- * Presses a control the way a keyboard reader does — focus first, then the activation — so each
- * dialog's own focus bookkeeping records the element that was really pressed. A bare
- * `fireEvent.click` moves no focus in jsdom, and every dialog would record `<body>` as its opener.
- */
-async function press(control) {
-  act(() => { control.focus(); });
-  await act(async () => { fireEvent.click(control); });
-}
 
 beforeEach(() => {
   localStorage.clear();

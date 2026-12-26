@@ -4,7 +4,7 @@ import { menuRow } from './shellMapDoor.js';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
-  act, render, screen, fireEvent, within, waitFor,
+  act, render, screen, waitFor,
 } from '@testing-library/react';
 import App from '../App.jsx';
 import * as briefingContext from '../context/WindowFirstBriefingContext.jsx';
@@ -12,6 +12,7 @@ import { ukDateStrOffset } from '../utils/mapDates.js';
 import {
   DERWENTWATER, holdIdle, noHomeSettings, oneWindowContext, releaseIdle, seedAuth, solarRows, stubAppData,
 } from './appFixtures.js';
+import { closeSettings, press } from './appSettingsActions.js';
 import { foreignModalOver } from '../utils/mapForeignModal.js';
 import { foreignDialogOpen } from '../utils/shellForeignDialog.js';
 import { installBackBrowser, uninstallBackBrowser } from './backTestKit.js';
@@ -50,16 +51,6 @@ const modals = () => screen.queryAllByRole('dialog')
   .filter((dialog) => dialog.getAttribute('aria-modal') === 'true');
 
 /**
- * Presses a control the way a keyboard reader does — focus first, then the activation — so each
- * dialog's own focus bookkeeping records the element that was really pressed. A bare
- * `fireEvent.click` moves no focus in jsdom, and every dialog would record `<body>` as its opener.
- */
-async function press(control) {
-  act(() => { control.focus(); });
-  await act(async () => { fireEvent.click(control); });
-}
-
-/**
  * Waits for a dialog to take focus on opening, which `useDialogFocus` does a frame after mount.
  *
  * <p>⚠️ Spent before the next press rather than left pending: an unspent mount frame can land in
@@ -68,15 +59,6 @@ async function press(control) {
 async function tookFocus(dialog) {
   await waitFor(() => expect(dialog).toHaveFocus());
   return dialog;
-}
-
-/** Closes the settings dialog from its own ×, and lets a frame pass so nothing is still pending. */
-async function closeSettings(dialog) {
-  await press(within(dialog).getByRole('button', { name: 'Close Settings' }));
-  await act(async () => {
-    await new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); });
-  });
-  expect(screen.queryByTestId('settings-modal')).toBeNull();
 }
 
 beforeEach(() => {

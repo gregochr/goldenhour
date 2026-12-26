@@ -167,6 +167,26 @@ async function poll() {
   await act(async () => { vi.advanceTimersByTime(POLL_INTERVAL_MS); });
 }
 
+/**
+ * Mounts with `first` answering the mount's own request, then refocuses twice, so two requests are out together for the
+ * test to settle in whichever order it likes.
+ *
+ * @returns {Promise<Array<object>>} the older request's handle, then the newer's
+ */
+async function twoRefreshesOut(request, first) {
+  const older = deferred();
+  const newer = deferred();
+  request
+    .mockResolvedValueOnce(first)
+    .mockReturnValueOnce(older.promise)
+    .mockReturnValueOnce(newer.promise);
+  await mount();
+  await refocus();
+  await refocus();
+  expect(request).toHaveBeenCalledTimes(3);
+  return [older, newer];
+}
+
 /** The briefing on screen: which build, and the verdict word the strip prints for its window. */
 const briefingShown = () => ({
   built: screen.getByTestId('built').textContent,
@@ -248,17 +268,7 @@ describe('WindowFirstBriefingProvider — briefings are applied in the order the
   it('drops an older briefing that lands after a newer one — a lifted "Poor" stays lifted', async () => {
     // The other direction, from two focuses: the first asks before a build lifts the window, the
     // second after, and the first one's answer lands last.
-    const earlier = deferred();
-    const later = deferred();
-    getDailyBriefing
-      .mockResolvedValueOnce(briefing('06:00', 'MAYBE'))
-      .mockReturnValueOnce(earlier.promise)
-      .mockReturnValueOnce(later.promise);
-
-    await mount();
-    await refocus();
-    await refocus();
-    expect(getDailyBriefing).toHaveBeenCalledTimes(3);
+    const [earlier, later] = await twoRefreshesOut(getDailyBriefing, briefing('06:00', 'MAYBE'));
 
     await land(() => later.resolve(briefing('18:00', 'WORTH_IT')));
     // Control: the newer briefing is applied.
@@ -301,17 +311,7 @@ describe('WindowFirstBriefingProvider — briefings are applied in the order the
   it('applies briefings that land in the order they were asked for — each one replaces the last, in the cache too', async () => {
     // The guard drops only what is OLDER than the answer on screen. An older answer landing while a
     // newer request is still out is applied: it is the freshest briefing there is so far.
-    const earlier = deferred();
-    const later = deferred();
-    getDailyBriefing
-      .mockResolvedValueOnce(briefing('06:00', 'MAYBE'))
-      .mockReturnValueOnce(earlier.promise)
-      .mockReturnValueOnce(later.promise);
-
-    await mount();
-    await refocus();
-    await refocus();
-    expect(getDailyBriefing).toHaveBeenCalledTimes(3);
+    const [earlier, later] = await twoRefreshesOut(getDailyBriefing, briefing('06:00', 'MAYBE'));
 
     await land(() => earlier.resolve(briefing('12:00', 'WORTH_IT')));
     expect(briefingShown()).toEqual({ built: `${TODAY}T12:00:00`, verdicts: 'Worth it' });
@@ -326,17 +326,7 @@ describe('WindowFirstBriefingProvider — briefings are applied in the order the
     // Only an APPLIED answer moves the mark. Were every request made to move it — the rule that
     // lets only the most recent request write — the failed newer request would have the older
     // answer dropped too, leaving the page on a briefing older than it needed to be.
-    const earlier = deferred();
-    const later = deferred();
-    getDailyBriefing
-      .mockResolvedValueOnce(briefing('06:00', 'MAYBE'))
-      .mockReturnValueOnce(earlier.promise)
-      .mockReturnValueOnce(later.promise);
-
-    await mount();
-    await refocus();
-    await refocus();
-    expect(getDailyBriefing).toHaveBeenCalledTimes(3);
+    const [earlier, later] = await twoRefreshesOut(getDailyBriefing, briefing('06:00', 'MAYBE'));
 
     await land(() => later.reject(new Error('502 from /api/briefing')));
     // Control: the failure has landed, and nothing on screen or in the cache moved for it.
@@ -353,17 +343,7 @@ describe('WindowFirstBriefingProvider — briefings are applied in the order the
     // `/api/briefing` answers 204 while nothing is built server-side, and the provider ignores that
     // null rather than storing it. So a null is not APPLIED, and must not move the mark either: an
     // older real briefing landing after it is still the freshest briefing there is.
-    const earlier = deferred();
-    const later = deferred();
-    getDailyBriefing
-      .mockResolvedValueOnce(briefing('06:00', 'MAYBE'))
-      .mockReturnValueOnce(earlier.promise)
-      .mockReturnValueOnce(later.promise);
-
-    await mount();
-    await refocus();
-    await refocus();
-    expect(getDailyBriefing).toHaveBeenCalledTimes(3);
+    const [earlier, later] = await twoRefreshesOut(getDailyBriefing, briefing('06:00', 'MAYBE'));
 
     await land(() => later.resolve(null));
     // Control: the null has landed, and — as before this fix — it blanked nothing and cached nothing.
@@ -382,17 +362,7 @@ describe('WindowFirstBriefingProvider — briefings are applied in the order the
     // object and not on `generatedAt`. So `generatedAt` cannot order two answers, and the guard does
     // not try: both answers here carry the 18:00 build, and the older request's, landing last, is
     // dropped.
-    const earlier = deferred();
-    const later = deferred();
-    getDailyBriefing
-      .mockResolvedValueOnce(briefing('06:00', 'MAYBE'))
-      .mockReturnValueOnce(earlier.promise)
-      .mockReturnValueOnce(later.promise);
-
-    await mount();
-    await refocus();
-    await refocus();
-    expect(getDailyBriefing).toHaveBeenCalledTimes(3);
+    const [earlier, later] = await twoRefreshesOut(getDailyBriefing, briefing('06:00', 'MAYBE'));
 
     await land(() => later.resolve(briefing('18:00', 'STAND_DOWN')));
     // Control: the newer serve is applied.
@@ -553,18 +523,8 @@ describe('WindowFirstBriefingProvider — ratings are applied in the order they 
     // The other direction, from two focuses: the batch rates tomorrow's sunrise between them, and
     // the first one's answer — which predates that — lands last. This is the heat field's own
     // failure shape: a card saying `best spot 5★` over a blank thumbnail.
-    const earlier = deferred();
-    const later = deferred();
     const tomorrowSunrise = row(5, { date: '2026-08-05', targetType: 'SUNRISE' });
-    getAllEvaluationScores
-      .mockResolvedValueOnce([row(3)])
-      .mockReturnValueOnce(earlier.promise)
-      .mockReturnValueOnce(later.promise);
-
-    await mount();
-    await refocus();
-    await refocus();
-    expect(getAllEvaluationScores).toHaveBeenCalledTimes(3);
+    const [earlier, later] = await twoRefreshesOut(getAllEvaluationScores, [row(3)]);
 
     await land(() => later.resolve([row(3), tomorrowSunrise]));
     // Control: the newer answer is applied — both windows rated.
@@ -577,17 +537,7 @@ describe('WindowFirstBriefingProvider — ratings are applied in the order they 
   });
 
   it('applies ratings that land in the order they were asked for — each moves the rows on', async () => {
-    const earlier = deferred();
-    const later = deferred();
-    getAllEvaluationScores
-      .mockResolvedValueOnce([row(3)])
-      .mockReturnValueOnce(earlier.promise)
-      .mockReturnValueOnce(later.promise);
-
-    await mount();
-    await refocus();
-    await refocus();
-    expect(getAllEvaluationScores).toHaveBeenCalledTimes(3);
+    const [earlier, later] = await twoRefreshesOut(getAllEvaluationScores, [row(3)]);
 
     await land(() => earlier.resolve([row(4)]));
     expect(ratingsShown()).toEqual(expected(row(4)));
@@ -597,17 +547,7 @@ describe('WindowFirstBriefingProvider — ratings are applied in the order they 
   });
 
   it('still applies older ratings when the newer request fails — a failure blocks nothing', async () => {
-    const earlier = deferred();
-    const later = deferred();
-    getAllEvaluationScores
-      .mockResolvedValueOnce([row(3)])
-      .mockReturnValueOnce(earlier.promise)
-      .mockReturnValueOnce(later.promise);
-
-    await mount();
-    await refocus();
-    await refocus();
-    expect(getAllEvaluationScores).toHaveBeenCalledTimes(3);
+    const [earlier, later] = await twoRefreshesOut(getAllEvaluationScores, [row(3)]);
 
     await land(() => later.reject(new Error('502 from /api/briefing/evaluate/scores')));
     // Control: the failure has landed, and the rows did not move for it.
@@ -623,17 +563,7 @@ describe('WindowFirstBriefingProvider — ratings are applied in the order they 
     // ratings went away" — so it is not APPLIED to them, and must not move the mark either. Were it
     // to, the order the two answers landed in would decide the rows: empty-then-older would keep
     // the rows from before both, older-then-empty the older answer's.
-    const earlier = deferred();
-    const later = deferred();
-    getAllEvaluationScores
-      .mockResolvedValueOnce([row(3)])
-      .mockReturnValueOnce(earlier.promise)
-      .mockReturnValueOnce(later.promise);
-
-    await mount();
-    await refocus();
-    await refocus();
-    expect(getAllEvaluationScores).toHaveBeenCalledTimes(3);
+    const [earlier, later] = await twoRefreshesOut(getAllEvaluationScores, [row(3)]);
 
     await land(() => later.resolve([]));
     // Control: the empty answer has landed, and withdrew nothing.

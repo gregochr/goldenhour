@@ -1,4 +1,5 @@
 import './appApiMocks.js';
+import './appViewStubMocks.jsx';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
@@ -41,13 +42,6 @@ vi.mock('../utils/createEventSource.js', () => ({
     streams[path] = handlers;
     return () => {};
   },
-}));
-
-vi.mock('../components/MapView.jsx', () => ({
-  default: () => <div data-testid="overlay-map-stub" />,
-}));
-vi.mock('../components/ManageView.jsx', () => ({
-  default: () => <div data-testid="manage-stub" />,
 }));
 
 /** Pushes one status event down the health stream, as the backend does every ~30 s. */
