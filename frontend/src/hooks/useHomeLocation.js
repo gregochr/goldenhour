@@ -40,6 +40,14 @@ export default function useHomeLocation({
   // The lookup result whose save failed: the message belongs under that postcode and no other.
   const [failedSave, setFailedSave] = useState(null);
   const homeLineRef = useRef(null);
+  const saveButtonRef = useRef(null);
+
+  // A result takes the home line's place. A reader whose focus is on it goes to the new Save; focus anywhere
+  // else is left alone (moving it would open a touch keyboard, or pull back a reader who has moved on).
+  const landResult = (result) => {
+    if (document.activeElement === homeLineRef.current) setFocusRequest([saveButtonRef, postcodeRef]);
+    setLookupResult(result);
+  };
 
   // Typing, a typed lookup and a save each `cancel()` a location request still out: it then answers
   // nothing, and sends no coordinates.
@@ -60,7 +68,7 @@ export default function useHomeLocation({
     setLookupError(null);
     setLookupResult(null);
     await run(asked, {
-      found: setLookupResult,
+      found: landResult,
       failed: () => setLookupError('Invalid postcode'),
     });
   };
@@ -78,7 +86,7 @@ export default function useHomeLocation({
     const found = await locate();
     if (!found) return;
     fill(found.postcode);
-    setLookupResult(found);
+    landResult(found);
   };
 
   const handleSave = async () => {
@@ -126,7 +134,7 @@ export default function useHomeLocation({
   const shownError = locateError || lookupError;
 
   return {
-    postcode, setPostcode, postcodeRef, homeLineRef, lookupResult, lookupError, shownError, lookingUp,
+    postcode, setPostcode, postcodeRef, homeLineRef, saveButtonRef, lookupResult, lookupError, shownError, lookingUp,
     canLocate, locating, saving, failedSave, handleLookup, handleLocate, handleSave, handleKeyDown,
   };
 }

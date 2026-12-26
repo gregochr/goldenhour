@@ -70,6 +70,26 @@ describe('useGeolocationPostcode', () => {
     expect(result.current.locating).toBe(false);
   });
 
+  it('ends a request still out before starting another', async () => {
+    const answers = [];
+    installGeolocation(vi.fn((ok) => { answers.push(ok); }));
+    reverseLookupPostcode.mockResolvedValue(DURHAM);
+    const { result } = renderHook(() => useGeolocationPostcode());
+
+    let first;
+    let second;
+    act(() => { first = result.current.locate(); });
+    act(() => { second = result.current.locate(); });
+    await expect(first).resolves.toBeNull();
+    expect(result.current.locating).toBe(true);
+
+    await act(async () => { answers[0]({ coords: { latitude: 1, longitude: 2 } }); });
+    expect(reverseLookupPostcode).not.toHaveBeenCalled();
+    await act(async () => { answers[1]({ coords: { latitude: 3, longitude: 4 } }); await second; });
+    await expect(second).resolves.toEqual(DURHAM);
+    expect(reverseLookupPostcode).toHaveBeenCalledExactlyOnceWith(3, 4);
+  });
+
   it.each([
     [1, LOCATION_DENIED, 'Location access is off. Enter your postcode instead.'],
     [2, LOCATION_FAILED, "Couldn't get your location. Enter your postcode instead."],
