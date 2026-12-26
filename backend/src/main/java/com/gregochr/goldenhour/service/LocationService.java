@@ -129,7 +129,7 @@ public class LocationService {
      */
     @Transactional
     public LocationEntity add(AddLocationRequest request) {
-        requireValidNewLocation(request);
+        String name = requireValidNewLocation(request);
         LocationFields.TypeSets types = LocationFields.typeSetsFor(request);
 
         RegionEntity region = resolveRegion(request.regionId());
@@ -146,7 +146,7 @@ public class LocationService {
             drivePoint.requireWithinRangeOf(request.lat(), request.lon());
         }
         LocationEntity saved = locationRepository.save(
-                LocationFields.newLocationEntity(request, types, region, drivePoint));
+                LocationFields.newLocationEntity(request, name, types, region, drivePoint));
         servedEpoch.bump();
         if (request.subRegionId() != null) {
             subRegionMembership.assign(saved, request.subRegionId());
@@ -163,21 +163,24 @@ public class LocationService {
     }
 
     /**
-     * Rejects a new location whose name is blank, whose coordinates are out of range, or whose name is already
+     * Rejects a new location whose name is blank, whose fields are out of range, or whose trimmed name is already
      * taken or shadows a named area or an alias. The checks run in this order, so the first failure is the one
      * the caller sees.
      *
      * @param request the new location's details
+     * @return the name to store: the request's, trimmed
      * @throws IllegalArgumentException on the first failed check
      */
-    private void requireValidNewLocation(AddLocationRequest request) {
+    private String requireValidNewLocation(AddLocationRequest request) {
         LocationFields.requireValidNewFields(request);
-        if (locationRepository.existsByName(request.name())) {
-            throw new IllegalArgumentException("A location named '" + request.name() + "' already exists");
+        String name = request.name().trim();
+        if (locationRepository.existsByName(name)) {
+            throw new IllegalArgumentException("A location named '" + name + "' already exists");
         }
-        nameGuard.locationNameClash(request.name().trim(), null).ifPresent(clash -> {
+        nameGuard.locationNameClash(name, null).ifPresent(clash -> {
             throw new IllegalArgumentException(clash);
         });
+        return name;
     }
 
     /**
