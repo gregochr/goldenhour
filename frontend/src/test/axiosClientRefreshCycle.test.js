@@ -160,7 +160,9 @@ describe('axiosClient — refresh cycle against the real authApi', () => {
 
   describe('A6 — unauthenticated auth calls never refresh or sign anyone out', () => {
     const calls = [
-      ['register', () => authApi.register('u', 'e@x.com', 't', true, true)],
+      ['register', () => authApi.register({
+        username: 'u', email: 'e@x.com', turnstileToken: 't', marketingEmailOptIn: true, termsAccepted: true,
+      })],
       ['resendVerification', () => authApi.resendVerification('e@x.com')],
       ['verifyEmail', () => authApi.verifyEmail('tok')],
       ['setPasswordForNewUser', () => authApi.setPasswordForNewUser('tok', 'pw')],
@@ -215,7 +217,8 @@ describe('axiosClient — refresh cycle against the real authApi', () => {
       const briefingCalls = adapter.mock.calls.filter(([c]) => c.url === '/api/briefing');
       expect(briefingCalls).toHaveLength(2);
       expect(briefingCalls[1][0].headers['Authorization']).toBe('Bearer new');
-      expect(localStorage.getItem(TOKEN_KEY)).toBe('old');
+      // The used tokens are dropped with the ones that could not be written: nothing sends them again.
+      expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
       expect(events('goldenhour:session-expired')).toHaveLength(0);
     });
 

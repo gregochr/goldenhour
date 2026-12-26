@@ -178,6 +178,18 @@ The floors (94 to 97) are the first full forced run's scores (run 42380927482, 2
 96.28%, pre-sweep baseline 87.81%) rounded down; the table, the `STRYKER_BREAK` plumbing and the ratchet
 rule are in `reference/dev-and-testing.md` ("Frontend mutation testing").
 
+### Repairs (2026-12-25)
+
+`withDefaults.js` matched no shard, three shards' dry runs failed, and four shards were under their floor
+(run 51299425094). Every first letter now has a shard, a test runs the workflow's check on every PR, and
+`disableTypeChecks` is off. See `reference/dev-and-testing.md` ("Frontend mutation testing").
+
+Estimates from local runs on the affected files (not whole shards): shard 2 about 95.4 (floor 95), shard 6
+about 96.5 (96), shard 8 about 97.3 (97), shard 9 about 96.5 (96). For shard 8 this needed one source change:
+the second null guard in `validityShort` and `validityCompact` (`warnings.js`) could never fire, since the
+instants were already checked, and both were removed (`warnings.js` alone now measures 95.95, 19 survivors,
+from 92.87 and 35). The survivors left behave the same as the code they replace.
+
 ## Not in scope
 - Mutating components or hooks. That is a later widening, once `utils` is stable and its run time is known.
 - Making mutation testing a PR gate.

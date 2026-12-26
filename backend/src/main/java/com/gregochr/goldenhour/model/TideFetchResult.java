@@ -17,6 +17,11 @@ public record TideFetchResult(Status status, TideSourceChange change) {
         UNCHANGED,
         /** The API call failed, returned no usable data, or the merge threw; stored data is preserved. */
         FAILED,
+        /**
+         * WorldTides refused the account (key, credits or rate limit), so nothing was stored and no other
+         * location should be asked for.
+         */
+        ACCOUNT_REFUSED,
         /** The WorldTides API key is not configured, so nothing was attempted. */
         NOT_CONFIGURED
     }
@@ -47,6 +52,15 @@ public record TideFetchResult(Status status, TideSourceChange change) {
      */
     public static TideFetchResult failed() {
         return new TideFetchResult(Status.FAILED, null);
+    }
+
+    /**
+     * A fetch WorldTides refused on the account's behalf.
+     *
+     * @return the result
+     */
+    public static TideFetchResult accountRefused() {
+        return new TideFetchResult(Status.ACCOUNT_REFUSED, null);
     }
 
     /**

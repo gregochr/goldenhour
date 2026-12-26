@@ -88,7 +88,7 @@ public class CoastalTideFactsBuilder {
         // It did: a lunar-only test here found nothing on a king run's lagging days, so those cards
         // rendered with no figures beneath them.
         Candidate rep = selectRepresentative(day, coastalLocations,
-                KingTideHotTopicStrategy::isTidal,
+                TideTopicSupport::isTidal,
                 CoastalTideFactsBuilder::highWaterMetric);
         return rep == null ? null : buildKingFacts(rep, day.date());
     }
@@ -105,7 +105,7 @@ public class CoastalTideFactsBuilder {
         // a pill whose label the caller has already settled, so a narrower rule here cannot suppress
         // the card — only strand it without its figures.
         Candidate rep = selectRepresentative(day, coastalLocations,
-                KingTideHotTopicStrategy::isTidal,
+                TideTopicSupport::isTidal,
                 CoastalTideFactsBuilder::rangeMetric);
         return rep == null ? null : buildSpringFacts(rep, day.date());
     }

@@ -694,4 +694,73 @@ class AsOfEventResolverTest {
             verify(forecastEvaluationRepository, never()).findScoredByEventInstant(any(), any(), any(), any());
         }
     }
+
+    @Nested
+    @DisplayName("what one call reads, and how often")
+    class ReadsOnce {
+
+        @Test
+        @DisplayName("two canopy places of a region with no durable entry read it once between them")
+        void absentEntryIsReadOnce() {
+            LocationEntity a = place(30L, "A", LocationType.WOODLAND);
+            LocationEntity b = place(31L, "B", LocationType.BLUEBELL);
+            when(evaluationViewService.getLiveScoresForEnrichmentBulk(DAY, DAY, Set.of(TYPE)))
+                    .thenReturn(Map.of(REGION + "|" + DAY + "|" + TYPE, Map.of(
+                            "A", served("A", 4, BEFORE, CYCLE), "B", served("B", 2, BEFORE, CYCLE))));
+            when(briefingEvaluationService.getCachedEntryUpdatedAt(REGION, DAY, TYPE)).thenReturn(Optional.empty());
+
+            resolver.resolveAll(List.of(a, b), DAY, TYPE, loc -> EVENT);
+
+            verify(briefingEvaluationService).getCachedEntryUpdatedAt(REGION, DAY, TYPE);
+            verify(pipelineRunRepository, never()).findFirstByTriggerTimeOrderByIdAsc(CYCLE);
+        }
+
+        @Test
+        @DisplayName("two places sharing a submission instant no cycle has look it up once")
+        void absentCycleIsLookedUpOnce() {
+            LocationEntity a = place(30L, "A", LocationType.LANDSCAPE);
+            LocationEntity b = place(31L, "B", LocationType.LANDSCAPE);
+            when(evaluationViewService.getLiveScoresForEnrichmentBulk(DAY, DAY, Set.of(TYPE)))
+                    .thenReturn(Map.of(REGION + "|" + DAY + "|" + TYPE, Map.of(
+                            "A", served("A", 4, BEFORE, CYCLE), "B", served("B", 2, BEFORE, CYCLE))));
+            when(pipelineRunRepository.findFirstByTriggerTimeOrderByIdAsc(CYCLE)).thenReturn(Optional.empty());
+
+            resolver.resolveAll(List.of(a, b), DAY, TYPE, loc -> EVENT);
+
+            verify(pipelineRunRepository).findFirstByTriggerTimeOrderByIdAsc(CYCLE);
+        }
+
+        @Test
+        @DisplayName("rows, then skips, both up to the latest event and for every place in order, "
+                + "then the served read")
+        void lookupsAndTheirArguments() {
+            LocationEntity a = place(30L, "A", LocationType.LANDSCAPE);
+            LocationEntity b = place(31L, "B", LocationType.LANDSCAPE);
+            Instant later = EVENT.plusSeconds(120);
+
+            Map<Long, AsOfEvent> out = resolver.resolveAll(List.of(b, a), DAY, TYPE,
+                    loc -> loc == a ? EVENT : later);
+
+            assertThat(out.keySet()).containsExactly(31L, 30L);
+            org.mockito.InOrder order = org.mockito.Mockito.inOrder(forecastEvaluationRepository,
+                    dispositionRepository, evaluationViewService);
+            order.verify(forecastEvaluationRepository)
+                    .findScoredByEventInstant(List.of(31L, 30L), DAY, TYPE, later);
+            order.verify(dispositionRepository)
+                    .findStabilitySkipInstantsUpTo(List.of("B", "A"), DAY, "SUNRISE", later);
+            order.verify(evaluationViewService).getLiveScoresForEnrichmentBulk(DAY, DAY, Set.of(TYPE));
+            order.verifyNoMoreInteractions();
+        }
+
+        @Test
+        @DisplayName("places with no region never trigger the bulk served read")
+        void unregionedNeverReadsServed() {
+            LocationEntity loc = LocationEntity.builder().id(11L).name("Nowhere").lat(1).lon(1)
+                    .locationType(Set.of(LocationType.LANDSCAPE)).build();
+
+            resolver.resolveAll(List.of(loc), DAY, TYPE, place -> EVENT);
+
+            org.mockito.Mockito.verifyNoInteractions(evaluationViewService);
+        }
+    }
 }

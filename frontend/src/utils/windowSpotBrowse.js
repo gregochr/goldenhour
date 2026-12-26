@@ -1,5 +1,5 @@
 import { SKY_SUBJECT_TYPES, locationTypeLabel } from './locationTypes.js';
-import { gateSpotsByReach } from './reachLens.js';
+import { gateSpotsByReach, tierById } from './reachLens.js';
 import { ANY_RATING_ID, RATING_FLOORS, gateSpotsByRating, ratingFloorById } from './ratingLens.js';
 import { compareSpots } from './windowFirstSpots.js';
 
@@ -229,4 +229,34 @@ export function browseEmptyLine(args) {
 export function browseCountLine(visible, total) {
   if (visible >= total) return `${visible} spot${visible === 1 ? '' : 's'}`;
   return `${visible} of ${total}`;
+}
+
+/**
+ * Whether the dialog is now showing more than the page behind it: either of its two inherited lenses is LOOSER than the
+ * bar's.
+ *
+ * <p>Keyed on DIRECTION, not on difference. {@code tierId !== barTierId} fires just as readily when the reader has
+ * tightened the sheet below the bar's tier, and "widened for browsing" over a list that is shorter than the strip behind
+ * it is simply false. A null limit is the loosest of all, so it compares as +∞ rather than as absent.
+ *
+ * <p>Both axes, since P15c: the floor is inherited too, and loosening it shows the reader spots the page behind the
+ * dialog is hiding. That is the same statement about the same dialog, and marking only one of the two ways to reach it
+ * would leave the other silent.
+ *
+ * @param {object} choices
+ * @param {string} choices.tierId the sheet's drive tier
+ * @param {string} choices.barTierId the bar's
+ * @param {string} choices.ratingFloorId the sheet's rating floor
+ * @param {string} choices.barFloorId the bar's
+ * @returns {boolean}
+ */
+export function isWidened({
+  tierId, barTierId, ratingFloorId, barFloorId,
+}) {
+  const limitMinutes = tierById(tierId)?.limitMinutes ?? null;
+  const barLimit = tierById(barTierId)?.limitMinutes ?? null;
+  const barFloor = browseFloorById(barFloorId)?.min ?? null;
+  const floorMin = browseFloorById(ratingFloorId)?.min ?? null;
+  return (limitMinutes ?? Infinity) > (barLimit ?? Infinity)
+    || (floorMin ?? 0) < (barFloor ?? 0);
 }

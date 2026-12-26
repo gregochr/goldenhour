@@ -1,5 +1,6 @@
 import { useMemo, useRef } from 'react';
 import PropTypes from 'prop-types';
+import { useOlderDayFailureLine } from '../../context/OlderDayFailureContext.jsx';
 import { useOutsideDismiss } from '../../hooks/useOutsideDismiss.js';
 import { useRowFocusRescue } from '../../hooks/useRowFocusRescue.js';
 import { useFitToFrame } from '../../hooks/useFitToFrame.js';
@@ -15,7 +16,8 @@ import {
   HighWaterVerdict, KindChip, Medallion, StepTick, VerdictCell,
 } from './WindowControlParts.jsx';
 import {
-  useBetterFit, useFlashPhase, useMenuScroll, useOpenState, usePulldownFocus, useWindowActions,
+  useBetterFit, useClearOlderDayFailure, useFlashPhase, useMenuScroll, useOpenState, usePulldownFocus, useUnsaidLine,
+  useWindowActions,
 } from './useWindowControl.js';
 import {
   noStoredLineOf, nightPillName, pillPopupProps, prevDescribedBy, prevLabel, showEarlierGroup, splitDayGroups,
@@ -142,9 +144,15 @@ export default function WindowControl(props) {
   // So does a day that loaded empty: its line is the group's content when nothing else is (the T-4 floor).
   const noStoredLine = noStoredLineOf(emptyOlderDayLabel);
   const actions = useWindowActions({
-    events, activeIndex, onSelect, setOpen, open, rootRef, pillRef, betterRef, betterNext,
+    events, activeIndex, onSelect, setOpen, open, rootRef, menuRef, pillRef, betterRef, betterNext,
     loadable, loading, prevLoads, atStart, atEnd, onLoadOlderDay, registerStep,
   });
+
+  // A failed older-day load, said here until a retry, another window or the view closing.
+  useClearOlderDayFailure(active?.id, loading);
+  const failedLine = useOlderDayFailureLine({ loadable, loading, olderDayLabel, todayStr });
+
+  const unsaidLine = useUnsaidLine(noStoredLine, failedLine, atStart);
 
   // Genuinely nothing to show — no briefing, no forecast domain, nothing fetched yet. Distinct
   // from `!active` below: an EMPTY list has no dropdown to offer either, where a non-empty list
@@ -159,6 +167,7 @@ export default function WindowControl(props) {
         ...position, activeVerdict, noStoredLine, listScope, listScopeText, earlierGroups, laterGroups,
         pulldown, pulldownOpen, pulldownToggleRef,
         isMobile, open, setOpen, rootRef, menuRef, pillRef, betterRef, betterHadFocus, flashPhase, showBetter, rowFocus, actions,
+        failedLine, unsaidLine,
       }}
     />
   );
@@ -168,8 +177,10 @@ export default function WindowControl(props) {
 function ControlView({ view }) {
   const {
     events, activeIndex, verdicts, atStart, atEnd, onlyOneWindow, prevLoads, olderDayLabel, noStoredLine, loading,
-    open, setOpen, rootRef, betterRef, betterHadFocus, flashPhase, showBetter, actions,
+    open, setOpen, rootRef, betterRef, betterHadFocus, flashPhase, showBetter, actions, failedLine, isMobile,
   } = view;
+  // The failure takes the "is better" line's slot, on the widths that draw it.
+  const showFailed = Boolean(failedLine) && !isMobile;
   return (
     // The div itself is not interactive — every real affordance inside it (the pill, the two
     // steppers, each dropdown row) is a native `<button>`. `onKeyDown` here exists purely to
@@ -182,7 +193,7 @@ function ControlView({ view }) {
       ref={rootRef}
       data-testid="wf-win-control"
       className="wf-win-control"
-      data-better={showBetter ? '' : undefined}
+      data-better={showBetter || showFailed ? '' : undefined}
       data-flash={flashPhase}
       onKeyDown={actions.onKeyDown}
     >
@@ -203,7 +214,11 @@ function ControlView({ view }) {
 
       <WindowPill {...pillProps(view)} />
 
-      {showBetter && (
+      {showFailed && (
+        <span data-testid="wf-win-failed" className="wf-win-failed">{failedLine}</span>
+      )}
+
+      {showBetter && !showFailed && (
         <BetterLine
           betterRef={betterRef}
           hadFocusRef={betterHadFocus}
@@ -246,13 +261,13 @@ function pillProps(view) {
 
 /** The open menu's props, picked from the view model. */
 function menuProps(view) {
-  const { actions, active, loadable, loading, noStoredLine, olderDayLabel } = view;
+  const { actions, active, loadable, loading, noStoredLine, olderDayLabel, failedLine } = view;
   return {
     menuRef: view.menuRef,
     split: !view.isMobile,
     head: {
       showEarlier: showEarlierGroup(view.earlierGroups, loadable, noStoredLine),
-      noStoredLine, loadable, loading, olderDayLabel, onLoadOlder: actions.loadOlder,
+      noStoredLine, failedLine, loadable, loading, olderDayLabel, onLoadOlder: actions.loadOlder,
     },
     list: {
       earlierGroups: view.earlierGroups, laterGroups: view.laterGroups, listScope: view.listScope, listScopeText: view.listScopeText,
@@ -323,11 +338,11 @@ function PulldownDoor({ view }) {
 PulldownDoor.propTypes = { view: PropTypes.object.isRequired };
 
 function StatusLines({ view }) {
-  const { loading, olderDayLoadingLabel, noStoredLine, onlyOneWindow } = view;
+  const { loading, olderDayLoadingLabel, unsaidLine, onlyOneWindow, failedLine } = view;
   return (
     <>
       <span role="status" id="wf-win-status" className="sr-only" data-testid="wf-win-status">
-        {statusText(loading, olderDayLoadingLabel, noStoredLine)}
+        {statusText(loading, olderDayLoadingLabel, unsaidLine, failedLine)}
       </span>
       {onlyOneWindow && (
         <span id="wf-win-only" className="sr-only" data-testid="wf-win-only">Only one window</span>

@@ -1,9 +1,8 @@
 import { useState } from 'react';
 
 /**
- * The state one form keeps for its own Turnstile widget. Registration and the waitlist each call this:
- * the register step's token is spent by the failed register call, and the two widgets are never mounted
- * together.
+ * The state one form keeps for its own Turnstile widget. Each form that sends a token calls this for
+ * itself: the failed call spends the token, and no two widgets are mounted together.
  *
  * <p>The setters are React's own, so a caller may name them one by one. {@code reset} is made afresh each
  * render and must never go in a dependency list.

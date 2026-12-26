@@ -13,7 +13,9 @@ describe('subscribeToRunProgress', () => {
   it('listens for run-expired as well as the three progress events, and closes on either end', () => {
     const [onTask, onSummary, onComplete, onError, onExpired] = [vi.fn(), vi.fn(), vi.fn(), vi.fn(), vi.fn()];
 
-    subscribeToRunProgress(7, onTask, onSummary, onComplete, onError, onExpired);
+    subscribeToRunProgress(7, {
+      onTaskUpdate: onTask, onRunSummary: onSummary, onRunComplete: onComplete, onError, onRunExpired: onExpired,
+    });
 
     expect(createEventSource).toHaveBeenCalledWith(
       '/api/forecast/run/7/progress',

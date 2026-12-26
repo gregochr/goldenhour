@@ -64,8 +64,8 @@ describe('AskErrorState — the failure state', () => {
 
     expect(screen.getByTestId('ask-error-text')).toHaveTextContent('Couldn’t answer just now. No question used.');
     expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
-    expect(ctx.phase).toBe('error');
-    expect(ctx.typedDisabled).toBe(false);
+    expect(ctx.current.phase).toBe('error');
+    expect(ctx.current.typedDisabled).toBe(false);
   });
 
   it('retry asks the same question again, with the same context, and shows the answer', async () => {
@@ -102,7 +102,7 @@ describe('AskErrorState — the failure state', () => {
     ask.mockResolvedValue({ answerable: true, kind: 'own' });
     await tryAsk();
 
-    expect(ctx.phase).toBe('error');
+    expect(ctx.current.phase).toBe('error');
     expect(screen.queryByTestId('ask-summary')).toBeNull();
   });
 

@@ -165,19 +165,10 @@ public class CaffeineAskAnswerCache implements AskAnswerCache {
     @Override
     public void store(AskQuestion question, AskSnapshot snapshot, AskUserContext user,
             AskOutcome outcome) {
-        if (outcome == null || outcome.status() != AskOutcome.Status.OK || outcome.answer() == null
-                || !outcome.answer().answerable()) {
-            return;
-        }
-        if (outcome.uncacheable()) {
-            // A night answer is never stored (ask-night plan §2.2): the key carries no role, so one asker's
-            // figures could reach another, and the facts behind it move under the TTL.
+        if (!isStorable(outcome)) {
             return;
         }
         AskAnswer answer = outcome.answer();
-        if (answer.picks().isEmpty() && answer.events().isEmpty()) {
-            return;
-        }
         // A shared answer has no owner; a personal one is kept for its asker alone.
         Long owner = null;
         String favourites = null;
@@ -199,6 +190,21 @@ public class CaffeineAskAnswerCache implements AskAnswerCache {
             // is skipped for them): keep it under their own key too, so their repeat question still hits.
             entries.put(key(question, snapshot, user.userId(), user.favouritesFingerprint()), stored);
         }
+    }
+
+    /** Whether the outcome is an answer the cache may keep at all, whoever asked. */
+    private static boolean isStorable(AskOutcome outcome) {
+        if (outcome == null || outcome.status() != AskOutcome.Status.OK || outcome.answer() == null
+                || !outcome.answer().answerable()) {
+            return false;
+        }
+        if (outcome.uncacheable()) {
+            // A night answer is never stored (ask-night plan §2.2): the key carries no role, so one asker's
+            // figures could reach another, and the facts behind it move under the TTL.
+            return false;
+        }
+        AskAnswer answer = outcome.answer();
+        return !answer.picks().isEmpty() || !answer.events().isEmpty();
     }
 
     /**

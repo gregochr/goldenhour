@@ -48,6 +48,17 @@ export function formatReportedAt(isoTimestamp, now = new Date()) {
   return `${formatInstantUk(reported, { day: 'numeric', month: 'short' })} ${time}`;
 }
 
+/** What the banner prints from a sighting's optional fields, apart from its age. */
+function bannerFacts(sighting) {
+  const observer = sighting.observerLocation || null;
+  return {
+    accent: sighting.hexColour || 'var(--color-astro)',
+    observerText: observer && sighting.source ? `${observer} via ${sighting.source}` : observer,
+    lookDirection: sighting.lookDirection || null,
+    darkSkyCount: sighting.darkSkyLocationCount ?? 0,
+  };
+}
+
 /**
  * Full-width noctilucent-cloud sighting banner.
  *
@@ -84,17 +95,10 @@ export default function NlcSightingBanner({ eligible = false }) {
   const dismissKey = sighting.reportedAt || 'active';
   if (dismissedKey === dismissKey) return null;
 
-  const accent = sighting.hexColour || 'var(--color-astro)';
-  const reportedLabel = formatReportedAt(sighting.reportedAt);
-  const observer = sighting.observerLocation || null;
-  const source = sighting.source || null;
-  const lookDirection = sighting.lookDirection || null;
-  const darkSkyCount = sighting.darkSkyLocationCount ?? 0;
-
-  const sevLabel = <Facts items={['Sighting', reportedLabel]} />;
-  const observerText = observer
-    ? (source ? `${observer} via ${source}` : observer)
-    : null;
+  const {
+    accent, observerText, lookDirection, darkSkyCount,
+  } = bannerFacts(sighting);
+  const sevLabel = <Facts items={['Sighting', formatReportedAt(sighting.reportedAt)]} />;
 
   /**
    * Hides the banner for this report. The ✕ unmounts with it, and focus on a node that goes falls to `<body>`, so it

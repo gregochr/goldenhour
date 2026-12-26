@@ -235,6 +235,23 @@ function pickTopServedOrder(records) {
   return best;
 }
 
+/** The record the window's word is taken from: the shaped lead, the served reach order, or the best mean. */
+function leadRecord(records, shapedLeads, windowLeadKey) {
+  if (shapedLeads instanceof Map) return pickShapedTop(records, shapedLeads.get(windowLeadKey) ?? null);
+  // A record carrying `reachRank` is the reach answer's (R3): ranked by the server's own order, not re-ranked here.
+  const reachRanked = records.length > 0 && records.every((record) => Number.isInteger(record.reachRank));
+  return reachRanked ? pickTopServedOrder(records) : pickTopEligibleRegion(records);
+}
+
+/** How many OTHER records carry the lead's tier. */
+function sharingCountOf(records, top, tier) {
+  let count = 0;
+  for (const record of records) {
+    if (record !== top && resolveRegionDisplay(record) === tier) count += 1;
+  }
+  return count;
+}
+
 /**
  * One window's verdict, the region it is true of, and how many other in-scope regions share it.
  *
@@ -315,11 +332,7 @@ export function windowVerdict({
     if (record) records.push(record);
   }
 
-  // A record carrying `reachRank` is the reach answer's (R3): ranked by the server's own order, not re-ranked here.
-  const reachRanked = records.length > 0 && records.every((record) => Number.isInteger(record.reachRank));
-  const top = shapedLeads instanceof Map
-    ? pickShapedTop(records, shapedLeads.get(`${date}|${targetType}`) ?? null)
-    : (reachRanked ? pickTopServedOrder(records) : pickTopEligibleRegion(records));
+  const top = leadRecord(records, shapedLeads, `${date}|${targetType}`);
   if (!top) return null;
 
   // Through the app's shared helper, not `top.displayVerdict` raw: it prefers the served field and
@@ -329,10 +342,7 @@ export function windowVerdict({
   // rather than silently diverged from, and the convergence belongs to the phase that renders both
   // (map-landing-plan.md §3 L5).
   const tier = resolveRegionDisplay(top);
-  let sharingCount = 0;
-  for (const record of records) {
-    if (record !== top && resolveRegionDisplay(record) === tier) sharingCount += 1;
-  }
+  const sharingCount = sharingCountOf(records, top, tier);
 
   return {
     tier,

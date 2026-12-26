@@ -7,6 +7,7 @@ import com.gregochr.goldenhour.model.WarningsResponse;
 import com.gregochr.goldenhour.model.comingup.ComingUpCounts;
 import com.gregochr.goldenhour.model.comingup.ComingUpEntry;
 import com.gregochr.goldenhour.model.comingup.ComingUpResponse;
+import com.gregochr.goldenhour.service.AlmanacService;
 import com.gregochr.goldenhour.service.warnings.WarningService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -70,7 +71,20 @@ class ComingUpWarningMergerTest {
     }
 
     private static ComingUpResponse feed(ComingUpEntry... entries) {
-        return new ComingUpResponse(TODAY, null, new ComingUpCounts(2, 1, Map.of("coastal", 1)), List.of(entries));
+        return new ComingUpResponse(TODAY, null, new ComingUpCounts(2, 1, Map.of("coastal", 1)), List.of(entries),
+                false);
+    }
+
+    @Test
+    @DisplayName("merging warnings keeps the mark that a read failed")
+    void mergeKeepsTheDegradedMark() {
+        ComingUpResponse thin = new ComingUpResponse(TODAY, null, null, List.of(), true);
+        when(warningService.served()).thenReturn(enabled(beyond("W1")));
+
+        ComingUpResponse merged = merger.merge(thin, 90);
+
+        assertThat(merged.entries()).hasSize(1);
+        assertThat(merged.degraded()).isTrue();
     }
 
     @Test
@@ -218,7 +232,7 @@ class ComingUpWarningMergerTest {
     void midnightEndBst() {
         ComingUpWarningMerger summer = new ComingUpWarningMerger(warningService,
                 Clock.fixed(Instant.parse("2026-07-14T12:00:00Z"), ZoneOffset.UTC));
-        ComingUpResponse feed = new ComingUpResponse(LocalDate.of(2026, 7, 14), null, null, List.of());
+        ComingUpResponse feed = new ComingUpResponse(LocalDate.of(2026, 7, 14), null, null, List.of(), false);
         // Today 14 July, last scored day 17 July; 23:00Z on the 17th is 00:00 BST on the 18th.
         when(warningService.served()).thenReturn(enabled(
                 warning("W1", "AMBER", List.of("WIND"), "2026-07-15T08:00:00Z", "2026-07-17T23:00:00Z", null)));
@@ -249,7 +263,7 @@ class ComingUpWarningMergerTest {
         when(warningService.served()).thenReturn(enabled(beyond("W1"), beyond("W2")));
 
         ComingUpResponse merged = merger.merge(feed(), 90);
-        ComingUpResponse nullCounts = merger.merge(new ComingUpResponse(TODAY, null, null, List.of()), 90);
+        ComingUpResponse nullCounts = merger.merge(new ComingUpResponse(TODAY, null, null, List.of(), false), 90);
 
         assertThat(merged.counts().fixed()).isEqualTo(2);
         assertThat(merged.counts().forecast()).isEqualTo(3);
@@ -332,5 +346,93 @@ class ComingUpWarningMergerTest {
 
         assertThat(lite.entries()).isEqualTo(merged.entries());
         assertThat(lite.entries().getFirst().lightRowsWithheld()).isFalse();
+    }
+
+    @Test
+    @DisplayName("enabled with no warnings list: the same instance")
+    void nullWarningsList() {
+        ComingUpResponse feed = feed(almanac("spring-tide", TODAY.plusDays(10)));
+        when(warningService.served()).thenReturn(
+                new WarningsResponse(true, NOW, false, null, "https://example.test/", "Attribution"));
+
+        assertThat(merger.merge(feed, 90)).isSameAs(feed);
+    }
+
+    @Test
+    @DisplayName("a failing lookup is logged once at WARN")
+    void lookupFailureIsLogged() {
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(ComingUpWarningMerger.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> logs =
+                new ch.qos.logback.core.read.ListAppender<>();
+        when(warningService.served()).thenThrow(new IllegalStateException("db down"));
+        logs.start();
+        logger.addAppender(logs);
+        try {
+            merger.merge(feed(), 90);
+        } finally {
+            logger.detachAppender(logs);
+        }
+
+        assertThat(logs.list).singleElement().satisfies(e -> {
+            assertThat(e.getLevel()).isEqualTo(ch.qos.logback.classic.Level.WARN);
+            assertThat(e.getFormattedMessage())
+                    .isEqualTo("Coming up warning entries skipped for this serve: db down");
+        });
+    }
+
+    @Test
+    @DisplayName("today is the UK date: at 23:30 UTC in summer the scored days have already moved on")
+    void todayIsTheUkDate() {
+        ComingUpWarningMerger lateEvening = new ComingUpWarningMerger(warningService,
+                Clock.fixed(Instant.parse("2026-07-15T23:30:00Z"), ZoneOffset.UTC));
+        ComingUpResponse feed = feed();
+        // Today is 16 July in the UK, so the plan owns up to the 19th; by the UTC date it would stop at the 18th.
+        when(warningService.served()).thenReturn(enabled(
+                warning("W1", "AMBER", List.of("WIND"), "2026-07-16T08:00:00Z", "2026-07-19T12:00:00Z", null)));
+
+        assertThat(lateEvening.merge(feed, 90)).isSameAs(feed);
+    }
+
+    @Test
+    @DisplayName("the horizon's last day is in and the day after it is out")
+    void horizonLastDay() {
+        ComingUpResponse feed = feed();
+        when(warningService.served()).thenReturn(enabled(
+                warning("W1", "AMBER", List.of("WIND"), "2026-11-23T12:00:00Z", "2026-11-24T06:00:00Z", null)));
+
+        assertThat(merger.merge(feed, 5)).isSameAs(feed);
+        assertThat(merger.merge(feed, 6).entries()).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("days below the minimum count as one day: a warning already under way is still in")
+    void daysClampedUpToTheMinimum() {
+        when(warningService.served()).thenReturn(enabled(
+                warning("W1", "AMBER", List.of("WIND"), "2026-11-18T08:00:00Z", "2026-11-24T06:00:00Z", null)));
+
+        assertThat(merger.merge(feed(), 0).entries()).hasSize(1);
+        assertThat(merger.merge(feed(), -100).entries()).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("days above the maximum are cut to it: a warning starting after a year is out")
+    void daysClampedDownToTheMaximum() {
+        ComingUpResponse feed = feed();
+        LocalDate last = TODAY.plusDays(AlmanacService.MAX_DAYS - 1L);
+        when(warningService.served()).thenReturn(enabled(warning("W1", "AMBER", List.of("WIND"),
+                last.plusDays(1) + "T12:00:00Z", last.plusDays(2) + "T12:00:00Z", null)));
+
+        assertThat(merger.merge(feed, 100000)).isSameAs(feed);
+    }
+
+    @Test
+    @DisplayName("feature off adds nothing, even if the response carried warnings")
+    void featureOffIgnoresAList() {
+        ComingUpResponse feed = feed();
+        when(warningService.served()).thenReturn(new WarningsResponse(false, null, true, List.of(beyond("W1")),
+                "https://example.test/", "Attribution"));
+
+        assertThat(merger.merge(feed, 90)).isSameAs(feed);
     }
 }

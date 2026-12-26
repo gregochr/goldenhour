@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom';
 import PropTypes from 'prop-types';
+import { useOlderDayFailureLine } from '../../context/OlderDayFailureContext.jsx';
 import WindowControl from './WindowControl.jsx';
 import MapBestBetWhy from './MapBestBetWhy.jsx';
 import MapPulldownBlock, { pulldownHasContent } from './MapPulldownBlock.jsx';
@@ -58,6 +59,22 @@ function FindNoteRow({ note, onDismiss }) {
 FindNoteRow.propTypes = {
   note: PropTypes.shape({ text: PropTypes.string }).isRequired,
   onDismiss: PropTypes.func.isRequired,
+};
+
+/**
+ * The phone's copy of the failed older-day sentence, the LAST row of the group so that no line above it moves. Not a
+ * live region: the window control's status region says it. A press goes through to the map (the stylesheet).
+ */
+function PhoneFailedRow({ olderDay }) {
+  const line = useOlderDayFailureLine({
+    loadable: olderDay.canLoad, loading: Boolean(olderDay.loadingLabel), olderDayLabel: olderDay.label,
+  });
+  return line ? <div data-testid="wf-map-older-failed" className="wf-map-older-failed">{line}</div> : null;
+}
+
+PhoneFailedRow.propTypes = {
+  olderDay: PropTypes.shape({ canLoad: PropTypes.bool, label: PropTypes.string, loadingLabel: PropTypes.string })
+    .isRequired,
 };
 
 /**
@@ -153,6 +170,8 @@ export default function MapTopLeftChrome({
       {lens && <MapWarningLens ref={stripRef} {...lensProps} />}
       {find.area && <FindAreaRow area={find.area} onClear={find.onClearArea} />}
       {find.note && <FindNoteRow note={find.note} onDismiss={find.onDismissNote} />}
+      {/* The sheet's "Other windows" says it itself, so the row stands down while that is open. */}
+      {phone && !windowControl.pillOverride?.expanded && <PhoneFailedRow olderDay={olderDay} />}
     </div>
   );
 }
@@ -162,7 +181,7 @@ MapTopLeftChrome.propTypes = {
   toolbar: PropTypes.node,
   topicSky: PropTypes.arrayOf(PropTypes.shape({ type: PropTypes.string })),
   windowSlot: PropTypes.any,
-  windowControl: PropTypes.shape({}).isRequired,
+  windowControl: PropTypes.shape({ pillOverride: PropTypes.shape({ expanded: PropTypes.bool }) }).isRequired,
   olderDay: PropTypes.shape({}).isRequired,
   bestBet: PropTypes.shape({
     pick: PropTypes.any, open: PropTypes.bool, onToggle: PropTypes.func,

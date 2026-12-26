@@ -28,8 +28,6 @@ import java.util.function.Function;
 
 import static com.gregochr.goldenhour.service.ask.ReadyFixtures.oct;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -290,8 +288,8 @@ class AskReadyPrecomputeStepsTest {
         assertThat(messages().getFirst())
                 .isEqualTo("[ASK] Ready ALL/SNOW_TOPS had events or picks it may not carry; they were removed");
         ReadyQuestion.Offer offer = ReadyQuestion.SNOW_TOPS.offer(snapshot, AskScope.ALL).orElseThrow();
-        verify(store).upsert(eq("ALL"), eq(ReadyQuestion.SNOW_TOPS), eq(offer), eq(snowAnswer(SNOW)),
-                eq(snapshot.generatedAt()), isNull(), isNull(), eq(EvaluationModel.HAIKU));
+        verify(store).upsert(new AskReadyStore.Write("ALL", ReadyQuestion.SNOW_TOPS, offer, snowAnswer(SNOW),
+                snapshot.generatedAt(), null, null, EvaluationModel.HAIKU));
     }
 
     @Test
@@ -359,8 +357,8 @@ class AskReadyPrecomputeStepsTest {
 
         assertThat(result).isEqualTo(new AskReadyPrecompute.Result(1, 0, 0, null));
         ReadyQuestion.Offer offer = ReadyQuestion.BEST_NEXT.offer(snapshot, AskScope.ALL).orElseThrow();
-        verify(store).upsert(eq("ALL"), eq(ReadyQuestion.BEST_NEXT), eq(offer), eq(pick),
-                eq(snapshot.generatedAt()), isNull(), isNull(), eq(EvaluationModel.HAIKU));
+        verify(store).upsert(new AskReadyStore.Write("ALL", ReadyQuestion.BEST_NEXT, offer, pick,
+                snapshot.generatedAt(), null, null, EvaluationModel.HAIKU));
         verify(jobRunService).completeRun(job, 1, 0);
         assertThat(messages()).containsExactly(String.format(FINISHED, 1, 0, 0));
     }
@@ -371,8 +369,8 @@ class AskReadyPrecomputeStepsTest {
         AskAnswer pick = goodPick();
         engineAnswer = q -> okRun(pick);
         ReadyQuestion.Offer offer = ReadyQuestion.BEST_NEXT.offer(snapshot, AskScope.ALL).orElseThrow();
-        doThrow(new IllegalStateException("db down")).when(store).upsert(eq("ALL"), eq(ReadyQuestion.BEST_NEXT),
-                eq(offer), eq(pick), eq(snapshot.generatedAt()), isNull(), isNull(), eq(EvaluationModel.HAIKU));
+        doThrow(new IllegalStateException("db down")).when(store).upsert(new AskReadyStore.Write("ALL",
+                ReadyQuestion.BEST_NEXT, offer, pick, snapshot.generatedAt(), null, null, EvaluationModel.HAIKU));
 
         AskReadyPrecompute.Result result = service.precompute(null, PICK);
 
@@ -380,7 +378,7 @@ class AskReadyPrecomputeStepsTest {
         assertThat(messages()).containsExactly(
                 "[ASK] Ready ALL/BEST_NEXT could not be stored: java.lang.IllegalStateException: db down",
                 String.format(FINISHED, 0, 0, 1));
-        verify(store, never()).upsert(eq("ALL"), eq(ReadyQuestion.SNOW_TOPS), eq(offer), eq(pick),
-                eq(snapshot.generatedAt()), isNull(), isNull(), eq(EvaluationModel.HAIKU));
+        verify(store, never()).upsert(new AskReadyStore.Write("ALL", ReadyQuestion.SNOW_TOPS, offer, pick,
+                snapshot.generatedAt(), null, null, EvaluationModel.HAIKU));
     }
 }

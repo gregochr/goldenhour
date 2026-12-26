@@ -461,8 +461,10 @@ export default function WindowFirstHeatStrip(props) {
     const place = { '--c': column, '--r': row };
     // ⚠️ No canvas for an AWAY card, in either layout: it has no ratings to paint, and a canvas merely hidden
     // would still be in the measuring pass (a hidden one measures 0).
+    // The well carries the frame's aspect (the same number the painter is given) so the canvas has its final height
+    // before the coastline arrives and nothing below moves when it paints (`.wf-hc-cv canvas` in index.css).
     const well = !geoFailed && !card.away && (
-      <span data-testid="wf-heat-well" className="wf-hc-cv">
+      <span data-testid="wf-heat-well" className="wf-hc-cv" style={{ '--wf-thumb-aspect': frameAspect }}>
         <canvas
           aria-hidden="true"
           data-testid="wf-heat-canvas"
@@ -772,6 +774,7 @@ WindowFirstHeatStrip.propTypes = {
       solarEventTime: PropTypes.string,
       /** The preference-axis match, read by {@link bestReachLine} — `=== true` for a match. */
       tideAligned: PropTypes.bool,
+      tideGood: PropTypes.bool,
       /** The served state at the light this window — the glyph's own letter reads this on a
        * match (tide-window-plan.md §4 #21). */
       tideState: PropTypes.oneOf(['HIGH', 'MID', 'LOW']),

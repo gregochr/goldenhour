@@ -205,8 +205,8 @@ Checkstyle and SpotBugs gate those in CI.
   was defeating those guards, not satisfying them.
 
 - **Accumulated batch results are flushed before any failure path returns.**
-  `BatchResultProcessor` collects results in memory and they become durable
-  only in `flushAccumulated`. The stream's catch block used to `return`
+  `ForecastBatchPass` (`BatchResultProcessor`'s forecast loop) collects results in
+  memory and they become durable only in its `flushAccumulated`. The stream's catch block used to `return`
   before it, discarding every already-parsed (and already-billed) response.
   Flushing partial contents is safe because those writes merge, not replace.
   Residual, on purpose: responses the stream never returned are still lost

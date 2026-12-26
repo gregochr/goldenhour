@@ -667,6 +667,9 @@ function cardPick(pick, es) {
     : null;
 }
 
+/** The lens of a caller that has none: gates nothing and marks nothing. */
+const NO_LENS = Object.freeze({ limitMinutes: null, defaultLimitMinutes: null });
+
 /**
  * Builds the window cards for the rendered event set.
  *
@@ -731,7 +734,7 @@ function cardPick(pick, es) {
  */
 export function buildWindowCards(
   upcomingEvents, briefingDays, todayStr, tomorrowStr, travelDayDates, reachById,
-  lens = { limitMinutes: null, defaultLimitMinutes: null },
+  lens = NO_LENS,
   picksLocked = false,
 ) {
   const ctx = readLensContext(lens, reachById);

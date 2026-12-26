@@ -132,7 +132,7 @@ export default function useComingUpFeed(enabled, todayStr, warningsKey = '') {
     const isStale = () => runIdRef.current !== runId;
     // The inline async IIFE is this codebase's answer to `react-hooks/set-state-in-effect`: the
     // state changes happen inside the async body rather than in the effect's own synchronous run.
-    (async () => {
+    void (async () => {
       if (dayChanged) setStatus('loading');
       try {
         const data = await getAlmanac();

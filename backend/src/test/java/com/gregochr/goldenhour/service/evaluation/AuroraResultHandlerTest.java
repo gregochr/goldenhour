@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.service.evaluation;
 
+import static org.mockito.Mockito.doThrow;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -29,6 +30,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -42,6 +44,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -625,5 +628,73 @@ class AuroraResultHandlerTest {
     private static ModelUsage liveUsage(EvaluationModel model, CacheDiagnostics diagnostics) {
         return argThat(u -> u != null && u.model() == model && u.tokenUsage() != null && !u.batch()
                 && diagnostics.equals(u.cacheDiagnostics()));
+    }
+
+    @Test
+    @DisplayName("processBatchResponse: the call is logged before the candidates are looked up")
+    void processBatchResponse_logsBeforeCandidateLookup() {
+        when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4)).thenReturn(List.of());
+
+        ClaudeBatchOutcome outcome = ClaudeBatchOutcome.success(
+                "au-MODERATE-2026-04-16", "[]", TokenUsage.EMPTY, EvaluationModel.HAIKU);
+        handler.processBatchResponse(AlertLevel.MODERATE, outcome,
+                ResultContext.forBatch(99L, "msgbatch_x", BatchTriggerSource.SCHEDULED));
+
+        InOrder order = inOrder(jobRunService, locationRepository);
+        order.verify(jobRunService).logBatchResult(eq(99L), eq("msgbatch_x"), eq("au-MODERATE-2026-04-16"),
+                eq(new CallOutcome(true, null, null)),
+                eq(ModelUsage.batch(EvaluationModel.HAIKU, TokenUsage.EMPTY, outcome.cacheDiagnostics())),
+                eq(TargetEvent.NONE), eq(null));
+        order.verify(locationRepository).findByBortleClassLessThanEqualAndEnabledTrue(4);
+    }
+
+    @Test
+    @DisplayName("processBatchResponse: scored places come first, then each rejected place as 1★, "
+            + "with 100% cloud when triage gave none")
+    void processBatchResponse_rejectedFallbackShapeAndOrder() {
+        LocationEntity viable = loc(1L, "X");
+        LocationEntity known = loc(2L, "Y");
+        LocationEntity unknown = loc(3L, "Z");
+        when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(5))
+                .thenReturn(List.of(viable, known, unknown));
+        when(weatherTriageService.triage(List.of(viable, known, unknown))).thenReturn(
+                new WeatherTriageService.TriageResult(List.of(viable), List.of(known, unknown),
+                        Map.of(viable, 30, known, 88)));
+        AuroraForecastScore scored = new AuroraForecastScore(viable, 4, AlertLevel.STRONG, 30, "good", "");
+        when(claudeAuroraInterpreter.parseBatchResponse("raw", AlertLevel.STRONG, List.of(viable),
+                Map.of(viable, 30, known, 88))).thenReturn(List.of(scored));
+
+        AuroraBatchOutcome result = handler.processBatchResponse(AlertLevel.STRONG,
+                ClaudeBatchOutcome.success("au-STRONG-2026-04-16", "raw", TokenUsage.EMPTY,
+                        EvaluationModel.HAIKU),
+                ResultContext.forBatch(99L, "msgbatch_x", BatchTriggerSource.SCHEDULED));
+
+        assertThat(result).isEqualTo(AuroraBatchOutcome.ok(3));
+        verify(auroraStateCache).updateScores(List.of(scored,
+                new AuroraForecastScore(known, 1, AlertLevel.STRONG, 88,
+                        "Overcast at time of evaluation", "✗ Cloud cover: Overcast"),
+                new AuroraForecastScore(unknown, 1, AlertLevel.STRONG, 100,
+                        "Overcast at time of evaluation", "✗ Cloud cover: Overcast")));
+    }
+
+    @Test
+    @DisplayName("processBatchResponse: a failing cache write is reported as a failure, not thrown")
+    void processBatchResponse_cacheWriteThrows_returnsFailure() {
+        LocationEntity viable = loc(1L, "X");
+        when(locationRepository.findByBortleClassLessThanEqualAndEnabledTrue(4))
+                .thenReturn(List.of(viable));
+        when(weatherTriageService.triage(List.of(viable))).thenReturn(
+                new WeatherTriageService.TriageResult(List.of(viable), List.of(), Map.of(viable, 30)));
+        when(claudeAuroraInterpreter.parseBatchResponse("[]", AlertLevel.MODERATE, List.of(viable),
+                Map.of(viable, 30)))
+                .thenReturn(List.of());
+        doThrow(new RuntimeException("cache down")).when(auroraStateCache).updateScores(List.of());
+
+        AuroraBatchOutcome result = handler.processBatchResponse(AlertLevel.MODERATE,
+                ClaudeBatchOutcome.success("au-MODERATE-2026-04-16", "[]", TokenUsage.EMPTY,
+                        EvaluationModel.HAIKU),
+                ResultContext.forBatch(99L, "msgbatch_x", BatchTriggerSource.SCHEDULED));
+
+        assertThat(result).isEqualTo(AuroraBatchOutcome.failure("Score parsing failed: cache down"));
     }
 }

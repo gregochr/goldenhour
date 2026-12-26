@@ -3,6 +3,7 @@
  */
 import { ukDateStr, ukDateStrOffset, ukDayOffset, UK_ZONE } from './mapDates.js';
 import { appNow } from './rewind.js';
+import { compareText } from './compareText.js';
 
 const COMPASS_POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const COMPASS_POINTS_16 = [
@@ -41,7 +42,7 @@ export function formatDuration(milliseconds) {
  * @returns {number} Speed in miles per hour, rounded to one decimal place.
  */
 export function mpsToMph(mps) {
-  return Math.round(parseFloat(mps) * MS_TO_MPH * 10) / 10;
+  return Math.round(Number.parseFloat(mps) * MS_TO_MPH * 10) / 10;
 }
 
 /**
@@ -51,7 +52,7 @@ export function mpsToMph(mps) {
  * @returns {string} Compass point (e.g. "NE", "SW").
  */
 export function degreesToCompass(degrees) {
-  const index = Math.round(parseFloat(degrees) / 45) % 8;
+  const index = Math.round(Number.parseFloat(degrees) / 45) % 8;
   return COMPASS_POINTS[(index + 8) % 8];
 }
 
@@ -64,7 +65,7 @@ export function degreesToCompass(degrees) {
  * @returns {string} Compass point (e.g. "NNE", "WSW").
  */
 export function degreesToCompass16(degrees) {
-  const index = Math.round(parseFloat(degrees) / 22.5) % 16;
+  const index = Math.round(Number.parseFloat(degrees) / 22.5) % 16;
   return COMPASS_POINTS_16[(index + 16) % 16];
 }
 
@@ -134,10 +135,10 @@ const HAS_ZONE_SUFFIX = /(?:Z|[+-]\d{2}:?\d{2})$/;
  */
 export function parseUtcInstant(value) {
   if (!value) return null;
-  if (value instanceof Date) return isNaN(value.getTime()) ? null : value;
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
   if (typeof value !== 'string') return null;
   const d = new Date(HAS_ZONE_SUFFIX.test(value) ? value : `${value}Z`);
-  return isNaN(d.getTime()) ? null : d;
+  return Number.isNaN(d.getTime()) ? null : d;
 }
 
 /**
@@ -276,8 +277,8 @@ export function groupForecastsByLocation(forecasts) {
     if (!locationMap.has(name)) {
       locationMap.set(name, {
         name,
-        lat: parseFloat(forecast.locationLat),
-        lon: parseFloat(forecast.locationLon),
+        lat: Number.parseFloat(forecast.locationLat),
+        lon: Number.parseFloat(forecast.locationLon),
         evaluations: [],
       });
     }
@@ -395,7 +396,7 @@ export function colourForecastDates(locations) {
       if (entry?.sunrise || entry?.sunset) dates.add(date);
     }
   }
-  return [...dates].sort();
+  return [...dates].sort(compareText);
 }
 
 /**
@@ -441,7 +442,7 @@ export function formatTimestampUk(utcDateTimeStr) {
 export function formatRelativeTimeUk(utcDateTimeStr) {
   if (!utcDateTimeStr) return '';
   const d = new Date(utcDateTimeStr.endsWith('Z') ? utcDateTimeStr : utcDateTimeStr + 'Z');
-  if (isNaN(d.getTime())) return '';
+  if (Number.isNaN(d.getTime())) return '';
   const diffMin = Math.round((Date.now() - d.getTime()) / 60000);
   if (diffMin < 1) return 'just now';
   if (diffMin < 60) return `${diffMin}m ago`;
@@ -467,7 +468,7 @@ export function formatRelativeTimeUk(utcDateTimeStr) {
 export function formatElapsedSince(startedAtUtc, nowMs = Date.now()) {
   if (!startedAtUtc) return null;
   const d = new Date(startedAtUtc.endsWith('Z') ? startedAtUtc : startedAtUtc + 'Z');
-  if (isNaN(d.getTime())) return null;
+  if (Number.isNaN(d.getTime())) return null;
   const totalSec = Math.floor((nowMs - d.getTime()) / 1000);
   // A start in the future is clock skew between the browser and the server, not a negative
   // duration. Saying nothing is honest; "-3s elapsed" is not.

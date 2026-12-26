@@ -1,3 +1,5 @@
+import { windowsOf } from './windowKeys.js';
+
 /**
  * The briefing's per-window region glosses, indexed for lookup.
  *
@@ -29,18 +31,14 @@
  */
 export function buildRegionGlossIndex(days) {
   const index = new Map();
-  for (const day of Array.isArray(days) ? days : []) {
-    if (!day?.date) continue;
-    for (const summary of day.eventSummaries ?? []) {
-      if (!summary?.targetType) continue;
-      for (const region of summary.regions ?? []) {
-        if (!region?.regionName) continue;
-        const headline = region.glossHeadline || null;
-        const detail = region.glossDetail || null;
-        if (!headline && !detail) continue;
-        const key = `${day.date}|${summary.targetType}|${region.regionName}`;
-        if (!index.has(key)) index.set(key, { headline, detail });
-      }
+  for (const { summary, tail } of windowsOf(days)) {
+    for (const region of summary.regions ?? []) {
+      if (!region?.regionName) continue;
+      const headline = region.glossHeadline || null;
+      const detail = region.glossDetail || null;
+      if (!headline && !detail) continue;
+      const key = `${tail}|${region.regionName}`;
+      if (!index.has(key)) index.set(key, { headline, detail });
     }
   }
   return index;

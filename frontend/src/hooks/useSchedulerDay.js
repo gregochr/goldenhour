@@ -4,12 +4,24 @@ import { useVisiblePoll } from './useVisiblePoll.js';
 import { ukDateStr, shiftDateStr } from '../utils/mapDates.js';
 import { DAY_RANGE_DAYS, dayInRange } from '../utils/schedulerDay.js';
 import { dropInvalidDate, isSchedulerHash, readSchedulerQuery, writeSchedulerQuery } from '../utils/schedulerQuery.js';
+import useSettledPress from './useSettledPress.js';
 
 /** The note shown when midnight moves the oldest day out of the window and the reader is moved on. */
 export const OUTSIDE_WINDOW_NOTE = 'That day is now outside the 7-day window. Showing the oldest day.';
 
 /** The poll period for today's picture, and the tick that advances the Now line and notices midnight. */
 export const DAY_POLL_MS = 30_000;
+
+/** Whether the day held is the one viewed. A follower needs the UK day it is now, not the one that has just ended. */
+function isFreshDay(data, following, today, date) {
+  return data != null && (following ? data.isToday === true && data.date === today : data.date === date);
+}
+
+/** Whether a follower's served day has ended, so the new one should be asked for. */
+function hasRolledOver(data, following, clockMs) {
+  const dayEndMs = Date.parse(data?.dayEnd);
+  return following && data?.isToday === true && !Number.isNaN(dayEndMs) && clockMs >= dayEndMs;
+}
 
 /**
  * The Day's jobs tab's data and clock (scheduler-redesign-plan.md D13).
@@ -130,8 +142,7 @@ export default function useSchedulerDay(rootRef) {
   }, [following, date, load]);
 
   // Midnight: a reader following today moves on to the new day once the served day has ended.
-  const dayEndMs = Date.parse(data?.dayEnd);
-  const rolledOver = following && data?.isToday === true && !Number.isNaN(dayEndMs) && clockMs >= dayEndMs;
+  const rolledOver = hasRolledOver(data, following, clockMs);
   useEffect(() => {
     if (rolledOver) refresh();
   }, [rolledOver, tick, refresh]);
@@ -141,17 +152,17 @@ export default function useSchedulerDay(rootRef) {
     if (notice != null && date != null) writeSchedulerQuery({ date });
   }, [notice, date]);
 
-  const goTo = useCallback((target) => {
+  const press = useSettledPress();
+  const goTo = useCallback((target) => press(() => {
     const next = target === today ? null : target;
     writeSchedulerQuery({ date: next });
     setNotice(null);
     // The old day's error is not this day's: let its loading text show.
     setError(null);
     setDate(next);
-  }, [today]);
+  }), [today, press]);
 
-  // A reader following today needs the answer for the UK day it is now, not the one that has just ended.
-  const fresh = data != null && (following ? data.isToday === true && data.date === today : data.date === date);
+  const fresh = isFreshDay(data, following, today, date);
   const canPrev = viewDate > shiftDateStr(today, -DAY_RANGE_DAYS);
   const canNext = viewDate < shiftDateStr(today, DAY_RANGE_DAYS);
 

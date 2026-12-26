@@ -1,11 +1,15 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import PropTypes from 'prop-types';
 import PanelShell from '../data/PanelShell.jsx';
 import PanelSection from '../data/PanelSection.jsx';
 import KvList from '../data/KvList.jsx';
 import TravelRangeForm from './TravelRangeForm.jsx';
 import useTravelRangeForm from '../../hooks/useTravelRangeForm.js';
-import { deleteTravelDay, updateTravelDay } from '../../api/travelDayApi.js';
+import useRemoveRange from '../../hooks/useRemoveRange.js';
+import useTravelWrites from '../../hooks/useTravelWrites.js';
+import { reportRefusal, trackWrite } from '../../utils/travelWrites.js';
+import { BUSY_BUTTON } from '../../utils/busyButton.js';
+import { updateTravelDay } from '../../api/travelDayApi.js';
 import { PANEL_EDIT_FORM_ATTR } from '../../hooks/usePanelEscape.js';
 import { textButtonClass } from '../users/userFormClasses.js';
 import {
@@ -13,18 +17,37 @@ import {
 } from '../../utils/travelDays.js';
 
 /**
- * The panel while a range is being edited: the shared fields, saved with the PUT. A save closes the editor through
- * {@code onSaved}; a refusal shows under its field (or under the form when it names none).
+ * The panel while a range is being edited: the shared fields, saved with the PUT. A save calls {@code onSaved},
+ * saying whether this form is still shown; a refusal shows under its field (or under the form when it names none).
  */
-function RangeEditPanel({ range, title, meta, onSaved, onCancel, onClose, onSavingChange }) {
-  const { form, errors, formError, saving, set, submit } = useTravelRangeForm(
-    { startDate: range.startDate, endDate: range.endDate, note: range.note ?? '' },
-    async (payload) => { await updateTravelDay(range.id, payload); },
+function RangeEditPanel({
+  range, title, meta, held, onSaved, onCancel, onClose, onSavingChange,
+}) {
+  // Its own save may still be out, sent before this panel was opened; a second must not join it.
+  const { out } = useTravelWrites();
+  const busy = held || out.some((write) => write.kind === 'save' && write.id === range.id);
+  const served = { startDate: range.startDate, endDate: range.endDate, note: range.note ?? '' };
+  const {
+    form, errors, formError, saving, set, follow, submit, isShown,
+  } = useTravelRangeForm(
+    served,
+    async (payload) => { await trackWrite('save', range.id, updateTravelDay(range.id, payload)); },
     'Failed to save travel range',
     onSavingChange,
+    (message, days) => reportRefusal({
+      kind: 'save', id: range.id, days, message,
+    }),
   );
+  // The range can change under an open form (an earlier save read back): each field not typed in follows it.
+  const [seen, setSeen] = useState(served);
+  if (Object.keys(served).some((field) => served[field] !== seen[field])) {
+    setSeen(served);
+    Object.keys(served).filter((field) => form[field] === seen[field])
+      .forEach((field) => follow(field, served[field]));
+  }
   async function handleSave() {
-    if (await submit()) onSaved();
+    if (busy) return;
+    if (await submit()) onSaved(isShown());
   }
   const footer = (
     <div className="flex items-center justify-end gap-3 px-[18px] py-3 max-[639px]:px-4">
@@ -34,11 +57,12 @@ function RangeEditPanel({ range, title, meta, onSaved, onCancel, onClose, onSavi
       <button
         type="submit"
         form="travel-edit-form"
-        className="btn-primary max-[639px]:min-h-11"
+        className={`btn-primary max-[639px]:min-h-11 ${BUSY_BUTTON}`}
         disabled={saving}
+        aria-disabled={busy && !saving ? 'true' : undefined}
         data-testid="travel-edit-save"
       >
-        {saving ? 'Saving\u2026' : 'Save'}
+        {saving || busy ? 'Saving\u2026' : 'Save'}
       </button>
     </div>
   );
@@ -70,10 +94,52 @@ RangeEditPanel.propTypes = {
   }).isRequired,
   title: PropTypes.string.isRequired,
   meta: PropTypes.string.isRequired,
+  held: PropTypes.bool.isRequired,
   onSaved: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,
   onClose: PropTypes.func.isRequired,
   onSavingChange: PropTypes.func.isRequired,
+};
+
+/**
+ * One row, as the design draws it (no mono section label over the same words): the words on the left, the danger Remove
+ * on the right, stacking when the panel is narrow. Its state is the panel's, so the editor covering it loses nothing.
+ */
+function RemoveRangeRow({ headingId, rangeId, removing, error, onRemove }) {
+  return (
+    <section
+      aria-labelledby={headingId}
+      className="px-[18px] py-[14px] max-[639px]:px-4"
+      data-testid="travel-panel-remove-section"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <div className="min-w-0 flex-1 basis-48">
+          <p id={headingId} className="text-ctl text-ink">Remove range</p>
+          <p className="mt-0.5 text-row text-ink-2">These days are forecast again from the next run.</p>
+        </div>
+        <button
+          type="button"
+          className="min-w-[6.75rem] rounded-lg border border-danger px-3 py-1.5 text-sm font-medium text-danger transition-colors hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-focus aria-disabled:opacity-40 max-[639px]:min-h-11"
+          aria-disabled={removing ? 'true' : undefined}
+          onClick={onRemove}
+          data-testid={`travel-day-delete-${rangeId}`}
+        >
+          {removing ? 'Removing…' : 'Remove'}
+        </button>
+      </div>
+      {error && (
+        <p className="mt-2 text-xs text-danger" role="alert" data-testid="travel-remove-error">{error}</p>
+      )}
+    </section>
+  );
+}
+
+RemoveRangeRow.propTypes = {
+  headingId: PropTypes.string.isRequired,
+  rangeId: PropTypes.number.isRequired,
+  removing: PropTypes.bool.isRequired,
+  error: PropTypes.string.isRequired,
+  onRemove: PropTypes.func.isRequired,
 };
 
 /**
@@ -90,34 +156,19 @@ RangeEditPanel.propTypes = {
  * @param {() => void} props.onEditCancel closes it without saving
  * @param {() => void} props.onSaved called after a save, to reload the ranges and close the editor
  * @param {() => void} props.onRemoved called after the range was removed
+ * @param {boolean} [props.saveHeld] whether an earlier view's save of this range is still to be read back
+ * @param {boolean} [props.removeHeld] the same for its removal
  * @param {() => void} props.onClose closes the panel
  * @param {(saving: boolean) => void} props.onSavingChange told when a save or a remove starts and ends
  */
 export default function TravelRangePanel({
-  range, now, editing, onEditStart, onEditCancel, onSaved, onRemoved, onClose, onSavingChange,
+  range, now, editing, onEditStart, onEditCancel, onSaved, onRemoved, saveHeld = false, removeHeld = false,
+  onClose, onSavingChange,
 }) {
-  const [removing, setRemoving] = useState(false);
-  const [removeError, setRemoveError] = useState('');
-  const removeInFlight = useRef(false);
+  const { removing, removeError, remove } = useRemoveRange(range.id, {
+    held: removeHeld, onRemoved, onSavingChange,
+  });
   const removeHeadingId = useId();
-
-  async function handleRemove() {
-    if (removeInFlight.current) return;
-    removeInFlight.current = true;
-    setRemoving(true);
-    onSavingChange(true);
-    setRemoveError('');
-    try {
-      await deleteTravelDay(range.id);
-      onRemoved();
-    } catch {
-      setRemoveError('Failed to remove travel range');
-    } finally {
-      removeInFlight.current = false;
-      setRemoving(false);
-      onSavingChange(false);
-    }
-  }
 
   const title = rangeText(range, now);
   const meta = `${lengthText(range.startDate, range.endDate)} · ${whenText(range, now)}`;
@@ -127,6 +178,7 @@ export default function TravelRangePanel({
         range={range}
         title={title}
         meta={meta}
+        held={saveHeld}
         onSaved={onSaved}
         onCancel={onEditCancel}
         onClose={onClose}
@@ -147,8 +199,9 @@ export default function TravelRangePanel({
         action={(
           <button
             type="button"
-            className={textButtonClass}
-            onClick={onEditStart}
+            className={`${textButtonClass} aria-disabled:opacity-40 aria-disabled:cursor-not-allowed`}
+            aria-disabled={removing ? 'true' : undefined}
+            onClick={() => { if (!removing) onEditStart(); }}
             data-testid="travel-panel-edit"
           >
             Edit
@@ -168,32 +221,13 @@ export default function TravelRangePanel({
           This week shows these as Away. No forecast is generated for them, so nothing is rated.
         </p>
       </PanelSection>
-      {/* One row, as the design draws it (no mono section label over the same words): the words on the left, the
-          danger Remove on the right, stacking when the panel is narrow. */}
-      <section
-        aria-labelledby={removeHeadingId}
-        className="px-[18px] py-[14px] max-[639px]:px-4"
-        data-testid="travel-panel-remove-section"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-          <div className="min-w-0">
-            <p id={removeHeadingId} className="text-ctl text-ink">Remove range</p>
-            <p className="mt-0.5 text-row text-ink-2">These days are forecast again from the next run.</p>
-          </div>
-          <button
-            type="button"
-            className="rounded-lg border border-danger px-3 py-1.5 text-sm font-medium text-danger transition-colors hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-focus aria-disabled:opacity-40 max-[639px]:min-h-11"
-            aria-disabled={removing ? 'true' : undefined}
-            onClick={handleRemove}
-            data-testid={`travel-day-delete-${range.id}`}
-          >
-            {removing ? 'Removing…' : 'Remove'}
-          </button>
-        </div>
-        {removeError && (
-          <p className="mt-2 text-xs text-danger" role="alert" data-testid="travel-remove-error">{removeError}</p>
-        )}
-      </section>
+      <RemoveRangeRow
+        headingId={removeHeadingId}
+        rangeId={range.id}
+        removing={removing}
+        error={removeError}
+        onRemove={remove}
+      />
     </PanelShell>
   );
 }
@@ -211,6 +245,8 @@ TravelRangePanel.propTypes = {
   onEditCancel: PropTypes.func.isRequired,
   onSaved: PropTypes.func.isRequired,
   onRemoved: PropTypes.func.isRequired,
+  saveHeld: PropTypes.bool,
+  removeHeld: PropTypes.bool,
   onClose: PropTypes.func.isRequired,
   onSavingChange: PropTypes.func.isRequired,
 };

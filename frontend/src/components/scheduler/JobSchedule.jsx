@@ -4,8 +4,10 @@ import PanelSection from '../data/PanelSection.jsx';
 import KvList from '../data/KvList.jsx';
 import { SolarEditForm } from '../SolarScheduleControls.jsx';
 import CronTimesEditor from './CronTimesEditor.jsx';
+import EditorFooter from './EditorFooter.jsx';
 import FixedDelayEditor from './FixedDelayEditor.jsx';
-import { PANEL_EDIT_FORM_ATTR } from '../../hooks/usePanelEscape.js';
+import { PANEL_EDIT_FORM_ATTR, PANEL_SAVE_OUT_ATTR } from '../../hooks/usePanelEscape.js';
+import useFrozenCronModel from '../../hooks/useFrozenCronModel.js';
 import { describeSolarRuleCompact, isForecastCycleJob } from '../../utils/schedulerSolar.js';
 import { ReferenceValue } from './JobNextFires.jsx';
 import {
@@ -16,16 +18,23 @@ import {
   describeCron,
   describeFixedDelay,
 } from '../../utils/schedulerView.js';
-import { cronEditorModel } from '../../utils/schedulerEdit.js';
+import { saveFailureText } from '../../utils/schedulerEdit.js';
 import { inputClass, textButtonClass } from '../users/userFormClasses.js';
 
-/** The inline editor for a cron or fixed-delay job: one field, and under it the cron's reading, live as it is typed. */
-function InlineScheduleForm({ job, onSave, onCancel }) {
+/**
+ * The inline editor for a cron or fixed-delay job: one field, and under it the cron's reading, live as it is typed.
+ * Save is off while the field is blank (the server refuses that, and the form says so) or as stored.
+ */
+function InlineScheduleForm({ job, onSave, onCancel, onFailed }) {
   const isCron = job.scheduleType === SCHEDULE_CRON;
   const [value, setValue] = useState(isCron ? job.cronExpression : String(job.fixedDelayMs));
   const [error, setError] = useState(null);
+  const [saving, setSaving] = useState(false);
   const sending = useRef(false);
   const root = useRef(null);
+  const blank = !value.trim();
+  const unchanged = value.trim() === (isCron ? job.cronExpression.trim() : String(job.fixedDelayMs));
+  const blankId = `edit-blank-${job.jobKey}`;
 
   // Opening the editor replaces the row the reader pressed Edit on: put focus in its field.
   useEffect(() => {
@@ -35,20 +44,29 @@ function InlineScheduleForm({ job, onSave, onCancel }) {
   const handleSave = async () => {
     if (sending.current) return;
     sending.current = true;
+    setSaving(true);
     setError(null);
     try {
       await onSave(job, value);
-    } catch {
-      setError(`Couldn't save ${job.displayName}'s schedule.`);
+    } catch (err) {
+      const message = saveFailureText(job, err);
+      setError(message);
+      onFailed(message);
     } finally {
       // Whatever happened, the next press must reach the handler: a save that returns with the editor still open
       // (nothing sent) must not leave Save dead.
       sending.current = false;
+      setSaving(false);
     }
   };
 
   return (
-    <div ref={root} className="flex flex-col gap-2" {...{ [PANEL_EDIT_FORM_ATTR]: '' }} data-testid={`inline-edit-${job.jobKey}`}>
+    <div
+      ref={root}
+      className="flex flex-col gap-2"
+      {...{ [PANEL_EDIT_FORM_ATTR]: '', [PANEL_SAVE_OUT_ATTR]: saving ? '' : undefined }}
+      data-testid={`inline-edit-${job.jobKey}`}
+    >
       <label className="flex flex-col gap-1 text-xs text-ink-2" htmlFor={`edit-input-${job.jobKey}`}>
         {isCron ? 'Cron expression (UTC unless the job says otherwise)' : 'Delay in milliseconds'}
         <input
@@ -56,6 +74,9 @@ function InlineScheduleForm({ job, onSave, onCancel }) {
           type="text"
           value={value}
           onChange={(e) => setValue(e.target.value)}
+          disabled={saving}
+          aria-invalid={blank}
+          aria-describedby={blank ? blankId : undefined}
           aria-label={`${job.displayName} schedule`}
           className={`${inputClass} tabular-nums`}
           data-testid={`edit-input-${job.jobKey}`}
@@ -66,29 +87,19 @@ function InlineScheduleForm({ job, onSave, onCancel }) {
           {describeCron(value, job.timeZone)}
         </span>
       )}
-      {error && (
-        <p className="text-xs text-danger" role="alert" data-testid={`inline-edit-error-${job.jobKey}`}>
-          {error}
+      {blank && (
+        <p id={blankId} className="text-xs text-danger" role="alert" data-testid={blankId}>
+          Enter a cron expression; it cannot be blank.
         </p>
       )}
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={handleSave}
-          className="btn-primary text-xs max-[639px]:min-h-11"
-          data-testid={`save-btn-${job.jobKey}`}
-        >
-          Save
-        </button>
-        <button
-          type="button"
-          onClick={onCancel}
-          className={textButtonClass}
-          data-testid={`cancel-btn-${job.jobKey}`}
-        >
-          Cancel
-        </button>
-      </div>
+      <EditorFooter
+        jobKey={job.jobKey}
+        error={error}
+        saveDisabled={blank || unchanged}
+        saving={saving}
+        onSave={handleSave}
+        onCancel={onCancel}
+      />
     </div>
   );
 }
@@ -104,7 +115,149 @@ InlineScheduleForm.propTypes = {
   }).isRequired,
   onSave: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,
+  onFailed: PropTypes.func.isRequired,
 };
+
+/**
+ * The editor an edit opens, by schedule type: the sun-relative form, the fixed-delay presets, the cron times editor
+ * when {@code cronModel} was frozen for one, else (an hourly cron, or any cron describeCron cannot read as clock
+ * times) the raw field.
+ */
+function ScheduleEditor({ job, cronModel, onCancel, onSolarSaved, onPartial, onInlineSave, onLateFailure }) {
+  // An editor still open says its own failure. One the reader has left (another job was opened) hands it up.
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => { open.current = false; };
+  }, []);
+  const onFailed = (message) => { if (!open.current) onLateFailure(message); };
+
+  if (job.scheduleType === SCHEDULE_SOLAR) {
+    return (
+      <div {...{ [PANEL_EDIT_FORM_ATTR]: '' }}>
+        <SolarEditForm
+          job={job}
+          onCancel={onCancel}
+          onSaved={onSolarSaved}
+          onPartial={onPartial}
+          onFailed={onFailed}
+        />
+      </div>
+    );
+  }
+  if (job.scheduleType === SCHEDULE_FIXED_DELAY) {
+    return <FixedDelayEditor job={job} onSave={onInlineSave} onCancel={onCancel} onFailed={onFailed} />;
+  }
+  if (cronModel) {
+    return (
+      <CronTimesEditor job={job} model={cronModel} onSave={onInlineSave} onCancel={onCancel} onFailed={onFailed} />
+    );
+  }
+  return <InlineScheduleForm job={job} onSave={onInlineSave} onCancel={onCancel} onFailed={onFailed} />;
+}
+
+ScheduleEditor.propTypes = {
+  job: PropTypes.shape({
+    jobKey: PropTypes.string.isRequired,
+    scheduleType: PropTypes.string,
+  }).isRequired,
+  cronModel: PropTypes.object,
+  onCancel: PropTypes.func.isRequired,
+  onSolarSaved: PropTypes.func.isRequired,
+  onPartial: PropTypes.func.isRequired,
+  onInlineSave: PropTypes.func.isRequired,
+  onLateFailure: PropTypes.func.isRequired,
+};
+
+/** A sun-relative job's rows: the rule in words, what it is computed against, and the cron it falls back to. */
+function solarRows(job, preview) {
+  return [
+    {
+      label: 'Rule',
+      testId: `solar-line-${job.jobKey}`,
+      value: (
+        <>
+          <span data-testid={`solar-rule-${job.jobKey}`}>
+            {describeSolarRuleCompact(job.solarEvent, job.solarOffsetMinutes) || 'Sun-relative rule incomplete'}
+          </span>
+          , never before 00:05 UK
+        </>
+      ),
+    },
+    { label: 'Reference', value: preview ? <ReferenceValue preview={preview} /> : null },
+    {
+      label: 'Fallback cron',
+      testId: `solar-fallback-${job.jobKey}`,
+      value: (
+        <>
+          <span className="tabular-nums text-row">{job.cronExpression}</span> (UTC){' '}
+          <span className="text-ink-2">{describeCron(job.cronExpression)}</span>
+        </>
+      ),
+    },
+  ];
+}
+
+/** The one row of a cron or fixed-delay job. */
+function inlineRows(job) {
+  if (job.scheduleType !== SCHEDULE_CRON) {
+    return [{ label: 'Schedule', value: describeFixedDelay(job.fixedDelayMs) }];
+  }
+  return [{
+    label: 'Schedule',
+    value: (
+      <>
+        <span className="tabular-nums text-row">{job.cronExpression}</span>{' '}
+        <span className="text-ink-2">{describeCron(job.cronExpression, job.timeZone)}</span>
+      </>
+    ),
+  }];
+}
+
+/**
+ * The switch between a fixed time and a sun-relative one, offered for a forecast cycle job while no editor is open. A
+ * job that is off cannot switch, and one on a cron needs its preview entry first.
+ */
+function SwitchButton({ job, editing, preview, previewFailed, onSwitch }) {
+  const isCron = job.scheduleType === SCHEDULE_CRON;
+  if (!isForecastCycleJob(job.jobKey) || !(isCron || job.scheduleType === SCHEDULE_SOLAR) || editing) return null;
+  const previewEntry = preview?.jobs?.find((p) => p.jobKey === job.jobKey) ?? null;
+  return (
+    <button
+      type="button"
+      onClick={onSwitch}
+      disabled={job.status === STATUS_OFF || (isCron && (!previewEntry || previewFailed))}
+      className={`${textButtonClass} mt-3 -ml-1 disabled:opacity-50`}
+      data-testid={`switch-btn-${job.jobKey}`}
+    >
+      {isCron ? 'Switch to sun-relative…' : 'Switch back to a fixed time…'}
+    </button>
+  );
+}
+
+SwitchButton.propTypes = {
+  job: PropTypes.shape({
+    jobKey: PropTypes.string.isRequired,
+    scheduleType: PropTypes.string,
+    status: PropTypes.string,
+  }).isRequired,
+  editing: PropTypes.bool.isRequired,
+  preview: PropTypes.shape({ jobs: PropTypes.array }),
+  previewFailed: PropTypes.bool.isRequired,
+  onSwitch: PropTypes.func.isRequired,
+};
+
+/** A save's failure that arrived after its editor was left, said with its own job. */
+function LateFailure({ jobKey, message }) {
+  if (!message) return null;
+  return (
+    <p className="mt-2 text-xs text-danger" role="alert" data-testid={`schedule-failure-${jobKey}`}>
+      {message}
+    </p>
+  );
+}
+
+LateFailure.propTypes = { jobKey: PropTypes.string.isRequired, message: PropTypes.string };
 
 /**
  * The panel's Schedule section: the rule in words, the fallback cron of a sun-relative job, the next fire, an Edit that
@@ -126,27 +279,18 @@ InlineScheduleForm.propTypes = {
  * @param {() => void} props.onPartial called when a solar edit saved the cron but not the rule (reload the job)
  * @param {(job: object, value: string, options?: {timeZone?: string}) => Promise<void>} props.onInlineSave saves a cron
  *   (with its {@code timeZone} from the cron editor) or a delay in milliseconds; rejects on failure
+ * @param {(message: string) => void} [props.onLateFailure] told a save's failure when its editor has been left
+ * @param {string|null} [props.saveFailure] such a failure, shown in this job's section
  * @param {() => void} props.onSwitch opens the schedule switch dialog
  * @param {import('react').ReactNode} [props.children] read-only extras drawn under the rule (the why, the next fires)
  */
 export default function JobSchedule({
   job, preview = null, previewFailed = false, editing, onEditStart, onEditCancel, onSolarSaved, onPartial,
-  onInlineSave, onSwitch, children = null,
+  onInlineSave, onSwitch, onLateFailure = () => {}, saveFailure = null, children = null,
 }) {
-  const off = job.status === STATUS_OFF;
   const isSolar = job.scheduleType === SCHEDULE_SOLAR;
-  const isInline = job.scheduleType === SCHEDULE_CRON || job.scheduleType === SCHEDULE_FIXED_DELAY;
-  const recognised = isSolar || isInline;
-  // Which cron editor opens is decided once, when Edit is pressed: a poll that re-serves the job mid-edit must never swap
-  // the times editor and the raw field (state adjusted while rendering, the pattern React documents).
-  const [frozen, setFrozen] = useState(null);
-  if (editing && frozen === null) {
-    setFrozen({ model: job.scheduleType === SCHEDULE_CRON ? cronEditorModel(job) : null });
-  } else if (!editing && frozen !== null) {
-    setFrozen(null);
-  }
-  const cronModel = frozen?.model ?? null;
-  const previewEntry = preview?.jobs?.find((p) => p.jobKey === job.jobKey) ?? null;
+  const recognised = isSolar || job.scheduleType === SCHEDULE_CRON || job.scheduleType === SCHEDULE_FIXED_DELAY;
+  const cronModel = useFrozenCronModel(job, editing);
 
   // Leaving the editor unmounts it, and with it the Edit button the reader pressed: hand focus to the new one.
   const editButton = useRef(null);
@@ -156,12 +300,8 @@ export default function JobSchedule({
     wasEditing.current = editing;
   }, [editing]);
 
-  const canSwitch = isForecastCycleJob(job.jobKey)
-    && (job.scheduleType === SCHEDULE_CRON || isSolar) && !editing;
-  const switchDisabled = off || (job.scheduleType === SCHEDULE_CRON && (!previewEntry || previewFailed));
-
   // A job that is off in config cannot be edited: Job actions says what it requires, so no dead Edit is drawn.
-  const editAction = recognised && !editing && !off ? (
+  const editAction = recognised && !editing && job.status !== STATUS_OFF ? (
     <button
       type="button"
       ref={editButton}
@@ -180,76 +320,35 @@ export default function JobSchedule({
         Unrecognised schedule type: {job.scheduleType || '(none)'}. This job cannot be edited here.
       </p>
     );
-  } else if (editing && isSolar) {
-    body = (
-      <div {...{ [PANEL_EDIT_FORM_ATTR]: '' }}>
-        <SolarEditForm job={job} onCancel={onEditCancel} onSaved={onSolarSaved} onPartial={onPartial} />
-      </div>
-    );
-  } else if (editing && job.scheduleType === SCHEDULE_FIXED_DELAY) {
-    body = <FixedDelayEditor job={job} onSave={onInlineSave} onCancel={onEditCancel} />;
-  } else if (editing && cronModel) {
-    body = <CronTimesEditor job={job} model={cronModel} onSave={onInlineSave} onCancel={onEditCancel} />;
   } else if (editing) {
-    // An hourly cron, or any cron describeCron cannot read as clock times: the raw field, unchanged.
-    body = <InlineScheduleForm job={job} onSave={onInlineSave} onCancel={onEditCancel} />;
+    body = (
+      <ScheduleEditor
+        job={job}
+        cronModel={cronModel}
+        onCancel={onEditCancel}
+        onSolarSaved={onSolarSaved}
+        onPartial={onPartial}
+        onInlineSave={onInlineSave}
+        onLateFailure={onLateFailure}
+      />
+    );
   } else {
-    const rows = [];
-    if (isSolar) {
-      rows.push({
-        label: 'Rule',
-        testId: `solar-line-${job.jobKey}`,
-        value: (
-          <>
-            <span data-testid={`solar-rule-${job.jobKey}`}>
-              {describeSolarRuleCompact(job.solarEvent, job.solarOffsetMinutes) || 'Sun-relative rule incomplete'}
-            </span>
-            , never before 00:05 UK
-          </>
-        ),
-      });
-      rows.push({ label: 'Reference', value: preview ? <ReferenceValue preview={preview} /> : null });
-      rows.push({
-        label: 'Fallback cron',
-        testId: `solar-fallback-${job.jobKey}`,
-        value: (
-          <>
-            <span className="tabular-nums text-row">{job.cronExpression}</span> (UTC){' '}
-            <span className="text-ink-2">{describeCron(job.cronExpression)}</span>
-          </>
-        ),
-      });
-    } else if (job.scheduleType === SCHEDULE_CRON) {
-      rows.push({
-        label: 'Schedule',
-        value: (
-          <>
-            <span className="tabular-nums text-row">{job.cronExpression}</span>{' '}
-            <span className="text-ink-2">{describeCron(job.cronExpression, job.timeZone)}</span>
-          </>
-        ),
-      });
-    } else {
-      rows.push({ label: 'Schedule', value: describeFixedDelay(job.fixedDelayMs) });
-    }
+    const rows = isSolar ? solarRows(job, preview) : inlineRows(job);
     body = <KvList items={rows} testId={`schedule-kv-${job.jobKey}`} />;
   }
 
   return (
     <PanelSection label="Schedule" action={editAction} testId="scheduler-panel-schedule">
       {body}
+      <LateFailure jobKey={job.jobKey} message={saveFailure} />
       {children}
-      {canSwitch && (
-        <button
-          type="button"
-          onClick={onSwitch}
-          disabled={switchDisabled}
-          className={`${textButtonClass} mt-3 -ml-1 disabled:opacity-50`}
-          data-testid={`switch-btn-${job.jobKey}`}
-        >
-          {job.scheduleType === SCHEDULE_CRON ? 'Switch to sun-relative…' : 'Switch back to a fixed time…'}
-        </button>
-      )}
+      <SwitchButton
+        job={job}
+        editing={editing}
+        preview={preview}
+        previewFailed={previewFailed}
+        onSwitch={onSwitch}
+      />
     </PanelSection>
   );
 }
@@ -279,5 +378,7 @@ JobSchedule.propTypes = {
   onPartial: PropTypes.func.isRequired,
   onInlineSave: PropTypes.func.isRequired,
   onSwitch: PropTypes.func.isRequired,
+  onLateFailure: PropTypes.func,
+  saveFailure: PropTypes.string,
   children: PropTypes.node,
 };

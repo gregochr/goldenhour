@@ -608,6 +608,7 @@ describe('whole cards through buildWindowCards', () => {
     far: false,
     tideState: null,
     tideAligned: null,
+    tideGood: null,
     tideQuality: null,
   };
   const PICK = {

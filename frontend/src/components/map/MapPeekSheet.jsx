@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
+import { useOlderDayFailureLine } from '../../context/OlderDayFailureContext.jsx';
 import VerdictWord from '../shared/VerdictWord.jsx';
 import { isNightRow } from '../../utils/mapPeek.js';
 import { verdictScopeSpoken } from '../../utils/reachLens.js';
@@ -369,6 +370,7 @@ export function MapPeekWindowsSection(props) {
   // Not announced from here: the window control's `role="status"` region (mounted on the phone too, under
   // the pill override) says it once.
   const noStoredLine = noStoredLineFor(emptyOlderDayLabel);
+  const failedLine = useOlderDayFailureLine({ loadable, loading, olderDayLabel });
   const scopeLines = verdictScopeLines(verdicts);
   const alert = { auroraAlertNight, auroraAlertLevel };
   const pastRowProps = { activeId, onSelect, ratedCounts, ...alert };
@@ -379,6 +381,7 @@ export function MapPeekWindowsSection(props) {
       {scopeLines && <PeekScopeLine lines={scopeLines} />}
       {showEarlierHeader(pastRows.length, loadable, noStoredLine) && <PeekEarlierHeader />}
       {noStoredLine && <PeekNoStoredLine line={noStoredLine} />}
+      {failedLine && <PeekNoStoredLine line={failedLine} testId="wf-map-peek-failed" />}
       {loadable && <PeekLoadRow olderDayLabel={olderDayLabel} loading={loading} onLoad={onLoadOlderDay} />}
       <div role="listbox" aria-label="Choose an event" className="wf-map-peek-wlist">
         {pastDays.map((day) => (

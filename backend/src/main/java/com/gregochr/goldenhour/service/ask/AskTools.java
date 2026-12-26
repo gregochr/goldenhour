@@ -479,7 +479,7 @@ public class AskTools {
      * @param rating        the served rating
      * @param verdict       the slot's served verdict
      * @param tideState     the served tide state at the event; null for an inland place
-     * @param tideAligned   whether the location's own wanted water is the water at the event; null
+     * @param tideAligned   whether the water suits here ({@code tideGood}); null
      *                      for an inland place. Separate from {@code tideState}, never merged
      * @param tideFitPhrase the served tide-fit sentence, or null
      * @param headline      the served headline, at most {@value AskTools#HEADLINE_CAP} characters, or null
@@ -510,7 +510,7 @@ public class AskTools {
          * @param rating        the served rating
          * @param verdict       the slot's served verdict
          * @param tideState     the served tide state
-         * @param tideAligned   whether the wanted water is the water at the event
+         * @param tideAligned   whether the water suits here ({@code tideGood})
          * @param tideFitPhrase the served tide-fit sentence
          * @param headline      the served headline
          * @param pick          BEST or ALSO, else null
@@ -707,7 +707,7 @@ public class AskTools {
      * @param verdict       the slot's served verdict, or null
      * @param headline      the served headline, at most {@value AskTools#HEADLINE_CAP} characters, or null
      * @param tideState     the served tide state at the event; null for an inland place
-     * @param tideAligned   whether the location's own wanted water is the water at the event; null inland
+     * @param tideAligned   whether the water suits here ({@code tideGood}); null inland
      * @param tideFitPhrase the served tide-fit sentence, or null
      * @param status        a {@link PlaceStatus} name; its words are in the result's {@code reasons}
      * @param matchedAlias  the other name the reader's words matched when the place's own name did not, or null
@@ -737,7 +737,7 @@ public class AskTools {
          * @param verdict       the served verdict, or null
          * @param headline      the served headline, or null
          * @param tideState     the served tide state, or null
-         * @param tideAligned   whether the wanted water is the water at the event, or null
+         * @param tideAligned   whether the water suits here ({@code tideGood}), or null
          * @param tideFitPhrase the served tide-fit sentence, or null
          * @param status        a {@link PlaceStatus} name
          * @param matchedAlias  the other name the reader's words matched, or null
@@ -764,7 +764,7 @@ public class AskTools {
          * @param verdict       the served verdict, or null
          * @param headline      the served headline, or null
          * @param tideState     the served tide state, or null
-         * @param tideAligned   whether the wanted water is the water at the event, or null
+         * @param tideAligned   whether the water suits here ({@code tideGood}), or null
          * @param tideFitPhrase the served tide-fit sentence, or null
          * @param status        a {@link PlaceStatus} name
          * @param matchedAlias  the other name the reader's words matched, or null
@@ -789,7 +789,7 @@ public class AskTools {
          * @param verdict       the served verdict, or null
          * @param headline      the served headline, or null
          * @param tideState     the served tide state, or null
-         * @param tideAligned   whether the wanted water is the water at the event, or null
+         * @param tideAligned   whether the water suits here ({@code tideGood}), or null
          * @param tideFitPhrase the served tide-fit sentence, or null
          * @param status        a {@link PlaceStatus} name
          */
@@ -890,7 +890,7 @@ public class AskTools {
      * @param day           Today, Tomorrow or the weekday
      * @param event         sunrise or sunset
      * @param tideState     the served tide state at the event
-     * @param tideAligned   whether the location's own wanted water is the water at the event
+     * @param tideAligned   whether the water suits here ({@code tideGood})
      * @param tideFitPhrase the served tide-fit sentence, or null
      * @param nearestTide   the nearest high or low water and its offset from the light, only on a miss, or null
      */
