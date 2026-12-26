@@ -3,7 +3,6 @@ package com.gregochr.goldenhour.service;
 import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.entity.RunType;
-import com.gregochr.goldenhour.model.TideBackfillResult;
 import com.gregochr.goldenhour.model.TideFetchResult;
 import com.gregochr.goldenhour.model.TideSourceChange;
 import com.gregochr.goldenhour.service.notification.AdminAlertService;
@@ -398,7 +397,7 @@ class ScheduledForecastServiceTest {
         when(locationService.findAllEnabled()).thenReturn(List.of(bamburgh));
         when(locationService.isCoastal(bamburgh)).thenReturn(true);
         when(tideService.backfillTideExtremesWithOutcome(org.mockito.ArgumentMatchers.eq(bamburgh),
-                org.mockito.ArgumentMatchers.isNull())).thenReturn(completed(52));
+                org.mockito.ArgumentMatchers.isNull())).thenReturn(TideFetchResult.stored(null));
 
         scheduledForecastService.backfillTideExtremes();
 
@@ -435,7 +434,7 @@ class ScheduledForecastServiceTest {
                 .thenThrow(new RuntimeException("API error"));
         when(tideService.backfillTideExtremesWithOutcome(org.mockito.ArgumentMatchers.eq(loc2),
                 org.mockito.ArgumentMatchers.isNull()))
-                .thenReturn(completed(52));
+                .thenReturn(TideFetchResult.stored(null));
 
         scheduledForecastService.backfillTideExtremes();
 
@@ -444,10 +443,6 @@ class ScheduledForecastServiceTest {
                 org.mockito.ArgumentMatchers.isNull());
         assertThat(locCaptor.getAllValues()).extracting(LocationEntity::getName)
                 .containsExactly("Loc1", "Loc2");
-    }
-
-    private static TideBackfillResult completed(int chunks) {
-        return new TideBackfillResult(chunks, TideBackfillResult.End.COMPLETED);
     }
 
     private SchedulerFireOutcome.Report refreshReport() {

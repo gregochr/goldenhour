@@ -5,7 +5,6 @@ import com.gregochr.goldenhour.entity.LocationEntity;
 import com.gregochr.goldenhour.entity.LocationType;
 import com.gregochr.goldenhour.entity.RunType;
 import com.gregochr.goldenhour.entity.SchedulerFireStatus;
-import com.gregochr.goldenhour.model.TideBackfillResult;
 import com.gregochr.goldenhour.model.TideFetchResult;
 import com.gregochr.goldenhour.model.TideSourceChange;
 import com.gregochr.goldenhour.service.notification.AdminAlertService;
@@ -292,14 +291,10 @@ public class ScheduledForecastService {
         for (int i = 0; i < seascapeCoastal.size(); i++) {
             LocationEntity location = seascapeCoastal.get(i);
             try {
-                TideBackfillResult result = tideService.backfillTideExtremesWithOutcome(location, jobRun);
-                LOG.info("Backfilled {} chunks for {}", result.chunks(), location.getName());
-                if (result.end() == TideBackfillResult.End.COMPLETED) {
-                    succeeded++;
-                } else if (result.end() == TideBackfillResult.End.ACCOUNT_REFUSED) {
-                    notFetched = seascapeCoastal.size() - i;
-                } else {
-                    failed++;
+                switch (tideService.backfillTideExtremesWithOutcome(location, jobRun).status()) {
+                    case ACCOUNT_REFUSED -> notFetched = seascapeCoastal.size() - i;
+                    case FAILED -> failed++;
+                    default -> succeeded++;
                 }
             } catch (Exception e) {
                 LOG.error("Tide backfill failed for {}: {}",

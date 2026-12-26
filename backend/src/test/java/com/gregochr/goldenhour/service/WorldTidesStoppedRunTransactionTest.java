@@ -1,5 +1,6 @@
 package com.gregochr.goldenhour.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gregochr.goldenhour.config.CostProperties;
 import com.gregochr.goldenhour.config.WorldTidesProperties;
 import com.gregochr.goldenhour.entity.JobRunEntity;
@@ -30,6 +31,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
@@ -95,8 +97,8 @@ class WorldTidesStoppedRunTransactionTest {
         }
 
         @Bean
-        com.fasterxml.jackson.databind.ObjectMapper objectMapper() {
-            return new com.fasterxml.jackson.databind.ObjectMapper();
+        ObjectMapper objectMapper() {
+            return new ObjectMapper();
         }
 
         @Bean
@@ -209,8 +211,11 @@ class WorldTidesStoppedRunTransactionTest {
     void refusedBackfillLeavesNoGap() {
         ScheduledForecastService scheduled = scheduledService(location(1), location(2));
         worldTides.answerGoodThen(10, FakeWorldTides.http(402));
+        int before = worldTides.requestCount();
 
         scheduled.backfillTideExtremes();
+
+        assertThat(worldTides.requestCount() - before).isEqualTo(11);
 
         assertThat(count("tide_extreme WHERE location_id = 1")).isEqualTo(10 * 28);
         assertThat(count("tide_extreme WHERE location_id = 2")).isZero();
@@ -236,7 +241,7 @@ class WorldTidesStoppedRunTransactionTest {
     @DisplayName("a place whose backfill stops counts as failed and the next place is still asked for")
     void refusedPlaceDoesNotStopTheOthers() {
         ScheduledForecastService scheduled = scheduledService(location(1), location(2));
-        worldTides.script(java.util.Arrays.asList(FakeWorldTides.http(400), null));
+        worldTides.script(Arrays.asList(FakeWorldTides.http(400), null));
 
         scheduled.backfillTideExtremes();
 

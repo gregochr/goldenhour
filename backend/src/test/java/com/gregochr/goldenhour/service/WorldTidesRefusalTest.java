@@ -2,7 +2,6 @@ package com.gregochr.goldenhour.service;
 
 import com.gregochr.goldenhour.config.WorldTidesProperties;
 import com.gregochr.goldenhour.entity.LocationEntity;
-import com.gregochr.goldenhour.model.TideBackfillResult;
 import com.gregochr.goldenhour.model.TideFetchResult;
 import com.gregochr.goldenhour.repository.TideExtremeRepository;
 import com.gregochr.goldenhour.repository.TideFetchRepository;
@@ -23,6 +22,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -54,40 +55,24 @@ class WorldTidesRefusalTest {
         return LocationEntity.builder().id(1L).name("Bay").lat(55.0).lon(-2.0).build();
     }
 
-    private TideBackfillResult backfill() {
+    private TideFetchResult backfill() {
         return service().backfillTideExtremesWithOutcome(location(), null);
     }
 
-    private void assertStoppedAfterOne(ResponseCreator reply, TideBackfillResult.End end) {
+    private void assertStoppedAfterOne(ResponseCreator reply, TideFetchResult end) {
         worldTides.answer(uri -> reply);
+        int before = worldTides.requestCount();
 
-        assertThat(backfill()).isEqualTo(new TideBackfillResult(0, end));
-        assertThat(worldTides.requestCount()).isEqualTo(1);
+        assertThat(backfill()).isEqualTo(end);
+        assertThat(worldTides.requestCount() - before).isEqualTo(1);
     }
 
-    @ParameterizedTest(name = "status {0}: {1}")
-    @CsvSource({
-        "400, PLACE_REFUSED",
-        "401, ACCOUNT_REFUSED",
-        "402, ACCOUNT_REFUSED",
-        "403, ACCOUNT_REFUSED",
-        "429, ACCOUNT_REFUSED"
-    })
-    @DisplayName("an HTTP refusal ends the backfill at the first request")
-    void backfill_httpRefusal(int status, TideBackfillResult.End end) {
+    @ParameterizedTest(name = "status {0}: account refused {1}")
+    @CsvSource({"400, false", "401, true", "402, true", "403, true", "429, true"})
+    @DisplayName("a refusal, as an HTTP status or inside a 200, ends the backfill at the first request")
+    void backfill_refusal(int status, boolean account) {
+        TideFetchResult end = account ? TideFetchResult.accountRefused() : TideFetchResult.failed();
         assertStoppedAfterOne(FakeWorldTides.http(status), end);
-    }
-
-    @ParameterizedTest(name = "status {0} inside a 200: {1}")
-    @CsvSource({
-        "400, PLACE_REFUSED",
-        "401, ACCOUNT_REFUSED",
-        "402, ACCOUNT_REFUSED",
-        "403, ACCOUNT_REFUSED",
-        "429, ACCOUNT_REFUSED"
-    })
-    @DisplayName("a refusal written inside a 200 reply ends it the same way")
-    void backfill_refusalInsideA200(int status, TideBackfillResult.End end) {
         assertStoppedAfterOne(FakeWorldTides.inside200(status), end);
     }
 
@@ -97,8 +82,7 @@ class WorldTidesRefusalTest {
     void backfill_threeInARow(int status) {
         worldTides.answer(uri -> FakeWorldTides.http(status));
 
-        assertThat(backfill()).isEqualTo(
-                new TideBackfillResult(0, TideBackfillResult.End.REPEATED_FAILURES));
+        assertThat(backfill()).isEqualTo(TideFetchResult.failed());
         assertThat(worldTides.requestCount()).isEqualTo(3);
     }
 
@@ -108,7 +92,7 @@ class WorldTidesRefusalTest {
         worldTides.script(List.of(FakeWorldTides.timeout(),
                 FakeWorldTides.json("{\"status\":200,\"extremes\":[]}"), FakeWorldTides.timeout()));
 
-        assertThat(backfill().end()).isEqualTo(TideBackfillResult.End.REPEATED_FAILURES);
+        assertThat(backfill()).isEqualTo(TideFetchResult.failed());
         assertThat(worldTides.requestCount()).isEqualTo(3);
     }
 
@@ -122,8 +106,7 @@ class WorldTidesRefusalTest {
         script.add(null);
         worldTides.script(script);
 
-        assertThat(backfill()).isEqualTo(
-                new TideBackfillResult(CHUNKS - 4, TideBackfillResult.End.COMPLETED));
+        assertThat(backfill()).isEqualTo(TideFetchResult.stored(null));
         assertThat(worldTides.requestCount()).isEqualTo(CHUNKS);
     }
 
@@ -163,7 +146,7 @@ class WorldTidesRefusalTest {
 
         assertThat(service().fetchAndStoreTideExtremesWithOutcome(location(), null))
                 .isEqualTo(TideFetchResult.failed());
-        org.mockito.Mockito.verify(tideExtremeRepository, org.mockito.Mockito.never())
+        verify(tideExtremeRepository, never())
                 .deleteByLocationIdAndEventTimeBetween(1L,
                         Instant.parse("2027-03-05T00:00:00Z").atZone(ZoneOffset.UTC).toLocalDateTime(),
                         Instant.parse("2027-06-10T00:00:00Z").atZone(ZoneOffset.UTC).toLocalDateTime());

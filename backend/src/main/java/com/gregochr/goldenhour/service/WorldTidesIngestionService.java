@@ -9,7 +9,6 @@ import com.gregochr.goldenhour.entity.TideExtremeType;
 import com.gregochr.goldenhour.entity.TideFetchEntity;
 import com.gregochr.goldenhour.model.CallOutcome;
 import com.gregochr.goldenhour.model.HttpExchange;
-import com.gregochr.goldenhour.model.TideBackfillResult;
 import com.gregochr.goldenhour.model.TideDiff;
 import com.gregochr.goldenhour.model.TideFetchResult;
 import com.gregochr.goldenhour.model.TideSourceChange;
@@ -610,7 +609,7 @@ public class WorldTidesIngestionService {
      * @return the number of 7-day chunks actually fetched (skipped chunks not counted)
      */
     public int backfillTideExtremes(LocationEntity location, JobRunEntity jobRun) {
-        return backfillTideExtremesWithOutcome(location, jobRun).chunks();
+        return backfill(location, jobRun).chunks();
     }
 
     /**
@@ -621,14 +620,24 @@ public class WorldTidesIngestionService {
      *
      * @param location the coastal location to backfill
      * @param jobRun   the parent job run for metrics tracking, or {@code null}
-     * @return the chunks fetched and how the backfill ended
+     * @return {@code STORED} when every chunk was asked for or already stored (a lone chunk may have
+     *         failed), {@code FAILED} when this location stopped early, {@code ACCOUNT_REFUSED} or
+     *         {@code NOT_CONFIGURED} when nothing more should be asked for any location
      */
-    public TideBackfillResult backfillTideExtremesWithOutcome(LocationEntity location, JobRunEntity jobRun) {
+    public TideFetchResult backfillTideExtremesWithOutcome(LocationEntity location, JobRunEntity jobRun) {
+        return backfill(location, jobRun).result();
+    }
+
+    /** What one location's backfill fetched and how it ended. */
+    private record Backfill(int chunks, TideFetchResult result) {
+    }
+
+    private Backfill backfill(LocationEntity location, JobRunEntity jobRun) {
         String apiKey = worldTidesProperties.getApiKey();
         if (apiKey == null || apiKey.isBlank()) {
             LOG.warn("WorldTides API key not configured — skipping backfill for {}",
                     location.getName());
-            return new TideBackfillResult(0, TideBackfillResult.End.COMPLETED);
+            return new Backfill(0, TideFetchResult.notConfigured());
         }
 
         LocationEntity.TidePoint point = location.getEffectiveTidePoint();
@@ -636,7 +645,7 @@ public class WorldTidesIngestionService {
         LocalDate startDate = firstChunkStart(location.getId(), today.minusMonths(12));
         int chunksFetched = 0;
         int failuresInARow = 0;
-        TideBackfillResult.End end = TideBackfillResult.End.COMPLETED;
+        TideFetchResult result = TideFetchResult.stored(null);
 
         for (LocalDate chunkStart = startDate; chunkStart.isBefore(today);
                 chunkStart = chunkStart.plusDays(BACKFILL_CHUNK_DAYS)) {
@@ -647,29 +656,19 @@ public class WorldTidesIngestionService {
             } else if (outcome == ChunkOutcome.FAILED) {
                 failuresInARow++;
             }
-            end = endAfter(outcome, failuresInARow);
-            if (end != TideBackfillResult.End.COMPLETED) {
-                LOG.warn("Backfill stopped for {} at {} — {}; the next backfill asks for the rest",
-                        location.getName(), chunkStart, end);
+            if (outcome == ChunkOutcome.ACCOUNT_REFUSED || outcome == ChunkOutcome.PLACE_REFUSED
+                    || failuresInARow >= BACKFILL_MAX_CONSECUTIVE_FAILURES) {
+                LOG.warn("Backfill stopped for {} at {} — {}, {} failure(s) in a row; the next backfill "
+                        + "asks for the rest", location.getName(), chunkStart, outcome, failuresInARow);
+                result = outcome == ChunkOutcome.ACCOUNT_REFUSED
+                        ? TideFetchResult.accountRefused() : TideFetchResult.failed();
                 break;
             }
         }
 
         LOG.info("Backfill complete for {} — {} chunks fetched",
                 location.getName(), chunksFetched);
-        return new TideBackfillResult(chunksFetched, end);
-    }
-
-    /** Whether the backfill goes on after a chunk, and if not, why. */
-    private static TideBackfillResult.End endAfter(ChunkOutcome outcome, int failuresInARow) {
-        if (outcome == ChunkOutcome.ACCOUNT_REFUSED) {
-            return TideBackfillResult.End.ACCOUNT_REFUSED;
-        }
-        if (outcome == ChunkOutcome.PLACE_REFUSED) {
-            return TideBackfillResult.End.PLACE_REFUSED;
-        }
-        return failuresInARow >= BACKFILL_MAX_CONSECUTIVE_FAILURES
-                ? TideBackfillResult.End.REPEATED_FAILURES : TideBackfillResult.End.COMPLETED;
+        return new Backfill(chunksFetched, result);
     }
 
     /**
