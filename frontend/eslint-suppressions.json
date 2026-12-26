@@ -1,12 +1,4 @@
 {
-  "src/components/ManageView.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/MapScreen.jsx": {
     "complexity": {
       "count": 1
@@ -74,27 +66,6 @@
       "count": 1
     }
   },
-  "src/components/locations/LocationAddForm.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/locations/LocationEditForm.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/locations/LocationPanel.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/map/AskCameraController.jsx": {
     "max-lines-per-function": {
       "count": 1
@@ -149,19 +120,6 @@
   },
   "src/components/map/TideWave.jsx": {
     "complexity": {
-      "count": 1
-    }
-  },
-  "src/components/regions/RegionForm.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/regions/RegionPanel.jsx": {
-    "max-lines-per-function": {
       "count": 1
     }
   },
