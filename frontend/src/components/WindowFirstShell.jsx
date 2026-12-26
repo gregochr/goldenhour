@@ -197,7 +197,7 @@ export default function WindowFirstShell(props) {
     mapHandoff, onOpenMapTab, settingsOpen,
     forecastDates, registerCloseDialogs, onFindOnMap, onFindOpenChange,
     registerOpenMap, loadMapRoute, onLoadMapRouteHandled,
-    placesHintDue, onDismissPlacesHint, onSettlePlacesHint,
+    placesHintDue, onDismissPlacesHint, onSettlePlacesHint, settingsPending,
   } = withDefaults(props, SHELL_DEFAULTS);
   const {
     heatStripCards, heatPointSets, heatUnratedSets, heatStoodSets, heatGroundSets,
@@ -532,7 +532,7 @@ export default function WindowFirstShell(props) {
         toggleQuietDay={toggleQuietDay} openWindowOnMap={openWindowOnMap} openYourPlace={openYourPlace}
         askHighlight={askHighlight} todayStr={todayStr} light={light} origin={origin} homeCoords={homeCoords}
         picksLocked={picksLocked} searchHeld={stackedOverLayer || guideModal} setSearchSeed={setSearchSeed}
-        loading={loading} empty={paneItems.length === 0} pendingSlow={pendingSlow}
+        loading={loading} empty={paneItems.length === 0} pendingSlow={pendingSlow} settingsPending={settingsPending}
       />
 
       {/* FURTHER AHEAD (D5): Coming up's almanac, as the bottom section of the screen. It lists what This week does not

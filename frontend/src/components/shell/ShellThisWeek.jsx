@@ -7,6 +7,10 @@ import { WindowFirstHeatStrip } from './shellChunks.js';
 import { THIS_WEEK_HEADING_ID, THIS_WEEK_ID } from '../../utils/screenSections.js';
 import { NO_FORECAST_DATES, NO_MAP_DOOR } from '../../utils/shellTables.js';
 import { formatRelativeAge } from '../../utils/relativeTime.js';
+import useFirstDrawHold from '../../hooks/useFirstDrawHold.js';
+
+/** What the strip is handed while its first drawing is held: it draws nothing, and its chunk still loads. */
+const NO_CARDS = Object.freeze([]);
 
 /**
  * This week, the screen's first section (`shell-app-split-plan.md` F7): its bar, the safety note, the heat strip with
@@ -18,7 +22,10 @@ export default function ShellThisWeek({
   heatSpots, reachById, effectiveReachById, hotTopics, comingUpEntries, comingUpEntryIds, planWindowKeys, showOnMap,
   forecastDates, setGraduatedIds, openQuietDays, toggleQuietDay, openWindowOnMap, openYourPlace, askHighlight,
   todayStr, light, origin, homeCoords, picksLocked, searchHeld, setSearchSeed, loading, empty, pendingSlow,
+  settingsPending = false,
 }) {
+  // The first drawing waits (briefly) for the answers that would otherwise move the cards once drawn.
+  const holding = useFirstDrawHold(!empty, settingsPending);
   // The shared tiers, not a local copy: `generatedAt` is a zone-less UTC instant, and the one
   // formatter that already knows that is the one that appends the Z. Hand-rolling it here read an
   // hour young in BST — parsing bare takes the string as local, so a 34-minute-old forecast said
@@ -53,7 +60,7 @@ export default function ShellThisWeek({
       <Suspense fallback={null}>
         <WindowFirstHeatStrip
           bestWindow={weekBest ? { date: weekBest.date, eventType: weekBest.eventType } : null}
-          cards={heatStripCards}
+          cards={holding ? NO_CARDS : heatStripCards}
           pointSets={heatPointSets}
           unratedSets={heatUnratedSets}
           stoodSets={heatStoodSets}
@@ -94,7 +101,7 @@ export default function ShellThisWeek({
 
       {/* ⚠️ Always mounted: `PaneStatus` renders its `role="status"` wrapper from the first render (a live region that
           mounts with its text does not announce). */}
-      <PaneStatus loading={loading} empty={empty} pendingSlow={pendingSlow} />
+      <PaneStatus loading={loading || holding} empty={empty || holding} pendingSlow={pendingSlow} />
     </section>
   );
 }
@@ -147,4 +154,5 @@ ShellThisWeek.propTypes = {
   loading: PropTypes.bool,
   empty: PropTypes.bool.isRequired,
   pendingSlow: PropTypes.bool.isRequired,
+  settingsPending: PropTypes.bool,
 };
