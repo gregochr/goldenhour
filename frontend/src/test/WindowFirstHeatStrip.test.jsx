@@ -16,6 +16,7 @@ import { placeAllLabels } from '../utils/heatThumbPaint.js';
 import { favouritesValue, withFavourites } from './favouritesKit.jsx';
 import { FavouritesContext } from '../context/FavouritesContext.jsx';
 import { withMeasuredLayout } from './measuredLayoutKit.js';
+import { stubHeightsByClass } from './stubHeightsByClass.js';
 
 /**
  * The Plan pane's heat strip — six solar-window thumbnails, replacing the day rail (plan D1, §1.1).
@@ -460,17 +461,13 @@ describe('WindowFirstHeatStrip — what a card says', () => {
     })).toBeInTheDocument();
   });
 
-  it('adds "best bet" to the name of the window the forecast picked', async () => {
-    await renderStrip({ cards: [stripCard({ pickKind: 'best' })] });
+  it.each([
+    ['adds "best bet" to the name of the window the forecast picked', 'best', 'best bet'],
+    ['adds "also good" for the runner-up, which P2\'s strip had no room to say', 'also', 'also good'],
+  ])('%s', async (_title, pickKind, words) => {
+    await renderStrip({ cards: [stripCard({ pickKind })] });
     expect(screen.getByRole('button', {
-      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best, nothing in reach, best bet',
-    })).toBeInTheDocument();
-  });
-
-  it('adds "also good" for the runner-up, which P2\'s strip had no room to say', async () => {
-    await renderStrip({ cards: [stripCard({ pickKind: 'also' })] });
-    expect(screen.getByRole('button', {
-      name: 'Open Tonight Sunset on the map, 21:11, Worth it, best, nothing in reach, also good',
+      name: `Open Tonight Sunset on the map, 21:11, Worth it, best, nothing in reach, ${words}`,
     })).toBeInTheDocument();
   });
 
@@ -2277,13 +2274,7 @@ describe('WindowFirstHeatStrip — the day-tile row\'s measured height (matrix-a
 
       disconnect() {}
     });
-    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function rect() {
-      const height = Object.entries(HEIGHTS)
-        .find(([cls]) => this.classList?.contains(cls))?.[1] ?? 0;
-      return {
-        height, width: 0, top: 0, left: 0, right: 0, bottom: height, x: 0, y: 0, toJSON: () => ({}),
-      };
-    });
+    stubHeightsByClass(HEIGHTS);
   });
 
   afterEach(() => {
@@ -2618,6 +2609,18 @@ describe('WindowFirstHeatStrip — thumbnail geography (field-geography plan §2
     }
   }
 
+  /**
+   * The area label a thumbnail `thumb` px wide places for a region served as `name`, its box measured `box` x 12: tiny
+   * (150 px, a 40 px box) unless told otherwise.
+   */
+  async function placedAreaLabel(name, { thumb = 150, box = 40 } = {}) {
+    await withMeasuredThumbs(thumb, () => withLabelBox(box, 12, async () => {
+      drawGeo.mockImplementation(() => IDENTITY_PROJ);
+      await renderStrip({ spots: [geoSpot(name, 100, 100)] });
+    }));
+    return screen.getByTestId('wf-heat-area').textContent;
+  }
+
   it('renders the home marker at the projected point when origin is home and homeCoords is set', async () => {
     await withMeasuredThumbs(300, () => withLabelBox(40, 20, async () => {
       drawGeo.mockImplementation(() => IDENTITY_PROJ);
@@ -2740,46 +2743,26 @@ describe('WindowFirstHeatStrip — thumbnail geography (field-geography plan §2
     // full-width cards: half the name gone where there was room, and a fresh disagreement with
     // `MapLabels.jsx`, which renders `rid` verbatim. Asserted for all four served names because
     // the two article-led ones pass on any implementation and would hide the conjunct regression.
-    await withMeasuredThumbs(300, () => withLabelBox(80, 12, async () => {
-      drawGeo.mockImplementation(() => IDENTITY_PROJ);
-      await renderStrip({ spots: [geoSpot(served, 100, 100)] });
-    }));
-
-    expect(screen.getByTestId('wf-heat-area').textContent).toBe(served);
+    expect(await placedAreaLabel(served, { thumb: 300, box: 80 })).toBe(served);
   });
 
   it('⚠️ loops the directional drop instead of stepping once — North West Highlands keeps HIGHLANDS', async () => {
     // The rule dropped exactly one leading word, so a second directional survived as the label:
     // this read `WEST`, which names no region at all.
-    await withMeasuredThumbs(150, () => withLabelBox(40, 12, async () => {
-      drawGeo.mockImplementation(() => IDENTITY_PROJ);
-      await renderStrip({ spots: [geoSpot('North West Highlands', 100, 100)] });
-    }));
-
-    expect(screen.getByTestId('wf-heat-area').textContent).toBe('Highlands');
+    expect(await placedAreaLabel('North West Highlands')).toBe('Highlands');
   });
 
   it('drops a leading article from an UNMAPPED tiny name too, rather than rendering the article', async () => {
     // The table is non-authoritative by design, so the fallback has to survive the same shape of
     // name the lookup now normalises — otherwise the next region added reintroduces `THE`.
-    await withMeasuredThumbs(150, () => withLabelBox(40, 12, async () => {
-      drawGeo.mockImplementation(() => IDENTITY_PROJ);
-      await renderStrip({ spots: [geoSpot('The Cheviots', 100, 100)] });
-    }));
-
-    expect(screen.getByTestId('wf-heat-area').textContent).toBe('Cheviots');
+    expect(await placedAreaLabel('The Cheviots')).toBe('Cheviots');
   });
 
   it('leaves the FULL fallback as the served name unchanged, article and all', async () => {
     // The asymmetry is deliberate (§2.4): at full width a long name is legible, so nothing is
     // dropped, and only the tiny set abbreviates. Pinned so a later tidy-up cannot quietly align
     // the two and start editing names on the surface that has room for them.
-    await withMeasuredThumbs(300, () => withLabelBox(80, 12, async () => {
-      drawGeo.mockImplementation(() => IDENTITY_PROJ);
-      await renderStrip({ spots: [geoSpot('The Cheviots', 100, 100)] });
-    }));
-
-    expect(screen.getByTestId('wf-heat-area').textContent).toBe('The Cheviots');
+    expect(await placedAreaLabel('The Cheviots', { thumb: 300, box: 80 })).toBe('The Cheviots');
   });
 
   it('never derives an EMPTY tiny label — ` & Coast` degrades to `&`, not to nothing', async () => {
@@ -2795,12 +2778,7 @@ describe('WindowFirstHeatStrip — thumbnail geography (field-geography plan §2
     // this test does NOT prove is the placer's own drop: `withLabelBox` stubs a constant
     // offsetWidth/Height on the prototype, so the `w > 0 && h > 0` gate never sees a zero
     // whatever the text says. The string is the whole claim here.)
-    await withMeasuredThumbs(150, () => withLabelBox(40, 12, async () => {
-      drawGeo.mockImplementation(() => IDENTITY_PROJ);
-      await renderStrip({ spots: [geoSpot(' & Coast', 100, 100)] });
-    }));
-
-    expect(screen.getByTestId('wf-heat-area').textContent).toBe('&');
+    expect(await placedAreaLabel(' & Coast')).toBe('&');
   });
 
   it.each([['North'], ['The']])('keeps its single word for a region named only of droppable noise (%s)', async (name) => {
@@ -2808,12 +2786,7 @@ describe('WindowFirstHeatStrip — thumbnail geography (field-geography plan §2
     // named for nothing but its own droppable word labels itself with the empty string, which
     // places a zero-width box and reads as a missing label. Only the directional floor was pinned
     // — removing the ARTICLE floor left the whole suite green.
-    await withMeasuredThumbs(150, () => withLabelBox(40, 12, async () => {
-      drawGeo.mockImplementation(() => IDENTITY_PROJ);
-      await renderStrip({ spots: [geoSpot(name, 100, 100)] });
-    }));
-
-    expect(screen.getByTestId('wf-heat-area').textContent).toBe(name);
+    expect(await placedAreaLabel(name)).toBe(name);
   });
 
   it('takes the fallback for a region whose name collides with Object.prototype', async () => {
@@ -2821,12 +2794,7 @@ describe('WindowFirstHeatStrip — thumbnail geography (field-geography plan §2
     // CONSTRUCTOR here — a function, which React refuses as a child, so the whole matrix drops
     // into PlanErrorBoundary. `__proto__` reaches the same crash by the same route. The
     // Object.hasOwn guard shipped with no test at all: removing it left the suite green.
-    await withMeasuredThumbs(300, () => withLabelBox(80, 12, async () => {
-      drawGeo.mockImplementation(() => IDENTITY_PROJ);
-      await renderStrip({ spots: [geoSpot('constructor', 100, 100)] });
-    }));
-
-    expect(screen.getByTestId('wf-heat-area').textContent).toBe('constructor');
+    expect(await placedAreaLabel('constructor', { thumb: 300, box: 80 })).toBe('constructor');
   });
 
   it('⚠️ warns for an unmapped region and is SILENT for every name production serves', async () => {
@@ -2864,12 +2832,7 @@ describe('WindowFirstHeatStrip — thumbnail geography (field-geography plan §2
     ['N. York Moors & Coast', 'N.', 'no minimum-length floor: an abbreviated head survives as two characters'],
     ['the lake district', 'lake', 'the table match is byte-exact, so a lower-cased name misses the LAKES curation'],
   ])('records an accepted degrade — %s stays %s', async (served, expected) => {
-    await withMeasuredThumbs(150, () => withLabelBox(40, 12, async () => {
-      drawGeo.mockImplementation(() => IDENTITY_PROJ);
-      await renderStrip({ spots: [geoSpot(served, 100, 100)] });
-    }));
-
-    expect(screen.getByTestId('wf-heat-area').textContent).toBe(expected);
+    expect(await placedAreaLabel(served)).toBe(expected);
   });
 
   it('marks data-hot="true" on exactly the card\'s hotRegionName label', async () => {
