@@ -162,7 +162,9 @@ A confirmation email ("your account was removed") is then sent, after commit, to
   `logback-spring.xml`), and the console copy is also captured by Docker's `json-file` driver, rotated by size (10 MB × 3,
   `docker-compose.yml`), not by age. The lines include, as ordinary INFO/WARN output: usernames and email addresses at
   registration, on every mail sent (verification, reset, welcome, "account removed") (a waitlist sign-up logs the row id only); a successful
-  sign-in's username and role; the typed identifier of a failed sign-in; a password change's username; the username with the
+  sign-in's username and role; for a failed
+  sign-in the account's id or, when the name resolves to no account, the first 8 characters of a SHA-256 of it (never
+  what was typed); a password change's username; the username with the
   postcode and coordinates at the moment a home is saved; a failed postcode lookup's postcode (and, per §1, possibly the
   reverse lookup's coordinates); the home coordinates against the user id in every drive-time measurement
   (`DriveDurationService`, including the nightly job); and the deletion itself (id and username). Deletion does not rewrite

@@ -69,6 +69,9 @@ public class AuthController {
     /** The sentence every attempt bound answers with (login-registration plan §2 #12). */
     static final String TOO_MANY_ATTEMPTS = "Too many attempts. Please wait a few minutes and try again.";
 
+    /** The 400 for a sign-in with no password, or only spaces. */
+    static final String PASSWORD_REQUIRED = "Password is required";
+
     /** The name Spring Security gives the anonymous principal; no account may be called this. */
     private static final String ANONYMOUS_PRINCIPAL = "anonymousUser";
 
@@ -108,22 +111,26 @@ public class AuthController {
     /**
      * Authenticates the user and returns a JWT access token plus a refresh token.
      *
+     * <p>A missing or blank password is a 400 before anything is counted or compared
+     * (no account's
+     * password can be blank: every path that sets one refuses it).
+     *
      * <p>The Turnstile token goes through {@link TurnstileGate}: a verified token proceeds as it always
      * has, and a request with no token at all (the script could not load) proceeds only inside the
-     * gate's bounds and the account's own five-attempt budget. On either path an account that has had ten
-     * failed sign-ins in a quarter hour is refused with 429 before its password is checked.
+     * gate's bounds and a five-attempt budget. On either path an account (or a name with none) that has
+     * had ten failed sign-ins in a quarter hour is refused with 429 before any password is checked.
      *
      * @param body    map containing {@code username} (the username OR the account's email address — the
      *                field keeps its wire name so existing clients work) and {@code password}
      * @param request the request, for the caller's address
-     * @return 200 with tokens, 400 for a failed CAPTCHA, 401 if credentials are invalid, or 429 when an
-     *         attempt bound is reached
+     * @return 200 with tokens, 400 for a blank password or a failed CAPTCHA, 401 if credentials are invalid, or 429
+     *         when an attempt bound is reached
      */
     @PostMapping("/login")
     public ResponseEntity<Map<String, Object>> login(@RequestBody Map<String, String> body,
             HttpServletRequest request) {
         String identifier = body.get("username");
-        String password = body.get("password");
+        String password = requiredPassword(body);
 
         Outcome outcome = turnstileGate.admit(body.get("turnstileToken"), identifier,
                 ClientAddress.of(request), Endpoint.LOGIN);
@@ -593,6 +600,21 @@ public class AuthController {
     public ResponseEntity<Map<String, Object>> logout(@RequestBody Map<String, String> body) {
         authenticationService.logout(body.get("refreshToken"), authenticatedUsername());
         return ResponseEntity.ok(Map.of("message", "Logged out"));
+    }
+
+    /**
+     * Returns a sign-in body's password, requiring one.
+     *
+     * @param body the sign-in request body
+     * @return the password
+     * @throws IllegalArgumentException when it is missing or blank
+     */
+    private static String requiredPassword(Map<String, String> body) {
+        String password = body.get("password");
+        if (password == null || password.isBlank()) {
+            throw new IllegalArgumentException(PASSWORD_REQUIRED);
+        }
+        return password;
     }
 
     /**

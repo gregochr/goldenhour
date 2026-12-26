@@ -10,6 +10,7 @@ import com.gregochr.goldenhour.service.RegistrationService;
 import com.gregochr.goldenhour.service.RegistrationService.Activation;
 import com.gregochr.goldenhour.service.AuthAttemptLimiter.Window;
 import com.gregochr.goldenhour.service.JwtService;
+import com.gregochr.goldenhour.service.SignInFailureCounter;
 import com.gregochr.goldenhour.service.TurnstileGate.Endpoint;
 import com.gregochr.goldenhour.service.TurnstileGate.Outcome;
 import org.junit.jupiter.api.BeforeEach;
@@ -61,10 +62,14 @@ class AuthControllerTest extends AbstractControllerTest {
     @Autowired
     private JwtService jwtService;
 
+    @Autowired
+    private SignInFailureCounter signInFailures;
+
     private AppUserEntity adminUser;
 
     @BeforeEach
     void setUp() {
+        signInFailures.clear();
         adminUser = AppUserEntity.builder()
                 .id(1L)
                 .username("admin")
@@ -1014,7 +1019,9 @@ class AuthControllerTest extends AbstractControllerTest {
     @DisplayName("POST /api/auth/login returns 429 for a verified token when the account has ten failed "
             + "sign-ins, without comparing the password")
     void login_accountFailureLimitSpent_returns429() throws Exception {
-        when(attemptLimiter.isSpent("login:failures:user:1", 10, Window.QUARTER_HOUR)).thenReturn(true);
+        for (int i = 0; i < 10; i++) {
+            signInFailures.takeForAccount(1L, 10).orElseThrow().settle(true);
+        }
 
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -1023,7 +1030,6 @@ class AuthControllerTest extends AbstractControllerTest {
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.error").exists());
 
-        verify(attemptLimiter, never()).recordFailure("login:failures:user:1", Window.QUARTER_HOUR);
         verifyNoInteractions(refreshTokenRepository);
     }
 
@@ -1083,8 +1089,8 @@ class AuthControllerTest extends AbstractControllerTest {
     }
 
     @Test
-    @DisplayName("POST /api/auth/login on the fallback takes no account budget when no user resolves")
-    void login_fallback_unknownUser_takesNoAccountBudget() throws Exception {
+    @DisplayName("POST /api/auth/login on the fallback takes the name's budget when no user resolves")
+    void login_fallback_unknownUser_takesTheNameBudget() throws Exception {
         when(turnstileGate.admit(any(), any(), any(), any())).thenReturn(Outcome.OK_FALLBACK);
         when(userRepository.findByUsername("ghost")).thenReturn(Optional.empty());
 
@@ -1093,7 +1099,8 @@ class AuthControllerTest extends AbstractControllerTest {
                         .content("{\"username\":\"ghost\",\"password\":\"whatever\"}"))
                 .andExpect(status().isUnauthorized());
 
-        verify(attemptLimiter, never()).tryAcquire(anyString(), anyInt(), any());
+        verify(attemptLimiter).tryAcquire("fallback:login:name:" + SignInFailureCounter.nameKey("ghost"), 5,
+                Window.QUARTER_HOUR);
     }
 
     @Test
