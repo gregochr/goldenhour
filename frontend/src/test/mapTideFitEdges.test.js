@@ -37,7 +37,7 @@ const coastal = (name, o = {}) => ({
 const indexOf = (byName) => {
   const m = new Map();
   Object.entries(byName).forEach(([name, dates]) => {
-    dates.forEach((d) => m.set(`${name}|${d}|SUNSET`, { aligned: true, state: 'HIGH' }));
+    dates.forEach((d) => m.set(`${name}|${d}|SUNSET`, { aligned: true, good: true, state: 'HIGH' }));
   });
   return { byId: new Map(), byName: m };
 };
@@ -153,7 +153,7 @@ describe('stripModel next-fit search', () => {
 
   it('looks the spot up by its id first when it has one', () => {
     const rows = ROWS();
-    const idx = { byId: new Map([['7|2026-09-11|SUNSET', { aligned: true, state: 'HIGH' }]]), byName: new Map() };
+    const idx = { byId: new Map([['7|2026-09-11|SUNSET', { aligned: true, good: true, state: 'HIGH' }]]), byName: new Map() };
     const m = stripModel({
       row: rows[0], spots: [coastal('Alpha', { id: 7 })], bounds: bounds(), evRows: rows, evIndex: 0, idx,
     });
