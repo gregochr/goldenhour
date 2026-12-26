@@ -20,6 +20,7 @@ import WaitlistManagementView from './WaitlistManagementView.jsx';
 import { useIsMobile } from '../hooks/useIsMobile.js';
 import { useIsWide } from '../hooks/useIsWide.js';
 import { useVisiblePoll } from '../hooks/useVisiblePoll.js';
+import useSettledPress, { historyBusy } from '../hooks/useSettledPress.js';
 import { needsAttention } from '../utils/locationAdmin.js';
 
 const GROUPS = [
@@ -199,28 +200,44 @@ export default function ManageView({ onComplete }) {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
-  /** Update tab and sync to URL hash. */
-  const setActiveTab = (tab) => {
+  const press = useSettledPress();
+
+  // A link to another tab stays a real link. Only while the history is still settling after a closed dialog is a
+  // plain click held back and written afterwards; a modified or middle click is the browser's, as ever.
+  useEffect(() => {
+    const root = rootRef.current;
+    const onClick = (event) => {
+      if (event.defaultPrevented || event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const href = event.target.closest('a[href^="#manage"]')?.getAttribute('href');
+      if (!href || !historyBusy()) return;
+      event.preventDefault();
+      press(() => { window.location.hash = href; });
+    };
+    root.addEventListener('click', onClick);
+    return () => root.removeEventListener('click', onClick);
+  }, [press]);
+
+  /** Show a group and tab and sync the tab to the URL hash, at once or when the history has settled. */
+  const setActiveTab = (group, tab) => press(() => {
+    setActiveGroup(group);
     setActiveTabState(tab);
     // Intentional browser navigation side effect in an event handler: sync the
     // selected tab to the URL hash so it survives reloads and back/forward.
-    // eslint-disable-next-line react-hooks/immutability
     window.location.hash = `manage/${tab}`;
-  };
+  });
 
   const currentGroup = GROUPS.find((g) => g.value === activeGroup);
 
   function handleGroupChange(groupValue) {
-    setActiveGroup(groupValue);
     const group = GROUPS.find((g) => g.value === groupValue);
-    setActiveTab(group.tabs[0].value);
+    setActiveTab(groupValue, group.tabs[0].value);
   }
 
   /** Select a tab from the sidebar or the menu: set its group and tab together. */
   function handleSelectTab(tabValue) {
     const group = GROUPS.find((g) => g.tabs.some((t) => t.value === tabValue));
-    setActiveGroup(group.value);
-    setActiveTab(tabValue);
+    setActiveTab(group.value, tabValue);
   }
 
   const waitlistShown = waitlistCount != null && waitlistCount > 0;
@@ -348,7 +365,7 @@ export default function ManageView({ onComplete }) {
         {currentGroup.tabs.map((tab) => (
           <button
             key={tab.value}
-            onClick={() => setActiveTab(tab.value)}
+            onClick={() => setActiveTab(currentGroup.value, tab.value)}
             className={`pb-1.5 text-xs font-medium transition-colors border-b-2 ${
               activeTab === tab.value
                 ? 'text-ink border-ink-2'

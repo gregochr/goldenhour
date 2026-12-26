@@ -15,6 +15,7 @@ import SubRegionToast from './subregions/SubRegionToast.jsx';
 import useCloseWhenFilteredOut from '../hooks/useCloseWhenFilteredOut.js';
 import useSchedulerActions from '../hooks/useSchedulerActions.js';
 import useHashSelection from '../hooks/useHashSelection.js';
+import useSettledPress from '../hooks/useSettledPress.js';
 import usePanelEscape from '../hooks/usePanelEscape.js';
 import { useVisiblePoll } from '../hooks/useVisiblePoll.js';
 import {
@@ -133,10 +134,11 @@ export default function SchedulerView() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
-  const changeView = useCallback((next) => {
+  const press = useSettledPress();
+  const changeView = useCallback((next) => press(() => {
     setView(next);
     writeSchedulerQuery({ view: next });
-  }, []);
+  }), [press]);
 
   const loadPreview = useCallback(async () => {
     const id = ++previewRequest.current;

@@ -223,6 +223,22 @@ sheet must not settle for the stand-in, which has Ask's role and name (`findAskS
 Tests: `backDialogsPlan.test.jsx` (the shell, over the fake history) and `smoke/back.spec.js` (the Plan surfaces). See "Back
 (dialog history)" in `dev-and-testing.md`.
 
+**A press just after a dialog closes waits for the history (`hooks/useSettledPress.js`).** A closed dialog's entry
+comes off with a `go(-1)` issued one task later, and a hash written (or an entry rewritten) while that is waiting or
+in flight is undone when it lands: the press is lost. So every press that writes the address inside Operations goes
+through `useSettledPress()`, which runs the state change and the write together: at once when the engine is idle
+(`data-back-depth` is not `busy`; same task, so nothing changes in the ordinary case), otherwise after
+`whenSettled()`. One press waits, the last one wins, and it is dropped if its screen unmounted (so on sign-out too),
+if the address moved, or if a second `popstate` arrived (the reader's Back). If the browser never answers, the engine
+gives up after about 2 s and the press runs then; until then the screen does not move. Wired: `ManageView`'s tabs,
+menu and `#manage` links (the links are only intercepted while the history is busy, and a modified or middle click
+never), `useHashSelection` (`select` / `clear`, except `replace` writes), `useOperationsRoute` (`open` / `close`),
+and the presses that rewrite the current entry (Runs view, filter and date, Scheduler view and day, Model Config tab).
+Writes no reader presses (token strips, redirects, tidying a vanished selection) are made at once. **A new press that
+writes the address uses the hook.** Not covered: a native Back made while the engine's own `go` is in flight is a
+second traversal, not a write. Tests: `pressAfterDialogClose*.test.jsx` on the fake history (`test/addressBrowser.js`
+stands `window.location` on it; jsdom cannot show the loss).
+
 ## Every door opens the Map (glance-to-map-plan.md G2a, 2026-11-20)
 
 A Glance card, a lane's tap-through (`tapTopic`'s window route and `tapWarning`) and Find's window pick no longer open the window popup: they select that window on the Map tab. The card, the lanes and the shell's `onOpenLaneOnMap` / `onOpenWindow` props all call `openWindowOnMap(key, topicType?)` (`hooks/useShellFindDoors.js`), which raises the existing `showOnMap({kind: 'event', date, eventType, topicType?})` door (so the live rating floor and reach tier ride it, and `openMapTabFromPlan` writes `minRating`, which persists to `mapFilterMinStars`: "the same lens" is partly true, the drive tier and floor carry over and the floor is written). Find (`pickFindWindow`) does the same from Plan and Coming up, and selects in place on the Map. A past or travel-day card stays a non-button `div`. `openMapDoor` no longer closes the popup (`openWindow(null)` is gone); the aurora banner's `closeShellDialogs` stays. Coming up entries name a date only (`action: {kind: 'plan', date}`), never a window, so there is no Coming up window door to repoint. The window popup and pick dialog were deleted in G2b; G2c removed what they left behind.

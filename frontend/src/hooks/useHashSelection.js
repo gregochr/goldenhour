@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import useSettledPress from './useSettledPress.js';
 
 /** The hash's path and its query, without the leading {@code #}. */
 function splitHash() {
@@ -64,6 +65,10 @@ function sameSelection(a, b) {
  * closing a panel. That is opt-in: Locations' {@code ?region=} is a filter the reader can change in the page, and a
  * query written back after they did would be read as a fresh link and put the old filter back.
  *
+ * <p>A {@code select} or {@code clear} that adds a history entry goes through {@link useSettledPress}: straight after
+ * a dialog closes it waits (state and address together) until the history has settled. A {@code replace} write is
+ * the tab tidying itself and is made at once; a press that rewrites the entry wraps itself.
+ *
  * @param {string} tab the Manage tab's key (e.g. {@code waitlist})
  * @param {{parse?: (segments: string[]) => *, format?: (selection: *) => string, keepQuery?: boolean}} [options]
  *   a custom hash shape (the default is a single numeric id), and whether {@code select} and {@code clear} keep an
@@ -76,6 +81,8 @@ export default function useHashSelection(tab, options = undefined) {
   const keepQuery = options?.keepQuery === true;
   const [selectedId, setSelectedId] = useState(() => selectionFromHash(tab, parse));
 
+  const press = useSettledPress();
+
   useEffect(() => {
     const onHashChange = () => {
       if (window.location.hash.replace('#', '').split('/')[0].split('?')[0] !== 'manage') return;
@@ -87,23 +94,31 @@ export default function useHashSelection(tab, options = undefined) {
   }, [tab, parse]);
 
   const select = useCallback((id, selectOptions) => {
-    setSelectedId(id);
     // `{replace: true}` rewrites the current entry: for a selection that has to give way to another (a nested batch
     // the server no longer has, back to its cycle) so Back does not land on the dead address.
-    writeSelection(tab, id == null ? null : (format ? format(id) : id), keepQuery, selectOptions?.replace === true);
-  }, [tab, format, keepQuery]);
+    const replace = selectOptions?.replace === true;
+    const write = () => {
+      setSelectedId(id);
+      writeSelection(tab, id == null ? null : (format ? format(id) : id), keepQuery, replace);
+    };
+    if (replace) write();
+    else press(write);
+  }, [tab, format, keepQuery, press]);
 
   const clear = useCallback((clearOptions) => {
-    setSelectedId(null);
     // `{replace: true}` rewrites the current entry instead of adding one: for a selection that has vanished (a
     // removed row, a pasted id that is not on the list), so Back does not land on a dead `#manage/{tab}/{id}`.
     // A click handler passes its event here, so only a literal `true` counts.
     if (clearOptions?.replace === true) {
+      setSelectedId(null);
       window.history.replaceState(window.history.state, '', `#manage/${tab}${keepQuery ? querySuffix() : ''}`);
     } else {
-      writeSelection(tab, null, keepQuery);
+      press(() => {
+        setSelectedId(null);
+        writeSelection(tab, null, keepQuery);
+      });
     }
-  }, [tab, keepQuery]);
+  }, [tab, keepQuery, press]);
 
   return { selectedId, select, clear };
 }

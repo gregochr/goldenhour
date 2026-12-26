@@ -15,6 +15,7 @@ import { useIsSplitLayout } from '../../hooks/useIsSplitLayout.js';
 import StartRunPanel, { useStartRunState } from './StartRunPanel.jsx';
 import SubRegionToast from '../subregions/SubRegionToast.jsx';
 import useHashSelection from '../../hooks/useHashSelection.js';
+import useSettledPress from '../../hooks/useSettledPress.js';
 import useCycleDetail from '../../hooks/useCycleDetail.js';
 import useJobRunDetail from '../../hooks/useJobRunDetail.js';
 import usePanelEscape from '../../hooks/usePanelEscape.js';
@@ -132,25 +133,28 @@ export default function RunsView({
   const effectiveRange = query.view === 'cost' ? costRange : timingRange;
   const cost = useRunsCost(costRange, { enabled: query.view === 'cost' });
   const timing = useRunsTiming(timingType, timingRange, timingMeasure, { enabled: query.view === 'timing' });
-  const handleViewChange = useCallback((view) => {
+  // Each press below rewrites the address, so it waits out a closing dialog (`useSettledPress`).
+  const press = useSettledPress();
+  const handleDatePress = useCallback((date) => press(() => handleDateChange(date)), [press, handleDateChange]);
+  const handleViewChange = useCallback((view) => press(() => {
     // The Cost and Timing parameters mean different things in each view, so a change of view clears them.
     setQuery((q) => ({ ...q, view, range: null, type: null, measure: DEFAULT_MEASURE }));
     writeRunsQuery({ view, range: null, type: null, measure: null });
-  }, []);
-  const handleParams = useCallback((patch) => {
+  }), [press]);
+  const handleParams = useCallback((patch) => press(() => {
     setQuery((q) => ({ ...q, ...patch }));
     writeRunsQuery(patch);
-  }, []);
+  }), [press]);
   // A day clicked in the Cost chart or the Timing scatter opens in the Day view (a day that is today is "today").
-  const handleOpenDay = useCallback((date) => {
+  const handleOpenDay = useCallback((date) => press(() => {
     const target = date >= ukDateStr(new Date()) ? null : date;
     setQuery((q) => ({ ...q, view: 'day', date: target, filter: 'all', range: null, type: null, measure: DEFAULT_MEASURE }));
     writeRunsQuery({ view: 'day', date: target, filter: 'all', range: null, type: null, measure: null });
-  }, []);
-  const handleFilterChange = useCallback((filter) => {
+  }), [press]);
+  const handleFilterChange = useCallback((filter) => press(() => {
     setQuery((q) => ({ ...q, filter }));
     writeRunsQuery({ filter });
-  }, []);
+  }), [press]);
   // An address that names a range this view does not offer (a Cost link with range=14 opened on Timing) is rewritten to
   // the range actually shown, so a reload or a shared link says what is on screen.
   const queryView = query.view;
@@ -407,7 +411,7 @@ export default function RunsView({
       <RunsDayView
         day={day}
         date={query.date}
-        onDateChange={handleDateChange}
+        onDateChange={handleDatePress}
         filter={query.filter}
         onFilterChange={handleFilterChange}
         selectedKey={selectedRowKey}
