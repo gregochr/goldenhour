@@ -1,6 +1,6 @@
 /**
  * What `MapView` hands each of its own children: every prop path, the ones that are a new object or function on a render
- * in which nothing changed, and the paths that share one value. Recorded before mapview-split-plan.md M24 moved the props
+ * in which nothing changed, the ones that are undefined or null, and the paths that share one value. Recorded before mapview-split-plan.md M24 moved the props
  * into builders, so a prop dropped, swapped, added or made unstable by the move shows here.
  */
 import React from 'react';
@@ -74,7 +74,7 @@ async function shapes() {
 }
 
 const expected = (tables) => Object.fromEntries(Object.entries(Object.assign({}, ...tables)).map(
-  ([name, { names, renewed }]) => [name, { names: sorted(names), renewed: sorted(renewed) }],
+  ([name, groups]) => [name, Object.fromEntries(Object.entries(groups).map(([group, paths]) => [group, sorted(paths)]))],
 ));
 
 /** The shared-value groups of one width: the paths of the children it draws, and only the groups still a pair. */

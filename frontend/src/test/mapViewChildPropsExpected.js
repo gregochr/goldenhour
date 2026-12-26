@@ -73,6 +73,17 @@ export const ON_EVERY_WIDTH = {
       card.viewlineUpsell.onDismiss chrome.resetToMyArea dismiss.closeTideUpsell heatBounds.fallbackBounds
       heatBounds.padding labels.onSelect labels.spots
     `),
+    unset: words(`
+      camera.overtakenAnswerId card.allowedIds chrome.homeCoords heatBounds.readerMark homeGeo
+    `),
+    nulls: words(`
+      camera.askAnswerId camera.askSelection camera.doorNonce camera.fitBoundsTarget camera.flyTarget
+      card.auroraAlertLevel card.outcomeRatings card.panelPickNav card.regionGlossIndex card.scoreIndex
+      card.slotIndex card.stackNode chrome.onOpenSettings chrome.origin dismiss.resizeNonce
+      dismiss.sheetSection heatBounds.doorNonce heatLayer.astroConfidence heatLayer.auroraConfidence
+      heatLayer.outsideGround labels.onSelectAskPick labels.openMapMenu labels.regionPicks labels.selectedName
+      labels.warnCovered selection.loc selection.sunriseAzimuth selection.sunsetAzimuth viewline.viewline
+    `),
   },
   status: {
     names: words(`
@@ -83,12 +94,18 @@ export const ON_EVERY_WIDTH = {
     renewed: words(`
       doors.onBack doors.onPick status.getRatingForLocation
     `),
+    unset: [],
+    nulls: words(`
+      status.selectedLoc
+    `),
   },
   emptyPills: {
     names: words(`
       heatOffered hideDayCard hidesOnlyForecast noForecastLineShown placesCount
     `),
     renewed: [],
+    unset: [],
+    nulls: [],
   },
   drilldown: {
     names: words(`
@@ -100,6 +117,11 @@ export const ON_EVERY_WIDTH = {
     `),
     renewed: words(`
       bestBet.onClose region.onClose region.onJumpToRegion region.onSelectLocation window.onClose
+    `),
+    unset: [],
+    nulls: words(`
+      bestBet.pick region.doorFacts region.driveMap region.glossIndex region.picks region.row
+      region.scoreIndex region.tideIndex window.focusRegion window.reachVerdictSource window.regionPicks
     `),
   },
   bottomLeft: {
@@ -118,6 +140,10 @@ export const ON_EVERY_WIDTH = {
     renewed: words(`
       legend.onOpenChange viewlineUpsell.onDismiss
     `),
+    unset: [],
+    nulls: words(`
+      legend.countsProps.secondLine legend.picks
+    `),
   },
   legendCounts: {
     names: [
@@ -127,6 +153,10 @@ export const ON_EVERY_WIDTH = {
       ...under('counts.', COUNTS),
     ],
     renewed: [],
+    unset: [],
+    nulls: words(`
+      secondLine
+    `),
   },
   toast: {
     names: words(`
@@ -135,6 +165,8 @@ export const ON_EVERY_WIDTH = {
     renewed: words(`
       briefingScores
     `),
+    unset: [],
+    nulls: [],
   },
   container: {
     names: words(`
@@ -143,6 +175,8 @@ export const ON_EVERY_WIDTH = {
     renewed: words(`
       boundsOptions.padding
     `),
+    unset: [],
+    nulls: [],
   },
 };
 
@@ -169,6 +203,15 @@ export const ON_DESKTOP_ONLY = {
       warnings.onToggleLens windowControl.onLoadOlderDay windowControl.onOpenChange
       windowControl.onOpenWindowPanel windowControl.onSelect windowControl.registerStep
     `),
+    unset: words(`
+      warnings.openPlaceId windowSlot
+    `),
+    nulls: words(`
+      bestBet.pick find.area find.note lens olderDay.emptyLabel olderDay.label olderDay.loadingLabel
+      pulldown.light pulldown.origin pulldown.tideDetail warnings.lensWarningId warnings.openId
+      warnings.scoreIndex warnings.slotIndex windowControl.auroraAlertLevel windowControl.auroraDoor
+      windowControl.betterNext windowControl.pillOverride windowControl.ratedCounts
+    `),
   },
   toolbar: {
     names: [
@@ -193,6 +236,14 @@ export const ON_DESKTOP_ONLY = {
       ...under('regionsJumpProps.', REGIONS_NEW),
       ...under('tide.model.', MODEL_NEW),
     ],
+    unset: words(`
+      filtersPopoverProps.areaLabel topics.upsellId
+    `),
+    nulls: words(`
+      filtersPopoverProps.doorLens filtersPopoverProps.picksScope list.reason regionsJumpProps.activeFavourite
+      regionsJumpProps.activeRegion tide.model.dominantWant tide.model.representative tide.sunriseTime
+      tide.sunsetTime tide.tide
+    `),
   },
   topicRow: {
     names: words(`
@@ -202,6 +253,10 @@ export const ON_DESKTOP_ONLY = {
     renewed: words(`
       fallbackFocus onToggle
     `),
+    unset: words(`
+      upsellId
+    `),
+    nulls: [],
   },
 };
 
@@ -229,6 +284,15 @@ export const ON_A_PHONE_ONLY = {
       warnings.onToggleLens windowControl.onLoadOlderDay windowControl.onOpenChange
       windowControl.onOpenWindowPanel windowControl.onSelect windowControl.pillOverride.onPress
       windowControl.registerStep
+    `),
+    unset: words(`
+      warnings.openPlaceId windowSlot
+    `),
+    nulls: words(`
+      bestBet.pick find.area find.note lens olderDay.emptyLabel olderDay.label olderDay.loadingLabel
+      pulldown.light pulldown.origin pulldown.tideDetail toolbar warnings.lensWarningId warnings.openId
+      warnings.scoreIndex warnings.slotIndex windowControl.auroraAlertLevel windowControl.auroraDoor
+      windowControl.betterNext windowControl.ratedCounts
     `),
   },
   phonePeek: {
@@ -261,6 +325,16 @@ export const ON_A_PHONE_ONLY = {
       ...under('hosts.regionsJumpProps.', REGIONS_NEW),
       ...under('tide.model.', MODEL_NEW),
     ],
+    unset: words(`
+      hosts.filtersPopoverProps.areaLabel
+    `),
+    nulls: words(`
+      ask.onOpenSettings ask.seenError hosts.filtersPopoverProps.doorLens hosts.filtersPopoverProps.picksScope
+      hosts.regionsJumpProps.activeFavourite hosts.regionsJumpProps.activeRegion layers.legendPicks
+      openMapMenu section tide.model.dominantWant tide.model.representative tide.sunriseTime tide.sunsetTime
+      windows.auroraAlertLevel windows.auroraDoor windows.emptyOlderDayLabel windows.olderDayLabel
+      windows.olderDayLoadingLabel windows.otherVerdict windows.ratedCounts
+    `),
   },
   topicColumn: {
     names: words(`
@@ -270,6 +344,10 @@ export const ON_A_PHONE_ONLY = {
     renewed: words(`
       fallbackFocus onToggle
     `),
+    unset: words(`
+      upsellId
+    `),
+    nulls: [],
   },
 };
 

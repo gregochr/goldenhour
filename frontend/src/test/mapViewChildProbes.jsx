@@ -61,11 +61,14 @@ const isElement = (v) => isPlain(v) && typeof v.$$typeof === 'symbol';
  *
  * @param {object} before the child's props on one render
  * @param {object} after the same child's props on the next
- * @returns {{names: string[], renewed: string[]}} every path, and the paths whose object or function is new
+ * @returns {{names: string[], renewed: string[], unset: string[], nulls: string[]}} every path; those whose object or
+ *          function is new; those holding {@code undefined}; those holding {@code null}
  */
 export function propShape(before, after) {
   const names = [];
   const renewed = [];
+  const unset = [];
+  const nulls = [];
   const walk = (was, is, prefix) => {
     Object.keys(is).filter((key) => key !== 'children').forEach((key) => {
       const value = is[key];
@@ -79,10 +82,14 @@ export function propShape(before, after) {
       }
       names.push(path);
       if (isNew) renewed.push(path);
+      if (value === undefined) unset.push(path);
+      if (value === null) nulls.push(path);
     });
   };
   walk(before, after, '');
-  return { names: names.sort(), renewed: renewed.sort() };
+  return {
+    names: names.sort(), renewed: renewed.sort(), unset: unset.sort(), nulls: nulls.sort(),
+  };
 }
 
 /**
