@@ -4,6 +4,7 @@
  * which uses the mocks only: the mocks, with the two layers as probes, and the roster, heat prop and
  * served days the chrome and doors suites share. Import it FIRST, before `MapView`.
  */
+import { quiet } from './mapViewQuietMocks.jsx';
 import React from 'react';
 import { vi } from 'vitest';
 import { fireEvent, screen } from '@testing-library/react';
@@ -66,23 +67,9 @@ vi.mock('../components/map/MapLabels.jsx', () => ({
 
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role: shaped.role }) }));
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => shaped.isMobile }));
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: shaped.auroraStatus }) }));
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: null, source: null }) }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/settingsApi.js', () => ({}));
-vi.mock('../api/astroApi.js', () => ({
-  getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
+quiet.auroraStatus = () => ({ status: shaped.auroraStatus });
+quiet.auroraViewline = () => ({ viewline: null, source: null });
 vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
-vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
-vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => null }));
 
 export { fitBounds };
 

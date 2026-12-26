@@ -12,6 +12,7 @@
  * control moves, and the fact that the window selector drives the map's own date rather than
  * holding a second one.
  */
+import { quiet } from './mapViewQuietMocks.jsx';
 import React from 'react';
 import {
   describe, it, expect, vi, beforeEach, afterEach,
@@ -77,7 +78,6 @@ vi.mock('react-leaflet', () => ({
   }),
 }));
 
-
 /** The lazy heat layer, replaced by a probe that records exactly what it was handed. */
 const heatLayerProps = { last: null, mounts: 0, surface: null };
 vi.mock('../components/MapHeatLayer.jsx', async () => {
@@ -114,25 +114,12 @@ vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ role }) }));
 vi.mock('../hooks/useIsMobile.js', () => ({ useIsMobile: () => false }));
 let auroraStatus = null;
 let liteAlert = null;
-vi.mock('../hooks/useAuroraStatus.js', () => ({ useAuroraStatus: () => ({ status: auroraStatus, liteAlert }) }));
-let viewlineAnswer = null;
-vi.mock('../hooks/useAuroraViewline.js', () => ({ useAuroraViewline: () => ({ viewline: viewlineAnswer, source: viewlineAnswer ? 'live' : null }) }));
-vi.mock('../api/auroraApi.js', () => ({
-  getAuroraNights: vi.fn().mockResolvedValue({ nights: [], currentNightEndsAt: null }),
-  getAuroraLocations: vi.fn().mockResolvedValue([]),
-  getAuroraForecastResults: vi.fn().mockResolvedValue([]),
-  getAuroraForecastAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/settingsApi.js', () => ({}));
-vi.mock('../api/astroApi.js', () => ({
-  getAstroConditions: vi.fn().mockResolvedValue([]),
-  getAstroAvailableDates: vi.fn().mockResolvedValue([]),
-}));
-vi.mock('../api/travelDayApi.js', () => ({ fetchTravelDayRanges: vi.fn().mockResolvedValue([]) }));
-vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
-vi.mock('../components/InfoTip.jsx', () => ({ default: () => null }));
+quiet.auroraStatus = () => ({ status: auroraStatus, liteAlert });
+quiet.auroraViewline = () => ({ viewline: viewlineAnswer, source: viewlineAnswer ? 'live' : null });
 // A test can ask whether the overlay is MOUNTED (the legend's `viewlineShown` tracks it).
-vi.mock('../components/AuroraViewlineOverlay.jsx', () => ({ default: () => <div data-testid="aurora-viewline-overlay" /> }));
+quiet.viewlineOverlay = () => <div data-testid="aurora-viewline-overlay" />;
+let viewlineAnswer = null;
+vi.mock('../components/BottomSheet.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
 
 import MapView from '../components/MapView.jsx';
 import { buildRegionVerdictIndex } from '../utils/mapVerdict.js';
