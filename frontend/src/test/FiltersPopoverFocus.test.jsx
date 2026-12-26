@@ -107,6 +107,17 @@ describe('FiltersPopover — a control that removes itself', () => {
     expect(testId('wf-filters-door-lens-clear')).toHaveFocus();
   });
 
+  it('gives the first control the focus without scrolling to it', () => {
+    const { rerender } = render(<FiltersPopover {...appProps({ activeCount: 1 })} />);
+    const focus = vi.spyOn(testId('star-filter-1'), 'focus');
+    testId('clear-all-filters').focus();
+    fireEvent.click(testId('clear-all-filters'));
+
+    rerender(<FiltersPopover {...appProps({ activeCount: 0 })} />);
+
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+  });
+
   it('sends the focus to the chip after Clear all when the panel has closed', () => {
     const { rerender } = render(<FiltersPopover {...appProps({ activeCount: 1 })} />);
     testId('clear-all-filters').focus();

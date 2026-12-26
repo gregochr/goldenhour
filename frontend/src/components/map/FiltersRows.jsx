@@ -174,17 +174,14 @@ SubjectRow.propTypes = {
   role: PropTypes.string,
 };
 
-/**
- * The drive-time segment as this reader gets it: locked, unmeasured, or plain. A plain function, not a component:
- * the segment keeps its node when the lock arrives only while no new element type stands between it and the row.
- */
-function driveControl(seg, driveLocked, driveUnmeasured) {
+/** The drive-time segment as this reader gets it: locked, unmeasured, or plain. */
+function DriveControl({ locked, unmeasured, children }) {
   // Wrapped only when locked (the tide segment's wrapper), so the Pro DOM is unchanged.
-  if (driveLocked) {
+  if (locked) {
     return (
       <div className="wf-filters-drive-lock">
         <div className="wf-lens-controls">
-          {seg}
+          {children}
           <span data-testid="drive-time-filter-upsell" className="wf-lens-pro">Pro</span>
         </div>
         {/* On its own line under the segments, so the four buttons keep their single row. */}
@@ -194,18 +191,24 @@ function driveControl(seg, driveLocked, driveUnmeasured) {
   }
   // The reader has no measured drive time, so no tier can act (reach-scoped-card-plan R3): the buttons are
   // disabled and say why, rather than showing a tier pressed that filters nothing.
-  if (driveUnmeasured) {
+  if (unmeasured) {
     return (
       <div className="wf-filters-drive-lock">
-        {seg}
+        {children}
         <span className="wf-filters-hint" data-testid="drive-time-filter-unmeasured">
           No drive times yet: set your home in Settings
         </span>
       </div>
     );
   }
-  return seg;
+  return children;
 }
+
+DriveControl.propTypes = {
+  locked: PropTypes.bool.isRequired,
+  unmeasured: PropTypes.bool.isRequired,
+  children: PropTypes.node.isRequired,
+};
 
 /** Drive time — the mock's three named tiers, segmented (plan §3 P7). */
 function DriveTimeRow({
@@ -237,7 +240,7 @@ function DriveTimeRow({
   return (
     <div className="wf-filters-row">
       <span className="wf-filters-key">Drive time</span>
-      {driveControl(seg, driveLocked, driveUnmeasured)}
+      <DriveControl locked={driveLocked} unmeasured={driveUnmeasured}>{seg}</DriveControl>
     </div>
   );
 }

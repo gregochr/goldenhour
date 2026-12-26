@@ -423,7 +423,7 @@ describe('FiltersPopover — the nodes that survive a change', () => {
     snapshot().forEach((node, i) => expect(node).toBe(before[i]));
   });
 
-  it('keeps the segment\'s group node when the lock arrives, the row\'s second child being a div either way', () => {
+  it('keeps the row\'s second child when the lock arrives, turning it from the segment into the wrapper', () => {
     const { rerender } = render(popover({}));
     const group = screen.getByTestId('drive-time-filter-group');
 
