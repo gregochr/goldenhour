@@ -595,14 +595,14 @@ class CiSpendPollServiceTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("invalidArtifacts")
-    @DisplayName("each limit is rejected and logged without content: nothing stored, attempt left unsettled")
+    @DisplayName("each limit is rejected and logged without content: cost UNKNOWN, attempt left unsettled")
     void invalidArtifactsAreRejected(String label, byte[] zip) throws Exception {
         stubList(RUN, 1);
         stubSkyOnly(RUN, 1, zip);
 
         SchedulerFireOutcome.Report report = poll();
 
-        verify(runRepository, never()).save(argThat(r -> true));
+        assertThat(savedRun().getUsageState()).isEqualTo(CiSpendRunEntity.STATE_UNKNOWN);
         verify(attemptRepository, never()).save(argThat(a -> true));
         assertThat(report.status()).isEqualTo(SchedulerFireStatus.PARTIAL);
         assertThat(report.summary()).contains("1 rejected");
@@ -621,7 +621,7 @@ class CiSpendPollServiceTest {
         poll();
 
         verify(client, never()).getArtifactZip(OWNER, REPO, ARTIFACT);
-        verify(runRepository, never()).save(argThat(r -> true));
+        assertThat(savedRun().getUsageState()).isEqualTo(CiSpendRunEntity.STATE_UNKNOWN);
         assertThat(logMessages()).anyMatch(m -> m.contains("rejected") && m.contains("larger than"));
     }
 
@@ -638,7 +638,7 @@ class CiSpendPollServiceTest {
 
         poll();
 
-        verify(runRepository, never()).save(argThat(r -> true));
+        assertThat(savedRun().getUsageState()).isEqualTo(CiSpendRunEntity.STATE_UNKNOWN);
         assertThat(logMessages()).anyMatch(m -> m.contains("rejected") && m.contains("download exceeds"));
     }
 
@@ -653,7 +653,7 @@ class CiSpendPollServiceTest {
 
         poll();
 
-        verify(runRepository, never()).save(argThat(r -> true));
+        assertThat(savedRun().getUsageState()).isEqualTo(CiSpendRunEntity.STATE_UNKNOWN);
         assertThat(logMessages()).anyMatch(m -> m.contains("rejected") && m.contains("no redirect"));
     }
 
@@ -947,6 +947,7 @@ class CiSpendPollServiceTest {
     @DisplayName("an invalid artifact is retried, and the attempt settles on the third rejected poll, logged once")
     void thirdRejectSettlesTheAttempt() throws Exception {
         stubList(RUN, 1);
+        stubRowAfterFirstPoll(RUN);
         stubSkyOnly(RUN, 1, zip("other.json", "{}"));
 
         poll();
@@ -955,9 +956,9 @@ class CiSpendPollServiceTest {
         poll();
 
         assertThat(savedAttempt().getSuitesRan()).isEqualTo("sky");
-        verify(runRepository, never()).save(argThat(r -> true));
         assertThat(logMessages()).filteredOn(m -> m.contains("settling without it")).hasSize(1);
         assertThat(logMessages()).filteredOn(m -> m.contains("rejected:")).hasSize(3);
+        assertThat(savedRun().getUsageState()).isEqualTo(CiSpendRunEntity.STATE_UNKNOWN);
     }
 
     @Test
@@ -1554,8 +1555,11 @@ class CiSpendPollServiceTest {
     }
 
     static Stream<Arguments> refusals() {
-        return Stream.of(401, 403, 404, 429).flatMap(status -> Stream.of("list", "attempt", "jobs", "artifacts",
-                "zip", "download").map(site -> Arguments.of(site, status)));
+        // A 404 on an artifact's zip is not here: that one artifact is gone, and the poll goes on.
+        return Stream.of(401, 403, 404, 429, 500).flatMap(status -> Stream.of("list", "attempt", "jobs",
+                "artifacts", "zip", "download")
+                .filter(site -> status != 404 || !("zip".equals(site) || "download".equals(site)))
+                .map(site -> Arguments.of(site, status)));
     }
 
     @ParameterizedTest(name = "{1} from {0}")
@@ -1748,7 +1752,7 @@ class CiSpendPollServiceTest {
         SchedulerFireOutcome.Report report = poll();
 
         assertThat(report.status()).isEqualTo(SchedulerFireStatus.PARTIAL);
-        assertThat(report.summary()).isEqualTo("0 stored, 0 upgraded, 0 repriced, 1 rejected, 6 calls");
+        assertThat(report.summary()).isEqualTo("1 stored, 0 upgraded, 0 repriced, 1 rejected, 6 calls");
         assertThat(loggedLines()).containsExactly(
                 logged("WARN", "CI usage artifact rejected: run 5551 attempt 1 suite sky: "
                         + "GitHub gave no redirect to the artifact"),
@@ -2027,5 +2031,128 @@ class CiSpendPollServiceTest {
         assertThatThrownBy(service::poll).isInstanceOf(AssertionError.class).hasMessage("boom");
 
         assertThat(poll().status()).isEqualTo(SchedulerFireStatus.SUCCEEDED);
+    }
+
+    // ---- a bad artifact among good ones ----------------------------------------------------------------------
+
+    private void stubRowAfterFirstPoll(long runId) {
+        CiSpendRunEntity unknown = existingRow(1L, CiSpendRunEntity.STATE_UNKNOWN, null);
+        when(runRepository.findByGithubRunIdAndRunAttemptAndSuite(runId, 1, "sky"))
+                .thenReturn(Optional.empty(), Optional.of(unknown));
+    }
+
+    /** Stubs a sky-only run up to its artifact listing; the artifact's id is the run's plus 700. */
+    private void stubRunToArtifact(long runId) {
+        stubAttempt(runId, 1, pullRequestAttempt());
+        stubJobs(runId, 1, skyJob(1));
+        stubArtifacts(runId, 1, "sky",
+                artifactsJson("prompt-regression-usage-sky-1", runId + 700, false, 100));
+    }
+
+    private void stubDownloadedRun(long runId, byte[] bytes) throws ArtifactDownloadException {
+        stubRunToArtifact(runId);
+        stubZipRedirect(runId + 700, LOCATION + runId);
+        stubDownload(LOCATION + runId, bytes);
+    }
+
+    /** Stubs the artifact of one run to fail in the named way, and returns the reason it is rejected with. */
+    private String stubBadRun(long runId, String fault) throws ArtifactDownloadException {
+        if ("null document".equals(fault)) {
+            stubDownloadedRun(runId, zip(CiUsageArtifactReader.entryName("sky"), "null"));
+            return "the JSON does not match the schema";
+        }
+        int status = Integer.parseInt(fault.substring(fault.indexOf(' ') + 1));
+        stubRunToArtifact(runId);
+        if (fault.startsWith("zip")) {
+            when(client.getArtifactZip(OWNER, REPO, runId + 700)).thenThrow(refusal(status));
+        } else {
+            stubZipRedirect(runId + 700, LOCATION + runId);
+            when(downloader.download(LOCATION + runId, MAX)).thenThrow(refusal(status));
+        }
+        return "the artifact is gone (HTTP " + status + ")";
+    }
+
+    static Stream<Arguments> badArtifacts() {
+        return Stream.of("zip 404", "zip 410", "download 404", "download 410", "null document")
+                .flatMap(fault -> Stream.of(1L, 2L, 3L).map(bad -> Arguments.of(fault, bad)));
+    }
+
+    @ParameterizedTest(name = "{0}, run {1} of 3")
+    @MethodSource("badArtifacts")
+    @DisplayName("one unreadable artifact costs only its own run: the others are stored, it settles on the third poll")
+    void badArtifactCostsOnlyItsOwnRun(String fault, long bad) throws Exception {
+        stubNoSmokeRuns();
+        when(client.listWorkflowRuns(OWNER, REPO, WORKFLOW, CREATED, 100, 1)).thenReturn(manyRunsJson(1, 3));
+        String reason = stubBadRun(bad, fault);
+        stubRowAfterFirstPoll(bad);
+        for (long id = 1; id <= 3; id++) {
+            if (id == bad) {
+                when(attemptRepository.existsById(new CiSpendAttemptEntity.Key(id, 1))).thenReturn(false);
+            } else {
+                stubDownloadedRun(id, skyZip(id, 1, ""));
+                when(attemptRepository.existsById(new CiSpendAttemptEntity.Key(id, 1))).thenReturn(false, true);
+                when(runRepository.findByGithubRunIdAndRunAttemptAndSuite(id, 1, "sky"))
+                        .thenReturn(Optional.empty());
+            }
+        }
+        when(exchangeRateService.getRate(JOB_DAY)).thenReturn(0.8);
+        int badCalls = fault.startsWith("zip") ? 4 : 5;
+
+        assertThat(poll().summary()).isEqualTo(
+                "3 stored, 0 upgraded, 0 repriced, 1 rejected, " + (2 + 2 * 5 + badCalls) + " calls");
+        assertThat(poll().summary())
+                .isEqualTo("0 stored, 0 upgraded, 0 repriced, 1 rejected, " + (2 + badCalls) + " calls");
+        verify(attemptRepository, never()).save(argThat(a -> a.getGithubRunId() == bad));
+        poll();
+
+        ArgumentCaptor<CiSpendRunEntity> rows = ArgumentCaptor.forClass(CiSpendRunEntity.class);
+        verify(runRepository, times(3)).save(rows.capture());
+        assertThat(rows.getAllValues()).extracting(CiSpendRunEntity::getGithubRunId).containsExactly(1L, 2L, 3L);
+        assertThat(rows.getAllValues()).filteredOn(r -> r.getGithubRunId() == bad)
+                .singleElement().satisfies(r -> {
+                    assertThat(r.getUsageState()).isEqualTo(CiSpendRunEntity.STATE_UNKNOWN);
+                    assertThat(r.getCostMicroDollars()).isNull();
+                });
+        ArgumentCaptor<CiSpendAttemptEntity> settled = ArgumentCaptor.forClass(CiSpendAttemptEntity.class);
+        verify(attemptRepository, times(3)).save(settled.capture());
+        assertThat(settled.getAllValues()).extracting(CiSpendAttemptEntity::getGithubRunId)
+                .containsExactlyInAnyOrder(1L, 2L, 3L);
+        String rejected = logged("WARN",
+                "CI usage artifact rejected: run " + bad + " attempt 1 suite sky: " + reason);
+        assertThat(loggedLines()).filteredOn(rejected::equals).hasSize(3);
+        assertThat(loggedLines()).containsOnlyOnce(logged("WARN", "CI usage artifact for run " + bad
+                + " attempt 1 suite sky rejected 3 times; settling without it"));
+    }
+
+    @Test
+    @DisplayName("the call budget still stops the poll after a gone artifact")
+    void budgetStillStopsAfterAGoneArtifact() throws Exception {
+        properties.setMaxCallsPerPoll(6);
+        stubNoSmokeRuns();
+        when(client.listWorkflowRuns(OWNER, REPO, WORKFLOW, CREATED, 100, 1)).thenReturn(manyRunsJson(1, 2));
+        stubBadRun(1L, "zip 404");
+
+        assertThat(poll().summary()).isEqualTo("1 stored, 0 upgraded, 0 repriced, 1 rejected, 6 calls,"
+                + " stopped at the call budget, the next poll resumes");
+        verify(client, never()).getRunAttempt(OWNER, REPO, 2L, 1);
+    }
+
+    @Test
+    @DisplayName("a rejected run's UNKNOWN row is upgraded when its artifact reads on a later poll")
+    void rejectedRunIsUpgradedLater() throws Exception {
+        stubList(RUN, 1);
+        stubSkyOnly(RUN, 1, skyZip(RUN, 1, ""));
+        when(downloader.download(LOCATION, MAX)).thenThrow(refusal(404)).thenReturn(skyZip(RUN, 1, ""));
+        CiSpendRunEntity unknown = existingRow(1L, CiSpendRunEntity.STATE_UNKNOWN, null);
+        when(runRepository.findByGithubRunIdAndRunAttemptAndSuite(RUN, 1, "sky"))
+                .thenReturn(Optional.empty(), Optional.of(unknown));
+        when(runRepository.lockByKey(RUN, 1, "sky")).thenReturn(Optional.empty(), Optional.of(unknown));
+        when(exchangeRateService.getRate(JOB_DAY)).thenReturn(0.8);
+
+        poll();
+
+        assertThat(poll().summary()).isEqualTo("0 stored, 1 upgraded, 0 repriced, 0 rejected, 7 calls");
+        assertThat(unknown.getUsageState()).isEqualTo(CiSpendRunEntity.STATE_KNOWN);
+        assertThat(savedAttempt().getSuitesRan()).isEqualTo("sky");
     }
 }
