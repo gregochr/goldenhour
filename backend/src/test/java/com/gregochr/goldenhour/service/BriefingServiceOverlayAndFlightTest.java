@@ -69,7 +69,7 @@ class BriefingServiceOverlayAndFlightTest {
 
         @Override
         public Clock withZone(java.time.ZoneId zone) {
-            return this;
+            return Clock.fixed(now, zone);
         }
 
         @Override
