@@ -84,5 +84,7 @@ export default function useSimulateWarning(load) {
     }
   };
 
-  return { form, setField, submit, busy, formError, created };
+  const forgetCreated = () => setCreated(null);
+
+  return { form, setField, submit, busy, formError, created, forgetCreated };
 }

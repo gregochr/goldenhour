@@ -5,11 +5,16 @@ import { BUTTON_CLASS } from './warningsAdminShared.js';
 
 const LEVELS = ['Yellow', 'Amber', 'Red'];
 
+const BUSY_CLASS = `${BUTTON_CLASS} aria-disabled:opacity-50 aria-disabled:cursor-not-allowed `
+  + 'aria-disabled:hover:border-edge';
+
 /**
  * The form that inserts a clearly simulated warning. It holds nothing: what was typed lives in the panel, so that
  * it outlasts a failed reload.
  */
-export default function SimulateWarningForm({ form, setField, onSubmit, busy, formError, created }) {
+export default function SimulateWarningForm({
+  form, setField, onSubmit, busy, formError, created, canClear, onClear, clearing, clearError, cleared,
+}) {
   return (
     <section aria-labelledby="warnings-admin-simulate" className="flex flex-col gap-3">
       <h3 id="warnings-admin-simulate" className={sectionLabelClass}>Simulate a warning</h3>
@@ -48,12 +53,31 @@ export default function SimulateWarningForm({ form, setField, onSubmit, busy, fo
           {/* aria-disabled, not `disabled`, which drops the focus of the button just pressed (`utils/busyButton.js`). */}
           <button
             type="submit"
-            className={`${BUTTON_CLASS} aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:hover:border-edge`}
+            className={BUSY_CLASS}
             aria-disabled={busy || undefined}
             data-testid="warnings-simulate-submit"
           >
             {busy ? 'Simulating…' : 'Simulate warning'}
           </button>
+          {canClear && (
+            <button
+              type="button"
+              className={BUSY_CLASS}
+              onClick={onClear}
+              aria-disabled={clearing || undefined}
+              data-testid="warnings-simulate-clear"
+            >
+              {clearing ? 'Clearing…' : 'Clear simulated warnings'}
+            </button>
+          )}
+          {clearError && (
+            <p role="alert" className="text-sm text-danger" data-testid="warnings-clear-error">{clearError}</p>
+          )}
+          {cleared && (
+            <p role="status" className="text-sm text-ink-2" data-testid="warnings-clear-done">
+              Simulated warnings cleared
+            </p>
+          )}
           {formError && (
             <p role="alert" className="text-sm text-danger" data-testid="warnings-simulate-error">{formError}</p>
           )}
@@ -82,4 +106,9 @@ SimulateWarningForm.propTypes = {
   busy: PropTypes.bool.isRequired,
   formError: PropTypes.string,
   created: PropTypes.string,
+  canClear: PropTypes.bool.isRequired,
+  onClear: PropTypes.func.isRequired,
+  clearing: PropTypes.bool.isRequired,
+  clearError: PropTypes.string,
+  cleared: PropTypes.bool.isRequired,
 };
