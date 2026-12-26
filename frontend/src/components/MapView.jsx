@@ -27,7 +27,6 @@ import { useChromeBlHeight } from '../hooks/useChromeBlHeight.js';
 import { useHighWaterExpiry } from '../hooks/useHighWaterExpiry.js';
 import { useMapTopics, useMapTopicMarks } from '../hooks/useMapTopics.js';
 import { useMapTopicData } from '../hooks/useMapTopicData.js';
-import { DRIVE_TIME_TIERS } from './map/FiltersPopover.jsx';
 import MapStatusAndDoors from './map/MapStatusAndDoors.jsx';
 import { useMapScreen } from '../context/MapScreenContext.jsx';
 import { useAskPlaceSlot } from '../context/AskPlaceSlotContext.jsx';
@@ -72,15 +71,12 @@ import {
 import { buildMapFrame } from '../utils/mapFrame.js';
 import { paneIsOffScreen } from '../utils/paneIsOffScreen.js';
 import { useMapFilters } from '../hooks/useMapFilters.js';
+import { buildDoorLens, useDoorLens, useDoorLensLifetime } from '../hooks/useDoorLens.js';
 import { useMapReach } from '../hooks/useMapReach.js';
 import { buildReachFacts } from '../utils/mapReachFacts.js';
 import { buildFilterSummary } from '../utils/mapFilterSummary.js';
 import { useMapMeasurements } from '../hooks/useMapMeasurements.js';
 import { askPeekMode, peekRestingHeight, peekTargetHeight } from '../utils/askPeek.js';
-import {
-  doorFocusNames, doorLensPlan, doorLensScope,
-  selectionAfterDoorLens,
-} from '../utils/mapDoorPlans.js';
 import {
   EMPTY_DATES, NO_BIG_SEAS,
   NO_HOT_TOPICS, NO_TOPIC_CHIPS,
@@ -285,31 +281,6 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
    * replaced).
    */
   const [focusLensNames, setFocusLensNames] = useState(null);
-  /**
-   * The last PLAN-sourced door, held apart from the latest handoff (overlay convergence C4, scope
-   * call S1). A map-sourced handoff - the aurora banner pressed ON this tab - is "a window change and nothing more": it must not unmount the breadcrumb or end the
-   * lens the last door applied while the floor, reach tier, scope and origin that door named stay in
-   * force. So the breadcrumb, its clauses and the lens's lifetime follow THIS, and a new plan door
-   * replaces it. Set during render (the nonce is the trigger) so the strip mounts in the commit the
-   * door arrives in, as it did when it read `planHandoff` directly.
-   */
-  const [planDoor, setPlanDoor] = useState(null);
-  if (planHandoff?.source === 'plan' && planHandoff.nonce !== planDoor?.nonce) {
-    setPlanDoor(planHandoff);
-  } else if (planHandoff == null && planDoor != null) {
-    setPlanDoor(null);
-  }
-  /**
-   * The door's subject / dark-sky lens, as the bookkeeping that undoes it exactly: `active` (a door
-   * switched either on), `before` (the READER's subject filters and dark-sky toggle at the moment the
-   * door applied it) and `doorTypes` / `doorDark` (what the door itself switched on). Undoing is
-   * (before UNION whatever the reader added since) minus the door's own - never a blanket reset, so
-   * a filter the reader set themselves comes back as they left it. A ref: bookkeeping for the door
-   * effect and two handlers, not something a render reads.
-   */
-  const appliedDoorLens = useRef({
-    active: false, before: { types: new Set(), dark: false }, doorTypes: new Set(), doorDark: false,
-  });
   /** The last `planHandoff` night this map followed - see `useNightDoor`. */
   const appliedPlanNightNonce = useRef(null);
   /**
@@ -604,6 +575,15 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
     auroraAvailableDates, astroAvailableDates,
   });
 
+  // The door's filter lens (`hooks/useDoorLens.js`): the last plan door and what it applied, above the landing that
+  // applies it. Plain functions, new on every render.
+  const {
+    planDoor, appliedDoorLensRef, applyDoorFilterLens, clearDoorLens, endDoorFilterLens, toggleTypeFilter,
+    toggleDarkSky,
+  } = useDoorLens({
+    planHandoff, locations, setSelectedLocationName, setFocusLensNames, setWarnFilter, filters,
+  });
+
   // A door landing: its window, floor, scope, lens and place (`hooks/usePlanDoor.js`).
   usePlanDoor({
     planHandoff, locations, heat, origin, homeCoords, eventType, setEventType, setLocalNightDate,
@@ -613,52 +593,7 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
     mapPaneRef, placeSheetHeight, applyDoorFilterLens,
   });
 
-  /**
-   * The door's temporary lens: a spot set (`focusNames`), the subject filter (`filterAction`) and the dark-sky
-   * toggle. Each is ABSENT unless the door asked, and the previous door's filter lens is undone first (never a filter
-   * the reader set themselves), so a plain door after a coastal one lands on the field whole and the breadcrumb never
-   * names less than is in force. ⚠️ The legacy path also opened the Filters popover to show what it had set; the
-   * breadcrumb names the lens now, and a popover over the landing callout would hide the thing the door was for.
-   *
-   * <p>A selection outside the incoming lens is cleared: `selectedLoc` resolves off the FULL roster and
-   * `labelSpots` re-appends the selection, so a location selected before the door would otherwise stay as a pin, a
-   * label and an open callout while the breadcrumb and the field describe only the focused set. A selection INSIDE
-   * the lens survives. Cleared the way every other deselect here is (`setSelectedLocationName(null)`, as the
-   * background click and the `askWindow` effect do), so the callout leaves by its existing route. The door's own
-   * `locationName`, applied after, then selects afresh. A wider pool (the lens cleared) cannot orphan a selection,
-   * so `clear` needs no such rule.
-   *
-   * @param {object} door the plan handoff
-   */
-  function applyDoorFilterLens(door) {
-    // The previous door's lens is undone to what the reader had, and THAT is the base this door's own lens (if any)
-    // goes on top of and is snapshotted against.
-    const base = restoredDoorFilters() ?? { types: activeTypeFilters, dark: darkSkyFilter };
-    const plan = doorLensPlan(door, base);
-    setActiveTypeFilters(plan.types);
-    setDarkSkyFilter(plan.dark);
-    appliedDoorLens.current = plan.applied;
-    setFocusLensNames(doorFocusNames(door));
-    const scope = doorLensScope(door);
-    if (scope.lensNames || scope.lensPoints) {
-      setSelectedLocationName((prev) => selectionAfterDoorLens(prev, scope, locations));
-    }
-  }
-  /**
-   * A lens's lifetime is its plan door's. The breadcrumb that names the lenses follows the last
-   * `source: 'plan'` door (`planDoor`), so a `source: 'map'` handoff (the
-   * aurora banner pressed on this tab) leaves both the strip and the lens standing - it changes the window
-   * (and selects and flies to the place it names, if any) but never touches the lens, floor, reach,
-   * scope or breadcrumb. What ends the lens is the handoff WITHDRAWN (the pane hands none, so `planHandoff`
-   * goes null): the strip is gone with it and so is the only way to lift the lens, and left standing
-   * it would be the silent narrowing plan 4 #3 forbids.
-   */
-  useEffect(() => {
-    if (planHandoff?.source === 'plan' || planHandoff?.source === 'map') return;
-    if (!focusLensNames && !appliedDoorLens.current.active && warnFilter == null) return;
-    (async () => clearDoorLens())();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [planHandoff?.source, planHandoff?.nonce]);
+  useDoorLensLifetime({ planHandoff, focusLensNames, warnFilter, appliedDoorLensRef, clearDoorLens });
 
   /**
    * **Any INSTALLED selection collapses an open peek section** (map-mobile-sheet-plan.md §3 M2
@@ -1263,187 +1198,14 @@ function MapView({ locations, date, dateChoice = null, onSelectDate = null, fore
   } = buildRegionJumpRows({
     activeMapEvent, astroConditionsByDate, auroraNightRows, heat, regionBestIndex, activeDriveMap, jumpMenuRows,
   });
-  /**
-   * The breadcrumb's `clear` for the door's TEMPORARY lenses (overlay convergence C1): the named
-   * spot set, and the subject filter / dark-sky toggle the door switched on - exactly those, never a
-   * filter the reader set themselves (`appliedDoorLens` records what the door applied). With the
-   * rating, reach, scope and origin resets the breadcrumb already makes, this is what restores the
-   * field whole.
-   */
-  function clearDoorLens() {
-    setFocusLensNames(null);
-    setWarnFilter(null);
-    const restored = restoredDoorFilters();
-    if (restored) {
-      setActiveTypeFilters(restored.types);
-      setDarkSkyFilter(restored.dark);
-    }
-    appliedDoorLens.current = {
-      active: false, before: { types: new Set(), dark: false }, doorTypes: new Set(), doorDark: false,
-    };
-  }
-  /**
-   * The rule the door's filter lens keeps: <b>a door's lens is undone by removing only what the door
-   * itself added; nothing a reader did under the door is ever undone.</b> This is its one home, and
-   * every mutator of {@code activeTypeFilters} / {@code darkSkyFilter} reports here (or ends the lens):
-   * <ul>
-   *   <li>a reader REMOVING subject {@code types} or switching dark sky off ({@code dark}) forgets them
-   *       in the snapshot ({@code before}) AND in the door's own set ({@code doorTypes} /
-   *       {@code doorDark}), so a later restore can neither bring them back nor take them off again.
-   *       It NEVER deactivates the lens: the door may have hidden filters the reader never touched
-   *       (the snapshot's other subjects), and those must still come back. Only the door effect
-   *       re-seeding, {@code clearDoorLens} or {@code endDoorFilterLens} ends it. A type the door
-   *       hid cannot be removed by the reader (it is not on screen), so a removal is always of a
-   *       type that was visible, and is forgotten from the snapshot as well;</li>
-   *   <li>a reader ADDING a filter or switching dark sky on needs nothing: the restore already keeps
-   *       whatever the reader added since ({@code restoredDoorFilters});</li>
-   *   <li>"Clear all" and a legacy handoff replace the whole filter state, so they END the lens
-   *       ({@code endDoorFilterLens}); the door effect and {@code clearDoorLens} re-seed or reset it
-   *       themselves.</li>
-   * </ul>
-   * Copies, never mutates, the sets: {@code before.types} can be the very Set React holds as state.
-   *
-   * @param {{types?: string[], dark?: boolean}} removed what the reader just took off
-   */
-  function forgetDoorFilters({ types = [], dark = false }) {
-    const applied = appliedDoorLens.current;
-    if (!applied.active) return;
-    const beforeTypes = new Set(applied.before.types);
-    const doorTypes = new Set(applied.doorTypes);
-    types.forEach((t) => { beforeTypes.delete(t); doorTypes.delete(t); });
-    const doorDark = dark ? false : applied.doorDark;
-    appliedDoorLens.current = {
-      active: true,
-      before: { types: beforeTypes, dark: dark ? false : applied.before.dark },
-      doorTypes,
-      doorDark,
-    };
-  }
-  /** Ends the door's filter lens outright: nothing of the snapshot is ever restored afterwards. */
-  function endDoorFilterLens() {
-    appliedDoorLens.current = {
-      active: false, before: { types: new Set(), dark: false }, doorTypes: new Set(), doorDark: false,
-    };
-  }
-  /** A place type switched on or off, reporting a switch-OFF to {@link forgetDoorFilters}. */
-  function toggleTypeFilter(type) {
-    if (activeTypeFilters.has(type)) forgetDoorFilters({ types: [type] });
-    setActiveTypeFilters((prev) => {
-      const next = new Set(prev);
-      if (next.has(type)) {
-        next.delete(type);
-      } else {
-        next.add(type);
-      }
-      return next;
-    });
-  }
-  /** The dark-sky toggle every surface shares, reporting a switch-OFF to {@link forgetDoorFilters}. */
-  function toggleDarkSky() {
-    if (darkSkyFilter) forgetDoorFilters({ dark: true });
-    filters.toggleDarkSky();
-  }
-  /**
-   * The reader's subject filters and dark-sky toggle with the standing door's lens taken off, or
-   * null when no door lens is standing. Subjects: what the reader had before the door, plus
-   * anything they added since, minus the door's own. Dark sky: put back to what it was, if the door
-   * is what switched it on. A plain function reading this render's state, like {@code clearDoorLens}.
-   */
-  function restoredDoorFilters() {
-    const applied = appliedDoorLens.current;
-    if (!applied.active) return null;
-    // Always (snapshot UNION what is on screen minus the door's own): every reader removal under the
-    // lens is already forgotten from the snapshot and every reader addition is on screen. States:
-    // the door added a type the reader lacked (dropped), one they had (kept), the reader removed a
-    // door type while other reader types stayed hidden (the hidden ones return), the reader added
-    // one (kept), and a dark-only door with subjects visible (no door types, so the union is the
-    // snapshot plus the screen, with no duplicates, since it is a Set).
-    const types = new Set(applied.before.types);
-    activeTypeFilters.forEach((t) => { if (!applied.doorTypes.has(t)) types.add(t); });
-    return {
-      types,
-      dark: applied.doorDark ? applied.before.dark : darkSkyFilter,
-    };
-  }
-  /**
-   * The breadcrumb's lens clauses for the door's temporary lenses - LIVE claims, recomputed from the
-   * state in force (the breadcrumb's own rule: move the filter after landing and its clause goes).
-   * The spot count is the pool actually drawn, not the size of the set the door named, so "showing 4
-   * spots" cannot outrun the reader's other filters.
-   */
-  const doorLensClauses = [];
-  // What the door CARRIED and still holds (the retired breadcrumb's three carry clauses, one-screen-plan.md D12): each is
-  // recomputed from the state in force against what the door carried, so move the floor after landing and its clause goes.
-  const doorCarryClauses = [];
-  // Whether the door still narrows the map by something the Filters count does not already hold (its named spots, or the
-  // region it jumped to): one more on the Filters badge, so a narrowing is never silent (the doors plan's rule).
-  let doorLensStanding = false;
-  if (planDoor) {
-    if (planDoor.minRating != null && minStars === planDoor.minRating) doorCarryClauses.push(`${planDoor.minRating}★+`);
-    if (planDoor.limitMinutes != null && effectiveDriveTimeFilter === planDoor.limitMinutes) {
-      const tier = DRIVE_TIME_TIERS.find(([minutes]) => minutes === planDoor.limitMinutes);
-      if (tier) doorCarryClauses.push(`within ${tier[1]}`);
-    }
-    if (planDoor.region && jumpFitOverride?.regionName === planDoor.region) {
-      doorCarryClauses.push(planDoor.region);
-      doorLensStanding = true;
-    }
-  }
-  if (planDoor) {
-    // An area picked in Find owns the named-spot lens while its chip stands: the door's breadcrumb must not describe it.
-    if (focusLensNames && !findAreaShown) {
-      doorLensStanding = true;
-      const shown = visibleLocations.length;
-      const named = focusLensNames.size;
-      if (shown > 0) {
-        doorLensClauses.push(`showing ${shown} ${shown === 1 ? 'spot' : 'spots'}`);
-      } else {
-        // Never "showing 0 spots": say WHY the named set draws nothing - none of it is rated for the
-        // window on screen, or some is and the reader's own filters hold it back.
-        const anyRated = locations.some((l) => focusLensNames.has(l.name) && getRatingForLocation(l) != null);
-        if (named === 1) {
-          doorLensClauses.push(anyRated ? 'the named spot is hidden by your filters' : 'the named spot is not rated for this day');
-        } else {
-          doorLensClauses.push(anyRated
-            ? `none of the ${named} named spots passes your filters`
-            : `none of the ${named} named spots is rated for this day`);
-        }
-      }
-    }
-    if (planDoor.darkSky && darkSkyFilter) doorLensClauses.push('dark-sky spots');
-    if (planDoor.filterAction && activeTypeFilters.has(planDoor.filterAction)) {
-      doorLensClauses.push(
-        planDoor.filterAction === 'SEASCAPE' ? 'coastal spots' : `${planDoor.filterAction.toLowerCase()} spots`,
-      );
-    }
-  }
-  /** What the door's one Clear lifts: five resets in the retired breadcrumb's order (see {@code doorLens}). */
-  function liftDoorLens() {
-    filters.resetMinStars();
-    setDriveTimeFilter(0);
-    resetToMyArea();
-    clearDoorLens();
-  }
-  /**
-   * What the door narrowed the map by, in words, for the Filters popover's own row (Fell F5f: the old lens note's text,
-   * moved; the badge counts it). One control, five resets in the retired breadcrumb's order (the sixth, the origin, has
-   * its own ⌂ in the header): the rating floor, the reach tier, the scope, then the door's temporary lenses. Door-sourced
-   * only.
-   */
-  const doorLens = planDoor && (doorLensClauses.length > 0 || doorCarryClauses.length > 0)
-    ? {
-      text: doorCarryClauses.length > 0
-        ? `Carrying ${[...doorCarryClauses, ...doorLensClauses].join(' · ')}`
-        : doorLensClauses.join(' · ').replace(/^./, (first) => first.toUpperCase()),
-      onClear: () => {
-        liftDoorLens();
-        // The row unmounts under the press: focus goes to the view's title, never to <body>. (The Filters panel
-        // then moves it to its own first control: `FiltersPopover`.)
-        if (mapScreen?.focusTitle) mapScreen.focusTitle();
-        else mapPaneRef.current?.focus({ preventScroll: true });
-      },
-    }
-    : null;
+  // What the door narrowed the map by, in words, with the one Clear that lifts it (`buildDoorLens`).
+  const { doorLens, doorLensStanding, liftDoorLens } = buildDoorLens({
+    planDoor, filters, clearDoorLens,
+    drive: { effectiveDriveTimeFilter, setDriveTimeFilter },
+    scope: { jumpFitOverride, resetToMyArea },
+    spots: { focusLensNames, findAreaShown, visibleLocations, locations, getRatingForLocation },
+    focus: { mapScreen, mapPaneRef },
+  });
   // The Filters count and the popover's "Clear all" (`utils/mapFilterSummary.js`).
   const { filterActiveCountWithDoor, clearAllMapFilters } = buildFilterSummary({
     minStars, activeTypeFilters, effectiveDriveTimeFilter, darkSkyFilter, doorLens, doorLensStanding,

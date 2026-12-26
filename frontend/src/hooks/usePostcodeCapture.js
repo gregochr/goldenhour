@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { lookupPostcode, saveHome } from '../api/settingsApi.js';
+import { saveHome } from '../api/settingsApi.js';
 import useGeolocationPostcode from './useGeolocationPostcode.js';
+import useLatestLookup from './useLatestLookup.js';
 
 /*
  * The three hooks of the home-postcode capture (components/auth/PostcodeCapture.jsx), in the order it calls
@@ -146,31 +147,15 @@ const INVALID_POSTCODE = 'Invalid postcode';
  *   location sentence if there is one, else the lookup's; only {@code lookupError} marks the field
  */
 export function usePostcodeLookup({ setResult, inputRef, writing }) {
-  const [postcode, setText] = useState('');
-  // The field's text as it is now, for an answer that arrives after it was asked.
-  const textRef = useRef('');
-  // The text the lookup that still counts is asking about, or null with none out.
-  const [asking, setAsking] = useState(null);
-  const lookingUp = asking !== null && postcode.trim() === asking;
-  // The same, readable within one event, and the number that tells a replaced lookup's answer apart.
-  const latestRef = useRef({ number: 0, asked: null });
+  const {
+    postcode, fill, lookingUp, isOut, forget, run,
+  } = useLatestLookup();
   const [lookupError, setLookupError] = useState(null);
   const {
     available, locate: requestLocation, locating, error: locateError, clearError, cancel,
   } = useGeolocationPostcode();
   // Bumped when the reader moves on from a location request: its result is then dropped.
   const lookupSeq = useRef(0);
-
-  function fill(text) {
-    textRef.current = text;
-    setText(text);
-  }
-
-  function ask(asked) {
-    latestRef.current = { number: latestRef.current.number + 1, asked };
-    setAsking(asked);
-    return latestRef.current.number;
-  }
 
   function dropLocation() {
     lookupSeq.current += 1;
@@ -184,29 +169,23 @@ export function usePostcodeLookup({ setResult, inputRef, writing }) {
 
   async function lookUp() {
     const asked = postcode.trim();
-    if (!asked || writing || asked === latestRef.current.asked) return;
+    if (!asked || writing || isOut(asked)) return;
     dropLocation();
     clearError();
     setLookupError(null);
-    const number = ask(asked);
-    const replaced = () => number !== latestRef.current.number;
-    const stale = () => replaced() || textRef.current.trim() !== asked;
-    try {
-      const answer = await lookupPostcode(asked);
-      if (!stale()) setResult(answer);
-    } catch {
-      if (stale()) return;
-      setLookupError(INVALID_POSTCODE);
-      // The Look up button the reader pressed was disabled for the request.
-      returnToField(inputRef);
-    } finally {
-      if (!replaced()) ask(null);
-    }
+    await run(asked, {
+      found: setResult,
+      failed: () => {
+        setLookupError(INVALID_POSTCODE);
+        // The Look up button the reader pressed was disabled for the request.
+        returnToField(inputRef);
+      },
+    });
   }
 
   async function locate() {
     if (locating || lookingUp || writing) return;
-    ask(null);
+    forget();
     setLookupError(null);
     const seq = lookupSeq.current;
     const pressed = document.activeElement;

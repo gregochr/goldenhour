@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   CHART, DEFAULT_SKY_EVAL_RANGE, LABEL_WIDTH, SKY_EVAL_RANGES, accuracyScale, chartModels, chartWindow, chartX, chartY,
-  collectSeries, drawnPcts, emptyMessage, inUseModels, plotSeries, pointTitle, shownModels, skyEvalRangeOptions, timeTicks,
+  collectSeries, drawnPcts, emptyMessage, inUseModels, plotSeries, pointTitle, quickInUseModels, shownModels, skyEvalRangeOptions, timeTicks,
   toggleModel, versionHits, versionMarkers,
 } from '../utils/skyEvalChart.js';
 
@@ -268,6 +268,31 @@ describe('which models are shown', () => {
   it('never calls an empty set in use', () => {
     expect(toggleModel({ kind: 'custom', models: ['OPUS'] }, 'OPUS', ['OPUS', 'HAIKU'], []))
       .toEqual({ kind: 'custom', models: [] });
+  });
+});
+
+describe('the "In use" quick choice', () => {
+  const lane = (model, previousModel) => ({ model, previousModel });
+  const available = ['SONNET_55', 'HAIKU', 'HAIKU_55_T'];
+
+  it('lists production first, then the model each lane replaced', () => {
+    const lanes = [lane('HAIKU_55_T', 'SONNET_55'), lane('HAIKU_55_T', 'HAIKU')];
+    expect(quickInUseModels(lanes, available)).toEqual(['HAIKU_55_T', 'SONNET_55', 'HAIKU']);
+  });
+
+  it('does not repeat a replaced model that production still runs on the other lane', () => {
+    const lanes = [lane('SONNET_55', 'HAIKU'), lane('HAIKU', null)];
+    expect(quickInUseModels(lanes, available)).toEqual(['SONNET_55', 'HAIKU']);
+  });
+
+  it('drops a replaced model with no ratings, but keeps a production model with none', () => {
+    const lanes = [lane('SONNET', 'OPUS'), lane('HAIKU', 'SONNET_55')];
+    expect(quickInUseModels(lanes, available)).toEqual(['SONNET', 'HAIKU', 'SONNET_55']);
+  });
+
+  it('is what production runs when nothing replaced is known', () => {
+    const lanes = [lane('SONNET_55', null), lane('HAIKU', undefined)];
+    expect(quickInUseModels(lanes, available)).toEqual(['SONNET_55', 'HAIKU']);
   });
 });
 

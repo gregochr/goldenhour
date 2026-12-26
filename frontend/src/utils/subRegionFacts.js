@@ -3,7 +3,9 @@
  * (sub-regions-plan §5.4 S4). Every rule is the server's: this only chooses which of its states is being
  * looked at.
  */
-import { formatCivilDay, isLockedAdd, lockedAddLine, settingsStatusLine } from './subRegionCopy.js';
+import {
+  formatCivilDay, isLockedAdd, lockedAddLine, pickerApplies, settingsStatusLine,
+} from './subRegionCopy.js';
 
 /** Whether two id lists hold the same ids, in any order. */
 function sameSet(a, b) {
@@ -44,4 +46,70 @@ export function sectionFacts(state, draft, expanded) {
     pickIds, overLimit, lockedAdd, readOnly, nextDay, names, removed, added, canSave, needsConfirm,
     statusLine, buttonLabel,
   };
+}
+
+/**
+ * The picker's rules for this state.
+ *
+ * @param {import('../api/subRegionApi.js').SubRegionState} state
+ * @param {ReturnType<typeof sectionFacts>} facts
+ */
+export function pickerSettings(state, facts) {
+  const { pickIds, overLimit, lockedAdd, readOnly, nextDay } = facts;
+  return {
+    options: state.options,
+    limit: state.limit,
+    mode: readOnly ? 'read' : 'edit',
+    lockedIds: lockedAdd ? pickIds : [],
+    lockedReason: nextDay ? `Removing one waits until ${nextDay}.` : '',
+    removalsOnly: overLimit,
+  };
+}
+
+/**
+ * What the save confirmation names: the server's date and the sub-regions going in and out.
+ *
+ * @param {import('../api/subRegionApi.js').SubRegionState} state
+ * @param {ReturnType<typeof sectionFacts>} facts
+ */
+export function confirmWords(state, facts) {
+  const { added, removed, names } = facts;
+  return {
+    date: formatCivilDay(state.nextChangeOnIfSavedToday),
+    adding: added.map((id) => names.get(id)).filter(Boolean),
+    removing: removed.map((id) => names.get(id)).filter(Boolean),
+  };
+}
+
+/**
+ * Which of the section's parts are on screen. Worked out before the section knows whether it draws at all (its
+ * effects run either way), so a missing or non-picking state opens nothing.
+ *
+ * @param {import('../api/subRegionApi.js').SubRegionState|null} state
+ * @param {object} view
+ * @param {boolean} view.expanded the reader has opened the picker
+ * @param {boolean} view.isMobile
+ * @param {boolean} view.confirming
+ */
+export function sectionLayout(state, { expanded, isMobile, confirming }) {
+  if (!pickerApplies(state)) return { overlayOpen: confirming };
+  const firstChoice = state.status === 'FIRST_CHOICE';
+  const sheetOpen = isMobile && expanded && !firstChoice;
+  const pickerOpen = firstChoice || expanded;
+  return {
+    firstChoice,
+    sheetOpen,
+    overlayOpen: confirming || sheetOpen,
+    showPicks: !pickerOpen && state.picks.length > 0,
+    showOpen: !firstChoice && !(expanded && !isMobile),
+    showDone: !firstChoice && expanded && !isMobile,
+    desktopInline: pickerOpen && !isMobile,
+    phoneInline: firstChoice && isMobile,
+    confirmModal: confirming && !isMobile,
+  };
+}
+
+/** Whether Settings has a section for this reader at all: enforcement on, a state read, and not an Admin. */
+export function sectionIsDrawn(userRole, state) {
+  return userRole !== 'ADMIN' && Boolean(state) && state.enforced === true;
 }

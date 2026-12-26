@@ -1,19 +1,86 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import EditorFooter from './EditorFooter.jsx';
-import useSchedulePreview from '../../hooks/useSchedulePreview.js';
-import { previewSchedule } from '../../api/schedulerApi.js';
+import useCronFields from '../../hooks/useCronFields.js';
+import useCronProposal from '../../hooks/useCronProposal.js';
+import useCronSave from '../../hooks/useCronSave.js';
 import { PANEL_EDIT_FORM_ATTR } from '../../hooks/usePanelEscape.js';
-import { DAY_CODES, DAY_LABELS, neighboursText, parseTimesInput } from '../../utils/schedulerEdit.js';
-import { UK_ZONE } from '../../utils/mapDates.js';
+import { DAY_CODES, DAY_LABELS, neighboursText } from '../../utils/schedulerEdit.js';
 import { describeCron } from '../../utils/schedulerView.js';
 import { inputClass } from '../users/userFormClasses.js';
 
-/** How long the times field must sit idle before a format message is shown (or on blur): not one per keystroke. */
-const MESSAGE_IDLE_MS = 600;
+/** A weekly job's day toggles, Monday first. */
+function DayToggles({ jobKey, days, disabled, onToggle }) {
+  return (
+    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Days" data-testid={`cron-days-${jobKey}`}>
+      {DAY_CODES.map((code) => {
+        const on = days.includes(code);
+        return (
+          <button
+            key={code}
+            type="button"
+            aria-pressed={on}
+            disabled={disabled}
+            onClick={() => onToggle(code)}
+            className={`cursor-pointer rounded border px-2.5 py-1 tabular-nums text-meta focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-60 max-[639px]:min-h-11 max-[639px]:min-w-11 ${
+              on ? 'border-on bg-on/10 text-ink' : 'border-edge text-ink-2 hover:text-ink'
+            }`}
+            data-testid={`cron-day-${jobKey}-${code.toLowerCase()}`}
+          >
+            {DAY_LABELS[code]}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
-/** Whether two lists hold the same members, in any order. */
-const sameMembers = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+DayToggles.propTypes = {
+  jobKey: PropTypes.string.isRequired,
+  days: PropTypes.arrayOf(PropTypes.string).isRequired,
+  disabled: PropTypes.bool.isRequired,
+  onToggle: PropTypes.func.isRequired,
+};
+
+/**
+ * The server's reading of the proposal, in one polite live region that stays mounted: its refusal or the failed check,
+ * or the cron in words with its neighbours.
+ */
+function ServerReading({ jobKey, id, notice, refused, reading }) {
+  return (
+    <div id={id} aria-live="polite" className="flex flex-col gap-2" data-testid={`cron-live-${jobKey}`}>
+      {notice && (
+        <p
+          className={`text-xs ${refused ? 'text-danger' : 'text-caution'}`}
+          data-testid={`cron-notice-${jobKey}`}
+        >
+          {notice}
+        </p>
+      )}
+      {reading && (
+        <>
+          <p className="text-xs text-ink-3" data-testid={`cron-reading-${jobKey}`}>
+            {describeCron(reading.cronExpression, reading.timeZone)}
+          </p>
+          <p className="text-xs text-ink-2" data-testid={`cron-neighbours-${jobKey}`}>
+            {neighboursText(reading.neighbours)}
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+ServerReading.propTypes = {
+  jobKey: PropTypes.string.isRequired,
+  id: PropTypes.string.isRequired,
+  notice: PropTypes.string,
+  refused: PropTypes.bool.isRequired,
+  reading: PropTypes.shape({
+    cronExpression: PropTypes.string,
+    timeZone: PropTypes.string,
+    neighbours: PropTypes.array,
+  }),
+};
 
 /**
  * The editor for a cron job that fires at daily or weekly clock times (scheduler-redesign-plan.md S4b, D8): UK
@@ -37,94 +104,23 @@ const sameMembers = (a, b) => a.length === b.length && a.every((x) => b.includes
  * @param {() => void} props.onCancel closes the editor
  */
 export default function CronTimesEditor({ job, model, onSave, onCancel }) {
-  const [text, setText] = useState(model.times.join(', '));
-  const [days, setDays] = useState(model.days ?? []);
-  const [error, setError] = useState(null);
-  const [saving, setSaving] = useState(false);
-  const [messageIdle, setMessageIdle] = useState(true);
-  const idleTimer = useRef(null);
-  const sending = useRef(false);
-  const root = useRef(null);
-  const weekly = model.days != null;
+  const { rootRef, text, days, messageIdle, handleText, handleBlur, toggleDay } = useCronFields(model);
+  const {
+    clientMessage, body, status, preview, refused, ready, onUtc, blocked, shownMessage, serverNotice,
+  } = useCronProposal({ job, model, text, days, messageIdle });
+  const { saving, error, save } = useCronSave({ job, status, preview, body, onSave });
+  const saveDisabled = blocked || saving;
 
-  // Opening the editor replaces the row the reader pressed Edit on: put focus in its field.
-  useEffect(() => {
-    root.current?.querySelector('input')?.focus();
-    return () => clearTimeout(idleTimer.current);
-  }, []);
-
-  const handleText = (value) => {
-    setText(value);
-    setMessageIdle(false);
-    clearTimeout(idleTimer.current);
-    idleTimer.current = setTimeout(() => setMessageIdle(true), MESSAGE_IDLE_MS);
-  };
-  const handleBlur = () => {
-    clearTimeout(idleTimer.current);
-    setMessageIdle(true);
+  const handleSave = () => {
+    if (!saveDisabled) void save();
   };
 
-  const parsed = useMemo(() => parseTimesInput(text), [text]);
-  let clientMessage = null;
-  if (!parsed.ok) clientMessage = parsed.message;
-  else if (weekly && days.length === 0) clientMessage = 'Choose at least one day.';
-
-  const body = useMemo(() => {
-    if (clientMessage) return null;
-    const proposal = { scheduleType: 'CRON', times: parsed.times, timeZone: UK_ZONE };
-    if (weekly) proposal.daysOfWeek = DAY_CODES.filter((d) => days.includes(d));
-    return proposal;
-  }, [clientMessage, parsed, weekly, days]);
-
-  const { status, preview } = useSchedulePreview(job.jobKey, body);
-  const refused = status === 'ready' && !preview.valid;
-  const onUtc = job.timeZone !== UK_ZONE;
-  const unchanged = parsed.ok && sameMembers(parsed.times, model.times)
-    && (!weekly || sameMembers(days, model.days));
-  const saveDisabled = body == null || status === 'pending' || refused || saving || (!onUtc && unchanged);
-
-  // The time-format message waits for the field to go idle (or lose focus); the day message answers a toggle at once.
-  const shownMessage = !parsed.ok && !messageIdle ? null : clientMessage;
-  let serverNotice = null;
-  if (!clientMessage && refused) serverNotice = preview.error;
-  else if (!clientMessage && status === 'failed') serverNotice = "Couldn't check this schedule.";
-
-  const toggleDay = (code) => {
-    setDays((current) => (current.includes(code) ? current.filter((d) => d !== code) : [...current, code]));
-  };
-
-  const handleSave = async () => {
-    if (sending.current || saveDisabled) return;
-    sending.current = true;
-    setSaving(true);
-    setError(null);
-    try {
-      let cron = status === 'ready' ? preview.cronExpression : null;
-      if (!cron) {
-        // The check itself failed: ask the server once more, so the cron saved is still the one it builds.
-        const fresh = await previewSchedule(job.jobKey, body);
-        if (!fresh.valid) {
-          setError(fresh.error);
-          return;
-        }
-        cron = fresh.cronExpression;
-      }
-      await onSave(job, cron, { timeZone: UK_ZONE });
-    } catch {
-      setError(`Couldn't save ${job.displayName}'s schedule.`);
-    } finally {
-      sending.current = false;
-      setSaving(false);
-    }
-  };
-
-  const ready = status === 'ready' && preview.valid;
   const inputId = `cron-times-${job.jobKey}`;
   const messageId = `cron-message-${job.jobKey}`;
   const liveId = `cron-live-${job.jobKey}`;
   return (
     <div
-      ref={root}
+      ref={rootRef}
       className="flex flex-col gap-2"
       {...{ [PANEL_EDIT_FORM_ATTR]: '' }}
       data-testid={`cron-edit-${job.jobKey}`}
@@ -144,28 +140,7 @@ export default function CronTimesEditor({ job, model, onSave, onCancel }) {
           data-testid={`cron-times-${job.jobKey}`}
         />
       </label>
-      {weekly && (
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Days" data-testid={`cron-days-${job.jobKey}`}>
-          {DAY_CODES.map((code) => {
-            const on = days.includes(code);
-            return (
-              <button
-                key={code}
-                type="button"
-                aria-pressed={on}
-                disabled={saving}
-                onClick={() => toggleDay(code)}
-                className={`cursor-pointer rounded border px-2.5 py-1 tabular-nums text-meta focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-60 max-[639px]:min-h-11 max-[639px]:min-w-11 ${
-                  on ? 'border-on bg-on/10 text-ink' : 'border-edge text-ink-2 hover:text-ink'
-                }`}
-                data-testid={`cron-day-${job.jobKey}-${code.toLowerCase()}`}
-              >
-                {DAY_LABELS[code]}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      {model.days != null && <DayToggles jobKey={job.jobKey} days={days} disabled={saving} onToggle={toggleDay} />}
       <div id={messageId} role="status" className="text-xs text-danger" data-testid={`cron-message-${job.jobKey}`}>
         {shownMessage}
       </div>
@@ -174,26 +149,13 @@ export default function CronTimesEditor({ job, model, onSave, onCancel }) {
           Checking&hellip;
         </p>
       )}
-      <div id={liveId} aria-live="polite" className="flex flex-col gap-2" data-testid={`cron-live-${job.jobKey}`}>
-        {serverNotice && (
-          <p
-            className={`text-xs ${refused ? 'text-danger' : 'text-caution'}`}
-            data-testid={`cron-notice-${job.jobKey}`}
-          >
-            {serverNotice}
-          </p>
-        )}
-        {ready && (
-          <>
-            <p className="text-xs text-ink-3" data-testid={`cron-reading-${job.jobKey}`}>
-              {describeCron(preview.cronExpression, preview.timeZone)}
-            </p>
-            <p className="text-xs text-ink-2" data-testid={`cron-neighbours-${job.jobKey}`}>
-              {neighboursText(preview.neighbours)}
-            </p>
-          </>
-        )}
-      </div>
+      <ServerReading
+        jobKey={job.jobKey}
+        id={liveId}
+        notice={serverNotice}
+        refused={refused}
+        reading={ready ? preview : null}
+      />
       <p className="text-xs text-ink-3" data-testid={`cron-note-${job.jobKey}`}>
         Saved times are UK time and follow the clocks.
       </p>

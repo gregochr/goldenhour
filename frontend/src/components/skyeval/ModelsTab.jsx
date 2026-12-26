@@ -5,7 +5,7 @@ import AllModelsTable from './AllModelsTable.jsx';
 import { LaneCard, VerdictCard } from './LaneCards.jsx';
 import VersionCompare from './VersionCompare.jsx';
 import {
-  DEFAULT_SKY_EVAL_RANGE, chartModels, inUseModels, shownModels, toggleModel,
+  DEFAULT_SKY_EVAL_RANGE, chartModels, inUseModels, quickInUseModels, shownModels, toggleModel,
 } from '../../utils/skyEvalChart.js';
 
 /**
@@ -24,7 +24,8 @@ export default function ModelsTab({ overview, now, onRunCheck, onSeeFixtures }) 
   const [range, setRange] = useState(DEFAULT_SKY_EVAL_RANGE);
   const { head, lanes, models, sessions, versions, verdict, comparisons, monthlyNotes } = overview;
   const available = useMemo(() => chartModels(sessions, models), [sessions, models]);
-  const inUse = useMemo(() => inUseModels(lanes), [lanes]);
+  const production = useMemo(() => inUseModels(lanes), [lanes]);
+  const inUse = useMemo(() => quickInUseModels(lanes, available), [lanes, available]);
   const shown = useMemo(() => shownModels(selection, available, inUse), [selection, available, inUse]);
   const onToggle = (model) => setSelection((cur) => toggleModel(cur, model, available, inUse));
   return (
@@ -48,7 +49,7 @@ export default function ModelsTab({ overview, now, onRunCheck, onSeeFixtures }) 
         sessions={sessions}
         models={models}
         versions={versions}
-        inUse={inUse}
+        production={production}
         available={available}
         shown={shown}
         selection={selection}

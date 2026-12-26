@@ -93,7 +93,7 @@ export function overview(overrides = {}) {
     lanes: [
       {
         runType: 'BATCH_NEAR_TERM', label: 'T and T+1 forecasts', purpose: 'Prioritise rating quality',
-        model: 'SONNET_55',
+        model: 'SONNET_55', previousModel: null,
         compared: [
           {
             model: 'HAIKU', lanes: ['BATCH_FAR_TERM'], last4WeeklyPct: 93.4, deltaPts: -5.3, monthlyGbp: 4.2,
@@ -110,7 +110,7 @@ export function overview(overrides = {}) {
       },
       {
         runType: 'BATCH_FAR_TERM', label: 'T+2 and T+3 look-ahead',
-        purpose: 'Balance rating quality and cost', model: 'HAIKU',
+        purpose: 'Balance rating quality and cost', model: 'HAIKU', previousModel: null,
         compared: [
           {
             model: 'SONNET_55', lanes: ['BATCH_NEAR_TERM'], last4WeeklyPct: 98.8, deltaPts: 5.3, monthlyGbp: 15.1,

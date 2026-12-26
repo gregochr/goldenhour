@@ -124,7 +124,8 @@ describe('authApi request bodies', () => {
 
   it('refreshAccessToken posts only the refresh token and opts out of the refresh cycle', async () => {
     const data = await refreshAccessToken('r-1');
-    expect(apiClient.post).toHaveBeenCalledWith('/api/auth/refresh', { refreshToken: 'r-1' }, SKIP);
+    expect(apiClient.post).toHaveBeenCalledWith('/api/auth/refresh', { refreshToken: 'r-1' },
+      { ...SKIP, timeout: 40_000 });
     expect(data).toEqual({ ok: true });
   });
 
