@@ -43,7 +43,7 @@ export const HOME_REACH = [{ locationId: WHITBY, driveMinutes: 95, distanceMiles
  * for every action, so a test drives them through {@link Capture} — a hook with no single natural
  * consumer, which the test standards allow a small harness for.
  */
-export const ctx = { get current() { return latestAsk; } };
+export const ctx = { get current() { return Object.keys(latestAsk).length > 0 ? latestAsk : undefined; } };
 
 export { Capture };
 

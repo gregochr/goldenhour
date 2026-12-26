@@ -3,14 +3,14 @@ import { beforeEach } from 'vitest';
 import { useAsk } from '../context/AskContext.jsx';
 
 /**
- * The Ask context's value as last committed. A live binding: an importer reads the current value under whatever
- * name it imports it as. Cleared before each test of the importing file, and
- * by {@link resetLatestAsk} where a helper mounts a fresh tree.
+ * The Ask context's value as last committed: one object, emptied and refilled with the value's own properties on
+ * each commit, so read a property off it rather than keeping or comparing the object. Cleared before each test of
+ * the importing file, and by {@link resetLatestAsk} where a helper mounts a fresh tree.
  */
-export let latestAsk;
+export const latestAsk = {};
 
 /** Forgets the last tree's value. */
-export function resetLatestAsk() { latestAsk = undefined; }
+export function resetLatestAsk() { Object.keys(latestAsk).forEach((key) => delete latestAsk[key]); }
 
 beforeEach(resetLatestAsk);
 
@@ -19,6 +19,9 @@ export function CaptureAsk() {
   const value = useAsk();
   // In an effect, not the render: a render must not write outside the component. A layout one: it runs in
   // the commit itself, so once the DOM shows a value this copy holds it too.
-  useLayoutEffect(() => { latestAsk = value; });
+  useLayoutEffect(() => {
+    resetLatestAsk();
+    Object.assign(latestAsk, value);
+  });
   return null;
 }
