@@ -117,7 +117,7 @@ export default function SchedulerView() {
     setEditingJob(null);
   }
 
-  const closePanel = useCallback(() => clear(), [clear]);
+  const closePanel = useCallback((how) => clear(how), [clear]);
   // A row can be pressed before the job list arrives (the panel then opens when it does); if the list failed there is
   // nothing to open, and the reader is told rather than left with a dead row.
   const selectJob = useCallback((jobKey) => {

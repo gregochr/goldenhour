@@ -1,5 +1,7 @@
+import { useCallback } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
 import useHashSelection from '../hooks/useHashSelection.js';
+import useSettledPress from '../hooks/useSettledPress.js';
 import useModelConfig from '../hooks/useModelConfig.js';
 import ModelConfigBody from './modelSelection/ModelConfigBody.jsx';
 import { CONFIG_TABS } from './modelSelection/modelConfig.js';
@@ -25,6 +27,9 @@ export default function ModelSelectionView() {
     format: formatTab,
   });
   const config = useModelConfig();
+  // A tab press rewrites the entry, so it waits out a closing dialog (`useSettledPress`).
+  const press = useSettledPress();
+  const selectTab = useCallback((key, options) => press(() => selectHashTab(key, options)), [press, selectHashTab]);
   // Visibility is checked here, not in parse: a run type the reader cannot see falls back to the default.
   const hashTabVisible = CONFIG_TABS.some((t) => t.key === hashTab && (!t.adminOnly || isAdmin));
   const activeTab = hashTabVisible ? hashTab : DEFAULT_TAB;
@@ -46,5 +51,5 @@ export default function ModelSelectionView() {
     );
   }
 
-  return <ModelConfigBody config={config} activeTab={activeTab} isAdmin={isAdmin} onSelectTab={selectHashTab} />;
+  return <ModelConfigBody config={config} activeTab={activeTab} isAdmin={isAdmin} onSelectTab={selectTab} />;
 }
