@@ -13,12 +13,7 @@ import {
 } from '../api/forecastApi';
 import { fetchRegions } from '../api/regionApi';
 import { fetchAreas, fetchUncoveredLocations, fetchLocationAliases, setLocationAliases } from '../api/areaApi';
-
-/** Opens a location's panel from its row, then its edit form. */
-async function openEdit(id) {
-  fireEvent.click(await screen.findByTestId(`locations-row-${id}`));
-  fireEvent.click(await screen.findByTestId(`edit-location-${id}`));
-}
+import { openEdit } from './locationEditDoor.js';
 
 describe('LocationManagementView — heights in the edit form', () => {
   const PLACE = {

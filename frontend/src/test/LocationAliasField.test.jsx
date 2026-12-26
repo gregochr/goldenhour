@@ -13,17 +13,12 @@ import { fetchRegions } from '../api/regionApi';
 import {
   fetchAreas, fetchUncoveredLocations, fetchLocationAliases, setLocationAliases,
 } from '../api/areaApi';
+import { openEdit } from './locationEditDoor.js';
 
 const HEADLAND = {
   id: 1, name: 'Hartlepool Headland', lat: 54.69, lon: -1.17, enabled: true,
   solarEventType: ['SUNRISE', 'SUNSET'], locationType: ['LANDSCAPE'], tideType: [],
 };
-
-/** Opens a location's panel from its row, then its edit form. */
-async function openEdit(id) {
-  fireEvent.click(await screen.findByTestId(`locations-row-${id}`));
-  fireEvent.click(await screen.findByTestId(`edit-location-${id}`));
-}
 
 async function openEditor() {
   await openEdit(1);

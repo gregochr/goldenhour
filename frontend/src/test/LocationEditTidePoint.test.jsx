@@ -2,22 +2,18 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import LocationManagementView from '../components/LocationManagementView.jsx';
 
+// The tide API first: it is the one this suite drives.
+vi.mock('../api/tideApi', async () => (await import('./locationManagementMocks.js')).tideApiMock());
 vi.mock('../api/locationNotesApi', async () => (await import('./locationManagementMocks.js')).locationNotesApiMock());
 vi.mock('../api/forecastApi', async () => (await import('./locationManagementMocks.js')).forecastApiMock());
 vi.mock('../api/regionApi', async () => (await import('./locationManagementMocks.js')).regionApiMock());
 vi.mock('../api/areaApi', async () => (await import('./locationManagementMocks.js')).areaApiMock());
-vi.mock('../api/tideApi', async () => (await import('./locationManagementMocks.js')).tideApiMock());
 
 import { fetchLocations, updateLocation } from '../api/forecastApi';
 import { fetchRegions } from '../api/regionApi';
 import { fetchTideStats } from '../api/tideApi';
 import { fetchAreas, fetchUncoveredLocations, fetchLocationAliases, setLocationAliases } from '../api/areaApi';
-
-/** Opens a location's panel from its row, then its edit form. */
-async function openEdit(id) {
-  fireEvent.click(await screen.findByTestId(`locations-row-${id}`));
-  fireEvent.click(await screen.findByTestId(`edit-location-${id}`));
-}
+import { openEdit } from './locationEditDoor.js';
 
 describe('LocationManagementView — tide point in the edit form', () => {
   const COAST = {

@@ -14,6 +14,7 @@ import {
 import { fetchRegions } from '../api/regionApi';
 import { fetchAreas, fetchUncoveredLocations, fetchLocationAliases } from '../api/areaApi';
 import { fetchTideStats } from '../api/tideApi';
+import { openEdit as pressEdit } from './locationEditDoor.js';
 
 const DURHAM = {
   id: 1, name: 'Durham', lat: 54.77, lon: -1.58, enabled: true, solarEventType: ['SUNRISE', 'SUNSET'],
@@ -35,8 +36,7 @@ const REGIONS = [
 
 /** Opens a location's panel from its row, then its edit form. */
 async function openEdit(id) {
-  fireEvent.click(await screen.findByTestId(`locations-row-${id}`));
-  fireEvent.click(await screen.findByTestId(`edit-location-${id}`));
+  await pressEdit(id);
   return screen.findByTestId('location-edit-panel');
 }
 

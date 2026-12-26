@@ -5,8 +5,10 @@ import { vi } from 'vitest';
  * and fresh functions only: no {@code vi.mock} here, so a suite's own mocks are the only ones in force.
  */
 
+const WEEKDAY_TIER = { id: '45', label: '45 min', limitMinutes: 45 };
+
 /** The reach lens as {@code useReachLens} shapes it, on the 45-minute weekday default unless given another tier. */
-export const reachLensFixture = (tier = { id: '45', label: '45 min', limitMinutes: 45 }) => ({
+export const reachLensFixture = (tier = WEEKDAY_TIER) => ({
   tier: { ...tier },
   tierId: tier.id,
   defaultTier: { ...tier },

@@ -15,6 +15,7 @@ import { fetchRegions } from '../api/regionApi';
 import {
   fetchAreas, fetchUncoveredLocations, fetchLocationAliases, setLocationAliases,
 } from '../api/areaApi';
+import { openEdit } from './locationEditDoor.js';
 
 const DALES = { id: 4, name: 'The Yorkshire Dales', enabled: true };
 const LAKES = { id: 3, name: 'The Lake District', enabled: true };
@@ -39,12 +40,6 @@ const KESWICK = subRegion(31, 'Keswick & Borrowdale', LAKES, []);
 const WALL = {
   id: 7, name: "Hadrian's Wall", aliases: [], locationIds: [1], kind: 'NAMED', regionId: null, regionName: null,
 };
-
-/** Opens a location's panel from its row, then its edit form. */
-async function openEdit(id) {
-  fireEvent.click(await screen.findByTestId(`locations-row-${id}`));
-  fireEvent.click(await screen.findByTestId(`edit-location-${id}`));
-}
 
 async function openEditor(id = 1) {
   await openEdit(id);
