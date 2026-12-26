@@ -163,4 +163,25 @@ CLOCK_SAYS=1000 run_bounded --deploy --classify
 assert_eq "exit 1, the backend really is unhealthy" 1 "$RC"
 assert_contains "timed out" "$OUT" "timed out after 2s"
 
+
+# HEALTH_TIMEOUT comes from the environment and is used as arithmetic. 08 or a word ended the run with 1,
+# "release broken", on a healthy host.
+/bin/rm "$BIN/date"
+healthy
+for t in 08 09 soon -5 "a[\$(touch $BIN/PWNED)]" 99999999999999999999; do
+    echo "-- HEALTH_TIMEOUT='${t}' with everything healthy"
+    HEALTH_TIMEOUT="$t" run_bounded --deploy --classify
+    assert_eq "exit 0" 0 "$RC"
+    assert_not_contains "no arithmetic error" "$OUT" "value too great"
+    assert_file_missing "nothing in it was run" "$BIN/PWNED"
+done
+HEALTH_TIMEOUT=soon run_bounded --deploy
+assert_contains "says what it used" "$OUT" "HEALTH_TIMEOUT='soon' is not a whole number of seconds; using 180"
+echo "-- 010 is ten seconds, not eight"
+export BE_HEALTH=unhealthy
+printf '#!/bin/bash\nn=$(( $(cat "%s" 2>/dev/null || echo 0) + 100 ))\necho "$n" | tee "%s"\n' "$BIN/tick" "$BIN/tick" > "$BIN/date"
+chmod +x "$BIN/date"
+HEALTH_TIMEOUT=010 run_bounded --deploy --classify
+assert_contains "read as decimal" "$OUT" "timed out after 10s"
+
 finish_tests

@@ -88,7 +88,7 @@
 #
 # Usage: ./prod-health.sh [--deploy [--classify]|--daily]
 #   COMPOSE_DIR     Directory holding docker-compose.yml (default: $HOME/goldenhour)
-#   HEALTH_TIMEOUT  Seconds to poll compose service health (default: 180)
+#   HEALTH_TIMEOUT  Seconds to poll compose service health (default: 180, also used if it is not a number)
 #   APP_URL         URL that must answer 401 (default: https://app.photocast.online/api/briefing)
 # ============================================================================
 
@@ -97,6 +97,15 @@ set -euo pipefail
 COMPOSE_DIR="${COMPOSE_DIR:-${HOME}/goldenhour}"
 HEALTH_TIMEOUT="${HEALTH_TIMEOUT:-180}"
 APP_URL="${APP_URL:-https://app.photocast.online/api/briefing}"
+
+# HEALTH_TIMEOUT is used as arithmetic, where 08 is an error and a word is a variable; either ended the run with 1,
+# "release broken". So: digits first (and few enough not to overflow), then decimal.
+if [[ "$HEALTH_TIMEOUT" =~ ^[0-9]{1,9}$ ]]; then
+    HEALTH_TIMEOUT=$((10#$HEALTH_TIMEOUT))
+else
+    echo "WARNING: HEALTH_TIMEOUT='${HEALTH_TIMEOUT}' is not a whole number of seconds; using 180" >&2
+    HEALTH_TIMEOUT=180
+fi
 
 MODE="daily"
 CLASSIFY=false
