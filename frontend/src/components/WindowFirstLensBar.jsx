@@ -5,6 +5,7 @@ import { REACH_TIERS } from '../utils/reachLens.js';
 import { LENS_RATING_FLOORS } from '../utils/ratingLens.js';
 import GuideLink, { GuideWhy } from './guide/GuideLink.jsx';
 import LensDisclosure from './WindowFirstLensDisclosure.jsx';
+import SegmentButtons from './shared/SegmentButtons.jsx';
 
 /** The default for a bar mounted without a shell: nothing to tell. */
 const NO_POPOVER_CHANGE = () => {};
@@ -33,27 +34,14 @@ function LensSegment({
   return (
     <div className={`wf-lens-group ${className}`} data-testid={groupTestId}>
       <span className="wf-lens-k" id={`${id}-label`}>{label}</span>
-      <div
-        className={`wf-seg${segClassName ? ` ${segClassName}` : ''}`}
-        role="group"
-        aria-labelledby={`${id}-label`}
-        data-testid={id}
-      >
-        {options.map((option) => (
-          <button
-            key={option.id}
-            type="button"
-            data-testid={`${id}-option`}
-            data-option={option.id}
-            aria-pressed={option.id === value}
-            disabled={disabled}
-            onClick={() => onSelect(option.id)}
-            className={`wf-seg-btn${option.id === value ? ' on' : ''}`}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
+      <SegmentButtons
+        id={id}
+        options={options}
+        value={value}
+        disabled={disabled}
+        onSelect={onSelect}
+        segClassName={segClassName}
+      />
       {after}
     </div>
   );

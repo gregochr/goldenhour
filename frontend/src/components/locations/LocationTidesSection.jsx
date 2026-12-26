@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import PanelSection from '../data/PanelSection.jsx';
 import TideRangeBar from '../data/TideRangeBar.jsx';
+import StatFigure from '../data/StatFigure.jsx';
 import { fetchTideStats } from '../../api/tideApi.js';
 import { fmtMetres, fmtPercent, numOrNull, signedMetres } from '../../utils/tideAdmin.js';
 
@@ -10,23 +11,6 @@ function metres(val) {
   const text = fmtMetres(val);
   return text === '—' ? text : `${text} m`;
 }
-
-/** One mono figure with its label (Avg range, P95 high, Spring). */
-function Stat({ label, value, tone = '', testId }) {
-  return (
-    <div className="min-w-0">
-      <p className="text-meta text-ink-2">{label}</p>
-      <p className={`tabular-nums text-read ${tone || 'text-ink'}`} data-testid={testId}>{value}</p>
-    </div>
-  );
-}
-
-Stat.propTypes = {
-  label: PropTypes.string.isRequired,
-  value: PropTypes.string.isRequired,
-  tone: PropTypes.string,
-  testId: PropTypes.string.isRequired,
-};
 
 /**
  * The Tides section of a seascape's panel (replaces the old Tides button and its modal): the large range bar with its
@@ -94,9 +78,9 @@ export default function LocationTidesSection({ location }) {
             <span>{signedMetres(stats.maxHighMetres)}</span>
           </div>
           <div className="mt-3 grid grid-cols-3 gap-x-3">
-            <Stat label="Avg range" value={metres(stats.avgRangeMetres)} testId="location-tide-avg-range" />
-            <Stat label="P95 high" value={metres(stats.p95HighMetres)} tone="text-topic-marker" testId="location-tide-p95" />
-            <Stat label="Spring" value={fmtPercent(stats.springTideFrequency)} testId="location-tide-spring" />
+            <StatFigure label="Avg range" value={metres(stats.avgRangeMetres)} testId="location-tide-avg-range" />
+            <StatFigure label="P95 high" value={metres(stats.p95HighMetres)} tone="text-topic-marker" testId="location-tide-p95" />
+            <StatFigure label="Spring" value={fmtPercent(stats.springTideFrequency)} testId="location-tide-spring" />
           </div>
         </>
       )}

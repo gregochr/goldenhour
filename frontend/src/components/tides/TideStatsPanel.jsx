@@ -3,6 +3,7 @@ import KvList from '../data/KvList.jsx';
 import PanelSection from '../data/PanelSection.jsx';
 import PanelShell from '../data/PanelShell.jsx';
 import StatusDot from '../data/StatusDot.jsx';
+import StatFigure from '../data/StatFigure.jsx';
 import TideRangeBar from '../data/TideRangeBar.jsx';
 import usePanelEscape from '../../hooks/usePanelEscape.js';
 import {
@@ -13,23 +14,6 @@ import {
 function metres(val) {
   return val == null || fmtMetres(val) === NO_VALUE ? NO_VALUE : `${fmtMetres(val)} m`;
 }
-
-/** One big mono figure with its label (the Range section's 3x2 grid). */
-function Stat({ label, value, tone = '', testId }) {
-  return (
-    <div className="min-w-0">
-      <p className="text-meta text-ink-2">{label}</p>
-      <p className={`tabular-nums text-read ${tone || 'text-ink'}`} data-testid={testId}>{value}</p>
-    </div>
-  );
-}
-
-Stat.propTypes = {
-  label: PropTypes.string.isRequired,
-  value: PropTypes.string.isRequired,
-  tone: PropTypes.string,
-  testId: PropTypes.string.isRequired,
-};
 
 /** The Range section: the bar with its end labels, and the six figures. */
 function RangeSection({ row }) {
@@ -51,12 +35,12 @@ function RangeSection({ row }) {
         <span>{signedMetres(s.maxHighMetres)}</span>
       </div>
       <div className="mt-3 grid grid-cols-3 gap-x-3 gap-y-3">
-        <Stat label="Highest high" value={metres(s.maxHighMetres)} testId="tide-panel-max-high" />
-        <Stat label="Average high" value={metres(s.avgHighMetres)} testId="tide-panel-avg-high" />
-        <Stat label="Average range" value={metres(s.avgRangeMetres)} testId="tide-panel-avg-range" />
-        <Stat label="Lowest low" value={metres(s.minLowMetres)} testId="tide-panel-min-low" />
-        <Stat label="Average low" value={metres(s.avgLowMetres)} testId="tide-panel-avg-low" />
-        <Stat
+        <StatFigure label="Highest high" value={metres(s.maxHighMetres)} testId="tide-panel-max-high" />
+        <StatFigure label="Average high" value={metres(s.avgHighMetres)} testId="tide-panel-avg-high" />
+        <StatFigure label="Average range" value={metres(s.avgRangeMetres)} testId="tide-panel-avg-range" />
+        <StatFigure label="Lowest low" value={metres(s.minLowMetres)} testId="tide-panel-min-low" />
+        <StatFigure label="Average low" value={metres(s.avgLowMetres)} testId="tide-panel-avg-low" />
+        <StatFigure
           label="Readings"
           value={fmtCount(s.dataPoints)}
           tone={isThin(row) ? 'text-caution' : ''}
@@ -142,9 +126,9 @@ export default function TideStatsPanel({ row, median, onClose, panelRef }) {
       <RangeSection row={row} />
       <PanelSection label="High-tide percentiles">
         <div className="grid grid-cols-3 gap-x-3">
-          <Stat label="P75" value={metres(s.p75HighMetres)} testId="tide-panel-p75" />
-          <Stat label="P90" value={metres(s.p90HighMetres)} testId="tide-panel-p90" />
-          <Stat label="P95 · king" value={metres(s.p95HighMetres)} tone="text-topic-marker" testId="tide-panel-p95" />
+          <StatFigure label="P75" value={metres(s.p75HighMetres)} testId="tide-panel-p75" />
+          <StatFigure label="P90" value={metres(s.p90HighMetres)} testId="tide-panel-p90" />
+          <StatFigure label="P95 · king" value={metres(s.p95HighMetres)} tone="text-topic-marker" testId="tide-panel-p95" />
         </div>
       </PanelSection>
       <SpringKingSection stats={s} />
