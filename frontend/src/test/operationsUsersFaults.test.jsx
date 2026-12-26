@@ -85,6 +85,23 @@ describe('a refusal that answers after the Users screen was left', () => {
     expect(screen.getByRole('alert')).toContainElement(screen.getByTestId('users-notice'));
   });
 
+  it('is told once for each account refused the same act', async () => {
+    const two = [makeUser(), makeUser({ id: 2, username: 'bea' })];
+    const outs = [deferred(), deferred()];
+    updateUserEnabled.mockReturnValueOnce(outs[0].promise).mockReturnValueOnce(outs[1].promise);
+    await renderList(two);
+    await openReader('tom_h');
+    await confirm('disable-user-1', 'Disable');
+    await openReader('bea');
+    await confirm('disable-user-2', 'Disable');
+    cleanup();
+    await act(async () => outs.forEach((out) => out.reject(refusal('Not now'))));
+
+    await renderList(two);
+
+    expect(notices()).toEqual(["Couldn't disable tom_h: Not now", "Couldn't disable bea: Not now"]);
+  });
+
   it('is told on a Users screen that was already back when it answered, and goes when the act is tried again', async () => {
     await onReader();
     const out = deferred();
@@ -345,11 +362,11 @@ describe('a change still out when the panel or the screen is come back to', () =
     await send();
     cleanup();
     await renderList([makeUser(user)]);
-    const reads = getUsers.mock.calls.length;
+    getUsers.mockResolvedValue([makeUser({ ...user, email: 'after@example.com' })]);
 
     await act(async () => { out.resolve({}); });
 
-    expect(getUsers.mock.calls.length).toBeGreaterThan(reads);
+    expect(screen.queryAllByText('after@example.com')).not.toHaveLength(0);
   });
 
   it('reads a reader again once their lock clear lands, so Clear lock goes', async () => {

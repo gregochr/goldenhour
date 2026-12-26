@@ -107,12 +107,14 @@ describe('a count polled twice over', () => {
     vi.useFakeTimers();
     try {
       let shown;
+      const rootRef = { current: null };
       function Probe() {
-        shown = useManageCounts({ activeTab: 'users', initialTab: 'users', rootRef: { current: null } }).counts.runs;
+        shown = useManageCounts({ activeTab: 'users', initialTab: 'users', rootRef }).counts.runs;
         return null;
       }
       render(<Probe />);
       await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+      expect(fetchRuns).toHaveBeenCalledTimes(2);
       await act(async () => { older.resolve({ runningCount: 2 }); });
       expect(shown).toBe(0);
     } finally {
