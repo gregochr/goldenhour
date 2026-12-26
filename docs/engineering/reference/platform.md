@@ -112,6 +112,21 @@ rename or base save cannot write a stale value back over a concurrent turn-on; `
 is a no-op, never a 409. No migration (`updatable = false` is a JPA mapping only):
 existing half-off data is left as is. The checks are check-then-write, not atomic against a concurrent toggle.
 
+## Operations → Places → Locations → Getting there (access-notes-plan A1)
+
+Admin only. A location's panel has a **Getting there** section after Place (`components/locations/LocationNoteSection`):
+the note's four sections (empty ones not drawn), the server's status line and the private source, or "No access note
+yet", with Edit or Add. It is edited in place with its own Save and Cancel (`LocationNoteForm`), never through the
+location save, and Remove asks first. A failed load offers Try again and never an empty form. `LocationManagementView`
+owns the `noteEditing` flag (cleared by a new selection and by closing the panel): Escape and the phone's back bar end
+the note edit first and close the panel second; Escape does nothing while a save or removal is out
+(`PANEL_SAVE_OUT_ATTR`). While the form is open neither Shooting's nor Drive to's Edit is drawn. A write that fails
+after its form has gone is said in the list's notices under `location-note:{id}` (never the `location:{id}` key, which
+a location save clears). `hooks/useLocationNote` reads by id and holds a module-level version that a good save or
+removal bumps, so another mounted reader of the note reads again. Endpoints: see `api-endpoints.md`.
+**No real note text, guidebook title or scan goes into this repository** (it is public); notes live only in the
+database (access-notes-plan D2).
+
 ## Operations → Runs → Day view (runs-deep-dive-plan.md D2, F1–F16)
 
 `RunsView` wires the address (`hooks/useRunsAddress.js`) to the served views (`hooks/useRunsViews.js`); `components/runs/day/` draws one UK day. The header (`RunsHeader`: `runs-heading`, `runs-updated`, `runs-refresh-btn`, `start-run-btn`) and the stack above the views (`RunsTopStack`: progress, load error, the running-cycle banner) were extracted from the deleted `RunsListPane` with their test ids; the progress panel is mounted once (`hooks/useMovable.jsx`) and moved between that stack and the open job-run panel below 1000px, so its stream and rows survive the move; the banner stays above `RunsViewTabs` (Day, Cost trends, Timing; a tablist with a roving tab stop) on every view. Cost trends and Timing show "Coming in a later update." until D4.

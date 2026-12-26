@@ -115,11 +115,19 @@ function useAttentionCount({ locations, loading, loadError, onAttentionCountChan
   }, [loading, loadError, attentionCount, onAttentionCountChange]);
 }
 
+/** Whether the access note's form is open in the panel, and the two ways it opens and closes. */
+function useNoteEditing() {
+  const [noteEditing, setNoteEditing] = useState(false);
+  const onNoteEditStart = useCallback(() => setNoteEditing(true), []);
+  const onNoteEditEnd = useCallback(() => setNoteEditing(false), []);
+  return { noteEditing, endNoteEdit: onNoteEditEnd, noteProps: { noteEditing, onNoteEditStart, onNoteEditEnd } };
+}
+
 /**
  * A new selection (a click, Back, Forward, a pasted link) leaves any open draft behind and leaves Add location.
  * Adjusting state while rendering, React's pattern for state derived from a changed value.
  */
-function useSelectionReset({ selectedId, setAdding, writes }) {
+function useSelectionReset({ selectedId, setAdding, writes, endNoteEdit }) {
   const { editor, toggle, failureReset } = writes;
   const [seenSelection, setSeenSelection] = useState(selectedId);
   if (selectedId !== seenSelection) {
@@ -127,6 +135,7 @@ function useSelectionReset({ selectedId, setAdding, writes }) {
     editor.discard();
     toggle.clearError();
     failureReset.clearErrors();
+    endNoteEdit();
     if (selectedId != null) setAdding(false);
   }
 }
@@ -138,15 +147,16 @@ function usePanelActions({ view, writes, hash, panelState, data, onLocationsChan
   const { selectedId, select, clear } = hash;
   const { setAdding, panelRef, live } = panelState;
   const { editor, add } = writes;
-  const { editing, panelOpen, filters } = view;
+  const { editing, panelOpen, filters, noteEditing, endNoteEdit } = view;
   const cancelEdit = editor.cancel;
   // Each press changes the panel and the address together, so after a closing dialog both wait.
   const press = useSettledPress();
   const closePanel = useCallback((how) => press(() => {
     setAdding(false);
     cancelEdit();
+    endNoteEdit();
     clear();
-  }, how), [clear, cancelEdit, press, setAdding]);
+  }, how), [clear, cancelEdit, endNoteEdit, press, setAdding]);
 
   useCloseWhenFilteredOut({
     selectedId, items: filters.filtered, getId: locationId, filterKey: filters.filterKey, onClose: closePanel,
@@ -161,6 +171,7 @@ function usePanelActions({ view, writes, hash, panelState, data, onLocationsChan
     onEscape: () => {
       if (editor.saving || add.saving) return;
       if (editing) cancelEdit();
+      else if (noteEditing) endNoteEdit();
       else closePanel();
     },
   });
@@ -200,6 +211,14 @@ function usePanelActions({ view, writes, hash, panelState, data, onLocationsChan
   }
 
   return { cancelEdit, closePanel, selectLocation, startAdd, handleAdd };
+}
+
+/** The phone's back bar: it steps out of whichever form is open first, then out of the panel. */
+function backBarOf({ editing, noteEditing, selected }, { cancelEdit, endNoteEdit, closePanel }) {
+  let onBack = closePanel;
+  if (editing) onBack = cancelEdit;
+  else if (noteEditing) onBack = endNoteEdit;
+  return { backLabel: backLabelOf(editing || noteEditing, selected), onBack };
 }
 
 /**
@@ -244,7 +263,8 @@ export default function LocationManagementView({ onLocationsChanged, onAttention
 
   useAttentionCount({ locations, loading, loadError, onAttentionCountChange });
   useRereadAfterLeftAdd(add, refreshAll, data.refreshAreas);
-  useSelectionReset({ selectedId, setAdding, writes });
+  const { noteEditing, endNoteEdit, noteProps } = useNoteEditing();
+  useSelectionReset({ selectedId, setAdding, writes, endNoteEdit });
 
   // A hash naming no location (a pasted unknown id) leaves the bare tab address, replacing the entry.
   useEffect(() => {
@@ -252,7 +272,7 @@ export default function LocationManagementView({ onLocationsChanged, onAttention
   }, [loading, loadError, selectedId, selected, clear]);
 
   const { cancelEdit, closePanel, selectLocation, startAdd, handleAdd } = usePanelActions({
-    view: { editing, panelOpen, filters }, writes, hash, panelState, data, onLocationsChanged,
+    view: { editing, panelOpen, filters, noteEditing, endNoteEdit }, writes, hash, panelState, data, onLocationsChanged,
   });
 
   const panel = !panelOpen ? null : (
@@ -272,6 +292,7 @@ export default function LocationManagementView({ onLocationsChanged, onAttention
       onSubmit={handleAdd}
       onClose={closePanel}
       onCancelEdit={cancelEdit}
+      {...noteProps}
     />
   );
   const selectionKey = selectionKeyOf(adding, selected);
@@ -298,8 +319,7 @@ export default function LocationManagementView({ onLocationsChanged, onAttention
           panel={panel}
           onClose={closePanel}
           panelLabel={panelLabelOf(adding, selected)}
-          backLabel={backLabelOf(editing, selected)}
-          onBack={editing ? cancelEdit : closePanel}
+          {...backBarOf({ editing, noteEditing, selected }, { cancelEdit, endNoteEdit, closePanel })}
           panelRef={panelRef}
           selectionKey={selectionKey}
           focusKey={`${selectionKey}:${panelModeOf(adding, editing)}`}

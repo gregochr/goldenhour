@@ -8,6 +8,7 @@ import { answerWith, byId, outline, press, type } from './formPinKit.js';
 import { FULL_PLACE, deferred, openEdit } from './locationHookKit.js';
 import LocationManagementView from '../components/LocationManagementView.jsx';
 
+vi.mock('../api/locationNotesApi', async () => (await import('./locationManagementMocks.js')).locationNotesApiMock());
 vi.mock('../api/areaApi', async () => (await import('./locationManagementMocks.js')).areaApiMock());
 vi.mock('../api/driveTimesAdminApi', async () => (await import('./locationManagementMocks.js')).driveTimesAdminApiMock());
 vi.mock('../api/forecastApi', async () => (await import('./locationManagementMocks.js')).forecastApiMock());

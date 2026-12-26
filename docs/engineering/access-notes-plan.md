@@ -2,7 +2,8 @@
 
 Owner request, 2026-12-26: use guidebook directions for PhotoCast's locations, in PhotoCast's own words, **admin only
 to start**. Base: `main` @ 782d57d. Status: plan, reviewed
-(2026-12-26, one adversarial reviewer; ten findings, all folded in), approved by the owner to build, both phases (2026-12-26).
+(2026-12-26, one adversarial reviewer; ten findings, all folded in), approved by the owner to build, both phases
+(2026-12-26).
 
 ## 1. The question
 
@@ -128,11 +129,13 @@ CREATE TABLE location_access_note (
   block goes on a past window, so a read inside the block would repeat each time.
 - The block is mounted only when `isAdmin`. A Pro or Lite reader's client makes no request and draws nothing: no
   pill and no upsell for something they cannot have.
-- While loading it shows one quiet line; no note draws nothing. A failed load says "Couldn't load the access note" with Try again; it must never look like
+- While loading it shows one quiet line; no note draws nothing. A failed load says "Couldn't load the access note"
+  with Try again; it must never look like
   "no note".
 - `screen-spec.md` ("The place card's content") gains one sentence, and `map-tab.md` a paragraph.
 - **Tests:** admin, Pro and Lite (assert no request for the last two); past window; High water; hide; More, Less, More
-  makes one request; live, past, live makes one request; a save in Operations makes the map read again; changing place drops a late reply; the source never appears.
+  makes one request; live, past, live makes one request; a save in Operations makes the map read again; changing place
+  drops a late reply; the source never appears.
 - **Seen in a browser** at 1280, 768 and 390px, admin and Pro, before it lands. Screenshots use the invented note.
 
 ## 6. Getting the books in (no code)
