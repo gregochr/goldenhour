@@ -10,9 +10,9 @@ const page = () => [
 const CLEAR = ['', '', false];
 
 /** A pinned stack of the given height, 8px down, and what a resize observer is told about it. */
-function stack(height) {
+function stack(height, top = '8px') {
   const node = document.createElement('div');
-  node.style.top = '8px';
+  node.style.top = top;
   document.body.appendChild(node);
   let tall = height;
   Object.defineProperty(node, 'offsetHeight', { get: () => tall });
@@ -46,6 +46,13 @@ describe('useClearOfNotices', () => {
     const { unmount } = renderHook(() => useClearOfNotices(node, 'top-2'));
     watch.resize(0);
     expect(page()).toEqual(CLEAR);
+    unmount();
+  });
+
+  it('counts the height alone when the stack has no top of its own', () => {
+    const { node } = stack(56, '');
+    const { unmount } = renderHook(() => useClearOfNotices(node, 'top-2'));
+    expect(page()).toEqual(['56px', '56px', true]);
     unmount();
   });
 
