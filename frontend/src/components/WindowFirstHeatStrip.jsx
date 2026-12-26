@@ -1,11 +1,12 @@
 import React, {
-  useEffect, useId, useLayoutEffect, useRef,
+  useEffect, useId, useRef,
 } from 'react';
 import PropTypes from 'prop-types';
 import { useHeatThumbFrames } from '../hooks/useHeatThumbFrames.js';
 import { useHeatStripModel } from '../hooks/useHeatStripModel.js';
 import { useDayTileHeight } from '../hooks/useDayTileHeight.js';
 import { useHeatStripPaint } from '../hooks/useHeatStripPaint.js';
+import { useStripFocusRescue } from '../hooks/useStripFocusRescue.js';
 import { useFavourites } from '../context/FavouritesContext.jsx';
 import { MATRIX_ROW } from '../utils/windowFirstMatrix.js';
 import { isFoldedQuiet, topicLaneCount } from '../utils/quietDays.js';
@@ -259,25 +260,6 @@ export default function WindowFirstHeatStrip(props) {
   });
   const setDhrowNode = useDayTileHeight();
 
-  // Focus never drops to the body (plan 1): if the element the reader had focus on has gone, or sits inside a body that
-  // is now hidden, it moves to its day's fold button; if that has vanished (the day stopped being quiet), to the day's
-  // first card.
-  const lastFocusRef = useRef(null);
-  useLayoutEffect(() => {
-    const last = lastFocusRef.current;
-    if (!last) return;
-    const gone = !last.el.isConnected;
-    if (!gone && !last.el.closest('[hidden]')) return;
-    const root = stripRef.current;
-    const date = last.date;
-    const target = root?.querySelector(`[data-testid="wf-quiet-fold"][data-date="${date}"]`)
-      ?? root?.querySelector(`[data-testid="wf-heat-card"][data-date="${date}"] .wf-hc-hit`);
-    if (target) {
-      target.focus({ preventScroll: true });
-      lastFocusRef.current = { el: target, date };
-    }
-  }, [quietOpen, quietKey]);
-
   /**
    * Ask PhotoCast's highlight, scrolled into view when it ARRIVES or MOVES (F5, plan §2.8) — never on
    * an unrelated re-render, which is why the effect keys on the highlight's own signature and not on
@@ -287,6 +269,7 @@ export default function WindowFirstHeatStrip(props) {
    * layout and no such method.
    */
   const stripRef = useRef(null);
+  const focusRescue = useStripFocusRescue(stripRef, quietOpen, quietKey);
   const highlightSignature = highlightKeys && highlightKeys.size > 0
     ? [...highlightKeys].map(([key, rank]) => `${key}#${rank}`).join('|')
     : '';
@@ -547,16 +530,8 @@ export default function WindowFirstHeatStrip(props) {
       ref={stripRef}
       data-testid="wf-heat-strip"
       className="wf-hstrip-block"
-      onFocus={(event) => {
-        const el = event.target;
-        lastFocusRef.current = { el, date: el.closest?.('[data-date]')?.dataset.date ?? null };
-      }}
-      onBlur={(event) => {
-        // Focus that went to a real element OUTSIDE the strip is not ours to bring back; a null target is ambiguous
-        // (the focused element was removed), so it is kept.
-        const next = event.relatedTarget;
-        if (next && !event.currentTarget.contains(next)) lastFocusRef.current = null;
-      }}
+      onFocus={focusRescue.onFocus}
+      onBlur={focusRescue.onBlur}
     >
       {/* ⚠️ Two structures from one matrix, never both mounted at once (matrix-axis plan D3). A
           desktop reader gets sticky day tiles plus two row-scoped rails, which needs `.wf-dhrow` and
