@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import {
-  describe, it, expect, beforeEach,
+  describe, it, expect, beforeEach, vi,
 } from 'vitest';
 import {
   act, fireEvent, render, screen,
@@ -226,5 +226,78 @@ describe('what a prop holds in the states the shared fixtures do not reach', () 
     await press('wf-win-more');
 
     expect(screen.getByTestId('wf-win-panel').parentElement).toBe(screen.getByTestId('map-container'));
+  });
+});
+
+describe('the callbacks MapView hands its children', () => {
+  const latest = (child) => childProps().get(child);
+  const call = (fn) => act(async () => { fn(); });
+  const mount = async (extra) => {
+    forgetChildProps();
+    await renderFixed(extra);
+  };
+
+  it('moves to another window on a High-water press, saying so, and stays put on the window it is on', async () => {
+    await mount();
+    const rowOnScreen = latest('canvas').selection.activeMapEvent;
+    const other = latest('topLeft').pulldown.bigSeas.events.find((row) => row.id !== rowOnScreen.id);
+
+    await call(() => latest('topLeft').pulldown.bigSeas.onSelectHw(null));
+    await call(() => latest('topLeft').pulldown.bigSeas.onSelectHw(rowOnScreen, 'never said'));
+    expect(latest('canvas').selection.activeMapEvent.id).toBe(rowOnScreen.id);
+
+    await call(() => latest('topLeft').pulldown.bigSeas.onSelectHw(other, 'Window moved'));
+    expect(latest('canvas').selection.activeMapEvent.id).toBe(other.id);
+    expect(screen.getByTestId('map-status')).toHaveTextContent('Window moved');
+  });
+
+  it('drops an open warning that is not in force for the window', async () => {
+    await mount();
+    await call(() => latest('topLeft').warnings.onToggle('withdrawn'));
+
+    expect(latest('topLeft').warnings.openId).toBeNull();
+  });
+
+  it('opens the pull-down, and a close of it leaves another menu open', async () => {
+    await mount();
+    await call(() => latest('topLeft').pulldown.onOpenChange(true));
+    expect(latest('topLeft').pulldown.open).toBe(true);
+    await call(() => latest('topLeft').pulldown.onOpenChange(false));
+    expect(latest('topLeft').pulldown.open).toBe(false);
+
+    await call(() => latest('topLeft').windowControl.onOpenChange(true));
+    await call(() => latest('topLeft').pulldown.onOpenChange(false));
+    expect(latest('topLeft').windowControl.open).toBe(true);
+  });
+
+  it('opens a panel row\'s place by name when the row carries no id', async () => {
+    await mount();
+    await call(() => latest('drilldown').region.onSelectLocation({ name: 'Bamburgh' }));
+
+    expect(latest('canvas').labels.selectedName).toBe('Bamburgh');
+  });
+
+  it('takes an Ask pick with no location id by its name', async () => {
+    mapViewState.isMobile = true;
+    const onSelectAskPick = vi.fn();
+    await mount({
+      onSelectAskPick,
+      askPicks: [{
+        rank: 1, locationId: 1, name: 'Bamburgh', label: 'Pick 1', date: TODAY, eventType: 'SUNSET',
+      }],
+    });
+
+    expect(latest('phonePeek').ask.canShowPick({ name: 'Bamburgh' })).toBe(true);
+    await call(() => latest('phonePeek').ask.onShowPick({ rank: 1 }));
+    expect(onSelectAskPick).toHaveBeenCalledWith(1);
+  });
+
+  it('puts the viewline offer away once it is dismissed', async () => {
+    mapViewState.role = 'LITE_USER';
+    mapViewState.liteAlert = { active: true, level: 'STRONG', currentNightEndsAt: null };
+    await mount();
+    await call(() => latest('bottomLeft').viewlineUpsell.onDismiss());
+
+    expect(latest('bottomLeft').viewlineUpsell.show).toBe(false);
   });
 });
